@@ -1,0 +1,5 @@
+# Apparel_ReconHelmet (budget 5k tris, 2048 textures)
+Game use: recon helmet, the helmet of light recon armor; WORN on colonists' heads as a rigid head piece (it hides the hair) and also lying on the ground as an item. A sleek, close-fitting enclosed helmet: angular faceted shell, a narrow wraparound dark visor slit (smoked glass, NOT emissive), a small twin-lens sensor pod on the brow, a smooth jaw piece with a fine vent grille. Matte dark grey-green with soft camo matching recon armor, scuffed lighter edges. Inside opening modelled dark so it reads from below.
+Fit: it encloses an adult human head (MakeHuman base head, circumference ~57 cm): inner cavity at least 21 cm front-to-back, 17 cm side-to-side, 26 cm chin to crown. Overall about 26 x 23 x 29 cm.
+Separate parts: `Helmet` (one mesh, everything joined). No rig needed.
+Axis (head piece): origin at the centre of the head at ear height, +Z up, the face facing -Y in Blender. Previews: the scale picture shows the helmet on a plain grey 1.8 m human silhouette's head instead of next to it.
