@@ -7,7 +7,7 @@ MetaHuman-style eyes and finer skin (sneed, 2026-11-28; Unreal editor only, `doc
 iris sits inside the eye and shifts with the view, uses **MetaHuman's iris pattern and sclera veins**, a dark limbal
 ring, shading towards the lids and corners and a **clear-coat wet film**; the creator's eye colour, strength and the
 Drow's red work as before. Skin gets a second pore layer (hides the tiling) and **pore cavities** that dim the shine and
-darken the colour slightly. Applies with the makehuman-bodies art step on the next update. Not yet checked on the PC.
+darken the colour slightly. Applies with the makehuman-bodies art step on the next update. PC test (test clone): builds with MSVC, all art steps and shaders clean; creator eye colours were about twice too dark (old formula darkened them by the texture), now used as picked; iris depth 0.6, veins stronger.
 Scanned skin projection is its own thread; tear-line and eye-shadow meshes are in BACKLOG.
 
 Running lunges and the jump's landing (sneed, 2026-11-28; sim, data and Unreal; `docs/design/souls-combat.md` "Running

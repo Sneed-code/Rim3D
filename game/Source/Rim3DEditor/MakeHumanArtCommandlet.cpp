@@ -1162,10 +1162,10 @@ namespace
 		auto* Tint = Vector(TEXT("Tint"), FLinearColor::White, -600);
 		auto* IrisColour = Vector(TEXT("IrisColour"), FLinearColor(0.5f, 0.35f, 0.2f), -500);
 		auto* IrisAmount = Scalar(TEXT("IrisAmount"), 0.0f, -400);
-		auto* Depth = Scalar(TEXT("EyeDepth"), 0.45f, 200);      // the iris plane below the cornea's top, in iris radii (about 2.7 mm)
+		auto* Depth = Scalar(TEXT("EyeDepth"), 0.6f, 200);       // the iris plane below the cornea's top, in iris radii (about 3.6 mm)
 		auto* Bulge = Scalar(TEXT("EyeBulge"), 0.35f, 300);      // how much more the cornea curves than the eyeball
 		auto* Pupil = Scalar(TEXT("PupilScale"), 1.0f, 400);
-		auto* Veins = Scalar(TEXT("VeinsAmount"), 0.6f, 500);
+		auto* Veins = Scalar(TEXT("VeinsAmount"), 1.0f, 500);
 		auto* Limbus = Scalar(TEXT("LimbusDark"), 0.55f, 600);
 		auto* Corner = Scalar(TEXT("CornerShade"), 0.3f, 700);
 		// Without MetaHuman's iris texture (no MetaHumans in the project) the MakeHuman texture's own pattern is used.
@@ -1192,9 +1192,9 @@ namespace
 			// The base's own iris colour: its texture averaged round the iris.
 			"float3 avg = 0;\n"
 			"for (int i = 0; i < 4; ++i) { float a = 1.5708 * i + 0.785; avg += Tex.SampleLevel(TexSampler, c + float2(cos(a), sin(a)) * 0.072, 4).rgb; }\n"
-			"avg *= 0.25 * Tint;\n"
+			"avg *= 0.25 * 1.5 * Tint;\n"
 			"float lum = dot(avg, float3(0.3, 0.59, 0.11));\n"
-			"float3 irisBase = lerp(avg, IrisColour * (0.35 + 1.5 * lum), saturate(Amount));\n"
+			"float3 irisBase = lerp(avg, IrisColour, saturate(Amount));\n"
 			// MetaHuman's pattern: the iris 0.46 of the texture across from its middle, the pupil a quarter of the iris.
 			"float p0 = 0.25, p1 = clamp(0.25 * Pupil, 0.08, 0.6);\n"
 			"float rt = rr < p1 ? rr * p0 / p1 : p0 + (rr - p1) * (1.0 - p0) / (1.0 - p1);\n"
@@ -1208,7 +1208,7 @@ namespace
 			"float3 scl = Texture2DSample(Tex, TexSampler, UV).rgb * Tint;\n"
 			"float2 e = (UV - c) / 0.28;\n"
 			"float3 vt = Texture2DSample(VeinTex, VeinTexSampler, 0.5 + e * 0.47).rgb;\n"
-			"float vein = saturate((1.0 - vt.r) * 2.5) * Veins;\n"
+			"float vein = saturate((1.0 - vt.r) * 4.0) * Veins;\n"
 			"scl = lerp(scl, scl * float3(0.8, 0.35, 0.32), vein);\n"
 			"float ringD = (r - 1.04) / 0.07;\n"
 			"scl *= 1.0 - Limbus * 0.5 * exp(-ringD * ringD);\n"      // the ring's soft outer edge on the white

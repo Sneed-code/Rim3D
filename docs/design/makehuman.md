@@ -261,9 +261,10 @@ peach fuzz; MetaHuman level everywhere is beyond what MakeHuman's mesh and UVs a
 
 `M_MH_Eye` (MakeHumanArt, for the eye slots; MetaHuman-style since 2026-11-28): the cornea bulges more than the
 eyeball (`EyeBulge`, its normal tilted out over the iris) and each pixel's view ray is bent through it (index 1.336) down
-to a flat iris plane `EyeDepth` iris radii below (about 2.7 mm), so the iris sits deep and shifts with the view. The iris
+to a flat iris plane `EyeDepth` (0.6) iris radii below (about 3.6 mm), so the iris sits deep and shifts with the view. The iris
 pattern is MetaHuman's (`/Game/MetaHumans/Common/Face/Textures/Simplified/T_Iris_A_H_Alt`, the Kellan import), coloured
-by `IrisColour`/`IrisAmount` (the creator's eye colour, the Drow's red) or the MakeHuman texture's own iris colour, pupil
+by `IrisColour`/`IrisAmount` (the creator's eye colour as picked, no longer darkened by the texture: PC test showed
+irises near black) or the MakeHuman texture's own iris colour (x1.5), pupil
 by `PupilScale`, a dark limbal ring (`LimbusDark`). The sclera is the MakeHuman texture's with MetaHuman's veins
 (`T_Veins_D_Alt`, `VeinsAmount`), shaded towards the lids and corners (`CornerShade`, also ambient occlusion). Clear
 coat shading: a glass-smooth wet film (`CoatRoughness` 0.03) over a softer iris (0.55) and sclera (0.3). Not yet: the
