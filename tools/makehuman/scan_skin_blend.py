@@ -68,6 +68,11 @@ def load_target(base):
     bpy.ops.import_scene.fbx(filepath=fbx, use_anim=False, ignore_leaf_bones=False)
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     rig.data.pose_position = "REST"
+    # The FBX brings the creator's morphs (masculine, breasts, ages, expressions...) with values set: only the base shape.
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.data.shape_keys:
+            for kb in o.data.shape_keys.key_blocks:
+                kb.value = 0.0
     manifest = {}
     mpath = os.path.join(folder, "materials.json")
     if os.path.exists(mpath):
@@ -82,15 +87,23 @@ def load_target(base):
                 names += [slot.material.name.lower(), manifest.get(slot.material.name, {}).get("blender", "").lower()]
         return " ".join(names)
 
-    skins = [o for o in meshes if any(s.material and s.material.name in skin_names for s in o.material_slots)]
+    # The tail shares the skin material but has its own texture layout laid over the body's: baking onto it would write
+    # tail texels over the torso, so it is left out.
+    skins = [o for o in meshes if any(s.material and s.material.name in skin_names for s in o.material_slots)
+             and "tail" not in o.name.lower()]
     if not skins:
         skins = [max(meshes, key=lambda o: len(o.data.vertices))]
         log("no skin in materials.json; using the biggest mesh", skins[0].name)
-    eyes = [o for o in meshes if o not in skins and "eye" in label(o) and "eyebrow" not in label(o) and "lash" not in label(o)]
+    # MakeHuman's eyes are the "high-poly" (or "low-poly") eye proxy.
+    eyes = [o for o in meshes if o not in skins and "eyebrow" not in label(o) and "lash" not in label(o)
+            and ("eye" in label(o) or "high-poly" in label(o) or "high_poly" in label(o) or "low-poly" in label(o))]
     brows = [o for o in meshes if o not in skins and "eyebrow" in label(o)]
     joints = {b.name: np.array(rig.matrix_world @ b.head_local) for b in rig.data.bones}
     tails = {b.name: np.array(rig.matrix_world @ b.tail_local) for b in rig.data.bones}
-    log("target", base, "rig", rig.name, len(joints), "bones; skin", [o.name for o in skins], "eyes", [o.name for o in eyes])
+    log("target", base, "rig", rig.name, len(joints), "bones; skin", [o.name for o in skins], "eyes", [o.name for o in eyes],
+        "brows", [o.name for o in brows])
+    if not eyes:
+        log("meshes:", [(o.name, [s.material.name for s in o.material_slots if s.material]) for o in meshes])
     return rig, skins, eyes, brows, joints, tails, skin_names
 
 
@@ -133,6 +146,26 @@ def make_target_object(skins, skin_names):
     if mesh.uv_layers:
         mesh.uv_layers.active_index = 0
         mesh.uv_layers[0].active_render = True
+    if mesh.uv_layers:
+        # Faces whose texture area is far bigger than their size on the body (the female anatomy's inner faces are
+        # laid as long slivers across the torso's texels) would bake over the skin there: they are left out.
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        uvl = bm.loops.layers.uv.active
+        ratios = []
+        for f in bm.faces:
+            uv = [l[uvl].uv for l in f.loops]
+            a_uv = 0.5 * abs(sum(uv[i].x * uv[i - 1].y - uv[i - 1].x * uv[i].y for i in range(len(uv))))
+            ratios.append(a_uv / max(f.calc_area(), 1e-12))
+        ratios = np.array(ratios)
+        typical = np.median(ratios[ratios > 0])
+        gone = [f for f, r in zip(bm.faces, ratios) if r > 12 * typical]
+        if gone:
+            bmesh.ops.delete(bm, geom=gone, context="FACES")
+            bm.to_mesh(mesh)
+            log(f"left out {len(gone)} target faces stretched over the texture (over 12x the usual texels per area)")
+        bm.free()
     log("target mesh", len(mesh.vertices), "points", len(mesh.polygons), "faces, UV", mesh.uv_layers[0].name if mesh.uv_layers else None)
     return target
 
@@ -224,6 +257,24 @@ def place_sources(parts, target_joints):
     for part in parts.values():
         part.points = move(part.points)
         part.joints = {n: move(v) for n, v in part.joints.items()}
+    # The faces must point out of the body (the settle compares facing, the normal bake needs it): if the body's points
+    # mostly face inwards after the change of axes, every part's winding is turned round.
+    nrm = vertex_normals(body.points, body.tris)
+    used = np.unique(body.tris)
+    centre = body.points[used].mean(0)
+    up = f_t[:, 2]
+    radial = body.points[used] - centre
+    radial -= np.outer(radial @ up, up)          # out from the body's long axis
+    outward = float(np.mean(np.sign(np.sum(nrm[used] * radial, axis=1))))
+    if outward < 0:
+        log(f"MetaHuman faces pointed inwards ({outward:.2f}); winding turned round")
+        for part in parts.values():
+            part.tris = part.tris[:, [0, 2, 1]]
+            part.uvs = part.uvs[:, [0, 2, 1]]
+            part.all_tris = part.all_tris[:, [0, 2, 1]]
+            part.all_uvs = part.all_uvs[:, [0, 2, 1]]
+    else:
+        log(f"MetaHuman faces point outwards ({outward:.2f})")
     log(f"placed MetaHuman on the base: scale {scale:.4f}, turn {math.degrees(math.acos(np.clip((np.trace(rot) - 1) / 2, -1, 1))):.1f} deg")
     return scale
 
@@ -274,7 +325,7 @@ def secondary(name, joints):
     stem = name[:-2] if side else name
     if stem in ("lowerarm", "hand") and f"index_01{side}" in joints and f"pinky_01{side}" in joints:
         return joints[f"index_01{side}"] - joints[f"pinky_01{side}"]
-    if name == "pelvis":
+    if name == "pelvis" and "thigh_l" in joints and "thigh_r" in joints:
         return joints["thigh_l"] - joints["thigh_r"]
     if name.startswith(("spine", "neck", "head")) and "clavicle_l" in joints and "clavicle_r" in joints:
         return joints["clavicle_l"] - joints["clavicle_r"]
@@ -404,6 +455,7 @@ def flat_material(name, image_path=None, colour=(0.6, 0.45, 0.4)):
     if image_path and os.path.exists(image_path):
         tex = nt.nodes.new("ShaderNodeTexImage")
         tex.image = bpy.data.images.load(image_path, check_existing=True)
+        tex.image.alpha_mode = "CHANNEL_PACKED"
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     else:
         bsdf.inputs["Base Color"].default_value = (*colour, 1)
@@ -411,14 +463,41 @@ def flat_material(name, image_path=None, colour=(0.6, 0.45, 0.4)):
 
 
 def texture_path(entry):
-    """A texture named in the config: an exported one (by asset name) or a synthesized face (synth:<Preset>:albedo)."""
+    """A texture named in the config: an exported one (by asset name) or a synthesized face (synth:<Preset>:albedo).
+    A name ending in @R, @G, @B or @A is one channel of a packed texture (Kellan's specular map holds roughness in
+    green), written out once as a grey PNG in textures/channels."""
     if not entry:
         return None
+    channel = None
+    if "@" in entry:
+        entry, channel = entry.rsplit("@", 1)
     if entry.startswith("synth:"):
         _, preset, kind = entry.split(":")
-        return os.path.join(SCAN, f"face_{preset}_{kind}.png")
-    path = os.path.join(SCAN, "textures", entry + ".png")
-    return path
+        path = os.path.join(SCAN, f"face_{preset}_{kind}.png")
+    else:
+        path = os.path.join(SCAN, "textures", entry + ".png")
+    if channel is None or not os.path.exists(path):
+        return path
+    out = os.path.join(SCAN, "textures", "channels", f"{os.path.splitext(os.path.basename(path))[0]}_{channel.upper()}.png")
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(path):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        img = bpy.data.images.load(path, check_existing=False)
+        img.colorspace_settings.name = "Non-Color"
+        img.alpha_mode = "CHANNEL_PACKED"
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        ch = px.reshape(-1, 4)[:, "RGBA".index(channel.upper())]
+        grey = bpy.data.images.new(os.path.basename(out), w, h, alpha=False, float_buffer=False)
+        grey.colorspace_settings.name = "Non-Color"
+        grey.pixels.foreach_set(np.stack([ch, ch, ch, np.ones_like(ch)], axis=1).reshape(-1))
+        grey.filepath_raw = out
+        grey.file_format = "PNG"
+        grey.save()
+        bpy.data.images.remove(img)
+        bpy.data.images.remove(grey)
+        log("wrote channel", channel, "of", os.path.basename(path), "->", out)
+    return out
 
 
 def face_frame(info):
@@ -519,7 +598,25 @@ def render_mode(base, work):
             sub.tris, sub.uvs, sub.tslots = face.all_tris[mask], face.all_uvs[mask], face.all_slots[mask]
             eo, _ = make_object(sub, "SourceEye_" + k, [eye_mat])
             eye_objs.append(eo)
-    cams["source"] = render_face([src_obj] + eye_objs, centre, frame, size, os.path.join(work, f"{base}_source_face.png"))
+    # The MetaHuman face is drawn with its own framing: centred on its own eyes and sized by its own eye spacing, so it
+    # fills the picture as the base's face does (the landmark finder wants the face at a known place and size; the
+    # skeleton fit alone leaves the MetaHuman head bigger and higher).
+    s_centre, s_size = centre, size
+    src_eyes = [face.slot_points(k) for k in CONFIG.get("eyeSlots", ["eyeLeft", "eyeRight"])]
+    if info["eyes"] and all(len(e) for e in src_eyes):
+        left = frame[:, 0]
+        t_pts = np.concatenate([mesh_world_points(o) for o in info["eyes"]])
+        t_mid = t_pts.mean(0)
+        side = (t_pts - t_mid) @ left
+        t_spacing = np.linalg.norm(t_pts[side > 0].mean(0) - t_pts[side <= 0].mean(0))
+        s_l, s_r = src_eyes[0].mean(0), src_eyes[1].mean(0)
+        s_spacing = np.linalg.norm(s_l - s_r)
+        k = s_spacing / max(t_spacing, 1e-6)
+        s_centre = (s_l + s_r) / 2 + (centre - t_mid) * k
+        s_size = size * k
+        log(f"source face framed by its eyes: spacing {s_spacing * 100:.2f} cm vs {t_spacing * 100:.2f} cm, "
+            f"centre off by {np.linalg.norm(s_centre - centre) * 100:.1f} cm")
+    cams["source"] = render_face([src_obj] + eye_objs, s_centre, frame, s_size, os.path.join(work, f"{base}_source_face.png"))
     json.dump(cams, open(os.path.join(work, f"{base}_cameras.json"), "w"), indent=1)
     log("rendered both faces for", base)
 
@@ -616,8 +713,13 @@ def fit_face(info, work, base):
         scale, rot, trans = umeyama(src[keep], dst[keep])
         miss = np.linalg.norm(scale * src @ rot.T + trans - dst, axis=1)
         keep = miss <= max(3 * np.median(miss[keep]), 0.006 * unit)
-    if not 0.85 < scale < 1.15 or keep.sum() < 15:
-        log(f"face landmarks don't agree (scale {scale:.3f}, {keep.sum()} kept); the face keeps its skeleton fit")
+    # The skeleton fit scales by the body's length, so the MetaHuman head can come out a quarter bigger than the base's
+    # (eye spacing 7.4 cm against 5.7 cm on CreatorFemale): the scale may be well off 1; landmarks that disagree show as
+    # a big miss left after the similarity.
+    left_miss = np.linalg.norm(scale * src[keep] @ rot.T + trans - dst[keep], axis=1).mean()
+    if not 0.6 < scale < 1.6 or keep.sum() < 15 or left_miss > 0.01 * unit:
+        log(f"face landmarks don't agree (scale {scale:.3f}, {keep.sum()} kept, {left_miss * 100:.2f} cm left); "
+            "the face keeps its skeleton fit")
         return
     before = np.linalg.norm(src - dst, axis=1)[keep].mean()
     src, dst = src[keep], dst[keep]
@@ -658,11 +760,14 @@ def settle(info):
         normals = vertex_normals(pts, part.tris)
         move = np.zeros_like(pts)
         good = np.zeros(n)
+        far = facing = 0
         for i in np.unique(part.tris):
             loc, nrm, _, dist = bvh.find_nearest(Vector(pts[i]), reach)
             if loc is None:
+                far += 1
                 continue
             if np.dot(np.array(nrm), normals[i]) < 0.2:
+                facing += 1
                 continue
             move[i] = np.array(loc) - pts[i]
             good[i] = 1
@@ -680,8 +785,22 @@ def settle(info):
             weight = np.maximum(good, (wacc > 0).astype(float) * 0.5)
         part.points = pts + smoothed
         used = np.unique(part.tris)
+        # Long triangles after the line-up are torn skin (points that went somewhere else): reported with their bones.
+        tri_pts = part.points[part.tris]
+        edge = np.max(np.linalg.norm(tri_pts - np.roll(tri_pts, 1, axis=1), axis=2), axis=1)
+        src_edge = np.max(np.linalg.norm(pts[part.tris] - np.roll(pts[part.tris], 1, axis=1), axis=2), axis=1)
+        torn = edge > 0.06
+        if torn.any():
+            bones = {}
+            for t in np.where(torn)[0][:200]:
+                for v in part.tris[t]:
+                    if part.skin[v]:
+                        b = part.bones[max(part.skin[v], key=lambda bw: bw[1])[0]]
+                        bones[b] = bones.get(b, 0) + 1
+            log(f"{part.name}: {int(torn.sum())} triangles longer than 6 cm (longest {edge.max() * 100:.1f} cm, "
+                f"{src_edge.max() * 100:.1f} cm before the settle); their bones {sorted(bones.items(), key=lambda kv: -kv[1])[:8]}")
         log(f"settled {part.name}: {int(good[used].sum())} of {len(used)} points found the skin, "
-            f"median move {np.median(np.linalg.norm(smoothed[used], axis=1)) * 100:.2f} cm")
+            f"median move {np.median(np.linalg.norm(smoothed[used], axis=1)) * 100:.2f} cm ({far} out of reach, {facing} facing away)")
 
 
 def vertex_normals(pts, tris):
@@ -705,6 +824,11 @@ def bake_material(name, image_path, kind):
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     uv = nt.nodes.new("ShaderNodeUVMap")
     uv.uv_map = "UVMap"
+    if kind == "flatnormal":
+        # The source surface without its normal map: what the bake sees of the shape alone (taken off the mapped bake).
+        bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        return mat
     if kind in ("coverage", "black") or not image_path:
         em = nt.nodes.new("ShaderNodeEmission")
         em.inputs["Color"].default_value = (1, 1, 1, 1) if kind == "coverage" else (0, 0, 0, 1) if kind == "black" else (0.5, 0.5, 0.5, 1)
@@ -713,6 +837,7 @@ def bake_material(name, image_path, kind):
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = bpy.data.images.load(image_path, check_existing=True)
     tex.image.colorspace_settings.name = "sRGB" if kind == "color" else "Non-Color"
+    tex.image.alpha_mode = "CHANNEL_PACKED"   # some exports have alpha 0 (Kellan's maps); the colour is still good
     nt.links.new(uv.outputs["UV"], tex.inputs["Vector"])
     if kind == "normal":
         sep = nt.nodes.new("ShaderNodeSeparateColor")
@@ -781,7 +906,7 @@ def bake_pass(target, source, mats, kind, size, info, colour_space):
     target.select_set(True)
     bpy.context.view_layer.objects.active = target
     started = time.time()
-    if kind == "normal":
+    if kind in ("normal", "flatnormal"):
         scene.render.bake.normal_space = "TANGENT"
         bpy.ops.object.bake(type="NORMAL")
     else:
@@ -828,6 +953,23 @@ def blur(img, radius):
             idx_hi = np.clip(np.arange(n) + r + 1, 0, n)
             idx_lo = np.clip(np.arange(n) - r, 0, n)
             out = (np.take(c, idx_hi, axis=axis) - np.take(c, idx_lo, axis=axis)) / (idx_hi - idx_lo).reshape([-1 if a == axis else 1 for a in range(out.ndim)])
+    return out
+
+
+def fill_missed(img, valid, size):
+    """Texels the bake's rays missed are black: filled from the nearby hit ones (a coverage-weighted blur), so blending
+    with the base's own maps at the edge of the scan doesn't draw a dark ring."""
+    w = valid[..., None].astype(np.float32)
+    out = img.copy()
+    for r in (4, 16, 64):
+        rr = r * size / 4096
+        filled = blur(img * w, rr) / np.maximum(blur(w, rr), 1e-4)
+        have = blur(w, rr) > 1e-3
+        take = (~valid) & have[..., 0] if img.ndim == 3 else (~valid) & have
+        out = np.where(take[..., None] if img.ndim == 3 else take, filled, out)
+        valid = valid | take
+        w = valid[..., None].astype(np.float32)
+        img = out
     return out
 
 
@@ -883,13 +1025,21 @@ def bake_mode(base, work):
         if not b and not h:
             continue
         maps[kind] = bake_pass(target, source, [bake_material(f"{kind}B", b, kind), bake_material(f"{kind}H", h, kind)], kind, size, info, space)
+        if kind == "normal":
+            maps["flatnormal"] = bake_pass(target, source, [bake_material("flatB", None, "flatnormal"), bake_material("flatH", None, "flatnormal")],
+                                           "flatnormal", size, info, "Non-Color")
 
     # Put together with the base's own 4K maps where the scan didn't reach (coverage feathered over a few texels).
-    cover = np.clip(blur(maps["coverage"][..., None], 2)[..., 0] * 1.2 - 0.1, 0, 1)[..., None]
+    # The texels along the edge of each of the base's texture islands bake dark (half their footprint is outside the
+    # island): the coverage is shrunk by a few texels first, so the edges keep the base's own maps.
+    edge = max(2, int(round(3 * size / 4096)))
+    shrunk = 1.0 - np.clip(blur(1.0 - maps["coverage"][..., None], edge)[..., 0] * 4.0, 0, 1)
+    cover = np.clip(blur(shrunk[..., None], 2)[..., 0] * 1.2 - 0.1, 0, 1)[..., None]
     own_colour = load_png(os.path.join(folder, "skin_4k.png"), size, True)
     own_normal = load_png(os.path.join(folder, "skin_normal_4k.png"), size, False)
     own_rough = load_png(os.path.join(folder, "skin_rough_4k.png"), size, False)
     covered = cover[..., 0] > 0.9
+    hit = maps["coverage"] > 0.99
     if "color" in maps:
         scan = srgb_to_linear(maps["color"])
         # The face's colour map and the body's are two textures: the face is brought to the body's tone where they meet
@@ -898,24 +1048,58 @@ def bake_mode(base, work):
         soft = blur(part[..., None], 6 * size / 4096)[..., 0]
         band = covered & (soft > 0.05) & (soft < 0.95)
         head_band, body_band = band & (part > 0.5), band & (part < 0.5)
-        if head_band.sum() > 50 and body_band.sum() > 50:
+        if head_band.sum() > 50 and body_band.sum() > 50 and CONFIG.get("bodyColour") != "detail":
             ratio = scan[body_band].mean(0) / np.maximum(scan[head_band].mean(0), 1e-4)
             ratio = np.clip(ratio, 0.6, 1.6)
             scan = np.where((part > 0.5)[..., None], scan * ratio, scan)
             log(f"face tone matched to the body at the neck: x{ratio.round(3).tolist()} ({head_band.sum()} and {body_band.sum()} texels)")
         if own_colour is not None:
             own = srgb_to_linear(own_colour)
-            ratio = scan[covered].mean(0) / np.maximum(own[covered].mean(0), 1e-4)
-            own = own * ratio
-            if CONFIG.get("colour") == "detail":
-                detail = scan / np.maximum(blur(scan, 24 * size / 4096), 1e-4)
-                scan = own * detail
+            head = covered & (part > 0.5)
+            body_cov = covered & (part <= 0.5)
+            # The local average over covered texels only (the uncovered ones are black and would ring the islands).
+            cov_w = covered[..., None].astype(np.float32)
+            local = blur(scan * cov_w, 24 * size / 4096) / np.maximum(blur(cov_w, 24 * size / 4096), 1e-4)
+            detail = np.where(covered[..., None], scan / np.maximum(local, 1e-4), 1.0)
+            if CONFIG.get("bodyColour", CONFIG.get("colour")) == "detail" and body_cov.sum() > 50:
+                # The Creator's body colour maps are tone-neutral greys (its material tints them): the body keeps the
+                # base's own colours (its nipples, lips, nails where MakeHuman painted them) and takes only the scan's
+                # fine detail (pores, veins, blotches).
+                # (every body texel, also those at the scan's edge: the raw grey must not show where it blends out)
+                scan = np.where((part <= 0.5)[..., None], own * detail, scan)
+                if head.sum() > 50:
+                    # The face's colour map is a real skin tone: brought to the base's own tone over the face.
+                    k = own[head].mean(0) / np.maximum(scan[head].mean(0), 1e-4)
+                    scan = np.where((part > 0.5)[..., None], scan * np.clip(k, 0.1, 12.0), scan)
+                    log(f"face colour brought to the base's tone: x{k.round(3).tolist()}")
+                # Across the neck seam the face fades into the body's colours over a short band (the face map darkens
+                # toward its own edge), so no ring shows and the face's middle keeps its tone.
+                soft2 = blur(part[..., None], 10 * size / 4096)[..., 0]
+                w = np.clip((soft2 - 0.5) * 2.0, 0, 1)[..., None]
+                w = w * w * (3 - 2 * w)
+                body_look = own * detail
+                scan = np.where((part > 0.5)[..., None], scan * w + body_look * (1 - w), scan)
+            else:
+                ratio = scan[covered].mean(0) / np.maximum(own[covered].mean(0), 1e-4)
+                own = own * ratio
+                if CONFIG.get("colour") == "detail":
+                    scan = own * detail
+            scan = fill_missed(scan, hit, size)
             scan = scan * cover + own * (1 - cover)
         save_png(linear_to_srgb(scan), os.path.join(folder, "skin_scan.png"), True)
     if "normal" in maps:
-        n = maps["normal"].copy()
+        # Only the scan's surface detail: the tilt the MetaHuman's shape alone gives (where it doesn't lie exactly on
+        # the base, e.g. the neck seam where the face was scaled to the base's) is taken off, texel by texel.
+        mapped = maps["normal"] * 2 - 1
+        flat = maps.get("flatnormal", np.full_like(maps["normal"], 0.5)) * 2 - 1
+        detail = mapped - flat
+        detail[..., 2] += 1.0
+        detail /= np.maximum(np.linalg.norm(detail, axis=2, keepdims=True), 1e-6)
+        n = detail * 0.5 + 0.5
+        log(f"normal: shape tilt taken off, median {np.degrees(np.arccos(np.clip(np.median(flat[covered][:, 2]), -1, 1))):.1f} deg")
         n[..., 1] = 1.0 - n[..., 1]          # Blender's green up -> Unreal's green down
         if own_normal is not None:
+            n = fill_missed(n, hit, size)
             n = n * cover + own_normal * (1 - cover)
         save_png(n, os.path.join(folder, "skin_scan_normal.png"), False)
     if "rough" in maps or "cavity" in maps:
@@ -929,6 +1113,7 @@ def bake_mode(base, work):
             save_png(np.repeat(cav[..., None], 3, axis=2), os.path.join(folder, "skin_scan_cavity.png"), False)
         rough = rough[..., None].repeat(3, axis=2)
         if own_rough is not None:
+            rough = fill_missed(rough, hit, size)
             rough = rough * cover + own_rough * (1 - cover)
         save_png(rough, os.path.join(folder, "skin_scan_rough.png"), False)
     save_png(np.repeat(cover, 3, axis=2), os.path.join(work, f"{base}_coverage.png"), False)

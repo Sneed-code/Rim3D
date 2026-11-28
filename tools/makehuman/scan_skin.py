@@ -17,6 +17,7 @@ REPO = os.environ.get("RIM3D_ROOT") or os.path.abspath(os.path.join(HERE, "..", 
 SCAN = os.environ.get("SCAN_SKIN_DIR") or os.path.join(REPO, "game", "Saved", "ScanSkin")
 BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
 LBF_URL = "https://raw.githubusercontent.com/kurnianggoro/GSOC2017/master/data/lbfmodel.yaml"
+CASCADE_URL = "https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/haarcascade_frontalface_alt2.xml"
 
 
 def ensure_cv2():
@@ -55,6 +56,24 @@ def blender(mode, base, work):
         raise SystemExit(f"{base}: Blender {mode} failed")
 
 
+def face_cascade():
+    """OpenCV's frontal face finder: the copy that comes with the pip package, or (OpenCV 5 ships none) downloaded once."""
+    import cv2
+    data = getattr(getattr(cv2, "data", None), "haarcascades", "")
+    path = os.path.join(data, "haarcascade_frontalface_alt2.xml") if data else ""
+    if path and os.path.exists(path):
+        return path
+    path = os.path.join(SCAN, "haarcascade_frontalface_alt2.xml")
+    if not os.path.exists(path):
+        try:
+            urllib.request.urlretrieve(CASCADE_URL, path + ".part")
+            os.replace(path + ".part", path)
+        except OSError as e:
+            print("[scan_skin] no face finder (", e, "); the face box is assumed")
+            return ""
+    return path
+
+
 def find_landmarks(image_path, model, cameras_box=None):
     """68 facial landmarks on a front view (OpenCV LBF). The face box comes from OpenCV's face finder, or, when it finds
     none, from where the face sits in the drawing (centred, a known size)."""
@@ -64,8 +83,8 @@ def find_landmarks(image_path, model, cameras_box=None):
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     gray = cv2.equalizeHist(gray)
     h, w = gray.shape
-    finder = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_alt2.xml"))
-    faces = finder.detectMultiScale(gray, scaleFactor=1.05, minNeighbors=3, minSize=(w // 4, h // 4))
+    finder = cv2.CascadeClassifier(face_cascade())
+    faces = finder.detectMultiScale(gray, scaleFactor=1.05, minNeighbors=3, minSize=(w // 4, h // 4)) if not finder.empty() else []
     if len(faces):
         box = max(faces, key=lambda f: f[2] * f[3])
         how = "found"

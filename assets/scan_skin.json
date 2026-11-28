@@ -9,17 +9,18 @@
   "faceSynth": ["Ada", "Grace", "Mateo", "Lorenzo"],
   "bases": {
     "CreatorFemale": {
-      "body": {"color": "T_Skin_V1_Body_BC", "normal": "T_Chr0005_Body_N", "rough": "", "cavity": ""},
-      "head": {"color": "synth:Ada:albedo", "normal": "synth:Ada:normal", "rough": "", "cavity": ""}
+      "body": {"color": "T_Skin_V1_Body_BC", "normal": "T_Chr0005_Body_N", "rough": "", "cavity": "T_Chr0005_Body_Ca@R"},
+      "head": {"color": "synth:Ada:albedo", "normal": "T_Chr0005_Chest_N", "rough": "T_HeadLOD3_Specular@G", "cavity": "T_Chr0005_Chest_Ca@R"}
     },
     "CreatorMale": {
-      "body": {"color": "T_Skin_V1_Body_BC", "normal": "T_Chr0005_Body_N", "rough": "", "cavity": ""},
-      "head": {"color": "synth:Mateo:albedo", "normal": "synth:Mateo:normal", "rough": "", "cavity": ""}
+      "body": {"color": "T_Skin_V1_Body_BC", "normal": "T_Chr0005_Body_N", "rough": "", "cavity": "T_Chr0005_Body_Ca@R"},
+      "head": {"color": "synth:Mateo:albedo", "normal": "T_HeadLOD1_Normal", "rough": "T_HeadLOD3_Specular@G", "cavity": "T_Chr0005_Chest_Ca@R"}
     }
   },
   "headSlot": "head",
   "eyeSlots": ["eyeLeft", "eyeRight"],
   "size": 4096,
   "colour": "scan",
+  "bodyColour": "detail",
   "rayCm": 2.5
 }
