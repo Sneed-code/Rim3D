@@ -1839,17 +1839,17 @@ namespace
 						// onto this layout; docs/design/scanned-skin.md) takes the 4K skin's place when it is there.
 						const FString Dir = FPaths::GetPath(Files.Fbx);
 						const bool bScan = FPaths::FileExists(Dir / TEXT("skin_scan.png"));
-						const FString ColorFile = Dir / (bScan ? TEXT("skin_scan.png") : TEXT("skin_4k.png"));
-						const FString NormalFile = Dir / (bScan ? TEXT("skin_scan_normal.png") : TEXT("skin_normal_4k.png"));
-						const FString RoughFile = Dir / (bScan ? TEXT("skin_scan_rough.png") : TEXT("skin_rough_4k.png"));
-						if (FPaths::FileExists(ColorFile))
+						const FString Color4KFile = Dir / (bScan ? TEXT("skin_scan.png") : TEXT("skin_4k.png"));
+						const FString Normal4KFile = Dir / (bScan ? TEXT("skin_scan_normal.png") : TEXT("skin_normal_4k.png"));
+						const FString Rough4KFile = Dir / (bScan ? TEXT("skin_scan_rough.png") : TEXT("skin_rough_4k.png"));
+						if (FPaths::FileExists(Color4KFile))
 						{
 							auto* Factory4K = NewObject<UMaterialInstanceConstantFactoryNew>();
 							Factory4K->InitialParent = SkinBase;
 							auto* Skin4K = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(MakeHumanSkinName(Files.Name) + TEXT("4K"), Folder, UMaterialInstanceConstant::StaticClass(), Factory4K));
-							UTexture2D* Color4K = MhImportTexture(ColorFile, Folder, TEXT("T_") + Files.Name + TEXT("_Skin4K"), true);
-							UTexture2D* Normal4K = FPaths::FileExists(NormalFile) ? MhImportTexture(NormalFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinNormal4K"), false) : nullptr;
-							UTexture2D* Rough4K = FPaths::FileExists(RoughFile) ? MhImportTexture(RoughFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinRough4K"), true) : nullptr;
+							UTexture2D* Color4K = MhImportTexture(Color4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_Skin4K"), true);
+							UTexture2D* Normal4K = FPaths::FileExists(Normal4KFile) ? MhImportTexture(Normal4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinNormal4K"), false) : nullptr;
+							UTexture2D* Rough4K = FPaths::FileExists(Rough4KFile) ? MhImportTexture(Rough4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinRough4K"), true) : nullptr;
 							UE_LOG(LogMakeHumanArt, Display, TEXT("  4K skin from %s"), bScan ? TEXT("the scanned skin (skin_scan*.png)") : TEXT("skin_4k.png"));
 							if (Skin4K && Color4K)
 							{

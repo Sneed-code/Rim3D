@@ -37,7 +37,7 @@ namespace
 		Out += FString::Printf(TEXT("\"%s\":["), Key);
 		for (int32 i = 0; i < Values.Num(); ++i)
 		{
-			Out += FString::Printf(i ? TEXT(",%.5g") : TEXT("%.5g"), Values[i]);
+			Out += i ? FString::Printf(TEXT(",%.5g"), Values[i]) : FString::Printf(TEXT("%.5g"), Values[i]);
 		}
 		Out += TEXT("],\n");
 	}
@@ -47,7 +47,7 @@ namespace
 		Out += FString::Printf(TEXT("\"%s\":["), Key);
 		for (int32 i = 0; i < Values.Num(); ++i)
 		{
-			Out += FString::Printf(i ? TEXT(",%d") : TEXT("%d"), Values[i]);
+			Out += i ? FString::Printf(TEXT(",%d"), Values[i]) : FString::Printf(TEXT("%d"), Values[i]);
 		}
 		Out += TEXT("],\n");
 	}
@@ -57,7 +57,7 @@ namespace
 		Out += FString::Printf(TEXT("\"%s\":["), Key);
 		for (int32 i = 0; i < Values.Num(); ++i)
 		{
-			Out += FString::Printf(i ? TEXT(",\"%s\"") : TEXT("\"%s\""), *Values[i].ReplaceCharWithEscapedChar());
+			Out += FString::Printf(TEXT("%s\"%s\""), i ? TEXT(",") : TEXT(""), *Values[i].ReplaceCharWithEscapedChar());
 		}
 		Out += TEXT("],\n");
 	}
@@ -157,7 +157,7 @@ namespace
 		Out += TEXT("\"skinWeights\":[");
 		for (int32 i = 0; i < SkinWeights.Num(); ++i)
 		{
-			Out += FString::Printf(i ? TEXT(",%.4g") : TEXT("%.4g"), SkinWeights[i]);
+			Out += i ? FString::Printf(TEXT(",%.4g"), SkinWeights[i]) : FString::Printf(TEXT("%.4g"), SkinWeights[i]);
 		}
 		Out += TEXT("]}\n");
 		const bool bSaved = FFileHelper::SaveStringToFile(Out, *File);
