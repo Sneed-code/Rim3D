@@ -151,7 +151,6 @@ public:
 
 private:
 	void OnSwitchModePressed();
-	void OnTakeOverPressed();
 	void OnZoomIn() { Zoom(1.0f); }
 	void OnZoomOut() { Zoom(-1.0f); }
 	void OnJumpPressed() { Jump(); }

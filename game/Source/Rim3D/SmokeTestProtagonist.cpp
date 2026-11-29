@@ -316,10 +316,11 @@ void USmokeTestSubsystem::BuildProtagonistPhases()
 				Fail(TEXT("Aimed at a colonist but the crosshair does not find it"));
 				return;
 			}
-			State->bTookOther = P->TakeOverLookedAt() && P->GetControlled() == State->Other;
+			// No key takes over the colonist in the crosshair any more (sneed 2026-11-29); the overseer's way still does.
+			State->bTookOther = P->TakeOver(State->Other) && P->GetControlled() == State->Other;
 			if (!State->bTookOther)
 			{
-				Fail(TEXT("T did not take over the colonist under the crosshair"));
+				Fail(TEXT("Taking over another colonist did not work"));
 			}
 		}
 		if (PhaseTime >= 1.5f && State->bAimed && !State->bBackToProtagonist)

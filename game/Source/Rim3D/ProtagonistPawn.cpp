@@ -223,14 +223,6 @@ void AProtagonistPawn::OnSwitchModePressed()
 	}
 }
 
-void AProtagonistPawn::OnTakeOverPressed()
-{
-	if (UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>())
-	{
-		Protagonist->TakeOverLookedAt();
-	}
-}
-
 void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPosition, float InCruiseSpeed, float InYaw, int32 InLevel)
 {
 	Thing = InThing;
@@ -319,10 +311,6 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		if (WasPressed(PC, ERim3DAction::SwitchMode))
 		{
 			OnSwitchModePressed();
-		}
-		if (WasPressed(PC, ERim3DAction::TakeOver))
-		{
-			OnTakeOverPressed();
 		}
 		float MouseX = 0.0f;
 		float MouseY = 0.0f;

@@ -1755,6 +1755,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         if (!souls_.enabled && vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim) && !(!victimArmed && m.weaponTool)) {
             // The weapon takes it, and the blocker staggers: no swing of its own for a moment.
             e.message = "blocked";
+            e.stopped = power;
             ++blocks_;
             if (const Gear* parry = reg.try_get<Gear>(victim); parry != nullptr && parry->weapon != kNoEntity && reg.valid(parry->weapon)) {
                 meleeSoundStruck(reg, parry->weapon, e);
@@ -1796,6 +1797,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             if (result.deflected) {
                 e.hit = ProjectileHitKind::Armor;
                 e.message = result.shieldBlocked ? "blocked" : "deflected";  // a raised shield stopped all of it
+                e.stopped = power;
                 const Entity struck = result.shieldBlocked ? result.shield : (result.wear.empty() ? kNoEntity : result.wear.front().first);
                 if (struck != kNoEntity && reg.valid(struck)) {
                     meleeSoundStruck(reg, struck, e);

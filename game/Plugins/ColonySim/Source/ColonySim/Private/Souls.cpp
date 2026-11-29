@@ -943,6 +943,7 @@ bool MeleeSystem::soulsGuard(Entity attacker, const Melee& m, Entity victim, flo
     st->value -= soulsCost(attacker, m) * souls_.blockShare;
     st->lastUse = now();
     e.message = "blocked";
+    e.stopped = power;
     ++blocks_;
     const float negation = std::clamp(shield != nullptr ? souls_.shieldNegation : souls_.weaponNegation, 0.0f, 1.0f);
     if (shield != nullptr) {

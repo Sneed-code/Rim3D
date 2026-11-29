@@ -24,6 +24,7 @@
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SmokeTestDuelRecord.h"
 #include "UnrealClient.h"
 #include "WeaponDrawSubsystem.h"
 
@@ -78,6 +79,9 @@ namespace
 		int32 Staggers = 0;
 		uint8 LastKind[2] = {255, 255};
 		bool LastStunned[2] = {false, false};
+		// -DuelRecord: the scripted play and its frames (SmokeTestDuelRecord.h).
+		TSharedPtr<FDuelRecorder> Recorder;
+		bool bRecordDone = false;
 	};
 
 	const colony::ThingView* DuelSmokeFind(const USimSubsystem& Bridge, colony::Entity Thing)
@@ -178,6 +182,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	const TSharedRef<FDuelSmokeState> State = MakeShared<FDuelSmokeState>();
 	const bool bLooks = FParse::Param(FCommandLine::Get(), TEXT("DuelLooks"));
 	const bool bWatch = FParse::Param(FCommandLine::Get(), TEXT("DuelWatch")) || bLooks;
+	const bool bRecord = FParse::Param(FCommandLine::Get(), TEXT("DuelRecord")) && !bWatch;
 
 	// A fighter with its shield on gets a gladius dropped at its feet, then equips it once the snapshot shows it.
 	const auto Arm = [=](colony::Entity Pawn, bool& bArmed)
@@ -335,7 +340,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	Fight.WarmupSeconds = 6.0f;
 	float Minutes = 240.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("DuelMinutes="), Minutes);
-	Fight.MeasureSeconds = bWatch ? 4.0f : Minutes * 60.0f;
+	Fight.MeasureSeconds = bWatch ? 4.0f : bRecord ? 64.0f : Minutes * 60.0f;
 	Fight.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -447,6 +452,33 @@ void USmokeTestSubsystem::BuildDuelPhases()
 					Notes.Add(TEXT("duel: you hold a gladius and a shield; hold left click for a heavy attack"));
 				}
 			}
+		}
+		// The recording: once you hold the blade and the camera is yours, the script plays and every frame is kept.
+		if (bRecord && State->bControlled && !State->bRecordDone)
+		{
+			USimSubsystem* B = Bridge();
+			if (!State->Recorder.IsValid() && PhaseTime > 2.0f)
+			{
+				State->Recorder = MakeShared<FDuelRecorder>(FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / TEXT("rec"));
+			}
+			if (State->Recorder.IsValid() && B && State->Recorder->Tick(GetWorld(), *B, State->Me, State->Foe, Notes))
+			{
+				Notes.Add(FString::Printf(TEXT("duel record: %d frames in Saved/Smoke/%s/rec"), State->Recorder->GetFrames(), *TestName));
+				State->Recorder.Reset();
+				State->bRecordDone = true;
+			}
+		}
+	};
+	Fight.Verify = [=, this]()
+	{
+		if (State->Recorder.IsValid())
+		{
+			Notes.Add(FString::Printf(TEXT("duel record: cut short at %d frames"), State->Recorder->GetFrames()));
+			State->Recorder.Reset();
+		}
+		if (bRecord && !State->bRecordDone)
+		{
+			Fail(TEXT("duel record: the script did not finish"));
 		}
 	};
 	Phases.Add(MoveTemp(Fight));

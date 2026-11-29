@@ -54,8 +54,6 @@ public:
 	void ToggleMode();
 	/** In direct mode: control another colonist instead. Returns false if it isn't a colonist on the map. */
 	bool TakeOver(colony::Entity Pawn);
-	/** T: takes over the colonist under the crosshair. */
-	bool TakeOverLookedAt();
 	/** Asks to control this colonist at the start of the next frame (safe to call from a UI button). */
 	void RequestControl(colony::Entity Pawn) { RequestedControl = Pawn; }
 

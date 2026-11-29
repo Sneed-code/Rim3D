@@ -1,0 +1,356 @@
+#include "SmokeTestDuelRecord.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
+#include "ImageUtils.h"
+#include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
+#include "UnrealClient.h"
+
+#include "FightSubsystem.h"
+#include "KeyBindings.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
+#include "SimSubsystem.h"
+
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Melee.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace
+{
+	const FName DuelRecPelvis(TEXT("pelvis"));
+	const FName DuelRecHead(TEXT("head"));
+	const FName DuelRecHand(TEXT("hand_r"));
+	const FName DuelRecFootL(TEXT("foot_l"));
+	const FName DuelRecFootR(TEXT("foot_r"));
+
+	FVector DuelRecBone(const ASimPawnActor* Actor, const FName& Bone)
+	{
+		const USkeletalMeshComponent* Body = Actor ? Actor->GetBody() : nullptr;
+		return Body && Body->GetBoneIndex(Bone) != INDEX_NONE ? Body->GetBoneLocation(Bone) : FVector::ZeroVector;
+	}
+
+	FString DuelRecClip(const USimSubsystem& Bridge, const colony::ThingView* View)
+	{
+		if (!View || !View->motionClip.valid() || !Bridge.GetSim())
+		{
+			return TEXT("-");
+		}
+		const colony::MotionClip* Clip = Bridge.GetSim()->combat().motion().clip(View->motionClip);
+		return Clip ? FString(UTF8_TO_TCHAR(Clip->name.c_str())) : FString(TEXT("?"));
+	}
+
+	FString DuelRecKind(const colony::ThingView* View)
+	{
+		return View && View->meleeKind < static_cast<uint8>(colony::SoulsAttack::Count)
+			? FString(UTF8_TO_TCHAR(colony::soulsAttackName(static_cast<colony::SoulsAttack>(View->meleeKind))))
+			: FString(TEXT("-"));
+	}
+}
+
+FDuelRecorder::FDuelRecorder(const FString& InFolder)
+	: Folder(InFolder)
+{
+	IFileManager::Get().DeleteDirectory(*Folder, false, true);
+	IFileManager::Get().MakeDirectory(*Folder, true);
+	CaptureHandle = UGameViewportClient::OnScreenshotCaptured().AddRaw(this, &FDuelRecorder::OnCaptured);
+
+	const FKey Attack = Rim3DKeys::Get(ERim3DAction::Attack);
+	const FKey Guard = Rim3DKeys::Get(ERim3DAction::AimBlock);
+	const FKey Sprint = Rim3DKeys::Get(ERim3DAction::Sprint);
+	const FKey Forward = Rim3DKeys::Get(ERim3DAction::MoveForward);
+	const FKey Back = Rim3DKeys::Get(ERim3DAction::MoveBack);
+	const FKey Jump = Rim3DKeys::Get(ERim3DAction::Jump);
+	const FKey Roll = Rim3DKeys::Get(ERim3DAction::RollDash);
+	const FKey Lock = Rim3DKeys::Get(ERim3DAction::EndFocus);
+	const auto Add = [this](float At, EOp Op, const FKey& Key = FKey(), float Arg = 0.0f, const TCHAR* Text = TEXT(""))
+	{
+		Steps.Add({At, Op, Key, Arg, FString(Text)});
+	};
+	Add(0.2f, EOp::Mark, FKey(), 0.0f, TEXT("lock_on"));
+	Add(0.3f, EOp::Tap, Lock, 0.1f);
+	Add(0.6f, EOp::Mark, FKey(), 0.0f, TEXT("walk_in"));
+	Add(0.6f, EOp::Approach, FKey(), 1.9f);
+	Add(3.6f, EOp::Mark, FKey(), 0.0f, TEXT("light_combo"));
+	Add(3.6f, EOp::Tap, Attack, 0.08f);
+	Add(3.95f, EOp::Tap, Attack, 0.08f);
+	Add(4.3f, EOp::Tap, Attack, 0.08f);
+	Add(6.0f, EOp::Mark, FKey(), 0.0f, TEXT("guard"));
+	Add(6.0f, EOp::Down, Guard);
+	Add(9.0f, EOp::Up, Guard);
+	Add(9.2f, EOp::HealFoe);
+	Add(9.4f, EOp::Mark, FKey(), 0.0f, TEXT("charged_heavy"));
+	Add(9.4f, EOp::Down, Attack);
+	Add(10.9f, EOp::Up, Attack);
+	Add(12.5f, EOp::Mark, FKey(), 0.0f, TEXT("tapped_heavy"));
+	Add(12.5f, EOp::Tap, Attack, 0.35f);
+	Add(14.5f, EOp::Mark, FKey(), 0.0f, TEXT("back_off"));
+	Add(14.5f, EOp::Tap, Back, 0.9f);
+	Add(15.6f, EOp::Mark, FKey(), 0.0f, TEXT("running_attack"));
+	Add(15.6f, EOp::Down, Sprint);
+	Add(15.6f, EOp::Down, Forward);
+	Add(16.4f, EOp::Tap, Attack, 0.08f);
+	Add(16.9f, EOp::Up, Forward);
+	Add(16.9f, EOp::Up, Sprint);
+	Add(18.5f, EOp::Tap, Back, 1.0f);
+	Add(19.7f, EOp::Mark, FKey(), 0.0f, TEXT("running_heavy"));
+	Add(19.7f, EOp::Down, Sprint);
+	Add(19.7f, EOp::Down, Forward);
+	Add(20.5f, EOp::Tap, Attack, 0.45f);
+	Add(21.3f, EOp::Up, Forward);
+	Add(21.3f, EOp::Up, Sprint);
+	Add(22.8f, EOp::HealFoe);
+	Add(23.0f, EOp::Approach, FKey(), 2.2f);
+	Add(24.5f, EOp::Mark, FKey(), 0.0f, TEXT("jump_attack"));
+	Add(24.5f, EOp::Tap, Jump, 0.1f);
+	Add(24.75f, EOp::Tap, Attack, 0.08f);
+	Add(27.0f, EOp::Mark, FKey(), 0.0f, TEXT("jump_heavy"));
+	Add(27.0f, EOp::Tap, Jump, 0.1f);
+	Add(27.2f, EOp::Tap, Attack, 0.5f);
+	Add(29.5f, EOp::Mark, FKey(), 0.0f, TEXT("roll"));
+	Add(29.5f, EOp::Tap, Roll, 0.1f);
+	Add(31.0f, EOp::Approach, FKey(), 1.4f);
+	Add(32.0f, EOp::Mark, FKey(), 0.0f, TEXT("impale"));
+	Add(32.0f, EOp::BreakPoise);
+	Add(32.15f, EOp::Tap, Attack, 0.08f);
+	Add(35.0f, EOp::HealFoe);
+	Add(35.5f, EOp::Mark, FKey(), 0.0f, TEXT("down_foe"));
+	Add(35.5f, EOp::DownFoe);
+	Add(40.0f, EOp::Mark, FKey(), 0.0f, TEXT("finisher_hack"));
+	Add(40.0f, EOp::Approach, FKey(), 1.1f);
+	Add(41.2f, EOp::Tap, Attack, 0.08f);
+	Add(43.5f, EOp::Mark, FKey(), 0.0f, TEXT("wear_torso"));
+	Add(43.5f, EOp::WearTorso);
+	Add(46.8f, EOp::Mark, FKey(), 0.0f, TEXT("finisher_impale"));
+	Add(46.8f, EOp::Approach, FKey(), 1.0f);
+	Add(47.6f, EOp::Tap, Attack, 0.08f);
+	Add(51.0f, EOp::Mark, FKey(), 0.0f, TEXT("corpse"));
+	Add(51.0f, EOp::Tap, Attack, 0.08f);
+	Add(52.6f, EOp::Tap, Attack, 0.08f);
+	Add(55.0f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+	Lines.Add(TEXT("frame,t,step,label,me_x,me_y,me_z,me_pel_x,me_pel_y,me_pel_z,me_head_x,me_head_y,me_head_z,me_hand_x,me_hand_y,me_hand_z,")
+		TEXT("me_footl_z,me_footr_z,me_clip,me_kind,me_phase,me_sim_x,me_sim_y,me_jump_h,foe_pel_x,foe_pel_y,foe_pel_z,foe_clip,foe_kind,foe_phase,")
+		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage"));
+}
+
+FDuelRecorder::~FDuelRecorder()
+{
+	UGameViewportClient::OnScreenshotCaptured().Remove(CaptureHandle);
+	FFileHelper::SaveStringArrayToFile(Lines, *(Folder / TEXT("frames.csv")));
+}
+
+void FDuelRecorder::Press(UWorld* World, const FKey& Key, bool bDown)
+{
+	APlayerController* PC = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
+	if (!PC || !Key.IsValid())
+	{
+		return;
+	}
+	// Into the player controller as a real key would come, so IsInputKeyDown / WasInputKeyJustPressed see it.
+	PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, bDown ? IE_Pressed : IE_Released, bDown ? 1.0f : 0.0f));
+	if (bDown)
+	{
+		Held.Add(Key);
+	}
+	else
+	{
+		Held.Remove(Key);
+	}
+}
+
+void FDuelRecorder::OnCaptured(int32 Width, int32 Height, const TArray<FColor>& Colors)
+{
+	if (!bOwnRequest)
+	{
+		// Someone else's screenshot (the smoke phase's own): written where it asked, as it would have been.
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Colors.GetData(), Colors.Num()), Png);
+		FFileHelper::SaveArrayToFile(Png, *FScreenshotRequest::GetFilename());
+		return;
+	}
+	bOwnRequest = false;
+	IImageWrapperModule& Wrappers = FModuleManager::LoadModuleChecked<IImageWrapperModule>(FName(TEXT("ImageWrapper")));
+	const TSharedPtr<IImageWrapper> Jpeg = Wrappers.CreateImageWrapper(EImageFormat::JPEG);
+	if (Jpeg.IsValid() && Jpeg->SetRaw(Colors.GetData(), static_cast<int64>(Colors.Num()) * sizeof(FColor), Width, Height, ERGBFormat::BGRA, 8))
+	{
+		const TArray64<uint8>& Out = Jpeg->GetCompressed(88);
+		FFileHelper::SaveArrayToFile(Out, *FString::Printf(TEXT("%s/f_%05d.jpg"), *Folder, CaptureIndex));
+	}
+}
+
+bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me, colony::Entity Foe, TArray<FString>& Notes)
+{
+	if (!World || !Bridge.GetSim())
+	{
+		return false;
+	}
+	colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge.GetSim());
+	const float Delta = World->GetDeltaSeconds();
+	Clock += Delta;
+	const colony::ThingView* MeView = Me != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Me) : nullptr;
+	const colony::ThingView* FoeView = Foe != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Foe) : nullptr;
+	const float Apart = MeView && FoeView ? FVector2D::Distance(FVector2D(MeView->x, MeView->y), FVector2D(FoeView->x, FoeView->y)) : 99.0f;
+	const FKey Forward = Rim3DKeys::Get(ERim3DAction::MoveForward);
+
+	// The script.
+	while (Next < Steps.Num() && Steps[Next].At <= Clock)
+	{
+		const FStep& Step = Steps[Next++];
+		switch (Step.Op)
+		{
+			case EOp::Tap:
+				Press(World, Step.Key, true);
+				Releases.Add({Clock + Step.Arg, Step.Key});
+				break;
+			case EOp::Down:
+				Press(World, Step.Key, true);
+				break;
+			case EOp::Up:
+				Press(World, Step.Key, false);
+				break;
+			case EOp::Approach:
+				ApproachWithin = Step.Arg;
+				ApproachUntil = Clock + 3.0f;
+				if (Apart > ApproachWithin)
+				{
+					Press(World, Forward, true);
+				}
+				break;
+			case EOp::BreakPoise:
+				if (Sim.things().spawned(Foe))
+				{
+					colony::Melee& Reel = Sim.things().registry().get_or_emplace<colony::Melee>(Foe);
+					Reel.stunUntil = Sim.time().steps + Sim.melee().souls().postureBreakSteps;
+					Reel.guardStun = false;
+				}
+				break;
+			case EOp::DownFoe:
+				DownUntil = Clock + 4.0f;
+				break;
+			case EOp::WearTorso:
+				WearUntil = Clock + 3.0f;
+				break;
+			case EOp::HealFoe:
+				if (Sim.things().spawned(Foe) && FoeView && !FoeView->dead)
+				{
+					Sim.things().registry().replace<colony::Health>(Foe, colony::Health{});
+					Sim.health().refresh(Foe);
+				}
+				break;
+			case EOp::Mark:
+				Label = Step.Label;
+				Notes.Add(FString::Printf(TEXT("duel record: %s at frame %d (%.2f s), %.2f m apart"), *Label, Frames, Clock, Apart));
+				break;
+		}
+	}
+	for (int32 i = Releases.Num() - 1; i >= 0; --i)
+	{
+		if (Releases[i].Key <= Clock)
+		{
+			Press(World, Releases[i].Value, false);
+			Releases.RemoveAt(i);
+		}
+	}
+	if (ApproachUntil >= 0.0f && (Apart <= ApproachWithin || Clock > ApproachUntil))
+	{
+		ApproachUntil = -1.0f;
+		Press(World, Forward, false);
+	}
+	if (FoeView && !FoeView->dead && Sim.things().spawned(Foe) && Clock - LastBlowAt > 0.25f)
+	{
+		if (DownUntil >= Clock && !FoeView->downed)
+		{
+			const std::vector<std::string> Labels = Sim.health().partLabels(FoeView->def);
+			const auto Head = std::find(Labels.begin(), Labels.end(), std::string("head"));
+			colony::DamagePawnCommand Blow;
+			Blow.pawn = Foe;
+			Blow.damageType = "Blunt";
+			Blow.amount = 5.0f;
+			Blow.part = Head != Labels.end() ? static_cast<int>(Head - Labels.begin()) : -1;
+			Bridge.Submit(Blow);
+			LastBlowAt = Clock;
+		}
+		else if (WearUntil >= Clock && FoeView->downed && !Sim.melee().impaleKills(Me, Foe))
+		{
+			colony::DamagePawnCommand Cut;
+			Cut.pawn = Foe;
+			Cut.damageType = "Cut";
+			Cut.amount = 3.0f;
+			Cut.part = Sim.combat().hitboxPart(Foe, "torso");
+			Bridge.Submit(Cut);
+			LastBlowAt = Clock;
+		}
+	}
+
+	// The frame: a JPEG of what is on screen, and the numbers.
+	CaptureIndex = Frames;
+	bOwnRequest = true;
+	FScreenshotRequest::RequestScreenshot(false);
+	const USimPawnSubsystem* Pawns = World->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* MeActor = Pawns ? Pawns->FindPawn(Me) : nullptr;
+	const ASimPawnActor* FoeActor = Pawns ? Pawns->FindPawn(Foe) : nullptr;
+	const FVector MeAt = MeActor ? MeActor->GetActorLocation() : FVector::ZeroVector;
+	const FVector Pel = DuelRecBone(MeActor, DuelRecPelvis);
+	const FVector Head = DuelRecBone(MeActor, DuelRecHead);
+	const FVector Hand = DuelRecBone(MeActor, DuelRecHand);
+	const FVector FootL = DuelRecBone(MeActor, DuelRecFootL);
+	const FVector FootR = DuelRecBone(MeActor, DuelRecFootR);
+	const FVector FoePel = DuelRecBone(FoeActor, DuelRecPelvis);
+	FVector Cam = FVector::ZeroVector;
+	FRotator CamRot = FRotator::ZeroRotator;
+	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0); PC && PC->PlayerCameraManager)
+	{
+		Cam = PC->PlayerCameraManager->GetCameraLocation();
+		CamRot = PC->PlayerCameraManager->GetCameraRotation();
+	}
+	FString Keys;
+	for (const FKey& Key : Held)
+	{
+		Keys += Key.GetFName().ToString() + TEXT(" ");
+	}
+	FString Damage;
+	if (const UFightSubsystem* Fight = World->GetSubsystem<UFightSubsystem>())
+	{
+		const TArray<FString>& Log = Fight->GetDamageNumberLog();
+		for (int32 i = DamageSeen; i < Log.Num(); ++i)
+		{
+			Damage += Log[i] + TEXT(" ");
+		}
+		DamageSeen = Log.Num();
+	}
+	Lines.Add(FString::Printf(TEXT("%d,%.3f,%lld,%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%s,%s,%d,%.3f,%.3f,%.1f,%.1f,%.1f,%.1f,%s,%s,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.2f,%.2f,%s,%s"),
+		Frames, Clock, static_cast<long long>(Sim.time().steps), *Label, MeAt.X, MeAt.Y, MeAt.Z, Pel.X, Pel.Y, Pel.Z, Head.X, Head.Y, Head.Z,
+		Hand.X, Hand.Y, Hand.Z, FootL.Z, FootR.Z, *DuelRecClip(Bridge, MeView), *DuelRecKind(MeView), MeView ? static_cast<int32>(MeView->meleePhase) : -1,
+		MeView ? MeView->x : 0.0f, MeView ? MeView->y : 0.0f, MeActor ? MeActor->GetJumpHeight() : 0.0f,
+		FoePel.X, FoePel.Y, FoePel.Z, *DuelRecClip(Bridge, FoeView), *DuelRecKind(FoeView), FoeView ? static_cast<int32>(FoeView->meleePhase) : -1,
+		FoeView && FoeView->downed ? 1 : 0, FoeView && FoeView->dead ? 1 : 0, FoeView && FoeView->meleeStunned ? 1 : 0,
+		Cam.X, Cam.Y, Cam.Z, CamRot.Pitch, CamRot.Yaw, *Keys.TrimEnd(), *Damage.TrimEnd()));
+	++Frames;
+	if (Next >= Steps.Num())
+	{
+		// Let go of everything still held.
+		for (const FKey& Key : Held.Array())
+		{
+			Press(World, Key, false);
+		}
+		return true;
+	}
+	return false;
+}

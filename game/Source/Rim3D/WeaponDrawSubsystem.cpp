@@ -285,7 +285,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 	{
 		if (Fight)
 		{
-			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, Event.part, Event.amount);
+			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, Event.part, Event.amount, Event.stopped);
 		}
 		Stop = WeaponHitStopDeflected;
 	}
@@ -294,7 +294,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		// The blow rings off the blocker's weapon: sparks where it met, and the blocker staggers.
 		if (Fight)
 		{
-			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, -1, 4.0f);
+			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, -1, Event.amount, Event.stopped);
 		}
 		Stop = WeaponHitStopBlocked;
 	}
