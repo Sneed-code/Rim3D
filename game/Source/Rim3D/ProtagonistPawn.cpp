@@ -128,6 +128,7 @@ namespace
 	constexpr float ProtagonistMeleeFeelShare = 0.3f;
 	constexpr float ProtagonistMeleeBlurMax = 0.12f;
 	constexpr float ProtagonistMeleeLockShoulder = 65.0f;
+	constexpr float ProtagonistMeleeLockSideYaw = 16.0f;
 	constexpr float ProtagonistMeleeLockShoulderEase = 3.0f;
 
 	float ProtagonistSmooth(float Value)
@@ -442,7 +443,9 @@ void AProtagonistPawn::FollowFocus(float DeltaTime)
 			const float Metres = static_cast<float>(Across.Size() / 100.0);
 			if (Metres > 0.3f)
 			{
-				const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Across.Y), static_cast<float>(Across.X)));
+				// From a little to the right of the line through you to the enemy (Elden Ring's lock sits off to the side): the
+				// view straight down that line hid the enemy behind your back (PC recordings 2026-11-29, enemy 1 m off).
+				const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Across.Y), static_cast<float>(Across.X))) - ProtagonistMeleeLockSideYaw;
 				const float Near = FMath::Clamp(Metres / ProtagonistMeleeLockNear, 0.25f, 1.0f);
 				const float YawShare = 1.0f - FMath::Exp(-DeltaTime / ProtagonistMeleeLockEaseSeconds);
 				const float YawCap = ProtagonistMeleeLockTurn * Near * DeltaTime;
@@ -506,7 +509,10 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	const colony::Map& Map = Bridge->GetSim()->map();
 	const colony::BodyMotionSystem& Bodies = Bridge->GetSim()->combat().motion();
 
-	const double YawRadians = FMath::DegreesToRadians(static_cast<double>(Yaw));
+	// Locked on with a blade the view sits off to the side of the line to the enemy: the keys stay on that line (W walks
+	// at the enemy, A and D circle it).
+	const float MoveYaw = Yaw + (bFocusLocked && IsMeleeCamera() ? ProtagonistMeleeLockSideYaw : 0.0f);
+	const double YawRadians = FMath::DegreesToRadians(static_cast<double>(MoveYaw));
 	const FVector2D Ahead(FMath::Cos(YawRadians), FMath::Sin(YawRadians));
 	const FVector2D Side(-Ahead.Y, Ahead.X);
 	const FVector2D Wanted = (Ahead * Forward + Side * Right).GetSafeNormal();
