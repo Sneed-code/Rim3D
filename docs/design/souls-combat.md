@@ -81,6 +81,33 @@ sneed: "combat has to be more tactical where I time attacks right than spam clic
   eased apart (half each, at most `shieldPushPerStep` 0.03 m each a step, never into a wall); an attack at a raised shield
   is lined up to stop at that distance too.
 
+## Looked at frame by frame (sneed 2026-11-29)
+
+sneed: "the animations are still jarring when I fight ... can you actually look at how it operates". The duel scene now
+has a recorder (smoke `duel -DuelRecord`, run with `-BENCHMARK -FPS=30`; `SmokeTestDuelRecord.cpp`) that plays the duel
+the way a player does, with real key and mouse presses into the player controller (lock on, walk in, a light combo,
+guard, a charged heavy, a tapped heavy, running and running heavy attacks, jump attacks, a roll, the impale on a reeling
+foe, the hack and the impale at the downed and a blow at the corpse), and keeps every frame as a JPEG plus a line of
+numbers: both fighters' hips, head, hand and feet, the camera, the clips, the sim's state (stamina, stun, the press
+kept, the attack delay) and every refused order. What the first recording showed, and what changed:
+
+- **Running attacks never came from the player**: the player's speed (metres a step) was compared with 2.5 metres a
+  second. Now the body's own speed in metres a second, so a sprint and a click is the running attack, a sprint and a
+  hold the running heavy.
+- **The fighters stood inside each other** (hips 0.4-0.9 m apart; the lock-on view swung round as they crossed): two
+  fighters engaged with each other keep `fightRoom` (0.9 m) between centres. The one that isn't the player is eased off
+  (`fightPushPerStep`); the player's own walk stops at that distance. Blows land `idealInset` 0.15 m inside the reach
+  (was 0.4). Critical attacks, finishers and downed bodies are exempt. The shield's room never pushes the player (the
+  drawn body ended up to 0.6 m off the sim's and slid back when the next clip began).
+- **A heavy started from a sprint slid on at 5.5 m/s** under the swing: through its own sword attack the player's feet
+  only shuffle (0.6 of the slow walk).
+- **The sword hand leapt 0.4-1.2 m in a frame right after a hit**: the hit-stop froze the clip while the sim went on, and
+  the picture jumped to catch up. Now it catches up by playing faster.
+- **The camera sat high and looked down** (-19 degrees): the lock-on tilt is now -6 degrees, plus a third of the slope
+  to the enemy's chest, no lower than -20.
+- **The impale at a downed body** is Mixamo's downward stab (`Motion_Knife_Stab_Low`, the "Stabbing" clip) instead of
+  the overhead chop, the blade still guided into the chest.
+
 ## Poise and the impale (sneed 2026-11-28)
 
 "Hitting someone removes poise. Base is 10, a weak attack -2, a strong -6; at 0 it resets and can't drop again for 10 s;
