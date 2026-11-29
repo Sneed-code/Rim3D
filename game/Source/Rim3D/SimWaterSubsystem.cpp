@@ -550,9 +550,15 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 	const colony::Map& Map = Sim.map();
 	if (!WaveTargets[0])
 	{
+		if (bWaveStepMissing)
+		{
+			return;
+		}
 		UMaterialInterface* StepMaterial = LoadObject<UMaterialInterface>(nullptr, WaterWaveStepPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!StepMaterial)
 		{
+			bWaveStepMissing = true;
+			UE_LOG(LogSimWater, Warning, TEXT("Water: %s is missing, no ripples (the water-art step makes it)"), WaterWaveStepPath);
 			return;
 		}
 		for (int32 I = 0; I < 3; ++I)

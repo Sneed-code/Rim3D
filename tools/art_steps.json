@@ -167,6 +167,7 @@
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset"],
       "run": [{"commandlet": "WaterArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
