@@ -694,6 +694,20 @@ private:
 	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
 	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
 	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
+	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
+	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
+	void UpdateMoreMoves(const colony::ThingView& Now, float GameDelta);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> MoveLoopClip;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
+	FVector MoveLoopOffset = FVector::ZeroVector;
+	float MoveLoopRate = 1.0f;
+	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
+public:
+	/** The looping move clip on screen, for smoke tests ("" if none). */
+	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
+private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
 	UPROPERTY()

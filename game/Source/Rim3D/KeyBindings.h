@@ -49,6 +49,7 @@ enum class ERim3DAction : uint8
 	Unstuck,         // F12: after 5 s standing still, moved to the nearest clear spot (docs/design/earthworks.md)
 	NextGrenade,     // R: the next kind of grenade on the belt (frag, molotov...) for G
 	HeavyAttack,     // unused since 2026-11-27 (holding Attack is the heavy, souls-combat.md); kept so saved bindings still read
+	TakeCover,       // Left Ctrl (sneed 2026-11-29, take-cover.md): into the nearest cover, or out of it
 	Count
 };
 

@@ -419,6 +419,42 @@ CoverView CoverTaker::view(Entity pawn) const {
     return v;
 }
 
+CoverView CoverTaker::viewToward(Entity pawn, float tx, float ty) const {
+    CoverView v;
+    const entt::registry& reg = things_.registry();
+    if (!rules_.enabled || !reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
+        return v;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const CellPos here = cellOf(pos);
+    // The side of its cell facing the target most squarely, and the cell beyond it.
+    const bool alongX = std::fabs(tx) >= std::fabs(ty);
+    const int cx = alongX ? (tx > 0.0f ? 1 : -1) : 0;
+    const int cy = alongX ? 0 : (ty > 0.0f ? 1 : -1);
+    const CellPos beyond{here.x + cx, here.y + cy, here.level};
+    if (!map_.inBounds(beyond)) {
+        return v;
+    }
+    const int cls = coverClass(beyond);
+    if (cls == 0) {
+        return v;
+    }
+    // Close enough to it to have its back to it (within the reach the player takes cover from).
+    const float gap = cx > 0 ? static_cast<float>(here.x + 1) - pos.x
+                      : cx < 0 ? pos.x - static_cast<float>(here.x)
+                      : cy > 0 ? static_cast<float>(here.y + 1) - pos.y
+                               : pos.y - static_cast<float>(here.y);
+    if (gap > rules_.reachM * 0.5f) {
+        return v;
+    }
+    v.on = true;
+    v.low = cls == 1;
+    v.nx = static_cast<float>(-cx);
+    v.ny = static_cast<float>(-cy);
+    v.entering = 1.0f;
+    return v;
+}
+
 void CoverTaker::hash(StateHasher& h) const {
     const entt::registry& reg = things_.registry();
     std::vector<Entity> pawns;

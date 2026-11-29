@@ -98,6 +98,9 @@ public:
     void step();
     // What Unreal draws for a pawn in cover (on false if none).
     CoverView view(Entity pawn) const;
+    // Drawn only (nothing changes): a pawn not in cover but standing beside cover on the side of (tx, ty) (its fight
+    // target's way), as if it had taken it. on false if there is none.
+    CoverView viewToward(Entity pawn, float tx, float ty) const;
 
     // The cover cell's kind behind a place: 0 none, 1 low, 2 tall.
     int coverClass(CellPos c) const;

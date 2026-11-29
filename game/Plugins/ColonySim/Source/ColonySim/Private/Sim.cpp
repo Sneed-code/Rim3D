@@ -3615,6 +3615,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
                         const CellPos next{here.x + st.dx, here.y + st.dy, here.level};
                         view.coverDir = static_cast<uint8_t>(dir);
                         view.coverHeight = map_.inBounds(next) ? static_cast<float>(map_.obstacleDm(next)) * 0.1f : 0.0f;
+                        // Any fighter standing still behind cover toward its target is drawn in cover the same way
+                        // the player is (take-cover.md "Everyone"): its back to it, stepping out to shoot is the lean.
+                        if (!view.cover.on && view.vx == 0.0f && view.vy == 0.0f && !view.downed && !view.knockedDown) {
+                            view.cover = coverTaker_->viewToward(entity, dx, dy);
+                        }
                     }
                 }
             }

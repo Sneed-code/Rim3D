@@ -384,3 +384,24 @@ TEST_CASE("Take cover: low cover crouches, the key again or a roll leaves, and n
     open->stepMany(5);
     CHECK_FALSE(open->coverTaker().inCover(alone));
 }
+
+TEST_CASE("Take cover: anyone standing still beside cover toward its target is drawn in it") {
+    auto sim = movesSim();
+    movesWallX(*sim, 12, 8, 12);
+    CHECK(sim->things().spawn("Sandbags", CellPos{20, 10, 0}) != kNoEntity);
+    const Entity behindWall = sim->things().spawn("Human", CellPos{11, 10, 0});
+    const Entity behindBags = sim->things().spawn("Human", CellPos{19, 10, 0});
+    const Entity open = sim->things().spawn("Human", CellPos{30, 30, 0});
+    sim->step();
+    const CoverTaker& cover = sim->coverTaker();
+    const CoverView wall = cover.viewToward(behindWall, 10.0f, 1.0f);
+    CHECK(wall.on);
+    CHECK_FALSE(wall.low);
+    CHECK(wall.nx == doctest::Approx(-1.0f));
+    const CoverView bags = cover.viewToward(behindBags, 10.0f, -2.0f);
+    CHECK(bags.on);
+    CHECK(bags.low);
+    CHECK_FALSE(cover.viewToward(behindWall, -10.0f, 0.0f).on);  // the target is on its open side
+    CHECK_FALSE(cover.viewToward(open, 10.0f, 0.0f).on);
+    CHECK_FALSE(cover.inCover(behindWall));  // drawn only
+}

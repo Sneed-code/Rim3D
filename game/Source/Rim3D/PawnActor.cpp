@@ -540,6 +540,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateCrawl(Now, DeltaTime * Speed);
 	UpdateWallClimb(Bridge, Now);
 	UpdateTraverse(Bridge, Now, Before);
+	UpdateMoreMoves(Now, DeltaTime * Speed);
 	UpdateFinisherKneel(Bridge, Now);
 	UpdateHurt(Bridge, Now, DeltaTime);
 
@@ -3238,6 +3239,41 @@ namespace
 	};
 }
 
+namespace
+{
+	/** A Mixamo clip the art steps imported (mixamo-motions and earlier): Generated/Animations/Mixamo/<Category>/A_<Name>. */
+	UAnimSequence* PawnMixamoClip(const TCHAR* Category, const TCHAR* Name)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/Animations/Mixamo/%s/A_%s.A_%s"), Category, Name, Name);
+		UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+		if (!Clip)
+		{
+			static TSet<FString> Told;
+			if (!Told.Contains(Path))
+			{
+				Told.Add(Path);
+				UE_LOG(LogTemp, Warning, TEXT("More moves: no clip at %s (art step mixamo-motions)"), *Path);
+			}
+		}
+		return Clip;
+	}
+
+	/** The clip's hips (pelvis) at Time against its first frame, in the actor's frame (forward X, right Y, up Z): Mixamo's
+	 *  travel is in its hips, not its root, so a clip played under a body the sim moves has it taken back out. */
+	FVector PawnMixamoHipsTravel(const UAnimSequence& Clip, double Time)
+	{
+		const USkeleton* Skeleton = Clip.GetSkeleton();
+		const int32 Pelvis = Skeleton ? Skeleton->GetReferenceSkeleton().FindBoneIndex(FName(TEXT("pelvis"))) : INDEX_NONE;
+		if (Pelvis == INDEX_NONE)
+		{
+			return FVector::ZeroVector;
+		}
+		const double Length = Clip.GetPlayLength();
+		const FVector T = PawnMotionBoneAt(Clip, Pelvis, FMath::Clamp(Time, 0.0, Length)) - PawnMotionBoneAt(Clip, Pelvis, 0.0);
+		return FVector(T.Y, -T.X, T.Z);
+	}
+}
+
 void ASimPawnActor::PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
@@ -3367,6 +3403,48 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 					const FPawnTraversePath Path(*TraverseClip);
 					TraverseFrom = PawnJumpClipTime(TraverseClip, false);  // from its touch-down
 					TraverseTo = FMath::Max(TraverseFrom + 0.1f, T.landing == LandingKind::Roll ? Path.MotionEnd() : TraverseClip->GetPlayLength());
+				}
+				break;
+			}
+			case TraverseKind::WallRun:
+			case TraverseKind::Slide:
+			case TraverseKind::Skid:
+			case TraverseKind::HangDown:
+			case TraverseKind::HangUp:
+			case TraverseKind::DownFace:
+			{
+				// More moves (parkour.md): Mixamo's clips, held at the sim's moment while the sim carries the body along
+				// its own points; the clip's hips travel is taken out in step with it (see below).
+				bool bBackwards = false;
+				switch (T.kind)
+				{
+					case TraverseKind::WallRun: TraverseClip = PawnMixamoClip(TEXT("Traversal"), TEXT("DiagonalWallRun")); break;
+					case TraverseKind::Slide: TraverseClip = PawnMixamoClip(TEXT("Traversal"), TEXT("RunningSlide")); break;
+					case TraverseKind::Skid: TraverseClip = PawnMixamoClip(TEXT("Traversal"), TEXT("ChangeDirection")); break;
+					case TraverseKind::HangDown:
+						// Into a free hang: Mixamo's drop to it; onto a braced face: its climb up from a braced hang, backwards.
+						TraverseClip = T.freeHang ? PawnMixamoClip(TEXT("Traversal"), TEXT("DropToFreehang")) : PawnMixamoClip(TEXT("Traversal"), TEXT("BracedHangToCrouch"));
+						bBackwards = !T.freeHang;
+						break;
+					case TraverseKind::HangUp:
+						TraverseClip = T.freeHang ? PawnMixamoClip(TEXT("Traversal"), TEXT("FreehangClimb")) : PawnMixamoClip(TEXT("Traversal"), TEXT("BracedHangToCrouch"));
+						break;
+					default: TraverseClip = PawnMixamoClip(TEXT("Traversal"), TEXT("ClimbingDownWall")); break;
+				}
+				if (TraverseClip)
+				{
+					const float Length = TraverseClip->GetPlayLength();
+					float End = Length;
+					if (T.kind == TraverseKind::Skid)
+					{
+						End = 0.45f * Length;  // the stop on the old way; the turn and run off are the player's own
+					}
+					else if (T.kind == TraverseKind::Slide && T.bumped && T.loopSeconds > 0.0f)
+					{
+						End = Length * FMath::Clamp(T.seconds / T.loopSeconds, 0.1f, 1.0f);  // cut short where the slide stopped
+					}
+					TraverseFrom = bBackwards ? Length : 0.0f;
+					TraverseTo = bBackwards ? 0.0f : End;
 				}
 				break;
 			}
@@ -3502,6 +3580,28 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		return;
 	}
 
+	if (T.kind >= TraverseKind::WallRun)
+	{
+		// More moves: the sim's points are the body's; the clip's own hips travel is taken out in step with it, so what
+		// shows is the sim's path plus only the clip's sway about it (no double travel, no snap at the end).
+		const float ClipTime = FMath::Lerp(From, To, U);
+		Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
+		Anim->Montage_SetPosition(TraverseMontage.Get(), ClipTime);
+		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		const FVector Travel = PawnMixamoHipsTravel(*TraverseClip, ClipTime) - PawnMixamoHipsTravel(*TraverseClip, From);
+		// Ground travel: all of it is the sim's. Height: hangs, pull-ups and climbs down are the sim's too; a wall run and a
+		// slide keep the clip's rise and dip over the sim's ground.
+		const bool bSimHeight = T.kind == TraverseKind::HangDown || T.kind == TraverseKind::HangUp || T.kind == TraverseKind::DownFace;
+		const FVector Out(-Travel.X, -Travel.Y, bSimHeight ? -Travel.Z : 0.0);
+		const FAnimMontageInstance* Shown = PawnMontageShown(Anim, TraverseMontage);
+		TraverseOffset = Out * Height * (Shown ? Shown->GetWeight() : 1.0f);
+		if (T.kind == TraverseKind::WallRun)
+		{
+			TraverseOffset.Z -= FMath::Max(0.0f, static_cast<float>(Travel.Z)) * Height;  // the sim's arc is the rise
+		}
+		return;
+	}
+
 	// ---- Held at the sim's moment, the root's path warped onto the sim's points ----
 	const float ClipTime = FMath::Lerp(From, To, U);
 	Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
@@ -3542,6 +3642,139 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	TraverseOffset = Off.SizeSquared() < FMath::Square(400.0) ? Facing.UnrotateVector(Off) : FVector::ZeroVector;
 }
 
+void ASimPawnActor::UpdateMoreMoves(const colony::ThingView& Now, float GameDelta)
+{
+	USimPawnAnimInstance* Anim = GetAnim();
+	UAnimSequence* Want = nullptr;
+	float SpeedCm = 0.0f;        // how fast the sim moves the body along the clip's way (cm per game second), 0 still
+	bool bVertical = false;      // the clip's way is up (a ladder), else along the ground
+	bool bReverse = false;       // played backwards (down a ladder)
+	float HoldShare = -1.0f;     // held at this share of the clip (0 to 1) instead of looping
+	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
+		Now.rollPhase != 0;
+	if (!bBusy)
+	{
+		const colony::HangView& H = Now.hang;
+		const colony::CoverView& C = Now.cover;
+		if (H.on)
+		{
+			// Hanging from an edge: braced (feet on the face) or free (legs down); shimmying along it at the sim's pace.
+			if (H.freeHang)
+			{
+				Want = PawnMixamoClip(TEXT("Traversal"), TEXT("HangingIdle"));
+			}
+			else if (FMath::Abs(H.shimmy) > 0.02f)
+			{
+				Want = PawnMixamoClip(TEXT("Traversal"), H.shimmy > 0.0f ? TEXT("RightShimmy") : TEXT("LeftShimmy"));
+				SpeedCm = FMath::Abs(H.shimmy) * 100.0f;
+			}
+			else
+			{
+				Want = PawnMixamoClip(TEXT("Traversal"), TEXT("BracedHang"));
+			}
+		}
+		else if (Now.climb > 0.0f && Now.ladder)
+		{
+			// Up or down a ladder: hand over hand, as fast as the sim climbs (backwards going down).
+			Want = PawnMixamoClip(TEXT("Traversal"), TEXT("ClimbingLadder"));
+			bVertical = true;
+			bReverse = !Now.climbUp;
+			SpeedCm = 100.0f;  // the ladder's climb (U17): about a metre a second; the rate is matched below to the clip's rise
+		}
+		else if (Now.climb > 0.0f)
+		{
+			// Stairs: running up them at a sprint, walking up, or coming down.
+			Want = !Now.climbUp ? PawnMixamoClip(TEXT("Traversal"), TEXT("DescendingStairs"))
+				: Now.sprinting ? PawnMixamoClip(TEXT("Traversal"), TEXT("RunningUpStairs"))
+				: PawnMixamoClip(TEXT("Traversal"), TEXT("WalkingUpTheStairs"));
+			SpeedCm = Now.sprinting ? 450.0f : 150.0f;
+		}
+		else if (C.on && C.peek == 0 && C.peekShare < 0.5f)
+		{
+			// In cover, tucked in: stepping into it, then still against it or edging along it (leaning out to aim is the
+			// usual aiming pose, the sim moves the body out round the side).
+			if (C.entering < 1.0f)
+			{
+				Want = C.low ? PawnMixamoClip(TEXT("Cover"), TEXT("StandToCover")) : PawnMixamoClip(TEXT("ActionAdventure"), TEXT("ActionAdventureStandToCover"));
+				HoldShare = C.entering;
+			}
+			else if (FMath::Abs(C.slide) > 0.05f)
+			{
+				Want = C.low ? PawnMixamoClip(TEXT("ActionAdventure"), C.slide > 0.0f ? TEXT("ActionAdventureCrouchedSneakingRight") : TEXT("ActionAdventureCrouchedSneakingLeft"))
+					: PawnMixamoClip(TEXT("ActionAdventure"), C.slide > 0.0f ? TEXT("ActionAdventureRightCoverSneak") : TEXT("ActionAdventureLeftCoverSneak"));
+				SpeedCm = FMath::Abs(C.slide) * 100.0f;
+			}
+			else if (C.low)
+			{
+				Want = PawnMixamoClip(TEXT("Cover"), TEXT("CoverIdle"));
+			}
+			else
+			{
+				// Back to the wall, still: the step into cover's last moment, held.
+				Want = PawnMixamoClip(TEXT("ActionAdventure"), TEXT("ActionAdventureStandToCover"));
+				HoldShare = 1.0f;
+			}
+		}
+	}
+	if (!Want || Want->GetPlayLength() <= 0.05f)
+	{
+		if (Anim && MoveLoopMontage.IsValid())
+		{
+			Anim->Montage_Stop(0.25f, MoveLoopMontage.Get());
+		}
+		MoveLoopMontage.Reset();
+		MoveLoopClip = nullptr;
+		MoveLoopOffset = FVector::ZeroVector;
+		return;
+	}
+	const bool bHold = HoldShare >= 0.0f;
+	if (Want != MoveLoopClip || bHold != bMoveLoopHeld || !MoveLoopMontage.IsValid() || !Anim->Montage_IsPlaying(MoveLoopMontage.Get()))
+	{
+		const bool bFrom = MoveLoopMontage.IsValid();
+		MoveLoopClip = Want;
+		bMoveLoopHeld = bHold;
+		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Want, FAnimSlotGroup::DefaultSlotName, bFrom ? 0.2f : 0.25f, 0.25f, 1.0f, bHold ? 1 : 100000);
+		ActionEndSeconds = 0.0;
+	}
+	if (!MoveLoopMontage.IsValid())
+	{
+		MoveLoopOffset = FVector::ZeroVector;
+		return;
+	}
+	const float Length = Want->GetPlayLength();
+	const float Height = bHasLooks ? Looks.Height : 1.0f;
+	if (bHold)
+	{
+		Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), 0.0f);
+		Anim->Montage_SetPosition(MoveLoopMontage.Get(), FMath::Clamp(HoldShare, 0.0f, 1.0f) * Length * 0.999f);
+	}
+	else
+	{
+		// As fast as the body goes: the clip's own pace over one cycle against the sim's (still clips play at their own).
+		const FVector Cycle = PawnMixamoHipsTravel(*Want, Length);
+		const float ClipCm = static_cast<float>(bVertical ? FMath::Abs(Cycle.Z) : FVector2D(Cycle.X, Cycle.Y).Size()) * Height;
+		float Rate = 1.0f;
+		if (SpeedCm > 0.0f && ClipCm > 5.0f)
+		{
+			Rate = FMath::Clamp(SpeedCm / (ClipCm / Length), 0.3f, 3.0f);
+		}
+		MoveLoopRate = FMath::FInterpTo(MoveLoopRate, Rate, GameDelta, 8.0f);
+		Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), bReverse ? -MoveLoopRate : MoveLoopRate);
+	}
+	// The hips' travel in this cycle, taken back out: the sim already moves the body (the climb loop's way, parkour.md).
+	const FAnimMontageInstance* Shown = PawnMontageShown(Anim, MoveLoopMontage);
+	if (Shown)
+	{
+		const double At = FMath::Fmod(static_cast<double>(Shown->GetPosition()) + Length, static_cast<double>(Length));
+		const FVector Travel = PawnMixamoHipsTravel(*Want, At);
+		MoveLoopOffset = FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height * Shown->GetWeight();
+	}
+	else
+	{
+		MoveLoopOffset = FVector::ZeroVector;
+	}
+}
+
 float ASimPawnActor::GetMeleeBodyDegrees() const
 {
 	const FMeleePose Pose = ComputeMeleePose();
@@ -3573,7 +3806,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	AdvanceJump(GameDelta);
 	const float JumpHeight = GetJumpHeight();
 	const bool bMotion = !MotionOffset.IsNearlyZero(0.01) || !CrawlOffset.IsNearlyZero(0.01) || !WallClimbOffset.IsNearlyZero(0.01) ||
-		!TraverseOffset.IsNearlyZero(0.01);
+		!TraverseOffset.IsNearlyZero(0.01) || !MoveLoopOffset.IsNearlyZero(0.01);
 	const bool bJumpFeet = IsJumping() || JumpLandLegsLeft > 0.0f;
 	if (!bReacting && !bMelee && !bRolling && !bMotion && !bJumpFeet && FMath::IsNearlyZero(JumpHeight, 0.01f))
 	{
@@ -3654,6 +3887,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	Offset += CrawlOffset;   // and the crawl clip's
 	Offset += WallClimbOffset;  // and the wall climb's
 	Offset += TraverseOffset;   // and a parkour move's warp onto the real edge (parkour.md)
+	Offset += MoveLoopOffset;   // and a hang, ladder, stairs or cover loop's own travel
 	Body->SetRelativeLocationAndRotation(Offset, RootQuat.Inverse() * RollWorld * LeanWorld * RootQuat * MeleeLocal * PawnBodyRelativeRotation.Quaternion());
 }
 
@@ -3778,6 +4012,9 @@ void ASimPawnActor::StartRagdoll(const FVector& Impulse)
 	TraverseOffset = FVector::ZeroVector;
 	TraverseStarted = -1;
 	TraversePart = -1;
+	MoveLoopMontage.Reset();
+	MoveLoopClip = nullptr;
+	MoveLoopOffset = FVector::ZeroVector;
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, PawnBodyRelativeRotation);
 	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Body->SetCollisionProfileName(TEXT("Ragdoll"));
