@@ -88,7 +88,12 @@ TEST_CASE("sound: guns, animals, melee weapons, terrain and doors have their slo
     for (DefId id : db.idsOfKind("Biomes")) {
         const Def& b = db.get(id);
         CHECK_MESSAGE((!soundSlot(b, "day").empty() && !soundSlot(b, "night").empty()), b.defName());
+        // The Insect sounds setting (sneed 2026-11-29): every night bed has a quiet one without crickets.
+        CHECK_MESSAGE(db.find("SoundCues", soundSlot(b, "nightNoInsects")) != nullptr, b.defName());
     }
+    // The rainforest's cicadas by day give way to wind in the leaves; a day bed without insects keeps its own.
+    CHECK(soundSlot(*db.find("Biomes", "TropicalRainforest"), "dayNoInsects") == "Amb_WindLeaves");
+    CHECK(soundSlot(*db.find("Biomes", "TemperateForest"), "dayNoInsects").empty());
     CHECK(soundSlot(*db.find("Weathers", "RainyThunderstorm"), "thunder") == "Weather_Thunder");
     CHECK(soundSlot(*db.find("Weathers", "Clear"), "loop").empty());
 }

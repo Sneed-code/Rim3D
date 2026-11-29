@@ -149,6 +149,7 @@ EVENT_CUES = {
     "Work_Tailor", "Work_Research", "Work_Clean", "Work_Tend", "Work_Stonecut", "Work_Butcher", "Work_Eat",
     "Work_Refuel", "Work_Handle", "Work_Chat", "Work_Extinguish",
     "Voice_LovinCouple", "Voice_LovinFem",  # Unreal, from the Lovin event (soundLovinCue)
+    "Amb_ShipInterior", "Mus_TitleSpace",  # Unreal, the title screen's ship (SoundSubsystem UpdateBeds)
     # MeleeHit by material (soundMeleeCue): weapon wood or steel on flesh, wood, steel or stone
     "Hit_Wood_Flesh", "Hit_Wood_Wood", "Hit_Wood_Steel", "Hit_Wood_Stone",
     "Hit_Sharp_Steel", "Hit_Sharp_Stone", "Hit_Sharp_Wood", "Hit_Sharp_Dirt", "Hit_Blunt_Steel", "Hit_Blunt_Stone", "Hit_Blunt_Wood", "Hit_Blunt_Dirt",

@@ -24,6 +24,7 @@
 #include "ColonyHudStyle.h"
 #include "CreatorPeople.h"
 #include "DebugScenes.h"
+#include "HudIcons.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -1071,30 +1072,43 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	const float Base = ImGui::GetFontSize();
 	const float ToFont = ImGui::GetStyle().FontSizeBase / FMath::Max(Base, 1.0f);
 
-	// The name: big, widely spaced capitals, a short jade bar under it, then the line about the setting.
-	const float LogoSize = FMath::Clamp(H * 0.11f, 64.0f * Scale, 168.0f * Scale);
-	const float LogoTop = Viewport->Pos.y + H * 0.20f;
+	// The name (sneed 2026-11-29: the game is called Crashlanded; "make the title text better than plain text"): the painted
+	// logo (assets/ui/icons/title_logo.png, tools/title_logo.py: brushed titanium capitals cracked through, the crack
+	// glowing), sliding in and fading up; plain spaced capitals if the picture is missing. No subtitle line.
 	const float LogoAlpha = Fade(0.1f, 1.1f);
+	const float LogoWide = FMath::Min(W * 0.40f, 1100.0f * Scale);
+	const float LogoTop = Viewport->Pos.y + H * 0.18f;
+	float LogoBottom = LogoTop;
+	if (UTexture* Logo = HudIcons::Get(TEXT("title_logo"), LogoWide))
 	{
+		const float Aspect = static_cast<float>(Logo->GetSurfaceHeight()) / FMath::Max(1.0f, Logo->GetSurfaceWidth());
+		const float X = Left + (1.0f - LogoAlpha) * -24.0f * Scale;
+		// The logo's own margin (24 of about 4700 texels) is trimmed off the left so it lines up with the menu words.
+		const float Margin = LogoWide * 24.0f / 4700.0f;
+		Draw->AddImage(ImTextureRef(Logo), ImVec2(X - Margin, LogoTop), ImVec2(X - Margin + LogoWide, LogoTop + LogoWide * Aspect), ImVec2(0.0f, 0.0f),
+			ImVec2(1.0f, 1.0f), IM_COL32(255, 255, 255, static_cast<int32>(255.0f * LogoAlpha)));
+		LogoBottom = LogoTop + LogoWide * Aspect;
+	}
+	else
+	{
+		const float LogoSize = FMath::Clamp(H * 0.08f, 48.0f * Scale, 120.0f * Scale);
 		ImGui::PushFont(nullptr, LogoSize * ToFont);
 		float X = Left + (1.0f - LogoAlpha) * -24.0f * Scale;
-		for (const char* Letter = "RIM3D"; *Letter; ++Letter)
+		for (const char* Letter = "CRASHLANDED"; *Letter; ++Letter)
 		{
 			const char Glyph[2] = {*Letter, 0};
 			Draw->AddText(ImVec2(X, LogoTop), Colour(NgStyle::Text, LogoAlpha), Glyph);
 			X += ImGui::CalcTextSize(Glyph).x + LogoSize * NgTitleLetterSpacing;
 		}
 		ImGui::PopFont();
+		LogoBottom = LogoTop + LogoSize * 1.08f;
 	}
-	const float BarTop = LogoTop + LogoSize * 1.08f;
+	const float BarTop = LogoBottom + 10.0f * Scale;
 	const float BarAlpha = Fade(0.5f, 0.8f);
 	Draw->AddRectFilled(ImVec2(Left, BarTop), ImVec2(Left + 84.0f * Scale * BarAlpha, BarTop + 4.0f * Scale), Colour(NgStyle::Jade, BarAlpha));
-	ImGui::PushFont(nullptr, Base * 1.2f * ToFont);
-	Draw->AddText(ImVec2(Left, BarTop + 18.0f * Scale), Colour(NgStyle::Dim, Fade(0.6f, 0.9f)), "A colony on the rim, year 6650");
-	ImGui::PopFont();
 
 	// The menu: big plain words, no boxes; the one under the mouse brightens, moves in a little and gets the jade bar.
-	float ItemTop = BarTop + 18.0f * Scale + Base * 1.2f + H * 0.07f;
+	float ItemTop = BarTop + H * 0.07f;
 	const float ItemWidth = FMath::Min(W * 0.32f, 520.0f * Scale);
 	const float ItemHeight = Base * 2.35f;
 	int32 ItemIndex = 0;
@@ -1138,7 +1152,7 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	{
 		bMainMenuOpen = false;
 	}
-	if (!bInGame && !Newest.IsEmpty() && Item(TEXT("Continue"), FString::Printf(TEXT("%s, %s"), *Newest, *NewestTime.ToString(TEXT("%d %b %H:%M"))), true, 0.0f))
+	if (!bInGame && !Newest.IsEmpty() && Item(TEXT("Continue"), FString(), true, 0.0f))
 	{
 		LoadFromMenu(Bridge, Newest);
 	}
@@ -1165,7 +1179,7 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	{
 		bSettingsOpen = !bSettingsOpen;
 	}
-	if (Item(TEXT("Debug"), TEXT("test scenes"), false, 0.0f))
+	if (Item(TEXT("Debug"), FString(), false, 0.0f))
 	{
 		MainMenuPage = 5;
 	}
@@ -1174,28 +1188,31 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 		UKismetSystemLibrary::QuitGame(GetWorld(), GetWorld()->GetFirstPlayerController(), EQuitPreference::Quit, false);
 	}
 
-	// The foot of the screen: where the land behind is, and the build.
-	const float FootAlpha = Fade(1.4f, 1.0f);
-	ImGui::PushFont(nullptr, Base * 0.95f * ToFont);
-	const float FootY = Viewport->Pos.y + H - FMath::Max(H * 0.06f, 32.0f * Scale);
-	FString Where;
-	if (Bridge.IsTitleBackdrop() && TitleStageActor.IsValid())
+	// No foot lines (sneed 2026-11-29: no build note, no "high orbit" line, no grey notes beside the menu).
+
+	// The character on show (sneed 2026-11-29): dragging with the left button anywhere off the menu turns her round, the
+	// wheel brings the camera in to her and back.
+	if (ATitleStage* Stage = TitleStageActor.Get())
 	{
-		Where = TEXT("High orbit, over a world on the rim");
+		const ImGuiIO& Io = ImGui::GetIO();
+		const bool bOverMenu = ImGui::IsAnyItemHovered() || ImGui::IsAnyItemActive() || bSettingsOpen;
+		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !bOverMenu && ImGui::IsWindowHovered())
+		{
+			bTitleSpinDrag = true;
+		}
+		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
+		{
+			bTitleSpinDrag = false;
+		}
+		if (bTitleSpinDrag && Io.MouseDelta.x != 0.0f)
+		{
+			Stage->AddSpin(Io.MouseDelta.x * 0.4f / FMath::Max(Scale, 0.5f));
+		}
+		if (Io.MouseWheel != 0.0f && !bOverMenu && ImGui::IsWindowHovered())
+		{
+			Stage->AddZoom(Io.MouseWheel);
+		}
 	}
-	else if (Bridge.IsTitleBackdrop() && Bridge.GetSim() && Bridge.GetDefs())
-	{
-		const colony::Def* Biome = Bridge.GetDefs()->find("Biomes", Bridge.GetSim()->biome());
-		Where = Biome ? FString::Printf(TEXT("The wilds: %s, morning"), *NgCapital(Biome->label())) : FString();
-	}
-	if (!Where.IsEmpty())
-	{
-		const FTCHARToUTF8 WhereText(*Where);
-		const float WhereWide = ImGui::CalcTextSize(WhereText.Get()).x;
-		Draw->AddText(ImVec2(Viewport->Pos.x + W - FMath::Max(W * 0.075f, 48.0f * Scale) - WhereWide, FootY), Colour(NgStyle::Dim, FootAlpha * 0.8f), WhereText.Get());
-	}
-	Draw->AddText(ImVec2(Left, FootY), Colour(NgStyle::Faint, FootAlpha), "Early build. Made for sneed.");
-	ImGui::PopFont();
 	ImGui::End();
 }
 
