@@ -1,0 +1,4 @@
+# Apparel_MarineHelmet (budget 12k tris, 2048 textures)
+Game use: Apparel_MarineHelmet, a powered spacer combat helmet that seals to marine armour, ~3 kg. A full-face armoured helmet with a wide dark visor slit, a jaw guard with breathing vents, side sensor pods, a neck seal ring, gunmetal and khaki plates with panel lines, small amber emissive status lights at the temples.
+Separate parts: `Body`, `Visor` (separate glass-like visor). Emissive map for the lights.
+Axis: worn-helmet convention (origin at the centre of the wearer's head, the point between the ears; +X is where the face looks, +Z up). The inside is hollow and fits an adult head about 16 cm wide, 20 cm front to back and 23 cm crown to chin, with 1 to 2 cm of padding; nothing pokes inside that space. Also deliver a second render of it sitting on a plain grey dummy head for scale (the dummy is NOT in the GLB).

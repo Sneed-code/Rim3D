@@ -1,0 +1,4 @@
+# Apparel_ReconHelmet (budget 10k tris, 2048 textures)
+Game use: Apparel_ReconHelmet, a light spacer scout helmet, ~2 kg. Sleek and close-fitting, a narrow dark visor band, a slim antenna on one side, an optics pod over the right eye that can flip up, matte charcoal plates with cyan emissive edge lines, small vents.
+Separate parts: `Body`, `Visor`, `Optic` (pivot at its hinge). Emissive map.
+Axis: worn-helmet convention (origin at the centre of the wearer's head, the point between the ears; +X is where the face looks, +Z up). The inside is hollow and fits an adult head about 16 cm wide, 20 cm front to back and 23 cm crown to chin, with 1 to 2 cm of padding; nothing pokes inside that space. Also deliver a second render of it sitting on a plain grey dummy head for scale (the dummy is NOT in the GLB).

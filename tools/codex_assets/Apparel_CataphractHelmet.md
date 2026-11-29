@@ -1,0 +1,4 @@
+# Apparel_CataphractHelmet (budget 14k tris, 2048 textures)
+Game use: Apparel_CataphractHelmet, the heaviest spacer assault helmet, ~4 kg. A thick, angular full helmet with layered cheek plates, a narrow T-shaped visor, a raised crest ridge, heavy neck armour rings, dark gunmetal with worn olive paint, rivets and armour bolts, faint red emissive visor glow.
+Separate parts: `Body`, `Visor`. Emissive map.
+Axis: worn-helmet convention (origin at the centre of the wearer's head, the point between the ears; +X is where the face looks, +Z up). The inside is hollow and fits an adult head about 16 cm wide, 20 cm front to back and 23 cm crown to chin, with 1 to 2 cm of padding; nothing pokes inside that space. Also deliver a second render of it sitting on a plain grey dummy head for scale (the dummy is NOT in the GLB).
