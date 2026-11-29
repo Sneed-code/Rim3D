@@ -161,6 +161,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("impaleStandOff", r.impaleStandOff);
     num("criticalKnockdown", r.criticalKnockdown);
     num("idealInset", r.idealInset);
+    num("lungeInset", r.lungeInset);
     num("warpBack", r.warpBack);
     num("aiStaminaFloor", r.aiStaminaFloor);
     for (size_t i = 0; i < 2; ++i) {
@@ -1614,7 +1615,7 @@ void MeleeSystem::soulsLungeCarry(Entity pawn, Melee& m) {
                 clipLeft = std::max(0.0f, motion.forwardAt(c->def, c->hitSeconds) - motion.forwardAt(c->def, bm->time)) * bm->scale;
             }
             const float bodyExtra = std::max(0.0f, motion.bodyRadius(m.target) - kPawnRadius);
-            float ideal = std::max(0.55f, reach(pawn) - souls_.idealInset) + bodyExtra;
+            float ideal = std::max(0.55f, reach(pawn) - souls_.lungeInset) + bodyExtra;
             if (reg.all_of<Blocking>(m.target)) {
                 ideal = std::max(ideal, souls_.shieldRoom + bodyExtra);
             }
@@ -1679,7 +1680,7 @@ bool MeleeSystem::aiLunge(Entity pawn, Entity victim) {
     const float seconds = soulsWindupSeconds(pawn, SoulsAttack::Running, *c);
     const float clipStep = std::max(0.0f, motion.forwardAt(c->def, c->hitSeconds)) * motion.sizeScale(pawn);
     const float bodyExtra = std::max(0.0f, motion.bodyRadius(victim) - kPawnRadius);
-    const float ideal = std::max(0.55f, reach(pawn) - souls_.idealInset) + bodyExtra;
+    const float ideal = std::max(0.55f, reach(pawn) - souls_.lungeInset) + bodyExtra;
     const float carry = souls_.lungeTopSpeed * souls_.aiLungeCarryShare * seconds;
     const float lead = std::max(0.0f, away) * seconds;
     // From no further than the clip's step and the carry bring it in time (less the target's lead); running in at one

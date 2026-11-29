@@ -186,6 +186,9 @@ struct SoulsRules {
     // and is carried in or back to stand `idealInset` metres inside its reach at the blow.
     float trackShare = 0.85f;
     float idealInset = 0.4f;
+    // A running lunge runs deeper in (`lungeInset` inside its reach), so a chaser never stands still winding one up at
+    // someone backing off (the lunge carry's aim; the fighting room keeps standing fighters apart).
+    float lungeInset = 0.4f;
     float warpBack = 0.3f;
     // The fighter AI (ours).
     float aiStaminaFloor = 25.0f;     // below this it backs off and lets its bar refill
