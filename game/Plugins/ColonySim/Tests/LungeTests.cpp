@@ -8,6 +8,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Souls.h"
@@ -102,6 +103,11 @@ struct LungeChase {
 LungeChase lungeTestChase(uint64_t seed, const char* weapon, int steps) {
     LungeChase out;
     auto sim = lungeTestSim(seed);
+    for (int x = 0; x < 64; ++x) {  // no trunk on the chase lane: a lunge rightly stops at one, which isn't what this checks
+        for (int y = 26; y < 36; ++y) {
+            sim->plants().remove(CellPos{x, y, 0});
+        }
+    }
     const Entity hero = lungeTestHero(*sim, 40.5f, 30.5f, nullptr);
     const Entity raider = lungeTestPawn(*sim, 47.5f, 30.5f, weapon);
     sim->submit(SetFactionCommand{raider, 2});
