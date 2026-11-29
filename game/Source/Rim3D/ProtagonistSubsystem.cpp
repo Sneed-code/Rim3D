@@ -463,6 +463,20 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
+	// Walk, run or sprint (sneed 2026-11-29, docs/design/gait.md): the sim drains stamina while the player sprints and
+	// holds it back for a breather after. Sent when the keys change it, and again if the sim's differs for half a second.
+	{
+		const colony::Gait Wanted = Body->GetGait();
+		const colony::ThingView* GaitMe = Bridge->GetCurrentSnapshot().find(Controlled);
+		GaitMismatchSteps = GaitMe && GaitMe->gait != Wanted ? GaitMismatchSteps + 1 : 0;
+		if (GaitSentFor != Controlled || GaitSent != static_cast<uint8>(Wanted) || GaitMismatchSteps > 15)
+		{
+			Bridge->Submit(colony::SetGaitCommand{Controlled, Wanted});
+			GaitSent = static_cast<uint8>(Wanted);
+			GaitSentFor = Controlled;
+			GaitMismatchSteps = 0;
+		}
+	}
 	// Space played a jump: the sim spends its stamina (docs/design/parkour.md).
 	if (Body->TakeJumpRequest())
 	{
@@ -1187,8 +1201,8 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 			// The keys as they are bound now (Settings > Controls changes them, KeyBindings.h).
 			const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
 			const auto Line = [](const FString& Text) { ImGui::TextUnformatted(TCHAR_TO_UTF8(*Text)); };
-			Line(FString::Printf(TEXT("F1 hide   F3 speed   WASD walk   %s slow   %s sprint on/off   mouse look"), *KeyOf(ERim3DAction::WalkSlow), *KeyOf(ERim3DAction::Sprint)));
-			Line(FString::Printf(TEXT("%s jump   %s roll / dash   right mouse aim (a scoped rifle: its scope)   wheel zoom"), *KeyOf(ERim3DAction::Jump), *KeyOf(ERim3DAction::RollDash)));
+			Line(FString::Printf(TEXT("F1 hide   F3 speed   WASD move   %s walk/run   %s sprint on/off   mouse look"), *KeyOf(ERim3DAction::WalkSlow), *KeyOf(ERim3DAction::Sprint)));
+			Line(FString::Printf(TEXT("%s jump   %s dive   right mouse aim (a scoped rifle: its scope)   wheel zoom"), *KeyOf(ERim3DAction::Jump), *KeyOf(ERim3DAction::RollDash)));
 			Line(FString::Printf(TEXT("%s hold: work, and on to the next of its kind / pick up / take weapon   %s put down"), *KeyOf(ERim3DAction::Interact), *KeyOf(ERim3DAction::PutDown)));
 			Line(FString::Printf(TEXT("%s build screen (the bar over this view; %s or Esc back)   %s pick up a gun"), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::EquipWeapon)));
 			Line(FString::Printf(TEXT("%s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::SwitchMode)));
