@@ -2,6 +2,11 @@
 
 Updated 2026-11-29.
 
+Models batch 13 (sneed, 2026-11-29; Codex 6.2 Sol, data and Unreal; `docs/design/codex-models.md` "Batch 13"): **arrows,
+pilas, rockets, mortar shells and hand grenades fly as real models** instead of streaks and blobs; arrows and pilas that
+miss stay stuck in the ground or walls for a minute; **spent cases are real brass and shotgun shells** instead of boxes.
+New Codex models: three arrows, three rockets (triple, doomsday, rocketswarm) and three spent cases.
+
 Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
 ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
 title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
