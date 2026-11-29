@@ -128,6 +128,10 @@ public:
 	bool Patch();
 	/** Crouch or stand up. */
 	bool ToggleCrouch();
+	/** Left Ctrl (take-cover.md): into the nearest cover in reach, or out of it. */
+	bool ToggleCover();
+	/** C while sprinting (parkour.md "More moves"): a slide along the run, stopping at whatever is in the way. */
+	bool Slide();
 	/** Lie down or stand up. */
 	bool ToggleProne();
 	/** Picks up the nearest gun lying within 8 m. False if there is none or one is in hand. */
@@ -136,6 +140,8 @@ public:
 	 *  where the view looks; zero is a backstep). False (and nothing sent) if not in direct mode, the pawn can't roll now or
 	 *  an order went out this step. */
 	bool Roll(const FVector2D& Input);
+	/** The aim key's state last sent to the sim for cover (CoverAimCommand): it leans out round the side while held. */
+	bool bCoverAimSent = false;
 	/** Throws the chosen grenade (R picks; the first on the belt if none): at the locked-on enemy in third person, else at
 	 *  the crosshair's point (F9's ThrowCommand with `player`). G held shows the arc first (DrawGrenadeArc); letting go throws. */
 	bool ThrowGrenade();

@@ -1,0 +1,18 @@
+[
+  {
+    "defName": "CoverRules",
+    "source": "sneed 2026-11-29 (take cover: press the key at anything that is cover and put your back to it, slide along it, aim to lean out round the sides only, no firing over it for now; break cover by holding a way out of it for 2 s, rolling or the key again); every number ours (RimWorld has no cover stance), docs/design/take-cover.md.",
+    "enabled": true,
+    "reachM": 1.4,
+    "lowMinDm": 6,
+    "wallGapM": 0.34,
+    "enterSeconds": 0.35,
+    "moveSpeed": 2.0,
+    "edgeM": 0.3,
+    "endM": 0.08,
+    "peekM": 0.75,
+    "peekOutM": 0.12,
+    "peekSeconds": 0.22,
+    "leaveSeconds": 2.0
+  }
+]

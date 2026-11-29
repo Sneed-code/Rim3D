@@ -1,0 +1,352 @@
+// Parkour (sneed 2026-11-29, docs/design/parkour.md): vault over low things, climb onto walls, roofs and rock tops (at
+// most two storeys, stamina permitting: out of it, the climber falls), walk along tops, drop off edges and roll.
+
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Melee.h"
+#include "ColonySim/Movement.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/Pathfinder.h"
+#include "ColonySim/Rooms.h"
+#include "ColonySim/Save.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/UpperFloors.h"
+
+#include <doctest.h>
+
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace colony;
+
+#define PARKOUR_REQUIRE(...)                                   \
+    do {                                                       \
+        const bool parkourOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(parkourOk, #__VA_ARGS__);                \
+        if (!parkourOk) {                                      \
+            return;                                            \
+        }                                                      \
+    } while (0)
+
+namespace {
+
+std::shared_ptr<const DefDatabase> parkourDefs() {
+    static std::shared_ptr<const DefDatabase> defs = [] {
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors);
+        return std::shared_ptr<const DefDatabase>(db);
+    }();
+    return defs;
+}
+
+std::unique_ptr<Sim> parkourSim() { return std::make_unique<Sim>(SimSettings{11, 48, 0, 0, true}, parkourDefs()); }
+
+// The player's colonist at `cell`, under direct control.
+Entity parkourPlayer(Sim& sim, CellPos cell) {
+    const Entity pawn = sim.things().spawn("Human", cell);
+    sim.things().registry().emplace<Colonist>(pawn);
+    sim.jobs().addWorker(pawn);
+    sim.submit(ControlPawnCommand{pawn});
+    sim.step();
+    return pawn;
+}
+
+// A wall from (x, y0) to (x, y1) on `level`.
+void parkourWall(Sim& sim, int x, int y0, int y1, int level = 0) {
+    for (int y = y0; y <= y1; ++y) {
+        CHECK(sim.things().spawn("Wall", CellPos{x, y, level}) != kNoEntity);
+    }
+}
+
+// Runs the player toward +x (or the way given) at `mps` metres a real second for `steps` steps.
+void parkourRun(Sim& sim, Entity pawn, int steps, float dirX = 1.0f, float dirY = 0.0f, float mps = 4.5f) {
+    entt::registry& reg = sim.things().registry();
+    const float per = mps / 30.0f;
+    for (int i = 0; i < steps; ++i) {
+        const Position& pos = reg.get<Position>(pawn);
+        sim.submit(DirectMoveCommand{pawn, pos.x + dirX * per, pos.y + dirY * per});
+        sim.step();
+    }
+}
+
+// Runs until the pawn is in no move and on what it ends on; false if that takes over `limit` steps.
+bool parkourSettle(Sim& sim, Entity pawn, int limit = 400) {
+    for (int i = 0; i < limit; ++i) {
+        if (!sim.things().registry().all_of<Traverse>(pawn)) {
+            return true;
+        }
+        sim.step();
+    }
+    return false;
+}
+
+TraverseKind parkourKind(Sim& sim, Entity pawn) {
+    const Traverse* t = sim.things().registry().try_get<Traverse>(pawn);
+    return t != nullptr ? t->kind : TraverseKind::None;
+}
+
+}  // namespace
+
+TEST_CASE("Parkour: what a climber can stand on: wall tops, roofs, rock tops, floors") {
+    auto sim = parkourSim();
+    const ParkourSystem& parkour = sim->parkour();
+    Map& map = sim->editMap();
+    parkourWall(*sim, 10, 10, 12);
+    // A closed room (roofed) 20..24 x 20..24.
+    for (int y = 20; y <= 24; ++y) {
+        for (int x = 20; x <= 24; ++x) {
+            if (x == 20 || x == 24 || y == 20 || y == 24) {
+                CHECK(sim->things().spawn("Wall", CellPos{x, y, 0}) != kNoEntity);
+            }
+        }
+    }
+    sim->rooms().update();
+    map.setTerrain(CellPos{30, 30, 0}, Terrain::Rock);
+    const float ground = map.groundHeight(CellPos{10, 11, 0});
+    CHECK(std::isnan(parkour.topSurface(CellPos{5, 5, 1})));                          // open air over open ground
+    CHECK(parkour.topSurface(CellPos{10, 11, 1}) == doctest::Approx(ground + 3.0f));  // a wall's top
+    CHECK(parkour.topSurface(CellPos{22, 22, 1}) == doctest::Approx(map.groundHeight(CellPos{22, 22, 0}) + 3.0f));  // the roof
+    CHECK(parkour.topSurface(CellPos{30, 30, 1}) == doctest::Approx(map.groundHeight(CellPos{30, 30, 0}) + 4.0f));  // rock
+
+    // From the ground, the wall's column is a surface up a level (climbed); open ground is a floor; from a top, open
+    // ground beside it is a drop.
+    const ParkourColumn wall = parkour.column(10, 11, 0);
+    CHECK(wall.kind == ParkourColumn::Kind::Surface);
+    CHECK(wall.level == 1);
+    CHECK_FALSE(wall.floor);
+    const ParkourColumn open = parkour.column(9, 11, 0);
+    CHECK(open.kind == ParkourColumn::Kind::Surface);
+    CHECK(open.floor);
+    CHECK(parkour.column(9, 11, 1).kind == ParkourColumn::Kind::Drop);
+
+    // Sandbags are low: vaulted.
+    CHECK(sim->things().spawn("Sandbags", CellPos{15, 15, 0}) != kNoEntity);
+    CHECK(parkour.column(15, 15, 0).kind == ParkourColumn::Kind::Vault);
+}
+
+TEST_CASE("Parkour: the player runs into a wall, climbs it, walks along the top and rolls off the far side") {
+    auto sim = parkourSim();
+    parkourWall(*sim, 12, 4, 16);
+    const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+    entt::registry& reg = sim->things().registry();
+    // Run at it: a climb starts at the face.
+    bool climbed = false;
+    for (int i = 0; i < 90 && !climbed; ++i) {
+        parkourRun(*sim, pawn, 1);
+        climbed = parkourKind(*sim, pawn) == TraverseKind::Climb;
+    }
+    PARKOUR_REQUIRE(climbed);
+    const float before = sim->melee().stamina(pawn);
+    // Drawn on the way: the snapshot follows the move.
+    for (int i = 0; i < 20; ++i) {
+        sim->step();
+    }
+    Snapshot snap;
+    sim->writeSnapshot(snap);
+    bool seen = false;
+    for (const ThingView& v : snap.things) {
+        if (v.id == pawn) {
+            seen = v.traverse.kind == TraverseKind::Climb && v.traverse.seconds > 1.0f && v.z > sim->map().heightAt(v.x, v.y) + 0.1f;
+        }
+    }
+    CHECK(seen);
+    PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
+    // On top: a level up, standing on the wall's top at 3 m, a good deal of stamina spent.
+    const Position& pos = reg.get<Position>(pawn);
+    CHECK(pos.level == 1);
+    CHECK(static_cast<int>(std::floor(pos.x)) == 12);
+    PARKOUR_REQUIRE(reg.all_of<Perch>(pawn));
+    CHECK(reg.get<Perch>(pawn).z == doctest::Approx(sim->map().groundHeight(CellPos{12, 10, 0}) + 3.0f));
+    CHECK(sim->melee().stamina(pawn) < before - 20.0f);
+    CHECK(sim->parkour().climbs() == 1);
+
+    // Along the top (north), staying on it.
+    parkourRun(*sim, pawn, 30, 0.0f, 1.0f, 2.0f);
+    CHECK(reg.all_of<Perch>(pawn));
+    CHECK(reg.get<Position>(pawn).y > 11.5f);
+    CHECK(reg.get<Position>(pawn).level == 1);
+
+    // Off the far side at a run: a drop, a roll, then on the ground beyond, moving on.
+    bool dropped = false;
+    for (int i = 0; i < 30 && !dropped; ++i) {
+        parkourRun(*sim, pawn, 1);
+        dropped = parkourKind(*sim, pawn) == TraverseKind::Drop;
+    }
+    PARKOUR_REQUIRE(dropped);
+    CHECK(reg.get<Traverse>(pawn).landing == LandingKind::Roll);
+    bool rolled = false;
+    for (int i = 0; i < 200 && reg.all_of<Traverse>(pawn); ++i) {
+        rolled = rolled || parkourKind(*sim, pawn) == TraverseKind::Land;
+        sim->step();
+    }
+    CHECK(rolled);
+    CHECK_FALSE(reg.all_of<Perch>(pawn));
+    CHECK(reg.get<Position>(pawn).level == 0);
+    CHECK(reg.get<Position>(pawn).x > 14.5f);  // the roll carried it on
+    CHECK(sim->parkour().rolls() == 1);
+}
+
+TEST_CASE("Parkour: two storeys is the most, and a climber out of stamina lets go and falls") {
+    auto sim = parkourSim();
+    // A two-storey wall: a wall, an upper floor over it, a wall on that floor.
+    parkourWall(*sim, 12, 4, 16);
+    sim->rooms().update();
+    for (int y = 4; y <= 16; ++y) {
+        CHECK(sim->upperFloors().lay(CellPos{12, y, 1}));
+    }
+    parkourWall(*sim, 12, 4, 16, 1);
+    sim->rooms().update();
+    const ParkourColumn col = sim->parkour().column(12, 10, 0);
+    CHECK(col.kind == ParkourColumn::Kind::Surface);
+    CHECK(col.level == 2);
+    CHECK(col.z == doctest::Approx(sim->map().groundHeight(CellPos{12, 10, 0}) + 6.0f));
+
+    SUBCASE("with a full bar it gets to the top") {
+        const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+        bool climbed = false;
+        for (int i = 0; i < 90 && !climbed; ++i) {
+            parkourRun(*sim, pawn, 1);
+            climbed = parkourKind(*sim, pawn) == TraverseKind::Climb;
+        }
+        PARKOUR_REQUIRE(climbed);
+        CHECK(sim->things().registry().get<Traverse>(pawn).loopSteps > 0);  // hand over hand above the catch
+        PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
+        CHECK(sim->things().registry().get<Position>(pawn).level == 2);
+        CHECK(sim->melee().stamina(pawn) < 20.0f);  // it took nearly the whole bar
+        CHECK(sim->parkour().fallsOff() == 0);
+    }
+    SUBCASE("with half a bar it falls off part way") {
+        const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+        sim->melee().spendStamina(pawn, 50.0f);
+        bool climbed = false;
+        for (int i = 0; i < 90 && !climbed; ++i) {
+            parkourRun(*sim, pawn, 1);
+            climbed = parkourKind(*sim, pawn) == TraverseKind::Climb;
+        }
+        PARKOUR_REQUIRE(climbed);
+        PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
+        CHECK(sim->parkour().fallsOff() == 1);
+        CHECK(sim->things().registry().get<Position>(pawn).level == 0);
+        CHECK_FALSE(sim->things().registry().all_of<Perch>(pawn));
+        CHECK(sim->things().registry().get<Position>(pawn).x < 12.0f);  // back down on its own side
+    }
+}
+
+TEST_CASE("Parkour: three storeys is too high, and nobody climbs out from under a roof") {
+    auto sim = parkourSim();
+    parkourWall(*sim, 12, 4, 16);
+    sim->rooms().update();
+    for (int level = 1; level <= 2; ++level) {
+        for (int y = 4; y <= 16; ++y) {
+            CHECK(sim->upperFloors().lay(CellPos{12, y, level}));
+        }
+        parkourWall(*sim, 12, 4, 16, level);
+        sim->rooms().update();
+    }
+    const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+    parkourRun(*sim, pawn, 90);
+    CHECK(sim->parkour().climbs() == 0);
+    CHECK(sim->things().registry().get<Position>(pawn).x < 12.0f);
+
+    // A roofed room: pushing into its wall from inside climbs nothing.
+    auto inside = parkourSim();
+    for (int y = 20; y <= 26; ++y) {
+        for (int x = 20; x <= 26; ++x) {
+            if (x == 20 || x == 26 || y == 20 || y == 26) {
+                CHECK(inside->things().spawn("Wall", CellPos{x, y, 0}) != kNoEntity);
+            }
+        }
+    }
+    inside->rooms().update();
+    const Entity indoors = parkourPlayer(*inside, CellPos{23, 23, 0});
+    parkourRun(*inside, indoors, 60);
+    CHECK(inside->parkour().climbs() == 0);
+}
+
+TEST_CASE("Parkour: running at sandbags vaults them in stride, and so does a walker whose path crosses them") {
+    auto sim = parkourSim();
+    for (int y = 4; y <= 16; ++y) {
+        CHECK(sim->things().spawn("Sandbags", CellPos{12, y, 0}) != kNoEntity);
+    }
+    const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+    entt::registry& reg = sim->things().registry();
+    bool vaulted = false;
+    for (int i = 0; i < 90 && !vaulted; ++i) {
+        parkourRun(*sim, pawn, 1);
+        vaulted = parkourKind(*sim, pawn) == TraverseKind::Vault;
+    }
+    PARKOUR_REQUIRE(vaulted);
+    const Traverse t = reg.get<Traverse>(pawn);
+    CHECK(t.topZ > sim->map().heightAt(12.5f, 10.5f) + 0.8f);
+    CHECK(t.x1 > 13.0f);
+    PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
+    CHECK(reg.get<Position>(pawn).x > 13.2f);
+    CHECK(reg.get<Mover>(pawn).vx > 0.1f);  // still running
+
+    // A colonist walking over to the far side vaults on the way.
+    const Entity walker = sim->things().spawn("Human", CellPos{8, 6, 0});
+    std::vector<CellPos> path;
+    PARKOUR_REQUIRE(sim->pathfinder().findPath(CellPos{8, 6, 0}, CellPos{17, 6, 0}, path));
+    smoothPath(sim->map(), 8.5f, 6.5f, path, 0);
+    reg.get<Mover>(walker).walkTo(8.5f, 6.5f, std::move(path));
+    const uint64_t vaultsBefore = sim->parkour().vaults();
+    bool walkerVaulted = false;
+    for (int i = 0; i < 400 && reg.get<Position>(walker).x < 16.5f; ++i) {
+        sim->step();
+        walkerVaulted = walkerVaulted || parkourKind(*sim, walker) == TraverseKind::Vault;
+    }
+    CHECK(walkerVaulted);
+    CHECK(sim->parkour().vaults() > vaultsBefore);
+    CHECK(reg.get<Position>(walker).x > 16.0f);
+}
+
+TEST_CASE("Parkour: jumping costs stamina, and an empty bar stops the jump") {
+    auto sim = parkourSim();
+    const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+    const float full = sim->melee().stamina(pawn);
+    const uint64_t first = sim->submit(JumpCommand{pawn});
+    sim->step();
+    for (const Event& e : sim->events()) {
+        CHECK_FALSE((e.type == EventType::CommandFailed && e.command == first));
+    }
+    CHECK(sim->melee().stamina(pawn) < full);
+    sim->melee().spendStamina(pawn, 1000.0f);
+    const uint64_t second = sim->submit(JumpCommand{pawn});
+    sim->step();
+    bool failed = false;
+    for (const Event& e : sim->events()) {
+        failed = failed || (e.type == EventType::CommandFailed && e.command == second);
+    }
+    CHECK(failed);
+}
+
+TEST_CASE("Parkour: a climb in the middle survives a save and a load, and both go on the same") {
+    auto sim = parkourSim();
+    parkourWall(*sim, 12, 4, 16);
+    const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+    bool climbed = false;
+    for (int i = 0; i < 90 && !climbed; ++i) {
+        parkourRun(*sim, pawn, 1);
+        climbed = parkourKind(*sim, pawn) == TraverseKind::Climb;
+    }
+    PARKOUR_REQUIRE(climbed);
+    sim->stepMany(10);
+    const std::vector<uint8_t> bytes = saveSim(*sim);
+    SaveLoadResult result = loadSim(bytes, parkourDefs());
+    PARKOUR_REQUIRE(result.sim != nullptr);
+    std::unique_ptr<Sim> loaded = std::move(result.sim);
+    CHECK(loaded->stateHash() == sim->stateHash());
+    sim->stepMany(60);
+    loaded->stepMany(60);
+    CHECK(loaded->stateHash() == sim->stateHash());
+    CHECK(loaded->things().registry().all_of<Perch>(pawn));
+}

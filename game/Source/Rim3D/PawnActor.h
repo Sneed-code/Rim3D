@@ -195,6 +195,10 @@ public:
 	/** Up or down the face of a wall (docs/design/climbing.md): whether the climb clip plays, and how often it started. */
 	bool IsWallClimbing() const { return WallClimbMontage.IsValid(); }
 	int32 GetWallClimbsPlayed() const { return WallClimbsPlayed; }
+	/** Parkour moves drawn (smoke tests), and whether one is on screen now. */
+	int32 GetTraversesPlayed() const { return TraversesPlayed; }
+	bool IsTraversing() const { return TraverseMontage.IsValid(); }
+	FVector GetTraverseOffset() const { return TraverseOffset; }
 	/** Whether the body is bent over a wound it is patching. */
 	bool IsPatchPosed() const { return bPatchPosed; }
 
@@ -306,6 +310,8 @@ public:
 	/** The body moved by what the clip set-back's estimate missed, once its pose for this frame is worked out (from
 	 *  USimPawnAnimInstance after it evaluates). */
 	void RefreshMotionSetBack();
+	/** After the pose is worked out: a landing's body placed from the pose as drawn (parkour.md). */
+	void RefreshTraverseSetBack();
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
@@ -340,6 +346,7 @@ public:
 	bool IsActionPlaying() const;
 
 protected:
+	virtual void PostInitializeComponents() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
@@ -686,6 +693,68 @@ private:
 	TWeakObjectPtr<class UAnimMontage> WallClimbMontage;
 	FVector WallClimbOffset = FVector::ZeroVector;
 	int32 WallClimbsPlayed = 0;
+	// Parkour (docs/design/parkour.md): a vault, mantle, climb, drop or landing the sim has the pawn in, drawn with the
+	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
+	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
+	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
+	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
+	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
+	void UpdateMoreMoves(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Everyday motions (sneed 2026-11-29, docs/design/pawns.md "Everyday motions"): the looping clip for what the sim has
+	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
+	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
+	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> MoveLoopClip;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
+	FVector MoveLoopOffset = FVector::ZeroVector;
+	float MoveLoopRate = 1.0f;
+	/** Where the loop is (s): the clip is set there every frame, so its hips and the travel taken out are the same frame's
+	 *  (played on by itself, the pose was a frame ahead and a loop's wrap popped the body by its whole cycle). */
+	float MoveLoopTime = 0.0f;
+	/** The loop's travel taken out in full (before its blend weight), and the last loop's while it blends out: a clip's
+	 *  hips can be a metre off its root (stepping to cover), so its offset fades with it, not in one frame. */
+	FVector MoveLoopFull = FVector::ZeroVector;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopFadeMontage;
+	FVector MoveLoopFadeFull = FVector::ZeroVector;
+	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
+	/** The last loop's travel, weighted as it blends out (nought once it has). */
+	FVector MoveLoopFadeOffsetNow();
+public:
+	/** The looping move clip on screen, for smoke tests ("" if none). */
+	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
+	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+private:
+	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
+	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> TraverseClip;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> TraverseLoopClip;
+	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
+	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
+	TWeakObjectPtr<class UAnimMontage> MixamoFadeMontage;  // a finished Mixamo move's clip (a slide, a hang) while it fades out
+	FVector MixamoFadeOffset = FVector::ZeroVector;      // its travel taken out, in full, scaled by its weight as it fades
+	FVector TraverseOffset = FVector::ZeroVector;
+	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
+	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them
+	bool bTraverseLandCarried = false;
+	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose
+	int64 TraverseStarted = -1;
+	uint8 TraverseKindShown = 0;
+	uint8 TraverseLandingShown = 0;
+	int32 TraversePart = -1;        // the climb's part on screen: 0 run-up and catch, 1 hand over hand, 2 pull over
+	float TraverseFrom = 0.0f;      // clip seconds the move's (or the catch's) first moment plays
+	float TraverseGrab = 0.0f;      // clip seconds the hands have the edge (Climb)
+	float TraverseTo = 0.0f;        // clip seconds its last moment plays
+	float TraverseSpeedShown = 0.0f;
+	float TraverseVaultPeak = 0.0f;  // cm the vault clip's root rises over its stretch's start
+	float TraverseLoopRise = 0.0f;  // cm the loop clip's hips rise in one cycle, for this body
+	int32 TraverseLoopPelvis = INDEX_NONE;
+	FVector TraverseLoopPelvisStart = FVector::ZeroVector;
+	bool bTraverseLoopTried = false;
+	int32 TraversesPlayed = 0;
 	/** The lineage's jump height (cat-strain 2), from the snapshot, and the one fixed for the jump under way. */
 	float JumpHeightFactor = 1.0f;
 	float JumpFactor = 1.0f;

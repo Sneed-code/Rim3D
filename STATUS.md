@@ -1,6 +1,49 @@
 # Status
 
-Updated 2026-11-28.
+Updated 2026-11-29.
+
+More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
+"More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall
+face at a glance), **running up a wall** in one go, **slides** (C at a sprint; they stop at whatever is in the way, never
+through it), **skids** on a hard turn from a sprint, **hanging from edges** (walk off a high edge: braced or free hang,
+shimmy, pull up, climb down, let go), ladder and stairs clips. **Take cover** with Left Ctrl at any wall, sandbags or
+cover in reach: slide along it, right mouse leans out round the side to aim, leave by holding away 2 s, rolling or Ctrl
+again; every fighter beside cover toward its target is drawn in it. Walk slowly moved to Left Alt. **Everyday motions**
+for every pawn from what the sim says it is doing: sowing, pulling plants, picking fruit, milking, dancing at parties
+(women also the catwalk), talk gestures (beckoning, laughing, flirting, arguing, kissing), coughing in a sick bed, a
+seizure when stunned, yawns and bug swatting. 72 Mixamo clips through the new art step `mixamo-motions`.
+
+Scanned skin (sneed, 2026-11-28; art steps and editor tools, `docs/design/scanned-skin.md`): the MetaHuman Creator's
+free scanned skin baked onto the MakeHuman creator bases' own texture layout, so skin colour, pigment, wrinkles, blood
+and clothes keep working. New `ScanSkin` commandlet (`scan-skin-export`) writes the MetaHuman body and face and the
+textures; `tools/makehuman/scan_skin.py` (`scan-skin-bake`, Blender; installs OpenCV and the LBF landmark model the
+first time) lines them up by skeleton and 68 face landmarks, settles them onto the skin and bakes colour, normal,
+roughness and cavity (`skin_scan*.png`); MakeHumanArt uses them for the 4K skin. The body keeps MakeHuman's own colours
+(nipples, lips, nails where they were) with the scan's pores, freckles and blotches; the face's colour is the scan's
+(synth Ada for women, synth Bruce for men: darker stubbled presets turn green when lightened), toned to the body and
+faded into it down the neck; the groin is evened to the body's tone (MakeHuman paints it 25% paler). PC test in a test
+clone: both bodies baked at 4096 px (about 3 min each), landmarks 0.4 cm after fitting, MakeHumanArt clean, close-ups
+on branch `claude/shots-scanskin`.
+
+Parkour (sneed, 2026-11-28; sim, data, art step and Unreal; `docs/design/parkour.md`): **running at something low
+(tables, benches, sandbags, barricades) vaults it in stride**, AI walkers too; **running at a face as high as you or
+higher climbs it** (walls, doors, rock faces, roof edges, cliffs) up to **two storeys (6.6 m)**, never trees, never out
+from under a roof; the player **stands and walks on wall tops, roofs and rock tops**, steps up onto higher ones and
+**drops off edges**; falls of 1.5 to 7 m end in a **forward roll that keeps the run going**, higher ones in a hard
+landing, **never any fall damage**. **Stamina**: climbing drains it fast (a full bar is about two storeys), out of it the
+climber lets go and falls; a vault costs a little, a jump 10 (`JumpCommand`, no jump on an empty bar). The sim decides
+every move and its timing (`ParkourSystem`, saved); Unreal plays the Game Animation Sample's vault, hurdle, mantle and
+climb clips held at the sim's moment, their root warped onto the real edge and ending exactly where the sim's move
+ends (no pops), with Mixamo's hand-over-hand climb between the catch and the pull over on tall faces (new art step
+`mixamo-climb`). New smoke test `parkour`.
+
+MetaHuman-style eyes and finer skin (sneed, 2026-11-28; Unreal editor only, `docs/design/makehuman.md` "Eyes" and
+"Skin realism"): the eye material bends each view ray through a **bulging cornea** down to a deep **iris plane**, so the
+iris sits inside the eye and shifts with the view, uses **MetaHuman's iris pattern and sclera veins**, a dark limbal
+ring, shading towards the lids and corners and a **clear-coat wet film**; the creator's eye colour, strength and the
+Drow's red work as before. Skin gets a second pore layer (hides the tiling) and **pore cavities** that dim the shine and
+darken the colour slightly. Applies with the makehuman-bodies art step on the next update. PC test (test clone): builds with MSVC, all art steps and shaders clean; creator eye colours were about twice too dark (old formula darkened them by the texture), now used as picked; iris depth 0.6, veins stronger.
+Scanned skin projection is its own thread; tear-line and eye-shadow meshes are in BACKLOG.
 
 Running lunges and the jump's landing (sneed, 2026-11-28; sim, data and Unreal; `docs/design/souls-combat.md` "Running
 lunges", "The jump's landing"): **chasers run into you** instead of stopping to swing: every weapon kind and the bare fists

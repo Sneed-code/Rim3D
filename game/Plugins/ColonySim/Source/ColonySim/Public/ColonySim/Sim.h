@@ -55,6 +55,8 @@ class JobSystem;
 class Lights;
 class Windows;
 class MeleeSystem;
+class ParkourSystem;
+class CoverTaker;
 class DeepResources;
 class Mineables;
 class MovementSystem;
@@ -433,6 +435,11 @@ public:
     // Melee swings, blocks and dodges (docs/design/melee.md).
     MeleeSystem& melee() { return *melee_; }
     const MeleeSystem& melee() const { return *melee_; }
+    // Vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
+    ParkourSystem& parkour() { return *parkour_; }
+    const ParkourSystem& parkour() const { return *parkour_; }
+    CoverTaker& coverTaker() { return *coverTaker_; }
+    const CoverTaker& coverTaker() const { return *coverTaker_; }
 
     // Opinions, interactions, bonds and social fights (docs/design/social.md).
     SocialSystem& social() { return *social_; }
@@ -717,6 +724,8 @@ private:
     std::vector<PendingWreck> wrecks_;  // empty between steps (settleWrecks), so not saved
     std::vector<Checkpoint> checkpoints_;
     std::unique_ptr<MeleeSystem> melee_;  // after the fighters, which hold a pointer to it
+    std::unique_ptr<ParkourSystem> parkour_;  // after melee_ (stamina)
+    std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ArtillerySystem> artillery_;
     std::unique_ptr<FieldCare> fieldCare_;    // after the raids, the fighters and the jobs, which hold a pointer to it

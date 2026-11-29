@@ -105,10 +105,18 @@ public:
 	int32 GetSimLevel() const { return Level; }
 	/** Follows the sim's colonist while it climbs (the body stands still) and takes its place and level when it gets
 	 *  to another level. Called every frame with the newest snapshot's colonist. */
-	void FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing);
+	void FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bSimLed = false);
 	bool IsClimbing() const { return bClimbing; }
 	/** True once, with the direction pushed, when the body walked into stairs or a ladder: the subsystem sends the climb. */
 	bool TakeClimbRequest(FVector2D& OutDirection);
+	/** Parkour (docs/design/parkour.md): where the body pushed this step beyond where it could go (into a wall face, off
+	 *  an upper floor's edge), sim metres from its position; taken once by the subsystem, which sends the sim the place
+	 *  pushed for so the sim sees the push and starts a climb, a mantle or a drop. Zero if it walked freely. */
+	FVector2D TakePushIntent();
+	/** True once after Space was pressed and the jump played: the subsystem sends the sim's JumpCommand (its stamina). */
+	bool TakeJumpRequest();
+	/** Standing on a top surface (a wall's top, a roof, a rock top): walking follows the sim's parkour columns. */
+	void SetPerched(bool bOn) { bPerched = bOn; }
 
 	colony::Entity GetThing() const { return Thing; }
 	float GetYaw() const { return Yaw; }
@@ -163,7 +171,13 @@ private:
 	FVector2D Position = FVector2D::ZeroVector;  // sim metres
 	int32 Level = 0;
 	bool bClimbing = false;
+	/** Hanging from an edge or in cover (parkour.md, take-cover.md): the body is where the sim has it, and the keys only
+	 *  say which way to go (shimmy, pull up, climb down; slide along the cover or break it), sent as a push. */
+	bool bSimLed = false;
 	bool bClimbWanted = false;
+	bool bPerched = false;
+	bool bJumpWanted = false;
+	FVector2D PushIntent = FVector2D::ZeroVector;
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */
 	float ClimbWait = 0.0f;

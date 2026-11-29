@@ -1163,6 +1163,34 @@ struct UnstuckCommand {
     Entity pawn = kNoEntity;
 };
 
+// The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
+// ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
+// of stamina (Unreal then doesn't jump).
+struct JumpCommand {
+    Entity pawn = kNoEntity;
+};
+
+// The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
+// runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
+// ParkourRules slideMinSpeed, is mid-move or out of stamina.
+struct SlideCommand {
+    Entity pawn = kNoEntity;
+};
+
+// The player's colonist takes cover (`take`) at the nearest wall, sandbags or other cover in reach, or leaves it
+// (docs/design/take-cover.md). Fails if the pawn isn't under direct control, or (taking) there is no cover in reach.
+struct CoverCommand {
+    Entity pawn = kNoEntity;
+    bool take = true;
+};
+
+// The aim key held (`aiming`) or let go while the player's colonist is in cover: at an end of the cover it leans out
+// round the side to aim, and back in when let go (take-cover.md). Fails if the pawn is not in cover.
+struct CoverAimCommand {
+    Entity pawn = kNoEntity;
+    bool aiming = false;
+};
+
 // Work groups (docs/design/ui-layout.md, the Work tab): puts a colonist in a named group the player uses to sort and
 // filter the work grid (Fighters, Growers, any name). Up to 24 characters; an empty name takes the colonist out of its
 // group. Groups only sort the grid: the work a colonist does still comes from its priorities. Fails for a pawn that is
@@ -1243,7 +1271,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SleepCommand, SetLandingZoneCommand,
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
-                             SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand>;
+                             SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
+                             SlideCommand, CoverCommand, CoverAimCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

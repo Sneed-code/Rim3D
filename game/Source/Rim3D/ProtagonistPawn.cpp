@@ -22,6 +22,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Water.h"
 
@@ -183,7 +184,35 @@ bool AProtagonistPawn::Jump()
 	{
 		return false;
 	}
-	return Actor->StartJump();
+	// Jumping costs stamina (docs/design/parkour.md): with an empty bar (Elden Ring style melee on) there is no jump, and
+	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
+	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
+	{
+		if (View->traverse.kind != colony::TraverseKind::None || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		{
+			return false;
+		}
+	}
+	if (!Actor->StartJump())
+	{
+		return false;
+	}
+	bJumpWanted = true;
+	return true;
+}
+
+FVector2D AProtagonistPawn::TakePushIntent()
+{
+	const FVector2D Out = PushIntent;
+	PushIntent = FVector2D::ZeroVector;
+	return Out;
+}
+
+bool AProtagonistPawn::TakeJumpRequest()
+{
+	const bool bOut = bJumpWanted;
+	bJumpWanted = false;
+	return bOut;
 }
 
 void AProtagonistPawn::OnSwitchModePressed()
@@ -211,6 +240,9 @@ void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPositio
 	bClimbing = false;
 	bClimbWanted = false;
 	ClimbWait = 0.0f;
+	bPerched = false;
+	bJumpWanted = false;
+	PushIntent = FVector2D::ZeroVector;
 	Velocity = FVector2D::ZeroVector;
 	CruiseSpeed = InCruiseSpeed > 0.1f ? InCruiseSpeed : 4.6f;
 	SnapCamera();
@@ -444,6 +476,16 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
+	if (bSimLed)
+	{
+		// Hanging or in cover: the sim moves the body; the keys are sent as the way to go.
+		Velocity = FVector2D::ZeroVector;
+		if (!Wanted.IsNearlyZero() && TargetSpeed > 0.1f)
+		{
+			PushIntent = Wanted * (static_cast<double>(TargetSpeed) / colony::kStepsPerRealSecondAt1x);
+		}
+		return;
+	}
 	Velocity = FMath::Vector2DInterpTo(Velocity, Target, DeltaTime, ProtagonistAcceleration);
 	if (Velocity.SizeSquared() < 1.0e-6f)
 	{
@@ -460,6 +502,13 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// standing bodies stop the walk the same way (sneed 2026-11-18: no running through people).
 		const float ToX = static_cast<float>(Position.X + Try.X);
 		const float ToY = static_cast<float>(Position.Y + Try.Y);
+		if (bPerched)
+		{
+			// On a wall's top, a roof or a rock top (docs/design/parkour.md): along it, up onto a higher top or off its
+			// edge, all as the sim's parkour sees the map; only a block (a tree, a wall too high) stops the walk.
+			const colony::ParkourColumn Column = Bridge->GetSim()->parkour().column(FMath::FloorToInt32(ToX), FMath::FloorToInt32(ToY), Level);
+			return Map.inBounds(colony::CellPos{FMath::FloorToInt32(ToX), FMath::FloorToInt32(ToY), 0}) && Column.kind != colony::ParkourColumn::Kind::Blocked;
+		}
 		return colony::swimmerFitsAt(Map, ToX, ToY, colony::kPawnRadius, Level) &&
 			Bodies.bodiesClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level);
 	};
@@ -504,6 +553,12 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	}
 	if (!bMoved)
 	{
+		// Pushed into something the body can't walk into (a wall, a rock face, an upper floor's edge): the sim is sent
+		// the place pushed for, a step's walk beyond, so it sees the push and climbs, mantles or drops (parkour.md).
+		if (!Wanted.IsNearlyZero() && TargetSpeed > 0.1f)
+		{
+			PushIntent = Wanted * (static_cast<double>(TargetSpeed) / colony::kStepsPerRealSecondAt1x);
+		}
 		Velocity = FVector2D::ZeroVector;
 	}
 }
@@ -556,8 +611,18 @@ void AProtagonistPawn::SetSimPosition(const FVector2D& SimPosition)
 	Velocity = FVector2D::ZeroVector;
 }
 
-void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing)
+void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bInSimLed)
 {
+	if (bInSimLed && !bSimClimbing)
+	{
+		bSimLed = true;
+		bClimbing = false;
+		Level = SimLevel;
+		Position = SimPosition;
+		Velocity = FVector2D::ZeroVector;
+		return;
+	}
+	bSimLed = false;
 	if (bSimClimbing)
 	{
 		bClimbing = true;

@@ -67,6 +67,8 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/TakeCover.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
@@ -479,6 +481,11 @@ struct SaveEntity {
     std::optional<RecoilKick> kick;         // section "feel"
     std::optional<DodgeRoll> roll;          // section "feel"
     std::optional<SaveMotion> motion;       // section "motion"
+    std::optional<Traverse> traverse;       // section "parkour" (docs/design/parkour.md)
+    std::optional<Perch> perch;             // section "parkour"
+    std::optional<Hang> hang;               // section "parkour" (version 2)
+    std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
+    std::optional<InCover> inCover;         // section "cover"
     std::optional<MedicalSettings> medical;  // section "medicine"
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
@@ -1340,6 +1347,16 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, JumpCommand>) {
+            ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, SlideCommand>) {
+            ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, CoverCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("take", c.take);
+        } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("aiming", c.aiming);
         } else {
             static_assert(kSaveNoSuchCommand<Type>, "save every command type here");
         }
@@ -2492,6 +2509,46 @@ void saveRollPart(Ar& ar, DodgeRoll& r) {
     ar.value("proof", r.proof);
     ar.require(r.stepsLeft >= 0 && r.rolled >= 0 && r.cooldown >= 0 && std::isfinite(r.dirX) && std::isfinite(r.dirY),
                "the save file has a bad dodge roll");
+}
+
+template <typename Ar>
+void saveTraversePart(Ar& ar, Traverse& t) {
+    ar.value("kind", t.kind);
+    ar.value("landing", t.landing);
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::DownFace) && t.kind != TraverseKind::None &&
+                   static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
+               "the save file has a bad parkour move");
+    ar.value("x0", t.x0);
+    ar.value("y0", t.y0);
+    ar.value("z0", t.z0);
+    ar.value("x1", t.x1);
+    ar.value("y1", t.y1);
+    ar.value("z1", t.z1);
+    ar.value("level1", t.level1);
+    ar.value("perchAtEnd", t.perchAtEnd);
+    ar.value("edge", t.edge);
+    ar.value("edgeFar", t.edgeFar);
+    ar.value("topZ", t.topZ);
+    ar.value("speed", t.speed);
+    ar.value("steps", t.steps);
+    ar.value("done", t.done);
+    ar.value("catchSteps", t.catchSteps);
+    ar.value("loopSteps", t.loopSteps);
+    ar.value("staminaPerStep", t.staminaPerStep);
+    ar.value("started", t.started);
+    ar.value("hang", t.hang);
+    ar.value("zNow", t.zNow);
+    if (ar.sectionVersion() >= 2) {
+        ar.value("side", t.side);
+        ar.value("runUp", t.runUp);
+        ar.value("bumped", t.bumped);
+        ar.value("fx", t.fx);
+        ar.value("fy", t.fy);
+        ar.value("freeHang", t.freeHang);
+    }
+    ar.require(t.steps > 0 && t.done >= 0 && t.done <= t.steps && t.catchSteps >= 0 && t.loopSteps >= 0 && t.level1 >= 0 &&
+                   t.level1 < Map::kLevels && std::isfinite(t.x1) && std::isfinite(t.y1) && std::isfinite(t.z1),
+               "the save file has a bad parkour move");
 }
 
 template <typename Ar>
@@ -4240,6 +4297,56 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
         });
     });
+    ar.section("parkour", 2, [&] {  // vaults, climbs and falls under way, and standing on tops (docs/design/parkour.md)
+        saveParts(ar, "traverse", e, &SaveEntity::traverse, [&](Traverse& t) { saveTraversePart(ar, t); });
+        saveParts(ar, "perch", e, &SaveEntity::perch, [&](Perch& p) {
+            ar.value("z", p.z);
+            ar.require(std::isfinite(p.z), "the save file has a bad perch");
+        });
+        if (ar.sectionVersion() >= 2) {  // hanging from edges and skids (parkour.md "More moves")
+            saveParts(ar, "hang", e, &SaveEntity::hang, [&](Hang& h) {
+                ar.value("edgeZ", h.edgeZ);
+                ar.value("fx", h.fx);
+                ar.value("fy", h.fy);
+                ar.value("freeHang", h.freeHang);
+                ar.value("shimmy", h.shimmy);
+                ar.value("started", h.started);
+                ar.require(std::isfinite(h.edgeZ) && std::isfinite(h.fx) && std::isfinite(h.fy), "the save file has a bad hang");
+            });
+            saveParts(ar, "runMemory", e, &SaveEntity::runMemory, [&](RunMemory& m) {
+                ar.value("vx", m.vx);
+                ar.value("vy", m.vy);
+                ar.value("steps", m.steps);
+                ar.value("slow", m.slow);
+                ar.require(std::isfinite(m.vx) && std::isfinite(m.vy) && m.steps >= 0 && m.slow >= 0, "the save file has a bad run");
+            });
+        }
+    });
+    ar.section("cover", 1, [&] {  // in cover (docs/design/take-cover.md)
+        saveParts(ar, "inCover", e, &SaveEntity::inCover, [&](InCover& c) {
+            ar.value("nx", c.nx);
+            ar.value("ny", c.ny);
+            ar.value("level", c.level);
+            ar.value("low", c.low);
+            ar.value("line", c.line);
+            ar.value("before", c.before);
+            ar.value("enterLeft", c.enterLeft);
+            ar.value("fromX", c.fromX);
+            ar.value("fromY", c.fromY);
+            ar.value("homeX", c.homeX);
+            ar.value("homeY", c.homeY);
+            ar.value("peek", c.peek);
+            ar.value("peekSteps", c.peekSteps);
+            ar.value("aiming", c.aiming);
+            ar.value("awaySteps", c.awaySteps);
+            ar.value("slide", c.slide);
+            ar.value("slid", c.slid);
+            ar.require(std::abs(c.nx) + std::abs(c.ny) == 1 && c.level >= 0 && c.level < Map::kLevels &&
+                           static_cast<int>(c.before) <= static_cast<int>(Stance::Prone) && c.peek >= -1 && c.peek <= 1 &&
+                           c.enterLeft >= 0 && c.peekSteps >= 0 && std::isfinite(c.homeX) && std::isfinite(c.homeY),
+                       "the save file has a bad cover");
+        });
+    });
     ar.section("grime", 1, [&] {  // dirt and blood on bodies, clothes and weapons (docs/design/grime.md)
         ar.list("pawns", d.grime.pawns, [&](GrimeState::Entry& g) {
             ar.value("pawn", g.pawn);
@@ -4733,6 +4840,21 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Stamina* stamina = reg.try_get<Stamina>(e)) {
         out.stamina = *stamina;
+    }
+    if (const Traverse* traverse = reg.try_get<Traverse>(e)) {
+        out.traverse = *traverse;
+    }
+    if (const Perch* perch = reg.try_get<Perch>(e)) {
+        out.perch = *perch;
+    }
+    if (const Hang* hang = reg.try_get<Hang>(e)) {
+        out.hang = *hang;
+    }
+    if (const RunMemory* runMemory = reg.try_get<RunMemory>(e)) {
+        out.runMemory = *runMemory;
+    }
+    if (const InCover* inCover = reg.try_get<InCover>(e)) {
+        out.inCover = *inCover;
     }
     if (const PoiseMeter* meter = reg.try_get<PoiseMeter>(e)) {
         out.poiseMeter = *meter;
@@ -5350,6 +5472,21 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.stamina) {
         reg.emplace<Stamina>(entity, *e.stamina);
+    }
+    if (e.traverse) {
+        reg.emplace<Traverse>(entity, *e.traverse);
+    }
+    if (e.perch) {
+        reg.emplace<Perch>(entity, *e.perch);
+    }
+    if (e.hang) {
+        reg.emplace<Hang>(entity, *e.hang);
+    }
+    if (e.runMemory) {
+        reg.emplace<RunMemory>(entity, *e.runMemory);
+    }
+    if (e.inCover) {
+        reg.emplace<InCover>(entity, *e.inCover);
     }
     if (e.poiseMeter) {
         reg.emplace<PoiseMeter>(entity, *e.poiseMeter);

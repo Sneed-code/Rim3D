@@ -24,6 +24,30 @@ CATEGORIES = {
     "TwoHandHackLow": "Fighting", "UnarmedStomp": "Fighting",
     # sneed 2026-11-23: a boxer's guard for blocking with bare fists (Mixamo "Center Block"), and "Body Block" spare.
     "BoxingGuard": "Fighting", "BodyBlock": "Fighting",
+    # sneed 2026-11-28 (parkour): Mixamo "Climbing Up Wall", hand over hand up a face, the middle of a tall climb.
+    "ClimbWall": "Traversal",
+    # sneed 2026-11-29 (more moves): ladders, stairs, wall runs, hangs, slides; social, dances, catwalk; sick in bed.
+    "AscendingStairs": "Traversal", "BracedHangDrop": "Traversal", "BracedHangShimmy": "Traversal",
+    "BracedHangToCrouch": "Traversal", "BracedHang": "Traversal", "ChangeDirection": "Traversal",
+    "ClimbingDownWall": "Traversal", "ClimbingDown": "Traversal", "ClimbingLadder": "Traversal",
+    "ClimbingToTop": "Traversal", "DescendingStairs": "Traversal", "DescendingStairsB": "Traversal",
+    "DiagonalWallRun": "Traversal", "DropToFreehang": "Traversal", "FreehangClimb": "Traversal",
+    "FreehangDrop": "Traversal", "HangingIdle": "Traversal", "IdleToBracedHang": "Traversal",
+    "JumpToHang": "Traversal", "LeftShimmy": "Traversal", "RightShimmy": "Traversal", "RunningSlide": "Traversal",
+    "RunningUpStairs": "Traversal", "StartClimbingLadder": "Traversal", "WalkingUpTheStairs": "Traversal",
+    "WallRun": "Traversal", "WallRunB": "Traversal",
+    "AngryGesture": "Social", "Bashful": "Social", "Beckoning": "Social", "BlowAKiss": "Social", "Cheering": "Social",
+    "CheeringWhileSitting": "Social", "Clapping": "Social", "Kiss": "Social", "KissB": "Social", "Laughing": "Social",
+    "ShakingHands1": "Social", "ShakingHands2": "Social", "SittingClap": "Social", "SittingLaughing": "Social",
+    "SittingTalking": "Social", "StandingArguing": "Social", "StandingArguingB": "Social", "Waving": "Social",
+    "BellyDance": "Dance", "ChickenDance": "Dance", "HipHopDancing": "Dance", "JazzDancing": "Dance",
+    "NorthernSoulDance": "Dance", "RumbaDancing": "Dance", "SalsaDancing": "Dance", "SambaDancing": "Dance",
+    "SillyDancing": "Dance", "SwingDancing": "Dance", "TwistDance": "Dance", "CatwalkIdle": "Dance",
+    "CatwalkIdleTwistL": "Dance", "CatwalkSequence01": "Dance", "CatwalkWalkForward": "Dance",
+    "CatwalkWalkStop": "Dance", "CatwalkWalkTurn180Wide": "Dance",
+    "LayingMildCough": "Sick", "LayingSeizure": "Sick", "LayingSevereCough": "Sick", "LayingVomiting": "Sick",
+    "DrunkIdle": "Sick", "DrunkWalk": "Sick",
+    "SwattingBugs": "Idle", "WipingSweat": "Idle", "Yawn": "Idle",
 }
 
 
