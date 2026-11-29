@@ -720,6 +720,47 @@ void USmokeTestSubsystem::BuildGorePhases()
 		Phases.Add(MoveTemp(Phase));
 	}
 
+	// What the scene costs before and after the trunk bursts (sneed 2026-11-29: "fps dropped to 1-2 after i blew up a
+	// torso and stayed low"): the same view, the frame, game thread, render thread and GPU times of each (in the results),
+	// and what is in the world (actors by kind, the ten most common in the log).
+	const auto CountScene = [this](const TCHAR* When)
+	{
+		TMap<FName, int32> Kinds;
+		int32 All = 0;
+		int32 Ticking = 0;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			++All;
+			Ticking += It->IsActorTickEnabled() ? 1 : 0;
+			++Kinds.FindOrAdd(It->GetClass()->GetFName());
+		}
+		Kinds.ValueSort([](int32 A, int32 B) { return A > B; });
+		FString Top;
+		int32 Shown = 0;
+		for (const TPair<FName, int32>& Kind : Kinds)
+		{
+			if (Shown++ >= 10)
+			{
+				break;
+			}
+			Top += FString::Printf(TEXT("%s%s %d"), Top.IsEmpty() ? TEXT("") : TEXT(", "), *Kind.Key.ToString(), Kind.Value);
+		}
+		UE_LOG(LogTemp, Display, TEXT("Gore scene %s: %d actors (%d ticking): %s"), When, All, Ticking, *Top);
+		PhaseNumbers.Add(TEXT("worldActors"), All);
+		PhaseNumbers.Add(TEXT("tickingActors"), Ticking);
+		PhaseNumbers.Add(TEXT("gibActors"), AGoreGibActor::CountLive(GetWorld()));
+	};
+	{
+		FPhase Phase;
+		Phase.Name = TEXT("gibscostbefore");
+		Phase.Setup = []() {};
+		Phase.WarmupSeconds = 1.0f;
+		Phase.MeasureSeconds = 3.0f;
+		Phase.OnFrame = [=]() { AtGibs(170.0f, 450.0f); };
+		Phase.Verify = [=]() { CountScene(TEXT("before the burst")); };
+		Phases.Add(MoveTemp(Phase));
+	}
+
 	{
 		// Rockets on what is left (sneed 2026-11-22: "keep overkill damage until it gibs ... until none"): the rest of the
 		// limbs and the head come off, then the bare trunk bursts into chunks of meat, ribs and bone with sprays of blood,
@@ -817,6 +858,18 @@ void USmokeTestSubsystem::BuildGorePhases()
 				Fail(FString::Printf(TEXT("gibs: %d of %d chunks came to rest on the ground in 4 s"), Resting, Live));
 			}
 		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	{
+		// The same view, the chunks lying: costs no more than before the burst (within a few milliseconds).
+		FPhase Phase;
+		Phase.Name = TEXT("gibscostafter");
+		Phase.Setup = []() {};
+		Phase.WarmupSeconds = 3.0f;
+		Phase.MeasureSeconds = 6.0f;
+		Phase.OnFrame = [=]() { AtGibs(170.0f, 450.0f); };
+		Phase.Verify = [=]() { CountScene(TEXT("after the burst")); };
 		Phases.Add(MoveTemp(Phase));
 	}
 
