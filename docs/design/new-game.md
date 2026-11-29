@@ -181,6 +181,42 @@ leaving the title (New colony's landing, a load, a debug scene, the people pages
   video memory. Without the `.r3tx` files the older `planet_color.png` + `planet_clouds.png` are used; without any, the
   planet is plain blue and space plain dark.
 
+### Crashlanded: the ship's lounge (sneed, 2026-11-29)
+
+sneed: the game is now called **Crashlanded**; "the title should feature the actual interior of a ship with a slightly
+smaller window over the world ... floating detailed distance wreckage of a broken ship ... the interior should be
+creative, glitterworld with proper ship features, interface etc, fantastic detail, lighting"; the planet "ultra
+realistic, detailed"; a relaxed idle instead of the nervous one; drag to turn her, the wheel to zoom; ship sounds
+instead of the cicadas, an insect setting; no "early build", "high orbit", "a colony ... 6650" or grey notes; a title
+better than plain text.
+
+- **Name**: the painted logo `assets/ui/icons/title_logo.png` (`tools/title_logo.py`, Orbitron Black: brushed titanium
+  capitals with a lit bevel, cracked through the A with the right half knocked down and the crack glowing like hot
+  metal) drawn 40% of the screen wide over the menu's left edge, a jade bar under it. Nothing else on the screen but
+  the menu words: no subtitle, no foot lines, no note beside Continue or Debug. The window title is Crashlanded
+  (`DefaultGame.ini`).
+- **The lounge**: the Codex model `TitleShipInterior` (`tools/codex_assets/TitleShipInterior.md`: a sealed glitterworld
+  observation lounge, ribs and panels, consoles with layered screens, a pilot seat, cove lights, a 4.2 x 1.9 m viewport
+  with a deep armoured reveal), imported like the other Codex buildings with `"keepOrigin"` so its brief's frame holds:
+  the stage camera at its brief's camera spot (offset `TsLoungeOffset`), 55 degrees wide, her at its character spot.
+  Its Empties `Lamp_<warm|cool|cyan>_<n>` (sockets in `assets/raw/codex/TitleShipInterior/TitleShipInterior_info.json`)
+  become point lights; its emissive surfaces glow at `TsLoungeGlow`. Without the model the old built cabin stands.
+- **Through the viewport**: the planet smaller and higher (22 degrees radius, centre 16.5 degrees down), its limb across
+  the opening; three Codex wrecks of a broken ship (`TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebris`) at 85 to
+  320 m, tumbling and drifting slowly (`TsWrecks`).
+- **The planet**: `tools/title_planet.py` (art step `title-planet`, after `title-art`, system Python, downloads about
+  520 MB once into `game/Saved/TitleArt/src/`) makes the same four planet maps from NASA's public-domain Blue Marble
+  Next Generation (surface, with sea-floor shading), Blue Marble clouds (43200 x 21600, from the Internet Archive's copy
+  of the old NASA links; NASA's own site moved to assets.science.nasa.gov), GEBCO heights (relief) and Black Marble 2016 (city lights), mirrored
+  east to west so it is real ground but not Earth; the surface is 16384 x 8192 BC1 (twice the painted 8K's detail).
+- **Her**: one relaxed standing idle on the whole body (Mixamo Longbow "unarmed idle 01", already imported: measured on
+  the PC, feet still, head turning under 3 degrees, chest rising 0.4 cm) instead of the colonists' four (the axe idle
+  breathes hard, its two "looking" idles turn the head up to 82 degrees). Dragging with the left button
+  off the menu turns her; the wheel brings the camera in to 1.5 m in front of her (36 degrees) and back.
+- **Sound**: on the title no jungle bed, birds or weather, but `Amb_ShipInterior` (a quiet starship hum) and
+  `Mus_TitleSpace` (very soft space music, in the Music group). The sound settings have **Insect sounds**
+  (`Sound.Insects`, saved): off, a biome's bed uses its `dayNoInsects` / `nightNoInsects` slot (`Amb_WindLeaves`).
+
 ## Smoke test `newgame`
 
 Title (the starship stage: fails if she, her body, her clothes, the planet or the galaxy is missing, or the sky's

@@ -21,6 +21,16 @@ through a swing, **no phantom blocks** (an AI guard left up on the body you took
 **no hip pop** at a lunge's end, the **held heavy waits sword raised** till let go, the **lock-on camera** is lower and sits
 off the right shoulder so the enemy is seen beside you, and the **downed impale** is Mixamo's downward stab.
 
+Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
+ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
+title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
+smaller viewport; through it the planet, now made from **NASA satellite pictures mirrored into a new world**
+(`tools/title_planet.py`, art step `title-planet`, 16K surface, real clouds, relief, city lights) and **floating wreckage
+of a broken ship** (Codex `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebris`). Her **relaxed idle**, **drag to
+turn her, wheel to zoom**. No subtitle, build note, orbit line or grey notes. Sound: a quiet **ship interior hum** and
+very soft space music on the title instead of the jungle; **Insect sounds** setting (`Sound.Insects`: beds with
+cicadas and crickets swap to wind in the leaves).
+
 Visual fixes (sneed, 2026-11-29; art steps and Unreal, `docs/design/pawns.md` "Standing turns", `docs/design/makehuman.md`
 "Eyes"): **no more giant flickering capybaras** on the rainforest start (the downloaded model had broken bind poses on
 43 unused bones; `tools/animals/glb_merge.py` `fixBind` rebuilds them, so no bone-scale clamps are needed). **No more
