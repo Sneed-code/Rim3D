@@ -92,6 +92,24 @@ def load(kind, size, mode):
     return np.asarray(img)
 
 
+def mend_seam(cover, col, reach=900):
+    """The two cloud halves were shot apart and don't meet (PC round 1: a hard line where cover jumps by about 20 of 255
+    at the join). Each row's step across the join at column col (0: the wrap) is shared out over reach columns either
+    side, smoothed down the rows, so the cover meets without a line."""
+    h, w = cover.shape
+    left = cover[:, (col - 6) % w:(col - 6) % w + 6].mean(axis=1) if col >= 6 else cover[:, w - 6:].mean(axis=1)
+    right = cover[:, col:col + 6].mean(axis=1)
+    step = right - left
+    kernel = np.ones(65, np.float32) / 65.0
+    step = np.convolve(np.pad(step, 32, mode="edge"), kernel, mode="valid")
+    ramp = np.clip(1.0 - np.arange(reach, dtype=np.float32) / reach, 0.0, 1.0) ** 1.5  # 1 at the join, 0 at reach
+    left_cols = (col - 1 - np.arange(reach)) % w
+    right_cols = (col + np.arange(reach)) % w
+    cover[:, left_cols] += step[:, None] * 0.5 * ramp[None, :]
+    cover[:, right_cols] -= step[:, None] * 0.5 * ramp[None, :]
+    return cover
+
+
 def load_clouds(size):
     """The cloud cover (grey), mirrored and resized: the two 21600 halves joined when they can be had, else the 8K map."""
     w, h = size
@@ -102,10 +120,10 @@ def load_clouds(size):
             img.load()
             halves.append(img.convert("L").resize((w // 2, h), Image.LANCZOS))
             del img
-        joined = Image.new("L", (w, h))
-        joined.paste(halves[0], (0, 0))
-        joined.paste(halves[1], (w // 2, 0))
-        return np.asarray(joined.transpose(Image.FLIP_LEFT_RIGHT))
+        cover = np.concatenate([np.asarray(halves[0], np.float32), np.asarray(halves[1], np.float32)], axis=1)
+        del halves
+        cover = mend_seam(mend_seam(cover, w // 2), 0)
+        return np.clip(cover[:, ::-1] + 0.5, 0, 255).astype(np.uint8)
     except Exception as e:  # the archive is slow and may refuse: the 8K map does
         print("full size clouds not available (%s); the 8K map" % e, flush=True)
         return load("clouds", size, "L")

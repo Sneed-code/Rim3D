@@ -118,6 +118,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY()
+	TObjectPtr<UDirectionalLightComponent> PlanetSun;
+	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY()
 	TObjectPtr<UPostProcessComponent> Exposure;

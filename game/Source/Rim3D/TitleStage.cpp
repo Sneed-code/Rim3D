@@ -17,6 +17,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -47,6 +48,11 @@
 
 namespace
 {
+	// For pictures and tests: hold the title's zoom (0 out to 1 in) and her turn (degrees) where these say; -1 and 0 leave
+	// them to the mouse.
+	TAutoConsoleVariable<float> GTsTestZoom(TEXT("Title.TestZoom"), -1.0f, TEXT("Holds the title camera's zoom (0 out, 1 in to her); -1 leaves it to the wheel."));
+	TAutoConsoleVariable<float> GTsTestSpin(TEXT("Title.TestSpin"), 0.0f, TEXT("Turns the title's character by this many degrees on top of the mouse's turn."));
+
 	const TCHAR* const TsPbrPath = TEXT("/Game/Rim3D/Generated/Guns/M_GunPBR.M_GunPBR");
 	const TCHAR* const TsPlainPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 	const TCHAR* const TsGlowPath = TEXT("/Game/Rim3D/Generated/Buildings/M_BuildingGhost.M_BuildingGhost");
@@ -71,6 +77,10 @@ namespace
 	constexpr float TsExposureEV = 9.0f;
 	constexpr float TsSunLux = 3500.0f;
 	const FVector TsSunTravel(-0.35, -1.0, -0.22);  // from screen right and a little behind her: a rim on her, the planet half lit
+	// The planet and the wreckage have a sun of their own (light channel 1). Through the lounge's viewport it shines from
+	// over the camera's right shoulder, so most of the planet in view is day and its night side, with the city lights,
+	// is the left limb (PC round 1: lit from behind, the view was mostly night).
+	const FVector TsLoungePlanetSunTravel(0.55, -0.72, -0.42);
 	const FLinearColor TsSunColour(1.0f, 0.95f, 0.88f);
 
 	// Her: where she stands (local cm, feet) and which way she faces (degrees; 191 looks straight at the camera).
@@ -111,7 +121,7 @@ namespace
 		FVector Drift;
 	};
 	const FTsWreck TsWrecks[] = {
-		{TEXT("TitleWreckHull"), FVector(16000.0, 3900.0, 1000.0), 1.0f, FRotator(18.0, 35.0, -25.0), FRotator(0.35, 0.6, 0.25), FVector(0.0, -9.0, 1.5)},
+		{TEXT("TitleWreckHull"), FVector(18000.0, -1300.0, 1500.0), 1.0f, FRotator(18.0, 35.0, -25.0), FRotator(0.35, 0.6, 0.25), FVector(0.0, 9.0, 1.5)},
 		{TEXT("TitleWreckEngine"), FVector(32000.0, -2800.0, -900.0), 1.0f, FRotator(-30.0, -60.0, 40.0), FRotator(-0.5, 0.3, 0.7), FVector(0.0, 6.0, -1.0)},
 		{TEXT("TitleWreckDebris"), FVector(8500.0, 900.0, 650.0), 0.45f, FRotator(0.0, 20.0, 0.0), FRotator(0.25, 0.4, -0.2), FVector(0.0, -4.0, 0.8)},
 	};
@@ -167,7 +177,7 @@ namespace
 	// each list that is imported for her body is worn (a man gets the jacket and trousers).
 	const TCHAR* const TsTops[] = {TEXT("Blouse"), TEXT("Tank"), TEXT("UniformJacket"), TEXT("TeeTucked")};
 	const TCHAR* const TsBottoms[] = {TEXT("JeansClassic"), TEXT("Trousers"), TEXT("JeansStraight")};
-	const FLinearColor TsTopColour(0.86f, 0.82f, 0.74f);
+	const FLinearColor TsTopColour(0.60f, 0.57f, 0.52f);  // pearl, a step darker (PC round 1: it outshone her face)
 	const FLinearColor TsBottomColour(0.012f, 0.013f, 0.018f);
 	constexpr float TsTopRoughness = 0.22f;
 	constexpr float TsBottomRoughness = 0.15f;
@@ -675,6 +685,7 @@ void ATitleStage::BuildWreckage()
 		Wreck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Wreck->SetCanEverAffectNavigation(false);
 		Wreck->bAffectDynamicIndirectLighting = false;
+		Wreck->SetLightingChannels(false, true, false);  // the planet's sun, BuildLights
 		Wreck->SetupAttachment(Root);
 		Wreck->SetRelativeLocationAndRotation(Spec.At, Spec.Turn);
 		Wreck->SetRelativeScale3D(FVector(Spec.Scale));
@@ -819,6 +830,7 @@ void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain
 			Detail->SetScalarParameterValue(TEXT("RoughnessScale"), 1.0f);
 		}
 	}
+	Planet->SetLightingChannels(false, true, false);
 	Planet->SetMaterial(0, PlanetSurface);
 	Planet->RegisterComponent();
 
@@ -832,6 +844,7 @@ void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain
 	}
 	const double RingDistance = Distance - TsPlanetRadius * 1.02;
 	const double Limb = RingDistance * FMath::Tan(FMath::DegreesToRadians(AngularRadius));
+	const FVector SunTravel = bLounge ? TsLoungePlanetSunTravel : TsSunTravel;
 	AirGlow = NewObject<UProceduralMeshComponent>(this, TEXT("AirGlow"));
 	AirGlow->bUseAsyncCooking = false;
 	AirGlow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -843,8 +856,9 @@ void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain
 	AirGlow->SetRelativeLocationAndRotation(RingCentre, RingFacing);
 	const double Edges[] = {0.86, 0.90, 0.93, 0.955, 0.972, 0.984, 0.992, 0.997, 1.0, 1.0025, 1.0055, 1.009, 1.014, 1.02, 1.028, 1.038, 1.052, 1.07};
 	constexpr int32 Bands = static_cast<int32>(UE_ARRAY_COUNT(Edges)) - 1;
-	constexpr int32 Sectors = 72;
-	const FVector ToSun = -TsSunTravel.GetSafeNormal();
+	// Fine sectors (PC round 1: 72 showed as coloured steps along the limb); only those the viewport shows are made.
+	constexpr int32 Sectors = 200;
+	const FVector ToSun = -SunTravel.GetSafeNormal();
 	const FRotationMatrix Facing(RingFacing);
 	const FLinearColor DayAir(0.40f, 0.66f, 1.0f);
 	const FLinearColor HighAir(0.22f, 0.45f, 1.0f);
@@ -861,7 +875,7 @@ void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain
 		const FVector LimbPoint = RingCentre + Radial * Limb - Eye;
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(LimbPoint.Y, LimbPoint.X));
 		const double PitchUp = FMath::RadiansToDegrees(FMath::Atan2(LimbPoint.Z, FVector2D(LimbPoint.X, LimbPoint.Y).Size()));
-		if (FMath::Abs(Yaw) > 40.0 || PitchUp < -24.0)
+		if (bLounge ? (Yaw < -18.0 || Yaw > 28.0 || PitchUp < -10.0 || PitchUp > 15.0) : (FMath::Abs(Yaw) > 40.0 || PitchUp < -24.0))
 		{
 			continue;
 		}
@@ -968,6 +982,17 @@ void ATitleStage::BuildLights()
 	Sun->SetupAttachment(Root);
 	Sun->RegisterComponent();
 	Sun->SetRelativeRotation(TsSunTravel.Rotation());
+	// The planet's and the wreckage's own sun (their light channel 1): the room's sun above lights only the room and her.
+	PlanetSun = NewObject<UDirectionalLightComponent>(this, TEXT("PlanetSun"));
+	PlanetSun->SetMobility(EComponentMobility::Movable);
+	PlanetSun->SetIntensity(TsSunLux);
+	PlanetSun->SetLightColor(TsSunColour);
+	PlanetSun->SetCastShadows(true);
+	PlanetSun->SetAtmosphereSunLight(false);
+	PlanetSun->SetLightingChannels(false, true, false);
+	PlanetSun->SetupAttachment(Root);
+	PlanetSun->RegisterComponent();
+	PlanetSun->SetRelativeRotation((HasInterior() ? TsLoungePlanetSunTravel : TsSunTravel).Rotation());
 
 	// Lamps (local cm, candelas, colour, reach): a soft key up and left of the camera for her face, a cool glow from
 	// the sill behind her, a warm light over her head for her hair.
@@ -987,7 +1012,7 @@ void ATitleStage::BuildLights()
 	// In the lounge: her key light and the warm light over her hair, moved to her spot (the room's own fittings light the
 	// rest, BuildInterior).
 	const FTsLamp LoungeLampSpecs[] = {
-		{FVector(130.0, -40.0, 235.0), 7000.0f, FLinearColor(0.92f, 0.95f, 1.0f), 900.0f, 60.0f},
+		{FVector(170.0, 20.0, 195.0), 15000.0f, FLinearColor(0.95f, 0.96f, 1.0f), 700.0f, 45.0f},  // PC round 1: her face was too dark
 		{FVector(390.0, 90.0, 290.0), 1200.0f, FLinearColor(1.0f, 0.86f, 0.7f), 350.0f, 40.0f},
 	};
 	for (const FTsLamp& Spec : HasInterior() ? MakeArrayView(LoungeLampSpecs) : MakeArrayView(LampSpecs))
@@ -1167,7 +1192,11 @@ void ATitleStage::Tick(float DeltaSeconds)
 		}
 	}
 	// Her turn and the camera's zoom ease to what the mouse asked.
-	SpinShown = FMath::FInterpTo(SpinShown, SpinAsked, Delta, 9.0f);
+	if (GTsTestZoom.GetValueOnGameThread() >= 0.0f)
+	{
+		ZoomAsked = FMath::Clamp(GTsTestZoom.GetValueOnGameThread(), 0.0f, 1.0f);
+	}
+	SpinShown = FMath::FInterpTo(SpinShown, SpinAsked + GTsTestSpin.GetValueOnGameThread(), Delta, 9.0f);
 	ZoomShown = FMath::FInterpTo(ZoomShown, ZoomAsked, Delta, 6.0f);
 	UpdatePawn();
 }
