@@ -11,6 +11,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Gait.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
@@ -1321,6 +1322,10 @@ void MeleeSystem::soulsStep() {
             s.lastUse = now();
         }
         if (busy || guarding || combat_.rollLocked(pawn) || now() - s.lastUse < souls_.regenDelaySteps) {
+            continue;
+        }
+        // Nor while sprinting, nor for the breather after a sprint (sneed 2026-11-29, gait.md: a third of the sprint's time).
+        if (const GaitState* gait = reg.try_get<GaitState>(pawn); gait != nullptr && (gait->sprintSteps > 0 || now() < gait->breathUntil)) {
             continue;
         }
         // No breath back while climbing (sneed 2026-11-29, parkour.md): on a face, or up a wall on a link.

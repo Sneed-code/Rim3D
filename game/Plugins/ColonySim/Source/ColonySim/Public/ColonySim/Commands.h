@@ -7,6 +7,7 @@
 #include "ColonySim/BillMode.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Trade.h"
@@ -1192,6 +1193,15 @@ struct CoverAimCommand {
     bool aiming = false;
 };
 
+// The player's gait (sneed 2026-11-29, docs/design/gait.md): walk (the ` key), run, or sprint (Left Shift). Unreal moves
+// the body at GaitRules' share of its pace; the sim drains stamina while it sprints and holds the stamina back for a
+// breather after. Fails if the pawn isn't under direct control or (sprint) is out of stamina; a sprint that runs the bar
+// out turns back into a run.
+struct SetGaitCommand {
+    Entity pawn = kNoEntity;
+    Gait gait = Gait::Run;
+};
+
 // Work groups (docs/design/ui-layout.md, the Work tab): puts a colonist in a named group the player uses to sort and
 // filter the work grid (Fighters, Growers, any name). Up to 24 characters; an empty name takes the colonist out of its
 // group. Groups only sort the grid: the work a colonist does still comes from its priorities. Fails for a pawn that is
@@ -1273,7 +1283,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
-                             SlideCommand, CoverCommand, CoverAimCommand>;
+                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

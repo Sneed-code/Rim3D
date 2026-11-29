@@ -631,6 +631,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
     parkour_->setRules(parkourRulesFrom(*defs_));
+    gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
     coverTaker_->setRules(coverRulesFrom(*defs_));
     fighters_->setSeed(splitMix64(settings.seed ^ 0x7EA3ULL));  // each fighter's temper (team play)
@@ -1356,6 +1357,25 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* coverAim = std::get_if<CoverAimCommand>(&command)) {
         if (!coverTaker_->aim(coverAim->pawn, coverAim->aiming, error)) {
             commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* gaitCmd = std::get_if<SetGaitCommand>(&command)) {
+        entt::registry& reg = things_->registry();
+        if (!things_->exists(gaitCmd->pawn) || !reg.all_of<PlayerControl>(gaitCmd->pawn)) {
+            commandFailed(id, "that pawn isn't under direct control");
+        } else if (static_cast<uint8_t>(gaitCmd->gait) >= kGaitCount) {
+            commandFailed(id, "no such gait");
+        } else if (gaitCmd->gait == Gait::Sprint && melee_->soulsOn() && melee_->stamina(gaitCmd->pawn) <= 0.0f) {
+            commandFailed(id, "out of stamina");
+        } else {
+            GaitState* g = reg.try_get<GaitState>(gaitCmd->pawn);
+            if (g == nullptr && gaitCmd->gait != Gait::Run) {
+                g = &reg.emplace<GaitState>(gaitCmd->pawn);
+            }
+            if (g != nullptr) {
+                g->chosen = gaitCmd->gait;
+            }
         }
         return;
     }
@@ -2761,6 +2781,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
+    { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "autoPickUp"); autoPickUp(); }  // the player's colonist picks up resources it walks past
     travel_->noteVisits();
@@ -3597,6 +3618,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.poise = melee_->poiseShare(entity);
         }
         view.sprinting = pawnSprinting(entity);
+        view.gait = pawnGait(entity);
+        view.breathing = pawnBreathing(entity);
         if (std::find(focusedByPlayer.begin(), focusedByPlayer.end(), entity) != focusedByPlayer.end() ||
             reg.all_of<PlayerControl>(entity)) {
             view.lowestPart = lowestPartHealth(entity);
@@ -4352,6 +4375,14 @@ uint64_t Sim::stateHash() const {
             if (const CorpseRot* corpse = reg.try_get<CorpseRot>(e)) {
                 h.add(corpse->days);
             }
+            if (const GaitState* gait = reg.try_get<GaitState>(e)) {  // nothing while nobody sprints or walks
+                h.add(uint64_t{0x6A17});
+                h.add(static_cast<int>(gait->chosen));
+                h.add(gait->winded);
+                h.add(gait->sprintSteps);
+                h.add(gait->pauseSteps);
+                h.add(gait->breathUntil);
+            }
             if (!health->environment.empty()) {
                 h.add(static_cast<uint64_t>(health->environment.size()));
                 for (const EnvironmentHediff& env : health->environment) {
@@ -4520,12 +4551,125 @@ float Sim::lowestPartHealth(Entity pawn) const {
 }
 
 float Sim::pawnMoveFactor(Entity pawn) const {
+    // The gait's share of the pace (docs/design/gait.md): an AI pawn sprints at sprintFactor, runs at runFactor in a fight
+    // and goes at its everyday pace (RimWorld's) otherwise. The player's body is moved by Unreal at its own gait's share.
+    const entt::registry& reg = things_->registry();
+    float gait = 1.0f;
+    if (reg.valid(pawn) && !reg.any_of<PlayerControl, Animal, Visitor>(pawn)) {
+        if (pawnSprinting(pawn)) {
+            gait = gaitRules_.sprintFactor;
+        } else if (const Fighter* fighter = reg.try_get<Fighter>(pawn); fighter != nullptr && !fighter->known.empty()) {
+            gait = gaitRules_.runFactor;
+        } else {
+            gait = gaitRules_.aiEverydayFactor;
+        }
+    }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
-           combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) *
-           (pawnSprinting(pawn) ? fighters_->sprintFactor() : 1.0f);
+           combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait;
 }
 
 bool Sim::pawnSprinting(Entity pawn) const {
+    const entt::registry& reg = things_->registry();
+    if (!reg.valid(pawn) || reg.any_of<Animal, Visitor>(pawn)) {
+        return false;
+    }
+    const GaitState* g = reg.try_get<GaitState>(pawn);
+    const bool spent = melee_->soulsOn() && melee_->stamina(pawn) <= 0.0f;
+    if (reg.all_of<PlayerControl>(pawn)) {
+        return g != nullptr && g->chosen == Gait::Sprint && !spent;  // the player's sprint key (gait.md)
+    }
+    // An AI pawn that ran its bar out sprinting runs until half of it is back (GaitRules windedRecoverShare).
+    return pawnWantsSprint(pawn) && !spent && (g == nullptr || !g->winded);
+}
+
+Gait Sim::pawnGait(Entity pawn) const {
+    const entt::registry& reg = things_->registry();
+    if (!reg.valid(pawn)) {
+        return Gait::Run;
+    }
+    if (pawnSprinting(pawn)) {
+        return Gait::Sprint;
+    }
+    if (reg.all_of<PlayerControl>(pawn)) {
+        const GaitState* g = reg.try_get<GaitState>(pawn);
+        return g != nullptr && g->chosen == Gait::Walk ? Gait::Walk : Gait::Run;
+    }
+    // AI pawns and animals: by the pace they go at (metres per step to metres per real second).
+    const Mover* mover = reg.try_get<Mover>(pawn);
+    const float pace = mover != nullptr ? mover->pace * 30.0f : 0.0f;
+    return pace > 0.0f && pace < gaitRules_.aiWalkBelow ? Gait::Walk : Gait::Run;
+}
+
+bool Sim::pawnBreathing(Entity pawn) const {
+    const entt::registry& reg = things_->registry();
+    const GaitState* g = reg.valid(pawn) ? reg.try_get<GaitState>(pawn) : nullptr;
+    return g != nullptr && g->sprintSteps == 0 && time_.steps < g->breathUntil;
+}
+
+void Sim::gaitStep() {
+    entt::registry& reg = things_->registry();
+    // Everyone who sprints now or still has a gait clock, in id order (the same game on every machine).
+    gaitOrder_.clear();
+    for (const Entity pawn : reg.view<Mover, Position>()) {
+        if (reg.all_of<GaitState>(pawn) || pawnSprinting(pawn)) {
+            gaitOrder_.push_back(pawn);
+        }
+    }
+    std::sort(gaitOrder_.begin(), gaitOrder_.end());
+    const float drain = gaitRules_.sprintStaminaPerSecond / 30.0f;
+    const float minStep = gaitRules_.sprintMinSpeed / 30.0f;
+    for (const Entity pawn : gaitOrder_) {
+        const Mover& mover = reg.get<Mover>(pawn);
+        const bool moving = mover.vx * mover.vx + mover.vy * mover.vy >= minStep * minStep;
+        const Health* health = reg.try_get<Health>(pawn);
+        const bool sprinting = moving && pawnSprinting(pawn) && (health == nullptr || (!health->downed && !health->dead));
+        GaitState* g = reg.try_get<GaitState>(pawn);
+        if (sprinting) {
+            if (g == nullptr) {
+                g = &reg.emplace<GaitState>(pawn);
+            }
+            ++g->sprintSteps;
+            g->pauseSteps = 0;
+            if (melee_->soulsOn()) {
+                melee_->spendStamina(pawn, drain);
+                if (melee_->stamina(pawn) <= 0.0f) {
+                    // Out of breath: the player's sprint turns back into a run (Unreal turns its key off), an AI pawn
+                    // runs on until half its bar is back.
+                    if (reg.all_of<PlayerControl>(pawn)) {
+                        g->chosen = Gait::Run;
+                    } else {
+                        g->winded = true;
+                    }
+                }
+            }
+            continue;
+        }
+        if (g == nullptr) {
+            continue;
+        }
+        if (g->sprintSteps > 0) {
+            // A short stop (a skid, a bump) is still the same sprint; a longer one ends it, from when it stopped.
+            // (Only while it still means to sprint: the player's key still on, an AI pawn still running from or at someone.)
+            if (++g->pauseSteps <= gaitRules_.sprintPauseSteps && pawnSprinting(pawn)) {
+                continue;
+            }
+            // The breather (sneed: 5 s of sprinting, 1.66 s with no stamina back).
+            g->breathUntil = time_.steps - (g->pauseSteps - 1) +
+                             static_cast<int64_t>(static_cast<float>(g->sprintSteps) * gaitRules_.breatherShare + 0.5f);
+            g->sprintSteps = 0;
+            g->pauseSteps = 0;
+        }
+        if (g->winded && (!melee_->soulsOn() || melee_->staminaShare(pawn) >= gaitRules_.windedRecoverShare)) {
+            g->winded = false;
+        }
+        const bool player = reg.all_of<PlayerControl>(pawn);
+        if (!g->winded && time_.steps >= g->breathUntil && (!player || g->chosen == Gait::Run)) {
+            reg.remove<GaitState>(pawn);  // nothing left to keep
+        }
+    }
+}
+
+bool Sim::pawnWantsSprint(Entity pawn) const {
     const entt::registry& reg = things_->registry();
     if (!reg.valid(pawn) || reg.any_of<PlayerControl, Animal, Visitor>(pawn)) {
         return false;  // visitors walk as fleeing fighters (Trade.h) but are in no hurry

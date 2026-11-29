@@ -464,6 +464,7 @@ struct SaveEntity {
     std::optional<Burning> burning;         // section "fire" (E4)
     std::optional<SaveSpoilage> spoilage;   // section "spoilage"
     std::optional<CorpseRot> corpse;        // section "corpses"
+    std::optional<GaitState> gait;          // section "gait" (docs/design/gait.md)
     std::optional<SaveGrenade> grenade;     // section "explosives"
     std::optional<SaveBelt> belt;           // section "explosives"
     std::optional<SaveThrower> thrower;     // section "explosives"
@@ -1360,6 +1361,10 @@ void saveCommandTail(Ar& ar, Type& c) {
         } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
             ar.value("pawn", c.pawn);
             ar.value("aiming", c.aiming);
+        } else if constexpr (std::is_same_v<Type, SetGaitCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("gait", c.gait);
+            ar.require(static_cast<uint8_t>(c.gait) < kGaitCount, "the save file has a gait that does not exist");
         } else {
             static_assert(kSaveNoSuchCommand<Type>, "save every command type here");
         }
@@ -3948,6 +3953,16 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(c.days >= 0.0f && c.days <= 1000.0f, "the save file has an impossible corpse rot");
         });
     });
+    ar.section("gait", 1, [&] {  // walk, run, sprint and the breather after a sprint (docs/design/gait.md)
+        saveParts(ar, "gait", e, &SaveEntity::gait, [&](GaitState& g) {
+            ar.value("chosen", g.chosen);
+            ar.value("winded", g.winded);
+            ar.value("sprintSteps", g.sprintSteps);
+            ar.value("pauseSteps", g.pauseSteps);
+            ar.value("breathUntil", g.breathUntil);
+            ar.require(static_cast<uint8_t>(g.chosen) < kGaitCount && g.sprintSteps >= 0, "the save file has an impossible gait");
+        });
+    });
     ar.section("melee", 12, [&] {
         saveParts(ar, "melee", e, &SaveEntity::melee, [&](Melee& m) { saveMeleePart(ar, m); });
         if (ar.sectionVersion() >= 8) {  // Elden Ring style stamina and poise (souls-combat.md)
@@ -4542,6 +4557,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const CorpseRot* corpse = reg.try_get<CorpseRot>(e)) {
         out.corpse = *corpse;
+    }
+    if (const GaitState* gait = reg.try_get<GaitState>(e)) {
+        out.gait = *gait;
     }
     if (const Joy* joy = reg.try_get<Joy>(e)) {
         SaveJoy saved;
@@ -5477,6 +5495,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
         reg.emplace_or_replace<Spoilage>(entity, std::move(spoilage));
     } else if (e.thing && e.thing->category == ThingCategory::Item && thingHasSpoilage(sim.defs_->get(reg.get<Thing>(entity).def))) {
         reg.emplace<Spoilage>(entity);  // saved before items could spoil
+    }
+    if (e.gait) {
+        reg.emplace_or_replace<GaitState>(entity, *e.gait);
     }
     if (e.corpse) {
         reg.emplace_or_replace<CorpseRot>(entity, *e.corpse);

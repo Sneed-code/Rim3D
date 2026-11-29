@@ -11,11 +11,12 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Key | Does |
 | --- | --- |
 | W A S D | walk, relative to the camera |
-| Left Alt (hold) | walk slowly (was Left Ctrl until 2026-11-29) |
+| ` (the key left of 1) | **walk / run, on / off** (sneed 2026-11-29, [gait.md](gait.md)): walking is 40% of the old pace with the walk animation, running 140%. Was hold Left Alt to walk slowly. The Unreal console moved to Insert |
 | Left Ctrl | **take cover** at the nearest wall, sandbags or other cover in reach, or leave it; in cover right mouse leans out round the side to aim, holding a way out of it for 2 s, a roll or Left Ctrl again leaves ([take-cover.md](take-cover.md)) |
-| Left Shift | **sprint on / off**. It stays on until pressed again, also when you take over another colonist |
-| Space | jump |
-| Mouse wheel click | **roll** (sneed 2026-11-28; was T. Third person only since 2026-11-22, `docs/decisions/0012-third-person-only.md`). Left Alt does nothing now |
+| Left Shift | **sprint on / off**: 210% of the old pace with the sprint animation, draining 10 stamina a second, and no stamina back for a third of the sprint's time after it ([gait.md](gait.md)). It stays on until pressed again or the stamina runs out, also when you take over another colonist |
+| Space | **dive** (the dodge roll; sneed 2026-11-29, was the mouse wheel click) |
+| T | **jump** (sneed 2026-11-29, was Space) |
+| Mouse wheel click | the melee **thrust** (sneed 2026-11-29, its own thread) |
 | F (hold) | **interact**: pick up, mine, chop, harvest, build, sleep in a bed, and take a weapon lying in reach into your hands. Work reaches two cells; held on, it goes on to the next of the same kind in reach ([handson.md](handson.md)) |
 | X | put down what you hold |
 | E | take the nearest weapon (within 8 m) |
@@ -27,12 +28,12 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | left mouse | shoot or swing |
 | right mouse (hold) | aim a gun, or block with a melee weapon or shield |
 | Tab | focus the next enemy (lock-on focus, its own task) |
-| T | lock on / let go (lock-on focus; Tab shuffles targets; was middle mouse until 2026-11-28, when the wheel click became roll). Unreal's F-key debug views are cleared in DefaultInput.ini |
+| V | lock on / let go (lock-on focus; Tab shuffles targets; was T until 2026-11-29, when T became the jump). Unreal's F-key debug views are cleared in DefaultInput.ini |
 | N | sleep here at night |
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
-| Y | take over the colonist you look at. Was T, which is now roll / dash |
+| Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
 | J | free hand mode on / off (H was taken by patching); while on, left mouse grips, right mouse looks, the wheel sets the reach (its own task) |
 
@@ -44,8 +45,8 @@ resource stack within 1.5 m of your colonist goes into your bag, as much as fits
 
 ## AI pawns and sprinting
 
-AI pawns jog (RimWorld's normal pace) and **sprint only in a fight, fleeing or an emergency**, at FighterRules
-`sprintSpeedFactor` (RimWorld's Sprint, 4/3 of a jog). Fighters sprint when they flee or fall back from enemies they
+AI pawns go at RimWorld's normal pace at work, run in a fight and **sprint only in a fight, fleeing or an emergency**, at
+GaitRules' 140% and 210% since 2026-11-29 ([gait.md](gait.md); before, FighterRules `sprintSpeedFactor`, 4/3). Fighters sprint when they flee or fall back from enemies they
 know of, head for a shelter, or charge into melee from 3 to 30 m (`FighterSystem::sprinting`, [focus.md](focus.md));
 they also sprint carrying a downed friend to cover, and colonists sprint to rescue a downed colonist or beat out a fire
 (`Sim::pawnSprinting`). Visitors and traders never hurry; animals keep their own speeds. The player's

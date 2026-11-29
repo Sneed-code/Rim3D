@@ -18,10 +18,10 @@ enum class ERim3DAction : uint8
 	MoveBack,
 	MoveLeft,
 	MoveRight,
-	WalkSlow,
+	WalkSlow,        // the ` key: walk / run toggle (gait.md; was hold Left Alt to walk slowly)
 	Sprint,          // a toggle: on until pressed again
-	Jump,
-	RollDash,        // third person: a dodge roll; first person: a dash with motion blur
+	Jump,            // T (sneed 2026-11-29; was Space)
+	RollDash,        // Space: the dive, a dodge roll (sneed 2026-11-29; was the wheel click)
 	Interact,        // F: pick up, mine, chop, build, sleep in a bed
 	PutDown,
 	EquipWeapon,

@@ -1509,8 +1509,10 @@ void HealthSystem::recompute(Entity pawn, Health& health, bool announce) {
     const bool wasDownedAwake = downedAwake(health);  // before this step's wounds count
     derive(kind->body, kind->healthScale, kind->mechanical, mods, health, cause, shouldBeDown,
            traits_ != nullptr ? traits_->of(pawn).painShockOffset : 0.0f);
-    // A zone back above 0 (healed) starts its pile past 0 again.
-    for (size_t z = 0; z < health.zoneOverkill.size() && z < health.zones.size(); ++z) {
+    // A zone back above 0 (healed) starts its pile past 0 again. Not while a save loads: the pile is as saved, and the
+    // played game clears it at its own next refresh, which the loaded one then repeats (found by the gait PR's faster
+    // fighters: a loaded game differed at once).
+    for (size_t z = 0; !restoring_ && z < health.zoneOverkill.size() && z < health.zones.size(); ++z) {
         if (health.zones[z] > 0.0f) {
             health.zoneOverkill[z] = 0.0f;
         }

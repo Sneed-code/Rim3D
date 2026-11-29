@@ -42,6 +42,14 @@ of a broken ship** (Codex `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebri
 turn her, wheel to zoom**. No subtitle, build note, orbit line or grey notes. Sound: a quiet **ship interior hum** and
 very soft space music on the title instead of the jungle; **Insect sounds** setting (`Sound.Insects`: beds with
 cicadas and crickets swap to wind in the leaves).
+Walk, run and sprint (sneed, 2026-11-29; sim, data and Unreal; `docs/design/gait.md`): **the ` key switches walking
+(40% of the old pace) and running (140%)**, **Left Shift switches sprinting (210%)**, each with its own leg animations
+(motion matching only searches that gait's walk, run or sprint clips). **Sprinting drains 10 stamina a second**, and after
+a sprint **no stamina comes back for a third of the time spent sprinting** (the breather); out of stamina the sprint turns
+into a run and Shift turns off. AI pawns use the same gaits: fighters run (140%) once they know of an enemy and sprint
+(210%, draining stamina, winded until half the bar is back) when fleeing or charging; everyday work keeps RimWorld's pace.
+New default keys: **Space dives** (the roll), **T jumps**, **V locks on**; the wheel click is left for the melee thrust;
+the Unreal console moved from ` to Insert. New `SetGaitCommand`, `GaitState` (save section "gait"), `GaitRules.json`.
 
 Visual fixes (sneed, 2026-11-29; art steps and Unreal, `docs/design/pawns.md` "Standing turns", `docs/design/makehuman.md`
 "Eyes"): **no more giant flickering capybaras** on the rainforest start (the downloaded model had broken bind poses on
