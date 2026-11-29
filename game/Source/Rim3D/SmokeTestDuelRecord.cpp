@@ -61,6 +61,13 @@ namespace
 		return Clip ? FString(UTF8_TO_TCHAR(Clip->name.c_str())) : FString(TEXT("?"));
 	}
 
+	int32 DuelRecPart(const colony::Sim& Sim, colony::DefId Def, const char* Label)
+	{
+		const std::vector<std::string> Labels = Sim.health().partLabels(Def);
+		const auto Found = std::find(Labels.begin(), Labels.end(), std::string(Label));
+		return Found != Labels.end() ? static_cast<int32>(Found - Labels.begin()) : -1;
+	}
+
 	FString DuelRecKind(const colony::ThingView* View)
 	{
 		return View && View->meleeKind < static_cast<uint8>(colony::SoulsAttack::Count)
@@ -336,7 +343,9 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 			Blow.pawn = Foe;
 			Blow.damageType = "Blunt";
 			Blow.amount = 6.0f;
-			Blow.part = Sim.combat().hitboxPart(Foe, (++LegBlows % 2) != 0 ? "left leg" : "right leg");
+			// (DamagePawn takes the body's own part index, not the hitbox's.) Two seconds of legs, then the head if it still
+			// stands.
+			Blow.part = DuelRecPart(Sim, FoeView->def, DownUntil - Clock > 2.0f ? ((++LegBlows % 2) != 0 ? "left leg" : "right leg") : "head");
 			Bridge.Submit(Blow);
 			LastBlowAt = Clock;
 		}
@@ -346,7 +355,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 			Cut.pawn = Foe;
 			Cut.damageType = "Cut";
 			Cut.amount = 4.0f;
-			Cut.part = Sim.combat().hitboxPart(Foe, "torso");
+			Cut.part = DuelRecPart(Sim, FoeView->def, "torso");
 			Bridge.Submit(Cut);
 			LastBlowAt = Clock;
 		}
