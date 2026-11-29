@@ -3319,7 +3319,6 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 						PawnJumpClipTime(Land, false));
 				}
 			}
-		}
 			// A landing's clip goes on placing the body from its pose while it fades out (RefreshTraverseSetBack): its
 			// hips travel metres in the clip, so its set-back is metres too (PC smoke 2026-11-29: 9.7 m at the roll's end).
 			LandFadeMontage.Reset();
