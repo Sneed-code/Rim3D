@@ -15,7 +15,9 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/TakeCover.h"
@@ -181,6 +183,28 @@ void USmokeTestSubsystem::BuildMovesPhases()
 			return;
 		}
 		P->GetBody()->SetFirstPerson(false);
+		// A clear field round the protagonist: no trees or bushes (a tree in the way rightly stops a slide short, and
+		// keeps the body out of reach of the cover).
+		if (colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim()))
+		{
+			if (const colony::ThingView* V = B->GetCurrentSnapshot().find(State->Me))
+			{
+				const int32 Cx = FMath::FloorToInt32(V->x);
+				const int32 Cy = FMath::FloorToInt32(V->y);
+				for (int32 X = Cx - 6; X <= Cx + 30; ++X)
+				{
+					for (int32 Y = Cy - 20; Y <= Cy + 20; ++Y)
+					{
+						const colony::CellPos Cell{X, Y, 0};
+						if (Sim->map().inBounds(Cell))
+						{
+							Sim->plants().remove(Cell);
+						}
+					}
+				}
+			}
+		}
+		B->StepOnce();
 		TArray<FString> Missing;
 		for (const auto& Clip : MovesSmokeClips)
 		{
@@ -204,7 +228,7 @@ void USmokeTestSubsystem::BuildMovesPhases()
 	Slide.Name = TEXT("moves_slide");
 	Slide.WarmupSeconds = 0.1f;
 	Slide.MeasureSeconds = 3.5f;
-	Slide.ScreenshotAt = 1.3f;
+	Slide.ScreenshotAt = 0.95f;
 	Slide.Setup = [=]()
 	{
 		State->Reset();

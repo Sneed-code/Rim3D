@@ -48,6 +48,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Snapshot.h"
 
 namespace
@@ -3352,7 +3353,7 @@ namespace
 		return Clip;
 	}
 
-	/** The clip's hips (pelvis) at Time against its first frame, in the actor's frame (forward X, right Y, up Z): Mixamo's
+	/** The clip's hips (pelvis) at Time (across the ground: over the root; up: against its first frame), in the actor's frame (forward X, right Y, up Z): Mixamo's
 	 *  travel is in its hips (as drawn, root lock and all), so a clip played under a body the sim moves has it taken back out. */
 	FVector PawnMixamoHipsTravel(const UAnimSequence& Clip, double Time)
 	{
@@ -3363,8 +3364,33 @@ namespace
 			return FVector::ZeroVector;
 		}
 		const double Length = Clip.GetPlayLength();
-		const FVector T = PawnTraverseDrawnBone(Clip, Pelvis, FMath::Clamp(Time, 0.0, Length)) - PawnTraverseDrawnBone(Clip, Pelvis, 0.0);
+		// Across the ground: where the hips are over the root (the body is kept centred on the sim's place, so moves and
+		// loops hand over without a jump); up: how far they have risen since the first frame.
+		const FVector Now = PawnTraverseDrawnBone(Clip, Pelvis, FMath::Clamp(Time, 0.0, Length));
+		const FVector T(Now.X, Now.Y, Now.Z - PawnTraverseDrawnBone(Clip, Pelvis, 0.0).Z);
 		return FVector(T.Y, -T.X, T.Z);
+	}
+
+	/** Height (cm, as drawn, over the clip's root) of the higher hand (bHands) or the lower foot at Time: a hang is placed
+	 *  by its hands on the edge, a body on a top by its feet on it. */
+	float PawnMixamoLimbZ(const UAnimSequence& Clip, double Time, bool bHands)
+	{
+		const USkeleton* Skeleton = Clip.GetSkeleton();
+		if (!Skeleton)
+		{
+			return 0.0f;
+		}
+		const FReferenceSkeleton& Ref = Skeleton->GetReferenceSkeleton();
+		const int32 L = Ref.FindBoneIndex(FName(bHands ? TEXT("hand_l") : TEXT("foot_l")));
+		const int32 R = Ref.FindBoneIndex(FName(bHands ? TEXT("hand_r") : TEXT("foot_r")));
+		if (L == INDEX_NONE || R == INDEX_NONE)
+		{
+			return 0.0f;
+		}
+		const double At = FMath::Clamp(Time, 0.0, static_cast<double>(Clip.GetPlayLength()));
+		const double ZL = PawnTraverseDrawnBone(Clip, L, At).Z;
+		const double ZR = PawnTraverseDrawnBone(Clip, R, At).Z;
+		return static_cast<float>(bHands ? FMath::Max(ZL, ZR) : FMath::Min(ZL, ZR));
 	}
 }
 
@@ -3703,13 +3729,28 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
 		Anim->Montage_SetPosition(TraverseMontage.Get(), ClipTime);
 		const float Height = bHasLooks ? Looks.Height : 1.0f;
-		const FVector Travel = PawnMixamoHipsTravel(*TraverseClip, ClipTime) - PawnMixamoHipsTravel(*TraverseClip, From);
+		const FVector Travel = PawnMixamoHipsTravel(*TraverseClip, ClipTime);
 		// Ground travel: all of it is the sim's. Height: hangs, pull-ups and climbs down are the sim's too; a wall run and a
 		// slide keep the clip's rise and dip over the sim's ground.
 		const bool bSimHeight = T.kind == TraverseKind::HangDown || T.kind == TraverseKind::HangUp || T.kind == TraverseKind::DownFace;
-		const FVector Out(-Travel.X, -Travel.Y, bSimHeight ? -Travel.Z : 0.0);
 		const FAnimMontageInstance* Shown = PawnMontageShown(Anim, TraverseMontage);
-		TraverseOffset = Out * Height * (Shown ? Shown->GetWeight() : 1.0f);
+		const float Weight = Shown ? Shown->GetWeight() : 1.0f;
+		TraverseOffset = FVector(-Travel.X, -Travel.Y, 0.0) * Height * Weight;
+		if (bSimHeight)
+		{
+			// Placed by its ends: hanging, its hands on the edge (the sim has the feet hangM under it); on a top or the
+			// ground, its feet on it. In between eased from one to the other as the sim's move goes.
+			const float HangCm = Sim->parkour().rules().hangM * 100.0f;
+			const auto Place = [&](float At, bool bHanging)
+			{
+				return bHanging ? HangCm - PawnMixamoLimbZ(*TraverseClip, At, true) * Height : -PawnMixamoLimbZ(*TraverseClip, At, false) * Height;
+			};
+			// Which end hangs: HangDown ends in the hang, HangUp and DownFace start in it.
+			const float StartZ = Place(From, T.kind != TraverseKind::HangDown);
+			const float EndZ = Place(To, T.kind == TraverseKind::HangDown);
+			const float S = U * U * (3.0f - 2.0f * U);
+			TraverseOffset.Z = FMath::Lerp(StartZ, EndZ, S) * Weight;
+		}
 		if (T.kind == TraverseKind::WallRun)
 		{
 			TraverseOffset.Z -= FMath::Max(0.0f, static_cast<float>(Travel.Z)) * Height;  // the sim's arc is the rise
@@ -3879,7 +3920,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	else
 	{
 		// As fast as the body goes: the clip's own pace over one cycle against the sim's (still clips play at their own).
-		const FVector Cycle = PawnMixamoHipsTravel(*Want, Length);
+		const FVector Cycle = PawnMixamoHipsTravel(*Want, Length) - PawnMixamoHipsTravel(*Want, 0.0);
 		const float ClipCm = static_cast<float>(bVertical ? FMath::Abs(Cycle.Z) : FVector2D(Cycle.X, Cycle.Y).Size()) * Height;
 		float Rate = 1.0f;
 		if (SpeedCm > 0.0f && ClipCm > 5.0f)
@@ -3899,6 +3940,12 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		// climb, a shimmy, a walk) has its travel taken out.
 		const bool bTravels = !bEveryday || SpeedCm > 0.0f;
 		MoveLoopOffset = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height * Shown->GetWeight() : FVector::ZeroVector;
+		if (Now.hang.on && Bridge.GetSim())
+		{
+			// Hanging: the hands on the edge (the sim has the feet hangM under it), whatever height the clip hangs at.
+			const float HangCm = Bridge.GetSim()->parkour().rules().hangM * 100.0f;
+			MoveLoopOffset.Z = (HangCm - PawnMixamoLimbZ(*Want, At, true) * Height) * Shown->GetWeight();
+		}
 	}
 	else
 	{
