@@ -559,11 +559,25 @@ public:
     // (FighterSystem::sprinting) or carrying a downed friend to cover, or a colonist rescuing a downed colonist or beating
     // out a fire. Never the player's pawn (Unreal's sprint toggle sets its speed), visitors or animals.
     bool pawnSprinting(Entity pawn) const;
+    // Walk, run or sprint now (docs/design/gait.md): the player's pick (a sprint out of stamina is a run), an AI pawn's
+    // from what it does (sprinting, in a fight: run, else by its pace).
+    Gait pawnGait(Entity pawn) const;
+    // The gait numbers: Unreal moves the player's body at gaitRules().factor(gait) times its pace.
+    const GaitRules& gaitRules() const { return gaitRules_; }
+    // Catching its breath after a sprint: no stamina comes back before GaitState::breathUntil.
+    bool pawnBreathing(Entity pawn) const;
     // The worst body part's health share, 0..1: the focus HP bar (docs/design/focus.md) and the colonist bar's health strip.
     float lowestPartHealth(Entity pawn) const;
 
 private:
     float pawnMoveFactor(Entity pawn) const;  // see Sim.cpp
+    // After movement: sprinters spend stamina (GaitRules sprintStaminaPerSecond), and a sprint that ends starts the
+    // breather (docs/design/gait.md).
+    void gaitStep();
+    // True when this AI pawn would sprint by what it does (pawnSprinting before stamina is looked at).
+    bool pawnWantsSprint(Entity pawn) const;
+    GaitRules gaitRules_;
+    std::vector<Entity> gaitOrder_;  // gaitStep's scratch list
     void dropLostDecks();  // what stood on a bridge that fell into deep water is gone (docs/design/roads-bridges.md)
     // Buildings wrecked by damage (docs/design/destruction.md): noted just before they go, then at the end of the step,
     // once the footprint is free, their rubble and leftovers are laid and a BuildingWrecked is sent.

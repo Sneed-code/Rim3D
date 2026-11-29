@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 
 #include "ColonySim/Entity.h"
+#include "ColonySim/Gait.h"
 
 #include "ProtagonistPawn.generated.h"
 
@@ -133,17 +134,19 @@ public:
 	static constexpr float kEyeHeight = 165.0f;
 	static constexpr float kMinArm = 150.0f;
 	static constexpr float kMaxArm = 800.0f;
-	/** Slow walking pace, metres per second. */
-	static constexpr float kWalkSpeed = 1.5f;
-	/** Sprinting (the sprint toggle on): this much faster than the colonist's cruise speed, and at least kMinSprintSpeed m/s. */
-	static constexpr float kSprintFactor = 1.5f;
-	static constexpr float kMinSprintSpeed = 6.5f;
+	/** Walk, run and sprint (docs/design/gait.md): the speeds are the sim's GaitRules shares of the colonist's pace. */
 	bool IsSprinting() const { return bSprinting; }
+	bool IsWalking() const { return bWalking; }
+	/** The gait the keys ask for now: what the subsystem sends the sim (SetGaitCommand) and the legs play. */
+	colony::Gait GetGait() const;
 	/** A gun in hand (the sim's weapon has verbs): lock-on keeps the target but not the facing or the view (lock-on.md). */
 	bool HasGunDrawn() const;
 	/** The sprint key is a toggle (sneed 2026-11-17): on until pressed again, kept across colonists you take over. */
 	static bool IsSprintToggleOn();
 	static void SetSprintToggle(bool bOn);
+	/** The ` key (sneed 2026-11-29): walking on until pressed again; sprinting turns it off and it turns sprinting off. */
+	static bool IsWalkToggleOn();
+	static void SetWalkToggle(bool bOn);
 	/** The speed the keys ask for now (walk, run or sprint, slowed by the ground), metres per second; 0 with none held. */
 	float GetTargetSpeed() const { return TargetSpeed; }
 	/** Space: the body jumps (an arc and the jump animations on the pawn actor; the sim keeps it on the ground). */
@@ -165,6 +168,7 @@ private:
 
 	colony::Entity Thing = colony::kNoEntity;
 	bool bSprinting = false;
+	bool bWalking = false;
 	/** The sprint key was held with a swing (a heavy attack): its release doesn't switch sprint. */
 	bool bSprintKeyChorded = false;
 	float TargetSpeed = 0.0f;

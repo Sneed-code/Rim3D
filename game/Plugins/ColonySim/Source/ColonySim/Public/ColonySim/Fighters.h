@@ -210,7 +210,7 @@ struct FighterRules {
     float fleeResponseSeconds = 20.0f;
     float fleeSightRange = 40.0f;     // FleeOnSight runs from an enemy it sees this close
     // Sprinting (sneed, 2026-11-17): fighters sprint only to run from enemies or to close in for melee; otherwise they move at
-    // their usual pace. The player's sprint is 1.5 times (ProtagonistPawn kSprintFactor); the AI's is the same.
+    // their usual pace. Unused since 2026-11-29: the sprint's speed is GaitRules sprintFactor for everyone (gait.md).
     float sprintSpeedFactor = 1.3333333f;  // RimWorld LocomotionUrgency.Sprint: a move costs 0.75 of a jog
     float sprintChargeMin = 3.0f;     // a melee charge sprints while the target is further than this...
     float sprintChargeMax = 30.0f;    // ...and nearer than this

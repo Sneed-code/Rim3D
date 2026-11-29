@@ -326,6 +326,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
 	// The pace its animation aims for: the sim's own for this pawn now (drafted, hurt, in the dark ...), else its def's.
 	float Pace = Now.pace > 0.0f ? Now.pace * colony::kStepsPerRealSecondAt1x * 100.0f : CruiseSpeed;
+	// Walk, run or sprint (docs/design/gait.md): which leg animations play. The sim's, or the player's keys right now.
+	colony::Gait GaitNow = Now.gait;
 	// The player's colonist: the sim moves it by the steps the keys send, which come unevenly (two or three frames a step),
 	// so it would jerk and its animation would see a stuttering speed. It is drawn where the player's body is (moved
 	// every frame, at most a metre from the sim's: ProtagonistPawn reconciles) at its smooth velocity.
@@ -344,6 +346,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 			Location.Y = Local.Y;
 			Velocity = FVector(Player->GetLocalVelocity().X * 100.0, Player->GetLocalVelocity().Y * 100.0, 0.0);
 			Pace = Player->GetTargetSpeed() > 0.1f ? Player->GetTargetSpeed() * 100.0f : CruiseSpeed;
+			GaitNow = Player->GetGait();
 		}
 	}
 	// Handed between the sim's place and the player's own (a roll, a stagger or a swing begins or ends, sneed 2026-11-24:
@@ -592,6 +595,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.Yaw = DrawnYaw + PreviewSpin;
 		In.Velocity = Velocity;
 		In.CruiseSpeed = Pace;
+		In.Gait = static_cast<uint8>(GaitNow);
 		In.Detail = Detail;
 		In.bTeleported = bTeleported;
 		In.bHoldFacing = bHoldFacing;
