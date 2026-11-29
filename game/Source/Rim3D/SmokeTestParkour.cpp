@@ -30,6 +30,9 @@ namespace
 		bool bHavePelvis = false;
 		double MaxPelvisStep = 0.0;     // the hips' biggest move in one frame (cm)
 		double MaxPelvisStepAt = 0.0;
+		FString MaxStepWhat;            // what the body was doing the frame of the biggest step, and the frame before
+		FString LastWhat;
+		FVector LastActor = FVector::ZeroVector;
 		double MaxOffset = 0.0;         // the biggest warp drawn (cm)
 		double MaxRise = 0.0;           // the highest the feet got over where they started (cm)
 		double StartZ = 0.0;
@@ -100,6 +103,12 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		}
 		State->Age += GetWorld()->GetDeltaSeconds();
 		const FVector Pelvis = A->GetBody()->GetSocketLocation(TEXT("pelvis"));
+		const colony::ThingView* Seen = B->GetCurrentSnapshot().find(State->Me);
+		const AProtagonistPawn* Player = Prot() ? Prot()->GetBody() : nullptr;
+		const FString What = FString::Printf(TEXT("traverse %d (%.2f/%.2f s) perched %d level %d z %.2f, drawn move %d, offset %s, local climbing %d level %d"),
+			Seen ? static_cast<int32>(Seen->traverse.kind) : -1, Seen ? Seen->traverse.time : 0.0f, Seen ? Seen->traverse.seconds : 0.0f,
+			Seen && Seen->perched ? 1 : 0, Seen ? Seen->level : -1, Seen ? Seen->z : 0.0f, A->IsTraversing() ? 1 : 0, *A->GetTraverseOffset().ToCompactString(),
+			Player && Player->IsClimbing() ? 1 : 0, Player ? Player->GetSimLevel() : -1);
 		if (State->bHavePelvis)
 		{
 			const double Step = FVector::Dist(Pelvis, State->LastPelvis);
@@ -107,8 +116,12 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			{
 				State->MaxPelvisStep = Step;
 				State->MaxPelvisStepAt = State->Age;
+				State->MaxStepWhat = FString::Printf(TEXT("hips moved %s, actor moved %s; now: %s; before: %s"), *(Pelvis - State->LastPelvis).ToCompactString(),
+					*(A->GetActorLocation() - State->LastActor).ToCompactString(), *What, *State->LastWhat);
 			}
 		}
+		State->LastWhat = What;
+		State->LastActor = A->GetActorLocation();
 		State->LastPelvis = Pelvis;
 		State->bHavePelvis = true;
 		State->MaxOffset = FMath::Max(State->MaxOffset, A->GetTraverseOffset().Size());
@@ -134,6 +147,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			Name, A->GetTraversesPlayed() - State->TraversesAtStart, Sim->parkour().vaults() - State->VaultsAtStart,
 			Sim->parkour().climbs() - State->ClimbsAtStart, Sim->parkour().rolls() - State->RollsAtStart, State->MaxRise,
 			State->bPerchedSeen ? 1 : 0, State->MaxOffset, State->MaxPelvisStep, State->MaxPelvisStepAt));
+		Notes.Add(FString::Printf(TEXT("%s: the biggest frame: %s"), Name, *State->MaxStepWhat));
 		// Running at 5 m/s the hips go about 17 cm a frame at 30 frames a second: more is a pop.
 		if (State->MaxPelvisStep > 30.0)
 		{
@@ -186,26 +200,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	};
 	Phases.Add(MoveTemp(Setup));
 
-	// 2. Sandbags 4 m ahead: vaulted in stride.
-	FPhase Vault;
-	Vault.Name = TEXT("parkour_vault");
-	Vault.WarmupSeconds = 0.1f;
-	Vault.MeasureSeconds = 3.0f;
-	Vault.ScreenshotAt = 1.0f;
-	Vault.Setup = [=]() { Begin(180.0f, TEXT("Sandbags"), 4, 3); };
-	Vault.OnFrame = [=]() { Watch(); };
-	Vault.Verify = [=, this]()
-	{
-		Report(TEXT("parkour_vault"));
-		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
-		if (Sim && Sim->parkour().vaults() == State->VaultsAtStart)
-		{
-			Fail(TEXT("parkour_vault: running at sandbags did not vault them"));
-		}
-	};
-	Phases.Add(MoveTemp(Vault));
-
-	// 3. A wall 4 m ahead: climbed in stride, run along over its top and dropped off the far side with a roll.
+	// 2. A wall 4 m ahead: climbed in stride, run along over its top and dropped off the far side with a roll.
 	FPhase Climb;
 	Climb.Name = TEXT("parkour_climb");
 	Climb.WarmupSeconds = 0.1f;
@@ -227,4 +222,23 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Climb));
+	// 3. Then on the same way, sandbags 5 m ahead: vaulted in stride (the other colonists are behind).
+	FPhase Vault;
+	Vault.Name = TEXT("parkour_vault");
+	Vault.WarmupSeconds = 0.1f;
+	Vault.MeasureSeconds = 3.0f;
+	Vault.ScreenshotAt = 1.0f;
+	Vault.Setup = [=]() { Begin(0.0f, TEXT("Sandbags"), 5, 3); };
+	Vault.OnFrame = [=]() { Watch(); };
+	Vault.Verify = [=, this]()
+	{
+		Report(TEXT("parkour_vault"));
+		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+		if (Sim && Sim->parkour().vaults() == State->VaultsAtStart)
+		{
+			Fail(TEXT("parkour_vault: running at sandbags did not vault them"));
+		}
+	};
+	Phases.Add(MoveTemp(Vault));
+
 }
