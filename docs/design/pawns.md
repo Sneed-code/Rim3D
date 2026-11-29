@@ -85,6 +85,13 @@ Mixamo clips retargeted by `-run=MakeHumanArt -Clips`, each measured from its FB
 | `Mixamo/MeleeAxe/A_ProMeleeAxeUnarmedIdleLookingVer2` (looks round, 7.8 s) | 0 |
 | `Mixamo/Longbow/A_ProLongbowUnarmedIdle01` (relaxed, 4.9 s) | 1 |
 
+**Standing turns** (since 2026-11-29, sneed: "when i turn my legs are like noodles"): the upper body twists over the
+planted feet at most 40 degrees; past 30 degrees the feet take two quick steps (0.3 s each, down to 0.17 s as the
+turn quickens). Turning faster than steps can follow (over 220 degrees a second, smoothed), the feet let go and pivot
+with the body on the spot until the turn has been under 90 degrees a second for 0.15 s. The character screen's
+turntable counts as the body's facing (`In.Yaw` includes `PreviewSpin`): before, the feet stayed where they stood in
+the world while the body spun over them.
+
 A pawn that keeps standing **drifts to another idle** every 14 to 40 s over a slow 1.2 s blend (any of them: the feet
 are held where they stand, so only the body above them moves; clips with the same footprint stand on the same spots to
 the millimetre).

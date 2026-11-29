@@ -5,12 +5,32 @@ Updated 2026-11-29.
 Melee looked at frame by frame (sneed, 2026-11-29: "the animations are still jarring ... the camera is not like Elden Ring
 ... T take over messes up combat ... blocked hits say (Blocked)"; `docs/design/souls-combat.md` "Looked at frame by
 frame"): a **duel recorder** (smoke `duel -DuelRecord -BENCHMARK -FPS=30`) plays the duel with real key presses and keeps
-every frame plus the numbers (hips, hands, camera, clips, sim state, refused orders); three PC recordings drove the fixes.
+every frame plus the numbers (hips, hands, camera, clips, sim state, refused orders); six PC recordings drove the fixes.
 **T take over removed** from the walking game (O overseer and Y stay). **Blocked hits show the damage** they would have
 done. Player **running attacks** now fire (a units bug), **fighters keep 0.9 m apart** (`fightRoom`), **no sprint-sliding**
 through a swing, **no phantom blocks** (an AI guard left up on the body you took over), **smooth catch-up after hit-stop**,
 **no hip pop** at a lunge's end, the **held heavy waits sword raised** till let go, the **lock-on camera** is lower and sits
-off the right shoulder so the enemy is seen beside you, and the **downed impale** is Mixamo's downward stab.
+off the right shoulder so the enemy is seen beside you, and the **downed impale** is Mixamo's downward stab, standing over the chest (`chestAhead`).
+
+Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
+ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
+title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
+smaller viewport; through it the planet, now made from **NASA satellite pictures mirrored into a new world**
+(`tools/title_planet.py`, art step `title-planet`, 16K surface, real clouds, relief, city lights) and **floating wreckage
+of a broken ship** (Codex `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebris`). Her **relaxed idle**, **drag to
+turn her, wheel to zoom**. No subtitle, build note, orbit line or grey notes. Sound: a quiet **ship interior hum** and
+very soft space music on the title instead of the jungle; **Insect sounds** setting (`Sound.Insects`: beds with
+cicadas and crickets swap to wind in the leaves).
+
+Visual fixes (sneed, 2026-11-29; art steps and Unreal, `docs/design/pawns.md` "Standing turns", `docs/design/makehuman.md`
+"Eyes"): **no more giant flickering capybaras** on the rainforest start (the downloaded model had broken bind poses on
+43 unused bones; `tools/animals/glb_merge.py` `fixBind` rebuilds them, so no bone-scale clamps are needed). **No more
+per-frame load of the missing water wave material** (it stalled every frame on PCs without it; `water-art` now lists it
+in `makes`, and the game only tries once). **Legs turn properly on the spot**: the YOU screen spin now goes through the
+turn system, and a fast turn steps quicker or pivots on the feet instead of twisting the legs. **Eyes**: the pupil is
+drawn black and grows in the dark and shrinks in bright light (from the camera's exposure, nearly free), the iris has
+fibres and speckle instead of a flat colour, the whites are less grey. **Gore cost**: new smoke phases `gibscostbefore`
+and `gibscostafter`; on the PC, 90 fps before, 89 fps after blowing up a torso, so no lasting lag from gibs.
 
 More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
 "More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall

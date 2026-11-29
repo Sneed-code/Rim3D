@@ -69,6 +69,13 @@ namespace
 	const FName SoundReverbTag(TEXT("Rim3D.Place"));
 	TAutoConsoleVariable<int32> GSoundMusicMuted(TEXT("Sound.MusicMuted"), 0, TEXT("1 mutes the music (Ctrl+M)."));
 	TAutoConsoleVariable<int32> GSoundBirds(TEXT("Sound.Birds"), 1, TEXT("0 turns off the bird calls (they are ambience)."));
+	// sneed 2026-11-29: "have a menu setting to disable ambient insect noises". Off, a biome's bed with insects (the
+	// rainforest's cicadas, the night crickets) gives way to its "<slot>NoInsects" bed (wind in the leaves).
+	TAutoConsoleVariable<int32> GSoundInsects(TEXT("Sound.Insects"), 1, TEXT("0 swaps the ambience beds with insects (cicadas, crickets) for ones without."));
+	// The title screen's ship (sneed 2026-11-29): no jungle behind the menu, the quiet hum of the ship's interior, and a
+	// very soft space music bed.
+	const TCHAR* const SoundTitleBed = TEXT("Amb_ShipInterior");
+	const TCHAR* const SoundTitleMusic = TEXT("Mus_TitleSpace");
 
 	/** Each wall or shut door between makes a sound this loud (about -12 dB): a closed room keeps its sounds in. */
 	constexpr float SoundWallGain = 0.25f;
@@ -118,6 +125,10 @@ namespace
 		if (Cue.StartsWith(TEXT("Amb_")) || Cue.StartsWith(TEXT("Weather_")))
 		{
 			return ESoundMix::Ambience;
+		}
+		if (Cue.StartsWith(TEXT("Mus_")))
+		{
+			return ESoundMix::Music;
 		}
 		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
 		{
@@ -367,6 +378,11 @@ void USoundSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		{
 			GSoundMusicMuted.AsVariable()->Set(bMuted ? 1 : 0, ECVF_SetByCode);
 		}
+		bool bInsects = true;
+		if (GConfig->GetBool(SoundConfigSection, TEXT("Insects"), bInsects, GGameUserSettingsIni))
+		{
+			GSoundInsects.AsVariable()->Set(bInsects ? 1 : 0, ECVF_SetByCode);
+		}
 		if (GConfig->GetBool(SoundConfigSection, TEXT("AllMuted"), bMuted, GGameUserSettingsIni) && bMuted)
 		{
 			GSoundEnable.AsVariable()->Set(0, ECVF_SetByCode);
@@ -566,6 +582,7 @@ void USoundSubsystem::SaveMixer() const
 		GConfig->SetFloat(SoundConfigSection, SoundGroupKeys[G], SoundGroupVar(static_cast<ESoundMix>(G)).GetValueOnGameThread(), GGameUserSettingsIni);
 	}
 	GConfig->SetBool(SoundConfigSection, TEXT("MusicMuted"), GSoundMusicMuted.GetValueOnGameThread() != 0, GGameUserSettingsIni);
+	GConfig->SetBool(SoundConfigSection, TEXT("Insects"), GSoundInsects.GetValueOnGameThread() != 0, GGameUserSettingsIni);
 	GConfig->SetBool(SoundConfigSection, TEXT("AllMuted"), GSoundEnable.GetValueOnGameThread() == 0, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
@@ -1118,7 +1135,7 @@ void USoundSubsystem::UpdateBirds(const colony::Sim& Sim, const colony::Snapshot
 	const colony::Def* Biome = Source && Source->GetDefs() ? Source->GetDefs()->find("Biomes", Sim.biome()) : nullptr;
 	const std::string Slot = Biome ? colony::soundSlot(*Biome, "birds") : std::string();
 	const FCue* Cue = Slot.empty() ? nullptr : FindCue(UTF8_TO_TCHAR(Slot.c_str()));
-	if (!Cue || GSoundBirds.GetValueOnGameThread() == 0)
+	if (!Cue || GSoundBirds.GetValueOnGameThread() == 0 || (Source && Source->IsTitleBackdrop()))
 	{
 		return;
 	}
@@ -1795,9 +1812,16 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::DefDatabase& Db = *Source->GetDefs();
-	// The bed: the biome's day or night, indoors under a roof, the cave under the mountain's.
+	// The bed: the biome's day or night, indoors under a roof, the cave under the mountain's. On the title, the ship.
 	FString Bed;
-	if (const colony::Def* Biome = Db.find("Biomes", Sim.biome()))
+	FString Music;
+	const bool bTitle = Source->IsTitleBackdrop();
+	if (bTitle)
+	{
+		Bed = SoundTitleBed;
+		Music = SoundTitleMusic;
+	}
+	else if (const colony::Def* Biome = Db.find("Biomes", Sim.biome()))
 	{
 		const int32 Hour = Sim.time().hourOfDay();
 		const char* Slot = Hour >= 6 && Hour < 20 ? "day" : "night";
@@ -1813,22 +1837,35 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 				Slot = "indoor";
 			}
 		}
-		Bed = UTF8_TO_TCHAR(colony::soundSlot(*Biome, Slot).c_str());
+		std::string Picked;
+		if (GSoundInsects.GetValueOnGameThread() == 0)
+		{
+			Picked = colony::soundSlot(*Biome, (std::string(Slot) + "NoInsects").c_str());
+		}
+		if (Picked.empty())
+		{
+			Picked = colony::soundSlot(*Biome, Slot);
+		}
+		Bed = UTF8_TO_TCHAR(Picked.c_str());
 	}
 	BedCue = Bed;
-	if (!Bed.IsEmpty())
+	if (!Bed.IsEmpty() && FindCue(Bed))
 	{
 		KeepLoop(Bed, SoundKey(ESoundKey::Bed, SoundNameId(Bed)), Ears, colony::kNoEntity, true, 1.0f);
+	}
+	if (!Music.IsEmpty() && FindCue(Music))
+	{
+		KeepLoop(Music, SoundKey(ESoundKey::Bed, SoundNameId(Music)), Ears, colony::kNoEntity, true, 1.0f);
 	}
 	// The weather's loop on top, crossfading with the one before by the transition.
 	const colony::WeatherView& W = Snap.weather;
 	FString Now1;
 	FString Before;
-	if (W.weather.valid())
+	if (W.weather.valid() && !bTitle)
 	{
 		Now1 = UTF8_TO_TCHAR(colony::soundSlot(Db.get(W.weather), "loop").c_str());
 	}
-	if (W.previous.valid() && W.transition < 1.0f)
+	if (W.previous.valid() && W.transition < 1.0f && !bTitle)
 	{
 		Before = UTF8_TO_TCHAR(colony::soundSlot(Db.get(W.previous), "loop").c_str());
 	}
@@ -1850,7 +1887,7 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		{
 			continue;
 		}
-		const bool bWanted = Sound.Cue && (Sound.Cue->Name == Bed || Sound.Cue->Name == Now1 || Sound.Cue->Name == Before);
+		const bool bWanted = Sound.Cue && (Sound.Cue->Name == Bed || Sound.Cue->Name == Now1 || Sound.Cue->Name == Before || Sound.Cue->Name == Music);
 		if (!bWanted)
 		{
 			Sound.TargetGain = 0.0f;
@@ -2369,6 +2406,12 @@ void USoundSubsystem::DrawMixerBody(float Scale)
 			SoundGroupVar(static_cast<ESoundMix>(G)).AsVariable()->Set(Value, ECVF_SetByCode);
 			bChanged = true;
 		}
+	}
+	bool bInsects = GSoundInsects.GetValueOnGameThread() != 0;
+	if (ImGui::Checkbox("Insect sounds (cicadas, crickets)", &bInsects))
+	{
+		GSoundInsects.AsVariable()->Set(bInsects ? 1 : 0, ECVF_SetByCode);
+		bChanged = true;
 	}
 	ImGui::Text("%d of %d voices in use", GetVoicesInUse(), GetVoiceBudget());
 	if (!MusicTrackName.IsEmpty())

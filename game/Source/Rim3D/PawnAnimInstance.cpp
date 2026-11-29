@@ -58,11 +58,22 @@ namespace
 	// new facing. Past PawnStandStepAt degrees the pawn takes two small steps (one foot, then the other, PawnStandStepTime
 	// each, lifted PawnStandStepLift cm at the middle) to where its idle wants the feet for the new facing. The twist
 	// never passes PawnStandTwistMax. Leaving the idle, the twist and the planted feet fade out over PawnStandRelease.
-	constexpr float PawnStandStepAt = 40.0f;
+	// (sneed 2026-11-29: "when i turn my legs are like noodles": the twist went to 60 degrees and the steps came late
+	// and slow, so a quick turn wrung the legs round over the held feet. A real person twists little at the waist and
+	// steps sooner: 30 degrees brings the first step, the twist stops at 40, and the steps quicken with the turn.)
+	constexpr float PawnStandStepAt = 30.0f;
 	constexpr float PawnStandStepAgain = 6.0f;
 	constexpr float PawnStandStepTime = 0.3f;
+	constexpr float PawnStandStepTimeFast = 0.17f;
 	constexpr float PawnStandStepLift = 5.0f;
-	constexpr float PawnStandTwistMax = 60.0f;
+	constexpr float PawnStandTwistMax = 40.0f;
+	// Turning faster than steps can follow (degrees a second, smoothed), the feet let go and pivot round with the body on
+	// the spot, the way a person spins on the balls of the feet, instead of being held while the hips wring the legs
+	// round; they take hold again once the turn has slowed below PawnStandPivotEnd for PawnStandPivotSettle seconds.
+	constexpr float PawnStandPivotStart = 220.0f;
+	constexpr float PawnStandPivotEnd = 90.0f;
+	constexpr float PawnStandPivotSettle = 0.15f;
+	constexpr float PawnStandTurnRateEase = 0.06f;
 	// The most the chest turns from the hips through an upper-body swing on the move (degrees, about the up axis).
 	constexpr float PawnUpperMovingTwist = 50.0f;
 	constexpr float PawnStandRelease = 0.2f;
@@ -601,6 +612,12 @@ private:
 	 *  (actor yaw, degrees), each foot's place (world), and the step under way (the foot, its time, where from, the
 	 *  feet's yaw then, and whether it is the first of the two). */
 	bool bWantFootLock = false;
+	/** The body's turn rate (degrees a second, smoothed), its yaw last update, and whether the feet pivot with it. */
+	float TurnRate = 0.0f;
+	float TurnYawLast = 0.0f;
+	bool bTurnYawKnown = false;
+	bool bPivoting = false;
+	float PivotCalm = 0.0f;
 	bool bFootLocked = false;
 	float FootLockWeight = 0.0f;
 	FVector FootLockCentre = FVector::ZeroVector;
@@ -608,6 +625,7 @@ private:
 	FVector FootPlant[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	int32 StepFoot = INDEX_NONE;
 	float StepTime = 0.0f;
+	float StepLength = PawnStandStepTime;
 	FVector StepFrom = FVector::ZeroVector;
 	float StepYawFrom = 0.0f;
 	bool bFirstStep = true;
@@ -1718,9 +1736,26 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 	Patch = PawnApproach(Patch, FMath::Clamp(In.Patch, 0.0f, 1.0f), DeltaTime / 0.3f);
 	Walking = PawnApproach(Walking, In.Velocity.Size2D() > PawnStandSpeed ? 1.0f : 0.0f, DeltaTime / 0.25f);
 
+	// How fast the body turns: past what steps can follow, the feet pivot with it (PawnStandPivot*).
+	const float YawStep = bTurnYawKnown ? FMath::FindDeltaAngleDegrees(TurnYawLast, In.Yaw) : 0.0f;
+	TurnYawLast = In.Yaw;
+	bTurnYawKnown = true;
+	const float RateNow = In.bTeleported ? 0.0f : FMath::Abs(YawStep) / DeltaTime;
+	TurnRate += (RateNow - TurnRate) * FMath::Clamp(DeltaTime / PawnStandTurnRateEase, 0.0f, 1.0f);
+	if (TurnRate > PawnStandPivotStart)
+	{
+		bPivoting = true;
+		PivotCalm = 0.0f;
+	}
+	else if (bPivoting)
+	{
+		PivotCalm = TurnRate < PawnStandPivotEnd ? PivotCalm + DeltaTime : 0.0f;
+		bPivoting = PivotCalm < PawnStandPivotSettle;
+	}
+
 	// Standing feet and turns are worked out in Evaluate, where the feet are known.
-	bWantFootLock = Proxy->bStandingIdleNow && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet;
-	bWantWalkLock = In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet;
+	bWantFootLock = Proxy->bStandingIdleNow && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
+	bWantWalkLock = In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
 
 	// The springs, in steps short enough to stay steady on a slow frame.
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(DeltaTime / PawnKickStep), 1, 30);
@@ -2015,6 +2050,11 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 			bFootLocked = false;
 		}
 	}
+	// A quick turn quickens the steps (a step begun keeps its length).
+	if (StepFoot == INDEX_NONE)
+	{
+		StepLength = FMath::Lerp(PawnStandStepTime, PawnStandStepTimeFast, FMath::Clamp(TurnRate / PawnStandPivotStart, 0.0f, 1.0f));
+	}
 	if (bFootLocked && bWant)
 	{
 		float Off = FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw);
@@ -2060,7 +2100,7 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		if (StepFoot != INDEX_NONE)
 		{
 			StepTime += Dt;
-			const float T = FMath::Clamp(StepTime / PawnStandStepTime, 0.0f, 1.0f);
+			const float T = FMath::Clamp(StepTime / StepLength, 0.0f, 1.0f);
 			const float Ease = T * T * (3.0f - 2.0f * T);
 			FootPlant[StepFoot] = FMath::Lerp(StepFrom, Wanted[StepFoot], static_cast<double>(Ease)) +
 				FVector(0.0, 0.0, PawnStandStepLift * FMath::Sin(UE_PI * T));
@@ -2131,7 +2171,7 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	// still show), the standing hold over it.
 	if (bLegs && (WalkShow > 0.0f || HoldShow > 0.0f))
 	{
-		const float StepEase = StepFoot != INDEX_NONE ? PawnSmooth(StepTime / PawnStandStepTime) : 0.0f;
+		const float StepEase = StepFoot != INDEX_NONE ? PawnSmooth(StepTime / StepLength) : 0.0f;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const FVector Animated = PawnBonePlace(Pose, Foot[Side]);

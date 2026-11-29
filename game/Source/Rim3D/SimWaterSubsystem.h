@@ -122,6 +122,9 @@ private:
 	int32 WaveTurn = 0;
 	FIntPoint WaveCorner = FIntPoint(MAX_int32, MAX_int32);
 	bool bWaveMaskDirty = true;
+	/** The wave step material was looked for and is not there: not looked for again (a missing asset is a disk search and
+	 *  a FlushAsyncLoading each time; every frame it cost the whole game its frame rate). */
+	bool bWaveStepMissing = false;
 	uint64 WaveFrame = 0;
 	double WaveTime = 0.0;
 	int64 WaveSteps = 0;
