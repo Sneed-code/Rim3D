@@ -710,6 +710,9 @@ private:
 	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
 	FVector MoveLoopOffset = FVector::ZeroVector;
 	float MoveLoopRate = 1.0f;
+	/** Where the loop is (s): the clip is set there every frame, so its hips and the travel taken out are the same frame's
+	 *  (played on by itself, the pose was a frame ahead and a loop's wrap popped the body by its whole cycle). */
+	float MoveLoopTime = 0.0f;
 	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
 public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
@@ -724,6 +727,8 @@ private:
 	TObjectPtr<UAnimSequence> TraverseLoopClip;
 	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
 	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
+	TWeakObjectPtr<class UAnimMontage> MixamoFadeMontage;  // a finished Mixamo move's clip (a slide, a hang) while it fades out
+	FVector MixamoFadeOffset = FVector::ZeroVector;      // its travel taken out, in full, scaled by its weight as it fades
 	FVector TraverseOffset = FVector::ZeroVector;
 	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
 	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them

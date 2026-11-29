@@ -3456,6 +3456,20 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 			{
 				LandFadeMontage = TraverseMontage;
 			}
+			// A Mixamo move's clip carries its hips metres from its root (a slide's 5.5 m): the travel taken out fades with
+			// the clip, not on its own (PC smoke round 5: easing it out by itself popped the hips 50 cm a frame).
+			MixamoFadeMontage.Reset();
+			MixamoFadeOffset = FVector::ZeroVector;
+			if (TraverseKindShown >= static_cast<uint8>(TraverseKind::WallRun) && !bRagdoll)
+			{
+				const FAnimMontageInstance* Ending = PawnMontageShown(Anim, TraverseMontage);
+				const float EndWeight = Ending ? Ending->GetWeight() : 0.0f;
+				if (EndWeight > 0.05f)
+				{
+					MixamoFadeMontage = TraverseMontage;
+					MixamoFadeOffset = TraverseOffset / EndWeight;
+				}
+			}
 			TraverseMontage.Reset();
 			TraverseClip = nullptr;
 			TraverseKindShown = 0;
@@ -3467,6 +3481,19 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 			return;
 		}
 		LandFadeMontage.Reset();
+		if (MixamoFadeMontage.IsValid() && !bRagdoll)
+		{
+			if (const FAnimMontageInstance* Fading = PawnMontageShown(Anim, MixamoFadeMontage))
+			{
+				TraverseOffset = MixamoFadeOffset * Fading->GetWeight();
+				if (Now.hang.on)
+				{
+					TraverseOffset.Z = 0.0;  // hanging: the hang's loop places the hands on the edge in full (UpdateMoreMoves)
+				}
+				return;
+			}
+		}
+		MixamoFadeMontage.Reset();
 		// What warp is left at the move's end eases out, every frame till it is gone, not in one frame.
 		const UWorld* World = GetWorld();
 		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.06f);
@@ -3915,6 +3942,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		MoveLoopClip = Want;
 		bMoveLoopHeld = bHold;
 		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Want, FAnimSlotGroup::DefaultSlotName, bFrom ? 0.2f : 0.25f, 0.25f, 1.0f, bHold ? 1 : 100000);
+		MoveLoopTime = bReverse ? Want->GetPlayLength() * 0.999f : 0.0f;
 		ActionEndSeconds = 0.0;
 	}
 	if (!MoveLoopMontage.IsValid())
@@ -3940,13 +3968,20 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 			Rate = FMath::Clamp(SpeedCm / (ClipCm / Length), 0.3f, 3.0f);
 		}
 		MoveLoopRate = FMath::FInterpTo(MoveLoopRate, Rate, GameDelta, 8.0f);
-		Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), bReverse ? -MoveLoopRate : MoveLoopRate);
+		// Played on here, not by the montage: set to this frame's moment, the pose and the travel taken out below agree,
+		// across the loop's wrap too.
+		const UWorld* LoopWorld = GetWorld();
+		const float LoopDelta = LoopWorld ? LoopWorld->GetDeltaSeconds() : 0.0f;
+		MoveLoopTime = FMath::Fmod(MoveLoopTime + (bReverse ? -MoveLoopRate : MoveLoopRate) * LoopDelta + Length, Length);
+		Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), 0.0f);
+		Anim->Montage_SetPosition(MoveLoopMontage.Get(), FMath::Min(MoveLoopTime, Length * 0.999f));
 	}
 	// The hips' travel in this cycle, taken back out: the sim already moves the body (the climb loop's way, parkour.md).
 	const FAnimMontageInstance* Shown = PawnMontageShown(Anim, MoveLoopMontage);
 	if (Shown)
 	{
-		const double At = FMath::Fmod(static_cast<double>(Shown->GetPosition()) + Length, static_cast<double>(Length));
+		const double At = bHold ? FMath::Fmod(static_cast<double>(Shown->GetPosition()) + Length, static_cast<double>(Length))
+			: static_cast<double>(FMath::Min(MoveLoopTime, Length * 0.999f));
 		const FVector Travel = PawnMixamoHipsTravel(*Want, At);
 		// A clip that stays put (a dance, a talk, work, a cough) keeps its own sway and steps: only one that travels (a
 		// climb, a shimmy, a walk) has its travel taken out.
