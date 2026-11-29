@@ -7,6 +7,13 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
@@ -44,11 +51,20 @@ namespace
 	const TCHAR* const TsPlainPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 	const TCHAR* const TsGlowPath = TEXT("/Game/Rim3D/Generated/Buildings/M_BuildingGhost.M_BuildingGhost");
 
-	// The camera (local cm): eye height, field of view (horizontal), a slight look down, and its drift.
+	// The camera (local cm): eye height, field of view (horizontal), a slight look down, and its drift. With the ship's
+	// lounge (TitleShipInterior) the view is wider, to show the room round the viewport.
 	constexpr double TsEyeCm = 138.0;
 	constexpr float TsFieldOfView = 45.0f;
+	constexpr float TsLoungeFieldOfView = 55.0f;
 	constexpr double TsPitch = -1.5;
 	constexpr double TsDriftCm = 3.0;
+	// The wheel brings the camera in to her (sneed 2026-11-29: "click and drag spins them around, mouse scroll zooms"):
+	// all the way in it stands this far in front of her, at this height, looking at this height on her, with this view.
+	constexpr double TsZoomDistanceCm = 150.0;
+	constexpr double TsZoomEyeCm = 150.0;
+	constexpr double TsZoomLookCm = 128.0;
+	constexpr float TsZoomFieldOfView = 36.0f;
+	constexpr float TsZoomStep = 0.14f;
 
 	// The exposure the stage is lit for (EV100, held: no auto exposure) and its lights. With 9 EV a surface of 0.18 grey
 	// reads mid-grey at about 600 lux.
@@ -60,6 +76,45 @@ namespace
 	// Her: where she stands (local cm, feet) and which way she faces (degrees; 191 looks straight at the camera).
 	const FVector TsPawnSpot(300.0, 58.0, 0.0);
 	constexpr float TsPawnYaw = 186.0f;
+
+	// The ship's observation lounge (Codex, tools/codex_assets/TitleShipInterior.md): its model keeps the frame of its
+	// brief (codex_prep "keepOrigin"): the game camera at (-320, 0, 148) cm in its frame and the walking floor at z 10,
+	// so it sits at this offset from the stage. Her spot in the brief is (30, 90, 10): just right of the middle, in front
+	// of the viewport (its opening is y -150..270, z 70..260 here, its inner face at x 720).
+	const TCHAR* const TsLoungeMeshPath = TEXT("/Game/Rim3D/Generated/Buildings/TitleShipInterior/SM_TitleShipInterior.SM_TitleShipInterior");
+	const FVector TsLoungeOffset(320.0, 0.0, -10.0);
+	const FVector TsLoungePawnSpot(350.0, 90.0, 0.0);
+	constexpr float TsLoungePawnYaw = 191.0f;
+	// The lounge's light fittings (its Empties Lamp_<warm|cool|cyan>_<n>, codex_prep writes them as sockets in the info
+	// file) become lamps: candelas and reach by kind. Its glowing surfaces (screens, light lines) at this strength.
+	constexpr float TsLoungeGlow = 120.0f;
+	// The relaxed standing idle she plays (sneed 2026-11-29: "a normal relaxed idle pose", not the looking round and
+	// heavy breathing of the colonists' idles), the first that is imported.
+	// Mixamo Longbow "unarmed idle 01" measured on the PC (2026-11-29): feet still, the head turns under 3 degrees, the
+	// chest rises 0.4 cm; the axe idle breathes hard and its two "looking" idles turn the head up to 82 degrees.
+	const TCHAR* const TsIdlePaths[] = {
+		TEXT("/Game/Rim3D/Generated/Animations/Mixamo/Longbow/A_ProLongbowUnarmedIdle01.A_ProLongbowUnarmedIdle01"),
+		TEXT("/Game/Characters/UEFN_Mannequin/Animations/Idle/M_Neutral_Stand_Idle_Loop.M_Neutral_Stand_Idle_Loop"),
+	};
+
+	// Wreckage of a broken ship floating outside (Codex, TitleWreck*.md): model, where (local cm), its size against the
+	// model's own (scale), its slow tumble (degrees per second) and drift (cm per second). Placed to show through the
+	// viewport: the hull high and right against the stars, the engine low over the planet far off, the small debris
+	// close by, scattered across the opening.
+	struct FTsWreck
+	{
+		const TCHAR* Name;
+		FVector At;
+		float Scale;
+		FRotator Turn;
+		FRotator Tumble;
+		FVector Drift;
+	};
+	const FTsWreck TsWrecks[] = {
+		{TEXT("TitleWreckHull"), FVector(16000.0, 3900.0, 1000.0), 1.0f, FRotator(18.0, 35.0, -25.0), FRotator(0.35, 0.6, 0.25), FVector(0.0, -9.0, 1.5)},
+		{TEXT("TitleWreckEngine"), FVector(32000.0, -2800.0, -900.0), 1.0f, FRotator(-30.0, -60.0, 40.0), FRotator(-0.5, 0.3, 0.7), FVector(0.0, 6.0, -1.0)},
+		{TEXT("TitleWreckDebris"), FVector(8500.0, 900.0, 650.0), 0.45f, FRotator(0.0, 20.0, 0.0), FRotator(0.25, 0.4, -0.2), FVector(0.0, -4.0, 0.8)},
+	};
 
 	// The window (local cm): its plane, the sill top, the header's underside, and the mullions.
 	constexpr double TsWindowX = 520.0;
@@ -74,6 +129,12 @@ namespace
 	constexpr double TsPlanetPitch = -39.0;
 	constexpr double TsPlanetYaw = -10.0;
 	const FRotator TsPlanetTilt(-51.0, -10.0, 20.0);  // its equator towards the camera, the axis leaning
+	// Through the lounge's smaller viewport (about 33 degrees wide and 15 high, a little right of the middle) the planet
+	// is smaller and higher: its limb arcs across the opening with space and the wreckage above it.
+	constexpr double TsLoungePlanetAngularRadius = 22.0;
+	constexpr double TsLoungePlanetPitch = -16.5;
+	constexpr double TsLoungePlanetYaw = 5.0;
+	const FRotator TsLoungePlanetTilt(-73.0, 5.0, 20.0);
 	constexpr float TsPlanetDegreesPerSecond = 0.35f;
 	constexpr double TsGalaxyRadius = 900000.0;
 	const FRotator TsGalaxyTurn(0.0, -14.0, 0.0);
@@ -517,13 +578,119 @@ void ATitleStage::Build()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Title stage: %s is missing (GunArt commandlet); plain colours"), TsPbrPath);
 	}
-	BuildCabin(Pbr, Plain);
+	// The ship's lounge when its model is imported, else the plain built cabin.
+	if (!BuildInterior())
+	{
+		BuildCabin(Pbr, Plain);
+	}
 	BuildPlanet(Pbr, Plain, Glow);
 	BuildGalaxy(Pbr, Plain);
+	BuildWreckage();
 	BuildLights();
 	PickLook();
-	UE_LOG(LogTemp, Display, TEXT("Title stage built: planet map %d (detail %d), galaxy map %d (sharp window sky %d), look from %s"), bPlanetMap ? 1 : 0,
-		bPlanetDetail ? 1 : 0, bGalaxyMap ? 1 : 0, bSkyView ? 1 : 0, *LookSource);
+	UE_LOG(LogTemp, Display, TEXT("Title stage built: lounge %d, wrecks %d, planet map %d (detail %d), galaxy map %d (sharp window sky %d), look from %s"),
+		HasInterior() ? 1 : 0, Wrecks.Num(), bPlanetMap ? 1 : 0, bPlanetDetail ? 1 : 0, bGalaxyMap ? 1 : 0, bSkyView ? 1 : 0, *LookSource);
+}
+
+bool ATitleStage::BuildInterior()
+{
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TsLoungeMeshPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Mesh)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Title stage: no ship lounge model yet (%s, art steps codex-models and codex-art); the plain cabin"), TsLoungeMeshPath);
+		return false;
+	}
+	Interior = NewObject<UStaticMeshComponent>(this, TEXT("Lounge"));
+	Interior->SetStaticMesh(Mesh);
+	Interior->SetMobility(EComponentMobility::Movable);
+	Interior->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Interior->SetCanEverAffectNavigation(false);
+	Interior->SetupAttachment(Root);
+	Interior->SetRelativeLocation(TsLoungeOffset);
+	// Its screens and light lines glow at the stage's exposure (the import leaves them at 1).
+	for (int32 Slot = 0; Slot < Interior->GetNumMaterials(); ++Slot)
+	{
+		if (UMaterialInstanceDynamic* Lit = Interior->CreateDynamicMaterialInstance(Slot))
+		{
+			Lit->SetScalarParameterValue(TEXT("EmissiveStrength"), TsLoungeGlow);
+			Materials.Add(Lit);
+		}
+	}
+	Interior->RegisterComponent();
+
+	// Its light fittings, from the sockets codex_prep wrote (Unreal's frame, cm, the model's own origin).
+	const FString InfoFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/raw/codex/TitleShipInterior/TitleShipInterior_info.json"));
+	FString InfoText;
+	TSharedPtr<FJsonObject> Info;
+	const TSharedPtr<FJsonObject>* Sockets = nullptr;
+	if (FFileHelper::LoadFileToString(InfoText, *InfoFile) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(InfoText), Info) && Info.IsValid() &&
+		Info->TryGetObjectField(TEXT("sockets"), Sockets))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Socket : (*Sockets)->Values)
+		{
+			if (!Socket.Key.StartsWith(TEXT("Lamp_")))
+			{
+				continue;
+			}
+			const TArray<TSharedPtr<FJsonValue>>* Cm = nullptr;
+			if (!Socket.Value.IsValid() || !Socket.Value->TryGetArray(Cm) || Cm->Num() != 3)
+			{
+				continue;
+			}
+			const FVector At = TsLoungeOffset + FVector((*Cm)[0]->AsNumber(), (*Cm)[1]->AsNumber(), (*Cm)[2]->AsNumber());
+			const bool bWarm = Socket.Key.StartsWith(TEXT("Lamp_warm"));
+			const bool bCyan = Socket.Key.StartsWith(TEXT("Lamp_cyan"));
+			UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+			Lamp->SetMobility(EComponentMobility::Movable);
+			Lamp->SetIntensityUnits(ELightUnits::Candelas);
+			Lamp->SetIntensity(bCyan ? 250.0f : (bWarm ? 700.0f : 550.0f));
+			Lamp->SetLightColor(bCyan ? TsCyan : (bWarm ? FLinearColor(1.0f, 0.80f, 0.60f) : FLinearColor(0.85f, 0.92f, 1.0f)));
+			Lamp->SetAttenuationRadius(bCyan ? 350.0f : 650.0f);
+			Lamp->SetSourceRadius(15.0f);
+			Lamp->SetSoftSourceRadius(40.0f);
+			Lamp->SetCastShadows(false);
+			Lamp->SetupAttachment(Root);
+			Lamp->SetRelativeLocation(At);
+			Lamp->RegisterComponent();
+			Lamps.Add(Lamp);
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("Title stage: ship lounge with %d lamps from its fittings"), Lamps.Num());
+	return true;
+}
+
+void ATitleStage::BuildWreckage()
+{
+	for (const FTsWreck& Spec : TsWrecks)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/Buildings/%s/SM_%s.SM_%s"), Spec.Name, Spec.Name, Spec.Name);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mesh)
+		{
+			continue;
+		}
+		UStaticMeshComponent* Wreck = NewObject<UStaticMeshComponent>(this);
+		Wreck->SetStaticMesh(Mesh);
+		Wreck->SetMobility(EComponentMobility::Movable);
+		Wreck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Wreck->SetCanEverAffectNavigation(false);
+		Wreck->bAffectDynamicIndirectLighting = false;
+		Wreck->SetupAttachment(Root);
+		Wreck->SetRelativeLocationAndRotation(Spec.At, Spec.Turn);
+		Wreck->SetRelativeScale3D(FVector(Spec.Scale));
+		for (int32 Slot = 0; Slot < Wreck->GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* Lit = Wreck->CreateDynamicMaterialInstance(Slot))
+			{
+				Lit->SetScalarParameterValue(TEXT("EmissiveStrength"), TsLoungeGlow);
+				Materials.Add(Lit);
+			}
+		}
+		Wreck->RegisterComponent();
+		Wrecks.Add(Wreck);
+		WreckTumble.Add(Spec.Tumble);
+		WreckDrift.Add(Spec.Drift);
+	}
 }
 
 void ATitleStage::BuildCabin(UMaterialInterface* Pbr, UMaterialInterface* Plain)
@@ -567,13 +734,15 @@ void ATitleStage::BuildCabin(UMaterialInterface* Pbr, UMaterialInterface* Plain)
 void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain, UMaterialInterface* Glow)
 {
 	const FVector Eye(0.0, 0.0, TsEyeCm);
-	const FVector Toward = FRotator(TsPlanetPitch, TsPlanetYaw, 0.0).Vector();
-	const double Distance = TsPlanetRadius / FMath::Sin(FMath::DegreesToRadians(TsPlanetAngularRadius));
+	const bool bLounge = HasInterior();
+	const double AngularRadius = bLounge ? TsLoungePlanetAngularRadius : TsPlanetAngularRadius;
+	const FVector Toward = (bLounge ? FRotator(TsLoungePlanetPitch, TsLoungePlanetYaw, 0.0) : FRotator(TsPlanetPitch, TsPlanetYaw, 0.0)).Vector();
+	const double Distance = TsPlanetRadius / FMath::Sin(FMath::DegreesToRadians(AngularRadius));
 	const FVector Centre = Eye + Toward * Distance;
 
 	PlanetAxis = NewObject<USceneComponent>(this, TEXT("PlanetAxis"));
 	PlanetAxis->SetupAttachment(Root);
-	PlanetAxis->SetRelativeLocationAndRotation(Centre, TsPlanetTilt);
+	PlanetAxis->SetRelativeLocationAndRotation(Centre, bLounge ? TsLoungePlanetTilt : TsPlanetTilt);
 	PlanetAxis->RegisterComponent();
 
 	// The surface with the clouds laid over it. The 8K .r3tx maps (with their relief, roughness and city lights) first;
@@ -662,7 +831,7 @@ void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain
 		return;
 	}
 	const double RingDistance = Distance - TsPlanetRadius * 1.02;
-	const double Limb = RingDistance * FMath::Tan(FMath::DegreesToRadians(TsPlanetAngularRadius));
+	const double Limb = RingDistance * FMath::Tan(FMath::DegreesToRadians(AngularRadius));
 	AirGlow = NewObject<UProceduralMeshComponent>(this, TEXT("AirGlow"));
 	AirGlow->bUseAsyncCooking = false;
 	AirGlow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -692,7 +861,7 @@ void ATitleStage::BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain
 		const FVector LimbPoint = RingCentre + Radial * Limb - Eye;
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(LimbPoint.Y, LimbPoint.X));
 		const double PitchUp = FMath::RadiansToDegrees(FMath::Atan2(LimbPoint.Z, FVector2D(LimbPoint.X, LimbPoint.Y).Size()));
-		if (FMath::Abs(Yaw) > 36.0 || PitchUp < -24.0)
+		if (FMath::Abs(Yaw) > 40.0 || PitchUp < -24.0)
 		{
 			continue;
 		}
@@ -815,7 +984,13 @@ void ATitleStage::BuildLights()
 		{FVector(470.0, 40.0, 60.0), 2500.0f, TsCyan, 500.0f, 30.0f},
 		{FVector(330.0, 50.0, 330.0), 1500.0f, FLinearColor(1.0f, 0.86f, 0.7f), 400.0f, 40.0f},
 	};
-	for (const FTsLamp& Spec : LampSpecs)
+	// In the lounge: her key light and the warm light over her hair, moved to her spot (the room's own fittings light the
+	// rest, BuildInterior).
+	const FTsLamp LoungeLampSpecs[] = {
+		{FVector(130.0, -40.0, 235.0), 7000.0f, FLinearColor(0.92f, 0.95f, 1.0f), 900.0f, 60.0f},
+		{FVector(390.0, 90.0, 290.0), 1200.0f, FLinearColor(1.0f, 0.86f, 0.7f), 350.0f, 40.0f},
+	};
+	for (const FTsLamp& Spec : HasInterior() ? MakeArrayView(LoungeLampSpecs) : MakeArrayView(LampSpecs))
 	{
 		UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
 		Lamp->SetMobility(EComponentMobility::Movable);
@@ -934,17 +1109,44 @@ bool ATitleStage::HasBody() const
 
 FTransform ATitleStage::GetCameraTransform() const
 {
-	// A slow drift of a few centimetres and a fraction of a degree, so the picture breathes.
+	// A slow drift of a few centimetres and a fraction of a degree, so the picture breathes (less as the camera comes in).
 	const double T = Age;
-	const FVector Drift(FMath::Sin(T * 0.21) * TsDriftCm * 0.6, FMath::Sin(T * 0.13 + 1.0) * TsDriftCm, FMath::Sin(T * 0.17 + 2.0) * TsDriftCm * 0.6);
+	const double Still = 1.0 - ZoomShown;
+	const FVector Drift = FVector(FMath::Sin(T * 0.21) * TsDriftCm * 0.6, FMath::Sin(T * 0.13 + 1.0) * TsDriftCm, FMath::Sin(T * 0.17 + 2.0) * TsDriftCm * 0.6) * Still;
 	const FRotator Look(TsPitch + 0.15 * FMath::Sin(T * 0.11), 0.25 * FMath::Sin(T * 0.09 + 0.5), 0.0);
-	const FTransform Local(Look, FVector(0.0, 0.0, TsEyeCm) + Drift);
+	FVector At = FVector(0.0, 0.0, TsEyeCm) + Drift;
+	FQuat Facing = Look.Quaternion();
+	if (ZoomShown > 0.0f)
+	{
+		// In towards her: along the line from her to the camera, to a spot in front of her face, looking at her chest.
+		const FVector Her = HasInterior() ? TsLoungePawnSpot : TsPawnSpot;
+		FVector Back = FVector(0.0, 0.0, 0.0) - FVector(Her.X, Her.Y, 0.0);
+		Back.Normalize();
+		const FVector Near = FVector(Her.X, Her.Y, TsZoomEyeCm) + Back * TsZoomDistanceCm;
+		const FQuat NearFacing = (FVector(Her.X, Her.Y, TsZoomLookCm) - Near).Rotation().Quaternion();
+		const float Ease = ZoomShown * ZoomShown * (3.0f - 2.0f * ZoomShown);
+		At = FMath::Lerp(At, Near, static_cast<double>(Ease));
+		Facing = FQuat::Slerp(Facing, NearFacing, Ease);
+	}
+	const FTransform Local(Facing, At);
 	return Local * GetActorTransform();
 }
 
 float ATitleStage::GetFieldOfView() const
 {
-	return TsFieldOfView;
+	const float Wide = HasInterior() ? TsLoungeFieldOfView : TsFieldOfView;
+	const float Ease = ZoomShown * ZoomShown * (3.0f - 2.0f * ZoomShown);
+	return FMath::Lerp(Wide, TsZoomFieldOfView, Ease);
+}
+
+void ATitleStage::AddSpin(float Degrees)
+{
+	SpinAsked += Degrees;
+}
+
+void ATitleStage::AddZoom(float Steps)
+{
+	ZoomAsked = FMath::Clamp(ZoomAsked + Steps * TsZoomStep, 0.0f, 1.0f);
 }
 
 void ATitleStage::Tick(float DeltaSeconds)
@@ -956,6 +1158,17 @@ void ATitleStage::Tick(float DeltaSeconds)
 	{
 		Planet->AddLocalRotation(FRotator(0.0, TsPlanetDegreesPerSecond * Delta, 0.0));
 	}
+	for (int32 I = 0; I < Wrecks.Num(); ++I)
+	{
+		if (UStaticMeshComponent* Wreck = Wrecks[I])
+		{
+			Wreck->AddLocalRotation(WreckTumble[I] * Delta);
+			Wreck->AddRelativeLocation(WreckDrift[I] * Delta);
+		}
+	}
+	// Her turn and the camera's zoom ease to what the mouse asked.
+	SpinShown = FMath::FInterpTo(SpinShown, SpinAsked, Delta, 9.0f);
+	ZoomShown = FMath::FInterpTo(ZoomShown, ZoomAsked, Delta, 6.0f);
 	UpdatePawn();
 }
 
@@ -967,8 +1180,8 @@ void ATitleStage::UpdatePawn()
 	{
 		return;
 	}
-	const FVector Spot = GetActorTransform().TransformPosition(TsPawnSpot);
-	const float Yaw = static_cast<float>(GetActorRotation().Yaw) + TsPawnYaw;
+	const FVector Spot = GetActorTransform().TransformPosition(HasInterior() ? TsLoungePawnSpot : TsPawnSpot);
+	const float Yaw = static_cast<float>(GetActorRotation().Yaw) + (HasInterior() ? TsLoungePawnYaw : TsPawnYaw) + SpinShown;
 	if (!DisplayPawn)
 	{
 		FActorSpawnParameters Params;
@@ -1013,6 +1226,35 @@ void ATitleStage::UpdatePawn()
 		In.Route.Reset();
 		bPawnFirstFrame = false;
 	}
+	if (IdleName.IsEmpty())
+	{
+		PlayIdle();
+	}
+}
+
+void ATitleStage::PlayIdle()
+{
+	USimPawnAnimInstance* Anim = DisplayPawn ? DisplayPawn->GetAnim() : nullptr;
+	if (!Anim || !HasBody())
+	{
+		return;
+	}
+	for (const TCHAR* Path : TsIdlePaths)
+	{
+		UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Clip || Clip->GetPlayLength() <= 0.5f)
+		{
+			continue;
+		}
+		// The whole body, looped for as long as the title stands.
+		if (Anim->PlaySlotAnimationAsDynamicMontage(Clip, FAnimSlotGroup::DefaultSlotName, 0.3f, 0.3f, 1.0f, 100000))
+		{
+			IdleName = Clip->GetName();
+			UE_LOG(LogTemp, Display, TEXT("Title stage: she stands at ease (%s)"), *IdleName);
+		}
+		return;
+	}
+	IdleName = TEXT("none");
 }
 
 void ATitleStage::Dress(USimPawnSubsystem& Pawns)

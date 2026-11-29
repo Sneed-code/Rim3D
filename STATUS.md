@@ -2,6 +2,16 @@
 
 Updated 2026-11-29.
 
+Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
+ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
+title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
+smaller viewport; through it the planet, now made from **NASA satellite pictures mirrored into a new world**
+(`tools/title_planet.py`, art step `title-planet`, 16K surface, real clouds, relief, city lights) and **floating wreckage
+of a broken ship** (Codex `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebris`). Her **relaxed idle**, **drag to
+turn her, wheel to zoom**. No subtitle, build note, orbit line or grey notes. Sound: a quiet **ship interior hum** and
+very soft space music on the title instead of the jungle; **Insect sounds** setting (`Sound.Insects`: beds with
+cicadas and crickets swap to wind in the leaves).
+
 More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
 "More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall
 face at a glance), **running up a wall** in one go, **slides** (C at a sprint; they stop at whatever is in the way, never

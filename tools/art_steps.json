@@ -46,6 +46,15 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/title_art.py", "--"]}]
     },
     {
+      "name": "title-planet",
+      "what": "The title screen's planet from NASA's public-domain satellite pictures, mirrored into a world that is not Earth (16K surface with real clouds, relief, sea glint, city lights; downloads about 520 MB once; replaces title-art's painted planet; a few minutes)",
+      "inputs": ["tools/title_planet.py", "tools/title_art.py"],
+      "after": ["title-art"],
+      "needs": ["internet"],
+      "makes": ["game/Saved/TitleArt/planet_color.r3tx", "game/Saved/TitleArt/planet_normal.r3tx", "game/Saved/TitleArt/planet_rough.r3tx", "game/Saved/TitleArt/planet_lights.r3tx"],
+      "run": [{"python": ["tools/title_planet.py"]}]
+    },
+    {
       "name": "creator-bodies",
       "what": "Build the character creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/creator.json"],

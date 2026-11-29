@@ -332,6 +332,8 @@ private:
 	bool bMenuMouse = false;
 	TWeakObjectPtr<ACameraActor> TitleCamera;
 	TWeakObjectPtr<ATitleStage> TitleStageActor;
+	/** A left-button drag on the title that began off the menu turns the character (ATitleStage::AddSpin). */
+	bool bTitleSpinDrag = false;
 	bool bTitleStageSky = false;  // the sky was told to step aside for the stage (USkySubsystem::SetStageMode)
 	FVector2D TitleFocus = FVector2D::ZeroVector;  // sim metres: the glade the title camera circles
 	float TitleRadius = 14.0f;                    // metres from the glade's middle to the camera

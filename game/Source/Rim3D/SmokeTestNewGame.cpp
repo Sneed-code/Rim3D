@@ -159,9 +159,13 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			Fail(TEXT("newgame_title: the camera is not in the starship cabin"));
 		}
-		Notes.Add(FString::Printf(TEXT("NEWGAME title stage: look %s, outfit '%s', planet map %d, galaxy map %d, measured exposure %.1f EV"),
-			*Stage->GetLookSource(), *Stage->GetOutfit(), Stage->HasPlanetMap() ? 1 : 0, Stage->HasGalaxyMap() ? 1 : 0,
-			TitleSky ? TitleSky->GetMeasuredExposure() : -99.0f));
+		if (Stage->HasBody() && Stage->GetIdleName().IsEmpty())
+		{
+			Fail(TEXT("newgame_title: the character on the title never started her relaxed idle"));
+		}
+		Notes.Add(FString::Printf(TEXT("NEWGAME title stage: look %s, outfit '%s', idle %s, lounge %d, wrecks %d, planet map %d (detail %d), galaxy map %d, measured exposure %.1f EV"),
+			*Stage->GetLookSource(), *Stage->GetOutfit(), *Stage->GetIdleName(), Stage->HasInterior() ? 1 : 0, Stage->GetWreckCount(),
+			Stage->HasPlanetMap() ? 1 : 0, Stage->HasPlanetDetail() ? 1 : 0, Stage->HasGalaxyMap() ? 1 : 0, TitleSky ? TitleSky->GetMeasuredExposure() : -99.0f));
 	};
 	Phases.Add(MoveTemp(TitlePhase));
 
