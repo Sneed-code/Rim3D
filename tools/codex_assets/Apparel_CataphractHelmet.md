@@ -1,0 +1,5 @@
+# Apparel_CataphractHelmet (budget 6k tris, 2048 textures)
+Game use: cataphract helmet, the helmet of the heaviest power armor; WORN on colonists' heads as a rigid head piece (it hides the hair) and also lying on the ground as an item. A massive knightly enclosed helm: thick domed skull with a raised central crest ridge, a T-shaped dark visor opening (smoked glass inset, NOT emissive), heavy layered cheek and jaw plates bolted on, a thick armoured gorget ring at the base. Gunmetal steel-blue alloy matching cataphract armor, brushed and hammered, bolt heads, impact scars and scorch marks. Inside opening modelled dark so it reads from below.
+Fit: it encloses an adult human head (MakeHuman base head, circumference ~57 cm): inner cavity at least 21 cm front-to-back, 17 cm side-to-side, 26 cm chin to crown. Overall about 32 x 28 x 34 cm.
+Separate parts: `Helmet` (one mesh, everything joined). No rig needed.
+Axis (head piece): origin at the centre of the head at ear height, +Z up, the face facing -Y in Blender. Previews: the scale picture shows the helmet on a plain grey 1.8 m human silhouette's head instead of next to it.
