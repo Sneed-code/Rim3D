@@ -3486,10 +3486,6 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 			if (const FAnimMontageInstance* Fading = PawnMontageShown(Anim, MixamoFadeMontage))
 			{
 				TraverseOffset = MixamoFadeOffset * Fading->GetWeight();
-				if (Now.hang.on)
-				{
-					TraverseOffset.Z = 0.0;  // hanging: the hang's loop places the hands on the edge in full (UpdateMoreMoves)
-				}
 				return;
 			}
 		}
@@ -3996,19 +3992,15 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		// climb, a shimmy, a walk) has its travel taken out.
 		const bool bTravels = !bEveryday || SpeedCm > 0.0f;
 		MoveLoopFull = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height : FVector::ZeroVector;
-		MoveLoopOffset = MoveLoopFull * Shown->GetWeight() + MoveLoopFadeOffsetNow();
 		if (Now.hang.on && Bridge.GetSim())
 		{
-			// Hanging: the hands on the edge (the sim has the feet hangM under it), whatever height the clip hangs at. In
-			// full whatever the clip's blend weight (PC smoke round 3: weighted, a re-blend dropped the body 1.3 m in a
-			// frame); the move into the hang placed its hands the same way, so its own height warp goes at once.
+			// Hanging: the hands on the edge (the sim has the feet hangM under it), whatever height the clip hangs at. By
+			// the clip's weight like the rest: the move into the hang (placed by its hands the same way) fades out under
+			// it (PC smoke round 7: applied in full at once, while that move's clip still showed, the hips dropped 1 m).
 			const float HangCm = Bridge.GetSim()->parkour().rules().hangM * 100.0f;
-			MoveLoopOffset.Z = HangCm - PawnMixamoLimbZ(*Want, At, true) * Height;
-			if (Now.traverse.kind == colony::TraverseKind::None)
-			{
-				TraverseOffset.Z = 0.0;
-			}
+			MoveLoopFull.Z = HangCm - PawnMixamoLimbZ(*Want, At, true) * Height;
 		}
+		MoveLoopOffset = MoveLoopFull * Shown->GetWeight() + MoveLoopFadeOffsetNow();
 	}
 	else
 	{

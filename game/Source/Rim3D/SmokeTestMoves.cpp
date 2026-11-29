@@ -128,6 +128,10 @@ void USmokeTestSubsystem::BuildMovesPhases()
 		{
 			State->LoopsSeen.Add(Loop);
 		}
+		if (V->hang.on && State->HangBegan < 0.0f)
+		{
+			State->HangBegan = State->Age;
+		}
 		const FVector Pelvis = A->GetBody()->GetSocketLocation(TEXT("pelvis"));
 		if (State->bHavePelvis)
 		{
@@ -148,10 +152,6 @@ void USmokeTestSubsystem::BuildMovesPhases()
 		State->LastActor = A->GetActorLocation();
 		State->LastTraverseOffset = A->GetTraverseOffset();
 		State->LastLoopOffset = A->GetMoveLoopOffset();
-		if (V->hang.on && State->HangBegan < 0.0f)
-		{
-			State->HangBegan = State->Age;
-		}
 	};
 
 	const auto Report = [=, this](const TCHAR* Name)
