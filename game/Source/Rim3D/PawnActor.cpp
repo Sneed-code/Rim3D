@@ -563,6 +563,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		HitStopLeft = FMath::Max(0.0f, HitStopLeft - (Speed > 0 ? DeltaTime : 0.0f));
 		GameDelta = 0.0f;
+		SinceHitStop = 0.0f;
+	}
+	else
+	{
+		SinceHitStop += DeltaTime;
 	}
 	// A swing on screen that the sim no longer has (the attacker went down, lost its weapon): recover.
 	if (Swing.IsWinding() && Now.meleePhase != colony::MeleePhase::Windup)
@@ -2674,7 +2679,9 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// A clip that follows another (the next swing, a stagger on a stagger) cross-fades from it a little longer, and
 			// the one going out keeps its share of the set-back below while it fades, so the body does not jump.
 			// Whatever of the old clip still shows (playing, or stopped and fading) keeps its set-back while it fades.
-			const bool bFollows = MotionMontage.IsValid() && Anim->Montage_IsActive(MotionMontage.Get());
+			// (Still showing counts, blending out included: PC recording 2026-11-29, the running heavy's lunge ran to its
+			// last frame, began fading, was not counted, and its 1.8 m of set-back was dropped while it still showed.)
+			const bool bFollows = MotionMontage.IsValid() && (Anim->Montage_IsActive(MotionMontage.Get()) || PawnMontageShown(Anim, MotionMontage) != nullptr);
 			if (bFollows && !bMotionUpper && MotionAsset.IsValid() && MotionPelvisBone != INDEX_NONE)
 			{
 				MotionOutMontage = MotionMontage;
@@ -2693,6 +2700,12 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			bMotionReaction = Clip->name.rfind("Motion_Stagger", 0) == 0 || Clip->name.rfind("Motion_Flinch", 0) == 0;
 			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
 				bFollows ? PawnMotionFollowBlendIn : PawnMotionBlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
+			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end.
+			if (UAnimMontage* Held = MotionMontage.Get())
+			{
+				Held->bEnableAutoBlendOut = false;
+			}
 			MotionClipDef = Now.motionClip.value;
 			ActionEndSeconds = 0.0;
 			++MotionClipsPlayed;
@@ -2723,7 +2736,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			const UWorld* ClipWorld = GetWorld();
 			const float Ahead = ClipWorld ? ClipWorld->GetDeltaSeconds() * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
 			const float Drift = Want - (Anim->Montage_GetPosition(MotionMontage.Get()) + Ahead);
-			if (FMath::Abs(Drift) > 0.08f)
+			// Behind from a hit-stop (up to 0.12 s, sped up to 1.75x by a light attack's pace): caught up by playing faster,
+			// never by a jump to the sim's moment (PC recording 2026-11-29: the sword hand leapt 0.4-1.2 m in a frame right
+			// after a hit landed).
+			const bool bAfterStop = HitStopLeft > 0.0f || SinceHitStop < 0.6f;
+			const float SnapDrift = bAfterStop ? 0.3f : 0.08f;
+			const float CatchUp = bAfterStop ? 0.6f : 0.3f;
+			if (FMath::Abs(Drift) > SnapDrift)
 			{
 				Anim->Montage_SetPosition(MotionMontage.Get(), Want);
 				Anim->Montage_SetPlayRate(MotionMontage.Get(), Rate);
@@ -2731,7 +2750,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			else
 			{
 				// Gently back in step, either way (the moment drawn is smooth now, so this stays small).
-				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / 0.25f, -0.3f * Rate, 0.3f * Rate)));
+				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / 0.25f, -CatchUp * Rate, CatchUp * Rate)));
 			}
 		}
 		MotionClipTime = Now.motionTime;

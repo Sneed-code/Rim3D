@@ -952,4 +952,10 @@ TEST_CASE("Finishers: the sword hacks a downed enemy it won't kill, and impales,
     CHECK(torsoHit);
     CHECK(reg.get<Health>(enemy).dead);
     CHECK(sim->melee().impales() == 1);
+    // It stood by the chest (drawn lying from the spot along the body's facing), not by the feet (PC smoke 2026-11-29).
+    const Posture& lying = reg.get<Posture>(enemy);
+    const float chestX = foe.x + lying.facingX * impale->chestAhead;
+    const float chestY = foe.y + lying.facingY * impale->chestAhead;
+    CHECK(impale->chestAhead > 0.5f);
+    CHECK(std::hypot(at.x - chestX, at.y - chestY) < impale->standOff + 0.3f);
 }

@@ -140,6 +140,7 @@ public:
 	static constexpr float kMinSprintSpeed = 6.5f;
 	bool IsSprinting() const { return bSprinting; }
 	/** A gun in hand (the sim's weapon has verbs): lock-on keeps the target but not the facing or the view (lock-on.md). */
+	bool IsMeleeCamera() const;
 	bool HasGunDrawn() const;
 	/** The sprint key is a toggle (sneed 2026-11-17): on until pressed again, kept across colonists you take over. */
 	static bool IsSprintToggleOn();
@@ -151,7 +152,6 @@ public:
 
 private:
 	void OnSwitchModePressed();
-	void OnTakeOverPressed();
 	void OnZoomIn() { Zoom(1.0f); }
 	void OnZoomOut() { Zoom(-1.0f); }
 	void OnJumpPressed() { Jump(); }
@@ -191,6 +191,7 @@ private:
 	bool bScopeAllowed = true;
 	/** The aim camera's shoulder (right) and lift offsets now, easing to the held gun's (cm; X < 0 before the first frame). */
 	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);
+	float LockShoulderNow = 0.0f;  // cm to the right: locked on with a blade, the view sits off the shoulder
 	bool bAimHeld = false;
 	bool bFocusLocked = false;
 	void FollowFocus(float DeltaTime);

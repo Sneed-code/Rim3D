@@ -145,6 +145,13 @@ struct SoulsRules {
     // extra girth), pushing the two apart by at most shieldPushPerStep metres a step so nothing jumps.
     float shieldRoom = 0.8f;
     float shieldPushPerStep = 0.03f;
+    // Fighting room (PC recording 2026-11-29: the two fighters stood 0.4-0.9 m apart, hips inside each other, and the
+    // camera swung round as they crossed): two fighters engaged with each other keep at least fightRoom metres between
+    // centres (plus a big body's girth). The one that isn't the player is eased off by at most fightPushPerStep a step;
+    // the player's own walk stops at that distance (fightRoomClear). Critical attacks (the impale, a backstab, a stab at
+    // one on the ground) and finishers go in closer.
+    float fightRoom = 0.9f;
+    float fightPushPerStep = 0.025f;
     // Charging a heavy (holding the button): it holds at chargeShare of its wind-up, for up to maxChargeSteps; held
     // at least minChargeSteps it is a charged heavy.
     float chargeShare = 0.55f;

@@ -752,7 +752,7 @@ TEST_CASE("Souls: a press during a swing chains the next blow right after it, an
     CHECK(waited <= opening + 2);
 }
 
-TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a straight leap (no mid-air start, no drift)") {
+TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a grounded lunging slash (no leap, no drift)") {
     auto sim = soulsTestSim(32);
     const SoulsMoveset* ms = nullptr;
     for (const SoulsMoveset& m : sim->melee().souls().movesets) {
@@ -768,20 +768,19 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a strai
     SOULS_REQUIRE(heavy != nullptr);
     SOULS_REQUIRE(leap != nullptr);
     CHECK(heavy->name == "Motion_SS_HeavyDown");
-    CHECK(leap->name == "Motion_SS_Leap");
+    CHECK(leap->name == "Motion_SS_Attack3");  // sneed 2026-11-29: no air time in the running heavy
     // Each starts from standing: the first tenth of a second moves the body under 0.2 m.
     for (const MotionClip* c : {heavy, leap}) {
         float f = 0.0f, r = 0.0f, yaw = 0.0f;
         c->sample(0.1f, f, r, yaw);
         CHECK(std::sqrt(f * f + r * r) < 0.2f);
     }
-    // The heavy stays on its feet's spot; the leap goes far and straight.
+    // The heavy stays on its feet's spot; the running heavy steps in (a stride, not a 3 m leap).
     float f = 0.0f, r = 0.0f, yaw = 0.0f;
     heavy->sample(heavy->hitSeconds, f, r, yaw);
     CHECK(std::fabs(f) < 0.3f);
     leap->sample(leap->hitSeconds, f, r, yaw);
-    CHECK(f > 2.0f);
-    CHECK(std::fabs(r) < 0.2f);
+    CHECK(f < 1.6f);
     // The carry-in stays small, so a blow is a lean, not a glide.
     for (const SoulsAttack kind : {SoulsAttack::Light, SoulsAttack::Heavy, SoulsAttack::Charged}) {
         CHECK(sim->melee().souls().kinds[static_cast<size_t>(kind)].maxWarp <= 0.5f);
@@ -1002,4 +1001,61 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
         sim->step();
     }
     CHECK(std::fabs(reg.get<Position>(friendBehind).x - bx) < 0.2f);
+}
+
+TEST_CASE("Souls: two fighters engaged with each other keep their fighting room; the player's walk stops at it") {
+    auto sim = soulsTestSim(45);
+    const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    soulsTestFace(*sim, hero, 1.0f, 0.0f);
+    const Entity foe = soulsTestPawn(*sim, 31.0f, 30.5f, "Melee_Gladius");  // half a metre: hips inside each other
+    soulsTestFace(*sim, foe, -1.0f, 0.0f);
+    entt::registry& reg = sim->things().registry();
+    const float room = sim->melee().souls().fightRoom;
+    SOULS_REQUIRE(room > 0.5f);
+    const float heroX = reg.get<Position>(hero).x;
+    float lastGap = 0.5f;
+    float worstJump = 0.0f;
+    for (int s = 0; s < 40; ++s) {
+        Melee& engaged = reg.get_or_emplace<Melee>(foe);
+        engaged.target = hero;
+        engaged.engagedAt = sim->time().steps;
+        sim->step();
+        const Position& a = reg.get<Position>(hero);
+        const Position& b = reg.get<Position>(foe);
+        const float gap = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        worstJump = std::max(worstJump, gap - lastGap);
+        lastGap = gap;
+    }
+    MESSAGE("gap " << lastGap << " m, biggest widening in a step " << worstJump << " m");
+    CHECK(lastGap >= room - 0.02f);
+    CHECK(worstJump <= 2.0f * sim->melee().souls().fightPushPerStep + 0.05f);
+    CHECK(sim->melee().fightPushes() > 0);
+    CHECK(reg.get<Position>(hero).x == doctest::Approx(heroX).epsilon(0.001));  // the player's place is its own
+    // The player's walk: not further into the room, but out of it or round it.
+    const Position& f = reg.get<Position>(foe);
+    const float nearX = f.x - room + 0.05f;
+    CHECK_FALSE(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
+    CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX - 0.05f, f.y, f.level));
+    CHECK(sim->melee().fightRoomClear(hero, f.x - room - 0.3f, f.y, f.x - room - 0.2f, f.y, f.level));
+    // Not engaged (no swing at each other for 10 s): no room kept.
+    for (int s = 0; s < 310; ++s) {
+        sim->step();
+    }
+    CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
+}
+
+TEST_CASE("Souls: a shield the fighter AI raised comes down once the player has the body") {
+    auto sim = soulsTestSim(46);
+    const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    soulsTestShield(*sim, hero);
+    entt::registry& reg = sim->things().registry();
+    SOULS_REQUIRE(sim->combat().setBlocking(hero, true, nullptr, true, kNoEntity));
+    SOULS_REQUIRE(reg.all_of<Blocking>(hero));
+    sim->step();
+    CHECK_FALSE(reg.all_of<Blocking>(hero));
+    // One the player raised stays up.
+    sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
+    sim->step();
+    sim->step();
+    CHECK(reg.all_of<Blocking>(hero));
 }

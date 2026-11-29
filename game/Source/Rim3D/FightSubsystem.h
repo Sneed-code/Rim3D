@@ -56,6 +56,8 @@ struct FFightTracer
 	colony::Entity Target = colony::kNoEntity;
 	int32 Part = -1;
 	float Amount = 0.0f;
+	/** A blow on a guard, a shield or armour: what it would have done to the body (shown as its damage number). */
+	float Stopped = 0.0f;
 	/** A beam weapon's shot (defs `visual.beam`, the charge lance): drawn as one line from the muzzle to the head, this
 	 *  wide (cm), and left glowing a moment after it lands (seconds left, counted once it has landed). */
 	bool bBeam = false;
@@ -207,6 +209,8 @@ public:
 	int32 GetHitClips() const { return HitClipsPlayed; }
 	/** Damage numbers put up over your own hits so far. */
 	int32 GetDamageNumbersShown() const { return DamageNumbersShown; }
+	/** Every damage number put up, as drawn ("12", "blocked 12" for a blow a guard stopped), for the duel recorder. */
+	const TArray<FString>& GetDamageNumberLog() const { return DamageNumberLog; }
 	/** Stealth marks drawn over heads so far: "?" for a suspicious enemy, "!" when one is alerted (docs/design/stealth.md). */
 	int32 GetAlertMarksDrawn() const { return AlertMarksDrawn; }
 	int32 GetAlertEventsSeen() const { return AlertEventsSeen; }
@@ -277,7 +281,7 @@ public:
 	 *  flesh, sparks on armor or a blocking weapon, chips on a building (docs/design/melee-draw.md). The same
 	 *  effects a bullet's arrival makes; nothing here changes the sim. */
 	void SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::Entity Attacker, colony::Entity Target, const FVector& At,
-		const FVector& Direction, int32 Part, float Amount);
+		const FVector& Direction, int32 Part, float Amount, float Stopped = 0.0f);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -410,10 +414,13 @@ private:
 		float Amount = 0.0f;
 		float Age = 0.0f;
 		bool bArmour = false;
+		/** What a guard, a shield or armour stopped (the damage the blow would have done). */
+		float Stopped = 0.0f;
 		/** A hit on you (red), not one of yours. */
 		bool bOnMe = false;
 	};
 	TArray<FFightDamageNumber> DamageNumbers;
+	TArray<FString> DamageNumberLog;
 	int32 DamageNumbersShown = 0;
 	/** Stealth (docs/design/stealth.md): seconds since each enemy was alerted (by entity id), for the "!" that flashes
 	    over its head; a "?" stays over a suspicious one from the snapshot. Direct mode only. */

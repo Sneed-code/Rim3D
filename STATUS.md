@@ -2,6 +2,16 @@
 
 Updated 2026-11-29.
 
+Melee looked at frame by frame (sneed, 2026-11-29: "the animations are still jarring ... the camera is not like Elden Ring
+... T take over messes up combat ... blocked hits say (Blocked)"; `docs/design/souls-combat.md` "Looked at frame by
+frame"): a **duel recorder** (smoke `duel -DuelRecord -BENCHMARK -FPS=30`) plays the duel with real key presses and keeps
+every frame plus the numbers (hips, hands, camera, clips, sim state, refused orders); three PC recordings drove the fixes.
+**T take over removed** from the walking game (O overseer and Y stay). **Blocked hits show the damage** they would have
+done. Player **running attacks** now fire (a units bug), **fighters keep 0.9 m apart** (`fightRoom`), **no sprint-sliding**
+through a swing, **no phantom blocks** (an AI guard left up on the body you took over), **smooth catch-up after hit-stop**,
+**no hip pop** at a lunge's end, the **held heavy waits sword raised** till let go, the **lock-on camera** is lower and sits
+off the right shoulder so the enemy is seen beside you, and the **downed impale** is Mixamo's downward stab.
+
 Visual fixes (sneed, 2026-11-29; art steps and Unreal, `docs/design/pawns.md` "Standing turns", `docs/design/makehuman.md`
 "Eyes"): **no more giant flickering capybaras** on the rainforest start (the downloaded model had broken bind poses on
 43 unused bones; `tools/animals/glb_merge.py` `fixBind` rebuilds them, so no bone-scale clamps are needed). **No more
