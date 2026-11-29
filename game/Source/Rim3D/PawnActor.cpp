@@ -2508,7 +2508,6 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 
 void ASimPawnActor::RefreshMotionSetBack()
 {
-	RefreshTraverseSetBack();
 	// Called once the body's pose for this frame is worked out, before it is drawn: the set-back from the very moments
 	// and weights that pose used, the body moved by what the estimate missed. The estimate could not know a hitch's
 	// frame time or when the mesh moved the blend on (PC 2026-11-24: the hips 20 to 100 cm off for a frame at a roll's end).
@@ -4267,6 +4266,17 @@ int32 ASimPawnActor::CountVisibleGrooms() const
 		Visible += Groom && Groom->IsVisible() ? 1 : 0;
 	}
 	return Visible;
+}
+
+void ASimPawnActor::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	// A landing is placed from the pose once its bones are final for the frame (PC smoke 2026-11-29: read in the anim
+	// instance's post-evaluate the bones were still last frame's, so the roll's first pose popped the hips 1.4 m).
+	if (Body)
+	{
+		Body->OnBoneTransformsFinalizedMC.AddUObject(this, &ASimPawnActor::RefreshTraverseSetBack);
+	}
 }
 
 void ASimPawnActor::EndPlay(const EEndPlayReason::Type EndPlayReason)

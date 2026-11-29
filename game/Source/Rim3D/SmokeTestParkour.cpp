@@ -105,10 +105,10 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		const FVector Pelvis = A->GetBody()->GetSocketLocation(TEXT("pelvis"));
 		const colony::ThingView* Seen = B->GetCurrentSnapshot().find(State->Me);
 		const AProtagonistPawn* Player = Prot() ? Prot()->GetBody() : nullptr;
-		const FString What = FString::Printf(TEXT("traverse %d (%.2f/%.2f s) perched %d level %d z %.2f, drawn move %d, offset %s, local climbing %d level %d"),
+		const FString What = FString::Printf(TEXT("traverse %d (%.2f/%.2f s) perched %d level %d z %.2f, drawn move %d, offset %s, local climbing %d level %d, hips from actor %s"),
 			Seen ? static_cast<int32>(Seen->traverse.kind) : -1, Seen ? Seen->traverse.time : 0.0f, Seen ? Seen->traverse.seconds : 0.0f,
 			Seen && Seen->perched ? 1 : 0, Seen ? Seen->level : -1, Seen ? Seen->z : 0.0f, A->IsTraversing() ? 1 : 0, *A->GetTraverseOffset().ToCompactString(),
-			Player && Player->IsClimbing() ? 1 : 0, Player ? Player->GetSimLevel() : -1);
+			Player && Player->IsClimbing() ? 1 : 0, Player ? Player->GetSimLevel() : -1, *A->GetActorTransform().InverseTransformPosition(Pelvis).ToCompactString());
 		if (State->bHavePelvis)
 		{
 			const double Step = FVector::Dist(Pelvis, State->LastPelvis);

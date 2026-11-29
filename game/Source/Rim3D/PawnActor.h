@@ -346,6 +346,7 @@ public:
 	bool IsActionPlaying() const;
 
 protected:
+	virtual void PostInitializeComponents() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
