@@ -495,9 +495,10 @@ TEST_CASE("Fighters: 30 colonists against 40 raiders spread their plans over the
     for (const Entity p : pawns) {
         down += s.health().incapacitated(p) ? 1 : 0;
     }
-    // Each of the 70 plans every 15 steps, spread out: about 5 plans a step, never all at once.
+    // Each of the 70 plans every 15 steps, spread out: about 5 plans a step, never all at once. (14: fighters run at 140%
+    // since 2026-11-29, gait.md, so more of them reach their spots and re-plan in the same step; 13 seen.)
     CHECK(s.fighters().plans() >= 70u * kSteps / 15u * 9u / 10u);
-    CHECK(mostPlans <= 12u);
+    CHECK(mostPlans <= 14u);
     CHECK(shots > 100);
     MESSAGE("whole sim " << totalMs / kSteps << " ms a step on average, worst " << worstMs << " ms; at most "
                          << mostPlans << " plans in a step; " << s.fighters().sightChecks() / std::max<uint64_t>(1, s.fighters().plans())

@@ -1,0 +1,16 @@
+[
+  {
+    "defName": "GaitRules",
+    "source": "sneed 2026-11-29 (the ` key toggles walking at 40% of the old pace with the walking animation and running at 140%; Left Shift toggles sprinting at 210%, which drains 10 stamina a second; after a sprint stamina doesn't come back for 33% of the time spent sprinting; each gait its own animation). The rest ours (docs/design/gait.md): AI pawns keep RimWorld's pace at work (aiEverydayFactor) and run and sprint in a fight; a pawn that ran out sprinting can't sprint again until half its bar is back.",
+    "walkFactor": 0.4,
+    "runFactor": 1.4,
+    "sprintFactor": 2.1,
+    "aiEverydayFactor": 1.0,
+    "sprintStaminaPerSecond": 10,
+    "breatherShare": 0.33,
+    "windedRecoverShare": 0.5,
+    "sprintMinSpeed": 1.0,
+    "sprintPauseSteps": 10,
+    "aiWalkBelow": 2.6
+  }
+]

@@ -92,6 +92,9 @@ namespace
 	constexpr float PawnMotionMatchMinGap = 0.15f;
 	constexpr float PawnMotionMatchRateMin = 0.6f;
 	constexpr float PawnMotionMatchRateMax = 1.6f;
+	// Running and sprinting (sneed 2026-11-29: 140% and 210% of the old pace, docs/design/gait.md) are faster than the
+	// sample's run and sprint clips, so those may play a little faster still to keep the feet planted.
+	constexpr float PawnMotionMatchRateMaxFast = 1.8f;
 	// How fast the drawn play rate follows the wanted one (s, the time constant of an exponential ease).
 	constexpr float PawnPlayRateEase = 0.2f;
 	// The locomotion's pose follows its animation with this time constant (s): one key's time (PawnKeySmooth in the hold
@@ -165,12 +168,36 @@ namespace
 		return T * T * (3.0f - 2.0f * T);
 	}
 
+	/** The gait a database or clip belongs to by its name (Walk / Run / Sprint, docs/design/gait.md); 255 for neither. */
+	uint8 PawnGaitOfName(const UObject* Asset)
+	{
+		if (!Asset)
+		{
+			return 255;
+		}
+		const FString Name = Asset->GetName();
+		if (Name.Contains(TEXT("Sprint")))
+		{
+			return 2;
+		}
+		if (Name.Contains(TEXT("Run")))
+		{
+			return 1;
+		}
+		if (Name.Contains(TEXT("Walk")))
+		{
+			return 0;
+		}
+		return 255;
+	}
+
 	/**
 	 * Clips motion matching must never play here: turns, pivots and refaces turn the body by their own root, and the
 	 * sim turns the actor, so under a pawn that keeps its facing they spun the legs and slid the feet (Stand_Turn_180
-	 * slid them 24 m/s in the PC test); at a walking pace, run and sprint clips (stops, transitions) too.
+	 * slid them 24 m/s in the PC test); and any clip of another gait than the pawn's (sneed 2026-11-29: walking, running
+	 * and sprinting each have their own animations).
 	 */
-	bool PawnMotionClipBanned(const UObject* Asset, bool bWalkPace)
+	bool PawnMotionClipBanned(const UObject* Asset, uint8 Gait)
 	{
 		if (!Asset)
 		{
@@ -184,7 +211,8 @@ namespace
 				return true;
 			}
 		}
-		return bWalkPace && (Name.Contains(TEXT("Run")) || Name.Contains(TEXT("Sprint")));
+		const uint8 ClipGait = PawnGaitOfName(Asset);
+		return ClipGait != 255 && Gait <= 2 && ClipGait != Gait;
 	}
 
 	/**
@@ -1397,15 +1425,28 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
 			return;
 		}
 	}
-	const FFloatInterval PlayRate(PawnMotionMatchRateMin, PawnMotionMatchRateMax);
+	const FSimPawnAnimInputs& GaitIn = Proxy->Inputs;
+	const FFloatInterval PlayRate(PawnMotionMatchRateMin, GaitIn.Gait >= 1 ? PawnMotionMatchRateMaxFast : PawnMotionMatchRateMax);
 	FSearchContext SearchContext(0.0f, FFloatInterval(0.0f, 0.0f), FPoseSearchEvent());
 	FChooserEvaluationContext ChooserContext(const_cast<UObject*>(Context.AnimInstanceProxy->GetAnimInstanceObject()));
 	SearchContext.AddRole(GetCommonDefaultRole(Proxy->Databases), &ChooserContext, &History);
 
 	TArray<const UObject*, TInlineAllocator<16>> Assets;
+	// Only the pawn's gait's databases (walk, run or sprint loops and stops, docs/design/gait.md); all of them if that
+	// gait has none loaded.
 	for (const TObjectPtr<const UPoseSearchDatabase>& Database : Proxy->Databases)
 	{
-		Assets.Add(Database.Get());
+		if (PawnGaitOfName(Database.Get()) == GaitIn.Gait)
+		{
+			Assets.Add(Database.Get());
+		}
+	}
+	if (Assets.IsEmpty())
+	{
+		for (const TObjectPtr<const UPoseSearchDatabase>& Database : Proxy->Databases)
+		{
+			Assets.Add(Database.Get());
+		}
 	}
 	FPoseSearchContinuingProperties Continuing;
 	Continuing.InitFrom(State.SearchResult, EPoseSearchInterruptMode::DoNotInterrupt);
@@ -1420,17 +1461,16 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
 	State.SearchResult.InitFrom(Result, WantedPlayRate);
 	++Stats.Searches;
 
-	// Never a turn, pivot or reface clip, nor a run clip at a walking pace (PawnMotionClipBanned): the clip playing goes
-	// on if it can, else the plain walk or run loop takes over.
+	// Never a turn, pivot or reface clip, nor one of another gait (PawnMotionClipBanned): the clip playing goes on if it
+	// can, else the plain walk or run loop takes over.
 	const FSimPawnAnimInputs& In = Proxy->Inputs;
-	const bool bWalkPace = FMath::Max(In.Velocity.Size2D(), In.CruiseSpeed) < 0.5f * (Proxy->WalkLoopSpeed + Proxy->RunLoopSpeed);
 	const UObject* Picked = State.SearchResult.SelectedAnim;
-	if (PawnMotionClipBanned(Picked, bWalkPace))
+	if (PawnMotionClipBanned(Picked, In.Gait))
 	{
 		++Stats.BannedPicks;
 		State.SearchResult = Kept;
 		const UAnimSequenceBase* Playing = Cast<UAnimSequenceBase>(BlendStack.GetAnimAsset());
-		if (Playing && !IsIdleAsset(Playing) && !PawnMotionClipBanned(Playing, bWalkPace) &&
+		if (Playing && !IsIdleAsset(Playing) && !PawnMotionClipBanned(Playing, In.Gait) &&
 			(Kept.bLoop || Kept.SelectedTime < Playing->GetPlayLength() - 0.2f))
 		{
 			SetPlayRate(Kept.WantedPlayRate);
@@ -1575,9 +1615,10 @@ void FSimPawnLocomotionNode::UpdateLoops(const FAnimationUpdateContext& Context,
 	float Rate = 1.0f;
 	if (Speed >= PawnStandSpeed)
 	{
-		const bool bRun = Speed > 0.5f * (Proxy->WalkLoopSpeed + Proxy->RunLoopSpeed);
+		// The gait's loop (docs/design/gait.md): walking the walk loop, running and sprinting the run loop.
+		const bool bRun = In.Gait >= 1;
 		Loop = bRun ? Proxy->RunLoop : Proxy->WalkLoop;
-		Rate = FMath::Clamp(Speed / (bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed), 0.6f, 1.5f);
+		Rate = FMath::Clamp(Speed / (bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed), 0.6f, bRun ? PawnMotionMatchRateMaxFast : 1.5f);
 	}
 	if (!Loop)
 	{
