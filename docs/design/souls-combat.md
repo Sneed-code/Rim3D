@@ -262,7 +262,7 @@ every frame (standing, walking, running, sprinting).
   the swing, then again for the 3rd". A press during a swing (wind-up included: `earlyPressBreaksChain` false) is kept
   and the next blow of the chain starts `chainShare` 0.1 into the recovery, just after the blade has gone through.
   The opening after the chain ends stays.
-- **Attacks don't move you** (moveset `playerStaysPut`, the sword for now): the player's light, heavy, charged, roll and
+- **Attacks don't move you** (moveset `playerStaysPut`, the sword for now; turned off again 2026-11-29, see "Advance and push-back"): the player's light, heavy, charged, roll and
   guard-counter attacks carry nobody in and play where the body stands (`BodyMotion.freeFeet`); walking goes on under
   them and the swing is then drawn on the upper body (`BodyMotionSystem::walkUnder`). Running, jumping and critical
   attacks still lunge. The AI keeps the whole-body clips.
@@ -284,7 +284,62 @@ every frame (standing, walking, running, sprinting).
   joins with `visual.sound.flesh`). The colony alarm siren is gone (it was the "school drill ring" in the duel, whose
   practice foe counts as a raid), and the game has no music: no tracks or stingers, and the samples' level ambient sound
   actor (Starter Content `BackgroundMix`, with `Starter_Music01`) is removed at load.
-- **Keys**: the mouse wheel click rolls; T locks on.
+- **Keys**: the mouse wheel click rolls; T locks on. (2026-11-29: the wheel click is the thrust; the roll and the jump move in the movement thread.)
+
+## Advance and push-back (sneed 2026-11-29)
+
+sneed: "all melee attacks now advance you forward ... every light attack is a step forward, a strong attack is two.
+Enemies hit are pushed back the same ... only humanoid or humanoid-like entities, or things of a similar size; the large
+won't move when hit, and the attacker still moves forward but gets blocked by the collision of the larger thing ...
+attacking downed enemies, corpses or resources doesn't make you move; with no target you still do. Make sure the attack
+hits as you move, a larger area for a more organic attack." Numbers: `SoulsRules` `advance*`, `push*`, `shoveSteps`,
+`moveArcHalfDegrees`, the kinds' `advance` and `push` (in steps of `advanceStep`, 0.6 m). Code: `Souls.cpp`
+`soulsAdvanceCarry`, `soulsPushBack`, `soulsShoves`; the sweep in `Melee.cpp` `strike`. Tests: `Tests/ThrustPushTests.cpp`.
+
+- **How the motion is split (footwork and the top).** The sim decides how far every body goes and stops it against
+  walls, trunks and other bodies; Unreal only draws it. The attack is one whole-body clip (Mixamo or the Game Animation
+  Sample's sword-and-shield set): its own feet step forward, and whatever distance is left to make one step (light) or
+  two (strong) is laid over the clip's root path a little each step, from the start of the wind-up to `advanceShare` of
+  the recovery. So the legs do the footwork the clip has, the upper body does the swing, and the extra few centimetres a
+  step are carried, never snapped. The player's grounded attacks no longer stay put (`playerStaysPut` off): they step
+  like everyone else's. A body driven back is moved by the sim the same way: standing or guarding with nothing playing,
+  a plain eased push (drawn where the sim has it, so the legs step back); in a clip of its own (its swing, a flinch, a
+  stagger), the push is laid over that clip step by step. The top keeps doing what it was doing: a raised shield stays
+  up, a swing goes on.
+- **Never into a body.** The step stops at the target's fighting room (`fightRoom`, plus a bigger body's girth); what it
+  couldn't go is kept, so when the blow drives the target back the attacker follows it in. The clip's own step is held
+  at that room too. A big body (body size over `pushMaxBodySize`, 1.6: an elephant, a rhino, a T-rex, a centipede) isn't
+  pushed at all, so the attacker ends its step against it.
+- **No step** at a downed body, a corpse (the old low blows and finishers play as before), or at nothing when a wall or
+  a trunk stands right ahead (chopping at a tree); against nothing in the open the step still comes.
+- **Push-back**: every blow that meets a person-sized body drives it back the kind's `push` steps over `shoveSteps`
+  (0.3 s), eased: landed, turned by armour or taken on a shield alike. Light, rolling, running and jumping attacks one
+  step, heavies, charged, guard counters, running and jumping heavies two; critical attacks none (they have their own
+  hold and stagger). The old swings of weapons without a moveset push one step. Rules about distance come later.
+- **The hit as the body moves**: an attack that carries its body strikes from where it is, then from half way back and
+  from where the attack began, so the swing sweeps along its path; a sweeping blow's arc is `moveArcHalfDegrees` (70)
+  either side instead of 30. From back along the path only a body counts.
+
+## The thrust (sneed 2026-11-29)
+
+"The mouse scroll wheel key is now a Thrust ability: with a melee weapon you thrust forward with a quick attack that's
+-6 poise if it lands, a hidden 2 s cooldown, 50 stamina. The lunge forward is quick and fast and counts as a strong
+attack. The push-back for thrust is a moderate amount plus a bit more depending on distance: if close it shoves them,
+medium to small closing distance it drags them along with the attacker, plus the end stagger." Kind `Thrust`
+(`kinds.Thrust`: stamina 50, poise 3 so 6 with the gladius' `weaponPoise` 2, speed 1.4, hyper-armoured, part of the heavy
+chain), `thrust*` rules, the press `MeleeCommand.thrust`, key `ERim3DAction::Thrust` (mouse wheel click).
+
+- Every melee weapon thrusts: the gladius and plasma sword with the impale's straight thrust (`Motion_SS_Riposte`), the
+  other one-handers and clubs and the spear the same, two-handers their forward slash, through their `lungeOnly` sets.
+  It strikes with the weapon's point (its stab). Refused for 2 s after the last one (hidden); at a body on the ground the
+  press is the usual low blow or finisher.
+- The lunge carries the attacker up to `thrustLunge` (2.2 m, the clip's own step included) toward its target, stopping
+  `thrustRoom` (0.7 m) off it; with nobody in reach it lunges straight ahead.
+- The push: `thrustPushBase` 0.8 m plus `thrustPushPerMetre` 0.3 for each metre the lunge closed, at most 1.6. Started
+  close (closed less than `thrustDragFrom`, 0.6 m): a quick shove over `shoveSteps`. From further: the body is carried
+  back with the attacker over `thrustDragSteps` (0.4 s), held so it can't walk off, the attacker following at its room,
+  then it staggers (`CombatSystem::stagger`).
+- The fighter AI doesn't thrust yet.
 
 ## Still to do
 

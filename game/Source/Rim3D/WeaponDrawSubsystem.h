@@ -65,7 +65,9 @@ public:
 	/** Elden Ring style melee (snapshot souls, docs/design/souls-combat.md): one press is one attack, light or heavy, a
 	 *  running or jump attack when sprinting or in the air. Not held back by the swing under way: the sim keeps the
 	 *  press and plays it when the combo opens. bHold: the heavy button is still held (a charged heavy until released). */
-	bool SoulsSwing(bool bHeavy, bool bHold);
+	bool SoulsSwing(bool bHeavy, bool bHold, bool bThrust = false);
+	/** The player's colonist holds a melee weapon that thrusts (sneed 2026-11-29: the mouse wheel click). */
+	bool CanThrust() const;
 	/** Lets go of a held (charging) heavy. */
 	bool SoulsRelease();
 	/** Holds the melee weapon up to block. False unless the colonist holds a melee weapon and is ready. */
@@ -311,6 +313,8 @@ private:
 	double SwingBufferedUntil = 0.0;
 	/** A souls press not sent yet (one order per step): kept until the next step, as heavy or light. */
 	bool bSoulsPending = false;
+	bool bThrustPending = false;
+	double ThrustPendingAt = 0.0;
 	bool bSoulsPendingHeavy = false;
 	double SoulsPendingAt = 0.0;
 	/** A heavy press is held: its release goes to the sim (the charge ends). */

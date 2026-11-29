@@ -50,6 +50,7 @@ enum class ERim3DAction : uint8
 	NextGrenade,     // R: the next kind of grenade on the belt (frag, molotov...) for G
 	HeavyAttack,     // unused since 2026-11-27 (holding Attack is the heavy, souls-combat.md); kept so saved bindings still read
 	TakeCover,       // Left Ctrl (sneed 2026-11-29, take-cover.md): into the nearest cover, or out of it
+	Thrust,          // the mouse wheel click with a melee weapon (sneed 2026-11-29, souls-combat.md "The thrust")
 	Count
 };
 

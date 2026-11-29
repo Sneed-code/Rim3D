@@ -239,37 +239,23 @@ TEST_CASE("Souls: presses during a light attack chain the combo, each blow the n
     CHECK(sim->things().registry().get<Melee>(hero).combo == 0);
 }
 
-TEST_CASE("Souls: the player's sword attacks stay put and leave the feet free; an AI's attack carries its whole body") {
-    // sneed 2026-11-28: "for this weapon attacks don't move us forward for now, we can move as we want".
+TEST_CASE("Souls: the player's and an AI's sword attacks carry the whole body a step forward") {
+    // sneed 2026-11-28 had the player's attacks stay put; sneed 2026-11-29: "all melee attacks now advance you forward,
+    // every light attack is a step forward" (ThrustPushTests.cpp has the distances).
     auto sim = soulsTestSim(5);
     const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     soulsTestFace(*sim, hero, 1.0f, 0.0f);
     std::string why;
     SOULS_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
-    const Melee& m = sim->things().registry().get<Melee>(hero);
-    const int windup = m.windupSteps;
     const Position& pos = sim->things().registry().get<Position>(hero);
     const float startX = pos.x;
-    const float startY = pos.y;
     const BodyMotion* bodyClip = sim->things().registry().try_get<BodyMotion>(hero);
     SOULS_REQUIRE(bodyClip != nullptr);
-    CHECK(bodyClip->freeFeet);
-    CHECK_FALSE(bodyClip->upper);  // drawn whole while standing
-    // Standing still the whole wind-up: the clip's own step forward doesn't move the body.
-    for (int s = 0; s < windup / 2; ++s) {
-        sim->step();
-    }
-    CHECK(std::fabs(pos.x - startX) < 0.02f);
-    // Walking sideways (+y): the body goes where the keys say, and the swing goes to the upper body.
-    for (int s = 0; s < 6; ++s) {
-        sim->submit(DirectMoveCommand{hero, pos.x, pos.y + 0.05f});
-        sim->step();
-    }
-    CHECK(pos.y - startY > 0.15f);
-    bodyClip = sim->things().registry().try_get<BodyMotion>(hero);
-    CHECK((bodyClip == nullptr || bodyClip->upper));
+    CHECK_FALSE(bodyClip->freeFeet);
+    CHECK_FALSE(bodyClip->upper);
+    soulsTestRunOut(*sim, hero);
+    CHECK(pos.x - startX > 0.4f);
 
-    // An AI swordsman's attack still plays on the whole body and carries it along the clip.
     const Entity ai = soulsTestPawn(*sim, 20.5f, 20.5f, "Melee_Gladius");
     soulsTestFace(*sim, ai, 1.0f, 0.0f);
     SOULS_REQUIRE(sim->melee().soulsAttack(ai, kNoEntity, false, SoulsPress{}, &why));
@@ -812,16 +798,19 @@ TEST_CASE("Souls (tactical): poise 10, a weak hit takes 2 and a strong one 6; br
     int afterBreak = 0;
     int64_t brokeAt = -1;
     for (int i = 0; i < 14; ++i) {
+        soulsTestHeal(*sim, foe);
+        reg.remove<Stamina>(hero);
+        soulsTestRunOut(*sim, hero);
+        // Each blow drives the foe back a step (sneed 2026-11-29): put both back, the push over.
+        sim->combat().motion().stop(foe);
         reg.get<Position>(hero).x = 30.5f;
         reg.get<Position>(hero).y = 30.5f;
         reg.get<Position>(foe).x = 31.5f;
         reg.get<Position>(foe).y = 30.5f;
         soulsTestFace(*sim, hero, 1.0f, 0.0f);
         soulsTestFace(*sim, foe, -1.0f, 0.0f);
-        soulsTestHeal(*sim, foe);
-        reg.remove<Stamina>(hero);
-        soulsTestRunOut(*sim, hero);
         reg.get_or_emplace<Melee>(foe).stunUntil = 0;  // a poise blow each time, not a riposte
+        reg.get<Melee>(foe).noDefendUntil = sim->time().steps + 1000;  // and no guard: every blow lands
         if (!sim->melee().soulsAttack(hero, foe, true, SoulsPress{}, &why)) {
             continue;
         }

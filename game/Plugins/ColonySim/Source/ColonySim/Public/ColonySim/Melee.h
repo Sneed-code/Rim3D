@@ -133,6 +133,18 @@ struct Melee {
     // The impaler: its thrust held in the body until this step (its clip stopped at the blow), then drawn back at impaleRate.
     int64_t impaleResumeAt = 0;
     float impaleRate = 1.0f;
+    // Footwork into a blow and push-back (melee section 12, sneed 2026-11-29): the metres still to carry the attacker
+    // forward over its clip and the steps left to do it in; where its attack began (the hit sweeps along the path); the
+    // thrust's hidden cooldown. On a body driven back by a blow: the way (unit), the metres left and the steps left.
+    float advanceLeft = 0.0f;
+    int advanceSteps = 0;
+    float startX = 0.0f;
+    float startY = 0.0f;
+    int64_t thrustReadyAt = 0;
+    float shoveX = 0.0f;
+    float shoveY = 0.0f;
+    float shoveLeft = 0.0f;
+    int shoveSteps = 0;
 };
 
 // A press of the attack buttons (MeleeCommand), Elden Ring style.
@@ -141,6 +153,7 @@ struct SoulsPress {
     bool running = false;  // sprinting when pressed
     bool jumping = false;  // in the air when pressed
     bool hold = false;     // the button is held: a heavy charges until MeleeMode::Release
+    bool thrust = false;   // the thrust (sneed 2026-11-29: the mouse wheel click)
 };
 
 // One finisher (MeleeRules `finishers`, ours: RimWorld has none). Keyed by weapon def name or attack style; `move` names
@@ -375,6 +388,8 @@ public:
     // one. `hasLunge`: the pawn has a running attack's clips (its moveset's, else its weapon kind's lunge). `getsAway`:
     // the target moves away from the pawn faster than lungeFleeSpeed (m/s along the line between them).
     bool hasLunge(Entity pawn) const;
+    // The thrust (sneed 2026-11-29): the pawn's weapon (its moveset, else its kind's lungeOnly set) has a Thrust clip.
+    bool hasThrust(Entity pawn) const;
     float awaySpeed(Entity pawn, Entity target) const;
     bool runningPace(Entity pawn) const;
     // The fighter AI's lunge at a target getting away (or as it runs in): it goes straight from its run into the blow,
@@ -515,6 +530,9 @@ public:
     uint64_t impales() const { return impales_; }  // impales struck at the downed (sneed 2026-11-28)
     // Running lunges started, and lunges the fighter AI cut short to run on after a target still getting away.
     uint64_t lunges() const { return lunges_; }
+    // Thrusts started, and bodies driven back by a blow (sneed 2026-11-29).
+    uint64_t thrusts() const { return thrusts_; }
+    uint64_t pushes() const { return pushes_; }
     uint64_t lungeChases() const { return lungeChases_; }
     uint64_t rolls() const { return rolls_; }
     uint64_t footworks() const { return footworks_; }
@@ -552,6 +570,11 @@ private:
     const SoulsMoveset* soulsSetFor(Entity pawn, SoulsAttack kind) const;
     const MotionClip* soulsFirstClip(Entity pawn, SoulsAttack kind) const;
     void soulsLungeCarry(Entity pawn, Melee& m);
+    // Footwork into a blow and push-back (sneed 2026-11-29; souls-combat.md "Advance and push-back").
+    void soulsAdvanceCarry(Entity pawn, Melee& m);
+    void soulsPushBack(Entity attacker, Melee& m, Entity victim);
+    void soulsShoves();
+    float soulsAdvanceRoom(Entity pawn, const Melee& m) const;
     float soulsWindupSeconds(Entity pawn, SoulsAttack kind, const MotionClip& clip) const;
     bool soulsLowTarget(Entity pawn, Entity target, bool player) const;
     bool soulsStart(Entity pawn, Entity target, bool player, SoulsAttack kind, bool hold, std::string* why);
@@ -618,6 +641,8 @@ private:
     uint64_t ripostes_ = 0;
     uint64_t impales_ = 0;
     uint64_t lunges_ = 0;
+    uint64_t thrusts_ = 0;
+    uint64_t pushes_ = 0;
     uint64_t lungeChases_ = 0;
     uint64_t rolls_ = 0;
     uint64_t footworks_ = 0;

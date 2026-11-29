@@ -510,6 +510,7 @@ struct MeleeCommand {
     bool running = false;
     bool jumping = false;
     bool hold = false;
+    bool thrust = false;  // the thrust (sneed 2026-11-29, the mouse wheel click)
 };
 
 // Clothes (task C15, docs/design/apparel.md). A pawn follows an outfit (an id from the snapshot's outfits):

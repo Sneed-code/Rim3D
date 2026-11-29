@@ -1635,23 +1635,28 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     // health picks.
     float ex = ox + dx * length;
     float ey = oy + dy * length;
+    // The blow is struck from (fromX, fromY): the body's centre now, or (an attack that carries its body) a point it
+    // passed through in the wind-up, so the swing sweeps along the way the body went (sneed 2026-11-29).
+    float fromX = ox;
+    float fromY = oy;
     const auto line = [&](float angle) {
         const float c = std::cos(angle);
         const float sn = std::sin(angle);
         const float lx = dx * c - dy * sn;
         const float ly = dx * sn + dy * c;
-        const float lex = ox + lx * length;
-        const float ley = oy + ly * length;
-        TraceHit found = combat_.trace(ox, oy, oz, lex, ley, ez, pos.level, pawn, cellOf(pos), true, nullptr, true);
+        const float lex = fromX + lx * length;
+        const float ley = fromY + ly * length;
+        const CellPos fromCell{static_cast<int>(std::floor(fromX)), static_cast<int>(std::floor(fromY)), pos.level};
+        TraceHit found = combat_.trace(fromX, fromY, oz, lex, ley, ez, pos.level, pawn, fromCell, true, nullptr, true);
         if (found.kind != ProjectileHitKind::Pawn && found.kind != ProjectileHitKind::Building && found.kind != ProjectileHitKind::Plant &&
             m.target != kNoEntity &&
             reg.valid(m.target) && things_.spawned(m.target)) {
             std::vector<HitboxView> boxes;
             if (!combat_.hitboxesOf(m.target, boxes)) {
                 const Position& t = reg.get<Position>(m.target);
-                const float along = std::clamp((t.x - ox) * lx + (t.y - oy) * ly, 0.0f, length);
-                const float cx = ox + lx * along - t.x;
-                const float cy = oy + ly * along - t.y;
+                const float along = std::clamp((t.x - fromX) * lx + (t.y - fromY) * ly, 0.0f, length);
+                const float cx = fromX + lx * along - t.x;
+                const float cy = fromY + ly * along - t.y;
                 const float body = std::max(kPawnRadius, combat_.motion().bodyRadius(m.target));
                 if (cx * cx + cy * cy <= body * body && t.level == pos.level) {
                     found.kind = ProjectileHitKind::Pawn;
@@ -1665,24 +1670,42 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
         return found;
     };
-    TraceHit hit = line(0.0f);
-    // sneed's arc (part C): a cut or a blunt blow sweeps through its arc, so one that misses on the aimed line still
-    // meets whatever stands in the swing, from the weapon side across (but not a pawn that sidestepped this blow in
-    // time). A stab or a bite only goes straight.
-    if (hit.kind == ProjectileHitKind::None && rules_.arcRaysPerSide > 0 && arcSwing(tool->damageType)) {
-        const float half = rules_.arcHalfDegrees * 3.14159265f / 180.0f;
-        for (int side : {1, -1}) {
-            for (int i = 1; i <= rules_.arcRaysPerSide && hit.kind == ProjectileHitKind::None; ++i) {
-                const float angle = static_cast<float>(side) * half * static_cast<float>(i) / static_cast<float>(rules_.arcRaysPerSide);
-                TraceHit swept = line(angle);
-                // A sidestep read in time is timed to the blade: the sweep doesn't catch the one who dodged it.
-                const Melee* dodger = swept.kind == ProjectileHitKind::Pawn ? reg.try_get<Melee>(swept.thing) : nullptr;
-                if (swept.kind == ProjectileHitKind::Pawn && !(dodger != nullptr && dodger->dodged && dodger->threat == pawn)) {
-                    hit = swept;
-                } else if (m.target == kNoEntity && (swept.kind == ProjectileHitKind::Building || swept.kind == ProjectileHitKind::Plant)) {
-                    hit = swept;  // a swing at nobody (the player's at a wall or a tree) meets what stands in its arc
+    // An attack that carried its body (its step forward, a lunge, the thrust) sweeps along the way it went: from where it
+    // is, then from half way back and from where the attack began (sneed 2026-11-29: "make sure the attack hits as you
+    // move, it should cover a larger area for a more organic attack"), and a sweeping blow's arc is wider.
+    const bool carried = souls_.enabled && m.kind != SoulsAttack::None && !soulsCriticalKind(m.kind) &&
+                         (souls_.kinds[static_cast<size_t>(m.kind)].advance > 0.0f || m.kind == SoulsAttack::Running ||
+                          m.kind == SoulsAttack::RunningHeavy || m.kind == SoulsAttack::Thrust);
+    const float travelled = std::sqrt((ox - m.startX) * (ox - m.startX) + (oy - m.startY) * (oy - m.startY));
+    const int origins = carried && travelled > 0.15f ? 3 : 1;
+    TraceHit hit;
+    for (int o = 0; o < origins && hit.kind == ProjectileHitKind::None; ++o) {
+        const float back = static_cast<float>(o) * 0.5f;  // 0 now, 0.5 half way back, 1 where it began
+        fromX = ox + (m.startX - ox) * back;
+        fromY = oy + (m.startY - oy) * back;
+        hit = line(0.0f);
+        // sneed's arc (part C): a cut or a blunt blow sweeps through its arc, so one that misses on the aimed line still
+        // meets whatever stands in the swing, from the weapon side across (but not a pawn that sidestepped this blow in
+        // time). A stab or a bite only goes straight.
+        if (hit.kind == ProjectileHitKind::None && rules_.arcRaysPerSide > 0 && arcSwing(tool->damageType)) {
+            const float half = (carried ? std::max(rules_.arcHalfDegrees, souls_.moveArcHalfDegrees) : rules_.arcHalfDegrees) * 3.14159265f / 180.0f;
+            for (int side : {1, -1}) {
+                for (int i = 1; i <= rules_.arcRaysPerSide && hit.kind == ProjectileHitKind::None; ++i) {
+                    const float angle = static_cast<float>(side) * half * static_cast<float>(i) / static_cast<float>(rules_.arcRaysPerSide);
+                    TraceHit swept = line(angle);
+                    // A sidestep read in time is timed to the blade: the sweep doesn't catch the one who dodged it.
+                    const Melee* dodger = swept.kind == ProjectileHitKind::Pawn ? reg.try_get<Melee>(swept.thing) : nullptr;
+                    if (swept.kind == ProjectileHitKind::Pawn && !(dodger != nullptr && dodger->dodged && dodger->threat == pawn)) {
+                        hit = swept;
+                    } else if (m.target == kNoEntity && (swept.kind == ProjectileHitKind::Building || swept.kind == ProjectileHitKind::Plant)) {
+                        hit = swept;  // a swing at nobody (the player's at a wall or a tree) meets what stands in its arc
+                    }
                 }
             }
+        }
+        const Melee* passed = o > 0 && hit.kind == ProjectileHitKind::Pawn ? reg.try_get<Melee>(hit.thing) : nullptr;
+        if (o > 0 && (hit.kind != ProjectileHitKind::Pawn || (passed != nullptr && passed->dodged && passed->threat == pawn))) {
+            hit = TraceHit{};  // from back along the path only a body counts (the wall it passed was struck by nobody)
         }
     }
 
@@ -1766,6 +1789,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             if (events_ != nullptr) {
                 events_->push_back(std::move(e));
             }
+            soulsPushBack(pawn, m, victim);  // blocked, it is still driven back (sneed 2026-11-29)
             return;
         }
         if (!souls_.enabled && vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim) && !(!victimArmed && m.weaponTool)) {
@@ -1804,6 +1828,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             combat_.noteHurt(victim, pawn);
             if (souls_.enabled) {
                 soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true});
+                soulsPushBack(pawn, m, victim);
             }
         } else {
             const PawnHitResult result =
@@ -1851,6 +1876,9 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
                     combat_.jolt(victim, result.part, tool->damageType, power, result.amount, HitFrom{true, pos.x, pos.y, true});  // poise and stagger (part C)
                 }
                 combat_.noteHurt(victim, pawn);
+            }
+            if (!corpse) {
+                soulsPushBack(pawn, m, victim);  // landed or turned by armour, the blow drives it back (sneed 2026-11-29)
             }
             return;
         }
@@ -2041,6 +2069,15 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->mistimed);
     h.add(m->critImmuneUntil);
     h.add(m->lungeSpeed);
+    h.add(m->advanceLeft);
+    h.add(m->advanceSteps);
+    h.add(m->startX);
+    h.add(m->startY);
+    h.add(m->thrustReadyAt);
+    h.add(m->shoveX);
+    h.add(m->shoveY);
+    h.add(m->shoveLeft);
+    h.add(m->shoveSteps);
 }
 
 // ---- Fight response, focus and footwork (docs/design/focus.md) ----------------------------------

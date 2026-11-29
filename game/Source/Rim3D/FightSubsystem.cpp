@@ -2170,7 +2170,11 @@ void UFightSubsystem::UpdatePlayerInput()
 	}
 	// T (sneed 2026-11-17): a dodge roll the way the movement keys point in third person, a dash in first person (the same
 	// move in the sim; the first person camera stays level and blurs, UShooterFeelSubsystem). Left Alt no longer rolls.
-	if (WasPressed(PC, ERim3DAction::RollDash))
+	// The thrust shares nothing with the roll, but until the roll's default moves off the mouse wheel click a press there
+	// with a thrusting weapon in hand is the thrust only (sneed 2026-11-29).
+	const UWeaponDrawSubsystem* ThrustDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+	const bool bThrustKey = Rim3DKeys::Get(ERim3DAction::RollDash) == Rim3DKeys::Get(ERim3DAction::Thrust) && ThrustDraw && ThrustDraw->CanThrust();
+	if (WasPressed(PC, ERim3DAction::RollDash) && !bThrustKey)
 	{
 		Roll(FVector2D((IsDown(PC, ERim3DAction::MoveRight) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveLeft) ? 1.0 : 0.0),
 			(IsDown(PC, ERim3DAction::MoveForward) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveBack) ? 1.0 : 0.0)));
@@ -2562,8 +2566,8 @@ void UFightSubsystem::DrawHud()
 					// Elden Ring style melee (souls-combat.md).
 					// The keys as they are bound now (a fixed "T roll" here was wrong: the wheel click rolls, T locks on).
 					const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
-					FightText(FString::Printf(TEXT("Click attack   Hold %s: charge a heavy, let go to strike   %s guard   %s roll   %s lock on"),
-						*KeyOf(ERim3DAction::Attack), *KeyOf(ERim3DAction::AimBlock), *KeyOf(ERim3DAction::RollDash), *KeyOf(ERim3DAction::EndFocus)));
+					FightText(FString::Printf(TEXT("Click attack   Hold %s: charge a heavy, let go to strike   %s guard   %s thrust   %s roll   %s lock on"),
+						*KeyOf(ERim3DAction::Attack), *KeyOf(ERim3DAction::AimBlock), *KeyOf(ERim3DAction::Thrust), *KeyOf(ERim3DAction::RollDash), *KeyOf(ERim3DAction::EndFocus)));
 					FightText(FString::Printf(TEXT("%s or %s, then attack: running or jump attack   Attack a reeling foe or one from behind: critical hit"),
 						*KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Jump)));
 				}

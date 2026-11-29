@@ -408,6 +408,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 if (c.hold) {
                     j["hold"] = true;
                 }
+                if (c.thrust) {
+                    j["thrust"] = true;
+                }
             } else if constexpr (std::is_same_v<Type, DodgeRollCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["dx"] = static_cast<double>(c.dx);
@@ -1834,7 +1837,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             return r.fail(where + ".mode must be Attack, Block or Release");
         }
         if (!r.flag(j, "heavy", c.heavy, where) || !r.flag(j, "running", c.running, where) || !r.flag(j, "jumping", c.jumping, where) ||
-            !r.flag(j, "hold", c.hold, where)) {
+            !r.flag(j, "hold", c.hold, where) || !r.flag(j, "thrust", c.thrust, where)) {
             return false;
         }
         c.pawn = static_cast<Entity>(pawn);

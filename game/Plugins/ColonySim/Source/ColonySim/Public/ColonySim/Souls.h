@@ -54,6 +54,9 @@ enum class SoulsAttack : uint8_t {
     Riposte,
     Backstab,
     GroundStab,
+    // sneed 2026-11-29: the mouse wheel click with a melee weapon: a quick, fast lunge forward with the point, a strong
+    // attack (-6 poise on a person), 50 stamina, a hidden 2 s cooldown; it drives the target back (thrust* rules).
+    Thrust,
     Count,
     None = 255,
 };
@@ -74,6 +77,12 @@ struct SoulsKind {
     bool knockdown = false;     // its poise break knocks down instead of staggering
     bool hyperArmor = false;    // while it winds up, poise damage taken is times SoulsRules hyperArmorTaken
     float maxWarp = 0.8f;       // metres the attacker may be carried in to stand right for the blow (back: warpBack)
+    // sneed 2026-11-29 ("all melee attacks now advance you forward ... every light attack is a step forward, a strong
+    // attack is two; enemies hit are pushed back the same"): steps (SoulsRules advanceStep metres each) the attacker goes
+    // forward over the attack, and steps a person-sized body it meets (landed or blocked) is driven back. 0: neither
+    // (the critical attacks keep their own line-up; a running lunge has its own carry, `push` still applies).
+    float advance = 0.0f;
+    float push = 0.0f;
 };
 
 // A weapon kind's (or a creature's) clips per attack kind: MotionClips def names. The light and heavy lists are combo
@@ -215,6 +224,33 @@ struct SoulsRules {
     // and runs on after it (no standing about, no opening).
     float lungeChaseShare = 0.35f;
     int aiLungeGapSteps = 20;         // the fighter AI's next lunge no sooner after the last one ended
+    // Footwork into a blow and push-back (sneed 2026-11-29, souls-combat.md "Advance and push-back"). One step is
+    // advanceStep metres; a kind's `advance` steps are laid over its clip's own step (the clip's feet step, the rest is
+    // carried) from the start of the wind-up until advanceShare of the recovery, never closer to a standing body than its
+    // fighting room (a bigger body stops it there: no clipping into it), never into a wall or a trunk. Nothing is
+    // advanced at a body on the ground, a corpse or a tree; a swing at nothing still steps.
+    float advanceStep = 0.6f;
+    float advanceShare = 0.4f;
+    // A body hit (or whose guard was hit) is driven back the kind's `push` steps over shoveSteps, eased, if its body size
+    // is at most pushMaxBodySize (a person or something of a person's size); a bigger one doesn't move.
+    float pushMaxBodySize = 1.6f;
+    int shoveSteps = 9;
+    // The thrust: the attacker lunges up to thrustLunge metres (its clip's own step included) toward its target, stopping
+    // thrustRoom off it. It drives the target back thrustPushBase metres plus thrustPushPerMetre for each metre the lunge
+    // closed (at most thrustPushMax). Closed less than thrustDragFrom (it started close): a quick shove that throws the
+    // body back; from further: the body is carried back with the attacker over thrustDragSteps, then staggers.
+    float thrustLunge = 2.2f;
+    float thrustRoom = 0.7f;
+    float thrustPushBase = 0.8f;
+    float thrustPushPerMetre = 0.3f;
+    float thrustPushMax = 1.6f;
+    float thrustDragFrom = 0.6f;
+    int thrustDragSteps = 12;
+    int thrustCooldownSteps = 60;     // hidden for now (sneed: 2 s)
+    // The hit as the body moves (sneed 2026-11-29: "make sure the attack hits as you move, a larger area, more organic"):
+    // an attack that carries its body also strikes from where the body was through the wind-up (the swing sweeps along the
+    // path), and a sweeping blow's arc is moveArcHalfDegrees wide either side instead of MeleeRules arcHalfDegrees.
+    float moveArcHalfDegrees = 70.0f;
     std::array<SoulsKind, kSoulsAttackKinds> kinds{};
     std::vector<SoulsMoveset> movesets;
 };
