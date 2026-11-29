@@ -1,0 +1,145 @@
+origin/main at d486ccae (22 more models (batch 12) #495), smokes run 2026-11-29 in Rim3D-climb
+
+=== protagonist
+Smoke test 'protagonist': FAIL  (34 s, NVIDIA GeForce RTX 5080, 888x500)
+errors: 166
+  The colonist is inside the wall: sim x 89.711, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.724, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.741, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.763, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.789, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.817, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.849, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.883, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.920, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.958, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 89.998, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.04, 65.46
+  The colonist is inside the wall: sim x 90.038, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.08, 65.46
+  The colonist is inside the wall: sim x 90.079, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.12, 65.46
+  The colonist is inside the wall: sim x 90.121, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.16, 65.46
+  The colonist is inside the wall: sim x 90.162, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.20, 65.46
+  The colonist is inside the wall: sim x 90.202, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.24, 65.46
+  The colonist is inside the wall: sim x 90.242, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.28, 65.46
+  The colonist is inside the wall: sim x 90.280, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.32, 65.46
+  The colonist is inside the wall: sim x 90.317, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.35, 65.46
+  The colonist is inside the wall: sim x 90.351, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.38, 65.46
+  The colonist is inside the wall: sim x 90.383, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.41, 65.46
+  The colonist is inside the wall: sim x 90.411, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.44, 65.46
+  The colonist is inside the wall: sim x 90.437, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.46, 65.46
+  The colonist is inside the wall: sim x 90.459, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.48, 65.46
+  The colonist is inside the wall: sim x 90.476, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.49, 65.46
+  The colonist is inside the wall: sim x 90.489, local x 89.699, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.50, 65.46
+  The colonist is inside the wall: sim x 90.497, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 89.699, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 90.501, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 90.503, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 90.504, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 90.506, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 90.509, wall at 90
+  The colonist is inside the wall: sim x 90.500, local x 90.512, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.51, 65.47
+  The colonist is inside the wall: sim x 90.512, local x 90.515, wall at 90
+  The colonist is inside the wall: sim x 90.512, local x 90.519, wall at 90
+  The colonist is inside the wall: sim x 90.512, local x 90.523, wall at 90
+  The colonist is inside the wall: sim x 90.512, local x 90.526, wall at 90
+  The colonist is inside the wall: sim x 90.512, local x 90.530, wall at 90
+  The colonist is inside the wall: sim x 90.512, local x 90.535, wall at 90
+  The colonist is inside the wall: sim x 90.512, local x 90.540, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.54, 65.50
+  The colonist is inside the wall: sim x 90.540, local x 90.545, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.550, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.556, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.562, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.567, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.572, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.579, wall at 90
+  The colonist is inside the wall: sim x 90.540, local x 90.586, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.59, 65.55
+  The colonist is inside the wall: sim x 90.586, local x 90.593, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.599, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.607, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.613, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.620, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.627, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.635, wall at 90
+  The colonist is inside the wall: sim x 90.586, local x 90.643, wall at 90
+  The controlled colonist stands on ground it can't walk: 90.64, 65.60
+  The colonist is inside the wall: sim x 90.643, local x 90.651, wall at 90
+  The colonist is inside the wall: sim x 90.643, local x 90.657, wall at 90
+  The colonist is inside the wall: sim x 90.643, local x 90.664, wall at 90
+  ... 86 more
+notes:
+  walked 17.6 m in 5 s at an average of 3.22 m/s; the local position was at most 0.20 m from the sim and the drawn pawn at most 13 cm
+  stopped at x 93.76 by a wall at 90, then slid 3.3 m along it
+  the session's 600 commands replay to the same state at second 765
+
+=== finishers
+Smoke test 'finishers': FAIL  (96 s, NVIDIA GeForce RTX 5080, 888x500)
+errors: 1
+  tab_run: Tab slowed the run to 2.8 m/s
+notes:
+  finisher_spear: 0 finisher frames, got to T 1.00, tip 0 cm from its goal at the strike, kneel no, worst grip gap 12 cm, 0 float fixes, 1 hits
+  finisher_spear: at the blow: its pelvis off its spot 30 cm along its facing, 15 cm across, -11 cm toward me; its sim facing X=-0.749 Y=-0.662, the way to me X=0.999 Y=-0.039 (steered back 242 frames); sim apart 1.10 m; drawn: my pelvis 2 cm from my sim spot, its pelvis 34 cm and its head 62 cm from its sim spot, pelvis to pelvis 127 cm; weapon box 0 cm from its pelvis, lowest at -2 cm, reaching 142 cm out from my pelvis
+  finisher_spear: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 3, pinned 1, aim 0.00, hand free 0.32, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 3, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm to stay in reach, 1 attack orders
+  finisher_spear: whole-body clip finisher
+  finisher_club: 0 finisher frames, got to T 1.00, tip 0 cm from its goal at the strike, kneel no, worst grip gap 37 cm, 0 float fixes, 1 hits
+  finisher_club: at the blow: its pelvis off its spot -7 cm along its facing, -1 cm across, -1 cm toward me; its sim facing X=-0.894 Y=-0.449, the way to me X=0.454 Y=-0.891 (steered back 161 frames); sim apart 0.90 m; drawn: my pelvis 2 cm from my sim spot, its pelvis 7 cm and its head 30 cm from its sim spot, pelvis to pelvis 94 cm; weapon box 1 cm from its pelvis, lowest at 1 cm, reaching 107 cm out from my pelvis
+  finisher_club: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 1, pinned 1, aim 0.00, hand free 0.37, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 1, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm to stay in reach, 1 attack orders
+  finisher_club: whole-body clip finisher
+  finisher_gladius: 0 finisher frames, got to T 1.00, tip 0 cm from its goal at the strike, kneel no, worst grip gap 19 cm, 0 float fixes, 1 hits
+  finisher_gladius: at the blow: its pelvis off its spot -5 cm along its facing, -9 cm across, -10 cm toward me; its sim facing X=-0.458 Y=0.889, the way to me X=-0.993 Y=0.119 (steered back 160 frames); sim apart 0.94 m; drawn: my pelvis 2 cm from my sim spot, its pelvis 10 cm and its head 63 cm from its sim spot, pelvis to pelvis 107 cm; weapon box 10 cm from its pelvis, lowest at 10 cm, reaching 111 cm out from my pelvis
+  finisher_gladius: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 4, pinned 1, aim 0.00, hand free 0.32, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 4, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm to stay in reach, 1 attack orders
+  finisher_gladius: whole-body clip finisher
+  finisher_gladius_impale: 126 finisher frames, got to T 0.90, tip 6 cm from its goal at the strike, kneel no, worst grip gap 40 cm, 0 float fixes, 1 hits
+  finisher_gladius_impale: at the blow: its pelvis off its spot -12 cm along its facing, -4 cm across, 4 cm toward me; its sim facing X=-1.000 Y=0.000, the way to me X=0.037 Y=0.999 (steered back 225 frames); sim apart 0.70 m; drawn: my pelvis 2 cm from my sim spot, its pelvis 12 cm and its head 50 cm from its sim spot, pelvis to pelvis 70 cm; weapon box 13 cm from its pelvis, lowest at -37 cm, reaching 56 cm out from my pelvis
+  finisher_gladius_impale: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 5, pinned 1, aim 0.00, hand free 0.00, finisher blend 0.68], at the strike [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 5, pinned 1, aim 0.00, hand free 0.00, finisher blend 1.00], pulled back 0 cm to stay in reach, 1 attack orders
+  finisher_gladius_impale: impale, 1 impales, the point 6 cm from the chest's centre at its closest
+  finisher_longsword: 2 finisher frames, got to T 1.00, tip 38 cm from its goal at the strike, kneel no, worst grip gap 17 cm, 0 float fixes, 1 hits
+  finisher_longsword: at the blow: its pelvis off its spot 1 cm along its facing, -29 cm across, -4 cm toward me; its sim facing X=-0.986 Y=0.165, the way to me X=-1.000 Y=-0.007 (steered back 232 frames); sim apart 0.85 m; drawn: my pelvis 2 cm from my sim spot, its pelvis 29 cm and its head 63 cm from its sim spot, pelvis to pelvis 97 cm; weapon box 1 cm from its pelvis, lowest at 1 cm, reaching 109 cm out from my pelvis
+  finisher_longsword: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 6, pinned 1, aim 0.00, hand free 0.35, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 6, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm to stay in reach, 1 attack orders
+  finisher_longsword: whole-body clip finisher
+  finisher_knife: 0 finisher frames, got to T 1.00, tip 38 cm from its goal at the strike, kneel no, worst grip gap 18 cm, 0 float fixes, 1 hits
+  finisher_knife: at the blow: its pelvis off its spot 57 cm along its facing, 44 cm across, -10 cm toward me; its sim facing X=-0.705 Y=-0.709, the way to me X=1.000 Y=0.020 (steered back 257 frames); sim apart 0.84 m; drawn: my pelvis 2 cm from my sim spot, its pelvis 72 cm and its head 116 cm from its sim spot, pelvis to pelvis 121 cm; weapon box 66 cm from its pelvis, lowest at -30 cm, reaching 71 cm out from my pelvis
+  finisher_knife: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 2, pinned 1, aim 0.00, hand free 0.33, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 2, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm to stay in reach, 1 attack orders
+  finisher_knife: whole-body clip finisher
+  tab_run: 6.3 m/s before the first Tab, 3 Tabs, 3 different lock-on targets in turn, slowest 2.8 m/s after a Tab, keyboard focus stayed on the game
+  aim3p frame 1: rifle 0.7 degrees off (forward V(X=-0.97, Y=-0.21, Z=-0.11), to the aim V(X=-0.97, Y=-0.21, Z=-0.10), aim point 11 m away), aim blend 1.00, hold [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 0, pinned 1, aim 1.00, hand free 0.00, finisher blend 0.00]
+  aim3p frame 61: rifle 0.7 degrees off (forward V(X=-0.97, Y=-0.21, Z=-0.11), to the aim V(X=-0.97, Y=-0.21, Z=-0.10), aim point 11 m away), aim blend 1.00, hold [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 0, pinned 1, aim 1.00, hand free 0.00, finisher blend 0.00]
+  aim3p frame 121: rifle 0.7 degrees off (forward V(X=-0.97, Y=-0.21, Z=-0.11), to the aim V(X=-0.97, Y=-0.21, Z=-0.10), aim point 11 m away), aim blend 1.00, hold [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 finisher 0, pinned 1, aim 1.00, hand free 0.00, finisher blend 0.00]
+  aim3p: 148 frames, rifle at most 0.7 degrees off the crosshair, body at most 0.0 degrees off the camera
+  swap_prone: 7 keys sent, weapon in hands yes, worst grip gap 5 cm once down, float fixes 0 once down (0 over the whole sequence)
+
+=== melee
+Smoke test 'melee': FAIL  (88 s, NVIDIA GeForce RTX 5080, 888x500)
+errors: 3
+  holsters: the sidearm on the hip is at X=-0.127 Y=24.412 Z=79.723, expected X=4.000 Y=23.000 Z=80.000 (pelvis at X=-4.113 Y=1.491 Z=89.171, attached to Root)
+  switch_key: the weapons barely moved (45 cm for the one put away, 10 cm for the one brought up)
+  switch_key: the rifle is not on the back after the switch (at X=-19.000 Y=9.781 Z=103.640, expected X=-14.000 Y=6.000 Z=104.000, pelvis at X=-5.049 Y=3.802 Z=88.582, attached to Root)
+notes:
+  switch_key: a 17 step switch; the rifle went 45 cm from the hand, the revolver 10 cm from its holster
+  switch_frozen: stopped with the rifle 19 cm from the hand and 32 cm from the back
+  swing_windup: stopped in the attack clip 0.15 s before its blow, right hand 143 cm up
+  swing_blow: stopped on the blow, the attack clip 0.03 s from its own blow, right hand 121 cm up, enemy flinches 1
+  swing_flow: 7 swings, 6 hits, 6 on time, 0 late, 0 with no swing on screen, 6 hit-stops, enemy flinched 14 times, body bent up to 0 degrees, right hand moved up to 116 cm (attack clips)
+  focus: locked on, bar drawn 4490 frames, body 1 degrees off, enemy worst part 100%
+  block: the blade is across the chest at X=31.000 Y=0.000 Z=118.000
+  duel: 56 swings, 38 hits, 6 blocked, 0 deflected, 7 dodged, 3 missed; 6 sidesteps (6 played), 4 raised weapons, 44 hit-stops
+  shield: materials [0] Wood_worn_surface_003 (parent MI_Default_Opaque_DS, base M_Default) colour map Wood_baked_wear_Medium, colour (R=1.000000,G=1.000000,B=1.000000,A=1.000000), metallic 0.00, roughness 0.82; [1] Dark_iron_001 (parent MI_Default_Opaque_DS, base M_Default) colour map T_White_srgb, colour (R=0.105000,G=0.115000,B=0.112000,A=1.000000), metallic 0.80, roughness 0.43; [2] Polished_edge_wear_001 (parent MI_Default_Opaque_DS, base M_Default) colour map T_White_srgb, colour (R=0.420000,G=0.400000,B=0.340000,A=1.000000), metallic 0.80, roughness 0.28; [3] Worn_leather_001 (parent MI_Default_Opaque_DS, base M_Default) colour map T_White_srgb, colour (R=0.130000,G=0.075000,B=0.038000,A=1.000000), metallic 0.00, roughness 0.80
+  shield: drawn as model SM_Shield_Wood_Medium, 19 x 62 x 77 cm
+  shield: raised at X=68.080 Y=8.847 Z=121.548 on average over 1430 frames (top 129.0), 9 blows on the shield, 20 sparks, 9 commands
