@@ -3284,7 +3284,13 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		}
 		TraverseMontage.Reset();
 		TraverseClip = nullptr;
-		TraverseOffset = FVector::ZeroVector;
+		// What warp is left at the move's last step eases out with the clip's blend, not in one frame.
+		const UWorld* World = GetWorld();
+		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.06f);
+		if (TraverseOffset.SizeSquared() < 0.01 || bRagdoll)
+		{
+			TraverseOffset = FVector::ZeroVector;
+		}
 		TraverseStarted = -1;
 		TraversePart = -1;
 		return;
@@ -3394,7 +3400,9 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 
 	// ---- Which part, which clip ----
 	int32 Part = 0;
-	float U = T.seconds > 0.0f ? FMath::Clamp(Time / T.seconds, 0.0f, 1.0f) : 1.0f;
+	// The sim shows a move's steps 0 to steps - 1 (at its last it is over): the last one shown is the clip's end.
+	constexpr float LastStep = 1.0f / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+	float U = T.seconds > LastStep ? FMath::Clamp(Time / (T.seconds - LastStep), 0.0f, 1.0f) : 1.0f;
 	FVector A(T.x0, T.y0, T.z0);
 	FVector B(T.x1, T.y1, T.z1);
 	float From = TraverseFrom;
@@ -3417,7 +3425,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		else
 		{
 			Part = 2;
-			U = FMath::Clamp((Time - PullAt) / FMath::Max(T.seconds - PullAt, 0.01f), 0.0f, 1.0f);
+			U = FMath::Clamp((Time - PullAt) / FMath::Max(T.seconds - LastStep - PullAt, 0.01f), 0.0f, 1.0f);
 			A = FVector(T.pullX, T.pullY, T.pullZ);
 			From = TraverseGrab;
 		}
@@ -3540,6 +3548,14 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	const FVector Off = Wanted - GetActorLocation();
 	// A gap bigger than a few metres is not a warp but a jump the sim made (a load, a teleport): not drawn as one.
 	TraverseOffset = Off.SizeSquared() < FMath::Square(400.0) ? Facing.UnrotateVector(Off) : FVector::ZeroVector;
+	// A clip without root motion (the sample's landing roll) carries its travel in its root bone, which the pose then
+	// shows: taken out, so its root is where the warp puts it (PC smoke 2026-11-29: started at its touch-down the roll
+	// drew the hips 1.9 m off, the root's travel from the clip's first frame).
+	if (!TraverseClip->bEnableRootMotion)
+	{
+		const FVector InPose = PawnMotionBoneAt(*TraverseClip, 0, ClipTime) * (bHasLooks ? Looks.Height : 1.0f);
+		TraverseOffset -= FVector(InPose.Y, -InPose.X, InPose.Z);  // the mesh's +Y is the actor's +X, its -X the actor's +Y
+	}
 }
 
 float ASimPawnActor::GetMeleeBodyDegrees() const
