@@ -54,7 +54,6 @@ namespace
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},
 			{ERim3DAction::BuildMode, TEXT("BuildMode"), TEXT("Build"), TEXT("Other"), EKeys::B},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
-			{ERim3DAction::TakeOver, TEXT("TakeOver"), TEXT("Take over the colonist you look at"), TEXT("View"), EKeys::Y},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
 			{ERim3DAction::FreeHandGrip, TEXT("FreeHandGrip"), TEXT("Grip (hold)"), TEXT("Free hand"), EKeys::LeftMouseButton},
 			{ERim3DAction::FreeHandLook, TEXT("FreeHandLook"), TEXT("Look around (hold)"), TEXT("Free hand"), EKeys::RightMouseButton},

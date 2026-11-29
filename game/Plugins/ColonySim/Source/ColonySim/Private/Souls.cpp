@@ -142,6 +142,8 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     r.earlyPressBreaksChain = def->flag("earlyPressBreaksChain", r.earlyPressBreaksChain);
     num("shieldRoom", r.shieldRoom);
     num("shieldPushPerStep", r.shieldPushPerStep);
+    num("fightRoom", r.fightRoom);
+    num("fightPushPerStep", r.fightPushPerStep);
     num("chargeShare", r.chargeShare);
     whole("minChargeSteps", r.minChargeSteps);
     whole("maxChargeSteps", r.maxChargeSteps);
@@ -944,6 +946,7 @@ bool MeleeSystem::soulsGuard(Entity attacker, const Melee& m, Entity victim, flo
     st->value -= soulsCost(attacker, m) * souls_.blockShare;
     st->lastUse = now();
     e.message = "blocked";
+    e.stopped = power;
     ++blocks_;
     const float negation = std::clamp(shield != nullptr ? souls_.shieldNegation : souls_.weaponNegation, 0.0f, 1.0f);
     if (shield != nullptr) {
@@ -1197,6 +1200,18 @@ void MeleeSystem::soulsStep() {
         return;
     }
     entt::registry& reg = things_.registry();
+    // A shield the fighter AI raised stays up only while the AI runs that body: one the player has taken over lowers it
+    // (PC recording 2026-11-29: the duel's player blocked blows with no button held, its guard left up from before it
+    // was taken over, and every blocked blow put its own next attack back).
+    order_.clear();
+    for (const auto [pawn, up] : reg.view<const PlayerControl, const Blocking>().each()) {
+        if (up.ai) {
+            order_.push_back(pawn);
+        }
+    }
+    for (const Entity pawn : order_) {
+        reg.remove<Blocking>(pawn);
+    }
     // Stamina comes back over regenSeconds when the pawn isn't attacking, rolling or guarding.
     order_.clear();
     for (const Entity pawn : reg.view<Stamina>()) {
@@ -1294,6 +1309,7 @@ void MeleeSystem::soulsStep() {
         soulsStart(pawn, target, m.player, next, hold, nullptr);
     }
     soulsShieldRoom();
+    soulsFightRoom();
 }
 
 // The shield's room (sneed 2026-11-28: "the shield can clip the enemy, make sure there's a barrier when you hold it up"):
@@ -1347,21 +1363,141 @@ void MeleeSystem::soulsShieldRoom() {
             if (dx * gx + dy * gy < souls_.guardCos) {
                 continue;  // beside or behind the shield: not in its way
             }
-            const float push = std::min(room - d, 2.0f * souls_.shieldPushPerStep) * 0.5f;
+            // Half each; the player's place is the player's own (Unreal walks it: a push here left the drawn body up to
+            // 0.6 m off the sim's, and it slid back when the next clip began), so the other takes all of it.
+            const bool bearerPlayer = reg.all_of<PlayerControl>(pawn);
+            const bool otherPlayer = reg.all_of<PlayerControl>(other);
+            if (bearerPlayer && otherPlayer) {
+                continue;
+            }
+            const float push = std::min(room - d, 2.0f * souls_.shieldPushPerStep);
+            const float otherShare = bearerPlayer ? 1.0f : (otherPlayer ? 0.0f : 0.5f);
             bool moved = false;
-            if (pawnFitsAt(map_, op.x + dx * push, op.y + dy * push, kPawnRadius, op.level)) {
-                op.x += dx * push;
-                op.y += dy * push;
+            if (otherShare > 0.0f && pawnFitsAt(map_, op.x + dx * push * otherShare, op.y + dy * push * otherShare, kPawnRadius, op.level)) {
+                op.x += dx * push * otherShare;
+                op.y += dy * push * otherShare;
                 moved = true;
             }
-            if (pawnFitsAt(map_, a.x - dx * push, a.y - dy * push, kPawnRadius, a.level)) {
-                a.x -= dx * push;
-                a.y -= dy * push;
+            if (otherShare < 1.0f && pawnFitsAt(map_, a.x - dx * push * (1.0f - otherShare), a.y - dy * push * (1.0f - otherShare), kPawnRadius, a.level)) {
+                a.x -= dx * push * (1.0f - otherShare);
+                a.y -= dy * push * (1.0f - otherShare);
                 moved = true;
             }
             if (moved) {
                 ++shieldPushes_;
             }
+        }
+    }
+}
+
+// Fighting room: two fighters engaged with each other (one swung at the other in the last soulsFightRoomSteps) are kept
+// fightRoom apart. A critical attack or a finisher between them, a roll, or either one down: no room kept.
+namespace {
+constexpr int64_t kSoulsFightRoomSteps = 300;
+}
+
+bool MeleeSystem::soulsFightPair(Entity a, Entity b) const {
+    const entt::registry& reg = things_.registry();
+    const auto engaged = [&](Entity x, Entity y) {
+        const Melee* m = reg.try_get<Melee>(x);
+        return m != nullptr && m->target == y && now() - m->engagedAt <= kSoulsFightRoomSteps;
+    };
+    if (!engaged(a, b) && !engaged(b, a)) {
+        return false;
+    }
+    const auto close = [&](Entity x) {
+        const Melee* m = reg.try_get<Melee>(x);
+        return m != nullptr && ((m->phase != MeleePhase::Ready && (soulsCriticalKind(m->kind) || m->finisher != 0)) || m->impaleStaggerAt != 0 ||
+                                m->impaleResumeAt != 0);
+    };
+    return !close(a) && !close(b) && soulsAble(reg, a) && soulsAble(reg, b) && !combat_.rollLocked(a) && !combat_.rollLocked(b) &&
+           !reg.all_of<KnockedDown>(a) && !reg.all_of<KnockedDown>(b);
+}
+
+float MeleeSystem::soulsFightRoomFor(Entity a, Entity b) const {
+    (void)a;
+    return souls_.fightRoom + std::max(0.0f, combat_.motion().bodyRadius(b) - kPawnRadius);
+}
+
+bool MeleeSystem::fightRoomClear(Entity pawn, float fromX, float fromY, float x, float y, int level) const {
+    const entt::registry& reg = things_.registry();
+    if (!souls_.enabled || !reg.valid(pawn)) {
+        return true;
+    }
+    for (const auto [other, op, posture] : reg.view<const Position, const Posture>().each()) {
+        (void)posture;
+        if (other == pawn || op.level != level || !things_.spawned(other) || !soulsFightPair(pawn, other)) {
+            continue;
+        }
+        const float room = soulsFightRoomFor(pawn, other);
+        const float d2 = (x - op.x) * (x - op.x) + (y - op.y) * (y - op.y);
+        const float f2 = (fromX - op.x) * (fromX - op.x) + (fromY - op.y) * (fromY - op.y);
+        if (d2 < room * room && d2 < f2) {
+            return false;  // into the room, and nearer than it was (moving out of it, or round it, is fine)
+        }
+    }
+    return true;
+}
+
+void MeleeSystem::soulsFightRoom() {
+    entt::registry& reg = things_.registry();
+    if (souls_.fightRoom <= 0.0f) {
+        return;
+    }
+    order_.clear();
+    for (const auto [pawn, m] : reg.view<const Melee>().each()) {
+        if (m.target != kNoEntity && now() - m.engagedAt <= kSoulsFightRoomSteps) {
+            order_.push_back(pawn);
+        }
+    }
+    std::sort(order_.begin(), order_.end());
+    for (const Entity pawn : order_) {
+        const Entity other = reg.get<Melee>(pawn).target;
+        if (!reg.valid(other) || !things_.spawned(pawn) || !things_.spawned(other) || !reg.all_of<Position>(pawn) ||
+            !reg.all_of<Position>(other) || !soulsFightPair(pawn, other)) {
+            continue;
+        }
+        Position& a = reg.get<Position>(pawn);
+        Position& b = reg.get<Position>(other);
+        if (a.level != b.level) {
+            continue;
+        }
+        float dx = b.x - a.x;
+        float dy = b.y - a.y;
+        float d = std::sqrt(dx * dx + dy * dy);
+        const float room = soulsFightRoomFor(pawn, other);
+        if (d >= room) {
+            continue;
+        }
+        if (d < 1e-3f) {
+            const Posture& posture = reg.get<Posture>(pawn);
+            dx = posture.facingX;
+            dy = posture.facingY;
+            d = 1.0f;
+        }
+        dx /= d;
+        dy /= d;
+        // The player's place is the player's own (Unreal walks it and stops at the room): only the other one gives way.
+        const bool pawnPlayer = reg.all_of<PlayerControl>(pawn);
+        const bool otherPlayer = reg.all_of<PlayerControl>(other);
+        if (pawnPlayer && otherPlayer) {
+            continue;
+        }
+        const float gap = std::min(room - d, 2.0f * souls_.fightPushPerStep);
+        const float pawnShare = pawnPlayer ? 0.0f : (otherPlayer ? 1.0f : 0.5f);
+        bool moved = false;
+        if (pawnShare < 1.0f && pawnFitsAt(map_, b.x + dx * gap * (1.0f - pawnShare), b.y + dy * gap * (1.0f - pawnShare), kPawnRadius, b.level)) {
+            b.x += dx * gap * (1.0f - pawnShare);
+            b.y += dy * gap * (1.0f - pawnShare);
+            moved = true;
+        }
+        if (pawnShare > 0.0f && pawnFitsAt(map_, a.x - dx * gap * pawnShare, a.y - dy * gap * pawnShare, kPawnRadius, a.level)) {
+            a.x -= dx * gap * pawnShare;
+            a.y -= dy * gap * pawnShare;
+            moved = true;
+        }
+        if (moved) {
+            ++fightPushes_;
         }
     }
 }

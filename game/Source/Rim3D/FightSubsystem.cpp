@@ -1578,7 +1578,7 @@ int32 UFightSubsystem::GetHeldGuns() const
 }
 
 void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::Entity Attacker, colony::Entity Target, const FVector& At,
-	const FVector& Direction, int32 Part, float Amount)
+	const FVector& Direction, int32 Part, float Amount, float Stopped)
 {
 	// A blow knocks what lies loose where it lands (a severed head, gibs, guts), effects on or not.
 	{
@@ -1611,6 +1611,7 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 	Blow.Target = Target;
 	Blow.Part = Part;
 	Blow.Amount = Amount;
+	Blow.Stopped = Stopped;
 	SpawnImpact(Blow);
 	SpawnWeaponHitFx(Attacker, Target, At, Direction);
 }
@@ -2675,8 +2676,12 @@ void UFightSubsystem::DrawHud()
 				if (Bridge->GetCurrentSnapshot().souls)
 				{
 					// Elden Ring style melee (souls-combat.md).
-					ImGui::TextUnformatted("Click attack   Hold left click heavy (keep holding to charge)   Right mouse guard   T roll");
-					ImGui::TextUnformatted("Sprint or jump, then attack: running or jump attack   Click a reeling foe or one from behind: critical hit");
+					// The keys as they are bound now (a fixed "T roll" here was wrong: the wheel click rolls, T locks on).
+					const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
+					FightText(FString::Printf(TEXT("Click attack   Hold %s: charge a heavy, let go to strike   %s guard   %s roll   %s lock on"),
+						*KeyOf(ERim3DAction::Attack), *KeyOf(ERim3DAction::AimBlock), *KeyOf(ERim3DAction::RollDash), *KeyOf(ERim3DAction::EndFocus)));
+					FightText(FString::Printf(TEXT("%s or %s, then attack: running or jump attack   Attack a reeling foe or one from behind: critical hit"),
+						*KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Jump)));
 				}
 				else
 				{
@@ -2764,7 +2769,8 @@ void UFightSubsystem::AddDamageNumber(const FFightTracer& Tracer, bool bArmour, 
 	const FVector Jitter(Random.FRandRange(-8.0f, 8.0f), Random.FRandRange(-8.0f, 8.0f), Random.FRandRange(0.0f, 10.0f));
 	// A hit on you has no place in the world to float over that you could see (in first person it is behind the camera):
 	// it shows under the crosshair, and `At` is its offset there in 1080p pixels.
-	DamageNumbers.Add({bOnMe ? FVector(Random.FRandRange(-70.0f, 70.0f), Random.FRandRange(0.0f, 24.0f), 0.0f) : Tracer.End + Jitter, Tracer.Amount, 0.0f, bArmour, bOnMe});
+	DamageNumbers.Add({bOnMe ? FVector(Random.FRandRange(-70.0f, 70.0f), Random.FRandRange(0.0f, 24.0f), 0.0f) : Tracer.End + Jitter, Tracer.Amount, 0.0f, bArmour, Tracer.Stopped, bOnMe});
+	DamageNumberLog.Add(FString::Printf(TEXT("%s%s%.0f"), bOnMe ? TEXT("me:") : TEXT(""), bArmour ? TEXT("stopped:") : TEXT(""), FMath::Max(Tracer.Amount, Tracer.Stopped)));
 	DamageNumbersOnMe += bOnMe ? 1 : 0;
 	if (DamageNumbers.Num() > 24)
 	{
@@ -2845,7 +2851,9 @@ void UFightSubsystem::DrawDamageNumbers(float Scale)
 		// Pops a little bigger at first, rises about 50 px and fades over the last half.
 		const float Size = ImGui::GetFontSize() * (T < 0.1f ? 1.9f - T * 4.0f : 1.5f) * (Number.Amount >= 15.0f ? 1.2f : 1.0f);
 		const float Alpha = T < 0.5f ? 1.0f : 1.0f - (T - 0.5f) / 0.5f;
-		const FString Text = Number.bArmour && Number.Amount <= 0.0f ? FString(TEXT("blocked")) : FString::Printf(TEXT("%.0f"), FMath::Max(Number.Amount, 0.0f));
+		// A blow a guard, a shield or armour stopped shows the damage it would have done (sneed 2026-11-29: not "blocked"),
+		// in the steel blue of a turned blow; what got through, if more, wins.
+		const FString Text = FString::Printf(TEXT("%.0f"), FMath::Max(Number.bArmour ? FMath::Max(Number.Amount, Number.Stopped) : Number.Amount, 0.0f));
 		const FTCHARToUTF8 Utf8(*Text);
 		const ImVec2 Extent = Font->CalcTextSizeA(Size, FLT_MAX, 0.0f, Utf8.Get());
 		const ImVec2 At(Viewport->Pos.x + static_cast<float>(Screen.X) - Extent.x * 0.5f, Viewport->Pos.y + static_cast<float>(Screen.Y) - Extent.y - 50.0f * Scale * T);

@@ -440,12 +440,6 @@ colony::Entity UProtagonistSubsystem::GetLookedAtColonist(float MaxDistanceCm) c
 	return Best;
 }
 
-bool UProtagonistSubsystem::TakeOverLookedAt()
-{
-	const colony::Entity Looked = GetLookedAtColonist();
-	return Looked != colony::kNoEntity && TakeOver(Looked);
-}
-
 void UProtagonistSubsystem::OnBeforeStep()
 {
 	USimSubsystem* Bridge = BridgeSource.Get();
@@ -1193,17 +1187,8 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
 	Draw->AddCircleFilled(Centre, 2.5f * Scale, IM_COL32(255, 255, 255, 220));
 	Draw->AddCircle(Centre, 8.0f * Scale, IM_COL32(255, 255, 255, 110), 24, 1.5f);
-	const colony::Entity Looked = GetLookedAtColonist();
-	if (Looked != colony::kNoEntity)
-	{
-		ImGui::SetNextWindowPos(ImVec2(Centre.x, Centre.y + 40.0f * Scale), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
-		ImGui::SetNextWindowBgAlpha(0.6f);
-		if (ImGui::Begin("##DirectLooked", nullptr, PanelFlags | ImGuiWindowFlags_NoInputs))
-		{
-			ProtagonistText(FString::Printf(TEXT("%s   T: take over"), *ColonistLabel(Sim, Looked)));
-		}
-		ImGui::End();
-	}
+	// No "take over" over a colonist in the crosshair (sneed 2026-11-29: "remove the T take over from the game"); the
+	// overseer view picks who you play.
 
 	// The key list, bottom right, only while it is asked for (F1, or Menu > Settings > Key list); no "F1 keys" box
 	// otherwise (sneed 2026-11-25).
@@ -1220,7 +1205,7 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 			Line(FString::Printf(TEXT("%s jump   %s dive   right mouse aim (a scoped rifle: its scope)   wheel zoom"), *KeyOf(ERim3DAction::Jump), *KeyOf(ERim3DAction::RollDash)));
 			Line(FString::Printf(TEXT("%s hold: work, and on to the next of its kind / pick up / take weapon   %s put down"), *KeyOf(ERim3DAction::Interact), *KeyOf(ERim3DAction::PutDown)));
 			Line(FString::Printf(TEXT("%s build screen (the bar over this view; %s or Esc back)   %s pick up a gun"), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::EquipWeapon)));
-			Line(FString::Printf(TEXT("%s take over   %s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::TakeOver), *KeyOf(ERim3DAction::SwitchMode)));
+			Line(FString::Printf(TEXT("%s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::SwitchMode)));
 			Line(FString::Printf(TEXT("%s sleep here (18:00 to 6:00)   %s on a bed: sleep   F5 quicksave"), *KeyOf(ERim3DAction::SleepHere), *KeyOf(ERim3DAction::Interact)));
 			if (Rim3DKeys::IsLockOnFocusEnabled())
 			{

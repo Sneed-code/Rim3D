@@ -213,6 +213,7 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
         f.impale = def->flag((base + "impale").c_str(), f.impale);
         f.drawWeapon = def->flag((base + "drawWeapon").c_str(), f.drawWeapon);
         f.damage = std::max(0.0f, static_cast<float>(def->number((base + "damage").c_str(), f.damage)));
+        f.chestAhead = std::max(0.0f, static_cast<float>(def->number((base + "chestAhead").c_str(), f.chestAhead)));
         r.finishers.push_back(std::move(f));
     }
     num("finisherStepMetres", r.finisherStepMetres);
@@ -927,7 +928,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         finisherClip = combat_.motion().clip(finisherRule->clip);
         clipBlowAt = finisherClipHit(finisherIndex);
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(lowBody);
+        const Position b = finisherAim(lowBody, *finisherRule);
         const float d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
         // Where the clip alone would leave it at the blow: its own step forward (scaled to the body) taken off.
         finisherShift = d - combat_.motion().forwardAt(finisherClip->def, clipBlowAt) * combat_.motion().sizeScale(pawn) -
@@ -958,7 +959,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     if (finisherClip != nullptr) {
         // The whole body plays the clip, timed so its blow lands on the hit step; the finisher lasts as long as the clip.
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(lowBody);
+        const Position b = finisherAim(lowBody, *finisherRule);
         combat_.motion().playTimed(pawn, finisherClip->def, clipBlowAt, windup, b.x - a.x, b.y - a.y, false);
         // To its place by the body during the clip's start (no glide before it): done by two thirds of the wind-up.
         if (std::fabs(finisherShift) > 0.02f) {
@@ -968,9 +969,9 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         m.finisherSteps = windup + std::max(1, static_cast<int>(std::lround((finisherClip->seconds - clipBlowAt) * stepsPerClipSecond)));
     } else if (finisherRule != nullptr) {
         const MeleeFinisher& f = *finisherRule;
-        // To its place: standOff from the body's centre, on the side it came from.
+        // To its place: standOff from the body's centre (its chest, for an impale), on the side it came from.
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(lowBody);
+        const Position b = finisherAim(lowBody, f);
         float dx = a.x - b.x;
         float dy = a.y - b.y;
         const float d = std::sqrt(dx * dx + dy * dy);
@@ -992,7 +993,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     m.committed = false;
     ++swings_;
     if (target != kNoEntity) {
-        const Position& to = reg.get<Position>(target);
+        const Position to = finisherRule != nullptr ? finisherAim(target, *finisherRule) : reg.get<Position>(target);
         face(pawn, to.x, to.y);
         prepareDefense(target, pawn, windup, m.seed);
     }
@@ -1387,6 +1388,21 @@ void MeleeSystem::steerRoll(Entity pawn, Entity target) {
     meleeTurnBlend(rx, ry, dx / len, dy / len, w, posture->facingX, posture->facingY);
 }
 
+Position MeleeSystem::finisherAim(Entity body, const MeleeFinisher& f) const {
+    const entt::registry& reg = things_.registry();
+    Position at = reg.get<Position>(body);
+    if (f.chestAhead > 0.0f) {
+        if (const Posture* posture = reg.try_get<Posture>(body)) {
+            const float len = std::sqrt(posture->facingX * posture->facingX + posture->facingY * posture->facingY);
+            if (len > 0.01f) {
+                at.x += posture->facingX / len * f.chestAhead;
+                at.y += posture->facingY / len * f.chestAhead;
+            }
+        }
+    }
+    return at;
+}
+
 void MeleeSystem::face(Entity pawn, float x, float y) {
     entt::registry& reg = things_.registry();
     Posture* posture = reg.try_get<Posture>(pawn);
@@ -1755,6 +1771,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         if (!souls_.enabled && vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim) && !(!victimArmed && m.weaponTool)) {
             // The weapon takes it, and the blocker staggers: no swing of its own for a moment.
             e.message = "blocked";
+            e.stopped = power;
             ++blocks_;
             if (const Gear* parry = reg.try_get<Gear>(victim); parry != nullptr && parry->weapon != kNoEntity && reg.valid(parry->weapon)) {
                 meleeSoundStruck(reg, parry->weapon, e);
@@ -1796,6 +1813,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             if (result.deflected) {
                 e.hit = ProjectileHitKind::Armor;
                 e.message = result.shieldBlocked ? "blocked" : "deflected";  // a raised shield stopped all of it
+                e.stopped = power;
                 const Entity struck = result.shieldBlocked ? result.shield : (result.wear.empty() ? kNoEntity : result.wear.front().first);
                 if (struck != kNoEntity && reg.valid(struck)) {
                     meleeSoundStruck(reg, struck, e);
