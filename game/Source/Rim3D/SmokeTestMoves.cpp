@@ -37,6 +37,9 @@ namespace
 		int32 Stage = 0;
 		double WallX = 0.0;          // the wall's near face (sim metres) for the slide
 		double MostX = -1.0e9;       // the furthest the body got toward it
+		uint64 SlideCommandId = 0;
+		double SlideAskedAtX = 0.0;
+		FString SlideRefusal;
 		double SlideFrom = 0.0;      // the sim's slide, start and end x
 		double SlideTo = 0.0;
 		uint64 SlidesAtStart = 0;
@@ -54,6 +57,8 @@ namespace
 			Stage = 0;
 			MostX = -1.0e9;
 			LoopsSeen.Reset();
+			SlideCommandId = 0;
+			SlideRefusal.Reset();
 		}
 	};
 
@@ -269,7 +274,19 @@ void USmokeTestSubsystem::BuildMovesPhases()
 		if (State->Stage == 0 && V && V->x > State->WallX - 3.6)
 		{
 			State->Stage = 1;
-			Bridge()->Submit(colony::SlideCommand{State->Me});
+			State->SlideCommandId = Bridge()->Submit(colony::SlideCommand{State->Me});
+			State->SlideAskedAtX = V->x;
+		}
+		// Why the sim said no, if it did (shown on screen in the game).
+		if (const colony::Sim* Sim = State->SlideCommandId != 0 && State->SlideRefusal.IsEmpty() && Bridge() ? Bridge()->GetSim() : nullptr)
+		{
+			for (const colony::Event& SimEvent : Sim->events())
+			{
+				if (SimEvent.type == colony::EventType::CommandFailed && SimEvent.command == State->SlideCommandId)
+				{
+					State->SlideRefusal = UTF8_TO_TCHAR(SimEvent.message.c_str());
+				}
+			}
 		}
 	};
 	Slide.Verify = [=, this]()
@@ -293,6 +310,8 @@ void USmokeTestSubsystem::BuildMovesPhases()
 		}
 		if (Sim && Sim->parkour().slides() == State->SlidesAtStart)
 		{
+			Notes.Add(FString::Printf(TEXT("moves_slide: slide asked at x %.2f (wall %.0f), the sim said: '%s'"), State->SlideAskedAtX, State->WallX,
+				*State->SlideRefusal));
 			Fail(TEXT("moves_slide: the slide did not start"));
 		}
 		if (State->MostX > State->WallX - colony::kPawnRadius + 0.02)

@@ -405,3 +405,27 @@ TEST_CASE("Take cover: anyone standing still beside cover toward its target is d
     CHECK_FALSE(cover.viewToward(open, 10.0f, 0.0f).on);
     CHECK_FALSE(cover.inCover(behindWall));  // drawn only
 }
+
+TEST_CASE("Parkour moves: a slow frame's short step doesn't cost the player a slide") {
+    // The player's moves come unevenly (a slow frame: one step a long move, the next a short one); the run is kept.
+    auto sim = movesSim();
+    const Entity runner = movesPlayer(*sim, CellPos{6, 30, 0});
+    entt::registry& reg = sim->things().registry();
+    for (int i = 0; i < 20; ++i) {
+        movesStep(*sim, runner, 1.0f, 0.0f, 6.8f);
+    }
+    movesStep(*sim, runner, 1.0f, 0.0f, 1.0f);  // a short catch-up step
+    movesStep(*sim, runner, 1.0f, 0.0f, 0.5f);
+    sim->submit(SlideCommand{runner});
+    sim->step();
+    CHECK(movesKind(*sim, runner) == TraverseKind::Slide);
+    MOVES_REQUIRE(movesSettle(*sim, runner));
+    // Stopped for good (more than a few short steps): no slide from a standstill.
+    for (int i = 0; i < 10; ++i) {
+        movesStep(*sim, runner, 1.0f, 0.0f, 0.3f);
+    }
+    sim->submit(SlideCommand{runner});
+    sim->step();
+    CHECK(movesKind(*sim, runner) == TraverseKind::None);
+    CHECK(reg.all_of<Position>(runner));
+}

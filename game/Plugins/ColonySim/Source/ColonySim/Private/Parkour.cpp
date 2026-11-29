@@ -26,6 +26,7 @@ namespace colony {
 namespace {
 
 constexpr float kParkourStepsPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
+constexpr int kRunMemorySlowSteps = 3;  // short steps in a row the player's run survives (RunMemory::slow)
 
 int parkourSteps(float seconds) {
     return std::max(1, static_cast<int>(std::lround(seconds * kParkourStepsPerSecond)));
@@ -811,9 +812,13 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
                 }
             }
         }
+        RunMemory* had = reg.try_get<RunMemory>(pawn);
         if (len >= minStep) {
-            const RunMemory* had = reg.try_get<RunMemory>(pawn);
-            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{dx, dy, had != nullptr ? had->steps + 1 : 1});
+            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{dx, dy, had != nullptr ? had->steps + 1 : 1, 0});
+        } else if (had != nullptr && had->slow < kRunMemorySlowSteps) {
+            // The player's moves come unevenly (a slow frame sends one step a long move and the next a short one): a
+            // short step or two keeps the run, so a slide pressed then still sees the sprint.
+            ++had->slow;
         } else {
             reg.remove<RunMemory>(pawn);
         }
@@ -1340,6 +1345,7 @@ void ParkourSystem::hash(StateHasher& h) const {
         h.add(m.vx);
         h.add(m.vy);
         h.add(static_cast<uint32_t>(m.steps));
+        h.add(static_cast<uint32_t>(m.slow));
     }
 }
 

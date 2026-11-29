@@ -192,6 +192,7 @@ struct RunMemory {
     float vx = 0.0f;
     float vy = 0.0f;
     int steps = 1;  // steps in a row at a sprint (a skid needs a real run, skidRunSeconds of it)
+    int slow = 0;   // short steps since (a step or two of a slow frame's catch-up doesn't end the run)
 };
 
 // Where a traverse puts the body `done` steps in: metres on the map and the feet's height.

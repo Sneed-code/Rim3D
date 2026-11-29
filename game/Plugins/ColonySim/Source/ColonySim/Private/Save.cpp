@@ -4317,7 +4317,8 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("vx", m.vx);
                 ar.value("vy", m.vy);
                 ar.value("steps", m.steps);
-                ar.require(std::isfinite(m.vx) && std::isfinite(m.vy) && m.steps >= 0, "the save file has a bad run");
+                ar.value("slow", m.slow);
+                ar.require(std::isfinite(m.vx) && std::isfinite(m.vy) && m.steps >= 0 && m.slow >= 0, "the save file has a bad run");
             });
         }
     });
