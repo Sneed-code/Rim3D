@@ -138,17 +138,17 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder)
 	Add(41.2f, EOp::Tap, Attack, 0.08f);
 	Add(43.5f, EOp::Mark, FKey(), 0.0f, TEXT("wear_torso"));
 	Add(43.5f, EOp::WearTorso);
-	Add(46.8f, EOp::Mark, FKey(), 0.0f, TEXT("finisher_impale"));
-	Add(46.8f, EOp::Approach, FKey(), 1.0f);
-	Add(47.6f, EOp::Tap, Attack, 0.08f);
-	Add(51.0f, EOp::Mark, FKey(), 0.0f, TEXT("corpse"));
-	Add(51.0f, EOp::Tap, Attack, 0.08f);
-	Add(52.6f, EOp::Tap, Attack, 0.08f);
-	Add(55.0f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+	Add(48.3f, EOp::Mark, FKey(), 0.0f, TEXT("finisher_impale"));
+	Add(48.3f, EOp::Approach, FKey(), 1.0f);
+	Add(49.1f, EOp::Tap, Attack, 0.08f);
+	Add(52.5f, EOp::Mark, FKey(), 0.0f, TEXT("corpse"));
+	Add(52.5f, EOp::Tap, Attack, 0.08f);
+	Add(54.1f, EOp::Tap, Attack, 0.08f);
+	Add(56.5f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
 	Lines.Add(TEXT("frame,t,step,label,me_x,me_y,me_z,me_pel_x,me_pel_y,me_pel_z,me_head_x,me_head_y,me_head_z,me_hand_x,me_hand_y,me_hand_z,")
 		TEXT("me_footl_z,me_footr_z,me_clip,me_kind,me_phase,me_sim_x,me_sim_y,me_jump_h,foe_pel_x,foe_pel_y,foe_pel_z,foe_clip,foe_kind,foe_phase,")
 		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage,")
-		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,sim"));
+		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,foe_impale_kills,sim"));
 }
 
 FDuelRecorder::~FDuelRecorder()
@@ -286,7 +286,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				DownUntil = Clock + 4.0f;
 				break;
 			case EOp::WearTorso:
-				WearUntil = Clock + 3.0f;
+				WearUntil = Clock + 4.6f;
 				break;
 			case EOp::HealFoe:
 				if (Sim.things().spawned(Foe) && FoeView && !FoeView->dead)
@@ -345,7 +345,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 			colony::DamagePawnCommand Cut;
 			Cut.pawn = Foe;
 			Cut.damageType = "Cut";
-			Cut.amount = 3.0f;
+			Cut.amount = 4.0f;
 			Cut.part = Sim.combat().hitboxPart(Foe, "torso");
 			Bridge.Submit(Cut);
 			LastBlowAt = Clock;
@@ -406,7 +406,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 		const AProtagonistPawn* Body = Protagonist ? Protagonist->GetBody() : nullptr;
 		FString Said = SimNotes;
 		SimNotes.Reset();
-		Lines.Last() += FString::Printf(TEXT(",%.2f,%.0f,%lld,%lld,%lld,%s,%d,%d,%d,%d,%.2f,%d,%.0f,%lld,%d,%.3f,%.3f,%s"),
+		Lines.Last() += FString::Printf(TEXT(",%.2f,%.0f,%lld,%lld,%lld,%s,%d,%d,%d,%d,%.2f,%d,%.0f,%lld,%d,%.3f,%.3f,%d,%s"),
 			Apart, Reg.valid(Me) ? Sim.melee().stamina(Me) : 0.0f,
 			static_cast<long long>(MeM ? FMath::Max<int64>(0, MeM->stunUntil - Now) : 0),
 			static_cast<long long>(MeM ? FMath::Max<int64>(0, MeM->attackAfter - Now) : 0),
@@ -417,7 +417,8 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 			MeM ? MeM->stepsLeft : 0, Reg.valid(Foe) ? Sim.melee().stamina(Foe) : 0.0f,
 			static_cast<long long>(FoeM ? FMath::Max<int64>(0, FoeM->attackAfter - Now) : 0),
 			Reg.valid(Foe) && (Reg.all_of<colony::Blocking>(Foe) || Sim.melee().blocking(Foe)) ? 1 : 0,
-			Body ? Body->GetSimPosition().X : 0.0, Body ? Body->GetSimPosition().Y : 0.0, *Said.TrimEnd());
+			Body ? Body->GetSimPosition().X : 0.0, Body ? Body->GetSimPosition().Y : 0.0,
+			Reg.valid(Me) && Reg.valid(Foe) && Sim.melee().impaleKills(Me, Foe) ? 1 : 0, *Said.TrimEnd());
 	}
 	++Frames;
 	if (Next >= Steps.Num())

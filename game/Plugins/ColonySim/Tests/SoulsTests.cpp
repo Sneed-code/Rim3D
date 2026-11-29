@@ -1043,3 +1043,19 @@ TEST_CASE("Souls: two fighters engaged with each other keep their fighting room;
     }
     CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
 }
+
+TEST_CASE("Souls: a shield the fighter AI raised comes down once the player has the body") {
+    auto sim = soulsTestSim(46);
+    const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    soulsTestShield(*sim, hero);
+    entt::registry& reg = sim->things().registry();
+    SOULS_REQUIRE(sim->combat().setBlocking(hero, true, nullptr, true, kNoEntity));
+    SOULS_REQUIRE(reg.all_of<Blocking>(hero));
+    sim->step();
+    CHECK_FALSE(reg.all_of<Blocking>(hero));
+    // One the player raised stays up.
+    sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
+    sim->step();
+    sim->step();
+    CHECK(reg.all_of<Blocking>(hero));
+}

@@ -2676,7 +2676,9 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// A clip that follows another (the next swing, a stagger on a stagger) cross-fades from it a little longer, and
 			// the one going out keeps its share of the set-back below while it fades, so the body does not jump.
 			// Whatever of the old clip still shows (playing, or stopped and fading) keeps its set-back while it fades.
-			const bool bFollows = MotionMontage.IsValid() && Anim->Montage_IsActive(MotionMontage.Get());
+			// (Still showing counts, blending out included: PC recording 2026-11-29, the running heavy's lunge ran to its
+			// last frame, began fading, was not counted, and its 1.8 m of set-back was dropped while it still showed.)
+			const bool bFollows = MotionMontage.IsValid() && (Anim->Montage_IsActive(MotionMontage.Get()) || PawnMontageShown(Anim, MotionMontage) != nullptr);
 			if (bFollows && !bMotionUpper && MotionAsset.IsValid() && MotionPelvisBone != INDEX_NONE)
 			{
 				MotionOutMontage = MotionMontage;
@@ -2695,6 +2697,12 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			bMotionReaction = Clip->name.rfind("Motion_Stagger", 0) == 0 || Clip->name.rfind("Motion_Flinch", 0) == 0;
 			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
 				bFollows ? PawnMotionFollowBlendIn : PawnMotionBlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
+			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end.
+			if (UAnimMontage* Held = MotionMontage.Get())
+			{
+				Held->bEnableAutoBlendOut = false;
+			}
 			MotionClipDef = Now.motionClip.value;
 			ActionEndSeconds = 0.0;
 			++MotionClipsPlayed;

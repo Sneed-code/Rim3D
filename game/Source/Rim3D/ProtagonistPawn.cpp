@@ -127,6 +127,8 @@ namespace
 	constexpr float ProtagonistMeleeLockPitchSeconds = 0.35f;
 	constexpr float ProtagonistMeleeFeelShare = 0.3f;
 	constexpr float ProtagonistMeleeBlurMax = 0.12f;
+	constexpr float ProtagonistMeleeLockShoulder = 45.0f;
+	constexpr float ProtagonistMeleeLockShoulderEase = 3.0f;
 
 	float ProtagonistSmooth(float Value)
 	{
@@ -796,7 +798,13 @@ void AProtagonistPawn::UpdateCamera()
 			AimCameraNow = WantCamera;
 		}
 		AimCameraNow = FMath::Vector2DInterpTo(AimCameraNow, WantCamera, CameraDelta, ProtagonistAimCameraEase);
-		Location = Pivot - Look.Vector() * EffectiveArm + Right * (AimCameraNow.X * Blend) + FVector(0.0, 0.0, AimCameraNow.Y * BodyScale * Blend);
+		// Locked on with a blade (Elden Ring): the view sits a little off the right shoulder, so the enemy straight ahead
+		// is seen beside you, not hidden behind your back (PC recording 2026-11-29: you, the camera and the enemy in one
+		// line, the enemy out of sight through a running attack).
+		const float WantShoulder = bFocusLocked && IsMeleeCamera() ? ProtagonistMeleeLockShoulder : 0.0f;
+		LockShoulderNow = FMath::FInterpTo(LockShoulderNow, WantShoulder, CameraDelta, ProtagonistMeleeLockShoulderEase);
+		Location = Pivot - Look.Vector() * EffectiveArm + Right * (AimCameraNow.X * Blend + LockShoulderNow * (1.0f - Blend)) +
+			FVector(0.0, 0.0, AimCameraNow.Y * BodyScale * Blend);
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();

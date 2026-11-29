@@ -1199,6 +1199,18 @@ void MeleeSystem::soulsStep() {
         return;
     }
     entt::registry& reg = things_.registry();
+    // A shield the fighter AI raised stays up only while the AI runs that body: one the player has taken over lowers it
+    // (PC recording 2026-11-29: the duel's player blocked blows with no button held, its guard left up from before it
+    // was taken over, and every blocked blow put its own next attack back).
+    order_.clear();
+    for (const auto [pawn, up] : reg.view<const PlayerControl, const Blocking>().each()) {
+        if (up.ai) {
+            order_.push_back(pawn);
+        }
+    }
+    for (const Entity pawn : order_) {
+        reg.remove<Blocking>(pawn);
+    }
     // Stamina comes back over regenSeconds when the pawn isn't attacking, rolling or guarding.
     order_.clear();
     for (const Entity pawn : reg.view<Stamina>()) {
