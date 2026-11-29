@@ -2,6 +2,16 @@
 
 Updated 2026-11-29.
 
+Visual fixes (sneed, 2026-11-29; art steps and Unreal, `docs/design/pawns.md` "Standing turns", `docs/design/makehuman.md`
+"Eyes"): **no more giant flickering capybaras** on the rainforest start (the downloaded model had broken bind poses on
+43 unused bones; `tools/animals/glb_merge.py` `fixBind` rebuilds them, so no bone-scale clamps are needed). **No more
+per-frame load of the missing water wave material** (it stalled every frame on PCs without it; `water-art` now lists it
+in `makes`, and the game only tries once). **Legs turn properly on the spot**: the YOU screen spin now goes through the
+turn system, and a fast turn steps quicker or pivots on the feet instead of twisting the legs. **Eyes**: the pupil is
+drawn black and grows in the dark and shrinks in bright light (from the camera's exposure, nearly free), the iris has
+fibres and speckle instead of a flat colour, the whites are less grey. **Gore cost**: new smoke phases `gibscostbefore`
+and `gibscostafter`; on the PC, 90 fps before, 89 fps after blowing up a torso, so no lasting lag from gibs.
+
 More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
 "More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall
 face at a glance), **running up a wall** in one go, **slides** (C at a sprint; they stop at whatever is in the way, never
