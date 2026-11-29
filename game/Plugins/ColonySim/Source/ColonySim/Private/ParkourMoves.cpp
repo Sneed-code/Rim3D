@@ -502,7 +502,8 @@ void ParkourSystem::watchSkids(int64_t now) {
             const float m = std::sqrt(m2);
             const float v = std::sqrt(v2);
             // Turned back hard (an AI's way flipping round while it runs).
-            if (v > 0.5f / kPkmStepsPerSecond && (mover.vx * memory->vx + mover.vy * memory->vy) / (v * m) < rules_.skidCos &&
+            if (v > 0.5f / kPkmStepsPerSecond && memory->steps >= pkmSteps(rules_.skidRunSeconds) &&
+                (mover.vx * memory->vx + mover.vy * memory->vy) / (v * m) < rules_.skidCos &&
                 pkmHumanlike(things_, pawn)) {
                 const RunMemory old = *memory;
                 reg.remove<RunMemory>(pawn);
@@ -511,7 +512,7 @@ void ParkourSystem::watchSkids(int64_t now) {
             }
         }
         if (v2 >= minStep * minStep && free) {
-            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{mover.vx, mover.vy});
+            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{mover.vx, mover.vy, memory != nullptr ? memory->steps + 1 : 1});
         } else if (memory != nullptr && !reg.all_of<PlayerControl>(pawn)) {
             reg.remove<RunMemory>(pawn);
         }

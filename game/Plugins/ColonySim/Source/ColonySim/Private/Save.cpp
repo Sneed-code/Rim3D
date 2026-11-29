@@ -4316,7 +4316,8 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "runMemory", e, &SaveEntity::runMemory, [&](RunMemory& m) {
                 ar.value("vx", m.vx);
                 ar.value("vy", m.vy);
-                ar.require(std::isfinite(m.vx) && std::isfinite(m.vy), "the save file has a bad run");
+                ar.value("steps", m.steps);
+                ar.require(std::isfinite(m.vx) && std::isfinite(m.vy) && m.steps >= 0, "the save file has a bad run");
             });
         }
     });

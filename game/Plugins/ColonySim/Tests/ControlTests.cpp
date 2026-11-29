@@ -216,6 +216,10 @@ TEST_CASE("Control: walls stop the pawn, or let it slide along them") {
     for (int y = 0; y < 32; ++y) {
         f.sim.submit(SpawnThingCommand{"Wall", CellPos{14, y, 0}});
     }
+    // Plain walking against a wall: parkour off (pushed at a run, the colonist would climb it, ParkourTests.cpp).
+    ParkourRules noParkour = f.sim.parkour().rules();
+    noParkour.enabled = false;
+    f.sim.parkour().setRules(noParkour);
     f.sim.submit(ControlPawnCommand{f.colonist});
     f.sim.step();
     f.sim.submit(DirectMoveCommand{f.colonist, 10.5f, 10.5f});

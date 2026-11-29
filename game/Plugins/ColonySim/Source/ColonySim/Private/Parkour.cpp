@@ -106,6 +106,7 @@ ParkourRules parkourRulesFrom(const DefDatabase& defs) {
     num("slideSeconds", r.slideSeconds);
     num("slideStamina", r.slideStamina);
     num("skidMinSpeed", r.skidMinSpeed);
+    num("skidRunSeconds", r.skidRunSeconds);
     num("skidCos", r.skidCos);
     num("skidDistanceM", r.skidDistanceM);
     num("skidSeconds", r.skidSeconds);
@@ -801,7 +802,8 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
         const float minStep = rules_.skidMinSpeed / kParkourStepsPerSecond;
         if (const RunMemory* memory = reg.try_get<RunMemory>(pawn)) {
             const float m = std::sqrt(memory->vx * memory->vx + memory->vy * memory->vy);
-            if (m >= minStep && len > 0.5f / kParkourStepsPerSecond && (dx * memory->vx + dy * memory->vy) / (len * m) < rules_.skidCos) {
+            if (m >= minStep && memory->steps >= parkourSteps(rules_.skidRunSeconds) && len > 0.5f / kParkourStepsPerSecond &&
+                (dx * memory->vx + dy * memory->vy) / (len * m) < rules_.skidCos) {
                 const RunMemory old = *memory;
                 reg.remove<RunMemory>(pawn);
                 if (startSlide(pawn, pos, old.vx / m, old.vy / m, m, TraverseKind::Skid, now_)) {
@@ -810,7 +812,8 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
             }
         }
         if (len >= minStep) {
-            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{dx, dy});
+            const RunMemory* had = reg.try_get<RunMemory>(pawn);
+            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{dx, dy, had != nullptr ? had->steps + 1 : 1});
         } else {
             reg.remove<RunMemory>(pawn);
         }
@@ -1336,6 +1339,7 @@ void ParkourSystem::hash(StateHasher& h) const {
         h.add(static_cast<uint32_t>(entt::to_integral(pawn)));
         h.add(m.vx);
         h.add(m.vy);
+        h.add(static_cast<uint32_t>(m.steps));
     }
 }
 

@@ -56,6 +56,7 @@
     "skidCos": -0.5,
     "skidDistanceM": 1.3,
     "skidSeconds": 0.6,
+    "skidRunSeconds": 0.4,
     "climbDownMaxSpeed": 2.6,
     "hangDownSeconds": 1.1,
     "hangUpSeconds": 1.3,

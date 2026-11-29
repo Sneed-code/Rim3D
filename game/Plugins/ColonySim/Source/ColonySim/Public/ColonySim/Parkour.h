@@ -108,6 +108,7 @@ struct ParkourRules {
     float skidCos = -0.5f;
     float skidDistanceM = 1.3f;
     float skidSeconds = 0.6f;
+    float skidRunSeconds = 0.4f;   // the sprint before it at least this long (a jitter back and forth never skids)
     // Hanging from an edge: walking (under climbDownMaxSpeed) off an edge more than climbMinM high lowers the player
     // into a hang (hangDownSeconds); from it, sideways shimmies at shimmySpeed, toward the face pulls up (hangUpSeconds),
     // away climbs down the face at downClimbSpeed (or lets go where nothing is under the edge), jump lets go. Hanging
@@ -190,6 +191,7 @@ struct Hang {
 struct RunMemory {
     float vx = 0.0f;
     float vy = 0.0f;
+    int steps = 1;  // steps in a row at a sprint (a skid needs a real run, skidRunSeconds of it)
 };
 
 // Where a traverse puts the body `done` steps in: metres on the map and the feet's height.
