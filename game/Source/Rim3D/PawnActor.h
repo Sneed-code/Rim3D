@@ -710,7 +710,9 @@ private:
 	float TraverseGrab = 0.0f;      // clip seconds the hands have the edge (Climb)
 	float TraverseTo = 0.0f;        // clip seconds its last moment plays
 	float TraverseSpeedShown = 0.0f;
-	float TraverseVaultPeak = 0.0f;  // cm the vault clip's root rises over its stretch's start
+	float TraverseVaultPeak = 0.0f;
+	float TraverseLandGround = 0.0f;  // cm: a landing clip's ground in the frame of its hips
+	int32 TraversePelvisBone = INDEX_NONE;  // cm the vault clip's root rises over its stretch's start
 	float TraverseLoopRise = 0.0f;  // cm the loop clip's hips rise in one cycle, for this body
 	int32 TraverseLoopPelvis = INDEX_NONE;
 	FVector TraverseLoopPelvisStart = FVector::ZeroVector;
