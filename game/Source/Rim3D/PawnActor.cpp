@@ -2529,7 +2529,9 @@ void ASimPawnActor::RefreshTraverseSetBack()
 	// A landing under way (UpdateTraverse): with this frame's pose worked out, the hips are put over the actor (the sim's
 	// spot on its roll) and the lowest of the feet, hands, hips and head on the ground, the body moved by what the last
 	// frame's placing missed. Read off the mesh as drawn, so however a clip's root is authored nothing pops.
-	if (!Body || bRagdoll || !TraverseMontage.IsValid() || TraverseKindShown != static_cast<uint8>(colony::TraverseKind::Land))
+	const bool bLanding = TraverseMontage.IsValid() && TraverseKindShown == static_cast<uint8>(colony::TraverseKind::Land);
+	const bool bFading = LandFadeMontage.IsValid() && PawnMontageShown(GetAnim(), LandFadeMontage);
+	if (!Body || bRagdoll || (!bLanding && !bFading))
 	{
 		TraverseLandOffset = FVector::ZeroVector;
 		return;
@@ -3318,17 +3320,31 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				}
 			}
 		}
-		TraverseMontage.Reset();
-		TraverseClip = nullptr;
-		// What warp is left at the move's last step eases out with the clip's blend, not in one frame.
+			// A landing's clip goes on placing the body from its pose while it fades out (RefreshTraverseSetBack): its
+			// hips travel metres in the clip, so its set-back is metres too (PC smoke 2026-11-29: 9.7 m at the roll's end).
+			LandFadeMontage.Reset();
+			if (TraverseKindShown == static_cast<uint8>(TraverseKind::Land))
+			{
+				LandFadeMontage = TraverseMontage;
+			}
+			TraverseMontage.Reset();
+			TraverseClip = nullptr;
+			TraverseKindShown = 0;
+			TraverseStarted = -1;
+			TraversePart = -1;
+		}
+		if (LandFadeMontage.IsValid() && !bRagdoll && PawnMontageShown(Anim, LandFadeMontage))
+		{
+			return;
+		}
+		LandFadeMontage.Reset();
+		// What warp is left at the move's end eases out, every frame till it is gone, not in one frame.
 		const UWorld* World = GetWorld();
 		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.06f);
 		if (TraverseOffset.SizeSquared() < 0.01 || bRagdoll)
 		{
 			TraverseOffset = FVector::ZeroVector;
 		}
-		TraverseStarted = -1;
-		TraversePart = -1;
 		return;
 	}
 
