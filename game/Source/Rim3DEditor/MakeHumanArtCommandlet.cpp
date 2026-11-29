@@ -1207,10 +1207,17 @@ namespace
 			"for (int i = 0; i < 4; ++i) { float a = 1.5708 * i + 0.785; avg += Tex.SampleLevel(TexSampler, c + float2(cos(a), sin(a)) * 0.072, 4).rgb; }\n"
 			"avg *= 0.25 * 1.5 * Tint;\n"
 			"float lum = dot(avg, float3(0.3, 0.59, 0.11));\n"
-			"float3 irisBase = lerp(avg, IrisColour, saturate(Amount));\n"
+			// The base's colour, mixed in where Amount is below 1, is brought to the picked colour's brightness first: as it
+			// was, 15% of the base's pale grey-green turned a dark brown pick (Melanesian, 93% dark brown) a washed-out
+			// grey with the pupil lost in it (PC round 3, 2026-11-29). Only the hue is diluted now (Drow's faint red too).
+			"float pickLum = dot(IrisColour, float3(0.3, 0.59, 0.11));\n"
+			"float3 avgPick = Amount > 0.001 ? avg * (pickLum / max(lum, 0.02)) : avg;\n"
+			"float3 irisBase = lerp(avgPick, IrisColour, saturate(Amount));\n"
 			// Never a pale iris: light picks washed out to grey against the whites and hid the pupil on a dark face (PC
-			// round 2, 2026-11-29). Its brightness is capped, its hue kept.
-			"irisBase *= min(1.0, 0.28 / max(dot(irisBase, float3(0.3, 0.59, 0.11)), 1e-3));\n"
+			// round 2, 2026-11-29). Nor one so dark the black pupil vanishes in it (a dark brown iris is about 0.05 in
+			// photos). Its brightness is kept between the two, its hue kept.
+			"float ibl = max(dot(irisBase, float3(0.3, 0.59, 0.11)), 1e-3);\n"
+			"irisBase *= clamp(ibl, 0.05, 0.28) / ibl;\n"
 			// MetaHuman's pattern: the iris 0.46 of the texture across from its middle, the pupil a quarter of the iris.
 			// The camera's exposure as an EV (13 bright day, 5 dusk): the pupil opens as it falls.
 			"float ev = -log2(max(Exposure, 1e-9));\n"
