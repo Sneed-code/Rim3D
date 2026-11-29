@@ -1329,6 +1329,36 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         commandFailed(id, "that colonist is in a mental break");
         return;
     }
+    // Slides and cover (parkour.md "More moves", take-cover.md): apart from the chain below too.
+    if (const auto* slideCmd = std::get_if<SlideCommand>(&command)) {
+        if (!things_->exists(slideCmd->pawn) || !things_->registry().all_of<PlayerControl>(slideCmd->pawn)) {
+            commandFailed(id, "that pawn isn't under direct control");
+        } else if (coverTaker_->inCover(slideCmd->pawn)) {
+            commandFailed(id, "that pawn is in cover");
+        } else if (!parkour_->slide(slideCmd->pawn, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* coverCmd = std::get_if<CoverCommand>(&command)) {
+        if (!things_->exists(coverCmd->pawn) || !things_->registry().all_of<PlayerControl>(coverCmd->pawn)) {
+            commandFailed(id, "that pawn isn't under direct control");
+        } else if (!coverCmd->take) {
+            coverTaker_->leave(coverCmd->pawn);
+        } else if (parkour_->busy(coverCmd->pawn) || things_->registry().any_of<Perch>(coverCmd->pawn) ||
+                   combat_->rollLocked(coverCmd->pawn)) {
+            commandFailed(id, "that pawn is busy moving");
+        } else if (!coverTaker_->take(coverCmd->pawn, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* coverAim = std::get_if<CoverAimCommand>(&command)) {
+        if (!coverTaker_->aim(coverAim->pawn, coverAim->aiming, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
     // Apart from the chain below: MSVC stops at 128 nested else-ifs (C1061).
     if (const auto* levelEarth = std::get_if<LevelEarthCommand>(&command)) {
         const float base = std::round(static_cast<float>(levelEarth->baseCm) / 100.0f / Map::kLevelStepM) * Map::kLevelStepM;
@@ -2035,29 +2065,6 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         } else {
             coverTaker_->leave(jump->pawn);
-        }
-    } else if (const auto* slideCmd = std::get_if<SlideCommand>(&command)) {
-        if (!things_->exists(slideCmd->pawn) || !things_->registry().all_of<PlayerControl>(slideCmd->pawn)) {
-            commandFailed(id, "that pawn isn't under direct control");
-        } else if (coverTaker_->inCover(slideCmd->pawn)) {
-            commandFailed(id, "that pawn is in cover");
-        } else if (!parkour_->slide(slideCmd->pawn, error)) {
-            commandFailed(id, error);
-        }
-    } else if (const auto* coverCmd = std::get_if<CoverCommand>(&command)) {
-        if (!things_->exists(coverCmd->pawn) || !things_->registry().all_of<PlayerControl>(coverCmd->pawn)) {
-            commandFailed(id, "that pawn isn't under direct control");
-        } else if (!coverCmd->take) {
-            coverTaker_->leave(coverCmd->pawn);
-        } else if (parkour_->busy(coverCmd->pawn) || things_->registry().any_of<Perch>(coverCmd->pawn) ||
-                   combat_->rollLocked(coverCmd->pawn)) {
-            commandFailed(id, "that pawn is busy moving");
-        } else if (!coverTaker_->take(coverCmd->pawn, error)) {
-            commandFailed(id, error);
-        }
-    } else if (const auto* coverAim = std::get_if<CoverAimCommand>(&command)) {
-        if (!coverTaker_->aim(coverAim->pawn, coverAim->aiming, error)) {
-            commandFailed(id, error);
         }
     } else if (const auto* busyClimb = std::get_if<ClimbCommand>(&command); busyClimb != nullptr && parkour_->busy(busyClimb->pawn)) {
         commandFailed(id, "that colonist is climbing already");
