@@ -1,0 +1,98 @@
+﻿Running smoke test 'finishers' at 1920x1080...
+
+Smoke test 'finishers': FAIL  (100 s, NVIDIA GeForce RTX 5080, 888x500)
+setup                        53.5 fps  game   5.6 ms  render   8.3 ms  gpu   6.5 ms  screenshot ok
+finisher_spear               91.5 fps  game   5.7 ms  render  10.5 ms  gpu   8.9 ms  screenshot ok
+finisher_club                86.9 fps  game   5.5 ms  render  11.1 ms  gpu   9.5 ms  screenshot ok
+finisher_gladius             91.4 fps  game   5.4 ms  render  10.5 ms  gpu   8.9 ms  screenshot ok
+finisher_gladius_impale      97.5 fps  game   5.6 ms  render   9.9 ms  gpu   8.2 ms  screenshot ok
+finisher_longsword           89.6 fps  game   5.7 ms  render  10.8 ms  gpu   9.2 ms  screenshot ok
+finisher_knife               95.1 fps  game   5.6 ms  render  10.1 ms  gpu   8.4 ms  screenshot ok
+tab_run                     100.5 fps  game   5.9 ms  render   9.8 ms  gpu   8.2 ms  screenshot ok
+aim3p                        95.6 fps  game   5.0 ms  render  10.0 ms  gpu   8.4 ms  screenshot ok
+swap_prone                  111.5 fps  game   5.5 ms  render   8.6 ms  gpu   7.0 ms  screenshot ok
+swap_crouch                 110.6 fps  game   5.8 ms  render   8.7 ms  gpu   7.1 ms  screenshot ok
+note: finisher_spear: 0 finisher frames, got to T 1.00, tip 0 cm from its goal at the strike, kneel no, worst grip gap 
+12 cm, 0 float fixes, 1 hits
+note: finisher_spear: at the blow: its pelvis off its spot 38 cm along its facing, -14 cm across, -37 cm toward me; 
+its sim facing X=-0.749 Y=-0.663, the way to me X=0.999 Y=-0.039 (steered back 237 frames); sim apart 1.10 m; drawn: 
+my pelvis 2 cm from my sim spot, its pelvis 41 cm and its head 68 cm from its sim spot, pelvis to pelvis 150 cm; 
+weapon box 0 cm from its pelvis, lowest at -9 cm, reaching 154 cm out from my pelvis
+note: finisher_spear: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 3, pinned 1, aim 0.00, hand free 0.34, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 
+inhand 1.00 places 1 force 0.00 finisher 3, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm 
+to stay in reach, 1 attack orders
+note: finisher_spear: whole-body clip finisher
+note: finisher_club: 0 finisher frames, got to T 1.00, tip 0 cm from its goal at the strike, kneel no, worst grip gap 
+37 cm, 0 float fixes, 1 hits
+note: finisher_club: at the blow: its pelvis off its spot -9 cm along its facing, -1 cm across, -1 cm toward me; its 
+sim facing X=-0.894 Y=-0.448, the way to me X=0.441 Y=-0.898 (steered back 134 frames); sim apart 0.90 m; drawn: my 
+pelvis 2 cm from my sim spot, its pelvis 9 cm and its head 35 cm from its sim spot, pelvis to pelvis 95 cm; weapon box 
+10 cm from its pelvis, lowest at 10 cm, reaching 110 cm out from my pelvis
+note: finisher_club: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 1, pinned 1, aim 0.00, hand free 0.35, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 
+inhand 1.00 places 1 force 0.00 finisher 1, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm 
+to stay in reach, 1 attack orders
+note: finisher_club: whole-body clip finisher
+note: finisher_gladius: 0 finisher frames, got to T 1.00, tip 0 cm from its goal at the strike, kneel no, worst grip 
+gap 19 cm, 0 float fixes, 1 hits
+note: finisher_gladius: at the blow: its pelvis off its spot 6 cm along its facing, -15 cm across, -9 cm toward me; 
+its sim facing X=-0.421 Y=0.907, the way to me X=-0.990 Y=0.142 (steered back 150 frames); sim apart 0.94 m; drawn: my 
+pelvis 2 cm from my sim spot, its pelvis 16 cm and its head 63 cm from its sim spot, pelvis to pelvis 106 cm; weapon 
+box 8 cm from its pelvis, lowest at 5 cm, reaching 110 cm out from my pelvis
+note: finisher_gladius: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 4, pinned 1, aim 0.00, hand free 0.34, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 
+inhand 1.00 places 1 force 0.00 finisher 4, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm 
+to stay in reach, 1 attack orders
+note: finisher_gladius: whole-body clip finisher
+note: finisher_gladius_impale: 102 finisher frames, got to T 1.00, tip 26 cm from its goal at the strike, kneel no, 
+worst grip gap 34 cm, 0 float fixes, 1 hits
+note: finisher_gladius_impale: at the blow: its pelvis off its spot -21 cm along its facing, -10 cm across, -8 cm 
+toward me; its sim facing X=-1.000 Y=0.000, the way to me X=-0.743 Y=0.670 (steered back 255 frames); sim apart 0.58 
+m; drawn: my pelvis 2 cm from my sim spot, its pelvis 23 cm and its head 59 cm from its sim spot, pelvis to pelvis 72 
+cm; weapon box 18 cm from its pelvis, lowest at -20 cm, reaching 59 cm out from my pelvis
+note: finisher_gladius_impale: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 
+0.00 finisher 5, pinned 1, aim 0.00, hand free 0.00, finisher blend 0.37], at the strike [show 1 hands 1 standing 1 
+hold 1 inhand 1.00 places 1 force 0.00 finisher 5, pinned 1, aim 0.00, hand free 0.00, finisher blend 1.00], pulled 
+back 37 cm to stay in reach, 1 attack orders
+note: finisher_gladius_impale: impale, 1 impales, the point 26 cm from the chest's centre at its closest
+note: finisher_longsword: 0 finisher frames, got to T 1.00, tip 34 cm from its goal at the strike, kneel no, worst 
+grip gap 19 cm, 0 float fixes, 1 hits
+note: finisher_longsword: at the blow: its pelvis off its spot 0 cm along its facing, -23 cm across, -5 cm toward me; 
+its sim facing X=-0.986 Y=0.165, the way to me X=-0.997 Y=-0.079 (steered back 230 frames); sim apart 0.85 m; drawn: 
+my pelvis 2 cm from my sim spot, its pelvis 23 cm and its head 75 cm from its sim spot, pelvis to pelvis 96 cm; weapon 
+box 5 cm from its pelvis, lowest at -2 cm, reaching 97 cm out from my pelvis
+note: finisher_longsword: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 6, pinned 1, aim 0.00, hand free 0.34, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 
+inhand 1.00 places 1 force 0.00 finisher 6, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm 
+to stay in reach, 1 attack orders
+note: finisher_longsword: whole-body clip finisher
+note: finisher_knife: 0 finisher frames, got to T 1.00, tip 34 cm from its goal at the strike, kneel no, worst grip 
+gap 16 cm, 0 float fixes, 1 hits
+note: finisher_knife: at the blow: its pelvis off its spot 89 cm along its facing, -10 cm across, -65 cm toward me; 
+its sim facing X=-0.746 Y=-0.665, the way to me X=0.990 Y=-0.139 (steered back 246 frames); sim apart 0.84 m; drawn: 
+my pelvis 2 cm from my sim spot, its pelvis 89 cm and its head 121 cm from its sim spot, pelvis to pelvis 164 cm; 
+weapon box 95 cm from its pelvis, lowest at -35 cm, reaching 79 cm out from my pelvis
+note: finisher_knife: weapon hold at the start [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 2, pinned 1, aim 0.00, hand free 0.32, finisher blend 0.00], at the strike [show 1 hands 1 standing 1 hold 1 
+inhand 1.00 places 1 force 0.00 finisher 2, pinned 1, aim 0.00, hand free 1.00, finisher blend 0.00], pulled back 0 cm 
+to stay in reach, 1 attack orders
+note: finisher_knife: whole-body clip finisher
+note: tab_run: 6.0 m/s before the first Tab, 3 Tabs, 3 different lock-on targets in turn, slowest 4.5 m/s after a Tab, 
+keyboard focus stayed on the game
+note: aim3p frame 1: rifle 0.6 degrees off (forward V(X=-0.99, Y=0.05, Z=-0.10), to the aim V(X=-1.00, Y=0.05, 
+Z=-0.09), aim point 13 m away), aim blend 1.00, hold [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 0, pinned 1, aim 1.00, hand free 0.00, finisher blend 0.00]
+note: aim3p frame 61: rifle 0.6 degrees off (forward V(X=-0.99, Y=0.04, Z=-0.10), to the aim V(X=-1.00, Y=0.04, 
+Z=-0.09), aim point 13 m away), aim blend 1.00, hold [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 0, pinned 1, aim 1.00, hand free 0.00, finisher blend 0.00]
+note: aim3p frame 121: rifle 0.6 degrees off (forward V(X=-0.99, Y=0.04, Z=-0.10), to the aim V(X=-1.00, Y=0.04, 
+Z=-0.09), aim point 13 m away), aim blend 1.00, hold [show 1 hands 1 standing 1 hold 1 inhand 1.00 places 1 force 0.00 
+finisher 0, pinned 1, aim 1.00, hand free 0.00, finisher blend 0.00]
+note: aim3p: 144 frames, rifle at most 0.6 degrees off the crosshair, body at most 0.0 degrees off the camera
+note: swap_prone: 7 keys sent, weapon in hands yes, worst grip gap 5 cm once down, float fixes 0 once down (0 over the 
+whole sequence)
+note: swap_crouch: 7 keys sent, weapon in hands yes, worst grip gap 5 cm once down, float fixes 0 once down (0 over 
+the whole sequence)
+ERROR: finisher_gladius_impale: the blade never went into the chest (closest 26 cm)
+Screenshots: C:\Dev\Rim3D-climb\game\Saved\Smoke\finishers
