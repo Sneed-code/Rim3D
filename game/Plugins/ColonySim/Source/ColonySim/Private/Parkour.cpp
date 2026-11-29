@@ -1163,11 +1163,6 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
         reg.remove<Traverse>(pawn);
         reg.emplace_or_replace<Hang>(pawn, Hang{ended.topZ, ended.fx, ended.fy, ended.freeHang, 0.0f, now});
         return;
-    } else if ((ended.kind == TraverseKind::Slide || ended.kind == TraverseKind::Skid) && ended.bumped) {
-        finish(pawn, ended);
-        Traverse copy = ended;
-        startLand(pawn, copy, now);  // a stumble where it stopped short (replaces the slide)
-        return;
     } else {
         finish(pawn, ended);
     }

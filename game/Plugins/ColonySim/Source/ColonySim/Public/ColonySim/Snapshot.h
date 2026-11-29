@@ -73,7 +73,7 @@ struct TraverseView {
     float pullZ = 0.0f;
     // More moves (parkour.md "More moves"). WallRun: the face on the runner's right (1) or left (-1), (fx, fy) the way
     // along it, `edge` how far along before the kick, `topZ` the highest the feet get. Climb: `runUp` ran straight up
-    // the face. Slide and Skid: `bumped` stopped short at something solid (a stumble follows). HangDown, HangUp,
+    // the face. Slide and Skid: `bumped` stopped short at something solid (it stumbles there, as part of the slide). HangDown, HangUp,
     // DownFace: (fx, fy) the way to the face, `freeHang` with nothing under the edge for the feet.
     int side = 0;
     bool runUp = false;

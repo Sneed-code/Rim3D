@@ -395,9 +395,21 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		const FVector2D Way(Now.traverse.x1 - Now.traverse.x0, Now.traverse.y1 - Now.traverse.y0);
 		if (Now.traverse.kind != colony::TraverseKind::Drop && Way.SizeSquared() > 0.0025)
 		{
-			const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X));
+			// Lowering over an edge onto a braced face, or climbing down a wall: facing the face, backing out over it
+			// (parkour.md "More moves"); the way the move goes is out, away from it.
+			const bool bBacksOut = (Now.traverse.kind == colony::TraverseKind::HangDown && !Now.traverse.freeHang) ||
+				Now.traverse.kind == colony::TraverseKind::DownFace;
+			const bool bFace = bBacksOut && FMath::Abs(Now.traverse.fx) + FMath::Abs(Now.traverse.fy) > 0.1f;
+			const float Wanted = FMath::RadiansToDegrees(bFace ? FMath::Atan2(Now.traverse.fy, Now.traverse.fx) : FMath::Atan2(Way.Y, Way.X));
 			Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * 3.0f * TurnDt * FMath::Max(Speed, 1));
 		}
+		bHoldFacing = true;
+	}
+	else if (Now.hang.on && !bRagdoll && FMath::Abs(Now.hang.fx) + FMath::Abs(Now.hang.fy) > 0.1f)
+	{
+		// Hanging from an edge: facing the face it hangs on (parkour.md "More moves").
+		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Now.hang.fy, Now.hang.fx));
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * 3.0f * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
 	else if (Now.wallClimb && !bRagdoll && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)

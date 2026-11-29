@@ -714,6 +714,7 @@ private:
 public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
+	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
 private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);

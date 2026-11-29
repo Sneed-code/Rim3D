@@ -204,6 +204,11 @@ bool ParkourSystem::startSlide(Entity pawn, const Position& pos, float ux, float
     t.loopSteps = fullSteps;
     const float share = t.bumped ? 1.0f - std::sqrt(std::max(0.0f, 1.0f - free / full)) : 1.0f;
     t.steps = std::max(2, static_cast<int>(std::lround(static_cast<float>(fullSteps) * share)));
+    if (t.bumped) {
+        // Stopped short, it stumbles there (a crouched landing's time) as part of the slide itself: its own clip gets up,
+        // where a separate landing's clip popped the body back by the slide's whole travel (PC smoke round 4: 4.8 m).
+        t.steps += pkmSteps(rules_.crouchLandSeconds);
+    }
     t.landing = t.bumped ? LandingKind::Crouch : LandingKind::Light;
     t.started = now;
     t.zNow = t.z0;

@@ -30,6 +30,10 @@ namespace
 	{
 		colony::Entity Me = colony::kNoEntity;
 		FVector LastPelvis = FVector::ZeroVector;
+		FVector LastActor = FVector::ZeroVector;
+		FVector LastTraverseOffset = FVector::ZeroVector;
+		FVector LastLoopOffset = FVector::ZeroVector;
+		float HangBegan = -1.0f;
 		bool bHavePelvis = false;
 		double MaxPelvisStep = 0.0;
 		FString MaxStepWhat;
@@ -59,6 +63,7 @@ namespace
 			LoopsSeen.Reset();
 			SlideCommandId = 0;
 			SlideRefusal.Reset();
+			HangBegan = -1.0f;
 		}
 	};
 
@@ -130,12 +135,23 @@ void USmokeTestSubsystem::BuildMovesPhases()
 			if (Step > State->MaxPelvisStep)
 			{
 				State->MaxPelvisStep = Step;
-				State->MaxStepWhat = FString::Printf(TEXT("%.2f s in: traverse %d, hang %d, cover %d (peek %d), loop '%s'"), State->Age,
-					static_cast<int32>(V->traverse.kind), V->hang.on ? 1 : 0, V->cover.on ? 1 : 0, static_cast<int32>(V->cover.peek), *Loop);
+				State->MaxStepWhat = FString::Printf(TEXT("%.2f s in: traverse %d, hang %d, cover %d (peek %d), loop '%s'; actor moved %s; ")
+					TEXT("traverse offset %s (was %s), loop offset %s (was %s); sim z %.2f; hang began %.2f s"), State->Age,
+					static_cast<int32>(V->traverse.kind), V->hang.on ? 1 : 0, V->cover.on ? 1 : 0, static_cast<int32>(V->cover.peek), *Loop,
+					*(A->GetActorLocation() - State->LastActor).ToCompactString(), *A->GetTraverseOffset().ToCompactString(),
+					*State->LastTraverseOffset.ToCompactString(), *A->GetMoveLoopOffset().ToCompactString(), *State->LastLoopOffset.ToCompactString(),
+					V->z, State->HangBegan);
 			}
 		}
 		State->LastPelvis = Pelvis;
 		State->bHavePelvis = true;
+		State->LastActor = A->GetActorLocation();
+		State->LastTraverseOffset = A->GetTraverseOffset();
+		State->LastLoopOffset = A->GetMoveLoopOffset();
+		if (V->hang.on && State->HangBegan < 0.0f)
+		{
+			State->HangBegan = State->Age;
+		}
 	};
 
 	const auto Report = [=, this](const TCHAR* Name)
@@ -270,6 +286,11 @@ void USmokeTestSubsystem::BuildMovesPhases()
 		{
 			State->SlideFrom = V->traverse.x0;
 			State->SlideTo = V->traverse.x1;
+			// Keys let go once it slides: still holding sprint into the wall rightly climbs it afterwards.
+			if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
+			{
+				Body->ClearScriptedInput();
+			}
 		}
 		if (State->Stage == 0 && V && V->x > State->WallX - 3.6)
 		{
