@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UPointLightComponent;
 class UPostProcessComponent;
 class UProceduralMeshComponent;
+class UStaticMeshComponent;
 class USceneComponent;
 class USimPawnSubsystem;
 class UTexture2D;
@@ -46,6 +47,20 @@ public:
 	FTransform GetCameraTransform() const;
 	float GetFieldOfView() const;
 
+	/** The player turns her round by dragging (degrees, added up) and moves the camera in to her with the wheel (steps:
+	 *  up is in). Both ease to where they are asked. */
+	void AddSpin(float Degrees);
+	void AddZoom(float Steps);
+	float GetZoom() const { return ZoomShown; }
+	float GetSpin() const { return SpinShown; }
+
+	/** Whether the ship's observation lounge (the Codex model TitleShipInterior) stands, and how many pieces of wreckage
+	 *  float outside (smoke test `newgame`). Without the lounge the old built cabin stands instead. */
+	bool HasInterior() const { return Interior.Get() != nullptr; }
+	int32 GetWreckCount() const { return Wrecks.Num(); }
+	/** The relaxed standing idle she plays (its name), empty before it starts. */
+	const FString& GetIdleName() const { return IdleName; }
+
 	/** The character on show (null until the pawn assets have loaded). */
 	ASimPawnActor* GetDisplayPawn() const { return DisplayPawn; }
 	/** Whether she has her MakeHuman body, and her clothes on (smoke test `newgame`). */
@@ -66,6 +81,10 @@ public:
 
 private:
 	void BuildCabin(UMaterialInterface* Pbr, UMaterialInterface* Plain);
+	/** The Codex lounge and its lamps (false when the model is not imported yet). */
+	bool BuildInterior();
+	void BuildWreckage();
+	void PlayIdle();
 	void BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain, UMaterialInterface* Ghost);
 	void BuildGalaxy(UMaterialInterface* Pbr, UMaterialInterface* Plain);
 	void BuildLights();
@@ -83,6 +102,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Cabin;
 	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Interior;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Wrecks;
+	UPROPERTY()
 	TObjectPtr<USceneComponent> PlanetAxis;
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Planet;
@@ -94,6 +117,8 @@ private:
 	TObjectPtr<UProceduralMeshComponent> SkyView;
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Sun;
+	UPROPERTY()
+	TObjectPtr<UDirectionalLightComponent> PlanetSun;
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY()
@@ -116,6 +141,14 @@ private:
 	bool bSkyView = false;
 	bool bPawnFirstFrame = true;
 	float Age = 0.0f;
+	/** Each wreck's slow tumble (degrees per second) and drift (cm per second). */
+	TArray<FRotator> WreckTumble;
+	TArray<FVector> WreckDrift;
+	float SpinAsked = 0.0f;
+	float SpinShown = 0.0f;
+	float ZoomAsked = 0.0f;
+	float ZoomShown = 0.0f;
+	FString IdleName;
 };
 
 /** Remembering the player's character for the title screen (a small text file in game/Saved/TitleArt). */

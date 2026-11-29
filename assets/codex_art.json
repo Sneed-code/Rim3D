@@ -1999,6 +1999,26 @@
     0.274
    ]
   },
+  "TitleShipInterior": {
+   "kind": "building",
+   "keepOrigin": true,
+   "title": true
+  },
+  "TitleWreckHull": {
+   "kind": "building",
+   "keepOrigin": true,
+   "title": true
+  },
+  "TitleWreckEngine": {
+   "kind": "building",
+   "keepOrigin": true,
+   "title": true
+  },
+  "TitleWreckDebris": {
+   "kind": "building",
+   "keepOrigin": true,
+   "title": true
+  },
   "Arrow_Short": {
    "kind": "gun",
    "def": "Arrow_Short"
@@ -4644,6 +4664,50 @@
     "fbx": "assets/raw/codex/Apparel_FlakHelmet/Apparel_FlakHelmet_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Apparel_FlakHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model): title screen",
+   "art": {
+    "name": "TitleShipInterior",
+    "fbx": "assets/raw/codex/TitleShipInterior/TitleShipInterior_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TitleShipInterior",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model): title screen",
+   "art": {
+    "name": "TitleWreckHull",
+    "fbx": "assets/raw/codex/TitleWreckHull/TitleWreckHull_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TitleWreckHull",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model): title screen",
+   "art": {
+    "name": "TitleWreckEngine",
+    "fbx": "assets/raw/codex/TitleWreckEngine/TitleWreckEngine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TitleWreckEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model): title screen",
+   "art": {
+    "name": "TitleWreckDebris",
+    "fbx": "assets/raw/codex/TitleWreckDebris/TitleWreckDebris_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TitleWreckDebris",
     "normalOpenGL": true
    }
   },
