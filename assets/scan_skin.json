@@ -6,7 +6,7 @@
   ],
   "textureFolders": ["/MetaHumanCharacter/Optional/BodyTextures", "/Game/MetaHumans/Kellan/Face"],
   "listFolders": ["/MetaHumanCharacter", "/Game/MetaHumans"],
-  "faceSynth": ["Ada", "Grace", "Mateo", "Lorenzo"],
+  "faceSynth": ["Ada", "Grace", "Mateo", "Lorenzo", "Cameron", "Jorge", "Dominic", "Bruce", "Mikel", "Victor", "Walter", "Kelvin", "Trey"],
   "bases": {
     "CreatorFemale": {
       "body": {"color": "T_Skin_V1_Body_BC", "normal": "T_Chr0005_Body_N", "rough": "", "cavity": "T_Chr0005_Body_Ca@R"},
@@ -14,7 +14,7 @@
     },
     "CreatorMale": {
       "body": {"color": "T_Skin_V1_Body_BC", "normal": "T_Chr0005_Body_N", "rough": "", "cavity": "T_Chr0005_Body_Ca@R"},
-      "head": {"color": "synth:Mateo:albedo", "normal": "T_HeadLOD1_Normal", "rough": "T_HeadLOD3_Specular@G", "cavity": "T_Chr0005_Chest_Ca@R"}
+      "head": {"color": "synth:Bruce:albedo", "normal": "T_HeadLOD1_Normal", "rough": "T_HeadLOD3_Specular@G", "cavity": "T_Chr0005_Chest_Ca@R"}
     }
   },
   "headSlot": "head",

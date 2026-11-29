@@ -72,6 +72,13 @@ On the PC (2026-11-29, both creator bases, 4096 px, about 3 min a base): what th
   slivers over the torso's texels, over 12x the usual texels per area) are left out of the target.
 - Normals keep only the scan's detail: a second bake of the source's bare shape is taken off texel by texel, so
   where the MetaHuman's shape doesn't lie exactly on the base (the neck where the face was scaled) no tilt shows.
+- Male head colour: 13 synth presets recoloured to CreatorMale's tone and scored (green in the darkest quarter,
+  sharpness): Mateo, Cameron, Jorge, Dominic and Mikel carry dark stubble that turns olive-green when scaled 6-20x;
+  Bruce (light, k about 2.4, clean, sharp) is used.
+- MakeHuman painted the genitals about a quarter lighter and pinker than the thighs (a pale patch on deep skin, since
+  the material only moves the average): the base's own colours within 16-28 cm of the crotch (baked from a copy of
+  the base carrying the distance as a point colour) are brought to the body's tone (x0.92) over a 6 mm scale. Skin
+  the scan misses below the neck is matched to the scanned skin nearest it on the texture, not only to the average.
 - Settle: 93% of body points and 85-90% of face points find the skin; coverage 62-63% of the texture (the rest is
   background, eyes' sockets, inner mouth, genitals, which keep the base's own maps).
 

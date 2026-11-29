@@ -981,6 +981,41 @@ def fill_missed(img, valid, size):
     return out
 
 
+def even_groin(own, groin, skin, size):
+    """The base's own colours near the crotch brought to its body skin's tone (a little darker, as real skin is there):
+    the broad tone only (over about 6 mm at 4K), so folds and small marks stay. MakeHuman painted the genitals much
+    lighter and pinker than the skin, which on deep skin read as a pale patch."""
+    if not skin.any() or groin.max() < 0.5:
+        return own
+    ref = own[skin].mean(0) * 0.92
+    g = groin[..., None]
+    w = (groin > 0.01)[..., None].astype(np.float32)
+    r = 24 * size / 4096
+    local = blur(own * w, r) / np.maximum(blur(w, r), 1e-4)
+    ratio = np.clip(ref / np.maximum(local, 1e-4), 0.5, 1.5)
+    log(f"groin evened to the body's tone: {float((groin > 0.5).mean()) * 100:.2f}% of the texture, "
+        f"median x{np.median(ratio[groin > 0.5], axis=0).round(3).tolist()}")
+    return own * (1 + (ratio - 1) * g)
+
+
+def match_uncovered(own, scan, covered, below, size):
+    """Where the scan doesn't reach, the base's own map stays; its skin there (genitals, the hidden parts of the neck
+    and feet) is brought to the tone of the scanned skin nearest it on the texture, not just to the average, since
+    MakeHuman painted some of it lighter (CreatorMale's genitals a quarter lighter than his thighs). Only the
+    texels below the neck change: the inner mouth and eyes' sockets keep their own colours."""
+    near = fill_missed(np.where(covered[..., None], scan, 0.0), covered.copy(), size)
+    w = ((~covered) & below)[..., None].astype(np.float32)     # the base's own skin there, not the background
+    r = 48 * size / 4096
+    own_local = blur(own * w, r) / np.maximum(blur(w, r), 1e-4)
+    ratio = np.clip(near / np.maximum(own_local, 1e-4), 0.7, 1.4)
+    skin = blur(((~covered) & below)[..., None].astype(np.float32), 2) * w
+    moved = (~covered) & (skin[..., 0] > 0.5)
+    if moved.any():
+        log(f"uncovered skin matched to the scanned skin near it: {moved.mean() * 100:.1f}% of the texture, "
+            f"median change x{np.median(ratio[moved], axis=0).round(3).tolist()}")
+    return own * (1 - skin) + own * ratio * skin
+
+
 def srgb_to_linear(c):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
@@ -1046,6 +1081,31 @@ def bake_mode(base, work):
                              "part", size, info, "Non-Color")[..., 0]
     maps["fade"] = bake_pass(target, source, [bake_material("FadeB", None, "black"), bake_material("FadeH", None, "fade")],
                              "fade", size, info, "Non-Color")[..., 0]
+    # Which of the base's own texels are below the neck (baked from a copy of the base carrying it as a point colour):
+    # only there is the skin the scan missed brought to its neighbours' tone (not the inner mouth or eyes' sockets).
+    twin = target.copy()
+    twin.data = target.data.copy()
+    twin.name = "BelowNeck"
+    bpy.context.scene.collection.objects.link(twin)
+    twin.data.materials.clear()
+    twin.data.materials.append(bpy.data.materials.new("BelowNeckSrc"))
+    neck = float(info["joints"]["neck_01"] @ up) if "neck_01" in info["joints"] else lips_low - 0.12 * unit
+    below = (np.array([v.co for v in twin.data.vertices]) @ up < neck).astype(np.float32)
+    battr = twin.data.color_attributes.new("Fade", "FLOAT_COLOR", "POINT")
+    battr.data.foreach_set("color", np.repeat(below[:, None], 4, axis=1).reshape(-1))
+    maps["below"] = bake_pass(target, twin, [bake_material("BelowNeckMat", None, "fade")], "below", size, info, "Non-Color")[..., 0]
+    # ... and how near each is to the crotch (full within 16 cm, none past 28 cm): MakeHuman painted the genitals much
+    # lighter and pinker than the skin round them, which shows on deep skin (the material only moves the average).
+    j = info["joints"]
+    crotch = (j["thigh_l"] + j["thigh_r"]) / 2 - up * 0.10 * unit + fr[:, 1] * 0.06 * unit
+    dist = np.linalg.norm(np.array([v.co for v in twin.data.vertices]) - crotch, axis=1)
+    groin = np.clip((0.28 * unit - dist) / (0.12 * unit), 0, 1).astype(np.float32)
+    groin = groin * groin * (3 - 2 * groin)
+    battr.data.foreach_set("color", np.repeat(groin[:, None], 4, axis=1).reshape(-1))
+    twin.data.update()
+    maps["groin"] = bake_pass(target, twin, [bake_material("GroinMat", None, "fade")], "groin", size, info, "Non-Color")[..., 0]
+    save_png(np.stack([maps["groin"], maps["below"], maps["fade"]], axis=-1), os.path.join(work, f"{base}_regions.png"), False)
+    bpy.data.objects.remove(twin, do_unlink=True)
     for kind, space in (("color", "sRGB"), ("normal", "Non-Color"), ("rough", "Non-Color"), ("cavity", "Non-Color")):
         b, h = texture_path(cfg["body"].get(kind)), texture_path(cfg["head"].get(kind))
         missing = [p for p in (b, h) if p and not os.path.exists(p)]
@@ -1085,6 +1145,7 @@ def bake_mode(base, work):
         if own_colour is not None:
             own = srgb_to_linear(own_colour)
             head = covered & (maps["fade"] > 0.9)
+            own = even_groin(own, maps["groin"], covered & (part <= 0.5) & (maps["groin"] < 0.01) & (maps["below"] > 0.5), size)
             body_cov = covered & (part <= 0.5)
             # The local average over covered texels only (the uncovered ones are black and would ring the islands).
             # Each MetaHuman part on its own: the face and body maps differ in tone, and an average across where they meet
@@ -1125,6 +1186,7 @@ def bake_mode(base, work):
                 if CONFIG.get("colour") == "detail":
                     scan = own * detail
             scan = fill_missed(scan, hit, size)
+            own = match_uncovered(own, scan, covered, maps["below"] > 0.5, size)
             scan = scan * cover + own * (1 - cover)
         save_png(linear_to_srgb(scan), os.path.join(folder, "skin_scan.png"), True)
     if "normal" in maps:
