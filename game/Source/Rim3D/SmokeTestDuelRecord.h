@@ -73,6 +73,7 @@ private:
 	float DownUntil = -1.0f;
 	float WearUntil = -1.0f;
 	float LastBlowAt = -1.0f;
+	int32 LegBlows = 0;
 	FString Label;
 	TArray<FString> Lines;
 	int32 DamageSeen = 0;

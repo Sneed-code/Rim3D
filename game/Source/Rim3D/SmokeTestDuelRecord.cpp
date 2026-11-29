@@ -330,13 +330,13 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 	{
 		if (DownUntil >= Clock && !FoeView->downed)
 		{
-			const std::vector<std::string> Labels = Sim.health().partLabels(FoeView->def);
-			const auto Head = std::find(Labels.begin(), Labels.end(), std::string("head"));
+			// The legs, one then the other (blows to the head left it so weak that the hack after killed it outright, and the
+			// impale never came): down from pain, the torso whole.
 			colony::DamagePawnCommand Blow;
 			Blow.pawn = Foe;
 			Blow.damageType = "Blunt";
-			Blow.amount = 5.0f;
-			Blow.part = Head != Labels.end() ? static_cast<int>(Head - Labels.begin()) : -1;
+			Blow.amount = 6.0f;
+			Blow.part = Sim.combat().hitboxPart(Foe, (++LegBlows % 2) != 0 ? "left leg" : "right leg");
 			Bridge.Submit(Blow);
 			LastBlowAt = Clock;
 		}

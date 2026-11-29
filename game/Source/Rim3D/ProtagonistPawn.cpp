@@ -127,7 +127,7 @@ namespace
 	constexpr float ProtagonistMeleeLockPitchSeconds = 0.35f;
 	constexpr float ProtagonistMeleeFeelShare = 0.3f;
 	constexpr float ProtagonistMeleeBlurMax = 0.12f;
-	constexpr float ProtagonistMeleeLockShoulder = 45.0f;
+	constexpr float ProtagonistMeleeLockShoulder = 65.0f;
 	constexpr float ProtagonistMeleeLockShoulderEase = 3.0f;
 
 	float ProtagonistSmooth(float Value)
