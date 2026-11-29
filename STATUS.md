@@ -2,6 +2,15 @@
 
 Updated 2026-11-29.
 
+Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
+ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
+title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
+smaller viewport; through it the planet, now made from **NASA satellite pictures mirrored into a new world**
+(`tools/title_planet.py`, art step `title-planet`, 16K surface, real clouds, relief, city lights) and **floating wreckage
+of a broken ship** (Codex `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebris`). Her **relaxed idle**, **drag to
+turn her, wheel to zoom**. No subtitle, build note, orbit line or grey notes. Sound: a quiet **ship interior hum** and
+very soft space music on the title instead of the jungle; **Insect sounds** setting (`Sound.Insects`: beds with
+cicadas and crickets swap to wind in the leaves).
 Walk, run and sprint (sneed, 2026-11-29; sim, data and Unreal; `docs/design/gait.md`): **the ` key switches walking
 (40% of the old pace) and running (140%)**, **Left Shift switches sprinting (210%)**, each with its own leg animations
 (motion matching only searches that gait's walk, run or sprint clips). **Sprinting drains 10 stamina a second**, and after
