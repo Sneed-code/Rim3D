@@ -687,6 +687,12 @@
   "Mech_Centipede": {
    "kind": "creature"
   },
+  "Mech_Centroid": {
+   "kind": "creature"
+  },
+  "Mech_Militor": {
+   "kind": "creature"
+  },
   "ButcherTable": {
    "kind": "building",
    "def": "ButcherTable",

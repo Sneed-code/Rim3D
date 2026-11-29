@@ -115,3 +115,30 @@ Without these steps the defs' box parts are drawn, as before (the `buildings` sm
   them as separate objects (`Head`, `Gun`, `Barrel`, pivots in each README) for a later turret-drawing task.
 - The rocket launcher's rockets don't leave the tubes as it fires; the launcher's trigger doesn't move.
 - The molotov in flight is still the projectile shape; its glass is opaque.
+
+### Centroid and trooper (2026-11-29): procedural war machines
+
+sneed asked for the centipede, which the game now calls the **Centroid** (`Mech_Centipede`, label "centroid"), from his
+ChatGPT picture (`tools/codex_assets/Mech_Centroid_reference.png`, copied into the job folder as `reference.png`;
+`run_codex_assets.sh` does that for any `<Name>_reference.png`), and an original militor-like machine, the **remnant
+trooper** (`Mech_Militor`, RimWorld militor numbers, its `Gun_MiniShotgun`). Both on Codex 6.2 Sol high
+(`tools/codex_assets/Mech_Centroid.md`, `Mech_Militor.md`). The written brief sets the size and every moving part;
+the picture only sets the look (a picture can't give sizes, pivots or what moves).
+
+- **Model**: rigid plates on bones, one skinned mesh, each plate 100% on one bone (only bellows blend). Centroid: 5.2 m
+  long, shells 1.35 m high, turret top 1.75 m; a chain `Seg01`..`Seg08` (each bone's head at the joint with the segment
+  in front), a pair of legs per segment, `TurretYaw` (360 degrees), `GunPitch` (-10 to +30), `Barrels` (spin),
+  `Muzzle`. Shells overlap 12 to 15 cm so a joint bends 18 degrees sideways and 10 up or down with no gap. Trooper:
+  1.2 m biped, `Torso` waist swivel (120 each way), `Gun` (-15 to +40), `Muzzle`. Both still bake clips (`Idle`,
+  `Walk`, `Run`, `Shoot`, `Attack`, `Hit`, `Death`) like batch 5.
+- **Procedural rig** (`MachineRig.h`, `rig` on the model's entry in `assets/animal_art.json` imports): the hidden
+  skeletal body plays the clips; a `UPoseableMeshComponent` copy is drawn, posed each frame from the clip and then
+  - the segments laid along the trail the front segment's joint left on the ground (follow the leader, each joint
+    clamped to `bendYaw`/`bendPitch`), at the ground height where the front passed, so the body snakes round corners
+    and ripples over bumps, with the clip's own rise and fall (the caterpillar wave) on top;
+  - `yaw` turned toward the fight target at `yawRate` (all the way round when `yawLimit` is 180, the short way),
+    `pitch` tilted to the target's chest within `pitchMin`/`pitchMax`, `spin` spun up on each shot and wound down;
+  - `"shootClip": false` keeps the Centroid crawling while it fires (no Shoot clip over the body).
+  Far machines (frozen pose) skip it. Smoke `animals` phase `remnants` fails if either has no working rig and notes
+  the trail, largest bend, turret and gun angles.
+- The Centroid now carries the minigun (RimWorld's centipede gunner) instead of the heavy charge blaster.

@@ -1,6 +1,14 @@
 [
  {
-  "defName": "Mech_Scyther", "naturalMitigation": {"blunt": 10, "sharp": 20, "elemental": 10, "fire": 1000, "toxic": -25, "electric": -50},
+  "defName": "Mech_Scyther",
+  "naturalMitigation": {
+   "blunt": 10,
+   "sharp": 20,
+   "elemental": 10,
+   "fire": 1000,
+   "toxic": -25,
+   "electric": -50
+  },
   "label": "remnant reaper",
   "source": "RimWorld wiki",
   "category": "Pawn",
@@ -94,7 +102,15 @@
   }
  },
  {
-  "defName": "Mech_Lancer", "naturalMitigation": {"blunt": 10, "sharp": 20, "elemental": 10, "fire": 1000, "toxic": -25, "electric": -50},
+  "defName": "Mech_Lancer",
+  "naturalMitigation": {
+   "blunt": 10,
+   "sharp": 20,
+   "elemental": 10,
+   "fire": 1000,
+   "toxic": -25,
+   "electric": -50
+  },
   "label": "remnant striker",
   "source": "RimWorld wiki",
   "category": "Pawn",
@@ -169,7 +185,15 @@
   }
  },
  {
-  "defName": "Mech_Pikeman", "naturalMitigation": {"blunt": 10, "sharp": 20, "elemental": 10, "fire": 1000, "toxic": -25, "electric": -50},
+  "defName": "Mech_Pikeman",
+  "naturalMitigation": {
+   "blunt": 10,
+   "sharp": 20,
+   "elemental": 10,
+   "fire": 1000,
+   "toxic": -25,
+   "electric": -50
+  },
   "label": "remnant ranger",
   "source": "RimWorld wiki",
   "category": "Pawn",
@@ -244,8 +268,16 @@
   }
  },
  {
-  "defName": "Mech_Centipede", "naturalMitigation": {"blunt": 11, "sharp": 36, "elemental": 10, "fire": 1000, "toxic": -25, "electric": -50},
-  "label": "remnant crawler",
+  "defName": "Mech_Centipede",
+  "naturalMitigation": {
+   "blunt": 11,
+   "sharp": 36,
+   "elemental": 10,
+   "fire": 1000,
+   "toxic": -25,
+   "electric": -50
+  },
+  "label": "centroid",
   "source": "RimWorld wiki",
   "category": "Pawn",
   "stats": {
@@ -264,7 +296,7 @@
    "baseBodySize": 3.0,
    "baseHealthScale": 4.32,
    "combatPower": 400,
-   "weapon": "Gun_HeavyChargeBlaster"
+   "weapon": "Gun_Minigun"
   },
   "tools": [
    {
@@ -289,6 +321,63 @@
    "race.combatPower",
    "race.weapon",
    "stats.mass"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Animal_Mech_Idle",
+    "hurt": "Animal_Mech_Hurt",
+    "death": "Animal_Mech_Death",
+    "burning": "Pawn_Burning"
+   }
+  }
+ },
+ {
+  "defName": "Mech_Militor",
+  "naturalMitigation": {
+   "blunt": 10,
+   "sharp": 20,
+   "elemental": 10,
+   "fire": 1000,
+   "toxic": -25,
+   "electric": -50
+  },
+  "label": "remnant trooper",
+  "source": "RimWorld wiki",
+  "category": "Pawn",
+  "description": "A small combat machine of the Remnant armed with a low-powered mini-shotgun.",
+  "stats": {
+   "moveSpeed": 0.126667,
+   "marketValue": 800,
+   "mass": 42.0,
+   "filthRate": 0,
+   "comfyTemperatureMin": -270,
+   "comfyTemperatureMax": 1000
+  },
+  "race": {
+   "intelligence": "Mechanoid",
+   "mechanical": true,
+   "body": "Human",
+   "hitboxes": "HumanHitboxes",
+   "baseBodySize": 0.7,
+   "baseHealthScale": 1.0,
+   "combatPower": 45,
+   "weapon": "Gun_MiniShotgun"
+  },
+  "tools": [
+   {
+    "label": "head",
+    "capacities": [
+     "Blunt"
+    ],
+    "power": 6,
+    "cooldownTime": 78,
+    "armorPenetration": 0.09
+   }
+  ],
+  "ours": [
+   "race.mechanical",
+   "naturalMitigation",
+   "race.weapon"
   ],
   "visual": {
    "sound": {

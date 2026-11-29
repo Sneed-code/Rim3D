@@ -1,0 +1,88 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UPoseableMeshComponent;
+class USkeletalMesh;
+class FJsonObject;
+
+/**
+ * A war machine's procedural rig (docs/design/codex-models.md "Centroid and trooper"), from `rig` on its entry in
+ * assets/animal_art.json `imports`. The model is rigid plates on bones (Codex Mech_Centroid, Mech_Militor); its clips
+ * still play underneath (leg ripple, idle, death), and on top of them the game:
+ * - lays the `segments` chain (front to back, each bone's head at the joint with the one in front) along the path the
+ *   front segment took, so the body snakes round corners and each segment rides the ground it is over, never bending
+ *   more than `bendYaw`/`bendPitch` degrees at a joint (the shells overlap that far);
+ * - turns `yaw` (a turret, a waist) toward the fight target, up to `yawLimit` degrees each way (180: all the way round),
+ *   at `yawRate` degrees a second, and tilts `pitch` (the gun) between `pitchMin` and `pitchMax`;
+ * - spins `spin` (minigun barrels) as it fires, winding down after.
+ */
+struct FSimMachineRig
+{
+	TArray<FName> Segments;
+	FName YawBone;
+	FName PitchBone;
+	FName SpinBone;
+	FName MuzzleBone;
+	float YawLimitDeg = 180.0f;
+	float YawRateDeg = 90.0f;
+	float PitchMinDeg = -10.0f;
+	float PitchMaxDeg = 30.0f;
+	float PitchRateDeg = 60.0f;
+	float BendYawDeg = 18.0f;
+	float BendPitchDeg = 10.0f;
+	/** False: no Shoot clip over the body when it fires (the Centroid keeps crawling; its barrels spin instead). */
+	bool bShootClip = true;
+
+	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone(); }
+	/** Reads a `rig` object; false (and an empty rig) when there is none. */
+	bool Read(const FJsonObject& Rig);
+};
+
+/** One machine's rig state: the trail its front segment left and where its turret and gun point now. */
+class FSimMachineRigState
+{
+public:
+	/** Finds the bones on the mesh; false (and a warning) when the rig names a bone the mesh lacks. */
+	bool Init(const FSimMachineRig& InRig, const USkeletalMesh& Mesh);
+
+	/**
+	 * Poses `Posed` (already holding the clip's pose) for this frame. `ActorLocation` is the sim's place for it (on the
+	 * ground under the body's middle), `AimAt` the point to aim at (null: turret back to the front), `bFired` true on the
+	 * frame a shot goes, `GameDelta` seconds of game time since the last frame (0 when paused).
+	 */
+	void Apply(UPoseableMeshComponent& Posed, const FVector& ActorLocation, bool bTeleported, const FVector* AimAt, bool bFired, bool bAlive, float GameDelta);
+
+	bool IsReady() const { return bReady; }
+	float GetTurretYawDeg() const { return TurretRelDeg; }
+	float GetGunPitchDeg() const { return PitchRelDeg; }
+	/** The largest bend between two neighbouring segments in the last pose, degrees. */
+	float GetMaxBendDeg() const { return MaxBendDeg; }
+	int32 GetTrailPoints() const { return Trail.Num(); }
+
+private:
+	/** The point `Back` cm behind the lead point along the trail (straight on past its end). */
+	FVector TrailPoint(const FVector& Lead, float Back) const;
+	void ResetTrail(const FVector& Lead, const FVector& BackDir, float Length);
+
+	FSimMachineRig Rig;
+	bool bReady = false;
+	/** Rest pose, component space, by bone index. */
+	TArray<FTransform> RestCS;
+	TArray<int32> SegmentBones;
+	/** Rest distance from each segment joint to the next, mesh cm (first entry 0). */
+	TArray<float> Spacing;
+	int32 YawIndex = INDEX_NONE;
+	int32 PitchIndex = INDEX_NONE;
+	int32 SpinIndex = INDEX_NONE;
+	int32 MuzzleIndex = INDEX_NONE;
+	/** Where the gun points at rest, component space (from the pitch bone to the muzzle). */
+	FVector GunForwardRest = FVector::ForwardVector;
+	/** World points the lead (front segment joint, on the ground) passed, oldest first. */
+	TArray<FVector> Trail;
+	float TurretRelDeg = 0.0f;
+	float PitchRelDeg = 0.0f;
+	float SpinDeg = 0.0f;
+	float SpinRateDeg = 0.0f;
+	float MaxBendDeg = 0.0f;
+};
