@@ -2,6 +2,18 @@
 
 Updated 2026-11-29.
 
+Scanned skin (sneed, 2026-11-28; art steps and editor tools, `docs/design/scanned-skin.md`): the MetaHuman Creator's
+free scanned skin baked onto the MakeHuman creator bases' own texture layout, so skin colour, pigment, wrinkles, blood
+and clothes keep working. New `ScanSkin` commandlet (`scan-skin-export`) writes the MetaHuman body and face and the
+textures; `tools/makehuman/scan_skin.py` (`scan-skin-bake`, Blender; installs OpenCV and the LBF landmark model the
+first time) lines them up by skeleton and 68 face landmarks, settles them onto the skin and bakes colour, normal,
+roughness and cavity (`skin_scan*.png`); MakeHumanArt uses them for the 4K skin. The body keeps MakeHuman's own colours
+(nipples, lips, nails where they were) with the scan's pores, freckles and blotches; the face's colour is the scan's
+(synth Ada for women, synth Bruce for men: darker stubbled presets turn green when lightened), toned to the body and
+faded into it down the neck; the groin is evened to the body's tone (MakeHuman paints it 25% paler). PC test in a test
+clone: both bodies baked at 4096 px (about 3 min each), landmarks 0.4 cm after fitting, MakeHumanArt clean, close-ups
+on branch `claude/shots-scanskin`.
+
 Parkour (sneed, 2026-11-28; sim, data, art step and Unreal; `docs/design/parkour.md`): **running at something low
 (tables, benches, sandbags, barricades) vaults it in stride**, AI walkers too; **running at a face as high as you or
 higher climbs it** (walls, doors, rock faces, roof edges, cliffs) up to **two storeys (6.6 m)**, never trees, never out
