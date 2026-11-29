@@ -713,7 +713,14 @@ private:
 	/** Where the loop is (s): the clip is set there every frame, so its hips and the travel taken out are the same frame's
 	 *  (played on by itself, the pose was a frame ahead and a loop's wrap popped the body by its whole cycle). */
 	float MoveLoopTime = 0.0f;
+	/** The loop's travel taken out in full (before its blend weight), and the last loop's while it blends out: a clip's
+	 *  hips can be a metre off its root (stepping to cover), so its offset fades with it, not in one frame. */
+	FVector MoveLoopFull = FVector::ZeroVector;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopFadeMontage;
+	FVector MoveLoopFadeFull = FVector::ZeroVector;
 	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
+	/** The last loop's travel, weighted as it blends out (nought once it has). */
+	FVector MoveLoopFadeOffsetNow();
 public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }

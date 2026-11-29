@@ -3929,16 +3929,24 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		if (Anim && MoveLoopMontage.IsValid())
 		{
 			Anim->Montage_Stop(0.25f, MoveLoopMontage.Get());
+			MoveLoopFadeMontage = MoveLoopMontage;
+			MoveLoopFadeFull = MoveLoopFull;
 		}
 		MoveLoopMontage.Reset();
 		MoveLoopClip = nullptr;
-		MoveLoopOffset = FVector::ZeroVector;
+		MoveLoopFull = FVector::ZeroVector;
+		MoveLoopOffset = MoveLoopFadeOffsetNow();
 		return;
 	}
 	const bool bHold = HoldShare >= 0.0f;
 	if (Want != MoveLoopClip || bHold != bMoveLoopHeld || !MoveLoopMontage.IsValid() || !Anim->Montage_IsPlaying(MoveLoopMontage.Get()))
 	{
 		const bool bFrom = MoveLoopMontage.IsValid();
+		if (bFrom)
+		{
+			MoveLoopFadeMontage = MoveLoopMontage;  // the last clip's travel fades out with it, under the new one's
+			MoveLoopFadeFull = MoveLoopFull;
+		}
 		MoveLoopClip = Want;
 		bMoveLoopHeld = bHold;
 		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Want, FAnimSlotGroup::DefaultSlotName, bFrom ? 0.2f : 0.25f, 0.25f, 1.0f, bHold ? 1 : 100000);
@@ -3947,7 +3955,8 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	}
 	if (!MoveLoopMontage.IsValid())
 	{
-		MoveLoopOffset = FVector::ZeroVector;
+		MoveLoopFull = FVector::ZeroVector;
+		MoveLoopOffset = MoveLoopFadeOffsetNow();
 		return;
 	}
 	const float Length = Want->GetPlayLength();
@@ -3986,7 +3995,8 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		// A clip that stays put (a dance, a talk, work, a cough) keeps its own sway and steps: only one that travels (a
 		// climb, a shimmy, a walk) has its travel taken out.
 		const bool bTravels = !bEveryday || SpeedCm > 0.0f;
-		MoveLoopOffset = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height * Shown->GetWeight() : FVector::ZeroVector;
+		MoveLoopFull = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height : FVector::ZeroVector;
+		MoveLoopOffset = MoveLoopFull * Shown->GetWeight() + MoveLoopFadeOffsetNow();
 		if (Now.hang.on && Bridge.GetSim())
 		{
 			// Hanging: the hands on the edge (the sim has the feet hangM under it), whatever height the clip hangs at. In
@@ -4002,8 +4012,21 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	}
 	else
 	{
-		MoveLoopOffset = FVector::ZeroVector;
+		MoveLoopFull = FVector::ZeroVector;
+		MoveLoopOffset = MoveLoopFadeOffsetNow();
 	}
+}
+
+FVector ASimPawnActor::MoveLoopFadeOffsetNow()
+{
+	const FAnimMontageInstance* Fading = MoveLoopFadeMontage.IsValid() && MoveLoopFadeMontage != MoveLoopMontage && !bRagdoll
+		? PawnMontageShown(GetAnim(), MoveLoopFadeMontage) : nullptr;
+	if (!Fading)
+	{
+		MoveLoopFadeMontage.Reset();
+		return FVector::ZeroVector;
+	}
+	return MoveLoopFadeFull * Fading->GetWeight();
 }
 
 UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const
