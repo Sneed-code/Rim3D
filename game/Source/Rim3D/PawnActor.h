@@ -697,6 +697,35 @@ private:
 	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
 	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
 	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
+	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
+	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
+	void UpdateMoreMoves(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Everyday motions (sneed 2026-11-29, docs/design/pawns.md "Everyday motions"): the looping clip for what the sim has
+	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
+	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
+	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> MoveLoopClip;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
+	FVector MoveLoopOffset = FVector::ZeroVector;
+	float MoveLoopRate = 1.0f;
+	/** Where the loop is (s): the clip is set there every frame, so its hips and the travel taken out are the same frame's
+	 *  (played on by itself, the pose was a frame ahead and a loop's wrap popped the body by its whole cycle). */
+	float MoveLoopTime = 0.0f;
+	/** The loop's travel taken out in full (before its blend weight), and the last loop's while it blends out: a clip's
+	 *  hips can be a metre off its root (stepping to cover), so its offset fades with it, not in one frame. */
+	FVector MoveLoopFull = FVector::ZeroVector;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopFadeMontage;
+	FVector MoveLoopFadeFull = FVector::ZeroVector;
+	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
+	/** The last loop's travel, weighted as it blends out (nought once it has). */
+	FVector MoveLoopFadeOffsetNow();
+public:
+	/** The looping move clip on screen, for smoke tests ("" if none). */
+	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
+	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
 	UPROPERTY()
@@ -705,6 +734,8 @@ private:
 	TObjectPtr<UAnimSequence> TraverseLoopClip;
 	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
 	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
+	TWeakObjectPtr<class UAnimMontage> MixamoFadeMontage;  // a finished Mixamo move's clip (a slide, a hang) while it fades out
+	FVector MixamoFadeOffset = FVector::ZeroVector;      // its travel taken out, in full, scaled by its weight as it fades
 	FVector TraverseOffset = FVector::ZeroVector;
 	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
 	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them

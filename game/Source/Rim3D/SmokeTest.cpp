@@ -274,6 +274,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildParkourPhases();
 	}
+	else if (TestName == TEXT("moves"))
+	{
+		BuildMovesPhases();
+	}
 	else if (TestName == TEXT("fire"))
 	{
 		BuildFirePhases();

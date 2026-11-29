@@ -975,7 +975,7 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	// A thing that appeared this step has no earlier position to blend from.
 	const colony::ThingView* Older = Previous.find(Thing);
 	// A parkour move or a perch on a top surface (docs/design/parkour.md) has heights of its own: drawn from the sim's.
-	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched; };
+	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on; };
 	if (Older && (Older->level != Newest->level || Older->climb > 0.0f || Newest->climb > 0.0f || Parkour(*Older) || Parkour(*Newest)))
 	{
 		// On stairs or a ladder, or just off them: between the two places drawn.
@@ -993,9 +993,10 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 
 FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 {
-	if ((View.traverse.kind != colony::TraverseKind::None || View.perched) && Sim)
+	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on) && Sim)
 	{
-		// Mid-vault, -climb, -fall or -roll, or standing on a wall's top or a roof: the sim's own height for the feet,
+		// Mid-vault, -climb, -fall or -roll, standing on a wall's top or a roof, or hanging from an edge (its feet hangM
+		// under it, though its level is the top's): the sim's own height for the feet,
 		// kept relative to its ground as a wall climb's is.
 		const float GroundSimM = Sim->map().heightAt(View.x, View.y, 0);
 		return SimToWorld(View.x, View.y, 0) + FVector(0.0, 0.0, (View.z - GroundSimM) * 100.0);

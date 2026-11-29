@@ -79,12 +79,53 @@ struct ParkourRules {
     // Heights of the drawn things a climber stands on (the same numbers as Unreal's TerrainDraw): a wall and a room's
     // roof are a level high (Map::kLevelHeightM), rock blocks rockTopM.
     float rockTopM = 4.0f;
+    // ---- More moves (sneed 2026-11-29, "ladders, wall runs, hangs, slides"; docs/design/parkour.md "More moves") ----
+    // Wall run: sprinting (wallRunMinSpeed metres per real second or more) glancing at a tall face, wallRunMinCos to
+    // wallRunMaxCos of the push along the face's way in (about 25 to 70 degrees off straight), runs along it rising
+    // wallRunRiseM and kicks off wallRunKickM out, wallRunSeconds in all, at most wallRunLengthM along it. Times and
+    // lengths fit Mixamo "Diagonal Wall Run".
+    float wallRunMinSpeed = 5.4f;
+    float wallRunMinCos = 0.42f;
+    float wallRunMaxCos = 0.9f;
+    float wallRunLengthM = 3.6f;
+    float wallRunRiseM = 1.2f;
+    float wallRunKickM = 0.9f;
+    float wallRunSeconds = 1.2f;
+    float wallRunStamina = 12.0f;
+    // Running up a wall: sprinting straight at a face no higher than runUpMaxM runs up it and pulls over in
+    // runUpSeconds instead of a catch and hand over hand (Mixamo "Wall Run", up a wall onto a platform).
+    float runUpMaxM = 3.4f;
+    float runUpSeconds = 1.5f;
+    // Slide: sprinting (slideMinSpeed or more) and crouching slides slideDistanceM along the way in slideSeconds,
+    // stopping short at anything solid (a wall, a trunk, a body) with a stumble instead of going through it.
+    float slideMinSpeed = 5.0f;
+    float slideDistanceM = 3.4f;
+    float slideSeconds = 1.1f;
+    float slideStamina = 6.0f;
+    // Skid: a pawn running at skidMinSpeed or more whose way turns back (the cosine between old and new way under
+    // skidCos) skids skidDistanceM on along the old way in skidSeconds before it turns (Mixamo "Change Direction").
+    float skidMinSpeed = 5.4f;
+    float skidCos = -0.5f;
+    float skidDistanceM = 1.3f;
+    float skidSeconds = 0.6f;
+    float skidRunSeconds = 0.4f;   // the sprint before it at least this long (a jitter back and forth never skids)
+    // Hanging from an edge: walking (under climbDownMaxSpeed) off an edge more than climbMinM high lowers the player
+    // into a hang (hangDownSeconds); from it, sideways shimmies at shimmySpeed, toward the face pulls up (hangUpSeconds),
+    // away climbs down the face at downClimbSpeed (or lets go where nothing is under the edge), jump lets go. Hanging
+    // costs hangStaminaPerSecond; out of it, the hands let go.
+    float climbDownMaxSpeed = 2.6f;
+    float hangDownSeconds = 1.1f;
+    float hangUpSeconds = 1.3f;
+    float shimmySpeed = 0.7f;
+    float downClimbSpeed = 0.9f;
+    float hangStaminaPerSecond = 3.0f;
 };
 
 COLONY_API ParkourRules parkourRulesFrom(const DefDatabase& defs);
 
 // What a traverse is.
-enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land };
+// WallRun, Slide, Skid, HangDown, HangUp and DownFace came with "More moves" (parkour.md); saves keep the numbers.
+enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace };
 // How a drop ends (Drop), or the landing under way (Land).
 enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 
@@ -96,6 +137,12 @@ enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 //    z1). The first `catchSteps` are the run-up and catch, the next `loopSteps` hand over hand, the rest the pull over.
 //  - Drop: falling from (x0, y0, z0) to (x1, y1, z1), `landing` saying how it lands.
 //  - Land: a roll from (x0, y0) to (x1, y1), or a crouched or hard landing standing still.
+//  - WallRun: along a face from (x0, y0) to (x1, y1), rising `topZ` over z0 and back down, the face on `side`
+//    (1 its right, -1 its left).
+//  - Slide and Skid: (x0, y0) to (x1, y1) slowing down; `bumped` when it stopped short at something solid.
+//  - HangDown: standing at an edge to hanging under it (then a Hang); HangUp: hanging to standing on the top;
+//    DownFace: hanging to the ground under it, hand over hand down the face. (fx, fy) faces the face.
+//  - Climb `runUp`: run up the face and over in one (sprinting, a face no higher than runUpMaxM).
 struct Traverse {
     TraverseKind kind = TraverseKind::None;
     LandingKind landing = LandingKind::Light;
@@ -119,10 +166,41 @@ struct Traverse {
     int64_t started = 0;       // the step it began (Unreal tells two moves of the same kind apart by it)
     float hang = 0.0f;         // Climb: how far the feet hang under the hands
     float zNow = 0.0f;         // where its feet are now (heights in the middle of a move aren't the map's)
+    // More moves (version 2 of the save section).
+    int side = 0;              // WallRun: the face on the runner's right (1) or left (-1)
+    bool runUp = false;        // Climb: run straight up the face
+    bool bumped = false;       // Slide, Skid: stopped short at something solid
+    float fx = 0.0f;           // HangDown, HangUp, DownFace: the way to the face
+    float fy = 0.0f;
+    bool freeHang = false;     // HangDown, HangUp, DownFace: nothing under the edge to brace the feet on
+};
+
+// Hanging from an edge by the hands (the player's colonist; parkour.md "More moves"). The body is beside the face
+// (Position, at the top's level), its feet `hangM` under the edge at `edgeZ`; (fx, fy) the way to the face.
+// `shimmy` is the metres a step it moved along the edge last step (positive: to its right, (-fy, fx)).
+struct Hang {
+    float edgeZ = 0.0f;
+    float fx = 0.0f;
+    float fy = 0.0f;
+    bool freeHang = false;
+    float shimmy = 0.0f;
+    int64_t started = 0;
+};
+
+// What a sprinter was doing last step, so a sudden turn back can skid (parkour.md "More moves").
+struct RunMemory {
+    float vx = 0.0f;
+    float vy = 0.0f;
+    int steps = 1;  // steps in a row at a sprint (a skid needs a real run, skidRunSeconds of it)
+    int slow = 0;   // short steps since (a step or two of a slow frame's catch-up doesn't end the run)
 };
 
 // Where a traverse puts the body `done` steps in: metres on the map and the feet's height.
 COLONY_API void traversePoint(const Traverse& t, int done, float& x, float& y, float& z);
+
+// Whether a level link's building is a ladder (its def's building.climb.ladder), not stairs: Unreal draws a ladder
+// climb hand over hand (parkour.md "More moves").
+COLONY_API bool parkourLadder(const Things& things, Entity building);
 
 // A pawn standing on a top surface (a wall's top, a roof, a rock top) rather than a floor: its Position's level is the
 // level it stands on and `z` the top's height. Only the player's colonist gets there (by climbing).
@@ -173,6 +251,13 @@ public:
     bool pushed(Entity pawn, float wantX, float wantY, float gotX, float gotY);
     // The player's jump (Space): costs jumpStamina. False if there is too little (souls on) or the pawn can't jump now.
     bool jump(Entity pawn, std::string& error);
+    // Slide (crouch while sprinting): any pawn moving at slideMinSpeed or more. False with `error` if it can't.
+    bool slide(Entity pawn, std::string& error);
+    // True while it hangs from an edge (a Hang, or getting into or out of one).
+    bool hanging(Entity pawn) const;
+    // The player's direct move by (dx, dy) metres while hanging (a Hang): shimmies, pulls up, climbs down or lets go.
+    // False if it isn't hanging.
+    bool hangMove(Entity pawn, float dx, float dy);
 
     // ---- Every pawn -----------------------------------------------------------------------------
 
@@ -192,6 +277,10 @@ public:
     uint64_t drops() const { return drops_; }
     uint64_t rolls() const { return rolls_; }
     uint64_t fallsOff() const { return fallsOff_; }
+    uint64_t wallRuns() const { return wallRuns_; }
+    uint64_t slides() const { return slides_; }
+    uint64_t skids() const { return skids_; }
+    uint64_t hangs() const { return hangs_; }
 
 private:
     bool startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player);
@@ -202,6 +291,15 @@ private:
     void startLand(Entity pawn, Traverse& t, int64_t now);
     void advance(Entity pawn, Traverse& t, int64_t now);
     void finish(Entity pawn, const Traverse& t);
+    // More moves (ParkourMoves.cpp).
+    bool startWallRun(Entity pawn, const Position& pos, float ux, float uy, float speed, int nx, int ny, int64_t now);
+    bool startSlide(Entity pawn, const Position& pos, float ux, float uy, float speed, TraverseKind kind, int64_t now);
+    bool startHangDown(Entity pawn, const Position& pos, float fromZ, float ux, float uy, int64_t now);
+    void hangStep(Entity pawn, Hang& hang, int64_t now);
+    void letGoOfHang(Entity pawn, int64_t now);
+    void watchSkids(int64_t now);
+    // How far along (ux, uy) from (x, y) a body can go (at most `most` metres) before it meets something solid.
+    float clearAhead(float x, float y, int level, float ux, float uy, float most, Entity self) const;
     // Distance along (ux, uy) from (x, y) to where the body's edge meets the next cell's boundary toward the face.
     float distanceToCell(float x, float y, float ux, float uy, int cx, int cy) const;
 
@@ -217,6 +315,10 @@ private:
     uint64_t drops_ = 0;
     uint64_t rolls_ = 0;
     uint64_t fallsOff_ = 0;
+    uint64_t wallRuns_ = 0;
+    uint64_t slides_ = 0;
+    uint64_t skids_ = 0;
+    uint64_t hangs_ = 0;
 };
 
 }  // namespace colony

@@ -71,6 +71,34 @@ All in `data/defs/Rules/ParkourRules.json`: RimWorld has no parkour, so they are
 - Smoke test `parkour` (`tools\smoke.ps1 -Test parkour`): vault sandbags, climb a wall, run over it and roll off; fails on
   a hips pop over 30 cm in a frame.
 
+## More moves (sneed, 2026-11-29)
+
+All in `ParkourMoves.cpp`, for every pawn the sim moves the same way (the player and AI):
+
+- **Wall run**: sprinting (at least `wallRunMinSpeed`, 5.4 m/s) at a tall face at a glance (the push at 25 to 65 degrees
+  off it) runs along it for up to `wallRunLengthM` (3.6 m), rising `wallRunRiseM`, and kicks off `wallRunKickM` onto
+  ground it can stand on. It runs only while the face stays tall and the way beside it clear, and needs at least half
+  its length. `wallRunStamina` 12.
+- **Running up a wall**: a sprint straight at a face no higher than `runUpMaxM` (3.4 m) runs up it and over in one go
+  (`Traverse::runUp`).
+- **Slide** (`SlideCommand`, C at a sprint): `slideDistanceM` (3.4 m) along the run, slowing evenly. `clearAhead` sweeps
+  the way in 5 cm steps against walls, low obstacles, tree trunks and other bodies; anything in the way stops it short
+  and it ends crouched (`bumped`), never through anything.
+- **Skid**: a hard turn back (more than 120 degrees) from a sprint carries on the old way `skidDistanceM` first.
+- **Hang**: walking (under `climbDownMaxSpeed`) off a high edge (a drop of at least a climb) lowers the body into a hang
+  from it: braced when the face under the edge is solid, a free hang when it is open. From a hang: sideways shimmies
+  along the edge at `shimmySpeed`, toward the face pulls back up, away climbs down the face to the ground (braced) or lets
+  go (free); a jump lets go. Hanging drains `hangStaminaPerSecond`; out of stamina or hurt, it lets go.
+- **Ladders and stairs** are the climbing.md links; the ladder def says `climb.ladder`, and the snapshot's `ladder` and
+  `climbUp` let Unreal play a ladder climb or stairs clip.
+
+On screen, Mixamo clips (art step `mixamo-motions`): Diagonal Wall Run, Running Slide (cut short where a bumped slide
+stops), Change Direction (the skid), Drop To Freehang / Braced Hang To Crouch backwards (into a hang), Freehang Climb /
+Braced Hang To Crouch (pulling up), Climbing Down Wall, and loops for Braced Hang, Hanging Idle, Left and Right Shimmy,
+Climbing Ladder (backwards going down), Walking Up The Stairs, Running Up Stairs (at a sprint) and Descending Stairs.
+Each is held at the sim's moment or played as fast as the sim moves the body, with the clip's hips travel taken out so
+only the sim moves the body (no sliding, no pop at the end or at the loop).
+
 ## Art steps
 
 `mixamo-climb` (tools/art_steps.json): Mixamo "Climbing Up Wall" (downloaded 2026-11-29 into
@@ -82,4 +110,5 @@ rising.
 
 - AI pawns don't climb plain walls to cross them (only the wall links of climbing.md), and don't stand on tops.
 - Combat across levels from a top surface is limited to what levels.md allows.
-- The clip choice is by height bands; a ledge grab mid-fall, wall runs and shimmying along an edge are ideas for later.
+- The clip choice is by height bands; a ledge grab mid-fall is an idea for later. The wall run plays the same clip with
+  the wall on either side (no mirrored clip yet).

@@ -2,6 +2,17 @@
 
 Updated 2026-11-29.
 
+More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
+"More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall
+face at a glance), **running up a wall** in one go, **slides** (C at a sprint; they stop at whatever is in the way, never
+through it), **skids** on a hard turn from a sprint, **hanging from edges** (walk off a high edge: braced or free hang,
+shimmy, pull up, climb down, let go), ladder and stairs clips. **Take cover** with Left Ctrl at any wall, sandbags or
+cover in reach: slide along it, right mouse leans out round the side to aim, leave by holding away 2 s, rolling or Ctrl
+again; every fighter beside cover toward its target is drawn in it. Walk slowly moved to Left Alt. **Everyday motions**
+for every pawn from what the sim says it is doing: sowing, pulling plants, picking fruit, milking, dancing at parties
+(women also the catwalk), talk gestures (beckoning, laughing, flirting, arguing, kissing), coughing in a sick bed, a
+seizure when stunned, yawns and bug swatting. 72 Mixamo clips through the new art step `mixamo-motions`.
+
 Scanned skin (sneed, 2026-11-28; art steps and editor tools, `docs/design/scanned-skin.md`): the MetaHuman Creator's
 free scanned skin baked onto the MakeHuman creator bases' own texture layout, so skin colour, pigment, wrinkles, blood
 and clothes keep working. New `ScanSkin` commandlet (`scan-skin-export`) writes the MetaHuman body and face and the

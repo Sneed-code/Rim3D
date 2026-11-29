@@ -1,5 +1,7 @@
 #include "FightSubsystem.h"
 
+#include "ColonySim/Parkour.h"
+
 #include "GoreGibActor.h"
 #include "GoreOrgans.h"
 #include "ColonySim/Sound.h"
@@ -1967,6 +1969,38 @@ bool UFightSubsystem::ToggleCrouch()
 	return true;
 }
 
+bool UFightSubsystem::ToggleCover()
+{
+	USimSubsystem* Bridge = BridgeSource.Get();
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const colony::ThingView* View = Bridge && Protagonist && Protagonist->IsDirectMode() ? Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled()) : nullptr;
+	if (!View || View->downed || View->dead)
+	{
+		return false;
+	}
+	Bridge->Submit(colony::CoverCommand{View->id, !View->cover.on});
+	return true;
+}
+
+bool UFightSubsystem::Slide()
+{
+	USimSubsystem* Bridge = BridgeSource.Get();
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const colony::ThingView* View = Bridge && Protagonist && Protagonist->IsDirectMode() && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled()) : nullptr;
+	if (!View || View->downed || View->dead || View->cover.on || View->traverse.kind != colony::TraverseKind::None)
+	{
+		return false;
+	}
+	// Fast enough: the sim's own bar for a slide (the run's pace from the snapshot, metres a step).
+	const float Pace = FVector2D(View->vx, View->vy).Size() * static_cast<float>(colony::kStepsPerRealSecondAt1x);
+	if (Pace < Bridge->GetSim()->parkour().rules().slideMinSpeed)
+	{
+		return false;
+	}
+	Bridge->Submit(colony::SlideCommand{View->id});
+	return true;
+}
+
 bool UFightSubsystem::ToggleProne()
 {
 	USimSubsystem* Bridge = BridgeSource.Get();
@@ -2103,7 +2137,27 @@ void UFightSubsystem::UpdatePlayerInput()
 	}
 	if (WasPressed(PC, ERim3DAction::Crouch))
 	{
-		ToggleCrouch();
+		// At a sprint the crouch key slides (parkour.md "More moves"); otherwise it crouches.
+		if (!Slide())
+		{
+			ToggleCrouch();
+		}
+	}
+	if (WasPressed(PC, ERim3DAction::TakeCover))
+	{
+		ToggleCover();
+	}
+	// In cover the aim key leans out round the side to shoot, and back in when it comes up (take-cover.md).
+	if (USimSubsystem* CoverBridge = BridgeSource.Get())
+	{
+		const UProtagonistSubsystem* CoverProt = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const colony::ThingView* CoverMe = CoverProt && CoverProt->IsDirectMode() ? CoverBridge->GetCurrentSnapshot().find(CoverProt->GetControlled()) : nullptr;
+		const bool bWantLean = CoverMe && CoverMe->cover.on && IsDown(PC, ERim3DAction::AimBlock);
+		if (CoverMe && bWantLean != bCoverAimSent && (CoverMe->cover.on || bCoverAimSent))
+		{
+			CoverBridge->Submit(colony::CoverAimCommand{CoverMe->id, bWantLean});
+		}
+		bCoverAimSent = bWantLean;
 	}
 	if (WasPressed(PC, ERim3DAction::Prone))
 	{

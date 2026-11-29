@@ -200,6 +200,19 @@ enum. `USimPawnSubsystem` plays a dynamic montage in the slot for each:
 short crouch (the sample's crouch idle: 0.25 s in, 0.35 s held, 0.35 s out). The legs keep
 walking underneath because locomotion keeps updating.
 
+## Everyday motions
+
+sneed 2026-11-29. `ASimPawnActor::PickEverydayMotion` picks a looping Mixamo clip from what the sim says the pawn is doing,
+for every pawn (no bespoke scenes): sowing (Plant A Plant, Dig And Plant Seeds), cutting small plants (Pull Plant, both),
+harvesting (Pick Fruit, three), milking (Cow Milking), a party (each dancer a few dances, changing every half minute:
+belly, samba, salsa, rumba, swing, hip hop, jazz, twist, Northern Soul, chicken, silly; the catwalk idles for women, and
+women walking at a party strut the catwalk at the sim's pace; seated guests cheer and clap), talks (chitchat at a table:
+sitting talking, laughing; standing: beckoning; kind words: waving and bashful; slights, insults and break-ups: angry
+gestures and arguing; a romance attempt: a blown kiss, bashful or cross; a proposal: a kiss), sick in bed awake (mild or
+severe cough by pain), stunned (a seizure lying down, a jolt standing), and standing about (a yawn when tired, swatting
+bugs and wiping sweat now and then). A clip that stays put keeps its own steps; one that walks has its hips travel taken
+out and plays as fast as the body moves. Art step `mixamo-motions` (categories Social, Dance, Sick, Idle).
+
 ## MetaHumans
 
 `Pawns.MetaHumans 1` draws every pawn as the sample's MetaHuman (`BP_Kellan`), as in the Stage 0

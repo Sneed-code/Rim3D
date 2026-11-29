@@ -11,7 +11,8 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Key | Does |
 | --- | --- |
 | W A S D | walk, relative to the camera |
-| Left Ctrl (hold) | walk slowly |
+| Left Alt (hold) | walk slowly (was Left Ctrl until 2026-11-29) |
+| Left Ctrl | **take cover** at the nearest wall, sandbags or other cover in reach, or leave it; in cover right mouse leans out round the side to aim, holding a way out of it for 2 s, a roll or Left Ctrl again leaves ([take-cover.md](take-cover.md)) |
 | Left Shift | **sprint on / off**. It stays on until pressed again, also when you take over another colonist |
 | Space | jump |
 | Mouse wheel click | **roll** (sneed 2026-11-28; was T. Third person only since 2026-11-22, `docs/decisions/0012-third-person-only.md`). Left Alt does nothing now |
@@ -20,7 +21,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | E | take the nearest weapon (within 8 m) |
 | Q | switch weapon |
 | R | reload |
-| C / Z | crouch / prone, on and off |
+| C / Z | crouch / prone, on and off. **C while sprinting slides** (stops at whatever is in the way, [parkour.md](parkour.md) "More moves") |
 | G | throw a grenade: in third person while locked on, at the target at once; otherwise hold G to see the arc and the blast ring, let go to throw where the crosshair is (sneed 2026-11-19) |
 | R | the next kind of grenade on the belt (frag, molotov...) |
 | left mouse | shoot or swing |

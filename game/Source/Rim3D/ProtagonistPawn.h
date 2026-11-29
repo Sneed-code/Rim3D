@@ -105,7 +105,7 @@ public:
 	int32 GetSimLevel() const { return Level; }
 	/** Follows the sim's colonist while it climbs (the body stands still) and takes its place and level when it gets
 	 *  to another level. Called every frame with the newest snapshot's colonist. */
-	void FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing);
+	void FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bSimLed = false);
 	bool IsClimbing() const { return bClimbing; }
 	/** True once, with the direction pushed, when the body walked into stairs or a ladder: the subsystem sends the climb. */
 	bool TakeClimbRequest(FVector2D& OutDirection);
@@ -171,6 +171,9 @@ private:
 	FVector2D Position = FVector2D::ZeroVector;  // sim metres
 	int32 Level = 0;
 	bool bClimbing = false;
+	/** Hanging from an edge or in cover (parkour.md, take-cover.md): the body is where the sim has it, and the keys only
+	 *  say which way to go (shimmy, pull up, climb down; slide along the cover or break it), sent as a push. */
+	bool bSimLed = false;
 	bool bClimbWanted = false;
 	bool bPerched = false;
 	bool bJumpWanted = false;

@@ -104,6 +104,20 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(jump->pawn);
         return j;
     }
+    if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(slide->pawn);
+        return j;
+    }
+    if (const auto* cover = std::get_if<CoverCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(cover->pawn);
+        j["take"] = cover->take;
+        return j;
+    }
+    if (const auto* coverAim = std::get_if<CoverAimCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(coverAim->pawn);
+        j["aiming"] = coverAim->aiming;
+        return j;
+    }
     if (const auto* group = std::get_if<SetWorkGroupCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(group->pawn);
         j["group"] = group->group;
@@ -657,6 +671,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
+                                          std::is_same_v<Type, SlideCommand> ||
+                                          std::is_same_v<Type, CoverCommand> ||
+                                          std::is_same_v<Type, CoverAimCommand> ||
                                           std::is_same_v<Type, SetWorkGroupCommand> ||
                                           std::is_same_v<Type, SetGrimeCommand> ||
                                           std::is_same_v<Type, EditColonistCommand> ||
@@ -1977,6 +1994,36 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!replayReadRect(r, j, where, c.area)) {
                 return false;
             }
+            out.command = c;
+            return true;
+        }
+        if (type == "Slide") {
+            SlideCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Cover") {
+            CoverCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "take", c.take, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "CoverAim") {
+            CoverAimCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "aiming", c.aiming, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
             out.command = c;
             return true;
         }
