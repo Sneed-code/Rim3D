@@ -5,6 +5,8 @@
 
 #include "ColonySim/Entity.h"
 
+#include "MachineRig.h"
+
 #include "AnimalSubsystem.generated.h"
 
 class ASimAnimalActor;
@@ -57,6 +59,8 @@ struct FSimAnimalModel
 	float GallopClipSpeed = 450.0f;
 	/** False when the model has no death clip: a dead one lies still on its side. */
 	bool bHasDeath = true;
+	/** A war machine's procedural rig (`rig` in the art table's imports; MachineRig.h), unset for the rest. */
+	FSimMachineRig Rig;
 	bool bLoaded = false;
 };
 
@@ -132,6 +136,8 @@ private:
 	/** Models already in Unreal's format (Fab packs): `assets` (mesh and clip object paths by role) and `parts`. */
 	TMap<FName, TMap<FString, FString>> ImportAssets;
 	TMap<FName, TArray<FString>> ImportParts;
+	/** `rig` by model (the Codex war machines). */
+	TMap<FName, FSimMachineRig> Rigs;
 	TMap<FName, FSimAnimalModel> Models;
 
 	/** Keeps every loaded mesh and clip alive (the models above are not a UPROPERTY). */

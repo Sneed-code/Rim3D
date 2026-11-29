@@ -23,6 +23,8 @@ run_one() {
   mkdir -p "$dir"
   if [ -f "$dir/contact_sheet.jpg" ]; then echo "skip $name (done)"; return; fi
   { cat "$HERE/_common.md"; echo; echo "---"; echo; sed "s/<Name>/$name/g" "$HERE/$name.md"; } > "$dir/BRIEF.md"
+  # An optional look reference picture (<Name>_reference.png) goes in as reference.png; the brief says how to use it.
+  [ -f "$HERE/${name}_reference.png" ] && cp "$HERE/${name}_reference.png" "$dir/reference.png"
   echo "start $name $(date +%H:%M:%S)"
   codex exec --skip-git-repo-check --sandbox workspace-write "${MODEL_ARGS[@]}" -C "$dir" \
     "Read BRIEF.md in this folder and make the asset it describes, start to finish, fully autonomously (nobody will answer questions). The asset name is $name. Deliver every file the brief lists, including the previews, contact_sheet.jpg and README.md, and do the self-critique improvement pass." \

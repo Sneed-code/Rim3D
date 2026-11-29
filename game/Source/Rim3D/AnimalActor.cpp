@@ -3,6 +3,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -73,6 +74,23 @@ void ASimAnimalActor::Setup(const FSimAnimalModel& InModel, float InArtScale, co
 	Body->SetRelativeScale3D(FVector(ArtScale));
 	DrawScale = ArtScale;
 	PlaceBody(false);
+	if (Model.Rig.IsSet() && Model.Mesh && RigState.Init(Model.Rig, *Model.Mesh))
+	{
+		// A war machine with a procedural rig: the skeletal body keeps running the clips, unseen, and a poseable copy
+		// of it is drawn with the rig's segments, turret and gun on top (MachineRig.h).
+		Posed = NewObject<UPoseableMeshComponent>(this, TEXT("Posed"));
+		Posed->SetupAttachment(Root);
+		Posed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Posed->SetGenerateOverlapEvents(false);
+		Posed->SetCanEverAffectNavigation(false);
+		Posed->bReceivesDecals = true;
+		Posed->SetSkinnedAssetAndUpdate(Model.Mesh);
+		Posed->RegisterComponent();
+		Posed->SetRelativeTransform(Body->GetRelativeTransform());
+		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Body->SetVisibility(false);
+		Body->SetCastShadow(false);
+	}
 }
 
 void ASimAnimalActor::FitToPose(float InArtScale)
@@ -277,13 +295,29 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	// Animation runs at the game's speed and stops while paused.
 	Body->GlobalAnimRateScale = static_cast<float>(Speed);
 
+	const bool bFired = Before && !Now.dead && Now.shotReadyIn > Before->shotReadyIn;
+	if (Posed && RigState.IsReady())
+	{
+		Posed->SetRelativeTransform(Body->GetRelativeTransform());
+		if (!Body->bNoSkeletonUpdate)
+		{
+			// Last frame's clip pose, then the path, the turret and the gun on top of it.
+			Posed->CopyPoseFromSkeletalComponent(Body);
+			FVector AimAt = FVector::ZeroVector;
+			const bool bAim = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, AimAt);
+			// Aim at the chest of whatever it fights, not its feet.
+			AimAt.Z += 100.0;
+			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
+		}
+	}
+
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
 	// again); each plays once over whatever the body was doing, then the usual pose comes back.
 	const float GameTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 	if (!Now.dead && !Now.downed && Before)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
-		const bool bShot = Model.Shoot && Now.shotReadyIn > Before->shotReadyIn;
+		const bool bShot = Model.Shoot && Model.Rig.bShootClip && bFired;
 		if (bStrike || bShot)
 		{
 			UAnimSequence* Clip = bStrike ? Model.Attack.Get() : Model.Shoot.Get();

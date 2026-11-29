@@ -2,6 +2,14 @@
 
 Updated 2026-11-29.
 
+Centroid and trooper (sneed, 2026-11-29; Codex models, Unreal, data; `docs/design/codex-models.md` "Centroid and
+trooper"): the centipede is now the **Centroid**, a new Codex model from sneed's ChatGPT picture (5.2 m long, as tall as a
+person, bone-white overlapping shells, a minigun turret, 16 stubby legs), carrying the minigun. New procedural rig
+(`MachineRig.h`): its segments follow the path the head took and ride the ground under them, so it snakes and ripples
+like a caterpillar; the turret turns all the way round to its target, the gun tilts -10 to +30 degrees, the barrels spin
+as it fires. New **remnant trooper** (`Mech_Militor`, RimWorld militor numbers, `Gun_MiniShotgun`): a 1.2 m two-legged
+Codex machine whose waist turns to its target. Smoke `animals` checks both rigs.
+
 Thrust and push-back (sneed, 2026-11-29; sim, data and Unreal input; `docs/design/souls-combat.md` "Advance and push-back",
 "The thrust"): the **mouse wheel click is a thrust** with any melee weapon: a quick lunge up to 2.2 m that counts as a
 strong attack (-6 poise), 50 stamina, a hidden 2 s cooldown; from close it shoves the target back, from further it drags

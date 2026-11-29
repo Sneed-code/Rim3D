@@ -137,6 +137,14 @@ void USimAnimalSubsystem::LoadArtTable()
 					Roles.Add(Pair.Key, Pair.Value->AsString());
 				}
 			}
+			if (const TSharedPtr<FJsonObject>* RigJson = nullptr; Entry->TryGetObjectField(TEXT("rig"), RigJson))
+			{
+				FSimMachineRig Rig;
+				if (Rig.Read(**RigJson))
+				{
+					Rigs.Add(ModelName, Rig);
+				}
+			}
 			if (const TArray<TSharedPtr<FJsonValue>>* PartList = nullptr; Entry->TryGetArrayField(TEXT("parts"), PartList))
 			{
 				TArray<FString>& Paths = ImportParts.Add(ModelName);
@@ -249,6 +257,10 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 			Model.YawOffset = Looks->X;
 			Model.WalkClipSpeed = FMath::Max(Looks->Y, 10.0f);
 			Model.GallopClipSpeed = FMath::Max(Looks->Z, 10.0f);
+		}
+		if (const FSimMachineRig* Rig = Rigs.Find(OutArt.Model))
+		{
+			Model.Rig = *Rig;
 		}
 		Model.Extent = Model.Mesh->GetBounds().BoxExtent;
 		const float NativeLength = FMath::Max(Model.Extent.X, Model.Extent.Y) * 2.0f;

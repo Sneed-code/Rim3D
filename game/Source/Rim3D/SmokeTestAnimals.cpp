@@ -5,6 +5,7 @@
 #include "HAL/IConsoleManager.h"
 
 #include "AnimalActor.h"
+#include "MachineRig.h"
 #include "AnimalSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -36,7 +37,7 @@ namespace
 
 	// The remnant war machines on their own models (phase remnants, docs/design/codex-models.md): drawn by the animal
 	// subsystem, not as people.
-	const TCHAR* const AnimalSmokeRemnantDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Centipede")};
+	const TCHAR* const AnimalSmokeRemnantDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Centipede"), TEXT("Mech_Militor")};
 
 	struct FAnimalSmokeState
 	{
@@ -433,7 +434,22 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			const colony::ThingView* View = B->GetCurrentSnapshot().find(Pair.Value->GetThing());
 			if (View && View->def.valid() && View->lifeStage < 0)
 			{
-				Seen += FString::Printf(TEXT(" %s %.0f cm,"), UTF8_TO_TCHAR(B->GetDefs()->get(View->def).defName().c_str()), Pair.Value->GetDrawLengthCm());
+				const FString DefName = UTF8_TO_TCHAR(B->GetDefs()->get(View->def).defName().c_str());
+				Seen += FString::Printf(TEXT(" %s %.0f cm,"), *DefName, Pair.Value->GetDrawLengthCm());
+				// The Codex machines carry a procedural rig (segments on the path, turret, gun; MachineRig.h).
+				if (DefName == TEXT("Mech_Centipede") || DefName == TEXT("Mech_Militor"))
+				{
+					const FSimMachineRigState& Rig = Pair.Value->GetRigState();
+					if (!Pair.Value->GetPosed() || !Rig.IsReady())
+					{
+						Fail(FString::Printf(TEXT("remnants: %s has no working rig (bones named in assets/animal_art.json `rig` missing?)"), *DefName));
+					}
+					else
+					{
+						Notes.Add(FString::Printf(TEXT("remnants: %s rig ready, trail %d points, largest bend %.1f deg, turret %.1f deg, gun %.1f deg"),
+							*DefName, Rig.GetTrailPoints(), Rig.GetMaxBendDeg(), Rig.GetTurretYawDeg(), Rig.GetGunPitchDeg()));
+					}
+				}
 			}
 		}
 		Notes.Add(FString::Printf(TEXT("remnants: drawn as machines:%s"), *Seen));
@@ -472,6 +488,6 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 	}
 	for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(AnimalSmokeRemnantDefs)); ++Index)
 	{
-		AddCloseUp(AnimalSmokeRemnantDefs[Index], 38.0f, -9.0f + Index * 6.0f, Index == 3 ? 1100.0f : 700.0f);
+		AddCloseUp(AnimalSmokeRemnantDefs[Index], 38.0f, -9.0f + Index * 6.0f, Index == 3 ? 1300.0f : 700.0f);
 	}
 }

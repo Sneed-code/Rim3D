@@ -12,6 +12,7 @@
 class USimAnimalSubsystem;
 class USimSubsystem;
 class USkeletalMeshComponent;
+class UPoseableMeshComponent;
 class UAnimSequence;
 namespace colony { struct ThingView; }
 
@@ -57,6 +58,10 @@ public:
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;
 	const UAnimSequence* GetClip() const;
+	/** A war machine with a procedural rig (MachineRig.h): the drawn body (the skeletal one then only runs the clips,
+	 *  hidden), and its rig state; null and unready for the rest. */
+	UPoseableMeshComponent* GetPosed() const { return Posed; }
+	const FSimMachineRigState& GetRigState() const { return RigState; }
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
 	float GetDrawScale() const { return DrawScale; }
 
@@ -69,6 +74,11 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USkeletalMeshComponent> Body;
+
+	UPROPERTY()
+	TObjectPtr<UPoseableMeshComponent> Posed;
+
+	FSimMachineRigState RigState;
 
 	void SetPose(ESimAnimalPose NewPose, float PlayRate);
 	/** Turns the mesh to face forward, or onto its side for a dead model with no death clip. */
