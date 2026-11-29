@@ -37,6 +37,8 @@ namespace
 		int32 Stage = 0;
 		double WallX = 0.0;          // the wall's near face (sim metres) for the slide
 		double MostX = -1.0e9;       // the furthest the body got toward it
+		double SlideFrom = 0.0;      // the sim's slide, start and end x
+		double SlideTo = 0.0;
 		uint64 SlidesAtStart = 0;
 		uint64 HangsAtStart = 0;
 		uint64 CoverAtStart = 0;
@@ -204,6 +206,21 @@ void USmokeTestSubsystem::BuildMovesPhases()
 				}
 			}
 		}
+		// ... and nobody else on it: the other colonists and any animal (one standing in the lane rightly stops a slide and
+		// the walk, as round 2 on the PC showed: the body stood 2.9 m short of the wall).
+		TArray<colony::Entity> Others;
+		for (const colony::ThingView& Other : B->GetCurrentSnapshot().things)
+		{
+			if (Other.category == colony::ThingCategory::Pawn && Other.id != State->Me)
+			{
+				Others.Add(Other.id);
+			}
+		}
+		for (const colony::Entity Other : Others)
+		{
+			B->Submit(colony::DestroyThingCommand{Other});
+		}
+		Notes.Add(FString::Printf(TEXT("moves_setup: %d other pawns taken off the field"), Others.Num()));
 		B->StepOnce();
 		TArray<FString> Missing;
 		for (const auto& Clip : MovesSmokeClips)
@@ -244,6 +261,11 @@ void USmokeTestSubsystem::BuildMovesPhases()
 	{
 		Watch();
 		const colony::ThingView* V = Me();
+		if (V && V->traverse.kind == colony::TraverseKind::Slide && State->SlideTo == 0.0)
+		{
+			State->SlideFrom = V->traverse.x0;
+			State->SlideTo = V->traverse.x1;
+		}
 		if (State->Stage == 0 && V && V->x > State->WallX - 3.6)
 		{
 			State->Stage = 1;
@@ -254,7 +276,21 @@ void USmokeTestSubsystem::BuildMovesPhases()
 	{
 		Report(TEXT("moves_slide"));
 		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
-		Notes.Add(FString::Printf(TEXT("moves_slide: the body got to %.2f m short of the wall"), State->WallX - State->MostX));
+		Notes.Add(FString::Printf(TEXT("moves_slide: the body got to %.2f m short of the wall; slide drawn from x %.2f to %.2f"),
+			State->WallX - State->MostX, State->SlideFrom, State->SlideTo));
+		// Anything standing near where it stopped (what would have stopped it).
+		if (const colony::ThingView* V = Me())
+		{
+			for (const colony::ThingView& Other : Bridge()->GetCurrentSnapshot().things)
+			{
+				if (Other.id != State->Me && Other.level == V->level && FMath::Abs(Other.x - V->x) < 2.0f && FMath::Abs(Other.y - V->y) < 2.0f)
+				{
+					const FString What = Bridge()->GetDefs() ? UTF8_TO_TCHAR(Bridge()->GetDefs()->get(Other.def).defName().c_str()) : TEXT("?");
+					Notes.Add(FString::Printf(TEXT("moves_slide: near the stop: %s at (%.2f, %.2f), body at (%.2f, %.2f)"),
+						*What, Other.x, Other.y, V->x, V->y));
+				}
+			}
+		}
 		if (Sim && Sim->parkour().slides() == State->SlidesAtStart)
 		{
 			Fail(TEXT("moves_slide: the slide did not start"));
@@ -270,15 +306,15 @@ void USmokeTestSubsystem::BuildMovesPhases()
 	FPhase Cover;
 	Cover.Name = TEXT("moves_cover");
 	Cover.WarmupSeconds = 0.5f;
-	Cover.MeasureSeconds = 6.0f;
-	Cover.ScreenshotAt = 1.0f;
+	Cover.MeasureSeconds = 8.0f;
+	Cover.ScreenshotAt = 3.0f;
 	Cover.Setup = [=]()
 	{
 		State->Reset();
 		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
 		State->CoverAtStart = Sim ? Sim->coverTaker().taken() : 0;
 		State->PeeksAtStart = Sim ? Sim->coverTaker().peeks() : 0;
-		Bridge()->Submit(colony::CoverCommand{State->Me, true});
+		State->Stage = -1;  // first up to the wall (wherever the slide ended), then Left Ctrl
 	};
 	Cover.OnFrame = [=]()
 	{
@@ -286,6 +322,20 @@ void USmokeTestSubsystem::BuildMovesPhases()
 		AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr;
 		if (!Body)
 		{
+			return;
+		}
+		const colony::ThingView* V = Me();
+		if (State->Stage == -1)
+		{
+			if (V && V->x < State->WallX - 0.7 && State->Age < 4.0f)
+			{
+				Body->SetScriptedInput(0.0, 1.0, true, false);  // walking slowly up to it
+				return;
+			}
+			Body->ClearScriptedInput();
+			Bridge()->Submit(colony::CoverCommand{State->Me, true});
+			State->Stage = 0;
+			State->Age = 0.0f;
 			return;
 		}
 		if (State->Stage == 0 && State->Age > 1.5f)
