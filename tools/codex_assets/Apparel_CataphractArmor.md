@@ -1,0 +1,4 @@
+# Apparel_CataphractArmor (budget 10k tris, 2048 textures)
+Game use: cataphract armor, the heaviest spacer power armor (elite troops), as a stack item on the ground or a stockpile shelf (the worn look is separate). Massive layered plates: a deep, thick chest plate with a raised central ridge, a high armoured gorget, huge stacked pauldrons with three overlapping lames each, a heavy power pack on the back with cooling vents, segmented tassets, everything resting chest-up on its folded dark undersuit, ~0.72 x 0.55 x 0.32 m. Gunmetal steel-blue alloy, brushed and hammered surfaces, bolted seams, hydraulic pistons visible at the shoulder hinges, deep impact scars and scorch marks from fire, worn bright on the edges. Imposing, knightly-industrial, original design.
+Separate parts: `Body`.
+Axis: small-item convention (origin at bottom centre).
