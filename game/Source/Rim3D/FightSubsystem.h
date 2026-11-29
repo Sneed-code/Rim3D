@@ -7,6 +7,8 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 
+#include <string>
+
 #include "FightSubsystem.generated.h"
 
 class AActor;
@@ -63,6 +65,11 @@ struct FFightTracer
 	bool bBeam = false;
 	float BeamWidthCm = 6.0f;
 	float BeamLinger = -1.0f;
+	/** An arrow or a thrown pila (the Projectiles def's visual.mesh): drawn as that model at the head, not as a streak;
+	 *  an index into UFightSubsystem's projectile models, -1 for a plain tracer. */
+	int32 Model = -1;
+	/** How far the model's point is ahead of its origin (visual.tip), cm: the point flies where the sim's projectile is. */
+	float TipCm = 0.0f;
 };
 
 /** A hit on a pawn as the sim reported it, and how far the hit point was from the pawn's hitboxes. */
@@ -192,6 +199,10 @@ public:
 	int32 GetTracersArrived() const { return TracersArrived; }
 	/** Tracers given up on: the bullet never showed in a snapshot, or flew too far or too long without a hit. */
 	int32 GetTracersDropped() const { return TracersDropped; }
+	/** Arrows and pilas drawn as their model this frame, in flight and stuck where they landed. */
+	int32 GetArrowsDrawn() const { return ArrowsDrawn; }
+	/** True when the spent cases are the Codex models (CasingRifle, CasingPistol, ShotgunShell), not plain boxes. */
+	bool HasCasingModels() const { return bCasingModels; }
 	const TArray<FFightTracer>& GetTracers() const { return Tracers; }
 	int32 GetParticlesOfKind(EFightParticle Kind) const
 	{
@@ -341,6 +352,16 @@ private:
 	void DrawHitboxes();
 	void DrawHud();
 	/** While G is held: the arc the grenade would fly and a ring where it bursts, on the screen. */
+	/** An arrow or pila left stuck where it landed (not in a body), a while. */
+	struct FStuckArrow
+	{
+		int32 Model = 0;
+		FTransform At;
+		float Age = 0.0f;
+	};
+	/** The index of the projectile model at Path (loaded once), -1 when there is none. */
+	int32 FindArrowModel(const std::string& Path);
+
 	void DrawGrenadeArc(USimSubsystem& Bridge, colony::Entity Pawn);
 	/** The world point a throw goes to now: the crosshair's, pulled in to the arm's range. False with no aim. */
 	bool GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, colony::DefId Item, float& OutX, float& OutY) const;
@@ -383,6 +404,13 @@ private:
 	TArray<FCasing> Casings;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> CasingInstances;  // by kind
+	bool bCasingModels = false;
+	/** Arrow and pila models by index (FFightTracer::Model), null where the model isn't imported; their paths alike. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ArrowModels;
+	TArray<FString> ArrowModelPaths;
+	TArray<FStuckArrow> StuckArrows;
+	int32 ArrowsDrawn = 0;
 	int32 CasingsEjected = 0;
 	TArray<float> LightAges;
 	TMap<uint32, TPair<FVector, int64>> RecentImpulse;

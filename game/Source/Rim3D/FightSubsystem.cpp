@@ -83,6 +83,11 @@ namespace
 	constexpr float FightTracerMaxAge = 6.0f;
 	constexpr float FightTracerMaxDistance = 20000.0f;
 	constexpr int32 FightMaxTracers = 400;
+	/** Arrows and pilas left stuck in the ground or a wall: how many at most, how long each stays, and how far the
+	 *  point goes in past where it hit. */
+	constexpr int32 FightMaxStuckArrows = 64;
+	constexpr float FightStuckArrowSeconds = 60.0f;
+	constexpr float FightArrowSinkCm = 10.0f;
 	// A beam stays glowing this long after it lands, thinning away (game seconds).
 	constexpr float FightBeamLingerSeconds = 0.18f;
 	constexpr int32 FightMaxParticles = 1800;
@@ -211,6 +216,32 @@ UInstancedStaticMeshComponent* UFightSubsystem::MakeInstanced(UStaticMesh* Mesh)
 	return Component;
 }
 
+int32 UFightSubsystem::FindArrowModel(const std::string& Path)
+{
+	if (Path.empty() || !Holder)
+	{
+		return -1;
+	}
+	const FString Key(UTF8_TO_TCHAR(Path.c_str()));
+	int32 Index = ArrowModelPaths.Find(Key);
+	if (Index == INDEX_NONE)
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		if (UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr, *Key, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Component = MakeInstanced(Model);
+			Component->SetCastShadow(true);
+		}
+		else
+		{
+			UE_LOG(LogFights, Warning, TEXT("No projectile model %s (run the GunArt commandlet); a tracer stands in"), *Key);
+		}
+		ArrowModelPaths.Add(Key);
+		Index = ArrowModels.Add(Component);
+	}
+	return ArrowModels[Index] ? Index : -1;
+}
+
 void UFightSubsystem::EnsureEffects()
 {
 	if (Holder && SolidMaterial)
@@ -266,11 +297,30 @@ void UFightSubsystem::EnsureEffects()
 		ParticleInstances.Add(MakeInstanced(Look.bSphere ? MakeBox(5.0f, 5.0f, 10.0f, Look.Color, true) : MakeBox(10.0f, 10.0f, 10.0f, Look.Color, false)));
 	}
 
-	// Spent cases (long along X): rifle brass, pistol brass, a red shotgun shell.
+	// Spent cases (long along X): rifle brass, pistol brass, a red shotgun shell. The Codex models (batch 13, real size,
+	// centred, mouth to +X) when they are imported, plain boxes until then.
 	CasingInstances.Reset();
-	CasingInstances.Add(MakeInstanced(MakeBox(2.6f, 0.75f, 0.75f, FLinearColor(0.72f, 0.5f, 0.2f), false)));
-	CasingInstances.Add(MakeInstanced(MakeBox(1.9f, 0.9f, 0.9f, FLinearColor(0.72f, 0.5f, 0.2f), false)));
-	CasingInstances.Add(MakeInstanced(MakeBox(6.0f, 1.9f, 1.9f, FLinearColor(0.55f, 0.06f, 0.05f), false)));
+	ArrowModels.Reset();
+	ArrowModelPaths.Reset();
+	StuckArrows.Reset();
+	UStaticMesh* const CaseModels[3] = {
+		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rim3D/Generated/Buildings/CasingRifle/SM_CasingRifle.SM_CasingRifle"), nullptr, LOAD_NoWarn | LOAD_Quiet),
+		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rim3D/Generated/Buildings/CasingPistol/SM_CasingPistol.SM_CasingPistol"), nullptr, LOAD_NoWarn | LOAD_Quiet),
+		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rim3D/Generated/Buildings/ShotgunShell/SM_ShotgunShell.SM_ShotgunShell"), nullptr, LOAD_NoWarn | LOAD_Quiet)};
+	bCasingModels = CaseModels[0] && CaseModels[1] && CaseModels[2];
+	if (bCasingModels)
+	{
+		for (UStaticMesh* CaseModel : CaseModels)
+		{
+			CasingInstances.Add(MakeInstanced(CaseModel));
+		}
+	}
+	else
+	{
+		CasingInstances.Add(MakeInstanced(MakeBox(2.6f, 0.75f, 0.75f, FLinearColor(0.72f, 0.5f, 0.2f), false)));
+		CasingInstances.Add(MakeInstanced(MakeBox(1.9f, 0.9f, 0.9f, FLinearColor(0.72f, 0.5f, 0.2f), false)));
+		CasingInstances.Add(MakeInstanced(MakeBox(6.0f, 1.9f, 1.9f, FLinearColor(0.55f, 0.06f, 0.05f), false)));
+	}
 
 	Lights.Reset();
 	LightAges.Reset();
@@ -296,6 +346,14 @@ void UFightSubsystem::ResetEffects()
 	Tracers.Reset();
 	Particles.Reset();
 	Casings.Reset();
+	StuckArrows.Reset();
+	for (UInstancedStaticMeshComponent* Component : ArrowModels)
+	{
+		if (Component)
+		{
+			Component->ClearInstances();
+		}
+	}
 	for (UInstancedStaticMeshComponent* Component : CasingInstances)
 	{
 		if (Component)
@@ -1015,6 +1073,8 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 	Transforms.Reserve(Tracers.Num());
 	TArray<FTransform> Beams;
 	TArray<FTransform> BeamCores;
+	TArray<TArray<FTransform>> ByArrowModel;
+	ByArrowModel.SetNum(ArrowModels.Num());
 	const auto AddBeam = [&Beams, &BeamCores](const FVector& From, const FVector& To, float WidthCm)
 	{
 		const FVector Line = To - From;
@@ -1051,6 +1111,11 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			{
 				Tracers.RemoveAtSwap(Index);
 				continue;
+			}
+			if (Found && Found->def.valid() && Bridge->GetDefs())
+			{
+				Tracer.Model = FindArrowModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"));
+				Tracer.TipCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.tip", 0.3) * 100.0);
 			}
 			if (Found)
 			{
@@ -1114,6 +1179,17 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		if (Tracer.bEnded && Tracer.Distance >= ChordLength)
 		{
 			++TracersArrived;
+			// An arrow or pila that missed the bodies stays stuck where it landed, its point a little way in.
+			if (Tracer.Model >= 0 && Tracer.HitKind != colony::ProjectileHitKind::Pawn && Tracer.HitKind != colony::ProjectileHitKind::Armor)
+			{
+				if (StuckArrows.Num() >= FightMaxStuckArrows)
+				{
+					StuckArrows.RemoveAt(0);  // the oldest goes
+				}
+				FStuckArrow& Stuck = StuckArrows.AddDefaulted_GetRef();
+				Stuck.Model = Tracer.Model;
+				Stuck.At = FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.End - Tracer.Dir * FMath::Max(0.0f, Tracer.TipCm - FightArrowSinkCm));
+			}
 			const FFightTracer Done = Tracer;
 			Tracers.RemoveAtSwap(Index);
 			SpawnImpact(Done);
@@ -1131,6 +1207,17 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			AddBeam(Tracer.Start, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength), Tracer.BeamWidthCm);
 			continue;
 		}
+		if (Tracer.Model >= 0 && ArrowModels.IsValidIndex(Tracer.Model))
+		{
+			// The model's origin is its centre of mass, TipCm behind the point (the briefs' convention).
+			const float Head = FMath::Min(Tracer.Distance, ChordLength) - Tracer.TipCm;
+			if (!ByArrowModel.IsValidIndex(Tracer.Model))
+			{
+				ByArrowModel.SetNum(ArrowModels.Num());
+			}
+			ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * Head));
+			continue;
+		}
 		const float Length = FMath::Clamp(Tracer.Speed * GameDelta * 1.5f, 150.0f, 1800.0f);
 		const float TailDistance = FMath::Max(0.0f, Tracer.Distance - Length);
 		const float Segment = Tracer.Distance - TailDistance;
@@ -1146,6 +1233,34 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		if (!Transforms.IsEmpty())
 		{
 			TracerInstances->AddInstances(Transforms, false, true);
+		}
+	}
+	// Arrows in flight and stuck ones (a model loaded after a tracer took its index is in ByArrowModel already sized).
+	ByArrowModel.SetNum(ArrowModels.Num());
+	for (int32 Index = StuckArrows.Num() - 1; Index >= 0; --Index)
+	{
+		FStuckArrow& Stuck = StuckArrows[Index];
+		Stuck.Age += GameDelta;
+		if (Stuck.Age >= FightStuckArrowSeconds || !ByArrowModel.IsValidIndex(Stuck.Model))
+		{
+			StuckArrows.RemoveAt(Index);
+			continue;
+		}
+		ByArrowModel[Stuck.Model].Add(Stuck.At);
+	}
+	ArrowsDrawn = 0;
+	for (int32 Index = 0; Index < ArrowModels.Num(); ++Index)
+	{
+		UInstancedStaticMeshComponent* ArrowModel = ArrowModels[Index].Get();
+		if (!ArrowModel || (ArrowModel->GetInstanceCount() == 0 && ByArrowModel[Index].IsEmpty()))
+		{
+			continue;
+		}
+		ArrowModel->ClearInstances();
+		if (!ByArrowModel[Index].IsEmpty())
+		{
+			ArrowModel->AddInstances(ByArrowModel[Index], false, true);
+			ArrowsDrawn += ByArrowModel[Index].Num();
 		}
 	}
 	if (BeamInstances && BeamCoreInstances)
@@ -1301,7 +1416,8 @@ void UFightSubsystem::UpdateCasings(float GameDelta)
 			Casings.RemoveAt(Index);
 			continue;
 		}
-		const float Radius = Case.Kind == 2 ? 0.95f : 0.45f;
+		// Half the case's thickness, so it lies on the ground (the models are real size, the boxes a little smaller).
+		const float Radius = bCasingModels ? (Case.Kind == 2 ? 1.0f : Case.Kind == 1 ? 0.5f : 0.6f) : (Case.Kind == 2 ? 0.95f : 0.45f);
 		if (!Case.bRest && Bridge && GameDelta > 0.0f)
 		{
 			const float Step = FMath::Min(GameDelta, 0.05f);
