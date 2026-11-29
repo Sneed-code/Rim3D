@@ -2,6 +2,13 @@
 
 Updated 2026-11-29.
 
+Combat camera lock and no blur (sneed, 2026-11-29; Unreal and data, `docs/design/lock-on.md` "Camera lock"): with a melee
+weapon or fists, a focused enemy keeps the camera locked on it **however you move, sprinting included**; with a gun the
+focus no longer moves the camera unless the new Settings > Controls box "Lock the camera on your focus with a gun in hand
+too" is on. The lock is far more generous: Tab picks targets up to 40 m away (was 20), it lets go past 60 m (was 25) or
+after 8 s out of sight (was 3 s). **No more distance blur**: the third person depth of field is off (`Look.DepthOfField`
+0; it cost a little GPU, so this saves a touch).
+
 Models batch 13 (sneed, 2026-11-29; Codex 6.2 Sol, data and Unreal; `docs/design/codex-models.md` "Batch 13"): **arrows,
 pilas, rockets, mortar shells and hand grenades fly as real models** instead of streaks and blobs; arrows and pilas that
 miss stay stuck in the ground or walls for a minute; **spent cases are real brass and shotgun shells** instead of boxes.

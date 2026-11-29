@@ -186,7 +186,7 @@ TEST_CASE("Lock-on: with melee, a sideways walk circles the target at the same d
     CHECK(sim->melee().focusOf(hero) == enemy);
 }
 
-TEST_CASE("Lock-on: the player's lock lets go 3 s after losing sight of the target") {
+TEST_CASE("Lock-on: the player's lock lets go 8 s after losing sight of the target") {
     auto sim = lockTestSim(94);
     const Entity hero = lockTestHero(*sim, 30.5f, 30.5f, "Melee_Longsword");
     const Entity enemy = lockTestPawn(*sim, 36.5f, 30.5f);
@@ -201,13 +201,13 @@ TEST_CASE("Lock-on: the player's lock lets go 3 s after losing sight of the targ
         sim->things().spawn("Wall", CellPos{33, y, 0});
     }
     int steps = 0;
-    while (sim->melee().focusOf(hero) == enemy && steps < 300) {
+    while (sim->melee().focusOf(hero) == enemy && steps < 400) {
         sim->step();
         ++steps;
     }
     MESSAGE("let go after " << steps << " steps behind the wall");
-    CHECK(steps >= 80);
-    CHECK(steps <= 110);
+    CHECK(steps >= 230);  // lockSightLostSteps 240
+    CHECK(steps <= 260);
 }
 
 TEST_CASE("Lock-on: a fighter hand to hand turns at once on a new enemy swinging at it") {

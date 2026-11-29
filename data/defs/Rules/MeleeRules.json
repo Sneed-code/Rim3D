@@ -84,8 +84,8 @@
       "Melee_Knife": {"move": "Knife", "clip": "Motion_Knife_Kneel", "seconds": 1.6, "hitSeconds": 0.9, "standOff": 0.85, "clipSlack": 0.5, "clipHitSeconds": 0.95, "kneel": true, "bend": 60}
     },
     "finisherStepMetres": 0.06,
-    "focusRange": 20, "focusBreakRange": 25, "focusFrontCos": 0.5, "focusBehindFactor": 2, "aiFocusRange": 8,
-    "lockBigBodySize": 2, "lockSightLostSteps": 90, "orbitRadialShare": 0.35,
+    "focusRange": 40, "focusBreakRange": 60, "focusFrontCos": 0.5, "focusBehindFactor": 2, "aiFocusRange": 8,
+    "lockBigBodySize": 2, "lockSightLostSteps": 240, "orbitRadialShare": 0.35,
     "focusRoundSteps": 150, "flickMaxDegrees": 150,
     "assistCos": 0.6, "playerReachSlack": 0.6, "corpseReachExtra": 0.6, "strikeTrackDegrees": 35,
     "defendChanceBySkill": [0.35, 0.85], "parryShare": 0.6, "backstepShare": 0.4, "backstepMetres": 1.3, "backstepSteps": 8,

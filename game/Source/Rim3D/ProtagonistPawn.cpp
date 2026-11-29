@@ -49,7 +49,7 @@ namespace
 			GProtagonistMouseTurn->Set(Saved, ECVF_SetByGameSetting);
 		}
 	}
-	TAutoConsoleVariable<float> GProtagonistDepthOfField(TEXT("Look.DepthOfField"), 2.0f,
+	TAutoConsoleVariable<float> GProtagonistDepthOfField(TEXT("Look.DepthOfField"), 0.0f,
 		TEXT("The third person camera's cinematic depth of field: the lens f-stop, focused on the colonist (lower blurs the distance more; 0 turns it off). Fades out while aiming and in first person."));
 	// The sprint toggle belongs to the player, not the body: it carries over to the next colonist taken over.
 	bool bProtagonistSprintToggle = false;
@@ -392,9 +392,10 @@ void AProtagonistPawn::FollowFocus(float DeltaTime)
 		SinceRoll = FMath::Min(SinceRoll + DeltaTime, 100.0f);
 	}
 	bRollingNow = bRolling;
-	// Nor with a gun in hand (free aim, sneed 2026-11-18, docs/design/lock-on.md), nor while sprinting (the run goes
-	// where the keys say, as in Elden Ring).
-	if (!Me || Me->focusTarget == colony::kNoEntity || bAimHeld || bSprinting || HasGunDrawn())
+	// sneed 2026-11-29: with melee or fists the camera stays locked on the focus however you move, sprinting too. With a
+	// gun in hand it stays free (free aim, docs/design/lock-on.md) unless Settings > Controls locks it for guns as well;
+	// holding aim always frees it.
+	if (!Me || Me->focusTarget == colony::kNoEntity || bAimHeld || (HasGunDrawn() && !Rim3DKeys::IsRangedFocusCameraEnabled()))
 	{
 		return;
 	}
@@ -787,8 +788,8 @@ void AProtagonistPawn::UpdateCamera()
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;
 			PostProcess.SceneFringeIntensity = Nudge.Fringe;
-			// Cinematic depth of field on the colonist, like a film camera: the far background softens a little. Off in first
-			// person and while aiming, so a distant target stays sharp.
+			// Cinematic depth of field on the colonist, like a film camera. Off by default (sneed 2026-11-29: the distance
+			// went blurry while moving about); Look.DepthOfField 2 brings it back. Never in first person or while aiming.
 			const float FStop = GProtagonistDepthOfField.GetValueOnGameThread();
 			const bool bFocus = FStop > 0.0f && !bScopeView && Blend < 0.99f && EffectiveArm > 1.0f;
 			PostProcess.bOverride_DepthOfFieldFocalDistance = bFocus;

@@ -144,7 +144,7 @@ TEST_CASE("Focus: Tab picks the nearest enemy in front first, cycles, and F1 let
     const Entity hero = focusTestHero(*sim, 30.5f, 30.5f, "Melee_Longsword");
     const Entity front = focusTestPawn(*sim, 36.5f, 30.5f);  // 6 m ahead
     const Entity behind = focusTestPawn(*sim, 26.5f, 30.5f);  // 4 m behind: counts as 8
-    const Entity far = focusTestPawn(*sim, 50.5f, 50.5f);    // beyond 20 m
+    const Entity far = focusTestPawn(*sim, 62.5f, 62.5f);    // beyond 40 m (focusRange)
     const Entity friendly = focusTestPawn(*sim, 31.5f, 31.5f);
     for (const Entity e : {front, behind, far}) {
         sim->submit(SetFactionCommand{e, 2});
