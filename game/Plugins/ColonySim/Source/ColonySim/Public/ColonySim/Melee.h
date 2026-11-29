@@ -502,6 +502,10 @@ public:
     uint64_t guardBreaks() const { return guardBreaks_; }
     // Steps a raised shield held another body off (souls-combat.md "The shield's room"), and ripostes thrown.
     uint64_t shieldPushes() const { return shieldPushes_; }
+    uint64_t fightPushes() const { return fightPushes_; }
+    // The player's walk: false if going from (fromX, fromY) to (x, y) would come inside the fighting room of someone
+    // it is fighting (SoulsRules fightRoom), nearer than it was.
+    bool fightRoomClear(Entity pawn, float fromX, float fromY, float x, float y, int level) const;
     uint64_t ripostes() const { return ripostes_; }
     uint64_t impales() const { return impales_; }  // impales struck at the downed (sneed 2026-11-28)
     // Running lunges started, and lunges the fighter AI cut short to run on after a target still getting away.
@@ -556,6 +560,9 @@ private:
     void soulsStepRecovery(Entity pawn, Melee& m);
     void soulsStep();
     void soulsShieldRoom();
+    void soulsFightRoom();
+    bool soulsFightPair(Entity a, Entity b) const;
+    float soulsFightRoomFor(Entity a, Entity b) const;
     float bodySizeOf(Entity pawn) const;
     bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
@@ -600,6 +607,7 @@ private:
     uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;
     uint64_t shieldPushes_ = 0;
+    uint64_t fightPushes_ = 0;
     uint64_t ripostes_ = 0;
     uint64_t impales_ = 0;
     uint64_t lunges_ = 0;

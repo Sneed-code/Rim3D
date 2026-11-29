@@ -20,13 +20,17 @@
 #include "KeyBindings.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "ProtagonistPawn.h"
+#include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Souls.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -102,20 +106,16 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder)
 	Add(12.5f, EOp::Mark, FKey(), 0.0f, TEXT("tapped_heavy"));
 	Add(12.5f, EOp::Tap, Attack, 0.35f);
 	Add(14.5f, EOp::Mark, FKey(), 0.0f, TEXT("back_off"));
-	Add(14.5f, EOp::Tap, Back, 0.9f);
-	Add(15.6f, EOp::Mark, FKey(), 0.0f, TEXT("running_attack"));
-	Add(15.6f, EOp::Down, Sprint);
-	Add(15.6f, EOp::Down, Forward);
-	Add(16.4f, EOp::Tap, Attack, 0.08f);
-	Add(16.9f, EOp::Up, Forward);
-	Add(16.9f, EOp::Up, Sprint);
-	Add(18.5f, EOp::Tap, Back, 1.0f);
-	Add(19.7f, EOp::Mark, FKey(), 0.0f, TEXT("running_heavy"));
-	Add(19.7f, EOp::Down, Sprint);
-	Add(19.7f, EOp::Down, Forward);
-	Add(20.5f, EOp::Tap, Attack, 0.45f);
-	Add(21.3f, EOp::Up, Forward);
-	Add(21.3f, EOp::Up, Sprint);
+	Add(14.5f, EOp::Tap, Back, 1.6f);
+	Add(16.3f, EOp::Mark, FKey(), 0.0f, TEXT("running_attack"));
+	Add(16.3f, EOp::RunAt, FKey(), 2.6f);
+	Add(18.5f, EOp::Tap, Back, 1.6f);
+	Add(20.3f, EOp::Mark, FKey(), 0.0f, TEXT("running_heavy"));
+	{
+		FStep Run{20.3f, EOp::RunAt, FKey(), 3.0f, FString()};
+		Run.Hold = 0.45f;
+		Steps.Add(Run);
+	}
 	Add(22.8f, EOp::HealFoe);
 	Add(23.0f, EOp::Approach, FKey(), 2.2f);
 	Add(24.5f, EOp::Mark, FKey(), 0.0f, TEXT("jump_attack"));
@@ -147,12 +147,17 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder)
 	Add(55.0f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
 	Lines.Add(TEXT("frame,t,step,label,me_x,me_y,me_z,me_pel_x,me_pel_y,me_pel_z,me_head_x,me_head_y,me_head_z,me_hand_x,me_hand_y,me_hand_z,")
 		TEXT("me_footl_z,me_footr_z,me_clip,me_kind,me_phase,me_sim_x,me_sim_y,me_jump_h,foe_pel_x,foe_pel_y,foe_pel_z,foe_clip,foe_kind,foe_phase,")
-		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage"));
+		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage,")
+		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,sim"));
 }
 
 FDuelRecorder::~FDuelRecorder()
 {
 	UGameViewportClient::OnScreenshotCaptured().Remove(CaptureHandle);
+	if (USimSubsystem* Bridge = Hooked.Get())
+	{
+		Bridge->OnSimEvent.Remove(EventHandle);
+	}
 	FFileHelper::SaveStringArrayToFile(Lines, *(Folder / TEXT("frames.csv")));
 }
 
@@ -195,6 +200,28 @@ void FDuelRecorder::OnCaptured(int32 Width, int32 Height, const TArray<FColor>& 
 	}
 }
 
+void FDuelRecorder::OnSimEvent(const colony::Event& Event)
+{
+	const auto Who = [this](colony::Entity E) { return E == MeId ? TEXT("me") : (E == FoeId ? TEXT("foe") : TEXT("other")); };
+	if (Event.type == colony::EventType::CommandFailed)
+	{
+		// Any refused order (the player's swings and moves are the ones this run sends).
+		FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+		Why.ReplaceInline(TEXT(","), TEXT(";"));
+		SimNotes += FString::Printf(TEXT("refused:%s | "), *Why);
+	}
+	else if (Event.type == colony::EventType::MeleeSwing && (Event.thing == MeId || Event.thing == FoeId))
+	{
+		SimNotes += FString::Printf(TEXT("swing:%s>%s | "), Who(Event.thing), Event.target == colony::kNoEntity ? TEXT("none") : Who(Event.target));
+	}
+	else if (Event.type == colony::EventType::MeleeHit && (Event.thing == MeId || Event.thing == FoeId))
+	{
+		FString What = UTF8_TO_TCHAR(Event.message.c_str());
+		What.ReplaceInline(TEXT(","), TEXT(";"));
+		SimNotes += FString::Printf(TEXT("%s:%s>%s %.0f | "), *What, Who(Event.thing), Who(Event.target), FMath::Max(Event.amount, Event.stopped));
+	}
+}
+
 bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me, colony::Entity Foe, TArray<FString>& Notes)
 {
 	if (!World || !Bridge.GetSim())
@@ -202,6 +229,13 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 		return false;
 	}
 	colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge.GetSim());
+	MeId = Me;
+	FoeId = Foe;
+	if (!Hooked.IsValid())
+	{
+		Hooked = &Bridge;
+		EventHandle = Bridge.OnSimEvent.AddRaw(this, &FDuelRecorder::OnSimEvent);
+	}
 	const float Delta = World->GetDeltaSeconds();
 	Clock += Delta;
 	const colony::ThingView* MeView = Me != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Me) : nullptr;
@@ -232,6 +266,13 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				{
 					Press(World, Forward, true);
 				}
+				break;
+			case EOp::RunAt:
+				RunWithin = Step.Arg;
+				RunHold = Step.Hold;
+				RunUntil = Clock + 3.0f;
+				Press(World, Rim3DKeys::Get(ERim3DAction::Sprint), true);
+				Press(World, Forward, true);
 				break;
 			case EOp::BreakPoise:
 				if (Sim.things().spawned(Foe))
@@ -272,6 +313,18 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 	{
 		ApproachUntil = -1.0f;
 		Press(World, Forward, false);
+	}
+	if (RunUntil >= 0.0f && (Apart <= RunWithin || Clock > RunUntil))
+	{
+		// Within reach of a running attack: the press, and the run let go of once the attack is under way.
+		if (Clock <= RunUntil)
+		{
+			Press(World, Rim3DKeys::Get(ERim3DAction::Attack), true);
+			Releases.Add({Clock + RunHold, Rim3DKeys::Get(ERim3DAction::Attack)});
+		}
+		Releases.Add({Clock + RunHold + 0.15f, Rim3DKeys::Get(ERim3DAction::Sprint)});
+		Releases.Add({Clock + RunHold + 0.15f, Forward});
+		RunUntil = -1.0f;
 	}
 	if (FoeView && !FoeView->dead && Sim.things().spawned(Foe) && Clock - LastBlowAt > 0.25f)
 	{
@@ -342,6 +395,30 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 		FoePel.X, FoePel.Y, FoePel.Z, *DuelRecClip(Bridge, FoeView), *DuelRecKind(FoeView), FoeView ? static_cast<int32>(FoeView->meleePhase) : -1,
 		FoeView && FoeView->downed ? 1 : 0, FoeView && FoeView->dead ? 1 : 0, FoeView && FoeView->meleeStunned ? 1 : 0,
 		Cam.X, Cam.Y, Cam.Z, CamRot.Pitch, CamRot.Yaw, *Keys.TrimEnd(), *Damage.TrimEnd()));
+	// What the sim thinks of the player and the foe this frame (why a press didn't go: stunned, too soon after a blocked
+	// blow, rolling, out of stamina, a press kept for later).
+	{
+		const entt::registry& Reg = Sim.things().registry();
+		const int64 Now = Sim.time().steps;
+		const colony::Melee* MeM = Reg.valid(Me) ? Reg.try_get<colony::Melee>(Me) : nullptr;
+		const colony::Melee* FoeM = Reg.valid(Foe) ? Reg.try_get<colony::Melee>(Foe) : nullptr;
+		const UProtagonistSubsystem* Protagonist = World->GetSubsystem<UProtagonistSubsystem>();
+		const AProtagonistPawn* Body = Protagonist ? Protagonist->GetBody() : nullptr;
+		FString Said = SimNotes;
+		SimNotes.Reset();
+		Lines.Last() += FString::Printf(TEXT(",%.2f,%.0f,%lld,%lld,%lld,%s,%d,%d,%d,%d,%.2f,%d,%.0f,%lld,%d,%.3f,%.3f,%s"),
+			Apart, Reg.valid(Me) ? Sim.melee().stamina(Me) : 0.0f,
+			static_cast<long long>(MeM ? FMath::Max<int64>(0, MeM->stunUntil - Now) : 0),
+			static_cast<long long>(MeM ? FMath::Max<int64>(0, MeM->attackAfter - Now) : 0),
+			static_cast<long long>(MeM ? FMath::Max<int64>(0, MeM->openUntil - Now) : 0),
+			MeM && MeM->buffered != colony::SoulsAttack::None ? UTF8_TO_TCHAR(colony::soulsAttackName(MeM->buffered)) : TEXT("-"),
+			MeM && MeM->mistimed ? 1 : 0, MeM && MeM->holding ? 1 : 0, Reg.valid(Me) && Sim.combat().rollLocked(Me) ? 1 : 0,
+			Body && Body->IsSprinting() ? 1 : 0, Body ? static_cast<float>(Body->GetLocalVelocity().Size()) : 0.0f,
+			MeM ? MeM->stepsLeft : 0, Reg.valid(Foe) ? Sim.melee().stamina(Foe) : 0.0f,
+			static_cast<long long>(FoeM ? FMath::Max<int64>(0, FoeM->attackAfter - Now) : 0),
+			Reg.valid(Foe) && (Reg.all_of<colony::Blocking>(Foe) || Sim.melee().blocking(Foe)) ? 1 : 0,
+			Body ? Body->GetSimPosition().X : 0.0, Body ? Body->GetSimPosition().Y : 0.0, *Said.TrimEnd());
+	}
 	++Frames;
 	if (Next >= Steps.Num())
 	{

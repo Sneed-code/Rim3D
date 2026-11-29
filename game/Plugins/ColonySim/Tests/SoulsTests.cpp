@@ -1002,3 +1002,44 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     }
     CHECK(std::fabs(reg.get<Position>(friendBehind).x - bx) < 0.2f);
 }
+
+TEST_CASE("Souls: two fighters engaged with each other keep their fighting room; the player's walk stops at it") {
+    auto sim = soulsTestSim(45);
+    const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    soulsTestFace(*sim, hero, 1.0f, 0.0f);
+    const Entity foe = soulsTestPawn(*sim, 31.0f, 30.5f, "Melee_Gladius");  // half a metre: hips inside each other
+    soulsTestFace(*sim, foe, -1.0f, 0.0f);
+    entt::registry& reg = sim->things().registry();
+    const float room = sim->melee().souls().fightRoom;
+    SOULS_REQUIRE(room > 0.5f);
+    const float heroX = reg.get<Position>(hero).x;
+    float lastGap = 0.5f;
+    float worstJump = 0.0f;
+    for (int s = 0; s < 40; ++s) {
+        Melee& engaged = reg.get_or_emplace<Melee>(foe);
+        engaged.target = hero;
+        engaged.engagedAt = sim->time().steps;
+        sim->step();
+        const Position& a = reg.get<Position>(hero);
+        const Position& b = reg.get<Position>(foe);
+        const float gap = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        worstJump = std::max(worstJump, gap - lastGap);
+        lastGap = gap;
+    }
+    MESSAGE("gap " << lastGap << " m, biggest widening in a step " << worstJump << " m");
+    CHECK(lastGap >= room - 0.02f);
+    CHECK(worstJump <= 2.0f * sim->melee().souls().fightPushPerStep + 0.05f);
+    CHECK(sim->melee().fightPushes() > 0);
+    CHECK(reg.get<Position>(hero).x == doctest::Approx(heroX).epsilon(0.001));  // the player's place is its own
+    // The player's walk: not further into the room, but out of it or round it.
+    const Position& f = reg.get<Position>(foe);
+    const float nearX = f.x - room + 0.05f;
+    CHECK_FALSE(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
+    CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX - 0.05f, f.y, f.level));
+    CHECK(sim->melee().fightRoomClear(hero, f.x - room - 0.3f, f.y, f.x - room - 0.2f, f.y, f.level));
+    // Not engaged (no swing at each other for 10 s): no room kept.
+    for (int s = 0; s < 310; ++s) {
+        sim->step();
+    }
+    CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
+}

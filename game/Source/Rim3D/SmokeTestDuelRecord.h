@@ -11,6 +11,8 @@
 #include "InputCoreTypes.h"
 
 #include "ColonySim/Entity.h"
+#include "ColonySim/Events.h"
+#include "UObject/WeakObjectPtr.h"
 
 class UWorld;
 class USimSubsystem;
@@ -38,6 +40,7 @@ private:
 		WearTorso,   // cuts to the downed opponent's torso until the sword's impale would kill it
 		HealFoe,     // the opponent back to full health
 		Mark,        // a label in the log
+		RunAt,       // hold sprint and W, and once within Arg metres of the opponent press attack for Hold seconds (at most 3 s)
 	};
 	struct FStep
 	{
@@ -46,9 +49,11 @@ private:
 		FKey Key;
 		float Arg = 0.0f;
 		FString Label;
+		float Hold = 0.08f;
 	};
 	void Press(UWorld* World, const FKey& Key, bool bDown);
 	void OnCaptured(int32 Width, int32 Height, const TArray<FColor>& Colors);
+	void OnSimEvent(const colony::Event& Event);
 
 	FString Folder;
 	TArray<FStep> Steps;
@@ -62,10 +67,18 @@ private:
 	TSet<FKey> Held;
 	float ApproachUntil = -1.0f;
 	float ApproachWithin = 0.0f;
+	float RunUntil = -1.0f;
+	float RunWithin = 0.0f;
+	float RunHold = 0.08f;
 	float DownUntil = -1.0f;
 	float WearUntil = -1.0f;
 	float LastBlowAt = -1.0f;
 	FString Label;
 	TArray<FString> Lines;
 	int32 DamageSeen = 0;
+	TWeakObjectPtr<USimSubsystem> Hooked;
+	FDelegateHandle EventHandle;
+	colony::Entity MeId = colony::kNoEntity;
+	colony::Entity FoeId = colony::kNoEntity;
+	FString SimNotes;  // what the sim said since the last frame: refused orders, swings, hits
 };

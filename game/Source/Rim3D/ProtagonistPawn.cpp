@@ -105,6 +105,8 @@ namespace
 	constexpr double ProtagonistFollowTeleport = 500.0;
 	// The engine's default vignette, which the pulses add to.
 	constexpr float ProtagonistBaseVignette = 0.4f;
+	// Walking through one of its own sword swings: this share of the slow walk (a shuffle, not a glide).
+	constexpr float ProtagonistSwingWalkShare = 0.6f;
 	// Elden Ring's fight camera (sneed 2026-11-29: "the camera as I fight feels wrong, it's not like Elden Ring"), with
 	// a melee weapon or fists in hand in third person:
 	// - it glides after the body instead of riding every lurch of an attack's step, a warp or a stagger (the body's place
@@ -118,9 +120,9 @@ namespace
 	constexpr float ProtagonistMeleeLockEaseSeconds = 0.2f;
 	constexpr float ProtagonistMeleeLockTurn = 280.0f;
 	constexpr float ProtagonistMeleeLockNear = 2.0f;
-	constexpr float ProtagonistMeleeLockPitchBase = -11.0f;
-	constexpr float ProtagonistMeleeLockPitchShare = 0.55f;
-	constexpr float ProtagonistMeleeLockPitchMin = -32.0f;
+	constexpr float ProtagonistMeleeLockPitchBase = -6.0f;
+	constexpr float ProtagonistMeleeLockPitchShare = 0.35f;
+	constexpr float ProtagonistMeleeLockPitchMin = -20.0f;
 	constexpr float ProtagonistMeleeLockPitchMax = 4.0f;
 	constexpr float ProtagonistMeleeLockPitchSeconds = 0.35f;
 	constexpr float ProtagonistMeleeFeelShare = 0.3f;
@@ -515,7 +517,13 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// ... and so do load, worn weight and hunger (a starving colonist walks at 75%): the sim's own factor.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Thing);
 		const float SimFactor = Self ? FMath::Clamp(Self->moveFactor, 0.05f, 2.0f) : 1.0f;
-		const float Speed = bWalk ? kWalkSpeed : (bSprinting ? FMath::Max(CruiseSpeed * kSprintFactor, kMinSprintSpeed) : CruiseSpeed);
+		float Speed = bWalk ? kWalkSpeed : (bSprinting ? FMath::Max(CruiseSpeed * kSprintFactor, kMinSprintSpeed) : CruiseSpeed);
+		// Through one of its own sword attacks the feet only shuffle (PC recording 2026-11-29: a heavy started from a sprint
+		// slid on at 5.5 m/s right past the enemy, the swing playing over a glide). A running attack's own clip carries it.
+		if (Self && Self->meleeKind != 255 && Self->meleePhase != colony::MeleePhase::Ready)
+		{
+			Speed = FMath::Min(Speed, kWalkSpeed * ProtagonistSwingWalkShare);
+		}
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
@@ -552,8 +560,11 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 			const colony::ParkourColumn Column = Bridge->GetSim()->parkour().column(FMath::FloorToInt32(ToX), FMath::FloorToInt32(ToY), Level);
 			return Map.inBounds(colony::CellPos{FMath::FloorToInt32(ToX), FMath::FloorToInt32(ToY), 0}) && Column.kind != colony::ParkourColumn::Kind::Blocked;
 		}
+		// ... nor into the fighting room of someone it is fighting (SoulsRules fightRoom; PC recording 2026-11-29: the hips
+		// went inside each other and the lock-on view swung round as they crossed).
 		return colony::swimmerFitsAt(Map, ToX, ToY, colony::kPawnRadius, Level) &&
-			Bodies.bodiesClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level);
+			Bodies.bodiesClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level) &&
+			Bridge->GetSim()->melee().fightRoomClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level);
 	};
 	// Pushing into stairs or a ladder (or back towards them from their head, into the stairwell over them, which may
 	// have a floor laid) climbs them. A climbable wall is the same (docs/design/climbing.md): walking into it climbs it,

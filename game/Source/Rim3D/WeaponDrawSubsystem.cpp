@@ -2149,7 +2149,10 @@ bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold)
 	}
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const AProtagonistPawn* Body = Protagonist ? Protagonist->GetBody() : nullptr;
-	const float Speed = FMath::Sqrt(Me->vx * Me->vx + Me->vy * Me->vy);
+	// How fast it is going, metres a second: the snapshot's pace is metres a step (it was compared as metres a second, so
+	// the player's running attacks never came: PC recording 2026-11-29), and the body Unreal walks is the truer one.
+	const float SimSpeed = FMath::Sqrt(Me->vx * Me->vx + Me->vy * Me->vy) * static_cast<float>(colony::kStepsPerRealSecondAt1x);
+	const float Speed = FMath::Max(SimSpeed, Body ? static_cast<float>(Body->GetLocalVelocity().Size()) : 0.0f);
 	colony::MeleeCommand Order{Me->id, Target, colony::MeleeMode::Attack};
 	Order.heavy = bHeavy;
 	Order.hold = bHeavy && bHold;

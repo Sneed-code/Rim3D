@@ -301,7 +301,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 			{
 				State->FoeDownSince = State->Clock;
 			}
-			else if (State->Clock - State->FoeDownSince > DuelSmokeRematchSeconds)
+			else if (State->Clock - State->FoeDownSince > (bRecord ? 3.0f * DuelSmokeRematchSeconds : DuelSmokeRematchSeconds))
 			{
 				if (Foe)
 				{
