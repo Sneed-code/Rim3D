@@ -1178,7 +1178,7 @@ namespace
 		auto* PupilNight = Scalar(TEXT("PupilNight"), 2.0f, 440);  // and in the dark
 		auto* Caustic = Scalar(TEXT("IrisCaustic"), 0.35f, 460);
 		auto* Exposure = Make(UMaterialExpressionEyeAdaptation::StaticClass(), -1500, 480);
-		auto* Veins = Scalar(TEXT("VeinsAmount"), 1.0f, 500);
+		auto* Veins = Scalar(TEXT("VeinsAmount"), 0.6f, 500);
 		auto* Limbus = Scalar(TEXT("LimbusDark"), 0.55f, 600);
 		auto* Corner = Scalar(TEXT("CornerShade"), 0.3f, 700);
 		// Without MetaHuman's iris texture (no MetaHumans in the project) the MakeHuman texture's own pattern is used.
@@ -1221,7 +1221,14 @@ namespace
 			// T_Iris_A_H_Alt is MetaHuman's iris *height* map, not its colour: the pupil is no darker in it, and as the
 			// iris's brightness it left a milky grey pupil and iris (title thread's PC close-up, 2026-11-29). It only
 			// varies the picked colour a little now (fibres lighter, crypts darker); the pupil is drawn black here.
-			"float3 iris = irisBase * lerp(0.7, 1.2, saturate(pattern));\n"
+			"float3 iris = irisBase * lerp(0.55, 1.3, saturate(pattern));\n"
+			// Fine radial fibres and a lighter speckle through them (a plain ring read as a flat green donut, PC round 1),
+			// and a little less saturated than the swatch, as real irises are.
+			"float ang = atan2(q.y, q.x);\n"
+			"float fib = sin(ang * 61.0 + 3.0 * sin(ang * 7.0 + rr * 9.0)) * 0.5 + 0.5;\n"
+			"float fib2 = sin(ang * 23.0 - 2.0 * sin(ang * 5.0) + rr * 5.0) * 0.5 + 0.5;\n"
+			"iris *= lerp(0.78, 1.18, fib * 0.6 + fib2 * 0.4);\n"
+			"iris = lerp(dot(iris, float3(0.3, 0.59, 0.11)).xxx, iris, 0.8);\n"
 			"iris *= 1.0 - 0.3 * (1.0 - smoothstep(0.3, 0.55, rr));\n"                            // the darker collarette round the pupil
 			"iris *= smoothstep(p1 * 0.92, p1 * 1.08, rr);\n"                             // the pupil: black
 			// The cornea gathers light into the iris's outer part (the collarette ring stays darker), as in MetaHuman's eye.
@@ -1230,7 +1237,7 @@ namespace
 			// The sclera: the base's colour, MetaHuman's veins (their red lines show as less red in the texture).
 			// The white of the eye is never paper white (MetaHuman keeps it about 0.6 to 0.7): the MakeHuman texture's was
 			// near 1 and glowed out of a dark face.
-			"float3 scl = min(Texture2DSample(Tex, TexSampler, UV).rgb * Tint * 0.75, 0.68);\n"
+			"float3 scl = min(Texture2DSample(Tex, TexSampler, UV).rgb * Tint * 0.8, 0.72);\n"
 			"float2 e = (UV - c) / 0.28;\n"
 			"float3 vt = Texture2DSample(VeinTex, VeinTexSampler, 0.5 + e * 0.47).rgb;\n"
 			"float vein = saturate((1.0 - vt.r) * 4.0) * Veins;\n"
