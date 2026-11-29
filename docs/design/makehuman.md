@@ -268,7 +268,13 @@ by `IrisColour`/`IrisAmount` (the creator's eye colour as picked, no longer dark
 irises near black) or the MakeHuman texture's own iris colour (x1.5), pupil
 by `PupilScale`, a dark limbal ring (`LimbusDark`). The sclera is the MakeHuman texture's with MetaHuman's veins
 (`T_Veins_D_Alt`, `VeinsAmount`), shaded towards the lids and corners (`CornerShade`, also ambient occlusion). Clear
-coat shading: a glass-smooth wet film (`CoatRoughness` 0.03) over a softer iris (0.55) and sclera (0.3). Not yet: the
+coat shading: a glass-smooth wet film (`CoatRoughness` 0.03) over a softer iris (0.55) and sclera (0.3). Since 2026-11-29 (sneed: "dull and grey, can't see the iris"): `T_Iris_A_H_Alt` turned out to be
+MetaHuman's iris height map (milky grey pupil and iris), so it only varies the picked colour (x0.7 to x1.2), a darker
+collarette, the pupil drawn black; the white capped at 0.68 (it glowed out of dark faces); Specular 0.25, CoatRoughness 0.06, the outer iris catches a little more light
+(`IrisCaustic` 0.35), `Coat` 0.7 (the film's sky reflection lay over the iris like a grey veil), and **the pupil follows
+the light**: the material reads the camera's exposure (EyeAdaptation node) as an EV and scales the pupil from `PupilDay`
+(0.85, about 2.5 mm) at EV 13 and above to `PupilNight` (2.0, about 6 mm) at EV 5 and below, at the camera's own
+adaptation speed; a few instructions a pixel. Not yet: the
 MetaHumans' separate tear-line and eye-occlusion meshes (MakeHuman has none; BACKLOG). The engine's full MetaHuman eye
 (`/MetaHumanCharacter/Lookdev_UHM/Eye`, Eye shading model) needs MetaHuman's eye mesh and UVs, so it is not used. Wrinkles: `make_wrinkle_map` (config `"wrinkles"`: groups of face-unit morphs)
 writes `wrinkles.png` (forehead, brow furrow, smile, nose in RGBA) from how each group squeezes the skin, creases

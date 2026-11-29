@@ -1218,13 +1218,19 @@ namespace
 			"float L = Texture2DSample(Iris, IrisSampler, 0.5 + qd * 0.46).r;\n"
 			"float own = Texture2DSample(Tex, TexSampler, c + qd * 0.111).r;\n"   // fallback without MetaHuman's texture
 			"float pattern = lerp(own / max(lum, 0.02) * 0.7, L, saturate(PatternAmount));\n"
-			// The pattern shapes the picked colour (its fibres a little lighter, its crypts darker), the pupil black.
-			"float3 iris = irisBase * 1.25 * pow(saturate(pattern / 0.62), 0.75);\n"
+			// T_Iris_A_H_Alt is MetaHuman's iris *height* map, not its colour: the pupil is no darker in it, and as the
+			// iris's brightness it left a milky grey pupil and iris (title thread's PC close-up, 2026-11-29). It only
+			// varies the picked colour a little now (fibres lighter, crypts darker); the pupil is drawn black here.
+			"float3 iris = irisBase * lerp(0.7, 1.2, saturate(pattern));\n"
+			"iris *= 1.0 - 0.3 * (1.0 - smoothstep(0.3, 0.55, rr));\n"                            // the darker collarette round the pupil
+			"iris *= smoothstep(p1 * 0.92, p1 * 1.08, rr);\n"                             // the pupil: black
 			// The cornea gathers light into the iris's outer part (the collarette ring stays darker), as in MetaHuman's eye.
 			"iris *= 1.0 + Caustic * smoothstep(0.35, 0.75, rr) * (1.0 - smoothstep(0.85, 1.0, rr));\n"
 			"iris *= 1.0 - Limbus * smoothstep(0.8, 1.0, rr);\n"
 			// The sclera: the base's colour, MetaHuman's veins (their red lines show as less red in the texture).
-			"float3 scl = Texture2DSample(Tex, TexSampler, UV).rgb * Tint;\n"
+			// The white of the eye is never paper white (MetaHuman keeps it about 0.6 to 0.7): the MakeHuman texture's was
+			// near 1 and glowed out of a dark face.
+			"float3 scl = min(Texture2DSample(Tex, TexSampler, UV).rgb * Tint * 0.75, 0.68);\n"
 			"float2 e = (UV - c) / 0.28;\n"
 			"float3 vt = Texture2DSample(VeinTex, VeinTexSampler, 0.5 + e * 0.47).rgb;\n"
 			"float vein = saturate((1.0 - vt.r) * 4.0) * Veins;\n"
@@ -1253,11 +1259,11 @@ namespace
 			"return lerp(0.3, 0.55, (1.0 - smoothstep(0.97, 1.05, rr)) * (1.0 - smoothstep(1.0, 1.07, Geo.z)));"),
 			{{TEXT("Geo"), Geo, 0}}, -600, 250);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		auto* Specular = Scalar(TEXT("Specular"), 0.35f, 900);
+		auto* Specular = Scalar(TEXT("Specular"), 0.25f, 900);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
 		auto* Coat = Scalar(TEXT("Coat"), 0.7f, 1000);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Coat, TEXT(""), MP_CustomData0);
-		auto* CoatRough = Scalar(TEXT("CoatRoughness"), 0.03f, 1100);
+		auto* CoatRough = Scalar(TEXT("CoatRoughness"), 0.06f, 1100);
 		UMaterialEditingLibrary::ConnectMaterialProperty(CoatRough, TEXT(""), MP_CustomData1);
 		// Soft occlusion in the corners and under the lids, where the eyelids hide the sky.
 		auto* Occlusion = Custom(TEXT("EyeOcclusion"), CMOT_Float1,
