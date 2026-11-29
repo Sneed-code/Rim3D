@@ -11,3 +11,6 @@ Creator smoke test (`tools/smoke.ps1 -Test creator`, 4K skin = the new `skin_sca
   and groin after the groin was evened to the body's tone (compare with `male_deep_torso.jpg` / `male_deep_hands.jpg`).
 - `male_head_presets_recoloured.jpg`: the 13 synth faces recoloured to CreatorMale's tone (how Bruce was picked).
 - `sheet_v2_male.jpg`: top row new (light face, deep face, deep torso); bottom: new groin, old deep torso, old hands.
+
+## Round 3
+- `v3_*_light_face`: scanned skin together with the MetaHuman-style eyes from #491 (branch at aa42da8c, MakeHumanArt rerun).
