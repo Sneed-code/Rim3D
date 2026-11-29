@@ -3578,9 +3578,9 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	{
 		const float Height = bHasLooks ? Looks.Height : 1.0f;
 		const FVector Pelvis = PawnMotionBoneAt(*TraverseClip, TraversePelvisBone, ClipTime);
-		const FVector Root = PawnMotionBoneAt(*TraverseClip, 0, ClipTime);
+		const FVector ClipRoot = PawnMotionBoneAt(*TraverseClip, 0, ClipTime);
 		const bool bRootTakenOut = TraverseClip->bEnableRootMotion || TraverseClip->bForceRootLock;
-		const FVector Drawn = (bRootTakenOut ? Pelvis - Root : Pelvis) * Height;  // the hips as the pose draws them, mesh space
+		const FVector Drawn = (bRootTakenOut ? Pelvis - ClipRoot : Pelvis) * Height;  // the hips as the pose draws them, mesh space
 		const FVector DrawnActor(Drawn.Y, -Drawn.X, Drawn.Z);  // the mesh's +Y is the actor's +X, its -X the actor's +Y
 		TraverseOffset = FVector(-DrawnActor.X, -DrawnActor.Y, (Pelvis.Z - TraverseLandGround) * Height - DrawnActor.Z);
 	}
