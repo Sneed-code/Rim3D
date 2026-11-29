@@ -3238,6 +3238,43 @@ namespace
 	};
 }
 
+namespace
+{
+	/** A bone of Clip at Time where the pose draws it (cm, mesh space): a clip with root motion (or a forced root lock)
+	 *  has its root held still (at its reference pose, its first frame or nought, as the clip says) and the bones drawn
+	 *  about that; any other plays its root track as it is. */
+	FVector PawnTraverseDrawnBone(const UAnimSequence& Clip, int32 Bone, double Time)
+	{
+		const FReferenceSkeleton& Ref = Clip.GetSkeleton()->GetReferenceSkeleton();
+		const auto Comp = [&Clip, &Ref](int32 Of, double At)
+		{
+			FTransform Out = FTransform::Identity;
+			for (int32 Each = Of; Each != INDEX_NONE; Each = Ref.GetParentIndex(Each))
+			{
+				FTransform Local;
+				Clip.GetBoneTransform(Local, FSkeletonPoseBoneIndex(Each), FAnimExtractContext(At), false);
+				Out = Out * Local;
+			}
+			return Out;
+		};
+		const FTransform Bones = Comp(Bone, Time);
+		if (!Clip.bEnableRootMotion && !Clip.bForceRootLock)
+		{
+			return Bones.GetLocation();
+		}
+		FTransform Lock = FTransform::Identity;
+		if (Clip.RootMotionRootLock == ERootMotionRootLock::RefPose && Ref.GetNum() > 0)
+		{
+			Lock = Ref.GetRefBonePose()[0];
+		}
+		else if (Clip.RootMotionRootLock == ERootMotionRootLock::AnimFirstFrame)
+		{
+			Lock = Comp(0, 0.0);
+		}
+		return (Bones.GetRelativeTransform(Comp(0, Time)) * Lock).GetLocation();
+	}
+}
+
 void ASimPawnActor::PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
@@ -3372,7 +3409,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				{
 					const FPawnTraversePath Path(*TraverseClip);
 					TraverseFrom = PawnJumpClipTime(TraverseClip, false);  // from its touch-down
-					// The clip's ground: the lowest its lower foot goes, in the same frame as its hips (root and all).
+					// The clip's ground: the lowest its lower foot is drawn, less the ankle's height over the sole.
 					const FReferenceSkeleton& Ref = TraverseClip->GetSkeleton()->GetReferenceSkeleton();
 					TraversePelvisBone = Ref.FindBoneIndex(TEXT("pelvis"));
 					const int32 FootL = Ref.FindBoneIndex(TEXT("foot_l"));
@@ -3383,9 +3420,8 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 						double Ground = 1.0e9;
 						for (double At = 0.0; At <= TraverseClip->GetPlayLength(); At += 1.0 / 60.0)
 						{
-							Ground = FMath::Min(Ground, FMath::Min(PawnMotionBoneAt(*TraverseClip, FootL, At).Z, PawnMotionBoneAt(*TraverseClip, FootR, At).Z));
+							Ground = FMath::Min(Ground, FMath::Min(PawnTraverseDrawnBone(*TraverseClip, FootL, At).Z, PawnTraverseDrawnBone(*TraverseClip, FootR, At).Z));
 						}
-						// The foot bone is at the ankle, over the sole by as much as it is in the skeleton's standing pose.
 						FTransform FootRef = FTransform::Identity;
 						for (int32 Bone = FootL; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
 						{
@@ -3577,12 +3613,9 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	if (T.kind == TraverseKind::Land && TraversePelvisBone != INDEX_NONE)
 	{
 		const float Height = bHasLooks ? Looks.Height : 1.0f;
-		const FVector Pelvis = PawnMotionBoneAt(*TraverseClip, TraversePelvisBone, ClipTime);
-		const FVector ClipRoot = PawnMotionBoneAt(*TraverseClip, 0, ClipTime);
-		const bool bRootTakenOut = TraverseClip->bEnableRootMotion || TraverseClip->bForceRootLock;
-		const FVector Drawn = (bRootTakenOut ? Pelvis - ClipRoot : Pelvis) * Height;  // the hips as the pose draws them, mesh space
-		const FVector DrawnActor(Drawn.Y, -Drawn.X, Drawn.Z);  // the mesh's +Y is the actor's +X, its -X the actor's +Y
-		TraverseOffset = FVector(-DrawnActor.X, -DrawnActor.Y, (Pelvis.Z - TraverseLandGround) * Height - DrawnActor.Z);
+		const FVector Drawn = PawnTraverseDrawnBone(*TraverseClip, TraversePelvisBone, ClipTime) * Height;  // the hips as drawn, mesh space
+		// The hips over the actor (the mesh's +Y is the actor's +X, its -X the actor's +Y); the clip's ground on the actor's.
+		TraverseOffset = FVector(-Drawn.Y, Drawn.X, -TraverseLandGround * Height);
 	}
 }
 
