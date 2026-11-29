@@ -1,0 +1,44 @@
+{
+	"test": "duel",
+	"status": "pass",
+	"durationSeconds": 70.588306598365307,
+	"errors": [],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "1280x720",
+	"phases": [
+		{
+			"phase": "duel",
+			"frames": 1921,
+			"avgFps": 29.999997711181816,
+			"p95FrameMs": 33.333335876464844,
+			"medianGameThreadMs": 7.6378998756408691,
+			"medianRenderThreadMs": 23.24799919128418,
+			"medianGpuMs": 13.346799850463867,
+			"actors": 0,
+			"screenshot": "duel/duel.png"
+		}
+	],
+	"notes": [
+		"duel: you hold a gladius and a shield; hold left click for a heavy attack",
+		"duel record: lock_on at frame 5 (0.20 s), 0.90 m apart",
+		"duel record: walk_in at frame 17 (0.60 s), 0.92 m apart",
+		"duel record: light_combo at frame 108 (3.63 s), 0.98 m apart",
+		"duel record: guard at frame 180 (6.03 s), 1.01 m apart",
+		"duel record: charged_heavy at frame 281 (9.40 s), 1.24 m apart",
+		"duel record: tapped_heavy at frame 374 (12.50 s), 0.98 m apart",
+		"duel record: back_off at frame 434 (14.50 s), 1.21 m apart",
+		"duel record: running_attack at frame 488 (16.30 s), 0.92 m apart",
+		"duel record: running_heavy at frame 608 (20.30 s), 0.88 m apart",
+		"duel record: jump_attack at frame 735 (24.53 s), 1.03 m apart",
+		"duel record: jump_heavy at frame 810 (27.03 s), 0.90 m apart",
+		"duel record: roll at frame 885 (29.53 s), 0.99 m apart",
+		"duel record: impale at frame 960 (32.03 s), 1.01 m apart",
+		"duel record: down_foe at frame 1065 (35.53 s), 1.34 m apart",
+		"duel record: finisher_hack at frame 1200 (40.03 s), 1.01 m apart",
+		"duel record: wear_torso at frame 1305 (43.53 s), 1.03 m apart",
+		"duel record: finisher_impale at frame 1449 (48.33 s), 1.03 m apart",
+		"duel record: corpse at frame 1575 (52.53 s), 0.89 m apart",
+		"duel record: end at frame 1695 (56.53 s), 1.03 m apart",
+		"duel record: 1696 frames in Saved/Smoke/duel/rec"
+	]
+}
