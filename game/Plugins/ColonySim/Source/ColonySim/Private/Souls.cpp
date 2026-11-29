@@ -29,7 +29,7 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr const char* kSoulsKindNames[kSoulsAttackKinds] = {"Light",     "Heavy", "Charged",      "Running", "RunningHeavy",
                                                             "Jump",      "JumpHeavy", "Roll", "GuardCounter", "Riposte",
-                                                            "Backstab",  "GroundStab"};
+                                                            "Backstab",  "GroundStab", "Thrust"};
 
 // The pawn can act at all (Melee.cpp's meleeAble): not downed, stunned, patching or knocked down.
 bool soulsAble(const entt::registry& reg, Entity pawn) {
@@ -41,13 +41,19 @@ bool soulsAble(const entt::registry& reg, Entity pawn) {
 // light one over).
 bool soulsHeavyChain(SoulsAttack kind) {
     return kind == SoulsAttack::Heavy || kind == SoulsAttack::Charged || kind == SoulsAttack::RunningHeavy ||
-           kind == SoulsAttack::JumpHeavy || kind == SoulsAttack::GuardCounter;
+           kind == SoulsAttack::JumpHeavy || kind == SoulsAttack::GuardCounter || kind == SoulsAttack::Thrust;
 }
 
 // The attacks made standing where you are (a moveset's playerStaysPut leaves these where the body is and the feet free).
 bool soulsGroundedKind(SoulsAttack kind) {
     return kind == SoulsAttack::Light || kind == SoulsAttack::Heavy || kind == SoulsAttack::Charged || kind == SoulsAttack::Roll ||
            kind == SoulsAttack::GuardCounter;
+}
+
+// A dead body (Melee.cpp's own helper is private to it; unity builds need a name of our own).
+bool soulsDeadBody(const entt::registry& reg, Entity e) {
+    const Health* h = e != kNoEntity && reg.valid(e) ? reg.try_get<Health>(e) : nullptr;
+    return h != nullptr && h->dead;
 }
 
 size_t soulsIndex(SoulsAttack kind) { return std::min(static_cast<size_t>(kind), kSoulsAttackKinds - 1); }
@@ -99,6 +105,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         {10.0f, 3.2f, 0.0f, 1.0f},   // Riposte (Elden Ring: about 3x for a straight sword)
         {10.0f, 2.6f, 0.0f, 1.0f},   // Backstab (ripostes about 25% above backstabs)
         {10.0f, 1.8f, 0.0f, 1.0f},   // GroundStab
+        {50.0f, 1.5f, 3.0f, 1.4f},   // Thrust (sneed 2026-11-29: 50 stamina, a strong attack)
     };
     for (size_t i = 0; i < kSoulsAttackKinds; ++i) {
         r.kinds[i].stamina = defaults[i][0];
@@ -142,6 +149,8 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     r.earlyPressBreaksChain = def->flag("earlyPressBreaksChain", r.earlyPressBreaksChain);
     num("shieldRoom", r.shieldRoom);
     num("shieldPushPerStep", r.shieldPushPerStep);
+    num("fightRoom", r.fightRoom);
+    num("fightPushPerStep", r.fightPushPerStep);
     num("chargeShare", r.chargeShare);
     whole("minChargeSteps", r.minChargeSteps);
     whole("maxChargeSteps", r.maxChargeSteps);
@@ -179,6 +188,22 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("aiLungeCarryShare", r.aiLungeCarryShare);
     num("lungeChaseShare", r.lungeChaseShare);
     whole("aiLungeGapSteps", r.aiLungeGapSteps);
+    num("advanceStep", r.advanceStep);
+    num("advanceShare", r.advanceShare);
+    num("pushMaxBodySize", r.pushMaxBodySize);
+    whole("shoveSteps", r.shoveSteps);
+    num("thrustLunge", r.thrustLunge);
+    num("thrustRoom", r.thrustRoom);
+    num("thrustPushBase", r.thrustPushBase);
+    num("thrustPushPerMetre", r.thrustPushPerMetre);
+    num("thrustPushMax", r.thrustPushMax);
+    num("thrustDragFrom", r.thrustDragFrom);
+    whole("thrustDragSteps", r.thrustDragSteps);
+    whole("thrustCooldownSteps", r.thrustCooldownSteps);
+    num("moveArcHalfDegrees", r.moveArcHalfDegrees);
+    r.advanceShare = std::clamp(r.advanceShare, 0.0f, 1.0f);
+    r.shoveSteps = std::max(1, r.shoveSteps);
+    r.thrustDragSteps = std::max(1, r.thrustDragSteps);
     r.lungeChaseShare = std::clamp(r.lungeChaseShare, 0.0f, 1.0f);
     r.staminaMax = std::max(1.0f, r.staminaMax);
     r.regenSeconds = std::max(0.05f, r.regenSeconds);
@@ -195,6 +220,8 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         k.knockdown = def->flag((base + "knockdown").c_str(), k.knockdown);
         k.hyperArmor = def->flag((base + "hyperArmor").c_str(), k.hyperArmor);
         k.maxWarp = static_cast<float>(def->number((base + "maxWarp").c_str(), k.maxWarp));
+        k.advance = std::max(0.0f, static_cast<float>(def->number((base + "advance").c_str(), k.advance)));
+        k.push = std::max(0.0f, static_cast<float>(def->number((base + "push").c_str(), k.push)));
     }
     r.movesets.clear();
     for (const std::string& key : def->keys("movesets")) {
@@ -295,10 +322,12 @@ const SoulsMoveset* MeleeSystem::movesetOf(Entity pawn) const {
 bool MeleeSystem::hasMoveset(Entity pawn) const { return movesetOf(pawn) != nullptr; }
 
 const SoulsMoveset* MeleeSystem::soulsSetFor(Entity pawn, SoulsAttack kind) const {
-    if (const SoulsMoveset* ms = movesetOf(pawn); ms != nullptr && (kind != SoulsAttack::Running || ms->clips[soulsIndex(kind)].size() > 0)) {
+    // A running lunge and the thrust come from the weapon kind's lungeOnly set when the moveset has none of its own.
+    const bool ownKind = kind == SoulsAttack::Running || kind == SoulsAttack::Thrust;
+    if (const SoulsMoveset* ms = movesetOf(pawn); ms != nullptr && (!ownKind || ms->clips[soulsIndex(kind)].size() > 0)) {
         return ms;
     }
-    if (kind != SoulsAttack::Running || !souls_.enabled || !things_.registry().valid(pawn)) {
+    if (!ownKind || !souls_.enabled || !things_.registry().valid(pawn)) {
         return nullptr;
     }
     bool weapon = false;
@@ -337,6 +366,14 @@ bool MeleeSystem::hasLunge(Entity pawn) const {
     }
     const SoulsMoveset* ms = soulsSetFor(pawn, SoulsAttack::Running);
     return ms != nullptr && (!ms->lungeOnly || !ms->clips[soulsIndex(SoulsAttack::Running)].empty());
+}
+
+bool MeleeSystem::hasThrust(Entity pawn) const {
+    if (!souls_.enabled) {
+        return false;
+    }
+    const SoulsMoveset* ms = soulsSetFor(pawn, SoulsAttack::Thrust);
+    return ms != nullptr && !ms->clips[soulsIndex(SoulsAttack::Thrust)].empty();
 }
 
 float MeleeSystem::awaySpeed(Entity pawn, Entity target) const {
@@ -452,6 +489,9 @@ bool MeleeSystem::soulsLowTarget(Entity pawn, Entity target, bool player) const 
 
 SoulsAttack MeleeSystem::soulsKindFor(Entity pawn, const Melee* m, const SoulsPress& press) const {
     const bool rolled = combat_.rollLocked(pawn) || (m != nullptr && m->rollEndsAt > 0 && now() <= m->rollEndsAt + souls_.rollAttackSteps);
+    if (press.thrust) {
+        return SoulsAttack::Thrust;
+    }
     if (press.heavy) {
         if (m != nullptr && now() < m->counterUntil) {
             return SoulsAttack::GuardCounter;
@@ -490,7 +530,19 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
     };
     // A weapon kind still on the old swing has only its running lunge here (sneed 2026-11-28).
     const bool lungeOnly = movesetOf(pawn) == nullptr;
-    if (!souls_.enabled || (lungeOnly && !(press.running && !press.jumping && hasLunge(pawn))) || soulsLowTarget(pawn, target, player)) {
+    // The thrust (sneed 2026-11-29): a weapon with none can't thrust (the press does nothing); a body on the ground gets
+    // no thrust (the old low blows and finishers); a melee weapon is needed.
+    if (press.thrust) {
+        if (!souls_.enabled || !hasThrust(pawn)) {
+            return fail("no thrust with this weapon");
+        }
+        if (soulsLowTarget(pawn, target, player)) {
+            return attack(pawn, target, player, why);
+        }
+        if (const Melee* cool = reg.try_get<Melee>(pawn); cool != nullptr && now() < cool->thrustReadyAt) {
+            return fail("the thrust isn't ready yet");
+        }
+    } else if (!souls_.enabled || (lungeOnly && !(press.running && !press.jumping && hasLunge(pawn))) || soulsLowTarget(pawn, target, player)) {
         return attack(pawn, target, player, why);  // the old swing (it checks the rest)
     }
     if (!things_.spawned(pawn) || !reg.all_of<Posture, Mover>(pawn)) {
@@ -522,7 +574,7 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
     // A press at a foe that is open to it is a critical attack (Elden Ring: R1 near a stance-broken foe, or behind one).
     // sneed 2026-11-28: any open hit on a foe whose poise broke is the riposte (the impale); a backstab is a light press;
     // one knocked to the ground takes a stab whatever the press.
-    if (target != kNoEntity && !press.jumping) {
+    if (target != kNoEntity && !press.jumping && !press.thrust) {
         const SoulsAttack crit = criticalFor(pawn, target);
         if (crit == SoulsAttack::GroundStab || crit == SoulsAttack::Riposte || (crit != SoulsAttack::None && !press.heavy)) {
             kind = crit;
@@ -532,7 +584,7 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
         if (kind == SoulsAttack::RunningHeavy) {
             kind = SoulsAttack::Running;  // its lunge is its only running attack
         }
-        if (kind != SoulsAttack::Running) {
+        if (kind != SoulsAttack::Running && kind != SoulsAttack::Thrust) {
             return attack(pawn, target, player, why);
         }
     }
@@ -551,6 +603,11 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
                 // A running lunge is carried on through its wind-up (soulsLungeCarry): it reaches as far as that takes it.
                 lungeCarry = souls_.lungeTopSpeed * souls_.aiLungeCarryShare * soulsWindupSeconds(pawn, kind, *c);
             }
+        }
+        if (kind == SoulsAttack::Thrust) {
+            lungeCarry = std::max(0.0f, souls_.thrustLunge - clipStep);  // the thrust's lunge reaches this far
+        } else {
+            lungeCarry += souls_.kinds[soulsIndex(kind)].advance * souls_.advanceStep;  // and every attack's own step
         }
         const float reachTo = std::max(engageDistance(pawn, target), reach(pawn) + clipStep) + rules_.reachSlack + lungeCarry +
                               souls_.kinds[soulsIndex(kind)].maxWarp + (player ? rules_.playerReachSlack : 0.0f);
@@ -662,6 +719,9 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
             toolIndex = static_cast<uint8_t>(i);
         }
     }
+    if (kind == SoulsAttack::Thrust) {
+        toolIndex = impaleTool(*set);  // the thrust goes in with the point (its stab, else the hardest-hitting)
+    }
     // Pace: the clip's own, times the kind's and the moveset's speed, slowed by armour and quickened by skill.
     const float factor = combat_.attackTimeFactor(pawn) / swingSpeed(pawn) / std::max(0.1f, rule.speed * ms->speed);
     const float hitSeconds = clip != nullptr && clip->hitSeconds > 0.0f ? clip->hitSeconds : 0.5f;
@@ -675,6 +735,10 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         if (const Mover* mv = reg.try_get<Mover>(pawn)) {
             m.lungeSpeed = std::min(std::sqrt(mv->vx * mv->vx + mv->vy * mv->vy), souls_.lungeTopSpeed / static_cast<float>(kStepsPerRealSecondAt1x));
         }
+    }
+    if (kind == SoulsAttack::Thrust) {
+        ++thrusts_;
+        m.thrustReadyAt = now() + souls_.thrustCooldownSteps;  // hidden for now (sneed 2026-11-29: 2 s)
     }
     combat_.motion().stop(pawn);  // the last blow's clip (a combo goes straight on)
     m.phase = MeleePhase::Windup;
@@ -701,6 +765,12 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     m.counterUntil = 0;
     m.guardStun = false;
     m.footworkUntil = 0;
+    m.advanceLeft = 0.0f;
+    m.advanceSteps = 0;
+    if (const Position* at = reg.try_get<Position>(pawn)) {
+        m.startX = at->x;
+        m.startY = at->y;
+    }
     m.blockUntil = std::min(m.blockUntil, now());  // a weapon's guard drops to swing
     m.seed = splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL) ^
                         (static_cast<uint64_t>(k) << 8));
@@ -735,7 +805,28 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         // the clip where the body stands and the feet the player's (walking hands it to the upper body).
         const bool staysPut = player && ms->playerStaysPut && soulsGroundedKind(kind);
         combat_.motion().setLayers(pawn, false, staysPut);
-        if (target != kNoEntity && !staysPut) {
+        // Footwork into the blow (sneed 2026-11-29: "all melee attacks now advance you forward; every light attack is a
+        // step forward, a strong attack is two"; the thrust a quick lunge): the clip's own feet step and the rest of the
+        // distance is carried over it, step by step (soulsAdvanceCarry), never into a standing body's room or a wall.
+        const bool thrust = kind == SoulsAttack::Thrust;
+        const float advance = thrust ? souls_.thrustLunge : rule.advance * souls_.advanceStep;
+        const bool advances = !staysPut && advance > 0.0f;
+        if (advances) {
+            // A swing at nothing right before a wall or a trunk (chopping at a tree) doesn't step into it.
+            const Position& a = reg.get<Position>(pawn);
+            const Posture& facing = reg.get<Posture>(pawn);
+            const float ahead = std::max(0.6f, reach(pawn) * 0.8f);
+            const bool blockedAhead = target == kNoEntity && !motion.fits(pawn, a.x + facing.facingX * ahead, a.y + facing.facingY * ahead, a.level);
+            if (!blockedAhead) {
+                const int carrySteps = thrust ? windup : windup + static_cast<int>(std::lround(static_cast<float>(recovery) * souls_.advanceShare));
+                // What the clip's own feet cover by its end (some clips step in and back out again): the rest is carried.
+                const float own = std::max(0.0f, motion.forwardAt(clip->def, thrust ? hitSeconds : clipSeconds)) * motion.sizeScale(pawn);
+                m.advanceLeft = std::max(0.0f, advance - own);
+                m.advanceSteps = std::max(1, carrySteps);
+                combat_.motion().shiftClip(pawn, 0.0f, 1);  // the carry is laid on step by step, from this step
+            }
+        }
+        if (target != kNoEntity && !staysPut && !advances) {
             // Line up the blow (Elden Ring's tracking): stand idealInset inside the reach when it lands.
             const Position& a = reg.get<Position>(pawn);
             const Position& b = reg.get<Position>(target);
@@ -944,6 +1035,7 @@ bool MeleeSystem::soulsGuard(Entity attacker, const Melee& m, Entity victim, flo
     st->value -= soulsCost(attacker, m) * souls_.blockShare;
     st->lastUse = now();
     e.message = "blocked";
+    e.stopped = power;
     ++blocks_;
     const float negation = std::clamp(shield != nullptr ? souls_.shieldNegation : souls_.weaponNegation, 0.0f, 1.0f);
     if (shield != nullptr) {
@@ -1090,6 +1182,9 @@ bool MeleeSystem::soulsStepWindup(Entity pawn, Melee& m) {
     if (m.kind == SoulsAttack::Running) {
         soulsLungeCarry(pawn, m);  // the run carries on into the blow
     }
+    if (m.chargeSteps < 0) {
+        soulsAdvanceCarry(pawn, m);  // the step (or two, or the thrust's lunge) into the blow; held still while charging
+    }
     // The impale's victim, caught, stands where it is turned to the blade through the thrust (nothing else may walk or
     // turn it meanwhile: it stepped aside and the thrust went past, PC 2026-11-28).
     if (m.kind == SoulsAttack::Riposte && m.target != kNoEntity && reg.valid(m.target) && reg.all_of<Posture>(m.target)) {
@@ -1137,6 +1232,7 @@ bool MeleeSystem::soulsStepWindup(Entity pawn, Melee& m) {
 // recovery has run chainShare of its length.
 void MeleeSystem::soulsStepRecovery(Entity pawn, Melee& m) {
     entt::registry& reg = things_.registry();
+    soulsAdvanceCarry(pawn, m);  // the rest of the step through the blow (and a thrust's drag)
     if (m.kind == SoulsAttack::Running) {
         soulsLungeCarry(pawn, m);  // slowing out of the lunge, not stopping dead
         // The fighter AI runs on after a target still getting away (sneed 2026-11-28: "they don't stop running until you
@@ -1197,6 +1293,18 @@ void MeleeSystem::soulsStep() {
         return;
     }
     entt::registry& reg = things_.registry();
+    // A shield the fighter AI raised stays up only while the AI runs that body: one the player has taken over lowers it
+    // (PC recording 2026-11-29: the duel's player blocked blows with no button held, its guard left up from before it
+    // was taken over, and every blocked blow put its own next attack back).
+    order_.clear();
+    for (const auto [pawn, up] : reg.view<const PlayerControl, const Blocking>().each()) {
+        if (up.ai) {
+            order_.push_back(pawn);
+        }
+    }
+    for (const Entity pawn : order_) {
+        reg.remove<Blocking>(pawn);
+    }
     // Stamina comes back over regenSeconds when the pawn isn't attacking, rolling or guarding.
     order_.clear();
     for (const Entity pawn : reg.view<Stamina>()) {
@@ -1293,7 +1401,9 @@ void MeleeSystem::soulsStep() {
         }
         soulsStart(pawn, target, m.player, next, hold, nullptr);
     }
+    soulsShoves();
     soulsShieldRoom();
+    soulsFightRoom();
 }
 
 // The shield's room (sneed 2026-11-28: "the shield can clip the enemy, make sure there's a barrier when you hold it up"):
@@ -1347,21 +1457,143 @@ void MeleeSystem::soulsShieldRoom() {
             if (dx * gx + dy * gy < souls_.guardCos) {
                 continue;  // beside or behind the shield: not in its way
             }
-            const float push = std::min(room - d, 2.0f * souls_.shieldPushPerStep) * 0.5f;
+            // Half each; the player's place is the player's own (Unreal walks it: a push here left the drawn body up to
+            // 0.6 m off the sim's, and it slid back when the next clip began), so the other takes all of it.
+            const bool bearerPlayer = reg.all_of<PlayerControl>(pawn);
+            const bool otherPlayer = reg.all_of<PlayerControl>(other);
+            if (bearerPlayer && otherPlayer) {
+                continue;
+            }
+            const float push = std::min(room - d, 2.0f * souls_.shieldPushPerStep);
+            const float otherShare = bearerPlayer ? 1.0f : (otherPlayer ? 0.0f : 0.5f);
             bool moved = false;
-            if (pawnFitsAt(map_, op.x + dx * push, op.y + dy * push, kPawnRadius, op.level)) {
-                op.x += dx * push;
-                op.y += dy * push;
+            if (otherShare > 0.0f && pawnFitsAt(map_, op.x + dx * push * otherShare, op.y + dy * push * otherShare, kPawnRadius, op.level)) {
+                op.x += dx * push * otherShare;
+                op.y += dy * push * otherShare;
                 moved = true;
             }
-            if (pawnFitsAt(map_, a.x - dx * push, a.y - dy * push, kPawnRadius, a.level)) {
-                a.x -= dx * push;
-                a.y -= dy * push;
+            if (otherShare < 1.0f && pawnFitsAt(map_, a.x - dx * push * (1.0f - otherShare), a.y - dy * push * (1.0f - otherShare), kPawnRadius, a.level)) {
+                a.x -= dx * push * (1.0f - otherShare);
+                a.y -= dy * push * (1.0f - otherShare);
                 moved = true;
             }
             if (moved) {
                 ++shieldPushes_;
             }
+        }
+    }
+}
+
+// Fighting room: two fighters engaged with each other (one swung at the other in the last soulsFightRoomSteps) are kept
+// fightRoom apart. A critical attack or a finisher between them, a roll, or either one down: no room kept.
+namespace {
+constexpr int64_t kSoulsFightRoomSteps = 300;
+}
+
+bool MeleeSystem::soulsFightPair(Entity a, Entity b) const {
+    const entt::registry& reg = things_.registry();
+    const auto engaged = [&](Entity x, Entity y) {
+        const Melee* m = reg.try_get<Melee>(x);
+        return m != nullptr && m->target == y && now() - m->engagedAt <= kSoulsFightRoomSteps;
+    };
+    if (!engaged(a, b) && !engaged(b, a)) {
+        return false;
+    }
+    const auto close = [&](Entity x) {
+        const Melee* m = reg.try_get<Melee>(x);
+        // The thrust keeps its own, closer room (thrustRoom) and drives the body back itself (sneed 2026-11-29).
+        return m != nullptr && ((m->phase != MeleePhase::Ready && (soulsCriticalKind(m->kind) || m->kind == SoulsAttack::Thrust || m->finisher != 0)) ||
+                                m->impaleStaggerAt != 0 ||
+                                m->impaleResumeAt != 0);
+    };
+    return !close(a) && !close(b) && soulsAble(reg, a) && soulsAble(reg, b) && !combat_.rollLocked(a) && !combat_.rollLocked(b) &&
+           !reg.all_of<KnockedDown>(a) && !reg.all_of<KnockedDown>(b);
+}
+
+float MeleeSystem::soulsFightRoomFor(Entity a, Entity b) const {
+    (void)a;
+    return souls_.fightRoom + std::max(0.0f, combat_.motion().bodyRadius(b) - kPawnRadius);
+}
+
+bool MeleeSystem::fightRoomClear(Entity pawn, float fromX, float fromY, float x, float y, int level) const {
+    const entt::registry& reg = things_.registry();
+    if (!souls_.enabled || !reg.valid(pawn)) {
+        return true;
+    }
+    for (const auto [other, op, posture] : reg.view<const Position, const Posture>().each()) {
+        (void)posture;
+        if (other == pawn || op.level != level || !things_.spawned(other) || !soulsFightPair(pawn, other)) {
+            continue;
+        }
+        const float room = soulsFightRoomFor(pawn, other);
+        const float d2 = (x - op.x) * (x - op.x) + (y - op.y) * (y - op.y);
+        const float f2 = (fromX - op.x) * (fromX - op.x) + (fromY - op.y) * (fromY - op.y);
+        if (d2 < room * room && d2 < f2) {
+            return false;  // into the room, and nearer than it was (moving out of it, or round it, is fine)
+        }
+    }
+    return true;
+}
+
+void MeleeSystem::soulsFightRoom() {
+    entt::registry& reg = things_.registry();
+    if (souls_.fightRoom <= 0.0f) {
+        return;
+    }
+    order_.clear();
+    for (const auto [pawn, m] : reg.view<const Melee>().each()) {
+        if (m.target != kNoEntity && now() - m.engagedAt <= kSoulsFightRoomSteps) {
+            order_.push_back(pawn);
+        }
+    }
+    std::sort(order_.begin(), order_.end());
+    for (const Entity pawn : order_) {
+        const Entity other = reg.get<Melee>(pawn).target;
+        if (!reg.valid(other) || !things_.spawned(pawn) || !things_.spawned(other) || !reg.all_of<Position>(pawn) ||
+            !reg.all_of<Position>(other) || !soulsFightPair(pawn, other)) {
+            continue;
+        }
+        Position& a = reg.get<Position>(pawn);
+        Position& b = reg.get<Position>(other);
+        if (a.level != b.level) {
+            continue;
+        }
+        float dx = b.x - a.x;
+        float dy = b.y - a.y;
+        float d = std::sqrt(dx * dx + dy * dy);
+        const float room = soulsFightRoomFor(pawn, other);
+        if (d >= room) {
+            continue;
+        }
+        if (d < 1e-3f) {
+            const Posture& posture = reg.get<Posture>(pawn);
+            dx = posture.facingX;
+            dy = posture.facingY;
+            d = 1.0f;
+        }
+        dx /= d;
+        dy /= d;
+        // The player's place is the player's own (Unreal walks it and stops at the room): only the other one gives way.
+        const bool pawnPlayer = reg.all_of<PlayerControl>(pawn);
+        const bool otherPlayer = reg.all_of<PlayerControl>(other);
+        if (pawnPlayer && otherPlayer) {
+            continue;
+        }
+        const float gap = std::min(room - d, 2.0f * souls_.fightPushPerStep);
+        const float pawnShare = pawnPlayer ? 0.0f : (otherPlayer ? 1.0f : 0.5f);
+        bool moved = false;
+        if (pawnShare < 1.0f && pawnFitsAt(map_, b.x + dx * gap * (1.0f - pawnShare), b.y + dy * gap * (1.0f - pawnShare), kPawnRadius, b.level)) {
+            b.x += dx * gap * (1.0f - pawnShare);
+            b.y += dy * gap * (1.0f - pawnShare);
+            moved = true;
+        }
+        if (pawnShare > 0.0f && pawnFitsAt(map_, a.x - dx * gap * pawnShare, a.y - dy * gap * pawnShare, kPawnRadius, a.level)) {
+            a.x -= dx * gap * pawnShare;
+            a.y -= dy * gap * pawnShare;
+            moved = true;
+        }
+        if (moved) {
+            ++fightPushes_;
         }
     }
 }
@@ -1562,6 +1794,178 @@ bool MeleeSystem::aiLunge(Entity pawn, Entity victim) {
     SoulsPress press;
     press.running = true;
     return soulsAttack(pawn, victim, false, press, nullptr);
+}
+
+// ---- Advance and push-back (sneed 2026-11-29) --------------------------------------------------
+
+// How far the attacker may still go forward this step: up to its target's room (a standing, living body: the fighting
+// room, the thrust's closer), plus a bigger body's girth. No target, or one down or dead: no limit here (walls and
+// trunks still stop the body, and BodyMotion's sweep keeps it out of every other standing body).
+float MeleeSystem::soulsAdvanceRoom(Entity pawn, const Melee& m) const {
+    const entt::registry& reg = things_.registry();
+    if (m.target == kNoEntity || !reg.valid(m.target) || !things_.spawned(m.target) || !reg.all_of<Position>(m.target) ||
+        soulsDeadBody(reg, m.target) || health_.incapacitated(m.target) || reg.all_of<KnockedDown>(m.target)) {
+        return 1e9f;
+    }
+    const Position& a = reg.get<Position>(pawn);
+    const Position& b = reg.get<Position>(m.target);
+    if (a.level != b.level) {
+        return 1e9f;
+    }
+    const BodyMotionSystem& motion = combat_.motion();
+    const float bodyExtra = std::max(0.0f, motion.bodyRadius(m.target) - kPawnRadius);
+    const float room = (m.kind == SoulsAttack::Thrust ? souls_.thrustRoom : souls_.fightRoom) + bodyExtra;
+    const float d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+    return std::max(0.0f, d - room);
+}
+
+// The step into a blow, each step of the attack's carry: what is left spread over the steps left, never past the target's
+// room (what it can't go now is kept for later, when the blow has driven the target back: the attacker follows it in),
+// never into a wall or a trunk (that is lost), at most lungeTopSpeed.
+void MeleeSystem::soulsAdvanceCarry(Entity pawn, Melee& m) {
+    // After the carry the clip's own step is still kept out of the target's room for the rest of the attack.
+    const bool stepping = m.kind != SoulsAttack::None && m.phase != MeleePhase::Ready &&
+                          (m.kind == SoulsAttack::Thrust || souls_.kinds[soulsIndex(m.kind)].advance > 0.0f);
+    if (m.advanceSteps <= 0 && !stepping) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    BodyMotion* bm = reg.try_get<BodyMotion>(pawn);
+    if (bm == nullptr || !bm->clip.valid() || bm->freeFeet || bm->rate <= 0.0f || !reg.all_of<Position>(pawn)) {
+        if (bm == nullptr || !bm->clip.valid() || bm->freeFeet) {
+            m.advanceSteps = 0;  // the clip is over (or the feet are the player's): no carry without it
+            m.advanceLeft = 0.0f;
+        }
+        return;
+    }
+    const float top = souls_.lungeTopSpeed / static_cast<float>(kStepsPerRealSecondAt1x);
+    // The clip's own step this step counts against the room too: the carry takes back what would go past it (a lunging
+    // clip's feet would walk into the body and shove it).
+    float own = 0.0f;
+    if (const MotionClip* c = combat_.motion().clip(bm->clip)) {
+        const float next = std::min(c->seconds, bm->time + bm->rate / static_cast<float>(kStepsPerRealSecondAt1x));
+        own = (combat_.motion().forwardAt(c->def, next) - combat_.motion().forwardAt(c->def, bm->time)) * bm->scale;
+    }
+    const float room = soulsAdvanceRoom(pawn, m);
+    const float want = m.advanceSteps > 0 ? std::min(m.advanceLeft / static_cast<float>(m.advanceSteps), top) : 0.0f;
+    float move = std::min(want, room - own);
+    if (own > 0.0f) {
+        move = std::max(move, -own);  // at most stands still: the room never pulls it back
+    } else {
+        move = std::max(move, 0.0f);
+    }
+    m.advanceSteps = std::max(0, m.advanceSteps - 1);
+    if (move < -1e-5f) {
+        bm->pushTo = std::max(1, bm->pushTo);
+        bm->pushMetres += move / std::max(1e-3f, bm->scale);  // holds the clip's own step back at the room
+    } else if (move > 1e-5f) {
+        const Position& at = reg.get<Position>(pawn);
+        const float ahead = move + 0.2f;
+        if (!combat_.motion().fits(pawn, at.x + bm->faceX * ahead, at.y + bm->faceY * ahead, at.level)) {
+            m.advanceLeft = 0.0f;  // a wall or a trunk: the rest is lost
+            m.advanceSteps = 0;
+            return;
+        }
+        bm->pushTo = std::max(1, bm->pushTo);
+        bm->pushMetres += move / std::max(1e-3f, bm->scale);
+        m.advanceLeft = std::max(0.0f, m.advanceLeft - move);
+    }
+    if (m.advanceSteps <= 0) {
+        m.advanceLeft = 0.0f;
+    }
+}
+
+// A blow that met a body (landed, deflected or taken on its guard) drives it back (sneed 2026-11-29: "all melee attacks
+// whether they land or not (blocked) but hit a target push them back"): a person-sized body (body size up to
+// pushMaxBodySize) the kind's `push` steps, eased over shoveSteps; a bigger one doesn't move. The thrust drives it
+// thrustPushBase plus thrustPushPerMetre for each metre it lunged: from close a quick shove, from further the body is
+// carried back with the attacker (who follows it) and staggers at the end. Not a body that is down, dead or knocked down.
+void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
+    entt::registry& reg = things_.registry();
+    if (!souls_.enabled || !reg.valid(victim) || victim == attacker || !things_.spawned(victim) || !reg.all_of<Position>(victim) ||
+        !reg.all_of<Position>(attacker) || soulsDeadBody(reg, victim) || health_.incapacitated(victim) || reg.all_of<KnockedDown>(victim) ||
+        bodySizeOf(victim) > souls_.pushMaxBodySize) {
+        return;
+    }
+    const Position& a = reg.get<Position>(attacker);
+    const Position& v = reg.get<Position>(victim);
+    if (a.level != v.level) {
+        return;
+    }
+    const bool thrust = m.kind == SoulsAttack::Thrust;
+    float metres = m.kind == SoulsAttack::None ? souls_.advanceStep : souls_.kinds[soulsIndex(m.kind)].push * souls_.advanceStep;
+    bool drag = false;
+    if (thrust) {
+        const float closed = std::sqrt((a.x - m.startX) * (a.x - m.startX) + (a.y - m.startY) * (a.y - m.startY));
+        metres = std::min(souls_.thrustPushMax, souls_.thrustPushBase + souls_.thrustPushPerMetre * closed);
+        drag = closed >= souls_.thrustDragFrom;
+    }
+    if (metres <= 1e-3f) {
+        return;
+    }
+    float dx = v.x - a.x;
+    float dy = v.y - a.y;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len > 1e-3f) {
+        dx /= len;
+        dy /= len;
+    } else {
+        const Posture& facing = reg.get<Posture>(attacker);
+        dx = facing.facingX;
+        dy = facing.facingY;
+    }
+    const int steps = drag ? souls_.thrustDragSteps : souls_.shoveSteps;
+    ++pushes_;
+    Melee& vm = reg.get_or_emplace<Melee>(victim);
+    BodyMotion* busy = reg.try_get<BodyMotion>(victim);
+    if (busy == nullptr) {
+        // Standing (or guarding) with nothing playing: a plain push, so the body is drawn where the sim has it.
+        combat_.motion().push(victim, dx, dy, metres, steps);
+        vm.shoveLeft = 0.0f;
+        vm.shoveSteps = 0;
+    } else {
+        // In a clip of its own (its swing, a stagger, a flinch): laid over it, step by step (soulsShoves).
+        vm.shoveX = dx;
+        vm.shoveY = dy;
+        vm.shoveLeft = metres;
+        vm.shoveSteps = steps;
+    }
+    if (drag) {
+        // Carried back with the attacker, then the stagger (it can't walk off meanwhile: impaleStaggerAt holds it).
+        m.advanceLeft += metres;
+        m.advanceSteps = std::max(m.advanceSteps, steps);
+        vm.impaleStaggerAt = now() + steps;
+        vm.impaleFromX = a.x;
+        vm.impaleFromY = a.y;
+    }
+}
+
+// Bodies being driven back over a clip of their own: what is left over the steps left, eased toward the end.
+void MeleeSystem::soulsShoves() {
+    entt::registry& reg = things_.registry();
+    order_.clear();
+    for (const auto [pawn, m] : reg.view<Melee>().each()) {
+        if (m.shoveSteps > 0) {
+            order_.push_back(pawn);
+        }
+    }
+    std::sort(order_.begin(), order_.end());
+    for (const Entity pawn : order_) {
+        Melee& m = reg.get<Melee>(pawn);
+        if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || soulsDeadBody(reg, pawn)) {
+            m.shoveSteps = 0;
+            m.shoveLeft = 0.0f;
+            continue;
+        }
+        // Front-loaded: a blow's shove is fastest at once and dies away (twice the even share, less as it goes).
+        const float share = std::min(1.0f, 2.0f / static_cast<float>(m.shoveSteps + 1));
+        const float move = m.shoveLeft * share;
+        --m.shoveSteps;
+        if (move > 1e-5f) {
+            combat_.motion().sweep(pawn, m.shoveX * move, m.shoveY * move);
+        }
+        m.shoveLeft = m.shoveSteps > 0 ? std::max(0.0f, m.shoveLeft - move) : 0.0f;
+    }
 }
 
 }  // namespace colony

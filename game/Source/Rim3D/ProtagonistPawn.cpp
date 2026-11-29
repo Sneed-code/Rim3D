@@ -107,6 +107,31 @@ namespace
 	constexpr double ProtagonistFollowTeleport = 500.0;
 	// The engine's default vignette, which the pulses add to.
 	constexpr float ProtagonistBaseVignette = 0.4f;
+	// Walking through one of its own sword swings the feet only shuffle (not a glide).
+	constexpr float ProtagonistSwingShuffleSpeed = 0.9f;  // m/s: the feet through a sword attack (60% of the old 1.5 m/s walk)
+	// Elden Ring's fight camera (sneed 2026-11-29: "the camera as I fight feels wrong, it's not like Elden Ring"), with
+	// a melee weapon or fists in hand in third person:
+	// - it glides after the body instead of riding every lurch of an attack's step, a warp or a stagger (the body's place
+	//   eased over 0.14 s across, 0.22 s up and down, so a jump or a hop never bobs the view);
+	// - locked on, it swings round behind you onto the enemy smoothly (0.2 s, at most 280 degrees a second), slower
+	//   still when the enemy is right on top of you (no spinning when it walks past your shoulder), and it tilts by itself
+	//   so the enemy's chest sits ahead (the mouse no longer tilts it, as in Elden Ring);
+	// - none of the gun's camera kicks, dips and blur: hits only nudge it a little, and there is almost no motion blur.
+	constexpr float ProtagonistMeleeFollowSeconds = 0.14f;
+	constexpr float ProtagonistMeleeFollowUpSeconds = 0.22f;
+	constexpr float ProtagonistMeleeLockEaseSeconds = 0.2f;
+	constexpr float ProtagonistMeleeLockTurn = 280.0f;
+	constexpr float ProtagonistMeleeLockNear = 2.0f;
+	constexpr float ProtagonistMeleeLockPitchBase = -6.0f;
+	constexpr float ProtagonistMeleeLockPitchShare = 0.35f;
+	constexpr float ProtagonistMeleeLockPitchMin = -20.0f;
+	constexpr float ProtagonistMeleeLockPitchMax = 4.0f;
+	constexpr float ProtagonistMeleeLockPitchSeconds = 0.35f;
+	constexpr float ProtagonistMeleeFeelShare = 0.3f;
+	constexpr float ProtagonistMeleeBlurMax = 0.12f;
+	constexpr float ProtagonistMeleeLockShoulder = 65.0f;
+	constexpr float ProtagonistMeleeLockSideYaw = 16.0f;
+	constexpr float ProtagonistMeleeLockShoulderEase = 3.0f;
 
 	float ProtagonistSmooth(float Value)
 	{
@@ -248,14 +273,6 @@ void AProtagonistPawn::OnSwitchModePressed()
 	}
 }
 
-void AProtagonistPawn::OnTakeOverPressed()
-{
-	if (UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>())
-	{
-		Protagonist->TakeOverLookedAt();
-	}
-}
-
 void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPosition, float InCruiseSpeed, float InYaw, int32 InLevel)
 {
 	Thing = InThing;
@@ -363,10 +380,6 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		{
 			OnSwitchModePressed();
 		}
-		if (WasPressed(PC, ERim3DAction::TakeOver))
-		{
-			OnTakeOverPressed();
-		}
 		float MouseX = 0.0f;
 		float MouseY = 0.0f;
 		PC->GetInputMouseDelta(MouseX, MouseY);
@@ -375,7 +388,9 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		{
 			const float Turn = FMath::Max(0.01f, GetMouseTurn());
 			// Locked on in third person the camera keeps the enemy ahead: the mouse only tilts it (Dark Souls).
-			Look(bFocusLocked && !bFirstPerson ? 0.0f : MouseX * Turn, MouseY * Turn);
+			// With a melee weapon the lock tilts the view too (Elden Ring): the mouse leaves it alone.
+			const bool bMeleeLock = bFocusLocked && !bFirstPerson && IsMeleeCamera();
+			Look(bFocusLocked && !bFirstPerson ? 0.0f : MouseX * Turn, bMeleeLock ? 0.0f : MouseY * Turn);
 		}
 	}
 	bWalking = bWalk && !bSprinting;
@@ -409,6 +424,12 @@ void AProtagonistPawn::Tick(float DeltaTime)
 	CameraDelta = DeltaTime;
 	UpdateCamera();
 	CameraDelta = 0.0f;
+}
+
+bool AProtagonistPawn::IsMeleeCamera() const
+{
+	// Third person with no gun in hand (a melee weapon, fists, a shield): Elden Ring's fight camera.
+	return !bFirstPerson && !bScopeView && AimBlend < 0.01f && Thing != colony::kNoEntity && !HasGunDrawn();
 }
 
 bool AProtagonistPawn::HasGunDrawn() const
@@ -454,6 +475,39 @@ void AProtagonistPawn::FollowFocus(float DeltaTime)
 		return;
 	}
 	bFocusLocked = true;
+	if (!bFirstPerson && IsMeleeCamera())
+	{
+		// Elden Ring's lock: from where the camera's pivot is (the eased body), a soft swing round onto the enemy, gentler
+		// up close, and the tilt follows the enemy's chest.
+		FVector MeFeet;
+		FVector TargetFeet;
+		if (Bridge->GetBlendedLocation(Thing, MeFeet) && Bridge->GetBlendedLocation(Me->focusTarget, TargetFeet))
+		{
+			const FVector From = bSmoothFeetValid ? SmoothFeet : MeFeet;
+			const FVector2D Across(TargetFeet.X - From.X, TargetFeet.Y - From.Y);
+			const float Metres = static_cast<float>(Across.Size() / 100.0);
+			if (Metres > 0.3f)
+			{
+				// From a little to the right of the line through you to the enemy (Elden Ring's lock sits off to the side): the
+				// view straight down that line hid the enemy behind your back (PC recordings 2026-11-29, enemy 1 m off).
+				const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Across.Y), static_cast<float>(Across.X))) - ProtagonistMeleeLockSideYaw;
+				const float Near = FMath::Clamp(Metres / ProtagonistMeleeLockNear, 0.25f, 1.0f);
+				const float YawShare = 1.0f - FMath::Exp(-DeltaTime / ProtagonistMeleeLockEaseSeconds);
+				const float YawCap = ProtagonistMeleeLockTurn * Near * DeltaTime;
+				Yaw = FRotator::NormalizeAxis(Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(Yaw, WantYaw) * YawShare * Near, -YawCap, YawCap));
+				// Its chest: a body on the ground has it a hand's breadth up (the view tips down to the finisher, which it
+				// looked straight past before: PC recording 2026-11-29).
+				const colony::ThingView* FocusView = Bridge->GetCurrentSnapshot().find(Me->focusTarget);
+				const double ChestUp = FocusView && (FocusView->downed || FocusView->dead) ? 25.0 : 110.0;
+				const double Rise = (TargetFeet.Z + ChestUp) - (From.Z + ProtagonistPivotHeight);
+				const float Slope = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Rise), FMath::Max(150.0f, static_cast<float>(Across.Size()))));
+				const float WantPitch = FMath::Clamp(ProtagonistMeleeLockPitchBase + Slope * ProtagonistMeleeLockPitchShare,
+					ProtagonistMeleeLockPitchMin, ProtagonistMeleeLockPitchMax);
+				Pitch = FMath::Lerp(Pitch, WantPitch, 1.0f - FMath::Exp(-DeltaTime / ProtagonistMeleeLockPitchSeconds));
+			}
+		}
+		return;
+	}
 	const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(To.Y), static_cast<float>(To.X)));
 	// Eased, not a fixed spin (sneed 2026-11-19: after a roll the view whipped back to the enemy): it closes a share of
 	// the gap each frame, capped at the turn rate; in a roll softer and slower, easing back to full after it, so the view
@@ -504,7 +558,10 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	const colony::Map& Map = Bridge->GetSim()->map();
 	const colony::BodyMotionSystem& Bodies = Bridge->GetSim()->combat().motion();
 
-	const double YawRadians = FMath::DegreesToRadians(static_cast<double>(Yaw));
+	// Locked on with a blade the view sits off to the side of the line to the enemy: the keys stay on that line (W walks
+	// at the enemy, A and D circle it).
+	const float MoveYaw = Yaw + (bFocusLocked && IsMeleeCamera() ? ProtagonistMeleeLockSideYaw : 0.0f);
+	const double YawRadians = FMath::DegreesToRadians(static_cast<double>(MoveYaw));
 	const FVector2D Ahead(FMath::Cos(YawRadians), FMath::Sin(YawRadians));
 	const FVector2D Side(-Ahead.Y, Ahead.X);
 	const FVector2D Wanted = (Ahead * Forward + Side * Right).GetSafeNormal();
@@ -520,7 +577,13 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// Walk, run or sprint (sneed 2026-11-29, docs/design/gait.md): the sim's GaitRules share of the colonist's pace
 		// (40%, 140%, 210%).
 		const colony::GaitRules& Gaits = Bridge->GetSim()->gaitRules();
-		const float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk ? colony::Gait::Walk : colony::Gait::Run));
+		float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk ? colony::Gait::Walk : colony::Gait::Run));
+		// Through one of its own sword attacks the feet only shuffle (PC recording 2026-11-29: a heavy started from a sprint
+		// slid on at 5.5 m/s right past the enemy, the swing playing over a glide). A running attack's own clip carries it.
+		if (Self && Self->meleeKind != 255 && Self->meleePhase != colony::MeleePhase::Ready)
+		{
+			Speed = FMath::Min(Speed, ProtagonistSwingShuffleSpeed);
+		}
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
@@ -557,8 +620,11 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 			const colony::ParkourColumn Column = Bridge->GetSim()->parkour().column(FMath::FloorToInt32(ToX), FMath::FloorToInt32(ToY), Level);
 			return Map.inBounds(colony::CellPos{FMath::FloorToInt32(ToX), FMath::FloorToInt32(ToY), 0}) && Column.kind != colony::ParkourColumn::Kind::Blocked;
 		}
+		// ... nor into the fighting room of someone it is fighting (SoulsRules fightRoom; PC recording 2026-11-29: the hips
+		// went inside each other and the lock-on view swung round as they crossed).
 		return colony::swimmerFitsAt(Map, ToX, ToY, colony::kPawnRadius, Level) &&
-			Bodies.bodiesClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level);
+			Bodies.bodiesClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level) &&
+			Bridge->GetSim()->melee().fightRoomClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level);
 	};
 	// Pushing into stairs or a ladder (or back towards them from their head, into the stairwell over them, which may
 	// have a floor laid) climbs them. A climbable wall is the same (docs/design/climbing.md): walking into it climbs it,
@@ -747,10 +813,12 @@ void AProtagonistPawn::UpdateCamera()
 	{
 		// Aimed it still follows softly, just less (sneed 2026-11-23: the view shook while walking and aiming; locked to
 		// the body it took every hitch of the drawn position).
-		const float Seconds = FMath::Lerp(FMath::Lerp(ProtagonistFollowRunSeconds, ProtagonistFollowRollSeconds, ProtagonistSmooth(RollFollow)),
+		const bool bMelee = IsMeleeCamera();
+		const float Seconds = FMath::Lerp(FMath::Lerp(bMelee ? ProtagonistMeleeFollowSeconds : ProtagonistFollowRunSeconds, ProtagonistFollowRollSeconds, ProtagonistSmooth(RollFollow)),
 			ProtagonistFollowAimSeconds, Blend);
 		const double Share = Seconds > 1.0e-3f ? 1.0 - FMath::Exp(-CameraDelta / Seconds) : 1.0;
-		SmoothFeet = FMath::Lerp(SmoothFeet, Feet, Share);
+		const double ShareUp = bMelee ? 1.0 - FMath::Exp(-CameraDelta / ProtagonistMeleeFollowUpSeconds) : Share;
+		SmoothFeet = FVector(FMath::Lerp(SmoothFeet.X, Feet.X, Share), FMath::Lerp(SmoothFeet.Y, Feet.Y, Share), FMath::Lerp(SmoothFeet.Z, Feet.Z, ShareUp));
 		const FVector Behind = SmoothFeet - Feet;
 		if (Behind.Size() > ProtagonistFollowMaxTrail)
 		{
@@ -788,7 +856,13 @@ void AProtagonistPawn::UpdateCamera()
 			AimCameraNow = WantCamera;
 		}
 		AimCameraNow = FMath::Vector2DInterpTo(AimCameraNow, WantCamera, CameraDelta, ProtagonistAimCameraEase);
-		Location = Pivot - Look.Vector() * EffectiveArm + Right * (AimCameraNow.X * Blend) + FVector(0.0, 0.0, AimCameraNow.Y * BodyScale * Blend);
+		// Locked on with a blade (Elden Ring): the view sits a little off the right shoulder, so the enemy straight ahead
+		// is seen beside you, not hidden behind your back (PC recording 2026-11-29: you, the camera and the enemy in one
+		// line, the enemy out of sight through a running attack).
+		const float WantShoulder = bFocusLocked && IsMeleeCamera() ? ProtagonistMeleeLockShoulder : 0.0f;
+		LockShoulderNow = FMath::FInterpTo(LockShoulderNow, WantShoulder, CameraDelta, ProtagonistMeleeLockShoulderEase);
+		Location = Pivot - Look.Vector() * EffectiveArm + Right * (AimCameraNow.X * Blend + LockShoulderNow * (1.0f - Blend)) +
+			FVector(0.0, 0.0, AimCameraNow.Y * BodyScale * Blend);
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
@@ -825,12 +899,14 @@ void AProtagonistPawn::UpdateCamera()
 		if (UShooterFeelSubsystem* Feel = World->GetSubsystem<UShooterFeelSubsystem>())
 		{
 			const FCameraFeel& Nudge = Feel->GetCameraFeel();
-			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(ProtagonistNormalFov, UShooterFeelSubsystem::GetAimFov(), Blend) + Nudge.FovAdd);
-			Camera->SetRelativeRotation(Nudge.Rotation);
-			Camera->SetRelativeLocation(Nudge.Location);
+			// A sword fight: only a little of the gun's kicks and dips, and almost no blur (the body smeared in every swing).
+			const float FeelShare = IsMeleeCamera() ? ProtagonistMeleeFeelShare : 1.0f;
+			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(ProtagonistNormalFov, UShooterFeelSubsystem::GetAimFov(), Blend) + Nudge.FovAdd * FeelShare);
+			Camera->SetRelativeRotation(Nudge.Rotation * FeelShare);
+			Camera->SetRelativeLocation(Nudge.Location * FeelShare);
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
 			PostProcess.bOverride_MotionBlurAmount = true;
-			PostProcess.MotionBlurAmount = Nudge.MotionBlur;
+			PostProcess.MotionBlurAmount = IsMeleeCamera() ? FMath::Min(Nudge.MotionBlur, ProtagonistMeleeBlurMax) : Nudge.MotionBlur;
 			PostProcess.bOverride_VignetteIntensity = true;
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;
