@@ -25,6 +25,26 @@ climb clips held at the sim's moment, their root warped onto the real edge and e
 ends (no pops), with Mixamo's hand-over-hand climb between the catch and the pull over on tall faces (new art step
 `mixamo-climb`). New smoke test `parkour`.
 
+Scanned skin (sneed, 2026-11-28; art steps and editor tools, `docs/design/scanned-skin.md`): the MetaHuman Creator's
+free scanned skin baked onto the MakeHuman creator bases' own texture layout, so skin colour, pigment, wrinkles, blood
+and clothes keep working. New `ScanSkin` commandlet (`scan-skin-export`) writes the MetaHuman body and face and the
+textures; `tools/makehuman/scan_skin.py` (`scan-skin-bake`, Blender; installs OpenCV and the LBF landmark model the
+first time) lines them up by skeleton and 68 face landmarks, settles them onto the skin and bakes colour, normal,
+roughness and cavity (`skin_scan*.png`); MakeHumanArt uses them for the 4K skin. The body keeps MakeHuman's own colours
+(nipples, lips, nails where they were) with the scan's pores, freckles and blotches; the face's colour is the scan's
+(synth Ada for women, synth Bruce for men: darker stubbled presets turn green when lightened), toned to the body and
+faded into it down the neck; the groin is evened to the body's tone (MakeHuman paints it 25% paler). PC test in a test
+clone: both bodies baked at 4096 px (about 3 min each), landmarks 0.4 cm after fitting, MakeHumanArt clean, close-ups
+on branch `claude/shots-scanskin`.
+
+MetaHuman-style eyes and finer skin (sneed, 2026-11-28; Unreal editor only, `docs/design/makehuman.md` "Eyes" and
+"Skin realism"): the eye material bends each view ray through a **bulging cornea** down to a deep **iris plane**, so the
+iris sits inside the eye and shifts with the view, uses **MetaHuman's iris pattern and sclera veins**, a dark limbal
+ring, shading towards the lids and corners and a **clear-coat wet film**; the creator's eye colour, strength and the
+Drow's red work as before. Skin gets a second pore layer (hides the tiling) and **pore cavities** that dim the shine and
+darken the colour slightly. Applies with the makehuman-bodies art step on the next update. PC test (test clone): builds with MSVC, all art steps and shaders clean; creator eye colours were about twice too dark (old formula darkened them by the texture), now used as picked; iris depth 0.6, veins stronger.
+Scanned skin projection is its own thread; tear-line and eye-shadow meshes are in BACKLOG.
+
 Running lunges and the jump's landing (sneed, 2026-11-28; sim, data and Unreal; `docs/design/souls-combat.md` "Running
 lunges", "The jump's landing"): **chasers run into you** instead of stopping to swing: every weapon kind and the bare fists
 have a **running lunge** (one hand and clubs a running slash, two hand a forward greatsword slash, the spear a straight
