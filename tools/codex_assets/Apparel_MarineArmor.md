@@ -1,0 +1,4 @@
+# Apparel_MarineArmor (budget 9k tris, 2048 textures)
+Game use: marine armor, a powered spacer combat armor suit as a stack item on the ground or a stockpile shelf (the worn look is separate). The suit's torso shell (chest and back plates joined at the shoulder with a thick armoured collar ring), the two big segmented shoulder plates and the hip/thigh plates, packed together lying chest-up with the black flexible undersuit folded beneath, ~0.65 x 0.50 x 0.28 m. Heavy, bulky sci-fi military look: thick ceramic-composite plates over a dark ribbed polymer undersuit, a small powered back module with heat-sink fins and two status LEDs (not emissive, just coloured), cable conduits at the joints. Olive-drab paint with sun-faded edges, chipped down to grey composite, grime in the seams, a small generic unit stencil number. Original design, not any known franchise's armour.
+Separate parts: `Body`.
+Axis: small-item convention (origin at bottom centre).

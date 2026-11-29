@@ -1,0 +1,4 @@
+# Apparel_PlateArmor (budget 9k tris, 2048 textures)
+Game use: plate armor, a stack item lying on the ground or on a stockpile shelf (the worn look is separate). A medieval-style full plate harness forged by colonists, laid out flat as a smith would set it down: the breastplate and backplate strapped together lying on their back, the two articulated pauldrons tucked against the top, a pair of vambraces and a short tasset skirt of overlapping lames at the bottom, ~0.62 x 0.48 x 0.22 m. Hammered steel with visible planishing marks, rolled edges, dome rivets, leather straps and steel buckles, a quilted padded lining (gambeson cloth) showing at the arm holes and neck. Worn: scratches and dents, a little rust bloom in the rivet heads, oily dark patina in the crevices, polished bright on the high points. Original design, no heraldry.
+Separate parts: `Body`.
+Axis: small-item convention (origin at bottom centre).
