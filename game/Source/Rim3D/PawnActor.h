@@ -705,6 +705,7 @@ private:
 	TObjectPtr<UAnimSequence> TraverseLoopClip;
 	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
 	FVector TraverseOffset = FVector::ZeroVector;
+	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
 	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose
 	int64 TraverseStarted = -1;
 	uint8 TraverseKindShown = 0;

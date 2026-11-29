@@ -4275,12 +4275,18 @@ void ASimPawnActor::PostInitializeComponents()
 	// instance's post-evaluate the bones were still last frame's, so the roll's first pose popped the hips 1.4 m).
 	if (Body)
 	{
-		Body->OnBoneTransformsFinalizedMC.AddUObject(this, &ASimPawnActor::RefreshTraverseSetBack);
+		BonesFinalizedHandle = Body->RegisterOnBoneTransformsFinalizedDelegate(
+			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &ASimPawnActor::RefreshTraverseSetBack));
 	}
 }
 
 void ASimPawnActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (Body && BonesFinalizedHandle.IsValid())
+	{
+		Body->UnregisterOnBoneTransformsFinalizedDelegate(BonesFinalizedHandle);
+		BonesFinalizedHandle.Reset();
+	}
 	if (RagdollFloor)
 	{
 		RagdollFloor->DestroyComponent();
