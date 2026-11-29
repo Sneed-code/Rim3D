@@ -1800,6 +1800,204 @@
   },
   "Gun_HeavyChargeBlaster": {
    "kind": "gun"
+  },
+  "Apparel_PlateArmor": {
+   "kind": "item",
+   "def": "Apparel_PlateArmor",
+   "size": [
+    0.63,
+    0.483,
+    0.218
+   ]
+  },
+  "Apparel_MarineArmor": {
+   "kind": "item",
+   "def": "Apparel_MarineArmor",
+   "size": [
+    0.65,
+    0.5,
+    0.28
+   ]
+  },
+  "Apparel_ReconArmor": {
+   "kind": "item",
+   "def": "Apparel_ReconArmor",
+   "size": [
+    0.58,
+    0.44,
+    0.2
+   ]
+  },
+  "Apparel_CataphractArmor": {
+   "kind": "item",
+   "def": "Apparel_CataphractArmor",
+   "size": [
+    0.72,
+    0.55,
+    0.32
+   ]
+  },
+  "Apparel_FlakJacket": {
+   "kind": "item",
+   "def": "Apparel_FlakJacket",
+   "size": [
+    0.504,
+    0.394,
+    0.108
+   ]
+  },
+  "Apparel_MarineHelmet": {
+   "kind": "item",
+   "def": "Apparel_MarineHelmet",
+   "size": [
+    0.293,
+    0.275,
+    0.318
+   ]
+  },
+  "Apparel_ReconHelmet": {
+   "kind": "item",
+   "def": "Apparel_ReconHelmet",
+   "size": [
+    0.26,
+    0.247,
+    0.292
+   ]
+  },
+  "Apparel_CataphractHelmet": {
+   "kind": "item",
+   "def": "Apparel_CataphractHelmet",
+   "size": [
+    0.321,
+    0.287,
+    0.34
+   ]
+  },
+  "Apparel_ShieldBelt": {
+   "kind": "item",
+   "def": "Apparel_ShieldBelt",
+   "size": [
+    0.368,
+    0.302,
+    0.085
+   ]
+  },
+  "Apparel_SmokepopPack": {
+   "kind": "item",
+   "def": "Apparel_SmokepopPack",
+   "size": [
+    0.343,
+    0.254,
+    0.117
+   ]
+  },
+  "Apparel_FirefoamPopPack": {
+   "kind": "item",
+   "def": "Apparel_FirefoamPopPack",
+   "size": [
+    0.339,
+    0.263,
+    0.128
+   ]
+  },
+  "OrganKidney": {
+   "kind": "item",
+   "def": "OrganKidney",
+   "size": [
+    0.2,
+    0.13,
+    0.042
+   ]
+  },
+  "OrganLung": {
+   "kind": "item",
+   "def": "OrganLung",
+   "size": [
+    0.3,
+    0.2,
+    0.091
+   ]
+  },
+  "OrganStomach": {
+   "kind": "item",
+   "def": "OrganStomach",
+   "size": [
+    0.28,
+    0.18,
+    0.079
+   ]
+  },
+  "OrganEye": {
+   "kind": "item",
+   "def": "OrganEye",
+   "size": [
+    0.06,
+    0.06,
+    0.08
+   ]
+  },
+  "OrganEar": {
+   "kind": "item",
+   "def": "OrganEar",
+   "size": [
+    0.101,
+    0.101,
+    0.024
+   ]
+  },
+  "Apparel_FlakVest": {
+   "kind": "item",
+   "def": "Apparel_FlakVest",
+   "size": [
+    0.48,
+    0.382,
+    0.091
+   ]
+  },
+  "Apparel_FlakPants": {
+   "kind": "item",
+   "def": "Apparel_FlakPants",
+   "size": [
+    0.42,
+    0.34,
+    0.111
+   ]
+  },
+  "ClothesFoldedTop": {
+   "kind": "item",
+   "def": "ClothingBase",
+   "size": [
+    0.345,
+    0.28,
+    0.103
+   ]
+  },
+  "ClothesFoldedPants": {
+   "kind": "item",
+   "def": "Apparel_Pants",
+   "size": [
+    0.357,
+    0.278,
+    0.075
+   ]
+  },
+  "Apparel_SimpleHelmet": {
+   "kind": "item",
+   "def": "Apparel_SimpleHelmet",
+   "size": [
+    0.263,
+    0.216,
+    0.28
+   ]
+  },
+  "Apparel_FlakHelmet": {
+   "kind": "item",
+   "def": "Apparel_FlakHelmet",
+   "size": [
+    0.25,
+    0.225,
+    0.274
+   ]
   }
  },
  "buildings": [
@@ -4168,6 +4366,248 @@
     "fbx": "assets/raw/codex/BlocksMarble/BlocksMarble_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/BlocksMarble",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PlateArmor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_PlateArmor",
+    "fbx": "assets/raw/codex/Apparel_PlateArmor/Apparel_PlateArmor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PlateArmor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_MarineArmor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_MarineArmor",
+    "fbx": "assets/raw/codex/Apparel_MarineArmor/Apparel_MarineArmor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_MarineArmor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ReconArmor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_ReconArmor",
+    "fbx": "assets/raw/codex/Apparel_ReconArmor/Apparel_ReconArmor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_ReconArmor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_CataphractArmor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_CataphractArmor",
+    "fbx": "assets/raw/codex/Apparel_CataphractArmor/Apparel_CataphractArmor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_CataphractArmor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_FlakJacket",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_FlakJacket",
+    "fbx": "assets/raw/codex/Apparel_FlakJacket/Apparel_FlakJacket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_FlakJacket",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_MarineHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_MarineHelmet",
+    "fbx": "assets/raw/codex/Apparel_MarineHelmet/Apparel_MarineHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_MarineHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ReconHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_ReconHelmet",
+    "fbx": "assets/raw/codex/Apparel_ReconHelmet/Apparel_ReconHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_ReconHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_CataphractHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_CataphractHelmet",
+    "fbx": "assets/raw/codex/Apparel_CataphractHelmet/Apparel_CataphractHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_CataphractHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBelt",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_ShieldBelt",
+    "fbx": "assets/raw/codex/Apparel_ShieldBelt/Apparel_ShieldBelt_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_ShieldBelt",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_SmokepopPack",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_SmokepopPack",
+    "fbx": "assets/raw/codex/Apparel_SmokepopPack/Apparel_SmokepopPack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_SmokepopPack",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_FirefoamPopPack",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_FirefoamPopPack",
+    "fbx": "assets/raw/codex/Apparel_FirefoamPopPack/Apparel_FirefoamPopPack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_FirefoamPopPack",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrganKidney",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrganKidney",
+    "fbx": "assets/raw/codex/OrganKidney/OrganKidney_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrganKidney",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrganLung",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrganLung",
+    "fbx": "assets/raw/codex/OrganLung/OrganLung_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrganLung",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrganStomach",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrganStomach",
+    "fbx": "assets/raw/codex/OrganStomach/OrganStomach_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrganStomach",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrganEye",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrganEye",
+    "fbx": "assets/raw/codex/OrganEye/OrganEye_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrganEye",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrganEar",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrganEar",
+    "fbx": "assets/raw/codex/OrganEar/OrganEar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrganEar",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_FlakVest",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_FlakVest",
+    "fbx": "assets/raw/codex/Apparel_FlakVest/Apparel_FlakVest_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_FlakVest",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_FlakPants",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_FlakPants",
+    "fbx": "assets/raw/codex/Apparel_FlakPants/Apparel_FlakPants_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_FlakPants",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ClothingBase",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ClothesFoldedTop",
+    "fbx": "assets/raw/codex/ClothesFoldedTop/ClothesFoldedTop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ClothesFoldedTop",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_Pants",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ClothesFoldedPants",
+    "fbx": "assets/raw/codex/ClothesFoldedPants/ClothesFoldedPants_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ClothesFoldedPants",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_SimpleHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_SimpleHelmet",
+    "fbx": "assets/raw/codex/Apparel_SimpleHelmet/Apparel_SimpleHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_SimpleHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_FlakHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_FlakHelmet",
+    "fbx": "assets/raw/codex/Apparel_FlakHelmet/Apparel_FlakHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_FlakHelmet",
     "normalOpenGL": true
    }
   }
