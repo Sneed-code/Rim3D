@@ -707,6 +707,8 @@ private:
 	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
 	FVector TraverseOffset = FVector::ZeroVector;
 	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
+	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them
+	bool bTraverseLandCarried = false;
 	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose
 	int64 TraverseStarted = -1;
 	uint8 TraverseKindShown = 0;

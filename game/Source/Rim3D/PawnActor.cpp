@@ -2528,20 +2528,21 @@ void ASimPawnActor::RefreshTraverseSetBack()
 {
 	// A landing under way (UpdateTraverse): with this frame's pose worked out, the hips are put over the actor (the sim's
 	// spot on its roll) and the lowest of the feet, hands, hips and head on the ground, the body moved by what the last
-	// frame's placing missed. Read off the mesh as drawn, so however a clip's root is authored nothing pops.
+	// frame's placing missed. Read off the mesh as drawn, so however a clip's root is authored nothing pops. Where the
+	// fall left the hips and the lowest joint is carried into the landing and eased out, so the touch-down has no step
+	// (PC smoke 2026-11-29: the hips dropped 21 cm and slid 21 cm in the roll's first frame).
 	const bool bLanding = TraverseMontage.IsValid() && TraverseKindShown == static_cast<uint8>(colony::TraverseKind::Land);
 	const bool bFading = LandFadeMontage.IsValid() && PawnMontageShown(GetAnim(), LandFadeMontage);
-	if (!Body || bRagdoll || (!bLanding && !bFading))
+	const bool bOtherMove = TraverseMontage.IsValid() && !bLanding;
+	if (!Body || bRagdoll || (!bLanding && !bFading && !bOtherMove) || Body->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE)
 	{
 		TraverseLandOffset = FVector::ZeroVector;
+		TraverseLandCarry = FVector::ZeroVector;
+		bTraverseLandCarried = false;
 		return;
 	}
 	const FTransform Rel = Body->GetRelativeTransform();
 	const auto Drawn = [this, &Rel](const TCHAR* Bone) { return Rel.TransformPosition(Body->GetBoneLocation(FName(Bone), EBoneSpaces::ComponentSpace)); };
-	if (Body->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE)
-	{
-		return;
-	}
 	const FVector Pelvis = Drawn(TEXT("pelvis"));
 	double Lowest = Pelvis.Z;
 	for (const TCHAR* Bone : {TEXT("foot_l"), TEXT("foot_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("head"), TEXT("spine_03")})
@@ -2553,7 +2554,28 @@ void ASimPawnActor::RefreshTraverseSetBack()
 	}
 	// The lowest joint sits about its own thickness over the ground (an ankle over the sole, a shoulder blade's back).
 	const double Margin = 9.0 * (bHasLooks ? Looks.Height : 1.0f);
-	const FVector Missed(-Pelvis.X, -Pelvis.Y, Margin - Lowest);
+	if (bOtherMove)
+	{
+		// A fall (or any other move) as drawn: remembered, for a landing that follows it.
+		TraverseLandCarry = FVector(Pelvis.X, Pelvis.Y, Lowest - Margin);
+		bTraverseLandCarried = false;
+		TraverseLandOffset = FVector::ZeroVector;
+		return;
+	}
+	if (!bTraverseLandCarried)
+	{
+		bTraverseLandCarried = true;
+		if (TraverseLandCarry.SizeSquared() > FMath::Square(150.0))
+		{
+			TraverseLandCarry = FVector::ZeroVector;
+		}
+	}
+	else
+	{
+		const UWorld* World = GetWorld();
+		TraverseLandCarry *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.12f);
+	}
+	const FVector Missed(TraverseLandCarry.X - Pelvis.X, TraverseLandCarry.Y - Pelvis.Y, Margin + TraverseLandCarry.Z - Lowest);
 	if (Missed.SizeSquared() < FMath::Square(400.0))
 	{
 		Body->SetRelativeLocation(Body->GetRelativeLocation() + Missed);
