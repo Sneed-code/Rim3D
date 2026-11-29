@@ -19,7 +19,7 @@ Kinds ("kind" in the prep entry):
                    kept as their own objects and everything else is joined into "Body".
   creature         a rigged, animated creature (the Neon remnants and chitinids): the GLB is copied as it is to
                    assets/raw/codex/<Name>/<Name>.glb for the AnimalArt commandlet (assets/animal_art.json "imports").
-"drop" lists objects to leave out (a second copy, a stack). Empties are recorded as sockets and not exported.
+"keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
 object, <Name>_<Part>, exported to its own <Name>_<Part>_Game.fbx next to the body's <Name>_Game.fbx (the rest of the
@@ -456,7 +456,10 @@ def prep(src_root, name, entry):
         base = [o for o in meshes if entry.get("centerOn") and o.name.startswith(entry["centerOn"])]
         lo, hi = world_bounds(base or meshes)
         lo.z = world_bounds(meshes)[0].z
-        transform_all(meshes, empties, mathutils.Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
+        # "keepOrigin": the model's own origin is kept (the title screen's ship interior, placed by the camera's spot in
+        # its brief, and the floating wreckage, turning about its centre of mass).
+        if not entry.get("keepOrigin"):
+            transform_all(meshes, empties, mathutils.Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
         kept = []
         for part in parts:
             objs = [o for o in meshes if part_of(o.name, [part])]
