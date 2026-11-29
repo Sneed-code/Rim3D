@@ -275,6 +275,19 @@
       ]
     },
     {
+      "name": "mixamo-motions",
+      "what": "Ladders, stairs, wall runs, hangs, slides, social moves, dances, catwalk and sick-in-bed clips (Mixamo, sneed 2026-11-29) put onto the game's rig and imported",
+      "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/new"],
+      "needs": ["blender"],
+      "after": ["mixamo-climb"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/mixamo_prep.py", "--", "assets/raw/mixamo/new", "game/Saved/Mocap/MixamoNew"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=AscendingStairs,BracedHangDrop,BracedHangShimmy,BracedHangToCrouch,BracedHang,ChangeDirection,ClimbingDownWall,ClimbingDown,ClimbingLadder,ClimbingToTop,DescendingStairs,DescendingStairsB,DiagonalWallRun,DropToFreehang,FreehangClimb,FreehangDrop,HangingIdle,IdleToBracedHang,JumpToHang,LeftShimmy,RightShimmy,RunningSlide,RunningUpStairs,StartClimbingLadder,WalkingUpTheStairs,WallRun,WallRunB,AngryGesture,Bashful,Beckoning,BlowAKiss,Cheering,CheeringWhileSitting,Clapping,Kiss,KissB,Laughing,ShakingHands1,ShakingHands2,SittingClap,SittingLaughing,SittingTalking,StandingArguing,StandingArguingB,Waving,BellyDance,ChickenDance,HipHopDancing,JazzDancing,NorthernSoulDance,RumbaDancing,SalsaDancing,SambaDancing,SillyDancing,SwingDancing,TwistDance,CatwalkIdle,CatwalkIdleTwistL,CatwalkSequence01,CatwalkWalkForward,CatwalkWalkStop,CatwalkWalkTurn180Wide,LayingMildCough,LayingSeizure,LayingSevereCough,LayingVomiting,DrunkIdle,DrunkWalk,SwattingBugs,WipingSweat,Yawn", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "makehuman-clips",
       "what": "Animation clips",
       "inputs": ["assets/animations.json"],

@@ -91,6 +91,33 @@ ParkourRules parkourRulesFrom(const DefDatabase& defs) {
     num("dropMaxSpeed", r.dropMaxSpeed);
     num("jumpStamina", r.jumpStamina);
     num("rockTopM", r.rockTopM);
+    num("wallRunMinSpeed", r.wallRunMinSpeed);
+    num("wallRunMinCos", r.wallRunMinCos);
+    num("wallRunMaxCos", r.wallRunMaxCos);
+    num("wallRunLengthM", r.wallRunLengthM);
+    num("wallRunRiseM", r.wallRunRiseM);
+    num("wallRunKickM", r.wallRunKickM);
+    num("wallRunSeconds", r.wallRunSeconds);
+    num("wallRunStamina", r.wallRunStamina);
+    num("runUpMaxM", r.runUpMaxM);
+    num("runUpSeconds", r.runUpSeconds);
+    num("slideMinSpeed", r.slideMinSpeed);
+    num("slideDistanceM", r.slideDistanceM);
+    num("slideSeconds", r.slideSeconds);
+    num("slideStamina", r.slideStamina);
+    num("skidMinSpeed", r.skidMinSpeed);
+    num("skidCos", r.skidCos);
+    num("skidDistanceM", r.skidDistanceM);
+    num("skidSeconds", r.skidSeconds);
+    num("climbDownMaxSpeed", r.climbDownMaxSpeed);
+    num("hangDownSeconds", r.hangDownSeconds);
+    num("hangUpSeconds", r.hangUpSeconds);
+    num("shimmySpeed", r.shimmySpeed);
+    num("downClimbSpeed", r.downClimbSpeed);
+    num("hangStaminaPerSecond", r.hangStaminaPerSecond);
+    r.slideDistanceM = std::max(0.5f, r.slideDistanceM);
+    r.skidDistanceM = std::max(0.2f, r.skidDistanceM);
+    r.downClimbSpeed = std::max(0.1f, r.downClimbSpeed);
     r.gravity = std::max(1.0f, r.gravity);
     r.climbSpeed = std::max(0.1f, r.climbSpeed);
     r.catchHeightM = std::max(r.hangM + 0.1f, r.catchHeightM);
@@ -163,6 +190,52 @@ void traversePoint(const Traverse& t, int done, float& x, float& y, float& z) {
             x = t.x0 + dx * parkourEaseOut(s);
             y = t.y0 + dy * parkourEaseOut(s);
             z = t.z1;
+            return;
+        case TraverseKind::WallRun: {
+            // Along the face (the first 80%), rising and falling `topZ` over z0, then the kick off it to (x1, y1). The
+            // run's far end is the kick's start: `edgeFar` back toward the face, which is on the side `side` of (fx, fy).
+            const float sideF = static_cast<float>(t.side);
+            const float ex = t.x1 - sideF * t.fy * t.edgeFar;
+            const float ey = t.y1 + sideF * t.fx * t.edgeFar;
+            if (s < 0.8f) {
+                const float a = s / 0.8f;
+                x = t.x0 + (ex - t.x0) * a;
+                y = t.y0 + (ey - t.y0) * a;
+            } else {
+                const float a = (s - 0.8f) / 0.2f;
+                x = ex + (t.x1 - ex) * a;
+                y = ey + (t.y1 - ey) * a;
+            }
+            const float arc = std::sin(3.14159265f * std::min(1.0f, s / 0.9f));
+            z = t.z0 + (t.topZ - t.z0) * arc + (t.z1 - t.z0) * s;
+            return;
+        }
+        case TraverseKind::Slide:
+        case TraverseKind::Skid: {
+            // Slowing down evenly over the whole slide (`loopSteps` long, `edge` metres); stopped short, it ends at (x1, y1).
+            const float a = std::clamp(static_cast<float>(done) / static_cast<float>(std::max(1, t.loopSteps)), 0.0f, 1.0f);
+            const float gone = std::min(len, t.edge * (1.0f - (1.0f - a) * (1.0f - a)));
+            x = t.x0 + ux * gone;
+            y = t.y0 + uy * gone;
+            z = t.z0 + (t.z1 - t.z0) * (len > 1.0e-4f ? gone / len : 1.0f);
+            return;
+        }
+        case TraverseKind::HangDown:
+            // Turned to the face, crouched at the edge, then lowered over it: out first, then down.
+            x = t.x0 + dx * parkourSmooth(std::min(1.0f, s * 1.6f));
+            y = t.y0 + dy * parkourSmooth(std::min(1.0f, s * 1.6f));
+            z = t.z0 + (t.z1 - t.z0) * parkourSmooth(std::clamp((s - 0.25f) / 0.75f, 0.0f, 1.0f));
+            return;
+        case TraverseKind::HangUp:
+            // Up the face first, then in over the edge.
+            x = t.x0 + dx * parkourSmooth(std::clamp((s - 0.45f) / 0.55f, 0.0f, 1.0f));
+            y = t.y0 + dy * parkourSmooth(std::clamp((s - 0.45f) / 0.55f, 0.0f, 1.0f));
+            z = t.z0 + (t.z1 - t.z0) * parkourEaseOut(std::min(1.0f, s / 0.6f));
+            return;
+        case TraverseKind::DownFace:
+            x = t.x0 + dx * s;
+            y = t.y0 + dy * s;
+            z = t.z0 + (t.z1 - t.z0) * s;
             return;
         case TraverseKind::None:
             break;
@@ -520,6 +593,19 @@ bool ParkourSystem::startClimb(Entity pawn, const Position& pos, float fromZ, fl
     } else {
         t.kind = TraverseKind::Climb;
         t.edge = approach;
+        if (mps >= rules_.wallRunMinSpeed && rise <= rules_.runUpMaxM && !reg.all_of<Perch>(pawn)) {
+            // Sprinting straight at a low enough face: runs up it and over in one (Mixamo "Wall Run" onto a platform).
+            t.runUp = true;
+            t.steps = std::max(parkourSteps(rules_.runUpSeconds), parkourSteps(approach / std::max(0.1f, mps) + rules_.runUpSeconds * 0.6f));
+            t.catchSteps = t.steps * 6 / 10;
+            t.loopSteps = 0;
+            t.hang = std::min(rules_.hangM, rise);
+            t.edgeFar = std::max(0.0f, rise - t.hang);
+            t.staminaPerStep = rise * rules_.climbStaminaPerM / static_cast<float>(std::max(1, t.catchSteps));
+            reg.emplace_or_replace<Traverse>(pawn, t);
+            ++climbs_;
+            return true;
+        }
         const PawnGenes* genes = reg.try_get<PawnGenes>(pawn);
         const float climbFactor = genes != nullptr ? std::max(0.1f, genes->effects.climbSpeed) : 1.0f;
         float catchSeconds = mps >= 2.0f ? rules_.catchSeconds : rules_.standCatchSeconds;
@@ -681,6 +767,27 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
     const float uy = dy / len;
     Perch* perch = reg.try_get<Perch>(pawn);
     const CellPos here = cellOf(pos);
+    // A hard turn back from a sprint skids on the old way first (More moves).
+    if (perch == nullptr) {
+        const float minStep = rules_.skidMinSpeed / kParkourStepsPerSecond;
+        if (const RunMemory* memory = reg.try_get<RunMemory>(pawn)) {
+            const float m = std::sqrt(memory->vx * memory->vx + memory->vy * memory->vy);
+            if (m >= minStep && len > 0.5f / kParkourStepsPerSecond && (dx * memory->vx + dy * memory->vy) / (len * m) < rules_.skidCos) {
+                const RunMemory old = *memory;
+                reg.remove<RunMemory>(pawn);
+                if (startSlide(pawn, pos, old.vx / m, old.vy / m, m, TraverseKind::Skid, now_)) {
+                    return true;
+                }
+            }
+        }
+        if (len >= minStep) {
+            reg.emplace_or_replace<RunMemory>(pawn, RunMemory{dx, dy});
+        } else {
+            reg.remove<RunMemory>(pawn);
+        }
+    }
+    // Walking (not running) off a high edge lowers into a hang instead of dropping.
+    const bool walking = len * kParkourStepsPerSecond < rules_.climbDownMaxSpeed;
     if (perch == nullptr) {
         // On an upper floor: walking off its edge drops, onto a wall's top or a roof at the same height perches.
         if (pos.level < 1) {
@@ -693,6 +800,9 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
         const ParkourColumn col = column(to.x, to.y, pos.level);
         const float standZ = map_.heightAt(pos.x, pos.y, pos.level);
         if (col.kind == ParkourColumn::Kind::Drop) {
+            if (walking && startHangDown(pawn, pos, standZ, ux, uy, now_)) {
+                return true;
+            }
             return startDrop(pawn, pos.x, pos.y, standZ, pos.level, ux, uy, len, now_, false);
         }
         if (col.kind == ParkourColumn::Kind::Surface && !col.floor && col.level == pos.level &&
@@ -743,6 +853,9 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
             return 0;
         }
         if (col.kind == ParkourColumn::Kind::Drop && mx == dx && my == dy) {
+            if (walking && startHangDown(pawn, pos, perch->z, ux, uy, now_)) {
+                return 2;
+            }
             return startDrop(pawn, pos.x, pos.y, perch->z, pos.level, ux, uy, len, now_, false) ? 2 : 0;
         }
         return 0;
@@ -766,7 +879,7 @@ bool ParkourSystem::pushed(Entity pawn, float wantX, float wantY, float gotX, fl
         return false;
     }
     entt::registry& reg = things_.registry();
-    if (reg.any_of<Traverse, Perch>(pawn)) {
+    if (reg.any_of<Traverse, Perch, Hang>(pawn)) {
         return false;
     }
     const float want = std::sqrt(wantX * wantX + wantY * wantY);
@@ -775,13 +888,38 @@ bool ParkourSystem::pushed(Entity pawn, float wantX, float wantY, float gotX, fl
     }
     const float ux = wantX / want;
     const float uy = wantY / want;
+    const Position& pos = reg.get<Position>(pawn);
+    const CellPos here = cellOf(pos);
+    // Sprinting at a tall face at a glance: a wall run along it (More moves).
+    if (want * kParkourStepsPerSecond >= rules_.wallRunMinSpeed) {
+        static constexpr int kSideX[4] = {1, -1, 0, 0};
+        static constexpr int kSideY[4] = {0, 0, 1, -1};
+        const float standZ = map_.heightAt(pos.x, pos.y, pos.level);
+        for (int side = 0; side < 4; ++side) {
+            const float c = ux * static_cast<float>(kSideX[side]) + uy * static_cast<float>(kSideY[side]);
+            if (c < rules_.wallRunMinCos || c >= rules_.wallRunMaxCos) {
+                continue;
+            }
+            const float gap = kSideX[side] > 0   ? static_cast<float>(here.x + 1) - pos.x
+                              : kSideX[side] < 0 ? pos.x - static_cast<float>(here.x)
+                              : kSideY[side] > 0 ? static_cast<float>(here.y + 1) - pos.y
+                                                 : pos.y - static_cast<float>(here.y);
+            if (gap > kPawnRadius + 0.12f + want) {
+                continue;
+            }
+            const ParkourColumn col = column(here.x + kSideX[side], here.y + kSideY[side], pos.level);
+            if (col.kind == ParkourColumn::Kind::Surface && col.z - standZ >= rules_.climbMinM &&
+                startWallRun(pawn, pos, ux, uy, want, kSideX[side], kSideY[side], now_)) {
+                return true;
+            }
+        }
+    }
     if (gotX * ux + gotY * uy > 0.5f * want) {
         return false;  // it got where it wanted, near enough
     }
-    const Position& pos = reg.get<Position>(pawn);
-    const CellPos here = cellOf(pos);
-    const CellPos face{static_cast<int>(std::floor(pos.x + ux * (kPawnRadius + 0.15f))),
-                       static_cast<int>(std::floor(pos.y + uy * (kPawnRadius + 0.15f))), pos.level};
+    // Probed a step's length further out: a sprint stops a whole (long) step short of the face.
+    const float probe = kPawnRadius + 0.15f + want;
+    const CellPos face{static_cast<int>(std::floor(pos.x + ux * probe)), static_cast<int>(std::floor(pos.y + uy * probe)), pos.level};
     if (face == here || !map_.inBounds(face)) {
         return false;
     }
@@ -813,6 +951,11 @@ bool ParkourSystem::jump(Entity pawn, std::string& error) {
         error = "no such pawn";
         return false;
     }
+    if (reg.all_of<Hang>(pawn)) {
+        letGoOfHang(pawn, now_);
+        error = "let go of the edge";
+        return false;
+    }
     if (reg.all_of<Traverse>(pawn)) {
         error = "that pawn is climbing or vaulting";
         return false;
@@ -832,7 +975,7 @@ bool ParkourSystem::jump(Entity pawn, std::string& error) {
 
 bool ParkourSystem::busy(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    return reg.valid(pawn) && reg.all_of<Traverse>(pawn);
+    return reg.valid(pawn) && reg.any_of<Traverse, Hang>(pawn);
 }
 
 void ParkourSystem::release(Entity pawn) {
@@ -903,7 +1046,9 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
     Position& pos = reg.get<Position>(pawn);
     // Knocked down, stunned or downed on the way: off the face, down to whatever is below.
     const bool hurt = health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned>(pawn);
-    if (hurt && (t.kind == TraverseKind::Climb || t.kind == TraverseKind::Mantle || t.kind == TraverseKind::Vault)) {
+    if (hurt && (t.kind == TraverseKind::Climb || t.kind == TraverseKind::Mantle || t.kind == TraverseKind::Vault ||
+                 t.kind == TraverseKind::WallRun || t.kind == TraverseKind::HangDown || t.kind == TraverseKind::HangUp ||
+                 t.kind == TraverseKind::DownFace)) {
         const float dx = t.x1 - t.x0;
         const float dy = t.y1 - t.y0;
         const float len = std::sqrt(dx * dx + dy * dy);
@@ -947,7 +1092,7 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
     float y = 0.0f;
     float z = 0.0f;
     traversePoint(t, t.done, x, y, z);
-    if (t.kind == TraverseKind::Vault) {
+    if (t.kind == TraverseKind::Vault || t.kind == TraverseKind::Slide || t.kind == TraverseKind::Skid) {
         z = map_.heightAt(x, y, pos.level);
     }
     pos.x = x;
@@ -976,6 +1121,16 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
             startLand(pawn, copy, now);  // replaces the Drop
             return;
         }
+    } else if (ended.kind == TraverseKind::HangDown) {
+        finish(pawn, ended);
+        reg.remove<Traverse>(pawn);
+        reg.emplace_or_replace<Hang>(pawn, Hang{ended.topZ, ended.fx, ended.fy, ended.freeHang, 0.0f, now});
+        return;
+    } else if ((ended.kind == TraverseKind::Slide || ended.kind == TraverseKind::Skid) && ended.bumped) {
+        finish(pawn, ended);
+        Traverse copy = ended;
+        startLand(pawn, copy, now);  // a stumble where it stopped short (replaces the slide)
+        return;
     } else {
         finish(pawn, ended);
     }
@@ -1001,6 +1156,19 @@ void ParkourSystem::step(int64_t now) {
             }
         }
     }
+    // Hanging from edges.
+    order_.clear();
+    for (const Entity pawn : reg.view<Hang, Position>()) {
+        order_.push_back(pawn);
+    }
+    std::sort(order_.begin(), order_.end());
+    for (const Entity pawn : order_) {
+        if (Hang* hang = reg.try_get<Hang>(pawn)) {
+            hangStep(pawn, *hang, now);
+        }
+    }
+    // Runners turning back hard skid (AI pawns; the player's in directMove).
+    watchSkids(now);
     // Wall climbs on links (MovementSystem climbs them): stamina while rising; out of it, they let go.
     if (melee_.souls().enabled) {
         order_.clear();
@@ -1049,7 +1217,7 @@ void ParkourSystem::step(int64_t now) {
     }
     std::sort(order_.begin(), order_.end());
     for (const Entity pawn : order_) {
-        if (reg.any_of<Traverse, Perch, KnockedDown, Stunned, BodyMotion>(pawn) || health_.incapacitated(pawn)) {
+        if (reg.any_of<Traverse, Perch, Hang, KnockedDown, Stunned, BodyMotion>(pawn) || health_.incapacitated(pawn)) {
             continue;
         }
         const Thing* thing = reg.try_get<Thing>(pawn);
@@ -1071,9 +1239,18 @@ void ParkourSystem::step(int64_t now) {
             order_.push_back(pawn);
         }
     }
+    for (const Entity pawn : reg.view<Hang>()) {
+        if (!reg.all_of<PlayerControl>(pawn)) {
+            order_.push_back(pawn);
+        }
+    }
     std::sort(order_.begin(), order_.end());
     for (const Entity pawn : order_) {
-        release(pawn);
+        if (reg.all_of<Hang>(pawn)) {
+            letGoOfHang(pawn, now);
+        } else {
+            release(pawn);
+        }
     }
 }
 
@@ -1093,6 +1270,11 @@ void ParkourSystem::hash(StateHasher& h) const {
         h.add(t.z1);
         h.add(t.steps);
         h.add(t.done);
+        if (static_cast<int>(t.kind) > static_cast<int>(TraverseKind::Land) || t.runUp) {
+            h.add(t.side);
+            h.add(t.fx);
+            h.add(t.fy);
+        }
     }
     pawns.clear();
     for (const Entity pawn : reg.view<Perch>()) {
@@ -1102,6 +1284,29 @@ void ParkourSystem::hash(StateHasher& h) const {
     for (const Entity pawn : pawns) {
         h.add(static_cast<uint32_t>(entt::to_integral(pawn)));
         h.add(reg.get<Perch>(pawn).z);
+    }
+    pawns.clear();
+    for (const Entity pawn : reg.view<Hang>()) {
+        pawns.push_back(pawn);
+    }
+    std::sort(pawns.begin(), pawns.end());
+    for (const Entity pawn : pawns) {
+        const Hang& hang = reg.get<Hang>(pawn);
+        h.add(static_cast<uint32_t>(entt::to_integral(pawn)));
+        h.add(hang.edgeZ);
+        h.add(hang.fx);
+        h.add(hang.fy);
+    }
+    pawns.clear();
+    for (const Entity pawn : reg.view<RunMemory>()) {
+        pawns.push_back(pawn);
+    }
+    std::sort(pawns.begin(), pawns.end());
+    for (const Entity pawn : pawns) {
+        const RunMemory& m = reg.get<RunMemory>(pawn);
+        h.add(static_cast<uint32_t>(entt::to_integral(pawn)));
+        h.add(m.vx);
+        h.add(m.vy);
     }
 }
 

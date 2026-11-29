@@ -2,6 +2,7 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Cover.h"
+#include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
 #include "ColonySim/CorpseStage.h"
 #include "ColonySim/Defs.h"
@@ -70,6 +71,28 @@ struct TraverseView {
     float pullX = 0.0f;
     float pullY = 0.0f;
     float pullZ = 0.0f;
+    // More moves (parkour.md "More moves"). WallRun: the face on the runner's right (1) or left (-1), (fx, fy) the way
+    // along it, `edge` how far along before the kick, `topZ` the highest the feet get. Climb: `runUp` ran straight up
+    // the face. Slide and Skid: `bumped` stopped short at something solid (a stumble follows). HangDown, HangUp,
+    // DownFace: (fx, fy) the way to the face, `freeHang` with nothing under the edge for the feet.
+    int side = 0;
+    bool runUp = false;
+    bool bumped = false;
+    float fx = 0.0f;
+    float fy = 0.0f;
+    bool freeHang = false;
+};
+
+// Hanging from an edge by the hands (parkour.md "More moves", Parkour.h Hang). The feet hang ParkourRules hangM under
+// `edgeZ`; (fx, fy) is the way to the face; `shimmy` metres per real second along the edge this step (positive to the
+// hanger's right, (-fy, fx)).
+struct HangView {
+    bool on = false;
+    bool freeHang = false;
+    float edgeZ = 0.0f;
+    float fx = 0.0f;
+    float fy = 0.0f;
+    float shimmy = 0.0f;
 };
 
 // A wall's window (docs/design/windows.md).
@@ -103,6 +126,12 @@ struct ThingView {
     // wall's top, a roof, a rock top: `z` is its height).
     TraverseView traverse;
     bool perched = false;
+    HangView hang;
+    // Taking cover (docs/design/take-cover.md): back to it, sliding along it, leaning out at its ends.
+    CoverView cover;
+    // On stairs or a ladder (`climb` above 0, not a wall): a ladder, and going up (else down).
+    bool ladder = false;
+    bool climbUp = false;
     uint32_t firstWaypoint = 0;
     uint32_t waypointCount = 0;
     Rot4 rotation = Rot4::North;  // buildings

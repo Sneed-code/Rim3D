@@ -43,6 +43,12 @@ const char* bridgeLateCommandName() {
         return "Unstuck";
     } else if constexpr (std::is_same_v<Type, JumpCommand>) {
         return "Jump";
+    } else if constexpr (std::is_same_v<Type, SlideCommand>) {
+        return "Slide";
+    } else if constexpr (std::is_same_v<Type, CoverCommand>) {
+        return "Cover";
+    } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
+        return "CoverAim";
     } else if constexpr (std::is_same_v<Type, SetWorkGroupCommand>) {
         return "SetWorkGroup";
     } else if constexpr (std::is_same_v<Type, SetGrimeCommand>) {
