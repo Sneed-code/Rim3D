@@ -24,6 +24,8 @@ CATEGORIES = {
     "TwoHandHackLow": "Fighting", "UnarmedStomp": "Fighting",
     # sneed 2026-11-23: a boxer's guard for blocking with bare fists (Mixamo "Center Block"), and "Body Block" spare.
     "BoxingGuard": "Fighting", "BodyBlock": "Fighting",
+    # sneed 2026-11-28 (parkour): Mixamo "Climbing Up Wall", hand over hand up a face, the middle of a tall climb.
+    "ClimbWall": "Traversal",
 }
 
 

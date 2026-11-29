@@ -1163,6 +1163,13 @@ struct UnstuckCommand {
     Entity pawn = kNoEntity;
 };
 
+// The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
+// ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
+// of stamina (Unreal then doesn't jump).
+struct JumpCommand {
+    Entity pawn = kNoEntity;
+};
+
 // Work groups (docs/design/ui-layout.md, the Work tab): puts a colonist in a named group the player uses to sort and
 // filter the work grid (Fighters, Growers, any name). Up to 24 characters; an empty name takes the colonist out of its
 // group. Groups only sort the grid: the work a colonist does still comes from its priorities. Fails for a pawn that is
@@ -1243,7 +1250,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SleepCommand, SetLandingZoneCommand,
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
-                             SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand>;
+                             SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

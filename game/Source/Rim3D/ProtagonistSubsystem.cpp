@@ -469,7 +469,13 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
-	const FVector2D& Position = Body->GetSimPosition();
+	// Space played a jump: the sim spends its stamina (docs/design/parkour.md).
+	if (Body->TakeJumpRequest())
+	{
+		Bridge->Submit(colony::JumpCommand{Controlled});
+	}
+	// Pushed into a face or off an edge: the place pushed for, so the sim sees the push (a climb, a mantle or a drop).
+	const FVector2D Position = Body->GetSimPosition() + Body->TakePushIntent();
 	Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(Position.X), static_cast<float>(Position.Y)});
 	++MovesSent;
 }
@@ -778,7 +784,9 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	// The sim has the last word: once it has taken control, the local position follows it, up and down stairs too.
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
-		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f);
+		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
+		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None);
+		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
 		const bool bStepInSwing = View->motionClip.valid() && !View->motionFreeFeet && View->meleeFinisher == 0 && !View->meleeLow &&
