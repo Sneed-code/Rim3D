@@ -956,6 +956,6 @@ TEST_CASE("Finishers: the sword hacks a downed enemy it won't kill, and impales,
     const Posture& lying = reg.get<Posture>(enemy);
     const float chestX = foe.x + lying.facingX * impale->chestAhead;
     const float chestY = foe.y + lying.facingY * impale->chestAhead;
-    CHECK(impale->chestAhead > 0.5f);
+    CHECK(impale->chestAhead > 0.1f);
     CHECK(std::hypot(at.x - chestX, at.y - chestY) < impale->standOff + 0.3f);
 }

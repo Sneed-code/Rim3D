@@ -173,8 +173,9 @@ struct MeleeFinisher {
     bool drawWeapon = false;
     float damage = 1.0f;
     // Where on a downed body the finisher's place is measured from: this many metres along the body's facing from its
-    // spot. A downed person is drawn lying from its spot toward its facing (PC smoke 2026-11-29: pelvis 73 cm, head
-    // 112 cm out), so an impale into the chest stands by the chest, not by the feet. 0: the spot itself.
+    // spot. A downed person is drawn lying with its pelvis on its spot and its head toward its facing, so an impale
+    // stands over the chest (its shoulder above it: a standing stab reaches the ground only from there, PC smoke
+    // 2026-11-29), not by the hips. 0: the spot itself.
     float chestAhead = 0.0f;
 };
 
