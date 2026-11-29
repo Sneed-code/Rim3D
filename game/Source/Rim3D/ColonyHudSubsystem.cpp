@@ -1,6 +1,19 @@
 #include "ColonyHudSubsystem.h"
+#include "AnimationRuntime.h"
+#include "Engine/SkeletalMesh.h"
 
+#include "GameFramework/PlayerInput.h"
+
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/LightComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "EngineUtils.h"
+#include "Interfaces/Interface_PostProcessVolume.h"
+#include "Misc/FileHelper.h"
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -8,15 +21,21 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "RenderingThread.h"
+#include "UnrealClient.h"
 
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "HudIcons.h"
+#include "HudLayout.h"
 #include "DebugScenes.h"
 
 #include "GraphicsOptionsSubsystem.h"
@@ -57,14 +76,27 @@ namespace
 {
 	const TCHAR* const HudPrefsSection = TEXT("Rim3D.Hud");
 
+	// Mugshots (UpdateMugshots): a close-up of the face, straight on at eye height, rendered at 512 square.
+	constexpr int32 HudMugshotSize = 512;
+	constexpr float HudMugshotFov = 20.0f;       // degrees
+	constexpr float HudMugshotDistance = 85.0f;  // cm from the face: about 30 cm of head in the picture, chin to crown
+	constexpr double HudMugshotSettleSeconds = 3.0;  // a body's first seconds: its creator look, hair and face still settling
+	constexpr float HudMugshotLift = 2.0f;       // cm from the head bone up to the middle of the face (9 framed the forehead, PC 2026-11-26)
+
 	TAutoConsoleVariable<int32> GHudShowUi(
 		TEXT("Hud.UI"), 1, TEXT("1 shows the overseer's bottom bar, date box, hover readout and info window; 0 hides them."), ECVF_Default);
 
 	TAutoConsoleVariable<int32> GHudTextSize(
 		TEXT("UI.TextSize"), 0, TEXT("0 normal text, 1 bigger text in every panel (Settings > Game > Text size; saved)."), ECVF_Default);
 
+	TAutoConsoleVariable<float> GHudTextGrow(
+		TEXT("UI.TextGrow"), 1.5f, TEXT("How much bigger every text is than the first sizes (sneed 2026-11-24: 1.5); boxes keep their widths and wrap."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> GHudLogBoxes(
+		TEXT("UI.LogBoxes"), 0, TEXT("1 logs each box's width (BOXWIDTH) and stops boxes holding their widths, to measure them."), ECVF_Default);
+
 	FAutoConsoleCommandWithWorldAndArgs GHudTabCommand(
-		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Inventory); no name closes it."),
+		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage); no name closes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
@@ -319,7 +351,7 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::Research: return TEXT("Research");
 		case EHudTab::Quests: return TEXT("Quests");
 		case EHudTab::World: return TEXT("World");
-		case EHudTab::Inventory: return TEXT("Inventory");
+		case EHudTab::Inventory: return TEXT("Storage");  // sneed 2026-11-25: was "Inventory"; the enum and the icon name keep the old word
 		default: return TEXT("");
 	}
 }
@@ -462,17 +494,225 @@ void UColonyHudSubsystem::OpenSettingsPage(const FString& Name)
 
 // ---- The tick ----------------------------------------------------------------------------------
 
+namespace
+{
+	// The lights, fog, sky and post-process volumes the world draws with, and the viewport's show flags, written to a file:
+	// a fresh scene and one loaded inside the game are compared line by line (the washed-out range after a scene hop).
+	void hudDescribeLighting(UWorld* World, const FString& Path)
+	{
+		TArray<FString> Lines;
+		if (!World)
+		{
+			return;
+		}
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			TInlineComponentArray<USceneComponent*> Components;
+			It->GetComponents(Components);
+			for (const USceneComponent* Component : Components)
+			{
+				const FString Where = FString::Printf(TEXT("%s.%s visible %d"), *It->GetName(), *Component->GetName(), Component->IsVisible() ? 1 : 0);
+				if (const ULightComponent* Light = Cast<ULightComponent>(Component))
+				{
+					Lines.Add(FString::Printf(TEXT("light %s %s intensity %.2f atmosphereSun %d"), *Light->GetClass()->GetName(), *Where, Light->Intensity,
+						Light->IsUsedAsAtmosphereSunLight() ? 1 : 0));
+				}
+				else if (const USkyLightComponent* Sky = Cast<USkyLightComponent>(Component))
+				{
+					Lines.Add(FString::Printf(TEXT("skylight %s intensity %.2f realtime %d"), *Where, Sky->Intensity, Sky->IsRealTimeCaptureEnabled() ? 1 : 0));
+				}
+				else if (const UExponentialHeightFogComponent* Fog = Cast<UExponentialHeightFogComponent>(Component))
+				{
+					Lines.Add(FString::Printf(TEXT("fog %s density %.5f volumetric %d"), *Where, Fog->FogDensity, Fog->bEnableVolumetricFog ? 1 : 0));
+				}
+				else if (Component->IsA<USkyAtmosphereComponent>())
+				{
+					Lines.Add(FString::Printf(TEXT("atmosphere %s"), *Where));
+				}
+			}
+		}
+		for (IInterface_PostProcessVolume* Volume : World->PostProcessVolumes)
+		{
+			if (!Volume)
+			{
+				continue;
+			}
+			const FPostProcessVolumeProperties Props = Volume->GetProperties();
+			const FPostProcessSettings* P = Props.Settings;
+			const UObject* Object = Cast<UObject>(Volume);
+			Lines.Add(FString::Printf(TEXT("postprocess %s priority %.1f weight %.2f enabled %d unbound %d method %d(%d) bias %.2f(%d) min %.2f(%d) max %.2f(%d) physical %d(%d)"),
+				Object ? *Object->GetPathName() : TEXT("?"), Props.Priority, Props.BlendWeight, Props.bIsEnabled ? 1 : 0, Props.bIsUnbound ? 1 : 0,
+				P ? static_cast<int32>(P->AutoExposureMethod) : -1, P ? P->bOverride_AutoExposureMethod : 0, P ? P->AutoExposureBias : 0.0f,
+				P ? P->bOverride_AutoExposureBias : 0, P ? P->AutoExposureMinBrightness : 0.0f, P ? P->bOverride_AutoExposureMinBrightness : 0,
+				P ? P->AutoExposureMaxBrightness : 0.0f, P ? P->bOverride_AutoExposureMaxBrightness : 0, P ? P->AutoExposureApplyPhysicalCameraExposure : 0,
+				P ? P->bOverride_AutoExposureApplyPhysicalCameraExposure : 0));
+		}
+		if (const UGameViewportClient* Viewport = World->GetGameViewport())
+		{
+			const FEngineShowFlags& F = Viewport->EngineShowFlags;
+			Lines.Add(FString::Printf(TEXT("showflags eyeAdaptation %d postProcessing %d fog %d atmosphere %d lighting %d lumen %d viewmode %d"),
+				F.EyeAdaptation ? 1 : 0, F.PostProcessing ? 1 : 0, F.Fog ? 1 : 0, F.Atmosphere ? 1 : 0, F.Lighting ? 1 : 0,
+				F.LumenGlobalIllumination ? 1 : 0, Viewport->ViewModeIndex));
+		}
+		Lines.Add(FString::Printf(TEXT("world %s"), *World->GetPathName()));
+		FFileHelper::SaveStringArrayToFile(Lines, *Path);
+	}
+}
+
+// -DebugSceneHop, the PC check of scenes loading inside the game: title, Debug > Gun range in this same game, F10 back
+// to the title, then quit, with a picture of each and log lines. The stage lives in a static, so it surviving the level
+// loads shows it all happened in one process.
+void UColonyHudSubsystem::TickSceneHop()
+{
+	static int32 HopStage = 0;
+	static double HopSince = 0.0;
+	// -CvarDump=<seconds>: the same list from a fresh start (compared with the scene loaded in the game).
+	float DumpAt = 0.0f;
+	if (!bCvarDumped && FParse::Value(FCommandLine::Get(), TEXT("CvarDump="), DumpAt) && GetWorld()->GetTimeSeconds() > DumpAt)
+	{
+		bCvarDumped = true;
+		DebugScenes::DumpConsoleVariables(FPaths::ProjectSavedDir() / TEXT("Smoke/scenehop/cvars_fresh.txt"));
+		hudDescribeLighting(GetWorld(), FPaths::ProjectSavedDir() / TEXT("Smoke/scenehop/light_fresh.txt"));
+		const USkySubsystem* DumpSky = GetWorld()->GetSubsystem<USkySubsystem>();
+		UE_LOG(LogTemp, Display, TEXT("CVARDUMP: sky exposure %.2f EV, cuts %d, camera really at %.2f EV, heals %d"), DumpSky ? DumpSky->GetExposure() : -99.0f,
+			DumpSky ? DumpSky->GetExposureCuts() : -1, DumpSky ? DumpSky->GetMeasuredExposure() : -99.0f, DumpSky ? DumpSky->GetExposureHeals() : -1);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke/scenehop/fresh.png"), true, false);
+	}
+	if (!FParse::Param(FCommandLine::Get(), TEXT("DebugSceneHop")) || bLeavingDebugScene)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	const auto Picture = [](const TCHAR* Name)
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke/scenehop") / FString::Printf(TEXT("%s.png"), Name), true, false);
+	};
+	const bool bInScene = DebugScenes::IsDebugScene();
+	// Each stage waits for its world (the title, or the scene) and counts from its first frame there.
+	if (bInScene != (HopStage == 1 || HopStage >= 10))
+	{
+		return;
+	}
+	if (HopSince == 0.0)
+	{
+		HopSince = Now;
+		return;
+	}
+	if (HopStage == 0 && bMainMenuOpen && Now - HopSince > 10.0)
+	{
+		Picture(TEXT("1_title"));
+		for (const DebugScenes::FScene& Scene : DebugScenes::All())
+		{
+			if (FCString::Strcmp(Scene.Id, TEXT("gunrange")) == 0)
+			{
+				UE_LOG(LogTemp, Display, TEXT("SCENEHOP: title shown, loading the gun range in this game (pid %u)"), FPlatformProcess::GetCurrentProcessId());
+				HopStage = 1;
+				HopSince = 0.0;
+				bLeavingDebugScene = DebugScenes::Launch(GetWorld(), Scene);
+			}
+		}
+	}
+	else if (HopStage == 1 && bInScene && Now - HopSince > 30.0)
+	{
+		Picture(TEXT("2_range"));
+		DebugScenes::DumpConsoleVariables(FPaths::ProjectSavedDir() / TEXT("Smoke/scenehop/cvars_hop.txt"));
+		hudDescribeLighting(GetWorld(), FPaths::ProjectSavedDir() / TEXT("Smoke/scenehop/light_hop.txt"));
+		const USkySubsystem* HopSky = GetWorld()->GetSubsystem<USkySubsystem>();
+		UE_LOG(LogTemp, Display, TEXT("SCENEHOP: range sky exposure %.2f EV, cuts %d, camera really at %.2f EV, heals %d"), HopSky ? HopSky->GetExposure() : -99.0f,
+			HopSky ? HopSky->GetExposureCuts() : -1, HopSky ? HopSky->GetMeasuredExposure() : -99.0f, HopSky ? HopSky->GetExposureHeals() : -1);
+		HopStage = 10;
+		HopSince = Now;
+	}
+	else if (HopStage >= 10 && HopStage < 14 && Now - HopSince > 3.0)
+	{
+		// Toggles with a picture each, to see what the white comes from: fog, the eye adaptation, a held exposure.
+		static const TCHAR* const Tries[][3] = {
+			{TEXT("ShowFlag.Fog 0"), TEXT("2b_nofog"), TEXT("ShowFlag.Fog 2")},
+			{TEXT("ShowFlag.EyeAdaptation 0"), TEXT("2c_noeye"), TEXT("ShowFlag.EyeAdaptation 2")},
+			{TEXT("Look.Exposure 17"), TEXT("2d_ev17"), TEXT("Look.Exposure -99")},
+			{TEXT("ShowFlag.Lighting 0"), TEXT("2e_nolight"), TEXT("ShowFlag.Lighting 2")},
+		};
+		APlayerController* HopPC = GetWorld()->GetFirstPlayerController();
+		const int32 Try = HopStage - 10;
+		if (HopPC && HopSince > 0.0)
+		{
+			if (Try > 0)
+			{
+				HopPC->ConsoleCommand(Tries[Try - 1][2]);
+			}
+			HopPC->ConsoleCommand(Tries[Try][0]);
+			HopSince = -Now;  // the toggle is on; the picture comes after it has settled
+		}
+		else if (Now + HopSince > 3.0)
+		{
+			Picture(Tries[Try][1]);
+			UE_LOG(LogTemp, Display, TEXT("SCENEHOP: picture %s after %s"), Tries[Try][1], Tries[Try][0]);
+			++HopStage;
+			HopSince = Now;
+		}
+	}
+	else if (HopStage == 14 && Now - HopSince > 3.0)
+	{
+		if (APlayerController* HopPC = GetWorld()->GetFirstPlayerController())
+		{
+			HopPC->ConsoleCommand(TEXT("ShowFlag.Lighting 2"));
+		}
+		UE_LOG(LogTemp, Display, TEXT("SCENEHOP: in the gun range (pid %u), back to the title"), FPlatformProcess::GetCurrentProcessId());
+		HopStage = 2;
+		HopSince = 0.0;
+		bLeavingDebugScene = DebugScenes::ReturnToTitle(GetWorld());
+	}
+	else if (HopStage == 2 && !bInScene && Now - HopSince > 10.0)
+	{
+		Picture(TEXT("3_title_again"));
+		const auto Cvar = [](const TCHAR* Name)
+		{
+			const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(Name);
+			return Var ? Var->GetString() : FString(TEXT("(none)"));
+		};
+		UE_LOG(LogTemp, Display, TEXT("SCENEHOP OK: back on the title in the same game (pid %u, menu %d), Sky.Hour %s, Overseer.UI %s, Pawns.MetaHumans %s, near clip %.1f"),
+			FPlatformProcess::GetCurrentProcessId(), bMainMenuOpen ? 1 : 0, *Cvar(TEXT("Sky.Hour")), *Cvar(TEXT("Overseer.UI")), *Cvar(TEXT("Pawns.MetaHumans")), GNearClippingPlane);
+		HopStage = 3;
+	}
+	else if (HopStage == 3 && Now - HopSince > 12.0)
+	{
+		FPlatformMisc::RequestExit(false, TEXT("SceneHop"));
+	}
+}
+
 void UColonyHudSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	// A scene started from the title screen's Debug page: F10 goes back to the title (docs/design/new-game.md).
-	static const bool bDebugScene = DebugScenes::IsDebugScene();
-	if (bDebugScene && !bLeavingDebugScene)
+	// Not cached: scenes load inside this game, so the command line changes while it runs.
+	if (!bLeavingDebugScene && DebugScenes::IsDebugScene())
 	{
 		const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 		if (PC && PC->WasInputKeyJustPressed(EKeys::F10))
 		{
-			bLeavingDebugScene = DebugScenes::ReturnToTitle();
+			bLeavingDebugScene = DebugScenes::ReturnToTitle(GetWorld());
+		}
+	}
+	TickSceneHop();
+	// No engine debug view keys (F1 wireframe, F2 unlit, F4 lighting only...): the config clear covers a fresh start, this
+	// covers a player controller made later (a level loaded in the game) and any build that reads another config.
+	if (APlayerController* KeysPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr; KeysPC && KeysPC->PlayerInput &&
+		!KeysPC->PlayerInput->DebugExecBindings.IsEmpty())
+	{
+		KeysPC->PlayerInput->DebugExecBindings.Empty();
+		UE_LOG(LogTemp, Display, TEXT("Engine debug keys (F1 wireframe and the like) turned off"));
+	}
+	// After a level load inside the game, the player's view keeps the last level's rendering history (its exposure,
+	// Lumen's cached lighting, temporal buffers): the gun range loaded from the title came up washed out white (PC
+	// round 3, 2026-11-22) while a fresh start of it was fine. Its first frames reset that history, as a fresh start has.
+	if (ViewResetFrames < 2 && DebugScenes::HasLoadedInGame())
+	{
+		if (APlayerController* ResetPC = GetWorld()->GetFirstPlayerController(); ResetPC && GetWorld()->GetTimeSeconds() > (ViewResetFrames == 0 ? 0.1f : 1.0f))
+		{
+			FlushRenderingCommands();
+			ResetPC->ConsoleCommand(TEXT("r.ResetViewState"));
+			++ViewResetFrames;
+			UE_LOG(LogTemp, Display, TEXT("Level loaded in the game: view history reset (%d)"), ViewResetFrames);
 		}
 	}
 	USimSubsystem* Bridge = GetBridge();
@@ -636,10 +876,10 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			const ImVec2 Max = ImGui::GetItemRectMax();
 			ButtonRects.Add(Label, FBox2D(FVector2D(Min.x, Min.y), FVector2D(Max.x, Max.y)));
 		};
-		// A bar button with a drawn icon: 0 pause, 1-3 that many play arrows, 4 keyboard, 5 flag, 6 menu lines, 7 an open book.
+		// A bar button with a drawn icon: 0 pause, 1-3 that many play arrows, 5 flag, 6 menu lines (Keys and the learning helper moved into the menu, sneed 2026-11-25).
 		const auto IconButton = [&](const TCHAR* Name, int32 Icon, bool bActive) -> bool
 		{
-			const bool bPressed = ColonyHud::Button(FString::Printf(TEXT("##icon%s"), Name), bActive, ImVec2(ImGui::GetFrameHeight() * 1.35f, ImGui::GetFrameHeight()));
+			const bool bPressed = ColonyHud::Button(FString::Printf(TEXT("##icon%s"), Name), bActive, ImVec2(ImGui::GetFrameHeight() * 1.35f, ColonyHud::BarButtonHeight()));
 			const ImVec2 Min = ImGui::GetItemRectMin();
 			const ImVec2 Max = ImGui::GetItemRectMax();
 			const ImVec2 Mid((Min.x + Max.x) * 0.5f, (Min.y + Max.y) * 0.5f);
@@ -665,24 +905,6 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 					X += Each;
 				}
 			}
-			else if (Icon == 4)
-			{
-				// A keyboard: its outline, two rows of keys and the space bar.
-				const ImVec2 A(Mid.x - R * 1.5f, Mid.y - R * 0.9f);
-				const ImVec2 B(Mid.x + R * 1.5f, Mid.y + R * 0.9f);
-				Draw->AddRect(A, B, Ink, 2.0f * Scale, Line, 0);
-				const float Key = R * 0.32f;
-				for (int32 Row = 0; Row < 2; ++Row)
-				{
-					for (int32 Col = 0; Col < 5; ++Col)
-					{
-						const float KX = A.x + R * 0.38f + Col * R * 0.52f;
-						const float KY = A.y + R * 0.35f + Row * R * 0.5f;
-						Draw->AddRectFilled(ImVec2(KX, KY), ImVec2(KX + Key, KY + Key), Ink, 1.0f);
-					}
-				}
-				Draw->AddRectFilled(ImVec2(Mid.x - R * 0.7f, B.y - R * 0.5f), ImVec2(Mid.x + R * 0.7f, B.y - R * 0.5f + Key), Ink, 1.0f);
-			}
 			else if (Icon == 5)
 			{
 				// A flag on its pole.
@@ -690,19 +912,6 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				Draw->AddLine(ImVec2(PoleX, Mid.y - R * 1.1f), ImVec2(PoleX, Mid.y + R * 1.1f), Ink, Line);
 				Draw->AddQuadFilled(ImVec2(PoleX, Mid.y - R * 1.05f), ImVec2(PoleX + R * 1.7f, Mid.y - R * 0.75f), ImVec2(PoleX + R * 1.7f, Mid.y + R * 0.05f),
 					ImVec2(PoleX, Mid.y - R * 0.15f), Ink);
-			}
-			else if (Icon == 7)
-			{
-				// An open book: two pages meeting at the spine, a line of text on each.
-				const ImVec2 Spine0(Mid.x, Mid.y - R * 0.7f);
-				const ImVec2 Spine1(Mid.x, Mid.y + R * 0.95f);
-				Draw->AddQuad(ImVec2(Mid.x - R * 1.4f, Mid.y - R * 0.95f), Spine0, Spine1, ImVec2(Mid.x - R * 1.4f, Mid.y + R * 0.7f), Ink, Line);
-				Draw->AddQuad(Spine0, ImVec2(Mid.x + R * 1.4f, Mid.y - R * 0.95f), ImVec2(Mid.x + R * 1.4f, Mid.y + R * 0.7f), Spine1, Ink, Line);
-				for (int32 Page = -1; Page <= 1; Page += 2)
-				{
-					Draw->AddLine(ImVec2(Mid.x + Page * R * 0.35f, Mid.y - R * 0.2f), ImVec2(Mid.x + Page * R * 1.05f, Mid.y - R * 0.35f), Ink, Line * 0.8f);
-					Draw->AddLine(ImVec2(Mid.x + Page * R * 0.35f, Mid.y + R * 0.25f), ImVec2(Mid.x + Page * R * 1.05f, Mid.y + R * 0.1f), Ink, Line * 0.8f);
-				}
 			}
 			else
 			{
@@ -715,13 +924,13 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			return bPressed;
 		};
 
-		// The right-hand group: speed, key help, the learning helper, Factions, Menu (and Ship while there is one). Measured first so the tabs fit.
+		// The right-hand group: speed, Factions, Menu (and Ship while there is one). Measured first so the tabs fit.
 		UShipPanelSubsystem* Ship = GetWorld()->GetSubsystem<UShipPanelSubsystem>();
 		const bool bShip = Ship && Ship->HasShip();
 		const TCHAR* const Speeds[] = {TEXT("Pause"), TEXT("1x"), TEXT("2x"), TEXT("3x")};
-		// Speed, Keys, Factions and Menu are drawn as clean line icons on square-ish buttons (their names in the tooltips); Ship stays a word.
+		// Speed, Factions and Menu are drawn as clean line icons on square-ish buttons (their names in the tooltips); Ship stays a word.
 		const float IconWidth = ImGui::GetFrameHeight() * 1.35f;
-		float RightWidth = 8.0f * (IconWidth + Style.ItemSpacing.x);
+		float RightWidth = 6.0f * (IconWidth + Style.ItemSpacing.x);
 		if (bShip)
 		{
 			RightWidth += ImGui::CalcTextSize("Ship").x + 2.0f * Style.FramePadding.x + Style.ItemSpacing.x;
@@ -731,9 +940,17 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		// The tabs, equal widths, from the left.
 		const EHudTab Open = GetOpenTab();
 		const int32 TabCount = static_cast<int32>(EHudTab::Count) - 1;
-		const float TabsWidth = ImGui::GetContentRegionAvail().x - RightWidth;
-		const float TabWidth = FMath::Clamp((TabsWidth - Style.ItemSpacing.x * (TabCount - 1)) / TabCount, 40.0f * Scale, 150.0f * Scale);
+		const float TabHeight = ColonyHud::BarButtonHeight();
 		UQuestPanelSubsystem* Quests = GetWorld()->GetSubsystem<UQuestPanelSubsystem>();
+		// Each tab is as wide as its own icon and label need, no wider (sneed 2026-11-27: no empty padding; longer words get
+		// wider buttons, leaving room on the right).
+		const auto TabWidthFor = [&](const FString& Label)
+		{
+			const float MeasuredText = ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x;
+			const float MeasuredIcon = FMath::Max(ImGui::GetTextLineHeight() * 1.25f, TabHeight * 0.80f);
+			// Snug: the small pad HudIcons::Button leaves either side, no more (sneed 2026-11-25).
+			return MeasuredIcon + Style.ItemInnerSpacing.x + MeasuredText + 2.0f * Style.FramePadding.y;
+		};
 		for (int32 Index = 1; Index <= TabCount; ++Index)
 		{
 			const EHudTab Tab = static_cast<EHudTab>(Index);
@@ -750,21 +967,13 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			{
 				ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::EmberDark());
 			}
-			// On a narrow window a label that would be cut off is drawn smaller to fit its tab.
-			const float LabelWidth = ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x + 2.0f * Style.FramePadding.x;
-			const bool bShrink = LabelWidth > TabWidth;
-			const float TabHeight = ImGui::GetFrameHeight();
-			if (bShrink)
-			{
-				ImGui::PushFont(nullptr, Style.FontSizeBase * FMath::Max(0.55f, TabWidth / LabelWidth));
-			}
-			if (ColonyHud::Button(Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight)))
+			// The tab's painted icon sits left of its label. The icon file keeps its old name "tab_inventory" for the Storage tab.
+			UTexture* TabIcon = HudIcons::Get(Tab == EHudTab::Inventory ? FString(TEXT("tab_inventory")) : TEXT("tab_") + FString(TabLabel(Tab)).ToLower(), TabHeight);
+			const float TabWidth = TabIcon ? TabWidthFor(Label) : ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x + 2.0f * Style.FramePadding.x;
+			if (TabIcon ? HudIcons::Button(TabIcon, Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight))
+					: ColonyHud::Button(Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight)))
 			{
 				ToggleTab(Tab);
-			}
-			if (bShrink)
-			{
-				ImGui::PopFont();
 			}
 			if (bEmber)
 			{
@@ -790,7 +999,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::Research: ColonyHud::Tip(TEXT("Pick what the researchers study next")); break;
 				case EHudTab::Quests: ColonyHud::Tip(TEXT("Offers waiting for an answer, quests under way and finished ones")); break;
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
-				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Everything the colony has on the map. A star pins it to the top left")); break;
+				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				default: break;
 			}
 			ImGui::SameLine();
@@ -827,24 +1036,6 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			ColonyHud::Tip(Speed == 0 ? FString(TEXT("Pause (Space)")) : FString::Printf(TEXT("Speed %d (%d)"), Speed, Speed));
 			ImGui::SameLine();
 		}
-		if (IconButton(TEXT("Keys"), 4, USimSubsystem::IsKeyHelpShown()))
-		{
-			if (IConsoleVariable* KeyHelp = IConsoleManager::Get().FindConsoleVariable(TEXT("UI.KeyHelp")))
-			{
-				KeyHelp->Set(USimSubsystem::IsKeyHelpShown() ? 0 : 1, ECVF_SetByCode);
-			}
-		}
-		Record(TEXT("Keys"));
-		ColonyHud::Tip(TEXT("Keys: show or hide the list of keys"));
-		ImGui::SameLine();
-		if (IconButton(TEXT("Helper"), 7, bLessonsOn))
-		{
-			bLessonsOn = !bLessonsOn;
-			SavePrefs();
-		}
-		Record(TEXT("Helper"));
-		ColonyHud::Tip(FString::Printf(TEXT("Learning helper: short lessons as things happen (%d learned)"), LearnedLessons.Num()));
-		ImGui::SameLine();
 		UTradePanelSubsystem* Trade = GetWorld()->GetSubsystem<UTradePanelSubsystem>();
 		if (IconButton(TEXT("Factions"), 5, Trade && Trade->IsFactionsOpen()) && Trade)
 		{
@@ -890,7 +1081,15 @@ void UColonyHudSubsystem::DrawMenuPopup(USimSubsystem& Bridge, float Scale)
 		Panels->SetLogOpen(!Panels->IsLogOpen());
 		ImGui::CloseCurrentPopup();
 	}
-	if (ColonyHud::Button(TEXT("Key list"), USimSubsystem::IsKeyHelpShown(), ImVec2(Width, 0.0f)))
+	// Keys and Tutorial used to be icon buttons on the bar; they live in this menu now (sneed 2026-11-25).
+	if (ColonyHud::Button(TEXT("Tutorial"), bLessonsOn, ImVec2(Width, 0.0f)))
+	{
+		bLessonsOn = !bLessonsOn;
+		SavePrefs();
+		ImGui::CloseCurrentPopup();
+	}
+	ColonyHud::Tip(FString::Printf(TEXT("Tutorial: the learning helper's short lessons as things happen (%d learned)"), LearnedLessons.Num()));
+	if (ColonyHud::Button(TEXT("Keys"), USimSubsystem::IsKeyHelpShown(), ImVec2(Width, 0.0f)))
 	{
 		if (IConsoleVariable* KeyHelp = IConsoleManager::Get().FindConsoleVariable(TEXT("UI.KeyHelp")))
 		{
@@ -928,8 +1127,9 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 {
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	const colony::Sim& Sim = *Bridge.GetSim();
-	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - 12.0f * Scale, ColonyHud::AboveBar(Viewport, Scale)), ImGuiCond_Always,
-		ImVec2(1.0f, 1.0f));
+	// Fully top right, at the head of the right column (sneed 2026-11-25), with the alarm's Draft button beside the day.
+	HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Date, Scale);
+	ColonyHud::HoldWidth("##HudDate", Scale);
 	if (ImGui::Begin("##HudDate", nullptr, ColonyHud::BoxFlags()))
 	{
 		const colony::GameTime& Time = Sim.time();
@@ -937,6 +1137,11 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 		ColonyHud::Text(FString::Printf(TEXT("%02d:%02d   Day %lld"), Time.hourOfDay(),
 			static_cast<int32>((Time.seconds % colony::kSecondsPerHour) / colony::kSecondsPerMinute), static_cast<long long>(Time.day() + 1)));
 		ColonyHud::PopLarge();
+		if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>())
+		{
+			ImGui::SameLine(0.0f, 18.0f * Scale);
+			Orders->DrawAlarmButton(Bridge);
+		}
 		ColonyHud::TextColored(ColonyHud::TextDim(), USkySubsystem::DescribeDate(Sim) + TEXT("   ") + USkySubsystem::DescribeClimate(Sim));
 		if (Bridge.GetSpeed() == 0)
 		{
@@ -965,9 +1170,7 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 			}
 			ColonyHud::Tip(TEXT("Look at the level below (Page Down)"));
 		}
-		// Boxes that stack above it (key hints, the overlay ticks, the visitors) read this next frame.
-		ColonyHud::DateBoxTop() = ImGui::GetWindowPos().y;
-		ColonyHud::DateBoxLeft() = ImGui::GetWindowPos().x;
+		HudLayout::ReportRight(HudLayout::ERightSlot::Date);
 	}
 	ImGui::End();
 }
@@ -1047,10 +1250,13 @@ void UColonyHudSubsystem::DrawHoverReadout(USimSubsystem& Bridge, float Scale)
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const colony::Map& Map = Sim.map();
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + 12.0f * Scale, ColonyHud::AboveBar(Viewport, Scale)), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+	// Fully top right, where the inspect box goes when something is selected (sneed 2026-11-24, HudLayout).
+	HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Inspect, Scale);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(220.0f * Scale, 0.0f), ImVec2(420.0f * Scale, FLT_MAX));
+	ColonyHud::HoldWidth("##HudHover", Scale);
 	if (ImGui::Begin("##HudHover", nullptr, ColonyHud::BoxFlags() | ImGuiWindowFlags_NoInputs))
 	{
+		HudLayout::ReportRight(HudLayout::ERightSlot::Inspect);
 		++Stats.HoverFrames;
 		const colony::DefId Floor = Sim.floors().at(HoverCell);
 		ColonyHud::Title(Floor.valid() ? HudCapital(Sim.defs().get(Floor).label()) : FString(HudTerrainName(Map.terrain(HoverCell))));
@@ -1095,6 +1301,7 @@ void UColonyHudSubsystem::DrawInfoWindow(USimSubsystem& Bridge, float Scale)
 	const float Width = FMath::Min(760.0f * Scale, Viewport->Size.x - 40.0f * Scale);
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + 110.0f * Scale), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
 	ImGui::SetNextWindowSize(ImVec2(Width, 0.0f), ImGuiCond_Always);
+	ColonyHud::HoldWidth("##HudInfo", Scale);
 	if (ImGui::Begin("##HudInfo", nullptr, ColonyHud::BoxFlags() & ~ImGuiWindowFlags_NoFocusOnAppearing))
 	{
 		++Stats.InfoFrames;
@@ -1270,6 +1477,7 @@ void UColonyHudSubsystem::DrawSettings(USimSubsystem& Bridge, float Scale)
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + 80.0f * Scale), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
 	ImGui::SetNextWindowSizeConstraints(ImVec2(720.0f * Scale, 320.0f * Scale), ImVec2(Viewport->Size.x * 0.9f, Viewport->Size.y * 0.8f));
+	ColonyHud::HoldWidth("##HudSettings", Scale);
 	if (!ImGui::Begin("##HudSettings", nullptr, ColonyHud::BoxFlags() & ~ImGuiWindowFlags_NoFocusOnAppearing))
 	{
 		ImGui::End();
@@ -1406,12 +1614,33 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 		const uint32 Key = static_cast<uint32>(entt::to_integral(View.id));
 		const uint64 Signature = HudLookSignature(Snapshot, View);
 		FMugshot* Shot = Mugshots.Find(Key);
-		if (Shot && Shot->Target && Shot->Signature == Signature)
+		if (!Shot)
+		{
+			Shot = &Mugshots.Add(Key);
+			Shot->FirstSeen = Now;
+		}
+		if (Shot->Target && Shot->Signature == Signature && Shot->bSettled)
+		{
+			continue;
+		}
+		// Only from the front of an upright pawn: lying in bed or downed, the camera saw the back of the head (a grey shape in
+		// the bar, PC 2026-11-24). The old picture stays until they are up again.
+		if (View.posture == colony::PawnPosture::Lie || View.downed)
 		{
 			continue;
 		}
 		ASimPawnActor* Actor = Pawns->FindPawn(View.id);
 		if (!Actor)
+		{
+			continue;
+		}
+		// A good picture: standing still and upright (not bent over a job, mid-stride or mid-swing), with its MakeHuman body
+		// built a few seconds ago (hair and face settled). Until then a first stand-in is taken once the body has had
+		// HudMugshotSettleSeconds, and taken again when they stand still (sneed 2026-11-27: every portrait close, head on).
+		const bool bStill = View.posture == colony::PawnPosture::Stand && View.vx * View.vx + View.vy * View.vy <= 0.0004f &&
+			View.meleePhase == colony::MeleePhase::Ready && !View.meleeStunned;
+		const bool bBuilt = Now - Shot->FirstSeen >= HudMugshotSettleSeconds && (Actor->GetMakeHumanMesh() || !Actor->GetBody() || Now - Shot->FirstSeen >= 4.0 * HudMugshotSettleSeconds);
+		if (!bBuilt || (Shot->Target && !bStill))
 		{
 			continue;
 		}
@@ -1429,7 +1658,7 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 			MugshotCapture->RegisterComponent();
 			MugshotCapture->bCaptureEveryFrame = false;
 			MugshotCapture->bCaptureOnMovement = false;
-			MugshotCapture->FOVAngle = 24.0f;
+			MugshotCapture->FOVAngle = HudMugshotFov;
 			MugshotCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 			MugshotCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 			MugshotCapture->ShowFlags.SetAtmosphere(false);
@@ -1440,29 +1669,48 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 			MugshotCapture->ShowFlags.SetLighting(false);
 			MugshotCapture->ShowFlags.SetEyeAdaptation(false);
 		}
-		if (!Shot)
-		{
-			Shot = &Mugshots.Add(Key);
-		}
 		if (!Shot->Target)
 		{
 			UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(this);
 			Target->RenderTargetFormat = RTF_RGBA8;
-			Target->ClearColor = FLinearColor(0.07f, 0.08f, 0.09f, 1.0f);
-			Target->InitAutoFormat(128, 128);
+			// A mid grey-green backdrop, so dark hair still reads against it (on near-black it vanished, PC 2026-11-26).
+			Target->ClearColor = FLinearColor(0.16f, 0.19f, 0.19f, 1.0f);
+			// Mips: the portrait is drawn at about a fifth of the picture's size, which without them sparkles and looks
+			// pixelated (PC 2026-11-26).
+			Target->bAutoGenerateMips = true;
+			Target->MipsSamplerFilter = TF_Trilinear;
+			Target->InitAutoFormat(HudMugshotSize, HudMugshotSize);  // sharp at any portrait size (sneed 2026-11-26: "high res")
 			Target->UpdateResourceImmediate(true);
 			Shot->Target = Target;
 			MugshotTargets.Add(Target);
 		}
-		// In front of the face, a little above it, looking back at it.
+		// A close-up straight in front of the face at eye height (sneed 2026-11-26: "close up camera infront of their face",
+		// not "a camera above their head"): the head bone is the top of the neck, so the face's middle is HudMugshotLift
+		// above it, and the camera stands level with it, near enough that the face fills the picture.
 		USkeletalMeshComponent* Mesh = Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody();
 		FVector Head = Actor->GetActorLocation() + FVector(0.0f, 0.0f, 160.0f * Actor->GetBodyScale());
 		if (Mesh && Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
 		{
-			Head = Mesh->GetBoneLocation(TEXT("head")) + FVector(0.0f, 0.0f, 6.0f);
+			Head = Mesh->GetBoneLocation(TEXT("head")) + FVector(0.0f, 0.0f, HudMugshotLift * Actor->GetBodyScale());
 		}
-		const FVector Forward = Actor->GetActorForwardVector();
-		const FVector Eye = Head + Forward * 95.0f + FVector(0.0f, 0.0f, 4.0f);
+		// Straight at the face (sneed 2026-11-25: front on, never whatever angle the head had turned to): the head bone's turn
+		// away from its bind pose carries the face's bind direction (the actor's forward) round with it; level, so a bowed
+		// head still gets a level, front-on picture.
+		FVector Forward = Actor->GetActorForwardVector();
+		const int32 HeadBone = Mesh ? Mesh->GetBoneIndex(TEXT("head")) : INDEX_NONE;
+		if (HeadBone != INDEX_NONE && Mesh->GetSkeletalMeshAsset())
+		{
+			const FTransform RefHead = FAnimationRuntime::GetComponentSpaceTransformRefPose(Mesh->GetSkeletalMeshAsset()->GetRefSkeleton(), HeadBone);
+			const FQuat HeadWorld = Mesh->GetBoneQuaternion(TEXT("head"), EBoneSpaces::WorldSpace);
+			const FVector FaceInComponent = Mesh->GetComponentQuat().Inverse().RotateVector(Actor->GetActorForwardVector());
+			FVector Face = HeadWorld.RotateVector(RefHead.GetRotation().Inverse().RotateVector(FaceInComponent));
+			Face.Z = 0.0f;
+			if (Face.Normalize())
+			{
+				Forward = Face;
+			}
+		}
+		const FVector Eye = Head + Forward * (HudMugshotDistance * Actor->GetBodyScale());
 		MugshotActor->SetActorLocationAndRotation(Eye, (Head - Eye).Rotation());
 		MugshotCapture->ShowOnlyActors.Reset();
 		MugshotCapture->ShowOnlyActors.Add(Actor);
@@ -1476,6 +1724,7 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 		MugshotCapture->CaptureScene();
 		Shot->Signature = Signature;
 		Shot->MadeAt = Now;
+		Shot->bSettled = bStill;
 		++Stats.MugshotsMade;
 		return;  // one a check
 	}

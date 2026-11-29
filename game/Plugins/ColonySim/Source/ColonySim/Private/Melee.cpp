@@ -29,10 +29,16 @@ namespace colony {
 
 namespace {
 
+// A dead body (a corpse the player's swing went down at).
+bool meleeDeadBody(const entt::registry& reg, Entity e) {
+    const Health* h = e != kNoEntity && reg.valid(e) ? reg.try_get<Health>(e) : nullptr;
+    return h != nullptr && h->dead;
+}
+
 // The player's own swing at someone standing: the clip is drawn on the upper body and the feet stay the player's
 // (BodyMotion::freeFeet). A blow at someone on the ground keeps the whole body's clip.
 bool meleeFreeFeet(const Melee& m) {
-    return m.player && !m.low;
+    return m.player && !m.low && m.kind == SoulsAttack::None;  // an Elden Ring style attack is the whole body's
 }
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
@@ -94,12 +100,24 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     num("standGround", r.standGround);
     num("windupShare", r.windupShare);
     whole("minWindup", r.minWindup);
+    num("attackTimeFactor", r.attackTimeFactor);
+    num("unarmedTimeFactor", r.unarmedTimeFactor);
+    num("unarmedPowerFactor", r.unarmedPowerFactor);
+    whole("unarmedMinWindup", r.unarmedMinWindup);
+    num("unarmedWindupShare", r.unarmedWindupShare);
+    whole("unarmedGapSteps", r.unarmedGapSteps);
+    whole("playerFistChainSteps", r.playerFistChainSteps);
+    num("lowTimeFactor", r.lowTimeFactor);
+    r.playerStepIn = def->flag("playerStepIn", r.playerStepIn);
+    r.stepInFreesFeet = def->flag("stepInFreesFeet", r.stepInFreesFeet);
+    num("stepInMaxSpeed", r.stepInMaxSpeed);
     whole("commitSteps", r.commitSteps);
     bySkill("reactionStepsBySkill", r.reactionSteps);
     num("reactionJitter", r.reactionJitter);
     whole("blockSteps", r.blockSteps);
     whole("blockRecoverySteps", r.blockRecoverySteps);
     whole("playerBlockSteps", r.playerBlockSteps);
+    whole("playerBlockHoldSteps", r.playerBlockHoldSteps);
     whole("dodgeHoldSteps", r.dodgeHoldSteps);
     num("strongPowerShare", r.strongPowerShare);
     num("arcHalfDegrees", r.arcHalfDegrees);
@@ -126,6 +144,7 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     num("flickMaxDegrees", r.flickMaxDegrees);
     num("assistCos", r.assistCos);
     num("playerReachSlack", r.playerReachSlack);
+    num("corpseReachExtra", r.corpseReachExtra);
     num("strikeTrackDegrees", r.strikeTrackDegrees);
     bySkill("defendChanceBySkill", r.defendChance);
     num("parryShare", r.parryShare);
@@ -182,16 +201,34 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
         MeleeFinisher f;
         f.key = key;
         f.move = def->text((base + "move").c_str(), f.move);
+        f.clip = def->text((base + "clip").c_str(), f.clip);
+        f.clipSlack = std::max(0.0f, static_cast<float>(def->number((base + "clipSlack").c_str(), f.clipSlack)));
+        f.clipHitSeconds = std::max(0.0f, static_cast<float>(def->number((base + "clipHitSeconds").c_str(), f.clipHitSeconds)));
         f.seconds = std::max(0.2f, static_cast<float>(def->number((base + "seconds").c_str(), f.seconds)));
         f.hitSeconds = std::clamp(static_cast<float>(def->number((base + "hitSeconds").c_str(), f.hitSeconds)), 0.1f, f.seconds - 0.05f);
         f.standOff = std::max(0.2f, static_cast<float>(def->number((base + "standOff").c_str(), f.standOff)));
         f.kneel = def->flag((base + "kneel").c_str(), f.kneel);
         f.bend = static_cast<float>(def->number((base + "bend").c_str(), f.bend));
+        f.lethal = def->text((base + "lethal").c_str(), f.lethal);
+        f.impale = def->flag((base + "impale").c_str(), f.impale);
+        f.drawWeapon = def->flag((base + "drawWeapon").c_str(), f.drawWeapon);
+        f.damage = std::max(0.0f, static_cast<float>(def->number((base + "damage").c_str(), f.damage)));
         r.finishers.push_back(std::move(f));
     }
     num("finisherStepMetres", r.finisherStepMetres);
     r.arcRaysPerSide = std::clamp(r.arcRaysPerSide, 0, 8);
     r.minWindup = std::max(1, r.minWindup);
+    r.unarmedMinWindup = std::max(1, r.unarmedMinWindup);
+    r.attackTimeFactor = std::max(0.05f, r.attackTimeFactor);
+    r.unarmedTimeFactor = std::max(0.05f, r.unarmedTimeFactor);
+    r.unarmedPowerFactor = std::max(0.0f, r.unarmedPowerFactor);
+    if (r.unarmedWindupShare < 0.0f) {
+        r.unarmedWindupShare = r.windupShare;
+    }
+    r.unarmedWindupShare = std::clamp(r.unarmedWindupShare, 0.0f, 1.0f);
+    r.unarmedGapSteps = std::max(0, r.unarmedGapSteps);
+    r.playerFistChainSteps = std::max(0, r.playerFistChainSteps);
+    r.lowTimeFactor = std::max(0.05f, r.lowTimeFactor);
     r.commitSteps = std::max(0, r.commitSteps);
     r.guardBlocks = std::max(1, r.guardBlocks);
     for (float& f : r.skillSpeed) {
@@ -200,10 +237,12 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
 }
 
 // Steps of a tool's swing spent winding up; the rest of its cooldown is recovery.
-int meleeWindup(const MeleeRules& r, int cooldown) {
-    return std::clamp(static_cast<int>(std::lround(static_cast<float>(cooldown) * r.windupShare)), r.minWindup,
-                      std::max(r.minWindup, cooldown - 1));
+int meleeWindup(int cooldown, int minWindup, float windupShare) {
+    return std::clamp(static_cast<int>(std::lround(static_cast<float>(cooldown) * windupShare)), minWindup,
+                      std::max(minWindup, cooldown - 1));
 }
+
+constexpr float kMotionStepSecondsMelee = 1.0f / 30.0f;  // a step's real seconds: Mover speeds are metres per step
 
 bool meleeAble(const entt::registry& reg, Entity pawn) {
     const Health* h = reg.try_get<Health>(pawn);
@@ -217,6 +256,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
                          const GameTime& time, uint64_t seed)
     : things_(things), map_(map), combat_(combat), health_(health), defs_(defs), time_(time), seed_(seed) {
     meleeReadRules(defs_, rules_);
+    soulsReadRules(defs_, souls_);
     arcTypes_.assign(defs_.size(), 0);
     for (const std::string& name : rules_.arcDamageTypes) {
         const DefId id = defs_.idOf("DamageTypes", name);
@@ -241,7 +281,19 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             t.label = def.text((base + ".label").c_str());
             t.damageType = defs_.idOf("DamageTypes", def.textAt((base + ".capacities").c_str(), 0));
             t.power = static_cast<float>(def.number((base + ".power").c_str(), 0.0));
-            t.cooldown = std::max(2, static_cast<int>(std::lround(def.number((base + ".cooldownTime").c_str(), 60.0) * cooldownFactor)));
+            // sneed 2026-11-23: swings paced by attackTimeFactor; a person's own fists and head by unarmedTimeFactor
+            // alone (quick, weak jabs with a short pause after each).
+            const bool unarmedPerson = !weapon && def.text("race.intelligence") == "Humanlike";
+            const float timeFactor = unarmedPerson ? rules_.unarmedTimeFactor : rules_.attackTimeFactor;
+            t.cooldown = std::max(2, static_cast<int>(std::lround(def.number((base + ".cooldownTime").c_str(), 60.0) * cooldownFactor *
+                                                                  static_cast<double>(timeFactor))));
+            t.minWindup = unarmedPerson ? rules_.unarmedMinWindup
+                                        : std::max(1, static_cast<int>(std::lround(static_cast<float>(rules_.minWindup) * rules_.attackTimeFactor)));
+            t.windupShare = unarmedPerson ? rules_.unarmedWindupShare : rules_.windupShare;
+            if (unarmedPerson) {
+                t.power *= rules_.unarmedPowerFactor;
+                t.gapSteps = rules_.unarmedGapSteps;
+            }
             t.penetration = static_cast<float>(
                 def.number((base + ".armorPenetration").c_str(), static_cast<double>(t.power * rules_.penetrationPerDamage)));
             // Ours: a tool is picked by chanceFactor times power, so the strongest is used most (RimWorld
@@ -331,6 +383,29 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
                 }
             }
         }
+        // Its Elden Ring style moveset (souls-combat.md): listed by weapon (or a creature's race def), else by style.
+        // A lungeOnly moveset gives only the running lunge (sneed 2026-11-28): the weapon keeps its old swing otherwise.
+        const bool person = !weapon && def.text("race.intelligence") == "Humanlike";
+        bool lungeNamed = false;
+        for (size_t i = 0; i < souls_.movesets.size(); ++i) {
+            const SoulsMoveset& ms = souls_.movesets[i];
+            const bool named = std::find(ms.weapons.begin(), ms.weapons.end(), def.defName()) != ms.weapons.end();
+            const bool styled = weapon && std::find(ms.styles.begin(), ms.styles.end(), style) != ms.styles.end();
+            if (ms.lungeOnly) {
+                if ((weapon && named) || (!lungeNamed && (styled || (person && ms.unarmed)))) {
+                    set.lungeSet = static_cast<int>(i);
+                    lungeNamed = lungeNamed || named;
+                }
+                continue;
+            }
+            if (named || (styled && set.moveset < 0)) {
+                set.moveset = static_cast<int>(i);
+            }
+        }
+        // A full moveset with running clips lunges with its own.
+        if (set.moveset >= 0 && !souls_.movesets[static_cast<size_t>(set.moveset)].clips[static_cast<size_t>(SoulsAttack::Running)].empty()) {
+            set.lungeSet = set.moveset;
+        }
         // A finisher at the downed (sneed 2026-11-20): the weapon's own entry if it has one, else its style's.
         if (weapon) {
             for (size_t i = 0; i < rules_.finishers.size(); ++i) {
@@ -338,6 +413,15 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
                     set.finisher = static_cast<int>(i) + 1;
                 } else if (set.finisher == 0 && rules_.finishers[i].key == style) {
                     set.finisher = static_cast<int>(i) + 1;
+                }
+            }
+            // Its impale, for the blow that kills (sneed 2026-11-28).
+            if (set.finisher > 0 && !rules_.finishers[static_cast<size_t>(set.finisher - 1)].lethal.empty()) {
+                const std::string& lethal = rules_.finishers[static_cast<size_t>(set.finisher - 1)].lethal;
+                for (size_t i = 0; i < rules_.finishers.size(); ++i) {
+                    if (rules_.finishers[i].key == lethal) {
+                        set.finisherLethal = static_cast<int>(i) + 1;
+                    }
                 }
             }
         }
@@ -375,6 +459,10 @@ bool MeleeSystem::strongSwing(Entity pawn) const {
     const Melee* m = reg.valid(pawn) ? reg.try_get<Melee>(pawn) : nullptr;
     if (m == nullptr) {
         return false;
+    }
+    if (m->kind != SoulsAttack::None) {
+        return m->kind == SoulsAttack::Heavy || m->kind == SoulsAttack::Charged || m->kind == SoulsAttack::RunningHeavy ||
+               m->kind == SoulsAttack::JumpHeavy || m->kind == SoulsAttack::GuardCounter;
     }
     const Tool* tool = toolOf(pawn, *m);
     if (tool == nullptr) {
@@ -577,6 +665,74 @@ int MeleeSystem::finisherFor(DefId weapon) const {
     return weapon.valid() && weapon.value < tools_.size() ? tools_[weapon.value].finisher : 0;
 }
 
+bool MeleeSystem::finisherPlaysClip(int finisher) const {
+    if (finisher <= 0 || static_cast<size_t>(finisher) > rules_.finishers.size()) {
+        return false;
+    }
+    const MeleeFinisher& f = rules_.finishers[static_cast<size_t>(finisher - 1)];
+    const MotionClip* c = f.clip.empty() ? nullptr : combat_.motion().clip(f.clip);
+    return c != nullptr && c->hitSeconds > 0.0f;
+}
+
+float MeleeSystem::finisherClipHit(int finisher) const {
+    if (!finisherPlaysClip(finisher)) {
+        return 0.0f;
+    }
+    const MeleeFinisher& f = rules_.finishers[static_cast<size_t>(finisher - 1)];
+    const MotionClip* c = combat_.motion().clip(f.clip);
+    return f.clipHitSeconds > 0.0f ? std::clamp(f.clipHitSeconds, 0.05f, c->seconds - 0.05f) : c->hitSeconds;
+}
+
+bool MeleeSystem::finisherDrawsWeapon(int finisher) const {
+    if (finisher <= 0 || static_cast<size_t>(finisher) > rules_.finishers.size()) {
+        return false;
+    }
+    return rules_.finishers[static_cast<size_t>(finisher - 1)].drawWeapon || !finisherPlaysClip(finisher);
+}
+
+bool MeleeSystem::inOpening(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Melee* m = reg.valid(pawn) ? reg.try_get<Melee>(pawn) : nullptr;
+    return souls_.enabled && m != nullptr && now() < m->openUntil;
+}
+
+// The impale's blow (sneed 2026-11-28): its stab (else its hardest-hitting tool), with the weapon's quality, the
+// attacker's skill and traits and the impale's own `damage`, against what is left of the downed body's torso.
+bool MeleeSystem::impaleKills(Entity pawn, Entity target) const {
+    const entt::registry& reg = things_.registry();
+    bool weapon = false;
+    const ToolSet* set = reg.valid(pawn) ? toolsOf(pawn, weapon) : nullptr;
+    if (set == nullptr || !weapon || set->finisherLethal <= 0 || set->tools.empty() || !reg.valid(target) || !health_.tracks(target) ||
+        reg.get<Health>(target).dead || !health_.incapacitated(target)) {
+        return false;
+    }
+    const int part = combat_.hitboxPart(target, "torso");
+    const int zone = part >= 0 ? health_.partZone(target, part) : -1;
+    if (zone < 0) {
+        return false;
+    }
+    const Tool& tool = set->tools[impaleTool(*set)];
+    const Gear* held = reg.try_get<Gear>(pawn);
+    const float blow = (held != nullptr ? combat_.meleeDamageFactor(held->weapon, tool.damageType) : 1.0f) * swingDamage(pawn) *
+                       combat_.traitMeleeDamage(pawn) * rules_.finishers[static_cast<size_t>(set->finisherLethal - 1)].damage;
+    const float left = health_.zoneHealth(target, zone) * health_.partZoneHp(target, part);
+    return tool.power * blow >= left;
+}
+
+uint8_t MeleeSystem::impaleTool(const ToolSet& set) const {
+    uint8_t best = 0;
+    float score = -1.0f;
+    for (size_t i = 0; i < set.tools.size(); ++i) {
+        const bool stab = set.tools[i].damageType.valid() && set.tools[i].damageType == defs_.idOf("DamageTypes", "Stab");
+        const float s = set.tools[i].power + (stab ? 1000.0f : 0.0f);
+        if (s > score) {
+            score = s;
+            best = static_cast<uint8_t>(i);
+        }
+    }
+    return best;
+}
+
 const MeleeFinisher* MeleeSystem::finisherOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Melee* m = reg.valid(pawn) ? reg.try_get<Melee>(pawn) : nullptr;
@@ -600,13 +756,30 @@ bool MeleeSystem::ready(Entity pawn) const {
         return false;
     }
     const Melee* m = reg.try_get<Melee>(pawn);
-    return (m == nullptr || m->phase == MeleePhase::Ready) && !combat_.switching(pawn) && !isDressing(reg, pawn) &&
-           !reg.all_of<Blocking>(pawn);
+    return (m == nullptr || (m->phase == MeleePhase::Ready && now() >= m->stunUntil)) && !combat_.switching(pawn) &&
+           !isDressing(reg, pawn) && !reg.all_of<Blocking>(pawn);
 }
 
 bool MeleeSystem::winding(Entity pawn) const {
     const Melee* m = things_.registry().try_get<Melee>(pawn);
     return m != nullptr && m->phase == MeleePhase::Windup;
+}
+
+bool MeleeSystem::freeFeetToWalk(Entity pawn, float move) {
+    if (!combat_.motion().holdsBody(pawn)) {
+        return true;
+    }
+    // An Elden Ring style attack past its cancel point ends when the player walks (souls-combat.md).
+    if (souls_.enabled && move >= 0.005f && soulsCancel(pawn)) {
+        return true;
+    }
+    const Melee* m = things_.registry().try_get<Melee>(pawn);
+    if (!rules_.stepInFreesFeet || move < 0.005f || m == nullptr || !meleeFreeFeet(*m) || m->finisher != 0 ||
+        (m->phase != MeleePhase::Windup && m->phase != MeleePhase::Recovery)) {
+        return false;
+    }
+    combat_.motion().setLayers(pawn, true, true);
+    return true;
 }
 
 bool MeleeSystem::blocking(Entity pawn) const {
@@ -624,6 +797,11 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         }
         return false;
     };
+    // Elden Ring style (souls-combat.md): a pawn with a moveset swings a light attack of its combo; a blow at a body on
+    // the ground keeps its low blow or finisher below.
+    if (souls_.enabled && !fists && hasMoveset(pawn) && !soulsLowTarget(pawn, target, player)) {
+        return soulsAttack(pawn, target, player, SoulsPress{}, why);
+    }
     if (!things_.spawned(pawn) || !reg.all_of<Posture, Mover>(pawn)) {
         return fail("that is not a pawn on the map");
     }
@@ -632,6 +810,9 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     }
     if (combat_.rollLocked(pawn)) {
         return fail("rolling");
+    }
+    if (const Melee* stunned = reg.try_get<Melee>(pawn); stunned != nullptr && now() < stunned->stunUntil) {
+        return fail("staggered");
     }
     if (combat_.switching(pawn)) {
         return fail("switching weapons");
@@ -645,11 +826,16 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     if (const Shooter* s = reg.try_get<Shooter>(pawn); s != nullptr && (s->phase == ShotPhase::Aiming || s->phase == ShotPhase::Firing)) {
         return fail("busy shooting");
     }
-    if (const Melee* m = reg.try_get<Melee>(pawn); m != nullptr && m->phase != MeleePhase::Ready) {
-        return fail("not ready to swing yet");
-    }
     bool weapon = false;
     const ToolSet* set = toolsOf(pawn, weapon, fists);
+    if (const Melee* m = reg.try_get<Melee>(pawn); m != nullptr && m->phase != MeleePhase::Ready) {
+        // The player's bare fists chain: the next punch may start in the last playerFistChainSteps of the recovery.
+        const bool chain = player && !weapon && set != nullptr && m->phase == MeleePhase::Recovery && m->finisher == 0 &&
+                           m->stepsLeft <= rules_.playerFistChainSteps;
+        if (!chain) {
+            return fail("not ready to swing yet");
+        }
+    }
     if (set == nullptr) {
         return fail("that pawn has nothing to fight with");
     }
@@ -667,7 +853,17 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
             return fail("the target is out of reach");
         }
     }
+    // Stamina (souls-combat.md): every swing costs some, and none is left for one at 0.
+    if (souls_.enabled) {
+        if (stamina(pawn) <= 0.0f) {
+            return fail("out of stamina");
+        }
+        Melee probe;
+        probe.weaponTool = weapon;
+        spendStamina(pawn, soulsCost(pawn, probe));
+    }
     Melee& m = reg.get_or_emplace<Melee>(pawn);
+    m.kind = SoulsAttack::None;
     m.seed = splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL));
     Rng rng(m.seed);
     float total = 0.0f;
@@ -687,29 +883,94 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     const Tool& tool = set->tools[m.tool];
     // Worn armour's weight slows a swing (docs/design/armour.md), melee skill changes its pace (real-time-combat.md).
     int windup =
-        std::max(1, static_cast<int>(std::lround(static_cast<float>(meleeWindup(rules_, tool.cooldown)) * swingTimeFactor(pawn))));
+        std::max(1, static_cast<int>(std::lround(static_cast<float>(meleeWindup(tool.cooldown, tool.minWindup, tool.windupShare)) * swingTimeFactor(pawn))));
     m.phase = MeleePhase::Windup;
     m.target = target;
     // A blow at a body on the ground goes down at it (the strike already aims at its aim point there): Unreal plays a
     // downward poke, smash or hack (docs/design/focus.md).
-    m.low = target != kNoEntity && (health_.incapacitated(target) || reg.get<Posture>(target).stance == Stance::Prone);
+    // The player's swing at nobody, with nobody living to take it, goes down at a corpse lying before it (sneed,
+    // 2026-11-22): the downward clip now, the corpse its target when the line is fixed (commit).
+    const Entity corpse = player && target == kNoEntity && playerTarget(pawn) == kNoEntity ? corpseAhead(pawn) : kNoEntity;
+    m.low = (target != kNoEntity && (health_.incapacitated(target) || reg.get<Posture>(target).stance == Stance::Prone)) ||
+            corpse != kNoEntity;
+    if (corpse != kNoEntity) {
+        const Position& to = reg.get<Position>(corpse);
+        face(pawn, to.x, to.y);
+    }
+    // sneed 2026-11-24: blows at a body on the ground come quicker (MeleeRules lowTimeFactor).
+    if (m.low) {
+        windup = std::max(1, static_cast<int>(std::lround(static_cast<float>(windup) * rules_.lowTimeFactor)));
+    }
+    // The body on the ground the blow is for: the target, or the corpse before a player swinging at nobody (sneed
+    // 2026-11-24: a corpse gets the very same move, finisher and all, as a downed enemy would).
+    const Entity lowBody = target != kNoEntity ? target : corpse;
     // At a body on the ground with a weapon that has one, a finisher (sneed 2026-11-20): its own slow move, timed by
     // MeleeRules finishers, the attacker stepping to its place beside the body and holding still till it is over.
     m.finisher = 0;
     m.finisherSteps = 0;
-    if (m.low && weapon && set->finisher > 0 && static_cast<size_t>(set->finisher) <= rules_.finishers.size()) {
-        const MeleeFinisher& f = rules_.finishers[static_cast<size_t>(set->finisher - 1)];
-        m.finisher = static_cast<uint8_t>(set->finisher);
+    // A finisher with a whole-body clip (sneed 2026-11-22) plays it where the attacker stands, so only close enough to
+    // the body; further off (or with no clips for this body) the weapon's low blow below.
+    // The blow that will kill a downed body is the weapon's impale, when it has one (sneed 2026-11-28): through the chest.
+    int finisherIndex = set->finisher;
+    if (m.low && target != kNoEntity && weapon && set->finisherLethal > 0 && impaleKills(pawn, target)) {
+        finisherIndex = set->finisherLethal;
+        m.tool = impaleTool(*set);
+    }
+    const MeleeFinisher* finisherRule = m.low && lowBody != kNoEntity && weapon && finisherIndex > 0 && static_cast<size_t>(finisherIndex) <= rules_.finishers.size()
+                                            ? &rules_.finishers[static_cast<size_t>(finisherIndex - 1)]
+                                            : nullptr;
+    const MotionClip* finisherClip = nullptr;
+    float clipBlowAt = 0.0f;  // when in the clip its blow lands
+    float finisherShift = 0.0f;  // metres it moves in (out, if negative) over the clip to be at standOff at the blow
+    if (finisherRule != nullptr && finisherPlaysClip(finisherIndex) && combat_.motion().hasClips(pawn)) {
+        // (A clip not measured yet leaves the old drawn finisher.)
+        finisherClip = combat_.motion().clip(finisherRule->clip);
+        clipBlowAt = finisherClipHit(finisherIndex);
+        const Position& a = reg.get<Position>(pawn);
+        const Position& b = reg.get<Position>(lowBody);
+        const float d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        // Where the clip alone would leave it at the blow: its own step forward (scaled to the body) taken off.
+        finisherShift = d - combat_.motion().forwardAt(finisherClip->def, clipBlowAt) * combat_.motion().sizeScale(pawn) -
+                        finisherRule->standOff;
+        if (finisherShift > finisherRule->clipSlack) {
+            finisherRule = nullptr;  // too far off: the plain low blow
+            finisherClip = nullptr;
+        } else {
+            // Right on top of the body it steps back only so far (the blow lands a little short of its place rather than
+            // the finisher giving way to the arms-only low blow: PC pictures 2026-11-22, the gladius's never played).
+            finisherShift = std::max(finisherShift, -finisherRule->clipSlack);
+        }
+    }
+    if (finisherRule != nullptr) {
+        const MeleeFinisher& f = *finisherRule;
+        m.finisher = static_cast<uint8_t>(finisherIndex);
         m.finisherFrom = now();
-        m.finisherSteps = std::max(2, static_cast<int>(std::lround(f.seconds * 30.0f)));
-        windup = std::clamp(static_cast<int>(std::lround(f.hitSeconds * 30.0f)), 1, m.finisherSteps - 1);
+        m.finisherSteps = std::max(2, static_cast<int>(std::lround(f.seconds * 30.0f * rules_.attackTimeFactor * rules_.lowTimeFactor)));
+        windup = std::clamp(static_cast<int>(std::lround(f.hitSeconds * 30.0f * rules_.attackTimeFactor * rules_.lowTimeFactor)), 1, m.finisherSteps - 1);
+        if (target == kNoEntity) {
+            m.target = lowBody;  // the corpse: the finisher holds over it (it is the target when the line is fixed anyway)
+        }
         if (Mover* mover = reg.try_get<Mover>(pawn)) {
             mover->vx = 0.0f;  // the player's last walk no longer turns it
             mover->vy = 0.0f;
         }
+    }
+    if (finisherClip != nullptr) {
+        // The whole body plays the clip, timed so its blow lands on the hit step; the finisher lasts as long as the clip.
+        const Position& a = reg.get<Position>(pawn);
+        const Position& b = reg.get<Position>(lowBody);
+        combat_.motion().playTimed(pawn, finisherClip->def, clipBlowAt, windup, b.x - a.x, b.y - a.y, false);
+        // To its place by the body during the clip's start (no glide before it): done by two thirds of the wind-up.
+        if (std::fabs(finisherShift) > 0.02f) {
+            combat_.motion().shiftClip(pawn, finisherShift, std::max(4, windup * 2 / 3));
+        }
+        const float stepsPerClipSecond = static_cast<float>(windup) / clipBlowAt;
+        m.finisherSteps = windup + std::max(1, static_cast<int>(std::lround((finisherClip->seconds - clipBlowAt) * stepsPerClipSecond)));
+    } else if (finisherRule != nullptr) {
+        const MeleeFinisher& f = *finisherRule;
         // To its place: standOff from the body's centre, on the side it came from.
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(target);
+        const Position& b = reg.get<Position>(lowBody);
         float dx = a.x - b.x;
         float dy = a.y - b.y;
         const float d = std::sqrt(dx * dx + dy * dy);
@@ -747,8 +1008,18 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
                                    false);
         // The player's swing is the arms' and the chest's: the player keeps walking under it (sneed 2026-11-18). A
         // blow at someone on the ground (a stomp, an overhead smash) stays the whole body's.
+        // From standing (sneed 2026-11-23) the whole body plays it: the clip's step forward carries the feet into the
+        // blow (freeFeetToWalk hands it to the upper body if the player sets off during it).
         if (meleeFreeFeet(m)) {
-            combat_.motion().setLayers(pawn, true, true);
+            bool standing = false;
+            if (rules_.playerStepIn) {
+                const Mover* mover = reg.try_get<Mover>(pawn);
+                const float perStep = mover != nullptr ? std::sqrt(mover->vx * mover->vx + mover->vy * mover->vy) : 0.0f;
+                standing = perStep < rules_.stepInMaxSpeed * kMotionStepSecondsMelee;
+            }
+            if (!standing) {
+                combat_.motion().setLayers(pawn, true, true);
+            }
         }
     }
     if (events_ != nullptr) {
@@ -784,11 +1055,22 @@ bool MeleeSystem::block(Entity pawn, std::string* why) {
         return fail("rolling");
     }
     bool weapon = false;
-    toolsOf(pawn, weapon);
-    if (!weapon) {
-        return fail("only a melee weapon can block");
+    const ToolSet* set = toolsOf(pawn, weapon);
+    // A melee weapon blocks; so do bare fists (sneed 2026-11-22: "right click with a melee weapon or fists doesn't
+    // block"), a person's guard: they stop a punch, and take a weapon's blow on the arm (strike). A gun aims instead.
+    if (const Gear* gear = reg.try_get<Gear>(pawn); !weapon && gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) {
+        return fail("a gun aims, it doesn't block");
+    }
+    if (set == nullptr || (!weapon && !combat_.motion().hasClips(pawn))) {
+        return fail("only a melee weapon or a person's fists can block");
     }
     Melee& m = reg.get_or_emplace<Melee>(pawn);
+    // Held (the player keeps the button down): a block already up, or about to be, is kept up a moment longer each
+    // time, so it lasts as long as the button is held and drops soon after it is let go.
+    if (now() < m.blockUntil && m.phase == MeleePhase::Ready) {
+        m.blockUntil = std::max(m.blockUntil, now() + rules_.playerBlockHoldSteps);
+        return true;
+    }
     if (m.phase != MeleePhase::Ready) {
         return fail("not ready to block yet");
     }
@@ -1037,6 +1319,74 @@ void MeleeSystem::sidestep(Entity defender, Melee& d) {
 
 // ---- Swinging --------------------------------------------------------------------------------
 
+namespace {
+
+// Normalised blend of two unit facings, w 0 gives a, 1 gives b. A blend of near-opposite facings goes round by the
+// side b lies on (through the facing at right angles to a), so a half turn never passes through nothing.
+void meleeTurnBlend(float ax, float ay, float bx, float by, float w, float& ox, float& oy) {
+    const float dot = ax * bx + ay * by;
+    if (dot < 0.0f) {
+        const float side = (ax * by - ay * bx) >= 0.0f ? 1.0f : -1.0f;
+        const float mx = -ay * side;  // a turned a quarter towards b
+        const float my = ax * side;
+        if (w < 0.5f) {
+            meleeTurnBlend(ax, ay, mx, my, w * 2.0f, ox, oy);
+        } else {
+            meleeTurnBlend(mx, my, bx, by, (w - 0.5f) * 2.0f, ox, oy);
+        }
+        return;
+    }
+    const float x = ax + (bx - ax) * w;
+    const float y = ay + (by - ay) * w;
+    const float len = std::sqrt(x * x + y * y);
+    if (len > 1e-6f) {
+        ox = x / len;
+        oy = y / len;
+    } else {
+        ox = bx;
+        oy = by;
+    }
+}
+
+}  // namespace
+
+void MeleeSystem::steerRoll(Entity pawn, Entity target) {
+    entt::registry& reg = things_.registry();
+    Posture* posture = reg.try_get<Posture>(pawn);
+    const Position* pos = reg.try_get<Position>(pawn);
+    if (posture == nullptr || pos == nullptr || target == kNoEntity || !reg.valid(target) || !things_.spawned(target)) {
+        return;
+    }
+    const Position* at = reg.try_get<Position>(target);
+    if (at == nullptr || at->level != pos->level) {
+        return;
+    }
+    // A gun in hand faces its free aim after the roll (lock-on.md), so it has nothing to turn to.
+    if (const Gear* gear = reg.try_get<Gear>(pawn);
+        gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
+        return;
+    }
+    float rx = 0.0f;
+    float ry = 0.0f;
+    if (!combat_.rollDirection(pawn, rx, ry)) {
+        return;
+    }
+    const float dx = at->x - pos->x;
+    const float dy = at->y - pos->y;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len < 0.05f) {
+        return;
+    }
+    // Held on the roll's way for the first quarter of the tumble, then turned round with an ease in and out over the rest
+    // and the recovery (about two thirds of a second), ending on the target as the roll ends: the axis swivels, the path
+    // doesn't.
+    float from = 0.0f;
+    const float progress = combat_.rollProgress(pawn, &from);
+    const float t = std::clamp((progress - from) / std::max(1e-4f, 1.0f - from), 0.0f, 1.0f);
+    const float w = t * t * (3.0f - 2.0f * t);
+    meleeTurnBlend(rx, ry, dx / len, dy / len, w, posture->facingX, posture->facingY);
+}
+
 void MeleeSystem::face(Entity pawn, float x, float y) {
     entt::registry& reg = things_.registry();
     Posture* posture = reg.try_get<Posture>(pawn);
@@ -1077,6 +1427,8 @@ void MeleeSystem::commit(Entity pawn, Melee& m) {
         const Entity late = playerTarget(pawn);
         if (late != kNoEntity && inPlayerReach(pawn, late)) {
             m.target = late;
+        } else if (const Entity corpse = corpseAhead(pawn); corpse != kNoEntity) {
+            m.target = corpse;  // a body lying before it takes the blow (sneed, 2026-11-22)
         }
     }
     float ox = 0.0f;
@@ -1086,7 +1438,7 @@ void MeleeSystem::commit(Entity pawn, Melee& m) {
     // Locked on or not, a swing at someone goes at its focus point (lock-on.md); one at a body on the ground at its aim
     // point there.
     const bool hasTarget = m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) &&
-                           (m.low ? combat_.aimPoint(m.target, m.aimX, m.aimY, m.aimZ)
+                           (m.low || meleeDeadBody(reg, m.target) ? combat_.aimPoint(m.target, m.aimX, m.aimY, m.aimZ)
                                   : focusPoint(pawn, m.target, !m.weaponTool, m.aimX, m.aimY, m.aimZ));
     if (!hasTarget) {
         const Posture& posture = reg.get<Posture>(pawn);
@@ -1225,6 +1577,16 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         blow = held != nullptr ? combat_.meleeDamageFactor(held->weapon, tool->damageType) : 1.0f;
     }
     blow *= swingDamage(pawn) * combat_.traitMeleeDamage(pawn);  // melee skill (real-time-combat.md) and traits (Wimp)
+    if (m.kind != SoulsAttack::None) {
+        blow *= souls_.kinds[static_cast<size_t>(m.kind)].damage;  // a heavy, charged or jumping blow (souls-combat.md)
+    }
+    // An impale (sneed 2026-11-28) is the blow that kills: through the chest, its own share of the weapon's blow.
+    const MeleeFinisher* impale = m.finisher != 0 && m.finisher <= rules_.finishers.size() && rules_.finishers[m.finisher - 1].impale
+                                      ? &rules_.finishers[m.finisher - 1]
+                                      : nullptr;
+    if (impale != nullptr) {
+        blow *= impale->damage;
+    }
     const float power = tool->power * blow;
     const float penetration = tool->penetration * blow;
     const Position& pos = reg.get<Position>(pawn);
@@ -1308,6 +1670,34 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
 
+    // A critical attack always meets its held victim, through the middle of the body (souls-combat.md).
+    if (soulsCriticalKind(m.kind) && hit.kind != ProjectileHitKind::Pawn && m.target != kNoEntity && reg.valid(m.target) &&
+        things_.spawned(m.target) && reg.all_of<Position>(m.target)) {
+        const Position& t = reg.get<Position>(m.target);
+        const float gap = std::sqrt((t.x - ox) * (t.x - ox) + (t.y - oy) * (t.y - oy));
+        if (t.level == pos.level && gap <= strikeReach + souls_.criticalRange) {
+            hit.kind = ProjectileHitKind::Pawn;
+            hit.thing = m.target;
+            hit.part = combat_.hitboxPart(m.target, "torso");
+            hit.x = t.x;
+            hit.y = t.y;
+            hit.z = oz;
+        }
+    }
+
+    // An impale always meets the body it was struck at, in the torso (the blade through the chest centre).
+    if (impale != nullptr && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && reg.all_of<Position>(m.target)) {
+        const Position& t = reg.get<Position>(m.target);
+        if (t.level == pos.level) {
+            hit.kind = ProjectileHitKind::Pawn;
+            hit.thing = m.target;
+            hit.part = combat_.hitboxPart(m.target, "torso");
+            hit.x = t.x;
+            hit.y = t.y;
+            hit.z = map_.heightAt(t.x, t.y) + 0.15f;
+        }
+    }
+
     Event e;
     e.type = EventType::MeleeHit;
     e.thing = pawn;
@@ -1345,7 +1735,24 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         const Position& vp = reg.get<Position>(victim);
         const Posture& vpost = reg.get<Posture>(victim);
         const bool facing = vpost.facingX * (pos.x - vp.x) + vpost.facingY * (pos.y - vp.y) > 0.0f;
-        if (vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim)) {
+        // Bare fists up against a weapon (sneed 2026-11-22): the blow is stopped on the forearm, which takes it.
+        const Gear* victimGear = reg.try_get<Gear>(victim);
+        const bool victimArmed = victimGear != nullptr && victimGear->weapon != kNoEntity && reg.valid(victimGear->weapon);
+        if (vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim) && !victimArmed && m.weaponTool) {
+            const int arm = combat_.hitboxPart(victim, "left arm");
+            if (arm >= 0) {
+                hit.part = arm;
+                ++armBlocks_;
+            }
+        }
+        // Elden Ring style guard (souls-combat.md): a raised shield or weapon facing the blow takes it for stamina.
+        if (souls_.enabled && soulsGuard(pawn, m, victim, power, tool->damageType, e)) {
+            if (events_ != nullptr) {
+                events_->push_back(std::move(e));
+            }
+            return;
+        }
+        if (!souls_.enabled && vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim) && !(!victimArmed && m.weaponTool)) {
             // The weapon takes it, and the blocker staggers: no swing of its own for a moment.
             e.message = "blocked";
             ++blocks_;
@@ -1378,6 +1785,9 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             e.amount = power;
             ++hits_;
             combat_.noteHurt(victim, pawn);
+            if (souls_.enabled) {
+                soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true});
+            }
         } else {
             const PawnHitResult result =
                 combat_.hitPawn(victim, hit.part, tool->damageType, power, penetration, splitMix64(m.seed ^ 0x417ULL),
@@ -1403,9 +1813,25 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             if (!result.deflected) {
                 health_.applyHit(victim, result.damageType, result.amount, result.part);
             }
+            // The impale was chosen because it kills: armour or a lucky organ doesn't leave the body breathing.
+            if (impale != nullptr && !corpse && health_.tracks(victim) && !reg.get<Health>(victim).dead) {
+                if (result.deflected) {
+                    health_.applyHit(victim, tool->damageType, power, hit.part);
+                }
+                if (!reg.get<Health>(victim).dead) {
+                    health_.kill(victim, DeathCause::VitalPartLost);
+                }
+                ++impales_;
+            } else if (impale != nullptr) {
+                ++impales_;
+            }
             combat_.wearApparel(victim, result);
             if (!result.deflected && !corpse) {
-                combat_.jolt(victim, result.part, tool->damageType, power, result.amount, HitFrom{true, pos.x, pos.y, true});  // poise and stagger (part C)
+                if (souls_.enabled) {
+                    soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true});  // Elden Ring poise (souls-combat.md)
+                } else {
+                    combat_.jolt(victim, result.part, tool->damageType, power, result.amount, HitFrom{true, pos.x, pos.y, true});  // poise and stagger (part C)
+                }
                 combat_.noteHurt(victim, pawn);
             }
             return;
@@ -1427,6 +1853,7 @@ bool MeleeSystem::arcSwing(DefId damageType) const {
 
 void MeleeSystem::step() {
     entt::registry& reg = things_.registry();
+    soulsStep();
     if (reg.view<Melee>().empty()) {
         return;
     }
@@ -1438,7 +1865,9 @@ void MeleeSystem::step() {
     // Defenders first: a sidestep or a raised weapon that is due happens before this step's strikes.
     for (const Entity pawn : order_) {
         Melee& d = reg.get<Melee>(pawn);
-        if (d.defense != MeleeDefense::None && now() >= d.reactAt) {
+        if (d.defense != MeleeDefense::None && now() < d.stunUntil) {
+            d.defense = MeleeDefense::None;  // reeling: it can't defend (souls-combat.md)
+        } else if (d.defense != MeleeDefense::None && now() >= d.reactAt) {
             defend(pawn, d);
         }
     }
@@ -1456,9 +1885,20 @@ void MeleeSystem::step() {
             case MeleePhase::Ready:
                 break;
             case MeleePhase::Recovery:
+                if (m.kind != SoulsAttack::None) {
+                    soulsStepRecovery(pawn, m);  // the combo's next blow (it may start a new wind-up)
+                    if (m.phase != MeleePhase::Recovery) {
+                        break;
+                    }
+                }
                 if (--m.stepsLeft <= 0) {
                     m.phase = MeleePhase::Ready;
                     m.stepsLeft = 0;
+                    m.endedAt = now();
+                    // The chain ended with no next blow: the opening (sneed 2026-11-28).
+                    if (souls_.enabled && m.kind != SoulsAttack::None && m.finisher == 0 && now() >= m.stunUntil) {
+                        m.openUntil = now() + souls_.openingSteps;
+                    }
                 }
                 break;
             case MeleePhase::Windup:
@@ -1471,6 +1911,9 @@ void MeleeSystem::step() {
                     const Position& to = reg.get<Position>(m.target);
                     face(pawn, to.x, to.y);  // follows the target until the line is fixed
                 }
+                if (m.kind != SoulsAttack::None && soulsStepWindup(pawn, m)) {
+                    break;  // a heavy held drawn back (charging)
+                }
                 --m.stepsLeft;
                 if (!m.committed && m.stepsLeft <= rules_.commitSteps) {
                     commit(pawn, m);
@@ -1479,12 +1922,19 @@ void MeleeSystem::step() {
                     strike(pawn, m);
                     m.noDefendUntil = std::max(m.noDefendUntil, now() + rules_.recoveryNoDefendSteps);
                     const Tool* tool = toolOf(pawn, m);
+                    if (m.phase != MeleePhase::Windup) {
+                        break;  // the strike ended it (it struck a guard that broke it, or the like)
+                    }
                     m.phase = MeleePhase::Recovery;
+                    if (m.kind != SoulsAttack::None) {
+                        m.stepsLeft = std::max(1, m.recoverySteps);
+                        break;
+                    }
                     m.stepsLeft = m.finisher != 0 ? std::max(1, m.finisherSteps - static_cast<int>(now() - m.finisherFrom))
                                   : tool != nullptr
                                       ? std::max(1, static_cast<int>(std::lround(
-                                                        static_cast<float>(tool->cooldown - meleeWindup(rules_, tool->cooldown)) *
-                                                        swingTimeFactor(pawn))))
+                                                        static_cast<float>(tool->cooldown - meleeWindup(tool->cooldown, tool->minWindup, tool->windupShare)) *
+                                                        swingTimeFactor(pawn) * (m.low ? rules_.lowTimeFactor : 1.0f)))) + tool->gapSteps
                                       : 1;
                 }
                 break;
@@ -1493,6 +1943,19 @@ void MeleeSystem::step() {
 }
 
 void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
+    if (const Stamina* st = things_.registry().try_get<Stamina>(e)) {
+        h.add(uint64_t{0x57A41});
+        h.add(st->value);
+        h.add(st->lastUse);
+    }
+    if (const PoiseMeter* p = things_.registry().try_get<PoiseMeter>(e)) {
+        h.add(uint64_t{0x9015E});
+        h.add(p->value);
+        h.add(p->lastHit);
+        h.add(p->lastBreak);
+        h.add(p->knockdownImmuneUntil);
+        h.add(p->immuneUntil);
+    }
     const Melee* m = things_.registry().try_get<Melee>(e);
     if (m == nullptr) {
         return;
@@ -1538,6 +2001,28 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(static_cast<int>(m->finisher));
     h.add(m->finisherFrom);
     h.add(m->finisherSteps);
+    h.add(static_cast<int>(m->kind));
+    h.add(static_cast<int>(m->combo));
+    h.add(m->windupSteps);
+    h.add(m->recoverySteps);
+    h.add(m->endedAt);
+    h.add(static_cast<int>(m->buffered));
+    h.add(entt::to_integral(m->bufferedTarget));
+    h.add(m->bufferedHold);
+    h.add(m->holding);
+    h.add(m->chargeSteps);
+    h.add(m->chargeRate);
+    h.add(m->aiChargeFor);
+    h.add(static_cast<int>(m->aiChain));
+    h.add(m->stunUntil);
+    h.add(m->counterUntil);
+    h.add(m->guardStun);
+    h.add(m->rollEndsAt);
+    h.add(m->openUntil);
+    h.add(m->attackAfter);
+    h.add(m->mistimed);
+    h.add(m->critImmuneUntil);
+    h.add(m->lungeSpeed);
 }
 
 // ---- Fight response, focus and footwork (docs/design/focus.md) ----------------------------------
@@ -1828,6 +2313,9 @@ void MeleeSystem::faceFocus() {
     entt::registry& reg = things_.registry();
     for (const auto [pawn, m] : reg.view<Melee>().each()) {
         if (m.focus == kNoEntity) {
+            if (m.threat != kNoEntity && combat_.rollLocked(pawn)) {
+                steerRoll(pawn, m.threat);  // an AI's dodge keeps its eyes on whoever it dodged
+            }
             continue;
         }
         const bool keep = things_.spawned(pawn) && reg.all_of<Position, Posture>(pawn) && !health_.incapacitated(pawn) &&
@@ -1853,7 +2341,8 @@ void MeleeSystem::faceFocus() {
             }
         }
         if (combat_.rollLocked(pawn)) {
-            continue;  // a roll goes its own way
+            steerRoll(pawn, m.focus);  // a roll goes its own way, the body turning round to the focus as it goes
+            continue;
         }
         const Shooter* s = reg.try_get<Shooter>(pawn);
         if (s != nullptr && (s->phase == ShotPhase::Aiming || s->phase == ShotPhase::Firing)) {
@@ -2001,6 +2490,35 @@ Entity MeleeSystem::playerTarget(Entity pawn) const {
             best = e;
             bestD = d;
             bestDown = down;
+        }
+    }
+    return best;
+}
+
+Entity MeleeSystem::corpseAhead(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn)) {
+        return kNoEntity;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const Posture& posture = reg.get<Posture>(pawn);
+    Entity best = kNoEntity;
+    float bestD = 0.0f;
+    for (const auto [e, thing, p, h] : reg.view<const Thing, const Position, const Health>().each()) {
+        if (e == pawn || !h.dead || thing.category != ThingCategory::Pawn || p.level != pos.level || !things_.spawned(e) ||
+            !health_.takesCorpseHits(e)) {
+            continue;
+        }
+        const float dx = p.x - pos.x;
+        const float dy = p.y - pos.y;
+        const float d = std::sqrt(dx * dx + dy * dy);
+        const float r = engageDistance(pawn, e) + rules_.reachSlack + rules_.playerReachSlack + rules_.corpseReachExtra;
+        if (d > r || (d > 0.01f && (dx * posture.facingX + dy * posture.facingY) / d < 0.5f)) {
+            continue;
+        }
+        if (best == kNoEntity || d < bestD) {
+            best = e;
+            bestD = d;
         }
     }
     return best;

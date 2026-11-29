@@ -5,17 +5,23 @@
 #include "SmokeTest.h"
 
 #include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "GameFramework/PlayerController.h"
 
 #include "ColonyHudSubsystem.h"
+#include "CreatorPeople.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "TerrainSubsystem.h"
+#include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -35,6 +41,7 @@ namespace
 	{
 		int32 FramesBefore = 0;
 		std::string RerolledName;
+		std::string YourLook;  // your creator text before the first stranger's hair style changed
 	};
 
 	FString NewGameSmokeName(const colony::Sim& Sim, colony::Entity Pawn)
@@ -50,11 +57,28 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Hud = [this]() { return GetWorld()->GetSubsystem<UColonyHudSubsystem>(); };
 	const auto Pawns = [this]() { return GetWorld()->GetSubsystem<USimPawnSubsystem>(); };
+	// The character screen shows only the one being shaped on the spot (sneed 2026-11-25): true if slot Shown is drawn
+	// and every other starting colonist hidden. Logs each one.
+	const auto ShownAlone = [=, this](const TCHAR* Phase, int32 Shown)
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+		bool bAlone = !People.empty();
+		for (int32 Slot = 0; Slot < static_cast<int32>(People.size()); ++Slot)
+		{
+			const ASimPawnActor* Actor = Pawns()->FindPawn(People[static_cast<size_t>(Slot)]);
+			const bool bHidden = !Actor || Actor->IsBodyHidden();
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: slot %d %s"), Phase, Slot, bHidden ? TEXT("hidden") : TEXT("shown"));
+			bAlone = bAlone && bHidden == (Slot != Shown);
+		}
+		return bAlone;
+	};
 
-	// 1. The title screen over its own backdrop: a wild rainforest tile in the morning, the camera circling a glade.
+	// 1. The title screen over its own backdrop: the starship stage (sneed 2026-11-23: the character at a window in orbit,
+	// a planet and the galaxy behind her) over the wild rainforest tile the title runs.
 	FPhase TitlePhase;
 	TitlePhase.Name = TEXT("newgame_title");
-	TitlePhase.WarmupSeconds = 7.0f;
+	TitlePhase.WarmupSeconds = 12.0f;
 	TitlePhase.MeasureSeconds = 0.5f;
 	TitlePhase.Setup = [=, this]()
 	{
@@ -108,14 +132,36 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Fail(TEXT("newgame_title: the title's camera is not on the backdrop"));
 		}
 		const USkySubsystem* TitleSky = GetWorld()->GetSubsystem<USkySubsystem>();
-		const UTerrainSubsystem* TitleTerrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
-		if (!TitleSky || TitleSky->GetHourOverride() < 0.0f || !TitleTerrain || TitleTerrain->GetPlantClearingCount() == 0)
+		// The starship stage: her body on show and dressed, the planet and the galaxy, the sky stepped aside.
+		const ATitleStage* Stage = Hud()->GetTitleStage();
+		if (!Stage)
 		{
-			Fail(TEXT("newgame_title: no morning light or no trunk-free circle for the title camera"));
+			Fail(TEXT("newgame_title: no starship stage behind the title (Title.Stage)"));
+			return;
 		}
-		Notes.Add(FString::Printf(TEXT("NEWGAME title backdrop %s, sky %.2f h, exposure %.1f EV, %d plants drawn"),
-			TitleSim ? UTF8_TO_TCHAR(TitleSim->biome().c_str()) : TEXT("-"), TitleSky ? TitleSky->GetHourOverride() : -1.0f,
-			TitleSky ? TitleSky->GetExposure() : 0.0f, TitleTerrain ? static_cast<int32>(TitleTerrain->GetStats().PlantInstances) : -1));
+		if (!Stage->GetDisplayPawn() || !Stage->HasBody())
+		{
+			Fail(TEXT("newgame_title: the character is missing from the title's starship stage"));
+		}
+		if (!Stage->HasPlanet() || !Stage->HasGalaxy())
+		{
+			Fail(TEXT("newgame_title: the planet or the galaxy is missing behind the window"));
+		}
+		if (Stage->HasBody() && (!Stage->IsDressed() || Stage->GetOutfit().IsEmpty()))
+		{
+			Fail(TEXT("newgame_title: the character on the title stands there undressed"));
+		}
+		if (!TitleSky || !TitleSky->IsStageMode() || (TitleSky->GetSun() && TitleSky->GetSun()->IsVisible()))
+		{
+			Fail(TEXT("newgame_title: the sky's own sun still shines on the starship stage"));
+		}
+		if (TitlePC && TitlePC->PlayerCameraManager && FVector::Dist(TitlePC->PlayerCameraManager->GetCameraLocation(), Stage->GetCameraTransform().GetLocation()) > 50.0)
+		{
+			Fail(TEXT("newgame_title: the camera is not in the starship cabin"));
+		}
+		Notes.Add(FString::Printf(TEXT("NEWGAME title stage: look %s, outfit '%s', planet map %d, galaxy map %d, measured exposure %.1f EV"),
+			*Stage->GetLookSource(), *Stage->GetOutfit(), Stage->HasPlanetMap() ? 1 : 0, Stage->HasGalaxyMap() ? 1 : 0,
+			TitleSky ? TitleSky->GetMeasuredExposure() : -99.0f));
 	};
 	Phases.Add(MoveTemp(TitlePhase));
 
@@ -135,7 +181,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	ScenarioPhase.Setup = [=, this]() { Hud()->SetMainMenuPageForTest(1); };
 	Phases.Add(MoveTemp(ScenarioPhase));
 
-	// 3. Land somewhere random: "You", with the three on their creator bodies.
+	// 3. Land on a random site (no button for it any more; the test still starts that way): "You", with the three on their creator bodies.
 	FPhase PeoplePhase;
 	PeoplePhase.Name = TEXT("newgame_people");
 	PeoplePhase.WarmupSeconds = 8.0f;
@@ -156,9 +202,13 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Fail(TEXT("newgame_people: the You page is not open"));
 			return;
 		}
-		if (Bridge()->IsTitleBackdrop() || Hud()->HasTitleCamera())
+		if (Bridge()->IsTitleBackdrop() || Hud()->HasTitleCamera() || Hud()->GetTitleStage())
 		{
-			Fail(TEXT("newgame_people: the title's backdrop or camera outlived the new colony"));
+			Fail(TEXT("newgame_people: the title's backdrop, camera or starship stage outlived the new colony"));
+		}
+		if (const USkySubsystem* PeopleSky = GetWorld()->GetSubsystem<USkySubsystem>(); PeopleSky && PeopleSky->IsStageMode())
+		{
+			Fail(TEXT("newgame_people: the sky is still put away for the title's starship stage"));
 		}
 		if (Sim->time().steps != 0)
 		{
@@ -229,6 +279,59 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	};
 	Phases.Add(MoveTemp(PeoplePhase));
 
+	// 3a. You with dark skin, seen from the lit side (sneed 2026-11-26: on this screen a Melanesian woman's lit skin washed
+	// out to white; the Debug creator never showed it). -NewGameEthnicity=<label or number> picks another preset.
+	FPhase DarkPhase;
+	DarkPhase.Name = TEXT("newgame_you_dark");
+	DarkPhase.WarmupSeconds = 3.0f;
+	DarkPhase.MeasureSeconds = 0.3f;
+	DarkPhase.Setup = [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+		const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+		CreatorPeople::FLook Look;
+		if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+		{
+			Fail(TEXT("newgame_you_dark: your creator look did not read"));
+			return;
+		}
+		State->YourLook = Looks->creator;
+		FString Wanted = TEXT("Melanesian and Aboriginal Australian");
+		FParse::Value(FCommandLine::Get(), TEXT("NewGameEthnicity="), Wanted);
+		int32 Picked = Wanted.IsNumeric() ? FCString::Atoi(*Wanted) : INDEX_NONE;
+		for (int32 e = 0; Picked == INDEX_NONE && e < CreatorPeople::EthnicityCount(); ++e)
+		{
+			Picked = CreatorPeople::EthnicityLabel(e) == Wanted ? e : INDEX_NONE;
+		}
+		if (Picked == INDEX_NONE)
+		{
+			Fail(FString::Printf(TEXT("newgame_you_dark: no ethnicity '%s'"), *Wanted));
+			return;
+		}
+		CreatorPeople::ApplyEthnicity(Look, Picked);
+		Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+		Hud()->SetPeopleOrbitForTest(35.0f);
+		UE_LOG(LogTemp, Display, TEXT("NEWGAME dark skin: you as %s"), *CreatorPeople::EthnicityLabel(Picked));
+	};
+	DarkPhase.Verify = [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+		if (const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>())
+		{
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME dark skin: sky at %.2f h, exposure %.1f EV"), Sky->GetHourOverride(), Sky->GetExposure());
+		}
+		Hud()->SetPeopleOrbitForTest(0.0f);
+		CreatorPeople::FLook Back;
+		if (!People.empty() && !State->YourLook.empty() && CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Back))
+		{
+			Hud()->SubmitPeopleLookForTest(People[0], 0, Back);  // the default woman again for the pages after
+		}
+		State->YourLook.clear();
+	};
+	Phases.Add(MoveTemp(DarkPhase));
+
 	// 3b. Clothes on, spinning: the cargo pack's cotton shown on the body (cosmetic), the body turning on the turntable.
 	FPhase ClothesPhase;
 	ClothesPhase.Name = TEXT("newgame_you_clothes");
@@ -238,6 +341,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	{
 		Hud()->SetPeopleClothesForTest(true);
 		Hud()->SetPeopleSpinForTest(240.0f);
+		Hud()->SetPeopleOrbitForTest(35.0f);  // the right-button orbit: the camera a little round to one side
 	};
 	ClothesPhase.Verify = [=, this]()
 	{
@@ -259,12 +363,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			Fail(TEXT("newgame_you_clothes: the turntable did not turn the body"));
 		}
+		if (!ShownAlone(TEXT("you_clothes"), 0))
+		{
+			Fail(TEXT("newgame_you_clothes: someone besides you stands on the spot"));
+		}
 		const colony::Gear* Worn = People.empty() ? nullptr : Sim->things().registry().try_get<colony::Gear>(People[0]);
 		if (Worn && !Worn->apparel.empty())
 		{
 			Fail(TEXT("newgame_you_clothes: the preview put real clothes on in the sim"));
 		}
 		Hud()->SetPeopleClothesForTest(false);
+		Hud()->SetPeopleOrbitForTest(0.0f);
 	};
 	Phases.Add(MoveTemp(ClothesPhase));
 
@@ -302,6 +411,10 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Fail(TEXT("newgame_companions: a companion is not 18 with all 10 trait points spent"));
 			}
 		}
+		if (!ShownAlone(TEXT("companions"), 1))
+		{
+			Fail(TEXT("newgame_companions: the stranger being shaped does not stand alone on the spot"));
+		}
 	};
 	Phases.Add(MoveTemp(CompanionsPhase));
 
@@ -314,6 +427,23 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	{
 		Hud()->SetPeopleForTest(1, 1);
 		Bridge()->Submit(colony::RerollColonistCommand{2});
+		// A hair style for the first stranger alone (sneed 2026-11-25: "it picks for all characters"): Short (index 5 of
+		// the creator's styles), on top of the look it has.
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+		const colony::PawnLooks* First = People.size() == 3 ? Sim->things().registry().try_get<colony::PawnLooks>(People[1]) : nullptr;
+		const colony::PawnLooks* Yours = People.size() == 3 ? Sim->things().registry().try_get<colony::PawnLooks>(People[0]) : nullptr;
+		CreatorPeople::FLook Look;
+		if (First && Yours && CreatorPeople::Decode(UTF8_TO_TCHAR(First->creator.c_str()), Look))
+		{
+			State->YourLook = Yours->creator;
+			Look.Values.Add(TEXT("hairStyle"), 5.0f);
+			colony::EditColonistCommand Edit;
+			Edit.slot = 1;
+			Edit.setCreator = true;
+			Edit.creator = TCHAR_TO_UTF8(*CreatorPeople::Encode(Look));
+			Bridge()->Submit(Edit);
+		}
 	};
 	LooksPhase.Verify = [=, this]()
 	{
@@ -330,6 +460,23 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		if (!Third || !ThirdLooks || ThirdLooks->creator.empty())
 		{
 			Fail(TEXT("newgame_looks: the rerolled colonist has no creator look"));
+		}
+		const colony::PawnLooks* FirstLooks = Sim->things().registry().try_get<colony::PawnLooks>(People[1]);
+		const colony::PawnLooks* YourLooks = Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+		UE_LOG(LogTemp, Display, TEXT("NEWGAME hair style: first stranger '%s', you '%s'"), FirstLooks ? UTF8_TO_TCHAR(FirstLooks->creator.c_str()) : TEXT("-"),
+			YourLooks ? UTF8_TO_TCHAR(YourLooks->creator.c_str()) : TEXT("-"));
+		if (!FirstLooks || FirstLooks->creator.find("hairStyle=5;") == std::string::npos)
+		{
+			Fail(TEXT("newgame_looks: the first stranger did not take the Short hair style"));
+		}
+		if (!YourLooks || YourLooks->creator != State->YourLook || (ThirdLooks && ThirdLooks->creator.find("hairStyle=5;") != std::string::npos &&
+			ThirdLooks->creator == FirstLooks->creator))
+		{
+			Fail(TEXT("newgame_looks: a hair style for the first stranger reached someone else"));
+		}
+		if (!ShownAlone(TEXT("looks"), 1))
+		{
+			Fail(TEXT("newgame_looks: the stranger being shaped does not stand alone on the spot"));
 		}
 	};
 	Phases.Add(MoveTemp(LooksPhase));
@@ -362,6 +509,10 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			if (!PawnLooks || PawnLooks->creator.empty())
 			{
 				Fail(TEXT("newgame_landed: a colonist lost its creator look"));
+			}
+			if (const ASimPawnActor* Actor = Pawns()->FindPawn(Pawn); Actor && Actor->IsBodyHidden())
+			{
+				Fail(TEXT("newgame_landed: a colonist the character screen hid is still hidden"));
 			}
 		}
 	};

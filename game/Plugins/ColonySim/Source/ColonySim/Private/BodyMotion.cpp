@@ -98,6 +98,13 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
             rules_.knockdownClip[i] = r->text((std::string("knockdownClip.") + sides[i]).c_str(), rules_.knockdownClip[i]);
         }
         rules_.getUpClip = r->text("getUpClip", rules_.getUpClip);
+        rules_.getUpSeconds = std::max(0.1f, static_cast<float>(r->number("getUpSeconds", rules_.getUpSeconds)));
+        for (int i = 0; i < 4; ++i) {
+            rules_.getUpTurn[i] = static_cast<float>(r->number((std::string("getUpTurn.") + sides[i]).c_str(), rules_.getUpTurn[i]));
+            rules_.getUpClips[i] = r->text((std::string("getUpClips.") + sides[i]).c_str(), rules_.getUpClips[i]);
+            rules_.getUpClipSeconds[i] =
+                std::max(0.0f, static_cast<float>(r->number((std::string("getUpClipSeconds.") + sides[i]).c_str(), rules_.getUpClipSeconds[i])));
+        }
         rules_.staggerMetres = std::max(0.0f, static_cast<float>(r->number("staggerMetres", rules_.staggerMetres)));
         rules_.staggerSteps = std::max(1, static_cast<int>(r->integer("staggerSteps", rules_.staggerSteps)));
         rules_.knockdownMetres = std::max(0.0f, static_cast<float>(r->number("knockdownMetres", rules_.knockdownMetres)));
@@ -206,6 +213,18 @@ bool BodyMotionSystem::playTimed(Entity pawn, DefId clipDef, float atSeconds, in
     return true;
 }
 
+bool BodyMotionSystem::shiftClip(Entity pawn, float metres, int steps) {
+    entt::registry& reg = things_.registry();
+    BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr;
+    if (m == nullptr || !m->clip.valid() || !std::isfinite(metres)) {
+        return false;
+    }
+    m->pushMetres = metres / std::max(1e-3f, m->scale);
+    m->pushFrom = 0;
+    m->pushTo = std::max(1, steps);
+    return true;
+}
+
 bool BodyMotionSystem::push(Entity pawn, float dx, float dy, float metres, int steps, int from, int to) {
     entt::registry& reg = things_.registry();
     const float len = std::sqrt(dx * dx + dy * dy);
@@ -250,6 +269,92 @@ bool BodyMotionSystem::throwBody(Entity pawn, float pushX, float pushY, bool kno
     return push(pawn, pushX, pushY, metres, knockdown ? rules_.knockdownSteps : rules_.staggerSteps);
 }
 
+bool BodyMotionSystem::blastThrow(Entity pawn, float pushX, float pushY, float metres, int steps) {
+    entt::registry& reg = things_.registry();
+    const float len = std::sqrt(pushX * pushX + pushY * pushY);
+    if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn) || !(len > 1e-4f)) {
+        return false;
+    }
+    const Posture& posture = reg.get<Posture>(pawn);
+    if (hasClips(pawn)) {
+        const int side = motionSideOf(posture.facingX, posture.facingY, pushX, pushY);
+        const DefId id = clipId(rules_.knockdownClip[side]);
+        const MotionClip* c = clip(id);
+        if (c != nullptr && play(pawn, id, posture.facingX, posture.facingY, 0, false)) {
+            BodyMotion& m = reg.get<BodyMotion>(pawn);
+            float f0 = 0.0f;
+            float r0 = 0.0f;
+            float y0 = 0.0f;
+            float f1 = 0.0f;
+            float r1 = 0.0f;
+            float y1 = 0.0f;
+            c->sample(0.0f, f0, r0, y0);
+            c->sample(c->seconds, f1, r1, y1);
+            const float own = std::sqrt((f1 - f0) * (f1 - f0) + (r1 - r0) * (r1 - r0)) * m.scale;
+            if (own > 0.1f && metres > own) {
+                m.scale *= std::min(4.0f, metres / own);
+            }
+            return true;
+        }
+    }
+    return push(pawn, pushX, pushY, metres, steps);
+}
+
+int BodyMotionSystem::knockdownSide(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr;
+    const MotionClip* c = m != nullptr ? clip(m->clip) : nullptr;
+    if (c == nullptr) {
+        return -1;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (c->name == rules_.knockdownClip[i]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int BodyMotionSystem::getUp(Entity pawn, int side) {
+    entt::registry& reg = things_.registry();
+    DefId id = clipId(rules_.getUpClip);
+    float seconds = rules_.getUpSeconds;
+    // Its own get-up for the way it fell (up from the back, sneed 2026-11-28), when the data has one.
+    if (side >= 0 && side < 4 && !rules_.getUpClips[side].empty()) {
+        const DefId own = clipId(rules_.getUpClips[side]);
+        if (const MotionClip* c = own.valid() ? clip(own) : nullptr; c != nullptr) {
+            id = own;
+            seconds = rules_.getUpClipSeconds[side] > 0.0f ? rules_.getUpClipSeconds[side] : c->seconds;
+        }
+    }
+    if (!id.valid() || !hasClips(pawn) || !reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn)) {
+        return 0;
+    }
+    const Posture& posture = reg.get<Posture>(pawn);
+    float fx = posture.facingX;
+    float fy = posture.facingY;
+    if (side >= 0 && side < 4 && rules_.getUpTurn[side] != 0.0f) {
+        // Turned right by the angle: cos * forward + sin * right, right of (x, y) being (-y, x) (as in step()).
+        float s = 0.0f;
+        float co = 1.0f;
+        motionSinCos(rules_.getUpTurn[side], s, co);
+        const float tx = co * fx - s * fy;
+        const float ty = co * fy + s * fx;
+        fx = tx;
+        fy = ty;
+    }
+    const int steps = std::max(1, static_cast<int>(std::lround(seconds / kMotionStepSeconds)));
+    if (!play(pawn, id, fx, fy, steps, true)) {
+        return 0;
+    }
+    if (Posture* p = reg.try_get<Posture>(pawn)) {
+        p->facingX = fx;
+        p->facingY = fy;
+    }
+    setLayers(pawn, false, false);
+    return steps;
+}
+
 bool BodyMotionSystem::sidestep(Entity pawn, float dx, float dy) {
     entt::registry& reg = things_.registry();
     const float len = std::sqrt(dx * dx + dy * dy);
@@ -272,6 +377,13 @@ void BodyMotionSystem::setLayers(Entity pawn, bool upper, bool freeFeet) {
     if (BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr) {
         m->upper = upper;
         m->freeFeet = freeFeet;
+    }
+}
+
+void BodyMotionSystem::walkUnder(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr; m != nullptr && m->freeFeet) {
+        m->upper = true;
     }
 }
 
@@ -482,6 +594,12 @@ void BodyMotionSystem::step() {
             m.time = std::min(c->seconds, m.time + m.rate * kMotionStepSeconds);
             c->sample(m.time, wantF, wantR, wantYaw);
             done = m.time >= c->seconds - 1e-5f;
+            // A shift laid over the clip (shiftClip: a finisher's few centimetres to its place by the body), eased over
+            // its first pushTo steps, in the clip's unscaled metres like the path.
+            if (m.pushMetres != 0.0f && m.pushTo > 0) {
+                const float steps = m.time / std::max(1e-4f, m.rate * kMotionStepSeconds);
+                wantF += m.pushMetres * motionEase(std::min(1.0f, steps / static_cast<float>(m.pushTo)));
+            }
         } else {
             m.time += 1.0f;
             const int now = static_cast<int>(m.time);

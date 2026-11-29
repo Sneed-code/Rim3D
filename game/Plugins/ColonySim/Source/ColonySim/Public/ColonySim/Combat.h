@@ -114,6 +114,9 @@ struct Shooter {
     int refillFrom = 0;           // the steps `refill` started at
     Entity storeGun = kNoEntity;  // the weapon the store is for; another one in the hands starts full
     DrawnAim drawn;               // the player's shot: the part of a drawn body under the crosshair
+    // A charged shot (a gun's `charge` block, the charge lance: sneed 2026-11-23): the damage factor of the player's
+    // next shot, from the seconds the trigger was held (ShootCommand::charge). Back to 1 once fired. Not saved.
+    float chargeFactor = 1.0f;
 };
 
 // On a gun item once it has been fired: the rounds left in its magazine (F5). A gun without one
@@ -172,6 +175,11 @@ struct DodgeRoll {
 struct KnockedDown {
     int stepsLeft = 0;
     Stance before = Stance::Standing;
+    // Down until stepsLeft and the fall's clip are over, then getting up (MotionRules getUpClip) for stepsLeft more
+    // steps, still unable to act: up on its feet, never snapped up (sneed 2026-11-27).
+    bool gettingUp = false;
+    // Which way the fall threw it (BodyMotionSystem::knockdownSide), -1 unknown: the get-up starts lying that way.
+    int side = -1;
 };
 
 // On a pawn staggered by a bullet whose stopping power is at least its body size (RimWorld's rule,
@@ -217,6 +225,7 @@ struct Explosion {
 struct ExplosionResult {
     int pawnsHurt = 0;
     int pawnsKnocked = 0;
+    int limbsTorn = 0;  // arms and legs a blast tore off the living (Health blastTear)
     int buildingsHit = 0;
     int buildingsDestroyed = 0;
     int plantsDestroyed = 0;
@@ -240,6 +249,31 @@ struct Projectile {
     uint64_t seed = 0;      // where the hit's choices (part, armor) come from
     float damageFactor = 1.0f;  // the gun's quality: times the bullet's damage and armor penetration
     DrawnAim drawn;             // a player's shot at a drawn body part (DrawnAim)
+    // One pellet of a buckshot load (Projectiles `projectile.pellets`): its share of the bullet's damage (armour
+    // penetration is the bullet's own for each pellet). 1 for an ordinary shot.
+    float damageScale = 1.0f;
+    // A bouncing shell (Projectiles `bounce`): steps since its first bounce, -1 while it has not touched anything.
+    int sinceBounce = -1;
+};
+
+// A grenade's or shell's bounce (a Projectiles def's `bounce` block, ours): it bursts at once on a pawn; on the
+// ground, a wall or a tree it bounces (`restitution` of the speed into the surface is kept, `friction` of the speed along
+// it is lost) and bursts `bounceFuse` steps after the first bounce, or `flightFuse` steps after the throw, whichever
+// comes first. Steps: 30 to the real second at 1x.
+struct BounceRules {
+    float restitution = 0.0f;  // 0: no bounce (a molotov bursts where it lands)
+    float friction = 0.0f;
+    int flightFuse = 0;
+    int bounceFuse = 0;
+    bool bounces() const { return restitution > 0.0f; }
+};
+
+// What one step of a bouncing flight did (CombatSystem::flyBouncing).
+enum class BounceResult : uint8_t {
+    Flew,     // moved on, touching nothing
+    Bounced,  // touched ground, a wall or a tree and bounced (or rolled); `impactSpeed` says how hard
+    Pawn,     // met a pawn: the caller bursts it there (`hit`)
+    Gone,     // flew off the map: the caller bursts it where it was
 };
 
 // A hitbox in the world, for the debug view (CombatSystem::hitboxesOf).
@@ -404,6 +438,9 @@ public:
     // During warm-up a new order changes the aim. False if the pawn can't shoot now (no gun,
     // downed, mid-burst or cooling down).
     // `drawn` (player shots only): the drawn body part under the crosshair; the shot aims at it as the pawn stands.
+    // The damage factor a gun's charge of `seconds` gives (its `charge` block: 1 at none, maxDamageFactor at
+    // maxSeconds); 1 for a gun without one.
+    float chargeFactorFor(DefId weaponDef, float seconds) const;
     bool shoot(Entity pawn, Entity target, float x, float y, float z, bool player, std::string* why = nullptr,
                const DrawnAim* drawn = nullptr);
     // The body part index of the pawn's hitbox labelled `label` ("head", "left arm"...); -1 if none. For Unreal's
@@ -440,6 +477,19 @@ public:
     // False if the target isn't a pawn on the map or the shooter has no gun.
     bool leadPoint(Entity shooter, Entity target, float lead, float& x, float& y, float& z) const;
     float gravity() const;
+    // A projectile def's bounce rules (all zero if it has none) and its flight limit in steps.
+    BounceRules bounceRules(DefId projectile) const;
+
+    // One step of a bouncing flight for a grenade or shell (docs/design/explosives.md "Bounces"): gravity (times
+    // `gravityFactor`), then the first thing in the way. A pawn or the map's edge is returned for the caller to burst
+    // at; ground, rock, buildings and trees bounce it: the velocity is reflected about the axes that blocked it (the
+    // ground's up, a wall's sides), the speed into the surface times `rules.restitution`, the rest cut by
+    // `rules.friction`, and a slow touch on the ground rolls on and stops instead of hopping. Windows break as it
+    // goes through. The position and velocity are changed in place; `impactSpeed` is the speed into the surface (metres
+    // per step) on a bounce, else 0.
+    BounceResult flyBouncing(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
+                             CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
+                             float& impactSpeed);
 
     // One step: pawns face where they walk or aim, triggers count down and fire, then every
     // projectile flies one step. Runs after movement, so it sees where pawns are now.
@@ -492,6 +542,9 @@ public:
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
     bool rollDirection(Entity pawn, float& x, float& y) const;
+    // How far through its roll the pawn is, 0 at the command to 1 at the end of the recovery; 0 when not rolling.
+    // `turnFrom` is the share at which a rolling body may start turning: a quarter into the tumble.
+    float rollProgress(Entity pawn, float* turnFrom = nullptr) const;
 
     // What the straight stretch from a to b meets first: ground, rock, a building (not in
     // `skipCell`'s cell) or a pawn's hitbox (not `skipPawn`). Kind None if nothing.
@@ -530,6 +583,8 @@ public:
     bool breakWindow(Entity wall, float x, float y, float z, Entity by = kNoEntity);
     // Steps left of a pawn's knock-down (0: not knocked down).
     int knockedDownFor(Entity pawn) const;
+    // Knocked down and on the way up now (the get-up clip has the body; no longer lying).
+    bool gettingUp(Entity pawn) const;
     // Steps left of a bullet's stagger (0: not staggered), and the share of its walking speed it keeps now.
     int staggeredFor(Entity pawn) const;
     float staggerSpeedFactor(Entity pawn) const;
@@ -542,6 +597,14 @@ public:
     // A blow from `from` (when known) throws the body back along the blow: a stagger or a knockdown clip moves it
     // through the world (docs/design/body-motion.md).
     bool jolt(Entity pawn, int part, DefId damageType, float force, float dealt, const HitFrom& from = HitFrom{});
+    // Knocks the pawn off its feet for `steps` (below 0: the knockdown a blow of `force` would give), as a poise break
+    // does: it drops its shot, its path and its stance, and the body falls along the blow. False if it can't go down
+    // (downed, off the map, already down).
+    bool knockDown(Entity pawn, const HitFrom& from, float force, int steps = -1);
+    // Elden Ring style melee (souls-combat.md): MeleeSystem decides whether a roll or a raised guard may start now
+    // (stamina, the attack under way) and takes the roll's stamina. Unset: always.
+    void setRollGate(std::function<bool(Entity, std::string*)> gate) { rollGate_ = std::move(gate); }
+    void setGuardGate(std::function<bool(Entity, std::string*)> gate) { guardGate_ = std::move(gate); }
     // Clips that move bodies (docs/design/body-motion.md): rolls, sidesteps, staggers, knockdowns, blasts and
     // lunging swings all move pawns through this, and it is stepped with combat.
     BodyMotionSystem& motion() { return *motion_; }
@@ -575,11 +638,17 @@ public:
     bool hurtPawn(Entity pawn, DefId damageType, float amount, Rng& rng);
     // Takes the hit points off the pieces `result.wear` names; a piece at none is destroyed.
     void wearApparel(Entity pawn, const PawnHitResult& result);
+    // A raised shield took `amount` of a blow by its holder's guard (Elden Ring style melee, souls-combat.md): it wears
+    // as for a blow it caught (1 hit point per absorbDivisor points) and ShieldBlocked goes out ("stopped" when `all`).
+    void shieldTakes(Entity pawn, Entity shield, float amount, bool all, uint64_t seed);
     // The radius around a standing man's chest, seen from the front, in which a point picked evenly
     // lands on him with this chance (the table aimed shots use). Melee strikes use it too (F8).
     float spreadRadiusFor(float chance) const;
     // Things defs that go in a pawn's hands: a melee weapon (an item with `tools`, F8) or a gun.
     bool isMeleeWeapon(DefId def) const;
+    // A weapon held in both hands (`twoHanded`, or a two-hand hold): a pawn missing an arm can't use one (sneed 2026-11-24).
+    bool needsBothHands(DefId def) const;
+    bool oneArmed(Entity pawn) const;
     // What a weapon item's quality and stuff make of it, from QualityRules and the stuff's statFactors:
     // 1 for a normal weapon of no stuff. The melee factor is by the blow's damage type (sharp or blunt
     // stuff factor times the quality's) and applies to damage and armor penetration alike.
@@ -605,6 +674,8 @@ private:
     std::unique_ptr<ApparelStats> apparelStats_;
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
+    std::function<bool(Entity, std::string*)> rollGate_;
+    std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
     const TraitBook* traits_ = nullptr;
@@ -636,8 +707,10 @@ private:
     void stepBlocking();
     int pickOutsidePart(Entity pawn, Rng& rng) const;
     Entity launch(Entity launcher, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell, float x,
-                  float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide, Posture* posture);
+                  float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide, Posture* posture,
+                  float damageFactor = 1.0f);
     void stepRolls();
+    void dropTwoHandersOfOneArmed();
     void stepKicks();
     void stepSwitches();
 };

@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. All numbers are ours.",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours.",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -569,7 +569,8 @@
    "kind": "gun"
   },
   "Gun_RecurveBow": {
-   "kind": "gun"
+   "kind": "gun",
+   "turn": "xz-swap"
   },
   "Gun_Revolver": {
    "kind": "gun"
@@ -591,6 +592,1214 @@
     0.5,
     0.6
    ]
+  },
+  "ShipSensorCluster": {
+   "kind": "building",
+   "def": "ShipSensorCluster",
+   "size": [
+    1.72,
+    1.72,
+    2.15
+   ],
+   "parts": [
+    "Dish",
+    "BeaconLens"
+   ]
+  },
+  "ShipComputerCore": {
+   "kind": "building",
+   "def": "ShipComputerCore",
+   "size": [
+    1.98,
+    1.91,
+    2.23
+   ],
+   "parts": [
+    "CoreCrystal",
+    "FanL",
+    "FanR",
+    "StatusLights"
+   ]
+  },
+  "PowerSwitch": {
+   "kind": "building",
+   "def": "PowerSwitch",
+   "size": [
+    0.41,
+    0.48,
+    1.16
+   ],
+   "parts": [
+    "Lever",
+    "LampGreen",
+    "LampRed",
+    "Spark"
+   ]
+  },
+  "Hatchery": {
+   "kind": "building",
+   "def": "Hatchery",
+   "size": [
+    0.94,
+    0.93,
+    0.8
+   ],
+   "parts": [
+    "Lid",
+    "HeatLamp",
+    "Egg1"
+   ]
+  },
+  "CowboyHat": {
+   "kind": "item",
+   "def": "Apparel_CowboyHat",
+   "size": [
+    0.328,
+    0.382,
+    0.139
+   ]
+  },
+  "Gun_Minigun": {
+   "kind": "gun",
+   "parts": [
+    "Barrels",
+    "Trigger"
+   ]
+  },
+  "Gun_LMG": {
+   "kind": "gun",
+   "parts": [
+    "Trigger",
+    "Bipod",
+    "AmmoBox",
+    "FeedCover"
+   ]
+  },
+  "Mech_Scyther": {
+   "kind": "creature"
+  },
+  "Mech_Lancer": {
+   "kind": "creature"
+  },
+  "Mech_Pikeman": {
+   "kind": "creature"
+  },
+  "Mech_Centipede": {
+   "kind": "creature"
+  },
+  "ButcherTable": {
+   "kind": "building",
+   "def": "ButcherTable",
+   "size": [
+    1.9,
+    0.9,
+    1.38
+   ]
+  },
+  "StonecutterTable": {
+   "kind": "building",
+   "def": "StonecutterTable",
+   "size": [
+    2.9,
+    0.9,
+    1.28
+   ]
+  },
+  "MachiningTable": {
+   "kind": "building",
+   "def": "MachiningTable",
+   "size": [
+    2.9,
+    0.9,
+    1.79
+   ]
+  },
+  "TailorBenchHand": {
+   "kind": "building",
+   "def": "TailorBenchHand",
+   "size": [
+    2.9,
+    0.9,
+    1.39
+   ]
+  },
+  "FueledStove": {
+   "kind": "building",
+   "def": "FueledStove",
+   "size": [
+    2.9,
+    0.9,
+    1.47
+   ]
+  },
+  "ElectricStove": {
+   "kind": "building",
+   "def": "ElectricStove",
+   "size": [
+    2.9,
+    0.9,
+    1.25
+   ]
+  },
+  "HospitalBed": {
+   "kind": "building",
+   "def": "HospitalBed",
+   "size": [
+    0.95,
+    2.0,
+    1.8
+   ]
+  },
+  "ChessTable": {
+   "kind": "building",
+   "def": "ChessTable",
+   "size": [
+    0.94,
+    1.94,
+    0.84
+   ]
+  },
+  "BilliardsTable": {
+   "kind": "building",
+   "def": "BilliardsTable",
+   "size": [
+    1.94,
+    3.94,
+    0.85
+   ]
+  },
+  "Battery": {
+   "kind": "building",
+   "def": "Battery",
+   "size": [
+    0.94,
+    1.94,
+    0.81
+   ]
+  },
+  "Heater": {
+   "kind": "building",
+   "def": "Heater",
+   "size": [
+    0.96,
+    0.76,
+    1.1
+   ]
+  },
+  "SunLamp": {
+   "kind": "building",
+   "def": "SunLamp",
+   "size": [
+    1.0,
+    0.89,
+    2.39
+   ]
+  },
+  "StandingLamp": {
+   "kind": "building",
+   "def": "StandingLamp",
+   "size": [
+    0.67,
+    0.77,
+    1.57
+   ]
+  },
+  "TorchLamp": {
+   "kind": "building",
+   "def": "TorchLamp",
+   "size": [
+    0.59,
+    0.57,
+    1.4
+   ]
+  },
+  "Campfire": {
+   "kind": "building",
+   "def": "Campfire",
+   "size": [
+    0.92,
+    0.94,
+    0.89
+   ]
+  },
+  "Dresser": {
+   "kind": "building",
+   "def": "Dresser",
+   "size": [
+    1.94,
+    0.94,
+    1.24
+   ]
+  },
+  "EndTable": {
+   "kind": "building",
+   "def": "EndTable",
+   "size": [
+    0.45,
+    0.45,
+    0.62
+   ]
+  },
+  "Armchair": {
+   "kind": "building",
+   "def": "Armchair",
+   "size": [
+    0.86,
+    0.83,
+    0.93
+   ]
+  },
+  "MegascreenTelevision": {
+   "kind": "building",
+   "def": "MegascreenTelevision",
+   "size": [
+    2.9,
+    0.9,
+    1.9
+   ]
+  },
+  "Bed": {
+   "kind": "building",
+   "def": "Bed",
+   "size": [
+    0.95,
+    2.0,
+    1.0
+   ]
+  },
+  "WoodFiredGenerator": {
+   "kind": "building",
+   "def": "WoodFiredGenerator",
+   "size": [
+    1.9,
+    1.9,
+    1.4
+   ],
+   "parts": [
+    "Flywheel",
+    "Piston",
+    "Door",
+    "Embers",
+    "DynamoRotor"
+   ]
+  },
+  "FueledSmithy": {
+   "kind": "building",
+   "def": "FueledSmithy",
+   "size": [
+    2.9,
+    0.9,
+    1.6
+   ],
+   "parts": [
+    "Bellows",
+    "Coals"
+   ]
+  },
+  "ElectricSmithy": {
+   "kind": "building",
+   "def": "ElectricSmithy",
+   "size": [
+    2.9,
+    0.9,
+    1.6
+   ],
+   "parts": [
+    "Ram",
+    "HammerFlywheel",
+    "Fan",
+    "Coil"
+   ]
+  },
+  "TailorBenchElectric": {
+   "kind": "building",
+   "def": "TailorBenchElectric",
+   "size": [
+    2.9,
+    0.9,
+    1.3
+   ],
+   "parts": [
+    "HandWheel",
+    "Needle",
+    "Spool",
+    "Lamp"
+   ]
+  },
+  "Grenade_Frag": {
+   "kind": "item",
+   "def": "Grenade_Frag",
+   "size": [
+    0.065,
+    0.061,
+    0.109
+   ]
+  },
+  "MealSurvivalPack": {
+   "kind": "item",
+   "def": "MealSurvivalPack",
+   "size": [
+    0.22,
+    0.14,
+    0.06
+   ]
+  },
+  "Pemmican": {
+   "kind": "item",
+   "def": "Pemmican",
+   "size": [
+    0.22,
+    0.177,
+    0.072
+   ]
+  },
+  "Beer": {
+   "kind": "item",
+   "def": "Beer",
+   "size": [
+    0.23,
+    0.158,
+    0.25
+   ]
+  },
+  "MealNutrientPaste": {
+   "kind": "item",
+   "def": "MealNutrientPaste",
+   "size": [
+    0.24,
+    0.18,
+    0.06
+   ]
+  },
+  "Chemfuel": {
+   "kind": "item",
+   "def": "Chemfuel",
+   "size": [
+    0.362,
+    0.191,
+    0.354
+   ]
+  },
+  "Kibble": {
+   "kind": "item",
+   "def": "Kibble",
+   "size": [
+    0.3,
+    0.22,
+    0.14
+   ]
+  },
+  "MedicineLumen": {
+   "kind": "item",
+   "def": "MedicineLumen",
+   "size": [
+    0.26,
+    0.163,
+    0.1
+   ]
+  },
+  "SculptureSmall": {
+   "kind": "building",
+   "def": "SculptureSmall",
+   "size": [
+    0.486,
+    0.541,
+    0.871
+   ]
+  },
+  "SculptureLarge": {
+   "kind": "building",
+   "def": "SculptureLarge",
+   "size": [
+    0.878,
+    1.853,
+    1.697
+   ]
+  },
+  "SculptureGrand": {
+   "kind": "building",
+   "def": "SculptureGrand",
+   "size": [
+    1.875,
+    1.82,
+    2.644
+   ]
+  },
+  "Column": {
+   "kind": "building",
+   "def": "Column",
+   "size": [
+    0.6,
+    0.6,
+    3.0
+   ]
+  },
+  "FenceGate": {
+   "kind": "building",
+   "def": "FenceGate",
+   "size": [
+    1.0,
+    0.12,
+    1.2
+   ]
+  },
+  "MeditationSpot": {
+   "kind": "building",
+   "def": "MeditationSpot",
+   "size": [
+    0.9,
+    0.9,
+    0.12
+   ]
+  },
+  "AnimalSleepingSpot": {
+   "kind": "building",
+   "def": "AnimalSleepingSpot",
+   "size": [
+    0.85,
+    0.85,
+    0.1
+   ]
+  },
+  "SteamGeyser": {
+   "kind": "building",
+   "def": "SteamGeyser",
+   "size": [
+    1.9,
+    1.9,
+    0.35
+   ],
+   "parts": [
+    "Water",
+    "Bubbles",
+    "Throat"
+   ]
+  },
+  "ShipStructuralBeam": {
+   "kind": "building",
+   "def": "ShipStructuralBeam",
+   "size": [
+    1.9,
+    5.9,
+    1.4
+   ],
+   "parts": [
+    "StatusLights",
+    "JackFeet"
+   ]
+  },
+  "Gun_DoomsdayLauncher": {
+   "kind": "gun"
+  },
+  "Gun_Greatbow": {
+   "kind": "gun",
+   "turn": "xz-swap"
+  },
+  "Gun_EMPLauncher": {
+   "kind": "gun"
+  },
+  "Gun_ShortBow": {
+   "kind": "gun",
+   "turn": "xz-swap"
+  },
+  "Gun_Pila": {
+   "kind": "gun"
+  },
+  "Chocolate": {
+   "kind": "item",
+   "def": "Chocolate",
+   "size": [
+    0.2,
+    0.12,
+    0.05
+   ]
+  },
+  "MedicineHerbal": {
+   "kind": "item",
+   "def": "MedicineHerbal",
+   "size": [
+    0.24,
+    0.14,
+    0.08
+   ]
+  },
+  "Jade": {
+   "kind": "item",
+   "def": "Jade",
+   "size": [
+    0.25,
+    0.2,
+    0.12
+   ]
+  },
+  "SmokeleafJoint": {
+   "kind": "item",
+   "def": "SmokeleafJoint",
+   "size": [
+    0.11,
+    0.06,
+    0.02
+   ]
+  },
+  "PsychiteTea": {
+   "kind": "item",
+   "def": "PsychiteTea",
+   "size": [
+    0.08,
+    0.08,
+    0.22
+   ]
+  },
+  "Ambrosia": {
+   "kind": "item",
+   "def": "Ambrosia",
+   "size": [
+    0.18,
+    0.14,
+    0.09
+   ]
+  },
+  "PegLeg": {
+   "kind": "item",
+   "def": "PegLeg",
+   "size": [
+    0.55,
+    0.14,
+    0.14
+   ]
+  },
+  "InsectJelly": {
+   "kind": "item",
+   "def": "InsectJelly",
+   "size": [
+    0.18,
+    0.16,
+    0.07
+   ]
+  },
+  "Steel": {
+   "kind": "item",
+   "def": "Steel",
+   "size": [
+    0.36,
+    0.2,
+    0.12
+   ]
+  },
+  "Silver": {
+   "kind": "item",
+   "def": "Silver",
+   "size": [
+    0.22,
+    0.16,
+    0.05
+   ]
+  },
+  "Gold": {
+   "kind": "item",
+   "def": "Gold",
+   "size": [
+    0.2,
+    0.13,
+    0.06
+   ]
+  },
+  "RawRice": {
+   "kind": "item",
+   "def": "RawRice",
+   "size": [
+    0.32,
+    0.24,
+    0.2
+   ]
+  },
+  "RawCorn": {
+   "kind": "item",
+   "def": "RawCorn",
+   "size": [
+    0.3,
+    0.2,
+    0.09
+   ]
+  },
+  "GoJuice": {
+   "kind": "item",
+   "def": "GoJuice",
+   "size": [
+    0.14,
+    0.09,
+    0.06
+   ]
+  },
+  "Neutroamine": {
+   "kind": "item",
+   "def": "Neutroamine",
+   "size": [
+    0.12,
+    0.12,
+    0.18
+   ]
+  },
+  "Penoxycyline": {
+   "kind": "item",
+   "def": "Penoxycyline",
+   "size": [
+    0.14,
+    0.1,
+    0.07
+   ]
+  },
+  "PsychoidLeaves": {
+   "kind": "item",
+   "def": "PsychoidLeaves",
+   "size": [
+    0.24,
+    0.14,
+    0.07
+   ]
+  },
+  "SmokeleafLeaves": {
+   "kind": "item",
+   "def": "SmokeleafLeaves",
+   "size": [
+    0.222,
+    0.167,
+    0.053
+   ]
+  },
+  "Cloth": {
+   "kind": "item",
+   "def": "Cloth",
+   "size": [
+    0.32,
+    0.22,
+    0.12
+   ]
+  },
+  "Hay": {
+   "kind": "item",
+   "def": "Hay",
+   "size": [
+    0.493,
+    0.338,
+    0.222
+   ]
+  },
+  "Plasteel": {
+   "kind": "item",
+   "def": "Plasteel",
+   "size": [
+    0.238,
+    0.161,
+    0.081
+   ]
+  },
+  "Uranium": {
+   "kind": "item",
+   "def": "Uranium",
+   "size": [
+    0.213,
+    0.162,
+    0.074
+   ]
+  },
+  "SleeperShard": {
+   "kind": "item",
+   "def": "SleeperShard",
+   "size": [
+    0.161,
+    0.161,
+    0.18
+   ]
+  },
+  "ProstheticArm": {
+   "kind": "item",
+   "def": "ProstheticArm",
+   "size": [
+    0.718,
+    0.301,
+    0.118
+   ]
+  },
+  "ProstheticLeg": {
+   "kind": "item",
+   "def": "ProstheticLeg",
+   "size": [
+    0.942,
+    0.319,
+    0.197
+   ]
+  },
+  "BionicEye": {
+   "kind": "item",
+   "def": "BionicEye",
+   "size": [
+    0.1,
+    0.071,
+    0.04
+   ]
+  },
+  "BionicEar": {
+   "kind": "item",
+   "def": "BionicEar",
+   "size": [
+    0.1,
+    0.07,
+    0.039
+   ]
+  },
+  "WeaponPart_Scope": {
+   "kind": "item",
+   "def": "WeaponPart_Scope",
+   "size": [
+    0.33,
+    0.071,
+    0.144
+   ]
+  },
+  "WeaponPart_ExtendedMagazine": {
+   "kind": "item",
+   "def": "WeaponPart_ExtendedMagazine",
+   "size": [
+    0.327,
+    0.103,
+    0.03
+   ]
+  },
+  "WeaponPart_LongBarrel": {
+   "kind": "item",
+   "def": "WeaponPart_LongBarrel",
+   "size": [
+    0.6,
+    0.059,
+    0.061
+   ]
+  },
+  "WeaponPart_Compensator": {
+   "kind": "item",
+   "def": "WeaponPart_Compensator",
+   "size": [
+    0.08,
+    0.05,
+    0.03
+   ]
+  },
+  "WeaponPart_HairTrigger": {
+   "kind": "item",
+   "def": "WeaponPart_HairTrigger",
+   "size": [
+    0.138,
+    0.107,
+    0.056
+   ]
+  },
+  "WoodenHand": {
+   "kind": "item",
+   "def": "WoodenHand",
+   "size": [
+    0.24,
+    0.1,
+    0.06
+   ]
+  },
+  "Flake": {
+   "kind": "item",
+   "def": "Flake",
+   "size": [
+    0.105,
+    0.071,
+    0.027
+   ]
+  },
+  "Yayo": {
+   "kind": "item",
+   "def": "Yayo",
+   "size": [
+    0.093,
+    0.067,
+    0.027
+   ]
+  },
+  "WakeUp": {
+   "kind": "item",
+   "def": "WakeUp",
+   "size": [
+    0.106,
+    0.048,
+    0.011
+   ]
+  },
+  "Luciferium": {
+   "kind": "item",
+   "def": "Luciferium",
+   "size": [
+    0.11,
+    0.061,
+    0.037
+   ]
+  },
+  "Hops": {
+   "kind": "item",
+   "def": "Hops",
+   "size": [
+    0.22,
+    0.16,
+    0.08
+   ]
+  },
+  "Composite": {
+   "kind": "item",
+   "def": "Composite",
+   "size": [
+    0.41,
+    0.302,
+    0.061
+   ]
+  },
+  "Copper": {
+   "kind": "item",
+   "def": "Copper",
+   "size": [
+    0.249,
+    0.145,
+    0.072
+   ]
+  },
+  "RawPotatoes": {
+   "kind": "item",
+   "def": "RawPotatoes",
+   "size": [
+    0.24,
+    0.182,
+    0.095
+   ]
+  },
+  "Strawberries": {
+   "kind": "item",
+   "def": "Strawberries",
+   "size": [
+    0.189,
+    0.144,
+    0.066
+   ]
+  },
+  "DevilstrandCloth": {
+   "kind": "item",
+   "def": "DevilstrandCloth",
+   "size": [
+    0.301,
+    0.23,
+    0.105
+   ]
+  },
+  "Synthread": {
+   "kind": "item",
+   "def": "Synthread",
+   "size": [
+    0.282,
+    0.219,
+    0.098
+   ]
+  },
+  "Hyperweave": {
+   "kind": "item",
+   "def": "Hyperweave",
+   "size": [
+    0.3,
+    0.222,
+    0.082
+   ]
+  },
+  "PlantFibre": {
+   "kind": "item",
+   "def": "PlantFibre",
+   "size": [
+    0.316,
+    0.186,
+    0.069
+   ]
+  },
+  "WoodenFoot": {
+   "kind": "item",
+   "def": "WoodenFoot",
+   "size": [
+    0.26,
+    0.114,
+    0.142
+   ]
+  },
+  "Stool": {
+   "kind": "building",
+   "def": "Stool",
+   "size": [
+    0.383,
+    0.381,
+    0.454
+   ]
+  },
+  "DiningChair": {
+   "kind": "building",
+   "def": "DiningChair",
+   "size": [
+    0.484,
+    0.532,
+    0.95
+   ]
+  },
+  "Table1x2": {
+   "kind": "building",
+   "def": "Table1x2",
+   "size": [
+    0.951,
+    1.9,
+    0.783
+   ]
+  },
+  "Table2x2": {
+   "kind": "building",
+   "def": "Table2x2",
+   "size": [
+    1.9,
+    1.9,
+    0.784
+   ]
+  },
+  "Table2x4": {
+   "kind": "building",
+   "def": "Table2x4",
+   "size": [
+    1.905,
+    3.904,
+    0.784
+   ]
+  },
+  "PlantPot": {
+   "kind": "building",
+   "def": "PlantPot",
+   "size": [
+    0.799,
+    0.791,
+    0.928
+   ]
+  },
+  "CraftingSpot": {
+   "kind": "building",
+   "def": "CraftingSpot",
+   "size": [
+    0.901,
+    0.708,
+    0.252
+   ]
+  },
+  "Door": {
+   "kind": "building",
+   "def": "Door",
+   "size": [
+    0.74,
+    0.1,
+    2.15
+   ]
+  },
+  "Stairs": {
+   "kind": "building",
+   "def": "Stairs",
+   "size": [
+    1.0,
+    3.0,
+    3.886
+   ]
+  },
+  "Ladder": {
+   "kind": "building",
+   "def": "Ladder",
+   "size": [
+    0.823,
+    1.19,
+    3.019
+   ]
+  },
+  "MealSimple": {
+   "kind": "item",
+   "def": "MealSimple",
+   "size": [
+    0.2,
+    0.205,
+    0.088
+   ]
+  },
+  "MealFine": {
+   "kind": "item",
+   "def": "MealFine",
+   "size": [
+    0.28,
+    0.28,
+    0.079
+   ]
+  },
+  "WoodLog": {
+   "kind": "item",
+   "def": "WoodLog",
+   "size": [
+    0.563,
+    0.298,
+    0.221
+   ]
+  },
+  "RawBerries": {
+   "kind": "item",
+   "def": "RawBerries",
+   "size": [
+    0.122,
+    0.113,
+    0.053
+   ]
+  },
+  "MilkRaw": {
+   "kind": "item",
+   "def": "MilkRaw",
+   "size": [
+    0.116,
+    0.096,
+    0.142
+   ]
+  },
+  "Meat": {
+   "kind": "item",
+   "def": "MeatBase",
+   "size": [
+    0.26,
+    0.201,
+    0.083
+   ]
+  },
+  "Leather": {
+   "kind": "item",
+   "def": "LeatherBase",
+   "size": [
+    0.403,
+    0.26,
+    0.138
+   ]
+  },
+  "Wool": {
+   "kind": "item",
+   "def": "WoolBase",
+   "size": [
+    0.34,
+    0.26,
+    0.2
+   ]
+  },
+  "EggSmall": {
+   "kind": "item",
+   "def": "EggChickenUnfertilized",
+   "size": [
+    0.15,
+    0.13,
+    0.059
+   ]
+  },
+  "EggLarge": {
+   "kind": "item",
+   "def": "EggGooseUnfertilized",
+   "size": [
+    0.2,
+    0.168,
+    0.114
+   ]
+  },
+  "ChunkGranite": {
+   "kind": "item",
+   "def": "ChunkGranite",
+   "size": [
+    0.6,
+    0.5,
+    0.32
+   ]
+  },
+  "BlocksGranite": {
+   "kind": "item",
+   "def": "BlocksGranite",
+   "size": [
+    0.407,
+    0.315,
+    0.197
+   ]
+  },
+  "ChunkLimestone": {
+   "kind": "item",
+   "def": "ChunkLimestone",
+   "size": [
+    0.6,
+    0.48,
+    0.3
+   ]
+  },
+  "BlocksLimestone": {
+   "kind": "item",
+   "def": "BlocksLimestone",
+   "size": [
+    0.411,
+    0.316,
+    0.193
+   ]
+  },
+  "ChunkSandstone": {
+   "kind": "item",
+   "def": "ChunkSandstone",
+   "size": [
+    0.62,
+    0.5,
+    0.3
+   ]
+  },
+  "BlocksSandstone": {
+   "kind": "item",
+   "def": "BlocksSandstone",
+   "size": [
+    0.418,
+    0.318,
+    0.202
+   ]
+  },
+  "ChunkSlate": {
+   "kind": "item",
+   "def": "ChunkSlate",
+   "size": [
+    0.62,
+    0.46,
+    0.26
+   ]
+  },
+  "BlocksSlate": {
+   "kind": "item",
+   "def": "BlocksSlate",
+   "size": [
+    0.413,
+    0.305,
+    0.203
+   ]
+  },
+  "ChunkMarble": {
+   "kind": "item",
+   "def": "ChunkMarble",
+   "size": [
+    0.58,
+    0.5,
+    0.32
+   ]
+  },
+  "BlocksMarble": {
+   "kind": "item",
+   "def": "BlocksMarble",
+   "size": [
+    0.411,
+    0.313,
+    0.195
+   ]
+  },
+  "Gun_HeavyChargeBlaster": {
+   "kind": "gun"
   }
  },
  "buildings": [
@@ -1240,6 +2449,1725 @@
     "fbx": "assets/raw/codex/MedicineIndustrial/MedicineIndustrial_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MedicineIndustrial",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipSensorCluster",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipSensorCluster",
+    "fbx": "assets/raw/codex/ShipSensorCluster/ShipSensorCluster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipSensorCluster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipSensorCluster",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipSensorCluster_Dish",
+    "fbx": "assets/raw/codex/ShipSensorCluster/ShipSensorCluster_Dish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipSensorCluster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipSensorCluster",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipSensorCluster_BeaconLens",
+    "fbx": "assets/raw/codex/ShipSensorCluster/ShipSensorCluster_BeaconLens_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipSensorCluster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipComputerCore",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipComputerCore",
+    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipComputerCore",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipComputerCore_CoreCrystal",
+    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_CoreCrystal_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipComputerCore",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipComputerCore_FanL",
+    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_FanL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipComputerCore",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipComputerCore_FanR",
+    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_FanR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipComputerCore",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipComputerCore_StatusLights",
+    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_StatusLights_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerSwitch",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerSwitch",
+    "fbx": "assets/raw/codex/PowerSwitch/PowerSwitch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerSwitch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerSwitch",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerSwitch_Lever",
+    "fbx": "assets/raw/codex/PowerSwitch/PowerSwitch_Lever_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerSwitch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerSwitch",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerSwitch_LampGreen",
+    "fbx": "assets/raw/codex/PowerSwitch/PowerSwitch_LampGreen_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerSwitch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerSwitch",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerSwitch_LampRed",
+    "fbx": "assets/raw/codex/PowerSwitch/PowerSwitch_LampRed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerSwitch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerSwitch",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerSwitch_Spark",
+    "fbx": "assets/raw/codex/PowerSwitch/PowerSwitch_Spark_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerSwitch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hatchery",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Hatchery",
+    "fbx": "assets/raw/codex/Hatchery/Hatchery_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hatchery",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hatchery",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Hatchery_Lid",
+    "fbx": "assets/raw/codex/Hatchery/Hatchery_Lid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hatchery",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hatchery",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Hatchery_HeatLamp",
+    "fbx": "assets/raw/codex/Hatchery/Hatchery_HeatLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hatchery",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hatchery",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Hatchery_Egg1",
+    "fbx": "assets/raw/codex/Hatchery/Hatchery_Egg1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hatchery",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_CowboyHat",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CowboyHat",
+    "fbx": "assets/raw/codex/CowboyHat/CowboyHat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CowboyHat",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ButcherTable",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ButcherTable",
+    "fbx": "assets/raw/codex/ButcherTable/ButcherTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ButcherTable",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StonecutterTable",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "StonecutterTable",
+    "fbx": "assets/raw/codex/StonecutterTable/StonecutterTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/StonecutterTable",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MachiningTable",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MachiningTable",
+    "fbx": "assets/raw/codex/MachiningTable/MachiningTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MachiningTable",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TailorBenchHand",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "TailorBenchHand",
+    "fbx": "assets/raw/codex/TailorBenchHand/TailorBenchHand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TailorBenchHand",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "FueledStove",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "FueledStove",
+    "fbx": "assets/raw/codex/FueledStove/FueledStove_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FueledStove",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ElectricStove",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ElectricStove",
+    "fbx": "assets/raw/codex/ElectricStove/ElectricStove_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ElectricStove",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HospitalBed",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HospitalBed",
+    "fbx": "assets/raw/codex/HospitalBed/HospitalBed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HospitalBed",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChessTable",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChessTable",
+    "fbx": "assets/raw/codex/ChessTable/ChessTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChessTable",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BilliardsTable",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BilliardsTable",
+    "fbx": "assets/raw/codex/BilliardsTable/BilliardsTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BilliardsTable",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Battery",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Battery",
+    "fbx": "assets/raw/codex/Battery/Battery_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Battery",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Heater",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Heater",
+    "fbx": "assets/raw/codex/Heater/Heater_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Heater",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SunLamp",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SunLamp",
+    "fbx": "assets/raw/codex/SunLamp/SunLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SunLamp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StandingLamp",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "StandingLamp",
+    "fbx": "assets/raw/codex/StandingLamp/StandingLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/StandingLamp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TorchLamp",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "TorchLamp",
+    "fbx": "assets/raw/codex/TorchLamp/TorchLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TorchLamp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Campfire",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Campfire",
+    "fbx": "assets/raw/codex/Campfire/Campfire_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Campfire",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Dresser",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Dresser",
+    "fbx": "assets/raw/codex/Dresser/Dresser_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Dresser",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EndTable",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "EndTable",
+    "fbx": "assets/raw/codex/EndTable/EndTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EndTable",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Armchair",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Armchair",
+    "fbx": "assets/raw/codex/Armchair/Armchair_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Armchair",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MegascreenTelevision",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MegascreenTelevision",
+    "fbx": "assets/raw/codex/MegascreenTelevision/MegascreenTelevision_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MegascreenTelevision",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Bed",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Bed",
+    "fbx": "assets/raw/codex/Bed/Bed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Bed",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodFiredGenerator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "WoodFiredGenerator",
+    "fbx": "assets/raw/codex/WoodFiredGenerator/WoodFiredGenerator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodFiredGenerator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodFiredGenerator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "WoodFiredGenerator_Flywheel",
+    "fbx": "assets/raw/codex/WoodFiredGenerator/WoodFiredGenerator_Flywheel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodFiredGenerator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodFiredGenerator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "WoodFiredGenerator_Piston",
+    "fbx": "assets/raw/codex/WoodFiredGenerator/WoodFiredGenerator_Piston_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodFiredGenerator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodFiredGenerator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "WoodFiredGenerator_Door",
+    "fbx": "assets/raw/codex/WoodFiredGenerator/WoodFiredGenerator_Door_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodFiredGenerator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodFiredGenerator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "WoodFiredGenerator_Embers",
+    "fbx": "assets/raw/codex/WoodFiredGenerator/WoodFiredGenerator_Embers_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodFiredGenerator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodFiredGenerator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "WoodFiredGenerator_DynamoRotor",
+    "fbx": "assets/raw/codex/WoodFiredGenerator/WoodFiredGenerator_DynamoRotor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodFiredGenerator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "FueledSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "FueledSmithy",
+    "fbx": "assets/raw/codex/FueledSmithy/FueledSmithy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FueledSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "FueledSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "FueledSmithy_Bellows",
+    "fbx": "assets/raw/codex/FueledSmithy/FueledSmithy_Bellows_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FueledSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "FueledSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "FueledSmithy_Coals",
+    "fbx": "assets/raw/codex/FueledSmithy/FueledSmithy_Coals_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FueledSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ElectricSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ElectricSmithy",
+    "fbx": "assets/raw/codex/ElectricSmithy/ElectricSmithy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ElectricSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ElectricSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ElectricSmithy_Ram",
+    "fbx": "assets/raw/codex/ElectricSmithy/ElectricSmithy_Ram_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ElectricSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ElectricSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ElectricSmithy_HammerFlywheel",
+    "fbx": "assets/raw/codex/ElectricSmithy/ElectricSmithy_HammerFlywheel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ElectricSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ElectricSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ElectricSmithy_Fan",
+    "fbx": "assets/raw/codex/ElectricSmithy/ElectricSmithy_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ElectricSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ElectricSmithy",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ElectricSmithy_Coil",
+    "fbx": "assets/raw/codex/ElectricSmithy/ElectricSmithy_Coil_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ElectricSmithy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TailorBenchElectric",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "TailorBenchElectric",
+    "fbx": "assets/raw/codex/TailorBenchElectric/TailorBenchElectric_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TailorBenchElectric",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TailorBenchElectric",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "TailorBenchElectric_HandWheel",
+    "fbx": "assets/raw/codex/TailorBenchElectric/TailorBenchElectric_HandWheel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TailorBenchElectric",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TailorBenchElectric",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "TailorBenchElectric_Needle",
+    "fbx": "assets/raw/codex/TailorBenchElectric/TailorBenchElectric_Needle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TailorBenchElectric",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TailorBenchElectric",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "TailorBenchElectric_Spool",
+    "fbx": "assets/raw/codex/TailorBenchElectric/TailorBenchElectric_Spool_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TailorBenchElectric",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TailorBenchElectric",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "TailorBenchElectric_Lamp",
+    "fbx": "assets/raw/codex/TailorBenchElectric/TailorBenchElectric_Lamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TailorBenchElectric",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Grenade_Frag",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Grenade_Frag",
+    "fbx": "assets/raw/codex/Grenade_Frag/Grenade_Frag_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Grenade_Frag",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MealSurvivalPack",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MealSurvivalPack",
+    "fbx": "assets/raw/codex/MealSurvivalPack/MealSurvivalPack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MealSurvivalPack",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Pemmican",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Pemmican",
+    "fbx": "assets/raw/codex/Pemmican/Pemmican_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Pemmican",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Beer",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Beer",
+    "fbx": "assets/raw/codex/Beer/Beer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Beer",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MealNutrientPaste",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MealNutrientPaste",
+    "fbx": "assets/raw/codex/MealNutrientPaste/MealNutrientPaste_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MealNutrientPaste",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Chemfuel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Chemfuel",
+    "fbx": "assets/raw/codex/Chemfuel/Chemfuel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Chemfuel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Kibble",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Kibble",
+    "fbx": "assets/raw/codex/Kibble/Kibble_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Kibble",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MedicineLumen",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MedicineLumen",
+    "fbx": "assets/raw/codex/MedicineLumen/MedicineLumen_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MedicineLumen",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "SculptureSmall",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SculptureSmall",
+    "fbx": "assets/raw/codex/SculptureSmall/SculptureSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SculptureSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SculptureLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "SculptureLarge",
+    "fbx": "assets/raw/codex/SculptureLarge/SculptureLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SculptureLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SculptureGrand",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "SculptureGrand",
+    "fbx": "assets/raw/codex/SculptureGrand/SculptureGrand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SculptureGrand",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Column",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Column",
+    "fbx": "assets/raw/codex/Column/Column_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Column",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "FenceGate",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "FenceGate",
+    "fbx": "assets/raw/codex/FenceGate/FenceGate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FenceGate",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MeditationSpot",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MeditationSpot",
+    "fbx": "assets/raw/codex/MeditationSpot/MeditationSpot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MeditationSpot",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "AnimalSleepingSpot",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "AnimalSleepingSpot",
+    "fbx": "assets/raw/codex/AnimalSleepingSpot/AnimalSleepingSpot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/AnimalSleepingSpot",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SteamGeyser",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "SteamGeyser",
+    "fbx": "assets/raw/codex/SteamGeyser/SteamGeyser_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SteamGeyser",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "SteamGeyser",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "SteamGeyser_Water",
+    "fbx": "assets/raw/codex/SteamGeyser/SteamGeyser_Water_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SteamGeyser",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SteamGeyser",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "SteamGeyser_Bubbles",
+    "fbx": "assets/raw/codex/SteamGeyser/SteamGeyser_Bubbles_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SteamGeyser",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SteamGeyser",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "SteamGeyser_Throat",
+    "fbx": "assets/raw/codex/SteamGeyser/SteamGeyser_Throat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SteamGeyser",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipStructuralBeam",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipStructuralBeam",
+    "fbx": "assets/raw/codex/ShipStructuralBeam/ShipStructuralBeam_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipStructuralBeam",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "ShipStructuralBeam",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipStructuralBeam_StatusLights",
+    "fbx": "assets/raw/codex/ShipStructuralBeam/ShipStructuralBeam_StatusLights_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipStructuralBeam",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipStructuralBeam",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ShipStructuralBeam_JackFeet",
+    "fbx": "assets/raw/codex/ShipStructuralBeam/ShipStructuralBeam_JackFeet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipStructuralBeam",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Chocolate",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Chocolate",
+    "fbx": "assets/raw/codex/Chocolate/Chocolate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Chocolate",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MedicineHerbal",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MedicineHerbal",
+    "fbx": "assets/raw/codex/MedicineHerbal/MedicineHerbal_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MedicineHerbal",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Jade",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Jade",
+    "fbx": "assets/raw/codex/Jade/Jade_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Jade",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SmokeleafJoint",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SmokeleafJoint",
+    "fbx": "assets/raw/codex/SmokeleafJoint/SmokeleafJoint_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SmokeleafJoint",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychiteTea",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychiteTea",
+    "fbx": "assets/raw/codex/PsychiteTea/PsychiteTea_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychiteTea",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Ambrosia",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Ambrosia",
+    "fbx": "assets/raw/codex/Ambrosia/Ambrosia_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Ambrosia",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PegLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PegLeg",
+    "fbx": "assets/raw/codex/PegLeg/PegLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PegLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "InsectJelly",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "InsectJelly",
+    "fbx": "assets/raw/codex/InsectJelly/InsectJelly_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/InsectJelly",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Steel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Steel",
+    "fbx": "assets/raw/codex/Steel/Steel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Steel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Silver",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Silver",
+    "fbx": "assets/raw/codex/Silver/Silver_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Silver",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gold",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Gold",
+    "fbx": "assets/raw/codex/Gold/Gold_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gold",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RawRice",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RawRice",
+    "fbx": "assets/raw/codex/RawRice/RawRice_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RawRice",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RawCorn",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RawCorn",
+    "fbx": "assets/raw/codex/RawCorn/RawCorn_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RawCorn",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GoJuice",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GoJuice",
+    "fbx": "assets/raw/codex/GoJuice/GoJuice_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GoJuice",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Neutroamine",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Neutroamine",
+    "fbx": "assets/raw/codex/Neutroamine/Neutroamine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Neutroamine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Penoxycyline",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Penoxycyline",
+    "fbx": "assets/raw/codex/Penoxycyline/Penoxycyline_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Penoxycyline",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychoidLeaves",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychoidLeaves",
+    "fbx": "assets/raw/codex/PsychoidLeaves/PsychoidLeaves_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychoidLeaves",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SmokeleafLeaves",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SmokeleafLeaves",
+    "fbx": "assets/raw/codex/SmokeleafLeaves/SmokeleafLeaves_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SmokeleafLeaves",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cloth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Cloth",
+    "fbx": "assets/raw/codex/Cloth/Cloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cloth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hay",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Hay",
+    "fbx": "assets/raw/codex/Hay/Hay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hay",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Plasteel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Plasteel",
+    "fbx": "assets/raw/codex/Plasteel/Plasteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Plasteel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Uranium",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Uranium",
+    "fbx": "assets/raw/codex/Uranium/Uranium_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Uranium",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SleeperShard",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SleeperShard",
+    "fbx": "assets/raw/codex/SleeperShard/SleeperShard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SleeperShard",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ProstheticArm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ProstheticArm",
+    "fbx": "assets/raw/codex/ProstheticArm/ProstheticArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ProstheticArm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ProstheticLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ProstheticLeg",
+    "fbx": "assets/raw/codex/ProstheticLeg/ProstheticLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ProstheticLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BionicEye",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BionicEye",
+    "fbx": "assets/raw/codex/BionicEye/BionicEye_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BionicEye",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BionicEar",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BionicEar",
+    "fbx": "assets/raw/codex/BionicEar/BionicEar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BionicEar",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeaponPart_Scope",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeaponPart_Scope",
+    "fbx": "assets/raw/codex/WeaponPart_Scope/WeaponPart_Scope_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeaponPart_Scope",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeaponPart_ExtendedMagazine",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeaponPart_ExtendedMagazine",
+    "fbx": "assets/raw/codex/WeaponPart_ExtendedMagazine/WeaponPart_ExtendedMagazine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeaponPart_ExtendedMagazine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeaponPart_LongBarrel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeaponPart_LongBarrel",
+    "fbx": "assets/raw/codex/WeaponPart_LongBarrel/WeaponPart_LongBarrel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeaponPart_LongBarrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeaponPart_Compensator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeaponPart_Compensator",
+    "fbx": "assets/raw/codex/WeaponPart_Compensator/WeaponPart_Compensator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeaponPart_Compensator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeaponPart_HairTrigger",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeaponPart_HairTrigger",
+    "fbx": "assets/raw/codex/WeaponPart_HairTrigger/WeaponPart_HairTrigger_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeaponPart_HairTrigger",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodenHand",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WoodenHand",
+    "fbx": "assets/raw/codex/WoodenHand/WoodenHand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodenHand",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Flake",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Flake",
+    "fbx": "assets/raw/codex/Flake/Flake_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Flake",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Yayo",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Yayo",
+    "fbx": "assets/raw/codex/Yayo/Yayo_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Yayo",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WakeUp",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WakeUp",
+    "fbx": "assets/raw/codex/WakeUp/WakeUp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WakeUp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Luciferium",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Luciferium",
+    "fbx": "assets/raw/codex/Luciferium/Luciferium_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Luciferium",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hops",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Hops",
+    "fbx": "assets/raw/codex/Hops/Hops_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hops",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Composite",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Composite",
+    "fbx": "assets/raw/codex/Composite/Composite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Composite",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Copper",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Copper",
+    "fbx": "assets/raw/codex/Copper/Copper_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Copper",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RawPotatoes",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RawPotatoes",
+    "fbx": "assets/raw/codex/RawPotatoes/RawPotatoes_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RawPotatoes",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Strawberries",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Strawberries",
+    "fbx": "assets/raw/codex/Strawberries/Strawberries_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Strawberries",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DevilstrandCloth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "DevilstrandCloth",
+    "fbx": "assets/raw/codex/DevilstrandCloth/DevilstrandCloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/DevilstrandCloth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Synthread",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Synthread",
+    "fbx": "assets/raw/codex/Synthread/Synthread_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Synthread",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hyperweave",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Hyperweave",
+    "fbx": "assets/raw/codex/Hyperweave/Hyperweave_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hyperweave",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PlantFibre",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PlantFibre",
+    "fbx": "assets/raw/codex/PlantFibre/PlantFibre_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PlantFibre",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodenFoot",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WoodenFoot",
+    "fbx": "assets/raw/codex/WoodenFoot/WoodenFoot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodenFoot",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Stool",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Stool",
+    "fbx": "assets/raw/codex/Stool/Stool_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Stool",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DiningChair",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "DiningChair",
+    "fbx": "assets/raw/codex/DiningChair/DiningChair_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/DiningChair",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Table1x2",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Table1x2",
+    "fbx": "assets/raw/codex/Table1x2/Table1x2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Table1x2",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Table2x2",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Table2x2",
+    "fbx": "assets/raw/codex/Table2x2/Table2x2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Table2x2",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Table2x4",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Table2x4",
+    "fbx": "assets/raw/codex/Table2x4/Table2x4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Table2x4",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PlantPot",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PlantPot",
+    "fbx": "assets/raw/codex/PlantPot/PlantPot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PlantPot",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CraftingSpot",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CraftingSpot",
+    "fbx": "assets/raw/codex/CraftingSpot/CraftingSpot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CraftingSpot",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Door",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Door",
+    "fbx": "assets/raw/codex/Door/Door_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Door",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Stairs",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Stairs",
+    "fbx": "assets/raw/codex/Stairs/Stairs_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Stairs",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Ladder",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Ladder",
+    "fbx": "assets/raw/codex/Ladder/Ladder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Ladder",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MealSimple",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MealSimple",
+    "fbx": "assets/raw/codex/MealSimple/MealSimple_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MealSimple",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MealFine",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MealFine",
+    "fbx": "assets/raw/codex/MealFine/MealFine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MealFine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodLog",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WoodLog",
+    "fbx": "assets/raw/codex/WoodLog/WoodLog_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WoodLog",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RawBerries",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RawBerries",
+    "fbx": "assets/raw/codex/RawBerries/RawBerries_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RawBerries",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MilkRaw",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MilkRaw",
+    "fbx": "assets/raw/codex/MilkRaw/MilkRaw_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MilkRaw",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MeatBase",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Meat",
+    "fbx": "assets/raw/codex/Meat/Meat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Meat",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LeatherBase",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Leather",
+    "fbx": "assets/raw/codex/Leather/Leather_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Leather",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoolBase",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Wool",
+    "fbx": "assets/raw/codex/Wool/Wool_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Wool",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EggChickenUnfertilized",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "EggSmall",
+    "fbx": "assets/raw/codex/EggSmall/EggSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EggSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EggGooseUnfertilized",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "EggLarge",
+    "fbx": "assets/raw/codex/EggLarge/EggLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EggLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkGranite",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkGranite",
+    "fbx": "assets/raw/codex/ChunkGranite/ChunkGranite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkGranite",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BlocksGranite",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BlocksGranite",
+    "fbx": "assets/raw/codex/BlocksGranite/BlocksGranite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BlocksGranite",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkLimestone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkLimestone",
+    "fbx": "assets/raw/codex/ChunkLimestone/ChunkLimestone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkLimestone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BlocksLimestone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BlocksLimestone",
+    "fbx": "assets/raw/codex/BlocksLimestone/BlocksLimestone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BlocksLimestone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkSandstone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkSandstone",
+    "fbx": "assets/raw/codex/ChunkSandstone/ChunkSandstone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkSandstone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BlocksSandstone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BlocksSandstone",
+    "fbx": "assets/raw/codex/BlocksSandstone/BlocksSandstone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BlocksSandstone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkSlate",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkSlate",
+    "fbx": "assets/raw/codex/ChunkSlate/ChunkSlate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkSlate",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BlocksSlate",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BlocksSlate",
+    "fbx": "assets/raw/codex/BlocksSlate/BlocksSlate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BlocksSlate",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkMarble",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkMarble",
+    "fbx": "assets/raw/codex/ChunkMarble/ChunkMarble_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkMarble",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BlocksMarble",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BlocksMarble",
+    "fbx": "assets/raw/codex/BlocksMarble/BlocksMarble_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BlocksMarble",
     "normalOpenGL": true
    }
   }

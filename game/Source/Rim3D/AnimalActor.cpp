@@ -5,6 +5,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
 
 #include "AnimalSubsystem.h"
 #include "SimSubsystem.h"
@@ -65,23 +66,117 @@ void ASimAnimalActor::Setup(const FSimAnimalModel& InModel, float InArtScale, co
 		Part->RegisterComponent();
 		Part->SetLeaderPoseComponent(Body);
 	}
+	if (Model.bFitFromPose && Model.Idle)
+	{
+		FitToPose(InArtScale);
+	}
 	Body->SetRelativeScale3D(FVector(ArtScale));
 	DrawScale = ArtScale;
 	PlaceBody(false);
 }
 
+void ASimAnimalActor::FitToPose(float InArtScale)
+{
+	// Pose the skeleton on the idle clip's first frame and measure how far its bones reach across the ground.
+	Body->SetAnimation(Model.Idle);
+	Body->SetPosition(0.0f, false);
+	Body->TickAnimation(0.0f, false);
+	Body->RefreshBoneTransforms();
+	FBox Box(ForceInit);
+	const TArray<FTransform>& Bones = Body->GetComponentSpaceTransforms();
+	if (Model.bRecentre && Bones.Num() >= 8)
+	{
+		// The body is far from the file's origin but its top bones stay there (the leopard's RL_BoneRoot and pivots):
+		// measure only the bones near the skeleton's middle (the median, per axis), within three times their median
+		// distance from it, so a few far-off bones don't stretch the box.
+		TArray<double> Xs, Ys, Zs;
+		for (const FTransform& Bone : Bones)
+		{
+			Xs.Add(Bone.GetLocation().X);
+			Ys.Add(Bone.GetLocation().Y);
+			Zs.Add(Bone.GetLocation().Z);
+		}
+		Xs.Sort();
+		Ys.Sort();
+		Zs.Sort();
+		const FVector Middle(Xs[Xs.Num() / 2], Ys[Ys.Num() / 2], Zs[Zs.Num() / 2]);
+		TArray<double> Distances;
+		for (const FTransform& Bone : Bones)
+		{
+			Distances.Add(FVector::Dist(Bone.GetLocation(), Middle));
+		}
+		Distances.Sort();
+		const double Reach = FMath::Max(3.0 * Distances[Distances.Num() / 2], 1.0);
+		for (const FTransform& Bone : Bones)
+		{
+			if (FVector::Dist(Bone.GetLocation(), Middle) <= Reach)
+			{
+				Box += Bone.GetLocation();
+			}
+		}
+	}
+	else
+	{
+		for (const FTransform& Bone : Bones)
+		{
+			Box += Bone.GetLocation();
+		}
+	}
+	if (!Box.IsValid)
+	{
+		return;
+	}
+	const FVector Size = Box.GetSize();
+	const double Span = FMath::Max(Size.X, Size.Y);
+	if (Span < 0.01)
+	{
+		return;
+	}
+	// Bones stop short of the nose and the tail tip: they span about nine tenths of the body.
+	const double Fit = Model.WantedLengthCm * 0.9 / Span * Model.SizeFix;
+	ArtScale = static_cast<float>(InArtScale * Fit);
+	PoseHalfSize = Size * 0.5;
+	if (Model.bRecentre)
+	{
+		PoseCentre = FVector(Box.GetCenter().X, Box.GetCenter().Y, 0.0);
+	}
+	// The mesh's bounds are in the file's other unit: grow them to the posed size so the body is not culled.
+	const double MeshSpan = FMath::Max(Model.Extent.X, Model.Extent.Y) * 2.0;
+	Body->SetBoundsScale(static_cast<float>(FMath::Clamp(MeshSpan > 0.01 ? Span / MeshSpan : 1.0, 1.0, 1000.0)));
+	static TSet<FName> Logged;
+	if (!Logged.Contains(Model.Mesh->GetFName()))
+	{
+		Logged.Add(Model.Mesh->GetFName());
+		UE_LOG(LogTemp, Display, TEXT("Animal %s fitted on its pose: bones span %.1f x %.1f x %.1f cm, fit %.3f"), *Model.Mesh->GetName(), Size.X, Size.Y, Size.Z, Fit);
+	}
+}
+
 void ASimAnimalActor::PlaceBody(bool bOnSide)
 {
 	const FQuat Facing = FRotator(0.0, Model.YawOffset, 0.0).Quaternion();
+	bBodyOnSide = bOnSide;
 	if (!bOnSide)
 	{
-		Body->SetRelativeLocationAndRotation(FVector::ZeroVector, Facing);
+		Body->SetRelativeLocationAndRotation(BodyOffset(Facing), Facing);
 		return;
 	}
 	// Rolled onto its side about the actor's forward axis, lifted by half its width so it lies on the ground.
-	const FVector Size = Model.Mesh ? Model.Mesh->GetBounds().BoxExtent : FVector(20.0);
+	const FVector Size = !PoseHalfSize.IsNearlyZero() ? PoseHalfSize : Model.Mesh ? Model.Mesh->GetBounds().BoxExtent : FVector(20.0);
 	const FVector Side = Facing.RotateVector(FVector(Size.X, Size.Y, 0.0)).GetAbs();
-	Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, Side.Y * DrawScale), FQuat(FVector::ForwardVector, UE_HALF_PI) * Facing);
+	const FQuat OnSide = FQuat(FVector::ForwardVector, UE_HALF_PI) * Facing;
+	Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, Side.Y * DrawScale) - OnSide.RotateVector(PoseCentre * DrawScale), OnSide);
+}
+
+FVector ASimAnimalActor::BodyOffset(const FQuat& Facing) const
+{
+	return PoseCentre.IsNearlyZero() ? FVector::ZeroVector : -Facing.RotateVector(PoseCentre * DrawScale);
+}
+
+float ASimAnimalActor::GetDrawLengthCm() const
+{
+	// A pose-fitted model's bones span about nine tenths of the body (FitToPose); the rest are measured on the mesh.
+	const double Half = !PoseHalfSize.IsNearlyZero() ? FMath::Max(PoseHalfSize.X, PoseHalfSize.Y) / 0.9 : FMath::Max(Model.Extent.X, Model.Extent.Y);
+	return static_cast<float>(Half * 2.0 * DrawScale);
 }
 
 const UAnimSequence* ASimAnimalActor::GetClip() const
@@ -107,6 +202,8 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Gallop: Clip = Model.Gallop; break;
 			case ESimAnimalPose::Eat: Clip = Model.Eat; break;
 			case ESimAnimalPose::Dead: Clip = Model.Death; bLoop = false; break;
+			case ESimAnimalPose::Attack: Clip = Model.Attack ? Model.Attack.Get() : Model.Idle.Get(); bLoop = false; break;
+			case ESimAnimalPose::Shoot: Clip = Model.Shoot ? Model.Shoot.Get() : Model.Idle.Get(); bLoop = false; break;
 			default: break;
 		}
 		const bool bWasPlaced = bPoseSet;
@@ -123,6 +220,10 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 		{
 			// It was already dead when we first saw it (a load): lie where it fell.
 			Single->SetPosition(Clip->GetPlayLength(), false);
+		}
+		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot)
+		{
+			Single->SetPosition(0.0f, false);
 		}
 		else if (!bWasPlaced && Clip)
 		{
@@ -164,14 +265,44 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	Location.Z += SwimLiftCm;
 	SetActorLocationAndRotation(Location, FRotator(0.0, Yaw, 0.0));
 
-	const int32 Stage = FMath::Clamp(Now.lifeStage, 0, 2);
+	// A war machine (no life stage) is drawn full size.
+	const int32 Stage = Now.lifeStage < 0 ? 2 : FMath::Clamp(Now.lifeStage, 0, 2);
 	DrawScale = ArtScale * AnimalStageScale[Stage];
 	Body->SetRelativeScale3D(FVector(DrawScale));
+	if (!PoseCentre.IsNearlyZero() && !bBodyOnSide)
+	{
+		Body->SetRelativeLocation(BodyOffset(FRotator(0.0, Model.YawOffset, 0.0).Quaternion()));
+	}
 
 	// Animation runs at the game's speed and stops while paused.
 	Body->GlobalAnimRateScale = static_cast<float>(Speed);
 
-	if (Now.dead)
+	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
+	// again); each plays once over whatever the body was doing, then the usual pose comes back.
+	const float GameTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	if (!Now.dead && !Now.downed && Before)
+	{
+		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
+		const bool bShot = Model.Shoot && Now.shotReadyIn > Before->shotReadyIn;
+		if (bStrike || bShot)
+		{
+			UAnimSequence* Clip = bStrike ? Model.Attack.Get() : Model.Shoot.Get();
+			OneShotStart = GameTime;
+			OneShotLength = Clip->GetPlayLength() / FMath::Max(static_cast<float>(Speed), 1.0f);
+			const ESimAnimalPose Wanted = bStrike ? ESimAnimalPose::Attack : ESimAnimalPose::Shoot;
+			if (bPoseSet && Pose == Wanted)
+			{
+				Pose = ESimAnimalPose::Idle;  // so SetPose starts the clip again
+			}
+			SetPose(Wanted, 1.0f);
+		}
+	}
+	if (OneShotStart >= 0.0f && !Now.dead && !Now.downed && GameTime - OneShotStart < OneShotLength)
+	{
+		return;  // the strike or shot plays out
+	}
+	OneShotStart = -1.0f;
+	if (Now.dead || (Now.lifeStage < 0 && Now.downed))
 	{
 		SetPose(ESimAnimalPose::Dead, 1.0f);
 	}

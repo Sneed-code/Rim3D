@@ -35,7 +35,7 @@ enum class ERim3DAction : uint8
 	SleepHere,
 	Inventory,
 	BuildMode,
-	ToggleView,      // first or third person
+	ToggleView,      // unused: the game is third person only (kept so saved key numbers don't shift)
 	SwitchMode,      // overseer view and back
 	TakeOver,        // take control of the colonist you look at
 	FocusNextTarget, // lock-on focus: the next nearest enemy
@@ -48,6 +48,8 @@ enum class ERim3DAction : uint8
 	Patch,           // patch a bleeding wound (body health part B)
 	Unstuck,         // F12: after 5 s standing still, moved to the nearest clear spot (docs/design/earthworks.md)
 	NextGrenade,     // R: the next kind of grenade on the belt (frag, molotov...) for G
+	HeavyAttack,     // unused since 2026-11-27 (holding Attack is the heavy, souls-combat.md); kept so saved bindings still read
+	TakeCover,       // Left Ctrl (sneed 2026-11-29, take-cover.md): into the nearest cover, or out of it
 	Count
 };
 
@@ -67,9 +69,18 @@ namespace Rim3DKeys
 	RIM3D_API bool WasPressed(const APlayerController* PC, ERim3DAction Action);
 	RIM3D_API bool WasReleased(const APlayerController* PC, ERim3DAction Action);
 
+	/** Turns the body's keys off (IsDown and WasPressed say no for every action but BuildMode) while the build screen is
+	 *  up over the walking view (UProtagonistSubsystem::OpenBuildUi): the mouse places walls and nobody walks or punches. */
+	RIM3D_API void SetGameKeysBlocked(bool bBlocked);
+	RIM3D_API bool AreGameKeysBlocked();
+
 	/** Lock-on focus on or off (the focus thread's setting; saved, on by default). */
 	RIM3D_API bool IsLockOnFocusEnabled();
 	RIM3D_API void SetLockOnFocusEnabled(bool bEnabled);
+	/** Lock on by itself to an enemy who swings at you in melee while you face them and are locked on to nobody (sneed
+	 *  2026-11-27; saved, on by default). */
+	RIM3D_API bool IsAutoFocusAttackerEnabled();
+	RIM3D_API void SetAutoFocusAttackerEnabled(bool bEnabled);
 
 	/** Draws the rebind list with ImGui inside a window someone else began. Click a key, then press the new one (Esc cancels). */
 	RIM3D_API void DrawControlsPage(float Scale);

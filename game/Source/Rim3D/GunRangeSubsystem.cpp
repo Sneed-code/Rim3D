@@ -145,6 +145,19 @@ void UGunRangeSubsystem::SetEnabled(bool bOn)
 	}
 }
 
+float GunRangeSpinSpeed(const FGunRangeGun::FPart& Part, float Speed, float SinceShot, float Dt)
+{
+	const bool bFiring = SinceShot < 0.35f;
+	const float Rate = Part.SpinRps / FMath::Max(bFiring ? Part.SpinUp : Part.SpinDown, 0.05f);
+	return FMath::FInterpConstantTo(Speed, bFiring ? Part.SpinRps : 0.0f, Dt, Rate);
+}
+
+FTransform GunRangeSpinTransform(const FGunRangeGun::FPart& Part, float AngleDegrees)
+{
+	const FTransform Turn(FQuat(Part.SpinAxis, FMath::DegreesToRadians(AngleDegrees)));
+	return FTransform(-Part.Pivot) * Turn * FTransform(Part.Pivot);
+}
+
 bool UGunRangeSubsystem::LoadConfig()
 {
 	FString Text;
@@ -184,6 +197,15 @@ bool UGunRangeSubsystem::LoadConfig()
 				Part.Name = GunRangeStr(PO, TEXT("name"));
 				Part.Match = GunRangeStr(PO, TEXT("match"));
 				Part.Pivot = GunRangeVec(PO, TEXT("pivot"), FVector::ZeroVector);
+				const TSharedPtr<FJsonObject>* Spin = nullptr;
+				if (PO->TryGetObjectField(TEXT("spin"), Spin))
+				{
+					Part.bSpin = true;
+					Part.SpinAxis = GunRangeVec(*Spin, TEXT("axis"), FVector::ForwardVector).GetSafeNormal();
+					Part.SpinRps = GunRangeNum(*Spin, TEXT("rps"), Part.SpinRps);
+					Part.SpinUp = GunRangeNum(*Spin, TEXT("up"), Part.SpinUp);
+					Part.SpinDown = GunRangeNum(*Spin, TEXT("down"), Part.SpinDown);
+				}
 				G.Parts.Add(Part);
 			}
 		}
@@ -243,6 +265,11 @@ bool UGunRangeSubsystem::LoadConfig()
 		if (J->TryGetObjectField(TEXT("scope"), Scope))
 		{
 			G.ScopeFov = FMath::Clamp(GunRangeNum(*Scope, TEXT("fov"), 20.0f), 2.0f, 60.0f);
+		}
+		const TArray<TSharedPtr<FJsonValue>>* AimCam = nullptr;
+		if (J->TryGetArrayField(TEXT("aimCamera"), AimCam) && AimCam->Num() == 2)
+		{
+			G.AimCamera = FVector2D(FMath::Clamp((*AimCam)[0]->AsNumber(), 0.0, 150.0), FMath::Clamp((*AimCam)[1]->AsNumber(), 0.0, 80.0));
 		}
 		Read.Add(MoveTemp(G));
 	}
@@ -706,7 +733,8 @@ void UGunRangeSubsystem::UpdateInput()
 	{
 		return;
 	}
-	static const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero, EKeys::Hyphen, EKeys::Equals};
+	// sneed 2026-11-23: + (either one) steps to the next weapon on the rack and - back, so 1-0 pick the first ten.
+	static const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero};
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Keys)) && i < Rack.Num(); ++i)
 	{
 		if (PC->WasInputKeyJustPressed(Keys[i]))
@@ -719,6 +747,12 @@ void UGunRangeSubsystem::UpdateInput()
 	{
 		const int32 Step = PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? -1 : 1;
 		SelectGun(((HeldRack < 0 ? (Current < 0 ? 0 : Current) : HeldRack) + Step + Count) % Count);
+	}
+	const bool bNext = PC->WasInputKeyJustPressed(EKeys::Add) || PC->WasInputKeyJustPressed(EKeys::Equals);
+	const bool bPrev = PC->WasInputKeyJustPressed(EKeys::Subtract) || PC->WasInputKeyJustPressed(EKeys::Hyphen);
+	if (Count > 0 && (bNext || bPrev))
+	{
+		SelectGun(((HeldRack < 0 ? (Current < 0 ? -1 : Current) : HeldRack) + (bNext ? 1 : -1) + Count) % Count);
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::F6))
 	{
@@ -742,6 +776,9 @@ void UGunRangeSubsystem::Tick(float DeltaTime)
 		{
 			HideAll();
 		}
+		ScopeFovNow = 0.0f;
+		AimCameraNow = FVector2D(-1.0, -1.0);
+		bScoped = false;
 		return;
 	}
 	USimSubsystem* Bridge = BridgeSource.Get();
@@ -774,9 +811,24 @@ void UGunRangeSubsystem::Tick(float DeltaTime)
 			HeldRack = i;
 		}
 	}
+	// Third person only (sneed 2026-11-22): a gun with a scope (guns.json "scope", the bolt-action rifle) held and aimed
+	// shows the scope's view and nothing else; AProtagonistPawn reads the field of view and puts the camera at the eyes.
+	const FGunRangeGun* HeldGun = Def.IsEmpty() ? nullptr : FindGunByDef(Def);
+	ScopeFovNow = Body && Player && Me && !Me->downed && !Me->dead && !Me->reloading && HeldGun ? HeldGun->ScopeFov : 0.0f;
+	AimCameraNow = HeldGun ? HeldGun->AimCamera : FVector2D(-1.0, -1.0);
 	if (!Body || !Player || !Me || Me->downed || Me->dead || !Body->IsFirstPerson() || !EnsureRig(*Player))
 	{
 		HideAll();
+		bScoped = ScopeFovNow > 0.0f && Body && Body->IsScopeView();
+		if (bScoped && !bEnabled)
+		{
+			// The range's panel draws the scope when the range is on; in the colony it is drawn on its own.
+			const ImGui::FScopedContext ScopedContext;
+			if (ScopedContext)
+			{
+				DrawScope();
+			}
+		}
 		return;
 	}
 	// A gun with a model here is drawn as the range draws it; anything else by its hold style.
@@ -1029,6 +1081,12 @@ void UGunRangeSubsystem::UpdateView(float Dt, ASimPawnActor& Player)
 				const FTransform Turn(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-Bolt.X)));
 				const FTransform AroundPivot = FTransform(-PartDef.Pivot) * Turn * FTransform(PartDef.Pivot + FVector(Bolt.Y, 0.0f, 0.0f));
 				Local = AroundPivot * MeshFix;
+			}
+			else if (PartDef.bSpin)
+			{
+				ViewSpinSpeed = GunRangeSpinSpeed(PartDef, ViewSpinSpeed, SinceShot, Dt);
+				ViewSpinAngle = FMath::Fmod(ViewSpinAngle + ViewSpinSpeed * 360.0f * Dt, 360.0f);
+				Local = GunRangeSpinTransform(PartDef, ViewSpinAngle) * MeshFix;
 			}
 			else if (PartDef.Name == TEXT("trigger"))
 			{
@@ -1520,6 +1578,9 @@ bool UGunRangeSubsystem::GetViewGunFrame(FTransform& OutFrame, FVector& OutMuzzl
 	return true;
 }
 
+static TAutoConsoleVariable<int32> CVarGunRangePanel(TEXT("GunRange.Panel"), 0,
+	TEXT("1 shows the COMBAT RANGE key list on the left (off by default, sneed 2026-11-23)."));
+
 void UGunRangeSubsystem::DrawPanel()
 {
 	const ImGui::FScopedContext ScopedContext;
@@ -1537,6 +1598,11 @@ void UGunRangeSubsystem::DrawPanel()
 	if (bScoped)
 	{
 		DrawScope();
+	}
+	// sneed 2026-11-23: the COMBAT RANGE box on the left is off ("i dont need to see it anymore"); GunRange.Panel 1 shows it.
+	if (CVarGunRangePanel.GetValueOnGameThread() == 0)
+	{
+		return;
 	}
 	const ImGuiWindowFlags Flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
 		ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs;
@@ -1569,7 +1635,7 @@ void UGunRangeSubsystem::DrawPanel()
 		}
 		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("1-%s or wheel: weapon   K: new targets   U: guards   F2 pause"), *KeyName(FMath::Max(0, Guns.Num() + Melee.Num() - 1)))));
 		ImGui::TextUnformatted("G: grenade (hold to aim, at the locked-on enemy in third person)   R: frag / molotov");
-		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("V: first/third person   [ ] mouse speed %.2f"), AProtagonistPawn::GetMouseTurn())));
+		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Third person   [ ] mouse speed %.2f"), AProtagonistPawn::GetMouseTurn())));
 		if (!SceneLine.IsEmpty())
 		{
 			ImGui::TextUnformatted(TCHAR_TO_UTF8(*SceneLine));

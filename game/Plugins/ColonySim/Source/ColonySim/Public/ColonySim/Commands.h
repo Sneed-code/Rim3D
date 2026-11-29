@@ -203,6 +203,9 @@ struct ShootCommand {
     float aimDx = 0.0f;
     float aimDy = 0.0f;
     float aimUp = 0.0f;
+    // A charged gun (its def's `charge` block, the charge lance): the seconds the player held the trigger before this
+    // shot; 0 for none. More damage, up to the block's maxDamageFactor at maxSeconds.
+    float charge = 0.0f;
 };
 
 // Stands, crouches or lies down: changes the pawn's hitboxes, muzzle height and what hides it
@@ -219,6 +222,7 @@ struct SetStanceCommand {
 struct DesignateCommand {
     CellRect area;
     DesignationKind kind = DesignationKind::Mine;
+    bool treesOnly = false;  // CutPlant only: mark just the trees (RimWorld's "Chop wood"), not the grass and bushes
 };
 
 // Takes the marks off the cells in `area`; with a kind, only marks of that kind. Fails if there
@@ -304,7 +308,7 @@ struct SetBillCommand {
 // Hands-on work (task U10, docs/design/handson.md): what the controlled colonist does with its
 // hands. Work: start the sim's own job on what the player looks at, in place (no walking): `thing` is
 // a blueprint, a frame or an item, else `cell` is a rock to mine or a plant to chop or pick. The job
-// runs while the player stays within kHandsOnReach and ends when it is done, or on Stop. Picking up
+// runs while the player stays within kHandsOnReachCells and ends when it is done, or on Stop. Picking up
 // is instant. PutDown: set down what the colonist carries on `cell` (else near its feet). Fails if
 // the pawn is not the controlled one, the target is out of reach or taken, or there is nothing to do.
 enum class HandsOnMode : uint8_t { Work, PutDown, Stop };
@@ -334,8 +338,10 @@ struct AddFilthCommand {
     int layers = 1;
 };
 
-// How far from the edge of a rock, plant, frame or item a controlled colonist can work on it, in metres.
-inline constexpr float kHandsOnReach = 2.0f;
+// How far a controlled colonist can work with its hands: two cells (sneed 2026-11-25; the player only, the sim's own
+// colonists walk up beside the target). Counted from the cell the colonist stands in to the nearest cell of the rock,
+// plant, frame, bed or item, diagonals too: a 5 by 5 square round the feet.
+inline constexpr int kHandsOnReachCells = 2;
 
 // Power (task E5, docs/design/power.md): opens or closes a switch, or flicks a consumer or generator on
 // or off. Fails if the building has nothing to switch.
@@ -492,12 +498,18 @@ struct SetBreedingCommand {
 // swings have no spread (the player aims). Block: `pawn` raises its melee weapon for a moment.
 // Fails if the pawn can't swing or block now (downed, mid-shot, still swinging, out of reach, no
 // melee weapon to block with).
-enum class MeleeMode : uint8_t { Attack, Block };
+enum class MeleeMode : uint8_t { Attack, Block, Release };
 
+// Elden Ring style melee (SoulsRules, docs/design/souls-combat.md): an Attack press says whether it is the heavy one,
+// made sprinting or in the air, and whether the button is held (a heavy charges until a Release).
 struct MeleeCommand {
     Entity pawn = kNoEntity;
     Entity target = kNoEntity;
     MeleeMode mode = MeleeMode::Attack;
+    bool heavy = false;
+    bool running = false;
+    bool jumping = false;
+    bool hold = false;
 };
 
 // Clothes (task C15, docs/design/apparel.md). A pawn follows an outfit (an id from the snapshot's outfits):
@@ -1151,6 +1163,34 @@ struct UnstuckCommand {
     Entity pawn = kNoEntity;
 };
 
+// The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
+// ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
+// of stamina (Unreal then doesn't jump).
+struct JumpCommand {
+    Entity pawn = kNoEntity;
+};
+
+// The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
+// runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
+// ParkourRules slideMinSpeed, is mid-move or out of stamina.
+struct SlideCommand {
+    Entity pawn = kNoEntity;
+};
+
+// The player's colonist takes cover (`take`) at the nearest wall, sandbags or other cover in reach, or leaves it
+// (docs/design/take-cover.md). Fails if the pawn isn't under direct control, or (taking) there is no cover in reach.
+struct CoverCommand {
+    Entity pawn = kNoEntity;
+    bool take = true;
+};
+
+// The aim key held (`aiming`) or let go while the player's colonist is in cover: at an end of the cover it leans out
+// round the side to aim, and back in when let go (take-cover.md). Fails if the pawn is not in cover.
+struct CoverAimCommand {
+    Entity pawn = kNoEntity;
+    bool aiming = false;
+};
+
 // Work groups (docs/design/ui-layout.md, the Work tab): puts a colonist in a named group the player uses to sort and
 // filter the work grid (Fighters, Growers, any name). Up to 24 characters; an empty name takes the colonist out of its
 // group. Groups only sort the grid: the work a colonist does still comes from its priorities. Fails for a pawn that is
@@ -1231,7 +1271,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SleepCommand, SetLandingZoneCommand,
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
-                             SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand>;
+                             SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
+                             SlideCommand, CoverCommand, CoverAimCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

@@ -12,6 +12,7 @@
 
 class ACameraActor;
 class APointLight;
+class ATitleStage;
 
 class AActor;
 class USceneCaptureComponent2D;
@@ -72,8 +73,8 @@ struct FHudStats
 /**
  * The overseer's screen layout (docs/design/ui-layout.md), ImGui:
  *
- * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Inventory;
- *   at the far right the speed buttons, the key help (book), Factions, the learning helper (book) and Menu. A click opens a tab's window above the bar,
+ * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory);
+ *   at the far right the speed buttons, Factions and Menu (which holds Tutorial and Keys). A click opens a tab's window above the bar,
  *   a second click closes it; the open tab stays lit. Build, Work, Schedule, Quests and World are drawn by the subsystems
  *   that already had them (Orders, Panels, QuestPanel, WorldScreen); this one opens and closes them and draws the rest.
  * - The date, time, weather and the level looked at, just above the bar's right end.
@@ -124,19 +125,26 @@ public:
 	// ---- The main menu (new colony, load, settings, quit) ------------------------------------
 	/** Shown at launch when the game was started without a scenario (not in smoke tests), and from Menu > New colony. */
 	/** Also settles the launch check (a smoke test opening the menu keeps it open). */
-	void SetMainMenuOpen(bool bOpen) { bMainMenuOpen = bOpen; bMainMenuChecked = true; }
+	void SetMainMenuOpen(bool bOpen) { bMainMenuOpen = bOpen; bMainMenuChecked = true; MainMenuOpenedFrame = GFrameCounter; }
 	bool IsMainMenuOpen() const { return bMainMenuOpen; }
+	/** The frame SetMainMenuOpen was last called: the Esc that opened the menu doesn't close it again that frame. */
+	uint64 MainMenuOpenedFrame = 0;
 	/** The main menu's page: 0 title, 1 scenario, 2 load, 3 people (docs/design/new-game.md). For the smoke test. */
 	int32 GetMainMenuPage() const { return MainMenuPage; }
 	void SetMainMenuPageForTest(int32 Page) { MainMenuPage = Page; }
 	/** True while the title's own camera circles the backdrop map (smoke tests). */
 	bool HasTitleCamera() const { return TitleCamera.IsValid(); }
+	/** The title's starship stage (ATitleStage) while it stands, else null (smoke tests). */
+	const ATitleStage* GetTitleStage() const;
 	/** The new game's seed and map size, and the people page's picked colonist and tab (smoke test `newgame`). */
 	void SetNewGameForTest(int32 Seed, int32 MapSize) { NewSeed = Seed; NewMapSize = MapSize; }
 	/** Slot 0 opens "You", another slot "Your companions" on that stranger; Tab 0 traits, 1 looks. */
 	void SetPeopleForTest(int32 Selected, int32 Tab) { PeopleSelected = Selected; PeopleTab = Tab; MainMenuPage = Selected == 0 ? 3 : 4; }
 	void SetPeopleClothesForTest(bool bOn) { bPeopleClothes = bOn; }
 	void SetPeopleSpinForTest(float Rate) { PeopleSpinRate = Rate; }
+	/** The right-button orbit of the character screen's camera, degrees round the body (smoke test). */
+	void SetPeopleOrbitForTest(float Degrees) { PeopleOrbit = Degrees; }
+	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
 	/** Start on the people page, as the button does. */
 	void LandColonyForTest();
 
@@ -196,6 +204,11 @@ private:
 		TObjectPtr<UTextureRenderTarget2D> Target;
 		uint64 Signature = 0;
 		double MadeAt = 0.0;
+		/** Taken standing still and upright with the body built and settled: a stand-in shot (taken early, walking,
+		 *  bent over a job) is taken again once they are (sneed 2026-11-27: Moss's and Chip's were off). */
+		bool bSettled = false;
+		/** Real time the pawn was first seen (its body and hair need a moment to build and settle). */
+		double FirstSeen = 0.0;
 	};
 
 	USimSubsystem* GetBridge() const;
@@ -228,6 +241,9 @@ private:
 	void DrawLoadPage(USimSubsystem& Bridge, float Scale);
 	/** The title's camera: a slow drift round an open glade of the backdrop map, in morning light. */
 	void UpdateTitleCamera(USimSubsystem& Bridge);
+	/** The title in its starship (ATitleStage, Title.Stage 1): builds the stage high over the map once and puts the
+	 *  title camera in it. False if it could not (the glade camera is used instead). */
+	bool UpdateTitleStage(USimSubsystem& Bridge);
 	void EndTitleCamera();
 	/** Loads a save from the title or the load page and goes to the colony. */
 	void LoadFromMenu(USimSubsystem& Bridge, const FString& Slot);
@@ -247,6 +263,8 @@ private:
 	void SubmitPeopleLook(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look);
 	/** The character screens' parts (ColonyHudNewGame.cpp): names, the looks sliders, the trait shop and skills. */
 	void DrawPeopleNames(const colony::DefDatabase& Defs, const colony::Colonist& Colonist, colony::Entity Picked, int32 Slot, float Scale);
+	void DrawPeopleMarks(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale);
+	void DrawPeopleJewellery(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale);
 	void DrawPeopleLooks(const colony::Sim& Sim, colony::Entity Picked, int32 Slot, bool bYou, float Scale);
 	void DrawTraitShop(const colony::Sim& Sim, const colony::Colonist& Colonist, int32 Slot, float Scale);
 
@@ -307,9 +325,14 @@ private:
 	int32 DebugScenePicked = 0;
 	/** F10 in a debug scene has started the title screen; this copy is closing. */
 	bool bLeavingDebugScene = false;
+	void TickSceneHop();
+	bool bCvarDumped = false;
+	int32 ViewResetFrames = 0;
 	/** The menu has the mouse (cursor shown, UI input) while it is open; given back when the game takes over. */
 	bool bMenuMouse = false;
 	TWeakObjectPtr<ACameraActor> TitleCamera;
+	TWeakObjectPtr<ATitleStage> TitleStageActor;
+	bool bTitleStageSky = false;  // the sky was told to step aside for the stage (USkySubsystem::SetStageMode)
 	FVector2D TitleFocus = FVector2D::ZeroVector;  // sim metres: the glade the title camera circles
 	float TitleRadius = 14.0f;                    // metres from the glade's middle to the camera
 	float TitleYaw = 0.0f;                        // degrees round the glade
@@ -320,6 +343,9 @@ private:
 	FString NewDifficulty = TEXT("StriveToSurvive");
 	// The new game's landing site and people pages.
 	bool bAwaitingLanding = false;
+	/** A colony started for its people pages and not landed yet: backing out of the new colony pages goes back to the title
+	 *  screen, not to a title menu over that half-made colony's map (sneed 2026-11-28: "it reverts me to the default UE5"). */
+	bool bPregameColony = false;
 	int32 PeopleSelected = 0;
 	int32 PeopleGeneration = -1;
 	int32 PeopleRerolls = 0;
@@ -339,6 +365,10 @@ private:
 	TWeakObjectPtr<APointLight> PeopleLamp;  // a soft key light by the camera (cosmetic)
 	colony::Entity PeopleViewFor = colony::kNoEntity;  // the pawn the clear view below was picked for
 	float PeopleViewYaw = 0.0f;  // degrees off the body's facing where the camera stands, picked clear of trees
+	float PeopleOrbit = 0.0f;    // degrees the camera is carried round the body by holding the right mouse button
+	bool bPeopleOrbiting = false;        // a right-button orbit under way (started over the open middle)
+	bool bPeopleHadCursor = false;
+	FVector2D PeopleLastCursor = FVector2D::ZeroVector;
 	float PickPeopleView(colony::Entity Pawn) const;
 	int32 NewSeed = 42;
 	int32 NewMapSize = 512;

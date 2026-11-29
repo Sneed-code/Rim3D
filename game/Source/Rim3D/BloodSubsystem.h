@@ -113,6 +113,10 @@ public:
 	/** A blow on a body. Drawn at the next tick, once the sim's injury events of this step are in. */
 	void AddHit(const FBloodHit& Hit);
 
+	/** A big pool that spreads out on the ground below Centre over a second or two, with splashes round its rim (a
+	 *  torso burst open, sneed 2026-11-24). Victim gives its fluid (red without one). */
+	void AddBurstPool(const FVector& Centre, colony::Entity Victim, float RadiusCm, AActor* Ignore = nullptr);
+
 	/** Wipes every drop, stain, pool and bleeding wound (the creator's Clean up). */
 	void CleanAll();
 
@@ -194,6 +198,11 @@ private:
 
 	/** A gush of blood in the air (sneed 2026-11-20: big spray you can see on every melee hit and gunshot): a ragged
 	 *  streak drawn along its flight, facing the camera, gone in a fraction of a second. Cosmetic. */
+	/** The ground under the hit being sprayed (SprayGush streaks end there). */
+	float SprayGroundZ = -1.0e9f;
+	/** The hit being sprayed is on a dead body (no mist, no gushes). */
+	bool bSprayingCorpse = false;
+
 	struct FSprayStreak
 	{
 		FVector Position = FVector::ZeroVector;
@@ -206,6 +215,7 @@ private:
 		float Opacity = 0.9f;
 		float Seed = 0.0f;
 		FLinearColor Color;
+		float GroundZ = -1.0e9f;  // cm: a streak that comes down to here is gone (its drops make the stain)
 	};
 
 	/** A stain on the world: a splat, a pool, a run on a wall. */
@@ -386,6 +396,15 @@ private:
 	TArray<FBodyStain> BodyStains;
 	TArray<FBleed> Bleeds;
 	TArray<FPool> Pools;
+	/** A burst pool spreading to its size (AddBurstPool). */
+	struct FBurstPool
+	{
+		int32 Stain = -1;
+		float RadiusCm = 0.0f;
+		float TargetCm = 0.0f;
+	};
+	TArray<FBurstPool> BurstPools;
+	void UpdateBurstPools(float Dt);
 	TArray<FPendingHit> Pending;
 	TMap<uint32, FInjury> Injuries;     // by pawn id: its worst injury of the latest step
 	TMap<uint32, int64> SimHitSteps;    // by pawn id: the step the sim last reported a bullet or blow landing on it

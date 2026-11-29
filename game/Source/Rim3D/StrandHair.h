@@ -30,6 +30,12 @@ UGroomComponent* StrandHairAttach(USkeletalMeshComponent* Body, UGroomAsset* Gro
 /** The groom asset of that name in the PawnFaces folder (e.g. "GA_Hair_Long"), or null. */
 UGroomAsset* StrandHairFind(const FString& Name);
 
+/** How thick each guide strand is to the groom physics' collision (cm, the same the whole length of the strand; the
+ *  HairGroomsCommandlet sets it on every groom). Unreal's default tapered from 1 mm at the root to 0.1 mm at the tips,
+ *  so the lower half of long hair passed 0.1 mm from the shapes. The physics asset's shapes are made this much smaller
+ *  than grow_hair.py's, so shape plus thickness lands exactly on the barrier grow_hair.py fitted (just outside the skin). */
+inline constexpr float StrandHairGuideRadiusCm = 0.2f;
+
 /** Where the HairGrooms commandlet puts our own grooms, and their names. */
 inline const TCHAR* const StrandHairGrownFolder = TEXT("/Game/Rim3D/Generated/Grooms");
 inline FString StrandHairGrownName(const FString& Base, const FString& Style) { return TEXT("GA_") + Base + TEXT("_") + Style; }
@@ -45,6 +51,9 @@ UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset
 
 /** The pawn's hair colour (linear) on a groom's MetaHuman hair material (melanin and redness). */
 void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair);
+/** The MetaHuman hair material's melanin (1 black .. 0 white) for a hair colour's linear luminance: black 1, brown 0.64,
+ *  light brown 0.43, blond 0.2, platinum 0.08, the Drow's white 0. */
+float StrandHairMelanin(float Luminance);
 
 /**
  * Who wears strands (docs/design/hair-physics.md "Near and far"). Strands cost GPU time per person, so only the people
@@ -67,8 +76,19 @@ public:
 	void Want(USkeletalMeshComponent* Body, const FString& Base, const FString& CreatorStyle, const FLinearColor& Colour, const TArray<int32>& WigSections,
 		bool bUnderHat = false);
 
+	/** Body's strands handed over (a severed head takes them with it, still simulated): the groom, which this
+	 *  subsystem no longer moves, hides or resets; null if Body wears none now. */
+	UGroomComponent* Release(const USkeletalMeshComponent* Body);
+
 	/** How many people wear strands now (for tests and notes). */
 	int32 NumWearing() const;
+
+	/** The wig sections Body hides because it wears strands now (a severed head's piece shows them: strands can't be
+	 *  copied onto it). False if Body wears no strands. */
+	bool GetHiddenWig(const USkeletalMeshComponent* Body, TArray<int32>& OutSections) const;
+
+	/** Frames (summed over wearers) a fast turn held someone's hair at rest (Pawns.StrandHairTurnHold), for notes. */
+	int32 GetTurnHoldFrames() const { return TurnHoldFrames; }
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -85,9 +105,19 @@ private:
 		TArray<int32> WigSections;
 		bool bStrands = false;
 		uint32 ClothKey = 0;  // the outfit (garments and puff) the strands' collision was made for
+		uint32 HeadKey = 0;  // the head and face sliders the strands were fitted to
+		float LastYaw = 0.0f;  // the body's facing last tick (degrees), for Pawns.StrandHairTurnHold
+		bool bHaveYaw = false;
+		float TurnHold = 0.0f;  // seconds the hair is still held at rest after a fast turn
+		FVector LastHands[2] = {FVector::ZeroVector, FVector::ZeroVector};  // relative to the head, cm
+		bool bHaveHands = false;
+		int32 ForcedLod = -2;  // the LOD last forced on its strands (-1 Unreal's own pick by screen size, -2 not set yet)
 	};
 	TArray<FWearer> Wearers;
 	float SinceSort = 1.0f;
+	int32 TurnHoldFrames = 0;
+	int32 TurnHolds = 0;
+	int32 SwingHolds = 0;
 
 	void Show(FWearer& Wearer, bool bStrands);
 };

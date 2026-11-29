@@ -146,6 +146,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildCreatorPhases();
 	}
+	else if (TestName == TEXT("duel"))
+	{
+		BuildDuelPhases();
+	}
 	else if (TestName == TEXT("showcase"))
 	{
 		BuildShowcasePhases();
@@ -222,6 +226,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildSkyPhases();
 	}
+	else if (TestName == TEXT("power"))
+	{
+		BuildPowerPhases();
+	}
 	else if (TestName == TEXT("melee"))
 	{
 		BuildMeleePhases();
@@ -257,6 +265,18 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("feel"))
 	{
 		BuildFeelPhases();
+	}
+	else if (TestName == TEXT("jump"))
+	{
+		BuildJumpPhases();
+	}
+	else if (TestName == TEXT("parkour"))
+	{
+		BuildParkourPhases();
+	}
+	else if (TestName == TEXT("moves"))
+	{
+		BuildMovesPhases();
 	}
 	else if (TestName == TEXT("fire"))
 	{
@@ -1400,7 +1420,7 @@ void USmokeTestSubsystem::WriteResultsAndQuit()
 	UE_LOG(LogSmoke, Display, TEXT("Smoke test %s: %s, results written to %s"), *TestName, Errors.IsEmpty() ? TEXT("pass") : TEXT("FAIL"), *Path);
 
 	// Started from the title screen's Debug page: back to the title instead of closing the game.
-	if (DebugScenes::IsDebugScene() && DebugScenes::ReturnToTitle())
+	if (DebugScenes::IsDebugScene() && DebugScenes::ReturnToTitle(GetWorld()))
 	{
 		return;
 	}

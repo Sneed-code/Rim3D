@@ -1,6 +1,8 @@
 #include "AnimalArtCommandlet.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimData/IAnimationDataController.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/Skeleton.h"
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
@@ -15,6 +17,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "HAL/FileManager.h"
 #include "Misc/PackageName.h"
+#include "ObjectTools.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "Misc/FileHelper.h"
@@ -41,7 +44,9 @@ namespace
 	// Moves an imported asset to <folder>/<NewName> (the name the game loads) and saves it there.
 	bool AnimalArtRename(IAssetTools& Tools, UObject* Object, const FString& Folder, const FString& NewName)
 	{
-		if (Object->GetName() != NewName)
+		// Compare the package, not just the name: a GLB named like its model imports a mesh already called <model>,
+		// but in the import's own subfolder, not at <folder>/<model> where the game loads it.
+		if (Object->GetOutermost()->GetName() != Folder / NewName)
 		{
 			if (!Tools.RenameAssets({FAssetRenameData(Object, Folder, NewName)}))
 			{
@@ -84,6 +89,18 @@ namespace
 		for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
 		{
 			UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(Slot.MaterialInterface);
+			// A plain material made by the import in the model's own folder (the capybara's "Piel") needs the skeletal and
+			// morph-target usage ticked, or the game draws the grey default material on the animal.
+			if (UMaterial* Plain = Cast<UMaterial>(Slot.MaterialInterface); Plain && Plain->GetPathName().StartsWith(Folder) &&
+				(!Plain->bUsedWithSkeletalMesh || !Plain->bUsedWithMorphTargets))
+			{
+				Plain->bUsedWithSkeletalMesh = true;
+				Plain->bUsedWithMorphTargets = true;
+				Plain->PostEditChange();
+				AnimalArtSave(Plain);
+				UE_LOG(LogAnimalArt, Display, TEXT("%s: material %s gets the skeletal and morph target usage"), *Mesh->GetName(), *Plain->GetName());
+				continue;
+			}
 			if (!Instance)
 			{
 				UE_LOG(LogAnimalArt, Display, TEXT("%s: material %s is not an instance"), *Mesh->GetName(), Slot.MaterialInterface ? *Slot.MaterialInterface->GetPathName() : TEXT("none"));
@@ -180,6 +197,56 @@ namespace
 	}
 
 	/**
+	 * `clampBoneScale`: N puts back the bind pose's scale on any bone whose animated scale is more than N times off it. The
+	 * capybara's leg IK/stretch bones are 0.001 in the bind pose but about 0.105 in its clips, so the legs were drawn as
+	 * tree-high grey pillars (sneed 2026-11-24, "gigantic animal silhouettes").
+	 */
+	void AnimalArtClampBoneScale(const USkeletalMesh* Mesh, UAnimSequence* Clip, double Limit)
+	{
+		const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+		const IAnimationDataModel* Data = Clip->GetDataModel();
+		IAnimationDataController& Controller = Clip->GetController();
+		TArray<FName> Tracks;
+		Data->GetBoneTrackNames(Tracks);
+		int32 Fixed = 0;
+		Controller.OpenBracket(FText::FromString(TEXT("Clamp bone scale")), false);
+		for (const FName Track : Tracks)
+		{
+			const int32 Bone = Ref.FindBoneIndex(Track);
+			if (Bone == INDEX_NONE)
+			{
+				continue;
+			}
+			const FVector BindScale = Ref.GetRefBonePose()[Bone].GetScale3D();
+			TArray<FTransform> Keys;
+			Data->GetBoneTrackTransforms(Track, Keys);
+			bool bOff = false;
+			for (const FTransform& Key : Keys)
+			{
+				const double Ratio = FMath::Max(Key.GetScale3D().GetAbsMax(), 1e-9) / FMath::Max(BindScale.GetAbsMax(), 1e-9);
+				bOff = bOff || Ratio > Limit || Ratio < 1.0 / Limit;
+			}
+			if (!bOff)
+			{
+				continue;
+			}
+			TArray<FVector3f> Positions;
+			TArray<FQuat4f> Rotations;
+			TArray<FVector3f> Scales;
+			for (const FTransform& Key : Keys)
+			{
+				Positions.Add(FVector3f(Key.GetTranslation()));
+				Rotations.Add(FQuat4f(Key.GetRotation()));
+				Scales.Add(FVector3f(BindScale));
+			}
+			Controller.SetBoneTrackKeys(Track, Positions, Rotations, Scales, false);
+			++Fixed;
+		}
+		Controller.CloseBracket(false);
+		UE_LOG(LogAnimalArt, Display, TEXT("%s: %d bones given back their bind pose scale"), *Clip->GetName(), Fixed);
+	}
+
+	/**
 	 * One realistic model from the art table's `imports` (glTF from assets/raw/sketchfab): imports it into
 	 * <root>/<model>, names the mesh <model> and the clips <model>AnimalArmature_<role> like the Quaternius ones.
 	 */
@@ -231,6 +298,22 @@ namespace
 				Skeletons += Cast<USkeleton>(Object) ? 1 : 0;
 			}
 		}
+		// `skipMeshes`: parts left out (the iguana's tongue, imported as Object_193, sits hundreds of metres from the body and hides the scene).
+		if (const TArray<TSharedPtr<FJsonValue>>* Skip = nullptr; Entry->TryGetArrayField(TEXT("skipMeshes"), Skip))
+		{
+			Meshes.RemoveAll([Skip, &Model](const USkeletalMesh* Mesh)
+			{
+				for (const TSharedPtr<FJsonValue>& Word : *Skip)
+				{
+					if (Mesh->GetName().Contains(Word->AsString()))
+					{
+						UE_LOG(LogAnimalArt, Display, TEXT("%s: left out %s"), *Model, *Mesh->GetName());
+						return true;
+					}
+				}
+				return false;
+			});
+		}
 		FString Names;
 		for (const UAnimSequence* Clip : Clips)
 		{
@@ -262,17 +345,39 @@ namespace
 		const TSharedPtr<FJsonObject>* Roles = nullptr;
 		if (Entry->TryGetObjectField(TEXT("clips"), Roles))
 		{
+			// A clip that serves several roles (the cobra's one slither for idle, walk and gallop) is renamed for the
+			// first and copied for the others, which can't find it by its old name any more.
+			TMap<FString, UAnimSequence*> Taken;
 			for (const TPair<FString, TSharedPtr<FJsonValue>>& Role : (*Roles)->Values)
 			{
 				const FString Wanted = Role.Value->AsString();
+				if (UAnimSequence** Earlier = Taken.Find(Wanted))
+				{
+					const FString CopyName = Model + TEXT("AnimalArmature_") + Role.Key;
+					// A copy left by an earlier run would keep the old motion: replace it.
+					if (UObject* Old = LoadObject<UObject>(nullptr, *(Folder / CopyName + TEXT(".") + CopyName), nullptr, LOAD_NoWarn | LOAD_Quiet))
+					{
+						ObjectTools::ForceDeleteObjects({Old}, false);
+					}
+					UAnimSequence* Copy = Cast<UAnimSequence>(Tools.DuplicateAsset(CopyName, Folder, *Earlier));
+					if (!Copy)
+					{
+						UE_LOG(LogAnimalArt, Error, TEXT("%s: cannot copy %s for %s"), *Model, *(*Earlier)->GetName(), *Role.Key);
+						bOk = false;
+						continue;
+					}
+					bOk = AnimalArtSave(Copy) && bOk;
+					continue;
+				}
 				UAnimSequence* Match = nullptr;
 				for (UAnimSequence* Clip : Clips)
 				{
-					// Importers prefix clip names with the file or mesh name; the glTF animation name is at the end.
-					if (Clip->GetName().Equals(Wanted, ESearchCase::IgnoreCase) || Clip->GetName().EndsWith(Wanted, ESearchCase::IgnoreCase))
+					// Importers prefix clip names with the file or mesh name; the glTF animation name is at the end. The
+					// shortest name that ends in the wanted one wins, so "Run" picks "Bear_Run", not "Trans_Stand_to_Run".
+					if ((Clip->GetName().Equals(Wanted, ESearchCase::IgnoreCase) || Clip->GetName().EndsWith(Wanted, ESearchCase::IgnoreCase)) &&
+						(!Match || Clip->GetName().Len() < Match->GetName().Len()))
 					{
 						Match = Clip;
-						break;
 					}
 				}
 				if (!Match)
@@ -281,7 +386,12 @@ namespace
 					bOk = false;
 					continue;
 				}
+				if (double Limit = 0.0; Entry->TryGetNumberField(TEXT("clampBoneScale"), Limit) && Limit > 1.0)
+				{
+					AnimalArtClampBoneScale(Meshes[0], Match, Limit);
+				}
 				bOk = AnimalArtRename(Tools, Match, Folder, Model + TEXT("AnimalArmature_") + Role.Key) && bOk;
+				Taken.Add(Wanted, Match);
 			}
 		}
 		return bOk;

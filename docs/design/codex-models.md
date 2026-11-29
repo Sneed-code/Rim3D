@@ -1,5 +1,11 @@
 # Codex models: the 15 things free Fab didn't have
 
+> **Rule (sneed, 2026-11-27, standing): never make living things (animals, insects, any creature) with Neon or
+> Codex.** They looked awful. Living things come from free Fab or Sketchfab models only; Neon and Codex make
+> machines (mechanoids), buildings and items. The AI-made animals (batches 7 to 9, PRs #472, #476, #481) and the
+> two chitinids were taken out again and their briefs deleted.
+
+
 sneed asked on 2026-11-19 for 15 models the game needs that free Fab doesn't have, made with Codex (GPT 6.2 Sol)
 on his PC. Fab was searched first (free listings); good free models exist for the frag grenade, a single-tube
 rocket launcher (the doomsday launcher), an EMP-style grenade, solar panels, a wind turbine and a ration pack, so
@@ -40,6 +46,39 @@ reactor, sandbags, barricade, bionic leg, EMP grenade and industrial medicine. M
 bow (no bow entry in guns.json yet) and the vent (like the cooler, the def is a wall-height block). Neon made the
 LMG, minigun, hatchery, power switch, ship computer core and sensor cluster, so Codex skipped them.
 
+### Batch 5 (2026-11-24): remnants, chitinids and the stand-ins
+
+sneed asked for 10 on Neon high (the hardest, animated, most detailed) and 20 on Codex 6.2 Sol high. Neon
+(`tools/neon_assets/`): `Mech_Scyther`, `Mech_Lancer`, `Mech_Pikeman`, `Mech_Centipede`, `Megaspider`, `Spelopede` as
+**rigged creatures** (one armature, rigid-skinned plates, in-place clips `Idle`, `Walk`, `Run`, `Attack`, `Hit`,
+`Death`, plus `Shoot`/`Aim` for the gunners and `Charge` for the reaper; facing Blender -Y), and `WoodFiredGenerator`,
+`FueledSmithy`, `ElectricSmithy`, `TailorBenchElectric` with moving parts (`Running`, `Working`, `Idle` clips). Codex:
+butcher, stonecutter, machining and hand tailor benches, fueled and electric stoves, bed, hospital bed, chess and
+billiards tables, battery, heater, sun lamp, standing lamp, torch lamp, campfire, dresser, end table, armchair and the
+megascreen TV, replacing the Poly Haven stand-ins in `assets/placeholder_art.json` (entries removed).
+
+- Creatures: prep kind `creature` copies the GLB to `assets/raw/codex/<Name>/<Name>.glb`; `assets/animal_art.json`
+  `imports` name the clips (`Run` is the gallop role; `Attack` and `Shoot` are new roles). The remnants are pawns, not
+  animals: `USimAnimalSubsystem::DrawsMachine` takes any non-animal pawn whose def has a model in the art table's `defs`,
+  and `USimPawnSubsystem` skips it. The actor plays `Attack` once when a melee swing winds up and `Shoot` once when a shot
+  goes (the gun's cooldown starts again); a downed remnant lies in its death pose. The pikeman model is drawn at 0.6.
+- Moving benches: `visual.moving` rules `working` (a pawn on a bill or butchering stands within reach of it) and
+  `fueled` (fuel in it), next to `always`, `running`, `on`, `off`.
+
+### Batch 6 (2026-11-25)
+
+sneed asked for 15 on Codex 6.2 Sol (high first for the harder ones, then medium for simple ones) and 7 on Neon high
+(the most detailed props, buildings and missing weapons). Neon: `Gun_DoomsdayLauncher`, `Gun_Greatbow`, `Gun_EMPLauncher`
+(guns.json), `SculptureGrand`, `SculptureLarge`, `SteamGeyser` (parts `Water`, `Bubbles`, `Throat`, clip `Bubbling`
+always; kept under 0.35 m so the geothermal generator sits over it), `ShipStructuralBeam` (parts `StatusLights`,
+`JackFeet`, clip `Idle` always; its one-shot `Settle` is unused). Codex high: `Gun_ShortBow`, `Gun_Pila` (guns.json),
+`SculptureSmall`, `MedicineLumen`; medium: `Grenade_Frag`, `MealSurvivalPack`, `Pemmican`, `Beer`, `MealNutrientPaste`,
+`Chemfuel`, `Kibble`, `FenceGate`, `Column`, `MeditationSpot`, `AnimalSleepingSpot` (all `visual.mesh`). The whole batch
+took about 70 minutes on the PC (3 Neon and 3 Codex jobs at a time). Also wired: `Gun_RecurveBow` (batch 4) and
+`Gun_IncendiaryLauncher` / `Gun_SmokeLauncher` on the GrenadeLauncher model. Bows are made upright but the bow hand frame wants
+the limbs along X, so their prep entries carry `"turn": "xz-swap"` (codex_prep swaps X and Z about the grip). The pila is
+held in one hand tilted up like a sword (no javelin pose yet). Sculptures and the column ignore the stuff tint (one stone look).
+
 ## How a model is made
 
 `tools/codex_assets/`: `_common.md` is the brief every job shares (GLB in metres, +Z up, real scale, PBR BaseColor /
@@ -76,4 +115,3 @@ Without these steps the defs' box parts are drawn, as before (the `buildings` sm
   them as separate objects (`Head`, `Gun`, `Barrel`, pivots in each README) for a later turret-drawing task.
 - The rocket launcher's rockets don't leave the tubes as it fires; the launcher's trigger doesn't move.
 - The molotov in flight is still the projectile shape; its glass is opaque.
-- The incendiary, smoke and EMP launchers have no guns.json entry yet (they could share the GrenadeLauncher model).

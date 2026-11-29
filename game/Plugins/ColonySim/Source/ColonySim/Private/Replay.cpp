@@ -100,6 +100,24 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(unstuck->pawn);
         return j;
     }
+    if (const auto* jump = std::get_if<JumpCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(jump->pawn);
+        return j;
+    }
+    if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(slide->pawn);
+        return j;
+    }
+    if (const auto* cover = std::get_if<CoverCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(cover->pawn);
+        j["take"] = cover->take;
+        return j;
+    }
+    if (const auto* coverAim = std::get_if<CoverAimCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(coverAim->pawn);
+        j["aiming"] = coverAim->aiming;
+        return j;
+    }
     if (const auto* group = std::get_if<SetWorkGroupCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(group->pawn);
         j["group"] = group->group;
@@ -205,12 +223,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                     j["aimPart"] = c.aimPart;
                     j["aimSpot"] = {static_cast<double>(c.aimDx), static_cast<double>(c.aimDy), static_cast<double>(c.aimUp)};
                 }
+                if (c.charge > 0.0f) {  // a charged gun's held trigger
+                    j["charge"] = static_cast<double>(c.charge);
+                }
             } else if constexpr (std::is_same_v<Type, SetStanceCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["stance"] = kReplayStanceNames[static_cast<int>(c.stance)];
             } else if constexpr (std::is_same_v<Type, DesignateCommand>) {
                 j["area"] = replayRectJson(c.area);
                 j["kind"] = designationKindName(c.kind);
+                if (c.treesOnly) {
+                    j["treesOnly"] = true;
+                }
             } else if constexpr (std::is_same_v<Type, CancelDesignationsCommand>) {
                 j["area"] = replayRectJson(c.area);
                 j["kind"] = designationKindName(c.kind);
@@ -371,7 +395,19 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, MeleeCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["target"] = entt::to_integral(c.target);
-                j["mode"] = c.mode == MeleeMode::Attack ? "Attack" : "Block";
+                j["mode"] = c.mode == MeleeMode::Attack ? "Attack" : c.mode == MeleeMode::Block ? "Block" : "Release";
+                if (c.heavy) {
+                    j["heavy"] = true;
+                }
+                if (c.running) {
+                    j["running"] = true;
+                }
+                if (c.jumping) {
+                    j["jumping"] = true;
+                }
+                if (c.hold) {
+                    j["hold"] = true;
+                }
             } else if constexpr (std::is_same_v<Type, DodgeRollCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["dx"] = static_cast<double>(c.dx);
@@ -634,6 +670,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, LevelEarthCommand> ||
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
+                                          std::is_same_v<Type, JumpCommand> ||
+                                          std::is_same_v<Type, SlideCommand> ||
+                                          std::is_same_v<Type, CoverCommand> ||
+                                          std::is_same_v<Type, CoverAimCommand> ||
                                           std::is_same_v<Type, SetWorkGroupCommand> ||
                                           std::is_same_v<Type, SetGrimeCommand> ||
                                           std::is_same_v<Type, EditColonistCommand> ||
@@ -1059,6 +1099,12 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.aimDy = (*spot)[1].get<float>();
             c.aimUp = (*spot)[2].get<float>();
         }
+        if (const auto charge = j.find("charge"); charge != j.end()) {
+            if (!charge->is_number()) {
+                return r.fail(where + ".charge must be a number");
+            }
+            c.charge = charge->get<float>();
+        }
         c.aimPawn = static_cast<Entity>(aimPawn);
         c.pawn = static_cast<Entity>(pawn);
         c.target = static_cast<Entity>(target);
@@ -1089,6 +1135,12 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         if (c.kind == DesignationKind::None) {
             return r.fail(where + ".kind must be Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow or RemoveWindow");
+        }
+        if (const auto trees = j.find("treesOnly"); trees != j.end()) {
+            if (!trees->is_boolean()) {
+                return r.fail(where + ".treesOnly must be true or false");
+            }
+            c.treesOnly = trees->get<bool>();
         }
         out.command = c;
     } else if (type == "CancelDesignations") {
@@ -1776,8 +1828,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.mode = MeleeMode::Attack;
         } else if (mode == "Block") {
             c.mode = MeleeMode::Block;
+        } else if (mode == "Release") {
+            c.mode = MeleeMode::Release;
         } else {
-            return r.fail(where + ".mode must be Attack or Block");
+            return r.fail(where + ".mode must be Attack, Block or Release");
+        }
+        if (!r.flag(j, "heavy", c.heavy, where) || !r.flag(j, "running", c.running, where) || !r.flag(j, "jumping", c.jumping, where) ||
+            !r.flag(j, "hold", c.hold, where)) {
+            return false;
         }
         c.pawn = static_cast<Entity>(pawn);
         c.target = static_cast<Entity>(target);
@@ -1936,6 +1994,46 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!replayReadRect(r, j, where, c.area)) {
                 return false;
             }
+            out.command = c;
+            return true;
+        }
+        if (type == "Slide") {
+            SlideCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Cover") {
+            CoverCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "take", c.take, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "CoverAim") {
+            CoverAimCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "aiming", c.aiming, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Jump") {
+            JumpCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
             out.command = c;
             return true;
         }

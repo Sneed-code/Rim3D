@@ -161,6 +161,8 @@ public:
 	/** 0 calm, 1 tense, 2 combat, and the track playing ("" between tracks). */
 	int32 GetMusicMood() const { return MusicMood; }
 	const FString& GetMusicTrack() const { return MusicTrackName; }
+	/** Level ambient sound actors (the samples' music bed) silenced and removed so far. */
+	int32 GetLevelSoundsRemoved() const { return LevelSoundsRemoved; }
 	/** The room the ears are in, for the echo: 0 outdoors, 1 under a built roof, 2 under rock (a cave). */
 	int32 GetEnvironment() const { return Environment; }
 	/** Pawn voices cut short by a newer voice of the same pawn (a scream over a hit grunt), and voices not played
@@ -213,6 +215,8 @@ private:
 		float FarFromM = 0.0f;
 		/** Work: seconds between plays while the same pawn keeps at the same job, standing (`repeat`; 0 plays once). */
 		float RepeatS = 0.0f;
+		/** Downed voices: seconds between one and the next from the same pawn, a random pick in [min, max] (`every`). */
+		FVector2f EveryS = FVector2f::ZeroVector;
 		/** The cut files; empty plays the tone. */
 		TArray<TSharedPtr<const FSoundClip>> Clips;
 		TSharedPtr<const FSoundClip> Tone;
@@ -229,6 +233,7 @@ private:
 		bool bEverywhere = false;
 		float Gain = 1.0f;      // beds and weather fade with this
 		float Pitch = 1.0f;
+		bool bLivePitch = false;  // a loop whose pitch follows something each frame (the minigun's spin)
 		double EndsAt = 0.0;    // one-shots: real seconds
 		/** When it is heard (real seconds): later than asked by the distance over the speed of sound (343 m/s). */
 		double StartedAt = 0.0;
@@ -411,6 +416,8 @@ private:
 	TMap<uint32, FVector> LastStepPos;
 	TMap<uint32, float> DoorOpen;
 	TMap<uint32, float> NextCall;
+	/** Pawns lying downed and awake: seconds to their next moan or plea (docs/design/sound.md "Downed voices"). */
+	TMap<uint32, float> NextMoan;
 	TMap<uint32, FDefSounds> DefSounds;
 	TMap<int32, FString> GroundStep;
 	TMap<uint32, FWorkBeat> WorkBeats;
@@ -418,6 +425,8 @@ private:
 	uint32 FlyFrame = 0;
 	float LoopScanAge = 99.0f;
 	bool bAlarmOn = false;
+	double NextLevelSoundSweep = 0.0;  // when the next look for level ambient sound actors (Unreal's sample music) comes
+	int32 LevelSoundsRemoved = 0;
 
 	// Ambience.
 	FString BedCue;

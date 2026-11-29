@@ -117,6 +117,18 @@ void USimAnimalSubsystem::LoadArtTable()
 			Entry->TryGetNumberField(TEXT("gallopCm"), Gallop);
 			const FName ModelName(*Entry->GetStringField(TEXT("model")));
 			ImportLooks.Add(ModelName, FVector3f(YawValue, Walk, Gallop));
+			if (FString Fit; Entry->TryGetStringField(TEXT("fit"), Fit) && Fit == TEXT("pose"))
+			{
+				FitFromPose.Add(ModelName);
+			}
+			if (bool bRecentre = false; Entry->TryGetBoolField(TEXT("recentre"), bRecentre) && bRecentre)
+			{
+				Recentred.Add(ModelName);
+			}
+			if (double Fix = 1.0; Entry->TryGetNumberField(TEXT("sizeFix"), Fix) && Fix > 0.0)
+			{
+				SizeFixes.Add(ModelName, static_cast<float>(Fix));
+			}
 			if (const TSharedPtr<FJsonObject>* Paths = nullptr; Entry->TryGetObjectField(TEXT("assets"), Paths))
 			{
 				TMap<FString, FString>& Roles = ImportAssets.Add(ModelName);
@@ -197,6 +209,8 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		Model.Gallop = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Gallop"));
 		Model.Eat = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Eating"));
 		Model.Death = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Death"));
+		Model.Attack = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Attack"));
+		Model.Shoot = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Shoot"));
 		if (const TMap<FString, FString>* Paths = ImportAssets.Find(OutArt.Model))
 		{
 			// A pack already in Unreal's format: the art table names each asset by its path.
@@ -240,6 +254,11 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		const float NativeLength = FMath::Max(Model.Extent.X, Model.Extent.Y) * 2.0f;
 		const float* WantedLength = LengthsCm.Find(OutArt.Model);
 		Model.FitScale = WantedLength && NativeLength > 1.0f ? *WantedLength / NativeLength : 1.0f;
+		Model.WantedLengthCm = WantedLength ? *WantedLength : 0.0f;
+		Model.bFitFromPose = Model.WantedLengthCm > 0.0f && FitFromPose.Contains(OutArt.Model);
+		Model.SizeFix = SizeFixes.Contains(OutArt.Model) ? SizeFixes[OutArt.Model] : 1.0f;
+		Model.bRecentre = Model.bFitFromPose && Recentred.Contains(OutArt.Model);
+		Model.FitScale *= Model.SizeFix;
 		Model.bLoaded = true;
 		KeepAlive.Add(Model.Mesh);
 		KeepAlive.Add(Model.Idle);
@@ -247,9 +266,27 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		KeepAlive.Add(Model.Gallop);
 		KeepAlive.Add(Model.Eat);
 		KeepAlive.Add(Model.Death);
+		KeepAlive.Add(Model.Attack);
+		KeepAlive.Add(Model.Shoot);
 		UE_LOG(LogSimAnimals, Display, TEXT("Model %s loaded: half size %.0f x %.0f x %.0f cm, fitted by %.2f"), *Name, Model.Extent.X, Model.Extent.Y, Model.Extent.Z, Model.FitScale);
 	}
 	return Model.bLoaded ? &Model : nullptr;
+}
+
+bool USimAnimalSubsystem::DrawsMachine(FName DefName)
+{
+	if (bool* Known = MachineDefs.Find(DefName))
+	{
+		return *Known;
+	}
+	if (!bArtTried)
+	{
+		LoadArtTable();
+	}
+	FSimAnimalArt Looks;
+	const bool bDraws = Art.Contains(DefName) && GetModelFor(DefName, Looks) != nullptr;
+	MachineDefs.Add(DefName, bDraws);
+	return bDraws;
 }
 
 int32 USimAnimalSubsystem::GetModelsLoaded() const
@@ -302,9 +339,13 @@ void USimAnimalSubsystem::Tick(float DeltaTime)
 	TSet<uint32> Seen;
 	for (const colony::ThingView& View : Now.things)
 	{
-		if (View.category != colony::ThingCategory::Pawn || View.lifeStage < 0 || !Defs || !View.def.valid())
+		if (View.category != colony::ThingCategory::Pawn || !Defs || !View.def.valid())
 		{
 			continue;
+		}
+		if (View.lifeStage < 0 && !DrawsMachine(FName(UTF8_TO_TCHAR(Defs->get(View.def).defName().c_str()))))
+		{
+			continue;  // a person (USimPawnSubsystem draws it)
 		}
 		const uint32 Key = AnimalKey(View.id);
 		TObjectPtr<ASimAnimalActor>* Existing = Animals.Find(Key);

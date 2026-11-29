@@ -31,6 +31,7 @@ enum class EFightParticle : uint8
 	Blood,
 	Smoke,
 	Flash,
+	Arc,  // electric sparks (the zeushammer's burst): blue-white, fast and short-lived
 	Count,
 };
 
@@ -55,6 +56,11 @@ struct FFightTracer
 	colony::Entity Target = colony::kNoEntity;
 	int32 Part = -1;
 	float Amount = 0.0f;
+	/** A beam weapon's shot (defs `visual.beam`, the charge lance): drawn as one line from the muzzle to the head, this
+	 *  wide (cm), and left glowing a moment after it lands (seconds left, counted once it has landed). */
+	bool bBeam = false;
+	float BeamWidthCm = 6.0f;
+	float BeamLinger = -1.0f;
 };
 
 /** A hit on a pawn as the sim reported it, and how far the hit point was from the pawn's hitboxes. */
@@ -113,12 +119,19 @@ public:
 
 	/** Fires at the crosshair: sends ShootCommand{player} if the gun is ready. False (and nothing sent) if
 	 *  not in direct mode, no gun, the game is paused, an order went out this step, or the gun isn't ready. */
-	bool Fire();
+	bool Fire(float ChargeSeconds = 0.0f);
 	bool Reload();
+	/** A charged gun's trigger held this long (real seconds; -1 when not charging), for the charge meter. */
+	float GetChargeHeld() const { return ChargeHeld; }
+	int32 GetElectricBursts() const { return ElectricBursts; }
 	/** Patches your worst bleeding zone (H; body-health.md part B). False if nothing bleeds, you are down or patching already. */
 	bool Patch();
 	/** Crouch or stand up. */
 	bool ToggleCrouch();
+	/** Left Ctrl (take-cover.md): into the nearest cover in reach, or out of it. */
+	bool ToggleCover();
+	/** C while sprinting (parkour.md "More moves"): a slide along the run, stopping at whatever is in the way. */
+	bool Slide();
 	/** Lie down or stand up. */
 	bool ToggleProne();
 	/** Picks up the nearest gun lying within 8 m. False if there is none or one is in hand. */
@@ -127,6 +140,8 @@ public:
 	 *  where the view looks; zero is a backstep). False (and nothing sent) if not in direct mode, the pawn can't roll now or
 	 *  an order went out this step. */
 	bool Roll(const FVector2D& Input);
+	/** The aim key's state last sent to the sim for cover (CoverAimCommand): it leans out round the side while held. */
+	bool bCoverAimSent = false;
 	/** Throws the chosen grenade (R picks; the first on the belt if none): at the locked-on enemy in third person, else at
 	 *  the crosshair's point (F9's ThrowCommand with `player`). G held shows the arc first (DrawGrenadeArc); letting go throws. */
 	bool ThrowGrenade();
@@ -202,15 +217,23 @@ public:
 	int32 GetBodyDecals() const { return BodyDecals; }
 	int32 GetGroundDecals() const { return GroundDecals; }
 	int32 GetRagdollsStarted() const { return RagdollsStarted; }
+	/** Shots and blows that jolted a lying ragdoll (a corpse) where they struck. */
+	int32 GetRagdollHitPushes() const { return RagdollHitPushes; }
+	int32 GetGoredBlows() const { return GoredBlows; }
 	/** Severed limbs and heads on the ground now, and how many were thrown since the start (body-health.md part F). */
 	int32 GetSeveredPiecesShown() const;
 	int32 GetSeveredPiecesThrown() const { return SeveredPiecesThrown; }
+	/** For the tests: corpses whose trunk burst into gibs, and the chunks thrown. */
+	int32 GetTrunksBurst() const { return TrunksBurst; }
+	int32 GetGibsThrown() const { return GibsThrown; }
 	/** How many times a bullet's line knocked a severed piece. */
 	int32 GetSeveredPiecesPushed() const { return SeveredPiecesPushed; }
 	/** How many spent cases guns have thrown out (smoke tests). */
 	int32 GetCasingsEjected() const { return CasingsEjected; }
 	/** Knocks every severed piece the line from `From` to `To` passes through (body-health.md part F, "Physics"). */
 	void PushSeveredPieces(const FVector& From, const FVector& To, const FVector& Dir, float Damage);
+	/** How many times a blow, a swing or a passing foot knocked loose gore (a severed head, a gib, guts). */
+	int32 GetLooseKicks() const { return LooseKicks; }
 	int32 GetFireOrders() const { return FireOrders; }
 	int32 GetHitMarkers() const { return HitMarkers; }
 	int32 GetActiveTracers() const { return Tracers.Num(); }
@@ -244,6 +267,9 @@ public:
 	bool IsDecalMaterialMissing() const { return bDecalMaterialMissing; }
 	/** Frames in which the HUD was drawn. */
 	int32 GetHudFramesDrawn() const { return HudFramesDrawn; }
+	/** The top edge (screen pixels) of the weapon box bottom middle as drawn last frame, 0 when none was drawn: the hands-on
+	 *  prompt and the carry box sit on top of it. */
+	float GetBottomBoxTop() const { return GunBoxFrame + 1 >= GFrameCounter ? GunBoxTop : 0.0f; }
 	/** The weapon in a pawn's hands, if it has one (drawn by UWeaponDrawSubsystem since U22). */
 	UStaticMeshComponent* GetHeldGun(colony::Entity Pawn) const;
 
@@ -321,6 +347,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> TracerInstances;
+	TObjectPtr<UInstancedStaticMeshComponent> BeamInstances;
+	TObjectPtr<UInstancedStaticMeshComponent> BeamCoreInstances;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ParticleInstances;
@@ -364,6 +392,11 @@ private:
 	bool bDecalMaterialMissing = false;
 	int32 NextLight = 0;
 	int64 LastFireStep = -1;
+	/** The zeushammer's electric bursts drawn (for the smokes). */
+	int32 ElectricBursts = 0;
+	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction);
+	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
+	float ChargeHeld = -1.0f;
 	colony::DefId GrenadeChoice;
 	bool bAimingGrenade = false;
 	int32 GrenadeArcFrames = 0;
@@ -416,11 +449,24 @@ private:
 	int32 BodyDecals = 0;
 	int32 GroundDecals = 0;
 	int32 RagdollsStarted = 0;
+	int32 RagdollHitPushes = 0;
+	int32 GoredBlows = 0;
 	TMap<uint32, TWeakObjectPtr<class ASeveredPieceActor>> SeveredPieces;  // by the sim's piece id
 	int32 SeveredPiecesThrown = 0;
+	int32 TrunksBurst = 0;
+	int32 GibsThrown = 0;
 	int32 SeveredPiecesPushed = 0;
+	int32 LooseKicks = 0;
+	/** Swings and feet knock loose gore about (sneed, 2026-11-23: a loose head must obey physics when hit again). */
+	void UpdateLooseKicks(const USimSubsystem& Bridge);
+	/** Each pawn's melee phase last frame (a swing's blow is the moment its wind-up ends). */
+	TMap<uint32, uint8> LastMeleePhase;
+	/** When each loose piece was last kicked (real seconds), so a foot standing on it doesn't keep kicking it. */
+	TMap<TWeakObjectPtr<AActor>, double> LastKicked;
 	int32 FireOrders = 0;
 	int32 HitMarkers = 0;
 	int32 HitboxesDrawn = 0;
 	int32 HudFramesDrawn = 0;
+	float GunBoxTop = 0.0f;
+	uint64 GunBoxFrame = 0;
 };

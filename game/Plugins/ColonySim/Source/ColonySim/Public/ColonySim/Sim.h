@@ -55,6 +55,8 @@ class JobSystem;
 class Lights;
 class Windows;
 class MeleeSystem;
+class ParkourSystem;
+class CoverTaker;
 class DeepResources;
 class Mineables;
 class MovementSystem;
@@ -433,6 +435,11 @@ public:
     // Melee swings, blocks and dodges (docs/design/melee.md).
     MeleeSystem& melee() { return *melee_; }
     const MeleeSystem& melee() const { return *melee_; }
+    // Vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
+    ParkourSystem& parkour() { return *parkour_; }
+    const ParkourSystem& parkour() const { return *parkour_; }
+    CoverTaker& coverTaker() { return *coverTaker_; }
+    const CoverTaker& coverTaker() const { return *coverTaker_; }
 
     // Opinions, interactions, bonds and social fights (docs/design/social.md).
     SocialSystem& social() { return *social_; }
@@ -552,9 +559,10 @@ public:
     // (FighterSystem::sprinting) or carrying a downed friend to cover, or a colonist rescuing a downed colonist or beating
     // out a fire. Never the player's pawn (Unreal's sprint toggle sets its speed), visitors or animals.
     bool pawnSprinting(Entity pawn) const;
+    // The worst body part's health share, 0..1: the focus HP bar (docs/design/focus.md) and the colonist bar's health strip.
+    float lowestPartHealth(Entity pawn) const;
 
 private:
-    float lowestPartHealth(Entity pawn) const;  // the focus HP bar (docs/design/focus.md)
     float pawnMoveFactor(Entity pawn) const;  // see Sim.cpp
     void dropLostDecks();  // what stood on a bridge that fell into deep water is gone (docs/design/roads-bridges.md)
     // Buildings wrecked by damage (docs/design/destruction.md): noted just before they go, then at the end of the step,
@@ -600,6 +608,9 @@ private:
     std::string placeName(int tile) const;
     void pruneDesignations();
     void startScenario();
+    // A scenario's `landingClearRadiusM` (docs/design/new-game.md): moves the landing to the spot with the fewest trees
+    // and tall plants near the map's middle, then clears them round it, so the people and the cargo land in the open.
+    void clearLandingSite(const Def& scenario);
     // A newcomer made like the scenario's colonists (Scenario.cpp); kNoEntity if it can't be placed.
     Entity joinColonist(CellPos cell, uint64_t seed);
     // One colonist of the scenario at a cell (Scenario.cpp); kNoEntity and a setup error if it fails.
@@ -713,6 +724,8 @@ private:
     std::vector<PendingWreck> wrecks_;  // empty between steps (settleWrecks), so not saved
     std::vector<Checkpoint> checkpoints_;
     std::unique_ptr<MeleeSystem> melee_;  // after the fighters, which hold a pointer to it
+    std::unique_ptr<ParkourSystem> parkour_;  // after melee_ (stamina)
+    std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ArtillerySystem> artillery_;
     std::unique_ptr<FieldCare> fieldCare_;    // after the raids, the fighters and the jobs, which hold a pointer to it

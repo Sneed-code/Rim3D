@@ -14,6 +14,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/ScopeExit.h"
 
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -430,6 +431,7 @@ void UBloodSubsystem::ApplyCvarsToMaterials()
 
 void UBloodSubsystem::ResetAll()
 {
+	BurstPools.Reset();
 	Drops.Reset();
 	Mist.Reset();
 	Spray.Reset();
@@ -603,6 +605,12 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 	USkeletalMeshComponent* Mesh = Hit.Mesh.Get();
 	AActor* Ignore = Mesh ? Mesh->GetOwner() : ActorOf(Hit.Victim);
 	const float GroundZ = GroundBelow(Hit.At, Ignore);
+	SprayGroundZ = GroundZ;
+	// A dead body has no blood pressure: no mist and no gushing streaks from it, only drops, splatter and pooling
+	// (sneed 2026-11-23: shooting up a corpse left light blobs that moved about on the ground: the translucent mist and
+	// streak cards sliding under and along it).
+	bSprayingCorpse = View && View->dead && Kind != EBloodWound::Blast;  // a blast still throws it about
+	ON_SCOPE_EXIT { bSprayingCorpse = false; };
 
 	// How thick the body is along the shot: the head, the trunk or a limb by the hit's height, bigger animals thicker.
 	float Half = Hit.BodyHalfThicknessCm;
@@ -709,6 +717,7 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 
 	// Big gushes you can see from across a fight (sneed 2026-11-20: "big graphical blood spray when i melee enemies (and
 	// shoot), i can't see anything"): ragged streaks along the blow or out of the exit, and a splash at the wound.
+	if (!bSprayingCorpse)
 	{
 		const float Gush = FMath::Clamp(Force, 0.4f, 1.8f);
 		switch (Kind)
@@ -1047,6 +1056,10 @@ void UBloodSubsystem::SprayCone(const FVector& At, const FVector& Axis, float Co
 void UBloodSubsystem::SprayMist(const FVector& At, const FVector& Axis, float ConeDegrees, int32 Count, float Speed, float RadiusCm, float Life, float Opacity,
 	const FBloodFluid& Fluid)
 {
+	if (bSprayingCorpse)
+	{
+		return;
+	}
 	for (int32 I = 0; I < Count; ++I)
 	{
 		FMistPuff Puff;
@@ -1085,6 +1098,7 @@ void UBloodSubsystem::SprayGush(const FVector& At, const FVector& Axis, float Co
 		Streak.Opacity = Random.FRandRange(0.8f, 0.97f);
 		Streak.Seed = Random.FRandRange(0.0f, 97.0f);
 		Streak.Color = Color;
+		Streak.GroundZ = SprayGroundZ;
 		Spray.Add(Streak);
 		++SpraySpawned;
 	}
@@ -1101,6 +1115,7 @@ void UBloodSubsystem::SprayGush(const FVector& At, const FVector& Axis, float Co
 		Burst.Opacity = 0.95f;
 		Burst.Seed = Random.FRandRange(0.0f, 97.0f);
 		Burst.Color = Color;
+		Burst.GroundZ = SprayGroundZ;
 		Spray.Add(Burst);
 		++SpraySpawned;
 	}
@@ -1120,6 +1135,10 @@ void UBloodSubsystem::UpdateSpray(float Dt)
 		Streak.Velocity *= FMath::Exp(-2.5f * Dt);
 		Streak.Velocity.Z -= BloodGravity * Dt;
 		Streak.Position += Streak.Velocity * Dt;
+		if (Streak.Position.Z < Streak.GroundZ + 1.0f)
+		{
+			Spray.RemoveAtSwap(Index);  // came down on the ground: no card sliding along under it
+		}
 	}
 }
 
@@ -1556,6 +1575,7 @@ void UBloodSubsystem::Tick(float DeltaTime)
 	UpdateMist(Dt);
 	UpdateSpray(Dt);
 	UpdateBleeding(Dt, GameSeconds);
+	UpdateBurstPools(Dt);
 	UpdateStains(Dt, GameSeconds);
 	if (SkinBlood)
 	{
@@ -1651,6 +1671,74 @@ void UBloodSubsystem::UpdateMist(float Dt)
 		Puff.Velocity.Z -= 60.0f * Dt;  // the finest drops settle slowly
 		Puff.Position += Puff.Velocity * Dt;
 	}
+}
+
+void UBloodSubsystem::AddBurstPool(const FVector& Centre, colony::Entity Victim, float RadiusCm, AActor* Ignore)
+{
+	if (!IsReady() || !CellMaterials.IsValidIndex(BloodCellPool))
+	{
+		return;
+	}
+	USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	FBloodFluid Fluid;
+	const colony::ThingView* View = Bridge && Victim != colony::kNoEntity ? Bridge->GetCurrentSnapshot().find(Victim) : nullptr;
+	Fluid = View ? FluidForPawnDef(Sim, View->def) : FluidForPawnDef(nullptr, colony::DefId{});
+	const FVector Ground(Centre.X, Centre.Y, GroundBelow(Centre + FVector(0, 0, 60), Ignore));
+	const FLinearColor Fresh = DecalColorFor(Fluid, 0.0f, 1.0f);
+	const float Start = FMath::Max(10.0f, RadiusCm * 0.3f);
+	UDecalComponent* Decal = MakeWorldDecal(BloodCellPool + Random.RandRange(0, 1), Ground, FVector::UpVector, FMath::VRand().GetSafeNormal2D(), Start, Start, Fresh);
+	if (!Decal)
+	{
+		return;
+	}
+	Decal->SetFadeScreenSize(0.0f);
+	Decal->SetSortOrder(BloodNextSortOrder(0));
+	FBurstPool Pool;
+	Pool.Stain = AddStain(Decal, Ground, FVector::UpVector, Start, Fluid, true);
+	Pool.RadiusCm = Start;
+	Pool.TargetCm = RadiusCm;
+	BurstPools.Add(Pool);
+	++PoolsMade;
+	// Lobes and splashes round it, so the edge is broken, out past where it will spread.
+	for (int32 I = 0; I < 14; ++I)
+	{
+		const FVector Off = FMath::VRand().GetSafeNormal2D();
+		const bool bLobe = I < 4;
+		const float W = bLobe ? Random.FRandRange(0.3f, 0.45f) * RadiusCm : Random.FRandRange(4.0f, 12.0f);
+		const FVector Where = Ground + Off * (bLobe ? Random.FRandRange(0.45f, 0.75f) * RadiusCm : Random.FRandRange(0.9f, 1.6f) * RadiusCm);
+		const FVector OnGround(Where.X, Where.Y, GroundBelow(Where + FVector(0, 0, 60), Ignore));
+		if (UDecalComponent* Rim = MakeWorldDecal(bLobe ? BloodCellPool + Random.RandRange(0, 1) : BloodCellRound + Random.RandRange(0, 3), OnGround, FVector::UpVector, Off,
+			W, W * Random.FRandRange(0.7f, 1.0f), Fresh))
+		{
+			Rim->SetFadeScreenSize(0.0f);
+			AddStain(Rim, OnGround, FVector::UpVector, W, Fluid, bLobe);
+		}
+	}
+}
+
+void UBloodSubsystem::UpdateBurstPools(float Dt)
+{
+	for (FBurstPool& Pool : BurstPools)
+	{
+		// Fast at first, slowing as it nears its size (about 90% in two seconds).
+		const float Grown = FMath::Min(Pool.TargetCm, Pool.RadiusCm + Dt * FMath::Max(4.0f, (Pool.TargetCm - Pool.RadiusCm) * 1.2f));
+		if (Grown <= Pool.RadiusCm + 0.05f)
+		{
+			continue;
+		}
+		if (FStain* Stain = Stains.FindByPredicate([&Pool](const FStain& S) { return S.Serial == Pool.Stain; }); Stain && Stain->Decal.IsValid())
+		{
+			const float Ratio = Grown / FMath::Max(0.1f, Pool.RadiusCm);
+			Stain->RadiusCm = Grown;
+			Stain->Decal->DecalSize = FVector(Stain->Decal->DecalSize.X, Stain->Decal->DecalSize.Y * Ratio, Stain->Decal->DecalSize.Z * Ratio);
+			Stain->Decal->MarkRenderStateDirty();
+			Stain->WetSince = Clock;
+		}
+		Pool.RadiusCm = Grown;
+	}
+	BurstPools.RemoveAll([this](const FBurstPool& Pool)
+		{ return Pool.RadiusCm >= Pool.TargetCm - 0.1f || !Stains.ContainsByPredicate([&Pool](const FStain& S) { return S.Serial == Pool.Stain; }); });
 }
 
 void UBloodSubsystem::UpdateBleeding(float Dt, float GameSeconds)

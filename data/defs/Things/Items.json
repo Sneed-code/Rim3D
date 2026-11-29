@@ -4,7 +4,7 @@
     "category": "Item", "stackLimit": 75
   },
   {
-    "defName": "Steel", "armourStuff": {"factor": {"blunt": 1, "sharp": 1, "elemental": 1}}, "shieldStuff": {"block": 2, "mass": 1}, "visual": {"surface": "steel", "color": [0.42, 0.46, 0.53], "pieces": 6, "layer": 0.1, "parts": [{"shape": "box", "size": [0.34, 0.17, 0.1], "color": [0.5, 0.54, 0.6]}]}, "parent": "ItemBase", "label": "steel", "unverified": ["stats.maxHitPoints"], "deep": {"lumpSize": [20, 40], "commonality": 4.0, "portion": 45},
+    "defName": "Steel", "armourStuff": {"factor": {"blunt": 1, "sharp": 1, "elemental": 1}}, "shieldStuff": {"block": 2, "mass": 1}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Steel/SM_Steel.SM_Steel", "surface": "steel", "color": [0.42, 0.46, 0.53], "pieces": 6, "layer": 0.1, "parts": [{"shape": "box", "size": [0.34, 0.17, 0.1], "color": [0.5, 0.54, 0.6]}]}, "parent": "ItemBase", "label": "steel", "unverified": ["stats.maxHitPoints"], "deep": {"lumpSize": [20, 40], "commonality": 4.0, "portion": 45},
     "stats": { "maxHitPoints": 100, "marketValue": 1.9, "mass": 0.5, "beauty": -4 },
     "stuffProps": {
       "categories": ["Metallic"],
@@ -14,7 +14,7 @@
     }
   },
   {
-    "defName": "Composite", "armourStuff": {"factor": {"blunt": 1, "sharp": 1, "elemental": 1}}, "shieldStuff": {"block": 2.5, "mass": 0.5}, "visual": {"color": [0.24, 0.26, 0.24], "pieces": 5, "layer": 0.05, "parts": [{"shape": "box", "size": [0.3, 0.16, 0.05], "color": [0.22, 0.24, 0.22]}]}, "parent": "ItemBase", "label": "composite", "description": "Fibre-reinforced plastic sheet: as tough as steel at half the weight.", "stackLimit": 75, "source": "ours",
+    "defName": "Composite", "armourStuff": {"factor": {"blunt": 1, "sharp": 1, "elemental": 1}}, "shieldStuff": {"block": 2.5, "mass": 0.5}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Composite/SM_Composite.SM_Composite", "color": [0.24, 0.26, 0.24], "pieces": 5, "layer": 0.05, "parts": [{"shape": "box", "size": [0.3, 0.16, 0.05], "color": [0.22, 0.24, 0.22]}]}, "parent": "ItemBase", "label": "composite", "description": "Fibre-reinforced plastic sheet: as tough as steel at half the weight.", "stackLimit": 75, "source": "ours",
     "ours": ["sneed's shield tiers (2026-11-16, docs/design/shields.md): modern composite, half steel's weight with steel's protection; block 2.5 (between steel and plasteel)", "stats", "stuffProps", "visual"],
     "stats": { "maxHitPoints": 100, "marketValue": 4.0, "mass": 0.25, "beauty": -4, "flammability": 0.2 },
     "stuffProps": {
@@ -25,9 +25,10 @@
     }
   },
   {
-    "defName": "WoodLog", "armourStuff": {"factor": {"blunt": 1, "sharp": 0.6, "elemental": 0}, "offset": {"fire": -10}}, "shieldStuff": {"block": 1, "mass": 0.8}, "visual": { "surface": "wood", "mesh": "/Game/Rim3D/Generated/Art/SM_WoodLog.SM_WoodLog", "color": [0.6, 0.42, 0.26], "pieces": 6, "layer": 0.14, "parts": [{"shape": "cylinder", "radius": 0.07, "height": 0.55, "at": [0, 0, -0.205], "color": [0.55, 0.38, 0.22], "rot": [90, 0, 0]}]}, "parent": "ItemBase", "label": "wood",
+    "defName": "WoodLog", "armourStuff": {"factor": {"blunt": 1, "sharp": 0.6, "elemental": 0}, "offset": {"fire": -10}}, "shieldStuff": {"block": 1, "mass": 0.8}, "visual": { "surface": "wood", "mesh": "/Game/Rim3D/Generated/Buildings/WoodLog/SM_WoodLog.SM_WoodLog", "color": [0.6, 0.42, 0.26], "pieces": 6, "layer": 0.14, "parts": [{"shape": "cylinder", "radius": 0.07, "height": 0.55, "at": [0, 0, -0.205], "color": [0.55, 0.38, 0.22], "rot": [90, 0, 0]}]}, "parent": "ItemBase", "label": "wood",
     "stats": { "maxHitPoints": 150, "marketValue": 1.2, "mass": 0.4, "beauty": -4, "flammability": 1.0, "deteriorationRate": 0.5 },
     "stuffProps": {
+      "stuffAdjective": "wooden",
       "categories": ["Woody"],
       "statFactors": {
         "maxHitPoints": 0.65, "beauty": 1.0, "flammability": 1.0, "workToBuild": 0.7, "workToMake": 0.7, "meleeSharpDamage": 0.4, "meleeBluntDamage": 0.9
@@ -35,17 +36,17 @@
     }
   },
   {
-    "defName": "Silver", "visual": {"pieces": 5, "layer": 0.04, "parts": [{"shape": "box", "size": [0.2, 0.12, 0.04], "color": [0.85, 0.87, 0.92]}]}, "parent": "ItemBase", "label": "silver", "stackLimit": 500, "deep": {"lumpSize": [7, 20], "commonality": 0.5, "portion": 40},
+    "defName": "Silver", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Silver/SM_Silver.SM_Silver", "pieces": 5, "layer": 0.04, "parts": [{"shape": "box", "size": [0.2, 0.12, 0.04], "color": [0.85, 0.87, 0.92]}]}, "parent": "ItemBase", "label": "silver", "stackLimit": 500, "deep": {"lumpSize": [7, 20], "commonality": 0.5, "portion": 40},
     "stats": { "marketValue": 1.0, "mass": 0.008 }
   },
   {
     "defName": "Copper", "parent": "ItemBase", "label": "copper", "source": "ours", "thingCategories": ["Metals"],
-    "visual": {"color": [0.72, 0.42, 0.24], "pieces": 6, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.14, 0.08], "color": [0.78, 0.45, 0.26]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Copper/SM_Copper.SM_Copper", "color": [0.72, 0.42, 0.24], "pieces": 6, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.14, 0.08], "color": [0.78, 0.45, 0.26]}]},
     "deep": {"lumpSize": [20, 40], "commonality": 3.0, "portion": 45},
     "stats": { "maxHitPoints": 100, "marketValue": 1.5, "mass": 0.5, "beauty": -2 },
     "ours": ["everything: RimWorld has no copper. sneed (2026-11-15) wants it as an easy, common resource for wiring and components, so it is a little cheaper than steel and nearly as common"]
   },
-  {"defName": "Jade", "parent": "ItemBase", "label": "jade", "stackLimit": 75, "visual": {"pieces": 4, "layer": 0.05, "parts": [{"shape": "box", "size": [0.18, 0.14, 0.07], "color": [0.2, 0.62, 0.42]}]}, "stats": {"marketValue": 3.0, "mass": 0.5}, "deep": {"lumpSize": [1, 5], "commonality": 0.5, "portion": 10}, "unverified": ["stats"]},
+  {"defName": "Jade", "parent": "ItemBase", "label": "jade", "stackLimit": 75, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Jade/SM_Jade.SM_Jade", "pieces": 4, "layer": 0.05, "parts": [{"shape": "box", "size": [0.18, 0.14, 0.07], "color": [0.2, 0.62, 0.42]}]}, "stats": {"marketValue": 3.0, "mass": 0.5}, "deep": {"lumpSize": [1, 5], "commonality": 0.5, "portion": 10}, "unverified": ["stats"]},
   {
     "defName": "ComponentIndustrial", "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/ComponentIndustrial/SM_ComponentIndustrial.SM_ComponentIndustrial","pieces": 4, "layer": 0.05, "parts": [{"shape": "box", "size": [0.14, 0.14, 0.04], "color": [0.14, 0.45, 0.3]}, {"shape": "box", "size": [0.06, 0.06, 0.03], "at": [0, 0, 0.04], "color": [0.1, 0.1, 0.12]}]}, "parent": "ItemBase", "label": "component", "stackLimit": 50,
     "stats": {
@@ -61,7 +62,7 @@
     }
   },
   {
-    "defName": "RawBerries", "visual": { "mesh": "/Game/Rim3D/Generated/Art/SM_RawBerries.SM_RawBerries", "pieces": 5, "layer": 0.1, "parts": [{"shape": "sphere", "radius": 0.06, "height": 0.11, "at": [-0.06, 0, 0], "color": [0.78, 0.12, 0.18]}, {"shape": "sphere", "radius": 0.06, "height": 0.11, "at": [0.06, 0.03, 0], "color": [0.7, 0.1, 0.2]}, {"shape": "sphere", "radius": 0.06, "height": 0.11, "at": [0, -0.06, 0], "color": [0.82, 0.16, 0.14]}]}, "parent": "ItemBase", "label": "berries",
+    "defName": "RawBerries", "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/RawBerries/SM_RawBerries.SM_RawBerries", "pieces": 5, "layer": 0.1, "parts": [{"shape": "sphere", "radius": 0.06, "height": 0.11, "at": [-0.06, 0, 0], "color": [0.78, 0.12, 0.18]}, {"shape": "sphere", "radius": 0.06, "height": 0.11, "at": [0.06, 0.03, 0], "color": [0.7, 0.1, 0.2]}, {"shape": "sphere", "radius": 0.06, "height": 0.11, "at": [0, -0.06, 0], "color": [0.82, 0.16, 0.14]}]}, "parent": "ItemBase", "label": "berries",
     "stats": {
       "maxHitPoints": 100, "marketValue": 1.2, "mass": 0.027, "flammability": 1.0, "deteriorationRate": 6,
       "nutrition": 0.05
@@ -71,7 +72,7 @@
     "comps": [{ "type": "Rottable", "daysToRotStart": 14 }]
   },
   {
-    "defName": "MealSurvivalPack", "visual": {"pieces": 4, "layer": 0.05, "parts": [{"shape": "box", "size": [0.24, 0.17, 0.05], "color": [0.3, 0.43, 0.28]}, {"shape": "box", "size": [0.16, 0.05, 0.005], "at": [0, 0, 0.05], "color": [0.9, 0.9, 0.85]}]}, "parent": "ItemBase", "label": "packaged survival meal", "stackLimit": 10,
+    "defName": "MealSurvivalPack", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/MealSurvivalPack/SM_MealSurvivalPack.SM_MealSurvivalPack", "pieces": 4, "layer": 0.05, "parts": [{"shape": "box", "size": [0.24, 0.17, 0.05], "color": [0.3, 0.43, 0.28]}, {"shape": "box", "size": [0.16, 0.05, 0.005], "at": [0, 0, 0.05], "color": [0.9, 0.9, 0.85]}]}, "parent": "ItemBase", "label": "packaged survival meal", "stackLimit": 10,
     "stats": {
       "maxHitPoints": 50, "marketValue": 24, "mass": 0.3, "flammability": 1.0, "deteriorationRate": 0.25,
       "nutrition": 0.9, "workToMake": 648
@@ -83,7 +84,7 @@
   },
   {
     "defName": "Pemmican", "parent": "ItemBase", "label": "pemmican", "stackLimit": 75,
-    "visual": {"pieces": 3, "layer": 0.1, "parts": [{"shape": "box", "size": [0.14, 0.08, 0.05], "color": [0.42, 0.22, 0.16]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Pemmican/SM_Pemmican.SM_Pemmican", "pieces": 3, "layer": 0.1, "parts": [{"shape": "box", "size": [0.14, 0.08, 0.05], "color": [0.42, 0.22, 0.16]}]},
     "stats": { "maxHitPoints": 50, "marketValue": 1.1, "mass": 0.025, "flammability": 0.5, "deteriorationRate": 2, "nutrition": 0.05 },
     "thingCategories": ["Foods", "PreparedFood"],
     "ingestible": { "foodType": "Meal", "preferability": "MealAwful", "maxNumToIngestAtOnce": 1 },
@@ -96,11 +97,11 @@
     "unverified": ["stats.marketValue", "stats.flammability"],
     "stats": { "maxHitPoints": 300, "marketValue": 0, "mass": 20, "flammability": 0 }
   },
-  { "defName": "ChunkGranite", "visual": {"tint": [0.9, 0.85, 0.85]}, "parent": "ChunkBase", "label": "granite chunk", "stats": { "mass": 25 } },
-  { "defName": "ChunkLimestone", "visual": {"tint": [1, 1, 0.9]}, "parent": "ChunkBase", "label": "limestone chunk", "stats": { "mass": 22 } },
-  { "defName": "ChunkSandstone", "visual": {"tint": [1, 0.9, 0.7]}, "parent": "ChunkBase", "label": "sandstone chunk", "stats": { "mass": 20 } },
-  { "defName": "ChunkSlate", "visual": {"tint": [0.6, 0.65, 0.72]}, "parent": "ChunkBase", "label": "slate chunk", "stats": { "mass": 18 } },
-  { "defName": "ChunkMarble", "visual": {"tint": [1, 1, 1]}, "parent": "ChunkBase", "label": "marble chunk", "stats": { "mass": 25 } },
+  { "defName": "ChunkGranite", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ChunkGranite/SM_ChunkGranite.SM_ChunkGranite", "tint": [0.9, 0.85, 0.85]}, "parent": "ChunkBase", "label": "granite chunk", "stats": { "mass": 25 } },
+  { "defName": "ChunkLimestone", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ChunkLimestone/SM_ChunkLimestone.SM_ChunkLimestone", "tint": [1, 1, 0.9]}, "parent": "ChunkBase", "label": "limestone chunk", "stats": { "mass": 22 } },
+  { "defName": "ChunkSandstone", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ChunkSandstone/SM_ChunkSandstone.SM_ChunkSandstone", "tint": [1, 0.9, 0.7]}, "parent": "ChunkBase", "label": "sandstone chunk", "stats": { "mass": 20 } },
+  { "defName": "ChunkSlate", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ChunkSlate/SM_ChunkSlate.SM_ChunkSlate", "tint": [0.6, 0.65, 0.72]}, "parent": "ChunkBase", "label": "slate chunk", "stats": { "mass": 18 } },
+  { "defName": "ChunkMarble", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ChunkMarble/SM_ChunkMarble.SM_ChunkMarble", "tint": [1, 1, 1]}, "parent": "ChunkBase", "label": "marble chunk", "stats": { "mass": 25 } },
   {
     "defName": "MealBase", "parent": "ItemBase", "abstract": true, "stackLimit": 10,
     "stats": {
@@ -110,12 +111,12 @@
     "comps": [{ "type": "Rottable", "daysToRotStart": 4 }]
   },
   {
-    "defName": "MealSimple", "visual": { "mesh": "/Game/Rim3D/Generated/Art/SM_MealSimple.SM_MealSimple" }, "parent": "MealBase", "label": "simple meal",
+    "defName": "MealSimple", "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/MealSimple/SM_MealSimple.SM_MealSimple" }, "parent": "MealBase", "label": "simple meal",
     "stats": { "marketValue": 15 },
     "ingestible": { "foodType": "Meal", "preferability": "MealSimple", "maxNumToIngestAtOnce": 1 }
   },
   {
-    "defName": "MealNutrientPaste", "visual": { "pieces": 3, "layer": 0.05, "parts": [{ "shape": "cylinder", "radius": 0.11, "height": 0.04, "color": [0.55, 0.5, 0.35] }] },
+    "defName": "MealNutrientPaste", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/MealNutrientPaste/SM_MealNutrientPaste.SM_MealNutrientPaste",  "pieces": 3, "layer": 0.05, "parts": [{ "shape": "cylinder", "radius": 0.11, "height": 0.04, "color": [0.55, 0.5, 0.35] }] },
     "parent": "MealBase", "label": "nutrient paste meal",
     "stats": { "marketValue": 10 },
     "comps": [{ "type": "Rottable", "daysToRotStart": 0.75 }],
@@ -123,23 +124,23 @@
     "note": "Wiki-checked 2026-10-28: 0.9 nutrition, 0.44 kg, 10 silver, rots after 0.75 days, ate-paste thought -4 for a day. Made by the dispenser."
   },
   {
-    "defName": "MealFine", "visual": { "mesh": "/Game/Rim3D/Generated/Art/SM_MealFine.SM_MealFine" }, "parent": "MealBase", "label": "fine meal",
+    "defName": "MealFine", "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/MealFine/SM_MealFine.SM_MealFine" }, "parent": "MealBase", "label": "fine meal",
     "stats": { "marketValue": 20 },
     "ingestible": { "foodType": "Meal", "preferability": "MealFine", "maxNumToIngestAtOnce": 1 }
   },
-  {"defName": "MedicineLumen", "parent": "ItemBase", "label": "lumen medicine", "stackLimit": 25, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.18, 0.12, 0.06], "color": [0.75, 0.9, 1.0]}]}, "thingCategories": ["Medicine"], "stats": {"maxHitPoints": 60, "marketValue": 90, "mass": 0.5, "flammability": 0.7, "deteriorationRate": 2, "medicalPotency": 1.6, "medicalQualityMax": 1.3}, "unverified": ["stats.marketValue", "stats.medicalPotency", "stats.medicalQualityMax"]},
-  {"defName": "PegLeg", "parent": "ItemBase", "label": "peg leg", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.5, 0.35, 0.2]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 60, "mass": 2.0, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
+  {"defName": "MedicineLumen", "parent": "ItemBase", "label": "lumen medicine", "stackLimit": 25, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/MedicineLumen/SM_MedicineLumen.SM_MedicineLumen", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.18, 0.12, 0.06], "color": [0.75, 0.9, 1.0]}]}, "thingCategories": ["Medicine"], "stats": {"maxHitPoints": 60, "marketValue": 90, "mass": 0.5, "flammability": 0.7, "deteriorationRate": 2, "medicalPotency": 1.6, "medicalQualityMax": 1.3}, "unverified": ["stats.marketValue", "stats.medicalPotency", "stats.medicalQualityMax"]},
+  {"defName": "PegLeg", "parent": "ItemBase", "label": "peg leg", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/PegLeg/SM_PegLeg.SM_PegLeg", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.5, 0.35, 0.2]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 60, "mass": 2.0, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
   {"defName": "OrganKidney", "parent": "ItemBase", "label": "kidney", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.1, 0.1, 0.1], "color": [0.55, 0.12, 0.12]}]}, "stats": {"maxHitPoints": 15, "marketValue": 0, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"], "ours": ["visual"]},
   {"defName": "OrganLung", "parent": "ItemBase", "label": "lung", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.1, 0.1, 0.1], "color": [0.55, 0.12, 0.12]}]}, "stats": {"maxHitPoints": 15, "marketValue": 0, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"], "ours": ["visual"]},
   {"defName": "OrganStomach", "parent": "ItemBase", "label": "stomach", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.1, 0.1, 0.1], "color": [0.55, 0.12, 0.12]}]}, "stats": {"maxHitPoints": 20, "marketValue": 0, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"], "ours": ["visual"]},
   {"defName": "OrganEye", "parent": "ItemBase", "label": "eye", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.1, 0.1, 0.1], "color": [0.55, 0.12, 0.12]}]}, "stats": {"maxHitPoints": 10, "marketValue": 0, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"], "ours": ["visual"]},
   {"defName": "OrganEar", "parent": "ItemBase", "label": "ear", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.1, 0.1, 0.1], "color": [0.55, 0.12, 0.12]}]}, "stats": {"maxHitPoints": 12, "marketValue": 0, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"], "ours": ["visual"]},
-  {"defName": "WoodenFoot", "parent": "ItemBase", "label": "wooden foot", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.5, 0.35, 0.2]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 30, "mass": 0.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
-  {"defName": "WoodenHand", "parent": "ItemBase", "label": "wooden hand", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.5, 0.35, 0.2]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 30, "mass": 0.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
-  {"defName": "ProstheticArm", "researchPrerequisite": "Prosthetics", "parent": "ItemBase", "label": "prosthetic arm", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.55, 0.57, 0.6]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 250, "mass": 1.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
-  {"defName": "ProstheticLeg", "researchPrerequisite": "Prosthetics", "parent": "ItemBase", "label": "prosthetic leg", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.55, 0.57, 0.6]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 250, "mass": 2.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
+  {"defName": "WoodenFoot", "parent": "ItemBase", "label": "wooden foot", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/WoodenFoot/SM_WoodenFoot.SM_WoodenFoot", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.5, 0.35, 0.2]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 30, "mass": 0.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
+  {"defName": "WoodenHand", "parent": "ItemBase", "label": "wooden hand", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/WoodenHand/SM_WoodenHand.SM_WoodenHand", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.5, 0.35, 0.2]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 30, "mass": 0.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
+  {"defName": "ProstheticArm", "researchPrerequisite": "Prosthetics", "parent": "ItemBase", "label": "prosthetic arm", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ProstheticArm/SM_ProstheticArm.SM_ProstheticArm", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.55, 0.57, 0.6]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 250, "mass": 1.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
+  {"defName": "ProstheticLeg", "researchPrerequisite": "Prosthetics", "parent": "ItemBase", "label": "prosthetic leg", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ProstheticLeg/SM_ProstheticLeg.SM_ProstheticLeg", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.55, 0.57, 0.6]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 250, "mass": 2.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
   {"defName": "BionicArm", "researchPrerequisite": "BionicReplacements", "parent": "ItemBase", "label": "bionic arm", "stackLimit": 1, "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/BionicArm/SM_BionicArm.SM_BionicArm","pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.7, 0.75, 0.8]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 1000, "mass": 1.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
   {"defName": "BionicLeg", "researchPrerequisite": "BionicReplacements", "parent": "ItemBase", "label": "bionic leg", "stackLimit": 1, "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/BionicLeg/SM_BionicLeg.SM_BionicLeg","pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.7, 0.75, 0.8]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 1000, "mass": 2.5, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
-  {"defName": "BionicEye", "researchPrerequisite": "BionicReplacements", "parent": "ItemBase", "label": "bionic eye", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.7, 0.75, 0.8]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 1000, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
-  {"defName": "BionicEar", "researchPrerequisite": "BionicReplacements", "parent": "ItemBase", "label": "bionic ear", "stackLimit": 1, "visual": {"pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.7, 0.75, 0.8]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 800, "mass": 0.2, "flammability": 0.5}, "unverified": ["stats.marketValue"]}
+  {"defName": "BionicEye", "researchPrerequisite": "BionicReplacements", "parent": "ItemBase", "label": "bionic eye", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/BionicEye/SM_BionicEye.SM_BionicEye", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.7, 0.75, 0.8]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 1000, "mass": 0.3, "flammability": 0.5}, "unverified": ["stats.marketValue"]},
+  {"defName": "BionicEar", "researchPrerequisite": "BionicReplacements", "parent": "ItemBase", "label": "bionic ear", "stackLimit": 1, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/BionicEar/SM_BionicEar.SM_BionicEar", "pieces": 3, "layer": 0.08, "parts": [{"shape": "box", "size": [0.3, 0.1, 0.1], "color": [0.7, 0.75, 0.8]}]}, "thingCategories": ["BodyPartsArtificial"], "stats": {"maxHitPoints": 80, "marketValue": 800, "mass": 0.2, "flammability": 0.5}, "unverified": ["stats.marketValue"]}
 ]

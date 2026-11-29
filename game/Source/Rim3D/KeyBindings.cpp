@@ -30,29 +30,29 @@ namespace
 			{ERim3DAction::MoveBack, TEXT("MoveBack"), TEXT("Move back"), TEXT("Moving"), EKeys::S},
 			{ERim3DAction::MoveLeft, TEXT("MoveLeft"), TEXT("Move left"), TEXT("Moving"), EKeys::A},
 			{ERim3DAction::MoveRight, TEXT("MoveRight"), TEXT("Move right"), TEXT("Moving"), EKeys::D},
-			{ERim3DAction::WalkSlow, TEXT("WalkSlow"), TEXT("Walk slowly (hold)"), TEXT("Moving"), EKeys::LeftControl},
+			{ERim3DAction::WalkSlow, TEXT("WalkSlow"), TEXT("Walk slowly (hold)"), TEXT("Moving"), EKeys::LeftAlt},
 			{ERim3DAction::Sprint, TEXT("Sprint"), TEXT("Sprint (on / off)"), TEXT("Moving"), EKeys::LeftShift},
 			{ERim3DAction::Jump, TEXT("Jump"), TEXT("Jump"), TEXT("Moving"), EKeys::SpaceBar},
-			{ERim3DAction::RollDash, TEXT("RollDash"), TEXT("Roll (third person) / dash (first person)"), TEXT("Moving"), EKeys::T},
+			{ERim3DAction::RollDash, TEXT("RollDash"), TEXT("Roll / dash"), TEXT("Moving"), EKeys::MiddleMouseButton},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
 			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
 			{ERim3DAction::SwitchWeapon, TEXT("SwitchWeapon"), TEXT("Switch weapon"), TEXT("Fighting"), EKeys::Q},
 			{ERim3DAction::Reload, TEXT("Reload"), TEXT("Reload"), TEXT("Fighting"), EKeys::R},
-			{ERim3DAction::Crouch, TEXT("Crouch"), TEXT("Crouch (on / off)"), TEXT("Fighting"), EKeys::C},
+			{ERim3DAction::Crouch, TEXT("Crouch"), TEXT("Crouch (on / off); slide while sprinting"), TEXT("Fighting"), EKeys::C},
+			{ERim3DAction::TakeCover, TEXT("TakeCover"), TEXT("Take cover / leave cover (right mouse leans out to aim)"), TEXT("Fighting"), EKeys::LeftControl},
 			{ERim3DAction::Prone, TEXT("Prone"), TEXT("Lie prone (on / off)"), TEXT("Fighting"), EKeys::Z},
 			{ERim3DAction::Patch, TEXT("Patch"), TEXT("Patch a bleeding wound"), TEXT("Fighting"), EKeys::H},
 			{ERim3DAction::Grenade, TEXT("Grenade"), TEXT("Throw a grenade (hold to aim; at the locked-on enemy in third person)"), TEXT("Fighting"), EKeys::G},
 			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade"), TEXT("Fighting"), EKeys::R},
-			{ERim3DAction::Attack, TEXT("Attack"), TEXT("Shoot / swing"), TEXT("Fighting"), EKeys::LeftMouseButton},
+			{ERim3DAction::Attack, TEXT("Attack"), TEXT("Shoot / swing (hold for a heavy swing)"), TEXT("Fighting"), EKeys::LeftMouseButton},
 			{ERim3DAction::AimBlock, TEXT("AimBlock"), TEXT("Aim / block (hold)"), TEXT("Fighting"), EKeys::RightMouseButton},
 			{ERim3DAction::FocusNextTarget, TEXT("FocusNextTarget"), TEXT("Focus the next enemy"), TEXT("Fighting"), EKeys::Tab},
-			{ERim3DAction::EndFocus, TEXT("EndFocus"), TEXT("Lock on / let go"), TEXT("Fighting"), EKeys::MiddleMouseButton},
+			{ERim3DAction::EndFocus, TEXT("EndFocus"), TEXT("Lock on / let go"), TEXT("Fighting"), EKeys::T},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},
 			{ERim3DAction::BuildMode, TEXT("BuildMode"), TEXT("Build"), TEXT("Other"), EKeys::B},
-			{ERim3DAction::ToggleView, TEXT("ToggleView"), TEXT("First / third person"), TEXT("View"), EKeys::V},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
 			{ERim3DAction::TakeOver, TEXT("TakeOver"), TEXT("Take over the colonist you look at"), TEXT("View"), EKeys::Y},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
@@ -94,6 +94,18 @@ namespace
 						Current.Add(Row.Action, Key);
 					}
 				}
+			}
+			// sneed 2026-11-28: the mouse wheel click rolls and T locks on (they were the other way round). A Reset all
+			// saved the old pair; that pair goes back to the new defaults, any other choice is kept.
+			const FKey* OldRoll = Current.Find(ERim3DAction::RollDash);
+			const FKey* OldFocus = Current.Find(ERim3DAction::EndFocus);
+			if (OldRoll && OldFocus && *OldRoll == EKeys::T && *OldFocus == EKeys::MiddleMouseButton)
+			{
+				Current.Remove(ERim3DAction::RollDash);
+				Current.Remove(ERim3DAction::EndFocus);
+				GConfig->RemoveKey(KeyBindSection, TEXT("RollDash"), GGameUserSettingsIni);
+				GConfig->RemoveKey(KeyBindSection, TEXT("EndFocus"), GGameUserSettingsIni);
+				GConfig->Flush(false, GGameUserSettingsIni);
 			}
 		}
 		return Current;
@@ -181,6 +193,17 @@ namespace
 	}
 }
 
+namespace
+{
+	// The build screen over the walking view (UProtagonistSubsystem::OpenBuildUi): the body's keys are off, B still closes it.
+	bool bKeyBindGameBlocked = false;
+
+	bool KeyBindIsBlocked(ERim3DAction Action)
+	{
+		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode;
+	}
+}
+
 namespace Rim3DKeys
 {
 	FKey GetDefault(ERim3DAction Action)
@@ -234,17 +257,27 @@ namespace Rim3DKeys
 
 	bool IsDown(const APlayerController* PC, ERim3DAction Action)
 	{
-		return PC && !GKeyBindCapture.IsValid() && PC->IsInputKeyDown(Get(Action));
+		return PC && !GKeyBindCapture.IsValid() && !KeyBindIsBlocked(Action) && PC->IsInputKeyDown(Get(Action));
 	}
 
 	bool WasPressed(const APlayerController* PC, ERim3DAction Action)
 	{
-		return PC && !KeyBindQuiet() && PC->WasInputKeyJustPressed(Get(Action));
+		return PC && !KeyBindQuiet() && !KeyBindIsBlocked(Action) && PC->WasInputKeyJustPressed(Get(Action));
 	}
 
 	bool WasReleased(const APlayerController* PC, ERim3DAction Action)
 	{
 		return PC && PC->WasInputKeyJustReleased(Get(Action));
+	}
+
+	void SetGameKeysBlocked(bool bBlocked)
+	{
+		bKeyBindGameBlocked = bBlocked;
+	}
+
+	bool AreGameKeysBlocked()
+	{
+		return bKeyBindGameBlocked;
 	}
 
 	bool IsLockOnFocusEnabled()
@@ -266,6 +299,25 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsAutoFocusAttackerEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("AutoFocusAttacker"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetAutoFocusAttackerEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("AutoFocusAttacker"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsCapturing()
 	{
 		return GKeyBindCapture.IsValid();
@@ -281,6 +333,11 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Lock-on focus (face and aim at the enemy you focus)", &bLockOn))
 		{
 			SetLockOnFocusEnabled(bLockOn);
+		}
+		bool bAutoFocus = IsAutoFocusAttackerEnabled();
+		if (ImGui::Checkbox("Auto focus: lock on to a melee enemy who locks on to you nearby (melee in hand), or swings at you", &bAutoFocus))
+		{
+			SetAutoFocusAttackerEnabled(bAutoFocus);
 		}
 		ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Click a key, then press the new one. Esc cancels.");
 		FString LastGroup;

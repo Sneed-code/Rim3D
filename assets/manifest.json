@@ -91,8 +91,8 @@
       "reinstall": "python tools/terrain_textures.py, then \"C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\" C:\\Dev\\Rim3D\\game\\Rim3D.uproject -run=TerrainMaterials -unattended -nosplash -AllowCommandletRendering"
     },
     {
-      "name": "Stuff textures (ambientCG)",
-      "source": "https://ambientcg.com, surfaces listed in assets/stuff_textures.json (WoodSiding008, Bricks089, Bricks083, Bricks100, Bricks066, Marble012, MetalPlates013, MetalPlates004), 2k JPG colour, DirectX normal and roughness maps downloaded by tools/stuff_textures.py",
+      "name": "Stuff textures (ambientCG, Poly Haven)",
+      "source": "https://ambientcg.com and https://polyhaven.com, surfaces listed in assets/stuff_textures.json (wood: Poly Haven wood_planks; Bricks089, Bricks083, Bricks100, Bricks066, Marble012, MetalPlates013, MetalPlates004), 2k JPG colour, DirectX normal and roughness maps downloaded by tools/stuff_textures.py",
       "licence": "CC0 (public domain)",
       "version": "as downloaded 2026-10-29",
       "installedTo": "files in game/Content/ThirdParty/StuffTextures/ and the made textures and materials (M_Surface, MI_Surface_<surface>) in game/Content/Rim3D/Generated/Surfaces/ (neither in Git)",
@@ -134,6 +134,15 @@
       "installedTo": "assets/raw/sketchfab/ on the PC (not in Git); the AnimalArt commandlet imports the ones in assets/animal_art.json `imports` (chimpanzee, sphynx cat, hyena, Akhal-Teke horse) into game/Content/Rim3D/Generated/Animals/ (not in Git). The \"Ultimate Animal Pack\" there is a preview of WildMesh 3D's paid pack (only the wolf is animated): not used.",
       "usedFor": "tropical animals, birds and insects (Z2 to Z7)",
       "reinstall": "download each model again from its Sketchfab page (free account, Download button, glTF)"
+    },
+    {
+      "name": "Sketchfab animals, batch 2 (WildMesh 3D and others)",
+      "source": "sketchfab.com, downloaded 2026-11-22 through sneed's Chrome as Sketchfab's converted glb (Rim3D_<Name>.glb); authors and licences in the `credit` of each assets/animal_art.json import",
+      "licence": "CC BY (WildMesh bear, elk and doe; Camel by E.A.Cornell; turkey by DreamingInAlternateRealities; capybara by Ear.Rodriguez; rhino beetle by aaadragon), CC BY-NC (WildMesh demo goat, bighorn, goose, guineafowl, fox, buffalo; private game only); credit in the game's credits",
+      "version": "2026-11-22",
+      "installedTo": "assets/raw/sketchfab/rim3d-animals-2/ on the PC (not in Git); the AnimalArt commandlet imports them into game/Content/Rim3D/Generated/Animals/ (not in Git)",
+      "usedFor": "the 18 animals and 3 giant insects that were drawn as the husky stand-in",
+      "reinstall": "Sketchfab model pages: WildMesh_3D (Realistic Animated Bear, Elk, Doe; MOUNTAINGOAT, BIGHORN, GOOSE, GUINEAFOWL, FOX, BUFFALO demos), E.A.Cornell Camel, Ear.Rodriguez capybara, DreamingInAlternateRealities Turkey (Rigged), aaadragon A Rhino beetle; Download, glTF binary (.glb), saved as Rim3D_<Name>.glb"
     },
     {
       "name": "Electric Dreams Environment, tropical part (Megascans plants, surfaces, decals)",
@@ -199,6 +208,15 @@
       "reinstall": "blender -b --python tools/shield_models.py -- game/Content/ThirdParty/Shields, then UnrealEditor-Cmd game/Rim3D.uproject -run=ShieldArt -unattended -nosplash -AllowCommandletRendering"
     },
     {
+      "name": "Round Shield 2 (Lucian Pavel, OpenGameArt)",
+      "source": "https://opengameart.org/content/round-shield-2, Round Shield 2.zip (FBX, 580 triangles, two 2048 texture sets: colour, normal, AO, Unity-style metallic/smoothness), downloaded 2026-11-28 by tools/shield_download.py",
+      "licence": "CC0 (no attribution needed)",
+      "version": "as downloaded 2026-11-28; texture set 1 (the pale steel face with the steel cross bands)",
+      "installedTo": "assets/raw/opengameart/round-shield-2/ (not in Git); tools/shield_real.py (Blender) writes game/Content/ThirdParty/Shields/SM_Shield_Steel_Medium.glb over the Codex one (68 cm across, face to +x), the ShieldArt commandlet imports it",
+      "usedFor": "the steel medium shield (Apparel_ShieldMedium in Steel, the sword-and-shield duel's shield; sneed 2026-11-28: 'use an actual shield model')",
+      "reinstall": "tools/update.py runs the shield-download, shield-real and shield-art steps (assets/shield_real.json)"
+    },
+    {
       "name": "Codex models (ours): launchers, molotov, turrets, mortar, machines, component",
       "source": "tools/codex_assets/ briefs run by the Codex CLI (GPT 6.2 Sol, sneed's ChatGPT plan, 2026-11-19); tools/codex_prep.py makes the game files",
       "licence": "ours",
@@ -215,6 +233,24 @@
       "installedTo": "Documents/makehuman/v1py3/data/clothes on sneed's PC (not in Git); fitted and exported by tools/makehuman/mh_garments.py to game/Saved/MakeHuman/<Base>/Garments",
       "usedFor": "docs/design/clothes-draw.md 'MakeHuman bodies': clothes on the MakeHuman people (visual.cuts)",
       "reinstall": "download the packs listed in assets/makehuman_garments.json into the MakeHuman data folder, python tools/makehuman/mh_garments.py, then UnrealEditor-Cmd game/Rim3D.uproject -run=MakeHumanArt -Garments -unattended -nosplash"
+    },
+    {
+      "name": "Animated Wind Turbine (Glowbox3D)",
+      "source": "Fab (free), https://www.fab.com/listings/3f826cd9-1caf-4a6a-9e8c-42118c1297cf, GLB (converted file) and FBX zip, downloaded 2026-11-22 through sneed's Chrome",
+      "licence": "CC BY 4.0 (credit Glowbox3D in the game's credits); the author asks it not be used to train generative AI",
+      "version": "as downloaded 2026-11-22",
+      "installedTo": "assets/raw/fab/wind-turbine/ (not in Git); tools/fab_prep.py makes assets/raw/power/WindTurbine/, the GunArt commandlet (-List=assets/power_art.json) /Game/Rim3D/Generated/Buildings/WindTurbine and WindTurbineRotor",
+      "usedFor": "the wind turbine and its turning blades (docs/design/building-draw.md 'Downloaded models with a moving part')",
+      "reinstall": "download animated_wind_turbine.glb from the Fab page above (Download > Converted Files) into assets/raw/fab/wind-turbine/; tools/update.py runs the power-models and power-art steps"
+    },
+    {
+      "name": "Solar Panel Array Rack (FunkFX)",
+      "source": "Fab (free Personal licence), https://www.fab.com/listings/cf826d6d-b148-403f-bee1-d6b9b6a8344f, solar_array_rack.blend, downloaded 2026-11-22 through sneed's Chrome",
+      "licence": "Fab Standard License, Personal tier (free; this private single-player game; a commercial release would need the Professional tier)",
+      "version": "as downloaded 2026-11-22",
+      "installedTo": "assets/raw/fab/solar-rack/ (not in Git); tools/fab_prep.py makes assets/raw/power/SolarGenerator/, the GunArt commandlet /Game/Rim3D/Generated/Buildings/SolarGenerator",
+      "usedFor": "the solar generator (two racks side by side on its 4 x 4 footprint)",
+      "reinstall": "download solar_array_rack.blend from the Fab page above (pick the Personal licence, Download) into assets/raw/fab/solar-rack/; tools/update.py runs the power-models and power-art steps"
     }
   ]
 }

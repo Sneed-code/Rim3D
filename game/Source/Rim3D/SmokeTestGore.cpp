@@ -6,6 +6,7 @@
 #include "SmokeTest.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
@@ -13,10 +14,14 @@
 
 #include "BlastFxSubsystem.h"
 #include "CreatorPeople.h"
+#include "FightSubsystem.h"
+#include "GoreGibActor.h"
+#include "GoreOrgans.h"
 #include "BloodSubsystem.h"
 #include "PawnActor.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
+#include "SeveredPieceActor.h"
 #include "SimSubsystem.h"
 #include "SkinBlood.h"
 
@@ -51,6 +56,14 @@ namespace
 		FVector CorpseBefore = FVector::ZeroVector;
 		double CorpseMoved = 0.0;
 		uint16 SeveredBefore = 0;
+		int32 HitPushesAtStart = 0;
+		FVector HitPelvisBefore = FVector::ZeroVector;
+		double HitPelvisMoved = 0.0;
+		int32 CorpseBlows = 0;
+		int32 GibBlasts = 0;
+		int32 TrunksAtStart = 0;
+		bool bGibbedSeen = false;
+		int32 MostGibsInAir = 0;
 	};
 
 	void GoreSmokeRealBodies(bool bOn)
@@ -97,6 +110,35 @@ void USmokeTestSubsystem::BuildGorePhases()
 			const FVector Eye = Target + Forward * Back + Actor->GetActorRightVector() * (Back * 0.25) + FVector(0.0, 0.0, 10.0);
 			ViewFrom(Eye, (Target - Eye).Rotation());
 		}
+	};
+	// Where the trunk burst: the middle of the gibs once there are some, else the corpse's pelvis (a blast may have
+	// thrown the ragdoll metres from its actor). The camera looks down at it from `Back` cm away, `Up` cm up.
+	const auto AtGibs = [=, this](float Up, float Back)
+	{
+		FVector Sum = FVector::ZeroVector;
+		int32 N = 0;
+		for (TActorIterator<AGoreGibActor> It(GetWorld()); It; ++It)
+		{
+			Sum += It->GetActorLocation();
+			++N;
+		}
+		FVector Target;
+		const ASimPawnActor* Actor = ActorOf();
+		if (N > 0)
+		{
+			Target = Sum / N;
+		}
+		else if (!Actor || !Actor->GetRagdollPelvis(Target))
+		{
+			if (!Actor)
+			{
+				return;
+			}
+			Target = Actor->GetActorLocation();
+		}
+		const FVector Side = Actor ? Actor->GetActorForwardVector() : FVector::ForwardVector;
+		const FVector Eye = Target + Side * Back + FVector(0.0, 0.0, Up);
+		ViewFrom(Eye, (Target - Eye).Rotation());
 	};
 	// A hit drawn at the body (blood only): from in front at `Height` (share of the body's height), along `Way` in the
 	// actor's frame (X forward).
@@ -398,12 +440,14 @@ void USmokeTestSubsystem::BuildGorePhases()
 		};
 		Phase.WarmupSeconds = 0.0f;
 		Phase.MeasureSeconds = 1.5f;
-		Phase.OnFrame = [=]()
+		Phase.OnFrame = [=, this]()
 		{
 			Front(160.0f, 200.0f);
 			if (const ASimPawnActor* Actor = ActorOf(); Actor && Actor->GetAnim())
 			{
-				State->MaxWobble = FMath::Max(State->MaxWobble, Actor->GetAnim()->GetStats().WobbleDegrees);
+				const float Wobble = Actor->GetAnim()->GetStats().WobbleDegrees;
+				State->MaxWobble = FMath::Max(State->MaxWobble, Wobble);
+				UE_LOG(LogTemp, Display, TEXT("GORETRACE head t=%.3f dt=%.4f wobble=%.2f"), PhaseTime, GetWorld()->GetDeltaSeconds(), Wobble);
 			}
 		};
 		Phase.Verify = [=, this]()
@@ -453,17 +497,21 @@ void USmokeTestSubsystem::BuildGorePhases()
 		Phase.Setup = [=, this]()
 		{
 			State->SleepsAtStart = ActorOf() ? ActorOf()->GetRagdollSleeps() : 0;
-			State->bKilled = Damage("Blunt", 62.0f, "head");  // dead with its limbs on, so the blast has something to tear
+			// Dead with its limbs on, so the blast has something to tear; 14 past the head's 0 takes the head off (a quarter of
+			// 50), for the headoff phase.
+			State->bKilled = Damage("Blunt", 64.0f, "head");
 		};
 		Phase.WarmupSeconds = 0.0f;
 		Phase.MeasureSeconds = 7.0f;
 		Phase.ScreenshotAt = 6.0f;
-		Phase.OnFrame = [=]()
+		Phase.OnFrame = [=, this]()
 		{
 			Front(30.0f, 260.0f);
 			if (const ASimPawnActor* Actor = ActorOf())
 			{
 				State->bRagdoll |= Actor->IsRagdoll();
+				UE_LOG(LogTemp, Display, TEXT("GORETRACE corpse t=%.2f ragdoll=%d fastest=%.1f asleep=%d sleeps=%d"), PhaseTime, Actor->IsRagdoll() ? 1 : 0,
+					Actor->GetRagdollFastest(), Actor->IsRagdollAsleep() ? 1 : 0, Actor->GetRagdollSleeps());
 			}
 		};
 		Phase.Verify = [=, this]()
@@ -472,6 +520,8 @@ void USmokeTestSubsystem::BuildGorePhases()
 			const int32 Sleeps = Actor ? Actor->GetRagdollSleeps() - State->SleepsAtStart : 0;
 			PhaseNumbers.Add(TEXT("ragdoll"), State->bRagdoll ? 1 : 0);
 			PhaseNumbers.Add(TEXT("sleeps"), Sleeps);
+			PhaseNumbers.Add(TEXT("asleepAtEnd"), Actor && Actor->IsRagdollAsleep() ? 1 : 0);
+			PhaseNumbers.Add(TEXT("fastestAtEndCmS"), Actor ? Actor->GetRagdollFastest() : -1.0f);
 			if (!State->bKilled || !State->bRagdoll)
 			{
 				Fail(TEXT("corpse: the colonist was not killed into a ragdoll"));
@@ -479,6 +529,127 @@ void USmokeTestSubsystem::BuildGorePhases()
 			else if (Sleeps < 1)
 			{
 				Fail(TEXT("corpse: the ragdoll never settled and slept (it keeps twitching)"));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	{
+		// The head the corpse phase's blow took off (sneed, 2026-11-23: a severed head stayed tied to the neck stump by a
+		// long stretched pink and white tube): a clean piece of its own, about a head long, seen close.
+		FPhase Phase;
+		Phase.Name = TEXT("headoff");
+		Phase.Setup = []() {};
+		Phase.WarmupSeconds = 0.0f;
+		Phase.MeasureSeconds = 1.0f;
+		Phase.ScreenshotAt = 0.5f;
+		Phase.OnFrame = [=, this]()
+		{
+			for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
+			{
+				if (It->GetBit() == colony::kSeveredHead)
+				{
+					// The piece's bounds, not its actor: the head simulates and rolls away from where the actor was made.
+					const FBox Bounds = It->GetComponentsBoundingBox(true);
+					const FVector At = Bounds.IsValid ? Bounds.GetCenter() : It->GetActorLocation();
+					const FVector Eye = At + FVector(0.55, 0.45, 0.70).GetSafeNormal() * 120.0;
+					ViewFrom(Eye, (At - Eye).Rotation());
+					break;
+				}
+			}
+		};
+		Phase.Verify = [=, this]()
+		{
+			const ASeveredPieceActor* HeadPiece = nullptr;
+			for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
+			{
+				if (It->GetBit() == colony::kSeveredHead)
+				{
+					HeadPiece = *It;
+				}
+			}
+			const colony::ThingView* Now = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Pawn) : nullptr;
+			const bool bOff = Now && (Now->severed & colony::kSeveredHead) != 0;
+			const ASimPawnActor* Actor = ActorOf();
+			const float Tall = Actor ? FMath::Max(Actor->GetBodyScale(), 1.0f) : 1.0f;
+			PhaseNumbers.Add(TEXT("headOff"), bOff ? 1 : 0);
+			if (!bOff || !HeadPiece)
+			{
+				Fail(FString::Printf(TEXT("headoff: head off in the sim %d, head piece drawn %d (both expected)"), bOff ? 1 : 0, HeadPiece ? 1 : 0));
+				return;
+			}
+			int32 PieceVertices = 0;
+			const float PieceCm = HeadPiece->MeasureSkinLengthCm(PieceVertices);
+			PhaseNumbers.Add(TEXT("headPieceCm"), PieceCm);
+			PhaseNumbers.Add(TEXT("headPieceVertices"), PieceVertices);
+			PhaseNumbers.Add(TEXT("headPieceMeshes"), HeadPiece->GetMeshCount());
+			if (PieceCm < 0.0f)
+			{
+				Notes.Add(TEXT("headoff: the head piece's skin could not be read (no CPU copy of the vertices); look at the picture"));
+			}
+			else if (PieceCm > 58.0f * Tall)
+			{
+				Fail(FString::Printf(TEXT("headoff: the severed head's skin is drawn out %.0f cm long (58 at most: head and neck): skin still tied to the body"), PieceCm));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	{
+		// The settled corpse struck four times (sneed 2026-11-22: "corpses need to wriggle, have ragdoll physics when
+		// hit, not just still"): each blow wakes the ragdoll and jolts the bone it hit.
+		FPhase Phase;
+		Phase.Name = TEXT("corpsehit");
+		Phase.Setup = [=]()
+		{
+			const ASimPawnActor* Actor = ActorOf();
+			State->HitPushesAtStart = Actor ? Actor->GetRagdollHitPushes() : 0;
+			State->HitPelvisBefore = FVector::ZeroVector;
+			if (Actor)
+			{
+				Actor->GetRagdollPelvis(State->HitPelvisBefore);
+			}
+			State->HitPelvisMoved = 0.0;
+			State->CorpseBlows = 0;
+		};
+		Phase.WarmupSeconds = 0.0f;
+		Phase.MeasureSeconds = 2.5f;
+		Phase.ScreenshotAt = 0.4f;
+		Phase.OnFrame = [=, this]()
+		{
+			Front(30.0f, 260.0f);
+			ASimPawnActor* Actor = ActorOf();
+			UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+			if (!Actor || !Fight)
+			{
+				return;
+			}
+			FVector Pelvis;
+			if (Actor->GetRagdollPelvis(Pelvis))
+			{
+				State->HitPelvisMoved = FMath::Max(State->HitPelvisMoved, FVector::Dist(Pelvis, State->HitPelvisBefore));
+				while (State->CorpseBlows < 4 && PhaseTime >= 0.4f * State->CorpseBlows)
+				{
+					// A sword blow from the side, at the pelvis, then the chest.
+					const FVector At = Pelvis + FVector(0.0, 0.0, State->CorpseBlows % 2 == 0 ? 5.0 : 25.0);
+					Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Pawn, colony::kNoEntity, State->Pawn, At, FVector(0.0, 1.0, -0.2), -1, 12.0f);
+					++State->CorpseBlows;
+				}
+			}
+		};
+		Phase.Verify = [=, this]()
+		{
+			const ASimPawnActor* Actor = ActorOf();
+			const int32 Pushes = Actor ? Actor->GetRagdollHitPushes() - State->HitPushesAtStart : 0;
+			PhaseNumbers.Add(TEXT("corpseJolts"), Pushes);
+			PhaseNumbers.Add(TEXT("pelvisMovedCm"), State->HitPelvisMoved);
+			if (Pushes < 3)
+			{
+				Fail(FString::Printf(TEXT("corpsehit: %d of %d blows jolted the corpse's ragdoll"), Pushes, State->CorpseBlows));
+			}
+			else if (State->HitPelvisMoved < 2.0)
+			{
+				Fail(FString::Printf(TEXT("corpsehit: the corpse barely moved under the blows (%.1f cm)"), State->HitPelvisMoved));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));
@@ -545,8 +716,120 @@ void USmokeTestSubsystem::BuildGorePhases()
 			{
 				Fail(FString::Printf(TEXT("blast: the corpse flew %.0f cm (cartoonish; 6 m at most)"), State->CorpseMoved));
 			}
-			GoreSmokeRealBodies(false);
 		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	{
+		// Rockets on what is left (sneed 2026-11-22: "keep overkill damage until it gibs ... until none"): the rest of the
+		// limbs and the head come off, then the bare trunk bursts into chunks of meat, ribs and bone with sprays of blood,
+		// and the body is gone.
+		FPhase Phase;
+		Phase.Name = TEXT("gibs");
+		Phase.Setup = [=, this]()
+		{
+			const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+			State->TrunksAtStart = Fight ? Fight->GetTrunksBurst() : 0;
+			State->GibBlasts = 0;
+		};
+		Phase.WarmupSeconds = 0.0f;
+		Phase.MeasureSeconds = 4.0f;
+		Phase.ScreenshotAt = 0.35f;  // the chunks in the air
+		Phase.OnFrame = [=, this]()
+		{
+			AtGibs(170.0f, 450.0f);
+			USimSubsystem* B = Bridge();
+			const colony::ThingView* Now = B ? B->GetCurrentSnapshot().find(State->Pawn) : nullptr;
+			const bool bGone = Now && (Now->severed & colony::kSeveredTrunk) != 0;
+			// A blast at the corpse every 0.6 s until the trunk has burst (4 at most).
+			if (B && Now && !bGone && State->GibBlasts < 4 && PhaseTime >= 0.6f * State->GibBlasts)
+			{
+				colony::ExplodeCommand Blast;
+				Blast.x = Now->x + 0.3f;
+				Blast.y = Now->y;
+				Blast.radius = 1.6f;
+				Blast.damage = 120.0f;
+				B->Submit(Blast);
+				++State->GibBlasts;
+			}
+			State->bGibbedSeen |= bGone;
+			int32 InAir = 0;
+			for (TActorIterator<AGoreGibActor> It(GetWorld()); It; ++It)
+			{
+				InAir += It->HasLanded() ? 0 : 1;
+			}
+			State->MostGibsInAir = FMath::Max(State->MostGibsInAir, InAir);
+		};
+		Phase.Verify = [=, this]()
+		{
+			const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+			const ASimPawnActor* Actor = ActorOf();
+			const int32 Burst = Fight ? Fight->GetTrunksBurst() - State->TrunksAtStart : 0;
+			const int32 Live = AGoreGibActor::CountLive(GetWorld());
+			int32 Resting = 0;
+			FVector Mid = FVector::ZeroVector;
+			for (TActorIterator<AGoreGibActor> It(GetWorld()); It; ++It)
+			{
+				Resting += It->IsAtRest() ? 1 : 0;
+				Mid += It->GetActorLocation();
+			}
+			Mid /= FMath::Max(Live, 1);
+			double Spread = 0.0;
+			for (TActorIterator<AGoreGibActor> It(GetWorld()); It; ++It)
+			{
+				Spread += FVector::Dist2D(It->GetActorLocation(), Mid) / FMath::Max(Live, 1);
+			}
+			PhaseNumbers.Add(TEXT("gibsSpreadCm"), Spread);
+			PhaseNumbers.Add(TEXT("gibBlasts"), State->GibBlasts);
+			PhaseNumbers.Add(TEXT("trunksBurst"), Burst);
+			PhaseNumbers.Add(TEXT("gibsLying"), Live);
+			PhaseNumbers.Add(TEXT("gibsAtRest"), Resting);
+			PhaseNumbers.Add(TEXT("gibsMostInAir"), State->MostGibsInAir);
+			PhaseNumbers.Add(TEXT("bodyHidden"), Actor && Actor->IsGibbed() ? 1 : 0);
+			TArray<AGoreRopeActor*> Ropes;
+			AGoreRopeActor::GetLive(GetWorld(), Ropes);
+			int32 RopesDown = 0;
+			for (const AGoreRopeActor* Rope : Ropes)
+			{
+				RopesDown += Rope->IsAtRest() ? 1 : 0;
+			}
+			PhaseNumbers.Add(TEXT("gutRopes"), Ropes.Num());
+			PhaseNumbers.Add(TEXT("gutRopesAtRest"), RopesDown);
+			if (State->bGibbedSeen && Ropes.Num() == 0)
+			{
+				Fail(TEXT("gibs: the burst trunk spilled no intestines"));
+			}
+			if (!State->bGibbedSeen || Burst < 1)
+			{
+				Fail(FString::Printf(TEXT("gibs: %d blasts on the corpse and its trunk never burst (sim %d, drawn %d)"), State->GibBlasts,
+					State->bGibbedSeen ? 1 : 0, Burst));
+			}
+			else if (Live < 10)
+			{
+				Fail(FString::Printf(TEXT("gibs: only %d chunks lie about after the burst (10 at least)"), Live));
+			}
+			else if (!Actor || !Actor->IsGibbed() || !Actor->IsHidden())
+			{
+				Fail(TEXT("gibs: the body still shows after its trunk burst"));
+			}
+			else if (Resting < Live / 2)
+			{
+				Fail(FString::Printf(TEXT("gibs: %d of %d chunks came to rest on the ground in 4 s"), Resting, Live));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	{
+		// Close on the chunks lying where they came down, with the blood round them.
+		FPhase Phase;
+		Phase.Name = TEXT("gibsclose");
+		Phase.Setup = []() {};
+		Phase.WarmupSeconds = 0.5f;
+		Phase.MeasureSeconds = 1.0f;
+		Phase.ScreenshotAt = 0.3f;
+		Phase.OnFrame = [=]() { AtGibs(150.0f, 190.0f); };
+		Phase.Verify = [=, this]() { GoreSmokeRealBodies(false); };
 		Phases.Add(MoveTemp(Phase));
 	}
 }

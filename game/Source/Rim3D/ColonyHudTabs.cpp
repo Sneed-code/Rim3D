@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "HudLayout.h"
 
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
@@ -111,10 +112,13 @@ namespace
 
 void UColonyHudSubsystem::PlaceTabWindow(float Scale, float Width, float MaxHeightShare) const
 {
+	// sneed 2026-11-24: from the screen's left edge, its bottom on the bar, no gap (HudLayout); wider by however much the text
+	// has grown since these widths were set (the font scale was 1.2 then), so the bigger text still fits.
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const float W = FMath::Min(Width, Viewport->Size.x - 24.0f * Scale);
-	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, ColonyHud::AboveBar(Viewport, Scale)), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
-	ImGui::SetNextWindowSizeConstraints(ImVec2(W, 0.0f), ImVec2(W, Viewport->Size.y * MaxHeightShare));
+	const float Grow = FMath::Max(1.0f, ImGui::GetStyle().FontScaleMain / (1.2f * Scale));
+	const float W = FMath::Min(Width * Grow, Viewport->Size.x);
+	HudLayout::PlaceTab(Viewport, Scale);
+	ImGui::SetNextWindowSizeConstraints(ImVec2(W, 0.0f), ImVec2(W, (HudLayout::TabBottom(Viewport, Scale) - Viewport->Pos.y) * FMath::Min(1.0f, MaxHeightShare * 1.15f)));
 }
 
 // ---- Assign ------------------------------------------------------------------------------------
@@ -124,6 +128,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
 	PlaceTabWindow(Scale, 1100.0f * Scale);
+	ColonyHud::HoldWidth("##HudAssign", Scale);
 	if (ImGui::Begin("##HudAssign", nullptr, ColonyHud::BoxFlags()))
 	{
 		++Stats.TabWindowFrames;
@@ -275,6 +280,7 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
 	PlaceTabWindow(Scale, (bWild ? 820.0f : 1420.0f) * Scale);
+	ColonyHud::HoldWidth(bWild ? "##HudWildlife" : "##HudAnimals", Scale);
 	if (ImGui::Begin(bWild ? "##HudWildlife" : "##HudAnimals", nullptr, ColonyHud::BoxFlags()))
 	{
 		++Stats.TabWindowFrames;
@@ -532,6 +538,7 @@ void UColonyHudSubsystem::DrawMechsTab(USimSubsystem& Bridge, float Scale)
 {
 	const colony::Sim& Sim = *Bridge.GetSim();
 	PlaceTabWindow(Scale, 620.0f * Scale);
+	ColonyHud::HoldWidth("##HudMechs", Scale);
 	if (ImGui::Begin("##HudMechs", nullptr, ColonyHud::BoxFlags()))
 	{
 		++Stats.TabWindowFrames;
@@ -579,6 +586,7 @@ void UColonyHudSubsystem::DrawResearchTab(USimSubsystem& Bridge, float Scale)
 	const std::vector<colony::ResearchView>& Projects = Bridge.GetCurrentSnapshot().research;
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	PlaceTabWindow(Scale, Viewport->Size.x - 40.0f * Scale, 0.78f);
+	ColonyHud::HoldWidth("##HudResearch", Scale);
 	if (!ImGui::Begin("##HudResearch", nullptr, ColonyHud::BoxFlags()))
 	{
 		ImGui::End();
@@ -798,6 +806,7 @@ void UColonyHudSubsystem::DrawInventoryTab(USimSubsystem& Bridge, float Scale)
 {
 	const colony::Sim& Sim = *Bridge.GetSim();
 	PlaceTabWindow(Scale, 720.0f * Scale);
+	ColonyHud::HoldWidth("##HudInventory", Scale);
 	if (!ImGui::Begin("##HudInventory", nullptr, ColonyHud::BoxFlags()))
 	{
 		ImGui::End();

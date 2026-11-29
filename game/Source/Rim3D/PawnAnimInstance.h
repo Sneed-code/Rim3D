@@ -78,6 +78,10 @@ struct FSimPawnAnimInputs
 	ESimPawnZone PatchZone = ESimPawnZone::Torso;
 	/** Off for a ragdoll and for far pawns: the layer does nothing and forgets its springs. */
 	bool bHitLayer = true;
+	/** 0 to 1: how much a montage in the upper-body slot leaves the arms as they are beneath it (a hit react or a
+	 *  stagger: the chest, neck and head reel, the arms keep holding the gun or hanging; sneed 2026-11-27: "when I
+	 *  shoot a pawn sometimes they raise their right arm then lower it"). */
+	float UpperArmsKept = 0.0f;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */
@@ -152,7 +156,14 @@ public:
 
 	/** The upper body plays Clip (looping) over the locomotion, cross-fading from the clip before over BlendSeconds; null
 	 *  for none. Weight is how much it shows (0 to 1), eased towards at WeightRate per second. */
-	void SetUpperStance(UAnimSequence* Clip, float Weight, float BlendSeconds = 0.2f, float WeightRate = 5.0f);
+	/** HoldAt >= 0: the clip plays once up to that moment (s) and holds there (a block raised and held, sneed 2026-11-23:
+	 *  "it loops, it's supposed to be a natural hold"); below 0 it loops. */
+	void SetUpperStance(UAnimSequence* Clip, float Weight, float BlendSeconds = 0.2f, float WeightRate = 5.0f, float HoldAt = -1.0f);
+	/** The clip the next SetUpperStance gives is stood up (sneed 2026-11-25: "the animation to block with fists is bad
+	 *  because you lean back"): where its chest leans back of the walk's own, the chest is turned forward about spine_01 to
+	 *  this many degrees forward of the walk's; below 0 the clip keeps its own lean. Each frame, before SetUpperStance; it
+	 *  stays with the clip as it fades out. */
+	void SetUpperUpright(float ForwardDegrees) { UpperUprightNext = ForwardDegrees; }
 	/** Bends the body forward at the waist by this many degrees (a load on the back), eased in and out. */
 	void SetSpineBend(float Degrees) { SpineBendTarget = Degrees; }
 	UAnimSequence* GetUpperStance() const { return UpperClip; }
@@ -164,6 +175,8 @@ public:
 	const FSimPawnAnimStats& GetStats() const { return Stats; }
 
 protected:
+	/** After the pose is worked out: the pawn makes its clip set-back exact (ASimPawnActor::RefreshMotionSetBack). */
+	virtual void NativePostEvaluateAnimation() override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
@@ -197,6 +210,8 @@ private:
 	TObjectPtr<UAnimSequence> UpperOldClip;
 	float UpperTime = 0.0f;
 	float UpperOldTime = 0.0f;
+	float UpperHoldAt = -1.0f;     // the clip holds at this moment (s); below 0 it loops
+	float UpperOldHoldAt = -1.0f;
 	float UpperBlend = 1.0f;       // the new clip's share against the old one
 	float UpperBlendRate = 5.0f;
 	float UpperWeight = 0.0f;      // how much the layer shows now
@@ -204,4 +219,7 @@ private:
 	float UpperWeightRate = 5.0f;
 	float SpineBend = 0.0f;        // degrees now
 	float SpineBendTarget = 0.0f;
+	float UpperUprightNext = -1.0f;  // SetUpperUpright, for the next SetUpperStance
+	float UpperUpright = -1.0f;      // the clip's (degrees forward of the walk's chest; below 0 its own lean)
+	float UpperOldUpright = -1.0f;   // the clip it fades from
 };

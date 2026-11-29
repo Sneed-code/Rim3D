@@ -220,6 +220,8 @@ public:
 	bool ToggleDraftSelected();
 	/** The Alarm button: drafts every colonist that isn't, or, when all are, sends them all back to work. Returns how many were changed. */
 	int32 Alarm();
+	/** The alarm as the date box's Draft / Stand down button (inside an ImGui window). */
+	void DrawAlarmButton(USimSubsystem& Bridge);
 	/** Move order for the selected, drafted colonist. */
 	bool OrderMoveSelected(colony::CellPos Cell);
 	bool OrderAttackSelected(colony::Entity Target);
@@ -298,6 +300,7 @@ private:
 	bool SetDraft(colony::Entity Pawn, bool bDraft);
 	/** The selected thing if it is one of the player's colonists on the map. */
 	const colony::ThingView* SelectedColonist(const USimSubsystem& Bridge) const;
+	void SelectedColonists(const USimSubsystem& Bridge, TArray<const colony::ThingView*>& Out) const;
 	void Say(const FString& Text);
 
 	void EnsureOverlayActor();
@@ -307,6 +310,10 @@ private:
 	void UpdatePreview(USimSubsystem& Bridge);
 	void DrawDragOutline(const USimSubsystem& Bridge) const;
 	void DrawDraftMarkers(const USimSubsystem& Bridge) const;
+	void DrawOrderRings(const USimSubsystem& Bridge) const;
+	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
+	float BuildNavHeight = 0.0f;
+	float BuildTilesHeight = 0.0f;
 	void DrawPanels(USimSubsystem& Bridge);
 	/** The Build menu: categories, tiles, and the strip about the thing in hand. */
 	void DrawBuildMenu(USimSubsystem& Bridge, float Scale);

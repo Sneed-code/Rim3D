@@ -23,7 +23,9 @@ enum class ESimAnimalPose : uint8
 	Gallop,
 	Eat,
 	Sleep,
-	Dead
+	Dead,
+	Attack,  // a melee strike (models with an Attack clip), played once
+	Shoot    // a shot (models with a Shoot clip), played once
 };
 
 /**
@@ -52,6 +54,8 @@ public:
 	ESimAnimalPose GetPose() const { return Pose; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
 	/** The clip playing now (null before the first update). */
+	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
+	float GetDrawLengthCm() const;
 	const UAnimSequence* GetClip() const;
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
 	float GetDrawScale() const { return DrawScale; }
@@ -69,6 +73,8 @@ private:
 	void SetPose(ESimAnimalPose NewPose, float PlayRate);
 	/** Turns the mesh to face forward, or onto its side for a dead model with no death clip. */
 	void PlaceBody(bool bOnSide);
+	/** For a `"fit": "pose"` model: sets ArtScale from the skeleton's reach in the idle pose. */
+	void FitToPose(float InArtScale);
 
 	FSimAnimalModel Model;
 	colony::Entity Thing = colony::kNoEntity;
@@ -78,6 +84,18 @@ private:
 	bool bPoseSet = false;
 	float ArtScale = 1.0f;
 	float DrawScale = 1.0f;
+	/** For a `"recentre"` model: the middle of its skeleton across the ground in the idle pose (mesh space, cm), which
+	 *  the body is moved back by so it stands over the actor; zero for the rest. */
+	FVector PoseCentre = FVector::ZeroVector;
+	/** True while the body lies on its side (PlaceBody). */
+	bool bBodyOnSide = false;
+	/** The body's place under the actor: zero, or back by PoseCentre at the drawn scale. */
+	FVector BodyOffset(const FQuat& Facing) const;
 	float Yaw = 0.0f;
 	float SwimLiftCm = 0.0f;
+	/** Game time a one-shot fight clip (Attack, Shoot) began, and how long it lasts; -1 for none under way. */
+	float OneShotStart = -1.0f;
+	float OneShotLength = 0.0f;
+	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
+	FVector PoseHalfSize = FVector::ZeroVector;
 };

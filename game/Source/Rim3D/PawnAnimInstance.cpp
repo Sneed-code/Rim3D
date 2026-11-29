@@ -1,4 +1,5 @@
 #include "PawnAnimInstance.h"
+#include "PawnActor.h"
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
@@ -62,6 +63,8 @@ namespace
 	constexpr float PawnStandStepTime = 0.3f;
 	constexpr float PawnStandStepLift = 5.0f;
 	constexpr float PawnStandTwistMax = 60.0f;
+	// The most the chest turns from the hips through an upper-body swing on the move (degrees, about the up axis).
+	constexpr float PawnUpperMovingTwist = 50.0f;
 	constexpr float PawnStandRelease = 0.2f;
 	// A foot further than this (cm) from where the idle wants it steps too (an idle drift, a body that crept).
 	constexpr float PawnStandStepFar = 22.0f;
@@ -422,6 +425,8 @@ private:
 	TArray<float> BoneWeights;  // by compact pose index: 0 the legs and hips, 1 the chest, arms and head
 	FCompactPoseBoneIndex Pelvis = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex Spine = FCompactPoseBoneIndex(INDEX_NONE);
+	/** The top of the chest, for how far it leans (SetUpperUpright). */
+	FCompactPoseBoneIndex Neck = FCompactPoseBoneIndex(INDEX_NONE);
 	/** How much the hips are pulled over the sim's position (PawnHipsReach), 0 to 1, eased in Evaluate. */
 	float HipsWeight = 0.0f;
 	/** The locomotion's pose smoothed (PawnKeySmooth), bone by bone in each bone's own space; this update's time, and
@@ -526,6 +531,7 @@ private:
 	float SourceWeight = 1.0f;
 	float TotalNodeWeight = 0.0f;
 	TArray<float> BoneWeights;  // by compact pose index: 0 the legs and hips, 1 under spine_01
+	TArray<uint8> ArmBones;     // by compact pose index: 1 for a clavicle and everything under it
 	FCompactPoseBoneIndex Pelvis = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex Spine = FCompactPoseBoneIndex(INDEX_NONE);
 };
@@ -737,6 +743,8 @@ protected:
 		UpperBlend = Mutable->UpperBlend;
 		UpperWeight = Mutable->UpperWeight;
 		SpineBend = Mutable->SpineBend;
+		UpperUpright = Mutable->UpperUpright;
+		UpperOldUpright = Mutable->UpperOldUpright;
 	}
 
 public:
@@ -748,6 +756,8 @@ public:
 	float UpperBlend = 1.0f;
 	float UpperWeight = 0.0f;
 	float SpineBend = 0.0f;
+	float UpperUpright = -1.0f;
+	float UpperOldUpright = -1.0f;
 
 protected:
 
@@ -773,6 +783,10 @@ protected:
 
 public:
 	TArray<FSimPawnKick, TInlineAllocator<8>> PendingKicks;
+	/** The locomotion's smoothed ground speed (cm/s), published each update for the upper-body slot's waist hold. */
+	float RecentSpeed = 0.0f;
+	/** Frames an upper-body swing on the move had its waist turn held back (PawnUpperMovingTwist), for the smokes. */
+	int32 UpperTwistHeld = 0;
 
 private:
 	FSimPawnHitLayerNode HitLayer;
@@ -804,6 +818,17 @@ namespace
 		}
 		return Out;
 	}
+
+	/** The most a clip's chest is stood up (SetUpperUpright), degrees. */
+	constexpr float PawnUprightMostDegrees = 35.0f;
+
+	/** How far the chest leans forward, degrees (back is below 0): the line from spine_01 to the neck in component space,
+	 *  where the mesh faces +Y and up is +Z. */
+	float PawnChestLean(const FCompactPose& Pose, FCompactPoseBoneIndex SpineBone, FCompactPoseBoneIndex NeckBone)
+	{
+		const FVector Chest = PawnUpperComponent(Pose, NeckBone).GetTranslation() - PawnUpperComponent(Pose, SpineBone).GetTranslation();
+		return FMath::RadiansToDegrees(static_cast<float>(FMath::Atan2(Chest.Y, Chest.Z)));
+	}
 }
 
 void FSimPawnUpperNode::CacheBones_AnyThread(const FAnimationCacheBonesContext& Context)
@@ -817,6 +842,8 @@ void FSimPawnUpperNode::CacheBones_AnyThread(const FAnimationCacheBonesContext& 
 	const int32 SpineRef = Ref.FindBoneIndex(TEXT("spine_01"));
 	Pelvis = PelvisRef != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PelvisRef)) : FCompactPoseBoneIndex(INDEX_NONE);
 	Spine = SpineRef != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(SpineRef)) : FCompactPoseBoneIndex(INDEX_NONE);
+	const int32 NeckRef = Ref.FindBoneIndex(TEXT("neck_01"));
+	Neck = NeckRef != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(NeckRef)) : FCompactPoseBoneIndex(INDEX_NONE);
 	if (SpineRef == INDEX_NONE)
 	{
 		return;
@@ -925,6 +952,11 @@ void FSimPawnUpperNode::Evaluate_AnyThread(FPoseContext& Output)
 				Stance.Pose[Bone] = Mixed;
 			}
 		}
+		// Stood up (SetUpperUpright): how far the walk's own chest leans forward, from spine_01 to the neck, before the clip.
+		const float UprightOld = P->UpperOldClip ? P->UpperOldUpright : P->UpperUpright;
+		const float UprightShare = FMath::Lerp(UprightOld >= 0.0f ? 1.0f : 0.0f, P->UpperUpright >= 0.0f ? 1.0f : 0.0f, P->UpperOldClip ? P->UpperBlend : 1.0f);
+		const bool bUpright = UprightShare > 0.001f && Neck.GetInt() != INDEX_NONE;
+		const float LocoLean = bUpright ? PawnChestLean(Output.Pose, Spine, Neck) : 0.0f;
 		// spine_01: the clip's chest direction in component space, under the walk's own hips.
 		const FQuat LocoPelvis = PawnUpperComponent(Output.Pose, Pelvis).GetRotation();
 		const FQuat ClipSpine = PawnUpperComponent(Stance.Pose, Spine).GetRotation();
@@ -938,6 +970,21 @@ void FSimPawnUpperNode::Evaluate_AnyThread(FPoseContext& Output)
 				FTransform Mixed = Output.Pose[Bone];
 				Mixed.BlendWith(Stance.Pose[Bone], W);
 				Output.Pose[Bone] = Mixed;
+			}
+		}
+		// A clip whose chest leans back of the walk's (the fists' guard, a Mixamo block that rocks back from a blow) is turned
+		// forward about spine_01 to the wanted lean, never back; with the layer's weight, so it comes and goes with the
+		// clip and nothing pops. It is worked out from the pose each frame, so it holds through the walk's own sway.
+		if (bUpright)
+		{
+			const float Forward = P->UpperUpright >= 0.0f ? P->UpperUpright : UprightOld;
+			const float Shortfall = LocoLean + Forward - PawnChestLean(Output.Pose, Spine, Neck);
+			const float Correction = FMath::Clamp(Shortfall, 0.0f, PawnUprightMostDegrees) * Weight * UprightShare;
+			if (Correction > 0.05f)
+			{
+				const FQuat PelvisRot = PawnUpperComponent(Output.Pose, Pelvis).GetRotation();
+				const FQuat Delta(FVector::XAxisVector, -FMath::DegreesToRadians(Correction));
+				Output.Pose[Spine].SetRotation((PelvisRot.Inverse() * Delta * PelvisRot * Output.Pose[Spine].GetRotation()).GetNormalized());
 			}
 		}
 	}
@@ -964,6 +1011,9 @@ void FSimPawnUpperSlotNode::CacheBones_AnyThread(const FAnimationCacheBonesConte
 	{
 		return;
 	}
+	const int32 ClavicleL = Ref.FindBoneIndex(TEXT("clavicle_l"));
+	const int32 ClavicleR = Ref.FindBoneIndex(TEXT("clavicle_r"));
+	ArmBones.SetNumZeroed(Count);
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const int32 RefIndex = Bones.MakeMeshPoseIndex(FCompactPoseBoneIndex(Index)).GetInt();
@@ -972,6 +1022,14 @@ void FSimPawnUpperSlotNode::CacheBones_AnyThread(const FAnimationCacheBonesConte
 			if (At == SpineRef)
 			{
 				BoneWeights[Index] = 1.0f;
+				break;
+			}
+		}
+		for (int32 At = RefIndex; At != INDEX_NONE; At = Ref.GetParentIndex(At))
+		{
+			if (At == ClavicleL || At == ClavicleR)
+			{
+				ArmBones[Index] = 1;
 				break;
 			}
 		}
@@ -1014,12 +1072,46 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 	// ... of which the legs and hips are left as they were: spine_01 takes the slotted chest's direction in mesh space
 	// under the walk's own hips, and every bone above it the slotted pose.
 	const FQuat LocoPelvis = PawnUpperComponent(Output.Pose, Pelvis).GetRotation();
-	const FQuat SlottedSpine = PawnUpperComponent(Slotted.Pose, Spine).GetRotation();
+	FQuat SlottedSpine = PawnUpperComponent(Slotted.Pose, Spine).GetRotation();
+	// On the move the waist turns only so far (sneed 2026-11-23: the zeushammer's big uppercut while running turned
+	// the chest 180 degrees round over the running legs; standing, the clip's own footwork turns the whole body, so it is
+	// left alone): the chest's turn about the up axis, against the walk's own chest, is held within PawnUpperMovingTwist.
+	if (Proxy)
+	{
+		const float Moving = FMath::Clamp((Proxy->RecentSpeed - 40.0f) / 110.0f, 0.0f, 1.0f);
+		const float MostTwist = FMath::Lerp(180.0f, PawnUpperMovingTwist, Moving);
+		if (MostTwist < 179.0f)
+		{
+			const FQuat LocoSpine = PawnUpperComponent(Output.Pose, Spine).GetRotation();
+			const FQuat Delta = (SlottedSpine * LocoSpine.Inverse()).GetNormalized();
+			FQuat Swing, Twist;
+			Delta.ToSwingTwist(FVector::UpVector, Swing, Twist);
+			const float TwistDegrees = FMath::RadiansToDegrees(Twist.GetTwistAngle(FVector::UpVector));
+			if (FMath::Abs(TwistDegrees) > MostTwist)
+			{
+				const FQuat Held(FVector::UpVector, FMath::DegreesToRadians(FMath::Sign(TwistDegrees) * MostTwist));
+				SlottedSpine = (Swing * Held * LocoSpine).GetNormalized();
+				++Proxy->UpperTwistHeld;
+			}
+		}
+	}
 	Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * SlottedSpine).GetNormalized());
+	// A hit react or stagger leaves the arms as they were beneath it (in their own frames, so they ride the reeling chest).
+	const float ArmsKept = Proxy ? FMath::Clamp(Proxy->Inputs.UpperArmsKept, 0.0f, 1.0f) : 0.0f;
 	for (FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
 		if (BoneWeights[Bone.GetInt()] > 0.0f)
 		{
+			if (ArmsKept > 0.0f && ArmBones.IsValidIndex(Bone.GetInt()) && ArmBones[Bone.GetInt()])
+			{
+				if (ArmsKept < 1.0f)
+				{
+					FTransform Mixed = Slotted.Pose[Bone];
+					Mixed.BlendWith(Output.Pose[Bone], ArmsKept);
+					Output.Pose[Bone] = Mixed;
+				}
+				continue;
+			}
 			Output.Pose[Bone] = Slotted.Pose[Bone];
 		}
 	}
@@ -1184,6 +1276,10 @@ void FSimPawnLocomotionNode::PredictAlongRoute(const FSimPawnAnimInputs& In, flo
 	const bool bSlowingDown = Speed < RecentSpeed - 0.06f * In.CruiseSpeed;
 	const float Pace = bSpeedingUp ? In.CruiseSpeed : FMath::Min(Speed, In.CruiseSpeed * 2.0f);
 	RecentSpeed = FMath::Lerp(RecentSpeed, Speed, FMath::Clamp(DeltaTime / 0.25f, 0.0f, 1.0f));
+	if (Proxy)
+	{
+		Proxy->RecentSpeed = RecentSpeed;
+	}
 	FVector Heading = Speed > PawnStandSpeed ? SmoothVelocity.GetSafeNormal2D() : FVector::ZeroVector;
 	float Yaw = In.Yaw;
 	int32 Next = 0;
@@ -1637,11 +1733,16 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 			Spring = FSpring();
 			continue;
 		}
+		// The biggest swing within the frame's steps, not only where the frame ends: a slower frame must not miss the
+		// peak (the gore smoke's head snap read 6 degrees at 70 fps and 16 at 88).
+		double Peak = 0.0;
 		for (int32 i = 0; i < Steps; ++i)
 		{
 			Spring.Rate += (Spring.Angle * (-PawnKickFrequency * PawnKickFrequency) - Spring.Rate * (2.0f * PawnKickDamping * PawnKickFrequency)) * Step;
 			Spring.Angle += Spring.Rate * Step;
+			Peak = FMath::Max(Peak, FMath::Min(Spring.Angle.Size(), static_cast<double>(PawnKickMaxAngle)));
 		}
+		Most = FMath::Max(Most, static_cast<float>(Peak));
 		const double Size = Spring.Angle.Size();
 		if (Size > PawnKickMaxAngle)
 		{
@@ -2140,12 +2241,24 @@ void USimPawnAnimInstance::DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy)
 	delete static_cast<FSimPawnAnimInstanceProxy*>(InProxy);
 }
 
-void USimPawnAnimInstance::SetUpperStance(UAnimSequence* Clip, float Weight, float BlendSeconds, float WeightRate)
+void USimPawnAnimInstance::SetUpperStance(UAnimSequence* Clip, float Weight, float BlendSeconds, float WeightRate, float HoldAt)
 {
+	// SetUpperUpright is for this call only; a clip keeps the value it came with while it fades out.
+	const float Upright = UpperUprightNext;
+	UpperUprightNext = -1.0f;
 	UpperWeightTarget = FMath::Clamp(Weight, 0.0f, 1.0f);
 	UpperWeightRate = FMath::Max(WeightRate, 0.1f);
+	if (Clip && Clip == UpperClip && UpperWeight <= 0.01f && HoldAt >= 0.0f)
+	{
+		UpperTime = 0.0f;  // a held clip raised again from nothing starts over (the block comes up again)
+	}
 	if (Clip == UpperClip || !Clip)
 	{
+		if (Clip)
+		{
+			UpperHoldAt = HoldAt;
+			UpperUpright = Upright;
+		}
 		// No clip: keep the last one while the weight fades out.
 		if (!Clip)
 		{
@@ -2158,14 +2271,20 @@ void USimPawnAnimInstance::SetUpperStance(UAnimSequence* Clip, float Weight, flo
 		// Nothing showing: start straight on the new clip.
 		UpperClip = Clip;
 		UpperTime = 0.0f;
+		UpperHoldAt = HoldAt;
+		UpperUpright = Upright;
 		UpperBlend = 1.0f;
 		UpperOldClip = nullptr;
 		return;
 	}
 	UpperOldClip = UpperClip;
 	UpperOldTime = UpperTime;
+	UpperOldHoldAt = UpperHoldAt;
+	UpperOldUpright = UpperUpright;
 	UpperClip = Clip;
 	UpperTime = 0.0f;
+	UpperHoldAt = HoldAt;
+	UpperUpright = Upright;
 	UpperBlend = 0.0f;
 	UpperBlendRate = BlendSeconds > 0.0f ? 1.0f / BlendSeconds : 1000.0f;
 }
@@ -2175,6 +2294,14 @@ void USimPawnAnimInstance::AdvanceUpper(float DeltaSeconds)
 	const float Dt = FMath::Max(DeltaSeconds, 0.0f);
 	UpperTime += Dt;
 	UpperOldTime += Dt;
+	if (UpperHoldAt >= 0.0f && UpperClip)
+	{
+		UpperTime = FMath::Min(UpperTime, FMath::Min(UpperHoldAt, UpperClip->GetPlayLength() - 0.001f));
+	}
+	if (UpperOldHoldAt >= 0.0f && UpperOldClip)
+	{
+		UpperOldTime = FMath::Min(UpperOldTime, FMath::Min(UpperOldHoldAt, UpperOldClip->GetPlayLength() - 0.001f));
+	}
 	UpperBlend = FMath::Min(1.0f, UpperBlend + Dt * UpperBlendRate);
 	if (UpperBlend >= 1.0f)
 	{
@@ -2182,4 +2309,13 @@ void USimPawnAnimInstance::AdvanceUpper(float DeltaSeconds)
 	}
 	UpperWeight = FMath::FInterpConstantTo(UpperWeight, UpperWeightTarget, Dt, UpperWeightRate);
 	SpineBend = FMath::FInterpConstantTo(SpineBend, SpineBendTarget, Dt, 60.0f);
+}
+
+void USimPawnAnimInstance::NativePostEvaluateAnimation()
+{
+	Super::NativePostEvaluateAnimation();
+	if (ASimPawnActor* Pawn = Cast<ASimPawnActor>(GetOwningActor()))
+	{
+		Pawn->RefreshMotionSetBack();
+	}
 }

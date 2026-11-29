@@ -1,6 +1,8 @@
 #include "ProtagonistSubsystem.h"
 #include "KeyBindings.h"
 
+#include "Camera/CameraComponent.h"
+#include "Engine/Scene.h"
 #include "Engine/World.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
@@ -8,13 +10,17 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/Parse.h"
 
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
 
+#include "ColonyHudSubsystem.h"
+#include "DebugScenes.h"
 #include "OverseerPawn.h"
+#include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -22,6 +28,7 @@
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SoundSubsystem.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
@@ -54,6 +61,30 @@ namespace
 				Protagonist->ExitDirectMode();
 			}
 		}));
+
+	// The death screen (docs/design/protagonist.md "Death"): all in real seconds, since the world runs slowed.
+	constexpr float kProtagonistDeathTimeDilation = 0.2f;  // 80% slower: the world and, because the sim ticks on world time, the sim
+	constexpr double kProtagonistDeathGreySeconds = 1.5;   // colour drains to grey over this
+	constexpr double kProtagonistDeathTextSeconds = 1.0;   // the words and the band fade in over this
+	constexpr double kProtagonistDeathPromptAt = 2.0;      // the "Space" prompt appears this long after the death
+	const TCHAR* const kProtagonistDeathCue = TEXT("Player_Died");
+
+	/** Colour drained from the view through the camera's own post process (0 full colour, 1 black and white). */
+	void ProtagonistSetGrey(UCameraComponent* Camera, float Grey)
+	{
+		if (!Camera)
+		{
+			return;
+		}
+		FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
+		PostProcess.bOverride_ColorSaturation = Grey > 0.0f;
+		const double Saturation = 1.0 - static_cast<double>(FMath::Clamp(Grey, 0.0f, 1.0f));
+		PostProcess.ColorSaturation = FVector4(Saturation, Saturation, Saturation, 1.0);
+		if (Grey > 0.0f)
+		{
+			Camera->PostProcessBlendWeight = 1.0f;
+		}
+	}
 
 	void ProtagonistText(const FString& Text)
 	{
@@ -125,6 +156,12 @@ void UProtagonistSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UProtagonistSubsystem::Deinitialize()
 {
+	if (bDead)
+	{
+		EndDeathScreen();  // the slowed world must not outlive the screen
+	}
+	bBuildUi = false;
+	Rim3DKeys::SetGameKeysBlocked(false);  // the keys belong to the next world
 	if (USimSubsystem* Bridge = BridgeSource.Get())
 	{
 		Bridge->OnBeforeStep.Remove(BeforeStepHandle);
@@ -207,6 +244,7 @@ bool UProtagonistSubsystem::EnterDirectMode(colony::Entity Pawn)
 		UE_LOG(LogProtagonist, Warning, TEXT("Direct mode needs a running sim and a player controller"));
 		return false;
 	}
+	CloseBuildUi();  // taking over someone else (or coming back from a load) starts with walking
 	UOverseerSubsystem* Overseer = World->GetSubsystem<UOverseerSubsystem>();
 	if (Pawn == colony::kNoEntity && Overseer && Overseer->GetSelection().Kind == ESimPickKind::Thing &&
 		ProtagonistIsColonistOnMap(*Bridge, Overseer->GetSelection().Thing))
@@ -235,7 +273,7 @@ bool UProtagonistSubsystem::EnterDirectMode(colony::Entity Pawn)
 	{
 		Yaw = Pawns->FindPawn(Pawn)->GetActorRotation().Yaw;
 	}
-	if (Overseer && Overseer->GetOverseerPawn() && Overseer->IsOverseerActive())
+	if (Overseer && Overseer->GetOverseerPawn() && Overseer->IsOverseerCamera())
 	{
 		Yaw = Overseer->GetOverseerPawn()->GetYaw();
 	}
@@ -289,6 +327,7 @@ void UProtagonistSubsystem::ExitDirectMode()
 		return;
 	}
 	WakeUp();  // a sleeper gets up before it is let go
+	CloseBuildUi();
 	UWorld* World = GetWorld();
 	USimSubsystem* Bridge = BridgeSource.Get();
 	const colony::Entity Released = Controlled;
@@ -410,7 +449,7 @@ bool UProtagonistSubsystem::TakeOverLookedAt()
 void UProtagonistSubsystem::OnBeforeStep()
 {
 	USimSubsystem* Bridge = BridgeSource.Get();
-	if (!bDirect || !IsValid(Body.Get()) || !Bridge || !Bridge->GetSim())
+	if (!bDirect || bDead || !IsValid(Body.Get()) || !Bridge || !Bridge->GetSim())
 	{
 		return;
 	}
@@ -430,7 +469,13 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
-	const FVector2D& Position = Body->GetSimPosition();
+	// Space played a jump: the sim spends its stamina (docs/design/parkour.md).
+	if (Body->TakeJumpRequest())
+	{
+		Bridge->Submit(colony::JumpCommand{Controlled});
+	}
+	// Pushed into a face or off an edge: the place pushed for, so the sim sees the push (a climb, a mantle or a drop).
+	const FVector2D Position = Body->GetSimPosition() + Body->TakePushIntent();
 	Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(Position.X), static_cast<float>(Position.Y)});
 	++MovesSent;
 }
@@ -439,12 +484,24 @@ void UProtagonistSubsystem::OnSimEvent(const colony::Event& Event)
 {
 	// Downed or dead: the sim lets the colonist go in the same step, so the player goes back to the
 	// overseer view (next frame, not in the middle of the sim's step).
-	if (bDirect && Event.thing == Controlled && (Event.type == colony::EventType::PawnDowned || Event.type == colony::EventType::PawnDied))
+	// The protagonist dying is the death screen instead (docs/design/protagonist.md "Death"): the view stays on the body.
+	if (bDirect && !bDead && Event.thing == Controlled && Event.type == colony::EventType::PawnDied)
+	{
+		const USimSubsystem* Source = BridgeSource.Get();
+		const colony::Colonist* Who = Source && Source->GetSim() ? Source->GetSim()->colonistOf(Event.thing) : nullptr;
+		if (!Who || Who->protagonist)
+		{
+			bDeathRequested = true;
+			return;
+		}
+	}
+	if (bDirect && !bDead && Event.thing == Controlled && (Event.type == colony::EventType::PawnDowned || Event.type == colony::EventType::PawnDied))
 	{
 		bExitRequested = true;
 	}
-	// The controlled colonist stops existing (a later task's death): back to the overseer view.
-	if (bDirect && Event.type == colony::EventType::ThingDestroyed && Event.thing == Controlled)
+	// The controlled colonist stops existing (a later task's death): back to the overseer view. (Not on the death screen:
+	// the camera stays where it was.)
+	if (bDirect && !bDead && Event.type == colony::EventType::ThingDestroyed && Event.thing == Controlled)
 	{
 		UE_LOG(LogProtagonist, Log, TEXT("The controlled colonist is gone"));
 		Controlled = colony::kNoEntity;
@@ -484,6 +541,152 @@ void UProtagonistSubsystem::StartUnstuck()
 	}
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// The build screen (sneed 2026-11-25: "When I hit B it shows me my UI (like overseer mode) with build open by default.
+// When I click and drag i.e. walls, I don't move. B just toggles the overseer interface without the view"). The overseer's
+// panels and order tools run over the walking camera (UOverseerSubsystem::SetUiOverDirectView); the order tools pick the
+// ground under the cursor through this camera, so plans go where the cursor points. docs/design/handson.md.
+
+bool UProtagonistSubsystem::OpenBuildUi()
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
+	UOverseerSubsystem* Overseer = World ? World->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (bBuildUi)
+	{
+		return true;
+	}
+	if (!IsDirectMode() || bDead || IsAsleep() || !PC || !Overseer || !Overseer->SetUiOverDirectView(true))
+	{
+		return false;
+	}
+	bBuildUi = true;
+	Rim3DKeys::SetGameKeysBlocked(true);
+	PC->bShowMouseCursor = true;
+	FInputModeGameAndUI InputMode;
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	InputMode.SetHideCursorDuringCapture(false);
+	PC->SetInputMode(InputMode);
+	// The cursor comes up where the crosshair was, on what the player was looking at.
+	int32 ViewWide = 0;
+	int32 ViewHigh = 0;
+	PC->GetViewportSize(ViewWide, ViewHigh);
+	if (ViewWide > 0 && ViewHigh > 0)
+	{
+		PC->SetMouseLocation(ViewWide / 2, ViewHigh / 2);
+	}
+	if (UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>())
+	{
+		Hud->OpenTab(EHudTab::Build);
+	}
+	UE_LOG(LogProtagonist, Log, TEXT("Build screen open over the walking view"));
+	return true;
+}
+
+void UProtagonistSubsystem::CloseBuildUi()
+{
+	if (!bBuildUi)
+	{
+		return;
+	}
+	bBuildUi = false;
+	Rim3DKeys::SetGameKeysBlocked(false);
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (UOrdersSubsystem* Orders = World->GetSubsystem<UOrdersSubsystem>())
+	{
+		Orders->CancelTool();
+	}
+	UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
+	if (Hud)
+	{
+		Hud->OpenTab(EHudTab::None);
+	}
+	if (UOverseerSubsystem* Overseer = World->GetSubsystem<UOverseerSubsystem>())
+	{
+		Overseer->SetUiOverDirectView(false);
+	}
+	APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
+	if (PC && bDirect && !(Hud && Hud->IsMainMenuOpen()))
+	{
+		PC->bShowMouseCursor = false;
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+	UE_LOG(LogProtagonist, Log, TEXT("Build screen closed: walking again"));
+}
+
+void UProtagonistSubsystem::ToggleBuildUi()
+{
+	if (bBuildUi)
+	{
+		CloseBuildUi();
+	}
+	else
+	{
+		OpenBuildUi();
+	}
+}
+
+void UProtagonistSubsystem::UpdateBuildUi(APlayerController& PC)
+{
+	UWorld* World = GetWorld();
+	UOverseerSubsystem* Overseer = World ? World->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (!Overseer || !Overseer->IsUiOverDirectView())
+	{
+		CloseBuildUi();  // the overseer view took over, or its camera pawn went
+		return;
+	}
+	UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
+	if (Hud && Hud->IsMainMenuOpen())
+	{
+		return;  // the menu has the mouse; it gives it back as walking wants it, put right below once it closes
+	}
+	++BuildUiFrames;
+	if (!PC.bShowMouseCursor)
+	{
+		PC.bShowMouseCursor = true;
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		PC.SetInputMode(InputMode);
+	}
+	if (PC.WasInputKeyJustPressed(EKeys::Escape))
+	{
+		CloseBuildUi();
+		return;
+	}
+	// The overseer camera's own clicks (AOverseerPawn), here because the walking body keeps the player controller: a tool
+	// in hand takes the left button (the order tools' own input processor takes it first when it can), else it selects.
+	UOrdersSubsystem* Orders = World->GetSubsystem<UOrdersSubsystem>();
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	if (!PC.GetMousePosition(MouseX, MouseY))
+	{
+		return;
+	}
+	const FVector2D Mouse(MouseX, MouseY);
+	Overseer->UpdateSelectPress(Mouse);
+	if (PC.WasInputKeyJustPressed(EKeys::LeftMouseButton) && !(Orders && Orders->HandleLeftPressed(Mouse)))
+	{
+		Overseer->BeginSelectPress(Mouse);
+	}
+	if (PC.WasInputKeyJustReleased(EKeys::LeftMouseButton) && !(Orders && Orders->HandleLeftReleased(Mouse)))
+	{
+		Overseer->EndSelectPress(Mouse, PC.IsInputKeyDown(EKeys::LeftShift) || PC.IsInputKeyDown(EKeys::RightShift));
+	}
+	if (Orders && PC.WasInputKeyJustPressed(EKeys::RightMouseButton))
+	{
+		Orders->HandleRightClick(Mouse);
+	}
+	if (Orders && PC.WasInputKeyJustPressed(EKeys::R))
+	{
+		Orders->HandleRotateOrDraftKey();
+	}
+}
+
 void UProtagonistSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -520,6 +723,11 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		EnterDirectMode(Pawn);
 	}
 
+	// A game loaded from the main menu (or a new one) ends the death screen.
+	if (bDead && Bridge->GetSim() != LastSim)
+	{
+		EndDeathScreen();
+	}
 	// A loaded game replaces the sim: keep the mode the save was made in.
 	if (Bridge->GetSim() != LastSim)
 	{
@@ -541,6 +749,27 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
+	if (bBuildUi && (!bDirect || bDead || bDeathRequested || !IsValid(Body.Get())))
+	{
+		CloseBuildUi();
+	}
+	if (bDeathRequested)
+	{
+		bDeathRequested = false;
+		if (bDirect && !bDead && IsValid(Body.Get()))
+		{
+			BeginDeathScreen(*Bridge);
+		}
+		else if (bDirect && !bDead)
+		{
+			ExitDirectMode();
+		}
+	}
+	if (bDead)
+	{
+		TickDeathScreen();
+		return;
+	}
 	if (!bDirect || !IsValid(Body.Get()))
 	{
 		return;
@@ -555,12 +784,38 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	// The sim has the last word: once it has taken control, the local position follows it, up and down stairs too.
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
-		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f);
-		if (!Body->IsClimbing() && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0) && View->rollPhase == 0)
+		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
+		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None,
+			View->hang.on || View->cover.on);
+		Body->SetPerched(View->perched);
+		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
+		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
+		const bool bStepInSwing = View->motionClip.valid() && !View->motionFreeFeet && View->meleeFinisher == 0 && !View->meleeLow &&
+			(View->meleePhase == colony::MeleePhase::Windup || View->meleePhase == colony::MeleePhase::Recovery);
+		// Not an Elden Ring style attack (souls-combat.md): the sim ends it when you walk past its cancel point, and until
+		// then the body stays in its clip. A local body walking on meanwhile drifted off and snapped back when the next clip
+		// began (sneed 2026-11-27: "the player jars suddenly").
+		const bool bSoulsSwing = View->meleeKind != 255;
+		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->rollPhase != 0))
 		{
+			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
+			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body
+			// jumped back to it and the hair reset with the jump. Now it is carried along with the sim's roll.
 			// A stagger or a knockdown carries the colonist: the keys wait and the body is where the sim's clip takes it,
 			// so nothing snaps back a metre when it ends. (The player's own swings leave the feet to the keys.)
-			Body->SetSimPosition(FVector2D(View->x, View->y));
+			// Between the last two steps, as the body is drawn: the newest step alone moved it 30 times a second.
+			FVector2D SimAt(View->x, View->y);
+			if (const colony::ThingView* Prev = Bridge->GetPreviousSnapshot().find(Controlled); Prev && Prev->level == View->level)
+			{
+				const float A = FMath::Clamp(Bridge->GetBlendAlpha(), 0.0f, 1.0f);
+				const FVector2D From(Prev->x, Prev->y);
+				if (FVector2D::Distance(From, SimAt) < 1.0)
+				{
+					SimAt = FMath::Lerp(From, SimAt, static_cast<double>(A));
+				}
+			}
+			Body->SetSimPosition(SimAt);
 		}
 		else if (!Body->IsClimbing() && Body->Reconcile(FVector2D(View->x, View->y)))
 		{
@@ -588,6 +843,21 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		{
 			SleepHere();
 		}
+		if (bBuildUi)
+		{
+			UpdateBuildUi(*PC);
+		}
+		else if (!bAsleep && PC->WasInputKeyJustPressed(EKeys::Escape))
+		{
+			// Esc brings up the menu (settings, load, quit, back to the game) while walking, the duel scene's too (sneed
+			// 2026-11-27); with a building in hand it puts that down instead (UHandsOnSubsystem).
+			const UOrdersSubsystem* EscOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+			UColonyHudSubsystem* EscHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+			if (EscHud && !EscHud->IsMainMenuOpen() && !(EscOrders && EscOrders->IsDirectBuilding()))
+			{
+				EscHud->SetMainMenuOpen(true);
+			}
+		}
 		if (!bAsleep)
 		{
 			UpdateFocus(*PC, *Bridge);
@@ -596,6 +866,221 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	SleepFade = FMath::Clamp(SleepFade + (bAsleep ? DeltaTime : -DeltaTime) * 1.5f, 0.0f, 1.0f);
 	ApplyBodyVisibility();
 	DrawHud(*Bridge);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The death screen (sneed, 2026-11-23, Elden Ring style; docs/design/protagonist.md "Death"). The camera stays on the
+// body, the world runs at a fifth of its speed (global time dilation; the sim ticks on world time, so it slows too),
+// the picture drains to black and white, YOU DIED fades in over a dark band, a piano sting plays once, and after 2 real
+// seconds Space loads the newest save. Every timer here is real time (FPlatformTime), because the world's is slowed.
+
+float UProtagonistSubsystem::GetDeathSeconds() const
+{
+	return bDead ? static_cast<float>(FPlatformTime::Seconds() - DeathStartedAt) : 0.0f;
+}
+
+void UProtagonistSubsystem::BeginDeathScreen(USimSubsystem& Bridge)
+{
+	UWorld* World = GetWorld();
+	if (bDead || !World)
+	{
+		return;
+	}
+	bDead = true;
+	DeathStartedAt = FPlatformTime::Seconds();
+	DeathSaveSlot = USimSubsystem::FindNewestSaveSlot();
+	Bridge.SetSavingBlocked(true);  // no autosave or F5 of the dead state: "load last save" must find a living one
+	if (IsValid(Body.Get()))
+	{
+		Body->SetFrozen(true);
+	}
+	UGameplayStatics::SetGlobalTimeDilation(World, kProtagonistDeathTimeDilation);
+	if (USoundSubsystem* Sound = World->GetSubsystem<USoundSubsystem>())
+	{
+		Sound->PlayCue(kProtagonistDeathCue, FVector::ZeroVector, true);  // heard everywhere, not spatial
+	}
+	UE_LOG(LogProtagonist, Log, TEXT("The protagonist died: death screen (newest save: %s)"), DeathSaveSlot.IsEmpty() ? TEXT("none") : *DeathSaveSlot);
+}
+
+void UProtagonistSubsystem::EndDeathScreen()
+{
+	if (!bDead)
+	{
+		return;
+	}
+	bDead = false;
+	bDeathRequested = false;
+	if (UWorld* World = GetWorld())
+	{
+		UGameplayStatics::SetGlobalTimeDilation(World, 1.0f);
+	}
+	if (IsValid(Body.Get()))
+	{
+		Body->SetFrozen(false);
+		ProtagonistSetGrey(Body->GetCamera(), 0.0f);
+	}
+	if (USimSubsystem* Bridge = BridgeSource.Get())
+	{
+		Bridge->SetSavingBlocked(false);
+	}
+}
+
+bool UProtagonistSubsystem::LeaveDeathScreen()
+{
+	USimSubsystem* Bridge = BridgeSource.Get();
+	UWorld* World = GetWorld();
+	if (!bDead || !Bridge || !World)
+	{
+		return false;
+	}
+	UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
+	const FString Slot = USimSubsystem::FindNewestSaveSlot();
+	if (!Slot.IsEmpty())
+	{
+		if (!Bridge->LoadGame(Slot))
+		{
+			return false;  // the reason is on screen and in the log; the death screen stays
+		}
+		EndDeathScreen();
+		if (Hud)
+		{
+			Hud->SetMainMenuOpen(false);
+		}
+		UE_LOG(LogProtagonist, Log, TEXT("Death screen: loaded %s"), *Slot);
+		return true;
+	}
+	// No save at all: back to the title.
+	EndDeathScreen();
+	if (DebugScenes::IsDebugScene())
+	{
+		DebugScenes::ReturnToTitle(World);
+	}
+	else
+	{
+		ExitDirectMode();
+		if (Hud)
+		{
+			Hud->SetMainMenuOpen(true);
+		}
+	}
+	UE_LOG(LogProtagonist, Log, TEXT("Death screen: no save, back to the title"));
+	return true;
+}
+
+void UProtagonistSubsystem::TickDeathScreen()
+{
+	UWorld* World = GetWorld();
+	const double Seconds = FPlatformTime::Seconds() - DeathStartedAt;
+	const float Grey = FMath::SmoothStep(0.0f, 1.0f, static_cast<float>(FMath::Clamp(Seconds / kProtagonistDeathGreySeconds, 0.0, 1.0)));
+	if (IsValid(Body.Get()))
+	{
+		ProtagonistSetGrey(Body->GetCamera(), Grey);
+	}
+	UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
+	if (Hud && Hud->IsMainMenuOpen())
+	{
+		return;  // the main menu is drawn over the dead world; its own buttons decide
+	}
+	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0))
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::Escape) && Hud)
+		{
+			Hud->SetMainMenuOpen(true);  // the menu (settings, load, quit) works while dead
+			return;
+		}
+		if (Seconds >= kProtagonistDeathPromptAt && PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+		{
+			LeaveDeathScreen();
+			return;
+		}
+	}
+	DrawDeathScreen(static_cast<float>(Seconds), !DeathSaveSlot.IsEmpty());
+}
+
+void UProtagonistSubsystem::DrawDeathScreen(float Seconds, bool bHasSave)
+{
+	const ImGui::FScopedContext ScopedContext;
+	if (!ScopedContext)
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (Viewport->Size.x <= 0.0f || Viewport->Size.y <= 0.0f)
+	{
+		return;
+	}
+	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
+	ColonyHud::ApplyFrameStyle(Scale);
+	// Font sizes go to PushFont before the frame's text scale (as the title screen does).
+	const float BaseSize = ImGui::GetFontSize();
+	const float ToFont = ImGui::GetStyle().FontSizeBase / FMath::Max(BaseSize, 1.0f);
+	const float Wide = Viewport->Size.x;
+	const float High = Viewport->Size.y;
+	const float Left = Viewport->Pos.x;
+	const float CentreX = Viewport->Pos.x + Wide * 0.5f;
+	const float CentreY = Viewport->Pos.y + High * 0.5f;
+
+	const float TextFade = FMath::SmoothStep(0.0f, 1.0f, FMath::Clamp(Seconds / static_cast<float>(kProtagonistDeathTextSeconds), 0.0f, 1.0f));
+	const float GreyFade = FMath::Clamp(Seconds / static_cast<float>(kProtagonistDeathGreySeconds), 0.0f, 1.0f);
+	ImDrawList* Back = ImGui::GetBackgroundDrawList();
+	ImDrawList* Front = ImGui::GetForegroundDrawList();
+	Back->AddRectFilled(Viewport->Pos, ImVec2(Left + Wide, Viewport->Pos.y + High), IM_COL32(0, 0, 0, static_cast<int>(60.0f * GreyFade)));
+
+	// The dark band: solid across the middle, fading out above and below.
+	const float TextSize = FMath::Clamp(High * 0.12f, 80.0f * Scale, 200.0f * Scale);
+	const float BandHalf = TextSize * 1.25f;
+	const int32 BandAlpha = static_cast<int32>(210.0f * TextFade);
+	Back->AddRectFilledMultiColor(ImVec2(Left, CentreY - BandHalf), ImVec2(Left + Wide, CentreY), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0),
+		IM_COL32(0, 0, 0, BandAlpha), IM_COL32(0, 0, 0, BandAlpha));
+	Back->AddRectFilledMultiColor(ImVec2(Left, CentreY), ImVec2(Left + Wide, CentreY + BandHalf), IM_COL32(0, 0, 0, BandAlpha), IM_COL32(0, 0, 0, BandAlpha),
+		IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));
+
+	// YOU DIED: big, widely spaced capitals in a dark red. The engine ships only the sans UI font, so the weight and a soft
+	// glow come from drawing each letter a few times.
+	const char* const Words = "YOU DIED";
+	const float Spacing = TextSize * 0.14f;
+	ImGui::PushFont(nullptr, TextSize * ToFont);
+	float TotalWidth = -Spacing;
+	for (const char* Letter = Words; *Letter; ++Letter)
+	{
+		const char Glyph[2] = {*Letter, 0};
+		TotalWidth += ImGui::CalcTextSize(Glyph).x + Spacing;
+	}
+	const float LineHeight = ImGui::CalcTextSize("Y").y;
+	float PenX = CentreX - TotalWidth * 0.5f;
+	const float PenY = CentreY - LineHeight * 0.5f;
+	const int32 RedAlpha = static_cast<int32>(255.0f * TextFade);
+	const float Glow = TextSize * 0.03f;
+	for (const char* Letter = Words; *Letter; ++Letter)
+	{
+		const char Glyph[2] = {*Letter, 0};
+		Front->AddText(ImVec2(PenX - Glow, PenY), IM_COL32(120, 10, 10, RedAlpha / 4), Glyph);
+		Front->AddText(ImVec2(PenX + Glow, PenY), IM_COL32(120, 10, 10, RedAlpha / 4), Glyph);
+		Front->AddText(ImVec2(PenX, PenY - Glow), IM_COL32(120, 10, 10, RedAlpha / 4), Glyph);
+		Front->AddText(ImVec2(PenX, PenY + Glow), IM_COL32(120, 10, 10, RedAlpha / 4), Glyph);
+		Front->AddText(ImVec2(PenX, PenY), IM_COL32(168, 22, 22, RedAlpha), Glyph);
+		Front->AddText(ImVec2(PenX + Scale, PenY), IM_COL32(168, 22, 22, RedAlpha), Glyph);  // a little weight
+		PenX += ImGui::CalcTextSize(Glyph).x + Spacing;
+	}
+	ImGui::PopFont();
+
+	// After 2 seconds, what Space does, small, under the band.
+	const float PromptFade = FMath::Clamp((Seconds - static_cast<float>(kProtagonistDeathPromptAt)) / 0.6f, 0.0f, 1.0f);
+	if (PromptFade > 0.0f)
+	{
+		const int32 PromptAlpha = static_cast<int32>(235.0f * PromptFade);
+		const char* const Prompt = bHasSave ? "Space: load last save" : "Space: back to the title";
+		ImGui::PushFont(nullptr, TextSize * 0.2f * ToFont);
+		const ImVec2 PromptSize = ImGui::CalcTextSize(Prompt);
+		const float PromptY = CentreY + BandHalf + 14.0f * Scale;
+		Front->AddText(ImVec2(CentreX - PromptSize.x * 0.5f, PromptY), IM_COL32(226, 220, 205, PromptAlpha), Prompt);
+		ImGui::PopFont();
+		ImGui::PushFont(nullptr, TextSize * 0.14f * ToFont);
+		const char* const MenuHint = "Esc: menu";
+		const ImVec2 HintSize = ImGui::CalcTextSize(MenuHint);
+		Front->AddText(ImVec2(CentreX - HintSize.x * 0.5f, PromptY + PromptSize.y + 6.0f * Scale), IM_COL32(150, 150, 142, PromptAlpha), MenuHint);
+		ImGui::PopFont();
+	}
 }
 
 void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
@@ -617,10 +1102,17 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 	const ImGuiWindowFlags PanelFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
 		ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
-	// The time, and pause or 1x (a faster game would outrun the body).
-	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Margin), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+	// The build screen (B): the overseer's own panels are up, with its clock; the walking screen keeps out of their way.
+	if (IsBuildUiOpen())
+	{
+		++HudFramesDrawn;
+		return;
+	}
+
+	// The time, and pause or 1x (a faster game would outrun the body): flush in the top right corner, where the overseer
+	// view has its clock too (sneed 2026-11-25).
+	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x, Viewport->Pos.y), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
 	ImGui::SetNextWindowBgAlpha(0.6f);
-	float TimeBottom = Viewport->Pos.y + Margin + 60.0f * Scale;
 	if (ImGui::Begin("##DirectTime", nullptr, PanelFlags))
 	{
 		const colony::GameTime& Time = Sim.time();
@@ -632,12 +1124,14 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 		ProtagonistSpeedButton("1x", 1, Bridge);
 		// The date, the temperature and the weather (U13).
 		ProtagonistText(USkySubsystem::DescribeDate(Sim) + TEXT("   ") + USkySubsystem::DescribeClimate(Sim));
-		TimeBottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
 	}
 	ImGui::End();
 
-	// The enemy you are locked on to: its name and the health of its worst body part, under the clock.
-	DrawFocus(Bridge, TimeBottom + 6.0f * Scale, Scale);
+	// The enemy you are locked on to: its name and the health of its worst body part, top middle.
+	DrawFocus(Bridge, Viewport->Pos.y + Margin, Scale);
+
+	// Your health and stamina, top left (sneed 2026-11-27: "green under a health bar ... in the top left").
+	DrawVitals(Bridge, Viewport->Pos.x + Margin, Viewport->Pos.y + Margin, Scale);
 
 	// Who you are, bottom left.
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Margin, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
@@ -697,32 +1191,30 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 		ImGui::End();
 	}
 
-	// Keys, bottom right.
-	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - Margin, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
-	ImGui::SetNextWindowBgAlpha(0.6f);
-	if (!USimSubsystem::IsKeyHelpShown())
+	// The key list, bottom right, only while it is asked for (F1, or Menu > Settings > Key list); no "F1 keys" box
+	// otherwise (sneed 2026-11-25).
+	if (USimSubsystem::IsKeyHelpShown())
 	{
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - Margin, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##DirectHints", nullptr, PanelFlags | ImGuiWindowFlags_NoInputs))
 		{
-			ImGui::TextUnformatted("F1  keys");
+			// The keys as they are bound now (Settings > Controls changes them, KeyBindings.h).
+			const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
+			const auto Line = [](const FString& Text) { ImGui::TextUnformatted(TCHAR_TO_UTF8(*Text)); };
+			Line(FString::Printf(TEXT("F1 hide   F3 speed   WASD walk   %s slow   %s sprint on/off   mouse look"), *KeyOf(ERim3DAction::WalkSlow), *KeyOf(ERim3DAction::Sprint)));
+			Line(FString::Printf(TEXT("%s jump   %s roll / dash   right mouse aim (a scoped rifle: its scope)   wheel zoom"), *KeyOf(ERim3DAction::Jump), *KeyOf(ERim3DAction::RollDash)));
+			Line(FString::Printf(TEXT("%s hold: work, and on to the next of its kind / pick up / take weapon   %s put down"), *KeyOf(ERim3DAction::Interact), *KeyOf(ERim3DAction::PutDown)));
+			Line(FString::Printf(TEXT("%s build screen (the bar over this view; %s or Esc back)   %s pick up a gun"), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::EquipWeapon)));
+			Line(FString::Printf(TEXT("%s take over   %s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::TakeOver), *KeyOf(ERim3DAction::SwitchMode)));
+			Line(FString::Printf(TEXT("%s sleep here (18:00 to 6:00)   %s on a bed: sleep   F5 quicksave"), *KeyOf(ERim3DAction::SleepHere), *KeyOf(ERim3DAction::Interact)));
+			if (Rim3DKeys::IsLockOnFocusEnabled())
+			{
+				Line(FString::Printf(TEXT("%s lock on to the next enemy   %s let go"), *KeyOf(ERim3DAction::FocusNextTarget), *KeyOf(ERim3DAction::EndFocus)));
+			}
 		}
+		ImGui::End();
 	}
-	else if (ImGui::Begin("##DirectHints", nullptr, PanelFlags | ImGuiWindowFlags_NoInputs))
-	{
-		// The keys as they are bound now (Settings > Controls changes them, KeyBindings.h).
-		const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
-		const auto Line = [](const FString& Text) { ImGui::TextUnformatted(TCHAR_TO_UTF8(*Text)); };
-		Line(FString::Printf(TEXT("F1 hide   F3 speed   WASD walk   %s slow   %s sprint on/off   mouse look"), *KeyOf(ERim3DAction::WalkSlow), *KeyOf(ERim3DAction::Sprint)));
-		Line(FString::Printf(TEXT("%s jump   %s roll / dash   %s first / third person   wheel zoom"), *KeyOf(ERim3DAction::Jump), *KeyOf(ERim3DAction::RollDash), *KeyOf(ERim3DAction::ToggleView)));
-		Line(FString::Printf(TEXT("%s hold: work / pick up / take weapon   %s put down   %s build"), *KeyOf(ERim3DAction::Interact), *KeyOf(ERim3DAction::PutDown), *KeyOf(ERim3DAction::BuildMode)));
-		Line(FString::Printf(TEXT("%s take over   %s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::TakeOver), *KeyOf(ERim3DAction::SwitchMode)));
-		Line(FString::Printf(TEXT("%s sleep here (18:00 to 6:00)   %s on a bed: sleep   F5 quicksave"), *KeyOf(ERim3DAction::SleepHere), *KeyOf(ERim3DAction::Interact)));
-		if (Rim3DKeys::IsLockOnFocusEnabled())
-		{
-			Line(FString::Printf(TEXT("%s lock on to the next enemy   %s let go"), *KeyOf(ERim3DAction::FocusNextTarget), *KeyOf(ERim3DAction::EndFocus)));
-		}
-	}
-	ImGui::End();
 
 	++HudFramesDrawn;
 }
@@ -814,7 +1306,94 @@ void UProtagonistSubsystem::UpdateFocus(APlayerController& PC, USimSubsystem& Br
 		}
 	}
 	UpdateFlick(PC, Bridge, Focus);
-	UpdateTurnAway(Bridge);
+	// sneed 2026-11-28: the lock no longer lets go when you turn and move away (UpdateTurnAway is no longer called); like
+	// Elden Ring it holds until the enemy is far off (MeleeRules focusBreakRange, 25 m) or out of sight a while (the sim's
+	// own checks), or you let go.
+	TurnAwaySeconds = 0.0f;
+	UpdateAutoFocus(PC, Bridge, Focus);
+}
+
+// sneed 2026-11-27: an enemy who swings at you in melee while you are locked on to nobody and face them gets locked on
+// to by itself (Settings > Controls turns it off). Facing: within ProtagonistAutoFocusCos of the camera's look.
+namespace
+{
+	constexpr float ProtagonistAutoFocusNearMetres = 5.0f;  // a melee enemy locked on to you this near (ours)
+}
+
+void UProtagonistSubsystem::UpdateAutoFocus(APlayerController& PC, USimSubsystem& Bridge, colony::Entity Focus)
+{
+	if (Focus != colony::kNoEntity || !Rim3DKeys::IsAutoFocusAttackerEnabled() || Controlled == colony::kNoEntity)
+	{
+		return;
+	}
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const colony::ThingView* Me = Snapshot.find(Controlled);
+	if (!Me || Me->dead || Me->downed)
+	{
+		return;
+	}
+	const double Yaw = FMath::DegreesToRadians(PC.GetControlRotation().Yaw);
+	const FVector2D Look(FMath::Cos(Yaw), FMath::Sin(Yaw));
+	colony::Entity Best = colony::kNoEntity;
+	float BestDistance = 6.0f;  // metres: a swing from further is a leap that hasn't reached you yet
+	// sneed 2026-11-28 ("for now"): with a melee weapon in hand, a melee enemy near you who is locked on to you gets locked
+	// on to as well, whichever way you face.
+	const colony::Sim* AutoSim = Bridge.GetSim();
+	const auto MeleeHand = [AutoSim](const colony::ThingView& V) { return !V.weapon.valid() || !AutoSim || !AutoSim->combat().isGun(V.weapon); };
+	if (Me->weapon.valid() && MeleeHand(*Me))
+	{
+		float Nearest = ProtagonistAutoFocusNearMetres;
+		for (const colony::ThingView& View : Snapshot.things)
+		{
+			if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed || View.id == Controlled || View.focusTarget != Controlled ||
+				!MeleeHand(View) || View.level != Me->level)
+			{
+				continue;
+			}
+			const float Distance = FVector2D(View.x - Me->x, View.y - Me->y).Size();
+			if (Distance < Nearest)
+			{
+				Nearest = Distance;
+				Best = View.id;
+			}
+		}
+	}
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (Best != colony::kNoEntity)
+		{
+			break;
+		}
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed || View.id == Controlled ||
+			View.meleeTarget != Controlled || View.meleePhase != colony::MeleePhase::Windup)
+		{
+			continue;
+		}
+		const FVector2D To(View.x - Me->x, View.y - Me->y);
+		const float Distance = static_cast<float>(To.Size());
+		if (Distance < 0.05f || Distance > BestDistance || FVector2D::DotProduct(To / Distance, Look) < 0.5)
+		{
+			continue;  // too far, or behind you or off to the side (about 60 degrees either way of the view)
+		}
+		Best = View.id;
+		BestDistance = Distance;
+	}
+	if (Best != colony::kNoEntity && Best != AutoFocusSentFor)
+	{
+		colony::FocusCommand Command;
+		Command.pawn = Controlled;
+		Command.target = Best;
+		Command.mode = colony::FocusMode::Set;
+		Command.anySide = bFocusAnySide;
+		Bridge.Submit(Command);
+		++FocusCommandsSent;
+		++AutoFocusesSent;
+		AutoFocusSentFor = Best;
+	}
+	else if (Best == colony::kNoEntity)
+	{
+		AutoFocusSentFor = colony::kNoEntity;
+	}
 }
 
 namespace
@@ -842,7 +1421,7 @@ void UProtagonistSubsystem::UpdateFlick(APlayerController& PC, USimSubsystem& Br
 	const UWorld* World = GetWorld();
 	const AProtagonistPawn* Player = GetBody();
 	const float Threshold = CVarLockOnFlickMouse.GetValueOnGameThread();
-	if (!World || !Player || Focus == colony::kNoEntity || Player->HasGunDrawn() || Threshold <= 0.0f)
+	if (!World || !Player || Focus == colony::kNoEntity || Player->HasGunDrawn() || Threshold <= 0.0f || bBuildUi)
 	{
 		FlickX = 0.0f;
 		FlickAge = 0.0f;
@@ -926,6 +1505,61 @@ bool UProtagonistSubsystem::GetFocusPoint(FVector& OutPoint) const
 	const float HeightM = FMath::Max(0.3f, Bridge->GetSim()->bodyHeightM(Focus));
 	OutPoint = Bridge->SimToWorld(Target->x, Target->y, Target->level) + FVector(0.0, 0.0, bLow ? 25.0 : HeightM * 100.0 * 0.62);
 	return true;
+}
+
+void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float Top, float Scale)
+{
+	const colony::Snapshot& Snap = Bridge.GetCurrentSnapshot();
+	const colony::ThingView* Me = Snap.souls ? Snap.find(Controlled) : nullptr;
+	if (!Me)
+	{
+		return;
+	}
+	const float Health = FMath::Clamp(Me->dead ? 0.0f : Me->lowestPart, 0.0f, 1.0f);
+	const float Stamina = FMath::Clamp(Me->stamina, 0.0f, 1.0f);
+	ShownStamina = Stamina;
+	// A trail holds a moment where the bar was, then runs down to it; going up it follows at once.
+	const double Now = FPlatformTime::Seconds();
+	const float Delta = FMath::Clamp(static_cast<float>(Now - VitalsLastDrawn), 0.0f, 0.1f);
+	VitalsLastDrawn = Now;
+	const auto Trail = [Now, Delta](float Value, float& Shown, double& HeldUntil)
+	{
+		if (Value >= Shown)
+		{
+			Shown = Value;
+			HeldUntil = Now + 0.6;
+		}
+		else if (Now > HeldUntil)
+		{
+			Shown = FMath::Max(Value, Shown - 0.6f * Delta);
+		}
+	};
+	Trail(Health, HealthTrail, HealthTrailHeldUntil);
+	Trail(Stamina, StaminaTrail, StaminaTrailHeldUntil);
+
+	ImDrawList* Draw = ImGui::GetForegroundDrawList();
+	const float Width = 320.0f * Scale;
+	const auto Bar = [Draw, Left, Width, Scale](float Y, float Height, float Value, float TrailValue, ImU32 Fill, ImU32 TrailColour)
+	{
+		const ImVec2 A(Left, Y);
+		const ImVec2 B(Left + Width, Y + Height);
+		const float Edge = 1.5f * Scale;
+		Draw->AddRectFilled(ImVec2(A.x - Edge, A.y - Edge), ImVec2(B.x + Edge, B.y + Edge), IM_COL32(0, 0, 0, 170));
+		Draw->AddRectFilled(A, B, IM_COL32(25, 22, 18, 200));
+		if (TrailValue > Value)
+		{
+			Draw->AddRectFilled(ImVec2(A.x + Width * Value, A.y), ImVec2(A.x + Width * TrailValue, B.y), TrailColour);
+		}
+		if (Value > 0.0f)
+		{
+			Draw->AddRectFilled(A, ImVec2(A.x + Width * Value, B.y), Fill);
+		}
+		Draw->AddRect(ImVec2(A.x - Edge, A.y - Edge), ImVec2(B.x + Edge, B.y + Edge), IM_COL32(150, 130, 95, 200), 0.0f, Edge);
+	};
+	const float HealthHeight = 12.0f * Scale;
+	Bar(Top, HealthHeight, Health, HealthTrail, IM_COL32(170, 28, 24, 255), IM_COL32(230, 200, 120, 220));
+	Bar(Top + HealthHeight + 6.0f * Scale, 9.0f * Scale, Stamina, StaminaTrail, IM_COL32(48, 150, 60, 255), IM_COL32(200, 230, 150, 200));
+	++VitalsFramesDrawn;
 }
 
 void UProtagonistSubsystem::DrawFocus(USimSubsystem& Bridge, float Top, float Scale)

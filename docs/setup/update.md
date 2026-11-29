@@ -41,7 +41,27 @@ output is committed. Needs Blender 5.2 with MPFB for the MakeHuman steps (`BLEND
 need is missing waits for the next update. `{codex}` in a step is the Codex models folder outside the repo
 (`RIM3D_CODEX` overrides `~\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex`).
 
+## Stopping an update part way
+
+Closing the window or pressing Ctrl+C during an art step leaves that step half done (the MakeHuman import, for
+one, clears its folder first). `update.py` then stamps nothing for it, so the next `update-and-play.bat` runs it
+again. `makehuman-bodies` also lists the creator bodies in its `makes`, so a missing body is redone even when
+nothing changed (2026-11-26: the colony creator showed Unreal's grey dummy after a stopped import).
+
+Each step is stamped with its fingerprint taken when it finishes, not when the update started: steps whose raw
+folders earlier steps fill (`makehuman-bodies` reads the Blender bodies, `hair-grooms` the grown hair) used to look
+changed on every update and ran again for nothing.
+
 ## Test copies (Claude only)
 
 PR test builds on the PC still use separate clones (`pc-standing-ok`), but nobody plays from them, and
 `update.py` never pulls a copy that is not on `main`.
+
+## Letting Claude update without a typed OK
+
+Claude Code's auto mode safety check on the PC used to refuse `git pull` and `update.py` in `C:\Dev\Rim3D` until sneed
+typed OK. `tools/allow-claude-updates.ps1` (run once, 2026-11-28) adds narrow allow rules (`git pull`, `update.py`,
+`update-and-play.bat`, `smoke.ps1`) and an `autoMode.environment` note saying these and the `C:\Dev\Rim3D-*` test
+clones are routine, to `%USERPROFILE%\.claude\settings.json` (auto mode reads `autoMode` only from user settings, not
+project settings; it keeps narrow allow rules and drops broad ones like `Bash(*)`). It keeps existing settings and
+saves a backup. Restart the Claude desktop app afterwards.

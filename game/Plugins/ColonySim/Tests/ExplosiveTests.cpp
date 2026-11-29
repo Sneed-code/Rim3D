@@ -1,3 +1,4 @@
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -263,8 +264,58 @@ TEST_CASE("Explosives: a hard blast knocks a pawn down and away, and it gets up 
     sim->step();
     CHECK(exploSaw(*sim, EventType::CommandFailed));
     exploHeal(*sim, pawn);
-    sim->stepMany(120);
+    sim->stepMany(400);
     CHECK(sim->combat().knockedDownFor(pawn) == 0);
+    CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Standing);
+}
+
+TEST_CASE("Explosives: a knocked down pawn gets up with the get-up clip, never snapped up, and that survives a save") {
+    // sneed (2026-11-27): "when a pawn falls over and gets up they just kind of unnaturally snap back up fast".
+    auto sim = exploSim();
+    const Entity pawn = exploPawn(*sim, 40, 40, "Gun_Revolver");
+    exploHeal(*sim, pawn);
+    exploBlast(*sim, 39.7f, 40.5f);
+    EXPLO_REQUIRE(sim->combat().knockedDownFor(pawn) > 0);
+    // Up the way it fell (sneed 2026-11-28: from the back, up from the back): the side's own get-up (MotionRules getUpClips).
+    const int side = sim->combat().motion().knockdownSide(pawn);
+    EXPLO_REQUIRE(side >= 0);
+    const DefId getUp = sim->combat().motion().clipId(sim->combat().motion().rules().getUpClips[side]);
+    EXPLO_REQUIRE(getUp.valid());
+    // Down until the fall is over, then the get-up clip plays, still knocked down (it can't act) but no longer lying.
+    int steps = 0;
+    while (!sim->combat().gettingUp(pawn) && steps < 600) {
+        exploHeal(*sim, pawn);
+        CHECK(sim->combat().knockedDownFor(pawn) > 0);
+        sim->step();
+        ++steps;
+    }
+    EXPLO_REQUIRE(sim->combat().gettingUp(pawn));
+    CHECK(sim->things().registry().get<BodyMotion>(pawn).clip == getUp);
+    const int rising = sim->combat().knockedDownFor(pawn);
+    CHECK(rising >= 80);  // over about 3 seconds (the clip's own pace), not a snap
+    Snapshot snap;
+    sim->writeSnapshot(snap);
+    const ThingView* view = snap.find(pawn);
+    EXPLO_REQUIRE(view != nullptr);
+    CHECK_FALSE(view->knockedDown);
+    CHECK(view->motionClip == getUp);
+    sim->stepMany(10);
+    sim->submit(ShootCommand{pawn, kNoEntity, 60.0f, 40.0f, 1.0f, true});
+    sim->step();
+    CHECK(exploSaw(*sim, EventType::CommandFailed));
+    // A save mid-way keeps it getting up.
+    SaveLoadResult loaded = loadSim(saveSim(*sim), exploDefs());
+    CHECK_MESSAGE(loaded.error.empty(), loaded.error);
+    EXPLO_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->combat().gettingUp(pawn));
+    CHECK(loaded.sim->combat().knockedDownFor(pawn) == sim->combat().knockedDownFor(pawn));
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    for (int i = 0; i < rising + 5; ++i) {
+        exploHeal(*sim, pawn);
+        sim->step();
+    }
+    CHECK(sim->combat().knockedDownFor(pawn) == 0);
+    CHECK_FALSE(sim->combat().gettingUp(pawn));
     CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Standing);
 }
 
@@ -296,7 +347,7 @@ TEST_CASE("Explosives: a stack of grenades goes on the belt, up to the limit") {
     CHECK(lying == 14);
 }
 
-TEST_CASE("Explosives: a thrown grenade arcs, lands near the target and goes off when its fuse is out") {
+TEST_CASE("Explosives: a thrown grenade arcs, lands near the target and goes off 3 s after its first bounce") {
     auto sim = exploSim();
     const Entity thrower = exploPawn(*sim, 40, 40);
     exploHeal(*sim, thrower);
@@ -317,15 +368,19 @@ TEST_CASE("Explosives: a thrown grenade arcs, lands near the target and goes off
     float landY = 0.0f;
     float blastRadius = 0.0f;
     bool sawFlying = false;
+    bool refusedWhileCooling = false;
     for (int i = 0; i < 400 && blastAt < 0; ++i) {
         sim->step();
         for (const Event& e : sim->events()) {
             if (e.type == EventType::GrenadeThrown) {
                 thrownAt = i;
-            } else if (e.type == EventType::GrenadeLanded) {
+            } else if (e.type == EventType::GrenadeLanded && landedAt < 0) {  // the first touchdown (a bounce, since 2026-11-23)
                 landedAt = i;
                 landX = e.x;
                 landY = e.y;
+                sim->submit(ThrowCommand{thrower, "", kNoEntity, tx, ty, false});  // still cooling down: refused
+            } else if (e.type == EventType::CommandFailed && landedAt >= 0) {
+                refusedWhileCooling = true;
             } else if (e.type == EventType::Explosion) {
                 blastAt = i;
                 blastRadius = e.amount;
@@ -344,17 +399,14 @@ TEST_CASE("Explosives: a thrown grenade arcs, lands near the target and goes off
     EXPLO_REQUIRE(blastAt > landedAt);
     CHECK(thrownAt >= 40);  // the wind-up is 45 steps
     CHECK(sawFlying);
-    CHECK(blastAt - landedAt == 50);  // the fuse
+    CHECK(blastAt - landedAt == 90);  // 3 s after the first bounce (it would be 5 s after the throw if it never bounced)
+    CHECK(refusedWhileCooling);
     CHECK(blastRadius == doctest::Approx(1.9));
     // The miss radius is 1.9 m scaled by distance (8 m of 9) and skill (0.9 at skill 4 here).
     CHECK(std::hypot(landX - tx, landY - ty) <= 1.9f * 8.0f / 9.0f + 0.05f);
     CHECK(sim->explosives().count(thrower) == 1);
     CHECK(sim->things().registry().view<Grenade>().empty());
-    // Cooling down: a second throw is refused until 80 steps after the release.
-    sim->submit(ThrowCommand{thrower, "", kNoEntity, tx, ty, false});
-    sim->step();
-    CHECK(exploSaw(*sim, EventType::CommandFailed));
-    sim->stepMany(40);
+    // Cooling down: a second throw is refused until 80 steps after the release (checked at the touchdown above).
     CHECK(sim->explosives().throwReadyIn(thrower) == 0);
 }
 
@@ -596,7 +648,10 @@ TEST_CASE("Explosives: the grenade launcher lobs a frag shell that bursts like a
     EXPLO_REQUIRE(sim->defs().find("Projectiles", "Shell_Frag") != nullptr);
     const Entity target = exploPawn(*sim, 55, 40);
     exploHeal(*sim, target);
-    sim->submit(ShootCommand{shooter, kNoEntity, 55.5f, 40.5f, sim->map().heightAt(55.5f, 40.5f), true});
+    // At the man's chest: the shell bursts at once on a pawn (on the ground it would bounce and go off 3 s later).
+    float chestX = 0.0f, chestY = 0.0f, chestZ = 0.0f;
+    sim->combat().aimPoint(target, chestX, chestY, chestZ);
+    sim->submit(ShootCommand{shooter, kNoEntity, chestX, chestY, chestZ, true});
     bool fired = false;
     bool rose = false;
     float startZ = 0.0f;
@@ -668,4 +723,23 @@ TEST_CASE("Explosives: the belt's stacks and a throw plan's start, for the playe
     CHECK(plan.startX == doctest::Approx(40.5f));
     CHECK(plan.startZ > sim->map().heightAt(40.5f, 40.5f) + 0.5f);
     CHECK(plan.landX == doctest::Approx(46.5f).epsilon(0.1));
+}
+
+TEST_CASE("Motion data: a bullet's stagger is a short flinch on the spot, with a clip for every side") {
+    // sneed (2026-11-27): "when I shoot someone, esp in the head, the body staggers".
+    auto sim = exploSim();
+    const BodyMotionSystem& motion = sim->combat().motion();
+    for (const char* name : {"Motion_FlinchBack", "Motion_FlinchForward", "Motion_FlinchLeft", "Motion_FlinchRight"}) {
+        const DefId id = motion.clipId(name);
+        CHECK_MESSAGE(id.valid(), name);
+        if (id.valid()) {
+            const float moved = std::fabs(motion.forwardAt(id, 0.3f));
+            CHECK_MESSAGE(moved < 0.5f, name);  // a flinch, not the stumble of a club blow
+        }
+    }
+    const Entity pawn = exploPawn(*sim, 40, 40);
+    sim->stepMany(3);
+    sim->combat().stagger(pawn, HitFrom{true, 20.0f, 40.5f});
+    EXPLO_REQUIRE(sim->combat().motion().moving(pawn));
+    CHECK(sim->things().registry().get<BodyMotion>(pawn).upper);
 }

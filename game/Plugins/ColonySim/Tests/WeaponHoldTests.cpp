@@ -308,8 +308,11 @@ TEST_CASE("Weapon hold: every held weapon has a place on the body, and the hands
         if (hold.grip == HoldGrip::Gun) {
             const HoldPlace* aimed = holdPlaceFor(hold, false, true, false);
             HOLD_REQUIRE(aimed != nullptr);
-            CHECK(aimed->point == HoldPlacePoint::Sight);
-            CHECK(aimed->anchor == HoldAnchor::Head);
+            // Aimed: the sight before the eye, or the stock in the shoulder (rifles' cheek weld, the big guns low on
+            // the shoulder: sneed 2026-11-23).
+            const bool sighted = aimed->point == HoldPlacePoint::Sight && aimed->anchor == HoldAnchor::Head;
+            const bool shouldered = aimed->point == HoldPlacePoint::Stock && aimed->anchor == HoldAnchor::Shoulder;
+            CHECK((sighted || shouldered));
             CHECK(holdPlaceFor(hold, true, true, false)->point == HoldPlacePoint::Sight);
         } else {
             CHECK(holdPlaceFor(hold, false, false, true) != nullptr);
@@ -322,7 +325,8 @@ TEST_CASE("Weapon hold: every held weapon has a place on the body, and the hands
     // hand's palm lies under the fore-end.
     const WeaponHold rifle = holdTestOf(*defs, "Gun_AssaultRifle");
     CHECK(rifle.aim.set);
-    CHECK(rifle.aim.point == HoldPlacePoint::Sight);
+    CHECK(rifle.aim.point == HoldPlacePoint::Stock);  // the stock in the shoulder, cheek on it (sneed's picture 2026-11-23)
+    CHECK(rifle.aim.anchor == HoldAnchor::Shoulder);
     CHECK(rifle.ready.pitch < -10.0f);
     CHECK(rifle.ready.yaw < 0.0f);
     CHECK(rifle.hasOff);
@@ -337,4 +341,14 @@ TEST_CASE("Weapon hold: every held weapon has a place on the body, and the hands
     CHECK(holdPlaceFor(sword, false, false, true) == &sword.block);
     CHECK(holdPlaceFor(sword, true, false, true) == &sword.fpBlock);
     CHECK(holdPlaceFor(sword, false, false, false) == &sword.ready);
+    // With a shield on the arm (sneed 2026-11-28): the one-handed blade's own shield places, beside the shield and held up
+    // behind its edge in a guard; a style without them keeps its own; first person keeps its own.
+    const WeaponHold gladius = holdTestOf(*defs, "Melee_Gladius");
+    CHECK(gladius.shieldBlock.set);
+    CHECK(gladius.shieldReady.set);
+    CHECK(holdPlaceFor(gladius, false, false, true, true) == &gladius.shieldBlock);
+    CHECK(holdPlaceFor(gladius, false, false, false, true) == &gladius.shieldReady);
+    CHECK(holdPlaceFor(gladius, false, false, true, false) == &gladius.block);
+    CHECK(holdPlaceFor(gladius, true, false, true, true) == &gladius.fpBlock);
+    CHECK(holdPlaceFor(sword, false, false, true, true) == &sword.block);
 }

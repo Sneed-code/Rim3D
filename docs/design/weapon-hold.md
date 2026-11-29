@@ -60,6 +60,15 @@ rate, the hands raised into view while ready (off through a swing, whose clip mo
 hand's grip, the other hand on a two-handed grip, the shield on the left forearm (raised before the face while
 blocking). Bare fists jab when a blow lands, the hands taking turns. Melee no longer switches the view to third person.
 
+**Standing a block up** (sneed 2026-11-25: "the animation to block with fists is bad because you lean back; they should
+have a normal, even slightly leaning forward posture"). The fists' guard clip (Mixamo Center Block, held at `blockHold`
+0.55 s) rocks the chest back as if taking a blow. A hold style's `blockUpright` (degrees; the fists' is 4) stands its block
+clip up: each frame the hold layer measures the chest's lean (spine_01 to the neck, in the mesh's space) in the walk under
+it and in the pose with the clip, and where the clip leans back of the walk's lean plus `blockUpright`, turns spine_01
+forward by the difference (at most 35 degrees, never back), times the layer's weight, so it comes and goes with the guard
+and holds through the walk's sway with no pop (`USimPawnAnimInstance::SetUpperUpright`, `PawnChestLean` in
+PawnAnimInstance.cpp). The legs and hips are the walk's, so the feet don't slide.
+
 Guns in first person: the left hand rides a pump gun's fore-end back and forward (`pump` + `cycle` in guns.json), and a
 reload keeps the barrel pointing ahead by `reloadSteady` (the shotgun 0.75) so its stock doesn't swing the muzzle
 across the view.
@@ -195,3 +204,16 @@ along its barrel in 1 cm steps (up to 12 cm) until the stock-to-grip line clears
 above the head bone (both scaled by body size). `GetStockSlideCm` reports it; the gun range smoke notes it. In melee,
 the feet now turn with the body through a swing (`bTurnFeet`), so a turning mace swing no longer twists the spine up to
 60 degrees and the weapon follows the body.
+
+## Shoulder anchor (sneed, 2026-11-23)
+
+**With a shield on the arm** (sneed 2026-11-28) a style's `shieldReady` and `shieldBlock` places come first in third
+person (`colony::holdPlaceFor(..., shield)`): the one-handed blade is held beside the shield (point forward and a little
+out, not across it, so it never goes through the shield) and, guarding, raised at the right side with the blade up
+behind the shield's edge (Elden Ring), instead of the no-shield guard across the body (`places.block`, which still
+serves a sword alone). Neither shows while the body is crouched (only standing bodies are pinned): a drafted swordsman
+no longer crouches in cover between blows like a rifleman (`FighterSystem::act`), which had hidden both guards.
+
+`"anchor": "Shoulder"` places a point at the right upper arm with the aim frame (as `Head`). Rifles (Hold_Rifle,
+sniper, bolt action) put the stock there, cheek on it (sneed's reference picture); the LMG, heavy SMG, minigun and both
+shotguns override their `places.aim` with the stock lower on the shoulder, clear of the face.

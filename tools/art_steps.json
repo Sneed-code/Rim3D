@@ -38,9 +38,17 @@
       "run": [{"python": ["tools/sky_textures.py"]}]
     },
     {
+      "name": "title-art",
+      "what": "Paint the title screen's planet (8K surface, relief, sea glint, city lights), the window's sharp stars and the galaxy (game/Saved/TitleArt; Blender's Python has numpy; a few minutes)",
+      "inputs": ["tools/title_art.py"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/TitleArt/planet_color.r3tx", "game/Saved/TitleArt/planet_normal.r3tx", "game/Saved/TitleArt/planet_rough.r3tx", "game/Saved/TitleArt/planet_lights.r3tx", "game/Saved/TitleArt/sky_view.png", "game/Saved/TitleArt/galaxy.png"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/title_art.py", "--"]}]
+    },
+    {
       "name": "creator-bodies",
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/creator.json"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/creator.json"],
       "needs": ["blender"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
@@ -71,6 +79,21 @@
       "inputs": ["tools/shield_models.py"],
       "needs": ["blender"],
       "run": [{"blender": ["-b", "--python", "tools/shield_models.py", "--", "game/Content/ThirdParty/Shields"]}]
+    },
+    {
+      "name": "shield-download",
+      "what": "Download the real shield models (CC0, assets/shield_real.json)",
+      "inputs": ["tools/shield_download.py", "assets/shield_real.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/shield_download.py"]}]
+    },
+    {
+      "name": "shield-real",
+      "what": "Put the downloaded shields in place of the Codex ones they replace (Blender)",
+      "after": ["shield-models", "shield-download"],
+      "inputs": ["tools/shield_real.py", "assets/shield_real.json"],
+      "needs": ["blender"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/shield_real.py", "--", "game/Content/ThirdParty/Shields"]}]
     },
     {
       "name": "codex-models",
@@ -126,6 +149,12 @@
       "run": [{"commandlet": "SkyArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "see-through-art",
+      "what": "Overseer outlines of people and buildings hidden behind trees",
+      "makes": ["game/Content/Rim3D/Generated/Overseer"],
+      "run": [{"commandlet": "SeeThroughArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],
@@ -139,15 +168,38 @@
     {
       "name": "shield-art",
       "what": "Shields",
-      "after": ["shield-models"],
+      "after": ["shield-models", "shield-real"],
       "raw": ["game/Content/ThirdParty/Shields"],
       "run": [{"commandlet": "ShieldArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "animal-glb-join",
+      "what": "Join the split animal models (the bear, the doe) into one mesh each",
+      "inputs": ["tools/animals/glb_merge.py", "assets/animal_art.json"],
+      "run": [{"python": ["tools/animals/glb_merge.py"]}]
+    },
+    {
+      "name": "cobra-bake",
+      "what": "Bake the Fab cobra's path-driven slither into one in-place clip (assets/raw/fab/snake-cobra)",
+      "inputs": ["tools/animals/cobra_bake.py"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/fab/snake-cobra/source/Cobra.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/cobra_bake.py", "--"]}]
+    },
+    {
+      "name": "leopard-glb",
+      "what": "Write the Fab leopard (our panther) as a GLB with each motion on its own frames (assets/raw/fab/leopard-hybrid-a2)",
+      "inputs": ["tools/animals/leopard_glb.py"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/fab/leopard-hybrid-a2/Leopard.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/leopard_glb.py", "--"]}]
     },
     {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab"],
+      "after": ["animal-glb-join", "codex-models", "cobra-bake", "leopard-glb"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
@@ -171,21 +223,85 @@
       "run": [{"commandlet": "ClothesArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "scan-skin-export",
+      "what": "Write the MetaHuman body and face, the Creator's scanned skin textures and synthesized faces to game/Saved/ScanSkin (for scan-skin-bake)",
+      "inputs": ["assets/scan_skin.json"],
+      "makes": ["game/Saved/ScanSkin/mesh_body.json", "game/Saved/ScanSkin/mesh_face.json", "game/Saved/ScanSkin/textures.json"],
+      "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "scan-skin-bake",
+      "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
+      "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "assets/scan_skin.json"],
+      "after": ["creator-bodies", "scan-skin-export"],
+      "needs": ["blender", "internet"],
+      "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png"],
+      "run": [{"python": ["tools/makehuman/scan_skin.py"]}]
+    },
+    {
       "name": "makehuman-bodies",
       "what": "Bring the creator's bodies and their clothes into the game",
       "inputs": ["assets/makehuman.json"],
-      "after": ["creator-bodies"],
+      "after": ["creator-bodies", "scan-skin-bake"],
       "raw": ["game/Saved/MakeHuman"],
-      "makes": ["game/Content/Rim3D/Generated/MakeHuman"],
+      "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "makehuman-garments",
       "what": "Bring the fitted clothes into the game",
-      "inputs": ["assets/makehuman_garments.json"],
+      "inputs": ["assets/makehuman_garments.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
       "after": ["garments-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
+    },
+    {
+      "name": "mixamo-extra",
+      "what": "Punches and downward blows at the downed (Mixamo clips made in a test copy)",
+      "inputs": ["tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/extra"],
+      "run": [
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LeadJab,CrossPunch,HookPunch,KnifeStabLow,SpearStabLow,OneHandHackLow,TwoHandHackLow,UnarmedStomp", "-nullrhi"]}
+      ]
+    },
+    {
+      "name": "mixamo-guard",
+      "what": "The bare-fist boxing guard block (Mixamo Center Block, sneed 2026-11-23) put onto the game's rig and imported",
+      "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/new"],
+      "needs": ["blender"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/mixamo_prep.py", "--", "assets/raw/mixamo/new", "game/Saved/Mocap/MixamoNew"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=BoxingGuard,BodyBlock", "-nullrhi"]}
+      ]
+    },
+    {
+      "name": "mixamo-climb",
+      "what": "The hand-over-hand wall climb for parkour (Mixamo Climbing Up Wall, sneed 2026-11-28) put onto the game's rig and imported",
+      "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/new"],
+      "needs": ["blender"],
+      "after": ["mixamo-guard"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/mixamo_prep.py", "--", "assets/raw/mixamo/new", "game/Saved/Mocap/MixamoNew"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=ClimbWall", "-nullrhi"]}
+      ]
+    },
+    {
+      "name": "mixamo-motions",
+      "what": "Ladders, stairs, wall runs, hangs, slides, social moves, dances, catwalk and sick-in-bed clips (Mixamo, sneed 2026-11-29) put onto the game's rig and imported",
+      "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/new"],
+      "needs": ["blender"],
+      "after": ["mixamo-climb"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/mixamo_prep.py", "--", "assets/raw/mixamo/new", "game/Saved/Mocap/MixamoNew"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=AscendingStairs,BracedHangDrop,BracedHangShimmy,BracedHangToCrouch,BracedHang,ChangeDirection,ClimbingDownWall,ClimbingDown,ClimbingLadder,ClimbingToTop,DescendingStairs,DescendingStairsB,DiagonalWallRun,DropToFreehang,FreehangClimb,FreehangDrop,HangingIdle,IdleToBracedHang,JumpToHang,LeftShimmy,RightShimmy,RunningSlide,RunningUpStairs,StartClimbingLadder,WalkingUpTheStairs,WallRun,WallRunB,AngryGesture,Bashful,Beckoning,BlowAKiss,Cheering,CheeringWhileSitting,Clapping,Kiss,KissB,Laughing,ShakingHands1,ShakingHands2,SittingClap,SittingLaughing,SittingTalking,StandingArguing,StandingArguingB,Waving,BellyDance,ChickenDance,HipHopDancing,JazzDancing,NorthernSoulDance,RumbaDancing,SalsaDancing,SambaDancing,SillyDancing,SwingDancing,TwistDance,CatwalkIdle,CatwalkIdleTwistL,CatwalkSequence01,CatwalkWalkForward,CatwalkWalkStop,CatwalkWalkTurn180Wide,LayingMildCough,LayingSeizure,LayingSevereCough,LayingVomiting,DrunkIdle,DrunkWalk,SwattingBugs,WipingSweat,Yawn", "-nullrhi"]}
+      ]
     },
     {
       "name": "makehuman-clips",
@@ -198,7 +314,7 @@
     {
       "name": "hair-grooms",
       "what": "Bring the grown strand hair into the game",
-      "inputs": ["assets/hair_grooms.json"],
+      "inputs": ["assets/hair_grooms.json", "game/Source/Rim3DEditor/HairGroomsCommandlet.cpp"],
       "after": ["hair-grow", "makehuman-bodies"],
       "raw": ["game/Saved/Grooms"],
       "makes": ["game/Content/Rim3D/Generated/Grooms"],
@@ -208,6 +324,7 @@
       "name": "gun-art",
       "what": "Guns and melee weapons",
       "inputs": ["assets/guns.json"],
+      "after": ["codex-models"],
       "raw": ["assets/raw/guns", "assets/raw/melee"],
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
@@ -232,6 +349,23 @@
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
     },
     {
+      "name": "power-models",
+      "what": "Turn the downloaded solar panel and wind turbine into game files in Blender",
+      "inputs": ["tools/fab_prep.py", "tools/codex_prep.py", "assets/power_art.json"],
+      "raw": ["assets/raw/fab/wind-turbine", "assets/raw/fab/solar-rack"],
+      "needs": ["blender"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/fab_prep.py", "--"]}]
+    },
+    {
+      "name": "power-art",
+      "what": "Solar panel and wind turbine",
+      "inputs": ["assets/power_art.json"],
+      "after": ["power-models"],
+      "raw": ["assets/raw/power"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/power_art.json", "-nullrhi"]}]
+    },
+    {
       "name": "blood-art",
       "what": "Blood, spray and skin blood",
       "after": ["makehuman-bodies"],
@@ -249,7 +383,7 @@
       "what": "Rain makes everything wet (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "blood-art", "blast-art"],
+                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
     }

@@ -3,6 +3,8 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Sound/AmbientSound.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -24,14 +26,17 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Sound.h"
+#include "ColonySim/Things.h"
 
 #include <imgui.h>
 
@@ -89,6 +94,7 @@ namespace
 		Bed = 5,
 		Weather = 6,
 		Lovin = 7,
+		WeaponLoop = 8,
 	};
 
 	uint64 SoundKey(ESoundKey Kind, uint64 Id) { return (static_cast<uint64>(Kind) << 56) | (Id & 0x00FFFFFFFFFFFFFFull); }
@@ -437,6 +443,7 @@ void USoundSubsystem::LoadCues()
 		Cue.FarCue = UTF8_TO_TCHAR(Def.text("far").c_str());
 		Cue.FarFromM = static_cast<float>(Def.number("farFrom", 0.0));
 		Cue.RepeatS = static_cast<float>(Def.number("repeat", 0.0));
+		Cue.EveryS = FVector2f(static_cast<float>(Def.number("every.0", 0.0)), static_cast<float>(Def.number("every.1", 0.0)));
 		Cue.Tone = SoundMakeTone(UTF8_TO_TCHAR(Def.text("tone.wave", "sine").c_str()), static_cast<float>(Def.number("tone.hz", 440.0)),
 			static_cast<float>(Def.number("tone.seconds", 0.2)), Cue.bLoop, GetTypeHash(Cue.Name));
 		if (const TArray<TSharedPtr<const FSoundClip>>* Have = Files.Find(Cue.Name); Have && !bFirst)
@@ -490,6 +497,16 @@ void USoundSubsystem::LoadCues()
 
 void USoundSubsystem::LoadMusic()
 {
+	// No music in the game at all (sneed 2026-11-28: "remove all default music from my game"): no calm, tense or combat
+	// tracks and no stingers, even if the old downloads are still in Content/ThirdParty/Sounds/music.
+	for (TArray<FString>& Files : MusicFiles)
+	{
+		Files.Reset();
+	}
+	if (MusicFiles.Num() > 0)
+	{
+		return;
+	}
 	const FString MusicFolder = FPaths::Combine(SoundFolder(), TEXT("music"));
 	for (int32 M = 0; M < SoundMusicMoods; ++M)
 	{
@@ -581,6 +598,7 @@ void USoundSubsystem::ResetForSim()
 	LastStepPos.Reset();
 	DoorOpen.Reset();
 	NextCall.Reset();
+	NextMoan.Reset();
 	ThunderAt.Reset();
 	PlaysTotal = 0;
 	Dropped = 0;
@@ -683,7 +701,17 @@ void USoundSubsystem::OnSimEvent(const colony::Event& Event)
 		const colony::Sim* Sim = Source->GetSim();
 		return Sim ? std::string(TCHAR_TO_UTF8(*StepCueAt(*Sim, Cell))) : std::string("Step_Dirt");
 	};
-	colony::soundForEvent(*Source->GetDefs(), Event, DefOf, PendingPlays, Gender, StepAt);
+	// The dead make no vocals (sneed, 2026-11-22): a shot or blow on a corpse gives no grunt.
+	const colony::SoundAliveOf Alive = [Source](colony::Entity E) {
+		const colony::Sim* Sim = Source->GetSim();
+		if (!Sim || !Sim->things().registry().valid(E))
+		{
+			return true;
+		}
+		const colony::Health* Health = Sim->things().registry().try_get<colony::Health>(E);
+		return !Health || !Health->dead;
+	};
+	colony::soundForEvent(*Source->GetDefs(), Event, DefOf, PendingPlays, Gender, StepAt, Alive);
 }
 
 colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
@@ -990,6 +1018,10 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 		{
 			Skip = TEXT("hit grunt over a scream");
 		}
+	}
+	else if (Play.voice == colony::SoundVoice::Moan && bSpeaking)
+	{
+		Skip = TEXT("moan while that pawn speaks");
 	}
 	else if (bScreaming && Now - Sounds[Voice.Sound].StartedAt < SoundScreamRepeatS)
 	{
@@ -1314,6 +1346,27 @@ void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector
 void USoundSubsystem::Tick(float DeltaTime)
 {
 	Now += DeltaTime;
+	// The levels we took from Unreal's samples carry an ambient sound actor playing the Starter Content's music bed
+	// (/Game/Audio/Ambient/BackgroundMix: Starter_Music01 with wind and birds). sneed 2026-11-28: "remove all UE5 default
+	// music from my game". Every such actor is silenced and removed, now and whenever a level streams one in.
+	if (Now >= NextLevelSoundSweep)
+	{
+		NextLevelSoundSweep = Now + 2.0;
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<AAmbientSound> It(World); It; ++It)
+			{
+				if (UAudioComponent* Audio = It->GetAudioComponent())
+				{
+					Audio->Stop();
+					Audio->SetSound(nullptr);
+				}
+				UE_LOG(LogTemp, Display, TEXT("Sound: removed the level's ambient sound actor %s (Unreal sample music)"), *It->GetName());
+				It->Destroy();
+				++LevelSoundsRemoved;
+			}
+		}
+	}
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || !Source->GetDefs())
 	{
@@ -1579,8 +1632,36 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 				}
 			}
 		}
-		// Animals call now and then (cosmetic, Unreal's own random).
-		if (bAnimal && !View.downed && !View.asleep && bNear)
+		// People lying downed and awake moan, groan and beg now and then (cosmetic, Unreal's own random): only while that
+		// pawn's voice is silent, so a hit grunt or a scream always wins.
+		if (!bAnimal && View.downedAwake && bNear)
+		{
+			float& Next = NextMoan.FindOrAdd(Id);
+			const FString CueName = Source.GetDefs() && View.def.valid()
+				? FString(UTF8_TO_TCHAR(colony::soundDownedVoice(Source.GetDefs()->get(View.def), GenderOf(View.id)).c_str())) : FString();
+			const FCue* Cue = CueName.IsEmpty() ? nullptr : FindCue(CueName);
+			if (Cue && Next <= 0.0f)
+			{
+				Next = Random.FRandRange(1.5f, FMath::Max(Cue->EveryS.X, 2.0f));  // the first a moment after going down
+			}
+			Next -= Delta;
+			if (Cue && Next <= 0.0f)
+			{
+				colony::SoundPlay Play;
+				Play.cue = TCHAR_TO_UTF8(*CueName);
+				Play.entity = View.id;
+				Play.voice = colony::SoundVoice::Moan;
+				PlayVoice(*Cue, Play, Location + FVector(0.0, 0.0, 20.0));
+				Next = Random.FRandRange(FMath::Max(Cue->EveryS.X, 1.0f), FMath::Max(Cue->EveryS.Y, Cue->EveryS.X + 1.0f));
+			}
+		}
+		else if (!bAnimal)
+		{
+			NextMoan.Remove(Id);
+		}
+		// Animals, mechanoids and chitinids call now and then (cosmetic, Unreal's own random).
+		const bool bCalls = bAnimal || !SoundsOfDef(View.def).Idle.IsEmpty();
+		if (bCalls && !View.downed && !View.asleep && bNear)
 		{
 			float& Next = NextCall.FindOrAdd(Id);
 			if (Next <= 0.0f)
@@ -1649,6 +1730,47 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 			KeepLoop(Slots.Loop, SoundKey(ESoundKey::Building, SoundEntityId(View.id)), Location, colony::kNoEntity, false, 1.0f);
 		}
 	}
+	// Weapons in hand that hum (the plasma sword) or spin (the minigun's motor, sneed 2026-11-23: "a wind up ... a wind
+	// down that dynamically winds up again if you resume"): one loop each, its pitch and loudness following the barrels'
+	// spin, so letting go and firing again bends the same sound back up instead of cutting it.
+	const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+	const colony::DefDatabase& LoopDefs = *Source.GetDefs();
+	for (const colony::ThingView& View : Snap.things)
+	{
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed || !View.weapon.valid())
+		{
+			continue;
+		}
+		const colony::Def& WeaponDef = LoopDefs.get(View.weapon);
+		const FString Hum = UTF8_TO_TCHAR(colony::soundSlot(WeaponDef, "hum").c_str());
+		const FString Spin = UTF8_TO_TCHAR(colony::soundSlot(WeaponDef, "spin").c_str());
+		if (Hum.IsEmpty() && Spin.IsEmpty())
+		{
+			continue;
+		}
+		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 100.0);
+		if (FVector::DistSquared(Location, Ears) > FMath::Square(12000.0f))
+		{
+			continue;
+		}
+		if (!Hum.IsEmpty())
+		{
+			KeepLoop(Hum, SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(Hum) << 32), Location, View.id, false, 1.0f);
+		}
+		const float Share = !Spin.IsEmpty() && Draw ? Draw->GetSpinShare(View.id) : 0.0f;
+		if (Share > 0.02f)
+		{
+			const uint64 Key = SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(Spin) << 32);
+			KeepLoop(Spin, Key, Location, View.id, false, 1.0f);
+			if (const int32* Found = LoopsByKey.Find(Key))
+			{
+				FSound& Motor = Sounds[*Found];
+				Motor.Gain = FMath::Sqrt(Share);
+				Motor.Pitch = 0.45f + 0.65f * Share;
+				Motor.bLivePitch = true;
+			}
+		}
+	}
 	for (auto It = DoorOpen.CreateIterator(); It; ++It)
 	{
 		if (!Doors.Contains(It.Key()))
@@ -1660,7 +1782,8 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 	for (int32 I = 0; I < Sounds.Num(); ++I)
 	{
 		FSound& Sound = Sounds[I];
-		if (!Sound.bDead && Sound.bScanned && !Sound.bSeen && (Sound.Key >> 56) == static_cast<uint64>(ESoundKey::Building))
+		if (!Sound.bDead && Sound.bScanned && !Sound.bSeen &&
+			((Sound.Key >> 56) == static_cast<uint64>(ESoundKey::Building) || (Sound.Key >> 56) == static_cast<uint64>(ESoundKey::WeaponLoop)))
 		{
 			LoopsByKey.Remove(Sound.Key);
 			StopSound(I);
@@ -1778,6 +1901,8 @@ void USoundSubsystem::StartVoice(int32 VoiceIndex, int32 SoundIndex)
 	// A loop that comes back into range picks up where it would be by now.
 	const int64 Offset = Sound.Cue->bLoop && Sound.Clip ? static_cast<int64>((Now - Sound.StartedAt) * Sound.Clip->SampleRate) : 0;
 	Wave->Setup(Sound.Clip, Sound.Cue->bLoop, Offset);
+	// The death sting keeps its own pitch and speed while the world is slowed to a fifth: Unreal's audio is never slowed
+	// by global time dilation (the voice wave is fed on the audio thread in real time), so nothing needs setting here.
 	UAudioComponent* Component = Voice.Component;
 	Component->Stop();
 	// Never let Unreal's own voice limit or silence check drop it: which sounds play is decided here.
@@ -2004,6 +2129,10 @@ void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
 		UAudioComponent* Component = Voices[Sound.Voice].Component;
 		Component->SetWorldLocation(Sound.Location);
 		Component->SetVolumeMultiplier(Sound.Volume);
+		if (Sound.bLivePitch)
+		{
+			Component->SetPitchMultiplier(Sound.Pitch);
+		}
 		SoundApplyFilter(Component, Sound.Cutoff);
 	}
 	MaxVoicesInUse = FMath::Max(MaxVoicesInUse, GetVoicesInUse());

@@ -198,8 +198,10 @@ TEST_CASE("Day length: a melee swing takes the same steps whatever the day lengt
             sim->step();
             ++steps;
         }
-        // No skills: Melee 4, 0.88 of the pace (real-time-combat.md): 20 steps of wind-up and 48 of recovery.
-        CHECK(steps == 68);
+        // No skills: Melee 4, 0.88 of the pace (real-time-combat.md): 68 steps at RimWorld's pace; a person's fists swing
+        // at half of that with no pause (MeleeRules unarmedTimeFactor, unarmedGapSteps: sneed 2026-11-24), about 34.
+        CHECK(steps >= 32);
+        CHECK(steps <= 37);
         if (first < 0) {
             first = steps;
         }

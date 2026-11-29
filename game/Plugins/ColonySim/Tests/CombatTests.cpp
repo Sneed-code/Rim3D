@@ -1,5 +1,6 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -166,6 +167,7 @@ TEST_CASE("Combat: an aimed shot hits a standing man as often as RimWorld's hit 
         const Entity target = combatTestPawn(*sim, 20 + distance, 40);
         sim->things().registry().get<Posture>(target).facingX = -1.0f;  // facing the shooter
         sim->things().registry().get<Posture>(target).facingY = 0.0f;
+        const Position home = sim->things().registry().get<Position>(target);
         const float spreadSlope = sim->combat().spread(rifle, skill, static_cast<float>(distance), false);
         int hits = 0;
         const int shots = 500;
@@ -174,6 +176,13 @@ TEST_CASE("Combat: an aimed shot hits a standing man as often as RimWorld's hit 
             if (hit.hit == ProjectileHitKind::Pawn || hit.hit == ProjectileHitKind::Armor) {
                 ++hits;
                 combatTestHeal(*sim, target);
+                // A standing man: let a hit's flinch (MotionRules.flinchClip) play out and face the shooter again.
+                for (int wait = 0; wait < 60 && sim->combat().motion().moving(target); ++wait) {
+                    sim->step();
+                }
+                sim->things().registry().replace<Position>(target, home);
+                sim->things().registry().get<Posture>(target).facingX = -1.0f;
+                sim->things().registry().get<Posture>(target).facingY = 0.0f;
             }
         }
         // RimWorld: shooter accuracy 94% per metre at skill 4, the rifle's accuracy at that range.
@@ -295,9 +304,9 @@ TEST_CASE("Combat: armor softens every hit by the same share, wherever it lands,
                 }
                 if (e.type == EventType::ProjectileHit && (e.hit == ProjectileHitKind::Armor || e.hit == ProjectileHitKind::Pawn)) {
                     stopped += e.hit == ProjectileHitKind::Armor ? 1 : 0;
-                    // A revolver bullet, 12 damage halved by tuning.json to 6, 75% blunt and 25% sharp, 18% penetration:
-                    // the vest's 15% blunt and 30% sharp work at 82% (docs/design/armour.md).
-                    const float expected = 4.5f / (1.0f + 0.15f * 0.82f) + 1.5f / (1.0f + 0.30f * 0.82f);
+                    // A revolver bullet, 12 damage halved by tuning.json and +25% for the revolver (7.5), 75% blunt and 25%
+                    // sharp, 18% penetration: the vest's 15% blunt and 30% sharp work at 82% (docs/design/armour.md).
+                    const float expected = 5.625f / (1.0f + 0.15f * 0.82f) + 1.875f / (1.0f + 0.30f * 0.82f);
                     if (e.amount != doctest::Approx(expected).epsilon(0.001)) {
                         ++bruised;
                         MESSAGE("amount " << e.amount << " expected " << expected);

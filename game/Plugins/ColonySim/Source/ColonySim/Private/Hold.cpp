@@ -33,7 +33,7 @@ HoldPlace holdPlaceAt(const Def& def, const std::string& path, const HoldPlace& 
     HoldPlace p;
     p.set = true;
     const std::string anchor = def.text((path + ".anchor").c_str(), "Chest");
-    p.anchor = anchor == "Head" ? HoldAnchor::Head : (anchor == "View" ? HoldAnchor::View : HoldAnchor::Chest);
+    p.anchor = anchor == "Head" ? HoldAnchor::Head : anchor == "View" ? HoldAnchor::View : anchor == "Shoulder" ? HoldAnchor::Shoulder : HoldAnchor::Chest;
     const std::string point = def.text((path + ".point").c_str(), "Main");
     p.point = point == "Sight" ? HoldPlacePoint::Sight : (point == "Stock" ? HoldPlacePoint::Stock : HoldPlacePoint::Main);
     p.at = holdPointAt(def, path + ".at", HoldPoint{});
@@ -53,6 +53,8 @@ void holdPlacesFrom(const Def& def, const std::string& prefix, WeaponHold& out) 
     out.fpReady = holdPlaceAt(def, prefix + "fpReady", out.fpReady);
     out.fpAim = holdPlaceAt(def, prefix + "fpAim", out.fpAim);
     out.fpBlock = holdPlaceAt(def, prefix + "fpBlock", out.fpBlock);
+    out.shieldReady = holdPlaceAt(def, prefix + "shieldReady", out.shieldReady);
+    out.shieldBlock = holdPlaceAt(def, prefix + "shieldBlock", out.shieldBlock);
 }
 
 void holdOffTurnFrom(const Def& def, const std::string& path, WeaponHold& out) {
@@ -81,6 +83,8 @@ bool holdFromStyle(const DefDatabase& defs, const std::string& name, WeaponHold&
     out.rake = static_cast<float>(style->number("rake", 0.0));
     out.hasSupport = style->count("support") >= 3;
     out.support = holdPointAt(*style, "support", HoldPoint{});
+    out.hasBlockOff = style->count("blockOff") >= 3;
+    out.blockOff = holdPointAt(*style, "blockOff", HoldPoint{});
     holdOffTurnFrom(*style, "offTurn", out);
     holdPlacesFrom(*style, "places.", out);
     return true;
@@ -151,9 +155,13 @@ bool shieldHoldFor(const DefDatabase& defs, DefId shield, WeaponHold& out) {
     return true;
 }
 
-const HoldPlace* holdPlaceFor(const WeaponHold& hold, bool firstPerson, bool aimed, bool blocking) {
-    const HoldPlace* wants[6] = {};
+const HoldPlace* holdPlaceFor(const WeaponHold& hold, bool firstPerson, bool aimed, bool blocking, bool shield) {
+    const HoldPlace* wants[8] = {};
     int n = 0;
+    if (shield && !firstPerson && !aimed) {
+        if (blocking) wants[n++] = &hold.shieldBlock;
+        else wants[n++] = &hold.shieldReady;
+    }
     if (firstPerson) {
         if (aimed) wants[n++] = &hold.fpAim;
         if (blocking) wants[n++] = &hold.fpBlock;

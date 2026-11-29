@@ -1,7 +1,7 @@
-# MegascreenTelevision (budget 10k tris, 2048 textures + emissive)
-Game use: MegascreenTelevision, a huge wall-size screen colonists watch together, 3 x 1 cells, ~2.9 m wide,
-~1.9 m tall with its stand. A very thin-bezel panel (~2.8 x 1.6 m) on a low wide media console with speakers
-built in at both ends and cable management at the back. The screen shows a dim generic landscape (emissive
-mask, not too bright). Satin black and dark wood, dust on the top edge, fingerprints on the console.
-Separate parts: `Body`. Empty `Screen` at the screen centre.
-Axis: building convention, the screen facing -Y.
+# MegascreenTelevision (budget 8k tris, 2048 textures)
+Game use: MegascreenTelevision, a big wall-sized screen for recreation, 3 x 1 cells (2.9 x 0.9 m footprint),
+~1.9 m tall overall. A large thin screen (~2.6 x 1.5 m) on a heavy steel stand with feet, speaker bars under it,
+cable runs, a small media box; the screen shows a faint generic emissive picture (soft abstract jungle landscape
+colours, no text, no logos). Scuffed frame, dust.
+Separate parts: `Body`, `Screen` (screen face, own emissive material).
+Axis: building convention, the front (working side) facing -Y.

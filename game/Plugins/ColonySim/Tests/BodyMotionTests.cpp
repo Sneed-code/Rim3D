@@ -282,11 +282,11 @@ TEST_CASE("Motion: bodies don't pass through each other: an equal body is shoved
     CHECK(motionTestPos(*sim, mover).x < moverStart + 3.0f * motion.sizeScale(mover) - 0.5f);  // and it cost the mover ground
     CHECK(motion.shoves() > 0);
 
-    // The same dash into a thrumbo: it barely moves, and the man is stopped at its flank.
+    // The same dash into an elephant: it barely moves, and the man is stopped at its flank.
     auto sim2 = motionTestSim();
     BodyMotionSystem& motion2 = sim2->combat().motion();
     const Entity runner = motionTestPawn(*sim2, 20.5f, 30.5f);
-    const Entity beast = motionTestPawn(*sim2, 23.0f, 30.5f, nullptr, "Thrumbo");
+    const Entity beast = motionTestPawn(*sim2, 23.0f, 30.5f, nullptr, "Elephant");
     sim2->stepMany(3);
     motionTestFace(*sim2, runner, 1.0f, 0.0f);
     const Position beastStart = motionTestPos(*sim2, beast);
@@ -455,7 +455,7 @@ TEST_CASE("Motion: how close a fighter must be follows its height, its weapon an
     const Entity knife = motionTestPawn(*sim, 20.5f, 20.5f, "Melee_Knife");
     const Entity spear = motionTestPawn(*sim, 22.5f, 20.5f, "Melee_Spear");
     const Entity man = motionTestPawn(*sim, 30.5f, 20.5f);
-    const Entity beast = motionTestPawn(*sim, 40.5f, 20.5f, nullptr, "Thrumbo");
+    const Entity beast = motionTestPawn(*sim, 40.5f, 20.5f, nullptr, "Elephant");
     sim->stepMany(3);
     entt::registry& reg = sim->things().registry();
     reg.get_or_emplace<PawnLooks>(knife).height = 1.0f;
@@ -463,7 +463,7 @@ TEST_CASE("Motion: how close a fighter must be follows its height, its weapon an
     const MeleeSystem& melee = sim->melee();
     // The weapon.
     CHECK(melee.engageDistance(spear, man) > melee.engageDistance(knife, man) + 0.5f);
-    // The target's size: a thrumbo's flank is nearer than its centre.
+    // The target's size: an elephant's flank is nearer than its centre.
     CHECK(melee.engageDistance(knife, beast) > melee.engageDistance(knife, man) + 0.2f);
     // The attacker's height: a tall fighter reaches further, a short one less.
     const float average = melee.reach(knife);
@@ -474,7 +474,7 @@ TEST_CASE("Motion: how close a fighter must be follows its height, its weapon an
     CHECK(tall > average);
     CHECK(small < average);
     CHECK(tall - small == doctest::Approx(average * 0.21f * melee.rules().reachHeightFollow).epsilon(0.01));
-    // And inReach agrees: at the thrumbo's flank the knife reaches, at the same distance from a man's centre it doesn't.
+    // And inReach agrees: at the elephant's flank the knife reaches, at the same distance from a man's centre it doesn't.
     reg.get<PawnLooks>(knife).height = 1.0f;
     Position& p = reg.get<Position>(knife);
     const float d = melee.engageDistance(knife, beast);
@@ -570,10 +570,11 @@ TEST_CASE("Motion: a blow at a body on the ground plays the weapon's downward cl
         bool down;
         DefId wanted;
     };
-    // A weapon with a finisher (MeleeRules finishers, sneed 2026-11-20) plays that at the downed instead of a clip: the
-    // knife and the gladius have one, so at a body on the ground they step in and play no clip (an invalid clip).
+    // A weapon with a finisher (MeleeRules finishers, sneed 2026-11-20) plays that at the downed instead of a low clip.
+    // A finisher whose whole-body clip is measured plays that clip (sneed 2026-11-22: the gladius's low hack, here a
+    // test clip); one whose clip isn't (the knife's kneel is not among these test clips) steps in and plays no clip.
     const Case cases[] = {{"Melee_Knife", false, slash}, {"Melee_Knife", true, DefId{}}, {"Melee_Gladius", false, slash},
-                          {"Melee_Gladius", true, DefId{}}, {nullptr, false, jab},         {nullptr, true, jab}};
+                          {"Melee_Gladius", true, hack}, {nullptr, false, jab},         {nullptr, true, jab}};
     float x = 10.5f;
     for (const Case& c : cases) {
         x += 6.0f;
@@ -637,17 +638,11 @@ TEST_CASE("Motion: the player's own swing leaves the feet free: walking goes on,
     sim->step();
     MOTION_REQUIRE(sim->melee().winding(player));
     MOTION_REQUIRE(motion.moving(player));
-    const BodyMotion& m = sim->things().registry().get<BodyMotion>(player);
-    CHECK(m.upper);
-    CHECK(m.freeFeet);
-    CHECK_FALSE(motion.holdsBody(player));
-    Snapshot snap;
-    sim->writeSnapshot(snap);
-    const ThingView* view = snap.find(player);
-    MOTION_REQUIRE(view != nullptr);
-    CHECK(view->motionUpper);
-    CHECK(view->motionFreeFeet);
-    // Walking sideways through the swing: every step's move is taken, and the clip adds nothing of its own.
+    // From standing (sneed 2026-11-23: "step forward, not lean") the whole body plays the swing: its step carries the feet.
+    CHECK_FALSE(sim->things().registry().get<BodyMotion>(player).freeFeet);
+    CHECK(motion.holdsBody(player));
+    // Walking sideways through the swing: the first step hands the clip to the arms and the chest, every step's move
+    // is taken, and the clip adds nothing of its own.
     const Position start = motionTestPos(*sim, player);
     float y = start.y;
     for (int i = 0; i < 10 && motion.moving(player); ++i) {
@@ -656,6 +651,18 @@ TEST_CASE("Motion: the player's own swing leaves the feet free: walking goes on,
         sim->step();
         CHECK(motionTestPos(*sim, player).y == doctest::Approx(y));
         CHECK(motionTestPos(*sim, player).x == doctest::Approx(start.x));
+        if (i == 0) {
+            const BodyMotion& m = sim->things().registry().get<BodyMotion>(player);
+            CHECK(m.upper);
+            CHECK(m.freeFeet);
+            CHECK_FALSE(motion.holdsBody(player));
+            Snapshot snap;
+            sim->writeSnapshot(snap);
+            const ThingView* view = snap.find(player);
+            MOTION_REQUIRE(view != nullptr);
+            CHECK(view->motionUpper);
+            CHECK(view->motionFreeFeet);
+        }
     }
     // The swing still lands: its reach makes up for the step the clip no longer takes.
     for (int s = 0; s < 120 && sim->melee().winding(player); ++s) {

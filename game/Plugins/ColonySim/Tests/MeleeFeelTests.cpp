@@ -7,6 +7,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Souls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Snapshot.h"
@@ -107,6 +108,7 @@ void feelTestFace(Sim& sim, Entity pawn, float x, float y) {
 void feelTestHeal(Sim& sim, Entity pawn) {
     sim.things().registry().replace<Health>(pawn, Health{});
     sim.health().refresh(pawn);
+    sim.things().registry().remove<Stamina, PoiseMeter>(pawn);  // rested too (souls-combat.md)
 }
 
 // Steps from the start of a swing until the pawn can swing again.
@@ -259,13 +261,21 @@ TEST_CASE("Swing speed: the club swings twice as fast, other melee weapons half 
     const int gladius = feelTestSwingSteps("Melee_Gladius");  // RimWorld 2 s, now 1.33 s
     const int longsword = feelTestSwingSteps("Melee_Longsword");  // 2.45 s, halved (#363), now a third
     MESSAGE("club " << club << ", gladius " << gladius << ", longsword " << longsword << " steps");
-    // At the default Melee skill (4) a swing takes 1 / 0.88 of the weapon's time.
-    CHECK(club >= 32);
-    CHECK(club <= 36);
-    CHECK(gladius >= 43);
-    CHECK(gladius <= 48);
-    CHECK(longsword >= 26);
-    CHECK(longsword <= 30);
+    // At the default Melee skill (4) a swing takes 1 / 0.88 of the weapon's time, and every swing 0.75 of that
+    // (attackTimeFactor: 0.75 "33% faster", then sneed 2026-11-23 again "slow it down 33%": 1.125).
+    const float f = feelTestSim(1)->melee().rules().attackTimeFactor;
+    CHECK(club >= static_cast<int>(32.0f * f));
+    CHECK(club <= static_cast<int>(std::ceil(36.0f * f)));
+    if (feelTestSim(1)->melee().soulsOn()) {
+        // Elden Ring style (souls-combat.md): the gladius swings its moveset's light attack, about a second all told.
+        CHECK(gladius >= 20);
+        CHECK(gladius <= 40);
+    } else {
+        CHECK(gladius >= static_cast<int>(43.0f * f));
+        CHECK(gladius <= static_cast<int>(std::ceil(48.0f * f)));
+    }
+    CHECK(longsword >= static_cast<int>(26.0f * f));
+    CHECK(longsword <= static_cast<int>(std::ceil(30.0f * f)));
 }
 
 TEST_CASE("Landing blows: the player's swing at its lock just past its reach still goes at it, and lands once in reach") {
@@ -282,11 +292,12 @@ TEST_CASE("Landing blows: the player's swing at its lock just past its reach sti
     sim->submit(MeleeCommand{hero});
     sim->step();
     CHECK(sim->things().registry().get<Melee>(hero).target == enemy);
-    // The player walks on under the swing; the blow lands.
+    // The player runs on under the swing (since sneed 2026-11-28 the sword's swing carries nobody in: the feet are the
+    // player's); the blow lands.
     bool hit = false;
     for (int s = 0; s < 40 && !hit; ++s) {
         Position& p = sim->things().registry().get<Position>(hero);
-        sim->submit(DirectMoveCommand{hero, p.x + 0.05f, p.y});
+        sim->submit(DirectMoveCommand{hero, p.x + 0.08f, p.y});
         sim->step();
         for (const Event& e : sim->events()) {
             hit = hit || (e.type == EventType::MeleeHit && e.thing == hero && (e.message == "hit" || e.message == "deflected"));
@@ -333,6 +344,58 @@ TEST_CASE("Landing blows: a target that shuffles a little after the line is fixe
     CHECK(hit);
 }
 
+TEST_CASE("Swing speed: a person's fists punch at half the first batch's pace with no pause between, and weakly (sneed 2026-11-24)") {
+    const int fists = feelTestSwingSteps(nullptr);  // RimWorld 2 s at Melee 10; Melee 4: 68 steps
+    const MeleeRules& rules = feelTestSim(1)->melee().rules();
+    MESSAGE("fists " << fists << " steps");
+    // Their own pace (not times attackTimeFactor), plus the pause.
+    const float expected = 68.0f * rules.unarmedTimeFactor + static_cast<float>(rules.unarmedGapSteps);
+    CHECK(fists >= static_cast<int>(expected) - 1);
+    CHECK(fists <= static_cast<int>(std::ceil(expected)) + 1);
+    // "fist attacks are too fast still, half it" (2026-11-24): twice the 2026-11-23 pace of about 20 steps.
+    CHECK(fists >= 32);
+    CHECK(fists <= 37);
+    CHECK(rules.unarmedGapSteps == 0);       // "no delay between"
+    CHECK(rules.unarmedPowerFactor < 1.0f);  // "and weak"
+}
+
+TEST_CASE("Swing speed: the player's next punch starts in the last steps of the last one's recovery (sneed 2026-11-25)") {
+    auto sim = feelTestSim(302);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, nullptr);
+    const Entity other = feelTestPawn(*sim, 34.5f, 30.5f, "Melee_Mace");
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    const int chain = sim->melee().rules().playerFistChainSteps;
+    FEEL_REQUIRE(chain > 0);
+    std::string why;
+    FEEL_REQUIRE(sim->melee().attack(hero, kNoEntity, true, &why));
+    // Early in the recovery: not yet.
+    int steps = 0;
+    while (sim->things().registry().get<Melee>(hero).phase != MeleePhase::Recovery && steps < 200) {
+        sim->step();
+        ++steps;
+    }
+    FEEL_REQUIRE(sim->things().registry().get<Melee>(hero).stepsLeft > chain);
+    CHECK_FALSE(sim->melee().attack(hero, kNoEntity, true, &why));
+    // Within the last playerFistChainSteps: the next punch winds up at once.
+    while (sim->things().registry().get<Melee>(hero).stepsLeft > chain && steps < 400) {
+        sim->step();
+        ++steps;
+    }
+    CHECK(sim->things().registry().get<Melee>(hero).phase == MeleePhase::Recovery);
+    CHECK(sim->melee().attack(hero, kNoEntity, true, &why));
+    CHECK(sim->things().registry().get<Melee>(hero).phase == MeleePhase::Windup);
+    // Only the player's bare fists: a pawn with a weapon still waits for its recovery to end.
+    sim->step();
+    FEEL_REQUIRE(sim->melee().attack(other, kNoEntity, true, &why));
+    steps = 0;
+    while (!(sim->things().registry().get<Melee>(other).phase == MeleePhase::Recovery &&
+             sim->things().registry().get<Melee>(other).stepsLeft <= chain) && steps < 400) {
+        sim->step();
+        ++steps;
+    }
+    CHECK_FALSE(sim->melee().attack(other, kNoEntity, true, &why));
+}
+
 TEST_CASE("Defending: an enemy fighter dodges some of the player's knife swings by skill, and the rest land") {
     auto sim = feelTestSim(318);
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Knife");
@@ -364,7 +427,7 @@ TEST_CASE("Defending: an enemy fighter dodges some of the player's knife swings 
         }
     }
     MESSAGE(swings << " swings, " << hits << " hits, " << dodges << " dodges");
-    CHECK(dodges >= 3);
+    CHECK(dodges >= 1);  // (3 or more before the swings got a quarter faster, sneed 2026-11-23: fewer are read in time)
     CHECK(hits >= 10);
 }
 
@@ -444,7 +507,9 @@ TEST_CASE("Finishers: every melee weapon of sneed's four kinds has its own finis
     CHECK(moveOf("Melee_Longsword") == "Sword");
 }
 
-TEST_CASE("Finishers: a knife at a downed enemy kneels into a slow slam that lands at its hit time, holding the body still") {
+TEST_CASE("Finishers: a knife at a downed enemy plays its whole-body kneeling clip, the blow at its hit time, the body held") {
+    // sneed 2026-11-22: "you only made the arms move but not the whole body as an animation". The knife's finisher is
+    // a measured whole-body clip (down on the knees, both hands driven down), not a pose made by hand.
     auto sim = feelTestSim(402);
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Knife");
     const Entity enemy = feelTestDowned(*sim, hero, 0.9f);
@@ -455,35 +520,47 @@ TEST_CASE("Finishers: a knife at a downed enemy kneels into a slow slam that lan
     const MeleeFinisher* f = sim->melee().finisherOf(hero);
     FEEL_REQUIRE(f != nullptr);
     CHECK(f->move == "Knife");
-    CHECK(f->kneel);
-    const int hitStep = static_cast<int>(std::lround(f->hitSeconds * 30.0f));
-    const int total = static_cast<int>(std::lround(f->seconds * 30.0f));
+    const int finisher = sim->things().registry().get<Melee>(hero).finisher;
+    CHECK(sim->melee().finisherPlaysClip(finisher));
+    const BodyMotionSystem& motion = sim->combat().motion();
+    const MotionClip* clip = motion.clip(f->clip);
+    FEEL_REQUIRE(clip != nullptr);
+    FEEL_REQUIRE(motion.moving(hero));
+    CHECK(sim->things().registry().get<BodyMotion>(hero).clip == clip->def);
+    const int hitStep = static_cast<int>(std::lround(f->hitSeconds * 30.0f * sim->melee().rules().attackTimeFactor * sim->melee().rules().lowTimeFactor));
+    // The finisher lasts as long as the clip, played at the pace that lands its blow on the hit step.
+    const int total = sim->things().registry().get<Melee>(hero).finisherSteps;
+    const int clipTotal = static_cast<int>(std::lround(clip->seconds * static_cast<float>(hitStep) / sim->melee().finisherClipHit(finisher)));
+    CHECK(std::abs(total - clipTotal) <= 1);
+    const Position start = sim->things().registry().get<Position>(hero);
+    Position end = start;
     int struckAt = -1;
     int readyAt = -1;
     float sawT = 0.0f;
-    float apartAtHit = -1.0f;
     for (int s = 1; s <= total + 10; ++s) {
-        // The player keeps pushing forward: through a finisher the body stays where it knelt.
-        const Position before = sim->things().registry().get<Position>(hero);
-        if (s > hitStep / 2) {
-            sim->submit(DirectMoveCommand{hero, before.x, before.y + 0.08f});
+        // The player keeps pushing forward: through a finisher the body stays where the clip has it.
+        const bool inFinisher = sim->melee().finisherOf(hero) != nullptr;
+        if (s > hitStep / 2 && inFinisher) {
+            const Position& now = sim->things().registry().get<Position>(hero);
+            sim->submit(DirectMoveCommand{hero, now.x, now.y + 0.08f});
         }
         sim->step();
-        if (s > hitStep / 2 && sim->melee().finisherOf(hero) != nullptr) {
-            CHECK(std::fabs(sim->things().registry().get<Position>(hero).y - before.y) < 1e-3f);
+        if (inFinisher) {
+            end = sim->things().registry().get<Position>(hero);
         }
         for (const Event& e : sim->events()) {
             if (e.type == EventType::MeleeHit && e.thing == hero && struckAt < 0) {
                 struckAt = s;
-                const Position& hp = sim->things().registry().get<Position>(hero);
-                const Position& ep = sim->things().registry().get<Position>(enemy);
-                apartAtHit = std::hypot(hp.x - ep.x, hp.y - ep.y);
             }
         }
         Snapshot snap;
         sim->writeSnapshot(snap);
         if (const ThingView* v = snap.find(hero); v != nullptr && v->meleeFinisher != 0) {
             CHECK(v->meleeFinisherTarget == enemy);
+            if (s < total) {  // (on the last step the clip, rounded to whole steps, may just have ended)
+                CHECK(v->motionClip == clip->def);  // Unreal plays the clip on the whole body
+            }
+            CHECK_FALSE(v->motionUpper);
             sawT = std::max(sawT, v->meleeFinisherT);
         }
         if (readyAt < 0 && sim->melee().ready(hero)) {
@@ -494,14 +571,158 @@ TEST_CASE("Finishers: a knife at a downed enemy kneels into a slow slam that lan
     CHECK(readyAt >= total - 1);
     CHECK(readyAt <= total + 1);
     CHECK(sawT > 0.9f);
-    // It stepped in to kneel at its place beside the body before the blow.
-    CHECK(std::fabs(apartAtHit - f->standOff) < 0.12f);
+    // No glide in towards the body: it moved only its few cm to its place by the body (shiftClip) plus the clip's own,
+    // and the player's walking never moved it sideways.
+    CHECK(std::hypot(end.x - start.x, end.y - start.y) < 0.35f);  // its step back to its place, the clip's lunge and back
+    CHECK(std::fabs(end.y - start.y) < 0.06f);
+}
+
+TEST_CASE("Finishers: too far from the body for its clip, a weapon's blow at the downed is its plain low blow") {
+    auto sim = feelTestSim(406);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    const Entity enemy = feelTestDowned(*sim, hero, 2.2f);  // the gladius finisher stands 0.85 m off, its slack 0.6
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    std::string why;
+    const bool attacked = sim->melee().attack(hero, enemy, true, &why);
+    FEEL_REQUIRE(attacked);
+    CHECK(sim->melee().finisherOf(hero) == nullptr);
+    CHECK(sim->melee().winding(hero));
+}
+
+TEST_CASE("Finishers: right on top of the body the finisher still plays, stepping back only its slack") {
+    // PC pictures 2026-11-22: the gladius's finisher never played because the body lay too close.
+    auto sim = feelTestSim(411);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    const Entity enemy = feelTestDowned(*sim, hero, 0.25f);
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    std::string why;
+    FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+    const MeleeFinisher* f = sim->melee().finisherOf(hero);
+    FEEL_REQUIRE(f != nullptr);
+    const Position start = sim->things().registry().get<Position>(hero);
+    for (int s = 0; s < static_cast<int>(std::lround(f->hitSeconds * 30.0f)); ++s) {
+        sim->step();
+    }
+    const Position& now = sim->things().registry().get<Position>(hero);
+    CHECK(std::hypot(now.x - start.x, now.y - start.y) < f->clipSlack + 0.1f);
+}
+
+TEST_CASE("Finishers: a gladius a little close to the body steps back with its clip, to stand off its place at the blow") {
+    // sneed 2026-11-22 PC pictures: the gladius lunged past the body. The clip's step is laid over with a shift so the
+    // body is at the finisher's standOff when the blow lands, wherever in the slack the swing started.
+    auto sim = feelTestSim(410);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    const Entity enemy = feelTestDowned(*sim, hero, 1.0f);
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    std::string why;
+    FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+    const MeleeFinisher* f = sim->melee().finisherOf(hero);
+    FEEL_REQUIRE(f != nullptr);
+    FEEL_REQUIRE(sim->melee().finisherPlaysClip(sim->things().registry().get<Melee>(hero).finisher));
+    const BodyMotionSystem& motion = sim->combat().motion();
+    const MotionClip* clip = motion.clip(f->clip);
+    FEEL_REQUIRE(clip != nullptr);
+    const int hitStep = static_cast<int>(std::lround(f->hitSeconds * 30.0f));
+    for (int s = 0; s < hitStep; ++s) {
+        sim->step();
+    }
+    const Position& a = sim->things().registry().get<Position>(hero);
+    const Position& b = sim->things().registry().get<Position>(enemy);
+    const float d = std::hypot(a.x - b.x, a.y - b.y);
+    CAPTURE(d);
+    CHECK(std::fabs(d - f->standOff) < 0.1f);
+    CHECK(std::fabs(a.y - b.y) < 0.12f);  // straight back along the line to the body
+}
+
+TEST_CASE("Finishers: every finisher of sneed's weapons plays a measured whole-body clip") {
+    auto sim = feelTestSim(407);
+    for (const char* weapon : {"Melee_Spear", "Melee_Club", "Melee_Knife", "Melee_Gladius", "Melee_Longsword", "Melee_Mace"}) {
+        CAPTURE(weapon);
+        const int f = sim->melee().finisherFor(sim->defs().idOf("Things", weapon));
+        CHECK(f > 0);
+        CHECK(sim->melee().finisherPlaysClip(f));
+        // Its blow when the blade comes down (clipHitSeconds), inside the clip.
+        const MotionClip* clip = sim->combat().motion().clip(sim->melee().rules().finishers[static_cast<size_t>(f - 1)].clip);
+        FEEL_REQUIRE(clip != nullptr);
+        CHECK(sim->melee().finisherClipHit(f) > 0.0f);
+        CHECK(sim->melee().finisherClipHit(f) < clip->seconds);
+    }
+}
+
+// ---- Blocking (sneed 2026-11-22: "my right click with a melee weapon or fists doesn't block") ------------------------
+
+TEST_CASE("Block: the player's fists block, a gun never does") {
+    auto sim = feelTestSim(408);
+    const Entity bare = feelTestHero(*sim, 30.5f, 30.5f, nullptr);
+    std::string why;
+    CHECK(sim->melee().block(bare, &why));
+    sim->stepMany(sim->melee().rules().blockSteps + 1);
+    CHECK(sim->melee().blocking(bare));
+    const Entity rifleman = feelTestPawn(*sim, 20.5f, 20.5f, "Gun_BoltActionRifle");
+    CHECK_FALSE(sim->melee().block(rifleman, &why));
+}
+
+TEST_CASE("Block: held, the block stays up as long as the button is down and drops soon after it is let go") {
+    auto sim = feelTestSim(409);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Longsword");
+    const MeleeRules& rules = sim->melee().rules();
+    std::string why;
+    // The button held for three times the single block's length: sent every step, as Unreal does.
+    const int held = rules.blockSteps + rules.playerBlockSteps * 3;
+    int up = 0;
+    for (int s = 0; s < held; ++s) {
+        sim->melee().block(hero, &why);
+        sim->step();
+        up += sim->melee().blocking(hero) ? 1 : 0;
+    }
+    CHECK(up >= held - rules.blockSteps - 1);  // up the whole time after the first raise
+    int stillUp = 0;
+    for (int s = 0; s < rules.playerBlockSteps; ++s) {
+        sim->step();
+        stillUp += sim->melee().blocking(hero) ? 1 : 0;
+    }
+    CHECK(stillUp <= rules.playerBlockHoldSteps);
+}
+
+TEST_CASE("Block: bare fists stop a punch, and take a sword's blow on the forearm instead of the body") {
+    auto sim = feelTestSim(410);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, nullptr);
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    const Entity swordsman = feelTestPawn(*sim, 31.4f, 30.5f, "Melee_Gladius");
+    sim->submit(SetFactionCommand{swordsman, 2});
+    sim->step();
+    feelTestFace(*sim, swordsman, -1.0f, 0.0f);
+    std::string why;
+    const uint64_t armBlocksBefore = sim->melee().armBlocks();
+    // (The enemy may already be swinging at the hero on its own.)
+    const bool swung = sim->melee().winding(swordsman) || sim->melee().attack(swordsman, hero, false, &why);
+    CAPTURE(why);
+    FEEL_REQUIRE(swung);
+    std::vector<std::string> parts = sim->health().partLabels(sim->things().registry().get<Thing>(hero).def);
+    int struckPart = -2;
+    for (int s = 0; s < 90 && struckPart == -2; ++s) {
+        sim->melee().block(hero, &why);
+        feelTestFace(*sim, hero, 1.0f, 0.0f);
+        sim->step();
+        for (const Event& e : sim->events()) {
+            if (e.type == EventType::MeleeHit && e.thing == swordsman) {
+                struckPart = e.part;
+            }
+        }
+    }
+    CHECK(sim->melee().armBlocks() == armBlocksBefore + 1);
+    FEEL_REQUIRE(struckPart >= 0);
+    FEEL_REQUIRE(static_cast<size_t>(struckPart) < parts.size());
+    const std::string& label = parts[static_cast<size_t>(struckPart)];
+    CAPTURE(label);
+    CHECK((label.find("arm") != std::string::npos || label.find("hand") != std::string::npos || label.find("finger") != std::string::npos ||
+           label.find("humerus") != std::string::npos || label.find("radius") != std::string::npos || label.find("clavicle") != std::string::npos));
 }
 
 TEST_CASE("Finishers: a finisher whose body is taken off the map ends at once, and the next swing is the weapon's own") {
     auto sim = feelTestSim(404);
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Spear");
-    const Entity enemy = feelTestDowned(*sim, hero, 0.9f);
+    const Entity enemy = feelTestDowned(*sim, hero, 1.4f);
     feelTestFace(*sim, hero, 1.0f, 0.0f);
     std::string why;
     FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
@@ -583,4 +804,152 @@ TEST_CASE("Facing: a swing at someone while walking keeps the body turned to the
             CHECK(posture.facingX > 0.7f);
         }
     }
+}
+
+TEST_CASE("Corpses: the player's swing at nobody goes down at a corpse lying before it and lands (sneed 2026-11-22)") {
+    auto sim = feelTestSim(318);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    const Entity body = feelTestPawn(*sim, 31.7f, 30.6f);
+    int torso = -1;
+    const std::vector<std::string> labels = sim->health().partLabels(sim->things().registry().get<Thing>(body).def);
+    for (size_t i = 0; i < labels.size(); ++i) {
+        if (labels[i] == "torso") {
+            torso = static_cast<int>(i);
+        }
+    }
+    FEEL_REQUIRE(torso >= 0);
+    sim->submit(DamagePawnCommand{body, "Blunt", 120.0f, torso});
+    for (int i = 0; i < 20; ++i) {
+        sim->step();
+    }
+    FEEL_REQUIRE(sim->things().registry().get<Health>(body).dead);
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    CHECK(sim->melee().playerTarget(hero) == kNoEntity);  // the dead draw no aim assist ...
+    CHECK(sim->melee().corpseAhead(hero) == body);         // ... but a swing at nobody goes down at the body
+    feelTestFace(*sim, hero, -1.0f, 0.0f);
+    CHECK(sim->melee().corpseAhead(hero) == kNoEntity);    // behind it: not taken
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    int hits = 0;
+    for (int swing = 0; swing < 3; ++swing) {
+        std::string why;
+        FEEL_REQUIRE(sim->melee().attack(hero, kNoEntity, true, &why));
+        for (int s = 0; s < 200 && !(s > 2 && sim->melee().ready(hero)); ++s) {
+            sim->step();
+            for (const Event& e : sim->events()) {
+                hits += e.type == EventType::MeleeHit && e.target == body && e.message == "hit" ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE(hits << " of 3 swings landed on the corpse");
+    CHECK(hits >= 2);
+}
+
+TEST_CASE("Corpses and the downed: a corpse before the player gets the very finisher a downed enemy gets, and both come quicker (sneed 2026-11-24)") {
+    auto sim = feelTestSim(319);
+    const MeleeRules& rules = sim->melee().rules();
+    CHECK(rules.lowTimeFactor < 0.7f);  // "x3 attacks in the time it takes x2"
+    CHECK(rules.lowTimeFactor > 0.6f);
+    // At a downed enemy, locked on.
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Knife");
+    const Entity enemy = feelTestDowned(*sim, hero, 0.9f);
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    std::string why;
+    FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+    const int downedFinisher = sim->things().registry().get<Melee>(hero).finisher;
+    const int downedSteps = sim->things().registry().get<Melee>(hero).finisherSteps;
+    CHECK(downedFinisher != 0);
+    for (int s = 0; s < 300 && !(s > 2 && sim->melee().ready(hero)); ++s) {
+        sim->step();
+    }
+    // Kill it where it lies; the player swings at nobody with the body before it.
+    int torso = -1;
+    const std::vector<std::string> labels = sim->health().partLabels(sim->things().registry().get<Thing>(enemy).def);
+    for (size_t i = 0; i < labels.size(); ++i) {
+        torso = labels[i] == "torso" ? static_cast<int>(i) : torso;
+    }
+    FEEL_REQUIRE(torso >= 0);
+    sim->submit(DamagePawnCommand{enemy, "Blunt", 120.0f, torso});
+    for (int i = 0; i < 20 && !sim->things().registry().get<Health>(enemy).dead; ++i) {
+        sim->step();
+    }
+    FEEL_REQUIRE(sim->things().registry().get<Health>(enemy).dead);
+    sim->submit(FocusCommand{hero, kNoEntity, FocusMode::Clear});
+    sim->step();
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    FEEL_REQUIRE(sim->melee().corpseAhead(hero) == enemy);
+    FEEL_REQUIRE(sim->melee().attack(hero, kNoEntity, true, &why));
+    const Melee& m = sim->things().registry().get<Melee>(hero);
+    CHECK(m.finisher == downedFinisher);   // the same move as at the downed enemy
+    CHECK(m.target == enemy);
+    CHECK(std::abs(m.finisherSteps - downedSteps) <= 1);
+    // Quicker than the finisher's own time at the weapons' pace.
+    const MeleeFinisher& f = rules.finishers[static_cast<size_t>(downedFinisher - 1)];
+    const int unhurried = static_cast<int>(std::lround(f.seconds * 30.0f * rules.attackTimeFactor));
+    MESSAGE("finisher " << downedSteps << " steps, " << unhurried << " at the old pace");
+    CHECK(downedSteps < unhurried);
+}
+
+// sneed 2026-11-28: two blows at the downed, "one is to injure, that's a hack; the impale is when it's calculated the
+// final attack kills them, and it's a bit slower"; "critical that the impale goes through the centre, the chest".
+TEST_CASE("Finishers: the sword hacks a downed enemy it won't kill, and impales, through the torso, one it will") {
+    auto sim = feelTestSim(431);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    const Entity enemy = feelTestDowned(*sim, hero, 1.0f);
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    entt::registry& reg = sim->things().registry();
+    FEEL_REQUIRE(sim->health().incapacitated(enemy));
+    FEEL_REQUIRE(!reg.get<Health>(enemy).dead);
+    const auto torsoLeft = [&] {
+        const int part = sim->combat().hitboxPart(enemy, "torso");
+        return sim->health().zoneHealth(enemy, sim->health().partZone(enemy, part)) * sim->health().partZoneHp(enemy, part);
+    };
+    // A whole torso: the impale wouldn't kill it, so the blow is the hack.
+    FEEL_REQUIRE(torsoLeft() > 30.0f);
+    CHECK_FALSE(sim->melee().impaleKills(hero, enemy));
+    std::string why;
+    FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+    const MeleeFinisher* hack = sim->melee().finisherOf(hero);
+    FEEL_REQUIRE(hack != nullptr);
+    CHECK_FALSE(hack->impale);
+    CHECK(hack->lethal == "OneHandImpale");
+    const int hackWindup = reg.get<Melee>(hero).stepsLeft;
+    for (int s = 0; s < 200 && !sim->melee().ready(hero); ++s) {
+        sim->step();
+    }
+    CHECK_FALSE(reg.get<Health>(enemy).dead);
+    // Wear the torso down by hand until the impale's blow would end it: now the blow is the impale.
+    const int part = sim->combat().hitboxPart(enemy, "torso");
+    for (int i = 0; i < 60 && !sim->melee().impaleKills(hero, enemy) && !reg.get<Health>(enemy).dead; ++i) {
+        sim->submit(DamagePawnCommand{enemy, "Cut", 2.0f, part});
+        sim->step();
+    }
+    FEEL_REQUIRE(!reg.get<Health>(enemy).dead);
+    FEEL_REQUIRE(sim->melee().impaleKills(hero, enemy));
+    Position& at = reg.get<Position>(hero);
+    const Position& foe = reg.get<Position>(enemy);
+    at.x = foe.x - 1.0f;
+    at.y = foe.y;
+    for (int s = 0; s < 30; ++s) {
+        sim->step();
+    }
+    FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+    const MeleeFinisher* impale = sim->melee().finisherOf(hero);
+    FEEL_REQUIRE(impale != nullptr);
+    CHECK(impale->impale);
+    CHECK(impale->drawWeapon);
+    const int impaleWindup = reg.get<Melee>(hero).stepsLeft;
+    CHECK(impaleWindup > hackWindup);              // a bit slower...
+    CHECK(impaleWindup <= hackWindup * 13 / 10);   // ...not much
+    bool torsoHit = false;
+    for (int s = 0; s < 200 && !sim->melee().ready(hero); ++s) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            if (e.type == EventType::MeleeHit && e.thing == hero && e.target == enemy) {
+                torsoHit = torsoHit || sim->health().partZone(enemy, e.part) == sim->health().partZone(enemy, part);
+            }
+        }
+    }
+    CHECK(torsoHit);
+    CHECK(reg.get<Health>(enemy).dead);
+    CHECK(sim->melee().impales() == 1);
 }

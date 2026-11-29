@@ -83,6 +83,10 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	FTransform LastComponent;
 	bool bStarted = false;
 	float LargestAngle = 0.0f;       // degrees at the tip since the last read (tests)
+	/** How much tail is drawn (the creator's tail slider: 0 none .. 1 full). The bones only move with a tail on show: a
+	 *  hidden tail is its tube folded into its root by a morph but still skinned along the bones, so swinging them pulled
+	 *  a thin skin-coloured spike out of the lower back on every turn (sneed 2026-11-25, "a chopstick out of the pelvis"). */
+	float Amount = 0.0f;
 
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
@@ -154,6 +158,7 @@ enum class EMakeHumanGoalSpace : uint8
 	Component,  // the mesh component's space
 	Anchor,     // offset from a bone's place in component space this very pose (no lag behind the body), rotation in component space
 	OtherHand,  // in the other hand's bone space after that hand is solved (a second hand on the same weapon)
+	AnchorFull, // in a bone's whole transform this very pose (turns with it too: a weapon riding a rolling body)
 };
 
 /** A hand's goal for the arm solver (FMakeHumanArmsNode). */
@@ -281,6 +286,18 @@ public:
 	bool IsSoftTissueEnabled() const { return GetProxyOnGameThread<FMakeHumanAnimProxy>().Jiggle.bEnabled; }
 	/** Breast jiggle, 0 (the default: firm, a small lag) to 1 (softer, looser and bouncier, still damped). */
 	void SetBreastJiggle(float Amount);
+	/** How big the breasts are (the creator's breast slider, -1 small .. 1 large, with the body's weight -1 .. 1 adding a
+	 *  little): bigger breasts are heavier, so they swing lower, slower and further (sneed 2026-11-26: "larger breasts need
+	 *  to jiggle more proportionate to size"); small ones hardly move. On top of SetBreastJiggle's looseness. */
+	void SetBreastSize(float Size, float Weight = 0.0f);
+	/** The breasts' spring now (for the tests): stiffness (1/s^2) and the farthest they lag (cm). */
+	FVector2f GetBreastSpring() const;
+	/** The breast spring for a looseness (0 .. 1) and mass (1 the default body's). */
+	static void BreastSpringFor(float Looseness, float Mass, float& OutStiffness, float& OutDamping, float& OutRoom);
+	float GetBreastLooseness() const { return BreastLooseness; }
+	float GetBreastMass() const { return BreastMass; }
+	/** How much tail the body shows (0 none, the default: the tail bones stay still .. 1 a full tail that swishes). */
+	void SetTailAmount(float Amount);
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
 	 *  muscular; older is a little looser): a heavy soft body's belly, thighs, arms and buttocks wobble more and
 	 *  slower, a lean muscular one's hardly at all. */
@@ -347,6 +364,9 @@ private:
 	TObjectPtr<UIKRetargeter> Retargeter;
 	TArray<FName> SeveredBones;
 	float BodySoftness = 0.5f;
+	float BreastLooseness = 0.0f;  // SetBreastJiggle
+	float BreastMass = 1.0f;       // SetBreastSize: the breasts' mass against the default body's (about 0.35 .. 2.6)
+	void ApplyBreastSpring();
 
 	/** A dent in the skin where a hit landed (M_MH_SkinDetail's SkinDent, custom primitive data 16 to 25): pushed in along
 	 *  the skin's normal round a point that rides on the nearest bone, then springing back past flat and settling. */

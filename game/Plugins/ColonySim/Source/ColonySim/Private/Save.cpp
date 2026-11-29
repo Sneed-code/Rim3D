@@ -67,6 +67,8 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/TakeCover.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
@@ -467,6 +469,8 @@ struct SaveEntity {
     std::optional<SaveThrower> thrower;     // section "explosives"
     std::optional<KnockedDown> knocked;     // section "explosives"
     std::optional<Melee> melee;             // section "melee" (F8)
+    std::optional<Stamina> stamina;         // section "melee" 8 (souls-combat.md)
+    std::optional<PoiseMeter> poiseMeter;   // section "melee" 8
     std::optional<Social> social;           // section "social" (C20)
     std::optional<SocialFight> socialFight; // section "social" (C20)
     std::optional<Lovin> lovin;             // section "social" 2 (docs/design/lovin.md)
@@ -477,6 +481,11 @@ struct SaveEntity {
     std::optional<RecoilKick> kick;         // section "feel"
     std::optional<DodgeRoll> roll;          // section "feel"
     std::optional<SaveMotion> motion;       // section "motion"
+    std::optional<Traverse> traverse;       // section "parkour" (docs/design/parkour.md)
+    std::optional<Perch> perch;             // section "parkour"
+    std::optional<Hang> hang;               // section "parkour" (version 2)
+    std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
+    std::optional<InCover> inCover;         // section "cover"
     std::optional<MedicalSettings> medical;  // section "medicine"
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
@@ -1135,7 +1144,13 @@ void saveCommandTail(Ar& ar, Type& c) {
         ar.value("pawn", melee->pawn);
         ar.value("target", melee->target);
         ar.value("mode", melee->mode);
-        ar.require(melee->mode <= MeleeMode::Block, "the save file has a bad melee mode");
+        ar.require(melee->mode <= MeleeMode::Release, "the save file has a bad melee mode");
+        if (ar.sectionVersion() >= 9) {  // Elden Ring style presses (souls-combat.md)
+            ar.value("heavy", melee->heavy);
+            ar.value("running", melee->running);
+            ar.value("jumping", melee->jumping);
+            ar.value("hold", melee->hold);
+        }
     } else if constexpr (std::is_same_v<Type, SetOutfitCommand>) {
         auto* setOutfit = &c;
         ar.value("pawn", setOutfit->pawn);
@@ -1332,6 +1347,16 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, JumpCommand>) {
+            ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, SlideCommand>) {
+            ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, CoverCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("take", c.take);
+        } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("aiming", c.aiming);
         } else {
             static_assert(kSaveNoSuchCommand<Type>, "save every command type here");
         }
@@ -1628,6 +1653,9 @@ void saveCommand(Ar& ar, Command& command, SaveCommandNames* names) {
                     ar.value("aimDy", shoot->aimDy);
                     ar.value("aimUp", shoot->aimUp);
                 }
+                if (ar.sectionVersion() >= 7) {  // a charged gun's held trigger
+                    ar.value("charge", shoot->charge);
+                }
             } else if constexpr (std::is_same_v<Type, SetStanceCommand>) {
                 auto* stance = &c;
                 ar.value("pawn", stance->pawn);
@@ -1639,6 +1667,9 @@ void saveCommand(Ar& ar, Command& command, SaveCommandNames* names) {
                 ar.value("kind", designate->kind);
                 ar.require(designate->kind >= DesignationKind::Mine && designate->kind <= DesignationKind::RemoveWindow,
                        "the save file has a bad designation kind");
+                if (ar.sectionVersion() >= 8) {  // Chop marks only the trees (sneed 2026-11-24)
+                    ar.value("treesOnly", designate->treesOnly);
+                }
             } else if constexpr (std::is_same_v<Type, CancelDesignationsCommand>) {
                 auto* cancelMarks = &c;
                 ar.group("area", [&] { saveRect(ar, cancelMarks->area); });
@@ -2481,6 +2512,46 @@ void saveRollPart(Ar& ar, DodgeRoll& r) {
 }
 
 template <typename Ar>
+void saveTraversePart(Ar& ar, Traverse& t) {
+    ar.value("kind", t.kind);
+    ar.value("landing", t.landing);
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::DownFace) && t.kind != TraverseKind::None &&
+                   static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
+               "the save file has a bad parkour move");
+    ar.value("x0", t.x0);
+    ar.value("y0", t.y0);
+    ar.value("z0", t.z0);
+    ar.value("x1", t.x1);
+    ar.value("y1", t.y1);
+    ar.value("z1", t.z1);
+    ar.value("level1", t.level1);
+    ar.value("perchAtEnd", t.perchAtEnd);
+    ar.value("edge", t.edge);
+    ar.value("edgeFar", t.edgeFar);
+    ar.value("topZ", t.topZ);
+    ar.value("speed", t.speed);
+    ar.value("steps", t.steps);
+    ar.value("done", t.done);
+    ar.value("catchSteps", t.catchSteps);
+    ar.value("loopSteps", t.loopSteps);
+    ar.value("staminaPerStep", t.staminaPerStep);
+    ar.value("started", t.started);
+    ar.value("hang", t.hang);
+    ar.value("zNow", t.zNow);
+    if (ar.sectionVersion() >= 2) {
+        ar.value("side", t.side);
+        ar.value("runUp", t.runUp);
+        ar.value("bumped", t.bumped);
+        ar.value("fx", t.fx);
+        ar.value("fy", t.fy);
+        ar.value("freeHang", t.freeHang);
+    }
+    ar.require(t.steps > 0 && t.done >= 0 && t.done <= t.steps && t.catchSteps >= 0 && t.loopSteps >= 0 && t.level1 >= 0 &&
+                   t.level1 < Map::kLevels && std::isfinite(t.x1) && std::isfinite(t.y1) && std::isfinite(t.z1),
+               "the save file has a bad parkour move");
+}
+
+template <typename Ar>
 void saveMotionPart(Ar& ar, SaveMotion& sm) {
     BodyMotion& m = sm.m;
     ar.text("clip", sm.clip);
@@ -2529,6 +2600,10 @@ void saveProjectilePart(Ar& ar, SaveProjectile& sp) {
     if (ar.sectionVersion() >= 6) {
         saveDrawnAim(ar, sp.p.drawn);
     }
+    if (ar.sectionVersion() >= 7) {  // buckshot pellets and bouncing shells
+        ar.value("damageScale", sp.p.damageScale);
+        ar.value("sinceBounce", sp.p.sinceBounce);
+    }
 }
 
 template <typename Ar>
@@ -2547,6 +2622,9 @@ void saveGrenadePart(Ar& ar, SaveGrenade& sg) {
     ar.value("fuse", sg.g.fuse);
     ar.group("startCell", [&] { saveCell(ar, sg.g.startCell); });
     ar.value("seed", sg.g.seed);
+    if (ar.sectionVersion() >= 2) {  // bouncing grenades
+        ar.value("sinceBounce", sg.g.sinceBounce);
+    }
 }
 
 template <typename Ar>
@@ -2603,6 +2681,11 @@ void saveKnockedPart(Ar& ar, KnockedDown& k) {
     ar.value("stepsLeft", k.stepsLeft);
     ar.value("before", k.before);
     ar.require(static_cast<int>(k.before) <= static_cast<int>(Stance::Prone), "the save file has a bad stance");
+    if (ar.sectionVersion() >= 3) {  // getting up after a knockdown (sneed 2026-11-27)
+        ar.value("gettingUp", k.gettingUp);
+        ar.value("side", k.side);
+        ar.require(k.side >= -1 && k.side < 4, "the save file has a bad knockdown side");
+    }
 }
 
 template <typename Ar>
@@ -2763,6 +2846,43 @@ void saveMeleePart(Ar& ar, Melee& m) {
         ar.value("finisher", m.finisher);
         ar.value("finisherFrom", m.finisherFrom);
         ar.value("finisherSteps", m.finisherSteps);
+    }
+    if (ar.sectionVersion() >= 8) {  // Elden Ring style attacks (souls-combat.md)
+        ar.value("kind", m.kind);
+        ar.require(m.kind < SoulsAttack::Count || m.kind == SoulsAttack::None, "the save file has a bad attack kind");
+        ar.value("combo", m.combo);
+        ar.value("windupSteps", m.windupSteps);
+        ar.value("recoverySteps", m.recoverySteps);
+        ar.value("endedAt", m.endedAt);
+        ar.value("buffered", m.buffered);
+        ar.require(m.buffered < SoulsAttack::Count || m.buffered == SoulsAttack::None, "the save file has a bad attack kind");
+        ar.value("bufferedTarget", m.bufferedTarget);
+        ar.value("bufferedHold", m.bufferedHold);
+        ar.value("holding", m.holding);
+        ar.value("chargeSteps", m.chargeSteps);
+        ar.value("chargeRate", m.chargeRate);
+        ar.value("aiChargeFor", m.aiChargeFor);
+        ar.value("aiChain", m.aiChain);
+        ar.value("stunUntil", m.stunUntil);
+        ar.value("counterUntil", m.counterUntil);
+        ar.value("guardStun", m.guardStun);
+        ar.value("rollEndsAt", m.rollEndsAt);
+    }
+    if (ar.sectionVersion() >= 9) {  // the opening after a chain (sneed 2026-11-28)
+        ar.value("openUntil", m.openUntil);
+    }
+    if (ar.sectionVersion() >= 10) {  // blocked-hit delay, too-early presses, riposte reel (sneed 2026-11-28)
+        ar.value("attackAfter", m.attackAfter);
+        ar.value("mistimed", m.mistimed);
+        ar.value("critImmuneUntil", m.critImmuneUntil);
+        ar.value("impaleStaggerAt", m.impaleStaggerAt);
+        ar.value("impaleFromX", m.impaleFromX);
+        ar.value("impaleFromY", m.impaleFromY);
+        ar.value("impaleResumeAt", m.impaleResumeAt);
+        ar.value("impaleRate", m.impaleRate);
+    }
+    if (ar.sectionVersion() >= 11) {  // the running lunge's carry (sneed 2026-11-28)
+        ar.value("lungeSpeed", m.lungeSpeed);
     }
 }
 
@@ -3577,7 +3697,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 6, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 9, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -3628,7 +3748,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("mood", 1, [&] {
         saveParts(ar, "mood", e, &SaveEntity::mood, [&](Mood& m) { saveMoodPart(ar, m); });
     });
-    ar.section("combat", 6, [&] {
+    ar.section("combat", 7, [&] {
         saveParts(ar, "posture", e, &SaveEntity::posture, [&](Posture& p) { savePosturePart(ar, p); });
         saveParts(ar, "gear", e, &SaveEntity::gear, [&](Gear& g) { saveGearPart(ar, g); });
         saveParts(ar, "equippedBy", e, &SaveEntity::equippedBy, [&](EquippedBy& b) { saveEquippedByPart(ar, b); });
@@ -3814,8 +3934,25 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(c.days >= 0.0f && c.days <= 1000.0f, "the save file has an impossible corpse rot");
         });
     });
-    ar.section("melee", 7, [&] {
+    ar.section("melee", 11, [&] {
         saveParts(ar, "melee", e, &SaveEntity::melee, [&](Melee& m) { saveMeleePart(ar, m); });
+        if (ar.sectionVersion() >= 8) {  // Elden Ring style stamina and poise (souls-combat.md)
+            saveParts(ar, "stamina", e, &SaveEntity::stamina, [&](Stamina& st) {
+                ar.value("value", st.value);
+                ar.value("lastUse", st.lastUse);
+                ar.require(st.value >= -1.0f && st.value <= 1.0e4f, "the save file has an impossible stamina");
+            });
+            saveParts(ar, "poiseMeter", e, &SaveEntity::poiseMeter, [&](PoiseMeter& p) {
+                ar.value("value", p.value);
+                ar.value("lastHit", p.lastHit);
+                ar.value("lastBreak", p.lastBreak);
+                ar.value("knockdownImmuneUntil", p.knockdownImmuneUntil);
+                if (ar.sectionVersion() >= 10) {
+                    ar.value("immuneUntil", p.immuneUntil);
+                }
+                ar.require(p.value >= -1.0f && p.value <= 1.0e5f, "the save file has an impossible poise meter");
+            });
+        }
     });
     ar.section("social", 3, [&] {
         saveParts(ar, "social", e, &SaveEntity::social, [&](Social& social) { saveSocialPart(ar, social, ar.sectionVersion() >= 2); });
@@ -3850,7 +3987,7 @@ void saveSections(Ar& ar, SaveData& d) {
         d.hasWeather = true;
         saveWeather(ar, d.weather);
     });
-    ar.section("explosives", 1, [&] {
+    ar.section("explosives", 3, [&] {
         saveParts(ar, "belt", e, &SaveEntity::belt, [&](SaveBelt& b) { saveBeltPart(ar, b); });
         saveParts(ar, "thrower", e, &SaveEntity::thrower, [&](SaveThrower& t) { saveThrowerPart(ar, t); });
         saveParts(ar, "grenade", e, &SaveEntity::grenade, [&](SaveGrenade& g) { saveGrenadePart(ar, g); });
@@ -4158,6 +4295,56 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("level", p.level);
             ar.value("at", p.at);
             ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
+        });
+    });
+    ar.section("parkour", 2, [&] {  // vaults, climbs and falls under way, and standing on tops (docs/design/parkour.md)
+        saveParts(ar, "traverse", e, &SaveEntity::traverse, [&](Traverse& t) { saveTraversePart(ar, t); });
+        saveParts(ar, "perch", e, &SaveEntity::perch, [&](Perch& p) {
+            ar.value("z", p.z);
+            ar.require(std::isfinite(p.z), "the save file has a bad perch");
+        });
+        if (ar.sectionVersion() >= 2) {  // hanging from edges and skids (parkour.md "More moves")
+            saveParts(ar, "hang", e, &SaveEntity::hang, [&](Hang& h) {
+                ar.value("edgeZ", h.edgeZ);
+                ar.value("fx", h.fx);
+                ar.value("fy", h.fy);
+                ar.value("freeHang", h.freeHang);
+                ar.value("shimmy", h.shimmy);
+                ar.value("started", h.started);
+                ar.require(std::isfinite(h.edgeZ) && std::isfinite(h.fx) && std::isfinite(h.fy), "the save file has a bad hang");
+            });
+            saveParts(ar, "runMemory", e, &SaveEntity::runMemory, [&](RunMemory& m) {
+                ar.value("vx", m.vx);
+                ar.value("vy", m.vy);
+                ar.value("steps", m.steps);
+                ar.value("slow", m.slow);
+                ar.require(std::isfinite(m.vx) && std::isfinite(m.vy) && m.steps >= 0 && m.slow >= 0, "the save file has a bad run");
+            });
+        }
+    });
+    ar.section("cover", 1, [&] {  // in cover (docs/design/take-cover.md)
+        saveParts(ar, "inCover", e, &SaveEntity::inCover, [&](InCover& c) {
+            ar.value("nx", c.nx);
+            ar.value("ny", c.ny);
+            ar.value("level", c.level);
+            ar.value("low", c.low);
+            ar.value("line", c.line);
+            ar.value("before", c.before);
+            ar.value("enterLeft", c.enterLeft);
+            ar.value("fromX", c.fromX);
+            ar.value("fromY", c.fromY);
+            ar.value("homeX", c.homeX);
+            ar.value("homeY", c.homeY);
+            ar.value("peek", c.peek);
+            ar.value("peekSteps", c.peekSteps);
+            ar.value("aiming", c.aiming);
+            ar.value("awaySteps", c.awaySteps);
+            ar.value("slide", c.slide);
+            ar.value("slid", c.slid);
+            ar.require(std::abs(c.nx) + std::abs(c.ny) == 1 && c.level >= 0 && c.level < Map::kLevels &&
+                           static_cast<int>(c.before) <= static_cast<int>(Stance::Prone) && c.peek >= -1 && c.peek <= 1 &&
+                           c.enterLeft >= 0 && c.peekSteps >= 0 && std::isfinite(c.homeX) && std::isfinite(c.homeY),
+                       "the save file has a bad cover");
         });
     });
     ar.section("grime", 1, [&] {  // dirt and blood on bodies, clothes and weapons (docs/design/grime.md)
@@ -4650,6 +4837,27 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Melee* melee = reg.try_get<Melee>(e)) {
         out.melee = *melee;
+    }
+    if (const Stamina* stamina = reg.try_get<Stamina>(e)) {
+        out.stamina = *stamina;
+    }
+    if (const Traverse* traverse = reg.try_get<Traverse>(e)) {
+        out.traverse = *traverse;
+    }
+    if (const Perch* perch = reg.try_get<Perch>(e)) {
+        out.perch = *perch;
+    }
+    if (const Hang* hang = reg.try_get<Hang>(e)) {
+        out.hang = *hang;
+    }
+    if (const RunMemory* runMemory = reg.try_get<RunMemory>(e)) {
+        out.runMemory = *runMemory;
+    }
+    if (const InCover* inCover = reg.try_get<InCover>(e)) {
+        out.inCover = *inCover;
+    }
+    if (const PoiseMeter* meter = reg.try_get<PoiseMeter>(e)) {
+        out.poiseMeter = *meter;
     }
     if (const Social* social = reg.try_get<Social>(e)) {
         out.social = *social;
@@ -5261,6 +5469,27 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.melee) {
         reg.emplace<Melee>(entity, *e.melee);
+    }
+    if (e.stamina) {
+        reg.emplace<Stamina>(entity, *e.stamina);
+    }
+    if (e.traverse) {
+        reg.emplace<Traverse>(entity, *e.traverse);
+    }
+    if (e.perch) {
+        reg.emplace<Perch>(entity, *e.perch);
+    }
+    if (e.hang) {
+        reg.emplace<Hang>(entity, *e.hang);
+    }
+    if (e.runMemory) {
+        reg.emplace<RunMemory>(entity, *e.runMemory);
+    }
+    if (e.inCover) {
+        reg.emplace<InCover>(entity, *e.inCover);
+    }
+    if (e.poiseMeter) {
+        reg.emplace<PoiseMeter>(entity, *e.poiseMeter);
     }
     if (e.social) {
         reg.emplace<Social>(entity, *e.social);

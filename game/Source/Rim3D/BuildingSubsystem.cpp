@@ -9,6 +9,7 @@
 #include "Materials/MaterialInterface.h"
 
 #include "LevelsSubsystem.h"
+#include "PropAnims.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
@@ -16,6 +17,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
 
 #include "WetnessShared.h"
@@ -40,7 +42,11 @@ namespace
 	constexpr int32 BldAll = 2;
 	constexpr int32 BldGhost = 3;
 	constexpr int32 BldGlass = 4;  // a window's pane (docs/design/windows.md)
+	constexpr int32 BldRotor = 5;  // a turning part (visual.rotor: wind turbine blades)
 	constexpr int32 BldVariants = 8;  // batch and component keys are Look * BldVariants + variant
+	// Moving parts (visual.moving) have keys of their own, past every look's: base + def * 16 + part.
+	constexpr int32 BldMovingKeyBase = 1 << 29;
+	constexpr int32 BldMaxMovingParts = 16;
 
 	// A frame is drawn this fraction of its height with nothing delivered, and a full height when it is done.
 	constexpr float BldFrameMinScale = 0.1f;
@@ -115,6 +121,24 @@ namespace
 		}
 		return View.rotation == colony::Rot4::East || View.rotation == colony::Rot4::West;
 	}
+
+	/**
+	 * A plan or frame standing over a finished building it will replace (a door planned over a wall, RimWorld's
+	 * canPlaceOverWall; docs/design/construction.md "Doors over walls"). The sim lets a site share a cell with a building
+	 * only then. Its ghost is drawn a little larger than the wall, turned along the wall like a built door, so it shows
+	 * over it instead of hiding inside it.
+	 */
+	bool BldOverBuilding(const colony::Map& Map, const colony::ThingView& View)
+	{
+		if (View.category != colony::ThingCategory::Building || View.stage == colony::ConstructionStage::Built)
+		{
+			return false;
+		}
+		const colony::CellPos Cell{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), View.level};
+		return Map.inBounds(Cell) && Map.buildingAt(Cell) != colony::kNoEntity;
+	}
+	constexpr float BldOverBuildingGrow = 1.14f;  // the ghost's width and depth over a wall
+	constexpr float BldOverBuildingLift = 1.03f;  // and its height
 
 	// A linked wall's base course and cap (L4): this much wider than the wall on each side, this high, and this shade of it.
 	constexpr float BldBaseLedgeCm = 4.0f;
@@ -365,6 +389,9 @@ void UBuildingSubsystem::Deinitialize()
 	DrawActor = nullptr;
 	Chunks.Reset();
 	DoorSlots.Reset();
+	RotorSlots.Reset();
+	MovingSlots.Reset();
+	MoveStates.Reset();
 	Super::Deinitialize();
 }
 
@@ -377,6 +404,10 @@ void UBuildingSubsystem::Teardown()
 	DrawActor = nullptr;
 	Chunks.Reset();
 	DoorSlots.Reset();
+	RotorSlots.Reset();
+	MovingSlots.Reset();
+	MoveStates.Reset();
+	PropAnims::Reset();
 	Looks.Reset();
 	LookIndex.Reset();
 	DefLooks.Reset();
@@ -426,6 +457,18 @@ int32 UBuildingSubsystem::GetLevelInstances(int32 Level, bool bVisibleOnly) cons
 		}
 	}
 	return Count;
+}
+
+bool UBuildingSubsystem::GetRotor(colony::Entity Thing, float& OutAngleDeg, float& OutRpm) const
+{
+	const FRotorSlot* Slot = RotorSlots.Find(static_cast<uint32>(Thing));
+	if (!Slot)
+	{
+		return false;
+	}
+	OutAngleDeg = Slot->AngleDeg;
+	OutRpm = Slot->Rpm;
+	return true;
 }
 
 float UBuildingSubsystem::GetDoorShown(colony::Entity Door) const
@@ -574,6 +617,59 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			else
 			{
 				UE_LOG(LogSimBuildings, Warning, TEXT("%s: mesh %s not found, drawing its shapes instead (python tools/placeholder_art.py, then the PlaceholderArt commandlet)"), UTF8_TO_TCHAR(Def.defName().c_str()), UTF8_TO_TCHAR(MeshPath.c_str()));
+			}
+		}
+		// Its turning part (docs/design/building-draw.md "Downloaded models with a moving part"): only with the def's own
+		// mesh, since the shapes drawn without one already have their blades.
+		const std::string RotorPath = Def.text("visual.rotor.mesh");
+		if (Look.ArtMesh && !RotorPath.empty())
+		{
+			Look.RotorMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(RotorPath.c_str()));
+			if (Look.RotorMesh)
+			{
+				KeepMeshes.Add(Look.RotorMesh);
+				Look.RotorAtCm = FVector(Def.numberAt("visual.rotor.at", 0, 0.0), Def.numberAt("visual.rotor.at", 1, 0.0), Def.numberAt("visual.rotor.at", 2, 0.0)) * 100.0;
+				Look.RotorAxis = FVector(Def.numberAt("visual.rotor.axis", 0, 0.0), Def.numberAt("visual.rotor.axis", 1, 1.0), Def.numberAt("visual.rotor.axis", 2, 0.0)).GetSafeNormal(UE_SMALL_NUMBER, FVector::YAxisVector);
+				Look.RotorRpm = static_cast<float>(Def.number("visual.rotor.rpm", 20.0));
+				Look.RotorFullWatts = static_cast<float>(Def.number("power.output", 0.0));
+			}
+			else
+			{
+				UE_LOG(LogSimBuildings, Warning, TEXT("%s: rotor mesh %s not found; drawn without it"), UTF8_TO_TCHAR(Def.defName().c_str()), UTF8_TO_TCHAR(RotorPath.c_str()));
+			}
+		}
+
+		// Moving parts (docs/design/neon-assets.md): only with the model itself, whose frame they share.
+		const size_t PartCount = Def.count("visual.moving.parts");
+		if (Look.ArtMesh && PartCount > 0 && !Look.bDoor)
+		{
+			Look.AnimSet = UTF8_TO_TCHAR(Def.text("visual.moving.anims").c_str());
+			for (size_t P = 0; P < PartCount && Look.MovingParts.Num() < BldMaxMovingParts; ++P)
+			{
+				const std::string Base = "visual.moving.parts." + std::to_string(P);
+				FMovingPart Part;
+				Part.Part = UTF8_TO_TCHAR(Def.text((Base + ".part").c_str()).c_str());
+				Part.Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Def.text((Base + ".mesh").c_str()).c_str()));
+				if (!Part.Mesh)
+				{
+					UE_LOG(LogSimBuildings, Warning, TEXT("%s: moving part %s has no mesh (the codex-art step makes it); not drawn"), UTF8_TO_TCHAR(Def.defName().c_str()), *Part.Part);
+					continue;
+				}
+				KeepMeshes.Add(Part.Mesh);
+				Look.MovingParts.Add(Part);
+			}
+			const size_t RuleCount = Def.count("visual.moving.play");
+			for (size_t R = 0; R < RuleCount; ++R)
+			{
+				const std::string Base = "visual.moving.play." + std::to_string(R);
+				FMoveRule Rule;
+				Rule.Clip = UTF8_TO_TCHAR(Def.text((Base + ".clip").c_str()).c_str());
+				const std::string When = Def.text((Base + ".when").c_str(), "always");
+				Rule.When = When == "running" ? EMoveWhen::Running : When == "on" ? EMoveWhen::On : When == "off" ? EMoveWhen::Off
+					: When == "working" ? EMoveWhen::Working : When == "fueled" ? EMoveWhen::Fueled : EMoveWhen::Always;
+				Rule.bLoop = Def.flag((Base + ".loop").c_str());
+				Rule.bHold = Def.flag((Base + ".hold").c_str());
+				Look.MoveRules.Add(Rule);
 			}
 		}
 	}
@@ -889,6 +985,10 @@ void UBuildingSubsystem::Refresh()
 				++Doors;
 				H = BldCombine(H, BldDoorAlongY(Map, View) ? 1ULL : 2ULL);
 			}
+			else if (BldOverBuilding(Map, View))
+			{
+				H = BldCombine(H, BldDoorAlongY(Map, View) ? 0x0E51ULL : 0x0E52ULL);
+			}
 			if (ScanLinks[I] >= 0)
 			{
 				H = BldCombine(H, 0x11C0ULL + static_cast<uint64>(ScanLinks[I]));
@@ -967,6 +1067,27 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		float SlideCm;
 	};
 	TArray<FPendingDoor> Pending;
+	struct FPendingRotor
+	{
+		uint32 Id;
+		int32 Key;
+		int32 Index;
+		FTransform Base;
+		FVector Axis;
+		float MaxRpm;
+		float FullWatts;
+	};
+	TArray<FPendingRotor> PendingRotors;
+	struct FPendingMoving
+	{
+		colony::Entity Thing;
+		int32 DefValue;
+		int32 Part;
+		int32 Key;
+		int32 Index;
+		FTransform Base;
+	};
+	TArray<FPendingMoving> PendingMoving;
 
 	const auto Add = [&Batches](int32 Look, int32 Variant, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bShadow, const FTransform& Transform, float Damage = 0.0f) -> int32
 	{
@@ -1027,9 +1148,12 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			}
 		}
 		const bool bDoorBuilt = DefLook->bDoor && View.stage == colony::ConstructionStage::Built;
+		const bool bOverBuilding = BldOverBuilding(Map, View);
 		const int32 Link = ScanLinks.IsValidIndex(ThingIndex) ? ScanLinks[ThingIndex] : -1;
-		// A linked building's arms point at its neighbours on the map, so it is never turned.
-		const float Yaw = bDoorBuilt ? (BldDoorAlongY(Map, View) ? 90.0f : 0.0f) : (Link >= 0 ? 0.0f : BldYawOf(View.rotation));
+		// A linked building's arms point at its neighbours on the map, so it is never turned. A door's plan over a wall
+		// lines up with the wall as the finished door will.
+		const float Yaw = bDoorBuilt || (DefLook->bDoor && bOverBuilding) ? (BldDoorAlongY(Map, View) ? 90.0f : 0.0f)
+																		  : (Link >= 0 ? 0.0f : BldYawOf(View.rotation));
 		FVector Location(View.x * 100.0f, View.y * 100.0f, Base * 100.0f);
 		// A finished wall's window (docs/design/windows.md); plans and frames are drawn whole.
 		const int32 Window = View.stage == colony::ConstructionStage::Built ? static_cast<int32>(View.window) : 0;
@@ -1070,15 +1194,44 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
 					Add(LookId, BldFixed, Look.Fixed, false, false, true, Placed, BldDamageOf(View));
 				}
+				if (DefLook->bCable && DefLook->ArtMesh && Look.All && Look.All != Look.Fixed)
+				{
+					// A cable building with a model of its own (the power switch): the model stands on its cable runs.
+					Add(LookId, BldAll, Look.All, false, false, true, Placed);
+				}
 				if (Look.Glass)
 				{
 					// No shadow, so the sun comes in through it.
 					Add(LookId, BldGlass, Look.Glass, false, false, false, Placed);
 				}
+				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh)
+				{
+					// The model's moving parts, each its own instance so it can move (AnimateMoving); drawn at rest until then.
+					const PropAnims::FSet* Set = DefLook->AnimSet.IsEmpty() ? nullptr : PropAnims::Find(DefLook->AnimSet);
+					for (int32 P = 0; P < DefLook->MovingParts.Num(); ++P)
+					{
+						const FMovingPart& Part = DefLook->MovingParts[P];
+						const int32 Key = BldMovingKeyBase + Look.DefValue * BldMaxMovingParts + P;
+						const FTransform Rest = (Set ? PropAnims::RestOf(*Set, Part.Part) : FTransform::Identity) * Placed;
+						FBldBatch& Batch = Batches.FindOrAdd(Key);
+						Batch.Mesh = Part.Mesh;
+						Batch.bShadow = true;
+						Batch.Damage.Add(0.0f);
+						const int32 Index = Batch.Transforms.Add(Rest);
+						PendingMoving.Add({View.id, Look.DefValue, P, Key, Index, Placed});
+					}
+				}
 				if (Look.Sliding)
 				{
 					const int32 Index = Add(LookId, BldSliding, Look.Sliding, false, false, true, Placed, BldDamageOf(View));
 					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm});
+				}
+				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
+				{
+					const FTransform Hub = FTransform(FQuat::Identity, DefLook->RotorAtCm) * Placed;
+					const int32 Index = Add(LookId, BldRotor, DefLook->RotorMesh, false, false, true, Hub, BldDamageOf(View));
+					PendingRotors.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldRotor, Index, Hub,
+						Placed.TransformVectorNoScale(DefLook->RotorAxis).GetSafeNormal(), DefLook->RotorRpm, DefLook->RotorFullWatts});
 				}
 				break;
 			case colony::ConstructionStage::Frame:
@@ -1096,7 +1249,12 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			case colony::ConstructionStage::Blueprint:
 				if (Look.All)
 				{
-					Add(LookId, BldGhost, Look.All, true, false, false, Placed);
+					FTransform Ghost = Placed;
+					if (bOverBuilding)
+					{
+						Ghost.SetScale3D(FVector(BldOverBuildingGrow, BldOverBuildingGrow, BldOverBuildingLift));
+					}
+					Add(LookId, BldGhost, Look.All, true, false, false, Ghost);
 				}
 				break;
 		}
@@ -1108,6 +1266,22 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		DoorSlots.Remove(static_cast<uint32>(Door));
 	}
 	Chunk.Doors.Reset();
+	// A rotor keeps its angle and speed through a rebuild of its chunk, so it does not jump back.
+	TMap<uint32, FRotorSlot> OldRotors;
+	for (const colony::Entity Rotor : Chunk.Rotors)
+	{
+		FRotorSlot Old;
+		if (RotorSlots.RemoveAndCopyValue(static_cast<uint32>(Rotor), Old))
+		{
+			OldRotors.Add(static_cast<uint32>(Rotor), Old);
+		}
+	}
+	Chunk.Rotors.Reset();
+	for (const uint64 Moving : Chunk.Moving)
+	{
+		MovingSlots.Remove(Moving);
+	}
+	Chunk.Moving.Reset();
 	Stats.Instances -= Chunk.Instances;
 	int32 Total = 0;
 	for (TPair<int32, UInstancedStaticMeshComponent*>& Pair : Chunk.Components)
@@ -1149,6 +1323,42 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.Shown = 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
 		Chunk.Doors.Add(static_cast<colony::Entity>(Door.Id));
+	}
+	for (const FPendingRotor& Rotor : PendingRotors)
+	{
+		FRotorSlot Slot;
+		if (const FRotorSlot* Old = OldRotors.Find(Rotor.Id))
+		{
+			Slot.Rpm = Old->Rpm;
+			Slot.AngleDeg = Old->AngleDeg;
+		}
+		Slot.Component = Chunk.Components.FindRef(Rotor.Key);
+		Slot.Index = Rotor.Index;
+		Slot.Base = Rotor.Base;
+		Slot.Axis = Rotor.Axis;
+		Slot.MaxRpm = Rotor.MaxRpm;
+		Slot.FullWatts = Rotor.FullWatts;
+		if (Slot.Component && Slot.AngleDeg != 0.0f)
+		{
+			FTransform Turned = Slot.Base;
+			Turned.SetRotation(FQuat(Slot.Axis, FMath::DegreesToRadians(Slot.AngleDeg)) * Slot.Base.GetRotation());
+			Slot.Component->UpdateInstanceTransform(Slot.Index, Turned, false, true, true);
+		}
+		RotorSlots.Add(Rotor.Id, Slot);
+		Chunk.Rotors.Add(static_cast<colony::Entity>(Rotor.Id));
+	}
+	for (const FPendingMoving& Moving : PendingMoving)
+	{
+		FMovingSlot Slot;
+		Slot.Component = Chunk.Components.FindRef(Moving.Key);
+		Slot.Index = Moving.Index;
+		Slot.Base = Moving.Base;
+		Slot.Thing = Moving.Thing;
+		Slot.DefValue = Moving.DefValue;
+		Slot.Part = Moving.Part;
+		const uint64 SlotKey = (static_cast<uint64>(static_cast<uint32>(Moving.Thing)) << 8) | static_cast<uint64>(Moving.Part);
+		MovingSlots.Add(SlotKey, Slot);
+		Chunk.Moving.Add(SlotKey);
 	}
 	Chunk.Instances = Total;
 	Stats.Instances += Total;
@@ -1194,6 +1404,168 @@ void UBuildingSubsystem::AnimateDoors()
 	}
 }
 
+void UBuildingSubsystem::AnimateRotors(float DeltaTime)
+{
+	USimSubsystem* Sim = Bridge.Get();
+	if (!Sim || RotorSlots.IsEmpty() || Sim->GetSpeed() <= 0)
+	{
+		return;
+	}
+	const colony::Snapshot& Current = Sim->GetCurrentSnapshot();
+	// The wind itself, for a turbine on no grid: it makes no power then (the sim counts power only in a net), but its
+	// blades still turn in the wind.
+	const float Wind = Sim->GetSim() ? FMath::Clamp(static_cast<float>(Sim->GetSim()->weather().wind()), 0.0f, 1.0f) : 0.5f;
+	// Real time, not game time: at 1x a game second passes in a thirtieth of a real one, and blades turning thirty
+	// times too fast would blur. Speed eases over a few seconds, the way a rotor's weight spins up and down.
+	const float Ease = FMath::Clamp(DeltaTime / 4.0f, 0.0f, 1.0f);
+	TSet<UInstancedStaticMeshComponent*> Touched;
+	for (TPair<uint32, FRotorSlot>& Pair : RotorSlots)
+	{
+		FRotorSlot& Slot = Pair.Value;
+		const colony::ThingView* Now = Current.find(static_cast<colony::Entity>(Pair.Key));
+		if (!Now || !Slot.Component)
+		{
+			continue;
+		}
+		// The share of full power it makes now (wind, and how open the ground round it is); on no grid, the wind. Below 2%
+		// it stands still; above, a slow turn rising to full speed, so a light breeze still shows.
+		const float Share = Now->powerNet == 0 ? Wind : Slot.FullWatts > 0.0f ? FMath::Clamp(Now->powerWatts / Slot.FullWatts, 0.0f, 1.0f) : 1.0f;
+		const float Target = Share > 0.02f ? Slot.MaxRpm * (0.3f + 0.7f * Share) : 0.0f;
+		Slot.Rpm += (Target - Slot.Rpm) * Ease;
+		if (Slot.Rpm < 0.01f)
+		{
+			continue;
+		}
+		Slot.AngleDeg = FMath::Fmod(Slot.AngleDeg + Slot.Rpm * 6.0f * DeltaTime, 360.0f);
+		FTransform Turned = Slot.Base;
+		Turned.SetRotation(FQuat(Slot.Axis, FMath::DegreesToRadians(Slot.AngleDeg)) * Slot.Base.GetRotation());
+		Slot.Component->UpdateInstanceTransform(Slot.Index, Turned, false, false, true);
+		Touched.Add(Slot.Component);
+	}
+	for (UInstancedStaticMeshComponent* Component : Touched)
+	{
+		Component->MarkRenderStateDirty();
+	}
+}
+
+void UBuildingSubsystem::AnimateMoving()
+{
+	USimSubsystem* Sim = Bridge.Get();
+	UWorld* World = GetWorld();
+	MovingAnimated = 0;
+	if (!Sim || !World || MovingSlots.IsEmpty())
+	{
+		return;
+	}
+	const colony::Snapshot& Current = Sim->GetCurrentSnapshot();
+	const float Now = World->GetTimeSeconds();
+	++MoveFrame;
+	// Buildings a pawn is working at right now (a bill or butchering, standing by it), for `working` rules.
+	TSet<uint32> WorkedAt;
+	for (const colony::ThingView& Worker : Current.things)
+	{
+		if (Worker.category != colony::ThingCategory::Pawn || Worker.jobTarget == colony::kNoEntity
+			|| (Worker.job != colony::JobType::DoBill && Worker.job != colony::JobType::Butcher))
+		{
+			continue;
+		}
+		const colony::ThingView* Bench = Current.find(Worker.jobTarget);
+		if (!Bench)
+		{
+			continue;
+		}
+		const float Reach = 0.5f * static_cast<float>(FMath::Max(Bench->sizeX, Bench->sizeY)) + 1.6f;
+		if (FMath::Square(Worker.x - Bench->x) + FMath::Square(Worker.y - Bench->y) <= Reach * Reach)
+		{
+			WorkedAt.Add(static_cast<uint32>(Worker.jobTarget));
+		}
+	}
+	TSet<UInstancedStaticMeshComponent*> Touched;
+	for (TPair<uint64, FMovingSlot>& Pair : MovingSlots)
+	{
+		FMovingSlot& Slot = Pair.Value;
+		const FDefLook* DefLook = DefLooks.IsValidIndex(Slot.DefValue) ? &DefLooks[Slot.DefValue] : nullptr;
+		const colony::ThingView* View = Current.find(Slot.Thing);
+		if (!DefLook || !View || !Slot.Component || !DefLook->MovingParts.IsValidIndex(Slot.Part))
+		{
+			continue;
+		}
+		const PropAnims::FSet* Set = DefLook->AnimSet.IsEmpty() ? nullptr : PropAnims::Find(DefLook->AnimSet);
+		if (!Set)
+		{
+			continue;
+		}
+		// Each building's rules once a frame: since when each holds. A building first seen with a rule holding counts it
+		// as long held, so a switch that was on before a load shows its lever down, with no spark.
+		FMoveState& State = MoveStates.FindOrAdd(static_cast<uint32>(Slot.Thing));
+		if (State.SeenFrame != MoveFrame)
+		{
+			const bool bFirst = State.Since.Num() != DefLook->MoveRules.Num();
+			State.Since.SetNum(DefLook->MoveRules.Num());
+			for (int32 R = 0; R < DefLook->MoveRules.Num(); ++R)
+			{
+				const colony::PowerState Power = View->power;
+				bool bHolds = true;
+				switch (DefLook->MoveRules[R].When)
+				{
+					case EMoveWhen::Running: bHolds = Power == colony::PowerState::None || Power == colony::PowerState::Powered; break;
+					case EMoveWhen::On: bHolds = Power != colony::PowerState::Off; break;
+					case EMoveWhen::Off: bHolds = Power == colony::PowerState::Off; break;
+					case EMoveWhen::Working: bHolds = WorkedAt.Contains(static_cast<uint32>(Slot.Thing)); break;
+					case EMoveWhen::Fueled: bHolds = View->fuel > 0.0f; break;
+					default: break;
+				}
+				float& Since = State.Since[R];
+				if (!bHolds)
+				{
+					Since = -1.0f;
+				}
+				else if (bFirst || Since < 0.0f)
+				{
+					Since = bFirst && !DefLook->MoveRules[R].bLoop ? Now - 1.0e4f : Now;
+				}
+			}
+			State.SeenFrame = MoveFrame;
+		}
+		const FMovingPart& Part = DefLook->MovingParts[Slot.Part];
+		FTransform Pose = PropAnims::RestOf(*Set, Part.Part);
+		for (int32 R = 0; R < DefLook->MoveRules.Num(); ++R)
+		{
+			const FMoveRule& Rule = DefLook->MoveRules[R];
+			const float Since = State.Since[R];
+			const PropAnims::FClip* Clip = Since < 0.0f ? nullptr : Set->Clips.Find(Rule.Clip);
+			if (!Clip || !Clip->Parts.Contains(Part.Part))
+			{
+				continue;
+			}
+			const float T = Now - Since;
+			if (!Rule.bLoop && !Rule.bHold && T > Clip->Seconds)
+			{
+				continue;  // a one-shot that is over leaves the part to the next rule
+			}
+			PropAnims::Evaluate(*Set, Rule.Clip, Part.Part, T, Rule.bLoop, Pose);
+			++MovingAnimated;
+			break;
+		}
+		Slot.Component->UpdateInstanceTransform(Slot.Index, Pose * Slot.Base, false, false, true);
+		Touched.Add(Slot.Component);
+	}
+	for (UInstancedStaticMeshComponent* Component : Touched)
+	{
+		Component->MarkRenderStateDirty();
+	}
+	if (MoveStates.Num() > MovingSlots.Num() * 2 + 64)
+	{
+		for (auto It = MoveStates.CreateIterator(); It; ++It)
+		{
+			if (It.Value().SeenFrame != MoveFrame)
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
+}
+
 void UBuildingSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -1221,4 +1593,6 @@ void UBuildingSubsystem::Tick(float DeltaTime)
 	}
 	ApplyCut(false);
 	AnimateDoors();
+	AnimateRotors(DeltaTime);
+	AnimateMoving();
 }

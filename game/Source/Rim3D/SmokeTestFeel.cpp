@@ -49,6 +49,9 @@ namespace
 		int32 ScorchesAtStart = 0;
 		int32 MaxGrenades = 0;
 		int32 MaxDebris = 0;
+		int32 MaxPools = 0;
+		int32 MaxDrops = 0;
+		int32 MaxRockets = 0;
 		int32 ShotsAtStart = 0;
 		int32 ShakesAtStart = 0;
 		int32 ExplosionsAtStart = 0;
@@ -58,13 +61,26 @@ namespace
 		bool bThrown = false;
 		FVector RollFrom = FVector::ZeroVector;
 		double RollMoved = 0.0;
+		// The drawn hips through the roll and after it (sneed 2026-11-23: "it still snaps back"): the biggest step back
+		// against the roll in one frame, and the biggest jump either way.
+		FVector RollForward = FVector::ForwardVector;
+		FVector LastPelvis = FVector::ZeroVector;
+		bool bHavePelvis = false;
+		double MaxPelvisBack = 0.0;
+		double MaxPelvisJump = 0.0;
+		float PelvisBackAt = -1.0f;
 		double MaxCameraTrail = 0.0;
 		double CameraTrailAtEnd = 0.0;
+		// The walking roll (sneed 2026-11-24, W held through it with the rifle in hand): whether it ended, and how close
+		// the left hand came to the line up the body (pelvis to neck) while it tumbled (an arm through the body).
+		bool bWalkRollEnded = false;
+		float WalkRollEndedAt = -1.0f;
+		double MinHandToBody = 1.0e9;
 
 		void Reset()
 		{
 			MaxKickPitch = MaxFeelPitch = MinFeelPitch = MaxAimDirectionError = MaxShake = MaxBlur = MaxRollAngle = MaxFlash = 0.0f;
-			MaxBlast = MaxGrenades = MaxDebris = MaxSmoke = 0;
+			MaxBlast = MaxGrenades = MaxDebris = MaxSmoke = MaxPools = MaxDrops = MaxRockets = 0;
 			MaxCameraTrail = CameraTrailAtEnd = 0.0;
 		}
 	};
@@ -114,7 +130,10 @@ void USmokeTestSubsystem::BuildFeelPhases()
 			State->MaxFlash = FMath::Max(State->MaxFlash, Fx->GetFlashCandelas());
 			State->MaxBlast = FMath::Max(State->MaxBlast, Fx->GetSpritesAlive());
 			State->MaxSmoke = FMath::Max(State->MaxSmoke, Fx->GetSmokeAlive());
+			State->MaxPools = FMath::Max(State->MaxPools, Fx->GetFuelPools());
+			State->MaxDrops = FMath::Max(State->MaxDrops, Fx->GetFuelDrops());
 		}
+		State->MaxRockets = FMath::Max(State->MaxRockets, F->GetRocketsDrawn());
 		State->MaxCameraTrail = FMath::Max(State->MaxCameraTrail, Body->GetCameraTrail());
 		State->CameraTrailAtEnd = Body->GetCameraTrail();
 		State->MaxBlast = FMath::Max(State->MaxBlast, F->GetBlastParticles());
@@ -228,7 +247,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	Phases.Add(MoveTemp(Aim));
 
 	FPhase AimFirst;
-	AimFirst.Name = TEXT("feel_aim_first_person");
+	AimFirst.Name = TEXT("feel_aim_no_first_person");
 	AimFirst.WarmupSeconds = 1.5f;
 	AimFirst.MeasureSeconds = 1.5f;
 	AimFirst.Setup = [=, this]()
@@ -240,15 +259,16 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	AimFirst.Verify = [=, this]()
 	{
 		AProtagonistPawn* Body = Prot()->GetBody();
-		if (!Body->IsBodyHiddenInView() || Body->GetEffectiveArmLength() > 5.0f)
+		// Third person only (sneed 2026-11-22): an old "aim in first person" setting is ignored.
+		if (Body->IsBodyHiddenInView() || Body->GetEffectiveArmLength() < 60.0f)
 		{
-			Fail(FString::Printf(TEXT("feel_aim_first_person: body hidden %d and the camera %.0f cm back (first person: hidden, at the eyes)"), Body->IsBodyHiddenInView(), Body->GetEffectiveArmLength()));
+			Fail(FString::Printf(TEXT("feel_aim_no_first_person: body hidden %d and the camera %.0f cm back (should stay over the shoulder)"), Body->IsBodyHiddenInView(), Body->GetEffectiveArmLength()));
 		}
 		const USimPawnSubsystem* P = Pawns();
 		const ASimPawnActor* Actor = P ? P->FindPawn(State->Me) : nullptr;
-		if (!Actor || !Actor->IsBodyHidden())
+		if (!Actor || Actor->IsBodyHidden())
 		{
-			Fail(TEXT("feel_aim_first_person: the colonist's body is still drawn"));
+			Fail(TEXT("feel_aim_no_first_person: the colonist's body is hidden"));
 		}
 	};
 	Phases.Add(MoveTemp(AimFirst));
@@ -399,6 +419,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 			Bridge()->GetBlendedLocation(State->Me, Here);
 			State->RollFrom = Here;
 			State->bRollSent = Fight()->Roll(FVector2D(0.0, 1.0));
+			State->RollForward = FRotator(0.0, Prot() && Prot()->GetBody() ? Prot()->GetBody()->GetYaw() : 0.0f, 0.0).Vector();
 		}
 		if (State->bRollSent && Me->rollPhase != 0 && !State->bRollRefused)
 		{
@@ -410,12 +431,46 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		{
 			State->RollMoved = FMath::Max(State->RollMoved, FVector::Dist2D(Now, State->RollFrom));
 		}
+		const ASimPawnActor* Drawn = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
+		const USkeletalMeshComponent* Mesh = Drawn ? (Drawn->GetMakeHumanMesh() && Drawn->GetMakeHumanMesh()->IsVisible() ? Drawn->GetMakeHumanMesh() : Drawn->GetBody()) : nullptr;
+		if (State->bRollSent && Mesh && Mesh->DoesSocketExist(TEXT("pelvis")))
+		{
+			const FVector Pelvis = Mesh->GetSocketLocation(TEXT("pelvis"));
+			if (State->bHavePelvis)
+			{
+				const FVector Step = Pelvis - State->LastPelvis;
+				State->MaxPelvisJump = FMath::Max(State->MaxPelvisJump, Step.Size2D());
+				const double Back = -FVector::DotProduct(FVector(Step.X, Step.Y, 0.0), State->RollForward);
+				if (Back > State->MaxPelvisBack)
+				{
+					State->MaxPelvisBack = Back;
+					State->PelvisBackAt = PhaseTime;
+				}
+			}
+			// A frame by frame trace of the roll's end for the log (where the hips and the actor are, the clip's set-back).
+			if (Me->rollPhase != 0 || Me->motionClip.valid() || (State->bHavePelvis && FVector::Dist2D(Pelvis, State->LastPelvis) > 6.0))
+			{
+				const FVector ActorAt = Drawn->GetActorLocation();
+				const FVector Set = Drawn->GetMotionOffset();
+				UE_LOG(LogTemp, Display, TEXT("ROLLTRACE t=%.3f phase=%d left=%d clip=%d mt=%.3f actor=(%.0f,%.0f) pelvis=(%.0f,%.0f) off=(%.0f,%.0f) clips=%d"),
+					PhaseTime, static_cast<int32>(Me->rollPhase), Me->rollStepsLeft, Me->motionClip.valid() ? 1 : 0, Me->motionTime, ActorAt.X, ActorAt.Y,
+					Pelvis.X, Pelvis.Y, Set.X, Set.Y, Drawn->GetMotionClipsPlayed());
+			}
+			State->LastPelvis = Pelvis;
+			State->bHavePelvis = true;
+		}
 	};
 	Roll.Verify = [=, this]()
 	{
 		const ASimPawnActor* Actor = Pawns()->FindPawn(State->Me);
 		Notes.Add(FString::Printf(TEXT("feel_roll: moved %.0f cm, the body turned over %.0f degrees, the camera ducked %.1f degrees, trailed up to %.0f cm and %.0f cm at the end, blur up to %.2f, rolls drawn %d"), State->RollMoved, State->MaxRollAngle,
 			-State->MinFeelPitch, State->MaxCameraTrail, State->CameraTrailAtEnd, State->MaxBlur, Actor ? Actor->GetRollsSeen() : 0));
+		Notes.Add(FString::Printf(TEXT("feel_roll: drawn hips stepped back up to %.1f cm in one frame (at %.2f s), jumped up to %.1f cm"),
+			State->MaxPelvisBack, State->PelvisBackAt, State->MaxPelvisJump));
+		if (State->MaxPelvisBack > 6.0)
+		{
+			Fail(FString::Printf(TEXT("feel_roll: the drawn hips snapped back %.1f cm in one frame at %.2f s"), State->MaxPelvisBack, State->PelvisBackAt));
+		}
 		if (!State->bRollSent)
 		{
 			Fail(TEXT("feel_roll: the roll command was not sent"));
@@ -429,7 +484,9 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		{
 			Fail(FString::Printf(TEXT("feel_roll: the pawn moved %.0f cm (the sim rolls it 4 m)"), State->RollMoved));
 		}
-		if (State->MaxRollAngle < 330.0f || !Actor || Actor->GetRollsSeen() < 1 || Actor->GetRollAngle() != 0.0f)
+		// The roll is the sim's motion clip (Motion_Roll, Mixamo's stand-to-roll): the clip itself turns the body over, and
+		// the old procedural tumble (RollAngle) stays at 0 while it plays. Either drawing counts.
+		if ((State->MaxRollAngle < 330.0f && (!Actor || Actor->GetMotionClipsPlayed() < 1)) || !Actor || Actor->GetRollsSeen() < 1 || Actor->GetRollAngle() != 0.0f)
 		{
 			Fail(FString::Printf(TEXT("feel_roll: the body turned over %.0f degrees at most and %.0f now (rolls drawn %d)"), State->MaxRollAngle, Actor ? Actor->GetRollAngle() : -1.0f, Actor ? Actor->GetRollsSeen() : 0));
 		}
@@ -448,6 +505,105 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Roll));
+
+	// 5b. The same roll with the walk key held through it and after it, as a player does (sneed 2026-11-24: "rolling still
+	// snaps my character back to a different point when it finishes", and the arm on a two-handed weapon went through the
+	// body): the drawn hips never step back against the way they go, and the left hand stays off the body's middle.
+	FPhase WalkRoll;
+	WalkRoll.Name = TEXT("feel_roll_walking");
+	WalkRoll.WarmupSeconds = 0.5f;
+	WalkRoll.MeasureSeconds = 3.5f;
+	WalkRoll.Setup = [=, this]()
+	{
+		State->Reset();
+		State->bRollSent = false;
+		State->bHavePelvis = false;
+		State->MaxPelvisBack = State->MaxPelvisJump = 0.0;
+		State->PelvisBackAt = -1.0f;
+		State->bWalkRollEnded = false;
+		State->WalkRollEndedAt = -1.0f;
+		State->MinHandToBody = 1.0e9;
+		AProtagonistPawn* Body = Prot()->GetBody();
+		Body->SetFirstPerson(false);
+		Body->SetScriptedInput(0.0, 1.0, false);
+	};
+	WalkRoll.OnFrame = [=, this]()
+	{
+		Watch();
+		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			return;
+		}
+		if (!State->bRollSent && PhaseTime > 0.6f)
+		{
+			State->bRollSent = Fight()->Roll(FVector2D(0.0, 1.0));
+			State->RollForward = FRotator(0.0, Prot() && Prot()->GetBody() ? Prot()->GetBody()->GetYaw() : 0.0f, 0.0).Vector();
+		}
+		if (State->bRollSent && !State->bWalkRollEnded && Me->rollPhase == 0 && !Me->motionClip.valid() && PhaseTime > 1.0f)
+		{
+			State->bWalkRollEnded = true;
+			State->WalkRollEndedAt = PhaseTime;
+		}
+		const ASimPawnActor* Drawn = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
+		const USkeletalMeshComponent* Mesh = Drawn ? (Drawn->GetMakeHumanMesh() && Drawn->GetMakeHumanMesh()->IsVisible() ? Drawn->GetMakeHumanMesh() : Drawn->GetBody()) : nullptr;
+		if (!State->bRollSent || !Mesh || !Mesh->DoesSocketExist(TEXT("pelvis")))
+		{
+			return;
+		}
+		const FVector Pelvis = Mesh->GetSocketLocation(TEXT("pelvis"));
+		if (State->bHavePelvis)
+		{
+			const FVector Step = Pelvis - State->LastPelvis;
+			State->MaxPelvisJump = FMath::Max(State->MaxPelvisJump, Step.Size2D());
+			const double Back = -FVector::DotProduct(FVector(Step.X, Step.Y, 0.0), State->RollForward);
+			if (Back > State->MaxPelvisBack)
+			{
+				State->MaxPelvisBack = Back;
+				State->PelvisBackAt = PhaseTime;
+			}
+		}
+		if (Me->rollPhase != 0 && Mesh->DoesSocketExist(TEXT("neck_01")) && Mesh->DoesSocketExist(TEXT("hand_l")))
+		{
+			State->MinHandToBody = FMath::Min(State->MinHandToBody,
+				static_cast<double>(FMath::PointDistToSegment(Mesh->GetSocketLocation(TEXT("hand_l")), Pelvis, Mesh->GetSocketLocation(TEXT("neck_01")))));
+		}
+		if (Me->rollPhase != 0 || Me->motionClip.valid() || (State->bHavePelvis && FVector::Dist2D(Pelvis, State->LastPelvis) > 6.0) || PhaseTime < State->WalkRollEndedAt + 0.5f)
+		{
+			const FVector ActorAt = Drawn->GetActorLocation();
+			const FVector Set = Drawn->GetMotionOffset();
+			const AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr;
+			const FVector2D Local = Body ? Body->GetSimPosition() : FVector2D::ZeroVector;
+			UE_LOG(LogTemp, Display, TEXT("WALKROLLTRACE t=%.3f phase=%d clip=%d mt=%.3f sim=(%.2f,%.2f) local=(%.2f,%.2f) actor=(%.0f,%.0f) pelvis=(%.0f,%.0f) off=(%.0f,%.0f) w=%.3f dt=%.3f"),
+				PhaseTime, static_cast<int32>(Me->rollPhase), Me->motionClip.valid() ? 1 : 0, Me->motionTime, Me->x, Me->y, Local.X, Local.Y, ActorAt.X, ActorAt.Y,
+				Pelvis.X, Pelvis.Y, Set.X, Set.Y, Drawn->GetLegsClipWeight(), GetWorld()->GetDeltaSeconds());
+		}
+		State->LastPelvis = Pelvis;
+		State->bHavePelvis = true;
+	};
+	WalkRoll.Verify = [=, this]()
+	{
+		if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
+		{
+			Body->ClearScriptedInput();
+		}
+		Notes.Add(FString::Printf(TEXT("feel_roll_walking: drawn hips stepped back up to %.1f cm in one frame (at %.2f s, the roll over at %.2f s), jumped up to %.1f cm; left hand came %.0f cm from the body's middle"),
+			State->MaxPelvisBack, State->PelvisBackAt, State->WalkRollEndedAt, State->MaxPelvisJump, State->MinHandToBody));
+		if (!State->bRollSent || !State->bWalkRollEnded)
+		{
+			Fail(TEXT("feel_roll_walking: the roll was not sent or did not end"));
+			return;
+		}
+		if (State->MaxPelvisBack > 6.0)
+		{
+			Fail(FString::Printf(TEXT("feel_roll_walking: the drawn hips snapped back %.1f cm in one frame at %.2f s"), State->MaxPelvisBack, State->PelvisBackAt));
+		}
+		if (State->MinHandToBody < 8.0)
+		{
+			Fail(FString::Printf(TEXT("feel_roll_walking: the left hand went %.0f cm from the body's middle (through it) in the roll"), State->MinHandToBody));
+		}
+	};
+	Phases.Add(MoveTemp(WalkRoll));
 
 	// 6. A grenade: drawn in the air and on the ground, then the blast (fireball, smoke, sparks, a flash, debris on an invisible floor),
 	// a shake that grows with nearness, and everything gone a few seconds later.
@@ -728,8 +884,9 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	FPhase Molotov;
 	Molotov.Name = TEXT("blast_molotov");
 	Molotov.WarmupSeconds = 0.2f;
-	Molotov.MeasureSeconds = 1.5f;
-	Molotov.ScreenshotAt = 0.3f;
+	// Pictured a second in, when the splash lies burning as liquid fire (the whoomp is over by then).
+	Molotov.MeasureSeconds = 2.0f;
+	Molotov.ScreenshotAt = 1.1f;
 	Molotov.Setup = [=, this]()
 	{
 		State->Reset();
@@ -741,7 +898,12 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	Molotov.OnFrame = Watch;
 	Molotov.Verify = [=, this]()
 	{
-		Notes.Add(FString::Printf(TEXT("blast_molotov: %d sprites at most, light up to %.0f cd"), State->MaxBlast, State->MaxFlash));
+		Notes.Add(FString::Printf(TEXT("blast_molotov: %d sprites at most, light up to %.0f cd, %d burning pools and %d burning drops at most: look for a ragged sheet of flame tongues on the ground under black smoke"),
+			State->MaxBlast, State->MaxFlash, State->MaxPools, State->MaxDrops));
+		if (Fx() && Fx()->IsReady() && (State->MaxPools < 3 || State->MaxDrops < 5))
+		{
+			Fail(FString::Printf(TEXT("blast_molotov: %d burning pools and %d drops (the splash should lie burning with drops flung out)"), State->MaxPools, State->MaxDrops));
+		}
 		FeelSmokeSet(TEXT("Sky.Hour"), -1.0f);
 	};
 	Phases.Add(MoveTemp(Molotov));

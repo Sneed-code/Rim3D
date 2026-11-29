@@ -60,6 +60,14 @@ public:
 	void RequestControl(colony::Entity Pawn) { RequestedControl = Pawn; }
 
 	bool IsDirectMode() const;
+	/** The death screen is up: the protagonist died, the camera stays on the body in slow motion and grey, Space loads the
+	 *  newest save (docs/design/protagonist.md "Death"). */
+	bool IsDeathScreenUp() const { return bDead; }
+	/** Real seconds since the protagonist died (0 when not dead). */
+	float GetDeathSeconds() const;
+	/** What Space does on the death screen: loads the newest save, or with none opens the title (main menu). Returns false
+	 *  if there was a save but it would not load. */
+	bool LeaveDeathScreen();
 	/** The controlled colonist is sleeping the night away (SleepCommand, docs/design/needs.md). */
 	bool IsAsleep() const;
 	/** N: sleep where you stand (a bed is F while looking at it). Any of W, A, S, D, N or Esc wakes you. */
@@ -97,8 +105,12 @@ public:
 	int32 GetFlicksSent() const { return FlicksSent; }
 	/** FocusCommands sent so far (smoke tests). */
 	int64 GetFocusCommandsSent() const { return FocusCommandsSent; }
+	int64 GetAutoFocusesSent() const { return AutoFocusesSent; }
 	/** Frames the focus HP bar was drawn. */
 	int32 GetFocusBarFramesDrawn() const { return FocusBarFramesDrawn; }
+	/** Frames the top left health and stamina bars were drawn (Elden Ring style melee only); their last shares. */
+	int32 GetVitalsFramesDrawn() const { return VitalsFramesDrawn; }
+	float GetShownStamina() const { return ShownStamina; }
 	/** The world point the focus marker sits over (cm), false with no focus. */
 	bool GetFocusPoint(FVector& OutPoint) const;
 	/** F12 Unstuck (docs/design/earthworks.md "Stuck"): 5 seconds of standing still with no actions, then the sim puts the
@@ -106,6 +118,19 @@ public:
 	void StartUnstuck();
 	float GetUnstuckSecondsLeft() const { return UnstuckSecondsLeft; }
 	bool IsUnstucking() const { return UnstuckSecondsLeft > 0.0f; }
+
+	/**
+	 * The build screen (sneed 2026-11-25, docs/design/handson.md "The build screen"): B in direct mode brings up the
+	 * overseer's panels (the bar, with the Build menu open) over the walking view, which keeps its camera. The mouse is
+	 * freed and places plans under the cursor (click, or drag for walls); the body's keys are off, so nobody walks, turns
+	 * or punches. B again, or Esc, goes back to walking. False if it can't open now (not walking, asleep, dead).
+	 */
+	bool OpenBuildUi();
+	void CloseBuildUi();
+	void ToggleBuildUi();
+	bool IsBuildUiOpen() const { return bBuildUi && bDirect; }
+	/** Frames the build screen was up (smoke tests). */
+	int32 GetBuildUiFrames() const { return BuildUiFrames; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -118,8 +143,19 @@ private:
 	void DrawHud(USimSubsystem& Bridge);
 	void UpdateFocus(APlayerController& PC, USimSubsystem& Bridge);
 	void DrawFocus(USimSubsystem& Bridge, float Top, float Scale);
+	/** Top left: your health (worst body part, red) with the green stamina bar under it (souls-combat.md). */
+	void DrawVitals(USimSubsystem& Bridge, float Left, float Top, float Scale);
 	void SubmitFocus(USimSubsystem& Bridge, colony::FocusMode Mode);
 	void ApplyBodyVisibility();
+	void BeginDeathScreen(USimSubsystem& Bridge);
+	/** Puts time, colour and the camera back to normal and lets the body move again. */
+	void EndDeathScreen();
+	void TickDeathScreen();
+	void DrawDeathScreen(float Seconds, bool bHasSave);
+	/** The build screen's mouse and keys, each frame it is up: clicks to the order tools (or select), Esc and B close. */
+	void UpdateBuildUi(APlayerController& PC);
+	bool bBuildUi = false;
+	int32 BuildUiFrames = 0;
 
 	UPROPERTY()
 	TObjectPtr<AProtagonistPawn> Body;
@@ -127,6 +163,13 @@ private:
 	colony::Entity Controlled = colony::kNoEntity;
 	colony::Entity RequestedControl = colony::kNoEntity;
 	bool bExitRequested = false;
+	/** The controlled protagonist died in the sim (set from the event, handled at the start of the next frame). */
+	bool bDeathRequested = false;
+	bool bDead = false;
+	/** FPlatformTime::Seconds() when the death screen began (real time: the world runs at a fifth of it). */
+	double DeathStartedAt = 0.0;
+	/** The newest save when the death screen began ("" for none): decides the prompt's words. */
+	FString DeathSaveSlot;
 	bool bDirect = false;
 	int32 SpeedBeforeDirect = 1;
 	const colony::Sim* LastSim = nullptr;
@@ -139,11 +182,23 @@ private:
 	int64 ClimbsSent = 0;
 	int64 FocusCommandsSent = 0;
 	int32 FocusBarFramesDrawn = 0;
+	int32 VitalsFramesDrawn = 0;
+	float ShownStamina = 1.0f;
+	/** The bars' trails: what was lost shows pale for a moment, then runs down (Elden Ring). */
+	float HealthTrail = 1.0f;
+	float StaminaTrail = 1.0f;
+	double HealthTrailHeldUntil = 0.0;
+	double StaminaTrailHeldUntil = 0.0;
+	double VitalsLastDrawn = 0.0;
 	/** The focus a Clear was last sent for while the setting is off (so it is sent once). */
 	colony::Entity FocusClearedFor = colony::kNoEntity;
+	/** The enemy the last automatic lock-on went to (none once nobody swings at you), and how many were sent. */
+	colony::Entity AutoFocusSentFor = colony::kNoEntity;
+	int64 AutoFocusesSent = 0;
 	/** Seconds the player has been turned away from the focus and moving away from it (lock-on.md). */
 	float TurnAwaySeconds = 0.0f;
 	void UpdateTurnAway(USimSubsystem& Bridge);
+	void UpdateAutoFocus(APlayerController& PC, USimSubsystem& Bridge, colony::Entity Focus);
 	/** A quick sideways mouse flick while locked on with melee switches target (lock-on.md). */
 	void UpdateFlick(APlayerController& PC, USimSubsystem& Bridge, colony::Entity Focus);
 	float FlickX = 0.0f;

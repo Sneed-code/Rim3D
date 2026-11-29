@@ -98,6 +98,7 @@
       "bloodRegenPerSecond": 10,
       "stepsPerRealSecond": 30,
       "protagonistHp": 100,
+      "protagonistDownedDies": true,
       "patchSeconds": [1, 2, 3],
       "patchQuality": 0.3,
       "coverBlood": 1500,
@@ -117,6 +118,8 @@
         "pieceDecayDays": 2,
         "torsoSingleHit": 1,
         "livingLimbs": 1,
+        "blastTear": 0.3,
+        "noteBlast": "sneed 2026-11-22 (dismembering hard even with a rocket; overkill kept until the body is in pieces): a blast's piece on a living arm or leg doing blastTear of the zone's hit points (15 for an arm, 23 for a leg) tears it off; on a corpse, what a cut limb piled past its quarter goes on to the torso, and every quarter of the torso's hit points piled past 0 takes one more limb off (the most battered first), then the head, until only the trunk is left",
         "noteLiving": "sneed 2026-11-20: an arm or leg shot or hacked again and again comes off a living body too, at the same pile (head and torso only off the dead); a blast at a corpse piles all its damage past 0 on the part it meets, unsplit, and throws the corpse",
         "arm": { "whole": "Arm", "lower": "Hand", "lowerAlso": ["Radius"] },
         "leg": { "whole": "Leg", "lower": "Foot", "lowerAlso": ["Tibia"] },
@@ -186,9 +189,9 @@
     "traitCount": [1, 3],
     "skillLevelRandomCurve": [[0, 0], [0.5, 150], [4, 150], [5, 25], [10, 5], [15, 0]], "backstoryDefinedSkills": ["Shooting", "Melee", "Social", "Medicine", "Artistic", "Intellectual"], "backstoryDefinedLevel": [0, 4], "ageSkillMaxFactorCurve": [[0, 0], [10, 0.7], [35, 1], [60, 1.6], [100, 1.6]],
     "passionCount": [0, 4],
-    "majorPassionChance": 0.33, "pointSkillBoosts": [3, 3, 6],
+    "majorPassionChance": 0.33, "skillPointPool": 30, "pointPassions": [1, 1],
     "unverified": ["ageGenerationCurve", "skillLevelRandomCurve", "backstoryDefinedSkills", "backstoryDefinedLevel", "ageSkillMaxFactorCurve"],
-    "ours": ["adultAgeMin", "passionCount", "majorPassionChance", "pointSkillBoosts (trait-point colonists, no backstories: 3 skills get +3 to +6 in place of the backstories' gains)"]
+    "ours": ["adultAgeMin", "passionCount", "majorPassionChance", "skillPointPool (trait-point colonists, sneed 2026-11-24: 30 skill levels spread at random over the usable skills)", "pointPassions (trait-point colonists: 1 major and 1 minor passion)"]
   },
   {
     "defName": "ConstructionRules", "source": "RimWorld wiki",

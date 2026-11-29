@@ -65,7 +65,8 @@ struct BodyMotion {
     float doneR = 0.0f;
     float doneYaw = 0.0f;
     // A plain push: `pushMetres` along (faceX, faceY), eased in and out between steps pushFrom and pushTo of
-    // pushSteps (clip-less motions count steps, `time` is the step reached).
+    // pushSteps (clip-less motions count steps, `time` is the step reached). With a clip, `pushMetres` over its first
+    // `pushTo` steps is a shift laid over the clip's path (shiftClip).
     float pushMetres = 0.0f;
     int pushSteps = 0;
     int pushFrom = 0;
@@ -98,6 +99,16 @@ struct MotionRules {
     std::string flinchClip[4] = {"Motion_FlinchBack", "Motion_FlinchForward", "Motion_FlinchLeft", "Motion_FlinchRight"};
     std::string knockdownClip[4] = {"Motion_KnockdownBack", "Motion_KnockdownForward", "Motion_KnockdownLeft", "Motion_KnockdownRight"};
     std::string getUpClip = "Motion_GetUp";
+    // Getting up after a knockdown (sneed 2026-11-27: "when a pawn falls over and gets up they just snap back up fast"):
+    // the get-up clip over this many seconds, its frame turned by getUpTurn degrees (to the right) from the facing for
+    // the way the body fell (back, forward, left, right), so it starts lying as the fall left it.
+    float getUpSeconds = 4.2f;
+    float getUpTurn[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    // sneed 2026-11-28: "when a pawn is knocked on its back it spins round at once to get up from its front": a fall
+    // with its own get-up clip (getUpClips, e.g. up from lying on the back) plays that one instead, over
+    // getUpClipSeconds (0: the clip's own length), turned by getUpTurn as above.
+    std::string getUpClips[4];
+    float getUpClipSeconds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     // Plain pushes, for bodies with no clips (animals) or clips not there yet.
     float staggerMetres = 0.5f;
     int staggerSteps = 12;
@@ -139,12 +150,18 @@ public:
     // Marks the motion playing on the pawn as drawn on the upper body (`upper`) and as leaving the feet to the player
     // (`freeFeet`: its path no longer moves the body). Nothing if no motion plays.
     void setLayers(Entity pawn, bool upper, bool freeFeet);
+    // A motion that leaves the feet free (freeFeet) but is drawn whole goes to the upper body: the player walks under it.
+    void walkUnder(Entity pawn);
     // Whether a motion holds the body: plays and carries it, so walking and steering wait (false for freeFeet).
     bool holdsBody(Entity pawn) const;
     // Whether a pawn standing at (x, y) on `level`, coming from (fromX, fromY), runs into no standing body more than it
     // already did: the player's walking stops against bodies (sneed 2026-11-18: "I can't run through them") but can
     // always walk out of an overlap.
     bool bodiesClear(Entity pawn, float fromX, float fromY, float x, float y, int level) const;
+    // Over the clip playing on the pawn, an extra `metres` forward (negative: back) along the clip's facing, eased in
+    // over its first `steps` steps (a finisher stepping to its place by the body; sneed 2026-11-22). The world still
+    // stops it. False if no clip plays.
+    bool shiftClip(Entity pawn, float metres, int steps);
     // A plain push: `metres` along (dx, dy) over `steps` steps, moving only from step `from` to step `to`.
     bool push(Entity pawn, float dx, float dy, float metres, int steps, int from = 0, int to = -1);
     // A blow throws the body along (pushX, pushY): a person plays the stagger (or knockdown) clip for the way it goes,
@@ -152,6 +169,15 @@ public:
     // times `strength` (scaled by the body's size). False if nothing moved it (a zero direction).
     // `plainPush` false: only a clip moves it (a bullet's stagger doesn't shove a body that has no flinch clip).
     bool throwBody(Entity pawn, float pushX, float pushY, bool knockdown, float strength = 1.0f, bool plainPush = true);
+    // A blast throws a person down (sneed, 2026-11-22: "rockets should push living people too"): the knockdown clip
+    // for the way it goes, its path stretched so the body lands at least `metres` away (at most 4 times the clip's
+    // own); anyone without the clip gets a plain push of `metres` over `steps`. False for a zero direction.
+    bool blastThrow(Entity pawn, float pushX, float pushY, float metres, int steps);
+    // Which way the knockdown clip playing on the pawn throws it (0 back, 1 forward, 2 left, 3 right), -1 if none.
+    int knockdownSide(Entity pawn) const;
+    // A knocked-down person gets up (MotionRules getUpClip over getUpSeconds, its frame turned by getUpTurn for `side`).
+    // The steps it takes, 0 if no clip plays (an animal, or the clip isn't there): then it is up at once.
+    int getUp(Entity pawn, int side);
     // A quick step along (dx, dy): to the body's left or right it is the sidestep clip, otherwise (or with no clip)
     // a plain push of sidestepMetres.
     bool sidestep(Entity pawn, float dx, float dy);
@@ -180,8 +206,10 @@ public:
     uint64_t shoves() const { return shoves_; }
     uint64_t stopped() const { return stopped_; }
 
-private:
+    // A body may stand at (x, y): clear of walls (as wide as the pathfinder thinks) and of tree trunks.
     bool fits(Entity pawn, float x, float y, int level) const;
+
+private:
     void gatherBodies(Entity pawn, float x, float y, int level, float range);
 
     Things& things_;

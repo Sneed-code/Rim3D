@@ -142,7 +142,7 @@ RESEARCH_GATED_KINDS = ("Things", "Recipes", "Terrain")
 
 # Cues the sim plays for an event with no def to name them (Sound.cpp, docs/design/sound.md).
 EVENT_CUES = {
-    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
+    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
     "Grenade_Throw", "Grenade_Landed", "Trap_Spring", "Trap_Rearm", "Window_Shatter", "Item_PickUp", "Item_PutDown", "Power_On",
     "Power_Off", "Short_Circuit", "Roof_Collapse", "Fire_Ignite", "Fire_Burning", "Fire_Out", "Alarm", "Raid_Horn",
     "Research_Done", "Work_Mine", "Work_Chop", "Work_Harvest", "Work_Build", "Work_Cook", "Work_Smith", "Work_Craft",
@@ -151,8 +151,10 @@ EVENT_CUES = {
     "Voice_LovinCouple", "Voice_LovinFem",  # Unreal, from the Lovin event (soundLovinCue)
     # MeleeHit by material (soundMeleeCue): weapon wood or steel on flesh, wood, steel or stone
     "Hit_Wood_Flesh", "Hit_Wood_Wood", "Hit_Wood_Steel", "Hit_Wood_Stone",
+    "Hit_Sharp_Steel", "Hit_Sharp_Stone", "Hit_Sharp_Wood", "Hit_Sharp_Dirt", "Hit_Blunt_Steel", "Hit_Blunt_Stone", "Hit_Blunt_Wood", "Hit_Blunt_Dirt",
     "Hit_Steel_Flesh", "Hit_Steel_Wood", "Hit_Steel_Steel", "Hit_Steel_Stone",
     "Ui_KillConfirm",  # Unreal, the kill feed on the player's own kill (KillFeedSubsystem.cpp)
+    "Player_Died",  # Unreal, the YOU DIED screen (ProtagonistSubsystem.cpp)
     # Impacts by surface (soundImpactCue): bullets and arrows on what they struck; ricochets off stone and steel
     "Impact_Wood", "Impact_Steel", "Impact_Stone", "Impact_Dirt", "Impact_Sand", "Impact_Water", "Impact_Glass",
     "Arrow_Flesh", "Arrow_Wood", "Arrow_Stone", "Arrow_Dirt", "Ricochet",
@@ -304,7 +306,7 @@ def check_hold_styles(defs_by_kind):
     rules = defs_by_kind.get("Rules", {}).get("MeleeRules")
     attack_styles = set((rules[1].get("styleAttacks") or {}).keys()) if rules else set()
     point = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
-    place_keys = ("ready", "aim", "block", "fpReady", "fpAim", "fpBlock")
+    place_keys = ("ready", "aim", "block", "fpReady", "fpAim", "fpBlock", "shieldReady", "shieldBlock")
 
     def check_places(where, places):
         # Where the weapon is held: {anchor, point, at, turn} per state (docs/design/weapon-hold.md).
@@ -317,8 +319,8 @@ def check_hold_styles(defs_by_kind):
             elif not isinstance(place, dict) or not point(place.get("at")):
                 problems.append(f"{where} places.{key} needs at: [x, y, z]")
             else:
-                if place.get("anchor", "Chest") not in ("Chest", "Head", "View"):
-                    problems.append(f"{where} places.{key} anchor must be Chest, Head or View")
+                if place.get("anchor", "Chest") not in ("Chest", "Head", "View", "Shoulder"):
+                    problems.append(f"{where} places.{key} anchor must be Chest, Head, View or Shoulder")
                 if place.get("point", "Main") not in ("Main", "Sight", "Stock"):
                     problems.append(f"{where} places.{key} point must be Main, Sight or Stock")
                 if "turn" in place and not point(place["turn"]):

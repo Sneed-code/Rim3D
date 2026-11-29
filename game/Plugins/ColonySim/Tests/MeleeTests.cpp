@@ -7,6 +7,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Souls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
@@ -41,6 +42,39 @@ using namespace colony;
 
 namespace {
 
+// The pace factors in MeleeRules.json set back to 1 (and the standing step-in off).
+std::string meleeTestBasePace(std::string body) {
+    for (const char* key : {"\"attackTimeFactor\"", "\"unarmedTimeFactor\"", "\"unarmedPowerFactor\"", "\"lowTimeFactor\""}) {
+        const size_t at = body.find(key);
+        if (at == std::string::npos) {
+            continue;
+        }
+        const size_t colon = body.find(':', at);
+        const size_t end = body.find_first_of(",}", colon);
+        body.replace(colon + 1, end - colon - 1, " 1");
+    }
+    for (const char* key : {"\"playerStepIn\"", "\"stepInFreesFeet\""}) {
+        const size_t at = body.find(key);
+        if (at == std::string::npos) {
+            continue;
+        }
+        const size_t colon = body.find(':', at);
+        const size_t end = body.find_first_of(",}", colon);
+        body.replace(colon + 1, end - colon - 1, " false");
+    }
+    for (const auto& [key, value] : {std::pair<const char*, const char*>{"\"unarmedMinWindup\"", " 9"},
+                                     {"\"unarmedWindupShare\"", " 0.3"}, {"\"unarmedGapSteps\"", " 0"}}) {
+        const size_t mw = body.find(key);
+        if (mw == std::string::npos) {
+            continue;
+        }
+        const size_t colon = body.find(':', mw);
+        const size_t end = body.find_first_of(",}", colon);
+        body.replace(colon + 1, end - colon - 1, value);
+    }
+    return body;
+}
+
 std::shared_ptr<const DefDatabase> meleeTestDefs() {
     static const std::shared_ptr<const DefDatabase> defs = [] {
         namespace fs = std::filesystem;
@@ -57,7 +91,13 @@ std::shared_ptr<const DefDatabase> meleeTestDefs() {
             std::ifstream in(file, std::ios::binary);
             std::stringstream text;
             text << in.rdbuf();
-            sources.push_back(DefSource{file.parent_path().filename().string(), file.filename().string(), text.str()});
+            std::string body = text.str();
+            if (file.filename() == "MeleeRules.json") {
+                // These tests pin RimWorld's own pace (fists 60 steps a swing); sneed's faster swings (2026-11-23) are
+                // checked in MeleeFeelTests ("Swing speed: ...").
+                body = meleeTestBasePace(body);
+            }
+            sources.push_back(DefSource{file.parent_path().filename().string(), file.filename().string(), body});
         }
         std::ifstream tuningFile(root / "tuning.json", std::ios::binary);
         std::stringstream tuning;
@@ -113,6 +153,7 @@ void meleeTestSkill(Sim& sim, Entity pawn, int level, const char* trait = nullpt
 void meleeTestHeal(Sim& sim, Entity pawn) {
     sim.things().registry().replace<Health>(pawn, Health{});
     sim.health().refresh(pawn);
+    sim.things().registry().remove<Stamina, PoiseMeter>(pawn);  // rested too (souls-combat.md)
 }
 
 void meleeTestFace(Sim& sim, Entity pawn, float fx, float fy) {
@@ -157,6 +198,7 @@ double meleeTestHitRate(int skill, int swings, uint64_t seed) {
             }
         }
         meleeTestHeal(*sim, target);
+        meleeTestHeal(*sim, attacker);
         meleeTestFace(*sim, target, -1.0f, 0.0f);
     }
     return static_cast<double>(hits) / swings;
@@ -187,8 +229,11 @@ TEST_CASE("Melee: weapons and fists come from the data, and only melee fighters 
     CHECK_FALSE(sim->melee().charges(bare));
     CHECK(sim->melee().charges(brawler));  // the trait says so
 
-    // Only a melee weapon blocks.
+    // A melee weapon or a person's bare fists block (sneed 2026-11-22); a gun in the hands never does.
     sim->submit(MeleeCommand{bare, kNoEntity, MeleeMode::Block});
+    sim->step();
+    CHECK_FALSE(meleeTestFailed(*sim));
+    sim->submit(MeleeCommand{rifleman, kNoEntity, MeleeMode::Block});
     sim->step();
     CHECK(meleeTestFailed(*sim));
 }
@@ -422,6 +467,7 @@ TEST_CASE("Melee: an unarmed fighter sidesteps the swings it reads in time; a sl
 
 TEST_CASE("Melee: a pawn with a melee weapon parries swings from the front until its guard breaks") {
     auto sim = meleeTestSim(41);
+    sim->melee().setSoulsEnabled(false);  // the parry from before Elden Ring style melee (souls-combat.md has its guard)
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Mace");
     const Entity blocker = meleeTestPawn(*sim, 31.5f, 30.5f, "Melee_Gladius");
     meleeTestSkill(*sim, attacker, 20);

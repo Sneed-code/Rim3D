@@ -28,6 +28,13 @@ struct FGunRangeGun
 		FString Name;
 		FString Match;
 		FVector Pivot = FVector::ZeroVector;
+		/** Spins about `SpinAxis` through Pivot while the gun fires (a minigun's barrels, "spin" in guns.json): up to
+		 *  `SpinRps` turns a second over `SpinUp` seconds from the first shot, and down over `SpinDown` after the last. */
+		bool bSpin = false;
+		FVector SpinAxis = FVector::ForwardVector;
+		float SpinRps = 5.0f;
+		float SpinUp = 1.0f;
+		float SpinDown = 1.5f;
 	};
 	FString Def;
 	FString Label;
@@ -77,7 +84,16 @@ struct FGunRangeGun
 	/** A telescopic sight: fully aimed, the view goes through it (this field of view, a scope ring drawn over it, the arms
 	 *  and gun hidden). 0: open sights, the gun stays in view. */
 	float ScopeFov = 0.0f;
+	/** The over-the-shoulder aim camera with this gun (guns.json "aimCamera": [right cm, up cm]); negative keeps the
+	 *  pawn's own (AProtagonistPawn). A big shoulder launcher needs the camera further right and higher to see past it. */
+	FVector2D AimCamera = FVector2D(-1.0, -1.0);
 };
+
+/** A spinning part's speed after `Dt` seconds (turns a second): up to its full speed while the gun has fired in the last
+ *  0.35 s, down to 0 after (docs/design/neon-assets.md "Minigun"). */
+float GunRangeSpinSpeed(const FGunRangeGun::FPart& Part, float Speed, float SinceShot, float Dt);
+/** The part turned `AngleDegrees` about its spin axis through its pivot, in the gun's frame. */
+FTransform GunRangeSpinTransform(const FGunRangeGun::FPart& Part, float AngleDegrees);
 
 /** A melee weapon on the combat range's rack, after the guns: drawn on the first-person arms like any weapon. */
 struct FGunRangeMelee
@@ -137,6 +153,13 @@ public:
 	UStaticMesh* FindMeleeMesh(const FString& Def);
 	/** The largest imported mesh of a gun's art whose name has Match in it (cached). */
 	UStaticMesh* FindMesh(const FString& Art, const FString& Match);
+	/** The held gun's scope field of view while the player holds a scoped gun (bolt-action rifle), else 0. Fully aimed,
+	 *  the third-person camera goes to the scope (AProtagonistPawn::IsScopeView) and the scope ring is drawn. */
+	float GetScopeFov() const { return ScopeFovNow; }
+	/** The held gun's aim camera offsets (FGunRangeGun::AimCamera), negative when none. */
+	FVector2D GetAimCamera() const { return AimCameraNow; }
+	/** Whether the scope's ring is drawn this frame. */
+	bool IsScoped() const { return bScoped; }
 	/** A line for the panel from the scene (targets left and so on). */
 	void SetSceneLine(const FString& Line) { SceneLine = Line; }
 
@@ -243,6 +266,9 @@ private:
 	float Kick = 0.0f;
 	float KickVelocity = 0.0f;
 	float SinceShot = 99.0f;
+	/** The first-person view's spinning part: turns a second now and the angle it is at (degrees). */
+	float ViewSpinSpeed = 0.0f;
+	float ViewSpinAngle = 0.0f;
 	FVector2D Sway = FVector2D::ZeroVector;
 	float BobPhase = 0.0f;
 	float Dip = 0.0f;
@@ -264,6 +290,9 @@ private:
 	FTransform FallbackFix = FTransform::Identity;
 	/** Looking through a scope this frame (see FGunRangeGun::ScopeFov). */
 	bool bScoped = false;
+	/** The held gun's scope (0: none, or not usable now). */
+	float ScopeFovNow = 0.0f;
+	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);
 	FString BoneLine;
 	// The hold-style path.
 	bool bHeldView = false;

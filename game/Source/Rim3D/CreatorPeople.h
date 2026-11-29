@@ -53,8 +53,46 @@ namespace CreatorPeople
 	FSimPawnLooks LooksFor(const FLook& Look, const FSimPawnLooks& From);
 	/** Puts the look on the pawn's MakeHuman body; false if its creator base is not on yet (call again next frame). */
 	bool Apply(const FLook& Look, ASimPawnActor& Pawn);
+	/** Face shape sliders (face variety, sneed 2026-11-25): the look's value Key (-1 .. 1, 0 the base's face) and the label
+	 *  to show. Every random person has a face of their own; RandomFace gives the look a new random one. */
+	int32 FaceShapeCount();
+	FString FaceShapeLabel(int32 Index);
+	FString FaceShapeKey(int32 Index);
+	void RandomFace(FLook& Look);
+	/** Whether a shape slider is a body one (shown under Build) rather than a face one. */
+	bool FaceShapeIsBody(int32 Index);
+	/** Random body shape sliders round the look's ethnicity's average (RandomFace does the face ones). */
+	void RandomBuild(FLook& Look);
+	/** Ethnicities (sneed 2026-11-26): presets the player picks (EthnicityCount() is "Mixed": two of them, half each),
+	 *  then fine-tunes with the sliders. ApplyEthnicity sets the look's ethnic base shape (ethAfrican, ethAsian: the
+	 *  EthnicFeatureKey sliders), skin, hair and eye colours and a face and build round the preset's average; height,
+	 *  weight, hair style and the rest stay. The look keeps the pick as "ethnicity". */
+	int32 EthnicityCount();
+	FString EthnicityLabel(int32 Index);
+	int32 EthnicityOf(const FLook& Look);
+	void ApplyEthnicity(FLook& Look, int32 Index);
+	/** The fine ethnic sliders: 0 African features, 1 East Asian features (European is what is left). */
+	FString EthnicFeatureKey(int32 Index);
+	FString EthnicFeatureLabel(int32 Index);
 	int32 HairStyleCount();
 	FString HairStyleLabel(int32 Index);
 	/** Whether the pawn's base has this hair style (bald always). */
 	bool HasHairStyle(int32 Index, const ASimPawnActor& Pawn);
+
+	/**
+	 * Chosen cosmetics (never generated; docs/design/new-game.md): genital (-1 smaller .. 1 larger), pigment (0 .. 1, how
+	 * much darker the nipples and genitals are than the skin), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
+	 * and up to four marks mark<m>Design (index into the designs, -1 none), mark<m>Area (index into MarkAreas),
+	 * mark<m>Size (cm), mark<m>Angle (degrees), mark<m>Opacity, mark<m>R/G/B (ink or paint, sRGB).
+	 */
+	int32 JewelCount();
+	FString JewelLabel(int32 Index);
+	int32 MetalCount();
+	FString MetalLabel(int32 Index);
+	int32 MarkDesignCount();
+	FString MarkDesignLabel(int32 Index);
+	/** Ink and paint take a colour; scars and brands are the skin's own. */
+	bool MarkDesignTakesColour(int32 Index);
+	/** The body areas a mark can go on for this look's base (sorted names, e.g. UpperArmL). */
+	TArray<FString> MarkAreas(const FLook& Look);
 }

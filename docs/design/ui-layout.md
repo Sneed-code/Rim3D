@@ -18,8 +18,8 @@ https://claude.ai/artifact/QXsccQCbcwoBLcugZisa6N. sneed will add more as they s
 Full width along the bottom, like RimWorld. Left to right:
 
 **Build** (RimWorld's Architect; the word is Build) · Work · Schedule · Assign · Animals · Mechs ·
-Wildlife · Research · Quests · World · **Inventory** (new). Far right: the speed buttons (pause, 1, 2,
-3), then the learning helper (book), Factions and Menu icons. The date, time and weather sit just
+Wildlife · Research · Quests · World · **Storage** (new; was "Inventory"). Far right: the speed buttons (pause, 1, 2,
+3), then the Factions and Menu icons. Keys and Tutorial (the learning helper) are entries of the Menu (sneed 2026-11-25). The date, time and weather sit just
 above the right end of the bar.
 
 Clicking a tab opens its window above the bar; clicking it again closes it. The open tab stays lit.
@@ -83,9 +83,9 @@ Decided: the layout **stays ImGui**, with one shared look (`ColonyHudStyle.h`: t
 one border and radius, two text sizes, 1.2 s tooltips). Every subsystem that draws ImGui calls
 `ColonyHud::ApplyFrameStyle`. `UColonyHudSubsystem` owns the layout:
 
-- **Bottom bar** (`ColonyHudSubsystem.cpp`): the 11 tabs at equal width, Quests shows unseen offers
-  in amber; at the right Ship (once a reactor exists), Pause/1x/2x/3x, Keys (the hint box), Factions
-  and Menu (Settings, Message log, Key list, Quit). One click opens a tab, a second closes it. Build,
+- **Bottom bar** (`ColonyHudSubsystem.cpp`): the 11 tabs at one width, the widest label's with its icon (text is never shrunk), Quests shows unseen offers
+  in amber; at the right Ship (once a reactor exists), Pause/1x/2x/3x, Factions
+  and Menu (Settings, Message log, Tutorial, Keys, Quit). One click opens a tab, a second closes it. Build,
   Work, Schedule, Quests and World are still drawn by Orders, Panels, QuestPanel and WorldScreen; the
   bar opens and closes them. Console `Hud.Tab <name>`, `Hud.UI 0|1`.
 - **Date box** above the bar's right end: time, day, season, temperature, weather, Step while paused,
@@ -155,9 +155,16 @@ stock), seen from the south-west and above, taken once per def by a show-only sc
 night; `Orders.TileIconsLit 1` lights it by the world instead, `Orders.TileIcons 0` goes back to the
 drawn footprints. Floors and orders keep their drawn icons.
 
-**Bar icons** (2026-11-20): the speed buttons (pause bars, one to three play arrows), Keys (a
-keyboard), the learning helper (an open book), Factions (a flag) and Menu (three lines) are clean line icons drawn by ImGui on
+**Bar icons** (2026-11-20): the speed buttons (pause bars, one to three play arrows), Factions (a flag) and Menu (three lines) are clean line icons drawn by ImGui on
 square-ish buttons, amber when on; their names are in the tooltips. Ship stays a word.
+
+**Icons** (2026-11-24): painted icons, one style (hand-painted, semi-realistic, bold silhouette, thin dark outline, no
+text), made with ChatGPT as 3x3 sheets in one chat and cut into 256 px PNGs in `assets/ui/icons/` by
+`tools/slice_icon_sheet.py` (prompts and names in `assets/ui/icons/sheets.json`). `HudIcons.cpp` loads them at run time
+with 128/64/32 px copies so they stay smooth at any scale (`UI.HudIcons 0` turns them off). They show on the bottom bar
+tabs (icon left of the label), the Build categories, the order and zone tiles (in place of the coloured rings), Draft /
+Stand down, the alarm button and the area Paint / Erase buttons. A missing file falls back to the text or drawn icon.
+The speed, Keys, helper, Factions and Menu buttons keep their line icons. Building tiles keep their mesh pictures.
 
 Each faction also shows its last three goodwill changes with why and the day ("Lately: -19 a caravan called (day 3)"),
 from the sim's goodwill log (`comms-console.md`). Build tiles fill their rows evenly (27 tiles: 9, 9, 9, not 13, 13, 1).
@@ -168,8 +175,7 @@ a stockpile (until there is one), building, the Work tab, then on their moment: 
 under 30%), beds (rest under 30%), strangers attack (draft), someone is down, playing as a colonist and
 research (from day 1), traders and visitors, prisoners, tame animals, cold (outdoors under 0 C) and heat
 (over 35 C). The first unlearned lesson whose moment has come shows, with "Learning helper n / 16".
-**Got it** marks it learned for good; **Hide the helper** or the book icon on the bar (between Keys and
-Factions, amber while on) turns it off. Both are saved with the HUD's settings (`Rim3D.Hud` keys
+**Got it** marks it learned for good; **Hide the helper** or the Tutorial entry of the Menu (lit while on) turns it off. Both are saved with the HUD's settings (`Rim3D.Hud` keys
 `Lessons` and `LessonsOn`), not with the colony.
 
 ## Canopy in game (2026-11-22)
@@ -192,3 +198,71 @@ over the date box (key hints, visitors) use where it was really drawn (`DateBoxT
 sit left of it, and the visitors strip shows only while visitors are here (Factions is the bar's flag).
 
 Next: Canopy cards for the colonist bar and the selected panel, then each tab's window.
+
+## Bigger text, same widths (2026-11-24)
+
+sneed: "text size is too small. gotta be 50% bigger ... universally ... make sure width of ui boxes etc don't expand
+wider", and "stop looking basic, make it professional ... be consistent".
+
+- **Text 1.5x everywhere**: `ColonyHud::TextGrow()` (console `UI.TextGrow`, default 1.5) multiplies the frame's text
+  scale in `ApplyFrameStyle`, so every box, the new-game screens and the title's menu grow together. The Settings
+  "bigger text" choice still adds its 1.2 on top.
+- **Widths held**: boxes that size themselves call `ColonyHud::HoldWidth(name, Scale)` before `Begin`; it fixes the
+  width they had before (table `HeldWidthOf`, pixels at 1080 lines) and their text wraps at the edge (`ColonyHud::Text`
+  wraps in any box of fixed width, never in one that fits its text). The colonist panel keeps 360. Measure a box with
+  `UI.TextGrow 1` and `UI.LogBoxes 1` (log lines `BOXWIDTH name width`); a box not in the table sizes itself as before.
+  Label columns that were fixed pixels (skills, needs) grow with the text instead, inside the same width.
+- **Glass**: every plain box gets a faint jade glow fading down from its top edge, a hairline of light inside the top
+  border and a darker foot (the same end-of-frame hook as the jade bars), slimmer jade scrollbars and a little more
+  padding, so all boxes read as one lit pane.
+
+## Layout v2 (sneed, 2026-11-24)
+
+`game/Source/Rim3D/HudLayout.h` holds the rules:
+
+- **Bar windows** (Work, Schedule, Assign, the Build menu and every other tab) start at the screen's left edge and sit right
+  on the bottom bar, no gap. They are only as wide as they need to be. The Build menu's list and tiles are equal height
+  and touch. While a tab is open the terrain hover box and a selected cell's box are hidden.
+- **The right column** stacks from the very top right: the inspect box (or the hover readout when nothing is selected),
+  the alarm, the learning helper, then the alerts. Each box reports its height. The next frame stacks on those heights.
+- The bottom bar's buttons are 1.35 frame heights tall (`ColonyHud::BarButtonHeight`). The text size comes from the
+  shared Canopy style (`TextGrow`).
+- Power and Temperature buttons are hidden (`Overlay.Toggles 1` shows them).
+- Engine debug keys (F1 wireframe, F2 unlit, F3 lit...) are off: `DefaultInput.ini` clears
+  `PlayerInput.DebugExecBindings`, and the HUD empties the list at run time too.
+
+## Selecting (2026-11-24)
+
+- A click selects one thing. Shift + click adds or removes a thing.
+- **Drag a box** (more than 10 px) to select many. Your colonists come first. With none in the box, it picks other people,
+  then animals. With none of those, it picks things of the same kind as the one nearest where the drag began.
+  Shift + drag adds to the selection.
+- The selection shows as a flat jade ring on the ground round each thing, not a box. Your pawns' routes are drawn flat.
+- Draft, move and attack orders go to every selected colonist. A move spreads them over nearby cells.
+- When the game starts, the camera goes to your character and selects them.
+
+## Order marks (2026-11-24)
+
+The tall posts are gone. A marked cell or thing gets a flat ring: green for chop, yellow for harvest, orange for mine,
+red for take down (deconstruct or remove floor). Rings show only while that order's tool is held, for all of them while
+Cancel is held, or for the selected thing or cell. Otherwise the order stays but nothing is drawn. Chop marks
+only trees (`DesignateCommand.treesOnly`, RimWorld's "Chop wood"), not the grass and bushes in the drag.
+
+## Alerts (2026-11-24)
+
+The old event list is replaced by RimWorld-style alerts down the right side. Each has a short title of one to three
+words, coloured by severity.
+
+- **Left click** opens the full message in the middle of the screen. Reading it removes the alert. The pop-up can jump
+  to the subject.
+- **Right click** dismisses it.
+- **Shift + right click** (or "Never show this kind" in the pop-up) turns that kind off for good. The list is saved in
+  `GameUserSettings.ini` `[Rim3D.Alerts]`. Menu > Message log shows it with a "Turn on" button for each kind.
+- An alert fades after `UPanelsSubsystem::AlertSeconds` (60 s for every severity for now) and dims in its last 8 s.
+- The same alert repeated within 5 s counts up ("x3") instead of stacking.
+- Menu > Message log keeps every message with its game time, including single finished crafts, which never become alerts.
+
+## Colonist bar (2026-11-24)
+
+The faces grow with the text. A health bar under each face shows the worst body part's health: green, then amber below
+60%, then red below 30%.

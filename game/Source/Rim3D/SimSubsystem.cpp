@@ -14,8 +14,10 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "DebugScenes.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "TitleStage.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Replay.h"
@@ -361,6 +363,8 @@ void USimSubsystem::ResetAfterSimChange()
 	EventCount = 0;
 	AutosaveCount = 0;
 	LastAutosaveBucket = AutosaveInterval > 0 ? Sim->time().seconds / AutosaveInterval : 0;
+	AutosaveRealClock = 0.0;
+	bSavingBlocked = false;
 	Timings = FSimTimings();
 	WindowSeconds = 0.0;
 	WindowFrames = WindowSteps = 0;
@@ -396,6 +400,11 @@ void USimSubsystem::AdvanceFrame(float DeltaTime)
 	AdvancedFrame = GFrameCounter;
 	if (Speed > 0)
 	{
+		// The autosave clock is real time (not the sped-up or slowed sim): unpaused play of a normal game only.
+		if (!StartOptions.bTitle && !DebugScenes::IsDebugScene())
+		{
+			AutosaveRealClock += FMath::Min(static_cast<double>(FApp::GetDeltaTime()), 1.0);
+		}
 		StepAccumulator += static_cast<double>(DeltaTime) * colony::kStepsPerRealSecondAt1x * Speed;
 		StepAccumulator = FMath::Min(StepAccumulator, SimBridgeMaxCatchUpSteps);
 		const int64 Steps = static_cast<int64>(StepAccumulator);
@@ -684,6 +693,7 @@ FString USimSubsystem::SaveGame(const FString& Slot)
 	UE_LOG(LogColonySim, Display, TEXT("Saved %s (%d KB, %.1f ms, day %lld)"), *Path, static_cast<int32>(Bytes.size() / 1024),
 		(FPlatformTime::Seconds() - Start) * 1000.0, static_cast<long long>(Sim->time().day() + 1));
 	SimBridgeScreenMessage(11, 3.0f, FColor::Green, FString::Printf(TEXT("Saved: %s"), *Clean));
+	TitleStage::RememberCharacter(*Sim);  // the title screen shows this game's character
 	return Path;
 }
 
@@ -741,6 +751,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	ResetAfterSimChange();
 	UE_LOG(LogColonySim, Display, TEXT("Loaded %s: day %lld, %d things"), *Path, static_cast<long long>(Sim->time().day() + 1), static_cast<int32>(Current.things.size()));
 	SimBridgeScreenMessage(11, 3.0f, FColor::Green, FString::Printf(TEXT("Loaded: %s"), *Clean));
+	TitleStage::RememberCharacter(*Sim);
 	return true;
 }
 
@@ -750,20 +761,71 @@ void USimSubsystem::SetAutosaveInterval(int64 GameSeconds)
 	LastAutosaveBucket = (Sim && AutosaveInterval > 0) ? Sim->time().seconds / AutosaveInterval : 0;
 }
 
+void USimSubsystem::SetAutosaveRealSeconds(double Seconds)
+{
+	AutosaveRealSeconds = FMath::Max(Seconds, 0.0);
+	AutosaveRealClock = 0.0;
+}
+
+FString USimSubsystem::FindNewestSaveSlot()
+{
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(GetSaveDirectory() / TEXT("*.save")), true, false);
+	FString Newest;
+	FDateTime NewestTime = FDateTime::MinValue();
+	for (const FString& File : Files)
+	{
+		const FDateTime Time = IFileManager::Get().GetTimeStamp(*(GetSaveDirectory() / File));
+		if (Newest.IsEmpty() || Time > NewestTime)
+		{
+			NewestTime = Time;
+			Newest = FPaths::GetBaseFilename(File);
+		}
+	}
+	return Newest;
+}
+
 void USimSubsystem::MaybeAutosave()
 {
-	if (!Sim || AutosaveInterval <= 0)
+	if (!Sim || bSavingBlocked)
 	{
 		return;
 	}
-	const int64 Bucket = Sim->time().seconds / AutosaveInterval;
-	if (Bucket == LastAutosaveBucket)
+	if (AutosaveInterval > 0)
+	{
+		// Test override: by game seconds.
+		const int64 Bucket = Sim->time().seconds / AutosaveInterval;
+		if (Bucket == LastAutosaveBucket)
+		{
+			return;
+		}
+		LastAutosaveBucket = Bucket;
+	}
+	else if (AutosaveRealSeconds <= 0.0 || AutosaveRealClock < AutosaveRealSeconds)
 	{
 		return;
 	}
-	LastAutosaveBucket = Bucket;
-	// Three files in turn, so a bad autosave never costs the two before it.
-	if (!SaveGame(FString::Printf(TEXT("autosave-%d"), static_cast<int32>(Bucket % 3) + 1)).IsEmpty())
+	AutosaveRealClock = 0.0;
+	// Five files in turn: the one never written, else the oldest, so a bad autosave never costs the four before it
+	// (and a game loaded from autosave-3 does not start over at autosave-1).
+	int32 Slot = 1;
+	FDateTime OldestTime = FDateTime::MaxValue();
+	for (int32 Index = 1; Index <= kAutosaveSlots; ++Index)
+	{
+		const FString Path = GetSaveDirectory() / FString::Printf(TEXT("autosave-%d.save"), Index);
+		if (!IFileManager::Get().FileExists(*Path))
+		{
+			Slot = Index;
+			break;
+		}
+		const FDateTime Time = IFileManager::Get().GetTimeStamp(*Path);
+		if (Time < OldestTime)
+		{
+			OldestTime = Time;
+			Slot = Index;
+		}
+	}
+	if (!SaveGame(FString::Printf(TEXT("autosave-%d"), Slot)).IsEmpty())
 	{
 		++AutosaveCount;
 	}
@@ -864,7 +926,11 @@ bool USimSubsystem::HandleKey(const FKey& Key)
 	}
 	else if (Key == EKeys::F5)
 	{
-		QuickSave();
+		// Works in any normal game (and the debug scenes), not on the title's backdrop map and not on the death screen.
+		if (!bSavingBlocked && !StartOptions.bTitle)
+		{
+			QuickSave();
+		}
 	}
 	else if (Key == EKeys::F9)
 	{
@@ -908,7 +974,9 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	float Y = Newest->y;
 	// A thing that appeared this step has no earlier position to blend from.
 	const colony::ThingView* Older = Previous.find(Thing);
-	if (Older && (Older->level != Newest->level || Older->climb > 0.0f || Newest->climb > 0.0f))
+	// A parkour move or a perch on a top surface (docs/design/parkour.md) has heights of its own: drawn from the sim's.
+	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on; };
+	if (Older && (Older->level != Newest->level || Older->climb > 0.0f || Newest->climb > 0.0f || Parkour(*Older) || Parkour(*Newest)))
 	{
 		// On stairs or a ladder, or just off them: between the two places drawn.
 		OutLocation = FMath::Lerp(GetViewLocation(*Older), GetViewLocation(*Newest), static_cast<double>(BlendAlpha));
@@ -919,12 +987,20 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 		X = FMath::Lerp(Older->x, Newest->x, BlendAlpha);
 		Y = FMath::Lerp(Older->y, Newest->y, BlendAlpha);
 	}
-	OutLocation = SimToWorld(X, Y, Newest->level);
+	OutLocation = Parkour(*Newest) ? GetViewLocation(*Newest) : SimToWorld(X, Y, Newest->level);
 	return true;
 }
 
 FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 {
+	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on) && Sim)
+	{
+		// Mid-vault, -climb, -fall or -roll, standing on a wall's top or a roof, or hanging from an edge (its feet hangM
+		// under it, though its level is the top's): the sim's own height for the feet,
+		// kept relative to its ground as a wall climb's is.
+		const float GroundSimM = Sim->map().heightAt(View.x, View.y, 0);
+		return SimToWorld(View.x, View.y, 0) + FVector(0.0, 0.0, (View.z - GroundSimM) * 100.0);
+	}
 	if (View.climb <= 0.0f || !Sim)
 	{
 		return SimToWorld(View.x, View.y, View.level);

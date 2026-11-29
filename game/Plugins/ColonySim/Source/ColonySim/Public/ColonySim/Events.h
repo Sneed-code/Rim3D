@@ -186,6 +186,9 @@ enum class EventType : uint8_t {
                       // (a ThingDestroyed follows; forget its id), `def` its def, `cell` its footprint origin, `count` and
                       // `part` its footprint size (rotation applied), (x, y, z) its middle on the ground in metres,
                       // `message` its stuff's defName ("" if none), `amount` 1 if it was finished, 0 a frame
+    PawnGibbed,       // a corpse with nothing left on it but the trunk burst into gibs (docs/design/body-health.md part F,
+                      // "Trunks burst"): `thing` the body (it stays as a record; Unreal hides it and throws the gibs),
+                      // `amount` the damage piled past 0 that burst it, `cell` where it lay
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -280,7 +283,8 @@ struct Event {
     // "felled" (a tree) or "cut" for removed, "picked" for harvested; "broken" for a plant killed by blows, shots or a blast.
     // A tree that falls ("felled", "broken") also has (x, y) the unit vector it falls along (away from the one who cut it,
     // the blow, the shot or the blast), `count` its growth in millionths and, felled, `thing` the pawn: Unreal topples it
-    // (docs/design/structure-damage.md "Falling trees"); (0, 0) for anything that doesn't fall. PawnAction Mine, Cut, Harvest:
+    // (docs/design/structure-damage.md "Falling trees"); (0, 0) for anything that doesn't fall. A plant "cut" (or "harvested"
+    // away) also has `count` its growth in millionths: Unreal breaks a cut grass or bush up into clippings that fade. PawnAction Mine, Cut, Harvest:
     // `thing` the pawn, `cell` the cell worked on, `def` the pawn's def.
     // RecipeDone: `thing` the pawn, `def` the Recipes def, `target` the work building, `cell` where the
     // pawn stood, `amount` how many products were made, `message` "bill finished" if that was the

@@ -7,12 +7,14 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/DateTime.h"
 #include "Misc/Paths.h"
@@ -28,6 +30,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "TerrainSubsystem.h"
+#include "TitleStage.h"
 #include "WorldScreenSubsystem.h"
 
 #include "ColonySim/Clock.h"
@@ -48,10 +51,20 @@ namespace
 	// The character screen's stage (cosmetic): the hour the sky is held at, the key light (candelas, real units like the
 	// sun's lux in data/look.json), and how far out from the body the camera's line must be clear of trees.
 	constexpr float NgPreviewHour = 10.5f;
-	constexpr float NgPreviewLampIntensity = 60000.0f;
+	// 24000 cd: brighter (60000 until 2026-11-27) pushed lit dark skin past what the subsurface scattering keeps and it came
+	// out white (the brightest of 0.3x/0.4x/0.5x with no white on the Melanesian preset; 0.5x clipped on the chest).
+	constexpr float NgPreviewLampIntensity = 24000.0f;
 	constexpr float NgPreviewClearMetres = 5.5f;
 	// Plants within this many metres of a person on show are not drawn while the screen is open (a cosmetic clearing).
 	constexpr float NgPreviewClearingMetres = 3.5f;
+	// The character screen's camera tilt (degrees, down is negative), for the left-drag tilt and the right-button orbit,
+	// and how far over the feet the eye must stay (cm).
+	constexpr float NgPreviewPitchLow = -50.0f;
+	constexpr float NgPreviewPitchHigh = 15.0f;
+	// Holding the right button goes further: nearly straight down from above and straight up from under the feet.
+	constexpr float NgPreviewOrbitPitchLow = -85.0f;
+	constexpr float NgPreviewOrbitPitchHigh = 85.0f;
+	constexpr double NgPreviewLowestEyeCm = 25.0;
 	// The engine warns on screen when its exposure passes 12 (cached lighting would clip): the screen's hour is the one
 	// nearest NgPreviewHour, earlier in the morning, whose exposure (ours, which reads a little above the engine's) stays
 	// under this. At 6:30, 12.1 of ours showed no warning; 10:30 did.
@@ -68,6 +81,23 @@ namespace
 	constexpr float NgTitleSubjectOffsetDegrees = 14.0f;
 	constexpr float NgTitleHour = 7.25f;
 	constexpr float NgTitleLetterSpacing = 0.16f;  // of the name's size, between its letters
+	// The title's starship stage (ATitleStage) stands this high over the map's corner, far above anything drawn there.
+	constexpr double NgTitleStageHeightCm = 3000000.0;
+
+	// For finding and tuning the screen's light (sneed 2026-11-26: lit dark skin washed out to white on "You").
+	TAutoConsoleVariable<float> GNgPreviewMaxEV(TEXT("NewGame.PreviewMaxEV"), NgPreviewMaxEV,
+		TEXT("The character screen's sky is held at the hour nearest 10:30, earlier, whose exposure (EV100) stays under this."), ECVF_Default);
+	TAutoConsoleVariable<float> GNgPreviewLamp(TEXT("NewGame.PreviewLamp"), 1.0f,
+		TEXT("The character screen's key lamp, times its own brightness (0: off)."), ECVF_Default);
+	TAutoConsoleVariable<float> GNgPreviewLampRadius(TEXT("NewGame.PreviewLampRadius"), 60.0f,
+		TEXT("The character screen's key lamp: its source radius (cm)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GNgPreviewLampShadows(TEXT("NewGame.PreviewLampShadows"), 0,
+		TEXT("The character screen's key lamp: 1 casts shadows."), ECVF_Default);
+	TAutoConsoleVariable<int32> GNgPreviewLampTransmission(TEXT("NewGame.PreviewLampTransmission"), 1,
+		TEXT("The character screen's key lamp: 1 shines through skin (subsurface transmission)."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> GNgTitleStage(TEXT("Title.Stage"), 1,
+		TEXT("1: the title screen shows the starship stage (the character at a window in orbit); 0: the old camera round a rainforest glade."));
 
 	/** The hour nearest `Preferred`, earlier in the morning, whose exposure stays under NgPreviewMaxEV (see there). */
 	float NgCalmHour(const USkySubsystem& Sky, const USimSubsystem& Bridge, float Preferred)
@@ -78,7 +108,7 @@ namespace
 		}
 		const float Day = static_cast<float>(FMath::Fmod(static_cast<double>(Bridge.GetGameSeconds()) / colony::kSecondsPerDay, static_cast<double>(colony::kDaysPerYear)));
 		float Hour = Preferred;
-		while (Hour > 6.5f && Sky.ComputeState(*Bridge.GetSim(), Hour, Day).ExposureEV + Sky.GetLook().DarkerEV > NgPreviewMaxEV)
+		while (Hour > 6.5f && Sky.ComputeState(*Bridge.GetSim(), Hour, Day).ExposureEV + Sky.GetLook().DarkerEV > GNgPreviewMaxEV.GetValueOnGameThread())
 		{
 			Hour -= 0.25f;
 		}
@@ -272,9 +302,47 @@ namespace
 	const float NgHairSwatches[][3] = {{0.07f, 0.06f, 0.055f}, {0.17f, 0.11f, 0.07f}, {0.32f, 0.22f, 0.14f}, {0.48f, 0.36f, 0.24f},
 		{0.78f, 0.66f, 0.45f}, {0.45f, 0.20f, 0.10f}, {0.62f, 0.27f, 0.12f}, {0.62f, 0.60f, 0.58f}};
 	const float NgSkinSwatches[][3] = {{0.96f, 0.86f, 0.80f}, {0.91f, 0.80f, 0.75f}, {0.86f, 0.72f, 0.62f}, {0.78f, 0.62f, 0.50f},
-		{0.64f, 0.47f, 0.36f}, {0.48f, 0.34f, 0.25f}, {0.33f, 0.23f, 0.17f}};
+		{0.64f, 0.47f, 0.36f}, {0.48f, 0.34f, 0.25f}, {0.33f, 0.23f, 0.17f}, {0.27f, 0.185f, 0.135f}};  // as CreatorSkinRamp
 	const float NgEyeSwatches[][3] = {{0.30f, 0.20f, 0.12f}, {0.45f, 0.32f, 0.18f}, {0.35f, 0.50f, 0.65f}, {0.40f, 0.55f, 0.35f},
 		{0.50f, 0.55f, 0.55f}, {0.15f, 0.12f, 0.10f}};
+
+	/**
+	 * Skin as one slider from fair (0) to dark (1) (sneed 2026-11-25: "have skin as a slider"): the colour at any point
+	 * between the swatches, blended. The skin material takes any colour (it shifts the skin texture's own average to it),
+	 * so a point between two swatches is as good as a swatch.
+	 */
+	void NgSkinAt(float Tone, float* Out)
+	{
+		constexpr int32 Last = static_cast<int32>(UE_ARRAY_COUNT(NgSkinSwatches)) - 1;
+		const float T = FMath::Clamp(Tone, 0.0f, 1.0f) * static_cast<float>(Last);
+		const int32 K = FMath::Clamp(FMath::FloorToInt32(T), 0, Last - 1);
+		const float F = T - static_cast<float>(K);
+		for (int32 c = 0; c < 3; ++c)
+		{
+			Out[c] = FMath::Lerp(NgSkinSwatches[K][c], NgSkinSwatches[K + 1][c], F);
+		}
+	}
+
+	/** Where a skin colour lies on the slider: the nearest point of the blend (a random person's skin has no tone yet). */
+	float NgSkinToneOf(float R, float G, float B)
+	{
+		float BestTone = 0.0f;
+		float BestDistance = TNumericLimits<float>::Max();
+		constexpr int32 Steps = 240;
+		for (int32 i = 0; i <= Steps; ++i)
+		{
+			const float Tone = static_cast<float>(i) / static_cast<float>(Steps);
+			float C[3];
+			NgSkinAt(Tone, C);
+			const float Distance = FMath::Square(C[0] - R) + FMath::Square(C[1] - G) + FMath::Square(C[2] - B);
+			if (Distance < BestDistance)
+			{
+				BestDistance = Distance;
+				BestTone = Tone;
+			}
+		}
+		return BestTone;
+	}
 
 	bool NgSwatch(const char* Id, const float* C, bool bPicked, float Size)
 	{
@@ -353,6 +421,7 @@ void UColonyHudSubsystem::CheckLanding(USimSubsystem& Bridge)
 
 void UColonyHudSubsystem::EnterPeoplePage(USimSubsystem& Bridge)
 {
+	bPregameColony = true;
 	bMainMenuOpen = true;
 	MainMenuPage = 3;
 	PeopleSelected = 0;
@@ -364,6 +433,7 @@ void UColonyHudSubsystem::EnterPeoplePage(USimSubsystem& Bridge)
 	PeopleDistance = 300.0f;
 	PeopleSpin = 0.0f;
 	PeopleSpinRate = 0.0f;
+	PeopleOrbit = 0.0f;
 	bPeopleClothes = false;
 	PeopleViewFor = colony::kNoEntity;
 	Bridge.SetSpeed(0);
@@ -374,11 +444,15 @@ void UColonyHudSubsystem::LandColony(USimSubsystem& Bridge)
 	// Whatever is still queued (the last edit) goes in before the clock starts.
 	Bridge.ApplyPregameCommands();
 	EndPeopleCamera();
+	bPregameColony = false;
 	bMainMenuOpen = false;
 	MainMenuPage = 0;
 	if (UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
 	{
 		Overseer->EnterOverseerMode();
+		// The camera starts on you (the protagonist, else the first colonist), selected, not over the map's middle where
+		// nobody is (sneed 2026-11-24: "i cannot see my character").
+		Overseer->FocusOnColonists(true);
 	}
 	Bridge.SetSpeed(1);
 }
@@ -431,6 +505,8 @@ void UColonyHudSubsystem::EndPeopleCamera()
 					if (ASimPawnActor* Actor = Pawns->FindPawn(Pawn))
 					{
 						Actor->SetPreviewSpin(0.0f);
+						Actor->SetPreviewLive(false);
+						Actor->SetBodyHidden(false);  // the screen showed only the one being shaped
 					}
 				}
 			}
@@ -456,7 +532,9 @@ float UColonyHudSubsystem::PickPeopleView(colony::Entity Pawn) const
 	TArray<FVector2D> Others;
 	for (const colony::Entity Other : Sim.startingColonistSlots())
 	{
-		if (const ASimPawnActor* OtherActor = Other != Pawn ? Pawns->FindPawn(Other) : nullptr)
+		// Only the one being shaped stands on show (the others are hidden): the hidden ones are not in the way.
+		const ASimPawnActor* OtherActor = Other != Pawn ? Pawns->FindPawn(Other) : nullptr;
+		if (OtherActor && !OtherActor->IsBodyHidden())
 		{
 			Others.Add(FVector2D((OtherActor->GetActorLocation().X - Origin.X) / 100.0, (OtherActor->GetActorLocation().Y - Origin.Y) / 100.0));
 		}
@@ -568,16 +646,53 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		PeopleViewYaw = PickPeopleView(Pawn);
 		PeopleSpin = PeopleViewYaw;
 		PeopleSpinRate = 0.0f;
+		PeopleOrbit = 0.0f;
 		Actor->SetPreviewSpin(PeopleSpin);
 	}
-	// The turntable: dragging over the open middle spins the body itself (so soft tissue and hair swing with it), and
-	// it keeps turning a little after the mouse lets go; up and down tilt the view, the wheel zooms.
+	// The turntable: dragging with the left button over the open middle spins the body itself (so soft tissue and hair
+	// swing with it), and it keeps turning a little after the mouse lets go; up and down tilt the view. Holding the right
+	// button carries the camera round the still body instead (sneed 2026-11-25: "holding right click should allow me to
+	// orbit the character"), side to side all the way round, up and down within the tilt's limits. The wheel zooms.
 	const ImGuiIO& IO = ImGui::GetIO();
 	const float Delta = FMath::Clamp(IO.DeltaTime, 0.0f, 0.1f);
-	if (!IO.WantCaptureMouse && (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 1.0f) || ImGui::IsMouseDragging(ImGuiMouseButton_Right, 1.0f)))
+	// The right button is read from the player controller too, and the mouse's move from the cursor or, while the engine
+	// holds the cursor still for a right-button drag, from the raw mouse: ImGui alone never heard it (sneed 2026-11-25:
+	// "when i right click i cannot do a 360 orbit (or any orbit)").
+	const bool bRightDown = ImGui::IsMouseDown(ImGuiMouseButton_Right) || PC->IsInputKeyDown(EKeys::RightMouseButton);
+	float CursorX = 0.0f;
+	float CursorY = 0.0f;
+	const bool bHasCursor = PC->GetMousePosition(CursorX, CursorY);
+	const FVector2D Cursor(CursorX, CursorY);
+	FVector2D OrbitMove = bHasCursor && bPeopleHadCursor ? Cursor - PeopleLastCursor : FVector2D::ZeroVector;
+	PeopleLastCursor = Cursor;
+	bPeopleHadCursor = bHasCursor;
+	if (OrbitMove.IsNearlyZero())
+	{
+		float RawX = 0.0f;
+		float RawY = 0.0f;
+		PC->GetInputMouseDelta(RawX, RawY);
+		OrbitMove = FVector2D(RawX, -RawY) * 4.0;  // raw counts, up positive: about the same feel as cursor pixels
+	}
+	// Started over the open middle (not a panel), the orbit keeps going wherever the mouse goes until the button is let go.
+	if (!bRightDown)
+	{
+		bPeopleOrbiting = false;
+	}
+	else if (!bPeopleOrbiting && !IO.WantCaptureMouse && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+	{
+		bPeopleOrbiting = true;
+	}
+	const bool bOrbiting = bPeopleOrbiting;
+	if (bOrbiting)
+	{
+		// All the way round and right over and under the body (sneed: "rotate around to see underside etc all angles").
+		PeopleOrbit = FRotator::NormalizeAxis(PeopleOrbit + static_cast<float>(OrbitMove.X) * 0.35f);
+		PeoplePitch = FMath::Clamp(PeoplePitch - static_cast<float>(OrbitMove.Y) * 0.25f, NgPreviewOrbitPitchLow, NgPreviewOrbitPitchHigh);
+	}
+	if (!bOrbiting && !IO.WantCaptureMouse && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 1.0f))
 	{
 		PeopleSpinRate = Delta > 0.0f ? IO.MouseDelta.x * 0.45f / Delta : 0.0f;
-		PeoplePitch = FMath::Clamp(PeoplePitch - IO.MouseDelta.y * 0.15f, -30.0f, 15.0f);
+		PeoplePitch = FMath::Clamp(PeoplePitch - IO.MouseDelta.y * 0.15f, FMath::Min(NgPreviewPitchLow, PeoplePitch), FMath::Max(NgPreviewPitchHigh, PeoplePitch));
 	}
 	else
 	{
@@ -590,7 +705,8 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		PeopleDistance = FMath::Clamp(PeopleDistance * (IO.MouseWheel > 0.0f ? 0.88f : 1.0f / 0.88f), 70.0f, 520.0f);
 	}
 	Actor->SetPreviewSpin(PeopleSpin);
-	// The camera stays put in front of the body's own facing (not the spin), at the body's middle, the face when close.
+	// The camera stands in front of the body's own facing (not the spin), carried round by the orbit, at the body's middle,
+	// the face when close.
 	FVector Focus = Actor->GetActorLocation() + FVector(0.0, 0.0, 20.0);
 	if (const USkeletalMeshComponent* Mesh = Actor->GetMakeHumanMesh())
 	{
@@ -598,10 +714,20 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		const float Closeness = 1.0f - FMath::Clamp((PeopleDistance - 70.0f) / 300.0f, 0.0f, 1.0f);
 		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * (0.05f + 0.7f * Closeness));
 	}
-	const float Facing = Actor->GetDrawnYaw() + PeopleViewYaw;
+	const float Facing = Actor->GetDrawnYaw() + PeopleViewYaw + PeopleOrbit;
 	const FRotator Around(PeoplePitch, Facing + 180.0f, 0.0f);
-	const FVector Eye = Focus - Around.Vector() * PeopleDistance;
-	Camera->SetActorLocationAndRotation(Eye, Around);
+	FVector Eye = Focus - Around.Vector() * PeopleDistance;
+	// Never under the ground when looking up from far off: the eye stays a little over the feet (looking at the same spot),
+	// unless the right-button orbit has been taken under the body on purpose to look up at it (the ground is one-sided, so
+	// from below it is not drawn and the body shows from underneath).
+	const double LowestEye = Actor->GetActorLocation().Z + NgPreviewLowestEyeCm;
+	FRotator Looking = Around;
+	if (Eye.Z < LowestEye && PeoplePitch <= NgPreviewPitchHigh)
+	{
+		Eye.Z = LowestEye;
+		Looking = (Focus - Eye).Rotation();
+	}
+	Camera->SetActorLocationAndRotation(Eye, Looking);
 	// A soft key light up and to one side of the camera, so the face and body read even in the shade of the canopy.
 	if (!PeopleLamp.IsValid())
 	{
@@ -612,12 +738,15 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		{
 			Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
 			Lamp->PointLightComponent->SetIntensityUnits(ELightUnits::Candelas);
-			Lamp->PointLightComponent->SetIntensity(NgPreviewLampIntensity);
+			Lamp->PointLightComponent->SetIntensity(NgPreviewLampIntensity * FMath::Max(GNgPreviewLamp.GetValueOnGameThread(), 0.0f));
 			Lamp->PointLightComponent->SetAttenuationRadius(900.0f);
-			Lamp->PointLightComponent->SetSourceRadius(60.0f);
-			Lamp->PointLightComponent->SetSoftSourceRadius(120.0f);
+			const float Radius = FMath::Max(GNgPreviewLampRadius.GetValueOnGameThread(), 0.0f);
+			Lamp->PointLightComponent->SetSourceRadius(Radius);
+			Lamp->PointLightComponent->SetSoftSourceRadius(Radius * 2.0f);
 			Lamp->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.95f, 0.88f));
-			Lamp->PointLightComponent->SetCastShadows(false);
+			Lamp->PointLightComponent->SetCastShadows(GNgPreviewLampShadows.GetValueOnGameThread() != 0);
+			Lamp->PointLightComponent->bTransmission = GNgPreviewLampTransmission.GetValueOnGameThread() != 0;
+			Lamp->PointLightComponent->MarkRenderStateDirty();
 		}
 	}
 	if (APointLight* Lamp = PeopleLamp.Get())
@@ -636,6 +765,10 @@ void UColonyHudSubsystem::SubmitPeopleLook(colony::Entity Pawn, int32 Slot, cons
 {
 	const FString Text = CreatorPeople::Encode(Look);
 	PeopleLooks.Add(static_cast<uint32>(entt::to_integral(Pawn)), Text);
+	if (Slot == 0)
+	{
+		TitleStage::RememberCharacterText(Text);  // You: the character the title screen shows next time
+	}
 	colony::EditColonistCommand Edit;
 	Edit.slot = Slot;
 	Edit.setCreator = true;
@@ -653,6 +786,10 @@ void UColonyHudSubsystem::UpdateTitleCamera(USimSubsystem& Bridge)
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 	const colony::Sim* Sim = Bridge.GetSim();
 	if (!PC || !Sim)
+	{
+		return;
+	}
+	if (GNgTitleStage.GetValueOnGameThread() != 0 && UpdateTitleStage(Bridge))
 	{
 		return;
 	}
@@ -744,8 +881,80 @@ void UColonyHudSubsystem::UpdateTitleCamera(USimSubsystem& Bridge)
 	}
 }
 
+const ATitleStage* UColonyHudSubsystem::GetTitleStage() const
+{
+	return TitleStageActor.Get();
+}
+
+bool UColonyHudSubsystem::UpdateTitleStage(USimSubsystem& Bridge)
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (!PC)
+	{
+		return false;
+	}
+	if (!TitleStageActor.IsValid())
+	{
+		// High over the map, out of sight of everything else: the stage brings its own sun, sky and exposure, and the
+		// sky's are put away while it stands.
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		const FVector At = Bridge.SimToWorld(0.0f, 0.0f, 0) + FVector(0.0, 0.0, NgTitleStageHeightCm);
+		ATitleStage* Made = World->SpawnActor<ATitleStage>(At, FRotator::ZeroRotator, Params);
+		if (!Made)
+		{
+			return false;
+		}
+		Made->Build();
+		TitleStageActor = Made;
+		if (USkySubsystem* Sky = World->GetSubsystem<USkySubsystem>())
+		{
+			Sky->SetStageMode(true);
+			bTitleStageSky = true;
+		}
+		if (!TitleCamera.IsValid())
+		{
+			FActorSpawnParameters CameraParams;
+			CameraParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			TitleCamera = World->SpawnActor<ACameraActor>(Made->GetCameraTransform().GetLocation(), Made->GetCameraTransform().Rotator(), CameraParams);
+		}
+		if (APlayerCameraManager* CameraManager = PC->PlayerCameraManager)
+		{
+			CameraManager->SetGameCameraCutThisFrame();
+		}
+	}
+	ATitleStage* Stage = TitleStageActor.Get();
+	ACameraActor* Camera = TitleCamera.Get();
+	if (!Stage || !Camera)
+	{
+		return false;
+	}
+	Camera->GetCameraComponent()->SetFieldOfView(Stage->GetFieldOfView());
+	Camera->SetActorTransform(Stage->GetCameraTransform());
+	if (PC->GetViewTarget() != Camera)
+	{
+		PC->SetViewTarget(Camera);
+	}
+	return true;
+}
+
 void UColonyHudSubsystem::EndTitleCamera()
 {
+	if (ATitleStage* Stage = TitleStageActor.Get())
+	{
+		Stage->Destroy();
+	}
+	TitleStageActor.Reset();
+	if (bTitleStageSky)
+	{
+		bTitleStageSky = false;
+		if (USkySubsystem* Sky = GetWorld() ? GetWorld()->GetSubsystem<USkySubsystem>() : nullptr)
+		{
+			Sky->SetStageMode(false);
+		}
+	}
 	ACameraActor* Camera = TitleCamera.Get();
 	if (!Camera)
 	{
@@ -802,6 +1011,7 @@ void UColonyHudSubsystem::LoadFromMenu(USimSubsystem& Bridge, const FString& Slo
 	{
 		return;
 	}
+	bPregameColony = false;
 	EndTitleCamera();
 	bNarratorPending = false;
 	bMainMenuOpen = false;
@@ -922,7 +1132,9 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 		return bClicked;
 	};
 
-	if (bInGame && Item(TEXT("Back to the game"), FString(), true, 0.0f))
+	// Back to the game, or Esc again (sneed 2026-11-27: Esc brings the menu up while walking and puts it away).
+	const bool bEscBack = bInGame && GFrameCounter > MainMenuOpenedFrame + 2 && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !bSettingsOpen;
+	if ((bInGame && Item(TEXT("Back to the game"), FString(), true, 0.0f)) || bEscBack)
 	{
 		bMainMenuOpen = false;
 	}
@@ -967,7 +1179,11 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	ImGui::PushFont(nullptr, Base * 0.95f * ToFont);
 	const float FootY = Viewport->Pos.y + H - FMath::Max(H * 0.06f, 32.0f * Scale);
 	FString Where;
-	if (Bridge.IsTitleBackdrop() && Bridge.GetSim() && Bridge.GetDefs())
+	if (Bridge.IsTitleBackdrop() && TitleStageActor.IsValid())
+	{
+		Where = TEXT("High orbit, over a world on the rim");
+	}
+	else if (Bridge.IsTitleBackdrop() && Bridge.GetSim() && Bridge.GetDefs())
 	{
 		const colony::Def* Biome = Bridge.GetDefs()->find("Biomes", Bridge.GetSim()->biome());
 		Where = Biome ? FString::Printf(TEXT("The wilds: %s, morning"), *NgCapital(Biome->label())) : FString();
@@ -1148,15 +1364,17 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 	if (NgButton(TEXT("Back"), false, ImVec2(160.0f * Scale, 0.0f)))
 	{
 		MainMenuPage = 0;
+		// Back out of a colony made for its people pages (the landing site picked, then Back from "Who you are"): the
+		// title screen again, its orbit and its look, not the title menu over that colony's bare map.
+		if (bPregameColony && !Bridge.IsTitleBackdrop())
+		{
+			bPregameColony = false;
+			UE_LOG(LogTemp, Display, TEXT("New colony: backed out before landing, back to the title screen"));
+			bLeavingDebugScene = DebugScenes::ReturnToTitle(GetWorld());
+		}
 	}
-	ImGui::SameLine(FooterRight - 520.0f * Scale);
-	if (NgButton(TEXT("Land somewhere random"), false, ImVec2(250.0f * Scale, 0.0f)) && Picked)
-	{
-		StartNewColony(false);
-	}
-	ColonyHud::Tip(TEXT("Skips the world map: the shuttle comes down on a random tropical site"));
-	ImGui::SameLine();
-	if (NgButton(TEXT("Choose landing site"), false, ImVec2(260.0f * Scale, 0.0f), true) && Picked)
+	ImGui::SameLine(FooterRight - 260.0f * Scale);
+	if ((NgButton(TEXT("Choose landing site"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
 	{
 		StartNewColony(true);
 	}
@@ -1205,7 +1423,7 @@ void UColonyHudSubsystem::DrawDebugPage(float Scale)
 	ImGui::PushTextWrapPos(0.0f);
 	ColonyHud::Text(Picked.Tip);
 	ImGui::Spacing();
-	ColonyHud::TextColored(NgStyle::Dim, TEXT("The game restarts into the scene, which takes as long as starting the game. F10 in the scene, or the scene ending, restarts it back to this title screen."));
+	ColonyHud::TextColored(NgStyle::Dim, TEXT("The scene loads inside this game. F10 in the scene, or the scene ending, comes back to this title screen."));
 	ImGui::PopTextWrapPos();
 	ImGui::EndChild();
 	NgRule();
@@ -1217,7 +1435,7 @@ void UColonyHudSubsystem::DrawDebugPage(float Scale)
 	ImGui::SameLine(FooterRight - 260.0f * Scale);
 	if (NgButton(TEXT("Start scene"), false, ImVec2(260.0f * Scale, 0.0f), true))
 	{
-		DebugScenes::Launch(Picked);
+		DebugScenes::Launch(GetWorld(), Picked);
 	}
 	NgEndPanel();
 }
@@ -1273,6 +1491,191 @@ void UColonyHudSubsystem::DrawPeopleNames(const colony::DefDatabase& Defs, const
 	}
 }
 
+void UColonyHudSubsystem::DrawPeopleMarks(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale)
+{
+	// Up to four tattoos, scars, brands or paint marks, each on a body area, sized, turned and as strong as wanted.
+	static const float InkColours[][3] = {{0.08f, 0.10f, 0.14f}, {0.02f, 0.02f, 0.02f}, {0.10f, 0.25f, 0.14f}, {0.55f, 0.08f, 0.07f},
+		{0.10f, 0.20f, 0.55f}, {0.85f, 0.85f, 0.80f}, {0.75f, 0.45f, 0.10f}};
+	const float Gap = NgStyle::kGap * Scale;
+	NgHeading(TEXT("Tattoos and marks"));
+	const TArray<FString> Areas = CreatorPeople::MarkAreas(Look);
+	if (Areas.IsEmpty())
+	{
+		ColonyHud::TextColored(NgStyle::Faint, TEXT("This body has no areas for marks yet."));
+		return;
+	}
+	// Area names as words: "UpperArmL" -> "upper arm (left)".
+	const auto AreaWords = [](const FString& Name)
+	{
+		FString Body = Name;
+		FString SideWord;
+		if (Body.Len() > 1 && (Body.EndsWith(TEXT("L")) || Body.EndsWith(TEXT("R"))) && FChar::IsLower(Body[Body.Len() - 2]))
+		{
+			SideWord = Body.EndsWith(TEXT("L")) ? TEXT(" (left)") : TEXT(" (right)");
+			Body.LeftChopInline(1);
+		}
+		FString Out;
+		for (int32 i = 0; i < Body.Len(); ++i)
+		{
+			if (i > 0 && FChar::IsUpper(Body[i]))
+			{
+				Out.AppendChar(TEXT(' '));
+			}
+			Out.AppendChar(i > 0 ? FChar::ToLower(Body[i]) : Body[i]);
+		}
+		return Out + SideWord;
+	};
+	const auto Key = [](int32 Mark, const TCHAR* Field) { return FString::Printf(TEXT("mark%d%s"), Mark, Field); };
+	bool bOffered = false;
+	for (int32 m = 0; m < 4; ++m)
+	{
+		ImGui::PushID(m);
+		const int32 Design = FMath::RoundToInt(Full.Get(*Key(m, TEXT("Design")), -1.0f));
+		if (Design < 0)
+		{
+			if (!bOffered && NgButton(TEXT("Add a tattoo or mark"), false, ImVec2(-1.0f, 0.0f)))
+			{
+				Look.Values.Add(Key(m, TEXT("Design")), 0.0f);
+				Look.Values.Add(Key(m, TEXT("Area")), static_cast<float>(FMath::Max(0, Areas.IndexOfByKey(TEXT("UpperArmL")))));
+				bLive = bSend = true;
+			}
+			bOffered = true;
+			ImGui::PopID();
+			continue;
+		}
+		const float Avail = ImGui::GetContentRegionAvail().x;
+		const float RemoveW = ImGui::CalcTextSize("Remove").x + 2.0f * ImGui::GetStyle().FramePadding.x;
+		const float ComboW = (Avail - RemoveW - 2.0f * Gap) * 0.5f;
+		// What it is.
+		ImGui::SetNextItemWidth(ComboW);
+		if (ImGui::BeginCombo("##design", TCHAR_TO_UTF8(*CreatorPeople::MarkDesignLabel(Design))))
+		{
+			for (int32 d = 0; d < CreatorPeople::MarkDesignCount(); ++d)
+			{
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*CreatorPeople::MarkDesignLabel(d)), d == Design))
+				{
+					Look.Values.Add(Key(m, TEXT("Design")), static_cast<float>(d));
+					bLive = bSend = true;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		// Where.
+		ImGui::SameLine(0.0f, Gap);
+		const int32 AreaIndex = FMath::Clamp(FMath::RoundToInt(Full.Get(*Key(m, TEXT("Area")), 0.0f)), 0, Areas.Num() - 1);
+		ImGui::SetNextItemWidth(ComboW);
+		if (ImGui::BeginCombo("##area", TCHAR_TO_UTF8(*AreaWords(Areas[AreaIndex]))))
+		{
+			for (int32 a = 0; a < Areas.Num(); ++a)
+			{
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*AreaWords(Areas[a])), a == AreaIndex))
+				{
+					Look.Values.Add(Key(m, TEXT("Area")), static_cast<float>(a));
+					bLive = bSend = true;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		ImGui::SameLine(0.0f, Gap);
+		if (NgButton(TEXT("Remove")))
+		{
+			for (const TCHAR* Field : {TEXT("Design"), TEXT("Area"), TEXT("Size"), TEXT("Angle"), TEXT("Opacity"), TEXT("R"), TEXT("G"), TEXT("B")})
+			{
+				Look.Values.Remove(Key(m, Field));
+			}
+			bLive = bSend = true;
+			ImGui::PopID();
+			continue;
+		}
+		// How big, which way and how strong.
+		const auto Small = [&](const TCHAR* Field, const char* Format, float Default, float Min, float Max, float Width)
+		{
+			float Value = Full.Get(*Key(m, Field), Default);
+			ImGui::SetNextItemWidth(Width);
+			if (ImGui::SliderFloat(TCHAR_TO_UTF8(*FString::Printf(TEXT("##%s"), Field)), &Value, Min, Max, Format))
+			{
+				Look.Values.Add(Key(m, Field), Value);
+				bLive = true;
+			}
+			bSend |= ImGui::IsItemDeactivatedAfterEdit();
+		};
+		const float Third = (ImGui::GetContentRegionAvail().x - 2.0f * Gap) / 3.0f;
+		Small(TEXT("Size"), "%.0f cm", 12.0f, 3.0f, 40.0f, Third);
+		ImGui::SameLine(0.0f, Gap);
+		Small(TEXT("Angle"), "turn %.0f", 0.0f, -180.0f, 180.0f, Third);
+		ImGui::SameLine(0.0f, Gap);
+		Small(TEXT("Opacity"), "strength %.2f", 0.9f, 0.1f, 1.0f, Third);
+		if (CreatorPeople::MarkDesignTakesColour(Design))
+		{
+			const float Swatch = 22.0f * Scale;
+			for (int32 c = 0; c < static_cast<int32>(UE_ARRAY_COUNT(InkColours)); ++c)
+			{
+				if (c > 0)
+				{
+					ImGui::SameLine(0.0f, Gap * 0.6f);
+				}
+				const bool bSame = FMath::IsNearlyEqual(Full.Get(*Key(m, TEXT("R")), InkColours[0][0]), InkColours[c][0], 0.01f) &&
+					FMath::IsNearlyEqual(Full.Get(*Key(m, TEXT("G")), InkColours[0][1]), InkColours[c][1], 0.01f) &&
+					FMath::IsNearlyEqual(Full.Get(*Key(m, TEXT("B")), InkColours[0][2]), InkColours[c][2], 0.01f);
+				if (NgSwatch(TCHAR_TO_UTF8(*FString::Printf(TEXT("##ink%d"), c)), InkColours[c], bSame, Swatch))
+				{
+					Look.Values.Add(Key(m, TEXT("R")), InkColours[c][0]);
+					Look.Values.Add(Key(m, TEXT("G")), InkColours[c][1]);
+					Look.Values.Add(Key(m, TEXT("B")), InkColours[c][2]);
+					bLive = bSend = true;
+				}
+			}
+		}
+		NgRule();
+		ImGui::PopID();
+	}
+}
+
+void UColonyHudSubsystem::DrawPeopleJewellery(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale)
+{
+	// Each piece on or off, in its metal.
+	const float Gap = NgStyle::kGap * Scale;
+	NgHeading(TEXT("Jewellery"));
+	const float Avail = ImGui::GetContentRegionAvail().x;
+	const float MetalW = FMath::Min(130.0f * Scale, Avail * 0.35f);
+	for (int32 j = 0; j < CreatorPeople::JewelCount(); ++j)
+	{
+		ImGui::PushID(j);
+		const FString Name = FString::Printf(TEXT("jewel%d"), j);
+		const int32 Worn = FMath::RoundToInt(Full.Get(*Name, 0.0f));
+		if (NgButton(CreatorPeople::JewelLabel(j), Worn > 0, ImVec2(Avail - MetalW - Gap, 0.0f)))
+		{
+			if (Worn > 0)
+			{
+				Look.Values.Remove(Name);
+			}
+			else
+			{
+				Look.Values.Add(Name, 1.0f);
+			}
+			bLive = bSend = true;
+		}
+		if (Worn > 0)
+		{
+			ImGui::SameLine(0.0f, Gap);
+			ImGui::SetNextItemWidth(MetalW);
+			if (ImGui::BeginCombo("##metal", TCHAR_TO_UTF8(*CreatorPeople::MetalLabel(Worn - 1))))
+			{
+				for (int32 Metal = 0; Metal < CreatorPeople::MetalCount(); ++Metal)
+				{
+					if (ImGui::Selectable(TCHAR_TO_UTF8(*CreatorPeople::MetalLabel(Metal)), Metal == Worn - 1))
+					{
+						Look.Values.Add(Name, static_cast<float>(Metal + 1));
+						bLive = bSend = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		}
+		ImGui::PopID();
+	}
+}
+
 void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity Picked, int32 Slot, bool bYou, float Scale)
 {
 	// The creator's sliders for the human body, applied live and sent when let go.
@@ -1324,6 +1727,36 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	{
 		SetGender(false);
 	}
+	// Ethnicity (sneed 2026-11-26: "a picked ethnicity ... and or slide"): a preset sets the ethnic base shape, colouring and
+	// a face and build round its average; the two feature sliders and every shape slider below fine-tune it.
+	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
+	NgLabel(TEXT("Ethnicity"));
+	{
+		const int32 Picked = CreatorPeople::EthnicityOf(Full);
+		const FString Now = Picked < 0 ? FString(TEXT("Choose...")) : CreatorPeople::EthnicityLabel(Picked);
+		ImGui::SetNextItemWidth(-1.0f);
+		if (ImGui::BeginCombo("##ethnicity", TCHAR_TO_UTF8(*Now)))
+		{
+			for (int32 Ethnicity = 0; Ethnicity <= CreatorPeople::EthnicityCount(); ++Ethnicity)
+			{
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*CreatorPeople::EthnicityLabel(Ethnicity)), Ethnicity == Picked))
+				{
+					CreatorPeople::ApplyEthnicity(Look, Ethnicity);
+					bLive = bSend = true;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		if (Picked >= 0 && NgButton(TEXT("Another face of these people"), false, ImVec2(-1.0f, 0.0f)))
+		{
+			CreatorPeople::ApplyEthnicity(Look, Picked);
+			bLive = bSend = true;
+		}
+		for (int32 Feature = 0; Feature < 2; ++Feature)
+		{
+			Slider(*CreatorPeople::EthnicFeatureLabel(Feature), *CreatorPeople::EthnicFeatureKey(Feature), 0.0f, 1.0f);
+		}
+	}
 	Slider(TEXT("Height"), TEXT("height"), Look.bFemale ? 0.86f : 0.92f, Look.bFemale ? 1.04f : 1.12f);
 	Slider(TEXT("Thin to heavy"), TEXT("weight"), -0.8f, 0.9f);
 	Slider(TEXT("Soft to muscular"), TEXT("muscle"), -0.7f, 0.8f);
@@ -1339,6 +1772,41 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	else
 	{
 		Slider(TEXT("Older"), TEXT("older"), 0.0f, 0.8f);
+	}
+	// The face's own shape (face variety, sneed 2026-11-25): a random one to start, then each part by hand. The same
+	// sliders the Debug creator has, drawn in game with the same CreatorApply.
+	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
+	{
+		const float HalfW = (ImGui::GetContentRegionAvail().x - Gap) * 0.5f;
+		if (NgButton(TEXT("Random face"), false, ImVec2(HalfW, 0.0f)))
+		{
+			CreatorPeople::RandomFace(Look);
+			bLive = bSend = true;
+		}
+		ImGui::SameLine(0.0f, Gap);
+		if (NgButton(TEXT("Random build"), false, ImVec2(HalfW, 0.0f)))
+		{
+			CreatorPeople::RandomBuild(Look);
+			bLive = bSend = true;
+		}
+	}
+	// The fine sliders, folded (35 of them): the face's parts, then the build's.
+	for (int32 Group = 0; Group < 2; ++Group)
+	{
+		const bool bBodyGroup = Group == 1;
+		if (!ImGui::CollapsingHeader(bBodyGroup ? "Build in detail" : "Face in detail"))
+		{
+			continue;
+		}
+		for (int32 FaceIndex = 0; FaceIndex < CreatorPeople::FaceShapeCount(); ++FaceIndex)
+		{
+			if (CreatorPeople::FaceShapeIsBody(FaceIndex) != bBodyGroup)
+			{
+				continue;
+			}
+			const FString FaceKey = CreatorPeople::FaceShapeKey(FaceIndex);
+			Slider(*CreatorPeople::FaceShapeLabel(FaceIndex), *FaceKey, -1.0f, 1.0f);
+		}
 	}
 	const float Swatch = 26.0f * Scale;
 	const auto Swatches = [&](const TCHAR* Label, const TCHAR* Prefix, const float (*Colours)[3], int32 Count, const CreatorPeople::FLook& Against)
@@ -1358,7 +1826,57 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 		}
 	};
-	Swatches(TEXT("Skin"), TEXT("skin"), NgSkinSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgSkinSwatches)), Full);
+	// Skin: a slider from fair to dark over the colours it blends (NgSkinAt), saved as the colour itself (skinR/G/B, what
+	// the body is drawn with) and the slider's place (skinTone). Beside it the clothes tick (sneed 2026-11-25: "put the
+	// clothes on box next to skin").
+	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
+	NgLabel(TEXT("Skin"));
+	{
+		float Tone = Look.Values.Contains(TEXT("skinTone")) ? FMath::Clamp(Look.Get(TEXT("skinTone"), 0.0f), 0.0f, 1.0f)
+			: NgSkinToneOf(Full.Get(TEXT("skinR"), NgSkinSwatches[1][0]), Full.Get(TEXT("skinG"), NgSkinSwatches[1][1]), Full.Get(TEXT("skinB"), NgSkinSwatches[1][2]));
+		const float ClothesW = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x + ImGui::CalcTextSize("CLOTHES ON").x;
+		const float SkinW = FMath::Max(ImGui::GetContentRegionAvail().x - ClothesW - 2.0f * Gap, 80.0f * Scale);
+		// The track shows the skin colours it runs through.
+		{
+			constexpr int32 Last = static_cast<int32>(UE_ARRAY_COUNT(NgSkinSwatches)) - 1;
+			const ImVec2 TrackAt = ImGui::GetCursorScreenPos();
+			const float TrackH = ImGui::GetFrameHeight();
+			ImDrawList* Draw = ImGui::GetWindowDrawList();
+			for (int32 i = 0; i < Last; ++i)
+			{
+				const float X0 = TrackAt.x + SkinW * static_cast<float>(i) / static_cast<float>(Last);
+				const float X1 = TrackAt.x + SkinW * static_cast<float>(i + 1) / static_cast<float>(Last);
+				const ImU32 From = ImGui::GetColorU32(ImVec4(NgSkinSwatches[i][0], NgSkinSwatches[i][1], NgSkinSwatches[i][2], 1.0f));
+				const ImU32 To = ImGui::GetColorU32(ImVec4(NgSkinSwatches[i + 1][0], NgSkinSwatches[i + 1][1], NgSkinSwatches[i + 1][2], 1.0f));
+				Draw->AddRectFilledMultiColor(ImVec2(X0, TrackAt.y), ImVec2(X1, TrackAt.y + TrackH), From, To, To, From);
+			}
+		}
+		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+		ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.08f));
+		ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(1.0f, 1.0f, 1.0f, 0.12f));
+		ImGui::PushStyleColor(ImGuiCol_SliderGrab, NgStyle::Field);
+		ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, NgStyle::Jade);
+		ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, 8.0f * Scale);
+		ImGui::SetNextItemWidth(SkinW);
+		if (ImGui::SliderFloat("##skinTone", &Tone, 0.0f, 1.0f, ""))
+		{
+			float C[3];
+			NgSkinAt(Tone, C);
+			NgSetColour(Look, TEXT("skin"), C);
+			Look.Values.Add(TEXT("skinTone"), Tone);
+			bLive = true;
+		}
+		bSend |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor(5);
+		ColonyHud::Tip(TEXT("Fair to dark. Any point along it works, not only the marks."));
+		ImGui::SameLine(0.0f, 2.0f * Gap);
+		ImGui::Checkbox("##clothes", &bPeopleClothes);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("CLOTHES ON"));
+		ColonyHud::Tip(TEXT("Shows the cotton shirt and trousers from the cargo pack. Everyone lands naked."));
+	}
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Hair style"));
 	{
@@ -1390,7 +1908,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Body hair below"));
 	static const TCHAR* const PubicNames[] = {TEXT("None"), TEXT("Natural"), TEXT("Trimmed"), TEXT("Shaved")};
-	const int32 Pubic = FMath::RoundToInt(Full.Get(TEXT("pubic"), 1.0f));
+	const int32 Pubic = FMath::RoundToInt(Full.Get(TEXT("pubic"), 0.0f));
 	const float Quarter = (ImGui::GetContentRegionAvail().x - Gap * 3.0f) / 4.0f;
 	for (int32 i = 0; i < 4; ++i)
 	{
@@ -1404,6 +1922,13 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			bLive = bSend = true;
 		}
 	}
+	// The rest of the old creator's choices (sneed 2026-11-25): genital size, how dark the nipples and genitals are,
+	// tattoos and other marks, and jewellery. Only what the player picks; nobody is given any by chance.
+	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
+	Slider(TEXT("Genital size"), TEXT("genital"), -1.0f, 1.0f);
+	Slider(TEXT("Darker nipples and genitals"), TEXT("pigment"), 0.0f, 1.0f);
+	DrawPeopleMarks(Look, Full, bLive, bSend, Scale);
+	DrawPeopleJewellery(Look, Full, bLive, bSend, Scale);
 	ImGui::Dummy(ImVec2(1.0f, Gap));
 	if (bYou)
 	{
@@ -1629,8 +2154,14 @@ void UColonyHudSubsystem::DrawTraitShop(const colony::Sim& Sim, const colony::Co
 	// Skills: bars to 20; a skill trait's levels show past it in jade (up to 23).
 	NgHeading(TEXT("Skills"));
 	ImGui::BeginChild("##NgSkills", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None);
-	const float LabelW = 110.0f * Scale;
-	const float BarW = ImGui::GetContentRegionAvail().x - LabelW - 92.0f * Scale;
+	// The label column fits the longest skill name at the text size in use (text grew half again, sneed 2026-11-24).
+	float LabelW = 110.0f * Scale;
+	for (const colony::SkillRecord& Skill : Colonist.skills)
+	{
+		const FTCHARToUTF8 Name(*NgDefLabel(Defs, "Skills", Skill.def));
+		LabelW = FMath::Max(LabelW, ImGui::CalcTextSize(Name.Get()).x + 12.0f * Scale);
+	}
+	const float BarW = FMath::Max(40.0f * Scale, ImGui::GetContentRegionAvail().x - LabelW - 3.2f * ImGui::GetFontSize());
 	for (const colony::SkillRecord& Skill : Colonist.skills)
 	{
 		ColonyHud::TextColored(Skill.disabled ? NgStyle::Faint : NgStyle::Text, NgDefLabel(Defs, "Skills", Skill.def));
@@ -1680,6 +2211,12 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		EndPeopleCamera();
 		return;
 	}
+	// The game waits at its first second while the people are made (sneed 2026-11-24: it had started running, so every
+	// edit was refused and the people walked off as bare mannequins): held paused whatever pressed play.
+	if (Bridge.GetSpeed() != 0)
+	{
+		Bridge.SetSpeed(0);
+	}
 	// Rerolls and edits apply at once while the game waits at its first second.
 	Bridge.ApplyPregameCommands();
 	UpdateMugshots(Bridge);
@@ -1716,6 +2253,16 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 				colony::EditColonistCommand Edit;
 				Edit.slot = Slot;
 				Edit.female = 1;
+				// You start as the creator's woman, so a man's name drawn for you goes (sneed's screen showed "Theo").
+				if (!Colonist->female)
+				{
+					const std::string Name = colony::randomFirstName(*Defs, Sim->settings().seed ^ 0x594F55ULL, true);
+					if (!Name.empty())
+					{
+						Edit.firstName = Name;
+						PeopleNamesFor = colony::kNoEntity;  // the name boxes read the new name
+					}
+				}
 				Edit.setCreator = true;
 				Edit.creator = TCHAR_TO_UTF8(*Text);
 				Submit(Edit);
@@ -1728,9 +2275,13 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 			}
 		}
 	}
+	Bridge.ApplyPregameCommands();  // the first looks and your name show this frame
 	// Naked by default (they land so); "clothes on" shows the cargo pack's cotton shirt and trousers on everyone.
+	// Only the one being shaped stands on the spot (sneed 2026-11-25: "it only shows selected on the spot, not both"):
+	// the others are hidden while the screen is open (cosmetic; EndPeopleCamera shows them again).
 	if (USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
 	{
+		const bool bPickedDrawn = Pawns->FindPawn(Picked) != nullptr;
 		TArray<FString> Cotton;
 		for (const TCHAR* Piece : NgCottonClothes)
 		{
@@ -1738,6 +2289,16 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		}
 		for (const colony::Entity Pawn : People)
 		{
+			if (ASimPawnActor* Shown = Pawns->FindPawn(Pawn))
+			{
+				Shown->SetPreviewLive(true);  // a calm standing idle, breathing, while the game is held
+				// Only once the picked one is drawn (then the camera stands too, and EndPeopleCamera shows them again).
+				const bool bHide = Pawn != Picked && bPickedDrawn;
+				if (Shown->IsBodyHidden() != bHide)
+				{
+					Shown->SetBodyHidden(bHide);
+				}
+			}
 			if (bPeopleClothes)
 			{
 				Pawns->SetApparelPreview(Pawn, Cotton);
@@ -1757,22 +2318,25 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 	}
 	UpdatePeopleCamera(Picked);
 
+	// The panels sit flush on the screen's edges and on each other, with no gaps (sneed 2026-11-25: "the bottom ui bar is
+	// right at the bottom of the screen ... the two side panels ... stretched to sizes so the open viewing box has no
+	// gaps"): the bar along the whole bottom, the side panels from the top down onto it.
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	const float Pad = NgStyle::kPad * Scale;
 	const float Gap = NgStyle::kGap * Scale;
-	const float Left = Viewport->Pos.x + Pad;
-	const float Right = Viewport->Pos.x + Viewport->Size.x - Pad;
-	const float Top = Viewport->Pos.y + Pad;
-	const float FooterH = 62.0f * Scale;
-	const float Bottom = Viewport->Pos.y + Viewport->Size.y - Pad - FooterH;
-	const float SideW = 420.0f * Scale;
-	const float InfoW = 460.0f * Scale;
+	const float Left = Viewport->Pos.x;
+	const float Right = Viewport->Pos.x + Viewport->Size.x;
+	const float Top = Viewport->Pos.y;
+	const float FooterH = FMath::Max(70.0f * Scale, ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y + 8.0f * Scale);
+	const float Bottom = Viewport->Pos.y + Viewport->Size.y - FooterH;
+	const float SideW = FMath::Min(460.0f * Scale, Viewport->Size.x * 0.27f);
+	const float InfoW = FMath::Min(500.0f * Scale, Viewport->Size.x * 0.29f);
 	const colony::Colonist* Colonist = Sim->colonistOf(Picked);
 
 	if (bYouPage)
 	{
 		// Left: who you are (nobody you remember).
-		if (NgBeginPanel("##NgYou", ImVec2(Left, Top), ImVec2(SideW, Bottom - Top - Gap)))
+		if (NgBeginPanel("##NgYou", ImVec2(Left, Top), ImVec2(SideW, Bottom - Top)))
 		{
 			NgTitle(TEXT("Who you are"));
 			ImGui::PushTextWrapPos(0.0f);
@@ -1791,7 +2355,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		}
 		NgEndPanel();
 		// Right: the looks.
-		if (NgBeginPanel("##NgYouLooks", ImVec2(Right - InfoW, Top), ImVec2(InfoW, Bottom - Top - Gap)))
+		if (NgBeginPanel("##NgYouLooks", ImVec2(Right - InfoW, Top), ImVec2(InfoW, Bottom - Top)))
 		{
 			NgHeading(TEXT("Your looks"));
 			DrawPeopleLooks(*Sim, Picked, 0, true, Scale);
@@ -1801,20 +2365,23 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 	else
 	{
 		// Header: the title and the races (only humans for now, the rest shown and locked).
-		const float HeadH = 92.0f * Scale;
+		// Sized from the text (it grew half again, sneed 2026-11-24): the title, and beside it the line and the races.
+		const float HeadH = FMath::Max(92.0f * Scale, ImGui::GetFontSize() * NgStyle::kTitle + 2.0f * ImGui::GetStyle().WindowPadding.y + 10.0f * Scale);
 		if (NgBeginPanel("##NgCompanionsHead", ImVec2(Left, Top), ImVec2(Right - Left, HeadH)))
 		{
 			NgTitle(TEXT("Your companions"));
-			ImGui::SameLine(SideW + Pad);
+			ImGui::SameLine(0.0f, 2.0f * Pad);
 			ImGui::BeginGroup();
-			ColonyHud::TextColored(NgStyle::Dim, TEXT("Two strangers, both 18. Shape them, and choose what they are good and bad at."));
+			ImGui::PushTextWrapPos(-1.0f);  // one line, never folded under the title
+			ImGui::TextColored(NgStyle::Dim, "%s", "Two strangers, both 18. Shape them, and choose what they are good and bad at.");
+			ImGui::PopTextWrapPos();
 			for (const FNgRace& Race : NgRaces)
 			{
 				const colony::Def* Lineage = Defs->find("Lineages", Race.Lineage);
 				const bool bOpen = FCStringAnsi::Strcmp(Race.Lineage, "Baseline") == 0;
 				const FString Label = bOpen ? FString(Race.Fallback) : (Lineage ? NgCapital(Lineage->label()) : FString(Race.Fallback));
 				ImGui::BeginDisabled(!bOpen);
-				NgButton(bOpen ? Label : FString::Printf(TEXT("%s  (locked)"), *Label), bOpen, ImVec2(150.0f * Scale, 0.0f));
+				NgButton(bOpen ? Label : FString::Printf(TEXT("%s  (locked)"), *Label), bOpen);
 				ImGui::EndDisabled();
 				if (!bOpen && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
 				{
@@ -1826,12 +2393,15 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 			ImGui::EndGroup();
 		}
 		NgEndPanel();
-		const float BodyTop = Top + HeadH + Gap;
+		const float BodyTop = Top + HeadH;
 
 		// Left: the two strangers as cards.
-		if (NgBeginPanel("##NgCompanionsCards", ImVec2(Left, BodyTop), ImVec2(SideW, Bottom - BodyTop - Gap)))
+		if (NgBeginPanel("##NgCompanionsCards", ImVec2(Left, BodyTop), ImVec2(SideW, Bottom - BodyTop)))
 		{
 			NgHeading(TEXT("The strangers"));
+			ImGui::PushTextWrapPos(0.0f);
+			ColonyHud::TextColored(NgStyle::Faint, TEXT("Click one to shape them. Only that one stands on the spot."));
+			ImGui::PopTextWrapPos();
 			const float Face = 84.0f * Scale;
 			for (int32 Slot = 1; Slot < static_cast<int32>(People.size()); ++Slot)
 			{
@@ -1845,7 +2415,22 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 				const bool bPicked = Slot == PeopleSelected;
 				ImGui::PushStyleColor(ImGuiCol_ChildBg, bPicked ? NgStyle::JadeDeep : ImVec4(0.05f, 0.08f, 0.07f, 0.7f));
 				ImGui::PushStyleColor(ImGuiCol_Border, bPicked ? NgStyle::Jade : NgStyle::PanelEdge);
-				ImGui::BeginChild("##card", ImVec2(0.0f, Face + 22.0f * Scale), ImGuiChildFlags_Borders);
+				// Tall enough for the name, the line under it and the buttons at the text size in use.
+				const float CardH = FMath::Max(Face, ImGui::GetFontSize() * NgStyle::kHeading + ImGui::GetTextLineHeightWithSpacing() +
+					ImGui::GetFrameHeightWithSpacing() + 2.0f * ImGui::GetStyle().ItemSpacing.y) + 2.0f * ImGui::GetStyle().WindowPadding.y;
+				ImGui::BeginChild("##card", ImVec2(0.0f, CardH), ImGuiChildFlags_Borders);
+				// The whole card picks the stranger (sneed 2026-11-25: "make the names clickable"), but for its buttons.
+				if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+				{
+					if (!bPicked)
+					{
+						ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+					}
+					if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemHovered())
+					{
+						PeopleSelected = Slot;
+					}
+				}
 				if (UTexture* Mugshot = GetMugshot(Pawn))
 				{
 					ImGui::Image(ImTextureRef(Mugshot), ImVec2(Face, Face));
@@ -1901,7 +2486,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		NgEndPanel();
 
 		// Right: traits or looks of the one being shaped.
-		if (Colonist && NgBeginPanel("##NgCompanionsInfo", ImVec2(Right - InfoW, BodyTop), ImVec2(InfoW, Bottom - BodyTop - Gap)))
+		if (Colonist && NgBeginPanel("##NgCompanionsInfo", ImVec2(Right - InfoW, BodyTop), ImVec2(InfoW, Bottom - BodyTop)))
 		{
 			const float Half = (ImGui::GetContentRegionAvail().x - Gap) * 0.5f;
 			if (NgButton(TEXT("Traits and skills"), PeopleTab == 0, ImVec2(Half, 0.0f)))
@@ -1929,16 +2514,29 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		}
 	}
 
-	// Under the body: how to look at it, and the clothes.
-	const float StripW = 520.0f * Scale;
-	if (NgBeginPanel("##NgPeopleStrip", ImVec2(Viewport->Pos.x + (Viewport->Size.x - StripW) * 0.5f, Bottom - 50.0f * Scale - Gap), ImVec2(StripW, 50.0f * Scale)))
+	// Under the body: how to look at it (the clothes tick is in the looks, next to the skin).
+	// It fills the open middle's width and sits on the bar, between the side panels.
+	const float StripW = Right - InfoW - (Left + SideW);
+	const float StripH = ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y + 4.0f * Scale;
+	if (NgBeginPanel("##NgPeopleStrip", ImVec2(Left + SideW, Bottom - StripH), ImVec2(StripW, StripH)))
 	{
-		ImGui::Checkbox("##clothes", &bPeopleClothes);
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextColored(NgStyle::Faint, "%s", "Drag: spin    Hold right click: orbit    Wheel: zoom");
+		// Zoom buttons as well as the wheel (sneed 2026-11-24: "i need to be able to zoom them"): in to the face, out to the feet.
+		const float ZoomW = 2.2f * ImGui::GetFontSize();
+		const float StripRight = ImGui::GetCursorStartPos().x + ImGui::GetWindowWidth() - 2.0f * ImGui::GetStyle().WindowPadding.x;
+		ImGui::SameLine(StripRight - 2.0f * ZoomW - ImGui::GetStyle().ItemSpacing.x);
+		if (NgButton(TEXT("-##zoomout"), false, ImVec2(ZoomW, 0.0f)))
+		{
+			PeopleDistance = FMath::Clamp(PeopleDistance / 0.8f, 70.0f, 520.0f);
+		}
+		ColonyHud::Tip(TEXT("Zoom out"));
 		ImGui::SameLine();
-		ColonyHud::TextColored(NgStyle::Text, TEXT("CLOTHES ON"));
-		ColonyHud::Tip(TEXT("Shows the cotton shirt and trousers from the cargo pack. Everyone lands naked."));
-		ImGui::SameLine(StripW * 0.42f);
-		ColonyHud::TextColored(NgStyle::Faint, TEXT("Drag to spin, wheel to zoom"));
+		if (NgButton(TEXT("+##zoomin"), false, ImVec2(ZoomW, 0.0f)))
+		{
+			PeopleDistance = FMath::Clamp(PeopleDistance * 0.8f, 70.0f, 520.0f);
+		}
+		ColonyHud::Tip(TEXT("Zoom in"));
 	}
 	NgEndPanel();
 
@@ -1965,7 +2563,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		ImGui::SameLine(FootRight - 280.0f * Scale);
 		if (bYouPage)
 		{
-			if (NgButton(TEXT("Next: your companions"), false, ImVec2(280.0f * Scale, 0.0f), true))
+			if (NgButton(TEXT("Next: your companions"), false, ImVec2(280.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed())
 			{
 				MainMenuPage = 4;
 				PeopleSelected = 1;
@@ -1975,7 +2573,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 				PeopleSpinRate = 0.0f;
 			}
 		}
-		else if (NgButton(TEXT("Land and start"), false, ImVec2(280.0f * Scale, 0.0f), true))
+		else if (NgButton(TEXT("Land and start"), false, ImVec2(280.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed())
 		{
 			NgEndPanel();
 			LandColony(Bridge);

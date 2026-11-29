@@ -24,6 +24,7 @@
 #include "SimSubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Cover.h"
@@ -64,6 +65,8 @@ namespace
 		bool bShot45 = false;
 		bool bShot63 = false;
 		bool bShot80 = false;
+		bool bShotBlow = false;
+		FString BlowGeometry;
 		int32 Blows = 0;
 		float LastBlowAt = -1.0f;
 		float DownedAt = -1.0f;
@@ -72,6 +75,8 @@ namespace
 		float ShortAtStrike = 0.0f;
 		FString PinAtStrike;
 		FString PinAtStart;
+		uint64 ImpalesAtStart = 0;  // the sim's impale count when the phase began (sneed 2026-11-28)
+		float WoundAt = -1.0f;      // the last cut to the torso (the impale phase wears it down till the blow would kill)
 
 		// The Tab run.
 		FVector LastBody = FVector::ZeroVector;
@@ -80,6 +85,7 @@ namespace
 		TArray<colony::Entity> FocusSeen;
 		int32 TabsSent = 0;
 		bool bKeysDown = false;
+		bool bSprintReleased = false;
 		float FastestBeforeTab = 0.0f;
 		float SlowestAfterTab = 1.0e9f;
 		bool bFocusLeftViewport = false;
@@ -164,6 +170,7 @@ namespace
 		const char* Def;
 		const char* Move;
 		bool bKneels;
+		bool bImpale = false;  // wear the torso down first: the blow is the impale, through the chest (sneed 2026-11-28)
 	};
 }
 
@@ -302,6 +309,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		{TEXT("finisher_spear"), "Melee_Spear", "Spear", false},
 		{TEXT("finisher_club"), "Melee_Club", "Club", true},
 		{TEXT("finisher_gladius"), "Melee_Gladius", "Sword", true},
+		{TEXT("finisher_gladius_impale"), "Melee_Gladius", "Sword", false, true},
 		{TEXT("finisher_longsword"), "Melee_Longsword", "Sword", false},
 		{TEXT("finisher_knife"), "Melee_Knife", "Knife", true},
 	};
@@ -329,6 +337,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			State->FramesAtStart = Weapons()->GetFinisherFrames();
 			State->FixesAtStart = Weapons()->GetFloatFixes();
 			State->HitsAtStart = Weapons()->GetHitsSeen();
+			State->ImpalesAtStart = Sim->melee().impales();
 			Weapons()->TakeWorstGripGap();
 		}, 0.6f, 8.0f, [=, this]()
 		{
@@ -377,7 +386,23 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			{
 				State->bSent = false;  // refused (out of reach, still recovering): walk in and try again
 			}
-			if (!State->bSent && State->DownedAt >= 0.0f && PhaseTime > State->DownedAt + 1.0f)
+			// The impale phase: cuts to the torso until the sword's impale would end it.
+			bool bWorn = true;
+			if (Weapon.bImpale && Victim->downed && !Victim->dead && !State->bSent && !Sim->melee().impaleKills(State->Me, State->Enemy))
+			{
+				bWorn = false;
+				if (PhaseTime - State->WoundAt > 0.2f)
+				{
+					colony::DamagePawnCommand Cut;
+					Cut.pawn = State->Enemy;
+					Cut.damageType = "Cut";
+					Cut.amount = 3.0f;
+					Cut.part = Sim->combat().hitboxPart(State->Enemy, "torso");
+					B->Submit(Cut);
+					State->WoundAt = PhaseTime;
+				}
+			}
+			if (!State->bSent && bWorn && State->DownedAt >= 0.0f && PhaseTime > State->DownedAt + 1.0f)
 			{
 				// Face it, step up to it if the blows knocked it away, then the attack: a finisher, since it is on the ground.
 				AProtagonistPawn* Body = Prot()->GetBody();
@@ -387,7 +412,17 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 				{
 					Body->Look(FRotator::NormalizeAxis(static_cast<float>((It - Me).Rotation().Yaw) - Body->GetYaw()), 0.0f);
 					const float Apart = FVector2D::Distance(FVector2D(MeNow->x, MeNow->y), FVector2D(Victim->x, Victim->y));
-					if (Apart > 0.8f && PhaseTime < State->DownedAt + 4.0f)
+					// Up to the finisher's own distance from the body (a clip finisher steps the rest itself).
+					float WalkTo = 0.8f;
+					if (const colony::Sim* StandSim = Bridge()->GetSim())
+					{
+						const int StandFinisher = StandSim->melee().finisherFor(StandSim->defs().idOf("Things", Weapon.Def));
+						if (StandSim->melee().finisherPlaysClip(StandFinisher))
+						{
+							WalkTo = StandSim->melee().rules().finishers[static_cast<size_t>(StandFinisher - 1)].standOff + 0.2f;
+						}
+					}
+					if (Apart > WalkTo && PhaseTime < State->DownedAt + 4.0f)
 					{
 						Body->SetScriptedInput(0.0, 1.0, true);
 						return;
@@ -412,13 +447,72 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 				}
 				State->bKneelSeen |= Actor->GetFinisherKneels() > State->KneelsAtStart && T > 0.2f && T < 0.8f;
 			}
-			if (T > 0.5f && T < 0.75f)
+			// (An impale's blow is where its clip's is: around that.)
+			float TipFrom = 0.5f;
+			float TipTo = 0.75f;
+			if (const colony::Sim* TipSim = Bridge()->GetSim(); TipSim && MeView && MeView->meleeFinisher != 0 &&
+				TipSim->melee().finisherPlaysClip(MeView->meleeFinisher) && TipSim->melee().finisherDrawsWeapon(MeView->meleeFinisher))
+			{
+				const colony::MeleeFinisher& TipRule = TipSim->melee().rules().finishers[static_cast<size_t>(MeView->meleeFinisher - 1)];
+				if (const colony::MotionClip* TipClip = TipSim->combat().motion().clip(TipRule.clip); TipClip && TipClip->seconds > 0.0f)
+				{
+					const float Hit = TipSim->melee().finisherClipHit(MeView->meleeFinisher) / TipClip->seconds;
+					TipFrom = Hit - 0.03f;
+					TipTo = Hit + 0.15f;
+				}
+			}
+			if (T > TipFrom && T < TipTo)
 			{
 				State->BestTipGap = FMath::Min(State->BestTipGap, static_cast<float>(FVector::Dist(Weapons()->GetFinisherTip(), Weapons()->GetFinisherGoal())));
 			}
 			if (T > 0.05f && State->PinAtStart.IsEmpty())
 			{
 				State->PinAtStart = Weapons()->GetPinDebug();
+			}
+			// At the blow itself (a clip finisher's hit moment): a picture and where everything is, so the distance from the
+			// body can be tuned from numbers, not guessed from a camera angle (sneed 2026-11-22, round 2).
+			float BlowT = -1.0f;
+			if (const colony::Sim* BlowSim = Bridge()->GetSim(); BlowSim && MeView && MeView->meleeFinisher != 0 &&
+				BlowSim->melee().finisherPlaysClip(MeView->meleeFinisher))
+			{
+				const colony::MeleeFinisher& Rule = BlowSim->melee().rules().finishers[static_cast<size_t>(MeView->meleeFinisher - 1)];
+				if (const colony::MotionClip* BlowClip = BlowSim->combat().motion().clip(Rule.clip); BlowClip && BlowClip->seconds > 0.0f)
+				{
+					BlowT = BlowSim->melee().finisherClipHit(MeView->meleeFinisher) / BlowClip->seconds;
+				}
+			}
+			if (!State->bShotBlow && BlowT > 0.0f && T >= BlowT)
+			{
+				State->bShotBlow = true;
+				Shot(PhaseName + TEXT("_blow"));
+				const colony::ThingView* It = FinSmokeFind(*B, State->Enemy);
+				const ASimPawnActor* MeActor = ActorOf(State->Me);
+				const ASimPawnActor* ItActor = ActorOf(State->Enemy);
+				const USkeletalMeshComponent* MeBody = MeActor ? MeActor->GetBody() : nullptr;
+				const USkeletalMeshComponent* ItBody = ItActor ? ItActor->GetBody() : nullptr;
+				const FVector MePelvis = MeBody && MeBody->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE ? MeBody->GetBoneLocation(TEXT("pelvis")) : FVector::ZeroVector;
+				const FVector ItPelvis = ItBody && ItBody->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE ? ItBody->GetBoneLocation(TEXT("pelvis")) : FVector::ZeroVector;
+				const FVector ItHead = ItBody && ItBody->GetBoneIndex(TEXT("head")) != INDEX_NONE ? ItBody->GetBoneLocation(TEXT("head")) : FVector::ZeroVector;
+				const UStaticMeshComponent* Held = Weapons()->GetHandsComponent(State->Me);
+				const FBox WeaponBox = Held ? Held->Bounds.GetBox() : FBox(ForceInit);
+				const float SimApart = It && MeView ? FVector2D::Distance(FVector2D(MeView->x, MeView->y), FVector2D(It->x, It->y)) : -1.0f;
+				FVector MeSpot = FVector::ZeroVector;
+				FVector ItSpot = FVector::ZeroVector;
+				B->GetBlendedLocation(State->Me, MeSpot);
+				B->GetBlendedLocation(State->Enemy, ItSpot);
+				// Which way the drawn body lies off its sim spot: along its facing (its head's way) and to its left, and
+				// toward me (cm), so the drawn body can be brought back over the body the sim hits.
+				const FVector2D ItFacing = It ? FVector2D(It->facingX, It->facingY).GetSafeNormal() : FVector2D::ZeroVector;
+				const FVector2D Drift = FVector2D(ItPelvis - ItSpot);
+				const FVector2D ToMe = FVector2D(MeSpot - ItSpot).GetSafeNormal();
+				const FString DriftText = FString::Printf(TEXT("its pelvis off its spot %.0f cm along its facing, %.0f cm across, %.0f cm toward me; its sim facing %s, the way to me %s"),
+					FVector2D::DotProduct(Drift, ItFacing), FVector2D::CrossProduct(ItFacing, Drift), FVector2D::DotProduct(Drift, ToMe), *ItFacing.ToString(), *ToMe.ToString());
+				State->BlowGeometry = DriftText + FString::Printf(TEXT(" (steered back %d frames)"), ItActor ? ItActor->GetRagdollTethers() : -1) + TEXT("; ") + FString::Printf(
+					TEXT("sim apart %.2f m; drawn: my pelvis %.0f cm from my sim spot, its pelvis %.0f cm and its head %.0f cm from its sim spot, pelvis to pelvis %.0f cm; weapon box %.0f cm from its pelvis, lowest at %.0f cm, reaching %.0f cm out from my pelvis"),
+					SimApart, FVector::Dist2D(MePelvis, MeSpot), FVector::Dist2D(ItPelvis, ItSpot), FVector::Dist2D(ItHead, ItSpot),
+					FVector::Dist2D(MePelvis, ItPelvis), Held ? FMath::Sqrt(WeaponBox.ComputeSquaredDistanceToPoint(ItPelvis)) : -1.0,
+					Held ? WeaponBox.Min.Z - ItPelvis.Z : -1.0,
+					Held ? FMath::Max(FVector::Dist2D(WeaponBox.Min, MePelvis), FVector::Dist2D(WeaponBox.Max, MePelvis)) : -1.0);
 			}
 			if (!State->bShot45 && T >= 0.45f)
 			{
@@ -455,6 +549,10 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			PhaseNumbers.Add(TEXT("float_fixes"), Fixes);
 			Notes.Add(FString::Printf(TEXT("%s: %d finisher frames, got to T %.2f, tip %.0f cm from its goal at the strike, kneel %s, worst grip gap %.0f cm, %d float fixes, %d hits"),
 				*PhaseName, Frames, State->MaxT, State->BestTipGap, State->bKneelSeen ? TEXT("yes") : TEXT("no"), Gap, Fixes, Hits));
+			if (!State->BlowGeometry.IsEmpty())
+			{
+				Notes.Add(FString::Printf(TEXT("%s: at the blow: %s"), *PhaseName, *State->BlowGeometry));
+			}
 			Notes.Add(FString::Printf(TEXT("%s: weapon hold at the start [%s], at the strike [%s], pulled back %.0f cm to stay in reach, %d attack orders"), *PhaseName, *State->PinAtStart, *State->PinAtStrike, State->ShortAtStrike, State->Sends));
 			if (State->Enemy == colony::kNoEntity)
 			{
@@ -466,6 +564,50 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 				Fail(FString::Printf(TEXT("%s: %d blows to the head never downed the victim"), *PhaseName, State->Blows));
 			}
 			Bridge()->Submit(colony::DestroyThingCommand{State->Enemy});
+			// A finisher that plays a whole-body clip (sneed 2026-11-22) has no hand-made weapon path, kneel or reach:
+			// it must play, land its blow and keep the weapon in the hand.
+			const colony::Sim* ClipSim = Bridge()->GetSim();
+			const int ClipFinisher = ClipSim ? ClipSim->melee().finisherFor(ClipSim->defs().idOf("Things", Weapon.Def)) : 0;
+			const bool bClip = ClipSim && ClipSim->melee().finisherPlaysClip(ClipFinisher);
+			if (Weapon.bImpale)
+			{
+				const uint64 Impales = ClipSim ? ClipSim->melee().impales() - State->ImpalesAtStart : 0;
+				Notes.Add(FString::Printf(TEXT("%s: impale, %llu impales, the point %.0f cm from the chest's centre at its closest"), *PhaseName, Impales, State->BestTipGap));
+				if (Impales == 0)
+				{
+					Fail(PhaseName + TEXT(": the killing blow was not the impale"));
+				}
+				if (State->MaxT < 0.8f)
+				{
+					Fail(FString::Printf(TEXT("%s: the impale did not play through (T %.2f)"), *PhaseName, State->MaxT));
+				}
+				if (State->BestTipGap > 15.0f)
+				{
+					Fail(FString::Printf(TEXT("%s: the blade never went into the chest (closest %.0f cm)"), *PhaseName, State->BestTipGap));
+				}
+				if (Fixes > 0)
+				{
+					Fail(FString::Printf(TEXT("%s: the weapon floated off the hand %d times"), *PhaseName, Fixes));
+				}
+				return;
+			}
+			Notes.Add(FString::Printf(TEXT("%s: %s"), *PhaseName, bClip ? TEXT("whole-body clip finisher") : TEXT("hand-drawn finisher")));
+			if (bClip)
+			{
+				if (State->MaxT < 0.8f)
+				{
+					Fail(FString::Printf(TEXT("%s: the %s finisher clip did not play through (T %.2f)"), *PhaseName, UTF8_TO_TCHAR(Weapon.Move), State->MaxT));
+				}
+				if (Fixes > 0)
+				{
+					Fail(FString::Printf(TEXT("%s: the weapon floated off the hand %d times"), *PhaseName, Fixes));
+				}
+				if (Hits <= 0)
+				{
+					Fail(PhaseName + TEXT(": the finisher's blow did not land"));
+				}
+				return;
+			}
 			if (Frames <= 0 || State->MaxT < 0.8f)
 			{
 				Fail(FString::Printf(TEXT("%s: no %s finisher played (frames %d, T %.2f)"), *PhaseName, UTF8_TO_TCHAR(Weapon.Move), Frames, State->MaxT));
@@ -506,6 +648,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		State->bHaveLast = false;
 		State->TabsSent = 0;
 		State->bKeysDown = false;
+		State->bSprintReleased = false;
 		State->SlowestAfterTab = 1.0e9f;
 		State->bFocusLeftViewport = false;
 		State->FastestBeforeTab = 0.0f;
@@ -568,7 +711,16 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		{
 			State->bKeysDown = true;
 			FinSmokeKey(Rim3DKeys::Get(ERim3DAction::MoveForward), true, false);
-			FinSmokeKey(Rim3DKeys::Get(ERim3DAction::Sprint), true, true);
+			// Held, and the toggle on: locked on with a melee weapon only a held sprint key sprints (lock-on.md, #487),
+			// unlocked the toggle does.
+			FinSmokeKey(Rim3DKeys::Get(ERim3DAction::Sprint), true, false);
+			AProtagonistPawn::SetSprintToggle(true);
+		}
+		// Let go of sprint before the phase ends, so the key's release is seen (and the toggle reset after it).
+		if (At >= 3.6f && State->bKeysDown && !State->bSprintReleased)
+		{
+			State->bSprintReleased = true;
+			FinSmokeKey(Rim3DKeys::Get(ERim3DAction::Sprint), false, true);
 		}
 		for (int32 Press = 0; Press < 3; ++Press)
 		{
@@ -598,7 +750,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			{
 				State->FastestBeforeTab = FMath::Max(State->FastestBeforeTab, Speed);
 			}
-			if (State->TabsSent > 0 && At > 1.0f)
+			if (State->TabsSent > 0 && At > 1.0f && !State->bSprintReleased)
 			{
 				// Averaged over the last 8 frames, so one slow frame doesn't count.
 				float Sum = 0.0f;

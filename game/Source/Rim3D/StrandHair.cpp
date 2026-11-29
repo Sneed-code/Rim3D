@@ -12,6 +12,8 @@
 #include "PhysicsEngine/SphylElem.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "MakeHumanArt.h"
+#include "PawnActor.h"
+#include "ColonySim/Health.h"
 #include "UObject/ObjectKey.h"
 #include "UObject/UnrealType.h"
 #include "UObject/Package.h"
@@ -52,16 +54,38 @@ namespace
 		TEXT("the worn clothes; 0 nothing; 2 the body's own physics asset (stands proud of the skin, so it throws the hair out: for comparison)."));
 	TAutoConsoleVariable<int32> GStrandHairClothes(TEXT("Pawns.StrandHairClothes"), 1,
 		TEXT("1: the hair's collision shapes under worn clothes grow out to the cloth (and its puff), so hair lies on the clothes ")
-		TEXT("instead of through them. 0: they stay inside the skin (to compare)."));
+		TEXT("instead of through them. 0: they stay just outside the skin (to compare)."));
 	TAutoConsoleVariable<float> GStrandHairClothGap(TEXT("Pawns.StrandHairClothGap"), 0.3f,
 		TEXT("Strand hair: cm past the cloth's surface that its collision shapes reach (hair strands follow the guide strands ")
 		TEXT("that collide, give or take half a centimetre, so a little past the cloth keeps them all out of it)."));
-	TAutoConsoleVariable<float> GStrandHairTurnFollow(TEXT("Pawns.StrandHairTurnFollow"), -1.0f,
-		TEXT("0 to 1: strand hair is simulated in the upper chest's frame (Unreal's local simulation), keeping this share of the ")
-		TEXT("body's turning as swing. Negative (default): simulated in the world. Tried at 0.25 on the PC (2026-11-22): the hair ")
-		TEXT("swung stiffly and sank into the back after turns, so it is off."));
+	TAutoConsoleVariable<float> GStrandHairInertia(TEXT("Pawns.StrandHairInertia"), 0.3f,
+		TEXT("0 to 1: the share of the body's starts and stops strand hair feels (Unreal's local simulation in the upper chest's frame, ")
+		TEXT("its linear velocity scale; turning is felt in full). Walking and running start and stop within a tenth of a second, ")
+		TEXT("a jolt of 6 to 7 g that flung long hair through the skull and back (sneed 2026-11-25); a head and neck soften a real ")
+		TEXT("start. 1: the whole jolt, as in the world."));
+	TAutoConsoleVariable<float> GStrandHairSwingHold(TEXT("Pawns.StrandHairSwingHold"), 350.0f,
+		TEXT("cm/s: a hand moving faster than this within 45 cm of the head holds the strand hair at rest while it passes (the arm ")
+		TEXT("shapes swept through it and threw it up, sneed 2026-11-23). 0: off."));
+	TAutoConsoleVariable<float> GStrandHairTurnHold(TEXT("Pawns.StrandHairTurnHold"), 240.0f,
+		TEXT("Degrees a second: while a strand-haired body turns faster than this (a turn round, a swing at someone) its hair is ")
+		TEXT("held at its resting shape on the head, turning with the body, and swings freely again from there once the turn ends; ")
+		TEXT("a frame longer than Pawns.StrandHairHitch does the same. Simulated through fast turns and hitches, long bare-skinned ")
+		TEXT("hair passed into the back or blew into a frizzy cloud (PC 2026-11-22, #450); the resting shape lies clear of the body. ")
+		TEXT("0: never held."));
+	TAutoConsoleVariable<float> GStrandHairHitch(TEXT("Pawns.StrandHairHitch"), 0.1f,
+		TEXT("Seconds: a frame longer than this holds strand hair at rest (as a fast turn does) instead of simulating one long step."));
+	TAutoConsoleVariable<float> GStrandHairTurnHoldAfter(TEXT("Pawns.StrandHairTurnHoldAfter"), 0.08f,
+		TEXT("Seconds the hair stays held after the body's turn slows below Pawns.StrandHairTurnHold (the drawn turn eases out)."));
+	TAutoConsoleVariable<int32> GStrandHairBreasts(TEXT("Pawns.StrandHairBreasts"), 1,
+		TEXT("1: a collision capsule in each breast, on its bone, sized to this person's bust (hair no longer through the chest)."));
+	TAutoConsoleVariable<float> GStrandHairFullDetail(TEXT("Pawns.StrandHairFullDetail"), 8.0f,
+		TEXT("Metres from the camera within which strand hair always draws every strand (its first LOD). Further off Unreal picks ")
+		TEXT("the LOD by screen size, and its second LOD keeps only a third of the strands: in the colony creator and over the ")
+		TEXT("shoulder the head was small enough on screen for that, so the scalp showed through while the Debug creator, closer ")
+		TEXT("in, was fine (sneed 2026-11-25). The undercoat always draws all of its strands. 0: Unreal's pick everywhere."));
+
 	TAutoConsoleVariable<int32> GStrandHairDebug(TEXT("Pawns.StrandHairDebug"), 0,
-		TEXT("1: draw the shapes each strand-haired person's hair collides with (green inside the skin, yellow grown out to clothes)."));
+		TEXT("1: draw the shapes each strand-haired person's hair collides with (green just outside the skin, yellow grown out to clothes)."));
 
 	// Unreal's hair simulation reads at most 100 shapes from a physics asset (grow_hair.py keeps to 90).
 	constexpr int32 StrandHairMaxShapes = 96;
@@ -117,39 +141,116 @@ UGroomAsset* StrandHairFind(const FString& Name)
 
 namespace
 {
-	/** Pawns.StrandHairTurnFollow: the groom simulated in spine_03's frame keeping that share of the body's turning (Unreal's
-	 *  groom local simulation), so a quick turn on the spot carries the hair round with the body instead of turning the
-	 *  body through it. Set by text so it is checked in the log (an engine field renamed shows up as a warning, not a
-	 *  broken build). */
-	void StrandHairFollowTurns(UGroomComponent& Hair)
+	/** Pawns.StrandHairInertia: the groom is simulated in spine_03's frame, feeling that share of the chest's starts and
+	 *  stops and all of its turning. Only the component's SimulationSetup is set (Unreal reads it whether or not the
+	 *  component overrides the groom's settings): overriding them also replaces the groom's bend stiffness and collision
+	 *  thickness with the component's defaults (thin, soft), which is what made the 2026-11-22 trial of local simulation
+	 *  swing stiffly and sink. Set by text so it is checked in the log (a renamed engine field is a warning, not a broken build). */
+	void StrandHairSetInertia(UGroomComponent& Hair)
 	{
 		FStructProperty* Property = FindFProperty<FStructProperty>(UGroomComponent::StaticClass(), TEXT("SimulationSettings"));
-		if (!Property)
+		FStructProperty* Setup = Property ? FindFProperty<FStructProperty>(Property->Struct, TEXT("SimulationSetup")) : nullptr;
+		if (!Setup)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("STRANDHAIR no SimulationSettings on the groom component: hair is simulated in the world"));
+			UE_LOG(LogTemp, Warning, TEXT("STRANDHAIR no SimulationSettings.SimulationSetup on the groom component: hair feels every start and stop"));
 			return;
 		}
-		const float Follow = GStrandHairTurnFollow.GetValueOnGameThread();
-		const FString Text = Follow < 0.0f ? FString(TEXT("(bOverrideSettings=False)"))
-			: FString::Printf(TEXT("(bOverrideSettings=True,SimulationSetup=(bLocalSimulation=True,LinearVelocityScale=(X=1.0,Y=1.0,Z=1.0),AngularVelocityScale=%.3f,LocalBone=\"spine_03\"))"),
-				FMath::Clamp(Follow, 0.0f, 1.0f));
-		void* Value = Property->ContainerPtrToValuePtr<void>(&Hair);
-		Property->ImportText_Direct(*Text, Value, &Hair, PPF_None);
+		const float Inertia = FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f);
+		const FString Text = FString::Printf(TEXT("(bLocalSimulation=True,LinearVelocityScale=%.3f,AngularVelocityScale=1.000000,LocalBone=\"spine_03\")"), Inertia);
+		void* Value = Setup->ContainerPtrToValuePtr<void>(Property->ContainerPtrToValuePtr<void>(&Hair));
+		const TCHAR* End = Setup->ImportText_Direct(*Text, Value, &Hair, PPF_None);
 		static bool bLogged = false;
 		if (!bLogged)
 		{
 			bLogged = true;
 			FString Applied;
-			Property->ExportTextItem_Direct(Applied, Value, nullptr, &Hair, PPF_None);
-			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR turn follow %.2f: simulation settings now %s"), Follow, *Applied);
+			Setup->ExportTextItem_Direct(Applied, Value, nullptr, &Hair, PPF_None);
+			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR inertia %.2f: simulation setup now %s%s"), Inertia, *Applied, End ? TEXT("") : TEXT(" (NOT taken)"));
 		}
+	}
+
+	/** Whether Body's pawn has lost its head (body-health.md part F): no strands then. */
+	bool StrandHairHeadGone(const USkeletalMeshComponent& Body)
+	{
+		const ASimPawnActor* Pawn = Cast<ASimPawnActor>(Body.GetOwner());
+		return Pawn && (Pawn->GetSeveredShown() & colony::kSeveredHead) != 0;
+	}
+
+	/** The undercoat grown with a style (grow_hair.py <Style>Under, GA_<base>_<Style>Under), or null: short strands lying
+	 *  flat on the scalp, never simulated, worn under the style so that wherever its hair parts or swings the scalp reads
+	 *  as hair (sneed 2026-11-25: "shows hairline at scalp ... consistent with any size / gender"). Looked up once each. */
+	UGroomAsset* StrandHairUndercoatOf(const UGroomAsset& Groom)
+	{
+		static TMap<FString, TWeakObjectPtr<UGroomAsset>> Known;
+		static TSet<FString> Missing;
+		const FString Name = Groom.GetName() + TEXT("Under");
+		if (Missing.Contains(Name))
+		{
+			return nullptr;
+		}
+		if (const TWeakObjectPtr<UGroomAsset>* Found = Known.Find(Name); Found && Found->IsValid())
+		{
+			return Found->Get();
+		}
+		UGroomAsset* Under = LoadObject<UGroomAsset>(nullptr, *(FString(StrandHairGrownFolder) / Name + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Under)
+		{
+			Known.Add(Name, Under);
+		}
+		else
+		{
+			Missing.Add(Name);
+		}
+		return Under;
+	}
+
+	/** Hair's undercoat, as a groom riding on it (same place and size, shown and hidden with it), or none if its style has
+	 *  none (a MetaHuman groom, the afro, buzz, the pressed under-a-hat styles). */
+	void StrandHairWearUndercoat(UGroomComponent& Hair)
+	{
+		UGroomComponent* Under = nullptr;
+		for (USceneComponent* Child : Hair.GetAttachChildren())
+		{
+			if (UGroomComponent* Groom = Cast<UGroomComponent>(Child); Groom && !Under)
+			{
+				Under = Groom;
+			}
+		}
+		UGroomAsset* Wanted = Hair.GroomAsset ? StrandHairUndercoatOf(*Hair.GroomAsset) : nullptr;
+		if (!Wanted)
+		{
+			if (Under && Under->GroomAsset)
+			{
+				Under->SetGroomAsset(nullptr);
+				Under->SetVisibility(false);
+			}
+			return;
+		}
+		if (!Under)
+		{
+			UObject* Outer = Hair.GetOwner() ? static_cast<UObject*>(Hair.GetOwner()) : static_cast<UObject*>(&Hair);
+			Under = NewObject<UGroomComponent>(Outer, MakeUniqueObjectName(Outer, UGroomComponent::StaticClass(), TEXT("StrandUnder")));
+			Under->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Under->SetCanEverAffectNavigation(false);
+			Under->SetupAttachment(&Hair);
+			Under->RegisterComponent();
+		}
+		if (Under->GroomAsset != Wanted)
+		{
+			Under->SetGroomAsset(Wanted);
+			// Every strand, at any distance: it is short and cheap, and it is what keeps the scalp from showing through
+			// where the style's own strands are thinned out further off (sneed 2026-11-25).
+			Under->SetForcedLOD(0);
+		}
+		Under->SetRelativeTransform(FTransform::Identity);
+		Under->SetVisibility(Hair.IsVisible());
 	}
 
 	/** Puts Groom on Body's head: the groom's curves are in a space where the head they were made on is at SourceHead
 	 *  (component space, cm) with a neck-to-head length of SourceNeck; they are moved onto Body's head bone, scaled by
 	 *  the two lengths (within 15%), turned by the yaw cvar, then the offset cvars. */
 	UGroomComponent* StrandHairFit(USkeletalMeshComponent* Body, UGroomAsset* Groom, const FVector& SourceHead, float SourceNeck, bool bFound,
-		UGroomComponent* Existing, float FitScale = 1.0f, const FVector& FitOffset = FVector::ZeroVector, UPhysicsAsset* Collision = nullptr)
+		UGroomComponent* Existing, const FVector& FitScale = FVector::OneVector, const FVector& FitOffset = FVector::ZeroVector, UPhysicsAsset* Collision = nullptr)
 	{
 		const USkeletalMesh* BodyMesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
 		FTransform BodyHead;
@@ -158,16 +259,16 @@ namespace
 		{
 			if (Existing)
 			{
-				Existing->SetVisibility(false);
+				Existing->SetVisibility(false, true);  // its undercoat too
 			}
 			return Existing;
 		}
 		const float Fitted = SourceNeck > 1.0f && BodyNeck > 1.0f ? FMath::Clamp(BodyNeck / SourceNeck, 0.85f, 1.15f) : 1.0f;
-		const float Scale = Fitted * FitScale * FMath::Clamp(GStrandHairScale.GetValueOnGameThread(), 0.5f, 2.0f);
+		const FVector Scale = FitScale * (Fitted * FMath::Clamp(GStrandHairScale.GetValueOnGameThread(), 0.5f, 2.0f));
 		const FQuat Yaw(FVector::UpVector, FMath::DegreesToRadians(GStrandHairYaw.GetValueOnGameThread()));
 		const FVector Offset(GStrandHairOffsetX.GetValueOnGameThread(), GStrandHairOffsetY.GetValueOnGameThread(), GStrandHairOffsetZ.GetValueOnGameThread());
 		const FTransform ToSourceHead(FQuat::Identity, -SourceHead);
-		const FTransform Fit(Yaw, BodyHead.GetLocation() + Offset + FitOffset, FVector(Scale));
+		const FTransform Fit(Yaw, BodyHead.GetLocation() + Offset + FitOffset, Scale);
 		const FTransform InBody = ToSourceHead * Fit;                    // groom space -> body component space
 		const FTransform OnHead = InBody * BodyHead.Inverse();           // -> the head bone's space
 
@@ -207,14 +308,15 @@ namespace
 		// grown lying on the skin started inside them and was thrown out into a puffball (PC, 2026-11-21).
 		if (bNewGroom || Hair->PhysicsAsset != Collision)
 		{
-			StrandHairFollowTurns(*Hair);
+			StrandHairSetInertia(*Hair);
 			Hair->ResetCollisionComponents();
 			Hair->SetPhysicsAsset(Collision);
 		}
+		StrandHairWearUndercoat(*Hair);
 		if (bNewGroom)
 		{
-			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR %s on %s: fitted scale %.3f (neck to head %.1f / %.1f cm, fit %.3f, moved %s), body head at %s, groom head at %s, collides with %s"),
-				*Groom->GetName(), *BodyMesh->GetName(), Scale, BodyNeck, SourceNeck, FitScale, *FitOffset.ToString(), *BodyHead.GetLocation().ToString(),
+			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR %s on %s: fitted scale %s (neck to head %.1f / %.1f cm, fit %s, moved %s), body head at %s, groom head at %s, collides with %s"),
+				*Groom->GetName(), *BodyMesh->GetName(), *Scale.ToString(), BodyNeck, SourceNeck, *FitScale.ToString(), *FitOffset.ToString(), *BodyHead.GetLocation().ToString(),
 				*SourceHead.ToString(), Collision ? *Collision->GetName() : TEXT("nothing"));
 		}
 		return Hair;
@@ -262,11 +364,34 @@ namespace
 		bool bCapsule = false;
 	};
 
+	/** One slider's effect on the scalp (grow_hair.py head_axes): scale along each axis about the skull centre, the move
+	 *  (cm), and what that leaves standing out past the hair at each scalp point (mm, along the skin's normal). */
+	struct FStrandHairAxes
+	{
+		FVector Scale = FVector::ZeroVector;
+		FVector Move = FVector::ZeroVector;
+		TArray<float> LeftMm;
+	};
+
 	struct FStrandHairHeadFit
 	{
 		FVector SkullFromHead = FVector::ZeroVector;
-		TMap<FName, FVector4f> Morphs;
+		TMap<FName, FVector4f> Morphs;          // older grooms.json: the skull sphere's growth and move per slider
+		TMap<FName, FStrandHairAxes> Axes;       // per axis, with leftovers (preferred when present)
+		TArray<FVector> ScalpPoints;             // cm from the skull centre
+		TArray<FVector> ScalpNormals;
 		TArray<FStrandHairShape> Collision;
+		/** grow_hair.py collision_morphs: per body slider, the shapes it moves and grows (index, grow cm, move cm). */
+		TMap<FName, TArray<TPair<int32, FVector4f>>> CollisionMorphs;
+	};
+
+	/** How a person's sliders move their hair: hair point p (cm from the head bone, the body's axes) goes to p * Scale + Offset. */
+	struct FStrandHairHeadShape
+	{
+		FVector Scale = FVector::OneVector;
+		FVector Offset = FVector::ZeroVector;
+		float LiftMm = 0.0f;  // the largest leftover the lift covers, for the log
+		FVector Apply(const FVector& P) const { return P * Scale + Offset; }
 	};
 
 	const FStrandHairHeadFit& StrandHairHeadFit(const FString& Base)
@@ -299,6 +424,45 @@ namespace
 				if (V.Num() == 4)
 				{
 					HeadFit.Morphs.Add(FName(*Entry.Key), FVector4f(V[0]->AsNumber(), V[1]->AsNumber(), V[2]->AsNumber(), V[3]->AsNumber()));
+				}
+			}
+		}
+		const auto ReadVectors = [&Root](const TCHAR* Field, TArray<FVector>& Out)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+			if (Root->TryGetArrayField(Field, Values))
+			{
+				for (const TSharedPtr<FJsonValue>& Value : *Values)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& V = Value->AsArray();
+					Out.Add(V.Num() == 3 ? FVector(V[0]->AsNumber(), V[1]->AsNumber(), V[2]->AsNumber()) : FVector::ZeroVector);
+				}
+			}
+		};
+		ReadVectors(TEXT("scalp_points_cm"), HeadFit.ScalpPoints);
+		ReadVectors(TEXT("scalp_normals"), HeadFit.ScalpNormals);
+		const TSharedPtr<FJsonObject>* AxesObject = nullptr;
+		const TSharedPtr<FJsonObject>* LeftObject = nullptr;
+		Root->TryGetObjectField(TEXT("scalp_left_mm"), LeftObject);
+		if (Root->TryGetObjectField(TEXT("head_axes"), AxesObject) && HeadFit.ScalpPoints.Num() == HeadFit.ScalpNormals.Num())
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : (*AxesObject)->Values)
+			{
+				const TArray<TSharedPtr<FJsonValue>>& V = Entry.Value->AsArray();
+				if (V.Num() != 6)
+				{
+					continue;
+				}
+				FStrandHairAxes& Axes = HeadFit.Axes.Add(FName(*Entry.Key));
+				Axes.Scale = FVector(V[0]->AsNumber(), V[1]->AsNumber(), V[2]->AsNumber());
+				Axes.Move = FVector(V[3]->AsNumber(), V[4]->AsNumber(), V[5]->AsNumber());
+				const TArray<TSharedPtr<FJsonValue>>* Left = nullptr;
+				if (LeftObject && (*LeftObject)->TryGetArrayField(Entry.Key, Left) && Left->Num() == HeadFit.ScalpPoints.Num())
+				{
+					for (const TSharedPtr<FJsonValue>& L : *Left)
+					{
+						Axes.LeftMm.Add(static_cast<float>(L->AsNumber()));
+					}
 				}
 			}
 		}
@@ -340,9 +504,131 @@ namespace
 				}
 			}
 		}
-		UE_LOG(LogTemp, Display, TEXT("Strand hair: %s head fit, skull %s from the head bone, %d head sliders, %d collision shapes (%d capsules)"), *Base,
-			*HeadFit.SkullFromHead.ToString(), HeadFit.Morphs.Num(), HeadFit.Collision.Num(), Capsules);
+		const TSharedPtr<FJsonObject>* CollisionMorphs = nullptr;
+		if (Root->TryGetObjectField(TEXT("collision_morphs"), CollisionMorphs))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : (*CollisionMorphs)->Values)
+			{
+				TArray<TPair<int32, FVector4f>>& Moves = HeadFit.CollisionMorphs.Add(FName(*Entry.Key));
+				for (const TSharedPtr<FJsonValue>& Item : Entry.Value->AsArray())
+				{
+					const TArray<TSharedPtr<FJsonValue>>& V = Item->AsArray();
+					const int32 Index = V.Num() == 5 ? static_cast<int32>(V[0]->AsNumber()) : INDEX_NONE;
+					if (HeadFit.Collision.IsValidIndex(Index))
+					{
+						// x y z: the move (cm), w: the growth (cm).
+						Moves.Add({Index, FVector4f(static_cast<float>(V[2]->AsNumber()), static_cast<float>(V[3]->AsNumber()),
+							static_cast<float>(V[4]->AsNumber()), static_cast<float>(V[1]->AsNumber()))});
+					}
+				}
+			}
+		}
+		UE_LOG(LogTemp, Display, TEXT("Strand hair: %s head fit, skull %s from the head bone, %d head sliders (%d per axis over %d scalp points), %d collision shapes (%d capsules), %d body sliders move them"),
+			*Base, *HeadFit.SkullFromHead.ToString(), HeadFit.Morphs.Num(), HeadFit.Axes.Num(), HeadFit.ScalpPoints.Num(), HeadFit.Collision.Num(), Capsules, HeadFit.CollisionMorphs.Num());
 		return HeadFit;
+	}
+
+	/** How this person's sliders move the hair (docs/design/hair-physics.md "Following the face and head sliders"): each
+	 *  slider's scale per axis about the skull centre and move, added up by its morph weight, then a lift: the leftovers
+	 *  (skin a slider moves that no scale or move follows, the brow slider's forehead) add up per scalp point, and the hair
+	 *  grows about the skull centre until it clears the largest of them, less the hair's own 1 mm off the scalp. Older
+	 *  grooms.json files (no head_axes): the skull sphere's even growth, as before. */
+	FStrandHairHeadShape StrandHairHeadShapeOf(const USkeletalMeshComponent& Body, const FStrandHairHeadFit& HeadFit)
+	{
+		FStrandHairHeadShape Shape;
+		const FVector C = HeadFit.SkullFromHead;
+		if (HeadFit.Axes.IsEmpty())
+		{
+			float Grow = 0.0f;
+			FVector Move = FVector::ZeroVector;
+			for (const TPair<FName, FVector4f>& Morph : HeadFit.Morphs)
+			{
+				const float Weight = Body.GetMorphTarget(Morph.Key);
+				Grow += Weight * Morph.Value.X;
+				Move += Weight * FVector(Morph.Value.Y, Morph.Value.Z, Morph.Value.W);
+			}
+			Grow = FMath::Clamp(Grow, -0.3f, 0.3f);
+			Shape.Scale = FVector(1.0f + Grow);
+			Shape.Offset = Move - C * Grow;
+			return Shape;
+		}
+		FVector S = FVector::ZeroVector;
+		FVector T = FVector::ZeroVector;
+		TArray<float> Left;
+		Left.SetNumZeroed(HeadFit.ScalpPoints.Num());
+		for (const TPair<FName, FStrandHairAxes>& Entry : HeadFit.Axes)
+		{
+			const float Weight = Body.GetMorphTarget(Entry.Key);
+			if (FMath::Abs(Weight) < 1e-3f)
+			{
+				continue;
+			}
+			S += Entry.Value.Scale * Weight;
+			T += Entry.Value.Move * Weight;
+			for (int32 i = 0; i < Entry.Value.LeftMm.Num() && i < Left.Num(); ++i)
+			{
+				Left[i] += Entry.Value.LeftMm[i] * Weight;
+			}
+		}
+		S = S.BoundToBox(FVector(-0.3), FVector(0.3));
+		// The lift: grow about the skull centre by k so that each scalp point moves out (along its normal) by its leftover.
+		constexpr float HairOffScalpMm = 1.0f;  // the hair lies at least 1.2 mm off the scalp, so a millimetre of skin hides under it
+		float Lift = 0.0f;
+		for (int32 i = 0; i < Left.Num(); ++i)
+		{
+			const float Out = Left[i] - HairOffScalpMm;
+			const double Radius = HeadFit.ScalpPoints[i].Size();
+			if (Out <= 0.0f || Radius < 1.0)
+			{
+				continue;
+			}
+			const double Facing = FMath::Max(0.3, FVector::DotProduct(HeadFit.ScalpNormals[i], HeadFit.ScalpPoints[i] / Radius));
+			Lift = FMath::Max(Lift, static_cast<float>(Out * 0.1 / (Radius * Facing)));
+			Shape.LiftMm = FMath::Max(Shape.LiftMm, Out);
+		}
+		Lift = FMath::Min(Lift, 0.12f);
+		Shape.Scale = (FVector::OneVector + S) * (1.0f + Lift);
+		// p' = C + (p - C) * Scale + T
+		Shape.Offset = C - C * Shape.Scale + T;
+		return Shape;
+	}
+
+	/** How this person's body sliders move and grow each collision shape (grow_hair.py collision_morphs, added up by morph
+	 *  weight): per shape, x y z the move (cm, the body's axes) and w the growth (cm). Empty when nothing moves. */
+	TArray<FVector4f> StrandHairBodyMovesOf(const USkeletalMeshComponent& Body, const FStrandHairHeadFit& HeadFit)
+	{
+		TArray<FVector4f> Moves;
+		for (const TPair<FName, TArray<TPair<int32, FVector4f>>>& Entry : HeadFit.CollisionMorphs)
+		{
+			const float Weight = Body.GetMorphTarget(Entry.Key);
+			if (FMath::Abs(Weight) < 1e-3f)
+			{
+				continue;
+			}
+			if (Moves.IsEmpty())
+			{
+				Moves.SetNumZeroed(HeadFit.Collision.Num());
+			}
+			for (const TPair<int32, FVector4f>& Move : Entry.Value)
+			{
+				Moves[Move.Key] += Move.Value * Weight;
+			}
+		}
+		return Moves;
+	}
+
+	/** One number for those moves, to the millimetre. */
+	uint32 StrandHairBodyMovesKey(const TArray<FVector4f>& Moves)
+	{
+		uint32 Key = 0xb0d1u + static_cast<uint32>(Moves.Num());
+		for (const FVector4f& Move : Moves)
+		{
+			for (const float Value : {Move.X, Move.Y, Move.Z, Move.W})
+			{
+				Key = HashCombineFast(Key, GetTypeHash(FMath::RoundToInt32(Value * 10.0f)));
+			}
+		}
+		return Key;
 	}
 
 	/** A garment the body wears (a MakeHuman garment following the body's pose) and how far its material pushes it out. */
@@ -378,6 +664,27 @@ namespace
 		for (const FStrandHairCloth& Piece : Cloth)
 		{
 			Key = HashCombineFast(Key, HashCombineFast(GetTypeHash(Piece.Mesh), GetTypeHash(FMath::RoundToInt32(Piece.PuffCm * 10.0f))));
+		}
+		return Key;
+	}
+
+	/** One number for a body's head and face sliders (as the fit sees them), so its hair is fitted again when they move:
+	 *  a creator slider, a look set after the hair went on, anything that changes those morphs. */
+	uint32 StrandHairHeadKey(const USkeletalMeshComponent& Body, const USkeletalMesh* Base)
+	{
+		if (!Base)
+		{
+			return 0u;
+		}
+		FString BaseName = Base->GetName();
+		BaseName.RemoveFromStart(TEXT("SK_MH_"));
+		const FStrandHairHeadFit& HeadFit = StrandHairHeadFit(BaseName);
+		const FStrandHairHeadShape Shape = StrandHairHeadShapeOf(Body, HeadFit);
+		uint32 Key = StrandHairBodyMovesKey(StrandHairBodyMovesOf(Body, HeadFit));  // the body sliders move the collision too
+		for (int32 a = 0; a < 3; ++a)
+		{
+			Key = HashCombineFast(Key, GetTypeHash(FMath::RoundToInt32(Shape.Scale[a] * 500.0)));
+			Key = HashCombineFast(Key, GetTypeHash(FMath::RoundToInt32(Shape.Offset[a] * 10.0)));
 		}
 		return Key;
 	}
@@ -459,15 +766,123 @@ namespace
 	}
 
 	/** What grown hair collides with on a body of this mesh wearing these clothes: a physics asset of grow_hair.py's
-	 *  shapes inside the skin (spheres and capsules), each on the bone of its part (head, neck_01, a named bone, or for
+	 *  shapes just outside the skin (spheres and capsules), each on the bone of its part (head, neck_01, a named bone, or for
 	 *  "torso" the spine bone nearest it), so the hair rests where it was grown and is only pushed back when it swings into
 	 *  the body or the body moves into it. Shapes under worn clothes grow out to just past the cloth (sneed 2026-11-22:
 	 *  hair through the shirt), so the hair lies on the clothes. Made once per mesh and outfit. */
-	UPhysicsAsset* StrandHairFittedCollision(const USkeletalMesh& Mesh, const FStrandHairHeadFit& HeadFit, const TArray<FStrandHairCloth>& Cloth)
+	/** A capsule in each breast on its own bone (sneed 2026-11-23: "the hair still clips a bit of the chest"): grow_hair.py's
+	 *  shapes are made on the base body, on the spine, so a larger bust than the base's (the breast sliders) or one
+	 *  moving with its jiggle came out past them and the hair went in. Fitted from the mesh's own vertices round each
+	 *  breast bone (from the bone towards the middle of the skin near it, to its tip, as thick as the breast's middle),
+	 *  grown by this person's breast size (Scale), and out to the clothes like the other shapes. Returns shapes added. */
+	int32 StrandHairAddBreasts(const USkeletalMesh& Mesh, UPhysicsAsset& Asset, TMap<int32, USkeletalBodySetup*>& Bodies, float Scale,
+		bool bClothes, const TArray<FStrandHairCloth>& Cloth, float GapCm)
+	{
+		const TArray<FVector3f>& Vertices = StrandHairClothVertices(Mesh);
+		const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
+		int32 Added = 0;
+		for (const TCHAR* Name : {TEXT("breast_l"), TEXT("breast_r")})
+		{
+			const int32 Bone = Ref.FindBoneIndex(FName(Name));
+			if (Bone == INDEX_NONE || Vertices.IsEmpty())
+			{
+				continue;
+			}
+			const FTransform BoneRef = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone);
+			const FVector Origin = BoneRef.GetLocation();
+			FVector Sum = FVector::ZeroVector;
+			int32 Near = 0;
+			for (const FVector3f& V3 : Vertices)
+			{
+				const FVector V(V3);
+				if (FVector::DistSquared(V, Origin) < FMath::Square(14.0))
+				{
+					Sum += V;
+					++Near;
+				}
+			}
+			if (Near < 20)
+			{
+				continue;
+			}
+			const FVector Axis = (Sum / Near - Origin).GetSafeNormal();
+			if (Axis.IsNearlyZero())
+			{
+				continue;
+			}
+			// The tip: the furthest skin along the axis close to it; the thickness: the skin round the axis a third of the way out.
+			double Tip = 0.0;
+			for (const FVector3f& V3 : Vertices)
+			{
+				const FVector D = FVector(V3) - Origin;
+				const double Along = FVector::DotProduct(D, Axis);
+				if (Along > 0.0 && Along < 20.0 && (D - Axis * Along).SizeSquared() < FMath::Square(5.0))
+				{
+					Tip = FMath::Max(Tip, Along);
+				}
+			}
+			TArray<float> Round;
+			for (const FVector3f& V3 : Vertices)
+			{
+				const FVector D = FVector(V3) - Origin;
+				const double Along = FVector::DotProduct(D, Axis);
+				const double Off = (D - Axis * Along).Size();
+				if (Along > Tip * 0.25 && Along < Tip * 0.6 && Off < 12.0)
+				{
+					Round.Add(static_cast<float>(Off));
+				}
+			}
+			if (Tip < 2.0 || Round.Num() < 8)
+			{
+				continue;
+			}
+			Round.Sort();
+			// Its barrier 2 mm out of the skin, like the body's other shapes (grow_hair.py BODY_MARGIN reaches further, but
+			// a breast moves with its jiggle), less the guides' own thickness below.
+			const float Radius = FMath::Clamp(Round[Round.Num() / 5] * Scale + 0.2f, 1.5f, 10.0f);
+			const double Length = FMath::Max(0.2, Tip * Scale - Radius + 0.2);
+			const FVector A = Origin;
+			const FVector B = Origin + Axis * Length;
+			float Grown = Radius;
+			if (bClothes)
+			{
+				Grown = StrandHairClothRadius(A, B, Radius, Axis, Cloth, GapCm);
+			}
+			USkeletalBodySetup*& Setup = Bodies.FindOrAdd(Bone);
+			if (!Setup)
+			{
+				Setup = NewObject<USkeletalBodySetup>(&Asset);
+				Setup->BoneName = Ref.GetBoneName(Bone);
+				Setup->PhysicsType = PhysType_Kinematic;
+				Asset.SkeletalBodySetups.Add(Setup);
+			}
+			const FVector LocalA = BoneRef.InverseTransformPosition(A);
+			const FVector LocalB = BoneRef.InverseTransformPosition(B);
+			FKSphylElem Elem(FMath::Max(0.5f, Grown - StrandHairGuideRadiusCm), static_cast<float>(FVector::Dist(LocalA, LocalB)));
+			Elem.SetName(TEXT("Breast"));
+			Elem.Center = (LocalA + LocalB) * 0.5;
+			Elem.Rotation = FQuat::FindBetweenNormals(FVector::UpVector, (LocalB - LocalA).GetSafeNormal()).Rotator();
+			Setup->AggGeom.SphylElems.Add(Elem);
+			++Added;
+			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR breast %s on %s: tip %.1f cm, radius %.1f cm (size x%.2f, %.1f with clothes)"), Name, *Mesh.GetName(),
+				Tip, Radius, Scale, Grown);
+		}
+		return Added;
+	}
+
+	UPhysicsAsset* StrandHairFittedCollision(const USkeletalMesh& Mesh, const FStrandHairHeadFit& HeadFit, const TArray<FStrandHairCloth>& Cloth, float BreastScale,
+		const FStrandHairHeadShape& HeadShape, const TArray<FVector4f>& BodyMoves)
 	{
 		const float GapCm = FMath::Clamp(GStrandHairClothGap.GetValueOnGameThread(), -1.0f, 2.0f);
 		const bool bClothes = GStrandHairClothes.GetValueOnGameThread() != 0 && !Cloth.IsEmpty();
-		const uint32 Key = HashCombineFast(GetTypeHash(&Mesh), bClothes ? HashCombineFast(StrandHairClothKey(Cloth), GetTypeHash(FMath::RoundToInt32(GapCm * 100.0f))) : 0u);
+		// The head's shapes follow the person's head sliders like the hair does: to the millimetre, so dragging a slider
+		// makes a new asset only every millimetre or so.
+		const FIntVector HeadScaleKey(FMath::RoundToInt32(HeadShape.Scale.X * 500.0), FMath::RoundToInt32(HeadShape.Scale.Y * 500.0), FMath::RoundToInt32(HeadShape.Scale.Z * 500.0));
+		const FIntVector HeadMoveKey(FMath::RoundToInt32(HeadShape.Offset.X * 10.0), FMath::RoundToInt32(HeadShape.Offset.Y * 10.0), FMath::RoundToInt32(HeadShape.Offset.Z * 10.0));
+		uint32 Key = HashCombineFast(HashCombineFast(GetTypeHash(&Mesh), GetTypeHash(FMath::RoundToInt32(BreastScale * 20.0f))),
+			bClothes ? HashCombineFast(StrandHairClothKey(Cloth), GetTypeHash(FMath::RoundToInt32(GapCm * 100.0f))) : 0u);
+		Key = HashCombineFast(Key, HashCombineFast(GetTypeHash(HeadScaleKey), GetTypeHash(HeadMoveKey)));
+		Key = HashCombineFast(Key, StrandHairBodyMovesKey(BodyMoves));
 		static TMap<uint32, TWeakObjectPtr<UPhysicsAsset>> Made;
 		if (const TWeakObjectPtr<UPhysicsAsset>* Known = Made.Find(Key))
 		{
@@ -502,15 +917,22 @@ namespace
 		int32 Placed = 0;
 		int32 Grown = 0;
 		float GrownCm = 0.0f;
-		for (const FStrandHairShape& Shape : HeadFit.Collision)
+		for (int32 ShapeIndex = 0; ShapeIndex < HeadFit.Collision.Num(); ++ShapeIndex)
 		{
+			const FStrandHairShape& Shape = HeadFit.Collision[ShapeIndex];
 			if (Placed >= StrandHairMaxShapes)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("STRANDHAIR collision for %s: more than %d shapes, the rest left out"), *Mesh.GetName(), StrandHairMaxShapes);
 				break;
 			}
-			const FVector A = Head.GetLocation() + Shape.A;
-			const FVector B = Head.GetLocation() + Shape.B;
+			const bool bHeadShape = Shape.Part == TEXT("head");
+			// The head's spheres move and shrink with the person's head sliders (a narrower head would otherwise leave
+			// them standing out through the scalp, a wider one sunk deep under it).
+			// The body's move with the person's body sliders (broad shoulders, a heavy build: grow_hair.py collision_morphs).
+			const FVector4f BodyMove = !bHeadShape && BodyMoves.IsValidIndex(ShapeIndex) ? BodyMoves[ShapeIndex] : FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
+			const FVector Moved(BodyMove.X, BodyMove.Y, BodyMove.Z);
+			const FVector A = Head.GetLocation() + (bHeadShape ? HeadShape.Apply(Shape.A) : Shape.A + Moved);
+			const FVector B = Head.GetLocation() + (bHeadShape ? HeadShape.Apply(Shape.B) : Shape.B + Moved);
 			const FVector Centre = (A + B) * 0.5;
 			// head, neck, torso, or a bone by name (clavicles and arms: sneed 2026-11-22, hair through the arms as they move);
 			// a named bone the skeleton lacks falls back to the spine.
@@ -534,16 +956,21 @@ namespace
 			{
 				continue;
 			}
-			float Radius = Shape.Radius;
-			if (bClothes && ClothRead > 0 && Shape.Part != TEXT("head") && !Shape.Out.IsNearlyZero())
+			// grow_hair.py's radius puts the shape's surface on the barrier (just outside the skin); the groom adds each
+			// guide's own thickness (StrandHairGuideRadiusCm), so the physics shape is that much smaller.
+			const float Barrier = bHeadShape ? Shape.Radius * static_cast<float>(HeadShape.Scale.GetMin()) : FMath::Max(0.5f, Shape.Radius + BodyMove.W);
+			float Radius = Barrier;
+			if (bClothes && ClothRead > 0 && !bHeadShape && !Shape.Out.IsNearlyZero())
 			{
-				Radius = StrandHairClothRadius(A, B, Shape.Radius, Shape.Out, Cloth, GapCm);
-				if (Radius > Shape.Radius + 0.05f)
+				Radius = StrandHairClothRadius(A, B, Barrier, Shape.Out, Cloth, GapCm);
+				if (Radius > Barrier + 0.05f)
 				{
 					++Grown;
-					GrownCm += Radius - Shape.Radius;
+					GrownCm += Radius - Barrier;
 				}
 			}
+			const bool bCloth = Radius > Barrier + 0.05f;
+			Radius = FMath::Max(0.2f, Radius - StrandHairGuideRadiusCm);
 			USkeletalBodySetup*& Setup = Bodies.FindOrAdd(Bone);
 			if (!Setup)
 			{
@@ -559,7 +986,7 @@ namespace
 				const FVector LocalA = BoneRef.InverseTransformPosition(A);
 				const FVector LocalB = BoneRef.InverseTransformPosition(B);
 				FKSphylElem Elem(Radius, static_cast<float>(FVector::Dist(LocalA, LocalB)));
-				Elem.SetName(Radius > Shape.Radius + 0.05f ? TEXT("Cloth") : TEXT("Skin"));
+				Elem.SetName(bCloth ? TEXT("Cloth") : TEXT("Skin"));
 				Elem.Center = (LocalA + LocalB) * 0.5;
 				Elem.Rotation = FQuat::FindBetweenNormals(FVector::UpVector, (LocalB - LocalA).GetSafeNormal()).Rotator();
 				Setup->AggGeom.SphylElems.Add(Elem);
@@ -567,14 +994,18 @@ namespace
 			else
 			{
 				FKSphereElem Elem(Radius);
-				Elem.SetName(Radius > Shape.Radius + 0.05f ? TEXT("Cloth") : TEXT("Skin"));
+				Elem.SetName(bCloth ? TEXT("Cloth") : TEXT("Skin"));
 				Elem.Center = BoneRef.InverseTransformPosition(Centre);
 				Setup->AggGeom.SphereElems.Add(Elem);
 			}
 			++Placed;
 		}
+		if (GStrandHairBreasts.GetValueOnGameThread() != 0)
+		{
+			Placed += StrandHairAddBreasts(Mesh, *Asset, Bodies, BreastScale, bClothes && ClothRead > 0, Cloth, GapCm);
+		}
 		Asset->UpdateBodySetupIndexMap();
-		UE_LOG(LogTemp, Display, TEXT("STRANDHAIR collision for %s: %d shapes inside the skin on %d bones; %d garments worn (%d read), %d shapes grown out to the clothes by %.1f cm on average%s"),
+		UE_LOG(LogTemp, Display, TEXT("STRANDHAIR collision for %s: %d shapes just outside the skin on %d bones; %d garments worn (%d read), %d shapes grown out to the clothes by %.1f cm on average%s"),
 			*Mesh.GetName(), Placed, Bodies.Num(), Cloth.Num(), ClothRead, Grown, Grown > 0 ? GrownCm / Grown : 0.0f,
 			bClothes && ClothRead < Cloth.Num() ? TEXT(" (a garment keeps no copy of its vertices: the hair can pass into it)") : TEXT(""));
 		Made.Add(Key, Asset);
@@ -591,7 +1022,7 @@ UGroomComponent* StrandHairAttach(USkeletalMeshComponent* Body, UGroomAsset* Gro
 	// Not sized by the necks: our bodies have longer necks but smaller heads than the MetaHumans, so that blew the
 	// hair up 15% when it should shrink (sneed, 2026-11-21: "made to fit a head 35% bigger"). A set fit instead.
 	UPhysicsAsset* Mannequin = GStrandHairCollision.GetValueOnGameThread() != 0 ? LoadObject<UPhysicsAsset>(nullptr, StrandHairPhysicsAssetPath) : nullptr;
-	return StrandHairFit(Body, Groom, FaceHead.GetLocation(), 0.0f, bFound, Existing, FMath::Clamp(GStrandHairMetaHumanFit.GetValueOnGameThread(), 0.5f, 1.5f),
+	return StrandHairFit(Body, Groom, FaceHead.GetLocation(), 0.0f, bFound, Existing, FVector(FMath::Clamp(GStrandHairMetaHumanFit.GetValueOnGameThread(), 0.5f, 1.5f)),
 		FVector::ZeroVector, Mannequin);
 }
 
@@ -622,11 +1053,9 @@ UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset
 	FTransform BaseHead;
 	float BaseNeck = 0.0f;
 	const bool bFound = !Base || StrandHairHead(*Base, BaseHead, BaseNeck);
-	// This person's head sliders: how much each grows the skull and moves its centre (measured by grow_hair.py on the
-	// base's own morphs, grooms.json); the hair grows with the skull about its centre.
-	float Grow = 0.0f;
-	FVector Move = FVector::ZeroVector;
-	FVector Skull = FVector::ZeroVector;
+	// This person's head and face sliders move the hair (and the head's collision) with the scalp: per axis, measured by
+	// grow_hair.py on the base's own morphs (grooms.json head_axes), with a lift for what no scale follows.
+	FStrandHairHeadShape HeadShape;
 	UPhysicsAsset* Collision = nullptr;
 	const int32 CollisionMode = GStrandHairCollision.GetValueOnGameThread();
 	if (CollisionMode == 2 && Body && Body->GetSkeletalMeshAsset())
@@ -638,20 +1067,39 @@ UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset
 		FString BaseName = Base->GetName();
 		BaseName.RemoveFromStart(TEXT("SK_MH_"));
 		const FStrandHairHeadFit& HeadFit = StrandHairHeadFit(BaseName);
+		HeadShape = StrandHairHeadShapeOf(*Body, HeadFit);
 		if (CollisionMode == 1 && Body->GetSkeletalMeshAsset())
 		{
-			Collision = StrandHairFittedCollision(*Body->GetSkeletalMeshAsset(), HeadFit, StrandHairWornCloth(*Body));
+			// This person's bust against the base's: the breast sliders (BreastsLarge grows it, BreastsSmall shrinks it).
+			const float BreastScale = FMath::Clamp(1.0f + 0.45f * Body->GetMorphTarget(TEXT("BreastsLarge")) - 0.3f * Body->GetMorphTarget(TEXT("BreastsSmall")), 0.6f, 1.6f);
+			Collision = StrandHairFittedCollision(*Body->GetSkeletalMeshAsset(), HeadFit, StrandHairWornCloth(*Body), BreastScale, HeadShape,
+				StrandHairBodyMovesOf(*Body, HeadFit));
 		}
-		Skull = HeadFit.SkullFromHead;
-		for (const TPair<FName, FVector4f>& Morph : HeadFit.Morphs)
+		static int32 Logged = 0;
+		if ((HeadShape.LiftMm > 0.0f || !HeadShape.Scale.Equals(FVector::OneVector, 1.0e-3)) && Logged < 20)
 		{
-			const float Weight = Body->GetMorphTarget(Morph.Key);
-			Grow += Weight * Morph.Value.X;
-			Move += Weight * FVector(Morph.Value.Y, Morph.Value.Z, Morph.Value.W);
+			++Logged;
+			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR head sliders on %s: hair scale %s, moved %s cm, lifted for %.1f mm of skin no scale follows"),
+				*GetNameSafe(Body->GetOwner()), *HeadShape.Scale.ToString(), *HeadShape.Offset.ToString(), HeadShape.LiftMm);
 		}
-		Grow = FMath::Clamp(Grow, -0.3f, 0.3f);
 	}
-	return StrandHairFit(Body, Groom, FVector::ZeroVector, BaseNeck, bFound, Existing, 1.0f + Grow, Move - Skull * Grow, Collision);
+	return StrandHairFit(Body, Groom, FVector::ZeroVector, BaseNeck, bFound, Existing, HeadShape.Scale, HeadShape.Offset, Collision);
+}
+
+float StrandHairMelanin(float Luminance)
+{
+	// The creator's hair colours (CreatorHairPalette, sRGB) by their linear luminance. The old curve (1 - 1.6 sqrt L) gave
+	// every blond no melanin at all, the material's platinum white (sneed 2026-11-28: a dark-skinned blonde came out white).
+	static const FVector2f Points[] = {{0.0f, 1.0f}, {0.015f, 0.88f}, {0.05f, 0.64f}, {0.126f, 0.43f}, {0.42f, 0.2f}, {0.62f, 0.08f}, {0.8f, 0.0f}};
+	const float L = FMath::Max(Luminance, 0.0f);
+	for (int32 i = 1; i < static_cast<int32>(UE_ARRAY_COUNT(Points)); ++i)
+	{
+		if (L <= Points[i].X)
+		{
+			return FMath::Lerp(Points[i - 1].Y, Points[i].Y, (L - Points[i - 1].X) / (Points[i].X - Points[i - 1].X));
+		}
+	}
+	return 0.0f;
 }
 
 void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair)
@@ -661,11 +1109,18 @@ void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair)
 		return;
 	}
 	// The MetaHuman hair material is coloured by melanin and redness (as ASimPawnActor does for the MetaHuman grooms).
-	const float Lightness = Hair.GetLuminance();
-	const float Melanin = FMath::Clamp(1.0f - FMath::Sqrt(Lightness) * 1.6f, 0.0f, 1.0f);
+	const float Melanin = StrandHairMelanin(Hair.GetLuminance());
 	const float Redness = FMath::Clamp((Hair.R - Hair.B) / FMath::Max(Hair.R, 0.01f), 0.0f, 1.0f) * 0.8f;
 	Groom->SetScalarParameterValueOnMaterials(TEXT("HairMelanin"), Melanin);
 	Groom->SetScalarParameterValueOnMaterials(TEXT("HairRedness"), Redness);
+	for (USceneComponent* Child : Groom->GetAttachChildren())
+	{
+		if (UGroomComponent* Under = Cast<UGroomComponent>(Child))
+		{
+			Under->SetScalarParameterValueOnMaterials(TEXT("HairMelanin"), Melanin);  // the undercoat
+			Under->SetScalarParameterValueOnMaterials(TEXT("HairRedness"), Redness);
+		}
+	}
 }
 
 // ---- who wears strands ------------------------------------------------------------------------------------------------
@@ -715,7 +1170,14 @@ void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Bas
 	UGroomAsset* Groom = CreatorStyle.IsEmpty() ? nullptr : StrandHairFindGrown(Base, CreatorStyle, bUnderHat);
 	if (Found && Found->bStrands && Found->Groom.Get() != Groom)
 	{
-		Show(*Found, false);  // a new style: the old strands go, the new ones come at the next sort
+		// A new style: the old strands go, the new ones come at the next sort. Only the strands: the apply calling this has
+		// just shown the new style's wig and hidden the rest, and hiding through Show(false) put the OLD style's wig back
+		// on the head under the new strands (its sections are still the wearer's until below).
+		if (UGroomComponent* Old = Found->Strands.Get())
+		{
+			Old->SetVisibility(false, true);
+		}
+		Found->bStrands = false;
 	}
 	if (!Groom)
 	{
@@ -723,7 +1185,7 @@ void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Bas
 		{
 			if (UGroomComponent* Strands = Found->Strands.Get())
 			{
-				Strands->SetVisibility(false);
+				Strands->SetVisibility(false, true);
 			}
 			Wearers.RemoveAll([Body](const FWearer& W) { return W.Body.Get() == Body; });
 		}
@@ -764,6 +1226,32 @@ void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Bas
 	SinceSort = 1.0f;  // sort at the next tick
 }
 
+bool UStrandHairSubsystem::GetHiddenWig(const USkeletalMeshComponent* Body, TArray<int32>& OutSections) const
+{
+	OutSections.Reset();
+	const FWearer* Found = Body ? Wearers.FindByPredicate([Body](const FWearer& W) { return W.Body.Get() == Body; }) : nullptr;
+	if (!Found || !Found->bStrands)
+	{
+		return false;
+	}
+	OutSections = Found->WigSections;
+	return true;
+}
+
+UGroomComponent* UStrandHairSubsystem::Release(const USkeletalMeshComponent* Body)
+{
+	FWearer* Found = Body ? Wearers.FindByPredicate([Body](const FWearer& W) { return W.Body.Get() == Body; }) : nullptr;
+	UGroomComponent* Strands = Found ? Found->Strands.Get() : nullptr;
+	if (!Found || !Strands)
+	{
+		return nullptr;
+	}
+	const bool bShowing = Found->bStrands;
+	Found->Strands = nullptr;
+	Found->bStrands = false;
+	return bShowing || Strands->IsVisible() ? Strands : nullptr;
+}
+
 int32 UStrandHairSubsystem::NumWearing() const
 {
 	int32 Count = 0;
@@ -781,11 +1269,18 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 	{
 		return;
 	}
+	// A body whose head is off grows no hair: the strands hung on its folded head bone and came back whenever the
+	// wearers were sorted again (the head went with its piece, which wears the wig instead).
+	if (bStrands && StrandHairHeadGone(*Body))
+	{
+		bStrands = false;
+	}
 	if (bStrands)
 	{
 		UGroomComponent* Strands = StrandHairAttachGrown(Body, Wearer.Groom.Get(), Wearer.Base.Get(), Wearer.Strands.Get());
 		Wearer.Strands = Strands;
 		Wearer.ClothKey = StrandHairClothKey(StrandHairWornCloth(*Body));  // the outfit its collision was made for
+		Wearer.HeadKey = StrandHairHeadKey(*Body, Wearer.Base.Get());  // the sliders it was fitted to
 		if (!Strands)
 		{
 			bStrands = false;
@@ -793,11 +1288,14 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 		else if (!Wearer.bStrands)
 		{
 			StrandHairSetColour(Strands, Wearer.Colour);  // on coming into view; Want sets a changed colour
+			// From the shape it was grown in: a groom shown again (or a new style on the same component) kept whatever its
+			// simulation last had, from another style or from before the body moved or turned while it was hidden.
+			Strands->ResetSimulation();
 		}
 	}
 	else if (UGroomComponent* Strands = Wearer.Strands.Get())
 	{
-		Strands->SetVisibility(false);
+		Strands->SetVisibility(false, true);
 	}
 	for (const int32 Section : Wearer.WigSections)
 	{
@@ -809,6 +1307,67 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 void UStrandHairSubsystem::Tick(float DeltaTime)
 {
 	Wearers.RemoveAll([](const FWearer& W) { return !W.Body.IsValid(); });
+	// Fast turns: the hair is held at its resting shape (reset every frame) while the body turns faster than
+	// Pawns.StrandHairTurnHold, so the back never turns through it; it swings freely again from rest once the turn ends.
+	const float HoldRate = GStrandHairTurnHold.GetValueOnGameThread();
+	for (FWearer& Wearer : Wearers)
+	{
+		const float Yaw = static_cast<float>(Wearer.Body->GetComponentRotation().Yaw);
+		UGroomComponent* Strands = Wearer.Strands.Get();
+		const bool bHitch = DeltaTime > FMath::Max(0.02f, GStrandHairHitch.GetValueOnGameThread());
+		if (Wearer.bHaveYaw && DeltaTime > 0.0f && HoldRate > 0.0f &&
+			(bHitch || FMath::Abs(FMath::FindDeltaAngleDegrees(Wearer.LastYaw, Yaw)) > HoldRate * DeltaTime))
+		{
+			if (Wearer.TurnHold <= 0.0f && ++TurnHolds <= 40)
+			{
+				UE_LOG(LogTemp, Display, TEXT("STRANDHAIR turn hold %d on %s: turning %.0f degrees a second, frame %.3f s"), TurnHolds,
+					*GetNameSafe(Wearer.Body->GetOwner()), FMath::Abs(FMath::FindDeltaAngleDegrees(Wearer.LastYaw, Yaw)) / DeltaTime, DeltaTime);
+			}
+			Wearer.TurnHold = FMath::Max(0.0f, GStrandHairTurnHoldAfter.GetValueOnGameThread()) + DeltaTime;
+		}
+		Wearer.LastYaw = Yaw;
+		Wearer.bHaveYaw = true;
+		// A hand swung fast past the head (an overhead club or hammer blow): the arms' collision shapes swept through
+		// the hair and threw it straight up (sneed 2026-11-23). Held at rest while it passes, like a fast turn.
+		{
+			USkeletalMeshComponent* Body = Wearer.Body.Get();
+			const FVector Head = Body->GetSocketLocation(TEXT("head"));
+			const FName HandBones[2] = {TEXT("hand_l"), TEXT("hand_r")};
+			const float SwingSpeed = FMath::Max(50.0f, GStrandHairSwingHold.GetValueOnGameThread());
+			bool bSweep = false;
+			for (int32 H = 0; H < 2; ++H)
+			{
+				if (Body->GetBoneIndex(HandBones[H]) == INDEX_NONE)
+				{
+					continue;
+				}
+				const FVector Hand = Body->GetSocketLocation(HandBones[H]) - Head;
+				if (Wearer.bHaveHands && DeltaTime > 0.0f && Hand.Size() < 45.0 && (Hand - Wearer.LastHands[H]).Size() / DeltaTime > SwingSpeed)
+				{
+					bSweep = true;
+				}
+				Wearer.LastHands[H] = Hand;
+			}
+			Wearer.bHaveHands = true;
+			if (bSweep && GStrandHairSwingHold.GetValueOnGameThread() > 0.0f)
+			{
+				if (Wearer.TurnHold <= 0.0f)
+				{
+					++SwingHolds;
+				}
+				Wearer.TurnHold = FMath::Max(Wearer.TurnHold, 0.12f + DeltaTime);
+			}
+		}
+		if (Wearer.TurnHold > 0.0f)
+		{
+			Wearer.TurnHold -= DeltaTime;
+			if (Wearer.bStrands && Strands && Strands->IsVisible())
+			{
+				Strands->ResetSimulation();
+				++TurnHoldFrames;
+			}
+		}
+	}
 	if (GStrandHairDebug.GetValueOnGameThread() != 0)
 	{
 		for (const FWearer& Wearer : Wearers)
@@ -829,7 +1388,9 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 	// Clothes put on or taken off: the strands' collision is remade for the new outfit (hair lies on the clothes).
 	for (FWearer& Wearer : Wearers)
 	{
-		if (Wearer.bStrands && StrandHairClothKey(StrandHairWornCloth(*Wearer.Body.Get())) != Wearer.ClothKey)
+		// The same for head and face sliders moved after the hair went on (the creator's, or a look set later).
+		if (Wearer.bStrands && (StrandHairClothKey(StrandHairWornCloth(*Wearer.Body.Get())) != Wearer.ClothKey ||
+			StrandHairHeadKey(*Wearer.Body.Get(), Wearer.Base.Get()) != Wearer.HeadKey))
 		{
 			Show(Wearer, true);
 		}
@@ -844,7 +1405,7 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 	for (int32 i = 0; i < Wearers.Num(); ++i)
 	{
 		const USkeletalMeshComponent* Body = Wearers[i].Body.Get();
-		const bool bVisible = Body->IsVisible() && Body->GetOwner() && !Body->GetOwner()->IsHidden();
+		const bool bVisible = Body->IsVisible() && Body->GetOwner() && !Body->GetOwner()->IsHidden() && !StrandHairHeadGone(*Body);
 		const float Distance = static_cast<float>(FVector::Dist(Body->GetComponentLocation(), Eye)) - (Wearers[i].bStrands ? 100.0f : 0.0f);
 		Order.Emplace(bVisible && bOn && Distance < NearCm ? Distance : TNumericLimits<float>::Max(), i);
 	}
@@ -856,6 +1417,19 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 		if (bWant != Wearer.bStrands)
 		{
 			Show(Wearer, bWant);
+		}
+		// Near the camera every strand is drawn (Pawns.StrandHairFullDetail): the same for the game, the colony creator and
+		// the Debug scenes, since they all wear hair through this subsystem.
+		if (UGroomComponent* Strands = Wearer.bStrands ? Wearer.Strands.Get() : nullptr)
+		{
+			const float FullCm = FMath::Max(0.0f, GStrandHairFullDetail.GetValueOnGameThread()) * 100.0f;
+			const float Away = static_cast<float>(FVector::Dist(Wearer.Body->GetComponentLocation(), Eye));
+			const int32 Lod = Away < FullCm ? 0 : -1;
+			if (Lod != Wearer.ForcedLod)
+			{
+				Strands->SetForcedLOD(Lod);
+				Wearer.ForcedLod = Lod;
+			}
 		}
 	}
 }

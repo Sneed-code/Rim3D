@@ -68,6 +68,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
+	/** The actor every building's mesh hangs off (the overseer marks it for its see-through outlines). */
+	AActor* GetDrawActor() const { return DrawActor; }
+
 	/** Reads the newest snapshot now and rebuilds the chunks that changed (the tick does this itself when a step has run). */
 	void Refresh();
 
@@ -78,6 +81,10 @@ public:
 	int32 GetChunkInstances(int32 ChunkX, int32 ChunkY) const;
 	/** Instances drawn on a level, all chunks; only the ones visible right now if `bVisibleOnly` (the cut-away levels are hidden). */
 	int32 GetLevelInstances(int32 Level, bool bVisibleOnly) const;
+	/** Turning parts drawn (visual.rotor), and one's angle (degrees) and speed (turns a minute); false if `Thing` has none. */
+	int32 GetRotorsDrawn() const { return RotorSlots.Num(); }
+	bool GetRotor(colony::Entity Thing, float& OutAngleDeg, float& OutRpm) const;
+
 	/** How open the door `Door` is drawn right now, 0 to 1; -1 if it is not a drawn door. */
 	float GetDoorShown(colony::Entity Door) const;
 	/** The slide of the door's moving leaf from its closed place along its length, cm; 0 for no such door. */
@@ -86,6 +93,9 @@ public:
 	float GetDrawnHeightCm(colony::DefId Def) const;
 	/** Instance components that currently hold at least one instance and use the ghost material. */
 	int32 GetGhostInstances() const;
+	/** Moving parts drawn (visual.moving), and how many of them are away from their rest pose right now. */
+	int32 GetMovingParts() const { return MovingSlots.Num(); }
+	int32 GetMovingPartsAnimated() const { return MovingAnimated; }
 
 	/** The mesh of a whole building of this def made of this stuff (invalid for none), made if it is new, for the placement ghost of
 	 *  the architect menu (docs/design/orders.md); null if the def has no picture or the subsystem is not built yet. */
@@ -98,6 +108,33 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
+	struct FMovingPart
+	{
+		FString Part;
+		UStaticMesh* Mesh = nullptr;
+	};
+
+	/** When a building plays a clip: `when` always, running (has power, or needs none), on or off (a switch, a consumer
+	 *  flicked), working (a pawn is at it on a bill or butchering), fueled (fuel in it); a looping clip plays while that holds, a one-shot plays once from the moment it starts to hold and then,
+	 *  with `hold`, keeps its last pose. The first rule that moves a part decides its pose; with none it rests. */
+	enum class EMoveWhen : uint8
+	{
+		Always,
+		Running,
+		On,
+		Off,
+		Working,
+		Fueled,
+	};
+	struct FMoveRule
+	{
+		FString Clip;
+		EMoveWhen When = EMoveWhen::Always;
+		bool bLoop = false;
+		bool bHold = false;
+	};
+
 	/** What a def looks like, read once. */
 	struct FDefLook
 	{
@@ -132,6 +169,19 @@ private:
 		float HeightCm = 0.0f;
 		/** The def's own mesh (visual.mesh, A1), already sized and stood on the ground; null draws the parts. A door's is its leaf. */
 		UStaticMesh* ArtMesh = nullptr;
+		/** A part that turns (visual.rotor: a wind turbine's blades), drawn with the def's own mesh only; its origin is the hub. */
+		UStaticMesh* RotorMesh = nullptr;
+		/** Where the hub is (cm) and the axis it turns about, in the building's own frame (x east, y north, z up). */
+		FVector RotorAtCm = FVector::ZeroVector;
+		FVector RotorAxis = FVector::YAxisVector;
+		/** Turns a minute at full power (the def's power.output); slower with less, still with none. */
+		float RotorRpm = 0.0f;
+		float RotorFullWatts = 0.0f;
+		/** Moving parts of a model with animations (visual.moving, docs/design/neon-assets.md): each part's own mesh, in the
+		 *  same frame as ArtMesh, and the rules that pick the clip it plays (PropAnims.h). Drawn only with ArtMesh. */
+		FString AnimSet;
+		TArray<FMovingPart> MovingParts;
+		TArray<FMoveRule> MoveRules;
 	};
 
 	/** One def made of one stuff: its meshes. */
@@ -152,6 +202,26 @@ private:
 		uint64 Signature = 0;
 		int32 Instances = 0;
 		TArray<colony::Entity> Doors;
+		TArray<colony::Entity> Rotors;
+		TArray<uint64> Moving;
+	};
+
+	/** One moving part of one building, for the animation. */
+	struct FMovingSlot
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		int32 Index = 0;
+		FTransform Base;
+		colony::Entity Thing = colony::kNoEntity;
+		int32 DefValue = -1;
+		int32 Part = 0;
+	};
+
+	/** A building with moving parts: since when (world seconds) each of its def's rules has held, -1 while it doesn't. */
+	struct FMoveState
+	{
+		TArray<float> Since;
+		uint32 SeenFrame = 0;
 	};
 
 	/** A door's moving leaf, for the animation. */
@@ -163,6 +233,20 @@ private:
 		FVector Direction = FVector::ForwardVector;
 		float SlideCm = 0.0f;
 		float Shown = 0.0f;
+	};
+
+	/** A turning part (visual.rotor), for the animation. */
+	struct FRotorSlot
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		int32 Index = 0;
+		/** The hub's transform with the rotor unturned, and the axis in the world. */
+		FTransform Base;
+		FVector Axis = FVector::YAxisVector;
+		float MaxRpm = 0.0f;
+		float FullWatts = 0.0f;
+		float Rpm = 0.0f;
+		float AngleDeg = 0.0f;
 	};
 
 	void Teardown();
@@ -182,6 +266,9 @@ private:
 	void ApplyCut(bool bForce);
 	UInstancedStaticMeshComponent* GetComponent(FChunk& Chunk, int32 Key, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bCastShadow);
 	void AnimateDoors();
+	/** Turns the rotors at a speed eased towards their power output (cosmetic, real time, still while paused). */
+	void AnimateRotors(float DeltaTime);
+	void AnimateMoving();
 	int32 ChunkIndex(int32 Level, int32 ChunkX, int32 ChunkY) const { return (Level * ChunksY + ChunkY) * ChunksX + ChunkX; }
 	int32 LevelOfChunk(int32 Index) const { return Index / FMath::Max(1, ChunksX * ChunksY); }
 
@@ -210,6 +297,11 @@ private:
 	TMap<uint64, int32> LookIndex;
 	TArray<FLook> Looks;
 	TMap<uint32, FDoorSlot> DoorSlots;
+	TMap<uint32, FRotorSlot> RotorSlots;
+	TMap<uint64, FMovingSlot> MovingSlots;
+	TMap<uint32, FMoveState> MoveStates;
+	uint32 MoveFrame = 0;
+	int32 MovingAnimated = 0;
 	/** Scratch space for one scan: the things of each chunk and the chunk's new signature. */
 	TArray<TArray<int32>> ScanLists;
 	TArray<uint64> ScanSignatures;

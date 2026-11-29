@@ -71,6 +71,10 @@ yellow eyes; its red is the pawn's skin colour, like any colonist's (the tests u
 (`Pawns.MakeHumanTailPhysics`) is off: AnimDynamics let it sag and kink, so it stays as modelled until it has a
 rotational spring of its own.
 
+**Fine pubic hair (sneed 2026-11-25).** The grown pubic hairs are thinner (0.34 mm at the root, was 0.6), on ten points
+each instead of five (a smooth curl, no straight pieces) and taper to a fine point instead of a cut end; 4,500 of them
+(was 3,000) keep the patch as full. Density, coverage, trimmed and shaved work as before.
+
 **Pubic hair** (MakeHuman's `natural_pubic_hair`) sits too high on these bodies, stopping well above where the legs
 meet: `lower_pubic_hair` squeezes it to 60% of its height, narrows its top, and moves it down so its lowest point is
 2.5 cm over the crotch (the lowest body point on its middle line), laid back onto the skin (`pubic_top_share`,
@@ -188,10 +192,85 @@ follow. The creator's Face tab has expressions made of them (smile, grin, frown,
 disgusted, in pain, pout, asleep) with a strength, the 34 units for fine tuning, an automatic blink and talking.
 `-CreatorFace=<name>` for pictures.
 
+## Face shapes (face variety, sneed 2026-11-25)
+
+Each creator base carries 12 face shape sliders as morph pairs `Shape<Part>Lo` / `Shape<Part>Hi` (creator.json), built from
+MakeHuman's own modelling targets: head width (`head-scale-horiz`), jaw (`chin-width`, `chin-bones`), chin
+(`chin-prominent`, `chin-height`), cheekbones, eye size (`*-eye-scale`), eye spacing (`*-eye-trans-in/out`), brows
+(`eyebrows-trans`), nose length, width and bridge (`nose-curve-concave`, `nose-hump`), mouth width and lips. The eyes,
+lashes, brows and teeth are fitted to each variant at export, so they move with the face. In the game they are sliders
+like the body's (`SmokeTestCreator.cpp` `CreatorFaceShapes`, look values `face<Part>`, -1 .. 1): random people get a
+random face (three-dice spread, most near the average), the colony creator's Looks has the sliders and Random face, the
+Debug creator's Face tab too. Morphs add up, so the expression units (`Face_*`), blinking, talking and the fight faces
+work on every face; at the far ends of eye size an eye may not close fully on a blink, which is why eye size is kept to
+70% of MakeHuman's target. The strand hair follows any head: `grow_hair.py` measures every slider that moves the skull
+(`head_morphs` in grooms.json), these included. People from earlier games (a seed in their look) get their random face too.
+
+## Ethnicity and more face and body shapes (sneed 2026-11-26)
+
+"Add all the ethnicities and all the diversity of body faces types etc so we have heaps ... a picked ethnicity? and or
+slide". One system for the game, the colony creator and the Debug creator (`SmokeTestCreator.cpp`, `CreatorPeople`):
+
+- **Ethnic base shapes.** MakeHuman's own African, Asian and European macro sliders, as the morphs `EthAfrican` and
+  `EthAsian` on both creator bases (`creator.json`; European is what is left). They reshape the whole head and body the
+  way MakeHuman's population data does. In the colony creator they are the "African features" and "East Asian features"
+  sliders (look values `ethAfrican`, `ethAsian`, 0 .. 1).
+- **24 more shape sliders** (25 face, 10 build in all with the first 12): face length, forehead, brow ridge, eye tilt,
+  eyelids (hooded, the epicanthic fold), deep-set eyes, nose tip, nose projection, nostrils, cheeks, jaw jut, ears and
+  ears sticking out; neck, shoulders, chest, waist, hips, belly, bottom, thighs, calves and arms. Each is a
+  `Shape<Part>Lo/Hi` pair from MakeHuman's own modelling targets; none moves a joint (the skeleton is fitted to the base).
+  The clothes are fitted to each body morph (`mh_garments.py` builds them all) and the hair to each head one.
+- **Ethnicity presets** (`CreatorEthnicities`): Northern, Western, Southern and Eastern European, Middle Eastern and North
+  African, South Asian, Central Asian, East Asian, Southeast Asian, Pacific Islander, Indigenous American, West, East and
+  Southern African, Melanesian and Aboriginal Australian, and Mixed (two of them, half each). A preset is the base-shape
+  blend, the face and build sliders' average for those people, a skin tone range on the shared skin ramp (fair to deep,
+  now reaching a deeper brown) with an undertone (pink, olive, golden, warm, red), how common each natural hair and eye
+  colour is, how often the hair is an afro, and a height and weight lean. Picking one gives the person its base shape,
+  colouring and a face and build of their own round its average; "Another face of these people" draws again; every slider
+  then fine-tunes. Broad averages only: people vary well beyond them.
+- **Random people** (`CreatorRandomize`) are drawn from every preset, weighted towards fair skin (about half European, the
+  standing look rule), one in 33 mixed, and get eye colours too (before, everyone had the base's green eyes).
+
+## Breast jiggle by size (sneed 2026-11-26)
+
+"Larger breasts need to jiggle more proportionate to size": `UMakeHumanAnimInstance::SetBreastSize` takes the breast
+slider and the body's weight as the breasts' mass (about 0.35 to 2.6 times the default's, doubling per +0.83 on the
+slider). The same tissue with more mass on it: the spring's stiffness divides by the mass (lower, slower bounce), the
+damping by its square root (the same share of critical damping, so heavy breasts settle a little slower) and the farthest
+it sways grows with mass^0.6 (up to 11 cm). Small breasts move quick and tight, men's barely. On top of the creator's
+Breast jiggle (looseness) slider.
+
+## Skin realism (sneed 2026-11-26)
+
+The question was whether skin can be made drastically more photoreal easily. Already in: the MetaHumans' subsurface
+profile (light scattering under the skin), a 4K colour map with pores and mottling, a normal map from the colour's detail,
+the MetaHumans' tiled micro-normal for pores close up, a roughness map, wrinkle maps driven by the face and wetness.
+Added 2026-11-28: a second, finer pore layer (the same micro-normal turned 36 degrees at 2.37x, `MicroStrength2`) so the
+repeat doesn't show, and cavities from the pores' slopes that dim the specular (`CavitySpecular` 0.6) and darken the
+colour a little (`CavityColour` 0.12), as the MetaHumans' cavity map does. Scanned skin (MetaHuman's scanned body
+textures in `MetaHumanCharacter/Content/Optional/BodyTextures` projected onto MakeHuman's layout) is its own task.
+The limit is the source: MakeHuman's skins are painted 2K textures, not scans, so pores, fine veins, freckles and real
+colour variation are faked. Quick wins added now: subsurface scattering at full resolution and quality (no half-res or
+checkerboard: `r.SSS.*` in DefaultEngine.ini); per person a sheen that follows the skin tone (deeper skin gets a stronger,
+tighter specular, as melanin-rich skin has), its own oiliness, and older skin shows its pores more (`MicroStrength`).
+The big step would be scanned skin: project a free photoscanned head and body's colour, normal and specular maps onto
+MakeHuman's texture layout in Blender (a few sittings), with separate textures per skin tone, plus a cavity map and
+peach fuzz; MetaHuman level everywhere is beyond what MakeHuman's mesh and UVs allow. Started 2026-11-28 with the
+MetaHuman Creator's own scans: `scanned-skin.md`.
+
 ## Eyes, wrinkles, brows and lashes
 
-`M_MH_Eye` (MakeHumanArt, for the eye slots): glossy wet surface, the iris set back behind the cornea by parallax
-(`BumpOffset`), a darker limbal ring. Wrinkles: `make_wrinkle_map` (config `"wrinkles"`: groups of face-unit morphs)
+`M_MH_Eye` (MakeHumanArt, for the eye slots; MetaHuman-style since 2026-11-28): the cornea bulges more than the
+eyeball (`EyeBulge`, its normal tilted out over the iris) and each pixel's view ray is bent through it (index 1.336) down
+to a flat iris plane `EyeDepth` (0.6) iris radii below (about 3.6 mm), so the iris sits deep and shifts with the view. The iris
+pattern is MetaHuman's (`/Game/MetaHumans/Common/Face/Textures/Simplified/T_Iris_A_H_Alt`, the Kellan import), coloured
+by `IrisColour`/`IrisAmount` (the creator's eye colour as picked, no longer darkened by the texture: PC test showed
+irises near black) or the MakeHuman texture's own iris colour (x1.5), pupil
+by `PupilScale`, a dark limbal ring (`LimbusDark`). The sclera is the MakeHuman texture's with MetaHuman's veins
+(`T_Veins_D_Alt`, `VeinsAmount`), shaded towards the lids and corners (`CornerShade`, also ambient occlusion). Clear
+coat shading: a glass-smooth wet film (`CoatRoughness` 0.03) over a softer iris (0.55) and sclera (0.3). Not yet: the
+MetaHumans' separate tear-line and eye-occlusion meshes (MakeHuman has none; BACKLOG). The engine's full MetaHuman eye
+(`/MetaHumanCharacter/Lookdev_UHM/Eye`, Eye shading model) needs MetaHuman's eye mesh and UVs, so it is not used. Wrinkles: `make_wrinkle_map` (config `"wrinkles"`: groups of face-unit morphs)
 writes `wrinkles.png` (forehead, brow furrow, smile, nose in RGBA) from how each group squeezes the skin, creases
 across the group's mean squeeze direction on each side of the face; `M_MH_SkinDetail` adds them to the normal by
 custom primitive data 8 to 11, which the creator sets from the face (checked: forehead and brow creases when

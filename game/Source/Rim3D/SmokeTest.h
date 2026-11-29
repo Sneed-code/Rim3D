@@ -43,6 +43,7 @@ namespace colony { class Map; }
  * sound (V20: the cues and their files, the voice budget, walls muffling, footsteps, loops, ambience, weather, music, the mixer).
  * shuttle (the landing zone tool and overlay, a visitors' shuttle flying in, swinging its engines down, landing with flames, dust and leaning grass, door opening).
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
+ * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
  * Run it with tools/smoke.ps1.
@@ -122,17 +123,22 @@ private:
 	void BuildClothesPhases();      // SmokeTestClothes.cpp
 	void BuildLevelsPhases();       // SmokeTestLevels.cpp
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
+	void BuildJumpPhases();         // SmokeTestJump.cpp
+	void BuildParkourPhases();      // SmokeTestParkour.cpp
+	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp
 	void BuildPerfPhases();         // SmokeTestPerf.cpp
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp
+	void BuildDuelPhases();         // SmokeTestDuel.cpp (play; -DuelWatch: a check)
 	void BuildShowcasePhases();     // SmokeTestCompare.cpp (play, not a check)
 	void BuildCreatorPhases();      // SmokeTestCreator.cpp (the character creator to play with, not a check)
 	void BuildGunRangePhases();     // SmokeTestGunRange.cpp (the first-person gun range to play, docs/design/gun-range.md)
 	void BuildSoundPhases();        // SmokeTestSound.cpp
 	void BuildLookPhases();         // SmokeTestLook.cpp
 	void BuildWaterPhases();        // SmokeTestWater.cpp
+	void BuildPowerPhases();        // SmokeTestPower.cpp
 	void StartPhase(int32 Index);
 	void FinishPhase();
 	void WriteResultsAndQuit();

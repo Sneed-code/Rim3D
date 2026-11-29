@@ -1,5 +1,5 @@
 {
-  "comment": "The character creator's base bodies (tools/makehuman/mh_creator.py, docs/design/makehuman.md). Each morph is a variant build of its base with these settings changed. Adults only: there is no younger morph.",
+  "comment": "The character creator's base bodies (tools/makehuman/mh_creator.py, docs/design/makehuman.md). Each morph is a variant build of its base with these settings changed. Adults only: there is no younger morph. Shape<Part>Lo/Hi (sneed 2026-11-25, face variety): MakeHuman's own face modelling targets, one pair per face slider (SmokeTestCreator.cpp CreatorFaceShapes); every person's face is a blend of them, so they work with every expression unit, the hair fit (grow_hair.py measures any slider that moves the skull) and the gore. EthAfrican/EthAsian (sneed 2026-11-26): MakeHuman's own ethnic base shapes (European is what is left); 24 more Shape pairs (face and build); Face_CheekPuff and one-sided Face_<Unit>L/R ({\"from\", \"side\"}: mh_creator reuses the unit's build, mh_common.add_morphs keeps one side) for the facial capture (docs/design/faces-mocap.md).",
   "bases": [
     {
       "name": "CreatorFemale",
@@ -124,7 +124,7 @@
         "pigment_mask": "female",
         "pubic_grow": {
           "female": true,
-          "count": 3000,
+          "count": 4500,
           "curl": 1.0
         },
         "wrinkles": {
@@ -303,14 +303,14 @@
         "PubicStraight": {
           "pubic_grow": {
             "female": true,
-            "count": 3000,
+            "count": 4500,
             "curl": 0.12
           }
         },
         "PubicShort": {
           "pubic_grow": {
             "female": true,
-            "count": 3000,
+            "count": 4500,
             "curl": 1.0,
             "trim": 0.35
           }
@@ -341,7 +341,7 @@
         "PubicStubble": {
           "pubic_grow": {
             "female": true,
-            "count": 3000,
+            "count": 4500,
             "curl": 0.0,
             "trim": 0.07
           }
@@ -536,6 +536,461 @@
             "l-ear-lobe-decr": 0.6,
             "r-ear-lobe-decr": 0.6
           }
+        },
+        "ShapeHeadWidthLo": {
+          "targets": {
+            "head-scale-horiz-decr": 0.8
+          }
+        },
+        "ShapeHeadWidthHi": {
+          "targets": {
+            "head-scale-horiz-incr": 0.8
+          }
+        },
+        "ShapeJawLo": {
+          "targets": {
+            "chin-width-decr": 1.0,
+            "chin-bones-decr": 0.8
+          }
+        },
+        "ShapeJawHi": {
+          "targets": {
+            "chin-width-incr": 1.0,
+            "chin-bones-incr": 0.8
+          }
+        },
+        "ShapeChinLo": {
+          "targets": {
+            "chin-prominent-decr": 1.0,
+            "chin-height-decr": 0.6
+          }
+        },
+        "ShapeChinHi": {
+          "targets": {
+            "chin-prominent-incr": 1.0,
+            "chin-height-incr": 0.6
+          }
+        },
+        "ShapeCheekbonesLo": {
+          "targets": {
+            "l-cheek-bones-decr": 1.0,
+            "r-cheek-bones-decr": 1.0
+          }
+        },
+        "ShapeCheekbonesHi": {
+          "targets": {
+            "l-cheek-bones-incr": 1.0,
+            "r-cheek-bones-incr": 1.0
+          }
+        },
+        "ShapeEyeSizeLo": {
+          "targets": {
+            "l-eye-scale-decr": 0.7,
+            "r-eye-scale-decr": 0.7
+          }
+        },
+        "ShapeEyeSizeHi": {
+          "targets": {
+            "l-eye-scale-incr": 0.7,
+            "r-eye-scale-incr": 0.7
+          }
+        },
+        "ShapeEyeSpacingLo": {
+          "targets": {
+            "l-eye-trans-in": 0.8,
+            "r-eye-trans-in": 0.8
+          }
+        },
+        "ShapeEyeSpacingHi": {
+          "targets": {
+            "l-eye-trans-out": 0.8,
+            "r-eye-trans-out": 0.8
+          }
+        },
+        "ShapeBrowLo": {
+          "targets": {
+            "eyebrows-trans-down": 1.0
+          }
+        },
+        "ShapeBrowHi": {
+          "targets": {
+            "eyebrows-trans-up": 1.0
+          }
+        },
+        "ShapeNoseLengthLo": {
+          "targets": {
+            "nose-scale-vert-decr": 1.0
+          }
+        },
+        "ShapeNoseLengthHi": {
+          "targets": {
+            "nose-scale-vert-incr": 1.0
+          }
+        },
+        "ShapeNoseWidthLo": {
+          "targets": {
+            "nose-scale-horiz-decr": 1.0,
+            "nose-nostrils-width-decr": 0.8
+          }
+        },
+        "ShapeNoseWidthHi": {
+          "targets": {
+            "nose-scale-horiz-incr": 1.0,
+            "nose-nostrils-width-incr": 0.8
+          }
+        },
+        "ShapeNoseBridgeLo": {
+          "targets": {
+            "nose-curve-concave": 0.8,
+            "nose-hump-decr": 0.6
+          }
+        },
+        "ShapeNoseBridgeHi": {
+          "targets": {
+            "nose-hump-incr": 1.0
+          }
+        },
+        "ShapeMouthWidthLo": {
+          "targets": {
+            "mouth-scale-horiz-decr": 1.0
+          }
+        },
+        "ShapeMouthWidthHi": {
+          "targets": {
+            "mouth-scale-horiz-incr": 1.0
+          }
+        },
+        "ShapeLipsLo": {
+          "targets": {
+            "mouth-upperlip-volume-decr": 1.0,
+            "mouth-lowerlip-volume-decr": 1.0
+          }
+        },
+        "ShapeLipsHi": {
+          "targets": {
+            "mouth-upperlip-volume-incr": 1.0,
+            "mouth-lowerlip-volume-incr": 1.0
+          }
+        },
+        "EthAfrican": {
+          "macro": {
+            "race": {
+              "caucasian": 0.0,
+              "african": 1.0,
+              "asian": 0.0
+            }
+          }
+        },
+        "EthAsian": {
+          "macro": {
+            "race": {
+              "caucasian": 0.0,
+              "african": 0.0,
+              "asian": 1.0
+            }
+          }
+        },
+        "ShapeHeadHeightLo": {
+          "targets": {
+            "head-scale-vert-decr": 0.7
+          }
+        },
+        "ShapeHeadHeightHi": {
+          "targets": {
+            "head-scale-vert-incr": 0.7
+          }
+        },
+        "ShapeForeheadLo": {
+          "targets": {
+            "forehead-scale-vert-decr": 0.9
+          }
+        },
+        "ShapeForeheadHi": {
+          "targets": {
+            "forehead-scale-vert-incr": 0.9
+          }
+        },
+        "ShapeBrowRidgeLo": {
+          "targets": {
+            "forehead-nubian-decr": 1.0
+          }
+        },
+        "ShapeBrowRidgeHi": {
+          "targets": {
+            "forehead-nubian-incr": 1.0,
+            "forehead-trans-forward": 0.3
+          }
+        },
+        "ShapeEyeTiltLo": {
+          "targets": {
+            "l-eye-corner2-down": 0.8,
+            "r-eye-corner2-down": 0.8,
+            "l-eye-corner1-up": 0.4,
+            "r-eye-corner1-up": 0.4
+          }
+        },
+        "ShapeEyeTiltHi": {
+          "targets": {
+            "l-eye-corner2-up": 0.8,
+            "r-eye-corner2-up": 0.8,
+            "l-eye-corner1-down": 0.4,
+            "r-eye-corner1-down": 0.4
+          }
+        },
+        "ShapeEyelidLo": {
+          "targets": {
+            "l-eye-epicanthus-out": 0.6,
+            "r-eye-epicanthus-out": 0.6,
+            "l-eye-eyefold-up": 0.6,
+            "r-eye-eyefold-up": 0.6
+          }
+        },
+        "ShapeEyelidHi": {
+          "targets": {
+            "l-eye-epicanthus-in": 0.8,
+            "r-eye-epicanthus-in": 0.8,
+            "l-eye-eyefold-down": 0.6,
+            "r-eye-eyefold-down": 0.6
+          }
+        },
+        "ShapeEyeDepthLo": {
+          "targets": {
+            "l-eye-push1-out": 0.8,
+            "r-eye-push1-out": 0.8
+          }
+        },
+        "ShapeEyeDepthHi": {
+          "targets": {
+            "l-eye-push1-in": 0.8,
+            "r-eye-push1-in": 0.8
+          }
+        },
+        "ShapeNoseTipLo": {
+          "targets": {
+            "nose-point-down": 1.0
+          }
+        },
+        "ShapeNoseTipHi": {
+          "targets": {
+            "nose-point-up": 1.0
+          }
+        },
+        "ShapeNoseDepthLo": {
+          "targets": {
+            "nose-scale-depth-decr": 0.9,
+            "nose-trans-backward": 0.3
+          }
+        },
+        "ShapeNoseDepthHi": {
+          "targets": {
+            "nose-scale-depth-incr": 0.9,
+            "nose-trans-forward": 0.3
+          }
+        },
+        "ShapeNostrilsLo": {
+          "targets": {
+            "nose-flaring-decr": 1.0
+          }
+        },
+        "ShapeNostrilsHi": {
+          "targets": {
+            "nose-flaring-incr": 1.0
+          }
+        },
+        "ShapeCheeksLo": {
+          "targets": {
+            "l-cheek-volume-decr": 1.0,
+            "r-cheek-volume-decr": 1.0
+          }
+        },
+        "ShapeCheeksHi": {
+          "targets": {
+            "l-cheek-volume-incr": 1.0,
+            "r-cheek-volume-incr": 1.0
+          }
+        },
+        "ShapeJawJutLo": {
+          "targets": {
+            "chin-prognathism-decr": 0.8
+          }
+        },
+        "ShapeJawJutHi": {
+          "targets": {
+            "chin-prognathism-incr": 0.8
+          }
+        },
+        "ShapeEarsLo": {
+          "targets": {
+            "l-ear-scale-decr": 0.8,
+            "r-ear-scale-decr": 0.8
+          }
+        },
+        "ShapeEarsHi": {
+          "targets": {
+            "l-ear-scale-incr": 0.8,
+            "r-ear-scale-incr": 0.8
+          }
+        },
+        "ShapeEarsOutLo": {
+          "targets": {
+            "l-ear-wing-decr": 1.0,
+            "r-ear-wing-decr": 1.0
+          }
+        },
+        "ShapeEarsOutHi": {
+          "targets": {
+            "l-ear-wing-incr": 1.0,
+            "r-ear-wing-incr": 1.0
+          }
+        },
+        "ShapeNeckLo": {
+          "targets": {
+            "neck-scale-horiz-decr": 0.7,
+            "neck-scale-depth-decr": 0.5
+          }
+        },
+        "ShapeNeckHi": {
+          "targets": {
+            "neck-scale-horiz-incr": 0.7,
+            "neck-scale-depth-incr": 0.5
+          }
+        },
+        "ShapeShouldersLo": {
+          "targets": {
+            "torso-vshape-decr": 0.8
+          }
+        },
+        "ShapeShouldersHi": {
+          "targets": {
+            "torso-vshape-incr": 0.8
+          }
+        },
+        "ShapeChestLo": {
+          "targets": {
+            "torso-scale-depth-decr": 0.5
+          }
+        },
+        "ShapeChestHi": {
+          "targets": {
+            "torso-scale-depth-incr": 0.5
+          }
+        },
+        "ShapeWaistLo": {
+          "targets": {
+            "measure-waist-circ-decr": 0.8
+          }
+        },
+        "ShapeWaistHi": {
+          "targets": {
+            "measure-waist-circ-incr": 0.8
+          }
+        },
+        "ShapeHipsLo": {
+          "targets": {
+            "hip-scale-horiz-decr": 0.6
+          }
+        },
+        "ShapeHipsHi": {
+          "targets": {
+            "hip-scale-horiz-incr": 0.6
+          }
+        },
+        "ShapeBellyLo": {
+          "targets": {
+            "stomach-pregnant-decr": 0.6
+          }
+        },
+        "ShapeBellyHi": {
+          "targets": {
+            "stomach-pregnant-incr": 0.35
+          }
+        },
+        "ShapeButtLo": {
+          "targets": {
+            "buttocks-volume-decr": 1.0
+          }
+        },
+        "ShapeButtHi": {
+          "targets": {
+            "buttocks-volume-incr": 1.0
+          }
+        },
+        "ShapeThighsLo": {
+          "targets": {
+            "measure-thigh-circ-decr": 0.8
+          }
+        },
+        "ShapeThighsHi": {
+          "targets": {
+            "measure-thigh-circ-incr": 0.8
+          }
+        },
+        "ShapeCalvesLo": {
+          "targets": {
+            "measure-calf-circ-decr": 0.8
+          }
+        },
+        "ShapeCalvesHi": {
+          "targets": {
+            "measure-calf-circ-incr": 0.8
+          }
+        },
+        "ShapeArmsLo": {
+          "targets": {
+            "measure-upperarm-circ-decr": 0.8
+          }
+        },
+        "ShapeArmsHi": {
+          "targets": {
+            "measure-upperarm-circ-incr": 0.8
+          }
+        },
+        "Face_CheekPuff": {
+          "targets": {
+            "l-cheek-volume-incr": 1.6,
+            "r-cheek-volume-incr": 1.6,
+            "mouth-scale-depth-incr": 0.3
+          }
+        },
+        "Face_MouthCornerPullerL": {
+          "from": "Face_MouthCornerPuller",
+          "side": "l"
+        },
+        "Face_MouthCornerPullerR": {
+          "from": "Face_MouthCornerPuller",
+          "side": "r"
+        },
+        "Face_MouthDepressionL": {
+          "from": "Face_MouthDepression",
+          "side": "l"
+        },
+        "Face_MouthDepressionR": {
+          "from": "Face_MouthDepression",
+          "side": "r"
+        },
+        "Face_MouthRetractionL": {
+          "from": "Face_MouthRetraction",
+          "side": "l"
+        },
+        "Face_MouthRetractionR": {
+          "from": "Face_MouthRetraction",
+          "side": "r"
+        },
+        "Face_MouthUpwardRetractionL": {
+          "from": "Face_MouthUpwardRetraction",
+          "side": "l"
+        },
+        "Face_MouthUpwardRetractionR": {
+          "from": "Face_MouthUpwardRetraction",
+          "side": "r"
+        },
+        "Face_MouthDepressionRetractionL": {
+          "from": "Face_MouthDepressionRetraction",
+          "side": "l"
+        },
+        "Face_MouthDepressionRetractionR": {
+          "from": "Face_MouthDepressionRetraction",
+          "side": "r"
         }
       }
     },
@@ -654,7 +1109,7 @@
         "pubic_above_crotch": 0.05,
         "pubic_grow": {
           "female": false,
-          "count": 3000,
+          "count": 4500,
           "curl": 1.0
         },
         "wrinkles": {
@@ -836,14 +1291,14 @@
         "PubicStraight": {
           "pubic_grow": {
             "female": false,
-            "count": 3000,
+            "count": 4500,
             "curl": 0.12
           }
         },
         "PubicShort": {
           "pubic_grow": {
             "female": false,
-            "count": 3000,
+            "count": 4500,
             "curl": 1.0,
             "trim": 0.35
           }
@@ -874,7 +1329,7 @@
         "PubicStubble": {
           "pubic_grow": {
             "female": false,
-            "count": 3000,
+            "count": 4500,
             "curl": 0.0,
             "trim": 0.07
           }
@@ -1069,6 +1524,461 @@
             "l-ear-lobe-decr": 0.6,
             "r-ear-lobe-decr": 0.6
           }
+        },
+        "ShapeHeadWidthLo": {
+          "targets": {
+            "head-scale-horiz-decr": 0.8
+          }
+        },
+        "ShapeHeadWidthHi": {
+          "targets": {
+            "head-scale-horiz-incr": 0.8
+          }
+        },
+        "ShapeJawLo": {
+          "targets": {
+            "chin-width-decr": 1.0,
+            "chin-bones-decr": 0.8
+          }
+        },
+        "ShapeJawHi": {
+          "targets": {
+            "chin-width-incr": 1.0,
+            "chin-bones-incr": 0.8
+          }
+        },
+        "ShapeChinLo": {
+          "targets": {
+            "chin-prominent-decr": 1.0,
+            "chin-height-decr": 0.6
+          }
+        },
+        "ShapeChinHi": {
+          "targets": {
+            "chin-prominent-incr": 1.0,
+            "chin-height-incr": 0.6
+          }
+        },
+        "ShapeCheekbonesLo": {
+          "targets": {
+            "l-cheek-bones-decr": 1.0,
+            "r-cheek-bones-decr": 1.0
+          }
+        },
+        "ShapeCheekbonesHi": {
+          "targets": {
+            "l-cheek-bones-incr": 1.0,
+            "r-cheek-bones-incr": 1.0
+          }
+        },
+        "ShapeEyeSizeLo": {
+          "targets": {
+            "l-eye-scale-decr": 0.7,
+            "r-eye-scale-decr": 0.7
+          }
+        },
+        "ShapeEyeSizeHi": {
+          "targets": {
+            "l-eye-scale-incr": 0.7,
+            "r-eye-scale-incr": 0.7
+          }
+        },
+        "ShapeEyeSpacingLo": {
+          "targets": {
+            "l-eye-trans-in": 0.8,
+            "r-eye-trans-in": 0.8
+          }
+        },
+        "ShapeEyeSpacingHi": {
+          "targets": {
+            "l-eye-trans-out": 0.8,
+            "r-eye-trans-out": 0.8
+          }
+        },
+        "ShapeBrowLo": {
+          "targets": {
+            "eyebrows-trans-down": 1.0
+          }
+        },
+        "ShapeBrowHi": {
+          "targets": {
+            "eyebrows-trans-up": 1.0
+          }
+        },
+        "ShapeNoseLengthLo": {
+          "targets": {
+            "nose-scale-vert-decr": 1.0
+          }
+        },
+        "ShapeNoseLengthHi": {
+          "targets": {
+            "nose-scale-vert-incr": 1.0
+          }
+        },
+        "ShapeNoseWidthLo": {
+          "targets": {
+            "nose-scale-horiz-decr": 1.0,
+            "nose-nostrils-width-decr": 0.8
+          }
+        },
+        "ShapeNoseWidthHi": {
+          "targets": {
+            "nose-scale-horiz-incr": 1.0,
+            "nose-nostrils-width-incr": 0.8
+          }
+        },
+        "ShapeNoseBridgeLo": {
+          "targets": {
+            "nose-curve-concave": 0.8,
+            "nose-hump-decr": 0.6
+          }
+        },
+        "ShapeNoseBridgeHi": {
+          "targets": {
+            "nose-hump-incr": 1.0
+          }
+        },
+        "ShapeMouthWidthLo": {
+          "targets": {
+            "mouth-scale-horiz-decr": 1.0
+          }
+        },
+        "ShapeMouthWidthHi": {
+          "targets": {
+            "mouth-scale-horiz-incr": 1.0
+          }
+        },
+        "ShapeLipsLo": {
+          "targets": {
+            "mouth-upperlip-volume-decr": 1.0,
+            "mouth-lowerlip-volume-decr": 1.0
+          }
+        },
+        "ShapeLipsHi": {
+          "targets": {
+            "mouth-upperlip-volume-incr": 1.0,
+            "mouth-lowerlip-volume-incr": 1.0
+          }
+        },
+        "EthAfrican": {
+          "macro": {
+            "race": {
+              "caucasian": 0.0,
+              "african": 1.0,
+              "asian": 0.0
+            }
+          }
+        },
+        "EthAsian": {
+          "macro": {
+            "race": {
+              "caucasian": 0.0,
+              "african": 0.0,
+              "asian": 1.0
+            }
+          }
+        },
+        "ShapeHeadHeightLo": {
+          "targets": {
+            "head-scale-vert-decr": 0.7
+          }
+        },
+        "ShapeHeadHeightHi": {
+          "targets": {
+            "head-scale-vert-incr": 0.7
+          }
+        },
+        "ShapeForeheadLo": {
+          "targets": {
+            "forehead-scale-vert-decr": 0.9
+          }
+        },
+        "ShapeForeheadHi": {
+          "targets": {
+            "forehead-scale-vert-incr": 0.9
+          }
+        },
+        "ShapeBrowRidgeLo": {
+          "targets": {
+            "forehead-nubian-decr": 1.0
+          }
+        },
+        "ShapeBrowRidgeHi": {
+          "targets": {
+            "forehead-nubian-incr": 1.0,
+            "forehead-trans-forward": 0.3
+          }
+        },
+        "ShapeEyeTiltLo": {
+          "targets": {
+            "l-eye-corner2-down": 0.8,
+            "r-eye-corner2-down": 0.8,
+            "l-eye-corner1-up": 0.4,
+            "r-eye-corner1-up": 0.4
+          }
+        },
+        "ShapeEyeTiltHi": {
+          "targets": {
+            "l-eye-corner2-up": 0.8,
+            "r-eye-corner2-up": 0.8,
+            "l-eye-corner1-down": 0.4,
+            "r-eye-corner1-down": 0.4
+          }
+        },
+        "ShapeEyelidLo": {
+          "targets": {
+            "l-eye-epicanthus-out": 0.6,
+            "r-eye-epicanthus-out": 0.6,
+            "l-eye-eyefold-up": 0.6,
+            "r-eye-eyefold-up": 0.6
+          }
+        },
+        "ShapeEyelidHi": {
+          "targets": {
+            "l-eye-epicanthus-in": 0.8,
+            "r-eye-epicanthus-in": 0.8,
+            "l-eye-eyefold-down": 0.6,
+            "r-eye-eyefold-down": 0.6
+          }
+        },
+        "ShapeEyeDepthLo": {
+          "targets": {
+            "l-eye-push1-out": 0.8,
+            "r-eye-push1-out": 0.8
+          }
+        },
+        "ShapeEyeDepthHi": {
+          "targets": {
+            "l-eye-push1-in": 0.8,
+            "r-eye-push1-in": 0.8
+          }
+        },
+        "ShapeNoseTipLo": {
+          "targets": {
+            "nose-point-down": 1.0
+          }
+        },
+        "ShapeNoseTipHi": {
+          "targets": {
+            "nose-point-up": 1.0
+          }
+        },
+        "ShapeNoseDepthLo": {
+          "targets": {
+            "nose-scale-depth-decr": 0.9,
+            "nose-trans-backward": 0.3
+          }
+        },
+        "ShapeNoseDepthHi": {
+          "targets": {
+            "nose-scale-depth-incr": 0.9,
+            "nose-trans-forward": 0.3
+          }
+        },
+        "ShapeNostrilsLo": {
+          "targets": {
+            "nose-flaring-decr": 1.0
+          }
+        },
+        "ShapeNostrilsHi": {
+          "targets": {
+            "nose-flaring-incr": 1.0
+          }
+        },
+        "ShapeCheeksLo": {
+          "targets": {
+            "l-cheek-volume-decr": 1.0,
+            "r-cheek-volume-decr": 1.0
+          }
+        },
+        "ShapeCheeksHi": {
+          "targets": {
+            "l-cheek-volume-incr": 1.0,
+            "r-cheek-volume-incr": 1.0
+          }
+        },
+        "ShapeJawJutLo": {
+          "targets": {
+            "chin-prognathism-decr": 0.8
+          }
+        },
+        "ShapeJawJutHi": {
+          "targets": {
+            "chin-prognathism-incr": 0.8
+          }
+        },
+        "ShapeEarsLo": {
+          "targets": {
+            "l-ear-scale-decr": 0.8,
+            "r-ear-scale-decr": 0.8
+          }
+        },
+        "ShapeEarsHi": {
+          "targets": {
+            "l-ear-scale-incr": 0.8,
+            "r-ear-scale-incr": 0.8
+          }
+        },
+        "ShapeEarsOutLo": {
+          "targets": {
+            "l-ear-wing-decr": 1.0,
+            "r-ear-wing-decr": 1.0
+          }
+        },
+        "ShapeEarsOutHi": {
+          "targets": {
+            "l-ear-wing-incr": 1.0,
+            "r-ear-wing-incr": 1.0
+          }
+        },
+        "ShapeNeckLo": {
+          "targets": {
+            "neck-scale-horiz-decr": 0.7,
+            "neck-scale-depth-decr": 0.5
+          }
+        },
+        "ShapeNeckHi": {
+          "targets": {
+            "neck-scale-horiz-incr": 0.7,
+            "neck-scale-depth-incr": 0.5
+          }
+        },
+        "ShapeShouldersLo": {
+          "targets": {
+            "torso-vshape-decr": 0.8
+          }
+        },
+        "ShapeShouldersHi": {
+          "targets": {
+            "torso-vshape-incr": 0.8
+          }
+        },
+        "ShapeChestLo": {
+          "targets": {
+            "torso-scale-depth-decr": 0.5
+          }
+        },
+        "ShapeChestHi": {
+          "targets": {
+            "torso-scale-depth-incr": 0.5
+          }
+        },
+        "ShapeWaistLo": {
+          "targets": {
+            "measure-waist-circ-decr": 0.8
+          }
+        },
+        "ShapeWaistHi": {
+          "targets": {
+            "measure-waist-circ-incr": 0.8
+          }
+        },
+        "ShapeHipsLo": {
+          "targets": {
+            "hip-scale-horiz-decr": 0.6
+          }
+        },
+        "ShapeHipsHi": {
+          "targets": {
+            "hip-scale-horiz-incr": 0.6
+          }
+        },
+        "ShapeBellyLo": {
+          "targets": {
+            "stomach-pregnant-decr": 0.6
+          }
+        },
+        "ShapeBellyHi": {
+          "targets": {
+            "stomach-pregnant-incr": 0.35
+          }
+        },
+        "ShapeButtLo": {
+          "targets": {
+            "buttocks-volume-decr": 1.0
+          }
+        },
+        "ShapeButtHi": {
+          "targets": {
+            "buttocks-volume-incr": 1.0
+          }
+        },
+        "ShapeThighsLo": {
+          "targets": {
+            "measure-thigh-circ-decr": 0.8
+          }
+        },
+        "ShapeThighsHi": {
+          "targets": {
+            "measure-thigh-circ-incr": 0.8
+          }
+        },
+        "ShapeCalvesLo": {
+          "targets": {
+            "measure-calf-circ-decr": 0.8
+          }
+        },
+        "ShapeCalvesHi": {
+          "targets": {
+            "measure-calf-circ-incr": 0.8
+          }
+        },
+        "ShapeArmsLo": {
+          "targets": {
+            "measure-upperarm-circ-decr": 0.8
+          }
+        },
+        "ShapeArmsHi": {
+          "targets": {
+            "measure-upperarm-circ-incr": 0.8
+          }
+        },
+        "Face_CheekPuff": {
+          "targets": {
+            "l-cheek-volume-incr": 1.6,
+            "r-cheek-volume-incr": 1.6,
+            "mouth-scale-depth-incr": 0.3
+          }
+        },
+        "Face_MouthCornerPullerL": {
+          "from": "Face_MouthCornerPuller",
+          "side": "l"
+        },
+        "Face_MouthCornerPullerR": {
+          "from": "Face_MouthCornerPuller",
+          "side": "r"
+        },
+        "Face_MouthDepressionL": {
+          "from": "Face_MouthDepression",
+          "side": "l"
+        },
+        "Face_MouthDepressionR": {
+          "from": "Face_MouthDepression",
+          "side": "r"
+        },
+        "Face_MouthRetractionL": {
+          "from": "Face_MouthRetraction",
+          "side": "l"
+        },
+        "Face_MouthRetractionR": {
+          "from": "Face_MouthRetraction",
+          "side": "r"
+        },
+        "Face_MouthUpwardRetractionL": {
+          "from": "Face_MouthUpwardRetraction",
+          "side": "l"
+        },
+        "Face_MouthUpwardRetractionR": {
+          "from": "Face_MouthUpwardRetraction",
+          "side": "r"
+        },
+        "Face_MouthDepressionRetractionL": {
+          "from": "Face_MouthDepressionRetraction",
+          "side": "l"
+        },
+        "Face_MouthDepressionRetractionR": {
+          "from": "Face_MouthDepressionRetraction",
+          "side": "r"
         }
       }
     }

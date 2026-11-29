@@ -1,6 +1,498 @@
 # Status
 
-Updated 2026-11-22.
+Updated 2026-11-29.
+
+More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
+"More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall
+face at a glance), **running up a wall** in one go, **slides** (C at a sprint; they stop at whatever is in the way, never
+through it), **skids** on a hard turn from a sprint, **hanging from edges** (walk off a high edge: braced or free hang,
+shimmy, pull up, climb down, let go), ladder and stairs clips. **Take cover** with Left Ctrl at any wall, sandbags or
+cover in reach: slide along it, right mouse leans out round the side to aim, leave by holding away 2 s, rolling or Ctrl
+again; every fighter beside cover toward its target is drawn in it. Walk slowly moved to Left Alt. **Everyday motions**
+for every pawn from what the sim says it is doing: sowing, pulling plants, picking fruit, milking, dancing at parties
+(women also the catwalk), talk gestures (beckoning, laughing, flirting, arguing, kissing), coughing in a sick bed, a
+seizure when stunned, yawns and bug swatting. 72 Mixamo clips through the new art step `mixamo-motions`.
+
+Scanned skin (sneed, 2026-11-28; art steps and editor tools, `docs/design/scanned-skin.md`): the MetaHuman Creator's
+free scanned skin baked onto the MakeHuman creator bases' own texture layout, so skin colour, pigment, wrinkles, blood
+and clothes keep working. New `ScanSkin` commandlet (`scan-skin-export`) writes the MetaHuman body and face and the
+textures; `tools/makehuman/scan_skin.py` (`scan-skin-bake`, Blender; installs OpenCV and the LBF landmark model the
+first time) lines them up by skeleton and 68 face landmarks, settles them onto the skin and bakes colour, normal,
+roughness and cavity (`skin_scan*.png`); MakeHumanArt uses them for the 4K skin. The body keeps MakeHuman's own colours
+(nipples, lips, nails where they were) with the scan's pores, freckles and blotches; the face's colour is the scan's
+(synth Ada for women, synth Bruce for men: darker stubbled presets turn green when lightened), toned to the body and
+faded into it down the neck; the groin is evened to the body's tone (MakeHuman paints it 25% paler). PC test in a test
+clone: both bodies baked at 4096 px (about 3 min each), landmarks 0.4 cm after fitting, MakeHumanArt clean, close-ups
+on branch `claude/shots-scanskin`.
+
+Parkour (sneed, 2026-11-28; sim, data, art step and Unreal; `docs/design/parkour.md`): **running at something low
+(tables, benches, sandbags, barricades) vaults it in stride**, AI walkers too; **running at a face as high as you or
+higher climbs it** (walls, doors, rock faces, roof edges, cliffs) up to **two storeys (6.6 m)**, never trees, never out
+from under a roof; the player **stands and walks on wall tops, roofs and rock tops**, steps up onto higher ones and
+**drops off edges**; falls of 1.5 to 7 m end in a **forward roll that keeps the run going**, higher ones in a hard
+landing, **never any fall damage**. **Stamina**: climbing drains it fast (a full bar is about two storeys), out of it the
+climber lets go and falls; a vault costs a little, a jump 10 (`JumpCommand`, no jump on an empty bar). The sim decides
+every move and its timing (`ParkourSystem`, saved); Unreal plays the Game Animation Sample's vault, hurdle, mantle and
+climb clips held at the sim's moment, their root warped onto the real edge and ending exactly where the sim's move
+ends (no pops), with Mixamo's hand-over-hand climb between the catch and the pull over on tall faces (new art step
+`mixamo-climb`). New smoke test `parkour`.
+
+MetaHuman-style eyes and finer skin (sneed, 2026-11-28; Unreal editor only, `docs/design/makehuman.md` "Eyes" and
+"Skin realism"): the eye material bends each view ray through a **bulging cornea** down to a deep **iris plane**, so the
+iris sits inside the eye and shifts with the view, uses **MetaHuman's iris pattern and sclera veins**, a dark limbal
+ring, shading towards the lids and corners and a **clear-coat wet film**; the creator's eye colour, strength and the
+Drow's red work as before. Skin gets a second pore layer (hides the tiling) and **pore cavities** that dim the shine and
+darken the colour slightly. Applies with the makehuman-bodies art step on the next update. PC test (test clone): builds with MSVC, all art steps and shaders clean; creator eye colours were about twice too dark (old formula darkened them by the texture), now used as picked; iris depth 0.6, veins stronger.
+Scanned skin projection is its own thread; tear-line and eye-shadow meshes are in BACKLOG.
+
+Running lunges and the jump's landing (sneed, 2026-11-28; sim, data and Unreal; `docs/design/souls-combat.md` "Running
+lunges", "The jump's landing"): **chasers run into you** instead of stopping to swing: every weapon kind and the bare fists
+have a **running lunge** (one hand and clubs a running slash, two hand a forward greatsword slash, the spear a straight
+impale lunge, fists a lunging jab; a dual-wield slot waits for weapons), **6 poise** each. A lunge keeps the pace it ran
+at and tracks where you will be, slowing only into the blow; the AI lunges at a target getting away, runs the last
+metres instead of walking, and after a lunge that misses a target still running it runs straight on. The player lunges
+by attacking while sprinting, with any weapon. **Jump landing**: lift-off and touch-down timed from the jump clips' own
+feet, the landing clip's feet down the moment the body is, no foot locks mid-blend; new smoke `jump`.
+Scalp, hair colours and lashes (sneed, 2026-11-28; art steps and Unreal; `docs/design/hair-physics.md` "The scalp
+follows the hair"): **no scalp through the hair on any head shape.** Some sliders (the brow ridge most, with the ethnic
+base shapes) bulged the back of the crown in a way the hair's per-axis fit can't follow: a Melanesian preset showed skin
+10 mm out at the crown while the hair floated 9 mm off elsewhere. New `tools/makehuman/scalp_follow.py` (run by
+`mh_creator.py`) makes every morph change the hair-covered scalp exactly as the game moves the hair (scale per axis and
+move), blended back to the morph's own change below the hairline and off the ears; measured in the cloud on both bases,
+13 slider mixes: skin out at most 1.1 mm (the hair lies 1.2 mm off), hair float about 1 mm. **Long hair through the
+shoulders:** the body sliders moved the skin 1.5 to 7 cm past the hair's collision shapes (broad shoulders, heavy,
+masculine, ethnic shapes); `grow_hair.py` now writes `collision_morphs` and the game moves and grows each shape with the
+person's sliders (cloud: 95% of that skin back inside the barrier). **Blond hair** no longer renders platinum white
+(new melanin curve, `StrandHairMelanin`). **Eyelashes** are tinted: near black with a hint of the hair colour, the hair's
+own colour only on the Drow (they were never tinted: pale for everyone). **Backing out of a new colony** before landing
+returns to the real title screen (was the title menu over that colony's bare map). Needs the `creator-bodies`, `hair-grow`
+and following art steps (update-and-play runs them).
+
+Sword and shield, third round (sneed, 2026-11-28; sim, data, sounds and Unreal; `docs/design/souls-combat.md` "Combos,
+feet, jumps and gore"): **fast combos** (press during a swing and the next blow follows right after it, three in a row),
+**the player's sword attacks stay put** with the feet free (walk while swinging; running, jump and critical attacks still
+lunge), **jumping heavy** a fast grounded chop with no air time, **jump attack** a lunging slash and the jump carries on
+until the attack's clip starts (no drop), **no flinch flicker** over whole-body clips. **Downward blows** (impale, hack,
+ground stab, anything at a body on the ground) no longer punt it: it is pinned, with heavy blood spray. **Blows land on the
+body you see**: corpses stay over their sim spot like the downed, hit effects go to the ragdoll's chest or head, and the
+blade turns through the chest of a body on the ground. **Sounds**: sneed's six blade-in-flesh sounds play at random for
+knives, gladius and reaper blades (`game/Content/Rim3D/Sounds/cues/Hit_Blade_Flesh`, swap files freely); the colony alarm
+siren (the "school drill ring" in the duel) is gone; no music at all (our tracks, stingers and the Unreal sample level's
+Starter Content music bed). **Mouse wheel click rolls, T locks on.**
+
+Sword and shield made tactical (sneed, 2026-11-28; sim, data, sounds and Unreal; `docs/design/souls-combat.md`,
+`lock-on.md`): **poise** 10 for a person, a light blow takes 2 and a heavy 6; at 0 the fighter is broken for 2 s, then
+can't be broken again for 10 s. **Any press at a broken foe is the impale** (fast, the victim held while it lands, then
+staggering, not knocked down). **Swings 25% slower**, real recovery, and a press during the wind-up of the current blow
+is too early: it is dropped and that blow doesn't chain, so spamming no longer works. **A blow on a guard adds 0.15 s**
+before that attacker's next attack (both sides). **Shield barrier**: a fighter facing a raised shield keeps 0.8 m off
+and is eased back. **Shield blocks knock** (new `Block_Shield` cue; the ringing was the 1.2 s sword clash). **Lock-on**
+breaks only on distance or lost sight (Elden Ring), locked melee ignores the sprint toggle (hold sprint to run), and
+Auto focus also locks on to a melee enemy within 5 m who locks on to you while you hold a melee weapon. Duel rematch
+waits 10 s. Practice-duel AI never impales the player.
+
+Sword and shield, PC round (sneed, 2026-11-28; sim, data, art steps and Unreal; `docs/design/souls-combat.md` "PC
+round"): checked with the new close looks (smoke `duel -DuelLooks`). **Guard** poses are back (a drafted swordsman
+crouched in cover like a rifleman between blows, which hid the stance and the held sword): with a shield the sword is
+raised at the right side behind its edge, alone it is held across the body, and in the stance it sits beside the shield
+instead of through it (HoldStyles `shieldReady`, `shieldBlock`). **Get-ups** start lying exactly as each fall ends (the
+Game Animation Sample's up-from-the-back and up-from-the-front, turned per side, cut to 3 s; no slide at the end).
+**Jump attacks** no longer pop 70 cm up when the attack's clip takes over the jump. **The impale** goes straight in (its
+lunge stepped sideways and missed), the victim turns to the blade, stands on it doubled over for 0.4 s with the blade held
+in its chest, then staggers back. **Real shield**: the steel medium shield is a CC0 round shield from OpenGameArt (new
+`shield-download` and `shield-real` art steps). Smoke `finishers`: the downed impale passes (point 15 cm from the chest's
+centre); `tab_run` still fails as before (not this change).
+
+Sword and shield refined (sneed, 2026-11-28; sim, data and Unreal; `docs/design/souls-combat.md`): **quick follow-ups**
+(the next blow of a combo starts 0.15 into the recovery, lights a little faster) and **an opening** after a chain ends:
+a third of a second where the attacker can't attack, roll or guard (a press is kept for after; the AI sees it as open).
+**Smoother heavies and leaps**: the clips were checked frame by frame; the old second heavy began mid-air in a leap and
+the leap attack drifted a metre sideways, so the heavy chain is now a grounded overhead then the big slash, the running
+heavy and the AI's leap are the whole sword-and-shield leap from standing (straight ahead), the jumping heavy the
+mid-air slam, and the carry-in to the target is at most 0.5 m, spread over the wind-up. **Downed enemies**: a hack
+that injures, or, when the blow will kill, a slightly slower **impale** with the blade driven point first into the
+chest's centre (always the torso, always kills). Two clips measured in Blender from the FBX (`Motion_SS_HeavyDown`,
+`Motion_SS_Leap`, animations already in the game). Smoke `finishers` has an impale phase (PC round 1: the stab clip stood too far off and missed the chest by
+25 cm, so the impale now uses the overhead downward chop from closer in; Tab-run slowing to 3 m/s in that smoke is in
+code this change doesn't touch).
+
+Models batch 11 (sneed, 2026-11-28; data only, `assets/codex_art.json`, `assets/guns.json`): 24 more non-living models, all first try. **Neon** (high): a proper sliding **door** leaf (replaces the downloaded roller shutter; the game still draws the frame), **stairs** (twelve 25 cm steps on the sim's exact treads, handrail on one side), a leaning **ladder** and the mechanoids' **heavy charge blaster**. **Codex** (GPT 6.2 Sol; high for food and soft things, medium for stone): a chunk and a block stack for each of the five stones, simple and fine meals, wood, berries, milk, one meat look for every meat, leather, wool, small and large egg clutches. Briefs in `tools/codex_assets/` and `tools/neon_assets/`; the import runs in the codex-models/codex-art/gun-art art steps on the next update.
+
+No AI-made animals (sneed, 2026-11-27, standing rule: never make living things with Neon or Codex; data, art steps and
+Unreal): the 21 Neon creatures from batches 7 to 9 and the two chitinids are gone (art table entries, `codex_art.json`
+prep, briefs), back on their free models: monkey on the chimpanzee, cougar and boar and boomalope on the lioness and
+donkey, hare and squirrel and boomrat on the fox, yak on the buffalo, gazelle on the doe, sheep on the bighorn, duck on
+the goose, chicken, ostrich and cassowary on the guineafowl, iguana on the raptor, spelopede and megaspider on the rhino
+beetle. The **panther** is now Animated3D's free **Leopard Hybrid_A2** from Fab (a black big cat; walk, run, two idles,
+two attacks; `"recentre"` in the art table moves its body back over the actor, it stands 28 m off its file origin) and
+the **cobra** DaVe inc.'s free Fab cobra, its path-driven slither baked in place by the new `cobra-bake` art step.
+The **thrumbo is out of the game** (def, meat, leather, sounds; a T-rex replaces it); the tortoise has no free model
+yet and doesn't spawn. The duel lag the same day was not the game: another session's sound-effects job filled the
+16 GB graphics card (the game ran at 2 frames a second even on the title screen).
+
+Sword and shield follow-up (sneed, 2026-11-27; sim, data and Unreal; `docs/design/souls-combat.md`): **heavy attack**
+is holding left click (0.22 s, `Melee.HeavyHoldSeconds`; kept held it charges), Shift + click is gone, and the heavy has
+its own clips (the sword and shield slash 4, then the overhead blow). **Critical attacks** as Elden Ring has them: a click at
+a foe reeling from a poise or guard break is a riposte (the sword lunge through the chest, 3.2x), one from behind a
+backstab (2.6x); both catch the victim, can't be blocked, always land and throw it to the ground; any press at a foe
+knocked down is a stab on the ground (1.8x); downed bodies keep the old finishers. **Auto lock-on** to an enemy who swings
+at you while you face them and are locked on to nobody (Settings > Controls toggle). **Shield** always rides the forearm
+(it floated in front of the head whenever the guard was up without the block clip). **Duel** fighters are women drawn as
+random creator people (MakeHuman, not mannequins) in daylight; **Esc** brings up the menu while walking, Esc again or Back
+to the game puts it away. **Jolts**: the player's local body no longer walks on during a sword clip and snaps back, it
+follows the sim between steps, and whole-body clips blend in over 0.15 s. **HUD**: each bottom tab is as wide as its own
+icon and label. **Mugshots**: retaken once each colonist stands still with the body built (first ones were taken
+mid-stride or before the body and hair had settled).
+
+Models batch 10 (sneed, 2026-11-27; data only, `assets/codex_art.json`): 32 more non-living models. **Codex** (GPT 6.2 Sol, high for detailed, medium for simple): Sleeper shard, prosthetic arm and leg, wooden hand and foot, bionic eye and ear, the five weapon parts, flake, yayo, wake-up, luciferium, hops, composite, copper, potatoes, strawberries, devilstrand, synthread, hyperweave, plant fibre. **Neon** (high): stool, all three tables, plant pot and crafting spot replace the placeholder shapes, and a new **dining chair** (wiki numbers, complex furniture research). Briefs in `tools/codex_assets/` and `tools/neon_assets/`; the import runs in the codex-models/codex-art art steps on the next update.
+
+Elden Ring style melee, sword and shield first (sneed, 2026-11-27; sim, data and Unreal; `docs/design/souls-combat.md`):
+**stamina** for every pawn (light 10, heavy 20, half on a blocked hit, roll 30, refills over 2 s, not while the guard is
+up; out of stamina breaks the guard), shown green under a red health bar top left. **Attacks**: one press one attack,
+Shift + click heavy, hold to charge, running and jump attacks, roll attacks, guard counters, 3-hit combos with an input
+buffer; whole-body clips timed to land on the enemy's middle (the attacker turns with it and is carried in), no free
+walking mid-attack. **Poise**: staggers when it breaks, knockdowns from charged and jump heavies or a second break, no
+chained knockdowns, hyperarmour on heavies, big bodies never fall. **AI** fights the same way (guards, heavies against
+a guard, charges, combos by skill, leaps in). `SoulsRules.enabled false` puts melee back as it was; weapons without a
+moveset (everything but the gladius and plasma sword for now) keep the old swing. Debug > Sword and shield duel (play)
+and (watch). Four new clips measured by `-run=MotionClips` and committed. Next: the spear's flicking, more movesets.
+Decapitation, corpse jiggle, shotgun, hit reacts and getting up (sneed, 2026-11-27; sim, data, sounds and Unreal):
+**severed parts keep their look**: the copy of a cut-off head or limb never took the body's shape morphs, so MakeHuman's
+NoHorns/NoTusks/NoTail went and a human head grew horns and teeth; the copy now takes every morph weight
+(`SeveredCopyMorphs`, logs "takes N shape morphs"). **Stumps**: the cap was a round disc sized from a table, which sat
+under the skin on the head's neck like a slab of steak; it is now built from the skin's real cut edge (32 bins of radius
+and height, measured by skinning the mesh with the cut's bone matrices, `FGoreOutline`), flush with it and curled under
+it (`Gore.SkinOutline` 0 for the old disc, `Gore.OutlineLog` logs it). **Corpses jiggle**: soft tissue stays on in the
+ragdoll and every bullet or blast on a body, living, downed or dead, kicks the breasts, belly and buttocks
+(`ASimPawnActor::KickFlesh`/`BlastFlesh`). **Pump shotgun**: a deep boom (a 50 Hz thump under the shot, bass, compressed,
+with an echo tail), about 10 dB louder in its first 0.4 s and 20 dB more below 100 Hz; the far shotgun has more bass
+(applies with the next update's sound step). **Hit reacts**: the stance's arms stay as they were under an upper-body hit
+react or stagger (the right arm no longer rises and falls), head shots always stagger at full strength, and bullets
+play short flinch clips (`Motion_Flinch*`). **Get-up**: a knocked down pawn lies until its fall's clip is over, then
+plays the 4.2 s get-up clip (`MotionRules.getUpSeconds`), still unable to act, instead of snapping up; saved in the
+explosives section (version 3). The MotionClips commandlet's `-Pose=` logs bone positions for tuning `getUpTurn`.
+
+White skin on the "You" screen fixed (sneed, 2026-11-27; Unreal only, no art step): sneed's update had applied. The
+screen's key lamp at the camera (60000 cd) lit dark skin so far over the exposure that the subsurface scattering lost the
+skin colour and the lit side came out white (crown, neck, shoulder in his braid picture; face, chest, arms head on).
+Lamp off or scattering off gave brown skin; radius, shadows, transmission, hair, exposure and hour didn't matter. The lamp
+is now 24000 cd (0.4x: no white on the Melanesian preset, the fair woman still well lit; 0.5x clipped on the chest).
+The newgame smoke test adds `newgame_you_dark` (You as Melanesian, `-NewGameEthnicity=`), and `NewGame.PreviewLamp`,
+`PreviewLampRadius`, `PreviewLampShadows`, `PreviewLampTransmission`, `PreviewMaxEV` tune the screen's light.
+
+14 more models, batch 9 (sneed, 2026-11-27 afternoon; data and art steps): **Codex** (medium) penoxycyline, psychoid leaves, smokeleaf leaves, cloth, a hay bale, plasteel and uranium, replacing their box shapes; **Neon** (high) rigged and animated thrumbo and boomalope (replacing the white horse and donkey stand-ins) and five new tropical animals: **panther, cobra, tortoise, cassowary** (rainforest and swamp) and **boomrat** (temperate and arid, bursts into flame on death), with RimWorld wiki numbers (`Animals.json`; meat, fertilized eggs for the three egg layers; biome commonality, lifestages and the cobra's plain bite instead of toxic buildup are ours). Smoke test `animals` shows them.
+
+14 new models (sneed, 2026-11-27; data and art steps): **Codex** (medium) steel stock, silver coins, gold ingots, a woven sack of rice, ears of corn, go-juice injectors and a neutroamine canister, replacing their box shapes; **Neon** (high) rigged and animated gazelle, ostrich, duck, hare, squirrel, sheep and yak, replacing their stand-ins (`assets/animal_art.json`; no animal def is drawn by a stand-in model now except polar bear, caribou and muskox). Briefs in `tools/codex_assets` and `tools/neon_assets`; previews on branch claude/shots-batch8-vmjf7f.
+
+Skin back in game, skull limit, pubic hair off, close-up mugshots (sneed, 2026-11-26 evening; Unreal and an art step):
+**skin**: colonists showed only clothes, hair, eyes and teeth. Everyone wears the 4K skin since 2026-11-25, but only the
+2K skin got the garment cover texture; the 4K one read the parameter's default, the engine's Black, whose alpha 1 reads as
+cover bits 24-31, so worn trousers (crotch bit 31) cut away the whole skin. `MakeHumanArt -Garments` now puts the cover on
+both skins, and the cut ignores any texture under 64 texels (art step `makehuman-garments` reruns). **Skull**: the face
+length, forehead and brow ridge sliders together stay within 1.2 of one slider's worth each way, and the two ethnic base
+shapes share one whole (`CreatorSkullLimited`); the Pacific Islander head checks normal on the PC. **Pubic hair** is off
+by default (creator, random people, saved looks without the key). **Mugshots**: a close-up straight in front of the face,
+512 px with mips, lighter backdrop. Female long, bob, ponytail and braid hair checked from behind and the side: no bare
+patches (a faint scalp glow on the bob's crown). Known: the EthAsian/EthAfrican morphs carry MakeHuman's height change
+(head 11 cm down / 7 cm up at full, bones stay), a cleanup for a later creator-bodies run.
+
+Creator bodies safe from stopped updates, 14 new models (sneed, 2026-11-26; tools and data): the colony creator drew
+Unreal's grey dummy because `update-and-play` redid the MakeHuman import for nothing and it was stopped part way (the
+import clears its folder first). `tools/update.py` now stamps each art step with its fingerprint when it **finishes**
+(raw folders filled earlier in the same update no longer make steps look changed every time), never stamps a step that
+was interrupted (Ctrl+C or a closed window: it runs again next time), and `makehuman-bodies` lists the creator bodies
+in its `makes` (`docs/setup/update.md` "Stopping an update part way"). **Models**: Codex (medium) chocolate, herbal
+medicine, jade, smokeleaf joints, psychite tea, ambrosia, peg leg, insect jelly; Neon (high) rigged and animated
+capybara, iguana, monkey, wild boar, cougar and chicken, replacing their stand-ins (`assets/animal_art.json`).
+
+Ethnicities, face and body variety, live mocap faces (sneed, 2026-11-26; data, art steps and Unreal; built and filmed in a test copy, shots on branch claude/shots-faces-dt19nn): **ethnicity**
+(`docs/design/makehuman.md` "Ethnicity and more face and body shapes"): 15 presets (Northern, Western, Southern, Eastern
+European, Middle Eastern and North African, South Asian, Central Asian, East Asian, Southeast Asian, Pacific Islander,
+Indigenous American, West, East, Southern African, Melanesian and Aboriginal Australian) plus Mixed, each MakeHuman's own
+ethnic base shapes (`EthAfrican`/`EthAsian` morphs), a face and build average, skin range and undertone, hair and eye
+colours; picked in the colony creator (with "African features" and "East Asian features" sliders) and the Debug creator;
+random people come from all of them, weighted fair, with eye colours of their own. **24 more shape sliders** (face length,
+forehead, brow ridge, eye tilt, eyelids, deep-set eyes, nose tip and projection, nostrils, cheeks, jaw jut, ears; neck,
+shoulders, chest, waist, hips, belly, bottom, thighs, calves, arms), folded under "Face in detail"/"Build in detail" with
+Random face/Random build. **Breast jiggle by size** (`SetBreastSize`: mass from the breast slider and weight; lower,
+slower, wider swing for larger). **Eyes vanishing on a gender switch** fixed: the old body's hidden sections and material
+overrides carried over slot by slot to the new body (`ApplyMakeHuman` now clears them). **Live faces**
+(`docs/design/faces-mocap.md`): real actors' facial capture (BEAT, ARKit curves, 122 clips in 8 emotions) plays on every
+face within 15 m by mood, talk, breaks, fights, pain, sleep and death, with left/right mouth halves; fight faces on top.
+**Skin**: full-quality subsurface scattering, tone-matched sheen, per-person oiliness, older skin shows pores more; the
+scanned-skin step is in BACKLOG.
+
+Hair clipping for good, 4K skins, snug HUD buttons (sneed, 2026-11-25; art steps and Unreal): **hair** (`docs/design/hair-physics.md` "One barrier, for good"):
+the collision shapes now reach just **out** of the skin (head 1 mm, back 6 mm) instead of 1.5 to 4 mm inside it, with
+26 spheres on the head (hair could sink 3.8 mm into the scalp and 6.6 mm into the back, median; now 0.9 mm and none), every
+guide strand is 2 mm thick to the collision root to tip (Unreal's default thinned to 0.1 mm at the tips: the shoulder
+blades), the guides are the innermost strand of each patch (written by `grow_hair.py`, so no drawn strand lies under its
+guide), the hair is grown clear of the shapes, head and face sliders move the hair per axis with a lift for what no scale
+follows (head width put the sides 7 mm through the hair, the brow slider the forehead 3 mm) and the head's spheres move
+with it, and the hair feels 30% of the body's starts and stops (`Pawns.StrandHairInertia`; turning in full). **4K skins**:
+the game and colony creator put the 2K skin back whenever they applied a look; everyone wears 4K now. **HUD buttons**:
+icon and label sit snug from the left edge of each button, with the bar tabs as narrow as their longest label needs.
+
+Hair game-wide, face variety, HUD bar and punches (sneed, 2026-11-25 evening; sim, data, art steps and Unreal): **hair**
+in the colony creator and in game showed the scalp although the Debug creator was fine: further than arm's length Unreal
+dropped the groom to its second LOD (a third of the strands). Now everyone within `Pawns.StrandHairFullDetail` (8 m) draws
+every strand and the undercoat always does, in one place (`UStrandHairSubsystem`) for game, colony creator and Debug
+scenes (`docs/design/hair-physics.md` "Full detail near the camera"). The braid lies a few millimetres higher (lift 6 mm).
+**Face variety** (`docs/design/makehuman.md` "Face shapes"): 12 face sliders (head width, jaw, chin, cheekbones, eye size and
+spacing, brows, nose length, width and bridge, mouth width, lips) as `Shape<Part>Lo/Hi` morphs from MakeHuman's own face
+targets on both creator bases; every random person gets a face of their own, the colony creator has the sliders and a
+Random face button, the Debug creator's Face tab too; expressions, fight faces and the hair fit work on any face.
+**HUD bar**: the ImGui "conflicting ID" error (all 11 tabs had the id "##tab", so clicks went nowhere) is fixed; every tab
+label is Build's size and the tabs are as wide as the longest needs; Inventory is called **Storage**; the keys and book
+buttons moved into the menu as **Keys** and **Tutorial**. **Punches**: the player's next punch can start in the last 8 steps
+of the last one's recovery (`MeleeRules.playerFistChainSteps`) and a click is kept for the whole swing.
+
+Models batch 6 (sneed, 2026-11-25; `docs/design/codex-models.md` "Batch 6"): **22 new models**. Gemini 4 Neon (high):
+the doomsday launcher, greatbow and EMP launcher (missing weapons), the grand and large sculptures (a jungle guardian with a
+sun-disc, a hornbill on a tree), the steam geyser (a low mineral-crusted vent whose pool bubbles) and the ship structural
+beam (blinking status lights). Codex 6.2 Sol, high: short bow, pila, small sculpture (jaguar), best medicine; medium: frag
+grenade, survival meals, pemmican, beer, nutrient paste meal, chemfuel can, kibble, fence gate, column, meditation spot,
+animal sleeping spot. Also in `assets/guns.json` now: the recurve bow (made in batch 4) and the incendiary and smoke
+launchers (on the grenade launcher model). Bow and pila hold points are first guesses.
+
+Hair on the scalp, creator and new colony (sneed, 2026-11-25; sim, data, art steps and Unreal): **hair** sits on the scalp
+for every style with no per-style tweaks (`docs/design/hair-physics.md` "Sitting on the scalp"): grooms preload gravity
+(`GravityPreloading=1`), roots are stiffer than tips (bend curve), the head collision is greedy spheres fitted to the scalp
+(median 3.6 mm under the skin), the layered lift is capped at 8 mm, and each style gets a short dense "Under" groom (no
+physics) that hides the scalp between strands. The bob swings again (only Buzz and Afro stay still). **Pelvis spike** on
+turns gone: the tail swing only runs when the person has a tail. **Pubic hair** finer (4500 thinner tapered strands).
+**Creator**: right-drag orbits all the way round (read from the player controller, pitch to 85 degrees up and down),
+panels flush to the screen edges, genital size, darker nipples/genitals, up to 4 tattoos and jewellery picks are back
+(chosen ones only). **New colony**: no "Land somewhere random" button; Enter presses the main button on each page and lands
+on the picked map tile; the landing map opens with a random valid site picked; tropics reach 2 tiles further from the
+equator (`tropicsExtraTiles`); no colony on a tile next to a settlement (2 away is fine).
+
+Colony creator, HUD and player polish (sneed, 2026-11-25; sim, data and Unreal): **HUD**: the date box is fully top right
+(head of the `HudLayout` right column) with the alarm as a plain **Draft / Stand down** button beside "Day N"; no "F1 keys"
+fold box (overseer or walking); the colonist faces sit flush in the top left with the selected colonist's box touching
+under them; silver no longer shows under the faces; mugshots are taken front on (the head bone's facing, standing still).
+The inspect box names a building with its stuff ("Wooden wall", `stuffProps.stuffAdjective`) and drops the kind/number,
+cell, ground height and footprint lines. **Overseer see-through**: people and buildings hidden behind trees, roofs or walls
+show a coloured outline and faint fill (post-process `M_SeeThrough`, art step `see-through-art`, `r.CustomDepth=3`,
+`Overseer.SeeThrough`), and the overseer view is 0.8 stops brighter (`Overseer.BrighterEV`). **Trees**: the tropical swamp's
+willows (and cocoa) had no models and were drawn as low-poly blobs; they now use the island, jacaranda and small tree models
+(cocoa: dragon tree). **Red on-screen text** was Lumen's cached-lighting clip warning (our camera reaches EV 15-16, the engine
+default covers -8..12): `r.EyeAdaptation.CachedLightingPreExposure=7`, look `maxEV` 15.
+
+Character screen polish (`docs/design/new-game.md`): on Your companions a click on a stranger's card picks them, and **only
+the one being shaped stands on the spot**. **Holding the right mouse button orbits the camera** (left-drag still spins,
+wheel and - + zoom). **Skin is a slider** from fair to dark (any tone, saved and used in game), with the CLOTHES ON tick
+beside it in Looks. **Short, Messy and Bob hair no longer sag into the scalp** (no hair physics on those short styles), and a
+style change no longer shows the old hair under the new.
+
+Title and world map: the title's **stars are crisp** (a flat high-resolution `sky_view.png` in front of the galaxy sphere),
+the **planet is 8K** with storm spirals, cloud shadows, snowy mountains, rivers, relief, a glinting sea and city lights
+(mip-ready `.r3tx` files, art step `title-art`), and its air rim turns orange at the day/night line. The **world map and
+landing-site picker are hexagons**: a detailed picture painted once per world (biome textures, shaded relief, sea depth,
+surf, beaches, hex grid) with rivers, named settlements, hover and picked outlines, wheel zoom and drag. The sim keeps its
+square grid.
+
+Landing, doors and wood: **Crash Landed lands in a clearing** (`Sim::clearLandingSite`: least overgrown dry spot near the
+middle, trees and tall plants cleared 9 m round it, ragged edge, grass left). **Doors replace walls** as in RimWorld
+(`canPlaceOverWall`): over a wall plan it replaces it; over a built wall the door's ghost shows over the wall until a builder
+takes the wall down (normal refund) and builds the door. **Cut grass and bushes** break into clippings that fall and shrink
+away over 10 s (`UPlantBreakSubsystem`). **Wooden walls** use Poly Haven brown planks instead of the grey siding that looked
+like sandstone (`stuff-textures`, `surface-materials` rerun).
+
+Walking play: the **F prompt and work bar sit bottom middle**, the fists hint strip is gone, the clock is flush top right,
+and an **item you look at shows "F  Pick up ..." over itself** (F on a weapon in reach equips it). **Hands-on reach is two
+cells, diagonals too** (player only), and **holding F chains to the next target of the same kind** nearest the view
+(`JobSystem::nextHandsOn`). **B is the build screen**: the overseer's bar with Build open over the walking camera, cursor
+freed, clicks and drags plan under the cursor, the body's keys off; B or Esc goes back. The **fists guard no longer leans
+back** (`blockUpright`, `SetUpperUpright`).
+
+HUD batch (sneed, 2026-11-24; Unreal only, `docs/design/ui-layout.md` "Layout v2" onward): bar windows (Work,
+Schedule, Build...) sit flush on the screen's left edge and on the bar; the terrain/inspect box moved fully top right, with
+the alarm, lessons and alerts stacked under it (`HudLayout.h`); a taller bottom bar; Power/Temperature hidden; F1/F2/F3
+engine view keys off; **drag-box selection** (colonists, then other people, then animals, then things of one kind), flat
+selection rings, orders to every selected colonist; chop/harvest/mine/take-down marks are flat coloured rings shown only
+with their tool or on the selected thing; **RimWorld-style alerts** (short titles, click for a pop-up, right click
+dismiss, shift + right click off for good, turned back on in Menu > Message log, 60 s fade); health bars under colonist
+faces; the camera starts on your character; Chop marks only trees (`DesignateCommand.treesOnly`, save section
+`commands` 8). **Giant grey animals** were the capybara: its leg IK/stretch bones are 0.001 in the bind pose but about 0.105
+in its clips, and its skin is bound against a mesh in another unit. AnimalArt now clamps bone scale (`clampBoneScale`)
+but the pillars stay, so the Capybara def uses the ShibaInu model as a stand-in until the glb is re-exported from Blender
+with the armature scale applied (and its `Piel` material, an instance of Interchange's default, gets morph usage). PC (2026-11-24,
+test clone): compiles; `hud`, `orders`, `panels` pass; `newgame` fails only its 2 known clothes checks. The order icons came in #463.
+
+
+HUD icons (sneed, 2026-11-24; Unreal only): 45 painted icons made with ChatGPT in one style for the bottom bar tabs,
+Build categories, every order and zone tool, Draft / Stand down / alarm and area Paint / Erase, in
+`assets/ui/icons/` (256 px PNGs, loaded at run time by `HudIcons.cpp`; docs/design/ui-layout.md "Icons").
+
+Models batch 5: remnants, chitinids and the stand-ins (sneed, 2026-11-24; `docs/design/codex-models.md` "Batch 5"):
+**30 new models**. Gemini 4 Neon (high) made the hardest ten: the four **remnant war machines** (reaper, striker, ranger,
+crawler) rigged and animated (idle, walk, run, strike, shoot, flinch, death), the **chitinid warrior and stalker** (no
+longer the stretched beetle), and four benches whose parts move (the wood-fired generator's flywheel and fire while it has
+fuel, the forge's bellows and the electric smithy's power hammer and the electric sewing machine while someone works at
+them). Codex (6.2 Sol, high) made twenty benches, stoves, beds, lamps and furniture that replace the stretched Poly Haven
+stand-ins. **The remnants are drawn as machines** by the animal subsystem now, with their strike and shot clips playing
+on a melee wind-up and a shot (`DrawsMachine`, smoke phase `remnants`); building clips take `when: working` and
+`fueled`. Art steps: `codex-models` copies the creature GLBs, `animal-art` imports them, `codex-art` the buildings.
+
+Rolls, character screen, bigger text, skill points (sneed, 2026-11-24; sim and Unreal): **rolls curve round to the focus**:
+every pawn's roll keeps its path, but its facing turns from the roll's way to the one it is locked on to (an AI's dodge:
+whoever it dodged) over the last three quarters of the tumble and the recovery, eased in and out, so nobody swings round at the
+end (`MeleeSystem::steerRoll`, `CombatSystem::rollProgress`; test in `FocusTests.cpp`); the locked-on camera keeps
+following through the roll, softer, instead of catching up after it (`ProtagonistPawn.cpp`). **Character screen**: it
+showed bare mannequins running about because the game had started running underneath it (the world map's landing kept
+the title's speed), so every look edit was refused ("can only be edited before the game starts"); the new game now waits
+paused at its first second on that screen, the people stand in their calm idle (it plays on while paused,
+`SetPreviewLive`), and the strip under them has zoom buttons as well as the wheel. **Text 1.5x everywhere**, boxes keep
+their widths and wrap (`ColonyHud::TextGrow`, `HoldWidth`, widths measured on the PC),
+and every box gets the glass look (`docs/design/ui-layout.md` "Bigger text, same widths"). **Skills**: trait-point
+people get 30 skill levels spread at random over the skills they can use (a disabled skill's share boosts the others,
+also when a trait is changed on the screen), one major and one minor passion on their best skills (`skillPointPool`,
+`pointPassions`; `docs/design/traits.md`).
+
+Combat polish (sneed, 2026-11-24; sim, data and Unreal): **downed and corpses** are hit a third quicker (`MeleeRules`
+`lowTimeFactor` 0.6667, three blows in the time of two) and a corpse in reach with nobody focused gets the very finisher a
+downed enemy would; **fists** half as fast again but with no wait after a punch, and a click during a punch is kept for
+0.4 s so the next one follows at once; **knife** damage halved (`tuning.json`); **assault rifle** spray 60% tighter
+(`spreadFactor` 0.4); **pump shotgun** plays the 12-gauge shot plus a pump sound (`Gun_Pump`); flesh hit sounds (sword on
+flesh, stabs, punches) carry much further (`Cues.json` near/volume); **one arm**: a pawn that lost an arm drops and can't
+pick up two-handed weapons (`CombatSystem::dropTwoHandersOfOneArmed`), its one-handed weapon goes in the hand it has
+(Unreal mirrors the hold to the left hand); **a lost leg** downs the pawn crawling (can't fight). Unreal: a torso burst
+leaves a big blood pool (`UBloodSubsystem::AddBurstPool`), rocket smoke trail a third the width, mace/zeushammer block
+puts the left hand on the haft (`blockOff` in HoldStyles), **roll** keeps both hands on the weapon riding with the upper
+body (`ClipRide`, new hand goal space `AnchorFull`) so no arm through the body, **severed heads keep their strand hair**
+(the groom moves to the piece, simulated in the world), head pieces of non-MakeHuman bodies now include the neck. **Roll end
+snap fixed**: the clip set-back was worked out before the mesh moved the montage blend on, so a frame hitch at the
+fade threw the hips up to 100 cm for a frame; it is now made exact after the pose is evaluated
+(`USimPawnAnimInstance::NativePostEvaluateAnimation` -> `ASimPawnActor::RefreshMotionSetBack`), and the drawn body eases
+between the sim's place and the player's own when a roll starts or ends (`SourceEase`). New smoke phase
+`feel_roll_walking` (W held, rifle; `WALKROLLTRACE`). PC (2026-11-24, test clone): compiles; `feel`, `gore`, `hurt`
+pass; `melee` fails only switch_key, which fails on main too.
+
+Gore, liquid fire, rocket and roll (sneed, 2026-11-23 night; Unreal only, the rest of the second combat batch):
+**torso bursts** now throw the torso itself cut into slabs (breasts, belly, back, buttocks, the genitals as their own
+piece, each with the body's own skin and clothes and a raw fat-and-muscle inside), the organs (heart, lungs, windpipe,
+liver, stomach, spleen, kidneys, spine, ribs, fat; the same on every race, sized to the body, in a wet `M_Organ` from
+BloodArt), four ropes of intestine that drape over the ground, and much more blood (`docs/design/body-health.md`
+"Organs, guts and torso slabs"); **the neck comes off with the head** (cut at `neck_01`); bullets, blasts, blows, swings
+and walking feet knock loose heads, limbs, gibs, organs and guts about. **Molotovs are liquid fire**: burning drops flung
+out in arcs, a ragged splash that spreads and burns 11 s under black smoke with a flickering light, a dark stain; **every
+fire in the game** (ground, bodies, campfires, torches) is drawn with the photographed fire flipbook (`Fire.Flipbook`).
+**Blasts** gain white-hot pockets in the fireball, a rising smoke column and burning debris that smoulders where it lands
+(`docs/design/blast-draw.md`). **Rockets** fly as a real rocket model (`RocketShape.h`) with a longer white-hot plume and a
+motor light; no tracer streak on rockets and shells. **Roll**: the clip now holds its last frame instead of restarting at
+the end (the likely cause of the 3.5 m snap back); smoke `feel` logs `ROLLTRACE` each frame. All Unreal code is
+unbuilt in the cloud: needs the PC to compile, run BloodArt (art step, automatic), and smokes `gore`, `feel`, `fire`,
+`fights`, `melee` (run `fights` and `melee` on main first for a baseline).
+
+Combat feel batch 2 (sneed, 2026-11-23 evening; sim, data and Unreal): **fists** 40% slower with a 0.1 s gap after each
+punch (`MeleeRules` `unarmedWindupShare`, `unarmedGapSteps`), **melee** a third slower (`attackTimeFactor` 1.125). **Guns**
+(`data/tuning.json`, defs): rockets start at 10 m/s and speed up 7 m/s each second to 60 (`projectile.thrust`, `topSpeed`),
+grenade launcher shell 36 m/s, chain shotgun three buckshot blasts and 1.5x recharge, minigun 5x recharge, machine pistol
+half the store and 60% less spread (`storeFactor`, `spreadFactor`), revolver +25%, spray guns -25%. **Charge lance**: hold
+to charge up to 2 s for up to 2x damage, fires itself at 4 s (`charge` block; `ShootCommand.charge`, saves commands v7),
+drawn as a blue beam. **Sounds**: magnum revolver, Glock pistols, minigun motor loop whose pitch follows the barrels' spin
+(winds down and back up), melee hits per material sharp and blunt (`Hit_Sharp_*`, `Hit_Blunt_*`), saber swing/hit/hum,
+charge-up, zeushammer zap (larger on mechanoids, with blue arc sparks). **Unreal**: aimed guns hang off steadied head and
+shoulder anchors and the aimed camera follows softly (no shake walking), waist turn held to 50 degrees through an
+upper-body swing on the move, blocks rise and hold (`blockHold`) instead of looping, boxing guard from Mixamo (art step
+`mixamo-guard`), breach axe turned round into the left hand (`importRotation`), corpses never pushed into the ground,
+no glowing mist/gush blobs off shot corpses, strand hair held still while a hand sweeps past the head, gun range box off
+(`GunRange.Panel 1`) and +/- cycle the guns, dirt hits throw soil jets and clods, stronger rocket plume. The rest (gore,
+liquid fire, explosions, rocket model, roll) is in the paragraph above. PC (2026-11-23): compiles; smokes `gore` and `sound` pass; `feel` fails on the roll
+(the hips snap back the whole 3.5 m at the end, the body never turns over), `melee` fails holsters/switch_key (old) and
+3 late blows of 14, `fights` fails fire_at_pawn (0 hits from 12 m), frozen_hit and ragdoll (pelvis 87 cm up); no
+baseline on main was run, so run `fights` and `melee` on main first to see which are new. `gunrange` not run (PC busy):
+`tools\smoke.ps1 -Test gunrange -NoBuild -Visible -ExtraArgs "-GunRangeScript"`.
+
+Combat feel batch (sneed, 2026-11-23; sim, data and Unreal): **melee** every swing a quarter quicker (`MeleeRules`
+`attackTimeFactor` 0.75, finishers and their clips too), a person's fists four times as fast and a quarter as strong
+(`unarmedTimeFactor`, `unarmedPowerFactor`: RimWorld's damage per second kept); the player's swing from standing is the whole
+body's, so thrusts step in instead of leaning, and setting off mid-swing hands the clip to the upper body (`playerStepIn`,
+`stepInFreesFeet`: set both false to go back). **Roll end** no longer snaps body and hair back (the local body follows
+the sim through the roll). **Gun holds**: new `Shoulder` anchor; rifles (sniper, bolt action) cheek-welded on the
+shoulder, LMG, SMG, minigun and both shotguns stock low on the right shoulder. **4K skin** on every MakeHuman pawn (`Pawns.Skin4K`). **Strand hair** collides with the
+breasts (capsules fitted per body, `Pawns.StrandHairBreasts`). **Death screen** (slow motion, black and white, red YOU
+DIED, piano sting; Space loads the newest save after 2 s), F5 quicksave, autosave every 15 min (5 kept), protagonist
+downed by combat or blood loss dies (`docs/design/saves.md`, `protagonist.md`). **Title from orbit** (`TitleStage`, art
+step `title-art`, `Title.Stage 0` for the old glade). **Friendly fire**: a gunman's check treats a friend as a solid body
+(a line between the legs was "clear"), allows for the gun's real stray at that distance, and every shooter, drafted or
+not, holds a shot through a friend (`Fighters.cpp` `friendInLine`). Boxing guard waits on a Mixamo login. Needs the PC
+to compile and run the smokes.
+
+Dismemberment with any weapon, clean severed heads (sneed, 2026-11-23; sim and Unreal, `docs/design/body-health.md`):
+**shooting a corpse's leg or head with a pistol again and again now takes it off** (about 19 autopistol shots for a
+leg, 13 for a head). The piling rule was right, but the player's shot at a dead body dropped the crosshair's spot on
+the drawn ragdoll, so bullets flew at the sim's lying hitboxes (seldom where the ragdoll's limbs are) and hit the ground
+or the chest; only blasts, which need no aim, ever took pieces off (`Combat.cpp` `updateShooter`; tests in
+`BodyZoneTests.cpp`, pistol and knife). **A severed head no longer trails a long stretched tube**: the hidden
+MetaHuman under a MakeHuman body had its face counted as drawn and copied into the head's piece, posed where it was
+left, and its neck was drawn out to the stump. Now only meshes really drawn go into a piece, a mesh posed away from the
+body is left out, everything outside the piece folds into the piece's own joint, the copy shows the same hair style
+and cut-away skin as the body, strand hair stays off a headless body (`SeveredPieceActor.cpp`, `StrandHair.cpp`).
+Smoke `gore` has a new `headoff` phase (the head piece must fit in 45 cm, close-up picture). Needs the PC to compile
+and run smoke `gore`.
+
+Gun changes (sneed, 2026-11-23; sim and data, `docs/design/combat.md` "Gun changes"): minigun and LMG spray 80% narrower
+(`spreadFactor` 0.2); the chain shotgun fires a 9-pellet buckshot load with no spray (strong close, weak far); rockets fly
+straight at 7 m/s; the grenade launcher shell is slower (27 m/s) and arcs; frag grenades and launcher shells bounce and burst
+on a pawn at once, otherwise 3 s after the first bounce or 5 s after the shot (molotovs unchanged). **Unreal side, not done:**
+draw each pellet (they are separate projectiles, one ShotFired), a bounce sound/puff on each `GrenadeLanded` of a shell (its
+`thing` is the projectile, not a grenade entity), and check the slow rocket's trail.
+
+Solar panel and wind turbine models (sneed, 2026-11-22; tools, data and Unreal, `docs/design/building-draw.md`
+"Downloaded models with a moving part"): the two power buildings were still box shapes. Now they use free Fab models,
+downloaded once into `assets/raw/fab/` on the PC: "Animated Wind Turbine" (Glowbox3D, CC BY) and "Solar Panel Array
+Rack" (FunkFX, free Personal licence). `tools/fab_prep.py` (Blender) fits the turbine to RimWorld's 5 x 2 footprint
+(4.8 m rotor, hub 6.6 m up, tower stretched to suit) and splits off its blades as their own mesh with its origin on the
+hub; the solar generator is two racks side by side on its 4 x 4 (their node colours baked to textures). GunArt imports
+them (`assets/power_art.json`). A def's new `visual.rotor` turns the blades every frame, faster with more wind power,
+still with none (`UBuildingSubsystem::AnimateRotors`). Art steps `power-models` and `power-art` run them in
+`update-and-play.bat`. Smoke test `power` (pictures; fails if the turbine makes power and the blades do not turn).
+
+Rocket launcher aim view (sneed, 2026-11-22 playtest): aimed in third person the launcher's back end sat over the
+middle of the screen. A gun can now move the aim camera (`assets/guns.json` `"aimCamera": [right, up]`); the rocket
+launcher's camera sits further right and higher, so the tubes are low left of the crosshair. **Next:** PC pictures.
+
+Third person only (sneed, 2026-11-22: "lets forget first person view now ... its a 3rd person game"; Unreal,
+`docs/decisions/0012-third-person-only.md`): the first-person view is gone (no V key, no first-person aim). Right mouse
+with a gun keeps the third-person zoom and steady aim; only a scoped gun (bolt action) goes to a scope picture at full
+aim, body hidden, never first-person arms. **Gun holds**: rifles and the shotgun slide back to the right shoulder when
+aimed (stock no longer in the cheek or through the head), the left hand keeps its grip (grips moved nearer in
+`assets/guns.json`), the grenade launcher is raised and aimed. **Debug scenes load inside the running game**: Debug >
+Gun range opens the range in the same window (no close and relaunch) and F10 goes back to the title, with every setting
+the scene changed put back (`DebugScenes::Launch`). Smoke `-DebugSceneHop` checks title > range > title in one process.
+A scene loaded inside the game once came out almost white (the camera's auto exposure stuck); the sky now reads back the
+camera's real exposure and resets the view history if it stays more than 6 EV off (`USkySubsystem::WatchExposure`);
+five later in-game loads on the PC were all lit normally. **Next:** rocket launcher aimed view covers the screen centre.
+
+The 18 missing animals and the giant insects (sneed, 2026-11-22; data and Unreal, `assets/animal_art.json`): 18 animal
+defs and the 3 chitinids had no model and were drawn as the husky. Each now has a free, rigged, animated model, 13 new
+Sketchfab imports (`assets/manifest.json`, batch 2), mostly WildMesh 3D's realistic ones: grizzly and polar bear (bear,
+81 clips), caribou and gazelle (doe), goat (mountain goat), sheep (bighorn), muskox and yak (buffalo), goose and duck
+(goose), chicken and ostrich (guineafowl), turkey, dromedary (camel), arctic fox (fox), capybara, and the three brood
+insects (rhino beetle). Arctic wolf uses the timber wolf, the iguana a small raptor. Lookalikes are marked `stand_in`.
+Sketchfab's FBX conversions keep their mesh in another unit than their animation, so `"fit": "pose"` sizes them on their
+posed skeleton, and `skipMeshes` drops stray parts. The iguana and wolf spider files still drew 10 times too big or
+vanished, so they are left out (the elk file is imported but unused). `AnimalArt` picks the shortest matching clip name.
+Smoke `animals` has a phase `animals_new` (fails if any is still the husky) and one close-up picture per new animal. The
+4 mechanoids are drawn as people, not the husky, and are left for a later task.
+
+Whole-body melee finishers, held blocks, no crouch slides (sneed, 2026-11-22; sim, data, Unreal, tools,
+`docs/design/lock-on.md` "Whole-body finishers"): **finishers at the downed are now whole-body mocap clips** instead of
+arms posed by hand (the longsword's arms went through its body, the knife's shook and showed the joints): knife kneels and
+drives both hands down, gladius and mace hack low, club smashes overhead, longsword hacks low, spear drives down; the
+weapon simply stays in the hand. **The punches and low blows were never in the one game** (made in a test copy): new art
+step `mixamo-extra` brings them in. **Right mouse blocks with a melee weapon or fists, for as long as it is held**;
+fists stop punches, a blade lands on the forearm. **Crouch slides**: every block, dodge, reload or shout played a
+half-second whole-body crouch, so fighters ducked and slid; now only standing work crouches. PC round 1 pictures: block
+good, finishers too close (knife lay on the body, gladius and longsword lunged past it, spear thrust over it); now each
+finisher steps to its own distance from the body and the spear drives down two-handed. Rounds 2-6: the blow now lands
+when the blade comes down (the clips' measured hit was mid-swing), and a downed ragdoll is steered back over the spot
+the game thinks it lies on (it fell up to 1 m off, so blows missed or the attacker knelt on it); spear, club, gladius
+and longsword now all come down on the body. The melee smoke's `switch_key` revolver check (11 cm) had only passed
+because the switch used to crouch the whole body. Round 7: the knife kneels and drives down at his upper body. **Next:**
+sneed plays it (title > Debug > Gun range).
 
 Hair no longer through the body or clothes (sneed, 2026-11-22; hair tools and Unreal, `docs/design/hair-physics.md`
 "A shell with no gaps"): long strand hair still went into the back and through the shirt. Measured: between the old
@@ -11,8 +503,12 @@ the game grows each one under a worn garment out to just past the cloth and its 
 change). `-CreatorStrandDemo` takes the pictures (behind and side; standing, rifle aim, sword, shadowbox, walk, shapes
 drawn). Capsules also fill the body's core, and the hair physics takes 10 steps (was 5). PC (4 rounds): dressed hair
 stays on the clothes in every pose; nude hair lies on the back standing, aiming, swinging and boxing. Needs the
-`hair-grow` and `hair-grooms` art steps (run by `update-and-play.bat`). **Still open:** right after a fast 180-degree
-turn on the spot, nude long hair dips into the back for a moment, then comes back out.
+`hair-grow` and `hair-grooms` art steps (run by `update-and-play.bat`). Quick turns (2026-11-22): right after
+a fast turn, nude long hair went into the back for a moment. Slower turns and holding the hair still did not help (PC);
+seen from above, the hair's physics only kept 8 points per strand out of the body, 10 cm apart on long hair. Now 32
+points and twice the guide strands, each strand following one (`HairGroomsCommandlet`, reruns the `hair-grooms` step),
+a frame hitch no longer lands a whole turn in one frame, and through fast turns and hitches the hair is held at its
+resting shape (which lies clear of the body) and swings freely again after. **Next:** PC walk-turn frames.
 
 In-game UI in the Canopy look (sneed, 2026-11-22: "make the actual game's UI ... high quality, well made",
 `docs/design/ui-layout.md`): every in-game box now matches the title and new-game screens: dark green-black glass, square
@@ -35,6 +531,29 @@ painted them. `BloodArt` now leaves out triangles stretched over 8x the median (
 borders from one island only. Smoke `gore -GoreWoman` adds thigh close-ups front and back. Needs the `blood-art` step
 (update-and-play reruns it, since the commandlet changed). **Next:** PC before and after pictures, woman and man.
 
+Corpse trunks burst into gibs (sneed, 2026-11-22: "keep overkill damage until it gibs ... until none"; sim and Unreal,
+`docs/design/body-health.md` part F "Trunks burst"): once only the trunk is left, another 25 piled past 0 bursts it;
+one hit 50 past 0 (a rocket in the chest) takes everything at once. The body goes and 22 chunks fly out (torn muscle with
+skin, ribs, bone shards, dark wet lumps, made in code like the stumps) with sprays of blood; they tumble, bounce, leave
+splats where they land and lie 5 minutes like blood, then shrink away. **Next:** PC build, smoke `gore` (phases `gibs`,
+`gibsclose`), gun range look.
+
+Gore smoke made dependable (2026-11-23, follow-up to #445): on sneed's PC at 1080p the `gore` smoke failed on frame
+rate, not on the game: the head snap read 6 degrees (the hit layer's wobble was read only at each frame's end; now its
+peak within the frame), a corpse sometimes never slept (a ragdoll that only creeps under 20 cm/s is put to sleep 5 s
+after the fall; corpse phase now shows `asleepAtEnd` and `fastestAtEndCmS`, `GORETRACE` log lines), and a rocket at the
+dressed corpse sometimes tore nothing off (clothes no longer stop a blast's piece on a corpse; test: 8 sides, 8 tears).
+
+Corpses come apart, jolt and stay silent; blasts throw people (sneed, 2026-11-22; sim, data and Unreal,
+`docs/design/body-health.md` part F): **overkill on a corpse is kept until it is in pieces**: every 25 piled past 0 on
+the torso takes one more limb off (the most battered first), then the head, until only the trunk is left; what a cut
+limb piled past its quarter goes on to the torso. **Rockets tear living limbs off**: a blast piece doing 30% of an arm
+or leg's hit points takes it off (a rocket at someone's feet takes a piece off about every other person, test). **Blasts
+throw living people** down with the knockdown fall, about 3 m from a close rocket (was a 1.5 m slide), and a body the
+blast kills is thrown too. **Corpses jolt** where a shot or blow lands (the ragdoll wakes, then settles again). **The
+dead make no vocals** (no grunt or hurt cry on a corpse). **The player's swing hits a corpse** lying before it in reach
+(downward clip) when nobody living is there. **Next:** PC build, smoke `gore` (new phase `corpsehit`), gun range look.
+
 Google Neon asset test and AI Studio sounds (sneed, 2026-11-22; tools and docs, `docs/design/neon-assets.md`):
 sneed's Google AI Pro plan gives **Gemini 4 Neon** in the Antigravity CLI, now run headless on the PC like Codex
 (`tools/neon_assets/run_neon_assets.sh`, Neon High, no windows). It made **seven models first try**: the ship sensor
@@ -42,8 +561,12 @@ cluster (turning dish, pulsing beacon), a cowboy hat, minigun (spinning barrels)
 core (fans, crystal, boot lights), power switch (lever, lamps, spark) and hatchery (lid, lamp, wobbling egg), each
 22-41 min, about 3% of the weekly Gemini allowance each. Opus 5.5 through the same plan ran out after one half-made
 revolver. AI Studio in sneed's Chrome made a Lyria theme, robot and insect sound tests and TTS pain, begging and
-pleasure noises (muted while made). **Next: import the seven GLBs (codex_prep, GunArt) and wire their animations;
-pick sounds by ear.** Not in the game yet.
+pleasure noises (muted while made). **In the game (2026-11-22):** the four buildings move (dish scans, beacon blinks,
+core boots then hums with turning fans, switch lever and lamps follow on/off with a spark, hatchery egg wobbles:
+`visual.moving`, `PropAnims`), the minigun barrels spin up while firing, the LMG is a gun, the cowboy hat sits on the
+head as a rigid prop. Sounds: short gruff male grunts, female pain, begging and groans for people lying downed, three
+long lovin takes, and robot and insect sounds for mechanoids and chitinids (`tools/neon_sounds.py`, picked by
+measurement, sneed can swap). Not fixed: minigun heat tint too rainbow, LMG colours, paper-like crystal (BACKLOG).
 
 Rocket and grenade blasts look high quality (sneed, 2026-11-22; Unreal and blast art, `docs/design/blast-draw.md`): the
 fire and smoke pictures are **512 px a frame** (were 256), never streamed at a low mip, no longer **cut off square** at

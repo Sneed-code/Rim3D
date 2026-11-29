@@ -1,7 +1,8 @@
 # Column (budget 4k tris, 2048 textures)
-Game use: Column, a decorative stone column that holds up a roof, one 1 x 1 m cell, 3.0 m tall (wall height).
-A classical column: square base block, fluted round shaft ~0.45 m across with slight entasis, a simple
-capital with a square abacus at the top. Warm grey stone (not tinted by the game), chisel marks on the base,
-dust in the flutes.
+Game use: Column, a decorative structural column, 1 x 1 cell, 3.0 m tall (one storey, wall height). A square base
+block (~0.6 m), a slightly tapered round shaft (~0.35 m across) with shallow vertical fluting, and a simple square
+capital at the top touching the ceiling. Hand-dressed with chisel marks, edges a little chipped, dirt and splash
+staining near the bottom, faint moss streaks (tropical damp). It takes a stuff tint (wood, stone or metal), so keep
+the base colour a fairly neutral light stone with the detail in the normal and AO maps.
 Separate parts: `Body`.
-Axis: building convention, bottom at z = 0.
+Axis: building convention, centred on the origin, bottom at z = 0.

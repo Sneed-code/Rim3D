@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/Souls.h"
 
 #include <cstdint>
 #include <functional>
@@ -15,6 +16,8 @@
 namespace colony {
 
 class CombatSystem;
+struct HitFrom;
+struct MotionClip;
 class HealthSystem;
 class Map;
 class StateHasher;
@@ -92,20 +95,82 @@ struct Melee {
     uint8_t finisher = 0;
     int64_t finisherFrom = 0;
     int finisherSteps = 0;
+    // Elden Ring style attacks (SoulsRules, docs/design/souls-combat.md; melee section 8).
+    SoulsAttack kind = SoulsAttack::None;  // the attack under way, or the last one (None: an old-style swing)
+    uint8_t combo = 0;              // its place in its light or heavy chain
+    int windupSteps = 0;            // its whole wind-up and recovery, in steps
+    int recoverySteps = 0;
+    int64_t endedAt = 0;            // the step its last attack's recovery ended (the combo starts over after a while)
+    SoulsAttack buffered = SoulsAttack::None;  // a press during an attack: it plays as soon as the combo allows
+    Entity bufferedTarget = kNoEntity;
+    bool bufferedHold = false;
+    bool holding = false;           // a heavy's button is held: it stops at its charge point
+    int chargeSteps = -1;           // steps held at the charge point; -1 not yet there, -2 charged and let go
+    float chargeRate = 1.0f;        // its clip's rate before it stopped
+    int aiChargeFor = 0;            // the fighter AI lets go of a charge after this many steps
+    uint8_t aiChain = 0;            // light presses the fighter AI still means to chain
+    int64_t stunUntil = 0;          // staggered, guard broken or block-stunned: no attacking, guarding or rolling
+    int64_t counterUntil = 0;       // a heavy press before this step is a guard counter
+    bool guardStun = false;         // stunUntil is a block's stun: the guard may stay up
+    int64_t rollEndsAt = 0;         // the step its last roll ends (an attack right after is a rolling attack)
+    // The opening after a chain (sneed 2026-11-28, melee section 9): once an attack's recovery runs out with no next blow
+    // pressed, the attacker stays committed until this step: no attack, roll or guard (a press is kept for after).
+    int64_t openUntil = 0;
+    // sneed 2026-11-28 (melee section 10): no attack starts before this step (a blow that met a guard, or one taken on the
+    // guard, adds blockedDelaySteps); a press during the wind-up was too early (`mistimed`: the attack won't chain); no
+    // riposte at it before `critImmuneUntil` (it is reeling from one already).
+    int64_t attackAfter = 0;
+    bool mistimed = false;
+    int64_t critImmuneUntil = 0;
+    // The running lunge's carry (melee section 11): metres a step the attacker is carried on over its clip, from the speed
+    // it ran at, eased toward what it needs to stand right for the blow (souls-combat.md "Running lunges").
+    float lungeSpeed = 0.0f;
+    // Run through by an impale (a riposte): at this step it comes off the blade and staggers back from where the blow came.
+    int64_t impaleStaggerAt = 0;
+    float impaleFromX = 0.0f;
+    float impaleFromY = 0.0f;
+    // The impaler: its thrust held in the body until this step (its clip stopped at the blow), then drawn back at impaleRate.
+    int64_t impaleResumeAt = 0;
+    float impaleRate = 1.0f;
+};
+
+// A press of the attack buttons (MeleeCommand), Elden Ring style.
+struct SoulsPress {
+    bool heavy = false;    // the strong attack (Shift + left mouse)
+    bool running = false;  // sprinting when pressed
+    bool jumping = false;  // in the air when pressed
+    bool hold = false;     // the button is held: a heavy charges until MeleeMode::Release
 };
 
 // One finisher (MeleeRules `finishers`, ours: RimWorld has none). Keyed by weapon def name or attack style; `move` names
 // the drawn motion (Spear, Club, Sword, Knife), `seconds` its whole length and `hitSeconds` when the blow lands, `standOff`
 // the metres from the body's centre the attacker steps to, `kneel` whether it goes down on its knees, `bend` the degrees
-// it bends over at the waist.
+// it bends over at the waist. `clip` (sneed 2026-11-22: "the whole body as an animation", not arms posed by hand): a
+// MotionClips def the whole body plays, its blow landing at `hitSeconds`; with it Unreal draws no hand-made pose, kneel
+// or bend, and the weapon simply stays in the hand. A clip finisher starts only within `standOff` + `clipSlack` metres of
+// the body (it does not glide the attacker in); further off the weapon's plain low blow plays instead.
 struct MeleeFinisher {
     std::string key;
     std::string move;
+    std::string clip;
+    float clipSlack = 0.45f;
+    // When in the clip (its seconds from its start) the blade comes down on the body, if not the clip's own measured
+    // hitSeconds: those are mid-swing, the weapon still a metre up (PC round 3, 2026-11-22). 0: the clip's own.
+    float clipHitSeconds = 0.0f;
     float seconds = 1.6f;
     float hitSeconds = 1.0f;
     float standOff = 0.6f;
     bool kneel = false;
     float bend = 25.0f;
+    // Two blows at the downed (sneed 2026-11-28): a hack that injures, and an impale for the blow that will kill. A hack
+    // finisher names its impale in `lethal` (a MeleeRules finishers key): when that impale's blow would take the downed
+    // body's torso to 0 it plays instead. An impale (`impale`) goes into the torso, through the chest, and kills; its blow
+    // is `damage` times the weapon's. `drawWeapon`: the whole body plays the clip, but Unreal drives the weapon along its
+    // `move`'s drawn path (point first into the chest) with the hand kept on it.
+    std::string lethal;
+    bool impale = false;
+    bool drawWeapon = false;
+    float damage = 1.0f;
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
@@ -138,12 +203,37 @@ struct MeleeRules {
     float closeIn = 0.2f;             // a charging fighter walks on until the target is this far inside its reach (0.7 m at least)
     float windupShare = 0.3f;         // of a tool's cooldown spent winding up; the rest is recovery
     int minWindup = 9;
+    // sneed 2026-11-23: every melee attack 33% faster (windup, recovery and the clip with them), and a person's bare
+    // fists four times faster and weak (quick jabs). Times are multiplied, power too.
+    float attackTimeFactor = 1.0f;
+    float unarmedTimeFactor = 1.0f;   // a person's (humanlike) own tools: fists and head
+    float unarmedPowerFactor = 1.0f;
+    int unarmedMinWindup = 9;
+    // sneed 2026-11-23 (second batch): fists keep their own pace (unarmedTimeFactor alone, not times attackTimeFactor,
+    // so slowing weapons leaves them be), a quick jab (unarmedWindupShare of the swing winds up) and a short pause
+    // after each (unarmedGapSteps added to the recovery).
+    float unarmedWindupShare = -1.0f;  // below 0: windupShare
+    int unarmedGapSteps = 0;
+    // sneed 2026-11-25 ("a tiny delay before I can swing after finishing"): the player's next punch may start this many
+    // steps before the last one's recovery ends (the fist is already back by then), cutting the rest of it.
+    int playerFistChainSteps = 0;
+    // sneed 2026-11-24: a blow at a body on the ground (downed or dead: the low blows and the finishers) is quicker,
+    // three where two were: its wind-up, recovery and finisher times are multiplied by this.
+    float lowTimeFactor = 1.0f;
+    // sneed 2026-11-23: the player's swing from standing plays on the whole body, so the feet step into a thrust instead
+    // of the chest leaning over planted legs; walking (faster than stepInMaxSpeed, m/s) it stays the arms' over walking
+    // legs. With stepInFreesFeet, starting to walk during a standing swing hands it to the upper body there and then.
+    // Both off: every player swing is the upper body's, as before (the revert).
+    bool playerStepIn = false;
+    bool stepInFreesFeet = false;
+    float stepInMaxSpeed = 0.6f;
     int commitSteps = 6;              // steps before the hit at which the strike's line is fixed
     float reactionSteps[2] = {9.0f, 3.0f};  // at Melee skill 0 and 20: steps to read a swing
     float reactionJitter = 4.0f;      // plus or minus this, picked per swing
     int blockSteps = 4;               // to raise the weapon
     int blockRecoverySteps = 12;      // the blocker's stagger: no swing of its own meanwhile
     int playerBlockSteps = 20;        // how long the player's block holds
+    int playerBlockHoldSteps = 6;     // held: each press while it is up keeps it up this much longer
     int dodgeHoldSteps = 3;           // a fighter that sidestepped stays put this long after the hit
     float strongPowerShare = 1.15f;   // a swing is strong when its tool's power is this share of the set's mean or more (AN1, ours)
     float arcHalfDegrees = 30.0f;     // a sweeping blow (part C) can meet a pawn this far either side of its aimed line
@@ -190,6 +280,7 @@ struct MeleeRules {
     // strikeTrackDegrees off its line (a step aside that wasn't a dodge doesn't make it whiff).
     float assistCos = 0.6f;
     float playerReachSlack = 0.6f;
+    float corpseReachExtra = 0.6f;  // a lying corpse is long: the player's swing reaches its centre this much further
     float strikeTrackDegrees = 35.0f;
     // Defending (sneed 2026-11-19, ours): a defender that reads a swing in time defends with this chance by Melee skill
     // (0 and 20); with a weapon it parries parryShare of those times, else (and the rest) it gets out of the way: a roll
@@ -235,18 +326,88 @@ public:
     // still swinging or recovering, nothing to hit with, or the target out of reach.
     // `fists` swings the body's own tools even with a weapon in the hands (a social fight, C20).
     bool attack(Entity pawn, Entity target, bool player, std::string* why = nullptr, bool fists = false);
-    // The player's block: raises the weapon for playerBlockSteps (after blockSteps). Needs a melee weapon.
+    // Elden Ring style melee (SoulsRules; docs/design/souls-combat.md). On when SoulsRules `enabled`.
+    const SoulsRules& souls() const { return souls_; }
+    bool soulsOn() const { return souls_.enabled; }
+    // Tests of the melee from before (parries wearing a guard down and the like) switch it off; the game reads it from
+    // the data only.
+    void setSoulsEnabled(bool on) { souls_.enabled = on; }
+    // The pawn swings with a moveset (its weapon or its body has one), so its attacks are light/heavy combos.
+    bool hasMoveset(Entity pawn) const;
+    // A press: starts the attack its kind and the moment call for (a combo's next blow, a running, jumping, rolling
+    // attack or a guard counter), or keeps it for when the attack under way lets it chain. False, with a reason, if
+    // it can't: out of stamina, staggered, nothing to swing.
+    bool soulsAttack(Entity pawn, Entity target, bool player, const SoulsPress& press, std::string* why = nullptr);
+    // The heavy's button let go: a held charge goes on (charged if held long enough).
+    bool soulsRelease(Entity pawn);
+    // Stamina (absent: full) and its share of the bar; poise's share of its meter.
+    float stamina(Entity pawn) const;
+    float staminaShare(Entity pawn) const;
+    float poiseShare(Entity pawn) const;
+    float poiseMax(Entity pawn) const;
+    // Takes `points` of stamina (to no less than 0). False, taking none, if it has none left.
+    bool spendStamina(Entity pawn, float points);
+    // CombatSystem asks before a roll starts (it takes the roll's stamina) and before a guard goes up. With an attack
+    // past its cancel point, the attack ends for it.
+    bool soulsRollGate(Entity pawn, std::string* why);
+    bool soulsGuardGate(Entity pawn, std::string* why);
+    // The player walks: an attack past its cancel point ends (true: the feet are free now).
+    bool soulsCancel(Entity pawn);
+    bool soulsStunned(Entity pawn) const;
+    bool counterOpen(Entity pawn) const;
+    bool charging(Entity pawn) const;
+    SoulsAttack attackKind(Entity pawn) const;
+    // Open to a riposte (souls-combat.md "Critical attacks"): reeling from a poise or guard break, still on its feet.
+    bool exposed(Entity pawn) const;
+    // The critical attack a light press by `pawn` at `target` would be now (Riposte, Backstab, GroundStab), or None.
+    SoulsAttack criticalFor(Entity pawn, Entity target) const;
+    // The fighter AI's Elden Ring style turn with an enemy in reach (or leap range): true if it did something (an
+    // attack, backing off to get its breath). Called by FighterSystem::meleeAct when souls are on.
+    bool aiSoulsTurn(Entity pawn, Entity victim);
+    // A charging fighter's leap from a few metres off (a running heavy). True if it leapt.
+    bool aiLeap(Entity pawn, Entity victim);
+    // The running lunge (sneed 2026-11-28; souls-combat.md "Running lunges"): every weapon kind and the bare fists have
+    // one. `hasLunge`: the pawn has a running attack's clips (its moveset's, else its weapon kind's lunge). `getsAway`:
+    // the target moves away from the pawn faster than lungeFleeSpeed (m/s along the line between them).
+    bool hasLunge(Entity pawn) const;
+    float awaySpeed(Entity pawn, Entity target) const;
+    bool runningPace(Entity pawn) const;
+    // The fighter AI's lunge at a target getting away (or as it runs in): it goes straight from its run into the blow,
+    // never stopping first. True if it lunged.
+    bool aiLunge(Entity pawn, Entity victim);
+
+    // The player's block: raises the weapon (or a person's fists) for playerBlockSteps (after blockSteps); sent again
+    // while it is up (the button held) it stays up playerBlockHoldSteps longer. Not with a gun in hand.
     bool block(Entity pawn, std::string* why = nullptr);
 
     // Whether the pawn could start a swing now (not winding up or recovering, able).
     bool ready(Entity pawn) const;
     bool winding(Entity pawn) const;
+    // The player's standing swing (MeleeRules playerStepIn) carries the whole body; when the player walks during it
+    // (`move` metres asked this step) and stepInFreesFeet is on, the swing goes on in the upper body and the feet are the
+    // player's again. True if the feet are free (now or already).
+    bool freeFeetToWalk(Entity pawn, float move);
     bool blocking(Entity pawn) const;
     // A finisher under way (sneed 2026-11-20): its MeleeRules entry, else null; how far through it is (0 to 1).
     const MeleeFinisher* finisherOf(Entity pawn) const;
     float finisherProgress(Entity pawn) const;
     // The finisher a melee weapon def would use at a body on the ground (1 + its index; 0 none).
     int finisherFor(DefId weapon) const;
+    // Whether finisher `finisher` (1 + its MeleeRules index) plays its whole-body clip (sneed 2026-11-22): the clip is
+    // named and measured. Unreal then draws no hand-made pose, kneel or bend for it.
+    bool finisherPlaysClip(int finisher) const;
+    // When in its clip finisher `finisher`'s blow lands (clip seconds from the clip's start): its clipHitSeconds, else the
+    // clip's own hitSeconds. 0 if it plays no clip.
+    float finisherClipHit(int finisher) const;
+    // Whether Unreal drives the weapon along finisher `finisher`'s drawn path: a finisher with no clip, or one marked
+    // `drawWeapon` (the impale: the body plays its clip, the blade goes into the chest along the path).
+    bool finisherDrawsWeapon(int finisher) const;
+    // Whether `pawn`'s impale (its weapon's lethal finisher) would kill the downed `target`: the blow, as the impale
+    // strikes it, takes the target's torso to 0 (sneed 2026-11-28: "the impale is when it's calculated the final attack
+    // kills them").
+    bool impaleKills(Entity pawn, Entity target) const;
+    // Still committed after an attack chain ended (the opening, SoulsRules openingSteps).
+    bool inOpening(Entity pawn) const;
     // The swing under way (or the last one) uses a strong tool: one whose power is MeleeRules `strongPowerShare`
     // of its set's mean or more (a longsword's cut against its point). Unreal plays a heavy blow for it (AN1).
     bool strongSwing(Entity pawn) const;
@@ -308,6 +469,10 @@ public:
     Entity playerTarget(Entity pawn) const;
     // The target is in reach of the player's swing: its reach plus playerReachSlack (the player walks on under it).
     bool inPlayerReach(Entity pawn, Entity target) const;
+    // A corpse that can still be cut up lying before the player within reach of its swing (within 60 degrees; a lying
+    // body reaches half its length further), nearest first; kNoEntity for none. A swing at nobody with no living one
+    // to take it goes down at this one (sneed, 2026-11-22: "melee weapons need to hit corpses if I swing at them").
+    Entity corpseAhead(Entity pawn) const;
     // Who the player's swing may be steered at without a lock (sneed 2026-11-20: "a non-friendly, even neutral"): Sim sets
     // it (another side, a visitor, a wild animal; not its own side, tame animals or prisoners). Unset: hostile ones.
     void setNotFriendly(std::function<bool(Entity, Entity)> notFriendly) { notFriendly_ = std::move(notFriendly); }
@@ -333,7 +498,15 @@ public:
     uint64_t structureHits() const { return structureHits_; }
     uint64_t dodges() const { return dodges_; }
     uint64_t blocks() const { return blocks_; }
+    uint64_t armBlocks() const { return armBlocks_; }  // weapon blows taken on a bare forearm held up
     uint64_t guardBreaks() const { return guardBreaks_; }
+    // Steps a raised shield held another body off (souls-combat.md "The shield's room"), and ripostes thrown.
+    uint64_t shieldPushes() const { return shieldPushes_; }
+    uint64_t ripostes() const { return ripostes_; }
+    uint64_t impales() const { return impales_; }  // impales struck at the downed (sneed 2026-11-28)
+    // Running lunges started, and lunges the fighter AI cut short to run on after a target still getting away.
+    uint64_t lunges() const { return lunges_; }
+    uint64_t lungeChases() const { return lungeChases_; }
     uint64_t rolls() const { return rolls_; }
     uint64_t footworks() const { return footworks_; }
 
@@ -343,6 +516,9 @@ private:
         DefId damageType;
         float power = 0.0f;
         int cooldown = 60;  // steps for the whole swing
+        int minWindup = 9;  // MeleeRules minWindup (or unarmedMinWindup), times attackTimeFactor
+        float windupShare = 0.3f;  // MeleeRules windupShare (or unarmedWindupShare)
+        int gapSteps = 0;          // added to the recovery (MeleeRules unarmedGapSteps for fists)
         float penetration = 0.0f;
         float weight = 1.0f;
     };
@@ -352,10 +528,36 @@ private:
         std::vector<DefId> attackClips;  // MotionClips of its style that are short enough
         std::vector<DefId> lowAttackClips;  // the same for blows at a body on the ground (MeleeRules lowAttacks)
         int finisher = 0;                // 1 + its MeleeRules finishers index (0: none): its blow at a body on the ground
+        int finisherLethal = 0;          // 1 + the index of that finisher's impale (its `lethal`), 0 none
         float lunge = 0.0f;              // the least any of them steps forward by its blow (a man's metres)
+        int moveset = -1;                // its SoulsRules moveset (index), or -1
+        int lungeSet = -1;               // its running lunge's moveset (a lungeOnly one, or its own), or -1
     };
 
     const ToolSet* toolsOf(Entity pawn, bool& weapon, bool fists = false) const;
+    uint8_t impaleTool(const ToolSet& set) const;  // the tool an impale strikes with (its stab, else the hardest-hitting)
+    // Souls (Souls.cpp).
+    const SoulsMoveset* movesetOf(Entity pawn) const;
+    // The moveset an attack of `kind` takes its clips, pace and poise from: the pawn's own moveset, or for a running
+    // attack its weapon kind's lunge (lungeOnly). Null: none (the old swing).
+    const SoulsMoveset* soulsSetFor(Entity pawn, SoulsAttack kind) const;
+    const MotionClip* soulsFirstClip(Entity pawn, SoulsAttack kind) const;
+    void soulsLungeCarry(Entity pawn, Melee& m);
+    float soulsWindupSeconds(Entity pawn, SoulsAttack kind, const MotionClip& clip) const;
+    bool soulsLowTarget(Entity pawn, Entity target, bool player) const;
+    bool soulsStart(Entity pawn, Entity target, bool player, SoulsAttack kind, bool hold, std::string* why);
+    SoulsAttack soulsKindFor(Entity pawn, const Melee* m, const SoulsPress& press) const;
+    bool soulsGuard(Entity attacker, const Melee& m, Entity victim, float power, DefId damageType, Event& e);
+    void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from);
+    void soulsInterrupt(Entity pawn, int steps, bool dropGuard);
+    void soulsEnd(Entity pawn, Melee& m);
+    float soulsCost(Entity attacker, const Melee& m) const;
+    bool soulsStepWindup(Entity pawn, Melee& m);
+    void soulsStepRecovery(Entity pawn, Melee& m);
+    void soulsStep();
+    void soulsShieldRoom();
+    float bodySizeOf(Entity pawn) const;
+    bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
     void prepareDefense(Entity defender, Entity attacker, int stepsToHit, uint64_t seed);
     void defend(Entity defender, Melee& d);
@@ -368,6 +570,9 @@ private:
     void strike(Entity pawn, Melee& m);
     bool arcSwing(DefId damageType) const;
     void face(Entity pawn, float x, float y);
+    // A rolling pawn's facing curves from the way it rolls to `target` over the tumble and recovery (sneed 2026-11-24:
+    // no snap round at the end of a roll); its path stays the roll's. Every pawn's roll goes through here.
+    void steerRoll(Entity pawn, Entity target);
     bool shoulder(Entity pawn, float& x, float& y, float& z) const;
     float swingTimeFactor(Entity pawn) const;
     int64_t now() const;
@@ -380,6 +585,7 @@ private:
     const GameTime& time_;
     uint64_t seed_;
     MeleeRules rules_;
+    SoulsRules souls_;
     std::vector<uint8_t> arcTypes_;  // by DamageTypes DefId value: 1 for a sweeping blow
     std::vector<ToolSet> tools_;  // by Things DefId value: a melee weapon's tools, or a pawn def's body tools
     std::vector<Entity> order_;
@@ -391,7 +597,13 @@ private:
     uint64_t structureHits_ = 0;  // blows that hurt a building or a tree
     uint64_t dodges_ = 0;
     uint64_t blocks_ = 0;
+    uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;
+    uint64_t shieldPushes_ = 0;
+    uint64_t ripostes_ = 0;
+    uint64_t impales_ = 0;
+    uint64_t lunges_ = 0;
+    uint64_t lungeChases_ = 0;
     uint64_t rolls_ = 0;
     uint64_t footworks_ = 0;
 };

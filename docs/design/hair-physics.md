@@ -168,8 +168,51 @@ each side (two more at the shoulders), each at the middle of the body's depth wi
 inside the surface. The game builds a physics asset from them once per body mesh (head spheres on `head`, the neck on
 `neck_01`, the rest on the nearest spine bone) and the groom collides with that alone. Hair at rest never touches them;
 hair swinging into the body is pushed back out at the skin. Buzz has no physics at all (`hair_grooms.json` "still").
-`Pawns.StrandHairCollision` 1 fitted (default), 0 nothing, 2 the body's own asset (to compare). Head sliders do not
-resize the spheres (the 4 mm keeps a slightly smaller head clear).
+`Pawns.StrandHairCollision` 1 fitted (default), 0 nothing, 2 the body's own asset (to compare). (Since 2026-11-25 the
+shapes reach just out of the skin and the head's follow the head sliders: "One barrier, for good" below.)
+
+Short, Messy and Bob are still too (sneed 2026-11-25, character screen: "the hair seems to sink into the scalp
+revealing a lot of it"): under Unreal's groom physics these short styles, grown standing a little off the scalp, sagged
+under gravity down to the collision shapes 4 mm inside the skin, flattening onto and into the scalp. They now keep their
+grown shape and move with the head. A groom that comes into view (or a new style on the same component) starts its
+simulation from the grown shape (`ResetSimulation`), and a style change no longer shows the old style's wig again under
+the new strands.
+
+## Sitting on the scalp, for every style (sneed 2026-11-25)
+
+After the short styles were made still, sneed: "you succeeded in fixing the sinking into the scalp but now it's above ...
+this hair still sinks a bit and shows hairline at scalp ... consistent with any size / gender ... as i move the hair
+does and it just seems like the collision point is still too low"; the bob had stopped moving. Four causes, each fixed
+once for every style (the grower and the import, nothing per style):
+
+- **Sagging under gravity.** Unreal's groom physics starts the strands at their grown shape and lets gravity pull them
+  down until the bends give, so hair grown on the scalp settled onto and into it. Every simulated groom now has gravity
+  preloading on (`SolverSettings.GravityPreloading` 1: the solver works out the pull that holds the rest shape up), so
+  hair rests where it was grown and swings from there, and stiffer bends near the root (bend stiffness 0.05, scaled 1 at
+  the root to 0.15 at the tips; Unreal's default is 0.01 everywhere), so the roots keep their lie as the head turns and
+  stops (`HairGroomsCommandlet`). Short, Messy and Bob have their physics back; only Buzz and the afro stay still.
+- **Collision too low on the head.** The head had 12 spheres at set places 4 mm inside the skin; between them hair could
+  sink up to a centimetre. `grow_hair.head_collision` now picks 16 spheres greedily to follow the scalp, 1.5 mm inside
+  it (on MakeHuman's base mesh: hair can sink 3.6 mm median, 8.5 mm at worst, gaps included), out of 94 shapes in all
+  (Unreal reads fewer than 100; the body keeps its 78).
+- **Floating layers.** Strands stood off the scalp at a style's lift plus volume, up to 2.6 cm for the bob, with most of
+  them near the outside: a helmet with the scalp showing through its sparse inside. Now every style lies in a layer at
+  most `MAX_LAYER` (8 mm) thick over `MIN_CLEARANCE` (1.2 mm), most strands near the scalp (`clearance = 1.2 mm + layer *
+  u^1.6`).
+- **Scalp between the strands.** Every style but Buzz and the afro gets an undercoat, `<Style>Under`: half as many
+  strands again, 3.5 cm long, a little thicker, lying flat 0.7 to 1.9 mm off the scalp, combed the same way. The game
+  wears it as a second groom riding on the style's (`StrandHairWearUndercoat`, same fit and colour, shown and hidden with
+  it, never simulated), so wherever the hair parts or swings, hair shows under it, not skin. A future style gets all of
+  this by being grown.
+
+## Full detail near the camera (sneed 2026-11-25)
+
+The grooms have two LODs (HairGroomsCommandlet): every strand, and from screen size 0.4 a third of them, a little thicker.
+In the colony creator and over the shoulder in game a head is small enough on screen for the second, so the scalp showed
+through there while the Debug creator, whose camera is closer, looked right. `UStrandHairSubsystem` now forces LOD 0 on
+everyone within `Pawns.StrandHairFullDetail` metres (8) and leaves Unreal's pick beyond; the undercoat (`<Style>Under`)
+always draws all of its strands. Every place that shows people (game, colony creator, Debug scenes) wears hair through
+this subsystem, so a hair fix is made once, here, in `grow_hair.py` or in the commandlet.
 
 ## Near and far (step 2)
 
@@ -292,9 +335,104 @@ Console: `Pawns.StrandHairClothes 0` leaves the shapes inside the skin (to compa
 a sword, shadowboxing, walking, then aiming with the shapes drawn; pictures `Saved/Smoke/creator/strand_NN_*.png`.
 Needs the `hair-grow` art step again (new `grooms.json`; `update-and-play.bat` runs it). The grooms simulate with 10
 sub-steps and 10 iterations (Unreal's default 5 and 5 let bare-skinned long hair pass the shell as the body turned on
-the spot mid-walk; `HairGroomsCommandlet`). Still open: right after a quick 180-degree turn on the spot (720 degrees a second, a quarter second) the bare-skinned
-long hair dips into the back or whips round the side for a moment (PC strandwalk frames, round 3), then lies back on
-the back. Simulating it in the chest's frame (`Pawns.StrandHairTurnFollow`, Unreal's local simulation) was tried at
-0.25: the swings went stiff and the hair stayed sunk after turns, so it is off by default. Dressed bodies are clear (the
+the spot mid-walk; `HairGroomsCommandlet`). Right after a quick 180-degree turn on the spot the bare-skinned long hair dipped into the back or whipped round the
+side for a moment (PC strandwalk frames), then lay back on the back. Simulating it in the chest's frame
+(`Pawns.StrandHairTurnFollow`, Unreal's local simulation; it also overrode the groom's own settings, which silently
+thinned the collision and softened the bends: see "One barrier, for good") was tried at 0.25: the swings went stiff and the hair stayed
+sunk after turns, so it is off by default. Turning the body at half the speed (360 degrees a second, PR #450 round 1) made no difference, nor did holding the
+hair at rest through every turn (round 2; held rigid, hair on a bowed head lies inside the chest). Seen from above
+(round 3) the hair went into the torso, tips showing through the back. Two causes in the groom itself: Unreal's solver
+keeps only its guide points out of the shapes, 8 points along a guide by default, so on waist-long hair the straight
+pieces between points (10 cm) cut into the back; and with one guide per 40 strands, the strands drawn between two guides
+lying round the back cut a chord into it. `HairGroomsCommandlet` now gives each guide 32 points (`StrandsSize`, about
+2.5 cm apart) and one guide per 20 strands, each strand following only its nearest guide (`bUseUniqueGuide`: blended
+between a guide over the shoulder and one down the back, a strand was drawn through the chest). Round 4 cost about 1.3
+ms of GPU per strand-haired person (4 people: 20.4 to 25.6 ms). The 180-degree jumps in the creator's walk turned out to be frame hitches (a quarter to half a second): a pawn's
+turn now advances by at most a twentieth of a second of turning per frame, so after a hitch it finishes the turn over the
+next frames instead of landing it at once (`PawnActor`; log `PAWN facing snap` for any left). With the hair simulated through every turn and hitch (round 7) it blew into a frizzy cloud after hitches, and with
+the simulation off (`r.HairStrands.Simulation 0`) the authored hair lies clear of the body the whole time. So **while a
+body turns faster than 240 degrees a second, or a frame takes longer than 0.1 s**, its hair is held at that resting
+shape on the head, turning with the body, and swings freely from there 0.08 s after (`Pawns.StrandHairTurnHold`,
+`Pawns.StrandHairHitch`, `Pawns.StrandHairTurnHoldAfter`; the groom's simulation is reset each held frame; log
+`STRANDHAIR turn hold N`). Still open: thin dark streaks on the chest and belly show even with the simulation off, so
+they are shadow or rendering, not hair through the body. Dressed bodies are clear (the
 shapes stand 3 cm further out). `-CreatorRecord=1` with the demo also saves every other frame of the walk
-(`strandwalk_NNNN.png`).
+(`strandwalk_NNNN.png`). `-CreatorStrandWalkPitch=-70` holds the walk's view still, from one side and looking down
+at that pitch, so a turn shows whether the hair goes round the body or through it.
+
+## One barrier, for good (sneed, 2026-11-25)
+
+sneed: "why is it so hard to have a system that avoids hair clipping issues? even when i change brow height it seems to
+clip. also the longer hair still clips shoulder blades ... when i stop and start the acceleration of long hair still
+makes my hair clip my skull". Measured on CreatorFemale (cloud, `bpy`, the PC's own body and grooms.json), there were
+three holes, each a different one from the ones fixed before:
+
+- **The barrier was inside the body, with gaps.** The shapes stood 1.5 mm (head) and 4 mm (body) inside the skin, and
+  between them hair could sink 3.8 mm into the scalp and 6.6 mm into the back (median; 6.9 mm and 1 cm for 1 point in
+  10) before anything stopped it. Unreal also gave each guide a collision thickness tapering from 1 mm at the root to
+  0.1 mm at the tip, so the lower half of long hair lay on the shapes themselves. Now `grow_hair.py` fits the shapes to
+  reach **out** of the skin: the head's 26 spheres up to 1 mm (`HEAD_MARGIN`), the neck's the same, the body's up to
+  6 mm (`BODY_MARGIN`). Hair can sink 0.9 mm into the scalp (2.4 mm for 1 in 10) and none into the back (median -1.2 mm,
+  3.5 mm for 1 in 10). Every guide is 2 mm thick to the collision from root to tip (`StrandHairGuideRadiusCm`, set by
+  `HairGroomsCommandlet`), and the game makes each physics shape 2 mm smaller, so shape plus thickness lands exactly on
+  the fitted barrier. The hair is grown outside it (`clear_of_shapes`: every point of a simulated style 1 mm past the
+  body's shapes), so resting hair never starts inside it: it can only meet it when it swings or the body moves.
+- **Drawn strands under their guide.** Unreal moves only the guides (one strand in 20) and draws each strand at its rest
+  offset from its nearest guide. Its own guides were any strands, so a strand lying under its guide (the hair layer is
+  up to 8 mm deep) went that far into the skin whenever the guide was pressed onto the body. Now `grow_hair.py` writes
+  the guides itself (`choose_guides`, curve attribute `groom_guide` 1, extra copies so every strand is still drawn): the
+  hair is split into patches round random strands and each patch's guide is its innermost strand, so every drawn strand
+  lies on or over its guide. The commandlet imports them (`GuideType=Imported` when `grooms.json` says the file has
+  guides).
+- **The sliders moved skin out from under the hair.** The hair followed the head sliders by the skull sphere's even
+  growth. The head width slider widens the head 16% and leaves its height alone, so the sides came 7 mm out through the
+  hair; the brow slider moves the forehead under the hairline 7 mm up. Now `grow_hair.py` (`head_axes`) fits each
+  slider's scalp movement as a scale along each axis about the skull centre plus a move (head width: 0.2 mm left over),
+  and keeps what that leaves at each scalp vertex (mm out along the skin's normal: brow 3.1 mm, the imp, orc and
+  masculine faces 4 to 7 mm). The game adds the sliders up by each person's weights, leftovers point by point, and
+  grows the hair about the skull centre until it clears the largest leftover less the 1 mm the hair lies off the scalp
+  (`StrandHairHeadShapeOf`; log `STRANDHAIR head sliders on ...`), so skin is never left outside the hair, for any slider
+  added later too. The head's collision spheres move and shrink with it (a physics asset per head shape to the mm).
+- **Start and stop.** Walking and running reach full speed in about a tenth of a second (a jolt of 6 to 7 g at the
+  start), which flung long hair through the barrier. The hair is now simulated in the upper chest's frame feeling 30% of
+  the body's starts and stops (`Pawns.StrandHairInertia`, Unreal's local simulation `LinearVelocityScale`) and all of its
+  turning. The 2026-11-22 trial of local simulation went through the component's `bOverrideSettings`, which also replaced
+  the groom's bend stiffness and collision thickness with the component's defaults (soft, 0.01 mm): it swung stiffly and
+  sank. Only `SimulationSetup` is set now (Unreal reads it either way). A severed head simulates in its own head's frame.
+
+Still grooms (Buzz, the afro) and the undercoats are left where they were grown (they never move, so never meet the
+shapes). Needs the `hair-grow` and `hair-grooms` art steps again (`update-and-play.bat` runs them).
+
+## The scalp follows the hair (2026-11-28)
+
+sneed (2026-11-28): "some races or elongated skull types have the scalp visible ... can you fix this with a system wide
+fix?" The game moves the hair with a person's head sliders by one scale per axis about the skull centre and a move
+(`head_axes`), and lifts it for what that leaves. MakeHuman's brow ridge target also pushes the back of the crown out
+(at full it moves the scalp up to 6 cm), and with the ethnic base shapes a Melanesian preset left skin 10 mm out at the
+back of the crown while the lift (capped at 12%) floated the hair 9 mm off everywhere else. No one transform follows
+that, so the scalp now follows the hair instead:
+
+- **`tools/makehuman/scalp_follow.py`** (plain numpy, run by `mh_creator.py` on the variant builds' vertex dumps before
+  the base is built with them; one extra plain build `_base` gives the rest positions): each morph's change on the
+  hair-covered scalp (inside grow_hair's hairline) is replaced by the scale per axis and move that fit it best, blended
+  back to the morph's own change from 5 to 17 degrees under the hairline (forehead, temples, nape) and kept off the ears.
+  Ear morphs (pointed, large, sticking out, the cat head) and the live face units are left as they are. Every mesh gets
+  the same rule by where its vertices are (wig cards and hats sit on the scalp too). The scalp then changes exactly as
+  the game moves the hair, for any mix (the fits add up), so `scalp_left_mm` comes out near zero and the lift with it.
+  The face below the hairline is untouched; a bald head keeps each slider's overall change but not the brow ridge's
+  bulge at the back.
+- Measured in the cloud on the PC's CreatorFemale and CreatorMale (surface to surface: each morphed scalp vertex against
+  the moved hair surface), 13 mixes (Melanesian, West African, East Asian, brow ridge and forehead at full, orc, imp,
+  masculine...): skin out at most 1.1 mm (1.6 mm on the man at full brow ridge; the hair lies 1.2 mm off the scalp), hair
+  float median about 1 mm (lower brows 3 to 6 mm). Before: up to 20 mm out, 9 mm float.
+- **The body's collision follows the body sliders.** Morphs move no bones, so the shapes the hair rests on stayed on the
+  base's skin while broad shoulders, a heavy, masculine or orc build and the ethnic shapes moved that skin 1.5 to 7 cm
+  out past them (measured): resting long hair sank into the shoulders and back. `grow_hair.py` `collision_morphs` writes
+  per slider and shape the average move of the skin the shape guards (within 12 mm of it) and how much it must grow
+  (85th percentile); the game adds them up by morph weight (`StrandHairBodyMovesOf`) and moves and grows the shapes, and
+  refits when they change. Cloud check: that skin's 95th percentile went from 13 to 68 mm outside to under 1 mm.
+- **Hair colour:** the MetaHuman material's melanin came from 1 - 1.6 sqrt(luminance), which gave every blond none at
+  all: platinum white. `StrandHairMelanin` maps the creator's palette by luminance (black 1, brown 0.64, light brown
+  0.43, blond 0.2, platinum 0.08, the Drow's white 0).
+- **Eyelashes:** their material was never tinted, so every lash was the texture's own pale colour. Now near black with
+  18% of the hair colour; the Drow's take the hair colour.

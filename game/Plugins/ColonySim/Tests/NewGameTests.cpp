@@ -312,13 +312,66 @@ TEST_CASE("Trait points: colonists made this way spend the whole pool, and skill
                 CHECK(shooting->level >= 3);
             }
         }
+        // sneed (2026-11-24): 30 skill levels spread over the usable skills, none in a disabled one; one major and one
+        // minor passion, on usable skills.
+        int base = 0;
+        int majors = 0;
+        int minors = 0;
         for (const SkillRecord& s : c.skills) {
             CHECK(s.level >= 0);
             CHECK(s.level <= 20 + std::max(0, s.bonus));
+            base += s.level - s.bonus;
+            if (s.disabled) {
+                CHECK(s.level - s.bonus == 0);
+                CHECK(s.passion == Passion::None);
+            }
+            majors += s.passion == Passion::Major ? 1 : 0;
+            minors += s.passion == Passion::Minor ? 1 : 0;
         }
+        CHECK(base == 30);
+        CHECK(majors == 1);
+        CHECK(minors == 1);
     }
     CHECK(seenSkillTrait > 0);
     CHECK(seenNegative > 0);
+
+    // Taking a trait that disables a skill moves that skill's levels and passion to the others: still 30, still one each.
+    {
+        Colonist c;
+        std::string error;
+        ColonistGenOptions options;
+        options.traitPoints = 0;
+        NG_REQUIRE(generateColonist(*defs, 5, false, c, error, options));
+        SkillRecord* shooting = nullptr;
+        for (SkillRecord& s : c.skills) {
+            shooting = s.def == "Shooting" ? &s : shooting;
+        }
+        NG_REQUIRE(shooting != nullptr);
+        shooting->level += 4;  // make sure it has levels and the major passion to give away
+        for (SkillRecord& s : c.skills) {
+            if (s.passion == Passion::Major) {
+                s.passion = Passion::None;
+            }
+        }
+        shooting->passion = Passion::Major;
+        int before = 0;
+        for (const SkillRecord& s : c.skills) {
+            before += s.level - s.bonus;
+        }
+        setColonistTraits(*defs, c, {TraitRecord{"Pacifist", 0}});
+        int after = 0;
+        int majors = 0;
+        for (const SkillRecord& s : c.skills) {
+            after += s.level - s.bonus;
+            majors += s.passion == Passion::Major ? 1 : 0;
+        }
+        CHECK(c.skill("Shooting")->disabled);
+        CHECK(c.skill("Shooting")->level - c.skill("Shooting")->bonus == 0);
+        CHECK(c.skill("Melee")->level - c.skill("Melee")->bonus == 0);
+        CHECK(c.skill("Shooting")->passion == Passion::None);
+        CHECK(after == before);
+        CHECK(majors == 1);
+    }
 
     // The backstory way is unchanged: no point-only traits drawn there.
     for (uint64_t seed = 1; seed <= 200; ++seed) {
@@ -461,4 +514,61 @@ TEST_CASE("Title backdrop: a wild rainforest tile in the morning, with no people
     CHECK(sim.time().hourOfDay() == 7);
     CHECK(sim.time().steps == 0);
     CHECK(sim.plants().count() > 0);
+}
+
+TEST_CASE("Crash Landed lands in a clearing: no trees or tall plants round the people and the cargo, grass stays") {
+    const auto defs = newGameDefs();
+    const Def* scenario = defs->find("Scenarios", "CrashLanded");
+    NG_REQUIRE(scenario != nullptr);
+    const double radius = scenario->number("landingClearRadiusM", 0.0);
+    NG_REQUIRE(radius >= 8.0);
+    const auto tall = [](const Sim& on, CellPos c) {
+        if (!on.plants().has(c)) {
+            return false;
+        }
+        const Def& d = on.defs().get(on.plants().defAt(c));
+        return d.flag("plant.isTree") || d.number("pathCost", 0.0) > 0.0;
+    };
+    for (const uint64_t seed : {3ULL, 7ULL, 11ULL}) {
+        SimSettings settings = newGameSettings(seed);
+        settings.world.enabled = true;  // the tropical jungle Crash Landed lands in
+        Sim sim(settings, defs);
+        for (const std::string& e : sim.setupErrors()) {
+            MESSAGE(e);
+        }
+        NG_REQUIRE(sim.setupErrors().empty());
+        NG_REQUIRE(sim.stockpileCell().has_value());
+        CHECK(sim.biome().rfind("Tropical", 0) == 0);
+        const CellPos landing = *sim.stockpileCell();
+        int tallLeft = 0;
+        int trees = 0;
+        int kept = 0;
+        for (int y = 0; y < sim.map().height(); ++y) {
+            for (int x = 0; x < sim.map().width(); ++x) {
+                const CellPos c{x, y, 0};
+                const double dx = x - landing.x;
+                const double dy = y - landing.y;
+                const bool inside = dx * dx + dy * dy <= radius * radius;
+                trees += sim.plants().isTree(c) ? 1 : 0;
+                tallLeft += inside && tall(sim, c) ? 1 : 0;
+                kept += inside && sim.plants().has(c) && !tall(sim, c) ? 1 : 0;
+            }
+        }
+        CHECK(tallLeft == 0);
+        CHECK(trees > 50);  // only the clearing goes; the jungle stays
+        CHECK(kept > 0);    // grass is left
+        // The people and the starting kit are in the clearing.
+        for (const Entity e : newGameColonists(sim)) {
+            const CellPos at = cellOf(sim.things().registry().get<Position>(e));
+            const double dx = at.x - landing.x;
+            const double dy = at.y - landing.y;
+            CHECK(dx * dx + dy * dy <= radius * radius);
+        }
+        const Position mid{static_cast<float>(landing.x) + 0.5f, static_cast<float>(landing.y) + 0.5f, 0};
+        CHECK(newGameItemsNear(sim, "MealSurvivalPack", mid, static_cast<float>(radius)) == 50);
+        // The same seed lands in the same clearing.
+        Sim again(settings, defs);
+        CHECK(again.stockpileCell() == sim.stockpileCell());
+        CHECK(again.plants().hash() == sim.plants().hash());
+    }
 }

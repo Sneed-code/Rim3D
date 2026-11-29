@@ -62,6 +62,12 @@ public:
 	 *  False (and nothing sent) if not in direct mode, the game is paused, an order went out this step, or the
 	 *  pawn is not ready to swing. */
 	bool Swing();
+	/** Elden Ring style melee (snapshot souls, docs/design/souls-combat.md): one press is one attack, light or heavy, a
+	 *  running or jump attack when sprinting or in the air. Not held back by the swing under way: the sim keeps the
+	 *  press and plays it when the combo opens. bHold: the heavy button is still held (a charged heavy until released). */
+	bool SoulsSwing(bool bHeavy, bool bHold);
+	/** Lets go of a held (charging) heavy. */
+	bool SoulsRelease();
 	/** Holds the melee weapon up to block. False unless the colonist holds a melee weapon and is ready. */
 	bool Block();
 	/** Right mouse with a shield on the arm: raises the shield (facing where the camera looks) or lowers it. Sends a
@@ -90,8 +96,15 @@ public:
 	UStaticMeshComponent* GetShieldComponent(colony::Entity Pawn) const;
 	/** 0 shield lowered to 1 raised, as drawn now. */
 	float GetShieldRaise(colony::Entity Pawn) const;
+	/** Tests: how the weapon and stance were drawn on this pawn last frame (pinned, why not, the stance clip and weights). */
+	FString DescribePawn(colony::Entity Pawn) const;
+	/** Tests: frames an impale's blade was turned fully through a chest, and how far its line passed from the chest's centre (cm). */
+	int32 GetImpaleFrames() const { return ImpaleFrames; }
+	float GetImpaleMiss() const { return ImpaleMiss; }
 	/** Weapons drawn in the hands of pawns now. */
 	int32 CountWeaponsInHands() const;
+	/** How fast a shown spinning gun part (the minigun's barrels) turns, 0 to 1 of its top speed (the motor loop's pitch). */
+	float GetSpinShare(colony::Entity Pawn) const;
 	/** Weapons drawn on one pawn, in the hands and on the body. */
 	int32 CountVisibleWeapons(colony::Entity Pawn) const;
 	/** "Q switch:  [rifle]  revolver  club": what the pawn carries, the one in the hands in brackets. */
@@ -158,6 +171,11 @@ private:
 		/** A real gun model (assets/guns.json): its body is Component, its other parts ride on it. */
 		bool bArt = false;
 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
+		/** Each of Parts' index in the gun's assets/guns.json parts, and a spinning part's speed (turns a second) and angle. */
+		TArray<int32> PartDefs;
+		float SpinSpeed = 0.0f;
+		float SpinAngle = 0.0f;
+		float SpinShare = 0.0f;  // SpinSpeed over the part's top speed (0 to 1): the motor sound follows it
 	};
 
 	struct FPawnWeapons
@@ -170,6 +188,8 @@ private:
 		uint64 ShieldKey = 0;
 		float ShieldRaise = 0.0f;
 		float ShieldSlung = 0.0f;
+		/** What the drawing did with this pawn's weapon last frame (smoke tests, DescribePawn). */
+		FString Debug;
 		/** 0 holstered to 1 drawn (ready), the other hand's grip on a two-handed weapon (0 to 1), and whether this
 		 *  drawing set that grip (so it lets it go once, and leaves other users of the hand IK alone). */
 		float Ready = 0.0f;
@@ -188,6 +208,12 @@ private:
 		float BlockBlend = 0.0f;
 		float HandFree = 0.0f;
 		float SwingBlend = 0.0f;  // a swing with no clip: the weapon itself follows the procedural swing
+		/** Through a full-body clip that is not a swing (a roll, a stagger), the weapon rides with the upper body: its
+		 *  place in the neck's frame from before the clip (captured while no clip plays), how far it rides (0 to 1). Both
+		 *  hands stay on it the whole time, so an arm never crosses the tumbling body and snaps back (sneed 2026-11-24). */
+		FTransform WeaponInNeck = FTransform::Identity;
+		bool bWeaponInNeck = false;
+		float ClipRide = 0.0f;
 		bool bPinned = false;
 		/** A held weapon drawn away from its hand this long (real seconds), and how long it is kept on the hand's own
 		 *  grip after that (no place, no pinned hands) so it never floats. */
@@ -196,9 +222,21 @@ private:
 		bool bFloatLogged = false;
 		/** The finisher's share of the weapon's pose (0 to 1). */
 		float FinisherBlend = 0.0f;
+		/** The impale (a riposte, sneed 2026-11-28): how far the blade is turned to run through the victim's chest (0 to 1),
+		 *  and the grip and point in the weapon's frame (cm) from the last placing. */
+		float ImpaleBlend = 0.0f;
+		colony::Entity ImpaleTarget = colony::kNoEntity;  // the snapshot names the target only through the wind-up
+		FVector PinMain = FVector::ZeroVector;
+		FVector PinTip = FVector::ZeroVector;
 		/** How far the finisher's weapon had to come back to stay in reach (cm), and the extra forward bend that answers it (degrees). */
 		float FinisherShort = 0.0f;
 		float FinisherReachBend = 0.0f;
+		/** Aimed anchors held steady (sneed 2026-11-23: "whenever i move aiming my character vibrates and wobbles"): the
+		 *  head and right shoulder in the actor's frame, smoothed so the step bob of the walk cycle doesn't shake the
+		 *  aimed gun (the hands follow the gun, so the arms stay steady; the legs and body animate as before). */
+		FVector SteadyHead = FVector::ZeroVector;
+		FVector SteadyShoulder = FVector::ZeroVector;
+		bool bSteadyValid = false;
 	};
 	int32 FloatFrames = 0;
 	int32 FloatFixes = 0;
@@ -216,6 +254,12 @@ private:
 	const TCHAR* PinFailReason = TEXT("");
 	/** The finisher's weapon pose now (docs/design/lock-on.md "Finishers"): drawn, and the one the hands close on (they
 	 *  differ for a reverse grip: the blade comes out under the fist), and how much of it shows. False if none. */
+	/** Through an impale: the weapon in the hand turned about its grip so the blade runs through the victim's chest. */
+	FTransform ImpaleAim(const colony::ThingView& View, FPawnWeapons& Pawn, const FTransform& Weapon);
+	/** Impales drawn into a chest (frames), and how far the last one's blade line passed from the chest's centre (cm). */
+	int32 ImpaleFrames = 0;
+	int32 RagdollStrikes = 0;  // blows drawn on a lying ragdoll's chest instead of the sim spot
+	float ImpaleMiss = -1.0f;
 	bool FinisherPose(const ASimPawnActor& Actor, const colony::ThingView& View, const HoldDraw::FPoints& Points, float Size, FTransform& OutDrawn,
 					  FTransform& OutPinned, float& OutWeight);
 
@@ -256,10 +300,27 @@ private:
 	TMap<uint64, TObjectPtr<UStaticMesh>> ShieldMeshes;
 
 	TMap<uint32, FPawnWeapons> Weapons;
+	/** World seconds each pawn last fired (ShotFired), for a minigun's spinning barrels. */
+	TMap<uint32, float> LastShotAt;
 	FDelegateHandle EventHandle;
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	int32 LastGeneration = -1;
 	int64 LastOrderStep = -1;
+	/** A click during a swing is kept this long (real seconds) and swings the moment the last one lets it (sneed
+	 *  2026-11-24: "make sure you can still punch immediately after so there's no delay between"). */
+	double SwingBufferedUntil = 0.0;
+	/** A souls press not sent yet (one order per step): kept until the next step, as heavy or light. */
+	bool bSoulsPending = false;
+	bool bSoulsPendingHeavy = false;
+	double SoulsPendingAt = 0.0;
+	/** A heavy press is held: its release goes to the sim (the charge ends). */
+	bool bSoulsHolding = false;
+	/** The attack button went down at this real time and is still down: let go before WeaponSoulsHeavyHoldSeconds it is a
+	 *  light attack, held past it a heavy that charges while held (sneed 2026-11-27: hold left click for the strong attack). */
+	bool bSoulsButtonDown = false;
+	bool bSoulsHeavyFired = false;
+	double SoulsButtonAt = 0.0;
+	bool bSoulsReleasePending = false;
 	float FrameDelta = 0.0f;
 	/** The right-mouse shield: whether the player wants it up, for which pawn, the way it was last sent and when (real seconds). */
 	bool bShieldWanted = false;

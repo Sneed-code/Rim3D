@@ -168,11 +168,15 @@ std::string soundMaterialOf(const DefDatabase& db, DefId def) {
     return {};
 }
 
+namespace {
+std::string soundFirstCue(const DefDatabase& db, std::initializer_list<std::string> cues);
+}  // namespace
+
 std::string soundMeleeCue(const DefDatabase& db, const Event& e) {
     const std::string& m = e.message;
     // A blow into a wall or rock comes as "missed" (no pawn was struck) with `hit` Building or Rock.
     if (m == "missed" && e.hit != ProjectileHitKind::Building && e.hit != ProjectileHitKind::Rock &&
-        e.hit != ProjectileHitKind::Plant)
+        e.hit != ProjectileHitKind::Plant && e.hit != ProjectileHitKind::Ground)
         return {};
     if (m == "dodged") return "Dodge";
     // The weapon's material (its stuff, else its def), wood or steel: a stone club rings hard like steel, a cloth one is wood.
@@ -184,11 +188,24 @@ std::string soundMeleeCue(const DefDatabase& db, const Event& e) {
     const Def* weaponDef = soundDef(db, e.def);
     const std::string slot = weaponDef != nullptr ? soundSlot(*weaponDef, "hit") : std::string();
     if (flesh) {
+        // A light blade (sneed 2026-11-28: one-handed swords, knives, dual blades, scythe arms) has its own set for
+        // flesh and plain clothes (its `flesh` cue, one of the folder's files at random).
+        if (weaponDef != nullptr) {
+            if (std::string own = soundSlot(*weaponDef, "flesh"); !own.empty() && db.find("SoundCues", own) != nullptr) return own;
+        }
         // A blade sounds like itself in flesh (its `hit`: Flesh_Cut, Flesh_Stab); a blunt blow by what it is made of.
         if (!slot.empty() && slot != "Flesh_Blunt") return slot;
         if (!weapon.empty() && !slot.empty()) return "Hit_" + weapon + "_Flesh";
         if (!slot.empty()) return slot;
         return weaponDef != nullptr && weaponDef->text("race.intelligence") == "Humanlike" ? "Punch" : "Flesh_Bite";
+    }
+    // A blow taken on a raised shield (sneed 2026-11-28: "get rid of the ringing noise in the duel"): a short dull knock on
+    // the boards or the plate, not the long ring of two blades meeting.
+    if (m == "blocked") {
+        const Def* struck = soundDef(db, e.struckDef);
+        if (struck != nullptr && struck->has("gear.shield")) {
+            if (std::string knock = soundFirstCue(db, {"Block_Shield"}); !knock.empty()) return knock;
+        }
     }
     // Struck something else: the parrying weapon, a shield, armour, a wall, or rock.
     std::string surface = soundMaterialOf(db, e.struckStuff);
@@ -196,6 +213,7 @@ std::string soundMeleeCue(const DefDatabase& db, const Event& e) {
     if (surface.empty()) {
         if (e.hit == ProjectileHitKind::Rock) surface = "Stone";
         else if (e.hit == ProjectileHitKind::Plant) surface = "Wood";  // a tree trunk
+        else if (e.hit == ProjectileHitKind::Ground) surface = "Dirt";  // the earth under a body
         else if (e.hit == ProjectileHitKind::Building) surface = "Stone";
         else if (m == "deflected" || e.hit == ProjectileHitKind::Armor) surface = "Steel";  // plate turns a blow
         else if (m == "blocked") surface = "Steel";
@@ -205,7 +223,12 @@ std::string soundMeleeCue(const DefDatabase& db, const Event& e) {
         return surface == "Steel" || surface == "Stone" ? "Melee_Clang" : "Punch";
     }
     if (surface.empty()) return {};
-    return "Hit_" + weapon + "_" + surface;
+    // A weapon that sounds the same on everything (the plasma sword's `hitAll`).
+    if (const std::string all = soundSlot(*weaponDef, "hitAll"); !all.empty()) return all;
+    // sneed 2026-11-23: an edge sounds sharp on every surface, a club or hammer blunt, whatever it is made of
+    // (Hit_Sharp_<surface>, Hit_Blunt_<surface>); the older weapon-material pairs are the fallback.
+    const bool sharp = slot == "Flesh_Cut" || slot == "Flesh_Stab";
+    return soundFirstCue(db, {std::string(sharp ? "Hit_Sharp_" : "Hit_Blunt_") + surface, "Hit_" + weapon + "_" + surface});
 }
 
 std::string soundSurfaceOfStep(const std::string& step) {
@@ -281,6 +304,22 @@ void soundMeleeHit(const DefDatabase& db, const Event& e, std::vector<SoundPlay>
     out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
 }
 
+// A weapon's own sound on top of every blow that lands on something (its `hitExtra` slot: the zeushammer's electric
+// burst, sneed 2026-11-23), `hitExtraMech` instead on a mechanoid (a far bigger discharge).
+void soundMeleeExtra(const DefDatabase& db, const SoundDefOf& defOf, const Event& e, std::vector<SoundPlay>& out) {
+    const bool landed = e.message == "hit" || e.message == "blocked" || e.message == "deflected" ||
+                        (e.message == "missed" && e.hit != ProjectileHitKind::None);
+    const Def* weapon = landed ? soundDef(db, e.def) : nullptr;
+    if (weapon == nullptr) return;
+    std::string cue;
+    if (e.hit == ProjectileHitKind::Pawn || e.hit == ProjectileHitKind::Armor) {
+        const Def* target = soundDefOfEntity(db, defOf, e.target);
+        if (target != nullptr && target->text("race.intelligence") == "Mechanoid") cue = soundSlot(*weapon, "hitExtraMech");
+    }
+    if (cue.empty()) cue = soundSlot(*weapon, "hitExtra");
+    if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+}
+
 // The voice slot of a pawn's gender ("femaleHit"), or null when it has no voice.
 const char* soundVoiceSlot(SoundGender gender, SoundVoice voice) {
     if (gender == SoundGender::Female) return voice == SoundVoice::Hit ? "femaleHit" : "femaleScream";
@@ -338,6 +377,12 @@ void soundHitVoice(const DefDatabase& db, const Event& e, const SoundDefOf& defO
 
 }  // namespace
 
+std::string soundDownedVoice(const Def& pawnDef, SoundGender gender) {
+    if (gender == SoundGender::Female) return soundSlot(pawnDef, "femaleDowned");
+    if (gender == SoundGender::Male) return soundSlot(pawnDef, "maleDowned");
+    return {};
+}
+
 std::string soundLovinCue(SoundGender a, SoundGender b) {
     const int women = (a == SoundGender::Female ? 1 : 0) + (b == SoundGender::Female ? 1 : 0);
     const int men = (a == SoundGender::Male ? 1 : 0) + (b == SoundGender::Male ? 1 : 0);
@@ -360,7 +405,8 @@ std::string soundStepCue(const DefDatabase& db, DefId terrain) {
 }
 
 void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defOf, std::vector<SoundPlay>& out,
-                   const SoundGenderOf& genderOf, const SoundStepAt& stepAt) {
+                   const SoundGenderOf& genderOf, const SoundStepAt& stepAt, const SoundAliveOf& aliveOf) {
+    const auto voiced = [&](Entity pawn) { return !aliveOf || pawn == kNoEntity || aliveOf(pawn); };
     switch (e.type) {
         case EventType::ShotFired: {
             const Def* gun = soundDef(db, e.def);
@@ -373,13 +419,20 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 p.delay = 0.45f;
                 out.push_back(p);
             }
+            // A pump gun is racked after each shot (its `pump`, sneed 2026-11-24: "pump shotguns don't have the shotgun sounds").
+            const std::string pump = gun != nullptr ? soundSlot(*gun, "pump") : std::string();
+            if (!pump.empty() && e.thing != kNoEntity && db.find("SoundCues", pump) != nullptr) {
+                SoundPlay p = soundOn(pump, e.thing);
+                p.delay = 0.35f;
+                out.push_back(p);
+            }
             break;
         }
         case EventType::ProjectileHit: {
             const std::string cue = soundImpactCue(db, e, stepAt);
             if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             if (e.hit == ProjectileHitKind::Pawn) {
-                soundHitVoice(db, e, defOf, genderOf, out);
+                if (voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
             } else if (e.hit == ProjectileHitKind::Rock || e.hit == ProjectileHitKind::Armor ||
                        (e.hit == ProjectileHitKind::Building && cue.find("_Wood") == std::string::npos)) {
                 // A bullet off stone or steel whines away now and then (a quarter of the time, by a hash of the hit).
@@ -401,7 +454,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         }
         case EventType::MeleeHit:
             soundMeleeHit(db, e, out);
-            soundHitVoice(db, e, defOf, genderOf, out);
+            soundMeleeExtra(db, defOf, e, out);
+            if (voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
             break;
         // A hit softened by a raised shield (docs/design/shields.md); one it stopped already sounds as a blocked blow or an
         // armour impact.
@@ -442,7 +496,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::PawnPartLost: {
             const Def* pawn = soundDefOfEntity(db, defOf, e.thing);
             const std::string cue = soundSlotOr(pawn, "hurt", "");
-            if (!cue.empty()) out.push_back(soundOn(cue, e.thing));
+            if (!cue.empty() && voiced(e.thing)) out.push_back(soundOn(cue, e.thing));
             if (e.type == EventType::PawnPartLost) {
                 // Gore (sneed, 2026-11-20): a limb comes off with a wet tear and a crack of bone, a head with a heavier
                 // chop; the piece slaps down on the ground a moment later. Mechanoids (a `gore` slot of "none") don't.
@@ -456,6 +510,18 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                         p.delay = 0.5f;
                         out.push_back(p);
                     }
+                }
+            }
+            break;
+        }
+        case EventType::PawnGibbed: {
+            // The trunk bursts (sneed, 2026-11-22): its tear came with the PawnPartLost; the chunks slap down round about
+            // over the next second.
+            if (db.find("SoundCues", "Gore_Splat") != nullptr && soundSlotOr(soundDefOfEntity(db, defOf, e.thing), "gore", "") != "none") {
+                for (const float delay : {0.35f, 0.6f, 0.9f}) {
+                    SoundPlay p = soundOn("Gore_Splat", e.thing);
+                    p.delay = delay;
+                    out.push_back(p);
                 }
             }
             break;
@@ -518,13 +584,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(p);
             break;
         }
-        case EventType::AlarmChanged: {
-            SoundPlay p;
-            p.cue = "Alarm";
-            p.mode = e.message.rfind("on", 0) == 0 ? SoundMode::LoopStart : SoundMode::LoopStop;
-            out.push_back(p);
-            break;
-        }
+        // The colony alarm makes no sound (sneed 2026-11-28: the looping siren was the "school drill alarm" heard in the
+        // sword and shield range, where the practice foe counts as a raid). The alarm still drafts and the music knows.
         default: break;
     }
 }

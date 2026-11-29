@@ -132,7 +132,7 @@ TEST_CASE("sound: events turn into cues") {
     CHECK(soundTestPlay(db, mh).at(0).cue == "Hit_Wood_Flesh");
     mh.message = "deflected";
     mh.hit = ProjectileHitKind::Armor;
-    CHECK(soundTestPlay(db, mh).at(0).cue == "Hit_Wood_Steel");
+    CHECK(soundTestPlay(db, mh).at(0).cue == "Hit_Blunt_Steel");  // sneed 2026-11-23: sharp and blunt sets by surface
     mh.message = "missed";
     CHECK(soundTestPlay(db, mh).empty());
     mh.message = "hit";
@@ -160,15 +160,13 @@ TEST_CASE("sound: events turn into cues") {
     CHECK(plays.at(0).mode == SoundMode::LoopStop);
     CHECK(plays.at(0).cell == CellPos{4, 5, 0});
 
-    // The colony alarm is a loop heard everywhere.
+    // The colony alarm is silent (sneed 2026-11-28: no siren, it rang like a school drill in the duel).
     Event alarm;
     alarm.type = EventType::AlarmChanged;
     alarm.message = "on: raiders";
-    plays = soundTestPlay(db, alarm);
-    CHECK(plays.at(0).mode == SoundMode::LoopStart);
-    CHECK(!plays.at(0).hasPos);
+    CHECK(soundTestPlay(db, alarm).empty());
     alarm.message = "off: calm";
-    CHECK(soundTestPlay(db, alarm).at(0).mode == SoundMode::LoopStop);
+    CHECK(soundTestPlay(db, alarm).empty());
 
     // Events that name only an entity find its def through the callback; no callback, no sound.
     const Entity pawn = static_cast<Entity>(7);
@@ -433,23 +431,31 @@ TEST_CASE("sound: melee blows sound by what strikes what") {
     e.stuff = DefId{};
     e.def = mace;
     CHECK(soundMeleeCue(db, e) == "Hit_Steel_Flesh");
-    // A blade sounds like itself.
+    // A light blade in flesh (sneed 2026-11-28): the knife, the gladius and the reaper's arms pick from sneed's own set;
+    // a heavier blade sounds like itself.
     e.def = knife;
+    CHECK(soundMeleeCue(db, e) == "Hit_Blade_Flesh");
+    e.def = db.idOf("Things", "Melee_Gladius");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blade_Flesh");
+    e.def = db.idOf("Things", "Mech_Scyther");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blade_Flesh");
+    e.def = db.idOf("Things", "Melee_Longsword");
     CHECK(soundMeleeCue(db, e) == "Flesh_Cut");
+    e.def = knife;
     // Parried by a wooden club, blocked by a steel shield, turned by armour, into a wall or rock.
     e.def = mace;
     e.message = "blocked";
     e.struckDef = club;
     e.struckStuff = wood;
-    CHECK(soundMeleeCue(db, e) == "Hit_Steel_Wood");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blunt_Wood");  // the blunt set by what is struck (sneed 2026-11-23)
     e.def = club;
     e.struckStuff = steel;
-    CHECK(soundMeleeCue(db, e) == "Hit_Wood_Steel");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blunt_Steel");
     e.message = "deflected";
     e.hit = ProjectileHitKind::Armor;
     e.struckDef = DefId{};
     e.struckStuff = DefId{};
-    CHECK(soundMeleeCue(db, e) == "Hit_Wood_Steel");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blunt_Steel");
     e.message = "missed";
     e.hit = ProjectileHitKind::None;
     CHECK(soundMeleeCue(db, e).empty());  // a swing through air
@@ -457,11 +463,11 @@ TEST_CASE("sound: melee blows sound by what strikes what") {
     e.hit = ProjectileHitKind::Rock;
     e.def = knife;
     e.stuff = steel;
-    CHECK(soundMeleeCue(db, e) == "Hit_Steel_Stone");
+    CHECK(soundMeleeCue(db, e) == "Hit_Sharp_Stone");  // a blade: the sharp set
     e.hit = ProjectileHitKind::Building;
     e.struckDef = db.idOf("Things", "Wall");
     e.struckStuff = wood;
-    CHECK(soundMeleeCue(db, e) == "Hit_Steel_Wood");
+    CHECK(soundMeleeCue(db, e) == "Hit_Sharp_Wood");
     // Every pairing has its cue.
     for (const char* w : {"Wood", "Steel"}) {
         for (const char* s2 : {"Flesh", "Wood", "Steel", "Stone"}) {
@@ -478,6 +484,23 @@ TEST_CASE("sound: melee blows sound by what strikes what") {
     e.message = "deflected";
     e.hit = ProjectileHitKind::Armor;
     CHECK(soundMeleeCue(db, e) == "Melee_Clang");
+}
+
+TEST_CASE("sound: a sword on a raised shield is a short knock, not a ringing clash (sneed 2026-11-28)") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    Event e;
+    e.type = EventType::MeleeHit;
+    e.def = db.idOf("Things", "Melee_Gladius");
+    e.stuff = db.idOf("Things", "Steel");
+    e.message = "blocked";
+    e.hit = ProjectileHitKind::Armor;
+    e.struckDef = db.idOf("Things", "Apparel_ShieldMedium");
+    e.struckStuff = db.idOf("Things", "Steel");
+    CHECK(soundMeleeCue(db, e) == "Block_Shield");
+    // Blade on blade (a weapon's guard) keeps the clash.
+    e.struckDef = db.idOf("Things", "Melee_Gladius");
+    CHECK(soundMeleeCue(db, e) != "Block_Shield");
 }
 
 TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
@@ -542,6 +565,13 @@ TEST_CASE("sound: every gun sounds like itself") {
     CHECK(plays[1].delay > 0.2f);
     shot.def = db.idOf("Things", "Gun_RecurveBow");
     CHECK(soundTestPlay(db, shot).size() == 1);
+    // The pump shotgun is racked after each shot, before its case lands (sneed 2026-11-24).
+    shot.def = db.idOf("Things", "Gun_PumpShotgun");
+    const auto pumped = soundTestPlay(db, shot);
+    if (pumped.size() != 3) { CHECK(pumped.size() == 3); return; }
+    CHECK(pumped[0].cue == "Shot_Shotgun");
+    CHECK(pumped[2].cue == "Gun_Pump");
+    CHECK(pumped[2].delay > 0.2f);
 }
 
 TEST_CASE("sound: bullets and arrows sound by what they strike") {
@@ -712,4 +742,81 @@ TEST_CASE("sound: what a step says about the ground") {
     CHECK(soundSurfaceOfStep("Step_Water") == "Water");
     CHECK(soundSurfaceOfStep("Step_Tile") == "Stone");
     CHECK(soundSurfaceOfStep("Step_Wood") == "Wood");
+}
+
+TEST_CASE("sound: people lying downed beg and groan; mechanoids and chitinids have their own sounds") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* human = db.find("Things", "Human");
+    if (human == nullptr) { CHECK(false); return; }
+    CHECK(soundDownedVoice(*human, SoundGender::Female) == "Voice_FemDowned");
+    CHECK(soundDownedVoice(*human, SoundGender::Male) == "Voice_MaleDowned");
+    CHECK(soundDownedVoice(*human, SoundGender::Unknown).empty());
+    for (const char* cue : {"Voice_FemDowned", "Voice_MaleDowned"}) {
+        const Def* c = db.find("SoundCues", cue);
+        if (c == nullptr) { CHECK_MESSAGE(false, cue); continue; }
+        CHECK(c->number("every.0", 0.0) >= 3.0);  // now and then, not a constant drone
+        CHECK(c->number("every.1", 0.0) > c->number("every.0", 0.0));
+        CHECK(c->integer("priority", 3) == 1);
+    }
+    const Def* scyther = db.find("Things", "Mech_Scyther");
+    const Def* spider = db.find("Things", "Megaspider");
+    if (scyther == nullptr || spider == nullptr) { CHECK(false); return; }
+    CHECK(soundSlot(*scyther, "idle") == "Animal_Mech_Idle");
+    CHECK(soundSlot(*scyther, "hurt") == "Animal_Mech_Hurt");
+    CHECK(soundSlot(*scyther, "death") == "Animal_Mech_Death");
+    CHECK(soundSlot(*spider, "idle") == "Animal_Chitinid_Idle");
+    CHECK(soundSlot(*spider, "death") == "Animal_Chitinid_Death");
+    CHECK(soundDownedVoice(*scyther, SoundGender::Unknown).empty());
+}
+
+TEST_CASE("sound: a corpse makes no vocals when shot or hit, but the blow itself still sounds (sneed 2026-11-22)") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Entity woman = static_cast<Entity>(11);
+    const DefId human = db.idOf("Things", "Human");
+    const SoundDefOf defOf = [&](Entity e) { return e == woman ? human : DefId{}; };
+    const SoundGenderOf genderOf = [&](Entity) { return SoundGender::Female; };
+    bool alive = true;
+    const SoundAliveOf aliveOf = [&](Entity) { return alive; };
+    Event mh;
+    mh.type = EventType::MeleeHit;
+    mh.def = db.idOf("Things", "Melee_Club");
+    mh.message = "hit";
+    mh.hit = ProjectileHitKind::Pawn;
+    mh.target = woman;
+    mh.amount = 8.0f;
+    int livingGrunts = 0;
+    int deadGrunts = 0;
+    int deadOther = 0;
+    for (int i = 0; i < 100; ++i) {
+        mh.x = static_cast<float>(i) * 0.37f;
+        for (const bool a : {true, false}) {
+            alive = a;
+            std::vector<SoundPlay> out;
+            soundForEvent(db, mh, defOf, out, genderOf, {}, aliveOf);
+            for (const SoundPlay& p : out) {
+                if (p.voice != SoundVoice::None) {
+                    (a ? livingGrunts : deadGrunts) += 1;
+                } else if (!a) {
+                    ++deadOther;
+                }
+            }
+        }
+    }
+    CHECK(livingGrunts > 20);
+    CHECK(deadGrunts == 0);
+    CHECK(deadOther >= 100);  // the club on flesh still sounds
+    // A part torn off a corpse: the gore sounds, no hurt cry.
+    Event lost;
+    lost.type = EventType::PawnPartLost;
+    lost.thing = woman;
+    lost.message = "Arm";
+    alive = false;
+    std::vector<SoundPlay> out;
+    soundForEvent(db, lost, defOf, out, genderOf, {}, aliveOf);
+    for (const SoundPlay& p : out) {
+        CHECK(p.voice == SoundVoice::None);
+        CHECK(p.cue.rfind("Voice_", 0) != 0);
+    }
 }

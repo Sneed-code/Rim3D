@@ -19,6 +19,7 @@
 #include "GunRangeSubsystem.h"
 #include "HoldDraw.h"
 #include "MakeHumanAnimInstance.h"
+#include "ColonyHudSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "PawnActor.h"
 #include "PawnAnimInstance.h"
@@ -28,10 +29,12 @@
 #include "SimSubsystem.h"
 #include "VisualMesh.h"
 
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Hold.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
@@ -61,6 +64,8 @@ namespace
 	// back bends its carrier forward (degrees).
 	constexpr float WeaponReadyRate = 2.5f;
 	constexpr float WeaponCarryBend = 26.0f;
+	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
+	constexpr float WeaponDrawSteadyRate = 4.0f;
 
 	const TCHAR* const WeaponSolidMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 
@@ -73,6 +78,13 @@ namespace
 	constexpr float WeaponForceHandSeconds = 0.6f;
 	// The colonist's view must be this close to the line to a pawn for a swing to pick it (cosine of 70 degrees).
 	constexpr float WeaponSwingCone = 0.34f;
+	// Faster than this (metres per step) with sprint on, a souls attack is a running attack.
+	constexpr float WeaponSoulsRunSpeed = 2.5f;
+	// A souls press kept this long (real seconds) without going (paused, busy) is dropped.
+	constexpr double WeaponSoulsPressSeconds = 0.6;
+	// Held this long, the attack button gives a heavy instead of a light (Elden Ring's R1/R2 on one button, sneed 2026-11-27).
+	TAutoConsoleVariable<float> GWeaponSoulsHeavyHold(TEXT("Melee.HeavyHoldSeconds"), 0.22f,
+		TEXT("Seconds the attack button is held before the swing is a heavy attack (kept held, it charges)."), ECVF_Default);
 	// Hit-stop, real seconds: a hit, armor that turned the blow, a blow a weapon took.
 	constexpr float WeaponHitStopBase = 0.05f;
 	constexpr float WeaponHitStopMax = 0.12f;
@@ -153,6 +165,12 @@ void UWeaponDrawSubsystem::OnSimEvent(const colony::Event& Event)
 			break;
 		case colony::EventType::ShieldBlocked:
 			OnShieldBlocked(Event);
+			break;
+		case colony::EventType::ShotFired:
+			if (const UWorld* World = GetWorld())
+			{
+				LastShotAt.Add(entt::to_integral(Event.thing), World->GetTimeSeconds());
+			}
 			break;
 		case colony::EventType::WeaponSwitched:
 			++SwitchesDone;
@@ -236,7 +254,14 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		Attacker->MeleeHitMoment();
 	}
 
-	const FVector At = WeaponSimToWorld(*Bridge, Event.x, Event.y, Event.z);
+	FVector At = WeaponSimToWorld(*Bridge, Event.x, Event.y, Event.z);
+	// A body lying limp (the downed, a corpse): the blow lands on its drawn chest or head, wherever the ragdoll lies, not
+	// at the sim's spot by its feet (sneed 2026-11-28: "the hit point seems to be where their feet were").
+	if (FVector Strike; Victim && Victim->GetRagdollStrikePoint(Victim->IsHeadPart(*Bridge, Event.part), Strike))
+	{
+		At = Strike;
+		++RagdollStrikes;
+	}
 	FVector Direction = Attacker ? At - Attacker->GetActorLocation() : FVector::ForwardVector;
 	Direction.Z = 0.0;
 	Direction = Direction.GetSafeNormal();
@@ -568,6 +593,7 @@ bool UWeaponDrawSubsystem::MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown
 				Part->AttachToComponent(Shown.Component.Get(), FAttachmentTransformRules::KeepRelativeTransform);
 				Part->SetRelativeTransform(FTransform::Identity);
 				Shown.Parts.Add(Part);
+				Shown.PartDefs.Add(i);
 			}
 		}
 		// The model's own fix-up (zero for the guns so far): the body carries it, the parts ride on the body.
@@ -678,6 +704,7 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingView& View)
 {
 	FPawnWeapons& Pawn = Weapons.FindOrAdd(entt::to_integral(View.id));
+	Pawn.Debug.Reset();
 	const bool bShow = !View.downed && !View.dead && !Actor.IsRagdoll();
 	const float Height = Actor.GetStanceHeight();
 	// The body's own height (docs/design/gear-size.md): every place below was measured on the 1.80 m man, so it is
@@ -811,6 +838,27 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Hold.off = colony::HoldPoint{static_cast<float>(Art->OffHand.X), static_cast<float>(Art->OffHand.Y), static_cast<float>(Art->OffHand.Z)};
 			Hold.rake = Art->Rake;
 		}
+		// One arm (sneed 2026-11-24: a pawn that lost an arm fights on one-handed, the sim drops two-handed weapons): no
+		// second hand on the weapon, and with the right arm gone it goes in the left hand, held mirrored.
+		{
+			const uint16 Severed = Actor.GetSeveredShown();
+			const bool bRightGone = (Severed & (colony::kSeveredRightArm | colony::kSeveredRightForearm)) != 0;
+			const bool bLeftGone = (Severed & (colony::kSeveredLeftArm | colony::kSeveredLeftForearm)) != 0;
+			if ((bRightGone || bLeftGone) && Hold.hand == colony::HoldHand::Right)
+			{
+				Hold.hasOff = Hold.hasSupport = Hold.hasBlockOff = false;
+				if (bRightGone && !bLeftGone)
+				{
+					Hold.hand = colony::HoldHand::Left;
+					for (colony::HoldPlace* P : {&Hold.ready, &Hold.aim, &Hold.block, &Hold.fpReady, &Hold.fpAim, &Hold.fpBlock})
+					{
+						P->at.y = -P->at.y;
+						P->yaw = -P->yaw;
+						P->roll = -P->roll;
+					}
+				}
+			}
+		}
 		// The defs' guns share one shape, so a sidearm without a model of its own is drawn at half size.
 		const float Size = Gear.size * (!Art && Slot == static_cast<int32>(colony::WeaponSlot::Sidearm) ? WeaponSidearmScale : 1.0f);
 
@@ -851,17 +899,33 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		FTransform WeaponPlaced;
 		// A finisher holds the weapon at its place whatever the stance clip or a recent float fix says: its own path
 		// puts the weapon on the body with both hands on it.
-		const bool bFinisherNow = View.meleeFinisher != 0 && !IsGun(Def);
+		// (A finisher that plays a whole-body clip, sneed 2026-11-22, holds the weapon in the hand like any clip swing,
+		// unless it draws its weapon: the impale, sneed 2026-11-28, drives the blade into the chest along its path.)
+		const colony::Sim* FinisherSim = BridgeSource.Get() ? BridgeSource.Get()->GetSim() : nullptr;
+		const bool bFinisherNow = View.meleeFinisher != 0 && !IsGun(Def) && FinisherSim && FinisherSim->melee().finisherDrawsWeapon(View.meleeFinisher);
 		if (bControlled && bPinSlot)
 		{
 			PinFailReason = TEXT("");
 			PinDebug = FString::Printf(TEXT("show %d hands %d standing %d hold %d inhand %.2f places %d force %.2f finisher %d"), bShow ? 1 : 0, bHands ? 1 : 0,
 				bStanding ? 1 : 0, bHold ? 1 : 0, InHand, GWeaponPlaces.GetValueOnGameThread(), Pawn.ForceHandSeconds, static_cast<int32>(View.meleeFinisher));
 		}
+		if (bPinSlot)
+		{
+			Pawn.Debug += FString::Printf(TEXT("show %d hands %d standing %d (%.2f) hold %d inhand %.2f ready %.2f force %.2f"), bShow ? 1 : 0, bHands ? 1 : 0,
+				bStanding ? 1 : 0, Height, bHold ? 1 : 0, InHand, Pawn.Ready, Pawn.ForceHandSeconds);
+		}
 		if (bShow && bHands && (bStanding || bFinisherNow) && bHold && bPinSlot && InHand > 0.0f && GWeaponPlaces.GetValueOnGameThread() != 0 &&
 			(Pawn.ForceHandSeconds <= 0.0f || bFinisherNow))
 		{
+			PinFailReason = TEXT("");
 			HoldDraw::FPoints Points = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
+			// A one-handed club or hammer held up to block takes the other hand on its haft (the style's `blockOff`),
+			// eased in with the block (sneed 2026-11-24: the mace's and zeushammer's left hand stayed up in the air).
+			if (!Points.bOff && Hold.hasBlockOff && !HasShieldOnArm(View) && Pawn.BlockBlend > 0.01f)
+			{
+				Points.Off = FVector(Hold.blockOff.x, Hold.blockOff.y, Hold.blockOff.z);
+				Points.bOff = true;
+			}
 			const UStaticMeshComponent* Body = Shown.Component.Get();
 			const FBox Bounds = Body && Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
 			if (Bounds.IsValid)
@@ -875,6 +939,10 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			}
 			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced);
 			bAnyPinned = bAnyPinned || bPinned;
+			Pawn.PinMain = Points.Main * Size;
+			Pawn.PinTip = Points.Tip * Size;
+			Pawn.Debug += FString::Printf(TEXT(", pinned %d %s, block %.2f, hand free %.2f, ride %.2f"), bPinned ? 1 : 0, PinFailReason, Pawn.BlockBlend,
+				Pawn.HandFree, Pawn.ClipRide);
 			if (bControlled)
 			{
 				PinDebug += FString::Printf(TEXT(", pinned %d%s%s, aim %.2f, hand free %.2f, finisher blend %.2f"), bPinned ? 1 : 0, PinFailReason[0] != 0 ? TEXT(" because ") : TEXT(""),
@@ -892,9 +960,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			// back); in the hand while a swing or a full-body clip moves the hand.
 			FTransform InHandWorld = WeaponInHand * HandWorld;
 			InHandWorld.SetScale3D(FVector::OneVector);
-			const float Free = MeleePose::EaseInOut(FMath::Clamp(Pawn.HandFree, 0.0f, 1.0f));
+			// Riding a clip, in the hand too: the hands are solved on this frame's pose, the place was from the last one.
+			const float Free = MeleePose::EaseInOut(FMath::Clamp(FMath::Max(Pawn.HandFree, Pawn.ClipRide), 0.0f, 1.0f));
 			Hands = FTransform(FQuat::Slerp(WeaponPlaced.GetRotation(), InHandWorld.GetRotation(), Free),
 				FMath::Lerp(WeaponPlaced.GetLocation(), InHandWorld.GetLocation(), static_cast<double>(Free)));
+			Hands = ImpaleAim(View, Pawn, Hands);
 		}
 		else if (bInHandFrame)
 		{
@@ -980,6 +1050,22 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				Part->SetVisibility(bShow);
 			}
 		}
+		// A minigun's barrels spin up while it fires and run down after (docs/design/neon-assets.md "Minigun").
+		for (int32 P = 0; Art && bShow && P < Shown.Parts.Num() && P < Shown.PartDefs.Num(); ++P)
+		{
+			const FGunRangeGun::FPart* PartDef = Art->Parts.IsValidIndex(Shown.PartDefs[P]) ? &Art->Parts[Shown.PartDefs[P]] : nullptr;
+			if (!PartDef || !PartDef->bSpin || !Shown.Parts[P].IsValid())
+			{
+				continue;
+			}
+			const float Now = GetWorld()->GetTimeSeconds();
+			const float* Shot = LastShotAt.Find(entt::to_integral(View.id));
+			const float Dt = GetWorld()->GetDeltaSeconds();
+			Shown.SpinSpeed = GunRangeSpinSpeed(*PartDef, Shown.SpinSpeed, Shot ? Now - *Shot : 99.0f, Dt);
+			Shown.SpinAngle = FMath::Fmod(Shown.SpinAngle + Shown.SpinSpeed * 360.0f * Dt, 360.0f);
+			Shown.SpinShare = FMath::Clamp(Shown.SpinSpeed / FMath::Max(PartDef->SpinRps, 0.01f), 0.0f, 1.0f);
+			Shown.Parts[P]->SetRelativeTransform(GunRangeSpinTransform(*PartDef, Shown.SpinAngle));
+		}
 		if (Slot == InHands && InHand >= 0.999f && bInHandFrame)
 		{
 			HandsHold = Hold;
@@ -1027,14 +1113,16 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		PinFailReason = !Mesh ? TEXT("no mesh") : !Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) ? TEXT("not a MakeHuman body") : TEXT("missing hand/arm bones");
 		return false;
 	}
-	const colony::HoldPlace* Ready = colony::holdPlaceFor(Hold, false, false, false);
+	// A shield on the other arm has the blade held beside it (and up behind its edge in a guard), not across it.
+	const bool bShieldArm = HasShieldOnArm(View);
+	const colony::HoldPlace* Ready = colony::holdPlaceFor(Hold, false, false, false, bShieldArm);
 	if (!Ready || Hold.grip == colony::HoldGrip::None || Hold.grip == colony::HoldGrip::Shield || Hold.grip == colony::HoldGrip::Bow)
 	{
 		PinFailReason = TEXT("no ready place for this grip");
 		return false;
 	}
 	const colony::HoldPlace* Aim = colony::holdPlaceFor(Hold, false, true, false);
-	const colony::HoldPlace* Block = colony::holdPlaceFor(Hold, false, false, true);
+	const colony::HoldPlace* Block = colony::holdPlaceFor(Hold, false, false, true, bShieldArm);
 	const bool bGun = Hold.grip == colony::HoldGrip::Gun;
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const AProtagonistPawn* Body = bControlled && Protagonist ? Protagonist->GetBody() : nullptr;
@@ -1087,12 +1175,37 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	const bool bClipSwing = !bFinisher && !bGun && Actor.IsInMotionClip() && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive());
 	const bool bWeaponSwing = !bFinisher && !bGun && !Actor.IsInMotionClip() && Actor.GetSwing().IsActive();
 	const bool bFullBodyClip = Actor.IsInMotionClip() && !Actor.IsMotionClipUpper();
-	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bClipSwing || bFullBodyClip ? 1.0f : 0.0f, FrameDelta, 8.0f);
+	// A full-body clip that is no swing (a roll, a stagger, a knockdown): the weapon rides with the upper body and both
+	// hands stay on it (they used to let go: the main hand followed the clip and the other arm reached across the
+	// tumbling body to the weapon, then snapped back as the clip ended, sneed 2026-11-24).
+	const bool bRideClip = bFullBodyClip && !bClipSwing && !bFinisher && Mesh->GetBoneIndex(TEXT("neck_01")) != INDEX_NONE;
+	Pawn.ClipRide = FMath::FInterpConstantTo(Pawn.ClipRide, bRideClip && Pawn.bWeaponInNeck ? 1.0f : 0.0f, FrameDelta, 8.0f);
+	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) ? 1.0f : 0.0f, FrameDelta, 8.0f);
 	Pawn.SwingBlend = FMath::FInterpConstantTo(Pawn.SwingBlend, bWeaponSwing ? 1.0f : 0.0f, FrameDelta, 10.0f);
 
 	// The anchors in the world from this frame's pose: between the shoulder joints, or the head; the body's facing.
 	const FVector Chest = (Mesh->GetSocketLocation(TEXT("upperarm_l")) + Mesh->GetSocketLocation(TEXT("upperarm_r"))) * 0.5;
-	const FVector Head = Mesh->GetSocketLocation(TEXT("head"));
+	FVector Head = Mesh->GetSocketLocation(TEXT("head"));
+	FVector ShoulderR = Mesh->GetSocketLocation(TEXT("upperarm_r"));
+	if (bGun && Body)
+	{
+		// Aimed, the gun hangs off steadied anchors: the joints' places in the actor's frame, low-passed (about a quarter
+		// second), so the walk's bob and sway stay in the legs and body and out of the sight line. Blended in with the aim.
+		const FTransform ActorFrame = Actor.GetActorTransform();
+		const FVector HeadLocal = ActorFrame.InverseTransformPosition(Head);
+		const FVector ShoulderLocal = ActorFrame.InverseTransformPosition(ShoulderR);
+		const float Follow = Pawn.bSteadyValid && Pawn.AimBlend > 0.01f ? 1.0f - FMath::Exp(-WeaponDrawSteadyRate * FrameDelta) : 1.0f;
+		Pawn.SteadyHead = FMath::Lerp(Pawn.SteadyHead, HeadLocal, static_cast<double>(Follow));
+		Pawn.SteadyShoulder = FMath::Lerp(Pawn.SteadyShoulder, ShoulderLocal, static_cast<double>(Follow));
+		Pawn.bSteadyValid = true;
+		const double Steady = MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f));
+		Head = FMath::Lerp(Head, ActorFrame.TransformPosition(Pawn.SteadyHead), Steady);
+		ShoulderR = FMath::Lerp(ShoulderR, ActorFrame.TransformPosition(Pawn.SteadyShoulder), Steady);
+	}
+	else
+	{
+		Pawn.bSteadyValid = false;
+	}
 	const FQuat Facing = FRotationMatrix::MakeFromXZ(Actor.GetActorForwardVector(), Actor.GetActorUpVector()).ToQuat();
 	// Third person, aiming (sneed 2026-11-20: "the weapon doesn't move with my cursor to aim, and arms"): an aimed place on
 	// the head is turned to look straight at what the crosshair is on (yaw and pitch, at most 60 degrees round from
@@ -1121,18 +1234,21 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		Dir.Z = FMath::Clamp(Dir.Z, -0.94, 0.94);
 		return FRotationMatrix::MakeFromXZ(Dir, FVector::UpVector).ToQuat();
 	};
+	// The right shoulder joint (HoldAnchor::Shoulder): a long gun's butt goes in its pocket when aimed (sneed 2026-11-23).
 	const auto Placed = [&](const colony::HoldPlace& P)
 	{
 		const bool bHead = P.anchor == colony::HoldAnchor::Head;
-		FQuat Frame = bHead ? Facing * FRotator(AimPitch, 0.0f, 0.0f).Quaternion() : Facing;
-		if (bHead && bCrosshair && &P == Aim)
+		const bool bShoulder = P.anchor == colony::HoldAnchor::Shoulder;
+		const FVector AnchorAt = bHead ? Head : bShoulder ? ShoulderR : Chest;
+		FQuat Frame = bHead || bShoulder ? Facing * FRotator(AimPitch, 0.0f, 0.0f).Quaternion() : Facing;
+		if ((bHead || bShoulder) && bCrosshair && &P == Aim)
 		{
 			// Twice: the second time from where the first put the sight, so the sight line itself meets the crosshair.
-			Frame = AimAt(Head);
-			const FTransform First = HoldDraw::PlaceInAnchor(P, Points, Size, BodyPlace) * FTransform(Frame, Head);
+			Frame = AimAt(AnchorAt);
+			const FTransform First = HoldDraw::PlaceInAnchor(P, Points, Size, BodyPlace) * FTransform(Frame, AnchorAt);
 			Frame = AimAt(First.TransformPosition(Points.Sight * Size));
 		}
-		return HoldDraw::PlaceInAnchor(P, Points, Size, BodyPlace) * FTransform(Frame, bHead ? Head : Chest);
+		return HoldDraw::PlaceInAnchor(P, Points, Size, BodyPlace) * FTransform(Frame, AnchorAt);
 	};
 	const auto Blend = [](const FTransform& A, const FTransform& B, float T)
 	{
@@ -1164,7 +1280,39 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		double Slide = 0.0;
 		while (Slide < 12.0 && FMath::PointDistToSegment(Skull, Butt + Barrel * Slide, Grip + Barrel * Slide) < Clear)
 		{
-			Slide += 1.0;
+			Slide += 0.25;  // fine steps: whole centimetres made the aimed gun tick back and forth as the head bobbed
+		}
+		const double SkullSlide = Slide;
+		// Aimed, the butt sits in the shoulder, never out behind it (sneed 2026-11-22, PC round 1: the shotgun's and the
+		// bolt-action's stocks ran 20 cm back past the cheek and the shoulder, through the side of the head; the assault
+		// rifle's short stock already ended at the shoulder). Along the barrel, the butt goes no further back than 7 cm
+		// behind the right shoulder joint; at most 25 cm in all.
+		if (Pawn.AimBlend > 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE)
+		{
+			const FVector Shoulder = ShoulderR;
+			const double Behind = -FVector::DotProduct(Butt + Barrel * Slide - Shoulder, Barrel) - 7.0 * BodyScale;
+			if (Behind > 0.0)
+			{
+				Slide = FMath::Min(25.0, Slide + Behind * MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f)));
+			}
+			// ...but not so far that the off hand can't reach its grip (PC round 2: the shotgun's pump hand fell 26 cm
+			// short): back again as far as needed, never into the skull.
+			if (Points.bOff && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE)
+			{
+				const FVector ShoulderL = Mesh->GetSocketLocation(TEXT("upperarm_l"));
+				const double ArmReach = 0.97 * (FVector::Dist(ShoulderL, Mesh->GetSocketLocation(TEXT("lowerarm_l"))) +
+					FVector::Dist(Mesh->GetSocketLocation(TEXT("lowerarm_l")), Mesh->GetSocketLocation(TEXT("hand_l"))));
+				const FVector Off = Weapon.TransformPosition(Points.Off * Size);
+				for (int32 Pass = 0; Pass < 3 && Slide > SkullSlide; ++Pass)
+				{
+					const double Short = FVector::Dist(Off + Barrel * Slide, ShoulderL) - ArmReach;
+					if (Short <= 0.5)
+					{
+						break;
+					}
+					Slide = FMath::Max(SkullSlide, Slide - Short);
+				}
+			}
 		}
 		if (Slide > 0.0)
 		{
@@ -1185,6 +1333,23 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		Weapon = Blend(Weapon, SwingWeapon, Pawn.SwingBlend);
 	}
 
+	FTransform NeckWorld = FTransform::Identity;
+	if (Mesh->GetBoneIndex(TEXT("neck_01")) != INDEX_NONE)
+	{
+		NeckWorld = Mesh->GetSocketTransform(TEXT("neck_01"), RTS_World);
+		NeckWorld.SetScale3D(FVector::OneVector);
+		if (!Actor.IsInMotionClip() && Pawn.ClipRide <= 0.0f)
+		{
+			Pawn.WeaponInNeck = Weapon.GetRelativeTransform(NeckWorld);
+			Pawn.WeaponInNeck.SetScale3D(FVector::OneVector);
+			Pawn.bWeaponInNeck = true;
+		}
+		if (Pawn.ClipRide > 0.0f && Pawn.bWeaponInNeck)
+		{
+			Weapon = Blend(Weapon, Pawn.WeaponInNeck * NeckWorld, Pawn.ClipRide);
+		}
+	}
+
 	FTransform PinAt = Weapon;
 	if (bFinisher && Pawn.FinisherBlend > 0.0f)
 	{
@@ -1199,7 +1364,12 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		PinFailReason = TEXT("the hands could not be pinned");
 		return false;
 	}
-	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(EMakeHumanGoalSpace::Anchor), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), Alpha);
+	// The block's second hand (blockOff) only as far as the block is up.
+	const bool bBlockOffGrip = !Hold.hasOff && Hold.hasBlockOff && Points.bOff && !bGun;
+	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha;
+	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
+	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
+	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha);
 	OutWeaponInHand = Pinned.WeaponInHand;
 	OutWeaponWorld = Weapon;
 	OutWeaponWorld.SetScale3D(FVector::OneVector);
@@ -1306,9 +1476,19 @@ bool UWeaponDrawSubsystem::FinisherPose(const ASimPawnActor& Actor, const colony
 	}
 	const std::vector<colony::MeleeFinisher>& Finishers = Bridge->GetSim()->melee().rules().finishers;
 	const size_t Index = static_cast<size_t>(View.meleeFinisher) - 1;
-	if (Index >= Finishers.size())
+	if (Index >= Finishers.size() || !Bridge->GetSim()->melee().finisherDrawsWeapon(View.meleeFinisher))
 	{
-		return false;
+		return false;  // a whole-body clip plays it (sneed 2026-11-22): the weapon follows the hand, nothing drawn by hand
+	}
+	// An impale (sneed 2026-11-28) plays its whole-body clip and draws the blade along the move's path: the path's own
+	// blow (its first key reaching the body) is laid on the clip's, and only the move's bone (the chest) is struck.
+	const bool bImpale = Finishers[Index].impale;
+	float HitShare = -1.0f;
+	if (Bridge->GetSim()->melee().finisherPlaysClip(View.meleeFinisher))
+	{
+		const colony::MotionClip* FinisherClip = Bridge->GetSim()->combat().motion().clip(Finishers[Index].clip);
+		HitShare = FinisherClip && FinisherClip->seconds > 0.0f
+			? FMath::Clamp(Bridge->GetSim()->melee().finisherClipHit(View.meleeFinisher) / FinisherClip->seconds, 0.05f, 0.95f) : -1.0f;
 	}
 	const FString MoveName = UTF8_TO_TCHAR(Finishers[Index].move.c_str());
 	const FWeaponFinisherMove* Move = WeaponFinisherMoves().FindByPredicate([&](const FWeaponFinisherMove& M) { return MoveName == M.Name; });
@@ -1343,7 +1523,11 @@ bool UWeaponDrawSubsystem::FinisherPose(const ASimPawnActor& Actor, const colony
 				continue;
 			}
 			const FVector At = TargetMesh->GetSocketLocation(Bone);
-			// The move's own bone wins unless another is 15 cm nearer.
+			// The move's own bone wins unless another is 15 cm nearer; an impale strikes only its own (the chest's centre).
+			if (bImpale && Bone != Own)
+			{
+				continue;
+			}
 			const double Distance = FVector::Dist(At, From) + (Bone == Own ? -15.0 : 0.0);
 			if (Distance < Best)
 			{
@@ -1366,7 +1550,21 @@ bool UWeaponDrawSubsystem::FinisherPose(const ASimPawnActor& Actor, const colony
 	}
 	const FVector U = FVector::UpVector;
 	const FVector R = FVector::CrossProduct(U, F);
-	const float T = FMath::Clamp(View.meleeFinisherT, 0.0f, 1.0f);
+	float T = FMath::Clamp(View.meleeFinisherT, 0.0f, 1.0f);
+	if (HitShare > 0.0f)
+	{
+		// The path's blow key (the first that puts the point into the body) lands when the clip's blow does.
+		float PathHit = 0.6f;
+		for (const FWeaponFinisherKey& Key : Move->Keys)
+		{
+			if (Key.Point.Z < 0.0f)
+			{
+				PathHit = Key.T;
+				break;
+			}
+		}
+		T = T < HitShare ? T / HitShare * PathHit : PathHit + (T - HitShare) / FMath::Max(0.05f, 1.0f - HitShare) * (1.0f - PathHit);
+	}
 	FVector Point;
 	FVector Dir;
 	WeaponFinisherAt(*Move, T, Point, Dir);
@@ -1455,6 +1653,8 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	const colony::DefDatabase& Defs = *Bridge->GetDefs();
 	UAnimSequence* Clip = nullptr;
 	float Weight = 0.0f;
+	float HoldAt = -1.0f;
+	float Upright = -1.0f;
 	colony::WeaponHold Hold;
 	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && colony::holdFor(Defs, View.weapon, Hold))
 	{
@@ -1472,7 +1672,16 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		}
 		else if (View.blocking || View.shieldUp)
 		{
-			Clip = bShieldArm ? HoldDraw::StyleClip(Defs, Hold, "shieldBlock", "block") : HoldDraw::StyleClip(Defs, Hold, "block");
+			Clip = bShieldArm ? HoldDraw::StyleClip(Defs, Hold, "shieldBlock", "block") : HoldDraw::StyleClip(Defs, Hold, "block", "blockAlt");
+			// Raised once and held there, not looped (the style's `blockHold`, seconds into the clip); let go, the layer's
+			// weight fades and the arms come back down by themselves.
+			if (Hold.style.valid() && Hold.style.value < Defs.size())
+			{
+				HoldAt = static_cast<float>(Defs.get(Hold.style).number("blockHold", 0.35));
+				// The style's `blockUpright` (degrees forward of the walk's chest): a guard clip that leans back is stood up
+				// (sneed 2026-11-25, the fists' block). Not with a shield's clip.
+				Upright = bShieldArm ? -1.0f : static_cast<float>(Defs.get(Hold.style).number("blockUpright", -1.0));
+			}
 			if (!Clip && View.shieldUp)
 			{
 				colony::WeaponHold Shield;
@@ -1501,12 +1710,24 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 			Weight *= 0.6f;  // crouched: the arms only
 		}
 	}
-	Anim->SetUpperStance(Clip, Clip ? Weight : 0.0f);
+	Anim->SetUpperUpright(Upright);
+	Anim->SetUpperStance(Clip, Clip ? Weight : 0.0f, 0.2f, HoldAt >= 0.0f ? 3.5f : 5.0f, HoldAt);
+	Pawn.Debug += FString::Printf(TEXT(", stance %s want %.2f shown %s %.2f"), Clip ? *Clip->GetName() : TEXT("none"), Weight,
+		Anim->GetUpperStance() ? *Anim->GetUpperStance()->GetName() : TEXT("none"), Anim->GetUpperWeight());
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
 	float Bend = View.carryingPawn != colony::kNoEntity && !View.downed && !View.dead ? WeaponCarryBend : 0.0f;
 	// Through a finisher: bent over the body on the ground, most at the blow (sneed 2026-11-20).
 	const std::vector<colony::MeleeFinisher>& Finishers = Bridge->GetSim() ? Bridge->GetSim()->melee().rules().finishers : std::vector<colony::MeleeFinisher>{};
-	if (View.meleeFinisher != 0 && static_cast<size_t>(View.meleeFinisher) <= Finishers.size() && !View.downed)
+	if (View.meleeFinisher != 0 && static_cast<size_t>(View.meleeFinisher) <= Finishers.size() && !View.downed && Bridge->GetSim() &&
+		Bridge->GetSim()->melee().finisherPlaysClip(View.meleeFinisher) && Bridge->GetSim()->melee().finisherDrawsWeapon(View.meleeFinisher))
+	{
+		// An impale's clip bends the body itself; only the reach's own bend over the chest goes on top.
+		const float T = View.meleeFinisherT;
+		const float In = MeleePose::EaseInOut(FMath::Clamp(T / 0.2f, 0.0f, 1.0f)) * (1.0f - MeleePose::EaseInOut(FMath::Clamp((T - 0.86f) / 0.14f, 0.0f, 1.0f)));
+		Bend = FMath::Max(Bend, Pawn.FinisherReachBend * In);
+	}
+	else if (View.meleeFinisher != 0 && static_cast<size_t>(View.meleeFinisher) <= Finishers.size() && !View.downed &&
+		!(Bridge->GetSim() && Bridge->GetSim()->melee().finisherPlaysClip(View.meleeFinisher)))
 	{
 		const colony::MeleeFinisher& F = Finishers[static_cast<size_t>(View.meleeFinisher) - 1];
 		const float T = View.meleeFinisherT;
@@ -1578,9 +1799,23 @@ void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::Thin
 	FTransform OnArm = Lowered;
 	if (bArm)
 	{
+		// The def's `hold.main` is for the plain shapes, which hang down from their origin; the real models (ShieldArt,
+		// tools/shield_models.py) have theirs in the middle, so the straps sat 37 cm below the arm and the shield rode at
+		// head height (sneed 2026-11-27). On a model the straps are the middle of its back face.
+		const UStaticMesh* Drawn = Pawn.Shield.IsValid() ? Pawn.Shield->GetStaticMesh() : nullptr;
+		if (Drawn && Drawn->GetPathName().StartsWith(TEXT("/Game/")))
+		{
+			const FBox Box = Drawn->GetBoundingBox();
+			Hold.main.x = static_cast<float>(Box.Min.X);
+			Hold.main.y = static_cast<float>(Box.GetCenter().Y);
+			Hold.main.z = static_cast<float>(Box.GetCenter().Z);
+		}
 		OnArm = HoldDraw::WeaponWorld(Frame, Hold, Gear.size);
 	}
-	const float FloatRaise = bArm && bClipRaises ? 0.0f : Raise;
+	// With the arm's bones it always stays on the forearm (sneed 2026-11-27: it floated in front of the head whenever the
+	// guard was up and the block clip wasn't, as in a souls attack's recovery); the guard clip lifts the arm with it.
+	(void)bClipRaises;
+	const float FloatRaise = bArm ? 0.0f : Raise;
 	FTransform World;
 	World.SetLocation(FMath::Lerp(OnArm.GetLocation(), Raised.GetLocation(), static_cast<double>(FloatRaise)));
 	World.SetRotation(FQuat::Slerp(OnArm.GetRotation(), Raised.GetRotation(), FloatRaise));
@@ -1639,10 +1874,111 @@ UStaticMeshComponent* UWeaponDrawSubsystem::GetShieldComponent(colony::Entity Pa
 	return Found && Found->Shield.IsValid() ? Found->Shield.Get() : nullptr;
 }
 
+// The impale (souls-combat.md, sneed 2026-11-28: "make it look like a real impale through the chest"): through a riposte's
+// thrust the blade in the hand turns about its grip so its line runs through the victim's chest (spine_03), in over the
+// thrust's second half, held while the victim stands on it (criticalHold, impaleHold), out as it is pulled free. The hand
+// keeps the clip's place; only the blade's angle changes, eased, never snapped.
+FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnWeapons& Pawn, const FTransform& Weapon)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	float Want = 0.0f;
+	FVector Chest = FVector::ZeroVector;
+	// The impale, and (sneed 2026-11-28: "make the attacks actually strike the body, even a forward thrusting kneeling
+	// strike") every blow at a body on the ground, kneeling or knocked down: a ground stab, a finisher, any swing whose
+	// target lies. The blade is turned about the grip so its line runs through the drawn chest as the blow lands.
+	const bool bRiposte = View.meleeKind == static_cast<uint8>(colony::SoulsAttack::Riposte);
+	// (A finisher that draws the blade itself, the downed impale, has FinisherPose.)
+	const bool bOwnFinisher = View.meleeFinisher != 0 && !(Sim && Sim->melee().finisherDrawsWeapon(View.meleeFinisher));
+	bool bLowBlow = View.meleeKind == static_cast<uint8>(colony::SoulsAttack::GroundStab) || bOwnFinisher;
+	if (!bLowBlow && Bridge && View.meleeTarget != colony::kNoEntity)
+	{
+		const colony::ThingView* Struck = Bridge->GetCurrentSnapshot().find(View.meleeTarget);
+		bLowBlow = Struck && (Struck->downed || Struck->dead || Struck->knockedDown);
+	}
+	const bool bImpale = (bRiposte || bLowBlow) && (View.meleePhase != colony::MeleePhase::Ready || bOwnFinisher) &&
+		!(View.meleeFinisher != 0 && !bOwnFinisher);
+	if (!bImpale)
+	{
+		Pawn.ImpaleTarget = colony::kNoEntity;
+	}
+	else if (View.meleeFinisher != 0 && View.meleeFinisherTarget != colony::kNoEntity)
+	{
+		Pawn.ImpaleTarget = View.meleeFinisherTarget;
+	}
+	else if (View.meleeTarget != colony::kNoEntity)
+	{
+		Pawn.ImpaleTarget = View.meleeTarget;
+	}
+	if (Sim && bImpale && Pawn.ImpaleTarget != colony::kNoEntity && View.motionClip.valid() && !Pawn.PinTip.IsNearlyZero())
+	{
+		const colony::MotionClip* Clip = Sim->combat().motion().clip(View.motionClip);
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Victim = Pawns ? Pawns->FindPawn(Pawn.ImpaleTarget) : nullptr;
+		const USkeletalMeshComponent* VictimMesh = Victim ? HoldDraw::VisibleMesh(*Victim) : nullptr;
+		if (Clip && Clip->hitSeconds > 0.05f && VictimMesh && VictimMesh->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE)
+		{
+			Chest = VictimMesh->GetSocketLocation(TEXT("spine_03"));
+			const float Hit = Clip->hitSeconds;
+			const float T = View.motionTime;
+			const float Rate = FMath::Max(0.05f, View.motionRate);
+			const colony::SoulsRules& Rules = Sim->melee().souls();
+			const float Held = bRiposte ? static_cast<float>(Rules.criticalHoldSteps + Rules.impaleHoldSteps) / static_cast<float>(colony::kStepsPerRealSecondAt1x) * Rate
+										: 0.15f * Rate;  // a low blow: in, a moment in the body, out
+			const float In = MeleePose::EaseInOut(FMath::Clamp((T - 0.45f * Hit) / (0.55f * Hit), 0.0f, 1.0f));
+			const float Out = 1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - Held) / (0.3f * Rate), 0.0f, 1.0f));
+			Want = In * Out;
+		}
+	}
+	Pawn.ImpaleBlend = FMath::FInterpConstantTo(Pawn.ImpaleBlend, Want, FrameDelta, 8.0f);
+	if (Pawn.ImpaleBlend <= 0.001f || Chest.IsZero())
+	{
+		return Weapon;
+	}
+	const FVector Grip = Weapon.TransformPosition(Pawn.PinMain);
+	const FVector Tip = Weapon.TransformPosition(Pawn.PinTip);
+	const FVector Now = (Tip - Grip).GetSafeNormal();
+	const FVector Goal = (Chest - Grip).GetSafeNormal();
+	if (Now.IsNearlyZero() || Goal.IsNearlyZero())
+	{
+		return Weapon;
+	}
+	const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Now, Goal), MeleePose::EaseInOut(FMath::Clamp(Pawn.ImpaleBlend, 0.0f, 1.0f)));
+	const FTransform Turned = Weapon * (FTransform(-Grip) * FTransform(Turn) * FTransform(Grip));
+	if (Pawn.ImpaleBlend > 0.95f)
+	{
+		++ImpaleFrames;
+		const FVector TipNow = Turned.TransformPosition(Pawn.PinTip);
+		ImpaleMiss = static_cast<float>(FMath::PointDistToSegment(Chest, Grip, TipNow));
+	}
+	return Turned;
+}
+
+FString UWeaponDrawSubsystem::DescribePawn(colony::Entity Pawn) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	return Found ? Found->Debug : FString(TEXT("not drawn"));
+}
+
 float UWeaponDrawSubsystem::GetShieldRaise(colony::Entity Pawn) const
 {
 	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
 	return Found ? Found->ShieldRaise : 0.0f;
+}
+
+float UWeaponDrawSubsystem::GetSpinShare(colony::Entity Pawn) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	float Share = 0.0f;
+	for (int32 Slot = 0; Found && Slot < GWeaponDisplaySlots; ++Slot)
+	{
+		const FDisplayed& Shown = Found->Slots[Slot];
+		if (Shown.Component.IsValid() && Shown.Component->IsVisible())
+		{
+			Share = FMath::Max(Share, Shown.SpinShare);
+		}
+	}
+	return Share;
 }
 
 int32 UWeaponDrawSubsystem::CountWeaponsInHands() const
@@ -1772,7 +2108,11 @@ bool UWeaponDrawSubsystem::Swing()
 	{
 		return false;
 	}
-	if (Me->meleePhase != colony::MeleePhase::Ready || Me->switchSlot < colony::kWeaponSlotCount || Me->reloading)
+	// Bare fists chain: the sim takes the next punch in the last MeleeRules playerFistChainSteps of a recovery (sneed 2026-11-25).
+	const int32 FistChainSteps = Bridge->GetSim() ? Bridge->GetSim()->melee().rules().playerFistChainSteps : 0;
+	const bool bChain = Me->meleePhase == colony::MeleePhase::Recovery && !Me->weapon.valid() && Me->meleeFinisher == 0 &&
+		Me->meleeStepsLeft <= FistChainSteps;
+	if ((Me->meleePhase != colony::MeleePhase::Ready && !bChain) || Me->switchSlot < colony::kWeaponSlotCount || Me->reloading)
 	{
 		return false;
 	}
@@ -1787,15 +2127,73 @@ bool UWeaponDrawSubsystem::Swing()
 	return true;
 }
 
+bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold)
+{
+	USimSubsystem* Bridge = nullptr;
+	const colony::ThingView* Me = ControlledView(Bridge);
+	if (!Me || Bridge->GetGameSeconds() <= LastOrderStep || Me->switchSlot < colony::kWeaponSlotCount || Me->reloading || IsGun(Me->weapon))
+	{
+		return false;
+	}
+	// The locked-on enemy first (Elden Ring swings through the focus point), else the one the view points at; with
+	// nobody near the sim swings straight ahead at nothing.
+	colony::Entity Target = colony::kNoEntity;
+	if (Me->focusTarget != colony::kNoEntity)
+	{
+		const colony::ThingView* Focus = Bridge->GetCurrentSnapshot().find(Me->focusTarget);
+		Target = Focus && !Focus->dead ? Focus->id : colony::kNoEntity;
+	}
+	if (Target == colony::kNoEntity)
+	{
+		Target = FindSwingTarget();
+	}
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const AProtagonistPawn* Body = Protagonist ? Protagonist->GetBody() : nullptr;
+	const float Speed = FMath::Sqrt(Me->vx * Me->vx + Me->vy * Me->vy);
+	colony::MeleeCommand Order{Me->id, Target, colony::MeleeMode::Attack};
+	Order.heavy = bHeavy;
+	Order.hold = bHeavy && bHold;
+	Order.running = Body && Body->IsSprinting() && Speed > WeaponSoulsRunSpeed;
+	// A jump attack: the jump's own arc gives way to the attack's clip, which carries the body from here. The jump goes
+	// on until that clip really starts (it took the jump down at the press before, and if the sim held the press back the
+	// body dropped to the ground with nothing playing: sneed 2026-11-28, "the jumping attack isn't working, it's jarry").
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Me->id) : nullptr;
+	if (Actor && Actor->IsJumping())
+	{
+		Order.jumping = true;
+		Actor->MarkJumpAttack();
+	}
+	Bridge->Submit(Order);
+	LastOrderStep = Bridge->GetGameSeconds();
+	++SwingOrders;
+	return true;
+}
+
+bool UWeaponDrawSubsystem::SoulsRelease()
+{
+	USimSubsystem* Bridge = nullptr;
+	const colony::ThingView* Me = ControlledView(Bridge);
+	if (!Me || Bridge->GetGameSeconds() <= LastOrderStep)
+	{
+		return false;
+	}
+	Bridge->Submit(colony::MeleeCommand{Me->id, colony::kNoEntity, colony::MeleeMode::Release});
+	LastOrderStep = Bridge->GetGameSeconds();
+	return true;
+}
+
 bool UWeaponDrawSubsystem::Block()
 {
 	USimSubsystem* Bridge = nullptr;
 	const colony::ThingView* Me = ControlledView(Bridge);
-	if (!Me || Bridge->GetGameSeconds() <= LastOrderStep || !Me->weapon.valid() || IsGun(Me->weapon))
+	// A melee weapon or bare fists (sneed 2026-11-22); sent every step while the button is held, so the sim keeps the
+	// block up for as long as it is held (MeleeSystem::block).
+	if (!Me || Bridge->GetGameSeconds() <= LastOrderStep || (Me->weapon.valid() && IsGun(Me->weapon)))
 	{
 		return false;
 	}
-	if (Me->blocking || Me->meleePhase != colony::MeleePhase::Ready || Me->switchSlot < colony::kWeaponSlotCount)
+	if (Me->meleePhase != colony::MeleePhase::Ready || Me->switchSlot < colony::kWeaponSlotCount || Me->downed)
 	{
 		return false;
 	}
@@ -1913,6 +2311,14 @@ void UWeaponDrawSubsystem::UpdatePlayerInput()
 		HoldShield(false);
 		return;
 	}
+	// The menu (Esc) is up: its clicks are not swings.
+	if (const UColonyHudSubsystem* MenuHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>(); MenuHud && MenuHud->IsMainMenuOpen())
+	{
+		HoldShield(false);
+		bSoulsButtonDown = false;
+		bSoulsPending = false;
+		return;
+	}
 	// With a building in hand the mouse buttons plan it and cancel it (UHandsOnSubsystem).
 	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 	if (Orders && Orders->IsDirectBuilding())
@@ -1920,9 +2326,71 @@ void UWeaponDrawSubsystem::UpdatePlayerInput()
 		HoldShield(false);
 		return;
 	}
-	if (Rim3DKeys::IsDown(PC, ERim3DAction::Attack))
+	const double RealNow = FPlatformTime::Seconds();
+	// Elden Ring style input for a weapon with a souls moveset (the gladius first); other weapons keep the old swing.
+	USimSubsystem* SoulsBridge = nullptr;
+	const colony::ThingView* SoulsMe = ControlledView(SoulsBridge);
+	const bool bSoulsInput = SoulsMe && SoulsBridge->GetCurrentSnapshot().souls && SoulsBridge->GetSim()->melee().hasMoveset(SoulsMe->id);
+	if (bSoulsInput)
 	{
-		Swing();
+		// Elden Ring style (docs/design/souls-combat.md): each press is one attack. A click is a light attack; held past
+		// Melee.HeavyHoldSeconds it is a heavy with its own clip, and kept held it charges until let go (sneed
+		// 2026-11-27). A press that can't go this step (one order a step) goes the next.
+		const bool bAttackDown = Rim3DKeys::IsDown(PC, ERim3DAction::Attack);
+		if (Rim3DKeys::WasPressed(PC, ERim3DAction::Attack))
+		{
+			bSoulsButtonDown = true;
+			bSoulsHeavyFired = false;
+			SoulsButtonAt = RealNow;
+		}
+		if (bSoulsButtonDown && !bSoulsHeavyFired && bAttackDown && RealNow - SoulsButtonAt >= GWeaponSoulsHeavyHold.GetValueOnGameThread())
+		{
+			bSoulsHeavyFired = true;
+			bSoulsPending = true;
+			SoulsPendingAt = RealNow;
+			bSoulsPendingHeavy = true;
+			bSoulsReleasePending = false;
+		}
+		if (bSoulsButtonDown && !bAttackDown)
+		{
+			bSoulsButtonDown = false;
+			if (!bSoulsHeavyFired)
+			{
+				bSoulsPending = true;
+				SoulsPendingAt = RealNow;
+				bSoulsPendingHeavy = false;
+				bSoulsReleasePending = false;
+			}
+		}
+		if (bSoulsPending && RealNow - SoulsPendingAt > WeaponSoulsPressSeconds)
+		{
+			bSoulsPending = false;
+		}
+		if (bSoulsPending && SoulsSwing(bSoulsPendingHeavy, bAttackDown))
+		{
+			bSoulsPending = false;
+			bSoulsHolding = bSoulsPendingHeavy && bAttackDown;
+		}
+		if (bSoulsHolding && !bAttackDown)
+		{
+			bSoulsHolding = false;
+			bSoulsReleasePending = true;
+		}
+		if (bSoulsReleasePending && SoulsRelease())
+		{
+			bSoulsReleasePending = false;
+		}
+		SwingBufferedUntil = 0.0;
+	}
+	else if (Rim3DKeys::WasPressed(PC, ERim3DAction::Attack))
+	{
+		// A click during a swing is kept until that swing can be followed (its whole recovery), so no press is lost and the
+		// next blow comes the moment it may (sneed 2026-11-25: "a tiny delay before I can swing after finishing first").
+		SwingBufferedUntil = RealNow + 1.2;
+	}
+	if (!bSoulsInput && (Rim3DKeys::IsDown(PC, ERim3DAction::Attack) || RealNow < SwingBufferedUntil) && Swing())
+	{
+		SwingBufferedUntil = 0.0;
 	}
 	// The right mouse button holds up the shield when one is on the arm, else the weapon (a gun aims, ProtagonistPawn).
 	USimSubsystem* Bridge = nullptr;

@@ -318,11 +318,14 @@ UAnimSequence* HoldDraw::StyleClip(const colony::DefDatabase& Defs, const colony
 	}
 	const colony::Def& Style = Defs.get(Hold.style);
 	std::string Rel = Style.text(Key);
-	if (Rel.empty() && Fallback != nullptr)
+	UAnimSequence* Clip = Rel.empty() ? nullptr : LoadClip(UTF8_TO_TCHAR(Rel.c_str()));
+	// The fallback when the key is empty, or names a clip not imported yet (a new download still to come in).
+	if (!Clip && Fallback != nullptr)
 	{
 		Rel = Style.text(Fallback);
+		Clip = Rel.empty() ? nullptr : LoadClip(UTF8_TO_TCHAR(Rel.c_str()));
 	}
-	return Rel.empty() ? nullptr : LoadClip(UTF8_TO_TCHAR(Rel.c_str()));
+	return Clip;
 }
 
 // ---- Weapon first, then the hands -------------------------------------------------------------------------------------
@@ -466,7 +469,16 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 	const double Scale = FMath::Max(static_cast<double>(Comp.GetScale3D().GetAbsMax()), 0.01);
 	FTransform MainCS = Pinned.MainHand.GetRelativeTransform(Comp);
 	MainCS.SetScale3D(FVector::OneVector);
-	if (static_cast<EMakeHumanGoalSpace>(Space) == EMakeHumanGoalSpace::Anchor && HdHas(Mesh, *Anchor.ToString()))
+	// AnchorFull: in the anchor bone's whole component-space transform (unit scale), so the goal turns with it.
+	const bool bAnchorFull = static_cast<EMakeHumanGoalSpace>(Space) == EMakeHumanGoalSpace::AnchorFull && HdHas(Mesh, *Anchor.ToString());
+	FTransform AnchorCS = FTransform::Identity;
+	if (bAnchorFull)
+	{
+		AnchorCS = Mesh->GetSocketTransform(Anchor, RTS_Component);
+		AnchorCS.SetScale3D(FVector::OneVector);
+		MainCS = MainCS.GetRelativeTransform(AnchorCS);
+	}
+	else if (static_cast<EMakeHumanGoalSpace>(Space) == EMakeHumanGoalSpace::Anchor && HdHas(Mesh, *Anchor.ToString()))
 	{
 		MainCS.AddToTranslation(-Comp.InverseTransformPosition(Mesh->GetSocketLocation(Anchor)));
 	}
@@ -494,7 +506,11 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 		// the wrist limits may have held back), so it stays on the fore-end.
 		FTransform OffWorldCS = (Pinned.OffInMain * Pinned.MainHand).GetRelativeTransform(Comp);
 		OffWorldCS.SetScale3D(FVector::OneVector);
-		if (Main.Space == EMakeHumanGoalSpace::Anchor && HdHas(Mesh, *Anchor.ToString()))
+		if (bAnchorFull)
+		{
+			OffWorldCS = OffWorldCS.GetRelativeTransform(AnchorCS);
+		}
+		else if (Main.Space == EMakeHumanGoalSpace::Anchor && HdHas(Mesh, *Anchor.ToString()))
 		{
 			OffWorldCS.AddToTranslation(-Comp.InverseTransformPosition(Mesh->GetSocketLocation(Anchor)));
 		}

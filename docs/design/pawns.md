@@ -21,7 +21,8 @@ Each frame the subsystem calls `UpdateFromSim`:
 - **Position**: `USimSubsystem::GetBlendedLocation`, the same blend between the last two
   snapshots the rest of Unreal uses. The smoke test finds every actor within 16 cm of its sim cell
   position (one step of walking at 1x is 15 cm).
-- **Facing**: turns toward the blended sim velocity at 720 degrees a second (times the game speed);
+- **Facing**: turns toward the blended sim velocity at 720 degrees a second (times the game speed; a frame turns by
+  at most a twentieth of a second's worth, so a hitch does not land a half turn in one frame);
   a pawn slower than 0.3 m/s keeps its facing. The sim has no facing of its own yet.
 - **Animation speed**: the mesh's `GlobalAnimRateScale` is the game speed, so animations play 2x
   and 3x with the game and freeze while paused. Everything the animation sees is in "1x seconds":
@@ -198,6 +199,19 @@ enum. `USimPawnSubsystem` plays a dynamic montage in the slot for each:
 `GetActionAnimation` maps an action to an animation. Until there are real ones every action is a
 short crouch (the sample's crouch idle: 0.25 s in, 0.35 s held, 0.35 s out). The legs keep
 walking underneath because locomotion keeps updating.
+
+## Everyday motions
+
+sneed 2026-11-29. `ASimPawnActor::PickEverydayMotion` picks a looping Mixamo clip from what the sim says the pawn is doing,
+for every pawn (no bespoke scenes): sowing (Plant A Plant, Dig And Plant Seeds), cutting small plants (Pull Plant, both),
+harvesting (Pick Fruit, three), milking (Cow Milking), a party (each dancer a few dances, changing every half minute:
+belly, samba, salsa, rumba, swing, hip hop, jazz, twist, Northern Soul, chicken, silly; the catwalk idles for women, and
+women walking at a party strut the catwalk at the sim's pace; seated guests cheer and clap), talks (chitchat at a table:
+sitting talking, laughing; standing: beckoning; kind words: waving and bashful; slights, insults and break-ups: angry
+gestures and arguing; a romance attempt: a blown kiss, bashful or cross; a proposal: a kiss), sick in bed awake (mild or
+severe cough by pain), stunned (a seizure lying down, a jolt standing), and standing about (a yawn when tired, swatting
+bugs and wiping sweat now and then). A clip that stays put keeps its own steps; one that walks has its hips travel taken
+out and plays as fast as the body moves. Art step `mixamo-motions` (categories Social, Dance, Sick, Idle).
 
 ## MetaHumans
 

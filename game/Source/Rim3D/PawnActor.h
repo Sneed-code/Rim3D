@@ -7,6 +7,7 @@
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
+#include "PawnFaceMocap.h"
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -65,13 +66,26 @@ public:
 	 *  pawn on the ground. False if it is already in the air, lying or ragdolled. */
 	bool StartJump();
 	bool IsJumping() const { return JumpAge >= 0.0f; }
+	/** Ends a jump in the air without its landing (a jump attack's clip takes the body over): the height eases back to
+	 *  the ground over kJumpCancelSeconds instead of dropping. */
+	void CancelJump();
+	/** A jump attack was asked for in the air: the jump goes on as it is until the attack's clip really starts (then
+	 *  JumpFitsClip hands the height over to it), or ends as an ordinary jump if no clip comes. */
+	void MarkJumpAttack();
 	/** How high the body is off the ground now, cm. A cat-strain jumps twice as high (and longer, as a thrown body would). */
 	float GetJumpHeight() const;
 	int32 GetJumpsPlayed() const { return JumpsPlayed; }
+	/** Jump attacks whose clip took the jump's height over (JumpFitsClip), and what the last one did (smoke tests). */
+	int32 GetJumpsFitted() const { return JumpsFitted; }
+	const FString& GetLastJumpFit() const { return LastJumpFit; }
+	/** The last jump's timing (smoke test `jump`): the lift delay, the landing clip and its touch-down, seconds. */
+	FString GetLastJumpTiming() const { return LastJumpTiming; }
+	bool IsJumpLanding() const { return bJumpLanding || JumpLandLegsLeft > 0.0f; }
 	/** How fast the pawn moves over the ground now (the sim's, blended), cm per second at 1x. */
 	float GetGroundSpeed() const { return GroundSpeed; }
 	static constexpr float kJumpHeight = 45.0f;
 	static constexpr float kJumpSeconds = 0.62f;
+	static constexpr float kJumpCancelSeconds = 0.25f;
 
 	/** Gives the pawn its seeded looks (docs/design/looks.md): height, and with the MetaHuman its body
 	 *  shape, skin and hair colour; horns for lineages that have them. Does nothing if they are unchanged. */
@@ -92,6 +106,9 @@ public:
 	/** The character screen's turntable (docs/design/new-game.md): turns the drawn body this many degrees past its
 	 *  facing, cosmetic only. The body really turns, so soft tissue and hair swing as it spins. 0 to stop. */
 	void SetPreviewSpin(float Degrees) { PreviewSpin = Degrees; }
+	/** The character screen (sneed 2026-11-24): the body breathes through its calm standing idle while the game waits
+	 *  paused at its first second, instead of standing frozen. */
+	void SetPreviewLive(bool bLive) { bPreviewLive = bLive; }
 	float GetPreviewSpin() const { return PreviewSpin; }
 	/** The facing the body is drawn at before the turntable's spin, degrees. */
 	float GetDrawnYaw() const { return DrawnYaw; }
@@ -178,6 +195,10 @@ public:
 	/** Up or down the face of a wall (docs/design/climbing.md): whether the climb clip plays, and how often it started. */
 	bool IsWallClimbing() const { return WallClimbMontage.IsValid(); }
 	int32 GetWallClimbsPlayed() const { return WallClimbsPlayed; }
+	/** Parkour moves drawn (smoke tests), and whether one is on screen now. */
+	int32 GetTraversesPlayed() const { return TraversesPlayed; }
+	bool IsTraversing() const { return TraverseMontage.IsValid(); }
+	FVector GetTraverseOffset() const { return TraverseOffset; }
 	/** Whether the body is bent over a wound it is patching. */
 	bool IsPatchPosed() const { return bPatchPosed; }
 
@@ -191,11 +212,35 @@ public:
 	/** A blast throws a ragdoll (a corpse or a downed body): a velocity change of up to `SpeedCmPerSecond` at the
 	 *  centre, falling off to nothing at `RadiusCm` (sneed 2026-11-20). Wakes a body that had gone to sleep. */
 	void PushRagdoll(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
-	/** A bullet or blow on a ragdoll: an impulse at the bone nearest `At`. */
+	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
+	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
+	/** A blade driven down into the body on the ground (sneed 2026-11-28: "they don't move and I'm goring them"): for
+	 *  `Seconds` every part's motion is damped away, so the limp body stays pinned where it lies under the blow. */
+	void PinRagdoll(float Seconds);
+	/** Where a blow at this body lands while it lies limp: the drawn chest (or head), wherever the ragdoll came to rest.
+	 *  False if it isn't a ragdoll. */
+	bool GetRagdollStrikePoint(bool bHead, FVector& OutLocation) const;
+	/** Whether the sim's body part `Part` of this pawn is in its head (for where a blow is drawn). */
+	bool IsHeadPart(const USimSubsystem& Bridge, int32 Part) const;
+	/** The soft flesh (breasts, belly, buttocks, thighs) knocked by a hit at `At`, living or dead: a velocity kick of
+	 *  `Velocity` (cm/s) to the soft parts within `RadiusCm`, a tenth of it to the whole body (sneed 2026-11-27:
+	 *  "corpses should retain their jiggle physics, so if breasts are shot they jiggle or the torso moves"). Cosmetic. */
+	void KickFlesh(const FVector& At, const FVector& Velocity, float RadiusCm);
+	/** The same from a blast: out from `Centre`, `Speed` (cm/s) at the centre falling off to `RadiusCm`. */
+	void BlastFlesh(const FVector& Centre, float Speed, float RadiusCm);
+	int32 GetFleshKicks() const { return FleshKicks; }
+	/** For the tests: shots and blows that jolted this ragdoll. */
+	int32 GetRagdollHitPushes() const { return RagdollHitPushes; }
 	/** For the tests: ragdolls put to sleep once settled, and blasts that threw one. */
 	int32 GetRagdollSleeps() const { return RagdollSleeps; }
+	/** Frames a downed body's ragdoll was steered back over its sim spot (UpdateRagdollTether). */
+	int32 GetRagdollTethers() const { return RagdollTethers; }
+	int32 GetRagdollPins() const { return RagdollPins; }
 	int32 GetRagdollPushes() const { return RagdollPushes; }
+	/** For the tests: the fastest part of the ragdoll last frame, cm/s, and whether it sleeps now. */
+	float GetRagdollFastest() const { return RagdollFastest; }
+	bool IsRagdollAsleep() const;
 	/** The ragdoll's floor taken away (carried on a back, BodyCarrySubsystem) or made again under where the pawn is now. */
 	void ResetRagdollFloor(bool bWanted);
 	/** Where the ragdoll's pelvis is now (world cm); false if the pawn is not a ragdoll. */
@@ -206,8 +251,18 @@ public:
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
 	uint16 GetSeveredShown() const { return SeveredShown; }
+	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
+	 *  where it lies with sprays of blood (AGoreGibActor::Burst), harder for more `Overkill` (damage past 0 that burst
+	 *  it), and the body goes (hidden a couple of frames later, once the limbs and head this hit took off have been
+	 *  copied into their pieces). Once only; returns how many chunks were thrown. */
+	int32 BurstIntoGibs(float Overkill);
+	/** Whether the body is gone in gibs (hidden, no collision, no physics). */
+	bool IsGibbed() const { return bGibHidden; }
+	int32 GetGibsThrown() const { return GibsThrown; }
 	/** How many stumps got their flesh cap. */
 	int32 GetSeveredCaps() const { return SeveredCaps; }
+	/** Severed heads that took their strands with them (for the gore smoke). */
+	int32 GetSeveredStrandsMoved() const { return SeveredStrandsMoved; }
 	/** The piece itself, as the body has it now, thrown clear (SeveredPieceActor.cpp). Null if the body has no such bone. */
 	class ASeveredPieceActor* SpawnSeveredPiece(uint16 Bit);
 
@@ -247,8 +302,16 @@ public:
 	/** Clips the sim moved this body along so far, and whether one is playing now (docs/design/body-motion.md). */
 	int32 GetMotionClipsPlayed() const { return MotionClipsPlayed; }
 	bool IsInMotionClip() const { return MotionClipDef != MAX_uint32; }
+	/** A sim clip on the whole body (an attack, a stagger, a get-up, a roll): small hit flinches stay off it. */
+	bool IsInWholeBodyClip() const { return IsInMotionClip() && !bMotionUpper; }
 	bool IsMotionClipUpper() const { return IsInMotionClip() && bMotionUpper; }
 	FVector GetMotionOffset() const { return MotionOffset; }
+	float GetLegsClipWeight() const { return LegsClipWeight; }
+	/** The body moved by what the clip set-back's estimate missed, once its pose for this frame is worked out (from
+	 *  USimPawnAnimInstance after it evaluates). */
+	void RefreshMotionSetBack();
+	/** After the pose is worked out: a landing's body placed from the pose as drawn (parkour.md). */
+	void RefreshTraverseSetBack();
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
@@ -283,6 +346,7 @@ public:
 	bool IsActionPlaying() const;
 
 protected:
+	virtual void PostInitializeComponents() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
@@ -317,6 +381,8 @@ private:
 	void StyleWornMesh(UMeshComponent* Mesh, const FSimWornPiece& Piece);
 	/** ApplyApparel for a MakeHuman body: each piece's cut as garments that follow the body's pose and morphs. */
 	void ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted);
+	/** A worn piece's rigid head model (`visual.headProp`) on the MakeHuman head bone, or null to draw its cuts. */
+	UStaticMeshComponent* MakeHeadProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
 	void StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piece) const;
 	/** The body's skin-under-clothes bits (custom primitive data 30/31): skin a worn garment covers is cut away. */
 	void SetMakeHumanCoverBits(uint32 Bits);
@@ -426,23 +492,49 @@ private:
 	/** An invisible slab at the ground under a ragdoll (the ground is drawn from the sim and has no collision). */
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> RagdollFloor;
+	/** The ground plane under the ragdoll (its floor's top) and its normal: no part may sink below it (sneed 2026-11-23:
+	 *  a minigun pushed a corpse into the ground). */
+	FVector RagdollGround = FVector::ZeroVector;
+	FVector RagdollGroundNormal = FVector::UpVector;
+	int32 RagdollUnsinks = 0;
 
 	FSimPawnLooks Looks;
 	bool bHasLooks = false;
 	bool bRagdoll = false;
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
+	float RagdollCreepSeconds = 0.0f;
+	float RagdollPinSeconds = 0.0f;   // PinRagdoll: damped still until this runs out
+	bool bRagdollBlastThrown = false; // thrown by a blast: left where it flew, not steered back over its spot
+	float RagdollFastest = 0.0f;
 	bool bSoftTissueBeforeRagdoll = true;
 	int32 RagdollSleeps = 0;
 	int32 RagdollPushes = 0;
+	int32 RagdollTethers = 0;
+	int32 RagdollHitPushes = 0;
+	int32 RagdollPins = 0;
 	void UpdateRagdollRest(float DeltaTime);
+	/** A downed body's ragdoll is drawn over its sim spot: its pelvis is steered back there while it falls. */
+	void UpdateRagdollTether(const FVector& SimSpot, float DeltaTime);
 	/** The tick group the meshes were last put in, and how many meshes that was (more come with looks). */
 	int32 MeshTickGroup = -1;
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
 	int32 SeveredCaps = 0;
-	/** Meshes hidden whole because the head is off (a MetaHuman face); they still go into the head's piece. */
+	int32 SeveredStrandsMoved = 0;
+	/** The trunk burst: the body hides once GibHideFrames more frames have passed (pieces copy it first). */
+	bool bGibPending = false;
+	bool bGibHidden = false;
+	bool bGibsBurst = false;
+	int32 GibHideFrames = 0;
+	int32 GibsThrown = 0;
+	void HideGibbedBody();
+	/** Meshes hidden whole because the head is off (a MetaHuman face); they still go into the head's piece. Only meshes
+	 *  that were really drawn: the hidden MetaHuman under a MakeHuman body never goes in (its face, posed long ago where
+	 *  the body once stood, was stretched from the stump into a long tube). */
 	TSet<TWeakObjectPtr<class USkinnedMeshComponent>> SeveredHidden;
+	/** What hung on a cut bone (a hat, hair cards, horns) and was drawn until the cut hid it: it still goes into the piece. */
+	TSet<TWeakObjectPtr<class USceneComponent>> SeveredHiddenParts;
 	int32 RagdollsStarted = 0;
 	float ReactionAge = kHitReactionSeconds;
 	int32 HitClipsPlayed = 0;
@@ -457,6 +549,7 @@ private:
 	FQuat LeanShown = FQuat::Identity;
 	FQuat LeanCarry = FQuat::Identity;
 	int32 HitReactions = 0;
+	int32 FleshKicks = 0;
 
 	FMeleeSwingTrack Swing;
 	float BlockBlend = 0.0f;
@@ -474,6 +567,37 @@ private:
 	float JumpSpeed = 0.0f;
 	float JumpStartLength = 0.0f;
 	bool bJumpFalling = false;
+	/** sneed 2026-11-28 ("whenever I jump the landing is messed up, I float then it glitches; make it 100% fluid"): the
+	 *  jump's timing read off its own clips (PawnJumpClipTimes). The body leaves the ground when the take-off clip's feet
+	 *  do (JumpLiftDelay seconds in), the landing clip starts early enough that its feet touch down the moment the body
+	 *  does (bJumpLanding), and its legs stay the clip's until it has blended back out (JumpLandLegsLeft), so the walk's
+	 *  foot locks don't grab the feet half way. */
+	float JumpLiftDelay = 0.0f;
+	/** The lower foot's height in the mesh's own space when the jump began (cm): the ground the feet come back to. */
+	double JumpFootGround = 0.0;
+	bool bJumpLanding = false;
+	float JumpLandLegsLeft = 0.0f;
+	/** The landing clip picked for this jump and when in it the feet touch down (seconds at play rate 1). */
+	TWeakObjectPtr<UAnimSequence> JumpLandClip;
+	float JumpLandContact = 0.0f;
+	/** Seconds of game time the whole arc takes (lift delay plus the flight). */
+	float JumpTotalSeconds() const;
+	void StartJumpLanding(float Lead);
+	/** The height (cm) a cancelled jump was at, eased to nought; and how far into that ease it is (game seconds). */
+	float JumpCancelHeight = 0.0f;
+	float JumpCancelAge = 0.0f;
+	/** How long the cancelled jump's height takes to ease out: kJumpCancelSeconds, or a jump attack's clip until its feet
+	 *  land (the height then fitted so the hips go on from where the jump had them, JumpFitsClip). */
+	float JumpCancelSeconds = kJumpCancelSeconds;
+	bool bJumpEasedToLanding = false;
+	/** A jump attack cut the jump short a moment ago: the next whole-body clip fits its height to it. */
+	bool bJumpAttackPending = false;
+	float JumpAttackWait = 0.0f;  // seconds since MarkJumpAttack while still in the air
+	int32 JumpsFitted = 0;
+	FString LastJumpFit;
+	FString LastJumpTiming;
+	/** A jump attack's whole-body clip starts at `From` (seconds, played at `Rate`): the jump's height is fitted to it. */
+	void JumpFitsClip(const UAnimSequence& Clip, float From, float Rate);
 	int32 JumpsPlayed = 0;
 	float GroundSpeed = 0.0f;
 	// A clip the sim is moving the body along (docs/design/body-motion.md): the def playing, the montage, and how far
@@ -490,6 +614,10 @@ private:
 	int32 MotionClipsPlayed = 0;
 	/** The clip playing is drawn on the upper body only (the hips are the walk's: no set-back). */
 	bool bMotionUpper = false;
+	/** The sim's clip now is a stagger or flinch (it leaves the arms be, like a hit react). */
+	bool bMotionReaction = false;
+	/** How much the upper-body slot leaves the arms as they are (FSimPawnAnimInputs::UpperArmsKept). */
+	float UpperArmsKept = 0.0f;
 	// The whole-body clip the one now playing took over from, while it fades out: its share of the set-back.
 	TWeakObjectPtr<class UAnimMontage> MotionOutMontage;
 	TWeakObjectPtr<class UAnimSequence> MotionOutAsset;
@@ -513,6 +641,23 @@ private:
 	FVector4f FaceBaseWrinkles = FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
 	TWeakObjectPtr<USkeletalMeshComponent> FaceBaseMesh;
 	int32 PainFacesShown = 0;
+	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
+	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
+	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta);
+	FPawnFacePlayer LiveFace;
+	FRandomStream LiveFaceRandom;
+	TMap<FName, float> LiveFaceSet;   // what it set last, to clear what is no longer driven
+	bool bLiveFaceActive = false;
+	bool bLiveFaceEnabled = true;
+	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
+	bool bLiveFaceTalk = false;
+public:
+	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
+	 *  instead of the sim's (none: the sim's), talking or not. */
+	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
+	bool IsLiveFaceActive() const { return bLiveFaceActive; }
+	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }
+private:
 	int32 ZoneKicks = 0;
 	ESimPawnZone LastKickZone = ESimPawnZone::Torso;
 	float HurtAge = 1.0f;
@@ -548,6 +693,68 @@ private:
 	TWeakObjectPtr<class UAnimMontage> WallClimbMontage;
 	FVector WallClimbOffset = FVector::ZeroVector;
 	int32 WallClimbsPlayed = 0;
+	// Parkour (docs/design/parkour.md): a vault, mantle, climb, drop or landing the sim has the pawn in, drawn with the
+	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
+	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
+	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
+	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
+	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
+	void UpdateMoreMoves(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Everyday motions (sneed 2026-11-29, docs/design/pawns.md "Everyday motions"): the looping clip for what the sim has
+	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
+	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
+	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> MoveLoopClip;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
+	FVector MoveLoopOffset = FVector::ZeroVector;
+	float MoveLoopRate = 1.0f;
+	/** Where the loop is (s): the clip is set there every frame, so its hips and the travel taken out are the same frame's
+	 *  (played on by itself, the pose was a frame ahead and a loop's wrap popped the body by its whole cycle). */
+	float MoveLoopTime = 0.0f;
+	/** The loop's travel taken out in full (before its blend weight), and the last loop's while it blends out: a clip's
+	 *  hips can be a metre off its root (stepping to cover), so its offset fades with it, not in one frame. */
+	FVector MoveLoopFull = FVector::ZeroVector;
+	TWeakObjectPtr<class UAnimMontage> MoveLoopFadeMontage;
+	FVector MoveLoopFadeFull = FVector::ZeroVector;
+	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
+	/** The last loop's travel, weighted as it blends out (nought once it has). */
+	FVector MoveLoopFadeOffsetNow();
+public:
+	/** The looping move clip on screen, for smoke tests ("" if none). */
+	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
+	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+private:
+	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
+	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> TraverseClip;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> TraverseLoopClip;
+	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
+	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
+	TWeakObjectPtr<class UAnimMontage> MixamoFadeMontage;  // a finished Mixamo move's clip (a slide, a hang) while it fades out
+	FVector MixamoFadeOffset = FVector::ZeroVector;      // its travel taken out, in full, scaled by its weight as it fades
+	FVector TraverseOffset = FVector::ZeroVector;
+	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
+	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them
+	bool bTraverseLandCarried = false;
+	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose
+	int64 TraverseStarted = -1;
+	uint8 TraverseKindShown = 0;
+	uint8 TraverseLandingShown = 0;
+	int32 TraversePart = -1;        // the climb's part on screen: 0 run-up and catch, 1 hand over hand, 2 pull over
+	float TraverseFrom = 0.0f;      // clip seconds the move's (or the catch's) first moment plays
+	float TraverseGrab = 0.0f;      // clip seconds the hands have the edge (Climb)
+	float TraverseTo = 0.0f;        // clip seconds its last moment plays
+	float TraverseSpeedShown = 0.0f;
+	float TraverseVaultPeak = 0.0f;  // cm the vault clip's root rises over its stretch's start
+	float TraverseLoopRise = 0.0f;  // cm the loop clip's hips rise in one cycle, for this body
+	int32 TraverseLoopPelvis = INDEX_NONE;
+	FVector TraverseLoopPelvisStart = FVector::ZeroVector;
+	bool bTraverseLoopTried = false;
+	int32 TraversesPlayed = 0;
 	/** The lineage's jump height (cat-strain 2), from the snapshot, and the one fixed for the jump under way. */
 	float JumpHeightFactor = 1.0f;
 	float JumpFactor = 1.0f;
@@ -568,13 +775,20 @@ private:
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;
+	bool bPreviewLive = false;
 	/** How much of a whole-body clip shows now (the clip playing and the one fading out). */
 	float LegsClipWeight = 0.0f;
+	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
 	bool bPlaced = false;
+	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
+	bool bDrawnLocal = false;
+	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;
 	double ActionEndSeconds = 0.0;
+	/** The action playing is a short crouch (PlayAction), which stands up at once if the body starts to move. */
+	bool bActionCrouch = false;
 	TWeakObjectPtr<UAnimSequence> WorkLoopClip;
 	int32 ActionsPlayed = 0;
 };

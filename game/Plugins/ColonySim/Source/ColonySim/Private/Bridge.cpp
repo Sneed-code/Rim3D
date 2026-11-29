@@ -41,6 +41,14 @@ const char* bridgeLateCommandName() {
         return "CancelEarthworks";
     } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
         return "Unstuck";
+    } else if constexpr (std::is_same_v<Type, JumpCommand>) {
+        return "Jump";
+    } else if constexpr (std::is_same_v<Type, SlideCommand>) {
+        return "Slide";
+    } else if constexpr (std::is_same_v<Type, CoverCommand>) {
+        return "Cover";
+    } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
+        return "CoverAim";
     } else if constexpr (std::is_same_v<Type, SetWorkGroupCommand>) {
         return "SetWorkGroup";
     } else if constexpr (std::is_same_v<Type, SetGrimeCommand>) {
@@ -491,6 +499,7 @@ const char* eventTypeName(EventType type) {
         case EventType::CaravanRequested: return "CaravanRequested";
         case EventType::CaravanRequestFailed: return "CaravanRequestFailed";
         case EventType::BuildingWrecked: return "BuildingWrecked";
+        case EventType::PawnGibbed: return "PawnGibbed";
     }
     return "?";
 }
