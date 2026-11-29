@@ -52,6 +52,7 @@ namespace
 		int32 MaxPools = 0;
 		int32 MaxDrops = 0;
 		int32 MaxRockets = 0;
+		int32 MaxModels = 0;
 		int32 ShotsAtStart = 0;
 		int32 ShakesAtStart = 0;
 		int32 ExplosionsAtStart = 0;
@@ -80,7 +81,7 @@ namespace
 		void Reset()
 		{
 			MaxKickPitch = MaxFeelPitch = MinFeelPitch = MaxAimDirectionError = MaxShake = MaxBlur = MaxRollAngle = MaxFlash = 0.0f;
-			MaxBlast = MaxGrenades = MaxDebris = MaxSmoke = MaxPools = MaxDrops = MaxRockets = 0;
+			MaxBlast = MaxGrenades = MaxDebris = MaxSmoke = MaxPools = MaxDrops = MaxRockets = MaxModels = 0;
 			MaxCameraTrail = CameraTrailAtEnd = 0.0;
 		}
 	};
@@ -134,6 +135,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 			State->MaxDrops = FMath::Max(State->MaxDrops, Fx->GetFuelDrops());
 		}
 		State->MaxRockets = FMath::Max(State->MaxRockets, F->GetRocketsDrawn());
+		State->MaxModels = FMath::Max(State->MaxModels, F->GetModelsDrawn());
 		State->MaxCameraTrail = FMath::Max(State->MaxCameraTrail, Body->GetCameraTrail());
 		State->CameraTrailAtEnd = Body->GetCameraTrail();
 		State->MaxBlast = FMath::Max(State->MaxBlast, F->GetBlastParticles());
@@ -639,8 +641,8 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	{
 		UShooterFeelSubsystem* F = Feel();
 		const int32 Blasts = F->GetExplosionsSeen() - State->ExplosionsAtStart;
-		Notes.Add(FString::Printf(TEXT("feel_grenade: %d blast(s); a grenade drawn %d at once; %d blast particles, %d debris pieces (%d made), flash up to %.0f cd, camera shake up to %.2f degrees, blur up to %.2f; debris went %.0f cm out, %.0f up and %.0f down"),
-			Blasts, State->MaxGrenades, State->MaxBlast, State->MaxDebris, F->GetDebrisMade(), State->MaxFlash, State->MaxShake, State->MaxBlur, F->GetDebrisFarthestCm(), F->GetDebrisHighestCm(), -F->GetDebrisLowestCm()));
+		Notes.Add(FString::Printf(TEXT("feel_grenade: %d blast(s); a grenade drawn %d at once (%d as its own model); %d blast particles, %d debris pieces (%d made), flash up to %.0f cd, camera shake up to %.2f degrees, blur up to %.2f; debris went %.0f cm out, %.0f up and %.0f down"),
+			Blasts, State->MaxGrenades, State->MaxModels, State->MaxBlast, State->MaxDebris, F->GetDebrisMade(), State->MaxFlash, State->MaxShake, State->MaxBlur, F->GetDebrisFarthestCm(), F->GetDebrisHighestCm(), -F->GetDebrisLowestCm()));
 		if (!State->bThrown)
 		{
 			Fail(TEXT("feel_grenade: the grenade was not thrown"));

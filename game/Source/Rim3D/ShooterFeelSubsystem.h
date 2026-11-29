@@ -6,6 +6,8 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 
+#include <string>
+
 #include "ShooterFeelSubsystem.generated.h"
 
 class AActor;
@@ -92,8 +94,10 @@ public:
 	// --- Grenades and blasts, for the smoke test and the screen ---
 
 	int32 GetGrenadesDrawn() const { return GrenadesDrawn; }
-	/** Rockets in flight drawn as the rocket model (RocketShape.h), nose along the way they fly. */
+	/** Rockets in flight, nose along the way they fly: their own model (visual.mesh) or RocketShape.h's. */
 	int32 GetRocketsDrawn() const { return RocketsDrawn; }
+	/** Rockets, shells and grenades in flight drawn as their own model (the Projectiles def's visual.mesh). */
+	int32 GetModelsDrawn() const { return ModelsDrawn; }
 	int32 GetExplosionsSeen() const { return ExplosionsSeen; }
 	int32 GetShotsFelt() const { return ShotsFelt; }
 	int32 GetHitsFelt() const { return HitsFelt; }
@@ -164,6 +168,8 @@ private:
 	void SpawnDebris(const FVector& Centre, float RadiusM, const FVector& GroundNormal);
 	void Burst(EBlastParticle Kind, const FVector& At, int32 Count, float Speed, float UpBias, float SizeCm, float Life, float Gravity);
 	colony::Entity ControlledPawn() const;
+	/** The instanced component that draws the model at Path (loaded once), or null when there is no such model. */
+	UInstancedStaticMeshComponent* FindProjectileModel(const std::string& Path);
 
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;
@@ -176,6 +182,10 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;
+
+	/** One instanced component per projectile model (visual.mesh), by its path; null when the model isn't imported. */
+	UPROPERTY()
+	TMap<FString, TObjectPtr<UInstancedStaticMeshComponent>> ModelInstances;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> SolidMaterial;
@@ -216,6 +226,7 @@ private:
 	FVector FlashAt = FVector::ZeroVector;
 	int32 GrenadesDrawn = 0;
 	int32 RocketsDrawn = 0;
+	int32 ModelsDrawn = 0;
 	int32 ExplosionsSeen = 0;
 	int32 ShotsFelt = 0;
 	int32 HitsFelt = 0;

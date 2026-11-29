@@ -9,6 +9,11 @@ too" is on. The lock is far more generous: Tab picks targets up to 40 m away (wa
 after 8 s out of sight (was 3 s). **No more distance blur**: the third person depth of field is off (`Look.DepthOfField`
 0; it cost a little GPU, so this saves a touch).
 
+Models batch 13 (sneed, 2026-11-29; Codex 6.2 Sol, data and Unreal; `docs/design/codex-models.md` "Batch 13"): **arrows,
+pilas, rockets, mortar shells and hand grenades fly as real models** instead of streaks and blobs; arrows and pilas that
+miss stay stuck in the ground or walls for a minute; **spent cases are real brass and shotgun shells** instead of boxes.
+New Codex models: three arrows, three rockets (triple, doomsday, rocketswarm) and three spent cases.
+
 Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
 ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
 title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
