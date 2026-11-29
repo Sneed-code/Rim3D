@@ -1208,6 +1208,9 @@ namespace
 			"avg *= 0.25 * 1.5 * Tint;\n"
 			"float lum = dot(avg, float3(0.3, 0.59, 0.11));\n"
 			"float3 irisBase = lerp(avg, IrisColour, saturate(Amount));\n"
+			// Never a pale iris: light picks washed out to grey against the whites and hid the pupil on a dark face (PC
+			// round 2, 2026-11-29). Its brightness is capped, its hue kept.
+			"irisBase *= min(1.0, 0.28 / max(dot(irisBase, float3(0.3, 0.59, 0.11)), 1e-3));\n"
 			// MetaHuman's pattern: the iris 0.46 of the texture across from its middle, the pupil a quarter of the iris.
 			// The camera's exposure as an EV (13 bright day, 5 dusk): the pupil opens as it falls.
 			"float ev = -log2(max(Exposure, 1e-9));\n"
