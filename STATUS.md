@@ -13,18 +13,6 @@ for every pawn from what the sim says it is doing: sowing, pulling plants, picki
 (women also the catwalk), talk gestures (beckoning, laughing, flirting, arguing, kissing), coughing in a sick bed, a
 seizure when stunned, yawns and bug swatting. 72 Mixamo clips through the new art step `mixamo-motions`.
 
-Parkour (sneed, 2026-11-28; sim, data, art step and Unreal; `docs/design/parkour.md`): **running at something low
-(tables, benches, sandbags, barricades) vaults it in stride**, AI walkers too; **running at a face as high as you or
-higher climbs it** (walls, doors, rock faces, roof edges, cliffs) up to **two storeys (6.6 m)**, never trees, never out
-from under a roof; the player **stands and walks on wall tops, roofs and rock tops**, steps up onto higher ones and
-**drops off edges**; falls of 1.5 to 7 m end in a **forward roll that keeps the run going**, higher ones in a hard
-landing, **never any fall damage**. **Stamina**: climbing drains it fast (a full bar is about two storeys), out of it the
-climber lets go and falls; a vault costs a little, a jump 10 (`JumpCommand`, no jump on an empty bar). The sim decides
-every move and its timing (`ParkourSystem`, saved); Unreal plays the Game Animation Sample's vault, hurdle, mantle and
-climb clips held at the sim's moment, their root warped onto the real edge and ending exactly where the sim's move
-ends (no pops), with Mixamo's hand-over-hand climb between the catch and the pull over on tall faces (new art step
-`mixamo-climb`). New smoke test `parkour`.
-
 Scanned skin (sneed, 2026-11-28; art steps and editor tools, `docs/design/scanned-skin.md`): the MetaHuman Creator's
 free scanned skin baked onto the MakeHuman creator bases' own texture layout, so skin colour, pigment, wrinkles, blood
 and clothes keep working. New `ScanSkin` commandlet (`scan-skin-export`) writes the MetaHuman body and face and the
