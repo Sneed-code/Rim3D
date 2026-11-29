@@ -66,10 +66,11 @@ namespace
 	constexpr double TsDriftCm = 3.0;
 	// The wheel brings the camera in to her (sneed 2026-11-29: "click and drag spins them around, mouse scroll zooms"):
 	// all the way in it stands this far in front of her, at this height, looking at this height on her, with this view.
-	constexpr double TsZoomDistanceCm = 150.0;
+	// (PC round 2: 1.5 m and 36 degrees cut her forehead off.) Head to hips.
+	constexpr double TsZoomDistanceCm = 175.0;
 	constexpr double TsZoomEyeCm = 150.0;
-	constexpr double TsZoomLookCm = 128.0;
-	constexpr float TsZoomFieldOfView = 36.0f;
+	constexpr double TsZoomLookCm = 136.0;
+	constexpr float TsZoomFieldOfView = 44.0f;
 	constexpr float TsZoomStep = 0.14f;
 
 	// The exposure the stage is lit for (EV100, held: no auto exposure) and its lights. With 9 EV a surface of 0.18 grey
@@ -175,7 +176,8 @@ namespace
 	// Her clothes (sneed: "glitterworld wear ... rizz up her attire"): a fitted lace-up blouse in pearl satin over tight
 	// glossy black jeans (the padded uniform jacket looked bulky in the PC picture, 2026-11-23). The first garment of
 	// each list that is imported for her body is worn (a man gets the jacket and trousers).
-	const TCHAR* const TsTops[] = {TEXT("Blouse"), TEXT("Tank"), TEXT("UniformJacket"), TEXT("TeeTucked")};
+	// (2026-11-29: the Blouse's laces drew as two twisted black ribbons down her front; the fitted tank first.)
+	const TCHAR* const TsTops[] = {TEXT("Tank"), TEXT("Blouse"), TEXT("UniformJacket"), TEXT("TeeTucked")};
 	const TCHAR* const TsBottoms[] = {TEXT("JeansClassic"), TEXT("Trousers"), TEXT("JeansStraight")};
 	const FLinearColor TsTopColour(0.60f, 0.57f, 0.52f);  // pearl, a step darker (PC round 1: it outshone her face)
 	const FLinearColor TsBottomColour(0.012f, 0.013f, 0.018f);
@@ -978,6 +980,7 @@ void ATitleStage::BuildLights()
 	Sun->SetLightColor(TsSunColour);
 	Sun->SetCastShadows(true);
 	Sun->SetAtmosphereSunLight(false);
+	Sun->ForwardShadingPriority = 1;  // the main one (two directional lights stand; round 2 showed the engine's warning)
 	Sun->SetDynamicShadowDistanceMovableLight(3000.0f);
 	Sun->SetupAttachment(Root);
 	Sun->RegisterComponent();
@@ -990,6 +993,7 @@ void ATitleStage::BuildLights()
 	PlanetSun->SetCastShadows(true);
 	PlanetSun->SetAtmosphereSunLight(false);
 	PlanetSun->SetLightingChannels(false, true, false);
+	PlanetSun->ForwardShadingPriority = 0;
 	PlanetSun->SetupAttachment(Root);
 	PlanetSun->RegisterComponent();
 	PlanetSun->SetRelativeRotation((HasInterior() ? TsLoungePlanetSunTravel : TsSunTravel).Rotation());
@@ -1012,7 +1016,9 @@ void ATitleStage::BuildLights()
 	// In the lounge: her key light and the warm light over her hair, moved to her spot (the room's own fittings light the
 	// rest, BuildInterior).
 	const FTsLamp LoungeLampSpecs[] = {
-		{FVector(170.0, 20.0, 195.0), 15000.0f, FLinearColor(0.95f, 0.96f, 1.0f), 700.0f, 45.0f},  // PC round 1: her face was too dark
+		// PC round 1: her face was too dark at 7000; round 2: 15000 a metre nearer washed her skin out white (the subsurface
+		// light overflows, as on the You screen in #475). About 1.7 times round 1's light on her face.
+		{FVector(130.0, 0.0, 210.0), 9000.0f, FLinearColor(0.95f, 0.96f, 1.0f), 800.0f, 50.0f},
 		{FVector(390.0, 90.0, 290.0), 1200.0f, FLinearColor(1.0f, 0.86f, 0.7f), 350.0f, 40.0f},
 	};
 	for (const FTsLamp& Spec : HasInterior() ? MakeArrayView(LoungeLampSpecs) : MakeArrayView(LampSpecs))
