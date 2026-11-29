@@ -752,7 +752,7 @@ TEST_CASE("Souls: a press during a swing chains the next blow right after it, an
     CHECK(waited <= opening + 2);
 }
 
-TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a straight leap (no mid-air start, no drift)") {
+TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a grounded lunging slash (no leap, no drift)") {
     auto sim = soulsTestSim(32);
     const SoulsMoveset* ms = nullptr;
     for (const SoulsMoveset& m : sim->melee().souls().movesets) {
@@ -768,20 +768,19 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a strai
     SOULS_REQUIRE(heavy != nullptr);
     SOULS_REQUIRE(leap != nullptr);
     CHECK(heavy->name == "Motion_SS_HeavyDown");
-    CHECK(leap->name == "Motion_SS_Leap");
+    CHECK(leap->name == "Motion_SS_Attack3");  // sneed 2026-11-29: no air time in the running heavy
     // Each starts from standing: the first tenth of a second moves the body under 0.2 m.
     for (const MotionClip* c : {heavy, leap}) {
         float f = 0.0f, r = 0.0f, yaw = 0.0f;
         c->sample(0.1f, f, r, yaw);
         CHECK(std::sqrt(f * f + r * r) < 0.2f);
     }
-    // The heavy stays on its feet's spot; the leap goes far and straight.
+    // The heavy stays on its feet's spot; the running heavy steps in (a stride, not a 3 m leap).
     float f = 0.0f, r = 0.0f, yaw = 0.0f;
     heavy->sample(heavy->hitSeconds, f, r, yaw);
     CHECK(std::fabs(f) < 0.3f);
     leap->sample(leap->hitSeconds, f, r, yaw);
-    CHECK(f > 2.0f);
-    CHECK(std::fabs(r) < 0.2f);
+    CHECK(f < 1.6f);
     // The carry-in stays small, so a blow is a lean, not a glide.
     for (const SoulsAttack kind : {SoulsAttack::Light, SoulsAttack::Heavy, SoulsAttack::Charged}) {
         CHECK(sim->melee().souls().kinds[static_cast<size_t>(kind)].maxWarp <= 0.5f);
