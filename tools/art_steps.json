@@ -262,6 +262,19 @@
       ]
     },
     {
+      "name": "mixamo-climb",
+      "what": "The hand-over-hand wall climb for parkour (Mixamo Climbing Up Wall, sneed 2026-11-28) put onto the game's rig and imported",
+      "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/new"],
+      "needs": ["blender"],
+      "after": ["mixamo-guard"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/mixamo_prep.py", "--", "assets/raw/mixamo/new", "game/Saved/Mocap/MixamoNew"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=ClimbWall", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "makehuman-clips",
       "what": "Animation clips",
       "inputs": ["assets/animations.json"],

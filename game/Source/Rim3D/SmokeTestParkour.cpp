@@ -1,0 +1,230 @@
+// Smoke test `parkour` (sneed 2026-11-28, docs/design/parkour.md: "running into a surface as high as you or higher climbs
+// it, a bench or a table you slide over, medium falls roll forward with the momentum; fluid, natural, no clipping or
+// jarring"): the protagonist runs at sandbags (a vault), then at a wall (a climb onto its top), runs on over it and drops
+// off the far side (a roll). Every frame the hips are followed in the world, so a pop (the body jumping in one frame)
+// shows as a number, with a picture of each move.
+#include "SmokeTest.h"
+
+#include "Components/SkeletalMeshComponent.h"
+#include "HAL/IConsoleManager.h"
+
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
+#include "ProtagonistPawn.h"
+#include "ProtagonistSubsystem.h"
+#include "SimSubsystem.h"
+
+#include "ColonySim/Commands.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+
+namespace
+{
+	const FVector ParkourSmokeOrigin(-1850000.0, 0.0, 0.0);
+
+	struct FParkourSmokeState
+	{
+		colony::Entity Me = colony::kNoEntity;
+		FVector LastPelvis = FVector::ZeroVector;
+		bool bHavePelvis = false;
+		double MaxPelvisStep = 0.0;     // the hips' biggest move in one frame (cm)
+		double MaxPelvisStepAt = 0.0;
+		double MaxOffset = 0.0;         // the biggest warp drawn (cm)
+		double MaxRise = 0.0;           // the highest the feet got over where they started (cm)
+		double StartZ = 0.0;
+		float Age = 0.0f;
+		int32 TraversesAtStart = 0;
+		uint64 VaultsAtStart = 0;
+		uint64 ClimbsAtStart = 0;
+		uint64 RollsAtStart = 0;
+		bool bPerchedSeen = false;
+
+		void Reset()
+		{
+			bHavePelvis = false;
+			MaxPelvisStep = MaxPelvisStepAt = MaxOffset = MaxRise = 0.0;
+			Age = 0.0f;
+			bPerchedSeen = false;
+		}
+	};
+}
+
+void USmokeTestSubsystem::BuildParkourPhases()
+{
+	const TSharedRef<FParkourSmokeState> State = MakeShared<FParkourSmokeState>();
+	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
+	const auto Prot = [this]() { return GetWorld()->GetSubsystem<UProtagonistSubsystem>(); };
+	const auto Pawns = [this]() { return GetWorld()->GetSubsystem<USimPawnSubsystem>(); };
+	const auto Actor = [=]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Me) : nullptr; };
+
+	// Faces the body along +X (Yaw 0) or -X (180) and runs it forward; the obstacle goes Ahead cells in front of it.
+	const auto Begin = [=, this](float Yaw, const TCHAR* Def, int32 Ahead, int32 HalfWidth)
+	{
+		State->Reset();
+		USimSubsystem* B = Bridge();
+		AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr;
+		const colony::Sim* Sim = B ? B->GetSim() : nullptr;
+		if (!B || !Body || !Sim)
+		{
+			Fail(TEXT("parkour: no game or no protagonist"));
+			return;
+		}
+		State->TraversesAtStart = Actor() ? Actor()->GetTraversesPlayed() : 0;
+		State->VaultsAtStart = Sim->parkour().vaults();
+		State->ClimbsAtStart = Sim->parkour().climbs();
+		State->RollsAtStart = Sim->parkour().rolls();
+		const FVector2D At = Body->GetSimPosition();
+		const int32 Dir = Yaw < 90.0f ? 1 : -1;
+		const int32 X = FMath::FloorToInt32(At.X) + Dir * Ahead;
+		for (int32 Y = FMath::FloorToInt32(At.Y) - HalfWidth; Y <= FMath::FloorToInt32(At.Y) + HalfWidth; ++Y)
+		{
+			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{X, Y, 0}});
+		}
+		Body->Look(FRotator::NormalizeAxis(Yaw - Body->GetYaw()), -10.0f - Body->GetPitch());
+		Body->SnapCamera();
+		if (ASimPawnActor* A = Actor(); A && A->GetBody())
+		{
+			State->StartZ = A->GetActorLocation().Z;
+		}
+		Body->SetScriptedInput(0.0, 1.0, false, false);
+	};
+
+	const auto Watch = [=, this]()
+	{
+		ASimPawnActor* A = Actor();
+		USimSubsystem* B = Bridge();
+		if (!A || !A->GetBody() || !B)
+		{
+			return;
+		}
+		State->Age += GetWorld()->GetDeltaSeconds();
+		const FVector Pelvis = A->GetBody()->GetSocketLocation(TEXT("pelvis"));
+		if (State->bHavePelvis)
+		{
+			const double Step = FVector::Dist(Pelvis, State->LastPelvis);
+			if (Step > State->MaxPelvisStep)
+			{
+				State->MaxPelvisStep = Step;
+				State->MaxPelvisStepAt = State->Age;
+			}
+		}
+		State->LastPelvis = Pelvis;
+		State->bHavePelvis = true;
+		State->MaxOffset = FMath::Max(State->MaxOffset, A->GetTraverseOffset().Size());
+		State->MaxRise = FMath::Max(State->MaxRise, A->GetActorLocation().Z - State->StartZ);
+		if (const colony::ThingView* View = B->GetCurrentSnapshot().find(State->Me); View && View->perched)
+		{
+			State->bPerchedSeen = true;
+		}
+	};
+
+	const auto Report = [=, this](const TCHAR* Name)
+	{
+		const USimSubsystem* B = Bridge();
+		const colony::Sim* Sim = B ? B->GetSim() : nullptr;
+		const ASimPawnActor* A = Actor();
+		if (!Sim || !A)
+		{
+			Fail(FString::Printf(TEXT("%s: no game"), Name));
+			return;
+		}
+		Notes.Add(FString::Printf(TEXT("%s: %d moves drawn; sim vaults %llu, climbs %llu, rolls %llu; feet up to %.0f cm; perched %d; "
+									   "biggest warp %.0f cm; hips' biggest frame %.1f cm (%.2f s in)"),
+			Name, A->GetTraversesPlayed() - State->TraversesAtStart, Sim->parkour().vaults() - State->VaultsAtStart,
+			Sim->parkour().climbs() - State->ClimbsAtStart, Sim->parkour().rolls() - State->RollsAtStart, State->MaxRise,
+			State->bPerchedSeen ? 1 : 0, State->MaxOffset, State->MaxPelvisStep, State->MaxPelvisStepAt));
+		// Running at 5 m/s the hips go about 17 cm a frame at 30 frames a second: more is a pop.
+		if (State->MaxPelvisStep > 30.0)
+		{
+			Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one frame (a pop)"), Name, State->MaxPelvisStep));
+		}
+		if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
+		{
+			Body->ClearScriptedInput();
+		}
+	};
+
+	// 1. A flat map, the protagonist under direct control in third person.
+	FPhase Setup;
+	Setup.Name = TEXT("parkour_setup");
+	Setup.WarmupSeconds = 4.0f;
+	Setup.MeasureSeconds = 0.5f;
+	Setup.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		UProtagonistSubsystem* P = Prot();
+		if (!B || !P || !Pawns())
+		{
+			Fail(TEXT("USimSubsystem, UProtagonistSubsystem or USimPawnSubsystem did not start"));
+			return;
+		}
+		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
+		{
+			Hour->Set(11.0f, ECVF_SetByCode);
+		}
+		FSimStartOptions Options;
+		Options.Seed = 42;
+		Options.MapSize = 128;
+		Options.bFlatMap = true;
+		Options.Scenario = TEXT("Crashlanded");
+		B->SetWorldOrigin(ParkourSmokeOrigin);
+		if (!B->StartSim(Options))
+		{
+			Fail(TEXT("The game's data did not load"));
+			return;
+		}
+		B->SetSpeed(1);
+		State->Me = P->FindProtagonist();
+		B->StepOnce();
+		if (State->Me == colony::kNoEntity || !P->EnterDirectMode(State->Me))
+		{
+			Fail(TEXT("could not take control of the protagonist"));
+			return;
+		}
+		P->GetBody()->SetFirstPerson(false);
+	};
+	Phases.Add(MoveTemp(Setup));
+
+	// 2. Sandbags 4 m ahead: vaulted in stride.
+	FPhase Vault;
+	Vault.Name = TEXT("parkour_vault");
+	Vault.WarmupSeconds = 0.1f;
+	Vault.MeasureSeconds = 3.0f;
+	Vault.ScreenshotAt = 1.0f;
+	Vault.Setup = [=]() { Begin(180.0f, TEXT("Sandbags"), 4, 3); };
+	Vault.OnFrame = [=]() { Watch(); };
+	Vault.Verify = [=, this]()
+	{
+		Report(TEXT("parkour_vault"));
+		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+		if (Sim && Sim->parkour().vaults() == State->VaultsAtStart)
+		{
+			Fail(TEXT("parkour_vault: running at sandbags did not vault them"));
+		}
+	};
+	Phases.Add(MoveTemp(Vault));
+
+	// 3. A wall 4 m ahead: climbed in stride, run along over its top and dropped off the far side with a roll.
+	FPhase Climb;
+	Climb.Name = TEXT("parkour_climb");
+	Climb.WarmupSeconds = 0.1f;
+	Climb.MeasureSeconds = 7.0f;
+	Climb.ScreenshotAt = 2.0f;
+	Climb.Setup = [=]() { Begin(0.0f, TEXT("Wall"), 4, 3); };
+	Climb.OnFrame = [=]() { Watch(); };
+	Climb.Verify = [=, this]()
+	{
+		Report(TEXT("parkour_climb"));
+		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+		if (Sim && Sim->parkour().climbs() == State->ClimbsAtStart)
+		{
+			Fail(TEXT("parkour_climb: running at a wall did not climb it"));
+		}
+		if (State->MaxRise < 200.0)
+		{
+			Fail(FString::Printf(TEXT("parkour_climb: the body rose only %.0f cm (a wall is 300)"), State->MaxRise));
+		}
+	};
+	Phases.Add(MoveTemp(Climb));
+}

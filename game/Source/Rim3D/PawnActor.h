@@ -195,6 +195,10 @@ public:
 	/** Up or down the face of a wall (docs/design/climbing.md): whether the climb clip plays, and how often it started. */
 	bool IsWallClimbing() const { return WallClimbMontage.IsValid(); }
 	int32 GetWallClimbsPlayed() const { return WallClimbsPlayed; }
+	/** Parkour moves drawn (smoke tests), and whether one is on screen now. */
+	int32 GetTraversesPlayed() const { return TraversesPlayed; }
+	bool IsTraversing() const { return TraverseMontage.IsValid(); }
+	FVector GetTraverseOffset() const { return TraverseOffset; }
 	/** Whether the body is bent over a wound it is patching. */
 	bool IsPatchPosed() const { return bPatchPosed; }
 
@@ -686,6 +690,32 @@ private:
 	TWeakObjectPtr<class UAnimMontage> WallClimbMontage;
 	FVector WallClimbOffset = FVector::ZeroVector;
 	int32 WallClimbsPlayed = 0;
+	// Parkour (docs/design/parkour.md): a vault, mantle, climb, drop or landing the sim has the pawn in, drawn with the
+	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
+	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
+	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
+	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> TraverseClip;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> TraverseLoopClip;
+	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
+	FVector TraverseOffset = FVector::ZeroVector;
+	int64 TraverseStarted = -1;
+	uint8 TraverseKindShown = 0;
+	uint8 TraverseLandingShown = 0;
+	int32 TraversePart = -1;        // the climb's part on screen: 0 run-up and catch, 1 hand over hand, 2 pull over
+	float TraverseFrom = 0.0f;      // clip seconds the move's (or the catch's) first moment plays
+	float TraverseGrab = 0.0f;      // clip seconds the hands have the edge (Climb)
+	float TraverseTo = 0.0f;        // clip seconds its last moment plays
+	float TraverseSpeedShown = 0.0f;
+	float TraverseVaultPeak = 0.0f;  // cm the vault clip's root rises over its stretch's start
+	float TraverseLoopRise = 0.0f;  // cm the loop clip's hips rise in one cycle, for this body
+	int32 TraverseLoopPelvis = INDEX_NONE;
+	FVector TraverseLoopPelvisStart = FVector::ZeroVector;
+	bool bTraverseLoopTried = false;
+	int32 TraversesPlayed = 0;
 	/** The lineage's jump height (cat-strain 2), from the snapshot, and the one fixed for the jump under way. */
 	float JumpHeightFactor = 1.0f;
 	float JumpFactor = 1.0f;

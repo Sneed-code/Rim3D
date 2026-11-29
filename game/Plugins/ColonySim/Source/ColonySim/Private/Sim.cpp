@@ -65,6 +65,7 @@
 #include "ColonySim/MapRoads.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Regions.h"
@@ -627,6 +628,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });
     combat_->setGuardGate([this](Entity pawn, std::string* why) { return melee_->soulsGuardGate(pawn, why); });
     fighters_->setMelee(melee_.get());
+    parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
+    parkour_->setRules(parkourRulesFrom(*defs_));
     fighters_->setSeed(splitMix64(settings.seed ^ 0x7EA3ULL));  // each fighter's temper (team play)
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
@@ -1934,6 +1937,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             // Asleep (SleepCommand): lying still until morning or SleepCommand{wake}; the same, no failure.
         } else if (reg.get<Mover>(move->pawn).climbing(reg.get<Position>(move->pawn).level)) {
             // Climbing (U17): the movement system takes it up or down; the same, no failure.
+        } else if (parkour_->busy(move->pawn)) {
+            // Vaulting, climbing, falling or landing (parkour.md): the move carries the body; the same, no failure.
         } else {
             Position& pos = reg.get<Position>(move->pawn);
             Mover& mover = reg.get<Mover>(move->pawn);
@@ -1984,6 +1989,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                     }
                 }
             }
+            // On a top, off an edge or onto a top: parkour moves it (parkour.md).
+            if (parkour_->directMove(move->pawn, dx, dy)) {
+                return;
+            }
             // The whole move, or sliding along one axis (a wall), or staying where it is.
             const float tries[3][2] = {{dx, dy}, {dx, 0.0f}, {0.0f, dy}};
             float moveX = 0.0f;
@@ -2002,11 +2011,23 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             pos.y += moveY;
             mover.vx = moveX;
             mover.vy = moveY;
+            // Pushed into a face or a low block: a climb, a mantle or a vault (parkour.md).
+            parkour_->pushed(move->pawn, dx, dy, moveX, moveY);
         }
+    } else if (const auto* jump = std::get_if<JumpCommand>(&command)) {
+        if (!things_->exists(jump->pawn) || !things_->registry().all_of<PlayerControl>(jump->pawn)) {
+            commandFailed(id, "that pawn isn't under direct control");
+        } else if (!parkour_->jump(jump->pawn, error)) {
+            commandFailed(id, error);
+        }
+    } else if (const auto* busyClimb = std::get_if<ClimbCommand>(&command); busyClimb != nullptr && parkour_->busy(busyClimb->pawn)) {
+        commandFailed(id, "that colonist is climbing already");
     } else if (const auto* climb = std::get_if<ClimbCommand>(&command)) {
         if (!startClimb(climb->pawn, climb->dx, climb->dy, error)) {
             commandFailed(id, error);
         }
+    } else if (const auto* busyRoll = std::get_if<DodgeRollCommand>(&command); busyRoll != nullptr && parkour_->busy(busyRoll->pawn)) {
+        commandFailed(id, "that pawn is climbing");
     } else if (const auto* roll = std::get_if<DodgeRollCommand>(&command)) {
         const entt::registry& reg = things_->registry();
         if (things_->exists(roll->pawn) && reg.all_of<Mover, Position>(roll->pawn) &&
@@ -2202,6 +2223,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
     } else if (const auto* swimMelee = std::get_if<MeleeCommand>(&command); swimMelee != nullptr && pawnSwimming(swimMelee->pawn)) {
         commandFailed(id, "can't fight while swimming");
+    } else if (const auto* busyMelee = std::get_if<MeleeCommand>(&command); busyMelee != nullptr && busyMelee->mode != MeleeMode::Release &&
+                                                                         parkour_->busy(busyMelee->pawn)) {
+        commandFailed(id, "can't fight while climbing or vaulting");
     } else if (const auto* melee = std::get_if<MeleeCommand>(&command)) {
         const bool player = things_->registry().valid(melee->pawn) && things_->registry().all_of<PlayerControl>(melee->pawn);
         // The player's swing with no target goes at its focus, or down at a body before it (docs/design/focus.md).
@@ -2677,6 +2701,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
+    { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "autoPickUp"); autoPickUp(); }  // the player's colonist picks up resources it walks past
     travel_->noteVisits();
     { SimLap lap(profile_, "melee"); melee_->step(); }
@@ -3027,7 +3052,34 @@ void Sim::writeSnapshot(Snapshot& out) const {
             if (const PawnGenes* genes = reg.try_get<PawnGenes>(entity)) {
                 view.jumpHeight = genes->effects.jumpHeight;
             }
-            if (view.level == 0 && view.climb == 0.0f) {
+            if (const Traverse* tr = reg.try_get<Traverse>(entity)) {
+                constexpr float kPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
+                TraverseView& tv = view.traverse;
+                tv.kind = tr->kind;
+                tv.landing = tr->landing;
+                tv.time = static_cast<float>(tr->done) / kPerSecond;
+                tv.seconds = static_cast<float>(tr->steps) / kPerSecond;
+                tv.catchSeconds = static_cast<float>(tr->catchSteps) / kPerSecond;
+                tv.loopSeconds = static_cast<float>(tr->loopSteps) / kPerSecond;
+                tv.x0 = tr->x0;
+                tv.y0 = tr->y0;
+                tv.z0 = tr->z0;
+                tv.x1 = tr->x1;
+                tv.y1 = tr->y1;
+                tv.z1 = tr->z1;
+                tv.edge = tr->edge;
+                tv.edgeFar = tr->edgeFar;
+                tv.topZ = tr->topZ;
+                tv.speed = tr->speed * kPerSecond;
+                tv.started = tr->started;
+                traversePoint(*tr, tr->catchSteps, tv.catchX, tv.catchY, tv.catchZ);
+                traversePoint(*tr, tr->catchSteps + tr->loopSteps, tv.pullX, tv.pullY, tv.pullZ);
+                view.z = tr->zNow;
+            } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
+                view.perched = true;
+                view.z = perch->z;
+            }
+            if (view.level == 0 && view.climb == 0.0f && view.traverse.kind == TraverseKind::None) {
                 const WaterContact water = waterContactAt(map_, view.x, view.y, 0, bodyHeightM(entity));
                 view.waterDepth = water.depth;
                 view.swimming = water.swimming();
@@ -4234,6 +4286,7 @@ uint64_t Sim::stateHash() const {
         inspirations_->hashThing(e, h);
     }
     apparel_->hashState(h);
+    parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay
     return h.value();
 }
 

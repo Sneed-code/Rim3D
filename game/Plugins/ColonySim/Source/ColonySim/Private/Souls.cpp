@@ -13,6 +13,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
@@ -1212,6 +1213,13 @@ void MeleeSystem::soulsStep() {
             s.lastUse = now();
         }
         if (busy || guarding || combat_.rollLocked(pawn) || now() - s.lastUse < souls_.regenDelaySteps) {
+            continue;
+        }
+        // No breath back while climbing (sneed 2026-11-29, parkour.md): on a face, or up a wall on a link.
+        if (const Traverse* tr = reg.try_get<Traverse>(pawn); tr != nullptr && (tr->kind == TraverseKind::Climb || tr->kind == TraverseKind::Mantle)) {
+            continue;
+        }
+        if (const Mover* mv = reg.try_get<Mover>(pawn); mv != nullptr && reg.all_of<Position>(pawn) && mv->climbing(reg.get<Position>(pawn).level)) {
             continue;
         }
         s.value = std::min(souls_.staminaMax, s.value + perStep);

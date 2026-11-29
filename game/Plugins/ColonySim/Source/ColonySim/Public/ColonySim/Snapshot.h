@@ -11,6 +11,7 @@
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Wounds.h"
@@ -41,6 +42,36 @@ enum class PawnPosture : uint8_t { Stand, Sit, Lie };
 // Share of a wall climb spent on the face; the rest is the mantle over the top (docs/design/climbing.md).
 inline constexpr float kWallMantleFrom = 0.8f;
 
+// A parkour move under way (docs/design/parkour.md, Parkour.h Traverse), as Unreal draws it. Times are real seconds at 1x
+// (steps / 30). `kind` None: no move. The pawn's x, y and z are already where the sim has the body now.
+struct TraverseView {
+    TraverseKind kind = TraverseKind::None;
+    LandingKind landing = LandingKind::Light;
+    float time = 0.0f;      // into the move
+    float seconds = 0.0f;   // its whole length
+    float catchSeconds = 0.0f;  // Mantle and Climb: the run-up and catch
+    float loopSeconds = 0.0f;   // Climb: hand over hand after the catch
+    float x0 = 0.0f;
+    float y0 = 0.0f;
+    float z0 = 0.0f;
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    float z1 = 0.0f;
+    float edge = 0.0f;      // metres along from (x0, y0) to the obstacle (Vault) or the face (Mantle, Climb)
+    float edgeFar = 0.0f;   // Vault: to the obstacle's far side
+    float topZ = 0.0f;      // Vault: the obstacle's top; Mantle and Climb: the edge pulled over
+    float speed = 0.0f;     // metres per real second it came in at
+    int64_t started = 0;    // the step it began: a new value is a new move
+    // Mantle and Climb: where the body is when the catch ends (the hands on the face) and when the pull over the top
+    // begins (traversePoint at those steps), so Unreal can fit each part of the climb's clips between them.
+    float catchX = 0.0f;
+    float catchY = 0.0f;
+    float catchZ = 0.0f;
+    float pullX = 0.0f;
+    float pullY = 0.0f;
+    float pullZ = 0.0f;
+};
+
 // A wall's window (docs/design/windows.md).
 enum class WindowState : uint8_t { None, Glass, Broken };
 
@@ -68,6 +99,10 @@ struct ThingView {
     bool wallClimbUp = false;  // going up (else down); facingX/Y point at the wall either way
     // Times the height of its jump (its lineage: cat-strain 2), for Unreal's jump.
     float jumpHeight = 1.0f;
+    // Parkour (docs/design/parkour.md): the vault, climb, drop or landing under way, and standing on a top surface (a
+    // wall's top, a roof, a rock top: `z` is its height).
+    TraverseView traverse;
+    bool perched = false;
     uint32_t firstWaypoint = 0;
     uint32_t waypointCount = 0;
     Rot4 rotation = Rot4::North;  // buildings

@@ -124,6 +124,7 @@ private:
 	void BuildLevelsPhases();       // SmokeTestLevels.cpp
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
+	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp
 	void BuildPerfPhases();         // SmokeTestPerf.cpp
 	void BuildFacesPhases();        // SmokeTestFaces.cpp

@@ -109,6 +109,14 @@ public:
 	bool IsClimbing() const { return bClimbing; }
 	/** True once, with the direction pushed, when the body walked into stairs or a ladder: the subsystem sends the climb. */
 	bool TakeClimbRequest(FVector2D& OutDirection);
+	/** Parkour (docs/design/parkour.md): where the body pushed this step beyond where it could go (into a wall face, off
+	 *  an upper floor's edge), sim metres from its position; taken once by the subsystem, which sends the sim the place
+	 *  pushed for so the sim sees the push and starts a climb, a mantle or a drop. Zero if it walked freely. */
+	FVector2D TakePushIntent();
+	/** True once after Space was pressed and the jump played: the subsystem sends the sim's JumpCommand (its stamina). */
+	bool TakeJumpRequest();
+	/** Standing on a top surface (a wall's top, a roof, a rock top): walking follows the sim's parkour columns. */
+	void SetPerched(bool bOn) { bPerched = bOn; }
 
 	colony::Entity GetThing() const { return Thing; }
 	float GetYaw() const { return Yaw; }
@@ -164,6 +172,9 @@ private:
 	int32 Level = 0;
 	bool bClimbing = false;
 	bool bClimbWanted = false;
+	bool bPerched = false;
+	bool bJumpWanted = false;
+	FVector2D PushIntent = FVector2D::ZeroVector;
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */
 	float ClimbWait = 0.0f;
