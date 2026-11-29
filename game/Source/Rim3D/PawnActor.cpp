@@ -586,7 +586,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		FSimPawnAnimInputs& In = Anim->Inputs;
 		In.Location = Location;
-		In.Yaw = DrawnYaw;
+		// The way the body really faces: on the character screen the turntable's spin too. Without it the planted feet
+		// stayed where they stood in the world while the body spun over them, the legs wrung round like noodles (sneed
+		// 2026-11-29); now a slow spin steps round and a quick one pivots the feet with the body.
+		In.Yaw = DrawnYaw + PreviewSpin;
 		In.Velocity = Velocity;
 		In.CruiseSpeed = Pace;
 		In.Detail = Detail;

@@ -31,6 +31,7 @@
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionEyeAdaptation.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -1073,6 +1074,14 @@ namespace
 	// - The sclera is the MakeHuman texture's with MetaHuman's fine veins over it (T_Veins_D_Alt, VeinsAmount), darker
 	//   towards the lids and corners (CornerShade).
 	// - Clear coat: a glass-smooth wet film (CoatRoughness) over a softer iris and sclera.
+	// - The pupil follows the light (sneed 2026-11-29): the camera's own exposure (the eye adaptation, already worked out
+	//   every frame for the picture) says how bright the scene is, from about 2.5 mm across at noon to about 6 mm at night
+	//   (PupilDay, PupilNight, between EV 13 and EV 5), with the camera's adaptation speed. A few instructions a pixel of
+	//   eye: no cost to speak of.
+	// - (sneed 2026-11-29: "the eyes look dull and grey, i can't see the iris": the iris was darkened by its pattern
+	//   twice over, and the wet film's reflection of the bright sky lay over it like a grey veil.) The pattern now only
+	//   shapes the iris's own colour (its mean is the picked colour), its outer part catches a little more light through the
+	//   cornea (IrisCaustic), and the film is a little less mirror-like (Coat 0.7).
 	// Same parameter names as the old eye (BaseColor, Tint, IrisColour, IrisAmount), so the creator's eye colour and the
 	// Drow's red work unchanged; eye size is a shape key and does not touch this.
 	UMaterial* MhEyeMaterial(IAssetTools& Tools)
@@ -1165,7 +1174,11 @@ namespace
 		auto* Depth = Scalar(TEXT("EyeDepth"), 0.6f, 200);       // the iris plane below the cornea's top, in iris radii (about 3.6 mm)
 		auto* Bulge = Scalar(TEXT("EyeBulge"), 0.35f, 300);      // how much more the cornea curves than the eyeball
 		auto* Pupil = Scalar(TEXT("PupilScale"), 1.0f, 400);
-		auto* Veins = Scalar(TEXT("VeinsAmount"), 1.0f, 500);
+		auto* PupilDay = Scalar(TEXT("PupilDay"), 0.85f, 420);     // the pupil's size at noon, times MetaHuman's (about 3 mm)
+		auto* PupilNight = Scalar(TEXT("PupilNight"), 2.0f, 440);  // and in the dark
+		auto* Caustic = Scalar(TEXT("IrisCaustic"), 0.35f, 460);
+		auto* Exposure = Make(UMaterialExpressionEyeAdaptation::StaticClass(), -1500, 480);
+		auto* Veins = Scalar(TEXT("VeinsAmount"), 0.6f, 500);
 		auto* Limbus = Scalar(TEXT("LimbusDark"), 0.55f, 600);
 		auto* Corner = Scalar(TEXT("CornerShade"), 0.3f, 700);
 		// Without MetaHuman's iris texture (no MetaHumans in the project) the MakeHuman texture's own pattern is used.
@@ -1194,18 +1207,47 @@ namespace
 			"for (int i = 0; i < 4; ++i) { float a = 1.5708 * i + 0.785; avg += Tex.SampleLevel(TexSampler, c + float2(cos(a), sin(a)) * 0.072, 4).rgb; }\n"
 			"avg *= 0.25 * 1.5 * Tint;\n"
 			"float lum = dot(avg, float3(0.3, 0.59, 0.11));\n"
-			"float3 irisBase = lerp(avg, IrisColour, saturate(Amount));\n"
+			// The base's colour, mixed in where Amount is below 1, is brought to the picked colour's brightness first: as it
+			// was, 15% of the base's pale grey-green turned a dark brown pick (Melanesian, 93% dark brown) a washed-out
+			// grey with the pupil lost in it (PC round 3, 2026-11-29). Only the hue is diluted now (Drow's faint red too).
+			"float pickLum = dot(IrisColour, float3(0.3, 0.59, 0.11));\n"
+			"float3 avgPick = Amount > 0.001 ? avg * (pickLum / max(lum, 0.02)) : avg;\n"
+			"float3 irisBase = lerp(avgPick, IrisColour, saturate(Amount));\n"
+			// Never a pale iris: light picks washed out to grey against the whites and hid the pupil on a dark face (PC
+			// round 2, 2026-11-29). Nor one so dark the black pupil vanishes in it (a dark brown iris is about 0.05 in
+			// photos). Its brightness is kept between the two, its hue kept.
+			"float ibl = max(dot(irisBase, float3(0.3, 0.59, 0.11)), 1e-3);\n"
+			"irisBase *= clamp(ibl, 0.05, 0.28) / ibl;\n"
 			// MetaHuman's pattern: the iris 0.46 of the texture across from its middle, the pupil a quarter of the iris.
-			"float p0 = 0.25, p1 = clamp(0.25 * Pupil, 0.08, 0.6);\n"
+			// The camera's exposure as an EV (13 bright day, 5 dusk): the pupil opens as it falls.
+			"float ev = -log2(max(Exposure, 1e-9));\n"
+			"float dark = saturate((13.0 - ev) / 8.0);\n"
+			"float p0 = 0.25, p1 = clamp(0.25 * Pupil * lerp(PupilDay, PupilNight, dark * dark * (3.0 - 2.0 * dark)), 0.08, 0.6);\n"
 			"float rt = rr < p1 ? rr * p0 / p1 : p0 + (rr - p1) * (1.0 - p0) / (1.0 - p1);\n"
 			"float2 qd = rr > 1e-4 ? q / rr * rt : float2(0, 0);\n"
 			"float L = Texture2DSample(Iris, IrisSampler, 0.5 + qd * 0.46).r;\n"
 			"float own = Texture2DSample(Tex, TexSampler, c + qd * 0.111).r;\n"   // fallback without MetaHuman's texture
 			"float pattern = lerp(own / max(lum, 0.02) * 0.7, L, saturate(PatternAmount));\n"
-			"float3 iris = irisBase * pow(saturate(pattern / 0.7), 1.3);\n"
+			// T_Iris_A_H_Alt is MetaHuman's iris *height* map, not its colour: the pupil is no darker in it, and as the
+			// iris's brightness it left a milky grey pupil and iris (title thread's PC close-up, 2026-11-29). It only
+			// varies the picked colour a little now (fibres lighter, crypts darker); the pupil is drawn black here.
+			"float3 iris = irisBase * lerp(0.55, 1.3, saturate(pattern));\n"
+			// Fine radial fibres and a lighter speckle through them (a plain ring read as a flat green donut, PC round 1),
+			// and a little less saturated than the swatch, as real irises are.
+			"float ang = atan2(q.y, q.x);\n"
+			"float fib = sin(ang * 61.0 + 3.0 * sin(ang * 7.0 + rr * 9.0)) * 0.5 + 0.5;\n"
+			"float fib2 = sin(ang * 23.0 - 2.0 * sin(ang * 5.0) + rr * 5.0) * 0.5 + 0.5;\n"
+			"iris *= lerp(0.78, 1.18, fib * 0.6 + fib2 * 0.4);\n"
+			"iris = lerp(dot(iris, float3(0.3, 0.59, 0.11)).xxx, iris, 0.8);\n"
+			"iris *= 1.0 - 0.3 * (1.0 - smoothstep(0.3, 0.55, rr));\n"                            // the darker collarette round the pupil
+			"iris *= smoothstep(p1 * 0.92, p1 * 1.08, rr);\n"                             // the pupil: black
+			// The cornea gathers light into the iris's outer part (the collarette ring stays darker), as in MetaHuman's eye.
+			"iris *= 1.0 + Caustic * smoothstep(0.35, 0.75, rr) * (1.0 - smoothstep(0.85, 1.0, rr));\n"
 			"iris *= 1.0 - Limbus * smoothstep(0.8, 1.0, rr);\n"
 			// The sclera: the base's colour, MetaHuman's veins (their red lines show as less red in the texture).
-			"float3 scl = Texture2DSample(Tex, TexSampler, UV).rgb * Tint;\n"
+			// The white of the eye is never paper white (MetaHuman keeps it about 0.6 to 0.7): the MakeHuman texture's was
+			// near 1 and glowed out of a dark face.
+			"float3 scl = min(Texture2DSample(Tex, TexSampler, UV).rgb * Tint * 0.8, 0.72);\n"
 			"float2 e = (UV - c) / 0.28;\n"
 			"float3 vt = Texture2DSample(VeinTex, VeinTexSampler, 0.5 + e * 0.47).rgb;\n"
 			"float vein = saturate((1.0 - vt.r) * 4.0) * Veins;\n"
@@ -1219,7 +1261,8 @@ namespace
 			"return col;"),
 			{{TEXT("UV"), Coord, 0}, {TEXT("Geo"), Geo, 0}, {TEXT("Tex"), BaseColor, 0}, {TEXT("Iris"), IrisTexture, 0}, {TEXT("VeinTex"), VeinsTexture, 0},
 				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), Pupil, 0},
-				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0}},
+				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
+				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
@@ -1233,11 +1276,11 @@ namespace
 			"return lerp(0.3, 0.55, (1.0 - smoothstep(0.97, 1.05, rr)) * (1.0 - smoothstep(1.0, 1.07, Geo.z)));"),
 			{{TEXT("Geo"), Geo, 0}}, -600, 250);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		auto* Specular = Scalar(TEXT("Specular"), 0.35f, 900);
+		auto* Specular = Scalar(TEXT("Specular"), 0.25f, 900);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
-		auto* Coat = Scalar(TEXT("Coat"), 1.0f, 1000);
+		auto* Coat = Scalar(TEXT("Coat"), 0.7f, 1000);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Coat, TEXT(""), MP_CustomData0);
-		auto* CoatRough = Scalar(TEXT("CoatRoughness"), 0.03f, 1100);
+		auto* CoatRough = Scalar(TEXT("CoatRoughness"), 0.06f, 1100);
 		UMaterialEditingLibrary::ConnectMaterialProperty(CoatRough, TEXT(""), MP_CustomData1);
 		// Soft occlusion in the corners and under the lids, where the eyelids hide the sky.
 		auto* Occlusion = Custom(TEXT("EyeOcclusion"), CMOT_Float1,
