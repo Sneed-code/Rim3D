@@ -2525,6 +2525,66 @@ void ASimPawnActor::RefreshMotionSetBack()
 	}
 }
 
+void ASimPawnActor::RefreshTraverseSetBack()
+{
+	// A landing under way (UpdateTraverse): with this frame's pose worked out, the hips are put over the actor (the sim's
+	// spot on its roll) and the lowest of the feet, hands, hips and head on the ground, the body moved by what the last
+	// frame's placing missed. Read off the mesh as drawn, so however a clip's root is authored nothing pops. Where the
+	// fall left the hips and the lowest joint is carried into the landing and eased out, so the touch-down has no step
+	// (PC smoke 2026-11-29: the hips dropped 21 cm and slid 21 cm in the roll's first frame).
+	const bool bLanding = TraverseMontage.IsValid() && TraverseKindShown == static_cast<uint8>(colony::TraverseKind::Land);
+	const bool bFading = LandFadeMontage.IsValid() && PawnMontageShown(GetAnim(), LandFadeMontage);
+	const bool bOtherMove = TraverseMontage.IsValid() && !bLanding;
+	if (!Body || bRagdoll || (!bLanding && !bFading && !bOtherMove) || Body->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE)
+	{
+		TraverseLandOffset = FVector::ZeroVector;
+		TraverseLandCarry = FVector::ZeroVector;
+		bTraverseLandCarried = false;
+		return;
+	}
+	const FTransform Rel = Body->GetRelativeTransform();
+	const auto Drawn = [this, &Rel](const TCHAR* Bone) { return Rel.TransformPosition(Body->GetBoneLocation(FName(Bone), EBoneSpaces::ComponentSpace)); };
+	const FVector Pelvis = Drawn(TEXT("pelvis"));
+	double Lowest = Pelvis.Z;
+	for (const TCHAR* Bone : {TEXT("foot_l"), TEXT("foot_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("head"), TEXT("spine_03")})
+	{
+		if (Body->GetBoneIndex(FName(Bone)) != INDEX_NONE)
+		{
+			Lowest = FMath::Min(Lowest, Drawn(Bone).Z);
+		}
+	}
+	// The lowest joint sits about its own thickness over the ground (an ankle over the sole, a shoulder blade's back).
+	const double Margin = 9.0 * (bHasLooks ? Looks.Height : 1.0f);
+	if (bOtherMove)
+	{
+		// A fall (or any other move) as drawn: remembered, for a landing that follows it.
+		TraverseLandCarry = FVector(Pelvis.X, Pelvis.Y, Lowest - Margin);
+		bTraverseLandCarried = false;
+		TraverseLandOffset = FVector::ZeroVector;
+		return;
+	}
+	if (!bTraverseLandCarried)
+	{
+		bTraverseLandCarried = true;
+		if (TraverseLandCarry.SizeSquared() > FMath::Square(150.0))
+		{
+			TraverseLandCarry = FVector::ZeroVector;
+		}
+	}
+	else
+	{
+		const UWorld* World = GetWorld();
+		TraverseLandCarry *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.12f);
+	}
+	const FVector Missed(TraverseLandCarry.X - Pelvis.X, TraverseLandCarry.Y - Pelvis.Y, Margin + TraverseLandCarry.Z - Lowest);
+	if (Missed.SizeSquared() < FMath::Square(400.0))
+	{
+		Body->SetRelativeLocation(Body->GetRelativeLocation() + Missed);
+		TraverseOffset += Missed;
+		TraverseLandOffset = TraverseOffset;
+	}
+}
+
 namespace
 {
 	/** Hips lower than this (cm, mesh space) at a clip's first frame: the clip starts lying. */
@@ -3351,18 +3411,31 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 						PawnJumpClipTime(Land, false));
 				}
 			}
+			// A landing's clip goes on placing the body from its pose while it fades out (RefreshTraverseSetBack): its
+			// hips travel metres in the clip, so its set-back is metres too (PC smoke 2026-11-29: 9.7 m at the roll's end).
+			LandFadeMontage.Reset();
+			if (TraverseKindShown == static_cast<uint8>(TraverseKind::Land))
+			{
+				LandFadeMontage = TraverseMontage;
+			}
+			TraverseMontage.Reset();
+			TraverseClip = nullptr;
+			TraverseKindShown = 0;
+			TraverseStarted = -1;
+			TraversePart = -1;
 		}
-		TraverseMontage.Reset();
-		TraverseClip = nullptr;
-		// What warp is left at the move's last step eases out with the clip's blend, not in one frame.
+		if (LandFadeMontage.IsValid() && !bRagdoll && PawnMontageShown(Anim, LandFadeMontage))
+		{
+			return;
+		}
+		LandFadeMontage.Reset();
+		// What warp is left at the move's end eases out, every frame till it is gone, not in one frame.
 		const UWorld* World = GetWorld();
 		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.06f);
 		if (TraverseOffset.SizeSquared() < 0.01 || bRagdoll)
 		{
 			TraverseOffset = FVector::ZeroVector;
 		}
-		TraverseStarted = -1;
-		TraversePart = -1;
 		return;
 	}
 
@@ -3442,27 +3515,6 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				{
 					const FPawnTraversePath Path(*TraverseClip);
 					TraverseFrom = PawnJumpClipTime(TraverseClip, false);  // from its touch-down
-					// The clip's ground: the lowest its lower foot is drawn, less the ankle's height over the sole.
-					const FReferenceSkeleton& Ref = TraverseClip->GetSkeleton()->GetReferenceSkeleton();
-					TraversePelvisBone = Ref.FindBoneIndex(TEXT("pelvis"));
-					const int32 FootL = Ref.FindBoneIndex(TEXT("foot_l"));
-					const int32 FootR = Ref.FindBoneIndex(TEXT("foot_r"));
-					TraverseLandGround = 0.0f;
-					if (FootL != INDEX_NONE && FootR != INDEX_NONE)
-					{
-						double Ground = 1.0e9;
-						for (double At = 0.0; At <= TraverseClip->GetPlayLength(); At += 1.0 / 60.0)
-						{
-							Ground = FMath::Min(Ground, FMath::Min(PawnTraverseDrawnBone(*TraverseClip, FootL, At).Z, PawnTraverseDrawnBone(*TraverseClip, FootR, At).Z));
-						}
-						FTransform FootRef = FTransform::Identity;
-						for (int32 Bone = FootL; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
-						{
-							FootRef = FootRef * Ref.GetRefBonePose()[Bone];
-						}
-						const double FootUp = FootRef.GetLocation().Z;
-						TraverseLandGround = static_cast<float>(Ground - FMath::Clamp(FootUp, 0.0, 20.0));
-					}
 					TraverseTo = FMath::Max(TraverseFrom + 0.1f, T.landing == LandingKind::Roll ? Path.MotionEnd() : TraverseClip->GetPlayLength());
 				}
 				break;
@@ -3703,16 +3755,12 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	const FVector Off = Wanted - GetActorLocation();
 	// A gap bigger than a few metres is not a warp but a jump the sim made (a load, a teleport): not drawn as one.
 	TraverseOffset = Off.SizeSquared() < FMath::Square(400.0) ? Facing.UnrotateVector(Off) : FVector::ZeroVector;
-	// A landing (a roll, a crouch): the sample's landing clips keep their root up where the jump began (PC smoke
-	// 2026-11-29: started at the touch-down the roll drew the hips 1.9 m back and up), so their root says nothing about
-	// where the body is. The hips are put over the sim's spot instead, as high over its ground as the clip's hips are over
-	// the clip's own ground (its lowest foot): the feet land on the ground, the body rolls along the sim's line.
-	if (T.kind == TraverseKind::Land && TraversePelvisBone != INDEX_NONE)
+	// A landing (a roll, a crouch): the sample's landing clips play their root as authored, and it says nothing about
+	// where the body is (PC smoke 2026-11-29: started at the touch-down the roll drew the hips 1.3 m back and 1.4 m up).
+	// The body is placed from the pose itself once it is worked out (RefreshTraverseSetBack); till then last frame's.
+	if (T.kind == TraverseKind::Land)
 	{
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
-		const FVector Drawn = PawnTraverseDrawnBone(*TraverseClip, TraversePelvisBone, ClipTime) * Height;  // the hips as drawn, mesh space
-		// The hips over the actor (the mesh's +Y is the actor's +X, its -X the actor's +Y); the clip's ground on the actor's.
-		TraverseOffset = FVector(-Drawn.Y, Drawn.X, -TraverseLandGround * Height);
+		TraverseOffset = TraverseLandOffset;
 	}
 }
 
@@ -4654,8 +4702,25 @@ int32 ASimPawnActor::CountVisibleGrooms() const
 	return Visible;
 }
 
+void ASimPawnActor::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	// A landing is placed from the pose once its bones are final for the frame (PC smoke 2026-11-29: read in the anim
+	// instance's post-evaluate the bones were still last frame's, so the roll's first pose popped the hips 1.4 m).
+	if (Body)
+	{
+		BonesFinalizedHandle = Body->RegisterOnBoneTransformsFinalizedDelegate(
+			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &ASimPawnActor::RefreshTraverseSetBack));
+	}
+}
+
 void ASimPawnActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (Body && BonesFinalizedHandle.IsValid())
+	{
+		Body->UnregisterOnBoneTransformsFinalizedDelegate(BonesFinalizedHandle);
+		BonesFinalizedHandle.Reset();
+	}
 	if (RagdollFloor)
 	{
 		RagdollFloor->DestroyComponent();
