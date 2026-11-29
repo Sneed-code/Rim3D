@@ -2,6 +2,11 @@
 
 Updated 2026-11-29.
 
+Models batch 13 (sneed, 2026-11-29; Codex 6.2 Sol, data and Unreal; `docs/design/codex-models.md` "Batch 13"): **arrows,
+pilas, rockets, mortar shells and hand grenades fly as real models** instead of streaks and blobs; arrows and pilas that
+miss stay stuck in the ground or walls for a minute; **spent cases are real brass and shotgun shells** instead of boxes.
+New Codex models: three arrows, three rockets (triple, doomsday, rocketswarm) and three spent cases.
+
 More moves, cover and everyday motions (sneed, 2026-11-29; sim, data, art step and Unreal; `docs/design/parkour.md`
 "More moves", `docs/design/take-cover.md`, `docs/design/pawns.md` "Everyday motions"): **wall runs** (sprint at a tall
 face at a glance), **running up a wall** in one go, **slides** (C at a sprint; they stop at whatever is in the way, never

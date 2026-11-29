@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours.",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name.",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -1998,6 +1998,42 @@
     0.225,
     0.274
    ]
+  },
+  "Arrow_Short": {
+   "kind": "gun",
+   "def": "Arrow_Short"
+  },
+  "Arrow_Recurve": {
+   "kind": "gun",
+   "def": "Arrow_Recurve"
+  },
+  "Arrow_Great": {
+   "kind": "gun",
+   "def": "Arrow_Great"
+  },
+  "Rocket_Triple": {
+   "kind": "gun",
+   "def": "Rocket_Triple"
+  },
+  "Rocket_Doomsday": {
+   "kind": "gun",
+   "def": "Rocket_Doomsday"
+  },
+  "Rocket_Swarm": {
+   "kind": "gun",
+   "def": "Bullet_Rocketswarm"
+  },
+  "CasingRifle": {
+   "kind": "gun",
+   "def": "(spent rifle case)"
+  },
+  "CasingPistol": {
+   "kind": "gun",
+   "def": "(spent pistol case)"
+  },
+  "ShotgunShell": {
+   "kind": "gun",
+   "def": "(spent shotgun shell)"
   }
  },
  "buildings": [
@@ -4608,6 +4644,116 @@
     "fbx": "assets/raw/codex/Apparel_FlakHelmet/Apparel_FlakHelmet_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Apparel_FlakHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Arrow_Short",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Arrow_Short",
+    "fbx": "assets/raw/codex/Arrow_Short/Arrow_Short_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Arrow_Short",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Arrow_Recurve",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Arrow_Recurve",
+    "fbx": "assets/raw/codex/Arrow_Recurve/Arrow_Recurve_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Arrow_Recurve",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Arrow_Great",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Arrow_Great",
+    "fbx": "assets/raw/codex/Arrow_Great/Arrow_Great_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Arrow_Great",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Rocket_Triple",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Rocket_Triple",
+    "fbx": "assets/raw/codex/Rocket_Triple/Rocket_Triple_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Rocket_Triple",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Rocket_Doomsday",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Rocket_Doomsday",
+    "fbx": "assets/raw/codex/Rocket_Doomsday/Rocket_Doomsday_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Rocket_Doomsday",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Bullet_Rocketswarm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Rocket_Swarm",
+    "fbx": "assets/raw/codex/Rocket_Swarm/Rocket_Swarm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Rocket_Swarm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "(spent rifle case)",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "CasingRifle",
+    "fbx": "assets/raw/codex/CasingRifle/CasingRifle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CasingRifle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "(spent pistol case)",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "CasingPistol",
+    "fbx": "assets/raw/codex/CasingPistol/CasingPistol_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CasingPistol",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "(spent shotgun shell)",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ShotgunShell",
+    "fbx": "assets/raw/codex/ShotgunShell/ShotgunShell_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShotgunShell",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Spear_Pila",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PilaFlight",
+    "fbx": "assets/raw/codex/Gun_Pila/Gun_Pila_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gun_Pila",
     "normalOpenGL": true
    }
   }
