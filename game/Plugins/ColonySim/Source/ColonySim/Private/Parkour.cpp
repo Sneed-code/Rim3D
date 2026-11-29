@@ -447,9 +447,13 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
     const CellPos here = cellOf(pos);
     const float reach = rules_.vaultReachM + speed * 2.0f;
     float top = 0.0f;
+    if (vaultable(here, top)) {
+        return false;  // already wading through it (a solar field walked across): no leap out of the middle
+    }
     float topZ = -1.0e9f;
     float in = -1.0f;
     CellPos last = here;
+    CellPos first = here;
     for (float s = 0.0f; s <= reach; s += 0.05f) {
         const CellPos c{static_cast<int>(std::floor(pos.x + ux * s)), static_cast<int>(std::floor(pos.y + uy * s)), level};
         if (c == last) {
@@ -458,6 +462,7 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
         last = c;
         if (vaultable(c, top)) {
             in = distanceToCell(pos.x, pos.y, ux, uy, c.x, c.y);
+            first = c;
             break;
         }
         if (!map_.walkable(c)) {
@@ -482,6 +487,9 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
     }
     if (out < 0.0f || topZ < -1.0e8f) {
         return false;  // too deep (a long bench crossed lengthwise)
+    }
+    if (out - in < 0.25f) {
+        return false;  // only a corner clipped in passing: walked round, not leapt
     }
     const float land = out + rules_.vaultLandM;
     const float x1 = pos.x + ux * land;
@@ -508,6 +516,27 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
         const float gx = static_cast<float>(goal.x) + 0.5f - pos.x;
         const float gy = static_cast<float>(goal.y) + 0.5f - pos.y;
         if (goal.level != level || gx * ux + gy * uy < land - 0.2f) {
+            return false;
+        }
+        // ... and only over what its path crosses (not a solar panel it walks beside, its velocity wobbling into it).
+        // The path is waypoints (smoothed): walked along, the first few metres of it.
+        bool onPath = false;
+        float ax = pos.x;
+        float ay = pos.y;
+        float walked = 0.0f;
+        for (size_t k = mover.next; k < mover.path.size() && !onPath && walked < 6.0f; ++k) {
+            const float bx = static_cast<float>(mover.path[k].x) + 0.5f;
+            const float by = static_cast<float>(mover.path[k].y) + 0.5f;
+            const float seg = std::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+            for (float d = 0.0f; d <= seg && !onPath; d += 0.2f) {
+                const float f = seg > 0.0f ? d / seg : 0.0f;
+                onPath = static_cast<int>(std::floor(ax + (bx - ax) * f)) == first.x && static_cast<int>(std::floor(ay + (by - ay) * f)) == first.y;
+            }
+            walked += seg;
+            ax = bx;
+            ay = by;
+        }
+        if (!onPath) {
             return false;
         }
     }
