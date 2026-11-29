@@ -2313,6 +2313,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         press.running = melee->running;
         press.jumping = melee->jumping;
         press.hold = melee->hold;
+        press.thrust = melee->thrust;
         const bool done = melee->mode == MeleeMode::Block     ? melee_->block(melee->pawn, &error)
                           : melee->mode == MeleeMode::Release ? melee_->soulsRelease(melee->pawn) || true
                           : melee_->soulsOn()                 ? melee_->soulsAttack(melee->pawn, target, player, press, &error)

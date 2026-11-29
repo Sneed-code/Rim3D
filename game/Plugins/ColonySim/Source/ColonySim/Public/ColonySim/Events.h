@@ -367,6 +367,9 @@ struct Event {
     // it left, `squad` its raid squad.
     uint32_t squad = 0;
     int count = 0;
+    // MeleeHit on a guard, a raised shield or armour that turned it ("blocked" or "deflected"): the damage the blow would
+    // have done to the body (sneed 2026-11-29: a blocked hit shows the damage it would have done, not "blocked").
+    float stopped = 0.0f;
 };
 
 COLONY_API const char* eventTypeName(EventType type);

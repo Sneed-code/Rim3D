@@ -239,37 +239,23 @@ TEST_CASE("Souls: presses during a light attack chain the combo, each blow the n
     CHECK(sim->things().registry().get<Melee>(hero).combo == 0);
 }
 
-TEST_CASE("Souls: the player's sword attacks stay put and leave the feet free; an AI's attack carries its whole body") {
-    // sneed 2026-11-28: "for this weapon attacks don't move us forward for now, we can move as we want".
+TEST_CASE("Souls: the player's and an AI's sword attacks carry the whole body a step forward") {
+    // sneed 2026-11-28 had the player's attacks stay put; sneed 2026-11-29: "all melee attacks now advance you forward,
+    // every light attack is a step forward" (ThrustPushTests.cpp has the distances).
     auto sim = soulsTestSim(5);
     const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     soulsTestFace(*sim, hero, 1.0f, 0.0f);
     std::string why;
     SOULS_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
-    const Melee& m = sim->things().registry().get<Melee>(hero);
-    const int windup = m.windupSteps;
     const Position& pos = sim->things().registry().get<Position>(hero);
     const float startX = pos.x;
-    const float startY = pos.y;
     const BodyMotion* bodyClip = sim->things().registry().try_get<BodyMotion>(hero);
     SOULS_REQUIRE(bodyClip != nullptr);
-    CHECK(bodyClip->freeFeet);
-    CHECK_FALSE(bodyClip->upper);  // drawn whole while standing
-    // Standing still the whole wind-up: the clip's own step forward doesn't move the body.
-    for (int s = 0; s < windup / 2; ++s) {
-        sim->step();
-    }
-    CHECK(std::fabs(pos.x - startX) < 0.02f);
-    // Walking sideways (+y): the body goes where the keys say, and the swing goes to the upper body.
-    for (int s = 0; s < 6; ++s) {
-        sim->submit(DirectMoveCommand{hero, pos.x, pos.y + 0.05f});
-        sim->step();
-    }
-    CHECK(pos.y - startY > 0.15f);
-    bodyClip = sim->things().registry().try_get<BodyMotion>(hero);
-    CHECK((bodyClip == nullptr || bodyClip->upper));
+    CHECK_FALSE(bodyClip->freeFeet);
+    CHECK_FALSE(bodyClip->upper);
+    soulsTestRunOut(*sim, hero);
+    CHECK(pos.x - startX > 0.4f);
 
-    // An AI swordsman's attack still plays on the whole body and carries it along the clip.
     const Entity ai = soulsTestPawn(*sim, 20.5f, 20.5f, "Melee_Gladius");
     soulsTestFace(*sim, ai, 1.0f, 0.0f);
     SOULS_REQUIRE(sim->melee().soulsAttack(ai, kNoEntity, false, SoulsPress{}, &why));
@@ -752,7 +738,7 @@ TEST_CASE("Souls: a press during a swing chains the next blow right after it, an
     CHECK(waited <= opening + 2);
 }
 
-TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a straight leap (no mid-air start, no drift)") {
+TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a grounded lunging slash (no leap, no drift)") {
     auto sim = soulsTestSim(32);
     const SoulsMoveset* ms = nullptr;
     for (const SoulsMoveset& m : sim->melee().souls().movesets) {
@@ -768,20 +754,19 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a strai
     SOULS_REQUIRE(heavy != nullptr);
     SOULS_REQUIRE(leap != nullptr);
     CHECK(heavy->name == "Motion_SS_HeavyDown");
-    CHECK(leap->name == "Motion_SS_Leap");
+    CHECK(leap->name == "Motion_SS_Attack3");  // sneed 2026-11-29: no air time in the running heavy
     // Each starts from standing: the first tenth of a second moves the body under 0.2 m.
     for (const MotionClip* c : {heavy, leap}) {
         float f = 0.0f, r = 0.0f, yaw = 0.0f;
         c->sample(0.1f, f, r, yaw);
         CHECK(std::sqrt(f * f + r * r) < 0.2f);
     }
-    // The heavy stays on its feet's spot; the leap goes far and straight.
+    // The heavy stays on its feet's spot; the running heavy steps in (a stride, not a 3 m leap).
     float f = 0.0f, r = 0.0f, yaw = 0.0f;
     heavy->sample(heavy->hitSeconds, f, r, yaw);
     CHECK(std::fabs(f) < 0.3f);
     leap->sample(leap->hitSeconds, f, r, yaw);
-    CHECK(f > 2.0f);
-    CHECK(std::fabs(r) < 0.2f);
+    CHECK(f < 1.6f);
     // The carry-in stays small, so a blow is a lean, not a glide.
     for (const SoulsAttack kind : {SoulsAttack::Light, SoulsAttack::Heavy, SoulsAttack::Charged}) {
         CHECK(sim->melee().souls().kinds[static_cast<size_t>(kind)].maxWarp <= 0.5f);
@@ -813,16 +798,19 @@ TEST_CASE("Souls (tactical): poise 10, a weak hit takes 2 and a strong one 6; br
     int afterBreak = 0;
     int64_t brokeAt = -1;
     for (int i = 0; i < 14; ++i) {
+        soulsTestHeal(*sim, foe);
+        reg.remove<Stamina>(hero);
+        soulsTestRunOut(*sim, hero);
+        // Each blow drives the foe back a step (sneed 2026-11-29): put both back, the push over.
+        sim->combat().motion().stop(foe);
         reg.get<Position>(hero).x = 30.5f;
         reg.get<Position>(hero).y = 30.5f;
         reg.get<Position>(foe).x = 31.5f;
         reg.get<Position>(foe).y = 30.5f;
         soulsTestFace(*sim, hero, 1.0f, 0.0f);
         soulsTestFace(*sim, foe, -1.0f, 0.0f);
-        soulsTestHeal(*sim, foe);
-        reg.remove<Stamina>(hero);
-        soulsTestRunOut(*sim, hero);
         reg.get_or_emplace<Melee>(foe).stunUntil = 0;  // a poise blow each time, not a riposte
+        reg.get<Melee>(foe).noDefendUntil = sim->time().steps + 1000;  // and no guard: every blow lands
         if (!sim->melee().soulsAttack(hero, foe, true, SoulsPress{}, &why)) {
             continue;
         }
@@ -1002,4 +990,61 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
         sim->step();
     }
     CHECK(std::fabs(reg.get<Position>(friendBehind).x - bx) < 0.2f);
+}
+
+TEST_CASE("Souls: two fighters engaged with each other keep their fighting room; the player's walk stops at it") {
+    auto sim = soulsTestSim(45);
+    const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    soulsTestFace(*sim, hero, 1.0f, 0.0f);
+    const Entity foe = soulsTestPawn(*sim, 31.0f, 30.5f, "Melee_Gladius");  // half a metre: hips inside each other
+    soulsTestFace(*sim, foe, -1.0f, 0.0f);
+    entt::registry& reg = sim->things().registry();
+    const float room = sim->melee().souls().fightRoom;
+    SOULS_REQUIRE(room > 0.5f);
+    const float heroX = reg.get<Position>(hero).x;
+    float lastGap = 0.5f;
+    float worstJump = 0.0f;
+    for (int s = 0; s < 40; ++s) {
+        Melee& engaged = reg.get_or_emplace<Melee>(foe);
+        engaged.target = hero;
+        engaged.engagedAt = sim->time().steps;
+        sim->step();
+        const Position& a = reg.get<Position>(hero);
+        const Position& b = reg.get<Position>(foe);
+        const float gap = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        worstJump = std::max(worstJump, gap - lastGap);
+        lastGap = gap;
+    }
+    MESSAGE("gap " << lastGap << " m, biggest widening in a step " << worstJump << " m");
+    CHECK(lastGap >= room - 0.02f);
+    CHECK(worstJump <= 2.0f * sim->melee().souls().fightPushPerStep + 0.05f);
+    CHECK(sim->melee().fightPushes() > 0);
+    CHECK(reg.get<Position>(hero).x == doctest::Approx(heroX).epsilon(0.001));  // the player's place is its own
+    // The player's walk: not further into the room, but out of it or round it.
+    const Position& f = reg.get<Position>(foe);
+    const float nearX = f.x - room + 0.05f;
+    CHECK_FALSE(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
+    CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX - 0.05f, f.y, f.level));
+    CHECK(sim->melee().fightRoomClear(hero, f.x - room - 0.3f, f.y, f.x - room - 0.2f, f.y, f.level));
+    // Not engaged (no swing at each other for 10 s): no room kept.
+    for (int s = 0; s < 310; ++s) {
+        sim->step();
+    }
+    CHECK(sim->melee().fightRoomClear(hero, nearX, f.y, nearX + 0.05f, f.y, f.level));
+}
+
+TEST_CASE("Souls: a shield the fighter AI raised comes down once the player has the body") {
+    auto sim = soulsTestSim(46);
+    const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    soulsTestShield(*sim, hero);
+    entt::registry& reg = sim->things().registry();
+    SOULS_REQUIRE(sim->combat().setBlocking(hero, true, nullptr, true, kNoEntity));
+    SOULS_REQUIRE(reg.all_of<Blocking>(hero));
+    sim->step();
+    CHECK_FALSE(reg.all_of<Blocking>(hero));
+    // One the player raised stays up.
+    sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
+    sim->step();
+    sim->step();
+    CHECK(reg.all_of<Blocking>(hero));
 }

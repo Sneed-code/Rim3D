@@ -213,6 +213,7 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
         f.impale = def->flag((base + "impale").c_str(), f.impale);
         f.drawWeapon = def->flag((base + "drawWeapon").c_str(), f.drawWeapon);
         f.damage = std::max(0.0f, static_cast<float>(def->number((base + "damage").c_str(), f.damage)));
+        f.chestAhead = std::max(0.0f, static_cast<float>(def->number((base + "chestAhead").c_str(), f.chestAhead)));
         r.finishers.push_back(std::move(f));
     }
     num("finisherStepMetres", r.finisherStepMetres);
@@ -927,7 +928,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         finisherClip = combat_.motion().clip(finisherRule->clip);
         clipBlowAt = finisherClipHit(finisherIndex);
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(lowBody);
+        const Position b = finisherAim(lowBody, *finisherRule);
         const float d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
         // Where the clip alone would leave it at the blow: its own step forward (scaled to the body) taken off.
         finisherShift = d - combat_.motion().forwardAt(finisherClip->def, clipBlowAt) * combat_.motion().sizeScale(pawn) -
@@ -958,7 +959,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     if (finisherClip != nullptr) {
         // The whole body plays the clip, timed so its blow lands on the hit step; the finisher lasts as long as the clip.
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(lowBody);
+        const Position b = finisherAim(lowBody, *finisherRule);
         combat_.motion().playTimed(pawn, finisherClip->def, clipBlowAt, windup, b.x - a.x, b.y - a.y, false);
         // To its place by the body during the clip's start (no glide before it): done by two thirds of the wind-up.
         if (std::fabs(finisherShift) > 0.02f) {
@@ -968,9 +969,9 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         m.finisherSteps = windup + std::max(1, static_cast<int>(std::lround((finisherClip->seconds - clipBlowAt) * stepsPerClipSecond)));
     } else if (finisherRule != nullptr) {
         const MeleeFinisher& f = *finisherRule;
-        // To its place: standOff from the body's centre, on the side it came from.
+        // To its place: standOff from the body's centre (its chest, for an impale), on the side it came from.
         const Position& a = reg.get<Position>(pawn);
-        const Position& b = reg.get<Position>(lowBody);
+        const Position b = finisherAim(lowBody, f);
         float dx = a.x - b.x;
         float dy = a.y - b.y;
         const float d = std::sqrt(dx * dx + dy * dy);
@@ -992,7 +993,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     m.committed = false;
     ++swings_;
     if (target != kNoEntity) {
-        const Position& to = reg.get<Position>(target);
+        const Position to = finisherRule != nullptr ? finisherAim(target, *finisherRule) : reg.get<Position>(target);
         face(pawn, to.x, to.y);
         prepareDefense(target, pawn, windup, m.seed);
     }
@@ -1387,6 +1388,21 @@ void MeleeSystem::steerRoll(Entity pawn, Entity target) {
     meleeTurnBlend(rx, ry, dx / len, dy / len, w, posture->facingX, posture->facingY);
 }
 
+Position MeleeSystem::finisherAim(Entity body, const MeleeFinisher& f) const {
+    const entt::registry& reg = things_.registry();
+    Position at = reg.get<Position>(body);
+    if (f.chestAhead > 0.0f) {
+        if (const Posture* posture = reg.try_get<Posture>(body)) {
+            const float len = std::sqrt(posture->facingX * posture->facingX + posture->facingY * posture->facingY);
+            if (len > 0.01f) {
+                at.x += posture->facingX / len * f.chestAhead;
+                at.y += posture->facingY / len * f.chestAhead;
+            }
+        }
+    }
+    return at;
+}
+
 void MeleeSystem::face(Entity pawn, float x, float y) {
     entt::registry& reg = things_.registry();
     Posture* posture = reg.try_get<Posture>(pawn);
@@ -1619,23 +1635,28 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     // health picks.
     float ex = ox + dx * length;
     float ey = oy + dy * length;
+    // The blow is struck from (fromX, fromY): the body's centre now, or (an attack that carries its body) a point it
+    // passed through in the wind-up, so the swing sweeps along the way the body went (sneed 2026-11-29).
+    float fromX = ox;
+    float fromY = oy;
     const auto line = [&](float angle) {
         const float c = std::cos(angle);
         const float sn = std::sin(angle);
         const float lx = dx * c - dy * sn;
         const float ly = dx * sn + dy * c;
-        const float lex = ox + lx * length;
-        const float ley = oy + ly * length;
-        TraceHit found = combat_.trace(ox, oy, oz, lex, ley, ez, pos.level, pawn, cellOf(pos), true, nullptr, true);
+        const float lex = fromX + lx * length;
+        const float ley = fromY + ly * length;
+        const CellPos fromCell{static_cast<int>(std::floor(fromX)), static_cast<int>(std::floor(fromY)), pos.level};
+        TraceHit found = combat_.trace(fromX, fromY, oz, lex, ley, ez, pos.level, pawn, fromCell, true, nullptr, true);
         if (found.kind != ProjectileHitKind::Pawn && found.kind != ProjectileHitKind::Building && found.kind != ProjectileHitKind::Plant &&
             m.target != kNoEntity &&
             reg.valid(m.target) && things_.spawned(m.target)) {
             std::vector<HitboxView> boxes;
             if (!combat_.hitboxesOf(m.target, boxes)) {
                 const Position& t = reg.get<Position>(m.target);
-                const float along = std::clamp((t.x - ox) * lx + (t.y - oy) * ly, 0.0f, length);
-                const float cx = ox + lx * along - t.x;
-                const float cy = oy + ly * along - t.y;
+                const float along = std::clamp((t.x - fromX) * lx + (t.y - fromY) * ly, 0.0f, length);
+                const float cx = fromX + lx * along - t.x;
+                const float cy = fromY + ly * along - t.y;
                 const float body = std::max(kPawnRadius, combat_.motion().bodyRadius(m.target));
                 if (cx * cx + cy * cy <= body * body && t.level == pos.level) {
                     found.kind = ProjectileHitKind::Pawn;
@@ -1649,24 +1670,42 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
         return found;
     };
-    TraceHit hit = line(0.0f);
-    // sneed's arc (part C): a cut or a blunt blow sweeps through its arc, so one that misses on the aimed line still
-    // meets whatever stands in the swing, from the weapon side across (but not a pawn that sidestepped this blow in
-    // time). A stab or a bite only goes straight.
-    if (hit.kind == ProjectileHitKind::None && rules_.arcRaysPerSide > 0 && arcSwing(tool->damageType)) {
-        const float half = rules_.arcHalfDegrees * 3.14159265f / 180.0f;
-        for (int side : {1, -1}) {
-            for (int i = 1; i <= rules_.arcRaysPerSide && hit.kind == ProjectileHitKind::None; ++i) {
-                const float angle = static_cast<float>(side) * half * static_cast<float>(i) / static_cast<float>(rules_.arcRaysPerSide);
-                TraceHit swept = line(angle);
-                // A sidestep read in time is timed to the blade: the sweep doesn't catch the one who dodged it.
-                const Melee* dodger = swept.kind == ProjectileHitKind::Pawn ? reg.try_get<Melee>(swept.thing) : nullptr;
-                if (swept.kind == ProjectileHitKind::Pawn && !(dodger != nullptr && dodger->dodged && dodger->threat == pawn)) {
-                    hit = swept;
-                } else if (m.target == kNoEntity && (swept.kind == ProjectileHitKind::Building || swept.kind == ProjectileHitKind::Plant)) {
-                    hit = swept;  // a swing at nobody (the player's at a wall or a tree) meets what stands in its arc
+    // An attack that carried its body (its step forward, a lunge, the thrust) sweeps along the way it went: from where it
+    // is, then from half way back and from where the attack began (sneed 2026-11-29: "make sure the attack hits as you
+    // move, it should cover a larger area for a more organic attack"), and a sweeping blow's arc is wider.
+    const bool carried = souls_.enabled && m.kind != SoulsAttack::None && !soulsCriticalKind(m.kind) &&
+                         (souls_.kinds[static_cast<size_t>(m.kind)].advance > 0.0f || m.kind == SoulsAttack::Running ||
+                          m.kind == SoulsAttack::RunningHeavy || m.kind == SoulsAttack::Thrust);
+    const float travelled = std::sqrt((ox - m.startX) * (ox - m.startX) + (oy - m.startY) * (oy - m.startY));
+    const int origins = carried && travelled > 0.15f ? 3 : 1;
+    TraceHit hit;
+    for (int o = 0; o < origins && hit.kind == ProjectileHitKind::None; ++o) {
+        const float back = static_cast<float>(o) * 0.5f;  // 0 now, 0.5 half way back, 1 where it began
+        fromX = ox + (m.startX - ox) * back;
+        fromY = oy + (m.startY - oy) * back;
+        hit = line(0.0f);
+        // sneed's arc (part C): a cut or a blunt blow sweeps through its arc, so one that misses on the aimed line still
+        // meets whatever stands in the swing, from the weapon side across (but not a pawn that sidestepped this blow in
+        // time). A stab or a bite only goes straight.
+        if (hit.kind == ProjectileHitKind::None && rules_.arcRaysPerSide > 0 && arcSwing(tool->damageType)) {
+            const float half = (carried ? std::max(rules_.arcHalfDegrees, souls_.moveArcHalfDegrees) : rules_.arcHalfDegrees) * 3.14159265f / 180.0f;
+            for (int side : {1, -1}) {
+                for (int i = 1; i <= rules_.arcRaysPerSide && hit.kind == ProjectileHitKind::None; ++i) {
+                    const float angle = static_cast<float>(side) * half * static_cast<float>(i) / static_cast<float>(rules_.arcRaysPerSide);
+                    TraceHit swept = line(angle);
+                    // A sidestep read in time is timed to the blade: the sweep doesn't catch the one who dodged it.
+                    const Melee* dodger = swept.kind == ProjectileHitKind::Pawn ? reg.try_get<Melee>(swept.thing) : nullptr;
+                    if (swept.kind == ProjectileHitKind::Pawn && !(dodger != nullptr && dodger->dodged && dodger->threat == pawn)) {
+                        hit = swept;
+                    } else if (m.target == kNoEntity && (swept.kind == ProjectileHitKind::Building || swept.kind == ProjectileHitKind::Plant)) {
+                        hit = swept;  // a swing at nobody (the player's at a wall or a tree) meets what stands in its arc
+                    }
                 }
             }
+        }
+        const Melee* passed = o > 0 && hit.kind == ProjectileHitKind::Pawn ? reg.try_get<Melee>(hit.thing) : nullptr;
+        if (o > 0 && (hit.kind != ProjectileHitKind::Pawn || (passed != nullptr && passed->dodged && passed->threat == pawn))) {
+            hit = TraceHit{};  // from back along the path only a body counts (the wall it passed was struck by nobody)
         }
     }
 
@@ -1750,11 +1789,13 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             if (events_ != nullptr) {
                 events_->push_back(std::move(e));
             }
+            soulsPushBack(pawn, m, victim);  // blocked, it is still driven back (sneed 2026-11-29)
             return;
         }
         if (!souls_.enabled && vm != nullptr && blocking(victim) && facing && meleeAble(reg, victim) && !(!victimArmed && m.weaponTool)) {
             // The weapon takes it, and the blocker staggers: no swing of its own for a moment.
             e.message = "blocked";
+            e.stopped = power;
             ++blocks_;
             if (const Gear* parry = reg.try_get<Gear>(victim); parry != nullptr && parry->weapon != kNoEntity && reg.valid(parry->weapon)) {
                 meleeSoundStruck(reg, parry->weapon, e);
@@ -1787,6 +1828,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             combat_.noteHurt(victim, pawn);
             if (souls_.enabled) {
                 soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true});
+                soulsPushBack(pawn, m, victim);
             }
         } else {
             const PawnHitResult result =
@@ -1796,6 +1838,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             if (result.deflected) {
                 e.hit = ProjectileHitKind::Armor;
                 e.message = result.shieldBlocked ? "blocked" : "deflected";  // a raised shield stopped all of it
+                e.stopped = power;
                 const Entity struck = result.shieldBlocked ? result.shield : (result.wear.empty() ? kNoEntity : result.wear.front().first);
                 if (struck != kNoEntity && reg.valid(struck)) {
                     meleeSoundStruck(reg, struck, e);
@@ -1833,6 +1876,9 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
                     combat_.jolt(victim, result.part, tool->damageType, power, result.amount, HitFrom{true, pos.x, pos.y, true});  // poise and stagger (part C)
                 }
                 combat_.noteHurt(victim, pawn);
+            }
+            if (!corpse) {
+                soulsPushBack(pawn, m, victim);  // landed or turned by armour, the blow drives it back (sneed 2026-11-29)
             }
             return;
         }
@@ -2023,6 +2069,15 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->mistimed);
     h.add(m->critImmuneUntil);
     h.add(m->lungeSpeed);
+    h.add(m->advanceLeft);
+    h.add(m->advanceSteps);
+    h.add(m->startX);
+    h.add(m->startY);
+    h.add(m->thrustReadyAt);
+    h.add(m->shoveX);
+    h.add(m->shoveY);
+    h.add(m->shoveLeft);
+    h.add(m->shoveSteps);
 }
 
 // ---- Fight response, focus and footwork (docs/design/focus.md) ----------------------------------

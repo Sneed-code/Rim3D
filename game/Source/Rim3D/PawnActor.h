@@ -559,6 +559,8 @@ private:
 	float DodgeAge = kDodgeSeconds;
 	float DodgeSide = 1.0f;
 	float HitStopLeft = 0.0f;
+	// Real seconds since the last hit-stop ended: the clip catches up on the sim smoothly, no jump to its moment.
+	float SinceHitStop = 99.0f;
 	/** Real seconds the sim has disagreed with the swing on screen (a swing the sim called off). */
 	float SwingMismatch = 0.0f;
 	bool bBodyPosed = false;

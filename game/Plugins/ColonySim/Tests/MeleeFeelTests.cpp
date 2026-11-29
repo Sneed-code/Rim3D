@@ -282,18 +282,17 @@ TEST_CASE("Landing blows: the player's swing at its lock just past its reach sti
     auto sim = feelTestSim(315);
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     const float engage = sim->melee().engageDistance(hero, kNoEntity) + sim->melee().rules().reachSlack;
-    const Entity enemy = feelTestPawn(*sim, 30.5f + engage + 0.4f, 30.5f);  // a little out of reach
+    const Entity enemy = feelTestPawn(*sim, 30.5f + engage + 0.2f, 30.5f);  // a little out of reach, inside a step
     sim->submit(SetFactionCommand{enemy, 2});
-    sim->submit(SetFightResponseCommand{enemy, FightResponse::Flee});
     sim->submit(FocusCommand{hero, enemy, FocusMode::Set});
+    sim->things().registry().remove<Mover>(enemy);  // it stands where it is
     sim->step();
     FEEL_REQUIRE(!sim->melee().inReach(hero, enemy));
     CHECK(sim->melee().playerTarget(hero) == enemy);
     sim->submit(MeleeCommand{hero});
     sim->step();
     CHECK(sim->things().registry().get<Melee>(hero).target == enemy);
-    // The player runs on under the swing (since sneed 2026-11-28 the sword's swing carries nobody in: the feet are the
-    // player's); the blow lands.
+    // The swing steps in (sneed 2026-11-29: every light attack is a step forward) and the blow lands.
     bool hit = false;
     for (int s = 0; s < 40 && !hit; ++s) {
         Position& p = sim->things().registry().get<Position>(hero);
@@ -952,4 +951,10 @@ TEST_CASE("Finishers: the sword hacks a downed enemy it won't kill, and impales,
     CHECK(torsoHit);
     CHECK(reg.get<Health>(enemy).dead);
     CHECK(sim->melee().impales() == 1);
+    // It stood by the chest (drawn lying from the spot along the body's facing), not by the feet (PC smoke 2026-11-29).
+    const Posture& lying = reg.get<Posture>(enemy);
+    const float chestX = foe.x + lying.facingX * impale->chestAhead;
+    const float chestY = foe.y + lying.facingY * impale->chestAhead;
+    CHECK(impale->chestAhead > 0.1f);
+    CHECK(std::hypot(at.x - chestX, at.y - chestY) < impale->standOff + 0.3f);
 }

@@ -2,6 +2,25 @@
 
 Updated 2026-11-29.
 
+Thrust and push-back (sneed, 2026-11-29; sim, data and Unreal input; `docs/design/souls-combat.md` "Advance and push-back",
+"The thrust"): the **mouse wheel click is a thrust** with any melee weapon: a quick lunge up to 2.2 m that counts as a
+strong attack (-6 poise), 50 stamina, a hidden 2 s cooldown; from close it shoves the target back, from further it drags
+it back with you and it staggers. **Every melee attack steps you forward** (a light one step, a strong one two; the
+player's sword attacks no longer stay put) and **every blow that meets a person-sized body drives it back the same**,
+landed or blocked; big bodies don't move and stop you at their edge; no step at the downed, corpses or a tree right in
+front. A moving attack's hit sweeps along its path with a wider arc. The roll keeps the wheel click only until the
+movement thread moves it to Space.
+
+Melee looked at frame by frame (sneed, 2026-11-29: "the animations are still jarring ... the camera is not like Elden Ring
+... T take over messes up combat ... blocked hits say (Blocked)"; `docs/design/souls-combat.md` "Looked at frame by
+frame"): a **duel recorder** (smoke `duel -DuelRecord -BENCHMARK -FPS=30`) plays the duel with real key presses and keeps
+every frame plus the numbers (hips, hands, camera, clips, sim state, refused orders); three PC recordings drove the fixes.
+**T take over removed** from the walking game (O overseer and Y stay). **Blocked hits show the damage** they would have
+done. Player **running attacks** now fire (a units bug), **fighters keep 0.9 m apart** (`fightRoom`), **no sprint-sliding**
+through a swing, **no phantom blocks** (an AI guard left up on the body you took over), **smooth catch-up after hit-stop**,
+**no hip pop** at a lunge's end, the **held heavy waits sword raised** till let go, the **lock-on camera** is lower and sits
+off the right shoulder so the enemy is seen beside you, and the **downed impale** is Mixamo's downward stab.
+
 Combat camera lock and no blur (sneed, 2026-11-29; Unreal and data, `docs/design/lock-on.md` "Camera lock"): with a melee
 weapon or fists, a focused enemy keeps the camera locked on it **however you move, sprinting included**; with a gun the
 focus no longer moves the camera unless the new Settings > Controls box "Lock the camera on your focus with a gun in hand

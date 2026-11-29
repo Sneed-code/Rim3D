@@ -285,7 +285,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 	{
 		if (Fight)
 		{
-			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, Event.part, Event.amount);
+			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, Event.part, Event.amount, Event.stopped);
 		}
 		Stop = WeaponHitStopDeflected;
 	}
@@ -294,7 +294,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		// The blow rings off the blocker's weapon: sparks where it met, and the blocker staggers.
 		if (Fight)
 		{
-			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, -1, 4.0f);
+			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, -1, Event.amount, Event.stopped);
 		}
 		Stop = WeaponHitStopBlocked;
 	}
@@ -2127,7 +2127,15 @@ bool UWeaponDrawSubsystem::Swing()
 	return true;
 }
 
-bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold)
+bool UWeaponDrawSubsystem::CanThrust() const
+{
+	USimSubsystem* Bridge = nullptr;
+	const colony::ThingView* Me = ControlledView(Bridge);
+	return Me && Bridge->GetSim() && Bridge->GetCurrentSnapshot().souls && Me->weapon.valid() && !IsGun(Me->weapon) &&
+		Bridge->GetSim()->melee().hasThrust(Me->id);
+}
+
+bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold, bool bThrust)
 {
 	USimSubsystem* Bridge = nullptr;
 	const colony::ThingView* Me = ControlledView(Bridge);
@@ -2149,17 +2157,21 @@ bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold)
 	}
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const AProtagonistPawn* Body = Protagonist ? Protagonist->GetBody() : nullptr;
-	const float Speed = FMath::Sqrt(Me->vx * Me->vx + Me->vy * Me->vy);
+	// How fast it is going, metres a second: the snapshot's pace is metres a step (it was compared as metres a second, so
+	// the player's running attacks never came: PC recording 2026-11-29), and the body Unreal walks is the truer one.
+	const float SimSpeed = FMath::Sqrt(Me->vx * Me->vx + Me->vy * Me->vy) * static_cast<float>(colony::kStepsPerRealSecondAt1x);
+	const float Speed = FMath::Max(SimSpeed, Body ? static_cast<float>(Body->GetLocalVelocity().Size()) : 0.0f);
 	colony::MeleeCommand Order{Me->id, Target, colony::MeleeMode::Attack};
-	Order.heavy = bHeavy;
-	Order.hold = bHeavy && bHold;
-	Order.running = Body && Body->IsSprinting() && Speed > WeaponSoulsRunSpeed;
+	Order.heavy = bHeavy && !bThrust;
+	Order.hold = bHeavy && bHold && !bThrust;
+	Order.thrust = bThrust;
+	Order.running = !bThrust && Body && Body->IsSprinting() && Speed > WeaponSoulsRunSpeed;
 	// A jump attack: the jump's own arc gives way to the attack's clip, which carries the body from here. The jump goes
 	// on until that clip really starts (it took the jump down at the press before, and if the sim held the press back the
 	// body dropped to the ground with nothing playing: sneed 2026-11-28, "the jumping attack isn't working, it's jarry").
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Me->id) : nullptr;
-	if (Actor && Actor->IsJumping())
+	if (Actor && Actor->IsJumping() && !bThrust)
 	{
 		Order.jumping = true;
 		Actor->MarkJumpAttack();
@@ -2331,6 +2343,21 @@ void UWeaponDrawSubsystem::UpdatePlayerInput()
 	USimSubsystem* SoulsBridge = nullptr;
 	const colony::ThingView* SoulsMe = ControlledView(SoulsBridge);
 	const bool bSoulsInput = SoulsMe && SoulsBridge->GetCurrentSnapshot().souls && SoulsBridge->GetSim()->melee().hasMoveset(SoulsMe->id);
+	// The thrust (sneed 2026-11-29): the mouse wheel click with any melee weapon that has one; kept a moment if this step
+	// already has an order. The sim refuses it while its hidden cooldown runs.
+	if (Rim3DKeys::WasPressed(PC, ERim3DAction::Thrust) && CanThrust())
+	{
+		bThrustPending = true;
+		ThrustPendingAt = RealNow;
+	}
+	if (bThrustPending && RealNow - ThrustPendingAt > WeaponSoulsPressSeconds)
+	{
+		bThrustPending = false;
+	}
+	if (bThrustPending && SoulsSwing(false, false, true))
+	{
+		bThrustPending = false;
+	}
 	if (bSoulsInput)
 	{
 		// Elden Ring style (docs/design/souls-combat.md): each press is one attack. A click is a light attack; held past

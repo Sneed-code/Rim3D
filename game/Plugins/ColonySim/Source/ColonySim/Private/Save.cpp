@@ -1152,6 +1152,9 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("jumping", melee->jumping);
             ar.value("hold", melee->hold);
         }
+        if (ar.sectionVersion() >= 10) {  // the thrust (sneed 2026-11-29)
+            ar.value("thrust", melee->thrust);
+        }
     } else if constexpr (std::is_same_v<Type, SetOutfitCommand>) {
         auto* setOutfit = &c;
         ar.value("pawn", setOutfit->pawn);
@@ -2889,6 +2892,17 @@ void saveMeleePart(Ar& ar, Melee& m) {
     if (ar.sectionVersion() >= 11) {  // the running lunge's carry (sneed 2026-11-28)
         ar.value("lungeSpeed", m.lungeSpeed);
     }
+    if (ar.sectionVersion() >= 12) {  // footwork into a blow, push-back and the thrust (sneed 2026-11-29)
+        ar.value("advanceLeft", m.advanceLeft);
+        ar.value("advanceSteps", m.advanceSteps);
+        ar.value("startX", m.startX);
+        ar.value("startY", m.startY);
+        ar.value("thrustReadyAt", m.thrustReadyAt);
+        ar.value("shoveX", m.shoveX);
+        ar.value("shoveY", m.shoveY);
+        ar.value("shoveLeft", m.shoveLeft);
+        ar.value("shoveSteps", m.shoveSteps);
+    }
 }
 
 template <typename Ar>
@@ -3702,7 +3716,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 9, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 10, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -3949,7 +3963,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<uint8_t>(g.chosen) < kGaitCount && g.sprintSteps >= 0, "the save file has an impossible gait");
         });
     });
-    ar.section("melee", 11, [&] {
+    ar.section("melee", 12, [&] {
         saveParts(ar, "melee", e, &SaveEntity::melee, [&](Melee& m) { saveMeleePart(ar, m); });
         if (ar.sectionVersion() >= 8) {  // Elden Ring style stamina and poise (souls-combat.md)
             saveParts(ar, "stamina", e, &SaveEntity::stamina, [&](Stamina& st) {
