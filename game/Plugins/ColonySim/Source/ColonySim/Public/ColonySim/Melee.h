@@ -280,14 +280,14 @@ struct MeleeRules {
     float maxAttackHitSeconds = 0.8f;
     float maxAttackTravel = 0.8f;  // metres (for a 1.80 m man): a clip that carries the body further is left out too
     // Focus (sneed, 2026-11-17; docs/design/focus.md). Ours: Dark Souls' lock-on has no numbers to copy.
-    float focusRange = 20.0f;         // Tab picks targets this close
-    float focusBreakRange = 25.0f;    // a focus further off than this lets go by itself
+    float focusRange = 40.0f;         // Tab picks targets this close
+    float focusBreakRange = 60.0f;    // a focus further off than this lets go by itself
     float focusFrontCos = 0.5f;       // targets within 60 degrees of where it faces come first...
     float focusBehindFactor = 2.0f;   // ...ones behind count this many times further off
     float aiFocusRange = 8.0f;        // a melee fighter locks on to its target this close (and faces it)
     // Lock-on, Elden Ring style (docs/design/lock-on.md, ours).
     float lockBigBodySize = 2.0f;     // a target this big (a bear and up) is struck at its body part nearest the attacker
-    int lockSightLostSteps = 90;      // the player's lock lets go after this long without seeing the target
+    int lockSightLostSteps = 240;     // the player's lock lets go after this long without seeing the target
     float orbitRadialShare = 0.35f;   // a locked-on step with melee mostly sideways (radial part under this share) circles the target
     // Tab and flicks (sneed 2026-11-19, ours): Tab's round starts again after this long without a Tab; a flick takes
     // the nearest enemy on that side within this many degrees of the current one.

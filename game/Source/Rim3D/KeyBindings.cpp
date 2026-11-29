@@ -318,6 +318,26 @@ namespace Rim3DKeys
 		}
 	}
 
+	// sneed 2026-11-29: with a gun in hand the lock-on keeps its target but leaves the camera free, unless this is on.
+	bool IsRangedFocusCameraEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("RangedFocusCamera"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetRangedFocusCameraEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("RangedFocusCamera"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsCapturing()
 	{
 		return GKeyBindCapture.IsValid();
@@ -338,6 +358,11 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Auto focus: lock on to a melee enemy who locks on to you nearby (melee in hand), or swings at you", &bAutoFocus))
 		{
 			SetAutoFocusAttackerEnabled(bAutoFocus);
+		}
+		bool bRangedCamera = IsRangedFocusCameraEnabled();
+		if (ImGui::Checkbox("Lock the camera on your focus with a gun in hand too (melee and fists always do)", &bRangedCamera))
+		{
+			SetRangedFocusCameraEnabled(bRangedCamera);
 		}
 		ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Click a key, then press the new one. Esc cancels.");
 		FString LastGroup;

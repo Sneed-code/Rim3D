@@ -178,6 +178,7 @@ void UShooterFeelSubsystem::Teardown()
 	}
 	ParticleInstances.Reset();
 	RocketInstances = nullptr;
+	ModelInstances.Reset();
 	FlashLights.Reset();
 	KeepMeshes.Reset();
 	Particles.Reset();
@@ -381,6 +382,31 @@ UStaticMesh* UShooterFeelSubsystem::MakeRocket()
 	Mesh->BuildFromMeshDescriptions({&Description}, Params);
 	KeepMeshes.Add(Mesh);
 	return Mesh;
+}
+
+UInstancedStaticMeshComponent* UShooterFeelSubsystem::FindProjectileModel(const std::string& Path)
+{
+	if (Path.empty() || !Holder)
+	{
+		return nullptr;
+	}
+	const FString Key(UTF8_TO_TCHAR(Path.c_str()));
+	if (const TObjectPtr<UInstancedStaticMeshComponent>* Known = ModelInstances.Find(Key))
+	{
+		return Known->Get();
+	}
+	UInstancedStaticMeshComponent* Component = nullptr;
+	if (UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr, *Key, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		Component = MakeInstanced(Model);
+		Component->SetCastShadow(true);
+	}
+	else
+	{
+		UE_LOG(LogShooterFeel, Warning, TEXT("No projectile model %s (run the GunArt commandlet); the plain shape stands in"), *Key);
+	}
+	ModelInstances.Add(Key, Component);
+	return Component;
 }
 
 UInstancedStaticMeshComponent* UShooterFeelSubsystem::MakeInstanced(UStaticMesh* Mesh)
@@ -875,7 +901,9 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 	// Grenades the sim has in the air or lying with their fuse lit (a Projectiles def that explodes); rockets as the rocket.
 	GrenadesDrawn = 0;
 	RocketsDrawn = 0;
+	ModelsDrawn = 0;
 	TArray<FTransform> Rockets;
+	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> ByModel;
 	const colony::Snapshot& Now = Source.GetCurrentSnapshot();
 	const colony::Snapshot& Before = Source.GetPreviousSnapshot();
 	const float Alpha = Source.GetSpeed() > 0 ? Source.GetBlendAlpha() : 1.0f;
@@ -922,6 +950,32 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 				Burst(EBlastParticle::Smoke, At + Back, Puffs, 10.0f, 0.3f, 8.0f, 0.6f, -10.0f);
 			}
 		}
+		// Its own model (visual.mesh: the Codex rockets, the mortar shell, the hand grenades), at its real size: nose along
+		// its flight, a finned rocket spinning slowly about its length, anything else tumbling while it flies and lying
+		// still once it has landed with its fuse lit.
+		if (UInstancedStaticMeshComponent* Model = FindProjectileModel(Source.GetDefs()->get(View.def).text("visual.mesh")))
+		{
+			const FVector Flight(View.vx, View.vy, View.vz);
+			const bool bFlying = Flight.SizeSquared() > 1.0e-8;
+			const float Seconds = static_cast<float>(Now.gameSeconds);
+			FQuat Turn = FQuat::Identity;
+			if (Source.GetDefs()->get(View.def).text("visual.trail") == "rocket")
+			{
+				Turn = (bFlying ? FRotationMatrix::MakeFromX(Flight.GetSafeNormal()).ToQuat() : FQuat::Identity) * FQuat(FVector::ForwardVector, Seconds * 6.0f);
+			}
+			else if (!Source.GetDefs()->get(View.def).has("thrown") && bFlying)
+			{
+				Turn = FRotationMatrix::MakeFromX(Flight.GetSafeNormal()).ToQuat();  // a shell flies nose first
+			}
+			else if (bFlying)
+			{
+				Turn = FRotator(Seconds * 200.0f, Seconds * 350.0f, 0.0f).Quaternion();
+			}
+			ByModel.FindOrAdd(Model).Add(FTransform(Turn, At, FVector::OneVector));
+			++ModelsDrawn;
+			++(Source.GetDefs()->get(View.def).text("visual.trail") == "rocket" ? RocketsDrawn : GrenadesDrawn);
+			continue;
+		}
 		// A rocket (visual.trail "rocket") is the rocket model, nose along its flight, its length from the def's part (0.45 m
 		// for a plain rocket, a doomsday rocket's 0.5 a little bigger).
 		if (Source.GetDefs()->get(View.def).text("visual.trail") == "rocket")
@@ -953,6 +1007,19 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 				{
 					Component->AddInstances(ByKind[Kind], false, true);
 				}
+			}
+		}
+	}
+	for (const TPair<FString, TObjectPtr<UInstancedStaticMeshComponent>>& Entry : ModelInstances)
+	{
+		UInstancedStaticMeshComponent* Model = Entry.Value.Get();
+		const TArray<FTransform>* Placed = Model ? ByModel.Find(Model) : nullptr;
+		if (Model && (Model->GetInstanceCount() > 0 || Placed))
+		{
+			Model->ClearInstances();
+			if (Placed)
+			{
+				Model->AddInstances(*Placed, false, true);
 			}
 		}
 	}
