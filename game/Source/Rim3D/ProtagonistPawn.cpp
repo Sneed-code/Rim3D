@@ -476,6 +476,16 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
+	if (bSimLed)
+	{
+		// Hanging or in cover: the sim moves the body; the keys are sent as the way to go.
+		Velocity = FVector2D::ZeroVector;
+		if (!Wanted.IsNearlyZero() && TargetSpeed > 0.1f)
+		{
+			PushIntent = Wanted * (static_cast<double>(TargetSpeed) / colony::kStepsPerRealSecondAt1x);
+		}
+		return;
+	}
 	Velocity = FMath::Vector2DInterpTo(Velocity, Target, DeltaTime, ProtagonistAcceleration);
 	if (Velocity.SizeSquared() < 1.0e-6f)
 	{
@@ -601,8 +611,18 @@ void AProtagonistPawn::SetSimPosition(const FVector2D& SimPosition)
 	Velocity = FVector2D::ZeroVector;
 }
 
-void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing)
+void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bInSimLed)
 {
+	if (bInSimLed && !bSimClimbing)
+	{
+		bSimLed = true;
+		bClimbing = false;
+		Level = SimLevel;
+		Position = SimPosition;
+		Velocity = FVector2D::ZeroVector;
+		return;
+	}
+	bSimLed = false;
 	if (bSimClimbing)
 	{
 		bClimbing = true;

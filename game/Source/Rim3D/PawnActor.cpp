@@ -540,7 +540,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateCrawl(Now, DeltaTime * Speed);
 	UpdateWallClimb(Bridge, Now);
 	UpdateTraverse(Bridge, Now, Before);
-	UpdateMoreMoves(Now, DeltaTime * Speed);
+	UpdateMoreMoves(Bridge, Now, DeltaTime * Speed);
 	UpdateFinisherKneel(Bridge, Now);
 	UpdateHurt(Bridge, Now, DeltaTime);
 
@@ -3716,7 +3716,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	}
 }
 
-void ASimPawnActor::UpdateMoreMoves(const colony::ThingView& Now, float GameDelta)
+void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
 	UAnimSequence* Want = nullptr;
@@ -3724,6 +3724,7 @@ void ASimPawnActor::UpdateMoreMoves(const colony::ThingView& Now, float GameDelt
 	bool bVertical = false;      // the clip's way is up (a ladder), else along the ground
 	bool bReverse = false;       // played backwards (down a ladder)
 	float HoldShare = -1.0f;     // held at this share of the clip (0 to 1) instead of looping
+	bool bEveryday = false;      // an everyday motion: a clip that stays put (a dance, a talk) keeps its own steps
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	if (!bBusy)
@@ -3789,6 +3790,11 @@ void ASimPawnActor::UpdateMoreMoves(const colony::ThingView& Now, float GameDelt
 				HoldShare = 1.0f;
 			}
 		}
+		else if (!C.on && !Now.downed && !Now.drafted && !Now.felling)
+		{
+			Want = PickEverydayMotion(Bridge, Now, SpeedCm);
+			bEveryday = true;
+		}
 	}
 	if (!Want || Want->GetPlayLength() <= 0.05f)
 	{
@@ -3841,12 +3847,132 @@ void ASimPawnActor::UpdateMoreMoves(const colony::ThingView& Now, float GameDelt
 	{
 		const double At = FMath::Fmod(static_cast<double>(Shown->GetPosition()) + Length, static_cast<double>(Length));
 		const FVector Travel = PawnMixamoHipsTravel(*Want, At);
-		MoveLoopOffset = FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height * Shown->GetWeight();
+		// A clip that stays put (a dance, a talk, work, a cough) keeps its own sway and steps: only one that travels (a
+		// climb, a shimmy, a walk) has its travel taken out.
+		const bool bTravels = !bEveryday || SpeedCm > 0.0f;
+		MoveLoopOffset = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height * Shown->GetWeight() : FVector::ZeroVector;
 	}
 	else
 	{
 		MoveLoopOffset = FVector::ZeroVector;
 	}
+}
+
+UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const
+{
+	using colony::JobType;
+	using colony::PawnPosture;
+	const uint32 Seed = static_cast<uint32>(Now.id) * 2654435761u;
+	const bool bFemale = bHasLooks && Looks.bFemale;
+	const bool bStill = GroundSpeed < PawnActionMaxSpeed;
+	const auto Pick = [Seed](std::initializer_list<const TCHAR*> Names, uint32 Salt) -> const TCHAR*
+	{
+		const int32 Count = static_cast<int32>(Names.size());
+		return *(Names.begin() + static_cast<int32>(((Seed ^ (Salt * 40503u)) >> 7) % static_cast<uint32>(Count)));
+	};
+	// Stunned (a power, a shock, electricity): a seizure lying down, a jolt standing.
+	if (Now.stunnedFor > 0 && !Now.dead)
+	{
+		return Now.posture == PawnPosture::Lie || Now.knockedDown ? PawnMixamoClip(TEXT("Sick"), TEXT("LayingSeizure"))
+			: PawnMixamoClip(TEXT("Injured"), TEXT("BeingElectrocuted"));
+	}
+	// Sick in bed, awake: coughing, harder the worse it hurts.
+	if (Now.job == JobType::BedRest && !Now.asleep && Now.posture == PawnPosture::Lie)
+	{
+		return PawnMixamoClip(TEXT("Sick"), Now.pain > 0.3f ? TEXT("LayingSevereCough") : TEXT("LayingMildCough"));
+	}
+	// A talk: its gestures, by the kind of talk and whether it went well.
+	if (Now.talkDef.valid() && Now.talkSecondsLeft > 0 && bStill && Bridge.GetDefs())
+	{
+		const std::string& Talk = Bridge.GetDefs()->get(Now.talkDef).defName();
+		const bool bSpoke = Now.talkStarted;
+		const bool bSitting = Now.posture == PawnPosture::Sit;
+		if (Talk == "Chitchat" || Talk == "DeepTalk")
+		{
+			if (bSitting)
+			{
+				// At the table: talking and beckoning the other in, or laughing along.
+				return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("SittingTalking") : (Now.mood > 60.0f ? TEXT("SittingLaughing") : TEXT("SittingClap")));
+			}
+			return bSpoke ? PawnMixamoClip(TEXT("Social"), TEXT("Beckoning")) : (Now.mood > 60.0f ? PawnMixamoClip(TEXT("Social"), TEXT("Laughing")) : nullptr);
+		}
+		if (Talk == "KindWords")
+		{
+			return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("Waving") : TEXT("Bashful"));
+		}
+		if (Talk == "Slight" || Talk == "Insult" || Talk == "Breakup")
+		{
+			return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("AngryGesture") : Pick({TEXT("StandingArguing"), TEXT("StandingArguingB")}, 1));
+		}
+		if (Talk == "RomanceAttempt")
+		{
+			// Flirting: a blown kiss; it lands (shy) or it doesn't (cross).
+			return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("BlowAKiss") : (Now.talkOk ? TEXT("Bashful") : TEXT("AngryGesture")));
+		}
+		if (Talk == "MarriageProposal")
+		{
+			return PawnMixamoClip(TEXT("Social"), Now.talkOk ? Pick({TEXT("Kiss"), TEXT("KissB")}, 2) : TEXT("Bashful"));
+		}
+		return nullptr;
+	}
+	switch (Now.job)
+	{
+		case JobType::Party:
+			if (!bStill)
+			{
+				// Women strut across the party (the catwalk), at the sim's own pace.
+				if (bFemale && Now.posture == PawnPosture::Stand)
+				{
+					SpeedCm = GroundSpeed;
+					return PawnMixamoClip(TEXT("Dance"), TEXT("CatwalkWalkForward"));
+				}
+				return nullptr;
+			}
+			if (Now.posture == PawnPosture::Sit)
+			{
+				return PawnMixamoClip(TEXT("Social"), Pick({TEXT("CheeringWhileSitting"), TEXT("SittingClap"), TEXT("SittingLaughing")}, 3));
+			}
+			// Each dancer has a few dances and changes every half minute or so of game time.
+			if (bFemale)
+			{
+				return PawnMixamoClip(TEXT("Dance"), Pick({TEXT("BellyDance"), TEXT("SambaDancing"), TEXT("SalsaDancing"), TEXT("RumbaDancing"), TEXT("SwingDancing"),
+					TEXT("HipHopDancing"), TEXT("JazzDancing"), TEXT("CatwalkIdle"), TEXT("CatwalkIdleTwistL"), TEXT("TwistDance"), TEXT("SillyDancing")},
+					static_cast<uint32>(Bridge.GetSteps() / 900)));
+			}
+			return PawnMixamoClip(TEXT("Dance"), Pick({TEXT("HipHopDancing"), TEXT("NorthernSoulDance"), TEXT("TwistDance"), TEXT("ChickenDance"), TEXT("SillyDancing"),
+				TEXT("SwingDancing"), TEXT("SalsaDancing"), TEXT("JazzDancing"), TEXT("Cheering"), TEXT("Clapping")}, static_cast<uint32>(Bridge.GetSteps() / 900)));
+		case JobType::SowCrop:
+			return bStill ? PawnMixamoClip(TEXT("Farming"), Pick({TEXT("FarmingPlantAPlant"), TEXT("FarmingDigAndPlantSeeds")}, 4)) : nullptr;
+		case JobType::CutPlant:
+			return bStill ? PawnMixamoClip(TEXT("Farming"), Pick({TEXT("FarmingPullPlant"), TEXT("FarmingPullPlant2")}, 5)) : nullptr;
+		case JobType::HarvestPlant:
+			return bStill ? PawnMixamoClip(TEXT("Farming"), Pick({TEXT("FarmingPickFruit"), TEXT("FarmingPickFruit2"), TEXT("FarmingPickFruit3")}, 6)) : nullptr;
+		case JobType::GatherAnimal:
+			return bStill ? PawnMixamoClip(TEXT("Farming"), TEXT("FarmingCowMilking")) : nullptr;
+		case JobType::None:
+		case JobType::Wait:
+		case JobType::StandBy:
+		{
+			// Standing about: now and then a yawn (tired), or a swat at the bugs and a wipe of the brow (the tropics).
+			if (!bStill || Now.posture != PawnPosture::Stand)
+			{
+				return nullptr;
+			}
+			const int64 Second = Bridge.GetSteps() / 30 + static_cast<int64>(Seed % 997u);
+			if (Second % 45 >= 4)
+			{
+				return nullptr;
+			}
+			if (Now.rest >= 0.0f && Now.rest < 0.3f)
+			{
+				return PawnMixamoClip(TEXT("Idle"), TEXT("Yawn"));
+			}
+			return PawnMixamoClip(TEXT("Idle"), Pick({TEXT("SwattingBugs"), TEXT("WipingSweat")}, static_cast<uint32>(Second / 45)));
+		}
+		default:
+			break;
+	}
+	return nullptr;
 }
 
 float ASimPawnActor::GetMeleeBodyDegrees() const

@@ -697,7 +697,11 @@ private:
 	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
 	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
 	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
-	void UpdateMoreMoves(const colony::ThingView& Now, float GameDelta);
+	void UpdateMoreMoves(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Everyday motions (sneed 2026-11-29, docs/design/pawns.md "Everyday motions"): the looping clip for what the sim has
+	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
+	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
+	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> MoveLoopClip;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
