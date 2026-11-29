@@ -37,6 +37,18 @@ faded into it down the neck; the groin is evened to the body's tone (MakeHuman p
 clone: both bodies baked at 4096 px (about 3 min each), landmarks 0.4 cm after fitting, MakeHumanArt clean, close-ups
 on branch `claude/shots-scanskin`.
 
+Parkour (sneed, 2026-11-28; sim, data, art step and Unreal; `docs/design/parkour.md`): **running at something low
+(tables, benches, sandbags, barricades) vaults it in stride**, AI walkers too; **running at a face as high as you or
+higher climbs it** (walls, doors, rock faces, roof edges, cliffs) up to **two storeys (6.6 m)**, never trees, never out
+from under a roof; the player **stands and walks on wall tops, roofs and rock tops**, steps up onto higher ones and
+**drops off edges**; falls of 1.5 to 7 m end in a **forward roll that keeps the run going**, higher ones in a hard
+landing, **never any fall damage**. **Stamina**: climbing drains it fast (a full bar is about two storeys), out of it the
+climber lets go and falls; a vault costs a little, a jump 10 (`JumpCommand`, no jump on an empty bar). The sim decides
+every move and its timing (`ParkourSystem`, saved); Unreal plays the Game Animation Sample's vault, hurdle, mantle and
+climb clips held at the sim's moment, their root warped onto the real edge and ending exactly where the sim's move
+ends (no pops), with Mixamo's hand-over-hand climb between the catch and the pull over on tall faces (new art step
+`mixamo-climb`). New smoke test `parkour`.
+
 MetaHuman-style eyes and finer skin (sneed, 2026-11-28; Unreal editor only, `docs/design/makehuman.md` "Eyes" and
 "Skin realism"): the eye material bends each view ray through a **bulging cornea** down to a deep **iris plane**, so the
 iris sits inside the eye and shifts with the view, uses **MetaHuman's iris pattern and sclera veins**, a dark limbal
