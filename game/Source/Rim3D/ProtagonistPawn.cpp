@@ -450,7 +450,11 @@ void AProtagonistPawn::FollowFocus(float DeltaTime)
 				const float YawShare = 1.0f - FMath::Exp(-DeltaTime / ProtagonistMeleeLockEaseSeconds);
 				const float YawCap = ProtagonistMeleeLockTurn * Near * DeltaTime;
 				Yaw = FRotator::NormalizeAxis(Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(Yaw, WantYaw) * YawShare * Near, -YawCap, YawCap));
-				const double Rise = (TargetFeet.Z + 110.0) - (From.Z + ProtagonistPivotHeight);
+				// Its chest: a body on the ground has it a hand's breadth up (the view tips down to the finisher, which it
+				// looked straight past before: PC recording 2026-11-29).
+				const colony::ThingView* FocusView = Bridge->GetCurrentSnapshot().find(Me->focusTarget);
+				const double ChestUp = FocusView && (FocusView->downed || FocusView->dead) ? 25.0 : 110.0;
+				const double Rise = (TargetFeet.Z + ChestUp) - (From.Z + ProtagonistPivotHeight);
 				const float Slope = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Rise), FMath::Max(150.0f, static_cast<float>(Across.Size()))));
 				const float WantPitch = FMath::Clamp(ProtagonistMeleeLockPitchBase + Slope * ProtagonistMeleeLockPitchShare,
 					ProtagonistMeleeLockPitchMin, ProtagonistMeleeLockPitchMax);
