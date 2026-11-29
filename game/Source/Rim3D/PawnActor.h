@@ -310,6 +310,8 @@ public:
 	/** The body moved by what the clip set-back's estimate missed, once its pose for this frame is worked out (from
 	 *  USimPawnAnimInstance after it evaluates). */
 	void RefreshMotionSetBack();
+	/** After the pose is worked out: a landing's body placed from the pose as drawn (parkour.md). */
+	void RefreshTraverseSetBack();
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
@@ -702,6 +704,7 @@ private:
 	TObjectPtr<UAnimSequence> TraverseLoopClip;
 	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
 	FVector TraverseOffset = FVector::ZeroVector;
+	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose
 	int64 TraverseStarted = -1;
 	uint8 TraverseKindShown = 0;
 	uint8 TraverseLandingShown = 0;
@@ -710,9 +713,7 @@ private:
 	float TraverseGrab = 0.0f;      // clip seconds the hands have the edge (Climb)
 	float TraverseTo = 0.0f;        // clip seconds its last moment plays
 	float TraverseSpeedShown = 0.0f;
-	float TraverseVaultPeak = 0.0f;
-	float TraverseLandGround = 0.0f;  // cm: a landing clip's ground in the frame of its hips
-	int32 TraversePelvisBone = INDEX_NONE;  // cm the vault clip's root rises over its stretch's start
+	float TraverseVaultPeak = 0.0f;  // cm the vault clip's root rises over its stretch's start
 	float TraverseLoopRise = 0.0f;  // cm the loop clip's hips rise in one cycle, for this body
 	int32 TraverseLoopPelvis = INDEX_NONE;
 	FVector TraverseLoopPelvisStart = FVector::ZeroVector;

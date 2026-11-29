@@ -2508,6 +2508,7 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 
 void ASimPawnActor::RefreshMotionSetBack()
 {
+	RefreshTraverseSetBack();
 	// Called once the body's pose for this frame is worked out, before it is drawn: the set-back from the very moments
 	// and weights that pose used, the body moved by what the estimate missed. The estimate could not know a hitch's
 	// frame time or when the mesh moved the blend on (PC 2026-11-24: the hips 20 to 100 cm off for a frame at a roll's end).
@@ -2521,6 +2522,42 @@ void ASimPawnActor::RefreshMotionSetBack()
 	{
 		Body->SetRelativeLocation(Body->GetRelativeLocation() + Missed);
 		MotionOffset = Exact;
+	}
+}
+
+void ASimPawnActor::RefreshTraverseSetBack()
+{
+	// A landing under way (UpdateTraverse): with this frame's pose worked out, the hips are put over the actor (the sim's
+	// spot on its roll) and the lowest of the feet, hands, hips and head on the ground, the body moved by what the last
+	// frame's placing missed. Read off the mesh as drawn, so however a clip's root is authored nothing pops.
+	if (!Body || bRagdoll || !TraverseMontage.IsValid() || TraverseKindShown != static_cast<uint8>(colony::TraverseKind::Land))
+	{
+		TraverseLandOffset = FVector::ZeroVector;
+		return;
+	}
+	const FTransform Rel = Body->GetRelativeTransform();
+	const auto Drawn = [this, &Rel](const TCHAR* Bone) { return Rel.TransformPosition(Body->GetBoneLocation(FName(Bone), EBoneSpaces::ComponentSpace)); };
+	if (Body->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE)
+	{
+		return;
+	}
+	const FVector Pelvis = Drawn(TEXT("pelvis"));
+	double Lowest = Pelvis.Z;
+	for (const TCHAR* Bone : {TEXT("foot_l"), TEXT("foot_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("head"), TEXT("spine_03")})
+	{
+		if (Body->GetBoneIndex(FName(Bone)) != INDEX_NONE)
+		{
+			Lowest = FMath::Min(Lowest, Drawn(Bone).Z);
+		}
+	}
+	// The lowest joint sits about its own thickness over the ground (an ankle over the sole, a shoulder blade's back).
+	const double Margin = 9.0 * (bHasLooks ? Looks.Height : 1.0f);
+	const FVector Missed(-Pelvis.X, -Pelvis.Y, Margin - Lowest);
+	if (Missed.SizeSquared() < FMath::Square(400.0))
+	{
+		Body->SetRelativeLocation(Body->GetRelativeLocation() + Missed);
+		TraverseOffset += Missed;
+		TraverseLandOffset = TraverseOffset;
 	}
 }
 
@@ -3238,43 +3275,6 @@ namespace
 	};
 }
 
-namespace
-{
-	/** A bone of Clip at Time where the pose draws it (cm, mesh space): a clip with root motion (or a forced root lock)
-	 *  has its root held still (at its reference pose, its first frame or nought, as the clip says) and the bones drawn
-	 *  about that; any other plays its root track as it is. */
-	FVector PawnTraverseDrawnBone(const UAnimSequence& Clip, int32 Bone, double Time)
-	{
-		const FReferenceSkeleton& Ref = Clip.GetSkeleton()->GetReferenceSkeleton();
-		const auto Comp = [&Clip, &Ref](int32 Of, double At)
-		{
-			FTransform Out = FTransform::Identity;
-			for (int32 Each = Of; Each != INDEX_NONE; Each = Ref.GetParentIndex(Each))
-			{
-				FTransform Local;
-				Clip.GetBoneTransform(Local, FSkeletonPoseBoneIndex(Each), FAnimExtractContext(At), false);
-				Out = Out * Local;
-			}
-			return Out;
-		};
-		const FTransform Bones = Comp(Bone, Time);
-		if (!Clip.bEnableRootMotion && !Clip.bForceRootLock)
-		{
-			return Bones.GetLocation();
-		}
-		FTransform Lock = FTransform::Identity;
-		if (Clip.RootMotionRootLock == ERootMotionRootLock::RefPose && Ref.GetNum() > 0)
-		{
-			Lock = Ref.GetRefBonePose()[0];
-		}
-		else if (Clip.RootMotionRootLock == ERootMotionRootLock::AnimFirstFrame)
-		{
-			Lock = Comp(0, 0.0);
-		}
-		return (Bones.GetRelativeTransform(Comp(0, Time)) * Lock).GetLocation();
-	}
-}
-
 void ASimPawnActor::PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
@@ -3409,27 +3409,6 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				{
 					const FPawnTraversePath Path(*TraverseClip);
 					TraverseFrom = PawnJumpClipTime(TraverseClip, false);  // from its touch-down
-					// The clip's ground: the lowest its lower foot is drawn, less the ankle's height over the sole.
-					const FReferenceSkeleton& Ref = TraverseClip->GetSkeleton()->GetReferenceSkeleton();
-					TraversePelvisBone = Ref.FindBoneIndex(TEXT("pelvis"));
-					const int32 FootL = Ref.FindBoneIndex(TEXT("foot_l"));
-					const int32 FootR = Ref.FindBoneIndex(TEXT("foot_r"));
-					TraverseLandGround = 0.0f;
-					if (FootL != INDEX_NONE && FootR != INDEX_NONE)
-					{
-						double Ground = 1.0e9;
-						for (double At = 0.0; At <= TraverseClip->GetPlayLength(); At += 1.0 / 60.0)
-						{
-							Ground = FMath::Min(Ground, FMath::Min(PawnTraverseDrawnBone(*TraverseClip, FootL, At).Z, PawnTraverseDrawnBone(*TraverseClip, FootR, At).Z));
-						}
-						FTransform FootRef = FTransform::Identity;
-						for (int32 Bone = FootL; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
-						{
-							FootRef = FootRef * Ref.GetRefBonePose()[Bone];
-						}
-						const double FootUp = FootRef.GetLocation().Z;
-						TraverseLandGround = static_cast<float>(Ground - FMath::Clamp(FootUp, 0.0, 20.0));
-					}
 					TraverseTo = FMath::Max(TraverseFrom + 0.1f, T.landing == LandingKind::Roll ? Path.MotionEnd() : TraverseClip->GetPlayLength());
 				}
 				break;
@@ -3606,16 +3585,12 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	const FVector Off = Wanted - GetActorLocation();
 	// A gap bigger than a few metres is not a warp but a jump the sim made (a load, a teleport): not drawn as one.
 	TraverseOffset = Off.SizeSquared() < FMath::Square(400.0) ? Facing.UnrotateVector(Off) : FVector::ZeroVector;
-	// A landing (a roll, a crouch): the sample's landing clips keep their root up where the jump began (PC smoke
-	// 2026-11-29: started at the touch-down the roll drew the hips 1.9 m back and up), so their root says nothing about
-	// where the body is. The hips are put over the sim's spot instead, as high over its ground as the clip's hips are over
-	// the clip's own ground (its lowest foot): the feet land on the ground, the body rolls along the sim's line.
-	if (T.kind == TraverseKind::Land && TraversePelvisBone != INDEX_NONE)
+	// A landing (a roll, a crouch): the sample's landing clips play their root as authored, and it says nothing about
+	// where the body is (PC smoke 2026-11-29: started at the touch-down the roll drew the hips 1.3 m back and 1.4 m up).
+	// The body is placed from the pose itself once it is worked out (RefreshTraverseSetBack); till then last frame's.
+	if (T.kind == TraverseKind::Land)
 	{
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
-		const FVector Drawn = PawnTraverseDrawnBone(*TraverseClip, TraversePelvisBone, ClipTime) * Height;  // the hips as drawn, mesh space
-		// The hips over the actor (the mesh's +Y is the actor's +X, its -X the actor's +Y); the clip's ground on the actor's.
-		TraverseOffset = FVector(-Drawn.Y, Drawn.X, -TraverseLandGround * Height);
+		TraverseOffset = TraverseLandOffset;
 	}
 }
 
