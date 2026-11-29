@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
@@ -383,7 +384,11 @@ struct ThingView {
     bool focusPlayer = false;
     bool footwork = false;
     FightResponse fightResponse = FightResponse::Attack;
-    bool sprinting = false;  // an AI fighter sprinting away from enemies or in to melee (1.5x its pace; focus.md)
+    bool sprinting = false;  // sprinting now: an AI fighter fleeing or charging in (focus.md), or the player (gait.md)
+    // Walk, run or sprint (docs/design/gait.md): the leg animations Unreal plays. The player's is its pick; an AI pawn's
+    // comes from what it is doing and how fast it goes.
+    Gait gait = Gait::Run;
+    bool breathing = false;  // catching its breath after a sprint: no stamina comes back yet
     bool crawling = false;   // downed by the torso and awake: Unreal plays a crawl when it moves (body-health.md part D)
     // Pawns in water (docs/design/water.md): metres of water over the ground at their feet (the surface is z + waterDepth),
     // and whether it is past their shoulders, so they swim (a swim animation, the body floating at the surface).

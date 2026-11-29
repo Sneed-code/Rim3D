@@ -70,7 +70,7 @@ that had EndFocus on F1 move to the new default.
 
 The lock drops when any of these hold:
 
-- the target dies, leaves, changes level, or is beyond `focusBreakRange` (25 m, as now);
+- the target dies, leaves, changes level, or is beyond `focusBreakRange` (60 m since 2026-11-29; was 25 m);
 - it has been out of sight for `lockSightLostSeconds` (3 s);
 - ~~turned and moving away~~: dropped (sneed 2026-11-28: "if I turn and move it breaks; we need it more like Elden Ring
   where it's only if you move away far"). Turning and walking off keeps the lock; only distance and sight let go;
@@ -124,7 +124,7 @@ An aimed ability asks `focusPoint(target)` for its aim when the caster is locked
 
 - Sim: `MeleeSystem::focusPoint` (used by every swing at a standing target, player or AI), `orbitMove` (DirectMove while
   locked with melee: a step whose part toward or away from the target is under `orbitRadialShare` (35%) of it is put back
-  on the circle), `faceFocus` skips a pawn with a gun in hand and lets the player's lock go after `lockSightLostSteps` (90)
+  on the circle), `faceFocus` skips a pawn with a gun in hand and lets the player's lock go after `lockSightLostSteps` (240, was 90)
   without line of sight (melee save section 5: `focusSeenAt`). Tests: `LockOnTests.cpp`.
 - Unreal (not compiled yet): `UProtagonistSubsystem::UpdateTurnAway` (turned away and moving away at over 1.5 m/s for
   0.75 s lets go: with a gun the view more than 100 degrees off, with melee sprinting), `AProtagonistPawn::FollowFocus`
@@ -273,3 +273,14 @@ starts to move.
 
 It depends on the two fixes queued before it: moving freely while swinging (the root motion change), and staggers with
 working legs. Homing rides on the swing motion they rebuild.
+
+## Camera lock (sneed, 2026-11-29)
+
+- With melee or fists in hand, a focus locks the third person camera on the target **however you move**: walking,
+  strafing, sprinting and rolling (the roll still eases, see roll-camera). The mouse only tilts the view.
+- With a gun in hand the focus is kept (Tab, HP bar, marker) but the camera stays free, unless Settings > Controls
+  "Lock the camera on your focus with a gun in hand too" is on (`RangedFocusCamera` in GameUserSettings, off by default).
+  Holding aim always frees the camera.
+- More generous lock: Tab picks targets within `focusRange` 40 m (was 20), the lock lets go beyond `focusBreakRange` 60 m
+  (was 25) or after 240 steps (8 s at 1x, was 3 s) out of sight. Code: `AProtagonistPawn::FollowFocus`,
+  `Rim3DKeys::IsRangedFocusCameraEnabled`.

@@ -50,6 +50,8 @@ struct FSimPawnAnimInputs
 	FVector Velocity = FVector::ZeroVector;
 	/** How fast the pawn walks on flat open ground, cm per second at 1x. */
 	float CruiseSpeed = 400.0f;
+	/** Walk (0), run (1) or sprint (2) (docs/design/gait.md): motion matching picks only that gait's clips. */
+	uint8 Gait = 1;
 	/** The sim's route still ahead, nearest point first. */
 	TArray<FVector, TInlineAllocator<8>> Route;
 	ESimPawnDetail Detail = ESimPawnDetail::Full;

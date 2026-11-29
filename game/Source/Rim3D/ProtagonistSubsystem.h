@@ -180,6 +180,11 @@ private:
 	int32 ReconcileCount = 0;
 	int64 MovesSent = 0;
 	int64 ClimbsSent = 0;
+	/** Walk, run or sprint (docs/design/gait.md): the last gait sent for which colonist, and steps the sim's has
+	 *  differed from the keys' (sent again after a few: a loaded game, a refused sprint). */
+	uint8 GaitSent = 255;
+	colony::Entity GaitSentFor = colony::kNoEntity;
+	int32 GaitMismatchSteps = 0;
 	int64 FocusCommandsSent = 0;
 	int32 FocusBarFramesDrawn = 0;
 	int32 VitalsFramesDrawn = 0;

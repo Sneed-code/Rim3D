@@ -19,6 +19,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Gait.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Movement.h"
@@ -49,10 +50,11 @@ namespace
 			GProtagonistMouseTurn->Set(Saved, ECVF_SetByGameSetting);
 		}
 	}
-	TAutoConsoleVariable<float> GProtagonistDepthOfField(TEXT("Look.DepthOfField"), 2.0f,
+	TAutoConsoleVariable<float> GProtagonistDepthOfField(TEXT("Look.DepthOfField"), 0.0f,
 		TEXT("The third person camera's cinematic depth of field: the lens f-stop, focused on the colonist (lower blurs the distance more; 0 turns it off). Fades out while aiming and in first person."));
-	// The sprint toggle belongs to the player, not the body: it carries over to the next colonist taken over.
+	// The sprint and walk toggles belong to the player, not the body: they carry over to the next colonist taken over.
 	bool bProtagonistSprintToggle = false;
+	bool bProtagonistWalkToggle = false;
 	constexpr float ProtagonistMaxPitch = 80.0f;
 	// One wheel notch scales the third person distance by this much.
 	constexpr float ProtagonistZoomPerNotch = 0.85f;
@@ -136,6 +138,29 @@ bool AProtagonistPawn::IsSprintToggleOn()
 void AProtagonistPawn::SetSprintToggle(bool bOn)
 {
 	bProtagonistSprintToggle = bOn;
+	if (bOn)
+	{
+		bProtagonistWalkToggle = false;  // sprinting ends a walk
+	}
+}
+
+bool AProtagonistPawn::IsWalkToggleOn()
+{
+	return bProtagonistWalkToggle;
+}
+
+void AProtagonistPawn::SetWalkToggle(bool bOn)
+{
+	bProtagonistWalkToggle = bOn;
+	if (bOn)
+	{
+		bProtagonistSprintToggle = false;  // walking ends a sprint
+	}
+}
+
+colony::Gait AProtagonistPawn::GetGait() const
+{
+	return bSprinting ? colony::Gait::Sprint : (bWalking ? colony::Gait::Walk : colony::Gait::Run);
 }
 
 float AProtagonistPawn::GetMouseTurn()
@@ -265,6 +290,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 	double Forward = 0.0;
 	bool bWalk = false;
 	bSprinting = false;
+	bWalking = false;
 	if (bScripted)
 	{
 		Right = ScriptRight;
@@ -285,7 +311,24 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		const bool bUnstucking = Unstuck && Unstuck->IsUnstucking();
 		Right = bUnstucking ? 0.0 : (IsDown(PC, ERim3DAction::MoveRight) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveLeft) ? 1.0 : 0.0);
 		Forward = bUnstucking ? 0.0 : (IsDown(PC, ERim3DAction::MoveForward) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveBack) ? 1.0 : 0.0);
-		bWalk = IsDown(PC, ERim3DAction::WalkSlow);
+		// The ` key walks or runs (sneed 2026-11-29, docs/design/gait.md): a toggle, kept across colonists taken over.
+		if (WasPressed(PC, ERim3DAction::WalkSlow) && !Rim3DKeys::AreGameKeysBlocked())
+		{
+			SetWalkToggle(!IsWalkToggleOn());
+		}
+		// Out of stamina the sprint key turns off (the sim has already turned the sprint into a run).
+		if (IsSprintToggleOn())
+		{
+			if (const USimSubsystem* StaminaBridge = GetBridge(); StaminaBridge && StaminaBridge->GetSim() && Thing != colony::kNoEntity)
+			{
+				const colony::ThingView* StaminaMe = StaminaBridge->GetCurrentSnapshot().find(Thing);
+				if (StaminaMe && StaminaBridge->GetCurrentSnapshot().souls && StaminaMe->stamina <= 0.0f)
+				{
+					SetSprintToggle(false);
+				}
+			}
+		}
+		bWalk = IsWalkToggleOn();
 		// Sprint is a toggle (sneed 2026-11-17): on until pressed again, and it stays on when you take over another colonist.
 		// It doesn't sprint while walking slowly or aiming.
 		// Sprint switches when the key comes up (the heavy attack is now holding the attack button, souls-combat.md).
@@ -335,6 +378,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			Look(bFocusLocked && !bFirstPerson ? 0.0f : MouseX * Turn, MouseY * Turn);
 		}
 	}
+	bWalking = bWalk && !bSprinting;
 	if (Thing != colony::kNoEntity)
 	{
 		FollowFocus(DeltaTime);
@@ -392,9 +436,10 @@ void AProtagonistPawn::FollowFocus(float DeltaTime)
 		SinceRoll = FMath::Min(SinceRoll + DeltaTime, 100.0f);
 	}
 	bRollingNow = bRolling;
-	// Nor with a gun in hand (free aim, sneed 2026-11-18, docs/design/lock-on.md), nor while sprinting (the run goes
-	// where the keys say, as in Elden Ring).
-	if (!Me || Me->focusTarget == colony::kNoEntity || bAimHeld || bSprinting || HasGunDrawn())
+	// sneed 2026-11-29: with melee or fists the camera stays locked on the focus however you move, sprinting too. With a
+	// gun in hand it stays free (free aim, docs/design/lock-on.md) unless Settings > Controls locks it for guns as well;
+	// holding aim always frees it.
+	if (!Me || Me->focusTarget == colony::kNoEntity || bAimHeld || (HasGunDrawn() && !Rim3DKeys::IsRangedFocusCameraEnabled()))
 	{
 		return;
 	}
@@ -472,7 +517,10 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// ... and so do load, worn weight and hunger (a starving colonist walks at 75%): the sim's own factor.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Thing);
 		const float SimFactor = Self ? FMath::Clamp(Self->moveFactor, 0.05f, 2.0f) : 1.0f;
-		const float Speed = bWalk ? kWalkSpeed : (bSprinting ? FMath::Max(CruiseSpeed * kSprintFactor, kMinSprintSpeed) : CruiseSpeed);
+		// Walk, run or sprint (sneed 2026-11-29, docs/design/gait.md): the sim's GaitRules share of the colonist's pace
+		// (40%, 140%, 210%).
+		const colony::GaitRules& Gaits = Bridge->GetSim()->gaitRules();
+		const float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk ? colony::Gait::Walk : colony::Gait::Run));
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
@@ -787,8 +835,8 @@ void AProtagonistPawn::UpdateCamera()
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;
 			PostProcess.SceneFringeIntensity = Nudge.Fringe;
-			// Cinematic depth of field on the colonist, like a film camera: the far background softens a little. Off in first
-			// person and while aiming, so a distant target stays sharp.
+			// Cinematic depth of field on the colonist, like a film camera. Off by default (sneed 2026-11-29: the distance
+			// went blurry while moving about); Look.DepthOfField 2 brings it back. Never in first person or while aiming.
 			const float FStop = GProtagonistDepthOfField.GetValueOnGameThread();
 			const bool bFocus = FStop > 0.0f && !bScopeView && Blend < 0.99f && EffectiveArm > 1.0f;
 			PostProcess.bOverride_DepthOfFieldFocalDistance = bFocus;

@@ -83,7 +83,8 @@ modules load (`OnModulesChanged`).
   new pawns while tuning.
 - **Cinematic depth of field** in the protagonist's third person view: a full-frame lens at f/2 focused on the colonist (f/4 was too faint to see at 3.5 m with the 80 degree view)
   (`Look.DepthOfField`, 0 off), so the far background softens like a film camera. It fades out while aiming and is off in first
-  person, so a distant target stays sharp.
+  person, so a distant target stays sharp. **Off by default since 2026-11-29** (sneed: things out of range were blurry while
+  moving about); `Look.DepthOfField 2` in the console brings it back.
 
 ## Next
 

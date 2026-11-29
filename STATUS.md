@@ -10,6 +10,18 @@ like a caterpillar; the turret turns all the way round to its target, the gun ti
 as it fires. New **remnant trooper** (`Mech_Militor`, RimWorld militor numbers, `Gun_MiniShotgun`): a 1.2 m two-legged
 Codex machine whose waist turns to its target. Smoke `animals` checks both rigs.
 
+Combat camera lock and no blur (sneed, 2026-11-29; Unreal and data, `docs/design/lock-on.md` "Camera lock"): with a melee
+weapon or fists, a focused enemy keeps the camera locked on it **however you move, sprinting included**; with a gun the
+focus no longer moves the camera unless the new Settings > Controls box "Lock the camera on your focus with a gun in hand
+too" is on. The lock is far more generous: Tab picks targets up to 40 m away (was 20), it lets go past 60 m (was 25) or
+after 8 s out of sight (was 3 s). **No more distance blur**: the third person depth of field is off (`Look.DepthOfField`
+0; it cost a little GPU, so this saves a touch).
+
+Models batch 13 (sneed, 2026-11-29; Codex 6.2 Sol, data and Unreal; `docs/design/codex-models.md` "Batch 13"): **arrows,
+pilas, rockets, mortar shells and hand grenades fly as real models** instead of streaks and blobs; arrows and pilas that
+miss stay stuck in the ground or walls for a minute; **spent cases are real brass and shotgun shells** instead of boxes.
+New Codex models: three arrows, three rockets (triple, doomsday, rocketswarm) and three spent cases.
+
 Crashlanded title screen (sneed, 2026-11-29; Unreal, art steps, data; `docs/design/new-game.md` "Crashlanded: the
 ship's lounge"): the game is now called **Crashlanded** (painted cracked-titanium logo `tools/title_logo.py`, window
 title). The title stands in a **glitterworld starship lounge** (Codex model `TitleShipInterior`, its own lamps) with a
@@ -19,6 +31,14 @@ of a broken ship** (Codex `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebri
 turn her, wheel to zoom**. No subtitle, build note, orbit line or grey notes. Sound: a quiet **ship interior hum** and
 very soft space music on the title instead of the jungle; **Insect sounds** setting (`Sound.Insects`: beds with
 cicadas and crickets swap to wind in the leaves).
+Walk, run and sprint (sneed, 2026-11-29; sim, data and Unreal; `docs/design/gait.md`): **the ` key switches walking
+(40% of the old pace) and running (140%)**, **Left Shift switches sprinting (210%)**, each with its own leg animations
+(motion matching only searches that gait's walk, run or sprint clips). **Sprinting drains 10 stamina a second**, and after
+a sprint **no stamina comes back for a third of the time spent sprinting** (the breather); out of stamina the sprint turns
+into a run and Shift turns off. AI pawns use the same gaits: fighters run (140%) once they know of an enemy and sprint
+(210%, draining stamina, winded until half the bar is back) when fleeing or charging; everyday work keeps RimWorld's pace.
+New default keys: **Space dives** (the roll), **T jumps**, **V locks on**; the wheel click is left for the melee thrust;
+the Unreal console moved from ` to Insert. New `SetGaitCommand`, `GaitState` (save section "gait"), `GaitRules.json`.
 
 Visual fixes (sneed, 2026-11-29; art steps and Unreal, `docs/design/pawns.md` "Standing turns", `docs/design/makehuman.md`
 "Eyes"): **no more giant flickering capybaras** on the rainforest start (the downloaded model had broken bind poses on

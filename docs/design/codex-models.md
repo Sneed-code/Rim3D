@@ -65,7 +65,24 @@ megascreen TV, replacing the Poly Haven stand-ins in `assets/placeholder_art.jso
 - Moving benches: `visual.moving` rules `working` (a pawn on a bill or butchering stands within reach of it) and
   `fueled` (fuel in it), next to `always`, `running`, `on`, `off`.
 
-### Batch 6 (2026-11-25)
+#### Batch 13 (2026-11-29): projectiles in flight and spent cases
+
+sneed asked for 9 more Codex models with nothing already made. A full sweep found every non-living thing def with a
+model (the rest are code-built on purpose: walls, bridges, conduit, fence; or living: plants, animals), so batch 13
+fills what is still drawn as plain shapes: `Arrow_Short`, `Arrow_Recurve`, `Arrow_Great`, `Rocket_Swarm` and the three
+spent cases `CasingRifle`, `CasingPistol`, `ShotgunShell` (medium), `Rocket_Triple` and `Rocket_Doomsday` (high). They are
+prepped as kind `gun` so the brief's frame stays: origin at the centre of mass, nose or mouth to +X.
+
+- A Projectiles def's `visual.mesh` draws it in flight. Arrows and the pila (`UFightSubsystem`): the model replaces the
+  tracer streak, its point (`visual.tip`, metres ahead of the origin) where the sim's projectile is, and one that lands
+  anywhere but a body stays stuck there with its point 10 cm in, 60 s, 64 at most. Explosive ones
+  (`UShooterFeelSubsystem`): rockets spin about their length, shells fly nose first, grenades tumble and lie still once
+  landed; the rocket shape and the grenade blob stay for any def without a model.
+- The thrown pila is the held pila's model again (`PilaFlight` in `buildings`), the mortar shell in flight is the
+  `Shell_HighExplosive` item and the frag, EMP and molotov grenades are their item models.
+- The spent cases are loaded by name by `UFightSubsystem` (boxes until they are imported).
+
+## Batch 6 (2026-11-25)
 
 sneed asked for 15 on Codex 6.2 Sol (high first for the harder ones, then medium for simple ones) and 7 on Neon high
 (the most detailed props, buildings and missing weapons). Neon: `Gun_DoomsdayLauncher`, `Gun_Greatbow`, `Gun_EMPLauncher`
@@ -109,13 +126,6 @@ The whole batch of 15 took 1 h 48 min, 16 to 34 minutes a model.
 
 Without these steps the defs' box parts are drawn, as before (the `buildings` smoke test lists the missing meshes).
 
-## Not yet
-
-- Turret heads don't turn to their target and barrels don't recoil: the head, gun and barrel are joined. The GLBs keep
-  them as separate objects (`Head`, `Gun`, `Barrel`, pivots in each README) for a later turret-drawing task.
-- The rocket launcher's rockets don't leave the tubes as it fires; the launcher's trigger doesn't move.
-- The molotov in flight is still the projectile shape; its glass is opaque.
-
 ### Centroid and trooper (2026-11-29): procedural war machines
 
 sneed asked for the centipede, which the game now calls the **Centroid** (`Mech_Centipede`, label "centroid"), from his
@@ -142,3 +152,10 @@ the picture only sets the look (a picture can't give sizes, pivots or what moves
   Far machines (frozen pose) skip it. Smoke `animals` phase `remnants` fails if either has no working rig and notes
   the trail, largest bend, turret and gun angles.
 - The Centroid now carries the minigun (RimWorld's centipede gunner) instead of the heavy charge blaster.
+
+## Not yet
+
+- Turret heads don't turn to their target and barrels don't recoil: the head, gun and barrel are joined. The GLBs keep
+  them as separate objects (`Head`, `Gun`, `Barrel`, pivots in each README) for a later turret-drawing task.
+- The rocket launcher's rockets don't leave the tubes as it fires; the launcher's trigger doesn't move.
+- The molotov's glass is opaque. The grenade launchers' 40 mm rounds in flight are still the grenade blob.
