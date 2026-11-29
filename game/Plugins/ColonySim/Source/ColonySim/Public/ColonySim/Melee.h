@@ -16,6 +16,7 @@
 namespace colony {
 
 class CombatSystem;
+struct Position;
 struct HitFrom;
 struct MotionClip;
 class HealthSystem;
@@ -171,6 +172,10 @@ struct MeleeFinisher {
     bool impale = false;
     bool drawWeapon = false;
     float damage = 1.0f;
+    // Where on a downed body the finisher's place is measured from: this many metres along the body's facing from its
+    // spot. A downed person is drawn lying from its spot toward its facing (PC smoke 2026-11-29: pelvis 73 cm, head
+    // 112 cm out), so an impale into the chest stands by the chest, not by the feet. 0: the spot itself.
+    float chestAhead = 0.0f;
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
@@ -576,6 +581,8 @@ private:
     void followToBlow(Entity pawn, Melee& m);
     void strike(Entity pawn, Melee& m);
     bool arcSwing(DefId damageType) const;
+    // A finisher's aim on the low body: its spot, or its chest (chestAhead along its facing).
+    Position finisherAim(Entity body, const MeleeFinisher& f) const;
     void face(Entity pawn, float x, float y);
     // A rolling pawn's facing curves from the way it rolls to `target` over the tumble and recovery (sneed 2026-11-24:
     // no snap round at the end of a roll); its path stays the roll's. Every pawn's roll goes through here.
