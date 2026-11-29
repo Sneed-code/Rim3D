@@ -824,6 +824,14 @@ def bake_material(name, image_path, kind):
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     uv = nt.nodes.new("ShaderNodeUVMap")
     uv.uv_map = "UVMap"
+    if kind == "fade":
+        # The face's share (the source's "Fade" point colour, see bake_mode).
+        attr = nt.nodes.new("ShaderNodeVertexColor")
+        attr.layer_name = "Fade"
+        em = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(attr.outputs["Color"], em.inputs["Color"])
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        return mat
     if kind == "flatnormal":
         # The source surface without its normal map: what the bake sees of the shape alone (taken off the mapped bake).
         bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
@@ -1008,6 +1016,25 @@ def bake_mode(base, work):
     placeholder = [bpy.data.materials.new("SrcBody"), bpy.data.materials.new("SrcHead")]
     source, _ = make_object(merged, "Source", placeholder)
     source.data.polygons.foreach_set("material_index", merged.tslots.astype(np.int32))
+    # How much of the face's own colour each face point gives: all of it down to the chin, none by the base of the neck,
+    # so its colour fades into the body's down the neck in 3D (the neck and the chest are separate islands of the
+    # base's texture, so a fade in texture space can't cross that seam).
+    _, _, fr = skeleton_frame(info["joints"])
+    up = fr[:, 2]
+    unit = info["height"] / 1.75
+    lm = os.path.join(work, f"{base}_landmarks3d.json")
+    if os.path.exists(lm):
+        lips_low = min(np.array(p) @ up for p in json.load(open(lm, encoding="utf-8"))["target"])
+    else:
+        lips_low = float(info["joints"]["head"] @ up) - 0.02 * unit
+    top, bottom = lips_low - 0.04 * unit, lips_low - 0.10 * unit
+    used, _ = np.unique(merged.tris.reshape(-1), return_inverse=True)
+    h = merged.points[used] @ up
+    fade = np.clip((h - bottom) / (top - bottom), 0, 1)
+    fade = fade * fade * (3 - 2 * fade)
+    fade[used < offset] = 0.0
+    attr = source.data.color_attributes.new("Fade", "FLOAT_COLOR", "POINT")
+    attr.data.foreach_set("color", np.repeat(fade[:, None], 4, axis=1).astype(np.float32).reshape(-1))
     source.data.update()
 
     maps = {}
@@ -1017,6 +1044,8 @@ def bake_mode(base, work):
     # Which MetaHuman part each texel came from (white: the face), to match the face's tone to the body's at the neck.
     maps["part"] = bake_pass(target, source, [bake_material("PartB", None, "black"), bake_material("PartH", None, "coverage")],
                              "part", size, info, "Non-Color")[..., 0]
+    maps["fade"] = bake_pass(target, source, [bake_material("FadeB", None, "black"), bake_material("FadeH", None, "fade")],
+                             "fade", size, info, "Non-Color")[..., 0]
     for kind, space in (("color", "sRGB"), ("normal", "Non-Color"), ("rough", "Non-Color"), ("cavity", "Non-Color")):
         b, h = texture_path(cfg["body"].get(kind)), texture_path(cfg["head"].get(kind))
         missing = [p for p in (b, h) if p and not os.path.exists(p)]
@@ -1055,12 +1084,25 @@ def bake_mode(base, work):
             log(f"face tone matched to the body at the neck: x{ratio.round(3).tolist()} ({head_band.sum()} and {body_band.sum()} texels)")
         if own_colour is not None:
             own = srgb_to_linear(own_colour)
-            head = covered & (part > 0.5)
+            head = covered & (maps["fade"] > 0.9)
             body_cov = covered & (part <= 0.5)
             # The local average over covered texels only (the uncovered ones are black and would ring the islands).
-            cov_w = covered[..., None].astype(np.float32)
-            local = blur(scan * cov_w, 24 * size / 4096) / np.maximum(blur(cov_w, 24 * size / 4096), 1e-4)
+            # Each MetaHuman part on its own: the face and body maps differ in tone, and an average across where they meet
+            # would draw a light and a dark band either side.
+            local = np.zeros_like(scan)
+            for side in (part > 0.5, part <= 0.5):
+                cov_w = (covered & side)[..., None].astype(np.float32)
+                avg = blur(scan * cov_w, 24 * size / 4096) / np.maximum(blur(cov_w, 24 * size / 4096), 1e-4)
+                local = np.where(side[..., None], avg, local)
             detail = np.where(covered[..., None], scan / np.maximum(local, 1e-4), 1.0)
+            # Pores, freckles and blotches are within about a fifth of the local tone; anything further is a seam of the
+            # scan's own texture (its padding shows where both bodies have a seam, as at the base of the neck).
+            detail = np.clip(detail, 0.8, 1.25)
+            # ... and the detail fades out over the last few texels of each of the base's islands, so the two sides of
+            # a seam of the base show the same tone.
+            r_in = 24 * size / 4096
+            inner = 1.0 - np.clip(blur(1.0 - covered[..., None].astype(np.float32), r_in) * 3.0, 0, 1)
+            detail = 1.0 + (detail - 1.0) * inner
             if CONFIG.get("bodyColour", CONFIG.get("colour")) == "detail" and body_cov.sum() > 50:
                 # The Creator's body colour maps are tone-neutral greys (its material tints them): the body keeps the
                 # base's own colours (its nipples, lips, nails where MakeHuman painted them) and takes only the scan's
@@ -1072,11 +1114,9 @@ def bake_mode(base, work):
                     k = own[head].mean(0) / np.maximum(scan[head].mean(0), 1e-4)
                     scan = np.where((part > 0.5)[..., None], scan * np.clip(k, 0.1, 12.0), scan)
                     log(f"face colour brought to the base's tone: x{k.round(3).tolist()}")
-                # Across the neck seam the face fades into the body's colours over a short band (the face map darkens
-                # toward its own edge), so no ring shows and the face's middle keeps its tone.
-                soft2 = blur(part[..., None], 10 * size / 4096)[..., 0]
-                w = np.clip((soft2 - 0.5) * 2.0, 0, 1)[..., None]
-                w = w * w * (3 - 2 * w)
+                # Down the neck the face fades into the body's colours (the fade share baked from the source, in 3D),
+                # so no ring shows at the base of the neck and the face keeps its own tone.
+                w = np.clip(maps["fade"], 0, 1)[..., None]
                 body_look = own * detail
                 scan = np.where((part > 0.5)[..., None], scan * w + body_look * (1 - w), scan)
             else:

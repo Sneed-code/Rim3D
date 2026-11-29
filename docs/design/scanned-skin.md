@@ -52,6 +52,29 @@ The whole bake on a stand-in (MakeHuman's CC0 base mesh as both the base and a r
 gradient texture, Blender 5.2's Python module): landmarks found on both faces, 32 of 33 pairs kept, the baked colour
 within 0.2% of the gradient over 72% of the texture. `tools/tests/test_scan_skin.py` covers the line-up maths.
 
+On the PC (2026-11-29, both creator bases, 4096 px, about 3 min a base): what the real assets needed.
+- The Creator's body colour maps (`T_Skin_V1/V2_Body_BC`) are tone-neutral greys its material tints, not a skin tone,
+  so the body is `"bodyColour": "detail"`: the base's own colours (its nipples, lips, nails) times the scan's fine
+  detail (the local ratio, clamped to 0.8-1.25, taken per MetaHuman part, faded out at island edges). The face's map
+  is a real tone (synth faces, about 6-8x darker in linear than the light bases): brought to the base's own tone over
+  the face, and faded into the body's colours down the neck in 3D (a "Fade" point colour, full to 4 cm below the
+  lower lip, none by 10 cm), since the base's neck and chest are separate texture islands.
+- "Chest" textures (`T_Chr00xx_Chest_N/_Ca`, `T_Skin_V1_Chest_BC`) are laid out on the head, not the chest. Picks:
+  body V1 BC (more pore detail than V2), body normal `T_Chr0005_Body_N`, cavity the red channel of `_Ca`; the head's
+  normal Kellan's `T_HeadLOD1_Normal` (2048, far sharper than the synth normals) on the male, `T_Chr0005_Chest_N` on
+  the female (no stubble); head roughness the green channel of Kellan's `T_HeadLOD3_Specular` (`name@G` picks one
+  channel). Kellan's head colour is only 1024 px (LOD1); synth faces are 1024 too.
+- The MetaHuman head comes out about 30% big after the skeleton fit (eye spacing 7.4 cm vs 5.7 cm on CreatorFemale),
+  so the source face is drawn framed by its own eyes and the landmark similarity may scale 0.6-1.6 (guarded by the
+  miss left after it, under 1 cm): 29 of 33 pairs kept, 0.36 cm left after the similarity on both bases.
+- The FBX's morphs come in with values set (the face was a gaping mess): zeroed. The MetaHuman's faces came out
+  pointing in (checked against the body's axis, winding turned). The tail and the anatomy's inner faces (laid as
+  slivers over the torso's texels, over 12x the usual texels per area) are left out of the target.
+- Normals keep only the scan's detail: a second bake of the source's bare shape is taken off texel by texel, so
+  where the MetaHuman's shape doesn't lie exactly on the base (the neck where the face was scaled) no tilt shows.
+- Settle: 93% of body points and 85-90% of face points find the skin; coverage 62-63% of the texture (the rest is
+  background, eyes' sockets, inner mouth, genitals, which keep the base's own maps).
+
 ## Next
 
 - One texture set per base for now (the material recolours it). Light, medium and deep sets picked by tone if
