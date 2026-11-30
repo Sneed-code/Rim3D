@@ -1,4 +1,5 @@
 #include "BloodArtCommandlet.h"
+#include "GoreCutShader.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -1281,6 +1282,70 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 		Failures += BloodArtSave(Material) ? 0 : 1;
 	}
 
+	/**
+	 * M_GoreCut, the cut surface of a stump (GoreStump.cpp; sneed 2026-11-30: "low pixel ... i need realism detail"): every
+	 * pixel works out the tissue it shows from the cut's own plane in centimetres (UV0) and the tissue the mesh gives
+	 * (UV1), GoreCutShader.h: muscle cut across in bundles with fascia between them, lobules of fat, the dermis, the skin in
+	 * the body's colour (UV2, UV3), porous bone and spongy marrow, all under a wet film of blood. No textures, so it stays
+	 * sharp at any distance.
+	 */
+	void BloodArtMakeGoreCut(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = BloodArtNewMaterial(Tools, TEXT("M_GoreCut"), Failures);
+		if (!Material)
+		{
+			return;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Opaque;
+		Material->SetShadingModel(MSM_DefaultLit);
+		auto* P = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, -200);
+		P->CoordinateIndex = 0;
+		auto* T = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, -80);
+		T->CoordinateIndex = 1;
+		auto* SkinRG = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, 40);
+		SkinRG->CoordinateIndex = 2;
+		auto* SkinB = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, 160);
+		SkinB->CoordinateIndex = 3;
+		auto* SkinBlue = BloodArtMask(Material, -1400, 160, SkinB, TEXT(""), true, false, false, false);
+		auto* Skin = BloodArtNode<UMaterialExpressionAppendVector>(Material, -1200, 80);
+		BloodArtConnect(SkinRG, TEXT(""), Skin, TEXT("A"));
+		BloodArtConnect(SkinBlue, TEXT(""), Skin, TEXT("B"));
+		auto* Vertex = BloodArtNode<UMaterialExpressionVertexColor>(Material, -1600, 300);
+		auto* VertexRGB = BloodArtMask(Material, -1400, 300, Vertex, TEXT(""), true, true, true, false);
+		UMaterialExpressionCustom* Outputs[3] = {};
+		for (int32 Which = 0; Which < 3; ++Which)
+		{
+			auto* Custom = BloodArtNode<UMaterialExpressionCustom>(Material, -700, -200 + Which * 250);
+			Custom->Description = Which == 0 ? TEXT("GoreCutColour") : (Which == 1 ? TEXT("GoreCutRoughness") : TEXT("GoreCutNormal"));
+			Custom->OutputType = CMOT_Float3;
+			Custom->Code = GoreCutShaderCode;
+			Custom->Inputs.Reset();
+			SkinArtInput(Custom, TEXT("P"), P);
+			SkinArtInput(Custom, TEXT("T"), T);
+			SkinArtInput(Custom, TEXT("VC"), VertexRGB);
+			SkinArtInput(Custom, TEXT("SK"), Skin);
+			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
+			Out->R = static_cast<float>(Which);
+			SkinArtInput(Custom, TEXT("Out"), Out);
+			Outputs[Which] = Custom;
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
+		auto* Rough = BloodArtMask(Material, -400, 50, Outputs[1], TEXT(""), true, false, false, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[2], TEXT(""), MP_Normal);
+		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 400);
+		Specular->R = 0.45f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		Failures += SkinArtReportErrors(Material) ? 1 : 0;
+		Failures += BloodArtSave(Material) ? 0 : 1;
+	}
+
 	// A gush of blood in the air (sneed 2026-11-20): a ragged streak, thick at its head (+U) and thinning to a tail, with
 	// drops flying off it, different for every seed (instance data 4); instance colour (0-2) and opacity (3).
 	const TCHAR* const BloodArtSprayCode = TEXT(R"HLSL(
@@ -1425,6 +1490,10 @@ int32 UBloodArtCommandlet::Main(const FString& Params)
 	if (BloodArtWanted(TEXT("M_Gore"), bForce))
 	{
 		BloodArtMakeGore(Tools, Failures);
+	}
+	if (BloodArtWanted(TEXT("M_GoreCut"), bForce))
+	{
+		BloodArtMakeGoreCut(Tools, Failures);
 	}
 	if (BloodArtWanted(TEXT("M_Organ"), bForce))
 	{

@@ -1,4 +1,5 @@
 #include "ProtagonistSubsystem.h"
+#include "InventoryPanelSubsystem.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -861,7 +862,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			// 2026-11-27); with a building in hand it puts that down instead (UHandsOnSubsystem).
 			const UOrdersSubsystem* EscOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 			UColonyHudSubsystem* EscHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
-			if (EscHud && !EscHud->IsMainMenuOpen() && !(EscOrders && EscOrders->IsDirectBuilding()))
+			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
+			if (EscHud && !EscHud->IsMainMenuOpen() && !(EscOrders && EscOrders->IsDirectBuilding()) && !(EscInventory && EscInventory->TakesEscape()))
 			{
 				EscHud->SetMainMenuOpen(true);
 			}

@@ -1,4 +1,5 @@
 // Inventory and carry weight (docs/design/inventory.md), with the game's own data.
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -251,4 +252,35 @@ TEST_CASE("Inventory: the bag is worn gear's company: stripped with it, and kept
     sim->combat().dropGear(pawn);
     CHECK(sim->things().spawned(meds));
     CHECK_FALSE(sim->things().registry().all_of<EquippedBy>(meds));
+}
+
+TEST_CASE("Inventory: Wear puts on what is in the bag, Stow takes it off into the bag, TakeOff onto the ground") {
+    auto sim = invSim();
+    const Entity pawn = invColonist(*sim, CellPos{10, 10, 0});
+    const Entity pants = sim->apparel().make(invDef(*sim, "Apparel_Pants"), invDef(*sim, "Cloth"), -1, CellPos{10, 11, 0});
+    INV_REQUIRE(pants != kNoEntity);
+    sim->step();
+    INV_REQUIRE(invRun(*sim, InventoryCommand{pawn, "Take", pants, 0}));
+    INV_REQUIRE(invBag(*sim, pawn).size() == 1);
+    const auto wears = [&] {
+        const std::vector<Entity>& worn = sim->apparel().worn(pawn);
+        return std::find(worn.begin(), worn.end(), pants) != worn.end();
+    };
+    CHECK_FALSE(wears());
+    CHECK_FALSE(invRun(*sim, InventoryCommand{pawn, "Stow", pants, 0}));  // not worn yet
+
+    INV_REQUIRE(invRun(*sim, InventoryCommand{pawn, "Wear", pants, 0}));
+    CHECK(wears());
+    CHECK(invBag(*sim, pawn).empty());
+    CHECK_FALSE(invRun(*sim, InventoryCommand{pawn, "Wear", pants, 0}));  // no longer in the bag
+
+    INV_REQUIRE(invRun(*sim, InventoryCommand{pawn, "Stow", pants, 0}));
+    CHECK_FALSE(wears());
+    CHECK(invBag(*sim, pawn).size() == 1);
+
+    INV_REQUIRE(invRun(*sim, InventoryCommand{pawn, "Wear", pants, 0}));
+    INV_REQUIRE(invRun(*sim, InventoryCommand{pawn, "TakeOff", pants, 0}));
+    CHECK_FALSE(wears());
+    CHECK(invBag(*sim, pawn).empty());
+    CHECK(sim->things().spawned(pants));
 }

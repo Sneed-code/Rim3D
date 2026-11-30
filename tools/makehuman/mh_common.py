@@ -277,6 +277,108 @@ def add_body_soft_bones(rig, body, log=print):
         log("soft bone", name, "weights", count, "vertices")
 
 
+# The soft bones add_soft_bones and add_body_soft_bones make (the breast bones come with MakeHuman's rig, so garments
+# fitted by MPFB already have their weights).
+SOFT_BONES = ("butt_l", "butt_r", "belly", "thigh_soft_l", "thigh_soft_r", "arm_soft_l", "arm_soft_r")
+
+
+def jiggle_follow_share(dist, near=0.03, far=0.08):
+    """How much of the skin's jiggle a garment point takes (1 within `near` metres of the skin, none past `far`): a tight
+    top or trouser leg moves with the flesh under it, a skirt's hem or a coat's tails hanging off the body do not."""
+    import numpy as np
+    t = np.clip((far - np.asarray(dist, dtype=np.float64)) / max(far - near, 1e-9), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def jiggle_weight_mix(own, soft, share):
+    """A garment point's skin weights with the skin's soft-bone weights under it added, the way add_soft_bones adds them
+    to the body (the other bones scaled down to make room). own: (n, k) the garment's weights now; soft: (n, m) the
+    body's soft-bone weights at the nearest skin; share: (n,) jiggle_follow_share. Returns (own', soft'), rows summing
+    as before."""
+    import numpy as np
+    own = np.asarray(own, dtype=np.float64)
+    add = np.asarray(soft, dtype=np.float64) * np.asarray(share, dtype=np.float64)[:, None]
+    total = own.sum(axis=1)
+    # The soft weights take their share of the point's total, the rest keep theirs in proportion.
+    taken = np.clip(add.sum(axis=1), 0.0, 0.95)
+    scale = np.where(add.sum(axis=1) > 1e-9, taken / np.maximum(add.sum(axis=1), 1e-9), 0.0)
+    add = add * (scale * total)[:, None]
+    return own * (1.0 - taken)[:, None], add
+
+
+def follow_soft_bones(rig, body, garments, near=0.03, far=0.08, log=print):
+    """Garments jiggle with the flesh under them (sneed 2026-11-30: "jiggle can make legs cut through clothes ... make
+    clothes jiggle with it"). MPFB fits a garment with the body's weights as they are before the soft bones exist
+    (fit_garments runs first), so the buttocks, belly, thighs and upper arms swung out through tight trousers and tops
+    that stayed put. Each garment point now takes the soft-bone weights of the skin nearest it (barycentric on its
+    triangle), fading out for cloth hanging away from the body (jiggle_follow_share)."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    if body is None or not garments:
+        return
+    bones = [b for b in SOFT_BONES if b in rig.data.bones and b in body.vertex_groups]
+    if not bones:
+        log("garments: no soft bones on the body to follow")
+        return
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    tris = np.array([lt.vertices[:] for lt in mesh.loop_triangles], dtype=np.int64)
+    pts = np.array([v.co[:] for v in mesh.vertices], dtype=np.float64)
+    soft_index = {body.vertex_groups[b].index: j for j, b in enumerate(bones)}
+    body_soft = np.zeros((len(pts), len(bones)))
+    for v in mesh.vertices:
+        for g in v.groups:
+            j = soft_index.get(g.group)
+            if j is not None:
+                body_soft[v.index, j] = g.weight
+    bvh = BVHTree.FromPolygons([Vector(p) for p in pts], tris.tolist(), all_triangles=True)
+    to_body = body.matrix_world.inverted()
+    deform = {b.name for b in rig.data.bones if b.use_deform}
+    for g in garments:
+        m = to_body @ g.matrix_world
+        n = len(g.data.vertices)
+        soft = np.zeros((n, len(bones)))
+        dist = np.full(n, 1e9)
+        for v in g.data.vertices:
+            loc, _, idx, d = bvh.find_nearest(m @ v.co, far * 2.0)
+            if loc is None:
+                continue
+            a, b, c = (pts[k] for k in tris[idx])
+            p = np.array(loc[:])
+            v0, v1, v2 = b - a, c - a, p - a
+            d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+            den = max(d00 * d11 - d01 * d01, 1e-18)
+            w1 = (d11 * d20 - d01 * d21) / den
+            w2 = (d00 * d21 - d01 * d20) / den
+            bary = np.clip(np.array([1.0 - w1 - w2, w1, w2]), 0.0, 1.0)
+            bary /= max(bary.sum(), 1e-9)
+            soft[v.index] = bary @ body_soft[tris[idx]]
+            dist[v.index] = d
+        share = jiggle_follow_share(dist, near, far)
+        groups = [vg for vg in g.vertex_groups if vg.name in deform and vg.name not in bones]
+        gindex = {vg.index: k for k, vg in enumerate(groups)}
+        own = np.zeros((n, len(groups)))
+        for v in g.data.vertices:
+            for e in v.groups:
+                k = gindex.get(e.group)
+                if k is not None:
+                    own[v.index, k] = e.weight
+        new_own, new_soft = jiggle_weight_mix(own, soft, share)
+        targets = [g.vertex_groups.get(b) or g.vertex_groups.new(name=b) for b in bones]
+        moved = 0
+        for i in np.nonzero(new_soft.sum(axis=1) > 1e-3)[0]:
+            i = int(i)
+            for k, vg in enumerate(groups):
+                if own[i, k] > 0.0:
+                    vg.add([i], float(new_own[i, k]), "REPLACE")
+            for j, vg in enumerate(targets):
+                if new_soft[i, j] > 1e-4:
+                    vg.add([i], float(new_soft[i, j]), "REPLACE")
+            moved += 1
+        log("garment", g.name, "jiggles with the body:", moved, "of", n, "points")
+
+
 def lower_pubic_hair(obj, body, top_share=0.6, above_crotch=0.025, width=1.0, depth=0.0, log=print):
     """MakeHuman's pubic hair sits too high on these bodies (it reaches up the belly and stops well above where the legs
     meet): squeezed down towards its lowest point (its top edge comes down to top_share of its height), narrowed a

@@ -8,7 +8,13 @@
 
 #include "InventoryPanelSubsystem.generated.h"
 
+class AActor;
+class UPointLightComponent;
+class USceneCaptureComponent2D;
 class USimSubsystem;
+class UStaticMeshComponent;
+class UTexture;
+class UTextureRenderTarget2D;
 
 /** What the inventory window drew and did (smoke test later). */
 struct FInventoryPanelStats
@@ -19,19 +25,28 @@ struct FInventoryPanelStats
 	int32 WeaponRows = 0;
 	int32 BagCells = 0;
 	int32 CommandsSent = 0;
+	/** Item pictures made so far (one capture a frame while the window is open). */
+	int32 IconsMade = 0;
+	/** Frames the window held the mouse (cursor shown, the walking view and its keys still). */
+	int32 CursorFrames = 0;
 };
 
 /**
- * A pawn's inventory on screen (docs/design/inventory.md), ImGui, opened and closed with I:
+ * A pawn's inventory on screen (docs/design/inventory.md), ImGui, opened and closed with I (sneed 2026-11-30: a 10 x 10
+ * grid of item pictures and the character's outfit, managed with the mouse):
  *
  * - Whose: the protagonist while the player steers it, else the colonist selected in the overseer view.
- * - Worn: every piece of apparel by body slot (head, torso, legs, feet, hands, accessories), with its condition and weight.
- * - Weapons: the one in the hands and the ones on the body, by slot.
- * - Bag: a big grid of what it carries (Snapshot::inventory); a click drops a stack, Drop all empties the bag.
- * - Nearby: items lying within reach; a click takes one into the bag (InventoryCommand Take).
+ * - Opened over the walking view it takes the mouse: the cursor shows, the camera and the body's keys hold still (as the
+ *   build screen does), and closing gives them back. Esc closes it too.
+ * - Outfit (left): the worn pieces in their body slots round the character's picture, the weapons under it. A click on a
+ *   worn piece puts it in the bag, Shift+click drops it; dragging it to the bag stows it.
+ * - Bag (right): 10 x 10 boxes, a picture of each thing (its own 3D model, taken once) with its count. A click puts on
+ *   apparel or takes a weapon in hand; right click drops the stack, Shift+right click one; dragging it onto the outfit
+ *   wears it.
+ * - Nearby: pictures of what lies within reach; a click takes it into the bag (InventoryCommand Take).
  * - The load bar: kg carried of what it can carry, amber past the free fifth, red over the limit.
  *
- * Console: Inventory.UI 0|1, Inventory.Open.
+ * Console: Inventory.UI 0|1, Inventory.Open, Inventory.Icons 0|1.
  */
 UCLASS()
 class RIM3D_API UInventoryPanelSubsystem : public UTickableWorldSubsystem
@@ -51,6 +66,16 @@ public:
 	bool Take(colony::Entity Item, int32 Count = 0);
 	bool Drop(colony::Entity Item, int32 Count = 0);
 	bool DropAll();
+	/** InventoryCommand Wear / Stow / TakeOff for the shown pawn. */
+	bool Wear(colony::Entity Item);
+	bool Stow(colony::Entity Item);
+	bool TakeOff(colony::Entity Item);
+	/** Whether the window has the mouse now (opened over the walking view). */
+	bool HasCursor() const { return bCursorTaken; }
+	/** True while the window is open, or on the frame Esc closed it (so that Esc does not open the menu too). */
+	bool TakesEscape() const;
+	/** The picture of an item def (its model), or null until it has been taken (asked for by this call). */
+	UTexture* GetItemIcon(colony::DefId Def);
 
 	const FInventoryPanelStats& GetStats() const { return Stats; }
 
@@ -61,7 +86,26 @@ private:
 	USimSubsystem* GetBridge() const;
 	void Submit(colony::Command Command);
 	void DrawWindow(USimSubsystem& Bridge, colony::Entity Pawn);
+	/** Takes the mouse while open over the walking view, gives it back once closed. */
+	void UpdateCursor(bool bWant);
+	/** Takes the next wanted item picture. */
+	void UpdateIcons();
 
 	bool bOpen = false;
+	bool bCursorTaken = false;
+	uint64 EscFrame = 0;
 	FInventoryPanelStats Stats;
+
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UTextureRenderTarget2D>> ItemIcons;
+	TArray<int32> WantedIcons;
+	TSet<int32> IconsReady;
+	TSet<int32> NoIcon;
+	TMap<int32, int32> IconTries;
+	UPROPERTY()
+	TObjectPtr<AActor> IconStage;
+	UPROPERTY()
+	TObjectPtr<USceneCaptureComponent2D> IconCapture;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> IconMesh;
 };

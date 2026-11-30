@@ -511,6 +511,21 @@ UStaticMesh* UBuildingSubsystem::GetWholeMesh(colony::DefId Def, colony::DefId S
 	return LookId >= 0 ? Looks[LookId].All : nullptr;
 }
 
+UStaticMesh* UBuildingSubsystem::GetItemMesh(colony::DefId Def)
+{
+	const FDefLook* DefLook = bBuilt ? LookOfDef(Def) : nullptr;
+	if (!DefLook || !DefLook->bItem)
+	{
+		return nullptr;
+	}
+	const int32 LookId = GetLook(Def, colony::DefId());
+	if (LookId < 0)
+	{
+		return nullptr;
+	}
+	return Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
+}
+
 bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const
 {
 	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;
