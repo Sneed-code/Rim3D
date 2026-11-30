@@ -154,6 +154,9 @@ public:
 	float GetStockSlideCm() const { return StockSlideCm; }
 	/** The most a long gun at the low ready was slid back so its grip is a bent arm's reach from the shoulder (cm). */
 	float GetReadySlideCm() const { return ReadySlideCm; }
+	/** Support-hand grips moved onto the gun's model (SeatOffOnShape): the farthest move, cm, and frames moved. */
+	float GetOffSeatCm() const { return OffSeatCm; }
+	int32 GetOffSeatFrames() const { return OffSeatFrames; }
 	/** The worst gap seen between a held weapon's grip and its hand (cm) since the last call, and resets it. */
 	float TakeWorstGripGap() { const float W = WorstGripGap; WorstGripGap = 0.0f; return W; }
 	/** The last finisher frame: the weapon's point and the body point it is driven at (world cm). */
@@ -247,6 +250,8 @@ private:
 	int32 FinisherFrames = 0;
 	float StockSlideCm = 0.0f;
 	float ReadySlideCm = 0.0f;
+	float OffSeatCm = 0.0f;
+	int32 OffSeatFrames = 0;
 	float WorstGripGap = 0.0f;
 	FVector FinisherTip = FVector::ZeroVector;
 	FVector FinisherGoal = FVector::ZeroVector;

@@ -143,6 +143,12 @@ namespace HoldDraw
 	 */
 	const FMakeHumanShape& WeaponShape(const UStaticMeshComponent* Body);
 
+	/** Seats a support hand's grip point (the weapon's frame, before its size) on the weapon's Shape: a point more than
+	 *  2 cm off the model (sneed 2026-11-30: the grenade launcher's left fist hung under its drum) moves up or down to
+	 *  just inside the lowest surface at that point along the barrel, where a hand under a fore-end holds. True when
+	 *  it moved. */
+	bool SeatOffOnShape(const FMakeHumanShape& Shape, FVector& Off);
+
 	/** WeaponShape's cutting, from points in the weapon's frame (exposed for the smoke tests' notes). */
 	void ShapeFromPoints(const TArray<FVector3f>& Points, FMakeHumanShape& Out);
 

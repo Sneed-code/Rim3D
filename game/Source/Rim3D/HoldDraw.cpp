@@ -608,6 +608,48 @@ void HoldDraw::ShapeFromPoints(const TArray<FVector3f>& Points, FMakeHumanShape&
 	}
 }
 
+bool HoldDraw::SeatOffOnShape(const FMakeHumanShape& Shape, FVector& Off)
+{
+	if (Shape.Tubes.Num() == 0)
+	{
+		return false;
+	}
+	double Nearest = TNumericLimits<double>::Max();
+	for (const FMakeHumanCapsule& T : Shape.Tubes)
+	{
+		Nearest = FMath::Min(Nearest, FMath::PointDistToSegment(Off, T.A, T.B) - T.Radius);
+	}
+	if (Nearest <= 2.0)
+	{
+		return false;
+	}
+	// The lowest surface under (or over) the point: tubes spanning its place along the barrel, close to its side;
+	// a little wider along the barrel if none does.
+	for (const double Along : {0.0, 4.0})
+	{
+		double Lowest = TNumericLimits<double>::Max();
+		for (const FMakeHumanCapsule& T : Shape.Tubes)
+		{
+			if (Off.X >= FMath::Min(T.A.X, T.B.X) - T.Radius - Along && Off.X <= FMath::Max(T.A.X, T.B.X) + T.Radius + Along &&
+				FMath::Abs(T.A.Y - Off.Y) <= 6.0)
+			{
+				Lowest = FMath::Min(Lowest, FMath::Min(T.A.Z, T.B.Z) - T.Radius);
+			}
+		}
+		if (Lowest < TNumericLimits<double>::Max())
+		{
+			const double Seat = Lowest + 3.0;
+			if (FMath::Abs(Seat - Off.Z) > 30.0)
+			{
+				return false;
+			}
+			Off.Z = Seat;
+			return true;
+		}
+	}
+	return false;
+}
+
 FString HoldDraw::DescribeShape(const FMakeHumanShape& Shape)
 {
 	FBox Box(ForceInit);

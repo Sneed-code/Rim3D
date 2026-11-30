@@ -944,6 +944,16 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			}
 			// A gun's shape goes to the arm solver, so both elbows swing round it, never through it (sneed 2026-11-30).
 			const FMakeHumanShape* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
+			// Its support hand on the model, not in the air beside it (a hand-set point that misses a fat drum or tube).
+			if (GunShape && Points.bOff && Hold.hasOff)
+			{
+				const float OffZ = Points.Off.Z;
+				if (HoldDraw::SeatOffOnShape(*GunShape, Points.Off))
+				{
+					OffSeatCm = FMath::Max(OffSeatCm, FMath::Abs(Points.Off.Z - OffZ));
+					++OffSeatFrames;
+				}
+			}
 			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced, GunShape);
 			bAnyPinned = bAnyPinned || bPinned;
 			Pawn.PinMain = Points.Main * Size;
