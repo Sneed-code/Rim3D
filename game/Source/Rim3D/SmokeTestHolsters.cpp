@@ -60,6 +60,8 @@ namespace
 
 	// Nothing of a holstered weapon within this of the head bone or the neck (cm, at the 1.80 m man).
 	constexpr float HolstersSmokeHeadClear = 12.0f;
+	// No holstered weapon reaches further than this below the pelvis bone (cm, at the 1.80 m man): about the knee.
+	constexpr float HolstersSmokeLowestCm = 52.0f;
 	constexpr float HolstersSmokeNeckClear = 7.0f;
 
 	struct FHolstersSmokeState
@@ -215,6 +217,13 @@ void USmokeTestSubsystem::BuildHolstersPhases()
 				if (Head < HolstersSmokeHeadClear * Scale || Neck < HolstersSmokeNeckClear * Scale)
 				{
 					State->Error(FString::Printf(TEXT("colonist %d %s: %.1f cm from the head bone, %.1f from the neck"), Index, *Name, Head, Neck));
+				}
+				// Clear of the ground: nothing hangs further below the pelvis than about the knee (a plasma sword on the hip
+				// hung past the knee into the ground).
+				const double Lowest = Mesh->GetBoneLocation(TEXT("pelvis")).Z - Component->Bounds.GetBox().Min.Z;
+				if (W->GetReady(Thing) < 0.001f && Lowest > HolstersSmokeLowestCm * Scale)
+				{
+					State->Error(FString::Printf(TEXT("colonist %d %s: hangs %.0f cm below the pelvis"), Index, *Name, Lowest));
 				}
 			}
 			// Long weapons on the back, one-handers on the hips, as the kit says.

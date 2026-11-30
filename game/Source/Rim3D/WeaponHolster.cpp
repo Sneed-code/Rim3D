@@ -36,6 +36,10 @@ namespace
 	constexpr float HolsterPistolLeanDeg = 8.0f;
 	constexpr float HolsterBladeTopCm = 14.0f;
 	constexpr float HolsterBladeLeanDeg = 24.0f;
+	// A long blade on a hip leans further, hilt forward and tip back like a sword in a scabbard, so its tip stays no lower
+	// than this under the pelvis (cm: about the knee) instead of hanging into the ground (a plasma sword).
+	constexpr float HolsterHipLowestCm = 40.0f;
+	constexpr float HolsterHipMaxLeanDeg = 65.0f;
 	// Behind the side line of the hip so the hanging hand and a walking arm pass in front of it (cm).
 	constexpr float HolsterHipBackCm = 3.0f;
 	// A one-handed weapon goes on a hip (sneed: "right hip for hand gun or 1 hand weapon"), however long its blade (a
@@ -295,7 +299,12 @@ namespace WeaponHolster
 		{
 			const double Side = Where == EPlace::HipRight ? 1.0 : -1.0;
 			Outward = Body.HipRight * Side;
-			const double Lean = FMath::DegreesToRadians(bGun ? HolsterPistolLeanDeg : HolsterBladeLeanDeg);
+			double Lean = FMath::DegreesToRadians(bGun ? HolsterPistolLeanDeg : HolsterBladeLeanDeg);
+			const double MostDrop = (HolsterHipLowestCm + (bGun ? HolsterPistolTopCm : HolsterBladeTopCm)) * Body.Scale;
+			if (Length > MostDrop && FMath::Cos(Lean) * Length > MostDrop)
+			{
+				Lean = FMath::Min(FMath::Acos(MostDrop / Length), FMath::DegreesToRadians(static_cast<double>(HolsterHipMaxLeanDeg)));
+			}
 			WorldUp = (Body.HipUp * FMath::Cos(Lean) + Body.HipForward * FMath::Sin(Lean)).GetSafeNormal();
 			// A gun's muzzle (+X) down, its grip up and to the back; a blade's hilt up.
 			LocalUp = bGun ? (Long == 0 ? -FVector::ForwardVector : -LongAxis) : TowardGrip;

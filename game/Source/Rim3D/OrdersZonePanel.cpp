@@ -454,9 +454,10 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 				Current.valid() ? *ZpCapital(Sim.defs().get(Current).label()) : TEXT("Nothing"), Sown, Cells.Num(), Ready));
 			ColonyHud::Heading(TEXT("Crop"));
 			// Every crop as a picture of what it gives; the ones research hasn't opened are dimmed.
-			const float Size = 78.0f * Scale;
-			const float Avail = ImGui::GetContentRegionAvail().x;
-			const int32 PerRow = FMath::Max(4, static_cast<int32>((FMath::Max(Avail, 400.0f * Scale) + ImGui::GetStyle().ItemSpacing.x) / (Size + ImGui::GetStyle().ItemSpacing.x)));
+			// In about four wide rows, so the panel stays low over the map instead of running up the screen.
+			const float Size = 66.0f * Scale;
+			const int32 CropCount = static_cast<int32>(Sim.farming().crops().size());
+			const int32 PerRow = FMath::Clamp((CropCount + 3) / 4, 5, 9);
 			int32 Index = 0;
 			UTexture* Fallback = HudIcons::Get(TEXT("zone_grow"), Size);
 			for (const colony::DefId Crop : Sim.farming().crops())
