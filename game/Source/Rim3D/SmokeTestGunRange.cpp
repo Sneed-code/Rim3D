@@ -838,9 +838,17 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 									const FVector InGunAt = GunT.InverseTransformPosition(Mesh->GetSocketLocation(ArmBone));
 									return FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), InGunAt.X, InGunAt.Y, InGunAt.Z);
 								};
-								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s"),
+								FString GoalInGun = TEXT("(none)");
+								FTransform GoalNow;
+								float ReachNow = 0.0f;
+								if (Anim->GetSolvedGoal(bRight, GoalNow, ReachNow))
+								{
+									const FVector G0 = GunT.InverseTransformPosition(GoalNow.GetLocation());
+									GoalInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), G0.X, G0.Y, G0.Z);
+								}
+								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s, the solver's goal for it %s"),
 									*ClipKey, DrawnClip, SolvedClip, NaturalClip, SwingNow, *InGun(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l")),
-									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l"))));
+									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l")), *GoalInGun));
 								if (!State->ShapeNoted.Contains(Label()))
 								{
 									State->ShapeNoted.Add(Label());
@@ -876,10 +884,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				CheckArms(HoldDraw::VisibleMesh(*Me), Me->GetActorUpVector(), Me->GetActorForwardVector(), Me->GetActorRightVector(), TEXT("third person"));
 			}
 		}
-		const auto Picture = [=, this](const TCHAR* What)
+		const auto Picture = [=, this](const TCHAR* What, bool bUi = true)
 		{
 			const FString Path = FPaths::ProjectSavedDir() / TEXT("GunRange") / FString::Printf(TEXT("%02d_%s.png"), State->Pictures++, What);
-			FScreenshotRequest::RequestScreenshot(Path, true, false);  // with the UI: the scope view is drawn by it
+			FScreenshotRequest::RequestScreenshot(Path, bUi, false);  // with the UI: the scope view is drawn by it
 			Notes.Add(FString::Printf(TEXT("gunrange: picture %s (gun %d, barrel off %.1f deg, sight off %.1f cm, shots %d, reloads %d)"),
 				*FPaths::GetCleanFilename(Path), G->GetCurrentGun(), G->GetBarrelOffDegrees(), G->GetSightOffCm(), G->GetShotsSeen(), G->GetReloadsSeen()));
 			Notes.Add(FString::Printf(TEXT("gunrange:   bones %s"), *G->GetBoneLine()));
@@ -1293,11 +1301,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				if (At(4.0f))
 				{
-					Picture(*FString::Printf(TEXT("hold_%s_3p_side"), *Name));
+					Picture(*FString::Printf(TEXT("hold_%s_3p_side"), *Name), false);
 				}
 				if (At(4.6f))
 				{
-					Picture(*FString::Printf(TEXT("hold_%s_3p_front"), *Name));
+					Picture(*FString::Printf(TEXT("hold_%s_3p_front"), *Name), false);
 				}
 				if (const ASimPawnActor* Me = PlayerActor(); Me && T >= 4.8f)
 				{
@@ -1316,11 +1324,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				if (At(5.8f))
 				{
-					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_side"), *Name));
+					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_side"), *Name), false);
 				}
 				if (At(6.5f))
 				{
-					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_front"), *Name));
+					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_front"), *Name), false);
 				}
 				if (T > 6.7f)
 				{
@@ -1564,6 +1572,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		if (const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>())
 		{
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun slid forward at most %.0f cm to keep its stock out of the head and in the shoulder"), Draw->GetStockSlideCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: a long gun at the low ready slid back at most %.0f cm to bring its grip within a bent arm's reach"), Draw->GetReadySlideCm()));
 		}
 	};
 	Phases.Add(MoveTemp(Play));

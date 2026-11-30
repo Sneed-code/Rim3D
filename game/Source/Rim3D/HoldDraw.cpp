@@ -675,7 +675,7 @@ float HoldDraw::DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, co
 	O.groupCount = Groups.Num();
 	O.upperRadius = Upper * 0.16;
 	O.lowerRadius = Lower * 0.14;
-	O.handFree = Lower * (bRight ? 0.3 : 0.25);
+	O.handFree = Lower * 0.3;
 	O.shoulderFree = Upper * 0.2;
 	O.skin = 1.0;
 	return static_cast<float>(colony::arm::armClip(colony::arm::V3{S.X, S.Y, S.Z}, colony::arm::V3{E.X, E.Y, E.Z}, colony::arm::V3{W.X, W.Y, W.Z}, O));

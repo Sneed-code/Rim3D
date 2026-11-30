@@ -600,7 +600,7 @@ namespace
 	constexpr double MhArmUpperThick = 0.16;
 	constexpr double MhArmLowerThick = 0.14;
 	constexpr double MhArmMainHandFree = 0.3;
-	constexpr double MhArmOffHandFree = 0.25;
+	constexpr double MhArmOffHandFree = 0.3;
 	constexpr double MhArmShoulderFree = 0.2;
 	constexpr double MhArmSkin = 1.0;
 

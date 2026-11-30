@@ -140,7 +140,7 @@
     "holster": "Back",
     "offTurn": [0, 0, 80],
     "places": {
-      "ready": {"anchor": "Shoulder", "point": "Stock", "at": [3, -6, -3], "turn": [-28, -18, 0]},
+      "ready": {"anchor": "Shoulder", "point": "Stock", "at": [3, -6, -3], "turn": [-30, -12, 0]},
       "aim": {"anchor": "Shoulder", "point": "Stock", "at": [3, -5, 4], "turn": [0, 0, 0]},
       "fpReady": {"anchor": "View", "point": "Sight", "at": [22, 10, -6], "turn": [0, 0, 0]},
       "fpAim": {"anchor": "View", "point": "Sight", "at": [10, 0, 0], "turn": [0, 0, 0]}

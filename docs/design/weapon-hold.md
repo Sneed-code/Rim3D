@@ -234,16 +234,19 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
 - **Both elbows swing round it** (`colony::arm::armClip`, `chooseSwivel`'s obstacles, tested in `ArmPoseTests`): the
   upper arm (about 10 cm through) and forearm (about 8) are tubes too; how deep they sink into the gun costs 12 per cm in
   the elbow's swing choice, against 4 per degree of wrist past its limits and 0.1 per degree of swing, so an elbow swings
-  well round (up to 100 degrees) before an arm goes through a gun. The forearm's last 30% (main hand) or 25% (support
-  hand) is left out, as that part rests on the grip it holds, and so is the top fifth of the upper arm (the shoulder's
+  well round (up to 100 degrees) before an arm goes through a gun. The forearm's last 30% is left out, as that part rests on the grip it holds, and so is the top fifth of the upper arm (the shoulder's
   ball, where a butt in the shoulder pocket sits); a cm of touching is an arm resting on the gun. Guns only (melee is
   unchanged). Cvar `Weapons.ArmClear` (0 = off, to compare).
 - **A real low ready** (`Hold_Rifle` `places.ready`): the old ready put the grip 6 cm ahead of the chest, so the stock
   ran back into the arm hanging at the side. Every long gun now rests with its **butt in the right shoulder pocket**
-  (`anchor: Shoulder, point: Stock`, 6 cm in from the joint, 3 forward, 3 down), muzzle 28 degrees down and 18 across,
-  as soldiers carry at the low ready; it does not follow the view's pitch (only the aimed place does).
+  (`anchor: Shoulder, point: Stock`, 6 cm in from the joint, 3 forward, 3 down), muzzle 30 degrees down and 12 across,
+  as soldiers carry at the low ready; it does not follow the view's pitch (only the aimed place does). The grip is
+  then never at arm's length: a gun whose butt sits high above its grip (the launchers, the charge lance) hung its grip so
+  far down that the arm lay straight along the tube (PC run 2), so a gun at the ready slides back along its barrel until
+  the grip is 72% of the arm's length from the shoulder joint (a bent elbow), at most 30 cm, the rear resting up past
+  the shoulder as a tube is carried; eased out as it is aimed.
 - **Proof**: the gun range smoke measures the drawn arms against the drawn gun's shape on every third-person frame a
   hand holds a rack gun (`HoldDraw::DrawnArmClip`): `ARM IN GUN` notes (gun, ready or aimed, arm, how deep, what the
   natural elbow would have done), `arm_in_gun` / `arm_gun_frames`, the worst per gun, and a fail over 2% of frames past
   2.5 cm. Step 16 adds close pictures at the ready from the right side and the front left (`hold_<Gun>_3p_ready_side`,
-  `_ready_front`).
+  `_ready_front`); the close-ups are taken without the HUD.

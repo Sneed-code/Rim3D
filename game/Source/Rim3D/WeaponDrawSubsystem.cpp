@@ -65,6 +65,9 @@ namespace
 	// How fast a weapon comes out of its holster or goes back (per real second: about 0.4 s), and how far a body on the
 	// back bends its carrier forward (degrees).
 	constexpr float WeaponReadyRate = 2.5f;
+	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (a bent
+	// elbow, about 90 degrees), never at arm's length along the gun.
+	constexpr double WeaponReadyReach = 0.72;
 	constexpr float WeaponCarryBend = 26.0f;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
@@ -1270,6 +1273,37 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	if (Block && Pawn.BlockBlend > 0.0f)
 	{
 		Weapon = Blend(Weapon, Placed(*Block), Pawn.BlockBlend);
+	}
+	if (bGun && Hold.hands == 2 && Pawn.AimBlend < 1.0f && Pawn.BlockBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE &&
+		Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE)
+	{
+		// At the low ready the grip hand is never at arm's length (sneed 2026-11-30, PC run 2): a launcher's butt sits high
+		// above its grip, so with the butt in the shoulder pocket the grip hung so far down and forward that the arm lay
+		// straight along the tube, through it. Slid back along its own barrel (the rear then rests up past the shoulder,
+		// as a tube is carried) until the grip is a bent arm's reach from the shoulder joint, at most 30 cm, eased out
+		// as the gun is raised to aim.
+		const FVector ReadyShoulder = Mesh->GetSocketLocation(TEXT("upperarm_r"));
+		const FVector ReadyElbow = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
+		const double ArmLength = FVector::Dist(ReadyShoulder, ReadyElbow) + FVector::Dist(ReadyElbow, Mesh->GetSocketLocation(TEXT("hand_r")));
+		const double Comfy = ArmLength * WeaponReadyReach;
+		const FVector ReadyBarrel = Weapon.GetRotation().GetAxisX();
+		const FVector ReadyGrip = Weapon.TransformPosition(Points.Main * Size) - ReadyShoulder;
+		// |ReadyGrip - s * ReadyBarrel| = Comfy: s^2 - 2 s (ReadyGrip . ReadyBarrel) + |ReadyGrip|^2 - Comfy^2 = 0, the smaller root that is >= 0.
+		const double ReadyB = FVector::DotProduct(ReadyGrip, ReadyBarrel);
+		const double ReadyC = ReadyGrip.SizeSquared() - Comfy * Comfy;
+		double ReadyBack = 0.0;
+		if (ReadyC > 0.0)
+		{
+			const double ReadyDisc = ReadyB * ReadyB - ReadyC;
+			ReadyBack = ReadyDisc >= 0.0 ? ReadyB - FMath::Sqrt(ReadyDisc) : ReadyB;  // no root: as near as sliding gets
+			ReadyBack = FMath::Clamp(ReadyBack, 0.0, 30.0);
+		}
+		ReadyBack *= 1.0 - MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f));
+		if (ReadyBack > 0.0)
+		{
+			Weapon.AddToTranslation(-ReadyBarrel * ReadyBack);
+			ReadySlideCm = FMath::Max(ReadySlideCm, static_cast<float>(ReadyBack));
+		}
 	}
 	if (bGun && Hold.hands == 2)
 	{
