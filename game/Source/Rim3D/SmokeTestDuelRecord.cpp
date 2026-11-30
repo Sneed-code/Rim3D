@@ -24,6 +24,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
