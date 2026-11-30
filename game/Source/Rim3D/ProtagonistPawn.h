@@ -169,6 +169,8 @@ private:
 	colony::Entity Thing = colony::kNoEntity;
 	bool bSprinting = false;
 	bool bWalking = false;
+	/** The sim has the body crouched (C): it moves at a walking pace. */
+	bool bCrouched = false;
 	/** The sprint key was held with a swing (a heavy attack): its release doesn't switch sprint. */
 	bool bSprintKeyChorded = false;
 	float TargetSpeed = 0.0f;

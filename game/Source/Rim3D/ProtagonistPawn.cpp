@@ -60,6 +60,8 @@ namespace
 	constexpr float ProtagonistZoomPerNotch = 0.85f;
 	// How quickly the body gets up to speed and stops, per second (higher is snappier).
 	constexpr float ProtagonistAcceleration = 12.0f;
+	/** Stamina share counted as empty for the sprint toggle (a step's sprint drain is about 0.003). */
+	constexpr float ProtagonistSprintEmptyShare = 0.01f;
 	// The local position and the sim's may differ by this much (metres) before the sim wins.
 	constexpr float ProtagonistReconcileDistance = 1.0f;
 	// The camera never goes lower than this above the ground (cm).
@@ -333,13 +335,17 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		{
 			SetWalkToggle(!IsWalkToggleOn());
 		}
-		// Out of stamina the sprint key turns off (the sim has already turned the sprint into a run).
+		// Out of stamina the sprint key turns off (the sim has already turned the sprint into a run) and stays off until
+		// pressed again (sneed 2026-11-30: "make sure the toggle-to run turns off when stamina reaches 0 so it doesn't perma
+		// drain it"). Within one step's drain of empty counts as empty, and so does the sim already running us out of breath
+		// while the key still says sprint: either way the key no longer asks the sim to sprint on a sliver of stamina.
 		if (IsSprintToggleOn())
 		{
 			if (const USimSubsystem* StaminaBridge = GetBridge(); StaminaBridge && StaminaBridge->GetSim() && Thing != colony::kNoEntity)
 			{
 				const colony::ThingView* StaminaMe = StaminaBridge->GetCurrentSnapshot().find(Thing);
-				if (StaminaMe && StaminaBridge->GetCurrentSnapshot().souls && StaminaMe->stamina <= 0.0f)
+				if (StaminaMe && StaminaBridge->GetCurrentSnapshot().souls &&
+					(StaminaMe->stamina <= ProtagonistSprintEmptyShare || (StaminaMe->breathing && StaminaMe->gait != colony::Gait::Sprint)))
 				{
 					SetSprintToggle(false);
 				}
@@ -372,6 +378,18 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			bSprintKeyChorded = false;
 		}
 		bSprinting = (bLockedMelee ? IsDown(PC, ERim3DAction::Sprint) && !Rim3DKeys::AreGameKeysBlocked() : IsSprintToggleOn()) && !bWalk && !bAimHeld;
+		// Crouched (C): a sprint stands you up first; otherwise the crouch keeps a walking pace (UpdateMove).
+		bCrouched = false;
+		if (USimSubsystem* CrouchBridge = GetBridge(); CrouchBridge && CrouchBridge->GetSim() && Thing != colony::kNoEntity)
+		{
+			const colony::ThingView* CrouchMe = CrouchBridge->GetCurrentSnapshot().find(Thing);
+			bCrouched = CrouchMe && CrouchMe->stance == colony::Stance::Crouching;
+			if (bCrouched && bSprinting)
+			{
+				CrouchBridge->Submit(colony::SetStanceCommand{Thing, colony::Stance::Standing});
+				bCrouched = false;
+			}
+		}
 		if (!bUnstucking && WasPressed(PC, ERim3DAction::Jump))
 		{
 			Jump();
@@ -577,7 +595,7 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// Walk, run or sprint (sneed 2026-11-29, docs/design/gait.md): the sim's GaitRules share of the colonist's pace
 		// (40%, 140%, 210%).
 		const colony::GaitRules& Gaits = Bridge->GetSim()->gaitRules();
-		float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk ? colony::Gait::Walk : colony::Gait::Run));
+		float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk || bCrouched ? colony::Gait::Walk : colony::Gait::Run));
 		// Through one of its own sword attacks the feet only shuffle (PC recording 2026-11-29: a heavy started from a sprint
 		// slid on at 5.5 m/s right past the enemy, the swing playing over a glide). A running attack's own clip carries it.
 		if (Self && Self->meleeKind != 255 && Self->meleePhase != colony::MeleePhase::Ready)

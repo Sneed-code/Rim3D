@@ -50,7 +50,8 @@ struct FSimPawnAnimInputs
 	FVector Velocity = FVector::ZeroVector;
 	/** How fast the pawn walks on flat open ground, cm per second at 1x. */
 	float CruiseSpeed = 400.0f;
-	/** Walk (0), run (1) or sprint (2) (docs/design/gait.md): motion matching picks only that gait's clips. */
+	/** Walk (0), run (1), sprint (2) or crouch (3) (docs/design/gait.md): motion matching picks only that gait's clips.
+	 *  Crouch is the sim's crouching stance (C) at a walking pace: the sample's crouched walks and the crouched idle. */
 	uint8 Gait = 1;
 	/** The sim's route still ahead, nearest point first. */
 	TArray<FVector, TInlineAllocator<8>> Route;
@@ -147,6 +148,9 @@ public:
 	void SetAssets(const TArray<TObjectPtr<const UPoseSearchDatabase>>& InDatabases, const TArray<TObjectPtr<UAnimSequence>>& InIdles,
 		const TArray<int32>& InIdleFeet, UAnimSequence* InWalk, float InWalkSpeed, UAnimSequence* InRun, float InRunSpeed);
 
+	/** The idle a crouching pawn stands in (USimPawnSubsystem's crouch loop); null keeps the standing idles. */
+	void SetCrouchIdle(UAnimSequence* InCrouchIdle) { CrouchIdle = InCrouchIdle; }
+
 	/** Set every frame by the pawn actor before the mesh ticks. */
 	FSimPawnAnimInputs Inputs;
 
@@ -193,6 +197,9 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimSequence>> IdleLoops;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> CrouchIdle;
 	TArray<int32> IdleFeet;
 
 	UPROPERTY(Transient)

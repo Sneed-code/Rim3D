@@ -4,7 +4,7 @@ import os
 import re
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 
 def prepare_for_unreal(rig, meshes):
@@ -845,6 +845,45 @@ def fuller_labia(rig, body, amount=0.004, log=print):
         v.co = v.co + v.normal * (amount * w / max(scale, 1e-6))
     body.data.update()
     log("labia", amount, "m on", len(weights), "vertices")
+
+
+def innie_labia(rig, body, amount=1.0, log=print):
+    """The creator's "innie" vulva on a female anatomy body (sneed 2026-11-30): the inner lips tucked away out of sight
+    between closed outer lips. On the middle line (within 6 mm) the skin sinks in by up to 3.5 mm; the outer lips beside
+    it (6 to 20 mm out) swell forward by up to 1.5 mm and close in towards the middle by up to 2 mm, so the cleft is a
+    single smooth line. `amount` scales it (1 full). Fades out at the vulva's top and bottom like the genital size."""
+    to_rig = rig.matrix_world.inverted() @ body.matrix_world
+    from_rig = to_rig.inverted()
+    rot = to_rig.to_3x3()
+    pts = [to_rig @ v.co for v in body.data.vertices]
+    normals = [(rot @ v.normal).normalized() for v in body.data.vertices]
+    weights = _vulva_weights(rig, pts, normals)
+    cx, _ = _crotch(rig, pts)
+    inner_w, outer_w = 0.006, 0.020
+    sink, swell, close = 0.0035, 0.0015, 0.002
+    moved = 0
+    for i, w in weights.items():
+        p, n = pts[i], normals[i]
+        dx = p.x - cx
+        ax = abs(dx)
+        # Vertical fade only (the size slider's weight also falls off sideways, which would undo the outer lips).
+        side = max(1e-6, (1.0 - min(ax, 0.0299) / 0.03) ** 0.7)
+        fade = min(1.0, w / side)
+        if ax < inner_w:
+            t = 1.0 - ax / inner_w
+            shift = n * (-sink * t * t * (3.0 - 2.0 * t))
+        elif ax < outer_w:
+            t = (ax - inner_w) / (outer_w - inner_w)
+            bump = 4.0 * t * (1.0 - t)              # 0 at both edges, 1 halfway
+            toward = -1.0 if dx > 0 else 1.0
+            shift = n * (swell * bump) + Vector((toward * close * bump * (1.0 - t), 0.0, 0.0))
+        else:
+            continue
+        new = p + shift * (amount * fade)
+        body.data.vertices[i].co = from_rig @ new
+        moved += 1
+    body.data.update()
+    log("innie labia", amount, "on", moved, "vertices")
 
 
 def make_pigment_mask(rig, body, out_path, female=True, size=1024, log=print):

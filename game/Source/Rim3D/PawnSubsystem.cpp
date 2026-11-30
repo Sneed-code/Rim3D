@@ -94,6 +94,9 @@ namespace
 		TEXT("PSD_Dense_Stand_Run_Stops"),
 		TEXT("PSD_Dense_Stand_Sprint_Loops"),
 		TEXT("PSD_Dense_Stand_Sprint_Stops"),
+		// Crouched (C, sneed 2026-11-30): its walk loops and stops; standing still crouched plays the crouch idle loop.
+		TEXT("PSD_Dense_Crouch_Walk_Loops"),
+		TEXT("PSD_Dense_Crouch_Walk_Stops"),
 	};
 	const TCHAR* const PawnDatabaseFolder = TEXT("/Game/Characters/UEFN_Mannequin/Animations/MotionMatchingData/Databases/Dense/");
 

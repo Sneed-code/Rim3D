@@ -551,6 +551,7 @@ namespace
 		float Tusks = 0.0f;
 		float Tail = 0.0f;
 		float Genital = 0.0f;     // -1 smaller .. 1 larger (the man's genitals, the woman's labia)
+		float Innie = 0.0f;       // a woman's vulva: 0 outie, 1 innie (inner lips tucked away, sneed 2026-11-30)
 		float Pigment = 0.5f;     // 0 .. 1: how much darker the areolae and genitals are than the skin
 		float ChinShadow = 0.0f;  // 0 .. 1: the scanned skin's dark crease under the lower lip, faded in (sneed 2026-11-30: off unless picked)
 		int32 Pubic = 0;          // 0 none (the default, sneed 2026-11-26), else grown pubic hair with the four controls below
@@ -867,7 +868,7 @@ namespace
 	void CreatorSetKind(FCreatorPerson& P, ECreatorKind Kind)
 	{
 		P.Kind = Kind;
-		P.Sex = P.Older = P.Breasts = P.Genital = 0.0f;
+		P.Sex = P.Older = P.Breasts = P.Genital = P.Innie = 0.0f;
 		P.Pigment = 0.5f;
 		P.ImpEars = P.ImpFace = P.OrcFace = P.OrcBody = P.Horns = P.Tusks = P.Tail = P.ElfEars = 0.0f;
 		P.bOwnIris = false;
@@ -1077,6 +1078,7 @@ namespace
 		}
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
+		Set(TEXT("GenitalInnie"), P.bFemale ? P.Innie : 0.0f);
 		Mesh->SetCustomPrimitiveDataFloat(3, P.Pigment);
 		Mesh->SetCustomPrimitiveDataFloat(6, P.ChinShadow);  // M_MH_SkinDetail's SkinMouthChin
 		// The face: the expression, the fine tuning, a blink now and then, talking.
@@ -2356,6 +2358,14 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						ImGui::SliderFloat("East Asian features", &P.EthAsian, 0.0f, 1.0f, "%.2f");
 					}
 					ImGui::SliderFloat(P.bFemale ? "Labia" : "Genitals", &P.Genital, -1.0f, 1.0f, "%.2f");
+					if (P.bFemale)
+					{
+						bool bInnie = P.Innie > 0.5f;
+						if (ImGui::Checkbox("Innie (inner lips tucked away)", &bInnie))
+						{
+							P.Innie = bInnie ? 1.0f : 0.0f;
+						}
+					}
 					ImGui::Checkbox("Jiggle (off: soft parts stay as animated)", &P.bJiggle);
 					if (P.bFemale)
 					{
@@ -2846,6 +2856,7 @@ namespace
 		// The rest of the old creator's choices (sneed 2026-11-25: "genital size, tattoos, jewellery ... that we had in the
 		// old character creator"): only what the player picks, never generated.
 		P.Genital = FMath::Clamp(Look.Get(TEXT("genital"), P.Genital), -1.0f, 1.0f);
+		P.Innie = FMath::Clamp(Look.Get(TEXT("innie"), P.Innie), 0.0f, 1.0f);
 		P.Pigment = FMath::Clamp(Look.Get(TEXT("pigment"), P.Pigment), 0.0f, 1.0f);
 		P.ChinShadow = FMath::Clamp(Look.Get(TEXT("chinShadow"), P.ChinShadow), 0.0f, 1.0f);
 		for (int32 j = 0; j < CreatorJewelCount; ++j)
@@ -3013,6 +3024,7 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("skinB"), P.Skin[2]);
 	Keep(TEXT("pubic"), 0.0f);
 	Keep(TEXT("genital"), P.Genital);
+	Keep(TEXT("innie"), P.Innie);
 	Keep(TEXT("pigment"), P.Pigment);
 	Keep(TEXT("chinShadow"), P.ChinShadow);
 	return Out;

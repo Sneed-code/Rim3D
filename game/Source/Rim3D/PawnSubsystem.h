@@ -215,6 +215,8 @@ public:
 	 *  the feet stand in the same place, so a pawn may blend from one to the other without a foot sliding). */
 	UAnimSequence* GetIdleLoop() const { return IdleLoop; }
 	const TArray<TObjectPtr<UAnimSequence>>& GetIdleLoops() const { return IdleLoops; }
+	/** The crouched idle loop (a crouching pawn standing still); null if the sample's clip is missing. */
+	UAnimSequence* GetCrouchIdle() const { return CrouchPose; }
 	const TArray<int32>& GetIdleFeet() const { return IdleFeet; }
 	UAnimSequence* GetWalkLoop() const { return WalkLoop; }
 	UAnimSequence* GetRunLoop() const { return RunLoop; }

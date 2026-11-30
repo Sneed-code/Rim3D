@@ -168,7 +168,8 @@ namespace
 		return T * T * (3.0f - 2.0f * T);
 	}
 
-	/** The gait a database or clip belongs to by its name (Walk / Run / Sprint, docs/design/gait.md); 255 for neither. */
+	/** The gait a database or clip belongs to by its name (Walk / Run / Sprint / Crouch, docs/design/gait.md); 255 for
+	 *  none. Crouch first: the crouched walks are named Crouch_Walk. */
 	uint8 PawnGaitOfName(const UObject* Asset)
 	{
 		if (!Asset)
@@ -176,6 +177,10 @@ namespace
 			return 255;
 		}
 		const FString Name = Asset->GetName();
+		if (Name.Contains(TEXT("Crouch")))
+		{
+			return 3;
+		}
 		if (Name.Contains(TEXT("Sprint")))
 		{
 			return 2;
@@ -212,7 +217,7 @@ namespace
 			}
 		}
 		const uint8 ClipGait = PawnGaitOfName(Asset);
-		return ClipGait != 255 && Gait <= 2 && ClipGait != Gait;
+		return ClipGait != 255 && Gait <= 3 && ClipGait != Gait;
 	}
 
 	/**
@@ -723,6 +728,7 @@ struct FSimPawnAnimInstanceProxy : public FAnimInstanceProxy
 	FSimPawnAnimInputs Inputs;
 	TArray<TObjectPtr<const UPoseSearchDatabase>> Databases;
 	UAnimSequence* IdleLoop = nullptr;
+	UAnimSequence* CrouchIdle = nullptr;
 	TArray<UAnimSequence*, TInlineAllocator<8>> IdleLoops;
 	TArray<int32, TInlineAllocator<8>> IdleFeet;
 	/** Set by the locomotion each update: a standing idle plays (the hit layer then keeps the feet planted on turns). */
@@ -766,6 +772,7 @@ protected:
 		Inputs = Instance->Inputs;
 		Databases = Instance->Databases;
 		IdleLoop = Instance->IdleLoop;
+		CrouchIdle = Instance->CrouchIdle;
 		if (IdleLoops.Num() != Instance->IdleLoops.Num())
 		{
 			IdleLoops.Reset();
@@ -1426,7 +1433,7 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
 		}
 	}
 	const FSimPawnAnimInputs& GaitIn = Proxy->Inputs;
-	const FFloatInterval PlayRate(PawnMotionMatchRateMin, GaitIn.Gait >= 1 ? PawnMotionMatchRateMaxFast : PawnMotionMatchRateMax);
+	const FFloatInterval PlayRate(PawnMotionMatchRateMin, (GaitIn.Gait == 1 || GaitIn.Gait == 2) ? PawnMotionMatchRateMaxFast : PawnMotionMatchRateMax);
 	FSearchContext SearchContext(0.0f, FFloatInterval(0.0f, 0.0f), FPoseSearchEvent());
 	FChooserEvaluationContext ChooserContext(const_cast<UObject*>(Context.AnimInstanceProxy->GetAnimInstanceObject()));
 	SearchContext.AddRole(GetCommonDefaultRole(Proxy->Databases), &ChooserContext, &History);
@@ -1528,7 +1535,7 @@ bool FSimPawnLocomotionNode::IsIdleAsset(const UAnimationAsset* Asset) const
 			return true;
 		}
 	}
-	return Asset == Proxy->IdleLoop;
+	return Asset == Proxy->IdleLoop || (Asset == Proxy->CrouchIdle && Proxy->CrouchIdle);
 }
 
 int32 FSimPawnLocomotionNode::PickIdle(int32 Feet)
@@ -1555,7 +1562,23 @@ bool FSimPawnLocomotionNode::UpdateStandingIdle(const FAnimationUpdateContext& C
 		return false;
 	}
 	UAnimationAsset* Playing = BlendStack.GetAnimAsset();
-	if (!IsIdleAsset(Playing))
+	// Crouching (C, sneed 2026-11-30: "crouch doesn't seem to do anything"): the sample's crouched idle, looping, feet
+	// planted like any idle; standing up blends back to a standing idle.
+	const bool bCrouchIdle = Proxy->Inputs.Gait == 3 && Proxy->CrouchIdle;
+	if (bCrouchIdle)
+	{
+		if (Playing != Proxy->CrouchIdle)
+		{
+			BlendStack.BlendTo(Context, Proxy->CrouchIdle, Random.FRand() * Proxy->CrouchIdle->GetPlayLength(), true, false, nullptr,
+				FMath::Max(BlendTime, 0.25f), nullptr, EAlphaBlendOption::HermiteCubic, false, NAME_None, FVector::ZeroVector, 1.0f);
+			IdleIndex = INDEX_NONE;
+			++Stats.IdlesStarted;
+		}
+		SetPlayRate(1.0f);
+		Stats.bStandingIdle = true;
+		return true;
+	}
+	if (!IsIdleAsset(Playing) || (Playing == Proxy->CrouchIdle && Proxy->CrouchIdle))
 	{
 		// Starting to stand: an idle at random (each stop may bring another), from a random point in it so a crowd does
 		// not breathe in step.
@@ -1612,11 +1635,15 @@ void FSimPawnLocomotionNode::UpdateLoops(const FAnimationUpdateContext& Context,
 {
 	const float Speed = In.Velocity.Size2D();
 	UAnimSequence* Loop = Proxy->IdleLoops.IsValidIndex(IdleIndex) ? Proxy->IdleLoops[IdleIndex] : Proxy->IdleLoop;
+	if (In.Gait == 3 && Proxy->CrouchIdle)
+	{
+		Loop = Proxy->CrouchIdle;
+	}
 	float Rate = 1.0f;
 	if (Speed >= PawnStandSpeed)
 	{
 		// The gait's loop (docs/design/gait.md): walking the walk loop, running and sprinting the run loop.
-		const bool bRun = In.Gait >= 1;
+		const bool bRun = In.Gait == 1 || In.Gait == 2;
 		Loop = bRun ? Proxy->RunLoop : Proxy->WalkLoop;
 		Rate = FMath::Clamp(Speed / (bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed), 0.6f, bRun ? PawnMotionMatchRateMaxFast : 1.5f);
 	}
