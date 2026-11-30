@@ -103,11 +103,60 @@ struct SwivelChoice {
     V3 pole;
     double swivel = 0.0;  // degrees from basePole
     double excess = 0.0;  // degrees past the limits left at the chosen swivel (summed over twist, bend, sideways bend)
+    double clip = 0.0;    // cm the arm still sinks into the obstacles at the chosen swivel (armClip)
 };
+
+// ---- Arms clear of the weapon (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30: "see how the arm
+// clips ... review all ranged weapons and ensure there's none of this going on at rest or when aiming").
+//
+// A weapon (or a body part) as round-ended tubes: every point within `radius` of the segment a-b is inside.
+struct Capsule {
+    V3 a;
+    V3 b;
+    double radius = 0.0;
+};
+
+// The closest distance between segments p0-p1 and q0-q1.
+COLONY_API double segmentDistance(const V3& p0, const V3& p1, const V3& q0, const V3& q1);
+
+// How deep two capsules overlap (cm, 0 when apart): the radii's sum less the distance between their segments.
+COLONY_API double capsuleOverlap(const Capsule& a, const Capsule& b);
+
+// The arm's flesh as capsules against obstacles. The forearm's last `handFree` cm before the wrist is left out: that
+// part of the arm sits on the grip it holds (a pistol grip's palm, a fore-end in the support hand), so touching there
+// is holding, not clipping. `skin` cm of overlap is allowed everywhere (an arm resting on a stock touches it).
+//
+// Many small tubes (a gun's surface) may come in groups, each with a bounding tube round all of its own: a group whose
+// bound the arm doesn't reach is skipped, so a detailed shape costs little away from the arm.
+struct ObstacleGroup {
+    Capsule bound;
+    int first = 0;
+    int count = 0;
+};
+struct ArmObstacles {
+    const Capsule* items = nullptr;
+    int count = 0;
+    const ObstacleGroup* groups = nullptr;  // optional: when given, only the items in groups are tested, group by group
+    int groupCount = 0;
+    double upperRadius = 5.0;  // the upper arm's half-thickness
+    double lowerRadius = 4.0;  // the forearm's
+    double handFree = 8.0;
+    double shoulderFree = 0.0;  // the upper arm's first cm from the shoulder joint left out too (the shoulder's ball)
+    double skin = 1.0;
+};
+
+// How deep the arm shoulder-elbow-wrist sinks into the obstacles: the deepest overlap of the upper arm, plus the
+// deepest of the forearm (cm, 0 when clear).
+COLONY_API double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles);
+
 COLONY_API SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLength, const V3& target,
                                      const V3& basePole, const HandFrame& hand, const V3& up, const V3& forward,
                                      const V3& right, bool bRight, const Limits& limits = Limits{},
                                      double neutralFlex = 0.0, double neutralDeviation = 0.0, double maxSwivel = 100.0,
-                                     double previousSwivel = 0.0);
+                                     double previousSwivel = 0.0, const ArmObstacles& obstacles = ArmObstacles{});
+
+// What one cm of an arm inside a weapon costs in chooseSwivel, against a degree of wrist past its limits (4) and a degree
+// of swing (0.1): an elbow swings well round (or the wrist gives a little) before an arm goes through a gun.
+inline constexpr double kArmClipCost = 12.0;
 
 }  // namespace colony::arm

@@ -105,7 +105,9 @@ struct DefenseModel {
                 t.penetration = static_cast<float>(def.number("trap.armorPenetration"));
                 t.rearmSeconds = static_cast<float>(def.number("trap.rearmSeconds", 13.0));
                 t.rearmable = def.flag("trap.rearmable", !t.explodes);
-                t.valid = t.explodes ? blasts[id.value].valid : (t.damage > 0.0f && t.damageType.valid());
+                // `trap.harmless`: an IED whose effect the sim doesn't have yet (EMP, smoke) still goes off and is spent.
+                t.valid = t.explodes ? (blasts[id.value].valid || def.flag("trap.harmless"))
+                                     : (t.damage > 0.0f && t.damageType.valid());
             }
         }
     }

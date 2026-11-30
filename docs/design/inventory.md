@@ -72,6 +72,26 @@ Pawns: `loadKg` and `capacityKg`, and `inventoryCount` items from `Snapshot::inv
 def, stack count, the weight it has for this pawn). The worn apparel (`Snapshot::apparel`) and weapons
 (`carried`) were already there. Save section `inventory` 1 keeps the bag; older saves load with empty bags.
 
+## The window (Unreal, sneed 2026-11-30)
+
+`UInventoryPanelSubsystem` (ImGui), opened and closed with **I** (Esc closes it too) for the steered protagonist or the
+colonist selected in the overseer view:
+
+- Over the walking view it **takes the mouse**: the cursor shows, the camera, the attack buttons and movement keys hold
+  still (`Rim3DKeys::SetGameKeysBlocked`, as the build screen), and closing gives them back. I still works while blocked.
+- **Outfit** (left): head, torso, legs and feet down the left of the character's picture (the colonist's mugshot), hands
+  and extras on its right, more pieces in one slot (a shirt under a jacket) in layer boxes under the picture; the
+  weapons (primary, sidearm, melee) under it, the one in the hands outlined. Click a worn piece: into the bag ("Stow");
+  Shift+click: onto the ground ("TakeOff"); drag it onto the bag: stow.
+- **Bag** (right): 10 x 10 boxes, each thing's picture with its count. Click: put on apparel or take a weapon in hand
+  ("Wear"); right click: drop the stack, Shift+right click: drop one; drag onto the outfit: wear.
+- **Within reach**: pictures of what lies within 2 m; a click takes it.
+- **Pictures**: each item def's own model (`UBuildingSubsystem::GetItemMesh`, else the weapon's mesh) photographed once
+  on a stage far under the map with its own two lights (the same at noon and midnight), 128 px, one a frame while the
+  window is open; the name shows until then. `Inventory.Icons 0` shows names only.
+- The sim's `InventoryCommand` gained **Wear** (bag to body or hands; what it replaces drops where the pawn stands),
+  **Stow** (worn to bag) and **TakeOff** (worn to ground).
+
 ## Not yet
 
 - Unreal's inventory screen on **I** (PC task): a paper-doll of what is worn and the weapons, a big grid of the bag,

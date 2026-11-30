@@ -65,6 +65,8 @@ namespace
 		TEXT("Pawns.TurnFeetInSwing"), 1, TEXT("1 lets the feet turn with the body through a melee swing (no spine twist when turning mid-swing), 0 keeps them planted."), ECVF_Default);
 
 	// How fast a pawn turns to face where it walks, degrees per second at 1x.
+	/** Crouched (C): up to this ground speed (cm/s) the crouched idle and walks play; faster keeps the gait's own legs. */
+	constexpr float PawnCrouchWalkMaxSpeed = 260.0f;
 	constexpr float PawnTurnRate = 720.0f;
 	// The most time (seconds at 1x) one frame's turn may take; a longer frame (a hitch) finishes the turn over the next few.
 	constexpr float PawnTurnMaxStep = 1.0f / 20.0f;
@@ -184,6 +186,7 @@ void ASimPawnActor::Setup(USimPawnSubsystem& Pawns, colony::Entity InThing, floa
 	{
 		Anim->SetAssets(Pawns.GetDatabases(), Pawns.GetIdleLoops(), Pawns.GetIdleFeet(), Pawns.GetWalkLoop(), Pawns.GetWalkLoopSpeed(),
 			Pawns.GetRunLoop(), Pawns.GetRunLoopSpeed());
+		Anim->SetCrouchIdle(Pawns.GetCrouchIdle());
 	}
 
 	UClass* MetaHumanClass = bMetaHuman ? Pawns.GetMetaHumanClass() : nullptr;
@@ -613,6 +616,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.Velocity = Velocity;
 		In.CruiseSpeed = Pace;
 		In.Gait = static_cast<uint8>(GaitNow);
+		// Crouching (C, sneed 2026-11-30: "crouch doesn't seem to do anything"): the crouched idle and crouched walks, at
+		// up to a brisk walk. A fighter the sim keeps crouched while it runs between covers keeps its run (the crouched
+		// walks at a run's pace would skate).
+		if (Now.stance == colony::Stance::Crouching && !Now.downed && !Now.dead && Velocity.Size2D() < PawnCrouchWalkMaxSpeed)
+		{
+			In.Gait = 3;
+		}
 		In.Detail = Detail;
 		In.bTeleported = bTeleported;
 		In.bHoldFacing = bHoldFacing;

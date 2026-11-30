@@ -37,6 +37,11 @@ CHAINS = [["pelvis", "spine_01", "spine_02", "spine_03", "spine_04", "spine_05",
           ["neck_01", "neck_02", "head"]]
 FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
 
+# The scan's own detail fades out near the seams of the MetaHuman's textures: none within SEAM_NEAR_CM, all past
+# SEAM_FAR_CM (a seam's padding baked as a thin reddish line round the waist and thighs, sneed 2026-11-30).
+SEAM_NEAR_CM = 0.0
+SEAM_FAR_CM = 0.8
+
 
 def log(*a):
     print(f"[scan_skin {time.time() - STARTED:6.1f}s]", *a, flush=True)
@@ -964,6 +969,44 @@ def blur(img, radius):
     return out
 
 
+def uv_seam_points(tris, uvs, points=None):
+    """Which points lie on a seam of the source's texture: one point used with two different texture coordinates, or on
+    the open edge of the mesh. Along such a seam the MetaHuman's maps carry their padding (a strip of flat colour round
+    each texture island) and a bake ray landing a hair either side samples it: on the creator bodies that drew a thin
+    reddish line round the waist and the thighs, where the MetaHuman body's legs meet its torso on its texture."""
+    tris = np.asarray(tris, dtype=np.int64)
+    n = int(tris.max()) + 1 if points is None else len(points)
+    flat_v = tris.reshape(-1)
+    flat_uv = np.round(np.asarray(uvs, dtype=np.float64).reshape(-1, 2), 5)
+    seam = np.zeros(n, dtype=bool)
+    order = np.argsort(flat_v, kind="stable")
+    v_sorted, uv_sorted = flat_v[order], flat_uv[order]
+    first = np.r_[True, v_sorted[1:] != v_sorted[:-1]]
+    group_start = np.maximum.accumulate(np.where(first, np.arange(len(v_sorted)), 0))
+    differs = np.any(uv_sorted != uv_sorted[group_start], axis=1)
+    seam[v_sorted[differs]] = True
+    # The mesh's open edges (an edge used by one triangle only).
+    edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
+    uniq, counts = np.unique(edges, axis=0, return_counts=True)
+    seam[uniq[counts == 1].reshape(-1)] = True
+    return seam
+
+
+def seam_weight(points, seam, near, far, chunk=4096):
+    """How much of the scan's own detail each point keeps: none within `near` of a seam point, all past `far` (a smooth
+    step between, by straight distance; seams lie on the skin, so nearby is near on the surface too)."""
+    pts = np.asarray(points, dtype=np.float64)
+    seam_pts = pts[np.asarray(seam, dtype=bool)]
+    if len(seam_pts) == 0:
+        return np.ones(len(pts))
+    dist = np.empty(len(pts))
+    for i in range(0, len(pts), chunk):
+        d = ((pts[i:i + chunk, None, :] - seam_pts[None, :, :]) ** 2).sum(-1)
+        dist[i:i + chunk] = np.sqrt(d.min(1))
+    w = np.clip((dist - near) / max(far - near, 1e-9), 0, 1)
+    return w * w * (3 - 2 * w)
+
+
 def fill_missed(img, valid, size):
     """Texels the bake's rays missed are black: filled from the nearby hit ones (a coverage-weighted blur), so blending
     with the base's own maps at the edge of the scan doesn't draw a dark ring."""
@@ -1071,6 +1114,11 @@ def bake_mode(base, work):
     attr = source.data.color_attributes.new("Fade", "FLOAT_COLOR", "POINT")
     attr.data.foreach_set("color", np.repeat(fade[:, None], 4, axis=1).astype(np.float32).reshape(-1))
     source.data.update()
+    # How far each source point is from a seam of the MetaHuman's own texture (see uv_seam_points): its detail is
+    # faded out there, so the padding along the seam never shows as a line.
+    seam_pts = uv_seam_points(merged.tris, merged.uvs, merged.points)
+    seam_w = seam_weight(merged.points[used], seam_pts[used], SEAM_NEAR_CM * 0.01 * unit, SEAM_FAR_CM * 0.01 * unit)
+    log(f"source texture seams: {int(seam_pts[used].sum())} points; detail faded within {SEAM_FAR_CM} cm of them")
 
     maps = {}
     maps["coverage"] = bake_pass(target, source, [bake_material("CovB", None, "coverage"), bake_material("CovH", None, "coverage")],
@@ -1081,6 +1129,13 @@ def bake_mode(base, work):
                              "part", size, info, "Non-Color")[..., 0]
     maps["fade"] = bake_pass(target, source, [bake_material("FadeB", None, "black"), bake_material("FadeH", None, "fade")],
                              "fade", size, info, "Non-Color")[..., 0]
+    # The seam weight goes through the same point colour (the fade's own bake is done).
+    attr.data.foreach_set("color", np.repeat(seam_w[:, None], 4, axis=1).astype(np.float32).reshape(-1))
+    source.data.update()
+    maps["seam"] = bake_pass(target, source, [bake_material("SeamB", None, "fade"), bake_material("SeamH", None, "fade")],
+                             "seam", size, info, "Non-Color")[..., 0]
+    # Texels the rays missed bake 0: only a texel some ray hit counts as near a seam.
+    maps["seam"] = np.where(maps["coverage"] > 0.5, maps["seam"], 1.0)
     # Which of the base's own texels are below the neck (baked from a copy of the base carrying it as a point colour):
     # only there is the skin the scan missed brought to its neighbours' tone (not the inner mouth or eyes' sockets).
     twin = target.copy()
@@ -1129,6 +1184,7 @@ def bake_mode(base, work):
     own_rough = load_png(os.path.join(folder, "skin_rough_4k.png"), size, False)
     covered = cover[..., 0] > 0.9
     hit = maps["coverage"] > 0.99
+    seam_w_tex = np.clip(maps["seam"], 0, 1)[..., None]
     if "color" in maps:
         scan = srgb_to_linear(maps["color"])
         # The face's colour map and the body's are two textures: the face is brought to the body's tone where they meet
@@ -1164,6 +1220,8 @@ def bake_mode(base, work):
             r_in = 24 * size / 4096
             inner = 1.0 - np.clip(blur(1.0 - covered[..., None].astype(np.float32), r_in) * 3.0, 0, 1)
             detail = 1.0 + (detail - 1.0) * inner
+            # ... and along the seams of the MetaHuman's own texture (its padding; a line round the waist and thighs).
+            detail = 1.0 + (detail - 1.0) * seam_w_tex
             if CONFIG.get("bodyColour", CONFIG.get("colour")) == "detail" and body_cov.sum() > 50:
                 # The Creator's body colour maps are tone-neutral greys (its material tints them): the body keeps the
                 # base's own colours (its nipples, lips, nails where MakeHuman painted them) and takes only the scan's
@@ -1194,7 +1252,7 @@ def bake_mode(base, work):
         # the base, e.g. the neck seam where the face was scaled to the base's) is taken off, texel by texel.
         mapped = maps["normal"] * 2 - 1
         flat = maps.get("flatnormal", np.full_like(maps["normal"], 0.5)) * 2 - 1
-        detail = mapped - flat
+        detail = (mapped - flat) * seam_w_tex
         detail[..., 2] += 1.0
         detail /= np.maximum(np.linalg.norm(detail, axis=2, keepdims=True), 1e-6)
         n = detail * 0.5 + 0.5
@@ -1211,8 +1269,11 @@ def bake_mode(base, work):
             rough = 0.5 + (r - np.median(r[covered])) * 1.0
         if "cavity" in maps:
             cav = maps["cavity"][..., 0]
+            cav_mid = np.median(cav[covered])
+            cav = cav_mid + (cav - cav_mid) * seam_w_tex[..., 0]
             rough = rough + (np.median(cav[covered]) - cav) * 0.3   # pores and creases a little rougher
             save_png(np.repeat(cav[..., None], 3, axis=2), os.path.join(folder, "skin_scan_cavity.png"), False)
+        rough = 0.5 + (rough - 0.5) * seam_w_tex[..., 0]
         rough = rough[..., None].repeat(3, axis=2)
         if own_rough is not None:
             rough = fill_missed(rough, hit, size)

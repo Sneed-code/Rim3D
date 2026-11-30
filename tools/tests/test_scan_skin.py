@@ -30,6 +30,20 @@ def rotation(axis, degrees):
 
 @unittest.skipIf(np is None, "needs numpy")
 class ScanSkinMaths(unittest.TestCase):
+    def test_uv_seams_and_their_fade(self):
+        # Two triangles sharing an edge; the shared points carry different UVs on each side (a texture seam).
+        pts = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [5, 5, 0], [6, 5, 0], [5, 6, 0], [6, 6, 0]], float)
+        tris = np.array([[0, 1, 2], [1, 3, 2], [4, 5, 6], [5, 7, 6]])
+        uvs = np.array([[[0, 0], [1, 0], [0, 1]], [[0.5, 0], [1, 1], [0.5, 1]],
+                        [[0, 0], [1, 0], [0, 1]], [[1, 0], [1, 1], [0, 1]]], float)
+        seam = ssb.uv_seam_points(tris, uvs, pts)
+        self.assertTrue(seam[1] and seam[2])          # used with two UVs
+        self.assertTrue(seam[0] and seam[3])          # open edges of the little mesh
+        w = ssb.seam_weight(pts, np.array([0, 1, 0, 0, 0, 0, 0, 0], bool), 0.5, 2.0)
+        self.assertEqual(w[1], 0.0)
+        self.assertEqual(w[4], 1.0)
+        self.assertTrue(0.0 < w[2] < 1.0)
+
     def test_umeyama_recovers_a_similarity(self):
         rng = np.random.default_rng(3)
         src = rng.normal(size=(30, 3))

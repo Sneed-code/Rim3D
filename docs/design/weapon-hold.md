@@ -241,3 +241,44 @@ no longer crouches in cover between blows like a rifleman (`FighterSystem::act`)
 `"anchor": "Shoulder"` places a point at the right upper arm with the aim frame (as `Head`). Rifles (Hold_Rifle,
 sniper, bolt action) put the stock there, cheek on it (sneed's reference picture); the LMG, heavy SMG, minigun and both
 shotguns override their `places.aim` with the stock lower on the shoulder, clear of the face.
+
+## Arms clear of the gun (sneed, 2026-11-30)
+
+sneed: "see how I hold the grenade launcher? see how the arm clips. Review all ranged weapons and ensure there's none of
+this going on at rest or when aiming ... fix this once and for all universally." His pictures: the grenade launcher at
+rest with the support forearm through the receiver, and the bolt-action rifle at rest with its stock through the right
+arm. Nothing kept an arm out of a gun: the solver only knew the grips and the joints' limits.
+
+- **The gun's real shape** (`HoldDraw::WeaponShape`): each model (with its attached parts) is read once from its
+  vertices into 2.5 cm cubes (coarser for a big model, so it stays under about 500), and each row of cubes along the
+  barrel becomes one thin tube; the tubes come in groups 10 cm long with a bound round each, so the solver only looks
+  closely where the arm is. Cached per model; a build that keeps no copy of the vertices uses the box of the bounds. (The
+  first try boxed each 7 cm slice: PC run 1 found that filled the empty space under barrels and round grips, where the
+  forearms really are, so launchers read 20 to 30 cm "inside".)
+- **Both elbows swing round it** (`colony::arm::armClip`, `chooseSwivel`'s obstacles, tested in `ArmPoseTests`): the
+  upper arm (about 10 cm through) and forearm (about 8) are tubes too; how deep they sink into the gun costs 12 per cm in
+  the elbow's swing choice, against 4 per degree of wrist past its limits and 0.1 per degree of swing, so an elbow swings
+  well round (up to 100 degrees) before an arm goes through a gun. The forearm's last 30% is left out, as that part rests on the grip it holds, and so is the top fifth of the upper arm (the shoulder's
+  ball, where a butt in the shoulder pocket sits); a cm of touching is an arm resting on the gun. Guns only (melee is
+  unchanged). Any other elbow aim swings round the gun too: the old two-handed hold (used for a moment after the float
+  guard puts a weapon back in the hand, PC run 3) aimed the support elbow out to the left so the forearm crossed through
+  the grenade launcher; its off-hand goal now carries the gun's shape in the right hand's space and the elbow takes the
+  least swing that clears it. Cvar `Weapons.ArmClear` (0 = off, to compare).
+- **A real low ready** (`Hold_Rifle` `places.ready`): the old ready put the grip 6 cm ahead of the chest, so the stock
+  ran back into the arm hanging at the side. Every long gun now rests with its **butt in the right shoulder pocket**
+  (`anchor: Shoulder, point: Stock`, 6 cm in from the joint, 3 forward, 3 down), muzzle 30 degrees down and 12 across,
+  as soldiers carry at the low ready; it does not follow the view's pitch (only the aimed place does). The grip is
+  then never at arm's length: a gun whose butt sits high above its grip (the launchers, the charge lance) hung its grip so
+  far down that the arm lay straight along the tube (PC run 2), so a gun at the ready slides back along its barrel until
+  the grip is 90% of the arm's length from the shoulder joint, at most 12 cm and never closer than 18 cm in front of
+  the shoulder joint (72% and 30 cm pulled every grip hand into the chest, PC run 5); eased out as it is aimed. A support
+  hand's grip point that misses the model by over 2 cm is seated just inside its lowest surface there
+  (`HoldDraw::SeatOffOnShape`). A short gun whose grip ends under 80% of the arm's length from the shoulder joint or
+  under 24 cm in front of it slides forward instead (at most 12 cm), and the arm solver keeps both arms out of the torso
+  too (one capsule from `spine_01` to `spine_05`, 0.36 of the shoulder width round) while a gun's shape is given, so
+  swinging round a butt never puts the forearm through the chest (PC run 7).
+- **Proof**: the gun range smoke measures the drawn arms against the drawn gun's shape on every third-person frame a
+  hand holds a rack gun (`HoldDraw::DrawnArmClip`): `ARM IN GUN` notes (gun, ready or aimed, arm, how deep, what the
+  natural elbow would have done), `arm_in_gun` / `arm_gun_frames`, the worst per gun, and a fail over 2% of frames past
+  2.5 cm. Step 16 adds close pictures at the ready from the right side and the front left (`hold_<Gun>_3p_ready_side`,
+  `_ready_front`); the close-ups are taken without the HUD.

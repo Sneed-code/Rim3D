@@ -228,7 +228,7 @@ namespace
 
 	bool KeyBindIsBlocked(ERim3DAction Action)
 	{
-		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode;
+		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode && Action != ERim3DAction::Inventory;  // (I closes the inventory window that blocked them)
 	}
 }
 

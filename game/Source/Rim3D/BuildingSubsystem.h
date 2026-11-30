@@ -100,6 +100,9 @@ public:
 	/** The mesh of a whole building of this def made of this stuff (invalid for none), made if it is new, for the placement ghost of
 	 *  the architect menu (docs/design/orders.md); null if the def has no picture or the subsystem is not built yet. */
 	UStaticMesh* GetWholeMesh(colony::DefId Def, colony::DefId Stuff);
+	/** The mesh a lying item of this def is drawn with (its model, or the stand-in made from its parts); null for none or before
+	 *  the subsystem is built. The inventory window's item pictures. */
+	UStaticMesh* GetItemMesh(colony::DefId Def);
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;

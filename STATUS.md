@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Crouch, sprint stamina, innie, hair on jumpers (sneed, 2026-11-30; Unreal and the creator's Blender build; `gait.md`
+"Crouching (C)", `hair-physics.md`): **C now visibly crouches**: the crouched idle standing still, the sample's crouched
+walks moving, at walking pace; sprinting stands you up. **The sprint toggle turns off at an empty bar** (and when it
+hovered just above it). **New colony > looks: Vulva Outie / Innie** for women (morph `GenitalInnie`, `mh_common.innie_labia`:
+inner lips tucked between closed outer lips; the creator art step rebuilds the body). **Long hair no longer puffs over a
+jumper's shoulders at rest**: strand hair's collision shapes under clothes move out towards the cloth instead of
+fattening all round, at most 4 cm (was 6). This PR also merges five finished branches that never got merged: arm
+clearance on every gun (7ey18i), jiggle/gore cut/inventory (guo145), 50 hairstyles/seams/buttocks (kf5jr9), zone panels
+and holsters (#506), batch 14 models (lp5uoy).
+
 Zone settings and holsters (sneed, 2026-11-30; Unreal only; `docs/design/orders.md` "Zone settings",
 `docs/design/weapon-hold.md` "Holsters"): **click a zone with the Build menu open, or Shift-click it any time**, and its
 settings open above the Build menu (or above the bar): a growing zone shows a picture for each crop it can grow, and
@@ -44,6 +54,16 @@ and it picks its next cell ahead of it so it doesn't zigzag. **Bodies thrown by 
 get forced into the ground: a blast never pushes a lying part down, the ragdoll's invisible floor follows the body to where
 it lands, and fast parts are swept so they can't pass through it. (The rifle through the arm is fixed in the ranged-hold
 thread.)
+Jiggle, cuts, fatal blows and the bag (sneed, 2026-11-30; sim, data, Unreal, a Blender step and a material step;
+`docs/design/clothes-draw.md` "Jiggle", `body-health.md` "Cut surface", "Killed outright", `inventory.md` "The window"):
+**clothes jiggle with the body** (tight trousers and tops take the flesh's buttock, belly, thigh and upper-arm jiggle
+weights, so legs no longer poke through; loose hems hanging off the body stay as they were). **Cut surfaces drawn per
+pixel** (`M_GoreCut`): raw muscle in bundles with fascia, lumpy fat, the dermis, the skin's edge, porous bone and spongy
+marrow under a wet blood film, on a much denser cut face fitted into the hole (no low-res blocks); previewed without
+Unreal by `tools/gore_cut_preview.py`. **Killed outright** (not downed first): the part struck comes off; a torso blow
+takes the head and every limb (`zones.dismember.outrightKill`). **Inventory on I**: a 10 x 10 grid of item pictures
+(each thing's own model, photographed once), the outfit round the character's picture with the weapons under it; it
+frees the mouse (camera and keys still), click or drag to wear, stow, drop or take; Esc closes it.
 
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
 `scanned-skin.md` "Lips, chin and eyes"): **no cicadas or weather** on the landing map and character pages (the title
@@ -53,6 +73,25 @@ mouse wheel flicks through them, a tick box loops the chosen one (full face, bac
 the lip colour instead of a skin line. The **dark mark under the lower lip** (baked into the MetaHuman scan) is off by
 default; a face slider fades it in. **Back from "Who you are"** opens the landing map (never the bare UE level); landing
 on the same tile keeps the colony as it was, with no wait. The CRASHLANDED title sits higher.
+
+Arms clear of every gun (sneed, 2026-11-30; Unreal, sim arm solver, HoldStyles data; `docs/design/weapon-hold.md` "Arms
+clear of the gun"): the arm solver now knows each gun's **real shape** (read from its model, cut into slices along the
+barrel) and swings both elbows round it, never through it, at rest and aimed. Long guns rest at a proper **low ready**:
+butt in the right shoulder pocket, muzzle down and a little across (the old rest put the stock where the arm hangs). The
+gun range smoke measures arms against every gun every frame (`ARM IN GUN`) and pictures each gun close at the ready.
+Hair, skin seams and clothes (sneed, 2026-11-30; Blender scripts, editor commandlets, Unreal creator;
+`docs/design/hair-physics.md` "MetaHuman styles", `scanned-skin.md` "Texture seams", `clothes-draw.md` "Following the
+skin"): **50 hairstyles** in the creator, gendered (women's, men's and shared like bald and afro): the 9 grown ones, three
+new grown ones (wavy, **natural curls**, shoulder waves) and the MetaHuman Creator's **38 strand grooms** (incl. 360
+waves, afro fade, coils, coil buzz, cornrows, curly fade, twisted braids, long afro curls), exported by `ScanSkin -Hair`
+(art step `metahuman-hair-export`) and moved onto our heads by `mh_hair_import.py` inside `grow_hair.py`, so they get the
+collision barrier, hat versions and slider fit of the grown ones. **Short hair** no longer sinks into the skull (forehead
+collision shapes, narrower parting). **Braids stay plaited** (stiffer guides along the plait, `hair_grooms.json` "bend").
+The **reddish lines at the waist and thighs** were the MetaHuman body texture's seams baked in: scan detail now fades to
+the MakeHuman skin within 8 mm of them. **No pubic hairs beside the labia.** **Buttocks slider** on the main body panel
+(flat to full, independent of weight), jiggle grows with size. **Clothes follow the skin** under them on every build
+(thin shoulders no longer float, big builds no longer clip): within 3 cm a garment point rides its spot on the skin,
+beyond 7 cm the MakeHuman fit.
 
 Centroid and trooper (sneed, 2026-11-29; Codex models, Unreal, data; `docs/design/codex-models.md` "Centroid and
 trooper"): the centipede is now the **Centroid**, a new Codex model from sneed's ChatGPT picture (5.2 m long, as tall as a

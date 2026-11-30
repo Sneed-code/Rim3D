@@ -300,6 +300,9 @@
         "GenitalSmall": {
           "labia": -0.003
         },
+        "GenitalInnie": {
+          "labia_innie": 1.0
+        },
         "PubicStraight": {
           "pubic_grow": {
             "female": true,

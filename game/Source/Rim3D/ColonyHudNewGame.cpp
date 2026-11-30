@@ -1811,6 +1811,9 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	{
 		Slider(TEXT("Breasts"), TEXT("breasts"), -0.9f, 0.9f);
 	}
+	// Its own slider, apart from thin to heavy (sneed 2026-11-30): a fuller, rounder bottom, not a fatter body; fuller
+	// jiggles more. The same value as "Buttocks: flat to full" under Build in detail.
+	Slider(TEXT("Buttocks"), TEXT("bodyButt"), -1.0f, 1.0f);
 	Slider(Look.bFemale ? TEXT("More masculine") : TEXT("More feminine"), TEXT("sex"), 0.0f, 0.5f);
 	if (!bYou)
 	{
@@ -2028,6 +2031,24 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	// tattoos and other marks, and jewellery. Only what the player picks; nobody is given any by chance.
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	Slider(TEXT("Genital size"), TEXT("genital"), -1.0f, 1.0f);
+	if (Look.bFemale)
+	{
+		// Outie or innie (sneed 2026-11-30): an innie has the inner lips tucked away between closed outer lips.
+		NgLabel(TEXT("Vulva"));
+		const bool bInnie = Full.Get(TEXT("innie"), 0.0f) > 0.5f;
+		const float HalfVulva = (ImGui::GetContentRegionAvail().x - Gap) * 0.5f;
+		if (NgButton(TEXT("Outie##vulva"), !bInnie, ImVec2(HalfVulva, 0.0f)))
+		{
+			Look.Values.Add(TEXT("innie"), 0.0f);
+			bLive = bSend = true;
+		}
+		ImGui::SameLine(0.0f, Gap);
+		if (NgButton(TEXT("Innie##vulva"), bInnie, ImVec2(HalfVulva, 0.0f)))
+		{
+			Look.Values.Add(TEXT("innie"), 1.0f);
+			bLive = bSend = true;
+		}
+	}
 	Slider(TEXT("Darker nipples and genitals"), TEXT("pigment"), 0.0f, 1.0f);
 	DrawPeopleMarks(Look, Full, bLive, bSend, Scale);
 	DrawPeopleJewellery(Look, Full, bLive, bSend, Scale);

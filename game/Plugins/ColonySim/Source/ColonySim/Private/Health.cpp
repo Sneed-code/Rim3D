@@ -272,6 +272,7 @@ public:
     float dismemberOverkill = 0.25f;
     float dismemberTorsoSingleHit = 1.0f;  // 1: the torso comes apart only from one hit that alone went far enough past 0
     float dismemberLivingLimbs = 1.0f;     // 1: an arm or a leg comes off a living body too once its pile is big enough (sneed, 2026-11-20)
+    float dismemberOutright = 1.0f;        // 1: a pawn killed outright (not downed first) loses the part struck; a torso blow takes the head and every limb (sneed, 2026-11-30)
     float dismemberBlastTear = 0.3f;       // a blast's piece on a living arm or leg doing this share of the zone's hit points tears it off (0: never)
     float pieceDecayDays = 2.0f;       // a severed piece lies this many game days
     std::string dismemberArmWhole = "Arm";
@@ -664,6 +665,7 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
             num("zones.dismember.pieceDecayDays", pieceDecayDays);
             num("zones.dismember.torsoSingleHit", dismemberTorsoSingleHit);
             num("zones.dismember.livingLimbs", dismemberLivingLimbs);
+            num("zones.dismember.outrightKill", dismemberOutright);
             num("zones.dismember.blastTear", dismemberBlastTear);
             const auto word = [&](const char* key, std::string& out) {
                 if (rules->has(key)) {
@@ -1783,6 +1785,7 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
         health.zoneHurtAt[static_cast<size_t>(zone)] = clock_ != nullptr ? *clock_ : 0;
     }
     const bool wasDead = health.dead;
+    const bool wasDowned = health.downed;
     bool hurt = damagePart(pawn, health, target, hediffFor(target), amount);
     if (hurt && hurtOuter && model_->innerHurtsOuter && body.parts[static_cast<size_t>(target)].inside) {
         int outer = body.parts[static_cast<size_t>(target)].parent;
@@ -1805,6 +1808,18 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
         health.zoneOverkill.resize(body.zones.size(), 0.0f);
         health.zoneOverkill[static_cast<size_t>(zone)] += amount - zoneLeft;
         piled = true;
+    }
+    // sneed (2026-11-30): a pawn killed outright by one blow, never downed first, loses the part that blow struck, however
+    // little went past 0: the arm or leg (below the elbow or knee when the lower part was struck), the head, or for the
+    // torso the head and every limb. What had piled on that zone starts again.
+    if (cuts && !wasDead && !wasDowned && health.dead && zone >= 0 && model_->dismemberOutright > 0.0f &&
+        healthZoneCanLose(*model_, body, health, zone)) {
+        health.zoneOverkill.resize(body.zones.size(), 0.0f);
+        if (body.zones[static_cast<size_t>(zone)].kind != HealthModel::ZoneKind::Torso) {
+            health.zoneOverkill[static_cast<size_t>(zone)] = 0.0f;  // (the torso keeps its pile: a huge blow still bursts it below)
+        }
+        dismember(pawn, health, zone, target, overThisHit);
+        recompute(pawn, health, false);
     }
     if (cuts && health.dead && zone >= 0 && !health.zoneOverkill.empty()) {
         const float factor = healthHpFactor(*model_, body, health);

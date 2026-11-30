@@ -32,6 +32,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import mh_hair_import  # noqa: E402  (MetaHuman grooms moved onto the creator's heads)
 DOWN = np.array([0.0, 0.0, -1.0])
 BACK = np.array([0.0, 1.0, 0.0])  # MakeHuman bodies face -Y in Blender
 
@@ -55,7 +57,7 @@ MAX_COLLISION_SHAPES = 94
 # skin, the hair over the body is grown outside them (SHAPE_CLEAR, clear_of_shapes), and the gaps are smaller: hair can
 # sink 0.9 mm into the scalp (2.4 mm for 1 in 10 points) and none into the back (3.5 mm for 1 in 10), measured on
 # CreatorFemale. Negative margins are outside the skin.
-HEAD_COLLISION_SHAPES = 26
+HEAD_COLLISION_SHAPES = 30
 HEAD_MARGIN = -0.001
 BODY_MARGIN = -0.006
 SHAPE_CLEAR = 0.001
@@ -262,6 +264,25 @@ class Body:
         self.shoulder_hair = 0.11 * self.height / 1.67  # long hair keeps within this of the middle below the neck
         log("skull centre", np.round(self.skull, 3), "radius", round(self.skull_r, 3), "head bone", np.round(head, 3))
 
+    def nearest_skin(self, points):
+        """The closest skin point and the skin's normal there for each of points (m, 3): the nearest vertex and its
+        normal, then the closest point on the surface round it (fast enough for a groom's millions of points)."""
+        if not hasattr(self, "_kd"):
+            self._normals = vertex_normals(self.verts, self.tris)
+            self._kd = KDTree(len(self.verts))
+            for i, v in enumerate(self.verts):
+                self._kd.insert(Vector(v), i)
+            self._kd.balance()
+        pts = np.asarray(points, dtype=np.float64)
+        idx = np.empty(len(pts), dtype=np.int64)
+        find = self._kd.find
+        for i, p in enumerate(pts):
+            idx[i] = find(p)[1]
+        nrm = self._normals[idx]
+        # On the plane through that vertex: close enough on a body meshed about a centimetre apart.
+        d = np.einsum("ij,ij->i", pts - self.verts[idx], nrm)
+        return pts - nrm * d[:, None], nrm
+
     def push_out(self, p, clearance, reach):
         """p pushed out of the body to at least `clearance` from its surface (looked for within `reach`)."""
         loc, nrm, _, dist = self.bvh.find_nearest(Vector(p), reach)
@@ -330,6 +351,9 @@ def head_collision(body, inside, budget, margin, rng, target=0.002):
     az, el, r = scalp_frame(body, v)
     lateral = np.abs(v[:, 0] - body.skull[0])
     scalp = (el > hairline_elevation(az) - 12.0) & (r < body.skull_r * 1.35) & (v[:, 2] > body.head[2] - 0.02)
+    # ... and the forehead down to the brows (sneed 2026-11-30: "we need the forehead to have collision too"): front hair
+    # swinging forward lands on it instead of passing into it.
+    scalp |= (np.abs(az) < 60.0) & (el > 0.0) & (r < body.skull_r * 1.35)
     scalp &= ~((lateral > body.skull_r * 0.93) & (el < 22))   # not the ears
     ids = np.nonzero(scalp)[0]
     if len(ids) == 0:
@@ -1249,6 +1273,28 @@ def preview(body_obj_verts, tris, hair_obj, origin, path, head, colour=(0.09, 0.
     return shots
 
 
+def metahuman_fit(body, mh_dir):
+    """The MetaHuman head (the one its grooms were made on) lined up with this body's head (mh_hair_import.fit_head)."""
+    mh_points, _, mh_head = mh_hair_import.load_head(os.path.join(mh_dir, "mesh_head.json"))
+    fit = mh_hair_import.fit_head(mh_points, mh_head, body.verts, body.head,
+                                  lambda p: body.nearest_skin(p)[0], log=log)
+    log("MetaHuman head on this head:", fit.describe())
+    return fit
+
+
+def press_under_hat(body, pts, hat):
+    """The under-a-hat version of an imported style: above the brim every point pressed to within the hat's gap of the
+    scalp (as grow() presses grown hair), below it hanging as it was."""
+    hat_z = body.skull[2] + hat["brim"]
+    flat = pts.reshape(-1, 3).copy()
+    above = flat[:, 2] > hat_z
+    if above.any():
+        loc, nrm = body.nearest_skin(flat[above])
+        d = np.einsum("ij,ij->i", flat[above] - loc, nrm)
+        flat[above] = loc + nrm * np.clip(d, MIN_CLEARANCE, hat["gap"])[:, None]
+    return flat.reshape(pts.shape)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
@@ -1261,6 +1307,8 @@ def main():
     ap.add_argument("--count-scale", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--config", default=os.path.join(HERE, "hair_styles.json"))
+    ap.add_argument("--metahuman", default=os.path.join(HERE, "..", "..", "assets", "metahuman_hair.json"))
+    ap.add_argument("--metahuman-dir", default=os.path.join(HERE, "..", "..", "game", "Saved", "MetaHumanHair"))
     a = ap.parse_args(args)
     # Absolute paths: Blender reads relative ones against the drive root when no .blend is open (the previews went to
     # C:\game\Saved\... on the PC).
@@ -1268,6 +1316,13 @@ def main():
     a.out = os.path.abspath(a.out)
     a.joints = os.path.abspath(a.joints) if a.joints else ""
     styles = json.load(open(a.config))["styles"]
+    # The MetaHuman Creator's grooms moved onto this head (mh_hair_import.py, assets/metahuman_hair.json), for each one
+    # the ScanSkin commandlet wrote out (art step metahuman-hair-export).
+    mh_config = json.load(open(a.metahuman)) if a.metahuman and os.path.exists(a.metahuman) else {}
+    mh_dir = os.path.abspath(a.metahuman_dir)
+    for name, entry in mh_config.get("styles", {}).items():
+        if isinstance(entry, dict) and os.path.exists(os.path.join(mh_dir, entry["groom"] + ".strands")):
+            styles[name] = dict(mh_config.get("defaults", {}), **entry, metahuman=entry["groom"])
     wanted = [s for s in a.styles.split(",") if s] or list(styles)
     verts, tris, head, neck, keys, arms, bone_of = load_body(a.body, a.joints)
     body = Body(verts, tris, head, neck, arms, bone_of)
@@ -1309,13 +1364,23 @@ def main():
         jobs.append((name, styles[name]))
         if hat and not a.no_hats and not styles[name].get("no_hat"):
             jobs.append((name + "Hat", dict(styles[name], _hat=hat)))  # the same style worn under a hat
-        under = undercoat_style(styles[name])
+        under = None if styles[name].get("metahuman") else undercoat_style(styles[name])
         if under:
             jobs.append((name + "Under", under))
+    mh_fit = None
     for name, style in jobs:
         rng = np.random.default_rng([a.seed, sum(map(ord, name.removesuffix("Hat").removesuffix("Under"))), 1 if name.endswith("Under") else 0])
-        pts, end_idx, roots, seg_len = grow(body, style, rng, a.count_scale)
-        pts = comb(body, style, pts, end_idx, roots, rng, seg_len)
+        if style.get("metahuman"):
+            if mh_fit is None:
+                mh_fit = metahuman_fit(body, mh_dir)
+            pts, end_idx, roots, seg_len, width_scale = mh_hair_import.import_style(
+                body, style, mh_dir, mh_fit, rng, body.nearest_skin, body.nearest_skin, log=log)
+            style = dict(style, width_root=style["width_root"] * width_scale, width_tip=style["width_tip"] * width_scale)
+            if style.get("_hat"):
+                pts = press_under_hat(body, pts, style["_hat"])
+        else:
+            pts, end_idx, roots, seg_len = grow(body, style, rng, a.count_scale)
+            pts = comb(body, style, pts, end_idx, roots, rng, seg_len)
         base = name.removesuffix("Hat").removesuffix("Under")
         simulated = not name.endswith("Under") and base not in still
         if simulated:  # a still groom never moves, so it never meets the shapes: it stays where it was grown

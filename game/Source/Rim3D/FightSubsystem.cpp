@@ -2106,7 +2106,12 @@ bool UFightSubsystem::ToggleCrouch()
 	{
 		return false;
 	}
-	Bridge->Submit(colony::SetStanceCommand{View->id, View->stance == colony::Stance::Crouching ? colony::Stance::Standing : colony::Stance::Crouching});
+	const bool bCrouch = View->stance != colony::Stance::Crouching;
+	Bridge->Submit(colony::SetStanceCommand{View->id, bCrouch ? colony::Stance::Crouching : colony::Stance::Standing});
+	if (bCrouch)
+	{
+		AProtagonistPawn::SetSprintToggle(false);  // a sprint key left on would stand the body straight back up
+	}
 	return true;
 }
 

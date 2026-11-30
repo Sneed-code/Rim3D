@@ -159,6 +159,12 @@ public:
 	int32 GetFinisherFrames() const { return FinisherFrames; }
 	/** The most a long gun was slid forward so its stock cleared the head (cm, smoke tests and Weapons.Debug). */
 	float GetStockSlideCm() const { return StockSlideCm; }
+	/** The most a long gun at the low ready was slid back so its grip is a bent arm's reach from the shoulder (cm). */
+	float GetReadySlideCm() const { return ReadySlideCm; }
+	float GetReadyForwardCm() const { return ReadyForwardCm; }
+	/** Support-hand grips moved onto the gun's model (SeatOffOnShape): the farthest move, cm, and frames moved. */
+	float GetOffSeatCm() const { return OffSeatCm; }
+	int32 GetOffSeatFrames() const { return OffSeatFrames; }
 	/** The worst gap seen between a held weapon's grip and its hand (cm) since the last call, and resets it. */
 	float TakeWorstGripGap() { const float W = WorstGripGap; WorstGripGap = 0.0f; return W; }
 	/** The last finisher frame: the weapon's point and the body point it is driven at (world cm). */
@@ -267,6 +273,10 @@ private:
 	int32 FloatFixes = 0;
 	int32 FinisherFrames = 0;
 	float StockSlideCm = 0.0f;
+	float ReadySlideCm = 0.0f;
+	float ReadyForwardCm = 0.0f;
+	float OffSeatCm = 0.0f;
+	int32 OffSeatFrames = 0;
 	float WorstGripGap = 0.0f;
 	FVector FinisherTip = FVector::ZeroVector;
 	FVector FinisherGoal = FVector::ZeroVector;
@@ -312,7 +322,8 @@ private:
 	 *  OutWeaponInHand is the weapon in the main hand bone's space. False when the hold has no place or the body no
 	 *  MakeHuman hands (the weapon then follows the hand as before). */
 	bool PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
-				   float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld);
+				   float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+				   const FMakeHumanShape* Shape = nullptr);
 	UStaticMeshComponent* MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh);
 	void HoldPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;
 	void HolsterPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;

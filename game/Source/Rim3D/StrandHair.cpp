@@ -724,7 +724,7 @@ namespace
 	float StrandHairClothRadius(const FVector& A, const FVector& B, float Radius, const FVector& Out, const TArray<FStrandHairCloth>& Cloth, float GapCm)
 	{
 		constexpr float ReachCm = 6.0f;
-		constexpr float MaxGrowCm = 6.0f;
+		constexpr float MaxGrowCm = 4.0f;  // was 6: a thick jumper's shoulders lifted long hair off them (2026-11-30)
 		const float ConeCos = FMath::Cos(FMath::DegreesToRadians(50.0f));
 		const FBox Around = FBox(A.ComponentMin(B), A.ComponentMax(B)).ExpandBy(Radius + ReachCm);
 		const FVector AB = B - A;
@@ -931,9 +931,9 @@ namespace
 			// The body's move with the person's body sliders (broad shoulders, a heavy build: grow_hair.py collision_morphs).
 			const FVector4f BodyMove = !bHeadShape && BodyMoves.IsValidIndex(ShapeIndex) ? BodyMoves[ShapeIndex] : FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
 			const FVector Moved(BodyMove.X, BodyMove.Y, BodyMove.Z);
-			const FVector A = Head.GetLocation() + (bHeadShape ? HeadShape.Apply(Shape.A) : Shape.A + Moved);
-			const FVector B = Head.GetLocation() + (bHeadShape ? HeadShape.Apply(Shape.B) : Shape.B + Moved);
-			const FVector Centre = (A + B) * 0.5;
+			FVector A = Head.GetLocation() + (bHeadShape ? HeadShape.Apply(Shape.A) : Shape.A + Moved);
+			FVector B = Head.GetLocation() + (bHeadShape ? HeadShape.Apply(Shape.B) : Shape.B + Moved);
+			FVector Centre = (A + B) * 0.5;
 			// head, neck, torso, or a bone by name (clavicles and arms: sneed 2026-11-22, hair through the arms as they move);
 			// a named bone the skeleton lacks falls back to the spine.
 			int32 Bone = Shape.Part == TEXT("head") ? Ref.FindBoneIndex(TEXT("head"))
@@ -967,6 +967,16 @@ namespace
 				{
 					++Grown;
 					GrownCm += Radius - Barrier;
+					// Grown towards the cloth, not fattened all round (sneed 2026-11-30: long hair puffed out over the
+					// shoulders of a jumper standing still, and only lay flat while running, when the lean took it off
+					// them): the shape moves half its growth along its outward normal and grows by the other half, so its
+					// outer side still reaches the cloth while its sides and top swell half as much.
+					const float Grow = Radius - Barrier;
+					const FVector Shift = Shape.Out.GetSafeNormal() * (0.5 * Grow);
+					A += Shift;
+					B += Shift;
+					Centre += Shift;
+					Radius = Barrier + 0.5f * Grow + 0.05f;
 				}
 			}
 			const bool bCloth = Radius > Barrier + 0.05f;

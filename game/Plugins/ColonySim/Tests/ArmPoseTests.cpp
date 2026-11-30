@@ -194,3 +194,82 @@ TEST_CASE("Arm pose: the elbow swings round so a grip's hand turn fits the wrist
         CHECK(withinLimits(at, Limits{}, 0.5));
     }
 }
+
+TEST_CASE("Arm clearance: segment distance and capsule overlap") {
+    // Crossing segments 4 apart.
+    CHECK(segmentDistance(V3{-5, 0, 0}, V3{5, 0, 0}, V3{0, -5, 4}, V3{0, 5, 4}) == doctest::Approx(4.0));
+    // Parallel, side by side.
+    CHECK(segmentDistance(V3{0, 0, 0}, V3{10, 0, 0}, V3{2, 3, 0}, V3{8, 3, 0}) == doctest::Approx(3.0));
+    // End to end along one line.
+    CHECK(segmentDistance(V3{0, 0, 0}, V3{10, 0, 0}, V3{13, 0, 0}, V3{20, 0, 0}) == doctest::Approx(3.0));
+    // A point against a segment.
+    CHECK(segmentDistance(V3{5, 2, 0}, V3{5, 2, 0}, V3{0, 0, 0}, V3{10, 0, 0}) == doctest::Approx(2.0));
+    CHECK(capsuleOverlap(Capsule{V3{-5, 0, 0}, V3{5, 0, 0}, 3.0}, Capsule{V3{0, -5, 4}, V3{0, 5, 4}, 2.0}) == doctest::Approx(1.0));
+    CHECK(capsuleOverlap(Capsule{V3{-5, 0, 0}, V3{5, 0, 0}, 1.0}, Capsule{V3{0, -5, 4}, V3{0, 5, 4}, 2.0}) == doctest::Approx(0.0));
+}
+
+TEST_CASE("Arm clearance: the hand's end of the forearm may touch its grip; the rest of the arm may not pass through") {
+    const V3 shoulder{0, 18, 145};
+    const V3 elbow{-5, 22, 117};
+    const V3 wrist{20, 14, 110};
+    // A gun lying across the wrist: holding, not clipping.
+    const Capsule gunAtHand{V3{20, -20, 112}, V3{20, 40, 112}, 3.0};
+    ArmObstacles o;
+    o.items = &gunAtHand;
+    o.count = 1;
+    CHECK(armClip(shoulder, elbow, wrist, o) == doctest::Approx(0.0));
+    // A stock through the middle of the forearm: clipping, about as deep as the two radii.
+    const V3 mid = mul(add(elbow, wrist), 0.5);
+    const Capsule stock{add(mid, V3{0, 0, -20}), add(mid, V3{0, 0, 20}), 3.0};
+    o.items = &stock;
+    CHECK(armClip(shoulder, elbow, wrist, o) == doctest::Approx(4.0 + 3.0 - 1.0).epsilon(0.01));
+    // No obstacles: nothing.
+    CHECK(armClip(shoulder, elbow, wrist, ArmObstacles{}) == doctest::Approx(0.0));
+}
+
+TEST_CASE("Arm clearance: the elbow swings round a stock that lies where the natural forearm would go") {
+    const V3 grip{28.0, 10.0, 120.0};  // a rifle's grip at a low ready
+    const V3 base = naturalPole(kArmShoulderR, grip, kArmUp, kArmForward, kArmRight, true);
+    const ArmSolve natural = solveArm(kArmShoulderR, kArmUpper, kArmLower, grip, base);
+    const V3 forearm = normal(sub(natural.wrist, natural.elbow));
+    const V3 hinge = medialHinge(normal(sub(natural.elbow, kArmShoulderR)), forearm, kArmUp, kArmForward, kArmRight, true);
+    const HandFrame hand = armFrame(forearm, hinge);  // a hand that fits the natural elbow exactly
+    // A stock crossing the natural forearm's middle, at right angles to it.
+    const V3 mid = mul(add(natural.elbow, natural.wrist), 0.5);
+    const V3 across = normal(cross(forearm, kArmUp));
+    const Capsule stock{sub(mid, mul(across, 15.0)), add(mid, mul(across, 15.0)), 3.5};
+    ArmObstacles o;
+    o.items = &stock;
+    o.count = 1;
+    CHECK(armClip(kArmShoulderR, natural.elbow, natural.wrist, o) > 5.0);
+    const SwivelChoice c = chooseSwivel(kArmShoulderR, kArmUpper, kArmLower, grip, base, hand, kArmUp, kArmForward, kArmRight,
+                                        true, Limits{}, 0.0, 0.0, 100.0, 0.0, o);
+    CHECK(std::fabs(c.swivel) > 5.0);
+    CHECK(c.clip == doctest::Approx(0.0));
+    const ArmSolve chosen = solveArm(kArmShoulderR, kArmUpper, kArmLower, grip, c.pole);
+    CHECK(armClip(kArmShoulderR, chosen.elbow, chosen.wrist, o) == doctest::Approx(0.0));
+    // Without the stock the natural elbow stays.
+    const SwivelChoice free = chooseSwivel(kArmShoulderR, kArmUpper, kArmLower, grip, base, hand, kArmUp, kArmForward,
+                                           kArmRight, true);
+    CHECK(free.swivel == doctest::Approx(0.0));
+}
+
+TEST_CASE("Arm clearance: grouped obstacles read the same as the flat list, and far groups are skipped") {
+    const V3 shoulder{0, 18, 145};
+    const V3 elbow{-5, 22, 117};
+    const V3 wrist{20, 14, 110};
+    const V3 mid = mul(add(elbow, wrist), 0.5);
+    // Group 0: two tubes far away; group 1: one through the forearm.
+    const Capsule items[3] = {Capsule{V3{200, 0, 0}, V3{210, 0, 0}, 2.0}, Capsule{V3{200, 5, 0}, V3{210, 5, 0}, 2.0},
+                              Capsule{add(mid, V3{0, 0, -10}), add(mid, V3{0, 0, 10}), 2.0}};
+    ArmObstacles flat;
+    flat.items = items;
+    flat.count = 3;
+    const ObstacleGroup groups[2] = {ObstacleGroup{Capsule{V3{200, 2.5, 0}, V3{210, 2.5, 0}, 5.0}, 0, 2},
+                                     ObstacleGroup{Capsule{add(mid, V3{0, 0, -10}), add(mid, V3{0, 0, 10}), 2.5}, 2, 1}};
+    ArmObstacles grouped = flat;
+    grouped.groups = groups;
+    grouped.groupCount = 2;
+    CHECK(armClip(shoulder, elbow, wrist, grouped) == doctest::Approx(armClip(shoulder, elbow, wrist, flat)));
+    CHECK(armClip(shoulder, elbow, wrist, grouped) > 3.0);
+}

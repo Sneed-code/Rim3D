@@ -101,3 +101,11 @@ On the PC (2026-11-29, both creator bases, 4096 px, about 3 min a base): what th
   undertones look flat.
 - Nipple landmarks from the pigment mask if the scan's areolae land off MakeHuman's.
 - Peach fuzz.
+
+## Texture seams (sneed, 2026-11-30)
+
+A thin reddish line round the waist and the thighs: the MetaHuman body texture is cut there (its UV seams), and the
+padding past the seam got baked in as a band about 8 texels wide, 10-15% less green and blue. `scan_skin_blend.py` now
+finds the source seam points (`uv_seam_points`: a point used with two UVs, or on an open edge), bakes a fade
+(`seam_weight`, 0 at the seam to 1 at 8 mm), and scales the scanned detail by it (colour ratio, normal, cavity,
+roughness), so at the seam the MakeHuman skin shows through untouched. About 8% of the skin is touched at all.

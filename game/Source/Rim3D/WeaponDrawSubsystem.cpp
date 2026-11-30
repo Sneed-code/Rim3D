@@ -64,6 +64,8 @@ namespace
 		TEXT("Weapons.Places"), 1, TEXT("1 holds weapons at their style's place (a gun's sight before the eye, its stock in the shoulder, a blade's guard) with both hands on the grips (docs/design/weapon-hold.md), 0 lets the weapon follow the clip's hand."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponBoneHolsters(
 		TEXT("Weapons.BoneHolsters"), 1, TEXT("1 places holstered weapons from the body's bones (long ones slung on the back, one-handers on the hips, off the body's surface), 0 the old fixed places."), ECVF_Default);
+	TAutoConsoleVariable<int32> GWeaponArmClear(
+		TEXT("Weapons.ArmClear"), 1, TEXT("1 gives the arm solver each held gun's shape so the elbows swing round it, never through it (docs/design/weapon-hold.md, \"Arms clear of the gun\"), 0 off (to compare)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponGunArt(
 		TEXT("Weapons.GunModels"), 1, TEXT("1 draws guns with a real model (assets/guns.json) in third person too, 0 the defs' plain shapes."), ECVF_Default);
 
@@ -78,6 +80,13 @@ namespace
 	// How fast a weapon comes out of its holster or goes back (per real second: about 0.4 s), and how far a body on the
 	// back bends its carrier forward (degrees).
 	constexpr float WeaponReadyRate = 2.5f;
+	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (the
+	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and
+	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
+	constexpr double WeaponReadyReach = 0.9;
+	constexpr double WeaponReadySlideMax = 12.0;
+	constexpr double WeaponReadyNear = 0.8;
+	constexpr double WeaponReadyFrontCm = 24.0;
 	constexpr float WeaponCarryBend = 26.0f;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
@@ -1080,7 +1089,19 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				Points.Sight = Art->Sight;
 				Points.Stock = HoldDraw::StockFromBounds(Bounds, Art->Sight);
 			}
-			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced);
+			// A gun's shape goes to the arm solver, so both elbows swing round it, never through it (sneed 2026-11-30).
+			const FMakeHumanShape* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
+			// Its support hand on the model, not in the air beside it (a hand-set point that misses a fat drum or tube).
+			if (GunShape && Points.bOff && Hold.hasOff)
+			{
+				const float OffZ = Points.Off.Z;
+				if (HoldDraw::SeatOffOnShape(*GunShape, Points.Off))
+				{
+					OffSeatCm = FMath::Max(OffSeatCm, FMath::Abs(Points.Off.Z - OffZ));
+					++OffSeatFrames;
+				}
+			}
+			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced, GunShape);
 			bAnyPinned = bAnyPinned || bPinned;
 			Pawn.PinMain = Points.Main * Size;
 			Pawn.PinTip = Points.Tip * Size;
@@ -1235,7 +1256,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	Pawn.OffHand = FMath::FInterpConstantTo(Pawn.OffHand, bOff ? 1.0f : 0.0f, FrameDelta, 5.0f);
 	if (Mesh && !bAnyPinned && (Pawn.OffHand > 0.0f || Pawn.bOffHandSet))
 	{
-		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand : 0.0f);
+		const UStaticMeshComponent* HandsGun = HandsHold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? GetHandsComponent(View.id) : nullptr;
+		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand : 0.0f, FVector::ZeroVector,
+			HandsGun ? &HoldDraw::WeaponShape(HandsGun) : nullptr);
 		Pawn.bOffHandSet = Pawn.OffHand > 0.0f;
 	}
 
@@ -1250,7 +1273,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 // swing or a full-body clip (a roll) the main hand follows its clip instead, the weapon still in it and the other hand
 // still on its grip.
 bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
-									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld)
+									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+									 const FMakeHumanShape* Shape)
 {
 	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
 	if (!Mesh || !Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) || !HoldDraw::HasHand(Mesh, true) || !HoldDraw::HasHand(Mesh, false) ||
@@ -1387,7 +1411,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const bool bHead = P.anchor == colony::HoldAnchor::Head;
 		const bool bShoulder = P.anchor == colony::HoldAnchor::Shoulder;
 		const FVector AnchorAt = bHead ? Head : bShoulder ? ShoulderR : Chest;
-		FQuat Frame = bHead || bShoulder ? Facing * FRotator(AimPitch, 0.0f, 0.0f).Quaternion() : Facing;
+		// The view's pitch turns an aimed place (and anything on the head); a long gun's low ready in the shoulder stays
+		// low whichever way the view looks.
+		FQuat Frame = bHead || (bShoulder && &P == Aim) ? Facing * FRotator(AimPitch, 0.0f, 0.0f).Quaternion() : Facing;
 		if ((bHead || bShoulder) && bCrosshair && &P == Aim)
 		{
 			// Twice: the second time from where the first put the sight, so the sight line itself meets the crosshair.
@@ -1410,6 +1436,67 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	if (Block && Pawn.BlockBlend > 0.0f)
 	{
 		Weapon = Blend(Weapon, Placed(*Block), Pawn.BlockBlend);
+	}
+	if (bGun && Hold.hands == 2 && Pawn.AimBlend < 1.0f && Pawn.BlockBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE &&
+		Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE)
+	{
+		// At the low ready the grip hand is never at arm's length (sneed 2026-11-30, PC run 2): a launcher's butt sits high
+		// above its grip, so with the butt in the shoulder pocket the grip hung so far down and forward that the arm lay
+		// straight along the tube, through it. Slid back along its own barrel (the rear then rests up past the shoulder,
+		// as a tube is carried) until the grip is nearly an arm's reach from the shoulder joint, at most 12 cm, eased out
+		// as the gun is raised to aim.
+		// Its grip stays 18 cm in front of the shoulder joint, out of the chest.
+		const FVector ReadyShoulder = Mesh->GetSocketLocation(TEXT("upperarm_r"));
+		const FVector ReadyElbow = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
+		const double ArmLength = FVector::Dist(ReadyShoulder, ReadyElbow) + FVector::Dist(ReadyElbow, Mesh->GetSocketLocation(TEXT("hand_r")));
+		const double Comfy = ArmLength * WeaponReadyReach;
+		const FVector ReadyBarrel = Weapon.GetRotation().GetAxisX();
+		const FVector ReadyGrip = Weapon.TransformPosition(Points.Main * Size) - ReadyShoulder;
+		// |ReadyGrip - s * ReadyBarrel| = Comfy: s^2 - 2 s (ReadyGrip . ReadyBarrel) + |ReadyGrip|^2 - Comfy^2 = 0, the smaller root that is >= 0.
+		const double ReadyB = FVector::DotProduct(ReadyGrip, ReadyBarrel);
+		const double ReadyC = ReadyGrip.SizeSquared() - Comfy * Comfy;
+		double ReadyBack = 0.0;
+		if (ReadyC > 0.0)
+		{
+			const double ReadyDisc = ReadyB * ReadyB - ReadyC;
+			ReadyBack = ReadyDisc >= 0.0 ? ReadyB - FMath::Sqrt(ReadyDisc) : ReadyB;  // no root: as near as sliding gets
+			ReadyBack = FMath::Clamp(ReadyBack, 0.0, WeaponReadySlideMax);
+			const FVector ReadyFront = Actor.GetActorForwardVector().GetSafeNormal2D();
+			const double ReadyBackward = FVector::DotProduct(ReadyBarrel, ReadyFront);
+			if (ReadyBackward > 0.05)
+			{
+				ReadyBack = FMath::Clamp((FVector::DotProduct(ReadyGrip, ReadyFront) - 18.0) / ReadyBackward, 0.0, ReadyBack);
+			}
+		}
+		else
+		{
+			// A short gun (a pistol grip close behind its butt: the assault rifle, the charge lance, the grenade launcher)
+			// held its grip hand folded against the chest (PC run 7): slid forward along its barrel (the butt comes off the
+			// shoulder pocket, as a low ready is carried) until the grip is at least WeaponReadyNear of the arm's length
+			// from the shoulder joint and WeaponReadyFrontCm in front of it, at most WeaponReadySlideMax.
+			const double ReadyNearLen = ArmLength * WeaponReadyNear;
+			const double ReadyNearC = ReadyGrip.SizeSquared() - ReadyNearLen * ReadyNearLen;
+			double ReadyForward = 0.0;
+			if (ReadyNearC < 0.0)
+			{
+				ReadyForward = -ReadyB + FMath::Sqrt(FMath::Max(0.0, ReadyB * ReadyB - ReadyNearC));
+			}
+			const FVector ReadyAhead = Actor.GetActorForwardVector().GetSafeNormal2D();
+			const double ReadyAlong = FVector::DotProduct(ReadyBarrel, ReadyAhead);
+			const double ReadyInFront = FVector::DotProduct(ReadyGrip, ReadyAhead);
+			if (ReadyAlong > 0.2 && ReadyInFront < WeaponReadyFrontCm)
+			{
+				ReadyForward = FMath::Max(ReadyForward, (WeaponReadyFrontCm - ReadyInFront) / ReadyAlong);
+			}
+			ReadyBack = -FMath::Clamp(ReadyForward, 0.0, WeaponReadySlideMax);
+		}
+		ReadyBack *= 1.0 - MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f));
+		if (ReadyBack != 0.0)
+		{
+			Weapon.AddToTranslation(-ReadyBarrel * ReadyBack);
+			ReadySlideCm = FMath::Max(ReadySlideCm, static_cast<float>(ReadyBack));
+			ReadyForwardCm = FMath::Max(ReadyForwardCm, static_cast<float>(-ReadyBack));
+		}
 	}
 	if (bGun && Hold.hands == 2)
 	{
@@ -1516,7 +1603,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha;
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
-	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha);
+	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha, Shape);
 	OutWeaponInHand = Pinned.WeaponInHand;
 	OutWeaponWorld = Weapon;
 	OutWeaponWorld.SetScale3D(FVector::OneVector);

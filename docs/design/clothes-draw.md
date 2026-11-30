@@ -75,6 +75,16 @@ body by MPFB.
 - **Hats**: a drawn overhead piece switches the strand hair to its under-a-hat groom (pressed flat above the brim, hanging
   below it; `WearsDrawnHeadwear`); a `hidesHair` piece hides the scalp hair sections.
 
+### Jiggle (sneed, 2026-11-30)
+
+The body's soft bones (buttocks, belly, thighs, upper arms: `add_soft_bones`, `add_body_soft_bones`) are made after
+MPFB fits the garments, so the garments had none of their weights: the flesh swung out through tight trousers and
+tops that stayed put. `mh_common.follow_soft_bones` now gives each garment point the soft-bone weights of the skin
+nearest it (barycentric on its triangle), the other bones scaled down to make room as on the body, fully within 3 cm of
+the skin and fading out by 8 cm (a skirt's hem or a coat's tails hanging off the body keep MakeHuman's own weights). The
+breast bones come with MakeHuman's rig, so garments already had theirs. On the PC the `garments-fit` art step makes
+the garments again (its inputs changed).
+
 ### Skin under clothes
 
 Skin poking through tight clothes when the body bends is cut away instead of pushed in. `mh_garments.py` casts a ray
@@ -118,3 +128,12 @@ To make the assets again: `python tools/clothes_art.py` (hat download), then
 `UnrealEditor-Cmd.exe game\Rim3D.uproject -run=ClothesArt -unattended -nosplash -AllowCommandletRendering`
 (about 1 minute, after the PawnLooks commandlet). Run it again after pulling U16: it adds the skin meshes and the
 torn-look material.
+
+## Following the skin (sneed, 2026-11-30)
+
+Thin builds left tops floating at the shoulders and the biggest builds clipped: MakeHuman fits each garment per body
+shape, and summing those fits for a mix of sliders doesn't match the summed body. `mh_common.follow_skin_morphs` (run in
+`garments-fit`) gives each garment point a spot on the nearest skin triangle (barycentric plus an offset along its
+normal) and, for every body shape key, moves it with that spot. Within 3 cm of the skin a point follows the skin fully;
+beyond 7 cm it keeps MakeHuman's fit; between, a blend. Breast and other independent sliders are body shape keys too, so
+they carry the garment the same way.

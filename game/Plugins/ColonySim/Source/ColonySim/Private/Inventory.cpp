@@ -1,4 +1,5 @@
 // A pawn's bag (docs/design/inventory.md): InventoryCommand takes items into Gear::inventory and drops them.
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
@@ -214,7 +215,25 @@ void Sim::applyInventoryCommand(const InventoryCommand& command, uint64_t id) {
         return;
     }
 
-    commandFailed(id, "no inventory action '" + command.action + "' (Take, Drop, DropAll)");
+    // The inventory window (sneed 2026-11-30: manage the bag and the outfit with the mouse): put on what is in the bag
+    // (apparel, or a weapon into the hands; what it replaces drops where the pawn stands), or take a worn piece off into
+    // the bag ("Stow") or onto the ground ("TakeOff").
+    if (command.action == "Wear" || command.action == "Stow" || command.action == "TakeOff") {
+        if (health_->incapacitated(pawn)) {
+            commandFailed(id, "that pawn is down");
+            return;
+        }
+        std::string error;
+        const bool done = command.action == "Wear"   ? apparel_->wearFromBag(pawn, command.item, error)
+                          : command.action == "Stow" ? apparel_->stow(pawn, command.item, error)
+                                                     : apparel_->takeOff(pawn, command.item, error);
+        if (!done) {
+            commandFailed(id, error.empty() ? std::string("that can't be done") : error);
+        }
+        return;
+    }
+
+    commandFailed(id, "no inventory action '" + command.action + "' (Take, Drop, DropAll, Wear, Stow, TakeOff)");
 }
 
 }  // namespace colony

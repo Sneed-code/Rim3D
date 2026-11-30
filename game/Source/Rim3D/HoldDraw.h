@@ -6,7 +6,10 @@
 #include "ColonySim/Hold.h"
 
 class ASimPawnActor;
+struct FMakeHumanCapsule;
+struct FMakeHumanShape;
 struct FMakeHumanHandGoal;
+class UStaticMeshComponent;
 class UAnimSequence;
 class USkeletalMeshComponent;
 namespace colony { class DefDatabase; }
@@ -62,7 +65,7 @@ namespace HoldDraw
 	 * and down).
 	 */
 	void SetOffHand(USkeletalMeshComponent* Mesh, const FTransform& Weapon, const colony::WeaponHold& Hold, float Size, float Alpha,
-					const FVector& ElbowOut = FVector::ZeroVector);
+					const FVector& ElbowOut = FVector::ZeroVector, const FMakeHumanShape* Shape = nullptr);
 
 	/** A clip of the hold style (`stance`, `aim`, `block`, `reload`, `shieldStance`, `shieldBlock`, `fpStance`, `fpBlock`),
 	 *  else the one named by Fallback (a first-person key falls back to its third-person one), loaded and cached; null
@@ -126,9 +129,35 @@ namespace HoldDraw
 
 	/** Sets the arm solver's goals for a pinned weapon (PinHands' world transforms) on a MakeHuman body: the main hand
 	 *  in Space (component space, or offset from Anchor's bone for EMakeHumanGoalSpace::Anchor, so it rides with the
-	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. */
+	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. Shape (the weapon's own frame,
+	 *  before its size; WeaponShape) is given to the solver so both elbows swing round the weapon, not through it. */
 	void ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-					 float OffAlpha);
+					 float OffAlpha, const FMakeHumanShape* Shape = nullptr);
+
+	/**
+	 * A weapon model's shape as round-ended tubes in its own frame (cm, before its size), for keeping arms out of it
+	 * (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30): the model and its attached parts are cut
+	 * into slices along the barrel and each slice's cross-section is covered by one to four tubes, so a thin barrel, a
+	 * deep stock, a scope or a magazine each get their own size. Read once per model from its vertices (the box of its
+	 * bounds where a build keeps no copy of them) and cached. Empty for a component with no mesh.
+	 */
+	const FMakeHumanShape& WeaponShape(const UStaticMeshComponent* Body);
+
+	/** Seats a support hand's grip point (the weapon's frame, before its size) on the weapon's Shape: a point more than
+	 *  2 cm off the model (sneed 2026-11-30: the grenade launcher's left fist hung under its drum) moves up or down to
+	 *  just inside the lowest surface at that point along the barrel, where a hand under a fore-end holds. True when
+	 *  it moved. */
+	bool SeatOffOnShape(const FMakeHumanShape& Shape, FVector& Off);
+
+	/** WeaponShape's cutting, from points in the weapon's frame (exposed for the smoke tests' notes). */
+	void ShapeFromPoints(const TArray<FVector3f>& Points, FMakeHumanShape& Out);
+
+	/** A one-line account of a shape for the smoke tests' notes: tubes, groups, the box they fill. */
+	FString DescribeShape(const FMakeHumanShape& Shape);
+
+	/** How deep (cm) a drawn arm's flesh goes into a weapon drawn at Weapon (world, with its size) with this Shape, the
+	 *  hand's end of the forearm and the shoulder's ball left out as the arm solver does: 0 when clear. */
+	float DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, const FTransform& Weapon, const FMakeHumanShape& Shape);
 
 	/** Measures a drawn arm as people's joints do (colony::arm::measureArm on the bones as drawn now): elbow bend,
 	 *  forearm twist, wrist bend. Up, Forward and Right are the body's axes in world space. False without the bones. */

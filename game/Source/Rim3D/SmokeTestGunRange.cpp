@@ -9,6 +9,7 @@
 #include "Camera/CameraComponent.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -37,6 +38,7 @@
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
@@ -150,6 +152,15 @@ namespace
 		int32 ArmFails = 0;
 		int32 ArmShort = 0;
 		float ArmWorstGap = 0.0f;
+		// Arms clear of the gun (sneed 2026-11-30): hand-frames on a gun, how many had an arm drawn into it, the worst.
+		int32 ClipFrames = 0;
+		int32 Heals = 0;
+		int32 ClipBad = 0;
+		float ClipWorst = 0.0f;
+		float ClipNaturalWorst = 0.0f;
+		TMap<FString, float> ClipWorstBy;
+		TSet<FString> ShapeNoted;
+		TMap<FString, int32> ShortBy;  // hand-frames off the grip per gun, view and arm
 		float ArmWorstTwist = 0.0f;
 		float ArmWorstWrist = 0.0f;
 		float ArmWorstElbow = 0.0f;
@@ -843,9 +854,71 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						}
 					}
 					State->ArmWorstGap = FMath::Max(State->ArmWorstGap, Gap);
+					// Arms clear of the gun (sneed 2026-11-30: "review all ranged weapons and ensure there's none of this
+					// going on at rest or when aiming"): the drawn arm's flesh against the drawn gun's shape, every frame a
+					// hand holds a rack gun in third person. Over 2.5 cm in counts (a cm or so is an arm resting on it).
+					const int32 HeldNow = G->GetHeldRackIndex();
+					const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+					const UStaticMeshComponent* GunNow = Draw ? Draw->GetHandsComponent(State->Player) : nullptr;
+					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && GunNow && GunNow->IsVisible())
+					{
+						const FMakeHumanShape& GunShape = HoldDraw::WeaponShape(GunNow);
+						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
+						float SolvedClip = 0.0f, NaturalClip = 0.0f;
+						int32 SolvedTubes = 0;
+						FVector SolvedShoulder = FVector::ZeroVector, SolvedFirstTube = FVector::ZeroVector;
+						Anim->GetArmClip(bRight, SolvedClip, NaturalClip, SolvedTubes, SolvedShoulder, SolvedFirstTube);
+						++State->ClipFrames;
+						State->ClipWorst = FMath::Max(State->ClipWorst, DrawnClip);
+						State->ClipNaturalWorst = FMath::Max(State->ClipNaturalWorst, NaturalClip);
+						const FString ClipKey = FString::Printf(TEXT("%s %s %s"), *Label(), Body->GetAimBlend() > 0.5f ? TEXT("aimed") : TEXT("ready"), bRight ? TEXT("right") : TEXT("left"));
+						float& WorstClip = State->ClipWorstBy.FindOrAdd(ClipKey);
+						if (DrawnClip > 2.5f)
+						{
+							++State->ClipBad;
+							if (DrawnClip > WorstClip + 1.0f)
+							{
+								colony::arm::ArmAngles AskedNow;
+								float CurlNow = 0.0f, SwingNow = 0.0f;
+								Anim->GetWantedArm(bRight, AskedNow, CurlNow, SwingNow);
+								// Where the arm is in the gun's own frame (x out of the muzzle, y right, z up, cm from the grip),
+								// so a note says which part of the gun the arm goes through.
+								const FTransform GunT = GunNow->GetComponentTransform();
+								const auto InGun = [&GunT, Mesh](const TCHAR* ArmBone)
+								{
+									const FVector InGunAt = GunT.InverseTransformPosition(Mesh->GetSocketLocation(ArmBone));
+									return FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), InGunAt.X, InGunAt.Y, InGunAt.Z);
+								};
+								FString GoalInGun = TEXT("(none)");
+								FTransform GoalNow;
+								float ReachNow = 0.0f;
+								if (Anim->GetSolvedGoal(bRight, GoalNow, ReachNow))
+								{
+									const FVector G0 = GunT.InverseTransformPosition(GoalNow.GetLocation());
+									GoalInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), G0.X, G0.Y, G0.Z);
+								}
+								const FVector S0 = GunT.InverseTransformPosition(Mesh->GetComponentTransform().TransformPosition(SolvedShoulder));
+								// Where the solver had the gun against where it is drawn: its first tube's end, both in world cm.
+								const FVector TubeSolved = Mesh->GetComponentTransform().TransformPosition(SolvedFirstTube);
+								const FVector TubeDrawn = GunShape.Tubes.Num() > 0 ? GunT.TransformPosition(GunShape.Tubes[0].A) : TubeSolved;
+								const FString ShoulderInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f); the solver's gun %.1f cm from the drawn one"), S0.X, S0.Y, S0.Z,
+									FVector::Dist(TubeSolved, TubeDrawn));
+								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f against %d tubes, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s, the solver's goal for it %s and shoulder %s"),
+									*ClipKey, DrawnClip, SolvedClip, SolvedTubes, NaturalClip, SwingNow, *InGun(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l")),
+									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l")), *GoalInGun, *ShoulderInGun));
+								if (!State->ShapeNoted.Contains(Label()))
+								{
+									State->ShapeNoted.Add(Label());
+									Notes.Add(FString::Printf(TEXT("gunrange: SHAPE %s: %s"), *Label(), *HoldDraw::DescribeShape(GunShape)));
+								}
+							}
+						}
+						WorstClip = FMath::Max(WorstClip, DrawnClip);
+					}
 					if (Short > 3.0f || Gap > 3.0f)
 					{
 						++State->ArmShort;
+						++State->ShortBy.FindOrAdd(FString::Printf(TEXT("%s %s"), *Key, Body->GetAimBlend() > 0.5f ? TEXT("aimed") : TEXT("ready")));
 						int32& N = State->ArmFailsBy.FindOrAdd(Key + TEXT(" short"));
 						if (N++ < 2)
 						{
@@ -868,10 +941,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				CheckArms(HoldDraw::VisibleMesh(*Me), Me->GetActorUpVector(), Me->GetActorForwardVector(), Me->GetActorRightVector(), TEXT("third person"));
 			}
 		}
-		const auto Picture = [=, this](const TCHAR* What)
+		const auto Picture = [=, this](const TCHAR* What, bool bUi = true)
 		{
 			const FString Path = FPaths::ProjectSavedDir() / TEXT("GunRange") / FString::Printf(TEXT("%02d_%s.png"), State->Pictures++, What);
-			FScreenshotRequest::RequestScreenshot(Path, true, false);  // with the UI: the scope view is drawn by it
+			FScreenshotRequest::RequestScreenshot(Path, bUi, false);  // with the UI: the scope view is drawn by it
 			Notes.Add(FString::Printf(TEXT("gunrange: picture %s (gun %d, barrel off %.1f deg, sight off %.1f cm, shots %d, reloads %d)"),
 				*FPaths::GetCleanFilename(Path), G->GetCurrentGun(), G->GetBarrelOffDegrees(), G->GetSightOffCm(), G->GetShotsSeen(), G->GetReloadsSeen()));
 			Notes.Add(FString::Printf(TEXT("gunrange:   bones %s"), *G->GetBoneLine()));
@@ -944,6 +1017,19 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			Body->Look(FRotator::NormalizeAxis(Wanted.Yaw - Body->GetYaw()), Wanted.Pitch - Body->GetPitch());
 			return true;
 		};
+		// The scripted run keeps you on your feet (PC run 6, 2026-11-30: a target that fights back killed you in the melee
+		// line-up, and every hold picture after it was an empty field): healed whole whenever hurt, as the duel's watch does.
+		if (const colony::ThingView* MeNow = B->GetCurrentSnapshot().find(State->Player);
+			bScript && MeNow && !MeNow->dead && (MeNow->downed || MeNow->lowestPart < 0.6f || MeNow->bloodLoss > 0.2f))
+		{
+			colony::Sim* HealSim = const_cast<colony::Sim*>(B->GetSim());
+			if (HealSim && HealSim->things().spawned(State->Player))
+			{
+				HealSim->things().registry().replace<colony::Health>(State->Player, colony::Health{});
+				HealSim->health().refresh(State->Player);
+				++State->Heals;
+			}
+		}
 		State->StepTime += Dt;
 		const int32 GunCount = G->GetGuns().Num();
 		const auto Next = [=](int32 Step) { State->Step = Step; State->StepTime = 0.0f; State->bFiringPicture = false; };
@@ -1241,7 +1327,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				const bool bScopedGun = TourGun && TourGun->ScopeFov > 0.0f && G->HasModel(State->GunTour);
 				const float T = State->StepTime;
 				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
-				Body->SetScriptedAim(T > 2.2f);
+				// Aimed from 2.2 s to 4.8 s; then at the ready again for the ready close-ups (sneed 2026-11-30: the arm went
+				// through the gun at rest, which only the far ready picture showed).
+				Body->SetScriptedAim(T > 2.2f && T < 4.8f);
 				// The close-ups need the body seen: no scope view while the outside camera looks at it.
 				Body->SetScopeAllowed(T < 3.5f);
 				if (At(2.0f))
@@ -1266,7 +1354,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						Fail(FString::Printf(TEXT("gunrange: %s drew first-person arms; the game is third person only"), *Name));
 					}
 				}
-				if (const ASimPawnActor* Me = PlayerActor(); Me && T > 3.5f)
+				if (const ASimPawnActor* Me = PlayerActor(); Me && T > 3.5f && T < 4.8f)
 				{
 					// From the side, close: is the stock clear of the head, the cheek on it? Then from the front left: the
 					// barrel ahead of the face, both hands on the gun.
@@ -1283,13 +1371,45 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				if (At(4.0f))
 				{
-					Picture(*FString::Printf(TEXT("hold_%s_3p_side"), *Name));
+					Picture(*FString::Printf(TEXT("hold_%s_3p_side"), *Name), false);
 				}
 				if (At(4.6f))
 				{
-					Picture(*FString::Printf(TEXT("hold_%s_3p_front"), *Name));
+					Picture(*FString::Printf(TEXT("hold_%s_3p_front"), *Name), false);
 				}
-				if (T > 4.8f)
+				if (const ASimPawnActor* Me = PlayerActor(); Me && T >= 4.8f)
+				{
+					// At the ready, close: the right side (the stock against the arm), then the front left (the support arm
+					// under the gun), as in sneed's pictures.
+					// Framed on the gun itself (its bounds' centre), so a low-carried launcher stays in the picture.
+					const UWeaponDrawSubsystem* ShotDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+					const UStaticMeshComponent* ShotGun = ShotDraw ? ShotDraw->GetHandsComponent(State->Player) : nullptr;
+					const FVector ShotUp = FVector::UpVector;
+					const FVector ShotFwd = Me->GetActorForwardVector().GetSafeNormal2D();
+					FVector ShotAt = Me->GetActorLocation() + ShotUp * (110.0 * Me->GetBodyScale());
+					if (ShotGun && ShotGun->IsVisible())
+					{
+						ShotAt = ShotGun->Bounds.Origin;
+					}
+					const FVector ShotSide = FVector::CrossProduct(ShotUp, ShotFwd).GetSafeNormal();
+					if (T < 5.9f)
+					{
+						ShotLook(ShotAt + ShotSide * 115.0 + ShotFwd * 20.0 + ShotUp * 15.0, ShotAt);
+					}
+					else
+					{
+						ShotLook(ShotAt + ShotFwd * 125.0 - ShotSide * 45.0 + ShotUp * 20.0, ShotAt);
+					}
+				}
+				if (At(5.8f))
+				{
+					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_side"), *Name), false);
+				}
+				if (At(6.5f))
+				{
+					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_front"), *Name), false);
+				}
+				if (T > 6.7f)
 				{
 					ShotDone();
 					Body->SetScriptedAim(false);
@@ -1472,6 +1592,32 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		}
 		PhaseNumbers.Add(TEXT("arm_limit_fails"), State->ArmFails);
 		PhaseNumbers.Add(TEXT("arm_hand_short"), State->ArmShort);
+		PhaseNumbers.Add(TEXT("arm_gun_frames"), State->ClipFrames);
+		PhaseNumbers.Add(TEXT("arm_in_gun"), State->ClipBad);
+		Notes.Add(FString::Printf(TEXT("gunrange: arms against the gun on %d hand-frames: %d with an arm over 2.5 cm in, worst %.1f cm (the natural elbow would have gone %.1f cm in)"),
+			State->ClipFrames, State->ClipBad, State->ClipWorst, State->ClipNaturalWorst));
+		{
+			TArray<FString> Keys;
+			State->ClipWorstBy.GetKeys(Keys);
+			Keys.Sort();
+			FString Line;
+			for (const FString& K : Keys)
+			{
+				Line += FString::Printf(TEXT("%s%s %.1f"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K]);
+			}
+			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm): %s"), *Line));
+			FString ShortLine;
+			for (const TPair<FString, int32>& Pair : State->ShortBy)
+			{
+				ShortLine += FString::Printf(TEXT("%s%s %d"), ShortLine.IsEmpty() ? TEXT("") : TEXT(", "), *Pair.Key, Pair.Value);
+			}
+			Notes.Add(FString::Printf(TEXT("gunrange: hand-frames off the grip per gun: %s"), *ShortLine));
+		}
+		// A few frames at a switch or a blend are allowed (under 2%); more is a hold whose arm goes through the gun.
+		if (State->ClipFrames > 0 && State->ClipBad * 50 > State->ClipFrames)
+		{
+			Fail(FString::Printf(TEXT("gunrange: %d of %d hand-frames with an arm through the gun (see the ARM IN GUN notes)"), State->ClipBad, State->ClipFrames));
+		}
 		Notes.Add(FString::Printf(TEXT("gunrange: arms checked on %d hand-frames: %d outside human limits, %d off the grip; worst twist %.0f, wrist %.0f, elbow %.0f deg, out of reach %.1f cm, drawn off the goal %.1f cm"),
 			State->ArmFrames, State->ArmFails, State->ArmShort, State->ArmWorstTwist, State->ArmWorstWrist, State->ArmWorstElbow, State->ArmWorstShort, State->ArmWorstGap));
 		// A few frames off at a switch or a clip's blend are allowed (under 1%); more is a hold that doesn't fit the body.
@@ -1526,6 +1672,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		if (const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>())
 		{
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun slid forward at most %.0f cm to keep its stock out of the head and in the shoulder"), Draw->GetStockSlideCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: weapon float fixes %d (each lets the hands go for 0.6 s, the old two-handed hold)"), Draw->GetFloatFixes()));
+			Notes.Add(FString::Printf(TEXT("gunrange: a long gun at the low ready slid back at most %.0f cm to bring its grip within a bent arm's reach"), Draw->GetReadySlideCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: a short gun at the low ready slid forward at most %.0f cm to keep the grip hand out of the chest"), Draw->GetReadyForwardCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: support hands seated onto the gun's model in %d frames, moved at most %.0f cm"), Draw->GetOffSeatFrames(), Draw->GetOffSeatCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: you were healed whole %d times to stay on your feet"), State->Heals));
 		}
 	};
 	Phases.Add(MoveTemp(Play));

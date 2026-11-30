@@ -817,13 +817,21 @@ TEST_CASE("Corpses: the player's swing at nobody goes down at a corpse lying bef
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     const Entity body = feelTestPawn(*sim, 31.7f, 30.6f);
     int torso = -1;
+    int leg = -1;
     const std::vector<std::string> labels = sim->health().partLabels(sim->things().registry().get<Thing>(body).def);
     for (size_t i = 0; i < labels.size(); ++i) {
         if (labels[i] == "torso") {
             torso = static_cast<int>(i);
         }
+        if (labels[i] == "right leg") {
+            leg = static_cast<int>(i);
+        }
     }
     FEEL_REQUIRE(torso >= 0);
+    FEEL_REQUIRE(leg >= 0);
+    // Downed first, so the killing blow leaves the body whole (killed outright, a torso blow takes every limb off).
+    sim->submit(DamagePawnCommand{body, "Blunt", 70.0f, leg});
+    sim->step();
     sim->submit(DamagePawnCommand{body, "Blunt", 120.0f, torso});
     for (int i = 0; i < 20; ++i) {
         sim->step();
