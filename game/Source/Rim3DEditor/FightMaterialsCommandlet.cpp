@@ -257,14 +257,6 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Roughness, TEXT(""), MP_Roughness);
 		Failures += FightSave(Material) ? 0 : 1;
 	}
-}
-
-UFightMaterialsCommandlet::UFightMaterialsCommandlet()
-{
-	IsClient = false;
-	IsEditor = true;
-	IsServer = false;
-	LogToConsole = true;
 
 	/**
 	 * M_PlasmaSheath (sneed 2026-11-30: "when the monomolecular sword is wielded it has an orange plasma glow around it"):
@@ -361,6 +353,14 @@ UFightMaterialsCommandlet::UFightMaterialsCommandlet()
 			++Failures;
 		}
 	}
+}
+
+UFightMaterialsCommandlet::UFightMaterialsCommandlet()
+{
+	IsClient = false;
+	IsEditor = true;
+	IsServer = false;
+	LogToConsole = true;
 }
 
 int32 UFightMaterialsCommandlet::Main(const FString& Params)
