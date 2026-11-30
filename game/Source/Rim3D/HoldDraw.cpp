@@ -2,6 +2,9 @@
 
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
 #include "GameFramework/Actor.h"
 #include "Misc/Paths.h"
 
@@ -456,8 +459,159 @@ bool HoldDraw::PinHands(const USkeletalMeshComponent* Mesh, const colony::Weapon
 	return true;
 }
 
+void HoldDraw::ShapeFromPoints(const TArray<FVector3f>& Points, TArray<FMakeHumanCapsule>& Out)
+{
+	Out.Reset();
+	if (Points.Num() == 0)
+	{
+		return;
+	}
+	float MinX = TNumericLimits<float>::Max(), MaxX = -TNumericLimits<float>::Max();
+	for (const FVector3f& P : Points)
+	{
+		MinX = FMath::Min(MinX, P.X);
+		MaxX = FMath::Max(MaxX, P.X);
+	}
+	// Slices about 7 cm long (4 to 16 of them), each slice's cross-section boxed.
+	const float Length = FMath::Max(MaxX - MinX, 1.0f);
+	const int32 Slices = FMath::Clamp(FMath::CeilToInt(Length / 7.0f), 4, 16);
+	const float Step = Length / static_cast<float>(Slices);
+	struct FSlice
+	{
+		FBox3f Box = FBox3f(ForceInit);
+	};
+	TArray<FSlice> Cut;
+	Cut.SetNum(Slices);
+	for (const FVector3f& P : Points)
+	{
+		const int32 I = FMath::Clamp(FMath::FloorToInt((P.X - MinX) / Step), 0, Slices - 1);
+		Cut[I].Box += P;
+	}
+	for (const FSlice& Slice : Cut)
+	{
+		if (!Slice.Box.IsValid)
+		{
+			continue;
+		}
+		const FVector3f Size = Slice.Box.GetSize();
+		const FVector3f Mid = Slice.Box.GetCenter();
+		// Tubes along the barrel as thick as the cross-section's narrow side, stacked across its wide side (at most 4).
+		const bool bTall = Size.Z >= Size.Y;
+		const float Wide = bTall ? Size.Z : Size.Y;
+		const float Narrow = bTall ? Size.Y : Size.Z;
+		const int32 Count = FMath::Clamp(FMath::CeilToInt(Wide / FMath::Max(Narrow, 0.5f)), 1, 4);
+		const float Radius = FMath::Clamp(FMath::Max(Narrow * 0.5f, Wide / (2.0f * Count)), 0.75f, 14.0f);
+		// The tube's ends inside the slice (its round caps fill to the slice's ends), never shorter than a point.
+		const float HalfRun = FMath::Max(0.0f, Size.X * 0.5f - Radius);
+		for (int32 K = 0; K < Count; ++K)
+		{
+			const float T = Count == 1 ? 0.5f : static_cast<float>(K) / static_cast<float>(Count - 1);
+			const float Across = Count == 1 ? 0.0f : FMath::Lerp(-Wide * 0.5f + Radius, Wide * 0.5f - Radius, T);
+			const FVector3f C = Mid + (bTall ? FVector3f(0.0f, 0.0f, Across) : FVector3f(0.0f, Across, 0.0f));
+			FMakeHumanCapsule Tube;
+			Tube.A = FVector(C.X - HalfRun, C.Y, C.Z);
+			Tube.B = FVector(C.X + HalfRun, C.Y, C.Z);
+			Tube.Radius = Radius;
+			Out.Add(Tube);
+		}
+	}
+}
+
+const TArray<FMakeHumanCapsule>& HoldDraw::WeaponShape(const UStaticMeshComponent* Body)
+{
+	static TArray<FMakeHumanCapsule> None;
+	static TMap<TWeakObjectPtr<const UStaticMesh>, TArray<FMakeHumanCapsule>> Cache;
+	const UStaticMesh* Asset = Body ? Body->GetStaticMesh() : nullptr;
+	if (!Asset)
+	{
+		return None;
+	}
+	// Keyed by the main model; its parts (a magazine, a pump, barrels) are attached under it at fixed places.
+	if (const TArray<FMakeHumanCapsule>* Found = Cache.Find(Asset))
+	{
+		return *Found;
+	}
+	TArray<FVector3f> Points;
+	const auto AddMesh = [&Points](const UStaticMesh* Mesh, const FTransform& InWeapon)
+	{
+		const FStaticMeshRenderData* Data = Mesh ? Mesh->GetRenderData() : nullptr;
+		bool bRead = false;
+		if (Data && Data->LODResources.Num() > 0 && !FPlatformProperties::RequiresCookedData())
+		{
+			const FPositionVertexBuffer& Positions = Data->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			const uint32 Count = Positions.GetNumVertices();
+			if (Count > 0 && Positions.GetVertexData())
+			{
+				// At most about 20,000 points: enough for each slice's box.
+				const uint32 Every = FMath::Max<uint32>(1, Count / 20000);
+				for (uint32 V = 0; V < Count; V += Every)
+				{
+					Points.Add(FVector3f(InWeapon.TransformPosition(FVector(Positions.VertexPosition(V)))));
+				}
+				bRead = true;
+			}
+		}
+		if (!bRead && Mesh)
+		{
+			// No copy of the vertices kept: the box of the bounds, as points along it.
+			const FBox Box = Mesh->GetBoundingBox();
+			for (int32 X = 0; X <= 16; ++X)
+			{
+				for (int32 Corner = 0; Corner < 4; ++Corner)
+				{
+					const FVector P(FMath::Lerp(Box.Min.X, Box.Max.X, X / 16.0), (Corner & 1) ? Box.Max.Y : Box.Min.Y, (Corner & 2) ? Box.Max.Z : Box.Min.Z);
+					Points.Add(FVector3f(InWeapon.TransformPosition(P)));
+				}
+			}
+		}
+	};
+	AddMesh(Asset, FTransform::Identity);
+	TArray<USceneComponent*> Children;
+	Body->GetChildrenComponents(false, Children);
+	for (const USceneComponent* Child : Children)
+	{
+		if (const UStaticMeshComponent* Part = Cast<UStaticMeshComponent>(Child))
+		{
+			AddMesh(Part->GetStaticMesh(), Part->GetRelativeTransform());
+		}
+	}
+	TArray<FMakeHumanCapsule>& Shape = Cache.Add(Asset);
+	ShapeFromPoints(Points, Shape);
+	return Shape;
+}
+
+float HoldDraw::DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, const FTransform& Weapon, const TArray<FMakeHumanCapsule>& Shape)
+{
+	const TCHAR* UpperName = bRight ? TEXT("upperarm_r") : TEXT("upperarm_l");
+	const TCHAR* LowerName = bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l");
+	const TCHAR* HandName = bRight ? TEXT("hand_r") : TEXT("hand_l");
+	if (Shape.Num() == 0 || !HdHas(Mesh, UpperName) || !HdHas(Mesh, LowerName) || !HdHas(Mesh, HandName))
+	{
+		return 0.0f;
+	}
+	const FVector S = HdBone(Mesh, UpperName), E = HdBone(Mesh, LowerName), W = HdBone(Mesh, HandName);
+	const double Size = Weapon.GetScale3D().GetAbsMax();
+	TArray<colony::arm::Capsule, TInlineAllocator<48>> Items;
+	for (const FMakeHumanCapsule& C : Shape)
+	{
+		const FVector A = Weapon.TransformPosition(C.A), B = Weapon.TransformPosition(C.B);
+		Items.Add(colony::arm::Capsule{colony::arm::V3{A.X, A.Y, A.Z}, colony::arm::V3{B.X, B.Y, B.Z}, C.Radius * Size});
+	}
+	// The same flesh as the arm solver's (MakeHumanAnimInstance.cpp, MhArm...).
+	const double Upper = FVector::Dist(S, E), Lower = FVector::Dist(E, W);
+	colony::arm::ArmObstacles O;
+	O.items = Items.GetData();
+	O.count = Items.Num();
+	O.upperRadius = Upper * 0.16;
+	O.lowerRadius = Lower * 0.14;
+	O.handFree = Lower * (bRight ? 0.3 : 0.25);
+	O.shoulderFree = Upper * 0.2;
+	O.skin = 1.0;
+	return static_cast<float>(colony::arm::armClip(colony::arm::V3{S.X, S.Y, S.Z}, colony::arm::V3{E.X, E.Y, E.Z}, colony::arm::V3{W.X, W.Y, W.Z}, O));
+}
+
 void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-						   float OffAlpha)
+						   float OffAlpha, const TArray<FMakeHumanCapsule>* Shape)
 {
 	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
 	if (!Anim)
@@ -493,6 +647,23 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 	Main.Target = MainCS;
 	Main.bRotation = true;
 	Main.bCurl = true;
+	if (Shape && Shape->Num() > 0)
+	{
+		// The weapon's tubes in the main hand goal's own frame (component units: world cm over the body's scale).
+		const double Size = Pinned.WeaponInHand.GetScale3D().GetAbsMax();
+		FTransform InHand = Pinned.WeaponInHand;
+		InHand.SetTranslation(InHand.GetTranslation() / Scale);
+		InHand.SetScale3D(FVector(Size / Scale));
+		Main.Obstacles.Reserve(Shape->Num());
+		for (const FMakeHumanCapsule& C : *Shape)
+		{
+			FMakeHumanCapsule T;
+			T.A = InHand.TransformPosition(C.A);
+			T.B = InHand.TransformPosition(C.B);
+			T.Radius = static_cast<float>(C.Radius * Size / Scale);
+			Main.Obstacles.Add(T);
+		}
+	}
 	Anim->SetHandGoal(bRight, Main);
 	FMakeHumanHandGoal Off;
 	Off.Alpha = Pinned.bOff ? FMath::Clamp(OffAlpha, 0.0f, 1.0f) : 0.0f;

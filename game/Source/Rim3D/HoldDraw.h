@@ -6,7 +6,9 @@
 #include "ColonySim/Hold.h"
 
 class ASimPawnActor;
+struct FMakeHumanCapsule;
 struct FMakeHumanHandGoal;
+class UStaticMeshComponent;
 class UAnimSequence;
 class USkeletalMeshComponent;
 namespace colony { class DefDatabase; }
@@ -126,9 +128,26 @@ namespace HoldDraw
 
 	/** Sets the arm solver's goals for a pinned weapon (PinHands' world transforms) on a MakeHuman body: the main hand
 	 *  in Space (component space, or offset from Anchor's bone for EMakeHumanGoalSpace::Anchor, so it rides with the
-	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. */
+	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. Shape (the weapon's own frame,
+	 *  before its size; WeaponShape) is given to the solver so both elbows swing round the weapon, not through it. */
 	void ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-					 float OffAlpha);
+					 float OffAlpha, const TArray<FMakeHumanCapsule>* Shape = nullptr);
+
+	/**
+	 * A weapon model's shape as round-ended tubes in its own frame (cm, before its size), for keeping arms out of it
+	 * (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30): the model and its attached parts are cut
+	 * into slices along the barrel and each slice's cross-section is covered by one to four tubes, so a thin barrel, a
+	 * deep stock, a scope or a magazine each get their own size. Read once per model from its vertices (the box of its
+	 * bounds where a build keeps no copy of them) and cached. Empty for a component with no mesh.
+	 */
+	const TArray<FMakeHumanCapsule>& WeaponShape(const UStaticMeshComponent* Body);
+
+	/** WeaponShape's cutting, from points in the weapon's frame (exposed for the smoke tests' notes). */
+	void ShapeFromPoints(const TArray<FVector3f>& Points, TArray<FMakeHumanCapsule>& Out);
+
+	/** How deep (cm) a drawn arm's flesh goes into a weapon drawn at Weapon (world, with its size) with this Shape, the
+	 *  hand's end of the forearm and the shoulder's ball left out as the arm solver does: 0 when clear. */
+	float DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, const FTransform& Weapon, const TArray<FMakeHumanCapsule>& Shape);
 
 	/** Measures a drawn arm as people's joints do (colony::arm::measureArm on the bones as drawn now): elbow bend,
 	 *  forearm twist, wrist bend. Up, Forward and Right are the body's axes in world space. False without the bones. */

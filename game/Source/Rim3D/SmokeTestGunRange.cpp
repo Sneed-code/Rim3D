@@ -9,6 +9,7 @@
 #include "Camera/CameraComponent.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -146,6 +147,12 @@ namespace
 		int32 ArmFails = 0;
 		int32 ArmShort = 0;
 		float ArmWorstGap = 0.0f;
+		// Arms clear of the gun (sneed 2026-11-30): hand-frames on a gun, how many had an arm drawn into it, the worst.
+		int32 ClipFrames = 0;
+		int32 ClipBad = 0;
+		float ClipWorst = 0.0f;
+		float ClipNaturalWorst = 0.0f;
+		TMap<FString, float> ClipWorstBy;
 		float ArmWorstTwist = 0.0f;
 		float ArmWorstWrist = 0.0f;
 		float ArmWorstElbow = 0.0f;
@@ -796,6 +803,37 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						}
 					}
 					State->ArmWorstGap = FMath::Max(State->ArmWorstGap, Gap);
+					// Arms clear of the gun (sneed 2026-11-30: "review all ranged weapons and ensure there's none of this
+					// going on at rest or when aiming"): the drawn arm's flesh against the drawn gun's shape, every frame a
+					// hand holds a rack gun in third person. Over 2.5 cm in counts (a cm or so is an arm resting on it).
+					const int32 HeldNow = G->GetHeldRackIndex();
+					const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+					const UStaticMeshComponent* GunNow = Draw ? Draw->GetHandsComponent(State->Player) : nullptr;
+					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && GunNow && GunNow->IsVisible())
+					{
+						const TArray<FMakeHumanCapsule>& GunShape = HoldDraw::WeaponShape(GunNow);
+						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
+						float SolvedClip = 0.0f, NaturalClip = 0.0f;
+						Anim->GetArmClip(bRight, SolvedClip, NaturalClip);
+						++State->ClipFrames;
+						State->ClipWorst = FMath::Max(State->ClipWorst, DrawnClip);
+						State->ClipNaturalWorst = FMath::Max(State->ClipNaturalWorst, NaturalClip);
+						const FString ClipKey = FString::Printf(TEXT("%s %s %s"), *Label(), Body->GetAimBlend() > 0.5f ? TEXT("aimed") : TEXT("ready"), bRight ? TEXT("right") : TEXT("left"));
+						float& WorstClip = State->ClipWorstBy.FindOrAdd(ClipKey);
+						if (DrawnClip > 2.5f)
+						{
+							++State->ClipBad;
+							if (DrawnClip > WorstClip + 1.0f)
+							{
+								colony::arm::ArmAngles AskedNow;
+								float CurlNow = 0.0f, SwingNow = 0.0f;
+								Anim->GetWantedArm(bRight, AskedNow, CurlNow, SwingNow);
+								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f, natural elbow would be %.1f; elbow swung %.0f deg; %d tubes)"),
+									*ClipKey, DrawnClip, SolvedClip, NaturalClip, SwingNow, GunShape.Num()));
+							}
+						}
+						WorstClip = FMath::Max(WorstClip, DrawnClip);
+					}
 					if (Short > 3.0f || Gap > 3.0f)
 					{
 						++State->ArmShort;
@@ -1194,7 +1232,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				const bool bScopedGun = TourGun && TourGun->ScopeFov > 0.0f && G->HasModel(State->GunTour);
 				const float T = State->StepTime;
 				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
-				Body->SetScriptedAim(T > 2.2f);
+				// Aimed from 2.2 s to 4.8 s; then at the ready again for the ready close-ups (sneed 2026-11-30: the arm went
+				// through the gun at rest, which only the far ready picture showed).
+				Body->SetScriptedAim(T > 2.2f && T < 4.8f);
 				// The close-ups need the body seen: no scope view while the outside camera looks at it.
 				Body->SetScopeAllowed(T < 3.5f);
 				if (At(2.0f))
@@ -1219,7 +1259,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						Fail(FString::Printf(TEXT("gunrange: %s drew first-person arms; the game is third person only"), *Name));
 					}
 				}
-				if (const ASimPawnActor* Me = PlayerActor(); Me && T > 3.5f)
+				if (const ASimPawnActor* Me = PlayerActor(); Me && T > 3.5f && T < 4.8f)
 				{
 					// From the side, close: is the stock clear of the head, the cheek on it? Then from the front left: the
 					// barrel ahead of the face, both hands on the gun.
@@ -1242,7 +1282,30 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				{
 					Picture(*FString::Printf(TEXT("hold_%s_3p_front"), *Name));
 				}
-				if (T > 4.8f)
+				if (const ASimPawnActor* Me = PlayerActor(); Me && T >= 4.8f)
+				{
+					// At the ready, close: the right side (the stock against the arm), then the front left (the support arm
+					// under the gun), as in sneed's pictures.
+					const FVector Chest = Me->GetActorLocation() + Me->GetActorUpVector() * (125.0 * Me->GetBodyScale());
+					if (T < 5.9f)
+					{
+						ShotLook(Chest + Me->GetActorRightVector() * 120.0 + Me->GetActorForwardVector() * 30.0, Chest + Me->GetActorForwardVector() * 15.0);
+					}
+					else
+					{
+						ShotLook(Chest + Me->GetActorForwardVector() * 130.0 - Me->GetActorRightVector() * 60.0 - Me->GetActorUpVector() * 25.0,
+							Chest + Me->GetActorForwardVector() * 15.0);
+					}
+				}
+				if (At(5.8f))
+				{
+					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_side"), *Name));
+				}
+				if (At(6.5f))
+				{
+					Picture(*FString::Printf(TEXT("hold_%s_3p_ready_front"), *Name));
+				}
+				if (T > 6.7f)
 				{
 					ShotDone();
 					Body->SetScriptedAim(false);
@@ -1404,6 +1467,26 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		PhaseNumbers.Add(TEXT("arm_frames_checked"), State->ArmFrames);
 		PhaseNumbers.Add(TEXT("arm_limit_fails"), State->ArmFails);
 		PhaseNumbers.Add(TEXT("arm_hand_short"), State->ArmShort);
+		PhaseNumbers.Add(TEXT("arm_gun_frames"), State->ClipFrames);
+		PhaseNumbers.Add(TEXT("arm_in_gun"), State->ClipBad);
+		Notes.Add(FString::Printf(TEXT("gunrange: arms against the gun on %d hand-frames: %d with an arm over 2.5 cm in, worst %.1f cm (the natural elbow would have gone %.1f cm in)"),
+			State->ClipFrames, State->ClipBad, State->ClipWorst, State->ClipNaturalWorst));
+		{
+			TArray<FString> Keys;
+			State->ClipWorstBy.GetKeys(Keys);
+			Keys.Sort();
+			FString Line;
+			for (const FString& K : Keys)
+			{
+				Line += FString::Printf(TEXT("%s%s %.1f"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K]);
+			}
+			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm): %s"), *Line));
+		}
+		// A few frames at a switch or a blend are allowed (under 2%); more is a hold whose arm goes through the gun.
+		if (State->ClipFrames > 0 && State->ClipBad * 50 > State->ClipFrames)
+		{
+			Fail(FString::Printf(TEXT("gunrange: %d of %d hand-frames with an arm through the gun (see the ARM IN GUN notes)"), State->ClipBad, State->ClipFrames));
+		}
 		Notes.Add(FString::Printf(TEXT("gunrange: arms checked on %d hand-frames: %d outside human limits, %d off the grip; worst twist %.0f, wrist %.0f, elbow %.0f deg, out of reach %.1f cm, drawn off the goal %.1f cm"),
 			State->ArmFrames, State->ArmFails, State->ArmShort, State->ArmWorstTwist, State->ArmWorstWrist, State->ArmWorstElbow, State->ArmWorstShort, State->ArmWorstGap));
 		// A few frames off at a switch or a clip's blend are allowed (under 1%); more is a hold that doesn't fit the body.

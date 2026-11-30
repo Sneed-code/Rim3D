@@ -161,6 +161,14 @@ enum class EMakeHumanGoalSpace : uint8
 	AnchorFull, // in a bone's whole transform this very pose (turns with it too: a weapon riding a rolling body)
 };
 
+/** A round-ended tube (cm): a held weapon's shape for the arm solver to keep the arms out of (FMakeHumanHandGoal::Obstacles). */
+struct FMakeHumanCapsule
+{
+	FVector A = FVector::ZeroVector;
+	FVector B = FVector::ZeroVector;
+	float Radius = 0.0f;
+};
+
 /** A hand's goal for the arm solver (FMakeHumanArmsNode). */
 struct FMakeHumanHandGoal
 {
@@ -177,6 +185,9 @@ struct FMakeHumanHandGoal
 	FVector Pole = FVector::ZeroVector; // component-space direction the elbow points; zero: naturally down and out
 	bool bElbowPoint = false;           // instead, a component-space point the elbow bends towards
 	FVector ElbowPoint = FVector::ZeroVector;
+	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
+	 *  instead of through it (docs/design/weapon-hold.md, "Arms clear of the gun"). Set on the main hand's goal. */
+	TArray<FMakeHumanCapsule> Obstacles;
 };
 
 /**
@@ -223,6 +234,8 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
+	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
+	float ClipNatural[2] = {0.0f, 0.0f}; // ...and would have with its elbow the natural way (tests: what the swing saved)
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -346,6 +359,8 @@ public:
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
+	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
+	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural) const;
 	FMakeHumanHandGoal HandGoals[2];  // 0 left, 1 right
 	bool bAxesOverride = false;
 	FVector AxesUp = FVector::UpVector;

@@ -186,10 +186,73 @@ HandFrame clampHand(const V3& forearm, const V3& hinge, const HandFrame& want, c
     return out;
 }
 
+double segmentDistance(const V3& p0, const V3& p1, const V3& q0, const V3& q1) {
+    // Closest points of two segments (Ericson, Real-Time Collision Detection 5.1.9).
+    const V3 d1 = sub(p1, p0);
+    const V3 d2 = sub(q1, q0);
+    const V3 r = sub(p0, q0);
+    const double a = dot(d1, d1);
+    const double e = dot(d2, d2);
+    const double f = dot(d2, r);
+    double s = 0.0;
+    double t = 0.0;
+    if (a <= 1e-12 && e <= 1e-12) {
+        return length(r);
+    }
+    if (a <= 1e-12) {
+        t = armClamp(f / e, 0.0, 1.0);
+    } else {
+        const double c = dot(d1, r);
+        if (e <= 1e-12) {
+            s = armClamp(-c / a, 0.0, 1.0);
+        } else {
+            const double b = dot(d1, d2);
+            const double denom = a * e - b * b;
+            s = denom > 1e-12 ? armClamp((b * f - c * e) / denom, 0.0, 1.0) : 0.0;
+            t = (b * s + f) / e;
+            if (t < 0.0) {
+                t = 0.0;
+                s = armClamp(-c / a, 0.0, 1.0);
+            } else if (t > 1.0) {
+                t = 1.0;
+                s = armClamp((b - c) / a, 0.0, 1.0);
+            }
+        }
+    }
+    return length(sub(add(p0, mul(d1, s)), add(q0, mul(d2, t))));
+}
+
+double capsuleOverlap(const Capsule& a, const Capsule& b) {
+    return std::max(0.0, a.radius + b.radius - segmentDistance(a.a, a.b, b.a, b.b));
+}
+
+double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles) {
+    if (obstacles.items == nullptr || obstacles.count <= 0) {
+        return 0.0;
+    }
+    const double lower = length(sub(wrist, elbow));
+    const double keep = lower - std::max(0.0, obstacles.handFree);
+    const double upper = length(sub(elbow, shoulder));
+    const double skip = std::min(std::max(0.0, obstacles.shoulderFree), upper * 0.8);
+    const Capsule upperArm{add(shoulder, mul(normal(sub(elbow, shoulder)), skip)), elbow, obstacles.upperRadius};
+    const bool bForearm = keep > 0.5;
+    const Capsule foreArm{elbow, bForearm ? add(elbow, mul(normal(sub(wrist, elbow)), keep)) : elbow, obstacles.lowerRadius};
+    double upperDeep = 0.0;
+    double lowerDeep = 0.0;
+    for (int i = 0; i < obstacles.count; ++i) {
+        const Capsule& o = obstacles.items[i];
+        upperDeep = std::max(upperDeep, capsuleOverlap(upperArm, o) - obstacles.skin);
+        if (bForearm) {
+            lowerDeep = std::max(lowerDeep, capsuleOverlap(foreArm, o) - obstacles.skin);
+        }
+    }
+    return std::max(0.0, upperDeep) + std::max(0.0, lowerDeep);
+}
+
 SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLength, const V3& target,
                           const V3& basePole, const HandFrame& hand, const V3& up, const V3& forward, const V3& right,
                           bool bRight, const Limits& limits, double neutralFlex, double neutralDeviation,
-                          double maxSwivel, double previousSwivel) {
+                          double maxSwivel, double previousSwivel, const ArmObstacles& obstacles) {
     SwivelChoice best;
     best.pole = basePole;
     const V3 axis = normal(sub(target, shoulder));
@@ -219,11 +282,13 @@ SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLe
         const V3 elbowFrom = mul(sub(solve.elbow, shoulder), 1.0 / u);
         const double raised = std::max(0.0, dot(elbowFrom, upN) - 0.15);
         const double inward = std::max(0.0, -dot(elbowFrom, outN) - 0.1);
+        const double clip = armClip(shoulder, solve.elbow, solve.wrist, obstacles);
         out.pole = pole;
         out.swivel = swivel;
         out.excess = excess;
-        return excess * 4.0 + std::fabs(swivel) * 0.1 + std::fabs(swivel - previousSwivel) * 0.06 + raised * 120.0 +
-               inward * 120.0;
+        out.clip = clip;
+        return excess * 4.0 + clip * kArmClipCost + std::fabs(swivel) * 0.1 + std::fabs(swivel - previousSwivel) * 0.06 +
+               raised * 120.0 + inward * 120.0;
     };
     double bestCost = 1e18;
     const int coarse = static_cast<int>(std::floor(span / 5.0));
