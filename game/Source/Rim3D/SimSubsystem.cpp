@@ -297,6 +297,7 @@ void USimSubsystem::Deinitialize()
 bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 {
 	StartOptions = Options;
+	bTitleRunning = Options.bTitle;
 	DataRoot = Options.DataRoot.IsEmpty() ? SimBridgeDefaultDataRoot() : Options.DataRoot;
 
 	// A broken data folder is an error and the sim starts without defs; a missing one is a warning.
@@ -401,7 +402,7 @@ void USimSubsystem::AdvanceFrame(float DeltaTime)
 	if (Speed > 0)
 	{
 		// The autosave clock is real time (not the sped-up or slowed sim): unpaused play of a normal game only.
-		if (!StartOptions.bTitle && !DebugScenes::IsDebugScene())
+		if (!bTitleRunning && !DebugScenes::IsDebugScene())
 		{
 			AutosaveRealClock += FMath::Min(static_cast<double>(FApp::GetDeltaTime()), 1.0);
 		}
@@ -748,6 +749,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.DayMinutes = Sim->dayMinutes();  // the save's day length
 	StartOptions.Scenario = UTF8_TO_TCHAR(Settings.scenario.c_str());
 	StartOptions.bTitle = false;  // a loaded game is a game, not the title's backdrop
+	bTitleRunning = false;
 	ResetAfterSimChange();
 	UE_LOG(LogColonySim, Display, TEXT("Loaded %s: day %lld, %d things"), *Path, static_cast<long long>(Sim->time().day() + 1), static_cast<int32>(Current.things.size()));
 	SimBridgeScreenMessage(11, 3.0f, FColor::Green, FString::Printf(TEXT("Loaded: %s"), *Clean));
@@ -927,7 +929,7 @@ bool USimSubsystem::HandleKey(const FKey& Key)
 	else if (Key == EKeys::F5)
 	{
 		// Works in any normal game (and the debug scenes), not on the title's backdrop map and not on the death screen.
-		if (!bSavingBlocked && !StartOptions.bTitle)
+		if (!bSavingBlocked && !bTitleRunning)
 		{
 			QuickSave();
 		}

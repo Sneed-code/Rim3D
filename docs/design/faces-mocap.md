@@ -40,6 +40,8 @@ turns it off. Faces further away stay still (cheap).
 
 The Debug creator drives its own faces (expressions, blink, talk) unless its Face tab's "Facial capture" emotion is set.
 
+The creator's Looks tab plays any made or captured expression on a loop (`FPawnFacePreview`, `new-game.md`).
+
 ## Next
 
 - Lip sync from speech audio when pawns get voices (BEAT has the takes' audio; NVIDIA Audio2Face makes ARKit curves from

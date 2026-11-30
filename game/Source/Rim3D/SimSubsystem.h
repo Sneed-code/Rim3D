@@ -207,8 +207,10 @@ public:
 	int32 GetDefCount() const { return Defs ? static_cast<int32>(Defs->size()) : 0; }
 	const FString& GetDataRoot() const { return DataRoot; }
 	const FSimStartOptions& GetStartOptions() const { return StartOptions; }
-	/** True while the sim is only the title screen's backdrop (FSimStartOptions::bTitle). */
-	bool IsTitleBackdrop() const { return StartOptions.bTitle; }
+	/** True while the running sim is only the title screen's backdrop (it was started with FSimStartOptions::bTitle). Not
+	 *  the pending options: New colony sets them for the landing (bTitle off) while the title's sim still runs behind the
+	 *  world map, which made the sound play the rainforest's cicadas there (sneed 2026-11-30). */
+	bool IsTitleBackdrop() const { return bTitleRunning; }
 	/** Sets the options the next start reads (the world map's Start here takes them) without starting a sim. */
 	void SetStartOptions(const FSimStartOptions& Options) { StartOptions = Options; }
 
@@ -254,6 +256,7 @@ private:
 	std::unique_ptr<colony::Sim> Sim;
 	std::shared_ptr<const colony::DefDatabase> Defs;
 	FSimStartOptions StartOptions;
+	bool bTitleRunning = false;  // the running sim was started as the title's backdrop
 	FString DataRoot;
 	TSharedPtr<FSimInputProcessor> InputProcessor;
 

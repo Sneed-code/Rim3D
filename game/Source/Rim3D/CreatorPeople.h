@@ -81,7 +81,7 @@ namespace CreatorPeople
 
 	/**
 	 * Chosen cosmetics (never generated; docs/design/new-game.md): genital (-1 smaller .. 1 larger), pigment (0 .. 1, how
-	 * much darker the nipples and genitals are than the skin), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
+	 * much darker the nipples and genitals are than the skin), chinShadow (0 .. 1, the dark crease under the lower lip), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
 	 * and up to four marks mark<m>Design (index into the designs, -1 none), mark<m>Area (index into MarkAreas),
 	 * mark<m>Size (cm), mark<m>Angle (degrees), mark<m>Opacity, mark<m>R/G/B (ink or paint, sRGB).
 	 */
@@ -95,4 +95,12 @@ namespace CreatorPeople
 	bool MarkDesignTakesColour(int32 Index);
 	/** The body areas a mark can go on for this look's base (sorted names, e.g. UpperArmL). */
 	TArray<FString> MarkAreas(const FLook& Look);
+
+	/** Every facial expression the game has, for the character screen's viewer (sneed 2026-11-30): the creator's made
+	 *  expressions (smile, frown, angry, in pain...) and then the captured emotions of the facial motion capture
+	 *  (docs/design/faces-mocap.md), which pawns show by mood. ShowExpression loops one on the pawn's face
+	 *  (ASimPawnActor::ShowFacePreview); a negative index stops it. */
+	int32 ExpressionCount();
+	FString ExpressionLabel(int32 Index);
+	void ShowExpression(int32 Index, ASimPawnActor& Pawn);
 }

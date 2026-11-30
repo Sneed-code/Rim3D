@@ -20,6 +20,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SoundSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "TitleStage.h"
 
@@ -279,9 +280,59 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			Fail(TEXT("newgame_people: you have traits (who you are is cosmetic for now)"));
 		}
+		// sneed 2026-11-30: no jungle bed (the cicadas) behind the character screens.
+		if (const USoundSubsystem* Sound = GetWorld()->GetSubsystem<USoundSubsystem>(); Sound && !Sound->GetBed().IsEmpty())
+		{
+			Fail(FString::Printf(TEXT("newgame_people: the ambience bed %s plays behind the character screen"), *Sound->GetBed()));
+		}
 		State->RerolledName = Sim->colonistOf(People[2]) ? Sim->colonistOf(People[2])->firstName : std::string();
 	};
 	Phases.Add(MoveTemp(PeoplePhase));
+
+	// 3. The expression viewer (sneed 2026-11-30): every expression listed, one looping on your face while the game is
+	// paused behind the screen.
+	FPhase ExpressionPhase;
+	ExpressionPhase.Name = TEXT("newgame_expressions");
+	ExpressionPhase.WarmupSeconds = 6.0f;
+	ExpressionPhase.MeasureSeconds = 0.3f;
+	ExpressionPhase.Setup = [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+		ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+		const int32 Count = CreatorPeople::ExpressionCount();
+		FString Labels;
+		for (int32 e = 0; e < Count; ++e)
+		{
+			Labels += (e > 0 ? TEXT(", ") : TEXT("")) + CreatorPeople::ExpressionLabel(e);
+		}
+		UE_LOG(LogTemp, Display, TEXT("NEWGAME expressions (%d): %s"), Count, *Labels);
+		if (Count < 13 || !Actor)
+		{
+			Fail(FString::Printf(TEXT("newgame_expressions: %d expressions listed, or no body to show them on"), Count));
+			return;
+		}
+		CreatorPeople::ShowExpression(0, *Actor);  // Smile
+	};
+	ExpressionPhase.Verify = [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+		ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+		if (!Actor)
+		{
+			return;
+		}
+		const FPawnFacePreview& Preview = Actor->GetFacePreview();
+		UE_LOG(LogTemp, Display, TEXT("NEWGAME expression viewer: on %d, loops %d, amount %.2f, live face %d"), Preview.IsOn() ? 1 : 0,
+			Preview.GetLoops(), Preview.GetAmount(), Actor->IsLiveFaceActive() ? 1 : 0);
+		if (!Preview.IsOn() || Preview.GetLoops() < 1)
+		{
+			Fail(TEXT("newgame_expressions: the smile did not loop on your face behind the paused game"));
+		}
+		Actor->StopFacePreview();
+	};
+	Phases.Add(MoveTemp(ExpressionPhase));
 
 	// 3a. You with dark skin, seen from the lit side (sneed 2026-11-26: on this screen a Melanesian woman's lit skin washed
 	// out to white; the Debug creator never showed it). -NewGameEthnicity=<label or number> picks another preset.

@@ -84,6 +84,10 @@ public:
 	/** New-game mode (docs/design/new-game.md): only tiles of these biomes (Biomes defNames) can be settled, the others
 	 *  are dimmed, the button reads "Land here" and Back returns to the menu. An empty list ends the mode. */
 	void SetNewGame(const TArray<FString>& Biomes);
+	/** New-game mode over a colony already made for the character screens (Back from "Who you are", sneed 2026-11-30):
+	 *  its own world is shown with its tile picked, and landing on that same tile again keeps that colony and its people
+	 *  as they were edited (no new start, so no wait); another tile starts a new one. */
+	void ReopenNewGame(const TArray<FString>& Biomes);
 	bool IsNewGame() const { return bNewGame; }
 	/** True once after a landing in new-game mode (StartHere started the colony). */
 	bool ConsumeLanding();
@@ -121,6 +125,8 @@ private:
 	bool bNewGame = false;
 	/** Set by SetNewGame: the next draw picks a random valid site once. */
 	bool bPickOnOpen = false;
+	/** ReopenNewGame: landing on the running sim's own start tile keeps it. */
+	bool bKeepIfSameTile = false;
 	bool bLanded = false;
 	bool bCancelled = false;
 	TArray<FString> NewGameBiomes;

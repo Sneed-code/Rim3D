@@ -645,7 +645,8 @@ private:
 	int32 PainFacesShown = 0;
 	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
 	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
-	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta);
+	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta);
+	FPawnFacePreview FacePreview;     // the character screen's expression viewer, over everything else while on
 	FPawnFacePlayer LiveFace;
 	FRandomStream LiveFaceRandom;
 	TMap<FName, float> LiveFaceSet;   // what it set last, to clear what is no longer driven
@@ -658,6 +659,12 @@ public:
 	 *  instead of the sim's (none: the sim's), talking or not. */
 	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
+	/** The character screen's expression viewer on this face (FPawnFacePreview): a creator expression's units, a captured
+	 *  emotion, or off. It plays in real time, also while the game is paused behind the screen. */
+	void ShowFacePreview(const TArray<TPair<FName, float>>& Units) { FacePreview.ShowUnits(Units); }
+	void ShowFacePreviewCaptured(FName Emotion) { FacePreview.ShowCaptured(Emotion); }
+	void StopFacePreview() { FacePreview.Stop(); }
+	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }
 	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }
 private:
 	int32 ZoneKicks = 0;

@@ -65,3 +65,42 @@ struct FPawnFacePlayer
 	/** The morph weights for the curves now, times Amount, added into Out (by morph name). */
 	void AddMorphs(TMap<FName, float>& Out, float Amount) const;
 };
+
+/**
+ * The character screen's expression viewer (sneed 2026-11-30: "an option in character creator that shows all the facial
+ * expressions we have ... the animation will be a loop until its de selected ... it will do the expression in full with
+ * all variations, then naturally revert back to neutral then repeat a moment later"). One expression shown over and over:
+ * eased in from a still face, held, eased back out, a rest, again. A creator expression (face units and weights) holds
+ * at full with a blink in it; a captured emotion plays its next take each time round, so every take of it is seen.
+ */
+struct FPawnFacePreview
+{
+	static constexpr float InSeconds = 0.5f;
+	static constexpr float HoldSeconds = 1.8f;      // a creator expression's hold
+	static constexpr float TakeSeconds = 4.0f;      // the most of a captured take shown each time round
+	static constexpr float OutSeconds = 0.8f;
+	static constexpr float RestSeconds = 1.0f;
+
+	/** Shows a creator expression (morph name, weight), or stops with an empty list. Same list again: carries on. */
+	void ShowUnits(const TArray<TPair<FName, float>>& Units);
+	/** Shows a captured emotion's takes one after another (assets/face_mocap). */
+	void ShowCaptured(FName Emotion);
+	void Stop();
+	bool IsOn() const { return bOn; }
+	/** Moves on by Delta real seconds and adds the face now into Out (by morph name). */
+	void Tick(float Delta, TMap<FName, float>& Out);
+	/** Times round so far, and how far into the current one (0 still .. 1 full), for tests. */
+	int32 GetLoops() const { return Loops; }
+	float GetAmount() const { return Amount; }
+
+private:
+	float HoldFor() const;
+	bool bOn = false;
+	bool bCaptured = false;
+	TArray<TPair<FName, float>> Units;
+	FName Emotion;
+	int32 Take = 0;
+	int32 Loops = 0;
+	float Time = 0.0f;
+	float Amount = 0.0f;
+};

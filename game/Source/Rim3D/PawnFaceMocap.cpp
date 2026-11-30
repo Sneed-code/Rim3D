@@ -187,3 +187,145 @@ void FPawnFacePlayer::AddMorphs(TMap<FName, float>& Out, float Amount) const
 		}
 	}
 }
+
+void FPawnFacePreview::ShowUnits(const TArray<TPair<FName, float>>& NewUnits)
+{
+	if (NewUnits.IsEmpty())
+	{
+		Stop();
+		return;
+	}
+	bool bSame = bOn && !bCaptured && NewUnits.Num() == Units.Num();
+	for (int32 i = 0; bSame && i < Units.Num(); ++i)
+	{
+		bSame = Units[i].Key == NewUnits[i].Key && Units[i].Value == NewUnits[i].Value;
+	}
+	if (bSame)
+	{
+		return;
+	}
+	bOn = true;
+	bCaptured = false;
+	Units = NewUnits;
+	Emotion = NAME_None;
+	Time = 0.0f;
+	Loops = 0;
+}
+
+void FPawnFacePreview::ShowCaptured(FName NewEmotion)
+{
+	if (bOn && bCaptured && Emotion == NewEmotion)
+	{
+		return;
+	}
+	bOn = true;
+	bCaptured = true;
+	Units.Reset();
+	Emotion = NewEmotion;
+	Take = 0;
+	Time = 0.0f;
+	Loops = 0;
+}
+
+void FPawnFacePreview::Stop()
+{
+	bOn = false;
+	Units.Reset();
+	Emotion = NAME_None;
+	Time = 0.0f;
+	Amount = 0.0f;
+}
+
+float FPawnFacePreview::HoldFor() const
+{
+	if (!bCaptured)
+	{
+		return HoldSeconds;
+	}
+	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+	const TArray<int32>* Takes = Library.ByEmotion.Find(Emotion);
+	if (!Library.IsLoaded() || !Takes || Takes->IsEmpty())
+	{
+		return HoldSeconds;
+	}
+	const FPawnFaceMocapLibrary::FClip& Clip = Library.Clips[(*Takes)[Take % Takes->Num()]];
+	return FMath::Clamp(static_cast<float>(Clip.Frames - 1) / Library.Fps - InSeconds, 0.5f, TakeSeconds);
+}
+
+void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out)
+{
+	if (!bOn)
+	{
+		return;
+	}
+	Time += FMath::Clamp(Delta, 0.0f, 0.1f);
+	const float Hold = HoldFor();
+	const float Cycle = InSeconds + Hold + OutSeconds + RestSeconds;
+	if (Time >= Cycle)
+	{
+		Time -= Cycle;
+		++Loops;
+		++Take;  // a captured emotion's next take
+	}
+	// Eased in and out (smoothstep), so it grows from and settles back to a still face as a person's would.
+	float T = 0.0f;
+	if (Time < InSeconds)
+	{
+		T = Time / InSeconds;
+	}
+	else if (Time < InSeconds + Hold)
+	{
+		T = 1.0f;
+	}
+	else if (Time < InSeconds + Hold + OutSeconds)
+	{
+		T = 1.0f - (Time - InSeconds - Hold) / OutSeconds;
+	}
+	Amount = T * T * (3.0f - 2.0f * T);
+	if (!bCaptured)
+	{
+		bool bShut = false;
+		for (const TPair<FName, float>& Unit : Units)
+		{
+			Out.FindOrAdd(Unit.Key) += Unit.Value * Amount;
+			bShut |= Unit.Key == FName(TEXT("Face_EyeLeftClosure")) && Unit.Value > 0.5f;
+		}
+		// A blink partway through the hold (not on an expression that shuts the eyes).
+		const float InHold = Time - InSeconds - Hold * 0.45f;
+		if (!bShut && InHold > 0.0f && InHold < 0.14f)
+		{
+			Out.FindOrAdd(TEXT("Face_EyeLeftClosure")) = 1.0f;
+			Out.FindOrAdd(TEXT("Face_EyeRightClosure")) = 1.0f;
+		}
+		return;
+	}
+	// A captured take, from its start, faded in and out by the same curve (the actor was talking: the mouth moves too).
+	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+	const TArray<int32>* Takes = Library.ByEmotion.Find(Emotion);
+	if (!Library.IsLoaded() || !Takes || Takes->IsEmpty() || Amount <= 0.0f)
+	{
+		return;
+	}
+	const FPawnFaceMocapLibrary::FClip& Clip = Library.Clips[(*Takes)[Take % Takes->Num()]];
+	if (Clip.Frames < 2)
+	{
+		return;
+	}
+	const float At = FMath::Clamp(FMath::Min(Time, InSeconds + Hold + OutSeconds) * Library.Fps, 0.0f, static_cast<float>(Clip.Frames - 1));
+	const int32 Frame = FMath::Min(FMath::FloorToInt32(At), Clip.Frames - 2);
+	const float Between = At - static_cast<float>(Frame);
+	const uint8* A = Clip.Data.GetData() + Frame * FPawnFaceMocapLibrary::Channels;
+	const uint8* B = A + FPawnFaceMocapLibrary::Channels;
+	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
+	{
+		const float Curve = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount;
+		if (Curve <= 0.001f)
+		{
+			continue;
+		}
+		for (const FPawnFaceMocapLibrary::FDrive& Drive : Library.Drives[c])
+		{
+			Out.FindOrAdd(Library.Morphs[Drive.Morph]) += Curve * Drive.Weight;
+		}
+	}
+}

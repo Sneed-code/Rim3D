@@ -842,6 +842,27 @@ void UColonyHudSubsystem::SendPendingNarrator(USimSubsystem& Bridge)
 	}
 }
 
+TArray<FString> UColonyHudSubsystem::NewScenarioBiomes(const USimSubsystem& Bridge) const
+{
+	// The biomes a site may be in: the scenario's `siteBiomes`, else its `biome` (docs/design/new-game.md).
+	TArray<FString> Biomes;
+	if (const colony::DefDatabase* Defs = Bridge.GetDefs().get())
+	{
+		if (const colony::Def* Scenario = Defs->find("Scenarios", TCHAR_TO_UTF8(*NewScenario)))
+		{
+			for (size_t i = 0; i < Scenario->count("siteBiomes"); ++i)
+			{
+				Biomes.Add(UTF8_TO_TCHAR(Scenario->textAt("siteBiomes", i).c_str()));
+			}
+			if (Biomes.IsEmpty() && !Scenario->text("biome").empty())
+			{
+				Biomes.Add(UTF8_TO_TCHAR(Scenario->text("biome").c_str()));
+			}
+		}
+	}
+	return Biomes;
+}
+
 bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 {
 	USimSubsystem* Bridge = GetBridge();
@@ -864,22 +885,7 @@ bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 	Options.DayMinutes = USimSubsystem::GetSavedDayMinutes();
 	bNarratorPending = true;
 	NarratorGeneration = Bridge->GetSimGeneration();
-	// The biomes a site may be in: the scenario's `siteBiomes`, else its `biome` (docs/design/new-game.md).
-	TArray<FString> Biomes;
-	if (const colony::DefDatabase* Defs = Bridge->GetDefs().get())
-	{
-		if (const colony::Def* Scenario = Defs->find("Scenarios", TCHAR_TO_UTF8(*NewScenario)))
-		{
-			for (size_t i = 0; i < Scenario->count("siteBiomes"); ++i)
-			{
-				Biomes.Add(UTF8_TO_TCHAR(Scenario->textAt("siteBiomes", i).c_str()));
-			}
-			if (Biomes.IsEmpty() && !Scenario->text("biome").empty())
-			{
-				Biomes.Add(UTF8_TO_TCHAR(Scenario->text("biome").c_str()));
-			}
-		}
-	}
+	const TArray<FString> Biomes = NewScenarioBiomes(*Bridge);
 	if (bPickSite)
 	{
 		// The world map picks the tile; its "Land here" starts the sim with these options and opens the people page.
@@ -928,7 +934,12 @@ void UColonyHudSubsystem::DrawMainMenu(USimSubsystem& Bridge)
 	}
 	else
 	{
-		EndPeopleCamera();
+		// Over a colony made for the people pages (backed out to the scenario), its glade stays behind the veil: ending the
+		// people camera there left Unreal's empty default view (sneed 2026-11-30: "it still shows the default ue 5 screen").
+		if (!bPregameColony || Bridge.IsTitleBackdrop())
+		{
+			EndPeopleCamera();
+		}
 		// The title's own living backdrop (a wild rainforest map) gets a slow camera of its own; over a game in progress
 		// the menu shows that game behind it.
 		if (Bridge.IsTitleBackdrop())

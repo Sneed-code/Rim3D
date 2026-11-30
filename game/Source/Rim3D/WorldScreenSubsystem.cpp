@@ -438,6 +438,22 @@ void UWorldScreenSubsystem::SetNewGame(const TArray<FString>& Biomes)
 	bLanded = false;
 	bCancelled = false;
 	bPickOnOpen = bNewGame;
+	bKeepIfSameTile = false;
+}
+
+void UWorldScreenSubsystem::ReopenNewGame(const TArray<FString>& Biomes)
+{
+	SetNewGame(Biomes);
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::World* Own = Bridge && Bridge->GetSim() ? Bridge->GetSim()->world() : nullptr;
+	if (Own && !Own->empty())
+	{
+		bPreview = false;
+		Preview.reset();
+		Selected = Own->startTile();
+		bKeepIfSameTile = true;
+	}
+	bOpen = true;
 }
 
 bool UWorldScreenSubsystem::ConsumeLanding()
@@ -914,6 +930,17 @@ bool UWorldScreenSubsystem::StartHere()
 	{
 		return false;
 	}
+	if (bNewGame && bKeepIfSameTile && !bPreview && Bridge->GetSim() && Bridge->GetSim()->world() == World && World->startTile() == Selected)
+	{
+		// The colony behind the character screens is already on this tile: back to it as it was.
+		bOpen = false;
+		bNewGame = false;
+		bKeepIfSameTile = false;
+		bLanded = true;
+		UE_LOG(LogTemp, Display, TEXT("World screen: landed on the same site again; the colony made for it is kept"));
+		return true;
+	}
+	bKeepIfSameTile = false;
 	FSimStartOptions Options = Bridge->GetStartOptions();
 	Options.bWorld = true;
 	Options.WorldSeed = World->seed();
@@ -1036,7 +1063,9 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 	}
 	ImGui::SetNextWindowPos(Viewport->Pos, ImGuiCond_Always);
 	ImGui::SetNextWindowSize(Viewport->Size, ImGuiCond_Always);
-	ImGui::SetNextWindowBgAlpha(0.96f);
+	// Opaque while picking a landing site: whatever stands behind (the title's ship, a half-made colony) is not shown
+	// through it (sneed 2026-11-30: going back to the map showed Unreal's empty default view behind it).
+	ImGui::SetNextWindowBgAlpha(bNewGame ? 1.0f : 0.96f);
 	const ImGuiWindowFlags Flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
 		ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 	if (ImGui::Begin("##WorldScreen", nullptr, Flags))
