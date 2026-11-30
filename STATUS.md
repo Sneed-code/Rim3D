@@ -1,6 +1,20 @@
 # Status
 
-Updated 2026-11-29.
+Updated 2026-11-30.
+
+Hair, skin seams and clothes (sneed, 2026-11-30; Blender scripts, editor commandlets, Unreal creator;
+`docs/design/hair-physics.md` "MetaHuman styles", `scanned-skin.md` "Texture seams", `clothes-draw.md` "Following the
+skin"): **50 hairstyles** in the creator, gendered (women's, men's and shared like bald and afro): the 9 grown ones, three
+new grown ones (wavy, **natural curls**, shoulder waves) and the MetaHuman Creator's **38 strand grooms** (incl. 360
+waves, afro fade, coils, coil buzz, cornrows, curly fade, twisted braids, long afro curls), exported by `ScanSkin -Hair`
+(art step `metahuman-hair-export`) and moved onto our heads by `mh_hair_import.py` inside `grow_hair.py`, so they get the
+collision barrier, hat versions and slider fit of the grown ones. **Short hair** no longer sinks into the skull (forehead
+collision shapes, narrower parting). **Braids stay plaited** (stiffer guides along the plait, `hair_grooms.json` "bend").
+The **reddish lines at the waist and thighs** were the MetaHuman body texture's seams baked in: scan detail now fades to
+the MakeHuman skin within 8 mm of them. **No pubic hairs beside the labia.** **Buttocks slider** on the main body panel
+(flat to full, independent of weight), jiggle grows with size. **Clothes follow the skin** under them on every build
+(thin shoulders no longer float, big builds no longer clip): within 3 cm a garment point rides its spot on the skin,
+beyond 7 cm the MakeHuman fit.
 
 Centroid and trooper (sneed, 2026-11-29; Codex models, Unreal, data; `docs/design/codex-models.md` "Centroid and
 trooper"): the centipede is now the **Centroid**, a new Codex model from sneed's ChatGPT picture (5.2 m long, as tall as a
