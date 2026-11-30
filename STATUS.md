@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Zone settings and holsters (sneed, 2026-11-30; Unreal only; `docs/design/orders.md` "Zone settings",
+`docs/design/weapon-hold.md` "Holsters"): **click a zone with the Build menu open, or Shift-click it any time**, and its
+settings open above the Build menu (or above the bar): a growing zone shows a picture for each crop it can grow, and
+hovering one shows its details at the cursor (grow days, yield, skill, fertility, temperatures, research); a stockpile
+shows its priority, a search box and every item group with tick boxes and pictures; an animal zone shows breeding. The
+zone gets a coloured outline; Delete zone needs a second press. **Carried weapons now ride the body**: rifles, big guns
+and two-handed weapons slung across the back (a second one crosses the first), a pistol or one-handed weapon on the right
+hip, a second on the left; placed from the body's own bones each frame, held off the back and thighs by the body's build,
+armour and the weapon's thickness, so nothing pokes through the head or sinks into the body. New smoke `holsters`.
+
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
 `scanned-skin.md` "Lips, chin and eyes"): **no cicadas or weather** on the landing map and character pages (the title
 flag read the next start's options, not the running sim). **Expression viewer** in Looks: a drop-down of all 21 faces,

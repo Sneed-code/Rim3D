@@ -18,6 +18,7 @@
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "WeaponDrawSubsystem.h"
+#include "WeaponHolster.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Clock.h"
@@ -42,9 +43,8 @@ namespace
 
 	// Where weapons sit on a standing pawn, from WeaponDrawSubsystem.cpp (actor space, cm).
 	const FVector MeleeSmokeHands(26.0, 14.0, 118.0);
-	const FVector MeleeSmokeRifleHolster(-14.0, 6.0, 104.0);
-	const FVector MeleeSmokeSidearmHolster(4.0, 23.0, 80.0);
-	const FVector MeleeSmokeMeleeHolster(-2.0, -23.0, 86.0);
+	// Holsters come from the body's bones now (WeaponHolster): the rifle across the back, the revolver on the right hip, the
+	// gladius on the left (UWeaponDrawSubsystem::GetHolster says where, this frame).
 
 	// In the hand: hung on a hand bone (HoldDraw, docs/design/weapon-hold.md), or at the old fixed place when the hands
 	// are off (Weapons.Hands 0).
@@ -74,6 +74,27 @@ namespace
 		FTransform Frame = Owner->GetActorTransform();
 		Frame.SetScale3D(FVector::OneVector);
 		return Frame.InverseTransformPosition(Body->GetSocketLocation(TEXT("pelvis"))).ToString();
+	}
+
+	// How far a slot's weapon is from its holster (cm, world), and the holster's place (WeaponHolster::EPlace); -1 without one.
+	float MeleeSmokeFromHolster(const UWeaponDrawSubsystem* W, colony::Entity Pawn, int32 Slot, int32* OutPlace = nullptr)
+	{
+		FTransform Holster;
+		int32 Place = -1;
+		const UStaticMeshComponent* Component = W ? W->GetSlotComponent(Pawn, Slot) : nullptr;
+		if (OutPlace)
+		{
+			*OutPlace = -1;
+		}
+		if (!Component || !W->GetHolster(Pawn, Slot, Holster, Place))
+		{
+			return -1.0f;
+		}
+		if (OutPlace)
+		{
+			*OutPlace = Place;
+		}
+		return static_cast<float>(FVector::Dist(Component->GetComponentLocation(), Holster.GetLocation()));
 	}
 
 	// Where a component is in its actor's frame (cm), whatever it hangs from.
@@ -117,6 +138,7 @@ namespace
 		float MaxBlock = 0.0f;
 		float LastHealSeconds = 0.0f;
 		FVector PausedRifle = FVector::ZeroVector;
+		float PausedFromBack = 0.0f;
 		float WindupZ = 0.0f;
 		float WindupLean = 0.0f;
 		// A swing played as a motion clip (docs/design/body-motion.md): the clip's seconds left before its blow at the
@@ -461,13 +483,16 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			Fail(FString::Printf(TEXT("holsters: %d weapons are drawn on the protagonist, expected 3"), W->CountVisibleWeapons(State->Me)));
 			return;
 		}
-		const auto Near = [&](int32 Slot, const FVector& Where, const TCHAR* Name)
+		const auto Near = [&](int32 Slot, int32 WantPlace, const TCHAR* Name)
 		{
 			const UStaticMeshComponent* Component = W->GetSlotComponent(State->Me, Slot);
-			if (!Component || !Component->GetRelativeLocation().Equals(Where, 3.0))
+			int32 PlaceGot = -1;
+			const float Off = MeleeSmokeFromHolster(W, State->Me, Slot, &PlaceGot);
+			if (!Component || Off < 0.0f || Off > 3.0f || PlaceGot != WantPlace)
 			{
-				Fail(FString::Printf(TEXT("holsters: the %s is at %s, expected %s (pelvis at %s, attached to %s)"), Name, Component ? *Component->GetRelativeLocation().ToString() : TEXT("nowhere"),
-					*Where.ToString(), *MeleeSmokePelvis(Component), Component && Component->GetAttachParent() ? *Component->GetAttachParent()->GetName() : TEXT("nothing")));
+				Fail(FString::Printf(TEXT("holsters: the %s is %.1f cm from its holster at place %d, expected 0 at place %d (pelvis at %s, attached to %s %s)"), Name, Off, PlaceGot,
+					WantPlace, *MeleeSmokePelvis(Component), Component && Component->GetAttachParent() ? *Component->GetAttachParent()->GetName() : TEXT("nothing"),
+					Component ? *Component->GetAttachSocketName().ToString() : TEXT("")));
 			}
 		};
 		if (const UStaticMeshComponent* Rifle = W->GetSlotComponent(State->Me, 0); !MeleeSmokeInHand(Rifle, MeleeSmokeHands, 3.0))
@@ -475,11 +500,15 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			Fail(FString::Printf(TEXT("holsters: the rifle is not in the hands (at %s on %s)"), Rifle ? *MeleeSmokeActorSpace(*Rifle).ToString() : TEXT("nowhere"),
 				Rifle ? *Rifle->GetAttachSocketName().ToString() : TEXT("nothing")));
 		}
-		Near(1, MeleeSmokeSidearmHolster, TEXT("sidearm on the hip"));
-		if (const UStaticMeshComponent* Melee = W->GetSlotComponent(State->Me, 2); !Melee || FMath::Abs(Melee->GetRelativeLocation().Y - MeleeSmokeMeleeHolster.Y) > 3.0 || Melee->GetRelativeLocation().Z > 100.0)
+		Near(1, static_cast<int32>(WeaponHolster::EPlace::HipRight), TEXT("revolver on the right hip"));
+		Near(2, static_cast<int32>(WeaponHolster::EPlace::HipLeft), TEXT("gladius on the left hip"));
 		{
-			Fail(FString::Printf(TEXT("holsters: the melee weapon is not on the left hip (at %s, expected near %s, pelvis at %s)"), Melee ? *Melee->GetRelativeLocation().ToString() : TEXT("nowhere"),
-				*MeleeSmokeMeleeHolster.ToString(), *MeleeSmokePelvis(Melee)));
+			int32 RiflePlace = -1;
+			MeleeSmokeFromHolster(W, State->Me, 0, &RiflePlace);
+			if (RiflePlace != static_cast<int32>(WeaponHolster::EPlace::Back))
+			{
+				Fail(FString::Printf(TEXT("holsters: the rifle's holster is place %d, expected the back (%d)"), RiflePlace, static_cast<int32>(WeaponHolster::EPlace::Back)));
+			}
 		}
 		if (W->GetHandsComponent(State->Me) != W->GetSlotComponent(State->Me, 0))
 		{
@@ -523,8 +552,8 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			const UStaticMeshComponent* New = W->GetSlotComponent(State->Me, 1);
 			if (Old && New)
 			{
-				State->MaxOldFromHands = FMath::Max<float>(State->MaxOldFromHands, FVector::Dist(Old->GetRelativeLocation(), MeleeSmokeHands));
-				State->MaxNewFromHolster = FMath::Max<float>(State->MaxNewFromHolster, FVector::Dist(New->GetRelativeLocation(), MeleeSmokeSidearmHolster));
+				State->MaxOldFromHands = FMath::Max<float>(State->MaxOldFromHands, FVector::Dist(MeleeSmokeActorSpace(*Old), MeleeSmokeHands));
+				State->MaxNewFromHolster = FMath::Max<float>(State->MaxNewFromHolster, MeleeSmokeFromHolster(W, State->Me, 1));
 			}
 		}
 	}, [=, this]()
@@ -553,10 +582,10 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		const UStaticMeshComponent* Rifle = W->GetSlotComponent(State->Me, 0);
 		const UStaticMeshComponent* Revolver = W->GetSlotComponent(State->Me, 1);
-		if (!Rifle || !Rifle->GetRelativeLocation().Equals(MeleeSmokeRifleHolster, 3.0))
+		if (const float Off = MeleeSmokeFromHolster(W, State->Me, 0); !Rifle || Off < 0.0f || Off > 3.0f)
 		{
-			Fail(FString::Printf(TEXT("switch_key: the rifle is not on the back after the switch (at %s, expected %s, pelvis at %s, attached to %s)"), Rifle ? *Rifle->GetRelativeLocation().ToString() : TEXT("nowhere"),
-				*MeleeSmokeRifleHolster.ToString(), *MeleeSmokePelvis(Rifle), Rifle && Rifle->GetAttachParent() ? *Rifle->GetAttachParent()->GetName() : TEXT("nothing")));
+			Fail(FString::Printf(TEXT("switch_key: the rifle is not on the back after the switch (%.1f cm from its holster, pelvis at %s, attached to %s)"), Off,
+				*MeleeSmokePelvis(Rifle), Rifle && Rifle->GetAttachParent() ? *Rifle->GetAttachParent()->GetName() : TEXT("nothing")));
 		}
 		if (!Revolver || !MeleeSmokeInHand(Revolver, MeleeSmokeHands, 3.0) || W->GetHandsComponent(State->Me) != Revolver)
 		{
@@ -603,7 +632,8 @@ void USmokeTestSubsystem::BuildMeleePhases()
 				Bridge()->SetSpeed(0);
 				if (const UStaticMeshComponent* Rifle = W->GetSlotComponent(State->Me, 0))
 				{
-					State->PausedRifle = Rifle->GetRelativeLocation();
+					State->PausedRifle = MeleeSmokeActorSpace(*Rifle);
+					State->PausedFromBack = MeleeSmokeFromHolster(W, State->Me, 0);
 				}
 			}
 		}
@@ -616,7 +646,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			return;
 		}
 		const float FromHands = FVector::Dist(State->PausedRifle, MeleeSmokeHands);
-		const float FromBack = FVector::Dist(State->PausedRifle, MeleeSmokeRifleHolster);
+		const float FromBack = State->PausedFromBack;
 		if (FromHands < 8.0f || FromBack < 8.0f)
 		{
 			Fail(FString::Printf(TEXT("switch_frozen: the rifle is not part way (%.0f cm from the hand, %.0f cm from the back)"), FromHands, FromBack));
