@@ -16,6 +16,8 @@
 class ASimPawnActor;
 struct FGunRangeGun;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -102,6 +104,8 @@ public:
 	FString DescribePawn(colony::Entity Pawn) const;
 	/** Tests: frames an impale's blade was turned fully through a chest, and how far its line passed from the chest's centre (cm). */
 	int32 GetImpaleFrames() const { return ImpaleFrames; }
+	/** Glowing blades (defs `visual.glow`) lit last frame. */
+	int32 GetGlowingBlades() const { return GlowingBladesShown; }
 	float GetImpaleMiss() const { return ImpaleMiss; }
 	/** Weapons drawn in the hands of pawns now. */
 	int32 CountWeaponsInHands() const;
@@ -186,6 +190,13 @@ private:
 		bool bBoneHolster = false;
 		uint8 HolsterPlace = 0;
 		FTransform HolsterWorld = FTransform::Identity;
+		/** A glowing blade (defs `visual.glow`, the monosword's plasma, sneed 2026-11-30): its sheath (the overlay
+		 *  material), its own light, and how lit it is (0 sheathed to 1 wielded). */
+		TWeakObjectPtr<UMaterialInstanceDynamic> GlowSheath;
+		TWeakObjectPtr<UPointLightComponent> GlowLight;
+		TWeakObjectPtr<UStaticMeshComponent> GlowShell;
+		float Glow = 0.0f;
+		bool bGlowMade = false;
 	};
 
 	struct FPawnWeapons
@@ -236,6 +247,10 @@ private:
 		 *  and the grip and point in the weapon's frame (cm) from the last placing. */
 		float ImpaleBlend = 0.0f;
 		colony::Entity ImpaleTarget = colony::kNoEntity;  // the snapshot names the target only through the wind-up
+		/** The chest the blade is turned through, eased after the drawn bone (a pinned ragdoll still twitches a
+		 *  centimetre or two each frame; aimed at it raw the arm and blade jittered, sneed 2026-11-30), and whose. */
+		FVector ImpaleChest = FVector::ZeroVector;
+		colony::Entity ImpaleChestOf = colony::kNoEntity;
 		FVector PinMain = FVector::ZeroVector;
 		FVector PinTip = FVector::ZeroVector;
 		/** How far the finisher's weapon had to come back to stay in reach (cm), and the extra forward bend that answers it (degrees). */
@@ -286,6 +301,11 @@ private:
 	void UpdatePlayerInput();
 	UStaticMesh* WeaponMesh(colony::DefId Weapon);
 	void DestroyDisplayed(FDisplayed& Shown);
+	/** The blade's plasma glow and light (defs `visual.glow`): lit by `Wanted` (0 to 1, how far it is in the hands). */
+	void UpdateBladeGlow(FDisplayed& Shown, float Wanted, float Size);
+	/** Blades glowing this frame (smoke tests). */
+	int32 GlowingBlades = 0;
+	int32 GlowingBladesShown = 0;
 	bool MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown, colony::DefId Def, const FGunRangeGun* Art);
 	void UpdateStance(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, bool bControlled);
 	/** Holds the weapon at its style's place on the body and puts both hands on its grips (the arm solver's goals);

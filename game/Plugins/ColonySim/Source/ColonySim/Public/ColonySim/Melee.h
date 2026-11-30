@@ -275,6 +275,18 @@ struct MeleeRules {
     // its attack style) is a finisher instead of a low clip.
     std::vector<MeleeFinisher> finishers;
     float finisherStepMetres = 0.06f;  // the attacker closes to its finisher's standOff at most this far a step
+    // Stepping into place for a blow at a body on the ground (sneed 2026-11-30: "move my pawn into position to hit downed
+    // pawns and corpses, the feet move quickly as the strike is made ... it needs to be a set thing that works"). Ours.
+    // The attacker's place is beside the body at its strike point (the chest for an impale), on the side it is on,
+    // `standOff` (the finisher's, else `lowStandOff`) from it, facing it; it steps there over the start of the wind-up,
+    // its legs walking (`downStepLegs`), then the clip plays whole from there, so its blow lands where it always does.
+    bool downBeside = true;            // false: on the line it came from (the old place)
+    float downStepMax = 1.8f;          // metres: further off, the blow plays where it stands (a finisher: the plain low blow)
+    float downStepMetresPerStep = 0.12f;  // the step's pace (3.6 m/s), never under downStepMinSteps
+    int downStepMinSteps = 6;
+    float downStepShare = 0.7f;        // ...and done by this share of the wind-up
+    bool downStepLegs = true;
+    float lowStandOff = 0.6f;          // a plain low blow's place (no finisher), metres from the body's spot
     std::string unarmedStyle = "Unarmed";
     float maxAttackClipSeconds = 1.6f;
     float maxAttackHitSeconds = 0.8f;
@@ -411,6 +423,13 @@ public:
     bool blocking(Entity pawn) const;
     // A finisher under way (sneed 2026-11-20): its MeleeRules entry, else null; how far through it is (0 to 1).
     const MeleeFinisher* finisherOf(Entity pawn) const;
+    // Where a blow at `body` (struck at `aim`) is struck from (MeleeRules down*): fills the facing for the clip and the
+    // shift (forward, right of that facing, metres) that takes the attacker from where it stands to its place by the
+    // blow, given the clip's own travel to it. False if that is further than downStepMax.
+    bool downPlace(Entity pawn, Entity body, const Position& aim, float standOff, DefId clip, float blowAt, float& faceX, float& faceY,
+                   float& shiftF, float& shiftR) const;
+    // Steps over which that shift is made, for a wind-up of `windup` steps.
+    int downStepSteps(float shiftF, float shiftR, int windup) const;
     float finisherProgress(Entity pawn) const;
     // The finisher a melee weapon def would use at a body on the ground (1 + its index; 0 none).
     int finisherFor(DefId weapon) const;

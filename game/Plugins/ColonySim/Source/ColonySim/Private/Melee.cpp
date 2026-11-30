@@ -217,6 +217,13 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
         r.finishers.push_back(std::move(f));
     }
     num("finisherStepMetres", r.finisherStepMetres);
+    r.downBeside = def->flag("downBeside", r.downBeside);
+    num("downStepMax", r.downStepMax);
+    num("downStepMetresPerStep", r.downStepMetresPerStep);
+    r.downStepMinSteps = std::max(1, static_cast<int>(def->integer("downStepMinSteps", r.downStepMinSteps)));
+    num("downStepShare", r.downStepShare);
+    r.downStepLegs = def->flag("downStepLegs", r.downStepLegs);
+    num("lowStandOff", r.lowStandOff);
     r.arcRaysPerSide = std::clamp(r.arcRaysPerSide, 0, 8);
     r.minWindup = std::max(1, r.minWindup);
     r.unarmedMinWindup = std::max(1, r.unarmedMinWindup);
@@ -921,6 +928,12 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
                                             ? &rules_.finishers[static_cast<size_t>(finisherIndex - 1)]
                                             : nullptr;
     const MotionClip* finisherClip = nullptr;
+    // The attacker's place by the body (downPlace): the clip's facing and the shift to it, forward and right.
+    bool placed = false;
+    float placeX = 0.0f;
+    float placeY = 0.0f;
+    float placeF = 0.0f;
+    float placeR = 0.0f;
     float clipBlowAt = 0.0f;  // when in the clip its blow lands
     float finisherShift = 0.0f;  // metres it moves in (out, if negative) over the clip to be at standOff at the blow
     if (finisherRule != nullptr && finisherPlaysClip(finisherIndex) && combat_.motion().hasClips(pawn)) {
@@ -933,7 +946,12 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         // Where the clip alone would leave it at the blow: its own step forward (scaled to the body) taken off.
         finisherShift = d - combat_.motion().forwardAt(finisherClip->def, clipBlowAt) * combat_.motion().sizeScale(pawn) -
                         finisherRule->standOff;
-        if (finisherShift > finisherRule->clipSlack) {
+        // Its place beside the body (sneed 2026-11-30), stepped to quickly however it came at it.
+        placed = finisherClip != nullptr && downPlace(pawn, lowBody, b, finisherRule->standOff, finisherClip->def, clipBlowAt, placeX, placeY,
+                                                      placeF, placeR);
+        if (placed) {
+            // (in reach of its place: the finisher plays)
+        } else if (finisherShift > finisherRule->clipSlack) {
             finisherRule = nullptr;  // too far off: the plain low blow
             finisherClip = nullptr;
         } else {
@@ -960,9 +978,19 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         // The whole body plays the clip, timed so its blow lands on the hit step; the finisher lasts as long as the clip.
         const Position& a = reg.get<Position>(pawn);
         const Position b = finisherAim(lowBody, *finisherRule);
-        combat_.motion().playTimed(pawn, finisherClip->def, clipBlowAt, windup, b.x - a.x, b.y - a.y, false);
+        if (placed) {
+            // Facing the strike point from its place; the legs step it there over the wind-up's start, then the clip
+            // plays whole, the same every time (sneed 2026-11-30).
+            combat_.motion().playTimed(pawn, finisherClip->def, clipBlowAt, windup, placeX, placeY, false);
+            const float far = std::sqrt(placeF * placeF + placeR * placeR);
+            if (far > 0.02f) {
+                combat_.motion().shiftClip(pawn, placeF, placeR, downStepSteps(placeF, placeR, windup), rules_.downStepLegs && far > 0.15f);
+            }
+        } else {
+            combat_.motion().playTimed(pawn, finisherClip->def, clipBlowAt, windup, b.x - a.x, b.y - a.y, false);
+        }
         // To its place by the body during the clip's start (no glide before it): done by two thirds of the wind-up.
-        if (std::fabs(finisherShift) > 0.02f) {
+        if (!placed && std::fabs(finisherShift) > 0.02f) {
             combat_.motion().shiftClip(pawn, finisherShift, std::max(4, windup * 2 / 3));
         }
         const float stepsPerClipSecond = static_cast<float>(windup) / clipBlowAt;
@@ -997,6 +1025,11 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         face(pawn, to.x, to.y);
         prepareDefense(target, pawn, windup, m.seed);
     }
+    if (placed) {
+        // The way its clip goes (from its place to the strike point), not from where it stood.
+        const Position& a = reg.get<Position>(pawn);
+        face(pawn, a.x + placeX, a.y + placeY);
+    }
     // A person's swing is one of its style's attack clips, timed so the clip's blow lands on the hit step; the clip's
     // step forward moves the body through the world (docs/design/body-motion.md). Faster swings play the clip faster.
     // A blow at a body on the ground plays one of the downward clips when the weapon has any (focus.md).
@@ -1005,8 +1038,21 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         Rng pick(splitMix64(m.seed ^ 0xC11FULL));
         const DefId clipDef = clips[static_cast<size_t>(pick.unit() * static_cast<float>(clips.size())) % clips.size()];
         const Posture& posture = reg.get<Posture>(pawn);
-        combat_.motion().playTimed(pawn, clipDef, combat_.motion().clip(clipDef)->hitSeconds, windup, posture.facingX, posture.facingY,
-                                   false);
+        // A blow at a body on the ground: from its place beside the body too (sneed 2026-11-30).
+        const float clipHit = combat_.motion().clip(clipDef)->hitSeconds;
+        if (m.low && lowBody != kNoEntity &&
+            downPlace(pawn, lowBody, reg.get<Position>(lowBody), rules_.lowStandOff, clipDef, clipHit, placeX, placeY, placeF, placeR)) {
+            placed = true;
+            combat_.motion().playTimed(pawn, clipDef, clipHit, windup, placeX, placeY, false);
+            const float far = std::sqrt(placeF * placeF + placeR * placeR);
+            if (far > 0.02f) {
+                combat_.motion().shiftClip(pawn, placeF, placeR, downStepSteps(placeF, placeR, windup), rules_.downStepLegs && far > 0.15f);
+            }
+            const Position& a = reg.get<Position>(pawn);
+            face(pawn, a.x + placeX, a.y + placeY);
+        } else {
+            combat_.motion().playTimed(pawn, clipDef, clipHit, windup, posture.facingX, posture.facingY, false);
+        }
         // The player's swing is the arms' and the chest's: the player keeps walking under it (sneed 2026-11-18). A
         // blow at someone on the ground (a stomp, an overhead smash) stays the whole body's.
         // From standing (sneed 2026-11-23) the whole body plays it: the clip's step forward carries the feet into the
@@ -1401,6 +1447,71 @@ Position MeleeSystem::finisherAim(Entity body, const MeleeFinisher& f) const {
         }
     }
     return at;
+}
+
+bool MeleeSystem::downPlace(Entity pawn, Entity body, const Position& aim, float standOff, DefId clip, float blowAt, float& faceX,
+                            float& faceY, float& shiftF, float& shiftR) const {
+    const entt::registry& reg = things_.registry();
+    const MotionClip* c = combat_.motion().clip(clip);
+    if (c == nullptr || !reg.valid(body) || !reg.all_of<Position>(pawn)) {
+        return false;
+    }
+    const Position& a = reg.get<Position>(pawn);
+    float awayX = a.x - aim.x;  // from the strike point to the attacker
+    float awayY = a.y - aim.y;
+    float awayLen = std::sqrt(awayX * awayX + awayY * awayY);
+    if (awayLen < 1e-3f) {
+        const Posture& own = reg.get<Posture>(pawn);
+        awayX = -own.facingX;
+        awayY = -own.facingY;
+        awayLen = std::sqrt(awayX * awayX + awayY * awayY);
+        if (awayLen < 1e-3f) {
+            return false;
+        }
+    }
+    float outX = awayX / awayLen;
+    float outY = awayY / awayLen;
+    // Beside the body: square to the line it lies along (a downed body is drawn with its head toward its facing), on the
+    // side the attacker is on, so a downward blow comes down across the chest instead of along the legs.
+    if (rules_.downBeside) {
+        if (const Posture* lying = reg.try_get<Posture>(body)) {
+            const float len = std::sqrt(lying->facingX * lying->facingX + lying->facingY * lying->facingY);
+            if (len > 0.01f) {
+                const float sideX = -lying->facingY / len;
+                const float sideY = lying->facingX / len;
+                const float side = sideX * awayX + sideY * awayY >= 0.0f ? 1.0f : -1.0f;
+                outX = sideX * side;
+                outY = sideY * side;
+            }
+        }
+    }
+    // Where it stands at the blow, and so where the clip must start: the clip's own travel to its blow taken off.
+    faceX = -outX;
+    faceY = -outY;
+    const float rightX = -faceY;  // right of (x, y) is (-y, x), as the body motion has it
+    const float rightY = faceX;
+    float clipF = 0.0f;
+    float clipR = 0.0f;
+    float clipTurn = 0.0f;
+    c->sample(std::clamp(blowAt, 0.0f, c->seconds), clipF, clipR, clipTurn);
+    const float scale = combat_.motion().sizeScale(pawn);
+    const float startX = aim.x + outX * standOff - (faceX * clipF + rightX * clipR) * scale;
+    const float startY = aim.y + outY * standOff - (faceY * clipF + rightY * clipR) * scale;
+    const float dx = startX - a.x;
+    const float dy = startY - a.y;
+    if (dx * dx + dy * dy > rules_.downStepMax * rules_.downStepMax) {
+        return false;
+    }
+    shiftF = dx * faceX + dy * faceY;
+    shiftR = dx * rightX + dy * rightY;
+    return true;
+}
+
+int MeleeSystem::downStepSteps(float shiftF, float shiftR, int windup) const {
+    const float metres = std::sqrt(shiftF * shiftF + shiftR * shiftR);
+    const int quick = static_cast<int>(std::ceil(metres / std::max(0.01f, rules_.downStepMetresPerStep)));
+    const int most = std::max(1, static_cast<int>(std::lround(static_cast<float>(windup) * std::clamp(rules_.downStepShare, 0.1f, 1.0f))));
+    return std::clamp(std::max(quick, rules_.downStepMinSteps), 1, most);
 }
 
 void MeleeSystem::face(Entity pawn, float x, float y) {
