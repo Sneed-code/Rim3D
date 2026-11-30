@@ -619,14 +619,37 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 			Fail(FString::Printf(TEXT("orders_zones: a click on the stockpile with the Build menu open picked zone kind %d"), static_cast<int32>(O->GetSelectedZoneKind())));
 		}
 		O->SetBuildMenuOpen(false);
-		Click(At(10, 5), false);
+		// A zone cell nobody stands on (colonists come to sow it at once, and a shift click on a person picks the person).
+		colony::CellPos Free = At(10, 6);
+		for (int32 Y = 5; Y <= 6; ++Y)
+		{
+			for (int32 X = 9; X <= 12; ++X)
+			{
+				const colony::CellPos Cell = At(X, Y);
+				bool bTaken = false;
+				for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+				{
+					bTaken = bTaken || (View.category == colony::ThingCategory::Pawn && FMath::Abs(View.x - (Cell.x + 0.5f)) < 1.2f && FMath::Abs(View.y - (Cell.y + 0.5f)) < 1.2f);
+				}
+				if (!bTaken)
+				{
+					Free = Cell;
+					Y = 7;
+					break;
+				}
+			}
+		}
+		Click(Free, false);
 		if (O->GetSelectedZoneKind() != EZoneKind::None)
 		{
 			Fail(TEXT("orders_zones: a plain click without the Build menu picked a zone"));
 		}
-		if (!Click(At(10, 5), true) || O->GetSelectedZoneKind() != EZoneKind::Growing)
+		if (!Click(Free, true) || O->GetSelectedZoneKind() != EZoneKind::Growing)
 		{
-			Fail(FString::Printf(TEXT("orders_zones: a shift click on the growing zone picked zone kind %d"), static_cast<int32>(O->GetSelectedZoneKind())));
+			TArray<colony::Entity> Picked;
+			V->GetSelectedThings(Picked);
+			Fail(FString::Printf(TEXT("orders_zones: a shift click on the growing zone at %d, %d picked zone kind %d (%d things selected)"), Free.x, Free.y,
+				static_cast<int32>(O->GetSelectedZoneKind()), Picked.Num()));
 		}
 		// The picture: the growing zone's panel above the open Build menu.
 		O->SetBuildMenuOpen(true);

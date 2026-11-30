@@ -52,7 +52,8 @@ namespace WeaponHolster
 	 */
 	bool MeasureBody(const USkeletalMeshComponent& Mesh, const FVector& ActorForward, float Weight, float TorsoBulkCm, float HipBulkCm, FBody& Out);
 
-	/** Long or two-handed (rifles, two-handed blades, spears, bows, launchers): on the back; else on a hip. */
+	/** Two-handed (rifles, two-handed blades, spears, launchers), a bow, or a one-handed pole over 1.25 m: on the back;
+	 *  every other one-handed weapon on a hip. */
 	bool IsBackWeapon(const colony::WeaponHold& Hold, const FBox& LocalBounds, float Size);
 
 	/**

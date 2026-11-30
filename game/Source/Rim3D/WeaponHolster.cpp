@@ -38,8 +38,10 @@ namespace
 	constexpr float HolsterBladeLeanDeg = 24.0f;
 	// Behind the side line of the hip so the hanging hand and a walking arm pass in front of it (cm).
 	constexpr float HolsterHipBackCm = 3.0f;
-	// Longer than this (cm, as drawn) goes on the back even when held in one hand.
-	constexpr float HolsterBackLengthCm = 72.0f;
+	// A one-handed weapon goes on a hip (sneed: "right hip for hand gun or 1 hand weapon"), however long its blade (a
+	// plasma sword or gladius hangs at the hip like a scabbard); only one longer than this (cm, as drawn: a pole) goes on
+	// the back, where it can't drag on the ground.
+	constexpr float HolsterBackLengthCm = 125.0f;
 	// A pole this long goes point up on the back (a spear), a shorter two-handed blade hilt up.
 	constexpr float HolsterPoleLengthCm = 150.0f;
 

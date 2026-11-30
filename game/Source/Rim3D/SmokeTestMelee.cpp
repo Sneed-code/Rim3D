@@ -572,7 +572,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		{
 			Fail(TEXT("switch_key: the snapshot never showed a switch in progress"));
 		}
-		if (State->MaxOldFromHands < 20.0f || State->MaxNewFromHolster < 20.0f)
+		if (State->MaxOldFromHands < 20.0f || State->MaxNewFromHolster < 10.0f)
 		{
 			Fail(FString::Printf(TEXT("switch_key: the weapons barely moved (%.0f cm for the one put away, %.0f cm for the one brought up)"), State->MaxOldFromHands, State->MaxNewFromHolster));
 		}
