@@ -4,6 +4,7 @@
 
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
@@ -57,6 +58,7 @@ void JobSystem::loadGatherRules() {
     for (const double v : kGatherYield) {
         gather_.yieldByLevel.push_back(v);
     }
+    workTools_ = WorkToolRules::read(defs_);
     gather_.treeFellingSpeed = defs_.tuning("work.treeFellingSpeed");
     gather_.plantSpeed = defs_.tuning("work.plantSpeed");
     gather_.constructionSpeed = defs_.tuning("work.constructionSpeed");
@@ -150,6 +152,37 @@ double JobSystem::miningSpeed(Entity pawn) const {
     const PawnGenes* genes = things_.registry().valid(pawn) ? things_.registry().try_get<PawnGenes>(pawn) : nullptr;
     return std::max(0.0, speed) * gatherManipulation(things_.registry(), pawn, manipulationIndex_) * workFactor(pawn) *
            (genes != nullptr ? genes->effects.miningSpeed : 1.0) * gather_.miningSpeed;
+}
+
+WorkToolChoice JobSystem::workTool(Entity pawn) const {
+    // The melee weapon it carries: the one in its hands if that is a melee weapon, else the one on its belt's melee slot.
+    Entity melee = kNoEntity;
+    if (combat_ != nullptr && things_.registry().valid(pawn)) {
+        melee = combat_->weaponIn(pawn, WeaponSlot::Melee);
+    }
+    return chooseWorkTool(things_, defs_, workTools_, pawn, melee);
+}
+
+bool JobSystem::atWork(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Worker* worker = reg.valid(pawn) ? reg.try_get<Worker>(pawn) : nullptr;
+    if (worker == nullptr) {
+        return false;
+    }
+    switch (worker->job.type) {
+        case JobType::Mine:
+        case JobType::CutPlant:
+        case JobType::HarvestPlant:
+        case JobType::SowCrop:
+        case JobType::BuildFrame:
+        case JobType::Deconstruct:
+        case JobType::RemoveFloor:
+        case JobType::WindowWork:
+        case JobType::Earthworks:
+            // Their last step is the work; the steps before it walk there.
+            return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
+        default: return false;
+    }
 }
 
 double JobSystem::plantWorkSpeed(Entity pawn) const {
@@ -424,7 +457,8 @@ JobSystem::StepResult JobSystem::mineRock(Entity pawn, Job& job, std::string& wh
         why = "it can't use its hands";
         return StepResult::Failed;
     }
-    job.progress += static_cast<float>(speed);
+    // The tool in the hand (docs/design/work-tools.md): a Mineaxe's pick, a melee weapon or a stone.
+    job.progress += static_cast<float>(speed * workTool(pawn).factor);
     // A faster dig learns as much a rock as before.
     learnSkill(pawn, "Mining", gather_.miningXpPerSecond * gather_.miningSpeed);
     if (static_cast<double>(job.progress) < gather_.hitSeconds) {
@@ -541,7 +575,9 @@ JobSystem::StepResult JobSystem::plantWork(Entity pawn, Job& job, std::string& w
     // Plant work goes faster than RimWorld's (tuning `work.treeFellingSpeed` for a tree, `work.plantSpeed`
     // for the rest); a plant teaches as much as before.
     const double fellFactor = plantWorkFactor(plant);
-    job.progress += static_cast<float>(speed * fellFactor);
+    // A tree goes at the tool's pace too (docs/design/work-tools.md): a Mineaxe's axe, a melee weapon or fists.
+    const double toolFactor = !harvest && def.flag("plant.isTree") ? workTool(pawn).factor : 1.0;
+    job.progress += static_cast<float>(speed * fellFactor * toolFactor);
     learnSkill(pawn, "Plants", gather_.plantXpPerSecond * fellFactor);
     if (static_cast<double>(job.progress) < def.number("plant.harvestWork", 1.0)) {
         return StepResult::Running;

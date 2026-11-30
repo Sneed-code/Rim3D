@@ -373,6 +373,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
 }
 
 Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot, std::string& error) {
+    rot = doorFacing(def, cell, rot);
     error = whyNotBlueprint(def, stuff, cell, rot);
     if (!error.empty()) {
         return kNoEntity;
@@ -635,7 +636,8 @@ Entity Construction::complete(Entity frame) {
     indexSite(frame, false);
     things_.destroy(frame);
     clearFootprint(frame, rect, blocks, standable);
-    const Entity building = things_.spawn(def, site.origin, 1, site.rotation);
+    // A door looks again at the walls round it: they may have been planned after it.
+    const Entity building = things_.spawn(def, site.origin, 1, isDoor ? doorFacing(def, site.origin, site.rotation) : site.rotation);
     if (building != kNoEntity) {
         // Plants don't grow under a building (docs/design/plants.md).
         for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
@@ -986,6 +988,44 @@ int Construction::cancelEarthworks(const CellRect& area) {
 bool Construction::canReplace(DefId def, DefId old) const {
     return def.valid() && old.valid() && defs_.get(def).flag("building.canPlaceOverWall") &&
            defs_.get(old).flag("building.isPlaceOverableWall");
+}
+
+Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
+    if (!def.valid() || defs_.get(def).text("thingClass") != "Building_Door") {
+        return rot;
+    }
+    const entt::registry& reg = things_.registry();
+    // A wall beside it: anything that blocks walking there now (a built wall, rock), or the plan or frame of a building
+    // that will (a wall still to be built). Another door counts too, so a double door lines up.
+    const auto wallAt = [&](int x, int y) {
+        const CellPos c{x, y, cell.level};
+        if (!map_.inBounds(c)) {
+            return false;
+        }
+        if (map_.passage(c) == Passage::Blocked) {
+            return true;
+        }
+        const Entity b = map_.buildingAt(c);
+        const Entity s = siteAt(c);
+        for (const Entity e : {b, s}) {
+            if (e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e)) {
+                const Def& d = defs_.get(reg.get<Thing>(e).def);
+                if (d.text("passability") == "Impassable" || d.text("thingClass") == "Building_Door") {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const bool northSouth = wallAt(cell.x, cell.y + 1) || wallAt(cell.x, cell.y - 1);
+    const bool eastWest = wallAt(cell.x + 1, cell.y) || wallAt(cell.x - 1, cell.y);
+    if (northSouth && !eastWest) {
+        return Rot4::East;
+    }
+    if (eastWest && !northSouth) {
+        return Rot4::North;
+    }
+    return rot;
 }
 
 Entity Construction::replacing(Entity site) const {

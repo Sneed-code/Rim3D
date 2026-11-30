@@ -80,6 +80,7 @@
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
+#include "ColonySim/WorkTools.h"
 #include "ColonySim/Zones.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Narrator.h"
@@ -2149,7 +2150,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             }
         } else if (const BuildTool tool = buildToolOf(*defs_, place->def); tool != BuildTool::None) {
             // A build-menu tool (docs/design/windows.md): marks the cell for a builder instead of planning a building.
-            const std::string why = tool == BuildTool::AddWindow ? windows_->whyNotAdd(place->cell) : windows_->whyNotRemove(place->cell);
+            const std::string why = tool == BuildTool::AddWindow ? windows_->whyNotMark(place->cell, *construction_) : windows_->whyNotRemove(place->cell);
             if (!why.empty()) {
                 commandFailed(id, why);
             } else {
@@ -2898,7 +2899,18 @@ void Sim::pruneDesignations() {
     std::vector<int> stale;
     for (const auto& [index, kind] : designations_->all()) {
         const CellPos c = map_.cellAt(index);
-        if (kind == DesignationKind::Mine ? !mineables_->has(c) : !plants_->has(c)) {
+        // Each mark by what it works on (a window mark used to be dropped within the hour for having no plant).
+        bool gone = false;
+        switch (kind) {
+            case DesignationKind::Mine: gone = !mineables_->has(c); break;
+            case DesignationKind::CutPlant:
+            case DesignationKind::HarvestPlant: gone = !plants_->has(c); break;
+            case DesignationKind::RemoveFloor: gone = !floors_->at(c).valid(); break;
+            case DesignationKind::AddWindow: gone = !windows_->whyNotMark(c, *construction_).empty(); break;
+            case DesignationKind::RemoveWindow: gone = !windows_->whyNotRemove(c).empty(); break;
+            case DesignationKind::None: break;
+        }
+        if (gone) {
             stale.push_back(index);
         }
     }
@@ -3324,6 +3336,17 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.jobProgress = worker->job.type != JobType::None ? jobs_->jobProgress(entity) : 0.0f;
             // At work on a tree: work done piles up only in the plant work step, once the walk is over.
             view.felling = worker->job.type == JobType::CutPlant && worker->job.progress > 0.0f && plants_->isTree(worker->job.cell);
+            view.atWork = jobs_->atWork(entity);
+            if (view.atWork && (worker->job.type == JobType::Mine || worker->job.type == JobType::CutPlant)) {
+                const WorkToolChoice tool = jobs_->workTool(entity);
+                view.workTool = static_cast<uint8_t>(tool.kind);
+                view.workToolDef = tool.def;
+            }
+            if (view.atWork && worker->job.type == JobType::BuildFrame && reg.valid(worker->job.thing) && reg.all_of<Thing>(worker->job.thing)) {
+                // Tall things (walls, doors: they fill their cell) are built crouched to half way, then standing.
+                const Def& building = defs_->get(reg.get<Thing>(worker->job.thing).def);
+                view.workHigh = building.number("fillPercent", 0.0) >= 0.75 && view.jobProgress >= 0.5f;
+            }
             view.carryingPawn = jobs_->carryingPawn(entity);
         }
         const bool noMind = mindIsPlayersOwn(reg, entity);  // the protagonist: no mood, recreation, beauty or rest need

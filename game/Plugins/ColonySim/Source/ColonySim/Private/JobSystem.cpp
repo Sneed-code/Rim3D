@@ -29,6 +29,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
+#include "ColonySim/Windows.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1913,6 +1914,20 @@ JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& w
     if (building == kNoEntity) {
         why = "the building can't stand there any more";
         return StepResult::Failed;
+    }
+    // A window planned on the wall while it was a plan (docs/design/windows.md): cut as the wall goes up, no more work.
+    if (const CellPos cell = cellOf(reg.get<Position>(building));
+        windows_ != nullptr && designations_.at(cell) == DesignationKind::AddWindow && windows_->add(cell)) {
+        designations_.set(cell, DesignationKind::None);
+        Event done;
+        done.type = EventType::WindowChanged;
+        done.thing = building;
+        done.cell = cell;
+        done.message = "added";
+        events_.push_back(std::move(done));
+        Event changed;
+        changed.type = EventType::DesignationsChanged;
+        events_.push_back(std::move(changed));
     }
     if (art && crafting_ != nullptr) {
         // A sculpture has the quality its sculptor's Artistic skill rolls (RimWorld's table, as for crafting).

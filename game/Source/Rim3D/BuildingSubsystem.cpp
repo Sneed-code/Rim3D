@@ -154,9 +154,18 @@ namespace
 		return (static_cast<uint64>(static_cast<uint32>(Level)) << 48) | (static_cast<uint64>(static_cast<uint16>(Y)) << 24) | static_cast<uint64>(static_cast<uint16>(X));
 	}
 
+	/** The diagonal arms of a linked building (BldLinkParts): north-east, south-east, south-west, north-west. */
+	constexpr int32 BldLinkNE = 16, BldLinkSE = 32, BldLinkSW = 64, BldLinkNW = 128;
+	constexpr int32 BldLinkStraight = 1 | 2 | 4 | 8;
+	constexpr int32 BldLinkDiagonal = BldLinkNE | BldLinkSE | BldLinkSW | BldLinkNW;
+
 	/**
 	 * A linked building (a wall) as boxes in a 1 x 1 cell facing north: a post in the middle and an arm out to each side in
 	 * `Link` (1 north, 2 east, 4 south, 8 west), with a wider base course and a cap, all made of the stuff.
+	 * Diagonal walls (sneed 2026-11-30, "true diagonal, not jagged"): an arm to a corner (16 north-east, 32 south-east,
+	 * 64 south-west, 128 north-west) is a slab turned 45 degrees from the middle to the cell's corner, where the next wall's
+	 * slab starts, so a row of walls corner to corner is one straight smooth diagonal wall. A cell with only corner arms
+	 * has its post turned 45 degrees too, inside the slab, so no square corners stick out of it.
 	 */
 	void BldLinkParts(int32 Link, float Thickness, float Height, TArray<VisualMesh::FPart>& Out)
 	{
@@ -171,10 +180,31 @@ namespace
 			Part.bStuff = true;
 			Out.Add(Part);
 		};
+		const bool bOnlyDiagonal = (Link & BldLinkStraight) == 0 && (Link & BldLinkDiagonal) != 0;
 		// Each layer (base course, wall, cap) is the post and its arms at one width.
 		const auto Layer = [&](float Width, float SizeZ, float AtZ, const FLinearColor& Shade)
 		{
 			Add(Width, Width, SizeZ, 0.0f, 0.0f, AtZ, Shade);
+			if (bOnlyDiagonal)
+			{
+				// Turned along the diagonal (the first corner arm's way), so it lies inside the slab.
+				Out.Last().Rotation = FRotator3f(0.0f, (Link & (BldLinkNE | BldLinkSW)) ? 45.0f : -45.0f, 0.0f);
+			}
+			// Corner arms: from the middle to the corner, 70.7 cm, turned 45 degrees (yaw turns +x towards +y).
+			const float Diagonal = 50.0f * UE_SQRT_2;
+			const auto Corner = [&](int32 Bit, float DirX, float DirY)
+			{
+				if (!(Link & Bit))
+				{
+					return;
+				}
+				Add(Diagonal, Width, SizeZ, DirX * Diagonal * 0.5f * UE_INV_SQRT_2, DirY * Diagonal * 0.5f * UE_INV_SQRT_2, AtZ, Shade);
+				Out.Last().Rotation = FRotator3f(0.0f, FMath::RadiansToDegrees(FMath::Atan2(DirY, DirX)), 0.0f);
+			};
+			Corner(BldLinkNE, 1.0f, 1.0f);
+			Corner(BldLinkSE, 1.0f, -1.0f);
+			Corner(BldLinkSW, -1.0f, -1.0f);
+			Corner(BldLinkNW, -1.0f, 1.0f);
 			const float Length = 50.0f - Width * 0.5f;
 			if (Length <= 0.0f)
 			{
@@ -711,8 +741,9 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	}
 	Link = DefLook->bLink || DefLook->bCable ? Link : -1;
 	Window = Link >= 0 && DefLook->bLink ? FMath::Clamp(Window, 0, 2) : 0;
-	const uint64 Key = (static_cast<uint64>(Def.value) << 32) | (static_cast<uint64>(Window) << 29) | (static_cast<uint64>(Link + 1) << 24) |
-		(Stuff.valid() ? static_cast<uint64>(Stuff.value) + 1 : 0);
+	// Def, window, neighbour set (up to 255 with the corners) and stuff each in their own bits.
+	const uint64 Key = (static_cast<uint64>(Def.value) << 40) | (static_cast<uint64>(Window) << 38) | (static_cast<uint64>(Link + 1) << 28) |
+		(Stuff.valid() ? (static_cast<uint64>(Stuff.value) + 1) & 0x0FFFFFFFULL : 0);
 	if (const int32* Found = LookIndex.Find(Key))
 	{
 		return *Found;
@@ -926,8 +957,22 @@ void UBuildingSubsystem::Refresh()
 		{
 			const int32 X = FMath::FloorToInt32(View.x);
 			const int32 Y = FMath::FloorToInt32(View.y);
-			ScanLinks[I] = static_cast<int8>((Joins(X, Y + 1, View.level) ? 1 : 0) | (Joins(X + 1, Y, View.level) ? 2 : 0) |
-				(Joins(X, Y - 1, View.level) ? 4 : 0) | (Joins(X - 1, Y, View.level) ? 8 : 0));
+			int32 Bits = (Joins(X, Y + 1, View.level) ? 1 : 0) | (Joins(X + 1, Y, View.level) ? 2 : 0) |
+				(Joins(X, Y - 1, View.level) ? 4 : 0) | (Joins(X - 1, Y, View.level) ? 8 : 0);
+			// A wall corner to corner with another (and neither side between them a wall): a diagonal arm to it, so a
+			// diagonal row of walls is drawn as one smooth slanted wall instead of steps.
+			const auto Corner = [&](int32 DX, int32 DY, int32 Bit, int32 SideX, int32 SideY)
+			{
+				if (!(Bits & SideX) && !(Bits & SideY) && LinkCells.Contains(BldCellKey(X + DX, Y + DY, View.level)))
+				{
+					Bits |= Bit;
+				}
+			};
+			Corner(1, 1, BldLinkNE, 2, 1);
+			Corner(1, -1, BldLinkSE, 2, 4);
+			Corner(-1, -1, BldLinkSW, 8, 4);
+			Corner(-1, 1, BldLinkNW, 8, 1);
+			ScanLinks[I] = static_cast<int16>(Bits);
 		}
 		else if (Look && Look->bCable && View.stage == colony::ConstructionStage::Built)
 		{
@@ -935,7 +980,7 @@ void UBuildingSubsystem::Refresh()
 			const int32 X = FMath::FloorToInt32(View.x);
 			const int32 Y = FMath::FloorToInt32(View.y);
 			const auto Wired = [&PowerCells, &View](int32 CellX, int32 CellY) { return PowerCells.Contains(BldCellKey(CellX, CellY, View.level)); };
-			ScanLinks[I] = static_cast<int8>((Wired(X, Y + 1) ? 1 : 0) | (Wired(X + 1, Y) ? 2 : 0) | (Wired(X, Y - 1) ? 4 : 0) | (Wired(X - 1, Y) ? 8 : 0));
+			ScanLinks[I] = static_cast<int16>((Wired(X, Y + 1) ? 1 : 0) | (Wired(X + 1, Y) ? 2 : 0) | (Wired(X, Y - 1) ? 4 : 0) | (Wired(X - 1, Y) ? 8 : 0));
 		}
 	}
 	int32 Built = 0, Frames = 0, Blueprints = 0, Items = 0, Doors = 0;

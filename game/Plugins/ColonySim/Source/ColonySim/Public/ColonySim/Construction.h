@@ -180,6 +180,10 @@ public:
     bool canReplace(DefId def, DefId old) const;
     // The finished building a site stands over and will replace (a wall under a door's plan), or kNoEntity.
     Entity replacing(Entity site) const;
+    // Doors face the wall they stand in, whatever way the player turned them (sneed 2026-11-30): with walls (built,
+    // planned or framed, or rock) on its north and south only, a door (thingClass Building_Door) faces East; on its
+    // east and west only, North. Anything else, and every other def, keeps `rot`. placeBlueprint and complete use it.
+    Rot4 doorFacing(DefId def, CellPos cell, Rot4 rot) const;
     // The site planned over a finished building to replace it, or kNoEntity.
     Entity replacedBy(Entity building) const;
     // Work the job at a site or building needs: total game seconds at speed 1.

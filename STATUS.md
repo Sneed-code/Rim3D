@@ -17,6 +17,16 @@ and the blade turns through the chest, aimed at a steadied chest point. **The mo
 plasma sheath over the blade (material `M_PlasmaSheath3` on a second copy of the blade, made by the `fight-materials` step), its blue edge lines
 put out, and a gentle orange-red light along the blade (no shadows, so no lag). No Blender work needed.
 
+Building and work tools (sneed, 2026-11-30; sim, data, Unreal, Codex models; `docs/design/work-tools.md`, `construction.md`
+"Doors face their wall", `build-menu.md`, `windows.md`, `building-draw.md`): **doors turn to face their wall** by themselves.
+**Diagonal walls**: a Diagonal drag shape and a Diagonal wall tile on Structure, drawn as one smooth slanted wall. **Windows can
+be marked on planned walls** and are cut when the wall is done. **Floors are on the Structure tab** too. Build tiles use
+painted icons where there are some. **Mineaxes** (stone from 25 wood at the crafting spot, steel, plasteel at a smithy): light
+axe-and-pick tools in the bag, never weapons, 5 times as fast at felling and mining as a melee weapon of the same material;
+colonists fetch one. Bare hands go at half a steel weapon's pace, a weapon by its material. **Work animations**: punching
+trees bare-handed, chopping with a Mineaxe or weapon, mining with the pick side, a weapon or a stone picked up, building
+crouched for low things and a wall's first half then standing, digging for earthworks.
+
 Crawl turns and thrown bodies (sneed, 2026-11-30; sim and Unreal; `docs/design/body-health.md` "Crawl turns", "Thrown
 bodies stay on the ground"): a **crawler turns slowly**, 180 degrees in about 4 seconds, dragging itself round in a small
 arc along its own facing instead of spinning or sliding on the spot; its arms and knees keep crawling through the turn,

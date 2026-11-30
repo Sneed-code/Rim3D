@@ -94,6 +94,8 @@ sneed, 2026-11-21: a cut tree falls over, physically, no snapping.
 
 ## Felling trees (Unreal)
 
+Now part of the work loops in [work-tools.md](work-tools.md) (2026-11-30): the tool is a Mineaxe, the pawn's weapon or its fists.
+
 `ThingView::felling` is true while a pawn is at work on a tree (CutPlant with work done above 0, the plant a tree).
 `UWorkToolSubsystem` then:
 - hangs a hand axe in the pawn's right fist (`HoldDraw::BladeFrame`), drawn from `visual.parts` of the Rules def

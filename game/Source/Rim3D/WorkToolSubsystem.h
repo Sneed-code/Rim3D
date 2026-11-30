@@ -12,14 +12,27 @@ class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+namespace colony
+{
+	struct ThingView;
+}
+
 /**
- * Tools in the hands for work (sneed 2026-11-20, docs/design/structure-damage.md "Felling trees"). Cosmetic only: a pawn
- * the snapshot shows `felling` (cutting a tree, at the trunk) holds a hand axe in its right fist and plays a chopping
- * clip on a loop, its own weapon holstered (UWeaponDrawSubsystem); when it stops, the axe goes and the clip blends out.
- * The axe is not an item: it is drawn from `visual.parts` of the Rules def WorkTools ("fellingAxe").
+ * Work in the hands (docs/design/work-tools.md, sneed 2026-11-30; felling first 2026-11-20). Cosmetic only. A pawn the
+ * snapshot shows at work (`atWork`) on a tree, rock, frame or the ground plays a work clip on a loop in the action slot
+ * (ASimPawnActor::SetWorkLoop), its own weapon holstered (UWeaponDrawSubsystem), with the tool in its right fist:
+ * - felling a tree: a Mineaxe's axe side, its own melee weapon, or bare fists (punches) by `workTool`;
+ * - mining: a Mineaxe's pick side (the head turned over), its melee weapon, or a stone picked up off the ground;
+ * - building, deconstructing, a window or a floor: a hammer; crouched (the low hammering clip) for low things and the
+ *   first half of a tall one, standing (the overhead clip) once a wall is past half (`workHigh`);
+ * - earthworks: digging, no tool.
+ * Pulling grass, sowing and picking stay with the everyday motions (ASimPawnActor::PickEverydayMotion).
+ * A Mineaxe is drawn from its def's `visual.mesh` (the Codex model) or its parts; a melee weapon from UWeaponDrawSubsystem's
+ * mesh; the hammer, stone and old felling axe from `visual.parts` of the Rules def WorkTools.
  *
  * Console: Work.Tools (0 off), Work.ChopClip (0 the two-handed mocap chop A_ChopAxe, 1 Mixamo's horizontal axe swing),
- * Work.ChopRate (clip speed), Work.AxeRoll / Work.AxePitch / Work.AxeYaw (degrees, the axe turned in the fist).
+ * Work.ChopRate, Work.MineRate, Work.BuildRate (clip speeds), Work.AxeRoll / Work.AxePitch / Work.AxeYaw (degrees, the
+ * tool turned in the fist).
  */
 UCLASS()
 class RIM3D_API UWorkToolSubsystem : public UTickableWorldSubsystem
@@ -32,30 +45,49 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** Pawns drawn with an axe now, and chop loops started (smoke tests). */
+	/** Whether the snapshot puts this pawn in a work loop here (its hands on a tool, its weapon holstered). */
+	static bool UsesWorkLoop(const colony::ThingView& View);
+
+	/** Pawns drawn with a tool now, and work loops started (smoke tests). */
 	int32 GetAxesShown() const { return AxesShown; }
 	int32 GetChopsStarted() const { return ChopsStarted; }
-	/** The axe component on a pawn's actor, if it is felling. */
+	/** The tool component on a pawn's actor, if it is working with one. */
 	UStaticMeshComponent* GetAxe(const ASimPawnActor* Actor) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-	UStaticMesh* AxeMesh();
-	UAnimSequence* ChopClip();
+	/** What a pawn is doing with its hands. */
+	enum class EWork : uint8
+	{
+		None,
+		Fell,
+		Mine,
+		BuildLow,
+		BuildHigh,
+		Dig,
+	};
+	static EWork WorkOf(const colony::ThingView& View);
+
+	UStaticMesh* PartsMesh(const char* Path);
+	UStaticMesh* ToolMesh(const colony::ThingView& View, EWork Work, bool& bFlip);
+	UAnimSequence* ClipFor(const colony::ThingView& View, EWork Work, float& Rate);
+	UAnimSequence* LoadClip(const FString& Path);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> Axe;
-	UPROPERTY()
 	TObjectPtr<UMaterialInterface> Solid;
+	/** Meshes made from WorkTools' parts and loaded from item defs, by path or def. */
 	UPROPERTY()
-	TObjectPtr<UAnimSequence> Clips[2];
-	bool bClipTried[2] = {false, false};
-	/** Per felling pawn actor: its axe. Weak, so a pawn that goes away takes its axe with it. */
+	TMap<FString, TObjectPtr<UStaticMesh>> Meshes;
+	TSet<FString> MeshesTried;
+	UPROPERTY()
+	TMap<FString, TObjectPtr<UAnimSequence>> Clips;
+	TSet<FString> ClipsTried;
+	/** Per working pawn actor: its tool. Weak, so a pawn that goes away takes its tool with it. */
 	TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>> Axes;
-	/** Pawns playing the chop loop last tick. */
+	/** Pawns playing a work loop last tick. */
 	TSet<TWeakObjectPtr<ASimPawnActor>> Looped;
 	int32 AxesShown = 0;
 	int32 ChopsStarted = 0;

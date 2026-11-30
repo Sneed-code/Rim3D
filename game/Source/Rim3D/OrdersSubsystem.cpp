@@ -1801,12 +1801,14 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 		for (const colony::CellPos& Origin : Origins)
 		{
 			FTransform Placed;
-			if (!Buildings->GetPlacedTransform(BuildDef, Origin, BuildRot, Placed))
+			const colony::Sim* PreviewSim = Bridge.GetSim();
+			// A door turns to the wall it goes in, as the sim will place it (Construction::doorFacing, sneed 2026-11-30).
+			const colony::Rot4 PlacedRot = PreviewSim ? PreviewSim->construction().doorFacing(BuildDef, Origin, BuildRot) : BuildRot;
+			if (!Buildings->GetPlacedTransform(BuildDef, Origin, PlacedRot, Placed))
 			{
 				continue;
 			}
-			const bool bValid = CanPlace(BuildDef, Origin, BuildRot);
-			const colony::Sim* PreviewSim = Bridge.GetSim();
+			const bool bValid = CanPlace(BuildDef, Origin, PlacedRot);
 			const bool bOverWall = bValid && PreviewSim && PreviewSim->map().inBounds(Origin) && PreviewSim->map().buildingAt(Origin) != colony::kNoEntity;
 			if (bOverWall)
 			{
@@ -1827,7 +1829,8 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 				Placed.SetScale3D(FVector(1.14, 1.14, 1.03));
 			}
 			(bValid ? Good : Bad).Add(Placed);
-			Signature = OrdMix(Signature, OrdCellKey(Origin.x, Origin.y) + (bValid ? 1 : 0) + (bOverWall ? 2 : 0) + (static_cast<uint64>(Origin.level) << 8));
+			Signature = OrdMix(Signature, OrdCellKey(Origin.x, Origin.y) + (bValid ? 1 : 0) + (bOverWall ? 2 : 0) + (static_cast<uint64>(Origin.level) << 8) +
+				(static_cast<uint64>(PlacedRot) << 12));
 		}
 	}
 	if (Signature == PreviewSignature)
@@ -2348,6 +2351,8 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		FString Tip;
 		EOrderTool TileTool = EOrderTool::None;
 		const FBuildOption* Option = nullptr;
+		/** The wall, dragged as a 45 degree line (the "Diagonal wall" tile, sneed 2026-11-30). */
+		bool bDiagonal = false;
 	};
 	TArray<FTile> Tiles;
 	const auto AddTool = [&Tiles](const TCHAR* Label, EOrderTool ForTool, const TCHAR* Tip)
@@ -2409,6 +2414,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			if (Option.Category == OpenCategory)
 			{
 				AddOption(Option);
+				// Right after the wall: the same wall dragged corner to corner, drawn as one smooth slanted wall.
+				if (OpenCategory == TEXT("Structure") && Option.DefName == TEXT("Wall"))
+				{
+					AddOption(Option);
+					Tiles.Last().Label = TEXT("Diagonal wall");
+					Tiles.Last().Tip = TEXT("Drag a wall at 45 degrees: a smooth slanted wall, corner to corner");
+					Tiles.Last().bDiagonal = true;
+				}
 			}
 		}
 		if (OpenCategory == TEXT("Structure"))
@@ -2422,13 +2435,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 	{
 		if (Tile.Option)
 		{
-			if (Tool == EOrderTool::Build && BuildDef == Tile.Option->Def)
+			const bool bDiagonalNow = BuildShape == colony::DragShape::Diagonal;
+			if (Tool == EOrderTool::Build && BuildDef == Tile.Option->Def && bDiagonalNow == Tile.bDiagonal)
 			{
 				CancelTool();
 			}
-			else
+			else if (SelectBuilding(Tile.Option->DefName) && Tile.bDiagonal)
 			{
-				SelectBuilding(Tile.Option->DefName);
+				BuildShape = colony::DragShape::Diagonal;
 			}
 		}
 		else
@@ -2490,7 +2504,9 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 					ImGui::SameLine();
 				}
 				const bool bLocked = Tile.Option && !Tile.Option->Locked.IsEmpty();
-				const bool bActive = Tile.Option ? (Tool == EOrderTool::Build && BuildDef == Tile.Option->Def) : (Tool == Tile.TileTool && Tool != EOrderTool::None);
+				const bool bActive = Tile.Option ? (Tool == EOrderTool::Build && BuildDef == Tile.Option->Def &&
+					(Tile.Option->DefName != TEXT("Wall") || (BuildShape == colony::DragShape::Diagonal) == Tile.bDiagonal))
+					: (Tool == Tile.TileTool && Tool != EOrderTool::None);
 				ImGui::PushID(Index);
 				const ImVec2 Min = ImGui::GetCursorScreenPos();
 				if (bLocked)
@@ -2579,7 +2595,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				const ImVec2 IconCentre(Min.x + TileSize * 0.5f, Min.y + TileSize * 0.40f);
 				const float IconSize = TileSize * 0.40f;
 				const ImU32 IconColor = ImGui::GetColorU32(bLocked ? ColonyHud::TextFaint() : ColonyHud::Rgb(0xd6d0c3));
-				if (Tile.Option && Tile.Option->bFloor)
+				// The painted icon of a building or floor if there is one (assets/ui/icons/build_<defname>.png, sneed 2026-11-30:
+				// "use the good icons from ChatGPT for wall etc"), else its rendered picture or a drawn glyph.
+				UTexture* Painted = Tile.Option ? HudIcons::Get(Tile.bDiagonal ? FString(TEXT("build_wall_diagonal")) : TEXT("build_") + Tile.Option->DefName.ToLower(), TileSize * 0.62f) : nullptr;
+				if (Painted)
+				{
+					HudIcons::Draw(Draw, Painted, ImVec2(IconCentre.x, IconCentre.y + TileSize * 0.02f), TileSize * 0.62f, bLocked);
+				}
+				else if (Tile.Option && Tile.Option->bFloor)
 				{
 					const ImVec2 A(IconCentre.x - IconSize * 0.5f, IconCentre.y - IconSize * 0.5f);
 					const ImVec2 B(IconCentre.x + IconSize * 0.5f, IconCentre.y + IconSize * 0.5f);
@@ -2682,10 +2705,11 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				ImGui::SameLine(0.0f, 16.0f * Scale);
 				ImGui::BeginGroup();
 				ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("Drag"));
-				const colony::DragShape Shapes[] = {colony::DragShape::Single, colony::DragShape::Line, colony::DragShape::Outline, colony::DragShape::Filled};
+				const colony::DragShape Shapes[] = {colony::DragShape::Single, colony::DragShape::Line, colony::DragShape::Outline, colony::DragShape::Filled,
+					colony::DragShape::Diagonal};
 				const TCHAR* const ShapeTips[] = {TEXT("One, where you let go"), TEXT("A row along the drag"), TEXT("The edge of the dragged rectangle: a room's walls"),
-					TEXT("Every cell of the dragged rectangle")};
-				for (int32 Index = 0; Index < 4; ++Index)
+					TEXT("Every cell of the dragged rectangle"), TEXT("A 45 degree line: walls on it make one smooth slanted wall")};
+				for (int32 Index = 0; Index < 5; ++Index)
 				{
 					if (Index > 0)
 					{

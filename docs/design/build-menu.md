@@ -48,6 +48,15 @@ missing research, and adds up the cost of the spots that can be planned against 
 Everything snaps to the 1 m grid: the sim decides walking, seats, rooms and cover by cell (sneed
 agreed, 2026-11-14). A finer grid for small decor and a cosmetic nudge are in `BACKLOG.md`.
 
+**Diagonal walls** (sneed 2026-11-30: "true diagonal, not jagged"): the shape `Diagonal` plans one cell per step along the
+drag's diagonal (`max(countX, countY)` cells). The Structure tab has a **Diagonal wall** tile after Wall: the wall with that
+shape. They are plain walls in the sim (paths never cut corners, so a diagonal wall still seals a room); Unreal draws them as
+one smooth slanted wall ([building-draw.md](building-draw.md) "Diagonal walls").
+
+**Floors on Structure** (sneed 2026-11-30): `ConstructionRules` `floorsAlsoIn` ("Structure") puts every floor of the Floors
+menu at the end of that category too. **Icons**: a build tile shows the painted icon `build_<defname>` from
+`assets/ui/icons` when there is one (`build_wall_diagonal` for the diagonal tile), else its old drawing.
+
 ## Tools: windows
 
 A Things def of category `BuildTool` (`buildTool`: `AddWindow`, `RemoveWindow`) is on the menu with `tool` set: one cell,

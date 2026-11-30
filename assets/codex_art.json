@@ -2060,6 +2060,18 @@
   "ShotgunShell": {
    "kind": "gun",
    "def": "(spent shotgun shell)"
+  },
+  "Mineaxe_Stone": {
+   "kind": "gun",
+   "def": "Mineaxe_Stone"
+  },
+  "Mineaxe_Steel": {
+   "kind": "gun",
+   "def": "Mineaxe_Steel"
+  },
+  "Mineaxe_Plasteel": {
+   "kind": "gun",
+   "def": "Mineaxe_Plasteel"
   }
  },
  "buildings": [
@@ -4824,6 +4836,39 @@
     "fbx": "assets/raw/codex/Gun_Pila/Gun_Pila_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Gun_Pila",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mineaxe_Stone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Mineaxe_Stone",
+    "fbx": "assets/raw/codex/Mineaxe_Stone/Mineaxe_Stone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mineaxe_Stone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mineaxe_Steel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Mineaxe_Steel",
+    "fbx": "assets/raw/codex/Mineaxe_Steel/Mineaxe_Steel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mineaxe_Steel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mineaxe_Plasteel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Mineaxe_Plasteel",
+    "fbx": "assets/raw/codex/Mineaxe_Plasteel/Mineaxe_Plasteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mineaxe_Plasteel",
     "normalOpenGL": true
    }
   }

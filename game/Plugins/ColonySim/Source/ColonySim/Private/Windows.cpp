@@ -80,6 +80,23 @@ std::string Windows::whyNotAdd(CellPos c) const {
     return {};
 }
 
+std::string Windows::whyNotMark(CellPos c, const Construction& construction) const {
+    const std::string why = whyNotAdd(c);
+    if (why.empty() || !map_.inBounds(c)) {
+        return why;
+    }
+    const Entity site = construction.siteAt(c);
+    const entt::registry& reg = things_.registry();
+    if (site == kNoEntity || !reg.valid(site) || !reg.all_of<Thing, ConstructionSite>(site)) {
+        return why;
+    }
+    const ConstructionSite& plan = reg.get<ConstructionSite>(site);
+    if (plan.floor.valid() || plan.sizeX != 1 || plan.sizeY != 1 || !defs_.get(reg.get<Thing>(site).def).flag("building.takesWindow")) {
+        return why;
+    }
+    return {};
+}
+
 std::string Windows::whyNotRemove(CellPos c) const {
     if (!map_.inBounds(c)) {
         return "off the map";
