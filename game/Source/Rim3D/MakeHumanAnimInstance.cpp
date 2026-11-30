@@ -826,13 +826,11 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	// round it rather than through it (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30).
 	TArray<Capsule> WeaponShape;
 	TArray<ObstacleGroup> WeaponGroups;
-	int32 ShapeSide = INDEX_NONE;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		FTransform ShapeFrame;
 		if (WeaponShape.Num() == 0 && Goals[Side].Alpha > 0.0f && Goals[Side].Obstacles.Num() > 0 && GoalInComponent(Goals[Side], ShapeFrame))
 		{
-			ShapeSide = Side;
 			ShapeFrame.SetScale3D(FVector::OneVector);
 			const auto Place = [&ShapeFrame](const FMakeHumanCapsule& C)
 			{
@@ -850,6 +848,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		}
 	}
 	Clip[0] = Clip[1] = 0.0f;
+	ClipTubes[0] = ClipTubes[1] = 0;
 	ClipNatural[0] = ClipNatural[1] = 0.0f;
 	FQuat ChestQuat = FQuat::Identity;
 	FVector ChestPivot = FVector::ZeroVector;
@@ -1100,32 +1099,12 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		// The arm's flesh against the weapon: the upper arm's and forearm's thickness from their lengths; the forearm's
 		// end at the wrist rests on the grip it holds, and the top of the upper arm is the shoulder's ball, which a butt
 		// in the shoulder pocket touches.
-		// The weapon is drawn on the grip hand where that hand really ended (short of its goal at a joint's limit), so
-		// the other arm keeps out of it there (PC run 5: the support arm, clear of the shape at the goal, was drawn
-		// 3 to 8 cm inside the gun).
-		if (ShapeSide != INDEX_NONE && ShapeSide != Side && bFinal[ShapeSide])
-		{
-			const FTransform& GripHand = FinalHand[ShapeSide];
-			const TArray<FMakeHumanCapsule>& Tubes = Goals[ShapeSide].Obstacles.Tubes;
-			const TArray<FMakeHumanShape::FGroup>& ShapeGroups = Goals[ShapeSide].Obstacles.Groups;
-			WeaponShape.Reset(Tubes.Num());
-			WeaponGroups.Reset(ShapeGroups.Num());
-			for (const FMakeHumanCapsule& C : Tubes)
-			{
-				WeaponShape.Add(Capsule{MhV(GripHand.TransformPosition(C.A)), MhV(GripHand.TransformPosition(C.B)), static_cast<double>(C.Radius)});
-			}
-			for (const FMakeHumanShape::FGroup& G : ShapeGroups)
-			{
-				WeaponGroups.Add(ObstacleGroup{Capsule{MhV(GripHand.TransformPosition(G.Bound.A)), MhV(GripHand.TransformPosition(G.Bound.B)),
-					static_cast<double>(G.Bound.Radius)}, G.First, G.Count});
-			}
-			ShapeSide = INDEX_NONE;  // placed once
-		}
 		ArmObstacles Shape;
 		Shape.items = WeaponShape.GetData();
 		Shape.count = WeaponShape.Num();
 		Shape.groups = WeaponGroups.GetData();
 		Shape.groupCount = WeaponGroups.Num();
+		ClipTubes[Side] = Shape.count;
 		Shape.upperRadius = UpperLen * MhArmUpperThick;
 		Shape.lowerRadius = LowerLen * MhArmLowerThick;
 		Shape.handFree = LowerLen * (bRight ? MhArmMainHandFree : MhArmOffHandFree);
@@ -1249,6 +1228,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			Arm.LastSwivel = Best;
 		}
 		const ArmSolve Solve = solveArm(MhV(S), UpperLen, LowerLen, MhV(Target.GetLocation()), Pole, Human);
+		ClipShoulder[Side] = S;
 		if (Shape.count > 0)
 		{
 			Clip[Side] = static_cast<float>(armClip(MhV(S), Solve.elbow, Solve.wrist, Shape));
@@ -1398,7 +1378,7 @@ bool UMakeHumanAnimInstance::GetWantedArm(bool bRight, colony::arm::ArmAngles& O
 	return Node.bSolved[Side];
 }
 
-bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutNatural) const
+bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder) const
 {
 	const FMakeHumanArmsNode& Node = GetProxyOnGameThread<FMakeHumanAnimProxy>().ArmsIK;
 	const int32 Side = bRight ? 1 : 0;
@@ -1408,6 +1388,8 @@ bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutN
 	}
 	OutClip = Node.Clip[Side];
 	OutNatural = Node.ClipNatural[Side];
+	OutTubes = Node.ClipTubes[Side];
+	OutShoulder = Node.ClipShoulder[Side];
 	return true;
 }
 

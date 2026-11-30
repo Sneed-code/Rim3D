@@ -251,6 +251,8 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
 	float ClipNatural[2] = {0.0f, 0.0f}; // ...and would have with its elbow the natural way (tests: what the swing saved)
+	int32 ClipTubes[2] = {0, 0};
+	FVector ClipShoulder[2] = {FVector::ZeroVector, FVector::ZeroVector};  // the shoulder joint each arm was solved from (component space)          // how many of the weapon's tubes each arm's solve kept clear of (notes)
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -375,7 +377,7 @@ public:
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
-	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural) const;
+	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder) const;
 	FMakeHumanHandGoal HandGoals[2];  // 0 left, 1 right
 	bool bAxesOverride = false;
 	FVector AxesUp = FVector::UpVector;

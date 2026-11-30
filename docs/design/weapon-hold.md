@@ -249,7 +249,7 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   the grip is 90% of the arm's length from the shoulder joint, at most 12 cm and never closer than 18 cm in front of
   the shoulder joint (72% and 30 cm pulled every grip hand into the chest, PC run 5); eased out as it is aimed. A support
   hand's grip point that misses the model by over 2 cm is seated just inside its lowest surface there
-  (`HoldDraw::SeatOffOnShape`), and the support arm keeps out of the gun where the grip hand really ended up.
+  (`HoldDraw::SeatOffOnShape`).
 - **Proof**: the gun range smoke measures the drawn arms against the drawn gun's shape on every third-person frame a
   hand holds a rack gun (`HoldDraw::DrawnArmClip`): `ARM IN GUN` notes (gun, ready or aimed, arm, how deep, what the
   natural elbow would have done), `arm_in_gun` / `arm_gun_frames`, the worst per gun, and a fail over 2% of frames past

@@ -818,7 +818,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						const FMakeHumanShape& GunShape = HoldDraw::WeaponShape(GunNow);
 						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
 						float SolvedClip = 0.0f, NaturalClip = 0.0f;
-						Anim->GetArmClip(bRight, SolvedClip, NaturalClip);
+						int32 SolvedTubes = 0;
+						FVector SolvedShoulder = FVector::ZeroVector;
+						Anim->GetArmClip(bRight, SolvedClip, NaturalClip, SolvedTubes, SolvedShoulder);
 						++State->ClipFrames;
 						State->ClipWorst = FMath::Max(State->ClipWorst, DrawnClip);
 						State->ClipNaturalWorst = FMath::Max(State->ClipNaturalWorst, NaturalClip);
@@ -848,9 +850,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 									const FVector G0 = GunT.InverseTransformPosition(GoalNow.GetLocation());
 									GoalInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), G0.X, G0.Y, G0.Z);
 								}
-								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s, the solver's goal for it %s"),
-									*ClipKey, DrawnClip, SolvedClip, NaturalClip, SwingNow, *InGun(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l")),
-									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l")), *GoalInGun));
+								const FVector S0 = GunT.InverseTransformPosition(Mesh->GetComponentTransform().TransformPosition(SolvedShoulder));
+								const FString ShoulderInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), S0.X, S0.Y, S0.Z);
+								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f against %d tubes, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s, the solver's goal for it %s and shoulder %s"),
+									*ClipKey, DrawnClip, SolvedClip, SolvedTubes, NaturalClip, SwingNow, *InGun(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l")),
+									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l")), *GoalInGun, *ShoulderInGun));
 								if (!State->ShapeNoted.Contains(Label()))
 								{
 									State->ShapeNoted.Add(Label());
