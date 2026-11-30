@@ -214,14 +214,23 @@ bool BodyMotionSystem::playTimed(Entity pawn, DefId clipDef, float atSeconds, in
 }
 
 bool BodyMotionSystem::shiftClip(Entity pawn, float metres, int steps) {
+    return shiftClip(pawn, metres, 0.0f, steps, false);
+}
+
+bool BodyMotionSystem::shiftClip(Entity pawn, float metres, float right, int steps, bool legsWalk) {
     entt::registry& reg = things_.registry();
     BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr;
-    if (m == nullptr || !m->clip.valid() || !std::isfinite(metres)) {
+    if (m == nullptr || !m->clip.valid() || !std::isfinite(metres) || !std::isfinite(right)) {
         return false;
     }
     m->pushMetres = metres / std::max(1e-3f, m->scale);
+    m->pushRight = right / std::max(1e-3f, m->scale);
     m->pushFrom = 0;
     m->pushTo = std::max(1, steps);
+    if (legsWalk && !m->freeFeet) {
+        m->upperWhileShift = !m->upper;
+        m->upper = true;
+    }
     return true;
 }
 
@@ -596,9 +605,16 @@ void BodyMotionSystem::step() {
             done = m.time >= c->seconds - 1e-5f;
             // A shift laid over the clip (shiftClip: a finisher's few centimetres to its place by the body), eased over
             // its first pushTo steps, in the clip's unscaled metres like the path.
-            if (m.pushMetres != 0.0f && m.pushTo > 0) {
+            if ((m.pushMetres != 0.0f || m.pushRight != 0.0f) && m.pushTo > 0) {
                 const float steps = m.time / std::max(1e-4f, m.rate * kMotionStepSeconds);
-                wantF += m.pushMetres * motionEase(std::min(1.0f, steps / static_cast<float>(m.pushTo)));
+                const float eased = motionEase(std::min(1.0f, steps / static_cast<float>(m.pushTo)));
+                wantF += m.pushMetres * eased;
+                wantR += m.pushRight * eased;
+                // The legs have stepped it to its place: the rest of the clip (the blow) is the whole body's.
+                if (m.upperWhileShift && steps >= static_cast<float>(m.pushTo)) {
+                    m.upperWhileShift = false;
+                    m.upper = false;
+                }
             }
         } else {
             m.time += 1.0f;
@@ -675,6 +691,8 @@ void BodyMotionSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->pushSteps);
     h.add(m->pushFrom);
     h.add(m->pushTo);
+    h.add(m->pushRight);
+    h.add(m->upperWhileShift);
     h.add(m->turnBody);
     h.add(m->lost);
     h.add(m->upper);

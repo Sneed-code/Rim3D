@@ -7,6 +7,16 @@ never downed**, they fight until destroyed. The **Centroid sheds legs and its ta
 sparks and smoke. Spawned machines carry their guns, and shots leave the turret. **Gun range**: M (or Debug > "Gun range,
 machines") puts two remnant troopers and a centroid down range; shoot one and it fights back with the raid AI.
 
+Downed strikes and the monosword's plasma (sneed, 2026-11-30; sim, data, Unreal and a material step;
+`docs/design/souls-combat.md` "Stepping in at the downed", `vanilla-gear.md` "The monosword's plasma"): **every blow at a
+downed body or a corpse is struck from one place**: beside the body, square to it, level with its chest (impale) or
+middle, the finisher's distance away. The attacker turns to it at once and **its feet step quickly there** over the start
+of the wind-up (the clip on the upper body over walking legs), then the whole-body clip strikes from the same stance every
+time. The **impale no longer draws the arm by hand** (the jitter and the offset): its clip plays with the sword in the hand
+and the blade turns through the chest, aimed at a steadied chest point. **The monosword burns orange in the hands**: a thin
+plasma sheath over the blade (material `M_PlasmaSheath3` on a second copy of the blade, made by the `fight-materials` step), its blue edge lines
+put out, and a gentle orange-red light along the blade (no shadows, so no lag). No Blender work needed.
+
 Crawl turns and thrown bodies (sneed, 2026-11-30; sim and Unreal; `docs/design/body-health.md` "Crawl turns", "Thrown
 bodies stay on the ground"): a **crawler turns slowly**, 180 degrees in about 4 seconds, dragging itself round in a small
 arc along its own facing instead of spinning or sliding on the spot; its arms and knees keep crawling through the turn,
