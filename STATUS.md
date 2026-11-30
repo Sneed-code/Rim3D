@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Downed strikes and the monosword's plasma (sneed, 2026-11-30; sim, data, Unreal and a material step;
+`docs/design/souls-combat.md` "Stepping in at the downed", `vanilla-gear.md` "The monosword's plasma"): **every blow at a
+downed body or a corpse is struck from one place**: beside the body, square to it, level with its chest (impale) or
+middle, the finisher's distance away. The attacker turns to it at once and **its feet step quickly there** over the start
+of the wind-up (the clip on the upper body over walking legs), then the whole-body clip strikes from the same stance every
+time. The **impale no longer draws the arm by hand** (the jitter and the offset): its clip plays with the sword in the hand
+and the blade turns through the chest, aimed at a steadied chest point. **The monosword burns orange in the hands**: a thin
+plasma sheath over the blade (material `M_PlasmaSheath3` on a second copy of the blade, made by the `fight-materials` step), its blue edge lines
+put out, and a gentle orange-red light along the blade (no shadows, so no lag). No Blender work needed.
+
 Building and work tools (sneed, 2026-11-30; sim, data, Unreal, Codex models; `docs/design/work-tools.md`, `construction.md`
 "Doors face their wall", `build-menu.md`, `windows.md`, `building-draw.md`): **doors turn to face their wall** by themselves.
 **Diagonal walls**: a Diagonal drag shape and a Diagonal wall tile on Structure, drawn as one smooth slanted wall. **Windows can

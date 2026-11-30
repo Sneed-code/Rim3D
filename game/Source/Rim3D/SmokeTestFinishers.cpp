@@ -76,6 +76,8 @@ namespace
 		FString PinAtStrike;
 		FString PinAtStart;
 		uint64 ImpalesAtStart = 0;  // the sim's impale count when the phase began (sneed 2026-11-28)
+		int32 ImpaleFramesAtStart = 0;
+		bool bGlowSeen = false;  // a glowing blade (defs visual.glow, the monosword's plasma) lit in this phase  // impale-aim frames when the phase began (the impale's blade turned through the chest)
 		float WoundAt = -1.0f;      // the last cut to the torso (the impale phase wears it down till the blow would kill)
 
 		// The Tab run.
@@ -312,6 +314,8 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		{TEXT("finisher_gladius_impale"), "Melee_Gladius", "Sword", false, true},
 		{TEXT("finisher_longsword"), "Melee_Longsword", "Sword", false},
 		{TEXT("finisher_knife"), "Melee_Knife", "Knife", true},
+		// The monosword (sneed 2026-11-30): its two-handed hack, and its plasma glow and light while it is in the hands.
+		{TEXT("finisher_monosword"), "Melee_Monosword", "Sword", false},
 	};
 	for (const FFinSmokeWeapon& Weapon : FinWeapons)
 	{
@@ -338,6 +342,8 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			State->FixesAtStart = Weapons()->GetFloatFixes();
 			State->HitsAtStart = Weapons()->GetHitsSeen();
 			State->ImpalesAtStart = Sim->melee().impales();
+			State->ImpaleFramesAtStart = Weapons()->GetImpaleFrames();
+			State->bGlowSeen = false;
 			Weapons()->TakeWorstGripGap();
 		}, 0.6f, 8.0f, [=, this]()
 		{
@@ -439,6 +445,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			// Only this phase's finisher, at this phase's victim (not one left over from the phase before).
 			const float T = MeView && MeView->meleeFinisher != 0 && MeView->meleeFinisherTarget == State->Enemy ? MeView->meleeFinisherT : 0.0f;
 			State->MaxT = FMath::Max(State->MaxT, T);
+			State->bGlowSeen |= Weapons()->GetGlowingBlades() > 0;
 			if (const ASimPawnActor* Actor = ActorOf(State->Me))
 			{
 				if (State->KneelsAtStart < 0)
@@ -451,7 +458,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			float TipFrom = 0.5f;
 			float TipTo = 0.75f;
 			if (const colony::Sim* TipSim = Bridge()->GetSim(); TipSim && MeView && MeView->meleeFinisher != 0 &&
-				TipSim->melee().finisherPlaysClip(MeView->meleeFinisher) && TipSim->melee().finisherDrawsWeapon(MeView->meleeFinisher))
+				TipSim->melee().finisherPlaysClip(MeView->meleeFinisher))
 			{
 				const colony::MeleeFinisher& TipRule = TipSim->melee().rules().finishers[static_cast<size_t>(MeView->meleeFinisher - 1)];
 				if (const colony::MotionClip* TipClip = TipSim->combat().motion().clip(TipRule.clip); TipClip && TipClip->seconds > 0.0f)
@@ -463,7 +470,16 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			}
 			if (T > TipFrom && T < TipTo)
 			{
-				State->BestTipGap = FMath::Min(State->BestTipGap, static_cast<float>(FVector::Dist(Weapons()->GetFinisherTip(), Weapons()->GetFinisherGoal())));
+				// The impale plays its clip with the sword in the hand (sneed 2026-11-30) and turns the blade through the
+				// chest (ImpaleAim): how far its blade passed from the chest's centre. A hand-drawn finisher: its tip.
+				if (Weapon.bImpale && Weapons()->GetImpaleFrames() > State->ImpaleFramesAtStart && Weapons()->GetImpaleMiss() >= 0.0f)
+				{
+					State->BestTipGap = FMath::Min(State->BestTipGap, Weapons()->GetImpaleMiss());
+				}
+				else if (!Weapon.bImpale || (MeView && MeView->meleeFinisher != 0 && Bridge()->GetSim()->melee().finisherDrawsWeapon(MeView->meleeFinisher)))
+				{
+					State->BestTipGap = FMath::Min(State->BestTipGap, static_cast<float>(FVector::Dist(Weapons()->GetFinisherTip(), Weapons()->GetFinisherGoal())));
+				}
 			}
 			if (T > 0.05f && State->PinAtStart.IsEmpty())
 			{
@@ -569,6 +585,14 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			const colony::Sim* ClipSim = Bridge()->GetSim();
 			const int ClipFinisher = ClipSim ? ClipSim->melee().finisherFor(ClipSim->defs().idOf("Things", Weapon.Def)) : 0;
 			const bool bClip = ClipSim && ClipSim->melee().finisherPlaysClip(ClipFinisher);
+			if (FCStringAnsi::Strcmp(Weapon.Def, "Melee_Monosword") == 0)
+			{
+				Notes.Add(FString::Printf(TEXT("%s: plasma glow %s"), *PhaseName, State->bGlowSeen ? TEXT("lit") : TEXT("NOT lit")));
+				if (!State->bGlowSeen)
+				{
+					Fail(PhaseName + TEXT(": the monosword's plasma glow never lit in the hands"));
+				}
+			}
 			if (Weapon.bImpale)
 			{
 				const uint64 Impales = ClipSim ? ClipSim->melee().impales() - State->ImpalesAtStart : 0;
