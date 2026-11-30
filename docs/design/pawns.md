@@ -220,6 +220,8 @@ severe cough by pain), stunned (a seizure lying down, a jolt standing), and stan
 bugs and wiping sweat now and then). A clip that stays put keeps its own steps; one that walks has its hips travel taken
 out and plays as fast as the body moves. Art step `mixamo-motions` (categories Social, Dance, Sick, Idle).
 
+Felling, mining, building and earthworks have their own work loops with a tool in the hand ([work-tools.md](work-tools.md)).
+
 ## MetaHumans
 
 `Pawns.MetaHumans 1` draws every pawn as the sample's MetaHuman (`BP_Kellan`), as in the Stage 0

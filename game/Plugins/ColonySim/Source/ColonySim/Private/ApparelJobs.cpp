@@ -19,6 +19,8 @@ constexpr int kWearPutOn = 0;     // put it on from the ground
 constexpr int kWearTakeOff = 1;   // take it off, onto the ground
 constexpr int kWearStow = 2;      // take it off, into the bag (fight gear)
 constexpr int kWearPickUp = 3;    // from the ground into the bag (fight gear)
+// EquipWeapon's job.count for a Mineaxe: into the bag, not the hands (docs/design/work-tools.md).
+constexpr int kJobsTakeTool = 4;
 }  // namespace
 
 // The think node: take off what the outfit doesn't allow, put fight gear in the bag, else put on the clothes that gain
@@ -76,6 +78,9 @@ bool JobSystem::thinkApparel(Entity pawn, Job& out) {
         return true;
     }
     if (findLooseWeapon(pawn, out)) {
+        return true;
+    }
+    if (findLooseTool(pawn, out)) {
         return true;
     }
     own.nextCheck = now() + apparel_->rules().checkEverySteps;
@@ -155,6 +160,57 @@ bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
     return true;
 }
 
+// A colonist that cuts trees or mines and has no Mineaxe takes the best one lying free on the map into its bag
+// (docs/design/work-tools.md, sneed 2026-11-30): the fastest first, then the nearest. It is light (about a kilo) and
+// is never a weapon, so it stays in the bag and only comes out for felling and mining. Ours.
+bool JobSystem::findLooseTool(Entity pawn, Job& out) {
+    entt::registry& reg = things_.registry();
+    if (!reg.all_of<Colonist>(pawn) || health_.incapacitated(pawn)) {
+        return false;
+    }
+    const WorkToolChoice have = workTool(pawn);
+    if (have.kind == WorkToolKind::Mineaxe) {
+        return false;
+    }
+    const CellPos at = cellOf(reg.get<Position>(pawn));
+    Entity best = kNoEntity;
+    double bestFactor = 0.0;
+    float bestDist = 0.0f;
+    for (const auto [item, thing, position] : reg.view<const Thing, const Position>().each()) {
+        if (thing.category != ThingCategory::Item || !isMineaxe(defs_, thing.def) || reg.all_of<EquippedBy>(item) || !things_.spawned(item) ||
+            position.level != at.level || reg.any_of<RepairMark, FitOrder>(item)) {
+            continue;
+        }
+        const JobTarget target{item, CellPos{}};
+        if (reservedByOther(target, pawn) || avoiding(pawn, target)) {
+            continue;
+        }
+        const std::string material = defs_.get(thing.def).text("workTool.material");
+        const double factor = workTools_.mineaxeFactor * workTools_.materialFactor(material);
+        const float dx = position.x - (static_cast<float>(at.x) + 0.5f);
+        const float dy = position.y - (static_cast<float>(at.y) + 0.5f);
+        const float dist = dx * dx + dy * dy;
+        if (best != kNoEntity && (factor < bestFactor || (factor == bestFactor && dist >= bestDist))) {
+            continue;
+        }
+        if (loadMass(pawn) + massFor(pawn, thing.def) > carryCapacity(pawn) || !canReach(at, cellOf(position))) {
+            continue;
+        }
+        best = item;
+        bestFactor = factor;
+        bestDist = dist;
+    }
+    if (best == kNoEntity) {
+        return false;
+    }
+    out = Job{};
+    out.type = JobType::EquipWeapon;
+    out.thing = best;
+    out.count = kJobsTakeTool;
+    out.cell = cellOf(reg.get<Position>(best));
+    return true;
+}
+
 bool JobSystem::failCheckApparel(Entity pawn, Job& job, std::string& why) {
     const entt::registry& reg = things_.registry();
     if (apparel_ == nullptr) {
@@ -226,6 +282,18 @@ JobSystem::StepResult JobSystem::apparelWork(Entity pawn, Job& job, std::string&
         return StepResult::Running;
     }
     std::string error;
+    if (job.type == JobType::EquipWeapon && job.count == kJobsTakeTool) {
+        // A Mineaxe goes in the bag (docs/design/work-tools.md).
+        if (loadMass(pawn) + massFor(pawn, reg.get<Thing>(job.thing).def) > carryCapacity(pawn)) {
+            why = "it can't carry the tool";
+            return StepResult::Failed;
+        }
+        forget(job.thing);
+        things_.despawn(job.thing);
+        reg.get_or_emplace<Gear>(pawn).inventory.push_back(job.thing);
+        reg.emplace_or_replace<EquippedBy>(job.thing, EquippedBy{pawn});
+        return StepResult::Next;
+    }
     if (job.type == JobType::EquipWeapon) {
         WeaponSlot slot = WeaponSlot::Primary;
         const bool primary = combat_->weaponSlot(reg.get<Thing>(job.thing).def, slot) && slot == WeaponSlot::Primary;

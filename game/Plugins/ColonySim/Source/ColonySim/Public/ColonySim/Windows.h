@@ -9,6 +9,7 @@
 
 namespace colony {
 
+class Construction;
 class DefDatabase;
 class Map;
 class Things;
@@ -58,6 +59,10 @@ public:
 
     // Why a window can't be cut (or glazed again) in the cell; empty if it can.
     std::string whyNotAdd(CellPos c) const;
+    // Why the Window tool can't mark the cell (sneed 2026-11-30: windows go on planned walls too): empty where whyNotAdd
+    // is, and also on a wall's blueprint or frame (one cell, `building.takesWindow`). Such a mark
+    // waits: the window is cut as the wall is finished (JobSystem::buildWork), for no extra work.
+    std::string whyNotMark(CellPos c, const Construction& construction) const;
     // Why the window in the cell can't be filled in; empty if it can.
     std::string whyNotRemove(CellPos c) const;
 

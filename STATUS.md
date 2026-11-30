@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Building and work tools (sneed, 2026-11-30; sim, data, Unreal, Codex models; `docs/design/work-tools.md`, `construction.md`
+"Doors face their wall", `build-menu.md`, `windows.md`, `building-draw.md`): **doors turn to face their wall** by themselves.
+**Diagonal walls**: a Diagonal drag shape and a Diagonal wall tile on Structure, drawn as one smooth slanted wall. **Windows can
+be marked on planned walls** and are cut when the wall is done. **Floors are on the Structure tab** too. Build tiles use
+painted icons where there are some. **Mineaxes** (stone from 25 wood at the crafting spot, steel, plasteel at a smithy): light
+axe-and-pick tools in the bag, never weapons, 5 times as fast at felling and mining as a melee weapon of the same material;
+colonists fetch one. Bare hands go at half a steel weapon's pace, a weapon by its material. **Work animations**: punching
+trees bare-handed, chopping with a Mineaxe or weapon, mining with the pick side, a weapon or a stone picked up, building
+crouched for low things and a wall's first half then standing, digging for earthworks.
+
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
 `scanned-skin.md` "Lips, chin and eyes"): **no cicadas or weather** on the landing map and character pages (the title
 flag read the next start's options, not the running sim). **Expression viewer** in Looks: a drop-down of all 21 faces,

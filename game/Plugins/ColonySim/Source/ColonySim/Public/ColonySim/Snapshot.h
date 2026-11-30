@@ -165,6 +165,14 @@ struct ThingView {
     Entity jobTarget = kNoEntity;
     float jobProgress = 0.0f;  // 0 to 1: a swing of the pick, a plant being cut, a frame being built (hands-on work, U10)
     bool felling = false;      // at a tree, cutting it down (Unreal: a hand axe and the chop, docs/design/structure-damage.md)
+    // Work animations (docs/design/work-tools.md, sneed 2026-11-30): on the working step of its job (at the rock, plant,
+    // frame or ground, not walking there); the tool it fells and mines with (a WorkToolKind: 0 hands, 1 its melee weapon,
+    // 2 a Mineaxe) and that tool's def (none for hands); and, building, whether it works high: a tall building (a wall, a
+    // door) past half done. Low work (a floor, furniture, the first half of a wall) is done crouched.
+    bool atWork = false;
+    uint8_t workTool = 0;
+    DefId workToolDef;
+    bool workHigh = false;
     DefId carriedDef;
     int carriedCount = 0;
     // Buildings: Built, or a Blueprint or Frame still to be built (docs/design/construction.md). A

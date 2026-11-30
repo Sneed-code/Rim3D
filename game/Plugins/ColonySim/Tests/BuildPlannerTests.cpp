@@ -131,7 +131,7 @@ TEST_CASE("Build planner: the menu") {
     CHECK(bed->sizeY == 2);
     const BuildMenuEntry* floor = buildPlanFind(menu, "WoodFloor", &category);
     BUILDPLAN_REQUIRE(floor != nullptr);
-    CHECK(category == "Floors");
+    CHECK(category == "Structure");  // floorsAlsoIn: floors are on Structure too, and Floors
     CHECK(floor->floor);
     CHECK(floor->drag == DragShape::Filled);
     CHECK(!floor->needsStuff);

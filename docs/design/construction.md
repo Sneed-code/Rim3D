@@ -142,6 +142,14 @@ Nothing new is saved: a site over a building is a site like any other. Unreal dr
 little larger than it and turned along it (`BuildingSubsystem`, `BldOverBuilding`; the build tool's hover ghost likewise,
 `OrdersSubsystem::UpdatePreview`), so the plan shows until the door is done. Tests: `ConstructionTests.cpp` "Doors over walls".
 
+## Doors face their wall
+
+sneed, 2026-11-30: "when you build doors it should auto and forcibly face the correct way to the walls orientation". A door
+(`thingClass` Building_Door) is turned to its wall whatever the player picked (`Construction::doorFacing`, used by
+`placeBlueprint` and again when the door is finished): walls (or rock, a wall's plan, another door) only north and south of it
+turn it east; only east and west, north. With walls on three or four sides, or none, the player's turn stands. The build tool's
+hover ghost turns the same way. Tests: `WorkToolsTests.cpp` "doors face their wall".
+
 ## Floors
 
 Floors (`data/defs/Terrain/Floors.json`: wood floor, stone tiles, flagstone...) are laid by colonists

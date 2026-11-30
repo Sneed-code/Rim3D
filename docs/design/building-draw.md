@@ -208,6 +208,11 @@ A linked building is never turned (its arms point at the map's neighbours). One 
 (at most 16 a stuff). The placement ghost of the architect menu still shows the whole cell. Door frames (lintel and jambs) are
 as deep as a wall now, 0.5 m.
 
+**Diagonal walls** (2026-11-30): a linked wall with a linked wall on a corner, and neither cell between them linked, grows
+a diagonal arm toward that corner (bits `BldLinkNE`, `SE`, `SW`, `NW`; 70.7 cm, turned 45 degrees); a cell with only
+diagonal arms turns its post 45 degrees too, so a diagonal line is drawn as one straight slanted wall, not steps. A window on
+a diagonal wall is drawn as on a straight one (not quite right yet).
+
 **Walls join coolers and vents** (power thread, 2026-11-19): a def with `visual.joinsWalls` (the cooler and the vent, which
 stand in a wall line) counts as a neighbour for the walls beside it, as a door does, so the wall's arm reaches it and
 there is no gap.

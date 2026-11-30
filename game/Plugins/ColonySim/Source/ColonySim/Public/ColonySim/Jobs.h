@@ -11,6 +11,7 @@
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Skills.h"
 #include "ColonySim/Recreation.h"
+#include "ColonySim/WorkTools.h"
 #include "ColonySim/Zones.h"
 
 #include <cstdint>
@@ -544,6 +545,12 @@ public:
     bool touchCell(CellPos from, CellPos target, CellPos& out) const;
     // How fast `pawn` mines (1 is 100%): 4% plus 12% per Mining level, times its Manipulation.
     double miningSpeed(Entity pawn) const;
+    // The tool the pawn fells trees and breaks rock with (docs/design/work-tools.md): a Mineaxe from its bag, its melee
+    // weapon, or its hands, and how many times RimWorld's speed it gives. Mining a rock and felling a tree go at that.
+    WorkToolChoice workTool(Entity pawn) const;
+    const WorkToolRules& workToolRules() const { return workTools_; }
+    // Whether the pawn is on the working step of its job (at the rock, plant, frame or ground, not walking there).
+    bool atWork(Entity pawn) const;
     // How fast it cuts and picks: 8% plus 11.5% per Plants level, times Manipulation, at least 10%.
     // Plant work per second before the tuning's speed-ups (plantWorkFactor): Plants skill by the
     // skill curve, Manipulation, light, health, traits, genes.
@@ -648,6 +655,9 @@ private:
     bool seekWarmthJob(Entity pawn, Job& out);
     // A weapon lying about that the pawn has no weapon of the slot for (ApparelJobs.cpp).
     bool findLooseWeapon(Entity pawn, Job& out);
+    // A colonist with no Mineaxe in its bag fetches the best one lying about (docs/design/work-tools.md): an EquipWeapon
+    // job with `count` kJobsTakeTool, which puts it in the bag instead of the hands.
+    bool findLooseTool(Entity pawn, Job& out);
     StepResult warmWait(Entity pawn, Job& job, std::string& why);
     bool thinkWork(Entity pawn, Job& out);
     // thinkWork's scan; `urgentOnly` asks only the emergency work types (doctor, patient...). With `dutyWork` (an
@@ -971,6 +981,7 @@ private:
         double miningSpeed = 1.0;
         double craftingSpeed = 1.0;
     } gather_;
+    WorkToolRules workTools_;
     SkillRules skillRules_;
     int manipulationIndex_ = -1;  // position of the Manipulation capacity in Health::capacities, or -1
     std::map<TargetKey, Entity> reservations_;  // follows from the jobs; rebuilt on load

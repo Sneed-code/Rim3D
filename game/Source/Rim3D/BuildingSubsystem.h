@@ -255,7 +255,7 @@ private:
 	const FDefLook* LookOfDef(colony::DefId Def) const;
 	/**
 	 * The index in Looks of this def made of this stuff (invalid for none), made if it is new; -1 if the def has no picture.
-	 * `Link` is a linked def's neighbours (1 north, 2 east, 4 south, 8 west); -1 draws its plain parts (the placement ghost).
+	 * `Link` is a linked def's neighbours (1 north, 2 east, 4 south, 8 west; corners 16 NE, 32 SE, 64 SW, 128 NW); -1 draws its plain parts (the placement ghost).
 	 * `Window` is a linked wall's window (docs/design/windows.md): 0 none, 1 with glass, 2 with the glass broken.
 	 */
 	int32 GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link = -1, int32 Window = 0);
@@ -306,7 +306,7 @@ private:
 	TArray<TArray<int32>> ScanLists;
 	TArray<uint64> ScanSignatures;
 	/** Each snapshot thing's link neighbours (GetLook), -1 for a thing that does not link. */
-	TArray<int8> ScanLinks;
+	TArray<int16> ScanLinks;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
 	int32 ShownTop = -1;

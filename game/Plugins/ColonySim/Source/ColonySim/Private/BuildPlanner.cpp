@@ -37,12 +37,13 @@ const char* dragShapeName(DragShape shape) {
         case DragShape::Line: return "Line";
         case DragShape::Outline: return "Outline";
         case DragShape::Filled: return "Filled";
+        case DragShape::Diagonal: return "Diagonal";
     }
     return "Single";
 }
 
 bool dragShapeFromName(const std::string& name, DragShape& out) {
-    for (const DragShape shape : {DragShape::Single, DragShape::Line, DragShape::Outline, DragShape::Filled}) {
+    for (const DragShape shape : {DragShape::Single, DragShape::Line, DragShape::Outline, DragShape::Filled, DragShape::Diagonal}) {
         if (name == dragShapeName(shape)) {
             out = shape;
             return true;
@@ -141,6 +142,23 @@ std::vector<BuildMenuCategory> BuildPlanner::menu() const {
             categoryFor(def.text("designationCategory")).entries.push_back(std::move(item));
         }
     }
+    // Floors are on the Structure tab too (sneed 2026-11-30, "add build floor to structure"): ConstructionRules
+    // `floorsAlsoIn` names the category that lists every laid floor after its own entries.
+    if (rules != nullptr && rules->has("floorsAlsoIn")) {
+        const std::string also = rules->text("floorsAlsoIn");
+        std::vector<BuildMenuEntry> floors;
+        for (const BuildMenuCategory& category : out) {
+            for (const BuildMenuEntry& e : category.entries) {
+                if (e.floor && category.name != also) {
+                    floors.push_back(e);
+                }
+            }
+        }
+        if (!floors.empty()) {
+            BuildMenuCategory& target = categoryFor(also);
+            target.entries.insert(target.entries.end(), floors.begin(), floors.end());
+        }
+    }
     std::sort(out.begin() + static_cast<std::ptrdiff_t>(usual), out.end(),
               [](const BuildMenuCategory& a, const BuildMenuCategory& b) { return a.name < b.name; });
     out.erase(std::remove_if(out.begin(), out.end(), [](const BuildMenuCategory& c) { return c.entries.empty(); }), out.end());
@@ -228,6 +246,14 @@ std::vector<CellPos> BuildPlanner::dragCells(CellPos from, CellPos to, DragShape
                 }
             }
             break;
+        case DragShape::Diagonal: {
+            // Footprints step by their own size on both axes at once, as far as the longer side of the drag reaches.
+            const int count = std::max(countX, countY);
+            for (int k = 0; k < count; ++k) {
+                out.push_back(at(k, k));
+            }
+            break;
+        }
     }
     return out;
 }
@@ -251,7 +277,7 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
         const BuildTool tool = buildToolOf(defs, defName);
         const Windows& windows = sim_.windows();
         for (const CellPos cell : dragCells(from, to, shape)) {
-            PlannedSpot spot{cell, tool == BuildTool::AddWindow ? windows.whyNotAdd(cell) : windows.whyNotRemove(cell)};
+            PlannedSpot spot{cell, tool == BuildTool::AddWindow ? windows.whyNotMark(cell, construction) : windows.whyNotRemove(cell)};
             out.plannable += spot.whyNot.empty() ? 1 : 0;
             out.spots.push_back(std::move(spot));
         }

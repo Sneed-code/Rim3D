@@ -61,6 +61,10 @@ takes marks off. A `DesignateCommand` with `AddWindow` or `RemoveWindow` marks a
 
 Taking the wall down takes the window with it.
 
+**On a planned wall** (sneed 2026-11-30): the Window tool also marks a cell holding the blueprint or frame of a one-cell building
+that takes windows (`Windows::whyNotMark`). The mark waits; when the wall is finished there, the window is cut at once, for free.
+(Marks were also wrongly pruned before as "no plant"; `pruneDesignations` now checks each kind by its own rule.)
+
 ## Drawing
 
 A wall with a window is its linked wall (posts and arms, base course and cap, [building-draw.md](building-draw.md)) cut at the

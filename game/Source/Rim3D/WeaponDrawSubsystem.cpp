@@ -1,4 +1,6 @@
 #include "WeaponDrawSubsystem.h"
+
+#include "WorkToolSubsystem.h"
 #include "GunRangeSubsystem.h"
 #include "KeyBindings.h"
 
@@ -765,7 +767,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// the hands pinned to it standing up. (It used to go to an old lowered spot in the air, sneed 2026-11-20: "I press Z
 	// and the weapons float".)
 	const bool bStanding = Height > 0.9f;
-	const bool bHands = GWeaponHands.GetValueOnGameThread() != 0 && Mesh && !View.swimming && !View.felling;  // felling: the chop clip has the hands
+	const bool bWorkLoop = UWorkToolSubsystem::UsesWorkLoop(View);  // felling, mining, building: the work clip has the hands
+	const bool bHands = GWeaponHands.GetValueOnGameThread() != 0 && Mesh && !View.swimming && !bWorkLoop;
 	Pawn.ForceHandSeconds = FMath::Max(0.0f, Pawn.ForceHandSeconds - FrameDelta);
 
 	// The frame the holsters ride in: the actor's, carried along with the hips (a lunge), and through a roll, stagger or
@@ -875,8 +878,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				InHand = Progress < 0.5f ? 0.0f : MeleePose::EaseInOut((Progress - 0.5f) / 0.5f);
 			}
 		}
-		// Felling a tree: the weapon goes to its holster while the hands hold the axe (UWorkToolSubsystem).
-		if (View.felling)
+		// Felling, mining, building: the weapon goes to its holster while the hands hold the tool (UWorkToolSubsystem).
+		if (bWorkLoop)
 		{
 			InHand = 0.0f;
 		}

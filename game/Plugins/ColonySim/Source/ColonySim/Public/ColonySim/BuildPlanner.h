@@ -24,10 +24,13 @@ enum class DragShape : uint8_t {
     Line,     // a row along the longer side of the drag (a fence, a line of walls)
     Outline,  // the edge of the dragged rectangle (a room's walls)
     Filled,   // every cell of the dragged rectangle (a floor)
+    // A 45 degree line from the start towards the end (a diagonal wall, sneed 2026-11-30): one cell per step on both axes,
+    // as many steps as the drag is long on its longer side. Walls on such a line are drawn as one smooth diagonal wall.
+    Diagonal,
 };
 
 COLONY_API const char* dragShapeName(DragShape shape);
-// "Single", "Line", "Outline" or "Filled"; false for anything else.
+// "Single", "Line", "Outline", "Filled" or "Diagonal"; false for anything else.
 COLONY_API bool dragShapeFromName(const std::string& name, DragShape& out);
 
 // One button of the build menu.
