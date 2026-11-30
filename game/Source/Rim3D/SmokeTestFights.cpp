@@ -57,7 +57,6 @@ namespace
 		bool bEquipped = false;
 		bool bUsedEquipKey = false;
 		bool bCrouched = false;
-		bool bCrouchChecked = false;
 		bool bStoodUp = false;
 		bool bReloadTried = false;
 		bool bReloadSeen = false;
@@ -315,7 +314,6 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		State->Target = State->Dummy[1];
 		State->bCrouched = false;
 		State->bStoodUp = false;
-		State->bCrouchChecked = false;
 	}, 2.0f, 1.5f, [=, this]()
 	{
 		AimAt(State->Target);
@@ -325,7 +323,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			return;
 		}
 		UFightSubsystem* F = Fight();
-		if (PhaseTime >= 0.8f && !State->bCrouched)
+		if (PhaseTime >= 2.2f && !State->bCrouched)
 		{
 			State->bCrouched = true;
 			if (!F->ToggleCrouch())
@@ -333,9 +331,9 @@ void USmokeTestSubsystem::BuildFightsPhases()
 				Fail(TEXT("equip_and_aim: C (crouch) did nothing"));
 			}
 		}
-		if (PhaseTime >= 1.9f && !State->bCrouchChecked)
+		if (PhaseTime >= 3.0f && !State->bStoodUp)
 		{
-			State->bCrouchChecked = true;
+			State->bStoodUp = true;
 			if (Me->stance != colony::Stance::Crouching)
 			{
 				Fail(TEXT("equip_and_aim: the sim does not have the protagonist crouching a second after C"));
@@ -344,11 +342,6 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			{
 				Fail(TEXT("equip_and_aim: the held gun did not come down with the crouch"));
 			}
-		}
-		// Stands up only after the phase's picture, so it shows the crouch (sneed 2026-11-30).
-		if (PhaseTime >= 3.3f && !State->bStoodUp)
-		{
-			State->bStoodUp = true;
 			F->ToggleCrouch();
 		}
 	}, [=, this]()
