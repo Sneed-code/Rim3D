@@ -19,11 +19,14 @@ namespace
 	// of them takes, so a slow PC never fails one for time.
 	const DebugScenes::FScene DebugSceneList[] = {
 		{TEXT("gunrange"), TEXT("Gun range"), TEXT("Play"),
-			TEXT("Every gun and melee weapon in third person, random creator women as targets. 1-0 or the wheel pick a weapon, K new targets, U guards."),
+			TEXT("Every gun and melee weapon in third person, random creator women as targets. 1-0 or the wheel pick a weapon, K new targets, U guards, M machines."),
 			TEXT("-SmokeTest=gunrange -SmokeTimeout=14700")},
 		{TEXT("gunrange_guards"), TEXT("Gun range, unaware guards"), TEXT("Play"),
 			TEXT("The gun range with guards who have their backs turned: for stealth and sneaking up."),
 			TEXT("-SmokeTest=gunrange -SmokeTimeout=14700 -GunRangeGuards")},
+		{TEXT("gunrange_machines"), TEXT("Gun range, machines"), TEXT("Play"),
+			TEXT("The gun range with two remnant troopers and a centroid: they stand idle until shot, then fight back to the end."),
+			TEXT("-SmokeTest=gunrange -SmokeTimeout=14700 -GunRangeMachines")},
 		{TEXT("creator"), TEXT("Character creator"), TEXT("Play"),
 			TEXT("A woman, a man and an imp on the creator bodies with every slider, hair and clothes."),
 			TEXT("-SmokeTest=creator -SmokeTimeout=14700")},

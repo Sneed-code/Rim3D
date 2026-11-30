@@ -2,6 +2,11 @@
 
 Updated 2026-11-30.
 
+Machines fight (sneed, 2026-11-30; sim, data, Unreal; `docs/design/codex-models.md` "Machines in a fight"): **machines are
+never downed**, they fight until destroyed. The **Centroid sheds legs and its tail segment** as its health falls, with
+sparks and smoke. Spawned machines carry their guns, and shots leave the turret. **Gun range**: M (or Debug > "Gun range,
+machines") puts two remnant troopers and a centroid down range; shoot one and it fights back with the raid AI.
+
 Crawl turns and thrown bodies (sneed, 2026-11-30; sim and Unreal; `docs/design/body-health.md` "Crawl turns", "Thrown
 bodies stay on the ground"): a **crawler turns slowly**, 180 degrees in about 4 seconds, dragging itself round in a small
 arc along its own facing instead of spinning or sliding on the spot; its arms and knees keep crawling through the turn,
