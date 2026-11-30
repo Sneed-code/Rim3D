@@ -272,7 +272,7 @@ FTransform HoldDraw::WeaponWorld(const FTransform& Frame, const colony::WeaponHo
 }
 
 void HoldDraw::SetOffHand(USkeletalMeshComponent* Mesh, const FTransform& Weapon, const colony::WeaponHold& Hold, float Size, float Alpha,
-						  const FVector& ElbowOut)
+						  const FVector& ElbowOut, const FMakeHumanShape* Shape)
 {
 	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
 	if (!Anim)
@@ -304,6 +304,37 @@ void HoldDraw::SetOffHand(USkeletalMeshComponent* Mesh, const FTransform& Weapon
 	const FVector Elbow = (Shoulder + Wrist) * 0.5 + Out.GetSafeNormal() * 30.0;
 	Anim->SetLeftHandGrip(FMath::SmoothStep(0.0f, 1.0f, FMath::Clamp(Alpha, 0.0f, 1.0f)), Offset, Elbow);
 	(void)Size;
+	if (Shape && Shape->Num() > 0)
+	{
+		// The weapon's shape in the right hand bone's space (component units), so the elbow swings round it.
+		const FTransform Comp = Mesh->GetComponentTransform();
+		const double Scale = FMath::Max(static_cast<double>(Comp.GetScale3D().GetAbsMax()), 0.01);
+		FTransform HandR = Mesh->GetSocketTransform(TEXT("hand_r"), RTS_World);
+		HandR.SetScale3D(FVector::OneVector);
+		const double WeaponSize = Weapon.GetScale3D().GetAbsMax();
+		FTransform InHand = Weapon.GetRelativeTransform(HandR);
+		InHand.SetTranslation(InHand.GetTranslation() / Scale);
+		InHand.SetScale3D(FVector(WeaponSize / Scale));
+		FMakeHumanHandGoal& Goal = Anim->HandGoals[0];
+		const auto Move = [&InHand, WeaponSize, Scale](const FMakeHumanCapsule& C)
+		{
+			FMakeHumanCapsule T;
+			T.A = InHand.TransformPosition(C.A);
+			T.B = InHand.TransformPosition(C.B);
+			T.Radius = static_cast<float>(C.Radius * WeaponSize / Scale);
+			return T;
+		};
+		for (const FMakeHumanCapsule& C : Shape->Tubes)
+		{
+			Goal.Obstacles.Tubes.Add(Move(C));
+		}
+		for (const FMakeHumanShape::FGroup& G : Shape->Groups)
+		{
+			FMakeHumanShape::FGroup Moved = G;
+			Moved.Bound = Move(G.Bound);
+			Goal.Obstacles.Groups.Add(Moved);
+		}
+	}
 }
 
 UAnimSequence* HoldDraw::LoadClip(const FString& Rel)

@@ -995,6 +995,20 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			}
 			OtherHand.SetScale3D(FVector::OneVector);
 			Target = Goal.Target * OtherHand;
+			// A weapon held on the other hand's grip (no place: the old two-handed hold) carries its shape in that hand's
+			// space, so this arm keeps out of it too.
+			if (WeaponShape.Num() == 0 && Goal.Obstacles.Num() > 0)
+			{
+				for (const FMakeHumanCapsule& C : Goal.Obstacles.Tubes)
+				{
+					WeaponShape.Add(Capsule{MhV(OtherHand.TransformPosition(C.A)), MhV(OtherHand.TransformPosition(C.B)), static_cast<double>(C.Radius)});
+				}
+				for (const FMakeHumanShape::FGroup& G : Goal.Obstacles.Groups)
+				{
+					WeaponGroups.Add(ObstacleGroup{Capsule{MhV(OtherHand.TransformPosition(G.Bound.A)), MhV(OtherHand.TransformPosition(G.Bound.B)),
+						static_cast<double>(G.Bound.Radius)}, G.First, G.Count});
+				}
+			}
 		}
 		GoalCS[Side] = Target;
 
@@ -1163,6 +1177,53 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				Arm.LastSwivel = Best.swivel;
 				Arm.LastRoll = BestRoll;
 			}
+		}
+		// Any other elbow aim (a given pole or elbow point, a goal with no hand turn) still swings round a held weapon when
+		// its own way would put the arm through it: the least swing that clears it (sneed 2026-11-30, PC run 3: the old
+		// two-handed hold's off arm aimed its elbow out to the left, so the forearm crossed through the grenade launcher).
+		if (Shape.count > 0 && Swivel[Side] == 0.0f && !(Goal.bRotation && bHandFrame && bLimits && Goal.Pole.IsNearlyZero() && !Goal.bElbowPoint))
+		{
+			const V3 Axis = normal(sub(MhV(Target.GetLocation()), MhV(S)));
+			const auto SwingCost = [&](double Degrees, double& OutClip)
+			{
+				const ArmSolve Try = solveArm(MhV(S), UpperLen, LowerLen, MhV(Target.GetLocation()), rotate(Pole, Axis, Degrees), Human);
+				OutClip = armClip(MhV(S), Try.elbow, Try.wrist, Shape);
+				return OutClip * kArmClipCost + FMath::Abs(Degrees) * 0.1 + FMath::Abs(Degrees - Arm.LastSwivel) * 0.06;
+			};
+			double ClipHere = 0.0;
+			double BestCost = SwingCost(0.0, ClipHere);
+			double Best = 0.0;
+			if (ClipHere > 0.0 || FMath::Abs(Arm.LastSwivel) > 0.5)
+			{
+				for (int32 Step = -10; Step <= 10; ++Step)
+				{
+					double ClipTry = 0.0;
+					const double Cost = SwingCost(10.0 * Step, ClipTry);
+					if (Cost < BestCost - 1e-9)
+					{
+						BestCost = Cost;
+						Best = 10.0 * Step;
+					}
+				}
+				const double Coarse = Best;
+				for (int32 Step = -4; Step <= 4; ++Step)
+				{
+					double ClipTry = 0.0;
+					const double Degrees = Coarse + 2.0 * Step;
+					const double Cost = FMath::Abs(Degrees) <= 100.0 ? SwingCost(Degrees, ClipTry) : 1e18;
+					if (Cost < BestCost - 1e-9)
+					{
+						BestCost = Cost;
+						Best = Degrees;
+					}
+				}
+			}
+			if (length(Axis) > 0.5)
+			{
+				Pole = rotate(Pole, Axis, Best);
+			}
+			Swivel[Side] = static_cast<float>(Best);
+			Arm.LastSwivel = Best;
 		}
 		const ArmSolve Solve = solveArm(MhV(S), UpperLen, LowerLen, MhV(Target.GetLocation()), Pole, Human);
 		if (Shape.count > 0)

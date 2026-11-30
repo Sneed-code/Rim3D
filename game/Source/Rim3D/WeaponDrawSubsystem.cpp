@@ -1095,7 +1095,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	Pawn.OffHand = FMath::FInterpConstantTo(Pawn.OffHand, bOff ? 1.0f : 0.0f, FrameDelta, 5.0f);
 	if (Mesh && !bAnyPinned && (Pawn.OffHand > 0.0f || Pawn.bOffHandSet))
 	{
-		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand : 0.0f);
+		const UStaticMeshComponent* HandsGun = HandsHold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? GetHandsComponent(View.id) : nullptr;
+		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand : 0.0f, FVector::ZeroVector,
+			HandsGun ? &HoldDraw::WeaponShape(HandsGun) : nullptr);
 		Pawn.bOffHandSet = Pawn.OffHand > 0.0f;
 	}
 

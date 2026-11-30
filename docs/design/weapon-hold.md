@@ -236,7 +236,10 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   the elbow's swing choice, against 4 per degree of wrist past its limits and 0.1 per degree of swing, so an elbow swings
   well round (up to 100 degrees) before an arm goes through a gun. The forearm's last 30% is left out, as that part rests on the grip it holds, and so is the top fifth of the upper arm (the shoulder's
   ball, where a butt in the shoulder pocket sits); a cm of touching is an arm resting on the gun. Guns only (melee is
-  unchanged). Cvar `Weapons.ArmClear` (0 = off, to compare).
+  unchanged). Any other elbow aim swings round the gun too: the old two-handed hold (used for a moment after the float
+  guard puts a weapon back in the hand, PC run 3) aimed the support elbow out to the left so the forearm crossed through
+  the grenade launcher; its off-hand goal now carries the gun's shape in the right hand's space and the elbow takes the
+  least swing that clears it. Cvar `Weapons.ArmClear` (0 = off, to compare).
 - **A real low ready** (`Hold_Rifle` `places.ready`): the old ready put the grip 6 cm ahead of the chest, so the stock
   ran back into the arm hanging at the side. Every long gun now rests with its **butt in the right shoulder pocket**
   (`anchor: Shoulder, point: Stock`, 6 cm in from the joint, 3 forward, 3 down), muzzle 30 degrees down and 12 across,

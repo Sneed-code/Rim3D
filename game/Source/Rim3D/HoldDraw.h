@@ -65,7 +65,7 @@ namespace HoldDraw
 	 * and down).
 	 */
 	void SetOffHand(USkeletalMeshComponent* Mesh, const FTransform& Weapon, const colony::WeaponHold& Hold, float Size, float Alpha,
-					const FVector& ElbowOut = FVector::ZeroVector);
+					const FVector& ElbowOut = FVector::ZeroVector, const FMakeHumanShape* Shape = nullptr);
 
 	/** A clip of the hold style (`stance`, `aim`, `block`, `reload`, `shieldStance`, `shieldBlock`, `fpStance`, `fpBlock`),
 	 *  else the one named by Fallback (a first-person key falls back to its third-person one), loaded and cached; null

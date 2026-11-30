@@ -1572,6 +1572,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		if (const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>())
 		{
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun slid forward at most %.0f cm to keep its stock out of the head and in the shoulder"), Draw->GetStockSlideCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: weapon float fixes %d (each lets the hands go for 0.6 s, the old two-handed hold)"), Draw->GetFloatFixes()));
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun at the low ready slid back at most %.0f cm to bring its grip within a bent arm's reach"), Draw->GetReadySlideCm()));
 		}
 	};
