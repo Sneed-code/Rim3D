@@ -196,6 +196,8 @@ public:
 	int32 GetFlashes() const { return Flashes; }
 	int32 GetTracersSpawned() const { return TracersSpawned; }
 	int32 GetMuzzleShots() const { return MuzzleShots; }
+	/** A war machine losing a part to damage (MachineRig.h shed): sparks, metal chips and a puff of smoke at At. */
+	void SpawnMachineDebris(const FVector& At);
 	int32 GetTracersArrived() const { return TracersArrived; }
 	/** Tracers given up on: the bullet never showed in a snapshot, or flew too far or too long without a hit. */
 	int32 GetTracersDropped() const { return TracersDropped; }

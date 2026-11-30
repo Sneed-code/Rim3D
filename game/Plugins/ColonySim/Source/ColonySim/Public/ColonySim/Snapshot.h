@@ -159,6 +159,8 @@ struct ThingView {
     // Pawns: health of its worst body part, 0 to 1 (a body zone's for people, else its most hurt part's): the focus HP bar
     // (sneed, docs/design/focus.md). Pawns the player is focused on and the player's own pawn only; 1 for the rest.
     float lowestPart = 1.0f;
+    // Pawns: the share of all its hit points it still has (Sim::wholeHealth), 0 to 1; a machine sheds parts by it.
+    float wholeHealth = 1.0f;
     // Pawns: the job they are on (docs/design/jobs.md) and what it is about, and what they carry.
     JobType job = JobType::None;
     uint32_t area = 0;  // the allowed area a pawn is limited to (AreaView::id), 0 for none
