@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name.",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit).",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -2060,6 +2060,231 @@
   "ShotgunShell": {
    "kind": "gun",
    "def": "(spent shotgun shell)"
+  },
+  "Bedroll": {
+   "kind": "building",
+   "def": "Bedroll",
+   "size": [
+    0.85,
+    1.95,
+    0.15
+   ]
+  },
+  "DoubleBedroll": {
+   "kind": "building",
+   "def": "DoubleBedroll",
+   "size": [
+    1.9,
+    1.95,
+    0.16
+   ]
+  },
+  "RoyalBed": {
+   "kind": "building",
+   "def": "RoyalBed",
+   "size": [
+    1.95,
+    2.0,
+    2.2
+   ]
+  },
+  "Throne": {
+   "kind": "building",
+   "def": "Throne",
+   "size": [
+    0.9,
+    0.9,
+    1.6
+   ]
+  },
+  "GrandThrone": {
+   "kind": "building",
+   "def": "GrandThrone",
+   "size": [
+    2.9,
+    1.9,
+    2.4
+   ]
+  },
+  "Table3x3": {
+   "kind": "building",
+   "def": "Table3x3",
+   "size": [
+    2.9,
+    2.9,
+    0.78
+   ]
+  },
+  "Shelf": {
+   "kind": "building",
+   "def": "Shelf",
+   "size": [
+    1.9,
+    0.6,
+    1.7
+   ]
+  },
+  "ShelfSmall": {
+   "kind": "building",
+   "def": "ShelfSmall",
+   "size": [
+    0.9,
+    0.55,
+    1.2
+   ]
+  },
+  "Drape": {
+   "kind": "building",
+   "def": "Drape",
+   "size": [
+    1.9,
+    0.4,
+    2.4
+   ]
+  },
+  "ToolCabinet": {
+   "kind": "building",
+   "def": "ToolCabinet",
+   "size": [
+    1.9,
+    0.6,
+    1.5
+   ]
+  },
+  "ShipLandingBeacon": {
+   "kind": "building",
+   "def": "ShipLandingBeacon",
+   "size": [
+    0.4,
+    0.4,
+    1.0
+   ]
+  },
+  "Brazier": {
+   "kind": "building",
+   "def": "Brazier",
+   "size": [
+    0.6,
+    0.6,
+    1.1
+   ]
+  },
+  "DarklightBrazier": {
+   "kind": "building",
+   "def": "DarklightBrazier",
+   "size": [
+    0.6,
+    0.6,
+    1.1
+   ]
+  },
+  "Piano": {
+   "kind": "building",
+   "def": "Piano",
+   "size": [
+    2.6,
+    2.9,
+    1.0
+   ]
+  },
+  "Harp": {
+   "kind": "building",
+   "def": "Harp",
+   "size": [
+    0.9,
+    0.8,
+    1.7
+   ]
+  },
+  "Harpsichord": {
+   "kind": "building",
+   "def": "Harpsichord",
+   "size": [
+    1.4,
+    2.9,
+    0.95
+   ]
+  },
+  "Drum": {
+   "kind": "building",
+   "def": "Drum",
+   "size": [
+    0.55,
+    0.55,
+    0.9
+   ]
+  },
+  "Hoopstone": {
+   "kind": "building",
+   "def": "Hoopstone",
+   "size": [
+    0.8,
+    0.8,
+    0.6
+   ]
+  },
+  "TrapIEDIncendiary": {
+   "kind": "building",
+   "def": "TrapIEDIncendiary",
+   "size": [
+    0.9,
+    0.9,
+    0.25
+   ]
+  },
+  "TrapIEDEMP": {
+   "kind": "building",
+   "def": "TrapIEDEMP",
+   "size": [
+    0.9,
+    0.9,
+    0.25
+   ]
+  },
+  "TrapIEDSmoke": {
+   "kind": "building",
+   "def": "TrapIEDSmoke",
+   "size": [
+    0.9,
+    0.9,
+    0.25
+   ]
+  },
+  "TrapIEDFirefoam": {
+   "kind": "building",
+   "def": "TrapIEDFirefoam",
+   "size": [
+    0.9,
+    0.9,
+    0.25
+   ]
+  },
+  "MealLavish": {
+   "kind": "item",
+   "def": "MealLavish",
+   "size": [
+    0.34,
+    0.34,
+    0.11
+   ]
+  },
+  "ChunkSlagSteel": {
+   "kind": "item",
+   "def": "ChunkSlagSteel",
+   "size": [
+    0.6,
+    0.5,
+    0.35
+   ]
+  },
+  "RawAgave": {
+   "kind": "item",
+   "def": "RawAgave",
+   "size": [
+    0.22,
+    0.18,
+    0.09
+   ]
   }
  },
  "buildings": [
@@ -4824,6 +5049,281 @@
     "fbx": "assets/raw/codex/Gun_Pila/Gun_Pila_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Gun_Pila",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Bedroll",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Bedroll",
+    "fbx": "assets/raw/codex/Bedroll/Bedroll_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Bedroll",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DoubleBedroll",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "DoubleBedroll",
+    "fbx": "assets/raw/codex/DoubleBedroll/DoubleBedroll_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/DoubleBedroll",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RoyalBed",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RoyalBed",
+    "fbx": "assets/raw/codex/RoyalBed/RoyalBed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoyalBed",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Throne",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Throne",
+    "fbx": "assets/raw/codex/Throne/Throne_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Throne",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GrandThrone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GrandThrone",
+    "fbx": "assets/raw/codex/GrandThrone/GrandThrone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GrandThrone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Table3x3",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Table3x3",
+    "fbx": "assets/raw/codex/Table3x3/Table3x3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Table3x3",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Shelf",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Shelf",
+    "fbx": "assets/raw/codex/Shelf/Shelf_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shelf",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShelfSmall",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ShelfSmall",
+    "fbx": "assets/raw/codex/ShelfSmall/ShelfSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShelfSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drape",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drape",
+    "fbx": "assets/raw/codex/Drape/Drape_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drape",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ToolCabinet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ToolCabinet",
+    "fbx": "assets/raw/codex/ToolCabinet/ToolCabinet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ToolCabinet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ShipLandingBeacon",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ShipLandingBeacon",
+    "fbx": "assets/raw/codex/ShipLandingBeacon/ShipLandingBeacon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShipLandingBeacon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Brazier",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Brazier",
+    "fbx": "assets/raw/codex/Brazier/Brazier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Brazier",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DarklightBrazier",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "DarklightBrazier",
+    "fbx": "assets/raw/codex/DarklightBrazier/DarklightBrazier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/DarklightBrazier",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Piano",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Piano",
+    "fbx": "assets/raw/codex/Piano/Piano_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Piano",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Harp",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Harp",
+    "fbx": "assets/raw/codex/Harp/Harp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Harp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Harpsichord",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Harpsichord",
+    "fbx": "assets/raw/codex/Harpsichord/Harpsichord_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Harpsichord",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drum",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drum",
+    "fbx": "assets/raw/codex/Drum/Drum_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drum",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Hoopstone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Hoopstone",
+    "fbx": "assets/raw/codex/Hoopstone/Hoopstone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Hoopstone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TrapIEDIncendiary",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "TrapIEDIncendiary",
+    "fbx": "assets/raw/codex/TrapIEDIncendiary/TrapIEDIncendiary_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TrapIEDIncendiary",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TrapIEDEMP",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "TrapIEDEMP",
+    "fbx": "assets/raw/codex/TrapIEDEMP/TrapIEDEMP_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TrapIEDEMP",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TrapIEDSmoke",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "TrapIEDSmoke",
+    "fbx": "assets/raw/codex/TrapIEDSmoke/TrapIEDSmoke_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TrapIEDSmoke",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "TrapIEDFirefoam",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "TrapIEDFirefoam",
+    "fbx": "assets/raw/codex/TrapIEDFirefoam/TrapIEDFirefoam_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TrapIEDFirefoam",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MealLavish",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MealLavish",
+    "fbx": "assets/raw/codex/MealLavish/MealLavish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MealLavish",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkSlagSteel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkSlagSteel",
+    "fbx": "assets/raw/codex/ChunkSlagSteel/ChunkSlagSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkSlagSteel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RawAgave",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RawAgave",
+    "fbx": "assets/raw/codex/RawAgave/RawAgave_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RawAgave",
     "normalOpenGL": true
    }
   }

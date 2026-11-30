@@ -82,6 +82,23 @@ prepped as kind `gun` so the brief's frame stays: origin at the centre of mass, 
   `Shell_HighExplosive` item and the frag, EMP and molotov grenades are their item models.
 - The spent cases are loaded by name by `UFightSubsystem` (boxes until they are imported).
 
+#### Batch 14 (2026-11-30): 25 RimWorld things the game lacked
+
+sneed asked for 25 more Codex models with no duplicates. With every non-living def modelled, batch 14 adds new defs
+for real RimWorld (and Royalty/Ideology) things, each with its own model and the wiki's numbers. High (6.2 Sol high):
+`RoyalBed`, `Throne`, `GrandThrone`, `Piano`, `Harp`, `Harpsichord`, `Drum`, `ToolCabinet`, `ShipLandingBeacon`,
+`Brazier`, `DarklightBrazier`, `Drape`, `MealLavish`. Medium: `Bedroll`, `DoubleBedroll`, `Shelf`, `ShelfSmall`,
+`Table3x3`, `Hoopstone`, `ChunkSlagSteel`, `RawAgave`, `TrapIEDIncendiary`, `TrapIEDEMP`, `TrapIEDSmoke`,
+`TrapIEDFirefoam`. Defs in `data/defs/Things/FurnitureMore.json`, `Defense.json` and `Items.json`.
+
+- Play they bring: beds and seats work as beds and chairs; the instruments are a new recreation kind `Music`
+  (activity `PlayInstrument`, any building with `building.isInstrument`); `Hoopstone` is a dexterity game; braziers are
+  wood-fuelled lights that heat; `CookMealLavish` (Cooking 8) at the stoves; `SmeltSlag` gives 15 steel; wild agave
+  yields agave fruit; the incendiary IED burns (Burn 10, 3.9 m); the firefoam IED is a hidden firefoam popper.
+- Not simulated yet (data kept, see BACKLOG): shelf storage, the tool cabinet's work-speed bonus, landing pads, throne
+  rooms and listeners at a concert. The EMP and smoke IEDs go off and are spent but hurt nothing (`trap.harmless`), as
+  the sim has no EMP or smoke cloud yet (the EMP grenade and smoke launcher are the same).
+
 ## Batch 6 (2026-11-25)
 
 sneed asked for 15 on Codex 6.2 Sol (high first for the harder ones, then medium for simple ones) and 7 on Neon high
