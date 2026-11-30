@@ -296,7 +296,7 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 				FGroomsBend Bend;
 				Bend.Root = static_cast<float>((*Pairs)[0]->AsNumber());
 				Bend.Tip = static_cast<float>((*Pairs)[1]->AsNumber());
-				Bends.Add(Pair.Key, Bend);
+				Bends.Add(FString(Pair.Key), Bend);
 			}
 		}
 	}
