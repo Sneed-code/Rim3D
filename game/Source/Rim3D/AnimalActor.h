@@ -62,6 +62,8 @@ public:
 	 *  hidden), and its rig state; null and unready for the rest. */
 	UPoseableMeshComponent* GetPosed() const { return Posed; }
 	const FSimMachineRigState& GetRigState() const { return RigState; }
+	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
+	bool GetMuzzleLocation(FVector& Out) const;
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
 	float GetDrawScale() const { return DrawScale; }
 

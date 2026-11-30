@@ -568,6 +568,8 @@ public:
     bool pawnBreathing(Entity pawn) const;
     // The worst body part's health share, 0..1: the focus HP bar (docs/design/focus.md) and the colonist bar's health strip.
     float lowestPartHealth(Entity pawn) const;
+    /** Share of all its hit points a pawn still has, 0 to 1 (zones: their mean; dead: 0). */
+    float wholeHealth(Entity pawn) const;
 
 private:
     float pawnMoveFactor(Entity pawn) const;  // see Sim.cpp

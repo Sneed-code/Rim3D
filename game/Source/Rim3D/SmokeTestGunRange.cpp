@@ -57,6 +57,7 @@ namespace
 		FleeOnSight,
 		FleeWhenHit,
 		Fists,
+		FightBack,  // a remnant machine (M): shot at, it turns hostile and fights with its own gun (the sim's AI)
 	};
 
 	const TCHAR* GunRangeBehaviourName(EGunRangeBehaviour B)
@@ -66,6 +67,7 @@ namespace
 			case EGunRangeBehaviour::FleeOnSight: return TEXT("flees on sight");
 			case EGunRangeBehaviour::FleeWhenHit: return TEXT("flees when hit");
 			case EGunRangeBehaviour::Fists: return TEXT("fights back");
+			case EGunRangeBehaviour::FightBack: return TEXT("machine, shoots back when shot");
 			default: return TEXT("stands");
 		}
 	}
@@ -118,8 +120,10 @@ namespace
 		int32 Sprinted = 0;
 		int32 Charged = 0;
 		int32 PendingSpawn = 0;       // frames until the spawned pawns are looked for
+		int32 MachinesTurned = 0;     // machines shot at that turned to fight
 		int32 Group = 0;
 		bool bGuards = false;         // this group are unaware hostile guards to sneak up on (U)
+		bool bMachines = false;       // this group are remnant machines (M): a centroid and two troopers
 		int32 GuardsSet = 0;
 		bool bStopAlarm = false;      // the colony alarm went off at the guards: the range switches it off again
 		float AllDownFor = 0.0f;
@@ -211,6 +215,18 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				State->Known.Add(View.id);
 			}
 		}
+		if (State->bMachines)
+		{
+			// M: the remnant machines (sneed 2026-11-30): two troopers in front, a centroid behind them. They stand until
+			// shot at, then fight back with their own guns.
+			B->Submit(colony::SpawnThingCommand{"Mech_Militor", colony::CellPos{State->Stand.x + 16, State->Stand.y - 4, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_Militor", colony::CellPos{State->Stand.x + 18, State->Stand.y + 4, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_Centipede", colony::CellPos{State->Stand.x + 28, State->Stand.y, 0}});
+			State->PendingSpawn = 2;
+			++State->Group;
+			State->AllDownFor = 0.0f;
+			return;
+		}
 		// Two rows: near ones standing, far ones walking across.
 		static const int32 Ahead[GunRangeTargets] = {10, 12, 14, 17, 20, 23, 26, 30};
 		static const int32 Side[GunRangeTargets] = {-3, 3, -6, 1, 6, -2, 4, -5};
@@ -249,6 +265,14 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			const colony::ThingView& View = *New[i];
 			FGunRangeTarget T;
 			T.Thing = View.id;
+			if (View.def.valid() && Defs->get(View.def).text("race.intelligence") == "Mechanoid")
+			{
+				// A machine: no looks or clothes, on the player's side and standing still until it is shot at.
+				B->Submit(colony::SetFactionCommand{View.id, 1});
+				T.Behaviour = EGunRangeBehaviour::FightBack;
+				State->Targets.Add(T);
+				continue;
+			}
 			T.Seed = (BaseSeed * 7919 + State->Group * 1000 + i) * 104729 + 17;
 			const FSimPawnLooks From = View.looks >= 0 ? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(View.looks)], Defs) : FSimPawnLooks();
 			Pawns->SetLooksOverride(View.id, CreatorPeople::RandomLooks(T.Seed, true, From));
@@ -278,6 +302,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		B->StepOnce();
 		for (const FGunRangeTarget& T : State->Targets)
 		{
+			if (T.Behaviour == EGunRangeBehaviour::FightBack)
+			{
+				continue;  // machines aren't drafted: they stand where they are
+			}
 			B->Submit(colony::DraftCommand{T.Thing, true});
 			if (State->bGuards)
 			{
@@ -411,6 +439,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		}
 		B->StepOnce();
 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
+		State->bMachines = FParse::Param(FCommandLine::Get(), TEXT("GunRangeMachines"));
 		SpawnGroup();
 		B->StepOnce();
 		B->StepOnce();
@@ -579,6 +608,20 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			const bool bStruck = State->Attacked.Contains(T.Thing);
 			const float ToPlayer = PlayerView ? FVector2D::Distance(FVector2D(View->x, View->y), FVector2D(PlayerView->x, PlayerView->y)) : 1e9f;
 			const bool bSpotted = T.Behaviour == EGunRangeBehaviour::FleeOnSight && ToPlayer <= GunRangeSightMetres;
+			if (bUp && !T.bTurned && bStruck && T.Behaviour == EGunRangeBehaviour::FightBack)
+			{
+				// A machine shot at: hostile, fighting as its side does (its gun, the sim's ranged AI and cover).
+				T.bTurned = true;
+				T.TurnedDist = ToPlayer;
+				B->Submit(colony::SetFactionCommand{T.Thing, 2});
+				B->Submit(colony::SetFightResponseCommand{T.Thing, colony::FightResponse::Attack});
+				++State->MachinesTurned;
+				continue;
+			}
+			if (bUp && T.bTurned && T.Behaviour == EGunRangeBehaviour::FightBack)
+			{
+				continue;
+			}
 			if (bUp && !T.bTurned && (bSpotted || (bStruck && T.Behaviour != EGunRangeBehaviour::Stand)))
 			{
 				T.bTurned = true;
@@ -677,10 +720,14 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		State->AllDownFor = bAllDown ? State->AllDownFor + Dt : 0.0f;
 		const float NewGroupAfter = Downed == 0 ? 20.0f : 60.0f;
 		const bool bWantGuards = PC && PC->WasInputKeyJustPressed(EKeys::U);
-		if (State->PendingSpawn == 0 && (bWantGuards || (PC && PC->WasInputKeyJustPressed(EKeys::K)) || State->AllDownFor > NewGroupAfter))
+		// M (not Ctrl+M, the music mute): the remnant machines.
+		const bool bWantMachines = PC && PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
+		if (State->PendingSpawn == 0 && (bWantGuards || bWantMachines || (PC && PC->WasInputKeyJustPressed(EKeys::K)) || State->AllDownFor > NewGroupAfter))
 		{
-			// U: unaware guards; K: ordinary targets (N is the sleep key); by itself: the same kind again.
-			State->bGuards = bWantGuards || (State->bGuards && !(PC && PC->WasInputKeyJustPressed(EKeys::K)));
+			// U: unaware guards; M: machines; K: ordinary targets (N is the sleep key); by itself: the same kind again.
+			const bool bWantPlain = PC && PC->WasInputKeyJustPressed(EKeys::K);
+			State->bMachines = bWantMachines || (State->bMachines && !bWantPlain && !bWantGuards);
+			State->bGuards = !State->bMachines && (bWantGuards || (State->bGuards && !bWantPlain));
 			SpawnGroup();
 		}
 		else if (State->PendingSpawn > 0)
@@ -1402,6 +1449,27 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				Blood->GetMistSpawned(), Blood->GetWoundMarks(), Blood->GetBodyStainsMade(), Blood->GetSplatsMade(), Blood->GetSkinPaints(), Blood->GetSkinMasks()));
 		}
 		PhaseNumbers.Add(TEXT("arm_frames_checked"), State->ArmFrames);
+		if (State->bMachines)
+		{
+			// -GunRangeMachines: the machines turn and fight when shot, and are never downed (sneed 2026-11-30).
+			PhaseNumbers.Add(TEXT("machines_turned"), State->MachinesTurned);
+			if (USimSubsystem* MB = Bridge())
+			{
+				for (const FGunRangeTarget& T : State->Targets)
+				{
+					if (const colony::ThingView* View = MB->GetCurrentSnapshot().find(T.Thing))
+					{
+						Notes.Add(FString::Printf(TEXT("gunrange: machine %s: %s, health %.0f%%, shots ready in %d"),
+							UTF8_TO_TCHAR(MB->GetDefs()->get(View->def).defName().c_str()), View->dead ? TEXT("destroyed") : View->downed ? TEXT("DOWNED (wrong)") : TEXT("fighting"),
+							View->lowestPart * 100.0f, View->shotReadyIn));
+						if (View->downed && !View->dead)
+						{
+							Fail(TEXT("gunrange: a machine was downed (machines are never downed)"));
+						}
+					}
+				}
+			}
+		}
 		PhaseNumbers.Add(TEXT("arm_limit_fails"), State->ArmFails);
 		PhaseNumbers.Add(TEXT("arm_hand_short"), State->ArmShort);
 		Notes.Add(FString::Printf(TEXT("gunrange: arms checked on %d hand-frames: %d outside human limits, %d off the grip; worst twist %.0f, wrist %.0f, elbow %.0f deg, out of reach %.1f cm, drawn off the goal %.1f cm"),

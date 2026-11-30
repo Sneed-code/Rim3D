@@ -1535,6 +1535,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "no Things def '" + spawn->def + "'");
         } else if ((thing = things_->spawn(def, spawn->cell, spawn->count, spawn->rot)) == kNoEntity) {
             commandFailed(id, "can't put " + spawn->def + " at " + simCellText(spawn->cell));
+        } else if (things_->registry().all_of<Mover>(thing) && !things_->registry().all_of<Animal>(thing) &&
+                   defs_->get(def).text("race.intelligence") == "Mechanoid") {
+            // A war machine (sneed 2026-11-30, the gun range's machines): no colonist, no looks; it comes with its own gun.
+            const std::string weapon = defs_->get(def).text("race.weapon");
+            if (!weapon.empty()) {
+                const Entity gun = things_->spawn(weapon, spawn->cell);
+                if (gun != kNoEntity && !combat_->equip(thing, gun)) {
+                    things_->destroy(gun);
+                }
+            }
         } else if (things_->registry().all_of<Mover>(thing) && !things_->registry().all_of<Animal>(thing)) {
             jobs_->addWorker(thing);  // until factions: every pawn is a colonist
             const uint64_t looksSeed = splitMix64(settings_.seed ^ 0x7370617776ULL ^ (static_cast<uint64_t>(time_.seconds) << 20) ^
@@ -3620,6 +3630,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.sprinting = pawnSprinting(entity);
         view.gait = pawnGait(entity);
         view.breathing = pawnBreathing(entity);
+        view.wholeHealth = wholeHealth(entity);
         if (std::find(focusedByPlayer.begin(), focusedByPlayer.end(), entity) != focusedByPlayer.end() ||
             reg.all_of<PlayerControl>(entity)) {
             view.lowestPart = lowestPartHealth(entity);
@@ -4548,6 +4559,36 @@ float Sim::lowestPartHealth(Entity pawn) const {
         }
     }
     return std::clamp(lowest, 0.0f, 1.0f);
+}
+
+float Sim::wholeHealth(Entity pawn) const {
+    // The share of all its hit points it still has (body zones: their mean), 0 to 1: a machine sheds parts as it falls.
+    const entt::registry& reg = things_->registry();
+    const Health* h = reg.try_get<Health>(pawn);
+    if (h == nullptr || !reg.all_of<Thing>(pawn)) {
+        return 1.0f;
+    }
+    if (h->dead) {
+        return 0.0f;
+    }
+    if (!h->zones.empty()) {
+        float sum = 0.0f;
+        for (const float z : h->zones) {
+            sum += std::clamp(z, 0.0f, 1.0f);
+        }
+        return sum / static_cast<float>(h->zones.size());
+    }
+    float have = 0.0f;
+    float most = 0.0f;
+    const int parts = health_->partCount(reg.get<Thing>(pawn).def);
+    for (int i = 0; i < parts; ++i) {
+        const float max = health_->partMaxHitPoints(pawn, i);
+        if (max > 0.0f) {
+            most += max;
+            have += std::clamp(health_->partHitPoints(pawn, i), 0.0f, max);
+        }
+    }
+    return most > 0.0f ? std::clamp(have / most, 0.0f, 1.0f) : 1.0f;
 }
 
 float Sim::pawnMoveFactor(Entity pawn) const {

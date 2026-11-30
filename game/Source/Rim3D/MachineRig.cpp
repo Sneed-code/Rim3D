@@ -75,6 +75,30 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 	BendYawDeg = FMath::Clamp(MachineRigNumber(Json, TEXT("bendYaw"), BendYawDeg), 0.0f, 90.0f);
 	BendPitchDeg = FMath::Clamp(MachineRigNumber(Json, TEXT("bendPitch"), BendPitchDeg), 0.0f, 90.0f);
 	Json.TryGetBoolField(TEXT("shootClip"), bShootClip);
+	const TArray<TSharedPtr<FJsonValue>>* Stages = nullptr;
+	if (Json.TryGetArrayField(TEXT("shed"), Stages))
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Stages)
+		{
+			const TSharedPtr<FJsonObject> Stage = Value->AsObject();
+			if (!Stage.IsValid())
+			{
+				continue;
+			}
+			FShed One;
+			One.Below = MachineRigNumber(*Stage, TEXT("below"), 0.0f);
+			const TArray<TSharedPtr<FJsonValue>>* Bones = nullptr;
+			if (Stage->TryGetArrayField(TEXT("bones"), Bones))
+			{
+				for (const TSharedPtr<FJsonValue>& Bone : *Bones)
+				{
+					One.Bones.Add(FName(*Bone->AsString()));
+				}
+			}
+			Shed.Add(One);
+		}
+		Shed.Sort([](const FShed& A, const FShed& B) { return A.Below > B.Below; });
+	}
 	return IsSet();
 }
 
@@ -350,4 +374,46 @@ void FSimMachineRigState::Apply(UPoseableMeshComponent& Posed, const FVector& Ac
 		const FQuat Spin(Axis, FMath::DegreesToRadians(SpinDeg));
 		Posed.SetBoneTransformByName(Posed.GetBoneName(SpinIndex), FTransform(Spin * Now.GetRotation(), Now.GetLocation(), Now.GetScale3D()), EBoneSpaces::ComponentSpace);
 	}
+}
+
+void FSimMachineRigState::ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost)
+{
+	if (!bReady || Posed.GetNumBones() != RestCS.Num())
+	{
+		return;
+	}
+	for (int32 Stage = 0; Stage < Rig.Shed.Num(); ++Stage)
+	{
+		const bool bGone = Stage < ShedStages || WholeHealth < Rig.Shed[Stage].Below;
+		if (!bGone)
+		{
+			break;
+		}
+		const bool bNew = Stage >= ShedStages;
+		for (const FName& Bone : Rig.Shed[Stage].Bones)
+		{
+			if (Posed.GetBoneIndex(Bone) == INDEX_NONE)
+			{
+				continue;
+			}
+			if (bNew)
+			{
+				OutNewlyLost.Add(Posed.GetBoneLocationByName(Bone, EBoneSpaces::WorldSpace));
+				++PartsLost;
+			}
+			// Gone: the bone and everything on it shrunk to nothing (rigid plates, so they simply vanish).
+			Posed.SetBoneScaleByName(Bone, FVector(0.001), EBoneSpaces::ComponentSpace);
+		}
+		ShedStages = FMath::Max(ShedStages, Stage + 1);
+	}
+}
+
+bool FSimMachineRigState::GetMuzzle(UPoseableMeshComponent& Posed, FVector& Out) const
+{
+	if (!bReady || MuzzleIndex == INDEX_NONE)
+	{
+		return false;
+	}
+	Out = Posed.GetBoneLocationByName(Posed.GetBoneName(MuzzleIndex), EBoneSpaces::WorldSpace);
+	return true;
 }
