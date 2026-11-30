@@ -186,6 +186,7 @@ private:
 		 *  material), its own light, and how lit it is (0 sheathed to 1 wielded). */
 		TWeakObjectPtr<UMaterialInstanceDynamic> GlowSheath;
 		TWeakObjectPtr<UPointLightComponent> GlowLight;
+		TWeakObjectPtr<UStaticMeshComponent> GlowShell;
 		float Glow = 0.0f;
 		bool bGlowMade = false;
 	};

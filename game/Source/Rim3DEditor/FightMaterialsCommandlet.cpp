@@ -39,7 +39,7 @@ namespace
 	const TCHAR* const WoundDecalName = TEXT("M_WoundDecal");
 	const TCHAR* const BloodSplatName = TEXT("M_BloodSplat");
 	// Versioned: a changed sheath gets a new name, so the art step makes it fresh (one that is there is kept).
-	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath2");
+	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath3");
 
 	void FightConnect(UMaterialExpression* From, const TCHAR* FromPin, UMaterialExpression* To, const TCHAR* ToPin)
 	{
@@ -309,6 +309,7 @@ namespace
 		auto* From = Scalar(TEXT("BladeFrom"), 12.5f, 100);
 		auto* To = Scalar(TEXT("BladeTo"), 82.4f, 200);
 		auto* Glow = Scalar(TEXT("Glow"), 1.0f, 300);
+		auto* UseExposure = Scalar(TEXT("UseExposure"), 1.0f, 400);
 
 		// Where on the model a point is (cm, the model's own frame), without the push itself.
 		auto* World = FightNode<UMaterialExpressionWorldPosition>(Material, -1500, 500);
@@ -344,9 +345,10 @@ namespace
 			TEXT("float mask = saturate((L.x - From) / 3.0) * saturate((To - L.x) / 2.5);\n")
 			TEXT("float flick = 0.86 + 0.08 * sin(T * 29.0 + L.x * 0.55) + 0.06 * sin(T * 11.3 - L.x * 0.23);\n")
 			TEXT("float3 col = lerp(Color, Core, facing * facing * facing);\n")
-			TEXT("return col * (Intensity * E * pow(facing, 1.3) * mask * flick * Glow);"),
+			TEXT("float ex = lerp(1.0, E, UseExposure);\n")
+			TEXT("return col * (Intensity * ex * pow(facing, 1.3) * mask * flick * Glow);"),
 			{{TEXT("N"), Normal}, {TEXT("V"), Eye}, {TEXT("L"), Local}, {TEXT("T"), Time}, {TEXT("Color"), Color}, {TEXT("Core"), Core},
-				{TEXT("Intensity"), Intensity}, {TEXT("From"), From}, {TEXT("To"), To}, {TEXT("Glow"), Glow}, {TEXT("E"), Exposure}});
+				{TEXT("Intensity"), Intensity}, {TEXT("From"), From}, {TEXT("To"), To}, {TEXT("Glow"), Glow}, {TEXT("E"), Exposure}, {TEXT("UseExposure"), UseExposure}});
 		UMaterialEditingLibrary::ConnectMaterialProperty(Emissive, TEXT(""), MP_EmissiveColor);
 		auto* Push = Custom(400,
 			TEXT("float mask = saturate((L.x - From) / 3.0) * saturate((To - L.x) / 2.5);\n")

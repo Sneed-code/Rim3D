@@ -67,8 +67,8 @@ namespace
 	TAutoConsoleVariable<float> GWeaponBladeLight(
 		TEXT("Weapons.BladeLight"), 1.0f, TEXT("How bright a glowing blade's own light is (defs visual.glow candela times this), 0 none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponBladeGlowDebug(
-		TEXT("Weapons.BladeGlowDebug"), 0, TEXT("1 lights a glowing blade's sheath over the whole model at 20 times its brightness (to see whether it draws at all)."), ECVF_Default);
-	const TCHAR* const WeaponPlasmaSheathPath = TEXT("/Game/Rim3D/Generated/Fights/M_PlasmaSheath2.M_PlasmaSheath2");
+		TEXT("Weapons.BladeGlowDebug"), 0, TEXT("1 lights a glowing blade's sheath over the whole model, very bright and not scaled by exposure (to see whether it draws at all)."), ECVF_Default);
+	const TCHAR* const WeaponPlasmaSheathPath = TEXT("/Game/Rim3D/Generated/Fights/M_PlasmaSheath3.M_PlasmaSheath3");
 	// A glowing blade lights over this long as it is drawn, and goes out as fast as it is put away (seconds).
 	constexpr float WeaponGlowIgnite = 0.35f;
 
@@ -564,6 +564,10 @@ void UWeaponDrawSubsystem::DestroyDisplayed(FDisplayed& Shown)
 	{
 		Shown.GlowLight->DestroyComponent();
 	}
+	if (Shown.GlowShell.IsValid())
+	{
+		Shown.GlowShell->DestroyComponent();
+	}
 	for (const TWeakObjectPtr<UStaticMeshComponent>& Part : Shown.Parts)
 	{
 		if (Part.IsValid())
@@ -706,6 +710,10 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 				if (Slot.GlowLight.IsValid())
 				{
 					Slot.GlowLight->SetVisibility(false);
+				}
+				if (Slot.GlowShell.IsValid())
+				{
+					Slot.GlowShell->SetVisibility(false);
 				}
 			}
 			if (Found->Shield.IsValid())
@@ -2027,12 +2035,30 @@ void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, floa
 			Sheath->SetScalarParameterValue(TEXT("BladeFrom"), From);
 			Sheath->SetScalarParameterValue(TEXT("BladeTo"), To);
 			Sheath->SetScalarParameterValue(TEXT("Glow"), 0.0f);
-			Body->SetOverlayMaterial(Sheath);
+			// Its own component on the same mesh (an overlay material on the blade drew nothing in PC smoke 2026-11-30),
+			// riding on the blade, every slot the sheath.
+			UStaticMeshComponent* Shell = NewObject<UStaticMeshComponent>(Body->GetOwner());
+			Shell->SetStaticMesh(Body->GetStaticMesh());
+			Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Shell->SetGenerateOverlapEvents(false);
+			Shell->SetCanEverAffectNavigation(false);
+			Shell->SetCastShadow(false);
+			Shell->bReceivesDecals = false;
+			Shell->bAffectDistanceFieldLighting = false;
+			Shell->SetTranslucentSortPriority(10);
+			for (int32 Slot = 0; Slot < FMath::Max(1, Shell->GetNumMaterials()); ++Slot)
+			{
+				Shell->SetMaterial(Slot, Sheath);
+			}
+			Shell->SetupAttachment(Body);
+			Shell->SetVisibility(false);
+			Shell->RegisterComponent();
+			Shown.GlowShell = Shell;
 			Shown.GlowSheath = Sheath;
 			const FBox MeshBox = Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
-			UE_LOG(LogWeaponDraw, Display, TEXT("BLADE GLOW %s: sheath %s on %s (overlay %s), blade %.1f..%.1f cm, mesh X %.1f..%.1f cm, scale %.2f"),
+			UE_LOG(LogWeaponDraw, Display, TEXT("BLADE GLOW %s: sheath %s on %s (shell %s), blade %.1f..%.1f cm, mesh X %.1f..%.1f cm, scale %.2f"),
 				UTF8_TO_TCHAR(Def.defName().c_str()), *Parent->GetName(), *Body->GetStaticMesh()->GetName(),
-				Body->GetOverlayMaterial() ? *Body->GetOverlayMaterial()->GetName() : TEXT("none"), From, To, MeshBox.Min.X, MeshBox.Max.X, Size);
+				Shell->GetMaterial(0) ? *Shell->GetMaterial(0)->GetName() : TEXT("none"), From, To, MeshBox.Min.X, MeshBox.Max.X, Size);
 		}
 		else
 		{
@@ -2075,9 +2101,14 @@ void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, floa
 	{
 		Mid->SetScalarParameterValue(TEXT("Glow"), Shown.Glow * FMath::Max(0.0f, Sheath > 0.0f ? 1.0f : 0.0f));
 		const bool bDebug = GWeaponBladeGlowDebug.GetValueOnGameThread() != 0;
-		Mid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Def.number("visual.glow.intensity", 4.0)) * FMath::Max(0.0f, Sheath) * (bDebug ? 20.0f : 1.0f));
+		Mid->SetScalarParameterValue(TEXT("Intensity"), bDebug ? 500.0f : static_cast<float>(Def.number("visual.glow.intensity", 4.0)) * FMath::Max(0.0f, Sheath));
+		Mid->SetScalarParameterValue(TEXT("UseExposure"), bDebug ? 0.0f : 1.0f);
 		Mid->SetScalarParameterValue(TEXT("BladeFrom"), bDebug ? -1000.0f : From);
 		Mid->SetScalarParameterValue(TEXT("BladeTo"), bDebug ? 1000.0f : To);
+	}
+	if (UStaticMeshComponent* Shell = Shown.GlowShell.Get())
+	{
+		Shell->SetVisibility(Shown.Glow > 0.01f && Sheath > 0.0f && Body->IsVisible());
 	}
 	if (UPointLightComponent* Light = Shown.GlowLight.Get())
 	{
