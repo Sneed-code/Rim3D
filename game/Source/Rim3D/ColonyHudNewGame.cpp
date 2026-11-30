@@ -1979,7 +1979,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			// The picked colour in the middle, the jade frame of a chosen swatch round it.
 			const ImU32 PickedColour = ImGui::GetColorU32(ImVec4(Look.Get(TEXT("irisR"), 0.0f), Look.Get(TEXT("irisG"), 0.0f), Look.Get(TEXT("irisB"), 0.0f), 1.0f));
 			Draw->AddRectFilled(ImVec2(At.x + Swatch * 0.25f, At.y + Swatch * 0.25f), ImVec2(At.x + Swatch * 0.75f, At.y + Swatch * 0.75f), PickedColour);
-			Draw->AddRect(At, ImVec2(At.x + Swatch, At.y + Swatch), ImGui::GetColorU32(NgStyle::Jade), 0.0f, 0, 2.0f);
+			Draw->AddRect(At, ImVec2(At.x + Swatch, At.y + Swatch), ImGui::GetColorU32(NgStyle::Jade), 0.0f, 2.0f);
 		}
 		if (bWheelClicked)
 		{
