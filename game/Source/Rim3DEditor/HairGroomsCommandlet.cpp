@@ -146,7 +146,15 @@ namespace
 		return nullptr;
 	}
 
-	bool GroomsMake(const FString& File, const FString& Name, UMaterialInterface* HairMaterial, bool bSimulate, int32 FileGuides)
+	// A style's own bend stiffness (assets/hair_grooms.json "bend"): at the root, and the share of it left at the tips.
+	struct FGroomsBend
+	{
+		float Root = 0.05f;
+		float Tip = 0.15f;
+	};
+
+	bool GroomsMake(const FString& File, const FString& Name, UMaterialInterface* HairMaterial, bool bSimulate, int32 FileGuides,
+		const FGroomsBend& BendSetting)
 	{
 		UGroomAsset* Groom = GroomsImport(File, Name);
 		if (!Groom)
@@ -219,16 +227,21 @@ namespace
 			UE_LOG(LogHairGrooms, Display, TEXT("  physics collision thickness %.2f cm root to tip, guides %s"), Collide.CollisionRadius,
 				FileGuides > 0 ? *FString::Printf(TEXT("from the file (%d)"), FileGuides) : TEXT("made from the strands"));
 			FHairBendConstraint& Bend = Physics.MaterialConstraints.BendConstraint;
-			Bend.BendStiffness = 0.05f;
+			// A braid is a rope (sneed 2026-11-30: on the title screen the braid "explodes into natural hair then rebundles"):
+			// with soft tips its guides relaxed out of the plait's zigzag, and every strand drawn from them took that
+			// change, so the plait came apart into waves until the next reset put it back. Its guides are stiff root to
+			// tip ("bend" in hair_grooms.json), so it swings as one plaited rope.
+			Bend.BendStiffness = BendSetting.Root;
 			if (FRichCurve* Curve = Bend.BendScale.GetRichCurve())
 			{
+				const float Tip = FMath::Clamp(BendSetting.Tip, 0.0f, 1.0f);
 				Curve->Reset();
 				Curve->AddKey(0.0f, 1.0f);
-				Curve->AddKey(0.15f, 0.6f);
-				Curve->AddKey(0.4f, 0.25f);
-				Curve->AddKey(1.0f, 0.15f);
+				Curve->AddKey(0.15f, FMath::Lerp(1.0f, Tip, 0.47f));
+				Curve->AddKey(0.4f, FMath::Lerp(1.0f, Tip, 0.88f));
+				Curve->AddKey(1.0f, Tip);
 			}
-			UE_LOG(LogHairGrooms, Display, TEXT("  physics bend stiffness %.3f, scale 1.0 at the root to 0.15 at the tips"), Bend.BendStiffness);
+			UE_LOG(LogHairGrooms, Display, TEXT("  physics bend stiffness %.3f, scale 1.0 at the root to %.2f at the tips"), Bend.BendStiffness, BendSetting.Tip);
 		}
 		Groom->PostEditChange();
 		UE_LOG(LogHairGrooms, Display, TEXT("Groom %s from %s: %d groups, %d materials, physics %s"), *Groom->GetName(), *File, Groom->GetNumHairGroups(),
@@ -271,6 +284,22 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 			Still.Add(Value->AsString());
 		}
 	}
+	TMap<FString, FGroomsBend> Bends;  // per style: [root stiffness, share left at the tips]
+	const TSharedPtr<FJsonObject>* BendValues = nullptr;
+	if (Root->TryGetObjectField(TEXT("bend"), BendValues))
+	{
+		for (const auto& Pair : (*BendValues)->Values)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Pairs = nullptr;
+			if (Pair.Value.IsValid() && Pair.Value->TryGetArray(Pairs) && Pairs->Num() >= 2)
+			{
+				FGroomsBend Bend;
+				Bend.Root = static_cast<float>((*Pairs)[0]->AsNumber());
+				Bend.Tip = static_cast<float>((*Pairs)[1]->AsNumber());
+				Bends.Add(Pair.Key, Bend);
+			}
+		}
+	}
 	int32 Made = 0;
 	int32 Failed = 0;
 	for (const TSharedPtr<FJsonValue>& Base : Root->GetArrayField(TEXT("bases")))
@@ -304,7 +333,8 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 						(*Entry)->TryGetNumberField(TEXT("guides"), FileGuides);
 					}
 				}
-				const bool bOk = GroomsMake(File, StrandHairGrownName(Base->AsString(), Style), HairMaterial, !bUnder && !Still.Contains(StyleValue->AsString()), FileGuides);
+				const bool bOk = GroomsMake(File, StrandHairGrownName(Base->AsString(), Style), HairMaterial, !bUnder && !Still.Contains(StyleValue->AsString()), FileGuides,
+					Bends.FindRef(StyleValue->AsString()));
 				Made += bOk ? 1 : 0;
 				Failed += bOk ? 0 : 1;
 			}

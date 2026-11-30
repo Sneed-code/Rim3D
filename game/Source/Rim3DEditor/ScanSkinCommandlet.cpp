@@ -5,6 +5,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
+#include "GroomAsset.h"
 #include "HAL/FileManager.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
@@ -13,6 +14,7 @@
 #include "MetaHumanCharacter.h"
 #include "MetaHumanFaceTextureSynthesizer.h"
 #include "Misc/FileHelper.h"
+#include "Serialization/MemoryWriter.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -353,6 +355,117 @@ namespace
 	}
 }
 
+namespace
+{
+	// ---- MetaHuman hair (-Hair, assets/metahuman_hair.json) -------------------------------------------------------------
+
+	FString ScanSkinHairOutDir()
+	{
+		return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MetaHumanHair"));
+	}
+
+	// One groom's strands, every group, as Unreal has them before any build (centimetres, the groom's own space, which is
+	// the MetaHuman head's component space): "RHS1", curve count, point count (int32), the points per curve (int32 each),
+	// then x, y, z per point (float32). grow_hair.py moves them onto the creator's heads.
+	bool ScanSkinWriteGroom(const FString& AssetPath, const FString& File)
+	{
+		UGroomAsset* Groom = LoadObject<UGroomAsset>(nullptr, *AssetPath);
+		if (!Groom)
+		{
+			UE_LOG(LogScanSkin, Error, TEXT("Groom %s did not load"), *AssetPath);
+			return false;
+		}
+		const FHairDescriptionGroups& Groups = Groom->GetHairDescriptionGroups();
+		TArray<int32> Counts;
+		TArray<float> Points;
+		for (const FHairDescriptionGroup& Group : Groups.HairGroups)
+		{
+			const FHairStrandsRawDatas& Strands = Group.Strands;
+			const int32 Curves = static_cast<int32>(Strands.GetNumCurves());
+			for (int32 c = 0; c < Curves; ++c)
+			{
+				const int32 Count = static_cast<int32>(Strands.StrandsCurves.CurvesCount[c]);
+				const int32 Offset = static_cast<int32>(Strands.StrandsCurves.CurvesOffset[c]);
+				if (Count < 2 || Offset + Count > Strands.StrandsPoints.PointsPosition.Num())
+				{
+					continue;
+				}
+				Counts.Add(Count);
+				for (int32 k = 0; k < Count; ++k)
+				{
+					const FVector3f& P = Strands.StrandsPoints.PointsPosition[Offset + k];
+					Points.Add(P.X);
+					Points.Add(P.Y);
+					Points.Add(P.Z);
+				}
+			}
+		}
+		if (Counts.IsEmpty())
+		{
+			UE_LOG(LogScanSkin, Error, TEXT("Groom %s has no strands in its hair description"), *AssetPath);
+			return false;
+		}
+		TArray<uint8> Bytes;
+		FMemoryWriter Writer(Bytes);
+		const char Magic[4] = {'R', 'H', 'S', '1'};
+		Writer.Serialize(const_cast<char*>(Magic), 4);
+		int32 CurveCount = Counts.Num();
+		int32 PointCount = Points.Num() / 3;
+		Writer << CurveCount << PointCount;
+		Writer.Serialize(Counts.GetData(), Counts.Num() * sizeof(int32));
+		Writer.Serialize(Points.GetData(), Points.Num() * sizeof(float));
+		if (!FFileHelper::SaveArrayToFile(Bytes, *File))
+		{
+			UE_LOG(LogScanSkin, Error, TEXT("Could not write %s"), *File);
+			return false;
+		}
+		UE_LOG(LogScanSkin, Display, TEXT("groom %s: %d groups, %d strands, %d points -> %s"), *Groom->GetName(), Groups.HairGroups.Num(), CurveCount, PointCount, *File);
+		return true;
+	}
+
+	int32 ScanSkinHair(bool bForce)
+	{
+		const FString ConfigPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/metahuman_hair.json"));
+		FString Text;
+		TSharedPtr<FJsonObject> Config;
+		if (!FFileHelper::LoadFileToString(Text, *ConfigPath) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Config) || !Config)
+		{
+			UE_LOG(LogScanSkin, Error, TEXT("Could not read %s"), *ConfigPath);
+			return 1;
+		}
+		IFileManager::Get().MakeDirectory(*ScanSkinHairOutDir(), true);
+		int32 Failures = 0;
+		const FString Head = Config->GetStringField(TEXT("head"));
+		const FString HeadFile = ScanSkinHairOutDir() / TEXT("mesh_head.json");
+		if (bForce || !IFileManager::Get().FileExists(*HeadFile))
+		{
+			Failures += ScanSkinWriteMesh(TEXT("head"), Head, HeadFile) ? 0 : 1;
+		}
+		const FString Folder = Config->GetStringField(TEXT("folder"));
+		const TSharedPtr<FJsonObject>* Styles = nullptr;
+		if (Config->TryGetObjectField(TEXT("styles"), Styles))
+		{
+			for (const auto& Pair : (*Styles)->Values)
+			{
+				const TSharedPtr<FJsonObject>* Entry = nullptr;
+				if (!Pair.Value.IsValid() || !Pair.Value->TryGetObject(Entry))
+				{
+					continue;
+				}
+				const FString GroomName = (*Entry)->GetStringField(TEXT("groom"));
+				const FString File = ScanSkinHairOutDir() / GroomName + TEXT(".strands");
+				if (!bForce && IFileManager::Get().FileExists(*File))
+				{
+					continue;
+				}
+				Failures += ScanSkinWriteGroom(Folder / GroomName + TEXT(".") + GroomName, File) ? 0 : 1;
+			}
+		}
+		UE_LOG(LogScanSkin, Display, TEXT("MetaHuman hair done, %d failures -> %s"), Failures, *ScanSkinHairOutDir());
+		return Failures;
+	}
+}
+
 UScanSkinCommandlet::UScanSkinCommandlet()
 {
 	IsClient = false;
@@ -372,6 +485,11 @@ int32 UScanSkinCommandlet::Main(const FString& Params)
 		return 1;
 	}
 	const bool bForce = Params.Contains(TEXT("-force"));
+	if (Params.Contains(TEXT("-Hair")))
+	{
+		// Only the MetaHuman hair (art step metahuman-hair-export): the head the grooms were made on and their strands.
+		return ScanSkinHair(bForce) ? 1 : 0;
+	}
 	IFileManager::Get().MakeDirectory(*ScanSkinOutDir(), true);
 	int32 Failures = 0;
 	const TArray<TSharedPtr<FJsonValue>>* Meshes = nullptr;

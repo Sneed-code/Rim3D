@@ -953,7 +953,8 @@ def grow_pubic_hair(rig, body, female=True, layout_path=None, count=4500, style=
         hair_uv.append((rand, edge))
         keep = True
         shrink = 1.0
-        if style == "none":
+        if style == "none" or zone == "labia":
+            # (sneed 2026-11-30: no stray hairs beside the labia; folded away, so saved layouts keep their count)
             keep = False
         elif style == "trimmed":
             keep = zone in ("mons", "pubis") and v < 0.65 and u < 0.75
@@ -2305,6 +2306,101 @@ def fit_garments(basemesh, proxy, garments, place=lambda p: p, log=print):
         if o is not None:
             _restore_mask_groups(o, before.get(o.name, {}), log=log)
     return out
+
+
+def garment_follow_weight(dist, near=0.03, far=0.07):
+    """How much a garment point follows the skin under it (1 within `near` metres of it, none past `far`): clothes on the
+    body move with the skin, a skirt's hem or a duster's tails hanging away from it keep MakeHuman's own fit."""
+    import numpy as np
+    t = np.clip((far - np.asarray(dist, dtype=np.float64)) / max(far - near, 1e-9), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def skin_follow_deltas(tri_pts, bary, offset, tri_pts_moved):
+    """Where a garment point goes when the skin under it moves: the same spot on the moved triangle (barycentric), at the
+    same distance off it along the triangle's new normal (and the same sideways offset). tri_pts / tri_pts_moved:
+    (n, 3, 3) corners before and after; bary (n, 3); offset (n, 3) from the spot to the point. Returns (n, 3) moves."""
+    import numpy as np
+
+    def normals(t):
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+    n0, n1 = normals(tri_pts), normals(tri_pts_moved)
+    spot0 = np.einsum("ij,ijk->ik", bary, tri_pts)
+    spot1 = np.einsum("ij,ijk->ik", bary, tri_pts_moved)
+    along = np.einsum("ij,ij->i", offset, n0)
+    side = offset - n0 * along[:, None]
+    return spot1 + n1 * along[:, None] + side - (spot0 + offset)
+
+
+def follow_skin_morphs(body, garments, near=0.03, far=0.07, log=print):
+    """Every garment's slider morphs made to follow the skin under it (sneed 2026-11-30: a thin build's top floated at the
+    shoulders, the biggest build's clipped under the breasts). MakeHuman fits each garment to each variant body on its
+    own, and the game adds the morphs up: on a thin body the straps stayed out where the shoulders had been, and with
+    two sliders at once (thin and full breasts) the sum no longer matched the body's sum. Now each garment point keeps
+    its spot on the skin and its distance off it for every morph, so any mix of sliders keeps the clothes where they sat
+    on the base body (garment_follow_weight: parts hanging away from the body keep MakeHuman's own fit)."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    if body is None or not body.data.shape_keys:
+        log("garments: the body has no morphs to follow")
+        return
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    tris = np.array([lt.vertices[:] for lt in mesh.loop_triangles], dtype=np.int64)
+    keys = mesh.shape_keys.key_blocks
+    base = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    keys[0].data.foreach_get("co", base)
+    base = base.reshape(-1, 3).astype(np.float64)
+    to_body = body.matrix_world.inverted()
+    bvh = BVHTree.FromPolygons([Vector(p) for p in base], tris.tolist(), all_triangles=True)
+    for g in garments:
+        gk = g.data.shape_keys
+        if not gk:
+            continue
+        gb = np.empty(len(g.data.vertices) * 3, dtype=np.float32)
+        gk.key_blocks[0].data.foreach_get("co", gb)
+        gb = gb.reshape(-1, 3).astype(np.float64)
+        # Garment points in the body's object space.
+        m = to_body @ g.matrix_world
+        rot = np.array(m.to_3x3())
+        pts = gb @ rot.T + np.array(m.translation)
+        face = np.zeros(len(pts), dtype=np.int64)
+        spot = np.zeros_like(pts)
+        for i, p in enumerate(pts):
+            loc, _, idx, _ = bvh.find_nearest(Vector(p), 1.0)
+            if loc is not None:
+                face[i], spot[i] = idx, loc
+        corners = base[tris[face]]
+        # Barycentric weights of the nearest spot on its triangle.
+        v0, v1, v2 = corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0], spot - corners[:, 0]
+        d00, d01, d11 = (v0 * v0).sum(1), (v0 * v1).sum(1), (v1 * v1).sum(1)
+        d20, d21 = (v2 * v0).sum(1), (v2 * v1).sum(1)
+        den = np.maximum(d00 * d11 - d01 * d01, 1e-18)
+        b1 = (d11 * d20 - d01 * d21) / den
+        b2 = (d00 * d21 - d01 * d20) / den
+        bary = np.stack([1 - b1 - b2, b1, b2], axis=1)
+        offset = pts - spot
+        w = garment_follow_weight(np.linalg.norm(offset, axis=1), near, far)
+        inv = np.linalg.inv(rot)
+        changed = 0
+        for key in gk.key_blocks[1:]:
+            body_key = keys.get(key.name)
+            if body_key is None:
+                continue
+            moved = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+            body_key.data.foreach_get("co", moved)
+            moved = moved.reshape(-1, 3).astype(np.float64)
+            follow = skin_follow_deltas(corners, bary, offset, moved[tris[face]]) @ inv.T   # back in the garment's space
+            own = np.empty(len(g.data.vertices) * 3, dtype=np.float32)
+            key.data.foreach_get("co", own)
+            own = own.reshape(-1, 3).astype(np.float64) - gb
+            out = gb + follow * w[:, None] + own * (1 - w[:, None])
+            key.data.foreach_set("co", out.astype(np.float32).reshape(-1))
+            changed += 1
+        log("garment", g.name, "follows the skin:", changed, "morphs,", f"{float((w > 0.99).mean()) * 100:.0f}% of points fully")
 
 
 def export_garments(rig, garments, out_dir, log=print):

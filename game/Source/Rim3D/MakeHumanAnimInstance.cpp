@@ -1303,6 +1303,12 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 					Body.BaseStiffness = Body.Stiffness;
 					Body.BaseMaxOffset = Body.MaxOffset;
 				}
+				if (Mh && FString(Part.Bone).StartsWith(TEXT("butt")))
+				{
+					UMakeHumanAnimInstance::ButtSpringFor(Mh->GetButtMass(), Part.Stiffness, Part.MaxOffset, Body.Stiffness, Body.MaxOffset);
+					Body.BaseStiffness = Body.Stiffness;
+					Body.BaseMaxOffset = Body.MaxOffset;
+				}
 			}
 		}
 		// Long hair and a ponytail: strands with the body's collision shapes fitted to this skeleton.
@@ -1543,6 +1549,41 @@ void UMakeHumanAnimInstance::ApplyBreastSpring()
 			Body.BaseMaxOffset = Body.MaxOffset;
 		}
 	}
+}
+
+void UMakeHumanAnimInstance::SetButtSize(float Size)
+{
+	// MakeHuman's fullest buttocks are about twice the default's volume, its flattest about half.
+	ButtMass = FMath::Clamp(FMath::Pow(2.0f, FMath::Clamp(Size, -1.0f, 1.0f)), 0.5f, 2.0f);
+	ApplyButtSpring();
+}
+
+void UMakeHumanAnimInstance::ButtSpringFor(float Mass, float BaseStiffness, float BaseRoom, float& OutStiffness, float& OutRoom)
+{
+	// The same flesh carrying more weight: the frequency falls as 1/sqrt(mass) and the sway it can reach grows with its
+	// size (as the breasts, BreastSpringFor); the damping per mass stays, so it settles the same way, only slower.
+	const float M = FMath::Clamp(Mass, 0.3f, 3.0f);
+	OutStiffness = BaseStiffness / M;
+	OutRoom = FMath::Min(BaseRoom * FMath::Pow(M, 0.6f), 10.0f);
+}
+
+void UMakeHumanAnimInstance::ApplyButtSpring()
+{
+	for (FMakeHumanJiggleNode::FBody& Body : GetProxyOnGameThread<FMakeHumanAnimProxy>().Jiggle.Bodies)
+	{
+		const FString Name = Body.Bone.BoneName.ToString();
+		if (Name.StartsWith(TEXT("butt")))
+		{
+			for (const FMhSoftPart& Part : MhSoftParts)
+			{
+				if (Name == Part.Bone)
+				{
+					ButtSpringFor(ButtMass, Part.Stiffness, Part.MaxOffset, Body.BaseStiffness, Body.BaseMaxOffset);
+				}
+			}
+		}
+	}
+	ApplySoftness();
 }
 
 void UMakeHumanAnimInstance::SetBodySoftness(float Weight, float Muscle, float Age)
