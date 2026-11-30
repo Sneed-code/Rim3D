@@ -88,8 +88,12 @@ namespace
 	constexpr float PawnHornMeshRadius = 0.1f;
 	// A hit leans the pawn this far at most (degrees).
 	constexpr float PawnHitLeanDegrees = 14.0f;
-	// A ragdoll's floor: a slab this many metres across and thick, its top at the ground.
-	constexpr float PawnRagdollFloorSize = 10.0f;
+	// A ragdoll's floor: a slab this many metres across and thick, its top at the ground. It follows the body (moved under
+	// its hips once they are PawnRagdollFloorFollow cm off the slab's middle), so a body a blast threw lands on the ground
+	// where it lands, not on a flat slab laid where it fell (sneed 2026-11-30: bodies jittered through the ground or were
+	// forced into it after big blasts). Small, so it doesn't reach under other bodies lying on other ground.
+	constexpr float PawnRagdollFloorSize = 4.0f;
+	constexpr double PawnRagdollFloorFollow = 50.0;
 	constexpr float PawnRagdollFloorThickness = 0.5f;
 	/** cm the ragdoll's floor sits above the drawn ground (the flesh outside the physics shapes). */
 	constexpr float PawnRagdollFloorLift = 4.0f;
@@ -138,6 +142,8 @@ namespace
 	constexpr float PawnCrawlDefaultSpeed = 40.0f;
 	// Slower than this (cm/s) a crawling pawn lies still (and keeps facing the way it faced).
 	constexpr float PawnCrawlStill = 4.0f;
+	// Turning, a crawler's hands travel round its hips this far out (cm, at height 1): the clip plays to that path.
+	constexpr float PawnCrawlTurnReach = 35.0f;
 	/** The player's body when this pawn is the colonist it drives, aiming a gun (not rolling, climbing or down). */
 	const AProtagonistPawn* PawnAimingPlayer(const UWorld* World, colony::Entity Thing, const colony::ThingView& View)
 	{
@@ -463,12 +469,18 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * 2.0f * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
-	else if (Velocity.Size2D() > (Now.crawling ? PawnCrawlStill : PawnTurnSpeed))
+	else if (Now.crawling && Now.downed && !bRagdoll && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
-		// A crawler turns its body to where it drags itself at once (sneed 2026-11-22: crawling enemies turned slowly and
-		// slid sideways): three times a walker's turn.
+		// A crawler faces the way the sim turns it: slowly, 180 degrees in about 4 s, and it drags itself along that way
+		// in an arc (sneed 2026-11-30: "the turn is very fast ... sliding on the spot"; docs/design/body-health.md part D).
+		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+		bHoldFacing = true;
+	}
+	else if (Velocity.Size2D() > PawnTurnSpeed)
+	{
 		const float Wanted = Velocity.Rotation().Yaw;
-		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * (Now.crawling ? 3.0f : 1.0f) * TurnDt * Speed);
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * Speed);
 	}
 	else if ((Now.shotReadyIn > 0 || Now.fighting || Now.meleePhase != colony::MeleePhase::Ready || Now.blocking || Now.shieldUp) && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
@@ -3072,8 +3084,20 @@ void ASimPawnActor::UpdateCrawl(const colony::ThingView& Now, float GameDelta)
 	else
 	{
 		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		// Turning, the hands and knees walk the body round (sneed 2026-11-30: it spun sliding on the spot): the drawn
+		// facing's turn counts as the hands' path round the hips, PawnCrawlTurnReach out.
+		if (!bCrawling)
+		{
+			CrawlLastYaw = DrawnYaw;
+			CrawlTurnSpeed = 0.0f;
+		}
+		const float TurnDegrees = FMath::Abs(FMath::FindDeltaAngleDegrees(CrawlLastYaw, DrawnYaw));
+		CrawlLastYaw = DrawnYaw;
+		const float TurnCmPerSecond = GameDelta > 1e-4f && TurnDegrees < 45.0f ? FMath::DegreesToRadians(TurnDegrees) / GameDelta * PawnCrawlTurnReach * Height : 0.0f;
+		CrawlTurnSpeed = FMath::FInterpTo(CrawlTurnSpeed, TurnCmPerSecond, GameDelta, 6.0f);
+		const float LimbSpeed = GroundSpeed + CrawlTurnSpeed;
 		// The arms and legs keep up with the ground (no sliding): the clip plays as fast as the body moves, up to 3 times.
-		const float Rate = GroundSpeed > PawnCrawlStill ? FMath::Clamp(GroundSpeed / (CrawlClipSpeed * Height), 0.4f, 3.0f) : 0.02f;  // all but still: lying where it is
+		const float Rate = LimbSpeed > PawnCrawlStill ? FMath::Clamp(LimbSpeed / (CrawlClipSpeed * Height), 0.4f, 3.0f) : 0.02f;  // all but still: lying where it is
 		if (!bCrawling || !CrawlMontage.IsValid() || !Anim->Montage_IsPlaying(CrawlMontage.Get()))
 		{
 			CrawlMontage = Anim->PlaySlotAnimationAsDynamicMontage(CrawlClip, FAnimSlotGroup::DefaultSlotName, PawnCrawlBlend, PawnCrawlBlend, 1.0f, 2000);
@@ -4311,28 +4335,6 @@ void ASimPawnActor::SpawnRagdollFloor()
 	{
 		return;
 	}
-	// Flat to the ground under the pawn: the normal from the height map around it.
-	const FVector Here = (GetActorLocation() - Bridge->GetWorldOrigin()) / 100.0;
-	const colony::Map& Map = Bridge->GetSim()->map();
-	const float X = static_cast<float>(Here.X);
-	const float Y = static_cast<float>(Here.Y);
-	const FVector SimNormal = FVector((Map.heightAt(X - 1.0f, Y) - Map.heightAt(X + 1.0f, Y)) * 0.5f, (Map.heightAt(X, Y - 1.0f) - Map.heightAt(X, Y + 1.0f)) * 0.5f, 1.0f).GetSafeNormal();
-	FVector Ground = Bridge->SimToWorld(X, Y, 0);
-	FVector Normal = SimNormal;
-	// The ground that is drawn, where it differs from the height map (sneed saw corpses sunk into it).
-	FHitResult GroundHit;
-	FCollisionQueryParams GroundParams(SCENE_QUERY_STAT(PawnRagdollGround), false, this);
-	const FVector Over(GetActorLocation().X, GetActorLocation().Y, Ground.Z);
-	if (GetWorld()->LineTraceSingleByChannel(GroundHit, Over + FVector(0, 0, 150), Over - FVector(0, 0, 300), ECC_Visibility, GroundParams) &&
-		!Cast<ASimPawnActor>(GroundHit.GetActor()) && FMath::Abs(GroundHit.ImpactPoint.Z - Ground.Z) < 30.0)  // not a plant or a crate
-	{
-		Ground = GroundHit.ImpactPoint;
-		Normal = GroundHit.ImpactNormal.Z > 0.7 ? FVector(GroundHit.ImpactNormal) : SimNormal;
-	}
-	// A little above it: the body falls on the mannequin's physics shapes, and the drawn flesh (hips, chest, back)
-	// sits outside them, so a floor right at the ground lets it sink in.
-	Ground += Normal * PawnRagdollFloorLift;
-
 	RagdollFloor = NewObject<UStaticMeshComponent>(this, TEXT("RagdollFloor"));
 	RagdollFloor->SetStaticMesh(Cube);
 	RagdollFloor->SetMobility(EComponentMobility::Movable);
@@ -4344,9 +4346,42 @@ void ASimPawnActor::SpawnRagdollFloor()
 	RagdollFloor->SetHiddenInGame(true);
 	RagdollFloor->SetWorldScale3D(FVector(PawnRagdollFloorSize, PawnRagdollFloorSize, PawnRagdollFloorThickness));
 	RagdollFloor->RegisterComponent();
+	PlaceRagdollFloor(GetActorLocation());
+}
+
+void ASimPawnActor::PlaceRagdollFloor(const FVector& Over)
+{
+	const USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+	if (!RagdollFloor || !Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	// Flat to the ground under the body: the normal from the height map around it.
+	const FVector Here = (Over - Bridge->GetWorldOrigin()) / 100.0;
+	const colony::Map& Map = Bridge->GetSim()->map();
+	const float X = static_cast<float>(Here.X);
+	const float Y = static_cast<float>(Here.Y);
+	const FVector SimNormal = FVector((Map.heightAt(X - 1.0f, Y) - Map.heightAt(X + 1.0f, Y)) * 0.5f, (Map.heightAt(X, Y - 1.0f) - Map.heightAt(X, Y + 1.0f)) * 0.5f, 1.0f).GetSafeNormal();
+	FVector Ground = Bridge->SimToWorld(X, Y, 0);
+	FVector Normal = SimNormal;
+	// The ground that is drawn, where it differs from the height map (sneed saw corpses sunk into it).
+	FHitResult GroundHit;
+	FCollisionQueryParams GroundParams(SCENE_QUERY_STAT(PawnRagdollGround), false, this);
+	const FVector Above(Over.X, Over.Y, Ground.Z);
+	if (GetWorld()->LineTraceSingleByChannel(GroundHit, Above + FVector(0, 0, 150), Above - FVector(0, 0, 300), ECC_Visibility, GroundParams) &&
+		!Cast<ASimPawnActor>(GroundHit.GetActor()) && FMath::Abs(GroundHit.ImpactPoint.Z - Ground.Z) < 30.0)  // not a plant or a crate
+	{
+		Ground = GroundHit.ImpactPoint;
+		Normal = GroundHit.ImpactNormal.Z > 0.7 ? FVector(GroundHit.ImpactNormal) : SimNormal;
+	}
+	// A little above it: the body falls on the mannequin's physics shapes, and the drawn flesh (hips, chest, back)
+	// sits outside them, so a floor right at the ground lets it sink in.
+	Ground += Normal * PawnRagdollFloorLift;
 	RagdollFloor->SetWorldLocationAndRotation(Ground - Normal * (PawnRagdollFloorThickness * 50.0f), FRotationMatrix::MakeFromZ(Normal).ToQuat());
 	RagdollGround = Ground;
 	RagdollGroundNormal = Normal;
+	RagdollFloorAnchor = Over;
+	++RagdollFloorMoves;
 }
 
 void ASimPawnActor::StartRagdoll(const FVector& Impulse)
@@ -4427,6 +4462,8 @@ void ASimPawnActor::StartRagdoll(const FVector& Impulse)
 			Instance->LinearDamping = FMath::Max(Instance->LinearDamping, 0.2f);
 			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, 2.0f);
 			Instance->UpdateDampingProperties();
+			// Swept, so a part a blast throws at 9 m/s can't pass through the thin floor in one physics step.
+			Instance->SetUseCCD(true);
 		}
 	}
 	RagdollSeconds = 0.0f;
@@ -4561,6 +4598,15 @@ void ASimPawnActor::UpdateRagdollRest(float DeltaTime)
 			Fastest = FMath::Max(Fastest, static_cast<float>(Instance->GetUnrealWorldVelocity().Size()));
 		}
 	}
+	// The floor follows the body while it moves (a blast throws it metres): laid again on the ground under its hips.
+	if (RagdollFloor && Body->RigidBodyIsAwake())
+	{
+		FVector Hips;
+		if (GetRagdollPelvis(Hips) && FVector::DistSquared2D(Hips, RagdollFloorAnchor) > PawnRagdollFloorFollow * PawnRagdollFloorFollow)
+		{
+			PlaceRagdollFloor(Hips);
+		}
+	}
 	// Never under the ground: a part pushed through the floor (a burst of hits from above drove it through the thin box
 	// faster than the physics could stop it) is put back on top, its sinking stopped.
 	if (RagdollFloor)
@@ -4665,8 +4711,28 @@ void ASimPawnActor::PushRagdoll(const FVector& Centre, float RadiusCm, float Spe
 		return;
 	}
 	Body->WakeAllRigidBodies();
-	// A velocity change, so a light and a heavy body fly alike; falling off linearly to the edge, lifted a little.
-	Body->AddRadialImpulse(Centre - FVector(0.0, 0.0, 40.0), RadiusCm, SpeedCmPerSecond, ERadialImpulseFalloff::RIF_Linear, true);
+	// A velocity change, so a light and a heavy body fly alike; falling off linearly to the edge, out from the blast and
+	// lifted. Never down into the ground (sneed 2026-11-30: a rocket bursting at chest height drove the bodies lying under
+	// it through the floor, and they jittered there): the part of each push into the ground is turned into lift.
+	const FVector From = Centre - FVector(0.0, 0.0, 40.0);
+	for (FBodyInstance* Instance : Body->Bodies)
+	{
+		if (!Instance || !Instance->IsInstanceSimulatingPhysics())
+		{
+			continue;
+		}
+		const FVector At = Instance->GetUnrealWorldTransform().GetLocation();
+		const double Away = FVector::Dist(At, From);
+		if (Away >= RadiusCm)
+		{
+			continue;
+		}
+		FVector Out = (At - From).GetSafeNormal(UE_SMALL_NUMBER, RagdollGroundNormal);
+		const double Into = FVector::DotProduct(Out, RagdollGroundNormal);
+		Out = Out - RagdollGroundNormal * FMath::Min(Into, 0.0) + RagdollGroundNormal * 0.35;
+		Out = Out.GetSafeNormal(UE_SMALL_NUMBER, RagdollGroundNormal);
+		Instance->AddImpulse(Out * (SpeedCmPerSecond * (1.0 - Away / RadiusCm)), true);
+	}
 	bRagdollBlastThrown = true;
 	BlastFlesh(Centre, SpeedCmPerSecond * 0.5f, RadiusCm);
 	RagdollSeconds = 0.0f;

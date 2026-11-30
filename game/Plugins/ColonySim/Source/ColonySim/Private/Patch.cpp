@@ -17,6 +17,11 @@
 
 namespace colony {
 
+namespace {
+// Metres of distance from the threat a crawler gives up to keep crawling the way it faces (ours).
+constexpr float kCrawlKeepFacing = 0.4f;
+}  // namespace
+
 PatchSystem::PatchSystem(Things& things, const Map& map, HealthSystem& health, FighterSystem& fighters, const GameTime& time)
     : things_(things), map_(map), health_(health), fighters_(fighters), time_(time) {}
 
@@ -202,7 +207,11 @@ void PatchSystem::crawl() {
         const Position& pos = reg.get<Position>(pawn);
         const Position& from = reg.get<Position>(threat);
         const CellPos here = cellOf(pos);
-        float bestD = std::hypot(pos.x - from.x, pos.y - from.y);
+        const float hereD = std::hypot(pos.x - from.x, pos.y - from.y);
+        // Of the cells further from the threat, the one that keeps it crawling the way it faces is liked a little more:
+        // a crawler turns slowly (MovementSystem), so it doesn't zigzag (sneed 2026-11-30).
+        const Posture* facing = reg.try_get<Posture>(pawn);
+        float bestScore = -1.0e30f;
         CellPos best = here;
         for (int dy = -1; dy <= 1; ++dy) {
             for (int dx = -1; dx <= 1; ++dx) {
@@ -213,8 +222,11 @@ void PatchSystem::crawl() {
                 const float cx = static_cast<float>(c.x) + 0.5f;
                 const float cy = static_cast<float>(c.y) + 0.5f;
                 const float d = std::hypot(cx - from.x, cy - from.y);
-                if (d > bestD + 0.1f && straightWalkIsClear(map_, pos.x, pos.y, cx, cy, kPawnRadius, here.level)) {
-                    bestD = d;
+                const float along = std::hypot(cx - pos.x, cy - pos.y);
+                const float keep = facing != nullptr && along > 1.0e-4f ? ((cx - pos.x) * facing->facingX + (cy - pos.y) * facing->facingY) / along : 0.0f;
+                const float score = d + kCrawlKeepFacing * keep;
+                if (d > hereD + 0.1f && score > bestScore && straightWalkIsClear(map_, pos.x, pos.y, cx, cy, kPawnRadius, here.level)) {
+                    bestScore = score;
                     best = c;
                 }
             }
