@@ -38,6 +38,7 @@
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
@@ -149,6 +150,7 @@ namespace
 		float ArmWorstGap = 0.0f;
 		// Arms clear of the gun (sneed 2026-11-30): hand-frames on a gun, how many had an arm drawn into it, the worst.
 		int32 ClipFrames = 0;
+		int32 Heals = 0;
 		int32 ClipBad = 0;
 		float ClipWorst = 0.0f;
 		float ClipNaturalWorst = 0.0f;
@@ -960,6 +962,19 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			Body->Look(FRotator::NormalizeAxis(Wanted.Yaw - Body->GetYaw()), Wanted.Pitch - Body->GetPitch());
 			return true;
 		};
+		// The scripted run keeps you on your feet (PC run 6, 2026-11-30: a target that fights back killed you in the melee
+		// line-up, and every hold picture after it was an empty field): healed whole whenever hurt, as the duel's watch does.
+		if (const colony::ThingView* MeNow = B->GetCurrentSnapshot().find(State->Player);
+			bScript && MeNow && !MeNow->dead && (MeNow->downed || MeNow->lowestPart < 0.6f || MeNow->bloodLoss > 0.2f))
+		{
+			colony::Sim* HealSim = const_cast<colony::Sim*>(B->GetSim());
+			if (HealSim && HealSim->things().spawned(State->Player))
+			{
+				HealSim->things().registry().replace<colony::Health>(State->Player, colony::Health{});
+				HealSim->health().refresh(State->Player);
+				++State->Heals;
+			}
+		}
 		State->StepTime += Dt;
 		const int32 GunCount = G->GetGuns().Num();
 		const auto Next = [=](int32 Step) { State->Step = Step; State->StepTime = 0.0f; State->bFiringPicture = false; };
@@ -1584,6 +1599,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			Notes.Add(FString::Printf(TEXT("gunrange: weapon float fixes %d (each lets the hands go for 0.6 s, the old two-handed hold)"), Draw->GetFloatFixes()));
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun at the low ready slid back at most %.0f cm to bring its grip within a bent arm's reach"), Draw->GetReadySlideCm()));
 			Notes.Add(FString::Printf(TEXT("gunrange: support hands seated onto the gun's model in %d frames, moved at most %.0f cm"), Draw->GetOffSeatFrames(), Draw->GetOffSeatCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: you were healed whole %d times to stay on your feet"), State->Heals));
 		}
 	};
 	Phases.Add(MoveTemp(Play));
