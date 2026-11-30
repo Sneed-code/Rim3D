@@ -629,7 +629,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			Draw->AddText(ImVec2(Min.x + (Size - TextSize.x) * 0.5f, Min.y + (Size - TextSize.y) * 0.5f), TextDim, Label.Get());
 			ImGui::PopClipRect();
 		}
-		Draw->AddRect(Min, Max, Out.bHovered ? BoxHot : BoxEdge, Round, 0, Out.bHovered ? 2.0f * Scale : 1.0f);
+		Draw->AddRect(Min, Max, Out.bHovered ? BoxHot : BoxEdge, Round, Out.bHovered ? 2.0f * Scale : 1.0f);
 		return Out;
 	};
 
@@ -792,7 +792,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 				{
 					const ImVec2 Min = ImGui::GetItemRectMin();
 					const ImVec2 Max = ImGui::GetItemRectMax();
-					Draw->AddRect(ImVec2(Min.x - 1.0f, Min.y - 1.0f), ImVec2(Max.x + 1.0f, Max.y + 1.0f), BoxHot, 3.0f * Scale, 0, 2.0f * Scale);
+					Draw->AddRect(ImVec2(Min.x - 1.0f, Min.y - 1.0f), ImVec2(Max.x + 1.0f, Max.y + 1.0f), BoxHot, 3.0f * Scale, 2.0f * Scale);
 				}
 			}
 			if (DropTarget("INV_BAG", Dropped))
