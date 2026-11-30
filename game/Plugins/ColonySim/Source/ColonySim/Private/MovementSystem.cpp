@@ -64,6 +64,14 @@ constexpr float kMoveTrunkHorizon = 10.0f;        // steps ahead a meeting with 
 constexpr float kMoveTrunkWeight = 0.6f;
 constexpr int kMoveTrunkCells = 2;                // cells each way round a pawn whose tree trunks it steers round
 constexpr int kMoveMaxTrunks = (2 * kMoveTrunkCells + 1) * (2 * kMoveTrunkCells + 1);
+// A crawler's turn (sneed 2026-11-30: "crawl turn is like 4 seconds to do 180"): its body turns at most 1.5 degrees a
+// step (180 in 120 steps, 4 real seconds at 1x), cos and sin written out as kMoveDirs are. It drags itself on at full
+// speed only within kMoveCrawlAligned (cos 20 degrees) of the way it wants, less the further off, down to
+// kMoveCrawlTurnFloor from 90 degrees on: a slow arc along its own facing, never a slide sideways (ours).
+constexpr float kMoveCrawlTurnCos = 0.9996573f;
+constexpr float kMoveCrawlTurnSin = 0.0261769f;
+constexpr float kMoveCrawlAligned = 0.9396926f;
+constexpr float kMoveCrawlTurnFloor = 0.3f;
 
 // Unit vectors every 22.5 degrees (cos, sin), counter-clockwise on a map with y up. Written out
 // so no platform's cos() and sin() can make two machines disagree.
@@ -141,6 +149,28 @@ float moveTimeToMeet(float px, float py, float vx, float vy, float reach) {
         return 1.0e9f;  // passes by
     }
     return (closing - std::sqrt(disc)) / a;
+}
+
+// Turns a crawler's facing (fx, fy) one step toward the way it wants to go (ux, uy, both unit vectors) and returns the
+// share of its speed it drags itself at along its facing.
+float moveCrawlTurn(float& fx, float& fy, float ux, float uy) {
+    const float dot = fx * ux + fy * uy;
+    if (dot >= kMoveCrawlTurnCos) {
+        fx = ux;
+        fy = uy;
+    } else {
+        const float side = fx * uy - fy * ux >= 0.0f ? 1.0f : -1.0f;  // left (counter-clockwise) or right
+        const float nx = fx * kMoveCrawlTurnCos - fy * kMoveCrawlTurnSin * side;
+        const float ny = fy * kMoveCrawlTurnCos + fx * kMoveCrawlTurnSin * side;
+        const float len = std::sqrt(nx * nx + ny * ny);
+        fx = len > 1.0e-6f ? nx / len : ux;
+        fy = len > 1.0e-6f ? ny / len : uy;
+    }
+    const float now = fx * ux + fy * uy;
+    if (now >= kMoveCrawlAligned) {
+        return 1.0f;
+    }
+    return kMoveCrawlTurnFloor + (1.0f - kMoveCrawlTurnFloor) * std::max(0.0f, now) / kMoveCrawlAligned;
 }
 
 }  // namespace
@@ -457,6 +487,22 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             topSpeed = speed;
             wantX = ux * speed;
             wantY = uy * speed;
+            // A crawler turns its body slowly and drags itself along the way it faces (docs/design/body-health.md part D).
+            if (const Health* crawler = reg.try_get<Health>(a.entity); crawler != nullptr && crawler->downed && crawler->crawls && !crawler->dead) {
+                if (Posture* posture = reg.try_get<Posture>(a.entity)) {
+                    float fx = posture->facingX;
+                    float fy = posture->facingY;
+                    const float flen = std::sqrt(fx * fx + fy * fy);
+                    fx = flen > 1.0e-4f ? fx / flen : ux;
+                    fy = flen > 1.0e-4f ? fy / flen : uy;
+                    const float share = (ux != 0.0f || uy != 0.0f) ? moveCrawlTurn(fx, fy, ux, uy) : 1.0f;
+                    posture->facingX = fx;
+                    posture->facingY = fy;
+                    topSpeed = speed * share;
+                    wantX = fx * topSpeed;
+                    wantY = fy * topSpeed;
+                }
+            }
         }
         // Stuck for a while (docs/design/earthworks.md "Stuck"): it walks straight at its waypoint through walls,
         // trunks and pawns until the phase runs out, then steers as usual again.
@@ -824,8 +870,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             mover.blockedSteps = 0;
             mover.heldSteps = 0;
         }
-        // The stuck watchdog: wanting to walk for kMoveStuckAfter steps and still within a metre of where that began.
-        if (wantsToWalk) {
+        // The stuck watchdog: wanting to walk for kMoveStuckAfter steps and still within a metre of where that began. Not
+        // a crawler: a cell can take it longer than that, turning slowly on the way.
+        const Health* slowCrawler = reg.try_get<Health>(a.entity);
+        if (wantsToWalk && !(slowCrawler != nullptr && slowCrawler->downed && slowCrawler->crawls)) {
             const float sx = a.x - mover.stuckX;
             const float sy = a.y - mover.stuckY;
             if (mover.stuckSteps == 0 || sx * sx + sy * sy > kMoveStuckMetres * kMoveStuckMetres) {

@@ -683,6 +683,60 @@ TEST_CASE("Crawling: a downed enemy crawls away from the player's own colonist, 
     CHECK(end.x - start.x > 1.5f);  // away from the player, who stands to the west
 }
 
+TEST_CASE("Crawling: a crawler turns round slowly, about 4 s for a half turn, crawling on in an arc, never spinning on the spot") {
+    // sneed (2026-11-30): "crawl turn should be extremely slow ... crawl turn is like 4 seconds to do 180".
+    auto sim = zoneTestSim();
+    const Entity pawn = zoneTestPawn(*sim, 20, 20);
+    const Entity raider = sim->things().spawn("Human", CellPos{15, 20, 0});
+    sim->submit(SetFactionCommand{raider, 2});
+    sim->step();
+    entt::registry& reg = sim->things().registry();
+    reg.emplace<Stunned>(raider).stepsLeft = 100000;
+    CHECK(zoneTestHit(*sim, pawn, "Blunt", 80.0f, "torso"));
+    sim->step();
+    CHECK(sim->health().incapacitated(pawn));
+    // It faces the raider (west) and must turn round to crawl away east.
+    reg.get<Posture>(pawn).facingX = -1.0f;
+    reg.get<Posture>(pawn).facingY = 0.0f;
+    const Position start = reg.get<Position>(pawn);
+    float lastX = -1.0f;
+    float lastY = 0.0f;
+    float turnedTotal = 0.0f;
+    float maxPerStep = 0.0f;
+    float turnedAt60 = -1.0f;
+    float movedWhileTurning = 0.0f;
+    int started = -1;
+    for (int s = 0; s < 600; ++s) {
+        sim->step();
+        const Posture& posture = reg.get<Posture>(pawn);
+        const float dot = std::clamp(posture.facingX * lastX + posture.facingY * lastY, -1.0f, 1.0f);
+        const float degrees = std::acos(dot) * 180.0f / 3.14159265f;
+        turnedTotal += degrees;
+        maxPerStep = std::max(maxPerStep, degrees);
+        lastX = posture.facingX;
+        lastY = posture.facingY;
+        if (started < 0 && degrees > 0.0f) {
+            started = s;
+        }
+        if (started >= 0 && s - started == 60) {
+            turnedAt60 = turnedTotal;
+        }
+        const Position& at = reg.get<Position>(pawn);
+        if (turnedTotal < 120.0f) {
+            movedWhileTurning = std::hypot(at.x - start.x, at.y - start.y);
+        }
+    }
+    const Position& end = reg.get<Position>(pawn);
+    MESSAGE("turned " << turnedAt60 << " degrees in the first 2 s, at most " << maxPerStep << " a step, " << movedWhileTurning
+                      << " m crawled turning; then " << end.x - start.x << " m east");
+    CHECK(maxPerStep < 1.6f);
+    CHECK(turnedAt60 > 55.0f);  // about 90 degrees in 2 real seconds (60 steps at 1x)
+    CHECK(turnedAt60 < 95.0f);
+    CHECK(movedWhileTurning > 0.02f);  // it crawls round in an arc, not on the spot
+    CHECK(movedWhileTurning < 0.5f);   // and not off toward the raider
+    CHECK(end.x - start.x > 1.0f);     // then away
+}
+
 TEST_CASE("Crawling: the snapshot tells Unreal who crawls") {
     auto sim = zoneTestSim();
     const Entity pawn = zoneTestPawn(*sim, 20, 20);

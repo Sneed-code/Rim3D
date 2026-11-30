@@ -12,6 +12,14 @@ and two-handed weapons slung across the back (a second one crosses the first), a
 hip, a second on the left; placed from the body's own bones each frame, held off the back and thighs by the body's build,
 armour and the weapon's thickness, so nothing pokes through the head or sinks into the body. New smoke `holsters`.
 
+Crawl turns and thrown bodies (sneed, 2026-11-30; sim and Unreal; `docs/design/body-health.md` "Crawl turns", "Thrown
+bodies stay on the ground"): a **crawler turns slowly**, 180 degrees in about 4 seconds, dragging itself round in a small
+arc along its own facing instead of spinning or sliding on the spot; its arms and knees keep crawling through the turn,
+and it picks its next cell ahead of it so it doesn't zigzag. **Bodies thrown by big blasts** no longer jitter through or
+get forced into the ground: a blast never pushes a lying part down, the ragdoll's invisible floor follows the body to where
+it lands, and fast parts are swept so they can't pass through it. (The rifle through the arm is fixed in the ranged-hold
+thread.)
+
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
 `scanned-skin.md` "Lips, chin and eyes"): **no cicadas or weather** on the landing map and character pages (the title
 flag read the next start's options, not the running sim). **Expression viewer** in Looks: a drop-down of all 21 faces,
