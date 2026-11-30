@@ -161,6 +161,13 @@ What a hurt body shows, all in Unreal and all cosmetic (the sim decided the hit,
   `Mixamo/Crawling` (found by name through the asset registry), as fast as the sim moves it and all but still when it
   does not. The clip's travel is in its hips, so the body is set back by it like the clips of
   [body-motion.md](body-motion.md). Knocked out or dead it goes limp as before.
+- **Crawl turns** (sneed 2026-11-30: "the turn is very fast ... crawl turn is like 4 seconds to do 180"): the sim turns a
+  crawler's facing (`Posture`) at most 1.5 degrees a step, 180 degrees in 4 real seconds, and it drags itself along its
+  own facing, at full speed within 20 degrees of the way it wants, down to 30% from 90 degrees off: a slow arc, never a
+  slide sideways or a spin on the spot (`MovementSystem`, `moveCrawlTurn`). Picking its next cell it likes the one ahead
+  a little (`kCrawlKeepFacing`, 0.4 m), so it doesn't zigzag. Unreal draws the sim's facing, and the crawl clip plays to
+  the hands' path round the hips while it turns (35 cm out), so arms and knees walk the body round. A crawler is left
+  out of the stuck watchdog (a cell can take it more than 10 s).
 - **Damage numbers**: your hits float over where they landed (as before: bullets and blows); a hit **on you** shows in
   red under the crosshair. `Fight.DamageNumbers 0` hides both.
 - **H** patches your worst bleeding zone when you play a pawn (`UFightSubsystem::Patch`); the gun panel says
@@ -212,6 +219,12 @@ torsos, whole-corpse gibs) was never merged.
   **Corpses jolt when hit** (Unreal, `ASimPawnActor::PushRagdollAt`): a shot or blow on a ragdoll knocks the bone it
   struck along the hit (250 to 900 cm/s by damage, a little up) and wakes the body, which settles and sleeps again.
   A body killed or knocked out by a blast is thrown by it as it goes limp (`UBlastFxSubsystem::ThrowNewRagdoll`).
+  **Thrown bodies stay on the ground** (sneed 2026-11-30: after big blasts bodies jittered through the ground or were
+  forced into it): a blast's push on each ragdoll part points out from the blast and up, never into the ground (a
+  rocket bursting at chest height drove the bodies under it down through their floor); the ragdoll's invisible floor
+  (the drawn ground has no collision) is 4 m across and is laid again under the hips once they are 50 cm off its middle,
+  so a body lands on the ground where it lands, not on a flat slab laid where it fell or on another body's; its parts are
+  swept (CCD), so none passes through the floor in one physics step.
   **The player's swing at nobody** with no living one to take it goes down at a corpse lying within reach before it
   (`MeleeSystem::corpseAhead`: 60 degrees, the swing's reach plus `corpseReachExtra` 0.6 m), with the downward clip.
   **The dead are silent**: a shot, blow or torn part on a corpse gives no grunt or hurt cry (`SoundAliveOf`); the

@@ -481,6 +481,8 @@ private:
 	int32 ApparelRebuilds = 0;
 
 	void SpawnRagdollFloor();
+	/** Lays the ragdoll's floor on the ground under this point (the body's hips once it moves). */
+	void PlaceRagdollFloor(const FVector& Over);
 	/** The hit reaction's lean and the melee pose, applied to the body together. */
 	void ApplyBodyPose(float GameDelta, bool bBlocking);
 	void AdvanceJump(float GameDelta);
@@ -496,6 +498,8 @@ private:
 	 *  a minigun pushed a corpse into the ground). */
 	FVector RagdollGround = FVector::ZeroVector;
 	FVector RagdollGroundNormal = FVector::UpVector;
+	FVector RagdollFloorAnchor = FVector::ZeroVector;  // where the floor was laid under
+	int32 RagdollFloorMoves = 0;
 	int32 RagdollUnsinks = 0;
 
 	FSimPawnLooks Looks;
@@ -684,6 +688,8 @@ private:
 	FVector CrawlPelvisStart = FVector::ZeroVector;
 	float CrawlClipSpeed = 40.0f;
 	FVector CrawlOffset = FVector::ZeroVector;
+	float CrawlLastYaw = 0.0f;   // the drawn facing last frame, for the turn's limb speed
+	float CrawlTurnSpeed = 0.0f; // cm/s the hands travel turning the body round (eased)
 	// A wall climb (docs/design/climbing.md): the Game Animation Sample's climb onto a ledge, its time following the sim's
 	// climb (on the face, then over the top), with its own set-back (its travel is in its root), facing the wall.
 	void UpdateWallClimb(const USimSubsystem& Bridge, const colony::ThingView& Now);
