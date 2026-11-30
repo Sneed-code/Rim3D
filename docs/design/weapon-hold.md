@@ -246,8 +246,10 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   as soldiers carry at the low ready; it does not follow the view's pitch (only the aimed place does). The grip is
   then never at arm's length: a gun whose butt sits high above its grip (the launchers, the charge lance) hung its grip so
   far down that the arm lay straight along the tube (PC run 2), so a gun at the ready slides back along its barrel until
-  the grip is 72% of the arm's length from the shoulder joint (a bent elbow), at most 30 cm, the rear resting up past
-  the shoulder as a tube is carried; eased out as it is aimed.
+  the grip is 90% of the arm's length from the shoulder joint, at most 12 cm and never closer than 18 cm in front of
+  the shoulder joint (72% and 30 cm pulled every grip hand into the chest, PC run 5); eased out as it is aimed. A support
+  hand's grip point that misses the model by over 2 cm is seated just inside its lowest surface there
+  (`HoldDraw::SeatOffOnShape`), and the support arm keeps out of the gun where the grip hand really ended up.
 - **Proof**: the gun range smoke measures the drawn arms against the drawn gun's shape on every third-person frame a
   hand holds a rack gun (`HoldDraw::DrawnArmClip`): `ARM IN GUN` notes (gun, ready or aimed, arm, how deep, what the
   natural elbow would have done), `arm_in_gun` / `arm_gun_frames`, the worst per gun, and a fail over 2% of frames past
