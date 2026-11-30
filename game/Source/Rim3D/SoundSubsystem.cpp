@@ -20,6 +20,7 @@
 #include "Sound/ReverbEffect.h"
 #include "Sound/SoundAttenuation.h"
 
+#include "ColonyHudSubsystem.h"
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -1135,7 +1136,8 @@ void USoundSubsystem::UpdateBirds(const colony::Sim& Sim, const colony::Snapshot
 	const colony::Def* Biome = Source && Source->GetDefs() ? Source->GetDefs()->find("Biomes", Sim.biome()) : nullptr;
 	const std::string Slot = Biome ? colony::soundSlot(*Biome, "birds") : std::string();
 	const FCue* Cue = Slot.empty() ? nullptr : FindCue(UTF8_TO_TCHAR(Slot.c_str()));
-	if (!Cue || GSoundBirds.GetValueOnGameThread() == 0 || (Source && Source->IsTitleBackdrop()))
+	const UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr;
+	if (!Cue || GSoundBirds.GetValueOnGameThread() == 0 || (Source && Source->IsTitleBackdrop()) || (Hud && Hud->IsPregameColony()))
 	{
 		return;
 	}
@@ -1816,9 +1818,18 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 	FString Bed;
 	FString Music;
 	const bool bTitle = Source->IsTitleBackdrop();
+	// The new colony's character screens stand on the landing site's map before the game begins: no jungle bed and no
+	// cicadas there, only the title's soft music carried on (sneed 2026-11-30: "ambient cicada noise is still heard when i
+	// start new colony screen on world map and making character remove this").
+	const UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr;
+	const bool bPregame = !bTitle && Hud && Hud->IsPregameColony();
 	if (bTitle)
 	{
 		Bed = SoundTitleBed;
+		Music = SoundTitleMusic;
+	}
+	else if (bPregame)
+	{
 		Music = SoundTitleMusic;
 	}
 	else if (const colony::Def* Biome = Db.find("Biomes", Sim.biome()))
@@ -1861,11 +1872,11 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 	const colony::WeatherView& W = Snap.weather;
 	FString Now1;
 	FString Before;
-	if (W.weather.valid() && !bTitle)
+	if (W.weather.valid() && !bTitle && !bPregame)
 	{
 		Now1 = UTF8_TO_TCHAR(colony::soundSlot(Db.get(W.weather), "loop").c_str());
 	}
-	if (W.previous.valid() && W.transition < 1.0f && !bTitle)
+	if (W.previous.valid() && W.transition < 1.0f && !bTitle && !bPregame)
 	{
 		Before = UTF8_TO_TCHAR(colony::soundSlot(Db.get(W.previous), "loop").c_str());
 	}

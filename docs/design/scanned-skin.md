@@ -82,6 +82,19 @@ On the PC (2026-11-29, both creator bases, 4096 px, about 3 min a base): what th
 - Settle: 93% of body points and 85-90% of face points find the skin; coverage 62-63% of the texture (the rest is
   background, eyes' sockets, inner mouth, genitals, which keep the base's own maps).
 
+## Lips, chin and eyes (sneed, 2026-11-30)
+
+- **Inner lip line**: the scans miss the slit where the lips meet, so the bake filled it with skin and a skin-coloured
+  line showed between the lips. `M_MH_SkinDetail` now takes the lip colour from just above and below the slit (4 samples
+  at mip 2) and paints it over a thin ellipse at the mouth's middle (`LipArea`, `LipInnerFix`).
+- **Shadow under the lower lip**: the dark mark between lower lip and chin is the scanned actor's own crease shadow,
+  baked into the MetaHuman scan's colour map. It is lifted towards the surrounding skin (local colour against a wide blur,
+  only ever lightened) unless the face slider "Shadow under the lower lip" (`chinShadow`, custom data 6, default 0)
+  fades it back in.
+- **Eyes** looked milky: the whole eye had a 0.25 sheen plus a strong clear coat mirroring the sky over the iris. The iris
+  now has its own low specular (`IrisSpecular` 0.05), a weaker coat (0.45), keeps more of its colour and can be brighter
+  (`IrisBrightest` 0.36).
+
 ## Next
 
 - One texture set per base for now (the material recolours it). Light, medium and deep sets picked by tone if

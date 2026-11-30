@@ -515,7 +515,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	ApplySevered(Now.severed);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
-	UpdateLiveFace(Now, DeltaTime * Speed);
+	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bRagdoll)
 	{
 		// Downed and dead alike (sneed 2026-11-28: a blow at a corpse came down where its feet had been): the body lies
@@ -2192,12 +2192,13 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 	}
 }
 
-void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta)
+void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta)
 {
 	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
 	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
-	bool bWanted = bLiveFaceEnabled && GPawnLiveFace.GetValueOnGameThread() != 0 && Mesh && Mesh->GetSkeletalMeshAsset() && Library.IsLoaded();
-	if (bWanted)
+	const bool bPreview = FacePreview.IsOn() && Mesh && Mesh->GetSkeletalMeshAsset();
+	bool bWanted = bPreview || (bLiveFaceEnabled && GPawnLiveFace.GetValueOnGameThread() != 0 && Mesh && Mesh->GetSkeletalMeshAsset() && Library.IsLoaded());
+	if (bWanted && !bPreview)
 	{
 		const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 		if (Controller && Controller->PlayerCameraManager)
@@ -2234,7 +2235,12 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	bLiveFaceActive = true;
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
 	TMap<FName, float> Face;
-	if (Now.dead)
+	if (bPreview)
+	{
+		// The expression viewer: only its face, in real time (the game stands paused behind the character screen).
+		FacePreview.Tick(RealDelta, Face);
+	}
+	else if (Now.dead)
 	{
 		// Dead: slack, the lids half down, the jaw dropped a little. No capture.
 		Face.Add(TEXT("Face_EyeLeftClosure"), 0.55f);
@@ -2289,8 +2295,8 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		LiveFace.AddMorphs(Face, Amount);
 	}
 	// The fight faces on top (pain wins over anger), with the capture under them turned down as they come in.
-	const float Pain = PainFace;
-	const float Angry = AngryFace * (1.0f - PainFace);
+	const float Pain = bPreview ? 0.0f : PainFace;
+	const float Angry = bPreview ? 0.0f : AngryFace * (1.0f - PainFace);
 	const float Fight = FMath::Max(Pain, Angry);
 	if (Fight > 0.0f)
 	{

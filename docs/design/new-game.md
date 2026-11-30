@@ -248,6 +248,24 @@ The old launch files still work and run the same scenes in the same copy of the 
 
 The scenario page no longer has "Land somewhere random": the way on is "Choose landing site". The landing map opens with a random valid site already picked (not landed; click elsewhere or press "Pick a random site"). **Enter** presses the main button on every new-colony page: "Choose landing site", "Land here" (when the picked tile is allowed), "Next: your companions" and "Land and start". It never works while a name field is being typed in, and one press only ever acts on one page. The world is made with the tropics two tiles wider on each side of the equator, and a colony cannot land on a tile next to a settlement (two tiles away is fine; the map says "Too close to <name>").
 
+## Back from "Who you are", expressions, eyes (sneed, 2026-11-30)
+
+- **Back from "Who you are"** goes to the landing map again (opaque, never the bare level behind it), showing the
+  colony's own world with its tile picked (`UWorldScreenSubsystem::ReopenNewGame`). Landing on **the same tile keeps the
+  colony and its people as edited** (no new start, so no wait and no reload of the people); another tile starts a new
+  colony. Back from the map goes to the scenario page with the creator's glade still behind it.
+- **No insects or weather on the new-colony pages**: the title sim's own flag (`USimSubsystem::IsTitleBackdrop`) now
+  follows the sim that is running, not the options waiting for the next start (that mix-up played the colony's cicada
+  bed over the map); while the colony made for the creator waits (`IsPregameColony`) only the title music plays.
+  Smoke `newgame` fails if a sound bed plays on the people page.
+- **Expressions** (Looks tab): a tick box and a drop-down of every facial expression we have (the 13 made ones and the 8
+  captured actor emotions). The mouse wheel over the closed drop-down steps through them quickly and turns the loop on.
+  While ticked the chosen face plays in full (eases in, holds with a blink; a captured one plays its next take), eases
+  back to neutral, rests a second and repeats (`FPawnFacePreview`). Smoke phase `newgame_expressions`.
+- **Any eye colour**: a rainbow swatch after the preset eye colours opens a colour wheel.
+- **Shadow under the lower lip** (face slider, `chinShadow`, default 0): see `scanned-skin.md`.
+- The CRASHLANDED title sits higher (7.5% from the top) and the menu below it.
+
 ## Not done yet
 
 sneed's verdict on the Canopy look; the cargo pack as a thing to unpack; save pictures and day/wealth

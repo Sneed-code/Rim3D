@@ -598,6 +598,112 @@ namespace
 			}
 		}
 
+		// The mouth and chin on the scanned face (sneed 2026-11-30), by places in MakeHuman's texture layout (the same on both
+		// creator bases; the face lies on its side in the texture, the mouth at about (0.909, 0.517)):
+		// - The inner lips, where they meet: the MetaHuman scan stops at the lips' edge there (a ray into the mouth's slit
+		//   finds nothing), so the bake filled it from the skin round it and a skin-coloured line showed between the lips.
+		//   Inside LipArea (u, v and the two half sizes) the colour is taken to the lips' own, read from four points on the
+		//   upper and lower lip, keeping a little of the light and shade there (LipInnerFix, 1 full).
+		// - Under the lower lip: the scan's albedo keeps the shadow of the crease above the chin as a dark brown mark, which
+		//   showed strongly on pale skin. Inside ChinArea that thin dark line (seen at 4 texels against 24 round it) is
+		//   lifted to the tone of the chin round it (checked on both bases' baked textures); the creator's "Shadow under the lip" (custom primitive data 6,
+		//   ChinShadow 0 to 1, off unless picked) fades the scan's own shadow back in.
+		// Both are ratios of the texture's own colours, so they work under any skin tone the material tints it to.
+		if (UMaterialExpression* ToneIn = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_BaseColor))
+		{
+			UTexture* SkinDefault = nullptr;
+			FLinearColor AverageDefault(0.5f, 0.35f, 0.28f);
+			for (UMaterialExpression* Expression : Material->GetExpressions())
+			{
+				const auto* Sample = Cast<UMaterialExpressionTextureSampleParameter2D>(Expression);
+				if (Sample && Sample->ParameterName == PawnLooksParamBaseColor)
+				{
+					SkinDefault = Sample->Texture;
+				}
+				const auto* Vector = Cast<UMaterialExpressionVectorParameter>(Expression);
+				if (Vector && Vector->ParameterName == PawnLooksParamSourceAverage)
+				{
+					AverageDefault = Vector->DefaultValue;
+				}
+			}
+			auto* SkinTex = Cast<UMaterialExpressionTextureObjectParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureObjectParameter::StaticClass(), -1000, -1300));
+			SkinTex->ParameterName = PawnLooksParamBaseColor;  // the same texture as the colour itself (one parameter)
+			SkinTex->Texture = SkinDefault ? SkinDefault : LoadObject<UTexture>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+			SkinTex->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(SkinTex->Texture);
+			auto* SkinAverage = Cast<UMaterialExpressionVectorParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVectorParameter::StaticClass(), -1000, -1450));
+			SkinAverage->ParameterName = PawnLooksParamSourceAverage;  // the same value as the tint's (one parameter)
+			SkinAverage->DefaultValue = AverageDefault;
+			auto* ToneUV = Cast<UMaterialExpressionTextureCoordinate>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1000, -1400));
+			const auto AreaParam = [Material](const TCHAR* ParamName, const FLinearColor& Value, int32 Y)
+			{
+				auto* P = Cast<UMaterialExpressionVectorParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVectorParameter::StaticClass(), -1000, Y));
+				P->ParameterName = ParamName;
+				P->DefaultValue = Value;
+				return P;
+			};
+			auto* LipArea = AreaParam(TEXT("LipArea"), FLinearColor(0.9091f, 0.5170f, 0.0072f, 0.0225f), -1500);
+			auto* ChinArea = AreaParam(TEXT("ChinArea"), FLinearColor(0.9329f, 0.5176f, 0.0080f, 0.0185f), -1550);
+			auto* LipFix = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -1000, -1600));
+			LipFix->ParameterName = TEXT("LipInnerFix");
+			LipFix->DefaultValue = 1.0f;
+			auto* ChinShadow = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -1000, -1650));
+			ChinShadow->ParameterName = TEXT("ChinShadow");
+			ChinShadow->DefaultValue = 0.0f;
+			ChinShadow->bUseCustomPrimitiveData = true;
+			ChinShadow->PrimitiveDataIndex = 6;
+			auto* Tone = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -400, -1300));
+			Tone->OutputType = CMOT_Float3;
+			Tone->Description = TEXT("SkinMouthChin");
+			Tone->Code = TEXT("struct F { float3 Map(float3 t, float3 avg) { float3 r = t / max(avg, 0.0001); float l = max(dot(r, float3(0.3, 0.59, 0.11)), 0.0001);"
+				" return lerp(r, float3(pow(l, 0.6), l, pow(l, 1.25)), 0.7); } } f;\n"  // M_PawnSkin's own tint (PawnSkinTint) without the skin colour
+				"float3 col = Base;\n"
+				"const float3 w = float3(0.3, 0.59, 0.11);\n"
+				"float3 here = f.Map(Tex.SampleLevel(TexSampler, UV, 0).rgb, Avg);\n"
+				"float2 ld = (UV - Lip.xy) / max(Lip.zw, 1e-5);\n"
+				"float le = dot(ld, ld);\n"
+				"if (le < 1.0 && LipFix > 0.0)\n"
+				"{\n"
+				// the upper lip lies towards smaller u (the nose), the lower one towards larger u
+				"  float3 ref = Tex.SampleLevel(TexSampler, Lip.xy + float2(-0.0094, -0.0055), 2).rgb + Tex.SampleLevel(TexSampler, Lip.xy + float2(-0.0094, 0.0055), 2).rgb\n"
+				"             + Tex.SampleLevel(TexSampler, Lip.xy + float2(0.0113, -0.0055), 2).rgb + Tex.SampleLevel(TexSampler, Lip.xy + float2(0.0113, 0.0055), 2).rgb;\n"
+				"  float3 lip = f.Map(ref * 0.25, Avg);\n"
+				"  float3 soft = f.Map(Tex.SampleLevel(TexSampler, UV, 1.5).rgb, Avg);\n"
+				// a little of the light and shade there, and a touch deeper and redder (the wet inner lip)
+				"  lip *= lerp(1.0, clamp(dot(soft, w) / max(dot(lip, w), 1e-4), 0.8, 1.08), 0.5) * float3(0.92, 0.86, 0.88);\n"
+				"  float m = (1.0 - smoothstep(0.7, 1.0, le)) * saturate(LipFix);\n"
+				"  col = lerp(col, Base * lip / max(here, 1e-4), m);\n"
+				"}\n"
+				"float2 cd = (UV - Chin.xy) / max(Chin.zw, 1e-5);\n"
+				"float ce = dot(cd, cd);\n"
+				"if (ce < 1.0 && Shadow < 0.999)\n"
+				"{\n"
+				// the crease (4 texels) against the skin round it (about 24 texels): the thin dark line is lifted, a broad even
+				// tone (a man's stubble) is left alone, and no light halo is drawn beside the line
+				"  float3 local = f.Map(Tex.SampleLevel(TexSampler, UV, 2).rgb, Avg);\n"
+				"  float3 wide = f.Map(Tex.SampleLevel(TexSampler, UV, 4.5).rgb, Avg);\n"
+				"  float3 k = clamp(wide / max(local, 1e-4), 0.95, 1.7);\n"
+				"  if (dot(k, w) < 1.0) k = 1.0;\n"   // only ever lightens
+				"  float m = (1.0 - smoothstep(0.35, 1.0, ce)) * (1.0 - saturate(Shadow));\n"
+				"  col *= lerp(1.0, k, m);\n"
+				"}\n"
+				"return col;");
+			const TCHAR* ToneNames[] = {TEXT("Base"), TEXT("Tex"), TEXT("UV"), TEXT("Lip"), TEXT("Chin"), TEXT("LipFix"), TEXT("Shadow"), TEXT("Avg")};
+			Tone->Inputs.SetNum(UE_ARRAY_COUNT(ToneNames));
+			for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(ToneNames)); ++i)
+			{
+				Tone->Inputs[i].InputName = ToneNames[i];
+			}
+			Tone->Inputs[0].Input.Connect(Material->GetEditorOnlyData()->BaseColor.OutputIndex, ToneIn);
+			Tone->Inputs[1].Input.Connect(0, SkinTex);
+			Tone->Inputs[2].Input.Connect(0, ToneUV);
+			Tone->Inputs[3].Input.Connect(5, LipArea);  // RGBA
+			Tone->Inputs[4].Input.Connect(5, ChinArea);
+			Tone->Inputs[5].Input.Connect(0, LipFix);
+			Tone->Inputs[6].Input.Connect(0, ChinShadow);
+			Tone->Inputs[7].Input.Connect(0, SkinAverage);
+			UMaterialEditingLibrary::ConnectMaterialProperty(Tone, TEXT(""), MP_BaseColor);
+		}
+
 		// Wrinkles (mh_common.make_wrinkle_map): four groups of creases as heights in RGBA (forehead, brow furrow, smile,
 		// nose), each by how far its face units are on (custom primitive data 8 to 11, set by the creator), turned into a
 		// normal over the skin's.
@@ -1176,7 +1282,8 @@ namespace
 		auto* Pupil = Scalar(TEXT("PupilScale"), 1.0f, 400);
 		auto* PupilDay = Scalar(TEXT("PupilDay"), 0.85f, 420);     // the pupil's size at noon, times MetaHuman's (about 3 mm)
 		auto* PupilNight = Scalar(TEXT("PupilNight"), 2.0f, 440);  // and in the dark
-		auto* Caustic = Scalar(TEXT("IrisCaustic"), 0.35f, 460);
+		auto* Caustic = Scalar(TEXT("IrisCaustic"), 0.5f, 460);
+		auto* IrisMax = Scalar(TEXT("IrisBrightest"), 0.36f, 470);  // the brightest an iris may be (was 0.28: blue and green read dull)
 		auto* Exposure = Make(UMaterialExpressionEyeAdaptation::StaticClass(), -1500, 480);
 		auto* Veins = Scalar(TEXT("VeinsAmount"), 0.6f, 500);
 		auto* Limbus = Scalar(TEXT("LimbusDark"), 0.55f, 600);
@@ -1217,7 +1324,7 @@ namespace
 			// round 2, 2026-11-29). Nor one so dark the black pupil vanishes in it (a dark brown iris is about 0.05 in
 			// photos). Its brightness is kept between the two, its hue kept.
 			"float ibl = max(dot(irisBase, float3(0.3, 0.59, 0.11)), 1e-3);\n"
-			"irisBase *= clamp(ibl, 0.05, 0.28) / ibl;\n"
+			"irisBase *= clamp(ibl, 0.05, IrisMax) / ibl;\n"
 			// MetaHuman's pattern: the iris 0.46 of the texture across from its middle, the pupil a quarter of the iris.
 			// The camera's exposure as an EV (13 bright day, 5 dusk): the pupil opens as it falls.
 			"float ev = -log2(max(Exposure, 1e-9));\n"
@@ -1238,7 +1345,7 @@ namespace
 			"float fib = sin(ang * 61.0 + 3.0 * sin(ang * 7.0 + rr * 9.0)) * 0.5 + 0.5;\n"
 			"float fib2 = sin(ang * 23.0 - 2.0 * sin(ang * 5.0) + rr * 5.0) * 0.5 + 0.5;\n"
 			"iris *= lerp(0.78, 1.18, fib * 0.6 + fib2 * 0.4);\n"
-			"iris = lerp(dot(iris, float3(0.3, 0.59, 0.11)).xxx, iris, 0.8);\n"
+			"iris = lerp(dot(iris, float3(0.3, 0.59, 0.11)).xxx, iris, 0.92);\n"
 			"iris *= 1.0 - 0.3 * (1.0 - smoothstep(0.3, 0.55, rr));\n"                            // the darker collarette round the pupil
 			"iris *= smoothstep(p1 * 0.92, p1 * 1.08, rr);\n"                             // the pupil: black
 			// The cornea gathers light into the iris's outer part (the collarette ring stays darker), as in MetaHuman's eye.
@@ -1262,7 +1369,8 @@ namespace
 			{{TEXT("UV"), Coord, 0}, {TEXT("Geo"), Geo, 0}, {TEXT("Tex"), BaseColor, 0}, {TEXT("Iris"), IrisTexture, 0}, {TEXT("VeinTex"), VeinsTexture, 0},
 				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), Pupil, 0},
 				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
-				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0}},
+				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0},
+				{TEXT("IrisMax"), IrisMax, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
@@ -1276,9 +1384,19 @@ namespace
 			"return lerp(0.3, 0.55, (1.0 - smoothstep(0.97, 1.05, rr)) * (1.0 - smoothstep(1.0, 1.07, Geo.z)));"),
 			{{TEXT("Geo"), Geo, 0}}, -600, 250);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		// (sneed 2026-11-30: "eyes still look kinda dull like they have cataracts?") Two shines lay over the iris as a milky
+		// film: the iris's own soft sheen under the wet film (Specular 0.25 at roughness 0.55, a broad grey glow over a dark
+		// colour), and the film's mirror of the bright sky, which in a real eye the lids and lashes shade but here nothing
+		// does. Under the cornea the iris has almost no sheen of its own (IrisSpecular), and the film is weaker (Coat): the
+		// sharp highlight of a lamp or the sun still shows, the even glare of the sky over the whole iris does not.
 		auto* Specular = Scalar(TEXT("Specular"), 0.25f, 900);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
-		auto* Coat = Scalar(TEXT("Coat"), 0.7f, 1000);
+		auto* IrisSpecular = Scalar(TEXT("IrisSpecular"), 0.05f, 950);
+		auto* SpecularMix = Custom(TEXT("EyeSpecular"), CMOT_Float1,
+			TEXT("float rr = length(Geo.xy);\n"
+			"return lerp(Sclera, Iris, (1.0 - smoothstep(0.97, 1.05, rr)) * (1.0 - smoothstep(1.0, 1.07, Geo.z)));"),
+			{{TEXT("Geo"), Geo, 0}, {TEXT("Sclera"), Specular, 0}, {TEXT("Iris"), IrisSpecular, 0}}, -600, 320);
+		UMaterialEditingLibrary::ConnectMaterialProperty(SpecularMix, TEXT(""), MP_Specular);
+		auto* Coat = Scalar(TEXT("Coat"), 0.45f, 1000);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Coat, TEXT(""), MP_CustomData0);
 		auto* CoatRough = Scalar(TEXT("CoatRoughness"), 0.06f, 1100);
 		UMaterialEditingLibrary::ConnectMaterialProperty(CoatRough, TEXT(""), MP_CustomData1);

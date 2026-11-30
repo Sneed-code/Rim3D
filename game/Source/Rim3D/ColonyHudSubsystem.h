@@ -127,6 +127,8 @@ public:
 	/** Also settles the launch check (a smoke test opening the menu keeps it open). */
 	void SetMainMenuOpen(bool bOpen) { bMainMenuOpen = bOpen; bMainMenuChecked = true; MainMenuOpenedFrame = GFrameCounter; }
 	bool IsMainMenuOpen() const { return bMainMenuOpen; }
+	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
+	bool IsPregameColony() const { return bPregameColony; }
 	/** The frame SetMainMenuOpen was last called: the Esc that opened the menu doesn't close it again that frame. */
 	uint64 MainMenuOpenedFrame = 0;
 	/** The main menu's page: 0 title, 1 scenario, 2 load, 3 people (docs/design/new-game.md). For the smoke test. */
@@ -142,6 +144,8 @@ public:
 	void SetPeopleForTest(int32 Selected, int32 Tab) { PeopleSelected = Selected; PeopleTab = Tab; MainMenuPage = Selected == 0 ? 3 : 4; }
 	void SetPeopleClothesForTest(bool bOn) { bPeopleClothes = bOn; }
 	void SetPeopleSpinForTest(float Rate) { PeopleSpinRate = Rate; }
+	/** The expression viewer as the player sets it: which expression and whether its tick box is on. */
+	void SetPeopleExpressionForTest(int32 Index, bool bOn) { PeopleExpression = Index; bPeopleExpressionOn = bOn; }
 	/** The right-button orbit of the character screen's camera, degrees round the body (smoke test). */
 	void SetPeopleOrbitForTest(float Degrees) { PeopleOrbit = Degrees; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
@@ -253,8 +257,13 @@ private:
 	void DrawPeoplePage(USimSubsystem& Bridge, float Scale);
 	/** After "Choose landing site": the world screen's landing opens the people page, its Back the scenario page. */
 	void CheckLanding(USimSubsystem& Bridge);
-	/** The people page over the new colony, paused at its first second. */
-	void EnterPeoplePage(USimSubsystem& Bridge);
+	/** The people page over the new colony, paused at its first second. bFresh false: back to a colony already shown
+	 *  (the same landing site picked again), its edits and camera kept. */
+	void EnterPeoplePage(USimSubsystem& Bridge, bool bFresh = true);
+	/** Back from "Who you are": the landing site map again, over the colony made for it (UWorldScreenSubsystem::ReopenNewGame). */
+	void ReopenLanding(USimSubsystem& Bridge);
+	/** The biomes the picked scenario may land in. */
+	TArray<FString> NewScenarioBiomes(const USimSubsystem& Bridge) const;
 	/** Start on the people page: the game begins. */
 	void LandColony(USimSubsystem& Bridge);
 	void UpdatePeopleCamera(colony::Entity Pawn);
@@ -266,6 +275,8 @@ private:
 	void DrawPeopleMarks(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale);
 	void DrawPeopleJewellery(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale);
 	void DrawPeopleLooks(const colony::Sim& Sim, colony::Entity Picked, int32 Slot, bool bYou, float Scale);
+	/** The looks' expression viewer: the drop-down, the wheel, the loop tick (CreatorPeople::ShowExpression). */
+	void DrawPeopleExpressions(const colony::Sim& Sim, colony::Entity Picked, float Scale);
 	void DrawTraitShop(const colony::Sim& Sim, const colony::Colonist& Colonist, int32 Slot, float Scale);
 
 	// The learning helper (ColonyHudLessons.cpp).
@@ -354,6 +365,9 @@ private:
 	int32 PeopleTab = 0;  // on the companions screen: 0 traits and skills, 1 looks
 	uint32 PeopleTraitRoll = 0;
 	bool bPeopleClothes = false;  // "clothes on": the cargo pack's cotton on everyone, cosmetic
+	int32 PeopleExpression = 0;        // the expression viewer's pick (CreatorPeople::ExpressionLabel)
+	bool bPeopleExpressionOn = false;  // its tick: looping on the face shown
+	bool bPeopleIrisPicking = false;   // the eye colour wheel is being dragged (sent to the sim when let go)
 	float PeopleSpin = 0.0f;      // the turntable, degrees past the body's facing
 	float PeopleSpinRate = 0.0f;  // degrees a second, easing off after a drag
 	TMap<uint32, FString> PeopleLooks;  // by pawn: the look text being edited (shown before the sim has it)

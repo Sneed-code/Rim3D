@@ -24,6 +24,7 @@
 #include "CreatorWeapons.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
+#include "PawnFaceMocap.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
 #include "MakeHumanArt.h"
@@ -439,6 +440,7 @@ namespace
 		float Tail = 0.0f;
 		float Genital = 0.0f;     // -1 smaller .. 1 larger (the man's genitals, the woman's labia)
 		float Pigment = 0.5f;     // 0 .. 1: how much darker the areolae and genitals are than the skin
+		float ChinShadow = 0.0f;  // 0 .. 1: the scanned skin's dark crease under the lower lip, faded in (sneed 2026-11-30: off unless picked)
 		int32 Pubic = 0;          // 0 none (the default, sneed 2026-11-26), else grown pubic hair with the four controls below
 		float PubicCoverage = 1.0f;
 		float PubicDensity = 1.0f;
@@ -966,6 +968,7 @@ namespace
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
 		Mesh->SetCustomPrimitiveDataFloat(3, P.Pigment);
+		Mesh->SetCustomPrimitiveDataFloat(6, P.ChinShadow);  // M_MH_SkinDetail's SkinMouthChin
 		// The face: the expression, the fine tuning, a blink now and then, talking.
 		float Face[CreatorUnitCount];
 		for (int32 u = 0; u < CreatorUnitCount; ++u)
@@ -2483,6 +2486,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						ImGui::ColorEdit3("Skin", P.Skin);
 					}
 					ImGui::SliderFloat("Areola and genital pigment", &P.Pigment, 0.0f, 1.0f, "%.2f");
+					ImGui::SliderFloat("Shadow under the lip", &P.ChinShadow, 0.0f, 1.0f, "%.2f");
 					if (ImGui::Button("Random skin tone"))
 					{
 						// Mostly fair, sometimes tanned, never dark (as CreatorRandomize; the colour picker still goes anywhere).
@@ -2738,6 +2742,7 @@ namespace
 		// old character creator"): only what the player picks, never generated.
 		P.Genital = FMath::Clamp(Look.Get(TEXT("genital"), P.Genital), -1.0f, 1.0f);
 		P.Pigment = FMath::Clamp(Look.Get(TEXT("pigment"), P.Pigment), 0.0f, 1.0f);
+		P.ChinShadow = FMath::Clamp(Look.Get(TEXT("chinShadow"), P.ChinShadow), 0.0f, 1.0f);
 		for (int32 j = 0; j < CreatorJewelCount; ++j)
 		{
 			const int32 Worn = FMath::RoundToInt(Look.Get(*FString::Printf(TEXT("jewel%d"), j), 0.0f));  // metal + 1, 0 none
@@ -2904,6 +2909,7 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("pubic"), 0.0f);
 	Keep(TEXT("genital"), P.Genital);
 	Keep(TEXT("pigment"), P.Pigment);
+	Keep(TEXT("chinShadow"), P.ChinShadow);
 	return Out;
 }
 
@@ -2929,6 +2935,73 @@ bool CreatorPeople::Apply(const FLook& Look, ASimPawnActor& Pawn)
 	}
 	CreatorApply(P, Pawn, CreatorPeopleWant4K());
 	return true;
+}
+
+namespace
+{
+	// The captured emotions in the viewer, in this order (the library's names; the ones it lacks are left out).
+	const TCHAR* const CreatorViewerEmotions[] = {TEXT("happiness"), TEXT("sadness"), TEXT("anger"), TEXT("surprise"), TEXT("fear"),
+		TEXT("disgust"), TEXT("contempt"), TEXT("neutral")};
+
+	TArray<FName> CreatorViewerCaptured()
+	{
+		TArray<FName> Out;
+		const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+		for (const TCHAR* Emotion : CreatorViewerEmotions)
+		{
+			if (Library.IsLoaded() && Library.ByEmotion.Contains(FName(Emotion)))
+			{
+				Out.Add(FName(Emotion));
+			}
+		}
+		return Out;
+	}
+
+	// The made expressions in the viewer: all but the first ("Neutral", a still face).
+	constexpr int32 CreatorViewerMade = static_cast<int32>(UE_ARRAY_COUNT(CreatorExpressions)) - 1;
+}
+
+int32 CreatorPeople::ExpressionCount()
+{
+	return CreatorViewerMade + CreatorViewerCaptured().Num();
+}
+
+FString CreatorPeople::ExpressionLabel(int32 Index)
+{
+	if (Index >= 0 && Index < CreatorViewerMade)
+	{
+		return UTF8_TO_TCHAR(CreatorExpressions[Index + 1].Name);
+	}
+	const TArray<FName> Captured = CreatorViewerCaptured();
+	const int32 C = Index - CreatorViewerMade;
+	if (!Captured.IsValidIndex(C))
+	{
+		return FString();
+	}
+	FString Label = Captured[C].ToString();
+	Label[0] = FChar::ToUpper(Label[0]);
+	return FString::Printf(TEXT("%s (captured from an actor)"), *Label);
+}
+
+void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
+{
+	if (Index >= 0 && Index < CreatorViewerMade)
+	{
+		TArray<TPair<FName, float>> Units;
+		for (const TPair<int32, float>& Unit : CreatorExpressions[Index + 1].Units)
+		{
+			Units.Emplace(FName(*(FString(TEXT("Face_")) + CreatorUnits[Unit.Key])), Unit.Value);
+		}
+		Pawn.ShowFacePreview(Units);
+		return;
+	}
+	const TArray<FName> Captured = CreatorViewerCaptured();
+	if (Captured.IsValidIndex(Index - CreatorViewerMade))
+	{
+		Pawn.ShowFacePreviewCaptured(Captured[Index - CreatorViewerMade]);
+		return;
+	}
+	Pawn.StopFacePreview();
 }
 
 int32 CreatorPeople::FaceShapeCount()

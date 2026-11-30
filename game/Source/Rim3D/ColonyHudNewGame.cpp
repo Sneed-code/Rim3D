@@ -410,7 +410,9 @@ void UColonyHudSubsystem::CheckLanding(USimSubsystem& Bridge)
 	if (WorldScreen->ConsumeLanding())
 	{
 		bAwaitingLanding = false;
-		EnterPeoplePage(Bridge);
+		// The same sim as before: the same site was picked again over a colony already made for it.
+		const bool bSameColony = bPregameColony && PeopleGeneration == Bridge.GetSimGeneration();
+		EnterPeoplePage(Bridge, !bSameColony);
 	}
 	else if (WorldScreen->ConsumeCancel() || (!WorldScreen->IsOpen() && !WorldScreen->IsNewGame()))
 	{
@@ -420,11 +422,21 @@ void UColonyHudSubsystem::CheckLanding(USimSubsystem& Bridge)
 	}
 }
 
-void UColonyHudSubsystem::EnterPeoplePage(USimSubsystem& Bridge)
+void UColonyHudSubsystem::EnterPeoplePage(USimSubsystem& Bridge, bool bFresh)
 {
 	bPregameColony = true;
 	bMainMenuOpen = true;
 	MainMenuPage = 3;
+	if (!bFresh)
+	{
+		// Back to the colony already made: nothing to build again, the edits and the view as they were (sneed 2026-11-30:
+		// "it seems to pre-load / lag when i am returning to character screen").
+		PeopleSelected = 0;
+		PeopleTab = 0;
+		PeopleNamesFor = colony::kNoEntity;
+		Bridge.SetSpeed(0);
+		return;
+	}
 	PeopleSelected = 0;
 	PeopleTab = 0;
 	PeopleNamesFor = colony::kNoEntity;
@@ -456,6 +468,20 @@ void UColonyHudSubsystem::LandColony(USimSubsystem& Bridge)
 		Overseer->FocusOnColonists(true);
 	}
 	Bridge.SetSpeed(1);
+}
+
+void UColonyHudSubsystem::ReopenLanding(USimSubsystem& Bridge)
+{
+	UWorldScreenSubsystem* WorldScreen = GetWorld()->GetSubsystem<UWorldScreenSubsystem>();
+	if (!WorldScreen)
+	{
+		MainMenuPage = 1;
+		return;
+	}
+	Bridge.ApplyPregameCommands();  // the edits so far are in the colony that may be kept
+	WorldScreen->ReopenNewGame(NewScenarioBiomes(Bridge));
+	bAwaitingLanding = true;
+	bMainMenuOpen = false;
 }
 
 void UColonyHudSubsystem::LandColonyForTest()
@@ -507,6 +533,7 @@ void UColonyHudSubsystem::EndPeopleCamera()
 					{
 						Actor->SetPreviewSpin(0.0f);
 						Actor->SetPreviewLive(false);
+						Actor->StopFacePreview();
 						Actor->SetBodyHidden(false);  // the screen showed only the one being shaped
 					}
 				}
@@ -1013,6 +1040,7 @@ void UColonyHudSubsystem::LoadFromMenu(USimSubsystem& Bridge, const FString& Slo
 		return;
 	}
 	bPregameColony = false;
+	EndPeopleCamera();  // a colony's people pages may have been left open behind the load page
 	EndTitleCamera();
 	bNarratorPending = false;
 	bMainMenuOpen = false;
@@ -1077,7 +1105,9 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	// glowing), sliding in and fading up; plain spaced capitals if the picture is missing. No subtitle line.
 	const float LogoAlpha = Fade(0.1f, 1.1f);
 	const float LogoWide = FMath::Min(W * 0.40f, 1100.0f * Scale);
-	const float LogoTop = Viewport->Pos.y + H * 0.18f;
+	// High on the screen (sneed 2026-11-30: "make it so crash landed text title is higher up"; it was at 18%), the menu
+	// below it staying where it was.
+	const float LogoTop = Viewport->Pos.y + H * 0.075f;
 	float LogoBottom = LogoTop;
 	if (UTexture* Logo = HudIcons::Get(TEXT("title_logo"), LogoWide))
 	{
@@ -1108,7 +1138,7 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	Draw->AddRectFilled(ImVec2(Left, BarTop), ImVec2(Left + 84.0f * Scale * BarAlpha, BarTop + 4.0f * Scale), Colour(NgStyle::Jade, BarAlpha));
 
 	// The menu: big plain words, no boxes; the one under the mouse brightens, moves in a little and gets the jade bar.
-	float ItemTop = BarTop + H * 0.07f;
+	float ItemTop = FMath::Max(BarTop + H * 0.07f, Viewport->Pos.y + H * 0.32f);
 	const float ItemWidth = FMath::Min(W * 0.32f, 520.0f * Scale);
 	const float ItemHeight = Base * 2.35f;
 	int32 ItemIndex = 0;
@@ -1807,6 +1837,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			bLive = bSend = true;
 		}
 	}
+	DrawPeopleExpressions(Sim, Picked, Scale);
 	// The fine sliders, folded (35 of them): the face's parts, then the build's.
 	for (int32 Group = 0; Group < 2; ++Group)
 	{
@@ -1922,6 +1953,60 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	}
 	Swatches(TEXT("Hair colour"), TEXT("hair"), NgHairSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgHairSwatches)), Full);
 	Swatches(TEXT("Eyes"), TEXT("iris"), NgEyeSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgEyeSwatches)), Look);
+	// Any eye colour (sneed 2026-11-30: "can you give eyes a color spectrum choice next to the pre-set colors"): a rainbow
+	// swatch after the presets opens a colour wheel; the pick is the iris's own colour like a preset's.
+	{
+		ImGui::SameLine(0.0f, Gap * 0.6f);
+		const ImVec2 At = ImGui::GetCursorScreenPos();
+		const bool bOwn = Look.Values.Contains(TEXT("irisR"));
+		bool bPreset = false;
+		for (const float* C : NgEyeSwatches)
+		{
+			bPreset |= NgSame(Look, TEXT("iris"), C);
+		}
+		const bool bWheelClicked = ImGui::InvisibleButton("##irisWheel", ImVec2(Swatch, Swatch));
+		ColonyHud::Tip(TEXT("Any eye colour"));
+		ImDrawList* Draw = ImGui::GetWindowDrawList();
+		const float Band = Swatch / 6.0f;
+		const ImU32 Hues[7] = {IM_COL32(255, 0, 0, 255), IM_COL32(255, 255, 0, 255), IM_COL32(0, 255, 0, 255), IM_COL32(0, 255, 255, 255),
+			IM_COL32(0, 0, 255, 255), IM_COL32(255, 0, 255, 255), IM_COL32(255, 0, 0, 255)};
+		for (int32 b = 0; b < 6; ++b)
+		{
+			Draw->AddRectFilledMultiColor(ImVec2(At.x + Band * b, At.y), ImVec2(At.x + Band * (b + 1), At.y + Swatch), Hues[b], Hues[b + 1], Hues[b + 1], Hues[b]);
+		}
+		if (bOwn && !bPreset)
+		{
+			// The picked colour in the middle, the jade frame of a chosen swatch round it.
+			const ImU32 PickedColour = ImGui::GetColorU32(ImVec4(Look.Get(TEXT("irisR"), 0.0f), Look.Get(TEXT("irisG"), 0.0f), Look.Get(TEXT("irisB"), 0.0f), 1.0f));
+			Draw->AddRectFilled(ImVec2(At.x + Swatch * 0.25f, At.y + Swatch * 0.25f), ImVec2(At.x + Swatch * 0.75f, At.y + Swatch * 0.75f), PickedColour);
+			Draw->AddRect(At, ImVec2(At.x + Swatch, At.y + Swatch), ImGui::GetColorU32(NgStyle::Jade), 0.0f, 2.0f);
+		}
+		if (bWheelClicked)
+		{
+			ImGui::OpenPopup("##irisWheelPopup");
+		}
+		if (ImGui::BeginPopup("##irisWheelPopup"))
+		{
+			float Colour[3] = {Full.Get(TEXT("irisR"), NgEyeSwatches[2][0]), Full.Get(TEXT("irisG"), NgEyeSwatches[2][1]), Full.Get(TEXT("irisB"), NgEyeSwatches[2][2])};
+			ImGui::SetNextItemWidth(220.0f * Scale);
+			if (ImGui::ColorPicker3("##irisWheelPick", Colour, ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview |
+				ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha))
+			{
+				NgSetColour(Look, TEXT("iris"), Colour);
+				bLive = true;
+				bPeopleIrisPicking = true;
+			}
+			ImGui::EndPopup();
+		}
+		if (bPeopleIrisPicking && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+		{
+			bPeopleIrisPicking = false;
+			bSend = true;  // let go: the colour goes to the sim
+		}
+	}
+	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
+	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").
+	Slider(TEXT("Shadow under the lower lip"), TEXT("chinShadow"), 0.0f, 1.0f);
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Body hair below"));
 	static const TCHAR* const PubicNames[] = {TEXT("None"), TEXT("Natural"), TEXT("Trimmed"), TEXT("Shaved")};
@@ -1981,6 +2066,70 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	if (bSend)
 	{
 		SubmitPeopleLook(Picked, Slot, Look);
+	}
+}
+
+void UColonyHudSubsystem::DrawPeopleExpressions(const colony::Sim& Sim, colony::Entity Picked, float Scale)
+{
+	// The expression viewer (sneed 2026-11-30): a drop-down of every facial expression the game has; the mouse wheel over
+	// it runs through them quickly; the tick beside it loops the picked one on the face shown (in, held, back to a still
+	// face, again a moment later) until it is unticked. Cosmetic: nothing goes to the sim.
+	const float Gap = NgStyle::kGap * Scale;
+	const int32 Count = CreatorPeople::ExpressionCount();
+	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
+	NgLabel(TEXT("Facial expressions"));
+	if (Count > 0)
+	{
+		PeopleExpression = FMath::Clamp(PeopleExpression, 0, Count - 1);
+		ImGui::Checkbox("##expressionOn", &bPeopleExpressionOn);
+		ColonyHud::Tip(TEXT("Ticked: the face shows this expression over and over. Untick to stop."));
+		ImGui::SameLine(0.0f, Gap);
+		ImGui::SetNextItemWidth(-1.0f);
+		if (ImGui::BeginCombo("##expression", TCHAR_TO_UTF8(*CreatorPeople::ExpressionLabel(PeopleExpression)), ImGuiComboFlags_HeightLarge))
+		{
+			for (int32 e = 0; e < Count; ++e)
+			{
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*CreatorPeople::ExpressionLabel(e)), e == PeopleExpression))
+				{
+					PeopleExpression = e;
+					bPeopleExpressionOn = true;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		else if (ImGui::IsItemHovered())
+		{
+			// The wheel over the closed drop-down steps through the expressions (not the panel's scroll, not the zoom).
+			ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
+			const float Wheel = ImGui::GetIO().MouseWheel;
+			if (Wheel != 0.0f)
+			{
+				PeopleExpression = (PeopleExpression + (Wheel < 0.0f ? 1 : -1) + Count) % Count;
+				bPeopleExpressionOn = true;
+			}
+		}
+		ColonyHud::Tip(TEXT("Click to pick, or roll the mouse wheel over it to run through them."));
+	}
+	// On the face shown only; everyone else's own face.
+	UWorld* World = GetWorld();
+	USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	if (!Pawns)
+	{
+		return;
+	}
+	for (const colony::Entity Pawn : Sim.startingColonistSlots())
+	{
+		if (ASimPawnActor* Actor = Pawns->FindPawn(Pawn))
+		{
+			if (Pawn == Picked && bPeopleExpressionOn && Count > 0)
+			{
+				CreatorPeople::ShowExpression(PeopleExpression, *Actor);
+			}
+			else
+			{
+				Actor->StopFacePreview();
+			}
+		}
 	}
 }
 
@@ -2566,8 +2715,8 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		{
 			if (bYouPage)
 			{
-				EndPeopleCamera();
-				MainMenuPage = 1;
+				// Back one step, to the landing site map (sneed 2026-11-30), the colony and its people kept behind it.
+				ReopenLanding(Bridge);
 			}
 			else
 			{
