@@ -460,3 +460,12 @@ MetaHuman Creator plugin ships 38 strand grooms (`/MetaHumanCharacter/Optional/G
   the scalp no longer shows through.
 - **Braids exploded into loose hair then re-bundled**: the soft-tip bend constraint let guides relax out of the plait's
   zigzag. `assets/hair_grooms.json` `"bend"` gives braids a stiff root-to-tip bend (0.5 to 1.0) in `HairGrooms`.
+
+## Lying on clothes without puffing (sneed 2026-11-30)
+
+"This hair puffs up over the shoulders and goes normal when I run": standing in a jumper, long strand hair stood off the
+shoulders. The collision shapes under worn clothes grew their radius all round to reach the cloth (up to 6 cm), so a
+shoulder capsule under a thick top grew upwards and sideways too, and hair resting on it was held out; running leaned the
+body forward and the hair fell behind, off them. Now a shape under clothes moves half its growth along its outward normal
+and grows by the other half (`StrandHair.cpp`, the shape loop): its outer side still reaches just past the cloth, its
+sides and top swell half as much, and the growth is capped at 4 cm (`StrandHairClothRadius` MaxGrowCm).

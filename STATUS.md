@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Crouch, sprint stamina, innie, hair on jumpers (sneed, 2026-11-30; Unreal and the creator's Blender build; `gait.md`
+"Crouching (C)", `hair-physics.md`): **C now visibly crouches**: the crouched idle standing still, the sample's crouched
+walks moving, at walking pace; sprinting stands you up. **The sprint toggle turns off at an empty bar** (and when it
+hovered just above it). **New colony > looks: Vulva Outie / Innie** for women (morph `GenitalInnie`, `mh_common.innie_labia`:
+inner lips tucked between closed outer lips; the creator art step rebuilds the body). **Long hair no longer puffs over a
+jumper's shoulders at rest**: strand hair's collision shapes under clothes move out towards the cloth instead of
+fattening all round, at most 4 cm (was 6). This PR also merges five finished branches that never got merged: arm
+clearance on every gun (7ey18i), jiggle/gore cut/inventory (guo145), 50 hairstyles/seams/buttocks (kf5jr9), zone panels
+and holsters (#506), batch 14 models (lp5uoy).
+
 Zone settings and holsters (sneed, 2026-11-30; Unreal only; `docs/design/orders.md` "Zone settings",
 `docs/design/weapon-hold.md` "Holsters"): **click a zone with the Build menu open, or Shift-click it any time**, and its
 settings open above the Build menu (or above the bar): a growing zone shows a picture for each crop it can grow, and

@@ -34,6 +34,10 @@ With Elden Ring style melee on (SoulsRules `enabled`):
 
 With it off, sprinting costs nothing.
 
+The sprint key also turns off when the bar is within 1% of empty (`ProtagonistSprintEmptyShare`) or the sim is already
+running the player out of breath while the key still says sprint, so it never keeps asking for a sprint on a sliver of
+stamina (sneed 2026-11-30: "so it doesn't perma drain it").
+
 ## AI pawns
 
 The same gaits, chosen by what they do:
@@ -58,6 +62,16 @@ The legs walk below `aiWalkBelow` (2.6 m/s) and run above it, unless sprinting. 
   down through a sprint.
 - **Attack steps, dives and pushes** move the whole body in the sim with collision sweeps ([body-motion.md](body-motion.md)),
   never through anyone; the legs play the clip's own steps and blend back into the gait after.
+
+## Crouching (C)
+
+C crouches and stands (the sim's `SetStanceCommand`; sneed 2026-11-30: "crouch doesn't seem to do anything"): it always
+changed the sim's stance (stealth, cover, footstep sound), and now the body shows it. A crouching pawn's animation gait
+is **crouch (3)**: standing still it plays the sample's crouched idle loop (`M_Neutral_Crouch_Idle_Loop`, feet planted
+like any idle), moving it motion-matches the sample's `PSD_Dense_Crouch_Walk_Loops` / `_Stops`. Only up to
+`PawnCrouchWalkMaxSpeed` (2.6 m/s): a fighter the sim keeps crouched while it runs between covers keeps its run legs. The
+player moves at the walk's share (40%) while crouched; turning the sprint on stands up first, and crouching turns the
+sprint key off. At a sprint C still slides (parkour.md).
 
 ## Keys (2026-11-29)
 
