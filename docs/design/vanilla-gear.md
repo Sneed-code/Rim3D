@@ -18,9 +18,10 @@ work in ticks times 1.44 like the older recipes); what the wiki page did not giv
 - **The monosword's plasma** (sneed 2026-11-30: "when the monomolecular sword is wielded it has an orange plasma glow
   around it, photorealistic but no lag; it also acts as a gentle red glow light source on its own"). Defs `visual.glow`
   (any weapon can have one): in the hands the blade lights over 0.35 s and goes out in the holster. The glow is the
-  blade's own mesh drawn a second time as an overlay with `M_PlasmaSheath` (art step `fight-materials`): pushed out 0.8 cm
+  blade's own mesh drawn a second time as an overlay with `M_PlasmaSheath2` (art step `fight-materials`): pushed out 0.8 cm
   along its normals, unlit and additive, hot yellow-orange where it faces you fading to orange-red at its edges, with a
-  quick shimmer running along the blade; only the blade glows (12.5 to 82.4 cm along the model), not the grip or guard.
+  quick shimmer running along the blade, its brightness divided by the eye's exposure so it burns as clearly at noon
+  as at night; only the blade glows (12.5 to 82.4 cm along the model), not the grip or guard.
   The model's own thin blue edge lines are put out (`ownGlow` 0). A point light stretched along the blade (30 cd,
   orange-red, 3.5 m, no shadows) lights the hands, the body and the ground around it, flickering a few per cent.
   Cost: one cheap unlit pass on a small mesh and one shadowless light, so no lag. No Blender work was needed: the

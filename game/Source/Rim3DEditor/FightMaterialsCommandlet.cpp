@@ -12,6 +12,7 @@
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDistance.h"
+#include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionMax.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionNoise.h"
@@ -37,7 +38,8 @@ namespace
 	const TCHAR* const FightMaterialsFolder = TEXT("/Game/Rim3D/Generated/Fights");
 	const TCHAR* const WoundDecalName = TEXT("M_WoundDecal");
 	const TCHAR* const BloodSplatName = TEXT("M_BloodSplat");
-	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath");
+	// Versioned: a changed sheath gets a new name, so the art step makes it fresh (one that is there is kept).
+	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath2");
 
 	void FightConnect(UMaterialExpression* From, const TCHAR* FromPin, UMaterialExpression* To, const TCHAR* ToPin)
 	{
@@ -302,7 +304,7 @@ namespace
 		};
 		auto* Color = Vector(TEXT("Color"), FLinearColor(1.0f, 0.32f, 0.06f), -400);
 		auto* Core = Vector(TEXT("Core"), FLinearColor(1.0f, 0.75f, 0.35f), -250);
-		auto* Intensity = Scalar(TEXT("Intensity"), 18.0f, -100);
+		auto* Intensity = Scalar(TEXT("Intensity"), 4.0f, -100);
 		auto* Thickness = Scalar(TEXT("Thickness"), 0.8f, 0);
 		auto* From = Scalar(TEXT("BladeFrom"), 12.5f, 100);
 		auto* To = Scalar(TEXT("BladeTo"), 82.4f, 200);
@@ -318,6 +320,9 @@ namespace
 		auto* Normal = FightNode<UMaterialExpressionVertexNormalWS>(Material, -1300, 650);
 		auto* Eye = FightNode<UMaterialExpressionCameraVectorWS>(Material, -1300, 750);
 		auto* Time = FightNode<UMaterialExpressionTime>(Material, -1300, 850);
+		// Times the inverse of the eye's exposure: as bright against the noon sun as at night (PC smoke 2026-11-30: a
+		// plain emissive of 18 vanished in daylight).
+		auto* Exposure = FightNode<UMaterialExpressionEyeAdaptationInverse>(Material, -1300, 950);
 
 		const auto Custom = [Material](int32 Y, const TCHAR* Code, std::initializer_list<TPair<const TCHAR*, UMaterialExpression*>> Inputs)
 		{
@@ -339,9 +344,9 @@ namespace
 			TEXT("float mask = saturate((L.x - From) / 3.0) * saturate((To - L.x) / 2.5);\n")
 			TEXT("float flick = 0.86 + 0.08 * sin(T * 29.0 + L.x * 0.55) + 0.06 * sin(T * 11.3 - L.x * 0.23);\n")
 			TEXT("float3 col = lerp(Color, Core, facing * facing * facing);\n")
-			TEXT("return col * (Intensity * pow(facing, 1.3) * mask * flick * Glow);"),
+			TEXT("return col * (Intensity * E * pow(facing, 1.3) * mask * flick * Glow);"),
 			{{TEXT("N"), Normal}, {TEXT("V"), Eye}, {TEXT("L"), Local}, {TEXT("T"), Time}, {TEXT("Color"), Color}, {TEXT("Core"), Core},
-				{TEXT("Intensity"), Intensity}, {TEXT("From"), From}, {TEXT("To"), To}, {TEXT("Glow"), Glow}});
+				{TEXT("Intensity"), Intensity}, {TEXT("From"), From}, {TEXT("To"), To}, {TEXT("Glow"), Glow}, {TEXT("E"), Exposure}});
 		UMaterialEditingLibrary::ConnectMaterialProperty(Emissive, TEXT(""), MP_EmissiveColor);
 		auto* Push = Custom(400,
 			TEXT("float mask = saturate((L.x - From) / 3.0) * saturate((To - L.x) / 2.5);\n")

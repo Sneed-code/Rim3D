@@ -66,7 +66,7 @@ namespace
 		TEXT("Weapons.BladeGlow"), 1.0f, TEXT("How bright a glowing blade's plasma sheath is (defs visual.glow, the monosword), 0 none."), ECVF_Default);
 	TAutoConsoleVariable<float> GWeaponBladeLight(
 		TEXT("Weapons.BladeLight"), 1.0f, TEXT("How bright a glowing blade's own light is (defs visual.glow candela times this), 0 none."), ECVF_Default);
-	const TCHAR* const WeaponPlasmaSheathPath = TEXT("/Game/Rim3D/Generated/Fights/M_PlasmaSheath.M_PlasmaSheath");
+	const TCHAR* const WeaponPlasmaSheathPath = TEXT("/Game/Rim3D/Generated/Fights/M_PlasmaSheath2.M_PlasmaSheath2");
 	// A glowing blade lights over this long as it is drawn, and goes out as fast as it is put away (seconds).
 	constexpr float WeaponGlowIgnite = 0.35f;
 
@@ -2068,7 +2068,7 @@ void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, floa
 	if (UMaterialInstanceDynamic* Mid = Shown.GlowSheath.Get())
 	{
 		Mid->SetScalarParameterValue(TEXT("Glow"), Shown.Glow * FMath::Max(0.0f, Sheath > 0.0f ? 1.0f : 0.0f));
-		Mid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Def.number("visual.glow.intensity", 18.0)) * FMath::Max(0.0f, Sheath));
+		Mid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Def.number("visual.glow.intensity", 4.0)) * FMath::Max(0.0f, Sheath));
 	}
 	if (UPointLightComponent* Light = Shown.GlowLight.Get())
 	{

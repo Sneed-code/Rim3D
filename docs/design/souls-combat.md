@@ -360,7 +360,7 @@ that works." Rules `MeleeRules` `down*`, `lowStandOff`; code `MeleeSystem::downP
   plays where the attacker stands, as before.
 - **No more drawn arm.** The impale no longer drives the blade along a hand-made path with the hands pinned to it (that
   path followed the twitching ragdoll and re-solved the arm's reach every frame in 5-degree steps: the jitter and the
-  offset). It plays its clip (`Motion_Knife_Stab_Low`) with the sword simply in the hand, like the hack; the blade turns
+  offset). It plays the hack's low slash (`Motion_OneHand_Hack_Low`, standOff 0.9 from the chest: the low stab clip stood upright over the body with the sword high, 47 cm short, PC smoke 2026-11-30) with the sword simply in the hand, a little slower than the hack; the blade turns
   about its grip so its line runs through the chest (`UWeaponDrawSubsystem::ImpaleAim`), aimed at a chest point caught at
   the start of the blow and eased after the body (5/s), never the raw bone.
 

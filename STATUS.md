@@ -9,7 +9,7 @@ middle, the finisher's distance away. The attacker turns to it at once and **its
 of the wind-up (the clip on the upper body over walking legs), then the whole-body clip strikes from the same stance every
 time. The **impale no longer draws the arm by hand** (the jitter and the offset): its clip plays with the sword in the hand
 and the blade turns through the chest, aimed at a steadied chest point. **The monosword burns orange in the hands**: a thin
-plasma sheath over the blade (overlay material `M_PlasmaSheath`, made by the `fight-materials` step), its blue edge lines
+plasma sheath over the blade (overlay material `M_PlasmaSheath2`, made by the `fight-materials` step), its blue edge lines
 put out, and a gentle orange-red light along the blade (no shadows, so no lag). No Blender work needed.
 
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
