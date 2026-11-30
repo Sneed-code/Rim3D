@@ -312,7 +312,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Fail(FString::Printf(TEXT("newgame_expressions: %d expressions listed, or no body to show them on"), Count));
 			return;
 		}
-		CreatorPeople::ShowExpression(0, *Actor);  // Smile
+		Hud()->SetPeopleExpressionForTest(0, true);  // Smile, ticked, as the player picks it (the HUD drives the face)
 	};
 	ExpressionPhase.Verify = [=, this]()
 	{
@@ -330,6 +330,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			Fail(TEXT("newgame_expressions: the smile did not loop on your face behind the paused game"));
 		}
+		Hud()->SetPeopleExpressionForTest(0, false);
 		Actor->StopFacePreview();
 	};
 	Phases.Add(MoveTemp(ExpressionPhase));

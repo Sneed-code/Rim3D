@@ -144,6 +144,8 @@ public:
 	void SetPeopleForTest(int32 Selected, int32 Tab) { PeopleSelected = Selected; PeopleTab = Tab; MainMenuPage = Selected == 0 ? 3 : 4; }
 	void SetPeopleClothesForTest(bool bOn) { bPeopleClothes = bOn; }
 	void SetPeopleSpinForTest(float Rate) { PeopleSpinRate = Rate; }
+	/** The expression viewer as the player sets it: which expression and whether its tick box is on. */
+	void SetPeopleExpressionForTest(int32 Index, bool bOn) { PeopleExpression = Index; bPeopleExpressionOn = bOn; }
 	/** The right-button orbit of the character screen's camera, degrees round the body (smoke test). */
 	void SetPeopleOrbitForTest(float Degrees) { PeopleOrbit = Degrees; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
