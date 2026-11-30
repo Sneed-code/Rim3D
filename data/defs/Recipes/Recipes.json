@@ -29,6 +29,17 @@
     "products": { "MealFine": 1 }
   },
   {
+    "defName": "CookMealLavish", "parent": "RecipeBase", "label": "cook lavish meal",
+    "recipeUsers": ["FueledStove", "ElectricStove"],
+    "workAmount": 1152, "minSkill": 8,
+    "ingredients": [
+      { "categories": ["PlantFoodRaw"], "nutrition": 0.5 },
+      { "categories": ["MeatRaw", "AnimalProductRaw"], "nutrition": 0.5 }
+    ],
+    "products": { "MealLavish": 1 },
+    "note": "Wiki-checked 2026-11-30: 800 ticks (x 1.44 as every recipe), Cooking 8, 0.5 nutrition of plant food and 0.5 of meat or animal product."
+  },
+  {
     "defName": "MakePemmican", "parent": "RecipeBase", "label": "make pemmican", "researchPrerequisite": "Pemmican",
     "recipeUsers": ["FueledStove", "ElectricStove"],
     "workAmount": 450, "workSkillXp": 60, "fuelUses": 1,

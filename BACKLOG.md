@@ -114,3 +114,7 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 - Scanned skin follow-ups (docs/design/scanned-skin.md "Next"): light, medium and deep texture sets, nipple landmarks,
   peach fuzz.
 - Live faces next: lip sync from audio, eye bones for the capture's eye look curves (docs/design/faces-mocap.md "Next").
+- Batch 14 things with data the sim doesn't use yet (2026-11-30): shelves store nothing (`building.storageStacksPerCell`),
+  the tool cabinet gives no work speed (`facility`), the landing beacon marks no pad, thrones have no throne room, nobody
+  enjoys listening to an instrument, and the EMP and smoke IEDs (like the EMP grenade and smoke launcher) have no EMP or
+  smoke effect (`trap.harmless`). The braziers' flames are drawn as normal fire (the darklight one should be violet).
