@@ -71,6 +71,12 @@ struct BodyMotion {
     int pushSteps = 0;
     int pushFrom = 0;
     int pushTo = 0;
+    // With a clip, a shift to the right laid over its path with pushMetres (shiftClip: a blow at a body on the ground
+    // steps the attacker to its place beside the body, sneed 2026-11-30), in the clip's unscaled metres.
+    float pushRight = 0.0f;
+    // Drawn on the upper body (the legs walking the way the body goes) until that shift is done, then whole: the feet
+    // really step to the place instead of sliding under the clip (sneed 2026-11-30: "the feet will move quickly").
+    bool upperWhileShift = false;
     bool turnBody = true;   // the clip's turn turns the pawn (attacks and rolls set their own facing: off)
     float lost = 0.0f;      // metres of the path lost against walls and heavier bodies
     // Drawn on the upper body only, over legs that walk the way the body really moves (staggers, flinches, the
@@ -162,6 +168,9 @@ public:
     // over its first `steps` steps (a finisher stepping to its place by the body; sneed 2026-11-22). The world still
     // stops it. False if no clip plays.
     bool shiftClip(Entity pawn, float metres, int steps);
+    // The same with `right` metres to the clip's right too; `legsWalk`: the clip is drawn on the upper body while the
+    // shift goes on (the legs step it), whole after (BodyMotion::upperWhileShift).
+    bool shiftClip(Entity pawn, float metres, float right, int steps, bool legsWalk);
     // A plain push: `metres` along (dx, dy) over `steps` steps, moving only from step `from` to step `to`.
     bool push(Entity pawn, float dx, float dy, float metres, int steps, int from = 0, int to = -1);
     // A blow throws the body along (pushX, pushY): a person plays the stagger (or knockdown) clip for the way it goes,

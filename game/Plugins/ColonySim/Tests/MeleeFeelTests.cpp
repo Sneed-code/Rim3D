@@ -533,6 +533,7 @@ TEST_CASE("Finishers: a knife at a downed enemy plays its whole-body kneeling cl
     CHECK(std::abs(total - clipTotal) <= 1);
     const Position start = sim->things().registry().get<Position>(hero);
     Position end = start;
+    Position atBlow = start;
     int struckAt = -1;
     int readyAt = -1;
     float sawT = 0.0f;
@@ -550,6 +551,7 @@ TEST_CASE("Finishers: a knife at a downed enemy plays its whole-body kneeling cl
         for (const Event& e : sim->events()) {
             if (e.type == EventType::MeleeHit && e.thing == hero && struckAt < 0) {
                 struckAt = s;
+                atBlow = sim->things().registry().get<Position>(hero);
             }
         }
         Snapshot snap;
@@ -559,7 +561,10 @@ TEST_CASE("Finishers: a knife at a downed enemy plays its whole-body kneeling cl
             if (s < total) {  // (on the last step the clip, rounded to whole steps, may just have ended)
                 CHECK(v->motionClip == clip->def);  // Unreal plays the clip on the whole body
             }
-            CHECK_FALSE(v->motionUpper);
+            // Whole once its legs have stepped it to its place beside the body (sneed 2026-11-30).
+            if (s >= hitStep) {
+                CHECK_FALSE(v->motionUpper);
+            }
             sawT = std::max(sawT, v->meleeFinisherT);
         }
         if (readyAt < 0 && sim->melee().ready(hero)) {
@@ -570,10 +575,11 @@ TEST_CASE("Finishers: a knife at a downed enemy plays its whole-body kneeling cl
     CHECK(readyAt >= total - 1);
     CHECK(readyAt <= total + 1);
     CHECK(sawT > 0.9f);
-    // No glide in towards the body: it moved only its few cm to its place by the body (shiftClip) plus the clip's own,
-    // and the player's walking never moved it sideways.
-    CHECK(std::hypot(end.x - start.x, end.y - start.y) < 0.35f);  // its step back to its place, the clip's lunge and back
-    CHECK(std::fabs(end.y - start.y) < 0.06f);
+    // It struck from its place beside the body (sneed 2026-11-30), and the player's walking never moved it after: only
+    // the clip's own way back.
+    const Position& lying = sim->things().registry().get<Position>(enemy);
+    CHECK(std::fabs(std::hypot(atBlow.x - lying.x, atBlow.y - lying.y) - f->standOff) < 0.25f);
+    CHECK(std::hypot(end.x - atBlow.x, end.y - atBlow.y) < 0.35f);
 }
 
 TEST_CASE("Finishers: too far from the body for its clip, a weapon's blow at the downed is its plain low blow") {
@@ -588,7 +594,7 @@ TEST_CASE("Finishers: too far from the body for its clip, a weapon's blow at the
     CHECK(sim->melee().winding(hero));
 }
 
-TEST_CASE("Finishers: right on top of the body the finisher still plays, stepping back only its slack") {
+TEST_CASE("Finishers: right on top of the body the finisher still plays, stepping out to its place") {
     // PC pictures 2026-11-22: the gladius's finisher never played because the body lay too close.
     auto sim = feelTestSim(411);
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
@@ -603,7 +609,9 @@ TEST_CASE("Finishers: right on top of the body the finisher still plays, steppin
         sim->step();
     }
     const Position& now = sim->things().registry().get<Position>(hero);
-    CHECK(std::hypot(now.x - start.x, now.y - start.y) < f->clipSlack + 0.1f);
+    const Position& lying = sim->things().registry().get<Position>(enemy);
+    CHECK(std::hypot(now.x - start.x, now.y - start.y) < sim->melee().rules().downStepMax + 0.1f);
+    CHECK(std::fabs(std::hypot(now.x - lying.x, now.y - lying.y) - f->standOff) < 0.25f);
 }
 
 TEST_CASE("Finishers: a gladius a little close to the body steps back with its clip, to stand off its place at the blow") {
@@ -630,7 +638,6 @@ TEST_CASE("Finishers: a gladius a little close to the body steps back with its c
     const float d = std::hypot(a.x - b.x, a.y - b.y);
     CAPTURE(d);
     CHECK(std::fabs(d - f->standOff) < 0.1f);
-    CHECK(std::fabs(a.y - b.y) < 0.12f);  // straight back along the line to the body
 }
 
 TEST_CASE("Finishers: every finisher of sneed's weapons plays a measured whole-body clip") {
@@ -874,6 +881,13 @@ TEST_CASE("Corpses and the downed: a corpse before the player gets the very fini
     FEEL_REQUIRE(sim->things().registry().get<Health>(enemy).dead);
     sim->submit(FocusCommand{hero, kNoEntity, FocusMode::Clear});
     sim->step();
+    // Back where it began (the finisher left it beside the body), the corpse before it.
+    {
+        Position& at = sim->things().registry().get<Position>(hero);
+        const Position& lying = sim->things().registry().get<Position>(enemy);
+        at.x = lying.x - 0.9f;
+        at.y = lying.y;
+    }
     feelTestFace(*sim, hero, 1.0f, 0.0f);
     FEEL_REQUIRE(sim->melee().corpseAhead(hero) == enemy);
     FEEL_REQUIRE(sim->melee().attack(hero, kNoEntity, true, &why));
@@ -935,7 +949,7 @@ TEST_CASE("Finishers: the sword hacks a downed enemy it won't kill, and impales,
     const MeleeFinisher* impale = sim->melee().finisherOf(hero);
     FEEL_REQUIRE(impale != nullptr);
     CHECK(impale->impale);
-    CHECK(impale->drawWeapon);
+    CHECK_FALSE(impale->drawWeapon);  // the clip's own blow, the weapon in the hand (sneed 2026-11-30)
     const int impaleWindup = reg.get<Melee>(hero).stepsLeft;
     CHECK(impaleWindup > hackWindup);              // a bit slower...
     CHECK(impaleWindup <= hackWindup * 13 / 10);   // ...not much
@@ -957,4 +971,98 @@ TEST_CASE("Finishers: the sword hacks a downed enemy it won't kill, and impales,
     const float chestY = foe.y + lying.facingY * impale->chestAhead;
     CHECK(impale->chestAhead > 0.1f);
     CHECK(std::hypot(at.x - chestX, at.y - chestY) < impale->standOff + 0.3f);
+}
+
+// sneed 2026-11-30: "move my pawn into position to hit downed pawns and corpses, so the feet move quickly as the strike is
+// made ... it needs to be a set thing that works". Wherever it comes at the body from (here its feet), the attacker steps
+// to its place beside the body, square to it, legs walking, and the blow is struck from there facing the body.
+TEST_CASE("Downed blows: the attacker steps quickly to its place beside the body and strikes from there, the same every time") {
+    auto sim = feelTestSim(433);
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
+    const Entity enemy = feelTestDowned(*sim, hero, 1.0f);
+    entt::registry& reg = sim->things().registry();
+    FEEL_REQUIRE(sim->health().incapacitated(enemy));
+    // It lies along +x, its head that way; the hero stands off its feet, a little to its left (+y).
+    feelTestFace(*sim, enemy, 1.0f, 0.0f);
+    const Position foe = reg.get<Position>(enemy);
+    Position& at = reg.get<Position>(hero);
+    at.x = foe.x - 1.1f;
+    at.y = foe.y + 0.15f;
+    feelTestFace(*sim, hero, 1.0f, 0.0f);
+    sim->step();
+    FEEL_REQUIRE(!sim->melee().impaleKills(hero, enemy));
+    std::string why;
+    FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+    const MeleeFinisher* hack = sim->melee().finisherOf(hero);
+    FEEL_REQUIRE(hack != nullptr);
+    FEEL_REQUIRE(sim->melee().finisherPlaysClip(reg.get<Melee>(hero).finisher));
+    // Turned square to the body at once (toward -y), and its legs walk it there (drawn on the upper body meanwhile).
+    const Posture& facing = reg.get<Posture>(hero);
+    CHECK(facing.facingY < -0.9f);
+    const BodyMotion* motion = reg.try_get<BodyMotion>(hero);
+    FEEL_REQUIRE(motion != nullptr);
+    CHECK(motion->upper);
+    CHECK(motion->upperWhileShift);
+    bool hit = false;
+    bool wholeAtBlow = false;
+    float blowX = 0.0f;
+    float blowY = 0.0f;
+    for (int s = 0; s < 200 && !hit; ++s) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            if (e.type == EventType::MeleeHit && e.thing == hero && e.target == enemy) {
+                hit = true;
+                blowX = reg.get<Position>(hero).x;
+                blowY = reg.get<Position>(hero).y;
+                const BodyMotion* now = reg.try_get<BodyMotion>(hero);
+                wholeAtBlow = now != nullptr && !now->upper;
+            }
+        }
+    }
+    CHECK(hit);
+    CHECK(wholeAtBlow);  // the blow itself is the clip's whole body
+    // Beside the body at the blow: standOff to its side, level with its middle.
+    MESSAGE("blow from " << blowX - foe.x << ", " << blowY - foe.y);
+    CHECK(std::fabs(blowX - foe.x) < 0.25f);
+    CHECK(std::fabs((blowY - foe.y) - hack->standOff) < 0.25f);
+
+    // From its other side and from its head: the same place mirrored, the same distance.
+    for (const float side : {-1.0f, 1.0f}) {
+        for (int s = 0; s < 300 && !sim->melee().ready(hero); ++s) {
+            sim->step();
+        }
+        at.x = foe.x + (side > 0.0f ? 1.0f : 0.2f);
+        at.y = foe.y + side * (side > 0.0f ? 0.05f : 0.9f);
+        sim->step();
+        if (sim->melee().impaleKills(hero, enemy) || reg.get<Health>(enemy).dead) {
+            break;
+        }
+        FEEL_REQUIRE(sim->melee().attack(hero, enemy, true, &why));
+        bool again = false;
+        for (int s = 0; s < 200 && !again; ++s) {
+            sim->step();
+            for (const Event& e : sim->events()) {
+                again = again || (e.type == EventType::MeleeHit && e.thing == hero && e.target == enemy);
+            }
+        }
+        CHECK(again);
+        const Position& now = reg.get<Position>(hero);
+        MESSAGE("side " << side << ": blow from " << now.x - foe.x << ", " << now.y - foe.y);
+        CHECK(std::fabs(now.x - foe.x) < 0.25f);
+        CHECK(std::fabs(std::fabs(now.y - foe.y) - hack->standOff) < 0.25f);
+        CHECK((now.y - foe.y) * side > 0.0f);
+    }
+}
+
+TEST_CASE("Downed blows: too far off, the blow plays where it stands (no long glide)") {
+    auto sim = feelTestSim(434);
+    const MeleeRules& rules = sim->melee().rules();
+    CHECK(rules.downBeside);
+    CHECK(rules.downStepMax >= 1.0f);
+    CHECK(rules.downStepMax <= 2.5f);
+    // A step of a metre and a half is made within the wind-up's first share, never slower than downStepMetresPerStep.
+    const int steps = sim->melee().downStepSteps(1.5f, 0.0f, 30);
+    CHECK(steps <= static_cast<int>(std::lround(30 * rules.downStepShare)));
+    CHECK(steps >= rules.downStepMinSteps);
+    CHECK(sim->melee().downStepSteps(0.05f, 0.0f, 30) == rules.downStepMinSteps);
 }

@@ -2581,7 +2581,11 @@ void saveMotionPart(Ar& ar, SaveMotion& sm) {
         ar.value("upper", m.upper);
         ar.value("freeFeet", m.freeFeet);
     }
-    ar.require(std::isfinite(m.time) && std::isfinite(m.rate) && m.rate > 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
+    if (ar.sectionVersion() >= 3) {  // a blow at a body on the ground steps to its place beside it (2026-11-30)
+        ar.value("pushRight", m.pushRight);
+        ar.value("upperWhileShift", m.upperWhileShift);
+    }
+    ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate > 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
                    std::isfinite(m.scale) && std::isfinite(m.doneF) && std::isfinite(m.doneR) && std::isfinite(m.doneYaw) &&
                    std::isfinite(m.pushMetres) && m.pushSteps >= 0 && m.pushFrom >= 0 && m.pushTo >= m.pushFrom && std::isfinite(m.lost),
                "the save file has a bad body motion");
@@ -4009,7 +4013,7 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "kick", e, &SaveEntity::kick, [&](RecoilKick& k) { saveKickPart(ar, k); });
         saveParts(ar, "roll", e, &SaveEntity::roll, [&](DodgeRoll& r) { saveRollPart(ar, r); });
     });
-    ar.section("motion", 2, [&] {
+    ar.section("motion", 3, [&] {
         saveParts(ar, "motion", e, &SaveEntity::motion, [&](SaveMotion& m) { saveMotionPart(ar, m); });
     });
     ar.section("weather", 1, [&] {

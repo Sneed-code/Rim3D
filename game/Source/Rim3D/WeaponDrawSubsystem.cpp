@@ -3,6 +3,7 @@
 #include "KeyBindings.h"
 
 #include "Animation/AnimSequence.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -13,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
 #include "FightSubsystem.h"
@@ -59,6 +61,14 @@ namespace
 		TEXT("Weapons.Places"), 1, TEXT("1 holds weapons at their style's place (a gun's sight before the eye, its stock in the shoulder, a blade's guard) with both hands on the grips (docs/design/weapon-hold.md), 0 lets the weapon follow the clip's hand."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponGunArt(
 		TEXT("Weapons.GunModels"), 1, TEXT("1 draws guns with a real model (assets/guns.json) in third person too, 0 the defs' plain shapes."), ECVF_Default);
+
+	TAutoConsoleVariable<float> GWeaponBladeGlow(
+		TEXT("Weapons.BladeGlow"), 1.0f, TEXT("How bright a glowing blade's plasma sheath is (defs visual.glow, the monosword), 0 none."), ECVF_Default);
+	TAutoConsoleVariable<float> GWeaponBladeLight(
+		TEXT("Weapons.BladeLight"), 1.0f, TEXT("How bright a glowing blade's own light is (defs visual.glow candela times this), 0 none."), ECVF_Default);
+	const TCHAR* const WeaponPlasmaSheathPath = TEXT("/Game/Rim3D/Generated/Fights/M_PlasmaSheath3.M_PlasmaSheath3");
+	// A glowing blade lights over this long as it is drawn, and goes out as fast as it is put away (seconds).
+	constexpr float WeaponGlowIgnite = 0.35f;
 
 	// How fast a weapon comes out of its holster or goes back (per real second: about 0.4 s), and how far a body on the
 	// back bends its carrier forward (degrees).
@@ -548,6 +558,14 @@ UStaticMeshComponent* UWeaponDrawSubsystem::MakeComponent(ASimPawnActor& Actor, 
 
 void UWeaponDrawSubsystem::DestroyDisplayed(FDisplayed& Shown)
 {
+	if (Shown.GlowLight.IsValid())
+	{
+		Shown.GlowLight->DestroyComponent();
+	}
+	if (Shown.GlowShell.IsValid())
+	{
+		Shown.GlowShell->DestroyComponent();
+	}
 	for (const TWeakObjectPtr<UStaticMeshComponent>& Part : Shown.Parts)
 	{
 		if (Part.IsValid())
@@ -639,6 +657,8 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	FrameDelta = DeltaTime;
+	GlowingBladesShown = GlowingBlades;
+	GlowingBlades = 0;
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())
 	{
@@ -684,6 +704,14 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 				if (Slot.Component.IsValid())
 				{
 					Slot.Component->SetVisibility(false);
+				}
+				if (Slot.GlowLight.IsValid())
+				{
+					Slot.GlowLight->SetVisibility(false);
+				}
+				if (Slot.GlowShell.IsValid())
+				{
+					Slot.GlowShell->SetVisibility(false);
 				}
 			}
 			if (Found->Shield.IsValid())
@@ -1043,6 +1071,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		}
 		Component->SetWorldTransform(World);
 		Component->SetVisibility(bShow);
+		// A glowing blade (the monosword's plasma) is lit while it is in the hands, out in the holster.
+		UpdateBladeGlow(Shown, bShow && Slot == InHands ? InHand : 0.0f, Size);
 		for (const TWeakObjectPtr<UStaticMeshComponent>& Part : Shown.Parts)
 		{
 			if (Part.IsValid())
@@ -1901,6 +1931,7 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 	if (!bImpale)
 	{
 		Pawn.ImpaleTarget = colony::kNoEntity;
+		Pawn.ImpaleChestOf = colony::kNoEntity;
 	}
 	else if (View.meleeFinisher != 0 && View.meleeFinisherTarget != colony::kNoEntity)
 	{
@@ -1918,7 +1949,20 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		const USkeletalMeshComponent* VictimMesh = Victim ? HoldDraw::VisibleMesh(*Victim) : nullptr;
 		if (Clip && Clip->hitSeconds > 0.05f && VictimMesh && VictimMesh->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE)
 		{
-			Chest = VictimMesh->GetSocketLocation(TEXT("spine_03"));
+			// Eased after the bone, never aimed at it raw: caught at the start of each blow, then followed at a steady pace,
+			// so the blade's line moves only as the body really moves (sneed 2026-11-30: "arm jitters ... it needs to be a
+			// set thing that works").
+			const FVector Bone = VictimMesh->GetSocketLocation(TEXT("spine_03"));
+			if (Pawn.ImpaleChestOf != Pawn.ImpaleTarget || Pawn.ImpaleBlend <= 0.001f || FVector::Dist(Pawn.ImpaleChest, Bone) > 60.0)
+			{
+				Pawn.ImpaleChest = Bone;
+				Pawn.ImpaleChestOf = Pawn.ImpaleTarget;
+			}
+			else
+			{
+				Pawn.ImpaleChest = FMath::VInterpTo(Pawn.ImpaleChest, Bone, FrameDelta, 5.0f);
+			}
+			Chest = Pawn.ImpaleChest;
 			const float Hit = Clip->hitSeconds;
 			const float T = View.motionTime;
 			const float Rate = FMath::Max(0.05f, View.motionRate);
@@ -1952,6 +1996,127 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		ImpaleMiss = static_cast<float>(FMath::PointDistToSegment(Chest, Grip, TipNow));
 	}
 	return Turned;
+}
+
+// A blade wrapped in plasma (sneed 2026-11-30: "when the monomolecular sword is wielded it has an orange plasma glow
+// around it, photorealistic but no lag; it also acts as a gentle red glow light source on its own"). Defs `visual.glow`:
+// `blade` [from, to] cm along the model, `color` and `core` (the sheath's edge and its hot middle), `intensity`,
+// `thickness` cm, `candela`, `lightColor`, `radius` m, `ownGlow` (the model's own emissive strength while it burns: the
+// monosword's thin blue edge lines are put out, 0). The sheath is the blade's own mesh drawn again with M_PlasmaSheath
+// as its overlay (one unlit additive pass); the light is a point light stretched along the blade, no shadows.
+void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, float Size)
+{
+	UStaticMeshComponent* Body = Shown.Component.Get();
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (!Body || !Bridge || !Bridge->GetDefs() || !Shown.Def.valid())
+	{
+		return;
+	}
+	const colony::Def& Def = Bridge->GetDefs()->get(Shown.Def);
+	if (!Def.has("visual.glow"))
+	{
+		return;
+	}
+	const float From = static_cast<float>(Def.numberAt("visual.glow.blade", 0, 10.0));
+	const float To = static_cast<float>(Def.numberAt("visual.glow.blade", 1, 80.0));
+	if (!Shown.bGlowMade)
+	{
+		Shown.bGlowMade = true;
+		if (UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, WeaponPlasmaSheathPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			UMaterialInstanceDynamic* Sheath = UMaterialInstanceDynamic::Create(Parent, Body);
+			const FLinearColor Color = VisualMesh::ReadColor(Def, "visual.glow.color", FLinearColor(1.0f, 0.32f, 0.06f));
+			const FLinearColor Core = VisualMesh::ReadColor(Def, "visual.glow.core", FLinearColor(1.0f, 0.75f, 0.35f));
+			Sheath->SetVectorParameterValue(TEXT("Color"), Color);
+			Sheath->SetVectorParameterValue(TEXT("Core"), Core);
+			Sheath->SetScalarParameterValue(TEXT("Thickness"), static_cast<float>(Def.number("visual.glow.thickness", 0.8)));
+			Sheath->SetScalarParameterValue(TEXT("BladeFrom"), From);
+			Sheath->SetScalarParameterValue(TEXT("BladeTo"), To);
+			Sheath->SetScalarParameterValue(TEXT("Glow"), 0.0f);
+			// Its own component on the same mesh (an overlay material on the blade drew nothing in PC smoke 2026-11-30),
+			// riding on the blade, every slot the sheath.
+			UStaticMeshComponent* Shell = NewObject<UStaticMeshComponent>(Body->GetOwner());
+			Shell->SetStaticMesh(Body->GetStaticMesh());
+			Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Shell->SetGenerateOverlapEvents(false);
+			Shell->SetCanEverAffectNavigation(false);
+			Shell->SetCastShadow(false);
+			Shell->bReceivesDecals = false;
+			Shell->bAffectDistanceFieldLighting = false;
+			Shell->SetTranslucentSortPriority(10);
+			for (int32 Slot = 0; Slot < FMath::Max(1, Shell->GetNumMaterials()); ++Slot)
+			{
+				Shell->SetMaterial(Slot, Sheath);
+			}
+			Shell->SetupAttachment(Body);
+			Shell->SetVisibility(false);
+			Shell->RegisterComponent();
+			Shown.GlowShell = Shell;
+			Shown.GlowSheath = Sheath;
+			const FBox MeshBox = Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
+			UE_LOG(LogWeaponDraw, Display, TEXT("BLADE GLOW %s: sheath %s on %s (shell %s), blade %.1f..%.1f cm, mesh X %.1f..%.1f cm, scale %.2f"),
+				UTF8_TO_TCHAR(Def.defName().c_str()), *Parent->GetName(), *Body->GetStaticMesh()->GetName(),
+				Shell->GetMaterial(0) ? *Shell->GetMaterial(0)->GetName() : TEXT("none"), From, To, MeshBox.Min.X, MeshBox.Max.X, Size);
+		}
+		else
+		{
+			UE_LOG(LogWeaponDraw, Warning, TEXT("No %s (art step fight-materials): the blade has its light but no plasma sheath"), WeaponPlasmaSheathPath);
+		}
+		// The model's own glow (the monosword's thin blue edges) gives way to the plasma's.
+		if (Def.has("visual.glow.ownGlow") && Body->GetNumMaterials() > 0)
+		{
+			if (UMaterialInstanceDynamic* Own = Body->CreateDynamicMaterialInstance(0))
+			{
+				Own->SetScalarParameterValue(TEXT("EmissiveStrength"), static_cast<float>(Def.number("visual.glow.ownGlow", 0.0)));
+			}
+		}
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(Body->GetOwner());
+		Light->SetupAttachment(Body);
+		// Along the blade: a point light's long shape lies along its own Z, so it is turned to lie along the model's X.
+		Light->SetRelativeLocation(FVector((From + To) * 0.5f, 0.0, 0.0));
+		Light->SetRelativeRotation(FRotator(90.0, 0.0, 0.0));
+		Light->SetSourceLength((To - From) * Size);
+		Light->SetSourceRadius(1.5f * Size);
+		Light->SetSoftSourceRadius(4.0f * Size);
+		Light->SetAttenuationRadius(static_cast<float>(Def.number("visual.glow.radius", 3.5)) * 100.0f);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetIntensity(0.0f);
+		Light->SetLightColor(VisualMesh::ReadColor(Def, "visual.glow.lightColor", FLinearColor(1.0f, 0.3f, 0.1f)));
+		Light->SetCastShadows(false);  // no lag: it lights, it casts nothing
+		Light->bAffectTranslucentLighting = false;
+		Light->SetVisibility(false);
+		Light->RegisterComponent();
+		Shown.GlowLight = Light;
+	}
+	// Lit as it comes out, out as it goes back.
+	Shown.Glow = FMath::FInterpConstantTo(Shown.Glow, FMath::Clamp(Wanted, 0.0f, 1.0f), FrameDelta, 1.0f / WeaponGlowIgnite);
+	const float Sheath = GWeaponBladeGlow.GetValueOnGameThread();
+	const float LightShare = GWeaponBladeLight.GetValueOnGameThread();
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	// A plasma's restless burn: a few per cent, quick and uneven, the same as the sheath's shimmer.
+	const float Flicker = 1.0f + 0.05f * FMath::Sin(Now * 17.3f) + 0.03f * FMath::Sin(Now * 41.7f + 1.3f);
+	if (UMaterialInstanceDynamic* Mid = Shown.GlowSheath.Get())
+	{
+		Mid->SetScalarParameterValue(TEXT("Glow"), Shown.Glow * FMath::Max(0.0f, Sheath > 0.0f ? 1.0f : 0.0f));
+		Mid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Def.number("visual.glow.intensity", 4.0)) * FMath::Max(0.0f, Sheath));
+	}
+	if (UStaticMeshComponent* Shell = Shown.GlowShell.Get())
+	{
+		Shell->SetVisibility(Shown.Glow > 0.01f && Sheath > 0.0f && Body->IsVisible());
+	}
+	if (UPointLightComponent* Light = Shown.GlowLight.Get())
+	{
+		const bool bLit = Shown.Glow > 0.01f && LightShare > 0.0f && Body->IsVisible();
+		Light->SetVisibility(bLit);
+		if (bLit)
+		{
+			Light->SetIntensity(static_cast<float>(Def.number("visual.glow.candela", 30.0)) * LightShare * Shown.Glow * Flicker);
+		}
+	}
+	if (Shown.Glow > 0.01f)
+	{
+		++GlowingBlades;
+	}
 }
 
 FString UWeaponDrawSubsystem::DescribePawn(colony::Entity Pawn) const
