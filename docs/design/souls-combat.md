@@ -341,6 +341,29 @@ chain), `thrust*` rules, the press `MeleeCommand.thrust`, key `ERim3DAction::Thr
   then it staggers (`CombatSystem::stagger`).
 - The fighter AI doesn't thrust yet.
 
+## Stepping in at the downed (sneed 2026-11-30)
+
+sneed: "move my pawn into position to hit downed pawns and corpses, so the feet will move quickly as the strike is made to
+ensure the graphic is good. The down animation is still so bad: the arm jitters, it's offset; it needs to be a set thing
+that works." Rules `MeleeRules` `down*`, `lowStandOff`; code `MeleeSystem::downPlace`, `BodyMotionSystem::shiftClip`
+(forward and right, `upperWhileShift`); tests "Downed blows" in `Tests/MeleeFeelTests.cpp`.
+
+- **One place, every time.** Any blow at a body on the ground (a finisher, the impale, a hack, a plain low blow, the same
+  at a corpse) is struck from one place: beside the body, square to the line it lies along (head toward its facing), on
+  the side the attacker is on, the finisher's `standOff` (a plain low blow `lowStandOff`, 0.6 m) from its strike point (the
+  chest for the impale, the hips otherwise), facing it. From the feet, the head or a corner, it ends up in the same spot.
+- **The feet step there.** The attacker turns to face the body at once and steps to that place over the start of the
+  wind-up (`downStepMetresPerStep` 0.12, about 3.6 m/s; at least `downStepMinSteps`, done by `downStepShare` 0.7 of the
+  wind-up). Meanwhile the clip is drawn on the upper body over walking legs, so the feet really step; once there the clip
+  is the whole body's again and the blow comes down from the same stance every time. The step is swept like any body
+  motion (walls stop it; the downed and the dead don't stand in the way). Further than `downStepMax` (1.8 m) off, the blow
+  plays where the attacker stands, as before.
+- **No more drawn arm.** The impale no longer drives the blade along a hand-made path with the hands pinned to it (that
+  path followed the twitching ragdoll and re-solved the arm's reach every frame in 5-degree steps: the jitter and the
+  offset). It plays its clip (`Motion_Knife_Stab_Low`) with the sword simply in the hand, like the hack; the blade turns
+  about its grip so its line runs through the chest (`UWeaponDrawSubsystem::ImpaleAim`), aimed at a chest point caught at
+  the start of the blow and eased after the body (5/s), never the raw bone.
+
 ## Still to do
 
 - The spear's flicking and jarring (the old swing path; it gets a moveset next).

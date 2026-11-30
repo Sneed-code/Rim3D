@@ -15,6 +15,17 @@ work in ticks times 1.44 like the older recipes); what the wiki page did not giv
   and triple rocket launchers (not craftable), EMP, incendiary and smoke launchers; frag, EMP and molotov grenades.
 - **Melee**: knife, club, gladius, spear, mace, longsword, breach axe as before, and the ultratech monosword, plasma
   sword and zeushammer (trade only, no stuff).
+- **The monosword's plasma** (sneed 2026-11-30: "when the monomolecular sword is wielded it has an orange plasma glow
+  around it, photorealistic but no lag; it also acts as a gentle red glow light source on its own"). Defs `visual.glow`
+  (any weapon can have one): in the hands the blade lights over 0.35 s and goes out in the holster. The glow is the
+  blade's own mesh drawn a second time as an overlay with `M_PlasmaSheath` (art step `fight-materials`): pushed out 0.8 cm
+  along its normals, unlit and additive, hot yellow-orange where it faces you fading to orange-red at its edges, with a
+  quick shimmer running along the blade; only the blade glows (12.5 to 82.4 cm along the model), not the grip or guard.
+  The model's own thin blue edge lines are put out (`ownGlow` 0). A point light stretched along the blade (30 cd,
+  orange-red, 3.5 m, no shadows) lights the hands, the body and the ground around it, flickering a few per cent.
+  Cost: one cheap unlit pass on a small mesh and one shadowless light, so no lag. No Blender work was needed: the
+  model is fine; the glow is made in Unreal. Console: `Weapons.BladeGlow` and `Weapons.BladeLight` scale the sheath and
+  the light (0 turns them off).
 - **Armor**: flak vest, pants, jacket, helmet; simple helmet; plate armor (any metal or wood); marine, recon and
   cataphract armor with their helmets; shield belt, smokepop pack and firefoam pop pack (belt layer, waist).
 - **Materials**: plasteel and uranium (both metals, so swords and armor can be made of them), gold, chemfuel and the

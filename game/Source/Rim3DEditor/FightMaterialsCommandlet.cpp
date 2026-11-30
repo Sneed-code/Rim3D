@@ -9,6 +9,8 @@
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant2Vector.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDistance.h"
 #include "Materials/MaterialExpressionMax.h"
 #include "Materials/MaterialExpressionMultiply.h"
@@ -19,7 +21,11 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
@@ -31,6 +37,7 @@ namespace
 	const TCHAR* const FightMaterialsFolder = TEXT("/Game/Rim3D/Generated/Fights");
 	const TCHAR* const WoundDecalName = TEXT("M_WoundDecal");
 	const TCHAR* const BloodSplatName = TEXT("M_BloodSplat");
+	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath");
 
 	void FightConnect(UMaterialExpression* From, const TCHAR* FromPin, UMaterialExpression* To, const TCHAR* ToPin)
 	{
@@ -258,6 +265,102 @@ UFightMaterialsCommandlet::UFightMaterialsCommandlet()
 	IsEditor = true;
 	IsServer = false;
 	LogToConsole = true;
+
+	/**
+	 * M_PlasmaSheath (sneed 2026-11-30: "when the monomolecular sword is wielded it has an orange plasma glow around it"):
+	 * drawn as the blade's overlay material (UWeaponDrawSubsystem, defs `visual.glow`), so it is the blade's own mesh again,
+	 * pushed out along its normals by `Thickness` cm and glowing additively: hot `Core` where the sheath faces the eye,
+	 * `Color` toward its edges, fading out at the silhouette, with a quick shimmer running along the blade. Only the
+	 * blade's length glows (`BladeFrom` to `BladeTo`, cm along the model's X); `Glow` (0 to 1) lights it as it is drawn.
+	 * Unlit and additive: one cheap pass, no lighting cost; the bloom makes the halo.
+	 */
+	void FightMakePlasmaSheath(IAssetTools& Tools, int32& Failures)
+	{
+		const FString Package = FString(FightMaterialsFolder) / PlasmaSheathName;
+		if (FPackageName::DoesPackageExist(Package))
+		{
+			UE_LOG(LogFightMaterials, Display, TEXT("%s is there already; delete it to make it again"), *Package);
+			return;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(PlasmaSheathName, FightMaterialsFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			UE_LOG(LogFightMaterials, Error, TEXT("Could not create %s"), *Package);
+			++Failures;
+			return;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Additive;
+		Material->SetShadingModel(MSM_Unlit);
+		Material->bUsedWithStaticLighting = false;
+
+		const auto Scalar = [Material](const TCHAR* Name, float Default, int32 Y)
+		{
+			auto* Node = FightNode<UMaterialExpressionScalarParameter>(Material, -1200, Y);
+			Node->ParameterName = Name;
+			Node->DefaultValue = Default;
+			return Node;
+		};
+		const auto Vector = [Material](const TCHAR* Name, const FLinearColor& Default, int32 Y)
+		{
+			auto* Node = FightNode<UMaterialExpressionVectorParameter>(Material, -1200, Y);
+			Node->ParameterName = Name;
+			Node->DefaultValue = Default;
+			return Node;
+		};
+		auto* Color = Vector(TEXT("Color"), FLinearColor(1.0f, 0.32f, 0.06f), -400);
+		auto* Core = Vector(TEXT("Core"), FLinearColor(1.0f, 0.75f, 0.35f), -250);
+		auto* Intensity = Scalar(TEXT("Intensity"), 18.0f, -100);
+		auto* Thickness = Scalar(TEXT("Thickness"), 0.8f, 0);
+		auto* From = Scalar(TEXT("BladeFrom"), 12.5f, 100);
+		auto* To = Scalar(TEXT("BladeTo"), 82.4f, 200);
+		auto* Glow = Scalar(TEXT("Glow"), 1.0f, 300);
+
+		// Where on the model a point is (cm, the model's own frame), without the push itself.
+		auto* World = FightNode<UMaterialExpressionWorldPosition>(Material, -1500, 500);
+		World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+		auto* Local = FightNode<UMaterialExpressionTransformPosition>(Material, -1300, 500);
+		Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
+		Local->TransformType = TRANSFORMPOSSOURCE_Local;
+		Local->Input.Connect(0, World);
+		auto* Normal = FightNode<UMaterialExpressionVertexNormalWS>(Material, -1300, 650);
+		auto* Eye = FightNode<UMaterialExpressionCameraVectorWS>(Material, -1300, 750);
+		auto* Time = FightNode<UMaterialExpressionTime>(Material, -1300, 850);
+
+		const auto Custom = [Material](int32 Y, const TCHAR* Code, std::initializer_list<TPair<const TCHAR*, UMaterialExpression*>> Inputs)
+		{
+			auto* Node = FightNode<UMaterialExpressionCustom>(Material, -700, Y);
+			Node->OutputType = CMOT_Float3;
+			Node->Code = Code;
+			Node->Inputs.Reset();
+			for (const TPair<const TCHAR*, UMaterialExpression*>& In : Inputs)
+			{
+				FCustomInput& Added = Node->Inputs.AddDefaulted_GetRef();
+				Added.InputName = In.Key;
+				Added.Input.Connect(0, In.Value);
+			}
+			return Node;
+		};
+		auto* Emissive = Custom(0,
+			TEXT("float3 n = normalize(N); float3 v = normalize(V);\n")
+			TEXT("float facing = saturate(abs(dot(n, v)));\n")
+			TEXT("float mask = saturate((L.x - From) / 3.0) * saturate((To - L.x) / 2.5);\n")
+			TEXT("float flick = 0.86 + 0.08 * sin(T * 29.0 + L.x * 0.55) + 0.06 * sin(T * 11.3 - L.x * 0.23);\n")
+			TEXT("float3 col = lerp(Color, Core, facing * facing * facing);\n")
+			TEXT("return col * (Intensity * pow(facing, 1.3) * mask * flick * Glow);"),
+			{{TEXT("N"), Normal}, {TEXT("V"), Eye}, {TEXT("L"), Local}, {TEXT("T"), Time}, {TEXT("Color"), Color}, {TEXT("Core"), Core},
+				{TEXT("Intensity"), Intensity}, {TEXT("From"), From}, {TEXT("To"), To}, {TEXT("Glow"), Glow}});
+		UMaterialEditingLibrary::ConnectMaterialProperty(Emissive, TEXT(""), MP_EmissiveColor);
+		auto* Push = Custom(400,
+			TEXT("float mask = saturate((L.x - From) / 3.0) * saturate((To - L.x) / 2.5);\n")
+			TEXT("return normalize(N) * (Thickness * mask * Glow);"),
+			{{TEXT("N"), Normal}, {TEXT("L"), Local}, {TEXT("Thickness"), Thickness}, {TEXT("From"), From}, {TEXT("To"), To}, {TEXT("Glow"), Glow}});
+		UMaterialEditingLibrary::ConnectMaterialProperty(Push, TEXT(""), MP_WorldPositionOffset);
+		if (!FightSave(Material))
+		{
+			++Failures;
+		}
+	}
 }
 
 int32 UFightMaterialsCommandlet::Main(const FString& Params)
@@ -266,5 +369,6 @@ int32 UFightMaterialsCommandlet::Main(const FString& Params)
 	int32 Failures = 0;
 	FightMakeWoundDecal(Tools, Failures);
 	FightMakeBloodSplat(Tools, Failures);
+	FightMakePlasmaSheath(Tools, Failures);
 	return Failures == 0 ? 0 : 1;
 }

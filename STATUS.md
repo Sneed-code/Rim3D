@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Downed strikes and the monosword's plasma (sneed, 2026-11-30; sim, data, Unreal and a material step;
+`docs/design/souls-combat.md` "Stepping in at the downed", `vanilla-gear.md` "The monosword's plasma"): **every blow at a
+downed body or a corpse is struck from one place**: beside the body, square to it, level with its chest (impale) or
+middle, the finisher's distance away. The attacker turns to it at once and **its feet step quickly there** over the start
+of the wind-up (the clip on the upper body over walking legs), then the whole-body clip strikes from the same stance every
+time. The **impale no longer draws the arm by hand** (the jitter and the offset): its clip plays with the sword in the hand
+and the blade turns through the chest, aimed at a steadied chest point. **The monosword burns orange in the hands**: a thin
+plasma sheath over the blade (overlay material `M_PlasmaSheath`, made by the `fight-materials` step), its blue edge lines
+put out, and a gentle orange-red light along the blade (no shadows, so no lag). No Blender work needed.
+
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
 `scanned-skin.md` "Lips, chin and eyes"): **no cicadas or weather** on the landing map and character pages (the title
 flag read the next start's options, not the running sim). **Expression viewer** in Looks: a drop-down of all 21 faces,

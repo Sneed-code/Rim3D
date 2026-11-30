@@ -76,6 +76,7 @@ namespace
 		FString PinAtStrike;
 		FString PinAtStart;
 		uint64 ImpalesAtStart = 0;  // the sim's impale count when the phase began (sneed 2026-11-28)
+		int32 ImpaleFramesAtStart = 0;  // impale-aim frames when the phase began (the impale's blade turned through the chest)
 		float WoundAt = -1.0f;      // the last cut to the torso (the impale phase wears it down till the blow would kill)
 
 		// The Tab run.
@@ -338,6 +339,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			State->FixesAtStart = Weapons()->GetFloatFixes();
 			State->HitsAtStart = Weapons()->GetHitsSeen();
 			State->ImpalesAtStart = Sim->melee().impales();
+			State->ImpaleFramesAtStart = Weapons()->GetImpaleFrames();
 			Weapons()->TakeWorstGripGap();
 		}, 0.6f, 8.0f, [=, this]()
 		{
@@ -451,7 +453,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			float TipFrom = 0.5f;
 			float TipTo = 0.75f;
 			if (const colony::Sim* TipSim = Bridge()->GetSim(); TipSim && MeView && MeView->meleeFinisher != 0 &&
-				TipSim->melee().finisherPlaysClip(MeView->meleeFinisher) && TipSim->melee().finisherDrawsWeapon(MeView->meleeFinisher))
+				TipSim->melee().finisherPlaysClip(MeView->meleeFinisher))
 			{
 				const colony::MeleeFinisher& TipRule = TipSim->melee().rules().finishers[static_cast<size_t>(MeView->meleeFinisher - 1)];
 				if (const colony::MotionClip* TipClip = TipSim->combat().motion().clip(TipRule.clip); TipClip && TipClip->seconds > 0.0f)
@@ -463,7 +465,16 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			}
 			if (T > TipFrom && T < TipTo)
 			{
-				State->BestTipGap = FMath::Min(State->BestTipGap, static_cast<float>(FVector::Dist(Weapons()->GetFinisherTip(), Weapons()->GetFinisherGoal())));
+				// The impale plays its clip with the sword in the hand (sneed 2026-11-30) and turns the blade through the
+				// chest (ImpaleAim): how far its blade passed from the chest's centre. A hand-drawn finisher: its tip.
+				if (Weapon.bImpale && Weapons()->GetImpaleFrames() > State->ImpaleFramesAtStart && Weapons()->GetImpaleMiss() >= 0.0f)
+				{
+					State->BestTipGap = FMath::Min(State->BestTipGap, Weapons()->GetImpaleMiss());
+				}
+				else if (!Weapon.bImpale || (MeView && MeView->meleeFinisher != 0 && Bridge()->GetSim()->melee().finisherDrawsWeapon(MeView->meleeFinisher)))
+				{
+					State->BestTipGap = FMath::Min(State->BestTipGap, static_cast<float>(FVector::Dist(Weapons()->GetFinisherTip(), Weapons()->GetFinisherGoal())));
+				}
 			}
 			if (T > 0.05f && State->PinAtStart.IsEmpty())
 			{
