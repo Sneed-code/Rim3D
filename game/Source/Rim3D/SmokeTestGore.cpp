@@ -6,6 +6,7 @@
 #include "SmokeTest.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
@@ -46,6 +47,7 @@ namespace
 		int32 MasksAtStart = 0;
 		int32 PaintsAtStart = 0;
 		int32 Burst = 0;
+		int32 CutShots = 0;
 		float MaxWobble = 0.0f;
 		bool bArmOff = false;
 		bool bWasAlive = false;
@@ -592,6 +594,58 @@ void USmokeTestSubsystem::BuildGorePhases()
 				Fail(FString::Printf(TEXT("headoff: the severed head's skin is drawn out %.0f cm long (58 at most: head and neck): skin still tied to the body"), PieceCm));
 			}
 		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	{
+		// The cut surfaces seen close, square on (sneed 2026-11-30: the neck's disc looked bad, the limb's cut was low-res):
+		// the severed head's cut end, then each stump left on the body (the neck, the arm), a picture of each.
+		FPhase Phase;
+		Phase.Name = TEXT("cutclose");
+		Phase.Setup = [=]() { State->CutShots = 0; };
+		Phase.WarmupSeconds = 0.0f;
+		Phase.MeasureSeconds = 4.0f;
+		Phase.OnFrame = [=, this]()
+		{
+			TArray<const USceneComponent*> Cuts;
+			for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
+			{
+				if (It->GetBit() == colony::kSeveredHead && It->GetCutEnd())
+				{
+					Cuts.Add(It->GetCutEnd());
+				}
+			}
+			if (const ASimPawnActor* Actor = ActorOf())
+			{
+				TInlineComponentArray<UProceduralMeshComponent*> Stumps;
+				Actor->GetComponents(Stumps);
+				for (const UProceduralMeshComponent* Stump : Stumps)
+				{
+					if (Stump && Stump->IsVisible())
+					{
+						Cuts.Add(Stump);
+					}
+				}
+			}
+			const int32 Which = FMath::Min(static_cast<int32>(PhaseTime / 1.0f), 3);
+			if (Cuts.IsEmpty() || Which >= Cuts.Num())
+			{
+				return;
+			}
+			// Out of the cut (the stump's Z) and a little to one side, 45 cm off.
+			const USceneComponent* Cut = Cuts[Which];
+			const FVector At = Cut->GetComponentLocation();
+			const FVector Out = Cut->GetUpVector();
+			const FVector Side = Cut->GetForwardVector();
+			const FVector Eye = At + (Out * 0.85 + Side * 0.35 + FVector(0.0, 0.0, 0.25)).GetSafeNormal() * 45.0;
+			ViewFrom(Eye, (At - Eye).Rotation());
+			if (PhaseTime >= Which + 0.6f && State->CutShots == Which)
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke") / TEXT("gore") / FString::Printf(TEXT("cutclose_%d.png"), Which), false, false);
+				++State->CutShots;
+			}
+		};
+		Phase.Verify = [=, this]() { PhaseNumbers.Add(TEXT("cutShots"), State->CutShots); };
 		Phases.Add(MoveTemp(Phase));
 	}
 

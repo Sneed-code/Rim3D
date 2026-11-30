@@ -44,6 +44,16 @@ and it picks its next cell ahead of it so it doesn't zigzag. **Bodies thrown by 
 get forced into the ground: a blast never pushes a lying part down, the ragdoll's invisible floor follows the body to where
 it lands, and fast parts are swept so they can't pass through it. (The rifle through the arm is fixed in the ranged-hold
 thread.)
+Jiggle, cuts, fatal blows and the bag (sneed, 2026-11-30; sim, data, Unreal, a Blender step and a material step;
+`docs/design/clothes-draw.md` "Jiggle", `body-health.md` "Cut surface", "Killed outright", `inventory.md` "The window"):
+**clothes jiggle with the body** (tight trousers and tops take the flesh's buttock, belly, thigh and upper-arm jiggle
+weights, so legs no longer poke through; loose hems hanging off the body stay as they were). **Cut surfaces drawn per
+pixel** (`M_GoreCut`): raw muscle in bundles with fascia, lumpy fat, the dermis, the skin's edge, porous bone and spongy
+marrow under a wet blood film, on a much denser cut face fitted into the hole (no low-res blocks); previewed without
+Unreal by `tools/gore_cut_preview.py`. **Killed outright** (not downed first): the part struck comes off; a torso blow
+takes the head and every limb (`zones.dismember.outrightKill`). **Inventory on I**: a 10 x 10 grid of item pictures
+(each thing's own model, photographed once), the outfit round the character's picture with the weapons under it; it
+frees the mouse (camera and keys still), click or drag to wear, stow, drop or take; Esc closes it.
 
 Creator polish (sneed, 2026-11-30; Unreal and a material step; `docs/design/new-game.md` "Back from Who you are",
 `scanned-skin.md` "Lips, chin and eyes"): **no cicadas or weather** on the landing map and character pages (the title

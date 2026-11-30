@@ -21,7 +21,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -42,14 +45,57 @@ std::shared_ptr<const DefDatabase> zoneTestDefs() {
     return defs;
 }
 
-std::unique_ptr<Sim> zoneTestSim() {
+// The game's defs with the outright-kill rule off (zones.dismember.outrightKill 0): for the tests of the overkill pile
+// on bodies killed by a blow that took nothing off, as a pawn downed first and then killed is.
+std::shared_ptr<const DefDatabase> zoneTestPileDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::path(COLONY_DATA_DIR);
+        std::vector<fs::path> files;
+        for (const auto& entry : fs::recursive_directory_iterator(root / "defs")) {
+            if (entry.is_regular_file() && entry.path().extension() == ".json") {
+                files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end());
+        std::vector<DefSource> sources;
+        for (const fs::path& file : files) {
+            std::ifstream in(file, std::ios::binary);
+            std::stringstream text;
+            text << in.rdbuf();
+            std::string body = text.str();
+            if (file.filename() == "Rules.json") {
+                const std::string from = "\"outrightKill\": 1";
+                const size_t at = body.find(from);
+                CHECK(at != std::string::npos);
+                if (at != std::string::npos) {
+                    body.replace(at, from.size(), "\"outrightKill\": 0");
+                }
+            }
+            sources.push_back(DefSource{file.parent_path().filename().string(), file.filename().string(), body});
+        }
+        std::ifstream tuningFile(root / "tuning.json", std::ios::binary);
+        std::stringstream tuning;
+        tuning << tuningFile.rdbuf();
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::build(sources, tuning.str(), *db, errors);
+        for (const std::string& e : errors) {
+            MESSAGE(e);
+        }
+        return db;
+    }();
+    return defs;
+}
+
+std::unique_ptr<Sim> zoneTestSim(bool outright = true) {
     SimSettings settings;
     settings.seed = 11;
     settings.mapSize = 64;
     settings.flatMap = true;
     settings.pawns = 0;
     settings.items = 0;
-    return std::make_unique<Sim>(settings, zoneTestDefs());
+    return std::make_unique<Sim>(settings, outright ? zoneTestDefs() : zoneTestPileDefs());
 }
 
 // A parka keeps the weather off (C15).
@@ -820,8 +866,8 @@ TEST_CASE("Death (sneed's rule): the head or the torso at 0 kills; so do two lim
         CHECK_FALSE(zoneTestHealth(*sim, pawn).dead);
         CHECK(zoneTestHit(*sim, pawn, "Blunt", 80.0f, "right leg"));
         CHECK(zoneTestHealth(*sim, pawn).dead);
-        // 5 over a leg's 75 is under a quarter of it.
-        CHECK(sim->health().severed(pawn) == 0);
+        // Only 5 over a leg's 75, but it killed a pawn that was on its feet: the leg comes off (sneed, 2026-11-30).
+        CHECK(sim->health().severed(pawn) == kSeveredRightLeg);
     }
     SUBCASE("one limb at 0 never kills") {
         auto sim = zoneTestSim();
@@ -987,8 +1033,10 @@ TEST_CASE("Dismemberment: a leg whole or below the knee, the head off, a torso c
     CHECK(zoneTestMessages(*sim, foot, EventType::PawnDismembered) == std::vector<std::string>{"left lower leg"});
     CHECK(sim->health().severed(foot) == kSeveredLeftLowerLeg);
 
-    // A head has 50: 62 kills with the head on, 63 takes it off, cut or blunt.
+    // A head has 50: on a downed pawn 62 kills with the head on, 63 takes it off, cut or blunt.
     const Entity kept = zoneTestPawn(*sim, 14, 6, true);
+    CHECK(zoneTestHit(*sim, kept, "Blunt", 70.0f, "right leg"));
+    CHECK(zoneTestHealth(*sim, kept).downed);
     CHECK(zoneTestHit(*sim, kept, "Blunt", 62.0f, "head"));
     CHECK(zoneTestHealth(*sim, kept).dead);
     CHECK(sim->health().severed(kept) == 0);
@@ -999,8 +1047,10 @@ TEST_CASE("Dismemberment: a leg whole or below the knee, the head off, a torso c
     CHECK(sim->health().severed(beheaded) == kSeveredHead);
     CHECK(zoneTestMessages(*sim, beheaded, EventType::PawnDied).size() == 1);
 
-    // A torso has 100: 125 takes the head and all four limbs off.
+    // A torso has 100: on a downed pawn 125 takes the head and all four limbs off, 124 nothing.
     const Entity dead = zoneTestPawn(*sim, 22, 6, true);
+    CHECK(zoneTestHit(*sim, dead, "Blunt", 70.0f, "right leg"));
+    CHECK(zoneTestHealth(*sim, dead).downed);
     CHECK(zoneTestHit(*sim, dead, "Blunt", 124.0f, "torso"));
     CHECK(zoneTestHealth(*sim, dead).dead);
     CHECK(sim->health().severed(dead) == 0);
@@ -1025,7 +1075,7 @@ TEST_CASE("Dismemberment: a leg whole or below the knee, the head off, a torso c
 }
 
 TEST_CASE("Dismemberment: damage past 0 piles up over many hits, on the living and the dead, until the piece comes off") {
-    auto sim = zoneTestSim();
+    auto sim = zoneTestSim(false);  // the pile on bodies killed with nothing off
     // Killed by the head with 12 over: the head stays on (13 is a quarter of 50) and keeps those 12.
     const Entity pawn = zoneTestPawn(*sim, 6, 6, true);
     CHECK(zoneTestHit(*sim, pawn, "Blunt", 62.0f, "head"));
@@ -1313,7 +1363,7 @@ TEST_CASE("Body zones: a person down from a leg is downed and awake, one knocked
 }
 
 TEST_CASE("Dismemberment: overkill on a corpse is kept until it is all in pieces, a limb a quarter of the torso (sneed, 2026-11-22)") {
-    auto sim = zoneTestSim();
+    auto sim = zoneTestSim(false);  // the pile on bodies killed with nothing off
     const Entity pawn = zoneTestPawn(*sim, 6, 6, true);
     CHECK(zoneTestHit(*sim, pawn, "Blunt", 100.0f, "torso"));
     CHECK(zoneTestHealth(*sim, pawn).dead);
@@ -1492,7 +1542,7 @@ TEST_CASE("Dismemberment: a rocket a metre from a dressed corpse tears something
         settings.flatMap = true;
         settings.pawns = 0;
         settings.items = 0;
-        auto sim = std::make_unique<Sim>(settings, zoneTestDefs());
+        auto sim = std::make_unique<Sim>(settings, zoneTestPileDefs());
         const Entity pawn = zoneTestPawn(*sim, 20, 20, false);
         sim->submit(DamagePawnCommand{pawn, "Blunt", 62.0f, zoneTestPart(*sim, pawn, "head")});
         zoneTestRun(*sim, 3);
@@ -1554,7 +1604,7 @@ int zoneTestShootCorpse(Sim& sim, Entity shooter, Entity body, const std::string
 }  // namespace
 
 TEST_CASE("Dismemberment: a pistol shot again and again at a corpse's leg, then its head, takes them off (sneed, 2026-11-23)") {
-    auto sim = zoneTestSim();
+    auto sim = zoneTestSim(false);  // the pile on bodies killed with nothing off
     const Entity shooter = sim->things().spawn("Human", CellPos{20, 20, 0});
     sim->combat().equip(shooter, sim->things().make(sim->defs().idOf("Things", "Gun_Autopistol")));
     const Entity body = zoneTestCorpse(*sim, 26, 20);
@@ -1581,7 +1631,7 @@ TEST_CASE("Dismemberment: a pistol shot again and again at a corpse's leg, then 
 }
 
 TEST_CASE("Dismemberment: a knife hacking at a corpse takes a piece off within a few dozen blows (sneed, 2026-11-23)") {
-    auto sim = zoneTestSim();
+    auto sim = zoneTestSim(false);  // the pile on bodies killed with nothing off
     const Entity hero = sim->things().spawn("Human", CellPos{30, 30, 0});
     sim->combat().equip(hero, sim->things().make(sim->defs().idOf("Things", "Melee_Knife")));
     sim->things().registry().emplace<Colonist>(hero);
@@ -1617,4 +1667,49 @@ TEST_CASE("Dismemberment: a knife hacking at a corpse takes a piece off within a
                       << sim->health().severed(body) << ")");
     CHECK(sim->health().severed(body) != 0);
     CHECK(swings <= 60);
+}
+
+TEST_CASE("Dismemberment: a pawn killed outright, never downed, loses the part struck; a torso blow every limb and the head (sneed, 2026-11-30)") {
+    auto sim = zoneTestSim();
+    // One blow to the head of a pawn on its feet, only 1 past 0: the head comes off.
+    const Entity head = zoneTestPawn(*sim, 6, 6, true);
+    CHECK(zoneTestHit(*sim, head, "Blunt", 51.0f, "head"));
+    CHECK(zoneTestHealth(*sim, head).dead);
+    CHECK(sim->health().severed(head) == kSeveredHead);
+    CHECK(zoneTestMessages(*sim, head, EventType::PawnDismembered) == std::vector<std::string>{"head"});
+
+    // The torso at half and an arm at 0 (on its feet, not downed): a blow on the other arm's hand kills, and takes the
+    // forearm off.
+    const Entity hand = zoneTestPawn(*sim, 10, 6, true);
+    CHECK(zoneTestHit(*sim, hand, "Blunt", 50.0f, "torso"));
+    CHECK(zoneTestHit(*sim, hand, "Blunt", 50.0f, "left arm"));
+    CHECK_FALSE(zoneTestHealth(*sim, hand).downed);
+    CHECK(zoneTestHit(*sim, hand, "Blunt", 45.0f, "right arm"));
+    CHECK_FALSE(zoneTestHealth(*sim, hand).dead);
+    const bool handDowned = zoneTestHealth(*sim, hand).downed;
+    CHECK(zoneTestHit(*sim, hand, "Cut", 6.0f, "right hand"));
+    CHECK(zoneTestHealth(*sim, hand).dead);
+    CHECK(sim->health().severed(hand) == (handDowned ? 0 : kSeveredRightForearm));
+
+    // A torso blow that kills a pawn on its feet: the head and all four limbs, even only 1 past 0.
+    const Entity torso = zoneTestPawn(*sim, 14, 6, true);
+    CHECK(zoneTestHit(*sim, torso, "Blunt", 101.0f, "torso"));
+    CHECK(zoneTestHealth(*sim, torso).dead);
+    CHECK(sim->health().severed(torso) == (kSeveredHead | kSeveredLeftArm | kSeveredRightArm | kSeveredLeftLeg | kSeveredRightLeg));
+    CHECK(zoneTestMessages(*sim, torso, EventType::PawnDismembered).size() == 5);
+    CHECK(zoneTestMessages(*sim, torso, EventType::PawnDied).size() == 1);
+
+    // Downed first, then killed with little to spare: nothing comes off (the old rule).
+    const Entity downed = zoneTestPawn(*sim, 18, 6, true);
+    CHECK(zoneTestHit(*sim, downed, "Blunt", 70.0f, "left leg"));
+    CHECK(zoneTestHealth(*sim, downed).downed);
+    CHECK(zoneTestHit(*sim, downed, "Blunt", 51.0f, "head"));
+    CHECK(zoneTestHealth(*sim, downed).dead);
+    CHECK(sim->health().severed(downed) == 0);
+
+    // The protagonist is never cut up.
+    const Entity me = zoneTestPawn(*sim, 22, 6, true);
+    sim->things().registry().get<Health>(me).protagonist = true;
+    CHECK(zoneTestHit(*sim, me, "Blunt", 200.0f, "head"));
+    CHECK(sim->health().severed(me) == 0);
 }

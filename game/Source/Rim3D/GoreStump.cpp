@@ -53,6 +53,11 @@ namespace
 		TArray<FColor> Colors;
 		TArray<FVector2D> UVs;
 		TArray<int32> Triangles;
+		/** M_GoreCut's tissue per vertex (UV1, GoreCutShader.h): x the part, y how far out across the cut face. */
+		TArray<FVector2D> Tissue;
+		/** The part the next grids are (GoreCutShader.h), unless TissueOf says per point. */
+		float Part = 0.0f;
+		TFunction<FVector2D(int32, int32)> TissueOf;
 
 		/**
 		 * A grid of Rows x Cols points, closed round the columns (a ring). Faces point along cross(row step, column
@@ -69,6 +74,7 @@ namespace
 					Positions.Add(Position(R, C));
 					Colors.Add(Color(R, C).ToFColor(false));
 					UVs.Add(FVector2D(static_cast<float>(C) / Cols, static_cast<float>(R) / FMath::Max(Rows - 1, 1)));
+					Tissue.Add(TissueOf ? TissueOf(R, C) : FVector2D(Part, 0.0f));
 				}
 			}
 			for (int32 R = 0; R < Rows; ++R)
@@ -103,6 +109,38 @@ namespace
 				}
 			}
 		}
+
+		/**
+		 * M_GoreCut's mapping (UV0, cm): across the cut (X, Y) where a face looks out of it, round and along the limb on a
+		 * wall (a bone's side, the windpipe's inside), so its detail is the same size everywhere; tangents to match.
+		 */
+		void CutMapping(TArray<FVector2D>& OutUV, TArray<FProcMeshTangent>& OutTangents) const
+		{
+			OutUV.SetNum(Positions.Num());
+			OutTangents.SetNum(Positions.Num());
+			for (int32 i = 0; i < Positions.Num(); ++i)
+			{
+				const FVector& P = Positions[i];
+				const FVector& N = Normals[i];
+				FVector Along;
+				if (FMath::Abs(N.Z) > 0.5)
+				{
+					OutUV[i] = FVector2D(P.X, P.Y);
+					Along = FVector::XAxisVector;
+				}
+				else
+				{
+					OutUV[i] = FVector2D((P.X + P.Y) * UE_INV_SQRT_2, P.Z);
+					Along = FVector(UE_INV_SQRT_2, UE_INV_SQRT_2, 0.0);
+				}
+				FVector T = Along - N * FVector::DotProduct(Along, N);
+				if (T.SizeSquared() < 1e-6)
+				{
+					T = FVector::CrossProduct(N, FVector::ZAxisVector);
+				}
+				OutTangents[i] = FProcMeshTangent(T.GetSafeNormal(UE_SMALL_NUMBER, FVector::XAxisVector), false);
+			}
+		}
 	};
 
 	FLinearColor GoreWet(const FLinearColor& Color, float Wet)
@@ -126,14 +164,14 @@ namespace
 	/** A broken bone standing out of the cut: its jagged wall, the ring of hard bone on top and the marrow inside. */
 	void GoreAddBone(FGoreMesh& Mesh, FRandomStream& Random, const FVector2D& Centre, float Radius, float Base, float Top, float Jag)
 	{
-		constexpr int32 Cols = 14;
+		constexpr int32 Cols = 36;
 		const FGoreWave Wave(Random);
 		const float Marrow = Radius * 0.55f;
 		TArray<float> Tops;
 		for (int32 C = 0; C < Cols; ++C)
 		{
 			const float Theta = 2.0f * PI * C / Cols;
-			Tops.Add(Top + Jag * (Wave.At(Theta) + Random.FRandRange(-0.5f, 0.5f)));
+			Tops.Add(Top + Jag * (Wave.At(Theta) + Random.FRandRange(-0.3f, 0.3f)));
 		}
 		const auto Round = [&](float R, int32 C, float Z)
 		{
@@ -141,6 +179,8 @@ namespace
 			return FVector(Centre.X + R * FMath::Cos(Theta), Centre.Y + R * FMath::Sin(Theta), Z);
 		};
 		// The wall, top to bottom (faces outward), streaked with blood lower down.
+		const float PartBefore = Mesh.Part;
+		Mesh.Part = 1.0f;
 		Mesh.AddRingGrid(3, Cols,
 			[&](int32 R, int32 C) { return Round(Radius, C, FMath::Lerp(Tops[C], Base, R * 0.5f)); },
 			[&](int32 R, int32 C) { return GoreWet(FMath::Lerp(GoreBone, GoreBlood, R * 0.45f + 0.1f * Random.FRand()), R == 0 ? 0.75f : 0.2f); });
@@ -149,15 +189,19 @@ namespace
 			[&](int32 R, int32 C) { return Round(R == 0 ? Marrow : Radius, C, Tops[C] - (R == 0 ? 0.08f * Radius : 0.0f)); },
 			[&](int32 R, int32 C) { return GoreWet(FMath::Lerp(FMath::Lerp(GoreBone, GoreMarrow, R == 0 ? 0.25f : 0.0f), GoreBlood, 0.25f + 0.3f * Random.FRand()), 0.5f); });
 		// The marrow, sunk a little.
+		Mesh.Part = 2.0f;
 		Mesh.AddRingGrid(2, Cols,
 			[&](int32 R, int32 C) { return Round(R == 0 ? 0.0f : Marrow, C, (R == 0 ? Top - 0.35f * Radius : Tops[C] - 0.08f * Radius)); },
 			[&](int32 R, int32 C) { return GoreWet(GoreMarrow * (0.8f + 0.4f * Random.FRand()), 0.05f); });
+		Mesh.Part = PartBefore;
 	}
 
 	/** The windpipe at the neck: a pale ring of cartilage round a dark hole. */
 	void GoreAddWindpipe(FGoreMesh& Mesh, const FVector2D& Centre, float Outer, float Inner, float Base, float Top)
 	{
-		constexpr int32 Cols = 14;
+		constexpr int32 Cols = 28;
+		const float PartBefore = Mesh.Part;
+		Mesh.Part = 3.0f;
 		const auto Round = [&](float R, int32 C, float Z)
 		{
 			const float Theta = 2.0f * PI * C / Cols;
@@ -170,8 +214,10 @@ namespace
 		// Inside, bottom to top (faces inward), going dark.
 		Mesh.AddRingGrid(2, Cols, [&](int32 R, int32 C) { return Round(Inner, C, R == 0 ? Base - 1.5f : Top); },
 			[&](int32 R, int32 C) { return GoreWet(R == 0 ? GoreHole : GoreCartilage * 0.6f, 0.1f); });
+		Mesh.Part = 5.0f;
 		Mesh.AddRingGrid(2, Cols, [&](int32 R, int32 C) { return Round(R == 0 ? 0.0f : Inner, C, Base - 1.5f); },
 			[&](int32 R, int32 C) { return GoreWet(GoreHole, 0.1f); });
+		Mesh.Part = PartBefore;
 	}
 }
 
@@ -204,9 +250,11 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 	FGoreMesh Mesh;
 
 	// The cut face: rings out from the middle (fractions of the radius), then the torn rim and the skin hanging back.
-	static const float Rings[] = {0.0f, 0.14f, 0.28f, 0.42f, 0.55f, 0.66f, 0.74f, 0.81f, 0.85f, 0.89f, 0.92f, 0.95f, 0.975f, 1.0f, 1.02f, 1.04f, 1.05f};
+	// (Dense, sneed 2026-11-30: the cut is drawn per pixel by M_GoreCut; the shape itself must not show facets either.)
+	static const float Rings[] = {0.0f, 0.07f, 0.14f, 0.21f, 0.28f, 0.35f, 0.42f, 0.49f, 0.55f, 0.61f, 0.66f, 0.70f, 0.74f, 0.78f, 0.81f, 0.83f, 0.85f,
+		0.87f, 0.89f, 0.905f, 0.92f, 0.935f, 0.95f, 0.963f, 0.975f, 0.988f, 1.0f, 1.02f, 1.04f, 1.05f};
 	constexpr int32 RingCount = UE_ARRAY_COUNT(Rings);
-	constexpr int32 Cols = 40;
+	constexpr int32 Cols = 96;
 	const float Skirt = 0.12f * R + 0.6f;
 	// Clothed: a sleeve or trouser leg is thicker than the skin and ends a little past the cut in a closed, rounded end of
 	// its own, which hid the meat. The face stands in front of it (and is as wide as the cloth), the soaked cloth hanging
@@ -228,7 +276,7 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 			const float Base = FMath::Lerp(OutlineMeanHeight, EdgeZ, Fc * Fc) + 0.3f;
 			if (F < 0.70f)
 			{
-				return Base + 0.05f * R * (1.0f - F * F) * (0.65f + 0.35f * Bulge.At(Theta * 1.3f + F * 2.0f)) + 0.02f * R * Fibres.At(Theta * 2.0f + F * 7.0f) * F;
+				return Base + 0.04f * R * (1.0f - F * F) * (0.65f + 0.35f * Bulge.At(Theta * 1.3f + F * 2.0f)) + 0.012f * R * Fibres.At(Theta * 2.0f + F * 7.0f) * F;
 			}
 			if (F < 0.89f)
 			{
@@ -256,6 +304,13 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 		return bClothed ? 0.02f * R : FMath::Lerp(0.0f, -0.06f * R, (F - 1.0f) / 0.06f);
 	};
 	const FLinearColor SkinBloodied = FMath::Lerp(Skin, GoreBlood, 0.4f);
+	// M_GoreCut: how far out across the face each ring is (the shader lays muscle, fat, dermis and skin by it, with its own
+	// ragged edges); the torn cloth of a clothed limb past the skin.
+	Mesh.TissueOf = [&](int32 Row, int32 C) -> FVector2D
+	{
+		const float F = Row == RingCount ? 1.05f : Rings[FMath::Min(Row, RingCount - 1)];
+		return FVector2D(bClothed && F > 1.0f ? -1.0f : 0.0f, F);
+	};
 	Mesh.AddRingGrid(RingCount + 1, Cols,
 		[&](int32 Row, int32 C)
 		{
@@ -282,11 +337,11 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 				const float SpreadO = bClothed ? Spread : FMath::Min(Spread, 1.02f);
 				const float TornO = 1.0f + (Torn - 1.0f) * 0.3f;
 				const float RadiusO = EdgeR * (bSkirt ? (bClothed ? SkirtSpread : 0.95f) : SpreadO) * TornO;
-				const float ZO = bSkirt ? EdgeZ - Skirt * (0.75f + 0.25f * Edge.At(Theta * 1.7f + 1.0f)) : FaceZ(F, Theta) + (F < 0.7f ? 0.015f * R * Random.FRandRange(-0.5f, 0.5f) : 0.0f);
+				const float ZO = bSkirt ? EdgeZ - Skirt * (0.75f + 0.25f * Edge.At(Theta * 1.7f + 1.0f)) : FaceZ(F, Theta);
 				return FVector(RadiusO * FMath::Cos(Theta), RadiusO * FMath::Sin(Theta), ZO);
 			}
 			const float Radius = R * (bSkirt ? SkirtSpread : Spread) * Torn;
-			const float Z = bSkirt ? -(Skirt + Lift) * (0.75f + 0.25f * Edge.At(Theta * 1.7f + 1.0f)) : FaceZ(F, Theta) + (F < 0.7f ? 0.04f * R * Random.FRandRange(-0.5f, 0.5f) : 0.0f);
+			const float Z = bSkirt ? -(Skirt + Lift) * (0.75f + 0.25f * Edge.At(Theta * 1.7f + 1.0f)) : FaceZ(F, Theta);
 			return FVector(Radius * FMath::Cos(Theta), Radius * FMath::Sin(Theta), Z);
 		},
 		[&](int32 Row, int32 C)
@@ -335,11 +390,13 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 			return Tissue;
 		});
 
+	Mesh.TissueOf = nullptr;
 	// Clothed: a sleeve or trouser leg often runs on past the cut as an open tube. A ragged, blood-soaked lining just
 	// inside it, facing in, so looking down the tube shows wet red cloth instead of a hollow white sleeve.
 	if (bClothed)
 	{
 		const float Lining = 0.45f * R;
+		Mesh.Part = -1.0f;
 		Mesh.AddRingGrid(2, Cols,
 			[&](int32 Row, int32 C)
 			{
@@ -355,6 +412,7 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 				return FVector(Rr * FMath::Cos(Theta), Rr * FMath::Sin(Theta), Z);
 			},
 			[&](int32 Row, int32 C) { return GoreWet(FMath::Lerp(GoreCloth, GoreBlood, Row == 0 ? 0.6f : 0.25f + 0.3f * Random.FRand()), 0.4f); });
+		Mesh.Part = 0.0f;
 	}
 
 	// What stands out of the middle.
@@ -393,14 +451,16 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 		const FVector2D Spine(-0.36f * R, 0.0f);
 		GoreAddBone(Mesh, Random, Spine, 0.27f * R, -1.0f, TopOver(Spine, 0.27f * R) + 0.3f, 0.06f * R);
 		const FVector2D Cord(-0.66f * R, 0.0f);
-		Mesh.AddRingGrid(2, 10,
+		Mesh.Part = 3.0f;
+		Mesh.AddRingGrid(2, 20,
 			[&](int32 Row, int32 C)
 			{
-				const float Theta = 2.0f * PI * C / 10;
+				const float Theta = 2.0f * PI * C / 20;
 				const float Rr = Row == 0 ? 0.0f : 0.09f * R;
 				return FVector(Cord.X + Rr * FMath::Cos(Theta), Cord.Y + Rr * FMath::Sin(Theta), TopOver(Cord, 0.09f * R) + (Row == 0 ? 0.25f : 0.1f));
 			},
 			[&](int32 Row, int32 C) { return GoreWet(GoreCord, 0.2f); });
+		Mesh.Part = 0.0f;
 		const FVector2D Pipe(0.46f * R, 0.0f);
 		GoreAddWindpipe(Mesh, Pipe, 0.2f * R, 0.13f * R, -1.0f, TopOver(Pipe, 0.2f * R) + 0.35f);
 		break;
@@ -413,8 +473,21 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 	Stump->SetCanEverAffectNavigation(false);
 	Stump->bReceivesDecals = false;
 	Stump->SetCastShadow(true);
-	Stump->CreateMeshSection(0, Mesh.Positions, Mesh.Triangles, Mesh.Normals, Mesh.UVs, Mesh.Colors, TArray<FProcMeshTangent>(), false);
-	UMaterialInterface* Flesh = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_Gore.M_Gore"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	// M_GoreCut's inputs: the cut's own plane in cm (UV0) with tangents to match, the tissue (UV1), the skin's colour
+	// (UV2 red and green, UV3 blue).
+	TArray<FVector2D> CutUV;
+	TArray<FProcMeshTangent> Tangents;
+	Mesh.CutMapping(CutUV, Tangents);
+	TArray<FVector2D> SkinRG;
+	TArray<FVector2D> SkinB;
+	SkinRG.Init(FVector2D(Skin.R, Skin.G), Mesh.Positions.Num());
+	SkinB.Init(FVector2D(Skin.B, 0.0f), Mesh.Positions.Num());
+	Stump->CreateMeshSection(0, Mesh.Positions, Mesh.Triangles, Mesh.Normals, CutUV, Mesh.Tissue, SkinRG, SkinB, Mesh.Colors, Tangents, false);
+	UMaterialInterface* Flesh = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_GoreCut.M_GoreCut"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Flesh)
+	{
+		Flesh = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_Gore.M_Gore"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 	if (!Flesh)
 	{
 		Flesh = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_BloodDrop.M_BloodDrop"), nullptr, LOAD_NoWarn | LOAD_Quiet);

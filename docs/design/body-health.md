@@ -351,6 +351,31 @@ torsos, whole-corpse gibs) was never merged.
   to rest. The phase switches to the real, dressed bodies (`Pawns.MetaHumans 1`), where the pieces must have at least
   two meshes each (skin and clothes).
 
+### Killed outright (sneed, 2026-11-30)
+
+"If a pawn is killed outright with an attack (they don't get downed), dismember the limb it struck; if it's the torso, all
+limbs come off." A blow that kills a pawn that was neither dead nor downed before it takes off the struck part whatever
+the overkill (`HealthSystem::hitPart`, `zones.dismember.outrightKill` 1): the arm or leg (below the elbow or knee when the
+lower part was struck), the head, or for the torso the head and every limb (`dismember` on the torso zone). The struck
+limb's pile starts again; the torso keeps its pile, so a blow 50 past 0 still bursts the trunk into gibs. The protagonist
+is never cut up. Test: `BodyZoneTests` "killed outright".
+
+### Cut surface (sneed, 2026-11-30)
+
+"The neck dismember ... a disc ... just looks bad. Just make it a cut at the point ... make the surface look realistic. Does
+UE5 have a thing for this?" and "the leg/arm is good but it's low pixel". UE5 has no built-in way to slice an animated
+character: Chaos fracture and the mesh-slicing tools (ProceduralMesh slice, Geometry Script plane cut) work on static or
+dynamic meshes only, and shipped games with dismemberment draw their own cut caps. So the cut stays a surface fitted into
+the hole (flush with the skin's measured edge, `FGoreOutline`), but it is now drawn **per pixel** by `M_GoreCut`
+(BloodArt; code in `Rim3DEditor/GoreCutShader.h`): raw muscle marbled dark and light in fine bundles with translucent
+fascia, lumpy yellow fat with fine vessels, the dermis, the skin's cut edge in the body's colour, porous ivory bone with
+blood stains and dark spongy marrow, the windpipe's cartilage and the cord, all under a wet film of blood pooled in
+patches, with a bump from the same tissue. The mesh is much denser (96 directions, 30 rings, bones 36) and no longer
+shakes its points at random, so neither the shape nor the colour shows blocks. The mesh hands the material the cut's
+plane in cm (UV0, with tangents), the tissue (UV1: -1 cloth, 0 the face with how far out across it, 1 bone, 2 marrow,
+3 cartilage or cord, 5 a hole) and the skin colour (UV2, UV3). `python3 tools/gore_cut_preview.py out.png` renders the
+same shader code as C++ on a cut arm and neck, without Unreal. Without `M_GoreCut` the old `M_Gore` draws.
+
 ## Later (sneed, 2026-11-16)
 
 - **Ragdolls**: unconscious pawns, corpses and severed limbs are physics ragdolls in Unreal (cosmetic: the sim keeps
