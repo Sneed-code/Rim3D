@@ -82,9 +82,27 @@ they shoot at.
 **The alarm is a placeholder.** F6 brings defence plans (Defender, Shelter, Keep working roles) and a real
 alarm command; until then the button drafts everyone. Swap it for F6's command then.
 
+## Zone settings (sneed 2026-11-30)
+
+"When I'm in build mode and I click a zone it's selected, the zone's settings pop up with icons": with the Build menu
+open, a click on a zone (anything on it but people and animals) picks it; without the menu a **shift click** does. The
+zone's outline lights up on the ground (green growing, blue stockpile, tan animal zone) and its panel
+(`OrdersZonePanel.cpp`) sits right on top of the Build menu, or above the bar with the menu closed. Esc, the panel's x or
+picking anything else closes it.
+
+- **Growing zone**: how many cells are sown and ready, then every crop as a picture of what it gives (its harvest's
+  model), the zone's crop lit, crops research hasn't opened dimmed. Resting the cursor on a crop shows its details at the
+  cursor: picture, what it gives, description, days to grow, yield, sowing skill, how much soil matters, temperatures,
+  frost, research needed. A click sets the crop (`SetGrowingZoneCropCommand`) and the Grow tool's crop.
+- **Stockpile**: priority (Low to Critical), a search box, Allow all / Clear all, and every item in groups (meals, raw
+  food, medicine, drugs, textiles, materials, chunks, weapons, apparel, body parts, weapon parts, other), each group with
+  a box for all of it and each item with its picture, box and a description on hover (`SetStockpileAllowedCommand`).
+- **Animal zone**: pen or not, and whether the animals in it may breed.
+- **Delete zone**, pressed twice, takes all its cells out.
+
 ## Not here yet
 
-- Floor and zone tools beyond the stockpile (growing zone, home area), zone filter and priority panels.
+- Home area and other area tools.
 - Dragging a rectangle of walls or floors (lines only), and selecting several colonists at once (the selection is one thing).
 - Right-click menus for jobs on a thing (prioritise, take, haul to a zone): only the commands above.
 - Work-type and stuff preferences per bill (bills themselves are in the U8 panels, [panels.md](panels.md)).
@@ -103,6 +121,9 @@ Driven by calls and by screen positions, as the mouse does. Phases:
    and each zone cell.
 4. `orders_cancel`: a wall is marked for deconstruction (a red mark shows), then Cancel takes off the wall and
    door plans, the deconstruct mark and the mine marks, and leaves the marks outside the dragged rectangles.
+3b. `orders_zones`: a growing zone is dragged out; with the Build menu open a click on the stockpile picks it; with the
+   menu closed a plain click picks no zone and a shift click picks the growing zone; the growing zone's panel stands on
+   the Build menu's top for the picture; clearing the selection drops it.
 5. `orders_fight`: R drafts a colonist; a right click on the ground holds it near that cell; a right click on a
    pawn that was put on another side is an attack order; the alarm drafts the rest and, pressed again, sends all
    back; R drafts once more for the picture.

@@ -280,10 +280,21 @@ void UOverseerSubsystem::Select(const FSimPick& Pick)
 {
 	Selection = Pick;
 	Extra.Reset();
+	ClearZonePick();
+}
+
+// A picked zone (its settings panel, UOrdersSubsystem) goes when anything else is selected.
+void UOverseerSubsystem::ClearZonePick()
+{
+	if (UOrdersSubsystem* Orders = GetWorld() ? GetWorld()->GetSubsystem<UOrdersSubsystem>() : nullptr)
+	{
+		Orders->ClearZoneSelection();
+	}
 }
 
 void UOverseerSubsystem::SelectThings(const TArray<colony::Entity>& Things)
 {
+	ClearZonePick();
 	Extra.Reset();
 	Selection = FSimPick();
 	for (const colony::Entity Thing : Things)
@@ -338,6 +349,7 @@ void UOverseerSubsystem::ClearSelection()
 {
 	Selection = FSimPick();
 	Extra.Reset();
+	ClearZonePick();
 }
 
 void UOverseerSubsystem::FocusOnSelection()
@@ -532,6 +544,20 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 		return true;
 	}
 	const FSimPick Pick = IsValid(Pawn.Get()) ? Pawn->PickAtScreenPosition(Screen) : FSimPick();
+	// A zone (sneed 2026-11-30): with the Build menu open a click on one picks it, else a shift click does; people and
+	// animals on it are still picked as before. Its settings open above the Build menu.
+	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && (Orders->IsBuildMenuOpen() || bAdd))
+	{
+		const USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+		const colony::ThingView* Picked = Bridge && Pick.Kind == ESimPickKind::Thing ? Bridge->GetCurrentSnapshot().find(Pick.Thing) : nullptr;
+		const bool bCreature = Picked && Picked->category == colony::ThingCategory::Pawn;
+		if (!bCreature && Orders->SelectZoneAt(Screen))
+		{
+			Selection = FSimPick();
+			Extra.Reset();
+			return true;
+		}
+	}
 	if (bAdd && Pick.Kind == ESimPickKind::Thing && (Selection.Kind == ESimPickKind::Thing || !Selection.IsValid()))
 	{
 		ToggleThingSelected(Pick.Thing);

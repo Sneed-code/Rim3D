@@ -439,6 +439,7 @@ void UOrdersSubsystem::ResetForNewSim()
 	StuffOptionsSeconds = -1;
 	CommandsSent = 0;
 	Message.Reset();
+	ClearZoneSelection();
 	// The overlay was made for the old sim's origin; start it over.
 	if (OverlayActor)
 	{
@@ -2051,6 +2052,7 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 	DrawDragOutline(*Bridge);
 	DrawDraftMarkers(*Bridge);
 	DrawOrderRings(*Bridge);
+	DrawZoneOutline(*Bridge);
 	IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
 	if (!ShowUi || ShowUi->GetInt() != 0)
 	{
@@ -2118,6 +2120,8 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 		}
 		ImGui::End();
 	}
+	// The picked zone's settings, above the Build menu (or the bar).
+	DrawZonePanel(Bridge, Scale);
 }
 
 void UOrdersSubsystem::SetBuildMenuOpen(bool bOpen)

@@ -51,7 +51,31 @@ fight, blocking, aiming, controlled, reloading, swinging), then moves into the h
 with a real model (`assets/guns.json`) is drawn with that model and its grip points. The upper body plays the style's
 stance clip over the walk (`USimPawnAnimInstance::SetUpperStance`, from `spine_01` up), its aim clip on a target, its
 block clip while blocking (the shield's with a shield on the arm), its reload while reloading. Cvars: `Weapons.Hands`,
-`Weapons.Stances`, `Weapons.HolsterIdle`, `Weapons.GunModels`.
+`Weapons.Stances`, `Weapons.HolsterIdle`, `Weapons.GunModels`, `Weapons.BoneHolsters`.
+
+### Holsters (sneed 2026-11-30)
+
+"Randomly after doing a task the rifle just does this" (the rifle through the face): the old back holster was one fixed
+spot in the hips' frame tilted 62 degrees nose forward, so a rifle's muzzle came over the head in front of the face. Now
+(`WeaponHolster.h`, `Weapons.BoneHolsters` 1) every carried weapon not in the hands is placed from the body's own bones
+every frame:
+
+- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 72 cm, slung
+  diagonally (28 degrees off upright) with the muzzle (a gun), the point (a pole of 150 cm or more) or the hilt (a blade)
+  over the right shoulder. A second long weapon crosses it over the left shoulder, further out. A slung shield lies under
+  them. The lower end never hangs more than 22 cm below the pelvis.
+- **Hips**: pistols and one-handers. The first on the right hip (a gun muzzle down with its grip to the back, a blade hilt
+  up leaning forward so the blade runs down behind the leg), a second (dual wielding) on the left hip the same way.
+- **Off the body**: the chest and hips' frames come from the spine, the upper arms and the thighs. The surface is the
+  ragdoll's capsules (`PA_UEFN_Mannequin`) on those bones, grown for a heavy build (5 cm back, 4 cm hips at weight 1), for
+  coats and vests (2 to 2.5 cm) and for plate or power armour (7 cm on the torso, 4 cm on the legs); the weapon's thinnest
+  side lies against it with a 2.5 cm gap. Each weapon's box is centred on its place, so any model with any origin fits.
+- Fully holstered, the weapon hangs from `spine_03` (back) or `pelvis` (hips), so it moves with the body between updates.
+
+Smoke test `holsters`: eight colonists of the corner body types (two in armour), each with a set of weapons (rifle,
+pistol, blades, a bow, a spear, crossed pairs), checked every frame (each weapon at its holster, the right place,
+nothing within 12 cm of the head bone or 7 cm of the neck), pictures from behind and both sides of each, then eight
+seconds of them working with the same checks.
 
 First person (`UGunRangeSubsystem`, now on in the main game too, `View.Arms`): a gun with a model is drawn as the gun
 range always did. Anything else (melee weapons, guns without a model, shields, bare fists) goes through its hold style:

@@ -70,6 +70,15 @@ enum class EOrderTool : uint8
 	Slaughter,
 };
 
+/** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
+enum class EZoneKind : uint8
+{
+	None,
+	Stockpile,
+	Growing,
+	Animal,
+};
+
 /** What the orders overlay draws (smoke test `orders`). */
 struct FOrdersStats
 {
@@ -165,6 +174,30 @@ public:
 	void SetAreaTool(uint32 Area, bool bAdd);
 	/** The allowed area the area tools work on, and whose cells the overlay shows while one is in hand (0 for none). */
 	uint32 GetAreaToolArea() const { return AreaToolArea; }
+
+	// ---- Zone settings (sneed 2026-11-30, OrdersZonePanel.cpp) -----------------------------------
+	/** Picks the zone under a screen point (viewport pixels): with the Build menu open a plain click on a zone does this, else
+	 *  a shift click. Its settings panel opens above the Build menu (or above the bar). False if no zone is there. */
+	bool SelectZoneAt(const FVector2D& Screen);
+	/** Picks a zone by kind and id (tests); a zone that isn't there clears the pick. */
+	void SelectZone(EZoneKind Kind, uint32 Id);
+	void ClearZoneSelection()
+	{
+		ZoneKind = EZoneKind::None;
+		SelectedZoneId = 0;
+	}
+	EZoneKind GetSelectedZoneKind() const { return ZoneKind; }
+	uint32 GetSelectedZoneId() const { return SelectedZoneId; }
+	/** The zone panel's rectangle last frame (ImGui pixels); false when it wasn't drawn. */
+	bool GetZonePanelRect(FBox2D& Out) const
+	{
+		Out = ZonePanelRect;
+		return bZonePanelShown;
+	}
+	/** Frames the crop details were shown under the cursor (smoke test `orders`). */
+	int32 GetCropTipFrames() const { return CropTipFrames; }
+	/** The picture of a def's model (a building, an item: a crop's harvest), or null until it is made; asking queues it. */
+	UTexture* GetTileIcon(colony::DefId Def);
 
 	// ---- Walking the colony (task U10, docs/design/handson.md) ---------------------------------
 	/** In direct mode the Build tool still works: the crosshair aims the ghost, one click plans it. */
@@ -282,10 +315,15 @@ private:
 	};
 
 	USimSubsystem* GetBridge() const;
-	/** The picture of a building's tile (its own mesh, seen from above at an angle), or null until it is made; asking queues it.
-	 *  Made one a frame by UpdateTileIcons. Floors and orders keep their drawn icons. */
-	UTexture* GetTileIcon(colony::DefId Def);
+	/** Makes one queued tile picture (GetTileIcon: a building's own mesh, seen from above at an angle) a frame. Floors and orders
+	 *  keep their drawn icons. */
 	void UpdateTileIcons();
+	/** The zone panel (OrdersZonePanel.cpp): the picked zone's settings, its outline on the ground, and the crop details. */
+	void DrawZonePanel(USimSubsystem& Bridge, float Scale);
+	void DrawZoneOutline(const USimSubsystem& Bridge) const;
+	void DrawCropDetails(const colony::Sim& Sim, colony::DefId Crop, float Scale);
+	/** The picked zone's cells (empty when it is gone). */
+	void ZoneCells(const colony::Sim& Sim, TArray<colony::CellPos>& Out) const;
 	FSimPick PickGroundAt(const FVector2D& Screen) const;
 	bool IsOverseerActive() const;
 	void ResetForNewSim();
@@ -318,6 +356,16 @@ private:
 	/** The Build menu: categories, tiles, and the strip about the thing in hand. */
 	void DrawBuildMenu(USimSubsystem& Bridge, float Scale);
 	const FBuildOption* FindOption(colony::DefId Def) const;
+
+	// The zone picked for its settings panel.
+	EZoneKind ZoneKind = EZoneKind::None;
+	uint32 SelectedZoneId = 0;
+	FBox2D ZonePanelRect = FBox2D(ForceInit);
+	bool bZonePanelShown = false;
+	char ZoneSearch[64] = {};
+	/** Delete pressed once: a second press within a few seconds deletes the zone. */
+	double ZoneDeleteArmedUntil = 0.0;
+	int32 CropTipFrames = 0;
 
 	// What is in hand.
 	EOrderTool Tool = EOrderTool::None;

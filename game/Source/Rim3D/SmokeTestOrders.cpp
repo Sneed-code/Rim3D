@@ -51,6 +51,7 @@ namespace
 		int32 BlockedPlaced = -1;
 		// marks
 		bool bMarksDone = false;
+		bool bZonesDone = false;
 		int32 MineSent = 0;
 		// cancel
 		bool bCancelDone = false;
@@ -569,6 +570,123 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 			Stats.OverlayRebuilds));
 	};
 	Phases.Add(MoveTemp(Marks));
+
+	// 3b. Zone settings (sneed 2026-11-30): with the Build menu open a click on a zone picks it and its panel opens above the
+	// menu; without the menu a plain click picks the ground and a shift click the zone.
+	FPhase Zones;
+	Zones.Name = TEXT("orders_zones");
+	Zones.WarmupSeconds = 1.0f;
+	Zones.MeasureSeconds = 2.0f;
+	Zones.Setup = [=, this]()
+	{
+		UOrdersSubsystem* O = Orders();
+		if (!O || !State->bSite)
+		{
+			return;
+		}
+		State->bZonesDone = false;
+		if (Drag(EOrderTool::Grow, At(9, 5), At(12, 6)) != 1)
+		{
+			Fail(TEXT("orders_zones: the growing zone drag sent no command"));
+		}
+		O->CancelTool();
+		O->SetBuildMenuOpen(true);
+		Aim(At(11, 8), 2.0f);
+	};
+	Zones.OnFrame = [=, this]()
+	{
+		UOrdersSubsystem* O = Orders();
+		UOverseerSubsystem* V = Overseer();
+		USimSubsystem* B = Bridge();
+		if (State->bZonesDone || PhaseTime < 0.6f || !O || !V || !B || !State->bSite)
+		{
+			return;
+		}
+		State->bZonesDone = true;
+		const auto Click = [&](colony::CellPos Cell, bool bShift) -> bool
+		{
+			FVector2D Screen;
+			if (!OrdersSmokeProject(GetWorld(), B->SimToWorld(Cell.x + 0.5f, Cell.y + 0.5f, 0), Screen))
+			{
+				return false;
+			}
+			V->BeginSelectPress(Screen);
+			V->EndSelectPress(Screen, bShift);
+			return true;
+		};
+		if (!Click(At(11, 11), false) || O->GetSelectedZoneKind() != EZoneKind::Stockpile)
+		{
+			Fail(FString::Printf(TEXT("orders_zones: a click on the stockpile with the Build menu open picked zone kind %d"), static_cast<int32>(O->GetSelectedZoneKind())));
+		}
+		O->SetBuildMenuOpen(false);
+		// A zone cell nobody stands on (colonists come to sow it at once, and a shift click on a person picks the person).
+		colony::CellPos Free = At(10, 6);
+		for (int32 Y = 5; Y <= 6; ++Y)
+		{
+			for (int32 X = 9; X <= 12; ++X)
+			{
+				const colony::CellPos Cell = At(X, Y);
+				bool bTaken = false;
+				for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+				{
+					bTaken = bTaken || (View.category == colony::ThingCategory::Pawn && FMath::Abs(View.x - (Cell.x + 0.5f)) < 1.2f && FMath::Abs(View.y - (Cell.y + 0.5f)) < 1.2f);
+				}
+				if (!bTaken)
+				{
+					Free = Cell;
+					Y = 7;
+					break;
+				}
+			}
+		}
+		Click(Free, false);
+		if (O->GetSelectedZoneKind() != EZoneKind::None)
+		{
+			Fail(TEXT("orders_zones: a plain click without the Build menu picked a zone"));
+		}
+		if (!Click(Free, true) || O->GetSelectedZoneKind() != EZoneKind::Growing)
+		{
+			TArray<colony::Entity> Picked;
+			V->GetSelectedThings(Picked);
+			Fail(FString::Printf(TEXT("orders_zones: a shift click on the growing zone at %d, %d picked zone kind %d (%d things selected)"), Free.x, Free.y,
+				static_cast<int32>(O->GetSelectedZoneKind()), Picked.Num()));
+		}
+		// The picture: the growing zone's panel above the open Build menu.
+		O->SetBuildMenuOpen(true);
+		Click(At(11, 6), false);
+	};
+	Zones.Verify = [=, this]()
+	{
+		UOrdersSubsystem* O = Orders();
+		UOverseerSubsystem* V = Overseer();
+		if (!O || !V || !State->bSite)
+		{
+			return;
+		}
+		if (!State->bZonesDone)
+		{
+			Fail(TEXT("orders_zones: the clicks never ran"));
+			return;
+		}
+		FBox2D Panel;
+		FBox2D Menu;
+		if (O->GetSelectedZoneKind() != EZoneKind::Growing || !O->GetZonePanelRect(Panel))
+		{
+			Fail(FString::Printf(TEXT("orders_zones: the growing zone's panel is not up (zone kind %d)"), static_cast<int32>(O->GetSelectedZoneKind())));
+		}
+		else if (!O->GetBuildMenuRect(Menu) || FMath::Abs(Panel.Max.Y - Menu.Min.Y) > 4.0)
+		{
+			Fail(FString::Printf(TEXT("orders_zones: the panel's bottom (%.0f) is not on the Build menu's top (%.0f)"), Panel.Max.Y, Menu.Min.Y));
+		}
+		Notes.Add(FString::Printf(TEXT("orders_zones: panel %.0f x %.0f, crop details shown %d frames"), Panel.GetSize().X, Panel.GetSize().Y, O->GetCropTipFrames()));
+		V->ClearSelection();
+		if (O->GetSelectedZoneKind() != EZoneKind::None)
+		{
+			Fail(TEXT("orders_zones: clearing the selection (Esc) left the zone picked"));
+		}
+		O->SetBuildMenuOpen(false);
+	};
+	Phases.Add(MoveTemp(Zones));
 
 	// 4. Deconstruct a finished wall, then cancel plans, the mark on the wall and the mine marks.
 	FPhase Cancel;
