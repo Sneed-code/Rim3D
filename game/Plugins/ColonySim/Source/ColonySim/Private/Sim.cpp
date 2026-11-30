@@ -2791,6 +2791,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
+    fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -3623,6 +3624,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.visitor = true;
             view.visitRole = static_cast<uint8_t>(visitor->role);
             view.visit = visitor->visit;
+        }
+        if (const Pounce* pounce = reg.try_get<Pounce>(entity)) {
+            view.pouncing = pounce->stepsLeft > 0;
         }
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;

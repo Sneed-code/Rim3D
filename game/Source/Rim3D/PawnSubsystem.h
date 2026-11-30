@@ -132,6 +132,8 @@ struct FSimWornPiece
 	FVector HeadPropAt = FVector::ZeroVector;
 	float HeadPropYaw = 0.0f;
 	float HeadPropScale = 1.0f;
+	/** `visual.headProp.keepHair`: a face piece (goggles, masks, a headset) that leaves the hair drawn. */
+	bool bHeadPropKeepsHair = false;
 
 	/** Same item, def, stuff and meshes (what a rebuild of the components is for); wear and tint change in place. */
 	bool SameStructure(const FSimWornPiece& Other) const { return Item == Other.Item && Def == Other.Def && Stuff == Other.Stuff && Meshes == Other.Meshes && Cuts == Other.Cuts && HeadProp == Other.HeadProp; }

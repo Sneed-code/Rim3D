@@ -13,7 +13,7 @@
     "recoilRecoveryPerSecond": 0.002,
     "recoilSkillReduction": 0.025,
     "maxFlightSeconds": 120,
-    "apparelLayersOuterFirst": ["Overhead", "Shell", "Middle", "OnSkin"],
+    "apparelLayersOuterFirst": ["Overhead", "EyeCover", "Shell", "Middle", "OnSkin"],
     "reactionStepsBySkill": [15, 5],
     "leadBySkill": [0.4, 1.0],
     "leadErrorBySkill": [0.4, 0.05],

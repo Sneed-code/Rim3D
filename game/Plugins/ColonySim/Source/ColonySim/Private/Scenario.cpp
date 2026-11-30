@@ -539,6 +539,30 @@ void Sim::startScenario() {
     dropStacks("startingThings", 0, false);
     dropStacks("nearbyThings", 40, false);
     dropStacks("scatteredThings", 200, true);
+
+    // Wreckage (sneed 2026-12-01: ship chunks from the crash lie about the landing): buildings, each in the first free
+    // place it fits from `firstCell` metres of cells out, walking out in steps so they don't lie in a heap.
+    for (size_t i = 0; i < scenario->count("wreckage"); ++i) {
+        const std::string base = "wreckage." + std::to_string(i);
+        const std::string name = scenario->text((base + ".thing").c_str());
+        const DefId def = defs_->idOf("Things", name);
+        if (!def.valid()) {
+            setupErrors_.push_back("scenario '" + settings_.scenario + "': no Things def '" + name + "'");
+            return;
+        }
+        size_t index = static_cast<size_t>(std::max<int64_t>(0, scenario->integer((base + ".firstCell").c_str(), 300)));
+        for (int left = static_cast<int>(scenario->integer((base + ".count").c_str(), 1)); left > 0 && index < cells.size(); ++index) {
+            if (used.count(map_.index(cells[index])) != 0) {
+                continue;
+            }
+            const Rot4 rot = static_cast<Rot4>(rng.below(4));
+            if (things_->spawn(def, cells[index], 1, rot) != kNoEntity) {
+                used.insert(map_.index(cells[index]));
+                --left;
+                index += 150;  // the next one further out
+            }
+        }
+    }
 }
 
 // A newcomer who joins the colony (T2's wanderer and crashed survivor): made like the scenario's

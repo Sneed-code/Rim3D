@@ -568,6 +568,9 @@ void FighterSystem::step() {
             }
             continue;
         }
+        if (pouncing(pawn)) {
+            continue;  // in the air of a pounce: pounceStep carries it, and it strikes as it lands
+        }
         if (now() < f.dodgeUntil) {
             continue;  // out of the way of a shot: the plan waits until it has passed
         }
@@ -1932,6 +1935,9 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
     // before attacking; make it so they run into you, a lunging attack while running"): at a target getting away, or
     // running in at one, it goes from its run straight into the blow. It doesn't stop first, and its path stays, so the
     // chase goes straight on after it.
+    if (startPounce(pawn, f)) {
+        return true;  // a pouncing machine springs at its target from a few metres off
+    }
     if (melee_->soulsOn() && info(f.target) != nullptr && melee_->aiLunge(pawn, f.target)) {
         combat_.setStance(pawn, Stance::Standing);
         return true;
@@ -2461,6 +2467,104 @@ bool FighterSystem::afterLoad(std::string& error) {
     return true;
 }
 
+// ---- Pounce (sneed 2026-12-01: "a fast deadly predator robot") -------------------------------------------------------
+
+bool FighterSystem::pouncing(Entity pawn) const {
+    const Pounce* p = things_.registry().try_get<Pounce>(pawn);
+    return p != nullptr && p->stepsLeft > 0;
+}
+
+// A machine whose def has `pounce` springs at its melee target from between minRange and maxRange metres, on a clear
+// straight line on its own level, when its swing is ready and its last pounce was cooldown seconds ago.
+bool FighterSystem::startPounce(Entity pawn, Fighter& f) {
+    entt::registry& reg = things_.registry();
+    const Thing* thing = reg.try_get<Thing>(pawn);
+    if (thing == nullptr || melee_ == nullptr || info(f.target) == nullptr || !reg.all_of<Position>(f.target)) {
+        return false;
+    }
+    const Def& def = defs_.get(thing->def);
+    if (!def.has("pounce")) {
+        return false;
+    }
+    const Pounce* was = reg.try_get<Pounce>(pawn);
+    if ((was != nullptr && now() < was->readyAt) || !melee_->ready(pawn) || melee_->inReach(pawn, f.target)) {
+        return false;
+    }
+    const Position& a = reg.get<Position>(pawn);
+    const Position& b = reg.get<Position>(f.target);
+    if (a.level != b.level) {
+        return false;
+    }
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float d = std::sqrt(dx * dx + dy * dy);
+    const float minRange = static_cast<float>(def.number("pounce.minRange", 2.5));
+    const float maxRange = static_cast<float>(def.number("pounce.maxRange", 7.0));
+    if (d < minRange || d > maxRange || d < 1e-3f) {
+        return false;
+    }
+    const BodyMotionSystem& motion = combat_.motion();
+    for (float t = 0.25f; t < d - 0.5f; t += 0.25f) {
+        if (!motion.fits(pawn, a.x + dx * t / d, a.y + dy * t / d, a.level)) {
+            return false;  // a wall or trunk on the line: it runs round instead
+        }
+    }
+    const float perStep = static_cast<float>(def.number("pounce.speed", 12.0)) / static_cast<float>(kStepsPerRealSecondAt1x);
+    Pounce& p = reg.get_or_emplace<Pounce>(pawn);
+    p.dirX = dx / d;
+    p.dirY = dy / d;
+    p.perStep = std::max(0.05f, perStep);
+    // Enough steps to cross the gap (a little over, the target moves); it lands as soon as the target is in reach.
+    p.stepsLeft = std::clamp(static_cast<int>(std::ceil(d / p.perStep)) + 6, 1, 90);
+    p.readyAt = now() + static_cast<int64_t>(std::lround(def.number("pounce.cooldown", 6.0) * kStepsPerRealSecondAt1x));
+    if (f.walk != 0) {
+        stop(pawn, f);
+    }
+    if (Mover* mover = reg.try_get<Mover>(pawn)) {
+        mover->path.clear();
+        mover->next = 0;
+    }
+    if (Posture* posture = reg.try_get<Posture>(pawn)) {
+        posture->facingX = p.dirX;
+        posture->facingY = p.dirY;
+    }
+    combat_.setStance(pawn, Stance::Standing);
+    return true;
+}
+
+void FighterSystem::pounceStep() {
+    entt::registry& reg = things_.registry();
+    std::vector<Entity> springers;
+    for (const auto [e, p] : reg.view<Pounce>().each()) {
+        if (p.stepsLeft > 0) {
+            springers.push_back(e);
+        }
+    }
+    std::sort(springers.begin(), springers.end());
+    BodyMotionSystem& motion = combat_.motion();
+    for (const Entity e : springers) {
+        Pounce& p = reg.get<Pounce>(e);
+        const Fighter* f = reg.try_get<Fighter>(e);
+        Mover* mover = reg.try_get<Mover>(e);
+        const bool cannot = !things_.spawned(e) || health_.incapacitated(e) || reg.any_of<KnockedDown, Stunned>(e) || f == nullptr ||
+                            melee_ == nullptr || !reg.valid(f->target) || !things_.spawned(f->target);
+        if (cannot || melee_->inReach(e, f->target)) {
+            p.stepsLeft = 0;  // landed on it (or lost it): the next step's swing strikes
+        } else {
+            const float got = motion.sweep(e, p.dirX * p.perStep, p.dirY * p.perStep);
+            if (mover != nullptr) {
+                mover->vx = p.dirX * got;
+                mover->vy = p.dirY * got;
+            }
+            p.stepsLeft = got < 0.5f * p.perStep ? 0 : p.stepsLeft - 1;  // ran into something: it stops there
+        }
+        if (p.stepsLeft == 0 && mover != nullptr) {
+            mover->vx = 0.0f;
+            mover->vy = 0.0f;
+        }
+    }
+}
+
 void FighterSystem::hashThing(Entity e, StateHasher& h) const {
     const entt::registry& reg = things_.registry();
     const auto cell = [&h](CellPos c) {
@@ -2471,6 +2575,14 @@ void FighterSystem::hashThing(Entity e, StateHasher& h) const {
     if (const Faction* faction = reg.try_get<Faction>(e)) {
         h.add(uint64_t{0xFAC7});
         h.add(faction->id);
+    }
+    if (const Pounce* p = reg.try_get<Pounce>(e)) {
+        h.add(uint64_t{0x90C3});
+        h.add(p->stepsLeft);
+        h.add(p->readyAt);
+        h.add(p->dirX);
+        h.add(p->dirY);
+        h.add(p->perStep);
     }
     if (const Fighter* f = reg.try_get<Fighter>(e)) {
         h.add(uint64_t{0xF16E});
