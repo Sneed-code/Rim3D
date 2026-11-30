@@ -124,26 +124,138 @@ namespace
 		return Areas;
 	}
 
-	// Scalp hair styles: each a mesh on the bases (MPFB hairs, creator.json "hairs"), found by its material slot's name;
-	// the creator shows one (or none: bald).
+	// Scalp hair styles (sneed 2026-11-30: 50 of them, "gendered hair styles too so dont give men womens hair styles etc
+	// vice versa ... some are shared, eg bald afro"). Near the camera each is strand hair (assets/hair_grooms.json "creator"
+	// maps the label to its groom: grown on our heads, or a MetaHuman Creator groom moved onto them); further off the
+	// base's own hair mesh that looks most like it (MPFB hairs, creator.json "hairs", found by material slot name): Wigs
+	// lists them best first, separated by |, and the first the base has is drawn. Keep the order: a look stores the index.
+	enum class ECreatorHairWear : uint8
+	{
+		Both,
+		Women,
+		Men
+	};
 	struct FCreatorHairStyle
 	{
 		const char* Label;
-		const TCHAR* Key;  // in the slot name
+		const TCHAR* Wigs;  // nullptr: bald
+		ECreatorHairWear Wear;
+		float Common;       // how often a random person has it (among the styles of their sex)
 	};
 	const FCreatorHairStyle CreatorHairStyles[] = {
-		{"Bald", nullptr}, {"Long", TEXT("long01")}, {"Bob", TEXT("bob02")}, {"Ponytail", TEXT("ponytail01")}, {"Braid", TEXT("braid01")},
-		{"Short", TEXT("short02")}, {"Crop", TEXT("short04")}, {"Messy", TEXT("short_messy")}, {"Afro", TEXT("afro")}};
+		{"Bald", nullptr, ECreatorHairWear::Both, 0.4f},
+		{"Long", TEXT("long01"), ECreatorHairWear::Both, 3.0f},
+		{"Bob", TEXT("bob02|long01"), ECreatorHairWear::Women, 2.0f},
+		{"Ponytail", TEXT("ponytail01|long01"), ECreatorHairWear::Both, 2.0f},
+		{"Braid", TEXT("braid01|ponytail01|long01"), ECreatorHairWear::Women, 1.5f},
+		{"Short", TEXT("short02|short04"), ECreatorHairWear::Both, 3.0f},
+		{"Crop", TEXT("short04|short02"), ECreatorHairWear::Both, 2.0f},
+		{"Messy", TEXT("short_messy|short02"), ECreatorHairWear::Men, 2.0f},
+		{"Afro", TEXT("afro"), ECreatorHairWear::Both, 1.0f},
+		{"Wavy", TEXT("long01"), ECreatorHairWear::Women, 2.0f},
+		{"Natural curls", TEXT("long01"), ECreatorHairWear::Women, 1.0f},
+		{"Shoulder waves", TEXT("bob02|long01"), ECreatorHairWear::Women, 1.5f},
+		// The MetaHuman Creator's grooms (assets/metahuman_hair.json).
+		{"Long fine", TEXT("long01"), ECreatorHairWear::Women, 1.5f},
+		{"Long with bangs", TEXT("long01"), ECreatorHairWear::Women, 1.0f},
+		{"Long clumped", TEXT("long01"), ECreatorHairWear::Women, 0.7f},
+		{"Long afro curls", TEXT("afro|long01"), ECreatorHairWear::Both, 0.6f},
+		{"Bob with bangs", TEXT("bob02|short02"), ECreatorHairWear::Women, 1.0f},
+		{"Curly bob", TEXT("bob02|short02"), ECreatorHairWear::Women, 1.0f},
+		{"Messy bob", TEXT("bob02|short02"), ECreatorHairWear::Women, 1.0f},
+		{"Slick bob", TEXT("bob02|short02"), ECreatorHairWear::Women, 0.6f},
+		{"Straight bob", TEXT("bob02|short02"), ECreatorHairWear::Women, 1.0f},
+		{"Layered bob", TEXT("bob02|short02"), ECreatorHairWear::Women, 1.0f},
+		{"Layered", TEXT("bob02|long01"), ECreatorHairWear::Women, 1.0f},
+		{"Side fringe", TEXT("short02|short04"), ECreatorHairWear::Both, 1.0f},
+		{"Twisted braids", TEXT("braid01|long01"), ECreatorHairWear::Women, 0.6f},
+		{"Faux hawk", TEXT("short04|short02"), ECreatorHairWear::Men, 0.6f},
+		{"Mohawk", TEXT("short04|short02"), ECreatorHairWear::Men, 0.3f},
+		{"360 waves", TEXT("short04|short02"), ECreatorHairWear::Men, 0.6f},
+		{"Afro fade", TEXT("afro|short04"), ECreatorHairWear::Men, 0.6f},
+		{"Balding", TEXT("short04|short02"), ECreatorHairWear::Men, 0.5f},
+		{"Brush cut", TEXT("short04|short02"), ECreatorHairWear::Men, 1.0f},
+		{"Buzz cut", TEXT("short04|short02"), ECreatorHairWear::Both, 1.0f},
+		{"Casual", TEXT("short02|short04"), ECreatorHairWear::Men, 1.5f},
+		{"Clean cut", TEXT("short04|short02"), ECreatorHairWear::Men, 1.5f},
+		{"Coils", TEXT("afro|short02"), ECreatorHairWear::Both, 0.7f},
+		{"Coil buzz", TEXT("short04|short02"), ECreatorHairWear::Men, 0.6f},
+		{"Cornrows", TEXT("short02|short04"), ECreatorHairWear::Both, 0.5f},
+		{"Curly fade", TEXT("short04|short02"), ECreatorHairWear::Men, 0.7f},
+		{"Thinning", TEXT("short04|short02"), ECreatorHairWear::Men, 0.4f},
+		{"Low ponytail", TEXT("ponytail01|long01"), ECreatorHairWear::Both, 1.0f},
+		{"Tousled", TEXT("short_messy|short02"), ECreatorHairWear::Both, 1.0f},
+		{"Pixie", TEXT("short02"), ECreatorHairWear::Women, 1.0f},
+		{"Pulled back", TEXT("ponytail01|short02"), ECreatorHairWear::Women, 1.0f},
+		{"Receding", TEXT("short_messy|short04|short02"), ECreatorHairWear::Men, 0.5f},
+		{"Short fringe", TEXT("short04|short02"), ECreatorHairWear::Men, 1.0f},
+		{"Slicked back", TEXT("short04|short02"), ECreatorHairWear::Men, 0.8f},
+		{"Swept up", TEXT("short02"), ECreatorHairWear::Women, 0.8f},
+		{"Updo", TEXT("short02|ponytail01"), ECreatorHairWear::Women, 0.8f},
+		{"Braided updo", TEXT("braid01|short02"), ECreatorHairWear::Women, 0.6f},
+		{"Buns", TEXT("short02|ponytail01"), ECreatorHairWear::Women, 0.6f},
+	};
+	constexpr int32 CreatorHairStyleCount = UE_ARRAY_COUNT(CreatorHairStyles);
+	// Every hair mesh any style draws far off.
+	const TCHAR* const CreatorWigKeys[] = {TEXT("long01"), TEXT("bob02"), TEXT("ponytail01"), TEXT("braid01"), TEXT("short02"), TEXT("short04"),
+		TEXT("short_messy"), TEXT("afro")};
 	bool CreatorIsHairSlot(const FString& Slot)
 	{
-		for (const FCreatorHairStyle& Style : CreatorHairStyles)
+		for (const TCHAR* Key : CreatorWigKeys)
 		{
-			if (Style.Key && Slot.Contains(Style.Key))
+			if (Slot.Contains(Key))
 			{
 				return true;
 			}
 		}
 		return false;
+	}
+	bool CreatorHairFits(const FCreatorHairStyle& Style, bool bFemale)
+	{
+		return Style.Wear == ECreatorHairWear::Both || (Style.Wear == ECreatorHairWear::Women) == bFemale;
+	}
+	/** The hair mesh a style draws far off on a base with these slots: its first wig the base has (empty: none, or bald). */
+	FString CreatorHairWig(const FCreatorHairStyle& Style, const TArray<FName>& Slots)
+	{
+		if (!Style.Wigs)
+		{
+			return FString();
+		}
+		TArray<FString> Keys;
+		FString(Style.Wigs).ParseIntoArray(Keys, TEXT("|"));
+		for (const FString& Key : Keys)
+		{
+			for (const FName& Slot : Slots)
+			{
+				if (Slot.ToString().Contains(Key))
+				{
+					return Key;
+				}
+			}
+		}
+		return FString();
+	}
+	/** A random style for a person of this sex, by how common each is. */
+	int32 CreatorRandomHair(FRandomStream& R, bool bFemale)
+	{
+		float Total = 0.0f;
+		for (const FCreatorHairStyle& Style : CreatorHairStyles)
+		{
+			Total += CreatorHairFits(Style, bFemale) ? Style.Common : 0.0f;
+		}
+		float Pick = R.FRand() * Total;
+		for (int32 h = 0; h < CreatorHairStyleCount; ++h)
+		{
+			if (CreatorHairFits(CreatorHairStyles[h], bFemale))
+			{
+				Pick -= CreatorHairStyles[h].Common;
+				if (Pick <= 0.0f)
+				{
+					return h;
+				}
+			}
+		}
+		return bFemale ? 1 : 5;
 	}
 
 	// The face: MakeHuman's 34 expression units, each a morph Face_<unit> on the creator bases (mh_creator.py), and
@@ -235,7 +347,7 @@ namespace
 		{TEXT("bodyWaist"), TEXT("ShapeWaist"), "Narrow to thick waist", true, 0.30f},
 		{TEXT("bodyHips"), TEXT("ShapeHips"), "Narrow to wide hips", true, 0.32f},
 		{TEXT("bodyBelly"), TEXT("ShapeBelly"), "Flat to round belly", true, 0.26f},
-		{TEXT("bodyButt"), TEXT("ShapeButt"), "Flat to full bottom", true, 0.32f},
+		{TEXT("bodyButt"), TEXT("ShapeButt"), "Buttocks: flat to full", true, 0.32f},
 		{TEXT("bodyThighs"), TEXT("ShapeThighs"), "Slim to thick thighs", true, 0.30f},
 		{TEXT("bodyCalves"), TEXT("ShapeCalves"), "Slim to thick calves", true, 0.28f},
 		{TEXT("bodyArms"), TEXT("ShapeArms"), "Slim to thick arms", true, 0.28f},
@@ -824,11 +936,8 @@ namespace
 		P.Pigment = R.FRandRange(0.3f, 0.7f);
 		P.PubicDensity = R.FRandRange(0.7f, 1.0f);
 		P.PubicCurl = R.FRandRange(0.5f, 1.0f);
-		// Styles each base has (mh_creator's "hairs"): long, bob, ponytail, braid, short for women; short, crop, messy, long,
-		// ponytail for men, now and then bald.
-		static const int32 Women[] = {1, 1, 2, 3, 4, 5};
-		static const int32 Men[] = {5, 5, 6, 7, 1, 3, 0};
-		P.HairStyle = P.bFemale ? Women[R.RandRange(0, UE_ARRAY_COUNT(Women) - 1)] : Men[R.RandRange(0, UE_ARRAY_COUNT(Men) - 1)];
+		// A style worn by their sex, the common ones more often (CreatorHairStyles' Common).
+		P.HairStyle = CreatorRandomHair(R, P.bFemale);
 		// The people they come from, then their colouring, face and build from it.
 		const TArray<FCreatorEthnicity>& List = CreatorEthnicities();
 		TArray<float> Common;
@@ -961,6 +1070,7 @@ namespace
 			Anim->SetSoftTissueEnabled(P.bJiggle);
 			Anim->SetBreastJiggle(P.BreastJiggle);
 			Anim->SetBreastSize(P.bFemale ? P.Breasts : -1.0f, P.Weight);
+			Anim->SetButtSize(P.FaceShape[CreatorShapeIndex(TEXT("bodyButt"))]);
 			Anim->SetBodySoftness(P.Weight, P.Muscle, P.Older);
 			// The tail bones swing only under a tail on show (the imp's, or the Beast-Strain's furred one on the same bones).
 			Anim->SetTailAmount(P.Kind == ECreatorKind::Beast ? 1.0f : P.Tail);
@@ -1161,14 +1271,15 @@ namespace
 		}
 		// Only the chosen hair style shows (none under strand hair).
 		const int32 Style = bGroom ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
-		const FCreatorHairStyle& Chosen = CreatorHairStyles[FMath::Clamp(Style, 0, static_cast<int32>(UE_ARRAY_COUNT(CreatorHairStyles)) - 1)];
+		const FCreatorHairStyle& Chosen = CreatorHairStyles[FMath::Clamp(Style, 0, CreatorHairStyleCount - 1)];
+		const FString Wig = CreatorHairWig(Chosen, Slots);
 		TArray<int32> WigSections;
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
 			const FString Slot = Slots[i].ToString();
 			if (CreatorIsHairSlot(Slot))
 			{
-				const bool bShown = Chosen.Key && Slot.Contains(Chosen.Key);
+				const bool bShown = !Wig.IsEmpty() && Slot.Contains(Wig);
 				Mesh->ShowMaterialSection(i, 0, bShown, 0);
 				if (bShown)
 				{
@@ -1183,7 +1294,7 @@ namespace
 			FString Base = Mesh->GetSkeletalMeshAsset() ? Mesh->GetSkeletalMeshAsset()->GetName() : FString();
 			Base.RemoveFromStart(TEXT("SK_MH_"));
 			// Under a drawn hat or helmet (or with -CreatorHairHat) the under-a-hat version: pressed flat above the brim, hanging below it.
-			Strands->Want(Mesh, Base, bGroom || !Chosen.Key ? FString() : FString(UTF8_TO_TCHAR(Chosen.Label)), HairColour, WigSections,
+			Strands->Want(Mesh, Base, bGroom || !Chosen.Wigs ? FString() : FString(UTF8_TO_TCHAR(Chosen.Label)), HairColour, WigSections,
 				Pawn.WearsDrawnHeadwear() || FParse::Param(FCommandLine::Get(), TEXT("CreatorHairHat")));
 		}
 		// The panel's colour is as seen (sRGB); the skin material takes it linear, as FSimPawnLooks::Skin is.
@@ -1511,7 +1622,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 		FString HairLabel;
 		if (FParse::Value(FCommandLine::Get(), TEXT("CreatorHair="), HairLabel))
 		{
-			for (int32 h = 0; h < static_cast<int32>(UE_ARRAY_COUNT(CreatorHairStyles)); ++h)
+			for (int32 h = 0; h < CreatorHairStyleCount; ++h)
 			{
 				if (HairLabel == UTF8_TO_TCHAR(CreatorHairStyles[h].Label))
 				{
@@ -2418,19 +2529,13 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					{
 						const int32 Current = P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5);
 						int32 Shown = 0;
-						for (int32 h = 0; h < static_cast<int32>(UE_ARRAY_COUNT(CreatorHairStyles)); ++h)
+						for (int32 h = 0; h < CreatorHairStyleCount; ++h)
 						{
-							// Only the styles this base has (and bald).
-							const TCHAR* Key = CreatorHairStyles[h].Key;
-							bool bHas = Key == nullptr;
-							if (const ASimPawnActor* Pawn = Pawns->FindPawn(P.Thing); Pawn && Pawn->GetMakeHumanMesh() && Key)
-							{
-								for (const FName& Slot : Pawn->GetMakeHumanMesh()->GetMaterialSlotNames())
-								{
-									bHas |= Slot.ToString().Contains(Key);
-								}
-							}
-							if (!bHas)
+							// Only the styles of this person's sex (and bald).
+							const ASimPawnActor* Pawn = Pawns->FindPawn(P.Thing);
+							if (!CreatorHairFits(CreatorHairStyles[h], P.bFemale) ||
+								(CreatorHairStyles[h].Wigs && Pawn && Pawn->GetMakeHumanMesh() &&
+									CreatorHairWig(CreatorHairStyles[h], Pawn->GetMakeHumanMesh()->GetMaterialSlotNames()).IsEmpty()))
 							{
 								continue;
 							}
@@ -3104,7 +3209,7 @@ FString CreatorPeople::EthnicFeatureLabel(int32 Index)
 
 int32 CreatorPeople::HairStyleCount()
 {
-	return UE_ARRAY_COUNT(CreatorHairStyles);
+	return CreatorHairStyleCount;
 }
 
 FString CreatorPeople::HairStyleLabel(int32 Index)
@@ -3118,22 +3223,17 @@ bool CreatorPeople::HasHairStyle(int32 Index, const ASimPawnActor& Pawn)
 	{
 		return false;
 	}
-	const TCHAR* Key = CreatorHairStyles[Index].Key;
-	if (!Key)
-	{
-		return true;
-	}
+	const FCreatorHairStyle& Style = CreatorHairStyles[Index];
 	const USkeletalMeshComponent* Mesh = Pawn.GetMakeHumanMesh();
 	if (!Mesh)
 	{
+		return !Style.Wigs;
+	}
+	// Women's styles on women, men's on men (the base tells which), and a far-off hair mesh the base has.
+	const bool bFemale = Mesh->GetSkeletalMeshAsset() && Mesh->GetSkeletalMeshAsset()->GetName().Contains(TEXT("Female"));
+	if (!CreatorHairFits(Style, bFemale))
+	{
 		return false;
 	}
-	for (const FName& Slot : Mesh->GetMaterialSlotNames())
-	{
-		if (Slot.ToString().Contains(Key))
-		{
-			return true;
-		}
-	}
-	return false;
+	return !Style.Wigs || !CreatorHairWig(Style, Mesh->GetMaterialSlotNames()).IsEmpty();
 }

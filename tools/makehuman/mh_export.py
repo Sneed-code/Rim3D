@@ -42,7 +42,7 @@ def log(*a):
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mh_common import (add_hair_bones, fit_garments, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, follow_soft_bones, add_tail, add_tusks, dump_vertices,  # noqa: E402
+from mh_common import (add_hair_bones, fit_garments, follow_skin_morphs, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, follow_soft_bones, add_tail, add_tusks, dump_vertices,  # noqa: E402
                        fuller_labia, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
                        write_materials)
 
@@ -250,6 +250,7 @@ try:
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
+        follow_skin_morphs(body, garments, log=log)
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, log=log)
         prepare_for_unreal(rig, garments)
         export_garments(rig, garments, garments_out, log=log)

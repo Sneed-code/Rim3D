@@ -436,3 +436,27 @@ that, so the scalp now follows the hair instead:
   0.43, blond 0.2, platinum 0.08, the Drow's white 0).
 - **Eyelashes:** their material was never tinted, so every lash was the texture's own pale colour. Now near black with
   18% of the hair colour; the Drow's take the hair colour.
+
+## MetaHuman styles and 50 in the creator (sneed, 2026-11-30)
+
+sneed: "we have 7 we need a total of 50 ... gendered ... does meta human have ethnicity type hair styles?" It does: the
+MetaHuman Creator plugin ships 38 strand grooms (`/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair`), among them
+360 waves, afro fade, coil, coil buzz cut, cornrows, curly fade, twisted braids and long afro curls.
+
+- **Export** (art step `metahuman-hair-export`, `ScanSkin -Hair`): reads `assets/metahuman_hair.json`, writes the groom
+  head (`mesh_head.json`) and each groom's strands from its hair description (`<Groom>.strands`: `RHS1`, curve count,
+  point count, points per curve, xyz in cm) to `game/Saved/MetaHumanHair`.
+- **Onto our heads** (`tools/makehuman/mh_hair_import.py`, called by `grow_hair.py --metahuman`): the MetaHuman head is
+  turned to face the same way, then a per-axis scale and move are fitted to the cranium (skull spheres, then six rounds
+  of closest points). Each strand follows; its root is shifted onto our scalp and every point pushed 1.2 mm clear of the
+  skin. Thinned to the style's budget (60000; drawn width grows to keep it as full, at most 1.6x) and resampled every
+  4 mm. From there it is written like a grown style: collision barrier, guides, a pressed-flat hat version, slider fit.
+  A groom whose `.strands` is missing is skipped, and the creator hides styles with no groom.
+- **Creator table** (`SmokeTestCreator.cpp` `CreatorHairStyles`): 50 entries, each women's, men's or both; random
+  colonists pick only from their own and the shared ones. Indices 0-8 stay as before so saved characters keep theirs.
+- **Grown additions**: `NaturalCurls` (sneed liked the curly look of the braid's loose moment), `ShoulderWavy`, and the
+  existing `LongWavy` now in the menu.
+- **Short sank into the skull**: four forehead collision shapes (30 head shapes), and a narrower, crossing parting so
+  the scalp no longer shows through.
+- **Braids exploded into loose hair then re-bundled**: the soft-tip bend constraint let guides relax out of the plait's
+  zigzag. `assets/hair_grooms.json` `"bend"` gives braids a stiff root-to-tip bend (0.5 to 1.0) in `HairGrooms`.

@@ -128,3 +128,12 @@ To make the assets again: `python tools/clothes_art.py` (hat download), then
 `UnrealEditor-Cmd.exe game\Rim3D.uproject -run=ClothesArt -unattended -nosplash -AllowCommandletRendering`
 (about 1 minute, after the PawnLooks commandlet). Run it again after pulling U16: it adds the skin meshes and the
 torn-look material.
+
+## Following the skin (sneed, 2026-11-30)
+
+Thin builds left tops floating at the shoulders and the biggest builds clipped: MakeHuman fits each garment per body
+shape, and summing those fits for a mix of sliders doesn't match the summed body. `mh_common.follow_skin_morphs` (run in
+`garments-fit`) gives each garment point a spot on the nearest skin triangle (barycentric plus an offset along its
+normal) and, for every body shape key, moves it with that spot. Within 3 cm of the skin a point follows the skin fully;
+beyond 7 cm it keeps MakeHuman's fit; between, a blend. Breast and other independent sliders are body shape keys too, so
+they carry the garment the same way.

@@ -328,6 +328,12 @@ public:
 	static void BreastSpringFor(float Looseness, float Mass, float& OutStiffness, float& OutDamping, float& OutRoom);
 	float GetBreastLooseness() const { return BreastLooseness; }
 	float GetBreastMass() const { return BreastMass; }
+	/** How full the buttocks are (the creator's "Buttocks" slider, bodyButt -1 flat .. 1 full): fuller ones are heavier, so
+	 *  they jiggle lower, slower and further (sneed 2026-11-30: "increase jiggle as size increases"); 0 is the body as it was. */
+	void SetButtSize(float Size);
+	float GetButtMass() const { return ButtMass; }
+	/** The buttock spring's base stiffness and room for its mass (1 the default body's), before the body's softness. */
+	static void ButtSpringFor(float Mass, float BaseStiffness, float BaseRoom, float& OutStiffness, float& OutRoom);
 	/** How much tail the body shows (0 none, the default: the tail bones stay still .. 1 a full tail that swishes). */
 	void SetTailAmount(float Amount);
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
@@ -400,6 +406,8 @@ private:
 	float BodySoftness = 0.5f;
 	float BreastLooseness = 0.0f;  // SetBreastJiggle
 	float BreastMass = 1.0f;       // SetBreastSize: the breasts' mass against the default body's (about 0.35 .. 2.6)
+	float ButtMass = 1.0f;         // SetButtSize: the buttocks' mass against the default body's (about 0.5 .. 2)
+	void ApplyButtSpring();
 	void ApplyBreastSpring();
 
 	/** A dent in the skin where a hit landed (M_MH_SkinDetail's SkinDent, custom primitive data 16 to 25): pushed in along
