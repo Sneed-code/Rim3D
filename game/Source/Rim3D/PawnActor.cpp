@@ -4608,7 +4608,7 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	// physics took it: 50-70 cm off, any way, so finishers came down beside the drawn body or kneeled on it (PC round 4,
 	// sneed 2026-11-22). While it falls (and again after a push wakes it), its pelvis is steered back over the spot, as a
 	// velocity the whole body eases toward. A body asleep is left alone (no slide once it lies).
-	if (!Body || !Body->IsSimulatingPhysics() || !Body->RigidBodyIsAwake() || RagdollSeconds > 2.5f || DeltaTime <= 0.0f)
+	if (!Body || !Body->IsSimulatingPhysics() || RagdollSeconds > 8.0f || DeltaTime <= 0.0f)
 	{
 		return;
 	}
@@ -4621,9 +4621,25 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	FVector Off = SimSpot - At;
 	Off.Z = 0.0;
 	const double Dist = Off.Size();
+	// After the fall (2.5 s) only a body still well off its spot (PC smoke 2026-11-30: lying 70 cm off it, so every blow
+	// at the downed came down beside it) is woken and drawn back, slowly, once; one close enough is left asleep.
+	constexpr double TetherLateCm = 30.0;
+	const bool bLate = RagdollSeconds > 2.5f;
+	if (bLate && Dist <= TetherLateCm && !Body->RigidBodyIsAwake())
+	{
+		return;
+	}
+	if (!bLate && !Body->RigidBodyIsAwake())
+	{
+		return;
+	}
+	if (bLate && !Body->RigidBodyIsAwake())
+	{
+		Body->WakeAllRigidBodies();
+	}
 	constexpr double TetherDeadCm = 8.0;
 	constexpr double TetherRate = 4.0;        // per second: the speed it wants is this times how far off it is
-	constexpr double TetherMaxSpeed = 200.0;  // cm/s
+	const double TetherMaxSpeed = bLate ? 90.0 : 200.0;  // cm/s
 	constexpr double TetherGrip = 20.0;       // per second: how fast its speed eases to that
 	FVector Want = FVector::ZeroVector;
 	if (Dist > TetherDeadCm)

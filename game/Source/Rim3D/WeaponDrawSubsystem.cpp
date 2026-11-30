@@ -66,6 +66,8 @@ namespace
 		TEXT("Weapons.BladeGlow"), 1.0f, TEXT("How bright a glowing blade's plasma sheath is (defs visual.glow, the monosword), 0 none."), ECVF_Default);
 	TAutoConsoleVariable<float> GWeaponBladeLight(
 		TEXT("Weapons.BladeLight"), 1.0f, TEXT("How bright a glowing blade's own light is (defs visual.glow candela times this), 0 none."), ECVF_Default);
+	TAutoConsoleVariable<int32> GWeaponBladeGlowDebug(
+		TEXT("Weapons.BladeGlowDebug"), 0, TEXT("1 lights a glowing blade's sheath over the whole model at 20 times its brightness (to see whether it draws at all)."), ECVF_Default);
 	const TCHAR* const WeaponPlasmaSheathPath = TEXT("/Game/Rim3D/Generated/Fights/M_PlasmaSheath2.M_PlasmaSheath2");
 	// A glowing blade lights over this long as it is drawn, and goes out as fast as it is put away (seconds).
 	constexpr float WeaponGlowIgnite = 0.35f;
@@ -2027,6 +2029,10 @@ void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, floa
 			Sheath->SetScalarParameterValue(TEXT("Glow"), 0.0f);
 			Body->SetOverlayMaterial(Sheath);
 			Shown.GlowSheath = Sheath;
+			const FBox MeshBox = Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
+			UE_LOG(LogWeaponDraw, Display, TEXT("BLADE GLOW %s: sheath %s on %s (overlay %s), blade %.1f..%.1f cm, mesh X %.1f..%.1f cm, scale %.2f"),
+				UTF8_TO_TCHAR(Def.defName().c_str()), *Parent->GetName(), *Body->GetStaticMesh()->GetName(),
+				Body->GetOverlayMaterial() ? *Body->GetOverlayMaterial()->GetName() : TEXT("none"), From, To, MeshBox.Min.X, MeshBox.Max.X, Size);
 		}
 		else
 		{
@@ -2068,7 +2074,10 @@ void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, floa
 	if (UMaterialInstanceDynamic* Mid = Shown.GlowSheath.Get())
 	{
 		Mid->SetScalarParameterValue(TEXT("Glow"), Shown.Glow * FMath::Max(0.0f, Sheath > 0.0f ? 1.0f : 0.0f));
-		Mid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Def.number("visual.glow.intensity", 4.0)) * FMath::Max(0.0f, Sheath));
+		const bool bDebug = GWeaponBladeGlowDebug.GetValueOnGameThread() != 0;
+		Mid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Def.number("visual.glow.intensity", 4.0)) * FMath::Max(0.0f, Sheath) * (bDebug ? 20.0f : 1.0f));
+		Mid->SetScalarParameterValue(TEXT("BladeFrom"), bDebug ? -1000.0f : From);
+		Mid->SetScalarParameterValue(TEXT("BladeTo"), bDebug ? 1000.0f : To);
 	}
 	if (UPointLightComponent* Light = Shown.GlowLight.Get())
 	{
