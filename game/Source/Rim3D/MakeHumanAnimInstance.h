@@ -169,6 +169,21 @@ struct FMakeHumanCapsule
 	float Radius = 0.0f;
 };
 
+/** A weapon's shape: many small tubes, in groups along the barrel, each group with a tube round all of its own (the arm
+ *  solver skips a group whose bound the arm doesn't reach). */
+struct FMakeHumanShape
+{
+	struct FGroup
+	{
+		FMakeHumanCapsule Bound;
+		int32 First = 0;
+		int32 Count = 0;
+	};
+	TArray<FMakeHumanCapsule> Tubes;
+	TArray<FGroup> Groups;
+	int32 Num() const { return Tubes.Num(); }
+};
+
 /** A hand's goal for the arm solver (FMakeHumanArmsNode). */
 struct FMakeHumanHandGoal
 {
@@ -187,7 +202,7 @@ struct FMakeHumanHandGoal
 	FVector ElbowPoint = FVector::ZeroVector;
 	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
 	 *  instead of through it (docs/design/weapon-hold.md, "Arms clear of the gun"). Set on the main hand's goal. */
-	TArray<FMakeHumanCapsule> Obstacles;
+	FMakeHumanShape Obstacles;
 };
 
 /**

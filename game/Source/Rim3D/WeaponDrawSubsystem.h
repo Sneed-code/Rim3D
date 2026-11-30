@@ -285,7 +285,7 @@ private:
 	 *  MakeHuman hands (the weapon then follows the hand as before). */
 	bool PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
 				   float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
-				   const TArray<FMakeHumanCapsule>* Shape = nullptr);
+				   const FMakeHumanShape* Shape = nullptr);
 	UStaticMeshComponent* MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh);
 	void HoldPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;
 	void HolsterPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;

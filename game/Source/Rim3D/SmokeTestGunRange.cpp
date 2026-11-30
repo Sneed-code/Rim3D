@@ -153,6 +153,8 @@ namespace
 		float ClipWorst = 0.0f;
 		float ClipNaturalWorst = 0.0f;
 		TMap<FString, float> ClipWorstBy;
+		TSet<FString> ShapeNoted;
+		TMap<FString, int32> ShortBy;  // hand-frames off the grip per gun, view and arm
 		float ArmWorstTwist = 0.0f;
 		float ArmWorstWrist = 0.0f;
 		float ArmWorstElbow = 0.0f;
@@ -811,7 +813,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					const UStaticMeshComponent* GunNow = Draw ? Draw->GetHandsComponent(State->Player) : nullptr;
 					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && GunNow && GunNow->IsVisible())
 					{
-						const TArray<FMakeHumanCapsule>& GunShape = HoldDraw::WeaponShape(GunNow);
+						const FMakeHumanShape& GunShape = HoldDraw::WeaponShape(GunNow);
 						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
 						float SolvedClip = 0.0f, NaturalClip = 0.0f;
 						Anim->GetArmClip(bRight, SolvedClip, NaturalClip);
@@ -828,8 +830,22 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 								colony::arm::ArmAngles AskedNow;
 								float CurlNow = 0.0f, SwingNow = 0.0f;
 								Anim->GetWantedArm(bRight, AskedNow, CurlNow, SwingNow);
-								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f, natural elbow would be %.1f; elbow swung %.0f deg; %d tubes)"),
-									*ClipKey, DrawnClip, SolvedClip, NaturalClip, SwingNow, GunShape.Num()));
+								// Where the arm is in the gun's own frame (x out of the muzzle, y right, z up, cm from the grip),
+								// so a note says which part of the gun the arm goes through.
+								const FTransform GunT = GunNow->GetComponentTransform();
+								const auto InGun = [&GunT, Mesh](const TCHAR* ArmBone)
+								{
+									const FVector InGunAt = GunT.InverseTransformPosition(Mesh->GetSocketLocation(ArmBone));
+									return FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), InGunAt.X, InGunAt.Y, InGunAt.Z);
+								};
+								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s"),
+									*ClipKey, DrawnClip, SolvedClip, NaturalClip, SwingNow, *InGun(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l")),
+									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l"))));
+								if (!State->ShapeNoted.Contains(Label()))
+								{
+									State->ShapeNoted.Add(Label());
+									Notes.Add(FString::Printf(TEXT("gunrange: SHAPE %s: %s"), *Label(), *HoldDraw::DescribeShape(GunShape)));
+								}
 							}
 						}
 						WorstClip = FMath::Max(WorstClip, DrawnClip);
@@ -837,6 +853,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					if (Short > 3.0f || Gap > 3.0f)
 					{
 						++State->ArmShort;
+						++State->ShortBy.FindOrAdd(FString::Printf(TEXT("%s %s"), *Key, Body->GetAimBlend() > 0.5f ? TEXT("aimed") : TEXT("ready")));
 						int32& N = State->ArmFailsBy.FindOrAdd(Key + TEXT(" short"));
 						if (N++ < 2)
 						{
@@ -1481,6 +1498,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				Line += FString::Printf(TEXT("%s%s %.1f"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K]);
 			}
 			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm): %s"), *Line));
+			FString ShortLine;
+			for (const TPair<FString, int32>& Pair : State->ShortBy)
+			{
+				ShortLine += FString::Printf(TEXT("%s%s %d"), ShortLine.IsEmpty() ? TEXT("") : TEXT(", "), *Pair.Key, Pair.Value);
+			}
+			Notes.Add(FString::Printf(TEXT("gunrange: hand-frames off the grip per gun: %s"), *ShortLine));
 		}
 		// A few frames at a switch or a blend are allowed (under 2%); more is a hold whose arm goes through the gun.
 		if (State->ClipFrames > 0 && State->ClipBad * 50 > State->ClipFrames)

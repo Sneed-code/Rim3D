@@ -253,3 +253,23 @@ TEST_CASE("Arm clearance: the elbow swings round a stock that lies where the nat
                                            kArmRight, true);
     CHECK(free.swivel == doctest::Approx(0.0));
 }
+
+TEST_CASE("Arm clearance: grouped obstacles read the same as the flat list, and far groups are skipped") {
+    const V3 shoulder{0, 18, 145};
+    const V3 elbow{-5, 22, 117};
+    const V3 wrist{20, 14, 110};
+    const V3 mid = mul(add(elbow, wrist), 0.5);
+    // Group 0: two tubes far away; group 1: one through the forearm.
+    const Capsule items[3] = {Capsule{V3{200, 0, 0}, V3{210, 0, 0}, 2.0}, Capsule{V3{200, 5, 0}, V3{210, 5, 0}, 2.0},
+                              Capsule{add(mid, V3{0, 0, -10}), add(mid, V3{0, 0, 10}), 2.0}};
+    ArmObstacles flat;
+    flat.items = items;
+    flat.count = 3;
+    const ObstacleGroup groups[2] = {ObstacleGroup{Capsule{V3{200, 2.5, 0}, V3{210, 2.5, 0}, 5.0}, 0, 2},
+                                     ObstacleGroup{Capsule{add(mid, V3{0, 0, -10}), add(mid, V3{0, 0, 10}), 2.5}, 2, 1}};
+    ArmObstacles grouped = flat;
+    grouped.groups = groups;
+    grouped.groupCount = 2;
+    CHECK(armClip(shoulder, elbow, wrist, grouped) == doctest::Approx(armClip(shoulder, elbow, wrist, flat)));
+    CHECK(armClip(shoulder, elbow, wrist, grouped) > 3.0);
+}

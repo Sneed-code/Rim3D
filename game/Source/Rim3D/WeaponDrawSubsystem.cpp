@@ -940,7 +940,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				Points.Stock = HoldDraw::StockFromBounds(Bounds, Art->Sight);
 			}
 			// A gun's shape goes to the arm solver, so both elbows swing round it, never through it (sneed 2026-11-30).
-			const TArray<FMakeHumanCapsule>* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
+			const FMakeHumanShape* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
 			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced, GunShape);
 			bAnyPinned = bAnyPinned || bPinned;
 			Pawn.PinMain = Points.Main * Size;
@@ -1108,7 +1108,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 // still on its grip.
 bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
 									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
-									 const TArray<FMakeHumanCapsule>* Shape)
+									 const FMakeHumanShape* Shape)
 {
 	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
 	if (!Mesh || !Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) || !HoldDraw::HasHand(Mesh, true) || !HoldDraw::HasHand(Mesh, false) ||

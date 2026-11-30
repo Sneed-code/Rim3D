@@ -125,9 +125,19 @@ COLONY_API double capsuleOverlap(const Capsule& a, const Capsule& b);
 // The arm's flesh as capsules against obstacles. The forearm's last `handFree` cm before the wrist is left out: that
 // part of the arm sits on the grip it holds (a pistol grip's palm, a fore-end in the support hand), so touching there
 // is holding, not clipping. `skin` cm of overlap is allowed everywhere (an arm resting on a stock touches it).
+//
+// Many small tubes (a gun's surface) may come in groups, each with a bounding tube round all of its own: a group whose
+// bound the arm doesn't reach is skipped, so a detailed shape costs little away from the arm.
+struct ObstacleGroup {
+    Capsule bound;
+    int first = 0;
+    int count = 0;
+};
 struct ArmObstacles {
     const Capsule* items = nullptr;
     int count = 0;
+    const ObstacleGroup* groups = nullptr;  // optional: when given, only the items in groups are tested, group by group
+    int groupCount = 0;
     double upperRadius = 5.0;  // the upper arm's half-thickness
     double lowerRadius = 4.0;  // the forearm's
     double handFree = 8.0;

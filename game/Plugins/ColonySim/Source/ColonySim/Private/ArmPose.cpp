@@ -239,12 +239,30 @@ double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmOb
     const Capsule foreArm{elbow, bForearm ? add(elbow, mul(normal(sub(wrist, elbow)), keep)) : elbow, obstacles.lowerRadius};
     double upperDeep = 0.0;
     double lowerDeep = 0.0;
-    for (int i = 0; i < obstacles.count; ++i) {
-        const Capsule& o = obstacles.items[i];
-        upperDeep = std::max(upperDeep, capsuleOverlap(upperArm, o) - obstacles.skin);
-        if (bForearm) {
-            lowerDeep = std::max(lowerDeep, capsuleOverlap(foreArm, o) - obstacles.skin);
+    const auto testRange = [&](int first, int count, bool bUpper, bool bLower) {
+        const int last = std::min(obstacles.count, first + count);
+        for (int i = std::max(0, first); i < last; ++i) {
+            const Capsule& o = obstacles.items[i];
+            if (bUpper) {
+                upperDeep = std::max(upperDeep, capsuleOverlap(upperArm, o) - obstacles.skin);
+            }
+            if (bLower) {
+                lowerDeep = std::max(lowerDeep, capsuleOverlap(foreArm, o) - obstacles.skin);
+            }
         }
+    };
+    if (obstacles.groups != nullptr && obstacles.groupCount > 0) {
+        for (int g = 0; g < obstacles.groupCount; ++g) {
+            const ObstacleGroup& group = obstacles.groups[g];
+            // Only deeper than the skin counts, so a bound the arm only grazes by that much can be skipped.
+            const bool bUpper = capsuleOverlap(upperArm, group.bound) > obstacles.skin;
+            const bool bLower = bForearm && capsuleOverlap(foreArm, group.bound) > obstacles.skin;
+            if (bUpper || bLower) {
+                testRange(group.first, group.count, bUpper, bLower);
+            }
+        }
+    } else {
+        testRange(0, obstacles.count, true, bForearm);
     }
     return std::max(0.0, upperDeep) + std::max(0.0, lowerDeep);
 }

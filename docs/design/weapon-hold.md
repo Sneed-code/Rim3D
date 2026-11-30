@@ -226,19 +226,21 @@ rest with the support forearm through the receiver, and the bolt-action rifle at
 arm. Nothing kept an arm out of a gun: the solver only knew the grips and the joints' limits.
 
 - **The gun's real shape** (`HoldDraw::WeaponShape`): each model (with its attached parts) is read once from its
-  vertices, cut into slices about 7 cm long along the barrel, and each slice's cross-section covered by one to four
-  tubes as thick as its narrow side: a thin barrel, a deep stock, a scope or a magazine each get their own size. Cached
-  per model; a build that keeps no copy of the vertices uses the box of the bounds.
+  vertices into 2.5 cm cubes (coarser for a big model, so it stays under about 500), and each row of cubes along the
+  barrel becomes one thin tube; the tubes come in groups 10 cm long with a bound round each, so the solver only looks
+  closely where the arm is. Cached per model; a build that keeps no copy of the vertices uses the box of the bounds. (The
+  first try boxed each 7 cm slice: PC run 1 found that filled the empty space under barrels and round grips, where the
+  forearms really are, so launchers read 20 to 30 cm "inside".)
 - **Both elbows swing round it** (`colony::arm::armClip`, `chooseSwivel`'s obstacles, tested in `ArmPoseTests`): the
   upper arm (about 10 cm through) and forearm (about 8) are tubes too; how deep they sink into the gun costs 12 per cm in
   the elbow's swing choice, against 4 per degree of wrist past its limits and 0.1 per degree of swing, so an elbow swings
-  well round (up to 120 degrees) before an arm goes through a gun. The forearm's last 30% (main hand) or 25% (support
+  well round (up to 100 degrees) before an arm goes through a gun. The forearm's last 30% (main hand) or 25% (support
   hand) is left out, as that part rests on the grip it holds, and so is the top fifth of the upper arm (the shoulder's
   ball, where a butt in the shoulder pocket sits); a cm of touching is an arm resting on the gun. Guns only (melee is
   unchanged). Cvar `Weapons.ArmClear` (0 = off, to compare).
 - **A real low ready** (`Hold_Rifle` `places.ready`): the old ready put the grip 6 cm ahead of the chest, so the stock
   ran back into the arm hanging at the side. Every long gun now rests with its **butt in the right shoulder pocket**
-  (`anchor: Shoulder, point: Stock`, 6 cm in from the joint, 3 forward, 3 down), muzzle 35 degrees down and 10 across,
+  (`anchor: Shoulder, point: Stock`, 6 cm in from the joint, 3 forward, 3 down), muzzle 28 degrees down and 18 across,
   as soldiers carry at the low ready; it does not follow the view's pitch (only the aimed place does).
 - **Proof**: the gun range smoke measures the drawn arms against the drawn gun's shape on every third-person frame a
   hand holds a rack gun (`HoldDraw::DrawnArmClip`): `ARM IN GUN` notes (gun, ready or aimed, arm, how deep, what the

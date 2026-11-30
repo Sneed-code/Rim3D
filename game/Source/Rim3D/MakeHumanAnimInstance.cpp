@@ -824,16 +824,26 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	};
 	// The held weapon's shape in component space (from the goal that carries it, the main hand's), so both elbows swing
 	// round it rather than through it (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30).
-	TArray<Capsule, TInlineAllocator<48>> WeaponShape;
+	TArray<Capsule> WeaponShape;
+	TArray<ObstacleGroup> WeaponGroups;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		FTransform ShapeFrame;
 		if (WeaponShape.Num() == 0 && Goals[Side].Alpha > 0.0f && Goals[Side].Obstacles.Num() > 0 && GoalInComponent(Goals[Side], ShapeFrame))
 		{
 			ShapeFrame.SetScale3D(FVector::OneVector);
-			for (const FMakeHumanCapsule& C : Goals[Side].Obstacles)
+			const auto Place = [&ShapeFrame](const FMakeHumanCapsule& C)
 			{
-				WeaponShape.Add(Capsule{MhV(ShapeFrame.TransformPosition(C.A)), MhV(ShapeFrame.TransformPosition(C.B)), static_cast<double>(C.Radius)});
+				return Capsule{MhV(ShapeFrame.TransformPosition(C.A)), MhV(ShapeFrame.TransformPosition(C.B)), static_cast<double>(C.Radius)};
+			};
+			WeaponShape.Reserve(Goals[Side].Obstacles.Tubes.Num());
+			for (const FMakeHumanCapsule& C : Goals[Side].Obstacles.Tubes)
+			{
+				WeaponShape.Add(Place(C));
+			}
+			for (const FMakeHumanShape::FGroup& G : Goals[Side].Obstacles.Groups)
+			{
+				WeaponGroups.Add(ObstacleGroup{Place(G.Bound), G.First, G.Count});
 			}
 		}
 	}
@@ -1077,6 +1087,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		ArmObstacles Shape;
 		Shape.items = WeaponShape.GetData();
 		Shape.count = WeaponShape.Num();
+		Shape.groups = WeaponGroups.GetData();
+		Shape.groupCount = WeaponGroups.Num();
 		Shape.upperRadius = UpperLen * MhArmUpperThick;
 		Shape.lowerRadius = LowerLen * MhArmLowerThick;
 		Shape.handFree = LowerLen * (bRight ? MhArmMainHandFree : MhArmOffHandFree);
@@ -1127,7 +1139,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					const SwivelChoice Swing = chooseSwivel(MhV(S), UpperLen, LowerLen, MhV(Rolled.GetLocation()),
 						naturalPole(MhV(S), MhV(Rolled.GetLocation()), BodyUp, BodyForward, BodyRight, bRight),
 						HandFrame{MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Fingers0))), MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Palm0)))},
-						BodyUp, BodyForward, BodyRight, bRight, Human, Arm.NeutralFlex, Arm.NeutralDeviation, 120.0, Arm.LastSwivel, Shape);
+						BodyUp, BodyForward, BodyRight, bRight, Human, Arm.NeutralFlex, Arm.NeutralDeviation, 100.0, Arm.LastSwivel, Shape);
 					const double Cost = Swing.excess * 4.0 + Swing.clip * kArmClipCost + FMath::Abs(Swing.swivel) * 0.1 +
 						FMath::Abs(Swing.swivel - Arm.LastSwivel) * 0.06 + FMath::Abs(Roll) * 0.05 + FMath::Abs(Roll - Arm.LastRoll) * 0.04;
 					if (Cost < BestCost - 1e-9)

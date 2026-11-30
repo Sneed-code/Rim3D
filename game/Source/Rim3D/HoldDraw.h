@@ -7,6 +7,7 @@
 
 class ASimPawnActor;
 struct FMakeHumanCapsule;
+struct FMakeHumanShape;
 struct FMakeHumanHandGoal;
 class UStaticMeshComponent;
 class UAnimSequence;
@@ -131,7 +132,7 @@ namespace HoldDraw
 	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. Shape (the weapon's own frame,
 	 *  before its size; WeaponShape) is given to the solver so both elbows swing round the weapon, not through it. */
 	void ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-					 float OffAlpha, const TArray<FMakeHumanCapsule>* Shape = nullptr);
+					 float OffAlpha, const FMakeHumanShape* Shape = nullptr);
 
 	/**
 	 * A weapon model's shape as round-ended tubes in its own frame (cm, before its size), for keeping arms out of it
@@ -140,14 +141,17 @@ namespace HoldDraw
 	 * deep stock, a scope or a magazine each get their own size. Read once per model from its vertices (the box of its
 	 * bounds where a build keeps no copy of them) and cached. Empty for a component with no mesh.
 	 */
-	const TArray<FMakeHumanCapsule>& WeaponShape(const UStaticMeshComponent* Body);
+	const FMakeHumanShape& WeaponShape(const UStaticMeshComponent* Body);
 
 	/** WeaponShape's cutting, from points in the weapon's frame (exposed for the smoke tests' notes). */
-	void ShapeFromPoints(const TArray<FVector3f>& Points, TArray<FMakeHumanCapsule>& Out);
+	void ShapeFromPoints(const TArray<FVector3f>& Points, FMakeHumanShape& Out);
+
+	/** A one-line account of a shape for the smoke tests' notes: tubes, groups, the box they fill. */
+	FString DescribeShape(const FMakeHumanShape& Shape);
 
 	/** How deep (cm) a drawn arm's flesh goes into a weapon drawn at Weapon (world, with its size) with this Shape, the
 	 *  hand's end of the forearm and the shoulder's ball left out as the arm solver does: 0 when clear. */
-	float DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, const FTransform& Weapon, const TArray<FMakeHumanCapsule>& Shape);
+	float DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, const FTransform& Weapon, const FMakeHumanShape& Shape);
 
 	/** Measures a drawn arm as people's joints do (colony::arm::measureArm on the bones as drawn now): elbow bend,
 	 *  forearm twist, wrist bend. Up, Forward and Right are the body's axes in world space. False without the bones. */
