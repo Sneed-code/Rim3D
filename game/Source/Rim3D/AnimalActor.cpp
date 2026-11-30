@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 
 #include "AnimalSubsystem.h"
+#include "FightSubsystem.h"
 #include "SimSubsystem.h"
 #include "ColonySim/Sim.h"
 
@@ -308,6 +309,16 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Aim at the chest of whatever it fights, not its feet.
 			AimAt.Z += 100.0;
 			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
+			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
+			TArray<FVector> Lost;
+			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost);
+			if (UFightSubsystem* Fight = Lost.IsEmpty() || bTeleported ? nullptr : GetWorld()->GetSubsystem<UFightSubsystem>())
+			{
+				for (const FVector& At : Lost)
+				{
+					Fight->SpawnMachineDebris(At);
+				}
+			}
 		}
 	}
 
@@ -374,4 +385,9 @@ void ASimAnimalActor::SetDetail(ESimAnimalDetail InDetail)
 	// A frozen pose costs no animation; hidden ones cost nothing at all.
 	Body->bNoSkeletonUpdate = Detail == ESimAnimalDetail::Far || bFarOut;
 	Body->PrimaryComponentTick.TickInterval = Detail == ESimAnimalDetail::Mid ? AnimalMidTickInterval : 0.0f;
+}
+
+bool ASimAnimalActor::GetMuzzleLocation(FVector& Out) const
+{
+	return Posed && RigState.IsReady() && RigState.GetMuzzle(*Posed, Out);
 }

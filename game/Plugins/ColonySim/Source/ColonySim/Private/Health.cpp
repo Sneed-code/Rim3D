@@ -1480,6 +1480,13 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
             // and cannot fight"), and awake: it drags itself along; downed, it fights no more.
             health.crawls = (torsoDown || legDown) && !health.unconscious;
         }
+        if (mechanical && !health.protagonist) {
+            // sneed 2026-11-30: "machines never get downed. they just reach a point where they are eventually
+            // destroyed": no downing, crawling or knock-out; they fight on until the death rules above destroy them.
+            health.unconscious = false;
+            health.crawls = false;
+            shouldBeDown = false;
+        }
         return;
     }
     shouldBeDown = health.pain > model_->painShock + painShockOffset;
@@ -1487,6 +1494,10 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
         const HealthModel::Capacity& cap = model_->capacities[c];
         shouldBeDown = shouldBeDown || (cap.hasDownedBelow && health.capacities[c] < cap.downedBelow) ||
                        (cap.hasDownedAtOrBelow && health.capacities[c] <= cap.downedAtOrBelow);
+    }
+    // A machine on a body without zones is never downed: where it would be, it is destroyed (sneed 2026-11-30).
+    if (mechanical && shouldBeDown && cause == DeathCause::None) {
+        cause = DeathCause::Wounds;
     }
     // A protagonist on a body without zones who would be downed dies instead (the same rule flag).
     if (health.protagonist && model_->protagonistDownedDies && shouldBeDown && cause == DeathCause::None) {

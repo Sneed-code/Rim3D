@@ -33,6 +33,14 @@ struct FSimMachineRig
 	float BendPitchDeg = 10.0f;
 	/** False: no Shoot clip over the body when it fires (the Centroid keeps crawling; its barrels spin instead). */
 	bool bShootClip = true;
+	/** `shed`: parts it loses as it is damaged (sneed 2026-11-30): below `below` of its whole health, these bones (and
+	 *  everything on them) are gone, in a burst of sparks and smoke. Highest `below` first. */
+	struct FShed
+	{
+		float Below = 0.0f;
+		TArray<FName> Bones;
+	};
+	TArray<FShed> Shed;
 
 	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone(); }
 	/** Reads a `rig` object; false (and an empty rig) when there is none. */
@@ -52,6 +60,13 @@ public:
 	 * frame a shot goes, `GameDelta` seconds of game time since the last frame (0 when paused).
 	 */
 	void Apply(UPoseableMeshComponent& Posed, const FVector& ActorLocation, bool bTeleported, const FVector* AimAt, bool bFired, bool bAlive, float GameDelta);
+
+	/** Hides the parts its whole health (0 to 1) has cost it; returns in OutNewlyLost where each part just lost was
+	 *  (world), for the sparks. Call after Apply. */
+	void ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost);
+	int32 GetPartsLost() const { return PartsLost; }
+	/** Where the muzzle is now (world); false without a muzzle bone. */
+	bool GetMuzzle(UPoseableMeshComponent& Posed, FVector& Out) const;
 
 	bool IsReady() const { return bReady; }
 	float GetTurretYawDeg() const { return TurretRelDeg; }
@@ -85,4 +100,7 @@ private:
 	float SpinDeg = 0.0f;
 	float SpinRateDeg = 0.0f;
 	float MaxBendDeg = 0.0f;
+	/** Shed stages already gone, and parts (bones) lost. */
+	int32 ShedStages = 0;
+	int32 PartsLost = 0;
 };

@@ -2,6 +2,11 @@
 
 Updated 2026-11-30.
 
+Machines fight (sneed, 2026-11-30; sim, data, Unreal; `docs/design/codex-models.md` "Machines in a fight"): **machines are
+never downed**, they fight until destroyed. The **Centroid sheds legs and its tail segment** as its health falls, with
+sparks and smoke. Spawned machines carry their guns, and shots leave the turret. **Gun range**: M (or Debug > "Gun range,
+machines") puts two remnant troopers and a centroid down range; shoot one and it fights back with the raid AI.
+
 Downed strikes and the monosword's plasma (sneed, 2026-11-30; sim, data, Unreal and a material step;
 `docs/design/souls-combat.md` "Stepping in at the downed", `vanilla-gear.md` "The monosword's plasma"): **every blow at a
 downed body or a corpse is struck from one place**: beside the body, square to it, level with its chest (impale) or

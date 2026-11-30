@@ -264,3 +264,45 @@ TEST_CASE("Monsters: the threat command, a bad kind, and saving") {
     loaded.sim->stepMany(200);
     CHECK(loaded.sim->stateHash() == sim->stateHash());
 }
+
+TEST_CASE("Monsters: a machine is never downed; it fights on until destroyed, and sheds by its whole health") {
+    // sneed 2026-11-30: "machines never get downed. they just reach a point where they are eventually destroyed".
+    auto sim = monsterSim(11, 128, false);
+    sim->submit(SpawnThingCommand{"Mech_Militor", CellPos{30, 30, 0}});
+    sim->submit(SpawnThingCommand{"Mech_Centipede", CellPos{40, 30, 0}});
+    sim->step();
+    const entt::registry& reg = sim->things().registry();
+    Entity trooper = kNoEntity;
+    Entity centroid = kNoEntity;
+    for (const auto [e, thing] : reg.view<const Thing>().each()) {
+        const std::string& name = sim->defs().get(thing.def).defName();
+        trooper = name == "Mech_Militor" ? e : trooper;
+        centroid = name == "Mech_Centipede" ? e : centroid;
+    }
+    MONSTER_REQUIRE(trooper != kNoEntity);
+    MONSTER_REQUIRE(centroid != kNoEntity);
+    // The spawn command arms a machine with its own gun and makes no colonist of it.
+    const Gear* gear = reg.try_get<Gear>(trooper);
+    MONSTER_REQUIRE(gear != nullptr);
+    MONSTER_REQUIRE(gear->weapon != kNoEntity);
+    CHECK(sim->defs().get(reg.get<Thing>(gear->weapon).def).defName() == "Gun_MiniShotgun");
+    CHECK(sim->defs().get(reg.get<Thing>(reg.get<Gear>(centroid).weapon).def).defName() == "Gun_Minigun");
+    CHECK(sim->wholeHealth(centroid) == doctest::Approx(1.0f));
+
+    // Blow by blow: never downed on the way; destroyed in the end; its whole health falls as it goes.
+    float last = 1.0f;
+    bool everDowned = false;
+    bool fell = false;
+    for (int i = 0; i < 400 && !reg.get<Health>(trooper).dead; ++i) {
+        sim->submit(DamagePawnCommand{trooper, "Bullet", 4.0f, -1});
+        sim->step();
+        everDowned = everDowned || reg.get<Health>(trooper).downed;
+        const float now = sim->wholeHealth(trooper);
+        fell = fell || now < last;
+        last = now;
+    }
+    CHECK_FALSE(everDowned);
+    CHECK(fell);
+    CHECK(reg.get<Health>(trooper).dead);
+    CHECK(sim->wholeHealth(trooper) == doctest::Approx(0.0f));
+}

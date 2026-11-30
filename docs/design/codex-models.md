@@ -159,3 +159,17 @@ the picture only sets the look (a picture can't give sizes, pivots or what moves
   them as separate objects (`Head`, `Gun`, `Barrel`, pivots in each README) for a later turret-drawing task.
 - The rocket launcher's rockets don't leave the tubes as it fires; the launcher's trigger doesn't move.
 - The molotov's glass is opaque. The grenade launchers' 40 mm rounds in flight are still the grenade blob.
+
+#### Machines in a fight (2026-11-30)
+
+- **Never downed.** A mechanoid never goes down, unconscious or crawling (`Health.cpp` derive): it fights on until its
+  wounds kill it (zoned or not), then it is destroyed. Raiding machines never rout either (Monsters.cpp).
+- **Armed when spawned.** `SpawnThingCommand` on a Mechanoid def spawns and equips its `race.weapon` (no worker, no looks),
+  so the debug spawner and the gun range get armed machines.
+- **Sheds parts.** The snapshot carries `wholeHealth` (mean of zones, else part HP over max HP). A rig's `shed` list in
+  `assets/animal_art.json` names bones that drop off below each fraction; the Centroid loses legs at 85/72/60/45/15% and its
+  tail segment at 30%, each with sparks, chips, arcs and smoke where it came off (`MachineRig::ApplyShed`).
+- **Shots leave the turret.** Machine muzzle flashes and bullets start at the rig's muzzle bone, not the body centre.
+- **Gun range.** M (or Debug > "Gun range, machines", `-GunRangeMachines`) puts two troopers and a centroid down range,
+  neutral. Shoot one and it turns hostile and fights with its own gun using the normal raid AI (cover, range keeping).
+  The scripted run reports `machines_turned` and fails if a machine is ever downed.

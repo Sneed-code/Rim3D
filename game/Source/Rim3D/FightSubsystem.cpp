@@ -1,5 +1,8 @@
 #include "FightSubsystem.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
+
 #include "ColonySim/Parkour.h"
 
 #include "GoreGibActor.h"
@@ -646,6 +649,14 @@ void UFightSubsystem::SpawnBurst(EFightParticle Kind, const FVector& At, const F
 		Particle.Drag = Kind == EFightParticle::Smoke ? 1.5f : 0.6f;
 		Particles.Add(Particle);
 	}
+}
+
+void UFightSubsystem::SpawnMachineDebris(const FVector& At)
+{
+	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, 14, 520.0f, 0.9f, 2.5f, 0.5f, 980.0f);
+	SpawnBurst(EFightParticle::Chip, At, FVector::UpVector, 8, 380.0f, 0.8f, 6.0f, 1.2f, 980.0f);
+	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, 6, 300.0f, 1.0f, 2.0f, 0.25f, 0.0f);
+	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, 5, 80.0f, 0.6f, 14.0f, 1.6f, -40.0f);
 }
 
 void UFightSubsystem::SpawnFlash(const FVector& Muzzle)
@@ -1502,6 +1513,19 @@ bool UFightSubsystem::FindDrawnMuzzle(colony::Entity Shooter, FVector& InOutMuzz
 		if (!bFound)
 		{
 			return false;  // first person with no view gun drawn: the sim's point is at the eyes, which is right
+		}
+	}
+	if (!bFound)
+	{
+		// A rigged war machine (the Centroid's turret, the trooper's arm gun): its muzzle bone, wherever the turret points.
+		if (const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>())
+		{
+			if (const ASimAnimalActor* Machine = Machines->FindAnimal(Shooter); Machine && Machine->GetMuzzleLocation(Found))
+			{
+				// The sim's muzzle point is the body's, metres from a long machine's turret: take the drawn one.
+				InOutMuzzle = Found;
+				return true;
+			}
 		}
 	}
 	if (!bFound)
