@@ -54,6 +54,12 @@ the lip colour instead of a skin line. The **dark mark under the lower lip** (ba
 default; a face slider fades it in. **Back from "Who you are"** opens the landing map (never the bare UE level); landing
 on the same tile keeps the colony as it was, with no wait. The CRASHLANDED title sits higher.
 
+Arms clear of every gun (sneed, 2026-11-30; Unreal, sim arm solver, HoldStyles data; `docs/design/weapon-hold.md` "Arms
+clear of the gun"): the arm solver now knows each gun's **real shape** (read from its model, cut into slices along the
+barrel) and swings both elbows round it, never through it, at rest and aimed. Long guns rest at a proper **low ready**:
+butt in the right shoulder pocket, muzzle down and a little across (the old rest put the stock where the arm hangs). The
+gun range smoke measures arms against every gun every frame (`ARM IN GUN`) and pictures each gun close at the ready.
+
 Centroid and trooper (sneed, 2026-11-29; Codex models, Unreal, data; `docs/design/codex-models.md` "Centroid and
 trooper"): the centipede is now the **Centroid**, a new Codex model from sneed's ChatGPT picture (5.2 m long, as tall as a
 person, bone-white overlapping shells, a minigun turret, 16 stubby legs), carrying the minigun. New procedural rig
