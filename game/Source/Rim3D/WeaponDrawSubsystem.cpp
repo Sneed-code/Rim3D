@@ -70,6 +70,8 @@ namespace
 	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
 	constexpr double WeaponReadyReach = 0.9;
 	constexpr double WeaponReadySlideMax = 12.0;
+	constexpr double WeaponReadyNear = 0.8;
+	constexpr double WeaponReadyFrontCm = 24.0;
 	constexpr float WeaponCarryBend = 26.0f;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
@@ -1319,11 +1321,34 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 				ReadyBack = FMath::Clamp((FVector::DotProduct(ReadyGrip, ReadyFront) - 18.0) / ReadyBackward, 0.0, ReadyBack);
 			}
 		}
+		else
+		{
+			// A short gun (a pistol grip close behind its butt: the assault rifle, the charge lance, the grenade launcher)
+			// held its grip hand folded against the chest (PC run 7): slid forward along its barrel (the butt comes off the
+			// shoulder pocket, as a low ready is carried) until the grip is at least WeaponReadyNear of the arm's length
+			// from the shoulder joint and WeaponReadyFrontCm in front of it, at most WeaponReadySlideMax.
+			const double ReadyNearLen = ArmLength * WeaponReadyNear;
+			const double ReadyNearC = ReadyGrip.SizeSquared() - ReadyNearLen * ReadyNearLen;
+			double ReadyForward = 0.0;
+			if (ReadyNearC < 0.0)
+			{
+				ReadyForward = -ReadyB + FMath::Sqrt(FMath::Max(0.0, ReadyB * ReadyB - ReadyNearC));
+			}
+			const FVector ReadyAhead = Actor.GetActorForwardVector().GetSafeNormal2D();
+			const double ReadyAlong = FVector::DotProduct(ReadyBarrel, ReadyAhead);
+			const double ReadyInFront = FVector::DotProduct(ReadyGrip, ReadyAhead);
+			if (ReadyAlong > 0.2 && ReadyInFront < WeaponReadyFrontCm)
+			{
+				ReadyForward = FMath::Max(ReadyForward, (WeaponReadyFrontCm - ReadyInFront) / ReadyAlong);
+			}
+			ReadyBack = -FMath::Clamp(ReadyForward, 0.0, WeaponReadySlideMax);
+		}
 		ReadyBack *= 1.0 - MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f));
-		if (ReadyBack > 0.0)
+		if (ReadyBack != 0.0)
 		{
 			Weapon.AddToTranslation(-ReadyBarrel * ReadyBack);
 			ReadySlideCm = FMath::Max(ReadySlideCm, static_cast<float>(ReadyBack));
+			ReadyForwardCm = FMath::Max(ReadyForwardCm, static_cast<float>(-ReadyBack));
 		}
 	}
 	if (bGun && Hold.hands == 2)

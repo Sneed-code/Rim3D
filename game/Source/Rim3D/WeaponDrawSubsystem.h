@@ -154,6 +154,7 @@ public:
 	float GetStockSlideCm() const { return StockSlideCm; }
 	/** The most a long gun at the low ready was slid back so its grip is a bent arm's reach from the shoulder (cm). */
 	float GetReadySlideCm() const { return ReadySlideCm; }
+	float GetReadyForwardCm() const { return ReadyForwardCm; }
 	/** Support-hand grips moved onto the gun's model (SeatOffOnShape): the farthest move, cm, and frames moved. */
 	float GetOffSeatCm() const { return OffSeatCm; }
 	int32 GetOffSeatFrames() const { return OffSeatFrames; }
@@ -250,6 +251,7 @@ private:
 	int32 FinisherFrames = 0;
 	float StockSlideCm = 0.0f;
 	float ReadySlideCm = 0.0f;
+	float ReadyForwardCm = 0.0f;
 	float OffSeatCm = 0.0f;
 	int32 OffSeatFrames = 0;
 	float WorstGripGap = 0.0f;

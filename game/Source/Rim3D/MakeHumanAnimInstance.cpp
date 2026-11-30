@@ -738,6 +738,7 @@ void FMakeHumanArmsNode::InitializeBoneReferences(const FBoneContainer& Required
 {
 	Spine.Initialize(RequiredBones);
 	Neck.Initialize(RequiredBones);
+	Waist.Initialize(RequiredBones);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		FArm& Arm = Arms[Side];
@@ -845,6 +846,27 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			{
 				WeaponGroups.Add(ObstacleGroup{Place(G.Bound), G.First, G.Count});
 			}
+		}
+	}
+	// The torso too, while a gun's shape is given (PC run 7, 2026-11-30: swinging round a short gun's butt at the low
+	// ready, the elbow went out and back and the forearm came forward through the chest): one round capsule from the
+	// waist to the top of the chest, as wide as most of the way out to the shoulder joints. Its own group, so it is
+	// always tested.
+	if (WeaponShape.Num() > 0 && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
+	{
+		const FVector Top = Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation();
+		const FVector Bottom = Output.Pose.GetComponentSpaceTransform(Waist.GetCompactPoseIndex(Container)).GetLocation();
+		const FVector ShoulderL = Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation();
+		const FVector ShoulderR = Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation();
+		const double TorsoRadius = 0.36 * FVector::Dist(ShoulderL, ShoulderR);
+		if (TorsoRadius > 1.0 && !Top.Equals(Bottom, 1.0))
+		{
+			const Capsule Torso{MhV(Bottom), MhV(Top), TorsoRadius};
+			if (WeaponGroups.Num() > 0)
+			{
+				WeaponGroups.Add(ObstacleGroup{Torso, WeaponShape.Num(), 1});
+			}
+			WeaponShape.Add(Torso);
 		}
 	}
 	Clip[0] = Clip[1] = 0.0f;
@@ -1105,6 +1127,10 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		Shape.groups = WeaponGroups.GetData();
 		Shape.groupCount = WeaponGroups.Num();
 		ClipTubes[Side] = Shape.count;
+		if (Shape.count > 0)
+		{
+			ClipFirstTube = MhF(WeaponShape[0].a);
+		}
 		Shape.upperRadius = UpperLen * MhArmUpperThick;
 		Shape.lowerRadius = LowerLen * MhArmLowerThick;
 		Shape.handFree = LowerLen * (bRight ? MhArmMainHandFree : MhArmOffHandFree);
@@ -1378,7 +1404,7 @@ bool UMakeHumanAnimInstance::GetWantedArm(bool bRight, colony::arm::ArmAngles& O
 	return Node.bSolved[Side];
 }
 
-bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder) const
+bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const
 {
 	const FMakeHumanArmsNode& Node = GetProxyOnGameThread<FMakeHumanAnimProxy>().ArmsIK;
 	const int32 Side = bRight ? 1 : 0;
@@ -1390,6 +1416,7 @@ bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutN
 	OutNatural = Node.ClipNatural[Side];
 	OutTubes = Node.ClipTubes[Side];
 	OutShoulder = Node.ClipShoulder[Side];
+	OutFirstTube = Node.ClipFirstTube;
 	return true;
 }
 
@@ -1479,6 +1506,7 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			}
 		}
 		ArmsIK.Spine.BoneName = FName(TEXT("spine_05"));
+		ArmsIK.Waist.BoneName = FName(TEXT("spine_01"));
 		ArmsIK.Neck.BoneName = FName(TEXT("neck_01"));
 		ArmsIK.Alpha = 1.0f;
 	}

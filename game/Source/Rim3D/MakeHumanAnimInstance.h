@@ -232,6 +232,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	};
 	FArm Arms[2];                        // 0 left, 1 right
 	FBoneReference Spine, Neck;          // optional: the chest turns about the body's up axis to reach a long gun (the neck turns back)
+	FBoneReference Waist;                // optional: with Spine, the torso the arms keep out of round a held gun
 	FMakeHumanHandGoal Goals[2];
 	/** The body's axes in component space (up, forward, right), from the owner each update unless overridden. */
 	FVector Up = FVector::UpVector;
@@ -252,7 +253,8 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
 	float ClipNatural[2] = {0.0f, 0.0f}; // ...and would have with its elbow the natural way (tests: what the swing saved)
 	int32 ClipTubes[2] = {0, 0};
-	FVector ClipShoulder[2] = {FVector::ZeroVector, FVector::ZeroVector};  // the shoulder joint each arm was solved from (component space)          // how many of the weapon's tubes each arm's solve kept clear of (notes)
+	FVector ClipShoulder[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector ClipFirstTube = FVector::ZeroVector;  // the weapon shape's first tube end where the solve put it (component space; notes)  // the shoulder joint each arm was solved from (component space)          // how many of the weapon's tubes each arm's solve kept clear of (notes)
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -377,7 +379,7 @@ public:
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
-	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder) const;
+	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const;
 	FMakeHumanHandGoal HandGoals[2];  // 0 left, 1 right
 	bool bAxesOverride = false;
 	FVector AxesUp = FVector::UpVector;

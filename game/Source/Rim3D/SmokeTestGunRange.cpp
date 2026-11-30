@@ -819,8 +819,8 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
 						float SolvedClip = 0.0f, NaturalClip = 0.0f;
 						int32 SolvedTubes = 0;
-						FVector SolvedShoulder = FVector::ZeroVector;
-						Anim->GetArmClip(bRight, SolvedClip, NaturalClip, SolvedTubes, SolvedShoulder);
+						FVector SolvedShoulder = FVector::ZeroVector, SolvedFirstTube = FVector::ZeroVector;
+						Anim->GetArmClip(bRight, SolvedClip, NaturalClip, SolvedTubes, SolvedShoulder, SolvedFirstTube);
 						++State->ClipFrames;
 						State->ClipWorst = FMath::Max(State->ClipWorst, DrawnClip);
 						State->ClipNaturalWorst = FMath::Max(State->ClipNaturalWorst, NaturalClip);
@@ -851,7 +851,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 									GoalInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), G0.X, G0.Y, G0.Z);
 								}
 								const FVector S0 = GunT.InverseTransformPosition(Mesh->GetComponentTransform().TransformPosition(SolvedShoulder));
-								const FString ShoulderInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f)"), S0.X, S0.Y, S0.Z);
+								// Where the solver had the gun against where it is drawn: its first tube's end, both in world cm.
+								const FVector TubeSolved = Mesh->GetComponentTransform().TransformPosition(SolvedFirstTube);
+								const FVector TubeDrawn = GunShape.Tubes.Num() > 0 ? GunT.TransformPosition(GunShape.Tubes[0].A) : TubeSolved;
+								const FString ShoulderInGun = FString::Printf(TEXT("(%.0f, %.0f, %.0f); the solver's gun %.1f cm from the drawn one"), S0.X, S0.Y, S0.Z,
+									FVector::Dist(TubeSolved, TubeDrawn));
 								Notes.Add(FString::Printf(TEXT("gunrange: ARM IN GUN %s: drawn %.1f cm into it (solver %.1f against %d tubes, natural elbow would be %.1f; elbow swung %.0f deg); in the gun's frame shoulder %s elbow %s wrist %s, the solver's goal for it %s and shoulder %s"),
 									*ClipKey, DrawnClip, SolvedClip, SolvedTubes, NaturalClip, SwingNow, *InGun(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l")),
 									*InGun(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")), *InGun(bRight ? TEXT("hand_r") : TEXT("hand_l")), *GoalInGun, *ShoulderInGun));
@@ -1602,6 +1606,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun slid forward at most %.0f cm to keep its stock out of the head and in the shoulder"), Draw->GetStockSlideCm()));
 			Notes.Add(FString::Printf(TEXT("gunrange: weapon float fixes %d (each lets the hands go for 0.6 s, the old two-handed hold)"), Draw->GetFloatFixes()));
 			Notes.Add(FString::Printf(TEXT("gunrange: a long gun at the low ready slid back at most %.0f cm to bring its grip within a bent arm's reach"), Draw->GetReadySlideCm()));
+			Notes.Add(FString::Printf(TEXT("gunrange: a short gun at the low ready slid forward at most %.0f cm to keep the grip hand out of the chest"), Draw->GetReadyForwardCm()));
 			Notes.Add(FString::Printf(TEXT("gunrange: support hands seated onto the gun's model in %d frames, moved at most %.0f cm"), Draw->GetOffSeatFrames(), Draw->GetOffSeatCm()));
 			Notes.Add(FString::Printf(TEXT("gunrange: you were healed whole %d times to stay on your feet"), State->Heals));
 		}
