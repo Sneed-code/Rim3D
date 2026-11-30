@@ -33,7 +33,7 @@ struct StockpileZone {
     std::vector<DefId> disallowed;  // sorted by value
     std::vector<CellPos> cells;     // in row order: by y, then x
 
-    bool allows(DefId def) const;
+    COLONY_API bool allows(DefId def) const;
 };
 
 // Every zone on the map and the zone of each cell. Zone ids count up from 1 in the order zones

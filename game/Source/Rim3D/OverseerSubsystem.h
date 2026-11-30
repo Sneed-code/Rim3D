@@ -89,6 +89,8 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** Drops a picked zone (UOrdersSubsystem's zone panel). */
+	void ClearZonePick();
 	/** Spawns the camera pawn (not possessed) if there is none. */
 	bool MakeCameraPawn();
 	void DrawSelectionHighlight(const USimSubsystem& Bridge) const;

@@ -120,6 +120,9 @@ public:
 	/** The mesh of a weapon def's own shapes (`visual.parts`, grip at the origin), and of a shield in a stuff; made once. */
 	UStaticMesh* GetWeaponMesh(colony::DefId Weapon);
 	UStaticMesh* GetShieldMesh(colony::DefId Shield, colony::DefId Stuff);
+	/** Tests: where the weapon in this slot rides when holstered (world), and its place (WeaponHolster::EPlace). False
+	 *  without a holster from the body's bones. */
+	bool GetHolster(colony::Entity Pawn, int32 Slot, FTransform& OutWorld, int32& OutPlace) const;
 	/** 0 holstered to 1 drawn: how ready the pawn holds its weapon now (docs/design/weapon-hold.md). */
 	float GetReady(colony::Entity Pawn) const;
 
@@ -182,6 +185,11 @@ private:
 		float SpinSpeed = 0.0f;
 		float SpinAngle = 0.0f;
 		float SpinShare = 0.0f;  // SpinSpeed over the part's top speed (0 to 1): the motor sound follows it
+		/** Its holster this frame from the body's bones (WeaponHolster): whether there is one, the place (EPlace) and
+		 *  the transform (world). */
+		bool bBoneHolster = false;
+		uint8 HolsterPlace = 0;
+		FTransform HolsterWorld = FTransform::Identity;
 		/** A glowing blade (defs `visual.glow`, the monosword's plasma, sneed 2026-11-30): its sheath (the overlay
 		 *  material), its own light, and how lit it is (0 sheathed to 1 wielded). */
 		TWeakObjectPtr<UMaterialInstanceDynamic> GlowSheath;

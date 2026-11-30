@@ -32,6 +32,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "VisualMesh.h"
+#include "WeaponHolster.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
@@ -61,6 +62,8 @@ namespace
 		TEXT("Weapons.HolsterIdle"), 1, TEXT("1 holsters the weapon while a pawn is not drafted, fighting or the player's, 0 keeps it in the hands."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponPlaces(
 		TEXT("Weapons.Places"), 1, TEXT("1 holds weapons at their style's place (a gun's sight before the eye, its stock in the shoulder, a blade's guard) with both hands on the grips (docs/design/weapon-hold.md), 0 lets the weapon follow the clip's hand."), ECVF_Default);
+	TAutoConsoleVariable<int32> GWeaponBoneHolsters(
+		TEXT("Weapons.BoneHolsters"), 1, TEXT("1 places holstered weapons from the body's bones (long ones slung on the back, one-handers on the hips, off the body's surface), 0 the old fixed places."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponGunArt(
 		TEXT("Weapons.GunModels"), 1, TEXT("1 draws guns with a real model (assets/guns.json) in third person too, 0 the defs' plain shapes."), ECVF_Default);
 
@@ -622,7 +625,57 @@ bool UWeaponDrawSubsystem::MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown
 	return true;
 }
 
+// What worn clothes add over the skin where holstered weapons lie (cm): coats and vests on the torso, armour more; leg
+// armour and long coats on the hips (WeaponHolster).
+static void WeaponHolsterBulk(const colony::DefDatabase& Defs, const colony::Snapshot& Snapshot, const colony::ThingView& View, float& OutTorso, float& OutHip)
+{
+	OutTorso = 0.5f;  // a shirt
+	OutHip = 0.5f;
+	float Middle = 0.0f;
+	float Shell = 0.0f;
+	float Legs = 0.0f;
+	for (uint32 Index = 0; Index < View.apparelCount && View.firstApparel + Index < Snapshot.apparel.size(); ++Index)
+	{
+		const colony::DefId Def = Snapshot.apparel[View.firstApparel + Index].def;
+		if (!Def.valid())
+		{
+			continue;
+		}
+		const colony::Def& Worn = Defs.get(Def);
+		bool bTorso = false;
+		bool bLegs = false;
+		for (size_t G = 0; G < Worn.count("apparel.bodyPartGroups"); ++G)
+		{
+			const std::string Group = Worn.textAt("apparel.bodyPartGroups", G);
+			bTorso = bTorso || Group == "Torso";
+			bLegs = bLegs || Group == "Legs";
+		}
+		bool bMiddle = false;
+		bool bShell = false;
+		for (size_t L = 0; L < Worn.count("apparel.layers"); ++L)
+		{
+			const std::string Layer = Worn.textAt("apparel.layers", L);
+			bMiddle = bMiddle || Layer == "Middle";
+			bShell = bShell || Layer == "Shell";
+		}
+		// Plate, marine, recon and cataphract armour: thick plates all round.
+		const bool bArmour = bMiddle && bShell && Worn.defName().find("Armor") != std::string::npos;
+		if (bTorso)
+		{
+			Middle = FMath::Max(Middle, bMiddle ? (bArmour ? 4.0f : 2.5f) : 0.0f);
+			Shell = FMath::Max(Shell, bShell ? (bArmour ? 3.0f : 2.0f) : 0.0f);
+		}
+		if (bLegs && (bMiddle || bShell))
+		{
+			Legs = FMath::Max(Legs, bArmour ? 4.0f : 1.5f);
+		}
+	}
+	OutTorso += Middle + Shell;
+	OutHip += Legs;
+}
+
 // Where a carried weapon rides on the body (actor space, cm). `Height` is 1 standing, less crouching and prone.
+// The old fixed places, used only without the body's bones (Weapons.BoneHolsters 0, or a body without a spine).
 void UWeaponDrawSubsystem::HolsterPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const
 {
 	switch (Slot)
@@ -835,6 +888,34 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	}
 	Pawn.BodyFrame = BodyFrame;
 
+	// The holsters (WeaponHolster, sneed 2026-11-30): from the body's bones this frame, long weapons slung across the
+	// back (a second one crossed over it), one-handers on the right hip, a second one on the left.
+	WeaponHolster::FBody HolsterBody;
+	bool bHolsterBody = false;
+	if (Mesh && Defs && Bridge && GWeaponBoneHolsters.GetValueOnGameThread() != 0)
+	{
+		float TorsoBulk = 0.0f;
+		float HipBulk = 0.0f;
+		WeaponHolsterBulk(*Defs, Bridge->GetCurrentSnapshot(), View, TorsoBulk, HipBulk);
+		bHolsterBody = WeaponHolster::MeasureBody(*Mesh, Actor.GetActorForwardVector(), Actor.GetLooks().Weight, TorsoBulk, HipBulk, HolsterBody);
+	}
+	// A slung shield lies on the back first: long weapons go over it.
+	float HolsterShieldOut = 0.0f;
+	if (bHolsterBody && View.shieldSlung && Pawn.Shield.IsValid())
+	{
+		const FBox ShieldBox = Pawn.Shield->Bounds.GetBox();
+		double Reach = -1.0e9;
+		for (int32 Corner = 0; Corner < 8; ++Corner)
+		{
+			const FVector P((Corner & 1) ? ShieldBox.Max.X : ShieldBox.Min.X, (Corner & 2) ? ShieldBox.Max.Y : ShieldBox.Min.Y, (Corner & 4) ? ShieldBox.Max.Z : ShieldBox.Min.Z);
+			Reach = FMath::Max(Reach, FVector::DotProduct(P - HolsterBody.ChestAt, -HolsterBody.Forward));
+		}
+		HolsterShieldOut = FMath::Max(0.0f, static_cast<float>(Reach) - HolsterBody.BackOut);
+	}
+	int32 HolsterBacks = 0;
+	int32 HolsterHips = 0;
+	float HolsterFirstBackThick = 0.0f;
+
 	colony::WeaponHold HandsHold;
 	bool bHandsHold = false;
 	FTransform HandsWeapon;
@@ -917,10 +998,41 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			InHand *= ReadyEase;
 		}
 
-		FVector HolsterLocation;
-		FRotator HolsterRotation;
-		HolsterPose(Slot, Height, HolsterLocation, HolsterRotation);
-		const FTransform Holster = FTransform(HolsterRotation, HolsterLocation * Place) * BodyFrame;
+		FTransform Holster;
+		Shown.bBoneHolster = false;
+		if (bHolsterBody && Slot < colony::kWeaponSlotCount && Shown.Component.IsValid() && Shown.Component->GetStaticMesh())
+		{
+			const FBox Local = Shown.Component->GetStaticMesh()->GetBoundingBox();
+			WeaponHolster::EPlace Where = WeaponHolster::EPlace::HipRight;
+			float Extra = 0.0f;
+			if (WeaponHolster::IsBackWeapon(Hold, Local, Size))
+			{
+				Where = HolsterBacks == 0 ? WeaponHolster::EPlace::Back : WeaponHolster::EPlace::BackCross;
+				Extra = HolsterShieldOut + (HolsterBacks == 0 ? 0.0f : HolsterFirstBackThick + 0.5f);
+				if (HolsterBacks == 0)
+				{
+					HolsterFirstBackThick = WeaponHolster::Thickness(Local, Size);
+				}
+				++HolsterBacks;
+			}
+			else
+			{
+				Where = HolsterHips == 0 ? WeaponHolster::EPlace::HipRight : WeaponHolster::EPlace::HipLeft;
+				++HolsterHips;
+			}
+			Holster = WeaponHolster::Place(HolsterBody, Where, Local, Size, Hold, IsGun(Def), Extra);
+			Holster.SetScale3D(FVector::OneVector);
+			Shown.bBoneHolster = true;
+			Shown.HolsterPlace = static_cast<uint8>(Where);
+			Shown.HolsterWorld = Holster;
+		}
+		else
+		{
+			FVector HolsterLocation;
+			FRotator HolsterRotation;
+			HolsterPose(Slot, Height, HolsterLocation, HolsterRotation);
+			Holster = FTransform(HolsterRotation, HolsterLocation * Place) * BodyFrame;
+		}
 
 		// In the hands: held at its place with both hands on its grips (weapon first, then the hands), else on the
 		// hand's grip as the clip has it (HoldDraw), else floating where the old drawing put it.
@@ -1066,8 +1178,10 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 
 		// Hung on the hand bone once fully in it (so it moves with the hand between our updates), else on the actor.
 		UStaticMeshComponent* Component = Shown.Component.Get();
-		USceneComponent* Parent = InHand >= 0.999f && bInHandFrame ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
-		const FName Socket = Parent == Mesh ? HoldDraw::HandBone(Hold) : NAME_None;
+		// Fully holstered on the body's bones: hung on the bone it rides (the spine or the pelvis) so it stays put on the body.
+		const bool bOnBone = InHand <= 0.001f && Shown.bBoneHolster && Mesh;
+		USceneComponent* Parent = (InHand >= 0.999f && bInHandFrame) || bOnBone ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
+		const FName Socket = Parent == Mesh ? (bOnBone ? WeaponHolster::RideBone(static_cast<WeaponHolster::EPlace>(Shown.HolsterPlace)) : HoldDraw::HandBone(Hold)) : NAME_None;
 		if (Component->GetAttachParent() != Parent || Component->GetAttachSocketName() != Socket)
 		{
 			Component->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
@@ -1868,6 +1982,18 @@ void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::Thin
 
 // ---------------------------------------------------------------------------
 // What is on screen, for the HUD and the tests.
+
+bool UWeaponDrawSubsystem::GetHolster(colony::Entity Pawn, int32 Slot, FTransform& OutWorld, int32& OutPlace) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	if (!Found || Slot < 0 || Slot >= GWeaponDisplaySlots || !Found->Slots[Slot].bBoneHolster)
+	{
+		return false;
+	}
+	OutWorld = Found->Slots[Slot].HolsterWorld;
+	OutPlace = Found->Slots[Slot].HolsterPlace;
+	return true;
+}
 
 UStaticMeshComponent* UWeaponDrawSubsystem::GetSlotComponent(colony::Entity Pawn, int32 Slot) const
 {

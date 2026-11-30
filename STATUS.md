@@ -2,6 +2,16 @@
 
 Updated 2026-11-30.
 
+Zone settings and holsters (sneed, 2026-11-30; Unreal only; `docs/design/orders.md` "Zone settings",
+`docs/design/weapon-hold.md` "Holsters"): **click a zone with the Build menu open, or Shift-click it any time**, and its
+settings open above the Build menu (or above the bar): a growing zone shows a picture for each crop it can grow, and
+hovering one shows its details at the cursor (grow days, yield, skill, fertility, temperatures, research); a stockpile
+shows its priority, a search box and every item group with tick boxes and pictures; an animal zone shows breeding. The
+zone gets a coloured outline; Delete zone needs a second press. **Carried weapons now ride the body**: rifles, big guns
+and two-handed weapons slung across the back (a second one crosses the first), a pistol or one-handed weapon on the right
+hip, a second on the left; placed from the body's own bones each frame, held off the back and thighs by the body's build,
+armour and the weapon's thickness, so nothing pokes through the head or sinks into the body. New smoke `holsters`.
+
 Machines fight (sneed, 2026-11-30; sim, data, Unreal; `docs/design/codex-models.md` "Machines in a fight"): **machines are
 never downed**, they fight until destroyed. The **Centroid sheds legs and its tail segment** as its health falls, with
 sparks and smoke. Spawned machines carry their guns, and shots leave the turret. **Gun range**: M (or Debug > "Gun range,
