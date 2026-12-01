@@ -90,10 +90,9 @@ void execTestFace(Sim& sim, Entity pawn, float x, float y) {
     p.facingY = y;
 }
 
-// An enemy facing the hero that stands still and never defends.
+// A body facing the hero that stands still and never defends.
 Entity execTestFoe(Sim& sim, float x, float y) {
-    const Entity foe = execTestPawn(sim, x, y, nullptr);
-    sim.submit(SetFactionCommand{foe, 2});
+    const Entity foe = execTestPawn(sim, x, y, nullptr);  // (no faction: an AI fighter needs its walk)
     sim.step();
     execTestFace(sim, foe, -1.0f, 0.0f);
     sim.things().registry().get_or_emplace<Melee>(foe).noDefendUntil = 1000000;
@@ -170,8 +169,9 @@ TEST_CASE("Executions: a swing that would kill locks both bodies, lands on the h
     EXEC_REQUIRE(!reg.get<Health>(foe).dead);
     EXEC_REQUIRE(!sim->health().incapacitated(foe));
     EXEC_REQUIRE(sim->melee().executionFor(hero, foe, true, SoulsAttack::Light));
+    // (The game's swing button picks the enemy before it, MeleeSystem::playerTarget; here it is named.)
     std::string why;
-    EXEC_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
+    EXEC_REQUIRE(sim->melee().soulsAttack(hero, foe, true, SoulsPress{}, &why));
     CHECK(reg.get<Melee>(hero).kind == SoulsAttack::Execution);
     CHECK(sim->melee().executing(hero));
     CHECK(sim->melee().executions() == 1);
@@ -207,7 +207,7 @@ TEST_CASE("Executions: a blow that wouldn't kill is a plain swing, and only the 
     execTestFace(*sim, hero, 1.0f, 0.0f);
     CHECK_FALSE(sim->melee().executionFor(hero, foe, true, SoulsAttack::Light));
     std::string why;
-    EXEC_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
+    EXEC_REQUIRE(sim->melee().soulsAttack(hero, foe, true, SoulsPress{}, &why));
     CHECK(reg.get<Melee>(hero).kind == SoulsAttack::Light);
     CHECK(sim->melee().executions() == 0);
     // Low on health but an AI swinging: no execution (executePlayerOnly).
