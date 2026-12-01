@@ -316,6 +316,7 @@ void soundMeleeExtra(const DefDatabase& db, const SoundDefOf& defOf, const Event
         const Def* target = soundDefOfEntity(db, defOf, e.target);
         if (target != nullptr && target->text("race.intelligence") == "Mechanoid") cue = soundSlot(*weapon, "hitExtraMech");
     }
+    if (e.count == 3) cue = soundSlot(*weapon, "execute");  // an execution's blow: the weapon's own finishing crash
     if (cue.empty()) cue = soundSlot(*weapon, "hitExtra");
     if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
 }
@@ -447,9 +448,13 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::MeleeSwing: {
+            // A heavy blow or an execution (`count` 1 or 2) winds up with the weapon's `swingHeavy` too (the zeushammer's
+            // charge whine, sneed 2026-12-01).
             const Def* weapon = soundDef(db, e.def);
             const std::string cue = weapon != nullptr ? soundSlot(*weapon, "swing") : std::string();
             if (!cue.empty()) out.push_back(soundOn(cue, e.thing));
+            const std::string heavy = weapon != nullptr && e.count >= 1 ? soundSlot(*weapon, "swingHeavy") : std::string();
+            if (!heavy.empty() && db.find("SoundCues", heavy) != nullptr) out.push_back(soundOn(heavy, e.thing));
             break;
         }
         case EventType::MeleeHit:

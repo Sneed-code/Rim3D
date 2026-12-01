@@ -264,7 +264,7 @@ public:
 	/** Severed heads that took their strands with them (for the gore smoke). */
 	int32 GetSeveredStrandsMoved() const { return SeveredStrandsMoved; }
 	/** The piece itself, as the body has it now, thrown clear (SeveredPieceActor.cpp). Null if the body has no such bone. */
-	class ASeveredPieceActor* SpawnSeveredPiece(uint16 Bit);
+	class ASeveredPieceActor* SpawnSeveredPiece(uint16 Bit, const FVector* Fling = nullptr);  // Fling: its throw (cm/s), else up and away
 
 	/** The mesh that wears wound decals: the MetaHuman's body if there is one, else the mannequin. */
 	USkeletalMeshComponent* GetDecalMesh() const;

@@ -29,7 +29,7 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr const char* kSoulsKindNames[kSoulsAttackKinds] = {"Light",     "Heavy", "Charged",      "Running", "RunningHeavy",
                                                             "Jump",      "JumpHeavy", "Roll", "GuardCounter", "Riposte",
-                                                            "Backstab",  "GroundStab", "Thrust"};
+                                                            "Backstab",  "GroundStab", "Thrust", "Execution"};
 
 // The pawn can act at all (Melee.cpp's meleeAble): not downed, stunned, patching or knocked down.
 bool soulsAble(const entt::registry& reg, Entity pawn) {
@@ -106,6 +106,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         {10.0f, 2.6f, 0.0f, 1.0f},   // Backstab (ripostes about 25% above backstabs)
         {10.0f, 1.8f, 0.0f, 1.0f},   // GroundStab
         {50.0f, 1.5f, 3.0f, 1.4f},   // Thrust (sneed 2026-11-29: 50 stamina, a strong attack)
+        {0.0f, 1.0f, 0.0f, 1.3f},    // Execution (sneed 2026-12-01: fast and brutal; it kills whatever the damage)
     };
     for (size_t i = 0; i < kSoulsAttackKinds; ++i) {
         r.kinds[i].stamina = defaults[i][0];
@@ -201,6 +202,22 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     whole("thrustDragSteps", r.thrustDragSteps);
     whole("thrustCooldownSteps", r.thrustCooldownSteps);
     num("moveArcHalfDegrees", r.moveArcHalfDegrees);
+    num("executeRange", r.executeRange);
+    num("executeFrontCos", r.executeFrontCos);
+    num("executeMaxBodySize", r.executeMaxBodySize);
+    r.executePlayerOnly = def->flag("executePlayerOnly", r.executePlayerOnly);
+    num("executeStandOff", r.executeStandOff);
+    num("executeMaxIn", r.executeMaxIn);
+    num("executeMaxBack", r.executeMaxBack);
+    num("executeVictimPull", r.executeVictimPull);
+    whole("executeHoldSteps", r.executeHoldSteps);
+    r.executeVictimClip = def->text("executeVictimClip", r.executeVictimClip);
+    r.executeSevers = def->flag("executeSevers", r.executeSevers);
+    r.executeRange = std::max(0.0f, r.executeRange);
+    r.executeMaxIn = std::max(0.0f, r.executeMaxIn);
+    r.executeMaxBack = std::max(0.0f, r.executeMaxBack);
+    r.executeVictimPull = std::max(0.0f, r.executeVictimPull);
+    r.executeHoldSteps = std::max(0, r.executeHoldSteps);
     r.advanceShare = std::clamp(r.advanceShare, 0.0f, 1.0f);
     r.shoveSteps = std::max(1, r.shoveSteps);
     r.thrustDragSteps = std::max(1, r.thrustDragSteps);
@@ -241,6 +258,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         ms.lungeOnly = def->flag((base + "lungeOnly").c_str(), ms.lungeOnly);
         ms.unarmed = def->flag((base + "unarmed").c_str(), ms.unarmed);
         ms.playerStaysPut = def->flag((base + "playerStaysPut").c_str(), ms.playerStaysPut);
+        ms.noCharge = def->flag((base + "noCharge").c_str(), ms.noCharge);
         for (size_t i = 0; i < kSoulsAttackKinds; ++i) {
             const std::string clips = base + "clips." + kSoulsKindNames[i];
             for (size_t j = 0; j < def->count(clips.c_str()); ++j) {
@@ -469,6 +487,80 @@ SoulsAttack MeleeSystem::criticalFor(Entity pawn, Entity target) const {
     return SoulsAttack::None;
 }
 
+// The execution (sneed 2026-12-01, SoulsRules execute*): a press of `kind` at a standing foe in front whose blow would kill
+// it (what its head or its torso has left is no more than the blow, armour not counted).
+bool MeleeSystem::executionFor(Entity pawn, Entity target, bool player, SoulsAttack kind) const {
+    const entt::registry& reg = things_.registry();
+    if (!souls_.enabled || (souls_.executePlayerOnly && !player)) {
+        return false;
+    }
+    if (kind != SoulsAttack::Light && kind != SoulsAttack::Heavy && kind != SoulsAttack::Running && kind != SoulsAttack::RunningHeavy &&
+        kind != SoulsAttack::Roll && kind != SoulsAttack::GuardCounter) {
+        return false;
+    }
+    const SoulsMoveset* ms = movesetOf(pawn);
+    if (ms == nullptr || ms->clips[soulsIndex(SoulsAttack::Execution)].empty() || target == kNoEntity || target == pawn ||
+        !reg.valid(target) || !things_.spawned(target) || !reg.all_of<Position, Posture>(target) || !reg.all_of<Position, Posture>(pawn) ||
+        !health_.tracks(target)) {
+        return false;
+    }
+    const Health& h = reg.get<Health>(target);
+    if (h.dead || h.protagonist || health_.incapacitated(target) || reg.all_of<KnockedDown>(target) ||
+        bodySizeOf(target) > souls_.executeMaxBodySize) {
+        return false;
+    }
+    const Position& a = reg.get<Position>(pawn);
+    const Position& b = reg.get<Position>(target);
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float d = std::sqrt(dx * dx + dy * dy);
+    const float extra = std::max(0.0f, combat_.motion().bodyRadius(target) - kPawnRadius);
+    if (a.level != b.level || d > souls_.executeRange + extra) {
+        return false;
+    }
+    const Posture& facing = reg.get<Posture>(pawn);
+    const float fl = std::sqrt(facing.facingX * facing.facingX + facing.facingY * facing.facingY);
+    if (d > 1e-3f && fl > 1e-3f && (facing.facingX * dx + facing.facingY * dy) / (d * fl) < souls_.executeFrontCos) {
+        return false;
+    }
+    // The blow it would strike: the blade soulsStart picks (the hardest-hitting sweeping tool), its weapon's quality and
+    // stuff, the attacker's skill and traits and the kind's damage.
+    bool weapon = false;
+    const ToolSet* set = toolsOf(pawn, weapon);
+    if (set == nullptr || set->tools.empty()) {
+        return false;
+    }
+    const Tool* tool = &set->tools.front();
+    float best = -1.0f;
+    for (const Tool& t : set->tools) {
+        const float score = t.power + (arcSwing(t.damageType) ? 1000.0f : 0.0f);
+        if (score > best) {
+            best = score;
+            tool = &t;
+        }
+    }
+    const Gear* held = reg.try_get<Gear>(pawn);
+    const float blow = tool->power * (weapon && held != nullptr ? combat_.meleeDamageFactor(held->weapon, tool->damageType) : 1.0f) *
+                       swingDamage(pawn) * combat_.traitMeleeDamage(pawn) * souls_.kinds[soulsIndex(kind)].damage;
+    float left = -1.0f;
+    for (const char* box : {"head", "torso"}) {
+        const int part = combat_.hitboxPart(target, box);
+        const int zone = part >= 0 ? health_.partZone(target, part) : -1;
+        if (zone < 0) {
+            continue;
+        }
+        const float there = health_.zoneHealth(target, zone) * health_.partZoneHp(target, part);
+        left = left < 0.0f ? there : std::min(left, there);
+    }
+    return left >= 0.0f && blow >= left;
+}
+
+bool MeleeSystem::executing(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Melee* m = reg.valid(pawn) ? reg.try_get<Melee>(pawn) : nullptr;
+    return m != nullptr && m->kind == SoulsAttack::Execution && m->phase != MeleePhase::Ready;
+}
+
 // A blow at a body on the ground (a downed enemy, a corpse before the player) keeps its low blows and finishers; one
 // knocked down but still in the fight takes a ground stab when the moveset has one.
 bool MeleeSystem::soulsLowTarget(Entity pawn, Entity target, bool player) const {
@@ -579,6 +671,10 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
         if (crit == SoulsAttack::GroundStab || crit == SoulsAttack::Riposte || (crit != SoulsAttack::None && !press.heavy)) {
             kind = crit;
         }
+        // A blow that would kill a standing foe is the weapon's execution (sneed 2026-12-01).
+        if (!lungeOnly && !soulsCriticalKind(kind) && executionFor(pawn, target, player, kind)) {
+            kind = SoulsAttack::Execution;
+        }
     }
     if (lungeOnly) {
         if (kind == SoulsAttack::RunningHeavy) {
@@ -609,8 +705,11 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
         } else {
             lungeCarry += souls_.kinds[soulsIndex(kind)].advance * souls_.advanceStep;  // and every attack's own step
         }
-        const float reachTo = std::max(engageDistance(pawn, target), reach(pawn) + clipStep) + rules_.reachSlack + lungeCarry +
-                              souls_.kinds[soulsIndex(kind)].maxWarp + (player ? rules_.playerReachSlack : 0.0f);
+        float reachTo = std::max(engageDistance(pawn, target), reach(pawn) + clipStep) + rules_.reachSlack + lungeCarry +
+                        souls_.kinds[soulsIndex(kind)].maxWarp + (player ? rules_.playerReachSlack : 0.0f);
+        if (kind == SoulsAttack::Execution) {
+            reachTo = std::max(reachTo, souls_.executeRange + std::max(0.0f, combat_.motion().bodyRadius(target) - kPawnRadius));
+        }
         if (a.level != b.level || d > reachTo) {
             if (!player) {
                 return fail("the target is out of reach");
@@ -671,6 +770,10 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         }
         return false;
     };
+    // A press kept for later (the input buffer) may have been an execution whose victim is no longer right for one.
+    if (kind == SoulsAttack::Execution && !executionFor(pawn, target, player, SoulsAttack::Heavy)) {
+        kind = SoulsAttack::Light;
+    }
     bool weapon = false;
     const ToolSet* set = toolsOf(pawn, weapon);
     const SoulsMoveset* ms = soulsSetFor(pawn, kind);
@@ -696,6 +799,26 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     }
     const BodyMotionSystem& motion = combat_.motion();
     const MotionClip* clip = nullptr;
+    if (kind == SoulsAttack::Execution && target != kNoEntity) {
+        // Of the execution clips, the one whose blow lands nearest the stand-off from where the victim is (a spinning
+        // blow from further off, an overhead one close in).
+        const Position& a = reg.get<Position>(pawn);
+        const Position& b = reg.get<Position>(target);
+        const float d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        const float want = souls_.executeStandOff + std::max(0.0f, motion.bodyRadius(target) - kPawnRadius);
+        float bestMiss = 1e9f;
+        for (const std::string& name : *list) {
+            const MotionClip* c = motion.clip(name);
+            if (c == nullptr || !(c->hitSeconds > 0.0f)) {
+                continue;
+            }
+            const float miss = std::fabs(d - std::max(0.0f, motion.forwardAt(c->def, c->hitSeconds)) * motion.sizeScale(pawn) - want);
+            if (miss < bestMiss) {
+                bestMiss = miss;
+                clip = c;
+            }
+        }
+    }
     for (size_t i = 0; i < list->size() && clip == nullptr; ++i) {
         const MotionClip* c = motion.clip((*list)[(combo + i) % list->size()]);
         if (c != nullptr && c->hitSeconds > 0.0f) {
@@ -759,7 +882,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     m.bufferedTarget = kNoEntity;
     m.bufferedHold = false;
     m.mistimed = false;
-    m.holding = hold && kind == SoulsAttack::Heavy;
+    m.holding = hold && kind == SoulsAttack::Heavy && !ms->noCharge;  // the zeushammer's heavy never hangs in the air
     m.chargeSteps = -1;
     m.aiChargeFor = 0;
     m.counterUntil = 0;
@@ -794,6 +917,24 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         if (kind == SoulsAttack::Riposte || kind == SoulsAttack::Backstab) {
             // Caught (Elden Ring's critical lock): the victim can't guard, roll or strike back until it is thrown down.
             soulsInterrupt(target, windup + souls_.criticalHoldSteps, true);
+        } else if (kind == SoulsAttack::Execution) {
+            // sneed 2026-12-01: "both pawns get locked in an animation". The victim turns to meet it, stunned where it
+            // stands (dazed, swaying) through the wind-up and a little after, nothing else walking or turning it.
+            ++executions_;
+            const Position& from = reg.get<Position>(pawn);
+            face(target, from.x, from.y);
+            soulsInterrupt(target, windup + souls_.executeHoldSteps, true);
+            if (Mover* held = reg.try_get<Mover>(target)) {
+                held->path.clear();
+                held->vx = 0.0f;
+                held->vy = 0.0f;
+            }
+            const DefId dazed = combat_.motion().clipId(souls_.executeVictimClip);
+            if (dazed.valid() && combat_.motion().hasClips(target)) {
+                const Posture& vp = reg.get<Posture>(target);
+                combat_.motion().play(target, dazed, vp.facingX, vp.facingY, 0, true);
+                combat_.motion().setLayers(target, false, false);
+            }
         } else if (!soulsCriticalKind(kind)) {
             prepareDefense(target, pawn, windup, m.seed);
         }
@@ -840,7 +981,17 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
             if (kind == SoulsAttack::Riposte) {
                 ideal = souls_.impaleStandOff + bodyExtra;  // in close: the blade goes all the way through
             }
-            const float shift = std::clamp(d - clipStep - ideal, -souls_.warpBack, rule.maxWarp);
+            float shift = std::clamp(d - clipStep - ideal, -souls_.warpBack, rule.maxWarp);
+            if (kind == SoulsAttack::Execution) {
+                // The executioner is carried in or back to stand at the stand-off at the blow; what is left over the
+                // victim makes up by stumbling toward it (or back), so the blow meets the head.
+                const float want = d - clipStep - (souls_.executeStandOff + bodyExtra);
+                shift = std::clamp(want, -souls_.executeMaxBack, souls_.executeMaxIn);
+                const float rest = std::clamp(want - shift, -souls_.executeVictimPull, souls_.executeVictimPull);
+                if (std::fabs(rest) > 0.02f && combat_.motion().moving(target)) {
+                    combat_.motion().shiftClip(target, rest, std::max(3, windup * 2 / 3));
+                }
+            }
             // Over most of the wind-up, so the carry is a lean into the blow, not a glide (sneed 2026-11-28: "moves weird").
             int steps = std::max(3, windup * 5 / 6);
             if (m.holding) {
@@ -862,7 +1013,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         e.def = weapon ? reg.get<Thing>(reg.get<Gear>(pawn).weapon).def : reg.get<Thing>(pawn).def;
         e.amount = static_cast<float>(windup);
         e.message = set->tools[toolIndex].label;
-        e.count = heavyChain ? 1 : 0;
+        e.count = kind == SoulsAttack::Execution ? 2 : heavyChain ? 1 : 0;
         e.cell = cellOf(reg.get<Position>(pawn));
         events_->push_back(std::move(e));
     }
@@ -978,6 +1129,9 @@ void MeleeSystem::soulsInterrupt(Entity pawn, int steps, bool dropGuard) {
         return;
     }
     Melee& m = reg.get_or_emplace<Melee>(pawn);
+    if (m.kind == SoulsAttack::Execution && m.phase != MeleePhase::Ready) {
+        return;  // an execution plays out whatever else lands meanwhile (Space Marine style)
+    }
     if (m.finisher == 0 && (m.phase == MeleePhase::Windup || (m.phase == MeleePhase::Recovery && m.kind != SoulsAttack::None))) {
         m.phase = steps > 0 ? MeleePhase::Recovery : MeleePhase::Ready;
         m.stepsLeft = std::max(0, steps);
@@ -1085,6 +1239,9 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
     entt::registry& reg = things_.registry();
     if (!reg.valid(victim) || !things_.spawned(victim) || !soulsAble(reg, victim) || !reg.all_of<Posture, Position>(victim)) {
         return;
+    }
+    if (executing(victim) || m.kind == SoulsAttack::Execution) {
+        return;  // the executioner keeps its feet; the executed is dead
     }
     if (soulsCriticalKind(m.kind)) {
         // A riposte or a backstab throws the victim to the ground (no poise needed, no immunity); a ground stab keeps it

@@ -2,6 +2,15 @@
 
 Updated 2026-12-01.
 
+Executions and the zeushammer rework (sneed, 2026-12-01; sim, data, Unreal, a Neon model, Stable Audio sounds;
+`souls-combat.md` "Executions", "The zeushammer"): **a swing that would kill a standing enemy becomes an execution**
+(Space Marine style): both bodies lock into their clips (you swing, they sway groggy and are held), the blow always lands
+on the head, kills and **knocks the head off**; the camera swings round to the side and closer, the body and head fly
+along the swing, a big electric burst and a long hit stop. First on the zeushammer, which is now **a two-handed great
+hammer with a huge head** (new Neon model), its own **fast two-handed moveset** (great sword clips: sweep into overhead,
+low sweep, big diagonal heavy, leap and jump slams), **a strong attack that never hangs in the air**, new electric
+sounds, and **at the downed it steps by the head and smashes it**, the killing smash taking the head off.
+
 MetaHuman-level faces (sneed, 2026-12-01; Unreal, the creator's Blender build; `faces-mocap.md` "The face shapes",
 `makehuman.md` "Facial expressions"): **every face now has Apple ARKit's 52 face shapes** (`Face_AK_<curve>`, built on
 both creator bases from MakeHuman's free faceunits01 pack, fetched by the `creator-bodies` art step), the standard

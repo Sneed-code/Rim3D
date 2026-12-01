@@ -1964,6 +1964,33 @@ bool HealthSystem::blastTear(Entity pawn, int part, float amount) {
     return true;
 }
 
+bool HealthSystem::severAt(Entity pawn, int part) {
+    entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr || part < 0) {
+        return false;
+    }
+    Health& health = reg.get<Health>(pawn);
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    if (health.dirty) {
+        recompute(pawn, health, true);
+    }
+    if (!cutsUp(health) || static_cast<size_t>(part) >= body.zoneOf.size()) {
+        return false;
+    }
+    const int zone = body.zoneOf[static_cast<size_t>(part)];
+    if (zone < 0 || static_cast<size_t>(zone) >= body.zones.size() || body.zones[static_cast<size_t>(zone)].kind == HealthModel::ZoneKind::Torso ||
+        body.zones[static_cast<size_t>(zone)].kind == HealthModel::ZoneKind::Other || !healthZoneCanLose(*model_, body, health, zone)) {
+        return false;
+    }
+    const uint16_t before = severed(pawn);
+    health.zoneOverkill.resize(body.zones.size(), 0.0f);
+    health.zoneOverkill[static_cast<size_t>(zone)] = 0.0f;
+    dismember(pawn, health, zone, part, 0.0f);
+    recompute(pawn, health, true);
+    return severed(pawn) != before;
+}
+
 bool HealthSystem::cutsUp(const Health& health) const {
     return !health.zones.empty() && !health.protagonist && model_->dismemberOverkill > 0.0f;
 }

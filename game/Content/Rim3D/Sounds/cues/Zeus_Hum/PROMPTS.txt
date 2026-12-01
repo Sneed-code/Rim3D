@@ -1,0 +1,32 @@
+Zeus hammer SFX for Rim3D. Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio app
+stable-audio-3-small.pinokio), 3 seeds per cue, best 2-3 picked by envelope/spectrum score (Charge seed 42 dropped: no build-up).
+Trimmed (pick46 trim), 4 ms fade-in, fade-out; loudness-matched: Hit/Execute -16 LUFS, Charge -18, Swing -20,
+Hum -24 (4.0 s equal-power crossfaded seamless loop). Peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Work folder: Downloads\GLOAMRUNE_work\sfx_zeus (gen_zeus.py, prompts_zeus.py, pick_zeus.py).
+
+PICKS:
+Zeus_Hum_A.wav <- seed 11  4.00 s  -24.0 LUFS  peak -7.2 dBFS  centroid 1346 Hz  lo<150Hz 0.71
+Zeus_Hum_B.wav <- seed 42  4.00 s  -24.3 LUFS  peak -13.7 dBFS  centroid 1371 Hz  lo<150Hz 0.57
+Zeus_Charge_A.wav <- seed 7  1.20 s  -18.1 LUFS  peak -4.7 dBFS  centroid 6985 Hz  lo<150Hz 0.05
+Zeus_Charge_B.wav <- seed 11  1.20 s  -18.1 LUFS  peak -7.0 dBFS  centroid 6582 Hz  lo<150Hz 0.05
+Zeus_Swing_A.wav <- seed 7  0.70 s  -20.0 LUFS  peak -8.1 dBFS  centroid 1214 Hz  lo<150Hz 0.07
+Zeus_Swing_B.wav <- seed 11  0.70 s  -20.0 LUFS  peak -6.7 dBFS  centroid 1352 Hz  lo<150Hz 0.05
+Zeus_Swing_C.wav <- seed 42  0.70 s  -20.0 LUFS  peak -8.6 dBFS  centroid 1153 Hz  lo<150Hz 0.06
+Zeus_Hit_A.wav <- seed 42  1.00 s  -16.3 LUFS  peak -1.5 dBFS  centroid 4327 Hz  lo<150Hz 0.09
+Zeus_Hit_B.wav <- seed 11  1.00 s  -16.0 LUFS  peak -1.3 dBFS  centroid 5048 Hz  lo<150Hz 0.09
+Zeus_Hit_C.wav <- seed 7  1.00 s  -16.0 LUFS  peak -1.3 dBFS  centroid 5368 Hz  lo<150Hz 0.07
+Zeus_Execute_A.wav <- seed 42  1.80 s  -17.9 LUFS  peak -5.9 dBFS  centroid 3459 Hz  lo<150Hz 0.17
+Zeus_Execute_B.wav <- seed 7  1.80 s  -17.3 LUFS  peak -2.7 dBFS  centroid 4056 Hz  lo<150Hz 0.12
+Zeus_Execute_C.wav <- seed 11  1.80 s  -18.2 LUFS  peak -5.4 dBFS  centroid 2957 Hz  lo<150Hz 0.19
+
+PROMPTS:
+Zeus_Hum (generated 6.0 s, seeds 42/7/11):
+  a heavy high-voltage war hammer idling, deep electrical hum with a throbbing 60 Hz drone, faint crackling arcs and capacitor buzz, sci-fi weapon power hum, no music, steady and continuous, no sudden events, game sound effect, high quality
+Zeus_Charge (generated 2.0 s, seeds 42/7/11):
+  an electric weapon powering up, rising capacitor whine and crackling static building to a sharp snap, heavy sci-fi hammer charging, no music, game sound effect, high quality
+Zeus_Swing (generated 1.5 s, seeds 42/7/11):
+  a massive heavy metal hammer swung hard through the air, deep whoosh with a crackling electric arc trailing behind it, no music, game sound effect, high quality
+Zeus_Hit (generated 2.0 s, seeds 42/7/11):
+  a huge electrified war hammer smashing into armour and flesh, a deep heavy crunching metal impact with a violent electrical discharge snap and a short thunder crack, no music, game sound effect, high quality
+Zeus_Execute (generated 3.0 s, seeds 42/7/11):
+  a brutal finishing blow from a giant lightning hammer, a bone-crushing heavy impact followed by a massive thunderclap electrical explosion and crackling arcs fading out, cinematic, no music, game sound effect, high quality

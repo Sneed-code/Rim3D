@@ -82,6 +82,17 @@
     "thrustDragSteps": 12,
     "thrustCooldownSteps": 60,
     "moveArcHalfDegrees": 70,
+    "executeRange": 3.8,
+    "executeFrontCos": 0.3,
+    "executeMaxBodySize": 1.6,
+    "executePlayerOnly": true,
+    "executeStandOff": 1.15,
+    "executeMaxIn": 0.8,
+    "executeMaxBack": 0.6,
+    "executeVictimPull": 0.7,
+    "executeHoldSteps": 20,
+    "executeVictimClip": "Motion_Executed",
+    "executeSevers": true,
     "kinds": {
       "Light":        {"stamina": 10, "damage": 1.0, "poise": 1.0, "speed": 1.75, "maxWarp": 0.5, "advance": 1, "push": 1},
       "Heavy":        {"stamina": 20, "damage": 1.5, "poise": 3.0, "speed": 1.0, "maxWarp": 0.5, "hyperArmor": true, "advance": 2, "push": 2},
@@ -95,9 +106,30 @@
       "Riposte":      {"stamina": 10, "damage": 3.2, "poise": 0, "speed": 1.6, "maxWarp": 1.2, "hyperArmor": true},
       "Backstab":     {"stamina": 10, "damage": 2.6, "poise": 0, "speed": 1.0, "maxWarp": 1.0, "hyperArmor": true},
       "GroundStab":   {"stamina": 10, "damage": 1.8, "poise": 0, "speed": 1.1, "maxWarp": 1.0},
-      "Thrust":       {"stamina": 50, "damage": 1.5, "poise": 3.0, "speed": 1.4, "maxWarp": 0.8, "hyperArmor": true}
+      "Thrust":       {"stamina": 50, "damage": 1.5, "poise": 3.0, "speed": 1.4, "maxWarp": 0.8, "hyperArmor": true},
+      "Execution":    {"stamina": 0, "damage": 1.0, "poise": 0, "speed": 1.5, "maxWarp": 0.8, "hyperArmor": true}
     },
     "movesets": {
+      "TwoHandHammer": {
+        "comment": "sneed 2026-12-01: the zeushammer two-handed, fluid, fast but balanced; heavies never hang in the air (noCharge); executions knock the head off. Clips: the Mixamo great sword pack, measured frame by frame (docs/design/souls-combat.md 'The zeushammer').",
+        "weapons": ["Melee_Zeushammer"],
+        "speed": 0.8,
+        "weaponPoise": 3,
+        "noCharge": true,
+        "clips": {
+          "Light": ["Motion_Hammer_Sweep", "Motion_Hammer_Overhead", "Motion_Hammer_LowSweep"],
+          "Heavy": ["Motion_Hammer_Heavy"],
+          "RunningHeavy": ["Motion_Hammer_LeapSlam"],
+          "Jump": ["Motion_Hammer_JumpSlam"],
+          "JumpHeavy": ["Motion_Hammer_JumpSlam"],
+          "Roll": ["Motion_Hammer_Sweep"],
+          "GuardCounter": ["Motion_Hammer_Heavy"],
+          "Riposte": ["Motion_Hammer_Heavy"],
+          "Backstab": ["Motion_Hammer_Heavy"],
+          "GroundStab": ["Motion_Hammer_DownSmash"],
+          "Execution": ["Motion_Hammer_ExecuteSpin", "Motion_Hammer_ExecuteOverhead"]
+        }
+      },
       "OneHandSword": {
         "weapons": ["Melee_Gladius", "Melee_Plasmasword"],
         "speed": 0.75,

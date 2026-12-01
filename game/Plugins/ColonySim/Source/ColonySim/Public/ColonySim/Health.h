@@ -299,6 +299,10 @@ public:
     bool applyHit(Entity pawn, DefId damageType, float amount, int part, bool tear = false);
     // A dead body with zones (not the protagonist's) still takes bullets, blows and blasts (sneed, 2026-11-19).
     bool takesCorpseHits(Entity pawn) const;
+    // Takes off the piece body part `part` is on, as dismemberment would (the head for a part of the head; an arm or a
+    // leg whole, or below the elbow or knee for a part there): the zeushammer's execution and head smash (sneed
+    // 2026-12-01). Nothing for the protagonist, a body that can't be cut up, or a piece already gone. True if it came off.
+    bool severAt(Entity pawn, int part);
     // Whether body part `part` is still on the pawn (at 0 hit points or not).
     bool hasPart(Entity pawn, int part) const;
     // Where a hit on `part` ends up if the damage type reaches inside: an organ or bone under it,

@@ -1168,7 +1168,7 @@ int32 ASimPawnActor::BurstIntoGibs(float Overkill)
 	return GibsThrown;
 }
 
-ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit)
+ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* Fling)
 {
 	FName Bone;
 	FName End;
@@ -1534,8 +1534,14 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit)
 	{
 		Away = FVector(FMath::FRandRange(-1.0f, 1.0f), FMath::FRandRange(-1.0f, 1.0f), 0.0f).GetSafeNormal();
 	}
-	const FVector Velocity = Away * FMath::FRandRange(120.0f, 260.0f) + FVector(FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(220.0f, 380.0f));
-	const FRotator Spin(FMath::FRandRange(-360.0f, 360.0f), FMath::FRandRange(-360.0f, 360.0f), FMath::FRandRange(-360.0f, 360.0f));
+	FVector Velocity = Away * FMath::FRandRange(120.0f, 260.0f) + FVector(FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(220.0f, 380.0f));
+	FRotator Spin(FMath::FRandRange(-360.0f, 360.0f), FMath::FRandRange(-360.0f, 360.0f), FMath::FRandRange(-360.0f, 360.0f));
+	if (Fling)
+	{
+		// An execution (sneed 2026-12-01): knocked off along the swing, spinning hard.
+		Velocity = *Fling + FVector(FMath::FRandRange(-40.0f, 40.0f), FMath::FRandRange(-40.0f, 40.0f), FMath::FRandRange(-30.0f, 30.0f));
+		Spin *= 2.0f;
+	}
 	if (Bit != colony::kSeveredHead)
 	{
 		Piece->SetLimbAxis(Middle - Cut);

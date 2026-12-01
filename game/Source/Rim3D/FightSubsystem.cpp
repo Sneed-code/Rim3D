@@ -101,6 +101,14 @@ namespace
 	// Cm per second of velocity change a hit gives a falling pawn, per point of damage.
 	constexpr float FightImpulsePerDamage = 25.0f;
 	constexpr float FightImpulseMax = 700.0f;
+	// An execution (NoteExecution): the body is thrown this hard along the swing (and a little up) as it goes limp, its
+	// head this fast (cm/s) along the swing and up, tumbling.
+	constexpr float FightExecuteImpulse = 1400.0f;
+	constexpr float FightExecuteLift = 0.35f;
+	constexpr float FightExecuteHeadSpeed = 520.0f;
+	constexpr float FightExecuteHeadUp = 380.0f;
+	constexpr int64 FightExecuteSteps = 12;
+	constexpr float FightExecuteBurst = 2.5f;  // times a plain blow's electric burst  // how long after the blow the fling still applies
 	// A shot or blow on a ragdoll: the struck bone's velocity change, cm/s per point of damage, and its bounds.
 	constexpr float FightRagdollHitPerDamage = 40.0f;
 	constexpr float FightRagdollHitMin = 250.0f;
@@ -365,6 +373,7 @@ void UFightSubsystem::ResetEffects()
 		}
 	}
 	RecentImpulse.Reset();
+	ExecutionFling.Reset();
 	HitLog.Reset();
 	for (TWeakObjectPtr<UDecalComponent>& Decal : Decals)
 	{
@@ -1643,7 +1652,7 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 // A weapon's own burst on a blow (defs `visual.hitFx`): the zeushammer's electricity (sneed 2026-11-23: "when it hits
 // something it bursts electricity; if it hits something mechanical the burst is far larger"): a spray of blue-white
 // arcs and hot sparks with a cold flash of light, `mechScale` times bigger on a mechanoid.
-void UFightSubsystem::SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction)
+void UFightSubsystem::SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost)
 {
 	const USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetDefs() || Attacker == colony::kNoEntity)
@@ -1663,7 +1672,7 @@ void UFightSubsystem::SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity T
 	}
 	const colony::ThingView* Struck = Target != colony::kNoEntity ? Snap.find(Target) : nullptr;
 	const bool bMech = Struck && Bridge->GetDefs()->get(Struck->def).text("race.intelligence") == "Mechanoid";
-	const float Scale = bMech ? FMath::Max(1.0f, static_cast<float>(Weapon.number("visual.hitFx.mechScale", 3.0))) : 1.0f;
+	const float Scale = (bMech ? FMath::Max(1.0f, static_cast<float>(Weapon.number("visual.hitFx.mechScale", 3.0))) : 1.0f) * FMath::Max(1.0f, Boost);
 	const FVector Back = (-Direction.GetSafeNormal() + FVector::UpVector * 0.35f).GetSafeNormal();
 	++ElectricBursts;
 	SpawnBurst(EFightParticle::Arc, At, Back, FMath::RoundToInt(16.0f * Scale), 750.0f * FMath::Sqrt(Scale), 1.2f, 1.8f, 0.16f, 120.0f);
@@ -1712,6 +1721,10 @@ void UFightSubsystem::SyncPawns()
 			{
 				Impulse = Recent->Key;
 			}
+			if (const TPair<FVector, int64>* Flung = ExecutionFling.Find(entt::to_integral(View.id)); Flung && Now - Flung->Value <= FightExecuteSteps)
+			{
+				Impulse = (Flung->Key + FVector(0.0, 0.0, FightExecuteLift)) * FightExecuteImpulse;
+			}
 			Actor->StartRagdoll(Impulse);
 			if (Actor->IsRagdoll())
 			{
@@ -1740,7 +1753,14 @@ void UFightSubsystem::SyncPawns()
 		}
 		if (ASimPawnActor* From = Pawns->FindPawn(Piece.from))
 		{
-			ASeveredPieceActor* Thrown = From->SpawnSeveredPiece(Piece.bit);
+			// An executed body's head flies off along the swing (NoteExecution).
+			FVector Fling = FVector::ZeroVector;
+			if (const TPair<FVector, int64>* Flung = ExecutionFling.Find(entt::to_integral(Piece.from));
+				Flung && Piece.bit == colony::kSeveredHead && Now - Flung->Value <= FightExecuteSteps)
+			{
+				Fling = Flung->Key * FightExecuteHeadSpeed + FVector(0.0, 0.0, FightExecuteHeadUp);
+			}
+			ASeveredPieceActor* Thrown = From->SpawnSeveredPiece(Piece.bit, Fling.IsNearlyZero() ? nullptr : &Fling);
 			SeveredPieces.Add(Piece.id, Thrown);
 			SeveredPiecesThrown += Thrown ? 1 : 0;
 		}
@@ -1756,6 +1776,25 @@ void UFightSubsystem::SyncPawns()
 			It.RemoveCurrent();
 		}
 	}
+}
+
+void UFightSubsystem::NoteExecution(colony::Entity Attacker, colony::Entity Victim, const FVector& At, const FVector& Dir)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (!Bridge || Victim == colony::kNoEntity)
+	{
+		return;
+	}
+	FVector Flat(Dir.X, Dir.Y, 0.0);
+	Flat = Flat.GetSafeNormal();
+	if (Flat.IsNearlyZero())
+	{
+		return;
+	}
+	ExecutionFling.Add(entt::to_integral(Victim), TPair<FVector, int64>(Flat, Bridge->GetSteps()));
+	++ExecutionsSeen;
+	// The zeushammer's burst, far bigger than a plain blow's (a weapon with no burst shows none).
+	SpawnWeaponHitFx(Attacker, Victim, At, Flat, FightExecuteBurst);
 }
 
 void UFightSubsystem::PushSeveredPieces(const FVector& From, const FVector& To, const FVector& Dir, float Damage)

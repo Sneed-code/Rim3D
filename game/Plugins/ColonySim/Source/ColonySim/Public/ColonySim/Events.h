@@ -359,7 +359,8 @@ struct Event {
     // "left fist"), `amount` steps to the hit moment, `cell` where it stands. MeleeHit: the same
     // `thing` and `def`; `target` the pawn struck (or the one aimed at if none was), `hit` Pawn, Armor
     // (deflected), Building or None, `part` and `amount` as for ProjectileHit, (x, y, z) where the
-    // strike ended. Health events follow a hit.
+    // strike ended. Health events follow a hit. MeleeSwing `count`: 1 a heavy blow, 2 an execution (sneed 2026-12-01),
+    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off).
     // RaidArrived: `squad` its id, `message` the Factions def, `count` its pawns, `amount` its raid
     // points, `cell` where it walked in. SquadChanged: `squad`, `message` the new state ("Advance",
     // "Hold", "FallBack", "Rout", or "gave up" for a rout because time ran out), `count` its pawns.
