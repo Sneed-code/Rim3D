@@ -4056,7 +4056,8 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		const FVector Travel = PawnMixamoHipsTravel(*Want, At);
 		// A clip that stays put (a dance, a talk, work, a cough) keeps its own sway and steps: only one that travels (a
 		// climb, a shimmy, a walk) has its travel taken out.
-		const bool bTravels = !bEveryday || SpeedCm > 0.0f;
+		// The standing fidgets (a yawn, a swat at the bugs) are still clips too: their steps never carry the body off.
+		const bool bTravels = !bEveryday || SpeedCm > 0.0f || Want->GetPathName().Contains(TEXT("/Mixamo/Idle/"));
 		MoveLoopFull = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height : FVector::ZeroVector;
 		if (Now.hang.on && Bridge.GetSim())
 		{
@@ -4183,7 +4184,11 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 		case JobType::StandBy:
 		{
 			// Standing about: now and then a yawn (tired), or a swat at the bugs and a wipe of the brow (the tropics).
-			if (!bStill || Now.posture != PawnPosture::Stand)
+			// Never on the body you play, nor on anyone with a weapon out or a fight on (sneed 2026-12-01: "sometimes
+			// randomly aiming or whatever my pawn just walks forward randomly then resets": these clips step about and
+			// pulled the drawn body off its spot for four seconds in every 45, then popped back).
+			if (!bStill || Now.posture != PawnPosture::Stand || (Bridge.GetSim() && Bridge.GetSim()->controlledPawn() == Now.id) || Now.fighting ||
+				Now.blocking)
 			{
 				return nullptr;
 			}

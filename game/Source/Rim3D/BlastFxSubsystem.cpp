@@ -780,6 +780,37 @@ void UBlastFxSubsystem::SpawnScorch(const FVector& Ground, const FVector& Ground
 	FScorch& Mark = Scorches.AddDefaulted_GetRef();
 	Mark.Where = FTransform(Facing, At + Normal * 4.0, FVector(SizeCm / 100.0f, SizeCm / 100.0f, 1.0f));
 	Mark.Strength = Random.FRandRange(0.85f, 1.0f) * FMath::Clamp(Strength, 0.0f, 1.0f);
+	DimScorch(Mark);
+}
+
+namespace
+{
+	/** A scorch over a body that burst is drawn at most this strong, and a burst counts for this long (s). */
+	constexpr float BlastScorchOverGore = 0.3f;
+	constexpr float BlastGoreBurstSeconds = 4.0f;
+}
+
+void UBlastFxSubsystem::DimScorch(FScorch& Mark) const
+{
+	const FVector Centre = Mark.Where.GetLocation();
+	const double Half = Mark.Where.GetScale3D().X * 50.0;
+	for (const FGoreBurstMark& Burst : GoreBursts)
+	{
+		if (BurstClock - Burst.Seconds <= BlastGoreBurstSeconds && FVector::Dist2D(Centre, Burst.At) <= Half + Burst.RadiusCm)
+		{
+			Mark.Strength = FMath::Min(Mark.Strength, BlastScorchOverGore);
+		}
+	}
+}
+
+void UBlastFxSubsystem::NoteGoreBurst(const FVector& At, float RadiusCm)
+{
+	GoreBursts.RemoveAll([this](const FGoreBurstMark& Old) { return BurstClock - Old.Seconds > BlastGoreBurstSeconds; });
+	GoreBursts.Add(FGoreBurstMark{At, RadiusCm, BurstClock});
+	for (FScorch& Mark : Scorches)
+	{
+		DimScorch(Mark);
+	}
 }
 
 void UBlastFxSubsystem::ClearForTest()
@@ -1559,6 +1590,7 @@ void UBlastFxSubsystem::Tick(float DeltaTime)
 	}
 	// Frozen while the game is paused, real time otherwise (as the fire).
 	const float Step = Source->GetSpeed() > 0 ? DeltaTime : 0.0f;
+	BurstClock += Step;
 	const float Wind = static_cast<float>(Source->GetSim()->weather().wind());
 	UpdateFuel(Step);
 	UpdateSprites(Step, Wind);

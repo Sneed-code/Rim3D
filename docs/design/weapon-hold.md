@@ -282,3 +282,13 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   natural elbow would have done), `arm_in_gun` / `arm_gun_frames`, the worst per gun, and a fail over 2% of frames past
   2.5 cm. Step 16 adds close pictures at the ready from the right side and the front left (`hold_<Gun>_3p_ready_side`,
   `_ready_front`); the close-ups are taken without the HUD.
+
+## Rocket launchers at rest (sneed, 2026-12-01)
+
+sneed: "the rocket launcher was perfect, it was on top of the shoulder; now you made it like the rifles". The arm
+clearance work moved `Hold_Rifle`'s ready place to the shoulder pocket (butt in, muzzle down) and added the low-ready slide,
+and the rocket launchers, which use `Hold_Rifle`, came along. `Gun_TripleRocketLauncher` and `Gun_DoomsdayLauncher` now carry
+their own `hold.places.ready`, the old one (`Chest`, grip at [6, 14, -22], turned [-20, -12, 0]: the long tube's rear rests
+up on the shoulder), and the low-ready slide (`WeaponReady*`) only moves a ready place anchored at the `Shoulder`. Their aim
+place (sight beside the head) and the arm solver's clearance are unchanged. The grenade and smoke launchers stay held like
+rifles.

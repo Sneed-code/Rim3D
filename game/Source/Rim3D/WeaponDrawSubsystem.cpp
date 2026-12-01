@@ -1437,7 +1437,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	{
 		Weapon = Blend(Weapon, Placed(*Block), Pawn.BlockBlend);
 	}
-	if (bGun && Hold.hands == 2 && Pawn.AimBlend < 1.0f && Pawn.BlockBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE &&
+	// Only a low ready with its butt in the shoulder pocket slides; a rocket launcher's own ready (the tube up on the
+	// shoulder, sneed 2026-12-01: "the rocket launcher was perfect, on top of the shoulder") stays where its def puts it.
+	if (bGun && Hold.hands == 2 && Ready->anchor == colony::HoldAnchor::Shoulder && Pawn.AimBlend < 1.0f && Pawn.BlockBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE &&
 		Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE)
 	{
 		// At the low ready the grip hand is never at arm's length (sneed 2026-11-30, PC run 2): a launcher's butt sits high

@@ -49,6 +49,12 @@ public:
 	/** Takes away every sprite, scorch and light (the smoke test, so an earlier blast's smoke doesn't hide the next). */
 	void ClearForTest();
 
+	/**
+	 * A body burst open here (GoreBurstTrunk): scorch marks over it, now or made in the next few seconds, are drawn faint so
+	 * the blood pool and splatter show through (a scorch is a translucent plane over the ground's decals and hid them all).
+	 */
+	void NoteGoreBurst(const FVector& At, float RadiusCm);
+
 	/** A scorch mark alone at a map point, with no blast over it (the smoke test pictures it clear of smoke). */
 	void AddScorchForTest(float MapX, float MapY, float RadiusM);
 
@@ -214,6 +220,16 @@ private:
 
 	TArray<FSprite> Sprites;
 	TArray<FScorch> Scorches;
+	/** Recent body bursts (NoteGoreBurst): where, how wide, and the scorch clock when. */
+	struct FGoreBurstMark
+	{
+		FVector At = FVector::ZeroVector;
+		float RadiusCm = 0.0f;
+		float Seconds = 0.0f;
+	};
+	TArray<FGoreBurstMark> GoreBursts;
+	float BurstClock = 0.0f;
+	void DimScorch(FScorch& Mark) const;
 	TArray<FFuelPool> Pools;
 	TArray<FFuelDrop> Drops;
 	int32 FlameTongues = 0;
