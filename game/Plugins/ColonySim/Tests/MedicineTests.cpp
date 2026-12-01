@@ -16,6 +16,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <string>
@@ -362,7 +363,12 @@ TEST_CASE("Medicine: a doctor tends a bleeding, downed colonist where it lies, t
     CHECK(log.type(EventType::PawnDied) == nullptr);
     CHECK_FALSE(sim.health().needsTending(patient));
     CHECK(sim.things().registry().get<Health>(patient).bleedPerDay == 0.0f);
-    CHECK(medCell(sim, patient) == CellPos{30, 30, 0});  // tended where it lay
+    {
+        // Tended where it lay: the kneeling doctor nudges it a little, and the rescue that follows takes the carry's lift
+        // time (pawn-carry.md), so the tend can finish with the body still on the ground beside where it fell.
+        const Position& lay = sim.things().registry().get<Position>(patient);
+        CHECK(std::hypot(lay.x - 30.5f, lay.y - 30.5f) < 1.0f);
+    }
 
     // Then the rescue: the bed's first cell, the hospital bed's rate of healing.
     MED_REQUIRE(medRunUntil(sim, log, 3000, [&] {
