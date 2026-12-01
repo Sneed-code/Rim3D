@@ -114,7 +114,7 @@
         "comment": "sneed 2026-12-01: the zeushammer two-handed, fluid, fast but balanced; heavies never hang in the air (noCharge); executions knock the head off. Clips: the Mixamo great sword pack, measured frame by frame (docs/design/souls-combat.md 'The zeushammer').",
         "weapons": ["Melee_Zeushammer"],
         "speed": 0.8,
-        "weaponPoise": 3,
+        "weaponPoise": 2,
         "noCharge": true,
         "clips": {
           "Light": ["Motion_Hammer_Sweep", "Motion_Hammer_Overhead", "Motion_Hammer_LowSweep"],

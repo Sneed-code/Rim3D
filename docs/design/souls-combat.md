@@ -396,7 +396,7 @@ fast and brutal" (the old one held it like a plunger: it was on the club's one-h
 
 - **Model.** A new Neon high model, Melee_ZeushammerHeavy (tools/neon_assets/Melee_ZeushammerHeavy.md): a huge, slightly
   cartoonish head (about 0.52 m), copper coils, a glowing blue plasma core, a power cell pommel. Held in two hands
-  (Hold_TwoHandBlade, main at the grip, the off hand 22 cm down the haft). Its stats are RimWorld's, unchanged.
+  (Hold_TwoHandBlade, main at the grip, the off hand 30 cm down the haft, on the model's lower grip). Its stats are RimWorld's, unchanged.
 - **Moveset `TwoHandHammer`.** Mixamo Great Sword clips (two-handed), measured: lights chain sweep, overhead (the two
   halves of Slash4, so they flow into each other), low sweep; the heavy is the big diagonal Slash; a leap slam running,
   a jump slam in the air; executions are the high spin and the overhead. `noCharge`: the heavy swings straight through
