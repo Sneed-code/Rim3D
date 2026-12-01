@@ -137,6 +137,11 @@ void FPawnFaceMocapLibrary::Load()
 			G *= static_cast<float>(GainAll);
 		}
 	}
+	double Capture = 1.0;
+	if (MapJson->TryGetNumberField(TEXT("captureGain"), Capture))
+	{
+		CaptureGain = FMath::Clamp(static_cast<float>(Capture), 0.0f, 3.0f);
+	}
 	double MaxWeight = MaxDirect;
 	if (MapJson->TryGetNumberField(TEXT("maxWeight"), MaxWeight))
 	{
@@ -276,7 +281,7 @@ void FPawnFacePlayer::AddCurves(float* Out, float Amount) const
 	}
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		Out[c] += Curves[c] * Amount;
+		Out[c] += Curves[c] * Amount * Library.CaptureGain;
 	}
 }
 
@@ -418,6 +423,6 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
 	const uint8* B = A + FPawnFaceMocapLibrary::Channels;
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount;
+		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount * Library.CaptureGain;
 	}
 }

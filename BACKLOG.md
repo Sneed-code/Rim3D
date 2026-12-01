@@ -119,3 +119,4 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   the tool cabinet gives no work speed (`facility`), the landing beacon marks no pad, thrones have no throne room, nobody
   enjoys listening to an instrument, and the EMP and smoke IEDs (like the EMP grenade and smoke launcher) have no EMP or
   smoke effect (`trap.harmless`). The braziers' flames are drawn as normal fire (the darklight one should be violet).
+- Lower teeth on the creator bodies look long, pointed and grey-blue with the mouth open (faces round 2 close-ups, 2026-12-01): check the teeth material and where the teeth sit.

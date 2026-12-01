@@ -51,6 +51,7 @@ public:
 	TArray<FDrive> Drives[Channels];     // per ARKit curve, onto MakeHuman's units (older bodies)
 	FName Direct[Channels];              // per ARKit curve, its own shape (Face_AK_<curve>)
 	float Gain[Channels];                // per ARKit curve on its own shape: "gainAll" times its "gain" in the map
+	float CaptureGain = 1.0f;            // the capture's curves are first scaled by this ("captureGain")
 	float MaxDirect = 1.6f;              // the most an ARKit shape is pushed ("maxWeight"; MakeHuman's units stop at 1)
 	TSet<FName> DirectSet;
 	/** The most a morph may be set to: MaxDirect for an ARKit shape, 1 for anything else. */

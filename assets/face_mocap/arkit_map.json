@@ -1,5 +1,5 @@
 {
-  "comment": "How each Apple ARKit facial capture curve (0..1) drives a face (docs/design/faces-mocap.md). A body built with ARKit's own 52 face shapes (Face_AK_<curve>, MakeHuman's faceunits01 pack, creator.json, sneed 2026-12-01) plays every curve on its own shape one to one, times 'gainAll' and its 'gain' (1 for a curve not listed), never past 'maxWeight' (sneed 2026-12-01 round 2: faces read too weak at 1; blinks and eye turns keep about 1 so lids close exactly and eyes stay in their sockets); 'map' is only for bodies built before that: how much of each MakeHuman morph each curve drives (Face_<Unit> are MakeHuman's 34 expression units; Face_<Unit>L / R their left and right halves, the person's own left; Face_CheekPuff the cheeks blown out; eye look, jaw sideways and tongue drive nothing there). 'quiet' is each mouth curve's share while the person is not talking (the captured actors were talking): the eyes, brows and nose always play in full. The made faces (pain, angry, dead, asleep, the creator's expressions: PawnExpressions.h) are ARKit curves too and go the same way.",
+  "comment": "How each Apple ARKit facial capture curve (0..1) drives a face (docs/design/faces-mocap.md). A body built with ARKit's own 52 face shapes (Face_AK_<curve>, MakeHuman's faceunits01 pack, creator.json, sneed 2026-12-01) plays every curve on its own shape one to one, times 'gainAll' and its 'gain' (1 for a curve not listed), the capture's curves first times 'captureGain' (a still frame of the live capture read near neutral), never past 'maxWeight' (sneed 2026-12-01 round 2: faces read too weak at 1; blinks and eye turns keep about 1 so lids close exactly and eyes stay in their sockets); 'map' is only for bodies built before that: how much of each MakeHuman morph each curve drives (Face_<Unit> are MakeHuman's 34 expression units; Face_<Unit>L / R their left and right halves, the person's own left; Face_CheekPuff the cheeks blown out; eye look, jaw sideways and tongue drive nothing there). 'quiet' is each mouth curve's share while the person is not talking (the captured actors were talking): the eyes, brows and nose always play in full. The made faces (pain, angry, dead, asleep, the creator's expressions: PawnExpressions.h) are ARKit curves too and go the same way.",
   "map": {
     "eyeBlinkLeft": {"Face_EyeLeftClosure": 1.0},
     "eyeBlinkRight": {"Face_EyeRightClosure": 1.0},
@@ -53,9 +53,10 @@
     "mouthLeft": 0.2, "mouthRight": 0.2, "cheekPuff": 0.2
   },
   "gainAll": 1.5,
+  "captureGain": 1.4,
   "maxWeight": 1.6,
   "gain": {
-    "mouthSmileLeft": 1.15, "mouthSmileRight": 1.15, "mouthUpperUpLeft": 1.2, "mouthUpperUpRight": 1.2,
+    "mouthSmileLeft": 0.9, "mouthSmileRight": 0.9, "mouthUpperUpLeft": 1.2, "mouthUpperUpRight": 1.2,
     "noseSneerLeft": 1.2, "noseSneerRight": 1.2, "mouthPressLeft": 1.15, "mouthPressRight": 1.15,
     "eyeBlinkLeft": 0.67, "eyeBlinkRight": 0.67, "eyeLookDownLeft": 0.8, "eyeLookDownRight": 0.8, "eyeLookInLeft": 0.8,
     "eyeLookInRight": 0.8, "eyeLookOutLeft": 0.8, "eyeLookOutRight": 0.8, "eyeLookUpLeft": 0.8, "eyeLookUpRight": 0.8
