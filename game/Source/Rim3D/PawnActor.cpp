@@ -2348,7 +2348,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	LiveFaceSet.Reset();
 	for (const TPair<FName, float>& Morph : Face)
 	{
-		const float Value = FMath::Clamp(Morph.Value, 0.0f, 1.0f);
+		const float Value = FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key));
 		Mesh->SetMorphTarget(Morph.Key, Value, false);
 		LiveFaceSet.Add(Morph.Key, Value);
 	}
@@ -2431,7 +2431,7 @@ void ASimPawnActor::ApplyFightFace()
 	}
 	for (const TPair<FName, float>& Morph : Face)
 	{
-		Mesh->SetMorphTarget(Morph.Key, FMath::Clamp(Morph.Value, 0.0f, 1.0f), false);
+		Mesh->SetMorphTarget(Morph.Key, FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key)), false);
 	}
 	// The skin's wrinkle map (custom primitive data 8 to 11: forehead, brow furrow, smile, nose), as the creator sets it.
 	const float Furrow = FMath::Max(FaceBaseWrinkles.Y, FMath::Max(Pain * 0.9f, Angry));
