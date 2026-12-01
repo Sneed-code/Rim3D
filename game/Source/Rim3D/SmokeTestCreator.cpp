@@ -1147,7 +1147,7 @@ namespace
 		}
 		for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels && bArkit && !bLiveFace; ++c)
 		{
-			Mesh->SetMorphTarget(Arkit.Direct[c], FMath::Clamp(Curves[c] * Arkit.Gain[c], 0.0f, 1.0f), false);
+			Mesh->SetMorphTarget(Arkit.Direct[c], FMath::Clamp(FMath::Min(Curves[c], 1.0f) * Arkit.Gain[c], 0.0f, Arkit.MaxDirect), false);
 		}
 		// Wrinkles by how far each group's units are on: forehead (brows up), brow furrow (brows down), smile (mouth
 		// corners, squint), nose (scrunch). The skin material reads them as custom primitive data 8 to 11.
@@ -3155,7 +3155,7 @@ void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
 		{
 			for (const FPawnArkitWeight& Curve : Arkit)
 			{
-				Units.Emplace(FPawnFaceMocapLibrary::DirectMorph(Curve.Curve), Curve.Weight);
+				Units.Emplace(FPawnFaceMocapLibrary::DirectMorph(Curve.Curve), Curve.Weight * FPawnFaceMocapLibrary::Get().GainOf(Curve.Curve));
 			}
 		}
 		else

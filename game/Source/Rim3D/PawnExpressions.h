@@ -18,7 +18,7 @@ struct FPawnArkitWeight
  *  nose wrinkled, the upper lip lifted and the corners stretched back over clenched teeth, the jaw just open. */
 inline const FPawnArkitWeight PawnExpressionPain[] = {
 	{TEXT("browDownLeft"), 0.70f}, {TEXT("browDownRight"), 0.70f}, {TEXT("browInnerUp"), 0.35f},
-	{TEXT("eyeSquintLeft"), 0.80f}, {TEXT("eyeSquintRight"), 0.80f}, {TEXT("eyeBlinkLeft"), 0.45f}, {TEXT("eyeBlinkRight"), 0.45f},
+	{TEXT("eyeSquintLeft"), 0.60f}, {TEXT("eyeSquintRight"), 0.60f}, {TEXT("eyeBlinkLeft"), 0.12f}, {TEXT("eyeBlinkRight"), 0.12f},
 	{TEXT("cheekSquintLeft"), 0.60f}, {TEXT("cheekSquintRight"), 0.60f}, {TEXT("noseSneerLeft"), 0.55f}, {TEXT("noseSneerRight"), 0.55f},
 	{TEXT("mouthUpperUpLeft"), 0.45f}, {TEXT("mouthUpperUpRight"), 0.45f}, {TEXT("mouthStretchLeft"), 0.50f}, {TEXT("mouthStretchRight"), 0.50f},
 	{TEXT("mouthLowerDownLeft"), 0.25f}, {TEXT("mouthLowerDownRight"), 0.25f}, {TEXT("mouthFrownLeft"), 0.20f}, {TEXT("mouthFrownRight"), 0.20f},
@@ -28,10 +28,11 @@ inline const FPawnArkitWeight PawnExpressionPain[] = {
  *  pressed together and a little rolled in, the corners down, the jaw set forward. */
 inline const FPawnArkitWeight PawnExpressionAngry[] = {
 	{TEXT("browDownLeft"), 0.95f}, {TEXT("browDownRight"), 0.95f},
-	{TEXT("eyeSquintLeft"), 0.40f}, {TEXT("eyeSquintRight"), 0.40f}, {TEXT("eyeWideLeft"), 0.15f}, {TEXT("eyeWideRight"), 0.15f},
-	{TEXT("cheekSquintLeft"), 0.20f}, {TEXT("cheekSquintRight"), 0.20f}, {TEXT("noseSneerLeft"), 0.40f}, {TEXT("noseSneerRight"), 0.40f},
-	{TEXT("mouthPressLeft"), 0.55f}, {TEXT("mouthPressRight"), 0.55f}, {TEXT("mouthRollLower"), 0.15f},
-	{TEXT("mouthFrownLeft"), 0.25f}, {TEXT("mouthFrownRight"), 0.25f}, {TEXT("jawForward"), 0.10f}};
+	{TEXT("eyeSquintLeft"), 0.28f}, {TEXT("eyeSquintRight"), 0.28f}, {TEXT("eyeWideLeft"), 0.15f}, {TEXT("eyeWideRight"), 0.15f},
+	{TEXT("cheekSquintLeft"), 0.30f}, {TEXT("cheekSquintRight"), 0.30f}, {TEXT("noseSneerLeft"), 0.60f}, {TEXT("noseSneerRight"), 0.60f},
+	{TEXT("mouthPressLeft"), 0.85f}, {TEXT("mouthPressRight"), 0.85f}, {TEXT("mouthRollLower"), 0.30f}, {TEXT("mouthRollUpper"), 0.15f},
+	{TEXT("mouthFrownLeft"), 0.50f}, {TEXT("mouthFrownRight"), 0.50f}, {TEXT("mouthUpperUpLeft"), 0.20f}, {TEXT("mouthUpperUpRight"), 0.20f},
+	{TEXT("jawForward"), 0.20f}};
 
 /** Dead: slack, the lids half down, the jaw dropped a little. */
 inline const FPawnArkitWeight PawnExpressionDead[] = {
@@ -53,13 +54,13 @@ inline TArrayView<const FPawnArkitWeight> PawnArkitExpression(const char* Name)
 	};
 	static const FEntry Entries[] = {
 		// FACS 12 with a little 6: the corners up and back, the cheeks lifting, the eyes narrowing a touch.
-		{"Smile", {{TEXT("mouthSmileLeft"), 0.70f}, {TEXT("mouthSmileRight"), 0.70f}, {TEXT("cheekSquintLeft"), 0.35f}, {TEXT("cheekSquintRight"), 0.35f},
+		{"Smile", {{TEXT("mouthSmileLeft"), 0.55f}, {TEXT("mouthSmileRight"), 0.55f}, {TEXT("cheekSquintLeft"), 0.35f}, {TEXT("cheekSquintRight"), 0.35f},
 			{TEXT("eyeSquintLeft"), 0.20f}, {TEXT("eyeSquintRight"), 0.20f}, {TEXT("mouthDimpleLeft"), 0.10f}, {TEXT("mouthDimpleRight"), 0.10f}}},
-		{"Smile (teeth)", {{TEXT("mouthSmileLeft"), 0.80f}, {TEXT("mouthSmileRight"), 0.80f}, {TEXT("cheekSquintLeft"), 0.45f}, {TEXT("cheekSquintRight"), 0.45f},
-			{TEXT("eyeSquintLeft"), 0.25f}, {TEXT("eyeSquintRight"), 0.25f}, {TEXT("mouthUpperUpLeft"), 0.30f}, {TEXT("mouthUpperUpRight"), 0.30f},
-			{TEXT("mouthLowerDownLeft"), 0.20f}, {TEXT("mouthLowerDownRight"), 0.20f}, {TEXT("mouthStretchLeft"), 0.10f}, {TEXT("mouthStretchRight"), 0.10f},
-			{TEXT("jawOpen"), 0.08f}}},
-		{"Grin", {{TEXT("mouthSmileLeft"), 1.00f}, {TEXT("mouthSmileRight"), 1.00f}, {TEXT("cheekSquintLeft"), 0.60f}, {TEXT("cheekSquintRight"), 0.60f},
+		{"Smile (teeth)", {{TEXT("mouthSmileLeft"), 0.60f}, {TEXT("mouthSmileRight"), 0.60f}, {TEXT("cheekSquintLeft"), 0.40f}, {TEXT("cheekSquintRight"), 0.40f},
+			{TEXT("eyeSquintLeft"), 0.20f}, {TEXT("eyeSquintRight"), 0.20f}, {TEXT("mouthUpperUpLeft"), 0.45f}, {TEXT("mouthUpperUpRight"), 0.45f},
+			{TEXT("mouthLowerDownLeft"), 0.35f}, {TEXT("mouthLowerDownRight"), 0.35f}, {TEXT("mouthStretchLeft"), 0.10f}, {TEXT("mouthStretchRight"), 0.10f},
+			{TEXT("jawOpen"), 0.10f}}},
+		{"Grin", {{TEXT("mouthSmileLeft"), 0.75f}, {TEXT("mouthSmileRight"), 0.75f}, {TEXT("cheekSquintLeft"), 0.60f}, {TEXT("cheekSquintRight"), 0.60f},
 			{TEXT("eyeSquintLeft"), 0.35f}, {TEXT("eyeSquintRight"), 0.35f}, {TEXT("mouthUpperUpLeft"), 0.35f}, {TEXT("mouthUpperUpRight"), 0.35f},
 			{TEXT("mouthLowerDownLeft"), 0.35f}, {TEXT("mouthLowerDownRight"), 0.35f}, {TEXT("mouthStretchLeft"), 0.20f}, {TEXT("mouthStretchRight"), 0.20f},
 			{TEXT("mouthDimpleLeft"), 0.20f}, {TEXT("mouthDimpleRight"), 0.20f}, {TEXT("jawOpen"), 0.12f}}},
@@ -69,21 +70,23 @@ inline TArrayView<const FPawnArkitWeight> PawnArkitExpression(const char* Name)
 		{"Sad", {{TEXT("browInnerUp"), 0.70f}, {TEXT("browDownLeft"), 0.20f}, {TEXT("browDownRight"), 0.20f}, {TEXT("mouthFrownLeft"), 0.55f}, {TEXT("mouthFrownRight"), 0.55f},
 			{TEXT("mouthShrugLower"), 0.25f}, {TEXT("mouthPressLeft"), 0.10f}, {TEXT("mouthPressRight"), 0.10f}, {TEXT("eyeSquintLeft"), 0.15f}, {TEXT("eyeSquintRight"), 0.15f},
 			{TEXT("eyeLookDownLeft"), 0.20f}, {TEXT("eyeLookDownRight"), 0.20f}}},
-		{"Angry", {{TEXT("browDownLeft"), 0.95f}, {TEXT("browDownRight"), 0.95f}, {TEXT("eyeSquintLeft"), 0.40f}, {TEXT("eyeSquintRight"), 0.40f},
-			{TEXT("eyeWideLeft"), 0.15f}, {TEXT("eyeWideRight"), 0.15f}, {TEXT("cheekSquintLeft"), 0.20f}, {TEXT("cheekSquintRight"), 0.20f},
-			{TEXT("noseSneerLeft"), 0.40f}, {TEXT("noseSneerRight"), 0.40f}, {TEXT("mouthPressLeft"), 0.55f}, {TEXT("mouthPressRight"), 0.55f},
-			{TEXT("mouthRollLower"), 0.15f}, {TEXT("mouthFrownLeft"), 0.25f}, {TEXT("mouthFrownRight"), 0.25f}, {TEXT("jawForward"), 0.10f}}},
+		{"Angry", {{TEXT("browDownLeft"), 1.00f}, {TEXT("browDownRight"), 1.00f}, {TEXT("eyeSquintLeft"), 0.28f}, {TEXT("eyeSquintRight"), 0.28f},
+			{TEXT("eyeWideLeft"), 0.20f}, {TEXT("eyeWideRight"), 0.20f}, {TEXT("cheekSquintLeft"), 0.30f}, {TEXT("cheekSquintRight"), 0.30f},
+			{TEXT("noseSneerLeft"), 0.65f}, {TEXT("noseSneerRight"), 0.65f}, {TEXT("mouthPressLeft"), 0.85f}, {TEXT("mouthPressRight"), 0.85f},
+			{TEXT("mouthRollLower"), 0.30f}, {TEXT("mouthRollUpper"), 0.15f}, {TEXT("mouthFrownLeft"), 0.55f}, {TEXT("mouthFrownRight"), 0.55f},
+			{TEXT("mouthUpperUpLeft"), 0.25f}, {TEXT("mouthUpperUpRight"), 0.25f}, {TEXT("jawForward"), 0.20f}}},
 		// FACS 1+2+5+26: brows high, eyes wide, the jaw dropped.
 		{"Surprised", {{TEXT("browInnerUp"), 0.85f}, {TEXT("browOuterUpLeft"), 0.85f}, {TEXT("browOuterUpRight"), 0.85f},
-			{TEXT("eyeWideLeft"), 0.80f}, {TEXT("eyeWideRight"), 0.80f}, {TEXT("jawOpen"), 0.40f}, {TEXT("mouthFunnel"), 0.15f}}},
+			{TEXT("eyeWideLeft"), 0.60f}, {TEXT("eyeWideRight"), 0.60f}, {TEXT("jawOpen"), 0.40f}, {TEXT("mouthFunnel"), 0.15f}}},
 		// FACS 1+2+4+5+20+26: brows up and drawn together, eyes wide, the lips stretched sideways, the jaw a little open.
 		{"Afraid", {{TEXT("browInnerUp"), 0.90f}, {TEXT("browOuterUpLeft"), 0.40f}, {TEXT("browOuterUpRight"), 0.40f}, {TEXT("browDownLeft"), 0.25f}, {TEXT("browDownRight"), 0.25f},
 			{TEXT("eyeWideLeft"), 0.85f}, {TEXT("eyeWideRight"), 0.85f}, {TEXT("mouthStretchLeft"), 0.60f}, {TEXT("mouthStretchRight"), 0.60f},
 			{TEXT("mouthLowerDownLeft"), 0.20f}, {TEXT("mouthLowerDownRight"), 0.20f}, {TEXT("jawOpen"), 0.20f}}},
 		// FACS 9+10+15: the nose wrinkled, the upper lip raised, the corners down, the brows lowered.
-		{"Disgusted", {{TEXT("noseSneerLeft"), 0.75f}, {TEXT("noseSneerRight"), 0.75f}, {TEXT("mouthUpperUpLeft"), 0.50f}, {TEXT("mouthUpperUpRight"), 0.50f},
-			{TEXT("mouthFrownLeft"), 0.30f}, {TEXT("mouthFrownRight"), 0.30f}, {TEXT("browDownLeft"), 0.45f}, {TEXT("browDownRight"), 0.45f},
-			{TEXT("cheekSquintLeft"), 0.35f}, {TEXT("cheekSquintRight"), 0.35f}, {TEXT("eyeSquintLeft"), 0.30f}, {TEXT("eyeSquintRight"), 0.30f}, {TEXT("mouthShrugUpper"), 0.20f}}},
+		{"Disgusted", {{TEXT("noseSneerLeft"), 0.80f}, {TEXT("noseSneerRight"), 0.80f}, {TEXT("mouthUpperUpLeft"), 0.65f}, {TEXT("mouthUpperUpRight"), 0.65f},
+			{TEXT("mouthFrownLeft"), 0.50f}, {TEXT("mouthFrownRight"), 0.50f}, {TEXT("browDownLeft"), 0.60f}, {TEXT("browDownRight"), 0.60f},
+			{TEXT("cheekSquintLeft"), 0.55f}, {TEXT("cheekSquintRight"), 0.55f}, {TEXT("eyeSquintLeft"), 0.40f}, {TEXT("eyeSquintRight"), 0.40f},
+			{TEXT("mouthShrugUpper"), 0.35f}, {TEXT("mouthShrugLower"), 0.30f}, {TEXT("mouthLowerDownLeft"), 0.20f}, {TEXT("mouthLowerDownRight"), 0.20f}}},
 		{"In pain", TArray<FPawnArkitWeight>(PawnExpressionPain, UE_ARRAY_COUNT(PawnExpressionPain))},
 		{"Pout", {{TEXT("mouthShrugLower"), 0.60f}, {TEXT("mouthPucker"), 0.25f}, {TEXT("mouthFrownLeft"), 0.35f}, {TEXT("mouthFrownRight"), 0.35f}, {TEXT("browInnerUp"), 0.35f}}},
 		{"Sip", {{TEXT("mouthPucker"), 0.80f}, {TEXT("mouthFunnel"), 0.40f}}},

@@ -24,7 +24,9 @@ every other creator morph, so the eyes, lashes, brows, teeth and tongue follow).
 of the two bases, so every face, old saves included, gets them on the next update.
 
 Every face is worked out as ARKit curves and then laid on the body (`FPawnFaceMocapLibrary::CurvesToMorphs`): on a body
-with the shapes, each curve drives its own shape one to one (times `gain` in the map, 1 unless tuned), so eye glances,
+with the shapes, each curve drives its own shape one to one (the capture's curves first times `captureGain` 1.4, then
+every curve times `gainAll` 1.5 and its own `gain`, up to `maxWeight` 1.6: at 1 the faces read too weak in the PC's first
+close-ups; blinks and eye turns stay near 1, the smile a little under), so eye glances,
 jaw sideways, lip rolls, presses, dimples, sneers, cheek squints and the tongue all show as the actor made them; on a body
 built before, through the old `map` onto MakeHuman's units (below). The made faces are curves too (`PawnExpressions.h`):
 pain (FACS 4+6+7+9+10+43), angry (4+5+7+23+24), dead, asleep, and an ARKit version of each of the creator's expressions

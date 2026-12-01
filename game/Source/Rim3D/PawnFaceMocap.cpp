@@ -66,6 +66,7 @@ void FPawnFaceMocapLibrary::Load()
 	for (int32 c = 0; c < Channels; ++c)
 	{
 		Direct[c] = DirectMorph(ChannelNames[c]);
+		DirectSet.Add(Direct[c]);
 	}
 	for (const TSharedPtr<FJsonValue>& Value : ClipsJson->GetArrayField(TEXT("clips")))
 	{
@@ -127,6 +128,24 @@ void FPawnFaceMocapLibrary::Load()
 				Gain[Channel] = static_cast<float>(Curve.Value->AsNumber());
 			}
 		}
+	}
+	double GainAll = 1.0;
+	if (MapJson->TryGetNumberField(TEXT("gainAll"), GainAll))
+	{
+		for (float& G : Gain)
+		{
+			G *= static_cast<float>(GainAll);
+		}
+	}
+	double Capture = 1.0;
+	if (MapJson->TryGetNumberField(TEXT("captureGain"), Capture))
+	{
+		CaptureGain = FMath::Clamp(static_cast<float>(Capture), 0.0f, 3.0f);
+	}
+	double MaxWeight = MaxDirect;
+	if (MapJson->TryGetNumberField(TEXT("maxWeight"), MaxWeight))
+	{
+		MaxDirect = FMath::Clamp(static_cast<float>(MaxWeight), 0.5f, 3.0f);
 	}
 	UE_LOG(LogFaceMocap, Display, TEXT("Facial capture: %d clips in %d emotions, %d morphs driven"), Clips.Num(), ByEmotion.Num(), Morphs.Num());
 }
@@ -262,7 +281,7 @@ void FPawnFacePlayer::AddCurves(float* Out, float Amount) const
 	}
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		Out[c] += Curves[c] * Amount;
+		Out[c] += Curves[c] * Amount * Library.CaptureGain;
 	}
 }
 
@@ -404,6 +423,6 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
 	const uint8* B = A + FPawnFaceMocapLibrary::Channels;
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount;
+		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount * Library.CaptureGain;
 	}
 }

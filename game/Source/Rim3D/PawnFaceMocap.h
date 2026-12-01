@@ -50,7 +50,14 @@ public:
 	TArray<FName> Morphs;                // every morph the curves drive
 	TArray<FDrive> Drives[Channels];     // per ARKit curve, onto MakeHuman's units (older bodies)
 	FName Direct[Channels];              // per ARKit curve, its own shape (Face_AK_<curve>)
-	float Gain[Channels];                // per ARKit curve on its own shape ("gain" in the map; 1 by default)
+	float Gain[Channels];                // per ARKit curve on its own shape: "gainAll" times its "gain" in the map
+	float CaptureGain = 1.0f;            // the capture's curves are first scaled by this ("captureGain")
+	float MaxDirect = 1.6f;              // the most an ARKit shape is pushed ("maxWeight"; MakeHuman's units stop at 1)
+	TSet<FName> DirectSet;
+	/** The most a morph may be set to: MaxDirect for an ARKit shape, 1 for anything else. */
+	float Ceiling(FName Morph) const { return DirectSet.Contains(Morph) ? MaxDirect : 1.0f; }
+	/** A curve's gain on its own shape, by name (1 if unknown). */
+	float GainOf(const TCHAR* Curve) const { const int32 c = ChannelNames.IndexOfByKey(FString(Curve)); return c == INDEX_NONE ? 1.0f : Gain[c]; }
 	float Quiet[Channels];               // the curve's share while not talking (1 for the eyes and brows)
 	int32 ChannelIndex(const TCHAR* Name) const { return ChannelNames.IndexOfByKey(FString(Name)); }
 
