@@ -1,5 +1,5 @@
 {
-  "comment": "How each Apple ARKit facial capture curve (0..1) drives the MakeHuman face morphs on the creator bases (docs/design/faces-mocap.md). Face_<Unit> are MakeHuman's 34 expression units; Face_<Unit>L / R their left and right halves (creator.json one-sided morphs, the person's own left); Face_CheekPuff the cheeks blown out. 'quiet' is each mouth curve's share while the person is not talking (the captured actors were talking): the eyes, brows and nose always play in full. ARKit's eye look, jaw sideways and tongue curves drive nothing (the eyes have no bones of their own yet).",
+  "comment": "How each Apple ARKit facial capture curve (0..1) drives a face (docs/design/faces-mocap.md). A body built with ARKit's own 52 face shapes (Face_AK_<curve>, MakeHuman's faceunits01 pack, creator.json, sneed 2026-12-01) plays every curve on its own shape one to one, times 'gain' (1 for a curve not listed); 'map' is only for bodies built before that: how much of each MakeHuman morph each curve drives (Face_<Unit> are MakeHuman's 34 expression units; Face_<Unit>L / R their left and right halves, the person's own left; Face_CheekPuff the cheeks blown out; eye look, jaw sideways and tongue drive nothing there). 'quiet' is each mouth curve's share while the person is not talking (the captured actors were talking): the eyes, brows and nose always play in full. The made faces (pain, angry, dead, asleep, the creator's expressions: PawnExpressions.h) are ARKit curves too and go the same way.",
   "map": {
     "eyeBlinkLeft": {"Face_EyeLeftClosure": 1.0},
     "eyeBlinkRight": {"Face_EyeRightClosure": 1.0},
@@ -51,5 +51,7 @@
     "mouthPucker": 0.15, "mouthFunnel": 0.1, "mouthPressLeft": 0.5, "mouthPressRight": 0.5,
     "mouthRollLower": 0.3, "mouthRollUpper": 0.3, "mouthShrugLower": 0.4, "mouthShrugUpper": 0.3,
     "mouthLeft": 0.2, "mouthRight": 0.2, "cheekPuff": 0.2
+  },
+  "gain": {
   }
 }

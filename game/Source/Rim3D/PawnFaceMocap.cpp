@@ -1,6 +1,8 @@
 #include "PawnFaceMocap.h"
 
 #include "Dom/JsonObject.h"
+#include "Engine/SkeletalMesh.h"
+#include "PawnExpressions.h"
 #include "Misc/Base64.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -21,11 +23,18 @@ const FPawnFaceMocapLibrary& FPawnFaceMocapLibrary::Get()
 	return Library;
 }
 
+bool FPawnFaceMocapLibrary::HasDirectShapes(const USkeletalMesh* Mesh)
+{
+	static const FName Probe(TEXT("Face_AK_jawOpen"));
+	return Mesh && Mesh->FindMorphTarget(Probe) != nullptr;
+}
+
 void FPawnFaceMocapLibrary::Load()
 {
-	for (float& Q : Quiet)
+	for (int32 c = 0; c < Channels; ++c)
 	{
-		Q = 1.0f;
+		Quiet[c] = 1.0f;
+		Gain[c] = 1.0f;
 	}
 	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/face_mocap"));
 	FString ClipsText;
@@ -53,6 +62,10 @@ void FPawnFaceMocapLibrary::Load()
 		UE_LOG(LogFaceMocap, Warning, TEXT("clips.json has %d curves at %.0f fps (wanted %d)"), ChannelNames.Num(), Fps, Channels);
 		ChannelNames.Reset();
 		return;
+	}
+	for (int32 c = 0; c < Channels; ++c)
+	{
+		Direct[c] = DirectMorph(ChannelNames[c]);
 	}
 	for (const TSharedPtr<FJsonValue>& Value : ClipsJson->GetArrayField(TEXT("clips")))
 	{
@@ -100,6 +113,18 @@ void FPawnFaceMocapLibrary::Load()
 			if (Channel != INDEX_NONE)
 			{
 				Quiet[Channel] = static_cast<float>(Curve.Value->AsNumber());
+			}
+		}
+	}
+	const TSharedPtr<FJsonObject>* GainJson = nullptr;
+	if (MapJson->TryGetObjectField(TEXT("gain"), GainJson))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Curve : (*GainJson)->Values)
+		{
+			const int32 Channel = ChannelNames.IndexOfByKey(Curve.Key);
+			if (Channel != INDEX_NONE)
+			{
+				Gain[Channel] = static_cast<float>(Curve.Value->AsNumber());
 			}
 		}
 	}
@@ -168,7 +193,67 @@ void FPawnFacePlayer::Tick(float Delta, FName WantEmotion, bool bWantTalking, FR
 	}
 }
 
-void FPawnFacePlayer::AddMorphs(TMap<FName, float>& Out, float Amount) const
+void FPawnFaceMocapLibrary::CurvesToMorphs(const float* In, bool bDirect, float Amount, TMap<FName, float>& Out) const
+{
+	if (!CanDrive())
+	{
+		return;
+	}
+	for (int32 c = 0; c < Channels; ++c)
+	{
+		const float Curve = In[c] * Amount;
+		if (Curve <= 0.001f)
+		{
+			continue;
+		}
+		if (bDirect)
+		{
+			Out.FindOrAdd(Direct[c]) += Curve * Gain[c];
+			continue;
+		}
+		for (const FDrive& Drive : Drives[c])
+		{
+			Out.FindOrAdd(Morphs[Drive.Morph]) += Curve * Drive.Weight;
+		}
+	}
+}
+
+void FPawnFaceMocapLibrary::AddNamedCurves(TArrayView<const FPawnArkitWeight> Named, float Amount, float* Out) const
+{
+	for (const FPawnArkitWeight& Entry : Named)
+	{
+		const int32 Channel = ChannelNames.IndexOfByKey(FString(Entry.Curve));
+		if (Channel != INDEX_NONE)
+		{
+			Out[Channel] += Entry.Weight * Amount;
+		}
+	}
+}
+
+FVector4f FPawnFaceMocapLibrary::Wrinkles(const float* In) const
+{
+	if (!CanDrive())
+	{
+		return FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
+	}
+	const auto C = [this, In](const TCHAR* Name)
+	{
+		const int32 Channel = ChannelNames.IndexOfByKey(FString(Name));
+		return Channel == INDEX_NONE ? 0.0f : FMath::Clamp(In[Channel], 0.0f, 1.0f);
+	};
+	const auto Either = [&C](const TCHAR* Left, const TCHAR* Right) { return FMath::Max(C(Left), C(Right)); };
+	// As the creator works them out from MakeHuman's units: the whole brow raised creases the forehead most, the inner
+	// ends little (sad, afraid); the furrow from the brows drawn down; the smile lines from the corners, the cheeks and the
+	// upper lip; the nose from a sneer.
+	const float Forehead = 0.8f * FMath::Max(0.75f * Either(TEXT("browOuterUpLeft"), TEXT("browOuterUpRight")) + 0.25f * C(TEXT("browInnerUp")), 0.35f * C(TEXT("browInnerUp")));
+	const float Furrow = Either(TEXT("browDownLeft"), TEXT("browDownRight"));
+	const float Smile = FMath::Max3(Either(TEXT("mouthSmileLeft"), TEXT("mouthSmileRight")), 0.7f * Either(TEXT("cheekSquintLeft"), TEXT("cheekSquintRight")),
+		0.6f * Either(TEXT("mouthUpperUpLeft"), TEXT("mouthUpperUpRight")));
+	const float Nose = Either(TEXT("noseSneerLeft"), TEXT("noseSneerRight"));
+	return FVector4f(Forehead, Furrow, Smile, Nose);
+}
+
+void FPawnFacePlayer::AddCurves(float* Out, float Amount) const
 {
 	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
 	if (!Library.IsLoaded() || !bStarted)
@@ -177,14 +262,7 @@ void FPawnFacePlayer::AddMorphs(TMap<FName, float>& Out, float Amount) const
 	}
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		if (Curves[c] <= 0.001f)
-		{
-			continue;
-		}
-		for (const FPawnFaceMocapLibrary::FDrive& Drive : Library.Drives[c])
-		{
-			Out.FindOrAdd(Library.Morphs[Drive.Morph]) += Curves[c] * Drive.Weight * Amount;
-		}
+		Out[c] += Curves[c] * Amount;
 	}
 }
 
@@ -252,7 +330,7 @@ float FPawnFacePreview::HoldFor() const
 	return FMath::Clamp(static_cast<float>(Clip.Frames - 1) / Library.Fps - InSeconds, 0.5f, TakeSeconds);
 }
 
-void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out)
+void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
 {
 	if (!bOn)
 	{
@@ -288,14 +366,22 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out)
 		for (const TPair<FName, float>& Unit : Units)
 		{
 			Out.FindOrAdd(Unit.Key) += Unit.Value * Amount;
-			bShut |= Unit.Key == FName(TEXT("Face_EyeLeftClosure")) && Unit.Value > 0.5f;
+			bShut |= (Unit.Key == FName(TEXT("Face_EyeLeftClosure")) || Unit.Key == FName(TEXT("Face_AK_eyeBlinkLeft"))) && Unit.Value > 0.5f;
 		}
-		// A blink partway through the hold (not on an expression that shuts the eyes).
+		// A blink partway through the hold (not on an expression that shuts the eyes): the blink curves, which land on
+		// whichever lids the body has.
 		const float InHold = Time - InSeconds - Hold * 0.45f;
-		if (!bShut && InHold > 0.0f && InHold < 0.14f)
+		const FPawnFaceMocapLibrary& Blinks = FPawnFaceMocapLibrary::Get();
+		if (!bShut && InHold > 0.0f && InHold < 0.14f && Blinks.CanDrive())
 		{
-			Out.FindOrAdd(TEXT("Face_EyeLeftClosure")) = 1.0f;
-			Out.FindOrAdd(TEXT("Face_EyeRightClosure")) = 1.0f;
+			for (const TCHAR* Lid : {TEXT("eyeBlinkLeft"), TEXT("eyeBlinkRight")})
+			{
+				const int32 Channel = Blinks.ChannelIndex(Lid);
+				if (Channel != INDEX_NONE)
+				{
+					Curves[Channel] = 1.0f;
+				}
+			}
 		}
 		return;
 	}
@@ -318,14 +404,6 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out)
 	const uint8* B = A + FPawnFaceMocapLibrary::Channels;
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		const float Curve = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount;
-		if (Curve <= 0.001f)
-		{
-			continue;
-		}
-		for (const FPawnFaceMocapLibrary::FDrive& Drive : Library.Drives[c])
-		{
-			Out.FindOrAdd(Library.Morphs[Drive.Morph]) += Curve * Drive.Weight;
-		}
+		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount;
 	}
 }

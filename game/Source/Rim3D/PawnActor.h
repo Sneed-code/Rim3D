@@ -666,6 +666,8 @@ public:
 	/** The character screen's expression viewer on this face (FPawnFacePreview): a creator expression's units, a captured
 	 *  emotion, or off. It plays in real time, also while the game is paused behind the screen. */
 	void ShowFacePreview(const TArray<TPair<FName, float>>& Units) { FacePreview.ShowUnits(Units); }
+	/** Whether its body carries ARKit's 52 face shapes (Face_AK_<curve>, docs/design/faces-mocap.md "The face shapes"). */
+	bool HasArkitFace() const { return FPawnFaceMocapLibrary::HasDirectShapes(MakeHumanMesh.Get() ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr); }
 	void ShowFacePreviewCaptured(FName Emotion) { FacePreview.ShowCaptured(Emotion); }
 	void StopFacePreview() { FacePreview.Stop(); }
 	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }

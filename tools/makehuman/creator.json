@@ -1,5 +1,5 @@
 {
-  "comment": "The character creator's base bodies (tools/makehuman/mh_creator.py, docs/design/makehuman.md). Each morph is a variant build of its base with these settings changed. Adults only: there is no younger morph. Shape<Part>Lo/Hi (sneed 2026-11-25, face variety): MakeHuman's own face modelling targets, one pair per face slider (SmokeTestCreator.cpp CreatorFaceShapes); every person's face is a blend of them, so they work with every expression unit, the hair fit (grow_hair.py measures any slider that moves the skull) and the gore. EthAfrican/EthAsian (sneed 2026-11-26): MakeHuman's own ethnic base shapes (European is what is left); 24 more Shape pairs (face and build); Face_CheekPuff and one-sided Face_<Unit>L/R ({\"from\", \"side\"}: mh_creator reuses the unit's build, mh_common.add_morphs keeps one side) for the facial capture (docs/design/faces-mocap.md).",
+  "comment": "The character creator's base bodies (tools/makehuman/mh_creator.py, docs/design/makehuman.md). Each morph is a variant build of its base with these settings changed. Adults only: there is no younger morph. Shape<Part>Lo/Hi (sneed 2026-11-25, face variety): MakeHuman's own face modelling targets, one pair per face slider (SmokeTestCreator.cpp CreatorFaceShapes); every person's face is a blend of them, so they work with every expression unit, the hair fit (grow_hair.py measures any slider that moves the skull) and the gore. EthAfrican/EthAsian (sneed 2026-11-26): MakeHuman's own ethnic base shapes (European is what is left); 24 more Shape pairs (face and build); Face_CheekPuff and one-sided Face_<Unit>L/R ({\"from\", \"side\"}: mh_creator reuses the unit's build, mh_common.add_morphs keeps one side) for the facial capture (docs/design/faces-mocap.md). Face_AK_<name> (sneed 2026-12-01, MetaHuman-level faces): Apple ARKit's 52 face shapes from MakeHuman's faceunits01 pack (tools/makehuman/faceunits.py), driven one to one by the facial capture and the fight faces.",
   "bases": [
     {
       "name": "CreatorFemale",
@@ -994,6 +994,266 @@
         "Face_MouthDepressionRetractionR": {
           "from": "Face_MouthDepressionRetraction",
           "side": "r"
+        },
+        "Face_AK_eyeBlinkLeft": {
+          "targets": {
+            "{faceunits}/eyeBlinkLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookDownLeft": {
+          "targets": {
+            "{faceunits}/eyeLookDownLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookInLeft": {
+          "targets": {
+            "{faceunits}/eyeLookInLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookOutLeft": {
+          "targets": {
+            "{faceunits}/eyeLookOutLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookUpLeft": {
+          "targets": {
+            "{faceunits}/eyeLookUpLeft": 1.0
+          }
+        },
+        "Face_AK_eyeSquintLeft": {
+          "targets": {
+            "{faceunits}/eyeSquintLeft": 1.0
+          }
+        },
+        "Face_AK_eyeWideLeft": {
+          "targets": {
+            "{faceunits}/eyeWideLeft": 1.0
+          }
+        },
+        "Face_AK_eyeBlinkRight": {
+          "targets": {
+            "{faceunits}/eyeBlinkRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookDownRight": {
+          "targets": {
+            "{faceunits}/eyeLookDownRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookInRight": {
+          "targets": {
+            "{faceunits}/eyeLookInRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookOutRight": {
+          "targets": {
+            "{faceunits}/eyeLookOutRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookUpRight": {
+          "targets": {
+            "{faceunits}/eyeLookUpRight": 1.0
+          }
+        },
+        "Face_AK_eyeSquintRight": {
+          "targets": {
+            "{faceunits}/eyeSquintRight": 1.0
+          }
+        },
+        "Face_AK_eyeWideRight": {
+          "targets": {
+            "{faceunits}/eyeWideRight": 1.0
+          }
+        },
+        "Face_AK_jawForward": {
+          "targets": {
+            "{faceunits}/jawForward": 1.0
+          }
+        },
+        "Face_AK_jawLeft": {
+          "targets": {
+            "{faceunits}/jawLeft": 1.0
+          }
+        },
+        "Face_AK_jawRight": {
+          "targets": {
+            "{faceunits}/jawRight": 1.0
+          }
+        },
+        "Face_AK_jawOpen": {
+          "targets": {
+            "{faceunits}/jawOpen": 1.0
+          }
+        },
+        "Face_AK_mouthClose": {
+          "targets": {
+            "{faceunits}/mouthClose": 1.0
+          }
+        },
+        "Face_AK_mouthFunnel": {
+          "targets": {
+            "{faceunits}/mouthFunnel": 1.0
+          }
+        },
+        "Face_AK_mouthPucker": {
+          "targets": {
+            "{faceunits}/mouthPucker": 1.0
+          }
+        },
+        "Face_AK_mouthLeft": {
+          "targets": {
+            "{faceunits}/mouthLeft": 1.0
+          }
+        },
+        "Face_AK_mouthRight": {
+          "targets": {
+            "{faceunits}/mouthRight": 1.0
+          }
+        },
+        "Face_AK_mouthSmileLeft": {
+          "targets": {
+            "{faceunits}/mouthSmileLeft": 1.0
+          }
+        },
+        "Face_AK_mouthSmileRight": {
+          "targets": {
+            "{faceunits}/mouthSmileRight": 1.0
+          }
+        },
+        "Face_AK_mouthFrownLeft": {
+          "targets": {
+            "{faceunits}/mouthFrownLeft": 1.0
+          }
+        },
+        "Face_AK_mouthFrownRight": {
+          "targets": {
+            "{faceunits}/mouthFrownRight": 1.0
+          }
+        },
+        "Face_AK_mouthDimpleLeft": {
+          "targets": {
+            "{faceunits}/mouthDimpleLeft": 1.0
+          }
+        },
+        "Face_AK_mouthDimpleRight": {
+          "targets": {
+            "{faceunits}/mouthDimpleRight": 1.0
+          }
+        },
+        "Face_AK_mouthStretchLeft": {
+          "targets": {
+            "{faceunits}/mouthStretchLeft": 1.0
+          }
+        },
+        "Face_AK_mouthStretchRight": {
+          "targets": {
+            "{faceunits}/mouthStretchRight": 1.0
+          }
+        },
+        "Face_AK_mouthRollLower": {
+          "targets": {
+            "{faceunits}/mouthRollLower": 1.0
+          }
+        },
+        "Face_AK_mouthRollUpper": {
+          "targets": {
+            "{faceunits}/mouthRollUpper": 1.0
+          }
+        },
+        "Face_AK_mouthShrugLower": {
+          "targets": {
+            "{faceunits}/mouthShrugLower": 1.0
+          }
+        },
+        "Face_AK_mouthShrugUpper": {
+          "targets": {
+            "{faceunits}/mouthShrugUpper": 1.0
+          }
+        },
+        "Face_AK_mouthPressLeft": {
+          "targets": {
+            "{faceunits}/mouthPressLeft": 1.0
+          }
+        },
+        "Face_AK_mouthPressRight": {
+          "targets": {
+            "{faceunits}/mouthPressRight": 1.0
+          }
+        },
+        "Face_AK_mouthLowerDownLeft": {
+          "targets": {
+            "{faceunits}/mouthLowerDownLeft": 1.0
+          }
+        },
+        "Face_AK_mouthLowerDownRight": {
+          "targets": {
+            "{faceunits}/mouthLowerDownRight": 1.0
+          }
+        },
+        "Face_AK_mouthUpperUpLeft": {
+          "targets": {
+            "{faceunits}/mouthUpperUpLeft": 1.0
+          }
+        },
+        "Face_AK_mouthUpperUpRight": {
+          "targets": {
+            "{faceunits}/mouthUpperUpRight": 1.0
+          }
+        },
+        "Face_AK_browDownLeft": {
+          "targets": {
+            "{faceunits}/browDownLeft": 1.0
+          }
+        },
+        "Face_AK_browDownRight": {
+          "targets": {
+            "{faceunits}/browDownRight": 1.0
+          }
+        },
+        "Face_AK_browInnerUp": {
+          "targets": {
+            "{faceunits}/browInnerUp": 1.0
+          }
+        },
+        "Face_AK_browOuterUpLeft": {
+          "targets": {
+            "{faceunits}/browOuterUpLeft": 1.0
+          }
+        },
+        "Face_AK_browOuterUpRight": {
+          "targets": {
+            "{faceunits}/browOuterUpRight": 1.0
+          }
+        },
+        "Face_AK_cheekPuff": {
+          "targets": {
+            "{faceunits}/cheekPuff": 1.0
+          }
+        },
+        "Face_AK_cheekSquintLeft": {
+          "targets": {
+            "{faceunits}/cheekSquintLeft": 1.0
+          }
+        },
+        "Face_AK_cheekSquintRight": {
+          "targets": {
+            "{faceunits}/cheekSquintRight": 1.0
+          }
+        },
+        "Face_AK_noseSneerLeft": {
+          "targets": {
+            "{faceunits}/noseSneerLeft": 1.0
+          }
+        },
+        "Face_AK_noseSneerRight": {
+          "targets": {
+            "{faceunits}/noseSneerRight": 1.0
+          }
+        },
+        "Face_AK_tongueOut": {
+          "targets": {
+            "{faceunits}/tongueOut": 1.0
+          }
         }
       }
     },
@@ -1982,6 +2242,266 @@
         "Face_MouthDepressionRetractionR": {
           "from": "Face_MouthDepressionRetraction",
           "side": "r"
+        },
+        "Face_AK_eyeBlinkLeft": {
+          "targets": {
+            "{faceunits}/eyeBlinkLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookDownLeft": {
+          "targets": {
+            "{faceunits}/eyeLookDownLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookInLeft": {
+          "targets": {
+            "{faceunits}/eyeLookInLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookOutLeft": {
+          "targets": {
+            "{faceunits}/eyeLookOutLeft": 1.0
+          }
+        },
+        "Face_AK_eyeLookUpLeft": {
+          "targets": {
+            "{faceunits}/eyeLookUpLeft": 1.0
+          }
+        },
+        "Face_AK_eyeSquintLeft": {
+          "targets": {
+            "{faceunits}/eyeSquintLeft": 1.0
+          }
+        },
+        "Face_AK_eyeWideLeft": {
+          "targets": {
+            "{faceunits}/eyeWideLeft": 1.0
+          }
+        },
+        "Face_AK_eyeBlinkRight": {
+          "targets": {
+            "{faceunits}/eyeBlinkRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookDownRight": {
+          "targets": {
+            "{faceunits}/eyeLookDownRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookInRight": {
+          "targets": {
+            "{faceunits}/eyeLookInRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookOutRight": {
+          "targets": {
+            "{faceunits}/eyeLookOutRight": 1.0
+          }
+        },
+        "Face_AK_eyeLookUpRight": {
+          "targets": {
+            "{faceunits}/eyeLookUpRight": 1.0
+          }
+        },
+        "Face_AK_eyeSquintRight": {
+          "targets": {
+            "{faceunits}/eyeSquintRight": 1.0
+          }
+        },
+        "Face_AK_eyeWideRight": {
+          "targets": {
+            "{faceunits}/eyeWideRight": 1.0
+          }
+        },
+        "Face_AK_jawForward": {
+          "targets": {
+            "{faceunits}/jawForward": 1.0
+          }
+        },
+        "Face_AK_jawLeft": {
+          "targets": {
+            "{faceunits}/jawLeft": 1.0
+          }
+        },
+        "Face_AK_jawRight": {
+          "targets": {
+            "{faceunits}/jawRight": 1.0
+          }
+        },
+        "Face_AK_jawOpen": {
+          "targets": {
+            "{faceunits}/jawOpen": 1.0
+          }
+        },
+        "Face_AK_mouthClose": {
+          "targets": {
+            "{faceunits}/mouthClose": 1.0
+          }
+        },
+        "Face_AK_mouthFunnel": {
+          "targets": {
+            "{faceunits}/mouthFunnel": 1.0
+          }
+        },
+        "Face_AK_mouthPucker": {
+          "targets": {
+            "{faceunits}/mouthPucker": 1.0
+          }
+        },
+        "Face_AK_mouthLeft": {
+          "targets": {
+            "{faceunits}/mouthLeft": 1.0
+          }
+        },
+        "Face_AK_mouthRight": {
+          "targets": {
+            "{faceunits}/mouthRight": 1.0
+          }
+        },
+        "Face_AK_mouthSmileLeft": {
+          "targets": {
+            "{faceunits}/mouthSmileLeft": 1.0
+          }
+        },
+        "Face_AK_mouthSmileRight": {
+          "targets": {
+            "{faceunits}/mouthSmileRight": 1.0
+          }
+        },
+        "Face_AK_mouthFrownLeft": {
+          "targets": {
+            "{faceunits}/mouthFrownLeft": 1.0
+          }
+        },
+        "Face_AK_mouthFrownRight": {
+          "targets": {
+            "{faceunits}/mouthFrownRight": 1.0
+          }
+        },
+        "Face_AK_mouthDimpleLeft": {
+          "targets": {
+            "{faceunits}/mouthDimpleLeft": 1.0
+          }
+        },
+        "Face_AK_mouthDimpleRight": {
+          "targets": {
+            "{faceunits}/mouthDimpleRight": 1.0
+          }
+        },
+        "Face_AK_mouthStretchLeft": {
+          "targets": {
+            "{faceunits}/mouthStretchLeft": 1.0
+          }
+        },
+        "Face_AK_mouthStretchRight": {
+          "targets": {
+            "{faceunits}/mouthStretchRight": 1.0
+          }
+        },
+        "Face_AK_mouthRollLower": {
+          "targets": {
+            "{faceunits}/mouthRollLower": 1.0
+          }
+        },
+        "Face_AK_mouthRollUpper": {
+          "targets": {
+            "{faceunits}/mouthRollUpper": 1.0
+          }
+        },
+        "Face_AK_mouthShrugLower": {
+          "targets": {
+            "{faceunits}/mouthShrugLower": 1.0
+          }
+        },
+        "Face_AK_mouthShrugUpper": {
+          "targets": {
+            "{faceunits}/mouthShrugUpper": 1.0
+          }
+        },
+        "Face_AK_mouthPressLeft": {
+          "targets": {
+            "{faceunits}/mouthPressLeft": 1.0
+          }
+        },
+        "Face_AK_mouthPressRight": {
+          "targets": {
+            "{faceunits}/mouthPressRight": 1.0
+          }
+        },
+        "Face_AK_mouthLowerDownLeft": {
+          "targets": {
+            "{faceunits}/mouthLowerDownLeft": 1.0
+          }
+        },
+        "Face_AK_mouthLowerDownRight": {
+          "targets": {
+            "{faceunits}/mouthLowerDownRight": 1.0
+          }
+        },
+        "Face_AK_mouthUpperUpLeft": {
+          "targets": {
+            "{faceunits}/mouthUpperUpLeft": 1.0
+          }
+        },
+        "Face_AK_mouthUpperUpRight": {
+          "targets": {
+            "{faceunits}/mouthUpperUpRight": 1.0
+          }
+        },
+        "Face_AK_browDownLeft": {
+          "targets": {
+            "{faceunits}/browDownLeft": 1.0
+          }
+        },
+        "Face_AK_browDownRight": {
+          "targets": {
+            "{faceunits}/browDownRight": 1.0
+          }
+        },
+        "Face_AK_browInnerUp": {
+          "targets": {
+            "{faceunits}/browInnerUp": 1.0
+          }
+        },
+        "Face_AK_browOuterUpLeft": {
+          "targets": {
+            "{faceunits}/browOuterUpLeft": 1.0
+          }
+        },
+        "Face_AK_browOuterUpRight": {
+          "targets": {
+            "{faceunits}/browOuterUpRight": 1.0
+          }
+        },
+        "Face_AK_cheekPuff": {
+          "targets": {
+            "{faceunits}/cheekPuff": 1.0
+          }
+        },
+        "Face_AK_cheekSquintLeft": {
+          "targets": {
+            "{faceunits}/cheekSquintLeft": 1.0
+          }
+        },
+        "Face_AK_cheekSquintRight": {
+          "targets": {
+            "{faceunits}/cheekSquintRight": 1.0
+          }
+        },
+        "Face_AK_noseSneerLeft": {
+          "targets": {
+            "{faceunits}/noseSneerLeft": 1.0
+          }
+        },
+        "Face_AK_noseSneerRight": {
+          "targets": {
+            "{faceunits}/noseSneerRight": 1.0
+          }
+        },
+        "Face_AK_tongueOut": {
+          "targets": {
+            "{faceunits}/tongueOut": 1.0
+          }
         }
       }
     }

@@ -24,6 +24,7 @@
 #include "CreatorWeapons.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
+#include "PawnExpressions.h"
 #include "PawnFaceMocap.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
@@ -1087,25 +1088,66 @@ namespace
 		{
 			Face[u] = P.Units[u];
 		}
-		for (const TPair<int32, float>& Unit : CreatorExpressions[FMath::Clamp(P.Expression, 0, static_cast<int32>(UE_ARRAY_COUNT(CreatorExpressions)) - 1)].Units)
+		// A body with ARKit's face shapes wears the expression, blink and talking as ARKit curves on them
+		// (PawnExpressions.h); the fine tuning stays on MakeHuman's units.
+		const FCreatorExpression& Expression = CreatorExpressions[FMath::Clamp(P.Expression, 0, static_cast<int32>(UE_ARRAY_COUNT(CreatorExpressions)) - 1)];
+		const FPawnFaceMocapLibrary& Arkit = FPawnFaceMocapLibrary::Get();
+		const bool bArkit = Pawn.HasArkitFace() && Arkit.CanDrive();
+		float Curves[FPawnFaceMocapLibrary::Channels] = {};
+		if (bArkit)
 		{
-			Face[Unit.Key] += Unit.Value * P.ExpressionStrength;
+			Arkit.AddNamedCurves(PawnArkitExpression(Expression.Name), P.ExpressionStrength, Curves);
 		}
+		else
+		{
+			for (const TPair<int32, float>& Unit : Expression.Units)
+			{
+				Face[Unit.Key] += Unit.Value * P.ExpressionStrength;
+			}
+		}
+		const auto Curve = [&Arkit, &Curves](const TCHAR* Name) -> float&
+		{
+			static float Spare = 0.0f;
+			const int32 Channel = Arkit.ChannelIndex(Name);
+			return Channel == INDEX_NONE ? Spare : Curves[Channel];
+		};
 		if (P.bBlink && P.NextBlink - P.FaceTime < 0.14f && P.NextBlink > P.FaceTime)
 		{
-			Face[CreatorUnitEyeLeftClosure] = Face[CreatorUnitEyeRightClosure] = 1.0f;
+			if (bArkit)
+			{
+				Curve(TEXT("eyeBlinkLeft")) = Curve(TEXT("eyeBlinkRight")) = 1.0f;
+			}
+			else
+			{
+				Face[CreatorUnitEyeLeftClosure] = Face[CreatorUnitEyeRightClosure] = 1.0f;
+			}
 		}
 		if (P.bTalk)
 		{
 			const float T = P.FaceTime;
-			Face[CreatorUnitMouthOpen] += FMath::Max(0.0f, 0.22f * FMath::Sin(T * 13.0f) + 0.12f * FMath::Sin(T * 7.3f + 1.0f) + 0.05f);
-			Face[CreatorUnitMouthPursing] += FMath::Max(0.0f, 0.25f * FMath::Sin(T * 5.1f + 2.0f));
+			const float Open = FMath::Max(0.0f, 0.22f * FMath::Sin(T * 13.0f) + 0.12f * FMath::Sin(T * 7.3f + 1.0f) + 0.05f);
+			const float Round = FMath::Max(0.0f, 0.25f * FMath::Sin(T * 5.1f + 2.0f));
+			if (bArkit)
+			{
+				Curve(TEXT("jawOpen")) += Open;
+				Curve(TEXT("mouthFunnel")) += Round * 0.6f;
+				Curve(TEXT("mouthPucker")) += Round * 0.5f;
+			}
+			else
+			{
+				Face[CreatorUnitMouthOpen] += Open;
+				Face[CreatorUnitMouthPursing] += Round;
+			}
 		}
 		// A live face (facial capture, ASimPawnActor::UpdateLiveFace) moves the face units itself.
 		const bool bLiveFace = Pawn.IsLiveFaceActive();
 		for (int32 u = 0; u < CreatorUnitCount && !bLiveFace; ++u)
 		{
 			Set(*(FString(TEXT("Face_")) + CreatorUnits[u]), Face[u]);
+		}
+		for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels && bArkit && !bLiveFace; ++c)
+		{
+			Mesh->SetMorphTarget(Arkit.Direct[c], FMath::Clamp(Curves[c] * Arkit.Gain[c], 0.0f, 1.0f), false);
 		}
 		// Wrinkles by how far each group's units are on: forehead (brows up), brow furrow (brows down), smile (mouth
 		// corners, squint), nose (scrunch). The skin material reads them as custom primitive data 8 to 11.
@@ -1129,7 +1171,8 @@ namespace
 		const float Nose = FMath::Max3(U(TEXT("NoseLeftElevation")), U(TEXT("NoseRightElevation")), U(TEXT("NoseDepression")));
 		if (!bLiveFace)
 		{
-			Mesh->SetCustomPrimitiveDataVector4(8, FVector4(Forehead, Furrow, Smile, Nose));
+			const FVector4f FromCurves = bArkit ? Arkit.Wrinkles(Curves) : FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
+			Mesh->SetCustomPrimitiveDataVector4(8, FVector4(FMath::Max(Forehead, FromCurves.X), FMath::Max(Furrow, FromCurves.Y), FMath::Max(Smile, FromCurves.Z), FMath::Max(Nose, FromCurves.W)));
 		}
 		Mesh->SetRelativeScale3D(FVector(P.Height));
 		// Hair colours: head hair and brows the picked colour (brows a touch darker), pubic hair a little darker than the head
@@ -3105,9 +3148,22 @@ void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
 	if (Index >= 0 && Index < CreatorViewerMade)
 	{
 		TArray<TPair<FName, float>> Units;
-		for (const TPair<int32, float>& Unit : CreatorExpressions[Index + 1].Units)
+		// A body with ARKit's face shapes shows the expression's ARKit version on them (PawnExpressions.h), an older one
+		// MakeHuman's units.
+		const TArrayView<const FPawnArkitWeight> Arkit = PawnArkitExpression(CreatorExpressions[Index + 1].Name);
+		if (Pawn.HasArkitFace() && !Arkit.IsEmpty())
 		{
-			Units.Emplace(FName(*(FString(TEXT("Face_")) + CreatorUnits[Unit.Key])), Unit.Value);
+			for (const FPawnArkitWeight& Curve : Arkit)
+			{
+				Units.Emplace(FPawnFaceMocapLibrary::DirectMorph(Curve.Curve), Curve.Weight);
+			}
+		}
+		else
+		{
+			for (const TPair<int32, float>& Unit : CreatorExpressions[Index + 1].Units)
+			{
+				Units.Emplace(FName(*(FString(TEXT("Face_")) + CreatorUnits[Unit.Key])), Unit.Value);
+			}
 		}
 		Pawn.ShowFacePreview(Units);
 		return;
