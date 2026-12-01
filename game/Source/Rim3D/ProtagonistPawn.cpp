@@ -26,6 +26,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
 
 namespace
