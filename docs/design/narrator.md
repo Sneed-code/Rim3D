@@ -104,6 +104,19 @@ jump-to button), `squad` a raid's squad. U20 shows them; U8's log can list them 
 The snapshot's `narrator` has the narrator and difficulty (invalid while off), the wealth and threat
 points as of the last check, and the incidents so far.
 
+## On screen
+
+sneed (2026-12-01): `ULettersSubsystem` shows each letter as a banner across the top for 6 s in its colour, then as a tab
+in a stack at the right edge (newest on top, 8 shown; hover for the text, right-click to put it away). **L** (rebindable,
+"EventsWindow") opens the **Events** window: the narrator and difficulty, the colony wealth and threat points (what the
+next threat is scaled to), RaidSystem's adaptation days, when the next big threat is due, the spells in force, the last 10
+letters, and a button per Incidents def that fires it now (`FireIncidentCommand`, points 0 = the colony's own). The
+letters list is not saved: a load starts it empty.
+
+**Scaling** already follows the colony: threat points come from wealth (items, buildings, and weapons and armour on
+colonists) and colonist count by RimWorld's curves, times days passed, adaptation and the difficulty; each raid, pack or
+machine cluster buys its members by `combatPower` with those points (see "Threat points").
+
 ## Saved
 
 Section `narrator` (version 1, [saves.md](saves.md)): the narrator and difficulty by name, its random

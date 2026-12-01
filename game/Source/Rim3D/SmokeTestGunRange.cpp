@@ -125,7 +125,7 @@ namespace
 		int32 MachinesTurned = 0;     // machines shot at that turned to fight
 		int32 Group = 0;
 		bool bGuards = false;         // this group are unaware hostile guards to sneak up on (U)
-		bool bMachines = false;       // this group are remnant machines (M): a centroid and two troopers
+		bool bMachines = false;       // this group are remnant machines (M): two troopers, a reaper, a dragoon, a centroid
 		int32 GuardsSet = 0;
 		bool bStopAlarm = false;      // the colony alarm went off at the guards: the range switches it off again
 		float AllDownFor = 0.0f;
@@ -228,10 +228,14 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		}
 		if (State->bMachines)
 		{
-			// M: the remnant machines (sneed 2026-11-30): two troopers in front, a centroid behind them. They stand until
-			// shot at, then fight back with their own guns.
+			// M: the remnant machines (sneed 2026-11-30, 2026-12-01): two troopers in front, a reaper (blades, pounces) and a
+			// dragoon (needle rifle on a turret) on the flanks, a centroid behind them. They stand until shot at, then fight
+			// back: the guns with the raid AI, the reaper charging in. Parts come off as they are hurt (a blade arm or leg
+			// the sim takes off, plates and legs as their health falls).
 			B->Submit(colony::SpawnThingCommand{"Mech_Militor", colony::CellPos{State->Stand.x + 16, State->Stand.y - 4, 0}});
 			B->Submit(colony::SpawnThingCommand{"Mech_Militor", colony::CellPos{State->Stand.x + 18, State->Stand.y + 4, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_Scyther", colony::CellPos{State->Stand.x + 22, State->Stand.y - 9, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_Pikeman", colony::CellPos{State->Stand.x + 24, State->Stand.y + 9, 0}});
 			B->Submit(colony::SpawnThingCommand{"Mech_Centipede", colony::CellPos{State->Stand.x + 28, State->Stand.y, 0}});
 			State->PendingSpawn = 2;
 			++State->Group;

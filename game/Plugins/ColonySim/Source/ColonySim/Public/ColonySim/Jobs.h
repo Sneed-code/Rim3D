@@ -7,6 +7,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Skills.h"
@@ -326,6 +327,8 @@ public:
     // The downed pawn or corpse this pawn is carrying on a job now (rescue, capture, a corpse to haul or butcher: after it
     // was lifted and until it is put down); kNoEntity otherwise (docs/design/weapon-hold.md, "Carrying a body").
     Entity carryingPawn(Entity pawn) const;
+    // How far a rescue or capture is through lifting or laying its body (for Unreal's carry animation).
+    CarryView carryView(Entity pawn) const;
     // Puts down what the pawn carries on the nearest free cell. Used when the player lets a colonist go.
     void putDown(Entity pawn) { dropCarried(pawn); }
     // Ends the job of any pawn mining, cutting or picking at this cell, as interrupted: the mark was
@@ -411,6 +414,12 @@ public:
     // Prisoners (PrisonerJobs.cpp, docs/design/prisoners.md); without it nobody captures, feeds or talks to prisoners, and prison
     // beds are ordinary beds.
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
+    // Steps a rescue or capture takes to lift the downed pawn onto the back and to lay it down (PawnCarrier's, so every
+    // carry looks the same, docs/design/pawn-carry.md); 0 (the default) lifts and lays at once.
+    void setLiftTimes(int liftSteps, int laySteps) {
+        liftSteps_ = liftSteps;
+        laySteps_ = laySteps;
+    }
     PrisonerSystem* prisoners() const { return prisoners_; }
     // Medics and firefighters on duty while the alarm is on (FieldCareJobs.cpp, docs/design/field-care.md). Without it
     // they work as usual.
@@ -895,6 +904,8 @@ private:
     SurgerySystem* surgery_ = nullptr;
     RoomStats* roomStats_ = nullptr;
     PrisonerSystem* prisoners_ = nullptr;
+    int liftSteps_ = 0;
+    int laySteps_ = 0;
     Husbandry* husbandry_ = nullptr;
     const Areas* areas_ = nullptr;
     Breeding* breeding_ = nullptr;

@@ -2305,10 +2305,39 @@ Entity JobSystem::carryingPawn(Entity pawn) const {
     }
     const Job& job = worker->job;
     const JobsSteps steps = jobsStepsOf(job.type);
-    if (job.step >= steps.count || steps.steps[job.step] != JobStepKind::CarryPawn || !reg.valid(job.thing)) {
+    if (job.step >= steps.count || !reg.valid(job.thing)) {
         return kNoEntity;
     }
-    return job.thing;
+    const JobStepKind kind = steps.steps[job.step];
+    // A timed lift (once it has started) and lay count too: the body is on its way up or down (pawn-carry.md).
+    if (kind == JobStepKind::CarryPawn || (kind == JobStepKind::LiftPawn && job.progress > 0.0f && liftSteps_ > 0) ||
+        (kind == JobStepKind::LayPawn && laySteps_ > 0)) {
+        return job.thing;
+    }
+    return kNoEntity;
+}
+
+CarryView JobSystem::carryView(Entity pawn) const {
+    CarryView v;
+    if (carryingPawn(pawn) == kNoEntity) {
+        return v;
+    }
+    const Job& job = things_.registry().get<Worker>(pawn).job;
+    const JobStepKind kind = jobsStepsOf(job.type).steps[job.step];
+    if (kind == JobStepKind::LiftPawn) {
+        v.phase = CarryPhase::Lift;
+        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, liftSteps_)), 0.0f, 1.0f);
+    } else if (kind == JobStepKind::LayPawn) {
+        v.phase = CarryPhase::Lay;
+        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, laySteps_)), 0.0f, 1.0f);
+        v.toX = static_cast<float>(job.cell.x) + 0.5f;
+        v.toY = static_cast<float>(job.cell.y) + 0.5f;
+        v.toBed = things_.spawned(job.chair);
+    } else {
+        v.phase = CarryPhase::Carry;
+        v.share = 1.0f;
+    }
+    return v;
 }
 
 }  // namespace colony

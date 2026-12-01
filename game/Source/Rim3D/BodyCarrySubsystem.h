@@ -11,13 +11,19 @@ class UPhysicsConstraintComponent;
 class USimSubsystem;
 class USphereComponent;
 
+namespace colony
+{
+	struct ThingView;
+}
+
 /**
- * Carrying a body (docs/design/weapon-hold.md): a downed pawn or a corpse the sim says is carried (`carriedBy`) rides
- * on the carrier's back. Its ragdoll is moved there once and held by the chest to a point behind the carrier's
- * shoulders (a joint that keeps it roughly upright, chest to back); the arms, head and legs hang loose. The carrier
- * stoops (the hold layer's spine bend, WeaponDrawSubsystem) and reaches back under the legs with both hands. Laid down,
- * the joint lets go and the body falls where it is. Cosmetic only: the sim already moves the carried pawn with its
- * carrier.
+ * Carrying a body (docs/design/pawn-carry.md, weapon-hold.md): a downed pawn or a corpse the sim says is carried
+ * (`carriedBy`) rides on the carrier's back, back to back (sneed 2026-12-01: "one lugs them"). Its ragdoll is never moved
+ * at once: a point that follows the carrier holds its chest with a joint, and that point travels in a smooth arc from
+ * where the chest lay up onto the carrier's back over the sim's lift (`carryPhase`, `carryShare`) while the carrier bends
+ * down to it, and back down to the ground or the bed over the lay. On the back the body lies along the carrier's bent
+ * spine, facing the other way, head by the carrier's head; its wrists are hooked over the carrier's shoulders and the
+ * carrier's hands hold them there; the legs hang. Cosmetic only: the sim moves the carried pawn with its carrier.
  */
 UCLASS()
 class RIM3D_API UBodyCarrySubsystem : public UTickableWorldSubsystem
@@ -33,6 +39,10 @@ public:
 	int32 GetCarriedNow() const { return Carries.Num(); }
 	int32 GetPickUps() const { return PickUps; }
 
+	/** How far forward a carrier bends (degrees) for its carry's phase: deep over the lift and lay, a steady lean between.
+	 *  0 if it carries nobody. */
+	static float CarrierBend(const colony::ThingView& View);
+
 private:
 	struct FCarry
 	{
@@ -40,13 +50,26 @@ private:
 		TWeakObjectPtr<ASimPawnActor> Carried;
 		TWeakObjectPtr<USphereComponent> Anchor;
 		TWeakObjectPtr<UPhysicsConstraintComponent> Joint;
+		/** The wrists hooked over the carrier's shoulders: a point at each of its hands, joined softly to the carried hand. */
+		TWeakObjectPtr<USphereComponent> Hook[2];
+		TWeakObjectPtr<UPhysicsConstraintComponent> HookJoint[2];
+		/** The chest as it lay when the lift began, and the anchor when the lay began. */
+		FTransform Start;
+		FTransform LayFrom;
+		/** 0 to 1, eased after the sim's share: through the lift, through the lay. */
+		float Lift = 0.0f;
+		float Lay = 0.0f;
+		bool bLaying = false;
 		bool bHands = false;
 	};
 
-	/** Where the carried chest goes: behind the carrier's upper back, turned as it is. False without the bones. */
-	bool BackFrame(const ASimPawnActor& Carrier, FTransform& Out) const;
+	/** Where the carried chest goes on the carrier's back, back to back, turned and bent with it. */
+	bool BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out) const;
+	/** The chest bone's world rotation that puts the carried body's front along Front and its head along Up. */
+	FQuat ChestRotation(const ASimPawnActor& Carried, const FVector& Front, const FVector& Up) const;
 	bool Begin(FCarry& Carry);
-	void Hold(FCarry& Carry);
+	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime);
+	void UpdateHooks(FCarry& Carry, float Grip);
 	void End(FCarry& Carry);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;

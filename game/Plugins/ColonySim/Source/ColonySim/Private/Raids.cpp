@@ -1,4 +1,5 @@
 #include "ColonySim/Raids.h"
+#include "ColonySim/PawnCarry.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Apparel.h"
@@ -1553,7 +1554,7 @@ void RaidSystem::thinkKidnap(Squad& squad) {
         float bestD = 0.0f;
         for (const auto [pawn, colonist, pos, health] : reg.view<const Colonist, const Position, const Health>().each()) {
             if (!health.downed || health.dead || colonist.protagonist || fighters_.factionOf(pawn) != kPlayerFaction ||
-                reg.all_of<Kidnapped>(pawn) || reg.all_of<Animal>(pawn) ||
+                reg.all_of<Kidnapped>(pawn) || reg.all_of<HandCarried>(pawn) || reg.all_of<Animal>(pawn) ||
                 std::find(claimed.begin(), claimed.end(), pawn) != claimed.end()) {
                 continue;
             }
@@ -1754,7 +1755,7 @@ void RaidSystem::stepStrategies() {
                 flee(m, squad);
             } else if (squad.strategy == RaidStrategy::Kidnappers) {
                 const Health* vh = reg.try_get<Health>(goal);
-                if (vh == nullptr || !vh->downed || vh->dead || reg.all_of<Kidnapped>(goal)) {
+                if (vh == nullptr || !vh->downed || vh->dead || reg.all_of<Kidnapped>(goal) || reg.all_of<HandCarried>(goal)) {
                     r->goalThing = kNoEntity;
                     squad.nextThink = now();
                     continue;

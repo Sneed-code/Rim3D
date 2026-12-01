@@ -1,5 +1,6 @@
 #include "WeaponDrawSubsystem.h"
 
+#include "BodyCarrySubsystem.h"
 #include "WorkToolSubsystem.h"
 #include "GunRangeSubsystem.h"
 #include "KeyBindings.h"
@@ -87,7 +88,6 @@ namespace
 	constexpr double WeaponReadySlideMax = 12.0;
 	constexpr double WeaponReadyNear = 0.8;
 	constexpr double WeaponReadyFrontCm = 24.0;
-	constexpr float WeaponCarryBend = 26.0f;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
 
@@ -1961,7 +1961,8 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	Pawn.Debug += FString::Printf(TEXT(", stance %s want %.2f shown %s %.2f"), Clip ? *Clip->GetName() : TEXT("none"), Weight,
 		Anim->GetUpperStance() ? *Anim->GetUpperStance()->GetName() : TEXT("none"), Anim->GetUpperWeight());
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
-	float Bend = View.carryingPawn != colony::kNoEntity && !View.downed && !View.dead ? WeaponCarryBend : 0.0f;
+	// Deep over the lift and the lay, a steady lean between (pawn-carry.md).
+	float Bend = UBodyCarrySubsystem::CarrierBend(View);
 	// Through a finisher: bent over the body on the ground, most at the blow (sneed 2026-11-20).
 	const std::vector<colony::MeleeFinisher>& Finishers = Bridge->GetSim() ? Bridge->GetSim()->melee().rules().finishers : std::vector<colony::MeleeFinisher>{};
 	if (View.meleeFinisher != 0 && static_cast<size_t>(View.meleeFinisher) <= Finishers.size() && !View.downed && Bridge->GetSim() &&

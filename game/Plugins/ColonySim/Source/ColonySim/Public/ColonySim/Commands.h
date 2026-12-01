@@ -1183,6 +1183,15 @@ struct SlideCommand {
 
 // The player's colonist takes cover (`take`) at the nearest wall, sandbags or other cover in reach, or leaves it
 // (docs/design/take-cover.md). Fails if the pawn isn't under direct control, or (taking) there is no cover in reach.
+// X (sneed 2026-12-01, docs/design/pawn-carry.md): the player's colonist lifts a downed person onto its back (`target`, or
+// the nearest downed one in reach when none), or with `putDown` sets the carried one down: in a bed beside it that fits, else
+// on the ground. Fails when nobody fits, it is too far, the hands are busy, or there is nobody to put down.
+struct CarryPawnCommand {
+    Entity pawn = kNoEntity;
+    Entity target = kNoEntity;
+    bool putDown = false;
+};
+
 struct CoverCommand {
     Entity pawn = kNoEntity;
     bool take = true;
@@ -1285,7 +1294,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
-                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand>;
+                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

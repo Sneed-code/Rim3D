@@ -583,6 +583,13 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		Velocity = FVector2D::ZeroVector;
 		return;
 	}
+	// Lifting a downed person onto the back or setting them down (pawn-carry.md): the body stands still, as the sim has it.
+	if (const colony::ThingView* Lugger = Bridge->GetCurrentSnapshot().find(Thing); Lugger && (Lugger->carryPhase == 1 || Lugger->carryPhase == 3))
+	{
+		Velocity = FVector2D::ZeroVector;
+		TargetSpeed = 0.0f;
+		return;
+	}
 	const colony::Map& Map = Bridge->GetSim()->map();
 	const colony::BodyMotionSystem& Bodies = Bridge->GetSim()->combat().motion();
 

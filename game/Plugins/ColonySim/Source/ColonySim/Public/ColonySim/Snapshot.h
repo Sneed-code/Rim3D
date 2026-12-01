@@ -320,6 +320,16 @@ struct ThingView {
     // fighter's rescue once lifted, or a rescue, capture or corpse-hauling job), and on the carried one, who carries it.
     Entity carryingPawn = kNoEntity;
     Entity carriedBy = kNoEntity;
+    // The carry's animation (docs/design/pawn-carry.md), on the carrier: a CarryPhase (0 none, 1 lifting the body onto the back,
+    // 2 carrying, 3 setting it down), how far through a lift or lay (0 to 1), and while laying where it goes (metres) and whether
+    // into a bed. The player's colonist also has the downed body X would pick up, and whether X would put the carried one in a bed.
+    uint8_t carryPhase = 0;
+    float carryShare = 0.0f;
+    float carryToX = 0.0f;
+    float carryToY = 0.0f;
+    bool carryToBed = false;
+    Entity carryPickable = kNoEntity;
+    bool carryBedNear = false;
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;
     // Pawns with a body (docs/design/wounds.md): their wounds and lost parts that show on the skin, `woundCount` from

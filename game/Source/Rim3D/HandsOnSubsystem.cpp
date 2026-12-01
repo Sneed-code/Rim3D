@@ -346,7 +346,33 @@ void UHandsOnSubsystem::PutDown()
 	{
 		return;
 	}
-	LastCommand = Bridge->Submit(colony::HandsOnCommand{Protagonist->GetControlled(), colony::HandsOnMode::PutDown, colony::kNoEntity, bHasAim ? AimCell : colony::CellPos{-1, -1, 0}});
+	// X also lugs a downed person (sneed 2026-12-01, docs/design/pawn-carry.md): with someone on the back it sets them down
+	// (in the bed beside you if there is one); with empty hands and a downed person in reach it lifts them, the one the
+	// crosshair is on if it is downed, else the nearest. Otherwise it puts down what the hands hold.
+	const colony::Entity Me = Protagonist->GetControlled();
+	const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Me);
+	if (Self && Self->carryingPawn != colony::kNoEntity)
+	{
+		LastCommand = Bridge->Submit(colony::CarryPawnCommand{Me, colony::kNoEntity, true});
+		++Stats.CommandsSent;
+		return;
+	}
+	if (Self && Self->carriedCount == 0 && Self->carryPickable != colony::kNoEntity)
+	{
+		colony::Entity Body = Self->carryPickable;
+		if (Target.bValid && !Target.bGround && Target.Thing != colony::kNoEntity)
+		{
+			const colony::ThingView* Looked = Bridge->GetCurrentSnapshot().find(Target.Thing);
+			if (Looked && Looked->downed && !Looked->dead)
+			{
+				Body = Target.Thing;
+			}
+		}
+		LastCommand = Bridge->Submit(colony::CarryPawnCommand{Me, Body, false});
+		++Stats.CommandsSent;
+		return;
+	}
+	LastCommand = Bridge->Submit(colony::HandsOnCommand{Me, colony::HandsOnMode::PutDown, colony::kNoEntity, bHasAim ? AimCell : colony::CellPos{-1, -1, 0}});
 	++Stats.CommandsSent;
 }
 
@@ -539,6 +565,42 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 	// (UFightSubsystem), what is carried, then what F would do and the work in progress.
 	const float GunTop = Fight ? Fight->GetBottomBoxTop() : 0.0f;
 	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin;
+
+	// A person on the back, or one in reach to pick up (pawn-carry.md).
+	const FString PutKey = Rim3DKeys::GetKeyLabel(ERim3DAction::PutDown);
+	if (Me && (Me->carryingPawn != colony::kNoEntity || (Me->carryPickable != colony::kNoEntity && Me->carriedCount == 0)))
+	{
+		const bool bOnBack = Me->carryingPawn != colony::kNoEntity;
+		const colony::ThingView* Body = Snapshot.find(bOnBack ? Me->carryingPawn : Me->carryPickable);
+		FString Name = Body ? UProtagonistSubsystem::ColonistLabel(Sim, Body->id) : FString();
+		if (Name.IsEmpty())
+		{
+			Name = Body && Body->def.valid() ? UTF8_TO_TCHAR(Sim.defs().get(Body->def).label().c_str()) : TEXT("them");
+		}
+		ImGui::SetNextWindowPos(ImVec2(Centre.x, Bottom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowBgAlpha(0.6f);
+		if (ImGui::Begin("##HandsLug", nullptr, Flags))
+		{
+			if (!bOnBack)
+			{
+				HandsText(FString::Printf(TEXT("%s: carry %s"), *PutKey, *Name));
+			}
+			else if (Me->carryPhase == 1)
+			{
+				HandsText(FString::Printf(TEXT("Lifting %s..."), *Name));
+			}
+			else if (Me->carryPhase == 3)
+			{
+				HandsText(FString::Printf(TEXT("Setting %s down..."), *Name));
+			}
+			else
+			{
+				HandsText(FString::Printf(TEXT("Carrying %s    %s: %s"), *Name, *PutKey, Me->carryBedNear ? TEXT("put in the bed") : TEXT("set down")));
+			}
+			Bottom = ImGui::GetWindowPos().y - Gap;
+		}
+		ImGui::End();
+	}
 
 	// What is carried.
 	const bool bCarrying = Me && Me->carriedCount > 0;

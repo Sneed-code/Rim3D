@@ -67,6 +67,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/TakeCover.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Regions.h"
@@ -89,6 +90,8 @@
 #include "WoundViews.h"
 
 #include <algorithm>
+#include <type_traits>
+#include <variant>
 #include <chrono>
 #include <cmath>
 #include <cctype>
@@ -635,6 +638,31 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
     coverTaker_->setRules(coverRulesFrom(*defs_));
+    // Lugging a downed pawn by hand (sneed 2026-12-01, pawn-carry.md); the AI's rescues and captures take its lift and lay times.
+    pawnCarrier_ = std::make_unique<PawnCarrier>(*things_, *health_, *jobs_);
+    pawnCarrier_->setRules(pawnCarryRulesFrom(*defs_));
+    pawnCarrier_->setPrisoners(prisoners_.get());
+    pawnCarrier_->setOwnSide([this](Entity pawn) {
+        return fighters_->factionOf(pawn) == kPlayerFaction && !things_->registry().all_of<Prisoner>(pawn);
+    });
+    pawnCarrier_->setBusyCheck([this](Entity body) {
+        const entt::registry& reg = things_->registry();
+        if (reg.all_of<Kidnapped>(body)) {
+            return true;
+        }
+        for (const auto [pawn, fighter] : reg.view<const Fighter>().each()) {
+            if (fighter.mode == FightMode::Rescue && fighter.rescuing == body) {
+                return true;
+            }
+        }
+        for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
+            if (worker.job.thing == body && (worker.job.type == JobType::Rescue || worker.job.type == JobType::CapturePrisoner)) {
+                return true;  // on its way to fetch it, or carrying it
+            }
+        }
+        return false;
+    });
+    jobs_->setLiftTimes(pawnCarrier_->liftSteps(), pawnCarrier_->laySteps());
     fighters_->setSeed(splitMix64(settings.seed ^ 0x7EA3ULL));  // each fighter's temper (team play)
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
@@ -1331,6 +1359,35 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         commandFailed(id, "that colonist is in a mental break");
         return;
     }
+    // Lugging a downed pawn (pawn-carry.md): X picks one up or sets it down; with a body on the back the hands are full, so
+    // no shooting, swinging, rolling, jumping, sliding, climbing or taking cover.
+    if (const auto* carryCmd = std::get_if<CarryPawnCommand>(&command)) {
+        const bool ok = carryCmd->putDown ? pawnCarrier_->putDown(carryCmd->pawn, error)
+                                          : pawnCarrier_->pickUp(carryCmd->pawn, carryCmd->target, error);
+        if (!ok) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+    {
+        const Entity actor = std::visit(
+            [](const auto& c) -> Entity {
+                using Type = std::decay_t<decltype(c)>;
+                if constexpr (std::is_same_v<Type, ShootCommand> || std::is_same_v<Type, MeleeCommand> ||
+                              std::is_same_v<Type, DodgeRollCommand> || std::is_same_v<Type, JumpCommand> ||
+                              std::is_same_v<Type, SlideCommand> || std::is_same_v<Type, CoverCommand> ||
+                              std::is_same_v<Type, ClimbCommand>) {
+                    return c.pawn;
+                } else {
+                    return kNoEntity;
+                }
+            },
+            command);
+        if (actor != kNoEntity && pawnCarrier_->carrying(actor) != kNoEntity) {
+            commandFailed(id, "carrying someone: put them down first");
+            return;
+        }
+    }
     // Slides and cover (parkour.md "More moves", take-cover.md): apart from the chain below too.
     if (const auto* slideCmd = std::get_if<SlideCommand>(&command)) {
         if (!things_->exists(slideCmd->pawn) || !things_->registry().all_of<PlayerControl>(slideCmd->pawn)) {
@@ -1997,6 +2054,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             // free (BodyMotion::freeFeet): walking goes on while the arms swing.
         } else if (melee_->finisherOf(move->pawn) != nullptr) {
             // Through a finisher (sneed 2026-11-20) the body stays at its place beside the body on the ground; no failure.
+        } else if (pawnCarrier_->busy(move->pawn)) {
+            // Lifting a body onto the back or setting it down (pawn-carry.md): standing still; no failure.
         } else if (jobs_->sleepingByHand(move->pawn)) {
             // Asleep (SleepCommand): lying still until morning or SleepCommand{wake}; the same, no failure.
         } else if (reg.get<Mover>(move->pawn).climbing(reg.get<Position>(move->pawn).level)) {
@@ -2065,7 +2124,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 }
             }
             // On a top, off an edge or onto a top: parkour moves it (parkour.md).
-            if (parkour_->directMove(move->pawn, dx, dy)) {
+            const bool lugging = pawnCarrier_->carrying(move->pawn) != kNoEntity;  // no parkour with a body on the back
+            if (!lugging && parkour_->directMove(move->pawn, dx, dy)) {
                 return;
             }
             // The whole move, or sliding along one axis (a wall), or staying where it is.
@@ -2087,7 +2147,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             mover.vx = moveX;
             mover.vy = moveY;
             // Pushed into a face or a low block: a climb, a mantle or a vault (parkour.md).
-            parkour_->pushed(move->pawn, dx, dy, moveX, moveY);
+            if (!lugging) {
+                parkour_->pushed(move->pawn, dx, dy, moveX, moveY);
+            }
         }
     } else if (const auto* jump = std::get_if<JumpCommand>(&command)) {
         if (!things_->exists(jump->pawn) || !things_->registry().all_of<PlayerControl>(jump->pawn)) {
@@ -2795,6 +2857,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
+    { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
     { SimLap lap(profile_, "autoPickUp"); autoPickUp(); }  // the player's colonist picks up resources it walks past
     travel_->noteVisits();
     { SimLap lap(profile_, "melee"); melee_->step(); }
@@ -3349,6 +3412,30 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.workHigh = building.number("fillPercent", 0.0) >= 0.75 && view.jobProgress >= 0.5f;
             }
             view.carryingPawn = jobs_->carryingPawn(entity);
+            if (view.carryingPawn != kNoEntity) {
+                const CarryView carry = jobs_->carryView(entity);
+                view.carryPhase = static_cast<uint8_t>(carry.phase);
+                view.carryShare = carry.share;
+                view.carryToX = carry.toX;
+                view.carryToY = carry.toY;
+                view.carryToBed = carry.toBed;
+            }
+        }
+        // Lugging a downed pawn by hand (pawn-carry.md): the body on the back, how far up or down it is, and for the
+        // player's own colonist the downed body X would pick up.
+        if (const Entity handBody = pawnCarrier_->carrying(entity); handBody != kNoEntity) {
+            const CarryView carry = pawnCarrier_->view(entity);
+            view.carryingPawn = handBody;
+            view.carryPhase = static_cast<uint8_t>(carry.phase);
+            view.carryShare = carry.share;
+            view.carryToX = carry.toX;
+            view.carryToY = carry.toY;
+            view.carryToBed = carry.toBed;
+        } else if (reg.all_of<PlayerControl>(entity)) {
+            view.carryPickable = pawnCarrier_->pickable(entity);
+        }
+        if (reg.all_of<PlayerControl>(entity) && view.carryPhase == static_cast<uint8_t>(CarryPhase::Carry)) {
+            view.carryBedNear = pawnCarrier_->bedInReach(entity) != kNoEntity;
         }
         const bool noMind = mindIsPlayersOwn(reg, entity);  // the protagonist: no mood, recreation, beauty or rest need
         if (const Needs* needs = reg.try_get<Needs>(entity)) {
@@ -4454,6 +4541,7 @@ uint64_t Sim::stateHash() const {
     apparel_->hashState(h);
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay
     coverTaker_->hash(h);  // nothing while nobody is in cover
+    pawnCarrier_->hash(h);  // nothing while nobody carries a body by hand
     return h.value();
 }
 
@@ -4633,7 +4721,8 @@ float Sim::pawnMoveFactor(Entity pawn) const {
         }
     }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
-           combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait;
+           combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
+           pawnCarrier_->moveFactor(pawn);
 }
 
 bool Sim::pawnSprinting(Entity pawn) const {

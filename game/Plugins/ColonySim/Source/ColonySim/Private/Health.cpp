@@ -2140,8 +2140,43 @@ uint16_t HealthSystem::severed(Entity pawn) const {
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     const Health& health = reg.get<Health>(pawn);
-    if (body.zones.empty() || health.missing.empty()) {
+    if (health.missing.empty()) {
         return 0;
+    }
+    if (body.zones.empty() && !kind->mechanical) {
+        return 0;
+    }
+    if (body.zones.empty()) {
+        // No zones (a machine on RimWorld's rules, sneed 2026-12-01): a lost part takes what hangs on it, and its
+        // label says which side ("left arm", "right foot").
+        uint16_t out = 0;
+        for (const MissingPart& lost : health.missing) {
+            const int part = static_cast<int>(lost.part);
+            if (part < 0 || static_cast<size_t>(part) >= body.parts.size()) {
+                continue;
+            }
+            for (int i = part; i < body.parts[static_cast<size_t>(part)].end; ++i) {
+                const HealthModel::Part& p = body.parts[static_cast<size_t>(i)];
+                const int shift = p.label.rfind("right", 0) == 0 ? 2 : p.label.rfind("left", 0) == 0 ? 0 : -1;
+                if (p.def == model_->dismemberHead) {
+                    out |= kSeveredHead;
+                } else if (shift >= 0 && p.def == model_->dismemberArmWhole) {
+                    out |= static_cast<uint16_t>(kSeveredLeftArm << shift);
+                } else if (shift >= 0 && p.def == model_->dismemberArmLower) {
+                    out |= static_cast<uint16_t>(kSeveredLeftForearm << shift);
+                } else if (shift >= 0 && p.def == model_->dismemberLegWhole) {
+                    out |= static_cast<uint16_t>(kSeveredLeftLeg << shift);
+                } else if (shift >= 0 && p.def == model_->dismemberLegLower) {
+                    out |= static_cast<uint16_t>(kSeveredLeftLowerLeg << shift);
+                }
+            }
+        }
+        for (const uint16_t whole : {kSeveredLeftArm, kSeveredRightArm, kSeveredLeftLeg, kSeveredRightLeg}) {
+            if ((out & whole) != 0) {
+                out = static_cast<uint16_t>(out & ~(whole >> 1));
+            }
+        }
+        return out;
     }
     if (healthTrunkGone(health)) {
         return static_cast<uint16_t>(kSeveredHead | kSeveredLeftArm | kSeveredRightArm | kSeveredLeftLeg | kSeveredRightLeg | kSeveredTrunk);

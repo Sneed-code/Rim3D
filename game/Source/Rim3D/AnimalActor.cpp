@@ -312,6 +312,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
 			TArray<FVector> Lost;
 			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost);
+			RigState.ApplySever(*Posed, Now.severed, Lost);  // a blade arm or a leg the sim says was shot off
 			if (UFightSubsystem* Fight = Lost.IsEmpty() || bTeleported ? nullptr : GetWorld()->GetSubsystem<UFightSubsystem>())
 			{
 				for (const FVector& At : Lost)
