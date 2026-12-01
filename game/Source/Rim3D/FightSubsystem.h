@@ -249,6 +249,10 @@ public:
 	int32 GetCasingsEjected() const { return CasingsEjected; }
 	/** Knocks every severed piece the line from `From` to `To` passes through (body-health.md part F, "Physics"). */
 	void PushSeveredPieces(const FVector& From, const FVector& To, const FVector& Dir, float Damage);
+	/** An execution's blow landed (sneed 2026-12-01; MeleeHit count 3): the body is flung hard along the swing as it
+	 *  goes limp and its head (cut off by the sim) flies off the same way. Dir: the swing, flat. */
+	void NoteExecution(colony::Entity Attacker, colony::Entity Victim, const FVector& At, const FVector& Dir);
+	int32 GetExecutionsSeen() const { return ExecutionsSeen; }
 	/** How many times a blow, a swing or a passing foot knocked loose gore (a severed head, a gib, guts). */
 	int32 GetLooseKicks() const { return LooseKicks; }
 	int32 GetFireOrders() const { return FireOrders; }
@@ -416,6 +420,8 @@ private:
 	int32 CasingsEjected = 0;
 	TArray<float> LightAges;
 	TMap<uint32, TPair<FVector, int64>> RecentImpulse;
+	TMap<uint32, TPair<FVector, int64>> ExecutionFling;  // victim -> the swing's way (flat, unit) and the step it landed
+	int32 ExecutionsSeen = 0;
 	TArray<FFightHitRecord> HitLog;
 
 	FRandomStream Random = FRandomStream(0xF1647);
@@ -428,7 +434,7 @@ private:
 	int64 LastFireStep = -1;
 	/** The zeushammer's electric bursts drawn (for the smokes). */
 	int32 ElectricBursts = 0;
-	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction);
+	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;
 	colony::DefId GrenadeChoice;

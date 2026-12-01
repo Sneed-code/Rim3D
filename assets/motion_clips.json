@@ -374,6 +374,95 @@
       "from": 0.0,
       "to": 2.3,
       "hitSeconds": 1.25
+    },
+    {
+      "defName": "Motion_Hammer_Sweep",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash4",
+      "kind": "Attack",
+      "from": 0.0,
+      "to": 0.95,
+      "hitSeconds": 0.76,
+      "note": "zeushammer light 1 (sneed 2026-12-01): the great sword's chest-high sweep from the left, the first half of Slash4 (it ends with the hammer up for light 2)"
+    },
+    {
+      "defName": "Motion_Hammer_Overhead",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash4",
+      "kind": "Attack",
+      "from": 0.95,
+      "to": 1.8,
+      "hitSeconds": 1.48,
+      "note": "zeushammer light 2: the second half of Slash4, the overhead smash that follows the sweep with no break"
+    },
+    {
+      "defName": "Motion_Hammer_LowSweep",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash3",
+      "kind": "Attack",
+      "from": 0.1,
+      "to": 1.85,
+      "hitSeconds": 0.92,
+      "note": "zeushammer light 3: up overhead behind, then a low crouched sweep at hip height"
+    },
+    {
+      "defName": "Motion_Hammer_Heavy",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
+      "kind": "Attack",
+      "from": 0.0,
+      "to": 1.27,
+      "hitSeconds": 0.64,
+      "note": "zeushammer heavy: back low, up over the head and a diagonal smash; plays straight through (no charge hold)"
+    },
+    {
+      "defName": "Motion_Hammer_LeapSlam",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordJumpAttack",
+      "kind": "Attack",
+      "from": 0.2,
+      "to": 2.17,
+      "hitSeconds": 1.1,
+      "note": "zeushammer running heavy: the great sword's jump attack, a leap of 1.4 m into an overhead slam"
+    },
+    {
+      "defName": "Motion_Hammer_JumpSlam",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordJumpAttack",
+      "kind": "Attack",
+      "from": 0.75,
+      "to": 2.17,
+      "hitSeconds": 1.1,
+      "note": "zeushammer jump attacks: the jump attack from the top of its leap"
+    },
+    {
+      "defName": "Motion_Hammer_ExecuteSpin",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordHighSpinAttack",
+      "kind": "Attack",
+      "from": 0.0,
+      "to": 1.87,
+      "hitSeconds": 1.11,
+      "note": "zeushammer execution from 2.6-3.8 m: a stepping full spin into a diagonal blow at head height (the blow 2.0 m on)"
+    },
+    {
+      "defName": "Motion_Hammer_ExecuteOverhead",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
+      "kind": "Attack",
+      "from": 0.0,
+      "to": 1.27,
+      "hitSeconds": 0.63,
+      "note": "zeushammer execution close in: the overhead diagonal smash through the head"
+    },
+    {
+      "defName": "Motion_Hammer_DownSmash",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
+      "kind": "Attack",
+      "from": 0.0,
+      "to": 1.27,
+      "hitSeconds": 0.72,
+      "note": "zeushammer at the downed: the overhead smash, its head down at 0.72 s 0.4 m off the ground, turned onto the head (finisher aim)"
+    },
+    {
+      "defName": "Motion_Executed",
+      "anim": "Mixamo/Injured/A_DizzyIdle",
+      "kind": "Clip",
+      "from": 0.0,
+      "to": 4.27,
+      "note": "the executed, held on its feet: dazed, swaying, until the blow"
     }
   ]
 }

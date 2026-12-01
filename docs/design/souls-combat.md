@@ -364,6 +364,50 @@ that works." Rules `MeleeRules` `down*`, `lowStandOff`; code `MeleeSystem::downP
   about its grip so its line runs through the chest (`UWeaponDrawSubsystem::ImpaleAim`), aimed at a chest point caught at
   the start of the blow and eased after the body (5/s), never the raw bone.
 
+## Executions (sneed 2026-12-01)
+
+"If I swing at an enemy that's low enough HP, a hit will kill them: it creates a unique attack where the pawn and myself
+have a unique animation where I swing to execute them. The camera pivots slightly to capture it." Warhammer 40k Space
+Marine style: fast, powerful, brutal.
+
+- **When.** The player's light, heavy, running, roll or counter attack turns into an `Execution` when its blow would kill:
+  the weapon's best sweeping tool power, times quality, skill, traits and the kind's damage, is at least what is left of
+  the target's head or torso (zones). The target must be a standing enemy (not downed, not knocked down, not the
+  protagonist), on the same level, no bigger than `executeMaxBodySize` (1.6: people, not centipedes), in front
+  (`executeFrontCos`) and within `executeRange` (3.8 m) plus its extra body radius. Only the player executes
+  (`executePlayerOnly`). Only movesets with `Execution` clips execute (today the zeushammer's `TwoHandHammer`).
+- **The lock.** Both bodies are held: the victim is turned to face the attacker, interrupted for the wind-up plus
+  `executeHoldSteps`, its walk stopped, and plays `executeVictimClip` (Motion_Executed: Mixamo Dizzy Idle, a groggy sway)
+  on the whole body. While held it can't be staggered, poise-broken or interrupted. The attacker picks the execution
+  clip whose own travel to its blow best fits the gap, and both are slid together (attacker at most `executeMaxIn` in,
+  `executeMaxBack` back; the victim at most `executeVictimPull`) so the blow lands at `executeStandOff`.
+- **The blow.** It always meets the victim, on the head, can't be guarded, and kills (VitalPartLost). With
+  `executeSevers` the head comes off (HealthSystem::severAt). The MeleeSwing event has `count` 2, the MeleeHit `count` 3.
+- **Unreal.** The camera swings about 34 degrees round to the attacker's right, a little lower and 28% closer, while the
+  execution lasts, then eases back (ProtagonistPawn, ProtagonistExecute*). On the blow: a longer hit stop, the body
+  thrown hard along the swing as it goes limp, the head flung the same way spinning, and (the zeushammer) a 2.5x electric
+  burst (UFightSubsystem::NoteExecution). Sounds: the weapon's `execute` slot on the blow.
+
+## The zeushammer (sneed 2026-12-01)
+
+"Its head is big, chunky, with latent electrical power charge ... a two-hand weapon ... fix the strong attack, it holds
+it mid-air ... fluid, fast but balanced." "At the downed: position itself and aim at a specific body part, accurate,
+fast and brutal" (the old one held it like a plunger: it was on the club's one-handed downward finisher).
+
+- **Model.** A new Neon high model, Melee_ZeushammerHeavy (tools/neon_assets/Melee_ZeushammerHeavy.md): a huge, slightly
+  cartoonish head (about 0.52 m), copper coils, a glowing blue plasma core, a power cell pommel. Held in two hands
+  (Hold_TwoHandBlade, main at the grip, the off hand 30 cm down the haft, on the model's lower grip). Its stats are RimWorld's, unchanged.
+- **Moveset `TwoHandHammer`.** Mixamo Great Sword clips (two-handed), measured: lights chain sweep, overhead (the two
+  halves of Slash4, so they flow into each other), low sweep; the heavy is the big diagonal Slash; a leap slam running,
+  a jump slam in the air; executions are the high spin and the overhead. `noCharge`: the heavy swings straight through
+  even with the button held (no hanging in the air).
+- **At the downed.** Its own finishers: `Melee_Zeushammer` (a hack) and `ZeusHeadSmash` (the blow that kills), both the
+  great sword's downward slash, aimed at the head (`aim`), standing by the head (`chestAhead` 0.7) and 0.7 m to its right
+  (`blowLeft`: the clip's blow lands left of the hips). The kill knocks the head off (`sever`). Unreal turns the hammer
+  about its grip onto the head bone as it comes down (ImpaleAim).
+- **Sounds.** Zeus_Hum (held), Zeus_Swing, Zeus_Charge (the heavy's wind-up, slot `swingHeavy`), Zeus_Hit, Zeus_Execute:
+  made with Stable Audio 3 Medium on sneed's PC, in game/Content/Rim3D/Sounds/cues/.
+
 ## Still to do
 
 - The spear's flicking and jarring (the old swing path; it gets a moveset next).

@@ -22,7 +22,7 @@
     "animalReachPerRoot": 0.4,
     "weaponReach": {
       "Melee_Knife": 1.0, "Melee_Club": 1.2, "Melee_Gladius": 1.2, "Melee_Mace": 1.2,
-      "Melee_BreachAxe": 1.3, "Melee_Longsword": 1.5, "Melee_Spear": 1.9
+      "Melee_BreachAxe": 1.3, "Melee_Longsword": 1.5, "Melee_Zeushammer": 1.5, "Melee_Spear": 1.9
     },
     "defaultWeaponReach": 1.2,
     "shoulderBelowEye": 0.25,
@@ -81,6 +81,8 @@
       "OneHand": {"move": "Sword", "clip": "Motion_OneHand_Hack_Low", "seconds": 1.9, "hitSeconds": 0.8, "standOff": 0.95, "clipSlack": 0.6, "clipHitSeconds": 0.68, "kneel": true, "bend": 30, "lethal": "OneHandImpale"},
       "OneHandImpale": {"move": "Sword", "clip": "Motion_OneHand_Hack_Low", "seconds": 2.1, "hitSeconds": 0.95, "standOff": 0.9, "chestAhead": 0.3, "clipSlack": 0.8, "clipHitSeconds": 0.68, "kneel": false, "bend": 30, "impale": true, "damage": 2.0},
       "TwoHand": {"move": "Sword", "clip": "Motion_TwoHand_Hack_Low", "seconds": 1.9, "hitSeconds": 0.8, "standOff": 0.85, "clipSlack": 0.6, "clipHitSeconds": 0.72, "kneel": false, "bend": 40},
+      "Melee_Zeushammer": {"move": "Club", "clip": "Motion_Hammer_DownSmash", "seconds": 1.4, "hitSeconds": 0.6, "standOff": 0.8, "blowLeft": 0.7, "chestAhead": 0.7, "clipSlack": 0.6, "clipHitSeconds": 0.72, "kneel": false, "bend": 20, "aim": "head", "lethal": "ZeusHeadSmash"},
+      "ZeusHeadSmash": {"move": "Club", "clip": "Motion_Hammer_DownSmash", "seconds": 1.4, "hitSeconds": 0.6, "standOff": 0.8, "blowLeft": 0.7, "chestAhead": 0.7, "clipSlack": 0.6, "clipHitSeconds": 0.72, "kneel": false, "bend": 20, "aim": "head", "impale": true, "sever": true, "damage": 2.0},
       "Melee_Knife": {"move": "Knife", "clip": "Motion_Knife_Kneel", "seconds": 1.6, "hitSeconds": 0.9, "standOff": 0.85, "clipSlack": 0.5, "clipHitSeconds": 0.95, "kneel": true, "bend": 60}
     },
     "finisherStepMetres": 0.06,

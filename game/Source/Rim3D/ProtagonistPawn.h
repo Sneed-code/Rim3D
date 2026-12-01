@@ -197,6 +197,7 @@ private:
 	bool bScopeAllowed = true;
 	/** The aim camera's shoulder (right) and lift offsets now, easing to the held gun's (cm; X < 0 before the first frame). */
 	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);
+	float ExecutionCam = 0.0f;     // 0..1: the execution's camera swing (sneed 2026-12-01)
 	float LockShoulderNow = 0.0f;  // cm to the right: locked on with a blade, the view sits off the shoulder
 	bool bAimHeld = false;
 	bool bFocusLocked = false;

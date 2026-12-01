@@ -21,10 +21,12 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Melee.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
 
 namespace
@@ -134,6 +136,14 @@ namespace
 	constexpr float ProtagonistMeleeLockShoulder = 65.0f;
 	constexpr float ProtagonistMeleeLockSideYaw = 16.0f;
 	constexpr float ProtagonistMeleeLockShoulderEase = 3.0f;
+	// An execution (sneed 2026-12-01: "the camera pivots slightly to capture it", Space Marine style): the view swings
+	// round to the side, a little lower and closer, while the attack lasts, then eases back.
+	constexpr float ProtagonistExecuteYaw = -34.0f;       // degrees: the camera comes round to the right of the attacker
+	constexpr float ProtagonistExecutePitch = -9.0f;      // degrees: looked at from a little above, not from overhead
+	constexpr float ProtagonistExecutePitchShare = 0.6f;  // how far the pitch goes to that
+	constexpr float ProtagonistExecuteArmShare = 0.72f;   // the arm comes in to this share of its length
+	constexpr float ProtagonistExecuteInSeconds = 0.12f;
+	constexpr float ProtagonistExecuteOutSeconds = 0.5f;
 
 	float ProtagonistSmooth(float Value)
 	{
@@ -813,7 +823,17 @@ void AProtagonistPawn::UpdateCamera()
 	{
 		Feet = Bridge->SimToWorld(static_cast<float>(Position.X), static_cast<float>(Position.Y), 0);
 	}
-	const FRotator Look(Pitch, Yaw, 0.0);
+	// The execution's camera swing (ProtagonistExecute*): eased in fast, out slowly.
+	{
+		const colony::Sim* ExecSim = Bridge->GetSim();
+		const bool bExecuting = Thing != colony::kNoEntity && ExecSim->things().registry().valid(Thing) && ExecSim->melee().executing(Thing);
+		const float ExecSeconds = bExecuting ? ProtagonistExecuteInSeconds : ProtagonistExecuteOutSeconds;
+		const float ExecShare = CameraDelta > 0.0f ? 1.0f - FMath::Exp(-CameraDelta / ExecSeconds) : 0.0f;
+		ExecutionCam = FMath::Lerp(ExecutionCam, bExecuting ? 1.0f : 0.0f, ExecShare);
+	}
+	const float ExecBlend = ProtagonistSmooth(ExecutionCam);
+	const FRotator Look(FMath::Lerp(static_cast<float>(Pitch), ProtagonistExecutePitch, ProtagonistExecutePitchShare * ExecBlend),
+		Yaw + ProtagonistExecuteYaw * ExecBlend, 0.0);
 	const float Blend = ProtagonistSmooth(AimBlend);
 	// The eyes and the camera's pivot were set for the 1.80 m man: they follow this colonist's own height, so a short
 	// colonist sees the world from lower down (docs/design/gear-size.md).
@@ -863,7 +883,7 @@ void AProtagonistPawn::UpdateCamera()
 	{
 		// Aimed (over the shoulder): the camera comes in close behind and to the right of the colonist.
 		const FVector Pivot = SmoothFeet + FVector(0.0, 0.0, ProtagonistPivotHeight * BodyScale);
-		EffectiveArm = FMath::Lerp(ArmLength, FMath::Min(ArmLength, ProtagonistAimArm), Blend);
+		EffectiveArm = FMath::Lerp(ArmLength, FMath::Min(ArmLength, ProtagonistAimArm), Blend) * FMath::Lerp(1.0f, ProtagonistExecuteArmShare, ExecBlend);
 		const FVector Right = FRotator(0.0, Yaw, 0.0).RotateVector(FVector::RightVector);
 		// A gun may ask for its own shoulder offset (guns.json "aimCamera": the rocket launcher sits in front of the
 		// usual one); it eases over when the gun changes.

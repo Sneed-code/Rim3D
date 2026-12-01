@@ -112,6 +112,7 @@ namespace
 	// Hit-stop, real seconds: a hit, armor that turned the blow, a blow a weapon took.
 	constexpr float WeaponHitStopBase = 0.05f;
 	constexpr float WeaponHitStopMax = 0.12f;
+	constexpr float WeaponHitStopExecute = 1.6f;  // an execution's blow stops this many times the longest plain stop
 	constexpr float WeaponHitStopDeflected = 0.04f;
 	constexpr float WeaponHitStopBlocked = 0.08f;
 	// The shield, actor space (cm, X forward, +Y right, from the feet): hung on the left arm facing out, raised in front
@@ -304,6 +305,15 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 				Direction, Event.part, Event.amount);
 		}
 		Stop = FMath::Min(WeaponHitStopMax, WeaponHitStopBase + Event.amount * 0.004f);
+		if (Event.count == 3)
+		{
+			// An execution's blow (sneed 2026-12-01): the body and head fly along the swing, a bigger burst, a longer stop.
+			if (Fight)
+			{
+				Fight->NoteExecution(Event.thing, Event.target, At, Direction);
+			}
+			Stop = WeaponHitStopMax * WeaponHitStopExecute;
+		}
 	}
 	else if (bDeflected)
 	{
@@ -2166,12 +2176,19 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		const ASimPawnActor* Victim = Pawns ? Pawns->FindPawn(Pawn.ImpaleTarget) : nullptr;
 		const USkeletalMeshComponent* VictimMesh = Victim ? HoldDraw::VisibleMesh(*Victim) : nullptr;
-		if (Clip && Clip->hitSeconds > 0.05f && VictimMesh && VictimMesh->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE)
+		// A finisher aimed at a part (MeleeRules `aim`; sneed 2026-12-01: the zeushammer at the downed comes down on the
+		// head) turns the weapon onto that part's bone instead of the chest.
+		FName AimBone = TEXT("spine_03");
+		if (const colony::MeleeFinisher* Aimed = View.meleeFinisher != 0 ? Sim->melee().finisherOf(View.id) : nullptr; Aimed && Aimed->aim == "head")
+		{
+			AimBone = TEXT("head");
+		}
+		if (Clip && Clip->hitSeconds > 0.05f && VictimMesh && VictimMesh->GetBoneIndex(AimBone) != INDEX_NONE)
 		{
 			// Eased after the bone, never aimed at it raw: caught at the start of each blow, then followed at a steady pace,
 			// so the blade's line moves only as the body really moves (sneed 2026-11-30: "arm jitters ... it needs to be a
 			// set thing that works").
-			const FVector Bone = VictimMesh->GetSocketLocation(TEXT("spine_03"));
+			const FVector Bone = VictimMesh->GetSocketLocation(AimBone);
 			if (Pawn.ImpaleChestOf != Pawn.ImpaleTarget || Pawn.ImpaleBlend <= 0.001f || FVector::Dist(Pawn.ImpaleChest, Bone) > 60.0)
 			{
 				Pawn.ImpaleChest = Bone;

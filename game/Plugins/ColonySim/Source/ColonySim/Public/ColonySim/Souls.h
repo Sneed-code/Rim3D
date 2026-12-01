@@ -57,6 +57,10 @@ enum class SoulsAttack : uint8_t {
     // sneed 2026-11-29: the mouse wheel click with a melee weapon: a quick, fast lunge forward with the point, a strong
     // attack (-6 poise on a person), 50 stamina, a hidden 2 s cooldown; it drives the target back (thrust* rules).
     Thrust,
+    // sneed 2026-12-01 ("a Warhammer 40k Space Marine execution: fast, powerful, brutal"): a blow that would kill a
+    // standing foe becomes the weapon's execution: both locked in their clips, the victim stunned on its feet, the camera
+    // swung round, the blow to the head (the zeushammer knocks it off). Player only for now (SoulsRules execute*).
+    Execution,
     Count,
     None = 255,
 };
@@ -65,7 +69,8 @@ COLONY_API const char* soulsAttackName(SoulsAttack kind);
 COLONY_API bool soulsAttackFromName(const std::string& name, SoulsAttack& out);
 // A critical attack (riposte, backstab, ground stab): it can't be guarded or dodged and always meets its target.
 inline bool soulsCriticalKind(SoulsAttack kind) {
-    return kind == SoulsAttack::Riposte || kind == SoulsAttack::Backstab || kind == SoulsAttack::GroundStab;
+    return kind == SoulsAttack::Riposte || kind == SoulsAttack::Backstab || kind == SoulsAttack::GroundStab ||
+           kind == SoulsAttack::Execution;
 }
 
 // One kind's numbers. Stamina is a share of a 100 point bar (sneed: light 10, heavy 20).
@@ -103,6 +108,9 @@ struct SoulsMoveset {
     // grounded attacks (light, heavy, charged, roll, guard counter) carry nobody in and leave the feet to the keys: the
     // clip plays where the body stands and walking goes on under it (drawn on the upper body once it walks).
     bool playerStaysPut = false;
+    // sneed 2026-12-01 ("fix the zeushammer's strong attack, it holds it mid air"): a held heavy never stops at its charge
+    // point; it plays straight through (no charged heavy for this moveset).
+    bool noCharge = false;
 };
 
 // The numbers (Rules/SoulsRules). Elden Ring's where it has them (as players measured them), sneed's where he set
@@ -251,6 +259,27 @@ struct SoulsRules {
     // an attack that carries its body also strikes from where the body was through the wind-up (the swing sweeps along the
     // path), and a sweeping blow's arc is moveArcHalfDegrees wide either side instead of MeleeRules arcHalfDegrees.
     float moveArcHalfDegrees = 70.0f;
+    // The execution (sneed 2026-12-01). A press (light, heavy, running, rolling or a guard counter) at a standing foe
+    // whose blow would kill it (its head's or torso's hit points left at most the blow: the weapon, quality, skill,
+    // traits and the kind's damage, armour not counted) is the moveset's execution when it has one: the foe is within
+    // executeRange metres, in front (the attacker's facing and the way to it at a cosine over executeFrontCos), not
+    // bigger than executeMaxBodySize, not the protagonist, and (executePlayerOnly) the attacker is the player. Of the
+    // moveset's execution clips the one whose blow lands nearest executeStandOff metres from the victim's centre is
+    // played; the attacker is carried in (at most executeMaxIn) or back (executeMaxBack) to stand there at the blow and
+    // the rest of the gap is closed by the victim stumbling toward it (at most executeVictimPull). The victim is held
+    // through the wind-up and executeHoldSteps after, stunned on its feet in executeVictimClip. The blow always lands, on
+    // the head, can't be guarded or dodged, and kills; `executeSevers` takes the head off.
+    float executeRange = 3.8f;
+    float executeFrontCos = 0.5f;
+    float executeMaxBodySize = 1.6f;
+    bool executePlayerOnly = true;
+    float executeStandOff = 1.15f;
+    float executeMaxIn = 0.8f;
+    float executeMaxBack = 0.6f;
+    float executeVictimPull = 0.7f;
+    int executeHoldSteps = 20;
+    std::string executeVictimClip = "Motion_Executed";
+    bool executeSevers = true;
     std::array<SoulsKind, kSoulsAttackKinds> kinds{};
     std::vector<SoulsMoveset> movesets;
 };

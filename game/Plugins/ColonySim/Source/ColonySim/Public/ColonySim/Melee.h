@@ -190,6 +190,14 @@ struct MeleeFinisher {
     // stands over the chest (its shoulder above it: a standing stab reaches the ground only from there, PC smoke
     // 2026-11-29), not by the hips. 0: the spot itself.
     float chestAhead = 0.0f;
+    // sneed 2026-12-01 ("the zeushammer at the downed: position yourself and aim at a specific body part, accurate, fast and
+    // brutal"): the hitbox the blow is aimed at and lands on ("head"; empty: an impale's torso, a hack where the strike
+    // meets). Unreal turns the weapon so its head comes down on that part. `sever`: an impale that kills also takes the
+    // part off (the zeushammer's head smash knocks the head off).
+    std::string aim;
+    bool sever = false;
+    // How far to the attacker's left its clip's blow lands (metres at its size): it stands that far right of the aim.
+    float blowLeft = 0.0f;
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
@@ -392,6 +400,12 @@ public:
     bool exposed(Entity pawn) const;
     // The critical attack a light press by `pawn` at `target` would be now (Riposte, Backstab, GroundStab), or None.
     SoulsAttack criticalFor(Entity pawn, Entity target) const;
+    // Whether a press of `kind` by `pawn` at `target` is an execution (sneed 2026-12-01, SoulsRules execute*): a standing
+    // foe in front, in range, whose head or torso has no more left than the blow; the moveset has execution clips.
+    bool executionFor(Entity pawn, Entity target, bool player, SoulsAttack kind) const;
+    // The pawn is executing someone (its attack under way is an execution): Unreal swings the camera round for it.
+    bool executing(Entity pawn) const;
+    uint64_t executions() const { return executions_; }
     // The fighter AI's Elden Ring style turn with an enemy in reach (or leap range): true if it did something (an
     // attack, backing off to get its breath). Called by FighterSystem::meleeAct when souls are on.
     bool aiSoulsTurn(Entity pawn, Entity victim);
@@ -427,7 +441,7 @@ public:
     // shift (forward, right of that facing, metres) that takes the attacker from where it stands to its place by the
     // blow, given the clip's own travel to it. False if that is further than downStepMax.
     bool downPlace(Entity pawn, Entity body, const Position& aim, float standOff, DefId clip, float blowAt, float& faceX, float& faceY,
-                   float& shiftF, float& shiftR) const;
+                   float& shiftF, float& shiftR, float blowLeft = 0.0f) const;
     // Steps over which that shift is made, for a wind-up of `windup` steps.
     int downStepSteps(float shiftF, float shiftR, int windup) const;
     float finisherProgress(Entity pawn) const;
@@ -659,6 +673,7 @@ private:
     uint64_t shieldPushes_ = 0;
     uint64_t fightPushes_ = 0;
     uint64_t ripostes_ = 0;
+    uint64_t executions_ = 0;
     uint64_t impales_ = 0;
     uint64_t lunges_ = 0;
     uint64_t thrusts_ = 0;

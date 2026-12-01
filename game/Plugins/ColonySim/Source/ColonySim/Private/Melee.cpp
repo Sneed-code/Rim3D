@@ -213,7 +213,10 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
         f.impale = def->flag((base + "impale").c_str(), f.impale);
         f.drawWeapon = def->flag((base + "drawWeapon").c_str(), f.drawWeapon);
         f.damage = std::max(0.0f, static_cast<float>(def->number((base + "damage").c_str(), f.damage)));
+        f.blowLeft = static_cast<float>(def->number((base + "blowLeft").c_str(), f.blowLeft));
         f.chestAhead = std::max(0.0f, static_cast<float>(def->number((base + "chestAhead").c_str(), f.chestAhead)));
+        f.aim = def->text((base + "aim").c_str(), f.aim);
+        f.sever = def->flag((base + "sever").c_str(), f.sever);
         r.finishers.push_back(std::move(f));
     }
     num("finisherStepMetres", r.finisherStepMetres);
@@ -722,7 +725,11 @@ bool MeleeSystem::impaleKills(Entity pawn, Entity target) const {
         reg.get<Health>(target).dead || !health_.incapacitated(target)) {
         return false;
     }
-    const int part = combat_.hitboxPart(target, "torso");
+    const MeleeFinisher& lethal = rules_.finishers[static_cast<size_t>(set->finisherLethal - 1)];
+    int part = lethal.aim.empty() ? -1 : combat_.hitboxPart(target, lethal.aim.c_str());
+    if (part < 0) {
+        part = combat_.hitboxPart(target, "torso");
+    }
     const int zone = part >= 0 ? health_.partZone(target, part) : -1;
     if (zone < 0) {
         return false;
@@ -956,7 +963,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
                         finisherRule->standOff;
         // Its place beside the body (sneed 2026-11-30), stepped to quickly however it came at it.
         placed = finisherClip != nullptr && downPlace(pawn, lowBody, b, finisherRule->standOff, finisherClip->def, clipBlowAt, placeX, placeY,
-                                                      placeF, placeR);
+                                                      placeF, placeR, finisherRule->blowLeft);
         if (placed) {
             // (in reach of its place: the finisher plays)
         } else if (finisherShift > finisherRule->clipSlack) {
@@ -1458,7 +1465,7 @@ Position MeleeSystem::finisherAim(Entity body, const MeleeFinisher& f) const {
 }
 
 bool MeleeSystem::downPlace(Entity pawn, Entity body, const Position& aim, float standOff, DefId clip, float blowAt, float& faceX,
-                            float& faceY, float& shiftF, float& shiftR) const {
+                            float& faceY, float& shiftF, float& shiftR, float blowLeft) const {
     const entt::registry& reg = things_.registry();
     const MotionClip* c = combat_.motion().clip(clip);
     if (c == nullptr || !reg.valid(body) || !reg.all_of<Position>(pawn)) {
@@ -1503,8 +1510,10 @@ bool MeleeSystem::downPlace(Entity pawn, Entity body, const Position& aim, float
     float clipTurn = 0.0f;
     c->sample(std::clamp(blowAt, 0.0f, c->seconds), clipF, clipR, clipTurn);
     const float scale = combat_.motion().sizeScale(pawn);
-    const float startX = aim.x + outX * standOff - (faceX * clipF + rightX * clipR) * scale;
-    const float startY = aim.y + outY * standOff - (faceY * clipF + rightY * clipR) * scale;
+    // A blow that lands to the attacker's left (the great sword slash's hammer head, 0.77 m left of the hips) has it stand
+    // that far to the right of the strike point.
+    const float startX = aim.x + outX * standOff + rightX * blowLeft * scale - (faceX * clipF + rightX * clipR) * scale;
+    const float startY = aim.y + outY * standOff + rightY * blowLeft * scale - (faceY * clipF + rightY * clipR) * scale;
     const float dx = startX - a.x;
     const float dy = startY - a.y;
     if (dx * dx + dy * dy > rules_.downStepMax * rules_.downStepMax) {
@@ -1828,6 +1837,22 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
 
+    // An execution (sneed 2026-12-01) always meets its held victim, on the head, whatever stood in the swing.
+    const bool execution = m.kind == SoulsAttack::Execution;
+    if (execution && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && reg.all_of<Position>(m.target)) {
+        const Position& t = reg.get<Position>(m.target);
+        if (t.level == pos.level) {
+            hit.kind = ProjectileHitKind::Pawn;
+            hit.thing = m.target;
+            hit.part = combat_.hitboxPart(m.target, "head");
+            if (hit.part < 0) {
+                hit.part = combat_.hitboxPart(m.target, "torso");
+            }
+            hit.x = t.x;
+            hit.y = t.y;
+            hit.z = oz;
+        }
+    }
     // A critical attack always meets its held victim, through the middle of the body (souls-combat.md).
     if (soulsCriticalKind(m.kind) && hit.kind != ProjectileHitKind::Pawn && m.target != kNoEntity && reg.valid(m.target) &&
         things_.spawned(m.target) && reg.all_of<Position>(m.target)) {
@@ -1843,13 +1868,22 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
 
-    // An impale always meets the body it was struck at, in the torso (the blade through the chest centre).
-    if (impale != nullptr && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && reg.all_of<Position>(m.target)) {
+    // An impale always meets the body it was struck at, in the torso (the blade through the chest centre), or the part it
+    // aims at (the zeushammer's head smash).
+    // A finisher that aims at a part (the zeushammer's head smash, its hack too) lands on it the same way.
+    const MeleeFinisher* sureBlow = impale;
+    if (sureBlow == nullptr && m.finisher != 0 && m.finisher <= rules_.finishers.size() && !rules_.finishers[m.finisher - 1].aim.empty()) {
+        sureBlow = &rules_.finishers[m.finisher - 1];
+    }
+    if (sureBlow != nullptr && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && reg.all_of<Position>(m.target)) {
         const Position& t = reg.get<Position>(m.target);
         if (t.level == pos.level) {
             hit.kind = ProjectileHitKind::Pawn;
             hit.thing = m.target;
-            hit.part = combat_.hitboxPart(m.target, "torso");
+            hit.part = sureBlow->aim.empty() ? -1 : combat_.hitboxPart(m.target, sureBlow->aim);
+            if (hit.part < 0) {
+                hit.part = combat_.hitboxPart(m.target, "torso");
+            }
             hit.x = t.x;
             hit.y = t.y;
             hit.z = map_.heightAt(t.x, t.y) + 0.15f;
@@ -1904,7 +1938,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             }
         }
         // Elden Ring style guard (souls-combat.md): a raised shield or weapon facing the blow takes it for stamina.
-        if (souls_.enabled && soulsGuard(pawn, m, victim, power, tool->damageType, e)) {
+        if (souls_.enabled && !execution && soulsGuard(pawn, m, victim, power, tool->damageType, e)) {
             if (events_ != nullptr) {
                 events_->push_back(std::move(e));
             }
@@ -1954,7 +1988,14 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
                 combat_.hitPawn(victim, hit.part, tool->damageType, power, penetration, splitMix64(m.seed ^ 0x417ULL),
                                 HitFrom{true, pos.x, pos.y});
             e.part = result.part;
-            if (result.deflected) {
+            if (execution) {
+                // The execution lands whatever the helmet: Unreal and the sounds know it by `count` 3.
+                e.message = "hit";
+                e.amount = std::max(result.amount, power);
+                e.count = 3;
+                e.part = hit.part;
+                ++hits_;
+            } else if (result.deflected) {
                 e.hit = ProjectileHitKind::Armor;
                 e.message = result.shieldBlocked ? "blocked" : "deflected";  // a raised shield stopped all of it
                 e.stopped = power;
@@ -1983,9 +2024,27 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
                 if (!reg.get<Health>(victim).dead) {
                     health_.kill(victim, DeathCause::VitalPartLost);
                 }
+                if (impale->sever && hit.part >= 0) {
+                    health_.severAt(victim, hit.part);  // the zeushammer's head smash knocks the head clean off
+                }
                 ++impales_;
             } else if (impale != nullptr) {
                 ++impales_;
+            }
+            // So is the execution: the blow to the head kills, and (executeSevers) takes the head off. A killing blow on a
+            // body that was standing already takes the part it struck (Health's outright dismemberment); this makes sure.
+            if (execution && !corpse && health_.tracks(victim)) {
+                if (!reg.get<Health>(victim).dead && hit.part >= 0) {
+                    const int zone = health_.partZone(victim, hit.part);
+                    const float left = zone >= 0 ? health_.zoneHealth(victim, zone) * health_.partZoneHp(victim, hit.part) : power;
+                    health_.applyHit(victim, tool->damageType, left + 1.0f, hit.part);
+                }
+                if (!reg.get<Health>(victim).dead) {
+                    health_.kill(victim, DeathCause::VitalPartLost);
+                }
+                if (souls_.executeSevers && hit.part >= 0) {
+                    health_.severAt(victim, hit.part);
+                }
             }
             combat_.wearApparel(victim, result);
             if (!result.deflected && !corpse) {
