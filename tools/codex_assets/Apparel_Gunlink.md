@@ -1,0 +1,5 @@
+# Apparel_Gunlink (budget 6k tris, 2048 textures)
+Game use: **gunlink**, a noble's light targeting headset (worn, does not hide hair, also a ground item). A slim curved band over one ear and round the back of the head with a small **monocle-like targeting eyepiece** on a thin articulated arm in front of the right eye (a round lens with a fine gold bezel and a faint violet emissive dot), an earpiece pod with fine engraved filigree, polished dark chrome and ivory-white ceramic, small gold accents. Elegant, expensive, a few fine scratches.
+Fit: it sits on an adult human head (MakeHuman base head, circumference ~57 cm; eyes ~9 cm in front of the ear line, eye line ~12 cm above the chin). Overall about 18 x 17 x 9 cm.
+Separate parts: `Gunlink`. No rig.
+Axis (head piece): origin at the centre of the head at ear height, +Z up, the face facing -Y in Blender. Previews: the scale picture shows it on a plain grey 1.8 m human silhouette's head instead of next to it, plus `preview_head.png`, a close side and front view on a plain grey head.

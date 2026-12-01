@@ -1958,7 +1958,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 	{
 		bHeadwearDrawn = bHeadwearDrawn || (Piece.bHeadwear && GarmentCuts.Contains(Piece.Item));
 		const FString* Drawn = GarmentCuts.Find(Piece.Item);
-		bCovered = bCovered || (Drawn && (Piece.bHidesHair || *Drawn == TEXT("HeadProp")));
+		bCovered = bCovered || (Drawn && (Piece.bHidesHair || (*Drawn == TEXT("HeadProp") && !Piece.bHeadPropKeepsHair)));
 		bCrotchCovered = bCrotchCovered || (Piece.bCoversCrotch && GarmentCuts.Contains(Piece.Item));
 	}
 	SetMakeHumanHairCovered(bCovered);

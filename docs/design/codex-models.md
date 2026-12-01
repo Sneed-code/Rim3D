@@ -99,6 +99,32 @@ for real RimWorld (and Royalty/Ideology) things, each with its own model and the
   rooms and listeners at a concert. The EMP and smoke IEDs go off and are spent but hurt nothing (`trap.harmless`), as
   the sim has no EMP or smoke cloud yet (the EMP grenade and smoke launcher are the same).
 
+#### Batch 15 (2026-12-01): face gear, relics, the reaper and the dragoon
+
+sneed asked for 1 Neon high asset, 20 Codex assets (cyberscope goggles and the like, no duplicates), and a new Scyther
+and Pikeman (called the dragoon) on Sol high, rigged. New defs in `data/defs/Things/GearRelics.json`. High:
+`Apparel_Cyberscope` (ours), `Apparel_Gunlink`, `Apparel_VisageMask`, `Apparel_AirwireHeadset`, `Apparel_Crown`,
+`AIPersonaCore`, `Neurotrainer`, `Sarcophagus`, `ShipChunk`, `NeuralSupercharger`. Medium: `Apparel_GasMask`,
+`Apparel_HatTop`, `Apparel_WarMask`, `Apparel_Blindfold`, `Apparel_TribalHeaddress`, `TechprofSubpersonaCore`,
+`MechSerumHealer`, `MechSerumResurrector`, `Wastepack`, `GibbetCage`. Neon high: `BiosculpterPod` (parts `Canopy`,
+`Arms`, `Glow`, `Panel`; clips `Idle`, `Working`, `Open`, `Close`). A sniper turret and a bowler hat were dropped from the
+list: the uranium slug turret and the cowboy hat's bowler cut already are them.
+
+- **Face pieces** (goggles, gunlink, masks, headset, blindfold): gear kind `Other`, new layer `EyeCover` (after
+  `Overhead` in `apparelLayersOuterFirst`) and body part group `Eyes`, so they go on beside a hat and a helmet but not
+  beside each other; `visual.headProp.keepHair` leaves the hair drawn. Hats and the crown are `Clothing` on `Head`.
+  `equippedStatOffsets` (cyberscope aim, gunlink, gas mask) are data only until worn-gear bonuses are simulated.
+- **Where they come from**: recipes for the top hat, blindfold, tribal headdress (tailoring), war mask (crafting spot),
+  gas mask (machining table) and cyberscope (fabrication bench); the relics (neurotrainer, subpersona core, mech serums,
+  AI persona core, cyberscope, gunlink, airwire headset, visage mask, crown) are rare in ancient dangers. Two ship chunks
+  lie near the Crash Landed landing (scenario `wreckage`). Their uses (skills, healing, research, burial, the supercharger
+  and biosculpter cycles) are not simulated yet (BACKLOG).
+- **Remnant reaper** (`Mech_Reaper` model for `Mech_Scyther`): a hunched blade-armed sprinter, humanoid bone layout,
+  clips `Idle`, `Walk`, `Run`, `Attack`, `AttackL`, `AttackStab`, `Charge`, `Hit`, `Death`; its pounce is in
+  [monsters.md](monsters.md) "Pounce". **Remnant dragoon** (`Mech_Dragoon` model for `Mech_Pikeman`, label now "remnant
+  dragoon"): a four-legged needle-rifle walker; the MachineRig turns `TurretYaw` all the way round and tilts `GunPitch`
+  (-10 to 30). Both replace the batch-5 Neon models (kept on disk, no longer drawn).
+
 ## Batch 6 (2026-11-25)
 
 sneed asked for 15 on Codex 6.2 Sol (high first for the harder ones, then medium for simple ones) and 7 on Neon high

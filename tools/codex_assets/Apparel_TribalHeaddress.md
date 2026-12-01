@@ -1,0 +1,5 @@
+# Apparel_TribalHeaddress (budget 7k tris, 2048 textures)
+Game use: **tribal headdress**, a jungle tribe chief's ceremonial headdress (worn on the head, hides the top of the hair; also a ground item). A woven plant-fibre and leather headband with a beaded front panel (small bone, seed and clay beads in red, ochre and black geometric bands), a fan of long tropical bird feathers rising and spreading behind (separate feather cards with real alpha-free modelled vanes, bright green, blue and red with dark tips), carved bone pins, two short beaded strands hanging by the ears. Sun-faded, a few broken feathers, dust.
+Fit: it sits on an adult human head (MakeHuman base head, circumference ~57 cm); the band at the brow, ~58 cm round. Feathers rise ~30 cm.
+Separate parts: `Headdress`. No rig.
+Axis (head piece): origin at the centre of the head at ear height, +Z up, the face facing -Y in Blender. Previews: the scale picture shows it on a plain grey 1.8 m human silhouette's head instead of next to it, plus `preview_head.png`, a close side and front view on a plain grey head.

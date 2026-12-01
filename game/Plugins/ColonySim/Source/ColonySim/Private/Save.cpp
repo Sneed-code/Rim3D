@@ -448,6 +448,7 @@ struct SaveEntity {
     std::optional<Door> door;          // format 13 on
     std::optional<Faction> faction;  // format 15 on
     std::optional<Fighter> fighter;  // format 15 on
+    std::optional<Pounce> pounce;    // section "fighters" 7 (the remnant reaper's pounce)
     std::optional<PawnLooks> looks;  // format 16 on
     std::optional<Magazine> magazine;  // format 17 on
     std::optional<SaveBillList> bills;      // format 18 on
@@ -2941,6 +2942,16 @@ void saveTalkingPart(Ar& ar, SaveTalking& st) {
 }
 
 template <typename Ar>
+void savePouncePart(Ar& ar, Pounce& p) {
+    ar.value("stepsLeft", p.stepsLeft);
+    ar.value("readyAt", p.readyAt);
+    ar.value("dirX", p.dirX);
+    ar.value("dirY", p.dirY);
+    ar.value("perStep", p.perStep);
+    ar.require(p.stepsLeft >= 0 && p.stepsLeft < 100000 && p.perStep >= 0.0f && p.perStep < 10.0f, "the save file has an impossible pounce");
+}
+
+template <typename Ar>
 void saveStaggeredPart(Ar& ar, Staggered& s) {
     ar.value("stepsLeft", s.stepsLeft);
     ar.require(s.stepsLeft >= 0 && s.stepsLeft < 100000, "the save file has an impossible stagger");
@@ -3788,9 +3799,12 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
-    ar.section("fighters", 6, [&] {
+    ar.section("fighters", 7, [&] {
         saveParts(ar, "faction", e, &SaveEntity::faction, [&](Faction& f) { saveFactionPart(ar, f); });
         saveParts(ar, "fighter", e, &SaveEntity::fighter, [&](Fighter& f) { saveFighterPart(ar, f); });
+        if (ar.sectionVersion() >= 7) {  // the remnant reaper's pounce
+            saveParts(ar, "pounce", e, &SaveEntity::pounce, [&](Pounce& p) { savePouncePart(ar, p); });
+        }
     });
     ar.section("looks", 4, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
@@ -4766,6 +4780,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Fighter* fighter = reg.try_get<Fighter>(e)) {
         out.fighter = *fighter;
     }
+    if (const Pounce* pounce = reg.try_get<Pounce>(e)) {
+        out.pounce = *pounce;
+    }
     if (const Magazine* magazine = reg.try_get<Magazine>(e)) {
         out.magazine = *magazine;
     }
@@ -5379,6 +5396,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.fighter) {
         reg.emplace<Fighter>(entity, *e.fighter);
+    }
+    if (e.pounce) {
+        reg.emplace<Pounce>(entity, *e.pounce);
     }
     if (e.magazine) {
         reg.emplace<Magazine>(entity, *e.magazine);

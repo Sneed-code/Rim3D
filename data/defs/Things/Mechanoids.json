@@ -89,7 +89,8 @@
    "naturalMitigation",
    "race.combatPower",
    "race.weapon",
-   "stats.mass"
+   "stats.mass",
+   "pounce"
   ],
   "visual": {
    "sound": {
@@ -99,7 +100,14 @@
     "burning": "Pawn_Burning",
     "flesh": "Hit_Blade_Flesh"
    }
-  }
+  },
+  "pounce": {
+   "minRange": 2.5,
+   "maxRange": 7.0,
+   "speed": 12.0,
+   "cooldown": 6.0
+  },
+  "note": "Ours (sneed 2026-12-01, 'a fast deadly predator robot'): pounce, a straight spring at its melee target from 2.5-7 m at 12 m/s that strikes as it lands, every 6 s at most. RimWorld's scyther has no such move; its numbers stay."
  },
  {
   "defName": "Mech_Lancer",
@@ -194,7 +202,7 @@
    "toxic": -25,
    "electric": -50
   },
-  "label": "remnant ranger",
+  "label": "remnant dragoon",
   "source": "RimWorld wiki",
   "category": "Pawn",
   "stats": {

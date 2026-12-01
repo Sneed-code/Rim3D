@@ -37,6 +37,9 @@ struct FSimAnimalModel
 	/** One-shot fight clips, null when the model has none: a melee strike and a shot (the remnants' own models). */
 	TObjectPtr<UAnimSequence> Attack;
 	TObjectPtr<UAnimSequence> Shoot;
+	/** More strikes taken in turn with Attack (the reaper's `AttackL`, `AttackStab`), and the pounce's leap (`Charge`). */
+	TArray<TObjectPtr<UAnimSequence>> AttackAlts;
+	TObjectPtr<UAnimSequence> Charge;
 	/** Half the model's size in cm, from its bounds (for the log and the tests). */
 	FVector Extent = FVector::ZeroVector;
 	/** Scale that makes the imported mesh as long as the animal really is (`lengthM` in the art table). */

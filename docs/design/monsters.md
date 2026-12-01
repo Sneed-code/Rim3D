@@ -12,7 +12,7 @@ are chitinids, a hive is a brood mound (`Hive`), insect jelly is brood jelly (`I
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Mech_Scyther` | scyther | 1.32 | 1 | 4.7 | 40% / 20% / 200% | 150 | two blades (20 cut and stab, 30% AP) |
 | `Mech_Lancer` | lancer | 0.72 | 1 | 4.7 | 40% / 20% / 200% | 190 | charge lance (30 damage, 45% AP, 32.9 m) |
-| `Mech_Pikeman` | pikeman | 0.85 | 1 | 2.5 | 40% / 20% / 200% | 110 | needle gun (15, 35% AP, 44.9 m) |
+| `Mech_Pikeman` | pikeman (our remnant dragoon) | 0.85 | 1 | 2.5 | 40% / 20% / 200% | 110 | needle gun (15, 35% AP, 44.9 m) |
 | `Mech_Centipede` | centipede (blaster) | 4.32 | 3 | 1.9 | 72% / 22% / 200% | 400 | heavy charge blaster (24 shots of 15, 27 m) |
 | `Megascarab` | megascarab | 0.4 | 0.2 | 3.75 | 72% / 18% | 40 | mandibles 5, head 4 |
 | `Spelopede` | spelopede | 1.7 | 0.8 | 3.65 | 18% / 18% | 75 | claw 7, head 6 |
@@ -32,6 +32,20 @@ shot spacing (4 steps), and the insects' single life stage and no hunger.
   a mech still goes down from lost legs and dies from lost vital parts. It has the flesh body's part
   names; a machine body with its own parts is for art/health later.)
 - Pawns with `race.intelligence: "Mechanoid"` use the animal reach rule in melee (reach by body size).
+
+## Pounce (sneed 2026-12-01: "a fast deadly predator robot")
+
+The remnant reaper (`Mech_Scyther`) carries `pounce` (ours): `minRange` 2.5 m, `maxRange` 7 m, `speed` 12 m/s,
+`cooldown` 6 s. In `FighterSystem::meleeAct`, before the running lunge: with its swing ready, its target out of reach but
+2.5 to 7 m away on its own level, the straight line clear of walls and trunks (`BodyMotionSystem::fits` every 25 cm) and
+the last pounce 6 s ago, it springs. `Pounce` (saved in section "fighters" 7, hashed) holds the line, the speed and the
+steps left; while it is in the air the fighter loop skips it and `FighterSystem::pounceStep` (run right after movement)
+sweeps it along the line, stopping as soon as the target is in reach, or when it runs into something. The next step its
+ordinary swing strikes. The snapshot's `pouncing` lets Unreal play the reaper's `Charge` clip; its strikes cycle through
+`Attack`, `AttackL` and `AttackStab` (cosmetic). Its RimWorld numbers (speed 4.7, blades 20, cooldown) are unchanged.
+Machines built for hand to hand (`race.mechanical`, natural `tools`, no `race.weapon`) now count as chargers
+(`MeleeSystem::charges`): before this the reaper planned a spot where it stood and waited there.
+Test: `Tests/ModelBatch15Tests.cpp`.
 
 ## `MonsterSystem` (no state, so nothing in the save)
 

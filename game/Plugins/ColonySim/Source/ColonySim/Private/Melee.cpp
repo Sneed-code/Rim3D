@@ -561,6 +561,14 @@ bool MeleeSystem::charges(Entity pawn) const {
     if (const Melee* m = reg.try_get<Melee>(pawn); m != nullptr && m->response == FightResponse::Fists) {
         return true;  // it fights with what it has, its fists if nothing (docs/design/focus.md)
     }
+    if (!hasWeapon) {
+        // A machine built to fight hand to hand (the remnant reaper's blades, sneed 2026-12-01): it runs in. It used to
+        // stand where it was planned, as nothing armed it for melee.
+        const Def& def = things_.defs().get(reg.get<Thing>(pawn).def);
+        if (def.flag("race.mechanical") && def.count("tools") > 0 && def.text("race.weapon").empty()) {
+            return true;
+        }
+    }
     if (const Colonist* colonist = reg.try_get<Colonist>(pawn)) {
         for (const TraitRecord& trait : colonist->traits) {
             if (std::find(rules_.chargeTraits.begin(), rules_.chargeTraits.end(), trait.def) != rules_.chargeTraits.end()) {
