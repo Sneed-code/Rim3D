@@ -55,6 +55,11 @@ def main():
     config = args[0] if args and args[0].endswith(".json") else os.path.join(HERE, "creator.json")
     only = [a for a in args if not a.endswith(".json")]
     spec = json.load(open(config, encoding="utf-8"))
+    # The ARKit face units (faceunits.py) are fetched once before any build that uses them.
+    if "{faceunits}/" in json.dumps(spec):
+        sys.path.insert(0, HERE)
+        import faceunits
+        os.environ["FACEUNITS_DIR"] = faceunits.ensure()
     for base in spec["bases"]:
         if only and base["name"] not in only:
             continue
