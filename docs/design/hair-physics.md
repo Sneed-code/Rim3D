@@ -440,7 +440,7 @@ that, so the scalp now follows the hair instead:
 ## MetaHuman styles and 50 in the creator (sneed, 2026-11-30)
 
 sneed: "we have 7 we need a total of 50 ... gendered ... does meta human have ethnicity type hair styles?" It does: the
-MetaHuman Creator plugin ships 38 strand grooms (`/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair`), among them
+MetaHuman Creator plugin ships 38 strand grooms (`/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/<Name>/<Name>`, one folder per groom in UE 5.8), among them
 360 waves, afro fade, coil, coil buzz cut, cornrows, curly fade, twisted braids and long afro curls.
 
 - **Export** (art step `metahuman-hair-export`, `ScanSkin -Hair`): reads `assets/metahuman_hair.json`, writes the groom
