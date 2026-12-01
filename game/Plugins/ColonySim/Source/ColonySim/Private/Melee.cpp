@@ -2121,7 +2121,13 @@ void MeleeSystem::step() {
                     m.endedAt = now();
                     // The chain ended with no next blow: the opening (sneed 2026-11-28).
                     if (souls_.enabled && m.kind != SoulsAttack::None && m.finisher == 0 && now() >= m.stunUntil) {
-                        m.openUntil = now() + souls_.openingSteps;
+                        int opening = souls_.openingSteps;
+                        if (soulsStringEnds(pawn, m)) {
+                            // A light string's last blow: the delay before the next string (sneed 2026-12-01).
+                            const SoulsMoveset* ms = soulsSetFor(pawn, SoulsAttack::Light);
+                            opening = std::max(opening, ms != nullptr ? ms->stringPauseSteps : 0);
+                        }
+                        m.openUntil = now() + opening;
                     }
                 }
                 break;
@@ -2256,6 +2262,8 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->shoveY);
     h.add(m->shoveLeft);
     h.add(m->shoveSteps);
+    h.add(m->lightCombo);
+    h.add(m->lightAt);
 }
 
 // ---- Fight response, focus and footwork (docs/design/focus.md) ----------------------------------

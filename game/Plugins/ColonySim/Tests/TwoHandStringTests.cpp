@@ -1,0 +1,330 @@
+#include "ColonySim/BodyMotion.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Melee.h"
+#include "ColonySim/Movement.h"
+#include "ColonySim/Plants.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Souls.h"
+#include "ColonySim/Things.h"
+
+#include <doctest.h>
+
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace colony;
+
+// sneed 2026-12-01 (a Witcher 3 fast-attack video, docs/design/souls-combat.md "Two-handed light strings" and "Hit
+// reactions by swing"): two-handed light attacks are fast strings of three that lunge forward, a pause after the third,
+// and the next string swings differently; a struck body reacts the way the blade came (a forehand sweep bends it to its
+// right, a backhand to its left, an overhead buckles it, a rising cut snaps it back), every pawn alike.
+
+#define STRING_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool stringOk_ = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(stringOk_, #__VA_ARGS__);               \
+        if (!stringOk_) {                                     \
+            return;                                           \
+        }                                                     \
+    } while (0)
+
+namespace {
+
+std::shared_ptr<const DefDatabase> stringTestDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors);
+        for (const std::string& e : errors) {
+            MESSAGE(e);
+        }
+        return db;
+    }();
+    return defs;
+}
+
+std::unique_ptr<Sim> stringTestSim(uint64_t seed) {
+    SimSettings settings;
+    settings.seed = seed;
+    settings.mapSize = 64;
+    settings.flatMap = true;
+    auto sim = std::make_unique<Sim>(settings, stringTestDefs());
+    for (int x = 14; x < 54; ++x) {
+        for (int y = 20; y < 40; ++y) {
+            sim->plants().remove(CellPos{x, y, 0});
+        }
+    }
+    return sim;
+}
+
+Entity stringTestPawn(Sim& sim, float x, float y, const char* weapon) {
+    const Entity pawn = sim.things().spawn("Human", CellPos{static_cast<int>(x), static_cast<int>(y), 0});
+    Position& pos = sim.things().registry().get<Position>(pawn);
+    pos.x = x;
+    pos.y = y;
+    if (weapon != nullptr) {
+        sim.combat().equip(pawn, sim.things().make(sim.defs().idOf("Things", weapon)));
+    }
+    return pawn;
+}
+
+void stringTestFace(Sim& sim, Entity pawn, float x, float y) {
+    Posture& p = sim.things().registry().get<Posture>(pawn);
+    p.facingX = x;
+    p.facingY = y;
+}
+
+Entity stringTestHero(Sim& sim, float x, float y, const char* weapon = "Melee_Longsword") {
+    const Entity hero = stringTestPawn(sim, x, y, weapon);
+    sim.things().registry().emplace<Colonist>(hero);
+    sim.jobs().addWorker(hero);
+    sim.submit(ControlPawnCommand{hero});
+    sim.step();
+    stringTestFace(sim, hero, 1.0f, 0.0f);
+    return hero;
+}
+
+// A body that stands and takes it: no guard, no dodge, never walks; plenty of poise unless told otherwise.
+Entity stringTestDummy(Sim& sim, float x, float y) {
+    const Entity foe = stringTestPawn(sim, x, y, nullptr);
+    stringTestFace(sim, foe, -1.0f, 0.0f);
+    sim.things().registry().get_or_emplace<Melee>(foe).noDefendUntil = 1000000;
+    sim.things().registry().remove<Mover>(foe);
+    return foe;
+}
+
+int stringTestCombo(Sim& sim, Entity pawn) {
+    const Melee* m = sim.things().registry().try_get<Melee>(pawn);
+    return m != nullptr ? m->lightCombo : -1;
+}
+
+std::string stringTestClip(Sim& sim, Entity pawn) {
+    const BodyMotion* bm = sim.things().registry().try_get<BodyMotion>(pawn);
+    if (bm == nullptr || !bm->clip.valid()) {
+        return "";
+    }
+    const MotionClip* c = sim.combat().motion().clip(bm->clip);
+    return c != nullptr ? c->name : "";
+}
+
+bool stringTestPress(Sim& sim, Entity hero, Entity target) {
+    std::string why;
+    const bool ok = sim.melee().soulsAttack(hero, target, true, SoulsPress{}, &why);
+    if (!ok) {
+        MESSAGE(why);
+    }
+    return ok;
+}
+
+// Steps until the light blow under way is `combo` (at most `most` steps). True if it got there.
+bool stringTestUntil(Sim& sim, Entity hero, int combo, int most = 120) {
+    for (int s = 0; s < most; ++s) {
+        if (stringTestCombo(sim, hero) == combo) {
+            return true;
+        }
+        sim.step();
+    }
+    return stringTestCombo(sim, hero) == combo;
+}
+
+void stringTestRunOut(Sim& sim, Entity pawn, int most = 200) {
+    for (int s = 0; s < most && (!sim.melee().ready(pawn) || sim.melee().inOpening(pawn)); ++s) {
+        sim.step();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Two-handed strings: the rules come from the data") {
+    auto sim = stringTestSim(1);
+    const SoulsRules& r = sim->melee().souls();
+    const SoulsMoveset* twoHand = nullptr;
+    for (const SoulsMoveset& ms : r.movesets) {
+        if (ms.key == "TwoHand") {
+            twoHand = &ms;
+        }
+    }
+    STRING_REQUIRE(twoHand != nullptr);
+    CHECK(twoHand->stringLength == 3);
+    CHECK(twoHand->clips[static_cast<size_t>(SoulsAttack::Light)].size() == 9);
+    CHECK(twoHand->stringPauseSteps > 0);
+    CHECK(twoHand->lightAdvance == doctest::Approx(2.0f));
+    CHECK(twoHand->lightSpeed > 1.0f);
+    for (const std::string& name : twoHand->clips[static_cast<size_t>(SoulsAttack::Light)]) {
+        const MotionClip* c = sim->combat().motion().clip(name);
+        CHECK_MESSAGE(c != nullptr, name);
+        if (c != nullptr) {
+            CHECK_MESSAGE(c->hitSeconds > 0.0f, name);
+        }
+    }
+    // Every swing has a flinch and a stagger that are real clips.
+    for (size_t i = 0; i < kSoulsSwings; ++i) {
+        CHECK_MESSAGE(sim->combat().motion().clip(r.flinchClip[i]) != nullptr, r.flinchClip[i]);
+        CHECK_MESSAGE(sim->combat().motion().clip(r.staggerClip[i]) != nullptr, r.staggerClip[i]);
+    }
+    CHECK(r.swingReactions);
+    CHECK(r.flinchStunSteps > 0);
+    CHECK(std::string(soulsSwingName(SoulsSwing::Rising)) == "Rising");
+    SoulsSwing s = SoulsSwing::None;
+    CHECK(soulsSwingFromName("Backhand", s));
+    CHECK(s == SoulsSwing::Backhand);
+    CHECK(r.kindSwing[static_cast<size_t>(SoulsAttack::Thrust)] == SoulsSwing::Thrust);
+    CHECK(r.kindSwing[static_cast<size_t>(SoulsAttack::Heavy)] == SoulsSwing::Overhead);
+}
+
+TEST_CASE("Two-handed strings: three blows chain, the third waits out its pause, the next string swings differently") {
+    auto sim = stringTestSim(2);
+    const Entity hero = stringTestHero(*sim, 24.5f, 30.5f);
+    STRING_REQUIRE(sim->melee().hasMoveset(hero));
+    // Blow 1 of string 1, and a press in its wind-up: kept, it chains.
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    CHECK(stringTestCombo(*sim, hero) == 0);
+    CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_ComboA1");
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 1));
+    CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_ComboA2");
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 2));
+    CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_ComboA3");
+    // A press during the third: it does not chain; the recovery plays out, then the pause, then string 2's first blow.
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    int64_t readyAt = -1;
+    int steps = 0;
+    for (; steps < 200 && stringTestCombo(*sim, hero) == 2; ++steps) {
+        if (readyAt < 0 && sim->melee().ready(hero)) {
+            readyAt = steps;
+        }
+        sim->step();
+    }
+    CHECK(stringTestCombo(*sim, hero) == 3);
+    CHECK(stringTestClip(*sim, hero) == "Motion_Hammer_Sweep");
+    STRING_REQUIRE(readyAt >= 0);
+    // It waited at least the pause after the blow's whole recovery.
+    CHECK(steps - readyAt >= 10);
+    CHECK(sim->melee().strings() >= 2);
+    // String 2 goes on: overhead, then the low cut.
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 4));
+    CHECK(stringTestClip(*sim, hero) == "Motion_Hammer_Overhead");
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 5));
+    CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_LowCut");
+    // A long rest: the strings start over from the first.
+    stringTestRunOut(*sim, hero);
+    for (int s = 0; s < 150; ++s) {
+        sim->step();
+    }
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    CHECK(stringTestCombo(*sim, hero) == 0);
+}
+
+TEST_CASE("Two-handed strings: a lone press after a string's pause starts the next string") {
+    auto sim = stringTestSim(3);
+    const Entity hero = stringTestHero(*sim, 24.5f, 30.5f);
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 1));
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 2));
+    stringTestRunOut(*sim, hero);
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    CHECK(stringTestCombo(*sim, hero) == 3);
+    // Strings 3 then back to 1.
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 4));
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 5));
+    stringTestRunOut(*sim, hero);
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    CHECK(stringTestCombo(*sim, hero) == 6);
+    CHECK(stringTestClip(*sim, hero) == "Motion_Hammer_LowSweep");
+}
+
+TEST_CASE("Two-handed strings: every light blow lunges forward, further than a one-handed step") {
+    auto sim = stringTestSim(4);
+    const Entity hero = stringTestHero(*sim, 20.5f, 30.5f);
+    const float x0 = sim->things().registry().get<Position>(hero).x;
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    stringTestRunOut(*sim, hero);
+    const float moved = sim->things().registry().get<Position>(hero).x - x0;
+    CHECK(moved >= 1.0f);  // lightAdvance 2 steps of 0.6 m in by the hit, then the clip's own follow-through
+    CHECK(moved <= 2.0f);
+}
+
+TEST_CASE("Hit reactions: a blow from in front plays the swing's flinch and cuts the struck pawn's attack") {
+    auto sim = stringTestSim(5);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
+    const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+    // The foe is winding up a light swing of its own (fists, no hyper armour): the blow cuts it.
+    const uint64_t before = sim->melee().flinches();
+    STRING_REQUIRE(stringTestPress(*sim, hero, foe));  // blow 1: the overhead cut
+    bool flinched = false;
+    for (int s = 0; s < 60 && !flinched; ++s) {
+        sim->step();
+        flinched = stringTestClip(*sim, foe) == "Motion_FlinchOverhead";
+    }
+    CHECK(flinched);
+    CHECK(sim->melee().flinches() > before);
+    CHECK(sim->melee().soulsStunned(foe));
+    // Blow 2, the backhand: the body twists the other way.
+    sim->step();
+    stringTestFace(*sim, foe, -1.0f, 0.0f);
+    STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+    flinched = false;
+    for (int s = 0; s < 90 && !flinched; ++s) {
+        sim->step();
+        flinched = stringTestClip(*sim, foe) == "Motion_FlinchBackhand";
+    }
+    CHECK(flinched);
+}
+
+TEST_CASE("Hit reactions: from behind the old reactions stay (no swing flinch)") {
+    auto sim = stringTestSim(6);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
+    const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+    stringTestFace(*sim, foe, 1.0f, 0.0f);  // its back to the hero
+    const uint64_t before = sim->melee().flinches();
+    STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+    for (int s = 0; s < 60; ++s) {
+        sim->step();
+        CHECK(stringTestClip(*sim, foe).rfind("Motion_FlinchOverhead", 0) != 0);
+    }
+    CHECK(sim->melee().flinches() == before);
+}
+
+TEST_CASE("Hit reactions: a poise break throws the body the way the swing drove it") {
+    auto sim = stringTestSim(7);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
+    const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+    // Blow 1 first (with its poise full), then blow 2, the backhand, breaks it: thrown to its left.
+    STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 1));
+    PoiseMeter& p = sim->things().registry().get_or_emplace<PoiseMeter>(foe);
+    p.value = 0.5f;
+    p.lastHit = sim->time().steps;
+    p.immuneUntil = 0;
+    stringTestFace(*sim, foe, -1.0f, 0.0f);
+    bool thrown = false;
+    for (int s = 0; s < 90 && !thrown; ++s) {
+        sim->step();
+        thrown = stringTestClip(*sim, foe) == "Motion_StaggerLeft";
+    }
+    CHECK(thrown);
+}

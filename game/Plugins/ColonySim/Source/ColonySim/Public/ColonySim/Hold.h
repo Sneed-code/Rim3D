@@ -95,6 +95,11 @@ struct WeaponHold {
     // With a shield on the other arm (sneed 2026-11-28): the blade ready beside the shield, not across it, and held up at
     // the right side behind the raised shield's edge while guarding (Elden Ring), instead of across the body.
     HoldPlace shieldReady, shieldBlock;
+    // At rest (sneed 2026-12-01: "two-hand weapons at idle are held in the dominant hand, not both hands, until they are
+    // used in an attack, then the hand moves to hold and swing it"): a two-handed melee weapon held in the main hand
+    // only, here (the style's `places.rest`) with the style's `restStance` clip; the other hand comes onto its grip as an
+    // attack, a block or a finisher starts. Unset: both hands at ready as before.
+    HoldPlace rest;
 };
 
 // The hold of a weapon def; `weapon` invalid (or not a weapon) gives the bare-hands style. A def without its own

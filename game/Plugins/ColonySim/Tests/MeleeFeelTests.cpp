@@ -274,8 +274,14 @@ TEST_CASE("Swing speed: the club swings twice as fast, other melee weapons half 
         CHECK(gladius >= static_cast<int>(43.0f * f));
         CHECK(gladius <= static_cast<int>(std::ceil(48.0f * f)));
     }
-    CHECK(longsword >= static_cast<int>(26.0f * f));
-    CHECK(longsword <= static_cast<int>(std::ceil(30.0f * f)));
+    if (feelTestSim(1)->melee().soulsOn()) {
+        // The two-handed fast strings (sneed 2026-12-01): the first blow of a string, under a second.
+        CHECK(longsword >= 18);
+        CHECK(longsword <= 32);
+    } else {
+        CHECK(longsword >= static_cast<int>(26.0f * f));
+        CHECK(longsword <= static_cast<int>(std::ceil(30.0f * f)));
+    }
 }
 
 TEST_CASE("Landing blows: the player's swing at its lock just past its reach still goes at it, and lands once in reach") {

@@ -2,6 +2,15 @@
 
 Updated 2026-12-01.
 
+Two-handed fast strings, hit reactions by swing, one hand at rest (sneed, 2026-12-01; sim, data, Unreal, Mixamo clips;
+`souls-combat.md` "Two-handed light strings", "Hit reactions by swing", `weapon-hold.md` "One hand at rest"): **two-handed
+swords, axes and the zeushammer swing light attacks in strings of three**, Witcher 3 style: fast, each blow a big step
+forward, a short pause after the third, and **each new string uses different blows** (overhead/backhand/forehand, then
+sweep/overhead/low cut, then low sweep/heavy/spin). **Every pawn hit from in front reacts to the kind of blow**: struck from
+the left or right, crushed down, knocked up, doubled over, folding over the legs; a poise break staggers by the swing's
+direction. **Two-handed melee weapons rest in the dominant hand** when idle and the off hand takes the grip only to attack
+or block.
+
 Lugging downed people, events on screen, 500 m maps, reaper and dragoon in the gun range (sneed, 2026-12-01; sim,
 data, Unreal; `pawn-carry.md`, `narrator.md` "On screen", `codex-models.md` "Machines in a fight"): **X next to a downed
 person lifts them onto your back, back to back**, over 1.4 s (you stand still and bend down, the body rises in a smooth
