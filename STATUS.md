@@ -2,6 +2,15 @@
 
 Updated 2026-12-01.
 
+Rocket launcher hold, torso bursts, walk drift (sneed, 2026-12-01; Unreal and data; `weapon-hold.md` "Rocket launchers at
+rest", `body-health.md`): **the triple and doomsday rocket launchers rest up on the shoulder again** (their own ready place,
+the pre-arm-clearance one, and the rifles' low-ready slide no longer moves them); rifles keep the arm-clearance fixes. **A
+burst torso throws one of each organ** (it threw two rib cages, two kidneys and three fat lumps, plus loose ribs), **a much
+bigger splatter** (18 sprays all round, 8 pools) and a **1.8 m blood pool**; a blast's scorch mark, a see-through plane over
+the ground, is drawn faint over a burst body so the blood shows through. **Your pawn no longer walks off and snaps back**:
+the standing fidget clips (yawn, swatting bugs, wiping sweat) stepped the drawn body about for 4 s in every 45; they no
+longer play on the body you control or on anyone fighting or blocking, and their steps never carry a body off its spot.
+
 MetaHuman hair export fixed (2026-12-01; Unreal editor only): the art step `metahuman-hair-export` found none of the 38
 MetaHuman grooms because UE 5.8 keeps each one in a folder of its own (`GroomAssets/Hair/<Name>/<Name>`); the ScanSkin
 commandlet now looks there first (old flat layout as fallback), so the step and the `hair-grow` after it run again.

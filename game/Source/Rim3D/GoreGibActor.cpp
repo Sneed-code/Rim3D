@@ -192,7 +192,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 }
 
 int32 AGoreGibActor::Burst(UWorld* World, const FVector& Centre, float BodyScale, float Strength, const FLinearColor& Skin, int32 Seed, colony::Entity Victim,
-	int32 CountOverride)
+	int32 CountOverride, bool bRibs)
 {
 	if (!World)
 	{
@@ -220,7 +220,11 @@ int32 AGoreGibActor::Burst(UWorld* World, const FVector& Centre, float BodyScale
 	{
 		// Mostly meat; a few bone shards and ribs; some dark wet lumps.
 		const float Pick = static_cast<float>(i) / FMath::Max(Count, 1);
-		const EGoreGibKind Kind = Pick < 0.5f ? EGoreGibKind::Meat : Pick < 0.67f ? EGoreGibKind::Rib : Pick < 0.83f ? EGoreGibKind::Bone : EGoreGibKind::Offal;
+		EGoreGibKind Kind = Pick < 0.5f ? EGoreGibKind::Meat : Pick < 0.67f ? EGoreGibKind::Rib : Pick < 0.83f ? EGoreGibKind::Bone : EGoreGibKind::Offal;
+		if (!bRibs && Kind == EGoreGibKind::Rib)
+		{
+			Kind = EGoreGibKind::Meat;
+		}
 		float Size = 0.0f;
 		switch (Kind)
 		{

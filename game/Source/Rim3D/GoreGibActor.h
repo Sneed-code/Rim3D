@@ -57,7 +57,7 @@ public:
 	 * Returns how many chunks were made.
 	 */
 	static int32 Burst(UWorld* World, const FVector& Centre, float BodyScale, float Strength, const FLinearColor& Skin, int32 Seed, colony::Entity Victim,
-		int32 CountOverride = -1);
+		int32 CountOverride = -1, bool bRibs = true);
 
 private:
 	UPROPERTY()
