@@ -14,6 +14,7 @@
 #include "MetaHumanCharacter.h"
 #include "MetaHumanFaceTextureSynthesizer.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Serialization/MemoryWriter.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -458,7 +459,15 @@ namespace
 				{
 					continue;
 				}
-				Failures += ScanSkinWriteGroom(Folder / GroomName + TEXT(".") + GroomName, File) ? 0 : 1;
+				// UE 5.8 keeps each groom in a folder of its own (Hair/Hair_S_BuzzCut/Hair_S_BuzzCut, beside its cards and
+				// helmet meshes); older layouts had it straight in Hair/. Use whichever exists.
+				const FString Object = GroomName + TEXT(".") + GroomName;
+				FString AssetPath = Folder / GroomName / Object;
+				if (!FPackageName::DoesPackageExist(Folder / GroomName / GroomName) && FPackageName::DoesPackageExist(Folder / GroomName))
+				{
+					AssetPath = Folder / Object;
+				}
+				Failures += ScanSkinWriteGroom(AssetPath, File) ? 0 : 1;
 			}
 		}
 		UE_LOG(LogScanSkin, Display, TEXT("MetaHuman hair done, %d failures -> %s"), Failures, *ScanSkinHairOutDir());

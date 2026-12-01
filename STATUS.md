@@ -11,6 +11,10 @@ the ground, is drawn faint over a burst body so the blood shows through. **Your 
 the standing fidget clips (yawn, swatting bugs, wiping sweat) stepped the drawn body about for 4 s in every 45; they no
 longer play on the body you control or on anyone fighting or blocking, and their steps never carry a body off its spot.
 
+MetaHuman hair export fixed (2026-12-01; Unreal editor only): the art step `metahuman-hair-export` found none of the 38
+MetaHuman grooms because UE 5.8 keeps each one in a folder of its own (`GroomAssets/Hair/<Name>/<Name>`); the ScanSkin
+commandlet now looks there first (old flat layout as fallback), so the step and the `hair-grow` after it run again.
+
 Reaper, dragoon and batch 15 (sneed, 2026-12-01; sim, data, Unreal, Codex and Neon models; `docs/design/codex-models.md`
 "Batch 15", `monsters.md` "Pounce"): **the remnant reaper (the scyther) pounces**: from 2.5 to 7 m off it springs at its
 prey at 12 m/s and strikes as it lands, at most every 6 s, and its strikes take turns (right slash, left slash, double
