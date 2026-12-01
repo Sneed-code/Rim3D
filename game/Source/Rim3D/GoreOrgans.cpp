@@ -7,6 +7,7 @@
 #include "Math/RandomStream.h"
 #include "ProceduralMeshComponent.h"
 
+#include "BlastFxSubsystem.h"
 #include "BloodSubsystem.h"
 #include "GoreGibActor.h"
 #include "GoreOrganShapes.h"
@@ -490,6 +491,10 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		{
 			Blood->AddBurstPool(Centre, Victim, 120.0f * BodyScale, SkinMesh ? const_cast<AActor*>(SkinMesh->GetOwner()) : nullptr);
 		}
+		if (UBlastFxSubsystem* BlastFx = World->GetSubsystem<UBlastFxSubsystem>())
+		{
+			BlastFx->NoteGoreBurst(Centre, 160.0f * BodyScale);
+		}
 		return AGoreGibActor::Burst(World, Centre, BodyScale, Strength, Skin, Seed, Victim);
 	}
 	FRandomStream Random(Seed);
@@ -533,11 +538,12 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		EGoreOrgan Kind;
 		float UpCm;
 	};
+	// One of each (sneed 2026-12-01: "when i blow up a torso there are duplicate organs": two rib cages, two kidneys and
+	// three fat lumps read as the same organ thrown out twice). The lungs are a left and a right, not a pair of one.
 	const FGoreOrganThrow Organs[] = {
 		{EGoreOrgan::Heart, 18.0f}, {EGoreOrgan::LungLeft, 20.0f}, {EGoreOrgan::LungRight, 20.0f}, {EGoreOrgan::Windpipe, 30.0f},
-		{EGoreOrgan::Liver, 4.0f}, {EGoreOrgan::Stomach, 2.0f}, {EGoreOrgan::Spleen, 4.0f}, {EGoreOrgan::Kidney, -4.0f}, {EGoreOrgan::Kidney, -4.0f},
-		{EGoreOrgan::Spine, 0.0f}, {EGoreOrgan::Ribs, 14.0f}, {EGoreOrgan::Ribs, 10.0f}, {EGoreOrgan::Fat, -8.0f}, {EGoreOrgan::Fat, -10.0f},
-		{EGoreOrgan::Fat, -2.0f},
+		{EGoreOrgan::Liver, 4.0f}, {EGoreOrgan::Stomach, 2.0f}, {EGoreOrgan::Spleen, 4.0f}, {EGoreOrgan::Kidney, -4.0f},
+		{EGoreOrgan::Spine, 0.0f}, {EGoreOrgan::Ribs, 12.0f}, {EGoreOrgan::Fat, -8.0f},
 	};
 	int32 OrganIndex = 0;
 	for (const FGoreOrganThrow& Organ : Organs)
@@ -601,29 +607,32 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 
 	// 4. Small bits (meat, bone shards, ribs, dark wet lumps) and the burst's sprays and pool; more of them where the
 	// slabs could not be cut.
-	Made += AGoreGibActor::Burst(World, Centre, S, Strength, Skin, Seed + 7, Victim, bSliced ? 10 : 22);
+	// (No loose ribs among them: the rib cage above is the one; a rib piece beside it read as a second.)
+	Made += AGoreGibActor::Burst(World, Centre, S, Strength, Skin, Seed + 7, Victim, bSliced ? 10 : 22, /*bRibs=*/false);
 
 	// 5. More blood: hard sprays all round and pools where the trunk lay.
 	if (UBloodSubsystem* Blood = World->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
 	{
-		for (int32 i = 0; i < 10; ++i)
+		// A huge splatter all round (sneed 2026-12-01: "there's no blood ... huge splatter when it explodes including blood
+		// puddle"): 18 hard blast sprays, each with its ground fan, evenly round the compass so no side is bare.
+		for (int32 i = 0; i < 18; ++i)
 		{
-			FVector Dir = Random.GetUnitVector();
+			FVector Dir = FVector(FMath::Cos(i * 2.0f * PI / 18.0f), FMath::Sin(i * 2.0f * PI / 18.0f), 0.0f) + Random.GetUnitVector() * 0.35f;
 			Dir.Z = FMath::Abs(Dir.Z) * 0.7f;
 			FBloodHit Hit;
 			Hit.At = Centre + Random.GetUnitVector() * 8.0f * S;
 			Hit.Direction = Dir;
 			Hit.Kind = EBloodWound::Blast;
-			Hit.Damage = 50.0f;
-			Hit.Force = FMath::Clamp(1.8f * Speed, 1.0f, 3.0f);
+			Hit.Damage = 70.0f;
+			Hit.Force = 2.5f;
 			Hit.Victim = Victim;
 			Hit.BleedSecondsWithoutSim = 1.5f;
 			Blood->AddHit(Hit);
 		}
-		for (int32 i = 0; i < 4; ++i)
+		for (int32 i = 0; i < 8; ++i)
 		{
 			FBloodHit Pool;
-			Pool.At = Centre + (Side * Random.FRandRange(-30.0f, 30.0f) + Front * Random.FRandRange(-30.0f, 30.0f)) * S;
+			Pool.At = Centre + (Side * Random.FRandRange(-60.0f, 60.0f) + Front * Random.FRandRange(-60.0f, 60.0f)) * S;
 			Pool.Direction = FVector(0.0, 0.0, -1.0);
 			Pool.Kind = EBloodWound::Blunt;
 			Pool.Damage = 70.0f;
@@ -634,7 +643,13 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		}
 		// One big pool spreading out where it burst (sneed 2026-11-24: "when the torso explodes it should leave a big
 		// blood puddle where it explodes"), about 1.2 m across a man-sized body's middle.
-		Blood->AddBurstPool(Centre, Victim, 120.0f * S, SkinMesh ? const_cast<AActor*>(SkinMesh->GetOwner()) : nullptr);
+		// (1.2 m read small next to the scattered pieces; 1.8 m across now.)
+		Blood->AddBurstPool(Centre, Victim, 180.0f * S, SkinMesh ? const_cast<AActor*>(SkinMesh->GetOwner()) : nullptr);
+	}
+	// A blast's scorch mark is a see-through plane over the ground: drawn faint here so the blood under it shows.
+	if (UBlastFxSubsystem* BlastFx = World->GetSubsystem<UBlastFxSubsystem>())
+	{
+		BlastFx->NoteGoreBurst(Centre, 240.0f * S);
 	}
 	UE_LOG(LogTemp, Log, TEXT("Gibs: a trunk burst open: %d slabs (sliced %d), %d organs, %d gut ropes, %d pieces in all"), Slabs.Num(), bSliced ? 1 : 0, OrganIndex,
 		Ropes, Made);
