@@ -1,0 +1,5 @@
+# Apparel_Crown (budget 9k tris, 2048 textures)
+Game use: **crown**, a high noble's crown (worn on top of the head over the hair, also a ground item). An original jungle-empire design: a gold band with repoussé leaf-and-vine work, eight rising points shaped like stylised palm fronds, set with cabochon emerald-green and deep-red stones in raised bezels, small pearls along the rim, a thin dark velvet cap inside. Real gold (high metallic, warm), slight wear on the high points, tiny dents.
+Fit: it sits on an adult human head (MakeHuman base head, circumference ~57 cm; eyes ~9 cm in front of the ear line, eye line ~12 cm above the chin). Inner circumference ~58 cm (sits just above the ears), height ~11 cm.
+Separate parts: `Crown`. No rig.
+Axis (head piece): origin at the centre of the head at ear height, +Z up, the face facing -Y in Blender. Previews: the scale picture shows it on a plain grey 1.8 m human silhouette's head instead of next to it, plus `preview_head.png`, a close side and front view on a plain grey head.

@@ -121,10 +121,21 @@
         { "thing": "Silver", "weight": 8 },
         { "thing": "Steel", "weight": 6 },
         { "thing": "Hyperweave", "weight": 3 },
-        { "thing": "Synthread", "weight": 3 }
+        { "thing": "Synthread", "weight": 3 },
+        { "thing": "Neurotrainer", "weight": 1, "count": [1, 1] },
+        { "thing": "TechprofSubpersonaCore", "weight": 1, "count": [1, 1] },
+        { "thing": "MechSerumHealer", "weight": 1, "count": [1, 1] },
+        { "thing": "MechSerumResurrector", "weight": 0.5, "count": [1, 1] },
+        { "thing": "AIPersonaCore", "weight": 0.3, "count": [1, 1] },
+        { "thing": "Apparel_Cyberscope", "weight": 0.5, "count": [1, 1] },
+        { "thing": "Apparel_Gunlink", "weight": 0.5, "count": [1, 1] },
+        { "thing": "Apparel_AirwireHeadset", "weight": 0.5, "count": [1, 1] },
+        { "thing": "Apparel_VisageMask", "weight": 0.5, "count": [1, 1] },
+        { "thing": "Apparel_Crown", "weight": 0.3, "count": [1, 1] }
       ]
     },
     "unverified": ["items", "stacks"],
+    "ours": ["the relics (2026-12-01): neurotrainers, subpersona cores, mech serums, the AI persona core and noble headgear, rare, as RimWorld's ancient dangers give them"],
     "note": "What lies behind the sealed doors of an ancient danger room. The map-gen task that builds the room rolls this when it fills the crates."
   }
 ]

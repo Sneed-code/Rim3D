@@ -48,7 +48,7 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | mechanoids, mechs | `Mechanoid` (faction) | the Remnant, remnants | `Remnant` |
 | Scyther | `Mech_Scyther` | remnant reaper | `Remnant_Reaper` |
 | Lancer | `Mech_Lancer` | remnant striker | `Remnant_Striker` |
-| Pikeman | `Mech_Pikeman` | remnant ranger | `Remnant_Ranger` |
+| Pikeman | `Mech_Pikeman` | remnant dragoon (sneed 2026-12-01) | `Remnant_Dragoon` |
 | Centipede | `Mech_Centipede` | centroid (sneed 2026-11-29; was remnant crawler) | `Remnant_Centroid` |
 | Militor | `Mech_Militor` | remnant trooper | `Remnant_Trooper` |
 | Termite | `Mech_Termite` | remnant borer | `Remnant_Borer` |

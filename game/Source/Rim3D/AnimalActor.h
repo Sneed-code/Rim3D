@@ -108,6 +108,10 @@ private:
 	/** Game time a one-shot fight clip (Attack, Shoot) began, and how long it lasts; -1 for none under way. */
 	float OneShotStart = -1.0f;
 	float OneShotLength = 0.0f;
+	/** The strike or leap clip SetPose plays for the Attack pose this time (one of several), and strikes so far. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> OneShotClip;
+	int32 StrikeCount = 0;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
 };
