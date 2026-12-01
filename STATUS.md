@@ -1,6 +1,17 @@
 # Status
 
-Updated 2026-11-30.
+Updated 2026-12-01.
+
+Reaper, dragoon and batch 15 (sneed, 2026-12-01; sim, data, Unreal, Codex and Neon models; `docs/design/codex-models.md`
+"Batch 15", `monsters.md` "Pounce"): **the remnant reaper (the scyther) pounces**: from 2.5 to 7 m off it springs at its
+prey at 12 m/s and strikes as it lands, at most every 6 s, and its strikes take turns (right slash, left slash, double
+stab). New Codex models: the **reaper** (blade arms, sprinting digitigrade legs) and the **remnant dragoon** (the pikeman,
+renamed: four legs, a needle rifle on a turret that turns all the way round). **20 new things**: cyberscope goggles,
+gunlink, visage mask, airwire headset, gas mask, war mask and blindfold (worn over the eyes, beside a hat or helmet, hair
+stays), crown, top hat, tribal headdress, AI persona core, techprof subpersona core, neurotrainer, two mech serums,
+wastepack, sarcophagus, gibbet cage, neural supercharger and **ship chunks** (two lie near the Crash Landed landing);
+Neon made the **biosculpter pod** (animated canopy and emitter arms). Relics turn up in ancient dangers; the hats, masks,
+gas mask and cyberscope can be made.
 
 Crouch, sprint stamina, innie, hair on jumpers (sneed, 2026-11-30; Unreal and the creator's Blender build; `gait.md`
 "Crouching (C)", `hair-physics.md`): **C now visibly crouches**: the crouched idle standing still, the sample's crouched

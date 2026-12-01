@@ -81,6 +81,17 @@ enum class TeamRole : uint8_t { None, Suppress, Flank, Push, FallBack };
 enum class Callout : uint8_t { None, Suppressing, Flanking, Pushing, FallingBack, ManDown, EnemyDown };
 COLONY_API const char* calloutWords(Callout c);
 
+// A pouncing machine (sneed 2026-12-01, the remnant reaper; def `pounce`, docs/design/monsters.md "Pounce"): from a few
+// metres off it springs at its melee target in a straight line, far faster than it runs, and strikes as it lands, then
+// waits `pounce.cooldown` seconds before the next. On the pawn from its first pounce on. Saved.
+struct Pounce {
+    int stepsLeft = 0;    // steps of the spring left; 0 between pounces
+    int64_t readyAt = 0;  // the step it may spring again
+    float dirX = 0.0f;    // the line it springs along (unit)
+    float dirY = 0.0f;
+    float perStep = 0.0f;  // metres a step
+};
+
 // On a pawn that fights instead of working: a drafted colonist, a colonist the colony alarm called
 // up, or every pawn of another faction. The job system leaves it alone. Every field is saved.
 struct Fighter {
@@ -334,6 +345,11 @@ public:
     // Runs after the job system and before movement.
     void step();
 
+    // The pounces under way (struct Pounce): each springer moves along its line. Runs after movement.
+    void pounceStep();
+    // True while the pawn is in the air of a pounce.
+    bool pouncing(Entity pawn) const;
+
     // Call before a thing is destroyed: drops its path request.
     void forget(Entity thing);
     // After loading a save: checks the fighters' path tickets.
@@ -411,6 +427,7 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    bool startPounce(Entity pawn, Fighter& f);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
     // Rescue mode (FighterRescue.cpp): lifts the patient once in reach, keeps it with the fighter, lays it down at

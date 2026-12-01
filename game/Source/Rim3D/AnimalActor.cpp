@@ -221,7 +221,7 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Gallop: Clip = Model.Gallop; break;
 			case ESimAnimalPose::Eat: Clip = Model.Eat; break;
 			case ESimAnimalPose::Dead: Clip = Model.Death; bLoop = false; break;
-			case ESimAnimalPose::Attack: Clip = Model.Attack ? Model.Attack.Get() : Model.Idle.Get(); bLoop = false; break;
+			case ESimAnimalPose::Attack: Clip = OneShotClip ? OneShotClip.Get() : (Model.Attack ? Model.Attack.Get() : Model.Idle.Get()); bLoop = false; break;
 			case ESimAnimalPose::Shoot: Clip = Model.Shoot ? Model.Shoot.Get() : Model.Idle.Get(); bLoop = false; break;
 			default: break;
 		}
@@ -329,17 +329,27 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
 		const bool bShot = Model.Shoot && Model.Rig.bShootClip && bFired;
-		if (bStrike || bShot)
+		// The reaper's pounce: its leap plays as it springs (the sim carries the body), and its strike as it lands.
+		const bool bPounce = Model.Charge && Now.pouncing && !Before->pouncing;
+		if (bStrike || bShot || bPounce)
 		{
-			UAnimSequence* Clip = bStrike ? Model.Attack.Get() : Model.Shoot.Get();
+			UAnimSequence* Clip = bPounce ? Model.Charge.Get() : (bStrike ? Model.Attack.Get() : Model.Shoot.Get());
+			if (bStrike && !bPounce && Model.AttackAlts.Num() > 0)
+			{
+				// Strikes in turn: right slash, left slash, the double stab (cosmetic; the sim's blow is the same).
+				const int32 Pick = StrikeCount++ % (Model.AttackAlts.Num() + 1);
+				Clip = Pick == 0 ? Model.Attack.Get() : Model.AttackAlts[Pick - 1].Get();
+			}
 			OneShotStart = GameTime;
 			OneShotLength = Clip->GetPlayLength() / FMath::Max(static_cast<float>(Speed), 1.0f);
-			const ESimAnimalPose Wanted = bStrike ? ESimAnimalPose::Attack : ESimAnimalPose::Shoot;
+			const ESimAnimalPose Wanted = bShot && !bStrike && !bPounce ? ESimAnimalPose::Shoot : ESimAnimalPose::Attack;
 			if (bPoseSet && Pose == Wanted)
 			{
 				Pose = ESimAnimalPose::Idle;  // so SetPose starts the clip again
 			}
+			OneShotClip = Clip;
 			SetPose(Wanted, 1.0f);
+			OneShotClip = nullptr;
 		}
 	}
 	if (OneShotStart >= 0.0f && !Now.dead && !Now.downed && GameTime - OneShotStart < OneShotLength)

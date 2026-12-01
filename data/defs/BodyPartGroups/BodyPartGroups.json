@@ -4,6 +4,7 @@
   { "defName": "Neck", "parent": "BodyPartGroupBase", "label": "neck" },
   { "defName": "UpperHead", "parent": "BodyPartGroupBase", "label": "upper head" },
   { "defName": "FullHead", "parent": "BodyPartGroupBase", "label": "full head" },
+  { "defName": "Eyes", "parent": "BodyPartGroupBase", "label": "eyes" },
   { "defName": "Shoulders", "parent": "BodyPartGroupBase", "label": "shoulders" },
   { "defName": "Arms", "parent": "BodyPartGroupBase", "label": "arms" },
   { "defName": "Hands", "parent": "BodyPartGroupBase", "label": "hands" },
