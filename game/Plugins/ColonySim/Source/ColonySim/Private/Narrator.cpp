@@ -399,7 +399,7 @@ void NarratorSystem::planCycle(int64_t start) {
     std::sort(state_.threats.begin(), state_.threats.end());
 }
 
-void NarratorSystem::check() {
+void NarratorSystem::checkIncidents() {
     const Narrator* n = narrator();
     if (n == nullptr) {
         return;
@@ -445,7 +445,7 @@ void NarratorSystem::check() {
 
 void NarratorSystem::step() {
     if (!state_.narrator.empty() && now() % rules_.checkSeconds == 0) {
-        check();
+        checkIncidents();
     }
 }
 

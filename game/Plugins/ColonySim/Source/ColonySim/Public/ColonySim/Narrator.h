@@ -116,7 +116,7 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Says whether a Factions defName is the colony's enemy by goodwill (C23), so a faction that is not a permanent enemy but has
     // fallen to -75 or less can raid too. Without it only permanent enemies raid.
-    void setHostileCheck(std::function<bool(const std::string&)> check) { hostile_ = std::move(check); }
+    void setHostileCheck(std::function<bool(const std::string&)> isHostile) { hostile_ = std::move(isHostile); }
     const NarratorRules& rules() const { return rules_; }
 
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
@@ -200,7 +200,7 @@ private:
     float pointsFor(const Incident& incident, float points, bool roll);
     void applyAdaptation();
     void planCycle(int64_t start);
-    void check();
+    void checkIncidents();
     bool raidWorker(IncidentFiring& firing);
     int64_t now() const;
     float day() const;
