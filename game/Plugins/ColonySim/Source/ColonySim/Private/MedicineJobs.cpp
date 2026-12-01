@@ -163,6 +163,9 @@ bool JobSystem::needsRescue(Entity pawn) const {
     if (reg.all_of<Kidnapped>(pawn)) {
         return false;  // a raider is carrying it off
     }
+    if (reg.all_of<HandCarried>(pawn)) {
+        return false;  // the player's colonist has it on its back (pawn-carry.md)
+    }
     return health.downed && !health.dead && (faction == nullptr || faction->id == kPlayerFaction || reg.all_of<Prisoner>(pawn)) &&
            bedUnder(pawn) == kNoEntity && rescuerOf(reg, pawn) == kNoEntity;  // a fighter fetching it to cover (F10)
 }
@@ -491,6 +494,17 @@ JobSystem::StepResult JobSystem::liftPawn(Entity pawn, Job& job, std::string&) {
         mover->vx = 0.0f;
         mover->vy = 0.0f;
     }
+    // A person is lifted onto the back over the carry's lift time, standing still (pawn-carry.md); a corpse goes up at once.
+    const bool timed = liftSteps_ > 0 && (job.type == JobType::Rescue || job.type == JobType::CapturePrisoner);
+    if (timed && job.progress < static_cast<float>(liftSteps_)) {
+        if (Mover* own = reg.try_get<Mover>(pawn)) {
+            own->vx = 0.0f;
+            own->vy = 0.0f;
+        }
+        job.progress += 1.0f;
+        return StepResult::Running;
+    }
+    job.progress = 0.0f;
     there.x = at.x;
     there.y = at.y;
     there.level = at.level;
@@ -515,6 +529,17 @@ JobSystem::StepResult JobSystem::carryPawn(Entity pawn, Job& job, std::string& w
 JobSystem::StepResult JobSystem::layPawn(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     Position& there = reg.get<Position>(job.thing);
+    // Set down over the carry's lay time, still on the back until then (pawn-carry.md).
+    if (laySteps_ > 0 && job.progress < static_cast<float>(laySteps_)) {
+        there = reg.get<Position>(pawn);
+        if (Mover* own = reg.try_get<Mover>(pawn)) {
+            own->vx = 0.0f;
+            own->vy = 0.0f;
+        }
+        job.progress += 1.0f;
+        return StepResult::Running;
+    }
+    job.progress = 0.0f;
     there.x = static_cast<float>(job.cell.x) + 0.5f;
     there.y = static_cast<float>(job.cell.y) + 0.5f;
     there.level = job.cell.level;

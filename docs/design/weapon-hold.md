@@ -99,13 +99,15 @@ across the view.
 
 ## Carrying a body
 
-sneed (2026-11-14): carrying a downed pawn is a backpack-style hunched carry with the ragdoll on the back. The sim says
-who carries whom (`ThingView::carryingPawn` / `carriedBy`, from the rescue, capture and corpse-haul jobs and a
-fighter's rescue). `UBodyCarrySubsystem` moves the carried ragdoll onto the carrier's back once and holds it there by
-the chest with a physics joint to a point behind the carrier's shoulders (a little sway allowed); the arms, head and
-legs hang loose. The carrier stoops (`SetSpineBend`, 26 degrees) and reaches back under the legs with both hands (arm
-IK). Laid down, the joint lets go and the body falls where it is, on a ragdoll floor made there. `Pawns.CarryOnBack 0`
-turns it off.
+sneed (2026-12-01, replaces the 2026-11-14 backpack carry): **back to back, one lugs the other**; full detail in
+[pawn-carry.md](pawn-carry.md). The sim says who carries whom (`ThingView::carryingPawn` / `carriedBy`) and how far
+through its lift or lay it is (`carryPhase`, `carryShare`, `carryToX/Y`, `carryToBed`). `UBodyCarrySubsystem` never
+moves the ragdoll at once: a point that follows the carrier holds its chest with a joint, and that point travels in a
+smooth arc from where the chest lay onto the carrier's back over the lift, and down to the ground or into the bed over
+the lay. On the back the body lies along the carrier's bent spine facing the other way, wrists hooked over the
+carrier's shoulders (soft joints to the carrier's hands, which hold them there by arm IK); the legs hang. The carrier
+bends deep over the lift and lay and leans 36 degrees between (`UBodyCarrySubsystem::CarrierBend`).
+`Pawns.CarryOnBack 0` turns it off.
 
 ## Not done
 

@@ -69,6 +69,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/TakeCover.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
@@ -488,6 +489,8 @@ struct SaveEntity {
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
     std::optional<InCover> inCover;         // section "cover"
+    std::optional<HandCarry> handCarry;     // section "pawnCarry" (pawn-carry.md)
+    std::optional<HandCarried> handCarried; // section "pawnCarry"
     std::optional<MedicalSettings> medical;  // section "medicine"
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
@@ -1359,6 +1362,10 @@ void saveCommandTail(Ar& ar, Type& c) {
         } else if constexpr (std::is_same_v<Type, CoverCommand>) {
             ar.value("pawn", c.pawn);
             ar.value("take", c.take);
+        } else if constexpr (std::is_same_v<Type, CarryPawnCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("target", c.target);
+            ar.value("putDown", c.putDown);
         } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
             ar.value("pawn", c.pawn);
             ar.value("aiming", c.aiming);
@@ -4394,6 +4401,19 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad cover");
         });
     });
+    ar.section("pawnCarry", 1, [&] {  // a downed pawn lugged by hand (docs/design/pawn-carry.md)
+        saveParts(ar, "handCarry", e, &SaveEntity::handCarry, [&](HandCarry& c) {
+            ar.value("carried", c.carried);
+            ar.value("phase", c.phase);
+            ar.value("left", c.left);
+            ar.value("bed", c.bed);
+            ar.value("x", c.cell.x);
+            ar.value("y", c.cell.y);
+            ar.value("level", c.cell.level);
+            ar.require(static_cast<int>(c.phase) >= 1 && static_cast<int>(c.phase) <= 3 && c.left >= 0, "the save file has a bad carry");
+        });
+        saveParts(ar, "handCarried", e, &SaveEntity::handCarried, [&](HandCarried& c) { ar.value("by", c.by); });
+    });
     ar.section("grime", 1, [&] {  // dirt and blood on bodies, clothes and weapons (docs/design/grime.md)
         ar.list("pawns", d.grime.pawns, [&](GrimeState::Entry& g) {
             ar.value("pawn", g.pawn);
@@ -4908,6 +4928,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const InCover* inCover = reg.try_get<InCover>(e)) {
         out.inCover = *inCover;
+    }
+    if (const HandCarry* handCarry = reg.try_get<HandCarry>(e)) {
+        out.handCarry = *handCarry;
+    }
+    if (const HandCarried* handCarried = reg.try_get<HandCarried>(e)) {
+        out.handCarried = *handCarried;
     }
     if (const PoiseMeter* meter = reg.try_get<PoiseMeter>(e)) {
         out.poiseMeter = *meter;
@@ -5546,6 +5572,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.inCover) {
         reg.emplace<InCover>(entity, *e.inCover);
+    }
+    if (e.handCarry) {
+        reg.emplace<HandCarry>(entity, *e.handCarry);
+    }
+    if (e.handCarried) {
+        reg.emplace<HandCarried>(entity, *e.handCarried);
     }
     if (e.poiseMeter) {
         reg.emplace<PoiseMeter>(entity, *e.poiseMeter);

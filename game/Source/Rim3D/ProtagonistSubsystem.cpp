@@ -1,5 +1,6 @@
 #include "ProtagonistSubsystem.h"
 #include "InventoryPanelSubsystem.h"
+#include "LettersSubsystem.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -863,7 +864,9 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			const UOrdersSubsystem* EscOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 			UColonyHudSubsystem* EscHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
-			if (EscHud && !EscHud->IsMainMenuOpen() && !(EscOrders && EscOrders->IsDirectBuilding()) && !(EscInventory && EscInventory->TakesEscape()))
+			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
+			if (EscHud && !EscHud->IsMainMenuOpen() && !(EscOrders && EscOrders->IsDirectBuilding()) && !(EscInventory && EscInventory->TakesEscape()) &&
+				!(EscLetters && EscLetters->TakesEscape()))
 			{
 				EscHud->SetMainMenuOpen(true);
 			}
@@ -1205,7 +1208,7 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 			const auto Line = [](const FString& Text) { ImGui::TextUnformatted(TCHAR_TO_UTF8(*Text)); };
 			Line(FString::Printf(TEXT("F1 hide   F3 speed   WASD move   %s walk/run   %s sprint on/off   mouse look"), *KeyOf(ERim3DAction::WalkSlow), *KeyOf(ERim3DAction::Sprint)));
 			Line(FString::Printf(TEXT("%s jump   %s dive   right mouse aim (a scoped rifle: its scope)   wheel zoom"), *KeyOf(ERim3DAction::Jump), *KeyOf(ERim3DAction::RollDash)));
-			Line(FString::Printf(TEXT("%s hold: work, and on to the next of its kind / pick up / take weapon   %s put down"), *KeyOf(ERim3DAction::Interact), *KeyOf(ERim3DAction::PutDown)));
+			Line(FString::Printf(TEXT("%s hold: work, and on to the next of its kind / pick up / take weapon   %s put down, or carry a downed person"), *KeyOf(ERim3DAction::Interact), *KeyOf(ERim3DAction::PutDown)));
 			Line(FString::Printf(TEXT("%s build screen (the bar over this view; %s or Esc back)   %s pick up a gun"), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::EquipWeapon)));
 			Line(FString::Printf(TEXT("%s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::SwitchMode)));
 			Line(FString::Printf(TEXT("%s sleep here (18:00 to 6:00)   %s on a bed: sleep   F5 quicksave"), *KeyOf(ERim3DAction::SleepHere), *KeyOf(ERim3DAction::Interact)));

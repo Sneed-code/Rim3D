@@ -99,6 +99,35 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 		}
 		Shed.Sort([](const FShed& A, const FShed& B) { return A.Below > B.Below; });
 	}
+	const TSharedPtr<FJsonObject>* SeverJson = nullptr;
+	if (Json.TryGetObjectField(TEXT("sever"), SeverJson) && SeverJson && SeverJson->IsValid())
+	{
+		// Health.h's SeveredBits by name.
+		struct FSeverName
+		{
+			const TCHAR* Key;
+			uint16 Value;
+		};
+		static const FSeverName Names[] = {
+			{TEXT("leftForearm"), 1u << 0}, {TEXT("leftArm"), 1u << 1}, {TEXT("rightForearm"), 1u << 2}, {TEXT("rightArm"), 1u << 3},
+			{TEXT("leftLowerLeg"), 1u << 4}, {TEXT("leftLeg"), 1u << 5}, {TEXT("rightLowerLeg"), 1u << 6}, {TEXT("rightLeg"), 1u << 7},
+			{TEXT("head"), 1u << 8}};
+		for (const FSeverName& Name : Names)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Bones = nullptr;
+			if (!(*SeverJson)->TryGetArrayField(Name.Key, Bones))
+			{
+				continue;
+			}
+			FSever One;
+			One.Bit = Name.Value;
+			for (const TSharedPtr<FJsonValue>& Bone : *Bones)
+			{
+				One.Bones.Add(FName(*Bone->AsString()));
+			}
+			Sever.Add(One);
+		}
+	}
 	return IsSet();
 }
 
@@ -405,6 +434,36 @@ void FSimMachineRigState::ApplyShed(UPoseableMeshComponent& Posed, float WholeHe
 			Posed.SetBoneScaleByName(Bone, FVector(0.001), EBoneSpaces::ComponentSpace);
 		}
 		ShedStages = FMath::Max(ShedStages, Stage + 1);
+	}
+}
+
+void FSimMachineRigState::ApplySever(UPoseableMeshComponent& Posed, uint16 Severed, TArray<FVector>& OutNewlyLost)
+{
+	if (!bReady || Posed.GetNumBones() != RestCS.Num())
+	{
+		return;
+	}
+	for (const FSimMachineRig::FSever& One : Rig.Sever)
+	{
+		if ((Severed & One.Bit) == 0)
+		{
+			continue;
+		}
+		const bool bNew = (SeveredShown & One.Bit) == 0;
+		for (const FName& Bone : One.Bones)
+		{
+			if (Posed.GetBoneIndex(Bone) == INDEX_NONE)
+			{
+				continue;
+			}
+			if (bNew)
+			{
+				OutNewlyLost.Add(Posed.GetBoneLocationByName(Bone, EBoneSpaces::WorldSpace));
+				++PartsLost;
+			}
+			Posed.SetBoneScaleByName(Bone, FVector(0.001), EBoneSpaces::ComponentSpace);
+		}
+		SeveredShown |= One.Bit;
 	}
 }
 

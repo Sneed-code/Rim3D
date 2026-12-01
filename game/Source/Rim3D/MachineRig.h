@@ -41,8 +41,16 @@ struct FSimMachineRig
 		TArray<FName> Bones;
 	};
 	TArray<FShed> Shed;
+	/** `sever`: limbs the sim says are gone (ThingView::severed, Health.h SeveredBits: a blade arm shot off, a leg),
+	 *  by name ("leftArm", "rightForearm", "leftLeg"...), each hiding these bones (sneed 2026-12-01). */
+	struct FSever
+	{
+		uint16 Bit = 0;
+		TArray<FName> Bones;
+	};
+	TArray<FSever> Sever;
 
-	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone(); }
+	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone() || Shed.Num() > 0 || Sever.Num() > 0; }
 	/** Reads a `rig` object; false (and an empty rig) when there is none. */
 	bool Read(const FJsonObject& Rig);
 };
@@ -64,6 +72,8 @@ public:
 	/** Hides the parts its whole health (0 to 1) has cost it; returns in OutNewlyLost where each part just lost was
 	 *  (world), for the sparks. Call after Apply. */
 	void ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost);
+	/** Hides the limbs the sim says are gone (`Severed`, SeveredBits); the newly lost ones' places go to OutNewlyLost. */
+	void ApplySever(UPoseableMeshComponent& Posed, uint16 Severed, TArray<FVector>& OutNewlyLost);
 	int32 GetPartsLost() const { return PartsLost; }
 	/** Where the muzzle is now (world); false without a muzzle bone. */
 	bool GetMuzzle(UPoseableMeshComponent& Posed, FVector& Out) const;
@@ -103,4 +113,6 @@ private:
 	/** Shed stages already gone, and parts (bones) lost. */
 	int32 ShedStages = 0;
 	int32 PartsLost = 0;
+	/** The SeveredBits already hidden. */
+	uint16 SeveredShown = 0;
 };

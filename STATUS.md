@@ -2,6 +2,20 @@
 
 Updated 2026-12-01.
 
+Lugging downed people, events on screen, 500 m maps, reaper and dragoon in the gun range (sneed, 2026-12-01; sim,
+data, Unreal; `pawn-carry.md`, `narrator.md` "On screen", `codex-models.md` "Machines in a fight"): **X next to a downed
+person lifts them onto your back, back to back**, over 1.4 s (you stand still and bend down, the body rises in a smooth
+arc, its wrists hook over your shoulders), then you walk at 60% with them; **X again sets them down** over 1.1 s, into the
+bed beside you if there is one (a medical bed for your people, a prison bed for anyone else, who becomes a prisoner),
+else on the ground. Only downed people can be lifted; with someone on your back you can't shoot, swing, roll or climb.
+**AI rescues and captures** use the same lift and lay times and the same drawing, so a doctor visibly lifts a patient,
+carries them and lays them in bed. **Events now show on screen**: a coloured banner across the top, then a tab at the
+right edge (hover to read, right-click to dismiss); **L opens the Events window** with the narrator, the colony's wealth
+and threat points (what raids are scaled to), adaptation, when the next big threat is due, recent events and a button to
+fire any event. **New colonies default to 500 m by 500 m** (choices 256, 500, 1024; it was 512). **The gun range's M**
+also puts a **reaper** and a **dragoon** down range; both are armed, shot they turn hostile, and they lose the parts the
+sim destroys (blade arms, legs, head) as well as pieces by overall damage.
+
 MetaHuman-level faces (sneed, 2026-12-01; Unreal, the creator's Blender build; `faces-mocap.md` "The face shapes",
 `makehuman.md` "Facial expressions"): **every face now has Apple ARKit's 52 face shapes** (`Face_AK_<curve>`, built on
 both creator bases from MakeHuman's free faceunits01 pack, fetched by the `creator-bodies` art step), the standard

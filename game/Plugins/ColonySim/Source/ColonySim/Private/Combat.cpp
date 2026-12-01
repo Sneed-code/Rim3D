@@ -2413,6 +2413,11 @@ bool CombatSystem::needsBothHands(DefId def) const {
 
 bool CombatSystem::oneArmed(Entity pawn) const {
     constexpr uint16_t arms = kSeveredLeftArm | kSeveredLeftForearm | kSeveredRightArm | kSeveredRightForearm;
+    // A machine's gun is mounted: losing a blade arm doesn't make it drop it.
+    const Thing* thing = things_.registry().try_get<Thing>(pawn);
+    if (thing != nullptr && thing->def.valid() && things_.defs().get(thing->def).flag("race.mechanical")) {
+        return false;
+    }
     return (health_.severed(pawn) & arms) != 0;
 }
 

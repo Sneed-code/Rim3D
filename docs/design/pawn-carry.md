@@ -1,0 +1,37 @@
+# Lugging a downed pawn (X)
+
+sneed (2026-12-01): "add an animation where you haul a downed or captured pawn where they are back to back and one lugs
+them. command for that is X for now. only works if they are downed. must be a smooth fluid animation. also set up ai
+animations for taking them to a bed (prisoner or medical, the same thing)."
+
+## The sim (`PawnCarrier`, `PawnCarry.h`)
+
+- **X with nothing in hand** next to a downed person (`CarryPawnCommand{pawn, target, false}`; target `kNoEntity` = the
+  nearest within `reachM`): only a downed, living person who is not in a bed, not held by anyone else (a job's carrier,
+  a fighter's rescue, a kidnapper) and on the same level. Animals, machines and standing people can't be lifted.
+- **Lift**: `liftSeconds` (1.4 real s) standing still, then **carry**: the body follows the carrier, who walks at
+  `moveFactor` (0.6). With a body on the back the carrier can't shoot, swing, roll, jump, slide, climb or take cover.
+- **X again** (`putDown`): **lay** for `laySeconds` (1.1 s). If a bed's slot is within `bedReachM` (2.6 m) it goes into
+  it: a medical or free bed for its own people (`JobSystem::findPatientBed`), a prison bed for anyone else, who becomes
+  a prisoner. Otherwise it lies on the ground where the carrier stands.
+- It lets go at once if the carrier is downed or loses control, or the body gets up or is gone.
+- The numbers are ours (RimWorld lifts a downed pawn instantly and carries it at full speed): `Rules/PawnCarryRules`.
+- Saved in section `pawnCarry` (v1): `HandCarry` on the carrier, `HandCarried` on the body; in `Sim::stateHash`.
+
+## The AI
+
+Rescue and CapturePrisoner jobs take the same times: `LiftPawn` waits `liftSteps()` and `LayPawn` waits `laySteps()`
+(`JobSystem::setLiftTimes`). Corpse hauling still lifts at once. `JobSystem::carryView` gives the same phase and share
+as a hand carry, so every carry looks the same.
+
+## Unreal
+
+`ThingView` has `carryPhase`, `carryShare`, `carryToX/Y`, `carryToBed`, `carryPickable` and `carryBedNear`.
+`UBodyCarrySubsystem` draws it (see [weapon-hold.md](weapon-hold.md) "Carrying a body"); the carrier stands still over
+a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
+"Carrying Name  X: put in the bed / set down".
+
+## Not yet
+
+No proper back-carry mocap clip; the bend, the arm reach and the joints stand in. Carrying up stairs or ladders works as
+walking does (the body follows); climbing is refused while carrying.
