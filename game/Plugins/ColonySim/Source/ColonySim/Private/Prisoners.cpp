@@ -1,6 +1,7 @@
 // Prisoners (task C22, docs/design/prisoners.md): the component, the numbers, capture and what a warden's talk does.
 // The jobs that carry, feed and talk are in PrisonerJobs.cpp.
 #include "ColonySim/Prisoners.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Trade.h"
 
 #include "ColonySim/Animals.h"
@@ -218,7 +219,7 @@ int PrisonerSystem::count() const {
 bool PrisonerSystem::capturable(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     if (!things_.spawned(pawn) || !reg.all_of<Health, Mover>(pawn) || reg.all_of<Prisoner>(pawn) ||
-        reg.all_of<Animal>(pawn)) {
+        reg.all_of<Animal>(pawn) || reg.all_of<HandCarried>(pawn)) {
         return false;
     }
     const Health& health = reg.get<Health>(pawn);

@@ -35,7 +35,7 @@ namespace
 			{ERim3DAction::Jump, TEXT("Jump"), TEXT("Jump"), TEXT("Moving"), EKeys::T},
 			{ERim3DAction::RollDash, TEXT("RollDash"), TEXT("Dive (roll)"), TEXT("Moving"), EKeys::SpaceBar},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
-			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold"), TEXT("Hands"), EKeys::X},
+			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
 			{ERim3DAction::SwitchWeapon, TEXT("SwitchWeapon"), TEXT("Switch weapon"), TEXT("Fighting"), EKeys::Q},
 			{ERim3DAction::Reload, TEXT("Reload"), TEXT("Reload"), TEXT("Fighting"), EKeys::R},
@@ -54,6 +54,7 @@ namespace
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},
 			{ERim3DAction::BuildMode, TEXT("BuildMode"), TEXT("Build"), TEXT("Other"), EKeys::B},
+			{ERim3DAction::EventsWindow, TEXT("EventsWindow"), TEXT("Events: the narrator, what raids scale to, recent events"), TEXT("Other"), EKeys::L},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
 			{ERim3DAction::FreeHandGrip, TEXT("FreeHandGrip"), TEXT("Grip (hold)"), TEXT("Free hand"), EKeys::LeftMouseButton},
@@ -228,7 +229,8 @@ namespace
 
 	bool KeyBindIsBlocked(ERim3DAction Action)
 	{
-		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode && Action != ERim3DAction::Inventory;  // (I closes the inventory window that blocked them)
+		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode && Action != ERim3DAction::Inventory &&
+			Action != ERim3DAction::EventsWindow;  // (I closes the inventory window that blocked them)
 	}
 }
 

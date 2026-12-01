@@ -57,6 +57,7 @@ class Windows;
 class MeleeSystem;
 class ParkourSystem;
 class CoverTaker;
+class PawnCarrier;
 class DeepResources;
 class Mineables;
 class MovementSystem;
@@ -440,6 +441,8 @@ public:
     const ParkourSystem& parkour() const { return *parkour_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
     const CoverTaker& coverTaker() const { return *coverTaker_; }
+    PawnCarrier& pawnCarrier() { return *pawnCarrier_; }
+    const PawnCarrier& pawnCarrier() const { return *pawnCarrier_; }
 
     // Opinions, interactions, bonds and social fights (docs/design/social.md).
     SocialSystem& social() { return *social_; }
@@ -742,6 +745,7 @@ private:
     std::unique_ptr<MeleeSystem> melee_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ParkourSystem> parkour_;  // after melee_ (stamina)
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
+    std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ArtillerySystem> artillery_;
     std::unique_ptr<FieldCare> fieldCare_;    // after the raids, the fighters and the jobs, which hold a pointer to it

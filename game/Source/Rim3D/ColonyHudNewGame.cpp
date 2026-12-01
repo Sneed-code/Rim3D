@@ -1393,7 +1393,7 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			{
 				NewSeed = FMath::RandRange(1, 999999);
 			}
-			const int32 Sizes[] = {256, 512, 1024};
+			const int32 Sizes[] = {256, 500, 1024};
 			for (const int32 MapSize : Sizes)
 			{
 				if (NgButton(FString::Printf(TEXT("%d m"), MapSize), NewMapSize == MapSize))

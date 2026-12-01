@@ -306,3 +306,61 @@ TEST_CASE("Monsters: a machine is never downed; it fights on until destroyed, an
     CHECK(reg.get<Health>(trooper).dead);
     CHECK(sim->wholeHealth(trooper) == doctest::Approx(0.0f));
 }
+
+TEST_CASE("Monsters: the gun range's reaper and dragoon: armed, hull armour, a blade arm shot off, never downed, destroyed") {
+    // sneed 2026-12-01: the slasher (reaper) and dragoon in the gun range, with destructible parts and working hit points.
+    auto sim = monsterSim(11, 128, false);
+    sim->submit(SpawnThingCommand{"Mech_Scyther", CellPos{30, 30, 0}});
+    sim->submit(SpawnThingCommand{"Mech_Pikeman", CellPos{40, 30, 0}});
+    sim->step();
+    const entt::registry& reg = sim->things().registry();
+    Entity reaper = kNoEntity;
+    Entity dragoon = kNoEntity;
+    for (const auto [e, thing] : reg.view<const Thing>().each()) {
+        const std::string& name = sim->defs().get(thing.def).defName();
+        reaper = name == "Mech_Scyther" ? e : reaper;
+        dragoon = name == "Mech_Pikeman" ? e : dragoon;
+    }
+    MONSTER_REQUIRE(reaper != kNoEntity);
+    MONSTER_REQUIRE(dragoon != kNoEntity);
+    const Gear* gear = reg.try_get<Gear>(dragoon);
+    MONSTER_REQUIRE(gear != nullptr);
+    MONSTER_REQUIRE(gear->weapon != kNoEntity);
+    CHECK(sim->defs().get(reg.get<Thing>(gear->weapon).def).defName() == "Gun_NeedleGun");
+
+    // The hull takes every bullet down (10% blunt, 20% sharp), on both.
+    const DefId bullet = sim->health().damageTypeId("Bullet");
+    for (const Entity mech : {reaper, dragoon}) {
+        const PawnHitResult r = sim->combat().hitPawn(mech, 0, bullet, 10.0f, 0.0f, 3);
+        CHECK(r.amount == doctest::Approx(7.5f / 1.1f + 2.5f / 1.2f));
+    }
+
+    // A blade arm shot through comes off (Unreal hides it by `severed`), and the reaper fights on.
+    const std::vector<std::string> labels = sim->health().partLabels(reg.get<Thing>(reaper).def);
+    const auto arm = std::find(labels.begin(), labels.end(), "left arm");
+    MONSTER_REQUIRE(arm != labels.end());
+    for (int i = 0; i < 12 && sim->health().severed(reaper) == 0; ++i) {
+        sim->submit(DamagePawnCommand{reaper, "Cut", 15.0f, static_cast<int>(arm - labels.begin())});
+        sim->step();
+    }
+    CHECK((sim->health().severed(reaper) & (kSeveredLeftArm | kSeveredLeftForearm)) != 0);
+    CHECK_FALSE(reg.get<Health>(reaper).downed);
+    CHECK_FALSE(reg.get<Health>(reaper).dead);
+
+    // Shot to pieces: never downed on the way, destroyed in the end, its whole health falling.
+    for (const Entity mech : {reaper, dragoon}) {
+        bool everDowned = false;
+        float last = sim->wholeHealth(mech);
+        bool fell = false;
+        for (int i = 0; i < 600 && !reg.get<Health>(mech).dead; ++i) {
+            sim->submit(DamagePawnCommand{mech, "Bullet", 5.0f, -1});
+            sim->step();
+            everDowned = everDowned || (reg.get<Health>(mech).downed && !reg.get<Health>(mech).dead);
+            fell = fell || sim->wholeHealth(mech) < last;
+            last = sim->wholeHealth(mech);
+        }
+        CHECK_FALSE(everDowned);
+        CHECK(fell);
+        CHECK(reg.get<Health>(mech).dead);
+    }
+}

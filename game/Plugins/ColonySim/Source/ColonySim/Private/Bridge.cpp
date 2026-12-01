@@ -47,6 +47,8 @@ const char* bridgeLateCommandName() {
         return "Slide";
     } else if constexpr (std::is_same_v<Type, CoverCommand>) {
         return "Cover";
+    } else if constexpr (std::is_same_v<Type, CarryPawnCommand>) {
+        return "CarryPawn";
     } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
         return "CoverAim";
     } else if constexpr (std::is_same_v<Type, SetGaitCommand>) {

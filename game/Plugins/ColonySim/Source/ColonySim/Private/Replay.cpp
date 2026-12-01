@@ -113,6 +113,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["take"] = cover->take;
         return j;
     }
+    if (const auto* carryPawn = std::get_if<CarryPawnCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(carryPawn->pawn);
+        j["target"] = entt::to_integral(carryPawn->target);
+        j["putDown"] = carryPawn->putDown;
+        return j;
+    }
     if (const auto* gait = std::get_if<SetGaitCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(gait->pawn);
         j["gait"] = static_cast<int>(gait->gait);
@@ -681,6 +687,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, CoverCommand> ||
+                                          std::is_same_v<Type, CarryPawnCommand> ||
                                           std::is_same_v<Type, CoverAimCommand> ||
                                           std::is_same_v<Type, SetGaitCommand> ||
                                           std::is_same_v<Type, SetWorkGroupCommand> ||
@@ -2013,6 +2020,18 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "CarryPawn") {
+            CarryPawnCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "target", target, where) || !r.flag(j, "putDown", c.putDown, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.target = static_cast<Entity>(target);
             out.command = c;
             return true;
         }

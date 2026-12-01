@@ -1,0 +1,11 @@
+[
+  {
+    "defName": "PawnCarryRules",
+    "source": "sneed 2026-12-01 (X lugs a downed or captured pawn, back to back, smooth; the AI's carry to a bed, as prisoner or patient, looks the same); every number ours (RimWorld lifts a downed pawn at once and carries it at full pace), docs/design/pawn-carry.md.",
+    "liftSeconds": 1.4,
+    "laySeconds": 1.1,
+    "reachM": 1.8,
+    "bedReachM": 2.6,
+    "moveFactor": 0.6
+  }
+]

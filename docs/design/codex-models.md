@@ -212,7 +212,12 @@ the picture only sets the look (a picture can't give sizes, pivots or what moves
 - **Sheds parts.** The snapshot carries `wholeHealth` (mean of zones, else part HP over max HP). A rig's `shed` list in
   `assets/animal_art.json` names bones that drop off below each fraction; the Centroid loses legs at 85/72/60/45/15% and its
   tail segment at 30%, each with sparks, chips, arcs and smoke where it came off (`MachineRig::ApplyShed`).
+- **Loses the parts the sim cuts off.** A rig's `sever` list maps the sim's severed bits (`leftArm`, `leftForearm`,
+  `rightLeg`, `head`...) to bones that come off when that part is destroyed (`MachineRig::ApplySever`, same sparks). The
+  reaper loses blade arms, shins and head that way and its claws by health; the dragoon its front legs by part and its
+  magazine and other feet by health. Their hull (10% off blunt, 20% off sharp), guns, part loss and death are checked in
+  `MonsterTests`.
 - **Shots leave the turret.** Machine muzzle flashes and bullets start at the rig's muzzle bone, not the body centre.
-- **Gun range.** M (or Debug > "Gun range, machines", `-GunRangeMachines`) puts two troopers and a centroid down range,
-  neutral. Shoot one and it turns hostile and fights with its own gun using the normal raid AI (cover, range keeping).
+- **Gun range.** M (or Debug > "Gun range, machines", `-GunRangeMachines`) puts two troopers, a centroid, a **reaper**
+  (Mech_Scyther) and a **dragoon** (Mech_Pikeman) down range (sneed 2026-12-01), neutral. Shoot one and it turns hostile and fights with its own gun using the normal raid AI (cover, range keeping).
   The scripted run reports `machines_turned` and fails if a machine is ever downed.

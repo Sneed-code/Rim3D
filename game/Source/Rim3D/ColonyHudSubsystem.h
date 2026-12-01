@@ -387,7 +387,7 @@ private:
 	FVector2D PeopleLastCursor = FVector2D::ZeroVector;
 	float PickPeopleView(colony::Entity Pawn) const;
 	int32 NewSeed = 42;
-	int32 NewMapSize = 512;
+	int32 NewMapSize = 500;  // 500 m by 500 m (sneed 2026-12-01; was 512)
 	bool bNarratorPending = false;
 	int32 NarratorGeneration = -1;
 	TArray<FString> SaveSlots;
