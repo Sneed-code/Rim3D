@@ -55,6 +55,7 @@ void holdPlacesFrom(const Def& def, const std::string& prefix, WeaponHold& out) 
     out.fpBlock = holdPlaceAt(def, prefix + "fpBlock", out.fpBlock);
     out.shieldReady = holdPlaceAt(def, prefix + "shieldReady", out.shieldReady);
     out.shieldBlock = holdPlaceAt(def, prefix + "shieldBlock", out.shieldBlock);
+    out.rest = holdPlaceAt(def, prefix + "rest", out.rest);
 }
 
 void holdOffTurnFrom(const Def& def, const std::string& path, WeaponHold& out) {

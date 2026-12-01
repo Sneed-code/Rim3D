@@ -174,7 +174,7 @@ TEST_CASE("Lunge: each weapon kind lunges with its own clip (one hand, two hand,
         const char* clip;
     } expected[] = {{"Melee_Club", "Motion_SS_Attack3"},
                     {"Melee_Gladius", "Motion_SS_Attack3"},
-                    {"Melee_Longsword", "Motion_TwoHand_Slash2"},
+                    {"Melee_Longsword", "Motion_TwoHand_ComboA1"},
                     {"Melee_Spear", "Motion_SS_Riposte"},
                     {nullptr, "Motion_Unarmed_Jab"}};
     float x = 10.5f;

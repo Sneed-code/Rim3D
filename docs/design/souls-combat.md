@@ -408,6 +408,28 @@ fast and brutal" (the old one held it like a plunger: it was on the club's one-h
 - **Sounds.** Zeus_Hum (held), Zeus_Swing, Zeus_Charge (the heavy's wind-up, slot `swingHeavy`), Zeus_Hit, Zeus_Execute:
   made with Stable Audio 3 Medium on sneed's PC, in game/Content/Rim3D/Sounds/cues/.
 
+## Two-handed light strings (sneed 2026-12-01)
+
+Two-handed swords, axes and the zeushammer (moveset `TwoHand`, and `TwoHandHammer`) swing light attacks the way the Witcher 3
+fast attack does: quick, each blow a big lunge forward (`lightAdvance` 2 steps, 1.2 m, all of it in by the hit like the
+thrust, so the next blow reaches a body the last one drove back; `lightSpeed` 1.15). Lights come in **strings of
+three** (`stringLength`); after the third blow there is a pause (`stringPauseSteps` 14) before the next press is taken. The
+next string uses different blows: string 1 is the Mixamo great sword Slash2 cut into three clips (overhead, backhand,
+forehand, `Motion_TwoHand_ComboA1..3`, each starting in the pose the last ended in); string 2 is sweep, overhead, low cut;
+string 3 is low sweep, heavy diagonal, spin. Strings rotate 1, 2, 3, 1 while the fighter keeps pressing within
+`stringResetSteps` (120) of the last light blow; after a longer rest they start again at string 1. `Melee.lightCombo` and
+`lightAt` remember where the string is (saved, melee section 13).
+
+## Hit reactions by swing (sneed 2026-12-01)
+
+Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing
+in `clipSwings` (forehand, backhand, overhead, rising, thrust, low); attacks without a clip fall back on their kind
+(`kindSwing`). A blow from in front (`flinchFrontCos`) that does not break poise plays a short upper-body flinch for that
+swing (`flinchClip`: struck from the left, from the right, crushed down, knocked up, doubled over the gut, folding over the
+legs) and stuns for `flinchStunSteps` (12, 0.4 s) as a guard stun, so it never opens a riposte; the push-back still moves the feet. A blow that breaks poise plays the
+whole-body stagger for its swing (`staggerClip`: forehand staggers right, backhand left, the rest back). Blows from the side
+or behind, hyper-armour wind-ups, rolls and finishers keep the older directional reactions.
+
 ## Still to do
 
 - The spear's flicking and jarring (the old swing path; it gets a moveset next).

@@ -294,3 +294,11 @@ their own `hold.places.ready`, the old one (`Chest`, grip at [6, 14, -22], turne
 up on the shoulder), and the low-ready slide (`WeaponReady*`) only moves a ready place anchored at the `Shoulder`. Their aim
 place (sight beside the head) and the arm solver's clearance are unchanged. The grenade and smoke launchers stay held like
 rifles.
+
+## One hand at rest (sneed, 2026-12-01)
+
+Two-handed melee weapons are carried in the dominant hand alone when nothing is happening. After 0.6 s with the weapon out
+and no attack, block, finisher, clip or switch, the weapon eases (rate 2 a second) from `places.ready` to the style's
+`places.rest` (low at the right side, blade down and forward), the off hand lets go and the body plays `restStance`. Any
+attack or block brings the off hand back to the grip at once (rate 12 a second). Guns keep both hands, since a held gun is
+always half aimed. Code: `WeaponDrawSubsystem` (`RestBlend`, `RestSeconds`), data: `Hold_TwoHandBlade`.

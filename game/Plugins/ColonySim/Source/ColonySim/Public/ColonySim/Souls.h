@@ -73,6 +73,24 @@ inline bool soulsCriticalKind(SoulsAttack kind) {
            kind == SoulsAttack::Execution;
 }
 
+// The way a blow's blade travels, seen from the attacker (sneed 2026-12-01: "pawns struck move back and have animations
+// being hit, depending on the type of attack as it staggers, sweep up vs sweep down"): a forehand sweep from the
+// attacker's right, a backhand from its left, an overhead coming down, a rising cut, a thrust, a cut at the legs. The
+// body it meets reacts to it (SoulsRules flinchClip / staggerClip per swing).
+enum class SoulsSwing : uint8_t {
+    Forehand,
+    Backhand,
+    Overhead,
+    Rising,
+    Thrust,
+    Low,
+    Count,
+    None = 255,
+};
+constexpr size_t kSoulsSwings = static_cast<size_t>(SoulsSwing::Count);
+COLONY_API const char* soulsSwingName(SoulsSwing swing);
+COLONY_API bool soulsSwingFromName(const std::string& name, SoulsSwing& out);
+
 // One kind's numbers. Stamina is a share of a 100 point bar (sneed: light 10, heavy 20).
 struct SoulsKind {
     float stamina = 10.0f;      // points it costs
@@ -111,6 +129,19 @@ struct SoulsMoveset {
     // sneed 2026-12-01 ("fix the zeushammer's strong attack, it holds it mid air"): a held heavy never stops at its charge
     // point; it plays straight through (no charged heavy for this moveset).
     bool noCharge = false;
+    // Light strings (sneed 2026-12-01, the Witcher's fast attacks: "combos work in 3s with delays but attacks vary for
+    // subsequent combos"): the light clips are strings of stringLength blows. A press during a blow chains the next of
+    // its string; after a string's last blow the chain stops, the recovery plays out and the attacker waits
+    // stringPauseSteps (the delay) before the next press, which starts the next string; stringResetSteps after the last
+    // light blow ended with no press, the strings start over from the first. 0: the old way (the list goes round).
+    int stringLength = 0;
+    int stringPauseSteps = 0;
+    int stringResetSteps = 90;
+    // Its light blows' own footwork and pace (sneed: "note how it thrusts forward and the speed, this is key"): each
+    // light blow carries the body lightAdvance steps (SoulsRules advanceStep; below 0 the kind's own), and plays
+    // lightSpeed times faster on top of the moveset's speed.
+    float lightAdvance = -1.0f;
+    float lightSpeed = 1.0f;
 };
 
 // The numbers (Rules/SoulsRules). Elden Ring's where it has them (as players measured them), sneed's where he set
@@ -280,6 +311,19 @@ struct SoulsRules {
     int executeHoldSteps = 20;
     std::string executeVictimClip = "Motion_Executed";
     bool executeSevers = true;
+    // Hit reactions by swing (sneed 2026-12-01). A blow that lands on a standing body that keeps its poise plays the
+    // swing's flinch (whole reaction, over legs that walk the push-back) and stuns it flinchStunSteps (its attack under
+    // way is cut, unless it is in a hyper-armoured wind-up: then only the push); a poise break plays the swing's stagger.
+    // Only for a blow from in front (the way to the attacker at a cosine of at least flinchFrontCos with the victim's
+    // facing); from the side or behind, or an untagged swing, the reactions by the way the body is thrown, as before. A
+    // clip's swing is its `clipSwings` entry, else its attack kind's `kindSwings`.
+    bool swingReactions = true;
+    int flinchStunSteps = 12;
+    float flinchFrontCos = 0.3f;
+    std::array<std::string, kSoulsSwings> flinchClip{};
+    std::array<std::string, kSoulsSwings> staggerClip{};
+    std::vector<std::pair<std::string, SoulsSwing>> clipSwings;
+    std::array<SoulsSwing, kSoulsAttackKinds> kindSwing{};
     std::array<SoulsKind, kSoulsAttackKinds> kinds{};
     std::vector<SoulsMoveset> movesets;
 };

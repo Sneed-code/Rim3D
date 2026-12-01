@@ -145,6 +145,10 @@ struct Melee {
     float shoveY = 0.0f;
     float shoveLeft = 0.0f;
     int shoveSteps = 0;
+    // Light strings (melee section 13, sneed 2026-12-01): the place of the last light blow in its moveset's light list
+    // (string * stringLength + blow) and the step it ended (or began, while under way); -1: none yet.
+    int lightCombo = -1;
+    int64_t lightAt = 0;
 };
 
 // A press of the attack buttons (MeleeCommand), Elden Ring style.
@@ -567,6 +571,8 @@ public:
     // Thrusts started, and bodies driven back by a blow (sneed 2026-11-29).
     uint64_t thrusts() const { return thrusts_; }
     uint64_t pushes() const { return pushes_; }
+    uint64_t flinches() const { return flinches_; }
+    uint64_t strings() const { return strings_; }
     uint64_t lungeChases() const { return lungeChases_; }
     uint64_t rolls() const { return rolls_; }
     uint64_t footworks() const { return footworks_; }
@@ -615,6 +621,9 @@ private:
     SoulsAttack soulsKindFor(Entity pawn, const Melee* m, const SoulsPress& press) const;
     bool soulsGuard(Entity attacker, const Melee& m, Entity victim, float power, DefId damageType, Event& e);
     void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from);
+    SoulsSwing soulsSwingOf(Entity attacker, const Melee& m, Entity victim) const;
+    bool soulsReact(Entity attacker, const Melee& m, Entity victim, bool stagger);
+    bool soulsStringEnds(Entity pawn, const Melee& m) const;
     void soulsInterrupt(Entity pawn, int steps, bool dropGuard);
     void soulsEnd(Entity pawn, Melee& m);
     float soulsCost(Entity attacker, const Melee& m) const;
@@ -678,6 +687,8 @@ private:
     uint64_t lunges_ = 0;
     uint64_t thrusts_ = 0;
     uint64_t pushes_ = 0;
+    uint64_t flinches_ = 0;
+    uint64_t strings_ = 0;
     uint64_t lungeChases_ = 0;
     uint64_t rolls_ = 0;
     uint64_t footworks_ = 0;

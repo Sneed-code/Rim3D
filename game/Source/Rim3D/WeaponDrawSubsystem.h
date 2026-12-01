@@ -233,6 +233,9 @@ private:
 		 *  the hands have goals from this drawing (so it lets them go once). */
 		float AimBlend = 0.0f;
 		float BlockBlend = 0.0f;
+		/** A two-handed melee weapon at rest in the main hand only (sneed 2026-12-01), 0 to 1, and how long it has been at rest. */
+		float RestBlend = 0.0f;
+		float RestSeconds = 0.0f;
 		float HandFree = 0.0f;
 		float SwingBlend = 0.0f;  // a swing with no clip: the weapon itself follows the procedural swing
 		/** Through a full-body clip that is not a swing (a roll, a stagger), the weapon rides with the upper body: its

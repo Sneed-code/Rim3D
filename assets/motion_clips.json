@@ -463,6 +463,16 @@
       "from": 0.0,
       "to": 4.27,
       "note": "the executed, held on its feet: dazed, swaying, until the blow"
-    }
+    },
+    {"defName": "Motion_TwoHand_ComboA1", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2", "kind": "Attack", "from": 0.0, "to": 1.33, "hitSeconds": 0.73, "note": "two-handed light string 1, blow 1 (sneed 2026-12-01, Witcher style fast attacks): the first third of the great sword's three-cut lunging combo, a high cut down and across stepping in 0.9 m; cut where the hands are slowest between blows"},
+    {"defName": "Motion_TwoHand_ComboA2", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2", "kind": "Attack", "from": 1.33, "to": 2.27, "hitSeconds": 1.67, "note": "string 1, blow 2: the backhand cut from the left, stepping on 1.25 m"},
+    {"defName": "Motion_TwoHand_ComboA3", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2", "kind": "Attack", "from": 2.27, "to": 3.5, "hitSeconds": 2.53, "note": "string 1, blow 3: the forehand cut from the right that ends the combo, stepping on 0.7 m"},
+    {"defName": "Motion_TwoHand_LowCut", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash5", "kind": "Attack", "from": 0.0, "to": 1.4, "hitSeconds": 0.4, "note": "string 2, blow 3: a crouched forehand cut at the legs (the blade 0.4 m off the ground), a half-metre lunge"},
+    {"defName": "Motion_FlinchForehand", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingReactLargeFromLeft", "kind": "Clip", "from": 0.0, "to": 0.95, "note": "hit reaction (sneed 2026-12-01): a sweep from the attacker's right strikes the left side; the body bends away to its right and comes back"},
+    {"defName": "Motion_FlinchBackhand", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingReactLargeFromRight", "kind": "Clip", "from": 0.0, "to": 1.1, "note": "hit reaction: a backhand sweep strikes the right side; the body twists away to its left"},
+    {"defName": "Motion_FlinchOverhead", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordImpact2", "kind": "Clip", "from": 0.0, "to": 1.15, "note": "hit reaction: a blow coming down; the knees buckle 0.18 m and the head goes down and forward, then it rises"},
+    {"defName": "Motion_FlinchRising", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordImpact3", "kind": "Clip", "from": 0.0, "to": 1.1, "note": "hit reaction: a rising cut; the head and chest snap back (0.6 m lean) and come forward again"},
+    {"defName": "Motion_FlinchThrust", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingReactLargeGut", "kind": "Clip", "from": 0.0, "to": 1.25, "note": "hit reaction: a thrust to the body; it doubles over the gut"},
+    {"defName": "Motion_FlinchLow", "anim": "Mixamo/Injured/A_HitReaction1", "kind": "Clip", "from": 0.2, "to": 1.4, "note": "hit reaction: a cut at the legs; it folds forward and down over them"}
   ]
 }

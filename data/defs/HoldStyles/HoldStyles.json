@@ -69,10 +69,12 @@
     "off": [-13, 0, 0],
     "stance": "Mixamo/GreatSword/A_GreatSwordGreatSwordIdle",
     "block": "Mixamo/GreatSword/A_GreatSwordGreatSwordBlocking",
+    "restStance": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingIdle",
     "holster": "Back",
     "offTurn": [0, 0, 0],
     "places": {
       "ready": {"anchor": "Chest", "at": [32, 8, -30], "turn": [50, -6, 180]},
+      "rest": {"anchor": "Chest", "at": [18, 24, -52], "turn": [-30, 10, 180]},
       "block": {"anchor": "Chest", "at": [32, 14, 2], "turn": [14, -78, 90]},
       "fpReady": {"anchor": "View", "at": [40, 9, -27], "turn": [55, -8, 180]},
       "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [14, -78, 90]}

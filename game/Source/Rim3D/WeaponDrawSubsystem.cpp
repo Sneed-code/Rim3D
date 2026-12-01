@@ -81,6 +81,11 @@ namespace
 	// How fast a weapon comes out of its holster or goes back (per real second: about 0.4 s), and how far a body on the
 	// back bends its carrier forward (degrees).
 	constexpr float WeaponReadyRate = 2.5f;
+	// A two-handed melee weapon at rest (sneed 2026-12-01): the other hand lets go after this many seconds with no attack,
+	// block or clip, easing over to the rest place at WeaponRestRate a second; it is back on the grip at WeaponGripRate.
+	constexpr float WeaponRestDelay = 0.6f;
+	constexpr float WeaponRestRate = 2.0f;
+	constexpr float WeaponGripRate = 12.0f;
 	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (the
 	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and
 	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
@@ -863,6 +868,21 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
 	const float ReadyEase = MeleePose::EaseInOut(Pawn.Ready);
+	// At rest a two-handed melee weapon is held in the main hand only (sneed 2026-12-01: "2 hand weapons at idle are held
+	// in the dominant hand, not both hands, until they are used in an attack the hand moves to hold and swing it"): its
+	// style's `places.rest` and `restStance`, the other hand off the grip; any attack, block, finisher, clip or switch
+	// brings the hand straight back. Guns keep both hands (their low ready).
+	{
+		colony::WeaponHold RestHold;
+		const colony::DefId InHandsDef = InHands >= 0 ? Wanted[InHands] : colony::DefId{};
+		const bool bRestStyle = Defs && InHandsDef.valid() && !IsGun(InHandsDef) && colony::holdFor(*Defs, InHandsDef, RestHold) &&
+								RestHold.hands == 2 && RestHold.rest.set;
+		const bool bActive = View.blocking || View.shieldUp || View.meleePhase != colony::MeleePhase::Ready || View.meleeFinisher != 0 ||
+							 Actor.IsInMotionClip() || Actor.GetSwing().IsActive() || Incoming >= 0;
+		Pawn.RestSeconds = bRestStyle && !bActive ? Pawn.RestSeconds + FrameDelta : 0.0f;
+		const bool bRest = Pawn.RestSeconds >= WeaponRestDelay;
+		Pawn.RestBlend = FMath::FInterpConstantTo(Pawn.RestBlend, bRest ? 1.0f : 0.0f, FrameDelta, bRest ? WeaponRestRate : WeaponGripRate);
+	}
 	// Crouched or prone (C, Z) the weapon stays in the hand as the body's clip has it: it is only held at a place with
 	// the hands pinned to it standing up. (It used to go to an old lowered spot in the air, sneed 2026-11-20: "I press Z
 	// and the weapons float".)
@@ -1081,6 +1101,13 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		{
 			PinFailReason = TEXT("");
 			HoldDraw::FPoints Points = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
+			// At rest a two-handed melee weapon hangs from the main hand alone (sneed 2026-12-01: "until they are used in an
+			// attack the hand moves to hold and swing it"): the other hand lets go once it has been at rest a moment and is
+			// back on the grip the instant an attack, a block or a finisher starts.
+			if (Pawn.RestBlend > 0.5f)
+			{
+				Points.bOff = false;
+			}
 			// A one-handed club or hammer held up to block takes the other hand on its haft (the style's `blockOff`),
 			// eased in with the block (sneed 2026-11-24: the mace's and zeushammer's left hand stayed up in the air).
 			if (!Points.bOff && Hold.hasBlockOff && !HasShieldOnArm(View) && Pawn.BlockBlend > 0.01f)
@@ -1262,7 +1289,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	Pawn.bPinned = bAnyPinned;
 	// The other hand on a two-handed grip, while the weapon is held up (not through a reload, which moves the hand
 	// itself), when it isn't held at a place (that puts both hands on already).
-	const bool bOff = !bAnyPinned && bShow && bHandsHold && HandsHold.hasOff && !View.reloading && Height > 0.9f;
+	const bool bOff = !bAnyPinned && bShow && bHandsHold && HandsHold.hasOff && !View.reloading && Height > 0.9f && Pawn.RestBlend <= 0.5f;
 	Pawn.OffHand = FMath::FInterpConstantTo(Pawn.OffHand, bOff ? 1.0f : 0.0f, FrameDelta, 5.0f);
 	if (Mesh && !bAnyPinned && (Pawn.OffHand > 0.0f || Pawn.bOffHandSet))
 	{
@@ -1439,6 +1466,10 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		return FTransform(FQuat::Slerp(A.GetRotation(), B.GetRotation(), E), FMath::Lerp(A.GetLocation(), B.GetLocation(), static_cast<double>(E)));
 	};
 	FTransform Weapon = Placed(*Ready);
+	if (Hold.rest.set && Pawn.RestBlend > 0.0f)
+	{
+		Weapon = Blend(Weapon, Placed(Hold.rest), Pawn.RestBlend);
+	}
 	if (Aim && Pawn.AimBlend > 0.0f)
 	{
 		Weapon = Blend(Weapon, Placed(*Aim), Pawn.AimBlend);
@@ -1940,6 +1971,10 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		else if (bAiming)
 		{
 			Clip = HoldDraw::StyleClip(Defs, Hold, "aim", "stance");
+		}
+		else if (Pawn.RestBlend > 0.5f && !bShieldArm)
+		{
+			Clip = HoldDraw::StyleClip(Defs, Hold, "restStance", "stance");  // the main hand alone (sneed 2026-12-01)
 		}
 		else
 		{
