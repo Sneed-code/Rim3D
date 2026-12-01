@@ -2256,25 +2256,25 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	}
 	bLiveFaceActive = true;
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
+	// The face is worked out as ARKit's curves (the capture's and the made faces'), laid on the body's own ARKit shapes
+	// one to one, or on MakeHuman's units for a body built before it had them (docs/design/faces-mocap.md).
+	const bool bDirect = FPawnFaceMocapLibrary::HasDirectShapes(Mesh->GetSkeletalMeshAsset());
+	float Curves[FPawnFaceMocapLibrary::Channels] = {};
 	TMap<FName, float> Face;
 	if (bPreview)
 	{
 		// The expression viewer: only its face, in real time (the game stands paused behind the character screen).
-		FacePreview.Tick(RealDelta, Face);
+		FacePreview.Tick(RealDelta, Face, Curves);
 	}
 	else if (Now.dead)
 	{
 		// Dead: slack, the lids half down, the jaw dropped a little. No capture.
-		Face.Add(TEXT("Face_EyeLeftClosure"), 0.55f);
-		Face.Add(TEXT("Face_EyeRightClosure"), 0.55f);
-		Face.Add(TEXT("Face_MouthOpen"), 0.14f);
+		Library.AddNamedCurves(PawnExpressionDead, 1.0f, Curves);
 	}
 	else if (Now.asleep || (Now.downed && !Now.downedAwake))
 	{
 		// Asleep or knocked out: eyes shut, lips just apart.
-		Face.Add(TEXT("Face_EyeLeftClosure"), 1.0f);
-		Face.Add(TEXT("Face_EyeRightClosure"), 1.0f);
-		Face.Add(TEXT("Face_MouthOpen"), 0.04f);
+		Library.AddNamedCurves(PawnExpressionAsleep, 1.0f, Curves);
 	}
 	else
 	{
@@ -2314,7 +2314,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			Amount = 0.7f;
 		}
 		LiveFace.Tick(Delta, Emotion, bTalking, LiveFaceRandom);
-		LiveFace.AddMorphs(Face, Amount);
+		LiveFace.AddCurves(Curves, Amount);
 	}
 	// The fight faces on top (pain wins over anger), with the capture under them turned down as they come in.
 	const float Pain = bPreview ? 0.0f : PainFace;
@@ -2326,15 +2326,18 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		{
 			Morph.Value *= 1.0f - 0.6f * Fight;
 		}
-		for (const FPawnExpressionUnit& Unit : PawnExpressionPain)
+		for (float& Curve : Curves)
 		{
-			Face.FindOrAdd(Unit.Morph) += Unit.Weight * Pain;
+			Curve *= 1.0f - 0.6f * Fight;
 		}
-		for (const FPawnExpressionUnit& Unit : PawnExpressionAngry)
-		{
-			Face.FindOrAdd(Unit.Morph) += Unit.Weight * Angry;
-		}
+		Library.AddNamedCurves(PawnExpressionPain, Pain, Curves);
+		Library.AddNamedCurves(PawnExpressionAngry, Angry, Curves);
 	}
+	for (float& Curve : Curves)
+	{
+		Curve = FMath::Clamp(Curve, 0.0f, 1.0f);
+	}
+	Library.CurvesToMorphs(Curves, bDirect, 1.0f, Face);
 	for (TPair<FName, float>& Last : LiveFaceSet)
 	{
 		if (!Face.Contains(Last.Key))
@@ -2363,7 +2366,9 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	const float Smile = FMath::Max3(FMath::Max(U(TEXT("Face_MouthCornerPuller")), Either(TEXT("Face_MouthCornerPullerL"), TEXT("Face_MouthCornerPullerR"))),
 		0.7f * Either(TEXT("Face_EyeLeftSlit"), TEXT("Face_EyeRightSlit")), FMath::Max(U(TEXT("Face_MouthUpwardRetraction")), Either(TEXT("Face_MouthUpwardRetractionL"), TEXT("Face_MouthUpwardRetractionR"))));
 	const float Nose = FMath::Max3(U(TEXT("Face_NoseLeftElevation")), U(TEXT("Face_NoseRightElevation")), U(TEXT("Face_NoseDepression")));
-	Mesh->SetCustomPrimitiveDataVector4(8, FVector4(Forehead, Furrow, Smile, Nose));
+	// The same from the curves (a body with ARKit shapes has no units moving); whichever is more.
+	const FVector4f FromCurves = Library.Wrinkles(Curves);
+	Mesh->SetCustomPrimitiveDataVector4(8, FVector4(FMath::Max(Forehead, FromCurves.X), FMath::Max(Furrow, FromCurves.Y), FMath::Max(Smile, FromCurves.Z), FMath::Max(Nose, FromCurves.W)));
 }
 
 void ASimPawnActor::ApplyFightFace()
@@ -2380,6 +2385,19 @@ void ASimPawnActor::ApplyFightFace()
 		return;
 	}
 	const bool bShowing = PainFace > 0.0f || AngryFace > 0.0f;
+	// The two faces as morphs on this body (its ARKit shapes, or MakeHuman's units on an older body).
+	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+	const bool bDirect = FPawnFaceMocapLibrary::HasDirectShapes(Mesh->GetSkeletalMeshAsset());
+	TMap<FName, float> PainMorphs;
+	TMap<FName, float> AngryMorphs;
+	{
+		float Curves[FPawnFaceMocapLibrary::Channels] = {};
+		Library.AddNamedCurves(PawnExpressionPain, 1.0f, Curves);
+		Library.CurvesToMorphs(Curves, bDirect, 1.0f, PainMorphs);
+		FMemory::Memzero(Curves, sizeof(Curves));
+		Library.AddNamedCurves(PawnExpressionAngry, 1.0f, Curves);
+		Library.CurvesToMorphs(Curves, bDirect, 1.0f, AngryMorphs);
+	}
 	if (FaceBase.IsEmpty())
 	{
 		if (!bShowing)
@@ -2387,13 +2405,13 @@ void ASimPawnActor::ApplyFightFace()
 			return;
 		}
 		// Keep the face it has now (the creator's or randomizer's expression units): the fight faces go on top of it.
-		for (const FPawnExpressionUnit& Unit : PawnExpressionPain)
+		for (const TPair<FName, float>& Morph : PainMorphs)
 		{
-			FaceBase.Add(Unit.Morph, Mesh->GetMorphTarget(Unit.Morph));
+			FaceBase.Add(Morph.Key, Mesh->GetMorphTarget(Morph.Key));
 		}
-		for (const FPawnExpressionUnit& Unit : PawnExpressionAngry)
+		for (const TPair<FName, float>& Morph : AngryMorphs)
 		{
-			FaceBase.Add(Unit.Morph, Mesh->GetMorphTarget(Unit.Morph));
+			FaceBase.Add(Morph.Key, Mesh->GetMorphTarget(Morph.Key));
 		}
 		const TArray<float>& Data = Mesh->GetCustomPrimitiveData().Data;
 		const auto At = [&Data](int32 i) { return Data.IsValidIndex(i) ? Data[i] : 0.0f; };
@@ -2403,13 +2421,13 @@ void ASimPawnActor::ApplyFightFace()
 	const float Pain = PainFace;
 	const float Angry = AngryFace * (1.0f - PainFace);
 	TMap<FName, float> Face = FaceBase;
-	for (const FPawnExpressionUnit& Unit : PawnExpressionPain)
+	for (const TPair<FName, float>& Morph : PainMorphs)
 	{
-		Face.FindOrAdd(Unit.Morph) += Unit.Weight * Pain;
+		Face.FindOrAdd(Morph.Key) += Morph.Value * Pain;
 	}
-	for (const FPawnExpressionUnit& Unit : PawnExpressionAngry)
+	for (const TPair<FName, float>& Morph : AngryMorphs)
 	{
-		Face.FindOrAdd(Unit.Morph) += Unit.Weight * Angry;
+		Face.FindOrAdd(Morph.Key) += Morph.Value * Angry;
 	}
 	for (const TPair<FName, float>& Morph : Face)
 	{

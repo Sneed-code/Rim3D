@@ -8,9 +8,10 @@
  *
  * The clips are real actors' faces captured as Apple ARKit's 52 blendshape curves (the BEAT dataset: speakers telling
  * stories in eight emotions, recorded with an iPhone's face tracking), cut and packed by tools/face_mocap.py into
- * assets/face_mocap/clips.json. assets/face_mocap/arkit_map.json says how much of each MakeHuman morph on the creator
- * bases (the 34 expression units `Face_<Unit>`, left and right halves of the mouth units, cheek puff) each ARKit curve
- * drives. A person's face plays clips of the emotion the sim gives them (mood, talking, a mental break, fighting, pain,
+ * assets/face_mocap/clips.json. A body built with ARKit's own 52 face shapes (`Face_AK_<curve>`, MakeHuman's faceunits01
+ * pack, sneed 2026-12-01: "meta-human level of emotions") plays each curve on its own shape, one to one; on an older body
+ * assets/face_mocap/arkit_map.json's "map" says how much of each MakeHuman morph (the 34 expression units `Face_<Unit>`,
+ * left and right halves of the mouth units, cheek puff) each curve drives. A person's face plays clips of the emotion the sim gives them (mood, talking, a mental break, fighting, pain,
  * sleep, death) one after another, eased between, with blinks, glances and every small movement the actor made. While
  * not talking, the mouth curves are turned down (the actors were talking) so a quiet face only breathes and blinks.
  */
@@ -31,19 +32,35 @@ public:
 		int32 Morph = 0;  // into Morphs
 		float Weight = 0.0f;
 	};
+	/** The morph a curve's own ARKit face shape has on the creator bases: "Face_AK_jawOpen". */
+	static FName DirectMorph(const FString& Curve) { return FName(*(TEXT("Face_AK_") + Curve)); }
+	/** Whether a body carries the ARKit face shapes (then the curves drive them one to one). */
+	static bool HasDirectShapes(const class USkeletalMesh* Mesh);
 
 	/** The library, read once from assets/face_mocap (empty if the files are missing). */
 	static const FPawnFaceMocapLibrary& Get();
 
 	bool IsLoaded() const { return Clips.Num() > 0 && Morphs.Num() > 0; }
+	/** Whether the curves can be laid on a face (the curve names and the map were read), clips or not. */
+	bool CanDrive() const { return ChannelNames.Num() == Channels; }
 	float Fps = 30.0f;
 	TArray<FString> ChannelNames;
 	TArray<FClip> Clips;
 	TMap<FName, TArray<int32>> ByEmotion;
 	TArray<FName> Morphs;                // every morph the curves drive
-	TArray<FDrive> Drives[Channels];     // per ARKit curve
+	TArray<FDrive> Drives[Channels];     // per ARKit curve, onto MakeHuman's units (older bodies)
+	FName Direct[Channels];              // per ARKit curve, its own shape (Face_AK_<curve>)
+	float Gain[Channels];                // per ARKit curve on its own shape ("gain" in the map; 1 by default)
 	float Quiet[Channels];               // the curve's share while not talking (1 for the eyes and brows)
 	int32 ChannelIndex(const TCHAR* Name) const { return ChannelNames.IndexOfByKey(FString(Name)); }
+
+	/** Curves (Channels of them, 0..1) times Amount as morph weights, added into Out: each on its own shape when bDirect,
+	 *  else through the map onto MakeHuman's units. */
+	void CurvesToMorphs(const float* Curves, bool bDirect, float Amount, TMap<FName, float>& Out) const;
+	/** Adds made curves (by ARKit name) times Amount into Curves. */
+	void AddNamedCurves(TArrayView<const struct FPawnArkitWeight> Named, float Amount, float* Curves) const;
+	/** The skin's wrinkles from curves: forehead (brows up), brow furrow, smile, nose (custom primitive data 8 to 11). */
+	FVector4f Wrinkles(const float* Curves) const;
 
 private:
 	void Load();
@@ -62,8 +79,8 @@ struct FPawnFacePlayer
 
 	/** Moves on by Delta seconds playing Emotion (a clip of it; neutral if there is none) and eases the curves. */
 	void Tick(float Delta, FName WantEmotion, bool bWantTalking, FRandomStream& Random);
-	/** The morph weights for the curves now, times Amount, added into Out (by morph name). */
-	void AddMorphs(TMap<FName, float>& Out, float Amount) const;
+	/** The curves now, times Amount, added into Out (Channels of them). */
+	void AddCurves(float* Out, float Amount) const;
 };
 
 /**
@@ -87,8 +104,9 @@ struct FPawnFacePreview
 	void ShowCaptured(FName Emotion);
 	void Stop();
 	bool IsOn() const { return bOn; }
-	/** Moves on by Delta real seconds and adds the face now into Out (by morph name). */
-	void Tick(float Delta, TMap<FName, float>& Out);
+	/** Moves on by Delta real seconds and adds the face now: a creator expression's morphs into Out (by morph name), a
+	 *  captured take's curves into Curves (Channels of them). */
+	void Tick(float Delta, TMap<FName, float>& Out, float* Curves);
 	/** Times round so far, and how far into the current one (0 still .. 1 full), for tests. */
 	int32 GetLoops() const { return Loops; }
 	float GetAmount() const { return Amount; }

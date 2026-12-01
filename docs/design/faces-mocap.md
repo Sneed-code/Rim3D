@@ -14,7 +14,26 @@ emotion (about two hours; the raw files stay on sneed's PC in `Rimworld3D\facemo
 40 s from a take and 150 s of each emotion, taken round-robin from the four people, cut into 6 to 14 s clips at quiet
 moments (eyes open, mouth nearly shut), each curve a byte a frame. BEAT has 51 curves (no tongue) and no head motion.
 
-## On the face
+## The face shapes
+
+sneed (2026-12-01): "can you rig up the faces so we have meta-human level of emotions? the facial emotions we have are
+bad". The capture is ARKit's 52 curves, and MetaHuman faces are driven the same way, so each creator base now carries
+ARKit's own 52 shapes, one morph per curve: `Face_AK_<curve>` (`docs/design/makehuman.md` "Facial expressions"; MakeHuman's
+CC0 `faceunits01` pack, made on the MakeHuman base mesh for this standard, built by the `creator-bodies` art step like
+every other creator morph, so the eyes, lashes, brows, teeth and tongue follow). One-time and universal: every pawn is one
+of the two bases, so every face, old saves included, gets them on the next update.
+
+Every face is worked out as ARKit curves and then laid on the body (`FPawnFaceMocapLibrary::CurvesToMorphs`): on a body
+with the shapes, each curve drives its own shape one to one (times `gain` in the map, 1 unless tuned), so eye glances,
+jaw sideways, lip rolls, presses, dimples, sneers, cheek squints and the tongue all show as the actor made them; on a body
+built before, through the old `map` onto MakeHuman's units (below). The made faces are curves too (`PawnExpressions.h`):
+pain (FACS 4+6+7+9+10+43), angry (4+5+7+23+24), dead, asleep, and an ARKit version of each of the creator's expressions
+(smile, smile with teeth, grin, frown, sad, angry, surprised, afraid, disgusted, in pain, pout, sip, asleep), shown by the
+expression viewer and the Debug creator on a body with the shapes. The skin's wrinkle maps follow the curves
+(`FPawnFaceMocapLibrary::Wrinkles`: forehead from the brows up, furrow from the brows down, smile lines from the corners,
+cheeks and upper lip, nose from a sneer).
+
+## On the face (bodies built before the face shapes)
 
 `assets/face_mocap/arkit_map.json` says how much of each MakeHuman morph each ARKit curve drives: MakeHuman's 34
 expression units (`Face_<Unit>`), left and right halves of the mouth units (`Face_<Unit>L/R`: `creator.json` one-sided
@@ -46,5 +65,5 @@ The creator's Looks tab plays any made or captured expression on a loop (`FPawnF
 
 - Lip sync from speech audio when pawns get voices (BEAT has the takes' audio; NVIDIA Audio2Face makes ARKit curves from
   any audio).
-- Eye bones for the eye look curves, head nods from the capture's timing.
+- Head nods from the capture's timing (the eye look curves move the eyes through the face shapes now).
 - More takes and people from BEAT (30 speakers) if the variety shows repeats.

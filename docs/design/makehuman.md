@@ -192,6 +192,12 @@ follow. The creator's Face tab has expressions made of them (smile, grin, frown,
 disgusted, in pain, pout, asleep) with a strength, the 34 units for fine tuning, an automatic blink and talking.
 `-CreatorFace=<name>` for pictures.
 
+ARKit face shapes (sneed 2026-12-01: "meta-human level of emotions"): each base also carries Apple ARKit's 52 face shapes
+as morphs `Face_AK_<curve>` (`Face_AK_jawOpen`, `Face_AK_mouthSmileLeft`, ...), built from MakeHuman's own `faceunits01`
+pack (CC0; `tools/makehuman/faceunits.py` fetches it into `game/Saved/MakeHuman/_packs`, a `{faceunits}/<curve>` target
+in `creator.json`). The live faces, fight faces and the creator's made expressions use them when a body has them
+(`docs/design/faces-mocap.md` "The face shapes"); the 34 units stay for the Face tab's fine tuning and older bodies.
+
 ## Face shapes (face variety, sneed 2026-11-25)
 
 Each creator base carries 12 face shape sliders as morph pairs `Shape<Part>Lo` / `Shape<Part>Hi` (creator.json), built from

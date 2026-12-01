@@ -2,6 +2,14 @@
 
 Updated 2026-12-01.
 
+MetaHuman-level faces (sneed, 2026-12-01; Unreal, the creator's Blender build; `faces-mocap.md` "The face shapes",
+`makehuman.md` "Facial expressions"): **every face now has Apple ARKit's 52 face shapes** (`Face_AK_<curve>`, built on
+both creator bases from MakeHuman's free faceunits01 pack, fetched by the `creator-bodies` art step), the standard
+MetaHuman and iPhone face capture use. The captured actors' faces play **one to one** instead of squeezed onto
+MakeHuman's 34 old units: eye glances, lip rolls and presses, dimples, sneers, cheek squints, jaw sideways. The pain and
+angry fight faces, the dead and sleeping faces and the creator's made expressions are rewritten as ARKit curves (FACS
+based); wrinkles follow. Bodies built before keep working through the old map.
+
 Rocket launcher hold, torso bursts, walk drift (sneed, 2026-12-01; Unreal and data; `weapon-hold.md` "Rocket launchers at
 rest", `body-health.md`): **the triple and doomsday rocket launchers rest up on the shoulder again** (their own ready place,
 the pre-arm-clearance one, and the rifles' low-ready slide no longer moves them); rifles keep the arm-clearance fixes. **A

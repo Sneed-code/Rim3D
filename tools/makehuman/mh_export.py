@@ -25,6 +25,8 @@ places = {
     # MPFB's own asset folder (hair, eyes, eyebrows, eyelashes, teeth, skins, clothes).
     "mpfb_targets": os.path.join(os.environ.get("APPDATA", ""), "Blender Foundation", "Blender", "5.2", "extensions", "user_default", "mpfb", "data", "targets"),
     "mpfb": os.environ.get("MPFB_DATA", os.path.join(os.environ.get("APPDATA", ""), "Blender Foundation", "Blender", "5.2", "extensions", ".user", "user_default", "mpfb", "data")),
+    # MakeHuman's ARKit face units pack (faceunits01, CC0), fetched by faceunits.py into game/Saved (mh_creator.py).
+    "faceunits": os.environ.get("FACEUNITS_DIR", os.path.join(repo, "game", "Saved", "MakeHuman", "_packs", "faceunits01")),
 }
 def place(path):
     return path.format(**places) if isinstance(path, str) else path
@@ -77,9 +79,16 @@ try:
         # fitted to the shape.
         for name, weight in cfg.get("targets", {}).items():
             # "folder/name" picks one file under MPFB's targets (the face units come in a set per race).
-            path = os.path.join(places["mpfb_targets"], name + ".target.gz") if "/" in name else TargetService.target_full_path(name)
+            # "{faceunits}/jawOpen": one of the ARKit face units (faceunits.py finds it, whatever the pack's layout).
+            if name.startswith("{faceunits}/"):
+                import faceunits
+                path = faceunits.find(places["faceunits"], name.split("/", 1)[1])
+            elif "/" in name:
+                path = os.path.join(places["mpfb_targets"], name + ".target.gz")
+            else:
+                path = TargetService.target_full_path(name)
             if path and os.path.exists(path):
-                TargetService.load_target(basemesh, path, weight=weight, name=name.replace("/", "_"))
+                TargetService.load_target(basemesh, path, weight=weight, name=name.replace("{", "").replace("}", "").replace("/", "_"))
             else:
                 log("no such target", name)
         if cfg.get("targets"):
