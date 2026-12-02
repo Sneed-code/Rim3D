@@ -75,6 +75,32 @@ when it is a wreck), then it is killed outright. The blast is an ordinary `Comba
 realistic explosion look. Its rotors hum (`visual.sound.loop`, kept by `USoundSubsystem` for living pawns). Model: Neon
 high, `tools/neon_assets/Mech_HunterDrone.md`. Test: `Tests/Batch16Tests.cpp`.
 
+## Remnant borer (sneed 2026-12-02: "two more mechanoids we're missing, rigged and working")
+
+`Mech_Termite` (label "remnant borer"), Biotech's termite with the wiki's numbers: 2.1 c/s, 216% health, body size 1.6,
+96 kg, combat power 110, armour sharp 56 / blunt 22, a head ram (17 blunt, 25% AP, 2.6 s). Four legs, the large
+four-legged body set (`LargeQuadrupedHitboxes`). Its `Gun_ThumpCannon` (wiki: range 24.9, warm-up 1 s, cooldown 4 s, one
+shot, accuracy 80/87/77/64%) fires `Bullet_Thump`, a concussion shell (50 m/s) that bursts where it stops: 9 `Thump`,
+13% AP, radius 1.1. The new damage type `Thump` carries RimWorld's building factors in its `explosion` block: 7.5x to
+any building, 2x more to impassable ones (15x) and 2x more again to walls that hold a roof (30x), so a few shells open a
+wall; against people it is weak. The wiki's forced miss radius (1.9) is not simulated: the shell scatters by accuracy
+like every shot. Model: Neon high, `tools/neon_assets/Mech_Termite.md`, rigged and animated; `MachineRig` turns
+`TurretYaw` and pitches `Cannon`, the shell leaves from `Muzzle`; the ammo `Drum` and the side `PlateL`/`PlateR` come off
+as it is hurt, legs and the ram-head when the sim severs them.
+
+## Remnant breacher
+
+`Mech_Tunneler` (label "remnant breacher"), Biotech's tunneler: 1.9 c/s, 150% health, body size 3.5, 210 kg, combat
+power 250, armour sharp 80 / blunt 40 (the 1.4.3531 numbers), two power claws (22 scratch, 33% AP, 2.9 s), no gun. A
+weaponless machine with natural tools, so it charges like the reaper (`MeleeSystem::charges`). The human body and
+hitboxes (its model is 2.3 m tall; the hitboxes are a person's). RimWorld's innate shield (a 250 hp shield belt) and its
+smokepop are not simulated, as the shield belt isn't (BACKLOG). Model: Neon high, `tools/neon_assets/Mech_Tunneler.md`;
+strikes cycle `Attack` (right claw smash), `AttackL` (left rake) and `AttackStab` (two-claw drill thrust); the claws,
+forearms, legs and head come off as the sim severs them, the back `ShieldUnit` below half health.
+
+Both join remnant clusters by themselves (any `Mechanoid` def with a combat power is bought with the points) and stand in
+the gun range's M group: the borer far back, the breacher on the right. Tests: `Tests/Batch17Tests.cpp`.
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

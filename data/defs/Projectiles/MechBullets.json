@@ -1,6 +1,6 @@
 [
  {
-  "defName": "Bullet_ChargeLance",
+  "defName": "Bullet_ChargeLance", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Bolt_ChargeLance/SM_Bolt_ChargeLance.SM_Bolt_ChargeLance", "tip": 0.0, "stick": false, "length": 1.6},
   "parent": "BulletBase",
   "label": "charge lance bolt",
   "projectile": {
@@ -11,7 +11,7 @@
   }
  },
  {
-  "defName": "Bullet_NeedleGun",
+  "defName": "Bullet_NeedleGun", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Needle_Dart/SM_Needle_Dart.SM_Needle_Dart", "tip": 0.0, "stick": false, "length": 1.05},
   "parent": "BulletBase",
   "label": "needle",
   "projectile": {
@@ -22,7 +22,7 @@
   }
  },
  {
-  "defName": "Bullet_HeavyChargeBlaster",
+  "defName": "Bullet_HeavyChargeBlaster", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Bolt_HeavyCharge/SM_Bolt_HeavyCharge.SM_Bolt_HeavyCharge", "tip": 0.0, "stick": false, "length": 1.1},
   "parent": "BulletBase",
   "label": "blaster bolt",
   "projectile": {
@@ -32,5 +32,6 @@
    "speed": 3.0
   }
  },
-  {"defName": "Bullet_MiniShotgun", "parent": "BulletBase", "label": "mini-shotgun blast", "source": "RimWorld wiki", "projectile": {"damageAmountBase": 10, "armorPenetrationBase": 0.18, "stoppingPower": 2.5, "speed": 1.833333}}
+  {"defName": "Bullet_MiniShotgun", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Pellet/SM_Tracer_Pellet.SM_Tracer_Pellet", "tip": 0.0, "stick": false, "length": 0.36}, "parent": "BulletBase", "label": "mini-shotgun blast", "source": "RimWorld wiki", "projectile": {"damageAmountBase": 10, "armorPenetrationBase": 0.18, "stoppingPower": 2.5, "speed": 1.833333}},
+  {"defName": "Bullet_Thump", "parent": "BulletBase", "label": "thump shell", "source": "RimWorld wiki", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Shell_Thump/SM_Shell_Thump.SM_Shell_Thump", "sound": {"flyby": ""}, "trail": "rocket"}, "projectile": {"damageAmountBase": 0, "armorPenetrationBase": 0, "stoppingPower": 3, "speed": 1.666667}, "explosion": {"damageDef": "Thump", "damage": 9, "armorPenetration": 0.13, "radius": 1.1}, "ours": ["projectile.damageAmountBase: 0, the damage is the explosion's (R2)"], "note": "Wiki-checked 2026-12-02: 9 thump, 13% AP, blast radius 1.1, 50 m/s (/30), stopping power 3. A straight flight: a wall in the way takes the blast (thump's building factors in DamageTypes)."}
 ]

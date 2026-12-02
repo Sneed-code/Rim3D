@@ -1,6 +1,6 @@
 [
   {
-    "defName": "Bullet_MiniTurret", "parent": "BulletBase", "label": "mini-turret bullet",
+    "defName": "Bullet_MiniTurret", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Rifle/SM_Tracer_Rifle.SM_Tracer_Rifle", "tip": 0.0, "stick": false, "length": 1.45}, "parent": "BulletBase", "label": "mini-turret bullet",
     "projectile": { "damageAmountBase": 12, "armorPenetrationBase": 0.18, "stoppingPower": 1, "speed": 2.333333 },
     "unverified": ["projectile.speed", "projectile.stoppingPower"],
     "note": "Wiki-checked 2026-11-15 (Mini-turret): 12 damage, 18% armor penetration."

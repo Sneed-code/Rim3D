@@ -125,6 +125,36 @@ list: the uranium slug turret and the cowboy hat's bowler cut already are them.
   dragoon"): a four-legged needle-rifle walker; the MachineRig turns `TurretYaw` all the way round and tilts `GunPitch`
   (-10 to 30). Both replace the batch-5 Neon models (kept on disk, no longer drawn).
 
+#### Batch 17 (2026-12-02): bullets in flight, two more remnants, seven buildings
+
+sneed: "neon high x2 mechanoids (what are we missing?) + 20 more codex assets, sol high for detail, medium for low stuff
+... include bullets for various guns, the UE5 one is kinda weak, at least 10, really good (this includes charge laser
+etc)". Checked first: every def of a non-living thing already has a model (the rest are shared looks, code-built
+shapes, turret guns that are part of their turret, plants, rocks and shields), so the 20 are 13 projectile models and 7
+RimWorld buildings the game lacked.
+
+- **Bullets in flight** (Codex; high: `Tracer_Rifle`, `Tracer_Sniper`, `Bolt_Charge`, `Bolt_ChargeLance`,
+  `Bolt_HeavyCharge`, `Slug_TechShotgun`; medium: `Tracer_Pistol`, `Tracer_Pellet`, `Needle_Dart`, `Slug_Uranium`,
+  `Shell_Autocannon`, `Shell_Thump`, `Shell_Launcher`). Each has two materials: `<Name>_Core`, the solid bullet, slug,
+  dart or the white-hot nucleus of a bolt (M_GunPBR), and `<Name>_Glow`, the light: crossed ribbons and spindle shells
+  whose emissive map holds the colour and its fade to black at every edge. The GunArt commandlet gives a slot ending in
+  `_Glow` **M_GunGlow**: unlit, additive, two-sided, `EmissiveMap x GlowStrength` (2, `glowStrength` on the art) through
+  the inverse exposure, so a tracer reads as light at noon and at night and has no hard edge. Flight is +X with the tip at
+  the origin (`visual.tip` 0). Which gun fires which: pistol tracer (revolver, autopistol, machine pistol, heavy SMG),
+  rifle tracer (assault, hellcat and bolt-action rifles, LMG, minigun, mini-turret), sniper tracer, buckshot pellet
+  (pump and chain shotguns, the trooper's mini-shotgun), charge bolt (charge rifle), charge lance bolt (the striker's
+  lance; its old instant `visual.beam` line is gone), heavy charge blob (heavy charge blaster), needle (needle gun),
+  uranium slug, autocannon shell, tech shotgun slug, thump shell (the borer), 40 mm shell (incendiary, EMP, smoke,
+  toxbomb and grenade launchers). `UFightSubsystem` draws a bullet's model at its head as it did arrows, but
+  `visual.stick: false` keeps it from staying stuck where it lands, and `visual.length` (the model's length with its
+  streak) squeezes it into the distance flown so far, so the streak never pokes out behind the muzzle. Shells with an
+  explosion are drawn by `UShooterFeelSubsystem` with the same mesh.
+- **Buildings** (`data/defs/Things/Batch17.json`, wiki numbers): `Grave` (1x2, medium), `MechGestator` (3x2),
+  `SubcoreEncoder` (3x2), `BandNode` (2x2), `ToxifierGenerator` (2x2, makes 1400 W), `WastepackAtomizer` (3x2),
+  `SleepAccelerator` (1x1, Microelectronics). Burial, machine gestation, subcores, bandwidth, pollution, wastepack
+  destruction and faster sleep are not simulated (BACKLOG); they build, draw, use and make power.
+- **Remnant borer and breacher** (Neon high): see [monsters.md](monsters.md).
+
 ## Batch 6 (2026-11-25)
 
 sneed asked for 15 on Codex 6.2 Sol (high first for the harder ones, then medium for simple ones) and 7 on Neon high

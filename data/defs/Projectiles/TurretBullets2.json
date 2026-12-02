@@ -1,12 +1,12 @@
 [
   {
-    "defName": "Bullet_Autocannon", "parent": "BulletBase", "label": "autocannon shell",
+    "defName": "Bullet_Autocannon", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Shell_Autocannon/SM_Shell_Autocannon.SM_Shell_Autocannon", "tip": 0.0, "stick": false, "length": 1.75}, "parent": "BulletBase", "label": "autocannon shell",
     "projectile": { "damageAmountBase": 27, "armorPenetrationBase": 0.4, "stoppingPower": 1, "speed": 2.933333 },
     "unverified": ["projectile.stoppingPower"],
     "note": "Wiki-checked 2026-10-28: 27 damage, 40% armor penetration, 88 m/s (/30 like every bullet)."
   },
   {
-    "defName": "Bullet_UraniumSlug", "parent": "BulletBase", "label": "uranium slug",
+    "defName": "Bullet_UraniumSlug", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Slug_Uranium/SM_Slug_Uranium.SM_Slug_Uranium", "tip": 0.0, "stick": false, "length": 2.2}, "parent": "BulletBase", "label": "uranium slug",
     "projectile": { "damageAmountBase": 55, "armorPenetrationBase": 0.82, "stoppingPower": 0.5, "speed": 4.0 },
     "note": "Wiki-checked 2026-10-28: 55 damage, 82% armor penetration, 120 m/s."
   }
