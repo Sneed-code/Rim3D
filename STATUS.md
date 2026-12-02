@@ -13,6 +13,15 @@ after it: 4 to 9 blows in 20 s with every weapon kind and fists, never standing 
 holding a full charge, a heavier, magnetic charge-up sound, the buckshot spread a bit wider (pellet slope 0.13 to 0.16),
 and a full charge does 2x a regular shot (was 2.5x).
 
+Torso explosions in five chunks (sneed, 2026-12-02; Unreal only; `body-health.md` "Organs, guts and torso slabs"): **a
+bursting torso now comes apart in five big chunks**: the pelvis, three bands of belly and the upper chest with the
+breasts, each made of the body's own skin and clothes, and **every torn edge shows a realistic cross-section**: skin, fat,
+the muscle wall, the spine with its cord, the aorta, ribs and lung in the chest, coils of gut in the belly. **One of each
+organ** (heart, lung, liver, stomach, spleen, kidney; no loose spine, ribs or fat lumps, and the small scraps are far
+smaller so nothing reads as a second organ) and **eight ropes of intestine** instead of four. **An explosion only adds
+blood now**: the blood cap used to delete the oldest stains first, so a burst's hundreds of splats wiped the blood
+already on the ground; now hidden and tiny spatter goes first and the cap is 1600.
+
 Two-handed swings slowed and flowing, heavy slams, no weapon block (sneed, 2026-12-02; sim, data, Unreal;
 `souls-combat.md` "Two-handed light strings"): **two-handed light attacks play at the animations' own pace** (they were
 about 1.7x) and **each blow plays its whole follow-through before the next starts**, so string 1 is one unbroken
