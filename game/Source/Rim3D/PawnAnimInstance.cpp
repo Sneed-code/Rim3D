@@ -603,6 +603,8 @@ struct FSimPawnHitLayerNode : public FAnimNode_Base
 	virtual void Evaluate_AnyThread(FPoseContext& Output) override;
 
 	int32 Kicks = 0;
+	/** Frames an arm's kick had its swing in toward the chest dropped (the body stops the arm). */
+	int32 ArmKicksStopped = 0;
 	float WobbleDegrees = 0.0f;
 	float MaxWobbleDegrees = 0.0f;
 	float LimpNow = 0.0f;
@@ -713,6 +715,7 @@ private:
 	FCompactPoseBoneIndex Head = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex UpperArm[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 	FCompactPoseBoneIndex LowerArm[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
+	FCompactPoseBoneIndex HandBone[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 	FCompactPoseBoneIndex Thigh[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 	FCompactPoseBoneIndex Foot[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 	FCompactPoseBoneIndex Ball[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
@@ -820,6 +823,7 @@ protected:
 		FSimPawnAnimStats& Out = CastChecked<USimPawnAnimInstance>(InAnimInstance)->Stats;
 		Out = Locomotion.Stats;
 		Out.Kicks = HitLayer.Kicks;
+		Out.ArmKicksStopped = HitLayer.ArmKicksStopped;
 		Out.WobbleDegrees = HitLayer.WobbleDegrees;
 		Out.MaxWobbleDegrees = HitLayer.MaxWobbleDegrees;
 		Out.LimpNow = HitLayer.LimpNow;
@@ -1720,6 +1724,8 @@ void FSimPawnHitLayerNode::CacheBones_AnyThread(const FAnimationCacheBonesContex
 	UpperArm[1] = Find(TEXT("upperarm_r"));
 	LowerArm[0] = Find(TEXT("lowerarm_l"));
 	LowerArm[1] = Find(TEXT("lowerarm_r"));
+	HandBone[0] = Find(TEXT("hand_l"));
+	HandBone[1] = Find(TEXT("hand_r"));
 	Thigh[0] = Find(TEXT("thigh_l"));
 	Thigh[1] = Find(TEXT("thigh_r"));
 	Calf[0] = Find(TEXT("calf_l"));
@@ -2225,7 +2231,31 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const bool bPatching = Patch > 0.01f && Side == PatchArm;
-		PawnTurnBone(Pose, UpperArm[Side], PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::ArmLeft) + Side].Angle) * (bPatching ? PatchUpper : FQuat::Identity));
+		// The body stops an arm knocked across it (sneed 2026-12-02, asked twice: shot from the side, the right arm swung
+		// into the body and back): the part of the arm's kick that would carry the hand in toward the chest is dropped, so
+		// a hit swings the arm back, forward or out, never through the torso (and its spring's overshoot never either).
+		FVector ArmKick = Springs[static_cast<int32>(ESimPawnZone::ArmLeft) + Side].Angle;
+		const FCompactPoseBoneIndex ArmChest = PawnBoneValid(Pose, SpineHigh) ? SpineHigh : SpineMid;
+		if (!ArmKick.IsNearlyZero(1.0e-4) && PawnBoneValid(Pose, UpperArm[Side]) && PawnBoneValid(Pose, ArmChest))
+		{
+			const FVector ArmShoulder = PawnBonePlace(Pose, UpperArm[Side]);
+			const FCompactPoseBoneIndex ArmFar = PawnBoneValid(Pose, HandBone[Side]) ? HandBone[Side] : LowerArm[Side];
+			FVector ArmInward = PawnBonePlace(Pose, ArmChest) - ArmShoulder;
+			ArmInward.Z = 0.0;
+			if (PawnBoneValid(Pose, ArmFar) && ArmInward.Normalize())
+			{
+				// A turn w moves the hand by w x r; its inward part is (w x r) . in = w . (r x in).
+				const FVector ArmLever = FVector::CrossProduct(PawnBonePlace(Pose, ArmFar) - ArmShoulder, ArmInward);
+				const double ArmLeverSq = ArmLever.SizeSquared();
+				const double ArmToward = FVector::DotProduct(ArmKick, ArmLever);
+				if (ArmLeverSq > 1.0 && ArmToward > 0.0)
+				{
+					ArmKick -= ArmLever * (ArmToward / ArmLeverSq);
+					++ArmKicksStopped;
+				}
+			}
+		}
+		PawnTurnBone(Pose, UpperArm[Side], PawnRotationOf(ArmKick) * (bPatching ? PatchUpper : FQuat::Identity));
 		if (bPatching)
 		{
 			PawnTurnBone(Pose, LowerArm[Side], PatchLower);

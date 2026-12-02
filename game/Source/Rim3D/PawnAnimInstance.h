@@ -101,6 +101,8 @@ struct FSimPawnAnimStats
 	// The hit layer: kicks taken so far, how far the most bent zone is off its animation now (degrees), the largest it
 	// has been, and how far the body leans over a hurt leg now (0 to 1).
 	int32 Kicks = 0;
+	/** Frames an arm's kick had its swing in toward the chest dropped (the body stops an arm knocked across it). */
+	int32 ArmKicksStopped = 0;
 	float WobbleDegrees = 0.0f;
 	float MaxWobbleDegrees = 0.0f;
 	float LimpNow = 0.0f;

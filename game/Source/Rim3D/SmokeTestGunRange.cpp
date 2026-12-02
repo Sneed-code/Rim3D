@@ -1663,9 +1663,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						}
 					}
 					const FSimPawnAnimStats Stats = Target->GetAnim() ? Target->GetAnim()->GetStats() : FSimPawnAnimStats();
-					Notes.Add(FString::Printf(TEXT("gunrange: hit %d frame %02d: right hand %s elbow %s (in %.1f cm), zone %d kicks %d wobble %.1f deg, lean %.1f, reacting %d, clip %d%s, playing %s, montages:%s"),
+					Notes.Add(FString::Printf(TEXT("gunrange: hit %d frame %02d: right hand %s elbow %s (in %.1f cm), zone %d kicks %d (arm stopped %d) wobble %.1f deg, lean %.1f, reacting %d, clip %d%s, playing %s, montages:%s"),
 						State->HitShot, State->HitFrame, *Hand.ToCompactString(), *Elbow.ToCompactString(), InCm, static_cast<int32>(Target->GetLastKickZone()), Target->GetZoneKicks(),
-						Stats.WobbleDegrees, Target->GetLeanDegrees(), Target->IsReacting() ? 1 : 0, Target->IsInMotionClip() ? 1 : 0, Target->IsMotionClipUpper() ? TEXT(" upper") : TEXT(""),
+						Stats.ArmKicksStopped, Stats.WobbleDegrees, Target->GetLeanDegrees(), Target->IsReacting() ? 1 : 0, Target->IsInMotionClip() ? 1 : 0, Target->IsMotionClipUpper() ? TEXT(" upper") : TEXT(""),
 						*Stats.PlayingAsset.ToString(), *Montages));
 				}
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("GunRange/hit") / FString::Printf(TEXT("hit%d_%02d.png"), State->HitShot, State->HitFrame), false, false);
