@@ -242,7 +242,7 @@ def add_body_soft_bones(rig, body, log=print):
 
     for side, sign in (("l", 1.0), ("r", -1.0)):
         limb("thigh_soft_" + side, "thigh_" + side, bones["thigh_" + side].head_local, bones["calf_" + side].head_local, 0.13, 0.55, 0.0, sign)
-        limb("arm_soft_" + side, "upperarm_" + side, bones["upperarm_" + side].head_local, bones["lowerarm_" + side].head_local, 0.08, 0.35, 0.35, sign)
+        limb("arm_soft_" + side, "upperarm_" + side, bones["upperarm_" + side].head_local, bones["lowerarm_" + side].head_local, 0.08, 0.25, 0.25, sign)
     if not plans:
         return
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
@@ -305,6 +305,88 @@ def jiggle_weight_mix(own, soft, share):
     scale = np.where(add.sum(axis=1) > 1e-9, taken / np.maximum(add.sum(axis=1), 1e-9), 0.0)
     add = add * (scale * total)[:, None]
     return own * (1.0 - taken)[:, None], add
+
+
+def lengthen_tops(body, garments, overlap=0.07, band=0.12, min_gap=0.008, log=print):
+    """Tops reach well down over trousers (sneed 2026-12-02: "make sure shirts are over pants", the belly showed between
+    a striped shirt and trousers): a garment over the torso whose hem ends above the highest trouser waistband less
+    `overlap` metres has its lowest `band` stretched down to there, each moved point kept off the skin by what it was
+    (at least `min_gap`). Only points over the torso move (the nearest skin is weighted mostly to the pelvis or spine), so
+    long sleeves and hanging arms stay. Runs on every creator build alike, so the slider morphs line up."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    to_world = body.matrix_world
+    bverts = [to_world @ v.co for v in body.data.vertices]
+    body.data.calc_loop_triangles()
+    tree = BVHTree.FromPolygons(bverts, [t.vertices[:] for t in body.data.loop_triangles])
+    names = {g.index: g.name for g in body.vertex_groups}
+    torso_bones = ("pelvis", "spine_01", "spine_02", "spine_03", "spine_04", "spine_05")
+    leg_bones = ("thigh_", "calf_", "foot_", "ball_")
+
+    def dominant(vi):
+        best, w = "", 0.0
+        for e in body.data.vertices[vi].groups:
+            n = names.get(e.group, "")
+            if e.weight > w and not n.endswith("_soft") and not n.startswith(("butt", "breast", "belly")):
+                best, w = n, e.weight
+        return best
+
+    body_kind = {}
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(bverts))
+    for i, p in enumerate(bverts):
+        kd.insert(p, i)
+    kd.balance()
+
+    def kind_at(p):
+        vi = kd.find(p)[1]
+        if vi not in body_kind:
+            d = dominant(vi)
+            body_kind[vi] = "torso" if d in torso_bones else ("leg" if d.startswith(leg_bones) else "other")
+        return body_kind[vi]
+
+    info = []
+    for g in garments:
+        pts = [g.matrix_world @ v.co for v in g.data.vertices]
+        kinds = [kind_at(p) for p in pts]
+        n = max(len(pts), 1)
+        legs = sum(k == "leg" for k in kinds) / n
+        torso_z = [p.z for p, k in zip(pts, kinds) if k == "torso"]
+        info.append((g, pts, kinds, legs, torso_z))
+    waist = [max(tz) for g, pts, kinds, legs, tz in info if legs > 0.3 and tz]
+    if not waist:
+        log("lengthen tops: no trousers among the garments")
+        return
+    target = max(waist) - overlap
+    for g, pts, kinds, legs, tz in info:
+        if legs > 0.3 or not tz or max(tz) < target + 0.25:
+            continue  # trousers, or nothing over the chest (a belt, a hat)
+        hem = min(tz)
+        if hem <= target:
+            continue
+        drop = hem - target
+        top = hem + band
+        inv = g.matrix_world.inverted()
+        moved = 0
+        for v, p, k in zip(g.data.vertices, pts, kinds):
+            if k != "torso" or p.z >= top:
+                continue
+            near0 = tree.find_nearest(p)
+            d0 = (p - near0[0]).length if near0[0] is not None else min_gap
+            t = (top - p.z) / band
+            q = p.copy()
+            q.z -= drop * min(max(t, 0.0), 1.0)
+            near1 = tree.find_nearest(q)
+            if near1[0] is not None:
+                n1 = near1[1].normalized()
+                side = (q - near1[0]).dot(n1)
+                gap = max(d0, min_gap)
+                if side < gap:
+                    q = near1[0] + n1 * gap
+            v.co = inv @ q
+            moved += 1
+        g.data.update()
+        log("lengthen tops:", g.name, "hem %.1f cm lower" % (drop * 100.0), moved, "points")
 
 
 def follow_soft_bones(rig, body, garments, near=0.03, far=0.08, log=print):
@@ -378,6 +460,108 @@ def follow_soft_bones(rig, body, garments, near=0.03, far=0.08, log=print):
                     vg.add([i], float(new_soft[i, j]), "REPLACE")
             moved += 1
         log("garment", g.name, "jiggles with the body:", moved, "of", n, "points")
+
+
+def skin_weight_mix(own, skin, share, max_influences=8, floor=0.005):
+    """A garment point's bone weights moved towards the skin's under it (follow_skin_weights). own, skin: (n, k) weights
+    over the same bones; share: (n,) how much of the skin's to take (garment_follow_weight). Each row is renormalised
+    to 1, keeps at most `max_influences` bones (the largest) and drops any under `floor`. Rows with no skin found, or a
+    share of 0, keep their own as they are."""
+    import numpy as np
+    own = np.asarray(own, dtype=np.float64)
+    skin = np.asarray(skin, dtype=np.float64)
+    share = np.clip(np.asarray(share, dtype=np.float64), 0.0, 1.0)[:, None]
+
+    def unit(w):
+        t = w.sum(axis=1, keepdims=True)
+        return np.where(t > 1e-9, w / np.maximum(t, 1e-9), w)
+    has_skin = skin.sum(axis=1, keepdims=True) > 1e-9
+    out = np.where(has_skin, unit(own) * (1.0 - share) + unit(skin) * share, own)
+    if out.shape[1] > max_influences:
+        keep = np.zeros(out.shape, dtype=bool)
+        np.put_along_axis(keep, np.argsort(-out, axis=1, kind="stable")[:, :max_influences], True, axis=1)
+        out = np.where(keep, out, 0.0)
+    out = unit(np.where(out >= floor, out, 0.0))
+    return np.where(has_skin & (share > 0.0), out, own)
+
+
+def follow_skin_weights(rig, body, garments, near=0.03, far=0.07, log=print):
+    """Clothes bend exactly as the skin under them (sneed 2026-12-02: a tank top floated over the shoulders, "it should
+    scale to body type to avoid this seamlessly as a universal system"). MPFB weights a garment from its own proxy, not
+    from this body's skin, so once the arms come down from the fitting pose, or a slider makes the shoulders narrower,
+    the deltoid and trapezius skin and the cloth on them bend differently and the cloth stands off (or sinks in). Each
+    garment point within `near` of the skin now takes the skin's own weights there (barycentric on the nearest triangle,
+    every deform bone, soft bones too), fading back to MakeHuman's own weights by `far` (a skirt's hem or a coat's tails).
+    With follow_skin_morphs (every slider) it keeps any body type's clothes where they sat on the base body, in any pose.
+    Call after follow_soft_bones."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    if body is None or not garments:
+        return
+    deform = [b.name for b in rig.data.bones if b.use_deform]
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    tris = np.array([lt.vertices[:] for lt in mesh.loop_triangles], dtype=np.int64)
+    pts = np.array([v.co[:] for v in mesh.vertices], dtype=np.float64)
+    names = [n for n in deform if n in body.vertex_groups]
+    known = set(names)
+    col = {body.vertex_groups[n].index: j for j, n in enumerate(names)}
+    body_w = np.zeros((len(pts), len(names)))
+    for v in mesh.vertices:
+        for e in v.groups:
+            j = col.get(e.group)
+            if j is not None:
+                body_w[v.index, j] = e.weight
+    bvh = BVHTree.FromPolygons([Vector(p) for p in pts], tris.tolist(), all_triangles=True)
+    to_body = body.matrix_world.inverted()
+    for g in garments:
+        m = to_body @ g.matrix_world
+        n = len(g.data.vertices)
+        # The garment's own deform groups that the skin doesn't have (rare) are kept as extra columns.
+        extra = [vg.name for vg in g.vertex_groups if vg.name in deform and vg.name not in known]
+        bones = names + extra
+        where = {name: j for j, name in enumerate(bones)}
+        gcol = {vg.index: where[vg.name] for vg in g.vertex_groups if vg.name in where}
+        own = np.zeros((n, len(bones)))
+        for v in g.data.vertices:
+            for e in v.groups:
+                j = gcol.get(e.group)
+                if j is not None:
+                    own[v.index, j] = e.weight
+        skin = np.zeros((n, len(bones)))
+        dist = np.full(n, 1e9)
+        for v in g.data.vertices:
+            loc, _, idx, d = bvh.find_nearest(m @ v.co, far * 2.0)
+            if loc is None:
+                continue
+            a, b, c = (pts[k] for k in tris[idx])
+            p = np.array(loc[:])
+            v0, v1, v2 = b - a, c - a, p - a
+            d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+            den = max(d00 * d11 - d01 * d01, 1e-18)
+            w1 = (d11 * d20 - d01 * d21) / den
+            w2 = (d00 * d21 - d01 * d20) / den
+            bary = np.clip(np.array([1.0 - w1 - w2, w1, w2]), 0.0, 1.0)
+            bary /= max(bary.sum(), 1e-9)
+            skin[v.index, :len(names)] = bary @ body_w[tris[idx]]
+            dist[v.index] = d
+        share = garment_follow_weight(dist, near, far)
+        new = skin_weight_mix(own, skin, share)
+        groups = [g.vertex_groups.get(name) for name in bones]
+        changed = 0
+        for i in np.nonzero(share > 1e-3)[0]:
+            i = int(i)
+            for j in np.nonzero((own[i] > 0.0) | (new[i] > 0.0))[0]:
+                vg = groups[j] or g.vertex_groups.new(name=bones[j])
+                groups[j] = vg
+                if new[i, j] > 0.0:
+                    vg.add([i], float(new[i, j]), "REPLACE")
+                else:
+                    vg.remove([i])
+            changed += 1
+        log("garment", g.name, "bends with the skin:", changed, "of", n, "points,",
+            f"{float((share > 0.99).mean()) * 100:.0f}% fully")
 
 
 def lower_pubic_hair(obj, body, top_share=0.6, above_crotch=0.025, width=1.0, depth=0.0, log=print):
@@ -2653,7 +2837,7 @@ def export_garments(rig, garments, out_dir, log=print):
         log("garment exported", name, len(obj.data.vertices), "vertices", keys, "morphs", path)
 
 
-def _erode_cover(verts, covered, margin=0.04):
+def _erode_cover(verts, covered, margin=0.015):
     """A covered vertex stays covered only if no uncovered one is within `margin` metres: the skin near a garment's edge
     stays drawn, so a hem that rides up when the body moves, or the gap between a top and trousers, never shows a hole
     through the body (bare skin at a hem is fine; a see-through gap is not)."""
@@ -2695,7 +2879,7 @@ def _cover_raster(bits, uv, size, faces, mask):
         bits[rows, cols] |= mask
 
 
-def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, rig=None, log=print):
+def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_reach=0.10, rig=None, log=print):
     """Where each garment covers the body, as bits in a texture on the body's UVs (docs/design/clothes-draw.md "Skin under
     clothes"): a body face is covered when a ray out of each of its corners along the skin's normal meets the garment
     within `reach` metres (or the garment lies just under the skin). Garment i that covers anything gets bit i (up to 32,
@@ -2739,10 +2923,16 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, rig=None,
             nl = inv3 @ n
             k = nl.length  # metres to the garment's units
             nl.normalize()
-            hit = tree.ray_cast(pl + nl * (0.004 * k), nl, reach * k)
-            if hit[0] is None:
+            # Out along the normal: cloth within `reach` covers the skin whichever way it faces; further out (up to
+            # `inside_reach`) only cloth seen from its inside does, as where a top bridges a cleavage, the underbust or the
+            # small of the back (sneed 2026-12-02: large breasts poked through a tank top whose cover was a sliver). Cloth
+            # seen from outside that far off is another part of the garment (the torso of a top beside a bare arm).
+            hit = tree.ray_cast(pl + nl * (0.004 * k), nl, inside_reach * k)
+            ok = hit[0] is not None and (hit[3] <= reach * k or hit[1].dot(nl) > 0.2)
+            if not ok:
                 hit = tree.ray_cast(pl + nl * (0.01 * k), -nl, 0.012 * k)  # the garment sunk just under the skin
-            covered[i] = hit[0] is not None
+                ok = hit[0] is not None
+            covered[i] = ok
         covered = _erode_cover(verts, covered)
         faces = [(v, l) for v, l in tris if covered[v[0]] and covered[v[1]] and covered[v[2]]]
         if len(faces) < 40:

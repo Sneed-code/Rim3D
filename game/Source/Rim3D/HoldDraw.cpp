@@ -431,6 +431,31 @@ FTransform HoldDraw::PlaceInAnchor(const colony::HoldPlace& Place, const FPoints
 	return FTransform(Turn, At - Turn.RotateVector(Point * Size));
 }
 
+FTransform HoldDraw::PlaceUnderarm(const colony::HoldPlace& Place, const FPoints& Points, float Size, const FVector& Grip, const FVector& Armpit, const FVector& Up)
+{
+	// The gun's own stock-to-grip line (a pistol grip under the stock line tilts it a little, so the butt, not the barrel,
+	// is what passes under the arm), turned onto the armpit-to-grip line with the gun's top kept up.
+	FVector Line = Points.Main - Points.Stock;
+	if (Line.SizeSquared() < 1.0)
+	{
+		Line = FVector::ForwardVector;
+	}
+	FVector Want = Grip - Armpit;
+	if (Want.SizeSquared() < 1.0)
+	{
+		Want = FVector::CrossProduct(Up, FVector::RightVector);
+	}
+	const FQuat GunFrame = FRotationMatrix::MakeFromXZ(Line.GetSafeNormal(), FVector::UpVector).ToQuat();
+	const FQuat BodyFrame = FRotationMatrix::MakeFromXZ(Want.GetSafeNormal(), Up.GetSafeNormal()).ToQuat();
+	const FQuat Turn = (FQuat(Want.GetSafeNormal(), FMath::DegreesToRadians(Place.roll)) * BodyFrame * GunFrame.Inverse()).GetNormalized();
+	// A stock shorter than the armpit-to-grip reach (the assault rifle, PC round 1: its butt ended at the elbow, the gun
+	// low at the hip) keeps its butt in the armpit and its grip comes back along the same line; a long one keeps its grip
+	// at the place and its stock runs back under the arm.
+	const double Stock = Line.Size() * Size;
+	const FVector GripAt = Stock < Want.Size() ? Armpit + Want.GetSafeNormal() * Stock : Grip;
+	return FTransform(Turn, GripAt - Turn.RotateVector(Points.Main * Size));
+}
+
 bool HoldDraw::FistFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out)
 {
 	if (!HasHand(Mesh, bRight))

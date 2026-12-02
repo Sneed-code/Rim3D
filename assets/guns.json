@@ -14,8 +14,8 @@
     {"def": "Melee_Zeushammer", "label": "Zeushammer", "credit": "Neon (our own model, Gemini 4 Neon), sneed 2026-12-01 huge-head rework", "art": {"name": "MeleeZeushammerHeavy", "fbx": "assets/raw/codex/Melee_ZeushammerHeavy/Melee_ZeushammerHeavy_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_ZeushammerHeavy", "normalOpenGL": true, "emissiveStrength": 3.0}},
     {"def": "Melee_BreachAxe", "label": "Breach axe", "credit": "Codex (our own model)", "art": {"name": "MeleeBreachAxe", "importRotation": [0, 0, 180], "importOffset": [-14, 0, 0], "fbx": "assets/raw/codex/Melee_BreachAxe/Melee_BreachAxe_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_BreachAxe", "normalOpenGL": true}},
     {"def": "Melee_Ikwa", "label": "Ikwa", "credit": "Codex (our own model)", "art": {"name": "MeleeIkwa", "fbx": "assets/raw/codex/Melee_Ikwa/Melee_Ikwa_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_Ikwa", "normalOpenGL": true}},
-    {"def": "Melee_Axe", "label": "Axe", "credit": "Codex (our own model)", "art": {"name": "MeleeAxe", "fbx": "assets/raw/codex/Melee_Axe/Melee_Axe_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_Axe", "normalOpenGL": true}},
-    {"def": "Melee_Warhammer", "label": "Warhammer", "credit": "Codex (our own model)", "art": {"name": "MeleeWarhammer", "fbx": "assets/raw/codex/Melee_Warhammer/Melee_Warhammer_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_Warhammer", "normalOpenGL": true}}
+    {"def": "Melee_Axe", "label": "Axe", "credit": "Codex (our own model)", "art": {"name": "MeleeAxe", "importRotation": [0, 0, 180], "fbx": "assets/raw/codex/Melee_Axe/Melee_Axe_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_Axe", "normalOpenGL": true}},
+    {"def": "Melee_Warhammer", "label": "Warhammer", "credit": "Codex (our own model)", "art": {"name": "MeleeWarhammer", "importRotation": [0, 0, 180], "fbx": "assets/raw/codex/Melee_Warhammer/Melee_Warhammer_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Melee_Warhammer", "normalOpenGL": true}}
   ],
   "guns": [
     {

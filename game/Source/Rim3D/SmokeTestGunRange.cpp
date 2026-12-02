@@ -16,6 +16,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -107,6 +108,7 @@ namespace
 		colony::Entity Player = colony::kNoEntity;
 		int32 PlayerSeed = 0;
 		bool bRandomPlayer = false;
+		FString PlayerLook;  // -GunRangePlayerLook=<file>: a creator look text (the title's Character.txt) for the player
 		TWeakObjectPtr<USkeletalMeshComponent> PlayerAppliedTo;
 		bool bControlled = false;
 		bool bArmed = false;
@@ -457,8 +459,20 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		{
 			const colony::DefDatabase* Defs = B->GetDefs().get();
 			const FSimPawnLooks From = Colonists[0]->looks >= 0 ? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(Colonists[0]->looks)], Defs) : FSimPawnLooks();
-			// You are the creator's generic woman (sneed); -GunRangeRandomPlayer gives a random one instead.
-			Pawns->SetLooksOverride(State->Player, State->bRandomPlayer ? CreatorPeople::RandomLooks(State->PlayerSeed, true, From) : CreatorPeople::DefaultLooks(true, From));
+			// You are the creator's generic woman (sneed); -GunRangeRandomPlayer gives a random one instead, and
+			// -GunRangePlayerLook=<file> a saved character (the title screen's Character.txt: sneed's own, 2026-12-02).
+			FString LookFile, LookText;
+			CreatorPeople::FLook Look;
+			if (FParse::Value(FCommandLine::Get(), TEXT("GunRangePlayerLook="), LookFile) && FFileHelper::LoadFileToString(LookText, *LookFile) &&
+				CreatorPeople::Decode(LookText.TrimStartAndEnd(), Look))
+			{
+				State->PlayerLook = LookText.TrimStartAndEnd();
+				Pawns->SetLooksOverride(State->Player, CreatorPeople::LooksFor(Look, From));
+			}
+			else
+			{
+				Pawns->SetLooksOverride(State->Player, State->bRandomPlayer ? CreatorPeople::RandomLooks(State->PlayerSeed, true, From) : CreatorPeople::DefaultLooks(true, From));
+			}
 		}
 		GunRangeStrip(*Sim, *B, State->Player);
 		// The rack: one of each gun, then each melee weapon, at the player's feet.
@@ -609,7 +623,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		// The random looks go on once each body's creator base is there (again if it is rebuilt).
 		if (ASimPawnActor* Actor = Pawns->FindPawn(State->Player); Actor && Actor->GetMakeHumanMesh() && State->PlayerAppliedTo.Get() != Actor->GetMakeHumanMesh())
 		{
-			if (State->bRandomPlayer ? CreatorPeople::ApplyRandom(State->PlayerSeed, true, *Actor) : CreatorPeople::ApplyDefault(true, *Actor))
+			if (!State->PlayerLook.IsEmpty())
+			{
+				Actor->ApplyCreatorLook(State->PlayerLook);
+				State->PlayerAppliedTo = Actor->GetMakeHumanMesh();
+			}
+			else if (State->bRandomPlayer ? CreatorPeople::ApplyRandom(State->PlayerSeed, true, *Actor) : CreatorPeople::ApplyDefault(true, *Actor))
 			{
 				State->PlayerAppliedTo = Actor->GetMakeHumanMesh();
 			}

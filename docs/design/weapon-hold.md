@@ -302,3 +302,25 @@ and no attack, block, finisher, clip or switch, the weapon eases (rate 2 a secon
 `places.rest` (low at the right side, blade down and forward), the off hand lets go and the body plays `restStance`. Any
 attack or block brings the off hand back to the grip at once (rate 12 a second). Guns keep both hands, since a held gun is
 always half aimed. Code: `WeaponDrawSubsystem` (`RestBlend`, `RestSeconds`), data: `Hold_TwoHandBlade`.
+
+## Carried under the arm (sneed, 2026-12-02)
+
+sneed: "rifles are still held wrong, it goes through the body. It's supposed to be under the armpit, not through the
+body (the AK47 makes the arm go through the body!)". The shoulder-pocket low ready put the butt in front of the shoulder
+and swung the gun across the chest, so the grip hand sat before the chest and the forearm sank into it (most on a large
+bust, which the torso capsule did not cover).
+
+- **`Hold_Rifle`'s ready place is `anchor: Underarm`**: `at` is where the grip hand holds (26 cm ahead, 6 in, 24 down from
+  the right shoulder joint, for a 1.80 m body: before the belly), `under` the armpit (2 back, 2 in, 14 down). The gun is
+  turned so its own butt-to-grip line runs back through the armpit (`HoldDraw::PlaceUnderarm`), its top up: the butt
+  tucks under the upper arm beside the ribs whatever the gun's length (a long stock reaches back past the armpit, a short
+  one ends under the arm), the muzzle points down about 20 degrees and a little across, and the right forearm runs
+  beside the body, not before it. It stays low whichever way the view looks; the shoulder-pocket slides (`WeaponReady*`)
+  no longer apply to it. The aimed place (butt in the shoulder pocket, cheek on the stock) and the rocket launchers' own
+  ready place on the shoulder are unchanged.
+- **The breasts are obstacles too**: while a gun's shape is given to the arm solver, each breast bone gets a ball (a fifth
+  of the shoulder width across, growing with the cube root of the breasts' size, set a little ahead of the bone) beside
+  the ribcage capsule, so neither arm is laid through a bust.
+- **The axe and the warhammer** (Codex, batch 16) came in with their heads facing back (their blade and hammer face were
+  modelled towards -Z, the game's blade edge is +Z): `importRotation [0, 0, 180]` in `assets/guns.json`, as the breach
+  axe.
