@@ -200,6 +200,8 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("aiCounterChance", r.aiCounterChance);
     num("lungeTopSpeed", r.lungeTopSpeed);
     num("lungeAccel", r.lungeAccel);
+    num("lungeCatchSpeed", r.lungeCatchSpeed);
+    num("lungeMaxSpeed", r.lungeMaxSpeed);
     num("lungeFleeSpeed", r.lungeFleeSpeed);
     num("lungeRunSpeed", r.lungeRunSpeed);
     num("aiLungeCarryShare", r.aiLungeCarryShare);
@@ -926,7 +928,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     if (kind == SoulsAttack::Running) {
         ++lunges_;
         if (const Mover* mv = reg.try_get<Mover>(pawn)) {
-            m.lungeSpeed = std::min(std::sqrt(mv->vx * mv->vx + mv->vy * mv->vy), souls_.lungeTopSpeed / static_cast<float>(kStepsPerRealSecondAt1x));
+            m.lungeSpeed = std::min(std::sqrt(mv->vx * mv->vx + mv->vy * mv->vy), soulsLungeTop(pawn, target) / static_cast<float>(kStepsPerRealSecondAt1x));
         }
     }
     if (kind == SoulsAttack::Thrust) {
@@ -1121,6 +1123,17 @@ void MeleeSystem::soulsEnd(Entity pawn, Melee& m) {
     m.chargeSteps = -1;
     m.buffered = SoulsAttack::None;
     combat_.motion().stop(pawn);
+    // Out of a running lunge the run goes on at the pace the lunge kept (sneed 2026-12-02: no stop before the chase picks
+    // up again): the walk starts from it instead of from a stand.
+    entt::registry& reg = things_.registry();
+    if (m.kind == SoulsAttack::Running && !m.player && m.lungeSpeed > 1e-4f && !reg.all_of<PlayerControl>(pawn)) {
+        Mover* mv = reg.try_get<Mover>(pawn);
+        const Posture* posture = reg.try_get<Posture>(pawn);
+        if (mv != nullptr && posture != nullptr) {
+            mv->vx = posture->facingX * m.lungeSpeed;
+            mv->vy = posture->facingY * m.lungeSpeed;
+        }
+    }
 }
 
 bool MeleeSystem::soulsRollGate(Entity pawn, std::string* why) {
@@ -2035,11 +2048,16 @@ void MeleeSystem::soulsLungeCarry(Entity pawn, Melee& m) {
         return;
     }
     const float perStep = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
-    const float top = souls_.lungeTopSpeed * perStep;
+    const float top = soulsLungeTop(pawn, m.target) * perStep;
     const float accel = std::max(1e-4f, souls_.lungeAccel * perStep * perStep);
     float want = 0.0f;
-    if (m.phase == MeleePhase::Windup && !m.committed && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) &&
-        reg.all_of<Position>(m.target)) {
+    const bool targetHere = m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && reg.all_of<Position>(m.target);
+    if (((m.phase == MeleePhase::Windup && m.committed) || (m.phase == MeleePhase::Recovery && !m.player)) && targetHere) {
+        // The line is fixed: it keeps pace with a target running off, so the blow still meets it (sneed 2026-12-02: they
+        // ran up, slowed and the backpedalling player was out of reach before the blow). The fighter AI runs on through
+        // its recovery after one still running off, into the chase.
+        want = std::min(top, std::max(0.0f, awaySpeed(pawn, m.target)) * perStep);
+    } else if (m.phase == MeleePhase::Windup && !m.committed && targetHere) {
         const Position& a = reg.get<Position>(pawn);
         const Position& b = reg.get<Position>(m.target);
         if (a.level == b.level) {
@@ -2055,12 +2073,14 @@ void MeleeSystem::soulsLungeCarry(Entity pawn, Melee& m) {
                 ideal = std::max(ideal, souls_.shieldRoom + bodyExtra);
             }
             const int left = std::max(1, m.stepsLeft);
-            const float lead = std::max(0.0f, awaySpeed(pawn, m.target)) * perStep * static_cast<float>(left);
+            const float away = std::max(0.0f, awaySpeed(pawn, m.target)) * perStep;
+            const float lead = away * static_cast<float>(left);
             const float need = d + lead - clipLeft - ideal;
             if (need > 0.0f) {
-                // Just in time for the blow (need over the steps left), never faster than it could still come down to a
-                // stand in what is left (v^2 = 2 a s).
-                want = std::min({top, need / static_cast<float>(left), std::sqrt(2.0f * accel * need) + accel});
+                // Just in time for the blow (need over the steps left), never faster than it could still come down to the
+                // target's own pace in what is left of the gap (v^2 = 2 a s, relative to a target running off).
+                const float gap = std::max(0.0f, d - clipLeft - ideal);
+                want = std::min({top, need / static_cast<float>(left), away + std::sqrt(2.0f * accel * gap) + accel});
             }
         }
     }
@@ -2083,6 +2103,11 @@ void MeleeSystem::soulsLungeCarry(Entity pawn, Melee& m) {
     }
 }
 
+float MeleeSystem::soulsLungeTop(Entity pawn, Entity target) const {
+    const float away = target != kNoEntity ? std::max(0.0f, awaySpeed(pawn, target)) : 0.0f;
+    return std::min(std::max(souls_.lungeTopSpeed, away + souls_.lungeCatchSpeed), std::max(souls_.lungeTopSpeed, souls_.lungeMaxSpeed));
+}
+
 bool MeleeSystem::aiLunge(Entity pawn, Entity victim) {
     entt::registry& reg = things_.registry();
     if (!souls_.enabled || !hasLunge(pawn) || !ready(pawn) || !reg.valid(victim) || !things_.spawned(victim) ||
@@ -2093,11 +2118,13 @@ bool MeleeSystem::aiLunge(Entity pawn, Entity victim) {
         m != nullptr && (now() < m->openUntil || now() < m->attackAfter || (m->kind == SoulsAttack::Running && now() < m->endedAt + souls_.aiLungeGapSteps))) {
         return false;
     }
-    if (stamina(pawn) < souls_.kinds[soulsIndex(SoulsAttack::Running)].stamina) {
-        return false;  // not enough breath for it: it closes in on foot
-    }
     const float away = awaySpeed(pawn, victim);
     const bool gettingAway = away > souls_.lungeFleeSpeed;
+    // Not enough breath for it: it closes in on foot. At a target running off any breath left will do (sneed 2026-12-02:
+    // the chase's sprint had spent it, and the chaser only ever followed).
+    if (gettingAway ? stamina(pawn) <= 0.0f : stamina(pawn) < souls_.kinds[soulsIndex(SoulsAttack::Running)].stamina) {
+        return false;
+    }
     if (!gettingAway && !runningPace(pawn)) {
         return false;  // a target standing its ground and an attacker not running at it: the standing attacks
     }
@@ -2116,11 +2143,14 @@ bool MeleeSystem::aiLunge(Entity pawn, Entity victim) {
     const float clipStep = std::max(0.0f, motion.forwardAt(c->def, c->hitSeconds)) * motion.sizeScale(pawn);
     const float bodyExtra = std::max(0.0f, motion.bodyRadius(victim) - kPawnRadius);
     const float ideal = std::max(0.55f, reach(pawn) - souls_.idealInset) + bodyExtra;
-    const float carry = souls_.lungeTopSpeed * souls_.aiLungeCarryShare * seconds;
-    const float lead = std::max(0.0f, away) * seconds;
-    // From no further than the clip's step and the carry bring it in time (less the target's lead); running in at one
-    // standing still, not from right on top of it (the standing attacks are for that).
-    const float farthest = ideal + clipStep + carry - lead;
+    // From no further than the clip's step and the carry bring it in time (less the target's lead): what it gains on the
+    // target over the wind-up at aiLungeCarryShare of the lunge's top speed, never less than keeping pace with one running
+    // off (sneed 2026-12-02: the old sum went below the reach at a full-run backpedal, so it stopped and wound up a standing
+    // blow instead). Running in at one standing still, not from right on top of it (the standing attacks are for that).
+    const float top = soulsLungeTop(pawn, victim);
+    const float lead = std::max(0.0f, away);
+    const float carry = std::max(0.0f, top * souls_.aiLungeCarryShare - (gettingAway ? lead : 0.0f)) * seconds;
+    const float farthest = ideal + clipStep + (gettingAway ? std::max(carry, (top - lead) * 0.5f * seconds) : carry - lead * seconds);
     const float nearest = gettingAway ? 0.0f : ideal + 0.5f * clipStep;
     if (d > farthest || d < nearest) {
         return false;

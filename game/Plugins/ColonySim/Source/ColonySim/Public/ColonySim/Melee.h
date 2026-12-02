@@ -610,6 +610,9 @@ private:
     const SoulsMoveset* soulsSetFor(Entity pawn, SoulsAttack kind) const;
     const MotionClip* soulsFirstClip(Entity pawn, SoulsAttack kind) const;
     void soulsLungeCarry(Entity pawn, Melee& m);
+    // A running lunge's top speed at `target` (m/s): lungeTopSpeed, or faster than a target running off by lungeCatchSpeed,
+    // never over lungeMaxSpeed (sneed 2026-12-02: a player backpedalling at a full run must still be run down).
+    float soulsLungeTop(Entity pawn, Entity target) const;
     // Footwork into a blow and push-back (sneed 2026-11-29; souls-combat.md "Advance and push-back").
     void soulsAdvanceCarry(Entity pawn, Melee& m);
     void soulsPushBack(Entity attacker, Melee& m, Entity victim);

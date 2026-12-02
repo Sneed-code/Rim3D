@@ -147,6 +147,77 @@ LungeChase lungeTestChase(uint64_t seed, const char* weapon, int steps) {
     return out;
 }
 
+// sneed 2026-12-02 ("when I fight pawns with a gun I just backpedal; they run up to me, stop and prepare to attack. They
+// are to keep running into me, a running attack, so they actually hit me as I run backwards"): the player backs off with a
+// gun at its full run (the human pace, 4.6 m/s, times GaitRules runFactor 1.4: 6.44 m/s) from a raider 8 m off.
+struct LungeBackpedal {
+    int hits = 0;
+    int firstHitStep = -1;
+    int lunges = 0;
+    int standingSwings = 0;  // swings that weren't running lunges while the hero ran off
+    int stalls = 0;          // times the raider stood (under 1 m/s) 3 steps or more within 3 m, not swinging, while the hero ran off
+    int stallSteps = 0;      // all such steps (a lone step as a lunge hands back to the run is no stop)
+};
+
+LungeBackpedal lungeTestBackpedal(uint64_t seed, const char* weapon, int steps) {
+    LungeBackpedal out;
+    SimSettings settings;
+    settings.seed = seed;
+    settings.mapSize = 192;
+    settings.flatMap = true;
+    auto sim = std::make_unique<Sim>(settings, lungeTestDefs());
+    for (int x = 0; x < 192; ++x) {
+        for (int y = 88; y < 104; ++y) {
+            sim->plants().remove(CellPos{x, y, 0});
+        }
+    }
+    const float pace = 4.6f * sim->gaitRules().runFactor;
+    const Entity hero = lungeTestHero(*sim, 170.5f, 96.5f, "Gun_AssaultRifle");
+    const Entity raider = lungeTestPawn(*sim, 178.5f, 96.5f, weapon);
+    sim->submit(SetFactionCommand{raider, 2});
+    if (weapon == nullptr) {
+        sim->submit(SetFightResponseCommand{raider, FightResponse::Fists});
+    }
+    entt::registry& reg = sim->things().registry();
+    Position last = reg.get<Position>(raider);
+    int run = 0;
+    for (int s = 0; s < steps; ++s) {
+        const Position& h = reg.get<Position>(hero);
+        // Ground slows the player the way Unreal moves it (ProtagonistPawn: walkSpeedFactor).
+        const float ground = walkSpeedFactor(sim->map(), h.x, h.y, -1.0f, 0.0f);
+        sim->submit(DirectMoveCommand{hero, h.x - pace * ground / static_cast<float>(kStepsPerRealSecondAt1x), h.y});
+        lungeTestFace(*sim, hero, 1.0f, 0.0f);
+        reg.replace<Health>(hero, Health{});
+        sim->health().refresh(hero);
+        sim->step();
+        for (const Event& e : sim->events()) {
+            if (e.type == EventType::MeleeHit && e.thing == raider && e.target == hero) {
+                ++out.hits;
+                out.firstHitStep = out.firstHitStep < 0 ? s : out.firstHitStep;
+            }
+            if (e.type == EventType::MeleeSwing && e.thing == raider && sim->melee().attackKind(raider) != SoulsAttack::Running &&
+                sim->melee().awaySpeed(raider, hero) > sim->melee().souls().lungeRunSpeed) {
+                ++out.standingSwings;
+            }
+        }
+        const Position& r = reg.get<Position>(raider);
+        const Position& hh = reg.get<Position>(hero);
+        const float rpace = std::hypot(r.x - last.x, r.y - last.y) * static_cast<float>(kStepsPerRealSecondAt1x);
+        last = r;
+        const Melee* m = reg.try_get<Melee>(raider);
+        const bool swinging = m != nullptr && m->phase != MeleePhase::Ready;
+        const bool stood = !swinging && rpace < 1.0f && std::hypot(r.x - hh.x, r.y - hh.y) < 3.0f && sim->melee().awaySpeed(raider, hero) > 3.0f;
+        run = stood ? run + 1 : 0;
+        out.stalls += run == 3 ? 1 : 0;
+        out.stallSteps += stood ? 1 : 0;
+        if (hh.x < 8.0f) {
+            break;
+        }
+    }
+    out.lunges = static_cast<int>(sim->melee().lunges());
+    return out;
+}
+
 }  // namespace
 
 TEST_CASE("Lunge: every weapon kind and the bare fists have a running lunge, and it takes 6 poise") {
@@ -328,4 +399,18 @@ TEST_CASE("Lunge: a lunge under way comes back from a save as it was, and goes o
         loaded->step();
     }
     CHECK(loaded->stateHash() == sim->stateHash());
+}
+
+TEST_CASE("Lunge: a player backpedalling at a full run with a gun is run down and hit, the raider never stops to wind up") {
+    for (const char* weapon : {"Melee_Club", "Melee_Gladius", "Melee_Longsword", "Melee_Spear", static_cast<const char*>(nullptr)}) {
+        const std::string name = weapon != nullptr ? weapon : "fists";
+        const LungeBackpedal c = lungeTestBackpedal(31, weapon, 20 * 30);
+        MESSAGE(name << ": blows " << c.hits << " (first at step " << c.firstHitStep << "), lunges " << c.lunges
+                     << ", standing swings " << c.standingSwings << ", stops " << c.stalls << " (" << c.stallSteps << " slow steps)");
+        CHECK_MESSAGE(c.hits >= 3, name);  // caught again and again over 20 s, not once by luck
+        CHECK_MESSAGE(c.firstHitStep >= 0, name);
+        CHECK_MESSAGE(c.firstHitStep < 8 * 30, name);  // from 8 m off it lands within 8 s
+        CHECK_MESSAGE(c.standingSwings == 0, name);   // only running attacks at one running off
+        CHECK_MESSAGE(c.stalls == 0, name);           // no run, stop, wind up
+    }
 }

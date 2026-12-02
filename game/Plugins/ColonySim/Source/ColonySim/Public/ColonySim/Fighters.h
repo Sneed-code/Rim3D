@@ -439,6 +439,10 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    // A melee fighter after a target running off (sneed 2026-12-02): with a clear straight line it runs straight at where
+    // the target is about to be, every step, instead of along a path planned to where it was (that ran out under it and it
+    // stood while the next was found). True if it is running it down.
+    bool runDown(Entity pawn, Fighter& f);
     bool startPounce(Entity pawn, Fighter& f);
     bool startSuicide(Entity pawn, const Fighter& f);
     void detonate(Entity pawn);
