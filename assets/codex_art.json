@@ -574,6 +574,7 @@
   "Gun_RecurveBow": {
    "kind": "gun",
    "turn": "xz-swap",
+   "splitParts": true,
    "parts": [
     "String",
     "Arrow"
@@ -1107,6 +1108,7 @@
   "Gun_Greatbow": {
    "kind": "gun",
    "turn": "xz-swap",
+   "splitParts": true,
    "parts": [
     "String",
     "Arrow"
@@ -1118,6 +1120,7 @@
   "Gun_ShortBow": {
    "kind": "gun",
    "turn": "xz-swap",
+   "splitParts": true,
    "parts": [
     "String",
     "Arrow"

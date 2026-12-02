@@ -578,6 +578,7 @@ private:
 	TArray<uint8> ArmBones;     // by compact pose index: 1 for a clavicle and everything under it
 	FCompactPoseBoneIndex Pelvis = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex Spine = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex UpperArms[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 };
 
 /**
@@ -824,6 +825,7 @@ protected:
 		Out = Locomotion.Stats;
 		Out.Kicks = HitLayer.Kicks;
 		Out.ArmKicksStopped = HitLayer.ArmKicksStopped;
+		Out.UpperArmsHeld = UpperArmsHeld;
 		Out.WobbleDegrees = HitLayer.WobbleDegrees;
 		Out.MaxWobbleDegrees = HitLayer.MaxWobbleDegrees;
 		Out.LimpNow = HitLayer.LimpNow;
@@ -844,6 +846,7 @@ public:
 	float RecentSpeed = 0.0f;
 	/** Frames an upper-body swing on the move had its waist turn held back (PawnUpperMovingTwist), for the smokes. */
 	int32 UpperTwistHeld = 0;
+	int32 UpperArmsHeld = 0;  // upper arms held in the body's frame under a hit react (EvaluateSlotted)
 
 private:
 	FSimPawnHitLayerNode HitLayer;
@@ -1070,6 +1073,12 @@ void FSimPawnUpperSlotNode::CacheBones_AnyThread(const FAnimationCacheBonesConte
 	}
 	const int32 ClavicleL = Ref.FindBoneIndex(TEXT("clavicle_l"));
 	const int32 ClavicleR = Ref.FindBoneIndex(TEXT("clavicle_r"));
+	const TCHAR* const UpperArmNames[2] = {TEXT("upperarm_l"), TEXT("upperarm_r")};
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const int32 UpperArmRef = Ref.FindBoneIndex(UpperArmNames[Side]);
+		UpperArms[Side] = UpperArmRef != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(UpperArmRef)) : FCompactPoseBoneIndex(INDEX_NONE);
+	}
 	ArmBones.SetNumZeroed(Count);
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -1152,9 +1161,22 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 			}
 		}
 	}
-	Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * SlottedSpine).GetNormalized());
-	// A hit react or stagger leaves the arms as they were beneath it (in their own frames, so they ride the reeling chest).
+	// A hit react or stagger leaves the arms as they were beneath it. The shoulders ride the reeling chest, but each upper
+	// arm keeps the way it pointed in the body's own frame (sneed 2026-12-02, asked twice: an idle pawn shot swung its right
+	// arm into its body and back; the arm, kept in its own frame, was carried round by the chest's twist and bend).
 	const float ArmsKept = Proxy ? FMath::Clamp(Proxy->Inputs.UpperArmsKept, 0.0f, 1.0f) : 0.0f;
+	FQuat UpperArmHeld[2] = {FQuat::Identity, FQuat::Identity};
+	if (ArmsKept > 0.0f)
+	{
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			if (UpperArms[Side].IsValid())
+			{
+				UpperArmHeld[Side] = PawnUpperComponent(Output.Pose, UpperArms[Side]).GetRotation();
+			}
+		}
+	}
+	Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * SlottedSpine).GetNormalized());
 	for (FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
 		if (BoneWeights[Bone.GetInt()] > 0.0f)
@@ -1170,6 +1192,25 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 				continue;
 			}
 			Output.Pose[Bone] = Slotted.Pose[Bone];
+		}
+	}
+	if (ArmsKept > 0.0f)
+	{
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FCompactPoseBoneIndex Arm = UpperArms[Side];
+			const FCompactPoseBoneIndex ArmParent = Arm.IsValid() ? Output.Pose.GetParentBoneIndex(Arm) : FCompactPoseBoneIndex(INDEX_NONE);
+			if (!ArmParent.IsValid())
+			{
+				continue;
+			}
+			const FQuat ParentNow = PawnUpperComponent(Output.Pose, ArmParent).GetRotation();
+			const FQuat Held = (ParentNow.Inverse() * UpperArmHeld[Side]).GetNormalized();
+			Output.Pose[Arm].SetRotation(FQuat::Slerp(Output.Pose[Arm].GetRotation(), Held, ArmsKept).GetNormalized());
+			if (Proxy)
+			{
+				++Proxy->UpperArmsHeld;
+			}
 		}
 	}
 	Output.Curve.Combine(Slotted.Curve);

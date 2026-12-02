@@ -548,6 +548,12 @@ def prep(src_root, name, entry):
         export(kept[:1], out)  # the body; each moving part to its own file, in the same frame
         for o in kept[1:]:
             export([o], os.path.join(folder, f"{o.name}_Game.fbx"))
+    elif kind == "gun" and entry.get("splitParts") and len(kept) > 1:
+        # The bows: Unreal's FBX import joined the String and Arrow into the body (2026-12-02), so each part goes to its
+        # own <Name>_<part>_Game.fbx (guns.json "partFbx"), all in the same frame.
+        export(kept[:1], out)
+        for o in kept[1:]:
+            export([o], os.path.join(folder, f"{name}_{o.name}_Game.fbx"))
     else:
         export(kept, out)
     print(f"CODEXPREP {name}: {kind}, turned {turn}, {info['sizeM']} m, parts {list(info['parts'])}, slots {list(slots)} -> {out}")

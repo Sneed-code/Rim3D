@@ -324,7 +324,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			continue;
 		}
 		const FString Dest = FString(ListEntry.Value) / Name;
-		if (FString(ListEntry.Value) == GunArtBuildingRoot)
+		if (FString(ListEntry.Value) == GunArtBuildingRoot || (Art->HasField(TEXT("clean")) && Art->GetBoolField(TEXT("clean"))))
 		{
 			// Start clean so the combined mesh can be renamed to SM_<name> again (it imports as <file name>).
 			IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Dest), false, true);
@@ -372,13 +372,40 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			Task->bReplaceExisting = true;
 			Task->bSave = true;
 			Task->Options = Options;
-			Tools.ImportAssetTasks({Task});
-			Meshes.Reset();
-			for (UObject* Object : Task->GetObjects())
+			// "partFbx": parts written to files of their own (the bows' String and Arrow, which one file's import joined
+			// into the body), each imported whole into the same folder; the mesh is named after its file.
+			TArray<UAssetImportTask*> Tasks = {Task};
+			const TArray<TSharedPtr<FJsonValue>>* PartFiles = nullptr;
+			if (Art->TryGetArrayField(TEXT("partFbx"), PartFiles))
 			{
-				if (UStaticMesh* Mesh = Cast<UStaticMesh>(Object))
+				for (const TSharedPtr<FJsonValue>& PartFile : *PartFiles)
 				{
-					Meshes.Add(Mesh);
+					const FString PartPath = GunArtResolve(PartFile->AsString());
+					if (!FPaths::FileExists(PartPath))
+					{
+						UE_LOG(LogGunArt, Warning, TEXT("%s: part file %s is not there"), *Name, *PartPath);
+						continue;
+					}
+					UAssetImportTask* PartTask = NewObject<UAssetImportTask>();
+					PartTask->Filename = PartPath;
+					PartTask->DestinationPath = Dest;
+					PartTask->bAutomated = true;
+					PartTask->bReplaceExisting = true;
+					PartTask->bSave = true;
+					PartTask->Options = Options;
+					Tasks.Add(PartTask);
+				}
+			}
+			Tools.ImportAssetTasks(Tasks);
+			Meshes.Reset();
+			for (UAssetImportTask* Done : Tasks)
+			{
+				for (UObject* Object : Done->GetObjects())
+				{
+					if (UStaticMesh* Mesh = Cast<UStaticMesh>(Object))
+					{
+						Meshes.Add(Mesh);
+					}
 				}
 			}
 		};
@@ -566,7 +593,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			}
 		}
 		// A building's or item's single mesh goes to <root>/<name>/SM_<name>, the path its def's visual.mesh names.
-		if (FString(ListEntry.Value) == GunArtBuildingRoot)
+		if (FString(ListEntry.Value) == GunArtBuildingRoot || (Art->HasField(TEXT("clean")) && Art->GetBoolField(TEXT("clean"))))
 		{
 			if (Meshes.Num() != 1)
 			{

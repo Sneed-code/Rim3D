@@ -103,6 +103,8 @@ struct FSimPawnAnimStats
 	int32 Kicks = 0;
 	/** Frames an arm's kick had its swing in toward the chest dropped (the body stops an arm knocked across it). */
 	int32 ArmKicksStopped = 0;
+	/** Upper arms held pointing as they were in the body's frame under a hit react (the chest no longer carries them round). */
+	int32 UpperArmsHeld = 0;
 	float WobbleDegrees = 0.0f;
 	float MaxWobbleDegrees = 0.0f;
 	float LimpNow = 0.0f;
