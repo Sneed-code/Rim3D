@@ -91,6 +91,11 @@ inline TArrayView<const FPawnArkitWeight> PawnArkitExpression(const char* Name)
 		{"Pout", {{TEXT("mouthShrugLower"), 0.60f}, {TEXT("mouthPucker"), 0.25f}, {TEXT("mouthFrownLeft"), 0.35f}, {TEXT("mouthFrownRight"), 0.35f}, {TEXT("browInnerUp"), 0.35f}}},
 		{"Sip", {{TEXT("mouthPucker"), 0.80f}, {TEXT("mouthFunnel"), 0.40f}}},
 		{"Asleep", TArray<FPawnArkitWeight>(PawnExpressionAsleep, UE_ARRAY_COUNT(PawnExpressionAsleep))},
+		// Contempt (FACS R12A+R14A): one corner pulled up and back into a dimple, the lids a little heavy, the chin up.
+		// Not on the creator's list; the living contempt face (PawnEmotionExpression) wears it.
+		{"Contempt", {{TEXT("mouthSmileRight"), 0.40f}, {TEXT("mouthDimpleRight"), 0.50f}, {TEXT("mouthPressRight"), 0.15f},
+			{TEXT("noseSneerRight"), 0.15f}, {TEXT("cheekSquintRight"), 0.15f}, {TEXT("eyeSquintLeft"), 0.15f}, {TEXT("eyeSquintRight"), 0.20f},
+			{TEXT("eyeBlinkLeft"), 0.15f}, {TEXT("eyeBlinkRight"), 0.15f}, {TEXT("browDownLeft"), 0.15f}, {TEXT("mouthShrugLower"), 0.15f}}},
 	};
 	for (const FEntry& Entry : Entries)
 	{
@@ -100,6 +105,18 @@ inline TArrayView<const FPawnArkitWeight> PawnArkitExpression(const char* Name)
 		}
 	}
 	return {};
+}
+
+/** The made expression a sim emotion wears on a living face (sneed 2026-12-02: the captured actors "basically talk and
+ *  distort the face ... find better ones that only convey the emotions"): the captured talk is kept only for talking;
+ *  otherwise the face is this expression, alive with the actor's own blinks, glances and brow movements
+ *  (FPawnFaceMocapLibrary::EmotionFrame). Neutral has none (a calm face). */
+inline const char* PawnEmotionExpression(FName Emotion)
+{
+	static const FName Happiness(TEXT("happiness")), Anger(TEXT("anger")), Sadness(TEXT("sadness")), Fear(TEXT("fear")),
+		Surprise(TEXT("surprise")), Disgust(TEXT("disgust")), Contempt(TEXT("contempt"));
+	return Emotion == Happiness ? "Smile" : Emotion == Anger ? "Angry" : Emotion == Sadness ? "Sad" : Emotion == Fear ? "Afraid"
+		: Emotion == Surprise ? "Surprised" : Emotion == Disgust ? "Disgusted" : Emotion == Contempt ? "Contempt" : nullptr;
 }
 
 /** How long the pain face holds after a hit (game seconds), and how fast the faces come and go. */

@@ -1,6 +1,12 @@
 # Status
 
-Updated 2026-12-01.
+Updated 2026-12-02.
+
+Living faces instead of talking actors (sneed, 2026-12-02; Unreal; `faces-mocap.md`): **the expression viewer's 8 actor
+emotions and every pawn's quiet face no longer talk**. Each emotion wears its made expression (happiness the smile, anger
+angry, sadness sad, fear afraid, surprise surprised, disgust disgusted, a new one-sided smirk for contempt, neutral calm),
+gently breathing, with a real actor's blinks, glances and brow movements, and no lips moving. Only a pawn that is
+actually talking still plays the actor's whole face.
 
 Two-handed fast strings, hit reactions by swing, one hand at rest (sneed, 2026-12-01; sim, data, Unreal, Mixamo clips;
 `souls-combat.md` "Two-handed light strings", "Hit reactions by swing", `weapon-hold.md` "One hand at rest"): **two-handed

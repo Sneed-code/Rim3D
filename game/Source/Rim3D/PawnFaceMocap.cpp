@@ -33,7 +33,6 @@ void FPawnFaceMocapLibrary::Load()
 {
 	for (int32 c = 0; c < Channels; ++c)
 	{
-		Quiet[c] = 1.0f;
 		Gain[c] = 1.0f;
 	}
 	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/face_mocap"));
@@ -84,6 +83,13 @@ void FPawnFaceMocapLibrary::Load()
 			UE_LOG(LogFaceMocap, Warning, TEXT("Clip %s is broken (%d bytes for %d frames)"), *Clip.Name, Clip.Data.Num(), Clip.Frames);
 			continue;
 		}
+		for (int32 f = 0; f < Clip.Frames; ++f)
+		{
+			for (int32 c = 0; c < Channels; ++c)
+			{
+				Clip.Mean[c] += static_cast<float>(Clip.Data[f * Channels + c]) / 255.0f / static_cast<float>(Clip.Frames);
+			}
+		}
 		ByEmotion.FindOrAdd(Clip.Emotion).Add(Clips.Num());
 		Clips.Add(MoveTemp(Clip));
 	}
@@ -105,16 +111,19 @@ void FPawnFaceMocapLibrary::Load()
 			}
 		}
 	}
-	const TSharedPtr<FJsonObject>* QuietJson = nullptr;
-	if (MapJson->TryGetObjectField(TEXT("quiet"), QuietJson))
+	// The living faces: blinks and glances straight from the capture, the brows' movement, each emotion's made expression.
+	for (int32 c = 0; c < Channels; ++c)
 	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Curve : (*QuietJson)->Values)
+		FromCapture[c] = ChannelNames[c].StartsWith(TEXT("eyeBlink")) || ChannelNames[c].StartsWith(TEXT("eyeLook"));
+		BrowMotion[c] = ChannelNames[c].StartsWith(TEXT("brow"));
+	}
+	for (const TPair<FName, TArray<int32>>& Emotion : ByEmotion)
+	{
+		TArray<float>& Curves = EmotionCurves.Add(Emotion.Key);
+		Curves.Init(0.0f, Channels);
+		if (const char* Made = PawnEmotionExpression(Emotion.Key))
 		{
-			const int32 Channel = ChannelNames.IndexOfByKey(Curve.Key);
-			if (Channel != INDEX_NONE)
-			{
-				Quiet[Channel] = static_cast<float>(Curve.Value->AsNumber());
-			}
+			AddNamedCurves(PawnArkitExpression(Made), 1.0f, Curves.GetData());
 		}
 	}
 	const TSharedPtr<FJsonObject>* GainJson = nullptr;
@@ -204,11 +213,21 @@ void FPawnFacePlayer::Tick(float Delta, FName WantEmotion, bool bWantTalking, FR
 	const float Tau = SinceChange < 0.6f ? 0.35f : 0.08f;
 	const float Ease = bStarted ? 1.0f - FMath::Exp(-Delta / Tau) : 1.0f;
 	bStarted = true;
+	float Want[FPawnFaceMocapLibrary::Channels];
+	if (bTalking)
+	{
+		for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
+		{
+			Want[c] = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f;
+		}
+	}
+	else
+	{
+		Library.EmotionFrame(Emotion, *Playing, At, Time, static_cast<float>(Clip), Want);
+	}
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		const float Raw = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f;
-		const float Want = Raw * (bTalking ? 1.0f : Library.Quiet[c]);
-		Curves[c] += (Want - Curves[c]) * Ease;
+		Curves[c] += (Want[c] - Curves[c]) * Ease;
 	}
 }
 
@@ -270,6 +289,31 @@ FVector4f FPawnFaceMocapLibrary::Wrinkles(const float* In) const
 		0.6f * Either(TEXT("mouthUpperUpLeft"), TEXT("mouthUpperUpRight")));
 	const float Nose = Either(TEXT("noseSneerLeft"), TEXT("noseSneerRight"));
 	return FVector4f(Forehead, Furrow, Smile, Nose);
+}
+
+void FPawnFaceMocapLibrary::EmotionFrame(FName Emotion, const FClip& Clip, float At, float Time, float Phase, float* Out) const
+{
+	const int32 Frame = FMath::Clamp(FMath::FloorToInt32(At), 0, FMath::Max(Clip.Frames - 2, 0));
+	const float Between = FMath::Clamp(At - static_cast<float>(Frame), 0.0f, 1.0f);
+	const uint8* A = Clip.Data.GetData() + Frame * Channels;
+	const uint8* B = A + (Clip.Frames > 1 ? Channels : 0);
+	const TArray<float>* Made = EmotionCurves.Find(Emotion);
+	// The made expression is written as the face should look; the capture's curves get captureGain on top later.
+	const float Sway = (1.0f + LivingSway * FMath::Sin(UE_TWO_PI * Time / LivingSwaySeconds + Phase * 1.7f)) / FMath::Max(CaptureGain, 0.01f);
+	for (int32 c = 0; c < Channels; ++c)
+	{
+		const float Raw = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f;
+		float Curve = Made && Made->Num() == Channels ? (*Made)[c] * Sway : 0.0f;
+		if (FromCapture[c])
+		{
+			Curve += Raw;
+		}
+		else if (BrowMotion[c])
+		{
+			Curve += (Raw - Clip.Mean[c]) * BrowMotionShare;
+		}
+		Out[c] = FMath::Max(Curve, 0.0f);
+	}
 }
 
 void FPawnFacePlayer::AddCurves(float* Out, float Amount) const
@@ -404,7 +448,8 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
 		}
 		return;
 	}
-	// A captured take, from its start, faded in and out by the same curve (the actor was talking: the mouth moves too).
+	// A living face (the emotion's made expression with a take's blinks, glances and brows, no talking), from the take's
+	// start, faded in and out by the same curve.
 	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
 	const TArray<int32>* Takes = Library.ByEmotion.Find(Emotion);
 	if (!Library.IsLoaded() || !Takes || Takes->IsEmpty() || Amount <= 0.0f)
@@ -417,12 +462,10 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
 		return;
 	}
 	const float At = FMath::Clamp(FMath::Min(Time, InSeconds + Hold + OutSeconds) * Library.Fps, 0.0f, static_cast<float>(Clip.Frames - 1));
-	const int32 Frame = FMath::Min(FMath::FloorToInt32(At), Clip.Frames - 2);
-	const float Between = At - static_cast<float>(Frame);
-	const uint8* A = Clip.Data.GetData() + Frame * FPawnFaceMocapLibrary::Channels;
-	const uint8* B = A + FPawnFaceMocapLibrary::Channels;
+	float Living[FPawnFaceMocapLibrary::Channels];
+	Library.EmotionFrame(Emotion, Clip, At, Time, static_cast<float>(Take), Living);
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
-		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount * Library.CaptureGain;
+		Curves[c] += Living[c] * Amount * Library.CaptureGain;
 	}
 }
