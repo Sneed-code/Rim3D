@@ -593,7 +593,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			}
 		}
 		// A building's or item's single mesh goes to <root>/<name>/SM_<name>, the path its def's visual.mesh names.
-		if (FString(ListEntry.Value) == GunArtBuildingRoot || (Art->HasField(TEXT("clean")) && Art->GetBoolField(TEXT("clean"))))
+		if (FString(ListEntry.Value) == GunArtBuildingRoot)
 		{
 			if (Meshes.Num() != 1)
 			{

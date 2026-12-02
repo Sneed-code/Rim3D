@@ -366,3 +366,36 @@ bool UWeaponDrawSubsystem::GetBowState(colony::Entity Pawn, float& OutDrawCm, fl
 	}
 	return false;
 }
+
+FString UWeaponDrawSubsystem::DescribeBowString(colony::Entity Pawn) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	if (!Found)
+	{
+		return FString();
+	}
+	for (const FDisplayed& Shown : Found->Slots)
+	{
+		const UStaticMeshComponent* BowBody = Shown.Component.Get();
+		if (!Shown.bBow || !BowBody || !BowBody->IsVisible())
+		{
+			continue;
+		}
+		FString Out = FString::Printf(TEXT("nock %s"), *Shown.BowNock.ToCompactString());
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const UStaticMeshComponent* Piece = Shown.BowStrings[i].Get();
+			if (!Piece)
+			{
+				Out += FString::Printf(TEXT(", piece %d missing"), i);
+				continue;
+			}
+			const FTransform Rel = Piece->GetRelativeTransform();
+			const FBox Local = Piece->GetStaticMesh() ? Piece->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
+			Out += FString::Printf(TEXT(", piece %d %s: %.1f cm long, middle %s, attached %d"), i, Piece->IsVisible() ? TEXT("shown") : TEXT("hidden"),
+				(Local.Max.X - Local.Min.X) * Rel.GetScale3D().X, *Rel.TransformPosition(Local.GetCenter()).ToCompactString(), Piece->GetAttachParent() == BowBody ? 1 : 0);
+		}
+		return Out;
+	}
+	return FString();
+}

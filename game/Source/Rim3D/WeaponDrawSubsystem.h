@@ -130,6 +130,8 @@ public:
 	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
 	bool GetBowArrowTip(colony::Entity Pawn, FVector& OutTip) const;
 	bool GetBowState(colony::Entity Pawn, float& OutDrawCm, float& OutHook, int32& OutArrow) const;
+	/** The drawn string pieces for the smokes: each one's length, middle in the bow's space and whether it shows. */
+	FString DescribeBowString(colony::Entity Pawn) const;
 	/** Whether the pawn's bow is being drawn now (aimed, the trigger held, or an AI's aim at its target). */
 	bool IsBowDrawing(const colony::ThingView& View, bool bControlled) const;
 	/** Tests: bows set up (a string and an arrow part found), shots seen loosed from one, frames a bow was held drawn, and

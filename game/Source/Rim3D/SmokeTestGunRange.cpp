@@ -1723,8 +1723,8 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					float DrawCm = 0.0f, Hook = 0.0f;
 					int32 ArrowShown = -1;
 					const bool bBow = BowDraw && BowDraw->GetBowState(State->Player, DrawCm, Hook, ArrowShown);
-					Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: bow %d, drawn %.1f cm, string hand %.2f, arrow %d (0 none, 1 nocked, 2 in hand), %s"), *Name, What,
-						bBow ? 1 : 0, DrawCm, Hook, ArrowShown, BowDraw ? *BowDraw->DescribePawn(State->Player) : TEXT("")));
+					Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: bow %d, drawn %.1f cm, string hand %.2f, arrow %d (0 none, 1 nocked, 2 in hand), string: %s, %s"), *Name, What,
+						bBow ? 1 : 0, DrawCm, Hook, ArrowShown, BowDraw ? *BowDraw->DescribeBowString(State->Player) : TEXT(""), BowDraw ? *BowDraw->DescribePawn(State->Player) : TEXT("")));
 				};
 				// Ready, then aimed (drawn) from 2.2 s; loosed at 4.6 s; the next arrow nocked after.
 				Body->SetScriptedAim(T > 2.2f && T < 4.6f);
@@ -1928,7 +1928,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		{
 			PhaseNumbers.Add(TEXT("casings"), Casings->GetCasingsEjected());
 			PhaseNumbers.Add(TEXT("severed_pushed"), Casings->GetSeveredPiecesPushed());
-			if (bScript && Casings->GetShotsSeen() > 0 && Casings->GetCasingsEjected() == 0)
+			if (bScript && Casings->GetShotsSeen() > Casings->GetArrowsFromBow() && Casings->GetCasingsEjected() == 0)  // bows throw no case
 			{
 				Fail(TEXT("gunrange: shots fired but no spent case was thrown out"));
 			}
