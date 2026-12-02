@@ -47,6 +47,34 @@ Machines built for hand to hand (`race.mechanical`, natural `tools`, no `race.we
 (`MeleeSystem::charges`): before this the reaper planned a spot where it stood and waited there.
 Test: `Tests/ModelBatch15Tests.cpp`.
 
+## Remnant scorcher (sneed 2026-12-01: "another mechanoid that's fully rigged, do a scorcher")
+
+`Mech_Scorcher` (label "remnant scorcher"), Biotech's scorcher with the wiki's numbers: 4.5 c/s, 70% health, body size 1,
+60 kg, combat power 75, armour sharp 40 / blunt 20, two front legs (12 blunt, 18% AP) and a head butt. Four legs, so it
+has the four-legged body (`QuadrupedAnimal`, `MediumQuadrupedHitboxes`). Its `Gun_MiniFlameblaster` (wiki: range 4.9,
+cooldown 240 ticks, 10 shots 4 ticks apart, accuracy 40/48/35/26%) fires `Bullet_MiniFlameblaster`: the wiki gives no
+damage for the flame, so each shot is ours, a slow arcing flame burst that lands as a small Burn splash (10, radius 1 m),
+which lights grass and sets pawns alight (`Fire`'s blast rule). `keepBurst`, so every attack is the full spray. The
+spray sound has a cue `cooldown` (one play covers a burst); the ignite click rides the gun's `pump` slot. Model: Neon
+high, `tools/neon_assets/Mech_Scorcher.md`, rigged and animated, turret `TurretYaw`/`Flamer`/`Muzzle` for `MachineRig`,
+`TankL`/`TankR` shed when it is badly hurt.
+
+## Hunter-killer drone (sneed 2026-12-01: "a hunter killer drone that flies and suicides with an IED")
+
+`Mech_HunterDrone`, ours (RimWorld has no such drone). A weaponless machine with a weak head tool, so it charges like the
+reaper. `flight.height` 1.8 m: its hitboxes (`DroneHitboxes`, the four "legs" are its rotor arms) sit up there, so shots
+and blasts meet it in the air, and Unreal draws it there (`ASimAnimalActor` `HoverCm`, dropping to the ground over half
+a second when it dies, dipping to 55% while armed). It still walks the ground paths (walls stop it; it does not fly over
+them yet). `suicide`: within `range` 2 m of its fight target (`FighterSystem::startSuicide`, before the pounce) it arms:
+a `Suicide` component (saved in section "fighters" 8, hashed) with `fuseAt` 0.5 s ahead; the snapshot's `suicideArmed`
+lets Unreal beep (`visual.sound.armed`) and dip it. `FighterSystem::suicideStep` (run late in the step, before loot)
+sets off every armed drone whose fuse ran out, and every drone with `suicide.onDeath` that died this step (shot down, or
+caught in another drone's blast, so a swarm goes up together; the events are read by index as they grow). `detonate`:
+its `explosion` block, the IED trap's numbers (bomb 45, 10% AP, radius 3.9), at half its flying height (on the ground
+when it is a wreck), then it is killed outright. The blast is an ordinary `CombatSystem::explode`, so it draws with the
+realistic explosion look. Its rotors hum (`visual.sound.loop`, kept by `USoundSubsystem` for living pawns). Model: Neon
+high, `tools/neon_assets/Mech_HunterDrone.md`. Test: `Tests/Batch16Tests.cpp`.
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

@@ -368,6 +368,13 @@ private:
 	TArray<FSound> Sounds;
 	TArray<FVoice> Voices;
 	TMap<uint64, int32> LoopsByKey;
+	/** Where and when a cue with a `cooldown` (not a voice) last played, so a burst plays it once. */
+	struct FSoundLastPlay
+	{
+		double At = -1000.0;
+		FVector Where = FVector::ZeroVector;
+	};
+	TMap<FString, FSoundLastPlay> LastPlays;
 	std::vector<colony::SoundPlay> PendingPlays;
 	TMap<FString, int32> PlayCounts;
 	TWeakObjectPtr<USimSubsystem> Bridge;

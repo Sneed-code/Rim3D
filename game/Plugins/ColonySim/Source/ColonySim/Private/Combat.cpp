@@ -48,6 +48,9 @@ struct CombatModel {
         // ours: a charged shot (`charge` block: maxSeconds held gives maxDamageFactor times the damage).
         float chargeSeconds = 0.0f;
         float chargeDamage = 1.0f;
+        // ours: a full charge times the buckshot cone by this (`charge.fullSlopeFactor`; the tech shotgun's charged
+        // spray hangs together), eased in with the charge.
+        float chargeSlope = 1.0f;
         int magazine = 0;    // rounds; 0 for none (never reloads)
         int reloadTime = 0;  // steps, at the skill where reloadTimeFactorBySkill is 1
         // The player's gun kick per shot of a spray (P2), degrees: up, then to the right. The shot
@@ -505,6 +508,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
             if (def.has("charge")) {
                 g.chargeSeconds = std::max(0.0f, static_cast<float>(def.number("charge.maxSeconds", 0.0)));
                 g.chargeDamage = std::max(1.0f, static_cast<float>(def.number("charge.maxDamageFactor", 1.0)));
+                g.chargeSlope = std::max(0.0f, static_cast<float>(def.number("charge.fullSlopeFactor", 1.0)));
             }
             const char* acc[4] = {"stats.accuracyTouch", "stats.accuracyShort", "stats.accuracyMedium", "stats.accuracyLong"};
             for (int i = 0; i < 4; ++i) {
@@ -1251,8 +1255,14 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         shooter->chargeFactor = 1.0f;  // one charged shot
     }
     const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge;
+    // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
+    float pelletSlopeScale = 1.0f;
+    if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
+        const float done = std::min(1.0f, (charge - 1.0f) / (chargedGun->chargeDamage - 1.0f));
+        pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
+    }
     return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + muzzle, pos.level, cellOf(pos), x, y, z,
-                  spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor);
+                  spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale);
 }
 
 Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell,
@@ -1262,7 +1272,7 @@ Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy,
 
 Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell,
                             float x, float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide,
-                            Posture* posture, float damageFactor) {
+                            Posture* posture, float damageFactor, float pelletSlopeScale) {
     entt::registry& reg = things_.registry();
     const CombatModel::Gun* gun = model_->gun(weaponDef);
     if (gun == nullptr) {
@@ -1365,8 +1375,9 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
                     break;
                 }
             }
-            CombatVec d{dir.x + (right.x * u + up.x * w) * bullet.pelletSlope, dir.y + (right.y * u + up.y * w) * bullet.pelletSlope,
-                        dir.z + (right.z * u + up.z * w) * bullet.pelletSlope};
+            CombatVec d{dir.x + (right.x * u + up.x * w) * bullet.pelletSlope * pelletSlopeScale,
+                        dir.y + (right.y * u + up.y * w) * bullet.pelletSlope * pelletSlopeScale,
+                        dir.z + (right.z * u + up.z * w) * bullet.pelletSlope * pelletSlopeScale};
             const float len = std::sqrt(combatDot(d, d));
             d = {d.x / len, d.y / len, d.z / len};
             const Entity pellet = spawn(d, share);
@@ -2619,13 +2630,17 @@ void CombatSystem::step(Rng& rng) {
         }
     }
 
-    // Projectiles, in id order: one may knock down a wall another would have hit.
-    scratch_.clear();
+    // Projectiles, in id order: one may knock down a wall another would have hit. Their own list, not scratch_: an
+    // impact can kill a pawn whose death fills scratch_ again (a hunter-killer drone shot down mid-flight did).
+    std::vector<Entity> shots;
     for (const Entity shot : reg.view<Projectile>()) {
-        scratch_.push_back(shot);
+        shots.push_back(shot);
     }
-    std::sort(scratch_.begin(), scratch_.end());
-    for (const Entity shot : scratch_) {
+    std::sort(shots.begin(), shots.end());
+    for (const Entity shot : shots) {
+        if (!reg.valid(shot) || !reg.all_of<Projectile>(shot)) {
+            continue;
+        }
         Projectile& p = reg.get<Projectile>(shot);
         ++p.age;
         const CombatModel::Bullet& flying = *model_->bullet(p.def);

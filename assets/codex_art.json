@@ -2501,6 +2501,99 @@
   },
   "Mech_Dragoon": {
    "kind": "creature"
+  },
+  "Gun_TechShotgun": {
+   "kind": "gun"
+  },
+  "Gun_HellcatRifle": {
+   "kind": "gun"
+  },
+  "Gun_ToxbombLauncher": {
+   "kind": "gun"
+  },
+  "Melee_Ikwa": {
+   "kind": "gun"
+  },
+  "Melee_Axe": {
+   "kind": "gun"
+  },
+  "Melee_Warhammer": {
+   "kind": "gun"
+  },
+  "Apparel_Shadecone": {
+   "kind": "item",
+   "def": "Apparel_Shadecone",
+   "size": [
+    0.5,
+    0.5,
+    0.3
+   ]
+  },
+  "Apparel_PsychicFoilHelmet": {
+   "kind": "item",
+   "def": "Apparel_PsychicFoilHelmet",
+   "size": [
+    0.21,
+    0.24,
+    0.27
+   ]
+  },
+  "Apparel_ArmorHelmetMechCommander": {
+   "kind": "item",
+   "def": "Apparel_ArmorHelmetMechCommander",
+   "size": [
+    0.27,
+    0.28,
+    0.29
+   ]
+  },
+  "Apparel_Bandolier": {
+   "kind": "item",
+   "def": "Apparel_Bandolier",
+   "size": [
+    0.45,
+    0.36,
+    0.62
+   ]
+  },
+  "Apparel_PackJump": {
+   "kind": "item",
+   "def": "Apparel_PackJump",
+   "size": [
+    0.39,
+    0.24,
+    0.51
+   ]
+  },
+  "Apparel_PackBroadshield": {
+   "kind": "item",
+   "def": "Apparel_PackBroadshield",
+   "size": [
+    0.38,
+    0.22,
+    0.45
+   ]
+  },
+  "MechRecharger": {
+   "kind": "building",
+   "def": "MechRecharger",
+   "size": [
+    2.0,
+    1.0,
+    1.6
+   ]
+  },
+  "Mech_Scorcher": {
+   "kind": "creature",
+   "drop": [
+    "Icosphere"
+   ]
+  },
+  "Mech_HunterDrone": {
+   "kind": "creature",
+   "drop": [
+    "Icosphere"
+   ]
   }
  },
  "buildings": [
@@ -5848,6 +5941,83 @@
     "fbx": "assets/raw/codex/BiosculpterPod/BiosculpterPod_Panel_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/BiosculpterPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_Shadecone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_Shadecone",
+    "fbx": "assets/raw/codex/Apparel_Shadecone/Apparel_Shadecone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_Shadecone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PsychicFoilHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_PsychicFoilHelmet",
+    "fbx": "assets/raw/codex/Apparel_PsychicFoilHelmet/Apparel_PsychicFoilHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PsychicFoilHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ArmorHelmetMechCommander",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_ArmorHelmetMechCommander",
+    "fbx": "assets/raw/codex/Apparel_ArmorHelmetMechCommander/Apparel_ArmorHelmetMechCommander_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_ArmorHelmetMechCommander",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_Bandolier",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_Bandolier",
+    "fbx": "assets/raw/codex/Apparel_Bandolier/Apparel_Bandolier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_Bandolier",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PackJump",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_PackJump",
+    "fbx": "assets/raw/codex/Apparel_PackJump/Apparel_PackJump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PackJump",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PackBroadshield",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_PackBroadshield",
+    "fbx": "assets/raw/codex/Apparel_PackBroadshield/Apparel_PackBroadshield_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PackBroadshield",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechRecharger",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MechRecharger",
+    "fbx": "assets/raw/codex/MechRecharger/MechRecharger_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechRecharger",
     "normalOpenGL": true
    }
   }

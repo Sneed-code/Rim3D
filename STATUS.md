@@ -11,6 +11,18 @@ the left or right, crushed down, knocked up, doubled over, folding over the legs
 direction. **Two-handed melee weapons rest in the dominant hand** when idle and the off hand takes the grip only to attack
 or block.
 
+Tech shotgun, remnant scorcher, hunter-killer drone and 12 new models (sneed, 2026-12-01; sim, data, Unreal, Neon and
+Codex models, Stable Audio sounds; `aiming.md` "The tech shotgun", `monsters.md` "Remnant scorcher", "Hunter-killer
+drone"): **the tech shotgun** (Neon model from sneed's picture): **hold the trigger and it charges for 1.2 s** with
+lightning crawling along its cells, the cells glowing brighter and a blue light on the gun, a rising railgun whine, then
+**holds the full charge** with an unstable hum as long as you like; let go for **one brutal spray of 12 slugs**, up to
+2.5x the damage in a cone half as wide, then a 2.5 s cooldown; a tap fires it uncharged. **The remnant scorcher**, a
+four-legged Remnant machine with a mini-flameblaster that walks up and sprays fire (10 flame bursts that set people and
+grass alight). **The hunter-killer drone** flies 1.8 m up, hunts its target, beeps and dives in and **blows itself up**
+with an IED (the IED trap's blast, the realistic explosion look); shot down, it still goes off where it falls. **12 new
+Codex things**: hellcat rifle, toxbomb launcher, ikwa, axe, warhammer, shadecone, psychic foil helmet, mechcommander
+helmet, bandolier, jump pack, broadshield pack, mech recharger (their special uses are not simulated yet).
+
 Lugging downed people, events on screen, 500 m maps, reaper and dragoon in the gun range (sneed, 2026-12-01; sim,
 data, Unreal; `pawn-carry.md`, `narrator.md` "On screen", `codex-models.md` "Machines in a fight"): **X next to a downed
 person lifts them onto your back, back to back**, over 1.4 s (you stand still and bend down, the body rises in a smooth

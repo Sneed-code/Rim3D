@@ -1,4 +1,6 @@
 #include "AnimalActor.h"
+#include "ColonySim/Sound.h"
+#include "SoundSubsystem.h"
 #include "WaterDraw.h"
 
 #include "Animation/AnimSequence.h"
@@ -282,6 +284,27 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	// Swimming: the body floats with its back at the surface (docs/design/water.md, W4).
 	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing)) : 0.0f, DeltaTime, bTeleported);
 	Location.Z += SwimLiftCm;
+	// A flying machine (defs `flight.height`, the hunter-killer drone): drawn up there while it lives, dropping to the
+	// ground over half a second when it dies; while armed it dips into its dive. Its model rests on the ground.
+	if (Bridge.GetDefs() && Now.def.valid())
+	{
+		const float HoverWanted = Now.dead ? 0.0f : static_cast<float>(Bridge.GetDefs()->get(Now.def).number("flight.height", 0.0)) * 100.0f * (Now.suicideArmed ? 0.55f : 1.0f);
+		HoverCm = bTeleported ? HoverWanted : FMath::FInterpConstantTo(HoverCm, HoverWanted, DeltaTime * FMath::Max(Speed, 1), Now.dead ? 400.0f : 250.0f);
+		Location.Z += HoverCm;
+		if (Now.suicideArmed && !bArmedSeen)
+		{
+			// The arming beeps (the def's `armed` sound), once.
+			if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
+			{
+				const FString Cue = UTF8_TO_TCHAR(colony::soundSlot(Bridge.GetDefs()->get(Now.def), "armed").c_str());
+				if (!Cue.IsEmpty())
+				{
+					Sounds->PlayCue(Cue, Location);
+				}
+			}
+		}
+		bArmedSeen = Now.suicideArmed;
+	}
 	SetActorLocationAndRotation(Location, FRotator(0.0, Yaw, 0.0));
 
 	// A war machine (no life stage) is drawn full size.

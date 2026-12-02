@@ -1935,6 +1935,12 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
     // before attacking; make it so they run into you, a lunging attack while running"): at a target getting away, or
     // running in at one, it goes from its run straight into the blow. It doesn't stop first, and its path stays, so the
     // chase goes straight on after it.
+    if (startSuicide(pawn, f)) {
+        return true;  // a suicide drone close enough arms and dives in
+    }
+    if (const Suicide* armed = things_.registry().try_get<Suicide>(pawn); armed != nullptr && !armed->fired) {
+        return true;  // armed: the fuse runs, no swings
+    }
     if (startPounce(pawn, f)) {
         return true;  // a pouncing machine springs at its target from a few metres off
     }
@@ -2565,6 +2571,93 @@ void FighterSystem::pounceStep() {
     }
 }
 
+bool FighterSystem::startSuicide(Entity pawn, const Fighter& f) {
+    entt::registry& reg = things_.registry();
+    const Thing* thing = reg.try_get<Thing>(pawn);
+    if (thing == nullptr || reg.all_of<Suicide>(pawn) || !reg.valid(f.target) || !reg.all_of<Position>(f.target)) {
+        return false;
+    }
+    const Def& def = defs_.get(thing->def);
+    if (!def.has("suicide")) {
+        return false;
+    }
+    const Position& a = reg.get<Position>(pawn);
+    const Position& b = reg.get<Position>(f.target);
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float range = static_cast<float>(def.number("suicide.range", 2.0));
+    if (a.level != b.level || dx * dx + dy * dy > range * range) {
+        return false;
+    }
+    Suicide& s = reg.emplace<Suicide>(pawn);
+    s.fuseAt = now() + std::max<int64_t>(1, std::lround(def.number("suicide.fuse", 0.5) * kStepsPerRealSecondAt1x));
+    return true;
+}
+
+void FighterSystem::detonate(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    Suicide& s = reg.get_or_emplace<Suicide>(pawn);
+    if (s.fired || !reg.all_of<Thing, Position>(pawn)) {
+        return;
+    }
+    s.fired = true;
+    const DefId kind = reg.get<Thing>(pawn).def;
+    const Def& def = defs_.get(kind);
+    const Position pos = reg.get<Position>(pawn);
+    Explosion ex;
+    ex.sourceDef = kind;
+    ex.x = pos.x;
+    ex.y = pos.y;
+    // Alive it goes off in its dive, at about half its flying height; a wreck goes off on the ground.
+    const Health* life = reg.try_get<Health>(pawn);
+    const bool dead = life != nullptr && life->dead;
+    ex.z = map_.heightAt(pos.x, pos.y) + (dead ? 0.1f : 0.5f * static_cast<float>(def.number("flight.height", 0.0)));
+    ex.level = pos.level;
+    ex.radius = static_cast<float>(def.number("explosion.radius", 3.9));
+    ex.damage = static_cast<float>(def.number("explosion.damage", 45.0));
+    ex.penetration = static_cast<float>(def.number("explosion.armorPenetration", 0.1));
+    ex.damageType = defs_.idOf("DamageTypes", def.text("explosion.damageDef", "Bomb"));
+    ex.source = kNoEntity;
+    ex.instigator = pawn;
+    ex.seed = splitMix64(static_cast<uint64_t>(now()) * 0x9E3779B97F4A7C15ULL ^ entt::to_integral(pawn));
+    combat_.explode(ex);
+    if (const Health* after = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr; after != nullptr && !after->dead) {
+        health_.kill(pawn, DeathCause::VitalPartLost);  // blown apart by its own charge
+    }
+}
+
+void FighterSystem::suicideStep(const std::vector<Event>& events, size_t from) {
+    entt::registry& reg = things_.registry();
+    std::vector<Entity> due;
+    for (const auto [e, s] : reg.view<Suicide>().each()) {
+        if (!s.fired && now() >= s.fuseAt) {
+            due.push_back(e);
+        }
+    }
+    std::sort(due.begin(), due.end());
+    for (const Entity e : due) {
+        if (reg.valid(e)) {
+            detonate(e);
+        }
+    }
+    // Killed before it went off: the charge goes off where it fell. Its blast's own kills are seen too (a swarm goes up
+    // together), so the list is read by index as it grows.
+    for (size_t i = from; i < events.size(); ++i) {
+        if (events[i].type != EventType::PawnDied) {
+            continue;
+        }
+        const Entity pawn = events[i].thing;
+        if (!reg.valid(pawn) || !reg.all_of<Thing>(pawn)) {
+            continue;
+        }
+        const Suicide* s = reg.try_get<Suicide>(pawn);
+        if ((s != nullptr && s->fired) || !defs_.get(reg.get<Thing>(pawn).def).flag("suicide.onDeath")) {
+            continue;
+        }
+        detonate(pawn);
+    }
+}
+
 void FighterSystem::hashThing(Entity e, StateHasher& h) const {
     const entt::registry& reg = things_.registry();
     const auto cell = [&h](CellPos c) {
@@ -2583,6 +2676,11 @@ void FighterSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(p->dirX);
         h.add(p->dirY);
         h.add(p->perStep);
+    }
+    if (const Suicide* s = reg.try_get<Suicide>(e)) {
+        h.add(uint64_t{0x5D1E});
+        h.add(s->fuseAt);
+        h.add(s->fired);
     }
     if (const Fighter* f = reg.try_get<Fighter>(e)) {
         h.add(uint64_t{0xF16E});

@@ -18,7 +18,8 @@ Kinds ("kind" in the prep entry):
   gun              ("turn": "xz-swap" swaps X and Z about the grip, for bows) the origin is kept (the firing hand's palm on the grip), +X out of the muzzle; the named "parts" are
                    kept as their own objects and everything else is joined into "Body".
   creature         a rigged, animated creature (the Neon remnants and chitinids): the GLB is copied as it is to
-                   assets/raw/codex/<Name>/<Name>.glb for the AnimalArt commandlet (assets/animal_art.json "imports").
+                   assets/raw/codex/<Name>/<Name>.glb for the AnimalArt commandlet (assets/animal_art.json "imports");
+                   with "drop" it is read into Blender, those objects deleted and the GLB written again.
 "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
@@ -412,8 +413,19 @@ def prep(src_root, name, entry):
         import shutil
         out = os.path.join(OUT, name)
         os.makedirs(out, exist_ok=True)
-        shutil.copyfile(glb, os.path.join(out, f"{name}.glb"))
-        print(f"CODEXPREP {name}: creature, GLB copied -> {out}")
+        drop = entry.get("drop", [])
+        if not drop:
+            shutil.copyfile(glb, os.path.join(out, f"{name}.glb"))
+            print(f"CODEXPREP {name}: creature, GLB copied -> {out}")
+            return True
+        # A stray object left in the file (the Neon mechs' 1 m "Icosphere", batch 16): imported, deleted, written again
+        # with the exporter's defaults (armature, skin and every action kept).
+        bpy.ops.import_scene.gltf(filepath=glb)
+        gone = [o for o in bpy.context.scene.objects if any(o.name.startswith(d) for d in drop)]
+        for o in gone:
+            bpy.data.objects.remove(o, do_unlink=True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB")
+        print(f"CODEXPREP {name}: creature, {len(gone)} stray object(s) dropped, GLB written -> {out}")
         return True
     bpy.ops.import_scene.gltf(filepath=glb)
     bpy.context.view_layer.update()  # matrix_world is stale until then

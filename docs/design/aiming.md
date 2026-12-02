@@ -98,6 +98,18 @@ On screen the flash and the tracer now start at the **drawn gun's muzzle** (the 
 gun's `muzzle` from `assets/guns.json`, else the front of the gun mesh in the pawn's hands) and fly
 to where the sim's bullet lands (`UFightSubsystem::FindDrawnMuzzle`).
 
+## The tech shotgun (sneed, 2026-12-01: "charges with photorealistic railgun charges over 1.2 s, holds like Cyberpunk")
+
+`Gun_TechShotgun` (ours: RimWorld has none; researched with pulse-charged munitions, made at the fabrication bench).
+Hold the trigger and it charges (`charge.maxSeconds` 1.2): up to `maxDamageFactor` 2.5 times the damage and the buckshot
+cone times `fullSlopeFactor` 0.5 (`CombatSystem::fire` eases both in with the charge; `launch` takes a pellet slope
+scale). `forceSeconds` 0: a full charge is held for as long as you like and never fires by itself. Let go to fire one
+spray of 12 slugs (`Bullet_TechShotgun`: 36 damage shared, 35% AP, stopping power 3); a tap fires it uncharged. Then
+2.5 s of cooldown (`keepBurst`, one shot). Unreal (`UFightSubsystem::UpdateChargeFx`, defs `visual.chargeFx`): arcs of
+lightning crawl along the cells on top of the gun, more and brighter as it charges, with a few crackling off the muzzle
+at full; the model's glowing cells are pushed up to 8x (`cellsGlow`) with an unstable flicker, and a blue light rides the
+gun (`candela` 60, no shadows). Sounds: `charge` (1.2 s whine), `chargeHold` (a loop while held at full), `shot`.
+
 ## Shots go where the crosshair is (sneed, 2026-11-18)
 
 sneed aimed the bolt-action rifle at heads in the combat range and missed, and some guns hit where others missed at

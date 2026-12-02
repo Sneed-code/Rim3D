@@ -229,7 +229,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		if (State->bMachines)
 		{
 			// M: the remnant machines (sneed 2026-11-30, 2026-12-01): two troopers in front, a reaper (blades, pounces) and a
-			// dragoon (needle rifle on a turret) on the flanks, a centroid behind them. They stand until shot at, then fight
+			// dragoon (needle rifle on a turret) on the flanks, a centroid behind them, a scorcher and a drone out wide. They stand until shot at, then fight
 			// back: the guns with the raid AI, the reaper charging in. Parts come off as they are hurt (a blade arm or leg
 			// the sim takes off, plates and legs as their health falls).
 			B->Submit(colony::SpawnThingCommand{"Mech_Militor", colony::CellPos{State->Stand.x + 16, State->Stand.y - 4, 0}});
@@ -237,6 +237,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			B->Submit(colony::SpawnThingCommand{"Mech_Scyther", colony::CellPos{State->Stand.x + 22, State->Stand.y - 9, 0}});
 			B->Submit(colony::SpawnThingCommand{"Mech_Pikeman", colony::CellPos{State->Stand.x + 24, State->Stand.y + 9, 0}});
 			B->Submit(colony::SpawnThingCommand{"Mech_Centipede", colony::CellPos{State->Stand.x + 28, State->Stand.y, 0}});
+			// Batch 16 (sneed 2026-12-01): a scorcher (flamethrower) and a hunter-killer drone (flies in and blows up).
+			B->Submit(colony::SpawnThingCommand{"Mech_Scorcher", colony::CellPos{State->Stand.x + 20, State->Stand.y + 12, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_HunterDrone", colony::CellPos{State->Stand.x + 26, State->Stand.y - 13, 0}});
 			State->PendingSpawn = 2;
 			++State->Group;
 			State->AllDownFor = 0.0f;

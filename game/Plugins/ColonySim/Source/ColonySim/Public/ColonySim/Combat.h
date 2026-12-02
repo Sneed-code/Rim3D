@@ -708,7 +708,7 @@ private:
     int pickOutsidePart(Entity pawn, Rng& rng) const;
     Entity launch(Entity launcher, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell, float x,
                   float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide, Posture* posture,
-                  float damageFactor = 1.0f);
+                  float damageFactor = 1.0f, float pelletSlopeScale = 1.0f);
     void stepRolls();
     void dropTwoHandersOfOneArmed();
     void stepKicks();

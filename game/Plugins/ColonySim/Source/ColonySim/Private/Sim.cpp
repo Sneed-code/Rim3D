@@ -2879,6 +2879,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             }
         }
     }
+    { SimLap lap(profile_, "suicide"); fighters_->suicideStep(events_, 0); }  // drones whose fuse ran out, or killed, go off
     { SimLap lap(profile_, "apparel"); apparel_->step(time_.seconds, rng_, events_, calendar); }
     { SimLap lap(profile_, "loot"); loot_->step(events_, 0, raids_->state(), time_.seconds); }  // raiders killed this step drop their packs
     { SimLap lap(profile_, "pathfinder"); pathfinder_.update(settings_.pathBudget); }  // paths asked for this step are ready next step at the earliest
@@ -3714,6 +3715,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Pounce* pounce = reg.try_get<Pounce>(entity)) {
             view.pouncing = pounce->stepsLeft > 0;
+        }
+        if (const Suicide* suicide = reg.try_get<Suicide>(entity)) {
+            view.suicideArmed = !suicide->fired;
         }
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;

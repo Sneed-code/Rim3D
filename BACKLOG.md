@@ -120,3 +120,6 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   enjoys listening to an instrument, and the EMP and smoke IEDs (like the EMP grenade and smoke launcher) have no EMP or
   smoke effect (`trap.harmless`). The braziers' flames are drawn as normal fire (the darklight one should be violet).
 - Lower teeth on the creator bodies look long, pointed and grey-blue with the mouth open (faces round 2 close-ups, 2026-12-01): check the teeth material and where the teeth sit.
+
+- (2026-12-01, batch 16) Uses not simulated yet: jump pack jump, broadshield pack dome, bandolier gun handling, psychic foil
+  helmet, mech recharger charging, toxbomb gas (drawn as smoke). Hunter-killer drones still follow ground paths (fly over walls).

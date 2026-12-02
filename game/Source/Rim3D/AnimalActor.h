@@ -104,6 +104,9 @@ private:
 	/** The body's place under the actor: zero, or back by PoseCentre at the drawn scale. */
 	FVector BodyOffset(const FQuat& Facing) const;
 	float Yaw = 0.0f;
+	/** A flying machine's height above the ground now (cm), easing to its def's `flight.height`. */
+	float HoverCm = 0.0f;
+	bool bArmedSeen = false;
 	float SwimLiftCm = 0.0f;
 	/** Game time a one-shot fight clip (Attack, Shoot) began, and how long it lasts; -1 for none under way. */
 	float OneShotStart = -1.0f;

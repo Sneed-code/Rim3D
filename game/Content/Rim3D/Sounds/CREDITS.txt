@@ -38,3 +38,4 @@ cues/Voice_FemHit/neon_female_pain_*.wav, cues/Voice_FemDowned/neon_female_*.wav
 cues/Voice_LovinFem/neon_pleasure_take*.wav | pleasure sounds strung into three long takes | Gemini TTS (AI Studio), made for Rim3D | no third-party material
 cues/Animal_Mech_*/neon_*.wav | robot servos and hydraulics (cut from a 30 s clip) | Lyria 3 Clip (AI Studio), made for Rim3D | no third-party material
 cues/Animal_Chitinid_*/neon_*.wav | insect chittering and hiss (cut from a 30 s clip) | Lyria 3 Clip (AI Studio), made for Rim3D | no third-party material
+cues/TechShotgun_*/, cues/Drone_*/, cues/Flame_Spray/, cues/Scorcher_Ignite/ (1-3.wav) | tech shotgun charge/hold/shot, drone rotors and arming beeps, flamethrower | Stable Audio 3 Medium on sneed's PC, made for Rim3D | no third-party material

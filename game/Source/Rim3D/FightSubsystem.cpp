@@ -1283,6 +1283,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			ArrowsDrawn += ByArrowModel[Index].Num();
 		}
 	}
+	UpdateChargeFx(DeltaTime, Beams, BeamCores);
 	if (BeamInstances && BeamCoreInstances)
 	{
 		BeamInstances->ClearInstances();
@@ -1291,6 +1292,157 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		{
 			BeamInstances->AddInstances(Beams, false, true);
 			BeamCoreInstances->AddInstances(BeamCores, false, true);
+		}
+	}
+}
+
+void UFightSubsystem::UpdateChargeFx(float DeltaTime, TArray<FTransform>& Beams, TArray<FTransform>& BeamCores)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	UStaticMeshComponent* Gun = nullptr;
+	const colony::Def* Def = nullptr;
+	if (Bridge && Bridge->GetDefs() && Protagonist && Protagonist->IsDirectMode())
+	{
+		const colony::ThingView* Me = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
+		if (Me && Me->weapon.valid() && Bridge->GetDefs()->get(Me->weapon).has("visual.chargeFx"))
+		{
+			Def = &Bridge->GetDefs()->get(Me->weapon);
+			Gun = GetHeldGun(Me->id);
+		}
+	}
+	// How charged it looks: up with the held trigger, a quick fade after the shot (or on letting go of the gun).
+	const float MaxSeconds = Def ? FMath::Max(0.1f, static_cast<float>(Def->number("charge.maxSeconds", 1.2))) : 1.0f;
+	const float Wanted = Def && ChargeHeld >= 0.0f ? FMath::Clamp(ChargeHeld / MaxSeconds, 0.0f, 1.0f) : 0.0f;
+	ChargeLook = Wanted >= ChargeLook ? Wanted : FMath::Max(Wanted, ChargeLook - DeltaTime / 0.35f);
+	if (Gun != ChargeGun.Get())
+	{
+		// Another gun (or none): the last one's glow back to normal and its light off.
+		for (int32 i = 0; i < ChargeMids.Num(); ++i)
+		{
+			if (UMaterialInstanceDynamic* Mid = ChargeMids[i].Get())
+			{
+				Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), ChargeMidBase[i]);
+			}
+		}
+		if (UPointLightComponent* Old = ChargeLight.Get())
+		{
+			Old->DestroyComponent();
+		}
+		ChargeMids.Reset();
+		ChargeMidBase.Reset();
+		ChargeLight = nullptr;
+		ChargeGun = Gun;
+		if (Gun && Gun->GetStaticMesh())
+		{
+			for (int32 Slot = 0; Slot < Gun->GetNumMaterials(); ++Slot)
+			{
+				UMaterialInstanceDynamic* Mid = Gun->CreateDynamicMaterialInstance(Slot);
+				float Base = 1.0f;
+				if (Mid)
+				{
+					Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("EmissiveStrength")), Base);
+				}
+				ChargeMids.Add(Mid);
+				ChargeMidBase.Add(Base);
+			}
+			const FBox Box = Gun->GetStaticMesh()->GetBoundingBox();
+			UPointLightComponent* Light = NewObject<UPointLightComponent>(Gun->GetOwner());
+			Light->SetupAttachment(Gun);
+			Light->SetRelativeLocation(FVector(FMath::Lerp(Box.Min.X, Box.Max.X, 0.55), 0.0, Box.Max.Z + 2.0));
+			Light->SetIntensityUnits(ELightUnits::Candelas);
+			Light->SetIntensity(0.0f);
+			Light->SetAttenuationRadius(static_cast<float>(Def->number("visual.chargeFx.radius", 4.0)) * 100.0f);
+			Light->SetLightColor(VisualMesh::ReadColor(*Def, "visual.chargeFx.color", FLinearColor(0.45f, 0.78f, 1.0f)));
+			Light->SetSourceRadius(3.0f);
+			Light->SetCastShadows(false);  // no lag
+			Light->bAffectTranslucentLighting = false;
+			Light->SetVisibility(false);
+			Light->RegisterComponent();
+			ChargeLight = Light;
+		}
+	}
+	if (!Gun || !Def || !Gun->GetStaticMesh())
+	{
+		return;
+	}
+	const float Look = ChargeLook;
+	const float Now = GetWorld()->GetTimeSeconds();
+	// An unstable charge: a quick uneven flicker, harder near full.
+	const float Flicker = 1.0f + (0.08f + 0.12f * Look) * FMath::Sin(Now * 37.0f) + 0.07f * FMath::Sin(Now * 91.0f + 0.7f);
+	const float CellsGlow = static_cast<float>(Def->number("visual.chargeFx.cellsGlow", 8.0));
+	for (int32 i = 0; i < ChargeMids.Num(); ++i)
+	{
+		if (UMaterialInstanceDynamic* Mid = ChargeMids[i].Get())
+		{
+			Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), ChargeMidBase[i] * (1.0f + CellsGlow * Look * Look * Flicker));
+		}
+	}
+	if (UPointLightComponent* Light = ChargeLight.Get())
+	{
+		const bool bLit = Look > 0.01f && Gun->IsVisible();
+		Light->SetVisibility(bLit);
+		if (bLit)
+		{
+			Light->SetIntensity(static_cast<float>(Def->number("visual.chargeFx.candela", 60.0)) * FMath::Pow(Look, 1.5f) * Flicker);
+		}
+	}
+	if (Look <= 0.02f || !Gun->IsVisible())
+	{
+		return;
+	}
+	++ChargeFxFrames;
+	// Arcs: jagged lightning along the cells on top of the gun (from its model's box: the back third to the front fifth,
+	// just under the top), more and brighter as it charges, new every frame; at full charge a few crackle off the muzzle.
+	const FBox Box = Gun->GetStaticMesh()->GetBoundingBox();
+	const FTransform Frame = Gun->GetComponentTransform();
+	const float Len = Box.Max.X - Box.Min.X;
+	const float Top = Box.Max.Z - 0.12f * (Box.Max.Z - Box.Min.Z);
+	const FVector RailFrom(Box.Min.X + 0.35f * Len, 0.0, Top);
+	const FVector RailTo(Box.Min.X + 0.82f * Len, 0.0, Top);
+	const auto AddArc = [&Beams, &BeamCores, &Frame](const FVector& LocalFrom, const FVector& LocalTo, float Wiggle, float WidthCm, int32 Pieces)
+	{
+		FVector Last = Frame.TransformPosition(LocalFrom);
+		for (int32 k = 1; k <= Pieces; ++k)
+		{
+			const float T = static_cast<float>(k) / static_cast<float>(Pieces);
+			FVector Local = FMath::Lerp(LocalFrom, LocalTo, T);
+			if (k < Pieces)
+			{
+				Local += FVector(FMath::FRandRange(-0.3f, 0.3f) * Wiggle, FMath::FRandRange(-1.0f, 1.0f) * Wiggle, FMath::FRandRange(-0.6f, 1.0f) * Wiggle);
+			}
+			const FVector Next = Frame.TransformPosition(Local);
+			const FVector Line = Next - Last;
+			const double Length = Line.Size();
+			if (Length > 0.2)
+			{
+				const FQuat Along = FRotationMatrix::MakeFromZ(Line / Length).ToQuat();
+				Beams.Add(FTransform(Along, Last, FVector(WidthCm, WidthCm, Length / 100.0)));
+				BeamCores.Add(FTransform(Along, Last, FVector(WidthCm * 0.35f, WidthCm * 0.35f, Length / 100.0)));
+			}
+			Last = Next;
+		}
+	};
+	const int32 Arcs = 1 + FMath::FloorToInt32(4.0f * Look);
+	for (int32 a = 0; a < Arcs; ++a)
+	{
+		if (FMath::FRand() > 0.35f + 0.65f * Look)
+		{
+			continue;  // low charge: arcs come and go
+		}
+		const float From = FMath::FRandRange(0.0f, 0.6f);
+		const float To = FMath::Min(1.0f, From + FMath::FRandRange(0.25f, 0.6f));
+		const float Side = FMath::FRandRange(-2.5f, 2.5f);
+		AddArc(FMath::Lerp(RailFrom, RailTo, From) + FVector(0.0, Side, 0.0), FMath::Lerp(RailFrom, RailTo, To) + FVector(0.0, -Side, 0.0),
+			1.2f + 1.8f * Look, 0.25f + 0.45f * Look, 7);
+	}
+	if (Look >= 0.999f)
+	{
+		const FVector Muzzle(Box.Max.X, 0.0, (Box.Min.Z + Box.Max.Z) * 0.5f);
+		for (int32 a = 0; a < 3; ++a)
+		{
+			const FVector Out = Muzzle + FVector(FMath::FRandRange(3.0f, 9.0f), FMath::FRandRange(-6.0f, 6.0f), FMath::FRandRange(-5.0f, 6.0f));
+			AddArc(Muzzle, Out, 1.5f, 0.3f, 4);
 		}
 	}
 }
@@ -2290,7 +2442,8 @@ void UFightSubsystem::UpdatePlayerInput()
 				}
 			}
 			ChargeHeld += GetWorld()->GetDeltaSeconds();
-			if (ChargeHeld >= ForceAt && Fire(ChargeHeld))
+			// forceSeconds 0 (the tech shotgun, sneed 2026-12-01 "holds like Cyberpunk"): a full charge is held as long as you like.
+			if (ForceAt > 0.0f && ChargeHeld >= ForceAt && Fire(ChargeHeld))
 			{
 				ChargeHeld = -1.0f;
 			}

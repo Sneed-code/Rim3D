@@ -18,6 +18,7 @@ run_one() {
   mkdir -p "$dir"
   if [ -f "$dir/contact_sheet.jpg" ]; then echo "skip $name (done)"; return; fi
   cp "$HERE/$name.md" "$dir/BRIEF.md"
+  [ -f "$HERE/${name}_reference.png" ] && cp "$HERE/${name}_reference.png" "$dir/reference.png"
   echo "start $name $(date +%H:%M:%S)" | tee -a "$dir/neon_times.txt"
   ( cd "$dir" && "$AGY" --model "$MODEL" --sandbox --dangerously-skip-permissions --output-format json -p \
     "Read BRIEF.md in this folder and make the asset it describes, start to finish, fully autonomously (nobody will answer questions). The asset name is $name. Work only inside this folder. Run Blender only in background mode: blender -b --factory-startup -P script.py (Blender is under C:\\Program Files\\Blender Foundation\\). Deliver every file the brief lists, including the previews, preview_anim.gif, contact_sheet.jpg and README.md, and do the self-critique improvement pass." \
