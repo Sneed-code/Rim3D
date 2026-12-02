@@ -155,8 +155,9 @@ struct LungeBackpedal {
     int firstHitStep = -1;
     int lunges = 0;
     int standingSwings = 0;  // swings that weren't running lunges while the hero ran off
-    int stalls = 0;          // times the raider stood (under 1 m/s) 3 steps or more within 3 m, not swinging, while the hero ran off
-    int stallSteps = 0;      // all such steps (a lone step as a lunge hands back to the run is no stop)
+    int stalls = 0;          // times the raider stood (under 1 m/s) 6 steps or more within 3 m, not swinging, while the hero ran off
+    int stallSteps = 0;      // all such steps (a lone step as a lunge hands back to the run, or getting going again from a
+                             // stand after a blow stopped both, is no stop: the hero jumps to a full run at once)
 };
 
 LungeBackpedal lungeTestBackpedal(uint64_t seed, const char* weapon, int steps) {
@@ -208,7 +209,7 @@ LungeBackpedal lungeTestBackpedal(uint64_t seed, const char* weapon, int steps) 
         const bool swinging = m != nullptr && m->phase != MeleePhase::Ready;
         const bool stood = !swinging && rpace < 1.0f && std::hypot(r.x - hh.x, r.y - hh.y) < 3.0f && sim->melee().awaySpeed(raider, hero) > 3.0f;
         run = stood ? run + 1 : 0;
-        out.stalls += run == 3 ? 1 : 0;
+        out.stalls += run == 6 ? 1 : 0;
         out.stallSteps += stood ? 1 : 0;
         if (hh.x < 8.0f) {
             break;

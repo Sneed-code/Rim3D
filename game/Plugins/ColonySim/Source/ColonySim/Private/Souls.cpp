@@ -202,6 +202,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("lungeAccel", r.lungeAccel);
     num("lungeCatchSpeed", r.lungeCatchSpeed);
     num("lungeMaxSpeed", r.lungeMaxSpeed);
+    num("aiDropWindupBeyond", r.aiDropWindupBeyond);
     num("lungeFleeSpeed", r.lungeFleeSpeed);
     num("lungeRunSpeed", r.lungeRunSpeed);
     num("aiLungeCarryShare", r.aiLungeCarryShare);
@@ -1572,6 +1573,18 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
 // a heavy held at its charge point. True when the wind-up stands still this step (held).
 bool MeleeSystem::soulsStepWindup(Entity pawn, Melee& m) {
     entt::registry& reg = things_.registry();
+    // A standing blow the fighter AI began at a target that has since run off well out of reach is let go before its line
+    // is fixed, and it runs after it (sneed 2026-12-02: no standing about winding up while a backpedalling player gets away).
+    if (!m.player && !m.committed && m.finisher == 0 && m.kind != SoulsAttack::Running && !soulsCriticalKind(m.kind) &&
+        m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && reg.all_of<Position>(m.target) &&
+        awaySpeed(pawn, m.target) > souls_.lungeRunSpeed) {
+        const Position& a = reg.get<Position>(pawn);
+        const Position& b = reg.get<Position>(m.target);
+        if (a.level != b.level || std::hypot(a.x - b.x, a.y - b.y) > reach(pawn) + souls_.aiDropWindupBeyond) {
+            soulsEnd(pawn, m);
+            return true;
+        }
+    }
     BodyMotion* bm = reg.try_get<BodyMotion>(pawn);
     if (!m.committed && bm != nullptr && bm->clip.valid()) {
         // The clip's path turns with the body as it follows its target (the step forward goes at it).
@@ -1633,6 +1646,16 @@ bool MeleeSystem::soulsStepWindup(Entity pawn, Melee& m) {
 void MeleeSystem::soulsStepRecovery(Entity pawn, Melee& m) {
     entt::registry& reg = things_.registry();
     soulsAdvanceCarry(pawn, m);  // the rest of the step through the blow (and a thrust's drag)
+    // Any other blow's follow-through (a two-hander's long flowing swing) is cut short by the fighter AI once its target is
+    // running off out of reach (sneed 2026-12-02: they are to keep running into a backpedalling player): it runs after it.
+    if (m.kind != SoulsAttack::Running && !m.player && m.finisher == 0 && !soulsCriticalKind(m.kind) && now() >= m.stunUntil &&
+        m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target) && soulsAble(reg, pawn) &&
+        m.recoverySteps - m.stepsLeft >= static_cast<int>(std::lround(static_cast<float>(m.recoverySteps) * souls_.lungeChaseShare)) &&
+        !inReach(pawn, m.target) && awaySpeed(pawn, m.target) > souls_.lungeRunSpeed) {
+        soulsEnd(pawn, m);
+        ++lungeChases_;
+        return;
+    }
     if (m.kind == SoulsAttack::Running) {
         soulsLungeCarry(pawn, m);  // slowing out of the lunge, not stopping dead
         // The fighter AI runs on after a target still getting away (sneed 2026-11-28: "they don't stop running until you

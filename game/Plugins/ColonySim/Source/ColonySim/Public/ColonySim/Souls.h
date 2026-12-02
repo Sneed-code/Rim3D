@@ -269,6 +269,9 @@ struct SoulsRules {
     // fixed, so the blow lands on a backpedalling player instead of falling short.
     float lungeCatchSpeed = 2.5f;
     float lungeMaxSpeed = 10.0f;
+    // The fighter AI lets go of a standing blow still being wound up (and cuts any blow's follow-through after
+    // lungeChaseShare) once its target runs off faster than lungeRunSpeed and is this far past its reach (metres).
+    float aiDropWindupBeyond = 1.0f;
     // A target moving away faster than this (m/s) is getting away; an attacker faster than lungeRunSpeed is running.
     float lungeFleeSpeed = 0.8f;
     float lungeRunSpeed = 2.4f;

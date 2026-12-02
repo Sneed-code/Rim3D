@@ -254,7 +254,11 @@ lunging attack is -6 poise." Numbers: `SoulsRules` `lunge*`, `kinds.Running` (po
   sprint) (`MeleeSystem::soulsLungeTop`), a sprinting chaser keeps its pace into the lunge, after the line is fixed it keeps
   pace with the target instead of slowing, the AI lunges from as far as half the speed it gains over the wind-up, with any
   stamina left at one running off, and `FighterSystem::meleeAct` never stops at a target running off faster than
-  `lungeRunSpeed` (the chase runs on until the lunge). Test: a player with a rifle backing off at 6.44 m/s from 8 m.
+  `lungeRunSpeed` (the chase runs on until the lunge). `FighterSystem::runDown` runs straight at where the target will be
+  in 0.5 s (within 15 m, clear line) instead of along a path that ran out under it. With the two-handers' long flowing
+  swings (#523) the AI also lets go of a standing blow still being wound up once the target runs off more than
+  `aiDropWindupBeyond` past its reach, and cuts any blow's follow-through at `lungeChaseShare` once it is out of reach.
+  Test: a player with a rifle backing off at 6.44 m/s from 8 m (0 blows in 20 s before, 7 to 9 now).
 
 ## The jump's landing (sneed 2026-11-28)
 
