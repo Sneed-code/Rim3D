@@ -1,0 +1,81 @@
+== Gun_TechShotgun/Gun_TechShotgun.glb  (22223.0 KB)
+bbox min (-0.292, -0.079, -0.073) max (0.859, 0.079, 0.148) size X 1.151 Y 0.158 Z 0.220 m
+objects: Body[MESH], Cells[MESH], Muzzle[EMPTY], RailEnd[EMPTY], RailStart[EMPTY], SupportGrip[EMPTY]
+animations: none
+
+== Mech_Scorcher/Mech_Scorcher.glb  (10737.6 KB)
+bbox min (-0.951, -1.000, -1.000) max (0.951, 1.000, 1.101) size X 1.902 Y 2.000 Z 2.101 m
+objects: Armature[ARMATURE], Mech_Scorcher[MESH], Icosphere[MESH]
+bones (Armature, 20): Root, Body, Head, TankL, TankR, ThighBL, ShinBL, FootBL, ThighBR, ShinBR, FootBR, ThighFL, ShinFL, FootFL, ThighFR, ShinFR, FootFR, TurretYaw, Flamer, Muzzle
+animations: Aim (0-24), Attack (0-22), Death (0-36), Hit (0-10), Idle (0-96), Run (0-6), Shoot (0-24), Walk (0-11)
+
+== Mech_HunterDrone/Mech_HunterDrone.glb  (11388.2 KB)
+bbox min (-0.951, -1.000, -1.000) max (0.951, 1.000, 1.000) size X 1.902 Y 2.000 Z 2.000 m
+objects: Armature[ARMATURE], Mech_HunterDrone[MESH], Icosphere[MESH]
+bones (Armature, 8): Root, Body, Charge, Eye, Rotor1, Rotor2, Rotor3, Rotor4
+animations: Attack (0-19), Death (0-36), Hit (0-10), Idle (0-48), Run (0-24), Walk (0-24)
+
+== Gun_HellcatRifle/Gun_HellcatRifle.glb  (7180.5 KB)
+bbox min (-0.338, -0.058, -0.122) max (0.442, 0.058, 0.191) size X 0.780 Y 0.116 Z 0.313 m
+objects: Body[MESH], Bolt[MESH], Magazine[MESH], Muzzle[EMPTY], SupportGrip[EMPTY], Trigger[MESH]
+animations: none
+
+== Gun_ToxbombLauncher/Gun_ToxbombLauncher.glb  (9639.2 KB)
+bbox min (-0.375, -0.102, -0.195) max (0.575, 0.102, 0.240) size X 0.950 Y 0.203 Z 0.435 m
+objects: Body[MESH], Cylinder[MESH], Muzzle[EMPTY], SupportGrip[EMPTY], Trigger[MESH]
+animations: none
+
+== Apparel_PackJump/Apparel_PackJump.glb  (11429.0 KB)
+bbox min (-0.196, -0.055, -0.334) max (0.196, 0.183, 0.172) size X 0.391 Y 0.238 Z 0.506 m
+objects: Pack[MESH], NozzleL[EMPTY], NozzleR[EMPTY]
+animations: none
+
+== Apparel_PackBroadshield/Apparel_PackBroadshield.glb  (8541.7 KB)
+bbox min (-0.188, -0.049, -0.226) max (0.190, 0.171, 0.221) size X 0.378 Y 0.221 Z 0.447 m
+objects: Emitter[MESH], Pack[MESH]
+animations: none
+
+== Apparel_ArmorHelmetMechCommander/Apparel_ArmorHelmetMechCommander.glb  (8661.8 KB)
+bbox min (-0.127, -0.169, -0.126) max (0.143, 0.113, 0.164) size X 0.270 Y 0.282 Z 0.290 m
+objects: Helmet[MESH]
+animations: none
+
+== MechRecharger/MechRecharger.glb  (10528.6 KB)
+bbox min (-1.000, -0.500, 0.000) max (1.000, 0.500, 1.600) size X 2.000 Y 1.000 Z 1.600 m
+objects: ArmL[MESH], ArmR[MESH], Body[MESH]
+animations: none
+
+== Melee_Ikwa/Melee_Ikwa.glb  (9211.5 KB)
+bbox min (-0.480, -0.024, -0.046) max (0.470, 0.023, 0.047) size X 0.950 Y 0.047 Z 0.094 m
+objects: Body[MESH], Tip[EMPTY]
+animations: none
+
+== Melee_Axe/Melee_Axe.glb  (9579.7 KB)
+bbox min (-0.184, -0.018, -0.152) max (0.532, 0.018, 0.056) size X 0.716 Y 0.036 Z 0.207 m
+objects: Body[MESH], Head[EMPTY]
+animations: none
+
+== Melee_Warhammer/Melee_Warhammer.glb  (9769.3 KB)
+bbox min (-0.167, -0.037, -0.125) max (0.578, 0.037, 0.140) size X 0.745 Y 0.075 Z 0.265 m
+objects: Body[MESH], Head[EMPTY]
+animations: none
+
+== Apparel_Shadecone/Apparel_Shadecone.glb  (11761.6 KB)
+bbox min (-0.249, -0.250, -0.140) max (0.253, 0.245, 0.164) size X 0.502 Y 0.495 Z 0.304 m
+objects: Hat[MESH]
+animations: none
+
+== Apparel_PsychicFoilHelmet/Apparel_PsychicFoilHelmet.glb  (11709.8 KB)
+bbox min (-0.106, -0.125, -0.123) max (0.100, 0.120, 0.151) size X 0.206 Y 0.244 Z 0.274 m
+objects: Helmet[MESH]
+animations: none
+
+== Apparel_Bandolier/Apparel_Bandolier.glb  (2702.4 KB)
+bbox min (-0.249, -0.203, -0.336) max (0.200, 0.156, 0.279) size X 0.449 Y 0.359 Z 0.616 m
+objects: Belt[MESH]
+animations: none
+
+== NOTE (Neon mechs): both GLBs contain a stray "Icosphere" mesh (42 verts, no material, radius 1 m at the origin,
+not parented) that makes the bbox above exactly 2 m. Drop it on import. Real mesh bounds without it:
+Mech_Scorcher    min (-0.558, -0.841, 0.000) max (0.560, 0.502, 1.101)  size X 1.118 Y 1.343 Z 1.101 m
+Mech_HunterDrone min (-0.390, -0.367, 0.042) max (0.395, 0.385, 0.353)  size X 0.785 Y 0.752 Z 0.311 m
