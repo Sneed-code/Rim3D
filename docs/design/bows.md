@@ -10,8 +10,10 @@ projectile and its damage). Everything here is how they look and how the player 
 
 The Codex bow models (`Rim3D_Codex/Gun_*Bow*/`) were always made as three objects: `Body` (stave and grip), `String` (the
 straight resting string) and `Arrow` (the nocked arrow), plus empties at the string's ends. They used to be joined into
-one mesh. Now `assets/codex_art.json` keeps `String` and `Arrow` as their own parts (codex_prep "parts") and
-`assets/guns.json` lists them (`body`, `string`, `arrow`), so the game can move them. The art steps `codex-models` and
+one mesh. Now `assets/codex_art.json` keeps `String` and `Arrow` as their own parts (codex_prep "parts", and
+"splitParts" writes each to its own `<Name>_<part>_Game.fbx`, since importing one file joined them into the body) and
+`assets/guns.json` imports those files ("partFbx", "clean") and lists them (`body`, `string`, `arrow`), so the game can
+move them. The art steps `codex-models` and
 `gun-art` remake them by themselves after an update.
 
 Everything is measured from the parts' own boxes, so a new bow needs no numbers: the string's ends are the two ends of the
