@@ -1725,6 +1725,21 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					const bool bBow = BowDraw && BowDraw->GetBowState(State->Player, DrawCm, Hook, ArrowShown);
 					Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: bow %d, drawn %.1f cm, string hand %.2f, arrow %d (0 none, 1 nocked, 2 in hand), string: %s, %s"), *Name, What,
 						bBow ? 1 : 0, DrawCm, Hook, ArrowShown, BowDraw ? *BowDraw->DescribeBowString(State->Player) : TEXT(""), BowDraw ? *BowDraw->DescribePawn(State->Player) : TEXT("")));
+					// Every model shown on the archer (a stray arrow at the hip in the 2026-12-02 pictures).
+					if (const ASimPawnActor* Archer = PlayerActor())
+					{
+						TArray<UStaticMeshComponent*> ArcherModels;
+						Archer->GetComponents<UStaticMeshComponent>(ArcherModels);
+						FString Worn;
+						for (const UStaticMeshComponent* ArcherModel : ArcherModels)
+						{
+							if (ArcherModel && ArcherModel->IsVisible() && ArcherModel->GetStaticMesh())
+							{
+								Worn += FString::Printf(TEXT(" %s@%s"), *ArcherModel->GetStaticMesh()->GetName(), ArcherModel->GetAttachParent() ? *ArcherModel->GetAttachSocketName().ToString() : TEXT("-"));
+							}
+						}
+						Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: models on the archer:%s"), *Name, What, *Worn));
+					}
 				};
 				// Ready, then aimed (drawn) from 2.2 s; loosed at 4.6 s; the next arrow nocked after.
 				Body->SetScriptedAim(T > 2.2f && T < 4.6f);

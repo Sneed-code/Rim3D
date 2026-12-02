@@ -236,6 +236,8 @@ private:
 		int32 BowWaitMax = 0;
 		/** 0 none, 1 nocked on the string, 2 in the string hand (being nocked). */
 		uint8 BowArrowShown = 0;
+		float BowPull = 0.0f;        // the draw once the hand has the string, 0 to 1
+		bool bBowReachSet = false;   // the string hand's reach is on (to be let go)
 	};
 
 	struct FPawnWeapons

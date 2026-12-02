@@ -76,6 +76,8 @@ namespace
 	constexpr float PawnStandTurnRateEase = 0.06f;
 	// The most the chest turns from the hips through an upper-body swing on the move (degrees, about the up axis).
 	constexpr float PawnUpperMovingTwist = 50.0f;
+	/** The most a hit react turns the chest about the up axis (degrees), so the shoulders and arms stay by the body. */
+	constexpr float PawnUpperReactTwist = 12.0f;
 	constexpr float PawnStandRelease = 0.2f;
 	// A foot further than this (cm) from where the idle wants it steps too (an idle drift, a body that crept).
 	constexpr float PawnStandStepFar = 22.0f;
@@ -579,6 +581,7 @@ private:
 	FCompactPoseBoneIndex Pelvis = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex Spine = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex UpperArms[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
+	FCompactPoseBoneIndex Chest = FCompactPoseBoneIndex(INDEX_NONE);  // the bone the clavicles hang from
 };
 
 /**
@@ -1079,6 +1082,8 @@ void FSimPawnUpperSlotNode::CacheBones_AnyThread(const FAnimationCacheBonesConte
 		const int32 UpperArmRef = Ref.FindBoneIndex(UpperArmNames[Side]);
 		UpperArms[Side] = UpperArmRef != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(UpperArmRef)) : FCompactPoseBoneIndex(INDEX_NONE);
 	}
+	Chest = ClavicleR != INDEX_NONE && Ref.GetParentIndex(ClavicleR) != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Ref.GetParentIndex(ClavicleR)))
+																					: FCompactPoseBoneIndex(INDEX_NONE);
 	ArmBones.SetNumZeroed(Count);
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -1145,7 +1150,13 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 	if (Proxy)
 	{
 		const float Moving = FMath::Clamp((Proxy->RecentSpeed - 40.0f) / 110.0f, 0.0f, 1.0f);
-		const float MostTwist = FMath::Lerp(180.0f, PawnUpperMovingTwist, Moving);
+		float MostTwist = FMath::Lerp(180.0f, PawnUpperMovingTwist, Moving);
+		// Under a hit react the chest turns only a little (PC test 2026-12-02: a head shot's big react turned the chest so
+		// far round that the right shoulder, and the arm hanging from it, swung across the front of the body).
+		if (Proxy->Inputs.UpperArmsKept > 0.0f)
+		{
+			MostTwist = FMath::Min(MostTwist, PawnUpperReactTwist);
+		}
 		if (MostTwist < 179.0f)
 		{
 			const FQuat LocoSpine = PawnUpperComponent(Output.Pose, Spine).GetRotation();
@@ -1166,6 +1177,7 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 	// arm into its body and back; the arm, kept in its own frame, was carried round by the chest's twist and bend).
 	const float ArmsKept = Proxy ? FMath::Clamp(Proxy->Inputs.UpperArmsKept, 0.0f, 1.0f) : 0.0f;
 	FQuat UpperArmHeld[2] = {FQuat::Identity, FQuat::Identity};
+	const FQuat LocoChest = Chest.IsValid() ? PawnUpperComponent(Output.Pose, Chest).GetRotation() : FQuat::Identity;
 	if (ArmsKept > 0.0f)
 	{
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -1192,6 +1204,26 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 				continue;
 			}
 			Output.Pose[Bone] = Slotted.Pose[Bone];
+		}
+	}
+	// The chest as a whole (every spine bone's turn added up) turns only PawnUpperReactTwist about the up axis under a
+	// react: the rest is taken off at spine_01.
+	if (ArmsKept > 0.0f && Chest.IsValid())
+	{
+		const FQuat ChestNow = PawnUpperComponent(Output.Pose, Chest).GetRotation();
+		FQuat ChestSwing, ChestTwist;
+		(ChestNow * LocoChest.Inverse()).GetNormalized().ToSwingTwist(FVector::UpVector, ChestSwing, ChestTwist);
+		const float ChestDegrees = FMath::RadiansToDegrees(ChestTwist.GetTwistAngle(FVector::UpVector));
+		if (FMath::Abs(ChestDegrees) > PawnUpperReactTwist)
+		{
+			const float Excess = (FMath::Abs(ChestDegrees) - PawnUpperReactTwist) * FMath::Sign(ChestDegrees) * ArmsKept;
+			const FQuat Back(FVector::UpVector, -FMath::DegreesToRadians(Excess));
+			const FQuat SpineComp = PawnUpperComponent(Output.Pose, Spine).GetRotation();
+			Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * Back * SpineComp).GetNormalized());
+			if (Proxy)
+			{
+				++Proxy->UpperTwistHeld;
+			}
 		}
 	}
 	if (ArmsKept > 0.0f)

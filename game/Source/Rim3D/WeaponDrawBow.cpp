@@ -22,6 +22,7 @@
 #include "FightSubsystem.h"
 #include "GunRangeSubsystem.h"
 #include "HoldDraw.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
@@ -36,6 +37,12 @@ namespace
 	/** How fast the string hand takes the string (per second, 0 to 1) and lets it down without a shot. */
 	constexpr float BowHookRate = 7.0f;
 	constexpr float BowLetDownRate = 4.0f;
+	/** Once the hand has the string, how long it takes to pull it back to full draw (seconds; the quickest bow's RimWorld
+	 *  warmup is 0.675 s, the hand's reach takes the first 1/7 s). */
+	constexpr float BowPullSeconds = 0.45f;
+	/** The drawing elbow: behind the wrist along the arrow and out to the side (cm). */
+	constexpr float BowElbowBackCm = 28.0f;
+	constexpr float BowElbowOutCm = 8.0f;
 	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
 	 *  far in front of the string. */
 	constexpr float BowHookReachCm = 32.0f;
@@ -241,18 +248,20 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	const bool bDrawing = bShow && bInHands && bHand && bLoaded && IsBowDrawing(View, bControlled);
 	const double Behind = NockRest.Z - Hand.Z;
 	const bool bNear = FVector2D(Hand.X - NockRest.X, Hand.Y - NockRest.Y).Size() < BowHookReachCm && Behind > -BowHookAheadCm;
-	if (!bDrawing)
-	{
-		Shown.bBowHooked = false;
-	}
-	else if (bNear)
-	{
-		Shown.bBowHooked = true;
-	}
+	// Drawing, the string hand is brought to the nock (its reach below) and takes it, then pulls it back to full draw over
+	// BowPullSeconds; the animated hand only had to come near (PC test 2026-12-02: the aim clip's hand went on past the
+	// face to straight out behind the shoulder and the string was left short of it).
+	(void)bNear;
+	Shown.bBowHooked = bDrawing;
 	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
-	const FVector Pulled(FMath::Clamp(Hand.X, NockRest.X - BowSideSlackCm, NockRest.X + BowSideSlackCm),
-		FMath::Clamp(Hand.Y, NockRest.Y - BowSideSlackCm, NockRest.Y + BowSideSlackCm), FMath::Clamp(Hand.Z, NockRest.Z - MaxDraw, NockRest.Z));
-	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
+	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f;
+	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / BowPullSeconds : BowLetDownRate);
+	if (!Shown.bBowHooked && Shown.BowHook <= 0.0f)
+	{
+		Shown.BowPull = 0.0f;
+	}
+	const FVector Pulled = NockRest - FVector(0.0, 0.0, MaxDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
+	FVector Nock = Shown.BowHook > 0.0f ? Pulled : NockRest;
 	// Just loosed: straight again at once, then a shiver along the arrow's line.
 	if (Shown.BowSinceShot < BowShiverSeconds)
 	{
@@ -262,6 +271,28 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	Shown.BowNock = Nock;
 	Shown.BowDrawCm = static_cast<float>(FMath::Max(0.0, NockRest.Z - Nock.Z));
+
+	// The string hand's reach: its fingers onto the nock, the elbow back along the arrow's line and a little out.
+	if (UMakeHumanAnimInstance* HandAnim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr)
+	{
+		const float Reach = bHand && bInHands ? MeleePose::EaseInOut(Shown.BowHook) : 0.0f;
+		if (Reach > 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE)
+		{
+			const FVector NockWorld = BodyWorld.TransformPosition(Nock);
+			const FVector WristWorld = NockWorld + (Mesh->GetSocketLocation(TEXT("hand_r")) - HandWorld);
+			const FVector Forward = BodyWorld.TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
+			const FVector Out = (Mesh->GetSocketLocation(TEXT("upperarm_r")) - Mesh->GetSocketLocation(TEXT("upperarm_l"))).GetSafeNormal();
+			const FVector ElbowWorld = WristWorld - Forward * BowElbowBackCm + Out * BowElbowOutCm;
+			const FTransform MeshWorld = Mesh->GetComponentTransform();
+			HandAnim->SetRightHandReach(Reach, MeshWorld.InverseTransformPosition(WristWorld), MeshWorld.InverseTransformPosition(ElbowWorld));
+			Shown.bBowReachSet = true;
+		}
+		else if (Shown.bBowReachSet)
+		{
+			HandAnim->SetRightHandReach(0.0f, FVector::ZeroVector, FVector::ZeroVector);
+			Shown.bBowReachSet = false;
+		}
+	}
 
 	// The string: the model's straight one hidden, two pieces to the nock.
 	StringPart->SetVisibility(false);
@@ -382,6 +413,13 @@ FString UWeaponDrawSubsystem::DescribeBowString(colony::Entity Pawn) const
 			continue;
 		}
 		FString Out = FString::Printf(TEXT("nock %s"), *Shown.BowNock.ToCompactString());
+		FVector Fingers;
+		const ASimPawnActor* Archer = Cast<ASimPawnActor>(BowBody->GetOwner());
+		if (Archer && BowStringHand(HoldDraw::VisibleMesh(*Archer), Fingers))
+		{
+			Out += FString::Printf(TEXT(", string hand %.1f cm from the nock, reach %d"), FVector::Dist(Fingers, BowBody->GetComponentTransform().TransformPosition(Shown.BowNock)),
+				Shown.bBowReachSet ? 1 : 0);
+		}
 		for (int32 i = 0; i < 2; ++i)
 		{
 			const UStaticMeshComponent* Piece = Shown.BowStrings[i].Get();

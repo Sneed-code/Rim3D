@@ -587,6 +587,18 @@ UStaticMeshComponent* UWeaponDrawSubsystem::MakeComponent(ASimPawnActor& Actor, 
 
 void UWeaponDrawSubsystem::DestroyDisplayed(FDisplayed& Shown)
 {
+	// A bow put away mid-draw lets go of the string hand's reach.
+	if (Shown.bBowReachSet && Shown.Component.IsValid())
+	{
+		if (const ASimPawnActor* BowOwner = Cast<ASimPawnActor>(Shown.Component->GetOwner()))
+		{
+			if (UMakeHumanAnimInstance* BowAnim = Cast<UMakeHumanAnimInstance>(HoldDraw::VisibleMesh(*BowOwner) ? HoldDraw::VisibleMesh(*BowOwner)->GetAnimInstance() : nullptr))
+			{
+				BowAnim->SetRightHandReach(0.0f, FVector::ZeroVector, FVector::ZeroVector);
+			}
+		}
+		Shown.bBowReachSet = false;
+	}
 	if (Shown.GlowLight.IsValid())
 	{
 		Shown.GlowLight->DestroyComponent();
