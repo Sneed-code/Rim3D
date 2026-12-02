@@ -5,6 +5,7 @@
 // pictures to game/Saved/GunRange/ (each gun from the hip, aimed, firing and cooling down, then a downed target).
 
 #include "SmokeTest.h"
+#include "Animation/AnimMontage.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 
@@ -177,6 +178,22 @@ namespace
 		// the groin after torso shots): the view goes back to what it was right after.
 		TWeakObjectPtr<ACameraActor> ShotCamera;
 		TWeakObjectPtr<AActor> ShotCameraFrom;
+		// -GunRangeOnly=hit,bows: only these parts of the tour. "hit": a standing target shot three times, each hit filmed
+		// close at 30 frames a second with its arms measured (sneed 2026-12-02: the right arm twisted into the body);
+		// "bows": each bow drawn, loosed and nocked again, close up (docs/design/bows.md).
+		bool bOnlyHit = false;
+		bool bOnlyBows = false;
+		colony::Entity HitTarget = colony::kNoEntity;
+		int32 HitShot = 0;
+		int32 HitFrame = 0;
+		float HitFiredAt = -1.0f;
+		FVector HitEye = FVector::ZeroVector;
+		FVector HitAt = FVector::ZeroVector;
+		FVector HitHandRest = FVector::ZeroVector;
+		float HitWorstInCm = 0.0f;
+		TArray<int32> BowGuns;
+		int32 BowTour = 0;
+		bool bBowFired = false;
 	};
 
 	void GunRangeStrip(colony::Sim& Sim, USimSubsystem& B, colony::Entity Pawn)
@@ -460,6 +477,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			B->Submit(colony::SpawnThingCommand{TCHAR_TO_UTF8(*Def), State->RackCell, 1});
 		}
 		B->StepOnce();
+		{
+			FString Only;
+			FParse::Value(FCommandLine::Get(), TEXT("GunRangeOnly="), Only);
+			State->bOnlyHit = Only.Contains(TEXT("hit"));
+			State->bOnlyBows = Only.Contains(TEXT("bow"));
+		}
 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
 		State->bMachines = FParse::Param(FCommandLine::Get(), TEXT("GunRangeMachines"));
 		SpawnGroup();
@@ -1047,6 +1070,18 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		switch (State->Step)
 		{
 			case 0:  // pick the gun, look at the field
+				if (State->Gun == 0 && (State->bOnlyHit || State->bOnlyBows))
+				{
+					for (int32 i = 0; i < GunCount; ++i)
+					{
+						if (G->GetGuns()[i].Def.Contains(TEXT("Bow")))
+						{
+							State->BowGuns.Add(i);
+						}
+					}
+					Next(State->bOnlyHit ? 30 : 31);
+					break;
+				}
 				G->SelectGun(State->Gun);
 				AimAtNearest();
 				if (State->StepTime > 2.5f)
@@ -1547,6 +1582,243 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Next(10);
 				}
 				break;
+			case 30:  // -GunRangeOnly=hit: a standing target shot three times, each hit filmed close and its arms measured
+			{
+				USimPawnSubsystem* HitPawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+				if (State->StepTime < Dt * 1.5f)
+				{
+					int32 Rifle = 0;
+					for (int32 i = 0; i < GunCount; ++i)
+					{
+						Rifle = G->GetGuns()[i].Def == TEXT("Gun_BoltActionRifle") ? i : Rifle;
+					}
+					G->SelectGun(Rifle);
+					// The nearest standing target that only stands (no running off or fists).
+					float Best = 1e9f;
+					for (const FGunRangeTarget& T : State->Targets)
+					{
+						const colony::ThingView* View = B->GetCurrentSnapshot().find(T.Thing);
+						FVector At;
+						if (T.Behaviour == EGunRangeBehaviour::Stand && !T.bWalker && View && !View->downed && !View->dead && B->GetBlendedLocation(T.Thing, At) &&
+							FVector::Dist(At, Body->GetActorLocation()) < Best)
+						{
+							Best = FVector::Dist(At, Body->GetActorLocation());
+							State->HitTarget = T.Thing;
+						}
+					}
+					State->HitShot = 0;
+					State->HitFiredAt = -1.0f;
+				}
+				ASimPawnActor* Target = HitPawns ? HitPawns->FindPawn(State->HitTarget) : nullptr;
+				const colony::ThingView* TargetView = B->GetCurrentSnapshot().find(State->HitTarget);
+				if (!Target || !TargetView || TargetView->downed || TargetView->dead || State->HitShot >= 3)
+				{
+					FApp::SetUseFixedTimeStep(false);
+					ShotDone();
+					Body->SetScriptedAim(false);
+					Notes.Add(FString::Printf(TEXT("gunrange: hit record: %d shots filmed, the right hand went at most %.1f cm toward the body's middle"),
+						State->HitShot, State->HitWorstInCm));
+					PhaseNumbers.Add(TEXT("hit_hand_in_cm"), State->HitWorstInCm);
+					Next(State->bOnlyBows ? 31 : 99);
+					break;
+				}
+				// Aim at her chest and fire once a second after each film; each film 1.3 s at 30 frames a second.
+				Body->SetScriptedAim(true);
+				const FVector Chest = Target->GetActorLocation() + FVector(0.0, 0.0, 120.0 * Target->GetBodyScale());
+				const FRotator Wanted = (Chest - Body->GetViewLocation()).Rotation();
+				Body->Look(FRotator::NormalizeAxis(Wanted.Yaw - Body->GetYaw()), Wanted.Pitch - Body->GetPitch());
+				const USkeletalMeshComponent* TargetMesh = HoldDraw::VisibleMesh(*Target);
+				const auto InActor = [Target](const FVector& World) { return Target->GetActorTransform().InverseTransformPositionNoScale(World); };
+				if (State->HitFiredAt < 0.0f)
+				{
+					if (State->StepTime > 1.5f && TargetMesh && Fight->Fire())
+					{
+						State->HitFiredAt = State->StepTime;
+						State->HitFrame = 0;
+						State->HitHandRest = InActor(TargetMesh->GetSocketLocation(TEXT("hand_r")));
+						// From her front right, 2.4 m off, chest high; a second film from her front left.
+						const FVector Ahead = Target->GetActorForwardVector();
+						const FVector Side = Target->GetActorRightVector() * (State->HitShot == 1 ? -1.0 : 1.0);
+						State->HitAt = Target->GetActorLocation() + FVector(0.0, 0.0, 105.0 * Target->GetBodyScale());
+						State->HitEye = State->HitAt + Ahead * 200.0 + Side * 130.0 + FVector(0.0, 0.0, 15.0);
+						FApp::SetUseFixedTimeStep(true);
+						FApp::SetFixedDeltaTime(1.0 / 30.0);
+					}
+					break;
+				}
+				ShotLook(State->HitEye, State->HitAt);
+				if (TargetMesh)
+				{
+					const FVector Hand = InActor(TargetMesh->GetSocketLocation(TEXT("hand_r")));
+					const FVector Elbow = InActor(TargetMesh->GetSocketLocation(TEXT("lowerarm_r")));
+					const FVector Chest3 = InActor(TargetMesh->GetSocketLocation(TEXT("spine_03")));
+					// Toward the middle: the right hand's sideways distance from the chest, less than it was before the hit.
+					const double InCm = FMath::Abs(State->HitHandRest.Y - Chest3.Y) - FMath::Abs(Hand.Y - Chest3.Y);
+					State->HitWorstInCm = FMath::Max(State->HitWorstInCm, static_cast<float>(InCm));
+					FString Montages;
+					if (const UAnimInstance* MannequinAnim = Target->GetAnim())
+					{
+						for (const FAnimMontageInstance* Each : MannequinAnim->MontageInstances)
+						{
+							if (Each && Each->Montage)
+							{
+								Montages += FString::Printf(TEXT(" %s %.2f"), *Each->Montage->GetName(), Each->GetWeight());
+							}
+						}
+					}
+					const FSimPawnAnimStats Stats = Target->GetAnim() ? Target->GetAnim()->GetStats() : FSimPawnAnimStats();
+					Notes.Add(FString::Printf(TEXT("gunrange: hit %d frame %02d: right hand %s elbow %s (in %.1f cm), zone %d kicks %d (arm stopped %d, held %d) wobble %.1f deg, lean %.1f, reacting %d, clip %d%s, playing %s, montages:%s"),
+						State->HitShot, State->HitFrame, *Hand.ToCompactString(), *Elbow.ToCompactString(), InCm, static_cast<int32>(Target->GetLastKickZone()), Target->GetZoneKicks(),
+						Stats.ArmKicksStopped, Stats.UpperArmsHeld, Stats.WobbleDegrees, Target->GetLeanDegrees(), Target->IsReacting() ? 1 : 0, Target->IsInMotionClip() ? 1 : 0, Target->IsMotionClipUpper() ? TEXT(" upper") : TEXT(""),
+						*Stats.PlayingAsset.ToString(), *Montages));
+				}
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("GunRange/hit") / FString::Printf(TEXT("hit%d_%02d.png"), State->HitShot, State->HitFrame), false, false);
+				++State->HitFrame;
+				if (State->HitFrame >= 40)
+				{
+					++State->HitShot;
+					State->HitFiredAt = -1.0f;
+					State->StepTime = 0.6f;
+					FApp::SetUseFixedTimeStep(false);
+					ShotDone();
+				}
+				break;
+			}
+			case 31:  // -GunRangeOnly=bows: each bow drawn, loosed and nocked again, close up (docs/design/bows.md)
+			{
+				if (!State->BowGuns.IsValidIndex(State->BowTour))
+				{
+					ShotDone();
+					Body->SetScriptedAim(false);
+					const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+					PhaseNumbers.Add(TEXT("bows_made"), BowDraw ? BowDraw->GetBowsMade() : 0);
+					PhaseNumbers.Add(TEXT("bows_loosed"), BowDraw ? BowDraw->GetBowsLoosed() : 0);
+					PhaseNumbers.Add(TEXT("bow_draw_frames"), BowDraw ? BowDraw->GetBowDrawFrames() : 0);
+					PhaseNumbers.Add(TEXT("bow_most_draw_cm"), BowDraw ? BowDraw->GetBowMostDrawCm() : 0.0f);
+					PhaseNumbers.Add(TEXT("arrows_from_bow"), Fight->GetArrowsFromBow());
+					if (!BowDraw || BowDraw->GetBowsMade() == 0)
+					{
+						Fail(TEXT("gunrange: no bow had a string and an arrow of its own (re-run codex-models and gun-art)"));
+					}
+					else if (BowDraw->GetBowDrawFrames() == 0)
+					{
+						Fail(TEXT("gunrange: no bow was ever drawn (the string hand never took the string)"));
+					}
+					if (Fight->GetArrowsFromBow() == 0)
+					{
+						Fail(TEXT("gunrange: no arrow left from a nocked arrow"));
+					}
+					Next(99);
+					break;
+				}
+				const int32 BowIndex = State->BowGuns[State->BowTour];
+				const float T = State->StepTime;
+				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
+				if (T < Dt * 1.5f)
+				{
+					G->SelectGun(BowIndex);
+					State->bBowFired = false;
+				}
+				AimAtNearest();
+				const FString Name = G->GetGuns()[BowIndex].Label.Replace(TEXT(" "), TEXT(""));
+				const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+				const auto BowNote = [&](const TCHAR* What)
+				{
+					float DrawCm = 0.0f, Hook = 0.0f;
+					int32 ArrowShown = -1;
+					const bool bBow = BowDraw && BowDraw->GetBowState(State->Player, DrawCm, Hook, ArrowShown);
+					Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: bow %d, drawn %.1f cm, string hand %.2f, arrow %d (0 none, 1 nocked, 2 in hand), string: %s, %s"), *Name, What,
+						bBow ? 1 : 0, DrawCm, Hook, ArrowShown, BowDraw ? *BowDraw->DescribeBowString(State->Player) : TEXT(""), BowDraw ? *BowDraw->DescribePawn(State->Player) : TEXT("")));
+					// Every model shown on the archer (a stray arrow at the hip in the 2026-12-02 pictures).
+					if (const ASimPawnActor* Archer = PlayerActor())
+					{
+						TArray<UStaticMeshComponent*> ArcherModels;
+						Archer->GetComponents<UStaticMeshComponent>(ArcherModels);
+						FString Worn;
+						for (const UStaticMeshComponent* ArcherModel : ArcherModels)
+						{
+							if (ArcherModel && ArcherModel->IsVisible() && ArcherModel->GetStaticMesh())
+							{
+								Worn += FString::Printf(TEXT(" %s@%s"), *ArcherModel->GetStaticMesh()->GetName(), ArcherModel->GetAttachParent() ? *ArcherModel->GetAttachSocketName().ToString() : TEXT("-"));
+							}
+						}
+						Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: models on the archer:%s"), *Name, What, *Worn));
+					}
+				};
+				// Ready, then aimed (drawn) from 2.2 s; loosed at 4.6 s; the next arrow nocked after.
+				Body->SetScriptedAim(T > 2.2f && T < 4.6f);
+				const ASimPawnActor* Me = PlayerActor();
+				const UStaticMeshComponent* BowMesh = BowDraw ? BowDraw->GetHandsComponent(State->Player) : nullptr;
+				const FVector BowAt = BowMesh && BowMesh->IsVisible() ? BowMesh->Bounds.Origin : (Me ? Me->GetActorLocation() + FVector(0.0, 0.0, 120.0) : FVector::ZeroVector);
+				const FVector Fwd = Me ? Me->GetActorForwardVector().GetSafeNormal2D() : FVector::ForwardVector;
+				const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+				if (At(2.0f))
+				{
+					Picture(*FString::Printf(TEXT("bow_%s_ready"), *Name));
+					BowNote(TEXT("ready"));
+				}
+				if (At(3.3f))
+				{
+					Picture(*FString::Printf(TEXT("bow_%s_drawn"), *Name));
+					BowNote(TEXT("drawn"));
+				}
+				if (T > 3.4f && T < 4.5f && Me)
+				{
+					// The right side (the string hand at the face), then the front left (the bow arm out, the arrow on the shelf).
+					if (T < 3.95f)
+					{
+						ShotLook(BowAt + Side * 150.0 + Fwd * 10.0 + FVector(0.0, 0.0, 15.0), BowAt - Fwd * 20.0);
+					}
+					else
+					{
+						ShotLook(BowAt + Fwd * 150.0 - Side * 70.0 + FVector(0.0, 0.0, 10.0), BowAt - Fwd * 20.0);
+					}
+				}
+				if (At(3.9f))
+				{
+					Picture(*FString::Printf(TEXT("bow_%s_drawn_side"), *Name), false);
+					BowNote(TEXT("drawn side"));
+				}
+				if (At(4.4f))
+				{
+					Picture(*FString::Printf(TEXT("bow_%s_drawn_front"), *Name), false);
+					BowNote(TEXT("drawn front"));
+				}
+				if (T >= 4.5f && !State->bBowFired && T < 5.5f)
+				{
+					ShotDone();
+					Body->SetScriptedAim(true);
+					if (Fight->Fire())
+					{
+						State->bBowFired = true;
+						State->StepTime = 4.6f;
+					}
+				}
+				if (At(4.7f))
+				{
+					Picture(*FString::Printf(TEXT("bow_%s_loosed"), *Name));
+					BowNote(TEXT("loosed"));
+				}
+				if (T > 4.85f && T < 6.6f && Me)
+				{
+					ShotLook(BowAt + Side * 150.0 + Fwd * 40.0 + FVector(0.0, 0.0, 20.0), BowAt - Fwd * 10.0);
+				}
+				for (const float When : {4.9f, 5.2f, 5.5f, 5.8f, 6.1f, 6.5f})
+				{
+					if (At(When))
+					{
+						Picture(*FString::Printf(TEXT("bow_%s_nock_%.1f"), *Name, When), false);
+						BowNote(*FString::Printf(TEXT("nock %.1f"), When));
+					}
+				}
+				if (T > 6.7f)
+				{
+					ShotDone();
+					++State->BowTour;
+					Next(31);
+				}
+				break;
+			}
 			default:
 				break;
 		}
@@ -1675,7 +1947,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		{
 			PhaseNumbers.Add(TEXT("casings"), Casings->GetCasingsEjected());
 			PhaseNumbers.Add(TEXT("severed_pushed"), Casings->GetSeveredPiecesPushed());
-			if (bScript && Casings->GetShotsSeen() > 0 && Casings->GetCasingsEjected() == 0)
+			if (bScript && Casings->GetShotsSeen() > Casings->GetArrowsFromBow() && Casings->GetCasingsEjected() == 0)  // bows throw no case
 			{
 				Fail(TEXT("gunrange: shots fired but no spent case was thrown out"));
 			}

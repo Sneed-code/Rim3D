@@ -573,7 +573,12 @@
   },
   "Gun_RecurveBow": {
    "kind": "gun",
-   "turn": "xz-swap"
+   "turn": "xz-swap",
+   "splitParts": true,
+   "parts": [
+    "String",
+    "Arrow"
+   ]
   },
   "Gun_Revolver": {
    "kind": "gun"
@@ -1102,14 +1107,24 @@
   },
   "Gun_Greatbow": {
    "kind": "gun",
-   "turn": "xz-swap"
+   "turn": "xz-swap",
+   "splitParts": true,
+   "parts": [
+    "String",
+    "Arrow"
+   ]
   },
   "Gun_EMPLauncher": {
    "kind": "gun"
   },
   "Gun_ShortBow": {
    "kind": "gun",
-   "turn": "xz-swap"
+   "turn": "xz-swap",
+   "splitParts": true,
+   "parts": [
+    "String",
+    "Arrow"
+   ]
   },
   "Gun_Pila": {
    "kind": "gun"

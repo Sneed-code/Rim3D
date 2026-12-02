@@ -587,6 +587,18 @@ UStaticMeshComponent* UWeaponDrawSubsystem::MakeComponent(ASimPawnActor& Actor, 
 
 void UWeaponDrawSubsystem::DestroyDisplayed(FDisplayed& Shown)
 {
+	// A bow put away mid-draw lets go of the string hand's reach.
+	if (Shown.bBowReachSet && Shown.Component.IsValid())
+	{
+		if (const ASimPawnActor* BowOwner = Cast<ASimPawnActor>(Shown.Component->GetOwner()))
+		{
+			if (UMakeHumanAnimInstance* BowAnim = Cast<UMakeHumanAnimInstance>(HoldDraw::VisibleMesh(*BowOwner) ? HoldDraw::VisibleMesh(*BowOwner)->GetAnimInstance() : nullptr))
+			{
+				BowAnim->SetRightHandReach(0.0f, FVector::ZeroVector, FVector::ZeroVector);
+			}
+		}
+		Shown.bBowReachSet = false;
+	}
 	if (Shown.GlowLight.IsValid())
 	{
 		Shown.GlowLight->DestroyComponent();
@@ -645,6 +657,7 @@ bool UWeaponDrawSubsystem::MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown
 		}
 		// The model's own fix-up (zero for the guns so far): the body carries it, the parts ride on the body.
 		(void)MeshFix;
+		SetUpBow(Actor, Shown, *Art);
 	}
 	return true;
 }
@@ -1270,6 +1283,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Shown.SpinAngle = FMath::Fmod(Shown.SpinAngle + Shown.SpinSpeed * 360.0f * Dt, 360.0f);
 			Shown.SpinShare = FMath::Clamp(Shown.SpinSpeed / FMath::Max(PartDef->SpinRps, 0.01f), 0.0f, 1.0f);
 			Shown.Parts[P]->SetRelativeTransform(GunRangeSpinTransform(*PartDef, Shown.SpinAngle));
+		}
+		// A bow: its string to the drawing hand, its arrow nocked, drawn back and loosed (docs/design/bows.md).
+		if (Shown.bBow)
+		{
+			UpdateBow(Actor, View, Shown, bShow, Slot == InHands && InHand >= 0.999f && bInHandFrame, bControlled, FrameDelta);
 		}
 		if (Slot == InHands && InHand >= 0.999f && bInHandFrame)
 		{
@@ -1942,6 +1960,11 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		{
 			const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 			bAiming = bGun && Protagonist && Protagonist->GetBody() && Protagonist->GetBody()->GetAimBlend() > 0.3f;
+		}
+		// A bow is drawn while aimed or while the trigger is held to draw it (docs/design/bows.md).
+		if (bGun && Hold.grip == colony::HoldGrip::Bow)
+		{
+			bAiming = IsBowDrawing(View, bControlled);
 		}
 		if (View.reloading)
 		{

@@ -2,6 +2,14 @@
 
 Updated 2026-12-02.
 
+Bows that really draw, gun range machine crash, shot arm twist (sneed, 2026-12-02; data, Codex model prep, Unreal;
+`bows.md`): **bows now nock, draw and loose**: the string is two pieces that bend to the nock, the archer pulls the string
+back to the face with the drawing hand (the longbow pack's aim clip), the arrow rides on the string, and on the shot the
+string snaps straight and shivers while the arrow flies from the bow itself; the next arrow is taken from behind and laid
+on the string. Hold left mouse to draw, let go to loose. The bow models' string and arrow now import as their own parts.
+**Spawning machines in the gun range (M) or entering it with machines no longer crashes.** **A shot pawn's arms no longer
+swing into the body**: under a hit react the upper arms keep pointing as they were while the chest reels.
+
 Melee chasers run down a backpedalling player, tech shotgun tuning (sneed, 2026-12-02; sim, data, sound;
 `souls-combat.md` "Running lunges", `aiming.md` "The tech shotgun"): **enemies with melee weapons or fists now keep running
 into you when you back off with a gun** and hit you with running lunges instead of running up, stopping and winding up.

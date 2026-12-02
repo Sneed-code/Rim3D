@@ -137,6 +137,8 @@ public:
 	bool Reload();
 	/** A charged gun's trigger held this long (real seconds; -1 when not charging), for the charge meter. */
 	float GetChargeHeld() const { return ChargeHeld; }
+	/** Tests: arrows that left from a drawn bow's nocked arrow (docs/design/bows.md). */
+	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
 	int32 GetChargeFxFrames() const { return ChargeFxFrames; }
 	int32 GetElectricBursts() const { return ElectricBursts; }
 	/** Patches your worst bleeding zone (H; body-health.md part B). False if nothing bleeds, you are down or patching already. */
@@ -443,6 +445,7 @@ private:
 	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;
+	int32 ArrowsFromBow = 0;
 	/** The tech shotgun's charge look (defs `visual.chargeFx`, sneed 2026-12-01 "photorealistic railgun charges"): arcs
 	 * crawling along the cells (added to the beams), a blue light on the gun and its glowing parts pushed brighter, then
 	 * fading after the shot. */

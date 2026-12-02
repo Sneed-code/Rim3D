@@ -475,12 +475,24 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	EnsureEffects();
 	FVector Muzzle = FightSimToWorldUnits(*Bridge, Event.x, Event.y, Event.z);
 	// The bullet leaves from the drawn gun's muzzle (sneed): the flash and the tracer start there and fly to where the
-	// sim's bullet lands.
-	if (FindDrawnMuzzle(Event.thing, Muzzle))
+	// sim's bullet lands. An arrow leaves from the nocked arrow's point, with no flash (docs/design/bows.md).
+	const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+	FVector ArrowTip;
+	const bool bBow = BowDraw && BowDraw->GetBowArrowTip(Event.thing, ArrowTip);
+	if (bBow && FVector::Dist(ArrowTip, Muzzle) < 160.0)
+	{
+		Muzzle = ArrowTip;
+		++MuzzleShots;
+		++ArrowsFromBow;
+	}
+	else if (!bBow && FindDrawnMuzzle(Event.thing, Muzzle))
 	{
 		++MuzzleShots;
 	}
-	SpawnFlash(Muzzle);
+	if (!bBow)
+	{
+		SpawnFlash(Muzzle);
+	}
 	EjectCasing(Event);
 	if (Tracers.Num() < FightMaxTracers)
 	{
@@ -2454,7 +2466,13 @@ void UFightSubsystem::UpdatePlayerInput()
 		}
 		else if (ChargeHeld >= 0.0f)
 		{
-			if (!IsDown(PC, ERim3DAction::Attack))
+			// A bow lets go only once it is drawn (`charge.minSeconds`, its aiming time): a quick click draws and looses.
+			const float MinAt = static_cast<float>(ChargeDef->number("charge.minSeconds", 0.0));
+			if (!IsDown(PC, ERim3DAction::Attack) && ChargeHeld < MinAt && ChargeBridge->GetSpeed() != 0)
+			{
+				ChargeHeld += GetWorld()->GetDeltaSeconds();
+			}
+			else if (!IsDown(PC, ERim3DAction::Attack))
 			{
 				Fire(ChargeHeld);
 				ChargeHeld = -1.0f;

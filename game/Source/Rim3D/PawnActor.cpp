@@ -53,6 +53,9 @@
 
 namespace
 {
+	/** The instance of Montage that shows most on Anim (defined further down). */
+	const FAnimMontageInstance* PawnMontageShown(const UAnimInstance* Anim, const TWeakObjectPtr<UAnimMontage>& Montage);
+
 	TAutoConsoleVariable<int32> GPawnLiveFace(TEXT("Pawns.LiveFace"), 1,
 		TEXT("1 plays facial capture on MakeHuman faces near the camera (docs/design/faces-mocap.md), 0 still faces."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnLiveFaceMetres(TEXT("Pawns.LiveFaceMetres"), 15.0f,
@@ -657,7 +660,9 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 				Anim->Montage_Stop(PawnHitClipBlendOut, HitMontage.Get());
 				HitClipEndSeconds = 0.0f;
 			}
-			else if (HitClipEndSeconds <= 0.0f && !Anim->Montage_IsPlaying(HitMontage.Get()))
+			// Kept until it has faded out altogether: the arms are held only while it shows, and dropped as it blended out
+			// they took the clip's own arm pose for a moment (the hit recorder, 2026-12-02: the hand flung 15 cm out).
+			else if (HitClipEndSeconds <= 0.0f && !Anim->Montage_IsPlaying(HitMontage.Get()) && !PawnMontageShown(Anim, HitMontage))
 			{
 				HitMontage.Reset();
 			}
