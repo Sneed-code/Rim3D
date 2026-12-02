@@ -275,9 +275,9 @@ TEST_CASE("Swing speed: the club swings twice as fast, other melee weapons half 
         CHECK(gladius <= static_cast<int>(std::ceil(48.0f * f)));
     }
     if (feelTestSim(1)->melee().soulsOn()) {
-        // The two-handed fast strings (sneed 2026-12-01): the first blow of a string, under a second.
-        CHECK(longsword >= 18);
-        CHECK(longsword <= 32);
+        // The two-handed strings' first blow at the clip's own pace, follow-through and all (sneed 2026-12-02: slower).
+        CHECK(longsword >= 30);
+        CHECK(longsword <= 60);
     } else {
         CHECK(longsword >= static_cast<int>(26.0f * f));
         CHECK(longsword <= static_cast<int>(std::ceil(30.0f * f)));
@@ -676,7 +676,8 @@ TEST_CASE("Block: the player's fists block, a gun never does") {
 
 TEST_CASE("Block: held, the block stays up as long as the button is down and drops soon after it is let go") {
     auto sim = feelTestSim(409);
-    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Longsword");
+    // Bare fists: a melee weapon is no longer held up to block (sneed 2026-12-02, MeleeRules weaponGuard).
+    const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, nullptr);
     const MeleeRules& rules = sim->melee().rules();
     std::string why;
     // The button held for three times the single block's length: sent every step, as Unreal does.

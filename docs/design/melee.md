@@ -83,7 +83,7 @@ own wind-up, aiming or firing, or within `recoveryNoDefendSteps` (12) after its 
 the hit, it does the sensible thing, no roll:
 
 - **A shield on its arm** (a fighter): nothing here; the fighter AI raises the shield ([shields.md](shields.md)).
-- **Parry**, if it holds a melee weapon and its guard isn't broken: the weapon is up `blockSteps` (4) after it reads
+- **Parry** (off since sneed 2026-12-02: MeleeRules `weaponGuard` false, only `guardWeapons` parry; souls-combat.md), if it holds a melee weapon and its guard isn't broken: the weapon is up `blockSteps` (4) after it reads
   the swing, until the hit (`PawnAction` `Block`, `target` the attacker; read too late to raise it, nothing happens).
   A strike that meets a blocking pawn **from the front** (the blocker faces the attacker) does no harm ("blocked"),
   and the blocker staggers: `blockRecoverySteps` (12) of recovery before it can swing itself. From behind, a raised
