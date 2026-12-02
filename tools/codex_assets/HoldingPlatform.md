@@ -1,0 +1,2 @@
+# HoldingPlatform (budget 20k tris, 2048 textures + emissive)
+Game use: **holding platform**, a 2x2 cell (2.0 x 2.0 m, 0.6 m tall plus four 1.6 m posts) containment platform for capturing dangerous entities: a heavy round steel deck with a grated top, four corner posts carrying chains with heavy shackles hanging into the middle, electric inhibitor emitters on the posts (blue emissive coils), warning stripes, scorch marks, scratches gouged into the deck. Dark steel, rust, oily grime. Separate parts: `Body`. Axis: building convention.

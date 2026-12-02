@@ -1,0 +1,2 @@
+# HemogenPack (budget 2k tris, 2048 textures)
+Game use: **hemogen pack**, a blood bag for the blood-drinking sanguophages (ground item, stacks): a ~20 x 12 x 4 cm flat medical IV bag of dark red blood with a hanging hole, tube stub and clamp, a white printed label area (no readable text, just blocks), slight wrinkles, a little smear. Separate parts: `Pack`. Axis: small item lying on the ground, origin at the bottom centre.

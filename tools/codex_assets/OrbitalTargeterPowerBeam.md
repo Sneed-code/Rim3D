@@ -1,0 +1,2 @@
+# OrbitalTargeterPowerBeam (budget 5k tris, 2048 textures + emissive)
+Game use: **orbital power beam targeter**, a one-use artifact that calls a satellite's burning power beam onto a spot (ground item): a ~45 cm long chunky handheld designator with a pistol grip, a long lens barrel with a red emissive laser aperture, a fold-out sight, an antenna, a big armed switch under a flip cover. Gunmetal and orange hazard stripes, worn rubber grip, scratches. Separate parts: `Body`. Axis: hand-weapon convention (palm on the grip at the origin, +X out of the lens).
