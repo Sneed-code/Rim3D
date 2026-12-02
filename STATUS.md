@@ -10,6 +10,17 @@ on the string. Hold left mouse to draw, let go to loose. The bow models' string 
 **Spawning machines in the gun range (M) or entering it with machines no longer crashes.** **A shot pawn's arms no longer
 swing into the body**: under a hit react the upper arms keep pointing as they were while the chest reels.
 
+Melee chasers run down a backpedalling player, tech shotgun tuning (sneed, 2026-12-02; sim, data, sound;
+`souls-combat.md` "Running lunges", `aiming.md` "The tech shotgun"): **enemies with melee weapons or fists now keep running
+into you when you back off with a gun** and hit you with running lunges instead of running up, stopping and winding up.
+You backpedal at a full run (6.4 m/s); before, chasers only ran at you (never sprinted, as their target spot trailed behind
+you), their lunge was capped at 6 m/s, and inside reach they stopped for a standing blow: in the test a player backing
+off with a rifle from 8 m took no blows in 20 s. Now they sprint after you, run straight at where you are about to be, the
+lunge goes up to 2.5 m/s faster than you (at most 10 m/s) and keeps pace with you to the blow, and they run straight on
+after it: 4 to 9 blows in 20 s with every weapon kind and fists, never standing still. **Tech shotgun**: no more hum while
+holding a full charge, a heavier, magnetic charge-up sound, the buckshot spread a bit wider (pellet slope 0.13 to 0.16),
+and a full charge does 2x a regular shot (was 2.5x).
+
 Two more remnants, bullets you can see, seven new buildings (sneed, 2026-12-02; sim, data, Unreal, Neon and Codex models;
 `monsters.md` "Remnant borer", "Remnant breacher", `codex-models.md` "Batch 17"): **the remnant borer** (RimWorld's
 termite), a squat armoured four-legger whose **thump cannon lobs concussion shells that wreck walls** (a new thump damage:

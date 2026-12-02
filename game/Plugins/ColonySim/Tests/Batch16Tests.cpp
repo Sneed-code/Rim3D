@@ -128,14 +128,14 @@ TEST_CASE("batch 16: the new defs are there and wired") {
     CHECK(drone->number("explosion.radius") == doctest::Approx(3.9));
 }
 
-TEST_CASE("batch 16: a charged tech shotgun hits 2.5x as hard in a cone half as wide") {
+TEST_CASE("batch 16: a charged tech shotgun hits 2x as hard in a cone half as wide") {
     auto sim = b16Sim(11);
     const Entity hero = b16Pawn(*sim, 20, 40, "Gun_TechShotgun");
     B16_REQUIRE(hero != kNoEntity);
     const DefId gun = sim->defs().idOf("Things", "Gun_TechShotgun");
-    CHECK(sim->combat().chargeFactorFor(gun, 0.6f) == doctest::Approx(1.75f));
-    CHECK(sim->combat().chargeFactorFor(gun, 1.2f) == doctest::Approx(2.5f));
-    CHECK(sim->combat().chargeFactorFor(gun, 9.0f) == doctest::Approx(2.5f));  // held past full: no more
+    CHECK(sim->combat().chargeFactorFor(gun, 0.6f) == doctest::Approx(1.5f));
+    CHECK(sim->combat().chargeFactorFor(gun, 1.2f) == doctest::Approx(2.0f));
+    CHECK(sim->combat().chargeFactorFor(gun, 9.0f) == doctest::Approx(2.0f));  // held past full: no more
 
     const B16Spray tap = b16Fire(*sim, hero, 40.5f, 40.5f, 0.0f);
     CHECK(tap.pellets == 12);
@@ -145,10 +145,12 @@ TEST_CASE("batch 16: a charged tech shotgun hits 2.5x as hard in a cone half as 
     const B16Spray full = b16Fire(*sim, hero, 40.5f, 40.5f, 1.2f);
     CHECK(full.pellets == 12);
     B16_REQUIRE(tap.damageFactor > 0.0f);
-    CHECK(full.damageFactor == doctest::Approx(2.5f * tap.damageFactor));
-    // The charged cone is half the tap's (pelletSlope 0.13 x 0.5); the widest pellet shows it.
-    CHECK(tap.widest > 0.07f);
-    CHECK(full.widest < 0.075f);
+    CHECK(full.damageFactor == doctest::Approx(2.0f * tap.damageFactor));  // sneed 2026-12-02: a full charge is twice a regular shot
+    // The charged cone is half the tap's (pelletSlope 0.16 x 0.5, sneed 2026-12-02: a bit wider than 0.13); the widest
+    // pellet shows it.
+    CHECK(tap.widest > 0.085f);
+    CHECK(tap.widest <= 0.161f);
+    CHECK(full.widest < 0.0805f);
     CHECK(full.widest < tap.widest);
 }
 

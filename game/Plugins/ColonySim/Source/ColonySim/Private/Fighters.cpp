@@ -41,6 +41,8 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
 constexpr int kFightMaxRepaths = 3;
+constexpr float kFightRunDownRange = 15.0f;   // metres: a target running off this near is run straight at (ours, sneed 2026-12-02)
+constexpr float kFightRunDownLeadSteps = 15.0f;  // steps of the target's pace led (half a second, ours)
 constexpr uint16_t kFightHeldKeep = 5;  // steps held up on the way after which a walking fighter keeps its spot
 constexpr size_t kFightEffortPool = 3;
 constexpr int kFightShotSearch = 16;    // more spots looked at for a shot when none of the best few has one (ours)
@@ -672,15 +674,17 @@ bool FighterSystem::sprinting(Entity pawn) const {
     }
     const PawnInfo* self = info(pawn);
     const PawnInfo* target = info(f->target);
-    // Its spot is the target's cell, or one beside it (going round to the far side of a friend at it, team play).
-    if (self == nullptr || target == nullptr ||
-        fightDist(fightCentre(f->spot.x), fightCentre(f->spot.y), target->x, target->y) > 2.0f) {
-        return false;
-    }
-    const float d = fightDist(target->x, target->y, self->x, self->y);
     // A target getting away is run after all the way in (sneed 2026-11-28: walking the last 3 m, the chaser never caught
     // one backing off).
     const bool gettingAway = melee_->soulsOn() && melee_->awaySpeed(pawn, f->target) > melee_->souls().lungeFleeSpeed;
+    // Its spot is the target's cell, or one beside it (going round to the far side of a friend at it, team play). At one
+    // running off the spot always trails behind it (sneed 2026-12-02: the chaser of a backpedalling player only ran,
+    // never sprinted, so it never caught up): it sprints after it anyway.
+    if (self == nullptr || target == nullptr ||
+        (!gettingAway && fightDist(fightCentre(f->spot.x), fightCentre(f->spot.y), target->x, target->y) > 2.0f)) {
+        return false;
+    }
+    const float d = fightDist(target->x, target->y, self->x, self->y);
     return (d > rules_.sprintChargeMin || (gettingAway && d > 0.5f * melee_->reach(pawn))) && d < rules_.sprintChargeMax;
 }
 
@@ -1948,6 +1952,9 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         combat_.setStance(pawn, Stance::Standing);
         return true;
     }
+    if (info(f.target) != nullptr && !melee_->inReach(pawn, f.target) && runDown(pawn, f)) {
+        return true;  // after a target running off, straight at it
+    }
     Entity victim = kNoEntity;
     if (info(f.target) != nullptr && melee_->inReach(pawn, f.target)) {
         victim = f.target;
@@ -1977,6 +1984,13 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         }
         return false;
     }
+    if (victim == f.target && melee_->soulsOn() && melee_->hasLunge(pawn) && !melee_->inOpening(pawn) &&
+        melee_->awaySpeed(pawn, victim) > melee_->souls().lungeRunSpeed) {
+        // A target running off (sneed 2026-12-02: "they run up to me, stop and prepare to attack; they are to keep running
+        // into me, a running attack, so they actually hit me as I run backwards"): no stopping to wind up a standing blow it
+        // would be gone from. The chase runs on and the next lunge (above) goes in from the run.
+        return runDown(pawn, f);
+    }
     const Mover* mover = things_.registry().try_get<Mover>(pawn);
     const bool stillWalking = f.walk == 1 || (mover != nullptr && mover->next < mover->path.size());
     if (victim == f.target && f.walk != 0 && stillWalking && melee_->charges(pawn)) {
@@ -2005,6 +2019,66 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         const bool disciplined = f.defending || (side == kPlayerFaction ? rules_.colonistsHoldForFriends : rules_.raidersHoldForFriends);
         melee_->footwork(pawn, victim, !disciplined);
     }
+    return true;
+}
+
+bool FighterSystem::runDown(Entity pawn, Fighter& f) {
+    entt::registry& reg = things_.registry();
+    const PawnInfo* self = info(pawn);
+    const PawnInfo* target = info(f.target);
+    if (melee_ == nullptr || !melee_->soulsOn() || self == nullptr || target == nullptr || !target->able || self->level != target->level ||
+        weaponRange(pawn) > 0.0f || !melee_->charges(pawn) || f.mode != FightMode::Fight || f.fallingBack ||
+        melee_->awaySpeed(pawn, f.target) <= melee_->souls().lungeRunSpeed) {
+        return false;
+    }
+    const float d = fightDist(target->x, target->y, self->x, self->y);
+    if (d > kFightRunDownRange) {
+        return false;  // far off: the planned path
+    }
+    const Mover* tm = reg.try_get<Mover>(f.target);
+    Mover* mover = reg.try_get<Mover>(pawn);
+    if (tm == nullptr || mover == nullptr) {
+        return false;
+    }
+    // Where it is about to be: half a second on at its pace (a fresh straight line every step).
+    const BodyMotionSystem& motion = combat_.motion();
+    const auto clear = [&](float x, float y) {
+        const float len = fightDist(x, y, self->x, self->y);
+        for (float t = 0.5f; t < len; t += 0.5f) {
+            if (!motion.fits(pawn, self->x + (x - self->x) * t / len, self->y + (y - self->y) * t / len, self->level)) {
+                return false;
+            }
+        }
+        return motion.fits(pawn, x, y, self->level);
+    };
+    float gx = target->x + tm->vx * kFightRunDownLeadSteps;
+    float gy = target->y + tm->vy * kFightRunDownLeadSteps;
+    if (!clear(gx, gy)) {
+        gx = target->x;
+        gy = target->y;
+        if (!clear(gx, gy)) {
+            return false;  // round a wall or a trunk: the planned path
+        }
+    }
+    const CellPos goal = cellOf(Position{gx, gy, self->level});
+    if (!map_.inBounds(goal)) {
+        return false;
+    }
+    if (f.walk == 1) {
+        pathfinder_.cancel(f.path);
+    }
+    f.path = PathTicket{};
+    f.hasSpot = true;
+    f.spot = goal;
+    f.fireCell = goal;
+    f.canFire = false;
+    f.fireStance = Stance::Standing;
+    f.walk = 2;
+    if (mover->path.size() != 1 || mover->next != 0 || mover->path[0] != goal) {
+        const Position& at = reg.get<Position>(pawn);
+        mover->walkTo(at.x, at.y, std::vector<CellPos>{goal});
+    }
+    combat_.setStance(pawn, Stance::Standing);
     return true;
 }
 

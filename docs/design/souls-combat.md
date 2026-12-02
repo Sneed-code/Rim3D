@@ -246,6 +246,19 @@ lunging attack is -6 poise." Numbers: `SoulsRules` `lunge*`, `kinds.Running` (po
   whose target is still getting away it cuts its recovery at `lungeChaseShare` and runs on (no opening). The leap
   (running heavy) is not used at one getting away: its step is fixed. Tests: `Tests/LungeTests.cpp` (a colonist backing
   off at 2.5 m/s took 2 to 4 blows in 20 s before, 6 or 7 now, with every weapon kind and fists).
+- **Backpedalling at a full run** (sneed 2026-12-02: "they run up to me, stop and prepare to attack. They are to keep
+  running into me, a running attack, so they actually hit me as I run backwards"). The player backs off at its run (4.6
+  m/s times `GaitRules` `runFactor` 1.4: 6.44 m/s), faster than `lungeTopSpeed`, so the lunge fell behind and `aiLunge`'s
+  reach (the carry less the target's lead) went below the plain reach: the chaser stopped in reach and wound up a standing
+  blow. Now the lunge's top speed is the target's speed away plus `lungeCatchSpeed` (2.5), at most `lungeMaxSpeed` (10, a
+  sprint) (`MeleeSystem::soulsLungeTop`), a sprinting chaser keeps its pace into the lunge, after the line is fixed it keeps
+  pace with the target instead of slowing, the AI lunges from as far as half the speed it gains over the wind-up, with any
+  stamina left at one running off, and `FighterSystem::meleeAct` never stops at a target running off faster than
+  `lungeRunSpeed` (the chase runs on until the lunge). `FighterSystem::runDown` runs straight at where the target will be
+  in 0.5 s (within 15 m, clear line) instead of along a path that ran out under it. With the two-handers' long flowing
+  swings (#523) the AI also lets go of a standing blow still being wound up once the target runs off more than
+  `aiDropWindupBeyond` past its reach, and cuts any blow's follow-through at `lungeChaseShare` once it is out of reach.
+  Test: a player with a rifle backing off at 6.44 m/s from 8 m (0 blows in 20 s before, 7 to 9 now).
 
 ## The jump's landing (sneed 2026-11-28)
 
