@@ -259,8 +259,8 @@ The scenario page no longer has "Land somewhere random": the way on is "Choose l
   bed over the map); while the colony made for the creator waits (`IsPregameColony`) only the title music plays.
   Smoke `newgame` fails if a sound bed plays on the people page.
 - **Expressions** (Looks tab): a tick box and a drop-down of every facial expression we have (the 13 made ones and the 8
-  captured actor emotions). The mouse wheel over the closed drop-down steps through them quickly and turns the loop on.
-  While ticked the chosen face plays in full (eases in, holds with a blink; a captured one plays its next take), eases
+  living emotions: a made expression with a captured actor's blinks, glances and brows, no talking; `faces-mocap.md`). The mouse wheel over the closed drop-down steps through them quickly and turns the loop on.
+  While ticked the chosen face plays in full (eases in, holds with a blink; a living one takes the next take's blinks and glances), eases
   back to neutral, rests a second and repeats (`FPawnFacePreview`). Smoke phase `newgame_expressions`.
 - **Any eye colour**: a rainbow swatch after the preset eye colours opens a colour wheel.
 - **Shadow under the lower lip** (face slider, `chinShadow`, default 0): see `scanned-skin.md`.

@@ -3140,7 +3140,7 @@ FString CreatorPeople::ExpressionLabel(int32 Index)
 	}
 	FString Label = Captured[C].ToString();
 	Label[0] = FChar::ToUpper(Label[0]);
-	return FString::Printf(TEXT("%s (captured from an actor)"), *Label);
+	return FString::Printf(TEXT("%s (living)"), *Label);
 }
 
 void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)

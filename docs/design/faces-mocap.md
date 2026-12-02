@@ -54,17 +54,27 @@ the same emotion when one ends (from a random point the first time, so two peopl
   talk), else neutral, mouth in full;
 - mood under 25 or a break risk band of 2+: sadness; over 75: happiness (softer); else neutral.
 
-While not talking, the mouth curves are turned down (`quiet` in the map; the actors were talking) so a quiet face
-blinks, glances, frowns or half-smiles but doesn't mouth words. The fight faces (`PawnExpressions.h`) go on top, the
+While not talking, a face doesn't play the capture as it is. sneed (2026-12-02): "the actor ones - they basically talk
+and distort the face. find better ones that only convey the emotions". BEAT's actors talk all through every take, and
+their emotions barely show apart from the talking (a speaker's neutral takes smile as much as their happy ones), so
+filtering the talk out leaves almost nothing. A quiet face is a living face instead
+(`FPawnFaceMocapLibrary::EmotionFrame`): the emotion's made expression (`PawnEmotionExpression`: happiness the smile,
+anger angry, sadness sad, fear afraid, surprise surprised, disgust disgusted, contempt a one-sided smirk, neutral a calm
+face), breathing 10% either way over 4.3 s, with the take's own blinks and glances and half its brows' movement about
+their resting height. No lips move. Talking still plays the actor's whole face.
+
+The fight faces (`PawnExpressions.h`) go on top, the
 capture under them turned down as they come in. The skin's wrinkle maps follow the live face. `Pawns.LiveFace 0`
 turns it off. Faces further away stay still (cheap).
 
 The Debug creator drives its own faces (expressions, blink, talk) unless its Face tab's "Facial capture" emotion is set.
 
-The creator's Looks tab plays any made or captured expression on a loop (`FPawnFacePreview`, `new-game.md`).
+The creator's Looks tab plays any made expression or living face ("Happiness (living)": a new take's blinks and glances each time round) on a loop (`FPawnFacePreview`, `new-game.md`).
 
 ## Next
 
+- Emotion-only capture (no talking) to replace the made expressions under the living faces: Express4D (Aloni et al.
+  2025; 1,205 ARKit takes of 18 people reacting, no speech, 60 fps) is free but behind a sign-up form.
 - Lip sync from speech audio when pawns get voices (BEAT has the takes' audio; NVIDIA Audio2Face makes ARKit curves from
   any audio).
 - Head nods from the capture's timing (the eye look curves move the eyes through the face shapes now).
