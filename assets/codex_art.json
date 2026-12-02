@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit).",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator).",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -2590,6 +2590,133 @@
    ]
   },
   "Mech_HunterDrone": {
+   "kind": "creature",
+   "drop": [
+    "Icosphere"
+   ]
+  },
+  "Tracer_Pistol": {
+   "kind": "gun",
+   "def": "Bullet_Revolver"
+  },
+  "Tracer_Rifle": {
+   "kind": "gun",
+   "def": "Bullet_AssaultRifle"
+  },
+  "Tracer_Sniper": {
+   "kind": "gun",
+   "def": "Bullet_SniperRifle"
+  },
+  "Tracer_Pellet": {
+   "kind": "gun",
+   "def": "Bullet_Shotgun"
+  },
+  "Bolt_Charge": {
+   "kind": "gun",
+   "def": "Bullet_ChargeRifle"
+  },
+  "Bolt_ChargeLance": {
+   "kind": "gun",
+   "def": "Bullet_ChargeLance"
+  },
+  "Bolt_HeavyCharge": {
+   "kind": "gun",
+   "def": "Bullet_HeavyChargeBlaster"
+  },
+  "Needle_Dart": {
+   "kind": "gun",
+   "def": "Bullet_NeedleGun"
+  },
+  "Slug_Uranium": {
+   "kind": "gun",
+   "def": "Bullet_UraniumSlug"
+  },
+  "Shell_Autocannon": {
+   "kind": "gun",
+   "def": "Bullet_Autocannon"
+  },
+  "Slug_TechShotgun": {
+   "kind": "gun",
+   "def": "Bullet_TechShotgun"
+  },
+  "Shell_Thump": {
+   "kind": "gun",
+   "def": "Bullet_Thump"
+  },
+  "Shell_Launcher": {
+   "kind": "gun",
+   "def": "Shell_Incendiary"
+  },
+  "Grave": {
+   "kind": "building",
+   "def": "Grave",
+   "size": [
+    1.0,
+    2.0,
+    0.9
+   ]
+  },
+  "MechGestator": {
+   "kind": "building",
+   "def": "MechGestator",
+   "size": [
+    3.0,
+    2.0,
+    2.1
+   ]
+  },
+  "SubcoreEncoder": {
+   "kind": "building",
+   "def": "SubcoreEncoder",
+   "size": [
+    3.0,
+    2.0,
+    1.4
+   ]
+  },
+  "BandNode": {
+   "kind": "building",
+   "def": "BandNode",
+   "size": [
+    2.0,
+    2.0,
+    2.4
+   ]
+  },
+  "ToxifierGenerator": {
+   "kind": "building",
+   "def": "ToxifierGenerator",
+   "size": [
+    2.0,
+    2.0,
+    2.2
+   ]
+  },
+  "WastepackAtomizer": {
+   "kind": "building",
+   "def": "WastepackAtomizer",
+   "size": [
+    3.0,
+    2.0,
+    2.3
+   ]
+  },
+  "SleepAccelerator": {
+   "kind": "building",
+   "def": "SleepAccelerator",
+   "size": [
+    0.8,
+    0.8,
+    1.1
+   ]
+  },
+  "Mech_Termite": {
+   "kind": "creature",
+   "drop": [
+    "Icosphere"
+   ]
+  },
+  "Mech_Tunneler": {
    "kind": "creature",
    "drop": [
     "Icosphere"
@@ -6019,6 +6146,246 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MechRecharger",
     "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Bullet_Revolver",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tracer_Pistol",
+    "fbx": "assets/raw/codex/Tracer_Pistol/Tracer_Pistol_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tracer_Pistol",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_AssaultRifle",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tracer_Rifle",
+    "fbx": "assets/raw/codex/Tracer_Rifle/Tracer_Rifle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tracer_Rifle",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_SniperRifle",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tracer_Sniper",
+    "fbx": "assets/raw/codex/Tracer_Sniper/Tracer_Sniper_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tracer_Sniper",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_Shotgun",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tracer_Pellet",
+    "fbx": "assets/raw/codex/Tracer_Pellet/Tracer_Pellet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tracer_Pellet",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_ChargeRifle",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Bolt_Charge",
+    "fbx": "assets/raw/codex/Bolt_Charge/Bolt_Charge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Bolt_Charge",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_ChargeLance",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Bolt_ChargeLance",
+    "fbx": "assets/raw/codex/Bolt_ChargeLance/Bolt_ChargeLance_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Bolt_ChargeLance",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_HeavyChargeBlaster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Bolt_HeavyCharge",
+    "fbx": "assets/raw/codex/Bolt_HeavyCharge/Bolt_HeavyCharge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Bolt_HeavyCharge",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_NeedleGun",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Needle_Dart",
+    "fbx": "assets/raw/codex/Needle_Dart/Needle_Dart_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Needle_Dart",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_UraniumSlug",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Slug_Uranium",
+    "fbx": "assets/raw/codex/Slug_Uranium/Slug_Uranium_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Slug_Uranium",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_Autocannon",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Shell_Autocannon",
+    "fbx": "assets/raw/codex/Shell_Autocannon/Shell_Autocannon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shell_Autocannon",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_TechShotgun",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Slug_TechShotgun",
+    "fbx": "assets/raw/codex/Slug_TechShotgun/Slug_TechShotgun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Slug_TechShotgun",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Bullet_Thump",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Shell_Thump",
+    "fbx": "assets/raw/codex/Shell_Thump/Shell_Thump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shell_Thump",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Shell_Incendiary",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Shell_Launcher",
+    "fbx": "assets/raw/codex/Shell_Launcher/Shell_Launcher_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shell_Launcher",
+    "normalOpenGL": true,
+    "emissiveStrength": 12.0
+   }
+  },
+  {
+   "def": "Grave",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Grave",
+    "fbx": "assets/raw/codex/Grave/Grave_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Grave",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "MechGestator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MechGestator",
+    "fbx": "assets/raw/codex/MechGestator/MechGestator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechGestator",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "SubcoreEncoder",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SubcoreEncoder",
+    "fbx": "assets/raw/codex/SubcoreEncoder/SubcoreEncoder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreEncoder",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "BandNode",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BandNode",
+    "fbx": "assets/raw/codex/BandNode/BandNode_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BandNode",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "ToxifierGenerator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ToxifierGenerator",
+    "fbx": "assets/raw/codex/ToxifierGenerator/ToxifierGenerator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ToxifierGenerator",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "WastepackAtomizer",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WastepackAtomizer",
+    "fbx": "assets/raw/codex/WastepackAtomizer/WastepackAtomizer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WastepackAtomizer",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "SleepAccelerator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SleepAccelerator",
+    "fbx": "assets/raw/codex/SleepAccelerator/SleepAccelerator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SleepAccelerator",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
    }
   }
  ]

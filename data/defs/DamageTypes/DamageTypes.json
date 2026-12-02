@@ -10,5 +10,8 @@
   { "defName": "Crush", "mix": {"blunt": 1}, "visual": {"sound": {"hit": "Flesh_Blunt"}}, "parent": "DamageTypeBase", "label": "crush", "hediff": "Crush" },
   { "defName": "Bomb", "mix": {"blunt": 0.75, "sharp": 0.25}, "visual": {"sound": {"hit": "Flesh_Blunt", "explosion": "Explosion_Blast"}}, "parent": "DamageTypeBase", "label": "bomb", "hediff": "Shredded", "source": "RimWorld wiki",
     "explosion": { "buildingFactor": 2, "impassableFactor": 2, "wallFactor": 2, "fragmentsMin": 2, "fragmentsMax": 4, "fragmentMinDamage": 15 } },
-  { "defName": "Burn", "mix": {"elemental": 1, "sub": "Fire"}, "explosionMix": {"blunt": 0.5, "elemental": 0.5, "sub": "Fire"}, "visual": {"sound": {"hit": "Flesh_Burn", "explosion": "Explosion_Fire"}}, "parent": "DamageTypeBase", "label": "burn", "hediff": "Burn", "hediffSolid": "Burn" }
+  { "defName": "Burn", "mix": {"elemental": 1, "sub": "Fire"}, "explosionMix": {"blunt": 0.5, "elemental": 0.5, "sub": "Fire"}, "visual": {"sound": {"hit": "Flesh_Burn", "explosion": "Explosion_Fire"}}, "parent": "DamageTypeBase", "label": "burn", "hediff": "Burn", "hediffSolid": "Burn" },
+  { "defName": "Thump", "mix": {"sharp": 1}, "visual": {"sound": {"hit": "Flesh_Blunt", "explosion": "Explosion_Blast"}}, "parent": "DamageTypeBase", "label": "thump", "hediff": "Crush", "source": "RimWorld wiki",
+    "explosion": { "buildingFactor": 7.5, "impassableFactor": 2, "wallFactor": 2, "fragmentsMin": 1, "fragmentsMax": 1 },
+    "note": "Wiki-checked 2026-12-02 (thump cannon page): armour as sharp; 15x to impassable buildings, 7.5x to passable ones, walls and rock 2x more (30x). Ours: the crush wound." }
 ]
