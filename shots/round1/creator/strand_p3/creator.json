@@ -1,0 +1,28 @@
+{
+	"test": "creator",
+	"status": "pass",
+	"durationSeconds": 138.20597010105848,
+	"errors": [],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "1920x1080",
+	"phases": [
+		{
+			"phase": "creator",
+			"frames": 4624,
+			"avgFps": 38.524492328223616,
+			"p95FrameMs": 27.729902267456055,
+			"medianGameThreadMs": 6.4654998779296875,
+			"medianRenderThreadMs": 25.440900802612305,
+			"medianGpuMs": 24.35420036315918,
+			"actors": 0,
+			"screenshot": "creator/creator.png"
+		}
+	],
+	"notes": [
+		"creator: 4 people, panel drawn 0 frames, tail swung up to 0 degrees, soft tissue up to 6.4 cm, skin dents up to 0.0 cm, ball pressing the skin 0 frames",
+		"creator: 1 woman Baseline",
+		"creator: 2 man Baseline",
+		"creator: 3 woman Baseline",
+		"creator: 4 man Baseline"
+	]
+}

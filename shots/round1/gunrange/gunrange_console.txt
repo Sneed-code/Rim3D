@@ -1,0 +1,964 @@
+Running smoke test 'gunrange' at 1920x1080...
+
+Smoke test 'gunrange': FAIL  (919 s, NVIDIA GeForce RTX 5080, 1920x1080)
+gunrange                     58.2 fps  game   6.8 ms  render  15.5 ms  gpu  14.5 ms  screenshot ok
+note: gunrange: group 1, 8 targets
+note: gunrange:   target 54 stands
+note: gunrange:   target 55 flees when hit
+note: gunrange:   target 56 fights back
+note: gunrange:   target 57 flees on sight
+note: gunrange:   target 58 stands, walking
+note: gunrange:   target 59 flees when hit, walking
+note: gunrange:   target 60 fights back, walking
+note: gunrange:   target 61 flees on sight, walking
+note: gunrange: picture 00_gun1_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 0, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 01_gun1_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 0, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Bolt-action rifle third person left: 25 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -5/-54, got twist 85 wrist -5/-28, elbow 29 swung 22; fingers curled 122 more
+note: gunrange: ARM IN GUN Bolt-action rifle aimed left: drawn 7.0 cm into it (solver 0.0 against 127 tubes, natural elbow would be 0.0; elbow swung 16 deg); in the gun's frame shoulder (-22, -11, -1) elbow (-2, -1, -4) wrist (17, 9, -3), the solver's goal for it (17, 9, -3) and shoulder (-22, -11, -1); the solver's gun 4.6 cm from the drawn one
+note: gunrange: SHAPE Bolt-action rifle: 127 tubes (1.9 cm) in 12 groups, from x -41 to 69, y -4 to 3, z -7 to 13
+note: gunrange: picture 02_gun1_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 0, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 03_gun1_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 1, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 04_gun1_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 1, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 1 fired 2 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 05_gun1_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 2, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 06_gun2_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 2, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Assault rifle third person left: 25 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -21/-54, got twist 85 wrist -21/-28, elbow 63 swung 6; fingers curled 122 more
+note: gunrange: picture 07_gun2_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 2, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 08_gun2_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 2, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 09_gun2_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 3, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 10_gun2_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 8, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 2 fired 12 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 11_gun2_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 14, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 12_gun3_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 14, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 13_gun3_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 14, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Pistol third person right: 30 degrees (the wrist's limits held it back); the grip asked twist -85 wrist -54/64, got twist -85 wrist -54/28, elbow 66 swung 53; fingers curled 65 more
+note: gunrange: picture 14_gun3_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 14, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 15_gun3_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 15, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 16_gun3_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 16, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 3 fired 4 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 17_gun3_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 18, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 18_gun4_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 18, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 19_gun4_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 18, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Pump shotgun third person left: 26 degrees (the wrist's limits held it back); the grip asked twist 86 wrist -44/-57, got twist 85 wrist -44/-28, elbow 102 swung 3; fingers curled 122 more
+note: gunrange: picture 20_gun4_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 18, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 21_gun4_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 19, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 4 fired 4 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 22_gun4_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 22, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 23_gun5_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 22, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Grenade launcher third person left: 26 degrees (the wrist's limits held it back); the grip asked twist 111 wrist -41/-28, got twist 85 wrist -41/-28, elbow 109 swung -15; fingers curled 122 more
+note: gunrange: ARM IN GUN Grenade launcher ready right: drawn 2.8 cm into it (solver 0.0 against 134 tubes, natural elbow would be 2.6; elbow swung 38 deg); in the gun's frame shoulder (-31, 1, 10) elbow (-18, 16, -2) wrist (-6, -1, -3), the solver's goal for it (-6, -1, -3) and shoulder (-31, 1, 10); the solver's gun 3.7 cm from the drawn one
+note: gunrange: SHAPE Grenade launcher: 134 tubes (1.9 cm) in 8 groups, from x -36 to 42, y -3 to 5, z -10 to 23
+note: gunrange: picture 24_gun5_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 22, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 25_gun5_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 22, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 26_gun5_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 23, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 5 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 27_gun5_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 23, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Grenade launcher ready right: drawn 8.1 cm into it (solver 0.0 against 134 tubes, natural elbow would be 0.0; elbow swung 0 deg); in the gun's frame shoulder (-23, -9, 15) elbow (-13, -0, -4) wrist (4, -9, 1), the solver's goal for it (4, -9, 1) and shoulder (-23, -9, 15); the solver's gun 28.1 cm from the drawn one
+note: gunrange: ARM IN GUN Rocket launcher ready right: drawn 4.3 cm into it (solver 4.3 against 349 tubes, natural elbow would be 5.2; elbow swung 10 deg); in the gun's frame shoulder (-23, -9, 15) elbow (-25, 6, -2) wrist (-5, 0, -0), the solver's goal for it (-5, 0, -0) and shoulder (-23, -9, 15); the solver's gun 0.0 cm from the drawn one
+note: gunrange: SHAPE Rocket launcher: 349 tubes (2.9 cm) in 8 groups, from x -42 to 75, y -21 to 14, z -11 to 36
+note: gunrange: picture 28_gun6_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 23, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 29_gun6_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 23, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Rocket launcher aimed right: drawn 2.7 cm into it (solver 0.0 against 349 tubes, natural elbow would be 0.8; elbow swung 18 deg); in the gun's frame shoulder (-36, -22, 2) elbow (-32, -4, -11) wrist (-12, -6, -7), the solver's goal for it (-12, -6, -7) and shoulder (-36, -22, 2); the solver's gun 6.8 cm from the drawn one
+note: gunrange: picture 30_gun6_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 23, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 31_gun6_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 24, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 6 fired 3 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 32_gun6_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 26, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Rocket launcher ready left: drawn 5.4 cm into it (solver 0.0 against 349 tubes, natural elbow would be 0.0; elbow swung 19 deg); in the gun's frame shoulder (15, -7, 18) elbow (21, 9, 2) wrist (33, 24, -5), the solver's goal for it (33, 24, -5) and shoulder (15, -7, 18); the solver's gun 51.6 cm from the drawn one
+note: gunrange: ARM IN GUN Minigun ready right: drawn 6.3 cm into it (solver 6.3 against 474 tubes, natural elbow would be 6.4; elbow swung -43 deg); in the gun's frame shoulder (-6, 2, 35) elbow (-19, 0, 16) wrist (-5, 0, 0), the solver's goal for it (-5, 0, 0) and shoulder (-6, 2, 35); the solver's gun 0.0 cm from the drawn one
+note: gunrange: SHAPE Minigun: 474 tubes (1.9 cm) in 9 groups, from x -16 to 89, y -28 to 17, z -7 to 35
+note: gunrange: picture 33_gun7_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 26, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Minigun third person left: out of reach by 4.4 cm, drawn 4.4 cm from the goal, shoulder forward 0.0 cm, goal from shoulder (ahead -3, right 6, up 5)
+note: gunrange: picture 34_gun7_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 26, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Minigun third person left: out of reach by 5.0 cm, drawn 5.0 cm from the goal, shoulder forward 0.0 cm, goal from shoulder (ahead 0, right 6, up 5)
+note: gunrange: ARM IN GUN Minigun aimed left: drawn 5.2 cm into it (solver 6.8 against 474 tubes, natural elbow would be 4.6; elbow swung 35 deg); in the gun's frame shoulder (-5, -11, 28) elbow (-4, -2, 7) wrist (7, 0, 24), the solver's goal for it (7, 0, 24) and shoulder (-5, -11, 28); the solver's gun 5.1 cm from the drawn one
+note: gunrange: HAND TURNED FROM ITS GRIP Minigun third person left: 32 degrees (the wrist's limits held it back); the grip asked twist 117 wrist -32/-28, got twist 85 wrist -32/-28, elbow 140 swung 49; fingers curled 122 more
+note: gunrange: picture 35_gun7_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 26, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 36_gun7_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 27, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 37_gun7_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 32, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 7 fired 21 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: ARM IN GUN Minigun ready left: drawn 5.6 cm into it (solver 5.5 against 474 tubes, natural elbow would be 5.9; elbow swung 34 deg); in the gun's frame shoulder (-4, -14, 28) elbow (-2, -7, 7) wrist (6, -5, 25), the solver's goal for it (6, -5, 25) and shoulder (-4, -14, 28); the solver's gun 0.2 cm from the drawn one
+note: gunrange: picture 38_gun7_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 47, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 39_gun8_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 47, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 40_gun8_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 47, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN LMG aimed left: drawn 3.6 cm into it (solver 0.0 against 239 tubes, natural elbow would be 0.0; elbow swung 3 deg); in the gun's frame shoulder (-11, -11, 20) elbow (7, -11, 6) wrist (26, -3, 5), the solver's goal for it (26, -3, 5) and shoulder (-11, -11, 20); the solver's gun 4.8 cm from the drawn one
+note: gunrange: SHAPE LMG: 239 tubes (1.9 cm) in 12 groups, from x -31 to 79, y -6 to 6, z -10 to 20
+note: gunrange: HAND TURNED FROM ITS GRIP LMG third person left: 27 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -12/-55, got twist 85 wrist -12/-28, elbow 46 swung 4; fingers curled 122 more
+note: gunrange: picture 41_gun8_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 47, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 42_gun8_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 48, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN LMG aimed right: drawn 6.6 cm into it (solver 0.0 against 239 tubes, natural elbow would be 1.2; elbow swung 8 deg); in the gun's frame shoulder (-35, 3, 18) elbow (-20, 4, 1) wrist (-11, -15, 1), the solver's goal for it (-11, -15, 1) and shoulder (-35, 3, 18); the solver's gun 5.0 cm from the drawn one
+note: gunrange: picture 43_gun8_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 53, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 8 fired 21 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 44_gun8_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 68, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN LMG ready left: drawn 3.6 cm into it (solver 0.0 against 239 tubes, natural elbow would be 0.0; elbow swung 3 deg); in the gun's frame shoulder (4, -12, 24) elbow (19, -11, 7) wrist (36, -1, 5), the solver's goal for it (36, -1, 5) and shoulder (4, -12, 24); the solver's gun 12.6 cm from the drawn one
+note: gunrange: picture 45_gun9_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 68, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Chain shotgun third person left: 26 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -32/-55, got twist 85 wrist -32/-28, elbow 78 swung 4; fingers curled 122 more
+note: gunrange: picture 46_gun9_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 68, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Chain shotgun aimed left: drawn 3.4 cm into it (solver 0.0 against 309 tubes, natural elbow would be 0.0; elbow swung 6 deg); in the gun's frame shoulder (-20, -6, 12) elbow (1, -8, 4) wrist (21, -4, 6), the solver's goal for it (21, -4, 6) and shoulder (-20, -6, 12); the solver's gun 5.3 cm from the drawn one
+note: gunrange: SHAPE Chain shotgun: 309 tubes (1.9 cm) in 10 groups, from x -39 to 56, y -6 to 9, z -17 to 25
+note: gunrange: picture 47_gun9_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 68, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Chain shotgun aimed right: drawn 3.2 cm into it (solver 2.2 against 309 tubes, natural elbow would be 2.5; elbow swung 21 deg); in the gun's frame shoulder (-42, 3, 15) elbow (-22, 8, 4) wrist (-3, 0, 2), the solver's goal for it (-3, 0, 2) and shoulder (-42, 3, 15); the solver's gun 2.2 cm from the drawn one
+note: gunrange: picture 48_gun9_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 69, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 9 fired 3 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: ARM IN GUN Chain shotgun ready right: drawn 3.1 cm into it (solver 1.6 against 309 tubes, natural elbow would be 3.0; elbow swung 31 deg); in the gun's frame shoulder (-35, 2, 19) elbow (-20, 12, 6) wrist (-3, 1, 2), the solver's goal for it (-3, 1, 2) and shoulder (-35, 2, 19); the solver's gun 3.0 cm from the drawn one
+note: gunrange: picture 49_gun9_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 71, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 50_gun10_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 71, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Charge rifle third person left: 25 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -32/-54, got twist 85 wrist -32/-28, elbow 85 swung 5; fingers curled 122 more
+note: gunrange: picture 51_gun10_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 71, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Charge rifle aimed right: drawn 3.3 cm into it (solver 3.2 against 217 tubes, natural elbow would be 1.3; elbow swung 58 deg); in the gun's frame shoulder (-31, 7, -0) elbow (-12, 20, 1) wrist (-5, 0, 1), the solver's goal for it (-5, 0, 1) and shoulder (-31, 7, -0); the solver's gun 0.1 cm from the drawn one
+note: gunrange: SHAPE Charge rifle: 217 tubes (1.9 cm) in 9 groups, from x -28 to 57, y -4 to 6, z -14 to 16
+note: gunrange: picture 52_gun10_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 71, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Charge rifle aimed right: drawn 6.3 cm into it (solver 4.0 against 217 tubes, natural elbow would be 2.9; elbow swung 54 deg); in the gun's frame shoulder (-28, 3, 1) elbow (-11, 19, 1) wrist (-3, -0, 2), the solver's goal for it (-3, -0, 2) and shoulder (-28, 3, 1); the solver's gun 2.3 cm from the drawn one
+note: gunrange: picture 53_gun10_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 72, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 54_gun10_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 76, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 10 fired 9 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 55_gun10_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 81, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Charge rifle ready right: drawn 7.3 cm into it (solver 4.1 against 217 tubes, natural elbow would be 2.8; elbow swung 55 deg); in the gun's frame shoulder (-30, 4, 1) elbow (-7, 1, 1) wrist (-18, -17, 1), the solver's goal for it (-18, -17, 1) and shoulder (-30, 4, 1); the solver's gun 2.7 cm from the drawn one
+note: gunrange: picture 56_gun11_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 81, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 57_gun11_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 81, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Heavy SMG aimed left: drawn 3.3 cm into it (solver 0.0 against 196 tubes, natural elbow would be 0.0; elbow swung 14 deg); in the gun's frame shoulder (-16, -17, 12) elbow (-1, -9, -3) wrist (16, 2, 1), the solver's goal for it (16, 2, 1) and shoulder (-16, -17, 12); the solver's gun 4.7 cm from the drawn one
+note: gunrange: SHAPE Heavy SMG: 196 tubes (1.9 cm) in 8 groups, from x -32 to 38, y -3 to 7, z -17 to 16
+note: gunrange: HAND TURNED FROM ITS GRIP Heavy SMG third person left: 28 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -32/-58, got twist 85 wrist -32/-28, elbow 80 swung 20; fingers curled 122 more
+note: gunrange: picture 58_gun11_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 81, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 59_gun11_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 82, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 11 fired 13 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 60_gun11_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 94, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Heavy SMG ready right: drawn 3.8 cm into it (solver 1.6 against 196 tubes, natural elbow would be 2.1; elbow swung 21 deg); in the gun's frame shoulder (-36, 2, 11) elbow (-21, 12, -2) wrist (-4, -0, 1), the solver's goal for it (-4, -0, 1) and shoulder (-36, 2, 11); the solver's gun 1.2 cm from the drawn one
+note: gunrange: picture 61_gun12_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 94, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 62_gun12_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 94, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Machine pistol third person right: 26 degrees (the wrist's limits held it back); the grip asked twist -84 wrist -52/59, got twist -84 wrist -52/28, elbow 70 swung 50; fingers curled 65 more
+note: gunrange: picture 63_gun12_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 94, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 64_gun12_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 95, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 65_gun12_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 99, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 12 fired 11 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 66_gun12_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 106, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 67_gun13_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 106, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 68_gun13_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 106, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Revolver third person right: 28 degrees (the wrist's limits held it back); the grip asked twist -85 wrist -52/61, got twist -85 wrist -52/28, elbow 70 swung 49; fingers curled 65 more
+note: gunrange: picture 69_gun13_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 106, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 70_gun13_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 107, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 13 fired 3 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 71_gun13_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 109, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Revolver third person right: out of reach by 4.1 cm, drawn 4.1 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 45, right -9, up 11)
+note: gunrange: HAND OFF ITS GRIP Revolver third person right: out of reach by 3.7 cm, drawn 3.7 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 45, right -10, up 11)
+note: gunrange: ARM IN GUN Revolver ready right: drawn 3.8 cm into it (solver 0.0 against 34 tubes, natural elbow would be 0.0; elbow swung 47 deg); in the gun's frame shoulder (-24, 2, 26) elbow (-9, 13, 13) wrist (5, 0, 4), the solver's goal for it (5, 0, 4) and shoulder (-24, 2, 26); the solver's gun 40.4 cm from the drawn one
+note: gunrange: SHAPE Revolver: 262 tubes (1.9 cm) in 11 groups, from x -29 to 91, y -5 to 8, z -8 to 25
+note: gunrange: picture 72_gun14_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 109, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Sniper rifle third person left: 27 degrees (the wrist's limits held it back); the grip asked twist 86 wrist -34/-56, got twist 85 wrist -34/-28, elbow 105 swung 4; fingers curled 122 more
+note: gunrange: picture 73_gun14_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 109, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Sniper rifle aimed left: drawn 3.4 cm into it (solver 0.2 against 262 tubes, natural elbow would be 0.0; elbow swung 29 deg); in the gun's frame shoulder (0, -4, 11) elbow (9, -9, -10) wrist (23, -8, 5), the solver's goal for it (23, -8, 5) and shoulder (0, -4, 11); the solver's gun 6.0 cm from the drawn one
+note: gunrange: SHAPE Sniper rifle: 262 tubes (1.9 cm) in 11 groups, from x -29 to 91, y -5 to 8, z -8 to 25
+note: gunrange: HAND TURNED FROM ITS GRIP Sniper rifle third person right: 28 degrees (the wrist's limits held it back); the grip asked twist 13 wrist -21/56, got twist 13 wrist -21/28, elbow 111 swung -24; fingers curled 80 more
+note: gunrange: picture 74_gun14_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 109, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 75_gun14_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 110, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 76_gun14_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 111, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 14 fired 2 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 77_gun14_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 111, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Charge lance third person left: 28 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -27/-57, got twist 85 wrist -27/-28, elbow 69 swung 6; fingers curled 122 more
+note: gunrange: picture 78_gun15_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 111, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Charge lance aimed right: drawn 4.4 cm into it (solver 0.5 against 301 tubes, natural elbow would be 7.0; elbow swung 42 deg); in the gun's frame shoulder (-35, 3, 17) elbow (-20, 16, 5) wrist (-7, 0, -1), the solver's goal for it (-7, 0, -1) and shoulder (-35, 3, 17); the solver's gun 2.8 cm from the drawn one
+note: gunrange: SHAPE Charge lance: 301 tubes (1.9 cm) in 13 groups, from x -45 to 75, y -5 to 7, z -10 to 30
+note: gunrange: picture 79_gun15_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 111, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Charge lance aimed left: drawn 6.7 cm into it (solver 0.0 against 301 tubes, natural elbow would be 0.0; elbow swung 22 deg); in the gun's frame shoulder (-18, -7, 11) elbow (3, -1, 6) wrist (23, 6, 6), the solver's goal for it (23, 6, 6) and shoulder (-18, -7, 11); the solver's gun 5.1 cm from the drawn one
+note: gunrange: picture 80_gun15_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 111, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 81_gun15_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 112, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 15 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 82_gun15_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 112, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Charge lance ready left: drawn 7.6 cm into it (solver 1.6 against 301 tubes, natural elbow would be 1.3; elbow swung 29 deg); in the gun's frame shoulder (0, -7, 24) elbow (22, -3, 20) wrist (42, 1, 21), the solver's goal for it (42, 1, 21) and shoulder (0, -7, 24); the solver's gun 20.4 cm from the drawn one
+note: gunrange: ARM IN GUN Heavy charge blaster ready right: drawn 6.5 cm into it (solver 6.5 against 419 tubes, natural elbow would be 7.6; elbow swung 17 deg); in the gun's frame shoulder (-22, 2, 28) elbow (-20, 13, 8) wrist (-5, 0, 1), the solver's goal for it (-5, 0, 1) and shoulder (-22, 2, 28); the solver's gun 0.0 cm from the drawn one
+note: gunrange: SHAPE Heavy charge blaster: 419 tubes (2.3 cm) in 13 groups, from x -34 to 119, y -12 to 13, z -6 to 25
+note: gunrange: HAND TURNED FROM ITS GRIP Heavy charge blaster third person left: 50 degrees (the wrist's limits held it back); the grip asked twist 135 wrist -55/-27, got twist 85 wrist -55/-27, elbow 110 swung -24; fingers curled 122 more
+note: gunrange: picture 83_gun16_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 112, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Heavy charge blaster ready left: drawn 3.8 cm into it (solver 2.0 against 419 tubes, natural elbow would be 6.0; elbow swung -16 deg); in the gun's frame shoulder (-0, -7, 21) elbow (17, -20, 13) wrist (26, -6, 24), the solver's goal for it (26, -6, 24) and shoulder (-0, -7, 21); the solver's gun 2.3 cm from the drawn one
+note: gunrange: ARM IN GUN Heavy charge blaster aimed right: drawn 8.2 cm into it (solver 7.3 against 419 tubes, natural elbow would be 8.1; elbow swung 15 deg); in the gun's frame shoulder (-30, 4, 21) elbow (-23, 13, 2) wrist (-7, 0, -0), the solver's goal for it (-7, 0, -0) and shoulder (-30, 4, 21); the solver's gun 1.9 cm from the drawn one
+note: gunrange: ARM IN GUN Heavy charge blaster aimed left: drawn 3.5 cm into it (solver 2.9 against 419 tubes, natural elbow would be 7.2; elbow swung -16 deg); in the gun's frame shoulder (-2, -7, 20) elbow (15, -20, 13) wrist (27, -7, 24), the solver's goal for it (27, -7, 24) and shoulder (-2, -7, 20); the solver's gun 1.9 cm from the drawn one
+note: gunrange: picture 84_gun16_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 112, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Heavy charge blaster aimed left: drawn 5.4 cm into it (solver 0.9 against 419 tubes, natural elbow would be 8.3; elbow swung -38 deg); in the gun's frame shoulder (-8, -4, 16) elbow (11, -17, 18) wrist (22, -0, 25), the solver's goal for it (22, -0, 25) and shoulder (-8, -4, 16); the solver's gun 8.7 cm from the drawn one
+note: gunrange: ARM IN GUN Heavy charge blaster aimed left: drawn 7.6 cm into it (solver 6.5 against 419 tubes, natural elbow would be 8.4; elbow swung 70 deg); in the gun's frame shoulder (-9, -8, 17) elbow (9, -1, 6) wrist (28, -6, 13), the solver's goal for it (28, -6, 13) and shoulder (-9, -8, 17); the solver's gun 0.1 cm from the drawn one
+note: gunrange: picture 85_gun16_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 112, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 86_gun16_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 113, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 87_gun16_hit_react.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 122, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 16 fired 21 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 88_gun16_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 134, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Heavy charge blaster ready left: drawn 8.0 cm into it (solver 4.8 against 419 tubes, natural elbow would be 8.2; elbow swung 100 deg); in the gun's frame shoulder (-14, -16, 15) elbow (6, -7, 10) wrist (27, -10, 11), the solver's goal for it (27, -10, 11) and shoulder (-14, -16, 15); the solver's gun 0.4 cm from the drawn one
+note: gunrange: ARM IN GUN Needle gun ready right: drawn 2.5 cm into it (solver 2.5 against 242 tubes, natural elbow would be 2.7; elbow swung 13 deg); in the gun's frame shoulder (-32, 2, 16) elbow (-22, 13, -1) wrist (-5, 0, 1), the solver's goal for it (-5, 0, 1) and shoulder (-32, 2, 16); the solver's gun 0.0 cm from the drawn one
+note: gunrange: SHAPE Needle gun: 242 tubes (1.9 cm) in 11 groups, from x -43 to 67, y -3 to 4, z -16 to 17
+note: gunrange: picture 89_gun17_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 134, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Needle gun third person left: 25 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -12/-54, got twist 85 wrist -12/-28, elbow 42 swung 7; fingers curled 122 more
+note: gunrange: picture 90_gun17_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 134, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Needle gun aimed left: drawn 7.7 cm into it (solver 0.0 against 242 tubes, natural elbow would be 0.0; elbow swung 24 deg); in the gun's frame shoulder (-21, -7, -1) elbow (1, -2, -4) wrist (20, 4, -2), the solver's goal for it (21, 4, -2) and shoulder (-21, -7, -1); the solver's gun 5.0 cm from the drawn one
+note: gunrange: picture 91_gun17_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 134, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 92_gun17_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 135, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 17 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 93_gun17_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 135, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 94_gun18_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 135, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Incendiary launcher third person left: 27 degrees (the wrist's limits held it back); the grip asked twist 86 wrist -42/-58, got twist 85 wrist -42/-28, elbow 108 swung 6; fingers curled 122 more
+note: gunrange: picture 95_gun18_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 135, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 96_gun18_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 135, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 97_gun18_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 136, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 18 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 98_gun18_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 136, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Incendiary launcher ready left: drawn 5.7 cm into it (solver 0.0 against 134 tubes, natural elbow would be 0.0; elbow swung 48 deg); in the gun's frame shoulder (-3, -12, 23) elbow (14, -4, 11) wrist (28, -2, 27), the solver's goal for it (28, -2, 27) and shoulder (-3, -12, 23); the solver's gun 20.2 cm from the drawn one
+note: gunrange: SHAPE Incendiary launcher: 134 tubes (1.9 cm) in 8 groups, from x -36 to 42, y -3 to 5, z -10 to 23
+note: gunrange: picture 99_gun19_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 136, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Smoke launcher third person left: 28 degrees (the wrist's limits held it back); the grip asked twist 113 wrist -31/-29, got twist 85 wrist -31/-28, elbow 105 swung 0; fingers curled 122 more
+note: gunrange: picture 100_gun19_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 136, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 101_gun19_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 136, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 102_gun19_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 137, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 19 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 103_gun19_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 137, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 104_gun20_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 137, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 105_gun20_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 137, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP EMP launcher third person left: 31 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -34/-61, got twist 85 wrist -34/-28, elbow 103 swung 25; fingers curled 122 more
+note: gunrange: picture 106_gun20_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 137, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 107_gun20_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 138, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 20 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 108_gun20_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 138, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN EMP launcher ready right: drawn 5.0 cm into it (solver 0.0 against 306 tubes, natural elbow would be 0.3; elbow swung 5 deg); in the gun's frame shoulder (-24, -10, 15) elbow (-14, -1, -3) wrist (4, -10, -1), the solver's goal for it (4, -10, -1) and shoulder (-24, -10, 15); the solver's gun 55.6 cm from the drawn one
+note: gunrange: SHAPE EMP launcher: 382 tubes (2.3 cm) in 11 groups, from x -56 to 72, y -16 to 15, z -6 to 31
+note: gunrange: picture 109_gun21_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 138, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Doomsday launcher ready right: drawn 4.3 cm into it (solver 2.6 against 382 tubes, natural elbow would be 5.7; elbow swung 59 deg); in the gun's frame shoulder (-28, -10, 12) elbow (-23, 12, 7) wrist (-8, 0, -1), the solver's goal for it (-8, 0, -1) and shoulder (-28, -10, 12); the solver's gun 2.1 cm from the drawn one
+note: gunrange: SHAPE Doomsday launcher: 382 tubes (2.3 cm) in 11 groups, from x -56 to 72, y -16 to 15, z -6 to 31
+note: gunrange: ARM IN GUN Doomsday launcher ready right: drawn 6.3 cm into it (solver 3.7 against 382 tubes, natural elbow would be 5.6; elbow swung 59 deg); in the gun's frame shoulder (-31, -10, 11) elbow (-24, 11, 6) wrist (-9, 0, -2), the solver's goal for it (-9, 0, -2) and shoulder (-31, -10, 11); the solver's gun 2.6 cm from the drawn one
+note: gunrange: picture 110_gun21_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 138, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Doomsday launcher third person left: 30 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -17/-58, got twist 85 wrist -17/-28, elbow 50 swung 47; fingers curled 122 more
+note: gunrange: picture 111_gun21_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 138, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 112_gun21_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 139, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 21 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 113_gun21_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 139, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 114_gun22_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 139, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 115_gun22_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 139, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 116_gun22_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 139, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 117_gun22_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 140, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 22 fired 2 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 118_gun22_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 141, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 119_gun23_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 141, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 120_gun23_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 141, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 121_gun23_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 141, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 122_gun23_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 142, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 23 fired 2 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 123_gun23_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 143, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 124_gun24_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 143, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 125_gun24_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 143, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 126_gun24_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 143, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 127_gun24_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 144, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 24 fired 2 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 128_gun24_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 145, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Greatbow third person right: 136 degrees (the wrist's limits held it back); the grip asked twist -76 wrist -33/14, got twist -76 wrist -33/14, elbow 76 swung 41; fingers curled 80 more
+note: gunrange: HAND OFF ITS GRIP Greatbow third person right: out of reach by 0.0 cm, drawn 61.6 cm from the goal, shoulder forward 0.0 cm, goal from shoulder (ahead 27, right -3, up -0)
+note: gunrange: picture 129_gun25_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 145, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 130_gun25_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 145, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 131_gun25_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 145, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 132_gun25_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 146, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 25 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 133_gun25_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 146, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Tech shotgun ready right: drawn 2.6 cm into it (solver 0.0 against 253 tubes, natural elbow would be 0.8; elbow swung 14 deg); in the gun's frame shoulder (-26, 2, 25) elbow (-21, 12, 5) wrist (-6, -3, 1), the solver's goal for it (-6, -3, 1) and shoulder (-26, 2, 25); the solver's gun 3.0 cm from the drawn one
+note: gunrange: SHAPE Tech shotgun: 253 tubes (1.9 cm) in 12 groups, from x -28 to 87, y -7 to 8, z -6 to 14
+note: gunrange: HAND TURNED FROM ITS GRIP Tech shotgun third person left: 25 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -21/-54, got twist 85 wrist -21/-28, elbow 52 swung -16; fingers curled 103 more
+note: gunrange: picture 134_gun26_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 146, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 135_gun26_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 146, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Tech shotgun aimed left: drawn 7.3 cm into it (solver 0.9 against 253 tubes, natural elbow would be 0.7; elbow swung 21 deg); in the gun's frame shoulder (-8, -9, 12) elbow (11, -3, 3) wrist (31, 4, 0), the solver's goal for it (31, 4, 0) and shoulder (-8, -9, 12); the solver's gun 5.6 cm from the drawn one
+note: gunrange: picture 136_gun26_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 146, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 137_gun26_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 147, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 26 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 138_gun26_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 147, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Tech shotgun ready left: drawn 5.2 cm into it (solver 0.4 against 253 tubes, natural elbow would be 0.2; elbow swung 27 deg); in the gun's frame shoulder (1, -7, 22) elbow (21, -3, 11) wrist (40, 2, 9), the solver's goal for it (40, 2, 9) and shoulder (1, -7, 22); the solver's gun 13.3 cm from the drawn one
+note: gunrange: picture 139_gun27_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 147, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 140_gun27_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 147, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Hellcat rifle third person left: 26 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -31/-56, got twist 85 wrist -31/-28, elbow 96 swung 6; fingers curled 122 more
+note: gunrange: picture 141_gun27_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 147, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 142_gun27_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 148, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 27 fired 16 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: picture 143_gun27_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 164, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Toxbomb launcher ready right: drawn 2.6 cm into it (solver 2.6 against 371 tubes, natural elbow would be 3.5; elbow swung 22 deg); in the gun's frame shoulder (-26, 2, 25) elbow (-20, 14, 6) wrist (-5, 0, 1), the solver's goal for it (-5, 0, 1) and shoulder (-26, 2, 25); the solver's gun 0.0 cm from the drawn one
+note: gunrange: SHAPE Toxbomb launcher: 371 tubes (2.3 cm) in 8 groups, from x -36 to 58, y -9 to 10, z -18 to 23
+note: gunrange: ARM IN GUN Toxbomb launcher ready left: drawn 2.6 cm into it (solver 2.6 against 371 tubes, natural elbow would be 2.3; elbow swung -16 deg); in the gun's frame shoulder (-0, -9, 19) elbow (13, -16, 2) wrist (30, -5, -4), the solver's goal for it (30, -5, -4) and shoulder (-0, -9, 19); the solver's gun 0.0 cm from the drawn one
+note: gunrange: picture 144_gun28_hip.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 164, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Toxbomb launcher aimed right: drawn 2.9 cm into it (solver 2.4 against 371 tubes, natural elbow would be 5.4; elbow swung 43 deg); in the gun's frame shoulder (-34, 3, 17) elbow (-19, 16, 5) wrist (-7, 0, -1), the solver's goal for it (-7, 0, -1) and shoulder (-34, 3, 17); the solver's gun 2.6 cm from the drawn one
+note: gunrange: picture 145_gun28_raising.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 164, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Toxbomb launcher aimed left: drawn 8.1 cm into it (solver 4.6 against 371 tubes, natural elbow would be 4.6; elbow swung 1 deg); in the gun's frame shoulder (-14, -6, 8) elbow (6, -2, -0) wrist (26, 3, -5), the solver's goal for it (26, 4, -5) and shoulder (-14, -6, 8); the solver's gun 5.4 cm from the drawn one
+note: gunrange: ARM IN GUN Toxbomb launcher aimed right: drawn 3.9 cm into it (solver 2.9 against 371 tubes, natural elbow would be 2.4; elbow swung 49 deg); in the gun's frame shoulder (-39, 9, 10) elbow (-18, 15, 3) wrist (-6, -1, 0), the solver's goal for it (-6, -1, 0) and shoulder (-39, 9, 10); the solver's gun 0.3 cm from the drawn one
+note: gunrange: HAND TURNED FROM ITS GRIP Toxbomb launcher third person left: 31 degrees (the wrist's limits held it back); the grip asked twist 85 wrist -7/-59, got twist 85 wrist -7/-28, elbow 36 swung 4; fingers curled 122 more
+note: gunrange: picture 146_gun28_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 164, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 147_gun28_firing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 165, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun 28 fired 1 shots in 2 s (no reloads: bursts and a cooldown)
+note: gunrange: ARM IN GUN Toxbomb launcher ready left: drawn 3.8 cm into it (solver 3.8 against 371 tubes, natural elbow would be 3.6; elbow swung 4 deg); in the gun's frame shoulder (-14, -10, 8) elbow (5, -12, -4) wrist (25, -6, -5), the solver's goal for it (25, -6, -5) and shoulder (-14, -10, 8); the solver's gun 0.1 cm from the drawn one
+note: gunrange: picture 148_gun28_cooldown.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 165, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Assault rifle ready left: drawn 3.3 cm into it (solver 0.0 against 116 tubes, natural elbow would be 0.0; elbow swung 48 deg); in the gun's frame shoulder (-1, -12, 25) elbow (16, -4, 13) wrist (34, -1, 23), the solver's goal for it (34, -1, 23) and shoulder (-1, -12, 25); the solver's gun 19.1 cm from the drawn one
+note: gunrange: SHAPE Assault rifle: 116 tubes (1.9 cm) in 9 groups, from x -26 to 61, y -1 to 4, z -12 to 13
+note: gunrange: picture 149_downed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 174, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 150_downed_shot.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: close look at 54's last wound, 12 m away
+note: gunrange: picture 151_downed_far.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 152_downed_scope.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Bolt-action rifle ready left: drawn 3.9 cm into it (solver 0.0 against 127 tubes, natural elbow would be 0.0; elbow swung 0 deg); in the gun's frame shoulder (-6, -12, 24) elbow (12, -2, 15) wrist (15, 18, 16), the solver's goal for it (15, 18, 16) and shoulder (-6, -12, 24); the solver's gun 26.4 cm from the drawn one
+note: gunrange: picture 153_third_person.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 154_third_person_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 155_hair_back_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 156_hair_parting_above.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Longsword third person right: out of reach by 3.4 cm, drawn 3.4 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 22, right 12, up -39)
+note: gunrange: HAND OFF ITS GRIP Longsword third person right: out of reach by 4.2 cm, drawn 4.2 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 22, right 12, up -40)
+note: gunrange: melee rack 32 in hand, view third person
+note: gunrange: picture 157_melee_held.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 158_melee_swing.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Longsword third person left: out of reach by 3.8 cm, drawn 3.8 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 31, right 4, up -36)
+note: gunrange: HAND OFF ITS GRIP Longsword third person left: out of reach by 3.1 cm, drawn 3.1 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 30, right 6, up -35)
+note: gunrange: melee swing done
+note: gunrange: picture 159_melee_Knife_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 160_melee_Knife_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 161_melee_Club_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 162_melee_Club_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 163_melee_Gladius_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 164_melee_Gladius_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 165_melee_Mace_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 166_melee_Mace_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 167_melee_Longsword_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 168_melee_Longsword_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 169_melee_Spear_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 170_melee_Spear_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Monosword third person right: out of reach by 3.3 cm, drawn 3.3 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 23, right 11, up -39)
+note: gunrange: HAND OFF ITS GRIP Monosword third person right: out of reach by 4.2 cm, drawn 4.2 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 23, right 12, up -40)
+note: gunrange: picture 171_melee_Monosword_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 172_melee_Monosword_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 173_melee_Plasma sword_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 174_melee_Plasma sword_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND TURNED FROM ITS GRIP Zeushammer third person left: 33 degrees (the wrist's limits held it back); the grip asked twist 39 wrist 7/61, got twist 39 wrist 7/28, elbow 11 swung 8; fingers curled 18 more
+note: gunrange: HAND OFF ITS GRIP Zeushammer third person left: out of reach by 3.1 cm, drawn 3.1 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 5, right 16, up -43)
+note: gunrange: HAND OFF ITS GRIP Zeushammer third person left: out of reach by 4.4 cm, drawn 4.4 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 7, right 17, up -44)
+note: gunrange: HAND OFF ITS GRIP Zeushammer third person right: out of reach by 3.4 cm, drawn 3.4 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 23, right 11, up -39)
+note: gunrange: HAND OFF ITS GRIP Zeushammer third person right: out of reach by 4.3 cm, drawn 4.3 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 24, right 12, up -39)
+note: gunrange: picture 175_melee_Zeushammer_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 176_melee_Zeushammer_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Breach axe third person right: out of reach by 6.7 cm, drawn 6.7 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 24, right 14, up -41)
+note: gunrange: HAND OFF ITS GRIP Breach axe third person right: out of reach by 6.7 cm, drawn 6.7 cm from the goal, shoulder forward 5.7 cm, goal from shoulder (ahead 24, right 14, up -41)
+note: gunrange: picture 177_melee_Breach axe_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 178_melee_Breach axe_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 179_melee_Ikwa_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 180_melee_Ikwa_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 181_melee_Axe_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 182_melee_Axe_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 183_melee_Warhammer_3p.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 184_melee_Warhammer_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 185_hold_Bolt-actionrifle_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 186_hold_Bolt-actionrifle_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Bolt-actionrifle aimed: scope view 1, scope drawn 1, body hidden 1, camera 0 cm back
+note: gunrange: picture 187_hold_Bolt-actionrifle_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 188_hold_Bolt-actionrifle_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Bolt-action rifle aimed right: drawn 4.5 cm into it (solver 2.1 against 127 tubes, natural elbow would be 4.0; elbow swung 44 deg); in the gun's frame shoulder (-42, 4, -1) elbow (-21, 10, -1) wrist (-4, -1, 1), the solver's goal for it (-4, -1, 1) and shoulder (-42, 4, -1); the solver's gun 2.4 cm from the drawn one
+note: gunrange: picture 189_hold_Bolt-actionrifle_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 190_hold_Bolt-actionrifle_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 191_hold_Assaultrifle_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 192_hold_Assaultrifle_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Assaultrifle aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 193_hold_Assaultrifle_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 194_hold_Assaultrifle_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 195_hold_Assaultrifle_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 196_hold_Assaultrifle_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 197_hold_Pistol_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 198_hold_Pistol_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Pistol aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 199_hold_Pistol_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 200_hold_Pistol_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 201_hold_Pistol_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 202_hold_Pistol_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 203_hold_Pumpshotgun_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 204_hold_Pumpshotgun_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Pumpshotgun aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 205_hold_Pumpshotgun_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 206_hold_Pumpshotgun_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 207_hold_Pumpshotgun_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 208_hold_Pumpshotgun_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 209_hold_Grenadelauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 210_hold_Grenadelauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Grenadelauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 211_hold_Grenadelauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 212_hold_Grenadelauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 213_hold_Grenadelauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 214_hold_Grenadelauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 215_hold_Rocketlauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 216_hold_Rocketlauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Rocketlauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 217_hold_Rocketlauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 218_hold_Rocketlauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 219_hold_Rocketlauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 220_hold_Rocketlauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 221_hold_Minigun_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 222_hold_Minigun_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Minigun aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 223_hold_Minigun_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 224_hold_Minigun_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 225_hold_Minigun_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 226_hold_Minigun_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 227_hold_LMG_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 228_hold_LMG_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: LMG aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 229_hold_LMG_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 230_hold_LMG_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 231_hold_LMG_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 232_hold_LMG_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 233_hold_Chainshotgun_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 234_hold_Chainshotgun_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Chainshotgun aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 235_hold_Chainshotgun_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 236_hold_Chainshotgun_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 237_hold_Chainshotgun_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 238_hold_Chainshotgun_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 239_hold_Chargerifle_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 240_hold_Chargerifle_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Chargerifle aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 241_hold_Chargerifle_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 242_hold_Chargerifle_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 243_hold_Chargerifle_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 244_hold_Chargerifle_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 245_hold_HeavySMG_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 246_hold_HeavySMG_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HeavySMG aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: ARM IN GUN Heavy SMG aimed right: drawn 3.0 cm into it (solver 1.3 against 196 tubes, natural elbow would be 2.0; elbow swung 20 deg); in the gun's frame shoulder (-37, 1, 10) elbow (-21, 11, -2) wrist (-5, -1, 1), the solver's goal for it (-5, -1, 1) and shoulder (-37, 1, 10); the solver's gun 1.3 cm from the drawn one
+note: gunrange: picture 247_hold_HeavySMG_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 248_hold_HeavySMG_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Heavy SMG ready left: drawn 7.3 cm into it (solver 0.0 against 196 tubes, natural elbow would be 0.0; elbow swung -16 deg); in the gun's frame shoulder (2, 1, 21) elbow (16, -5, 4) wrist (19, 15, 9), the solver's goal for it (19, 15, 9) and shoulder (2, 1, 21); the solver's gun 7.6 cm from the drawn one
+note: gunrange: picture 249_hold_HeavySMG_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 250_hold_HeavySMG_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 251_hold_Machinepistol_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 252_hold_Machinepistol_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Machinepistol aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 253_hold_Machinepistol_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 254_hold_Machinepistol_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 255_hold_Machinepistol_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 256_hold_Machinepistol_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 257_hold_Revolver_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 258_hold_Revolver_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Revolver aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 259_hold_Revolver_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 260_hold_Revolver_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 261_hold_Revolver_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 262_hold_Revolver_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 263_hold_Sniperrifle_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 264_hold_Sniperrifle_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Sniperrifle aimed: scope view 1, scope drawn 1, body hidden 1, camera 0 cm back
+note: gunrange: picture 265_hold_Sniperrifle_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 266_hold_Sniperrifle_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 267_hold_Sniperrifle_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 268_hold_Sniperrifle_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 269_hold_Chargelance_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 270_hold_Chargelance_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Chargelance aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 271_hold_Chargelance_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 272_hold_Chargelance_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 273_hold_Chargelance_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 274_hold_Chargelance_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 275_hold_Heavychargeblaster_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 276_hold_Heavychargeblaster_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Heavychargeblaster aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 277_hold_Heavychargeblaster_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 278_hold_Heavychargeblaster_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 279_hold_Heavychargeblaster_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 280_hold_Heavychargeblaster_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 281_hold_Needlegun_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 282_hold_Needlegun_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Needlegun aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 283_hold_Needlegun_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 284_hold_Needlegun_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 285_hold_Needlegun_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 286_hold_Needlegun_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 287_hold_Incendiarylauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 288_hold_Incendiarylauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Incendiarylauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 289_hold_Incendiarylauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 290_hold_Incendiarylauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 291_hold_Incendiarylauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 292_hold_Incendiarylauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 293_hold_Smokelauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 294_hold_Smokelauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Smokelauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 295_hold_Smokelauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 296_hold_Smokelauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 297_hold_Smokelauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 298_hold_Smokelauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 299_hold_EMPlauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 300_hold_EMPlauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: EMPlauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 301_hold_EMPlauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 302_hold_EMPlauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 303_hold_EMPlauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 304_hold_EMPlauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 305_hold_Doomsdaylauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 306_hold_Doomsdaylauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Doomsdaylauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 307_hold_Doomsdaylauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 308_hold_Doomsdaylauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 309_hold_Doomsdaylauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 310_hold_Doomsdaylauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 311_hold_Shortbow_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 312_hold_Shortbow_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Shortbow aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 313_hold_Shortbow_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 314_hold_Shortbow_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 315_hold_Shortbow_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 316_hold_Shortbow_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 317_hold_Recurvebow_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 318_hold_Recurvebow_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Recurvebow aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 319_hold_Recurvebow_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 320_hold_Recurvebow_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 321_hold_Recurvebow_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 322_hold_Recurvebow_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 323_hold_Greatbow_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 324_hold_Greatbow_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Greatbow aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 325_hold_Greatbow_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 326_hold_Greatbow_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 327_hold_Greatbow_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 328_hold_Greatbow_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: HAND OFF ITS GRIP Greatbow third person right: out of reach by 0.0 cm, drawn 33.7 cm from the goal, shoulder forward 0.0 cm, goal from shoulder (ahead 5, right 1, up -19)
+note: gunrange: picture 329_hold_Pila_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 330_hold_Pila_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Pila aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 331_hold_Pila_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 332_hold_Pila_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 333_hold_Pila_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 334_hold_Pila_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 335_hold_Techshotgun_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 336_hold_Techshotgun_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Techshotgun aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 337_hold_Techshotgun_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 338_hold_Techshotgun_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 339_hold_Techshotgun_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 340_hold_Techshotgun_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 341_hold_Hellcatrifle_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 342_hold_Hellcatrifle_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Hellcatrifle aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 343_hold_Hellcatrifle_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 344_hold_Hellcatrifle_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 345_hold_Hellcatrifle_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 346_hold_Hellcatrifle_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 347_hold_Toxbomblauncher_3p_ready.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: ARM IN GUN Toxbomb launcher ready left: drawn 8.1 cm into it (solver 1.1 against 371 tubes, natural elbow would be 0.9; elbow swung -17 deg); in the gun's frame shoulder (1, -5, 18) elbow (16, -8, 1) wrist (30, 7, -4), the solver's goal for it (30, 7, -4) and shoulder (1, -5, 18); the solver's gun 1.9 cm from the drawn one
+note: gunrange: picture 348_hold_Toxbomblauncher_3p_aimed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Toxbomblauncher aimed: scope view 0, scope drawn 0, body hidden 0, camera 120 cm back
+note: gunrange: picture 349_hold_Toxbomblauncher_3p_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 350_hold_Toxbomblauncher_3p_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 351_hold_Toxbomblauncher_3p_ready_side.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 352_hold_Toxbomblauncher_3p_ready_front.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 353_groin_after_shots.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: gun back in hand, view third person, gun model NOT shown
+note: gunrange: picture 354_gun_again.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: picture 355_kill_feed.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Tab focus on 56 (locked on), HP bar frames 86
+note: gunrange: picture 356_focus_hpbar.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: flick from 56 to 58 (switched), 1 flicks, 2 living targets within 20 m besides the one held
+note: gunrange: picture 357_focus_flick.png (gun -1, barrel off 0.0 deg, sight off 0.0 cm, shots 180, reloads 0)
+note: gunrange:   bones 
+note: gunrange: Bolt-action rifle: model
+note: gunrange: Assault rifle: model
+note: gunrange: Pistol: model
+note: gunrange: Pump shotgun: model
+note: gunrange: Grenade launcher: model
+note: gunrange: Rocket launcher: model
+note: gunrange: Minigun: model
+note: gunrange: LMG: model
+note: gunrange: Chain shotgun: model
+note: gunrange: Charge rifle: model
+note: gunrange: Heavy SMG: model
+note: gunrange: Machine pistol: model
+note: gunrange: Revolver: model
+note: gunrange: Sniper rifle: model
+note: gunrange: Charge lance: model
+note: gunrange: Heavy charge blaster: model
+note: gunrange: Needle gun: model
+note: gunrange: Incendiary launcher: model
+note: gunrange: Smoke launcher: model
+note: gunrange: EMP launcher: model
+note: gunrange: Doomsday launcher: model
+note: gunrange: Short bow: model
+note: gunrange: Recurve bow: model
+note: gunrange: Greatbow: model
+note: gunrange: Pila: model
+note: gunrange: Tech shotgun: model
+note: gunrange: Hellcat rifle: model
+note: gunrange: Toxbomb launcher: model
+note: gunrange: Knife (melee): model
+note: gunrange: Club (melee): model
+note: gunrange: Gladius (melee): model
+note: gunrange: Mace (melee): model
+note: gunrange: Longsword (melee): model
+note: gunrange: Spear (melee): model
+note: gunrange: Monosword (melee): model
+note: gunrange: Plasma sword (melee): model
+note: gunrange: Zeushammer (melee): model
+note: gunrange: Breach axe (melee): model
+note: gunrange: Ikwa (melee): model
+note: gunrange: Axe (melee): model
+note: gunrange: Warhammer (melee): model
+note: gunrange: blood assets in: 56 hits, 1357 drops, 431 mist, 27 wound marks, 0 body stains, 1886 ground splats, 48 painted into skin (0 bodies now)
+note: gunrange: arms against the gun on 93476 hand-frames: 5249 with an arm over 2.5 cm in, worst 8.9 cm (the natural elbow would have gone 9.0 cm in)
+note: gunrange: worst arm-in-gun per gun (cm): Assault rifle aimed left 1.4, Assault rifle aimed right 0.9, Assault rifle ready left 3.7, Assault rifle ready right 0.7, Bolt-action rifle aimed left 7.0, Bolt-action rifle aimed right 4.5, Bolt-action rifle ready left 3.9, Bolt-action rifle ready right 4.7, Chain shotgun aimed left 4.2, Chain shotgun aimed right 4.8, Chain shotgun ready left 0.0, Chain shotgun ready right 3.1, Charge lance aimed left 6.7, Charge lance aimed right 5.3, Charge lance ready left 7.6, Charge lance ready right 5.9, Charge rifle aimed left 0.0, Charge rifle aimed right 6.3, Charge rifle ready left 0.0, Charge rifle ready right 7.3, Doomsday launcher aimed left 0.0, Doomsday launcher aimed right 4.7, Doomsday launcher ready left 0.4, Doomsday launcher ready right 6.8, EMP launcher aimed left 0.3, EMP launcher aimed right 0.5, EMP launcher ready left 0.0, EMP launcher ready right 6.0, Greatbow ready right 0.0, Grenade launcher aimed left 2.0, Grenade launcher aimed right 4.1, Grenade launcher ready left 1.4, Grenade launcher ready right 8.1, Heavy charge blaster aimed left 7.9, Heavy charge blaster aimed right 8.7, Heavy charge blaster ready left 8.0, Heavy charge blaster ready right 8.9, Heavy SMG aimed left 3.3, Heavy SMG aimed right 3.1, Heavy SMG ready left 7.3, Heavy SMG ready right 3.8, Hellcat rifle aimed left 0.5, Hellcat rifle aimed right 2.2, Hellcat rifle ready left 1.5, Hellcat rifle ready right 4.1, Incendiary launcher aimed left 0.9, Incendiary launcher aimed right 1.0, Incendiary launcher ready left 5.7, Incendiary launcher ready right 1.8, LMG aimed left 3.6, LMG aimed right 6.6, LMG ready left 3.6, LMG ready right 1.3, Machine pistol aimed left 0.0, Machine pistol aimed right 1.7, Machine pistol ready left 0.0, Machine pistol ready right 1.5, Minigun aimed left 7.0, Minigun aimed right 0.7, Minigun ready left 7.2, Minigun ready right 7.1, Needle gun aimed left 7.7, Needle gun aimed right 3.6, Needle gun ready left 1.8, Needle gun ready right 3.5, Pila aimed right 0.0, Pila ready right 0.0, Pistol aimed left 0.0, Pistol aimed right 0.0, Pistol ready left 0.0, Pistol ready right 1.3, Pump shotgun aimed left 0.0, Pump shotgun aimed right 0.9, Pump shotgun ready left 0.0, Pump shotgun ready right 1.2, Revolver aimed left 0.0, Revolver aimed right 0.0, Revolver ready left 0.0, Revolver ready right 4.1, Rocket launcher aimed left 0.0, Rocket launcher aimed right 2.7, Rocket launcher ready left 5.4, Rocket launcher ready right 5.8, Smoke launcher aimed left 3.0, Smoke launcher aimed right 4.1, Smoke launcher ready left 0.1, Smoke launcher ready right 3.8, Sniper rifle aimed left 3.4, Sniper rifle aimed right 1.4, Sniper rifle ready left 2.1, Sniper rifle ready right 2.6, Tech shotgun aimed left 7.3, Tech shotgun aimed right 0.6, Tech shotgun ready left 5.2, Tech shotgun ready right 2.6, Toxbomb launcher aimed left 8.1, Toxbomb launcher aimed right 6.5, Toxbomb launcher ready left 8.1, Toxbomb launcher ready right 6.7
+note: gunrange: hand-frames off the grip per gun: Minigun third person left aimed 5, Revolver third person right ready 39, Greatbow third person right ready 2, Longsword third person right ready 218, Longsword third person left ready 2, Monosword third person right ready 172, Zeushammer third person left ready 48, Zeushammer third person right ready 177, Breach axe third person right ready 238, Minigun third person left ready 4
+note: gunrange: arms checked on 97437 hand-frames: 0 outside human limits, 905 off the grip; worst twist 90, wrist 68, elbow 145 deg, out of reach 7.8 cm, drawn off the goal 61.6 cm
+note: gunrange: 4 targets ran, 5 sprinted, 1 charged you, 0 punches thrown at you, 1 lock-on flicks
+note: gunrange: 0 guards set unaware, 0 alert events, 0 alert marks drawn
+note: gunrange: 180 shots fired, 178 gunshot sounds started on a voice, 178 of them recordings (258 cues have files)
+note: gunrange: a long gun slid forward at most 7 cm to keep its stock out of the head and in the shoulder
+note: gunrange: weapon float fixes 3 (each lets the hands go for 0.6 s, the old two-handed hold)
+note: gunrange: a long gun at the low ready slid back at most 0 cm to bring its grip within a bent arm's reach
+note: gunrange: a short gun at the low ready slid forward at most 0 cm to keep the grip hand out of the chest
+note: gunrange: support hands seated onto the gun's model in 2879 frames, moved at most 21 cm
+note: gunrange: you were healed whole 0 times to stay on your feet
+ERROR: gunrange: 5249 of 93476 hand-frames with an arm through the gun (see the ARM IN GUN notes)
+Screenshots: C:\Dev\Rim3D-bodies\game\Saved\Smoke\gunrange

@@ -1,0 +1,16 @@
+Running smoke test 'newgame' at 1920x1080...
+
+Smoke test 'newgame': PASS  (74 s, NVIDIA GeForce RTX 5080, 1920x1080)
+newgame_title                26.0 fps  game   6.7 ms  render  18.0 ms  gpu  13.2 ms  screenshot ok
+newgame_loadpage             20.4 fps  game  10.1 ms  render  15.5 ms  gpu   5.2 ms  screenshot ok
+newgame_scenario             30.9 fps  game   9.8 ms  render  15.8 ms  gpu   6.1 ms  screenshot ok
+newgame_people               12.4 fps  game   8.5 ms  render  53.1 ms  gpu  48.8 ms  screenshot ok
+newgame_expressions          14.4 fps  game  14.5 ms  render  11.2 ms  gpu  15.2 ms  screenshot ok
+newgame_you_dark             15.4 fps  game  10.1 ms  render  26.9 ms  gpu  24.6 ms  screenshot ok
+newgame_you_clothes          24.8 fps  game  12.3 ms  render  15.0 ms  gpu  12.3 ms  screenshot ok
+newgame_companions           20.4 fps  game  17.4 ms  render  16.6 ms  gpu  13.0 ms  screenshot ok
+newgame_looks                39.9 fps  game  12.3 ms  render  11.2 ms  gpu   9.9 ms  screenshot ok
+newgame_landed                7.9 fps  game  12.3 ms  render   8.5 ms  gpu   7.1 ms  screenshot ok
+note: NEWGAME title mouse cursor shown
+note: NEWGAME title stage: look remembered, outfit 'Tank+JeansClassic', idle A_ProLongbowUnarmedIdle01, lounge 1, wrecks 3, planet map 1 (detail 1), galaxy map 1, measured exposure -99.0 EV
+Screenshots: C:\Dev\Rim3D-bodies\game\Saved\Smoke\newgame

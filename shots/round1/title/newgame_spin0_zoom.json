@@ -1,0 +1,124 @@
+{
+	"test": "newgame",
+	"status": "pass",
+	"durationSeconds": 63.289626497775316,
+	"errors": [],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "1920x1080",
+	"phases": [
+		{
+			"phase": "newgame_title",
+			"frames": 23,
+			"avgFps": 31.909069710568769,
+			"p95FrameMs": 20.322099685668945,
+			"medianGameThreadMs": 9.483799934387207,
+			"medianRenderThreadMs": 13.03909969329834,
+			"medianGpuMs": 5.0257000923156738,
+			"actors": 0,
+			"screenshot": "newgame/newgame_title.png"
+		},
+		{
+			"phase": "newgame_loadpage",
+			"frames": 22,
+			"avgFps": 49.479152236315585,
+			"p95FrameMs": 10.504302024841309,
+			"medianGameThreadMs": 6.0977997779846191,
+			"medianRenderThreadMs": 9.0180997848510742,
+			"medianGpuMs": 5.1406002044677734,
+			"actors": 0,
+			"screenshot": "newgame/newgame_loadpage.png"
+		},
+		{
+			"phase": "newgame_scenario",
+			"frames": 30,
+			"avgFps": 58.68696041467949,
+			"p95FrameMs": 12.521099090576172,
+			"medianGameThreadMs": 7.2765998840332031,
+			"medianRenderThreadMs": 10.311200141906738,
+			"medianGpuMs": 5.0715999603271484,
+			"actors": 0,
+			"screenshot": "newgame/newgame_scenario.png"
+		},
+		{
+			"phase": "newgame_people",
+			"frames": 66,
+			"avgFps": 65.685942033871356,
+			"p95FrameMs": 13.643600463867188,
+			"medianGameThreadMs": 7.0749001502990723,
+			"medianRenderThreadMs": 12.161100387573242,
+			"medianGpuMs": 11.032699584960938,
+			"actors": 0,
+			"screenshot": "newgame/newgame_people.png"
+		},
+		{
+			"phase": "newgame_expressions",
+			"frames": 17,
+			"avgFps": 42.557165634676785,
+			"p95FrameMs": 12.724499702453613,
+			"medianGameThreadMs": 5.738800048828125,
+			"medianRenderThreadMs": 12.026599884033203,
+			"medianGpuMs": 10.984700202941895,
+			"actors": 0,
+			"screenshot": "newgame/newgame_expressions.png"
+		},
+		{
+			"phase": "newgame_you_dark",
+			"frames": 16,
+			"avgFps": 40.414849171120714,
+			"p95FrameMs": 13.359200477600098,
+			"medianGameThreadMs": 6.0419001579284668,
+			"medianRenderThreadMs": 12.479000091552734,
+			"medianGpuMs": 11.466300010681152,
+			"actors": 0,
+			"screenshot": "newgame/newgame_you_dark.png"
+		},
+		{
+			"phase": "newgame_you_clothes",
+			"frames": 17,
+			"avgFps": 42.171181328122309,
+			"p95FrameMs": 12.897499084472656,
+			"medianGameThreadMs": 5.9935998916625977,
+			"medianRenderThreadMs": 12.199099540710449,
+			"medianGpuMs": 11.11769962310791,
+			"actors": 0,
+			"screenshot": "newgame/newgame_you_clothes.png"
+		},
+		{
+			"phase": "newgame_companions",
+			"frames": 30,
+			"avgFps": 58.252801932610659,
+			"p95FrameMs": 11.864401817321777,
+			"medianGameThreadMs": 6.7329998016357422,
+			"medianRenderThreadMs": 10.762900352478027,
+			"medianGpuMs": 9.6891002655029297,
+			"actors": 0,
+			"screenshot": "newgame/newgame_companions.png"
+		},
+		{
+			"phase": "newgame_looks",
+			"frames": 31,
+			"avgFps": 60.887057821049524,
+			"p95FrameMs": 11.33489990234375,
+			"medianGameThreadMs": 5.7576999664306641,
+			"medianRenderThreadMs": 10.690400123596191,
+			"medianGpuMs": 9.6736001968383789,
+			"actors": 0,
+			"screenshot": "newgame/newgame_looks.png"
+		},
+		{
+			"phase": "newgame_landed",
+			"frames": 40,
+			"avgFps": 74.828679542085098,
+			"p95FrameMs": 8.4423017501831055,
+			"medianGameThreadMs": 5.6550002098083496,
+			"medianRenderThreadMs": 7.893700122833252,
+			"medianGpuMs": 6.9766998291015625,
+			"actors": 0,
+			"screenshot": "newgame/newgame_landed.png"
+		}
+	],
+	"notes": [
+		"NEWGAME title mouse cursor shown",
+		"NEWGAME title stage: look remembered, outfit 'Tank+JeansClassic', idle A_ProLongbowUnarmedIdle01, lounge 1, wrecks 3, planet map 1 (detail 1), galaxy map 1, measured exposure -99.0 EV"
+	]
+}
