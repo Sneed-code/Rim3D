@@ -111,6 +111,8 @@ namespace
 	// visible snap), out over 0.25 s. Blending never shifts the clip's moment, only how much of it shows.
 	const float PawnMotionBlendIn = 0.15f;  // 0.1 popped into a sword blow from walking (sneed 2026-11-27: "jars suddenly")
 	const float PawnMotionFollowBlendIn = 0.16f;
+	const float PawnMotionCarryOnBlendIn = 0.08f;  // the next stretch of the same animation: the poses already meet
+	const float PawnMotionFlowBlendIn = 0.24f;     // another animation's blow: flows over the sim's stringBlendSteps (6) and a bit
 	const float PawnMotionBlendOut = 0.25f;
 	// A react to a hit (upper body): blended in over 0.12 s, out over 0.3 s, and not restarted within 0.35 s.
 	const float PawnHitClipBlendIn = 0.12f;
@@ -2753,8 +2755,21 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			}
 			bMotionUpper = Now.motionUpper;
 			bMotionReaction = Clip->name.rfind("Motion_Stagger", 0) == 0 || Clip->name.rfind("Motion_Flinch", 0) == 0;
+			// One attack flowing into the next (sneed 2026-12-02: "a full motion of attack, then it seamlessly moves into the next
+			// strike"): a blow cut from the same animation right where the last one ended carries straight on (its first frame
+			// is the last one's pose); one from another animation flows over the longer PawnMotionFlowBlendIn, the time the sim
+			// adds to its wind-up (SoulsRules stringBlendSteps).
+			float FollowBlend = PawnMotionFollowBlendIn;
+			if (bFollows && Clip->kind == "Attack" && MotionClipDef != MAX_uint32)
+			{
+				if (const colony::MotionClip* Before = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); Before && Before->kind == "Attack")
+				{
+					const bool bCarriesOn = Before->anim == Clip->anim && FMath::Abs(Before->from + Before->seconds - Clip->from) < 0.05f;
+					FollowBlend = bCarriesOn ? PawnMotionCarryOnBlendIn : PawnMotionFlowBlendIn;
+				}
+			}
 			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
-				bFollows ? PawnMotionFollowBlendIn : PawnMotionBlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+				bFollows ? FollowBlend : PawnMotionBlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
 			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end.
 			if (UAnimMontage* Held = MotionMontage.Get())

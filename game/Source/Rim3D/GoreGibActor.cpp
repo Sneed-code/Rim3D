@@ -192,7 +192,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 }
 
 int32 AGoreGibActor::Burst(UWorld* World, const FVector& Centre, float BodyScale, float Strength, const FLinearColor& Skin, int32 Seed, colony::Entity Victim,
-	int32 CountOverride, bool bRibs)
+	int32 CountOverride, bool bRibs, bool bOffal, float SizeScale, bool bSprays)
 {
 	if (!World)
 	{
@@ -221,7 +221,7 @@ int32 AGoreGibActor::Burst(UWorld* World, const FVector& Centre, float BodyScale
 		// Mostly meat; a few bone shards and ribs; some dark wet lumps.
 		const float Pick = static_cast<float>(i) / FMath::Max(Count, 1);
 		EGoreGibKind Kind = Pick < 0.5f ? EGoreGibKind::Meat : Pick < 0.67f ? EGoreGibKind::Rib : Pick < 0.83f ? EGoreGibKind::Bone : EGoreGibKind::Offal;
-		if (!bRibs && Kind == EGoreGibKind::Rib)
+		if ((!bRibs && Kind == EGoreGibKind::Rib) || (!bOffal && Kind == EGoreGibKind::Offal))
 		{
 			Kind = EGoreGibKind::Meat;
 		}
@@ -234,7 +234,7 @@ int32 AGoreGibActor::Burst(UWorld* World, const FVector& Centre, float BodyScale
 		case EGoreGibKind::Bone: Size = Random.FRandRange(11.0f, 18.0f); break;
 		case EGoreGibKind::Offal: Size = Random.FRandRange(9.0f, 15.0f); break;
 		}
-		Size *= Scale;
+		Size *= Scale * FMath::Clamp(SizeScale, 0.2f, 2.0f);
 		// Out from the trunk all round, a little up; the big ones don't go as far.
 		FVector Dir = Random.GetUnitVector();
 		Dir.Z = FMath::Abs(Dir.Z) * 0.8f + 0.25f;
@@ -264,7 +264,7 @@ int32 AGoreGibActor::Burst(UWorld* World, const FVector& Centre, float BodyScale
 		++Made;
 	}
 	// The burst itself: sprays of the body's blood all round (blast-like) and a heavy one down onto where it lay.
-	if (UBloodSubsystem* Blood = World->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
+	if (UBloodSubsystem* Blood = World->GetSubsystem<UBloodSubsystem>(); bSprays && Blood && Blood->IsReady())
 	{
 		for (int32 i = 0; i < 6; ++i)
 		{

@@ -10,6 +10,30 @@ on the string. Hold left mouse to draw, let go to loose. The bow models' string 
 **Spawning machines in the gun range (M) or entering it with machines no longer crashes.** **A shot pawn's arms no longer
 swing into the body**: under a hit react the upper arms keep pointing as they were while the chest reels.
 
+Torso explosions in five chunks (sneed, 2026-12-02; Unreal only; `body-health.md` "Organs, guts and torso slabs"): **a
+bursting torso now comes apart in five big chunks**: the pelvis, three bands of belly and the upper chest with the
+breasts, each made of the body's own skin and clothes, and **every torn edge shows a realistic cross-section**: skin, fat,
+the muscle wall, the spine with its cord, the aorta, ribs and lung in the chest, coils of gut in the belly. **One of each
+organ** (heart, lung, liver, stomach, spleen, kidney; no loose spine, ribs or fat lumps, and the small scraps are far
+smaller so nothing reads as a second organ) and **eight ropes of intestine** instead of four. **An explosion only adds
+blood now**: the blood cap used to delete the oldest stains first, so a burst's hundreds of splats wiped the blood
+already on the ground; now hidden and tiny spatter goes first and the cap is 1600.
+
+Two-handed swings slowed and flowing, heavy slams, no weapon block (sneed, 2026-12-02; sim, data, Unreal;
+`souls-combat.md` "Two-handed light strings"): **two-handed light attacks play at the animations' own pace** (they were
+about 1.7x) and **each blow plays its whole follow-through before the next starts**, so string 1 is one unbroken
+three-cut combo; a blow from another animation flows in over an extra 0.2 s. **Heavies take twice as long as a light
+blow**: the zeushammer leaps into a huge overhead slam into the ground, swords and axes a big stepping spin. **No melee
+weapon is held up to block any more** (player or AI); shields and the bare-fist guard stay.
+
+Innie, anus pigment, trimmed natural pubic hair (sneed, 2026-12-02; the creator's Blender build and the skin material):
+**the innie vulva is now a smooth closed slit** with no inner lips or hood showing (`mh_common.innie_positions`: the outer
+lips close in until they meet and everything between them sinks under them; the old version only moved front-facing
+skin, so the inner lips, which face sideways and down, never moved). **Every adult pawn has darker skin round the anus**,
+on the same "Darker nipples and genitals" slider (`mh_common._anus_weights` in the pigment mask). **The pigment tint
+follows the skin**: pinker (mauve-pink) on pale skin, a deeper brown on darker skin. **Women's natural pubic hair is
+trimmed along the top** (1.2 cm lower, a little narrower, rounder corners, shorter top hairs) for a cleaner triangle.
+
 Two-handed fast strings, hit reactions by swing, one hand at rest (sneed, 2026-12-01; sim, data, Unreal, Mixamo clips;
 `souls-combat.md` "Two-handed light strings", "Hit reactions by swing", `weapon-hold.md` "One hand at rest"): **two-handed
 swords, axes and the zeushammer swing light attacks in strings of three**, Witcher 3 style: fast, each blow a big step

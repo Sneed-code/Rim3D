@@ -246,15 +246,27 @@ torsos, whole-corpse gibs) was never merged.
   **Organs, guts and torso slabs** (sneed, 2026-11-23: "torso gibbing needs to show organs, liver, lots of intestines,
   heart, lungs, viscera, more blood, bone ... the balls of flesh should be chunks of the torso including breasts";
   `GoreOrgans.cpp`, `GoreTorso.cpp`, shapes in `GoreOrganShapes.h`, previewed without Unreal by
-  `tools/gore_organs_preview.cpp`): a burst trunk (`GoreBurstTrunk`) throws **the torso itself** cut into 12 slabs
-  (`Gore.TorsoSlabs`; Voronoi cells seeded at the breasts, belly and buttocks, the rest spread evenly) plus the genitals as
-  a piece of their own, each copying its triangles of the body's skin and every drawn piece of clothing with their own
-  materials, with thickness: a raw inner face and torn sides showing the fat under the skin; **the organs** (heart with its
-  vessels, both lungs, windpipe, liver with the gall bladder, stomach, spleen, two kidneys, a length of spine, two rib
-  racks, three lumps of fat), every one the same on every race and sized to the body (`Gore.Organs`), in `M_Organ` (wet
-  clear coat, made by BloodArt); **four ropes of intestine** (`AGoreRopeActor`, one of them large intestine, up to 40
-  links, `Gore.GutRopes`, `Gore.GutRopeMax`) that fall, uncoil and drape over the ground; small chunks (10, or 22 when the
-  meshes can't be read, as in a cooked build); and ten more blast sprays and four pools of blood. A body with machine
+  `tools/gore_organs_preview.cpp`): a burst trunk (`GoreBurstTrunk`) throws **the torso itself in five chunks**
+  (sneed, 2026-12-02: "pelvis, breasts / upper and three parts in the middle"; `Gore.TorsoSlabs` above 0): the pelvis with
+  the genitals and buttocks (up to a fifth of the way from the pelvis bone to the neck), three bands of belly, and the
+  chest from under the breasts up. Bands go by how far up the spine's bone line (pelvis, spine_01..05, neck_01, as the
+  body lies) each triangle lies, the cuts torn (they wander about 3 cm), the same cut for the skin and every drawn piece
+  of clothing over it. **Every open edge of a chunk's skin gets a cap** (`GoreTorsoCap.h`, plain C++): a cross-section of
+  a real trunk at that height, in vertex colours: raw skin edge, yellow fat (thick on the belly and breasts), the muscle
+  wall (thick long back muscles by the spine), the vertebra with its cord, arch and spinous process, the aorta and vena
+  cava, psoas and the hip bones' crests at the lowest cut, ribs, sternum and spongy lung round a dark hole where the
+  heart sat in the chest, coils of gut with mesentery fat between in the belly, the liver's edge under the right ribs;
+  the neck's base shows windpipe, gullet and carotids, an arm or leg socket muscle round a bone end. Everything bulges a
+  little out of the cut, torn and wet. Chunks rest on their back or belly. **The organs, one of each** (sneed, 2026-12-02:
+  "just have one of each"): heart, a lung, liver, stomach, spleen, a kidney, in `M_Organ` (the spine and ribs are in the
+  chunks; no loose spine, rib cage, fat lumps, windpipe or second lung beside them); **eight ropes of intestine**
+  ("but more intestines"; `AGoreRopeActor`, two of them large intestine, `Gore.GutRopes`, at most 64 lying,
+  `Gore.GutRopeMax`) that fall, uncoil and drape over the ground; eight small scraps of meat and bone shards, well under
+  organ size (22 bigger chunks when the meshes can't be read, as in a cooked build); eighteen blast sprays, eight pools
+  and a 1.8 m pool of blood. **A burst only ever adds blood** (sneed, 2026-12-02: "it removes any existing blood there and
+  wipes the area clean"): the blood stain cap (`Blood.MaxStains`, 1600) first drops small spatter hidden under a bigger
+  stain, then the oldest small spatter, and only then the oldest of anything; it used to drop the oldest first, so a
+  burst's hundreds of splats deleted all the blood already round the body. A body with machine
   fluid or insect blood (filth not "Blood") throws only chunks. Bullets (`GorePushLine`), blasts and melee blows
   (`GorePushRadial`), swings and walking feet (`UFightSubsystem::UpdateLooseKicks`) knock the gibs, organs, guts, loose
   heads and limbs about.
