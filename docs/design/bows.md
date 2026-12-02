@@ -27,10 +27,10 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
 - **Nocked**: with an arrow ready the arrow sits on the string where the model has it.
 - **The draw**: while the bow is drawn (the player aiming with the right mouse button or holding the left one; an AI
   aiming at its target) the stance plays the longbow pack's aim clip (`Hold_Bow` "aim",
-  `A_ProLongbowStandingAimOverdraw`): bow arm out, string hand back to the face. Once the string hand comes within 32 cm
-  of the nock's line it hooks the string, and the nock follows the hand's first and middle finger joints, up to the bow's
-  full draw (the arrow's point never comes back past 4 cm ahead of the grip) and no more than 12 cm off the arrow's line
-  sideways. The arrow lies from the nock across the shelf. Let go without a shot and the string eases back.
+  `A_ProLongbowStandingAimOverdraw`): bow arm out. Once the nock is within the string arm's reach, the string hand's
+  fingers are brought onto it (the MakeHuman right-hand reach, the elbow back along the arrow and a little out), take it,
+  and pull it back to the bow's full draw over 0.45 s (the arrow's point never comes back past 4 cm ahead of the grip).
+  The arrow lies from the nock across the shelf. Let go without a shot and the string eases back.
 - **Loosed**: on the sim's `ShotFired` the string is straight again at once and shivers for 0.35 s (7% of the draw, 11
   times a second); the nocked arrow is gone. The flying arrow is the arrow projectile's model (`visual.mesh`, drawn by
   `UFightSubsystem`'s tracers, stuck in the ground where it lands), and it now starts at the nocked arrow's point
@@ -57,4 +57,6 @@ nocked again, pictures in `game/Saved/GunRange/`, numbers `bows_made`, `bow_draw
 
 - The limbs don't bend as the string is drawn (the stave is one rigid mesh).
 - No quiver on the back.
+- A short arrow with blue and white feathers shows through the archer's right hip in the gun range pictures; it is not
+  one of the bow's parts (not found yet).
 - The pila and other thrown weapons still reload like a gun.

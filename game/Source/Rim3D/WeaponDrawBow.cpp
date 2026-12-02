@@ -43,6 +43,8 @@ namespace
 	/** The drawing elbow: behind the wrist along the arrow and out to the side (cm). */
 	constexpr float BowElbowBackCm = 28.0f;
 	constexpr float BowElbowOutCm = 8.0f;
+	/** The string hand reaches for the nock once it is this share of the arm's length from the shoulder. */
+	constexpr double BowReachShare = 0.92;
 	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
 	 *  far in front of the string. */
 	constexpr float BowHookReachCm = 32.0f;
@@ -251,8 +253,20 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// Drawing, the string hand is brought to the nock (its reach below) and takes it, then pulls it back to full draw over
 	// BowPullSeconds; the animated hand only had to come near (PC test 2026-12-02: the aim clip's hand went on past the
 	// face to straight out behind the shoulder and the string was left short of it).
+	// Only once the nock is within the arm's reach (the bow raised): reached for from the hip, the hand fell short of it
+	// (PC test 2026-12-02: 17 to 21 cm out of reach for a moment as the aim began).
 	(void)bNear;
-	Shown.bBowHooked = bDrawing;
+	bool bCanReach = false;
+	if (bDrawing && Mesh && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
+	{
+		const FVector ShoulderR = Mesh->GetSocketLocation(TEXT("upperarm_r"));
+		const FVector ElbowR = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
+		const FVector WristR = Mesh->GetSocketLocation(TEXT("hand_r"));
+		const double ArmLength = FVector::Dist(ShoulderR, ElbowR) + FVector::Dist(ElbowR, WristR);
+		const FVector WristAtNock = BodyWorld.TransformPosition(Shown.bBowHooked ? Shown.BowNock : NockRest) + (WristR - HandWorld);
+		bCanReach = Shown.bBowHooked || FVector::Dist(ShoulderR, WristAtNock) < ArmLength * BowReachShare;
+	}
+	Shown.bBowHooked = bDrawing && bCanReach;
 	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
 	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f;
 	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / BowPullSeconds : BowLetDownRate);
