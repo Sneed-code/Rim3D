@@ -873,7 +873,7 @@ namespace
 			UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
 		}
 
-		// Pigment: the areolae and genitals (PigmentMask, made by mh_export.py) darker and warmer than the rest, by the
+		// Pigment: the areolae, genitals and anus (PigmentMask, made by mh_export.py) darker and warmer than the rest, by the
 		// pawn's pigment (custom primitive data 3, 0 to 1; the creator's slider). It multiplies the skin's own colour, so
 		// it follows the skin tone: a darker skin's areolae are darker still.
 		if (UMaterialExpression* BaseColor = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_BaseColor))
@@ -890,7 +890,12 @@ namespace
 			auto* Pigment = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -300, -300));
 			Pigment->OutputType = CMOT_Float3;
 			Pigment->Description = TEXT("SkinPigment");
-			Pigment->Code = TEXT("float m = saturate(Mask * Amount * 1.4);\nreturn Base * lerp(float3(1, 1, 1), float3(0.5, 0.33, 0.28), m);");
+			// The tint follows the skin's lightness (sneed 2026-12-02): pale skin goes pinker (mauve-pink), darker skin a
+			// deeper brown, as real areolae, genitals and the skin round the anus do.
+			Pigment->Code = TEXT("float m = saturate(Mask * Amount * 1.4);\n"
+				"float pale = saturate((dot(Base, float3(0.3, 0.59, 0.11)) - 0.08) / 0.35);\n"
+				"float3 tint = lerp(float3(0.5, 0.35, 0.29), float3(0.74, 0.47, 0.49), pale);\n"
+				"return Base * lerp(float3(1, 1, 1), tint, m);");
 			Pigment->Inputs.SetNum(3);
 			Pigment->Inputs[0].InputName = TEXT("Base");
 			Pigment->Inputs[1].InputName = TEXT("Mask");

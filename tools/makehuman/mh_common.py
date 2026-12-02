@@ -1,5 +1,6 @@
 # Shared by the MakeHuman export scripts (run inside Blender): Unreal-ready transforms and the materials manifest.
 import json
+import math
 import os
 import re
 
@@ -848,42 +849,116 @@ def fuller_labia(rig, body, amount=0.004, log=print):
 
 
 def innie_labia(rig, body, amount=1.0, log=print):
-    """The creator's "innie" vulva on a female anatomy body (sneed 2026-11-30): the inner lips tucked away out of sight
-    between closed outer lips. On the middle line (within 6 mm) the skin sinks in by up to 3.5 mm; the outer lips beside
-    it (6 to 20 mm out) swell forward by up to 1.5 mm and close in towards the middle by up to 2 mm, so the cleft is a
-    single smooth line. `amount` scales it (1 full). Fades out at the vulva's top and bottom like the genital size."""
+    """The creator's "innie" vulva on a female anatomy body (sneed 2026-11-30, redone 2026-12-02): a smooth closed slit
+    with no inner folds showing (innie_positions). The first version only moved front-facing skin, but the inner lips
+    and hood face sideways and down, so they stayed. `amount` scales it (1 full)."""
+    import numpy as np
     to_rig = rig.matrix_world.inverted() @ body.matrix_world
     from_rig = to_rig.inverted()
     rot = to_rig.to_3x3()
-    pts = [to_rig @ v.co for v in body.data.vertices]
-    normals = [(rot @ v.normal).normalized() for v in body.data.vertices]
-    weights = _vulva_weights(rig, pts, normals)
-    cx, _ = _crotch(rig, pts)
-    inner_w, outer_w = 0.006, 0.020
-    sink, swell, close = 0.0035, 0.0015, 0.002
+    P = np.array([tuple(to_rig @ v.co) for v in body.data.vertices], dtype=np.float64)
+    N = np.array([tuple((rot @ v.normal).normalized()) for v in body.data.vertices], dtype=np.float64)
+    cx, crotch = _crotch(rig, [Vector(p) for p in P])
+    if crotch is None:
+        log("innie labia: no crotch found")
+        return
+    out, span = innie_positions(P, N, cx, crotch, amount)
+    if out is None:
+        log("innie labia: no cleft found")
+        return
     moved = 0
-    for i, w in weights.items():
-        p, n = pts[i], normals[i]
-        dx = p.x - cx
-        ax = abs(dx)
-        # Vertical fade only (the size slider's weight also falls off sideways, which would undo the outer lips).
-        side = max(1e-6, (1.0 - min(ax, 0.0299) / 0.03) ** 0.7)
-        fade = min(1.0, w / side)
-        if ax < inner_w:
-            t = 1.0 - ax / inner_w
-            shift = n * (-sink * t * t * (3.0 - 2.0 * t))
-        elif ax < outer_w:
-            t = (ax - inner_w) / (outer_w - inner_w)
-            bump = 4.0 * t * (1.0 - t)              # 0 at both edges, 1 halfway
-            toward = -1.0 if dx > 0 else 1.0
-            shift = n * (swell * bump) + Vector((toward * close * bump * (1.0 - t), 0.0, 0.0))
-        else:
-            continue
-        new = p + shift * (amount * fade)
-        body.data.vertices[i].co = from_rig @ new
+    for i in np.where(np.linalg.norm(out - P, axis=1) > 1e-6)[0]:
+        body.data.vertices[int(i)].co = from_rig @ Vector(out[i])
         moved += 1
     body.data.update()
-    log("innie labia", amount, "on", moved, "vertices")
+    log("innie labia", amount, "on", moved, "vertices; slit", round(span[0], 1), "to", round(span[1], 1), "degrees")
+
+
+def innie_positions(P, N, cx, crotch, amount=1.0):
+    """The innie's new vertex positions (numpy, rig space: x across, -y front, z up; metres) and the slit's span in
+    degrees, or (None, None) without a cleft. In the side view (y-z plane) the vulva curves round the crotch, so every
+    vertex is placed by its angle and distance from a circle fitted to the outer lips: the outer lips (7-16 mm from the
+    middle line) give the closed surface's distance at each angle, everything within 12 mm of the middle line that
+    stands out past 1.5 mm under it sinks under it, and the outer lips close in sideways (within 20 mm of the middle line,
+    smoothly) until they meet. The slit's span is where the cleft's side walls are (side-facing skin within 7 mm), plus
+    the hood above them (14 degrees, about 15 mm, fading over 4) and the back end (5 degrees)."""
+    import numpy as np
+    dx = P[:, 0] - cx
+    ax = np.abs(dx)
+    low = np.abs(P[:, 2] - crotch) < 0.08
+    walls = np.where(low & (ax < 0.007) & (np.abs(N[:, 0]) > 0.6) & (P[:, 1] < -0.012))[0]
+    if len(walls) < 8:
+        return None, None
+    zc = float(np.median(P[walls, 2]))
+    walls = walls[np.abs(P[walls, 2] - zc) < 0.04]
+    lips = np.where((ax > 0.007) & (ax < 0.016) & (np.abs(P[:, 2] - zc) < 0.06) & (P[:, 1] < -0.005))[0]
+    facing = lips[(N[lips, 1] + N[lips, 2]) < -0.6]   # outer lip skin facing front or down
+    if len(facing) < 3:
+        return None, None
+    A = np.c_[2.0 * P[facing, 1], 2.0 * P[facing, 2], np.ones(len(facing))]
+    centre = np.linalg.lstsq(A, (P[facing, 1:] ** 2).sum(1), rcond=None)[0][:2]
+    rel = P[:, 1:] - centre
+    r = np.linalg.norm(rel, axis=1)
+    th = np.degrees(np.arctan2(rel[:, 1], rel[:, 0]))
+    t0, t1 = float(th[walls].min()), float(th[walls].max())
+    # The closed lips' distance at each degree: the outer lips' farthest skin (within 2.5 degrees), smoothed.
+    bins = np.arange(np.floor(t0) - 20.0, np.ceil(t1) + 16.0)
+    crest = np.full(len(bins), np.nan)
+    for k, t in enumerate(bins):
+        near = lips[np.abs(th[lips] - t) < 2.5]
+        if len(near):
+            crest[k] = r[near].max()
+    have = ~np.isnan(crest)
+    crest = np.interp(bins, bins[have], crest[have])
+    for _ in range(3):
+        crest[1:-1] = (crest[:-2] + 2.0 * crest[1:-1] + crest[2:]) / 4.0
+    gate = np.clip((th - (t0 - 14.0)) / 4.0, 0.0, 1.0) * np.clip(((t1 + 5.0) - th) / 4.0 + 0.5, 0.0, 1.0)
+    gate = gate * gate * (3.0 - 2.0 * gate)
+    rlim = np.interp(th, bins, crest)
+    gate = gate * ((np.abs(r - rlim) < 0.02) & (ax < 0.02) & low) * amount
+    # Sideways: the outer lips close in (20 mm out stays, the middle closes to 3 percent).
+    reach, keep = 0.020, 0.03
+    s = np.clip(ax / reach, 0.0, 1.0)
+    s = s * s * (3.0 - 2.0 * s)
+    newx = cx + np.sign(dx) * ax * (keep + (1.0 - keep) * s ** 1.5)
+    # Outward: what stands out of the closed lips (inner lips, hood) sinks under them.
+    inner = np.clip((0.012 - ax) / 0.004, 0.0, 1.0)
+    cap = rlim - 0.0015
+    sunk = np.where(r > cap, cap - (r - cap) * 0.15, r)
+    newr = r + (sunk - r) * inner * gate
+    out = P.copy()
+    out[:, 0] = P[:, 0] + (newx - P[:, 0]) * gate
+    out[:, 1:] = centre + rel / np.maximum(r, 1e-9)[:, None] * newr[:, None]
+    return out, (t0, t1)
+
+
+def _anus_weights(rig, pts, normals, side=0.016, along=0.024, strength=0.85):
+    """Weights of the darker skin round the anus, on either anatomy body: the anus is the small ring of skin facing the
+    middle line (its sides turn in, and face down and back) within 4 mm of the middle line, behind the hip joints and 3
+    to 12 cm under them (the vulva's and the genitals' own folds are all in front of the hip joints). An ellipse round
+    its middle, `side` metres across the body and `along` along the cleft, full in its inner 40 percent and fading to
+    nothing at its edge, at `strength` of the genitals' darkness."""
+    out = {}
+    thigh = rig.data.bones.get("thigh_l")
+    pelvis = rig.data.bones.get("pelvis")
+    if thigh is None or pelvis is None:
+        return out
+    cx = pelvis.head_local.x
+    hy, hz = thigh.head_local.y, thigh.head_local.z
+    ring = [p for p, n in zip(pts, normals) if abs(p.x - cx) < 0.004 and p.y > hy and hz - 0.12 < p.z < hz - 0.03
+            and abs(n.x) > 0.25 and n.y > 0.0 and n.z < -0.4]
+    if not ring:
+        return out
+    centre = sum(ring, Vector()) / len(ring)
+    for i, p in enumerate(pts):
+        d = p - centre
+        if d.length > along:
+            continue
+        e = math.sqrt((d.x / side) ** 2 + (d.y * d.y + d.z * d.z) / (along * along))
+        if e < 1.0:
+            w = 1.0 if e < 0.4 else 1.0 - (e - 0.4) / 0.6
+            out[i] = strength * w * w * (3.0 - 2.0 * w)
+    return out
 
 
 def make_pigment_mask(rig, body, out_path, female=True, size=1024, log=print):
@@ -913,6 +988,9 @@ def make_pigment_mask(rig, body, out_path, female=True, size=1024, log=print):
                 weight[i] = max(weight[i], 1.0 if t < 0.7 else (1.0 - t) / 0.3)
     genital = _vulva_weights(rig, pts, normals) if female else _male_genital_weights(rig, pts)
     for i, w in genital.items():
+        weight[i] = max(weight[i], w)
+    # The anus (sneed 2026-12-02): every adult has some darker skin round it, by the same slider.
+    for i, w in _anus_weights(rig, pts, normals).items():
         weight[i] = max(weight[i], w)
     # Into texture space: each triangle that touches the mask, filled by its corners' weights.
     uv_layer = body.data.uv_layers.active
@@ -1002,12 +1080,14 @@ def _pubic_layout(rig, body, female, count, seed, log=print):
         zone, u, v, density = None, 0.0, 0.0, 0.0
         if female:
             # An inverted triangle with a level top (no peak in the middle, sneed's line) whose two top corners are
-            # only just rounded; the sides thin out so the outline is soft, the top stays a clean line.
+            # gently rounded; the sides thin out so the outline is soft, the top stays a clean line. Trimmed lower and
+            # a little narrower at the top (sneed 2026-12-02: everything above his line went, for a smoother, more
+            # natural triangle).
             z0 = crotch + 0.022
-            top = crotch + 0.08
-            half_top = 0.046
-            corner = max(0.0, (dx / half_top - 0.78) / 0.22)
-            z1 = top - 0.008 * min(corner, 1.0) ** 2
+            top = crotch + 0.068
+            half_top = 0.043
+            corner = max(0.0, (dx / half_top - 0.7) / 0.3)
+            z1 = top - 0.011 * min(corner, 1.0) ** 2
             if z0 <= p.z <= z1 and n.y < -0.25:
                 v = (p.z - z0) / (top - z0)
                 half = 0.011 + (half_top - 0.011) * min(v, 1.0) ** 0.7
@@ -1048,6 +1128,8 @@ def _pubic_layout(rig, body, female, count, seed, log=print):
         if s1 + s2 > 1.0:
             s1, s2 = 1.0 - s1, 1.0 - s2
         length = rnd.uniform(0.75, 1.25) * (0.6 if t[4] in ("scrotum", "labia") else 1.0)
+        if t[4] == "mons":
+            length *= 1.0 - 0.35 * max(0.0, (t[3] - 0.75) / 0.25)   # shorter along the top, so none stray over the line
         # For the creator's live sliders: a random number (density keeps the hairs under it) and how far out the hair
         # is (coverage keeps the hairs inside it: the edges and the top go first, the labia and scrotum early).
         edge = 0.9 if t[4] in ("scrotum", "labia") else min(1.0, max(t[2], t[3]))  # no jitter: the patch shrinks neatly
