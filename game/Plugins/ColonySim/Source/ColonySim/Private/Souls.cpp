@@ -308,6 +308,9 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         ms.stringResetSteps = std::max(0, static_cast<int>(def->number((base + "stringResetSteps").c_str(), ms.stringResetSteps)));
         ms.lightAdvance = static_cast<float>(def->number((base + "lightAdvance").c_str(), ms.lightAdvance));
         ms.lightSpeed = std::max(0.1f, static_cast<float>(def->number((base + "lightSpeed").c_str(), ms.lightSpeed)));
+        ms.stringChainShare = std::min(1.0f, static_cast<float>(def->number((base + "stringChainShare").c_str(), ms.stringChainShare)));
+        ms.stringBlendSteps = std::max(0, static_cast<int>(def->number((base + "stringBlendSteps").c_str(), ms.stringBlendSteps)));
+        ms.heavyVsLight = std::max(0.0f, static_cast<float>(def->number((base + "heavyVsLight").c_str(), ms.heavyVsLight)));
         for (size_t i = 0; i < kSoulsAttackKinds; ++i) {
             const std::string clips = base + "clips." + kSoulsKindNames[i];
             for (size_t j = 0; j < def->count(clips.c_str()); ++j) {
@@ -782,7 +785,7 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
     // Mid-roll, or mid-attack before its combo opens: kept, it plays as soon as it can (Elden Ring's input buffer).
     const bool chainOpen = m.kind != SoulsAttack::None && m.phase == MeleePhase::Recovery && !m.mistimed && now() >= m.attackAfter &&
                            !soulsStringEnds(pawn, m) &&
-                           m.recoverySteps - m.stepsLeft >= static_cast<int>(std::lround(static_cast<float>(m.recoverySteps) * souls_.chainShare));
+                           m.recoverySteps - m.stepsLeft >= soulsChainAt(pawn, m);
     if (m.mistimed && m.kind != SoulsAttack::None && m.phase == MeleePhase::Recovery && m.finisher == 0) {
         return true;  // the chain was broken by a press too early: this one is dropped too, the recovery plays out
     }
@@ -916,10 +919,30 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     }
     // Pace: the clip's own, times the kind's and the moveset's speed, slowed by armour and quickened by skill.
     const float lightPace = kind == SoulsAttack::Light ? ms->lightSpeed : 1.0f;
-    const float factor = combat_.attackTimeFactor(pawn) / swingSpeed(pawn) / std::max(0.1f, rule.speed * ms->speed * lightPace);
+    float pace = rule.speed * ms->speed * lightPace;
     const float hitSeconds = clip != nullptr && clip->hitSeconds > 0.0f ? clip->hitSeconds : 0.5f;
     const float clipSeconds = clip != nullptr ? std::max(clip->seconds, hitSeconds + 0.1f) : 1.0f;
-    const int windup = std::max(3, static_cast<int>(std::lround(hitSeconds * 30.0f * factor)));
+    if (kind == SoulsAttack::Heavy && ms->heavyVsLight > 0.0f && clip != nullptr) {
+        // sneed 2026-12-02: a strong attack takes twice as long as a quick one: the clip at the pace that makes it last
+        // heavyVsLight times the moveset's average light blow.
+        if (const float light = soulsLightSeconds(*ms); light > 0.0f) {
+            pace = clipSeconds / (ms->heavyVsLight * light);
+        }
+    }
+    const float factor = combat_.attackTimeFactor(pawn) / swingSpeed(pawn) / std::max(0.1f, pace);
+    int windup = std::max(3, static_cast<int>(std::lround(hitSeconds * 30.0f * factor)));
+    // A string's next blow whose clip doesn't carry on from the last one's end flows into it over stringBlendSteps more
+    // of wind-up (sneed 2026-12-02: the move into the next strike takes time).
+    if (strings && clip != nullptr && ms->stringBlendSteps > 0 && combo % static_cast<unsigned>(std::max(1, ms->stringLength)) != 0 &&
+        combo > 0 && combo - 1 < list->size()) {
+        const MotionClip* before = motion.clip((*list)[combo - 1]);
+        const bool carriesOn = before != nullptr && !before->anim.empty() && before->anim == clip->anim &&
+                               std::fabs(before->from + before->seconds - clip->from) < 0.05f;
+        if (!carriesOn) {
+            windup += ms->stringBlendSteps;
+            ++stringBlends_;
+        }
+    }
     const int recovery = std::max(4, static_cast<int>(std::lround((clipSeconds - hitSeconds) * 30.0f * factor)));
     // A running lunge keeps the pace it ran at (sneed 2026-11-28: "they don't stop running"): soulsLungeCarry eases it.
     m.lungeSpeed = 0.0f;
@@ -1111,6 +1134,34 @@ bool MeleeSystem::soulsStringEnds(Entity pawn, const Melee& m) const {
         return false;
     }
     return (m.lightCombo + 1) % ms->stringLength == 0 || m.lightCombo + 1 >= static_cast<int>(ms->clips[0].size());
+}
+
+// A moveset's average light blow, seconds at its light pace (the clips as measured, before armour or skill).
+float MeleeSystem::soulsLightSeconds(const SoulsMoveset& ms) const {
+    const BodyMotionSystem& motion = combat_.motion();
+    float sum = 0.0f;
+    int n = 0;
+    for (const std::string& name : ms.clips[0]) {
+        if (const MotionClip* c = motion.clip(name); c != nullptr && c->seconds > 0.0f) {
+            sum += c->seconds;
+            ++n;
+        }
+    }
+    const float pace = souls_.kinds[0].speed * ms.speed * ms.lightSpeed;
+    return n > 0 && pace > 0.0f ? sum / static_cast<float>(n) / pace : 0.0f;
+}
+
+// Steps into the attack's recovery from which the next blow of its combo may start: SoulsRules chainShare of it, or a
+// light string's own stringChainShare (1: the last step, once the follow-through has played out).
+int MeleeSystem::soulsChainAt(Entity pawn, const Melee& m) const {
+    float share = souls_.chainShare;
+    if (m.kind == SoulsAttack::Light && m.lightCombo >= 0) {
+        if (const SoulsMoveset* ms = soulsSetFor(pawn, SoulsAttack::Light); ms != nullptr && ms->stringLength > 0 && ms->stringChainShare >= 0.0f) {
+            share = ms->stringChainShare;
+        }
+    }
+    const int at = static_cast<int>(std::lround(static_cast<float>(m.recoverySteps) * share));
+    return std::min(at, std::max(0, m.recoverySteps - 1));
 }
 
 void MeleeSystem::soulsEnd(Entity pawn, Melee& m) {
@@ -1311,7 +1362,7 @@ bool MeleeSystem::soulsGuard(Entity attacker, const Melee& m, Entity victim, flo
     // sneed 2026-11-28: a blow that meets a guard puts the attacker's next attack back by blockedDelaySteps (0.15 s), from
     // when its combo would have opened.
     if (Melee* am = reg.try_get<Melee>(attacker); am != nullptr && am->kind != SoulsAttack::None) {
-        const int chainAt = static_cast<int>(std::lround(static_cast<float>(am->recoverySteps) * souls_.chainShare));
+        const int chainAt = soulsChainAt(attacker, *am);
         am->attackAfter = std::max(am->attackAfter, now() + chainAt + souls_.blockedDelaySteps);
     }
     // What the guard lets through (a weapon's guard: a share of the blow).
@@ -1582,7 +1633,7 @@ void MeleeSystem::soulsStepRecovery(Entity pawn, Melee& m) {
             return;
         }
     }
-    if (m.recoverySteps - m.stepsLeft < static_cast<int>(std::lround(static_cast<float>(m.recoverySteps) * souls_.chainShare)) ||
+    if (m.recoverySteps - m.stepsLeft < soulsChainAt(pawn, m) ||
         now() < m.stunUntil || now() < m.attackAfter || !soulsAble(reg, pawn)) {
         return;
     }
