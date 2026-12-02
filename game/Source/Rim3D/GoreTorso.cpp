@@ -1,6 +1,8 @@
-// A burst trunk's torso cut into slabs of the body's own skin and clothes (GoreOrgans.h, GoreSliceTorso;
+// A burst trunk's torso cut into five chunks of the body's own skin and clothes (GoreOrgans.h, GoreSliceTorso;
 // docs/design/body-health.md "Trunks burst"). sneed, 2026-11-23: "the balls of flesh that come from the torso gibbing
-// should have chunks of the torso including breasts etc".
+// should have chunks of the torso including breasts etc"; 2026-12-02: "break it into 5 chunks with good gore interior
+// that's realistic: pelvis, breasts / upper and three parts in the middle". Every open edge of a chunk's skin is closed
+// by a cross-section cap (GoreTorsoCap.h).
 
 #include "Animation/MorphTarget.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -16,6 +18,7 @@
 #include "GoreGibActor.h"
 #include "GoreOrgans.h"
 #include "GoreOrganShapes.h"
+#include "GoreTorsoCap.h"
 
 namespace
 {
@@ -239,7 +242,48 @@ namespace
 		FVector NormalSum = FVector::ZeroVector;
 		bool bFatty = false;
 		bool bGenital = false;
+		int32 Band = 0;
 	};
+
+	/** The trunk's line and frame for the cuts and their caps (world space). */
+	struct FGoreTorsoFrame
+	{
+		TArray<FVector> Line;    // the pelvis bone, the spine's bones, the neck's base
+		TArray<float> Along;     // cm along the line to each of them
+		float Cuts[4] = {};      // the four cuts between the five bands, cm along the line, rising
+		FVector Front = FVector::ForwardVector;
+		FVector Left = FVector(0.0, -1.0, 0.0);
+
+		/** How far along the line `P` lies (below the pelvis or past the neck the end segments carry on), and that point. */
+		float AlongOf(const FVector& P, FVector& OutPoint) const
+		{
+			float Best = 0.0f;
+			double BestD = TNumericLimits<double>::Max();
+			OutPoint = Line.Num() > 0 ? Line[0] : P;
+			for (int32 i = 0; i + 1 < Line.Num(); ++i)
+			{
+				const FVector A = Line[i];
+				const FVector B = Line[i + 1];
+				const double Len2 = FMath::Max((B - A).SizeSquared(), 1e-4);
+				double T = FVector::DotProduct(P - A, B - A) / Len2;
+				T = FMath::Clamp(T, i == 0 ? -1.0 : 0.0, i + 2 == Line.Num() ? 2.0 : 1.0);
+				const FVector On = A + (B - A) * T;
+				const double D = FVector::DistSquared(P, On);
+				if (D < BestD)
+				{
+					BestD = D;
+					OutPoint = On;
+					Best = Along[i] + static_cast<float>(T * FMath::Sqrt(Len2));
+				}
+			}
+			return Best;
+		}
+	};
+
+	goreshape::V3 GoreV3(const FVector& P)
+	{
+		return goreshape::V3(static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z));
+	}
 
 	FGoreSlabPart& GoreSlabPartFor(FGoreSlab& Slab, int32 MeshIndex, int32 Material)
 	{
@@ -285,11 +329,14 @@ namespace
 	}
 
 	/**
-	 * The raw side of a slab's bare skin: the skin set in by a few cm (more where it was a breast, a buttock or the belly,
-	 * mostly fat there), its inner face muscle or fat, and torn sides round its edge with the yellow fat under the skin.
-	 * World space; Unreal's clockwise fronts.
+	 * The raw side of a chunk's bare skin. First every open edge loop of its skin (the torn cuts between chunks, the neck,
+	 * the arm and leg sockets) gets a cap: a cross-section of the trunk at that place (GoreTorsoCap.h). Then the skin set
+	 * in by a few cm (more where it was a breast, a buttock or the belly, mostly fat there), its inner face muscle or fat,
+	 * and torn sides with the yellow fat under the skin on any open edge no cap closed. World space; Unreal's clockwise
+	 * fronts. Returns how many caps were made.
 	 */
-	void GoreSlabFlesh(const FGoreSlab& Slab, const FGoreTorsoMesh& Skin, float Scale, uint32 Seed, TArray<FVector>& P, TArray<FColor>& C, TArray<int32>& I)
+	int32 GoreSlabFlesh(const FGoreSlab& Slab, const FGoreTorsoMesh& Skin, float Scale, uint32 Seed, const FGoreTorsoFrame* Frame, TArray<FVector>& P,
+		TArray<FColor>& C, TArray<int32>& I)
 	{
 		// The skin's corners welded by place (UV seams split a corner into several vertices).
 		TMap<FIntVector, int32> WeldOf;
@@ -297,6 +344,7 @@ namespace
 		TArray<FVector> WeldN;
 		TArray<int32> Corner;
 		Corner.SetNum(Slab.SkinTriangles.Num());
+		FVector SlabMiddle = FVector::ZeroVector;
 		for (int32 i = 0; i < Slab.SkinTriangles.Num(); ++i)
 		{
 			const FGoreTorsoVertex& V = Skin.Vertices[Slab.SkinTriangles[i]];
@@ -307,6 +355,7 @@ namespace
 				const int32 New = WeldP.Add(V.P);
 				WeldN.Add(V.N);
 				Found = &WeldOf.Add(Key, New);
+				SlabMiddle += V.P;
 			}
 			else
 			{
@@ -314,7 +363,81 @@ namespace
 			}
 			Corner[i] = *Found;
 		}
-		// How deep it goes at each corner, and the inner face's corners.
+		SlabMiddle /= FMath::Max(1, WeldP.Num());
+		const auto EdgeKey = [](int32 A, int32 B) { return (static_cast<uint64>(FMath::Min(A, B)) << 32) | static_cast<uint32>(FMath::Max(A, B)); };
+
+		// 1. The caps.
+		TSet<uint64> Capped;
+		int32 Caps = 0;
+		if (Frame && Frame->Line.Num() >= 2)
+		{
+			std::vector<int> Tris(Corner.GetData(), Corner.GetData() + Corner.Num());
+			for (const std::vector<int>& Loop : goreshape::boundaryLoops(Tris))
+			{
+				std::vector<goreshape::V3> Points;
+				Points.reserve(Loop.size());
+				FVector Mid = FVector::ZeroVector;
+				for (const int V : Loop)
+				{
+					Points.push_back(GoreV3(WeldP[V]));
+					Mid += WeldP[V];
+				}
+				const float Perimeter = goreshape::loopLength(Points);
+				if (Perimeter < 12.0f * Scale || Loop.size() < 8)
+				{
+					continue;  // a crumb of skin left on its own, or a pinhole: the inner face shows there
+				}
+				Mid /= static_cast<double>(Loop.size());
+				goreshape::V3 Normal = goreshape::normalize(goreshape::loopNormal(Points));
+				if (goreshape::dot(Normal, GoreV3(Mid - SlabMiddle)) < 0.0f)
+				{
+					Normal = -Normal;
+				}
+				FVector SpinePoint;
+				const float Along = Frame->AlongOf(Mid, SpinePoint);
+				goreshape::CapFrame CapAt;
+				CapAt.normal = Normal;
+				CapAt.front = GoreV3(Frame->Front);
+				CapAt.left = GoreV3(Frame->Left);
+				CapAt.spine = GoreV3(SpinePoint);
+				CapAt.scale = Scale;
+				goreshape::CapKind Kind = goreshape::CapKind::Limb;
+				if (goreshape::loopContains(Points, Normal, CapAt.spine))
+				{
+					static const goreshape::CapKind ByCut[4] = {goreshape::CapKind::Pelvic, goreshape::CapKind::Belly, goreshape::CapKind::UpperBelly,
+						goreshape::CapKind::Chest};
+					int32 Nearest = 0;
+					for (int32 k = 1; k < 4; ++k)
+					{
+						Nearest = FMath::Abs(Along - Frame->Cuts[k]) < FMath::Abs(Along - Frame->Cuts[Nearest]) ? k : Nearest;
+					}
+					const bool bNeck = Perimeter < 55.0f * Scale || Along > Frame->Along.Last() - 4.0f * Scale;
+					Kind = bNeck ? goreshape::CapKind::Neck : ByCut[Nearest];
+				}
+				goreshape::Mesh Cap;
+				if (!goreshape::makeCap(Points, CapAt, Kind, Seed * 13u + static_cast<uint32>(Caps) * 101u + static_cast<uint32>(Loop.size()), Cap))
+				{
+					continue;
+				}
+				++Caps;
+				for (size_t k = 0; k < Loop.size(); ++k)
+				{
+					Capped.Add(EdgeKey(Loop[k], Loop[(k + 1) % Loop.size()]));
+				}
+				const int32 Base = P.Num();
+				for (size_t k = 0; k < Cap.P.size(); ++k)
+				{
+					P.Add(FVector(Cap.P[k].x, Cap.P[k].y, Cap.P[k].z));
+					C.Add(GoreSlabColour(Cap.C[k]));
+				}
+				for (size_t k = 0; k + 2 < Cap.T.size(); k += 3)
+				{
+					I.Append({Base + Cap.T[k], Base + Cap.T[k + 2], Base + Cap.T[k + 1]});  // Unreal's clockwise fronts
+				}
+			}
+		}
+
+		// 2. How deep it goes at each corner, and the inner face's corners.
 		const int32 Inner = P.Num();
 		for (int32 w = 0; w < WeldP.Num(); ++w)
 		{
@@ -332,9 +455,8 @@ namespace
 		{
 			I.Append({Inner + Corner[i], Inner + Corner[i + 2], Inner + Corner[i + 1]});
 		}
-		// The torn sides: every edge used by one skin triangle only.
+		// 3. The torn sides: every edge used by one skin triangle only that no cap closed.
 		TMap<uint64, int32> Uses;
-		const auto EdgeKey = [](int32 A, int32 B) { return (static_cast<uint64>(FMath::Min(A, B)) << 32) | static_cast<uint32>(FMath::Max(A, B)); };
 		for (int32 i = 0; i + 2 < Corner.Num(); i += 3)
 		{
 			for (int32 k = 0; k < 3; ++k)
@@ -353,7 +475,7 @@ namespace
 			{
 				const int32 A = Corner[i + k];
 				const int32 B = Corner[i + (k + 1) % 3];
-				if (A == B || Uses.FindRef(EdgeKey(A, B)) != 1)
+				if (A == B || Uses.FindRef(EdgeKey(A, B)) != 1 || Capped.Contains(EdgeKey(A, B)))
 				{
 					continue;
 				}
@@ -375,6 +497,7 @@ namespace
 				I.Append({AO, BI, BO, AO, AI, BI});
 			}
 		}
+		return Caps;
 	}
 
 	/** Normals for a mesh in Unreal's winding (front = clockwise seen: cross(p2 - p0, p1 - p0) points out). */
@@ -457,79 +580,82 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 		}
 		return FVector::CrossProduct(B.P - A.P, C.P - A.P).SizeSquared() > 1e-4;
 	};
-	// The cells' middles: the breasts, the belly and the buttocks where the body has those bones, then the points of the
-	// torso's skin furthest from all the others.
-	TArray<FVector> Seeds;
-	TArray<bool> SeedFatty;
-	for (const TCHAR* Name : {TEXT("breast_l"), TEXT("breast_r"), TEXT("belly"), TEXT("butt_l"), TEXT("butt_r")})
+	// The trunk's line: the pelvis bone, the spine's bones and the neck's base, as the body lies now (bent or not).
+	FGoreTorsoFrame Frame;
+	for (const TCHAR* Name : {TEXT("pelvis"), TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05"), TEXT("neck_01")})
 	{
-		if (Seeds.Num() < Count && SkinMesh->GetBoneIndex(Name) != INDEX_NONE)
+		if (SkinMesh->GetBoneIndex(Name) != INDEX_NONE)
 		{
-			Seeds.Add(SkinMesh->GetBoneLocation(Name, EBoneSpaces::WorldSpace));
-			SeedFatty.Add(true);
-		}
-	}
-	TArray<FVector> Centroids;
-	for (const FGoreTorsoSection& Section : Reads[0].Sections)
-	{
-		for (int32 t = 0; t + 2 < Section.Triangles.Num(); t += 3)
-		{
-			const int32 V[3] = {Section.Triangles[t], Section.Triangles[t + 1], Section.Triangles[t + 2]};
-			if (IsTorso(Reads[0], V))
+			const FVector At = SkinMesh->GetBoneLocation(Name, EBoneSpaces::WorldSpace);
+			if (Frame.Line.Num() > 0 && FVector::Dist(At, Frame.Line.Last()) < 0.5)
 			{
-				Centroids.Add((Reads[0].Vertices[V[0]].P + Reads[0].Vertices[V[1]].P + Reads[0].Vertices[V[2]].P) / 3.0);
+				continue;
 			}
+			Frame.Along.Add(Frame.Line.Num() > 0 ? Frame.Along.Last() + static_cast<float>(FVector::Dist(At, Frame.Line.Last())) : 0.0f);
+			Frame.Line.Add(At);
 		}
 	}
-	if (Centroids.Num() < Count * 4)
+	if (Frame.Line.Num() < 3 || Frame.Along.Last() < 20.0f * S)
 	{
-		UE_LOG(LogTemp, Log, TEXT("Gibs: only %d torso triangles; no torso slabs"), Centroids.Num());
+		UE_LOG(LogTemp, Log, TEXT("Gibs: the body has no spine to cut along (%d bones); no torso chunks"), Frame.Line.Num());
 		return false;
 	}
+	// Its left (from the hips, else the shoulders) and its front.
+	const FVector Up = (Frame.Line.Last() - Frame.Line[0]).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	for (const TPair<const TCHAR*, const TCHAR*>& Pair : {TPair<const TCHAR*, const TCHAR*>(TEXT("thigh_l"), TEXT("thigh_r")),
+			 TPair<const TCHAR*, const TCHAR*>(TEXT("clavicle_l"), TEXT("clavicle_r")), TPair<const TCHAR*, const TCHAR*>(TEXT("upperarm_l"), TEXT("upperarm_r"))})
 	{
-		FRandomStream Pick(Seed);
-		TArray<double> Nearest;
-		Nearest.Init(TNumericLimits<double>::Max(), Centroids.Num());
-		if (Seeds.Num() == 0)
+		if (SkinMesh->GetBoneIndex(Pair.Key) != INDEX_NONE && SkinMesh->GetBoneIndex(Pair.Value) != INDEX_NONE)
 		{
-			Seeds.Add(Centroids[Pick.RandRange(0, Centroids.Num() - 1)]);
-			SeedFatty.Add(false);
-		}
-		for (const FVector& Seed1 : Seeds)
-		{
-			for (int32 i = 0; i < Centroids.Num(); ++i)
+			const FVector Across = FVector::VectorPlaneProject(
+				SkinMesh->GetBoneLocation(Pair.Key, EBoneSpaces::WorldSpace) - SkinMesh->GetBoneLocation(Pair.Value, EBoneSpaces::WorldSpace), Up);
+			if (Across.Size() > 4.0)
 			{
-				Nearest[i] = FMath::Min(Nearest[i], FVector::DistSquared(Centroids[i], Seed1));
-			}
-		}
-		while (Seeds.Num() < Count)
-		{
-			int32 Far = 0;
-			for (int32 i = 1; i < Centroids.Num(); ++i)
-			{
-				Far = Nearest[i] > Nearest[Far] ? i : Far;
-			}
-			// A little off the furthest point, so cuts don't run in neat lines.
-			const FVector New = Centroids[Far] + Pick.GetUnitVector() * 2.0 * S;
-			Seeds.Add(New);
-			SeedFatty.Add(false);
-			for (int32 i = 0; i < Centroids.Num(); ++i)
-			{
-				Nearest[i] = FMath::Min(Nearest[i], FVector::DistSquared(Centroids[i], New));
+				Frame.Left = Across.GetSafeNormal();
+				break;
 			}
 		}
 	}
-	const int32 GenitalCell = Seeds.Num();
+	Frame.Front = FVector::CrossProduct(Up, Frame.Left).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	// (Checked against the belly, if the body has that bone: it is in front of the spine.)
+	if (SkinMesh->GetBoneIndex(TEXT("belly")) != INDEX_NONE)
+	{
+		const FVector Belly = SkinMesh->GetBoneLocation(TEXT("belly"), EBoneSpaces::WorldSpace);
+		FVector OnLine;
+		Frame.AlongOf(Belly, OnLine);
+		if (FVector::DotProduct(Belly - OnLine, Frame.Front) < 0.0)
+		{
+			Frame.Front = -Frame.Front;
+		}
+	}
+	// The four cuts: the pelvis's top at the hip bones' crests (a fifth of the way from the pelvis bone to the neck), the
+	// chest's bottom under the breasts, three even bands of belly between them.
+	const float Length = Frame.Along.Last();
+	const float PelvisTop = 0.2f * Length;
+	float ChestBottom = 0.58f * Length;
+	if (SkinMesh->GetBoneIndex(TEXT("breast_l")) != INDEX_NONE && SkinMesh->GetBoneIndex(TEXT("breast_r")) != INDEX_NONE)
+	{
+		FVector OnLine;
+		const FVector Breasts = (SkinMesh->GetBoneLocation(TEXT("breast_l"), EBoneSpaces::WorldSpace) + SkinMesh->GetBoneLocation(TEXT("breast_r"), EBoneSpaces::WorldSpace)) * 0.5;
+		ChestBottom = FMath::Clamp(Frame.AlongOf(Breasts, OnLine) - 8.0f * S, 0.5f * Length, 0.66f * Length);
+	}
+	for (int32 k = 0; k < 4; ++k)
+	{
+		Frame.Cuts[k] = FMath::Lerp(PelvisTop, ChestBottom, k / 3.0f);
+	}
+
 	TArray<FGoreSlab> Slabs;
-	Slabs.SetNum(Seeds.Num() + 1);
+	Slabs.SetNum(5);
 	for (int32 c = 0; c < Slabs.Num(); ++c)
 	{
 		Slabs[c].Parts.SetNum(Reads.Num());
-		Slabs[c].bFatty = SeedFatty.IsValidIndex(c) && SeedFatty[c];
-		Slabs[c].bGenital = c == GenitalCell;
+		Slabs[c].Band = c;
+		Slabs[c].bFatty = c == 0 || c == 4;  // the buttocks, the breasts
+		Slabs[c].bGenital = c == 0;
 	}
-	// Every torso triangle to its cell: the genitals' own skin to theirs, the rest to the nearest middle (a jagged,
-	// torn line between cells, as the triangles fall).
+	// Every torso triangle to its band by how far up the spine it lies, the cuts torn (they wander a few cm with the place,
+	// the same for the skin and the clothes over it); the genitals always with the pelvis.
+	int32 SkinTriangles = 0;
 	for (int32 m = 0; m < Reads.Num(); ++m)
 	{
 		const FGoreTorsoMesh& Read = Reads[m];
@@ -542,36 +668,31 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 				{
 					continue;
 				}
-				int32 Cell = INDEX_NONE;
-				if (Read.bSkin && (Read.Vertices[V[0]].Genital >= 0.3f || Read.Vertices[V[1]].Genital >= 0.3f || Read.Vertices[V[2]].Genital >= 0.3f))
-				{
-					Cell = GenitalCell;
-				}
-				else
+				int32 Cell = 0;
+				if (!(Read.bSkin && (Read.Vertices[V[0]].Genital >= 0.3f || Read.Vertices[V[1]].Genital >= 0.3f || Read.Vertices[V[2]].Genital >= 0.3f)))
 				{
 					const FVector Middle = (Read.Vertices[V[0]].P + Read.Vertices[V[1]].P + Read.Vertices[V[2]].P) / 3.0;
-					double Best = TNumericLimits<double>::Max();
-					for (int32 c = 0; c < Seeds.Num(); ++c)
-					{
-						const double D = FVector::DistSquared(Middle, Seeds[c]);
-						if (D < Best)
-						{
-							Best = D;
-							Cell = c;
-						}
-					}
+					FVector OnLine;
+					Cell = goreshape::bandOf(Frame.AlongOf(Middle, OnLine), Frame.Cuts, GoreV3(Middle), S, static_cast<uint32>(Seed));
 				}
 				FGoreSlab& Slab = Slabs[Cell];
 				GoreSlabAddTriangle(Slab, GoreSlabPartFor(Slab, m, Section.Material), Read, V);
 				if (Read.bSkin)
 				{
+					++SkinTriangles;
 					Slab.SkinTriangles.Append({V[0], V[1], V[2]});
 					Slab.NormalSum += Read.Vertices[V[0]].N + Read.Vertices[V[1]].N + Read.Vertices[V[2]].N;
 				}
 			}
 		}
 	}
-	// Each cell a gib: its meshes about its own middle, one procedural mesh per source mesh (each keeps its own custom
+	if (SkinTriangles < 200)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Gibs: only %d torso triangles; no torso chunks"), SkinTriangles);
+		return false;
+	}
+	int32 CapsMade = 0;
+	// Each band a gib: its meshes about its own middle, one procedural mesh per source mesh (each keeps its own custom
 	// data: the cloth's colour, the skin's blood), a section per material, the raw flesh as one more on the skin's.
 	for (int32 c = 0; c < Slabs.Num(); ++c)
 	{
@@ -615,7 +736,7 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 				TArray<FVector> P;
 				TArray<FColor> C;
 				TArray<int32> I;
-				GoreSlabFlesh(Slab, Reads[m], S, static_cast<uint32>(Seed * 29 + c), P, C, I);
+				CapsMade += GoreSlabFlesh(Slab, Reads[m], S, static_cast<uint32>(Seed * 29 + c), &Frame, P, C, I);
 				for (FVector& Point : P)
 				{
 					Point -= Middle;
@@ -647,10 +768,12 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 			continue;
 		}
 		Gib->SetChunk(SkinPart);
-		Gib->SetRestAxis(Slab.NormalSum);
+		// A band of trunk comes to rest on its back or its belly, not stood on a cut.
+		Gib->SetRestAxis(Frame.Front);
 		Out.Add(Gib);
 		OutGenital.Add(Slab.bGenital);
 	}
-	UE_LOG(LogTemp, Log, TEXT("Gibs: torso cut into %d slabs from %d meshes (%d torso triangles of skin)"), Out.Num(), Reads.Num(), Centroids.Num());
+	UE_LOG(LogTemp, Log, TEXT("Gibs: torso cut into %d chunks from %d meshes (%d torso triangles of skin, %d cut faces capped; cuts at %.0f %.0f %.0f %.0f of %.0f cm)"),
+		Out.Num(), Reads.Num(), SkinTriangles, CapsMade, Frame.Cuts[0], Frame.Cuts[1], Frame.Cuts[2], Frame.Cuts[3], Length);
 	return Out.Num() > 0;
 }
