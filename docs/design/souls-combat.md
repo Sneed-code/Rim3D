@@ -420,6 +420,30 @@ string 3 is low sweep, heavy diagonal, spin. Strings rotate 1, 2, 3, 1 while the
 `stringResetSteps` (120) of the last light blow; after a longer rest they start again at string 1. `Melee.lightCombo` and
 `lightAt` remember where the string is (saved, melee section 13).
 
+**Full swings that flow (sneed 2026-12-02).** "It barely finishes an attack and instantly flicks back to the 2nd ... there's a
+full motion of attack then it seamlessly moves into the next strike (which takes time and adds to delay)". Two things were
+wrong: the Light kind's own pace (`kinds.Light.speed` 1.75) times the moveset's made the clips play at about 1.7x, and the
+next blow started 10% into the last one's recovery (`chainShare`), cutting off the follow-through, which in string 1 is the
+next blow's own wind-up, so the pose jumped. Now `lightSpeed` (0.67 swords and axes, 0.71 the zeushammer) brings the
+blows back to the clips' own pace, and `stringChainShare` 1 lets the next blow of a string start only on the last step of
+the last one's recovery: string 1 plays as the one unbroken Slash2. A next blow from another animation (or not the next
+stretch of the same one) gets `stringBlendSteps` (6, 0.2 s) more wind-up while Unreal cross-fades into it over 0.24 s
+(PawnMotionFlowBlendIn; a blow that carries straight on fades over only 0.08 s). String 3's last blow is now the great
+sword's plain attack (`Motion_TwoHand_Attack`), so the spin stays the blades' heavy.
+
+**Heavies (sneed 2026-12-02).** "A strong attack takes x2 as long to do as a quick attack." `heavyVsLight` 2: the heavy's
+clip plays at whatever pace makes it last twice the moveset's average light blow (`MeleeSystem::soulsLightSeconds`, about
+2.4 s). Two-handed maces and hammers (`TwoHandHammer`, today the zeushammer): "a huge mallet whomp into the ground", the
+great sword's leap slam (`Motion_Hammer_LeapSlam`, a 1.4 m leap into an overhead blow into the ground, 2.4 m in all). Other
+two-handers (`TwoHand`: longsword, monosword, breach axe): "a big horizontal arc that has footwork and moves them forward",
+the stepping high spin (`Motion_Hammer_ExecuteSpin`, a full turn into a head-high sweep, 2 m on). Both movesets are
+`noCharge`: the heavy never hangs drawn back.
+
+**No weapon guard (sneed 2026-12-02).** "Two hand weapons (and all non block weapons): remove the right click block where it
+holds up the weapon." MeleeRules `weaponGuard` false: no melee weapon is held up to block, by the player (right mouse does
+nothing with one) or the AI (it sidesteps or takes the blow instead of parrying). A raised shield and the bare-fist guard
+stay. A weapon listed in `guardWeapons` (none yet) could still parry.
+
 ## Hit reactions by swing (sneed 2026-12-01)
 
 Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing
