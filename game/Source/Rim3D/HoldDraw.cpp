@@ -448,7 +448,12 @@ FTransform HoldDraw::PlaceUnderarm(const colony::HoldPlace& Place, const FPoints
 	const FQuat GunFrame = FRotationMatrix::MakeFromXZ(Line.GetSafeNormal(), FVector::UpVector).ToQuat();
 	const FQuat BodyFrame = FRotationMatrix::MakeFromXZ(Want.GetSafeNormal(), Up.GetSafeNormal()).ToQuat();
 	const FQuat Turn = (FQuat(Want.GetSafeNormal(), FMath::DegreesToRadians(Place.roll)) * BodyFrame * GunFrame.Inverse()).GetNormalized();
-	return FTransform(Turn, Grip - Turn.RotateVector(Points.Main * Size));
+	// A stock shorter than the armpit-to-grip reach (the assault rifle, PC round 1: its butt ended at the elbow, the gun
+	// low at the hip) keeps its butt in the armpit and its grip comes back along the same line; a long one keeps its grip
+	// at the place and its stock runs back under the arm.
+	const double Stock = Line.Size() * Size;
+	const FVector GripAt = Stock < Want.Size() ? Armpit + Want.GetSafeNormal() * Stock : Grip;
+	return FTransform(Turn, GripAt - Turn.RotateVector(Points.Main * Size));
 }
 
 bool HoldDraw::FistFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out)

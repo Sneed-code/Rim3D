@@ -306,6 +306,88 @@ def jiggle_weight_mix(own, soft, share):
     return own * (1.0 - taken)[:, None], add
 
 
+def lengthen_tops(body, garments, overlap=0.07, band=0.12, min_gap=0.008, log=print):
+    """Tops reach well down over trousers (sneed 2026-12-02: "make sure shirts are over pants", the belly showed between
+    a striped shirt and trousers): a garment over the torso whose hem ends above the highest trouser waistband less
+    `overlap` metres has its lowest `band` stretched down to there, each moved point kept off the skin by what it was
+    (at least `min_gap`). Only points over the torso move (the nearest skin is weighted mostly to the pelvis or spine), so
+    long sleeves and hanging arms stay. Runs on every creator build alike, so the slider morphs line up."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    to_world = body.matrix_world
+    bverts = [to_world @ v.co for v in body.data.vertices]
+    body.data.calc_loop_triangles()
+    tree = BVHTree.FromPolygons(bverts, [t.vertices[:] for t in body.data.loop_triangles])
+    names = {g.index: g.name for g in body.vertex_groups}
+    torso_bones = ("pelvis", "spine_01", "spine_02", "spine_03", "spine_04", "spine_05")
+    leg_bones = ("thigh_", "calf_", "foot_", "ball_")
+
+    def dominant(vi):
+        best, w = "", 0.0
+        for e in body.data.vertices[vi].groups:
+            n = names.get(e.group, "")
+            if e.weight > w and not n.endswith("_soft") and not n.startswith(("butt", "breast", "belly")):
+                best, w = n, e.weight
+        return best
+
+    body_kind = {}
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(bverts))
+    for i, p in enumerate(bverts):
+        kd.insert(p, i)
+    kd.balance()
+
+    def kind_at(p):
+        vi = kd.find(p)[1]
+        if vi not in body_kind:
+            d = dominant(vi)
+            body_kind[vi] = "torso" if d in torso_bones else ("leg" if d.startswith(leg_bones) else "other")
+        return body_kind[vi]
+
+    info = []
+    for g in garments:
+        pts = [g.matrix_world @ v.co for v in g.data.vertices]
+        kinds = [kind_at(p) for p in pts]
+        n = max(len(pts), 1)
+        legs = sum(k == "leg" for k in kinds) / n
+        torso_z = [p.z for p, k in zip(pts, kinds) if k == "torso"]
+        info.append((g, pts, kinds, legs, torso_z))
+    waist = [max(tz) for g, pts, kinds, legs, tz in info if legs > 0.3 and tz]
+    if not waist:
+        log("lengthen tops: no trousers among the garments")
+        return
+    target = max(waist) - overlap
+    for g, pts, kinds, legs, tz in info:
+        if legs > 0.3 or not tz or max(tz) < target + 0.25:
+            continue  # trousers, or nothing over the chest (a belt, a hat)
+        hem = min(tz)
+        if hem <= target:
+            continue
+        drop = hem - target
+        top = hem + band
+        inv = g.matrix_world.inverted()
+        moved = 0
+        for v, p, k in zip(g.data.vertices, pts, kinds):
+            if k != "torso" or p.z >= top:
+                continue
+            near0 = tree.find_nearest(p)
+            d0 = (p - near0[0]).length if near0[0] is not None else min_gap
+            t = (top - p.z) / band
+            q = p.copy()
+            q.z -= drop * min(max(t, 0.0), 1.0)
+            near1 = tree.find_nearest(q)
+            if near1[0] is not None:
+                n1 = near1[1].normalized()
+                side = (q - near1[0]).dot(n1)
+                gap = max(d0, min_gap)
+                if side < gap:
+                    q = near1[0] + n1 * gap
+            v.co = inv @ q
+            moved += 1
+        g.data.update()
+        log("lengthen tops:", g.name, "hem %.1f cm lower" % (drop * 100.0), moved, "points")
+
+
 def follow_soft_bones(rig, body, garments, near=0.03, far=0.08, log=print):
     """Garments jiggle with the flesh under them (sneed 2026-11-30: "jiggle can make legs cut through clothes ... make
     clothes jiggle with it"). MPFB fits a garment with the body's weights as they are before the soft bones exist
