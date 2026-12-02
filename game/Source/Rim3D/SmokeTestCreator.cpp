@@ -1754,6 +1754,15 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 				Person.Pubic = Pubic;
 			}
 		}
+		// -CreatorInnie=<0|1>: the women's vulva innie (1) or outie (0), for pictures.
+		float InnieArg = -1.0f;
+		if (FParse::Value(FCommandLine::Get(), TEXT("CreatorInnie="), InnieArg))
+		{
+			for (FCreatorPerson& Person : State->People)
+			{
+				Person.Innie = Person.bFemale ? FMath::Clamp(InnieArg, 0.0f, 1.0f) : 0.0f;
+			}
+		}
 		FParse::Value(FCommandLine::Get(), TEXT("CreatorDistance="), State->CameraDistance);
 		float Pigment = -1.0f;
 		if (FParse::Value(FCommandLine::Get(), TEXT("CreatorPigment="), Pigment))
