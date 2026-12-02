@@ -253,20 +253,11 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// Drawing, the string hand is brought to the nock (its reach below) and takes it, then pulls it back to full draw over
 	// BowPullSeconds; the animated hand only had to come near (PC test 2026-12-02: the aim clip's hand went on past the
 	// face to straight out behind the shoulder and the string was left short of it).
-	// Only once the nock is within the arm's reach (the bow raised): reached for from the hip, the hand fell short of it
-	// (PC test 2026-12-02: 17 to 21 cm out of reach for a moment as the aim began).
+	// The hand never reaches for a point it can't get to (PC test 2026-12-02: reaching for the nock at rest from the hip
+	// fell 17 to 21 cm short as the aim began): the string is taken at the first point back along the arrow's line within
+	// the arm's reach, and pulled on from there.
 	(void)bNear;
-	bool bCanReach = false;
-	if (bDrawing && Mesh && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
-	{
-		const FVector ShoulderR = Mesh->GetSocketLocation(TEXT("upperarm_r"));
-		const FVector ElbowR = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
-		const FVector WristR = Mesh->GetSocketLocation(TEXT("hand_r"));
-		const double ArmLength = FVector::Dist(ShoulderR, ElbowR) + FVector::Dist(ElbowR, WristR);
-		const FVector WristAtNock = BodyWorld.TransformPosition(Shown.bBowHooked ? Shown.BowNock : NockRest) + (WristR - HandWorld);
-		bCanReach = Shown.bBowHooked || FVector::Dist(ShoulderR, WristAtNock) < ArmLength * BowReachShare;
-	}
-	Shown.bBowHooked = bDrawing && bCanReach;
+	Shown.bBowHooked = bDrawing;
 	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
 	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f;
 	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / BowPullSeconds : BowLetDownRate);
@@ -274,8 +265,28 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	{
 		Shown.BowPull = 0.0f;
 	}
-	const FVector Pulled = NockRest - FVector(0.0, 0.0, MaxDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
-	FVector Nock = Shown.BowHook > 0.0f ? Pulled : NockRest;
+	double ReachDraw = 0.0;
+	if (Shown.BowHook > 0.0f && bHand && Mesh && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
+	{
+		const FVector ShoulderR = Mesh->GetSocketLocation(TEXT("upperarm_r"));
+		const FVector ElbowR = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
+		const FVector WristR = Mesh->GetSocketLocation(TEXT("hand_r"));
+		const double ArmLength = FVector::Dist(ShoulderR, ElbowR) + FVector::Dist(ElbowR, WristR);
+		const FVector FingersToWrist = WristR - HandWorld;
+		ReachDraw = MaxDraw;
+		for (double Try = 0.0; Try <= MaxDraw; Try += 2.0)
+		{
+			const FVector WristThere = BodyWorld.TransformPosition(NockRest - FVector(0.0, 0.0, Try)) + FingersToWrist;
+			if (FVector::Dist(ShoulderR, WristThere) < ArmLength * BowReachShare)
+			{
+				ReachDraw = Try;
+				break;
+			}
+		}
+	}
+	const double DrawNow = FMath::Max(ReachDraw, MaxDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
+	const FVector Pulled = NockRest - FVector(0.0, 0.0, DrawNow);
+	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
 	// Just loosed: straight again at once, then a shiver along the arrow's line.
 	if (Shown.BowSinceShot < BowShiverSeconds)
 	{
@@ -292,7 +303,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		const float Reach = bHand && bInHands ? MeleePose::EaseInOut(Shown.BowHook) : 0.0f;
 		if (Reach > 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE)
 		{
-			const FVector NockWorld = BodyWorld.TransformPosition(Nock);
+			const FVector NockWorld = BodyWorld.TransformPosition(Pulled);  // where the string is taken (the drawn nock comes to it)
 			const FVector WristWorld = NockWorld + (Mesh->GetSocketLocation(TEXT("hand_r")) - HandWorld);
 			const FVector Forward = BodyWorld.TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
 			const FVector Out = (Mesh->GetSocketLocation(TEXT("upperarm_r")) - Mesh->GetSocketLocation(TEXT("upperarm_l"))).GetSafeNormal();
