@@ -78,6 +78,8 @@ namespace
 	constexpr float PawnUpperMovingTwist = 50.0f;
 	/** The most a hit react turns the chest about the up axis (degrees), so the shoulders and arms stay by the body. */
 	constexpr float PawnUpperReactTwist = 12.0f;
+	/** The most a hit react bends the chest over (forward, back or sideways, degrees) from the pose beneath. */
+	constexpr float PawnUpperReactBend = 15.0f;
 	constexpr float PawnStandRelease = 0.2f;
 	// A foot further than this (cm) from where the idle wants it steps too (an idle drift, a body that crept).
 	constexpr float PawnStandStepFar = 22.0f;
@@ -1206,18 +1208,28 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 			Output.Pose[Bone] = Slotted.Pose[Bone];
 		}
 	}
-	// The chest as a whole (every spine bone's turn added up) turns only PawnUpperReactTwist about the up axis under a
-	// react: the rest is taken off at spine_01.
+	// The chest as a whole (every spine bone's turn added up) moves only so far from the pose beneath under a react: it
+	// turns PawnUpperReactTwist about the up axis and bends PawnUpperReactBend all told, the rest taken off at spine_01
+	// (PC test 2026-12-02: a head shot over the looking-around idle bent the chest over to the left and carried the right
+	// shoulder, and the arm hanging from it, in across the front of the body).
 	if (ArmsKept > 0.0f && Chest.IsValid())
 	{
 		const FQuat ChestNow = PawnUpperComponent(Output.Pose, Chest).GetRotation();
+		const FQuat ChestDelta = (ChestNow * LocoChest.Inverse()).GetNormalized();
 		FQuat ChestSwing, ChestTwist;
-		(ChestNow * LocoChest.Inverse()).GetNormalized().ToSwingTwist(FVector::UpVector, ChestSwing, ChestTwist);
-		const float ChestDegrees = FMath::RadiansToDegrees(ChestTwist.GetTwistAngle(FVector::UpVector));
-		if (FMath::Abs(ChestDegrees) > PawnUpperReactTwist)
+		ChestDelta.ToSwingTwist(FVector::UpVector, ChestSwing, ChestTwist);
+		if (ChestSwing.W < 0.0)
 		{
-			const float Excess = (FMath::Abs(ChestDegrees) - PawnUpperReactTwist) * FMath::Sign(ChestDegrees) * ArmsKept;
-			const FQuat Back(FVector::UpVector, -FMath::DegreesToRadians(Excess));
+			ChestSwing = FQuat(-ChestSwing.X, -ChestSwing.Y, -ChestSwing.Z, -ChestSwing.W);  // the short way round
+		}
+		const float TwistDeg = FMath::RadiansToDegrees(ChestTwist.GetTwistAngle(FVector::UpVector));
+		const float SwingDeg = FMath::RadiansToDegrees(ChestSwing.GetAngle());
+		const FQuat TwistKept = FMath::Abs(TwistDeg) > PawnUpperReactTwist ? FQuat(FVector::UpVector, FMath::DegreesToRadians(FMath::Sign(TwistDeg) * PawnUpperReactTwist)) : ChestTwist;
+		const FQuat SwingKept = SwingDeg > PawnUpperReactBend ? FQuat::Slerp(FQuat::Identity, ChestSwing, PawnUpperReactBend / SwingDeg) : ChestSwing;
+		if (FMath::Abs(TwistDeg) > PawnUpperReactTwist || SwingDeg > PawnUpperReactBend)
+		{
+			const FQuat Wanted = FQuat::Slerp(ChestDelta, (SwingKept * TwistKept).GetNormalized(), ArmsKept);
+			const FQuat Back = (Wanted * ChestDelta.Inverse()).GetNormalized();
 			const FQuat SpineComp = PawnUpperComponent(Output.Pose, Spine).GetRotation();
 			Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * Back * SpineComp).GetNormalized());
 			if (Proxy)
