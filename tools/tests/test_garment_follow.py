@@ -16,6 +16,7 @@ if np is not None:
     sys.modules.setdefault("bpy", types.ModuleType("bpy"))
     mathutils = sys.modules.setdefault("mathutils", types.ModuleType("mathutils"))
     mathutils.Matrix = object
+    mathutils.Vector = getattr(mathutils, "Vector", object)
     import mh_common as mh  # noqa: E402
 
 
