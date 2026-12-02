@@ -33,6 +33,10 @@ def load_strands(path):
     pts = np.frombuffer(data, dtype="<f4", count=points * 3, offset=12 + 4 * curves).reshape(-1, 3).astype(np.float64)
     if counts.sum() != points:
         raise ValueError(f"{path}: {counts.sum()} points by the counts, {points} in the file")
+    starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    roots = np.unique(np.round(pts[starts] * 10.0).astype(np.int64), axis=0)  # millimetres
+    if len(roots) < max(2, curves // 20):
+        raise ValueError(f"{path}: {curves} strands but only {len(roots)} different roots (a broken export)")
     return counts, pts * UNREAL_TO_BLENDER
 
 
@@ -56,10 +60,13 @@ def fit_sphere(points):
     return sol[:3], math.sqrt(max(sol[3] + (sol[:3] ** 2).sum(), 1e-12))
 
 
-def crown(points, head_z):
-    """The points of the head above the ears (as grow_hair.Body picks the skull's): the cranium hair grows on."""
+def crown(points, head_z, depth=None):
+    """The points of the head above the ears (as grow_hair.Body picks the skull's): the cranium hair grows on. With
+    `depth`, the cap that far down from the top of the head instead of the share of the way up from the head joint (the
+    MetaHuman groom head's exported head joint sits only 5 cm under its crown, which left a 2 cm cap and a fit 1.5 times
+    too tall)."""
     top = points[:, 2].max()
-    cut = head_z + 0.55 * (top - head_z)
+    cut = top - depth if depth is not None else head_z + 0.55 * (top - head_z)
     centre_x = np.median(points[points[:, 2] > cut, 0]) if (points[:, 2] > cut).any() else 0.0
     return points[(points[:, 2] > cut) & (np.abs(points[:, 0] - centre_x) < 0.12)]
 
@@ -104,7 +111,9 @@ def fit_head(mh_points, mh_head, body_points, body_head, nearest, rounds=6, log=
     mh_head = mh_head if mh_head is not None else np.array([0.0, 0.0, np.percentile(mh_points[:, 2], 70)])
     body_crown = crown(body_points, body_head[2])
     b_centre, b_r = fit_sphere(body_crown)
-    m_crown0 = crown(mh_points, mh_head[2])
+    # The same cap on the MetaHuman head, as a share of the skull's size (its head joint can't be trusted, see crown).
+    depth = (body_points[:, 2].max() - body_crown[:, 2].min()) / b_r
+    m_crown0 = crown(mh_points, mh_head[2], depth * fit_sphere(crown(mh_points, 0.0, 0.06))[1])
     m_centre0, _ = fit_sphere(m_crown0)
     flip = np.ones(3)
     if face_side(mh_points, m_centre0) != face_side(body_points, b_centre):

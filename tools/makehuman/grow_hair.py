@@ -1321,7 +1321,13 @@ def main():
     mh_config = json.load(open(a.metahuman)) if a.metahuman and os.path.exists(a.metahuman) else {}
     mh_dir = os.path.abspath(a.metahuman_dir)
     for name, entry in mh_config.get("styles", {}).items():
-        if isinstance(entry, dict) and os.path.exists(os.path.join(mh_dir, entry["groom"] + ".strands")):
+        path = os.path.join(mh_dir, entry["groom"] + ".strands") if isinstance(entry, dict) else ""
+        if path and os.path.exists(path):
+            try:
+                mh_hair_import.load_strands(path)  # a broken export is left out rather than worn bald
+            except ValueError as e:
+                log("left out:", e)
+                continue
             styles[name] = dict(mh_config.get("defaults", {}), **entry, metahuman=entry["groom"])
     wanted = [s for s in a.styles.split(",") if s] or list(styles)
     verts, tris, head, neck, keys, arms, bone_of = load_body(a.body, a.joints)

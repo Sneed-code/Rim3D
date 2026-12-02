@@ -383,18 +383,24 @@ namespace
 		{
 			const FHairStrandsRawDatas& Strands = Group.Strands;
 			const int32 Curves = static_cast<int32>(Strands.GetNumCurves());
+			// The hair description keeps only each curve's point count: CurvesOffset is filled in when the groom is built
+			// (HairStrandsBuilder::BuildInternalData) and is all zeros here, which wrote every strand as a copy of the
+			// group's first one (the "bald with a few wisps" MetaHuman styles). The curves' points follow each other in
+			// order, so the offset is the running sum of the counts.
+			int32 Offset = 0;
 			for (int32 c = 0; c < Curves; ++c)
 			{
 				const int32 Count = static_cast<int32>(Strands.StrandsCurves.CurvesCount[c]);
-				const int32 Offset = static_cast<int32>(Strands.StrandsCurves.CurvesOffset[c]);
-				if (Count < 2 || Offset + Count > Strands.StrandsPoints.PointsPosition.Num())
+				const int32 Start = Offset;
+				Offset += Count;
+				if (Count < 2 || Start + Count > Strands.StrandsPoints.PointsPosition.Num())
 				{
 					continue;
 				}
 				Counts.Add(Count);
 				for (int32 k = 0; k < Count; ++k)
 				{
-					const FVector3f& P = Strands.StrandsPoints.PointsPosition[Offset + k];
+					const FVector3f& P = Strands.StrandsPoints.PointsPosition[Start + k];
 					Points.Add(P.X);
 					Points.Add(P.Y);
 					Points.Add(P.Z);

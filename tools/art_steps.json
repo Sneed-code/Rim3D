@@ -75,7 +75,7 @@
       "what": "Write the MetaHuman Creator's 38 hair grooms (strands) and the head they were made on to game/Saved/MetaHumanHair (for hair-grow)",
       "inputs": ["assets/metahuman_hair.json"],
       "makes": ["game/Saved/MetaHumanHair/mesh_head.json"],
-      "run": [{"commandlet": "ScanSkin", "args": ["-Hair", "-nullrhi"]}]
+      "run": [{"commandlet": "ScanSkin", "args": ["-Hair", "-force", "-nullrhi"]}]
     },
     {
       "name": "hair-grow",
