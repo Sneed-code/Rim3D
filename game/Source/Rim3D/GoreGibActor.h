@@ -54,10 +54,11 @@ public:
 	/**
 	 * A trunk bursts: `Count` (Gore.GibCount) chunks thrown out from `Centre` (world cm), harder for a bigger `Strength`
 	 * (about 1; the damage that burst it over 25), sized by `BodyScale`, with sprays of the victim's blood all round.
-	 * Returns how many chunks were made.
+	 * Returns how many chunks were made. `bRibs`/`bOffal` false: none of those kinds (meat instead); `SizeScale` sizes them
+	 * all; `bSprays` false: no blood sprays of its own (the caller makes them).
 	 */
 	static int32 Burst(UWorld* World, const FVector& Centre, float BodyScale, float Strength, const FLinearColor& Skin, int32 Seed, colony::Entity Victim,
-		int32 CountOverride = -1, bool bRibs = true);
+		int32 CountOverride = -1, bool bRibs = true, bool bOffal = true, float SizeScale = 1.0f, bool bSprays = true);
 
 private:
 	UPROPERTY()
