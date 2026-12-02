@@ -88,7 +88,11 @@ the garments again (its inputs changed).
 ### Skin under clothes
 
 Skin poking through tight clothes when the body bends is cut away instead of pushed in. `mh_garments.py` casts a ray
-along each body normal and marks the faces a garment covers within 3 cm, then keeps only skin more than 4 cm from any uncovered skin, so the skin at a hem or between a top and trousers stays drawn even when the cloth shifts a little in play (no holes through the body), and headwear (lowest point above the chin line) hides no skin; each garment that covers 40 faces or more gets
+along each body normal and marks the faces a garment covers within 3 cm (or up to 10 cm where the ray meets the cloth
+from its inside: a top bridging the cleavage, the underbust or the small of the back; sneed 2026-12-02, large breasts
+poked through a tank top whose cover was only a sliver), then keeps only skin more than 1.5 cm from any uncovered skin
+(it was 4 cm, which left a band under a shirt's hem and a trouser waistband wider than most overlaps, so the waist poked
+through a top worn over trousers), so the skin at a hem or between a top and trousers stays drawn even when the cloth shifts a little in play (no holes through the body), and headwear (lowest point above the chin line) hides no skin; each garment that covers 40 faces or more gets
 one bit (up to 31) in a per-base cover texture on the body's UVs (`T_MHG_<Base>_Cover`, 32 bits in RGBA8, bit 31 the crotch, nearest
 filtering). The garment keeps its bit as `UGarmentCoverData`. While worn, the pawn sets the bits on the body (custom
 data 30 low 16, 31 high 16) and the skin material (masked) clips the skin where a worn bit is set.

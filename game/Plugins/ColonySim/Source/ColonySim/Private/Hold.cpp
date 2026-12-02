@@ -33,10 +33,13 @@ HoldPlace holdPlaceAt(const Def& def, const std::string& path, const HoldPlace& 
     HoldPlace p;
     p.set = true;
     const std::string anchor = def.text((path + ".anchor").c_str(), "Chest");
-    p.anchor = anchor == "Head" ? HoldAnchor::Head : anchor == "View" ? HoldAnchor::View : anchor == "Shoulder" ? HoldAnchor::Shoulder : HoldAnchor::Chest;
+    p.anchor = anchor == "Head" ? HoldAnchor::Head : anchor == "View" ? HoldAnchor::View : anchor == "Shoulder" ? HoldAnchor::Shoulder
+               : anchor == "Underarm" ? HoldAnchor::Underarm : HoldAnchor::Chest;
     const std::string point = def.text((path + ".point").c_str(), "Main");
     p.point = point == "Sight" ? HoldPlacePoint::Sight : (point == "Stock" ? HoldPlacePoint::Stock : HoldPlacePoint::Main);
     p.at = holdPointAt(def, path + ".at", HoldPoint{});
+    // The armpit: just under the shoulder joint, a little in and back.
+    p.under = holdPointAt(def, path + ".under", HoldPoint{-2.0f, -2.0f, -14.0f});
     if (def.count((path + ".turn").c_str()) >= 3) {
         p.pitch = static_cast<float>(def.numberAt((path + ".turn").c_str(), 0));
         p.yaw = static_cast<float>(def.numberAt((path + ".turn").c_str(), 1));

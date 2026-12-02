@@ -2571,7 +2571,7 @@ def export_garments(rig, garments, out_dir, log=print):
         log("garment exported", name, len(obj.data.vertices), "vertices", keys, "morphs", path)
 
 
-def _erode_cover(verts, covered, margin=0.04):
+def _erode_cover(verts, covered, margin=0.015):
     """A covered vertex stays covered only if no uncovered one is within `margin` metres: the skin near a garment's edge
     stays drawn, so a hem that rides up when the body moves, or the gap between a top and trousers, never shows a hole
     through the body (bare skin at a hem is fine; a see-through gap is not)."""
@@ -2613,7 +2613,7 @@ def _cover_raster(bits, uv, size, faces, mask):
         bits[rows, cols] |= mask
 
 
-def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, rig=None, log=print):
+def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_reach=0.10, rig=None, log=print):
     """Where each garment covers the body, as bits in a texture on the body's UVs (docs/design/clothes-draw.md "Skin under
     clothes"): a body face is covered when a ray out of each of its corners along the skin's normal meets the garment
     within `reach` metres (or the garment lies just under the skin). Garment i that covers anything gets bit i (up to 32,
@@ -2657,10 +2657,16 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, rig=None,
             nl = inv3 @ n
             k = nl.length  # metres to the garment's units
             nl.normalize()
-            hit = tree.ray_cast(pl + nl * (0.004 * k), nl, reach * k)
-            if hit[0] is None:
+            # Out along the normal: cloth within `reach` covers the skin whichever way it faces; further out (up to
+            # `inside_reach`) only cloth seen from its inside does, as where a top bridges a cleavage, the underbust or the
+            # small of the back (sneed 2026-12-02: large breasts poked through a tank top whose cover was a sliver). Cloth
+            # seen from outside that far off is another part of the garment (the torso of a top beside a bare arm).
+            hit = tree.ray_cast(pl + nl * (0.004 * k), nl, inside_reach * k)
+            ok = hit[0] is not None and (hit[3] <= reach * k or hit[1].dot(nl) > 0.2)
+            if not ok:
                 hit = tree.ray_cast(pl + nl * (0.01 * k), -nl, 0.012 * k)  # the garment sunk just under the skin
-            covered[i] = hit[0] is not None
+                ok = hit[0] is not None
+            covered[i] = ok
         covered = _erode_cover(verts, covered)
         faces = [(v, l) for v, l in tris if covered[v[0]] and covered[v[1]] and covered[v[2]]]
         if len(faces) < 40:
