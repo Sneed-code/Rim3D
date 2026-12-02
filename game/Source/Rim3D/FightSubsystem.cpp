@@ -1148,6 +1148,8 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			{
 				Tracer.Model = FindArrowModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"));
 				Tracer.TipCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.tip", 0.3) * 100.0);
+				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
+				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
 			}
 			if (Found)
 			{
@@ -1212,7 +1214,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		{
 			++TracersArrived;
 			// An arrow or pila that missed the bodies stays stuck where it landed, its point a little way in.
-			if (Tracer.Model >= 0 && Tracer.HitKind != colony::ProjectileHitKind::Pawn && Tracer.HitKind != colony::ProjectileHitKind::Armor)
+			if (Tracer.Model >= 0 && Tracer.bStick && Tracer.HitKind != colony::ProjectileHitKind::Pawn && Tracer.HitKind != colony::ProjectileHitKind::Armor)
 			{
 				if (StuckArrows.Num() >= FightMaxStuckArrows)
 				{
@@ -1247,7 +1249,9 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			{
 				ByArrowModel.SetNum(ArrowModels.Num());
 			}
-			ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * Head));
+			// A bullet's streak is squeezed into the distance flown so far (it starts at the muzzle, not behind it).
+			const float Squeeze = Tracer.LengthCm > 1.0f ? FMath::Clamp(FMath::Min(Tracer.Distance, ChordLength) / Tracer.LengthCm, 0.05f, 1.0f) : 1.0f;
+			ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * Head, FVector(Squeeze, 1.0f, 1.0f)));
 			continue;
 		}
 		const float Length = FMath::Clamp(Tracer.Speed * GameDelta * 1.5f, 150.0f, 1800.0f);

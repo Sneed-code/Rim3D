@@ -33,6 +33,7 @@ material that pulses) are listed with no parts.
 import json
 import math
 import os
+import re
 import sys
 
 import bpy
@@ -505,6 +506,9 @@ def prep(src_root, name, entry):
     slots = {}
     for i, m in enumerate(mats):
         slot = name if len(mats) == 1 else f"{name}_{i}"
+        # A projectile's light (batch 17): a material named <Name>_Glow keeps that name, so GunArt gives it M_GunGlow.
+        if len(mats) > 1 and re.sub(r"\.\d+$", "", m.name).lower().endswith("_glow") and f"{name}_Glow" not in slots:
+            slot = f"{name}_Glow"
         files = write_textures(m, slot, folder)
         slots[slot] = {"from": m.name, "maps": sorted(files)}
         m.name = slot

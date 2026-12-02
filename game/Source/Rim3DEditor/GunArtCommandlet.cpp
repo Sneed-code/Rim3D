@@ -16,6 +16,7 @@
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -213,6 +214,51 @@ namespace
 		return Material;
 	}
 
+	/** M_GunGlow (batch 17, docs/design/codex-models.md "Bullets in flight"): the light of a projectile model's `<Name>_Glow`
+	 *  slot, a tracer streak or a plasma bolt: unlit, additive, two-sided, EmissiveMap x GlowStrength through the inverse of
+	 *  the camera's exposure, so it reads as bright light at noon and at night alike and black in the map is see-through. */
+	UMaterial* GunArtGlowMaster(IAssetTools& Tools)
+	{
+		const FString Path = FString(GunArtRoot) / TEXT("M_GunGlow");
+		UMaterial* Material = LoadObject<UMaterial>(nullptr, *(Path + TEXT(".M_GunGlow")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Material)
+		{
+			UMaterialEditingLibrary::DeleteAllMaterialExpressions(Material);
+		}
+		else
+		{
+			Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_GunGlow"), GunArtRoot, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		}
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->SetShadingModel(MSM_Unlit);
+		Material->BlendMode = BLEND_Additive;
+		Material->TwoSided = true;
+		Material->bUsedWithInstancedStaticMeshes = true;
+		auto* Glow = GunArtNode<UMaterialExpressionTextureSampleParameter2D>(Material, -900, 0);
+		Glow->ParameterName = TEXT("EmissiveMap");
+		Glow->Texture = GunArtDefaultTexture(TEXT("/Engine/EngineResources/Black"));
+		Glow->SamplerType = SAMPLERTYPE_Color;
+		auto* Strength = GunArtNode<UMaterialExpressionScalarParameter>(Material, -900, 300);
+		Strength->ParameterName = TEXT("GlowStrength");
+		Strength->DefaultValue = 2.0f;
+		auto* Scaled = GunArtNode<UMaterialExpressionMultiply>(Material, -550, 100);
+		GunArtConnect(Glow, TEXT("RGB"), Scaled, TEXT("A"));
+		GunArtConnect(Strength, TEXT(""), Scaled, TEXT("B"));
+		auto* Unexposed = GunArtNode<UMaterialExpressionEyeAdaptationInverse>(Material, -300, 100);
+		if (!UMaterialEditingLibrary::ConnectMaterialExpressions(Scaled, TEXT(""), Unexposed, TEXT("LightValue")) &&
+			!UMaterialEditingLibrary::ConnectMaterialExpressions(Scaled, TEXT(""), Unexposed, TEXT("LightValueInput")))
+		{
+			Unexposed->LightValueInput.Connect(0, Scaled);
+		}
+		GunArtConnectProperty(Unexposed, TEXT(""), MP_EmissiveColor);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		GunArtSave(Material);
+		return Material;
+	}
+
 	FString GunArtResolve(const FString& File)
 	{
 		if (FPaths::IsRelative(File))
@@ -289,6 +335,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	UMaterial* Master = GunArtMaster(Tools);
+	UMaterial* GlowMaster = GunArtGlowMaster(Tools);
 	int32 Failed = Master ? 0 : 1;
 	TArray<TPair<TSharedPtr<FJsonValue>, const TCHAR*>> Entries;
 	for (const TPair<const TCHAR*, const TCHAR*> Section : {TPair<const TCHAR*, const TCHAR*>(TEXT("guns"), GunArtRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("melee"), GunArtRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("vehicles"), GunArtVehicleRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("buildings"), GunArtBuildingRoot)})
@@ -563,6 +610,32 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				{
 					const FString SlotName = Mesh->GetStaticMaterials()[Slot].ImportedMaterialSlotName.ToString();
 					const FString Stem = SlotDir / (TEXT("T_") + SlotName + TEXT("_"));
+					// A projectile's light (batch 17): the `<Name>_Glow` slot gets M_GunGlow with only its emissive map.
+					if (GlowMaster && SlotName.EndsWith(TEXT("_Glow")) && FPaths::FileExists(Stem + TEXT("Emissive.png")))
+					{
+						const FString GlowMi = TEXT("MI_") + SlotName;
+						UMaterialInstanceConstant* GlowInstance = LoadObject<UMaterialInstanceConstant>(nullptr, *(Dest / GlowMi + TEXT(".") + GlowMi), nullptr, LOAD_NoWarn | LOAD_Quiet);
+						if (!GlowInstance)
+						{
+							UMaterialInstanceConstantFactoryNew* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
+							Factory->InitialParent = GlowMaster;
+							GlowInstance = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(GlowMi, Dest, UMaterialInstanceConstant::StaticClass(), Factory));
+						}
+						UTexture2D* GlowMap = GlowInstance ? GunArtTexture(Tools, Stem + TEXT("Emissive.png"), Dest, false, false) : nullptr;
+						if (GlowInstance && GlowMap)
+						{
+							GlowInstance->SetParentEditorOnly(GlowMaster);
+							GlowInstance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("EmissiveMap")), GlowMap);
+							double GlowStrength = 2.0;
+							Art->TryGetNumberField(TEXT("glowStrength"), GlowStrength);
+							GlowInstance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("GlowStrength")), static_cast<float>(GlowStrength));
+							GlowInstance->PostEditChange();
+							GunArtSave(GlowInstance);
+							Mesh->SetMaterial(Slot, GlowInstance);
+							UE_LOG(LogGunArt, Display, TEXT("%s: slot %s glows (M_GunGlow, strength %.1f)"), *Name, *SlotName, GlowStrength);
+							continue;
+						}
+					}
 					if (!FPaths::FileExists(Stem + TEXT("BaseColor.png")))
 					{
 						UE_LOG(LogGunArt, Warning, TEXT("%s: no %sBaseColor.png for slot %s; left as imported"), *Name, *Stem, *SlotName);
