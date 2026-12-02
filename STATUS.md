@@ -9,6 +9,14 @@ three-cut combo; a blow from another animation flows in over an extra 0.2 s. **H
 blow**: the zeushammer leaps into a huge overhead slam into the ground, swords and axes a big stepping spin. **No melee
 weapon is held up to block any more** (player or AI); shields and the bare-fist guard stay.
 
+Innie, anus pigment, trimmed natural pubic hair (sneed, 2026-12-02; the creator's Blender build and the skin material):
+**the innie vulva is now a smooth closed slit** with no inner lips or hood showing (`mh_common.innie_positions`: the outer
+lips close in until they meet and everything between them sinks under them; the old version only moved front-facing
+skin, so the inner lips, which face sideways and down, never moved). **Every adult pawn has darker skin round the anus**,
+on the same "Darker nipples and genitals" slider (`mh_common._anus_weights` in the pigment mask). **The pigment tint
+follows the skin**: pinker (mauve-pink) on pale skin, a deeper brown on darker skin. **Women's natural pubic hair is
+trimmed along the top** (1.2 cm lower, a little narrower, rounder corners, shorter top hairs) for a cleaner triangle.
+
 Two-handed fast strings, hit reactions by swing, one hand at rest (sneed, 2026-12-01; sim, data, Unreal, Mixamo clips;
 `souls-combat.md` "Two-handed light strings", "Hit reactions by swing", `weapon-hold.md` "One hand at rest"): **two-handed
 swords, axes and the zeushammer swing light attacks in strings of three**, Witcher 3 style: fast, each blow a big step
