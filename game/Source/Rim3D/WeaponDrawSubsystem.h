@@ -125,6 +125,19 @@ public:
 	bool GetHolster(colony::Entity Pawn, int32 Slot, FTransform& OutWorld, int32& OutPlace) const;
 	/** 0 holstered to 1 drawn: how ready the pawn holds its weapon now (docs/design/weapon-hold.md). */
 	float GetReady(colony::Entity Pawn) const;
+	/** A bow in the pawn's hands (docs/design/bows.md): where its nocked arrow's point is (world), whether it is a bow at
+	 *  all, and the draw now (cm the string is pulled back, how much the string hand holds it 0 to 1, the arrow shown:
+	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
+	bool GetBowArrowTip(colony::Entity Pawn, FVector& OutTip) const;
+	bool GetBowState(colony::Entity Pawn, float& OutDrawCm, float& OutHook, int32& OutArrow) const;
+	/** Whether the pawn's bow is being drawn now (aimed, the trigger held, or an AI's aim at its target). */
+	bool IsBowDrawing(const colony::ThingView& View, bool bControlled) const;
+	/** Tests: bows set up (a string and an arrow part found), shots seen loosed from one, frames a bow was held drawn, and
+	 *  the longest draw seen (cm). */
+	int32 GetBowsMade() const { return BowsMade; }
+	int32 GetBowsLoosed() const { return BowsLoosed; }
+	int32 GetBowDrawFrames() const { return BowDrawFrames; }
+	float GetBowMostDrawCm() const { return BowMostDrawCm; }
 
 	// --- Counted for the smoke test ---
 
@@ -203,6 +216,24 @@ private:
 		TWeakObjectPtr<UStaticMeshComponent> GlowShell;
 		float Glow = 0.0f;
 		bool bGlowMade = false;
+		/** A bow (docs/design/bows.md): its string drawn as two pieces from the limb tips to the nock (the model's own
+		 *  straight string hidden), its nocked arrow (a part of the model), and the draw: how far the string hand has the
+		 *  string (0 to 1), whether it holds it, the nock (body space), the last shot seen and the time since it was
+		 *  loosed, and the longest wait for the next arrow (to turn steps left into progress). */
+		bool bBow = false;
+		int32 BowStringPart = INDEX_NONE;
+		int32 BowArrowPart = INDEX_NONE;
+		TWeakObjectPtr<UStaticMeshComponent> BowStrings[2];
+		float BowHook = 0.0f;
+		bool bBowHooked = false;
+		FVector BowNock = FVector::ZeroVector;
+		float BowDrawCm = 0.0f;
+		float BowLastShot = -1.0f;
+		float BowSinceShot = 99.0f;
+		float BowReleaseCm = 0.0f;
+		int32 BowWaitMax = 0;
+		/** 0 none, 1 nocked on the string, 2 in the string hand (being nocked). */
+		uint8 BowArrowShown = 0;
 	};
 
 	struct FPawnWeapons
@@ -316,6 +347,10 @@ private:
 	void DestroyDisplayed(FDisplayed& Shown);
 	/** The blade's plasma glow and light (defs `visual.glow`): lit by `Wanted` (0 to 1, how far it is in the hands). */
 	void UpdateBladeGlow(FDisplayed& Shown, float Wanted, float Size);
+	/** A bow's string, nocked arrow and draw this frame (WeaponDrawBow.cpp, docs/design/bows.md). */
+	void UpdateBow(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, bool bShow, bool bInHands, bool bControlled, float FrameDelta);
+	/** Sets a displayed weapon up as a bow if its model has a string and an arrow part (MakeDisplayed). */
+	void SetUpBow(ASimPawnActor& Actor, FDisplayed& Shown, const FGunRangeGun& Art);
 	/** Blades glowing this frame (smoke tests). */
 	int32 GlowingBlades = 0;
 	int32 GlowingBladesShown = 0;
@@ -344,6 +379,10 @@ private:
 	TMap<uint64, TObjectPtr<UStaticMesh>> ShieldMeshes;
 
 	TMap<uint32, FPawnWeapons> Weapons;
+	int32 BowsMade = 0;
+	int32 BowsLoosed = 0;
+	int32 BowDrawFrames = 0;
+	float BowMostDrawCm = 0.0f;
 	/** World seconds each pawn last fired (ShotFired), for a minigun's spinning barrels. */
 	TMap<uint32, float> LastShotAt;
 	FDelegateHandle EventHandle;

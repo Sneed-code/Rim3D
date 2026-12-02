@@ -309,7 +309,9 @@ void FSimMachineRigState::Apply(UPoseableMeshComponent& Posed, const FVector& Ac
 			PrevYaw = Yaw;
 			PrevPitch = Pitch;
 		}
-		Dirs.Add(Dirs.Last());
+		// Copy first: TArray::Add of its own element asserts (it may reallocate under the reference).
+		const FVector LastDir = Dirs.Num() > 0 ? Dirs.Last() : BackWorld;
+		Dirs.Add(LastDir);
 
 		for (int32 Index = 0; Index < Count; ++Index)
 		{

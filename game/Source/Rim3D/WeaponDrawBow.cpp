@@ -1,0 +1,368 @@
+// Bows (docs/design/bows.md): the string, the nocked arrow and the draw, drawn over a bow model whose string and arrow
+// are parts of their own (assets/guns.json "string" and "arrow"). Cosmetic: the sim decides when the arrow goes (its
+// ShotFired) and when the next one is ready (its cooldown or reload); this only shows the hands doing it.
+//
+// - The model's own straight string is hidden; two pieces of it run from the limb tips to the nock instead.
+// - Nocked and not drawn: the nock sits where the model has it, the string straight.
+// - Drawn (aimed, the trigger held, or an AI aiming at its target): once the string hand comes to the string it hooks
+//   it, and the nock follows the hand's first finger joints back toward the face, up to the bow's draw (the arrow's
+//   point stays ahead of the grip); the arrow lies from the nock across the arrow shelf.
+// - Loosed (the sim's ShotFired): the string snaps straight and shivers a moment, the nocked arrow is gone (the flying
+//   one is UFightSubsystem's tracer model, starting at the nocked arrow's point).
+// - The next arrow: hidden while the hand goes back for it, then in the string hand, then laid onto the string, over
+//   the sim's cooldown or reload.
+
+#include "WeaponDrawSubsystem.h"
+
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+
+#include "FightSubsystem.h"
+#include "GunRangeSubsystem.h"
+#include "HoldDraw.h"
+#include "PawnActor.h"
+#include "ProtagonistPawn.h"
+#include "ProtagonistSubsystem.h"
+#include "SimSubsystem.h"
+
+#include "ColonySim/Defs.h"
+#include "ColonySim/Hold.h"
+#include "ColonySim/Snapshot.h"
+
+namespace
+{
+	/** How fast the string hand takes the string (per second, 0 to 1) and lets it down without a shot. */
+	constexpr float BowHookRate = 7.0f;
+	constexpr float BowLetDownRate = 4.0f;
+	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
+	 *  far in front of the string. */
+	constexpr float BowHookReachCm = 32.0f;
+	constexpr float BowHookAheadCm = 15.0f;
+	/** How far off the arrow's line the drawn nock may go sideways (cm): a hand drawing a little wide pulls it a little. */
+	constexpr float BowSideSlackCm = 12.0f;
+	/** The arrow's point never comes back past this far ahead of the grip (cm). */
+	constexpr float BowPointAheadCm = 4.0f;
+	/** The string's shiver after a shot: how long it lasts (seconds), how fast (per second) and how big (of the draw). */
+	constexpr float BowShiverSeconds = 0.35f;
+	constexpr float BowShiverHz = 11.0f;
+	constexpr float BowShiverShare = 0.07f;
+	/** The next arrow over the wait for it (0 to 1): hidden until the first, in the string hand until the second, laid on
+	 *  the string by the end. */
+	constexpr float BowArrowInHandAt = 0.4f;
+	constexpr float BowArrowToStringAt = 0.78f;
+	/** After a shot the snapshot can still say loaded for a moment: the arrow stays gone at least this long (seconds). */
+	constexpr float BowGoneAtLeast = 0.15f;
+
+	bool BowFindPart(const FGunRangeGun& Art, const TArray<int32>& PartDefs, const TCHAR* Name, int32& Out)
+	{
+		for (int32 i = 0; i < PartDefs.Num(); ++i)
+		{
+			if (Art.Parts.IsValidIndex(PartDefs[i]) && Art.Parts[PartDefs[i]].Name.Equals(Name, ESearchCase::IgnoreCase))
+			{
+				Out = i;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	UStaticMesh* BowPartMesh(const TArray<TWeakObjectPtr<UStaticMeshComponent>>& Parts, int32 Index)
+	{
+		const UStaticMeshComponent* Part = Parts.IsValidIndex(Index) ? Parts[Index].Get() : nullptr;
+		return Part ? Part->GetStaticMesh() : nullptr;
+	}
+
+	/** The model's string at rest, from its mesh's box: the limb tips at its ends along X, the line through its middle. */
+	void BowStringEnds(const FBox& Box, FVector& OutTop, FVector& OutBottom)
+	{
+		const FVector Mid = Box.GetCenter();
+		OutTop = FVector(Box.Max.X, Mid.Y, Mid.Z);
+		OutBottom = FVector(Box.Min.X, Mid.Y, Mid.Z);
+	}
+
+	/** One piece of string from A to B (body space): the model's whole string, stretched along its length and turned. */
+	FTransform BowStringPiece(const FBox& Box, const FVector& A, const FVector& B)
+	{
+		const double Full = FMath::Max(1.0, Box.Max.X - Box.Min.X);
+		const FVector Line = B - A;
+		const double Length = Line.Size();
+		const FVector Dir = Length > 0.01 ? Line / Length : FVector::ForwardVector;
+		const FQuat Turn = FQuat::FindBetweenNormals(FVector::ForwardVector, Dir);
+		const FVector Scale(Length / Full, 1.0, 1.0);
+		// The mesh's middle onto the piece's middle.
+		const FVector Location = (A + B) * 0.5 - Turn.RotateVector(Box.GetCenter() * Scale);
+		return FTransform(Turn, Location, Scale);
+	}
+
+	/** Where the string hand holds the string (world): between its first and middle fingers' middle joints, else the hand. */
+	bool BowStringHand(const USkeletalMeshComponent* Mesh, FVector& Out)
+	{
+		if (!Mesh)
+		{
+			return false;
+		}
+		const bool bIndex = Mesh->GetBoneIndex(TEXT("index_02_r")) != INDEX_NONE;
+		const bool bMiddle = Mesh->GetBoneIndex(TEXT("middle_02_r")) != INDEX_NONE;
+		if (bIndex && bMiddle)
+		{
+			Out = (Mesh->GetSocketLocation(TEXT("index_02_r")) + Mesh->GetSocketLocation(TEXT("middle_02_r"))) * 0.5;
+			return true;
+		}
+		if (Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE)
+		{
+			Out = Mesh->GetSocketLocation(TEXT("hand_r"));
+			return true;
+		}
+		return false;
+	}
+}
+
+void UWeaponDrawSubsystem::SetUpBow(ASimPawnActor& Actor, FDisplayed& Shown, const FGunRangeGun& Art)
+{
+	int32 StringPart = INDEX_NONE;
+	int32 ArrowPart = INDEX_NONE;
+	if (!BowFindPart(Art, Shown.PartDefs, TEXT("string"), StringPart) || !BowFindPart(Art, Shown.PartDefs, TEXT("arrow"), ArrowPart))
+	{
+		return;
+	}
+	UStaticMeshComponent* Body = Shown.Component.Get();
+	UStaticMesh* StringMesh = BowPartMesh(Shown.Parts, StringPart);
+	if (!Body || !StringMesh || !BowPartMesh(Shown.Parts, ArrowPart))
+	{
+		return;
+	}
+	Shown.bBow = true;
+	Shown.BowStringPart = StringPart;
+	Shown.BowArrowPart = ArrowPart;
+	// The two drawn pieces: the string's own mesh, kept with the parts (so they show, hide and go with the bow).
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UStaticMeshComponent* Piece = MakeComponent(Actor, StringMesh);
+		Piece->SetCastShadow(true);
+		Piece->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform);
+		Piece->SetRelativeTransform(FTransform::Identity);
+		Shown.BowStrings[i] = Piece;
+		Shown.Parts.Add(Piece);
+	}
+	++BowsMade;
+}
+
+bool UWeaponDrawSubsystem::IsBowDrawing(const colony::ThingView& View, bool bControlled) const
+{
+	if (!bControlled)
+	{
+		return View.fightTarget != colony::kNoEntity;
+	}
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+	const bool bAimed = Protagonist && Protagonist->GetBody() && Protagonist->GetBody()->GetAimBlend() > 0.3f;
+	const bool bHeld = Fight && Fight->GetChargeHeld() >= 0.0f;
+	return bAimed || bHeld;
+}
+
+void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, bool bShow, bool bInHands, bool bControlled,
+									 float Delta)
+{
+	UStaticMeshComponent* Body = Shown.Component.Get();
+	UStaticMeshComponent* StringPart = Shown.Parts.IsValidIndex(Shown.BowStringPart) ? Shown.Parts[Shown.BowStringPart].Get() : nullptr;
+	UStaticMeshComponent* Arrow = Shown.Parts.IsValidIndex(Shown.BowArrowPart) ? Shown.Parts[Shown.BowArrowPart].Get() : nullptr;
+	UStaticMeshComponent* PieceTop = Shown.BowStrings[0].Get();
+	UStaticMeshComponent* PieceBottom = Shown.BowStrings[1].Get();
+	if (!Body || !StringPart || !Arrow || !PieceTop || !PieceBottom || !StringPart->GetStaticMesh() || !Arrow->GetStaticMesh())
+	{
+		return;
+	}
+	const FBox StringBox = StringPart->GetStaticMesh()->GetBoundingBox();
+	const FBox ArrowBox = Arrow->GetStaticMesh()->GetBoundingBox();
+	FVector Top, Bottom;
+	BowStringEnds(StringBox, Top, Bottom);
+	// The arrow lies along +Z (the bow's prep turns it so, codex_prep "xz-swap"), its nock on the string.
+	const FVector NockRest(ArrowBox.GetCenter().X, ArrowBox.GetCenter().Y, StringBox.GetCenter().Z);
+	const FVector ArrowNockLocal = NockRest;  // the arrow mesh is in the bow's frame: its nock is where it rests
+	const double ArrowLength = FMath::Max(10.0, ArrowBox.Max.Z - NockRest.Z);
+	const FVector Shelf(NockRest.X, NockRest.Y, 0.0);  // the arrow passes the grip here
+	const double MaxDraw = FMath::Max(0.0, ArrowLength - (Shelf.Z - NockRest.Z) - BowPointAheadCm);
+
+	// The shot: a new ShotFired from this pawn since the last frame.
+	const UWorld* World = GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.0f;
+	Shown.BowSinceShot += Delta;
+	if (const float* Shot = LastShotAt.Find(entt::to_integral(View.id)); Shot && *Shot > Shown.BowLastShot)
+	{
+		if (Shown.BowLastShot >= 0.0f || Now - *Shot < 1.0f)
+		{
+			Shown.BowSinceShot = FMath::Max(0.0f, Now - *Shot);
+			Shown.BowReleaseCm = Shown.BowDrawCm;
+			Shown.BowHook = 0.0f;
+			Shown.bBowHooked = false;
+			Shown.BowWaitMax = 0;
+			++BowsLoosed;
+		}
+		Shown.BowLastShot = *Shot;
+	}
+
+	// Loaded: the sim's store has a shot in it (or, with no store, the gun is ready and not reloading).
+	const bool bStore = View.shotStoreSize > 0;
+	const bool bReadyNow = bStore ? View.shotStore > 0 && !View.reloading : !View.reloading && View.shotReadyIn <= 0;
+	const bool bLoaded = bReadyNow && Shown.BowSinceShot >= BowGoneAtLeast;
+	// How far along the wait for the next arrow is (0 just loosed, 1 ready).
+	float Wait = 1.0f;
+	if (!bLoaded)
+	{
+		if (bStore && View.refillSteps > 0 && View.refillLeft > 0)
+		{
+			Wait = 1.0f - static_cast<float>(View.refillLeft) / static_cast<float>(View.refillSteps);
+		}
+		else if (View.shotReadyIn > 0)
+		{
+			Shown.BowWaitMax = FMath::Max(Shown.BowWaitMax, View.shotReadyIn);
+			Wait = 1.0f - static_cast<float>(View.shotReadyIn) / static_cast<float>(FMath::Max(1, Shown.BowWaitMax));
+		}
+		else
+		{
+			Wait = FMath::Clamp(Shown.BowSinceShot / 0.6f, 0.0f, 0.99f);
+		}
+	}
+	else
+	{
+		Shown.BowWaitMax = 0;
+	}
+
+	// The string hand, in the bow's space.
+	const FTransform BodyWorld = Body->GetComponentTransform();
+	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	FVector HandWorld = FVector::ZeroVector;
+	const bool bHand = bInHands && BowStringHand(Mesh, HandWorld);
+	const FVector Hand = bHand ? BodyWorld.InverseTransformPosition(HandWorld) : NockRest;
+
+	// The draw: the hand hooks the string once it comes to it while drawing, and holds it until the shot or the let-down.
+	const bool bDrawing = bShow && bInHands && bHand && bLoaded && IsBowDrawing(View, bControlled);
+	const double Behind = NockRest.Z - Hand.Z;
+	const bool bNear = FVector2D(Hand.X - NockRest.X, Hand.Y - NockRest.Y).Size() < BowHookReachCm && Behind > -BowHookAheadCm;
+	if (!bDrawing)
+	{
+		Shown.bBowHooked = false;
+	}
+	else if (bNear)
+	{
+		Shown.bBowHooked = true;
+	}
+	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
+	const FVector Pulled(FMath::Clamp(Hand.X, NockRest.X - BowSideSlackCm, NockRest.X + BowSideSlackCm),
+		FMath::Clamp(Hand.Y, NockRest.Y - BowSideSlackCm, NockRest.Y + BowSideSlackCm), FMath::Clamp(Hand.Z, NockRest.Z - MaxDraw, NockRest.Z));
+	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
+	// Just loosed: straight again at once, then a shiver along the arrow's line.
+	if (Shown.BowSinceShot < BowShiverSeconds)
+	{
+		const float T = Shown.BowSinceShot;
+		const float Fade = 1.0f - T / BowShiverSeconds;
+		Nock.Z += Shown.BowReleaseCm * BowShiverShare * Fade * Fade * FMath::Sin(T * BowShiverHz * UE_TWO_PI);
+	}
+	Shown.BowNock = Nock;
+	Shown.BowDrawCm = static_cast<float>(FMath::Max(0.0, NockRest.Z - Nock.Z));
+
+	// The string: the model's straight one hidden, two pieces to the nock.
+	StringPart->SetVisibility(false);
+	PieceTop->SetRelativeTransform(BowStringPiece(StringBox, Top, Nock));
+	PieceBottom->SetRelativeTransform(BowStringPiece(StringBox, Bottom, Nock));
+	PieceTop->SetVisibility(bShow);
+	PieceBottom->SetVisibility(bShow);
+
+	// The arrow: nocked (from the nock across the shelf), in the string hand, or gone.
+	uint8 ArrowShown = 0;
+	FVector ArrowNock = Nock;
+	FVector ArrowDir = (Shelf - Nock).GetSafeNormal();
+	if (ArrowDir.IsNearlyZero())
+	{
+		ArrowDir = FVector::UpVector;
+	}
+	if (!bInHands)
+	{
+		ArrowShown = 0;  // slung or on its way: the arrows are in the quiver
+	}
+	else if (bLoaded)
+	{
+		ArrowShown = 1;
+	}
+	else if (Wait >= BowArrowInHandAt && bHand)
+	{
+		// In the string hand, along the forearm (fetched from over the shoulder), then laid onto the string.
+		FVector ForeArm = FVector::ZeroVector;
+		if (Mesh && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
+		{
+			ForeArm = BodyWorld.InverseTransformVector(HandWorld - Mesh->GetSocketLocation(TEXT("lowerarm_r"))).GetSafeNormal();
+		}
+		const FVector HeldDir = ForeArm.IsNearlyZero() ? ArrowDir : ForeArm;
+		const float Lay = Wait < BowArrowToStringAt ? 0.0f : MeleePose::EaseInOut((Wait - BowArrowToStringAt) / (1.0f - BowArrowToStringAt));
+		ArrowNock = FMath::Lerp(Hand, NockRest, static_cast<double>(Lay));
+		ArrowDir = FMath::Lerp(HeldDir, (Shelf - NockRest).GetSafeNormal(), static_cast<double>(Lay)).GetSafeNormal();
+		ArrowShown = 2;
+	}
+	Shown.BowArrowShown = ArrowShown;
+	if (ArrowShown != 0)
+	{
+		const FQuat Turn = FQuat::FindBetweenNormals(FVector::UpVector, ArrowDir);
+		Arrow->SetRelativeTransform(FTransform(Turn, ArrowNock - Turn.RotateVector(ArrowNockLocal)));
+	}
+	Arrow->SetVisibility(bShow && ArrowShown != 0);
+	if (bShow && bInHands && Shown.BowHook > 0.5f)
+	{
+		++BowDrawFrames;
+		BowMostDrawCm = FMath::Max(BowMostDrawCm, Shown.BowDrawCm);
+	}
+}
+
+bool UWeaponDrawSubsystem::GetBowArrowTip(colony::Entity Pawn, FVector& OutTip) const
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Pawn) : nullptr;
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	if (!View || !Found)
+	{
+		return false;
+	}
+	for (const FDisplayed& Shown : Found->Slots)
+	{
+		if (!Shown.bBow || Shown.Def != View->weapon || !Shown.Parts.IsValidIndex(Shown.BowArrowPart) || !Shown.Parts.IsValidIndex(Shown.BowStringPart))
+		{
+			continue;
+		}
+		const UStaticMeshComponent* Arrow = Shown.Parts[Shown.BowArrowPart].Get();
+		const UStaticMeshComponent* String = Shown.Parts[Shown.BowStringPart].Get();
+		const UStaticMeshComponent* Body = Shown.Component.Get();
+		if (!Arrow || !String || !Body || !Arrow->GetStaticMesh() || !String->GetStaticMesh())
+		{
+			continue;
+		}
+		// The point at the far end along the arrow, wherever it lies now; a bow without one shown: as it was nocked.
+		const FBox ArrowBox = Arrow->GetStaticMesh()->GetBoundingBox();
+		const FVector TipLocal(ArrowBox.GetCenter().X, ArrowBox.GetCenter().Y, ArrowBox.Max.Z);
+		OutTip = Arrow->GetComponentTransform().TransformPosition(TipLocal);
+		return true;
+	}
+	return false;
+}
+
+bool UWeaponDrawSubsystem::GetBowState(colony::Entity Pawn, float& OutDrawCm, float& OutHook, int32& OutArrow) const
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Pawn) : nullptr;
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	if (!View || !Found)
+	{
+		return false;
+	}
+	for (const FDisplayed& Shown : Found->Slots)
+	{
+		if (Shown.bBow && Shown.Def == View->weapon)
+		{
+			OutDrawCm = Shown.BowDrawCm;
+			OutHook = Shown.BowHook;
+			OutArrow = Shown.BowArrowShown;
+			return true;
+		}
+	}
+	return false;
+}
