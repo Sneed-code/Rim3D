@@ -93,7 +93,7 @@ as it is hurt, legs and the ram-head when the sim severs them.
 `Mech_Tunneler` (label "remnant breacher"), Biotech's tunneler: 1.9 c/s, 150% health, body size 3.5, 210 kg, combat
 power 250, armour sharp 80 / blunt 40 (the 1.4.3531 numbers), two power claws (22 scratch, 33% AP, 2.9 s), no gun. A
 weaponless machine with natural tools, so it charges like the reaper (`MeleeSystem::charges`). The human body and
-hitboxes (its model is 2.3 m tall; the hitboxes are a person's). RimWorld's innate shield (a 250 hp shield belt) and its
+hitboxes (its model is 2.5 m tall; the hitboxes are a person's). RimWorld's innate shield (a 250 hp shield belt) and its
 smokepop are not simulated, as the shield belt isn't (BACKLOG). Model: Neon high, `tools/neon_assets/Mech_Tunneler.md`;
 strikes cycle `Attack` (right claw smash), `AttackL` (left rake) and `AttackStab` (two-claw drill thrust); the claws,
 forearms, legs and head come off as the sim severs them, the back `ShieldUnit` below half health.
