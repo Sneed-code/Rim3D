@@ -32,7 +32,7 @@ config skips it) adds, for any MakeHuman body, with no hand work:
   onto the front of the trunk within 17 cm (0.75 at the bone, falling off with the square, not below 12 cm under it);
 - `thigh_soft_l/r` and `arm_soft_l/r`: at the middle of the thigh and upper arm, parented to it, weighted as a bell
   along the bone (nothing in the end 15 % at each joint, so knees, hips, shoulders and elbows stay put), thighs 0.55
-  all round within 13 cm, upper arms 0.35 plus up to 0.35 more on the back (the triceps hangs looser) within 8 cm.
+  all round within 13 cm, upper arms 0.25 plus up to 0.25 more on the back (the triceps hangs looser) within 8 cm (0.35 + 0.35 before 2026-12-02).
 Other bones' weights are scaled down to make room, as for the buttock bones.
 
 `FMakeHumanJiggleNode` springs them like the breasts and buttocks (`MhSoftParts` in `MakeHumanAnimInstance.cpp`):
@@ -125,3 +125,12 @@ camera the ball hid the belly; the cheek target was 10 cm high and pushing up to
 normal turned 80 % towards the presser left a hard black crescent round the ball on the thigh. Now: at most 3 cm of
 push, the normal turned at most 35 % and only where the skin is really inside, the cheek 10 cm lower, the camera to the
 side while the ball presses, and `Pawns.SoftContact` off by default (the soft demo turns it on) until it looks right.
+
+**Limbs ride their bone (sneed 2026-12-02):** "with arm jiggle (bicep) it wobbles the whole part like a boneless noodle,
+the bone shouldn't move". The springs were damped against the world, so a limb swinging at 2 m/s left its soft bone up to
+its full room (2.5 cm, 4.5 cm on the softest bodies) behind, and with up to 70 % of the upper arm's skin on it the whole
+arm looked bent. Thigh and arm soft bones now ride their bone (`bRidesBone`): the goal moves along the bone's path through
+the substeps and the damping works on the speed against the bone's, so a steady swing carries the flesh and only a start,
+stop, landing or hit shakes it. Arms 320 / 10 / 0.8 cm, thighs 260 / 9 / 1.5 cm (stiffness, damping, room before the
+body's softness scales it); the arm weights are a little smaller too. Breasts, buttocks, belly and genitals keep the old
+world damping (their sway when walking is wanted).

@@ -48,8 +48,13 @@ struct FMakeHumanJiggleNode : public FAnimNode_SkeletalControlBase
 		// Squash and stretch: pushed in, the part flattens along the line out from its parent bone and spreads sideways;
 		// pulled out, it stretches and narrows (volume kept roughly). 0 none; the share of the scale change at full room.
 		float Squash = 0.0f;
+		// Rides its bone (thighs, upper arms): the damping works on the flesh's speed against the bone's, so a limb moving
+		// steadily carries its flesh with it and only a sudden start, stop or hit shakes it (sneed 2026-12-02: the bicep
+		// trailed every arm swing and the whole upper arm wobbled like a boneless noodle). Off: damped against the world.
+		bool bRidesBone = false;
 		FVector Position = FVector::ZeroVector;  // world, simulated
 		FVector Velocity = FVector::ZeroVector;
+		FVector LastGoal = FVector::ZeroVector;  // world, the bone's spot last evaluation
 		bool bStarted = false;
 	};
 	TArray<FBody> Bodies;

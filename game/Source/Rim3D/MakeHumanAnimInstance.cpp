@@ -45,11 +45,14 @@ namespace
 		float MaxOffset;
 		bool bBodySoft;
 		float Squash;
+		bool bRidesBone = false;
 	};
 	// Breasts about 2 Hz and well damped (their own slider); buttocks softer and bouncier (about 1.7 Hz, a quarter of
 	// critical damping) so walking shows it; male genitals loose (they hang and swing the most); the belly a slow heavy
 	// wobble; thighs and upper arms quicker and small, so the limbs' flesh shivers on a landing or a hit, not swings.
 	// Rooms and kicks were first a third of these: measured up to 6 cm, but nothing showed on screen (2026-11-16 clips).
+	// Thighs and upper arms ride their bone (no lag while the limb swings) with about a centimetre of room (sneed
+	// 2026-12-02: the arm's flesh lagged up to 4.5 cm behind every swing, so the whole upper arm bent like a noodle).
 	const FMhSoftPart MhSoftParts[] = {
 		{TEXT("breast_l"), 150.0f, 5.5f, 4.0f, false, 0.0f},
 		{TEXT("breast_r"), 150.0f, 5.5f, 4.0f, false, 0.0f},
@@ -57,10 +60,10 @@ namespace
 		{TEXT("butt_r"), 110.0f, 5.0f, 5.0f, true, 0.35f},
 		{TEXT("genital"), 70.0f, 3.5f, 3.5f, false, 0.0f},
 		{TEXT("belly"), 110.0f, 4.5f, 6.0f, true, 0.45f},
-		{TEXT("thigh_soft_l"), 200.0f, 6.0f, 3.0f, true, 0.0f},
-		{TEXT("thigh_soft_r"), 200.0f, 6.0f, 3.0f, true, 0.0f},
-		{TEXT("arm_soft_l"), 220.0f, 6.0f, 2.5f, true, 0.0f},
-		{TEXT("arm_soft_r"), 220.0f, 6.0f, 2.5f, true, 0.0f},
+		{TEXT("thigh_soft_l"), 260.0f, 9.0f, 1.5f, true, 0.0f, true},
+		{TEXT("thigh_soft_r"), 260.0f, 9.0f, 1.5f, true, 0.0f, true},
+		{TEXT("arm_soft_l"), 320.0f, 10.0f, 0.8f, true, 0.0f, true},
+		{TEXT("arm_soft_r"), 320.0f, 10.0f, 0.8f, true, 0.0f, true},
 	};
 }
 
@@ -121,8 +124,13 @@ void FMakeHumanJiggleNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePose
 		{
 			Body.Position = Goal;  // first frame, or a teleport
 			Body.Velocity = FVector::ZeroVector;
+			Body.LastGoal = Goal;
 			Body.bStarted = true;
 		}
+		// A part that rides its bone follows the bone's path through the substeps and is damped against its speed.
+		const FVector From = Body.bRidesBone ? Body.LastGoal : Goal;
+		const FVector GoalVelocity = Body.bRidesBone && Step > 0.0f ? (Goal - From) / Step : FVector::ZeroVector;
+		Body.LastGoal = Goal;
 		// Hits and blasts: a kick to the part's velocity, more the nearer it is (a blast's falls off with the square).
 		for (const FMakeHumanKick& Kick : Kicks)
 		{
@@ -136,7 +144,8 @@ void FMakeHumanJiggleNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePose
 		}
 		for (int32 i = 0; i < Steps; ++i)
 		{
-			const FVector Accel = (Goal - Body.Position) * Body.Stiffness - Body.Velocity * Body.Damping;
+			const FVector At = From + GoalVelocity * (Dt * (i + 1));
+			const FVector Accel = (At - Body.Position) * Body.Stiffness - (Body.Velocity - GoalVelocity) * Body.Damping;
 			Body.Velocity += Accel * Dt;
 			Body.Position += Body.Velocity * Dt;
 		}
@@ -1480,6 +1489,7 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 				Body.MaxOffset = Body.BaseMaxOffset = Part.MaxOffset;
 				Body.bBodySoft = Part.bBodySoft;
 				Body.Squash = Part.Squash;
+				Body.bRidesBone = Part.bRidesBone;
 				// Breasts keep the size and looseness the looks gave them when the graph starts again.
 				const UMakeHumanAnimInstance* Mh = Cast<UMakeHumanAnimInstance>(Instance);
 				if (Mh && FString(Part.Bone).StartsWith(TEXT("breast")))

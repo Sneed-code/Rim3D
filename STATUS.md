@@ -2,6 +2,16 @@
 
 Updated 2026-12-02.
 
+Clothes fit every body, softer arm jiggle, weapon grips, no ray tracing warning (sneed, 2026-12-02; MakeHuman tools,
+Unreal, config; `clothes-draw.md` "Bending with the skin", `soft-body.md` "Limbs ride their bone", `weapon-hold.md`):
+**clothes now bend exactly as the skin under them on every body type** (petite, heavy, muscled, any slider mix) and in any
+pose: each garment point near the body takes the skin's own bone weights, so a tank top no longer floats over the
+shoulders once the arms come down. **Arm and thigh jiggle rides the bone**: the flesh no longer trails every swing (the
+whole upper arm bent like a noodle); now about a centimetre of soft wobble when you stop, land or get hit. **The red "ray
+tracing geometry memory" line is gone** (2 GB pool for the 16 GB card, the engine's on-screen ray tracing warnings off).
+Merged in from the stalled weapon grip thread: **the axe and warhammer are held the right way round**, **rifle stocks sit
+under the armpit** instead of inside the body, **shirts cover large breasts** and **tops reach over trousers**.
+
 Bows that really draw, gun range machine crash, shot arm twist (sneed, 2026-12-02; data, Codex model prep, Unreal;
 `bows.md`): **bows now nock, draw and loose**: the string is two pieces that bend to the nock, the archer pulls the string
 back to the face with the drawing hand (the longbow pack's aim clip), the arrow rides on the string, and on the shot the

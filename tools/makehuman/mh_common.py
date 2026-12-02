@@ -242,7 +242,7 @@ def add_body_soft_bones(rig, body, log=print):
 
     for side, sign in (("l", 1.0), ("r", -1.0)):
         limb("thigh_soft_" + side, "thigh_" + side, bones["thigh_" + side].head_local, bones["calf_" + side].head_local, 0.13, 0.55, 0.0, sign)
-        limb("arm_soft_" + side, "upperarm_" + side, bones["upperarm_" + side].head_local, bones["lowerarm_" + side].head_local, 0.08, 0.35, 0.35, sign)
+        limb("arm_soft_" + side, "upperarm_" + side, bones["upperarm_" + side].head_local, bones["lowerarm_" + side].head_local, 0.08, 0.25, 0.25, sign)
     if not plans:
         return
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
@@ -460,6 +460,108 @@ def follow_soft_bones(rig, body, garments, near=0.03, far=0.08, log=print):
                     vg.add([i], float(new_soft[i, j]), "REPLACE")
             moved += 1
         log("garment", g.name, "jiggles with the body:", moved, "of", n, "points")
+
+
+def skin_weight_mix(own, skin, share, max_influences=8, floor=0.005):
+    """A garment point's bone weights moved towards the skin's under it (follow_skin_weights). own, skin: (n, k) weights
+    over the same bones; share: (n,) how much of the skin's to take (garment_follow_weight). Each row is renormalised
+    to 1, keeps at most `max_influences` bones (the largest) and drops any under `floor`. Rows with no skin found, or a
+    share of 0, keep their own as they are."""
+    import numpy as np
+    own = np.asarray(own, dtype=np.float64)
+    skin = np.asarray(skin, dtype=np.float64)
+    share = np.clip(np.asarray(share, dtype=np.float64), 0.0, 1.0)[:, None]
+
+    def unit(w):
+        t = w.sum(axis=1, keepdims=True)
+        return np.where(t > 1e-9, w / np.maximum(t, 1e-9), w)
+    has_skin = skin.sum(axis=1, keepdims=True) > 1e-9
+    out = np.where(has_skin, unit(own) * (1.0 - share) + unit(skin) * share, own)
+    if out.shape[1] > max_influences:
+        keep = np.zeros(out.shape, dtype=bool)
+        np.put_along_axis(keep, np.argsort(-out, axis=1, kind="stable")[:, :max_influences], True, axis=1)
+        out = np.where(keep, out, 0.0)
+    out = unit(np.where(out >= floor, out, 0.0))
+    return np.where(has_skin & (share > 0.0), out, own)
+
+
+def follow_skin_weights(rig, body, garments, near=0.03, far=0.07, log=print):
+    """Clothes bend exactly as the skin under them (sneed 2026-12-02: a tank top floated over the shoulders, "it should
+    scale to body type to avoid this seamlessly as a universal system"). MPFB weights a garment from its own proxy, not
+    from this body's skin, so once the arms come down from the fitting pose, or a slider makes the shoulders narrower,
+    the deltoid and trapezius skin and the cloth on them bend differently and the cloth stands off (or sinks in). Each
+    garment point within `near` of the skin now takes the skin's own weights there (barycentric on the nearest triangle,
+    every deform bone, soft bones too), fading back to MakeHuman's own weights by `far` (a skirt's hem or a coat's tails).
+    With follow_skin_morphs (every slider) it keeps any body type's clothes where they sat on the base body, in any pose.
+    Call after follow_soft_bones."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    if body is None or not garments:
+        return
+    deform = [b.name for b in rig.data.bones if b.use_deform]
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    tris = np.array([lt.vertices[:] for lt in mesh.loop_triangles], dtype=np.int64)
+    pts = np.array([v.co[:] for v in mesh.vertices], dtype=np.float64)
+    names = [n for n in deform if n in body.vertex_groups]
+    known = set(names)
+    col = {body.vertex_groups[n].index: j for j, n in enumerate(names)}
+    body_w = np.zeros((len(pts), len(names)))
+    for v in mesh.vertices:
+        for e in v.groups:
+            j = col.get(e.group)
+            if j is not None:
+                body_w[v.index, j] = e.weight
+    bvh = BVHTree.FromPolygons([Vector(p) for p in pts], tris.tolist(), all_triangles=True)
+    to_body = body.matrix_world.inverted()
+    for g in garments:
+        m = to_body @ g.matrix_world
+        n = len(g.data.vertices)
+        # The garment's own deform groups that the skin doesn't have (rare) are kept as extra columns.
+        extra = [vg.name for vg in g.vertex_groups if vg.name in deform and vg.name not in known]
+        bones = names + extra
+        where = {name: j for j, name in enumerate(bones)}
+        gcol = {vg.index: where[vg.name] for vg in g.vertex_groups if vg.name in where}
+        own = np.zeros((n, len(bones)))
+        for v in g.data.vertices:
+            for e in v.groups:
+                j = gcol.get(e.group)
+                if j is not None:
+                    own[v.index, j] = e.weight
+        skin = np.zeros((n, len(bones)))
+        dist = np.full(n, 1e9)
+        for v in g.data.vertices:
+            loc, _, idx, d = bvh.find_nearest(m @ v.co, far * 2.0)
+            if loc is None:
+                continue
+            a, b, c = (pts[k] for k in tris[idx])
+            p = np.array(loc[:])
+            v0, v1, v2 = b - a, c - a, p - a
+            d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+            den = max(d00 * d11 - d01 * d01, 1e-18)
+            w1 = (d11 * d20 - d01 * d21) / den
+            w2 = (d00 * d21 - d01 * d20) / den
+            bary = np.clip(np.array([1.0 - w1 - w2, w1, w2]), 0.0, 1.0)
+            bary /= max(bary.sum(), 1e-9)
+            skin[v.index, :len(names)] = bary @ body_w[tris[idx]]
+            dist[v.index] = d
+        share = garment_follow_weight(dist, near, far)
+        new = skin_weight_mix(own, skin, share)
+        groups = [g.vertex_groups.get(name) for name in bones]
+        changed = 0
+        for i in np.nonzero(share > 1e-3)[0]:
+            i = int(i)
+            for j in np.nonzero((own[i] > 0.0) | (new[i] > 0.0))[0]:
+                vg = groups[j] or g.vertex_groups.new(name=bones[j])
+                groups[j] = vg
+                if new[i, j] > 0.0:
+                    vg.add([i], float(new[i, j]), "REPLACE")
+                else:
+                    vg.remove([i])
+            changed += 1
+        log("garment", g.name, "bends with the skin:", changed, "of", n, "points,",
+            f"{float((share > 0.99).mean()) * 100:.0f}% fully")
 
 
 def lower_pubic_hair(obj, body, top_share=0.6, above_crotch=0.025, width=1.0, depth=0.0, log=print):
