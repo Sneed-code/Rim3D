@@ -70,6 +70,11 @@ struct FFightTracer
 	int32 Model = -1;
 	/** How far the model's point is ahead of its origin (visual.tip), cm: the point flies where the sim's projectile is. */
 	float TipCm = 0.0f;
+	/** An arrow or pila stays stuck where it lands; a bullet's model (its tracer, a bolt) does not (visual.stick false). */
+	bool bStick = true;
+	/** A bullet model's whole length with its tracer streak (visual.length), cm: squeezed to the distance flown at first so the
+	 *  streak never pokes out behind the muzzle. 0 for none. */
+	float LengthCm = 0.0f;
 };
 
 /** A hit on a pawn as the sim reported it, and how far the hit point was from the pawn's hitboxes. */

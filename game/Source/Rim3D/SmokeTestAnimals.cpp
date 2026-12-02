@@ -37,7 +37,7 @@ namespace
 
 	// The remnant war machines on their own models (phase remnants, docs/design/codex-models.md): drawn by the animal
 	// subsystem, not as people.
-	const TCHAR* const AnimalSmokeRemnantDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Centipede"), TEXT("Mech_Militor")};
+	const TCHAR* const AnimalSmokeRemnantDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Centipede"), TEXT("Mech_Militor"), TEXT("Mech_Termite"), TEXT("Mech_Tunneler")};
 
 	struct FAnimalSmokeState
 	{

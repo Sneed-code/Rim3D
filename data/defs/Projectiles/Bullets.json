@@ -4,23 +4,23 @@
     "projectile": { "damageDef": "Bullet" }
   },
   {
-    "defName": "Bullet_Revolver", "parent": "BulletBase", "label": "revolver bullet",
+    "defName": "Bullet_Revolver", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Pistol/SM_Tracer_Pistol.SM_Tracer_Pistol", "tip": 0.0, "stick": false, "length": 0.715}, "parent": "BulletBase", "label": "revolver bullet",
     "projectile": { "damageAmountBase": 12.0, "armorPenetrationBase": 0.18, "stoppingPower": 1, "speed": 1.833333 }
   },
   {
-    "defName": "Bullet_Autopistol", "parent": "BulletBase", "label": "autopistol bullet",
+    "defName": "Bullet_Autopistol", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Pistol/SM_Tracer_Pistol.SM_Tracer_Pistol", "tip": 0.0, "stick": false, "length": 0.715}, "parent": "BulletBase", "label": "autopistol bullet",
     "projectile": { "damageAmountBase": 10, "armorPenetrationBase": 0.15, "stoppingPower": 0.5, "speed": 1.833333 }
   },
   {
-    "defName": "Bullet_BoltActionRifle", "parent": "BulletBase", "label": "bolt-action rifle bullet",
+    "defName": "Bullet_BoltActionRifle", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Rifle/SM_Tracer_Rifle.SM_Tracer_Rifle", "tip": 0.0, "stick": false, "length": 1.4}, "parent": "BulletBase", "label": "bolt-action rifle bullet",
     "projectile": { "damageAmountBase": 18, "armorPenetrationBase": 0.27, "stoppingPower": 1.5, "speed": 2.333333 }
   },
   {
-    "defName": "Bullet_Shotgun", "parent": "BulletBase", "label": "shotgun blast",
+    "defName": "Bullet_Shotgun", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Pellet/SM_Tracer_Pellet.SM_Tracer_Pellet", "tip": 0.0, "stick": false, "length": 0.35}, "parent": "BulletBase", "label": "shotgun blast",
     "projectile": { "damageAmountBase": 18, "armorPenetrationBase": 0.14, "stoppingPower": 3, "speed": 1.833333 }
   },
   {
-    "defName": "Bullet_AssaultRifle", "parent": "BulletBase", "label": "assault rifle bullet",
+    "defName": "Bullet_AssaultRifle", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Rifle/SM_Tracer_Rifle.SM_Tracer_Rifle", "tip": 0.0, "stick": false, "length": 1.4}, "parent": "BulletBase", "label": "assault rifle bullet",
     "projectile": { "damageAmountBase": 11, "armorPenetrationBase": 0.16, "stoppingPower": 0.5, "speed": 2.333333 }
   }
 ]
