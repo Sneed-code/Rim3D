@@ -468,6 +468,7 @@ TEST_CASE("Melee: an unarmed fighter sidesteps the swings it reads in time; a sl
 TEST_CASE("Melee: a pawn with a melee weapon parries swings from the front until its guard breaks") {
     auto sim = meleeTestSim(41);
     sim->melee().setSoulsEnabled(false);  // the parry from before Elden Ring style melee (souls-combat.md has its guard)
+    sim->melee().setWeaponGuard(true);    // off in the data since sneed 2026-12-02; the parry itself still works
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Mace");
     const Entity blocker = meleeTestPawn(*sim, 31.5f, 30.5f, "Melee_Gladius");
     meleeTestSkill(*sim, attacker, 20);
@@ -625,15 +626,15 @@ TEST_CASE("Melee: the player's swing goes straight ahead and needs no target") {
         missed += meleeTestCount(*sim, EventType::MeleeHit, "missed");
     }
     CHECK(missed == 1);
-    // The player blocks by hand.
+    // The player's longsword is not held up to block (sneed 2026-12-02, MeleeRules weaponGuard).
     while (!sim->melee().ready(hero)) {
         sim->step();
     }
     sim->submit(MeleeCommand{hero, kNoEntity, MeleeMode::Block});
     sim->step();
-    CHECK_FALSE(meleeTestFailed(*sim));
+    CHECK(meleeTestFailed(*sim));
     sim->stepMany(sim->melee().rules().blockSteps);
-    CHECK(sim->melee().blocking(hero));
+    CHECK_FALSE(sim->melee().blocking(hero));
 }
 
 TEST_CASE("Melee: a brawl is the same after a save and load, and through a replay") {

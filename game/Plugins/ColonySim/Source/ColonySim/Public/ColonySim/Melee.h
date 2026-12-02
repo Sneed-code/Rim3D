@@ -265,6 +265,11 @@ struct MeleeRules {
     int blockRecoverySteps = 12;      // the blocker's stagger: no swing of its own meanwhile
     int playerBlockSteps = 20;        // how long the player's block holds
     int playerBlockHoldSteps = 6;     // held: each press while it is up keeps it up this much longer
+    // sneed 2026-12-02 ("two hand weapons and all non block weapons: remove the right click block where it holds up the
+    // weapon"): false, a melee weapon is never held up to block, by the player or the AI (a raised shield and a person's
+    // bare-fist guard still are); only the weapons in guardWeapons still parry.
+    bool weaponGuard = true;
+    std::vector<std::string> guardWeapons;
     int dodgeHoldSteps = 3;           // a fighter that sidestepped stays put this long after the hit
     float strongPowerShare = 1.15f;   // a swing is strong when its tool's power is this share of the set's mean or more (AN1, ours)
     float arcHalfDegrees = 30.0f;     // a sweeping blow (part C) can meet a pawn this far either side of its aimed line
@@ -375,6 +380,7 @@ public:
     // Tests of the melee from before (parries wearing a guard down and the like) switch it off; the game reads it from
     // the data only.
     void setSoulsEnabled(bool on) { souls_.enabled = on; }
+    void setWeaponGuard(bool on) { rules_.weaponGuard = on; }  // tests: the weapon parry (MeleeRules weaponGuard)
     // The pawn swings with a moveset (its weapon or its body has one), so its attacks are light/heavy combos.
     bool hasMoveset(Entity pawn) const;
     // A press: starts the attack its kind and the moment call for (a combo's next blow, a running, jumping, rolling
@@ -573,6 +579,9 @@ public:
     uint64_t pushes() const { return pushes_; }
     uint64_t flinches() const { return flinches_; }
     uint64_t strings() const { return strings_; }
+    uint64_t stringBlends() const { return stringBlends_; }
+    // A moveset's average light blow, seconds at its light pace (sneed 2026-12-02: a heavy lasts twice that).
+    float soulsLightSeconds(const SoulsMoveset& ms) const;  // string blows that flowed in from another clip's pose
     uint64_t lungeChases() const { return lungeChases_; }
     uint64_t rolls() const { return rolls_; }
     uint64_t footworks() const { return footworks_; }
@@ -627,6 +636,8 @@ private:
     SoulsSwing soulsSwingOf(Entity attacker, const Melee& m, Entity victim) const;
     bool soulsReact(Entity attacker, const Melee& m, Entity victim, bool stagger);
     bool soulsStringEnds(Entity pawn, const Melee& m) const;
+    int soulsChainAt(Entity pawn, const Melee& m) const;
+    bool weaponGuards(Entity pawn) const;
     void soulsInterrupt(Entity pawn, int steps, bool dropGuard);
     void soulsEnd(Entity pawn, Melee& m);
     float soulsCost(Entity attacker, const Melee& m) const;
@@ -692,6 +703,7 @@ private:
     uint64_t pushes_ = 0;
     uint64_t flinches_ = 0;
     uint64_t strings_ = 0;
+    uint64_t stringBlends_ = 0;
     uint64_t lungeChases_ = 0;
     uint64_t rolls_ = 0;
     uint64_t footworks_ = 0;

@@ -155,7 +155,11 @@ TEST_CASE("Two-handed strings: the rules come from the data") {
     CHECK(twoHand->clips[static_cast<size_t>(SoulsAttack::Light)].size() == 9);
     CHECK(twoHand->stringPauseSteps > 0);
     CHECK(twoHand->lightAdvance == doctest::Approx(2.0f));
-    CHECK(twoHand->lightSpeed > 1.0f);
+    CHECK(twoHand->lightSpeed < 1.0f);  // sneed 2026-12-02: slower, the clip's own pace
+    CHECK(twoHand->stringChainShare == doctest::Approx(1.0f));
+    CHECK(twoHand->stringBlendSteps > 0);
+    CHECK(twoHand->heavyVsLight == doctest::Approx(2.0f));
+    CHECK(twoHand->noCharge);
     for (const std::string& name : twoHand->clips[static_cast<size_t>(SoulsAttack::Light)]) {
         const MotionClip* c = sim->combat().motion().clip(name);
         CHECK_MESSAGE(c != nullptr, name);
@@ -327,4 +331,132 @@ TEST_CASE("Hit reactions: a poise break throws the body the way the swing drove 
         thrown = stringTestClip(*sim, foe) == "Motion_StaggerLeft";
     }
     CHECK(thrown);
+}
+
+// ---- sneed 2026-12-02: "a full motion of attack, then it seamlessly moves into the next strike (which takes time and
+// adds to delay)"; "a strong attack takes x2 as long as a quick attack"; no weapon held up to block ----------------------
+
+namespace {
+
+float stringTestClipTime(Sim& sim, Entity pawn) {
+    const BodyMotion* bm = sim.things().registry().try_get<BodyMotion>(pawn);
+    return bm != nullptr && bm->clip.valid() ? bm->time : -1.0f;
+}
+
+const SoulsMoveset* stringTestSet(Sim& sim, const char* key) {
+    for (const SoulsMoveset& ms : sim.melee().souls().movesets) {
+        if (ms.key == key) {
+            return &ms;
+        }
+    }
+    return nullptr;
+}
+
+// Steps from a press until the pawn is ready again (its whole wind-up and recovery, not the opening after).
+int stringTestBlowSteps(Sim& sim, Entity hero, SoulsPress press) {
+    std::string why;
+    if (!sim.melee().soulsAttack(hero, kNoEntity, true, press, &why)) {
+        MESSAGE(why);
+        return -1;
+    }
+    int steps = 0;
+    for (; steps < 400 && !sim.melee().ready(hero); ++steps) {
+        sim.step();
+    }
+    return steps;
+}
+
+}  // namespace
+
+TEST_CASE("Two-handed strings: the next blow waits for the last one's whole follow-through, cut from one clip it carries straight on") {
+    auto sim = stringTestSim(11);
+    const Entity hero = stringTestHero(*sim, 20.5f, 30.5f);
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    const MotionClip* a1 = sim->combat().motion().clip("Motion_TwoHand_ComboA1");
+    STRING_REQUIRE(a1 != nullptr);
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));  // pressed early in the first blow: kept until it has played out
+    float lastA1 = -1.0f;
+    for (int s = 0; s < 200 && stringTestCombo(*sim, hero) == 0; ++s) {
+        lastA1 = stringTestClipTime(*sim, hero);
+        sim->step();
+    }
+    CHECK(stringTestCombo(*sim, hero) == 1);
+    CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_ComboA2");
+    // The first blow's clip had played to (within a step or two of) its end: no follow-through cut off.
+    CHECK(lastA1 >= a1->seconds - 0.1f);
+    // ComboA2 starts where ComboA1 ended in the same animation: no extra flow time.
+    CHECK(sim->melee().stringBlends() == 0);
+}
+
+TEST_CASE("Two-handed strings: a blow from another animation flows in over extra wind-up") {
+    auto sim = stringTestSim(12);
+    const Entity hero = stringTestHero(*sim, 20.5f, 30.5f);
+    // String 2 (sweep, overhead, low cut): the overhead carries on from the sweep (Slash4's two halves), the low cut is
+    // another animation (Slash5).
+    sim->things().registry().get_or_emplace<Melee>(hero).lightCombo = 2;
+    sim->things().registry().get<Melee>(hero).lightAt = sim->time().steps;
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    CHECK(stringTestClip(*sim, hero) == "Motion_Hammer_Sweep");
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 4, 200));
+    CHECK(sim->melee().stringBlends() == 0);
+    sim->step();
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    STRING_REQUIRE(stringTestUntil(*sim, hero, 5, 200));
+    CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_LowCut");
+    CHECK(sim->melee().stringBlends() == 1);
+}
+
+TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground slam for the hammer, twice a light blow's length") {
+    for (const char* weapon : {"Melee_Longsword", "Melee_Zeushammer"}) {
+        CAPTURE(weapon);
+        const bool hammer = std::string(weapon) == "Melee_Zeushammer";
+        auto sim = stringTestSim(hammer ? 14 : 13);
+        const Entity hero = stringTestHero(*sim, 20.5f, 30.5f, weapon);
+        const SoulsMoveset* ms = stringTestSet(*sim, hammer ? "TwoHandHammer" : "TwoHand");
+        STRING_REQUIRE(ms != nullptr);
+        const MotionClip* a1 = sim->combat().motion().clip(ms->clips[0][0]);
+        STRING_REQUIRE(a1 != nullptr);
+        // One light blow on its own, then a rest, then a held heavy (it never hangs: noCharge).
+        const int light = stringTestBlowSteps(*sim, hero, SoulsPress{});
+        STRING_REQUIRE(light > 0);
+        stringTestRunOut(*sim, hero);
+        sim->stepMany(200);
+        const float x0 = sim->things().registry().get<Position>(hero).x;
+        SoulsPress heavy;
+        heavy.heavy = true;
+        heavy.hold = true;
+        std::string why;
+        STRING_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, heavy, &why));
+        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_LeapSlam" : "Motion_Hammer_ExecuteSpin"));
+        int heavySteps = 0;
+        for (; heavySteps < 400 && !sim->melee().ready(hero); ++heavySteps) {
+            sim->step();
+        }
+        // Light blow A1 lasts a1->seconds at the light pace; the heavy twice the average light blow.
+        const float avgLight = sim->melee().soulsLightSeconds(*ms);
+        const float a1Light = a1->seconds / (sim->melee().souls().kinds[0].speed * ms->speed * ms->lightSpeed);
+        const float want = static_cast<float>(light) * 2.0f * avgLight / a1Light;
+        CHECK(static_cast<float>(heavySteps) == doctest::Approx(want).epsilon(0.12));
+        // Footwork: it carries the body well forward.
+        CHECK(sim->things().registry().get<Position>(hero).x - x0 >= 1.2f);
+    }
+}
+
+TEST_CASE("Block: a melee weapon is never held up to block, a shield-less sword fighter doesn't parry, fists still guard") {
+    auto sim = stringTestSim(15);
+    CHECK_FALSE(sim->melee().rules().weaponGuard);
+    for (const char* weapon : {"Melee_Longsword", "Melee_Zeushammer", "Melee_Gladius", "Melee_Mace"}) {
+        CAPTURE(weapon);
+        const Entity hero = stringTestPawn(*sim, 20.5f, 24.5f, weapon);
+        std::string why;
+        CHECK_FALSE(sim->melee().block(hero, &why));
+        sim->step();
+        CHECK_FALSE(sim->melee().blocking(hero));
+    }
+    const Entity bare = stringTestPawn(*sim, 30.5f, 24.5f, nullptr);
+    std::string why;
+    CHECK(sim->melee().block(bare, &why));
 }

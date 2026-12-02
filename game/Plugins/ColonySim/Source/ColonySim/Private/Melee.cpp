@@ -118,6 +118,10 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     whole("blockRecoverySteps", r.blockRecoverySteps);
     whole("playerBlockSteps", r.playerBlockSteps);
     whole("playerBlockHoldSteps", r.playerBlockHoldSteps);
+    r.weaponGuard = def->flag("weaponGuard", r.weaponGuard);
+    for (size_t i = 0; i < def->count("guardWeapons"); ++i) {
+        r.guardWeapons.push_back(def->textAt("guardWeapons", i));
+    }
     whole("dodgeHoldSteps", r.dodgeHoldSteps);
     num("strongPowerShare", r.strongPowerShare);
     num("arcHalfDegrees", r.arcHalfDegrees);
@@ -1099,6 +1103,24 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     return true;
 }
 
+// The pawn's melee weapon may be held up to block (MeleeRules weaponGuard, guardWeapons).
+bool MeleeSystem::weaponGuards(Entity pawn) const {
+    if (rules_.weaponGuard) {
+        return true;
+    }
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon) || rules_.guardWeapons.empty()) {
+        return false;
+    }
+    const Thing* thing = reg.try_get<Thing>(gear->weapon);
+    if (thing == nullptr || !thing->def.valid()) {
+        return false;
+    }
+    const std::string& name = defs_.get(thing->def).defName();
+    return std::find(rules_.guardWeapons.begin(), rules_.guardWeapons.end(), name) != rules_.guardWeapons.end();
+}
+
 bool MeleeSystem::block(Entity pawn, std::string* why) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
@@ -1125,6 +1147,9 @@ bool MeleeSystem::block(Entity pawn, std::string* why) {
     }
     if (set == nullptr || (!weapon && !combat_.motion().hasClips(pawn))) {
         return fail("only a melee weapon or a person's fists can block");
+    }
+    if (weapon && !weaponGuards(pawn)) {
+        return fail("this weapon isn't held up to block");
     }
     Melee& m = reg.get_or_emplace<Melee>(pawn);
     // Held (the player keeps the button down): a block already up, or about to be, is kept up a moment longer each
@@ -1191,7 +1216,7 @@ void MeleeSystem::prepareDefense(Entity defender, Entity attacker, int stepsToHi
     bool weapon = false;
     toolsOf(defender, weapon);
     const bool fighter = reg.all_of<Fighter>(defender);
-    if (weapon && !guardBroken(defender) && (!fighter || rng.unit() < rules_.parryShare)) {
+    if (weapon && weaponGuards(defender) && !guardBroken(defender) && (!fighter || rng.unit() < rules_.parryShare)) {
         d.defense = MeleeDefense::Block;
         d.reactAt = noticed;
         d.blockFrom = noticed + rules_.blockSteps;

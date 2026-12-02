@@ -142,6 +142,17 @@ struct SoulsMoveset {
     // lightSpeed times faster on top of the moveset's speed.
     float lightAdvance = -1.0f;
     float lightSpeed = 1.0f;
+    // sneed 2026-12-02 ("there's a full motion of attack then it seamlessly moves into the next strike, which takes time
+    // and adds to delay"): a string's next blow starts this share of the way into the last blow's recovery (1: only once
+    // its follow-through has played to the end; below 0: SoulsRules chainShare). Blows cut from one long clip then play
+    // as that one clip, unbroken. A next blow whose clip doesn't carry on from where the last one ended (another
+    // animation, or not its next stretch) takes stringBlendSteps longer to wind up: the swing flows from one pose into the
+    // other instead of snapping.
+    float stringChainShare = -1.0f;
+    int stringBlendSteps = 0;
+    // sneed 2026-12-02 ("a strong attack takes x2 as long to do as a quick attack"): above 0, a heavy lasts this many
+    // times the moveset's average light blow (its clip played at whatever pace makes it so).
+    float heavyVsLight = 0.0f;
 };
 
 // The numbers (Rules/SoulsRules). Elden Ring's where it has them (as players measured them), sneed's where he set
