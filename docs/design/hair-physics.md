@@ -452,6 +452,13 @@ MetaHuman Creator plugin ships 38 strand grooms (`/MetaHumanCharacter/Optional/G
   skin. Thinned to the style's budget (60000; drawn width grows to keep it as full, at most 1.6x) and resampled every
   4 mm. From there it is written like a grown style: collision barrier, guides, a pressed-flat hat version, slider fit.
   A groom whose `.strands` is missing is skipped, and the creator hides styles with no groom.
+- **Bald with a few wisps (sneed 2026-12-02)**: the export read each curve's start from the hair description's
+  `CurvesOffset`, which Unreal fills in only when it builds the groom (all zeros before), so every strand was a copy of
+  its group's first. The start is now the running sum of the point counts. The head fit also picked the cranium from
+  the groom head's exported head joint, only 5 cm under its crown (a 2 cm cap, fit 1.5x too tall); it now takes the
+  same share of the skull as on our heads. `load_strands` refuses an export with too few different roots, and
+  `grow_hair.py` leaves such a style out. PC check: the creator's `-CreatorHairGallery` (`-CreatorFemale` or
+  `-CreatorMale`, `-CreatorHairGalleryFrom=12` for the MetaHuman ones) pictures every style front, side and back.
 - **Creator table** (`SmokeTestCreator.cpp` `CreatorHairStyles`): 50 entries, each women's, men's or both; random
   colonists pick only from their own and the shared ones. Indices 0-8 stay as before so saved characters keep theirs.
 - **Grown additions**: `NaturalCurls` (sneed liked the curly look of the braid's loose moment), `ShoulderWavy`, and the

@@ -767,6 +767,9 @@ namespace
 		int32 StrandDemoShot = 0;
 		float StrandWalkYaw = 9999.0f;  // -CreatorStrandWalkPitch: the fixed view's yaw through the walk (over 1000: not set yet)
 		int32 SoftPressFrames = 0;      // frames in which the ball's press reached the skin table
+		float HairGalleryT = -1.0f;     // -CreatorHairGallery: seconds into the current style
+		int32 HairGalleryStyle = -1;    // the style shown (CreatorHairStyles)
+		int32 HairGalleryShot = 0;      // pictures taken of it
 	};
 
 	const FVector CreatorOrigin(-1695000.0, 4800.0, 0.0);
@@ -2091,6 +2094,60 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 			if (Phase >= NumStrandPhases && StrandDebugVar && StrandDebugVar->GetInt() != 0)
 			{
 				StrandDebugVar->Set(0);
+			}
+		}
+		// -CreatorHairGallery (docs/design/hair-physics.md "MetaHuman styles"): every hair style the picked one can wear, 7 s
+		// each (the strands load and settle), close on the head with a picture from the front, the side and behind
+		// (creator/hairgal_NN_<style>_<view>.png). -CreatorHairGalleryFrom=<index> starts there (12: the MetaHuman ones).
+		if (FParse::Param(FCommandLine::Get(), TEXT("CreatorHairGallery")) && PhaseTime > 4.5f && State->People.IsValidIndex(State->Selected))
+		{
+			FCreatorPerson& P = State->People[State->Selected];
+			const ASimPawnActor* Pawn = Pawns->FindPawn(P.Thing);
+			if (State->HairGalleryT < 0.0f || State->HairGalleryT >= 7.0f)
+			{
+				if (State->HairGalleryT < 0.0f)
+				{
+					int32 From = 1;
+					FParse::Value(FCommandLine::Get(), TEXT("CreatorHairGalleryFrom="), From);
+					State->HairGalleryStyle = From - 1;
+					State->bWalk = false;
+					State->CameraDistance = 95.0f;
+					State->CameraPitch = -6.0f;
+					State->FocusOffset = FVector(0.0, 0.0, 62.0 * P.Height);  // the head and shoulders
+				}
+				do
+				{
+					++State->HairGalleryStyle;
+				} while (State->HairGalleryStyle < CreatorHairStyleCount && !CreatorHairFits(CreatorHairStyles[State->HairGalleryStyle], P.bFemale));
+				State->HairGalleryT = 0.0f;
+				State->HairGalleryShot = 0;
+				if (State->HairGalleryStyle < CreatorHairStyleCount)
+				{
+					P.HairStyle = State->HairGalleryStyle;
+					UE_LOG(LogTemp, Display, TEXT("Hair gallery: %d %s"), State->HairGalleryStyle, UTF8_TO_TCHAR(CreatorHairStyles[State->HairGalleryStyle].Label));
+				}
+				else if (State->HairGalleryStyle == CreatorHairStyleCount)
+				{
+					UE_LOG(LogTemp, Display, TEXT("Hair gallery done"));
+				}
+			}
+			State->HairGalleryT += GetWorld()->GetDeltaSeconds();
+			if (State->HairGalleryStyle < CreatorHairStyleCount)
+			{
+				static const TCHAR* const GalleryViews[] = {TEXT("front"), TEXT("side"), TEXT("back")};
+				static const float GalleryYaws[] = {200.0f, 90.0f, 20.0f};  // from the person's facing (15: from behind)
+				static const float GalleryTimes[] = {4.4f, 5.4f, 6.4f};
+				const int32 View = FMath::Min(State->HairGalleryShot, 2);
+				const float Facing = Pawn ? static_cast<float>(Pawn->GetActorRotation().Yaw) : 0.0f;
+				State->CameraYaw = Facing + GalleryYaws[View];
+				if (State->HairGalleryShot < 3 && State->HairGalleryT >= GalleryTimes[State->HairGalleryShot])
+				{
+					FString Label = UTF8_TO_TCHAR(CreatorHairStyles[State->HairGalleryStyle].Label);
+					Label.ReplaceInline(TEXT(" "), TEXT(""));
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke/creator") /
+						FString::Printf(TEXT("hairgal_%02d_%s_%s.png"), State->HairGalleryStyle, *Label, GalleryViews[State->HairGalleryShot]), false, false);
+					++State->HairGalleryShot;
+				}
 			}
 		}
 		// Soft-body tests: a blast in front of the picked one (everyone feels it, less further away), or a slap on its belly.
