@@ -132,6 +132,7 @@ public:
 	bool Reload();
 	/** A charged gun's trigger held this long (real seconds; -1 when not charging), for the charge meter. */
 	float GetChargeHeld() const { return ChargeHeld; }
+	int32 GetChargeFxFrames() const { return ChargeFxFrames; }
 	int32 GetElectricBursts() const { return ElectricBursts; }
 	/** Patches your worst bleeding zone (H; body-health.md part B). False if nothing bleeds, you are down or patching already. */
 	bool Patch();
@@ -437,6 +438,18 @@ private:
 	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;
+	/** The tech shotgun's charge look (defs `visual.chargeFx`, sneed 2026-12-01 "photorealistic railgun charges"): arcs
+	 * crawling along the cells (added to the beams), a blue light on the gun and its glowing parts pushed brighter, then
+	 * fading after the shot. */
+	void UpdateChargeFx(float DeltaTime, TArray<FTransform>& Beams, TArray<FTransform>& BeamCores);
+	TWeakObjectPtr<UStaticMeshComponent> ChargeGun;
+	TWeakObjectPtr<UPointLightComponent> ChargeLight;
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> ChargeMids;
+	TArray<float> ChargeMidBase;
+	/** 0 to 1: how charged the gun looks (follows ChargeHeld, fades out after the shot). */
+	float ChargeLook = 0.0f;
+	/** Charges drawn (for the smokes). */
+	int32 ChargeFxFrames = 0;
 	colony::DefId GrenadeChoice;
 	bool bAimingGrenade = false;
 	int32 GrenadeArcFrames = 0;

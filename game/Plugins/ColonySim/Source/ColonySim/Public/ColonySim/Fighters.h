@@ -92,6 +92,15 @@ struct Pounce {
     float perStep = 0.0f;  // metres a step
 };
 
+// A suicide machine (sneed 2026-12-01, the hunter-killer drone; def `suicide`, docs/design/monsters.md "Hunter-killer
+// drone"): within `suicide.range` metres of its target it arms (a short `suicide.fuse` of beeps while it dives), then
+// blows itself up with its `explosion`; killed before that, it goes off where it falls (`suicide.onDeath`). On the pawn
+// from the moment it arms. Saved.
+struct Suicide {
+    int64_t fuseAt = 0;  // the step it goes off
+    bool fired = false;  // it has gone off (so its death doesn't set it off again)
+};
+
 // On a pawn that fights instead of working: a drafted colonist, a colonist the colony alarm called
 // up, or every pawn of another faction. The job system leaves it alone. Every field is saved.
 struct Fighter {
@@ -347,6 +356,9 @@ public:
 
     // The pounces under way (struct Pounce): each springer moves along its line. Runs after movement.
     void pounceStep();
+    // The suicide machines (struct Suicide): an armed one goes off when its fuse runs out, and one killed (a PawnDied in
+    // `events` from `from` on, including deaths its own blast causes) goes off where it fell. Runs after pounceStep.
+    void suicideStep(const std::vector<Event>& events, size_t from);
     // True while the pawn is in the air of a pounce.
     bool pouncing(Entity pawn) const;
 
@@ -428,6 +440,8 @@ private:
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
     bool startPounce(Entity pawn, Fighter& f);
+    bool startSuicide(Entity pawn, const Fighter& f);
+    void detonate(Entity pawn);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
     // Rescue mode (FighterRescue.cpp): lifts the patient once in reach, keeps it with the fighter, lays it down at

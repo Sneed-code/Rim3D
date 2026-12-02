@@ -24,6 +24,7 @@
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "FightSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
@@ -897,6 +898,18 @@ void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 	{
 		PlayVoice(*Cue, Play, Location);
 		return;
+	}
+	// A cue with a `cooldown` that is not a voice (a flamethrower's spray, sneed 2026-12-01): one play covers a burst; the
+	// same cue again within that many seconds and 4 m of the last is skipped.
+	if (Cue->CooldownS > 0.0f && Play.mode == colony::SoundMode::Once)
+	{
+		FSoundLastPlay& Last = LastPlays.FindOrAdd(Cue->Name);
+		if (Now - Last.At < Cue->CooldownS && FVector::DistSquared(Last.Where, Location) < FMath::Square(400.0))
+		{
+			return;
+		}
+		Last.At = Now;
+		Last.Where = Location;
 	}
 	AddSound(*Cue, Location, bEverywhere, Play.entity, Key, Play.delay);
 	// Work goes on: a cue with a `repeat` plays again every so often while its pawn stays at the same job (UpdateWorkBeats).
@@ -1787,6 +1800,40 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 				Motor.Gain = FMath::Sqrt(Share);
 				Motor.Pitch = 0.45f + 0.65f * Share;
 				Motor.bLivePitch = true;
+			}
+		}
+	}
+	// Pawns that hum as they live (a def's `visual.sound.loop`: the hunter-killer drone's rotors, sneed 2026-12-01).
+	for (const colony::ThingView& View : Snap.things)
+	{
+		if (View.category != colony::ThingCategory::Pawn || View.dead || !View.def.valid())
+		{
+			continue;
+		}
+		const FString PawnLoop = UTF8_TO_TCHAR(colony::soundSlot(LoopDefs.get(View.def), "loop").c_str());
+		if (PawnLoop.IsEmpty())
+		{
+			continue;
+		}
+		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 150.0);
+		if (FVector::DistSquared(Location, Ears) < FMath::Square(8000.0f))
+		{
+			KeepLoop(PawnLoop, SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(PawnLoop) << 32), Location, View.id, false, 1.0f);
+		}
+	}
+	// A charged gun held at full charge (the tech shotgun's `chargeHold`): an unstable hum until it fires.
+	if (const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>(); Fight && Fight->GetChargeHeld() >= 0.0f)
+	{
+		const UProtagonistSubsystem* Me = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const colony::ThingView* View = Me ? Snap.find(Me->GetControlled()) : nullptr;
+		if (View && View->weapon.valid())
+		{
+			const colony::Def& Gun = LoopDefs.get(View->weapon);
+			const FString Hold = UTF8_TO_TCHAR(colony::soundSlot(Gun, "chargeHold").c_str());
+			if (!Hold.IsEmpty() && Fight->GetChargeHeld() >= static_cast<float>(Gun.number("charge.maxSeconds", 1.0)))
+			{
+				KeepLoop(Hold, SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View->id)) ^ (SoundNameId(Hold) << 32),
+					Source.SimToWorld(View->x, View->y, View->level) + FVector(0.0, 0.0, 120.0), View->id, false, 1.0f);
 			}
 		}
 	}
