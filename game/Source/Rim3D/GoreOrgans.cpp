@@ -15,13 +15,13 @@
 
 namespace
 {
-	TAutoConsoleVariable<int32> GGoreSlabs(TEXT("Gore.TorsoSlabs"), 12,
-		TEXT("How many slabs of skin and flesh a burst trunk's torso is cut into (the genitals come off as one more); 0 = only small chunks."), ECVF_Default);
+	TAutoConsoleVariable<int32> GGoreSlabs(TEXT("Gore.TorsoSlabs"), 5,
+		TEXT("Above 0: a burst trunk's torso comes apart in five chunks of skin and flesh (pelvis, three of belly, chest), each cut capped with its insides; 0 = only small chunks."), ECVF_Default);
 	TAutoConsoleVariable<int32> GGoreOrgans(TEXT("Gore.Organs"), 1,
 		TEXT("1: a burst trunk throws out its organs, intestines, spine and ribs (body-health.md \"Trunks burst\"); 0: only chunks."), ECVF_Default);
-	TAutoConsoleVariable<int32> GGoreRopes(TEXT("Gore.GutRopes"), 4,
+	TAutoConsoleVariable<int32> GGoreRopes(TEXT("Gore.GutRopes"), 8,
 		TEXT("How many ropes of intestine a burst trunk spills."), ECVF_Default);
-	TAutoConsoleVariable<int32> GGoreRopeMax(TEXT("Gore.GutRopeMax"), 40,
+	TAutoConsoleVariable<int32> GGoreRopeMax(TEXT("Gore.GutRopeMax"), 64,
 		TEXT("At most this many ropes of intestine lie at once; the oldest go first."), ECVF_Default);
 
 	constexpr float GoreRopeGravity = 980.0f;
@@ -525,8 +525,10 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	{
 		AGoreGibActor* Slab = Slabs[i];
 		const FVector Dir = Outward(Slab->GetActorLocation());
-		const float Thrown = Random.FRandRange(180.0f, 400.0f) * Speed * (Genital.IsValidIndex(i) && Genital[i] ? 1.15f : 1.0f);
-		Slab->Throw(Dir * Thrown, Spin(700.0f), 2.5f * S, true);
+		// Big heavy pieces now (a band of trunk, 10 to 20 cm tall): they don't go as far as the old slabs and spin slower,
+		// and rest on their back or belly about half the trunk's depth up.
+		const float Thrown = Random.FRandRange(150.0f, 320.0f) * Speed;
+		Slab->Throw(Dir * Thrown, Spin(420.0f), 10.0f * S, true);
 		AGoreGibActor::Track(Slab);
 		++Made;
 	}
@@ -538,12 +540,13 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		EGoreOrgan Kind;
 		float UpCm;
 	};
-	// One of each (sneed 2026-12-01: "when i blow up a torso there are duplicate organs": two rib cages, two kidneys and
-	// three fat lumps read as the same organ thrown out twice). The lungs are a left and a right, not a pair of one.
+	// One of each (sneed 2026-12-01: "when i blow up a torso there are duplicate organs"; 2026-12-02 still: "you have
+	// duplicate interior organs like 2 stomachs or whatever, just have one of each"). The spine and ribs stay in the five
+	// chunks now (their cut faces show them), so no loose spine or rib cage beside them; no lump of fat, no second lung or
+	// windpipe that read as another of something.
 	const FGoreOrganThrow Organs[] = {
-		{EGoreOrgan::Heart, 18.0f}, {EGoreOrgan::LungLeft, 20.0f}, {EGoreOrgan::LungRight, 20.0f}, {EGoreOrgan::Windpipe, 30.0f},
-		{EGoreOrgan::Liver, 4.0f}, {EGoreOrgan::Stomach, 2.0f}, {EGoreOrgan::Spleen, 4.0f}, {EGoreOrgan::Kidney, -4.0f},
-		{EGoreOrgan::Spine, 0.0f}, {EGoreOrgan::Ribs, 12.0f}, {EGoreOrgan::Fat, -8.0f},
+		{EGoreOrgan::Heart, 18.0f}, {EGoreOrgan::LungLeft, 20.0f}, {EGoreOrgan::Liver, 4.0f}, {EGoreOrgan::Stomach, 2.0f},
+		{EGoreOrgan::Spleen, 4.0f}, {EGoreOrgan::Kidney, -4.0f},
 	};
 	int32 OrganIndex = 0;
 	for (const FGoreOrganThrow& Organ : Organs)
@@ -577,11 +580,12 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	const int32 Ropes = FMath::Clamp(GGoreRopes.GetValueOnGameThread(), 0, 12);
 	for (int32 r = 0; r < Ropes; ++r)
 	{
-		const bool bLargeGut = r == 1;
-		const int32 Count = bLargeGut ? 18 : (r == 0 ? 28 : 20);
+		// (sneed 2026-12-02: "more intestines": eight ropes, two of them the big gut, the small gut's ropes longer.)
+		const bool bLargeGut = r == 1 || r == 5;
+		const int32 Count = bLargeGut ? 20 : (r == 0 ? 32 : 26);
 		const float Coil = (bLargeGut ? 8.0f : 5.5f) * S;
 		const float Turn = bLargeGut ? 0.9f : 1.0f;
-		const FVector Base = Centre - Up * ((6.0f + 3.0f * r) * S) + (Side * Random.FRandRange(-6.0f, 6.0f) + Front * Random.FRandRange(2.0f, 8.0f)) * S;
+		const FVector Base = Centre - Up * ((6.0f + 2.0f * r) * S) + (Side * Random.FRandRange(-6.0f, 6.0f) + Front * Random.FRandRange(2.0f, 8.0f)) * S;
 		FVector Fling = Front * Random.FRandRange(-1.0f, 1.0f) + Side * Random.FRandRange(-1.0f, 1.0f);
 		Fling.Z = 0.0;
 		Fling = Fling.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector) * Random.FRandRange(140.0f, 300.0f) * Speed + FVector(0.0, 0.0, Random.FRandRange(160.0f, 300.0f) * Speed);
@@ -605,10 +609,11 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		}
 	}
 
-	// 4. Small bits (meat, bone shards, ribs, dark wet lumps) and the burst's sprays and pool; more of them where the
-	// slabs could not be cut.
-	// (No loose ribs among them: the rib cage above is the one; a rib piece beside it read as a second.)
-	Made += AGoreGibActor::Burst(World, Centre, S, Strength, Skin, Seed + 7, Victim, bSliced ? 10 : 22, /*bRibs=*/false);
+	// 4. Small bits: scraps of meat and bone shards, far smaller than any organ (fist-sized meat lumps and the dark wet
+	// "offal" lumps read as a second stomach or kidney). More where the torso could not be cut into chunks. Their own
+	// sprays are left out: the burst's below are enough.
+	Made += AGoreGibActor::Burst(World, Centre, S, Strength, Skin, Seed + 7, Victim, bSliced ? 8 : 22, /*bRibs=*/false, /*bOffal=*/false,
+		/*SizeScale=*/bSliced ? 0.45f : 0.7f, /*bSprays=*/false);
 
 	// 5. More blood: hard sprays all round and pools where the trunk lay.
 	if (UBloodSubsystem* Blood = World->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())

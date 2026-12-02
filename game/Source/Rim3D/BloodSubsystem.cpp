@@ -39,7 +39,7 @@ namespace
 		TEXT("1 draws the full blood (spray, drops, stains, bleeding wounds, filth); 0 leaves the fights' old simple blood."), ECVF_Default);
 	TAutoConsoleVariable<int32> GBloodQuality(TEXT("Blood.Quality"), 1, TEXT("0 low (fewer drops), 1 normal, 2 high."), ECVF_Default);
 	TAutoConsoleVariable<int32> GBloodMaxDrops(TEXT("Blood.MaxDrops"), 3000, TEXT("Most drops in the air at once; hits make fewer as it fills."), ECVF_Default);
-	TAutoConsoleVariable<int32> GBloodMaxStains(TEXT("Blood.MaxStains"), 900, TEXT("Most stains on the world at once (oldest go first); bodies keep 32 each, 400 in all."), ECVF_Default);
+	TAutoConsoleVariable<int32> GBloodMaxStains(TEXT("Blood.MaxStains"), 1600, TEXT("Most stains on the world at once (hidden ones first, then the oldest small spatter); bodies keep 32 each, 400 in all."), ECVF_Default);
 	TAutoConsoleVariable<float> GBloodFadeStep(TEXT("Blood.FadeStep"), 0.03f,
 		TEXT("Share of a blood stain's strength lost every 10 seconds (game speed) from when it was put down (sneed: 3%, gone in about 5.5 minutes). 0: stains stay."), ECVF_Default);
 	TAutoConsoleVariable<float> GBloodDryMinutes(TEXT("Blood.DryMinutes"), 5.0f, TEXT("Real minutes at 1x for fresh blood to dry dark."), ECVF_Default);
@@ -1330,12 +1330,67 @@ void UBloodSubsystem::AddBodyStain(UDecalComponent* Decal, USkeletalMeshComponen
 void UBloodSubsystem::TrimStains()
 {
 	const int32 Max = FMath::Max(50, GBloodMaxStains.GetValueOnGameThread());
-	int32 Remove = Stains.Num() - Max;
-	if (Remove <= 0)
+	if (Stains.Num() <= Max)
 	{
 		return;
 	}
-	// The oldest go first, small spatter before pools.
+	// Down to a tenth under the cap at once, so this runs now and then, not on every new splat.
+	int32 Remove = Stains.Num() - Max * 9 / 10;
+	// sneed 2026-12-02: "when the torso explodes it seems to remove any existing blood there and wipes the area clean, it
+	// should increase not decrease blood". A burst throws hundreds of splats; the oldest went first, so all the blood
+	// already on the ground round the body vanished under the new. Now what goes first is what can't be seen anyway: small
+	// spatter lying under a bigger stain. Then the oldest small spatter, and only then anything, oldest first.
+	const auto Kill = [this](int32 Index)
+	{
+		if (Stains[Index].Decal.IsValid())
+		{
+			Stains[Index].Decal->DestroyComponent();
+		}
+	};
+	{
+		TMap<int32, TArray<int32>> ByCell;
+		for (int32 Index = 0; Index < Stains.Num(); ++Index)
+		{
+			if (Stains[Index].Cell >= 0 && Stains[Index].RadiusCm >= 8.0f)
+			{
+				ByCell.FindOrAdd(Stains[Index].Cell).Add(Index);
+			}
+		}
+		TArray<bool> Gone;
+		Gone.Init(false, Stains.Num());
+		for (int32 Index = 0; Index < Stains.Num() && Remove > 0; ++Index)
+		{
+			const FStain& Small = Stains[Index];
+			if (Small.bPool || Small.RadiusCm >= 12.0f || Small.Cell < 0)
+			{
+				continue;
+			}
+			const TArray<int32>* Near = ByCell.Find(Small.Cell);
+			if (!Near)
+			{
+				continue;
+			}
+			for (const int32 Other : *Near)
+			{
+				const FStain& Big = Stains[Other];
+				if (Other != Index && !Gone[Other] && Big.RadiusCm > Small.RadiusCm * 1.5f &&
+					FVector::DistSquared(Big.Position, Small.Position) < FMath::Square(Big.RadiusCm * 0.7f - Small.RadiusCm))
+				{
+					Gone[Index] = true;
+					--Remove;
+					break;
+				}
+			}
+		}
+		for (int32 Index = Stains.Num() - 1; Index >= 0; --Index)
+		{
+			if (Gone[Index])
+			{
+				Kill(Index);
+				Stains.RemoveAt(Index, EAllowShrinking::No);
+			}
+		}
+	}
 	for (int32 Pass = 0; Pass < 2 && Remove > 0; ++Pass)
 	{
 		for (int32 Index = 0; Index < Stains.Num() && Remove > 0; )
@@ -1343,11 +1398,8 @@ void UBloodSubsystem::TrimStains()
 			FStain& Stain = Stains[Index];
 			if (Pass == 1 || (!Stain.bPool && Stain.RadiusCm < 12.0f))
 			{
-				if (Stain.Decal.IsValid())
-				{
-					Stain.Decal->DestroyComponent();
-				}
-				Stains.RemoveAt(Index);
+				Kill(Index);
+				Stains.RemoveAt(Index, EAllowShrinking::No);
 				--Remove;
 				continue;
 			}

@@ -6,6 +6,7 @@
 // Also checks that every mesh is closed (each edge used twice) where it should be, and that its faces point out.
 
 #include "GoreOrganShapes.h"
+#include "GoreTorsoCap.h"
 #include "RocketShape.h"
 
 #include <algorithm>
@@ -139,10 +140,235 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * A test torso (an oval tube from the crotch to the neck, breasts on the chest), cut into the five chunks as
+	 * GoreTorso.cpp cuts a body, each chunk's open skin edges capped. Front +x, left +y, up +z; the spine 6 cm in from the
+	 * back. Returns the chunks, each its skin and its caps.
+	 */
+	std::vector<Mesh> torsoChunks(uint32_t seed, int& capsMade, int& capsFailed)
+	{
+		const int cols = 120;
+		const int rows = 100;
+		const float z0 = -12.0f, z1 = 62.0f;
+		std::vector<V3> pts;
+		for (int r = 0; r <= rows; ++r)
+		{
+			const float z = z0 + (z1 - z0) * r / rows;
+			// Half depth (front-back) and half width by height: hips, waist, chest, shoulders, then the neck.
+			float a = 11.0f, b = 17.0f;
+			if (z < 10.0f) { a = 11.5f; b = 17.5f; }
+			else if (z < 28.0f) { const float t = (z - 10.0f) / 18.0f; a = lerpf(11.5f, 10.5f, t); b = lerpf(17.5f, 15.0f, t); }
+			else if (z < 52.0f) { const float t = (z - 28.0f) / 24.0f; a = lerpf(10.5f, 11.5f, t); b = lerpf(15.0f, 19.0f, t); }
+			else { const float t = smooth((z - 52.0f) / 10.0f); a = lerpf(11.5f, 6.0f, t); b = lerpf(19.0f, 6.5f, t); }
+			for (int c = 0; c < cols; ++c)
+			{
+				const float th = 2.0f * kPi * c / cols;
+				V3 p(a * std::cos(th), b * std::sin(th), z);
+				for (const float side : {-1.0f, 1.0f})
+				{
+					// A breast: a bump at the front either side, 40 cm up.
+					const float dy = (p.y - side * 9.0f) / 6.0f;
+					const float dz = (z - 40.0f) / 6.0f;
+					const float bump = std::exp(-(dy * dy + dz * dz));
+					if (p.x > 0.0f)
+					{
+						p.x += 5.0f * bump;
+					}
+				}
+				pts.push_back(p);
+			}
+		}
+		const float cuts[4] = {10.0f, 19.0f, 28.0f, 35.0f};
+		const V3 spineAt(-5.0f, 0.0f, 0.0f);
+		std::vector<std::vector<int>> bandTris(5);
+		for (int r = 0; r < rows; ++r)
+		{
+			for (int c = 0; c < cols; ++c)
+			{
+				const int a = r * cols + c, b = r * cols + (c + 1) % cols, d = (r + 1) * cols + c, e = (r + 1) * cols + (c + 1) % cols;
+				const int tris[2][3] = {{a, b, d}, {b, e, d}};
+				for (const auto& t : tris)
+				{
+					const V3 m = (pts[t[0]] + pts[t[1]] + pts[t[2]]) * (1.0f / 3.0f);
+					const int band = bandOf(m.z, cuts, m, 1.0f, seed);
+					bandTris[band].insert(bandTris[band].end(), {t[0], t[1], t[2]});
+				}
+			}
+		}
+		std::vector<Mesh> chunks;
+		capsMade = 0;
+		capsFailed = 0;
+		for (int band = 0; band < 5; ++band)
+		{
+			Mesh m;
+			std::map<int, int> remap;
+			V3 sum;
+			for (const int v : bandTris[band])
+			{
+				auto it = remap.find(v);
+				if (it == remap.end())
+				{
+					it = remap.emplace(v, m.add(pts[v], C4(0.55f, 0.36f, 0.27f, 0.6f))).first;
+					sum += pts[v];
+				}
+			}
+			for (size_t t = 0; t + 2 < bandTris[band].size(); t += 3)
+			{
+				m.tri(remap[bandTris[band][t]], remap[bandTris[band][t + 1]], remap[bandTris[band][t + 2]]);
+			}
+			const V3 centroid = sum * (1.0f / std::max<size_t>(remap.size(), 1));
+			for (const std::vector<int>& loopIdx : boundaryLoops(bandTris[band]))
+			{
+				std::vector<V3> loop;
+				for (const int v : loopIdx)
+				{
+					loop.push_back(pts[v]);
+				}
+				if (loopLength(loop) < 10.0f)
+				{
+					continue;
+				}
+				V3 mid;
+				for (const V3& p : loop)
+				{
+					mid += p;
+				}
+				mid = mid * (1.0f / loop.size());
+				V3 normal = normalize(loopNormal(loop));
+				if (dot(normal, mid - centroid) < 0.0f)
+				{
+					normal = -normal;
+				}
+				CapFrame frame;
+				frame.normal = normal;
+				frame.spine = V3(spineAt.x, spineAt.y, mid.z);
+				CapKind kind = CapKind::Limb;
+				if (loopContains(loop, normal, frame.spine))
+				{
+					static const CapKind byCut[4] = {CapKind::Pelvic, CapKind::Belly, CapKind::UpperBelly, CapKind::Chest};
+					int nearest = 0;
+					for (int k = 1; k < 4; ++k)
+					{
+						nearest = std::fabs(mid.z - cuts[k]) < std::fabs(mid.z - cuts[nearest]) ? k : nearest;
+					}
+					kind = loopLength(loop) < 52.0f ? CapKind::Neck : byCut[nearest];
+				}
+				if (makeCap(loop, frame, kind, seed * 31u + band * 7u + static_cast<uint32_t>(capsMade), m))
+				{
+					++capsMade;
+				}
+				else
+				{
+					++capsFailed;
+				}
+			}
+			m.computeNormals();
+			chunks.push_back(std::move(m));
+		}
+		return chunks;
+	}
+}
+
 int main(int argc, char** argv)
 {
 	const std::string out = argc > 1 ? argv[1] : "organs.ppm";
 	const int cell = argc > 2 ? std::atoi(argv[2]) : 320;
+	if (argc > 3 && std::string(argv[3]) == "slices")
+	{
+		// Each cap kind's cross-section as a flat picture (an oval trunk 24 x 34 cm, front up), straight from tissueAt.
+		const CapKind kinds[6] = {CapKind::Pelvic, CapKind::Belly, CapKind::UpperBelly, CapKind::Chest, CapKind::Neck, CapKind::Limb};
+		const int px = 10;  // pixels a cm
+		Image img(6 * 40 * px, 30 * px);
+		for (int k = 0; k < 6; ++k)
+		{
+			const float a = k == 4 ? 6.0f : (k == 5 ? 7.0f : 12.0f), b = k == 4 ? 6.5f : (k == 5 ? 7.0f : 17.0f);
+			for (int iy = 0; iy < 30 * px; ++iy)
+			{
+				for (int ix = 0; ix < 40 * px; ++ix)
+				{
+					const float x = 15.0f - static_cast<float>(iy) / px;  // front up
+					const float y = 20.0f - static_cast<float>(ix) / px;  // left on the right, as seen from above facing the body
+					const float th = std::atan2(y / b, x / a);
+					const float rim = std::sqrt(std::pow(a * std::cos(th), 2.0f) + std::pow(b * std::sin(th), 2.0f));
+					const float r = std::sqrt(x * x + y * y);
+					if (r > rim)
+					{
+						continue;
+					}
+					const float ax = k == 5 ? 0.0f : -a + (k == 4 ? 2.6f : 4.6f) + 2.0f;
+					const capdetail::Tissue t = capdetail::tissueAt(kinds[k], x, y, rim - r, rim, ax, 0.0f, 11u);
+					const int idx = iy * img.w + k * 40 * px + ix;
+					const float shade = 0.75f + 0.12f * t.bulge;
+					img.rgb[idx * 3 + 0] = t.c.r * shade;
+					img.rgb[idx * 3 + 1] = t.c.g * shade;
+					img.rgb[idx * 3 + 2] = t.c.b * shade;
+				}
+			}
+		}
+		FILE* f = std::fopen(out.c_str(), "wb");
+		if (!f)
+		{
+			return 1;
+		}
+		std::fprintf(f, "P6\n%d %d\n255\n", img.w, img.h);
+		for (size_t i = 0; i < img.rgb.size(); ++i)
+		{
+			float v = img.rgb[i];
+			v = v / (1.0f + v);
+			v = std::pow(std::max(0.0f, v * 1.4f), 1.0f / 2.2f);
+			std::fputc(static_cast<int>(std::min(1.0f, v) * 255.0f + 0.5f), f);
+		}
+		std::fclose(f);
+		return 0;
+	}
+	if (argc > 3 && std::string(argv[3]) == "torso")
+	{
+		// The five chunks, each seen from above (its top cap) and from below (its bottom cap), then all of them pulled
+		// apart from the side.
+		int made = 0, failed = 0;
+		const std::vector<Mesh> chunks = torsoChunks(argc > 4 ? static_cast<uint32_t>(std::atoi(argv[4])) : 7u, made, failed);
+		std::printf("torso: %zu chunks, %d caps made, %d failed\n", chunks.size(), made, failed);
+		Image img(cell * 5, cell * 3);
+		for (size_t i = 0; i < chunks.size(); ++i)
+		{
+			Mesh m = chunks[i];
+			checkMesh(("chunk " + std::to_string(i)).c_str(), m);
+			m.centre();
+			draw(img, m, static_cast<int>(i) * cell, 0, cell, 0.5f, -1.15f, 22.0f);
+			draw(img, m, static_cast<int>(i) * cell, cell, cell, 0.5f, 1.15f, 22.0f);
+		}
+		Mesh all;
+		for (size_t i = 0; i < chunks.size(); ++i)
+		{
+			Mesh m = chunks[i];
+			m.transform([i](const V3& p) { return V3(p.x, p.y, p.z + static_cast<float>(i) * 9.0f); });
+			all.append(m);
+		}
+		all.computeNormals();
+		all.centre();
+		for (int view = 0; view < 5; ++view)
+		{
+			draw(img, all, view * cell, 2 * cell, cell, 0.6f + view * 1.25f, -0.35f, 60.0f);
+		}
+		FILE* f = std::fopen(out.c_str(), "wb");
+		if (!f)
+		{
+			return 1;
+		}
+		std::fprintf(f, "P6\n%d %d\n255\n", img.w, img.h);
+		for (size_t i = 0; i < img.rgb.size(); ++i)
+		{
+			float v = img.rgb[i];
+			v = v / (1.0f + v);
+			v = std::pow(std::max(0.0f, v * 1.4f), 1.0f / 2.2f);
+			std::fputc(static_cast<int>(std::min(1.0f, v) * 255.0f + 0.5f), f);
+		}
+		std::fclose(f);
+		std::printf("wrote %s\n", out.c_str());
+		return failed > 0 ? 2 : 0;
+	}
 	struct Item
 	{
 		const char* name;

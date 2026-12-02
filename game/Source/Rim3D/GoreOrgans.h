@@ -44,9 +44,8 @@ UMaterialInterface* GoreFleshMaterial();
 /**
  * A trunk bursts open (sneed, 2026-11-23: "torso gibbing needs to show organs, liver, lots of intestines, heart, lungs,
  * viscera, more blood, bone ... the balls of flesh should be chunks of the torso including breasts"): the torso's own
- * skin and clothes cut into slabs of flesh (GoreSliceTorso: breasts, belly, back, the genitals as a piece of their own),
- * the organs, ropes of intestine, a length of spine, ribs, fat and a few small bits, thrown out from `Centre` with a lot
- * of blood. `Meshes`: the body's drawn skinned meshes (skin and clothes); `SkinMesh` the bare body among them. `Up` the
+ * skin and clothes cut into five chunks (GoreSliceTorso: pelvis, three bands of belly, chest), one of each organ, eight
+ * ropes of intestine and a few small scraps, thrown out from `Centre` with a lot of blood. `Meshes`: the body's drawn skinned meshes (skin and clothes); `SkinMesh` the bare body among them. `Up` the
  * body's up (the spine's way, organs above and guts below). Without readable meshes (a cooked build) the slabs are
  * left out and more small chunks stand in. `bOrgans` false (machine fluid, insect blood): only chunks. Returns how many
  * pieces flew.
@@ -55,11 +54,11 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	const FVector& Up, float BodyScale, float Strength, const FLinearColor& Skin, int32 Seed, colony::Entity Victim, bool bOrgans);
 
 /**
- * The torso's skin and clothes cut into `Count` slabs (Voronoi cells round the breasts, belly, buttocks and points
- * spread over the rest) plus the genitals as one more: each slab copies its triangles of every mesh with their own
- * materials (skin, nipples, cloth), and the bare skin gets thickness: a raw inner face of muscle or fat and torn sides
- * with the fat layer under the skin. Each one an AGoreGibActor in `Out`, not yet thrown. False if the meshes' vertices
- * can't be read.
+ * The torso's skin and clothes cut into five chunks along the spine (sneed 2026-12-02): the pelvis with the genitals,
+ * three bands of belly, the chest from under the breasts up. Each copies its triangles of every mesh with their own
+ * materials (skin, nipples, cloth); every open edge of its skin is capped with a cross-section of the trunk there
+ * (GoreTorsoCap.h), and the skin gets a raw inner face. Each one an AGoreGibActor in `Out`, not yet thrown; `OutGenital`
+ * true for the pelvis. False if the meshes' vertices or the spine can't be read. `Count` 0 or less: nothing.
  */
 bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes, const USkinnedMeshComponent* SkinMesh, float BodyScale, int32 Count,
 	int32 Seed, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital);
