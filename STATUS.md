@@ -2,6 +2,19 @@
 
 Updated 2026-12-02.
 
+Two more remnants, bullets you can see, seven new buildings (sneed, 2026-12-02; sim, data, Unreal, Neon and Codex models;
+`monsters.md` "Remnant borer", "Remnant breacher", `codex-models.md` "Batch 17"): **the remnant borer** (RimWorld's
+termite), a squat armoured four-legger whose **thump cannon lobs concussion shells that wreck walls** (a new thump damage:
+30x to walls, 15x to other solid buildings, weak against people), and **the remnant breacher** (the tunneler), a 2.5 m
+mining brute that walks through gunfire on 80% armour and **tears people apart with two drill claws**. Both are rigged
+and animated (Neon), lose parts as they are hurt, join remnant clusters and stand in the gun range's M group. **Every gun
+now fires a real projectile model** instead of the yellow box tracer: rifle, pistol and sniper tracers, buckshot pellets,
+blue charge bolts, the long cyan charge-lance spear (it replaces the instant beam), the heavy blaster's magenta plasma
+blob, needles, uranium and tech-shotgun slugs, autocannon, thump and 40 mm launcher shells; their light is drawn
+additive (a new glow material), so it reads at noon and at night and fades softly. **Seven new buildings** (Codex): grave,
+mech gestator, subcore encoder, band node, toxifier generator (makes 1400 W), wastepack atomizer, sleep accelerator
+(their special uses are not simulated yet).
+
 Two-handed swings slowed and flowing, heavy slams, no weapon block (sneed, 2026-12-02; sim, data, Unreal;
 `souls-combat.md` "Two-handed light strings"): **two-handed light attacks play at the animations' own pace** (they were
 about 1.7x) and **each blow plays its whole follow-through before the next starts**, so string 1 is one unbroken
