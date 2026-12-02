@@ -2630,13 +2630,17 @@ void CombatSystem::step(Rng& rng) {
         }
     }
 
-    // Projectiles, in id order: one may knock down a wall another would have hit.
-    scratch_.clear();
+    // Projectiles, in id order: one may knock down a wall another would have hit. Their own list, not scratch_: an
+    // impact can kill a pawn whose death fills scratch_ again (a hunter-killer drone shot down mid-flight did).
+    std::vector<Entity> shots;
     for (const Entity shot : reg.view<Projectile>()) {
-        scratch_.push_back(shot);
+        shots.push_back(shot);
     }
-    std::sort(scratch_.begin(), scratch_.end());
-    for (const Entity shot : scratch_) {
+    std::sort(shots.begin(), shots.end());
+    for (const Entity shot : shots) {
+        if (!reg.valid(shot) || !reg.all_of<Projectile>(shot)) {
+            continue;
+        }
         Projectile& p = reg.get<Projectile>(shot);
         ++p.age;
         const CombatModel::Bullet& flying = *model_->bullet(p.def);
