@@ -327,8 +327,13 @@ TEST_CASE("Weapon hold: every held weapon has a place on the body, and the hands
     CHECK(rifle.aim.set);
     CHECK(rifle.aim.point == HoldPlacePoint::Stock);  // the stock in the shoulder, cheek on it (sneed's picture 2026-11-23)
     CHECK(rifle.aim.anchor == HoldAnchor::Shoulder);
-    CHECK(rifle.ready.pitch < -10.0f);
-    CHECK(rifle.ready.yaw < 0.0f);
+    // Ready: carried under the arm (sneed 2026-12-02), the grip before the belly, the stock line back through the armpit,
+    // so the muzzle points down and a little across the body.
+    CHECK(rifle.ready.anchor == HoldAnchor::Underarm);
+    CHECK(rifle.ready.at.x > 15.0f);
+    CHECK(rifle.ready.at.z < rifle.ready.under.z);
+    CHECK(rifle.ready.under.z < -5.0f);
+    CHECK(rifle.ready.at.y < rifle.ready.under.y);
     CHECK(rifle.hasOff);
     CHECK(rifle.offRoll > 45.0f);
     // A pistol is one-handed for the sim, with a support hand for drawing.

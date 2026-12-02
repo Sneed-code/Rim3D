@@ -46,6 +46,11 @@ enum class HoldAnchor : uint8_t {
     // The right shoulder joint, in the body's facing turned by the aim (sneed 2026-11-23): a long gun's butt in the
     // shoulder's pocket, pointed at the crosshair from there, so the stock never goes into the face or the head.
     Shoulder,
+    // A long gun carried under the right arm (sneed 2026-12-02: "it's supposed to be under the armpit, not through the
+    // body"): `at` is where the holding hand's grip goes (cm from the right shoulder joint, in the body's facing) and the
+    // gun is turned so its stock-to-grip line runs back through `under` (the armpit), so the butt tucks under the upper
+    // arm beside the ribs, whatever the gun's length. `turn` adds only its roll.
+    Underarm,
 };
 
 // Which point of the weapon goes to the place.
@@ -60,6 +65,7 @@ struct HoldPlace {
     HoldAnchor anchor = HoldAnchor::Chest;
     HoldPlacePoint point = HoldPlacePoint::Main;
     HoldPoint at;         // cm from the anchor (x ahead, y right, z up), for a 1.80 m body
+    HoldPoint under;      // Underarm only: the point the stock line runs through, cm from the right shoulder joint
     float pitch = 0.0f;   // degrees the weapon points up (a gun's aim adds its own pitch)
     float yaw = 0.0f;     // degrees it points to the right
     float roll = 0.0f;    // degrees it rolls to the right about its own length

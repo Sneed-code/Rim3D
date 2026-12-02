@@ -1463,6 +1463,14 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// The right shoulder joint (HoldAnchor::Shoulder): a long gun's butt goes in its pocket when aimed (sneed 2026-11-23).
 	const auto Placed = [&](const colony::HoldPlace& P)
 	{
+		if (P.anchor == colony::HoldAnchor::Underarm)
+		{
+			// Carried under the right arm (sneed 2026-12-02): the grip before the belly, the butt tucked under the armpit,
+			// in the body's facing (it stays low whichever way the view looks).
+			const FVector UnderGrip = ShoulderR + Facing.RotateVector(FVector(P.at.x, P.at.y, P.at.z) * BodyPlace);
+			const FVector UnderArmpit = ShoulderR + Facing.RotateVector(FVector(P.under.x, P.under.y, P.under.z) * BodyPlace);
+			return HoldDraw::PlaceUnderarm(P, Points, Size, UnderGrip, UnderArmpit, Actor.GetActorUpVector());
+		}
 		const bool bHead = P.anchor == colony::HoldAnchor::Head;
 		const bool bShoulder = P.anchor == colony::HoldAnchor::Shoulder;
 		const FVector AnchorAt = bHead ? Head : bShoulder ? ShoulderR : Chest;

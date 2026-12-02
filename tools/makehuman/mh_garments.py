@@ -5,9 +5,12 @@
 # the sliders that change the body's shape are built (face expressions, horns, tails and pubic hair do not move clothes).
 # The bodies themselves are not exported again. Then: UnrealEditor-Cmd game\Rim3D.uproject -run=MakeHumanArt -Garments
 #   python tools/makehuman/mh_garments.py [base name ...]
+#   python tools/makehuman/mh_garments.py --cover-only [base name ...]   only the skin-under-clothes cover (cover.png and
+#       cover.json), from one Blender run per base without the morph variants: for trying cover changes quickly
 import copy
 import json
 import os
+import shutil
 import sys
 import tempfile
 
@@ -36,7 +39,8 @@ def garments_for(base, spec):
 
 
 def main():
-    only = sys.argv[1:]
+    cover_only = "--cover-only" in sys.argv[1:]
+    only = [a for a in sys.argv[1:] if a != "--cover-only"]
     creator = json.load(open(os.path.join(HERE, "creator.json"), encoding="utf-8"))
     spec = json.load(open(os.path.join(REPO, "assets", "makehuman_garments.json"), encoding="utf-8"))
     for base in creator["bases"]:
@@ -54,8 +58,11 @@ def main():
         cfg["garments_only"] = True
         cfg["garments_out"] = os.path.join(REPO, "game", "Saved", "MakeHuman", name, "Garments")
         cfg["out"] = os.path.join(work, "_base", "_base.fbx")
+        garments_dir = cfg["garments_out"]
+        if cover_only:
+            cfg["garments_out"] = os.path.join(work, "Garments")
         morphs = {}
-        for morph, change in base["morphs"].items():
+        for morph, change in ({} if cover_only else base["morphs"]).items():
             if morph.startswith(SKIP_PREFIXES):
                 continue
             variant = merge(cfg, change)
@@ -65,6 +72,11 @@ def main():
             morphs[morph] = variant["dump_vertices"]
         cfg["morphs"] = morphs
         run(cfg, work, name)
+        if cover_only:
+            for f in ("cover.png", "cover.json"):
+                shutil.copy2(os.path.join(cfg["garments_out"], f), os.path.join(garments_dir, f))
+            print("cover of", name, "in", garments_dir)
+            continue
         print("garments of", name, "in", cfg["garments_out"], "morphs:", ", ".join(morphs))
 
 

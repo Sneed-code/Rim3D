@@ -233,6 +233,8 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	FArm Arms[2];                        // 0 left, 1 right
 	FBoneReference Spine, Neck;          // optional: the chest turns about the body's up axis to reach a long gun (the neck turns back)
 	FBoneReference Waist;                // optional: with Spine, the torso the arms keep out of round a held gun
+	FBoneReference BreastL, BreastR;     // optional: the breasts the arms keep out of too (sneed 2026-12-02)
+	float BreastMass = 1.0f;             // the breasts' size against the default body's (UMakeHumanAnimInstance::SetBreastSize)
 	FMakeHumanHandGoal Goals[2];
 	/** The body's axes in component space (up, forward, right), from the owner each update unless overridden. */
 	FVector Up = FVector::UpVector;

@@ -99,6 +99,9 @@ namespace HoldDraw
 	/** Where the weapon is (its transform, unscaled) in a place's anchor frame (x ahead, y right, z up, origin at the
 	 *  anchor): the place's point (grip, sight or butt, times Size) at `at` (times BodyPlace), turned by `turn`. */
 	FTransform PlaceInAnchor(const colony::HoldPlace& Place, const FPoints& Points, float Size, float BodyPlace);
+	/** A long gun carried under the arm (colony::HoldAnchor::Underarm, sneed 2026-12-02): its main grip at Grip and its
+	 *  stock-to-grip line run back through Armpit (both in the world), its top towards Up, rolled by the place's roll. */
+	FTransform PlaceUnderarm(const colony::HoldPlace& Place, const FPoints& Points, float Size, const FVector& Grip, const FVector& Armpit, const FVector& Up);
 
 	/** A fist round a hilt (BladeFrame without its guards against clip wrists): the frame a hand closes on. */
 	bool FistFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out);

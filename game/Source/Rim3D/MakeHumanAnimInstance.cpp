@@ -739,6 +739,8 @@ void FMakeHumanArmsNode::InitializeBoneReferences(const FBoneContainer& Required
 	Spine.Initialize(RequiredBones);
 	Neck.Initialize(RequiredBones);
 	Waist.Initialize(RequiredBones);
+	BreastL.Initialize(RequiredBones);
+	BreastR.Initialize(RequiredBones);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		FArm& Arm = Arms[Side];
@@ -867,6 +869,24 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				WeaponGroups.Add(ObstacleGroup{Torso, WeaponShape.Num(), 1});
 			}
 			WeaponShape.Add(Torso);
+		}
+		// And the breasts (sneed 2026-12-02: "the AK makes the arm go through the body"): the capsule is the ribcage only,
+		// so the forearm of a gun carried before the chest sank into a large bust. A ball on each breast bone, a little
+		// ahead of it, sized by the shoulder width and the breasts' size (volume, so the radius grows as its cube root).
+		const double BreastBall = 0.2 * FVector::Dist(ShoulderL, ShoulderR) * FMath::Pow(FMath::Clamp(static_cast<double>(BreastMass), 0.2, 3.0), 1.0 / 3.0);
+		const FVector Ahead = Forward.GetSafeNormal();
+		for (const FBoneReference* Breast : {&BreastL, &BreastR})
+		{
+			if (BreastBall > 1.0 && !Ahead.IsNearlyZero() && Breast->IsValidToEvaluate(Container))
+			{
+				const FVector At = Output.Pose.GetComponentSpaceTransform(Breast->GetCompactPoseIndex(Container)).GetLocation() + Ahead * (0.5 * BreastBall);
+				const Capsule Ball{MhV(At), MhV(At), BreastBall};
+				if (WeaponGroups.Num() > 0)
+				{
+					WeaponGroups.Add(ObstacleGroup{Ball, WeaponShape.Num(), 1});
+				}
+				WeaponShape.Add(Ball);
+			}
 		}
 	}
 	Clip[0] = Clip[1] = 0.0f;
@@ -1514,6 +1534,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		ArmsIK.Spine.BoneName = FName(TEXT("spine_05"));
 		ArmsIK.Waist.BoneName = FName(TEXT("spine_01"));
 		ArmsIK.Neck.BoneName = FName(TEXT("neck_01"));
+		ArmsIK.BreastL.BoneName = FName(TEXT("breast_l"));
+		ArmsIK.BreastR.BoneName = FName(TEXT("breast_r"));
 		ArmsIK.Alpha = 1.0f;
 	}
 	// Always through component space: the sever node at the end must be in the graph before anything is cut off (the
@@ -1560,6 +1582,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		ArmsIK.bLimits = GMakeHumanArmLimits.GetValueOnGameThread() != 0;
+		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
 		// The body's axes in component space: the owner actor's (or the override's, the first-person arms' view).
 		if (const USkeletalMeshComponent* Body = MakeHuman->GetSkelMeshComponent())
 		{
