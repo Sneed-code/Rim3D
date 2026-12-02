@@ -1,6 +1,13 @@
 # Status
 
-Updated 2026-12-01.
+Updated 2026-12-02.
+
+Two-handed swings slowed and flowing, heavy slams, no weapon block (sneed, 2026-12-02; sim, data, Unreal;
+`souls-combat.md` "Two-handed light strings"): **two-handed light attacks play at the animations' own pace** (they were
+about 1.7x) and **each blow plays its whole follow-through before the next starts**, so string 1 is one unbroken
+three-cut combo; a blow from another animation flows in over an extra 0.2 s. **Heavies take twice as long as a light
+blow**: the zeushammer leaps into a huge overhead slam into the ground, swords and axes a big stepping spin. **No melee
+weapon is held up to block any more** (player or AI); shields and the bare-fist guard stay.
 
 Two-handed fast strings, hit reactions by swing, one hand at rest (sneed, 2026-12-01; sim, data, Unreal, Mixamo clips;
 `souls-combat.md` "Two-handed light strings", "Hit reactions by swing", `weapon-hold.md` "One hand at rest"): **two-handed
