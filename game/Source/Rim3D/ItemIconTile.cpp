@@ -69,7 +69,7 @@ namespace ItemIconTile
 			Draw->AddRectFilled(ImVec2(NumberAt.x - 3.0f, NumberAt.y), ImVec2(End.x - 1.0f, End.y - 1.0f), IM_COL32(6, 10, 9, 190), Round);
 			Draw->AddText(NumberAt, ImGui::ColorConvertFloat4ToU32(ColonyHud::TextMain()), Number.Get());
 		}
-		Draw->AddRect(At, End, ImGui::ColorConvertFloat4ToU32(bHover ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), Round, 0, bHover ? 1.5f : 1.0f);
+		Draw->AddRect(At, End, ImGui::ColorConvertFloat4ToU32(bHover ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), Round, bHover ? 1.5f : 1.0f);
 		if (bHover && !Label.IsEmpty())
 		{
 			ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*(Count > 1 ? FString::Printf(TEXT("%s x%d"), *Label, Count) : Label)));
