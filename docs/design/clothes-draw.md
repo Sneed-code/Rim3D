@@ -163,3 +163,22 @@ over a shirt keeps its 0.6 cm a layer everywhere. The title stage dresses its pa
 The waist push goes straight out from the body's upright centre line (rest pose), not along the vertex normals: garments
 are sewn panels with split normals at the seams, and pushed along those the seams opened into thin lines of bare skin
 (seen on the tank top under the bust and down the sides in the first PC check).
+
+### Clean seams (sneed, 2026-12-03)
+
+The women's tank top showed thin pale lines, a U under the bust and lines down both sides. Its textures and mesh were
+clean: the garment textures were named `T_MHG_<Garment>_<Slot>` without the base, so for a garment with a per-base
+`.mhclo` (Tank, Tees, Jeans, Trousers, UniformJacket, TacticalVest) the man's maps, imported second, replaced the
+woman's, and her tank top wore his tank shirt's texture on her own UVs. The maps are now `T_MHG_<Base>_<Garment>_<Slot>`.
+Two more seam fixes in the same pass: the colour map's alpha cuts the cloth only for slots `materials.json` marks
+`"alpha"` (`UseAlpha` on M_MH_Garment; taken everywhere, its mips opened see-through slits along every UV seam), and the
+texels outside the UV islands (alpha under one half) are filled with the islands' own colours, push-pull over a mip
+pyramid, in the colour map and, by the same mask, the normal map (`MhFillOutside`), so filtering never bleeds the
+background into a seam.
+
+With the right texture the tank top showed one more pale line, along its hem: the texture's own lime trim. The tint
+shades by the texture's light and dark about its average luminance, and that average (`MhAverage`, made for skin)
+skipped texels darker than 0.03, which was every texel of the charcoal cloth, so the cloth was shaded about its bright trim
+alone: the body came out nearly black (and glossy, all specular) and the trim at the full tint. `SourceLuminance` is now
+the median of the cloth's texels, leaving out the pure black background (`MhClothLuminance`), floored at 0.002 instead of
+0.02, so the body takes the tint and trim or prints stay within 1.4x of it.
