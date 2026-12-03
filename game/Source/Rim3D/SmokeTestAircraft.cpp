@@ -142,6 +142,11 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		{
 			Hour->Set(12.0f, ECVF_SetByCode);
 		}
+		// Real bodies, so the jump pack is worn on a back (mannequins wear nothing).
+		if (IConsoleVariable* Bodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Pawns.MetaHumans")))
+		{
+			Bodies->Set(1, ECVF_SetByCode);
+		}
 		if (!Overseer()->EnterOverseerMode())
 		{
 			Fail(TEXT("The overseer camera did not start"));
@@ -150,9 +155,9 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim());
 		State->Home = Sim && Sim->stockpileCell() ? *Sim->stockpileCell() : colony::CellPos{128, 128, 0};
 		// A clearing for the pad and the colonists: no trees through the airframe.
-		for (int32 Dy = -40; Dy <= 40; ++Dy)
+		for (int32 Dy = -25; Dy <= 25; ++Dy)
 		{
-			for (int32 Dx = -25; Dx <= 55; ++Dx)
+			for (int32 Dx = 35; Dx <= 85; ++Dx)
 			{
 				const colony::CellPos C{State->Home.x + Dx, State->Home.y + Dy, 0};
 				if (Sim && C.x >= 0 && C.y >= 0 && C.x < Sim->map().width() && C.y < Sim->map().height())
@@ -164,7 +169,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		colony::AircraftCommand Spawn;
 		Spawn.action = colony::AircraftAction::Spawn;
 		Spawn.def = "Gunship_Kestrel";
-		Spawn.x = State->Home.x + 30.0f;
+		Spawn.x = State->Home.x + 60.0f;
 		Spawn.y = State->Home.y;
 		B->Submit(Spawn);
 		B->StepOnce();
@@ -173,7 +178,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		{
 			State->Gunship = B->GetCurrentSnapshot().aircraft.back().id;
 		}
-		Aim(State->Home.x + 30.0f, State->Home.y, 1.0f, 4.0f);
+		Aim(State->Home.x + 60.0f, State->Home.y, 1.0f, 4.0f);
 	};
 	Setup.Verify = [=, this]()
 	{
@@ -254,7 +259,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			Fail(FString::Printf(TEXT("aircraft_landed: not down (phase %s, %.1f m up)"), V ? UTF8_TO_TCHAR(colony::aircraftPhaseName(static_cast<colony::AircraftPhase>(V->phase))) : TEXT("gone"), V ? V->z - V->ground : 0.0f));
 			return;
 		}
-		Notes.Add(FString::Printf(TEXT("aircraft_landed: %.1f m from the pad, gear %.2f"), FMath::Sqrt(FMath::Square(V->x - State->Home.x - 30.0f) + FMath::Square(V->y - State->Home.y)), V->gear));
+		Notes.Add(FString::Printf(TEXT("aircraft_landed: %.1f m from the pad, gear %.2f"), FMath::Sqrt(FMath::Square(V->x - State->Home.x - 60.0f) + FMath::Square(V->y - State->Home.y)), V->gear));
 		Bridge()->SetSpeed(1);
 		// A colonist under direct control with a jump pack, and a skyrider beside her.
 		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
@@ -400,6 +405,10 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
 		{
 			Hour->Set(-1.0f, ECVF_SetByCode);
+		}
+		if (IConsoleVariable* Bodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Pawns.MetaHumans")))
+		{
+			Bodies->Set(0, ECVF_SetByCode);
 		}
 	};
 	Phases.Add(MoveTemp(Jet));
