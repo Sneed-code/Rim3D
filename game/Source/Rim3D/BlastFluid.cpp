@@ -17,7 +17,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogBlastFluid, Log, All);
 
 namespace
 {
-	TAutoConsoleVariable<int32> GBlastFluid(TEXT("Blast.Fluid"), 1, TEXT("1: the nearest blasts are live NiagaraFluids gas simulations; 0: flipbooks only."));
+	TAutoConsoleVariable<int32> GBlastFluid(TEXT("Blast.Fluid"), 0, TEXT("Off by default: the stock template drew a flat box in the PC smoke (2026-12-03) until its sources are set up. 1: the nearest blasts are live NiagaraFluids gas simulations; 0: flipbooks only."));
 	TAutoConsoleVariable<int32> GBlastFluidMax(TEXT("Blast.FluidMax"), 2, TEXT("Live gas-simulation fireballs at once."));
 	TAutoConsoleVariable<float> GBlastFluidRange(TEXT("Blast.FluidRange"), 80.0f, TEXT("Metres from the camera a blast may be a live gas simulation."));
 	TAutoConsoleVariable<float> GBlastFluidSeconds(TEXT("Blast.FluidSeconds"), 7.0f, TEXT("Seconds a live gas-simulation fireball runs."));

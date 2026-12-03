@@ -77,7 +77,7 @@ three times as long). Without the new art the old fireball tongues are drawn.
 **Live gas simulation for near blasts** (`BlastFluid.cpp`): the NiagaraFluids plugin (now on in `Rim3D.uproject`) has a
 3D gas explosion template, a real simulation on the GPU. The nearest blasts (within `Blast.FluidRange`, 80 m) start one at
 the blast, sized by its radius (`Blast.FluidScale`), at most `Blast.FluidMax` (2) at once, each stopped after
-`Blast.FluidSeconds` (7); with one running the flipbook fireball is only two lumps. `Blast.Fluid 0` turns it off,
+`Blast.FluidSeconds` (7); with one running the flipbook fireball is only two lumps. It is **off by default** (`Blast.Fluid 1` turns it on): in the first PC smoke the stock template, given only a location and scale, drew a flat orange box (its user parameters are DrawBounds, ResolutionMaxAxis, SourceOffset, WorldSpaceSize; the sources need setting up). Until then the baked fireball carries every blast.
 `Blast.FluidSystem` names another system (the template's user parameters are logged once, for tuning). A live sim for
 every fire would cost milliseconds of GPU each (a grass fire is 80+ burning cells), which is why fires stay baked.
 

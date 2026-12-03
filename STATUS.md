@@ -6,8 +6,8 @@ Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm st
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
 gas solver (the same kind as Niagara Fluids and EmberGen: rising hot gas, swirls, fuel burning into soot) is run once by the
 blast art step and baked into the flame and fireball pictures, so burning ground, molotov pools, burning bodies, campfires
-and explosions show real licking flames glowing white-yellow to orange to dark red. The nearest blasts also run Unreal's
-own live gas simulation (NiagaraFluids, at most two at once). **Dead machines are wrecks**: they blow apart (about half their
+and explosions show real licking flames glowing white-yellow to orange to dark red. Unreal's live gas simulation (NiagaraFluids) is wired
+in for the nearest blasts but off until its template is tuned (it drew a box). **Dead machines are wrecks**: they blow apart (about half their
 limbs thrown off as real pieces, with sparks and small bursts), topple and drop until they lie on the ground, and are solid:
 nobody walks through them (living machines are now as wide as their models too). **X carries a wreck's chassis on your
 back** like a downed person (shredding or rebuilding it later is in BACKLOG). Parts knocked off a machine while it fights now
