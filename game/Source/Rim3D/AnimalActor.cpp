@@ -34,6 +34,15 @@ namespace
 	constexpr float AnimalStandingSpeed = 8.0f;
 	// Mid-distance animals update their pose this often (seconds).
 	constexpr float AnimalMidTickInterval = 0.125f;
+	/** War machines (sneed 2026-12-03, "improve mech combat ... work on their movements"): */
+	constexpr float MachinePoseBlendSeconds = 0.3f;     // walk, stand, run and fight clips cross-fade this long
+	constexpr float MachineTurnInPlaceRate = 110.0f;    // degrees a second a standing machine turns to face its fight
+	constexpr float MachineTurnShuffleDeg = 6.0f;       // turning more than this still: its legs walk it round
+	constexpr float MachineHurtFxBelow = 0.45f;         // whole health under which it spits sparks and smoke
+	constexpr float MachineLimpBelow = 0.3f;            // whole health under which its walk stutters
+	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
+	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
+	constexpr float MachineJoltDamping = 11.0f;
 }
 
 ASimAnimalActor::ASimAnimalActor()
@@ -233,6 +242,7 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 		{
 			PlaceBody(bLieDown);
 		}
+		bPoseChanged = bPoseSet && Posed != nullptr;
 		Pose = NewPose;
 		bPoseSet = true;
 		Single->SetAnimationAsset(Clip, bLoop);
@@ -281,6 +291,24 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		Yaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 	}
+	// A war machine standing to fight turns its whole body round to face its target (or the way the sim faces it), at a
+	// heavy pace, its legs walking it round (below), instead of only its turret.
+	float TurnLeftDeg = 0.0f;
+	if (Now.lifeStage < 0 && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
+	{
+		float WantYaw = Yaw;
+		FVector Target;
+		if (Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, Target) && FVector::Dist2D(Target, Location) > 50.0)
+		{
+			WantYaw = (Target - Location).Rotation().Yaw;
+		}
+		else if (FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
+		{
+			WantYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
+		}
+		TurnLeftDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw, WantYaw));
+		Yaw = FMath::FixedTurn(Yaw, WantYaw, MachineTurnInPlaceRate * DeltaTime * FMath::Max(Speed, 1));
+	}
 	// Swimming: the body floats with its back at the surface (docs/design/water.md, W4).
 	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing)) : 0.0f, DeltaTime, bTeleported);
 	Location.Z += SwimLiftCm;
@@ -305,7 +333,17 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 		bArmedSeen = Now.suicideArmed;
 	}
-	SetActorLocationAndRotation(Location, FRotator(0.0, Yaw, 0.0));
+	// The rock from blows springs back (Jolt).
+	{
+		const float Dt = FMath::Min(DeltaTime * FMath::Max(Speed, 1), 0.05f);
+		JoltSpeed += (-MachineJoltStiffness * JoltAngle - MachineJoltDamping * JoltSpeed) * Dt;
+		JoltAngle += JoltSpeed * Dt;
+		if (JoltAngle.SizeSquared() < 1.0e-4 && JoltSpeed.SizeSquared() < 1.0e-3)
+		{
+			JoltAngle = JoltSpeed = FVector2D::ZeroVector;
+		}
+	}
+	SetActorLocationAndRotation(Location, FRotator(JoltAngle.X, Yaw, JoltAngle.Y));
 
 	// A war machine (no life stage) is drawn full size.
 	const int32 Stage = Now.lifeStage < 0 ? 2 : FMath::Clamp(Now.lifeStage, 0, 2);
@@ -326,7 +364,37 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		if (!Body->bNoSkeletonUpdate)
 		{
 			// Last frame's clip pose, then the path, the turret and the gun on top of it.
+			// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
+			const int32 Bones = Posed->GetNumBones();
+			if (bPoseChanged && !bTeleported)
+			{
+				BlendFrom.SetNum(Bones);
+				for (int32 B = 0; B < Bones; ++B)
+				{
+					BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+				}
+				BlendLeft = MachinePoseBlendSeconds;
+			}
+			bPoseChanged = false;
 			Posed->CopyPoseFromSkeletalComponent(Body);
+			if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
+			{
+				BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - BlendLeft / MachinePoseBlendSeconds, 2.0f);
+				TArray<FTransform> Wanted;
+				Wanted.SetNum(Bones);
+				for (int32 B = 0; B < Bones; ++B)
+				{
+					const FTransform Clip = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+					FTransform Mixed;
+					Mixed.Blend(Clip, BlendFrom[B], A);
+					Wanted[B] = Mixed;
+				}
+				for (int32 B = 0; B < Bones; ++B)
+				{
+					Posed->SetBoneTransformByName(Posed->GetBoneName(B), Wanted[B], EBoneSpaces::ComponentSpace);
+				}
+			}
 			FVector AimAt = FVector::ZeroVector;
 			const bool bAim = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, AimAt);
 			// Aim at the chest of whatever it fights, not its feet.
@@ -344,6 +412,11 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				}
 			}
 		}
+	}
+
+	if (Now.lifeStage < 0)
+	{
+		UpdateMachine(Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)), bTeleported);
 	}
 
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
@@ -391,11 +464,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	else if (Moving > AnimalGallopSpeed)
 	{
-		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f));
+		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
 	}
 	else if (Moving > AnimalStandingSpeed)
 	{
-		SetPose(ESimAnimalPose::Walk, FMath::Clamp(Moving / (Model.WalkClipSpeed * DrawScale), 0.4f, 2.0f));
+		SetPose(ESimAnimalPose::Walk, FMath::Clamp(Moving / (Model.WalkClipSpeed * DrawScale), 0.4f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
+	}
+	else if (TurnLeftDeg > MachineTurnShuffleDeg)
+	{
+		SetPose(ESimAnimalPose::Walk, 0.55f);  // a machine turning on the spot steps round
 	}
 	else if (Before && Now.food > Before->food + 1.0e-5f)
 	{
@@ -424,4 +501,68 @@ void ASimAnimalActor::SetDetail(ESimAnimalDetail InDetail)
 bool ASimAnimalActor::GetMuzzleLocation(FVector& Out) const
 {
 	return Posed && RigState.IsReady() && RigState.GetMuzzle(*Posed, Out);
+}
+
+float ASimAnimalActor::MachineLimpRate(const colony::ThingView& Now, float DeltaTime)
+{
+	// A badly hurt machine's walk stutters: its stride catches and lurches on, worse the closer it is to breaking down.
+	if (Now.lifeStage >= 0 || Now.wholeHealth >= MachineLimpBelow)
+	{
+		return 1.0f;
+	}
+	LimpClock += DeltaTime;
+	const float Hurt = 1.0f - FMath::Clamp(Now.wholeHealth / MachineLimpBelow, 0.0f, 1.0f);
+	const float Catch = FMath::Max(0.0f, FMath::Sin(LimpClock * 5.5f));
+	return FMath::Clamp(1.0f - 0.55f * Hurt * Catch * Catch, 0.35f, 1.0f);
+}
+
+void ASimAnimalActor::Jolt(const FVector& Direction, float Strength)
+{
+	// Pitch back when struck from the front, roll away from a blow on the side (the actor's own axes).
+	const FVector Local = GetActorTransform().InverseTransformVectorNoScale(Direction.GetSafeNormal2D());
+	const float Deg = MachineJoltDegPerStrength * FMath::Clamp(Strength, 0.0f, 2.0f);
+	JoltSpeed += FVector2D(static_cast<float>(Local.X), static_cast<float>(-Local.Y)) * Deg * 9.0f;
+}
+
+void ASimAnimalActor::UpdateMachine(const colony::ThingView& Now, const FVector& /*Location*/, float DeltaTime, bool bTeleported)
+{
+	UFightSubsystem* Fight = GetWorld() ? GetWorld()->GetSubsystem<UFightSubsystem>() : nullptr;
+	if (!Fight)
+	{
+		return;
+	}
+	const FBoxSphereBounds Bounds = Posed ? Posed->Bounds : Body->Bounds;
+	const float SizeScale = FMath::Clamp(static_cast<float>(Bounds.SphereRadius) / 120.0f, 0.5f, 3.0f);
+	const auto SomewhereOn = [&]() {
+		const FVector Half = Bounds.BoxExtent * 0.6;
+		return Bounds.Origin + FVector(FMath::FRandRange(-Half.X, Half.X), FMath::FRandRange(-Half.Y, Half.Y), FMath::FRandRange(0.0, Half.Z));
+	};
+	// Dead: it breaks down once, in a shower of sparks, arcs, smoke and plates (not on a load: it was already wreckage),
+	// then smokes a while.
+	if (Now.dead || Now.downed)
+	{
+		if (!bBrokenDown)
+		{
+			bBrokenDown = true;
+			if (!bTeleported && bPoseSet)
+			{
+				Fight->SpawnMachineBreakdown(Bounds.Origin, SizeScale);
+				++Breakdowns;
+			}
+		}
+		return;
+	}
+	bBrokenDown = false;
+	if (Now.wholeHealth >= MachineHurtFxBelow)
+	{
+		DamageFxIn = 0.0f;
+		return;
+	}
+	DamageFxIn -= DeltaTime;
+	if (DamageFxIn <= 0.0f)
+	{
+		const float Severity = 1.0f - FMath::Clamp(Now.wholeHealth / MachineHurtFxBelow, 0.0f, 1.0f);
+		Fight->SpawnMachineDamageFx(SomewhereOn(), Severity);
+		DamageFxIn = FMath::Lerp(1.4f, 0.25f, Severity) * FMath::FRandRange(0.6f, 1.4f);
+	}
 }

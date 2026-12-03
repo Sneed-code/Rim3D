@@ -67,6 +67,11 @@ public:
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
 	float GetDrawScale() const { return DrawScale; }
 
+	/** A war machine knocked by a blow or a shot (sneed 2026-12-03): its body rocks away from the hit and settles. */
+	void Jolt(const FVector& Direction, float Strength);
+	/** Machine breakdowns drawn (for the smokes). */
+	int32 GetBreakdowns() const { return Breakdowns; }
+
 	/** The Quaternius meshes' forward axis is this many degrees off the actor's (+X); other models set their own. */
 	static constexpr float kMeshYawOffset = -90.0f;
 
@@ -117,4 +122,20 @@ private:
 	int32 StrikeCount = 0;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
+	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */
+	FVector2D JoltAngle = FVector2D::ZeroVector;
+	FVector2D JoltSpeed = FVector2D::ZeroVector;
+	/** A rigged machine's pose cross-fade (sneed 2026-12-03: "they don't move properly"): the posed bones (component
+	 *  space) when its clip last changed, faded out over MachinePoseBlendSeconds so a walk never snaps to a stand. */
+	TArray<FTransform> BlendFrom;
+	float BlendLeft = 0.0f;
+	bool bPoseChanged = false;
+	/** Seconds to the next spit of sparks and smoke from a badly hurt machine; whether its breakdown was drawn. */
+	float DamageFxIn = 0.0f;
+	bool bBrokenDown = false;
+	int32 Breakdowns = 0;
+	/** The machine's limp time (a stutter in its walk when badly hurt). */
+	float LimpClock = 0.0f;
+	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
+	float MachineLimpRate(const colony::ThingView& Now, float DeltaTime);
 };

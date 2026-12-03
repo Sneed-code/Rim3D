@@ -236,6 +236,26 @@ void UWeaponDrawSubsystem::OnMeleeSwing(const colony::Event& Event)
 	Actor->BeginMeleeSwing(Style, Event.amount);
 }
 
+namespace
+{
+	/** Where a two-handed overhead slam meets the ground: the floor under a point WeaponSlamReachCm in front of the body. */
+	constexpr float WeaponSlamReachCm = 135.0f;
+	bool WeaponSlamGround(const ASimPawnActor& Attacker, FVector& Out)
+	{
+		const UWorld* World = Attacker.GetWorld();
+		const FVector Ahead = Attacker.GetActorLocation() + Attacker.GetActorForwardVector().GetSafeNormal2D() * WeaponSlamReachCm;
+		FHitResult Hit;
+		FCollisionQueryParams Params(TEXT("WeaponSlam"), false, &Attacker);
+		if (World && World->LineTraceSingleByChannel(Hit, Ahead + FVector(0.0, 0.0, 150.0), Ahead - FVector(0.0, 0.0, 250.0), ECC_WorldStatic, Params))
+		{
+			Out = Hit.ImpactPoint;
+			return true;
+		}
+		Out = FVector(Ahead.X, Ahead.Y, Attacker.GetActorLocation().Z);
+		return true;
+	}
+}
+
 void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 {
 	USimSubsystem* Bridge = BridgeSource.Get();
@@ -301,6 +321,23 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 	}
 
 	UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+	// The zeushammer's strong attack (sneed 2026-12-03: "an over head pull back then slam into the ground forward"): the
+	// head goes into the ground in front, hit or miss (ImpaleAim turns it down there), and the ground bursts.
+	if (Attacker && Fight && Event.count != 3)
+	{
+		const colony::ThingView* Hitter = Bridge->GetCurrentSnapshot().find(Event.thing);
+		const colony::SoulsAttack Kind = Hitter ? static_cast<colony::SoulsAttack>(Hitter->meleeKind) : colony::SoulsAttack::None;
+		const bool bHeavy = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
+							Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
+		if (bHeavy && Hitter->weapon.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(Hitter->weapon).flag("visual.groundSlam", false))
+		{
+			FVector Ground;
+			if (WeaponSlamGround(*Attacker, Ground))
+			{
+				Fight->SpawnGroundSlam(Event.thing, Ground, Attacker->GetActorForwardVector());
+			}
+		}
+	}
 	float Stop = 0.0f;
 	if (bHit)
 	{
@@ -2273,6 +2310,28 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 										: 0.15f * Rate;  // a low blow: in, a moment in the body, out
 			const float In = MeleePose::EaseInOut(FMath::Clamp((T - 0.45f * Hit) / (0.55f * Hit), 0.0f, 1.0f));
 			const float Out = 1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - Held) / (0.3f * Rate), 0.0f, 1.0f));
+			Want = In * Out;
+		}
+	}
+	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) at nobody lying down: the head
+	// is turned down into the ground in front as the blow lands (sneed 2026-12-03: "slam into the ground forward").
+	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
+	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
+						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
+	if (Sim && !bImpale && bSlamKind && View.weapon.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(View.weapon).flag("visual.groundSlam", false) &&
+		View.motionClip.valid() && !Pawn.PinTip.IsNearlyZero())
+	{
+		const colony::MotionClip* Clip = Sim->combat().motion().clip(View.motionClip);
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Self = Pawns ? Pawns->FindPawn(View.id) : nullptr;
+		FVector Ground;
+		if (Clip && Clip->hitSeconds > 0.05f && Self && WeaponSlamGround(*Self, Ground))
+		{
+			Chest = Ground;
+			const float Hit = Clip->hitSeconds;
+			const float Rate = FMath::Max(0.05f, View.motionRate);
+			const float In = MeleePose::EaseInOut(FMath::Clamp((View.motionTime - 0.6f * Hit) / (0.4f * Hit), 0.0f, 1.0f));
+			const float Out = 1.0f - MeleePose::EaseInOut(FMath::Clamp((View.motionTime - Hit - 0.3f * Rate) / (0.4f * Rate), 0.0f, 1.0f));
 			Want = In * Out;
 		}
 	}

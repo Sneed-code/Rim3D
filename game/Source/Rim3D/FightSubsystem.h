@@ -206,6 +206,19 @@ public:
 	int32 GetMuzzleShots() const { return MuzzleShots; }
 	/** A war machine losing a part to damage (MachineRig.h shed): sparks, metal chips and a puff of smoke at At. */
 	void SpawnMachineDebris(const FVector& At);
+	/** How a machine was struck (sneed 2026-12-03: "sparks, clunks etc matching what hits them"). */
+	enum class EMachineHit : uint8 { Bullet, Sharp, Blunt };
+	/** A blow or shot on a machine's plate: a bullet a tight bright spray and a fleck of paint; a blade a long screeching
+	 *  fan of sparks along the cut; a club or hammer a heavy burst, grit and a jolt. No blood. */
+	void SpawnMachineHit(const FVector& At, const FVector& Direction, EMachineHit Kind, float Amount);
+	/** Armour plates thrown off a machine as it is torn up: thin dark metal slabs that tumble and lie where they land. */
+	void SpawnMachinePlates(const FVector& At, int32 Count, float SizeScale);
+	/** A badly hurt machine spitting sparks and smoke from its wounds (Severity 0 to 1). */
+	void SpawnMachineDamageFx(const FVector& At, float Severity);
+	/** A machine breaking down as it dies: a shower of sparks, arcs, smoke and a ring of plates. */
+	void SpawnMachineBreakdown(const FVector& At, float SizeScale);
+	int32 GetMachineHits() const { return MachineHits; }
+	int32 GetMachinePlates() const { return MachinePlatesThrown; }
 	int32 GetTracersArrived() const { return TracersArrived; }
 	/** Tracers given up on: the bullet never showed in a snapshot, or flew too far or too long without a hit. */
 	int32 GetTracersDropped() const { return TracersDropped; }
@@ -305,6 +318,11 @@ public:
 	/** The picture of a melee blow landing at `At` (world cm), going along `Direction`: blood and a flinch on
 	 *  flesh, sparks on armor or a blocking weapon, chips on a building (docs/design/melee-draw.md). The same
 	 *  effects a bullet's arrival makes; nothing here changes the sim. */
+	/** A heavy blow driven into the ground (defs `visual.groundSlam`, the zeushammer's overhead slam, sneed 2026-12-03): a
+	 *  ring of dust and grit thrown out, electric arcs crawling over the spot, a cold flash and a thump that shakes the
+	 *  camera near the player. */
+	void SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction);
+	int32 GetGroundSlams() const { return GroundSlams; }
 	void SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::Entity Attacker, colony::Entity Target, const FVector& At,
 		const FVector& Direction, int32 Part, float Amount, float Stopped = 0.0f);
 
@@ -394,6 +412,10 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lights;
+	/** Plates thrown off machines (SpawnMachinePlates), oldest first; the oldest go once there are too many. */
+	TArray<TWeakObjectPtr<AActor>> MachinePlates;
+	int32 MachineHits = 0;
+	int32 MachinePlatesThrown = 0;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;
@@ -442,6 +464,7 @@ private:
 	int64 LastFireStep = -1;
 	/** The zeushammer's electric bursts drawn (for the smokes). */
 	int32 ElectricBursts = 0;
+	int32 GroundSlams = 0;
 	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;

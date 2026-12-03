@@ -1962,6 +1962,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		{
 			// -GunRangeMachines: the machines turn and fight when shot, and are never downed (sneed 2026-11-30).
 			PhaseNumbers.Add(TEXT("machines_turned"), State->MachinesTurned);
+			// sneed 2026-12-03: sparks by what struck them (no blood), plates thrown as parts go.
+			if (UFightSubsystem* MachineFight = GetWorld()->GetSubsystem<UFightSubsystem>())
+			{
+				PhaseNumbers.Add(TEXT("machine_hits_drawn"), MachineFight->GetMachineHits());
+				PhaseNumbers.Add(TEXT("machine_plates_thrown"), MachineFight->GetMachinePlates());
+			}
 			if (USimSubsystem* MB = Bridge())
 			{
 				for (const FGunRangeTarget& T : State->Targets)

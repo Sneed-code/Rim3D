@@ -825,3 +825,39 @@ TEST_CASE("sound: a corpse makes no vocals when shot or hit, but the blow itself
         CHECK(p.cue.rfind("Voice_", 0) != 0);
     }
 }
+
+TEST_CASE("sound: a machine struck rings like steel, by what struck it (sneed 2026-12-03)") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Entity machine = static_cast<Entity>(21);
+    const Entity person = static_cast<Entity>(22);
+    const DefId militor = db.idOf("Things", "Mech_Militor");
+    const DefId human = db.idOf("Things", "Human");
+    if (!militor.valid()) { CHECK(false); return; }
+    const SoundDefOf defOf = [&](Entity e) { return e == machine ? militor : e == person ? human : DefId{}; };
+    const auto cues = [&](const Event& e) {
+        std::vector<std::string> out;
+        for (const SoundPlay& p : soundTestPlay(db, e, defOf)) out.push_back(p.cue);
+        return out;
+    };
+    const auto has = [](const std::vector<std::string>& v, const char* c) { return std::find(v.begin(), v.end(), c) != v.end(); };
+    Event blow;
+    blow.type = EventType::MeleeHit;
+    blow.message = "hit";
+    blow.hit = ProjectileHitKind::Pawn;
+    blow.target = machine;
+    blow.def = db.idOf("Things", "Melee_Mace");
+    const auto mace = cues(blow);
+    CHECK(has(mace, "Hit_Blunt_Steel"));
+    CHECK(has(mace, "Melee_Clang"));
+    blow.def = db.idOf("Things", "Melee_Longsword");
+    CHECK(has(cues(blow), "Hit_Sharp_Steel"));
+    blow.target = person;  // a person still sounds like flesh
+    CHECK_FALSE(has(cues(blow), "Hit_Sharp_Steel"));
+    Event shot;
+    shot.type = EventType::ProjectileHit;
+    shot.hit = ProjectileHitKind::Pawn;
+    shot.target = machine;
+    shot.def = db.idOf("Things", "Bullet_Revolver");
+    CHECK(has(cues(shot), "Impact_Steel"));
+}

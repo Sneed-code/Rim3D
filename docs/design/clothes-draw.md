@@ -69,7 +69,7 @@ body by MPFB.
 - **Worn look and wet**: `M_MH_Garment` keeps the torn holes and darkening from the wear (custom data 3) and the
   wetness of the wearer (12).
 - **Layers**: all garments are made to sit on the skin, so a top is pushed out along its normals over trousers (1.5 cm
-  for a piece over the torso, 0.8 cm for legwear so its waistband covers the skin kept above it, 0.6 cm more per layer above the skin; custom data 5, `FSimWornPiece::Puff`).
+  for a piece over the torso, 0.8 cm for legwear so its waistband covers the skin kept above it, 0.6 cm more per layer above the skin; custom data 5, `FSimWornPiece::Puff`). Since 2026-12-03 a top's 1.5 cm is only round the waist and hips (`FSimWornPiece::PuffWaist`, custom data 6): full below 104 cm of the body's rest height, none above 116 cm (pre-skinned position in M_MH_Garment, so in any pose). Pushed out everywhere, a top stood 1.5 cm off the shoulders and chest, which sneed saw on the title screen ("clothes don't sit on shoulders / chest ... it floats"); the title's outfit takes the same puff.
 - **Following the body**: each garment is a skinned mesh component on the body's leader pose; the body's morph weights
   are copied onto it when they change.
 - **Hats**: a drawn overhead piece switches the strand hair to its under-a-hat groom (pressed flat above the brim, hanging
@@ -152,3 +152,11 @@ before the garments are exported) gives each garment point within 3 cm of the sk
 at most 8 bones a point (`skin_weight_mix`, tested in `tools/tests/test_garment_skin_weights.py`). Together with
 `follow_skin_morphs` a garment now keeps its place on any body type in any pose. The `garments-fit` art step makes the
 garments again.
+
+### Sitting on the shoulders (sneed, 2026-12-03)
+
+"Clothes still don't sit on shoulders / chest if they don't fit. It floats ... I see this on the title screen." The skin
+weights and morph following (above) were in sneed's game; what still lifted every top was the layering puff: 1.5 cm out
+along the normals over the whole garment, meant only to get a top over the trousers' waistband. Now that 1.5 cm fades out
+above the waist (`PuffWaist`), so the cloth lies on the shoulders, collarbones and chest of every body type; the jacket
+over a shirt keeps its 0.6 cm a layer everywhere. The title stage dresses its pawn with the same rule.

@@ -360,6 +360,15 @@
       "hitSeconds": 0.63
     },
     {
+      "defName": "Motion_Hammer_GroundSlam",
+      "kind": "Attack",
+      "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeAttackDownward",
+      "from": 0.1,
+      "to": 1.9,
+      "hitSeconds": 0.85,
+      "note": "zeushammer heavy (sneed 2026-12-03: 'an over head pull back then slam into the ground forward'): the melee axe's downward blow, raised high behind the head and driven straight down in front; Unreal turns the head into the ground (visual.groundSlam). Root measured as Motion_SS_HeavyDown (the same stretch)."
+    },
+    {
       "defName": "Motion_SS_HeavyDown",
       "kind": "Attack",
       "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeAttackDownward",

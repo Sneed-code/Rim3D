@@ -447,7 +447,7 @@ sword's plain attack (`Motion_TwoHand_Attack`), so the spin stays the blades' he
 **Heavies (sneed 2026-12-02).** "A strong attack takes x2 as long to do as a quick attack." `heavyVsLight` 2: the heavy's
 clip plays at whatever pace makes it last twice the moveset's average light blow (`MeleeSystem::soulsLightSeconds`, about
 2.4 s). Two-handed maces and hammers (`TwoHandHammer`, today the zeushammer): "a huge mallet whomp into the ground", the
-great sword's leap slam (`Motion_Hammer_LeapSlam`, a 1.4 m leap into an overhead blow into the ground, 2.4 m in all). Other
+great sword's leap slam (`Motion_Hammer_LeapSlam`, a 1.4 m leap into an overhead blow into the ground, 2.4 m in all). **Since 2026-12-03** (sneed: "an over head pull back then slam into the ground forward, the current one doesn't cut it") the zeushammer's standing heavy is `Motion_Hammer_GroundSlam`: the melee axe pack's downward blow, raised high behind the head and driven straight down in front (the leap slam stays the running heavy). The weapon's `visual.groundSlam` makes Unreal turn the head about the grip down into the ground 1.35 m in front as the blow lands (WeaponDrawSubsystem::ImpaleAim) and burst the ground there (UFightSubsystem::SpawnGroundSlam: a ring of dust and grit, a scorch, the zeushammer's arcs, a cold flash, a thump that shakes the camera near you), hit or miss. Other
 two-handers (`TwoHand`: longsword, monosword, breach axe): "a big horizontal arc that has footwork and moves them forward",
 the stepping high spin (`Motion_Hammer_ExecuteSpin`, a full turn into a head-high sweep, 2 m on). Both movesets are
 `noCharge`: the heavy never hangs drawn back.
@@ -472,3 +472,16 @@ or behind, hyper-armour wind-ups, rolls and finishers keep the older directional
 - The spear's flicking and jarring (the old swing path; it gets a moveset next).
 - More movesets: spear, greatsword, fists, animals; big creatures.
 - Damage, stats and scaling.
+
+## Corpses always take the blow (sneed 2026-12-03)
+
+"When I use the zeus hammer on a corpse often it doesn't seem to break it up, the corpse just seems immune." A swing at
+a corpse (the one before the player swinging at nobody, or a target that died) was struck along lines at the aim height:
+over a body lying flat, or past it once a heavy's leap carried the swing on, they met nothing and the blow was a miss. Now
+a blow whose target is a corpse lying within the swing's reach (from where the attack began, where the body is, or the
+blow's end; `reach` + `reachSlack` + `corpseReachExtra`) always lands on it (MeleeSystem::strike), on a part still there
+(the trunk half the time, else a limb or the head, picked from the swing's seed), so the overkill piles take it apart limb
+by limb and then burst the trunk (body-health.md). The bigger cause: a line that did meet the body often met a part
+already cut off (the head or a limb), and Health drops a blow on a gone part, so every blow after the first did nothing.
+Such a blow now goes on a part still there the same way, at full weight. Test: zeushammer heavies on a corpse land every
+time and gib it (in 9 blows).

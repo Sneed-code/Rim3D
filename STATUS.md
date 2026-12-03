@@ -2,6 +2,20 @@
 
 Updated 2026-12-03.
 
+Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
+data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",
+`monsters.md` "Fighting machines"): **tops no longer float over the shoulders and chest** on any body, the title screen
+too: the 1.5 cm a top was pushed out to go over trousers is now only round the waist and hips. **The zeushammer's strong
+attack is an overhead pull back and a slam straight down into the ground in front**: the head goes into the ground, which
+bursts in dust, grit and electricity with a thump that shakes the camera. **A blow at a corpse always lands** (it was
+passing over bodies lying flat, or past them after a leap) and is spread over its parts, so the hammer takes a corpse
+apart limb by limb, then bursts it. **Machines**: no blood; bullets throw bright sparks and ping off as steel, blades
+screech a fan of sparks along the cut, clubs and hammers clang with a heavy burst, and the machine rocks with each hit;
+armour plates come flying off as parts are lost (more parts to lose on the trooper, reaper, breacher, scorcher and
+borer); badly hurt they spit sparks and smoke and their stride stutters; they break down in a shower of sparks, arcs,
+smoke and plates when they die; their clips now blend instead of snapping, and a standing machine turns its whole body
+to face what it fights, stepping round.
+
 Jump pack, kestrel gunship, ridable skyrider drone, batch 18 (sneed, 2026-12-03; sim, data, Neon and Codex models,
 Unreal; `aircraft.md`, `codex-models.md` "Batch 18"): **the jump pack** (RimWorld's: 23.9 m range, 100 chemfuel for five
 jumps) is worn on the back; T jumps, **T again in the air bursts to the crosshair** with blue flames and a roar, arcing

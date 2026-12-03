@@ -33,6 +33,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptation.h"
 #include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -2678,10 +2679,31 @@ namespace
 		Puff->DefaultValue = 0.0f;
 		Puff->bUseCustomPrimitiveData = true;
 		Puff->PrimitiveDataIndex = MakeHumanGarmentPuffIndex;
+		// The waistband puff (custom primitive data 6, FSimWornPiece::PuffWaist) only round the waist and hips, where a top
+		// goes over trousers: full below MakeHumanPuffWaistFullCm of the body's rest height (pre-skinned, so any pose), none
+		// above MakeHumanPuffWaistNoneCm. Pushed out over the shoulders and chest too, a top stood off the skin there
+		// (sneed 2026-12-03: "clothes don't sit on shoulders / chest ... it floats").
+		auto* PuffWaist = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -400, 1000));
+		PuffWaist->ParameterName = TEXT("PuffWaist");
+		PuffWaist->DefaultValue = 0.0f;
+		PuffWaist->bUseCustomPrimitiveData = true;
+		PuffWaist->PrimitiveDataIndex = MakeHumanGarmentPuffWaistIndex;
+		auto* Rest = Cast<UMaterialExpressionPreSkinnedPosition>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionPreSkinnedPosition::StaticClass(), -400, 1100));
 		auto* PuffNormal = Cast<UMaterialExpressionVertexNormalWS>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -400, 900));
-		auto* PuffOffset = Cast<UMaterialExpressionMultiply>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionMultiply::StaticClass(), -200, 850));
-		PuffOffset->A.Connect(0, PuffNormal);
-		PuffOffset->B.Connect(0, Puff);
+		auto* PuffOffset = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -200, 900));
+		PuffOffset->OutputType = CMOT_Float3;
+		PuffOffset->Description = TEXT("GarmentPuff");
+		PuffOffset->Code = FString::Printf(TEXT("float w = 1.0 - saturate((Rest.z - %.1f) / %.1f); return Normal * (Puff + PuffWaist * w);"),
+			MakeHumanPuffWaistFullCm, MakeHumanPuffWaistNoneCm - MakeHumanPuffWaistFullCm);
+		PuffOffset->Inputs.SetNum(4);
+		PuffOffset->Inputs[0].InputName = TEXT("Normal");
+		PuffOffset->Inputs[1].InputName = TEXT("Puff");
+		PuffOffset->Inputs[2].InputName = TEXT("PuffWaist");
+		PuffOffset->Inputs[3].InputName = TEXT("Rest");
+		PuffOffset->Inputs[0].Input.Connect(0, PuffNormal);
+		PuffOffset->Inputs[1].Input.Connect(0, Puff);
+		PuffOffset->Inputs[2].Input.Connect(0, PuffWaist);
+		PuffOffset->Inputs[3].Input.Connect(0, Rest);
 		UMaterialEditingLibrary::ConnectMaterialProperty(PuffOffset, TEXT(""), MP_WorldPositionOffset);
 		MhAddWetness(Material, 0.45f, 0.35f);
 		Material->PostEditChange();

@@ -302,3 +302,45 @@ TEST_CASE("Health: severAt takes off a limb or the head, never the torso") {
     CHECK((sim->health().severed(pawn) & kSeveredHead) != 0);
     CHECK_FALSE(sim->health().severAt(pawn, head));  // already off
 }
+
+TEST_CASE("Zeushammer: heavy slams on a corpse lying ahead always land and break it apart (sneed 2026-12-03)") {
+    auto sim = execTestSim(7);
+    entt::registry& reg = sim->things().registry();
+    const Entity hero = execTestHero(*sim, 30.5f, 30.5f);
+    execTestFace(*sim, hero, 1.0f, 0.0f);
+    const Entity body = execTestFoe(*sim, 32.0f, 30.5f);
+    sim->submit(DamagePawnCommand{body, "Blunt", 100.0f, sim->combat().hitboxPart(body, "torso")});
+    for (int i = 0; i < 3; ++i) {
+        sim->step();
+    }
+    EXEC_REQUIRE(reg.get<Health>(body).dead);
+    EXEC_REQUIRE(sim->melee().corpseAhead(hero) == body);
+    int swings = 0;
+    int hits = 0;
+    for (; swings < 40 && !sim->health().gibbed(body); ++swings) {
+        // Back where it began each time (a heavy leaps on) and facing the body: the corpse stays ahead.
+        Position& p = reg.get<Position>(hero);
+        p.x = 30.5f;
+        p.y = 30.5f;
+        execTestFace(*sim, hero, 1.0f, 0.0f);
+        reg.remove<Stamina>(hero);
+        SoulsPress press;
+        press.heavy = true;
+        std::string why;
+        if (!sim->melee().soulsAttack(hero, kNoEntity, true, press, &why)) {
+            MESSAGE(why);
+            break;
+        }
+        for (int s = 0; s < 240 && !(s > 2 && sim->melee().ready(hero)); ++s) {
+            sim->step();
+            for (const Event& e : sim->events()) {
+                hits += e.type == EventType::MeleeHit && e.target == body && e.message == "hit" ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE("zeushammer heavies on a corpse: " << hits << " of " << swings << " landed; severed " << sim->health().severed(body)
+                                                << ", gibbed " << sim->health().gibbed(body));
+    CHECK(hits == swings);
+    CHECK(sim->health().severed(body) != 0);
+    CHECK(sim->health().gibbed(body));
+}
