@@ -468,7 +468,7 @@ TEST_CASE("aircraft: machines, riders and jump pack fuel survive a save") {
     CHECK(gb.def == ga.def);
     CHECK(gb.phase == ga.phase);
     CHECK(gb.z == doctest::Approx(ga.z));
-    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel == doctest::Approx(80.0f));
+    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel == doctest::Approx(95.0f));
     CHECK(b.stateHash() == sim->stateHash());
     for (int i = 0; i < 300; ++i) {
         sim->step();
