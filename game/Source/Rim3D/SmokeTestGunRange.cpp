@@ -197,6 +197,7 @@ namespace
 		float HitWorstInCm = 0.0f;
 		FVector HitHandRestL = FVector::ZeroVector;
 		float HitWorstOutCm = 0.0f;
+		int32 HitRifle = 0;
 		TArray<int32> BowGuns;
 		int32 BowTour = 0;
 		bool bBowFired = false;
@@ -1701,6 +1702,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						Rifle = G->GetGuns()[i].Def == TEXT("Gun_BoltActionRifle") ? i : Rifle;
 					}
 					G->SelectGun(Rifle);
+					State->HitRifle = Rifle;
 					// The nearest standing target that only stands (no running off or fists).
 					float Best = 1e9f;
 					for (const FGunRangeTarget& T : State->Targets)
@@ -1745,7 +1747,22 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				const auto InActor = [Target](const FVector& World) { return Target->GetActorTransform().InverseTransformPositionNoScale(World); };
 				if (State->HitFiredAt < 0.0f)
 				{
-					if (State->StepTime > 1.5f && TargetMesh && Fight->Fire())
+					// The rifle can still be on its way to the hands (the first pick can come before the rack is set):
+					// pick it again until it is held, and give up on a shot that never fires instead of waiting for ever.
+					if (G->GetHeldRackIndex() != State->HitRifle)
+					{
+						G->SelectGun(State->HitRifle);
+					}
+					if (State->StepTime > 30.0f)
+					{
+						const colony::ThingView* MeView = B->GetCurrentSnapshot().find(State->Player);
+						Fail(FString::Printf(TEXT("gunrange: hit record: shot %d never fired in 30 s (direct %d, held rack %d of rifle %d, weapon %s, speed %d)"),
+							State->HitShot, P->IsDirectMode() ? 1 : 0, G->GetHeldRackIndex(), State->HitRifle,
+							MeView && MeView->weapon.valid() ? UTF8_TO_TCHAR(B->GetDefs()->get(MeView->weapon).defName().c_str()) : TEXT("none"), B->GetSpeed()));
+						State->HitShot = 3;
+						break;
+					}
+					if (State->StepTime > 1.5f && TargetMesh && G->GetHeldRackIndex() == State->HitRifle && Fight->Fire())
 					{
 						State->HitFiredAt = State->StepTime;
 						State->HitFrame = 0;
