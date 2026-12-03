@@ -17,6 +17,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -59,19 +60,33 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		}
 		return nullptr;
 	};
-	const auto Aim = [=, this](float X, float Y, float UpM, float ZoomNotches)
+	// The overseer camera keeps its focus on the ground, so a machine up in the air is centred by focusing on the ground
+	// point behind it along the view (where the line from the camera through the machine meets the ground).
+	const auto AimWorld = [=, this](const FVector& Where, float ZoomNotches)
 	{
 		if (AOverseerPawn* Pawn = Overseer() ? Overseer()->GetOverseerPawn() : nullptr)
 		{
 			Pawn->ResetView();
 			Pawn->Zoom(ZoomNotches);
-			Pawn->FocusOn(Bridge()->SimToWorld(X, Y, 0) + FVector(0.0, 0.0, UpM * 100.0));
+			const FVector Look = FRotator(-Pawn->GetTilt(), Pawn->GetYaw(), 0.0).Vector();
+			const double GroundZ = Bridge()->SimToWorld(static_cast<float>((Where.X - AircraftSmokeOrigin.X) / 100.0), static_cast<float>((Where.Y - AircraftSmokeOrigin.Y) / 100.0), 0).Z;
+			const double Up = FMath::Max(0.0, Where.Z - GroundZ);
+			Pawn->FocusOn(Where + Look * (Up / FMath::Max(0.2, -Look.Z)));
 			Pawn->SnapCamera();
 		}
 	};
-	const auto AimAt = [=](uint32 Id, float ZoomNotches)
+	const auto Aim = [=, this](float X, float Y, float UpM, float ZoomNotches)
 	{
-		if (const colony::AircraftView* V = Find(Id))
+		AimWorld(Bridge()->SimToWorld(X, Y, 0) + FVector(0.0, 0.0, UpM * 100.0), ZoomNotches);
+	};
+	const auto AimAt = [=, this](uint32 Id, float ZoomNotches)
+	{
+		FVector Drawn;
+		if (Air() && Air()->GetLocation(Id, Drawn))
+		{
+			AimWorld(Drawn, ZoomNotches);
+		}
+		else if (const colony::AircraftView* V = Find(Id))
 		{
 			Aim(V->x, V->y, V->z - V->ground, ZoomNotches);
 		}
@@ -125,8 +140,20 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			Fail(TEXT("The overseer camera did not start"));
 			return;
 		}
-		const colony::Sim* Sim = B->GetSim();
+		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim());
 		State->Home = Sim && Sim->stockpileCell() ? *Sim->stockpileCell() : colony::CellPos{128, 128, 0};
+		// A clearing for the pad and the colonists: no trees through the airframe.
+		for (int32 Dy = -40; Dy <= 40; ++Dy)
+		{
+			for (int32 Dx = -25; Dx <= 55; ++Dx)
+			{
+				const colony::CellPos C{State->Home.x + Dx, State->Home.y + Dy, 0};
+				if (Sim && C.x >= 0 && C.y >= 0 && C.x < Sim->map().width() && C.y < Sim->map().height())
+				{
+					Sim->plants().remove(C);
+				}
+			}
+		}
 		colony::AircraftCommand Spawn;
 		Spawn.action = colony::AircraftAction::Spawn;
 		Spawn.def = "Gunship_Kestrel";
@@ -262,6 +289,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Ride.WarmupSeconds = 5.0f;
 	Ride.MeasureSeconds = 2.0f;
 	Ride.ScreenshotAt = 1.5f;
+	Ride.Setup = [=]() { AimAt(State->Drone, 5.0f); };
 	Ride.OnFrame = [=, this]()
 	{
 		const colony::AircraftView* V = Find(State->Drone);

@@ -1275,7 +1275,10 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 		ClearSpawned();
 	}
 	UE_LOG(LogSmoke, Display, TEXT("Phase %s"), *Phases[Index].Name);
-	Phases[Index].Setup();
+	if (Phases[Index].Setup)
+	{
+		Phases[Index].Setup();
+	}
 }
 
 void USmokeTestSubsystem::Tick(float DeltaTime)
