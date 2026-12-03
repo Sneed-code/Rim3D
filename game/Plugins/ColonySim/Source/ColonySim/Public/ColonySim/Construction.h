@@ -68,6 +68,13 @@ struct NoRepair {
     uint8_t set = 1;
 };
 
+// A building the player ordered moved (M on the selected building, docs/design/construction.md "Moving"): a constructor
+// uninstalls it, walks to `to` and installs it there facing `rot` (RimWorld's reinstall).
+struct MovePlan {
+    CellPos to;
+    Rot4 rot = Rot4::North;
+};
+
 // The numbers in the ConstructionRules def (with these values when the def is missing).
 struct ConstructionNumbers {
     double buildWorkPerSecond = 1.7;  // work a pawn at construction speed 1 does per game second

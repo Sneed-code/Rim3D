@@ -110,14 +110,16 @@ const char* soundPlantCutCue(const Def& plant) {
 
 // The building sound for a frame's building (or plan): its build menu category and material.
 std::string soundBuildCue(const DefDatabase& db, const Def* building, DefId stuff) {
-    if (building == nullptr) return "Work_Build";
-    const Def* made = db.find("Things", building->text("frameOf"));
-    const Def& b = made != nullptr ? *made : *building;
-    const std::string category = b.text("designationCategory");
-    if (category == "Power" || b.has("comps.power") || b.number("power.consumption", 0.0) != 0.0) return "Work_Build_Electric";
-    if (category == "Furniture" || category == "Joy") return "Work_Build_Furniture";
+    const Def* made = building != nullptr ? db.find("Things", building->text("frameOf")) : nullptr;
+    const Def* b = made != nullptr ? made : building;
+    if (b != nullptr) {
+        const std::string category = b->text("designationCategory");
+        if (category == "Power" || b->has("comps.power") || b->number("power.consumption", 0.0) != 0.0) return "Work_Build_Electric";
+        if (category == "Furniture" || category == "Joy") return "Work_Build_Furniture";
+    }
     std::string material = soundMaterialOf(db, stuff);
-    if (material.empty()) material = soundMaterialOf(db, b.id());
+    if (material.empty() && b != nullptr) material = soundMaterialOf(db, b->id());
+    if (material.empty() && b == nullptr) return "Work_Build";
     if (material == "Steel") return "Work_Build_Steel";
     if (material == "Stone") return "Work_Build_Stone";
     return "Work_Build_Wood";

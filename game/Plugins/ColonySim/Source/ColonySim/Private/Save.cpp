@@ -528,6 +528,7 @@ struct SaveEntity {
     std::optional<Inspired> inspired;            // section "inspirations" (C25)
     std::optional<AwayPawn> away;                // section "maps" (W5)
     std::optional<Window> window;                // section "windows" (docs/design/windows.md)
+    std::optional<MovePlan> movePlan;            // section "workHere": M ordered this building moved
     std::optional<SaveMark> noRepair;            // section "workHere": R switched repair off for this building
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
 };
@@ -1403,6 +1404,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
+            ar.value("thing", c.thing);
+            ar.group("cell", [&] { saveCell(ar, c.cell); });
+            ar.value("rot", c.rot);
+            ar.value("cancel", c.cancel);
+            ar.require(static_cast<int>(c.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -2059,7 +2066,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::RepairBuilding, "the save file has a bad job");
+    ar.require(job.type <= JobType::MoveBuilding, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -4560,6 +4567,11 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("growingZone", f.growingZone);
         });
         saveParts(ar, "noRepair", e, &SaveEntity::noRepair, [&](SaveMark&) {});
+        saveParts(ar, "movePlan", e, &SaveEntity::movePlan, [&](MovePlan& m) {
+            ar.group("to", [&] { saveCell(ar, m.to); });
+            ar.value("rot", m.rot);
+            ar.require(static_cast<int>(m.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        });
     });
     // New sections go here, at the end.
 }
@@ -4806,6 +4818,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<NoRepair>(e)) {
         out.noRepair = SaveMark{};
+    }
+    if (const MovePlan* plan = reg.try_get<MovePlan>(e)) {
+        out.movePlan = *plan;
     }
     {
         const MadeOf* made = reg.try_get<MadeOf>(e);
@@ -5265,6 +5280,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.noRepair) {
         reg.emplace<NoRepair>(entity);
+    }
+    if (e.movePlan) {
+        reg.emplace<MovePlan>(entity, *e.movePlan);
     }
     if (e.apparel) {
         const SaveApparel& a = *e.apparel;

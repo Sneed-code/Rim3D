@@ -179,6 +179,18 @@ tick is 1.44 game seconds). Repair is on for every building until R on the selec
 (`SetRepairCommand`, the `NoRepair` part, saved in section `workHere`); a building marked to come down or on fire is
 not repaired. Unlike RimWorld it is not limited to the home area.
 
+## Moving (sneed 2026-12-03)
+
+RimWorld's reinstall, simplified. M on one selected built building that can be moved (anything with a build menu
+category except Structure, Floors, Ship and Earthworks, and not a door or wall; a def can say `building.minifiable`
+false) carries its ghost on the cursor like a plan; R turns it and a click picks the new place
+(`MoveBuildingCommand`, the `MovePlan` part, saved in section `workHere`). The new cells must be free ground with no
+other building or plan (its own cells count as free). The `MoveBuildings` task of Construction sends a constructor
+beside it to take it up: 200 RimWorld ticks of construction work (RimWorld's default `uninstallWork`), then it walks
+to a cell beside the new place and puts it down there, the same thing with its hit points, stuff and contents. Ours:
+the building stays standing in its old place while the constructor walks over (no minified item yet). M again calls it
+off.
+
 ## Doors take the wall's material
 
 A door planned on a wall or wall plan (or right beside one) is made of the wall's material when that material can make

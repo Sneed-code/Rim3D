@@ -93,6 +93,8 @@ enum class JobStepKind : uint8_t {
     ButcherWork,    // cut the corpse up at the butcher table
     RearmWork,      // set the job's sprung trap again (DefenseJobs.cpp)
     RepairWork,     // put a building's hit points back (RepairJobs.cpp)
+    UninstallWork,  // take a building up to move it (RepairJobs.cpp)
+    InstallWork,    // put the moved building down in its new place
     ButcherFinish,  // the meat and leather appear and the corpse is gone
     OperateGoto,     // operations (SurgeryJobs.cpp)
     OperatePickUp,
@@ -155,6 +157,7 @@ constexpr JobStepKind kJobsHandleSteps[] = {JobStepKind::ApproachAnimal, JobStep
 constexpr JobStepKind kJobsExtinguishSteps[] = {JobStepKind::GotoTouch, JobStepKind::ExtinguishWork};
 constexpr JobStepKind kJobsRearmSteps[] = {JobStepKind::GotoTouch, JobStepKind::RearmWork};
 constexpr JobStepKind kJobsRepairSteps[] = {JobStepKind::GotoCell, JobStepKind::RepairWork};
+constexpr JobStepKind kJobsMoveSteps[] = {JobStepKind::GotoCell, JobStepKind::UninstallWork, JobStepKind::GotoCell, JobStepKind::InstallWork};
 constexpr JobStepKind kJobsFeedPrisonerSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::ApproachPrisoner,
                                                   JobStepKind::FeedWork};
 constexpr JobStepKind kJobsChatSteps[] = {JobStepKind::ApproachPrisoner, JobStepKind::ChatWork};
@@ -249,6 +252,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::Butcher: return {kJobsButcherSteps, static_cast<int>(std::size(kJobsButcherSteps))};
         case JobType::RearmTrap: return {kJobsRearmSteps, static_cast<int>(std::size(kJobsRearmSteps))};
         case JobType::RepairBuilding: return {kJobsRepairSteps, static_cast<int>(std::size(kJobsRepairSteps))};
+        case JobType::MoveBuilding: return {kJobsMoveSteps, static_cast<int>(std::size(kJobsMoveSteps))};
         case JobType::Party: return {kJobsPartySteps, static_cast<int>(std::size(kJobsPartySteps))};
         case JobType::SeekShelter: return {kJobsShelterSteps, static_cast<int>(std::size(kJobsShelterSteps))};
         case JobType::Operate: return {kJobsOperateSteps, static_cast<int>(std::size(kJobsOperateSteps))};
@@ -287,6 +291,8 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::ButcherWork:
         case JobStepKind::RearmWork:
         case JobStepKind::RepairWork:
+        case JobStepKind::UninstallWork:
+        case JobStepKind::InstallWork:
         case JobStepKind::PartyWork:
         case JobStepKind::OperateWork:
         case JobStepKind::Eat:
@@ -341,6 +347,7 @@ const char* jobTypeName(JobType type) {
         case JobType::Earthworks: return "Earthworks";
         case JobType::WindowWork: return "WindowWork";
         case JobType::RepairBuilding: return "RepairBuilding";
+        case JobType::MoveBuilding: return "MoveBuilding";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -730,6 +737,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             return 2;
         case JobType::RearmTrap:
         case JobType::RepairBuilding:
+        case JobType::MoveBuilding:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::ManArtillery:  // the gun's crew post: a refueller may still bring it ammunition
@@ -1622,6 +1630,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::RepairBuilding) {
         return failCheckRepair(pawn, job, why);
     }
+    if (job.type == JobType::MoveBuilding) {
+        return failCheckMove(pawn, job, why);
+    }
     if (job.type == JobType::ManArtillery) {
         return failCheckMan(pawn, job, why);
     }
@@ -1828,6 +1839,10 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return rearmWork(pawn, job, why);
         case JobStepKind::RepairWork:
             return repairWork(pawn, job, why);
+        case JobStepKind::UninstallWork:
+            return uninstallWork(pawn, job, why);
+        case JobStepKind::InstallWork:
+            return installWork(pawn, job, why);
         case JobStepKind::ApproachPrisoner:
             return approachPrisoner(pawn, job, why);
         case JobStepKind::FeedWork:

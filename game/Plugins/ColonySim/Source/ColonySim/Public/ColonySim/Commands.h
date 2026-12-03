@@ -1315,6 +1315,15 @@ struct SetRepairCommand {
     bool repair = true;
 };
 
+// M on a selected building: a constructor moves it so its footprint starts at `cell` facing `rot` (RimWorld's
+// reinstall). `cancel` takes the order back. Fails for a building that can't be moved or a place it can't go.
+struct MoveBuildingCommand {
+    Entity thing = kNoEntity;
+    CellPos cell;
+    Rot4 rot = Rot4::North;
+    bool cancel = false;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1354,7 +1363,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
-                             SetRepairCommand>;
+                             SetRepairCommand, MoveBuildingCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

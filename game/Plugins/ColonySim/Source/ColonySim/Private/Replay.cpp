@@ -96,6 +96,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["area"] = replayRectJson(cancelEarth->area);
         return j;
     }
+    if (const auto* moveCmd = std::get_if<MoveBuildingCommand>(&logged.command)) {
+        j["thing"] = entt::to_integral(moveCmd->thing);
+        j["cell"] = {moveCmd->cell.x, moveCmd->cell.y, moveCmd->cell.level};
+        j["rot"] = static_cast<int>(moveCmd->rot);
+        j["cancel"] = moveCmd->cancel;
+        return j;
+    }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(setRepair->thing);
         j["repair"] = setRepair->repair;
@@ -726,6 +733,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
                                           std::is_same_v<Type, SetRepairCommand> ||
+                                          std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> ||
@@ -2162,6 +2170,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "MoveBuilding") {
+            MoveBuildingCommand c;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            int rot = 0;
+            if (!r.integer(j, "thing", thing, where) || !r.integer(j, "rot", rot, where) || !r.flag(j, "cancel", c.cancel, where)) {
+                return false;
+            }
+            const auto cell = j.find("cell");
+            if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() ||
+                !(*cell)[1].is_number_integer() || !(*cell)[2].is_number_integer() || rot < 0 || rot > 3) {
+                return r.fail(where + ".cell must be [x, y, level] and rot 0 to 3");
+            }
+            c.thing = static_cast<Entity>(thing);
+            c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
+            c.rot = static_cast<Rot4>(rot);
             out.command = c;
             return true;
         }

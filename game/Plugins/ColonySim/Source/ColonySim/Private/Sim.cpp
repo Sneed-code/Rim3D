@@ -1503,6 +1503,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* moveCmd = std::get_if<MoveBuildingCommand>(&command)) {
+        if (!jobs_->orderMove(moveCmd->thing, moveCmd->cell, moveCmd->rot, moveCmd->cancel, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&command)) {
         entt::registry& reg = things_->registry();
         if (!things_->spawned(setRepair->thing) || !reg.all_of<Footprint, HitPoints>(setRepair->thing) ||
@@ -3375,6 +3381,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.sizeY = rect.sizeY;
             view.markedForDeconstruct = reg.all_of<MarkedForDeconstruct>(entity);
             view.noRepair = reg.all_of<NoRepair>(entity);
+            if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
+                view.moving = true;
+                view.moveTo = plan->to;
+                view.moveRot = plan->rot;
+            }
             if (const Door* door = reg.try_get<Door>(entity)) {
                 view.doorOpen = door->openFraction(doorNumbers_);
             }
@@ -4480,6 +4491,10 @@ uint64_t Sim::stateHash() const {
             h.add(fuel->amount);
             h.add(fuel->autoRefuel);
             h.add(fuel->fillOrdered);
+        }
+        if (const MovePlan* plan = reg.try_get<MovePlan>(e)) {
+            simHashCell(h, plan->to);
+            h.add(static_cast<int>(plan->rot));
         }
         if (reg.all_of<NoRepair>(e)) {
             h.add(static_cast<uint64_t>(0x4e6f526570ULL));

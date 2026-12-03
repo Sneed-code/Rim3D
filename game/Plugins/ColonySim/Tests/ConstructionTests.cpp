@@ -913,3 +913,42 @@ TEST_CASE("Repair: a constructor puts a damaged wall's hit points back, at RimWo
     sim.step();
     CHECK(buildCount(sim, EventType::CommandFailed) == 1);
 }
+
+TEST_CASE("Moving: a constructor takes a stove up and puts it down in its new place, as it was; walls can't be moved") {
+    Sim sim = buildSim();
+    buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    entt::registry& reg = sim.things().registry();
+    const Entity stove = sim.things().spawn("FueledStove", CellPos{20, 20, 0}, 1, Rot4::North);
+    BUILD_REQUIRE(stove != kNoEntity);
+    reg.get<HitPoints>(stove).current = reg.get<HitPoints>(stove).max;
+    const Entity wall = sim.things().spawn("Wall", CellPos{5, 20, 0});
+    BUILD_REQUIRE(wall != kNoEntity);
+
+    sim.submit(MoveBuildingCommand{wall, CellPos{6, 20, 0}, Rot4::North, false});   // a wall stays
+    sim.submit(MoveBuildingCommand{stove, CellPos{5, 20, 0}, Rot4::North, false});  // onto the wall: no
+    sim.step();
+    CHECK(buildCount(sim, EventType::CommandFailed) == 2);
+    sim.submit(MoveBuildingCommand{stove, CellPos{26, 14, 0}, Rot4::East, false});
+    sim.step();
+    CHECK(buildCount(sim, EventType::CommandFailed) == 0);
+    CHECK(reg.all_of<MovePlan>(stove));
+    {
+        Snapshot snap;
+        sim.writeSnapshot(snap);
+        const ThingView* view = snap.find(stove);
+        BUILD_REQUIRE(view != nullptr);
+        CHECK(view->moving);
+        CHECK(view->moveTo == CellPos{26, 14, 0});
+    }
+
+    // 200 RimWorld ticks of work (288 game seconds at speed 1) and the walks.
+    const int steps = buildRunUntil(sim, 3000, [&] { return !reg.all_of<MovePlan>(stove); });
+    CHECK(steps > 288);
+    CHECK(sim.things().spawned(stove));
+    CHECK(reg.get<Footprint>(stove).origin == CellPos{26, 14, 0});
+    CHECK(reg.get<Footprint>(stove).rotation == Rot4::East);
+    CHECK(sim.map().buildingAt(CellPos{20, 20, 0}) == kNoEntity);
+    CHECK(sim.map().buildingAt(CellPos{26, 14, 0}) == stove);
+    CHECK(reg.get<HitPoints>(stove).current == reg.get<HitPoints>(stove).max);
+    CHECK(sim.stats().failedJobs == 0);
+}

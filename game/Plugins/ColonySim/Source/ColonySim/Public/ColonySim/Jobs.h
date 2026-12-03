@@ -312,7 +312,13 @@ public:
     bool orderWorkHere(Entity pawn, CellPos cell, std::string& error);
     static constexpr float kForcedWorkRadius = 12.0f;
     // A built building that is damaged and may be repaired (not marked off with NoRepair, not coming down, not burning).
-    bool wantsRepair(Entity building) const;  // metres around the clicked cell (sneed: "12 tile radius")
+    bool wantsRepair(Entity building) const;
+    // A built building the player may move (M): furniture, benches, machines; not walls, doors, floors or ship parts.
+    bool movable(Entity building) const;
+    // Why a building can't be moved to `to` facing `rot` (its own cells count as free), or empty when it can.
+    std::string whyNotMove(Entity building, CellPos to, Rot4 rot) const;
+    // MoveBuildingCommand.
+    bool orderMove(Entity building, CellPos to, Rot4 rot, bool cancel, std::string& error);  // metres around the clicked cell (sneed: "12 tile radius")
     // A player order: walk beside this mortar or rocket launcher and man it (ArtilleryJobs.cpp, docs/design/artillery.md)
     // until ordered off. Refused for a pawn the player controls, one that is drafted or fighting, or no way to the gun.
     bool orderMan(Entity pawn, Entity building, std::string& error);
@@ -837,6 +843,9 @@ private:
     StepResult rearmWork(Entity pawn, Job& job, std::string& why);
     bool failCheckRepair(Entity pawn, Job& job, std::string& why);
     StepResult repairWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckMove(Entity pawn, Job& job, std::string& why);
+    StepResult uninstallWork(Entity pawn, Job& job, std::string& why);
+    StepResult installWork(Entity pawn, Job& job, std::string& why);
 
     void startJob(Entity pawn, Job job);
     void tickJob(Entity pawn);

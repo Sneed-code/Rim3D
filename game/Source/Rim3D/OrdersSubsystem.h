@@ -161,6 +161,8 @@ public:
 	int32 ToggleDeconstruct(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** Takes back the plans and frames among them. Count of commands. */
 	int32 ToggleRepair(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** M on a selected building: the Build tool carries its ghost until a click picks the new place. */
+	bool StartMove(const USimSubsystem& Bridge, colony::Entity Thing);
 	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 
 	// ---- Tools ------------------------------------------------------------------------------
@@ -412,6 +414,10 @@ private:
 	int32 ResearchDoneSeen = -1;
 	// What the drag in hand would plan and cost, worked out again only when the drag changes.
 	uint64 PlanSignature = 0;
+	/** M: the building being moved; the Build tool then places it (MoveBuildingCommand) instead of planning. */
+	colony::Entity MoveThing = colony::kNoEntity;
+	int32 MoveSizeX = 1;
+	int32 MoveSizeY = 1;
 	FString PlanText;
 	bool bPlanAffordable = true;
 

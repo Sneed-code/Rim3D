@@ -43,6 +43,8 @@
 #include "ColonySim/Designations.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
@@ -703,6 +705,7 @@ bool UOrdersSubsystem::SetGrowCrop(const FString& DefName)
 void UOrdersSubsystem::SetTool(EOrderTool NewTool)
 {
 	bDragging = false;
+	MoveThing = colony::kNoEntity;
 	Tool = NewTool;
 	if (Tool == EOrderTool::Build && !BuildDef.valid())
 	{
@@ -749,6 +752,7 @@ bool UOrdersSubsystem::SelectBuilding(const FString& DefName, const FString& Stu
 	const colony::DefId Id = Option->Def;
 	const colony::DragShape Shape = Option->Drag;
 	bDragging = false;
+	MoveThing = colony::kNoEntity;
 	Tool = EOrderTool::Build;
 	BuildDef = Id;
 	BuildShape = Shape;
@@ -802,7 +806,35 @@ bool UOrdersSubsystem::CancelTool()
 	const bool bHadOne = Tool != EOrderTool::None || bDragging;
 	Tool = EOrderTool::None;
 	bDragging = false;
+	MoveThing = colony::kNoEntity;
 	return bHadOne;
+}
+
+bool UOrdersSubsystem::StartMove(const USimSubsystem& Bridge, colony::Entity Thing)
+{
+	// M (sneed 2026-12-03): the building's ghost follows the cursor like a plan; a click picks its new place, R turns it.
+	// A constructor then takes it up, carries the job over and puts it down there (colony::MoveBuildingCommand).
+	const colony::Sim* Sim = Bridge.GetSim();
+	const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Thing);
+	if (!Sim || !View || !Sim->jobs().movable(Thing))
+	{
+		Say(TEXT("That can't be moved"));
+		return false;
+	}
+	const entt::registry& Reg = Sim->things().registry();
+	const colony::Footprint* Foot = Reg.try_get<colony::Footprint>(Thing);
+	bDragging = false;
+	Tool = EOrderTool::Build;
+	BuildDef = View->def;
+	BuildStuff = View->stuff;
+	BuildShape = colony::DragShape::Single;
+	BuildRot = View->rotation;
+	PlanSignature = 0;
+	MoveThing = Thing;
+	MoveSizeX = Foot ? Foot->sizeX : 1;
+	MoveSizeY = Foot ? Foot->sizeY : 1;
+	Say(FString::Printf(TEXT("Moving %s: click its new place (R turns it, right click stops)"), *OrdCapital(Sim->defs().get(View->def).label())));
+	return true;
 }
 
 // ---- Walking the colony ------------------------------------------------------------------------
@@ -1143,10 +1175,10 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 		return;
 	}
 	const FBuildOption* Option = FindOption(BuildDef);
-	const int32 SizeX = Option ? Option->SizeX : 1;
-	const int32 SizeY = Option ? Option->SizeY : 1;
+	const int32 SizeX = MoveThing != colony::kNoEntity ? MoveSizeX : Option ? Option->SizeX : 1;
+	const int32 SizeY = MoveThing != colony::kNoEntity ? MoveSizeY : Option ? Option->SizeY : 1;
 	const colony::CellRect Foot = colony::footprintRect(colony::CellPos{0, 0, 0}, SizeX, SizeY, BuildRot);
-	if (BuildShape == colony::DragShape::Single)
+	if (BuildShape == colony::DragShape::Single || MoveThing != colony::kNoEntity)
 	{
 		// One, with its footprint centred on the cursor's cell.
 		Out.Add(colony::CellPos{Hover.x - (Foot.sizeX - 1) / 2, Hover.y - (Foot.sizeY - 1) / 2, Hover.level});
@@ -1174,6 +1206,10 @@ bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colon
 	}
 	// The sim's own rule for the plan (docs/design/build-menu.md): map edge, water, rock, a building, a plan, a floor already laid,
 	// levels and climbing.
+	if (MoveThing != colony::kNoEntity && Def == BuildDef)
+	{
+		return Bridge->GetSim()->jobs().whyNotMove(MoveThing, Origin, Rot).empty();  // its own cells count as free
+	}
 	const colony::Construction& Construction = Bridge->GetSim()->construction();
 	const colony::DefId Stuff = Def == BuildDef ? BuildStuff : colony::DefId();
 	const FBuildOption* Option = FindOption(Def);
@@ -1198,6 +1234,21 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 		{
 			TArray<colony::CellPos> Origins;
 			GetBuildOrigins(Origins);
+			if (MoveThing != colony::kNoEntity)
+			{
+				const colony::Entity Moving = MoveThing;
+				if (Origins.IsEmpty() || !CanPlace(BuildDef, Origins[0], BuildRot))
+				{
+					const std::string Why = Origins.IsEmpty() ? std::string("no place") : Bridge->GetSim()->jobs().whyNotMove(Moving, Origins[0], BuildRot);
+					Say(FString::Printf(TEXT("Can't move it there: %s"), UTF8_TO_TCHAR(Why.c_str())));
+					break;
+				}
+				Submit(colony::MoveBuildingCommand{Moving, Origins[0], BuildRot, false});
+				Say(TEXT("A builder will move it there"));
+				bDragging = false;
+				CancelTool();
+				break;
+			}
 			const std::string DefName = Bridge->GetSim()->defs().get(BuildDef).defName();
 			const std::string StuffName = BuildStuff.valid() ? Bridge->GetSim()->defs().get(BuildStuff).defName() : std::string();
 			int32 Skipped = 0;
@@ -1495,6 +1546,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	bool bCancelKey = false;
 	bool bDeconstructKey = false;
 	bool bRepairKey = false;
+	bool bMoveKey = false;
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (!ImGui::GetIO().WantTextInput && !bBuildMenuOpen && Tool == EOrderTool::None && !(Hud && Hud->IsGameMenuOpen()))
 	{
@@ -1503,6 +1555,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
 			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
 		}
 	}
 	const ImVec2 Size(0.0f, ImGui::GetFrameHeight() * 1.15f);
@@ -1540,6 +1593,29 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		}
 		ColonyHud::Tip(bAllOn ? FString(TEXT("On: a builder mends it whenever it is damaged. R turns it off"))
 			: FString(TEXT("Off: left damaged. R has builders mend it again")));
+	}
+	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
+	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	const colony::Sim* MoveSim = Bridge.GetSim();
+	if (Only && Only->category == colony::ThingCategory::Building && Only->stage == colony::ConstructionStage::Built && MoveSim &&
+		MoveSim->jobs().movable(Only->id))
+	{
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Move (M)##SelMove"), Only->moving, Size) || bMoveKey)
+		{
+			if (Only->moving)
+			{
+				Submit(colony::MoveBuildingCommand{Only->id, Only->moveTo, Only->moveRot, true});
+				Say(TEXT("Move cancelled"));
+				FlushIfPaused();
+			}
+			else
+			{
+				StartMove(Bridge, Only->id);
+			}
+		}
+		ColonyHud::Tip(Only->moving ? FString(TEXT("A builder will move it. M again calls it off"))
+			: FString(TEXT("Pick a new place for it; a builder takes it up and puts it down there")));
 	}
 }
 
