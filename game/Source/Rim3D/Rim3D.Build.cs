@@ -41,5 +41,7 @@ public class Rim3D : ModuleRules
 
 		// Ragdoll rest (PawnActor.cpp UpdateRagdollRest): FBodyInstanceCore::ShouldInstanceSimulatingPhysics.
 		PrivateDependencyModuleNames.Add("PhysicsCore");
+		// Live gas-simulation fireballs from the NiagaraFluids plugin's templates (docs/design/blast-draw.md "Simulated fire").
+		PrivateDependencyModuleNames.Add("Niagara");
 	}
 }

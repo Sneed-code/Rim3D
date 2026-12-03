@@ -195,6 +195,9 @@ namespace
 		FVector HitAt = FVector::ZeroVector;
 		FVector HitHandRest = FVector::ZeroVector;
 		float HitWorstInCm = 0.0f;
+		FVector HitHandRestL = FVector::ZeroVector;
+		float HitWorstOutCm = 0.0f;
+		int32 HitRifle = 0;
 		TArray<int32> BowGuns;
 		int32 BowTour = 0;
 		bool bBowFired = false;
@@ -1699,6 +1702,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						Rifle = G->GetGuns()[i].Def == TEXT("Gun_BoltActionRifle") ? i : Rifle;
 					}
 					G->SelectGun(Rifle);
+					State->HitRifle = Rifle;
 					// The nearest standing target that only stands (no running off or fists).
 					float Best = 1e9f;
 					for (const FGunRangeTarget& T : State->Targets)
@@ -1722,26 +1726,48 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					FApp::SetUseFixedTimeStep(false);
 					ShotDone();
 					Body->SetScriptedAim(false);
-					Notes.Add(FString::Printf(TEXT("gunrange: hit record: %d shots filmed, the right hand went at most %.1f cm toward the body's middle"),
-						State->HitShot, State->HitWorstInCm));
+					Notes.Add(FString::Printf(TEXT("gunrange: hit record: %d shots filmed, the right hand went at most %.1f cm toward the body's middle, a hand at most %.1f cm out to the side"),
+						State->HitShot, State->HitWorstInCm, State->HitWorstOutCm));
 					PhaseNumbers.Add(TEXT("hit_hand_in_cm"), State->HitWorstInCm);
+					PhaseNumbers.Add(TEXT("hit_hand_out_cm"), State->HitWorstOutCm);
+					if (State->HitWorstOutCm > 20.0f)
+					{
+						Fail(FString::Printf(TEXT("gunrange: a shot pawn's hand went %.1f cm out to the side (an arm flung out)"), State->HitWorstOutCm));
+					}
 					Next(State->bOnlyBows ? 31 : 99);
 					break;
 				}
 				// Aim at her chest and fire once a second after each film; each film 1.3 s at 30 frames a second.
 				Body->SetScriptedAim(true);
-				const FVector Chest = Target->GetActorLocation() + FVector(0.0, 0.0, 120.0 * Target->GetBodyScale());
+				// The third shot at her head (sneed 2026-12-03: a head shot left one arm flung out to the side while she patched).
+				const FVector Chest = Target->GetActorLocation() + FVector(0.0, 0.0, (State->HitShot == 2 ? 162.0 : 120.0) * Target->GetBodyScale());
 				const FRotator Wanted = (Chest - Body->GetViewLocation()).Rotation();
 				Body->Look(FRotator::NormalizeAxis(Wanted.Yaw - Body->GetYaw()), Wanted.Pitch - Body->GetPitch());
 				const USkeletalMeshComponent* TargetMesh = HoldDraw::VisibleMesh(*Target);
 				const auto InActor = [Target](const FVector& World) { return Target->GetActorTransform().InverseTransformPositionNoScale(World); };
 				if (State->HitFiredAt < 0.0f)
 				{
-					if (State->StepTime > 1.5f && TargetMesh && Fight->Fire())
+					// The rifle can still be on its way to the hands (the first pick can come before the rack is set):
+					// pick it again until it is held, and give up on a shot that never fires instead of waiting for ever.
+					if (G->GetHeldRackIndex() != State->HitRifle)
+					{
+						G->SelectGun(State->HitRifle);
+					}
+					if (State->StepTime > 30.0f)
+					{
+						const colony::ThingView* MeView = B->GetCurrentSnapshot().find(State->Player);
+						Fail(FString::Printf(TEXT("gunrange: hit record: shot %d never fired in 30 s (direct %d, held rack %d of rifle %d, weapon %s, speed %d)"),
+							State->HitShot, P->IsDirectMode() ? 1 : 0, G->GetHeldRackIndex(), State->HitRifle,
+							MeView && MeView->weapon.valid() ? UTF8_TO_TCHAR(B->GetDefs()->get(MeView->weapon).defName().c_str()) : TEXT("none"), B->GetSpeed()));
+						State->HitShot = 3;
+						break;
+					}
+					if (State->StepTime > 1.5f && TargetMesh && G->GetHeldRackIndex() == State->HitRifle && Fight->Fire())
 					{
 						State->HitFiredAt = State->StepTime;
 						State->HitFrame = 0;
 						State->HitHandRest = InActor(TargetMesh->GetSocketLocation(TEXT("hand_r")));
+						State->HitHandRestL = InActor(TargetMesh->GetSocketLocation(TEXT("hand_l")));
 						// From her front right, 2.4 m off, chest high; a second film from her front left.
 						const FVector Ahead = Target->GetActorForwardVector();
 						const FVector Side = Target->GetActorRightVector() * (State->HitShot == 1 ? -1.0 : 1.0);
@@ -1761,6 +1787,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					// Toward the middle: the right hand's sideways distance from the chest, less than it was before the hit.
 					const double InCm = FMath::Abs(State->HitHandRest.Y - Chest3.Y) - FMath::Abs(Hand.Y - Chest3.Y);
 					State->HitWorstInCm = FMath::Max(State->HitWorstInCm, static_cast<float>(InCm));
+					// Out from the side: the hand's sideways distance from the chest past where it hung before the hit
+					// (either hand: the left one patches a right arm), and how far the hand is from its own shoulder sideways.
+					const FVector HandL = InActor(TargetMesh->GetSocketLocation(TEXT("hand_l")));
+					const double OutCm = FMath::Max(FMath::Abs(Hand.Y - Chest3.Y) - FMath::Abs(State->HitHandRest.Y - Chest3.Y),
+						FMath::Abs(HandL.Y - Chest3.Y) - FMath::Abs(State->HitHandRestL.Y - Chest3.Y));
+					State->HitWorstOutCm = FMath::Max(State->HitWorstOutCm, static_cast<float>(OutCm));
 					FString Montages;
 					if (const UAnimInstance* MannequinAnim = Target->GetAnim())
 					{
@@ -1773,14 +1805,18 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						}
 					}
 					const FSimPawnAnimStats Stats = Target->GetAnim() ? Target->GetAnim()->GetStats() : FSimPawnAnimStats();
-					Notes.Add(FString::Printf(TEXT("gunrange: hit %d frame %02d: right hand %s elbow %s (in %.1f cm), zone %d kicks %d (arm stopped %d, held %d) wobble %.1f deg, lean %.1f, reacting %d, clip %d%s, playing %s, montages:%s"),
-						State->HitShot, State->HitFrame, *Hand.ToCompactString(), *Elbow.ToCompactString(), InCm, static_cast<int32>(Target->GetLastKickZone()), Target->GetZoneKicks(),
+					Notes.Add(FString::Printf(TEXT("gunrange: hit %d frame %02d: right hand %s elbow %s (in %.1f cm, out %.1f cm, patch reaches %d), zone %d kicks %d (arm stopped %d, held %d) wobble %.1f deg, lean %.1f, reacting %d, clip %d%s, playing %s, montages:%s"),
+						State->HitShot, State->HitFrame, *Hand.ToCompactString(), *Elbow.ToCompactString(), InCm, OutCm, Stats.PatchReaches, static_cast<int32>(Target->GetLastKickZone()), Target->GetZoneKicks(),
 						Stats.ArmKicksStopped, Stats.UpperArmsHeld, Stats.WobbleDegrees, Target->GetLeanDegrees(), Target->IsReacting() ? 1 : 0, Target->IsInMotionClip() ? 1 : 0, Target->IsMotionClipUpper() ? TEXT(" upper") : TEXT(""),
 						*Stats.PlayingAsset.ToString(), *Montages));
 				}
-				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("GunRange/hit") / FString::Printf(TEXT("hit%d_%02d.png"), State->HitShot, State->HitFrame), false, false);
+				// Every frame of the react, then every tenth while she stands patching (it starts a few seconds on).
+				if (State->HitFrame < 40 || State->HitFrame % 10 == 0)
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("GunRange/hit") / FString::Printf(TEXT("hit%d_%03d.png"), State->HitShot, State->HitFrame), false, false);
+				}
 				++State->HitFrame;
-				if (State->HitFrame >= 40)
+				if (State->HitFrame >= 240)
 				{
 					++State->HitShot;
 					State->HitFiredAt = -1.0f;

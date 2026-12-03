@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
@@ -38,5 +39,10 @@ COLONY_API int battlefieldMapSize(const DefDatabase& defs);
 // skirmish squads that go for each other. `seed` picks the layout, the gear and weapon shares and the people, so a
 // new seed is a new battle. Empty on success, else what went wrong in plain words.
 COLONY_API std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts);
+
+// You in the battle (sneed 2026-12-03): a protagonist set down at the south edge of the field, level with its middle,
+// that no fighter of either side aims at or goes for (NobodysTarget); stray shots and blasts still hit it. kNoEntity if
+// it can't be placed. Call after setUpBattlefield.
+COLONY_API Entity addBattlefieldPlayer(Sim& sim, uint64_t seed, const BattlefieldCounts& counts);
 
 }  // namespace colony

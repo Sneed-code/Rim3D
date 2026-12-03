@@ -321,6 +321,24 @@ bust, which the torso capsule did not cover).
 - **The breasts are obstacles too**: while a gun's shape is given to the arm solver, each breast bone gets a ball (a fifth
   of the shoulder width across, growing with the cube root of the breasts' size, set a little ahead of the bone) beside
   the ribcage capsule, so neither arm is laid through a bust.
+- **Out of the body, measured (sneed 2026-12-03: "it's still inside the torso ... further left under the arm, the left
+  elbow in and a bit more to the left, fix this once and for all for all rifles and shotguns")**: the place moved back and
+  out (grip 22 ahead, 1 out, 27 down; armpit point 7 back, 3 out, 15 down: the butt goes behind and under the armpit,
+  between the arm and the ribs, not before the chest). Numbers alone never fitted every gun and body, so after placing it
+  `HoldDraw::BodyClearance` tests the gun's own shape (the tubes the arm solver uses) against the body drawn now: the
+  ribcage (a capsule spine_01 to spine_05, 0.42 of the shoulder joints' spread round) and both breasts, with 1.5 cm to
+  spare, and moves the gun out to the right and a little forward until nothing is inside (at most 30 cm;
+  `Weapons.BodyClear`). The left elbow is aimed at a point against the body's left side (from the left shoulder joint: 2
+  ahead, 5 in, 26 down, `WeaponTuckElbow`) while carried this way, so it sits in, not out. Only places anchored
+  `Underarm` (every rifle and shotgun's ready); launchers keep their own.
 - **The axe and the warhammer** (Codex, batch 16) came in with their heads facing back (their blade and hammer face were
   modelled towards -Z, the game's blade edge is +Z): `importRotation [0, 0, 180]` in `assets/guns.json`, as the breach
   axe.
+
+## Two-handers held in the fist at rest (sneed 2026-12-03)
+
+"I'm not actually holding the zeushammer! The same problem with other two-handers." At rest a two-handed melee weapon hung
+at its style's `places.rest` with the hand pinned to it; the hand often fell short or lay along the haft, open. Now, once
+the rest is reached, the main hand is let go to the rest stance's own clip (the melee axe idle, a fist hanging at the side)
+and the weapon rides in that fist by its grip (`HandFree` with the rest, WeaponDrawSubsystem::PinWeapon), so it is always
+in the hand; an attack or a block takes it straight back up in both hands.

@@ -28,6 +28,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "NiagaraFluids",
+			"Enabled": true
+		},
+		{
 			"Name": "ImGui",
 			"Enabled": true
 		},

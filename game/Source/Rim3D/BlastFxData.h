@@ -9,6 +9,7 @@ namespace BlastFxData
 {
 	inline const TCHAR* const Folder = TEXT("/Game/Rim3D/Generated/Blast");
 	inline const TCHAR* const FireMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastFire.M_BlastFire");
+	inline const TCHAR* const FlameMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastFlame.M_BlastFlame");
 	inline const TCHAR* const SmokeMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastSmoke.M_BlastSmoke");
 	inline const TCHAR* const SparkMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastSpark.M_BlastSpark");
 	inline const TCHAR* const HazeMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastHaze.M_BlastHaze");

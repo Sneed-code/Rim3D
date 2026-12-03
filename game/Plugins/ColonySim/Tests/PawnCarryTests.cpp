@@ -1,5 +1,7 @@
 // Lugging a downed pawn by hand (sneed 2026-12-01, docs/design/pawn-carry.md).
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -235,4 +237,50 @@ TEST_CASE("Pawn carry: a rescuer lifts and lays a downed colonist over the carry
     CHECK(sawLift);
     CHECK(sawCarry);
     CHECK(sawLay);
+}
+
+TEST_CASE("Pawn carry: a dead machine's wreck is solid and the player carries it off on the back, onto the ground") {
+    // sneed 2026-12-03: robots "should have a corpse like a pawn" that you can't walk through, and the chassis "is an
+    // actual resource you can haul (on your back!)".
+    Sim sim(SimSettings{7, 64, 0, 0, true}, carryDefs());
+    const Entity me = carryPlayer(sim, CellPos{20, 20, 0});
+    const Entity mech = sim.things().spawn("Mech_Tunneler", CellPos{24, 20, 0});
+    CARRY_REQUIRE(mech != kNoEntity);
+    sim.step();
+    CARRY_REQUIRE(sim.health().kill(mech, DeathCause::VitalPartLost));
+    sim.step();
+    const PawnCarrier& carrier = sim.pawnCarrier();
+    const float wreckX = sim.things().registry().get<Position>(mech).x;
+    const float radius = sim.combat().motion().bodyRadius(mech);
+    CHECK(radius == doctest::Approx(0.8f));
+
+    // Walking into it: the player stops against the wreck, which doesn't move.
+    for (int i = 0; i < 90; ++i) {
+        const Position& p = sim.things().registry().get<Position>(me);
+        sim.submit(DirectMoveCommand{me, p.x + 0.08f, p.y});
+        sim.step();
+    }
+    const Position stopped = sim.things().registry().get<Position>(me);
+    CHECK(stopped.x < wreckX - radius);
+    CHECK(sim.things().registry().get<Position>(mech).x == doctest::Approx(wreckX));
+
+    // X picks it up (the wreck is what X would lift), carries it, and lays it on the ground (never in a bed).
+    CHECK(carrier.pickable(me) == mech);
+    sim.submit(CarryPawnCommand{me, kNoEntity, false});
+    carrySteps(sim, carrier.liftSteps() + 2);
+    CARRY_REQUIRE(carrier.carrying(me) == mech);
+    CHECK(carrier.bedInReach(me) == kNoEntity);
+    for (int i = 0; i < 40; ++i) {
+        const Position& p = sim.things().registry().get<Position>(me);
+        sim.submit(DirectMoveCommand{me, p.x, p.y + 0.05f});
+        sim.step();
+    }
+    const Position walked = sim.things().registry().get<Position>(me);
+    CHECK(walked.y > stopped.y + 1.0f);  // carried, it no longer stands in the way
+    sim.submit(CarryPawnCommand{me, kNoEntity, true});
+    carrySteps(sim, carrier.laySteps() + 1);
+    CHECK(carrier.carrying(me) == kNoEntity);
+    const Position& laid = sim.things().registry().get<Position>(mech);
+    CHECK(std::hypot(laid.x - walked.x, laid.y - walked.y) < 0.5f);
+    CHECK(sim.things().registry().get<Health>(mech).dead);
 }

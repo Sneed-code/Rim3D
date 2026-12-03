@@ -2661,12 +2661,14 @@ void MeleeSystem::faceFocus() {
             steerRoll(pawn, m.focus);  // a roll goes its own way, the body turning round to the focus as it goes
             continue;
         }
+        // The player locked on with a gun faces the focus too, backing off with it ahead and turning round to shoot it
+        // (sneed 2026-12-03: "if I focus a target and run away I shoot them facing away"; lock-on.md).
         const Shooter* s = reg.try_get<Shooter>(pawn);
-        if (s != nullptr && (s->phase == ShotPhase::Aiming || s->phase == ShotPhase::Firing)) {
+        if (!m.focusPlayer && s != nullptr && (s->phase == ShotPhase::Aiming || s->phase == ShotPhase::Firing)) {
             continue;  // it faces where it aims
         }
-        // A gun in hand keeps the lock but not the facing: the aim is free (sneed 2026-11-18, lock-on.md).
-        if (const Gear* gear = reg.try_get<Gear>(pawn);
+        // An AI's gun keeps the lock but not the facing: the aim is free (sneed 2026-11-18, lock-on.md).
+        if (const Gear* gear = reg.try_get<Gear>(pawn); !m.focusPlayer &&
             gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
             continue;
         }

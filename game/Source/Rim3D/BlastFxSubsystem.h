@@ -11,6 +11,8 @@ class AActor;
 class ASimPawnActor;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UNiagaraComponent;
+class UNiagaraSystem;
 class UPointLightComponent;
 class UStaticMesh;
 class USimSubsystem;
@@ -55,6 +57,20 @@ public:
 	 */
 	void NoteGoreBurst(const FVector& At, float RadiusCm);
 
+	/**
+	 * A small burst of flame and smoke (cosmetic, no blast event): a machine's part blowing off (sneed 2026-12-03: "sparks
+	 * and small detailed explosions"). `SizeM` about 0.3 to 1.5. False without the blast art.
+	 */
+	bool SpawnSmallBurst(const FVector& At, float SizeM);
+	/**
+	 * One shot of a flamethrower (a def's `visual.flameStream`, the scorcher): a stream of burning gel arcing from the
+	 * nozzle to `Target`, blobs of flame laid over the shot's `Seconds` so a burst reads as one sustained jet, splashing
+	 * into burning pools where it lands (sneed 2026-12-03: "scorchers ... spew out a stream of sustained napalm").
+	 */
+	bool SpawnFlameStream(const FVector& Muzzle, const FVector& Target, float Seconds);
+	/** A big gun's muzzle flash: a hot tongue of flame out along `Direction`, `SizeCm` long, and a flash ball. */
+	bool SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm);
+
 	/** A scorch mark alone at a map point, with no blast over it (the smoke test pictures it clear of smoke). */
 	void AddScorchForTest(float MapX, float MapY, float RadiusM);
 
@@ -85,6 +101,10 @@ public:
 	bool AddFlames(const FVector& At, float SpreadCm, float HeightSpreadCm, float Size, float Scale, bool bSmoke, float DeltaTime);
 	/** Flame tongues and fire smoke alive now from AddFlames and burning fuel (the fire smoke test counts them). */
 	int32 GetFlameTongues() const { return FlameTongues; }
+	/** Live gas-simulation fireballs started (BlastFluid.cpp), and running now. */
+	int32 GetFluidBlasts() const { return FluidBlasts; }
+	int32 GetFlameStreamShots() const { return FlameStreamShots; }
+	int32 GetFluidSimsRunning() const { return FluidSims.Num(); }
 	int32 GetFireSmoke() const { return FireSmoke; }
 	/** Pools of burning fuel (a molotov's splash and the drops it threw), and burning drops in the air. */
 	int32 GetFuelPools() const { return Pools.Num(); }
@@ -112,6 +132,7 @@ private:
 		Smoke,
 		Spark,
 		Haze,
+		Flame,  // a simulated flame (T_BlastFlame, FireSim.h) standing on its base, playing the fire's own motion
 		Count,
 	};
 
@@ -181,6 +202,18 @@ private:
 
 	void OnSimEvent(const colony::Event& Event);
 	void SpawnBlast(const FVector& Centre, const FVector& Ground, float RadiusM, bool bFire);
+	/** A live NiagaraFluids gas-simulation fireball here, when one may run (BlastFluid.cpp); false: use the flipbooks. */
+	bool SpawnFluidBlast(const FVector& Centre, float RadiusM);
+	void UpdateFluid(float DeltaTime);
+	struct FFluidSim
+	{
+		TWeakObjectPtr<UNiagaraComponent> Component;
+		float Age = 0.0f;
+	};
+	TArray<FFluidSim> FluidSims;
+	UPROPERTY()
+	TObjectPtr<UNiagaraSystem> FluidSystem;
+	bool bFluidTried = false;
 	void SpawnScorch(const FVector& Ground, const FVector& GroundNormal, float RadiusM, float Strength = 1.0f);
 	void AddPool(const FVector& Centre, float RadiusCm, float Life, float Strength, bool bSmoulder);
 	void AddDrop(const FVector& At, const FVector& Velocity, float PoolCm, float PoolLife, bool bDebris);
@@ -193,6 +226,8 @@ private:
 	double GroundZAt(const FVector& At) const;
 	bool EnsureScene();
 	void Teardown();
+	/** True when M_BlastFlame (the simulated flame) is there: flames use it; else tongues of the fireball flipbook. */
+	bool bFlameArt = false;
 	FSprite& Add(EKind Kind);
 	void UpdateSprites(float DeltaTime, float Wind);
 	void UpdateLight(float DeltaTime);
@@ -232,6 +267,8 @@ private:
 	void DimScorch(FScorch& Mark) const;
 	TArray<FFuelPool> Pools;
 	TArray<FFuelDrop> Drops;
+	int32 FluidBlasts = 0;
+	int32 FlameStreamShots = 0;
 	int32 FlameTongues = 0;
 	int32 FireSmoke = 0;
 	float FuelClock = 0.0f;

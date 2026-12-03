@@ -176,6 +176,10 @@ float BodyMotionSystem::sizeScale(Entity pawn) const {
 }
 
 float BodyMotionSystem::bodyRadius(Entity pawn) const {
+    const float own = radius_ ? radius_(pawn) : 0.0f;
+    if (own > 0.0f) {
+        return std::clamp(own, rules_.minBodyRadius, rules_.maxBodyRadius);
+    }
     return std::clamp(rules_.bodyRadius * std::sqrt(mass(pawn)), rules_.minBodyRadius, rules_.maxBodyRadius);
 }
 
@@ -539,7 +543,8 @@ float BodyMotionSystem::sweep(Entity pawn, float dx, float dy) {
             }
             const float overlap = minD - d;
             const float theirMass = mass(other);
-            const float share = myMass / (myMass + theirMass);
+            // A wreck lying there (a dead machine: solid, Combat's setSolid) doesn't give: the body stops against it.
+            const float share = able_ && !able_(other) ? 0.0f : myMass / (myMass + theirMass);
             float shove = overlap * share;
             if (shove > 0.0f) {
                 if (fits(other, op.x + ox * shove, op.y + oy * shove, op.level)) {

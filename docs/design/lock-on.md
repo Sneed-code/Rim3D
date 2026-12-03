@@ -58,7 +58,11 @@ that had EndFocus on F1 move to the new default.
   roll it keeps following at half that cap with a 0.2 s time constant, and eases back up to full over 0.5 s after (sneed
   2026-11-24: the body curves round to the enemy during the roll, `MeleeSystem::steerRoll`, so neither body nor view
   snaps round at the end).
-- **Gun in hand**: no auto-face, no camera pull. WASD and the mouse work exactly as unlocked. The marker and HP bar stay.
+- **Gun in hand**: no camera pull; the mouse aims freely. **Since 2026-12-03** (sneed: "if I focus a target and run away I
+  shoot them facing away ... if I focus a target it's backpedalling like with a melee weapon") the player's body faces
+  the focus with a gun too (`MeleeSystem::faceFocus`), so running away from it is a backpedal and shots go out ahead. An
+  AI gunman's lock still leaves its facing to its aim. Unlocked, a shot asked for more than 50 degrees off the body's
+  facing waits up to 0.7 s while the body turns round to it (`UFightSubsystem::Fire`, `IsTurningToShoot`), then goes.
 - **Sprint while locked**: the body turns to the run direction (as Elden Ring), facing returns when sprint stops. Sprint
   is a toggle in Rim3D; locked on with melee the toggle is ignored and only holding the sprint key sprints (sneed
   2026-11-28: with the toggle on, every move turned the body away from the target and broke the lock). Elden Ring has no

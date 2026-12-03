@@ -48,6 +48,32 @@ bevels, baked shadows in the colour. Do at least one improvement pass after the 
 
 ---
 
+# REDO (sneed 2026-12-03): the first breacher was "not detailed enough, not good"
+The first version (2026-12-02) read as a stack of soft, pillowy yellow boxes: every plate the same rounded slab with
+the same blurry texture, no mechanical structure visible between plates, stubby proportions, a flat front face, and
+the claws were the only interesting part. Make it again from scratch, far better, as a hero enemy for a AAA game.
+Keep every bone name, action name and speed below exactly (the game already uses them).
+- **Hard-surface modelling, not boxes.** Plates with crisp chamfered edges (0.5 to 2 cm bevels), thickness you can see
+  at the edges, layered and overlapping like real armour (3 to 4 layers on the shoulders and chest), cut-outs, vents
+  with slats, recessed panels, bolted flanges, hinges and access hatches. No plate may look inflated or pillowy.
+- **Visible machinery between the plates**: hydraulic rams with polished chrome rods and dirty seals at every big joint
+  (shoulders, elbows, knees, ankles), bundles of braided hoses and cables in looping runs, pistons, gear rings and
+  bearings at the joints, an exposed spine of vertebra-like actuators down the back, a radiator grille, exhaust stacks.
+- **Proportions**: a brutal silhouette: huge shoulders and forearms, a deep chest leaning forward, the head sunk low,
+  short thick legs; long arms so it can knuckle-walk. Readable from 30 m as "heavy mining brute".
+- **Texturing with real variation**: worn safety-yellow paint with edge wear to bare steel on every edge (from the
+  curvature), scratches that follow the plate shapes, dents, grime gathered in crevices (from AO), rust streaks running
+  down from bolts, mud and rock dust caked heavier near the ground, oil drips, soot round exhausts, some plates swapped
+  for Remnant gunmetal ones. Roughness must vary (polished wear, matte dust, oily patches). Use the full 2048 maps with
+  2 materials if that gives more detail (armour, and machinery/claws). Make the normal map carry rivets, weld beads,
+  panel seams, knurling and stencils.
+- Use the full 60k triangle budget where it shows (claws, drills, joints, head), and check the close-up preview
+  critically against a modern AAA game robot before you finish. Do two improvement passes, not one.
+- Keep it **one solid mesh** on the bones (rigid skinning); armour plates the game may knock off are fine as part of
+  the mesh.
+
+---
+
 # Mech_Tunneler (budget 60k tris, 2048 textures + emissive, at most 2 materials). DETAIL IS THE PRIORITY.
 Game use: the **remnant breacher**, a heavy close-combat machine of the Remnant (old autonomous war robots, same faction
 as the reaper, dragoon, trooper, scorcher and centroid): a **mining machine turned brute** that walks slowly through

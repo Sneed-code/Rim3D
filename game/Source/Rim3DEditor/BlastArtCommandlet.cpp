@@ -22,6 +22,7 @@
 #include "UObject/SavePackage.h"
 
 #include "BlastFlipbooks.h"
+#include "FireSim.h"
 #include "BlastFxData.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBlastArt, Log, All);
@@ -117,6 +118,20 @@ namespace
 		UE_LOG(LogBlastArt, Display, TEXT("Drawing %s (64 frames)..."), Name);
 		// Each frame writes only its own cell.
 		ParallelFor(blastfx::kFrames * blastfx::kFrames, [&Image, What, Seed](int32 Frame) { blastfx::RenderFrame(Image, What, Frame, Seed); });
+		UTexture2D* Texture = BlastArtTexture(Name, Image);
+		Failures += Texture ? 0 : 1;
+		return Texture;
+	}
+
+	/** A flipbook from the fire simulation (FireSim.h): the flame (T_BlastFlame) or the fireball (T_BlastFire). */
+	UTexture2D* BlastArtSimFlipbook(const TCHAR* Name, firesim::Scene What, bool bForce, int32& Failures)
+	{
+		if (!BlastArtWanted(Name, bForce))
+		{
+			return BlastArtLoadTexture(Name);
+		}
+		UE_LOG(LogBlastArt, Display, TEXT("Simulating %s (a real gas and fire simulation, 64 frames, about a minute)..."), Name);
+		const blastfx::Image Image = firesim::MakeFlipbook(BlastArtFlipbookSize, What);
 		UTexture2D* Texture = BlastArtTexture(Name, Image);
 		Failures += Texture ? 0 : 1;
 		return Texture;
@@ -430,7 +445,10 @@ int32 UBlastArtCommandlet::Main(const FString& Params)
 	const bool bForce = FParse::Param(*Params, TEXT("force"));
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	int32 Failures = 0;
-	UTexture2D* Fire = BlastArtFlipbook(TEXT("T_BlastFire"), blastfx::Kind::Fireball, 1, bForce, Failures);
+	// The fireball and the flames are simulated fire (sneed 2026-12-03: "the fire animation is awful"); the smoke puffs
+	// stay the noise volume (they read well).
+	UTexture2D* Fire = BlastArtSimFlipbook(TEXT("T_BlastFire"), firesim::Scene::Fireball, bForce, Failures);
+	UTexture2D* Flame = BlastArtSimFlipbook(TEXT("T_BlastFlame"), firesim::Scene::Flame, bForce, Failures);
 	UTexture2D* Smoke = BlastArtFlipbook(TEXT("T_BlastSmoke"), blastfx::Kind::Smoke, 2, bForce, Failures);
 	UTexture2D* Scorch = nullptr;
 	if (BlastArtWanted(TEXT("T_BlastScorch"), bForce))
@@ -442,7 +460,7 @@ int32 UBlastArtCommandlet::Main(const FString& Params)
 	{
 		Scorch = BlastArtLoadTexture(TEXT("T_BlastScorch"));
 	}
-	if (!Fire || !Smoke || !Scorch)
+	if (!Fire || !Flame || !Smoke || !Scorch)
 	{
 		UE_LOG(LogBlastArt, Error, TEXT("The blast textures could not be made or loaded"));
 		return 1;
@@ -450,6 +468,10 @@ int32 UBlastArtCommandlet::Main(const FString& Params)
 	if (BlastArtWanted(TEXT("M_BlastFire"), bForce))
 	{
 		BlastArtMakeSprite(Tools, TEXT("M_BlastFire"), Fire, Failures);
+	}
+	if (BlastArtWanted(TEXT("M_BlastFlame"), bForce))
+	{
+		BlastArtMakeSprite(Tools, TEXT("M_BlastFlame"), Flame, Failures);
 	}
 	if (BlastArtWanted(TEXT("M_BlastSmoke"), bForce))
 	{

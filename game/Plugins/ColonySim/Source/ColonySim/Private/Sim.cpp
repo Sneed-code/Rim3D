@@ -2346,7 +2346,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             entt::registry& reg = things_->registry();
             const Gear* gear = reg.try_get<Gear>(shoot->pawn);
             if (Shooter* s = reg.try_get<Shooter>(shoot->pawn); s != nullptr && gear != nullptr && gear->weapon != kNoEntity) {
-                s->chargeFactor = combat_->chargeFactorFor(reg.get<Thing>(gear->weapon).def, shoot->charge);
+                const DefId held = reg.get<Thing>(gear->weapon).def;
+                s->chargeFactor = combat_->chargeFactorFor(held, shoot->charge);
+                // A bow: the draw's power sets the arrow's speed and (its square, the energy) its damage (bows.md).
+                const float power = combat_->drawPowerFor(shoot->pawn, held, shoot->charge);
+                s->chargeFactor *= power * power;
+                s->speedFactor = power;
             }
         }
     } else if (const auto* stance = std::get_if<SetStanceCommand>(&command)) {

@@ -18,6 +18,9 @@ animations for taking them to a bed (prisoner or medical, the same thing)."
 - The numbers are ours (RimWorld lifts a downed pawn instantly and carries it at full speed): `Rules/PawnCarryRules`.
 - Saved in section `pawnCarry` (v1): `HandCarry` on the carrier, `HandCarried` on the body; in `Sim::stateHash`.
 
+A **wreck** (a dead or broken-down machine, monsters.md "Wrecks") can be lifted the same way: its chassis rides on the
+back and X always sets it down on the ground.
+
 ## The AI
 
 Rescue and CapturePrisoner jobs take the same times: `LiftPawn` waits `liftSteps()` and `LayPawn` waits `laySteps()`
@@ -27,6 +30,12 @@ as a hand carry, so every carry looks the same.
 ## Unreal
 
 `ThingView` has `carryPhase`, `carryShare`, `carryToX/Y`, `carryToBed`, `carryPickable` and `carryBedNear`.
+**Capture and rescue** (sneed 2026-12-03): standing right over a downed person (their middle within the 1.8 m reach,
+in front of your view within about 55 degrees, or under 0.6 m away whichever way you face), the key and word float
+over them: **Y Capture** for anyone not on your side, **U Rescue** for a friend. The key lifts them onto your back, the
+same carry as X (`CarryPawnCommand`); X sets them down as before (a prison bed for a captive). Both keys are rebindable
+(`ERim3DAction::Capture`, `Rescue`). `UHandsOnSubsystem::UpdateDowned` / `DrawDownedLabel`.
+
 `UBodyCarrySubsystem` draws it (see [weapon-hold.md](weapon-hold.md) "Carrying a body"); the carrier stands still over
 a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
 "Carrying Name  X: put in the bed / set down".
