@@ -160,6 +160,9 @@ weights and morph following (above) were in sneed's game; what still lifted ever
 along the normals over the whole garment, meant only to get a top over the trousers' waistband. Now that 1.5 cm fades out
 above the waist (`PuffWaist`), so the cloth lies on the shoulders, collarbones and chest of every body type; the jacket
 over a shirt keeps its 0.6 cm a layer everywhere. The title stage dresses its pawn with the same rule.
+The waist push goes straight out from the body's upright centre line (rest pose), not along the vertex normals: garments
+are sewn panels with split normals at the seams, and pushed along those the seams opened into thin lines of bare skin
+(seen on the tank top under the bust and down the sides in the first PC check).
 
 ### Clean seams (sneed, 2026-12-03)
 
