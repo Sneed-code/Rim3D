@@ -26,6 +26,7 @@
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Battlefield.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Snapshot.h"
