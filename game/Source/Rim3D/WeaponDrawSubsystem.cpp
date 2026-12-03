@@ -65,6 +65,16 @@ namespace
 		TEXT("Weapons.Places"), 1, TEXT("1 holds weapons at their style's place (a gun's sight before the eye, its stock in the shoulder, a blade's guard) with both hands on the grips (docs/design/weapon-hold.md), 0 lets the weapon follow the clip's hand."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponBoneHolsters(
 		TEXT("Weapons.BoneHolsters"), 1, TEXT("1 places holstered weapons from the body's bones (long ones slung on the back, one-handers on the hips, off the body's surface), 0 the old fixed places."), ECVF_Default);
+	TAutoConsoleVariable<int32> GWeaponBodyClear(TEXT("Weapons.BodyClear"), 1,
+		TEXT("1 moves a long gun carried under the arm out of the body (ribcage and breasts measured from the bones), 0 leaves it at its place."));
+	// The left elbow's point for a gun under the right arm, from the left shoulder joint (ahead, right, up; cm for 1.80 m).
+	constexpr double WeaponTuckElbow[3] = {2.0, 5.0, -26.0};
+	TAutoConsoleVariable<float> GWeaponRecoil(TEXT("Weapons.Recoil"), 1.0f,
+		TEXT("How hard a gun visibly kicks when it fires (0 off, 1 as its recoilKicks say). Drawn only: aim is the sim's."));
+	// The hardest kick (a recoilKicks up of 7, the tech shotgun): 11 cm back into the shoulder and 24 degrees up.
+	constexpr double WeaponRecoilBackCm = 11.0;
+	constexpr double WeaponRecoilRiseDeg = 24.0;
+	constexpr double WeaponRecoilYawDeg = 3.0;
 	TAutoConsoleVariable<int32> GWeaponArmClear(
 		TEXT("Weapons.ArmClear"), 1, TEXT("1 gives the arm solver each held gun's shape so the elbows swing round it, never through it (docs/design/weapon-hold.md, \"Arms clear of the gun\"), 0 off (to compare)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GWeaponGunArt(
@@ -86,6 +96,8 @@ namespace
 	constexpr float WeaponRestDelay = 0.6f;
 	constexpr float WeaponRestRate = 2.0f;
 	constexpr float WeaponGripRate = 12.0f;
+	/** The hands going back onto a weapon's held place after a blow or the rest (per second; 0.6 s, as the clip settles). */
+	constexpr float WeaponHandsBackRate = 1.7f;
 	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (the
 	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and
 	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
@@ -1171,6 +1183,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			if (Bounds.IsValid)
 			{
 				Points.Tip = FVector(Bounds.Max.X, Bounds.GetCenter().Y, Bounds.GetCenter().Z);  // the far end along the blade
+				Pawn.bHeadAlongZ = Bounds.GetExtent().Z >= Bounds.GetExtent().Y;
 			}
 			if (Art)
 			{
@@ -1444,7 +1457,13 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// tumbling body to the weapon, then snapped back as the clip ended, sneed 2026-11-24).
 	const bool bRideClip = bFullBodyClip && !bClipSwing && !bFinisher && Mesh->GetBoneIndex(TEXT("neck_01")) != INDEX_NONE;
 	Pawn.ClipRide = FMath::FInterpConstantTo(Pawn.ClipRide, bRideClip && Pawn.bWeaponInNeck ? 1.0f : 0.0f, FrameDelta, 8.0f);
-	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) ? 1.0f : 0.0f, FrameDelta, 8.0f);
+	// After a blow the hands go back onto the weapon's held place as slowly as the clip settles out (PawnActor's
+	// PawnMotionAttackSettle; sneed 2026-12-03: no snap back to a reset pose after the third blow). At rest a two-handed
+	// weapon stays in the hand that holds it, as the rest stance's own fist has it (sneed 2026-12-03: "I'm not actually
+	// holding the zeushammer").
+	const bool bRestFist = !bGun && Hold.hands == 2 && Hold.rest.set && Pawn.RestBlend > 0.5f;
+	const bool bHandsFree = bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) || bRestFist;
+	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bHandsFree ? 1.0f : 0.0f, FrameDelta, bHandsFree || View.blocking || View.shieldUp ? 8.0f : WeaponHandsBackRate);
 	Pawn.SwingBlend = FMath::FInterpConstantTo(Pawn.SwingBlend, bWeaponSwing ? 1.0f : 0.0f, FrameDelta, 10.0f);
 
 	// The anchors in the world from this frame's pose: between the shoulder joints, or the head; the body's facing.
@@ -1507,7 +1526,20 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 			// in the body's facing (it stays low whichever way the view looks).
 			const FVector UnderGrip = ShoulderR + Facing.RotateVector(FVector(P.at.x, P.at.y, P.at.z) * BodyPlace);
 			const FVector UnderArmpit = ShoulderR + Facing.RotateVector(FVector(P.under.x, P.under.y, P.under.z) * BodyPlace);
-			return HoldDraw::PlaceUnderarm(P, Points, Size, UnderGrip, UnderArmpit, Actor.GetActorUpVector());
+			FTransform Under = HoldDraw::PlaceUnderarm(P, Points, Size, UnderGrip, UnderArmpit, Actor.GetActorUpVector());
+			// Never in the body (sneed 2026-12-03, "fix this once and for all for all rifles"): whatever the gun's shape and
+			// the body's build, it moves out to the right (and a little forward) until no part of it is inside the ribcage
+			// or the breasts, 1.5 cm to spare, so the butt sits between the arm and the ribs.
+			if (Shape && GWeaponBodyClear.GetValueOnGameThread() != 0)
+			{
+				const FVector UnderOut = Facing.RotateVector(FVector(0.3, 1.0, 0.0));
+				double Deepest = 0.0;
+				const double Push = HoldDraw::BodyClearance(Mesh, Under, *Shape, Size, UnderOut, 1.5 * BodyPlace, &Deepest);
+				Under.AddToTranslation(UnderOut.GetSafeNormal() * Push);
+				UnderarmPushCm = FMath::Max(UnderarmPushCm, static_cast<float>(Push));
+				UnderarmDeepestCm = FMath::Max(UnderarmDeepestCm, static_cast<float>(Deepest));
+			}
+			return Under;
 		}
 		const bool bHead = P.anchor == colony::HoldAnchor::Head;
 		const bool bShoulder = P.anchor == colony::HoldAnchor::Shoulder;
@@ -1661,6 +1693,35 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 			StockSlideCm = static_cast<float>(FMath::Max(static_cast<double>(StockSlideCm), Slide));
 		}
 	}
+	if (bGun && GWeaponRecoil.GetValueOnGameThread() > 0.0f)
+	{
+		// The gun kicks when it fires (sneed 2026-12-03: "the tech shotgun has extreme kick back / recoil when fired,
+		// accuracy unaffected but you see it"): drawn only, the shot's direction is the sim's. Back along the barrel into
+		// the shoulder and the muzzle up about the grip, at once, then settling back over about a third of a second; the
+		// hands are pinned to the gun, so the arms and shoulders take it too. How hard from the gun's first recoil kick
+		// (recoilKicks: a pistol about 1, rifles 2 to 4, the tech shotgun 7).
+		const float* ShotAt = LastShotAt.Find(entt::to_integral(View.id));
+		const UWorld* KickWorld = GetWorld();
+		const double KickAge = ShotAt && KickWorld ? KickWorld->GetTimeSeconds() - *ShotAt : 99.0;
+		const USimSubsystem* KickBridge = BridgeSource.Get();
+		if (KickAge >= 0.0 && KickAge < 0.6 && KickBridge && KickBridge->GetDefs() && View.weapon.valid())
+		{
+			const double KickUp = KickBridge->GetDefs()->get(View.weapon).number("recoilKicks.0.up", 1.0);
+			const double KickScale = FMath::Clamp(KickUp / 7.0, 0.12, 1.0) * GWeaponRecoil.GetValueOnGameThread();
+			const double KickRise = KickAge < 0.03 ? KickAge / 0.03 : FMath::Exp(-(KickAge - 0.03) / 0.1);
+			const FVector KickBarrel = Weapon.GetRotation().GetAxisX();
+			const FVector KickSide = Weapon.GetRotation().GetAxisY();
+			const FVector KickPivot = Weapon.TransformPosition(Points.Main * Size);
+			// Muzzle up (a turn about the gun's own right axis, the way that lifts its front) and a touch to the right.
+			const FQuat KickTurn = FQuat(KickSide, -FMath::DegreesToRadians(WeaponRecoilRiseDeg * KickScale * KickRise)) *
+				FQuat(Actor.GetActorUpVector(), FMath::DegreesToRadians(WeaponRecoilYawDeg * KickScale * KickRise));
+			FTransform Kicked = Weapon;
+			Kicked.SetRotation((KickTurn * Weapon.GetRotation()).GetNormalized());
+			Kicked.SetLocation(KickPivot + KickTurn.RotateVector(Weapon.GetLocation() - KickPivot) - KickBarrel * (WeaponRecoilBackCm * KickScale * KickRise));
+			Weapon = Kicked;
+			RecoilKicksDrawn += KickAge < 0.02 ? 1 : 0;
+		}
+	}
 	if (Pawn.SwingBlend > 0.0f)
 	{
 		// The procedural swing's weapon pose (the old drawing's, which swings the weapon round the body), with the
@@ -1710,7 +1771,17 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha;
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
-	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha, Shape);
+	// Carried under the right arm, the left elbow comes in against the body's side, a little back (sneed 2026-12-03:
+	// "the left arm (elbow in) a bit more to the left"), until the gun is raised to aim or block.
+	FVector OffElbow = FVector::ZeroVector;
+	const bool bTuckElbow = bGun && Hold.hands == 2 && Ready && Ready->anchor == colony::HoldAnchor::Underarm && Pawn.AimBlend < 0.5f &&
+		Pawn.BlockBlend <= 0.0f && Pawn.SwingBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE;
+	if (bTuckElbow)
+	{
+		OffElbow = Mesh->GetSocketLocation(TEXT("upperarm_l")) + Facing.RotateVector(FVector(WeaponTuckElbow[0], WeaponTuckElbow[1], WeaponTuckElbow[2]) * BodyPlace);
+	}
+	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha, Shape,
+		bTuckElbow ? &OffElbow : nullptr);
 	OutWeaponInHand = Pinned.WeaponInHand;
 	OutWeaponWorld = Weapon;
 	OutWeaponWorld.SetScale3D(FVector::OneVector);
@@ -2314,8 +2385,10 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 			Want = In * Out;
 		}
 	}
-	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) at nobody lying down: the head
-	// is turned down into the ground in front as the blow lands (sneed 2026-12-03: "slam into the ground forward").
+	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) at nobody lying down: swung like
+	// a sledgehammer, the head's flat face leads the whole way down and lands flat on the ground in front, the haft
+	// sloping up to the hands (sneed 2026-12-03: "you make it hit the ground with the top of the hammer, not its smashing
+	// face, like these guys working"). It used to turn the haft's line at the ground, so the head's top end struck.
 	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
 	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
 						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
@@ -2326,15 +2399,74 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		const ASimPawnActor* Self = Pawns ? Pawns->FindPawn(View.id) : nullptr;
 		FVector Ground;
+		Pawn.ImpaleBlend = 0.0f;
 		if (Clip && Clip->hitSeconds > 0.05f && Self && WeaponSlamGround(*Self, Ground))
 		{
-			Chest = Ground;
 			const float Hit = Clip->hitSeconds;
 			const float Rate = FMath::Max(0.05f, View.motionRate);
-			const float In = MeleePose::EaseInOut(FMath::Clamp((View.motionTime - 0.6f * Hit) / (0.4f * Hit), 0.0f, 1.0f));
-			const float Out = 1.0f - MeleePose::EaseInOut(FMath::Clamp((View.motionTime - Hit - 0.3f * Rate) / (0.4f * Rate), 0.0f, 1.0f));
-			Want = In * Out;
+			const float T = View.motionTime;
+			// The face onto the swing's line from the start of the wind-up, the head onto the ground round the blow.
+			const float RollW = MeleePose::EaseInOut(FMath::Clamp(T / (0.35f * Hit), 0.0f, 1.0f)) *
+								(1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - 0.3f * Rate) / (0.5f * Rate), 0.0f, 1.0f)));
+			const float LandW = MeleePose::EaseInOut(FMath::Clamp((T - 0.6f * Hit) / (0.4f * Hit), 0.0f, 1.0f)) *
+								(1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - 0.3f * Rate) / (0.4f * Rate), 0.0f, 1.0f)));
+			if (RollW <= 0.001f && LandW <= 0.001f)
+			{
+				return Weapon;
+			}
+			const FVector Grip = Weapon.TransformPosition(Pawn.PinMain);
+			const FVector TipNow = Weapon.TransformPosition(Pawn.PinTip);
+			const double Haft = FVector::Dist(Grip, TipNow);
+			const FVector Fwd = Self->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Right = Self->GetActorRightVector().GetSafeNormal2D();
+			if (Haft < 10.0 || Fwd.IsNearlyZero())
+			{
+				return Weapon;
+			}
+			const FQuat Now = Weapon.GetRotation();
+			const FVector LocalFace = Pawn.bHeadAlongZ ? FVector::UpVector : FVector::RightVector;
+			// 1. Rolled about the haft so the face lies along the swing (the swing turns about the body's right).
+			FVector X = Now.GetAxisX();
+			FVector FaceNow = Now.RotateVector(LocalFace);
+			FVector Lead = FVector::CrossProduct(Right, X).GetSafeNormal();  // perpendicular to the haft, in the swing's plane
+			if (FVector::DotProduct(Lead, FaceNow) < 0.0)
+			{
+				Lead = -Lead;  // a hammer has a face at each end: the nearer one leads
+			}
+			const FVector FaceFlat = (FaceNow - X * FVector::DotProduct(FaceNow, X)).GetSafeNormal();
+			FQuat Rolled = Now;
+			if (!FaceFlat.IsNearlyZero() && !Lead.IsNearlyZero())
+			{
+				Rolled = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(FaceFlat, Lead), RollW) * Now;
+			}
+			// 2. Landed: the haft slopes down from the hands to the head on the ground ahead, the face flat on it.
+			FQuat Result = Rolled;
+			if (LandW > 0.001f)
+			{
+				const double HeadHalf = 6.0 * Self->GetBodyScale();
+				const double Drop = Grip.Z - Ground.Z - HeadHalf;
+				const double Sin = FMath::Clamp(Drop / Haft, FMath::Sin(FMath::DegreesToRadians(8.0)), FMath::Sin(FMath::DegreesToRadians(70.0)));
+				const double Cos = FMath::Sqrt(1.0 - Sin * Sin);
+				const FVector HaftGoal = Fwd * Cos - FVector::UpVector * Sin;
+				const FVector FaceGoal = -(FVector::UpVector * Cos + Fwd * Sin);  // straight down when the haft is level
+				const bool bFlip = FVector::DotProduct(Rolled.RotateVector(LocalFace), FaceGoal) < 0.0;
+				const FVector Wanted = bFlip ? -FaceGoal : FaceGoal;
+				const FQuat Landed = Pawn.bHeadAlongZ ? FRotationMatrix::MakeFromXZ(HaftGoal, Wanted).ToQuat() : FRotationMatrix::MakeFromXY(HaftGoal, Wanted).ToQuat();
+				Result = FQuat::Slerp(Rolled, Landed, LandW);
+				if (LandW > 0.95f)
+				{
+					++ImpaleFrames;
+					ImpaleMiss = static_cast<float>(FMath::Abs((Grip + Result.GetAxisX() * Haft).Z - HeadHalf - Ground.Z));
+				}
+			}
+			Result.Normalize();
+			// Turned about the grip, which stays in the hands.
+			FTransform Turned = Weapon;
+			Turned.SetRotation(Result);
+			Turned.SetLocation(Grip - Result.RotateVector(Weapon.GetRotation().UnrotateVector(Grip - Weapon.GetLocation())));
+			return Turned;
 		}
+		return Weapon;
 	}
 	Pawn.ImpaleBlend = FMath::FInterpConstantTo(Pawn.ImpaleBlend, Want, FrameDelta, 8.0f);
 	if (Pawn.ImpaleBlend <= 0.001f || Chest.IsZero())

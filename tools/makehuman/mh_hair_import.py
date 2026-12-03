@@ -193,6 +193,87 @@ def import_style(body, style, strands_dir, fit, rng, find, find_far, log=print):
     for _ in range(2):
         pushed = push_clear(flat, find_far, clearance)
     arr = flat.reshape(arr.shape)
+    trimmed = trim_fringe(arr, segs, body, log) if style.get("trim_fringe", True) else 0
+    lifted = lift_front(arr, segs, body, find_far, float(style.get("front_clearance", 0.0035)))
+    log(f"{style['metahuman']}: fringe ends cut above the brows on {trimmed} strands, {lifted} forehead points lifted clear")
     log(f"{style['metahuman']}: {total} strands, {len(counts)} kept (width x{width_scale:.2f}), longest {segs.max() * seg_len * 100:.0f} cm, "
         f"roots moved median {np.median(np.linalg.norm(shift, axis=1)) * 1000:.1f} mm, {pushed} points pushed out of the skin")
     return arr, segs, arr[:, 0].copy(), seg_len, width_scale
+
+
+def face_zone(body):
+    """What the fringe rules need of a head (grow_hair.Body with .eyes): (sign of y towards the face, middle x, the
+    brow line's height, the chin's height), or None without the eyes."""
+    if getattr(body, "eyes", None) is None:
+        return None
+    centre, top = body.eyes
+    sign = face_side(body.verts, body.skull)
+    return sign, float(centre[0]), float(top) + 0.008, float(body.heights["chin"])
+
+
+def trim_fringe(arr, segs, body, log=print):
+    """A fringe ends above the brows (sneed 2026-12-03: the bangs of "Long with bangs" and "Bob with bangs" hung through
+    the forehead and over the eyes). The grooms were made on the MetaHuman's head, whose bangs stop at its brows; fitted
+    to our heads by the cranium, the face under them sits differently and they came down over the eyes. Any strand that
+    comes down in front of the face (between the outer corners of the eyes, above the chin, below the brow line) is cut
+    where it first goes below the brows. Works in place on (n, k + 1, 3) points and their last indices; returns how many
+    strands were cut."""
+    zone = face_zone(body)
+    if zone is None:
+        log("fringe: no eyes on this body, fringes left as they are")
+        return 0
+    sign, mid_x, brow_z, chin_z = zone
+    front = (arr[:, :, 1] - body.skull[1]) * sign > 0.45 * body.skull_r
+    inside = (np.abs(arr[:, :, 0] - mid_x) < 0.05) & (arr[:, :, 2] < brow_z) & (arr[:, :, 2] > chin_z)
+    over = front & inside
+    over[:, 0] = False   # the root never counts (a hairline that low is the style's own)
+    k = arr.shape[1]
+    idx = np.arange(k)[None, :]
+    over &= idx <= segs[:, None]
+    cut = over.any(axis=1)
+    first = np.where(cut, over.argmax(axis=1), k)
+    for i in np.nonzero(cut)[0]:
+        last = max(1, int(first[i]) - 1)
+        segs[i] = last
+        arr[i, last + 1:] = arr[i, last]
+    return int(cut.sum())
+
+
+def lift_front(arr, segs, body, find, clearance):
+    """Fringe and front hair over the forehead stands at least `clearance` off the skin (the rest keeps the style's own
+    1.2 mm): the physics lets hair settle a little onto the forehead's collision, and lying that close it went into the
+    forehead at rest. Returns how many points moved."""
+    zone = face_zone(body)
+    if zone is None:
+        return 0
+    sign, mid_x, brow_z, _ = zone
+    front = (arr[:, :, 1] - body.skull[1]) * sign > 0.3 * body.skull_r
+    band = front & (np.abs(arr[:, :, 0] - mid_x) < 0.075) & (arr[:, :, 2] >= brow_z - 0.002) & (arr[:, :, 2] < body.skull[2] + 0.4 * body.skull_r)
+    if not band.any():
+        return 0
+    pts = arr[band]
+    moved = push_clear(pts, find, clearance)
+    arr[band] = pts
+    for i in range(len(segs)):
+        arr[i, segs[i] + 1:] = arr[i, segs[i]]
+    return moved
+
+
+def undercoat(arr, segs, seg_len, body, find, rng, share=0.5, length=0.035, low=0.0007, high=0.0018):
+    """The undercoat of an imported style (as grow_hair.undercoat_style makes for the grown ones; sneed 2026-12-03: the top
+    of "Long clumped" showed the scalp between its clumps): a share of its strands' first `length` metres, pressed
+    flat between `low` and `high` off the scalp, worn still under the style so wherever it parts the scalp reads as hair.
+    Returns (points, last indices, roots)."""
+    n = len(segs)
+    pick = np.sort(rng.choice(n, size=min(n, max(200, int(n * share))), replace=False))
+    k = max(2, int(math.ceil(length / seg_len)))
+    sub = arr[pick, : k + 1].copy()
+    usegs = np.minimum(segs[pick], k)
+    for i in range(len(pick)):
+        sub[i, usegs[i] + 1:] = sub[i, usegs[i]]
+    flat = sub.reshape(-1, 3)
+    loc, nrm = find(flat)
+    d = np.einsum("ij,ij->i", flat - loc, nrm)
+    flat[:] = loc + nrm * np.clip(d, low, high)[:, None]
+    sub = flat.reshape(sub.shape)
+    return sub, usegs, sub[:, 0].copy()

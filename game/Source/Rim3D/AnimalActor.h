@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 
 #include "AnimalSubsystem.h"
+#include "MachineWreck.h"
 
 #include "ColonySim/Entity.h"
 
@@ -137,5 +138,32 @@ private:
 	/** The machine's limp time (a stutter in its walk when badly hurt). */
 	float LimpClock = 0.0f;
 	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
+	/**
+	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
+	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
+	 * (X), the chassis rides on the carrier's back and the last limbs fall off. False while it is not a wreck.
+	 */
+	bool UpdateWreck(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location, float GameDelta, bool bTeleported);
+	FSimMachineWreck Wreck;
+	bool bWrecked = false;
+	bool bWreckCarried = false;
+	/** The wreck's turn as it falls: about this axis (world, level), from its standing rotation, Angle degrees of Target. */
+	FQuat WreckBase = FQuat::Identity;
+	FVector WreckAxis = FVector::ForwardVector;
+	float WreckAngle = 0.0f;
+	float WreckTarget = 0.0f;
+	float WreckSpin = 0.0f;
+	/** How far below (minus) or above the sim's place its origin is drawn (cm), and how fast it is falling. */
+	float WreckDrop = 0.0f;
+	float WreckFall = 0.0f;
+	/** Carried: the chassis's middle in actor space, and the actor's transform when the lift began. */
+	FVector WreckCoreLocal = FVector::ZeroVector;
+	FTransform WreckCarryFrom;
+	int32 LimbsThrown = 0;
+public:
+	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */
+	int32 GetLimbsThrown() const { return LimbsThrown; }
+	bool IsWreck() const { return bWrecked; }
+private:
 	float MachineLimpRate(const colony::ThingView& Now, float DeltaTime);
 };

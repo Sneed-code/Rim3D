@@ -277,7 +277,7 @@ namespace
 		{"Grin", {{15, 0.95f}, {26, 0.25f}, {20, 0.15f}, {25, 0.28f}, {2, 0.40f}, {5, 0.40f}}},
 		{"Frown", {{16, 0.60f}, {6, 0.70f}, {10, 0.70f}, {28, 0.30f}}},
 		{"Sad", {{16, 0.55f}, {8, 0.65f}, {12, 0.65f}, {6, 0.15f}, {10, 0.15f}, {2, 0.20f}, {5, 0.20f}, {19, 0.15f}}},
-		{"Angry", {{6, 1.00f}, {10, 1.00f}, {31, 0.50f}, {33, 0.50f}, {14, 0.50f}, {25, 0.30f}, {2, 0.30f}, {5, 0.30f}, {27, 0.20f}}},
+		{"Angry", {{6, 0.60f}, {10, 0.60f}, {31, 0.30f}, {33, 0.30f}, {14, 0.30f}, {25, 0.15f}, {2, 0.15f}, {5, 0.15f}}},
 		{"Surprised", {{9, 0.80f}, {13, 0.80f}, {8, 0.20f}, {12, 0.20f}, {1, 0.70f}, {4, 0.70f}, {20, 0.45f}}},
 		{"Afraid", {{8, 0.80f}, {12, 0.80f}, {9, 0.40f}, {13, 0.40f}, {1, 0.80f}, {4, 0.80f}, {25, 0.50f}, {20, 0.25f}, {27, 0.60f}}},
 		{"Disgusted", {{31, 0.70f}, {33, 0.70f}, {26, 0.35f}, {16, 0.25f}, {6, 0.40f}, {10, 0.40f}, {2, 0.30f}, {5, 0.30f}}},
@@ -553,6 +553,7 @@ namespace
 		float Tail = 0.0f;
 		float Genital = 0.0f;     // -1 smaller .. 1 larger (the man's genitals, the woman's labia)
 		float Innie = 0.0f;       // a woman's vulva: 0 outie, 1 innie (inner lips tucked away, sneed 2026-11-30)
+		float LabiaThick = 0.0f;  // a woman's outer lips: 1 thicker (any vulva, sneed 2026-12-03)
 		float Pigment = 0.5f;     // 0 .. 1: how much darker the areolae and genitals are than the skin
 		float ChinShadow = 0.0f;  // 0 .. 1: the scanned skin's dark crease under the lower lip, faded in (sneed 2026-11-30: off unless picked)
 		int32 Pubic = 0;          // 0 none (the default, sneed 2026-11-26), else grown pubic hair with the four controls below
@@ -869,7 +870,7 @@ namespace
 	void CreatorSetKind(FCreatorPerson& P, ECreatorKind Kind)
 	{
 		P.Kind = Kind;
-		P.Sex = P.Older = P.Breasts = P.Genital = P.Innie = 0.0f;
+		P.Sex = P.Older = P.Breasts = P.Genital = P.Innie = P.LabiaThick = 0.0f;
 		P.Pigment = 0.5f;
 		P.ImpEars = P.ImpFace = P.OrcFace = P.OrcBody = P.Horns = P.Tusks = P.Tail = P.ElfEars = 0.0f;
 		P.bOwnIris = false;
@@ -1080,6 +1081,10 @@ namespace
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
 		Set(TEXT("GenitalInnie"), P.bFemale ? P.Innie : 0.0f);
+		// The size morph pushes the whole vulva out along its normals, the inner lips too: worn with the innie, the
+		// corrective tucks them back in at the larger sizes (sneed 2026-12-03, tools/makehuman/mh_creator.py "corrective").
+		Set(TEXT("GenitalInnieLarge"), P.bFemale ? P.Innie * FMath::Max(P.Genital, 0.0f) : 0.0f);
+		Set(TEXT("LabiaThick"), P.bFemale ? P.LabiaThick : 0.0f);
 		Mesh->SetCustomPrimitiveDataFloat(3, P.Pigment);
 		Mesh->SetCustomPrimitiveDataFloat(6, P.ChinShadow);  // M_MH_SkinDetail's SkinMouthChin
 		// The face: the expression, the fine tuning, a blink now and then, talking.
@@ -2408,6 +2413,11 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						{
 							P.Innie = bInnie ? 1.0f : 0.0f;
 						}
+						bool bThick = P.LabiaThick > 0.5f;
+						if (ImGui::Checkbox("Thicker outer lips", &bThick))
+						{
+							P.LabiaThick = bThick ? 1.0f : 0.0f;
+						}
 					}
 					ImGui::Checkbox("Jiggle (off: soft parts stay as animated)", &P.bJiggle);
 					if (P.bFemale)
@@ -2900,6 +2910,7 @@ namespace
 		// old character creator"): only what the player picks, never generated.
 		P.Genital = FMath::Clamp(Look.Get(TEXT("genital"), P.Genital), -1.0f, 1.0f);
 		P.Innie = FMath::Clamp(Look.Get(TEXT("innie"), P.Innie), 0.0f, 1.0f);
+		P.LabiaThick = FMath::Clamp(Look.Get(TEXT("labiaThick"), P.LabiaThick), 0.0f, 1.0f);
 		P.Pigment = FMath::Clamp(Look.Get(TEXT("pigment"), P.Pigment), 0.0f, 1.0f);
 		P.ChinShadow = FMath::Clamp(Look.Get(TEXT("chinShadow"), P.ChinShadow), 0.0f, 1.0f);
 		for (int32 j = 0; j < CreatorJewelCount; ++j)
@@ -3068,6 +3079,7 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("pubic"), 0.0f);
 	Keep(TEXT("genital"), P.Genital);
 	Keep(TEXT("innie"), P.Innie);
+	Keep(TEXT("labiaThick"), P.LabiaThick);
 	Keep(TEXT("pigment"), P.Pigment);
 	Keep(TEXT("chinShadow"), P.ChinShadow);
 	return Out;
@@ -3099,31 +3111,15 @@ bool CreatorPeople::Apply(const FLook& Look, ASimPawnActor& Pawn)
 
 namespace
 {
-	// The captured emotions in the viewer, in this order (the library's names; the ones it lacks are left out).
-	const TCHAR* const CreatorViewerEmotions[] = {TEXT("happiness"), TEXT("sadness"), TEXT("anger"), TEXT("surprise"), TEXT("fear"),
-		TEXT("disgust"), TEXT("contempt"), TEXT("neutral")};
-
-	TArray<FName> CreatorViewerCaptured()
-	{
-		TArray<FName> Out;
-		const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
-		for (const TCHAR* Emotion : CreatorViewerEmotions)
-		{
-			if (Library.IsLoaded() && Library.ByEmotion.Contains(FName(Emotion)))
-			{
-				Out.Add(FName(Emotion));
-			}
-		}
-		return Out;
-	}
-
-	// The made expressions in the viewer: all but the first ("Neutral", a still face).
+	// The made expressions in the viewer: all but the first ("Neutral", a still face). The captured emotions are not in
+	// it (sneed 2026-12-03: "remove the (captured by actor) varieties of emotions they talk"); pawns still show them by
+	// mood in play (docs/design/faces-mocap.md).
 	constexpr int32 CreatorViewerMade = static_cast<int32>(UE_ARRAY_COUNT(CreatorExpressions)) - 1;
 }
 
 int32 CreatorPeople::ExpressionCount()
 {
-	return CreatorViewerMade + CreatorViewerCaptured().Num();
+	return CreatorViewerMade;
 }
 
 FString CreatorPeople::ExpressionLabel(int32 Index)
@@ -3132,15 +3128,7 @@ FString CreatorPeople::ExpressionLabel(int32 Index)
 	{
 		return UTF8_TO_TCHAR(CreatorExpressions[Index + 1].Name);
 	}
-	const TArray<FName> Captured = CreatorViewerCaptured();
-	const int32 C = Index - CreatorViewerMade;
-	if (!Captured.IsValidIndex(C))
-	{
-		return FString();
-	}
-	FString Label = Captured[C].ToString();
-	Label[0] = FChar::ToUpper(Label[0]);
-	return FString::Printf(TEXT("%s (captured from an actor)"), *Label);
+	return FString();
 }
 
 void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
@@ -3166,12 +3154,6 @@ void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
 			}
 		}
 		Pawn.ShowFacePreview(Units);
-		return;
-	}
-	const TArray<FName> Captured = CreatorViewerCaptured();
-	if (Captured.IsValidIndex(Index - CreatorViewerMade))
-	{
-		Pawn.ShowFacePreviewCaptured(Captured[Index - CreatorViewerMade]);
 		return;
 	}
 	Pawn.StopFacePreview();

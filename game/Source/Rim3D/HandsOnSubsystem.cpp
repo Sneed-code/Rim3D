@@ -34,6 +34,15 @@ DEFINE_LOG_CATEGORY_STATIC(LogHandsOn, Log, All);
 
 namespace
 {
+	/** The Y / U label (UpdateDowned): within the carry's reach (PawnCarryRules reachM), in front of the view within about
+	 *  55 degrees, or this near underfoot whichever way. */
+	constexpr float HandsDownedReachM = 1.8f;
+	constexpr float HandsDownedUnderfootM = 0.6f;
+	constexpr float HandsDownedFacingCos = 0.57f;
+}
+
+namespace
+{
 	/** How far past the player the crosshair looks for something to work on, in cm. */
 	constexpr double HandsLookCm = 1800.0;
 	/** The ghost only follows the crosshair this far from the colonist, in metres. */
@@ -487,6 +496,7 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	AProtagonistPawn* Body = Protagonist->GetBody();
 	if (!Protagonist->IsDirectMode() || !IsValid(Body))
 	{
+		OverDowned = colony::kNoEntity;
 		Target = FHandsOnTarget();
 		Plan = colony::HandsOnPlan();
 		bInteracting = false;
@@ -530,6 +540,7 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	{
 		PutDown();
 	}
+	UpdateDowned(*Bridge, PC, Direction);
 	UpdateBuilding(*Bridge, PC);
 	DrawHud(*Bridge);
 }
@@ -573,7 +584,8 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 
 	// A person on the back, or one in reach to pick up (pawn-carry.md).
 	const FString PutKey = Rim3DKeys::GetKeyLabel(ERim3DAction::PutDown);
-	if (Me && (Me->carryingPawn != colony::kNoEntity || (Me->carryPickable != colony::kNoEntity && Me->carriedCount == 0)))
+	// (Not the "X: carry" line while the Y / U label stands over the one you face: that says it.)
+	if (Me && (Me->carryingPawn != colony::kNoEntity || (Me->carryPickable != colony::kNoEntity && Me->carriedCount == 0 && OverDowned == colony::kNoEntity)))
 	{
 		const bool bOnBack = Me->carryingPawn != colony::kNoEntity;
 		const colony::ThingView* Body = Snapshot.find(bOnBack ? Me->carryingPawn : Me->carryPickable);
@@ -677,6 +689,7 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 	}
 
 	DrawWorldLabel(Bridge, Scale);
+	DrawDownedLabel(Bridge, Scale);
 
 	// The last thing the sim or the ghost said.
 	if (!Message.IsEmpty() && Now < MessageUntil)
@@ -691,6 +704,80 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 	}
 
 	++Stats.FramesDrawn;
+}
+
+void UHandsOnSubsystem::UpdateDowned(USimSubsystem& Bridge, APlayerController* PC, const FVector& ViewDirection)
+{
+	OverDowned = colony::kNoEntity;
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const colony::Entity MeId = Protagonist ? Protagonist->GetControlled() : colony::kNoEntity;
+	const colony::ThingView* Me = Snapshot.find(MeId);
+	if (!Me || Me->downed || Me->dead || Me->carryingPawn != colony::kNoEntity || Me->carriedCount > 0)
+	{
+		return;
+	}
+	// Right over them and facing them: the body's middle within the carry's reach and in front of the view (within about
+	// 55 degrees), or almost underfoot whichever way you face. The nearest.
+	FVector2D Facing(ViewDirection.X, ViewDirection.Y);
+	if (!Facing.Normalize())
+	{
+		return;
+	}
+	float Best = HandsDownedReachM;
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (View.category != colony::ThingCategory::Pawn || !View.downed || View.dead || View.id == MeId || View.level != Me->level)
+		{
+			continue;
+		}
+		const FVector2D Off(View.x - Me->x, View.y - Me->y);
+		const float Away = static_cast<float>(Off.Size());
+		if (Away > Best || (Away > HandsDownedUnderfootM && FVector2D::DotProduct(Off / Away, Facing) < HandsDownedFacingCos))
+		{
+			continue;
+		}
+		Best = Away;
+		OverDowned = View.id;
+		bOverFriend = View.faction == Me->faction;
+	}
+	if (OverDowned == colony::kNoEntity || bScripted || !PC)
+	{
+		return;
+	}
+	if (Rim3DKeys::WasPressed(PC, bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture))
+	{
+		LastCommand = Bridge.Submit(colony::CarryPawnCommand{MeId, OverDowned, false});
+		++Stats.CommandsSent;
+		++Stats.DownedLifts;
+	}
+}
+
+void UHandsOnSubsystem::DrawDownedLabel(USimSubsystem& Bridge, float Scale)
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	FVector At;
+	if (OverDowned == colony::kNoEntity || !PC || !Bridge.GetBlendedLocation(OverDowned, At))
+	{
+		return;
+	}
+	const FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
+		bOverFriend ? TEXT("Rescue") : TEXT("Capture"));
+	// Over the body lying there, about knee high.
+	FVector2D Screen;
+	if (!PC->ProjectWorldLocationToScreen(At + FVector(0.0, 0.0, 55.0), Screen, true))
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	const FTCHARToUTF8 Utf8(*Text);
+	const ImVec2 Size = ImGui::CalcTextSize(Utf8.Get(), Utf8.Get() + Utf8.Length());
+	const float Pad = 6.0f * Scale;
+	const ImVec2 Corner(Viewport->Pos.x + static_cast<float>(Screen.X) - Size.x * 0.5f, Viewport->Pos.y + static_cast<float>(Screen.Y) - Size.y - Pad);
+	ImDrawList* Draw = ImGui::GetForegroundDrawList();
+	Draw->AddRectFilled(ImVec2(Corner.x - Pad, Corner.y - Pad * 0.6f), ImVec2(Corner.x + Size.x + Pad, Corner.y + Size.y + Pad * 0.6f), IM_COL32(10, 12, 14, 165), 4.0f * Scale);
+	Draw->AddText(Corner, bOverFriend ? IM_COL32(140, 242, 140, 255) : IM_COL32(242, 196, 120, 255), Utf8.Get(), Utf8.Get() + Utf8.Length());
+	++Stats.DownedLabelFrames;
 }
 
 // sneed 2026-11-25: "If there's something to pick up, when I hover over it with my view it has the text on the object

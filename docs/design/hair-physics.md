@@ -469,3 +469,21 @@ shoulder capsule under a thick top grew upwards and sideways too, and hair resti
 body forward and the hair fell behind, off them. Now a shape under clothes moves half its growth along its outward normal
 and grows by the other half (`StrandHair.cpp`, the shape loop): its outer side still reaches just past the cloth, its
 sides and top swell half as much, and the growth is capped at 4 cm (`StrandHairClothRadius` MaxGrowCm).
+
+## Fringes above the eyes, undercoats for the imported styles (sneed 2026-12-03)
+
+"This hair's not quite right, it goes into the forehead and eyes" (Bob with bangs, Long with bangs) and "top sees the
+scalp, is it the hair type or not enough density or is it sunk in the skull?" (Long clumped).
+
+- **Fringes** (`mh_hair_import.trim_fringe`): the MetaHuman grooms' bangs stop at the MetaHuman's brows, but the head fit
+  only lines up the cranium, and on our faces the eyes sit higher under it, so the bangs hung over the eyes. `grow_hair.py`
+  now reads the eyes from the creator FBX (their own mesh) and any imported strand that comes down in front of the face
+  (between the outer eye corners, above the chin) is cut where it first goes below the brow line (8 mm over the top of
+  the eyeball). Hair over the forehead (`lift_front`) stands 3.5 mm off the skin instead of 1.2 mm, so the physics
+  settling it onto the forehead's collision no longer sinks it into the forehead at rest. Per style `"trim_fringe": false`
+  or `"front_clearance"` in `assets/metahuman_hair.json` changes it.
+- **Scalp through clumps**: not sunk (every point is pushed 1.2 mm out of the skin) and not the density as such: the
+  imported styles had no undercoat, which every grown style has. A clumped groom parts into locks with bare scalp between.
+  Every imported style that moves (not the still short cuts, whose scalp shows on purpose) now gets `<Style>Under` from its
+  own strands (`mh_hair_import.undercoat`): half of them, their first 3.5 cm pressed 0.7 to 1.8 mm off the scalp, a little
+  thicker, still. The game already wears any `<Style>Under` it finds.

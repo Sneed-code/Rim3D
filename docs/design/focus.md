@@ -38,7 +38,7 @@ State is on the `Melee` component (melee save section 4): `focus`, `focusPlayer`
   round at the end): the path is the roll's, but the body's facing curves from the roll's way to the focus over the last
   three quarters of the tumble and the recovery (`MeleeSystem::steerRoll`, eased in and out, about two thirds of a second), so it faces the
   focus on the step the roll ends. The same runs for every pawn's roll: an AI's dodge with no focus turns to whoever it
-  dodged (`Melee::threat`). A gun in hand doesn't turn (free aim).
+  dodged (`Melee::threat`). An AI's gun in hand doesn't turn (free aim); the player's does, facing the focus (lock-on.md, 2026-12-03).
 - **The fighter AI** locks a fighter with no gun on to its target when it is within `aiFocusRange` (8 m), in Fight mode,
   not falling back or fleeing; it lets go otherwise or when it stands down. Never over a focus the player set.
 - **The player's swing** (`MeleeCommand` with no target, `MeleeSystem::playerTarget`): the focus if it is in reach, so the

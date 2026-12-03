@@ -50,6 +50,11 @@ struct Faction {
     FactionId id = kPlayerFaction;
 };
 
+// A pawn no fighter aims at or goes for, of any side (as a prisoner or a visitor): the player in the Debug battle
+// (sneed 2026-12-03, docs/design/battlefield.md "You in the battle"). Shots that miss or pass through still hit it, and
+// fighters keep it out of their line of fire as they do a friend. Not saved (the battle scene is never saved).
+struct NobodysTarget {};
+
 // An enemy a fighter knows about: where it was last seen (metres) and when (game second).
 struct KnownEnemy {
     Entity pawn = kNoEntity;

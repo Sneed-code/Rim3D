@@ -97,6 +97,17 @@ the one dropped when full is the far, old one, never the one being hit. Clothes 
 **Exit wounds** are found on the drawn body: a trace from 70 cm beyond back towards the entry finds where the bullet
 left the skin; the exit mark is smaller than before (it read as a shorts-shaped stain on the hips).
 
+## Blood lands on the ground the sim draws (sneed 2026-12-03)
+
+sneed, the third time: "I burst a torso open, I see blood for a split second then it's gone, like the burst blows the blood
+away. No blood puddle." The open ground is drawn from the sim's map and has no collision, so `UBloodSubsystem::GroundBelow`
+(a trace down) found nothing on bare earth and answered 1.5 m under the point it was asked about: the burst's puddle (asked
+from 60 cm over the trunk) went 90 cm under the trunk, and every drop's fallback landing height was 1.5 m under where it
+left the body, so the spray flew on into the earth and its splats (decals 5 cm deep) showed on nothing. Only blood that
+struck something with collision (a building, a blast's invisible floor, a body) stayed, which is why rifle hits by walls
+and the gore smoke's rocket bursts looked right. Now the ground is the sim's own height at the point (the same
+`SimToWorld` the bodies stand on), and anything with collision above it still wins.
+
 ## Blood in the skin (`USkinBlood`, sneed 2026-11-18)
 
 Decals on a moving body slid, clipped and went into the hair. A MakeHuman body now takes its blood **in its skin

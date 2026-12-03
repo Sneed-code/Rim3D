@@ -333,9 +333,11 @@ namespace
 
 	/**
 	 * Bends a leg (thigh, calf, foot; all valid, the calf the thigh's child and the foot the calf's) so the foot reaches
-	 * Target (mesh space), the knee staying on the side it is on now; the foot keeps its own turn in the mesh's space.
+	 * Target (mesh space), the knee staying on the side it is on now (or bent toward Pole, mesh space, when one is given);
+	 * the foot keeps its own turn in the mesh's space. An arm reaches the same way (upper arm, forearm, hand).
 	 */
-	void PawnReachLeg(FCompactPose& Pose, FCompactPoseBoneIndex Thigh, FCompactPoseBoneIndex Calf, FCompactPoseBoneIndex Foot, const FVector& Target)
+	void PawnReachLeg(FCompactPose& Pose, FCompactPoseBoneIndex Thigh, FCompactPoseBoneIndex Calf, FCompactPoseBoneIndex Foot, const FVector& Target,
+		const FVector* Pole = nullptr)
 	{
 		const FCompactPoseBoneIndex Hip = Pose.GetParentBoneIndex(Thigh);
 		const FTransform HipMesh = Hip.GetInt() != INDEX_NONE ? PawnBoneInMesh(Pose, Hip) : FTransform::Identity;
@@ -357,8 +359,9 @@ namespace
 		{
 			return;
 		}
-		// The knee's side: where it is now, off the hip-to-foot line.
-		FVector Knee = (B - A) - Along * FVector::DotProduct(B - A, Along);
+		// The knee's side: where it is now, off the hip-to-foot line (or toward the pole: a straight arm has no side).
+		const FVector KneeFrom = Pole ? *Pole : (B - A);
+		FVector Knee = KneeFrom - Along * FVector::DotProduct(KneeFrom, Along);
 		if (!Knee.Normalize())
 		{
 			Knee = FVector::YAxisVector;  // forward in the mesh's space
@@ -611,6 +614,7 @@ struct FSimPawnHitLayerNode : public FAnimNode_Base
 	int32 Kicks = 0;
 	/** Frames an arm's kick had its swing in toward the chest dropped (the body stops the arm). */
 	int32 ArmKicksStopped = 0;
+	int32 PatchReaches = 0;
 	float WobbleDegrees = 0.0f;
 	float MaxWobbleDegrees = 0.0f;
 	float LimpNow = 0.0f;
@@ -830,6 +834,7 @@ protected:
 		Out = Locomotion.Stats;
 		Out.Kicks = HitLayer.Kicks;
 		Out.ArmKicksStopped = HitLayer.ArmKicksStopped;
+		Out.PatchReaches = HitLayer.PatchReaches;
 		Out.UpperArmsHeld = UpperArmsHeld;
 		Out.WobbleDegrees = HitLayer.WobbleDegrees;
 		Out.MaxWobbleDegrees = HitLayer.MaxWobbleDegrees;
@@ -1990,40 +1995,38 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		MaxLimp = FMath::Max(MaxLimp, LimpNow);
 	}
 
-	// Patching: bent over the wound with a hand on it (the left hand for the right arm, else the right).
+	// Patching: bent over the wound with a hand on it (the left hand for the right arm, else the right). The hand is put
+	// on the wound by reaching for it (below, once the body is bent), not by turning the arm by set angles: those were
+	// worked out for an arm hanging straight down and threw it out sideways from any other pose (sneed 2026-12-03, asked
+	// four times: a pawn shot in the head stood patching with one arm flung out to the side).
 	FQuat PatchBody = FQuat::Identity;
 	FQuat PatchHead = FQuat::Identity;
-	FQuat PatchUpper = FQuat::Identity;
-	FQuat PatchLower = FQuat::Identity;
 	int32 PatchArm = 1;
+	float PatchShow = 0.0f;
 	if (Patch > 0.01f)
 	{
 		// Smooth in and out.
-		const float P = Patch * Patch * (3.0f - 2.0f * Patch);
-		float Bend = 12.0f, Nod = 16.0f, Raise = 35.0f, Inward = 25.0f, Fold = 80.0f;
+		PatchShow = Patch * Patch * (3.0f - 2.0f * Patch);
+		float Bend = 12.0f, Nod = 16.0f;
 		switch (PatchZone)
 		{
 			case ESimPawnZone::Head:
-				Bend = 5.0f; Nod = 8.0f; Raise = 95.0f; Inward = 15.0f; Fold = 115.0f;
+				Bend = 5.0f; Nod = 8.0f;
 				break;
 			case ESimPawnZone::ArmLeft:
 			case ESimPawnZone::ArmRight:
-				Bend = 10.0f; Nod = 18.0f; Raise = 30.0f; Inward = 45.0f; Fold = 90.0f;
+				Bend = 10.0f; Nod = 18.0f;
 				PatchArm = PatchZone == ESimPawnZone::ArmRight ? 0 : 1;
 				break;
 			case ESimPawnZone::LegLeft:
 			case ESimPawnZone::LegRight:
-				Bend = 32.0f; Nod = 14.0f; Raise = 22.0f; Inward = PatchZone == ESimPawnZone::LegRight ? 0.0f : 22.0f; Fold = 15.0f;
+				Bend = 32.0f; Nod = 14.0f;
 				break;
 			default:
 				break;
 		}
-		PatchBody = PawnLean(Forward, Bend * P);
-		PatchHead = PawnLean(Forward, Nod * P);
-		// The arm hangs, so its far end goes the way opposite to a lean: forward and across the body.
-		const FVector Across = -SideOf[PatchArm];
-		PatchUpper = PawnLean(-Across, Inward * P) * PawnLean(-Forward, Raise * P);
-		PatchLower = PawnLean(-(Across + Forward * 0.35).GetSafeNormal(), Fold * P);
+		PatchBody = PawnLean(Forward, Bend * PatchShow);
+		PatchHead = PawnLean(Forward, Nod * PatchShow);
 	}
 
 	// Standing feet (docs/design/pawns.md "Standing still"), before anything else bends the legs.
@@ -2315,7 +2318,6 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	PawnTurnBone(Pose, Head, TwistAt[3] * PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::Head)].Angle) * PatchHead * LimpHead);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		const bool bPatching = Patch > 0.01f && Side == PatchArm;
 		// The body stops an arm knocked across it (sneed 2026-12-02, asked twice: shot from the side, the right arm swung
 		// into the body and back): the part of the arm's kick that would carry the hand in toward the chest is dropped, so
 		// a hit swings the arm back, forward or out, never through the torso (and its spring's overshoot never either).
@@ -2340,12 +2342,66 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 				}
 			}
 		}
-		PawnTurnBone(Pose, UpperArm[Side], PawnRotationOf(ArmKick) * (bPatching ? PatchUpper : FQuat::Identity));
-		if (bPatching)
-		{
-			PawnTurnBone(Pose, LowerArm[Side], PatchLower);
-		}
+		PawnTurnBone(Pose, UpperArm[Side], PawnRotationOf(ArmKick));
 		PawnTurnBone(Pose, Thigh[Side], PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::LegLeft) + Side].Angle));
+	}
+	// The patching hand onto the wound (mesh space: forward +Y, left +X, up +Z), the elbow out and down.
+	if (PatchShow > 0.0f && PawnBoneValid(Pose, UpperArm[PatchArm]) && PawnBoneValid(Pose, LowerArm[PatchArm]) && PawnBoneValid(Pose, HandBone[PatchArm]))
+	{
+		const FVector HandSide = SideOf[PatchArm];
+		FVector Wound = FVector::ZeroVector;
+		bool bWound = false;
+		const auto Between = [&Pose](FCompactPoseBoneIndex A, FCompactPoseBoneIndex B) { return (PawnBonePlace(Pose, A) + PawnBonePlace(Pose, B)) * 0.5; };
+		switch (PatchZone)
+		{
+			case ESimPawnZone::Head:
+				if (PawnBoneValid(Pose, Head))
+				{
+					// The temple on the hand's own side, a little in front.
+					Wound = PawnBonePlace(Pose, Head) + FVector(0.0, 0.0, 9.0) + Forward * 9.0 + HandSide * 7.0;
+					bWound = true;
+				}
+				break;
+			case ESimPawnZone::ArmLeft:
+			case ESimPawnZone::ArmRight:
+			{
+				const int32 Hurt = 1 - PatchArm;
+				if (PawnBoneValid(Pose, UpperArm[Hurt]) && PawnBoneValid(Pose, LowerArm[Hurt]))
+				{
+					// The hurt upper arm's middle, from its front and outside.
+					Wound = Between(UpperArm[Hurt], LowerArm[Hurt]) + Forward * 6.0 + SideOf[Hurt] * 3.0;
+					bWound = true;
+				}
+				break;
+			}
+			case ESimPawnZone::LegLeft:
+			case ESimPawnZone::LegRight:
+			{
+				const int32 Hurt = PatchZone == ESimPawnZone::LegLeft ? 0 : 1;
+				if (PawnBoneValid(Pose, Thigh[Hurt]) && PawnBoneValid(Pose, Calf[Hurt]))
+				{
+					Wound = Between(Thigh[Hurt], Calf[Hurt]) + Forward * 9.0;
+					bWound = true;
+				}
+				break;
+			}
+			default:
+				if (PawnBoneValid(Pose, SpineMid))
+				{
+					// The belly, a hand's width in front, a little toward the middle.
+					Wound = PawnBonePlace(Pose, SpineMid) + Forward * 16.0 - HandSide * 4.0;
+					bWound = true;
+				}
+				break;
+		}
+		if (bWound)
+		{
+			const FVector HandNow = PawnBonePlace(Pose, HandBone[PatchArm]);
+			const FVector Target = FMath::Lerp(HandNow, Wound, static_cast<double>(PatchShow));
+			const FVector Pole = (HandSide - FVector::ZAxisVector * 0.8 - Forward * 0.2).GetSafeNormal();
+			PawnReachLeg(Pose, UpperArm[PatchArm], LowerArm[PatchArm], HandBone[PatchArm], Target, &Pole);
+			++PatchReaches;
+		}
 	}
 
 	// Planted feet, last, over everything above: each foot held at its place (or on its way in a step), the leg bent to

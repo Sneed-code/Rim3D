@@ -75,6 +75,14 @@ struct FFightTracer
 	/** A bullet model's whole length with its tracer streak (visual.length), cm: squeezed to the distance flown at first so the
 	 *  streak never pokes out behind the muzzle. 0 for none. */
 	float LengthCm = 0.0f;
+	/** An arrow drawn where the sim's projectile is each frame (its arc under gravity, sneed 2026-12-03), the last place and
+	 *  way it was drawn, and whether its last stretch to the hit has been started from there. */
+	bool bFollowed = false;
+	bool bRebased = false;
+	FVector LastAt = FVector::ZeroVector;
+	/** The arrow's own damage before armour (its def's damageAmountBase, tuned), cm of its model's length. */
+	float BaseDamage = 0.0f;
+	float ModelLengthCm = 0.0f;
 };
 
 /** A hit on a pawn as the sim reported it, and how far the hit point was from the pawn's hitboxes. */
@@ -137,8 +145,14 @@ public:
 	bool Reload();
 	/** A charged gun's trigger held this long (real seconds; -1 when not charging), for the charge meter. */
 	float GetChargeHeld() const { return ChargeHeld; }
+	/** The player's body turning round to face the crosshair before a shot goes (sneed 2026-12-03: "I turn around and
+	 *  shoot them instead"), or drawing a bow: the drawn body faces the view (PawnActor). */
+	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f; }
+	int32 GetShotsAfterTurn() const { return ShotsAfterTurn; }
 	/** Tests: arrows that left from a drawn bow's nocked arrow (docs/design/bows.md). */
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
+	int32 GetArrowsLodged() const { return ArrowsLodged; }
+	int32 GetArrowsSnapped() const { return ArrowsSnapped; }
 	int32 GetChargeFxFrames() const { return ChargeFxFrames; }
 	int32 GetElectricBursts() const { return ElectricBursts; }
 	/** Patches your worst bleeding zone (H; body-health.md part B). False if nothing bleeds, you are down or patching already. */
@@ -243,6 +257,8 @@ public:
 	int32 GetHitClips() const { return HitClipsPlayed; }
 	/** Damage numbers put up over your own hits so far. */
 	int32 GetDamageNumbersShown() const { return DamageNumbersShown; }
+	/** Of them, numbers over pawns hurt by your own blasts. */
+	int32 GetBlastNumbersShown() const { return BlastNumbersShown; }
 	/** Every damage number put up, as drawn ("12", "blocked 12" for a blow a guard stopped), for the duel recorder. */
 	const TArray<FString>& GetDamageNumberLog() const { return DamageNumberLog; }
 	/** Stealth marks drawn over heads so far: "?" for a suspicious enemy, "!" when one is alerted (docs/design/stealth.md). */
@@ -391,6 +407,28 @@ private:
 		FTransform At;
 		float Age = 0.0f;
 	};
+	/** An arrow lodged in a body (sneed 2026-12-03, docs/design/bows.md "Arrows in bodies"): its point 1 to 5 inches in,
+	 *  riding the bone nearest the point; out after FightLodgedSeconds it falls, lies on the ground FightLodgedSeconds more
+	 *  and goes. A lodged arrow whose shaft meets a tree, a wall or a rock snaps there: the stub stays, the rest falls. */
+	struct FLodgedArrow
+	{
+		int32 Model = 0;
+		colony::Entity Pawn = colony::kNoEntity;
+		FName Bone;
+		FTransform InBone;     // the arrow (scale 1) in the bone's frame
+		FTransform World;      // where it is drawn (its scale: X squeezed for a snapped stub or piece)
+		float Age = 0.0f;
+		uint8 State = 0;       // 0 in the body, 1 falling, 2 on the ground
+		FVector Velocity = FVector::ZeroVector;  // falling, cm/s
+		float DepthCm = 0.0f;  // how far its point is in
+		float TipCm = 0.0f;    // the model's point ahead of its origin
+		float LengthCm = 0.0f; // the model's whole length
+		float Keep = 1.0f;     // the share of the arrow's length still on it (a snapped stub, a piece)
+		bool bPiece = false;   // the snapped-off rear (it keeps its fletching end)
+		float CheckIn = 0.0f;  // till the next look for something in the shaft's way
+	};
+	void LodgeArrow(const FFightTracer& Tracer);
+	void UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel);
 	/** The index of the projectile model at Path (loaded once), -1 when there is none. */
 	int32 FindArrowModel(const std::string& Path);
 
@@ -446,6 +484,9 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ArrowModels;
 	TArray<FString> ArrowModelPaths;
 	TArray<FStuckArrow> StuckArrows;
+	TArray<FLodgedArrow> LodgedArrows;
+	int32 ArrowsLodged = 0;
+	int32 ArrowsSnapped = 0;
 	int32 ArrowsDrawn = 0;
 	int32 CasingsEjected = 0;
 	TArray<float> LightAges;
@@ -468,6 +509,11 @@ private:
 	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;
+	/** A shot asked for while the body faced away: held this long (seconds) while it turns, then fired (its charge). */
+	float TurnToShootLeft = 0.0f;
+	float TurnToShootCharge = 0.0f;
+	bool bTurnShotPending = false;
+	int32 ShotsAfterTurn = 0;
 	int32 ArrowsFromBow = 0;
 	/** The tech shotgun's charge look (defs `visual.chargeFx`, sneed 2026-12-01 "photorealistic railgun charges"): arcs
 	 * crawling along the cells (added to the beams), a blue light on the gun and its glowing parts pushed brighter, then
@@ -512,6 +558,14 @@ private:
 	int32 ZoneKicks = 0;
 	int32 PatchOrders = 0;
 	void AddDamageNumber(const FFightTracer& Tracer, bool bArmour, bool bOnMe);
+	/** Your own blast this step (Explosion event with you as `target`): where, how far, and what each pawn it hurt took
+	 *  (summed over its injuries), put up as damage numbers on the next tick. */
+	int64 MyBlastStep = -1;
+	FVector2D MyBlastAt = FVector2D::ZeroVector;
+	float MyBlastRadius = 0.0f;
+	TMap<uint32, float> BlastHurt;
+	int32 BlastNumbersShown = 0;
+	void FlushBlastNumbers();
 	void SpawnBodyThroughHit(const FFightTracer& Tracer);
 	int32 BodyThroughHits = 0;
 	/** Body hits whose point moved onto the drawn body (SpawnImpact). */

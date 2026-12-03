@@ -122,6 +122,7 @@
           "radius": 0.0075
         },
         "pigment_mask": "female",
+        "labia_bones": true,
         "pubic_grow": {
           "female": true,
           "count": 4500,
@@ -302,6 +303,14 @@
         },
         "GenitalInnie": {
           "labia_innie": 1.0
+        },
+        "GenitalInnieLarge": {
+          "labia": 0.008,
+          "labia_innie": 1.0,
+          "corrective": ["GenitalLarge", "GenitalInnie"]
+        },
+        "LabiaThick": {
+          "labia_thick": 0.006
         },
         "PubicStraight": {
           "pubic_grow": {

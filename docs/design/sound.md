@@ -325,3 +325,11 @@ plays. sneed's "no gun sounds" (2026-11-22) came from the old `Rim3D-gunrange` c
 - Mechanoids and chitinids have their own idle calls, hurt and death sounds (`Animal_Mech_*`, `Animal_Chitinid_*`),
   cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). Idle calls now play for
   any pawn whose def has an idle slot, not only animals.
+
+
+## A buckshot load hits once (sneed, 2026-12-03)
+
+"If I fire a shotgun it has a bull shot, but if it hits someone it makes just the flesh sound." The sim sends the gun's
+shot and every pellet's hit; a shotgun's 8 to 12 pellets into one body played that many flesh sounds at once (six at full
+volume, the same-cue cap), which buried the bang. `USoundSubsystem::HandlePlay` now plays one hit sound (Flesh_, Impact_
+and *_Flesh cues) for the same cue within 30 ms and 1.5 m of the last: the shot and one flesh hit are both heard.

@@ -575,3 +575,44 @@ TEST_CASE("Gun changes: a thrown frag grenade bounces, bursts on a pawn at once,
         CHECK(blast == landed);
     }
 }
+
+TEST_CASE("Bows: the time the string is held sets the arrow's speed and energy (bows.md \"The draw's power\")") {
+    // sneed 2026-12-03: nock and draw over about 0.7 s, let go to loose; 1 s is a full draw, half that throws it weaker
+    // and shorter. Real arrows: a recurve's at about 58 m/s, falling under gravity.
+    auto sim = gtSim();
+    const DefId bow = sim->defs().idOf("Things", "Gun_RecurveBow");
+    const Entity archer = gtPawn(*sim, 30, 40, "Gun_RecurveBow");
+    CHECK(sim->combat().drawPowerFor(archer, bow, 1.0f) == doctest::Approx(1.0f));
+    CHECK(sim->combat().drawPowerFor(archer, bow, 2.0f) == doctest::Approx(1.0f));
+    CHECK(sim->combat().drawPowerFor(archer, bow, 0.5f) == doctest::Approx(0.5f));
+    CHECK(sim->combat().drawPowerFor(archer, bow, 0.0f) == doctest::Approx(0.15f));  // drawMinPower
+    CHECK(sim->combat().drawPowerFor(archer, sim->defs().idOf("Things", "Gun_Revolver"), 0.3f) == doctest::Approx(1.0f));
+    CHECK(sim->combat().bowDrawSeconds(archer, bow) == doctest::Approx(0.7f));
+    CHECK(sim->combat().bowDrawSeconds(archer, sim->defs().idOf("Things", "Gun_Revolver")) == doctest::Approx(0.0f));
+
+    const auto loose = [&](Entity pawn, float held, float& speed, float& damage) {
+        const Position& p = sim->things().registry().get<Position>(pawn);
+        ShootCommand c{pawn, kNoEntity, p.x + 15.0f, p.y, 1.0f, true};
+        c.charge = held;
+        sim->submit(c);
+        speed = 0.0f;
+        for (int i = 0; i < 5 && speed == 0.0f; ++i) {
+            sim->step();
+            for (const Entity e : gtProjectiles(*sim)) {
+                const Projectile& pr = sim->things().registry().get<Projectile>(e);
+                if (pr.launcher == pawn) {
+                    speed = std::sqrt(pr.vx * pr.vx + pr.vy * pr.vy + pr.vz * pr.vz) * 30.0f;
+                    damage = pr.damageFactor;
+                }
+            }
+        }
+    };
+    float fullSpeed = 0.0f, fullDamage = 0.0f, halfSpeed = 0.0f, halfDamage = 0.0f;
+    loose(archer, 1.0f, fullSpeed, fullDamage);
+    const Entity second = gtPawn(*sim, 30, 50, "Gun_RecurveBow");
+    loose(second, 0.5f, halfSpeed, halfDamage);
+    CHECK(fullSpeed == doctest::Approx(58.0f).epsilon(0.02));
+    CHECK(halfSpeed == doctest::Approx(29.0f).epsilon(0.02));
+    CHECK(halfDamage == doctest::Approx(0.25f * fullDamage).epsilon(0.02));  // a quarter of the energy
+    CHECK(sim->things().registry().get<Shooter>(archer).speedFactor == doctest::Approx(1.0f));  // one shot only
+}

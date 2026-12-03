@@ -25,7 +25,7 @@ recorded blasts, a far layer past 100 m, heard late by the speed of sound).
 | Fragments | 40 glowing streaks at 15 to 35 m/s (each as long as it flies in 1/25 s) and 10 slower embers that arc down |
 | Soil jets | 8 to 30 jets of dark earth flung up in a cone from the crater at 9 to 15 m/s, three blobs down each so it stretches as it flies, raining back down over 2 s |
 | Debris | `UShooterFeelSubsystem`'s Chaos rigid bodies: lumpy clods of dark and brown soil and a few grey stones (320-triangle noise-pushed balls, smooth shaded, mottled colour, rolling on a sphere), mostly small; the fast ones trail dust for their first second. sneed 2026-11-22: the old 10 cm cubes read as "ultra low poly" |
-| Scorch | a ragged charred core (mottled soot darker along cracks, patches of grey ash, a little sheen, embers a few centimetres across glowing and flickering for the first half minute) with spokes of soot thrown out past it, pale blown-out dust between the spokes, a small pit of churned soil in the middle and dark fragment pocks, 1.4 to 1.8 radii across, at a random turn, on a flat square laid on the ground along its slope 4 cm up (a deferred decal never showed on the PC); fades over `Blast.ScorchSeconds` (5 minutes, slowly at first), at most 40 at once |
+| Scorch | a ragged charred core (mottled soot darker along cracks, patches of grey ash, a little sheen, embers a few centimetres across glowing and flickering for the first half minute) with spokes of soot thrown out past it, pale blown-out dust between the spokes, a small pit of churned soil in the middle and dark fragment pocks, 1.4 to 1.8 radii across, at a random turn, on a flat square laid on the ground 4 cm up (a deferred decal never showed on the PC), always on the ground of the blast's storey (the map's height: the open ground has no collision, so a trace met plant tops, sandbags or the top of a wall first, and a rocket that burst on a man's head put the mark 2 m up; sneed 2026-12-03), tilted to the plane that best fits a 5 x 5 grid of the ground's height across the mark so it lies along a hillside, none for a burst over 4.5 m up; fades over `Blast.ScorchSeconds` (5 minutes, slowly at first), at most 40 at once |
 | Camera | `UShooterFeelSubsystem`'s shake, blur and vignette by distance (unchanged) |
 
 **In flight**, a rocket is a rocket (`UShooterFeelSubsystem`, the shape in `RocketShape.h`: an olive body 55 cm long with a
@@ -55,6 +55,31 @@ wide, kept upright as seen, at least 10 a second per fire so a torch never gaps)
 lights stay the fire subsystem's. `Fire.Flipbook 0` (or no blast art) goes back to the simple cones.
 
 Blasts beyond 600 m make only their light. Everything freezes while the game is paused and moves in real time otherwise.
+
+## Simulated fire (sneed 2026-12-03: "the fire animation is awful. wheres the realistic liquid fire?")
+
+The fireball (`T_BlastFire`) and a new **flame** flipbook (`T_BlastFlame`, `M_BlastFlame`) are made by a real fire
+simulation, `Rim3DEditor/FireSim.h` (plain C++; preview without Unreal: `tools/fire_sim_preview.cpp` and
+`tools/fire_sim_preview.py`): a 3D grid of gas (64 x 96 x 64 cells for the flame, 80 x 96 x 80 for the fireball) solved the
+way Niagara Fluids and EmberGen solve it (Stam's stable fluids: semi-Lagrangian advection, a 40-pass pressure projection,
+vorticity confinement), carrying fuel, temperature and soot. Fuel burns where the gas is hot enough, heating it and making
+soot; hot gas rises, soot sinks a little, the gas cools as it rises. The flame boils off a flickering patch of fuel and
+runs 160 steps before its first frame; the fireball is a lumpy ball of fuel thrown out from low in the grid. Each frame is
+drawn by marching rays through the grid into the flipbooks' usual pixels (heat, baked light, depth, opacity), so the
+materials are unchanged. It takes about a minute on the PC (`-run=BlastArt`, the `blast-art` art step).
+
+**Every fire** (burning ground, pools, burning pawns, campfires, torches) is drawn with the flame flipbook (`EKind::Flame`,
+`AddTongue`): a square sprite whose flame stands on its bottom edge, about a third of the frame wide at the base, 2.4 to 3
+times the old tongue's width, playing the simulation's own motion at 24 frames a second from a random moment for 1.1 to
+1.7 s, fading in over 0.22 s and out over the last 45%; only four in ten of the old tongue calls make one (each lives about
+three times as long). Without the new art the old fireball tongues are drawn.
+
+**Live gas simulation for near blasts** (`BlastFluid.cpp`): the NiagaraFluids plugin (now on in `Rim3D.uproject`) has a
+3D gas explosion template, a real simulation on the GPU. The nearest blasts (within `Blast.FluidRange`, 80 m) start one at
+the blast, sized by its radius (`Blast.FluidScale`), at most `Blast.FluidMax` (2) at once, each stopped after
+`Blast.FluidSeconds` (7); with one running the flipbook fireball is only two lumps. It is **off by default** (`Blast.Fluid 1` turns it on): in the first PC smoke the stock template, given only a location and scale, drew a flat orange box (its user parameters are DrawBounds, ResolutionMaxAxis, SourceOffset, WorldSpaceSize; the sources need setting up). Until then the baked fireball carries every blast.
+`Blast.FluidSystem` names another system (the template's user parameters are logged once, for tuning). A live sim for
+every fire would cost milliseconds of GPU each (a grass fire is 80+ burning cells), which is why fires stay baked.
 
 ## How it is drawn
 

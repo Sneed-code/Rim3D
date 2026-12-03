@@ -14,7 +14,68 @@ minigun**: winds up, then a steady 15 shots a second that spread as the barrels 
 (pistol ring, rifle ticks, sniper lines, shotgun ring, spray brackets that open while firing, launcher and bow drop
 marks); riding, the crosshair sits exactly on the drone gun's line with a ring as wide as its spread. **Jump pack: K**
 bursts to the crosshair from the ground or the air (T only jumps now; it read as a roll), and a tank holds **20
-bursts**. Gun range: **Shift+K** brings a kestrel; new targets moved from K to Home (battle scene's new battle too).
+bursts**. Gun range: **Shift+K** brings a kestrel; new targets moved from K to Home, the battle scene's new battle to End.
+
+Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
+Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
+gas solver (the same kind as Niagara Fluids and EmberGen: rising hot gas, swirls, fuel burning into soot) is run once by the
+blast art step and baked into the flame and fireball pictures, so burning ground, molotov pools, burning bodies, campfires
+and explosions show real licking flames glowing white-yellow to orange to dark red. Unreal's live gas simulation (NiagaraFluids) is wired
+in for the nearest blasts but off until its template is tuned (it drew a box). **Dead machines are wrecks**: they blow apart (about half their
+limbs thrown off as real pieces, with sparks and small bursts), topple and drop until they lie on the ground, and are solid:
+nobody walks through them (living machines are now as wide as their models too). **X carries a wreck's chassis on your
+back** like a downed person (shredding or rebuilding it later is in BACKLOG). Parts knocked off a machine while it fights now
+fly off as real pieces with a small burst, and loose plates land instead of falling through the ground. **Every war
+machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
+burning pools. The breacher is being remade on Neon high (more detailed).
+
+Shot pawns no longer fling an arm out, blast damage numbers, scorch marks on the ground, you in the battle, capture and
+rescue (sneed, 2026-12-03; sim, Unreal; `body-health.md` "Patching" and "Damage numbers", `blast-draw.md`,
+`battlefield.md` "You in the battle", `pawn-carry.md` "Capture and rescue"): **the arm thrown out to the side after a
+hit was the patching pose**: a pawn that bleeds and has no enemy near patches itself a moment after the hit, and its arm
+was turned by set angles meant for an arm hanging straight down, which threw a head-shot pawn's arm straight out. The
+hand now reaches for the wound itself (temple, belly, the hurt arm or thigh). **Your rockets, shells and grenades show
+damage numbers over everyone they hurt.** **Scorch marks lie on the ground**: they were put on whatever a downward
+trace met first (a plant top, a sandbag, a wall) or 30 cm under a rocket that burst on someone's head, 2 m up; now
+always on the map's ground, tilted along hills. **Debug > Battle** now puts you in it as the gun range's player at the
+south edge with the range's rack, a jump pack and grenades; no fighter of either side goes for you, but strays hit.
+**Y Capture / U Rescue**: right over a downed person and facing them, the key and word float over them, and the key
+lifts them onto your back (X sets them down, as before).
+Creator body, hair, faces and mugshots (sneed, 2026-12-03; Blender art steps creator-bodies and hair-grow, Unreal;
+`makehuman.md` "Thick lips, innie at large sizes, the armpit", `hair-physics.md` "Fringes above the eyes",
+`faces-mocap.md` "Angry and the viewer", `ui-layout.md` "Colonists"): **no more hole at the armpit** (the title screen's
+woman showed the room through the back of her armpit: a tank top's side hid the arm skin next to it). **Angry** is a
+fierce look again, not a caveman's (brows less far down, no rolled lips or jutting jaw), the fight face too; the
+expression viewer lists only the made expressions, not the talking captured ones. **Fringes end above the brows** and
+stand off the forehead (Long with bangs, Bob with bangs and the other imported styles hung over the eyes and into the
+forehead). **The scalp no longer shows between clumps** (Long clumped): imported styles now get the undercoat the grown
+ones have. **Innie at the largest genital size** keeps the inner lips tucked (a corrective morph), and a new **Thick lips**
+toggle beside Outie and Innie gives fuller outer lips that jiggle, with any vulva. **Mugshots stay put**: a picture is
+taken again only when the look, clothes, hidden gear or a limb changes (it was redone whenever anyone arrived, left or
+died), and kept pictures are head up and straight ahead (Hawk's looked down at her sowing).
+Torso burst blood stays, rifles out of the body, tech shotgun kick (sneed, 2026-12-03; data, sound, Unreal; `blood.md`
+"Blood lands on the ground the sim draws", `weapon-hold.md` "Carried under the arm", `aiming.md` "The tech shotgun"):
+**a burst torso now leaves its puddle and spatter on the ground** (third time asked). The open ground has no collision, so
+the blood code's "where is the ground below" answer was 1.5 m under the body: the puddle went under the earth and the
+spray flew on into it, so blood showed for a moment in the air and was gone. It now uses the map's own ground height, so
+every hit's blood lands where it should on bare earth too, not only by walls. **Rifles and shotguns at the ready sit
+further back under the right arm**, the butt between the arm and the ribs, and every gun's real shape is now tested
+against the body as drawn (ribcage and breasts) and moved out until no part is inside, whatever the gun or body; the
+left elbow tucks in against the side. **Every gun visibly kicks when it fires** (back into the shoulder and muzzle up,
+drawn only, aim unchanged), hardest by far on the tech shotgun, whose shot is now a magnetic railgun spray. **A shotgun
+hit now sounds the bang and one flesh hit**: each pellet played its own flesh sound at once, which drowned the shot.
+
+Zeushammer face slam, settling blows, two-handers in the fist, lock-on with guns, real bows (sneed, 2026-12-03; sim,
+data, Unreal; `souls-combat.md`, `weapon-hold.md`, `lock-on.md`, `bows.md`): **the zeushammer's strong attack lands on
+its flat face** like a sledgehammer (the face leads the whole swing, the haft slopes up to the hands), not its top end.
+**No snap back after the last blow of a string**: every attack, any weapon, now fades out slowly while its clip plays on
+through the follow-through. **Two-handers at rest are really in the hand**: the weapon rides in the rest stance's own fist.
+**Locked on with a gun you face the target**: running away is a backpedal; unlocked, a hip shot behind you waits while
+the body turns round to it. **Bows**: press to nock and draw (0.7 s, faster with attack speed), let go to loose; the time
+held sets the power (a full draw at 1 s, half a draw throws the arrow at half the speed with a quarter of the energy);
+the string hand comes back to the right cheek, not over the head; arrows fly at real speeds (45 to 58 m/s) along a
+visible arc under gravity; **arrows stay in bodies** 1 to 5 inches deep by how much armour stopped them, fall out after
+60 s and go 60 s later, and snap off when the body carries them into a tree or wall.
 
 Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
 women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's

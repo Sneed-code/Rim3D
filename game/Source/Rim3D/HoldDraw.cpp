@@ -456,6 +456,82 @@ FTransform HoldDraw::PlaceUnderarm(const colony::HoldPlace& Place, const FPoints
 	return FTransform(Turn, GripAt - Turn.RotateVector(Points.Main * Size));
 }
 
+double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransform& Weapon, const FMakeHumanShape& Shape, float Size, const FVector& Out,
+							   double Margin, double* OutDeepest)
+{
+	if (OutDeepest)
+	{
+		*OutDeepest = 0.0;
+	}
+	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("spine_05")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
+		!HdHas(Mesh, TEXT("upperarm_r")))
+	{
+		return 0.0;
+	}
+	const FVector Dir = Out.GetSafeNormal();
+	if (Dir.IsNearlyZero())
+	{
+		return 0.0;
+	}
+	// The body as round capsules: the ribcage (waist to the top of the chest, its radius 0.42 of the shoulder joints'
+	// spread: a little wider than the arm solver's 0.36, which leaves the chest's sides to the arms) and the breasts.
+	const FVector ShoulderL = HdBone(Mesh, TEXT("upperarm_l")), ShoulderR = HdBone(Mesh, TEXT("upperarm_r"));
+	const double Spread = FVector::Dist(ShoulderL, ShoulderR);
+	if (Spread < 5.0)
+	{
+		return 0.0;
+	}
+	TArray<colony::arm::Capsule> Body;
+	const FVector Bottom = HdBone(Mesh, TEXT("spine_01")), Top = HdBone(Mesh, TEXT("spine_05"));
+	Body.Add(colony::arm::Capsule{colony::arm::V3{Bottom.X, Bottom.Y, Bottom.Z}, colony::arm::V3{Top.X, Top.Y, Top.Z}, 0.42 * Spread});
+	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
+	const double Mass = Anim ? FMath::Clamp(static_cast<double>(Anim->GetBreastMass()), 0.2, 3.0) : 1.0;
+	const double Ball = 0.2 * Spread * FMath::Pow(Mass, 1.0 / 3.0);
+	const FVector Ahead = FVector::CrossProduct(ShoulderR - ShoulderL, Top - Bottom).GetSafeNormal();  // the body's front
+	for (const TCHAR* Breast : {TEXT("breast_l"), TEXT("breast_r")})
+	{
+		if (HdHas(Mesh, Breast))
+		{
+			const FVector At = HdBone(Mesh, Breast) + Ahead * (0.5 * Ball);
+			Body.Add(colony::arm::Capsule{colony::arm::V3{At.X, At.Y, At.Z}, colony::arm::V3{At.X, At.Y, At.Z}, Ball});
+		}
+	}
+	TArray<colony::arm::Capsule> Gun;
+	TArray<colony::arm::ObstacleGroup> Groups;
+	FTransform Scaled = Weapon;
+	Scaled.SetScale3D(FVector(Size));
+	HdShapeToArm(Shape, Scaled, Size, Gun, Groups);
+	// Out along Dir in small steps until no tube of the gun is in the body (with the margin), at most 30 cm.
+	double Moved = 0.0;
+	for (int32 Step = 0; Step < 60; ++Step)
+	{
+		const colony::arm::V3 Shift{Dir.X * Moved, Dir.Y * Moved, Dir.Z * Moved};
+		double Deepest = 0.0;
+		for (const colony::arm::Capsule& G : Gun)
+		{
+			const colony::arm::Capsule Here{colony::arm::add(G.a, Shift), colony::arm::add(G.b, Shift), G.radius + Margin};
+			for (const colony::arm::Capsule& B : Body)
+			{
+				Deepest = FMath::Max(Deepest, colony::arm::capsuleOverlap(Here, B));
+			}
+		}
+		if (Step == 0 && OutDeepest)
+		{
+			*OutDeepest = FMath::Max(0.0, Deepest - Margin);
+		}
+		if (Deepest <= 0.0)
+		{
+			return Moved;
+		}
+		Moved += FMath::Clamp(Deepest * 0.6, 0.25, 3.0);
+		if (Moved > 30.0)
+		{
+			return 30.0;
+		}
+	}
+	return Moved;
+}
+
 bool HoldDraw::FistFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out)
 {
 	if (!HasHand(Mesh, bRight))
@@ -780,7 +856,7 @@ float HoldDraw::DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, co
 }
 
 void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-						   float OffAlpha, const FMakeHumanShape* Shape)
+						   float OffAlpha, const FMakeHumanShape* Shape, const FVector* OffElbowWorld)
 {
 	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
 	if (!Anim)
@@ -850,6 +926,13 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 	Off.bCurl = true;
 	// Wrapped round the fore-end or shaft (a front hand left open under it read as resting on an open palm, PC 2026-11-20).
 	Off.CurlWrap = 1.3f;
+	if (OffElbowWorld)
+	{
+		// The other elbow tucked in where it is asked (a long gun carried under the arm: sneed 2026-12-03, "the left arm,
+		// elbow in"), still swung round the gun if that line would put the forearm through it.
+		Off.bElbowPoint = true;
+		Off.ElbowPoint = Mesh->GetComponentTransform().InverseTransformPosition(*OffElbowWorld);
+	}
 	if (Main.Alpha >= 0.5f)
 	{
 		// The weapon is at its place: the other hand goes to its own grip there, not after the main hand (whose turn

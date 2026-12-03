@@ -2,7 +2,7 @@
 // on a field with sandbag lines, barricades and ruined walls, from the overseer camera, to watch the combat AI. The
 // sim's setUpBattlefield lays out the field and makes the fighters like a random raid (half naked, half in gear up to
 // marine and cataphract armour, every fighter on a side with a different weapon), so every change to the game's
-// fighting, gear or bodies shows here too. A new seed every time: Home starts a new battle. F10 back to the title.
+// fighting, gear or bodies shows here too. A new seed every time: End starts a new battle. F10 back to the title.
 #include "SmokeTest.h"
 
 #include "Engine/Engine.h"
@@ -11,13 +11,25 @@
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 
+#include "CreatorPeople.h"
 #include "DebugScenes.h"
+#include "GunRangeSubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
+#include "ProtagonistPawn.h"
+#include "ProtagonistSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Battlefield.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Explosives.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
@@ -42,6 +54,15 @@ namespace
 		double NextScore = 0.0;
 		bool bListening = false;
 		bool bRelaunching = false;
+		// You in the battle (sneed 2026-12-03): the gun range's player, at the field's south edge; no fighter goes for you.
+		colony::Entity Player = colony::kNoEntity;
+		FString PlayerLook;
+		TWeakObjectPtr<USkeletalMeshComponent> PlayerAppliedTo;
+		TArray<FString> RackDefs;
+		bool bRackSet = false;
+		bool bControlled = false;
+		bool bArmed = false;
+		double ControlAfter = 0.0;
 	};
 
 	FString BattleSceneFactionLabel(const colony::Sim& Sim, const std::string& Faction)
@@ -107,6 +128,87 @@ void USmokeTestSubsystem::BuildBattlePhases()
 		Notes.Add(FString::Printf(TEXT("battle: seed %llu, %d vs %d fighters (%d and %d naked, %d and %d in heavy armour), %d sandbags, %d barricades, %d ruin walls"),
 			static_cast<unsigned long long>(State->Seed), State->Counts.fighters[0], State->Counts.fighters[1], State->Counts.naked[0], State->Counts.naked[1],
 			State->Counts.armoured[0], State->Counts.armoured[1], State->Counts.sandbags, State->Counts.barricades, State->Counts.ruinWalls));
+		// You: the gun range's player (the creator's woman, or -GunRangePlayerLook=<file>'s saved character), with the
+		// range's rack of every gun and melee weapon at your feet (number keys pick, as on the range), a jump pack, 300
+		// chemfuel and five frag grenades. Nobody aims at you; strays still hit.
+		State->Player = colony::addBattlefieldPlayer(*SimOf(), State->Seed, State->Counts);
+		if (State->Player == colony::kNoEntity)
+		{
+			Notes.Add(TEXT("battle: NO PLAYER: the protagonist could not be set down"));
+		}
+		else if (USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
+		{
+			colony::Sim& Sim = *SimOf();
+			const colony::Snapshot& Snapshot = B->GetCurrentSnapshot();
+			const colony::ThingView* Me = Snapshot.find(State->Player);
+			const FSimPawnLooks From = Me && Me->looks >= 0 && static_cast<size_t>(Me->looks) < Snapshot.looks.size()
+				? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(Me->looks)], B->GetDefs().get()) : FSimPawnLooks();
+			FString LookFile, LookText;
+			CreatorPeople::FLook Look;
+			if (FParse::Value(FCommandLine::Get(), TEXT("GunRangePlayerLook="), LookFile) && FFileHelper::LoadFileToString(LookText, *LookFile) &&
+				CreatorPeople::Decode(LookText.TrimStartAndEnd(), Look))
+			{
+				State->PlayerLook = LookText.TrimStartAndEnd();
+				Pawns->SetLooksOverride(State->Player, CreatorPeople::LooksFor(Look, From));
+			}
+			else
+			{
+				Pawns->SetLooksOverride(State->Player, CreatorPeople::DefaultLooks(true, From));
+			}
+			const colony::Position* Pos = Sim.things().registry().try_get<colony::Position>(State->Player);
+			const colony::CellPos Feet = Pos ? colony::CellPos{FMath::FloorToInt32(Pos->x), FMath::FloorToInt32(Pos->y), Pos->level} : State->Counts.middle;
+			for (const colony::Entity Item : Sim.apparel().worn(State->Player))
+			{
+				std::string Ignored;
+				Sim.apparel().takeOff(State->Player, Item, Ignored);
+				B->Submit(colony::DestroyThingCommand{Item});
+			}
+			if (const colony::DefId PackDef = B->GetDefs()->idOf("Things", "Apparel_PackJump"); PackDef.valid())
+			{
+				const colony::Entity Pack = Sim.apparel().make(PackDef, colony::DefId{}, -1, Feet);
+				std::string PackError;
+				if (Pack != colony::kNoEntity)
+				{
+					Sim.apparel().putOn(State->Player, Pack, PackError);
+				}
+			}
+			entt::registry& Reg = Sim.things().registry();
+			const colony::Entity Fuel = Sim.things().spawn("Chemfuel", Feet);
+			if (Fuel != colony::kNoEntity && Reg.all_of<colony::Gear>(State->Player))
+			{
+				if (colony::StackCount* Stack = Reg.try_get<colony::StackCount>(Fuel))
+				{
+					Stack->count = 300;
+				}
+				Sim.things().despawn(Fuel);
+				Reg.get<colony::Gear>(State->Player).inventory.push_back(Fuel);
+				Reg.emplace_or_replace<colony::EquippedBy>(Fuel, colony::EquippedBy{State->Player});
+			}
+			if (const colony::DefId Frag = B->GetDefs()->idOf("Things", "Grenade_Frag"); Frag.valid())
+			{
+				Sim.explosives().give(State->Player, Frag, 5);
+			}
+			if (UGunRangeSubsystem* G = GetWorld()->GetSubsystem<UGunRangeSubsystem>())
+			{
+				G->SetEnabled(true);
+				State->RackDefs.Reset();
+				for (const FGunRangeGun& Gun : G->GetGuns())
+				{
+					State->RackDefs.Add(Gun.Def);
+				}
+				for (const FGunRangeMelee& Weapon : G->GetMelee())
+				{
+					State->RackDefs.Add(Weapon.Def);
+				}
+				const colony::CellPos RackCell{Feet.x - 1, Feet.y + 2, Feet.level};
+				for (const FString& Def : State->RackDefs)
+				{
+					B->Submit(colony::SpawnThingCommand{TCHAR_TO_UTF8(*Def), RackCell, 1});
+				}
+			}
+			State->ControlAfter = FPlatformTime::Seconds() + 1.5;
+			Notes.Add(FString::Printf(TEXT("battle: you are pawn %u at (%d, %d), nobody's target"), entt::to_integral(State->Player), Feet.x, Feet.y));
+		}
 		if (AOverseerPawn* Pawn = Overseer()->EnterOverseerMode())
 		{
 			Pawn->ResetView();
@@ -154,15 +256,84 @@ void USmokeTestSubsystem::BuildBattlePhases()
 		{
 			return;
 		}
-		// Home: a new battle (the scene loads again with a new seed). (K was, until K became the jump pack, sneed 2026-12-03.)
+		// End: a new battle (the scene loads again with a new seed). (K was, until K became the jump pack, sneed 2026-12-03.)
 		APlayerController* PC = GetWorld()->GetFirstPlayerController();
-		if (!State->bRelaunching && PC && PC->WasInputKeyJustPressed(EKeys::Home))
+		if (!State->bRelaunching && PC && PC->WasInputKeyJustPressed(EKeys::End))
 		{
 			for (const DebugScenes::FScene& Scene : DebugScenes::All())
 			{
 				if (FCString::Strcmp(Scene.Id, TEXT("battle")) == 0)
 				{
 					State->bRelaunching = DebugScenes::Launch(GetWorld(), Scene);
+				}
+			}
+		}
+		// You: the rack once its weapons are on the ground, then control of your body (third person), the assault rifle in
+		// hand; your creator look goes on once the body's creator base is there (again if it is rebuilt).
+		if (State->Player != colony::kNoEntity)
+		{
+			UGunRangeSubsystem* G = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
+			UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+			const colony::Snapshot& Snapshot = B->GetCurrentSnapshot();
+			const colony::ThingView* Me = Snapshot.find(State->Player);
+			if (G && !State->bRackSet && Me)
+			{
+				TArray<colony::Entity> Rack;
+				int32 Found = 0;
+				for (const FString& Def : State->RackDefs)
+				{
+					colony::Entity Item = colony::kNoEntity;
+					for (const colony::ThingView& View : Snapshot.things)
+					{
+						if (View.category == colony::ThingCategory::Item && View.def.valid() && B->GetDefs()->get(View.def).defName() == TCHAR_TO_UTF8(*Def) &&
+							FMath::Abs(View.x - Me->x) < 6.0f && FMath::Abs(View.y - Me->y) < 6.0f && !Rack.Contains(View.id))
+						{
+							Item = View.id;
+						}
+					}
+					Found += Item != colony::kNoEntity ? 1 : 0;
+					Rack.Add(Item);
+				}
+				if (Found > 0)
+				{
+					G->SetRack(Rack);
+					State->bRackSet = true;
+					Notes.Add(FString::Printf(TEXT("battle: your rack has %d of %d weapons"), Found, State->RackDefs.Num()));
+				}
+			}
+			if (P && !State->bControlled && Me && !Me->dead && FPlatformTime::Seconds() >= State->ControlAfter && P->EnterDirectMode(State->Player))
+			{
+				State->bControlled = true;
+				if (AProtagonistPawn* Body = P->GetBody())
+				{
+					Body->SetFirstPerson(false);  // third person only
+					// Facing the middle of the field (north).
+					Body->Look(FRotator::NormalizeAxis(-90.0f - Body->GetYaw()), -4.0f - Body->GetPitch());
+					Body->SnapCamera();
+				}
+			}
+			if (G && State->bControlled && State->bRackSet && !State->bArmed)
+			{
+				int32 Rifle = 0;
+				for (int32 i = 0; i < G->GetGuns().Num(); ++i)
+				{
+					Rifle = G->GetGuns()[i].Def == TEXT("Gun_AssaultRifle") ? i : Rifle;
+				}
+				State->bArmed = G->SelectGun(Rifle);
+			}
+			if (USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
+			{
+				if (ASimPawnActor* Actor = Pawns->FindPawn(State->Player); Actor && Actor->GetMakeHumanMesh() && State->PlayerAppliedTo.Get() != Actor->GetMakeHumanMesh())
+				{
+					if (!State->PlayerLook.IsEmpty())
+					{
+						Actor->ApplyCreatorLook(State->PlayerLook);
+						State->PlayerAppliedTo = Actor->GetMakeHumanMesh();
+					}
+					else if (CreatorPeople::ApplyDefault(true, *Actor))
+					{
+						State->PlayerAppliedTo = Actor->GetMakeHumanMesh();
+					}
 				}
 			}
 		}
@@ -187,7 +358,7 @@ void USmokeTestSubsystem::BuildBattlePhases()
 			const colony::Fighter* F = Reg.try_get<colony::Fighter>(Pawn);
 			Fleeing[S] += F && F->mode == colony::FightMode::Flee ? 1 : 0;
 		}
-		const FString Line = FString::Printf(TEXT("%s %d standing (%d down, %d dead, %d fleeing)   vs   %s %d standing (%d down, %d dead, %d fleeing)      %d shots      Home new battle, F10 back"),
+		const FString Line = FString::Printf(TEXT("%s %d standing (%d down, %d dead, %d fleeing)   vs   %s %d standing (%d down, %d dead, %d fleeing)      %d shots      End new battle, F10 back"),
 			*BattleSceneFactionLabel(*Sim, State->Counts.factions[0]), Standing[0], State->Down[0], State->Dead[0], Fleeing[0],
 			*BattleSceneFactionLabel(*Sim, State->Counts.factions[1]), Standing[1], State->Down[1], State->Dead[1], Fleeing[1], State->Shots);
 		GEngine->AddOnScreenDebugMessage(BattleSceneMessageKey, 1.5f, FColor(235, 225, 200), Line);

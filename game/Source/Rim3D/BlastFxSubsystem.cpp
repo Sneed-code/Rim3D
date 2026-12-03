@@ -16,6 +16,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
 
 #include "BlastFxData.h"
 #include "PawnActor.h"
@@ -54,6 +55,10 @@ namespace
 
 	const TCHAR* const BlastPlanePath = TEXT("/Engine/BasicShapes/Plane.Plane");
 	constexpr int32 BlastMaxScorches = 40;
+	/** A surface the scorch's trace meets counts as the ground only this near the ground's height (cm). */
+	constexpr double BlastScorchSurfaceCm = 35.0;
+	/** A blast this high over the ground leaves no scorch (cm). */
+	constexpr double BlastScorchAirCm = 450.0;
 	// Past this the sprites are not made (the light and the sound still are).
 	constexpr double BlastDrawMetres = 600.0;
 
@@ -134,6 +139,14 @@ void UBlastFxSubsystem::Teardown()
 	MotorLight = nullptr;
 	Pools.Reset();
 	Drops.Reset();
+	for (FFluidSim& One : FluidSims)
+	{
+		if (UNiagaraComponent* Sim = One.Component.Get())
+		{
+			Sim->DestroyComponent();
+		}
+	}
+	FluidSims.Reset();
 	FlameTongues = 0;
 	FireSmoke = 0;
 	MotorAge = 99.0f;
@@ -193,6 +206,7 @@ bool UBlastFxSubsystem::EnsureScene()
 		{BlastFxData::SmokeMaterial, BlastFxData::SpriteFloats, 1},
 		{BlastFxData::SparkMaterial, BlastFxData::SparkFloats, 3},
 		{BlastFxData::HazeMaterial, BlastFxData::HazeFloats, 0},
+		{BlastFxData::FlameMaterial, BlastFxData::SpriteFloats, 2},
 	};
 	Instances.Reset();
 	for (const FKindArt& Art : Arts)
@@ -221,6 +235,7 @@ bool UBlastFxSubsystem::EnsureScene()
 		Component->RegisterComponent();
 		Instances.Add(Component);
 	}
+	bFlameArt = Instances.Num() > static_cast<int32>(EKind::Flame) && Instances[static_cast<int32>(EKind::Flame)]->IsVisible();
 	if (UMaterialInterface* Scorch = LoadObject<UMaterialInterface>(nullptr, BlastFxData::ScorchMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		ScorchInstances = NewObject<UInstancedStaticMeshComponent>(Holder);
@@ -385,7 +400,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;
 	}
-	const FVector Ground = Source->SimToWorld(Event.x, Event.y, 0);
+	const FVector Ground = Source->SimToWorld(Event.x, Event.y, Event.cell.level);
 	++BlastsDrawn;
 
 	// The light first: even a blast too far to draw lights the sky.
@@ -405,15 +420,45 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 	// The ground the dust and dirt come off: the terrain under it, or just below the blast if it went off up on something.
 	const double Above = Centre.Z - Ground.Z;
-	const FVector Floor(Centre.X, Centre.Y, Above >= 0.0 && Above < 150.0 ? Ground.Z : Centre.Z - 30.0);
+	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
 	SpawnBlast(Centre, Floor, RadiusM, bFire);
 	{
 		// The ground leans with the map there (as the debris floor). A molotov leaves a dark stain of burnt fuel, fainter.
-		const colony::Map& Map = Source->GetSim()->map();
+		// The slope is the plane that best fits the drawn ground under the whole mark (a 5 x 5 grid of the ground's height
+		// across it), so on a hillside it lies along the hill instead of tipping off a one-metre slope at its middle, and
+		// it sits on that plane where the blast was (sneed 2026-12-03: scorch marks floated 2 m over the battle field).
 		const float MX = Event.x;
 		const float MY = Event.y;
-		const FVector Normal = FVector((Map.heightAt(MX - 1.0f, MY) - Map.heightAt(MX + 1.0f, MY)) * 0.5f, (Map.heightAt(MX, MY - 1.0f) - Map.heightAt(MX, MY + 1.0f)) * 0.5f, 1.0f).GetSafeNormal();
-		SpawnScorch(Floor, Normal, bFire ? RadiusM * 0.9f : RadiusM, bFire ? 0.7f : 1.0f);
+		const float Span = FMath::Max(0.75f, (bFire ? RadiusM * 0.9f : RadiusM) * 0.8f);
+		double SumXX = 0.0, SumYY = 0.0, SumXZ = 0.0, SumYZ = 0.0, SumZ = 0.0;
+		int32 Count = 0;
+		for (int32 I = -2; I <= 2; ++I)
+		{
+			for (int32 J = -2; J <= 2; ++J)
+			{
+				const double DX = Span * I * 0.5;
+				const double DY = Span * J * 0.5;
+				const double Z = Source->SimToWorld(MX + static_cast<float>(DX), MY + static_cast<float>(DY), 0).Z * 0.01;
+				SumXX += DX * DX;
+				SumYY += DY * DY;
+				SumXZ += DX * Z;
+				SumYZ += DY * Z;
+				SumZ += Z;
+				++Count;
+			}
+		}
+		// The grid is symmetric, so the slopes come apart: dz/dx = sum(x z) / sum(x x), the same for y.
+		const double SlopeX = SumXX > 0.0 ? SumXZ / SumXX : 0.0;
+		const double SlopeY = SumYY > 0.0 ? SumYZ / SumYY : 0.0;
+		const FVector Normal = FVector(-SlopeX, -SlopeY, 1.0).GetSafeNormal();
+		// Always on the ground of the blast's own storey, however high it went off (a rocket bursting on a man's head or
+		// a wall top put the mark 2 m up in the air): none for a burst high in the air.
+		const double StoreyLift = Ground.Z - Source->SimToWorld(MX, MY, 0).Z;
+		const FVector OnGround(Centre.X, Centre.Y, SumZ / FMath::Max(Count, 1) * 100.0 + StoreyLift);
+		if (Centre.Z - OnGround.Z < BlastScorchAirCm)
+		{
+			SpawnScorch(OnGround, Normal, bFire ? RadiusM * 0.9f : RadiusM, bFire ? 0.7f : 1.0f);
+		}
 	}
 }
 
@@ -424,6 +469,155 @@ UBlastFxSubsystem::FSprite& UBlastFxSubsystem::Add(EKind Kind)
 	Sprite.Roll = Random.FRandRange(-180.0f, 180.0f);
 	Sprite.Flip = Random.FRand() < 0.5f ? 0.0f : 1.0f;
 	return Sprite;
+}
+
+bool UBlastFxSubsystem::SpawnSmallBurst(const FVector& At, float SizeM)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 40)
+	{
+		return false;
+	}
+	const float S = FMath::Clamp(SizeM, 0.2f, 2.0f);
+	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	{
+		FSprite& Flash = Add(EKind::Fire);
+		Flash.Position = At;
+		Flash.StartCm = 90.0f * S;
+		Flash.EndCm = 120.0f * S;
+		Flash.Life = 0.09f;
+		Flash.FrameFrom = 0.0f;
+		Flash.FrameTo = 2.0f;
+		Flash.FireGain = FireGain * 3.0f;
+		Flash.Tint = BlastSoot;
+	}
+	for (int32 I = 0; I < 2; ++I)
+	{
+		FSprite& Fire = Add(EKind::Fire);
+		const FVector Out = Random.VRand();
+		Fire.Position = At + Out * 10.0f * S;
+		Fire.Velocity = Out * 120.0f * S + FVector(0.0, 0.0, 90.0f);
+		Fire.Drag = 3.0f;
+		Fire.Gravity = -60.0f;
+		Fire.StartCm = Random.FRandRange(90.0f, 130.0f) * S;
+		Fire.EndCm = Random.FRandRange(160.0f, 220.0f) * S;
+		Fire.Life = Random.FRandRange(0.7f, 1.0f);
+		Fire.FadeIn = 0.02f;
+		Fire.FrameFrom = 2.0f;
+		Fire.FrameTo = 44.0f;
+		Fire.FireGain = FireGain;
+		Fire.Tint = BlastSoot;
+	}
+	for (int32 I = 0; I < 2; ++I)
+	{
+		FSprite& Smoke = AddFireSmoke(At + FVector(0.0, 0.0, 30.0f * S), 60.0f * S, 0.6f);
+		Smoke.Life *= 0.6f;
+	}
+	for (int32 I = 0; I < 10; ++I)
+	{
+		FSprite& Spark = Add(EKind::Spark);
+		Spark.Position = At;
+		FVector Dir = Random.VRand();
+		Dir.Z = FMath::Abs(Dir.Z) + 0.2f;
+		Spark.Velocity = Dir.GetSafeNormal() * Random.FRandRange(400.0f, 900.0f) * S;
+		Spark.Gravity = 980.0f;
+		Spark.Drag = 0.6f;
+		Spark.Life = Random.FRandRange(0.4f, 0.9f);
+		Spark.StartCm = Spark.EndCm = 2.0f;
+		Spark.FireGain = 3.0f;
+	}
+	return true;
+}
+
+bool UBlastFxSubsystem::SpawnFlameStream(const FVector& Muzzle, const FVector& Target, float Seconds)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 60)
+	{
+		return false;
+	}
+	++FlameStreamShots;
+	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	// Burning gel thrown at about 14 m/s: it arcs a little on the way (gravity) and widens as it goes.
+	const double Distance = FVector::Dist(Muzzle, Target);
+	const float Flight = FMath::Clamp(static_cast<float>(Distance) / 1400.0f, 0.08f, 0.6f);
+	const float Gravity = 600.0f;
+	const FVector Throw = (Target - Muzzle) / Flight + FVector(0.0, 0.0, 0.5f * Gravity * Flight);
+	const int32 Blobs = 7;
+	for (int32 I = 0; I < Blobs; ++I)
+	{
+		FSprite& Blob = Add(EKind::Fire);
+		Blob.Age = -Seconds * static_cast<float>(I) / Blobs;  // laid over the shot, so the stream never gaps
+		Blob.Position = Muzzle;
+		Blob.Velocity = Throw + Random.VRand() * 40.0f;
+		Blob.Gravity = Gravity;
+		Blob.Drag = 0.0f;
+		Blob.StartCm = Random.FRandRange(18.0f, 26.0f);
+		Blob.EndCm = Random.FRandRange(90.0f, 130.0f);
+		Blob.Life = Flight * Random.FRandRange(1.0f, 1.25f);
+		Blob.FadeIn = 0.02f;
+		Blob.FrameFrom = Random.FRandRange(2.0f, 6.0f);
+		Blob.FrameTo = Blob.FrameFrom + 22.0f;
+		Blob.FireGain = FireGain * 1.4f;
+		Blob.Tint = BlastFuelSoot;
+	}
+	// The nozzle's own flame, licking out a little way.
+	{
+		FSprite& Tongue = Add(EKind::Fire);
+		Tongue.Position = Muzzle + (Target - Muzzle).GetSafeNormal() * 25.0f;
+		Tongue.Axis = (Target - Muzzle).GetSafeNormal();
+		Tongue.Stretch = 2.4f;
+		Tongue.StartCm = 30.0f;
+		Tongue.EndCm = 38.0f;
+		Tongue.Life = FMath::Max(Seconds, 0.05f) * 1.3f;
+		Tongue.FrameFrom = 0.0f;
+		Tongue.FrameTo = 6.0f;
+		Tongue.FireGain = FireGain * 2.0f;
+		Tongue.Roll = 0.0f;
+		Tongue.Tint = BlastFuelSoot;
+	}
+	// Where it lands it splashes and burns: a pool every few shots (the sim lights what it lights).
+	if (FlameStreamShots % 3 == 0)
+	{
+		const FVector Ground(Target.X, Target.Y, GroundZAt(Target) + 3.0);
+		AddPool(Ground + FVector(Random.FRandRange(-40.0f, 40.0f), Random.FRandRange(-40.0f, 40.0f), 0.0f), Random.FRandRange(30.0f, 50.0f), Random.FRandRange(2.5f, 4.0f), 0.9f, false);
+	}
+	if (FlameStreamShots % 2 == 0)
+	{
+		FSprite& Smoke = AddFireSmoke(Target + FVector(0.0, 0.0, 60.0), 50.0f, 0.5f);
+		Smoke.Life *= 0.7f;
+	}
+	return true;
+}
+
+bool UBlastFxSubsystem::SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 10)
+	{
+		return false;
+	}
+	const FVector Dir = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	FSprite& Tongue = Add(EKind::Fire);
+	Tongue.Position = Muzzle + Dir * SizeCm * 0.35f;
+	Tongue.Axis = Dir;
+	Tongue.Stretch = 2.2f;
+	Tongue.StartCm = SizeCm * 0.5f;
+	Tongue.EndCm = SizeCm * 0.6f;
+	Tongue.Life = 0.05f;
+	Tongue.FrameFrom = 0.0f;
+	Tongue.FrameTo = 3.0f;
+	Tongue.FireGain = FireGain * 3.5f;
+	Tongue.Roll = Random.FRandRange(-15.0f, 15.0f);
+	Tongue.Tint = BlastSoot;
+	FSprite& Ball = Add(EKind::Fire);
+	Ball.Position = Muzzle + Dir * SizeCm * 0.1f;
+	Ball.StartCm = SizeCm * 0.55f;
+	Ball.EndCm = SizeCm * 0.7f;
+	Ball.Life = 0.04f;
+	Ball.FrameFrom = 0.0f;
+	Ball.FrameTo = 2.0f;
+	Ball.FireGain = FireGain * 4.0f;
+	Ball.Tint = BlastSoot;
+	return true;
 }
 
 void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground, float RadiusM, bool bFire)
@@ -524,6 +718,8 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 
 	const float S = FMath::Clamp(RadiusM / 1.9f, 0.4f, 4.0f);
 	const float Root = FMath::Sqrt(S);
+	// A near blast is a live gas simulation as well (BlastFluid.cpp): then only two flipbook lumps under it.
+	const bool bFluid = SpawnFluidBlast(Centre, RadiusM);
 
 	// The flash: a white-hot ball for a tenth of a second.
 	{
@@ -541,7 +737,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 	}
 	// The fireball: a few lumps thrown out and up, each a flipbook from white-hot to dark smoke (seven, so the ball reads
 	// as many billows rather than a few big squares).
-	for (int32 I = 0; I < 7; ++I)
+	for (int32 I = 0; I < (bFluid ? 2 : 7); ++I)
 	{
 		FSprite& Fire = Add(EKind::Fire);
 		const FVector Out = Random.VRand();
@@ -663,7 +859,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 	}
 	// More detail in the ball (sneed 2026-11-23: "far more realistic detailed explosions"): small white-hot pockets burning
 	// out inside it in half a second, so it reads as a churning ball rather than a few big billows.
-	for (int32 I = 0; I < 6; ++I)
+	for (int32 I = 0; I < (bFluid ? 0 : 6); ++I)
 	{
 		FSprite& Core = Add(EKind::Fire);
 		const FVector Out = Random.VRand();
@@ -758,11 +954,14 @@ void UBlastFxSubsystem::SpawnScorch(const FVector& Ground, const FVector& Ground
 		Objects.AddObjectTypesToQuery(ECC_WorldStatic);
 		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(BlastScorchGround), true);
-		World->LineTraceMultiByObjectType(Hits, Ground + FVector(0.0, 0.0, 300.0), Ground - FVector(0.0, 0.0, 400.0), Objects, Params);
+		World->LineTraceMultiByObjectType(Hits, Ground + FVector(0.0, 0.0, 60.0), Ground - FVector(0.0, 0.0, 60.0), Objects, Params);
 		for (const FHitResult& Hit : Hits)
 		{
 			const UPrimitiveComponent* Component = Hit.GetComponent();
-			if (Component && Component->IsVisible() && !Component->bHiddenInGame && !Cast<APawn>(Hit.GetActor()))
+			// Only a surface at the ground's own height (a floor, a paved path): never the top of a plant, a sandbag, a
+			// barricade or a roof the trace met first, which left the mark floating (the open ground has no collision).
+			if (Component && Component->IsVisible() && !Component->bHiddenInGame && !Cast<APawn>(Hit.GetActor()) &&
+				FMath::Abs(Hit.ImpactPoint.Z - Ground.Z) <= BlastScorchSurfaceCm)
 			{
 				At = Hit.ImpactPoint;
 				Normal = Hit.ImpactNormal.Z > 0.5 ? FVector(Hit.ImpactNormal) : GroundNormal;
@@ -1032,6 +1231,35 @@ void UBlastFxSubsystem::AddDirtImpact(const FVector& At, const FVector& Up, floa
 
 UBlastFxSubsystem::FSprite& UBlastFxSubsystem::AddTongue(const FVector& Base, float WidthCm, float FireGain)
 {
+	if (bFlameArt)
+	{
+		// The simulated flame (sneed 2026-12-03: "wheres the realistic liquid fire?"): a square frame whose flame stands
+		// on the bottom edge, about a third of the frame wide at its base and licking up half way, playing the
+		// simulation's own motion (24 frames a second) from a random moment, so neighbours never flicker in step. It
+		// lives three times as long as a tongue did, so only some calls make one (the same fullness of fire).
+		FSprite& Flame = Add(EKind::Flame);
+		Flame.Source = 1;
+		const float FrameCm = WidthCm * Random.FRandRange(2.4f, 3.0f);
+		Flame.Position = Base + FVector(0.0, 0.0, FrameCm * 0.46f);
+		Flame.Velocity = FVector(Random.FRandRange(-6.0f, 6.0f), Random.FRandRange(-6.0f, 6.0f), Random.FRandRange(4.0f, 14.0f));
+		Flame.Drag = 0.5f;
+		Flame.Wind = 0.15f;
+		Flame.StartCm = FrameCm;
+		Flame.EndCm = FrameCm * Random.FRandRange(0.85f, 1.0f);
+		Flame.Life = Random.FRandRange(1.1f, 1.7f);
+		Flame.FadeIn = 0.22f;
+		const float Span = Flame.Life * 24.0f;
+		Flame.FrameFrom = Random.FRandRange(0.0f, FMath::Max(0.0f, 62.9f - Span));
+		Flame.FrameTo = FMath::Min(62.9f, Flame.FrameFrom + Span);
+		Flame.FireGain = FireGain;
+		Flame.Roll = Random.FRandRange(-4.0f, 4.0f);
+		Flame.Tint = BlastSoot;
+		if (Random.FRand() > 0.4f)
+		{
+			Flame.Age = Flame.Life;  // skipped (gone at the next update)
+		}
+		return Flame;
+	}
 	FSprite& Fire = Add(EKind::Fire);
 	Fire.Source = 1;
 	Fire.Stretch = Random.FRandRange(1.5f, 2.2f);
@@ -1425,7 +1653,7 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 				continue;
 			}
 			// The flipbooks' clouds fill less of their square than they used to (they no longer touch its edges): drawn bigger.
-			const float Scale = Sprite.Kind == EKind::Haze ? 1.0f : BlastFxData::SpriteScale;
+			const float Scale = Sprite.Kind == EKind::Haze || Sprite.Kind == EKind::Flame ? 1.0f : BlastFxData::SpriteScale;
 			const float SizeCm = FMath::Lerp(Sprite.StartCm, Sprite.EndCm, 1.0f - FMath::Square(1.0f - T)) * Scale;
 			FQuat Facing;
 			float Tall = 1.0f;
@@ -1451,7 +1679,7 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 				continue;
 			}
 			// Smoke fades out over the last 40% of its life; the fireball's own flipbook thins out, so only its last 15%.
-			const float FadeFrom = Sprite.Kind == EKind::Fire ? 0.85f : 0.6f;
+			const float FadeFrom = Sprite.Kind == EKind::Fire ? 0.85f : (Sprite.Kind == EKind::Flame ? 0.55f : 0.6f);
 			const float FadeOut = T > FadeFrom ? (1.0f - T) / (1.0f - FadeFrom) : 1.0f;
 			Out[BlastFxData::DataFrame] = FMath::Lerp(Sprite.FrameFrom, Sprite.FrameTo, T);
 			Out[BlastFxData::DataOpacity] = Sprite.Opacity * FadeIn * FadeOut;
@@ -1596,4 +1824,5 @@ void UBlastFxSubsystem::Tick(float DeltaTime)
 	UpdateSprites(Step, Wind);
 	UpdateLight(Step);
 	UpdateScorches(Step);
+	UpdateFluid(Step);
 }

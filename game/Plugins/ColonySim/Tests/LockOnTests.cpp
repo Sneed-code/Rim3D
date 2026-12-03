@@ -132,7 +132,7 @@ TEST_CASE("Lock-on: a weapon's swing goes at the chest, fists at the head") {
     CHECK(z < cz + 0.8f);
 }
 
-TEST_CASE("Lock-on: with a gun the lock stays but the body doesn't turn to it") {
+TEST_CASE("Lock-on: with a gun the player's body turns to the target too (sneed 2026-12-03)") {
     auto sim = lockTestSim(92);
     const Entity hero = lockTestHero(*sim, 30.5f, 30.5f, "Gun_Revolver");
     const Entity enemy = lockTestPawn(*sim, 30.5f, 36.5f);  // to its north
@@ -147,7 +147,7 @@ TEST_CASE("Lock-on: with a gun the lock stays but the body doesn't turn to it") 
         sim->step();
     }
     CHECK(sim->melee().focusOf(hero) == enemy);
-    CHECK(lockTestFacingCos(*sim, hero, enemy) < 0.2f);  // still facing east: free aim
+    CHECK(lockTestFacingCos(*sim, hero, enemy) > 0.95f);  // faces it: running off is a backpedal, shots go ahead
 }
 
 TEST_CASE("Lock-on: with melee, a sideways walk circles the target at the same distance") {

@@ -103,7 +103,7 @@ out), its ring the sim's spread there, opening as the barrels heat, with an arc 
 
 **Gun range keys:** P a skyrider beside you; Shift+P or **Shift+K** our kestrel takes off 35 m behind you and patrols the
 field; Ctrl+P a hostile kestrel comes from beyond the targets. (New targets moved from K to Home; the battle scene's new
-battle too.)
+battle moved from K to End.)
 
 ## Not yet
 
