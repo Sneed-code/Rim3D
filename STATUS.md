@@ -5,7 +5,8 @@ Updated 2026-12-03.
 Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
 data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",
 `monsters.md` "Fighting machines"): **tops no longer float over the shoulders and chest** on any body, the title screen
-too: the 1.5 cm a top was pushed out to go over trousers is now only round the waist and hips. **The zeushammer's strong
+too: the 1.5 cm a top was pushed out to go over trousers is now only round the waist and hips, pushed straight out
+from the body so the garment's seams no longer open into lines of skin. **The zeushammer's strong
 attack is an overhead pull back and a slam straight down into the ground in front**: the head goes into the ground, which
 bursts in dust, grit and electricity with a thump that shakes the camera. **A blow at a corpse always lands** (it was
 passing over bodies lying flat, or past them after a leap) and is spread over its parts, so the hammer takes a corpse
