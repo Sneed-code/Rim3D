@@ -1721,7 +1721,7 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 			// Winding up: a short arc fills round it.
 			if (SpinUp < 1.0f && SpinUp > 0.0f)
 			{
-				Draw->PathArcTo(At, 30.0f * Scale + Gap, -IM_PI * 0.5f, -IM_PI * 0.5f + 2.0f * IM_PI * SpinUp, 32);
+				Draw->PathArcTo(At, 30.0f * Scale + Gap, -1.5707963f, -1.5707963f + 6.2831853f * SpinUp, 32);
 				Draw->PathStroke(IM_COL32(255, 200, 80, 220), 0, 2.5f * Scale);
 			}
 		}
