@@ -15,6 +15,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
@@ -126,6 +127,25 @@ bool FighterSystem::pushReason(Entity pawn, const Fighter& f, const PawnInfo& ta
     if (target.turret) {
         return false;
     }
+    // A gunman holds its cover against a target in the middle of its own line: closing in on one hurt or reloading
+    // enemy there walks into the guns of all the others (the Debug battle's gunmen all left the sandbags in 13 s).
+    if (range > 0.0f) {
+        int crowd = 0;
+        for (const PawnInfo& p : pawns_) {
+            if (p.pawn == target.pawn || p.faction != target.faction || !p.able || p.animal || p.level != target.level ||
+                teamDist(p.x, p.y, target.x, target.y) > rules_.pushCrowdRadius) {
+                continue;
+            }
+            const Fighter* theirs = reg.try_get<Fighter>(p.pawn);
+            if (theirs != nullptr && theirs->mode == FightMode::Flee) {
+                continue;  // running away: no threat
+            }
+            ++crowd;
+        }
+        if (crowd > rules_.pushCrowd) {
+            return false;
+        }
+    }
     if (badlyHurt(target.pawn)) {
         return true;  // it is bleeding or limping: finish it
     }
@@ -179,7 +199,11 @@ void FighterSystem::chooseRole(Entity pawn, Fighter& f, const PawnInfo& self, co
     Rng rng(splitMix64(seed_ ^ 0x501EULL ^ (static_cast<uint64_t>(now()) << 20) ^ uint64_t{entt::to_integral(pawn)}));
     const float r = rng.unit();
     const bool held = before != TeamRole::None && now() - f.roleSince < rules_.roleHoldSteps;
-    if (f.fallingBack) {
+    const Raider* raider = reg.try_get<Raider>(pawn);
+    if (raider != nullptr && raider->cornered && target != nullptr && target->able) {
+        // Its last stand: walled in or caught while running, it goes at them (real-time-combat.md "Cornered raiders").
+        role = TeamRole::Push;
+    } else if (f.fallingBack) {
         role = TeamRole::FallBack;
     } else if (target != nullptr && target->able && f.forcedTarget != target->pawn && !f.moveOrdered) {
         // (The player's own move or attack order wins: such a fighter holds where it was told, as before.)

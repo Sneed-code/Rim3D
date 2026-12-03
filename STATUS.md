@@ -29,6 +29,15 @@ patrol, Ctrl+P a hostile one; the player starts with a jump pack and 300 chemfue
 lacked (gene vat and lab machines, deathrest casket, subcore scanners, vanometric power cell, holding platform, lectern,
 pew, skullspike, darktorch, hemogen pack, psychic lances, power beam targeter, advanced helmet), modelled on Codex.
 
+Combat AI follow-ups from the 30 against 30 battle (sneed, 2026-12-03; sim, data; `team-play.md` "Holding the line,
+flushing, last stands"): **gunmen now stay behind their cover when the enemy is a whole line**: they only close in on an
+enemy that is on its own. Before, every gun going quiet between bursts, or one hurt enemy, sent them out: half of each
+side's gunmen left the sandbags in the first 13 s. **Grenadiers flush enemies out of cover**: a lone enemy dug in behind
+sandbags, or one they have been working round for 10 s, gets a grenade even when they could still shoot it. **Cornered
+raiders make a last stand**: they never back off again, and without a gun they charge with fists. **The last fighters
+left hunt each other down** instead of standing about out of sight of each other for ever. The battle's pirates now
+bring four grenadiers with frag grenades.
+
 Battle scene, free hand grabbing, item pictures in the colony creator (sneed, 2026-12-03; sim, data, Unreal;
 `battlefield.md`, `free-hand.md`): **Debug > "Battle, 30 against 30"**: two hostile raiding factions (pirates and a
 savage clan) land at either end of a 160 m field with two staggered sandbag lines each, steel barricades and four

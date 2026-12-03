@@ -263,6 +263,15 @@ struct FighterRules {
     int calloutEvery = 150;            // steps between one fighter's call-outs
     float calloutHearing = 15.0f;      // the same call by a friend this near, lately, isn't repeated
     float surroundMin = 3.0f;          // a melee fighter further than this from a target a friend is at goes round to its far side
+    // Combat AI follow-ups (2026-12-03, docs/design/team-play.md "Holding the line"): a gunman pushes only at a target
+    // with at most `pushCrowd` other able enemies within `pushCrowdRadius` of it (it doesn't leave cover to run into a
+    // whole enemy line because one of them is reloading or hurt); a cornered raider always pushes (its last stand).
+    float pushCrowdRadius = 8.0f;
+    int pushCrowd = 1;
+    // A grenadier throws at a lone enemy it could shoot when that enemy sits behind this much cover against it, to flush
+    // it out, or when it has been flanking the same enemy for `flushAfterSteps` without getting a clear shot.
+    float flushCover = 0.5f;
+    int flushAfterSteps = 300;
 };
 
 class COLONY_API FighterSystem {
@@ -377,6 +386,9 @@ public:
     // friend (or a tame animal) has come into the line to `target`; true holds the rest (CombatSystem::setHoldFire).
     bool friendInLineNow(Entity shooter, Entity target) const;
 
+    // The reach of the gun in its hands, metres; 0 for a melee weapon or fists.
+    float weaponRange(Entity pawn) const;
+
 private:
     struct PawnInfo {
         Entity pawn = kNoEntity;
@@ -432,7 +444,6 @@ private:
     const PawnInfo* info(Entity pawn) const;
     void aiFocus(Entity pawn, const Fighter& f);
     bool panicked(Entity pawn, const Fighter& f) const;
-    float weaponRange(Entity pawn) const;
     bool threatensInMelee(Entity enemy, Entity pawn) const;
     bool attackedByOther(Entity pawn, const Fighter& f) const;
     bool backpedal(Entity pawn, Fighter& f);

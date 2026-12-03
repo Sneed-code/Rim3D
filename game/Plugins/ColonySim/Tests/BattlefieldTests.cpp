@@ -105,6 +105,8 @@ TEST_CASE("battlefield: two hostile sides of 30, half naked, different weapons, 
     CHECK(counts.naked[0] == 15);
     CHECK(counts.naked[1] == 15);
     CHECK(counts.armoured[0] >= 5);
+    CHECK(counts.grenadiers[0] == 4);  // the pirates' grenadiers (frag grenades); the clan has none, as in RimWorld
+    CHECK(counts.grenadiers[1] == 0);
     CHECK(counts.sandbags >= 40);
     CHECK(counts.barricades >= 8);
     CHECK(counts.ruinWalls >= 20);
@@ -208,3 +210,67 @@ TEST_CASE("battlefield: debug trace" * doctest::skip()) {
         sim->step();
     }
 }
+
+// Combat AI audit (docs/design/team-play.md): per minute, what each side's standing fighters do, and who is stuck.
+TEST_CASE("battlefield: AI audit" * doctest::skip()) {
+    for (uint64_t seed : {7ull, 23ull}) {
+        auto sim = battleSim(seed);
+        BattlefieldCounts counts;
+        const bool made = setUpBattlefield(*sim, seed, counts).empty();
+        BATTLE_REQUIRE(made);
+        const entt::registry& reg = sim->things().registry();
+        std::map<Entity, std::pair<float, float>> lastPos;
+        std::map<Entity, int> stillFor;
+        int shots = 0, blows = 0, throws = 0, swings = 0;
+        MESSAGE("=== seed " << seed);
+        for (int step = 0; step <= 6000; ++step) {
+            for (const Event& e : sim->events()) {
+                shots += e.type == EventType::ShotFired ? 1 : 0;
+                blows += e.type == EventType::MeleeHit ? 1 : 0;
+                swings += e.type == EventType::MeleeSwing ? 1 : 0;
+                throws += e.type == EventType::GrenadeThrown ? 1 : 0;
+            }
+            if (step % 60 == 0) {
+                for (const auto [pawn, raider] : reg.view<const Raider>().each()) {
+                    if (!sim->things().spawned(pawn) || sim->health().incapacitated(pawn)) continue;
+                    const Position& p = reg.get<Position>(pawn);
+                    auto& lp = lastPos[pawn];
+                    const float d = std::hypot(p.x - lp.first, p.y - lp.second);
+                    stillFor[pawn] = d < 0.3f ? stillFor[pawn] + 60 : 0;
+                    lp = {p.x, p.y};
+                }
+            }
+            if (step % 400 == 0) {
+                for (int s = 0; s < 2; ++s) {
+                    int fleeStill = 0, n = 0, roles[5] = {}, modes[5] = {}, noFire = 0, stuck = 0, stuckNoFire = 0, melee = 0, meleeStuck = 0, noTarget = 0;
+                    for (const auto [pawn, raider] : reg.view<const Raider>().each()) {
+                        if ((raider.squad == counts.squads[0] ? 0 : 1) != s) continue;
+                        if (!sim->things().spawned(pawn) || sim->health().incapacitated(pawn)) continue;
+                        const Fighter* f = reg.try_get<Fighter>(pawn);
+                        if (!f) continue;
+                        ++n;
+                        roles[int(f->role)]++;
+                        modes[int(f->mode)]++;
+                        const bool hasGun = sim->fighters().weaponRange(pawn) > 0.0f;
+                        if (!hasGun) ++melee;
+                        if (f->target == kNoEntity) ++noTarget;
+                        if (!f->canFire && hasGun) ++noFire;
+                        if (stillFor[pawn] >= 600) {
+                            ++stuck;
+                            if (!f->canFire && hasGun && f->mode == FightMode::Fight) ++stuckNoFire;
+                            if (!hasGun) ++meleeStuck;
+                            if (f->mode == FightMode::Flee) ++fleeStill;
+                        }
+                    }
+                    MESSAGE("s " << step / 30 << (s ? " B" : " A") << " up " << n << " fight/flee " << modes[0] << "/" << modes[2]
+                            << " roles N/S/F/P/B " << roles[0] << "/" << roles[1] << "/" << roles[2] << "/" << roles[3] << "/" << roles[4]
+                            << " noTarget " << noTarget << " gunNoShot " << noFire << " still10s " << stuck << " stillNoShot " << stuckNoFire
+                            << " fleeStill " << fleeStill << " melee " << melee << " meleeStill " << meleeStuck);
+                }
+                MESSAGE("   shots " << shots << " swings " << swings << " blows " << blows << " throws " << throws);
+            }
+            sim->step();
+        }
+    }
+}
+

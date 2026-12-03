@@ -185,6 +185,10 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     whole("calloutEvery", r.calloutEvery);
     num("calloutHearing", r.calloutHearing);
     num("surroundMin", r.surroundMin);
+    num("pushCrowdRadius", r.pushCrowdRadius);
+    whole("pushCrowd", r.pushCrowd);
+    num("flushCover", r.flushCover);
+    whole("flushAfterSteps", r.flushAfterSteps);
     r.colonistsHoldForFriends = def->flag("profiles.colonists.holdsForFriends", r.colonistsHoldForFriends);
     r.raidersHoldForFriends = def->flag("profiles.raiders.holdsForFriends", r.raidersHoldForFriends);
     r.throwEvery = std::max(1, r.throwEvery);
@@ -1238,6 +1242,10 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     if (f.fallingBack && !scared && melee_ != nullptr && threatCount > 0 && threats[0].d <= melee_->reach(pawn) + melee_->rules().standGround) {
         f.fallingBack = false;
     }
+    // A cornered raider has nowhere left to go: it never backs off again (its last stand, real-time-combat.md).
+    if (const Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && raider->cornered && !f.retreat) {
+        f.fallingBack = false;
+    }
     // Team play: its part, from what the friends near it are doing (docs/design/team-play.md).
     chooseRole(pawn, f, self, targetInfo, tx, ty, range);
 
@@ -1269,7 +1277,11 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     const bool lies = disciplined && f.role != TeamRole::Push && f.forcedTarget != f.target && targetInfo != nullptr && targetInfo->able &&
                       !(melee_ != nullptr && f.target != kNoEntity && melee_->engagedRecently(pawn)) &&
                       fightDist(tx, ty, self.x, self.y) > rules_.ambushRange && (weaponRange(f.target) > 0.0f || !atFriend());
-    if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && melee_->charges(pawn)) {
+    // A cornered raider with no gun goes at them with whatever it has, its fists if nothing (its last stand): an unarmed
+    // one used to stop where it first saw a gunman 60 m off and stand there.
+    const Raider* lastStand = reg.try_get<Raider>(pawn);
+    const bool desperate = lastStand != nullptr && lastStand->cornered && range <= 0.0f && !scared;
+    if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate)) {
         const CellPos targetCell = cellOf(Position{tx, ty, targetInfo->level});
         const CellPos goal = chargeGoal(pawn, self, targetCell, tx, ty);  // round to the far side of a friend at it
         if (f.leash <= 0.0f || f.forcedTarget == f.target ||
@@ -1283,6 +1295,34 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     // Nothing to fear and nobody to shoot: stay put.
     const CellPos at = cellOf(Position{self.x, self.y, self.level});
     if (threatCount == 0 && targetInfo == nullptr) {
+        // A raider with nowhere to go (a cornered one, or one whose squad is gone) hunts the nearest enemy still on its
+        // feet instead of standing about for ever: the Debug battle's last two stood 33 m apart, neither in the other's
+        // sight, until the battle timed out. RimWorld's raiders always know where the colonists are.
+        if (!f.moveOrdered && !f.hasGoal && f.mode == FightMode::Fight && f.alert == Alert::Alerted && reg.all_of<Raider>(pawn)) {
+            const PawnInfo* nearest = nullptr;
+            float bestD = 0.0f;
+            for (const PawnInfo& p : pawns_) {
+                if (p.faction == self.faction || p.animal || !p.able || p.level != self.level) {
+                    continue;
+                }
+                const float d = fightDist(p.x, p.y, self.x, self.y);
+                if (nearest == nullptr || d < bestD) {
+                    nearest = &p;
+                    bestD = d;
+                }
+            }
+            if (nearest != nullptr) {
+                const CellPos there = cellOf(Position{nearest->x, nearest->y, nearest->level});
+                // (Re-pathed only once the quarry has moved a few metres from where it was headed.)
+                if (f.hasSpot && f.walk != 0 && std::abs(f.spot.x - there.x) + std::abs(f.spot.y - there.y) <= 3) {
+                    return;
+                }
+                if (map_.regions().canReach(at, there)) {
+                    setCourse(pawn, f, at, there);
+                    return;
+                }
+            }
+        }
         // A raider heads for its squad's target (F6); everyone else stays put or keeps to its order.
         const bool heads = f.moveOrdered || f.hasGoal;
         if (!f.hasSpot || heads) {
@@ -2462,7 +2502,15 @@ bool FighterSystem::considerThrow(Entity pawn, const Fighter& f) {
                 ++enemies;
             }
         }
-        if (enemies < rules_.throwMinEnemies && !(enemies >= 1 && !f.canFire)) {
+        // Flushing one out (team-play.md "Grenades to flush"): a lone enemy dug in behind good cover against it, or
+        // the one it has been working round for a while without getting the clear shot.
+        bool flush = false;
+        if (enemies >= 1 && enemies < rules_.throwMinEnemies && f.canFire) {
+            flush = (k.pawn == f.target && f.role == TeamRole::Flank && now() - f.roleSince >= rules_.flushAfterSteps) ||
+                    map_.cover().coverAgainst(cellOf(Position{p->x, p->y, p->level}), Stance::Crouching, self->x, self->y) >=
+                        rules_.flushCover;
+        }
+        if (enemies < rules_.throwMinEnemies && !(enemies >= 1 && !f.canFire) && !flush) {
             continue;
         }
         bool friendly = false;

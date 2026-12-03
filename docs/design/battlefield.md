@@ -37,7 +37,15 @@ Everything above is data in `data/defs/Rules/BattlefieldRules.json` (sides and f
 cover). Tests: `Tests/BattlefieldTests.cpp` (30 a side, 15 naked, at least one marine, 30 different weapons a side,
 cover built, a new seed is a new battle, the sides close in and fight).
 
+- **Grenadiers**: a side's `grenades` (`thing`, `fighters`, `count`) go to its first gunmen; the pirates have four
+  with three frag grenades each, the clan none (RimWorld's tribals carry none).
+
 ## Seen in the cloud run (seed 7)
 
 The sides meet near the middle about 30 s after the start; in the next half minute about 800 shots and 150 melee blows;
 both squads rout once half are down, and the few left standing walk off.
+
+After the 2026-12-03 AI pass (`team-play.md` "Holding the line"): gunmen stay behind the bags (half as many push), the
+pirates' grenadiers throw four or five frags a battle, and the last fighters left hunt each other down instead of
+standing about. The melee half of each side still sprints across in about 13 s, so the fight is mostly decided in the
+first minute. The skipped doctest "battlefield: AI audit" prints what each side does every 13 s.
