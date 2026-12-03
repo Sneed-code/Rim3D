@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "ColonySim/Entity.h"
 
 #include "AircraftSubsystem.generated.h"
 
