@@ -239,6 +239,20 @@ void traversePoint(const Traverse& t, int done, float& x, float& y, float& z) {
             y = t.y0 + dy * s;
             z = t.z0 + (t.z1 - t.z0) * s;
             return;
+        case TraverseKind::Jet: {
+            // Standing while the pack spools up, then the flight: evenly along, up an arc and down onto the landing.
+            if (done < t.catchSteps) {
+                x = t.x0;
+                y = t.y0;
+                z = t.z0;
+                return;
+            }
+            const float a = std::clamp(static_cast<float>(done - t.catchSteps) / static_cast<float>(std::max(1, steps - t.catchSteps)), 0.0f, 1.0f);
+            x = t.x0 + dx * a;
+            y = t.y0 + dy * a;
+            z = t.z0 + (t.z1 - t.z0) * a + t.topZ * 4.0f * a * (1.0f - a);
+            return;
+        }
         case TraverseKind::None:
             break;
     }
@@ -1008,6 +1022,104 @@ bool ParkourSystem::jump(Entity pawn, std::string& error) {
     return true;
 }
 
+bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& spec, int64_t now, std::string& error) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
+        error = "no such pawn";
+        return false;
+    }
+    if (reg.any_of<Traverse, Hang>(pawn)) {
+        error = "that pawn is climbing or vaulting";
+        return false;
+    }
+    if (health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned>(pawn)) {
+        error = "that pawn can't jump now";
+        return false;
+    }
+    if (!std::isfinite(tx) || !std::isfinite(ty)) {
+        error = "bad target";
+        return false;
+    }
+    const Position pos = reg.get<Position>(pawn);
+    const float fromZ = feetZ(pawn);
+    float dx = tx - pos.x;
+    float dy = ty - pos.y;
+    float len = std::sqrt(dx * dx + dy * dy);
+    if (len < 1.0f) {
+        error = "too near to jump to";
+        return false;
+    }
+    const float ux = dx / len;
+    const float uy = dy / len;
+    len = std::min(len, spec.range);
+    const float ceiling = fromZ + spec.maxRise;
+    // From the furthest spot back toward the pawn: the first one it can land on with a way there it can clear.
+    for (float d = len; d >= 1.0f; d -= 0.5f) {
+        const float px = pos.x + ux * d;
+        const float py = pos.y + uy * d;
+        int lv = 0;
+        float z1 = 0.0f;
+        bool floor = true;
+        if (!map_.inBounds(CellPos{static_cast<int>(std::floor(px)), static_cast<int>(std::floor(py)), 0}) ||
+            !surfaceBelow(px, py, ceiling, lv, z1, floor)) {
+            continue;
+        }
+        if (floor && (!pawnFitsAt(map_, px, py, kPawnRadius, lv) || !clearOfTrunks(map_, px, py, kTrunkBodyRadius, lv))) {
+            continue;
+        }
+        if (!floor && !std::isfinite(topSurface(CellPos{static_cast<int>(std::floor(px)), static_cast<int>(std::floor(py)), lv}))) {
+            continue;
+        }
+        // The arc over everything under the way: what stands there (its top) must stay `clearance` under the feet.
+        float arc = spec.minArc;
+        bool blocked = false;
+        const int samples = std::max(2, static_cast<int>(d / 0.5f));
+        for (int i = 1; i < samples; ++i) {
+            const float a = static_cast<float>(i) / static_cast<float>(samples);
+            const float sx = pos.x + ux * d * a;
+            const float sy = pos.y + uy * d * a;
+            int slv = 0;
+            float top = 0.0f;
+            bool sfloor = true;
+            if (!surfaceBelow(sx, sy, ceiling, slv, top, sfloor)) {
+                blocked = true;  // something higher than it can rise
+                break;
+            }
+            const float base = fromZ + (z1 - fromZ) * a;
+            const float k = 4.0f * std::max(0.08f, a) * std::max(0.08f, 1.0f - a);
+            arc = std::max(arc, (top + spec.clearance - base) / k);
+        }
+        if (blocked || fromZ + arc > ceiling + 2.0f) {
+            continue;
+        }
+        const float flightSeconds = std::max(0.6f, std::max(d / std::max(1.0f, spec.speed), 2.0f * std::sqrt(2.0f * arc / rules_.gravity) * 0.6f));
+        Traverse t;
+        t.kind = TraverseKind::Jet;
+        t.landing = LandingKind::Crouch;
+        t.x0 = pos.x;
+        t.y0 = pos.y;
+        t.z0 = fromZ;
+        t.x1 = px;
+        t.y1 = py;
+        t.z1 = z1;
+        t.level1 = lv;
+        t.perchAtEnd = !floor;
+        t.topZ = arc;
+        t.catchSteps = parkourSteps(spec.warmupSeconds);
+        t.steps = t.catchSteps + std::max(3, parkourSteps(flightSeconds));
+        t.speed = d / std::max(1.0f, static_cast<float>(t.steps - t.catchSteps));
+        t.started = now;
+        t.zNow = fromZ;
+        t.edge = d;
+        reg.remove<Perch>(pawn);
+        reg.emplace_or_replace<Traverse>(pawn, t);
+        ++jets_;
+        return true;
+    }
+    error = "nowhere to land that way";
+    return false;
+}
+
 // ---- Every pawn ------------------------------------------------------------------------------
 
 bool ParkourSystem::busy(Entity pawn) const {
@@ -1085,7 +1197,7 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
     const bool hurt = health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned>(pawn);
     if (hurt && (t.kind == TraverseKind::Climb || t.kind == TraverseKind::Mantle || t.kind == TraverseKind::Vault ||
                  t.kind == TraverseKind::WallRun || t.kind == TraverseKind::HangDown || t.kind == TraverseKind::HangUp ||
-                 t.kind == TraverseKind::DownFace)) {
+                 t.kind == TraverseKind::DownFace || t.kind == TraverseKind::Jet)) {
         const float dx = t.x1 - t.x0;
         const float dy = t.y1 - t.y0;
         const float len = std::sqrt(dx * dx + dy * dy);
@@ -1158,6 +1270,12 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
             startLand(pawn, copy, now);  // replaces the Drop
             return;
         }
+    } else if (ended.kind == TraverseKind::Jet) {
+        finish(pawn, ended);
+        Traverse copy = ended;
+        copy.landing = LandingKind::Crouch;
+        startLand(pawn, copy, now);  // replaces the Jet
+        return;
     } else if (ended.kind == TraverseKind::HangDown) {
         finish(pawn, ended);
         reg.remove<Traverse>(pawn);

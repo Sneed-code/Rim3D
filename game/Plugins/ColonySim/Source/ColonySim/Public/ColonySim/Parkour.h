@@ -125,7 +125,8 @@ COLONY_API ParkourRules parkourRulesFrom(const DefDatabase& defs);
 
 // What a traverse is.
 // WallRun, Slide, Skid, HangDown, HangUp and DownFace came with "More moves" (parkour.md); saves keep the numbers.
-enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace };
+// Jet came with the jump pack (aircraft.md "Jump pack"), after DownFace so saves keep the numbers.
+enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace, Jet };
 // How a drop ends (Drop), or the landing under way (Land).
 enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 
@@ -143,6 +144,8 @@ enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 //  - HangDown: standing at an edge to hanging under it (then a Hang); HangUp: hanging to standing on the top;
 //    DownFace: hanging to the ground under it, hand over hand down the face. (fx, fy) faces the face.
 //  - Climb `runUp`: run up the face and over in one (sprinting, a face no higher than runUpMaxM).
+//  - Jet: a jump pack's leap: `catchSteps` standing while it spools up, then from (x0, y0, z0) to (x1, y1, z1) along an
+//    arc `topZ` metres over the straight line at its middle (it clears what is under it), then a crouched landing.
 struct Traverse {
     TraverseKind kind = TraverseKind::None;
     LandingKind landing = LandingKind::Light;
@@ -193,6 +196,22 @@ struct RunMemory {
     float vy = 0.0f;
     int steps = 1;  // steps in a row at a sprint (a skid needs a real run, skidRunSeconds of it)
     int slow = 0;   // short steps since (a step or two of a slow frame's catch-up doesn't end the run)
+};
+
+// A jump pack's numbers (its def's `jumpPack` block): the furthest it goes, the spool-up, the flight speed, how much
+// higher than the start it can land or clear, the lowest arc, the room it keeps over what it flies over.
+struct JetJumpSpec {
+    float range = 23.9f;
+    float warmupSeconds = 0.5f;
+    float speed = 14.0f;
+    float maxRise = 7.0f;
+    float minArc = 2.0f;
+    float clearance = 0.5f;
+};
+
+// A jump pack's fuel, on the worn pack (item) itself; none yet means a full tank.
+struct JumpPackFuel {
+    float fuel = 0.0f;
 };
 
 // Where a traverse puts the body `done` steps in: metres on the map and the feet's height.
@@ -251,6 +270,9 @@ public:
     bool pushed(Entity pawn, float wantX, float wantY, float gotX, float gotY);
     // The player's jump (Space): costs jumpStamina. False if there is too little (souls on) or the pawn can't jump now.
     bool jump(Entity pawn, std::string& error);
+    // A jump pack's leap at (tx, ty) (aircraft.md "Jump pack"): as near the point as it can land, at most the pack's
+    // range, clearing walls and roofs on the way. False with `error` if it can't (busy, downed, nowhere to land).
+    bool jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& spec, int64_t now, std::string& error);
     // Slide (crouch while sprinting): any pawn moving at slideMinSpeed or more. False with `error` if it can't.
     bool slide(Entity pawn, std::string& error);
     // True while it hangs from an edge (a Hang, or getting into or out of one).
@@ -281,6 +303,7 @@ public:
     uint64_t slides() const { return slides_; }
     uint64_t skids() const { return skids_; }
     uint64_t hangs() const { return hangs_; }
+    uint64_t jets() const { return jets_; }
 
 private:
     bool startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player);
@@ -319,6 +342,7 @@ private:
     uint64_t slides_ = 0;
     uint64_t skids_ = 0;
     uint64_t hangs_ = 0;
+    uint64_t jets_ = 0;
 };
 
 }  // namespace colony
