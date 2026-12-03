@@ -9,7 +9,8 @@ tee, jeans, trousers, uniform jacket and tactical vest) wore the man's texture l
 body now has its own. Clothes also no longer go see-through at their seams from a distance, and the empty space
 between the pattern pieces in a texture is filled with the cloth's colour so it never bleeds into the seams. Dark
 cloth takes its colour properly too: the tank top's body came out nearly black and shiny while its thin trim took the
-full colour, a pale stripe along the hem.
+full colour, a pale stripe along the hem. So clothes now show their real colours, a little lighter than before for
+dark fabrics, and the title screen's tank top is the pearl it was meant to be (it came out charcoal).
 
 Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
 data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",
