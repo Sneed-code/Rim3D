@@ -14,6 +14,18 @@ back** like a downed person (shredding or rebuilding it later is in BACKLOG). Pa
 fly off as real pieces with a small burst, and loose plates land instead of falling through the ground. **Every war
 machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
 burning pools. The breacher is being remade on Neon high (more detailed).
+Creator body, hair, faces and mugshots (sneed, 2026-12-03; Blender art steps creator-bodies and hair-grow, Unreal;
+`makehuman.md` "Thick lips, innie at large sizes, the armpit", `hair-physics.md` "Fringes above the eyes",
+`faces-mocap.md` "Angry and the viewer", `ui-layout.md` "Colonists"): **no more hole at the armpit** (the title screen's
+woman showed the room through the back of her armpit: a tank top's side hid the arm skin next to it). **Angry** is a
+fierce look again, not a caveman's (brows less far down, no rolled lips or jutting jaw), the fight face too; the
+expression viewer lists only the made expressions, not the talking captured ones. **Fringes end above the brows** and
+stand off the forehead (Long with bangs, Bob with bangs and the other imported styles hung over the eyes and into the
+forehead). **The scalp no longer shows between clumps** (Long clumped): imported styles now get the undercoat the grown
+ones have. **Innie at the largest genital size** keeps the inner lips tucked (a corrective morph), and a new **Thick lips**
+toggle beside Outie and Innie gives fuller outer lips that jiggle, with any vulva. **Mugshots stay put**: a picture is
+taken again only when the look, clothes, hidden gear or a limb changes (it was redone whenever anyone arrived, left or
+died), and kept pictures are head up and straight ahead (Hawk's looked down at her sowing).
 
 Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
 women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's

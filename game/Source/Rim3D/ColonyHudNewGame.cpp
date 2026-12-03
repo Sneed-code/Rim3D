@@ -2133,21 +2133,30 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	Slider(TEXT("Genital size"), TEXT("genital"), -1.0f, 1.0f);
 	if (Look.bFemale)
 	{
-		// Outie or innie (sneed 2026-11-30): an innie has the inner lips tucked away between closed outer lips.
+		// Outie or innie (sneed 2026-11-30): an innie has the inner lips tucked away between closed outer lips. Beside
+		// them, thicker outer lips (sneed 2026-12-03), a toggle that goes with either.
 		NgLabel(TEXT("Vulva"));
 		const bool bInnie = Full.Get(TEXT("innie"), 0.0f) > 0.5f;
-		const float HalfVulva = (ImGui::GetContentRegionAvail().x - Gap) * 0.5f;
-		if (NgButton(TEXT("Outie##vulva"), !bInnie, ImVec2(HalfVulva, 0.0f)))
+		const bool bThick = Full.Get(TEXT("labiaThick"), 0.0f) > 0.5f;
+		const float ThirdVulva = (ImGui::GetContentRegionAvail().x - 2.0f * Gap) / 3.0f;
+		if (NgButton(TEXT("Outie##vulva"), !bInnie, ImVec2(ThirdVulva, 0.0f)))
 		{
 			Look.Values.Add(TEXT("innie"), 0.0f);
 			bLive = bSend = true;
 		}
 		ImGui::SameLine(0.0f, Gap);
-		if (NgButton(TEXT("Innie##vulva"), bInnie, ImVec2(HalfVulva, 0.0f)))
+		if (NgButton(TEXT("Innie##vulva"), bInnie, ImVec2(ThirdVulva, 0.0f)))
 		{
 			Look.Values.Add(TEXT("innie"), 1.0f);
 			bLive = bSend = true;
 		}
+		ImGui::SameLine(0.0f, Gap);
+		if (NgButton(TEXT("Thick lips##vulva"), bThick, ImVec2(ThirdVulva, 0.0f)))
+		{
+			Look.Values.Add(TEXT("labiaThick"), bThick ? 0.0f : 1.0f);
+			bLive = bSend = true;
+		}
+		ColonyHud::Tip(TEXT("Thicker, softer outer lips (they jiggle). Goes with outie or innie: click again to turn it off."));
 	}
 	Slider(TEXT("Darker nipples and genitals"), TEXT("pigment"), 0.0f, 1.0f);
 	DrawPeopleMarks(Look, Full, bLive, bSend, Scale);

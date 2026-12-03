@@ -72,6 +72,13 @@ prisoners have rows too, marked as such.
 The colonist bar at the top left uses **mugshots**: a picture of each pawn's face in their current
 clothes, made once and remade when the window closes or their look changes (not live).
 
+Since 2026-12-03 (sneed: "the mugshots update, it should not do this ... the pose is the same always, clothing changes
+make it vary or anything else"): a picture is kept until the pawn's look really changes: the look's own content (creator
+look, hair, beard, marks), worn apparel, hidden gear or a lost limb. It was hashed by the look's index in the snapshot,
+which moves whenever anyone arrives, leaves or dies, so every picture was taken again and again, often mid-job. A kept
+picture also needs the head up and straight ahead (within 12 degrees of level and of the body's forward; Hawk's was taken
+looking down at her sowing): until then a first stand-in shows.
+
 ## Not decided yet
 
   Decide in the first U-thread; the sim side does not change either way.
