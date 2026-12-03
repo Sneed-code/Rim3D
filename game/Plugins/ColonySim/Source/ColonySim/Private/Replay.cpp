@@ -104,6 +104,36 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(jump->pawn);
         return j;
     }
+    if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(jet->pawn);
+        j["x"] = jet->x;
+        j["y"] = jet->y;
+        return j;
+    }
+    if (const auto* air = std::get_if<AircraftCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(air->action);
+        j["def"] = air->def;
+        j["id"] = air->id;
+        j["pawn"] = entt::to_integral(air->pawn);
+        j["x"] = air->x;
+        j["y"] = air->y;
+        j["yaw"] = air->yaw;
+        j["faction"] = air->faction;
+        return j;
+    }
+    if (const auto* pilot = std::get_if<PilotCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(pilot->pawn);
+        j["fx"] = pilot->fx;
+        j["fy"] = pilot->fy;
+        j["up"] = pilot->up;
+        j["aimX"] = pilot->aimX;
+        j["aimY"] = pilot->aimY;
+        j["aimZ"] = pilot->aimZ;
+        j["hasAim"] = pilot->hasAim;
+        j["fire"] = pilot->fire;
+        j["boost"] = pilot->boost;
+        return j;
+    }
     if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(slide->pawn);
         return j;
@@ -686,6 +716,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
+                                          std::is_same_v<Type, JetJumpCommand> ||
+                                          std::is_same_v<Type, AircraftCommand> ||
+                                          std::is_same_v<Type, PilotCommand> ||
                                           std::is_same_v<Type, CoverCommand> ||
                                           std::is_same_v<Type, CarryPawnCommand> ||
                                           std::is_same_v<Type, CoverAimCommand> ||
@@ -2010,6 +2043,46 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!replayReadRect(r, j, where, c.area)) {
                 return false;
             }
+            out.command = c;
+            return true;
+        }
+        if (type == "JetJump") {
+            JetJumpCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Aircraft") {
+            AircraftCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.text(j, "def", c.def, where) || !r.integer(j, "id", c.id, where) ||
+                !r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) ||
+                !r.number(j, "yaw", c.yaw, where) || !r.integer(j, "faction", c.faction, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(AircraftAction::Remove)) {
+                return r.fail(where + ".action is not an aircraft action");
+            }
+            c.action = static_cast<AircraftAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Pilot") {
+            PilotCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "fx", c.fx, where) || !r.number(j, "fy", c.fy, where) ||
+                !r.number(j, "up", c.up, where) || !r.number(j, "aimX", c.aimX, where) || !r.number(j, "aimY", c.aimY, where) ||
+                !r.number(j, "aimZ", c.aimZ, where) || !r.flag(j, "hasAim", c.hasAim, where) || !r.flag(j, "fire", c.fire, where) ||
+                !r.flag(j, "boost", c.boost, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
             out.command = c;
             return true;
         }

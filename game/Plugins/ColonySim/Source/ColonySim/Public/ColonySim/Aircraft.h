@@ -1,0 +1,258 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Entity.h"
+
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace colony {
+
+class CombatSystem;
+class DefDatabase;
+class Rng;
+class StateHasher;
+class Things;
+
+// Flying machines (sneed 2026-12-02, docs/design/aircraft.md): the kestrel gunship, a two-seat VTOL that takes off from
+// a pad, tilts its ring fans forward to cruise, orbits a spot and makes gun runs on enemies there, then comes back and
+// lands; and the skyrider, a one-seat riding drone the player's colonist sits on and flies, firing its nose turret.
+//
+// The sim flies them: where each is (metres, z above sea level like Map::heightAt), how fast, which way it points, how
+// it is banked and pitched, how far the fan rings are tilted, the landing gear, the fans' spin, the turret's aim, its
+// hit points. Unreal only draws that. They are not Things on the map (nothing walks round them); bullets hit them
+// through CombatSystem::setAirTargets. Their numbers are the def's `aircraft` block (data/defs/Things/Aircraft.json).
+//
+// Headings: `yaw` in radians, the nose pointing along (cos yaw, sin yaw) on the map (0 east, pi/2 north). Speeds are
+// metres per real second at 1x (a step is 1/30 of one).
+
+enum class AircraftPhase : uint8_t {
+    Parked,    // on its gear (or skids), fans still
+    Spooling,  // fans winding up on the ground
+    Lifting,   // straight up off the pad, gear coming up
+    Flying,    // in the air: the autopilot's pattern, or the rider's hands
+    Landing,   // over the pad, coming straight down, gear down
+    Settling,  // on the ground, fans winding down
+    Crashing,  // shot down: falling, spinning, until it hits the ground
+    Wreck,     // burnt out where it fell; cleared after a while
+};
+COLONY_API const char* aircraftPhaseName(AircraftPhase phase);
+
+// What the autopilot is told to do (AircraftCommand orders).
+enum class AircraftOrder : uint8_t {
+    Hold,    // stay parked (or, flying, hover where it is)
+    Patrol,  // circle (cx, cy) and attack enemies near it
+    Return,  // fly back to the pad and land
+};
+
+// The rider's hands this step (PilotCommand): the way to fly on the map (fx, fy; length 0 to 1 is the throttle), up or
+// down (-1 to 1), where the turret aims (metres), the trigger, the boost.
+struct AircraftInput {
+    float fx = 0.0f;
+    float fy = 0.0f;
+    float up = 0.0f;
+    float aimX = 0.0f;
+    float aimY = 0.0f;
+    float aimZ = 0.0f;
+    bool hasAim = false;
+    bool fire = false;
+    bool boost = false;
+    int64_t step = -1;  // the step it came in; older than a few steps counts as no input
+};
+
+// The def's `aircraft` block.
+struct AircraftSpec {
+    bool valid = false;
+    bool rideable = false;          // a pawn can sit on it and fly it (the skyrider)
+    float maxHp = 300.0f;
+    float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
+    float hoverSpeed = 8.0f;         // the most it flies with its fans level (m/s)
+    float cruiseSpeed = 40.0f;       // the autopilot's cruise
+    float maxSpeed = 50.0f;
+    float boostSpeed = 0.0f;         // a rider's boost (0: none)
+    float accel = 6.0f;              // m/s per second, along and across
+    float climbRate = 4.0f;          // m/s up or down
+    float tiltRate = 0.25f;          // fan rings tilted from level (0) to cruise (1) in 1/tiltRate seconds
+    float turnRate = 30.0f;          // the most it turns, degrees a second
+    float maxBank = 35.0f;           // degrees
+    float spoolSeconds = 3.0f;
+    float spoolDownSeconds = 4.0f;
+    float gearSeconds = 2.0f;
+    float liftHeight = 8.0f;         // the climb off the pad before it flies on
+    float gearUpHeight = 4.0f;       // over the ground before the gear comes up
+    float cruiseHeight = 28.0f;      // over the ground
+    float attackHeight = 16.0f;
+    float minClearance = 2.0f;       // never lower than this over the ground or a roof, except landing
+    float maxHeight = 60.0f;
+    float orbitRadius = 45.0f;
+    float sensorRange = 80.0f;       // enemies this near its patrol spot (or itself) are attacked
+    float landSpeed = 2.5f;          // coming down over the pad
+    // Weapons: a gun (Things def with verbs) fired from the muzzle offsets in the body (metres: forward, left, up),
+    // every `gunEvery` steps for `gunBurst` shots then `gunRest` steps off, within `gunRange`; the turret turns
+    // `turretYawMax` degrees each way and tilts `gunPitchMin` to `gunPitchMax`.
+    DefId gun;
+    int gunEvery = 4;
+    int gunBurst = 12;
+    int gunRest = 45;
+    float gunRange = 70.0f;
+    float gunSpread = 0.03f;
+    float turretYawMax = 110.0f;
+    float gunPitchMin = -60.0f;
+    float gunPitchMax = 10.0f;
+    std::vector<float> muzzles;      // triples
+    // Rockets (autopilot only): `rocketSalvo` shots `rocketEvery` steps apart once per gun run, nose on within
+    // `rocketCone` degrees, nearer than `rocketRange`.
+    DefId rocket;
+    int rocketSalvo = 0;
+    int rocketEvery = 6;
+    float rocketRange = 55.0f;
+    float rocketCone = 10.0f;
+    std::vector<float> rocketMuzzles;
+    // Where bullets hit it: spheres in the body (forward, left, up, radius), metres.
+    std::vector<float> hitSpheres;
+    // The rider's seat over the skids (forward, left, up) and how near a pawn must stand to get on.
+    float seat[3] = {0.0f, 0.0f, 0.95f};
+    float mountReach = 3.0f;
+    // The wreck's blast where it hits the ground.
+    float crashBlastRadius = 4.0f;
+    float crashBlastDamage = 60.0f;
+    DefId crashBlastType;
+    int wreckSeconds = 90;
+
+    static AircraftSpec read(const Def& def, const DefDatabase& defs);
+};
+
+struct Aircraft {
+    uint32_t id = 0;
+    DefId def;
+    std::string defName;  // the def by name, filled only in saves (AircraftSystem::saved and restore)
+    uint32_t faction = 1;  // a FactionId (Fighters.h): kPlayerFaction 1
+    AircraftPhase phase = AircraftPhase::Parked;
+    int64_t phaseStep = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float vz = 0.0f;
+    float yaw = 0.0f;
+    float pitch = 0.0f;      // degrees, nose up positive
+    float roll = 0.0f;       // degrees, right wing down positive
+    float tilt = 0.0f;       // fan rings: 0 level (hover) to 1 tilted for cruise
+    float gear = 1.0f;       // 1 down, 0 up
+    float spin = 0.0f;       // fans: 0 still to 1 full power
+    float turretYaw = 0.0f;  // radians off the nose
+    float gunPitch = 0.0f;   // radians
+    float hp = 0.0f;
+    Entity rider = kNoEntity;
+    AircraftOrder order = AircraftOrder::Hold;
+    float cx = 0.0f;         // patrol spot
+    float cy = 0.0f;
+    float padX = 0.0f;       // where it took off and lands again
+    float padY = 0.0f;
+    float padYaw = 0.0f;
+    Entity target = kNoEntity;
+    int retargetIn = 0;
+    int run = 0;             // gun run: 0 coming in, 1 breaking away
+    int gunCooldown = 0;
+    int burstLeft = 0;
+    int rocketsLeft = 0;
+    int rocketCooldown = 0;
+    int muzzleNext = 0;
+    int shotsFired = 0;
+    bool firing = false;     // the gun fired this step (for Unreal's barrel spin and flash)
+    float spinRoll = 0.0f;   // Crashing: how fast it rolls over, degrees a second
+    AircraftInput input;
+};
+
+struct AircraftSaved {
+    uint32_t nextId = 1;
+    std::vector<Aircraft> aircraft;
+};
+
+class COLONY_API AircraftSystem {
+public:
+    AircraftSystem(Things& things, CombatSystem& combat, const DefDatabase& defs, Rng& rng);
+
+    // The highest thing to stand on at (x, y): the ground, a roof, a wall's top, a rock top (metres).
+    void setGround(std::function<float(float, float)> ground) { ground_ = std::move(ground); }
+    // Whether a pawn is an enemy of a side, alive, awake and worth shooting (Sim fills it in).
+    void setEnemy(std::function<bool(uint32_t faction, Entity pawn)> enemy) { enemy_ = std::move(enemy); }
+    // Whether a pawn can get on or keep riding (alive, awake, on the map).
+    void setCanRide(std::function<bool(Entity pawn)> canRide) { canRide_ = std::move(canRide); }
+    // Puts a rider down beside the machine when it lets it off (Sim finds a standable spot).
+    void setDropRider(std::function<void(Entity pawn, float x, float y)> dropRider) { dropRider_ = std::move(dropRider); }
+
+    // ---- Commands ----
+    // A new machine of a def with an `aircraft` block, parked at (x, y) on the ground with its nose along `yaw`.
+    bool spawn(DefId def, float x, float y, float yaw, uint32_t faction, uint32_t& id, std::string& error);
+    // Gunship orders. Patrol starts it up if parked; Return brings it home; Hold parks it (lands where it is).
+    bool order(uint32_t id, AircraftOrder order, float x, float y, std::string& error);
+    // A pawn gets on (it must be near and the machine parked or hovering low) or off.
+    bool mount(uint32_t id, Entity pawn, std::string& error);
+    bool dismount(Entity pawn, std::string& error);
+    // The rider's hands this step.
+    bool pilot(Entity pawn, const AircraftInput& input, std::string& error);
+    bool remove(uint32_t id);
+
+    // ---- Every step ----
+    void step(int64_t now);
+
+    // ---- Combat ----
+    // The nearest of a bullet's step from (x0, y0, z0) to (x1, y1, z1) that meets a machine (`t` 0 to 1 along it);
+    // never its own shooter's machine.
+    bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id) const;
+    void damage(uint32_t id, float amount, Entity by);
+
+    // ---- Reading ----
+    const std::vector<Aircraft>& all() const { return aircraft_; }
+    const Aircraft* find(uint32_t id) const;
+    const Aircraft* ridden(Entity pawn) const;  // the machine a pawn sits on, or null
+    const AircraftSpec* spec(DefId def) const;
+    // Where its seat is now (metres) and which way the rider faces.
+    void seatAt(const Aircraft& a, float& x, float& y, float& z) const;
+    // A point in the body (forward, left, up metres) on the map, with its pitch, roll and yaw.
+    void bodyPoint(const Aircraft& a, float f, float l, float u, float& x, float& y, float& z) const;
+    // Shots fired by every machine so far (tests).
+    uint64_t shotsFired() const { return shots_; }
+
+    AircraftSaved saved() const;
+    bool restore(const AircraftSaved& saved, std::string& error);
+    void hashState(StateHasher& h) const;
+
+private:
+    Aircraft* get(uint32_t id);
+    float groundAt(float x, float y) const;
+    float clearanceGround(const Aircraft& a) const;
+    void setPhase(Aircraft& a, AircraftPhase phase);
+    void autopilot(Aircraft& a, const AircraftSpec& s, float& wantVx, float& wantVy, float& wantZ, float& wantYaw,
+                   bool& cruise, float& wantSpeed);
+    void flyTowards(Aircraft& a, const AircraftSpec& s, float wantVx, float wantVy, float wantZ, float wantYaw, bool cruise,
+                    float wantSpeed);
+    void aimTurret(Aircraft& a, const AircraftSpec& s, float tx, float ty, float tz);
+    bool turretOn(const Aircraft& a, const AircraftSpec& s, float tx, float ty, float tz) const;
+    void fireGun(Aircraft& a, const AircraftSpec& s, float tx, float ty, float tz, bool rockets);
+    void pickTarget(Aircraft& a, const AircraftSpec& s);
+    void crash(Aircraft& a);
+    void letRiderOff(Aircraft& a);
+
+    Things& things_;
+    CombatSystem& combat_;
+    const DefDatabase& defs_;
+    Rng& rng_;
+    std::function<float(float, float)> ground_;
+    std::function<bool(uint32_t, Entity)> enemy_;
+    std::function<bool(Entity)> canRide_;
+    std::function<void(Entity, float, float)> dropRider_;
+    std::vector<Aircraft> aircraft_;
+    mutable std::deque<std::pair<DefId, AircraftSpec>> specs_;  // a deque: spec() pointers stay good as it grows
+    uint32_t nextId_ = 1;
+    int64_t now_ = 0;
+    uint64_t shots_ = 0;
+};
+
+}  // namespace colony

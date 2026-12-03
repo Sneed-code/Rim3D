@@ -38,7 +38,9 @@
 #include "SoundSubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Apparel.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
@@ -196,6 +198,11 @@ namespace
 		TArray<int32> BowGuns;
 		int32 BowTour = 0;
 		bool bBowFired = false;
+		// Shift/Ctrl+P: the gunship just spawned gets its patrol order this many ticks on, over this spot.
+		int32 AirPatrolWait = 0;
+		uint32 AirPatrolAfter = 0;
+		float AirPatrolX = 0.0f;
+		float AirPatrolY = 0.0f;
 	};
 
 	void GunRangeStrip(colony::Sim& Sim, USimSubsystem& B, colony::Entity Pawn)
@@ -475,6 +482,32 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			}
 		}
 		GunRangeStrip(*Sim, *B, State->Player);
+		// A jump pack on your back and 300 chemfuel in your pack (sneed 2026-12-03, docs/design/aircraft.md): T, then T again
+		// in the air, bursts to the crosshair; it refills from the chemfuel as you stand.
+		{
+			const colony::DefId PackDef = B->GetDefs()->idOf("Things", "Apparel_PackJump");
+			if (PackDef.valid())
+			{
+				const colony::Entity Pack = Sim->apparel().make(PackDef, colony::DefId{}, -1, State->Stand);
+				std::string PackError;
+				if (Pack == colony::kNoEntity || !Sim->apparel().putOn(State->Player, Pack, PackError))
+				{
+					Notes.Add(FString::Printf(TEXT("gunrange: no jump pack on (%s)"), UTF8_TO_TCHAR(PackError.c_str())));
+				}
+			}
+			const colony::Entity Fuel = Sim->things().spawn("Chemfuel", State->Stand);
+			entt::registry& Reg = Sim->things().registry();
+			if (Fuel != colony::kNoEntity && Reg.all_of<colony::Gear>(State->Player))
+			{
+				if (colony::StackCount* Stack = Reg.try_get<colony::StackCount>(Fuel))
+				{
+					Stack->count = 300;
+				}
+				Sim->things().despawn(Fuel);  // into the bag, as a pick-up does
+				Reg.get<colony::Gear>(State->Player).inventory.push_back(Fuel);
+				Reg.emplace_or_replace<colony::EquippedBy>(Fuel, colony::EquippedBy{State->Player});
+			}
+		}
 		// The rack: one of each gun, then each melee weapon, at the player's feet.
 		G->SetEnabled(true);
 		TArray<FString> RackDefs;
@@ -784,6 +817,60 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		State->AllDownFor = bAllDown ? State->AllDownFor + Dt : 0.0f;
 		const float NewGroupAfter = Downed == 0 ? 20.0f : 60.0f;
 		const bool bWantGuards = PC && PC->WasInputKeyJustPressed(EKeys::U);
+		// P: a skyrider drone beside you (F to get on); Shift+P: our kestrel gunship takes off behind you and patrols the field;
+		// Ctrl+P: a hostile one comes for you (docs/design/aircraft.md).
+		if (PC && PC->WasInputKeyJustPressed(EKeys::P) && !Rim3DKeys::AreGameKeysBlocked())
+		{
+			USimSubsystem* AirBridge = Bridge();
+			const colony::ThingView* Me = AirBridge ? AirBridge->GetCurrentSnapshot().find(State->Player) : nullptr;
+			if (Me)
+			{
+				const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+				const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+				const AProtagonistPawn* AirBody = P->GetBody();
+				const float Rad = FMath::DegreesToRadians(AirBody ? AirBody->GetYaw() : 0.0f);
+				const FVector2D Ahead(FMath::Cos(Rad), FMath::Sin(Rad));
+				colony::AircraftCommand Spawn;
+				Spawn.action = colony::AircraftAction::Spawn;
+				if (!bShift && !bCtrl)
+				{
+					Spawn.def = "Drone_Skyrider";
+					Spawn.x = Me->x + static_cast<float>(Ahead.X) * 3.0f - static_cast<float>(Ahead.Y) * 2.0f;
+					Spawn.y = Me->y + static_cast<float>(Ahead.Y) * 3.0f + static_cast<float>(Ahead.X) * 2.0f;
+					Spawn.yaw = Rad;
+				}
+				else
+				{
+					// The pad 35 m behind you (hostile: 120 m ahead, off past the targets).
+					const float Back = bCtrl ? -120.0f : 35.0f;
+					Spawn.def = "Gunship_Kestrel";
+					Spawn.x = Me->x - static_cast<float>(Ahead.X) * Back;
+					Spawn.y = Me->y - static_cast<float>(Ahead.Y) * Back;
+					Spawn.yaw = Rad;
+					Spawn.faction = bCtrl ? 2u : 1u;
+					State->AirPatrolX = Me->x + static_cast<float>(Ahead.X) * 25.0f;
+					State->AirPatrolY = Me->y + static_cast<float>(Ahead.Y) * 25.0f;
+					State->AirPatrolWait = 3;
+					State->AirPatrolAfter = AirBridge->GetSim() ? static_cast<uint32>(AirBridge->GetSim()->aircraft().all().size()) : 0u;
+				}
+				AirBridge->Submit(Spawn);
+				Notes.Add(FString::Printf(TEXT("gunrange: %s spawned"), UTF8_TO_TCHAR(Spawn.def.c_str())));
+			}
+		}
+		if (State->AirPatrolWait > 0 && --State->AirPatrolWait == 0)
+		{
+			// The new gunship (the newest machine) starts up and patrols over the field.
+			USimSubsystem* AirBridge = Bridge();
+			if (AirBridge && AirBridge->GetSim() && !AirBridge->GetSim()->aircraft().all().empty())
+			{
+				colony::AircraftCommand Patrol;
+				Patrol.action = colony::AircraftAction::Patrol;
+				Patrol.id = AirBridge->GetSim()->aircraft().all().back().id;
+				Patrol.x = State->AirPatrolX;
+				Patrol.y = State->AirPatrolY;
+				AirBridge->Submit(Patrol);
+			}
+		}
 		// M (not Ctrl+M, the music mute): the remnant machines.
 		const bool bWantMachines = PC && PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
 		if (State->PendingSpawn == 0 && (bWantGuards || bWantMachines || (PC && PC->WasInputKeyJustPressed(EKeys::K)) || State->AllDownFor > NewGroupAfter))

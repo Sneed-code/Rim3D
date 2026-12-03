@@ -1,0 +1,2 @@
+# MechBooster (budget 12k tris, 2048 textures + emissive)
+Game use: **mech booster**, Biotech's 1x1 cell (1.0 x 1.0 m, 1.5 m tall) pylon that makes nearby friendly war machines work faster: a hexagonal armoured pylon with radiator fins, a top emitter dish of concentric rings with soft yellow emissive light, a cable socket at the base, status lights. Gunmetal and pale yellow panels, grime. Separate parts: `Body`, `Dish` (pivot at its centre, turns slowly). Axis: building convention.

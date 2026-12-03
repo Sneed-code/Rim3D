@@ -1,0 +1,2 @@
+# PsychicInsanityLance (budget 4k tris, 2048 textures + emissive)
+Game use: **psychic insanity lance**, a one-use archotech artifact that drives a person mad (ground item): a ~38 cm twisted, asymmetric dark wand (different from the shock lance: spiralling ribs, a cracked sickly green-white glowing crystal tip, thorny barbs along the grip), faint green emissive seams. Separate parts: `Body`. Axis: hand-weapon convention.

@@ -1,0 +1,2 @@
+# Lectern (budget 6k tris, 2048 textures)
+Game use: **lectern**, Ideology's 1x1 cell (1.0 x 1.0 m, 1.15 m tall) speaking stand where a moral guide leads ceremonies: a solid carved hardwood stand with a slanted top holding an open thick book with blank pages, a candle holder with a half-burnt candle, carved panels (abstract geometric motif, no symbols of real religions), a step at the back. Warm dark wood, worn top where hands rest, wax drips. Separate parts: `Body`. Axis: building convention, the speaker stands behind it at +Y, the front faces -Y.

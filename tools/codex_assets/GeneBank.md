@@ -1,0 +1,2 @@
+# GeneBank (budget 10k tris, 2048 textures + emissive)
+Game use: **gene bank**, Biotech's 2x1 cell (2.0 m wide, 1.0 m deep, 1.0 m tall) refrigerated cabinet storing genepacks: a low steel cabinet with a frosted glass top hatch showing rows of small genepack cartridges in racks (emissive small green indicator per slot), frost on the glass edges, cooling fins at the back, a keypad. White-grey steel, dents, grime. Separate parts: `Body`. Axis: building convention.

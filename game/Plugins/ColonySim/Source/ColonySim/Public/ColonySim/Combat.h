@@ -510,6 +510,15 @@ public:
     Entity fire(Entity pawn, float x, float y, float z, float spreadSlope, Rng& rng, float kickUp = 0.0f,
                 float kickSide = 0.0f);
 
+    // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
+    // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
+    void setAirTargets(std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> test,
+                       std::function<void(uint32_t, float, Entity)> hit) {
+        airTest_ = std::move(test);
+        airHit_ = std::move(hit);
+    }
+    uint64_t airHits() const { return airHits_; }
+
     // A shot from a gun that no pawn holds (a turret, F11): from (ox, oy, oz) at `level` toward (x, y, z)
     // with this spread slope, as `fire` does. `launcher` (the turret) is never hit by it, nor is a building
     // in `startCell`. Returns the projectile, or kNoEntity if `weapon` is not a gun. ShotFired comes with it.
@@ -674,6 +683,9 @@ private:
     std::unique_ptr<ApparelStats> apparelStats_;
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
+    std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
+    std::function<void(uint32_t, float, Entity)> airHit_;
+    uint64_t airHits_ = 0;
     std::function<bool(Entity, std::string*)> rollGate_;
     std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;

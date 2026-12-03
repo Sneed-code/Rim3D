@@ -1821,6 +1821,30 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 			KeepLoop(PawnLoop, SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(PawnLoop) << 32), Location, View.id, false, 1.0f);
 		}
 	}
+	// Flying machines (docs/design/aircraft.md): their fans (`visual.sound.loop`) while they turn, pitched with the spin.
+	for (const colony::AircraftView& Air : Snap.aircraft)
+	{
+		if (!Air.def.valid() || Air.spin < 0.03f)
+		{
+			continue;
+		}
+		const FString AirLoop = UTF8_TO_TCHAR(colony::soundSlot(LoopDefs.get(Air.def), "loop").c_str());
+		const FVector Location = Source.SimToWorld(Air.x, Air.y, 0) + FVector(0.0, 0.0, (Air.z - Air.ground) * 100.0 + 150.0);
+		if (AirLoop.IsEmpty() || FVector::DistSquared(Location, Ears) > FMath::Square(40000.0f))
+		{
+			continue;
+		}
+		const uint64 Key = SoundKey(ESoundKey::WeaponLoop, 0xA1000000ull + Air.id) ^ (SoundNameId(AirLoop) << 32);
+		KeepLoop(AirLoop, Key, Location, colony::kNoEntity, false, 1.0f);
+		if (const int32* Found = LoopsByKey.Find(Key))
+		{
+			FSound& Fans = Sounds[*Found];
+			Fans.Location = Location;
+			Fans.Gain = FMath::Sqrt(FMath::Clamp(Air.spin, 0.0f, 1.0f));
+			Fans.Pitch = 0.55f + 0.5f * FMath::Clamp(Air.spin, 0.0f, 1.2f);
+			Fans.bLivePitch = true;
+		}
+	}
 	// A charged gun held at full charge (the tech shotgun's `chargeHold`): an unstable hum until it fires.
 	if (const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>(); Fight && Fight->GetChargeHeld() >= 0.0f)
 	{

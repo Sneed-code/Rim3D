@@ -1,4 +1,7 @@
 #include "PawnActor.h"
+
+#include "Components/PointLightComponent.h"
+#include "SoundSubsystem.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "WaterDraw.h"
 
@@ -1757,6 +1760,8 @@ void ASimPawnActor::DestroyWorn()
 	}
 	WornMeshes.Reset();
 	WornMeshItems.Reset();
+	JetFlames.Reset();
+	JetFlameScales.Reset();
 }
 
 void ASimPawnActor::StyleWornMesh(UMeshComponent* Mesh, const FSimWornPiece& Piece)
@@ -1891,6 +1896,122 @@ UStaticMeshComponent* ASimPawnActor::MakeHeadProp(USimPawnSubsystem& Pawns, cons
 	return Component;
 }
 
+UStaticMeshComponent* ASimPawnActor::MakeBackProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece)
+{
+	// A rigid pack on a MakeHuman back (docs/design/aircraft.md "Jump pack"): placed from its spine bone in the body's rest
+	// pose like a head prop, then it rides on the bone. Its flames share its frame and stay hidden until it burns.
+	if (Piece.BackProp.IsEmpty() || !MakeHumanMesh || !MakeHumanMesh->GetSkeletalMeshAsset())
+	{
+		return nullptr;
+	}
+	UStaticMesh* Mesh = Cast<UStaticMesh>(Pawns.GetClothesAsset(Piece.BackProp));
+	const FReferenceSkeleton& Ref = MakeHumanMesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+	const int32 Bone = Ref.FindBoneIndex(Piece.BackPropBone);
+	if (!Mesh || Bone == INDEX_NONE)
+	{
+		return nullptr;
+	}
+	const FTransform BoneRest = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone);
+	// The body's own forward and up in its mesh's frame (whichever way the import turned it): the pack's model has its
+	// outer side at Unreal -Y (the brief's Blender +Y), so its +Y goes forward into the back, its +Z up. `at` is cm behind
+	// the bone, to the body's left, and up.
+	const FTransform MeshTM = MakeHumanMesh->GetComponentTransform();
+	const FVector Forward = MeshTM.InverseTransformVectorNoScale(GetActorForwardVector()).GetSafeNormal();
+	const FVector Up = MeshTM.InverseTransformVectorNoScale(GetActorUpVector()).GetSafeNormal();
+	const FVector Left = FVector::CrossProduct(Forward, Up).GetSafeNormal();
+	const FQuat Facing = FRotationMatrix::MakeFromYZ(Forward, Up).ToQuat() * Piece.BackPropTurn.Quaternion();
+	const FVector At = BoneRest.GetLocation() - Forward * Piece.BackPropAt.X + Left * Piece.BackPropAt.Y + Up * Piece.BackPropAt.Z;
+	const FTransform Pack(Facing, At, FVector(Piece.BackPropScale));
+	const FTransform Relative = Pack.GetRelativeTransform(BoneRest);
+	const auto Make = [&](UStaticMesh* With)
+	{
+		UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
+		Component->SetStaticMesh(With);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetCanEverAffectNavigation(false);
+		Component->bReceivesDecals = false;
+		Component->SetupAttachment(MakeHumanMesh, Piece.BackPropBone);
+		Component->SetRelativeTransform(Relative);
+		Component->RegisterComponent();
+		return Component;
+	};
+	UStaticMeshComponent* Component = Make(Mesh);
+	for (const FString& FlamePath : Piece.BackPropFlames)
+	{
+		if (UStaticMesh* FlameMesh = Cast<UStaticMesh>(Pawns.GetClothesAsset(FlamePath)))
+		{
+			UStaticMeshComponent* Flame = Make(FlameMesh);
+			Flame->SetCastShadow(false);
+			Flame->SetVisibility(false);
+			JetFlames.Add(Flame);
+			JetFlameScales.Add(Flame->GetRelativeScale3D());
+			WornMeshes.Add(Flame);
+			WornMeshItems.Add(Piece.Item);
+		}
+	}
+	if (!JetLight)
+	{
+		JetLight = NewObject<UPointLightComponent>(this);
+		JetLight->SetMobility(EComponentMobility::Movable);
+		JetLight->SetIntensityUnits(ELightUnits::Candelas);
+		JetLight->SetIntensity(0.0f);
+		JetLight->SetAttenuationRadius(600.0f);
+		JetLight->SetCastShadows(false);
+		JetLight->SetLightColor(FLinearColor(0.35f, 0.6f, 1.0f));
+		JetLight->SetupAttachment(Component);
+		JetLight->SetRelativeLocation(FVector(0.0f, 0.0f, -40.0f));
+		JetLight->RegisterComponent();
+	}
+	else
+	{
+		JetLight->AttachToComponent(Component, FAttachmentTransformRules::KeepRelativeTransform);
+	}
+	return Component;
+}
+
+void ASimPawnActor::UpdateJetFlames(bool bBurning, float DeltaSeconds)
+{
+	// The burst's roar on ignition (cue Jet_Burst), at the pack.
+	if (bBurning && !bJetWasBurning && !JetFlames.IsEmpty())
+	{
+		if (USoundSubsystem* Sound = GetWorld() ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr)
+		{
+			Sound->PlayCue(TEXT("Jet_Burst"), GetActorLocation());
+		}
+	}
+	bJetWasBurning = bBurning;
+	// Up fast on ignition, down a little slower on cut-off; the cones stretch and flicker with it.
+	JetBurn = FMath::FInterpConstantTo(JetBurn, bBurning ? 1.0f : 0.0f, DeltaSeconds, bBurning ? 8.0f : 4.0f);
+	JetClock += DeltaSeconds;
+	for (int32 I = 0; I < JetFlames.Num(); ++I)
+	{
+		UStaticMeshComponent* Flame = JetFlames[I];
+		if (!Flame)
+		{
+			continue;
+		}
+		const bool bShow = JetBurn > 0.02f;
+		if (Flame->IsVisible() != bShow)
+		{
+			Flame->SetVisibility(bShow);
+		}
+		if (bShow)
+		{
+			const float Flicker = 0.85f + 0.15f * FMath::Sin(JetClock * 41.0f + I * 1.9f) * FMath::Sin(JetClock * 23.0f + I * 0.7f);
+			const float Length = JetBurn * Flicker;
+			FVector Scale = JetFlameScales.IsValidIndex(I) ? JetFlameScales[I] : FVector::OneVector;
+			Scale.Z *= FMath::Max(0.05f, Length);
+			Scale.X *= 0.75f + 0.25f * JetBurn;
+			Scale.Y *= 0.75f + 0.25f * JetBurn;
+			Flame->SetRelativeScale3D(Scale);
+		}
+	}
+	if (JetLight)
+	{
+		JetLight->SetIntensity(JetFlames.IsEmpty() ? 0.0f : 900.0f * JetBurn * (0.9f + 0.1f * FMath::Sin(JetClock * 37.0f)));
+	}
+}
+
 void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted)
 {
 	const FString Base = Looks.MakeHuman;
@@ -1905,6 +2026,13 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			{
 				GarmentCuts.Add(Piece.Item, TEXT("HeadProp"));
 				WornMeshes.Add(Prop);
+				WornMeshItems.Add(Piece.Item);
+				continue;
+			}
+			if (UStaticMeshComponent* Pack = MakeBackProp(Pawns, Piece))
+			{
+				GarmentCuts.Add(Piece.Item, TEXT("BackProp"));
+				WornMeshes.Add(Pack);
 				WornMeshItems.Add(Piece.Item);
 				continue;
 			}
@@ -3534,6 +3662,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	const colony::TraverseView& T = Now.traverse;
 	const colony::Sim* Sim = Bridge.GetSim();
 	const bool bOn = T.kind != TraverseKind::None && Anim && Sim && !bRagdoll;
+	UpdateJetFlames(T.kind == TraverseKind::Jet && !bRagdoll, GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f);
 	if (!bOn)
 	{
 		if (TraverseStarted >= 0)
@@ -3564,7 +3693,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 			// the clip, not on its own (PC smoke round 5: easing it out by itself popped the hips 50 cm a frame).
 			MixamoFadeMontage.Reset();
 			MixamoFadeOffset = FVector::ZeroVector;
-			if (TraverseKindShown >= static_cast<uint8>(TraverseKind::WallRun) && !bRagdoll)
+			if (TraverseKindShown >= static_cast<uint8>(TraverseKind::WallRun) && TraverseKindShown <= static_cast<uint8>(TraverseKind::DownFace) && !bRagdoll)
 			{
 				const FAnimMontageInstance* Ending = PawnMontageShown(Anim, TraverseMontage);
 				const float EndWeight = Ending ? Ending->GetWeight() : 0.0f;
@@ -3667,6 +3796,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				break;
 			}
 			case TraverseKind::Drop:
+			case TraverseKind::Jet:  // a jump pack's leap: the fall loop through the air, the pack's flames under it
 				TraverseClip = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall"));
 				TraverseFrom = 0.0f;
 				TraverseTo = TraverseClip ? TraverseClip->GetPlayLength() : 0.0f;
@@ -3732,7 +3862,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		if (TraverseClip && T.kind != TraverseKind::Climb)
 		{
 			// A fall loops; every other move is held at the sim's moment (its play rate nought).
-			PlayTraverseClip(TraverseClip, bFirst ? (T.kind == TraverseKind::Land ? 0.06f : PawnTraverseBlend) : 0.08f, T.kind == TraverseKind::Drop ? 1000 : 1);
+			PlayTraverseClip(TraverseClip, bFirst ? (T.kind == TraverseKind::Land ? 0.06f : PawnTraverseBlend) : 0.08f, T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet ? 1000 : 1);
 		}
 		++TraversesPlayed;
 	}
@@ -3828,9 +3958,9 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		return;
 	}
 	const FRotator Facing = GetActorRotation();
-	if (T.kind == TraverseKind::Drop)
+	if (T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet)
 	{
-		// Falling: the loop plays on its own; the body is where the sim's fall has it.
+		// Falling, or a jump pack's leap (aircraft.md): the loop plays on its own; the body is where the sim's fall has it.
 		Anim->Montage_SetPlayRate(TraverseMontage.Get(), 1.0f);
 		TraverseOffset = FVector::ZeroVector;
 		return;
@@ -3860,7 +3990,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		return;
 	}
 
-	if (T.kind >= TraverseKind::WallRun)
+	if (T.kind >= TraverseKind::WallRun && T.kind <= TraverseKind::DownFace)
 	{
 		// More moves: the sim's points are the body's; the clip's own hips travel is taken out in step with it, so what
 		// shows is the sim's path plus only the clip's sway about it (no double travel, no snap at the end).

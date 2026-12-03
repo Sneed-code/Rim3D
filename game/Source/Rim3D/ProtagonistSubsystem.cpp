@@ -21,6 +21,7 @@
 
 #include "ColonyHudSubsystem.h"
 #include "DebugScenes.h"
+#include "FightSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -465,6 +466,52 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
+	// A jump pack burst asked for in the air (T again, docs/design/aircraft.md).
+	FVector2D JetTo;
+	if (Body->TakeJetRequest(JetTo))
+	{
+		Bridge->Submit(colony::JetJumpCommand{Controlled, static_cast<float>(JetTo.X), static_cast<float>(JetTo.Y)});
+	}
+	// Riding a drone: the keys fly it instead of walking (W/S/A/D along the view, Space up, C or Left Ctrl down, sprint to
+	// boost, the left mouse button fires its guns at the crosshair).
+	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && Rider->riding != 0)
+	{
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		colony::PilotCommand Pilot;
+		Pilot.pawn = Controlled;
+		if (PC)
+		{
+			using Rim3DKeys::IsDown;
+			const float Forward = (IsDown(PC, ERim3DAction::MoveForward) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::MoveBack) ? 1.0f : 0.0f);
+			const float Right = (IsDown(PC, ERim3DAction::MoveRight) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::MoveLeft) ? 1.0f : 0.0f);
+			const float Rad = FMath::DegreesToRadians(Body->GetYaw());
+			FVector2D Way = FVector2D(FMath::Cos(Rad), FMath::Sin(Rad)) * Forward + FVector2D(-FMath::Sin(Rad), FMath::Cos(Rad)) * Right;
+			if (Way.SizeSquared() > 1.0)
+			{
+				Way.Normalize();
+			}
+			Pilot.fx = static_cast<float>(Way.X);
+			Pilot.fy = static_cast<float>(Way.Y);
+			Pilot.up = (IsDown(PC, ERim3DAction::RollDash) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::Crouch) || IsDown(PC, ERim3DAction::TakeCover) ? 1.0f : 0.0f);
+			Pilot.boost = IsDown(PC, ERim3DAction::Sprint);
+			Pilot.fire = IsDown(PC, ERim3DAction::Attack);
+		}
+		if (const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>())
+		{
+			FVector Aim;
+			if (Fight->ComputeAimPoint(Aim))
+			{
+				const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
+				Pilot.aimX = static_cast<float>(Sim.X);
+				Pilot.aimY = static_cast<float>(Sim.Y);
+				Pilot.aimZ = static_cast<float>(Sim.Z);
+				Pilot.hasAim = true;
+			}
+		}
+		Bridge->Submit(Pilot);
+		++MovesSent;
+		return;
+	}
 	// Walk, run or sprint (sneed 2026-11-29, docs/design/gait.md): the sim drains stamina while the player sprints and
 	// holds it back for a breather after. Sent when the keys change it, and again if the sim's differs for half a second.
 	{
@@ -795,7 +842,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
-		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None,
+		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None || View->riding != 0,
 			View->hang.on || View->cover.on);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets

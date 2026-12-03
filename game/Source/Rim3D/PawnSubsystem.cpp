@@ -423,6 +423,24 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 		Worn.HeadPropYaw = static_cast<float>(Def.number("visual.headProp.yaw", 0.0));
 		Worn.HeadPropScale = static_cast<float>(Def.number("visual.headProp.scale", 1.0));
 		Worn.bHeadPropKeepsHair = Def.flag("visual.headProp.keepHair");
+		Worn.BackProp = UTF8_TO_TCHAR(Def.text("visual.backProp.mesh").c_str());
+		if (!Worn.BackProp.IsEmpty())
+		{
+			const std::string BackBone = Def.text("visual.backProp.bone", "spine_03");
+			Worn.BackPropBone = FName(UTF8_TO_TCHAR(BackBone.c_str()));
+			Worn.BackPropAt = FVector(Def.numberAt("visual.backProp.at", 0, 0.0), Def.numberAt("visual.backProp.at", 1, 0.0), Def.numberAt("visual.backProp.at", 2, 0.0));
+			Worn.BackPropTurn = FRotator(Def.numberAt("visual.backProp.turn", 0, 0.0), Def.numberAt("visual.backProp.turn", 1, 0.0), Def.numberAt("visual.backProp.turn", 2, 0.0));
+			Worn.BackPropScale = static_cast<float>(Def.number("visual.backProp.scale", 1.0));
+			const size_t FlameCount = Def.count("visual.backProp.flames");
+			for (size_t F = 0; F < FlameCount; ++F)
+			{
+				const std::string Flame = Def.textAt("visual.backProp.flames", F);
+				if (!Flame.empty())
+				{
+					Worn.BackPropFlames.Add(UTF8_TO_TCHAR(Flame.c_str()));
+				}
+			}
+		}
 		const size_t Count = Def.count("visual.worn");
 		for (size_t M = 0; M < Count; ++M)
 		{
