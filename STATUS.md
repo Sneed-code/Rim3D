@@ -3,8 +3,7 @@
 Updated 2026-12-03.
 
 Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
-`aircraft.md` "The seat", "Crosshairs"). **Unreal side not yet compiled on sneed's PC (bedtime): compile, smoke
-`aircraft`, merge, update C:\Dev\Rim3D next.** **You sit astride the skyrider**: hips on the saddle, feet on the foot
+`aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot
 pads either side, hands on the grips, leaning forward to them, fitted to any body size by one seat system any straddled
 seat can use (a machine's `rider` anchors). The hand weapon is holstered while riding and the rider plays no shooting
 clip. **Flying**: WASD moves the drone along its own nose (the mouse only looks round), Z up, X down, Shift boosts;
