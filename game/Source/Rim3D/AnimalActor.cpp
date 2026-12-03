@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 
 #include "AnimalSubsystem.h"
+#include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
 #include "SimSubsystem.h"
 #include "ColonySim/Sim.h"
@@ -333,6 +334,11 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 		bArmedSeen = Now.suicideArmed;
 	}
+	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back.
+	if (Now.lifeStage < 0 && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	{
+		return;
+	}
 	// The rock from blows springs back (Jolt).
 	{
 		const float Dt = FMath::Min(DeltaTime * FMath::Max(Speed, 1), 0.05f);
@@ -402,13 +408,30 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
 			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
 			TArray<FVector> Lost;
-			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost);
-			RigState.ApplySever(*Posed, Now.severed, Lost);  // a blade arm or a leg the sim says was shot off
+			TArray<FName> LostBones;
+			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost, &LostBones);
+			RigState.ApplySever(*Posed, Now.severed, Lost, &LostBones);  // a blade arm or a leg the sim says was shot off
+			// The parts themselves come flying off, real pieces of the machine (sneed 2026-12-03: "make parts of the plate
+			// etc fall off"), not only sparks where they were.
+			if (!bTeleported && !LostBones.IsEmpty() && (Wreck.IsReady() || Wreck.Init(*Posed)))
+			{
+				for (const FName& Bone : LostBones)
+				{
+					FVector At;
+					const FVector Out = (Posed->GetBoneLocationByName(Bone, EBoneSpaces::WorldSpace) - Posed->Bounds.Origin).GetSafeNormal2D();
+					Wreck.BreakOffBone(*GetWorld(), *Posed, Bone, Out * FMath::FRandRange(250.0f, 450.0f) + FVector(0.0, 0.0, FMath::FRandRange(200.0f, 380.0f)), At);
+				}
+			}
 			if (UFightSubsystem* Fight = Lost.IsEmpty() || bTeleported ? nullptr : GetWorld()->GetSubsystem<UFightSubsystem>())
 			{
 				for (const FVector& At : Lost)
 				{
 					Fight->SpawnMachineDebris(At);
+					Fight->SpawnMachineDamageFx(At, 0.8f);
+					if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+					{
+						Blast->SpawnSmallBurst(At, 0.35f);  // a small burst where it tore off
+					}
 				}
 			}
 		}
@@ -566,3 +589,175 @@ void ASimAnimalActor::UpdateMachine(const colony::ThingView& Now, const FVector&
 		DamageFxIn = FMath::Lerp(1.4f, 0.25f, Severity) * FMath::FRandRange(0.6f, 1.4f);
 	}
 }
+
+bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location, float GameDelta, bool bTeleported)
+{
+	UWorld* World = GetWorld();
+	if (!World || !Model.Mesh)
+	{
+		return false;
+	}
+	if (!bWrecked)
+	{
+		bWrecked = true;
+		bBrokenDown = true;
+		const bool bSeenDying = !bTeleported && bPoseSet;
+		if (!Posed)
+		{
+			// A machine without a procedural rig: a poseable copy of its body as it stands now becomes the wreck.
+			Posed = NewObject<UPoseableMeshComponent>(this, TEXT("Wreck"));
+			Posed->SetupAttachment(Root);
+			Posed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Posed->SetGenerateOverlapEvents(false);
+			Posed->SetCanEverAffectNavigation(false);
+			Posed->bReceivesDecals = true;
+			Posed->SetSkinnedAssetAndUpdate(Model.Mesh);
+			Posed->RegisterComponent();
+			Posed->SetRelativeTransform(Body->GetRelativeTransform());
+			Posed->CopyPoseFromSkeletalComponent(Body);
+		}
+		// The pose freezes where death caught it; the hidden body stops animating.
+		Body->SetVisibility(false);
+		Body->SetCastShadow(false);
+		Body->bPauseAnims = true;
+		Body->bNoSkeletonUpdate = true;
+		WreckBase = GetActorQuat();
+		Wreck.Init(*Posed);
+		// It topples one way or the other; a tall machine goes right over, a low one slumps.
+		const FBox Box = Posed->Bounds.GetBox();
+		const FVector Size = Box.GetSize();
+		const bool bTall = Size.Z > 1.15 * FMath::Max(Size.X, Size.Y);
+		const FVector Way = FRotator(0.0f, FMath::FRandRange(0.0f, 360.0f), 0.0f).Vector();
+		WreckAxis = FVector::CrossProduct(FVector::UpVector, Way).GetSafeNormal();
+		WreckTarget = bTall ? FMath::FRandRange(70.0f, 88.0f) : FMath::FRandRange(8.0f, 22.0f);
+		WreckAngle = bSeenDying ? 2.0f : WreckTarget;
+		WreckSpin = 0.0f;
+		WreckDrop = 0.0f;
+		WreckFall = 0.0f;
+		if (bSeenDying && Wreck.IsReady())
+		{
+			// Blown apart: about half its limbs (at least one) thrown off, each in sparks and a small burst.
+			UFightSubsystem* Fight = World->GetSubsystem<UFightSubsystem>();
+			const float SizeScale = FMath::Clamp(static_cast<float>(Posed->Bounds.SphereRadius) / 120.0f, 0.5f, 3.0f);
+			if (Fight)
+			{
+				Fight->SpawnMachineBreakdown(Posed->Bounds.Origin, SizeScale);
+				++Breakdowns;
+			}
+			TArray<int32> Order;
+			for (int32 L = 0; L < Wreck.GetLimbCount(); ++L)
+			{
+				Order.Add(L);
+			}
+			for (int32 I = Order.Num() - 1; I > 0; --I)
+			{
+				Order.Swap(I, FMath::RandRange(0, I));
+			}
+			const int32 Throw = Order.IsEmpty() ? 0 : FMath::Clamp(FMath::RoundToInt32(Order.Num() * FMath::FRandRange(0.4f, 0.65f)), 1, Order.Num());
+			const FVector Middle = Posed->Bounds.Origin;
+			for (int32 I = 0; I < Throw; ++I)
+			{
+				const int32 L = Order[I];
+				// Big parts fly less far than small ones.
+				const float Speed = FMath::Lerp(650.0f, 300.0f, FMath::Clamp(Wreck.GetLimbShare(L) / 0.3f, 0.0f, 1.0f)) * FMath::FRandRange(0.7f, 1.3f);
+				FVector At;
+				const FVector Guess = Middle + FMath::VRand() * 30.0f;
+				FVector Out = (Guess - Middle).GetSafeNormal2D();
+				FVector Velocity = Out * Speed + FVector(0.0, 0.0, FMath::FRandRange(250.0f, 520.0f));
+				if (Wreck.BreakOff(*World, *Posed, L, Velocity, At))
+				{
+					++LimbsThrown;
+					if (Fight)
+					{
+						Fight->SpawnMachineDebris(At);
+						Fight->SpawnMachineDamageFx(At, 1.0f);
+					}
+					if (UBlastFxSubsystem* Blast = World->GetSubsystem<UBlastFxSubsystem>())
+					{
+						Blast->SpawnSmallBurst(At, 0.5f + 1.2f * Wreck.GetLimbShare(L));
+					}
+				}
+			}
+		}
+	}
+
+	// Carried off on someone's back (the sim's X carry): the chassis rides there; the last limbs fall off as it is lifted.
+	const colony::ThingView* CarrierView = Now.carriedBy != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Now.carriedBy) : nullptr;
+	FVector CarrierAt;
+	if (CarrierView && Bridge.GetBlendedLocation(Now.carriedBy, CarrierAt))
+	{
+		if (!bWreckCarried)
+		{
+			bWreckCarried = true;
+			WreckCarryFrom = GetActorTransform();
+			for (int32 L = 0; L < Wreck.GetLimbCount(); ++L)
+			{
+				FVector At;
+				if (!Wreck.IsGone(L) && Wreck.BreakOff(*World, *Posed, L, FVector(FMath::FRandRange(-80.0f, 80.0f), FMath::FRandRange(-80.0f, 80.0f), 60.0f), At))
+				{
+					++LimbsThrown;
+				}
+			}
+			WreckCoreLocal = GetActorTransform().InverseTransformPosition(Wreck.RestCentre(*Posed));
+		}
+		const FVector Facing = FVector(CarrierView->facingX, CarrierView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
+		// On its back across the carrier's shoulders: tipped back along the spine, its middle behind the shoulder blades.
+		const FQuat OnBack = FQuat(FVector::CrossProduct(FVector::UpVector, Facing).GetSafeNormal(), FMath::DegreesToRadians(-75.0f)) * Facing.ToOrientationQuat();
+		const FVector BackPoint = CarrierAt + FVector::UpVector * 120.0 - Facing * 32.0;
+		const FVector OnBackAt = BackPoint - OnBack.RotateVector(WreckCoreLocal);
+		float Share = 1.0f;
+		if (CarrierView->carryPhase == 1)
+		{
+			Share = FMath::Clamp(CarrierView->carryShare, 0.0f, 1.0f);
+		}
+		else if (CarrierView->carryPhase == 3)
+		{
+			Share = 1.0f - 0.6f * FMath::Clamp(CarrierView->carryShare, 0.0f, 1.0f);
+		}
+		const float E = FMath::InterpEaseInOut(0.0f, 1.0f, Share, 2.0f);
+		const FVector Lift = FMath::Lerp(WreckCarryFrom.GetLocation(), OnBackAt, E) + FVector::UpVector * (FMath::Sin(E * PI) * 25.0);
+		SetActorLocationAndRotation(Lift, FQuat::Slerp(WreckCarryFrom.GetRotation(), OnBack, E));
+		return true;
+	}
+	if (bWreckCarried)
+	{
+		// Set down: it falls from where it was on the back, as it is.
+		bWreckCarried = false;
+		WreckBase = GetActorQuat();
+		WreckAngle = WreckTarget = WreckSpin = 0.0f;
+		WreckDrop = static_cast<float>(GetActorLocation().Z - Location.Z);
+		WreckFall = 0.0f;
+	}
+
+	// Toppling: gravity's pull on a tipping body grows as it leans; it knocks back a little where it hits.
+	const float Dt = FMath::Min(GameDelta, 0.05f);
+	if (WreckAngle < WreckTarget || FMath::Abs(WreckSpin) > 0.01f)
+	{
+		WreckSpin += 520.0f * FMath::Sin(FMath::DegreesToRadians(WreckAngle) + 0.25f) * Dt;
+		WreckAngle += WreckSpin * Dt;
+		if (WreckAngle >= WreckTarget)
+		{
+			WreckAngle = WreckTarget;
+			WreckSpin = WreckSpin > 40.0f ? -WreckSpin * 0.2f : 0.0f;
+		}
+		WreckAngle = FMath::Max(WreckAngle, 0.0f);
+	}
+	const FQuat Turned = FQuat(WreckAxis, FMath::DegreesToRadians(WreckAngle)) * WreckBase;
+	SetActorLocationAndRotation(Location + FVector::UpVector * WreckDrop, Turned);
+	// Then down until what is left touches the ground: never through it, never hanging over it.
+	const double Low = Wreck.LowestZ(*Posed);
+	const double Under = Location.Z - Low;
+	if (Under > 0.0)
+	{
+		WreckDrop += static_cast<float>(Under);
+		WreckFall = 0.0f;
+	}
+	else
+	{
+		WreckFall += 980.0f * Dt;
+		WreckDrop -= FMath::Min(WreckFall * Dt, static_cast<float>(-Under));
+	}
+	SetActorLocation(Location + FVector::UpVector * WreckDrop);
+	return true;
+}
+

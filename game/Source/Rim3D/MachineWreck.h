@@ -1,0 +1,77 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UPoseableMeshComponent;
+class USkinnedMeshComponent;
+class UWorld;
+
+/**
+ * A war machine coming apart (sneed 2026-12-03, docs/design/monsters.md "Wrecks"): "when they are destroyed random limbs,
+ * bigger parts come off and there's sparks", and "everything else can break but the core / chest chassis ... is an actual
+ * resource you can haul".
+ *
+ * The machine's mesh is read once (LOD0, as GoreTorso reads a body) and cut into its limbs by the skeleton: a limb is the
+ * highest bone holding between 2% and 35% of the mesh's vertices (an arm, a leg, the head, a turret, a gun, the tail end of
+ * a centroid), with everything on it. What no limb takes is the core: the chassis. BreakOff makes a limb a real piece of
+ * the machine, as it is posed now (its own triangles and materials, in a procedural mesh), thrown off by AGoreGibActor's
+ * sums (gravity, bounces on the sim's ground, tumbling), and hides those bones on the drawn mesh. LowestZ is where the rest
+ * meets the ground, so the wreck can fall until it lies on it. Cosmetic: the sim keeps the wreck as one dead machine.
+ */
+class FSimMachineWreck
+{
+public:
+	/** Reads the mesh and finds its limbs; false when its vertices can't be read (a cooked build). */
+	bool Init(const USkinnedMeshComponent& Mesh);
+	bool IsReady() const { return bReady; }
+	int32 GetLimbCount() const { return Limbs.Num(); }
+	bool IsGone(int32 Limb) const { return Limbs.IsValidIndex(Limb) && Limbs[Limb].bGone; }
+	/** How big a share of the mesh the limb is (0 to 1). */
+	float GetLimbShare(int32 Limb) const { return Limbs.IsValidIndex(Limb) ? Limbs[Limb].Share : 0.0f; }
+
+	/**
+	 * Throws `Limb` off the machine as drawn by `Posed` now: a piece flying at `Velocity` (cm/s, plus a tumble), its bones
+	 * hidden on `Posed`. OutAt: where it came off (world). False if it is gone already or has no triangles.
+	 */
+	bool BreakOff(UWorld& World, UPoseableMeshComponent& Posed, int32 Limb, const FVector& Velocity, FVector& OutAt);
+	/** The same for a part named by its bone (and everything on it): a plate, a tank or a shield unit knocked off while it
+	 *  still fights (MachineRig `shed`), or a limb the sim says was shot off (`sever`). */
+	bool BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
+
+	/** The lowest point (world Z) of what is left of the machine, as drawn now (sampled vertices). */
+	double LowestZ(const USkinnedMeshComponent& Mesh) const;
+	/** The middle of what is left (world), as drawn now. */
+	FVector RestCentre(const USkinnedMeshComponent& Mesh) const;
+
+private:
+	struct FLimb
+	{
+		TArray<int32> Bones;
+		float Share = 0.0f;
+		bool bGone = false;
+	};
+	struct FSection
+	{
+		int32 MaterialIndex = 0;
+		uint32 BaseIndex = 0;
+		uint32 NumTriangles = 0;
+	};
+	bool bReady = false;
+	TArray<FVector3f> RefPosition;
+	TArray<FVector3f> RefNormal;
+	TArray<FVector2f> UV;
+	/** The bone each vertex follows most. */
+	TArray<int32> VertexBone;
+	/** The limb each bone belongs to, or INDEX_NONE (the core). */
+	TArray<int32> BoneLimb;
+	TArray<FLimb> Limbs;
+	/** Bones already thrown off (their vertices are no longer part of the wreck). */
+	TArray<bool> BoneGone;
+	/** Throws the vertices on `Bones` (not gone yet) off as one piece and hides those bones. */
+	bool ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt);
+	TArray<uint32> Indices;
+	TArray<FSection> Sections;
+	TArray<FMatrix44f> InvRef;
+	/** Every so many vertices of the core and each limb, for LowestZ. */
+	TArray<int32> Samples;
+};

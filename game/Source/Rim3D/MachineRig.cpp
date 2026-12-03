@@ -407,7 +407,7 @@ void FSimMachineRigState::Apply(UPoseableMeshComponent& Posed, const FVector& Ac
 	}
 }
 
-void FSimMachineRigState::ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost)
+void FSimMachineRigState::ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost, TArray<FName>* OutNewBones)
 {
 	if (!bReady || Posed.GetNumBones() != RestCS.Num())
 	{
@@ -430,6 +430,10 @@ void FSimMachineRigState::ApplyShed(UPoseableMeshComponent& Posed, float WholeHe
 			if (bNew)
 			{
 				OutNewlyLost.Add(Posed.GetBoneLocationByName(Bone, EBoneSpaces::WorldSpace));
+				if (OutNewBones)
+				{
+					OutNewBones->Add(Bone);
+				}
 				++PartsLost;
 			}
 			// Gone: the bone and everything on it shrunk to nothing (rigid plates, so they simply vanish).
@@ -439,7 +443,7 @@ void FSimMachineRigState::ApplyShed(UPoseableMeshComponent& Posed, float WholeHe
 	}
 }
 
-void FSimMachineRigState::ApplySever(UPoseableMeshComponent& Posed, uint16 Severed, TArray<FVector>& OutNewlyLost)
+void FSimMachineRigState::ApplySever(UPoseableMeshComponent& Posed, uint16 Severed, TArray<FVector>& OutNewlyLost, TArray<FName>* OutNewBones)
 {
 	if (!bReady || Posed.GetNumBones() != RestCS.Num())
 	{
@@ -461,6 +465,10 @@ void FSimMachineRigState::ApplySever(UPoseableMeshComponent& Posed, uint16 Sever
 			if (bNew)
 			{
 				OutNewlyLost.Add(Posed.GetBoneLocationByName(Bone, EBoneSpaces::WorldSpace));
+				if (OutNewBones)
+				{
+					OutNewBones->Add(Bone);
+				}
 				++PartsLost;
 			}
 			Posed.SetBoneScaleByName(Bone, FVector(0.001), EBoneSpaces::ComponentSpace);

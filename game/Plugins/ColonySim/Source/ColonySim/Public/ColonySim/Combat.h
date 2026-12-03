@@ -698,6 +698,8 @@ private:
     std::function<void(Entity, Entity)> hurtHook_;
     std::function<void(Entity, Entity)> harmHook_;
     std::function<float(Entity)> bodySize_;
+    // A def's `race.bodyRadiusM` (0: none), by DefId value, read once (bodies meeting ask it often). -1: not read yet.
+    mutable std::vector<float> defBodyRadius_;
     std::function<float(Entity)> performance_;
     std::function<float(Entity)> aimFactor_;
     std::vector<Entity> scratch_;

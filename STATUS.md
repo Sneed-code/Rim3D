@@ -2,6 +2,19 @@
 
 Updated 2026-12-03.
 
+Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
+Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
+gas solver (the same kind as Niagara Fluids and EmberGen: rising hot gas, swirls, fuel burning into soot) is run once by the
+blast art step and baked into the flame and fireball pictures, so burning ground, molotov pools, burning bodies, campfires
+and explosions show real licking flames glowing white-yellow to orange to dark red. The nearest blasts also run Unreal's
+own live gas simulation (NiagaraFluids, at most two at once). **Dead machines are wrecks**: they blow apart (about half their
+limbs thrown off as real pieces, with sparks and small bursts), topple and drop until they lie on the ground, and are solid:
+nobody walks through them (living machines are now as wide as their models too). **X carries a wreck's chassis on your
+back** like a downed person (shredding or rebuilding it later is in BACKLOG). Parts knocked off a machine while it fights now
+fly off as real pieces with a small burst, and loose plates land instead of falling through the ground. **Every war
+machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
+burning pools. The breacher is being remade on Neon high (more detailed).
+
 Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
 women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's
 version shared one set of texture names, so the men's textures, made second, replaced the women's: her tank top (and

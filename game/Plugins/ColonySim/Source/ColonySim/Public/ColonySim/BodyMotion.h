@@ -141,6 +141,9 @@ public:
     void setSolid(std::function<bool(Entity)> solid) { solid_ = std::move(solid); }
     // Whether a pawn can still be moved by its clip (false for the dead and, unless the clip says, the downed).
     void setAble(std::function<bool(Entity)> able) { able_ = std::move(able); }
+    // A body's own radius in metres (a def's `race.bodyRadiusM`: a machine much wider than its weight says), or 0 for
+    // the one from its weight (sneed 2026-12-03: "the robots are not solid objects ... I can walk through it").
+    void setRadius(std::function<float(Entity)> radius) { radius_ = std::move(radius); }
 
     const MotionClip* clip(DefId def) const;
     const MotionClip* clip(const std::string& name) const;
@@ -231,6 +234,7 @@ private:
     std::function<float(Entity)> height_;
     std::function<bool(Entity)> solid_;
     std::function<bool(Entity)> able_;
+    std::function<float(Entity)> radius_;
     std::function<bool(Entity)> hasClips_;
     std::vector<Entity> order_;
     std::vector<Entity> near_;
