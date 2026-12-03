@@ -104,6 +104,17 @@ struct Worker {
     std::vector<AvoidTarget> avoid;  // oldest first, at most JobSystem::kMaxAvoid
 };
 
+// A player's "work here" order (right click on work with a colonist selected; docs/design/jobs.md "Work here"): the
+// pawn drops what it was doing and keeps at that one kind of work around `anchor` (12 m, or the whole growing zone
+// clicked) whatever its Work tab says, until none is left; only needs (food, sleep) and emergencies come first.
+// Hauling takes items of `prefer` first, then the rest nearby.
+struct ForcedWork {
+    CellPos anchor;
+    DefId workType;
+    DefId prefer;                 // hauling: this kind of item first (none: nearest first)
+    uint32_t growingZone = 0;     // the growing zone clicked (0: none), done whole
+};
+
 // A pawn's Work tab row: one entry per work type, in Work tab order. Priority 0 means the pawn
 // doesn't do it; 1 comes first and 4 last, as in RimWorld. `disabled` is for work the pawn can
 // never do (its backstory, C8), which no command can switch on.
@@ -296,6 +307,12 @@ public:
     // A player order: haul this item to the best stockpile now, ending the pawn's current job.
     // Refused for the pawn the player controls directly (PlayerControl).
     bool orderHaul(Entity pawn, Entity thing, std::string& error);
+    // PrioritizeWorkCommand: the work found at `cell` (or a cell beside it) starts now, and the pawn keeps at that work
+    // around there (ForcedWork) until none is left. Fails when there is no work there it can do.
+    bool orderWorkHere(Entity pawn, CellPos cell, std::string& error);
+    static constexpr float kForcedWorkRadius = 12.0f;
+    // A built building that is damaged and may be repaired (not marked off with NoRepair, not coming down, not burning).
+    bool wantsRepair(Entity building) const;  // metres around the clicked cell (sneed: "12 tile radius")
     // A player order: walk beside this mortar or rocket launcher and man it (ArtilleryJobs.cpp, docs/design/artillery.md)
     // until ordered off. Refused for a pawn the player controls, one that is drafted or fighting, or no way to the gun.
     bool orderMan(Entity pawn, Entity building, std::string& error);
@@ -672,6 +689,10 @@ private:
     // thinkWork's scan; `urgentOnly` asks only the emergency work types (doctor, patient...). With `dutyWork` (an
     // index in workTypes_) it asks only that work type, whatever its priority, and only targets FieldCare allows.
     bool thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWork = -1, int onlyWork = -1);
+    // The next job of a pawn's ForcedWork, or false when that work is all done.
+    bool thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out);
+    // Tries the candidates (nearest first) and makes the first job that works out.
+    bool pickCandidate(Entity pawn, Job& out, int dutyWork);
     // A Medic or Firefighter on duty (FieldCareJobs.cpp) instead of the think list: its duty's work on safe targets,
     // else StandBy at its place behind the line; a job it had that isn't its duty ends.
     void dutyStep(Entity pawn, int dutyWork);
@@ -814,6 +835,8 @@ private:
     // Rearming sprung traps (DefenseJobs.cpp).
     bool failCheckRearm(Entity pawn, Job& job, std::string& why);
     StepResult rearmWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckRepair(Entity pawn, Job& job, std::string& why);
+    StepResult repairWork(Entity pawn, Job& job, std::string& why);
 
     void startJob(Entity pawn, Job job);
     void tickJob(Entity pawn);

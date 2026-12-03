@@ -275,6 +275,14 @@ struct SaveWorker {
     std::vector<AvoidTarget> avoid;
 };
 
+// A "work here" order (ForcedWork), with its work type and preferred item by defName.
+struct SaveForcedWork {
+    CellPos anchor;
+    std::string workType;
+    std::string prefer;  // empty: none
+    uint32_t growingZone = 0;
+};
+
 // A work building's bills, with the recipes by defName (format 18 on).
 struct SaveBill {
     uint32_t id = 0;
@@ -520,6 +528,8 @@ struct SaveEntity {
     std::optional<Inspired> inspired;            // section "inspirations" (C25)
     std::optional<AwayPawn> away;                // section "maps" (W5)
     std::optional<Window> window;                // section "windows" (docs/design/windows.md)
+    std::optional<SaveMark> noRepair;            // section "workHere": R switched repair off for this building
+    std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
 };
 
 // Another map (W5): its tile, when it was made and its whole sim as a save of its own.
@@ -1393,6 +1403,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
+            ar.value("thing", c.thing);
+            ar.value("repair", c.repair);
+        } else if constexpr (std::is_same_v<Type, PrioritizeWorkCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.group("cell", [&] { saveCell(ar, c.cell); });
         } else if constexpr (std::is_same_v<Type, JumpCommand>) {
             ar.value("pawn", c.pawn);
         } else if constexpr (std::is_same_v<Type, SlideCommand>) {
@@ -2043,7 +2059,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::WindowWork, "the save file has a bad job");
+    ar.require(job.type <= JobType::RepairBuilding, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -4536,6 +4552,15 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("windows", 1, [&] {  // windows in walls (docs/design/windows.md); the wall's footprint keeps its height
         saveParts(ar, "window", e, &SaveEntity::window, [&](Window& w) { ar.value("broken", w.broken); });
     });
+    ar.section("workHere", 1, [&] {  // right click "work here" orders (docs/design/jobs.md)
+        saveParts(ar, "forcedWork", e, &SaveEntity::forcedWork, [&](SaveForcedWork& f) {
+            ar.group("anchor", [&] { saveCell(ar, f.anchor); });
+            ar.text("workType", f.workType);
+            ar.text("prefer", f.prefer);
+            ar.value("growingZone", f.growingZone);
+        });
+        saveParts(ar, "noRepair", e, &SaveEntity::noRepair, [&](SaveMark&) {});
+    });
     // New sections go here, at the end.
 }
 
@@ -4779,6 +4804,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (reg.all_of<MarkedForDeconstruct>(e)) {
         out.marked = SaveMark{};
     }
+    if (reg.all_of<NoRepair>(e)) {
+        out.noRepair = SaveMark{};
+    }
     {
         const MadeOf* made = reg.try_get<MadeOf>(e);
         const Quality* quality = reg.try_get<Quality>(e);
@@ -4994,6 +5022,11 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Window* window = reg.try_get<Window>(e)) {
         out.window = *window;
+    }
+    if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
+        out.forcedWork = SaveForcedWork{forced->anchor, sim.defs_->get(forced->workType).defName(),
+                                        forced->prefer.valid() ? sim.defs_->get(forced->prefer).defName() : std::string(),
+                                        forced->growingZone};
     }
     if (const Attunement* a = reg.try_get<Attunement>(e)) {
         SaveAttunement saved{a->level, a->strain, a->focus, {}};
@@ -5229,6 +5262,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.marked) {
         reg.emplace<MarkedForDeconstruct>(entity);
+    }
+    if (e.noRepair) {
+        reg.emplace<NoRepair>(entity);
     }
     if (e.apparel) {
         const SaveApparel& a = *e.apparel;
@@ -5728,6 +5764,17 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.window) {
         reg.emplace<Window>(entity, *e.window);
+    }
+    if (e.forcedWork) {
+        // A work type or item the data files dropped ends the order: the pawn goes back to its Work tab.
+        ForcedWork forced;
+        forced.anchor = e.forcedWork->anchor;
+        forced.workType = sim.defs_->idOf(kSaveWorkTypesKind, e.forcedWork->workType);
+        forced.prefer = e.forcedWork->prefer.empty() ? DefId{} : sim.defs_->idOf(kSaveThingsKind, e.forcedWork->prefer);
+        forced.growingZone = e.forcedWork->growingZone;
+        if (forced.workType.valid()) {
+            reg.emplace<ForcedWork>(entity, forced);
+        }
     }
     if (e.trap) {
         reg.emplace<Trap>(entity, *e.trap);

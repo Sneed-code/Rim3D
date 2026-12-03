@@ -169,6 +169,21 @@ middle cells have no free side. When the work is done the plan goes and the floo
 the floor a plan lays. `PlaceFloorCommand` still lays floors at once, as a dev command. Save section
 `construction` 2 adds the plan's `floor` by `defName`.
 
+## Repair (sneed 2026-12-03)
+
+A damaged built building (hit points under max, over 0) is repaired by a constructor: the `Repair` task of the
+Construction work type (RimWorld's WorkGiver_Repair), nearest first, worked from a cell beside it, one colonist per
+building, no materials. The job (`RepairBuilding`: walk beside, then `RepairWork`) follows RimWorld's JobDriver_Repair:
+80 ticks of warm-up, then a hit point every 20 ticks, the countdown going down by ConstructionSpeed x 1.7 a tick (a
+tick is 1.44 game seconds). Repair is on for every building until R on the selected building switches it off
+(`SetRepairCommand`, the `NoRepair` part, saved in section `workHere`); a building marked to come down or on fire is
+not repaired. Unlike RimWorld it is not limited to the home area.
+
+## Doors take the wall's material
+
+A door planned on a wall or wall plan (or right beside one) is made of the wall's material when that material can make
+doors (`Construction::doorWallStuff`), so a granite wall gets a granite door.
+
 ## Saves and hashes
 
 Save format 10. A plan is a thing with an optional `site` (stage, stuff, origin, rotation, size,

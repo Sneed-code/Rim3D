@@ -480,10 +480,13 @@ void USimSubsystem::HandleEvents()
 		if (Event.type == colony::EventType::CommandFailed)
 		{
 			UE_LOG(LogColonySim, Warning, TEXT("Command %llu failed: %s"), static_cast<unsigned long long>(Event.command), UTF8_TO_TCHAR(Event.message.c_str()));
-			if (GEngine)
+			// The reason, in plain words, above the bottom right of the screen (sneed 2026-12-03: errors big, by the menus).
+			FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+			if (!Why.IsEmpty())
 			{
-				GEngine->AddOnScreenDebugMessage(-1, 6.0f, FColor::Red, FString::Printf(TEXT("Command failed: %s"), UTF8_TO_TCHAR(Event.message.c_str())));
+				Why[0] = FChar::ToUpper(Why[0]);
 			}
+			ScreenNotices::Add(Why, FLinearColor(1.0f, 0.35f, 0.3f, 1.0f), 6.0f);
 		}
 		OnSimEvent.Broadcast(Event);
 	}

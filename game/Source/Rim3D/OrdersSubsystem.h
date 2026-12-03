@@ -160,6 +160,7 @@ public:
 	/** Marks the built ones to be taken down, or takes the marks off if every one is marked already. Count of commands. */
 	int32 ToggleDeconstruct(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** Takes back the plans and frames among them. Count of commands. */
+	int32 ToggleRepair(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 
 	// ---- Tools ------------------------------------------------------------------------------
@@ -266,6 +267,8 @@ public:
 	void DrawAlarmButton(USimSubsystem& Bridge);
 	/** Move order for the selected, drafted colonist. */
 	bool OrderMoveSelected(colony::CellPos Cell);
+	/** Undrafted colonists selected, right click on work: "work here" (colony::PrioritizeWorkCommand) for each. */
+	bool OrderWorkHereSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
 	bool OrderAttackSelected(colony::Entity Target);
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);

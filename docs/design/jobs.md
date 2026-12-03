@@ -231,7 +231,21 @@ harvests 7.5 times as fast as in RimWorld, level 1 about 4.3 times and level 20 
 by level is RimWorld's (`yieldByLevel`: 60% at 0, 100% at 8, 113% at 20), so a better farmer also brings in more.
 Without the curve (test defs) the straight line holds.
 
-## Not yet
+## Work here (sneed 2026-12-03)
+
+RimWorld's "prioritize" right click, made to stick. With undrafted colonists selected, a right click on work (a plan,
+rock marked for mining, a plant to cut or sow, an item to haul) sends `PrioritizeWorkCommand{pawn, cell}` for each.
+The sim looks for work every scanner offers on that cell or right beside it (two cells for a building, whose cell is
+its middle), from every work type the pawn can do, whatever its Work tab priority; the one nearest the click picks
+the work type. The pawn's job ends ("ordered to work here"), the first job of that work starts, and the pawn gets a
+`ForcedWork` part: anchor cell, work type, the clicked item's def (hauling) and the growing zone clicked.
+
+While it has the part, `thinkWork` asks only that work type's scanners, keeping targets within 12 m of the anchor or
+anywhere in the clicked growing zone, items of the clicked kind first, then by distance. Needs, temperature,
+emergencies and the schedule still come before it (the jobs are not `forced`). When nothing is left the part goes
+and the Work tab rules again; drafting or taking control ends it too. It is saved (section `workHere`).
+
+
 
 - Interrupting a job for something more urgent (C6 needs, F6 alarm) and the emergency nodes.
 - Scanners keep no ready-made lists: hauling looks through every item at each think. That is cheap

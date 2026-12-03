@@ -1387,6 +1387,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         ordered = attack->pawn;
     } else if (const auto* haul = std::get_if<OrderHaulCommand>(&command)) {
         ordered = haul->pawn;
+    } else if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&command)) {
+        ordered = workHere->pawn;
     } else if (const auto* control = std::get_if<ControlPawnCommand>(&command)) {
         ordered = control->pawn;
     } else if (const auto* hands = std::get_if<HandsOnCommand>(&command)) {
@@ -1498,6 +1500,24 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* cancelEarth = std::get_if<CancelEarthworksCommand>(&command)) {
         if (construction_->cancelEarthworks(cancelEarth->area) == 0) {
             commandFailed(id, "no earthworks planned there");
+        }
+        return;
+    }
+    if (const auto* setRepair = std::get_if<SetRepairCommand>(&command)) {
+        entt::registry& reg = things_->registry();
+        if (!things_->spawned(setRepair->thing) || !reg.all_of<Footprint, HitPoints>(setRepair->thing) ||
+            reg.all_of<ConstructionSite>(setRepair->thing)) {
+            commandFailed(id, "that isn't a built building");
+        } else if (setRepair->repair) {
+            reg.remove<NoRepair>(setRepair->thing);
+        } else {
+            reg.emplace_or_replace<NoRepair>(setRepair->thing);
+        }
+        return;
+    }
+    if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&command)) {
+        if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error)) {
+            commandFailed(id, error);
         }
         return;
     }
@@ -3354,6 +3374,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.sizeX = rect.sizeX;
             view.sizeY = rect.sizeY;
             view.markedForDeconstruct = reg.all_of<MarkedForDeconstruct>(entity);
+            view.noRepair = reg.all_of<NoRepair>(entity);
             if (const Door* door = reg.try_get<Door>(entity)) {
                 view.doorOpen = door->openFraction(doorNumbers_);
             }
@@ -4459,6 +4480,15 @@ uint64_t Sim::stateHash() const {
             h.add(fuel->amount);
             h.add(fuel->autoRefuel);
             h.add(fuel->fillOrdered);
+        }
+        if (reg.all_of<NoRepair>(e)) {
+            h.add(static_cast<uint64_t>(0x4e6f526570ULL));
+        }
+        if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
+            simHashCell(h, forced->anchor);
+            h.add(forced->workType.value);
+            h.add(forced->prefer.value);
+            h.add(forced->growingZone);
         }
         if (const Worker* worker = reg.try_get<Worker>(e)) {
             const Job& job = worker->job;

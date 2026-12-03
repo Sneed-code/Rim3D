@@ -1271,6 +1271,44 @@ private:
     const char* kind_;
 };
 
+// Repairing (RimWorld's WorkGiver_Repair, in Construction): every damaged built building the player hasn't switched
+// repair off for, nearest first, worked from a cell beside it. One colonist per building.
+class RepairGiver final : public WorkGiver {
+public:
+    const char* task() const override { return "Repair"; }
+
+    void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
+        if (!jobs.canUseHands(pawn)) {
+            return;
+        }
+        const entt::registry& reg = jobs.things().registry();
+        const Position& at = reg.get<Position>(pawn);
+        reg.view<const HitPoints, const Footprint, const Position>().each(
+            [&](Entity building, const HitPoints& hp, const Footprint& footprint, const Position& pos) {
+                if (hp.current >= hp.max || pos.level != at.level || !jobs.wantsRepair(building) ||
+                    jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
+                    return;
+                }
+                CellPos stand;
+                if (!jobs.construction().workCell(footprint.rect(), cellOf(at), stand)) {
+                    return;
+                }
+                out.push_back(WorkCandidate{JobTarget{building, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});
+            });
+    }
+
+    bool makeJob(JobSystem& jobs, Entity, const WorkCandidate& candidate, Job& out) override {
+        if (!jobs.wantsRepair(candidate.target.thing)) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::RepairBuilding;
+        out.thing = candidate.target.thing;
+        out.cell = candidate.reach;
+        return true;
+    }
+};
+
 // Rearming (RimWorld's WorkGiver_RearmTraps, in Construction): every sprung trap that can be used again, nearest first.
 // One colonist per trap.
 class RearmTrapsGiver final : public WorkGiver {
@@ -1359,6 +1397,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     givers.push_back(std::make_unique<RestToHealGiver>());
     givers.push_back(std::make_unique<ExtinguishFiresGiver>());
     givers.push_back(std::make_unique<RearmTrapsGiver>());
+    givers.push_back(std::make_unique<RepairGiver>());
     givers.push_back(std::make_unique<StripGiver>());
     addHusbandryWorkGivers(givers);
     addHuntWorkGivers(givers);

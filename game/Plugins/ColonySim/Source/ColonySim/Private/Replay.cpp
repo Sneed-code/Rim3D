@@ -96,6 +96,16 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["area"] = replayRectJson(cancelEarth->area);
         return j;
     }
+    if (const auto* setRepair = std::get_if<SetRepairCommand>(&logged.command)) {
+        j["thing"] = entt::to_integral(setRepair->thing);
+        j["repair"] = setRepair->repair;
+        return j;
+    }
+    if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(workHere->pawn);
+        j["cell"] = {workHere->cell.x, workHere->cell.y, workHere->cell.level};
+        return j;
+    }
     if (const auto* unstuck = std::get_if<UnstuckCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(unstuck->pawn);
         return j;
@@ -714,6 +724,8 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, LevelEarthCommand> ||
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
+                                          std::is_same_v<Type, PrioritizeWorkCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> ||
@@ -2151,6 +2163,30 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
             c.pawn = static_cast<Entity>(pawn);
             out.command = c;
+            return true;
+        }
+        if (type == "SetRepair") {
+            SetRepairCommand c;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "thing", thing, where) || !r.flag(j, "repair", c.repair, where)) {
+                return false;
+            }
+            c.thing = static_cast<Entity>(thing);
+            out.command = c;
+            return true;
+        }
+        if (type == "PrioritizeWork") {
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            const auto cell = j.find("cell");
+            if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() ||
+                !(*cell)[1].is_number_integer() || !(*cell)[2].is_number_integer()) {
+                return r.fail(where + ".cell must be [x, y, level]");
+            }
+            out.command = PrioritizeWorkCommand{static_cast<Entity>(pawn),
+                                                CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()}};
             return true;
         }
         if (type == "Unstuck") {

@@ -62,6 +62,12 @@ struct BuiltOf {
 // A building the player has marked to be taken down (RimWorld's deconstruct designation).
 struct MarkedForDeconstruct {};
 
+// A building the player said not to repair (R on the selected building, docs/design/construction.md "Repair"). Without
+// it, a damaged built building gets repaired by a constructor (RimWorld's WorkGiver_Repair).
+struct NoRepair {
+    uint8_t set = 1;
+};
+
 // The numbers in the ConstructionRules def (with these values when the def is missing).
 struct ConstructionNumbers {
     double buildWorkPerSecond = 1.7;  // work a pawn at construction speed 1 does per game second

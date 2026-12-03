@@ -870,3 +870,46 @@ TEST_CASE("Doors over walls: cancelling the door keeps the wall, and a save with
     CHECK(buildIsWall(sim, CellPos{14, 10, 0}));
     CHECK(sim.construction().replacedBy(wall) == kNoEntity);
 }
+
+TEST_CASE("Repair: a constructor puts a damaged wall's hit points back, at RimWorld's pace, unless repair is switched off") {
+    Sim sim = buildSim();
+    const Entity pawn = buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    buildSpawn(sim, "Steel", CellPos{5, 5, 0}, 10);
+    BUILD_REQUIRE(buildPlace(sim, "Wall", "Steel", CellPos{14, 10, 0}) != kNoEntity);
+    BUILD_REQUIRE(buildRunUntil(sim, 1200, [&] { return buildIsWall(sim, CellPos{14, 10, 0}); }) >= 0);
+    const Entity wall = sim.map().buildingAt(CellPos{14, 10, 0});
+    BUILD_REQUIRE(wall != kNoEntity);
+    entt::registry& reg = sim.things().registry();
+
+    // Switched off: nobody comes.
+    sim.submit(SetRepairCommand{wall, false});
+    sim.step();
+    CHECK(reg.all_of<NoRepair>(wall));
+    reg.get<HitPoints>(wall).current = 280;
+    sim.stepMany(600);
+    CHECK(reg.get<HitPoints>(wall).current == 280);
+    const ThingView* view = nullptr;
+    {
+        Snapshot snap;
+        sim.writeSnapshot(snap);
+        view = snap.find(wall);
+        BUILD_REQUIRE(view != nullptr);
+        CHECK(view->noRepair);
+    }
+
+    // On again: the pawn walks over and repairs it. 20 points take 80 + 19 x 20 = 460 ticks of work at 1.7 a tick:
+    // 271 ticks, 390 game seconds at construction speed 1 (a little more with the walk).
+    sim.submit(SetRepairCommand{wall, true});
+    bool sawRepair = false;
+    const int steps = buildRunUntil(sim, 3000, [&] {
+        sawRepair = sawRepair || sim.things().registry().get<Worker>(pawn).job.type == JobType::RepairBuilding;
+        return reg.get<HitPoints>(wall).current == 300;
+    });
+    CHECK(sawRepair);
+    CHECK(steps > 300);
+    CHECK(steps < 1200);
+
+    sim.submit(SetRepairCommand{pawn, false});  // not a building
+    sim.step();
+    CHECK(buildCount(sim, EventType::CommandFailed) == 1);
+}

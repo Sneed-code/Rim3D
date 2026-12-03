@@ -1017,6 +1017,10 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 			break;
 		}
 	}
+	if (!Selected && Camera && !Pawns.IsEmpty())
+	{
+		return OrderWorkHereSelected(*Bridge, Pawns, Camera->PickAtScreenPosition(Screen));
+	}
 	if (!Selected || !Camera)
 	{
 		return false;
@@ -1038,6 +1042,47 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 	const int32 Level = Pick.Kind == ESimPickKind::Cell ? Pick.Cell.level : 0;
 	const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Level};
 	return OrderMoveSelected(Cell);
+}
+
+bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick)
+{
+	// Undrafted colonists selected and a right click on work (sneed 2026-12-03): they drop what they're doing and keep at
+	// that work around there (12 m, or the whole growing zone) until it is all done; only food, sleep and emergencies come
+	// first. The sim finds the work at the cell (colony::JobSystem::orderWorkHere) and says why when there is none.
+	if (Pick.Kind == ESimPickKind::None)
+	{
+		return false;
+	}
+	colony::CellPos Cell;
+	const colony::ThingView* Target = Pick.Kind == ESimPickKind::Thing ? Bridge.GetCurrentSnapshot().find(Pick.Thing) : nullptr;
+	if (Target && Target->category == colony::ThingCategory::Pawn)
+	{
+		return false;  // a person or an animal: not a place to work
+	}
+	if (Target)
+	{
+		Cell = colony::CellPos{FMath::FloorToInt32(Target->x), FMath::FloorToInt32(Target->y), Target->level};
+	}
+	else
+	{
+		const FVector Local = (Pick.Location - Bridge.GetWorldOrigin()) / 100.0;
+		Cell = colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Pick.Kind == ESimPickKind::Cell ? Pick.Cell.level : 0};
+	}
+	int32 Sent = 0;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (View && !View->drafted && !View->dead)
+		{
+			Submit(colony::PrioritizeWorkCommand{View->id, Cell});
+			++Sent;
+		}
+	}
+	if (Sent == 0)
+	{
+		return false;
+	}
+	FlushIfPaused();
+	return true;
 }
 
 bool UOrdersSubsystem::HandleRotateOrDraftKey()
@@ -1361,6 +1406,37 @@ int32 UOrdersSubsystem::ToggleDeconstruct(const USimSubsystem& Bridge, const TAr
 	return CommandsSent - SentBefore;
 }
 
+int32 UOrdersSubsystem::ToggleRepair(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
+{
+	// R: repair on for all of them, or off for all when every one already has it on.
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	TArray<const colony::ThingView*> Built;
+	bool bAllOn = true;
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (View && View->category == colony::ThingCategory::Building && View->stage == colony::ConstructionStage::Built && View->maxHitPoints > 0)
+		{
+			Built.Add(View);
+			bAllOn = bAllOn && !View->noRepair;
+		}
+	}
+	const int32 SentBefore = CommandsSent;
+	for (const colony::ThingView* View : Built)
+	{
+		if (bAllOn || View->noRepair)
+		{
+			Submit(colony::SetRepairCommand{View->id, !bAllOn});
+		}
+	}
+	if (CommandsSent > SentBefore)
+	{
+		Say(bAllOn ? FString(TEXT("Repair off: left as it is when damaged")) : FString(TEXT("Repair on: builders mend it when damaged")));
+		FlushIfPaused();
+	}
+	return CommandsSent - SentBefore;
+}
+
 int32 UOrdersSubsystem::CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 {
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
@@ -1387,6 +1463,8 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	int32 Plans = 0;
 	int32 Built = 0;
 	int32 Marked = 0;
+	int32 Repairable = 0;
+	int32 RepairOn = 0;
 	for (const colony::Entity Thing : Things)
 	{
 		const colony::ThingView* View = Snapshot.find(Thing);
@@ -1402,6 +1480,11 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		{
 			++Built;
 			Marked += View->markedForDeconstruct ? 1 : 0;
+			if (View->maxHitPoints > 0)
+			{
+				++Repairable;
+				RepairOn += View->noRepair ? 0 : 1;
+			}
 		}
 	}
 	if (Plans == 0 && Built == 0)
@@ -1411,6 +1494,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	// The hotkeys work while the Build menu (whose tiles have their own letters) is shut and nothing is typed.
 	bool bCancelKey = false;
 	bool bDeconstructKey = false;
+	bool bRepairKey = false;
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (!ImGui::GetIO().WantTextInput && !bBuildMenuOpen && Tool == EOrderTool::None && !(Hud && Hud->IsGameMenuOpen()))
 	{
@@ -1418,6 +1502,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		{
 			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
 		}
 	}
 	const ImVec2 Size(0.0f, ImGui::GetFrameHeight() * 1.15f);
@@ -1444,6 +1529,17 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		}
 		ColonyHud::Tip(bAllMarked ? FString(TEXT("Marked: a builder will take it down. X again takes the mark off"))
 			: FString(TEXT("Have a builder take it down; half the materials come back")));
+	}
+	if (Repairable > 0)
+	{
+		ImGui::SameLine();
+		const bool bAllOn = RepairOn == Repairable;
+		if (ColonyHud::Button(TEXT("Repair (R)##SelRepair"), bAllOn, Size) || bRepairKey)
+		{
+			ToggleRepair(Bridge, Things);
+		}
+		ColonyHud::Tip(bAllOn ? FString(TEXT("On: a builder mends it whenever it is damaged. R turns it off"))
+			: FString(TEXT("Off: left damaged. R has builders mend it again")));
 	}
 }
 

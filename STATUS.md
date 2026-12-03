@@ -12,6 +12,19 @@ cloth takes its colour properly too: the tank top's body came out nearly black a
 full colour, a pale stripe along the hem. So clothes now show their real colours, a little lighter than before for
 dark fabrics, and the title screen's tank top is the pearl it was meant to be (it came out charcoal).
 
+Colony menus and orders (sneed, 2026-12-03; sim, data, Unreal; `ui-layout.md`, `build-menu.md`, `jobs.md` "Work here",
+`construction.md` "Repair"): **F10 opens a game menu in the middle of the screen** (it pauses and puts the speed back:
+Save, Load, Settings, Keys, Developer options, Main menu goes back to the title); the bottom right Menu button is gone.
+**Build tiles: right click lists every material, wood always**, and the pick is remembered; wood floor and stone tiles
+are one Floor tile. **A selected building has Cancel (C) for plans, Deconstruct (X) and Repair (R) toggles** and a
+small icon after its name; builders now repair damaged buildings at RimWorld's pace unless R switched it off.
+**Right click on work with undrafted colonists selected: they keep at that work there** (12 m round the click, or the
+whole growing zone; hauling takes the clicked kind first) until it is done. Building sounds by kind (wood, steel,
+stone, wiring, furniture, earthworks) and plant cutting by size. Cargo pods fall visibly 10-70% of the way out from
+the middle, and a letter click puts the camera there at once. Doors take their wall's material. Errors show big above
+the bottom right. Work tab cells centred; floor plans no longer flicker on levelled earth. Still to do: Move (M),
+ChatGPT icons for crops and buildings, new recordings for the work sounds; not yet compiled on the PC.
+
 Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
 data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",
 `monsters.md` "Fighting machines"): **tops no longer float over the shoulders and chest** on any body, the title screen
