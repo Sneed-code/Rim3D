@@ -198,6 +198,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildShuttlePhases();
 	}
+	else if (TestName == TEXT("aircraft"))
+	{
+		BuildAircraftPhases();
+	}
 	else if (TestName == TEXT("quests"))
 	{
 		BuildQuestsPhases();

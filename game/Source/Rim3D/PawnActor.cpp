@@ -1912,7 +1912,16 @@ UStaticMeshComponent* ASimPawnActor::MakeBackProp(USimPawnSubsystem& Pawns, cons
 		return nullptr;
 	}
 	const FTransform BoneRest = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone);
-	const FTransform Pack(Piece.BackPropTurn, BoneRest.GetLocation() + Piece.BackPropAt, FVector(Piece.BackPropScale));
+	// The body's own forward and up in its mesh's frame (whichever way the import turned it): the pack's model has its
+	// outer side at Unreal -Y (the brief's Blender +Y), so its +Y goes forward into the back, its +Z up. `at` is cm behind
+	// the bone, to the body's left, and up.
+	const FTransform MeshTM = MakeHumanMesh->GetComponentTransform();
+	const FVector Forward = MeshTM.InverseTransformVectorNoScale(GetActorForwardVector()).GetSafeNormal();
+	const FVector Up = MeshTM.InverseTransformVectorNoScale(GetActorUpVector()).GetSafeNormal();
+	const FVector Left = FVector::CrossProduct(Forward, Up).GetSafeNormal();
+	const FQuat Facing = FRotationMatrix::MakeFromYZ(Forward, Up).ToQuat() * Piece.BackPropTurn.Quaternion();
+	const FVector At = BoneRest.GetLocation() - Forward * Piece.BackPropAt.X + Left * Piece.BackPropAt.Y + Up * Piece.BackPropAt.Z;
+	const FTransform Pack(Facing, At, FVector(Piece.BackPropScale));
 	const FTransform Relative = Pack.GetRelativeTransform(BoneRest);
 	const auto Make = [&](UStaticMesh* With)
 	{
