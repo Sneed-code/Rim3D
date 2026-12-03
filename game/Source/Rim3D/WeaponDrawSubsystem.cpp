@@ -1768,7 +1768,6 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		Pawn.BlockBlend <= 0.0f && Pawn.SwingBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE;
 	if (bTuckElbow)
 	{
-		const FQuat Facing = FRotationMatrix::MakeFromXZ(Actor.GetActorForwardVector(), Actor.GetActorUpVector()).ToQuat();
 		OffElbow = Mesh->GetSocketLocation(TEXT("upperarm_l")) + Facing.RotateVector(FVector(WeaponTuckElbow[0], WeaponTuckElbow[1], WeaponTuckElbow[2]) * BodyPlace);
 	}
 	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha, Shape,
