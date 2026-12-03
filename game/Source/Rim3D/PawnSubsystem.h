@@ -134,9 +134,17 @@ struct FSimWornPiece
 	float HeadPropScale = 1.0f;
 	/** `visual.headProp.keepHair`: a face piece (goggles, masks, a headset) that leaves the hair drawn. */
 	bool bHeadPropKeepsHair = false;
+	/** A rigid model worn on the back (`visual.backProp`, the jump pack, docs/design/aircraft.md): its static mesh on a spine
+	 *  bone, placed like the head prop, and the meshes of its flames (same frame), shown only while it burns. */
+	FString BackProp;
+	FName BackPropBone = TEXT("spine_03");
+	FVector BackPropAt = FVector::ZeroVector;
+	FRotator BackPropTurn = FRotator::ZeroRotator;
+	float BackPropScale = 1.0f;
+	TArray<FString> BackPropFlames;
 
 	/** Same item, def, stuff and meshes (what a rebuild of the components is for); wear and tint change in place. */
-	bool SameStructure(const FSimWornPiece& Other) const { return Item == Other.Item && Def == Other.Def && Stuff == Other.Stuff && Meshes == Other.Meshes && Cuts == Other.Cuts && HeadProp == Other.HeadProp; }
+	bool SameStructure(const FSimWornPiece& Other) const { return Item == Other.Item && Def == Other.Def && Stuff == Other.Stuff && Meshes == Other.Meshes && Cuts == Other.Cuts && HeadProp == Other.HeadProp && BackProp == Other.BackProp; }
 };
 
 struct FSimPawnApparel

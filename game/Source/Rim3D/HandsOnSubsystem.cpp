@@ -1,5 +1,7 @@
 #include "HandsOnSubsystem.h"
 
+#include "AircraftSubsystem.h"
+
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
@@ -519,7 +521,9 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 		AimCell = Ground.Cell;
 	}
 
-	const bool bDown = bScripted ? bScriptedHeld : Rim3DKeys::IsDown(PC, ERim3DAction::Interact);
+	// Near a rideable drone, or on one, F gets on or off instead (UAircraftSubsystem, aircraft.md).
+	const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
+	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !(Air && Air->WantsInteract()));
 	Interact(*Bridge, bDown);
 	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown))
 	{

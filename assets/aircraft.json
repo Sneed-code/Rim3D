@@ -1,0 +1,45 @@
+{
+  "comment": "How the flying machines are drawn (docs/design/aircraft.md), read by UAircraftSubsystem at start and on F6. 'art' is the prepped model's name (the body SM_<art>, each part SM_<art>_<part>, assets/codex_art.json). The model frame is Unreal's as imported (cm): the brief has the nose at Blender -Y, which is Unreal +Y, so 'noseYaw' -90 turns it to +X. A part's pivot comes from 'pivotCm' here or else from the prep's assets/raw/codex/<art>/<art>_info.json. Roles: tilt (rest = hover, full = cruise, degrees about 'axis', plus 'lean' degrees per m/s forward), spin ('rpm' at full spin, about its own axis), gear (rest = down, full = up), yaw (the turret's aim), pitch (the gun's), barrels (spin while firing). 'parent' hangs a part on another (its pivot moves with it). All numbers are ours.",
+  "aircraft": {
+    "Gunship_Kestrel": {
+      "art": "Gunship_Kestrel",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [13.5, 11.5, 3.9],
+      "muzzlesCm": [[0, 630, 40]],
+      "dust": {"fromHeightM": 14, "perSecond": 60, "radiusM": 9},
+      "parts": [
+        {"name": "NacelleL", "role": "tilt", "axis": [1, 0, 0], "rest": 0, "full": -85},
+        {"name": "NacelleR", "role": "tilt", "axis": [1, 0, 0], "rest": 0, "full": -85},
+        {"name": "FanL", "parent": "NacelleL", "role": "spin", "axis": [0, 0, 1], "rpm": 1100},
+        {"name": "FanR", "parent": "NacelleR", "role": "spin", "axis": [0, 0, -1], "rpm": 1100},
+        {"name": "GearNose", "role": "gear", "axis": [1, 0, 0], "rest": 0, "full": -95},
+        {"name": "GearL", "role": "gear", "axis": [0, 1, 0], "rest": 0, "full": 90},
+        {"name": "GearR", "role": "gear", "axis": [0, 1, 0], "rest": 0, "full": -90},
+        {"name": "ChinTurret", "role": "yaw", "axis": [0, 0, 1]},
+        {"name": "ChinGun", "parent": "ChinTurret", "role": "pitch", "axis": [1, 0, 0]},
+        {"name": "Barrels", "parent": "ChinGun", "role": "barrels", "axis": [0, 1, 0]}
+      ]
+    },
+    "Drone_Skyrider": {
+      "art": "Drone_Skyrider",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [2.8, 2.4, 1.15],
+      "muzzlesCm": [[0, 145, 62]],
+      "dust": {"fromHeightM": 5, "perSecond": 30, "radiusM": 3},
+      "parts": [
+        {"name": "DuctFL", "role": "tilt", "axis": [1, 0, 0], "rest": 0, "full": -20, "lean": -0.8},
+        {"name": "DuctFR", "role": "tilt", "axis": [1, 0, 0], "rest": 0, "full": -20, "lean": -0.8},
+        {"name": "DuctBL", "role": "tilt", "axis": [1, 0, 0], "rest": 0, "full": -20, "lean": -0.8},
+        {"name": "DuctBR", "role": "tilt", "axis": [1, 0, 0], "rest": 0, "full": -20, "lean": -0.8},
+        {"name": "FanFL", "parent": "DuctFL", "role": "spin", "axis": [0, 0, 1], "rpm": 2400},
+        {"name": "FanFR", "parent": "DuctFR", "role": "spin", "axis": [0, 0, -1], "rpm": 2400},
+        {"name": "FanBL", "parent": "DuctBL", "role": "spin", "axis": [0, 0, -1], "rpm": 2400},
+        {"name": "FanBR", "parent": "DuctBR", "role": "spin", "axis": [0, 0, 1], "rpm": 2400},
+        {"name": "Turret", "role": "yaw", "axis": [0, 0, 1]},
+        {"name": "Gun", "parent": "Turret", "role": "pitch", "axis": [1, 0, 0]}
+      ]
+    }
+  }
+}
