@@ -89,24 +89,50 @@ def main():
             if "from" in change:
                 sided[name] = change
                 continue
-            variant = merge(cfg, change)
+            variant = merge(cfg, {k: v for k, v in change.items() if k != "corrective"})
             variant["out"] = os.path.join(work, name, name + ".fbx")   # its skin copies stay out of the way
             variant["dump_vertices"] = os.path.join(work, name + ".npz")
             variant["skin_normal"] = False
             if not (reuse and os.path.exists(variant["dump_vertices"])):
                 run(variant, work, name)
             morphs[name] = variant["dump_vertices"]
+        # A corrective morph ({"corrective": [morph, ...], ...its change}) is built with all those morphs' changes at once
+        # and keeps only what that build differs by from their sum, so worn together at full they give that build (sneed
+        # 2026-12-03: the innie at the largest genital size pushed the inner lips back out, as the size morph pushes all
+        # the vulva out along its normals; GenitalInnieLarge tucks them in again). Needs the plain base's vertices.
+        correctives = {n: c["corrective"] for n, c in base["morphs"].items() if "corrective" in c}
+        plain_npz = os.path.join(work, "_base.npz")
+        if (correctives or base.get("scalp_follow", True)) and not (reuse and os.path.exists(plain_npz)):
+            plain = dict(cfg, dump_vertices=plain_npz, skin_normal=False)
+            plain.pop("morphs", None)
+            plain["out"] = os.path.join(work, "_base", "_base.fbx")
+            run(plain, work, "_base")
+        for name, parts in correctives.items():
+            import numpy as np
+            plain_data = np.load(plain_npz)
+            built = dict(np.load(morphs[name]))
+            sources = [np.load(morphs[p]) for p in parts]
+            out_data = {}
+            for mesh, together in built.items():
+                if mesh not in plain_data.files or any(mesh not in d.files or len(d[mesh]) != len(together) for d in sources):
+                    continue
+                if len(plain_data[mesh]) != len(together):
+                    continue
+                # together - sum(part - plain) is the plain mesh plus only the correction (an absolute shape key).
+                corrected = together.astype(np.float64)
+                for d in sources:
+                    corrected -= d[mesh].astype(np.float64) - plain_data[mesh]
+                out_data[mesh] = corrected.astype(np.float32)
+            path = os.path.join(work, name + "_corrective.npz")
+            np.savez(path, **out_data)
+            morphs[name] = path
+            print("  corrective", name, "from", parts, "on", len(out_data), "meshes")
         # The scalp follows the hair (scalp_follow.py, sneed 2026-11-28): each morph's change on the hair-covered scalp
         # becomes the scale per axis and move the game moves the hair by, so no slider mix shows skin through the hair.
         if base.get("scalp_follow", True):
-            plain = dict(cfg, dump_vertices=os.path.join(work, "_base.npz"), skin_normal=False)
-            plain.pop("morphs", None)
-            plain["out"] = os.path.join(work, "_base", "_base.fbx")
-            if not (reuse and os.path.exists(plain["dump_vertices"])):
-                run(plain, work, "_base")
             sys.path.insert(0, HERE)
             import scalp_follow
-            morphs = scalp_follow.follow_npz(plain["dump_vertices"], morphs, os.path.join(work, "_scalp"),
+            morphs = scalp_follow.follow_npz(plain_npz, morphs, os.path.join(work, "_scalp"),
                                              log=lambda *a: print("  ", *a))
         for name, change in sided.items():
             morphs[name] = {"path": morph_file(morphs[change["from"]]), "side": change["side"]}
