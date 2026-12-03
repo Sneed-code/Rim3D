@@ -197,15 +197,15 @@ namespace
 			if (bNames)
 			{
 				// Drawn straight onto the panel (not laid out), so a long word never widens the cell: wrapped to the cell,
-				// cut off after two lines.
+				// cut off after three lines.
 				ImGui::SetCursorPosX(CellLeft);
 				const ImVec2 NameAt = ImGui::GetCursorScreenPos();
 				const float NameSize = ImGui::GetFontSize() * 0.8f;
 				const float LineH = NameSize * 1.2f;
-				const ImVec4 Clip(NameAt.x, NameAt.y, NameAt.x + Cell, NameAt.y + 2.0f * LineH);
+				const ImVec4 Clip(NameAt.x, NameAt.y, NameAt.x + Cell, NameAt.y + 3.0f * LineH);
 				const FTCHARToUTF8 NameUtf8(*Name);
 				ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), NameSize, NameAt, ImGui::GetColorU32(NgStyle::Dim), NameUtf8.Get(), nullptr, Cell, &Clip);
-				ImGui::Dummy(ImVec2(Cell, 2.0f * LineH));
+				ImGui::Dummy(ImVec2(Cell, 3.0f * LineH));
 			}
 			ImGui::EndGroup();
 			ImGui::PopID();
