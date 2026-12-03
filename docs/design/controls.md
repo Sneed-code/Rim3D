@@ -35,7 +35,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
-| J | free hand mode on / off (H was taken by patching); while on, left mouse grips, right mouse looks, the wheel sets the reach (its own task) |
+| J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |
 
 The page also has the **Lock-on focus** on / off setting for the focus task (`Rim3DKeys::IsLockOnFocusEnabled`).
 

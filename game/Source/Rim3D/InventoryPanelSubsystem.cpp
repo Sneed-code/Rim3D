@@ -53,6 +53,12 @@ namespace
 
 	/** Where the item pictures are taken: far under the map, away from the build menu's own stage. */
 	const FVector InvIconStageAt(0.0, 0.0, -420000.0);
+	// The studio lights' strength. At full strength (2400 and 900 candelas) every picture came out a flat white shape
+	// (2026-12-03): with eye adaptation off the capture keeps a fixed exposure and the lights blew it out.
+	TAutoConsoleVariable<float> GInventoryIconLight(
+		TEXT("Inventory.IconLight"), 0.06f, TEXT("Strength of the item picture studio's lights (1 = 2400 and 900 candelas); read when the studio is made."), ECVF_Default);
+	TAutoConsoleVariable<float> GInventoryIconExposure(
+		TEXT("Inventory.IconExposure"), 0.0f, TEXT("Exposure bias (stops) of the item picture studio's own fixed exposure; read when the studio is made."), ECVF_Default);
 	constexpr int32 InvIconPixels = 128;
 	constexpr int32 InvGridSide = 10;
 
@@ -330,6 +336,9 @@ void UInventoryPanelSubsystem::UpdateIcons()
 		IconMesh->SetupAttachment(Root);
 		IconMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		IconMesh->SetCastShadow(false);
+		// Lit by the studio's lights alone (lighting channel 2): on the title screen the level's own lights reached it too
+		// and blew every picture out white (2026-12-03).
+		IconMesh->SetLightingChannels(false, false, true);
 		IconMesh->RegisterComponent();
 		// Its own studio light (a key from above front and a softer fill from the other side), so a picture looks the same
 		// at noon and at midnight; far under the map nothing else is lit by it.
@@ -342,10 +351,13 @@ void UInventoryPanelSubsystem::UpdateIcons()
 			Light->SetIntensity(Intensity);
 			Light->SetAttenuationRadius(2500.0f);
 			Light->SetCastShadows(false);
+			Light->LightingChannels.bChannel0 = false;
+			Light->LightingChannels.bChannel2 = true;
 			Light->RegisterComponent();
 		};
-		AddLight(FVector(-300.0, -260.0, 380.0), 2400.0f);
-		AddLight(FVector(260.0, 300.0, 120.0), 900.0f);
+		const float LightScale = FMath::Max(0.001f, GInventoryIconLight.GetValueOnGameThread());
+		AddLight(FVector(-300.0, -260.0, 380.0), 2400.0f * LightScale);
+		AddLight(FVector(260.0, 300.0, 120.0), 900.0f * LightScale);
 		IconCapture = NewObject<USceneCaptureComponent2D>(IconStage);
 		IconCapture->SetupAttachment(Root);
 		IconCapture->RegisterComponent();
@@ -360,6 +372,19 @@ void UInventoryPanelSubsystem::UpdateIcons()
 		IconCapture->ShowFlags.SetEyeAdaptation(false);
 		IconCapture->ShowFlags.SetBloom(false);
 		IconCapture->ShowOnlyComponents.Add(IconMesh);
+		// Its own fixed exposure, whatever the level's post process volume says (the title's dark ship lounge brightens
+		// everything by about a stop, and its pictures came out white).
+		IconCapture->PostProcessBlendWeight = 1.0f;
+		IconCapture->PostProcessSettings.bOverride_AutoExposureMethod = true;
+		IconCapture->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+		IconCapture->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+		IconCapture->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+		IconCapture->PostProcessSettings.bOverride_AutoExposureBias = true;
+		IconCapture->PostProcessSettings.AutoExposureBias = GInventoryIconExposure.GetValueOnGameThread();
+		IconCapture->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
+		IconCapture->PostProcessSettings.LocalExposureHighlightContrastScale = 1.0f;
+		IconCapture->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
+		IconCapture->PostProcessSettings.LocalExposureShadowContrastScale = 1.0f;
 	}
 	IconMesh->SetStaticMesh(Mesh);
 	IconMesh->SetWorldLocation(InvIconStageAt);
@@ -459,6 +484,8 @@ void UInventoryPanelSubsystem::Tick(float DeltaTime)
 		UpdateCursor(false);
 		return;
 	}
+	// Pictures are made whoever asked for them (this window, the overseer's Inventory tab, the new colony's cargo pack).
+	UpdateIcons();
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
 		if (Rim3DKeys::WasPressed(PC, ERim3DAction::Inventory))
@@ -477,7 +504,6 @@ void UInventoryPanelSubsystem::Tick(float DeltaTime)
 	{
 		return;  // stays open, and shows again once a pawn is steered or selected
 	}
-	UpdateIcons();
 	DrawWindow(*Bridge, Pawn);
 }
 

@@ -1,0 +1,210 @@
+#include "ColonySim/Battlefield.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace colony;
+
+#define BATTLE_REQUIRE(...)    \
+    do {                       \
+        CHECK(__VA_ARGS__);    \
+        if (!(__VA_ARGS__)) {  \
+            return;            \
+        }                      \
+    } while (0)
+
+// The Debug battle (docs/design/battlefield.md).
+namespace {
+
+std::shared_ptr<const DefDatabase> battleDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::path(COLONY_DATA_DIR);
+        std::vector<DefSource> sources;
+        std::vector<fs::path> files;
+        for (const auto& entry : fs::recursive_directory_iterator(root / "defs")) {
+            if (entry.is_regular_file() && entry.path().extension() == ".json") {
+                files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end());
+        for (const fs::path& file : files) {
+            std::ifstream in(file, std::ios::binary);
+            std::stringstream text;
+            text << in.rdbuf();
+            sources.push_back(DefSource{file.parent_path().filename().string(), file.filename().string(), text.str()});
+        }
+        std::ifstream tuningFile(root / "tuning.json", std::ios::binary);
+        std::stringstream tuning;
+        tuning << tuningFile.rdbuf();
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::build(sources, tuning.str(), *db, errors);
+        return db;
+    }();
+    return defs;
+}
+
+std::unique_ptr<Sim> battleSim(uint64_t seed) {
+    SimSettings settings;
+    settings.seed = seed;
+    settings.flatMap = true;
+    settings.scenario = kBattlefieldScenario;
+    settings.mapSize = battlefieldMapSize(*battleDefs());
+    return std::make_unique<Sim>(settings, battleDefs());
+}
+
+struct BattleGear {
+    std::string weapon;
+    std::vector<std::string> apparel;
+};
+
+std::map<Entity, BattleGear> battleGear(const Sim& sim) {
+    std::map<Entity, BattleGear> out;
+    const entt::registry& reg = sim.things().registry();
+    for (const auto [item, by, thing] : reg.view<const EquippedBy, const Thing>().each()) {
+        const std::string name = sim.defs().get(thing.def).defName();
+        if (name.rfind("Apparel_", 0) == 0) {
+            out[by.pawn].apparel.push_back(name);
+        } else {
+            out[by.pawn].weapon = name;
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("battlefield: two hostile sides of 30, half naked, different weapons, behind sandbags") {
+    auto sim = battleSim(42);
+    BATTLE_REQUIRE(sim->setupErrors().empty());
+    BattlefieldCounts counts;
+    const std::string error = setUpBattlefield(*sim, 42, counts);
+    MESSAGE(error);
+    BATTLE_REQUIRE(error.empty());
+    CHECK(counts.fighters[0] == 30);
+    CHECK(counts.fighters[1] == 30);
+    CHECK(counts.naked[0] == 15);
+    CHECK(counts.naked[1] == 15);
+    CHECK(counts.armoured[0] >= 5);
+    CHECK(counts.sandbags >= 40);
+    CHECK(counts.barricades >= 8);
+    CHECK(counts.ruinWalls >= 20);
+
+    const entt::registry& reg = sim->things().registry();
+    const auto gear = battleGear(*sim);
+    std::map<FactionId, std::set<std::string>> weapons;
+    std::map<FactionId, int> people;
+    std::map<FactionId, int> marines;
+    for (const auto [pawn, raider] : reg.view<const Raider>().each()) {
+        const FactionId side = sim->fighters().factionOf(pawn);
+        ++people[side];
+        const auto found = gear.find(pawn);
+        BATTLE_REQUIRE(found != gear.end());
+        CHECK(!found->second.weapon.empty());
+        weapons[side].insert(found->second.weapon);
+        const auto& worn = found->second.apparel;
+        marines[side] += std::find(worn.begin(), worn.end(), "Apparel_MarineArmor") != worn.end() ? 1 : 0;
+        CHECK(reg.all_of<Colonist>(pawn));
+    }
+    BATTLE_REQUIRE(people.size() == 2);
+    for (const auto& [side, count] : people) {
+        CHECK(side != kPlayerFaction);
+        CHECK(count == 30);
+        CHECK(weapons[side].size() == 30);  // every fighter on a side has a different weapon
+        CHECK(marines[side] >= 1);
+    }
+}
+
+TEST_CASE("battlefield: a new seed is a new battle") {
+    auto a = battleSim(1);
+    auto b = battleSim(2);
+    BattlefieldCounts ca;
+    BattlefieldCounts cb;
+    const bool madeA = setUpBattlefield(*a, 1, ca).empty();
+    const bool madeB = setUpBattlefield(*b, 2, cb).empty();
+    BATTLE_REQUIRE(madeA);
+    BATTLE_REQUIRE(madeB);
+    std::vector<std::string> wa;
+    std::vector<std::string> wb;
+    for (const auto& [pawn, g] : battleGear(*a)) {
+        wa.push_back(g.weapon);
+    }
+    for (const auto& [pawn, g] : battleGear(*b)) {
+        wb.push_back(g.weapon);
+    }
+    CHECK(wa != wb);
+}
+
+TEST_CASE("battlefield: the sides close in and fight") {
+    auto sim = battleSim(7);
+    BattlefieldCounts counts;
+    const bool made = setUpBattlefield(*sim, 7, counts).empty();
+    BATTLE_REQUIRE(made);
+    int shots = 0;
+    int downed = 0;
+    int blows = 0;
+    for (int step = 0; step < 4800 && (shots < 60 || downed < 4); ++step) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            shots += e.type == EventType::ShotFired ? 1 : 0;
+            downed += e.type == EventType::PawnDowned || e.type == EventType::PawnDied ? 1 : 0;
+            blows += e.type == EventType::MeleeHit ? 1 : 0;
+        }
+    }
+    MESSAGE("shots " << shots << ", downed or dead " << downed << ", melee hits " << blows);
+    CHECK(shots >= 60);
+    CHECK(downed >= 4);
+}
+
+TEST_CASE("battlefield: debug trace" * doctest::skip()) {
+    auto sim = battleSim(7);
+    BattlefieldCounts counts;
+    const bool made = setUpBattlefield(*sim, 7, counts).empty();
+    BATTLE_REQUIRE(made);
+    const entt::registry& reg = sim->things().registry();
+    int shots = 0, blows = 0;
+    for (int step = 0; step <= 27000; ++step) {
+        for (const Event& e : sim->events()) {
+            shots += e.type == EventType::ShotFired ? 1 : 0;
+            blows += e.type == EventType::MeleeHit ? 1 : 0;
+        }
+        if (step % 1800 == 0) {
+            int standing[2] = {0, 0}, fleeing[2] = {0, 0}, down[2] = {0, 0}, gone[2] = {0, 0};
+            float sx[2] = {0, 0};
+            for (const auto [pawn, raider] : reg.view<const Raider>().each()) {
+                const int s = raider.squad == counts.squads[0] ? 0 : 1;
+                if (!sim->things().spawned(pawn)) { ++gone[s]; continue; }
+                if (sim->health().incapacitated(pawn)) { ++down[s]; continue; }
+                ++standing[s];
+                sx[s] += reg.get<Position>(pawn).x;
+                const Fighter* f = reg.try_get<Fighter>(pawn);
+                fleeing[s] += f && f->mode == FightMode::Flee ? 1 : 0;
+            }
+            std::string states;
+            for (const Squad& q : sim->raids().state().squads) states += std::string(squadStateName(q.state)) + " ";
+            MESSAGE("min " << step / 1800 << " A stand " << standing[0] << " down " << down[0] << " gone " << gone[0] << " flee " << fleeing[0] << " x " << (standing[0] ? sx[0] / standing[0] : 0)
+                    << " | B stand " << standing[1] << " down " << down[1] << " gone " << gone[1] << " flee " << fleeing[1] << " x " << (standing[1] ? sx[1] / standing[1] : 0)
+                    << " | shots " << shots << " blows " << blows << " | " << states);
+        }
+        sim->step();
+    }
+}

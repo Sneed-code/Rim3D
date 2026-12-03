@@ -1,0 +1,43 @@
+# The Debug battle
+
+sneed (2026-12-03): "a scenario in debug where there's two factions of pawns, 30 each side, in a battlefield with
+sandbags, structures, cover etc, two hostile factions that will engage to see how combat AI works. Half of the pawns are
+naked, half have varying levels of gear, all have different weapons, including marine armor. Any changes to the whole game
+apply to this, so don't make it a separate project: it's just placing pawns that auto generate like a random raid."
+
+## How to start it
+
+Title screen > **Debug** > **Battle, 30 against 30**. It loads inside the one game (`DebugScenes.cpp`, scene `battle`,
+smoke test `battle` in `SmokeTestBattle.cpp`), so every change to fighting, bodies, gear and drawing shows here too.
+The overseer camera starts over the middle of the field and the speed buttons work. A line at the top says how many of
+each side still stand, are down, dead or fleeing, and the shots fired. **K** starts a new battle (a new seed: new people,
+new gear deal, new layout). **F10** goes back to the title.
+
+## What the sim does
+
+`colony::setUpBattlefield` (`Battlefield.h`), on a sim started with the `Battlefield` scenario (no colonists, no
+protagonist, a flat rainforest map of `BattlefieldRules.mapSize`, no wild animals):
+
+- **The field**: plants cleared off a 100 by 70 m patch. Each side stands in a band 8 m deep, `sideDistance` (76 m)
+  from the other, with **two sandbag lines** in front (`sandbagSegments` segments of `sandbagLength` bags with gaps, the
+  second line staggered and further forward, some with a short arm back). Between the sides: **ruined buildings**
+  (`ruins`, granite walls with two doorways and a quarter of the wall fallen) and **barricades** (`barricades`, side on,
+  in ones and twos). All finished buildings with their full hit points (`Construction::complete`).
+- **The fighters**: each side is a skirmish squad (`RaidSystem::startSkirmish`): every pawn made exactly like a raider
+  (`makeRaider`, the same code `startRaid` uses: a whole person with traits and looks), fighting as an Assault raid that
+  goes for the other side's start. Every faction is the enemy of every other, so the two squads fight each other and use
+  the raid AI: squad morale (advance, hold, fall back, rout when half are lost), the fighter AI's cover, team play
+  (suppress, flank, push, fall back), melee charges and lunges.
+- **Gear**: `naked` (15) of each side wear nothing; the rest are dealt the `gearSets` (clothes, duster and hat, flak,
+  flak jacket, **marine armour**, recon, cataphract), shuffled through the side. **Every fighter on a side has a different
+  weapon**: the `weapons` list (21 guns from revolver to triple rocket launcher, bows and pila, 13 melee weapons from knife
+  to zeushammer) shuffled per side.
+
+Everything above is data in `data/defs/Rules/BattlefieldRules.json` (sides and factions, counts, gear sets, weapons,
+cover). Tests: `Tests/BattlefieldTests.cpp` (30 a side, 15 naked, at least one marine, 30 different weapons a side,
+cover built, a new seed is a new battle, the sides close in and fight).
+
+## Seen in the cloud run (seed 7)
+
+The sides meet near the middle about 30 s after the start; in the next half minute about 800 shots and 150 melee blows;
+both squads rout once half are down, and the few left standing walk off.

@@ -9,6 +9,7 @@
 
 #include "FightSubsystem.h"
 #include "GunRangeSubsystem.h"
+#include "FreeHandSubsystem.h"
 #include "HandsOnSubsystem.h"
 #include "KeyBindings.h"
 #include "PawnActor.h"
@@ -454,7 +455,9 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		float MouseY = 0.0f;
 		PC->GetInputMouseDelta(MouseX, MouseY);
 		// The build screen (B) has the mouse for its cursor: the view holds still under it.
-		if ((MouseX != 0.0f || MouseY != 0.0f) && !Rim3DKeys::AreGameKeysBlocked())
+		// Free hand mode moves the hand with the mouse; the view turns only while right mouse is held.
+		const UFreeHandSubsystem* FreeHand = GetWorld() ? GetWorld()->GetSubsystem<UFreeHandSubsystem>() : nullptr;
+		if ((MouseX != 0.0f || MouseY != 0.0f) && !Rim3DKeys::AreGameKeysBlocked() && !(FreeHand && FreeHand->TakesMouseLook()))
 		{
 			const float Turn = FMath::Max(0.01f, GetMouseTurn());
 			// Locked on in third person the camera keeps the enemy ahead: the mouse only tilts it (Dark Souls).
@@ -766,6 +769,11 @@ void AProtagonistPawn::Zoom(float Notches)
 	if (const UWorld* World = GetWorld())
 	{
 		if (UHandsOnSubsystem* Hands = World->GetSubsystem<UHandsOnSubsystem>(); Hands && Hands->HandleWheel(Notches))
+		{
+			return;
+		}
+		// Free hand mode: the wheel reaches further or closer (docs/design/free-hand.md).
+		if (UFreeHandSubsystem* FreeHand = World->GetSubsystem<UFreeHandSubsystem>(); FreeHand && FreeHand->HandleWheel(Notches))
 		{
 			return;
 		}

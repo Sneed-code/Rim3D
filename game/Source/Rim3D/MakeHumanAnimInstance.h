@@ -208,6 +208,7 @@ struct FMakeHumanHandGoal
 	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
 	 *  instead of through it (docs/design/weapon-hold.md, "Arms clear of the gun"). Set on the main hand's goal. */
 	FMakeHumanShape Obstacles;
+	bool bBow = false;                  // the torso may bow from the waist to bring the shoulder within reach (free hand)
 };
 
 /**
@@ -257,6 +258,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
+	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
 	float ClipNatural[2] = {0.0f, 0.0f}; // ...and would have with its elbow the natural way (tests: what the swing saved)
 	int32 ClipTubes[2] = {0, 0};
@@ -374,6 +376,10 @@ public:
 	 *  whatever the hand was given before; Alpha 0 lets it go. */
 	void SetHandGoal(bool bRight, const FMakeHumanHandGoal& Goal) { HandGoals[bRight ? 1 : 0] = Goal; }
 	const FMakeHumanHandGoal& GetHandGoal(bool bRight) const { return HandGoals[bRight ? 1 : 0]; }
+	/** Free hand mode's goal for a hand (UFreeHandSubsystem, docs/design/free-hand.md): while its Alpha is above 0 it is
+	 *  used instead of whatever else that hand was given (a weapon's off-hand grip, a carry), so the mouse always wins. */
+	void SetFreeHandGoal(bool bRight, const FMakeHumanHandGoal& Goal) { FreeHandGoals[bRight ? 1 : 0] = Goal; }
+	FMakeHumanHandGoal FreeHandGoals[2];  // 0 left, 1 right
 	/** The body's up, forward and right in world space, used instead of the owner actor's (the first-person arms face
 	 *  the view, not their holder); off with bOn false. */
 	void SetBodyAxesOverride(bool bOn, const FVector& InUp = FVector::UpVector, const FVector& InForward = FVector::ForwardVector,

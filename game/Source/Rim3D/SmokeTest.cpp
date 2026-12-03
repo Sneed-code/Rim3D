@@ -298,6 +298,14 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildPerfPhases();
 	}
+	else if (TestName == TEXT("battle"))
+	{
+		BuildBattlePhases();
+	}
+	else if (TestName == TEXT("freehand"))
+	{
+		BuildFreeHandPhases();
+	}
 	else if (TestName == TEXT("look"))
 	{
 		BuildLookPhases();
