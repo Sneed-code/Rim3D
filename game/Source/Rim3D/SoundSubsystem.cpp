@@ -911,6 +911,21 @@ void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 		Last.At = Now;
 		Last.Where = Location;
 	}
+	// A shotgun's pellets strike together (sneed 2026-12-03: "if it hits someone it makes just the flesh sound"): a dozen
+	// slugs into one body played a dozen flesh hits at once, six at full volume on top of each other, which drowned the
+	// gun's own bang. The same hit sound again within 30 ms (the same frame or the next) and 1.5 m of the last is the same load: heard once.
+	if (Play.mode == colony::SoundMode::Once && Play.hasPos && Play.entity == colony::kNoEntity && !Cue->bLoop &&
+		(Cue->Name.StartsWith(TEXT("Flesh_")) || Cue->Name.StartsWith(TEXT("Impact_")) || Cue->Name.EndsWith(TEXT("_Flesh"))))
+	{
+		FSoundLastPlay& Last = LastHits.FindOrAdd(Cue->Name);
+		if (Now - Last.At < 0.03 && FVector::DistSquared(Last.Where, Location) < FMath::Square(150.0))
+		{
+			++PelletHitsMerged;
+			return;
+		}
+		Last.At = Now;
+		Last.Where = Location;
+	}
 	AddSound(*Cue, Location, bEverywhere, Play.entity, Key, Play.delay);
 	// Work goes on: a cue with a `repeat` plays again every so often while its pawn stays at the same job (UpdateWorkBeats).
 	if (Cue->RepeatS > 0.0f && Play.entity != colony::kNoEntity && Play.mode == colony::SoundMode::Once)

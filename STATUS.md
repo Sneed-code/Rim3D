@@ -11,7 +11,8 @@ every hit's blood lands where it should on bare earth too, not only by walls. **
 further back under the right arm**, the butt between the arm and the ribs, and every gun's real shape is now tested
 against the body as drawn (ribcage and breasts) and moved out until no part is inside, whatever the gun or body; the
 left elbow tucks in against the side. **Every gun visibly kicks when it fires** (back into the shoulder and muzzle up,
-drawn only, aim unchanged), hardest by far on the tech shotgun, whose shot is now a magnetic railgun spray.
+drawn only, aim unchanged), hardest by far on the tech shotgun, whose shot is now a magnetic railgun spray. **A shotgun
+hit now sounds the bang and one flesh hit**: each pellet played its own flesh sound at once, which drowned the shot.
 
 Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
 women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's
