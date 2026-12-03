@@ -18,7 +18,7 @@ The gunship is an **original design**, not a copy of any game's vehicle or name.
   then flies a straight line with a raised arc (high enough to clear what is between, at least `minArc`), clamped to the
   range, and lands into a crouch. Unlike RimWorld it hops walls (the arc rises over them).
 - The fuel lives on the pack (`JumpPackFuel`, saved in section `jumpPacks`); the snapshot shows the wearer's
-  `jumpPackFuel` (-1: none worn) and `jumpPackJumps`. **Refuel:** every 30 steps a pack under its cap takes chemfuel
+  `jumpPackFuel` (the share of the tank, 0 to 1; -1: none worn) and `jumpPackJumps`. **Refuel:** every 30 steps a pack under its cap takes chemfuel
   from its wearer's bag, one unit a unit (`Sim::jumpPackStep`), while not mid-move.
 - **Unreal:** T jumps; **T again in the air** bursts to the crosshair (`AProtagonistPawn::TryJet`). The pawn plays the
   fall loop through the air. The pack is worn as a `visual.backProp` (a rigid model on `spine_03`, placed like a head

@@ -71,7 +71,14 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			const FVector Look = FRotator(-Pawn->GetTilt(), Pawn->GetYaw(), 0.0).Vector();
 			const double GroundZ = Bridge()->SimToWorld(static_cast<float>((Where.X - AircraftSmokeOrigin.X) / 100.0), static_cast<float>((Where.Y - AircraftSmokeOrigin.Y) / 100.0), 0).Z;
 			const double Up = FMath::Max(0.0, Where.Z - GroundZ);
-			Pawn->FocusOn(Where + Look * (Up / FMath::Max(0.2, -Look.Z)));
+			const double Along = Up / FMath::Max(0.2, -Look.Z);
+			// Back off by as far as the focus moved, so the machine stays as far from the camera as a ground thing would.
+			if (Along > 1.0)
+			{
+				const double Want = Pawn->GetTargetDistance() + Along;
+				Pawn->Zoom(static_cast<float>(FMath::Loge(Want / Pawn->GetTargetDistance()) / FMath::Loge(0.85)));
+			}
+			Pawn->FocusOn(Where + Look * Along);
 			Pawn->SnapCamera();
 		}
 	};
@@ -269,7 +276,9 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		colony::AircraftCommand Spawn;
 		Spawn.action = colony::AircraftAction::Spawn;
 		Spawn.def = "Drone_Skyrider";
-		Spawn.x = Me->x + 1.5f;
+		// Beside her on the side away from the gunship, so the two don't overlap.
+		const colony::AircraftView* Ship = Find(State->Gunship);
+		Spawn.x = Me->x + (Ship && Ship->x > Me->x ? -1.5f : 1.5f);
 		Spawn.y = Me->y;
 		Bridge()->Submit(Spawn);
 		Bridge()->StepOnce();
@@ -356,7 +365,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			return;
 		}
 		// After a few seconds on the ground (off the drone, the pack's model built), one burst 18 m along +x.
-		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && State->MaxJetBurn <= 0.0f && Me->jumpPackFuel >= 99.0f)
+		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && State->MaxJetBurn <= 0.0f && Me->jumpPackFuel >= 0.99f)
 		{
 			Bridge()->Submit(colony::JetJumpCommand{State->Rider, Me->x + 18.0f, Me->y});
 		}
@@ -373,15 +382,15 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Jet.Verify = [=, this]()
 	{
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
-		if (!Me || Me->jumpPackFuel > 81.0f)
+		if (!Me || Me->jumpPackFuel < 0.0f || Me->jumpPackFuel > 0.81f)
 		{
-			Fail(FString::Printf(TEXT("aircraft_jet: no burst (fuel %.0f)"), Me ? Me->jumpPackFuel : -1.0f));
+			Fail(FString::Printf(TEXT("aircraft_jet: no burst (tank %.2f full)"), Me ? Me->jumpPackFuel : -1.0f));
 		}
 		if (State->JetFlames > 0 && State->MaxJetBurn < 0.5f)
 		{
 			Fail(FString::Printf(TEXT("aircraft_jet: the pack's flames burned only %.2f"), State->MaxJetBurn));
 		}
-		Notes.Add(FString::Printf(TEXT("aircraft_jet: fuel %.0f, %d flame meshes, burn up to %.2f"), Me ? Me->jumpPackFuel : -1.0f, State->JetFlames, State->MaxJetBurn));
+		Notes.Add(FString::Printf(TEXT("aircraft_jet: tank %.2f full, %d flame meshes (0: no MakeHuman body to wear it), burn up to %.2f"), Me ? Me->jumpPackFuel : -1.0f, State->JetFlames, State->MaxJetBurn));
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
 		{
 			Hour->Set(-1.0f, ECVF_SetByCode);
