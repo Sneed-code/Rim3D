@@ -15,7 +15,10 @@ closer, the hand rests on what it touches (skin squishes), left mouse closes it 
 physics (gibs, severed limbs, a ragdolled body's arm, cases, up to 40 kg): it hangs from the hand, swings and is thrown
 when you let go. Right mouse held looks around. **Every item now has a picture**: the colony creator's cargo pack list
 and a new "Landing with" row on the character screen show each starting item as a tile (picture, count, name), and the
-storage tab shows the picture in each row.
+storage tab shows the picture in each row (the picture studio now has its own lights and exposure, so they no longer
+come out white on the title screen). **The colony creator takes the in-game HUD's look** from a ChatGPT review of both
+sets of screenshots: the HUD's glass and colours, sentence case, taller buttons with jade hover outlines, the steps as
+tabs in the footer (`new-game.md` "One format").
 
 Clothes fit every body, softer arm jiggle, weapon grips, no ray tracing warning (sneed, 2026-12-02; MakeHuman tools,
 Unreal, config; `clothes-draw.md` "Bending with the skin", `soft-body.md` "Limbs ride their bone", `weapon-hold.md`):
