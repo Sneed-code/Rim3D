@@ -14,6 +14,7 @@ back** like a downed person (shredding or rebuilding it later is in BACKLOG). Pa
 fly off as real pieces with a small burst, and loose plates land instead of falling through the ground. **Every war
 machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
 burning pools. The breacher is being remade on Neon high (more detailed).
+
 Creator body, hair, faces and mugshots (sneed, 2026-12-03; Blender art steps creator-bodies and hair-grow, Unreal;
 `makehuman.md` "Thick lips, innie at large sizes, the armpit", `hair-physics.md` "Fringes above the eyes",
 `faces-mocap.md` "Angry and the viewer", `ui-layout.md` "Colonists"): **no more hole at the armpit** (the title screen's
