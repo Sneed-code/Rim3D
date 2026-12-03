@@ -28,6 +28,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hold.h"
 #include "ColonySim/Snapshot.h"
@@ -40,6 +41,12 @@ namespace
 	/** Once the hand has the string, how long it takes to pull it back to full draw (seconds; the quickest bow's RimWorld
 	 *  warmup is 0.675 s, the hand's reach takes the first 1/7 s). */
 	constexpr float BowPullSeconds = 0.45f;
+	/** The full draw comes to the right cheek, the string hand at the corner of the jaw (sneed 2026-12-03: "the right arm
+	 *  should be held on the right, to the side, not over her head"): from the head bone, forward, right and down (cm at
+	 *  body scale 1). The bow turns about its grip so its arrow runs from there through the grip. */
+	constexpr float BowAnchorForwardCm = 7.0f;
+	constexpr float BowAnchorRightCm = 7.0f;
+	constexpr float BowAnchorDownCm = 3.0f;
 	/** The drawing elbow: behind the wrist along the arrow and out to the side (cm). */
 	constexpr float BowElbowBackCm = 28.0f;
 	constexpr float BowElbowOutCm = 8.0f;
@@ -239,9 +246,34 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		Shown.BowWaitMax = 0;
 	}
 
+	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	// Drawing, the bow is turned about its grip so the arrow runs back to the right cheek, and the full draw ends there.
+	double FullDraw = MaxDraw;
+	const float AnchorW = bInHands ? MeleePose::EaseInOut(Shown.BowHook) : 0.0f;
+	if (AnchorW > 0.0f && Mesh && Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
+	{
+		const FVector Ahead = Actor.GetActorForwardVector().GetSafeNormal2D();
+		const FVector Side = Actor.GetActorRightVector().GetSafeNormal2D();
+		const double Scale = Actor.GetBodyScale();
+		const FVector Anchor = Mesh->GetSocketLocation(TEXT("head")) + (Ahead * BowAnchorForwardCm + Side * BowAnchorRightCm - FVector::UpVector * BowAnchorDownCm) * Scale;
+		const FTransform Was = Body->GetComponentTransform();
+		const FVector GripW = Was.TransformPosition(Shelf);
+		const FVector ArrowW = Was.TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
+		const FVector WantW = (GripW - Anchor).GetSafeNormal();
+		if (!ArrowW.IsNearlyZero() && !WantW.IsNearlyZero() && FVector::Dist(GripW, Anchor) > 20.0)
+		{
+			const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(ArrowW, WantW), AnchorW);
+			FTransform Turned = Was;
+			Turned.SetRotation(Turn * Was.GetRotation());
+			Turned.SetLocation(GripW + Turn.RotateVector(Was.GetLocation() - GripW));
+			Body->SetWorldTransform(Turned);
+			const FVector AnchorLocal = Turned.InverseTransformPosition(Anchor);
+			FullDraw = FMath::Clamp(NockRest.Z - AnchorLocal.Z, 0.0, MaxDraw);
+			++BowAnchorFrames;
+		}
+	}
 	// The string hand, in the bow's space.
 	const FTransform BodyWorld = Body->GetComponentTransform();
-	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
 	FVector HandWorld = FVector::ZeroVector;
 	const bool bHand = bInHands && BowStringHand(Mesh, HandWorld);
 	const FVector Hand = bHand ? BodyWorld.InverseTransformPosition(HandWorld) : NockRest;
@@ -260,7 +292,15 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	Shown.bBowHooked = bDrawing;
 	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
 	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f;
-	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / BowPullSeconds : BowLetDownRate);
+	// Nocked and drawn over the bow's draw time at the archer's attack speed (sneed 2026-12-03: "draw slowly over 0.7 s,
+	// sped up by attack speed"); the hand's reach takes the first 1/7 s.
+	float PullSeconds = BowPullSeconds;
+	if (const USimSubsystem* PullBridge = BridgeSource.Get(); PullBridge && PullBridge->GetSim() && View.weapon.valid())
+	{
+		const float DrawSeconds = PullBridge->GetSim()->combat().bowDrawSeconds(View.id, View.weapon);
+		PullSeconds = DrawSeconds > 0.0f ? FMath::Max(0.12f, DrawSeconds - 1.0f / BowHookRate) : BowPullSeconds;
+	}
+	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / PullSeconds : BowLetDownRate);
 	if (!Shown.bBowHooked && Shown.BowHook <= 0.0f)
 	{
 		Shown.BowPull = 0.0f;
@@ -273,8 +313,8 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		const FVector WristR = Mesh->GetSocketLocation(TEXT("hand_r"));
 		const double ArmLength = FVector::Dist(ShoulderR, ElbowR) + FVector::Dist(ElbowR, WristR);
 		const FVector FingersToWrist = WristR - HandWorld;
-		ReachDraw = MaxDraw;
-		for (double Try = 0.0; Try <= MaxDraw; Try += 2.0)
+		ReachDraw = FullDraw;
+		for (double Try = 0.0; Try <= FullDraw; Try += 2.0)
 		{
 			const FVector WristThere = BodyWorld.TransformPosition(NockRest - FVector(0.0, 0.0, Try)) + FingersToWrist;
 			if (FVector::Dist(ShoulderR, WristThere) < ArmLength * BowReachShare)
@@ -284,7 +324,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 			}
 		}
 	}
-	const double DrawNow = FMath::Max(ReachDraw, MaxDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
+	const double DrawNow = FMath::Max(ReachDraw, FullDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
 	const FVector Pulled = NockRest - FVector(0.0, 0.0, DrawNow);
 	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
 	// Just loosed: straight again at once, then a shiver along the arrow's line.

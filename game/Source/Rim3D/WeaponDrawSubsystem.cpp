@@ -86,6 +86,8 @@ namespace
 	constexpr float WeaponRestDelay = 0.6f;
 	constexpr float WeaponRestRate = 2.0f;
 	constexpr float WeaponGripRate = 12.0f;
+	/** The hands going back onto a weapon's held place after a blow or the rest (per second; 0.6 s, as the clip settles). */
+	constexpr float WeaponHandsBackRate = 1.7f;
 	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (the
 	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and
 	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
@@ -1170,6 +1172,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			if (Bounds.IsValid)
 			{
 				Points.Tip = FVector(Bounds.Max.X, Bounds.GetCenter().Y, Bounds.GetCenter().Z);  // the far end along the blade
+				Pawn.bHeadAlongZ = Bounds.GetExtent().Z >= Bounds.GetExtent().Y;
 			}
 			if (Art)
 			{
@@ -1443,7 +1446,13 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// tumbling body to the weapon, then snapped back as the clip ended, sneed 2026-11-24).
 	const bool bRideClip = bFullBodyClip && !bClipSwing && !bFinisher && Mesh->GetBoneIndex(TEXT("neck_01")) != INDEX_NONE;
 	Pawn.ClipRide = FMath::FInterpConstantTo(Pawn.ClipRide, bRideClip && Pawn.bWeaponInNeck ? 1.0f : 0.0f, FrameDelta, 8.0f);
-	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) ? 1.0f : 0.0f, FrameDelta, 8.0f);
+	// After a blow the hands go back onto the weapon's held place as slowly as the clip settles out (PawnActor's
+	// PawnMotionAttackSettle; sneed 2026-12-03: no snap back to a reset pose after the third blow). At rest a two-handed
+	// weapon stays in the hand that holds it, as the rest stance's own fist has it (sneed 2026-12-03: "I'm not actually
+	// holding the zeushammer").
+	const bool bRestFist = !bGun && Hold.hands == 2 && Hold.rest.set && Pawn.RestBlend > 0.5f;
+	const bool bHandsFree = bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) || bRestFist;
+	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bHandsFree ? 1.0f : 0.0f, FrameDelta, bHandsFree || View.blocking || View.shieldUp ? 8.0f : WeaponHandsBackRate);
 	Pawn.SwingBlend = FMath::FInterpConstantTo(Pawn.SwingBlend, bWeaponSwing ? 1.0f : 0.0f, FrameDelta, 10.0f);
 
 	// The anchors in the world from this frame's pose: between the shoulder joints, or the head; the body's facing.
@@ -2313,8 +2322,10 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 			Want = In * Out;
 		}
 	}
-	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) at nobody lying down: the head
-	// is turned down into the ground in front as the blow lands (sneed 2026-12-03: "slam into the ground forward").
+	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) at nobody lying down: swung like
+	// a sledgehammer, the head's flat face leads the whole way down and lands flat on the ground in front, the haft
+	// sloping up to the hands (sneed 2026-12-03: "you make it hit the ground with the top of the hammer, not its smashing
+	// face, like these guys working"). It used to turn the haft's line at the ground, so the head's top end struck.
 	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
 	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
 						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
@@ -2325,15 +2336,74 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		const ASimPawnActor* Self = Pawns ? Pawns->FindPawn(View.id) : nullptr;
 		FVector Ground;
+		Pawn.ImpaleBlend = 0.0f;
 		if (Clip && Clip->hitSeconds > 0.05f && Self && WeaponSlamGround(*Self, Ground))
 		{
-			Chest = Ground;
 			const float Hit = Clip->hitSeconds;
 			const float Rate = FMath::Max(0.05f, View.motionRate);
-			const float In = MeleePose::EaseInOut(FMath::Clamp((View.motionTime - 0.6f * Hit) / (0.4f * Hit), 0.0f, 1.0f));
-			const float Out = 1.0f - MeleePose::EaseInOut(FMath::Clamp((View.motionTime - Hit - 0.3f * Rate) / (0.4f * Rate), 0.0f, 1.0f));
-			Want = In * Out;
+			const float T = View.motionTime;
+			// The face onto the swing's line from the start of the wind-up, the head onto the ground round the blow.
+			const float RollW = MeleePose::EaseInOut(FMath::Clamp(T / (0.35f * Hit), 0.0f, 1.0f)) *
+								(1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - 0.3f * Rate) / (0.5f * Rate), 0.0f, 1.0f)));
+			const float LandW = MeleePose::EaseInOut(FMath::Clamp((T - 0.6f * Hit) / (0.4f * Hit), 0.0f, 1.0f)) *
+								(1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - 0.3f * Rate) / (0.4f * Rate), 0.0f, 1.0f)));
+			if (RollW <= 0.001f && LandW <= 0.001f)
+			{
+				return Weapon;
+			}
+			const FVector Grip = Weapon.TransformPosition(Pawn.PinMain);
+			const FVector TipNow = Weapon.TransformPosition(Pawn.PinTip);
+			const double Haft = FVector::Dist(Grip, TipNow);
+			const FVector Fwd = Self->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Right = Self->GetActorRightVector().GetSafeNormal2D();
+			if (Haft < 10.0 || Fwd.IsNearlyZero())
+			{
+				return Weapon;
+			}
+			const FQuat Now = Weapon.GetRotation();
+			const FVector LocalFace = Pawn.bHeadAlongZ ? FVector::UpVector : FVector::RightVector;
+			// 1. Rolled about the haft so the face lies along the swing (the swing turns about the body's right).
+			FVector X = Now.GetAxisX();
+			FVector FaceNow = Now.RotateVector(LocalFace);
+			FVector Lead = FVector::CrossProduct(Right, X).GetSafeNormal();  // perpendicular to the haft, in the swing's plane
+			if (FVector::DotProduct(Lead, FaceNow) < 0.0)
+			{
+				Lead = -Lead;  // a hammer has a face at each end: the nearer one leads
+			}
+			const FVector FaceFlat = (FaceNow - X * FVector::DotProduct(FaceNow, X)).GetSafeNormal();
+			FQuat Rolled = Now;
+			if (!FaceFlat.IsNearlyZero() && !Lead.IsNearlyZero())
+			{
+				Rolled = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(FaceFlat, Lead), RollW) * Now;
+			}
+			// 2. Landed: the haft slopes down from the hands to the head on the ground ahead, the face flat on it.
+			FQuat Result = Rolled;
+			if (LandW > 0.001f)
+			{
+				const double HeadHalf = 6.0 * Self->GetBodyScale();
+				const double Drop = Grip.Z - Ground.Z - HeadHalf;
+				const double Sin = FMath::Clamp(Drop / Haft, FMath::Sin(FMath::DegreesToRadians(8.0)), FMath::Sin(FMath::DegreesToRadians(70.0)));
+				const double Cos = FMath::Sqrt(1.0 - Sin * Sin);
+				const FVector HaftGoal = Fwd * Cos - FVector::UpVector * Sin;
+				const FVector FaceGoal = -(FVector::UpVector * Cos + Fwd * Sin);  // straight down when the haft is level
+				const bool bFlip = FVector::DotProduct(Rolled.RotateVector(LocalFace), FaceGoal) < 0.0;
+				const FVector Wanted = bFlip ? -FaceGoal : FaceGoal;
+				const FQuat Landed = Pawn.bHeadAlongZ ? FRotationMatrix::MakeFromXZ(HaftGoal, Wanted).ToQuat() : FRotationMatrix::MakeFromXY(HaftGoal, Wanted).ToQuat();
+				Result = FQuat::Slerp(Rolled, Landed, LandW);
+				if (LandW > 0.95f)
+				{
+					++ImpaleFrames;
+					ImpaleMiss = static_cast<float>(FMath::Abs((Grip + Result.GetAxisX() * Haft).Z - HeadHalf - Ground.Z));
+				}
+			}
+			Result.Normalize();
+			// Turned about the grip, which stays in the hands.
+			FTransform Turned = Weapon;
+			Turned.SetRotation(Result);
+			Turned.SetLocation(Grip - Result.RotateVector(Weapon.GetRotation().UnrotateVector(Grip - Weapon.GetLocation())));
+			return Turned;
 		}
+		return Weapon;
 	}
 	Pawn.ImpaleBlend = FMath::FInterpConstantTo(Pawn.ImpaleBlend, Want, FrameDelta, 8.0f);
 	if (Pawn.ImpaleBlend <= 0.001f || Chest.IsZero())

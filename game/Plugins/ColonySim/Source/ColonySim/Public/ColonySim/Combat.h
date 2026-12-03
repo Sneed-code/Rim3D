@@ -117,6 +117,9 @@ struct Shooter {
     // A charged shot (a gun's `charge` block, the charge lance: sneed 2026-11-23): the damage factor of the player's
     // next shot, from the seconds the trigger was held (ShootCommand::charge). Back to 1 once fired. Not saved.
     float chargeFactor = 1.0f;
+    // A bow's draw (its `charge.drawFullSeconds`, sneed 2026-12-03): the share of the full launch speed the player's next
+    // arrow leaves at (a half drawn bow throws it at half the speed, a quarter of the energy). Back to 1 once fired.
+    float speedFactor = 1.0f;
 };
 
 // On a gun item once it has been fired: the rounds left in its magazine (F5). A gun without one
@@ -441,6 +444,12 @@ public:
     // The damage factor a gun's charge of `seconds` gives (its `charge` block: 1 at none, maxDamageFactor at
     // maxSeconds); 1 for a gun without one.
     float chargeFactorFor(DefId weaponDef, float seconds) const;
+    // A bow (its `charge.drawFullSeconds`, docs/design/bows.md "The draw's power", sneed 2026-12-03): how far drawn a
+    // string held `seconds` is, 0 to 1 (`charge.drawMinPower` at the least; the pawn's attack speed draws faster); 1 for
+    // a gun that is no bow. The arrow leaves at this share of its speed and with its square of the energy (damage).
+    float drawPowerFor(Entity pawn, DefId weaponDef, float seconds) const;
+    // A bow's nock-and-draw time for this pawn (`charge.drawSeconds` over its attack speed), seconds; 0 for no bow.
+    float bowDrawSeconds(Entity pawn, DefId weaponDef) const;
     bool shoot(Entity pawn, Entity target, float x, float y, float z, bool player, std::string* why = nullptr,
                const DrawnAim* drawn = nullptr);
     // The body part index of the pawn's hitbox labelled `label` ("head", "left arm"...); -1 if none. For Unreal's
@@ -720,7 +729,7 @@ private:
     int pickOutsidePart(Entity pawn, Rng& rng) const;
     Entity launch(Entity launcher, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell, float x,
                   float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide, Posture* posture,
-                  float damageFactor = 1.0f, float pelletSlopeScale = 1.0f);
+                  float damageFactor = 1.0f, float pelletSlopeScale = 1.0f, float speedScale = 1.0f);
     void stepRolls();
     void dropTwoHandersOfOneArmed();
     void stepKicks();

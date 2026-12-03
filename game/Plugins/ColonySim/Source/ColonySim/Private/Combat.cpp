@@ -51,6 +51,11 @@ struct CombatModel {
         // ours: a full charge times the buckshot cone by this (`charge.fullSlopeFactor`; the tech shotgun's charged
         // spray hangs together), eased in with the charge.
         float chargeSlope = 1.0f;
+        // ours: a bow's draw (`charge.drawFullSeconds` to full power, `charge.drawMinPower` at the least,
+        // `charge.drawSeconds` to nock and draw at attack speed 1; sneed 2026-12-03). 0: no bow.
+        float drawFull = 0.0f;
+        float drawMin = 0.1f;
+        float drawSeconds = 0.0f;
         int magazine = 0;    // rounds; 0 for none (never reloads)
         int reloadTime = 0;  // steps, at the skill where reloadTimeFactorBySkill is 1
         // The player's gun kick per shot of a spray (P2), degrees: up, then to the right. The shot
@@ -509,6 +514,9 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 g.chargeSeconds = std::max(0.0f, static_cast<float>(def.number("charge.maxSeconds", 0.0)));
                 g.chargeDamage = std::max(1.0f, static_cast<float>(def.number("charge.maxDamageFactor", 1.0)));
                 g.chargeSlope = std::max(0.0f, static_cast<float>(def.number("charge.fullSlopeFactor", 1.0)));
+                g.drawFull = std::max(0.0f, static_cast<float>(def.number("charge.drawFullSeconds", 0.0)));
+                g.drawMin = std::clamp(static_cast<float>(def.number("charge.drawMinPower", 0.1)), 0.01f, 1.0f);
+                g.drawSeconds = std::max(0.0f, static_cast<float>(def.number("charge.drawSeconds", 0.0)));
             }
             const char* acc[4] = {"stats.accuracyTouch", "stats.accuracyShort", "stats.accuracyMedium", "stats.accuracyLong"};
             for (int i = 0; i < 4; ++i) {
@@ -1251,8 +1259,10 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
     const PawnGenes* genes = reg.try_get<PawnGenes>(pawn);
     Shooter* shooter = reg.try_get<Shooter>(pawn);
     const float charge = shooter != nullptr ? shooter->chargeFactor : 1.0f;
+    const float speedScale = shooter != nullptr ? shooter->speedFactor : 1.0f;
     if (shooter != nullptr) {
         shooter->chargeFactor = 1.0f;  // one charged shot
+        shooter->speedFactor = 1.0f;
     }
     const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge;
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
@@ -1262,7 +1272,7 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
     }
     return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + muzzle, pos.level, cellOf(pos), x, y, z,
-                  spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale);
+                  spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale);
 }
 
 Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell,
@@ -1272,7 +1282,7 @@ Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy,
 
 Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell,
                             float x, float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide,
-                            Posture* posture, float damageFactor, float pelletSlopeScale) {
+                            Posture* posture, float damageFactor, float pelletSlopeScale, float speedScale) {
     entt::registry& reg = things_.registry();
     const CombatModel::Gun* gun = model_->gun(weaponDef);
     if (gun == nullptr) {
@@ -1305,6 +1315,8 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
     CombatVec dir{dx / flat, dy / flat, slope};
     float n = std::sqrt(combatDot(dir, dir));
     dir = {dir.x / n, dir.y / n, dir.z / n};
+    // A bow drawn short (speedScale under 1): aimed as for a full draw, it leaves slower and falls short (bows.md).
+    const float launchSpeed = v * std::clamp(speedScale, 0.01f, 1.0f);
 
     // Spread: a direction picked evenly in a circle around the aim.
     CombatVec right{dir.y, -dir.x, 0.0f};
@@ -1347,9 +1359,9 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
         p.x = ox;
         p.y = oy;
         p.z = oz;
-        p.vx = d.x * v;
-        p.vy = d.y * v;
-        p.vz = d.z * v;
+        p.vx = d.x * launchSpeed;
+        p.vy = d.y * launchSpeed;
+        p.vz = d.z * launchSpeed;
         p.level = level;
         p.startCell = startCell;
         p.seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
@@ -1406,6 +1418,24 @@ float CombatSystem::chargeFactorFor(DefId weaponDef, float seconds) const {
         return 1.0f;
     }
     return 1.0f + (gun->chargeDamage - 1.0f) * std::min(1.0f, seconds / gun->chargeSeconds);
+}
+
+float CombatSystem::drawPowerFor(Entity pawn, DefId weaponDef, float seconds) const {
+    const CombatModel::Gun* gun = model_->gun(weaponDef);
+    if (gun == nullptr || gun->drawFull <= 0.0f) {
+        return 1.0f;
+    }
+    const float speed = std::max(0.1f, health_.attackSpeedFactor(pawn));
+    const float held = std::isfinite(seconds) ? std::max(0.0f, seconds) : 0.0f;
+    return std::clamp(held * speed / gun->drawFull, gun->drawMin, 1.0f);
+}
+
+float CombatSystem::bowDrawSeconds(Entity pawn, DefId weaponDef) const {
+    const CombatModel::Gun* gun = model_->gun(weaponDef);
+    if (gun == nullptr || gun->drawFull <= 0.0f || gun->drawSeconds <= 0.0f) {
+        return 0.0f;
+    }
+    return gun->drawSeconds / std::max(0.1f, health_.attackSpeedFactor(pawn));
 }
 
 bool CombatSystem::shoot(Entity pawn, Entity target, float x, float y, float z, bool player, std::string* why,

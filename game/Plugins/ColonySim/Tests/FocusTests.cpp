@@ -472,3 +472,40 @@ TEST_CASE("Focus: a locked-on roll curves round to the focus as it goes, with no
     sim->step();
     CHECK(gap(facing(), toEnemy()) < 0.05f);  // and the step after, no swing round
 }
+
+TEST_CASE("Focus: the player locked on with a gun backs away facing the focus and turns round to shoot it") {
+    // sneed 2026-12-03: "if I focus a target and run away I shoot them facing away"; lock-on.md.
+    auto sim = focusTestSim(83);
+    const Entity hero = focusTestHero(*sim, 30.5f, 30.5f, "Gun_AssaultRifle");
+    const Entity foe = focusTestPawn(*sim, 24.5f, 30.5f);  // 6 m to the west
+    sim->submit(SetFactionCommand{foe, 2});
+    sim->step();
+    focusTestFace(*sim, hero, 1.0f, 0.0f);  // facing away, east
+    sim->submit(FocusCommand{hero, foe, FocusMode::Set});
+    sim->step();
+    FOCUS_REQUIRE(sim->melee().focusOf(hero) == foe);
+    // Running on east, away from it: the body still faces west at it (a backpedal).
+    for (int s = 0; s < 20; ++s) {
+        const Position& p = sim->things().registry().get<Position>(hero);
+        sim->submit(DirectMoveCommand{hero, p.x + 0.1f, p.y});
+        sim->step();
+    }
+    const Posture& posture = sim->things().registry().get<Posture>(hero);
+    CHECK(posture.facingX < -0.95f);
+    // And shooting at it keeps facing it.
+    const Position& fp = sim->things().registry().get<Position>(foe);
+    sim->submit(ShootCommand{hero, kNoEntity, fp.x, fp.y, 1.2f, true});
+    for (int s = 0; s < 3; ++s) {
+        sim->step();
+    }
+    CHECK(sim->things().registry().get<Posture>(hero).facingX < -0.95f);
+
+    // An AI gunman's lock still leaves its facing to its aim (free aim).
+    const Entity ai = focusTestPawn(*sim, 40.5f, 40.5f, "Gun_AssaultRifle");
+    focusTestFace(*sim, ai, 1.0f, 0.0f);
+    sim->submit(FocusCommand{ai, foe, FocusMode::Set});
+    sim->step();
+    if (sim->melee().focusOf(ai) == foe) {
+        CHECK(sim->things().registry().get<Posture>(ai).facingX > 0.95f);
+    }
+}
