@@ -486,7 +486,7 @@ void USimSubsystem::HandleEvents()
 			{
 				Why[0] = FChar::ToUpper(Why[0]);
 			}
-			ScreenNotices::Add(Why, FLinearColor(1.0f, 0.35f, 0.3f, 1.0f), 6.0f);
+			ScreenNotices::Add(Why, FColor(255, 89, 77), 6.0f);
 		}
 		OnSimEvent.Broadcast(Event);
 	}
