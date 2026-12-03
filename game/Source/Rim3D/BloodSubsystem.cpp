@@ -551,11 +551,27 @@ float UBloodSubsystem::GroundBelow(const FVector& At, AActor* Ignore) const
 	{
 		Params.AddIgnoredActor(Ignore);
 	}
+	// The open ground is drawn from the sim and has no collision of its own (sneed 2026-12-03, third time: "I burst a torso
+	// open, I see blood for a split second then it's gone, no blood puddle"): a trace down from a body on bare earth
+	// found nothing and the old answer, 1.5 m under the point, put the burst's puddle and every drop's landing spot well
+	// under the ground. Drops flew on into the earth and the decals there (5 cm deep) showed on nothing. The sim's own
+	// ground height at the point is the floor now; a wall, floor or anything else with collision above it still wins.
+	const float Top = static_cast<float>(At.Z + 30.0);
+	float Sim = -UE_BIG_NUMBER;
+	if (const USimSubsystem* Bridge = BridgeSource.Get(); Bridge && Bridge->GetSim())
+	{
+		const FVector Local = (At - Bridge->GetWorldOrigin()) / 100.0;
+		const float Ground = static_cast<float>(Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z);
+		if (Ground <= Top)
+		{
+			Sim = Ground;
+		}
+	}
 	if (GetWorld()->LineTraceSingleByChannel(Result, At + FVector(0, 0, 30), At - FVector(0, 0, 400), ECC_Visibility, Params))
 	{
-		return static_cast<float>(Result.ImpactPoint.Z);
+		return FMath::Max(static_cast<float>(Result.ImpactPoint.Z), Sim);
 	}
-	return static_cast<float>(At.Z - 150.0);
+	return Sim > -UE_BIG_NUMBER ? Sim : static_cast<float>(At.Z - 150.0);
 }
 
 void UBloodSubsystem::DrawHit(const FBloodHit& Hit)

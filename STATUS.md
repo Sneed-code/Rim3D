@@ -2,6 +2,17 @@
 
 Updated 2026-12-03.
 
+Torso burst blood stays, rifles out of the body, tech shotgun kick (sneed, 2026-12-03; data, sound, Unreal; `blood.md`
+"Blood lands on the ground the sim draws", `weapon-hold.md` "Carried under the arm", `aiming.md` "The tech shotgun"):
+**a burst torso now leaves its puddle and spatter on the ground** (third time asked). The open ground has no collision, so
+the blood code's "where is the ground below" answer was 1.5 m under the body: the puddle went under the earth and the
+spray flew on into it, so blood showed for a moment in the air and was gone. It now uses the map's own ground height, so
+every hit's blood lands where it should on bare earth too, not only by walls. **Rifles and shotguns at the ready sit
+further back under the right arm**, the butt between the arm and the ribs, and every gun's real shape is now tested
+against the body as drawn (ribcage and breasts) and moved out until no part is inside, whatever the gun or body; the
+left elbow tucks in against the side. **Every gun visibly kicks when it fires** (back into the shoulder and muzzle up,
+drawn only, aim unchanged), hardest by far on the tech shotgun, whose shot is now a magnetic railgun spray.
+
 Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
 women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's
 version shared one set of texture names, so the men's textures, made second, replaced the women's: her tank top (and
