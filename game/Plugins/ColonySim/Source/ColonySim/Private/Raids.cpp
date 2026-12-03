@@ -672,52 +672,16 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     for (size_t i = 0; i < chosen.size(); ++i) {
         const PawnKind& kind = kinds[chosen[i]];
         const CellPos cell = cells[i];
-        const Entity pawn = things_.spawn(kind.race, cell);
-        if (pawn == kNoEntity || !reg.all_of<Mover, Posture>(pawn)) {
-            things_.destroy(pawn);
+        const Entity pawn = makeRaider(kind.race, cell, squad, kind.defName, strategy == RaidStrategy::Kidnappers);
+        if (pawn == kNoEntity) {
             continue;
         }
-        // A whole person, made like a colonist; raiders who won't fight are made again.
-        const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
-        Colonist person;
-        for (uint64_t tries = 0; tries < 20; ++tries) {
-            std::string ignored;
-            ColonistGenOptions options;
-            options.category = "Raider";
-            options.traitPoints = traitPoints_;
-            if (!generateColonist(defs_, base + tries, false, person, ignored, options)) {
-                break;
-            }
-            if (std::find(person.disabledWorkTags.begin(), person.disabledWorkTags.end(), "Violent") == person.disabledWorkTags.end()) {
-                break;
-            }
-        }
-        if (looks_) {
-            looks_(pawn, base, person.female);
-        }
-        reg.emplace<Colonist>(pawn, std::move(person));
-        reg.emplace<Faction>(pawn, Faction{squad.side});
-        reg.emplace<Raider>(pawn, Raider{squad.id, kind.defName, kNoEntity, kNoEntity, strategy == RaidStrategy::Kidnappers});
         if (!kind.weapons.empty()) {
-            const std::string& gun = kind.weapons[rng_.below(static_cast<uint32_t>(kind.weapons.size()))];
-            const Entity item = things_.spawn(gun, cell);
-            if (item != kNoEntity && !combat_.equip(pawn, item)) {
-                things_.destroy(item);
-            }
+            giveGear(pawn, cell, kind.weapons[rng_.below(static_cast<uint32_t>(kind.weapons.size()))], std::string());
         }
         for (const PawnKind::Wear& wear : kind.apparel) {
             if (rng_.unit() < wear.chance) {
-                const Entity item = things_.spawn(wear.thing, cell);
-                const DefId stuff = wear.stuff.empty() ? DefId{} : defs_.idOf("Things", wear.stuff);
-                if (item != kNoEntity && stuff.valid()) {
-                    // Made of its stuff, with the hit points that gives (docs/design/shields.md).
-                    reg.emplace_or_replace<MadeOf>(item, MadeOf{stuff});
-                    const int hp = combat_.apparelStats().maxHitPoints(reg.get<Thing>(item).def, stuff);
-                    reg.emplace_or_replace<HitPoints>(item, HitPoints{hp, hp});
-                }
-                if (item != kNoEntity && !combat_.equip(pawn, item)) {
-                    things_.destroy(item);
-                }
+                giveGear(pawn, cell, wear.thing, wear.stuff);
             }
         }
         Fighter& f = fighters_.enlist(pawn, "raiding");
@@ -746,6 +710,114 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     squadEvent(squad, EventType::RaidArrived, faction);
     state_.squads.push_back(std::move(squad));
     return true;
+}
+
+Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper) {
+    entt::registry& reg = things_.registry();
+    const Entity pawn = things_.spawn(race, cell);
+    if (pawn == kNoEntity || !reg.all_of<Mover, Posture>(pawn)) {
+        things_.destroy(pawn);
+        return kNoEntity;
+    }
+    // A whole person, made like a colonist; raiders who won't fight are made again.
+    const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+    Colonist person;
+    for (uint64_t tries = 0; tries < 20; ++tries) {
+        std::string ignored;
+        ColonistGenOptions options;
+        options.category = "Raider";
+        options.traitPoints = traitPoints_;
+        if (!generateColonist(defs_, base + tries, false, person, ignored, options)) {
+            break;
+        }
+        if (std::find(person.disabledWorkTags.begin(), person.disabledWorkTags.end(), "Violent") == person.disabledWorkTags.end()) {
+            break;
+        }
+    }
+    if (looks_) {
+        looks_(pawn, base, person.female);
+    }
+    reg.emplace<Colonist>(pawn, std::move(person));
+    reg.emplace<Faction>(pawn, Faction{squad.side});
+    reg.emplace<Raider>(pawn, Raider{squad.id, kind, kNoEntity, kNoEntity, kidnapper});
+    return pawn;
+}
+
+void RaidSystem::giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff) {
+    entt::registry& reg = things_.registry();
+    const Entity item = things_.spawn(thing, cell);
+    if (item == kNoEntity) {
+        return;
+    }
+    const DefId made = stuff.empty() ? DefId{} : defs_.idOf("Things", stuff);
+    if (made.valid()) {
+        // Made of its stuff, with the hit points that gives (docs/design/shields.md).
+        reg.emplace_or_replace<MadeOf>(item, MadeOf{made});
+        const int hp = combat_.apparelStats().maxHitPoints(reg.get<Thing>(item).def, made);
+        reg.emplace_or_replace<HitPoints>(item, HitPoints{hp, hp});
+    }
+    if (!combat_.equip(pawn, item)) {
+        things_.destroy(item);
+    }
+}
+
+uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,
+                                   CellPos target, std::string& error) {
+    const Def* factionDef = defs_.find("Factions", faction);
+    if (factionDef == nullptr) {
+        error = "no Factions def '" + faction + "'";
+        return 0;
+    }
+    if (fighters.empty() || cells.size() < fighters.size()) {
+        error = "a skirmish needs fighters and a cell for each";
+        return 0;
+    }
+    if (!map_.inBounds(target)) {
+        error = "the skirmish's target is off the map";
+        return 0;
+    }
+    Squad squad;
+    squad.id = state_.nextSquad++;
+    squad.faction = faction;
+    squad.side = factionId(faction);
+    squad.strategy = RaidStrategy::Assault;
+    squad.arrivedAt = now();
+    const float hourSeconds = static_cast<float>(kSecondsPerHour);
+    squad.giveUpAt = now() + static_cast<int64_t>((rules_.giveUpHoursMin + rng_.unit() * (rules_.giveUpHoursMax - rules_.giveUpHoursMin)) * hourSeconds);
+    squad.entry = cells.front();
+    squad.hasTarget = true;
+    squad.target = target;
+    squad.nextThink = now() + rules_.squadThinkEvery;
+    const std::string race = "Human";
+    for (size_t i = 0; i < fighters.size(); ++i) {
+        const CellPos cell = cells[i];
+        const Entity pawn = makeRaider(race, cell, squad, "Skirmisher", false);
+        if (pawn == kNoEntity) {
+            continue;
+        }
+        if (!fighters[i].weapon.empty()) {
+            giveGear(pawn, cell, fighters[i].weapon, std::string());
+        }
+        for (const SkirmishWear& wear : fighters[i].apparel) {
+            giveGear(pawn, cell, wear.thing, wear.stuff);
+        }
+        Fighter& f = fighters_.enlist(pawn, "raiding");
+        f.advances = true;
+        f.squad = squad.id;
+        f.hasGoal = true;
+        f.goal = target;
+        squad.members.push_back(pawn);
+    }
+    std::sort(squad.members.begin(), squad.members.end());
+    squad.started = static_cast<int>(squad.members.size());
+    if (squad.started == 0) {
+        error = "the fighters couldn't be made";
+        return 0;
+    }
+    const uint32_t id = squad.id;
+    squadEvent(squad, EventType::RaidArrived, faction);
+    state_.squads.push_back(std::move(squad));
+    return id;
 }
 
 // A cell near the chosen edge (-1: any) where a raid can walk in, that can reach `target` when `needReach`. A raid

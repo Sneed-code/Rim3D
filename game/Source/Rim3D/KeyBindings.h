@@ -70,6 +70,8 @@ namespace Rim3DKeys
 	RIM3D_API bool IsDown(const APlayerController* PC, ERim3DAction Action);
 	RIM3D_API bool WasPressed(const APlayerController* PC, ERim3DAction Action);
 	RIM3D_API bool WasReleased(const APlayerController* PC, ERim3DAction Action);
+	/** Keeps one action from reading as pressed or held (free hand mode takes the mouse buttons from attack and aim). */
+	RIM3D_API void SetSuppressed(ERim3DAction Action, bool bSuppressed);
 
 	/** Turns the body's keys off (IsDown and WasPressed say no for every action but BuildMode) while the build screen is
 	 *  up over the walking view (UProtagonistSubsystem::OpenBuildUi): the mouse places walls and nobody walks or punches. */

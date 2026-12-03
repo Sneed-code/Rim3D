@@ -101,5 +101,11 @@
     "colonists": 0, "protagonist": false, "colonistKind": "Human", "lineage": "Baseline", "biome": "TropicalRainforest",
     "startHour": 7,
     "ours": ["the whole def: the title screen's living backdrop (sneed 2026-11-22: no gun range, no engine sample level behind the title); needs SimWorld"]
+  },
+  {
+    "defName": "Battlefield", "source": "ours", "label": "battlefield (debug)",
+    "description": "The Debug battle (docs/design/battlefield.md): an open field with sandbags, barricades and ruins and no colony. setUpBattlefield sets down two hostile factions of 30, made like a random raid, to watch the combat AI.",
+    "colonists": 0, "protagonist": false, "colonistKind": "Human", "lineage": "Baseline", "biome": "TropicalRainforest", "startHour": 9,
+    "ours": ["the whole def: the Debug battle scene (sneed 2026-12-03)"]
   }
 ]

@@ -374,6 +374,10 @@ public:
 	 *  whatever the hand was given before; Alpha 0 lets it go. */
 	void SetHandGoal(bool bRight, const FMakeHumanHandGoal& Goal) { HandGoals[bRight ? 1 : 0] = Goal; }
 	const FMakeHumanHandGoal& GetHandGoal(bool bRight) const { return HandGoals[bRight ? 1 : 0]; }
+	/** Free hand mode's goal for a hand (UFreeHandSubsystem, docs/design/free-hand.md): while its Alpha is above 0 it is
+	 *  used instead of whatever else that hand was given (a weapon's off-hand grip, a carry), so the mouse always wins. */
+	void SetFreeHandGoal(bool bRight, const FMakeHumanHandGoal& Goal) { FreeHandGoals[bRight ? 1 : 0] = Goal; }
+	FMakeHumanHandGoal FreeHandGoals[2];  // 0 left, 1 right
 	/** The body's up, forward and right in world space, used instead of the owner actor's (the first-person arms face
 	 *  the view, not their holder); off with bOn false. */
 	void SetBodyAxesOverride(bool bOn, const FVector& InUp = FVector::UpVector, const FVector& InForward = FVector::ForwardVector,

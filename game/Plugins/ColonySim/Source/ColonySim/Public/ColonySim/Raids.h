@@ -337,6 +337,22 @@ public:
     // next one, today or tomorrow), -1 comes now. Fails when the strategy has nothing to work with (thieves
     // with no loose items, kidnappers with no colonist, sappers with no wall in the way are fine).
     bool startRaid(const std::string& faction, float points, int edge, RaidStrategy strategy, float hour, std::string& error);
+    // One fighter of a skirmish squad: the weapon in its hands (empty: none) and what it wears (each thing with its stuff,
+    // empty for a thing made of none). Nothing to wear is a naked fighter.
+    struct SkirmishWear {
+        std::string thing;
+        std::string stuff;
+    };
+    struct SkirmishFighter {
+        std::string weapon;
+        std::vector<SkirmishWear> apparel;
+    };
+    // A squad of `faction` set down one pawn to each of `cells`, armed and dressed as `fighters` says (one to each cell, in
+    // order), every pawn a whole person made as a raider is (traits, looks), fighting as an Assault raid that goes for
+    // `target` (the Debug battle, docs/design/battlefield.md). Every faction is the enemy of every other, so two squads of
+    // different factions fight each other. Returns the new squad's id, or 0 with `error` in plain words.
+    uint32_t startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,
+                           CellPos target, std::string& error);
     // The strategy a raid of these points would pick now, by the rules' weights: sappers favoured when no edge
     // reaches the colony, drop pods only from dropPodsMinPoints, thieves only when loose items exist, kidnappers
     // only when colonists do, sieges only from siegeMinPoints and for a faction that can build (not a neolithic one;
@@ -389,6 +405,11 @@ private:
     };
 
     void thinkSquad(Squad& squad);
+    // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
+    // looks, faction and Raider; kNoEntity if it can't stand there.
+    Entity makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper);
+    // Puts a thing (a weapon or apparel; `stuff` empty: made of none) on `pawn`, or destroys it if it can't be equipped.
+    void giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff);
     // F12.
     bool pickEntry(int edge, CellPos target, bool needReach, CellPos& entry);
     void stepStrategies();

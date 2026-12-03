@@ -25,6 +25,7 @@
 #include "CreatorPeople.h"
 #include "DebugScenes.h"
 #include "HudIcons.h"
+#include "ItemIconTile.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -158,6 +159,40 @@ namespace
 		}
 		const std::string Text = Def->text(Field, Def->label());
 		return NgCapital(Text.empty() ? Name : Text);
+	}
+
+	/** The scenario's cargo pack as a wrapping row of item tiles (the thing's picture, its count, its name under it). */
+	void NgCargoTiles(UWorld* World, const colony::DefDatabase& Defs, const colony::Def& Scenario, float Scale, float TileSize, bool bNames = true)
+	{
+		const float Size = TileSize * Scale;
+		const float Gap = 8.0f * Scale;
+		const float Right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+		const size_t Count = Scenario.count("startingThings");
+		for (size_t i = 0; i < Count; ++i)
+		{
+			const std::string Base = "startingThings." + std::to_string(i);
+			const std::string Thing = Scenario.text((Base + ".thing").c_str());
+			const int64 Number = Scenario.integer((Base + ".count").c_str(), 1);
+			const std::string Stuff = Scenario.text((Base + ".stuff").c_str());
+			const FString Made = Stuff.empty() ? FString() : NgDefLabel(Defs, "Things", Stuff) + TEXT(" ");
+			const FString Name = Made + (Stuff.empty() ? NgDefLabel(Defs, "Things", Thing) : NgDefLabel(Defs, "Things", Thing).ToLower());
+			ImGui::PushID(static_cast<int>(i));
+			ImGui::BeginGroup();
+			ItemIconTile::Tile(World, Defs.idOf("Things", Thing), FString::Printf(TEXT("%lld x %s"), Number, *Name), static_cast<int32>(Number), Size);
+			if (bNames)
+			{
+				// The name under the tile, wrapped to the tile's width.
+				ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Size);
+				ColonyHud::TextColored(NgStyle::Dim, Name);
+				ImGui::PopTextWrapPos();
+			}
+			ImGui::EndGroup();
+			ImGui::PopID();
+			if (i + 1 < Count && ImGui::GetItemRectMax().x + Gap + Size <= Right)
+			{
+				ImGui::SameLine(0.0f, Gap);
+			}
+		}
 	}
 
 	/** A trait degree's label and description. */
@@ -1359,15 +1394,7 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			: FString::Printf(TEXT("%lld colonists."), Strangers));
 		ImGui::Spacing();
 		NgLabel(TEXT("In the cargo pack"));
-		for (size_t i = 0; i < Picked->count("startingThings"); ++i)
-		{
-			const std::string Base = "startingThings." + std::to_string(i);
-			const std::string Thing = Picked->text((Base + ".thing").c_str());
-			const int64 Count = Picked->integer((Base + ".count").c_str(), 1);
-			const std::string Stuff = Picked->text((Base + ".stuff").c_str());
-			const FString Made = Stuff.empty() ? FString() : NgDefLabel(*Defs, "Things", Stuff).ToLower() + TEXT(" ");
-			ColonyHud::Text(FString::Printf(TEXT("  %lld  %s%s"), Count, *Made, *NgDefLabel(*Defs, "Things", Thing).ToLower()));
-		}
+		NgCargoTiles(GetWorld(), *Defs, *Picked, Scale, 60.0f);
 		ImGui::Spacing();
 		NgLabel(TEXT("Narrator"));
 		for (const colony::DefId Id : Defs->idsOfKind("Narrators"))
@@ -2726,6 +2753,21 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		ColonyHud::Tip(TEXT("Zoom in"));
 	}
 	NgEndPanel();
+
+	// Above the strip: what everyone lands with, as item tiles (sneed 2026-12-03: "icons ... on the character screen itself
+	// with the starting items"); hover one for its name and count.
+	const colony::Def* Scenario = Defs->find("Scenarios", TCHAR_TO_UTF8(*NewScenario));
+	if (Scenario && Scenario->count("startingThings") > 0)
+	{
+		const float CargoTile = 46.0f;
+		const float CargoH = ImGui::GetTextLineHeightWithSpacing() + CargoTile * Scale + 2.0f * ImGui::GetStyle().WindowPadding.y + 6.0f * Scale;
+		if (NgBeginPanel("##NgPeopleCargo", ImVec2(Left + SideW, Bottom - StripH - CargoH - 4.0f * Scale), ImVec2(StripW, CargoH)))
+		{
+			ImGui::TextColored(NgStyle::Faint, "%s", "Landing with");
+			NgCargoTiles(GetWorld(), *Defs, *Scenario, Scale, CargoTile, false);
+		}
+		NgEndPanel();
+	}
 
 	// Footer: back, the steps, and on.
 	if (NgBeginPanel("##NgPeopleFoot", ImVec2(Left, Bottom), ImVec2(Right - Left, FooterH)))

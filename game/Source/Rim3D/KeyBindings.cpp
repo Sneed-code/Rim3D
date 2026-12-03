@@ -227,8 +227,14 @@ namespace
 	// The build screen over the walking view (UProtagonistSubsystem::OpenBuildUi): the body's keys are off, B still closes it.
 	bool bKeyBindGameBlocked = false;
 
+	TSet<int32> KeyBindSuppressed;
+
 	bool KeyBindIsBlocked(ERim3DAction Action)
 	{
+		if (KeyBindSuppressed.Contains(static_cast<int32>(Action)))
+		{
+			return true;
+		}
 		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode && Action != ERim3DAction::Inventory &&
 			Action != ERim3DAction::EventsWindow;  // (I closes the inventory window that blocked them)
 	}
@@ -298,6 +304,18 @@ namespace Rim3DKeys
 	bool WasReleased(const APlayerController* PC, ERim3DAction Action)
 	{
 		return PC && PC->WasInputKeyJustReleased(Get(Action));
+	}
+
+	void SetSuppressed(ERim3DAction Action, bool bSuppressed)
+	{
+		if (bSuppressed)
+		{
+			KeyBindSuppressed.Add(static_cast<int32>(Action));
+		}
+		else
+		{
+			KeyBindSuppressed.Remove(static_cast<int32>(Action));
+		}
 	}
 
 	void SetGameKeysBlocked(bool bBlocked)

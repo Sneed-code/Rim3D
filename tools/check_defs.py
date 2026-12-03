@@ -133,6 +133,13 @@ REFERENCES = [
     ("Scenarios", "lineageWeights{}", "Lineages"),
     ("Rules", "rooms[].things[]", "Things"),
     ("Rules", "yard[]", "Things"),
+    ("Rules", "weapons[]", "Things"),
+    ("Rules", "gearSets[].apparel[].thing", "Things"),
+    ("Rules", "gearSets[].apparel[].stuff", "Things"),
+    ("Rules", "sides[].faction", "Factions"),
+    ("Rules", "sandbagStuff", "Things"),
+    ("Rules", "barricadeStuff", "Things"),
+    ("Rules", "ruinStuff", "Things"),
 ]
 
 # Kinds whose defs may carry "researchPrerequisite" (a project name or a list of them). Every project

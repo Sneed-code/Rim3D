@@ -9,6 +9,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
+#include "ItemIconTile.h"
 
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
@@ -903,8 +904,13 @@ void UColonyHudSubsystem::DrawInventoryTab(USimSubsystem& Bridge, float Scale)
 			ImGui::PopStyleColor();
 			ColonyHud::Tip(bPinned ? TEXT("Unpin from the top left") : TEXT("Pin to the top left"));
 			ImGui::TableNextColumn();
+			// The thing's picture before its name (ItemIconTile: its model, or its initials until that is ready).
+			ItemIconTile::Inline(GetWorld(), Line.Def, Line.Label, ImGui::GetTextLineHeight() * 1.6f);
+			ImGui::SameLine();
+			ImGui::AlignTextToFramePadding();
 			ColonyHud::Text(Line.Label);
 			ImGui::TableNextColumn();
+			ImGui::AlignTextToFramePadding();
 			ColonyHud::Text(FString::FromInt(Line.Count));
 			ImGui::TableNextColumn();
 			ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("%.1f kg"), Line.Mass));

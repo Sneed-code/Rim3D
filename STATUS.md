@@ -1,6 +1,21 @@
 # Status
 
-Updated 2026-12-02.
+Updated 2026-12-03.
+
+Battle scene, free hand grabbing, item pictures in the colony creator (sneed, 2026-12-03; sim, data, Unreal;
+`battlefield.md`, `free-hand.md`): **Debug > "Battle, 30 against 30"**: two hostile raiding factions (pirates and a
+savage clan) land at either end of a 160 m field with two staggered sandbag lines each, steel barricades and four
+ruined stone houses between them, then advance on each other and fight it out with the normal raid AI (cover, morale,
+falling back and routing). Every fighter is a normal raider made on the spot: half naked, half in mixed gear from
+clothes and dusters up to flak, recon, marine and cataphract armour, and no two on a side carry the same weapon (21
+guns, 13 melee weapons). A live score shows standing, downed, dead and fleeing per side; K starts a new battle. The
+whole game's rules apply as usual. **Free hand mode (J) is now real**: it was never built before (the key only existed).
+In third person J puts one hand on the mouse; the arm solver reaches for where you point, the wheel reaches further or
+closer, the hand rests on what it touches (skin squishes), left mouse closes it and takes hold of anything loose with
+physics (gibs, severed limbs, a ragdolled body's arm, cases, up to 40 kg): it hangs from the hand, swings and is thrown
+when you let go. Right mouse held looks around. **Every item now has a picture**: the colony creator's cargo pack list
+and a new "Landing with" row on the character screen show each starting item as a tile (picture, count, name), and the
+storage tab shows the picture in each row.
 
 Clothes fit every body, softer arm jiggle, weapon grips, no ray tracing warning (sneed, 2026-12-02; MakeHuman tools,
 Unreal, config; `clothes-draw.md` "Bending with the skin", `soft-body.md` "Limbs ride their bone", `weapon-hold.md`):

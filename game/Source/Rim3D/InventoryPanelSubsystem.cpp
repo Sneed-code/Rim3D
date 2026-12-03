@@ -459,6 +459,8 @@ void UInventoryPanelSubsystem::Tick(float DeltaTime)
 		UpdateCursor(false);
 		return;
 	}
+	// Pictures are made whoever asked for them (this window, the overseer's Inventory tab, the new colony's cargo pack).
+	UpdateIcons();
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
 		if (Rim3DKeys::WasPressed(PC, ERim3DAction::Inventory))
@@ -477,7 +479,6 @@ void UInventoryPanelSubsystem::Tick(float DeltaTime)
 	{
 		return;  // stays open, and shows again once a pawn is steered or selected
 	}
-	UpdateIcons();
 	DrawWindow(*Bridge, Pawn);
 }
 

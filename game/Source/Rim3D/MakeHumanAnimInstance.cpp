@@ -1591,6 +1591,13 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		Sever.Names = MakeHuman->GetSeveredBones();
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			if (MakeHuman->FreeHandGoals[Side].Alpha > 0.0f)
+			{
+				ArmsIK.Goals[Side] = MakeHuman->FreeHandGoals[Side];
+			}
+		}
 		ArmsIK.bLimits = GMakeHumanArmLimits.GetValueOnGameThread() != 0;
 		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
 		// The body's axes in component space: the owner actor's (or the override's, the first-person arms' view).

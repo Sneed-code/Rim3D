@@ -1,0 +1,37 @@
+[
+  {
+    "defName": "BattlefieldRules", "source": "ours",
+    "note": "The Debug battle (sneed 2026-12-03, docs/design/battlefield.md): two hostile factions of 30 on a field with sandbag lines, barricades and ruined walls, made like a random raid, to watch the combat AI. Half of each side naked, half in gear from clothes to marine and cataphract armour; every fighter on a side has a different weapon.",
+    "mapSize": 160,
+    "sides": [
+      {"faction": "Pirate", "count": 30},
+      {"faction": "ClanSavage", "count": 30}
+    ],
+    "sideDistance": 76,
+    "frontWidth": 48,
+    "naked": 15,
+    "gearSets": [
+      {"label": "clothes", "count": 4, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}]},
+      {"label": "duster", "count": 2, "apparel": [{"thing": "Apparel_ButtonShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_Duster", "stuff": "Leather_Plain"}, {"thing": "Apparel_CowboyHat", "stuff": "Leather_Plain"}]},
+      {"label": "flak", "count": 3, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_FlakPants"}, {"thing": "Apparel_FlakVest"}, {"thing": "Apparel_SimpleHelmet"}]},
+      {"label": "flak jacket", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_FlakPants"}, {"thing": "Apparel_FlakJacket"}, {"thing": "Apparel_FlakHelmet", "stuff": "Steel"}]},
+      {"label": "marine", "count": 3, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_MarineArmor"}, {"thing": "Apparel_MarineHelmet"}]},
+      {"label": "recon", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_ReconArmor"}, {"thing": "Apparel_ReconHelmet"}]},
+      {"label": "cataphract", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_CataphractArmor"}, {"thing": "Apparel_CataphractHelmet"}]}
+    ],
+    "weapons": [
+      "Gun_Revolver", "Gun_Autopistol", "Gun_MachinePistol", "Gun_HeavySMG", "Gun_PumpShotgun", "Gun_ChainShotgun", "Gun_TechShotgun",
+      "Gun_BoltActionRifle", "Gun_AssaultRifle", "Gun_HellcatRifle", "Gun_ChargeRifle", "Gun_SniperRifle", "Gun_LMG", "Gun_Minigun",
+      "Gun_ShortBow", "Gun_RecurveBow", "Gun_Greatbow", "Gun_Pila", "Gun_GrenadeLauncher", "Gun_IncendiaryLauncher", "Gun_TripleRocketLauncher",
+      "Melee_Knife", "Melee_Club", "Melee_Gladius", "Melee_Spear", "Melee_Mace", "Melee_Longsword", "Melee_BreachAxe", "Melee_Ikwa",
+      "Melee_Axe", "Melee_Warhammer", "Melee_Monosword", "Melee_Plasmasword", "Melee_Zeushammer"
+    ],
+    "sandbagStuff": "Cloth",
+    "barricadeStuff": "Steel",
+    "ruinStuff": "BlocksGranite",
+    "sandbagSegments": 6,
+    "sandbagLength": 5,
+    "barricades": 14,
+    "ruins": 4
+  }
+]

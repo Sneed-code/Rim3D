@@ -1,0 +1,272 @@
+#include "ColonySim/Battlefield.h"
+
+#include "ColonySim/Construction.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Random.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace colony {
+
+namespace {
+
+constexpr int kBattleDefaultMap = 160;
+constexpr int kBattleClearMargin = 12;  // plants cleared this far round the field
+constexpr int kBattleSpawnDepth = 8;    // a side stands in a band this deep behind its first sandbag line
+constexpr int kBattleLineGap = 5;       // its first line this far in front of where it stands
+constexpr int kBattleSecondLine = 12;   // and a staggered second line this far in front
+
+struct BattleRect {
+    int x0, y0, x1, y1;  // inclusive
+    bool overlaps(const BattleRect& o, int pad) const {
+        return !(x1 + pad < o.x0 || o.x1 + pad < x0 || y1 + pad < o.y0 || o.y1 + pad < y0);
+    }
+};
+
+template <typename T>
+void battleShuffle(std::vector<T>& v, Rng& rng) {
+    for (size_t i = v.size(); i > 1; --i) {
+        const size_t j = rng.below(static_cast<uint32_t>(i));
+        std::swap(v[i - 1], v[j]);
+    }
+}
+
+// Builds a finished building at `cell` (a blueprint completed at once), true if it stands.
+bool battleBuild(Sim& sim, DefId def, DefId stuff, CellPos cell, Rot4 rot) {
+    if (!def.valid() || !sim.map().inBounds(cell) || !sim.map().groundWalkable(cell) || sim.map().buildingAt(cell) != kNoEntity) {
+        return false;
+    }
+    std::string error;
+    const Entity site = sim.construction().placeBlueprint(def, stuff, cell, rot, error);
+    return site != kNoEntity && sim.construction().complete(site) != kNoEntity;
+}
+
+}  // namespace
+
+int battlefieldMapSize(const DefDatabase& defs) {
+    const Def* rules = defs.find("Rules", "BattlefieldRules");
+    return rules != nullptr ? static_cast<int>(rules->integer("mapSize", kBattleDefaultMap)) : kBattleDefaultMap;
+}
+
+std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts) {
+    counts = BattlefieldCounts{};
+    const DefDatabase& defs = sim.defs();
+    const Def* rules = defs.find("Rules", "BattlefieldRules");
+    if (rules == nullptr || rules->count("sides") < 2) {
+        return "the data has no BattlefieldRules with two sides";
+    }
+    if (!sim.setupErrors().empty()) {
+        return "the sim could not be set up: " + sim.setupErrors().front();
+    }
+    Rng rng(seed ^ 0xBA77'1EF1'E1D0'0001ULL, 7);
+    const Map& map = sim.map();
+    const int distance = std::max(20, static_cast<int>(rules->integer("sideDistance", 76)));
+    const int front = std::max(10, static_cast<int>(rules->integer("frontWidth", 48)));
+    const CellPos mid{map.width() / 2, map.height() / 2, 0};
+    const int ax = mid.x - distance / 2;  // side 0 (west) stands here, facing east
+    const int bx = mid.x + distance / 2;  // side 1 (east), facing west
+    if (ax - kBattleSpawnDepth - kBattleClearMargin < 0 || bx + kBattleSpawnDepth + kBattleClearMargin >= map.width() ||
+        mid.y - front / 2 - kBattleClearMargin < 0 || mid.y + front / 2 + kBattleClearMargin >= map.height()) {
+        return "the map is too small for the battlefield";
+    }
+    counts.middle = mid;
+    counts.centre[0] = CellPos{ax - kBattleSpawnDepth / 2, mid.y, 0};
+    counts.centre[1] = CellPos{bx + kBattleSpawnDepth / 2, mid.y, 0};
+
+    // The field is open ground: no plants on it.
+    for (int y = mid.y - front / 2 - kBattleClearMargin; y <= mid.y + front / 2 + kBattleClearMargin; ++y) {
+        for (int x = ax - kBattleSpawnDepth - kBattleClearMargin; x <= bx + kBattleSpawnDepth + kBattleClearMargin; ++x) {
+            sim.plants().remove(CellPos{x, y, 0});
+        }
+    }
+
+    // Two sandbag lines in front of each side: segments across the front with gaps to move through, the second line
+    // staggered against the first.
+    const DefId sandbag = defs.idOf("Things", "Sandbags");
+    const DefId sandStuff = defs.idOf("Things", rules->text("sandbagStuff", "Cloth"));
+    const int segments = std::max(1, static_cast<int>(rules->integer("sandbagSegments", 6)));
+    const int length = std::max(1, static_cast<int>(rules->integer("sandbagLength", 5)));
+    const int pitch = front / segments;
+    for (int side = 0; side < 2; ++side) {
+        const int dir = side == 0 ? 1 : -1;  // towards the enemy
+        const int baseX = side == 0 ? ax : bx;
+        for (int line = 0; line < 2; ++line) {
+            const int x = baseX + dir * (line == 0 ? kBattleLineGap : kBattleSecondLine);
+            const int offset = line == 0 ? 0 : pitch / 2;
+            const int count = line == 0 ? segments : segments - 1;
+            for (int s = 0; s < count; ++s) {
+                const int y0 = mid.y - front / 2 + offset + s * pitch + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, pitch - length))));
+                const int len = line == 0 ? length : std::max(2, length - 2);
+                for (int i = 0; i < len; ++i) {
+                    counts.sandbags += battleBuild(sim, sandbag, sandStuff, CellPos{x, y0 + i, 0}, Rot4::North) ? 1 : 0;
+                }
+                // A short arm back at one end, so the segment gives some cover from the side too.
+                if (rng.below(2) == 0) {
+                    counts.sandbags += battleBuild(sim, sandbag, sandStuff, CellPos{x - dir, rng.below(2) == 0 ? y0 : y0 + len - 1, 0}, Rot4::North) ? 1 : 0;
+                }
+            }
+        }
+    }
+
+    // Ruined buildings in no man's land: walls with doorway gaps and broken stretches, not overlapping.
+    const DefId wall = defs.idOf("Things", "Wall");
+    const DefId ruinStuff = defs.idOf("Things", rules->text("ruinStuff", "BlocksGranite"));
+    const int ruins = static_cast<int>(rules->integer("ruins", 4));
+    const int fieldX0 = ax + kBattleSecondLine + 4;
+    const int fieldX1 = bx - kBattleSecondLine - 4;
+    std::vector<BattleRect> taken;
+    for (int r = 0; r < ruins; ++r) {
+        for (int attempt = 0; attempt < 60; ++attempt) {
+            const int w = 5 + static_cast<int>(rng.below(4));
+            const int h = 4 + static_cast<int>(rng.below(4));
+            const int spanX = fieldX1 - fieldX0 - w;
+            const int spanY = front - h;
+            if (spanX <= 0 || spanY <= 0) {
+                break;
+            }
+            const BattleRect rect{fieldX0 + static_cast<int>(rng.below(static_cast<uint32_t>(spanX))),
+                                  mid.y - front / 2 + static_cast<int>(rng.below(static_cast<uint32_t>(spanY))), 0, 0};
+            const BattleRect full{rect.x0, rect.y0, rect.x0 + w - 1, rect.y0 + h - 1};
+            if (std::any_of(taken.begin(), taken.end(), [&](const BattleRect& o) { return o.overlaps(full, 4); })) {
+                continue;
+            }
+            taken.push_back(full);
+            // A doorway on each long side, and about a quarter of the rest fallen.
+            const int doorA = 1 + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, w - 3))));
+            const int doorB = 1 + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, w - 3))));
+            for (int dy = 0; dy < h; ++dy) {
+                for (int dx = 0; dx < w; ++dx) {
+                    const bool outline = dx == 0 || dy == 0 || dx == w - 1 || dy == h - 1;
+                    if (!outline) {
+                        continue;
+                    }
+                    const bool door = (dy == 0 && (dx == doorA || dx == doorA + 1)) || (dy == h - 1 && (dx == doorB || dx == doorB + 1));
+                    if (door || rng.below(100) < 25) {
+                        continue;
+                    }
+                    counts.ruinWalls += battleBuild(sim, wall, ruinStuff, CellPos{full.x0 + dx, full.y0 + dy, 0}, Rot4::North) ? 1 : 0;
+                }
+            }
+            break;
+        }
+    }
+
+    // Barricades scattered over no man's land, side on to the fighting, in ones and twos.
+    const DefId barricade = defs.idOf("Things", "Barricade");
+    const DefId barStuff = defs.idOf("Things", rules->text("barricadeStuff", "Steel"));
+    const int barricades = static_cast<int>(rules->integer("barricades", 14));
+    for (int b = 0; b < barricades; ++b) {
+        for (int attempt = 0; attempt < 30; ++attempt) {
+            const CellPos c{fieldX0 - 6 + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, fieldX1 - fieldX0 + 12)))),
+                            mid.y - front / 2 + static_cast<int>(rng.below(static_cast<uint32_t>(front))), 0};
+            const BattleRect here{c.x, c.y, c.x, c.y + 1};
+            if (std::any_of(taken.begin(), taken.end(), [&](const BattleRect& o) { return o.overlaps(here, 1); })) {
+                continue;
+            }
+            int built = battleBuild(sim, barricade, barStuff, c, Rot4::East) ? 1 : 0;
+            if (built > 0 && rng.below(2) == 0) {
+                built += battleBuild(sim, barricade, barStuff, CellPos{c.x, c.y + 1, 0}, Rot4::East) ? 1 : 0;
+            }
+            if (built > 0) {
+                counts.barricades += built;
+                taken.push_back(here);
+                break;
+            }
+        }
+    }
+
+    // The fighters: per side the naked share, then each gear set, the rest in plain clothes, dealt out at random; every
+    // fighter on a side has a different weapon (the list shuffled; it wraps round only if a side is bigger than it).
+    std::vector<std::string> weapons;
+    for (size_t i = 0; i < rules->count("weapons"); ++i) {
+        weapons.push_back(rules->textAt("weapons", i));
+    }
+    if (weapons.empty()) {
+        return "BattlefieldRules lists no weapons";
+    }
+    for (int side = 0; side < 2; ++side) {
+        const std::string sideBase = "sides." + std::to_string(side);
+        const std::string faction = rules->text((sideBase + ".faction").c_str());
+        const int count = std::clamp(static_cast<int>(rules->integer((sideBase + ".count").c_str(), 30)), 1, 200);
+        counts.factions[side] = faction;
+        std::vector<RaidSystem::SkirmishFighter> fighters;
+        std::vector<bool> armoured;
+        const int naked = std::min(count, static_cast<int>(rules->integer("naked", count / 2)));
+        for (int i = 0; i < naked; ++i) {
+            fighters.emplace_back();
+            armoured.push_back(false);
+        }
+        for (size_t g = 0; g < rules->count("gearSets") && static_cast<int>(fighters.size()) < count; ++g) {
+            const std::string gb = "gearSets." + std::to_string(g);
+            RaidSystem::SkirmishFighter dressed;
+            bool heavy = false;
+            for (size_t a = 0; a < rules->count((gb + ".apparel").c_str()); ++a) {
+                const std::string ab = gb + ".apparel." + std::to_string(a);
+                RaidSystem::SkirmishWear wear{rules->text((ab + ".thing").c_str()), rules->text((ab + ".stuff").c_str())};
+                heavy = heavy || wear.thing == "Apparel_MarineArmor" || wear.thing == "Apparel_ReconArmor" || wear.thing == "Apparel_CataphractArmor";
+                dressed.apparel.push_back(std::move(wear));
+            }
+            const int many = static_cast<int>(rules->integer((gb + ".count").c_str(), 1));
+            for (int i = 0; i < many && static_cast<int>(fighters.size()) < count; ++i) {
+                fighters.push_back(dressed);
+                armoured.push_back(heavy);
+            }
+        }
+        while (static_cast<int>(fighters.size()) < count) {
+            fighters.push_back(fighters.size() > static_cast<size_t>(naked) ? fighters[static_cast<size_t>(naked)] : RaidSystem::SkirmishFighter{});
+            armoured.push_back(false);
+        }
+        std::vector<size_t> order(fighters.size());
+        for (size_t i = 0; i < order.size(); ++i) {
+            order[i] = i;
+        }
+        battleShuffle(order, rng);
+        std::vector<std::string> arms = weapons;
+        battleShuffle(arms, rng);
+        std::vector<RaidSystem::SkirmishFighter> dealt;
+        for (size_t i = 0; i < order.size(); ++i) {
+            RaidSystem::SkirmishFighter f = fighters[order[i]];
+            f.weapon = arms[i % arms.size()];
+            counts.naked[side] += f.apparel.empty() ? 1 : 0;
+            counts.armoured[side] += armoured[order[i]] ? 1 : 0;
+            dealt.push_back(std::move(f));
+        }
+
+        // Where they stand: a band behind their first sandbag line, a metre apart (every other cell), in random order.
+        const int x0 = side == 0 ? ax - kBattleSpawnDepth : bx;
+        std::vector<CellPos> cells;
+        for (int y = mid.y - front / 2; y <= mid.y + front / 2; ++y) {
+            for (int x = x0; x <= x0 + kBattleSpawnDepth; ++x) {
+                const CellPos c{x, y, 0};
+                if ((x + y) % 2 == 0 && map.walkable(c) && map.obstacleDm(c) == 0 && map.buildingAt(c) == kNoEntity) {
+                    cells.push_back(c);
+                }
+            }
+        }
+        battleShuffle(cells, rng);
+        if (cells.size() < dealt.size()) {
+            return "no room on the field for side " + std::to_string(side + 1);
+        }
+        std::string error;
+        const uint32_t squad = sim.raids().startSkirmish(faction, dealt, cells, counts.centre[1 - side], error);
+        if (squad == 0) {
+            return "side " + std::to_string(side + 1) + " (" + faction + "): " + error;
+        }
+        counts.squads[side] = squad;
+        for (const Squad& s : sim.raids().state().squads) {
+            if (s.id == squad) {
+                counts.fighters[side] = s.started;
+            }
+        }
+    }
+    return {};
+}
+
+}  // namespace colony
