@@ -117,12 +117,12 @@ void UAircraftSubsystem::ReadConfig()
 		UE_LOG(LogAircraftDraw, Warning, TEXT("Cannot read %s: flying machines are drawn as boxes"), *File);
 		return;
 	}
-	const TSharedPtr<FJsonObject>* Machines = nullptr;
-	if (!Root->TryGetObjectField(TEXT("aircraft"), Machines))
+	const TSharedPtr<FJsonObject>* MachineDefs = nullptr;
+	if (!Root->TryGetObjectField(TEXT("aircraft"), MachineDefs))
 	{
 		return;
 	}
-	for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : (*Machines)->Values)
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : (*MachineDefs)->Values)
 	{
 		const TSharedPtr<FJsonObject> J = Entry.Value.IsValid() ? Entry.Value->AsObject() : nullptr;
 		if (!J.IsValid())
