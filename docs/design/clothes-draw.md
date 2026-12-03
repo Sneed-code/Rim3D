@@ -172,3 +172,10 @@ Two more seam fixes in the same pass: the colour map's alpha cuts the cloth only
 texels outside the UV islands (alpha under one half) are filled with the islands' own colours, push-pull over a mip
 pyramid, in the colour map and, by the same mask, the normal map (`MhFillOutside`), so filtering never bleeds the
 background into a seam.
+
+With the right texture the tank top showed one more pale line, along its hem: the texture's own lime trim. The tint
+shades by the texture's light and dark about its average luminance, and that average (`MhAverage`, made for skin)
+skipped texels darker than 0.03, which was every texel of the charcoal cloth, so the cloth was shaded about its bright trim
+alone: the body came out nearly black (and glossy, all specular) and the trim at the full tint. `SourceLuminance` is now
+the median of the cloth's texels, leaving out the pure black background (`MhClothLuminance`), floored at 0.002 instead of
+0.02, so the body takes the tint and trim or prints stay within 1.4x of it.

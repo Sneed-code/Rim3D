@@ -7,7 +7,9 @@ women's tank top are gone** (a U under the bust and lines down both sides). Clot
 version shared one set of texture names, so the men's textures, made second, replaced the women's: her tank top (and
 tee, jeans, trousers, uniform jacket and tactical vest) wore the man's texture laid over her own pattern pieces. Each
 body now has its own. Clothes also no longer go see-through at their seams from a distance, and the empty space
-between the pattern pieces in a texture is filled with the cloth's colour so it never bleeds into the seams.
+between the pattern pieces in a texture is filled with the cloth's colour so it never bleeds into the seams. Dark
+cloth takes its colour properly too: the tank top's body came out nearly black and shiny while its thin trim took the
+full colour, a pale stripe along the hem.
 
 Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
 data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",

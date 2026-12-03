@@ -463,6 +463,38 @@ namespace
 		return Count ? FLinearColor(Sum.R / Count, Sum.G / Count, Sum.B / Count, 1.0f) : FLinearColor(0.5f, 0.4f, 0.35f);
 	}
 
+	// The luminance of a garment's cloth (linear): the median of its texels, leaving out the black background between the
+	// pattern pieces. The tint shades by the texture's light and dark about it. MhAverage's floor (0.03) left out a dark
+	// cloth's every texel, so a charcoal tank top was shaded about its bright trim alone: the body came out nearly black
+	// and the trim at full tint, a pale stripe along the hem (sneed 2026-12-03).
+	float MhClothLuminance(UTexture2D* Texture)
+	{
+		FImage Image, Linear;
+		if (!Texture || !Texture->Source.GetMipImage(Image, 0))
+		{
+			return 0.25f;
+		}
+		Image.GammaSpace = Texture->SRGB ? EGammaSpace::sRGB : EGammaSpace::Linear;
+		Image.CopyTo(Linear, ERawImageFormat::RGBA32F, EGammaSpace::Linear);
+		const TArrayView64<FLinearColor> P = Linear.AsRGBA32F();
+		TArray<float> Lums;
+		Lums.Reserve(int32(P.Num() / 5 + 1));
+		for (int64 i = 0; i < P.Num(); i += 5)
+		{
+			const float L = P[i].GetLuminance();
+			if (P[i].A >= 0.5f && L > 0.0002f)  // pure black is the background
+			{
+				Lums.Add(L);
+			}
+		}
+		if (Lums.IsEmpty())
+		{
+			return 0.25f;
+		}
+		Lums.Sort();
+		return FMath::Max(0.002f, Lums[Lums.Num() / 2]);
+	}
+
 	// assets/makehuman.json: the characters to import. A character's skin colour map is skin.png beside its FBX
 	// (mh_export.py copies it there).
 	struct FMhCharacter
@@ -2741,7 +2773,7 @@ namespace
 		Look->Code = TEXT(
 			"float lum = dot(Tex.rgb, float3(0.2126, 0.7152, 0.0722));\n"
 			// The stuff's colour, shaded by the texture's own light and dark (folds, seams, weave) about its average.
-			"float shade = clamp(lum / max(Average, 0.02), 0.0, 1.4);\n"  // bright prints and stripes stay cloth, not pale patches
+			"float shade = clamp(lum / max(Average, 0.002), 0.0, 1.4);\n"  // bright prints and stripes stay cloth, not pale patches
 			"float3 col = lerp(Tex.rgb, Tint * shade, saturate(Amount));\n"
 			"float2 q = UV * 9.0;\n"
 			"float n = 0.0; float amp = 0.5;\n"
@@ -2952,8 +2984,7 @@ namespace
 				{
 					MhSave(ColorMap);
 					Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("BaseColor")), ColorMap);
-					const FLinearColor Mean = MhAverage(ColorMap);
-					Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("SourceLuminance")), FMath::Max(0.02f, 0.2126f * Mean.R + 0.7152f * Mean.G + 0.0722f * Mean.B));
+					Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("SourceLuminance")), MhClothLuminance(ColorMap));
 				}
 				if (NormalMap)
 				{
