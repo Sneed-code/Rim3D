@@ -101,8 +101,8 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			const FSimPawnLooks From = View && View->looks >= 0 ? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(View->looks)], B->GetDefs().get()) : FSimPawnLooks();
 			Pawns()->SetLooksOverride(State->Me, CreatorPeople::DefaultLooks(true, From));
 		}
-		// From the front left, so the reaching arm shows.
-		P->GetBody()->Look(FRotator::NormalizeAxis(150.0f - P->GetBody()->GetYaw()), -10.0f - P->GetBody()->GetPitch());
+		// From the front right, so the reaching right arm shows (from the left a tree hid it).
+		P->GetBody()->Look(FRotator::NormalizeAxis(-150.0f - P->GetBody()->GetYaw()), -12.0f - P->GetBody()->GetPitch());
 		P->GetBody()->SnapCamera();
 	};
 	Setup.Verify = [=, this]()
@@ -155,7 +155,7 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	// 3. A loose 20 cm box on the ground in front: the hand goes to it and closes.
 	FPhase Grab;
 	Grab.Name = TEXT("freehand_grab");
-	Grab.WarmupSeconds = 1.5f;
+	Grab.WarmupSeconds = 2.6f;
 	Grab.MeasureSeconds = 0.5f;
 	Grab.Setup = [=, this]()
 	{
@@ -210,11 +210,13 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		if (AActor* Box = State->Box.Get())
 		{
 			// Open hand down onto the box, then close it.
-			Hand()->SetScriptedReach(Box->GetActorLocation() + FVector(0.0, 0.0, 4.0), PhaseTime > 1.1f);
+			Hand()->SetScriptedReach(Box->GetActorLocation() + FVector(0.0, 0.0, 4.0), PhaseTime > 2.0f);
 		}
 	};
 	Grab.Verify = [=, this]()
 	{
+		Notes.Add(FString::Printf(TEXT("freehand_grab: %s, the hand bone %.0f cm from the box"), Hand()->IsKneeling() ? TEXT("kneeling") : TEXT("standing"),
+			State->Box.IsValid() ? FVector::Dist(Hand()->GetHandBone(), State->Box->GetActorLocation()) : -1.0));
 		State->bHeld = Hand()->IsHolding();
 		Notes.Add(FString::Printf(TEXT("freehand_grab: holding %s"), State->bHeld ? *GetNameSafe(Hand()->GetHeld()) : TEXT("nothing")));
 		if (!State->bHeld)

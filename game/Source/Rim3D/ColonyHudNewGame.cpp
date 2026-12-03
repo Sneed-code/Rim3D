@@ -174,7 +174,10 @@ namespace
 	/** The scenario's cargo pack as a wrapping row of item tiles (the thing's picture, its count, its name under it). */
 	void NgCargoTiles(UWorld* World, const colony::DefDatabase& Defs, const colony::Def& Scenario, float Scale, float TileSize, bool bNames = true)
 	{
+		// A grid: every cell the same width (the tile and a little room for its name), so a long name never pushes the
+		// next tile aside; the name, a size down, wraps under its tile in two lines at most.
 		const float Size = TileSize * Scale;
+		const float Cell = bNames ? Size * 1.3f : Size;
 		const float Gap = 8.0f * Scale;
 		const float Right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
 		const size_t Count = Scenario.count("startingThings");
@@ -188,22 +191,33 @@ namespace
 			const FString Name = Made + (Stuff.empty() ? NgDefLabel(Defs, "Things", Thing) : NgDefLabel(Defs, "Things", Thing).ToLower());
 			ImGui::PushID(static_cast<int>(i));
 			ImGui::BeginGroup();
-			ItemIconTile::Tile(World, Defs.idOf("Things", Thing), FString::Printf(TEXT("%lld x %s"), Number, *Name), static_cast<int32>(Number), Size);
+			const float CellLeft = ImGui::GetCursorPosX();
+			ImGui::SetCursorPosX(CellLeft + (Cell - Size) * 0.5f);
+			ItemIconTile::Tile(World, Defs.idOf("Things", Thing), Name, static_cast<int32>(Number), Size);
 			if (bNames)
 			{
-				// The name under the tile, wrapped to the tile's width.
-				ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Size);
+				ImGui::SetCursorPosX(CellLeft);
+				ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 0.8f);
+				const ImVec2 NameAt = ImGui::GetCursorScreenPos();
+				const float LineH = ImGui::GetTextLineHeight();
+				ImGui::PushClipRect(NameAt, ImVec2(NameAt.x + Cell, NameAt.y + 2.0f * LineH + 1.0f), true);
+				ImGui::PushTextWrapPos(CellLeft + Cell);
 				ColonyHud::TextColored(NgStyle::Dim, Name);
 				ImGui::PopTextWrapPos();
+				ImGui::PopClipRect();
+				ImGui::SetCursorScreenPos(NameAt);
+				ImGui::Dummy(ImVec2(Cell, 2.0f * LineH));
+				ImGui::PopFont();
 			}
 			ImGui::EndGroup();
 			ImGui::PopID();
-			if (i + 1 < Count && ImGui::GetItemRectMax().x + Gap + Size <= Right)
+			if (i + 1 < Count && ImGui::GetItemRectMin().x + Cell + Gap + Cell <= Right)
 			{
 				ImGui::SameLine(0.0f, Gap);
 			}
 		}
 	}
+
 
 	/** A trait degree's label and description. */
 	void NgTraitText(const colony::DefDatabase& Defs, const colony::TraitRecord& Trait, FString& OutLabel, FString& OutDescription)
@@ -233,9 +247,13 @@ namespace
 	}
 
 	/** A panel's title: bone, sentence case, with a thin rule under it (the panel's jade mark sits above it). */
-	void NgTitle(const FString& Text)
+	void NgTitle(const FString& Text, bool bRule = true)
 	{
 		NgSized(NgStyle::kTitle, NgStyle::Text, Text);
+		if (!bRule)
+		{
+			return;
+		}
 		const ImVec2 P = ImGui::GetCursorScreenPos();
 		const float W = ImGui::GetContentRegionAvail().x;
 		ImGui::GetWindowDrawList()->AddLine(P, ImVec2(P.x + W, P.y), ImGui::GetColorU32(NgStyle::PanelEdge), 1.0f);
@@ -300,7 +318,7 @@ namespace
 
 	/** A Canopy button: outlined; jade-filled while `bChosen`; solid jade with dark text when `bPrimary`. At least 36 px
 	 *  high (at 1080p) with 12 px sides; a jade outline on hover, as in the HUD. */
-	bool NgButton(const FString& Label, bool bChosen = false, const ImVec2& Size = ImVec2(0.0f, 0.0f), bool bPrimary = false)
+	bool NgButton(const FString& Label, bool bChosen = false, const ImVec2& Size = ImVec2(0.0f, 0.0f), bool bPrimary = false, bool bCompact = false)
 	{
 		const ImVec4 Fill = bPrimary ? NgStyle::Jade : (bChosen ? NgStyle::JadeDeep : NgStyle::Control);
 		const ImVec4 Hover = bPrimary ? NgStyle::JadeHover : (bChosen ? NgStyle::JadeDeep : NgStyle::HoverFill);
@@ -312,7 +330,8 @@ namespace
 		ImGui::PushStyleColor(ImGuiCol_Text, bPrimary ? NgStyle::OnJade : NgStyle::Text);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, NgStyle::kRound);
-		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f * Unit, FMath::Max(ImGui::GetStyle().FramePadding.y, (36.0f * Unit - ImGui::GetFontSize()) * 0.5f)));
+		const float PadY = bCompact ? ImGui::GetStyle().FramePadding.y : FMath::Max(ImGui::GetStyle().FramePadding.y, (36.0f * Unit - ImGui::GetFontSize()) * 0.5f);
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f * Unit, PadY));
 		const FTCHARToUTF8 Utf8(*Label);
 		const bool bClicked = ImGui::Button(Utf8.Get(), Size);
 		if (ImGui::IsItemHovered() && !bPrimary)
@@ -326,11 +345,20 @@ namespace
 
 	/** The new game's steps as a strip of tabs (the HUD's tab strip): the one we are on chosen with a jade lower edge, the
 	 *  ones done in bone, the ones ahead greyed. Drawn only, never clicked. */
-	void NgSteps(int32 Current)
+	void NgSteps(int32 Current, float GapLeft, float GapRight)
 	{
 		static const TCHAR* const Steps[] = {TEXT("Scenario"), TEXT("Landing site"), TEXT("You"), TEXT("Companions")};
 		const float Unit = FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f);
-		const ImVec2 TabSize(110.0f * Unit, ImGui::GetFrameHeight());
+		// Centred in the room between the footer's buttons (local x), the tabs narrower where it is tight, never under them.
+		const float Room = GapRight - GapLeft - 24.0f * Unit;
+		float Widest = 0.0f;
+		for (const TCHAR* Step : Steps)
+		{
+			Widest = FMath::Max(Widest, ImGui::CalcTextSize(TCHAR_TO_UTF8(Step)).x);
+		}
+		const float TabW = FMath::Max(Widest + 12.0f * Unit, FMath::Min(110.0f * Unit, (Room - 12.0f * Unit) / 4.0f));
+		const ImVec2 TabSize(TabW, ImGui::GetFrameHeight());
+		ImGui::SameLine(GapLeft + FMath::Max(0.0f, (GapRight - GapLeft - (4.0f * TabW + 12.0f * Unit)) * 0.5f));
 		ImDrawList* Draw = ImGui::GetWindowDrawList();
 		for (int32 i = 0; i < 4; ++i)
 		{
@@ -1438,7 +1466,7 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			: FString::Printf(TEXT("%lld colonists."), Strangers));
 		ImGui::Spacing();
 		NgLabel(TEXT("In the cargo pack"));
-		NgCargoTiles(GetWorld(), *Defs, *Picked, Scale, 80.0f);
+		NgCargoTiles(GetWorld(), *Defs, *Picked, Scale, 72.0f);
 		ImGui::Spacing();
 		NgLabel(TEXT("Narrator"));
 		for (const colony::DefId Id : Defs->idsOfKind("Narrators"))
@@ -1491,9 +1519,9 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			bLeavingDebugScene = DebugScenes::ReturnToTitle(GetWorld());
 		}
 	}
-	// The steps in the middle of the footer, as on the people pages.
-	ImGui::SameLine((ImGui::GetCursorStartPos().x + FooterRight) * 0.5f - 226.0f * Scale);
-	NgSteps(0);
+	// The steps between the footer's buttons, as on the people pages.
+	const float BackEnd = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
+	NgSteps(0, BackEnd, FooterRight - 260.0f * Scale);
 	ImGui::SameLine(FooterRight - 260.0f * Scale);
 	if ((NgButton(TEXT("Choose landing site"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
 	{
@@ -2381,7 +2409,7 @@ void UColonyHudSubsystem::DrawTraitShop(const colony::Sim& Sim, const colony::Co
 			}
 			ImGui::PushID(static_cast<int32>(i));
 			ImGui::BeginDisabled(!Offer.bFits);
-			const bool bTake = NgButton(Offer.Label, false, ImVec2(ImGui::GetContentRegionAvail().x - Cost, 0.0f));
+			const bool bTake = NgButton(Offer.Label, false, ImVec2(ImGui::GetContentRegionAvail().x - Cost, 0.0f), false, true);
 			ImGui::EndDisabled();
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
 			{
@@ -2389,6 +2417,7 @@ void UColonyHudSubsystem::DrawTraitShop(const colony::Sim& Sim, const colony::Co
 				ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*Tip));
 			}
 			ImGui::SameLine();
+			ImGui::AlignTextToFramePadding();
 			ColonyHud::TextColored(!Offer.bFits ? NgStyle::Faint : (bDrawbacks ? NgStyle::Jade : NgStyle::Ember),
 				FString::Printf(TEXT("%s%d"), bDrawbacks ? TEXT("+") : TEXT(""), FMath::Abs(Offer.Cost)));
 			if (bTake)
@@ -2627,10 +2656,12 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 	{
 		// Header: the title and the races (only humans for now, the rest shown and locked).
 		// Sized from the text (it grew half again, sneed 2026-11-24): the title, and beside it the line and the races.
-		const float HeadH = FMath::Max(92.0f * Scale, ImGui::GetFontSize() * NgStyle::kTitle + 2.0f * ImGui::GetStyle().WindowPadding.y + 10.0f * Scale);
+		// The taller of the title and the line with the race buttons (36 px high at 1080p) under it.
+		const float RaceRowH = ImGui::GetTextLineHeightWithSpacing() + FMath::Max(ImGui::GetFrameHeight(), 36.0f * FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f));
+		const float HeadH = FMath::Max(92.0f * Scale, FMath::Max(ImGui::GetFontSize() * NgStyle::kTitle, RaceRowH) + 2.0f * ImGui::GetStyle().WindowPadding.y + 14.0f * Scale);
 		if (NgBeginPanel("##NgCompanionsHead", ImVec2(Left, Top), ImVec2(Right - Left, HeadH)))
 		{
-			NgTitle(TEXT("Your companions"));
+			NgTitle(TEXT("Your companions"), false);
 			ImGui::SameLine(0.0f, 2.0f * Pad);
 			ImGui::BeginGroup();
 			ImGui::PushTextWrapPos(-1.0f);  // one line, never folded under the title
@@ -2775,46 +2806,68 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 		}
 	}
 
-	// Under the body: how to look at it (the clothes tick is in the looks, next to the skin).
-	// It fills the open middle's width and sits on the bar, between the side panels.
+	// Under the body, one slim bar: what everyone lands with as item tiles (sneed 2026-12-03: "icons ... on the character
+	// screen itself with the starting items"; hover one for its name and count), and the zoom buttons. How to turn the
+	// body is the bar's tooltip. It fills the open middle's width and sits on the footer, between the side panels.
+	const colony::Def* Scenario = Defs->find("Scenarios", TCHAR_TO_UTF8(*NewScenario));
+	const bool bCargo = Scenario && Scenario->count("startingThings") > 0;
+	const float CargoTile = 40.0f;
 	const float StripW = Right - InfoW - (Left + SideW);
-	const float StripH = ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y + 4.0f * Scale;
+	const float StripH = FMath::Max(ImGui::GetFrameHeight(), bCargo ? CargoTile * Scale : 0.0f) + 2.0f * ImGui::GetStyle().WindowPadding.y + 4.0f * Scale;
 	if (NgBeginPanel("##NgPeopleStrip", ImVec2(Left + SideW, Bottom - StripH), ImVec2(StripW, StripH)))
 	{
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextColored(NgStyle::Faint, "%s", "Drag: spin    Hold right click: orbit    Wheel: zoom");
-		// Zoom buttons as well as the wheel (sneed 2026-11-24: "i need to be able to zoom them"): in to the face, out to the feet.
 		const float ZoomW = 2.2f * ImGui::GetFontSize();
 		const float StripRight = ImGui::GetCursorStartPos().x + ImGui::GetWindowWidth() - 2.0f * ImGui::GetStyle().WindowPadding.x;
+		if (bCargo)
+		{
+			ImGui::AlignTextToFramePadding();
+			NgLabel(TEXT("Landing with"));
+			ImGui::SameLine(0.0f, 10.0f * Scale);
+			ImGui::BeginGroup();
+			const float CargoRight = StripRight - 2.0f * ZoomW - 3.0f * ImGui::GetStyle().ItemSpacing.x;
+			const float CargoGap = 6.0f * Scale;
+			const size_t CargoCount = Scenario->count("startingThings");
+			for (size_t i = 0; i < CargoCount; ++i)
+			{
+				const std::string CargoBase = "startingThings." + std::to_string(i);
+				const std::string CargoThing = Scenario->text((CargoBase + ".thing").c_str());
+				const int64 CargoNumber = Scenario->integer((CargoBase + ".count").c_str(), 1);
+				const std::string CargoStuff = Scenario->text((CargoBase + ".stuff").c_str());
+				const FString CargoName = (CargoStuff.empty() ? FString() : NgDefLabel(*Defs, "Things", CargoStuff) + TEXT(" ")) + NgDefLabel(*Defs, "Things", CargoThing);
+				if (i > 0)
+				{
+					if (ImGui::GetCursorPosX() + CargoGap + CargoTile * Scale > CargoRight)
+					{
+						break;  // no room left in the bar: the scenario page lists all of it
+					}
+					ImGui::SameLine(0.0f, CargoGap);
+				}
+				ImGui::PushID(static_cast<int>(i));
+				ItemIconTile::Tile(GetWorld(), Defs->idOf("Things", CargoThing), CargoName, static_cast<int32>(CargoNumber), CargoTile * Scale);
+				ImGui::PopID();
+			}
+			ImGui::EndGroup();
+		}
+		else
+		{
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextColored(NgStyle::Faint, "%s", "Drag: spin    Hold right click: orbit    Wheel: zoom");
+		}
+		// Zoom buttons as well as the wheel (sneed 2026-11-24: "i need to be able to zoom them"): in to the face, out to the feet.
 		ImGui::SameLine(StripRight - 2.0f * ZoomW - ImGui::GetStyle().ItemSpacing.x);
 		if (NgButton(TEXT("-##zoomout"), false, ImVec2(ZoomW, 0.0f)))
 		{
 			PeopleDistance = FMath::Clamp(PeopleDistance / 0.8f, 70.0f, 520.0f);
 		}
-		ColonyHud::Tip(TEXT("Zoom out"));
+		ColonyHud::Tip(TEXT("Zoom out (or the wheel). Drag the body to spin it, hold right click to orbit."));
 		ImGui::SameLine();
 		if (NgButton(TEXT("+##zoomin"), false, ImVec2(ZoomW, 0.0f)))
 		{
 			PeopleDistance = FMath::Clamp(PeopleDistance * 0.8f, 70.0f, 520.0f);
 		}
-		ColonyHud::Tip(TEXT("Zoom in"));
+		ColonyHud::Tip(TEXT("Zoom in (or the wheel). Drag the body to spin it, hold right click to orbit."));
 	}
 	NgEndPanel();
-
-	// Above the strip: what everyone lands with, as item tiles (sneed 2026-12-03: "icons ... on the character screen itself
-	// with the starting items"); hover one for its name and count.
-	const colony::Def* Scenario = Defs->find("Scenarios", TCHAR_TO_UTF8(*NewScenario));
-	if (Scenario && Scenario->count("startingThings") > 0)
-	{
-		const float CargoTile = 46.0f;
-		const float CargoH = ImGui::GetTextLineHeightWithSpacing() + CargoTile * Scale + 2.0f * ImGui::GetStyle().WindowPadding.y + 6.0f * Scale;
-		if (NgBeginPanel("##NgPeopleCargo", ImVec2(Left + SideW, Bottom - StripH - CargoH - 4.0f * Scale), ImVec2(StripW, CargoH)))
-		{
-			ImGui::TextColored(NgStyle::Faint, "%s", "Landing with");
-			NgCargoTiles(GetWorld(), *Defs, *Scenario, Scale, CargoTile, false);
-		}
-		NgEndPanel();
-	}
 
 	// Footer: back, the steps, and on.
 	if (NgBeginPanel("##NgPeopleFoot", ImVec2(Left, Bottom), ImVec2(Right - Left, FooterH)))
@@ -2834,8 +2887,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 				PeopleNamesFor = colony::kNoEntity;
 			}
 		}
-		ImGui::SameLine((FootLeft + FootRight) * 0.5f - 230.0f * Scale);
-		NgSteps(bYouPage ? 2 : 3);
+		NgSteps(bYouPage ? 2 : 3, ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x, FootRight - 300.0f * Scale);
 		ImGui::SameLine(FootRight - 280.0f * Scale);
 		if (bYouPage)
 		{

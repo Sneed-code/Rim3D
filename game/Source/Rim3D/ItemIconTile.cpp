@@ -65,6 +65,8 @@ namespace ItemIconTile
 		}
 		if (Count > 1)
 		{
+			// The count small (three quarters of the text, less on a small tile), so it never hides the picture.
+			ImGui::PushFont(nullptr, FMath::Min(ImGui::GetStyle().FontSizeBase * 0.75f, Size * 0.26f));
 			const FTCHARToUTF8 Number(*FString::Printf(TEXT("%d"), Count));
 			const ImVec2 NumberSize = ImGui::CalcTextSize(Number.Get());
 			// A recessed badge in the top right corner, wide enough for its number.
@@ -75,6 +77,7 @@ namespace ItemIconTile
 			Draw->AddRectFilled(BadgeMin, BadgeMax, IM_COL32(6, 9, 8, 250), Round);
 			Draw->AddRect(BadgeMin, BadgeMax, IM_COL32(27, 54, 44, 235), Round, 1.0f);
 			Draw->AddText(ImVec2(BadgeMin.x + (BadgeW - NumberSize.x) * 0.5f, BadgeMin.y + 1.0f), ImGui::ColorConvertFloat4ToU32(ColonyHud::TextMain()), Number.Get());
+			ImGui::PopFont();
 		}
 		Draw->AddRect(At, End, bHover ? IM_COL32(94, 212, 168, 255) : IM_COL32(27, 54, 44, 235), Round, 1.0f);
 		if (bHover && !Label.IsEmpty())

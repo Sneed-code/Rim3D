@@ -3217,6 +3217,8 @@ void ASimPawnActor::UpdateFinisherKneel(const USimSubsystem& Bridge, const colon
 		// A finisher with a whole-body clip kneels in the clip itself (sneed 2026-11-22): no crouch laid over it.
 		bKneel = Index < Finishers.size() && Finishers[Index].kneel && !Sim->melee().finisherPlaysClip(Now.meleeFinisher);
 	}
+	// Free hand mode reaching for the ground (sneed 2026-12-03: pick a gib or a limb up off the floor).
+	bKneel = bKneel || (bFreeHandKneel && Anim && !bRagdoll && !Now.downed && !Now.dead);
 	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	UAnimSequence* Crouch = Pawns ? Pawns->GetActionAnimation(colony::PawnAction::PickUp) : nullptr;
 	if (bKneel && Crouch && (!KneelMontage.IsValid() || !Anim->Montage_IsPlaying(KneelMontage.Get())))

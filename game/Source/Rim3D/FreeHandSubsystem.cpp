@@ -38,6 +38,8 @@ namespace
 	constexpr float FreeHandFollow = 16.0f;       // 1/s: how fast the goal follows the mouse
 	constexpr float FreeHandMinReach = 0.35f;
 	constexpr float FreeHandMaxReach = 1.0f;
+	constexpr float FreeHandKneelBelow = 60.0f;   // cm over the ground: a point wanted lower than this, the body kneels
+	constexpr float FreeHandStandAbove = 85.0f;   // and stands again once it is wanted higher than this
 	constexpr float FreeHandLostCm = 70.0f;       // a held thing pulled this far from the palm is let go (stuck)
 
 	const ERim3DAction FreeHandTakenKeys[] = {ERim3DAction::Attack, ERim3DAction::AimBlock, ERim3DAction::Thrust, ERim3DAction::HeavyAttack};
@@ -133,7 +135,12 @@ void UFreeHandSubsystem::TurnOff()
 	if (USkeletalMeshComponent* Mesh = LastMesh.Get())
 	{
 		ApplyGoal(*Mesh, true);
+		if (ASimPawnActor* Actor = bKneeling ? Cast<ASimPawnActor>(Mesh->GetOwner()) : nullptr)
+		{
+			Actor->SetFreeHandKneel(false);
+		}
 	}
+	bKneeling = false;
 	if (UWorld* World = GetWorld())
 	{
 		if (USoftContactSubsystem* Soft = World->GetSubsystem<USoftContactSubsystem>(); Soft && bTouching)
@@ -237,6 +244,37 @@ void UFreeHandSubsystem::Tick(float DeltaTime)
 	}
 }
 
+void UFreeHandSubsystem::UpdateKneel(USkeletalMeshComponent& Mesh, const FVector& Shoulder, float ArmLength, bool bWanted, const FVector& Wanted)
+{
+	ASimPawnActor* Actor = Cast<ASimPawnActor>(Mesh.GetOwner());
+	if (!Actor)
+	{
+		return;
+	}
+	// The ground under the feet, and how far out the wanted point is from the shoulder on the flat.
+	const double Ground = FMath::Min(Mesh.GetSocketLocation(TEXT("foot_l")).Z, Mesh.GetSocketLocation(TEXT("foot_r")).Z) - 8.0;
+	const double Out = FVector::Dist2D(Wanted, Shoulder);
+	const double Above = Wanted.Z - Ground;
+	bool bKneel = bKneeling;
+	if (!bWanted || Out > ArmLength + 70.0f)
+	{
+		bKneel = false;
+	}
+	else if (!bKneeling && Above < FreeHandKneelBelow)
+	{
+		bKneel = true;
+	}
+	else if (bKneeling && Above > FreeHandStandAbove)
+	{
+		bKneel = false;
+	}
+	if (bKneel != bKneeling)
+	{
+		bKneeling = bKneel;
+		Actor->SetFreeHandKneel(bKneel);
+	}
+}
+
 void UFreeHandSubsystem::UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mesh)
 {
 	UWorld* World = GetWorld();
@@ -247,11 +285,16 @@ void UFreeHandSubsystem::UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mes
 	const float ArmLength = FMath::Max(30.0f, static_cast<float>(FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Wrist)));
 
 	FVector Desired = GoalWorld;
+	// What the hand is after, before the arm's reach cuts it short: low enough and near enough, the body kneels for it.
+	bool bWanted = false;
+	FVector Wanted = FVector::ZeroVector;
 	bool bTouch = false;
 	FVector Normal = FVector::UpVector;
 	if (bScripted)
 	{
 		Desired = ScriptedPoint;
+		Wanted = ScriptedPoint;
+		bWanted = true;
 	}
 	else
 	{
@@ -282,6 +325,11 @@ void UFreeHandSubsystem::UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mes
 			Objects.AddObjectTypesToQuery(ECC_Pawn);
 			FHitResult Hit;
 			const bool bHit = World->LineTraceSingleByObjectType(Hit, Origin, Origin + Direction * Far, Objects, Params);
+			if (bHit)
+			{
+				Wanted = Hit.ImpactPoint;
+				bWanted = true;
+			}
 			if (bHit && FVector::Dist(Hit.ImpactPoint, Shoulder) <= ArmLength * 1.05f)
 			{
 				Normal = Hit.ImpactNormal.GetSafeNormal(UE_SMALL_NUMBER, -Direction);
@@ -309,6 +357,7 @@ void UFreeHandSubsystem::UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mes
 			}
 		}
 	}
+	UpdateKneel(Mesh, Shoulder, ArmLength, bWanted, Wanted);
 	// Never further than the arm reaches.
 	Desired = Shoulder + (Desired - Shoulder).GetClampedToMaxSize(ArmLength * 0.98f);
 	if (!bGoalStarted)

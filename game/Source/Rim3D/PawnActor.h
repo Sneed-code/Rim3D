@@ -100,6 +100,9 @@ public:
 	USkeletalMeshComponent* GetFaceMesh() const { return FaceMesh; }
 	/** The MakeHuman character's mesh while the looks ask for one (docs/design/makehuman.md); null otherwise. */
 	USkeletalMeshComponent* GetMakeHumanMesh() const { return MakeHumanMesh; }
+	/** Free hand mode (J) reaching for something low: down on the knees with the pick-up crouch, the same one finishers use. */
+	void SetFreeHandKneel(bool bWant) { bFreeHandKneel = bWant; }
+	bool IsFreeHandKneeling() const { return bFreeHandKneel; }
 	/** Puts the character screen's look (PawnLooks::creator text, docs/design/new-game.md) on the MakeHuman body once it
 	 *  is on, and again whenever the text changes or the body is remade. Call every frame with the pawn's text. */
 	void ApplyCreatorLook(const FString& Text);
@@ -698,6 +701,7 @@ private:
 	/** A finisher that kneels (docs/design/lock-on.md "Finishers"): the body goes down into the crouch over the body on
 	 *  the ground while the weapon is driven in (UWeaponDrawSubsystem), and comes back up at its end. */
 	void UpdateFinisherKneel(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	bool bFreeHandKneel = false;
 	TWeakObjectPtr<class UAnimMontage> KneelMontage;
 public:
 	/** Finishers this body has knelt for (smoke tests). */

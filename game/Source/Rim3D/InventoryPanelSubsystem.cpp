@@ -53,6 +53,10 @@ namespace
 
 	/** Where the item pictures are taken: far under the map, away from the build menu's own stage. */
 	const FVector InvIconStageAt(0.0, 0.0, -420000.0);
+	// The studio lights' strength. At full strength (2400 and 900 candelas) every picture came out a flat white shape
+	// (2026-12-03): with eye adaptation off the capture keeps a fixed exposure and the lights blew it out.
+	TAutoConsoleVariable<float> GInventoryIconLight(
+		TEXT("Inventory.IconLight"), 0.06f, TEXT("Strength of the item picture studio's lights (1 = 2400 and 900 candelas); read when the studio is made."), ECVF_Default);
 	constexpr int32 InvIconPixels = 128;
 	constexpr int32 InvGridSide = 10;
 
@@ -344,8 +348,9 @@ void UInventoryPanelSubsystem::UpdateIcons()
 			Light->SetCastShadows(false);
 			Light->RegisterComponent();
 		};
-		AddLight(FVector(-300.0, -260.0, 380.0), 2400.0f);
-		AddLight(FVector(260.0, 300.0, 120.0), 900.0f);
+		const float LightScale = FMath::Max(0.001f, GInventoryIconLight.GetValueOnGameThread());
+		AddLight(FVector(-300.0, -260.0, 380.0), 2400.0f * LightScale);
+		AddLight(FVector(260.0, 300.0, 120.0), 900.0f * LightScale);
 		IconCapture = NewObject<USceneCaptureComponent2D>(IconStage);
 		IconCapture->SetupAttachment(Root);
 		IconCapture->RegisterComponent();

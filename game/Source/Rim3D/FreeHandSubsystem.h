@@ -53,6 +53,7 @@ public:
 	 *  something with physics and what. */
 	FVector GetHandGoal() const { return GoalWorld; }
 	bool IsTouching() const { return bTouching; }
+	bool IsKneeling() const { return bKneeling; }
 	bool IsHolding() const;
 	UPrimitiveComponent* GetHeld() const;
 	bool IsRightHand() const { return bRightHand; }
@@ -63,6 +64,7 @@ private:
 	void TurnOff();
 	USkeletalMeshComponent* FindBodyMesh(FString* OutWhyNot = nullptr) const;
 	void UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mesh);
+	void UpdateKneel(USkeletalMeshComponent& Mesh, const FVector& Shoulder, float ArmLength, bool bWanted, const FVector& Wanted);
 	void UpdateGrip(bool bGrip, USkeletalMeshComponent& Mesh);
 	void ApplyGoal(USkeletalMeshComponent& Mesh, bool bClear);
 	void DrawMarker() const;
@@ -72,6 +74,7 @@ private:
 	bool bRightHand = true;
 	bool bGripping = false;
 	bool bTouching = false;
+	bool bKneeling = false;          // down on the knees for something low
 	float Alpha = 0.0f;              // eases the hand onto its goal and back
 	float Reach = 0.85f;             // share of the arm's length the hand reaches out along the mouse ray (wheel)
 	FVector2D Cursor = FVector2D(0.62, 0.55);  // the hand's point on the screen, 0..1 (moved by the mouse)
