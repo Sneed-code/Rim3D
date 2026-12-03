@@ -177,7 +177,7 @@ namespace
 		// A grid: every cell the same width (the tile and a little room for its name), so a long name never pushes the
 		// next tile aside; the name, a size down, wraps under its tile in two lines at most.
 		const float Size = TileSize * Scale;
-		const float Cell = bNames ? Size * 1.3f : Size;
+		const float Cell = bNames ? Size * 1.45f : Size;
 		const float Gap = 8.0f * Scale;
 		const float Right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
 		const size_t Count = Scenario.count("startingThings");
@@ -196,18 +196,16 @@ namespace
 			ItemIconTile::Tile(World, Defs.idOf("Things", Thing), Name, static_cast<int32>(Number), Size);
 			if (bNames)
 			{
+				// Drawn straight onto the panel (not laid out), so a long word never widens the cell: wrapped to the cell,
+				// cut off after two lines.
 				ImGui::SetCursorPosX(CellLeft);
-				ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 0.8f);
 				const ImVec2 NameAt = ImGui::GetCursorScreenPos();
-				const float LineH = ImGui::GetTextLineHeight();
-				ImGui::PushClipRect(NameAt, ImVec2(NameAt.x + Cell, NameAt.y + 2.0f * LineH + 1.0f), true);
-				ImGui::PushTextWrapPos(CellLeft + Cell);
-				ColonyHud::TextColored(NgStyle::Dim, Name);
-				ImGui::PopTextWrapPos();
-				ImGui::PopClipRect();
-				ImGui::SetCursorScreenPos(NameAt);
+				const float NameSize = ImGui::GetFontSize() * 0.8f;
+				const float LineH = NameSize * 1.2f;
+				const ImVec4 Clip(NameAt.x, NameAt.y, NameAt.x + Cell, NameAt.y + 2.0f * LineH);
+				const FTCHARToUTF8 NameUtf8(*Name);
+				ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), NameSize, NameAt, ImGui::GetColorU32(NgStyle::Dim), NameUtf8.Get(), nullptr, Cell, &Clip);
 				ImGui::Dummy(ImVec2(Cell, 2.0f * LineH));
-				ImGui::PopFont();
 			}
 			ImGui::EndGroup();
 			ImGui::PopID();
@@ -2811,7 +2809,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 	// body is the bar's tooltip. It fills the open middle's width and sits on the footer, between the side panels.
 	const colony::Def* Scenario = Defs->find("Scenarios", TCHAR_TO_UTF8(*NewScenario));
 	const bool bCargo = Scenario && Scenario->count("startingThings") > 0;
-	const float CargoTile = 40.0f;
+	const float CargoTile = 48.0f;
 	const float StripW = Right - InfoW - (Left + SideW);
 	const float StripH = FMath::Max(ImGui::GetFrameHeight(), bCargo ? CargoTile * Scale : 0.0f) + 2.0f * ImGui::GetStyle().WindowPadding.y + 4.0f * Scale;
 	if (NgBeginPanel("##NgPeopleStrip", ImVec2(Left + SideW, Bottom - StripH), ImVec2(StripW, StripH)))

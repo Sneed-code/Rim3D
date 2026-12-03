@@ -57,6 +57,8 @@ namespace
 	// (2026-12-03): with eye adaptation off the capture keeps a fixed exposure and the lights blew it out.
 	TAutoConsoleVariable<float> GInventoryIconLight(
 		TEXT("Inventory.IconLight"), 0.06f, TEXT("Strength of the item picture studio's lights (1 = 2400 and 900 candelas); read when the studio is made."), ECVF_Default);
+	TAutoConsoleVariable<float> GInventoryIconExposure(
+		TEXT("Inventory.IconExposure"), 0.0f, TEXT("Exposure bias (stops) of the item picture studio's own fixed exposure; read when the studio is made."), ECVF_Default);
 	constexpr int32 InvIconPixels = 128;
 	constexpr int32 InvGridSide = 10;
 
@@ -334,6 +336,9 @@ void UInventoryPanelSubsystem::UpdateIcons()
 		IconMesh->SetupAttachment(Root);
 		IconMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		IconMesh->SetCastShadow(false);
+		// Lit by the studio's lights alone (lighting channel 2): on the title screen the level's own lights reached it too
+		// and blew every picture out white (2026-12-03).
+		IconMesh->SetLightingChannels(false, false, true);
 		IconMesh->RegisterComponent();
 		// Its own studio light (a key from above front and a softer fill from the other side), so a picture looks the same
 		// at noon and at midnight; far under the map nothing else is lit by it.
@@ -346,6 +351,8 @@ void UInventoryPanelSubsystem::UpdateIcons()
 			Light->SetIntensity(Intensity);
 			Light->SetAttenuationRadius(2500.0f);
 			Light->SetCastShadows(false);
+			Light->LightingChannels.bChannel0 = false;
+			Light->LightingChannels.bChannel2 = true;
 			Light->RegisterComponent();
 		};
 		const float LightScale = FMath::Max(0.001f, GInventoryIconLight.GetValueOnGameThread());
@@ -365,6 +372,19 @@ void UInventoryPanelSubsystem::UpdateIcons()
 		IconCapture->ShowFlags.SetEyeAdaptation(false);
 		IconCapture->ShowFlags.SetBloom(false);
 		IconCapture->ShowOnlyComponents.Add(IconMesh);
+		// Its own fixed exposure, whatever the level's post process volume says (the title's dark ship lounge brightens
+		// everything by about a stop, and its pictures came out white).
+		IconCapture->PostProcessBlendWeight = 1.0f;
+		IconCapture->PostProcessSettings.bOverride_AutoExposureMethod = true;
+		IconCapture->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+		IconCapture->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+		IconCapture->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+		IconCapture->PostProcessSettings.bOverride_AutoExposureBias = true;
+		IconCapture->PostProcessSettings.AutoExposureBias = GInventoryIconExposure.GetValueOnGameThread();
+		IconCapture->PostProcessSettings.bOverride_LocalExposureHighlightContrastScale = true;
+		IconCapture->PostProcessSettings.LocalExposureHighlightContrastScale = 1.0f;
+		IconCapture->PostProcessSettings.bOverride_LocalExposureShadowContrastScale = true;
+		IconCapture->PostProcessSettings.LocalExposureShadowContrastScale = 1.0f;
 	}
 	IconMesh->SetStaticMesh(Mesh);
 	IconMesh->SetWorldLocation(InvIconStageAt);

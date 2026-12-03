@@ -901,6 +901,67 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	Clip[0] = Clip[1] = 0.0f;
 	ClipTubes[0] = ClipTubes[1] = 0;
 	ClipNatural[0] = ClipNatural[1] = 0.0f;
+	// A bow from the waist for a goal that allows it (free hand mode reaching for the ground, sneed 2026-12-03): the
+	// torso tips about the body's right axis at the waist just far enough to bring the shoulder within the arm's reach.
+	FQuat BowQuat = FQuat::Identity;
+	FVector BowPivot = FVector::ZeroVector;
+	BowAngle = 0.0f;
+	const FVector BowAxis = Right.GetSafeNormal();
+	if (Waist.IsValidToEvaluate(Container) && !BowAxis.IsNearlyZero())
+	{
+		const FCompactPoseBoneIndex WaistI = Waist.GetCompactPoseIndex(Container);
+		const FTransform WaistT = Output.Pose.GetComponentSpaceTransform(WaistI);
+		BowPivot = WaistT.GetLocation();
+		int32 BowSide = INDEX_NONE;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FTransform GoalT;
+			if (Arms[Side].bValid && Goals[Side].bBow && Goals[Side].Alpha > 0.0f && GoalInComponent(Goals[Side], GoalT))
+			{
+				BowSide = Side;
+			}
+		}
+		if (BowSide != INDEX_NONE)
+		{
+			const FArm& A = Arms[BowSide];
+			FTransform GoalT;
+			GoalInComponent(Goals[BowSide], GoalT);
+			const FVector Sh = Output.Pose.GetComponentSpaceTransform(A.Upper.GetCompactPoseIndex(Container)).GetLocation();
+			const FVector El = Output.Pose.GetComponentSpaceTransform(A.Lower.GetCompactPoseIndex(Container)).GetLocation();
+			const FVector Wr = Output.Pose.GetComponentSpaceTransform(A.Hand.GetCompactPoseIndex(Container)).GetLocation();
+			const double Reach = (FVector::Dist(Sh, El) + FVector::Dist(El, Wr)) * Human.reachShare * 0.97;
+			const auto BowCost = [&](double Radians)
+			{
+				const FVector Moved = BowPivot + FQuat(BowAxis, Radians).RotateVector(Sh - BowPivot);
+				return FMath::Max(0.0, FVector::Dist(Moved, GoalT.GetLocation()) - Reach) + 0.05 * FMath::Abs(FMath::RadiansToDegrees(Radians));
+			};
+			double Best = 0.0;
+			double BestCost = BowCost(0.0);
+			for (int32 Step = -28; Step <= 28; ++Step)  // up to 70 degrees either way (which way is forward depends on the rig)
+			{
+				const double Radians = FMath::DegreesToRadians(2.5 * Step);
+				const double Cost = BowCost(Radians);
+				if (Cost < BestCost - 1e-6)
+				{
+					Best = Radians;
+					BestCost = Cost;
+				}
+			}
+			const float BowAlpha = FMath::Clamp(Goals[BowSide].Alpha, 0.0f, 1.0f);
+			if (FMath::Abs(Best) > 1e-4)
+			{
+				BowQuat = FQuat(BowAxis, Best * BowAlpha);
+				BowAngle = static_cast<float>(FMath::RadiansToDegrees(Best * BowAlpha));
+				OutBoneTransforms.Add(FBoneTransform(WaistI, FTransform((BowQuat * WaistT.GetRotation()).GetNormalized(), BowPivot, WaistT.GetScale3D())));
+			}
+		}
+	}
+	// A bone above the waist, carried by the bow.
+	const auto BowCarry = [&BowQuat, &BowPivot](FTransform& T)
+	{
+		T.SetLocation(BowPivot + BowQuat.RotateVector(T.GetLocation() - BowPivot));
+		T.SetRotation((BowQuat * T.GetRotation()).GetNormalized());
+	};
 	FQuat ChestQuat = FQuat::Identity;
 	FVector ChestPivot = FVector::ZeroVector;
 	ChestTurn = 0.0f;
@@ -908,7 +969,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	if (Spine.IsValidToEvaluate(Container) && !UpAxis.IsNearlyZero())
 	{
 		const FCompactPoseBoneIndex SpineI = Spine.GetCompactPoseIndex(Container);
-		const FTransform SpineT = Output.Pose.GetComponentSpaceTransform(SpineI);
+		FTransform SpineT = Output.Pose.GetComponentSpaceTransform(SpineI);
+		BowCarry(SpineT);
 		ChestPivot = SpineT.GetLocation();
 		FVector ChestShoulder[2], ChestGoal[2];
 		double ChestReach[2] = {0.0, 0.0}, ChestNear[2] = {0.0, 0.0};
@@ -922,10 +984,11 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			{
 				continue;
 			}
-			const FVector Sh = Output.Pose.GetComponentSpaceTransform(A.Upper.GetCompactPoseIndex(Container)).GetLocation();
+			const FVector ShAnimated = Output.Pose.GetComponentSpaceTransform(A.Upper.GetCompactPoseIndex(Container)).GetLocation();
 			const FVector El = Output.Pose.GetComponentSpaceTransform(A.Lower.GetCompactPoseIndex(Container)).GetLocation();
 			const FVector Wr = Output.Pose.GetComponentSpaceTransform(A.Hand.GetCompactPoseIndex(Container)).GetLocation();
-			const double Len = FVector::Dist(Sh, El) + FVector::Dist(El, Wr);
+			const double Len = FVector::Dist(ShAnimated, El) + FVector::Dist(El, Wr);
+			const FVector Sh = BowPivot + BowQuat.RotateVector(ShAnimated - BowPivot);  // where the bow put the shoulder
 			ChestShoulder[Side] = Sh;
 			ChestGoal[Side] = GoalT.GetLocation();
 			ChestReach[Side] = Len * Human.reachShare;
@@ -968,15 +1031,17 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				if (Neck.IsValidToEvaluate(Container))
 				{
 					const FCompactPoseBoneIndex NeckI = Neck.GetCompactPoseIndex(Container);
-					const FTransform NeckT = Output.Pose.GetComponentSpaceTransform(NeckI);
+					FTransform NeckT = Output.Pose.GetComponentSpaceTransform(NeckI);
+					BowCarry(NeckT);
 					OutBoneTransforms.Add(FBoneTransform(NeckI, FTransform(NeckT.GetRotation(), ChestPivot + ChestQuat.RotateVector(NeckT.GetLocation() - ChestPivot), NeckT.GetScale3D())));
 				}
 			}
 		}
 	}
 	// A bone under the chest, carried by its turn.
-	const auto ChestCarry = [&ChestQuat, &ChestPivot](FTransform& T)
+	const auto ChestCarry = [&ChestQuat, &ChestPivot, &BowCarry](FTransform& T)
 	{
+		BowCarry(T);
 		T.SetLocation(ChestPivot + ChestQuat.RotateVector(T.GetLocation() - ChestPivot));
 		T.SetRotation((ChestQuat * T.GetRotation()).GetNormalized());
 	};

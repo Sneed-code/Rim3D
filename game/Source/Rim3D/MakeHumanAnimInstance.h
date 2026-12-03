@@ -208,6 +208,7 @@ struct FMakeHumanHandGoal
 	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
 	 *  instead of through it (docs/design/weapon-hold.md, "Arms clear of the gun"). Set on the main hand's goal. */
 	FMakeHumanShape Obstacles;
+	bool bBow = false;                  // the torso may bow from the waist to bring the shoulder within reach (free hand)
 };
 
 /**
@@ -257,6 +258,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
+	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
 	float ClipNatural[2] = {0.0f, 0.0f}; // ...and would have with its elbow the natural way (tests: what the swing saved)
 	int32 ClipTubes[2] = {0, 0};

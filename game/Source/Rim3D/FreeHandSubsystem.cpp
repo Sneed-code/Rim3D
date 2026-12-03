@@ -358,8 +358,17 @@ void UFreeHandSubsystem::UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mes
 		}
 	}
 	UpdateKneel(Mesh, Shoulder, ArmLength, bWanted, Wanted);
-	// Never further than the arm reaches.
-	Desired = Shoulder + (Desired - Shoulder).GetClampedToMaxSize(ArmLength * 0.98f);
+	// Never further than the arm reaches: from the shoulder, or below it from the waist, as the body bows from the
+	// waist to bring the shoulder down to it (the arm solver's bow, FMakeHumanHandGoal::bBow).
+	if (Desired.Z < Shoulder.Z && Mesh.GetBoneIndex(TEXT("spine_01")) != INDEX_NONE)
+	{
+		const FVector Waist = Mesh.GetSocketLocation(TEXT("spine_01"));
+		Desired = Waist + (Desired - Waist).GetClampedToMaxSize(static_cast<float>(FVector::Dist(Waist, Shoulder)) + ArmLength * 0.95f);
+	}
+	else
+	{
+		Desired = Shoulder + (Desired - Shoulder).GetClampedToMaxSize(ArmLength * 0.98f);
+	}
 	if (!bGoalStarted)
 	{
 		GoalWorld = Wrist;
@@ -505,6 +514,7 @@ void UFreeHandSubsystem::ApplyGoal(USkeletalMeshComponent& Mesh, bool bClear)
 		Goal.ElbowPoint = C.InverseTransformPosition(ElbowAt);
 		Goal.bCurl = bGripping;
 		Goal.CurlWrap = IsHolding() ? 1.0f : 1.5f;  // round what it holds, else a closed fist
+		Goal.bBow = true;                            // bow from the waist for what the arm alone can't reach
 	}
 	Anim->SetFreeHandGoal(bRightHand, Goal);
 	if (bClear)
