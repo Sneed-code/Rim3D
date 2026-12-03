@@ -314,6 +314,9 @@ public:
 
     // The colonist the player controls directly (ControlPawnCommand), or kNoEntity.
     Entity controlledPawn() const;
+    // A protagonist made like the scenario's own (Scenario.cpp) at or near `cell`, for a scene that starts without one
+    // (the Debug battle's player); kNoEntity if it can't be placed.
+    Entity addProtagonist(CellPos cell, uint64_t seed);
     // A pawn's colonist record (name, skills...), or null if it is not a colonist.
     const Colonist* colonistOf(Entity pawn) const;
     // The player's colonists in slot order (by entity index), as RerollColonist and EditColonist count them.

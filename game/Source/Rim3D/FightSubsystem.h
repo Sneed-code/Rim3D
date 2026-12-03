@@ -243,6 +243,8 @@ public:
 	int32 GetHitClips() const { return HitClipsPlayed; }
 	/** Damage numbers put up over your own hits so far. */
 	int32 GetDamageNumbersShown() const { return DamageNumbersShown; }
+	/** Of them, numbers over pawns hurt by your own blasts. */
+	int32 GetBlastNumbersShown() const { return BlastNumbersShown; }
 	/** Every damage number put up, as drawn ("12", "blocked 12" for a blow a guard stopped), for the duel recorder. */
 	const TArray<FString>& GetDamageNumberLog() const { return DamageNumberLog; }
 	/** Stealth marks drawn over heads so far: "?" for a suspicious enemy, "!" when one is alerted (docs/design/stealth.md). */
@@ -512,6 +514,14 @@ private:
 	int32 ZoneKicks = 0;
 	int32 PatchOrders = 0;
 	void AddDamageNumber(const FFightTracer& Tracer, bool bArmour, bool bOnMe);
+	/** Your own blast this step (Explosion event with you as `target`): where, how far, and what each pawn it hurt took
+	 *  (summed over its injuries), put up as damage numbers on the next tick. */
+	int64 MyBlastStep = -1;
+	FVector2D MyBlastAt = FVector2D::ZeroVector;
+	float MyBlastRadius = 0.0f;
+	TMap<uint32, float> BlastHurt;
+	int32 BlastNumbersShown = 0;
+	void FlushBlastNumbers();
 	void SpawnBodyThroughHit(const FFightTracer& Tracer);
 	int32 BodyThroughHits = 0;
 	/** Body hits whose point moved onto the drawn body (SpawnImpact). */

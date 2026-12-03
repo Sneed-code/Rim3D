@@ -453,7 +453,31 @@ void UFightSubsystem::OnSimEvent(const colony::Event& Event)
 			}
 		}
 	}
-	else if (Event.type == colony::EventType::PawnDowned || Event.type == colony::EventType::PawnDied || Event.type == colony::EventType::PawnPartLost)
+	else if (Event.type == colony::EventType::Explosion)
+	{
+		// Your own blast (a rocket, a launcher shell, a grenade): the hurt that follow it in this step get damage numbers
+		// over them, as your bullets do (sneed 2026-12-03).
+		const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const USimSubsystem* Bridge = BridgeSource.Get();
+		if (Bridge && Protagonist && Protagonist->IsDirectMode() && Event.target != colony::kNoEntity && Protagonist->GetControlled() == Event.target)
+		{
+			MyBlastStep = Bridge->GetSteps();
+			MyBlastAt = FVector2D(Event.x, Event.y);
+			MyBlastRadius = Event.amount;
+		}
+	}
+	if ((Event.type == colony::EventType::PawnInjured || Event.type == colony::EventType::PawnPartLost) && MyBlastStep >= 0)
+	{
+		const USimSubsystem* Bridge = BridgeSource.Get();
+		const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const FVector2D Where(Event.cell.x + 0.5f, Event.cell.y + 0.5f);
+		if (Bridge && Bridge->GetSteps() == MyBlastStep && Protagonist && Event.thing != Protagonist->GetControlled() && Event.amount > 0.0f &&
+			FVector2D::Distance(Where, MyBlastAt) <= MyBlastRadius + 2.0f)
+		{
+			BlastHurt.FindOrAdd(entt::to_integral(Event.thing)) += Event.amount;
+		}
+	}
+	if (Event.type == colony::EventType::PawnDowned || Event.type == colony::EventType::PawnDied || Event.type == colony::EventType::PawnPartLost)
 	{
 		// The hit that did this was checked against hitboxes that are already gone or lying down: not a fair check.
 		const USimSubsystem* Bridge = BridgeSource.Get();
@@ -1262,6 +1286,7 @@ void UFightSubsystem::Tick(float DeltaTime)
 		}
 	}
 	HitMarkerSeconds = FMath::Max(0.0f, HitMarkerSeconds - DeltaTime);
+	FlushBlastNumbers();
 	for (FFightDamageNumber& Number : DamageNumbers)
 	{
 		Number.Age += DeltaTime;
@@ -3247,6 +3272,43 @@ void UFightSubsystem::AddDamageNumber(const FFightTracer& Tracer, bool bArmour, 
 		DamageNumbers.RemoveAt(0);
 	}
 	++DamageNumbersShown;
+}
+
+void UFightSubsystem::FlushBlastNumbers()
+{
+	if (BlastHurt.IsEmpty())
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	if (GFightDamageNumbers.GetValueOnGameThread() != 0 && Bridge)
+	{
+		for (const TPair<uint32, float>& Hurt : BlastHurt)
+		{
+			const colony::Entity Pawn = static_cast<colony::Entity>(Hurt.Key);
+			FVector At;
+			if (const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Pawn) : nullptr)
+			{
+				// Over the chest of a standing body, a little over one lying down (the blast throws many).
+				At = Actor->GetActorLocation() + FVector(0.0, 0.0, (Actor->IsRagdoll() ? 40.0 : 130.0) * Actor->GetBodyScale());
+			}
+			else if (!Bridge->GetBlendedLocation(Pawn, At))
+			{
+				continue;
+			}
+			const FVector Jitter(Random.FRandRange(-10.0f, 10.0f), Random.FRandRange(-10.0f, 10.0f), Random.FRandRange(0.0f, 12.0f));
+			DamageNumbers.Add({At + Jitter, Hurt.Value, 0.0f, false, 0.0f, false});
+			DamageNumberLog.Add(FString::Printf(TEXT("blast:%.0f"), Hurt.Value));
+			++DamageNumbersShown;
+			++BlastNumbersShown;
+		}
+		while (DamageNumbers.Num() > 40)
+		{
+			DamageNumbers.RemoveAt(0);
+		}
+	}
+	BlastHurt.Reset();
 }
 
 // Stealth marks (docs/design/stealth.md): a yellow "?" over an enemy that is suspicious, a red "!" for a moment when
