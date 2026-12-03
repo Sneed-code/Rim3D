@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "SoundSubsystem.h"
+#include "FightSubsystem.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "WaterDraw.h"
 
@@ -117,6 +118,10 @@ namespace
 	const float PawnMotionCarryOnBlendIn = 0.08f;  // the next stretch of the same animation: the poses already meet
 	const float PawnMotionFlowBlendIn = 0.24f;     // another animation's blow: flows over the sim's stringBlendSteps (6) and a bit
 	const float PawnMotionBlendOut = 0.25f;
+	// A blow with nothing after it settles back into the stance slowly, the clip playing on through its own follow-through
+	// as it fades (sneed 2026-12-03: "if I do the 3rd combo, at the end it jars me back instantly to a reset position ...
+	// it must be consistent throughout the game"): every weapon's attack clips.
+	const float PawnMotionAttackSettle = 0.6f;
 	// A react to a hit (upper body): blended in over 0.12 s, out over 0.3 s, and not restarted within 0.35 s.
 	const float PawnHitClipBlendIn = 0.12f;
 	const float PawnHitClipBlendOut = 0.3f;
@@ -138,8 +143,10 @@ namespace
 	{
 		const UProtagonistSubsystem* Protagonist = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
 		const AProtagonistPawn* Player = Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing ? Protagonist->GetBody() : nullptr;
+		// Also while a shot waits for the body to turn to it, or a bow is drawn (sneed 2026-12-03: never shooting facing away).
+		const UFightSubsystem* TurnFight = World ? World->GetSubsystem<UFightSubsystem>() : nullptr;
 		return Player && !Player->IsFirstPerson() && !Now.downed && Now.rollPhase == 0 && Player->HasGunDrawn() &&
-			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0);
+			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (TurnFight && TurnFight->IsTurningToShoot()));
 	}
 	// The hit layer (docs/design/body-health.md part E). A leg limps from 85% health down, fully at 35% and less.
 	constexpr float PawnLimpFrom = 0.85f;
@@ -2824,11 +2831,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 	{
 		if (MotionClipDef != MAX_uint32)
 		{
-			// Over: the clip blends out, and the set-back fades with its weight below.
+			// Over: the clip blends out, and the set-back fades with its weight below. A blow settles out slowly, still playing.
+			const colony::MotionClip* Ended = Sim ? Sim->combat().motion().clip(colony::DefId{MotionClipDef}) : nullptr;
+			const bool bBlowEnded = Ended && Ended->kind == "Attack";
 			MotionClipDef = MAX_uint32;
 			if (Anim && MotionMontage.IsValid())
 			{
-				Anim->Montage_Stop(PawnMotionBlendOut, MotionMontage.Get());
+				Anim->Montage_Stop(bBlowEnded ? PawnMotionAttackSettle : PawnMotionBlendOut, MotionMontage.Get());
 			}
 		}
 	}

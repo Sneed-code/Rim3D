@@ -334,3 +334,11 @@ bust, which the torso capsule did not cover).
 - **The axe and the warhammer** (Codex, batch 16) came in with their heads facing back (their blade and hammer face were
   modelled towards -Z, the game's blade edge is +Z): `importRotation [0, 0, 180]` in `assets/guns.json`, as the breach
   axe.
+
+## Two-handers held in the fist at rest (sneed 2026-12-03)
+
+"I'm not actually holding the zeushammer! The same problem with other two-handers." At rest a two-handed melee weapon hung
+at its style's `places.rest` with the hand pinned to it; the hand often fell short or lay along the haft, open. Now, once
+the rest is reached, the main hand is let go to the rest stance's own clip (the melee axe idle, a fist hanging at the side)
+and the weapon rides in that fist by its grip (`HandFree` with the rest, WeaponDrawSubsystem::PinWeapon), so it is always
+in the hand; an attack or a block takes it straight back up in both hands.

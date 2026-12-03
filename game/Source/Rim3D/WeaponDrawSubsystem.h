@@ -138,6 +138,7 @@ public:
 	 *  the longest draw seen (cm). */
 	int32 GetBowsMade() const { return BowsMade; }
 	int32 GetBowsLoosed() const { return BowsLoosed; }
+	int32 GetBowAnchorFrames() const { return BowAnchorFrames; }
 	int32 GetBowDrawFrames() const { return BowDrawFrames; }
 	float GetBowMostDrawCm() const { return BowMostDrawCm; }
 
@@ -301,6 +302,8 @@ private:
 		colony::Entity ImpaleChestOf = colony::kNoEntity;
 		FVector PinMain = FVector::ZeroVector;
 		FVector PinTip = FVector::ZeroVector;
+		/** The weapon's widest cross axis in its own frame (a hammer head's face to face): Z (true) or Y (false), from its box. */
+		bool bHeadAlongZ = true;
 		/** How far the finisher's weapon had to come back to stay in reach (cm), and the extra forward bend that answers it (degrees). */
 		float FinisherShort = 0.0f;
 		float FinisherReachBend = 0.0f;
@@ -392,6 +395,7 @@ private:
 	TMap<uint32, FPawnWeapons> Weapons;
 	int32 BowsMade = 0;
 	int32 BowsLoosed = 0;
+	int32 BowAnchorFrames = 0;
 	int32 BowDrawFrames = 0;
 	float BowMostDrawCm = 0.0f;
 	/** World seconds each pawn last fired (ShotFired), for a minigun's spinning barrels. */

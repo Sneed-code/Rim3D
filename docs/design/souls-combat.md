@@ -444,10 +444,16 @@ stretch of the same one) gets `stringBlendSteps` (6, 0.2 s) more wind-up while U
 (PawnMotionFlowBlendIn; a blow that carries straight on fades over only 0.08 s). String 3's last blow is now the great
 sword's plain attack (`Motion_TwoHand_Attack`), so the spin stays the blades' heavy.
 
+**No snap back after the last blow (sneed 2026-12-03).** "If I do the 3rd combo, at the end it jars me back instantly to a
+reset position ... it just sends natural motion, consistent throughout the game." A blow with nothing after it now fades
+out over 0.6 s (PawnActor `PawnMotionAttackSettle`, was 0.25 s) while its clip plays on through its own follow-through,
+and the hands go back onto the weapon's held place over the same time (`WeaponHandsBackRate`; they snapped back in 1/8 s).
+Every weapon's attack clips, player and AI.
+
 **Heavies (sneed 2026-12-02).** "A strong attack takes x2 as long to do as a quick attack." `heavyVsLight` 2: the heavy's
 clip plays at whatever pace makes it last twice the moveset's average light blow (`MeleeSystem::soulsLightSeconds`, about
 2.4 s). Two-handed maces and hammers (`TwoHandHammer`, today the zeushammer): "a huge mallet whomp into the ground", the
-great sword's leap slam (`Motion_Hammer_LeapSlam`, a 1.4 m leap into an overhead blow into the ground, 2.4 m in all). **Since 2026-12-03** (sneed: "an over head pull back then slam into the ground forward, the current one doesn't cut it") the zeushammer's standing heavy is `Motion_Hammer_GroundSlam`: the melee axe pack's downward blow, raised high behind the head and driven straight down in front (the leap slam stays the running heavy). The weapon's `visual.groundSlam` makes Unreal turn the head about the grip down into the ground 1.35 m in front as the blow lands (WeaponDrawSubsystem::ImpaleAim) and burst the ground there (UFightSubsystem::SpawnGroundSlam: a ring of dust and grit, a scorch, the zeushammer's arcs, a cold flash, a thump that shakes the camera near you), hit or miss. Other
+great sword's leap slam (`Motion_Hammer_LeapSlam`, a 1.4 m leap into an overhead blow into the ground, 2.4 m in all). **Since 2026-12-03** (sneed: "an over head pull back then slam into the ground forward, the current one doesn't cut it") the zeushammer's standing heavy is `Motion_Hammer_GroundSlam`: the melee axe pack's downward blow, raised high behind the head and driven straight down in front (the leap slam stays the running heavy). The weapon's `visual.groundSlam` makes Unreal swing it like a sledgehammer (WeaponDrawSubsystem::ImpaleAim; **sneed 2026-12-03**: "you make it hit the ground with the top of the hammer, not its smashing face, like these guys working"): from the wind-up the hammer is rolled about its haft so a flat face leads along the swing (the head's long axis is the model box's wider cross axis), and round the blow it lands with the haft sloping down from the hands and that face flat on the ground 1.35 m in front (it used to point the haft's line at the ground, so the head's top end struck) and burst the ground there (UFightSubsystem::SpawnGroundSlam: a ring of dust and grit, a scorch, the zeushammer's arcs, a cold flash, a thump that shakes the camera near you), hit or miss. Other
 two-handers (`TwoHand`: longsword, monosword, breach axe): "a big horizontal arc that has footwork and moves them forward",
 the stepping high spin (`Motion_Hammer_ExecuteSpin`, a full turn into a head-high sweep, 2 m on). Both movesets are
 `noCharge`: the heavy never hangs drawn back.

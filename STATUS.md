@@ -38,6 +38,18 @@ left elbow tucks in against the side. **Every gun visibly kicks when it fires** 
 drawn only, aim unchanged), hardest by far on the tech shotgun, whose shot is now a magnetic railgun spray. **A shotgun
 hit now sounds the bang and one flesh hit**: each pellet played its own flesh sound at once, which drowned the shot.
 
+Zeushammer face slam, settling blows, two-handers in the fist, lock-on with guns, real bows (sneed, 2026-12-03; sim,
+data, Unreal; `souls-combat.md`, `weapon-hold.md`, `lock-on.md`, `bows.md`): **the zeushammer's strong attack lands on
+its flat face** like a sledgehammer (the face leads the whole swing, the haft slopes up to the hands), not its top end.
+**No snap back after the last blow of a string**: every attack, any weapon, now fades out slowly while its clip plays on
+through the follow-through. **Two-handers at rest are really in the hand**: the weapon rides in the rest stance's own fist.
+**Locked on with a gun you face the target**: running away is a backpedal; unlocked, a hip shot behind you waits while
+the body turns round to it. **Bows**: press to nock and draw (0.7 s, faster with attack speed), let go to loose; the time
+held sets the power (a full draw at 1 s, half a draw throws the arrow at half the speed with a quarter of the energy);
+the string hand comes back to the right cheek, not over the head; arrows fly at real speeds (45 to 58 m/s) along a
+visible arc under gravity; **arrows stay in bodies** 1 to 5 inches deep by how much armour stopped them, fall out after
+60 s and go 60 s later, and snap off when the body carries them into a tree or wall.
+
 Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
 women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's
 version shared one set of texture names, so the men's textures, made second, replaced the women's: her tank top (and

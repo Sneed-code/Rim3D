@@ -24,6 +24,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "GunRangeSubsystem.h"
+#include "HoldDraw.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -93,6 +94,17 @@ namespace
 	constexpr int32 FightMaxStuckArrows = 64;
 	constexpr float FightStuckArrowSeconds = 60.0f;
 	constexpr float FightArrowSinkCm = 10.0f;
+	/** Arrows in bodies (bows.md "Arrows in bodies"): in for this long, then on the ground this long (seconds); how deep
+	 *  (cm: 1 inch through armour that stopped most of it, 5 inches into bare flesh); at most this many. */
+	constexpr float FightLodgedSeconds = 60.0f;
+	/** A player's shot more than this far off the body's facing waits for the body to turn (degrees), at most this long (s). */
+	constexpr float FightShotFaceDegrees = 50.0f;
+	constexpr float FightTurnToShootSeconds = 0.7f;
+	constexpr float FightLodgedMinCm = 2.54f;
+	constexpr float FightLodgedMaxCm = 12.7f;
+	constexpr int32 FightMaxLodged = 160;
+	/** A lodged arrow looks this often for anything in its shaft's way (seconds). */
+	constexpr float FightLodgedCheckSeconds = 0.08f;
 	// A beam stays glowing this long after it lands, thinning away (game seconds).
 	constexpr float FightBeamLingerSeconds = 0.18f;
 	constexpr int32 FightMaxParticles = 1800;
@@ -317,6 +329,7 @@ void UFightSubsystem::EnsureEffects()
 	ArrowModels.Reset();
 	ArrowModelPaths.Reset();
 	StuckArrows.Reset();
+	LodgedArrows.Reset();
 	UStaticMesh* const CaseModels[3] = {
 		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rim3D/Generated/Buildings/CasingRifle/SM_CasingRifle.SM_CasingRifle"), nullptr, LOAD_NoWarn | LOAD_Quiet),
 		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rim3D/Generated/Buildings/CasingPistol/SM_CasingPistol.SM_CasingPistol"), nullptr, LOAD_NoWarn | LOAD_Quiet),
@@ -361,6 +374,7 @@ void UFightSubsystem::ResetEffects()
 	Particles.Reset();
 	Casings.Reset();
 	StuckArrows.Reset();
+	LodgedArrows.Reset();
 	for (UInstancedStaticMeshComponent* Component : ArrowModels)
 	{
 		if (Component)
@@ -898,6 +912,167 @@ void UFightSubsystem::SpawnFlash(const FVector& Muzzle)
 	}
 }
 
+// An arrow that struck a body stays in it (sneed 2026-12-03: "arrows get lodged in pawns, they penetrate say 1-5 inches
+// depending on armour to sharp, more = less"; docs/design/bows.md "Arrows in bodies"). How deep: the share of the arrow's
+// own damage that got through (the sim's armour took the rest), 1 inch for a blow the armour stopped, 5 into bare flesh.
+void UFightSubsystem::LodgeArrow(const FFightTracer& Tracer)
+{
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Victim = Pawns ? Pawns->FindPawn(Tracer.Target) : nullptr;
+	const USkeletalMeshComponent* Mesh = Victim ? HoldDraw::VisibleMesh(*Victim) : nullptr;
+	if (!Mesh || !ArrowModels.IsValidIndex(Tracer.Model))
+	{
+		return;
+	}
+	const FVector Dir = Tracer.Dir.GetSafeNormal().IsNearlyZero() ? FVector::ForwardVector : Tracer.Dir.GetSafeNormal();
+	// The point of entry on the drawn skin, else where the sim's arrow struck.
+	FVector Entry = Tracer.End;
+	DrawnHit::FResult OnSkin;
+	bool bSkeleton = false;
+	if (Victim->TraceDrawnBody(Tracer.End - Dir * 80.0f, Dir, 140.0, OnSkin, bSkeleton))
+	{
+		Entry = OnSkin.Point;
+	}
+	const float Through = Tracer.HitKind == colony::ProjectileHitKind::Armor ? 0.0f
+		: Tracer.BaseDamage > 0.01f ? FMath::Clamp(Tracer.Amount / Tracer.BaseDamage, 0.0f, 1.0f) : 0.7f;
+	const float Depth = FMath::Lerp(FightLodgedMinCm, FightLodgedMaxCm, Through);
+	const FVector Tip = Entry + Dir * Depth;
+	FVector BoneAt;
+	const FName Bone = Mesh->FindClosestBone(Tip, &BoneAt);
+	if (Bone.IsNone())
+	{
+		return;
+	}
+	if (LodgedArrows.Num() >= FightMaxLodged)
+	{
+		LodgedArrows.RemoveAt(0);  // the oldest goes
+	}
+	FLodgedArrow& Lodged = LodgedArrows.AddDefaulted_GetRef();
+	Lodged.Model = Tracer.Model;
+	Lodged.Pawn = Tracer.Target;
+	Lodged.Bone = Bone;
+	Lodged.TipCm = Tracer.TipCm;
+	Lodged.LengthCm = Tracer.ModelLengthCm > 1.0f ? Tracer.ModelLengthCm : Tracer.TipCm * 2.0f;
+	Lodged.DepthCm = Depth;
+	Lodged.World = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Tip - Dir * Tracer.TipCm);
+	FTransform BoneWorld = Mesh->GetSocketTransform(Bone, RTS_World);
+	BoneWorld.SetScale3D(FVector::OneVector);
+	Lodged.InBone = Lodged.World.GetRelativeTransform(BoneWorld);
+	Lodged.CheckIn = FightLodgedCheckSeconds;
+	++ArrowsLodged;
+}
+
+void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel)
+{
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	UWorld* World = GetWorld();
+	TArray<FLodgedArrow> Pieces;
+	for (int32 Index = LodgedArrows.Num() - 1; Index >= 0; --Index)
+	{
+		FLodgedArrow& Arrow = LodgedArrows[Index];
+		Arrow.Age += GameDelta;
+		if (Arrow.State == 0)
+		{
+			const ASimPawnActor* Victim = Pawns ? Pawns->FindPawn(Arrow.Pawn) : nullptr;
+			const USkeletalMeshComponent* Mesh = Victim ? HoldDraw::VisibleMesh(*Victim) : nullptr;
+			if (!Mesh || Mesh->GetBoneIndex(Arrow.Bone) == INDEX_NONE || Arrow.Age >= FightLodgedSeconds)
+			{
+				// Worked loose (or its body is gone): it falls.
+				Arrow.State = 1;
+				Arrow.Age = 0.0f;
+				Arrow.Velocity = FVector::ZeroVector;
+			}
+			else
+			{
+				FTransform BoneWorld = Mesh->GetSocketTransform(Arrow.Bone, RTS_World);
+				BoneWorld.SetScale3D(FVector::OneVector);
+				FTransform Placed = Arrow.InBone * BoneWorld;
+				Placed.SetScale3D(Arrow.World.GetScale3D());
+				Arrow.World = Placed;
+				// Snapped where its shaft meets a tree, a wall or a rock as the body goes by (sneed 2026-12-03: "if you have one
+				// in your leg and you run by a tree the arrow breaks where you go back it"): the stub stays, the rest falls.
+				Arrow.CheckIn -= GameDelta;
+				if (Arrow.CheckIn <= 0.0f && Arrow.Keep > 0.2f && World)
+				{
+					Arrow.CheckIn = FightLodgedCheckSeconds;
+					const FVector Way = Placed.GetRotation().GetAxisX();
+					const FVector Tip = Placed.GetLocation() + Way * Arrow.TipCm;
+					const FVector Entry = Tip - Way * Arrow.DepthCm;
+					const FVector Back = Tip - Way * (Arrow.LengthCm * Arrow.Keep);
+					FHitResult Hit;
+					FCollisionQueryParams Params(TEXT("LodgedArrow"), false, Victim);
+					if (FVector::Dist(Entry, Back) > 2.0 && World->LineTraceSingleByChannel(Hit, Entry, Back, ECC_WorldStatic, Params) && !Cast<ASimPawnActor>(Hit.GetActor()))
+					{
+						const float Out = static_cast<float>(FMath::Max(1.5, FVector::Dist(Entry, Hit.ImpactPoint)));
+						const float NewKeep = FMath::Clamp((Arrow.DepthCm + Out) / Arrow.LengthCm, 0.05f, Arrow.Keep);
+						// The broken-off rear: the rest of the length, falling from where it was.
+						FLodgedArrow Piece = Arrow;
+						Piece.State = 1;
+						Piece.Age = 0.0f;
+						Piece.bPiece = true;
+						Piece.Keep = Arrow.Keep - NewKeep;
+						Piece.Velocity = FVector(0.0, 0.0, 50.0) - Way * 80.0;
+						const FVector PieceFront = Tip - Way * (Arrow.LengthCm * NewKeep);
+						Piece.World = FTransform(Placed.GetRotation(), PieceFront - Way * (Arrow.LengthCm * Piece.Keep * 0.5), FVector(Piece.Keep, 1.0, 1.0));
+						Pieces.Add(Piece);
+						Arrow.Keep = NewKeep;
+						++ArrowsSnapped;
+					}
+				}
+			}
+		}
+		if (Arrow.State == 1)
+		{
+			// Falling: under gravity, turning flat, until it meets the ground.
+			const FVector From = Arrow.World.GetLocation();
+			Arrow.Velocity.Z -= 980.0 * GameDelta;
+			const FVector To = From + Arrow.Velocity * GameDelta;
+			FHitResult Hit;
+			FCollisionQueryParams Params(TEXT("LodgedArrowFall"), false);
+			const FVector Flat = Arrow.World.GetRotation().GetAxisX().GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Arrow.World.GetRotation().GetAxisX().GetSafeNormal2D();
+			const FQuat Lying = FQuat::Slerp(Arrow.World.GetRotation(), FRotationMatrix::MakeFromX(Flat).ToQuat(), FMath::Clamp(GameDelta * 6.0f, 0.0f, 1.0f));
+			if (World && GameDelta > 0.0f && World->LineTraceSingleByChannel(Hit, From + FVector(0.0, 0.0, 2.0), To - FVector(0.0, 0.0, 1.0), ECC_WorldStatic, Params) &&
+				!Cast<ASimPawnActor>(Hit.GetActor()))
+			{
+				Arrow.State = 2;
+				Arrow.Age = 0.0f;
+				Arrow.World = FTransform(FRotationMatrix::MakeFromX(Flat).ToQuat(), Hit.ImpactPoint + FVector(0.0, 0.0, 0.6), Arrow.World.GetScale3D());
+			}
+			else if (Arrow.Age > 10.0f)
+			{
+				LodgedArrows.RemoveAt(Index);
+				continue;
+			}
+			else
+			{
+				Arrow.World = FTransform(Lying, To, Arrow.World.GetScale3D());
+			}
+		}
+		if (Arrow.State == 2 && Arrow.Age >= FightLodgedSeconds)
+		{
+			LodgedArrows.RemoveAt(Index);
+			continue;
+		}
+		if (!ByArrowModel.IsValidIndex(Arrow.Model))
+		{
+			continue;
+		}
+		// Drawn squeezed along its length to the share kept: a stub keeps its point where it was, a piece its rear.
+		FTransform Drawn = Arrow.World;
+		if (Arrow.Keep < 0.999f && Arrow.State == 0)
+		{
+			const FVector Way = Drawn.GetRotation().GetAxisX();
+			const FVector Tip = Drawn.GetLocation() + Way * Arrow.TipCm;
+			Drawn = FTransform(Drawn.GetRotation(), Tip - Way * (Arrow.TipCm * Arrow.Keep), FVector(Arrow.Keep, 1.0, 1.0));
+		}
+		ByArrowModel[Arrow.Model].Add(Drawn);
+	}
+	for (const FLodgedArrow& Piece : Pieces)
+	{
+		LodgedArrows.Add(Piece);
+	}
+}
+
 void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 {
 	++Impacts;
@@ -1358,6 +1533,11 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.TipCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.tip", 0.3) * 100.0);
 				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
 				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
+				Tracer.BaseDamage = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.damageAmountBase", 0.0));
+				if (ArrowModels.IsValidIndex(Tracer.Model) && ArrowModels[Tracer.Model].Get() && ArrowModels[Tracer.Model].Get()->GetStaticMesh())
+				{
+					Tracer.ModelLengthCm = static_cast<float>(ArrowModels[Tracer.Model].Get()->GetStaticMesh()->GetBoundingBox().GetSize().X);
+				}
 			}
 			if (Found)
 			{
@@ -1386,6 +1566,54 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			continue;
 		}
 
+		// An arrow is drawn where the sim's projectile is (its arc under gravity, sneed 2026-12-03: "the arrow isn't even
+		// shown as a projectile, it's an invisible hitscan"): between the last two steps, along its velocity.
+		if (Tracer.Model >= 0 && !Tracer.bBeam && Tracer.bStick && !Tracer.bEnded)
+		{
+			const colony::ProjectileView* Flying = nullptr;
+			for (const colony::ProjectileView& View : Snapshot.projectiles)
+			{
+				if (View.id == Tracer.Id)
+				{
+					Flying = &View;
+					break;
+				}
+			}
+			if (Flying && ArrowModels.IsValidIndex(Tracer.Model))
+			{
+				const FVector Velocity(Flying->vx, Flying->vy, Flying->vz);
+				const float Behind = 1.0f - Bridge->GetBlendAlpha();
+				const FVector At = FightSimToWorldUnits(*Bridge, Flying->x - Flying->vx * Behind, Flying->y - Flying->vy * Behind, Flying->z - Flying->vz * Behind);
+				const FVector Way = Velocity.GetSafeNormal().IsNearlyZero() ? Tracer.Dir : Velocity.GetSafeNormal();
+				// Out of the bow first: from the nocked point until the sim's arrow is past it.
+				if (!Tracer.bFollowed && FVector::DotProduct(At - Tracer.Start, Way) < 0.0)
+				{
+					Tracer.Distance += Tracer.Speed * GameDelta;
+					if (!ByArrowModel.IsValidIndex(Tracer.Model))
+					{
+						ByArrowModel.SetNum(ArrowModels.Num());
+					}
+					ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Way).ToQuat(), Tracer.Start + Way * (Tracer.Distance - Tracer.TipCm)));
+					continue;
+				}
+				Tracer.bFollowed = true;
+				Tracer.Dir = Way;
+				Tracer.LastAt = At;
+				if (!ByArrowModel.IsValidIndex(Tracer.Model))
+				{
+					ByArrowModel.SetNum(ArrowModels.Num());
+				}
+				ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Way).ToQuat(), At - Way * Tracer.TipCm));
+				continue;
+			}
+		}
+		if (Tracer.bFollowed && Tracer.bEnded && !Tracer.bRebased)
+		{
+			// Its last stretch, from where it was last drawn to the hit.
+			Tracer.bRebased = true;
+			Tracer.Start = Tracer.LastAt;
+			Tracer.Distance = 0.0f;
+		}
 		float ChordLength = TNumericLimits<float>::Max();
 		if (Tracer.bEnded)
 		{
@@ -1431,6 +1659,10 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				FStuckArrow& Stuck = StuckArrows.AddDefaulted_GetRef();
 				Stuck.Model = Tracer.Model;
 				Stuck.At = FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.End - Tracer.Dir * FMath::Max(0.0f, Tracer.TipCm - FightArrowSinkCm));
+			}
+			if (Tracer.Model >= 0 && Tracer.bStick && (Tracer.HitKind == colony::ProjectileHitKind::Pawn || Tracer.HitKind == colony::ProjectileHitKind::Armor))
+			{
+				LodgeArrow(Tracer);
 			}
 			const FFightTracer Done = Tracer;
 			Tracers.RemoveAtSwap(Index);
@@ -1492,6 +1724,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		}
 		ByArrowModel[Stuck.Model].Add(Stuck.At);
 	}
+	UpdateLodgedArrows(GameDelta, ByArrowModel);
 	ArrowsDrawn = 0;
 	for (int32 Index = 0; Index < ArrowModels.Num(); ++Index)
 	{
@@ -2493,6 +2726,32 @@ bool UFightSubsystem::Fire(float ChargeSeconds)
 	{
 		return false;
 	}
+	// Never a shot out behind the body (sneed 2026-12-03: "I shoot them facing away, fix that: I turn around and shoot
+	// them"): a body facing more than FightShotFaceDegrees off the shot turns to it first (PawnActor turns it while
+	// IsTurningToShoot), and the shot goes once it faces it, at most FightTurnToShootSeconds later.
+	if (const USimPawnSubsystem* FacePawns = GetWorld()->GetSubsystem<USimPawnSubsystem>(); FacePawns && FacePawns->FindPawn(Pawn))
+	{
+		const ASimPawnActor* Shooter = FacePawns->FindPawn(Pawn);
+		const FVector2D Way = FVector2D(Aim - Shooter->GetActorLocation()).GetSafeNormal();
+		const FVector2D Facing = FVector2D(Shooter->GetActorForwardVector()).GetSafeNormal();
+		const bool bFacing = Way.IsNearlyZero() || FVector2D::DotProduct(Way, Facing) >= FMath::Cos(FMath::DegreesToRadians(FightShotFaceDegrees));
+		if (!bFacing && (!bTurnShotPending || TurnToShootLeft > 0.0f))
+		{
+			if (!bTurnShotPending)
+			{
+				bTurnShotPending = true;
+				TurnToShootLeft = FightTurnToShootSeconds;
+				TurnToShootCharge = ChargeSeconds;
+			}
+			return false;
+		}
+		if (bTurnShotPending)
+		{
+			++ShotsAfterTurn;
+		}
+	}
+	bTurnShotPending = false;
+	TurnToShootLeft = 0.0f;
 	const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
 	colony::ShootCommand Shot{Pawn, colony::kNoEntity, static_cast<float>(Sim.X), static_cast<float>(Sim.Y), static_cast<float>(Sim.Z), true};
 	Shot.aimPawn = Drawn.pawn;
@@ -2733,6 +2992,16 @@ void UFightSubsystem::UpdatePlayerInput()
 		if (!bBuilding && IsDown(PC, ERim3DAction::Attack))
 		{
 			Fire();
+		}
+	}
+	// A shot waiting for the body to turn goes as soon as it faces the crosshair (or the wait is up).
+	if (bTurnShotPending)
+	{
+		TurnToShootLeft = FMath::Max(0.0f, TurnToShootLeft - GetWorld()->GetDeltaSeconds());
+		const bool bFired = Fire(TurnToShootCharge);
+		if (!bFired && TurnToShootLeft <= 0.0f)
+		{
+			bTurnShotPending = false;  // could not shoot after all (the gun not ready, no aim)
 		}
 	}
 	if (!bBuilding && WasPressed(PC, ERim3DAction::Reload))
