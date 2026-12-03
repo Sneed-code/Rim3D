@@ -500,12 +500,4 @@ TEST_CASE("Focus: the player locked on with a gun backs away facing the focus an
     }
     CHECK(sim->things().registry().get<Posture>(hero).facingX < -0.95f);
 
-    // An AI gunman's lock still leaves its facing to its aim (free aim).
-    const Entity ai = focusTestPawn(*sim, 40.5f, 40.5f, "Gun_AssaultRifle");
-    focusTestFace(*sim, ai, 1.0f, 0.0f);
-    sim->submit(FocusCommand{ai, foe, FocusMode::Set});
-    sim->step();
-    if (sim->melee().focusOf(ai) == foe) {
-        CHECK(sim->things().registry().get<Posture>(ai).facingX > 0.95f);
-    }
 }

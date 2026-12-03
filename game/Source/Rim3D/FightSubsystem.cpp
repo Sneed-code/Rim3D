@@ -1509,9 +1509,9 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
 				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
 				Tracer.BaseDamage = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.damageAmountBase", 0.0));
-				if (ArrowModels.IsValidIndex(Tracer.Model) && ArrowModels[Tracer.Model].IsValid() && ArrowModels[Tracer.Model]->GetStaticMesh())
+				if (ArrowModels.IsValidIndex(Tracer.Model) && ArrowModels[Tracer.Model].Get() && ArrowModels[Tracer.Model].Get()->GetStaticMesh())
 				{
-					Tracer.ModelLengthCm = static_cast<float>(ArrowModels[Tracer.Model]->GetStaticMesh()->GetBoundingBox().GetSize().X);
+					Tracer.ModelLengthCm = static_cast<float>(ArrowModels[Tracer.Model].Get()->GetStaticMesh()->GetBoundingBox().GetSize().X);
 				}
 			}
 			if (Found)
