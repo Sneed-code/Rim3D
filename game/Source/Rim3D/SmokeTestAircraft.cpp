@@ -258,12 +258,18 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		Bridge()->SetSpeed(1);
 		// A colonist under direct control with a jump pack, and a skyrider beside her.
 		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		// The colonist furthest from the gunship, so the drone is not drawn over it.
+		float Furthest = -1.0f;
 		for (const colony::ThingView& T : Bridge()->GetCurrentSnapshot().things)
 		{
 			if (T.category == colony::ThingCategory::Pawn && Sim->things().registry().all_of<colony::Colonist>(T.id))
 			{
-				State->Rider = T.id;
-				break;
+				const float Off = FMath::Square(T.x - V->x) + FMath::Square(T.y - V->y);
+				if (Off > Furthest)
+				{
+					Furthest = Off;
+					State->Rider = T.id;
+				}
 			}
 		}
 		if (State->Rider == colony::kNoEntity)
