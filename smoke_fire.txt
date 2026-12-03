@@ -1,0 +1,16 @@
+Running smoke test 'fire' at 1920x1080...
+
+Smoke test 'fire': PASS  (102 s, NVIDIA GeForce RTX 5080, 888x500)
+fire_lamps                  152.1 fps  game   3.8 ms  render   5.4 ms  gpu   3.3 ms  screenshot ok
+fire_campfire_close         179.6 fps  game   3.8 ms  render   5.3 ms  gpu   3.3 ms  screenshot ok
+fire_burning                177.8 fps  game   4.0 ms  render   5.4 ms  gpu   3.8 ms  screenshot ok
+fire_pawn                   184.0 fps  game   4.4 ms  render   5.3 ms  gpu   3.5 ms  screenshot ok
+fire_burnt                  204.1 fps  game   4.5 ms  render   4.5 ms  gpu   3.5 ms  screenshot ok
+fire_burnt_day              196.3 fps  game   4.5 ms  render   4.9 ms  gpu   3.1 ms  screenshot ok
+fire_big                    161.3 fps  game   4.8 ms  render   6.0 ms  gpu   4.9 ms  screenshot ok
+note: fire_lamps: the sim lit 3 lamps; 3 lights, 13 flames, 4 embers, 2 lamps with flames
+note: fire_burning: the sim has 86 fires (sum of sizes 40.81), drawn 86 (40.81); 505 flames, 195 embers, 101 smoke puffs, 16 lights, 195 particles at most
+note: fire_pawn: 1 burning pawn(s) drawn, a pawn light: 1, 662 flames at most
+note: fire_burnt: 21600 of 21600 steps run; the sim has 5136 burnt cells and 11 ash piles, 5136 and 11 drawn in 401 chunk meshes (slowest 0.7 ms); 0 fires left
+note: fire_big: 717 fire cells drawn, 24 lights, 2115 particles at most (cap 3500)
+Screenshots: C:\Dev\Rim3D-bodies\game\Saved\Smoke\fire

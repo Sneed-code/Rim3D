@@ -1,0 +1,36 @@
+Running smoke test 'feel' at 1920x1080...
+
+Smoke test 'feel': PASS  (74 s, NVIDIA GeForce RTX 5080, 888x500)
+feel_setup                  118.3 fps  game   4.1 ms  render   5.1 ms  gpu   3.7 ms  screenshot ok
+feel_aim_shoulder           183.8 fps  game   4.3 ms  render   5.3 ms  gpu   3.7 ms  screenshot ok
+feel_aim_no_first_person    182.7 fps  game   4.3 ms  render   5.3 ms  gpu   3.7 ms  screenshot ok
+feel_aim_release            179.3 fps  game   4.3 ms  render   5.3 ms  gpu   3.7 ms  screenshot ok
+feel_kick                   169.2 fps  game   4.8 ms  render   5.6 ms  gpu   3.8 ms  screenshot ok
+feel_settings_off           176.7 fps  game   4.6 ms  render   5.5 ms  gpu   3.7 ms  screenshot ok
+feel_roll                   177.2 fps  game   4.6 ms  render   5.4 ms  gpu   3.7 ms  screenshot ok
+feel_roll_walking           179.3 fps  game   4.7 ms  render   5.4 ms  gpu   3.7 ms  screenshot ok
+feel_grenade                177.6 fps  game   4.7 ms  render   5.5 ms  gpu   3.9 ms  screenshot ok
+feel_big_blast              147.3 fps  game   4.9 ms  render   6.6 ms  gpu   5.5 ms  screenshot ok
+blast_fireball               91.3 fps  game   5.0 ms  render   6.6 ms  gpu   5.5 ms  screenshot ok
+blast_smoke                 150.1 fps  game   4.8 ms  render   6.5 ms  gpu   5.3 ms  screenshot ok
+blast_linger                167.6 fps  game   4.7 ms  render   5.7 ms  gpu   4.0 ms  screenshot ok
+blast_scorch                174.9 fps  game   4.7 ms  render   5.4 ms  gpu   3.7 ms  screenshot ok
+blast_scorch_close          198.0 fps  game   4.4 ms  render   4.5 ms  gpu   2.6 ms  screenshot ok
+blast_molotov               164.5 fps  game   4.6 ms  render   5.9 ms  gpu   4.8 ms  screenshot ok
+blast_jets                  142.8 fps  game   4.8 ms  render   6.6 ms  gpu   5.5 ms  screenshot ok
+blast_rocket                143.9 fps  game   5.0 ms  render   6.7 ms  gpu   5.6 ms  screenshot ok
+note: feel_aim_shoulder: blend 1.00, field of view 62.0, arm 120 of 350 cm
+note: feel_kick: 9 shots felt, the view lifted 6.39 degrees at most, aim off by 0.0000 degrees at most, shake up to 0.25 degrees, kick now 0.000
+note: feel_roll: moved 359 cm, the body turned over 0 degrees, the camera ducked -0.0 degrees, trailed up to 101 cm and 0 cm at the end, blur up to 0.82, rolls drawn 143
+note: feel_roll: drawn hips stepped back up to 0.1 cm in one frame (at 2.25 s), jumped up to 11.3 cm
+note: feel_roll_walking: drawn hips stepped back up to 0.4 cm in one frame (at 4.00 s, the roll over at 1.49 s), jumped up to 19.2 cm; left hand came 34 cm from the body's middle
+note: feel_grenade: 1 blast(s); a grenade drawn 1 at once (1 as its own model); 399 blast particles, 25 debris pieces (25 made), flash up to 420154 cd, camera shake up to 1.30 degrees, blur up to 0.69; debris went 575 cm out, 223 up and -0 down
+note: feel_big_blast: shake up to 4.15 degrees, blur up to 1.00, 50 debris pieces alive at most
+note: blast_fireball: 1 blast(s) drawn, 387 sprites at most, light up to 382882 cd
+note: blast_linger: 13 smoke puffs at the end, 1 scorch marks
+note: blast_scorch: 1 scorch mark(s), look for a dark burnt patch with rays on the ground
+note: blast_scorch_close: look for orange embers glowing in the charred core
+note: blast_molotov: 268 sprites at most, light up to 49353 cd, 22 burning pools and 16 burning drops at most: look for a ragged sheet of flame tongues on the ground under black smoke
+note: blast_jets: 496 sprites at most, 25 debris clods at most: look for dark soil jets and lumpy clods, no cubes
+note: blast_rocket: 873 sprites at most: look for a soft grey trail to a big blast
+Screenshots: C:\Dev\Rim3D-bodies\game\Saved\Smoke\feel
