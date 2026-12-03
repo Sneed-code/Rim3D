@@ -155,6 +155,25 @@ RimWorld buildings the game lacked.
   destruction and faster sleep are not simulated (BACKLOG); they build, draw, use and make power.
 - **Remnant borer and breacher** (Neon high): see [monsters.md](monsters.md).
 
+#### Batch 18 (2026-12-03): the jump pack, the kestrel gunship, the skyrider drone and 19 more
+
+sneed: "on neon high make: a jetpack (jump pack) (blue flames) ... a gun ship ... scaled to size and accurate ... also
+make 20 codex assets - ensure its nothing made yet - one of those assets should include a ridable drone ... with a turret
+at the front ... do that on sol high, rest are other assets do medium for simple stuff". How they fly and what they do:
+[aircraft.md](aircraft.md). The gunship is an original design (twin fan rings on short wings), not a copy.
+
+- **Neon high:** `Apparel_PackJumpNeon` (the jump pack, worn on the back, parts `FlameL`/`FlameR` shown only while it
+  burns) and `Gunship_Kestrel` (13.5 m, parts `NacelleL/R`, `FanL/R`, `GearNose/L/R`, `ChinTurret`, `ChinGun`, `Barrels`).
+- **Codex high:** `Drone_Skyrider` (a saddle on four ducted fans with a twin gun at the front; parts `DuctFL/FR/BL/BR`,
+  `FanFL/FR/BL/BR`, `Turret`, `Gun`).
+- **Codex, 19 RimWorld things the game lacked** (`data/defs/Things/Batch18.json`, wiki numbers): buildings `GrowthVat`,
+  `GeneAssembler`, `GeneExtractor`, `DeathrestCasket`, `SubcoreSoftscanner`, `SubcoreRipscanner`,
+  `VanometricPowerCell` (makes 1000 W), `HoldingPlatform`, `MechBooster`, `GeneBank`, `Lectern`, `Pew`, `Skullspike`,
+  `Darktorch`; items `HemogenPack`, `OrbitalTargeterPowerBeam`, `PsychicShockLance`, `PsychicInsanityLance`,
+  `Apparel_AdvancedHelmet`. Moving parts where they have one (vat fluid, assembler arms, extractor canopy, casket lid,
+  scan ring, needle arm, floating sphere, booster dish, torch flame). Genes, deathrest, subcores, psychic lances, hemogen
+  and holding entities are not simulated (BACKLOG); they build, draw and make power or light.
+
 ## Batch 6 (2026-11-25)
 
 sneed asked for 15 on Codex 6.2 Sol (high first for the harder ones, then medium for simple ones) and 7 on Neon high

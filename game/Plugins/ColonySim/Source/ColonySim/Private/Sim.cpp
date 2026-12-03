@@ -36,6 +36,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
@@ -548,6 +549,42 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     raids_->setTraitPoints(scenarioTraitPoints());
     trade_->setTraitPoints(scenarioTraitPoints());
     landing_ = std::make_unique<LandingSystem>(*things_, map_, *plants_, *defs_, time_, rng_);
+    aircraft_ = std::make_unique<AircraftSystem>(*things_, *combat_, *defs_, rng_);
+    // Flying machines (docs/design/aircraft.md): they keep over the highest ground, roof, wall top or rock top; they
+    // attack another side's people who are up and fighting; riders must be awake; bullets can hit them.
+    aircraft_->setGround([this](float x, float y) {
+        int level = 0;
+        float z = 0.0f;
+        bool floor = true;
+        if (parkour_->surfaceBelow(x, y, 1.0e6f, level, z, floor)) {
+            return z;
+        }
+        const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+        return map_.inBounds(c) ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
+    });
+    aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
+            return false;
+        }
+        if (reg.any_of<Visitor, Prisoner>(pawn)) {
+            return false;
+        }
+        if (const Animal* animal = reg.try_get<Animal>(pawn)) {
+            return animal->temper != AnimalTemper::Calm && faction == kPlayerFaction;
+        }
+        return fighters_->factionOf(pawn) != static_cast<FactionId>(faction);
+    });
+    aircraft_->setCanRide([this](Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        return reg.valid(pawn) && reg.all_of<Position>(pawn) && !health_->incapacitated(pawn);
+    });
+    aircraft_->setDropRider([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
+    combat_->setAirTargets(
+        [this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& airId) {
+            return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId);
+        },
+        [this](uint32_t airId, float amount, Entity by) { aircraft_->damage(airId, amount, by); });
     trade_->setLanding(landing_.get());
     landing_->setOnLanded([this](const Shuttle& shuttle) { trade_->shuttleLanded(shuttle); });
     prisoners_->setTrade(trade_.get());
@@ -1387,6 +1424,19 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "carrying someone: put them down first");
             return;
         }
+        if (actor != kNoEntity && aircraft_->ridden(actor) != nullptr) {
+            commandFailed(id, "riding: the machine's guns are the hands' now");
+            return;
+        }
+    }
+    // Jump packs and flying machines (docs/design/aircraft.md); a rider's walking moves are the machine's.
+    if (std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
+        std::holds_alternative<PilotCommand>(command)) {
+        applyFlightCommand(command, id);
+        return;
+    }
+    if (const auto* riderMove = std::get_if<DirectMoveCommand>(&command); riderMove != nullptr && aircraft_->ridden(riderMove->pawn) != nullptr) {
+        return;
     }
     // Slides and cover (parkour.md "More moves", take-cover.md): apart from the chain below too.
     if (const auto* slideCmd = std::get_if<SlideCommand>(&command)) {
@@ -2855,6 +2905,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
+    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
@@ -3262,6 +3313,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
                 view.z = perch->z;
+            }
+            if (const Entity pack = wornJumpPack(entity); pack != kNoEntity) {
+                const Def& packDef = defs_->get(reg.get<Thing>(pack).def);
+                const float cap = static_cast<float>(packDef.number("jumpPack.fuel", 100.0));
+                const float cost = static_cast<float>(packDef.number("jumpPack.fuelPerJump", 20.0));
+                const JumpPackFuel* fuel = reg.try_get<JumpPackFuel>(pack);
+                const float left = fuel != nullptr ? fuel->fuel : cap;
+                view.jumpPackFuel = cap > 0.0f ? std::clamp(left / cap, 0.0f, 1.0f) : 0.0f;
+                view.jumpPackJumps = cost > 0.0f ? static_cast<int>(std::floor(left / cost + 1.0e-3f)) : 0;
             }
             if (view.level == 0 && view.climb == 0.0f && view.traverse.kind == TraverseKind::None) {
                 const WaterContact water = waterContactAt(map_, view.x, view.y, 0, bodyHeightM(entity));
@@ -3865,6 +3925,55 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.decay = life > 0.0f ? std::clamp(static_cast<float>(time_.seconds - p.at) / life, 0.0f, 1.0f) : 1.0f;
         out.severedPieces.push_back(view);
     }
+    out.aircraft.clear();
+    for (const Aircraft& a : aircraft_->all()) {
+        AircraftView view;
+        view.id = a.id;
+        view.def = a.def;
+        view.x = a.x;
+        view.y = a.y;
+        view.z = a.z;
+        view.vx = a.vx;
+        view.vy = a.vy;
+        view.vz = a.vz;
+        view.yaw = a.yaw;
+        view.pitch = a.pitch;
+        view.roll = a.roll;
+        view.tilt = a.tilt;
+        view.gear = a.gear;
+        view.spin = a.spin;
+        view.turretYaw = a.turretYaw;
+        view.gunPitch = a.gunPitch;
+        view.firing = a.firing;
+        view.phase = static_cast<uint8_t>(a.phase);
+        const AircraftSpec* spec = aircraft_->spec(a.def);
+        view.health = spec != nullptr && spec->maxHp > 0.0f ? std::clamp(a.hp / spec->maxHp, 0.0f, 1.0f) : 1.0f;
+        view.ground = map_.heightAt(a.x, a.y);
+        view.rider = a.rider;
+        view.faction = a.faction;
+        view.target = a.target;
+        out.aircraft.push_back(view);
+        // The rider sits on its seat.
+        if (a.rider != kNoEntity) {
+            const auto it = std::lower_bound(out.things.begin(), out.things.end(), a.rider,
+                                             [](const ThingView& tv, Entity value) { return tv.id < value; });
+            if (it != out.things.end() && it->id == a.rider) {
+                float sx = 0.0f;
+                float sy = 0.0f;
+                float sz = 0.0f;
+                aircraft_->seatAt(a, sx, sy, sz);
+                it->riding = a.id;
+                it->x = sx;
+                it->y = sy;
+                it->z = sz;
+                it->vx = a.vx / static_cast<float>(kStepsPerRealSecondAt1x);
+                it->vy = a.vy / static_cast<float>(kStepsPerRealSecondAt1x);
+                it->posture = PawnPosture::Sit;
+                it->facingX = std::cos(a.yaw);
+                it->facingY = std::sin(a.yaw);
+            }
+        }
+    }
     out.shuttles.clear();
     for (const Shuttle& s : landing_->shuttles()) {
         ShuttleView view;
@@ -4117,6 +4226,7 @@ uint64_t Sim::stateHash() const {
     roofCollapse_->hashState(h);
     areas_->hashState(h);
     landing_->hashState(h);
+    aircraft_->hashState(h);
     for (const SeveredPiece& p : health_->severedPieces()) {  // only once something was cut off, so older hashes stay
         h.add(p.id);
         h.add(static_cast<uint64_t>(entt::to_integral(p.from)));

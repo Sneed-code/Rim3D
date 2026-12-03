@@ -2,6 +2,19 @@
 
 Updated 2026-12-03.
 
+Jump pack, kestrel gunship, ridable skyrider drone, batch 18 (sneed, 2026-12-03; sim, data, Neon and Codex models,
+Unreal; `aircraft.md`, `codex-models.md` "Batch 18"): **the jump pack** (RimWorld's: 23.9 m range, 100 chemfuel for five
+jumps) is worn on the back; T jumps, **T again in the air bursts to the crosshair** with blue flames and a roar, arcing
+over walls, and it refuels from chemfuel in your bag. **Flying machines**, a new sim system: they spool their fans, lift
+straight up, fold the gear, tilt the fan rings forward and fly on the wing (banking into turns, slowing to pivot for a
+sharp one), and come back to hover over the pad, lower the gear and settle. **The kestrel gunship** (original design,
+13.5 m, autocannon chin turret and rockets) patrols an area, makes gun runs on enemies and breaks away; it can be shot
+down and crashes in a blast. **The skyrider drone** is ridden: F gets on, WASD flies along the view, Space up, C down,
+sprint boosts, left mouse fires its front turret, F lands and gets off. Gun range: P a skyrider, Shift+P our kestrel on
+patrol, Ctrl+P a hostile one; the player starts with a jump pack and 300 chemfuel. Plus 19 RimWorld things the game
+lacked (gene vat and lab machines, deathrest casket, subcore scanners, vanometric power cell, holding platform, lectern,
+pew, skullspike, darktorch, hemogen pack, psychic lances, power beam targeter, advanced helmet), modelled on Codex.
+
 Battle scene, free hand grabbing, item pictures in the colony creator (sneed, 2026-12-03; sim, data, Unreal;
 `battlefield.md`, `free-hand.md`): **Debug > "Battle, 30 against 30"**: two hostile raiding factions (pirates and a
 savage clan) land at either end of a 160 m field with two staggered sandbag lines each, steel barricades and four

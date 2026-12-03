@@ -116,6 +116,9 @@ public:
 	FVector2D TakePushIntent();
 	/** True once after Space was pressed and the jump played: the subsystem sends the sim's JumpCommand (its stamina). */
 	bool TakeJumpRequest();
+	/** T again in the air with a jump pack on (docs/design/aircraft.md): a burst to the crosshair's point (sim metres);
+	 *  true once, with the point. */
+	bool TakeJetRequest(FVector2D& OutTarget);
 	/** Standing on a top surface (a wall's top, a roof, a rock top): walking follows the sim's parkour columns. */
 	void SetPerched(bool bOn) { bPerched = bOn; }
 
@@ -183,6 +186,10 @@ private:
 	bool bClimbWanted = false;
 	bool bPerched = false;
 	bool bJumpWanted = false;
+	bool bJetWanted = false;
+	FVector2D JetTarget = FVector2D::ZeroVector;
+	/** A jump pack burst to the crosshair, if one is worn with fuel and the body is in the air; true if one was asked for. */
+	bool TryJet();
 	FVector2D PushIntent = FVector2D::ZeroVector;
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */

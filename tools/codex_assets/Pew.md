@@ -1,0 +1,2 @@
+# Pew (budget 6k tris, 2048 textures)
+Game use: **pew**, Ideology's 3x1 cell long church-style bench (3.0 m wide, 1.0 m deep, 1.0 m tall back) where people sit for ceremonies: solid wooden bench with a tall slatted back, carved end panels, a book shelf on the back, worn seat polish, scuffs on the legs. Warm wood (the game tints it by material). Separate parts: `Body`. Axis: building convention, people sit facing -Y.

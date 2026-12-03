@@ -83,6 +83,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class LandingSystem;
+class AircraftSystem;
 class QuestSystem;
 class ShipSystem;
 class CaravanSystem;
@@ -494,6 +495,9 @@ public:
     const TradeSystem& trade() const { return *trade_; }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
+    // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
+    AircraftSystem& aircraft() { return *aircraft_; }
+    const AircraftSystem& aircraft() const { return *aircraft_; }
 
     // Taming, training, animal zones and pens (docs/design/husbandry.md).
     Husbandry& husbandry() { return *husbandry_; }
@@ -579,6 +583,11 @@ private:
     // After movement: sprinters spend stamina (GaitRules sprintStaminaPerSecond), and a sprint that ends starts the
     // breather (docs/design/gait.md).
     void gaitStep();
+    // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
+    void applyFlightCommand(const Command& command, uint64_t id);
+    void jumpPackStep();
+    Entity wornJumpPack(Entity pawn) const;
+    void putRiderDown(Entity pawn, float x, float y);
     // True when this AI pawn would sprint by what it does (pawnSprinting before stamina is looked at).
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;
@@ -719,6 +728,7 @@ private:
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
+    std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system

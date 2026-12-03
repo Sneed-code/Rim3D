@@ -1174,6 +1174,49 @@ struct JumpCommand {
     Entity pawn = kNoEntity;
 };
 
+// The player's colonist fires its jump pack (sneed 2026-12-02, docs/design/aircraft.md "Jump pack"): a 0.5 s spool-up,
+// then a rocket-borne leap at (x, y) metres, at most the pack's range away (nearer if something too high is in the way),
+// over walls and onto roofs, landing on whatever surface is there. Costs the pack's fuel per jump (RimWorld: 5 jumps a
+// full tank, refilled from chemfuel carried). Fails if the pawn isn't under direct control, wears no jump pack, is
+// mid-move, downed or out of fuel.
+struct JetJumpCommand {
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
+// at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
+// flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
+// gets off (it sets down first). Remove: takes machine `id` away.
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove };
+struct AircraftCommand {
+    AircraftAction action = AircraftAction::Spawn;
+    std::string def;
+    uint32_t id = 0;
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float yaw = 0.0f;
+    uint32_t faction = 1;
+};
+
+// The rider's hands on the machine it sits on, every step while it flies (like DirectMoveCommand): the way to fly
+// (fx, fy on the map, length 0 to 1 the throttle), up or down (-1 to 1), where the turret aims (metres, `hasAim`),
+// the trigger and the boost. Fails if the pawn isn't riding.
+struct PilotCommand {
+    Entity pawn = kNoEntity;
+    float fx = 0.0f;
+    float fy = 0.0f;
+    float up = 0.0f;
+    float aimX = 0.0f;
+    float aimY = 0.0f;
+    float aimZ = 0.0f;
+    bool hasAim = false;
+    bool fire = false;
+    bool boost = false;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1294,7 +1337,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
-                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand>;
+                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
+                             JetJumpCommand, AircraftCommand, PilotCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

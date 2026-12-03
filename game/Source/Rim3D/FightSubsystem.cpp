@@ -2423,6 +2423,14 @@ void UFightSubsystem::UpdatePlayerInput()
 	{
 		return;  // F12 Unstuck: no actions while waiting (docs/design/earthworks.md)
 	}
+	if (const USimSubsystem* RideBridge = BridgeSource.Get(); RideBridge && RideBridge->GetSim())
+	{
+		const colony::ThingView* Rider = RideBridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
+		if (Rider && Rider->riding != 0)
+		{
+			return;  // riding a drone: its guns take the mouse and Space/C fly it (UAircraftSubsystem, aircraft.md)
+		}
+	}
 	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 	const bool bBuilding = Orders && Orders->IsDirectBuilding();
 	using Rim3DKeys::IsDown;

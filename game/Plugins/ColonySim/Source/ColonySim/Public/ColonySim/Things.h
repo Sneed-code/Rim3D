@@ -230,10 +230,10 @@ public:
 
     // Takes a thing off the map (removes its Position, frees its building cells). It still
     // exists, e.g. to be carried. Does nothing if it is not spawned.
-    void despawn(Entity thing);
+    COLONY_API void despawn(Entity thing);
 
     // Despawns if needed, then destroys the entity.
-    void destroy(Entity thing);
+    COLONY_API void destroy(Entity thing);
 
     // Where spawn, despawn and destroy report ThingSpawned, ThingDespawned and ThingDestroyed
     // events; null (the default) reports nothing. The sim points it at its event list.

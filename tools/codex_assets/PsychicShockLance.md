@@ -1,0 +1,2 @@
+# PsychicShockLance (budget 4k tris, 2048 textures + emissive)
+Game use: **psychic shock lance**, a one-use archotech artifact that knocks a person out with a psychic blast (ground item): a ~35 cm slender wand of smooth dark archotech alloy with a glowing violet crystal tip in a claw-like setting, an ornate grip of flowing organic lines, faint violet emissive seams. Separate parts: `Body`. Axis: hand-weapon convention.

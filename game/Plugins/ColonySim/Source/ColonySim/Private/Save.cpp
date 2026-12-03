@@ -5,6 +5,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Breeding.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
@@ -486,6 +487,7 @@ struct SaveEntity {
     std::optional<DodgeRoll> roll;          // section "feel"
     std::optional<SaveMotion> motion;       // section "motion"
     std::optional<Traverse> traverse;       // section "parkour" (docs/design/parkour.md)
+    std::optional<JumpPackFuel> jumpPackFuel;  // section "jumpPacks" (aircraft.md)
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
@@ -674,6 +676,7 @@ struct SaveData {
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
+    AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
     SaveDeep deep;                     // section "deep"
     std::vector<OutfitPolicy> outfits;  // section "apparel"; empty: the outfits the defs make
@@ -1101,10 +1104,44 @@ void saveAreaCommand(Ar& ar, Type& c) {
     }
 }
 
+// The jump pack and flying machine commands (docs/design/aircraft.md), one branch of the tail below.
+template <typename Ar, typename Type>
+void saveFlightCommand(Ar& ar, Type& c) {
+    if constexpr (std::is_same_v<Type, JetJumpCommand>) {
+        ar.value("pawn", c.pawn);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+    } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
+        ar.value("action", c.action);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Remove), "the save file has a bad aircraft command");
+        ar.text("def", c.def);
+        ar.value("id", c.id);
+        ar.value("pawn", c.pawn);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("yaw", c.yaw);
+        ar.value("faction", c.faction);
+    } else {
+        static_assert(std::is_same_v<Type, PilotCommand>, "save every flight command here");
+        ar.value("pawn", c.pawn);
+        ar.value("fx", c.fx);
+        ar.value("fy", c.fy);
+        ar.value("up", c.up);
+        ar.value("aimX", c.aimX);
+        ar.value("aimY", c.aimY);
+        ar.value("aimZ", c.aimZ);
+        ar.value("hasAim", c.hasAim);
+        ar.value("fire", c.fire);
+        ar.value("boost", c.boost);
+    }
+}
+
 // Second half of the command chain, split out because MSVC stops at 127 nested else-if blocks (C1061).
 template <typename Ar, typename Type>
 void saveCommandTail(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
+    if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand>) {
+        saveFlightCommand(ar, c);
+    } else if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
                   std::is_same_v<Type, DeleteAreaCommand> || std::is_same_v<Type, AssignAreaCommand>) {
         saveAreaCommand(ar, c);
     } else if constexpr (std::is_same_v<Type, StartRaidCommand>) {
@@ -2532,7 +2569,7 @@ template <typename Ar>
 void saveTraversePart(Ar& ar, Traverse& t) {
     ar.value("kind", t.kind);
     ar.value("landing", t.landing);
-    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::DownFace) && t.kind != TraverseKind::None &&
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Jet) && t.kind != TraverseKind::None &&
                    static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
                "the save file has a bad parkour move");
     ar.value("x0", t.x0);
@@ -4365,6 +4402,58 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
         });
     });
+    ar.section("jumpPacks", 1, [&] {  // a worn or lying jump pack's fuel (docs/design/aircraft.md)
+        saveParts(ar, "fuel", e, &SaveEntity::jumpPackFuel, [&](JumpPackFuel& f) {
+            ar.value("fuel", f.fuel);
+            ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
+        });
+    });
+    ar.section("aircraft", 1, [&] {  // flying machines (docs/design/aircraft.md)
+        ar.value("nextId", d.aircraft.nextId);
+        ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
+            ar.value("id", a.id);
+            ar.text("def", a.defName);
+            ar.value("faction", a.faction);
+            ar.value("phase", a.phase);
+            ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Wreck), "the save file has a bad aircraft phase");
+            ar.value("phaseStep", a.phaseStep);
+            ar.value("x", a.x);
+            ar.value("y", a.y);
+            ar.value("z", a.z);
+            ar.value("vx", a.vx);
+            ar.value("vy", a.vy);
+            ar.value("vz", a.vz);
+            ar.value("yaw", a.yaw);
+            ar.value("pitch", a.pitch);
+            ar.value("roll", a.roll);
+            ar.value("tilt", a.tilt);
+            ar.value("gear", a.gear);
+            ar.value("spin", a.spin);
+            ar.value("turretYaw", a.turretYaw);
+            ar.value("gunPitch", a.gunPitch);
+            ar.value("hp", a.hp);
+            ar.value("rider", a.rider);
+            ar.value("order", a.order);
+            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Return), "the save file has a bad aircraft order");
+            ar.value("cx", a.cx);
+            ar.value("cy", a.cy);
+            ar.value("padX", a.padX);
+            ar.value("padY", a.padY);
+            ar.value("padYaw", a.padYaw);
+            ar.value("target", a.target);
+            ar.value("retargetIn", a.retargetIn);
+            ar.value("run", a.run);
+            ar.value("gunCooldown", a.gunCooldown);
+            ar.value("burstLeft", a.burstLeft);
+            ar.value("rocketsLeft", a.rocketsLeft);
+            ar.value("rocketCooldown", a.rocketCooldown);
+            ar.value("muzzleNext", a.muzzleNext);
+            ar.value("shotsFired", a.shotsFired);
+            ar.value("spinRoll", a.spinRoll);
+            ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
+                       "the save file has a bad aircraft");
+        });
+    });
     ar.section("parkour", 2, [&] {  // vaults, climbs and falls under way, and standing on tops (docs/design/parkour.md)
         saveParts(ar, "traverse", e, &SaveEntity::traverse, [&](Traverse& t) { saveTraversePart(ar, t); });
         saveParts(ar, "perch", e, &SaveEntity::perch, [&](Perch& p) {
@@ -4933,6 +5022,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Traverse* traverse = reg.try_get<Traverse>(e)) {
         out.traverse = *traverse;
+    }
+    if (const JumpPackFuel* fuel = reg.try_get<JumpPackFuel>(e)) {
+        out.jumpPackFuel = *fuel;
     }
     if (const Perch* perch = reg.try_get<Perch>(e)) {
         out.perch = *perch;
@@ -5581,6 +5673,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.traverse) {
         reg.emplace<Traverse>(entity, *e.traverse);
     }
+    if (e.jumpPackFuel) {
+        reg.emplace<JumpPackFuel>(entity, *e.jumpPackFuel);
+    }
     if (e.perch) {
         reg.emplace<Perch>(entity, *e.perch);
     }
@@ -5994,6 +6089,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roofs = sim.roofCollapse_->state();
     d.areas = sim.areas_->saved();
     d.landing = sim.landing_->saved();
+    d.aircraft = sim.aircraft_->saved();
     d.severed = sim.health_->severedSaved();
     d.grime = sim.grime_->state();
     {
@@ -6493,6 +6589,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     if (!sim.landing_->restore(d.landing, error)) {
+        return false;
+    }
+    if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;
     }
     sim.health_->restoreSevered(d.severed);

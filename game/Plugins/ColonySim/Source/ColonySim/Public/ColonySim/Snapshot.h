@@ -128,6 +128,12 @@ struct ThingView {
     TraverseView traverse;
     bool perched = false;
     HangView hang;
+    // Riding a flying machine (docs/design/aircraft.md): its id (0 none); x, y and z are its seat, posture Sit.
+    uint32_t riding = 0;
+    // A worn jump pack's fuel (aircraft.md "Jump pack"): 0 to 1 of a full tank, -1 without one; `jumpPackJumps` the
+    // leaps left in it.
+    float jumpPackFuel = -1.0f;
+    int jumpPackJumps = 0;
     // Taking cover (docs/design/take-cover.md): back to it, sliding along it, leaning out at its ends.
     CoverView cover;
     // On stairs or a ladder (`climb` above 0, not a wall): a ladder, and going up (else down).
@@ -591,6 +597,36 @@ struct SeveredPieceView {
     float decay = 0.0f;
 };
 
+// A flying machine (docs/design/aircraft.md, Aircraft.h): where it is (metres; z above sea level), which way the nose
+// points (`yaw` radians, along (cos, sin) on the map), its pitch and roll (degrees), the fan rings' tilt (0 level to 1
+// cruise), the gear (1 down), the fans' spin (0 to 1), the turret's yaw off the nose and the gun's pitch (radians),
+// whether its gun fired this step, its phase (an AircraftPhase), hit points left (0 to 1), its rider and side.
+struct AircraftView {
+    uint32_t id = 0;
+    DefId def;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float vz = 0.0f;
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+    float roll = 0.0f;
+    float tilt = 0.0f;
+    float gear = 1.0f;
+    float spin = 0.0f;
+    float turretYaw = 0.0f;
+    float gunPitch = 0.0f;
+    bool firing = false;
+    uint8_t phase = 0;
+    float health = 1.0f;
+    float ground = 0.0f;  // the ground (or roof) under it
+    Entity rider = kNoEntity;
+    uint32_t faction = 1;
+    Entity target = kNoEntity;
+};
+
 struct ShuttleView {
     uint32_t id = 0;
     Entity building = kNoEntity;
@@ -990,6 +1026,7 @@ struct Snapshot {
     std::vector<CellPos> landingZone;
     uint64_t landingZoneChanges = ~0ULL;
     std::vector<ShuttleView> shuttles;
+    std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the
     // player stops that one); the raid squads on the map.

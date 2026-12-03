@@ -7,6 +7,7 @@
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 
+#include "FightSubsystem.h"
 #include "GunRangeSubsystem.h"
 #include "FreeHandSubsystem.h"
 #include "HandsOnSubsystem.h"
@@ -271,6 +272,43 @@ FVector2D AProtagonistPawn::TakePushIntent()
 	return Out;
 }
 
+bool AProtagonistPawn::TryJet()
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Actor = Pawns && Thing != colony::kNoEntity ? Pawns->FindPawn(Thing) : nullptr;
+	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	if (!Actor || !View || View->jumpPackFuel < 0.0f || View->riding != 0 || Bridge->GetSpeed() == 0)
+	{
+		return false;
+	}
+	const bool bAirborne = Actor->IsJumping() || View->traverse.kind == colony::TraverseKind::Drop;
+	if (!bAirborne)
+	{
+		return false;
+	}
+	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+	FVector Aim;
+	if (!Fight || !Fight->ComputeAimPoint(Aim))
+	{
+		// No crosshair point: straight ahead, as far as the pack goes.
+		const float Rad = FMath::DegreesToRadians(Yaw);
+		Aim = Bridge->GetWorldOrigin() + FVector((View->x + FMath::Cos(Rad) * 24.0f) * 100.0, (View->y + FMath::Sin(Rad) * 24.0f) * 100.0, 0.0);
+	}
+	const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
+	JetTarget = FVector2D(Sim.X, Sim.Y);
+	bJetWanted = true;
+	return true;
+}
+
+bool AProtagonistPawn::TakeJetRequest(FVector2D& OutTarget)
+{
+	const bool bOut = bJetWanted;
+	OutTarget = JetTarget;
+	bJetWanted = false;
+	return bOut;
+}
+
 bool AProtagonistPawn::TakeJumpRequest()
 {
 	const bool bOut = bJumpWanted;
@@ -403,7 +441,11 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		}
 		if (!bUnstucking && WasPressed(PC, ERim3DAction::Jump))
 		{
-			Jump();
+			// In the air with a jump pack: a burst to the crosshair instead (aircraft.md); on the ground, a jump.
+			if (!TryJet())
+			{
+				Jump();
+			}
 		}
 		if (WasPressed(PC, ERim3DAction::SwitchMode))
 		{

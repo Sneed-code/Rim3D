@@ -1,0 +1,2 @@
+# GeneExtractor (budget 25k tris, 2048 textures + emissive)
+Game use: **gene extractor**, Biotech's 1x2 cell (1.0 m wide, 2.0 m long, 1.3 m tall) medical pod a person lies in while a genepack is pulled from them: a padded reclining couch under a hinged armoured canopy with a tinted window, a needle-arm gantry over the chest, side machine with vials, coolant tank and an emissive monitor. Medical white, steel, cracked blue padding, grime. Separate parts: `Body`, `Canopy` (pivot on its hinge at the back edge, opens upward). Axis: building convention, head end toward +Y.

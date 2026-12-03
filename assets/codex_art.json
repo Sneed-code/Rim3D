@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator).",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator). Batch 18 (2026-12-03, docs/design/aircraft.md): the Neon kestrel gunship and jump pack and the Codex skyrider drone, prepped with their moving parts (turn none, origin kept: the vehicles' footprint centre on the ground, the pack's between the shoulder blades) and drawn by UAircraftSubsystem / the pawn's back prop; and 19 new Biotech, Royalty, Ideology and Anomaly things.",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -2735,6 +2735,250 @@
    "kind": "creature",
    "drop": [
     "Icosphere"
+   ]
+  },
+  "GrowthVat": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "size": [
+    1,
+    2,
+    2.0
+   ],
+   "parts": [
+    "Fluid"
+   ]
+  },
+  "GeneAssembler": {
+   "kind": "building",
+   "def": "GeneAssembler",
+   "size": [
+    2,
+    3,
+    1.8
+   ],
+   "parts": [
+    "Arms"
+   ]
+  },
+  "GeneExtractor": {
+   "kind": "building",
+   "def": "GeneExtractor",
+   "size": [
+    2,
+    2,
+    1.9
+   ],
+   "parts": [
+    "Canopy"
+   ]
+  },
+  "DeathrestCasket": {
+   "kind": "building",
+   "def": "DeathrestCasket",
+   "size": [
+    1,
+    2,
+    0.9
+   ],
+   "parts": [
+    "Lid"
+   ]
+  },
+  "SubcoreSoftscanner": {
+   "kind": "building",
+   "def": "SubcoreSoftscanner",
+   "size": [
+    2,
+    3,
+    2.0
+   ],
+   "parts": [
+    "ScanRing"
+   ]
+  },
+  "SubcoreRipscanner": {
+   "kind": "building",
+   "def": "SubcoreRipscanner",
+   "size": [
+    3,
+    2,
+    2.0
+   ],
+   "parts": [
+    "NeedleArm"
+   ]
+  },
+  "VanometricPowerCell": {
+   "kind": "building",
+   "def": "VanometricPowerCell",
+   "size": [
+    1,
+    2,
+    1.2
+   ],
+   "parts": [
+    "Sphere"
+   ]
+  },
+  "HoldingPlatform": {
+   "kind": "building",
+   "def": "HoldingPlatform",
+   "size": [
+    3,
+    3,
+    0.4
+   ]
+  },
+  "MechBooster": {
+   "kind": "building",
+   "def": "MechBooster",
+   "size": [
+    2,
+    2,
+    2.2
+   ],
+   "parts": [
+    "Dish"
+   ]
+  },
+  "GeneBank": {
+   "kind": "building",
+   "def": "GeneBank",
+   "size": [
+    2,
+    1,
+    1.3
+   ]
+  },
+  "Lectern": {
+   "kind": "building",
+   "def": "Lectern",
+   "size": [
+    1,
+    1,
+    1.2
+   ]
+  },
+  "Pew": {
+   "kind": "building",
+   "def": "Pew",
+   "size": [
+    3,
+    1,
+    1.0
+   ]
+  },
+  "Skullspike": {
+   "kind": "building",
+   "def": "Skullspike",
+   "size": [
+    1,
+    1,
+    2.0
+   ]
+  },
+  "Darktorch": {
+   "kind": "building",
+   "def": "Darktorch",
+   "size": [
+    1,
+    1,
+    1.6
+   ],
+   "parts": [
+    "Flame"
+   ]
+  },
+  "HemogenPack": {
+   "kind": "item",
+   "def": "HemogenPack",
+   "size": [
+    0.12,
+    0.06,
+    0.2
+   ]
+  },
+  "OrbitalTargeterPowerBeam": {
+   "kind": "item",
+   "def": "OrbitalTargeterPowerBeam",
+   "size": [
+    0.3,
+    0.1,
+    0.15
+   ]
+  },
+  "PsychicShockLance": {
+   "kind": "item",
+   "def": "PsychicShockLance",
+   "size": [
+    0.6,
+    0.1,
+    0.1
+   ]
+  },
+  "PsychicInsanityLance": {
+   "kind": "item",
+   "def": "PsychicInsanityLance",
+   "size": [
+    0.6,
+    0.1,
+    0.1
+   ]
+  },
+  "Apparel_AdvancedHelmet": {
+   "kind": "item",
+   "def": "Apparel_AdvancedHelmet",
+   "size": [
+    0.24,
+    0.28,
+    0.26
+   ]
+  },
+  "Gunship_Kestrel": {
+   "kind": "building",
+   "def": "Gunship_Kestrel",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "NacelleL",
+    "NacelleR",
+    "FanL",
+    "FanR",
+    "GearNose",
+    "GearL",
+    "GearR",
+    "ChinTurret",
+    "ChinGun",
+    "Barrels"
+   ]
+  },
+  "Drone_Skyrider": {
+   "kind": "building",
+   "def": "Drone_Skyrider",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "DuctFL",
+    "DuctFR",
+    "DuctBL",
+    "DuctBR",
+    "FanFL",
+    "FanFR",
+    "FanBL",
+    "FanBR",
+    "Turret",
+    "Gun"
+   ]
+  },
+  "Apparel_PackJumpNeon": {
+   "kind": "item",
+   "def": "Apparel_PackJump",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "FlameL",
+    "FlameR"
    ]
   }
  },
@@ -6401,6 +6645,589 @@
     "slotTextureDir": "assets/raw/codex/SleepAccelerator",
     "normalOpenGL": true,
     "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GrowthVat",
+    "fbx": "assets/raw/codex/GrowthVat/GrowthVat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GrowthVat",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GrowthVat_Fluid",
+    "fbx": "assets/raw/codex/GrowthVat/GrowthVat_Fluid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GrowthVat",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GeneAssembler",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GeneAssembler",
+    "fbx": "assets/raw/codex/GeneAssembler/GeneAssembler_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GeneAssembler",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GeneAssembler",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GeneAssembler_Arms",
+    "fbx": "assets/raw/codex/GeneAssembler/GeneAssembler_Arms_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GeneAssembler",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GeneExtractor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GeneExtractor",
+    "fbx": "assets/raw/codex/GeneExtractor/GeneExtractor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GeneExtractor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GeneExtractor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GeneExtractor_Canopy",
+    "fbx": "assets/raw/codex/GeneExtractor/GeneExtractor_Canopy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GeneExtractor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DeathrestCasket",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "DeathrestCasket",
+    "fbx": "assets/raw/codex/DeathrestCasket/DeathrestCasket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/DeathrestCasket",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DeathrestCasket",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "DeathrestCasket_Lid",
+    "fbx": "assets/raw/codex/DeathrestCasket/DeathrestCasket_Lid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/DeathrestCasket",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SubcoreSoftscanner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SubcoreSoftscanner",
+    "fbx": "assets/raw/codex/SubcoreSoftscanner/SubcoreSoftscanner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreSoftscanner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SubcoreSoftscanner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SubcoreSoftscanner_ScanRing",
+    "fbx": "assets/raw/codex/SubcoreSoftscanner/SubcoreSoftscanner_ScanRing_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreSoftscanner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SubcoreRipscanner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SubcoreRipscanner",
+    "fbx": "assets/raw/codex/SubcoreRipscanner/SubcoreRipscanner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreRipscanner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SubcoreRipscanner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SubcoreRipscanner_NeedleArm",
+    "fbx": "assets/raw/codex/SubcoreRipscanner/SubcoreRipscanner_NeedleArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreRipscanner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "VanometricPowerCell",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "VanometricPowerCell",
+    "fbx": "assets/raw/codex/VanometricPowerCell/VanometricPowerCell_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VanometricPowerCell",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "VanometricPowerCell",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "VanometricPowerCell_Sphere",
+    "fbx": "assets/raw/codex/VanometricPowerCell/VanometricPowerCell_Sphere_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VanometricPowerCell",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HoldingPlatform",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HoldingPlatform",
+    "fbx": "assets/raw/codex/HoldingPlatform/HoldingPlatform_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HoldingPlatform",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechBooster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MechBooster",
+    "fbx": "assets/raw/codex/MechBooster/MechBooster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechBooster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechBooster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MechBooster_Dish",
+    "fbx": "assets/raw/codex/MechBooster/MechBooster_Dish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechBooster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GeneBank",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GeneBank",
+    "fbx": "assets/raw/codex/GeneBank/GeneBank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GeneBank",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Lectern",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Lectern",
+    "fbx": "assets/raw/codex/Lectern/Lectern_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Lectern",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Pew",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Pew",
+    "fbx": "assets/raw/codex/Pew/Pew_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Pew",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Skullspike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Skullspike",
+    "fbx": "assets/raw/codex/Skullspike/Skullspike_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Skullspike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Darktorch",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Darktorch",
+    "fbx": "assets/raw/codex/Darktorch/Darktorch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Darktorch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Darktorch",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Darktorch_Flame",
+    "fbx": "assets/raw/codex/Darktorch/Darktorch_Flame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Darktorch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HemogenPack",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HemogenPack",
+    "fbx": "assets/raw/codex/HemogenPack/HemogenPack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HemogenPack",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrbitalTargeterPowerBeam",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrbitalTargeterPowerBeam",
+    "fbx": "assets/raw/codex/OrbitalTargeterPowerBeam/OrbitalTargeterPowerBeam_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrbitalTargeterPowerBeam",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicShockLance",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicShockLance",
+    "fbx": "assets/raw/codex/PsychicShockLance/PsychicShockLance_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicShockLance",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicInsanityLance",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicInsanityLance",
+    "fbx": "assets/raw/codex/PsychicInsanityLance/PsychicInsanityLance_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicInsanityLance",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_AdvancedHelmet",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Apparel_AdvancedHelmet",
+    "fbx": "assets/raw/codex/Apparel_AdvancedHelmet/Apparel_AdvancedHelmet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_AdvancedHelmet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_NacelleL",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_NacelleL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_NacelleR",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_NacelleR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_FanL",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_FanL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_FanR",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_FanR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_GearNose",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_GearNose_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_GearL",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_GearL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_GearR",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_GearR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_ChinTurret",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_ChinTurret_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_ChinGun",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_ChinGun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Gunship_Kestrel",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Gunship_Kestrel_Barrels",
+    "fbx": "assets/raw/codex/Gunship_Kestrel/Gunship_Kestrel_Barrels_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Gunship_Kestrel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_DuctFL",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_DuctFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_DuctFR",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_DuctFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_DuctBL",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_DuctBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_DuctBR",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_DuctBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_FanFL",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_FanFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_FanFR",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_FanFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_FanBL",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_FanBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_FanBR",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_FanBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_Turret",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_Turret_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Drone_Skyrider",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Drone_Skyrider_Gun",
+    "fbx": "assets/raw/codex/Drone_Skyrider/Drone_Skyrider_Gun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Skyrider",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PackJump",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Apparel_PackJumpNeon",
+    "fbx": "assets/raw/codex/Apparel_PackJumpNeon/Apparel_PackJumpNeon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PackJumpNeon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PackJump",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Apparel_PackJumpNeon_FlameL",
+    "fbx": "assets/raw/codex/Apparel_PackJumpNeon/Apparel_PackJumpNeon_FlameL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PackJumpNeon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_PackJump",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Apparel_PackJumpNeon_FlameR",
+    "fbx": "assets/raw/codex/Apparel_PackJumpNeon/Apparel_PackJumpNeon_FlameR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_PackJumpNeon",
+    "normalOpenGL": true
    }
   }
  ]

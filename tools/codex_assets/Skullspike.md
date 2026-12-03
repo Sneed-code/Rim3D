@@ -1,0 +1,2 @@
+# Skullspike (budget 6k tris, 2048 textures)
+Game use: **skullspike**, Ideology's 1x1 cell grim trophy pole (2.2 m tall): a rough wooden stake stuck in a pile of stones with five human skulls jammed onto short spikes along it, rawhide strips and old rope wrapped round, a crow feather or two. Old yellowed bone (no flesh), weathered wood, moss at the base. Separate parts: `Body`. Axis: building convention.

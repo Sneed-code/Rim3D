@@ -1,0 +1,2 @@
+# Darktorch (budget 5k tris, 2048 textures + emissive)
+Game use: **darktorch**, Ideology's wood-burning 1x1 torch that gives a dim, eerie purple-blue light (for darkness-loving people): a 1.6 m wrought-iron standing torch on a three-legged base, an iron basket bowl at the top with charred fungus-wood chunks, a separate flame mesh of deep violet-blue flame tongues. Black iron, soot, rust. Separate parts: `Body`, `Flame` (its own material ending `_Glow`, violet-blue emissive with soft fading edges, pivot at the bowl centre). Axis: building convention.

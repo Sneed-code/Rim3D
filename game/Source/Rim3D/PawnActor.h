@@ -157,6 +157,9 @@ public:
 	bool IsHairHidden() const { return bHairHidden; }
 	/** How many times the worn meshes were remade (not just retinted). */
 	int32 GetApparelRebuilds() const { return ApparelRebuilds; }
+	/** How hard a worn jump pack's flames burn now, 0 to 1 (smoke test). */
+	float GetJetBurn() const { return JetBurn; }
+	int32 GetJetFlameCount() const { return JetFlames.Num(); }
 
 	/** Hides or shows the whole pawn, MetaHuman included (first person view hides the player's own body). */
 	void SetBodyHidden(bool bHide);
@@ -386,6 +389,11 @@ private:
 	void ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted);
 	/** A worn piece's rigid head model (`visual.headProp`) on the MakeHuman head bone, or null to draw its cuts. */
 	UStaticMeshComponent* MakeHeadProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
+	/** A worn piece's rigid back model (`visual.backProp`, the jump pack) on its spine bone, with its flames (hidden) added
+	 *  to JetFlames; null if it has none. */
+	UStaticMeshComponent* MakeBackProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
+	/** Shows a jump pack's flames while it burns (a Jet traverse), flickering, and a blue light under the pack. */
+	void UpdateJetFlames(bool bBurning, float DeltaSeconds);
 	void StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piece) const;
 	/** The body's skin-under-clothes bits (custom primitive data 30/31): skin a worn garment covers is cut away. */
 	void SetMakeHumanCoverBits(uint32 Bits);
@@ -482,6 +490,14 @@ private:
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
+	/** The jump pack's flame meshes (part of WornMeshes) and their rest scale, and the light they cast. */
+	TArray<TObjectPtr<UStaticMeshComponent>> JetFlames;
+	TArray<FVector> JetFlameScales;
+	UPROPERTY()
+	TObjectPtr<class UPointLightComponent> JetLight;
+	float JetBurn = 0.0f;
+	float JetClock = 0.0f;
+	bool bJetWasBurning = false;
 
 	void SpawnRagdollFloor();
 	/** Lays the ragdoll's floor on the ground under this point (the body's hips once it moves). */

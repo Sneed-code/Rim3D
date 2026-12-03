@@ -2702,6 +2702,28 @@ void CombatSystem::step(Rng& rng) {
             hit.y = ny;
             hit.z = nz;
         }
+        // A flying machine in the way first (Aircraft.h): the shot ends on it.
+        if (airTest_) {
+            float airT = 1.0f;
+            uint32_t airId = 0;
+            if (airTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, airT, airId) &&
+                (hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone || airT < hit.t)) {
+                TraceHit air;
+                air.kind = ProjectileHitKind::Gone;
+                air.t = airT;
+                air.x = p.x + (nx - p.x) * airT;
+                air.y = p.y + (ny - p.y) * airT;
+                air.z = p.z + (nz - p.z) * airT;
+                const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
+                ++airHits_;
+                if (airHit_) {
+                    airHit_(airId, amount, p.launcher);
+                }
+                impact(shot, p, air);
+                reg.destroy(shot);
+                continue;
+            }
+        }
         if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
             breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, p.launcher);
         }
