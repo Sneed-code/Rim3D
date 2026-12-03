@@ -831,6 +831,25 @@ TEST_CASE("Doors over walls: a wall's blueprint or frame is replaced by the door
     CHECK(sim.construction().siteAt(CellPos{14, 10, 0}) == door2);
 }
 
+TEST_CASE("Doors over walls: a door takes the material of the wall it goes in") {
+    // sneed 2026-12-03: "door color should match the wall it's in".
+    Sim sim = buildSim();
+    for (int x = 30; x <= 34; ++x) {
+        BUILD_REQUIRE(buildPlace(sim, "Wall", "Steel", CellPos{x, 30, 0}) != kNoEntity);
+    }
+    const Entity over = buildPlace(sim, "Door", "WoodLog", CellPos{32, 30, 0});
+    BUILD_REQUIRE(over != kNoEntity);
+    CHECK(buildSite(sim, over)->stuff == sim.defs().idOf("Things", "Steel"));
+    // Beside a wall (not over one): the wall's material too.
+    const Entity beside = buildPlace(sim, "Door", "WoodLog", CellPos{35, 30, 0});
+    BUILD_REQUIRE(beside != kNoEntity);
+    CHECK(buildSite(sim, beside)->stuff == sim.defs().idOf("Things", "Steel"));
+    // No wall near: the material picked.
+    const Entity alone = buildPlace(sim, "Door", "WoodLog", CellPos{40, 40, 0});
+    BUILD_REQUIRE(alone != kNoEntity);
+    CHECK(buildSite(sim, alone)->stuff == sim.defs().idOf("Things", "WoodLog"));
+}
+
 TEST_CASE("Doors over walls: cancelling the door keeps the wall, and a save with a door over a wall loads back") {
     Sim sim = buildSim();
     const Entity wall = buildSpawn(sim, "Wall", CellPos{14, 10, 0});

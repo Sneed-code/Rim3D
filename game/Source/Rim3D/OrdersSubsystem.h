@@ -153,6 +153,15 @@ public:
 	colony::DragShape GetBuildShape() const { return BuildShape; }
 	void SetBuildShape(colony::DragShape Shape) { BuildShape = Shape; }
 
+	// ---- Orders on selected things (sneed 2026-12-03) ---------------------------------------
+	/** Under the selected thing's name: Cancel (C) for plans and frames, Deconstruct (X, again to take the mark off), and the
+	 *  hotkeys for them. Every selected thing takes the order. */
+	void DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale);
+	/** Marks the built ones to be taken down, or takes the marks off if every one is marked already. Count of commands. */
+	int32 ToggleDeconstruct(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** Takes back the plans and frames among them. Count of commands. */
+	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+
 	// ---- Tools ------------------------------------------------------------------------------
 	EOrderTool GetTool() const { return Tool; }
 	/** Picks a tool; stops a drag in progress. Build keeps the building last chosen. */
@@ -306,6 +315,9 @@ private:
 		colony::DragShape Drag = colony::DragShape::Single;
 		int32 SizeX = 1;
 		int32 SizeY = 1;
+		/** The "Floor" tile (sneed 2026-12-03): the wood floor and stone tiles as one entry, the floor made by the material
+		 *  picked (wood: the wood floor; stone blocks: stone tiles of that stone). Set on the wood floor's entry. */
+		bool bFloorGroup = false;
 	};
 	struct FStuffOption
 	{
@@ -330,6 +342,21 @@ private:
 	void ReadBuildOptions();
 	void RefreshStuffOptions();
 	colony::DefId BestStuffFor(colony::DefId Def) const;
+	/** The material a newly picked building starts with: the last one picked for it (remembered between games), else wood
+	 *  if it can be made of wood, else the most on the map. */
+	colony::DefId ChooseStuffFor(colony::DefId Def) const;
+	/** Picks a material for the building in hand and remembers it for that building. On the Floor tile wood swaps to the
+	 *  wood floor and a stone to stone tiles. */
+	void PickStuff(colony::DefId Stuff);
+	/** The key a building's remembered material is kept under ("Floor" for the Floor tile's floors). */
+	FString StuffMemoryKey(colony::DefId Def) const;
+	/** True if Def is the wood floor or stone tiles while they share the Floor tile. */
+	bool IsFloorGroupDef(colony::DefId Def) const;
+	/** The material shown as picked: BuildStuff, or wood for the wood floor on the Floor tile. */
+	colony::DefId ShownStuff() const;
+	/** The right-click material list of a build tile (sneed 2026-12-03). */
+	void DrawStuffPopup(const colony::Sim& Sim, float Scale);
+	colony::DefId StuffPopupDef;
 	colony::CellRect DragRect() const;
 	/** The ground height at a cell's middle, cm on the 25 cm step (Level earth). */
 	int32 LevelHeightAtCm(colony::CellPos Cell) const;

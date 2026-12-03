@@ -1012,6 +1012,13 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 					ImGui::TableNextColumn();
 					++Column;
 					ImGui::PushID(PId(Pawn) * 64 + Index);
+					// Each cell sits centred under its work's name (sneed 2026-12-03: "work tiles should be centered under text").
+					const float CellWidth = 30.0f * Scale;
+					const float ColumnRoom = ImGui::GetContentRegionAvail().x;
+					if (ColumnRoom > CellWidth)
+					{
+						ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ColumnRoom - CellWidth) * 0.5f);
+					}
 					if (!Settings || Index >= static_cast<int32>(Settings->entries.size()))
 					{
 						PText(TEXT("."));
@@ -1025,7 +1032,7 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 						const int32 Priority = Settings->entries[Index].priority;
 						ImGui::PushStyleColor(ImGuiCol_Button, PriorityColor(Priority));
 						const FString Label = Priority == 0 ? FString(TEXT("-")) : FString::FromInt(Priority);
-						ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(30.0f * Scale, 0.0f));
+						ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(CellWidth, 0.0f));
 						ImGui::PopStyleColor();
 						if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
 						{

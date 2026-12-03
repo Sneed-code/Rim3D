@@ -18,6 +18,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
@@ -28,6 +29,7 @@
 #include "HudLayout.h"
 
 #include "BuildingSubsystem.h"
+#include "ColonyHudSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
@@ -497,6 +499,17 @@ void UOrdersSubsystem::ReadBuildOptions()
 			Option.Drag = Entry.drag;
 			Option.SizeX = FMath::Max(1, Entry.sizeX);
 			Option.SizeY = FMath::Max(1, Entry.sizeY);
+			// One "Floor" tile for the wood floor and stone tiles (sneed 2026-12-03: "replace wooden floor with Floor... it
+			// has material choices"): stone tiles go under the wood floor's tile, by the stone picked.
+			if (Entry.floor && Entry.defName == "StoneTile" && Sim.defs().find("Terrain", "WoodFloor") != nullptr)
+			{
+				continue;
+			}
+			if (Entry.floor && Entry.defName == "WoodFloor" && Sim.defs().find("Terrain", "StoneTile") != nullptr)
+			{
+				Option.bFloorGroup = true;
+				Option.Label = TEXT("Floor");
+			}
 			BuildOptions.Add(Option);
 		}
 	}
@@ -510,7 +523,111 @@ void UOrdersSubsystem::ReadBuildOptions()
 
 const UOrdersSubsystem::FBuildOption* UOrdersSubsystem::FindOption(colony::DefId Def) const
 {
-	return BuildOptions.FindByPredicate([Def](const FBuildOption& Option) { return Option.Def == Def; });
+	if (const FBuildOption* Found = BuildOptions.FindByPredicate([Def](const FBuildOption& Option) { return Option.Def == Def; }))
+	{
+		return Found;
+	}
+	// Stone tiles are on the Floor tile.
+	return IsFloorGroupDef(Def) ? BuildOptions.FindByPredicate([](const FBuildOption& Option) { return Option.bFloorGroup; }) : nullptr;
+}
+
+bool UOrdersSubsystem::IsFloorGroupDef(colony::DefId Def) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Def.valid() || !Bridge || !Bridge->GetSim() || !BuildOptions.ContainsByPredicate([](const FBuildOption& Option) { return Option.bFloorGroup; }))
+	{
+		return false;
+	}
+	const colony::DefDatabase& Defs = Bridge->GetSim()->defs();
+	return Def == Defs.idOf("Terrain", "WoodFloor") || Def == Defs.idOf("Terrain", "StoneTile");
+}
+
+FString UOrdersSubsystem::StuffMemoryKey(colony::DefId Def) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Def.valid() || !Bridge || !Bridge->GetSim())
+	{
+		return FString();
+	}
+	return IsFloorGroupDef(Def) ? FString(TEXT("Floor")) : FString(UTF8_TO_TCHAR(Bridge->GetSim()->defs().get(Def).defName().c_str()));
+}
+
+colony::DefId UOrdersSubsystem::ShownStuff() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (Bridge && Bridge->GetSim() && IsFloorGroupDef(BuildDef) && BuildDef == Bridge->GetSim()->defs().idOf("Terrain", "WoodFloor"))
+	{
+		return Bridge->GetSim()->defs().idOf("Things", "WoodLog");
+	}
+	return BuildStuff;
+}
+
+colony::DefId UOrdersSubsystem::ChooseStuffFor(colony::DefId Def) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim() || !Def.valid())
+	{
+		return colony::DefId();
+	}
+	const colony::Sim& Sim = *Bridge->GetSim();
+	const std::vector<colony::StuffChoice> Choices = colony::BuildPlanner(Sim).stuffChoices(Sim.defs().get(Def).defName());
+	if (Choices.empty())
+	{
+		return colony::DefId();
+	}
+	const auto Fits = [&Choices](const std::string& Name)
+	{
+		return std::any_of(Choices.begin(), Choices.end(), [&Name](const colony::StuffChoice& Choice) { return Choice.defName == Name; });
+	};
+	// The last material picked for it (sneed 2026-12-03: "whenever you choose a material it stays on that default for future
+	// use until changed").
+	FString Remembered;
+	if (GConfig && GConfig->GetString(TEXT("Rim3D.BuildStuff"), *StuffMemoryKey(Def), Remembered, GGameUserSettingsIni) && Fits(TCHAR_TO_UTF8(*Remembered)))
+	{
+		return Sim.defs().idOf("Things", TCHAR_TO_UTF8(*Remembered));
+	}
+	// Wood is the go-to, whether or not any lies on the map yet (a plan waits for it).
+	if (Fits("WoodLog"))
+	{
+		return Sim.defs().idOf("Things", "WoodLog");
+	}
+	return Sim.defs().idOf("Things", Choices.front().defName);
+}
+
+void UOrdersSubsystem::PickStuff(colony::DefId Stuff)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim() || !BuildDef.valid() || !Stuff.valid())
+	{
+		return;
+	}
+	const colony::DefDatabase& Defs = Bridge->GetSim()->defs();
+	const FString Key = StuffMemoryKey(BuildDef);
+	if (IsFloorGroupDef(BuildDef))
+	{
+		// The Floor tile: wood makes the wood floor, a stone stone tiles of it.
+		if (Stuff == Defs.idOf("Things", "WoodLog"))
+		{
+			BuildDef = Defs.idOf("Terrain", "WoodFloor");
+			BuildStuff = colony::DefId();
+		}
+		else
+		{
+			BuildDef = Defs.idOf("Terrain", "StoneTile");
+			BuildStuff = Stuff;
+		}
+	}
+	else
+	{
+		BuildStuff = Stuff;
+	}
+	PlanSignature = 0;
+	if (GConfig && !Key.IsEmpty())
+	{
+		GConfig->SetString(TEXT("Rim3D.BuildStuff"), *Key, UTF8_TO_TCHAR(Defs.get(Stuff).defName().c_str()), GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	RefreshStuffOptions();
 }
 
 void UOrdersSubsystem::RefreshStuffOptions()
@@ -523,8 +640,23 @@ void UOrdersSubsystem::RefreshStuffOptions()
 	}
 	const colony::Sim& Sim = *Bridge->GetSim();
 	StuffOptionsSeconds = Bridge->GetCurrentSnapshot().gameSeconds;
-	// The stuffs that fit, the most on the map first (BuildPlanner::stuffChoices), for buildings and floors alike.
-	for (const colony::StuffChoice& Choice : colony::BuildPlanner(Sim).stuffChoices(Sim.defs().get(BuildDef).defName()))
+	// The stuffs that fit, the most on the map first (BuildPlanner::stuffChoices), for buildings and floors alike. Every one is
+	// listed, none on the map or not (sneed 2026-12-03: wood was missing from the wall's list).
+	std::string ChoicesOf = Sim.defs().get(BuildDef).defName();
+	if (IsFloorGroupDef(BuildDef))
+	{
+		// The Floor tile: wood first (the wood floor), then the stones (stone tiles).
+		FStuffOption Wood;
+		Wood.Def = Sim.defs().idOf("Things", "WoodLog");
+		Wood.Label = TEXT("Wood");
+		Wood.InStock = colony::BuildPlanner(Sim).onMap(Wood.Def);
+		if (Wood.Def.valid())
+		{
+			StuffOptions.Add(Wood);
+		}
+		ChoicesOf = "StoneTile";
+	}
+	for (const colony::StuffChoice& Choice : colony::BuildPlanner(Sim).stuffChoices(ChoicesOf))
 	{
 		FStuffOption Option;
 		Option.Def = Sim.defs().idOf("Things", Choice.defName);
@@ -580,7 +712,7 @@ void UOrdersSubsystem::SetTool(EOrderTool NewTool)
 			{
 				BuildDef = Option.Def;
 				BuildShape = Option.Drag;
-				BuildStuff = BestStuffFor(BuildDef);
+				BuildStuff = ChooseStuffFor(BuildDef);
 				RefreshStuffOptions();
 				break;
 			}
@@ -621,8 +753,34 @@ bool UOrdersSubsystem::SelectBuilding(const FString& DefName, const FString& Stu
 	BuildDef = Id;
 	BuildShape = Shape;
 	BuildRot = colony::Rot4::North;
+	PlanSignature = 0;
 	RefreshStuffOptions();
-	BuildStuff = BestStuffFor(Id);
+	if (Option->bFloorGroup)
+	{
+		// The Floor tile: the remembered material picks the floor (wood floor or stone tiles).
+		FString Remembered;
+		const colony::DefId Wood = Defs.idOf("Things", "WoodLog");
+		colony::DefId Picked = Wood;
+		if (GConfig && GConfig->GetString(TEXT("Rim3D.BuildStuff"), TEXT("Floor"), Remembered, GGameUserSettingsIni))
+		{
+			const colony::DefId Wanted = Defs.idOf("Things", TCHAR_TO_UTF8(*Remembered));
+			if (StuffOptions.ContainsByPredicate([Wanted](const FStuffOption& Choice) { return Choice.Def == Wanted; }))
+			{
+				Picked = Wanted;
+			}
+		}
+		if (Picked != Wood && Picked.valid())
+		{
+			BuildDef = Defs.idOf("Terrain", "StoneTile");
+			BuildStuff = Picked;
+		}
+		else
+		{
+			BuildStuff = colony::DefId();
+		}
+		return true;
+	}
+	BuildStuff = ChooseStuffFor(Id);
 	if (!Stuff.IsEmpty())
 	{
 		const colony::DefId Wanted = Defs.idOf("Things", TCHAR_TO_UTF8(*Stuff));
@@ -687,8 +845,9 @@ bool UOrdersSubsystem::CycleStuff()
 	{
 		return false;
 	}
-	const int32 Index = StuffOptions.IndexOfByPredicate([this](const FStuffOption& Option) { return Option.Def == BuildStuff; });
-	BuildStuff = StuffOptions[(Index + 1 + StuffOptions.Num()) % StuffOptions.Num()].Def;
+	const colony::DefId Shown = ShownStuff();
+	const int32 Index = StuffOptions.IndexOfByPredicate([Shown](const FStuffOption& Option) { return Option.Def == Shown; });
+	PickStuff(StuffOptions[(Index + 1 + StuffOptions.Num()) % StuffOptions.Num()].Def);
 	return true;
 }
 
@@ -1163,6 +1322,129 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 		FlushIfPaused();
 	}
 	return CommandsSent - SentBefore;
+}
+
+// ---- Orders on selected things -----------------------------------------------------------------
+
+int32 UOrdersSubsystem::ToggleDeconstruct(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	TArray<const colony::ThingView*> Built;
+	bool bAllMarked = true;
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (View && View->category == colony::ThingCategory::Building && View->stage == colony::ConstructionStage::Built)
+		{
+			Built.Add(View);
+			bAllMarked = bAllMarked && View->markedForDeconstruct;
+		}
+	}
+	const int32 SentBefore = CommandsSent;
+	for (const colony::ThingView* View : Built)
+	{
+		// X again takes the mark off (a toggle); a colonist with Construction work does the taking down.
+		if (bAllMarked)
+		{
+			Submit(colony::CancelBuildCommand{View->id});
+		}
+		else if (!View->markedForDeconstruct)
+		{
+			Submit(colony::DeconstructCommand{View->id});
+		}
+	}
+	if (CommandsSent > SentBefore)
+	{
+		Say(bAllMarked ? FString(TEXT("Deconstruct cancelled")) : FString(TEXT("Marked to take down")));
+		FlushIfPaused();
+	}
+	return CommandsSent - SentBefore;
+}
+
+int32 UOrdersSubsystem::CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const int32 SentBefore = CommandsSent;
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (View && View->category == colony::ThingCategory::Building && View->stage != colony::ConstructionStage::Built)
+		{
+			Submit(colony::CancelBuildCommand{View->id});
+		}
+	}
+	if (CommandsSent > SentBefore)
+	{
+		Say(TEXT("Plan cancelled"));
+		FlushIfPaused();
+	}
+	return CommandsSent - SentBefore;
+}
+
+void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	int32 Plans = 0;
+	int32 Built = 0;
+	int32 Marked = 0;
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (!View || View->category != colony::ThingCategory::Building)
+		{
+			continue;
+		}
+		if (View->stage != colony::ConstructionStage::Built)
+		{
+			++Plans;
+		}
+		else
+		{
+			++Built;
+			Marked += View->markedForDeconstruct ? 1 : 0;
+		}
+	}
+	if (Plans == 0 && Built == 0)
+	{
+		return;
+	}
+	// The hotkeys work while the Build menu (whose tiles have their own letters) is shut and nothing is typed.
+	bool bCancelKey = false;
+	bool bDeconstructKey = false;
+	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	if (!ImGui::GetIO().WantTextInput && !bBuildMenuOpen && Tool == EOrderTool::None && !(Hud && Hud->IsGameMenuOpen()))
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
+			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
+		}
+	}
+	const ImVec2 Size(0.0f, ImGui::GetFrameHeight() * 1.15f);
+	bool bFirst = true;
+	if (Plans > 0)
+	{
+		if (ColonyHud::Button(TEXT("Cancel (C)##SelCancel"), false, Size) || bCancelKey)
+		{
+			CancelPlans(Bridge, Things);
+		}
+		ColonyHud::Tip(TEXT("Take the plan back; what was brought to it is put on the ground"));
+		bFirst = false;
+	}
+	if (Built > 0)
+	{
+		if (!bFirst)
+		{
+			ImGui::SameLine();
+		}
+		const bool bAllMarked = Marked == Built;
+		if (ColonyHud::Button(TEXT("Deconstruct (X)##SelDeconstruct"), bAllMarked, Size) || bDeconstructKey)
+		{
+			ToggleDeconstruct(Bridge, Things);
+		}
+		ColonyHud::Tip(bAllMarked ? FString(TEXT("Marked: a builder will take it down. X again takes the mark off"))
+			: FString(TEXT("Have a builder take it down; half the materials come back")));
+	}
 }
 
 // ---- Fighting ----------------------------------------------------------------------------------
@@ -2258,6 +2540,28 @@ void UOrdersSubsystem::UpdateTileIcons()
 	++Stats.TileIconsMade;
 }
 
+void UOrdersSubsystem::DrawStuffPopup(const colony::Sim& Sim, float Scale)
+{
+	if (!ImGui::BeginPopup("##StuffPick"))
+	{
+		return;
+	}
+	ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("Made of"));
+	ImGui::Separator();
+	const colony::DefId Shown = ShownStuff();
+	for (int32 Index = 0; Index < StuffOptions.Num(); ++Index)
+	{
+		const FStuffOption& Option = StuffOptions[Index];
+		const FString Line = FString::Printf(TEXT("%s   %d on the map##pick%d"), *Option.Label, Option.InStock, Index);
+		if (ImGui::Selectable(TCHAR_TO_UTF8(*Line), Option.Def == Shown, 0, ImVec2(240.0f * Scale, 0.0f)))
+		{
+			PickStuff(Option.Def);
+			ImGui::CloseCurrentPopup();
+		}
+	}
+	ImGui::EndPopup();
+}
+
 void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 {
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
@@ -2440,7 +2744,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		if (Tile.Option)
 		{
 			const bool bDiagonalNow = BuildShape == colony::DragShape::Diagonal;
-			if (Tool == EOrderTool::Build && BuildDef == Tile.Option->Def && bDiagonalNow == Tile.bDiagonal)
+			if (Tool == EOrderTool::Build && (BuildDef == Tile.Option->Def || (Tile.Option->bFloorGroup && IsFloorGroupDef(BuildDef))) && bDiagonalNow == Tile.bDiagonal)
 			{
 				CancelTool();
 			}
@@ -2508,7 +2812,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 					ImGui::SameLine();
 				}
 				const bool bLocked = Tile.Option && !Tile.Option->Locked.IsEmpty();
-				const bool bActive = Tile.Option ? (Tool == EOrderTool::Build && BuildDef == Tile.Option->Def &&
+				const bool bActive = Tile.Option ? (Tool == EOrderTool::Build && (BuildDef == Tile.Option->Def || (Tile.Option->bFloorGroup && IsFloorGroupDef(BuildDef))) &&
 					(Tile.Option->DefName != TEXT("Wall") || (BuildShape == colony::DragShape::Diagonal) == Tile.bDiagonal))
 					: (Tool == Tile.TileTool && Tool != EOrderTool::None);
 				ImGui::PushID(Index);
@@ -2527,6 +2831,21 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				else
 				{
 					bClicked = ImGui::Button("##tile", ImVec2(TileSize, TileHeight));
+				}
+				// Right click: the list of materials it can be made of (sneed 2026-12-03); the pick is kept for next time.
+				if (Tile.Option && !bLocked && ImGui::IsItemClicked(ImGuiMouseButton_Right))
+				{
+					const bool bInHand = Tool == EOrderTool::Build && (BuildDef == Tile.Option->Def || (Tile.Option->bFloorGroup && IsFloorGroupDef(BuildDef)));
+					if (!bInHand)
+					{
+						Activate(Tile);
+					}
+					RefreshStuffOptions();
+					if (!StuffOptions.IsEmpty())
+					{
+						StuffPopupDef = Tile.Option->Def;
+						ImGui::OpenPopup("##StuffPick");
+					}
 				}
 				{
 					// A long name wraps word by word at 90% of the text size (up to three lines), and shrinks only if a single word
@@ -2655,6 +2974,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				}
 				ImGui::PopID();
 			}
+			DrawStuffPopup(Sim, Scale);
 			BuildTilesHeight = FMath::Min(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y + ImGui::GetStyle().WindowPadding.y, TilesMaxHeight);
 			Grow();
 			TilesTop = ImGui::GetWindowPos().y;
@@ -2676,7 +2996,15 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			{
 				const colony::Def& Def = Sim.defs().get(BuildDef);
 				ImGui::BeginGroup();
-				ColonyHud::Title(OrdCapital(Def.label()));
+				// The Floor tile says what the floor is made of: "Wood floor", "Granite floor" (sneed 2026-12-03).
+				FString Title = OrdCapital(Def.label());
+				if (IsFloorGroupDef(BuildDef) && ShownStuff().valid())
+				{
+					const colony::Def& Made = Sim.defs().get(ShownStuff());
+					std::string Adjective = Made.text("stuffProps.stuffAdjective");
+					Title = OrdCapital((Adjective.empty() ? Made.label() : Adjective) + " floor");
+				}
+				ColonyHud::Title(Title);
 				FString About = UTF8_TO_TCHAR(Def.text("description").c_str());
 				int32 Stop = INDEX_NONE;
 				if (About.FindChar(TEXT('.'), Stop) && Stop > 0)
@@ -2688,20 +3016,24 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				// Material, with how much lies on the map.
 				if (!StuffOptions.IsEmpty())
 				{
+					// Every material it can be made of, in a list (with how much lies on the map); the pick is remembered.
 					ImGui::SameLine(0.0f, 16.0f * Scale);
 					ImGui::BeginGroup();
-					ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("Made of"));
-					for (int32 Index = 0; Index < StuffOptions.Num() && Index < 6; ++Index)
+					ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("Made of (right click a tile)"));
+					const colony::DefId Shown = ShownStuff();
+					const FStuffOption* Current = StuffOptions.FindByPredicate([Shown](const FStuffOption& Option) { return Option.Def == Shown; });
+					ImGui::SetNextItemWidth(200.0f * Scale);
+					if (ImGui::BeginCombo("##OrdersStuff", Current ? TCHAR_TO_UTF8(*FString::Printf(TEXT("%s (%d)"), *Current->Label, Current->InStock)) : "?"))
 					{
-						const FStuffOption& Option = StuffOptions[Index];
-						if (Index > 0)
+						for (int32 Index = 0; Index < StuffOptions.Num(); ++Index)
 						{
-							ImGui::SameLine();
+							const FStuffOption& Option = StuffOptions[Index];
+							if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s (%d)##stuff%d"), *Option.Label, Option.InStock, Index)), Option.Def == Shown))
+							{
+								PickStuff(Option.Def);
+							}
 						}
-						if (ColonyHud::Button(FString::Printf(TEXT("%s %d##stuff%d"), *Option.Label, Option.InStock, Index), Option.Def == BuildStuff))
-						{
-							BuildStuff = Option.Def;
-						}
+						ImGui::EndCombo();
 					}
 					ImGui::EndGroup();
 				}

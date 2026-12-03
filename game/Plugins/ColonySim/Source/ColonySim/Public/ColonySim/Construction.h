@@ -184,6 +184,9 @@ public:
     // planned or framed, or rock) on its north and south only, a door (thingClass Building_Door) faces East; on its
     // east and west only, North. Anything else, and every other def, keeps `rot`. placeBlueprint and complete use it.
     Rot4 doorFacing(DefId def, CellPos cell, Rot4 rot) const;
+    // A door takes the material of the wall it goes in (sneed 2026-12-03: "door color should match the wall it's in"): the
+    // wall (built or planned) at the cell, else beside it, if the door can be made of that. Anything else keeps `stuff`.
+    DefId doorWallStuff(DefId def, CellPos cell, DefId stuff) const;
     // The site planned over a finished building to replace it, or kNoEntity.
     Entity replacedBy(Entity building) const;
     // Work the job at a site or building needs: total game seconds at speed 1.

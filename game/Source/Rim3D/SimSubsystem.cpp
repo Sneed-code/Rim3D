@@ -1,5 +1,7 @@
 #include "SimSubsystem.h"
 
+#include "ScreenNotices.h"
+
 #include "DrawDebugHelpers.h"
 #include "Engine/Console.h"
 #include "Engine/Engine.h"
@@ -118,10 +120,8 @@ namespace
 
 	void SimBridgeScreenMessage(int32 Slot, float Seconds, const FColor& Color, const FString& Text)
 	{
-		if (GEngine)
-		{
-			GEngine->AddOnScreenDebugMessage(SimBridgeMessageKey + Slot, Seconds, Color, Text);
-		}
+		// Drawn by the HUD above the bottom right corner, big enough to read (ScreenNotices), not Unreal's small debug text.
+		ScreenNotices::Add(Text, Color, Seconds, static_cast<int32>(SimBridgeMessageKey + Slot));
 	}
 
 	USimSubsystem* SimBridgeForWorld(UWorld* World)
