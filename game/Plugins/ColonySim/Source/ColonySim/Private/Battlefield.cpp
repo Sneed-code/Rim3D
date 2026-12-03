@@ -18,6 +18,8 @@
 namespace colony {
 
 namespace {
+// Cells off the field's south edge the player starts (addBattlefieldPlayer).
+constexpr int kBattlePlayerOff = 3;
 
 constexpr int kBattleDefaultMap = 160;
 constexpr int kBattleClearMargin = 12;  // plants cleared this far round the field
@@ -282,6 +284,17 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
         }
     }
     return {};
+}
+
+Entity addBattlefieldPlayer(Sim& sim, uint64_t seed, const BattlefieldCounts& counts) {
+    const Def* rules = sim.defs().find("Rules", "BattlefieldRules");
+    const int front = std::max(10, static_cast<int>(rules != nullptr ? rules->integer("frontWidth", 48) : 48));
+    const CellPos at{counts.middle.x, counts.middle.y + front / 2 + kBattlePlayerOff, counts.middle.level};
+    const Entity player = sim.addProtagonist(at, seed ^ 0x9E37'79B9'7F4A'7C15ULL);
+    if (player != kNoEntity) {
+        sim.things().registry().emplace_or_replace<NobodysTarget>(player);
+    }
+    return player;
 }
 
 }  // namespace colony

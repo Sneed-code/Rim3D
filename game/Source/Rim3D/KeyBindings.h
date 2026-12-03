@@ -52,6 +52,8 @@ enum class ERim3DAction : uint8
 	TakeCover,       // Left Ctrl (sneed 2026-11-29, take-cover.md): into the nearest cover, or out of it
 	Thrust,          // the mouse wheel click with a melee weapon (sneed 2026-11-29, souls-combat.md "The thrust")
 	EventsWindow,    // L: the Events window (narrator, scaling, recent letters, try an event; LettersSubsystem)
+	Capture,         // Y (sneed 2026-12-03, pawn-carry.md): lift the downed enemy you stand over and face onto your back
+	Rescue,          // U: the same for a downed friend
 	Count
 };
 

@@ -36,6 +36,8 @@ namespace
 			{ERim3DAction::RollDash, TEXT("RollDash"), TEXT("Dive (roll)"), TEXT("Moving"), EKeys::SpaceBar},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
 			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
+			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},
+			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::U},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
 			{ERim3DAction::SwitchWeapon, TEXT("SwitchWeapon"), TEXT("Switch weapon"), TEXT("Fighting"), EKeys::Q},
 			{ERim3DAction::Reload, TEXT("Reload"), TEXT("Reload"), TEXT("Fighting"), EKeys::R},

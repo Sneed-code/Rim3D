@@ -138,6 +138,7 @@ public:
 	 *  the longest draw seen (cm). */
 	int32 GetBowsMade() const { return BowsMade; }
 	int32 GetBowsLoosed() const { return BowsLoosed; }
+	int32 GetBowAnchorFrames() const { return BowAnchorFrames; }
 	int32 GetBowDrawFrames() const { return BowDrawFrames; }
 	float GetBowMostDrawCm() const { return BowMostDrawCm; }
 
@@ -176,6 +177,10 @@ public:
 	float GetStockSlideCm() const { return StockSlideCm; }
 	/** The most a long gun at the low ready was slid back so its grip is a bent arm's reach from the shoulder (cm). */
 	float GetReadySlideCm() const { return ReadySlideCm; }
+	int32 GetRecoilKicksDrawn() const { return RecoilKicksDrawn; }
+	float GetUnderarmPushCm() const { return UnderarmPushCm; }
+	float GetUnderarmDeepestCm() const { return UnderarmDeepestCm; }
+	void ResetUnderarmPush() { UnderarmPushCm = UnderarmDeepestCm = 0.0f; }
 	float GetReadyForwardCm() const { return ReadyForwardCm; }
 	/** Support-hand grips moved onto the gun's model (SeatOffOnShape): the farthest move, cm, and frames moved. */
 	float GetOffSeatCm() const { return OffSeatCm; }
@@ -297,6 +302,8 @@ private:
 		colony::Entity ImpaleChestOf = colony::kNoEntity;
 		FVector PinMain = FVector::ZeroVector;
 		FVector PinTip = FVector::ZeroVector;
+		/** The weapon's widest cross axis in its own frame (a hammer head's face to face): Z (true) or Y (false), from its box. */
+		bool bHeadAlongZ = true;
 		/** How far the finisher's weapon had to come back to stay in reach (cm), and the extra forward bend that answers it (degrees). */
 		float FinisherShort = 0.0f;
 		float FinisherReachBend = 0.0f;
@@ -312,6 +319,9 @@ private:
 	int32 FinisherFrames = 0;
 	float StockSlideCm = 0.0f;
 	float ReadySlideCm = 0.0f;
+	int32 RecoilKicksDrawn = 0;
+	float UnderarmPushCm = 0.0f;     // the most a gun under the arm was moved out of the body (smoke tests)
+	float UnderarmDeepestCm = 0.0f;  // how deep in the body it was before that  // shots whose gun was drawn kicking (smoke tests)
 	float ReadyForwardCm = 0.0f;
 	float OffSeatCm = 0.0f;
 	int32 OffSeatFrames = 0;
@@ -385,6 +395,7 @@ private:
 	TMap<uint32, FPawnWeapons> Weapons;
 	int32 BowsMade = 0;
 	int32 BowsLoosed = 0;
+	int32 BowAnchorFrames = 0;
 	int32 BowDrawFrames = 0;
 	float BowMostDrawCm = 0.0f;
 	/** World seconds each pawn last fired (ShotFired), for a minigun's spinning barrels. */

@@ -274,3 +274,37 @@ TEST_CASE("battlefield: AI audit" * doctest::skip()) {
     }
 }
 
+
+TEST_CASE("battlefield: you stand at the edge and nobody goes for you") {
+    auto sim = battleSim(11);
+    BattlefieldCounts counts;
+    const bool made = setUpBattlefield(*sim, 11, counts).empty();
+    BATTLE_REQUIRE(made);
+    const Entity player = addBattlefieldPlayer(*sim, 11, counts);
+    BATTLE_REQUIRE(player != kNoEntity);
+    const entt::registry& reg = sim->things().registry();
+    CHECK(reg.all_of<Colonist>(player));
+    CHECK(reg.all_of<NobodysTarget>(player));
+    const Position& at = reg.get<Position>(player);
+    CHECK(at.y > static_cast<float>(counts.middle.y));  // south of the middle, off the field's edge
+    CHECK(std::abs(at.x - static_cast<float>(counts.middle.x)) < 4.0f);
+    // A minute and a half of battle: no fighter ever knows you as an enemy, and nobody fights on.
+    int knownAsEnemy = 0;
+    int shots = 0;
+    for (int step = 0; step < 2700; ++step) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            shots += e.type == EventType::ShotFired ? 1 : 0;
+        }
+        if (step % 30 == 0) {
+            for (const auto [pawn, fighter] : reg.view<const Fighter>().each()) {
+                for (const KnownEnemy& k : fighter.known) {
+                    knownAsEnemy += k.pawn == player ? 1 : 0;
+                }
+            }
+        }
+    }
+    MESSAGE("shots " << shots << ", times a fighter knew you as an enemy " << knownAsEnemy);
+    CHECK(shots > 20);
+    CHECK(knownAsEnemy == 0);
+}

@@ -108,7 +108,13 @@ spray of 12 slugs (`Bullet_TechShotgun`: 36 damage shared, 35% AP, stopping powe
 2.5 s of cooldown (`keepBurst`, one shot). Unreal (`UFightSubsystem::UpdateChargeFx`, defs `visual.chargeFx`): arcs of
 lightning crawl along the cells on top of the gun, more and brighter as it charges, with a few crackling off the muzzle
 at full; the model's glowing cells are pushed up to 8x (`cellsGlow`) with an unstable flicker, and a blue light rides the
-gun (`candela` 60, no shadows). Sounds: `charge` (1.2 s whine), `shot`. sneed 2026-12-02: no hum while held at full (the `chargeHold` slot and the `TechShotgun_Hold` cue are gone), and the charge made "more powerful, magnetic": the Stable Audio takes pitched down 4 semitones under a rising sub-bass, a speeding magnetic wub, an FM coil spool, growing sparks and a lock-in thunk (`tools/sounds/tech_shotgun_charge.py`).
+gun (`candela` 60, no shadows). Sounds: `charge` (1.2 s whine), `shot`. sneed 2026-12-02: no hum while held at full (the `chargeHold` slot and the `TechShotgun_Hold` cue are gone), and the charge made "more powerful, magnetic": the Stable Audio takes pitched down 4 semitones under a rising sub-bass, a speeding magnetic wub, an FM coil spool, growing sparks and a lock-in thunk (`tools/sounds/tech_shotgun_charge.py`). sneed 2026-12-03: the shot is "a powerful magnetic bullet spray" (`tools/sounds/tech_shotgun_fire.py` rebuilds the takes: a
+falling FM magnetic snap, a sub boom, the old boom under it, 28 to 40 slug cracks rippling out over 140 ms, a coil ring and
+an electric fizz) and it **kicks hard where you can see it**: every gun is now drawn kicking when it fires
+(`UWeaponDrawSubsystem`, drawn only, the shot's direction is the sim's): back along the barrel and muzzle up about the grip
+at once, settling over about a third of a second, the pinned hands and arms going with it; how hard from the gun's first
+`recoilKicks` up (the tech shotgun's 7 is the full 11 cm back and 24 degrees up; a rifle's 2 to 4 a third to a half of it;
+`Weapons.Recoil` scales it, 0 off).
 
 ## Shots go where the crosshair is (sneed, 2026-11-18)
 

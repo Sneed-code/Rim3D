@@ -156,7 +156,12 @@ What a hurt body shows, all in Unreal and all cosmetic (the sim decided the hit,
   level, while that foot is the lower one in the walk underneath; full at 35% and less. Only while walking.
 - **Patching**: while the sim patches (`patchZone`), the spine bends over the wound, the head looks down and a hand
   goes to the place (the right hand, the left for the right arm), eased in and out over 0.3 s. Procedural: there is
-  no clip for it.
+  no clip for it. The hand **reaches** for the wound (two-bone reach, elbow out and down): the temple for the head, the
+  belly for the torso, the hurt upper arm, the thigh. Before 2026-12-03 the arm was turned by set angles worked out
+  for an arm hanging straight down, which from other poses threw it straight out to the side: the "arm flung out when
+  shot" sneed reported four times (an AI that bleeds patches itself a moment after the hit when no enemy is near, so
+  it looked like the hit react). The gun range's `-GunRangeOnly=hit` recorder now films 8 s after each hit (the third
+  at the head) and fails if a hand goes over 20 cm out to the side.
 - **Crawl**: a pawn downed by the torso and awake (`crawling`) is no ragdoll: it plays the forward crawl clip from
   `Mixamo/Crawling` (found by name through the asset registry), as fast as the sim moves it and all but still when it
   does not. The clip's travel is in its hips, so the body is set back by it like the clips of
@@ -169,7 +174,9 @@ What a hurt body shows, all in Unreal and all cosmetic (the sim decided the hit,
   the hands' path round the hips while it turns (35 cm out), so arms and knees walk the body round. A crawler is left
   out of the stuck watchdog (a cell can take it more than 10 s).
 - **Damage numbers**: your hits float over where they landed (as before: bullets and blows); a hit **on you** shows in
-  red under the crosshair. `Fight.DamageNumbers 0` hides both.
+  red under the crosshair. Your own **blasts** (rockets, launcher shells, grenades: an `Explosion` with you as its
+  `target`) put a number over every pawn they hurt, its injuries in that step added up (sneed 2026-12-03).
+  `Fight.DamageNumbers 0` hides them all.
 - **H** patches your worst bleeding zone when you play a pawn (`UFightSubsystem::Patch`); the gun panel says
   "Bleeding   H patch the wound" while something bleeds and counts the patching down.
 - Smoke test `hurt` (`SmokeTestHurt.cpp`): six hits, one a zone, must bend the body 4 to 36 degrees and settle under 1

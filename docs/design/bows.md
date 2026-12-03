@@ -29,7 +29,7 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
   aiming at its target) the stance plays the longbow pack's aim clip (`Hold_Bow` "aim",
   `A_ProLongbowStandingAimOverdraw`): bow arm out. Once the nock is within the string arm's reach, the string hand's
   fingers are brought onto it (the MakeHuman right-hand reach, the elbow back along the arrow and a little out), take it,
-  and pull it back to the bow's full draw over 0.45 s (the arrow's point never comes back past 4 cm ahead of the grip).
+  and pull it back to the cheek over the bow's draw time (see "The draw to the cheek").
   The arrow lies from the nock across the shelf. Let go without a shot and the string eases back.
 - **Loosed**: on the sim's `ShotFired` the string is straight again at once and shivers for 0.35 s (7% of the draw, 11
   times a second); the nocked arrow is gone. The flying arrow is the arrow projectile's model (`visual.mesh`, drawn by
@@ -42,10 +42,57 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
 
 ## The player's controls
 
-A bow has a `charge` block (`data/defs/Things/WeaponsMore.json`): hold the left mouse button to draw, let go to loose.
-A bow lets go only once it is drawn: `charge.minSeconds` is the bow's RimWorld `warmupTime` (0.675 s short, 0.725 s
-recurve, 1.0 s greatbow), so a quick click draws and then looses by itself. `maxDamageFactor` 1 means holding longer does
-nothing to the damage. Right mouse aims over the shoulder as with any gun.
+sneed 2026-12-03: "bows are not like guns. If I click it fires. Bows take an arrow, draw (slowly over 0.7 s, sped up by
+attack speed), then release when you release. The draw determines the power: 1 s is full draw, 0.5 fires but less
+distance."
+
+A bow's `charge` block (`data/defs/Things/WeaponsMore.json`): **press** the left mouse button to nock and draw, **let go**
+to loose. The string comes back over `charge.drawSeconds` (short bow 0.65 s, recurve 0.7, greatbow 0.9) divided by the
+archer's attack speed (`HealthSystem::attackSpeedFactor`; `CombatSystem::bowDrawSeconds`). A press shorter than
+`charge.minSeconds` (0.25 s, the nock) still nocks before it looses. Right mouse aims over the shoulder as with any gun.
+
+### The draw's power
+
+The seconds held make the draw: `power = held x attack speed / drawFullSeconds` (1 s, 1.2 the greatbow), at least
+`drawMinPower` (0.15), at most 1 (`CombatSystem::drawPowerFor`). A bow is a spring: the arrow leaves at `power` times
+its full speed and with `power` squared of the energy, so the damage is `power`^2 times (Sim's ShootCommand,
+`Shooter::speedFactor` and `chargeFactor`). It is aimed as for a full draw, so a short draw falls short.
+
+### Real arrows
+
+The arrow is a projectile in the sim (Combat `launch`), falling under gravity (9.81 m/s^2, CombatRules `gravity`) and
+drawn in Unreal where the sim has it each frame, nose along its velocity, so its arc shows (UFightSubsystem tracers; it
+used to fly a straight line too fast to see: `data/tuning.json` triples every projectile's speed, which the arrows now
+undo). Real figures, full draw:
+
+| bow | arrow speed | arrow mass | energy | longest flight (45 deg) |
+|---|---|---|---|---|
+| short bow (~30 lb) | 45 m/s | 20 g | 20 J | ~200 m |
+| recurve (~45 lb) | 58 m/s | 26 g | 44 J | ~340 m |
+| greatbow (war bow, ~100 lb) | 55 m/s | 70 g | 105 J | ~300 m |
+
+Over 25 m a recurve's arrow takes 0.43 s and drops about 0.9 m, so the sim aims it a little high. RimWorld's damage,
+armour penetration and range stay.
+
+## Arrows in bodies
+
+sneed 2026-12-03: "arrows get lodged in pawns, they penetrate say 1-5 inches (depending on armour to sharp, more =
+less). Arrows last 60 seconds before falling out, then disappear 60 s later. Arrows also get broken into pieces when they
+collide with something when lodged."
+
+Cosmetic, in Unreal (UFightSubsystem `LodgeArrow`, `UpdateLodgedArrows`): an arrow that hits a body stays in it, its point
+in by 1 inch (armour stopped the blow) to 5 inches (all of the arrow's damage got through, bare flesh), in between by
+the share of damage that got past the armour. It rides the bone nearest its point. After 60 s it falls out, drops to
+the ground, lies there 60 s and goes; it falls at once if the body is gone. Each lodged arrow looks along its shaft 12
+times a second: when a tree, wall or rock is in the way (the body walked past it), the arrow snaps there; the stub stays
+in the body and the rest falls. At most 160 at once (the oldest go).
+
+## The draw to the cheek
+
+sneed 2026-12-03 (screenshot with a red line): the string hand drew up over her head. It now comes back to the right
+cheek, the hand at the corner of the jaw (head bone + 7 cm forward, 7 right, 3 down): while drawing, the bow is turned
+about its grip so the arrow runs from the anchor through the grip, and a full draw ends at the anchor (WeaponDrawBow,
+`BowAnchor*`). The body faces the crosshair while a bow is drawn.
 
 ## Tests
 

@@ -375,6 +375,8 @@ private:
 		FVector Where = FVector::ZeroVector;
 	};
 	TMap<FString, FSoundLastPlay> LastPlays;
+	TMap<FString, FSoundLastPlay> LastHits;  // a buckshot load's pellets: one impact sound for them (HandlePlay)
+	int32 PelletHitsMerged = 0;
 	std::vector<colony::SoundPlay> PendingPlays;
 	TMap<FString, int32> PlayCounts;
 	TWeakObjectPtr<USimSubsystem> Bridge;

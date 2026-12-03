@@ -30,6 +30,12 @@ as a hand carry, so every carry looks the same.
 ## Unreal
 
 `ThingView` has `carryPhase`, `carryShare`, `carryToX/Y`, `carryToBed`, `carryPickable` and `carryBedNear`.
+**Capture and rescue** (sneed 2026-12-03): standing right over a downed person (their middle within the 1.8 m reach,
+in front of your view within about 55 degrees, or under 0.6 m away whichever way you face), the key and word float
+over them: **Y Capture** for anyone not on your side, **U Rescue** for a friend. The key lifts them onto your back, the
+same carry as X (`CarryPawnCommand`); X sets them down as before (a prison bed for a captive). Both keys are rebindable
+(`ERim3DAction::Capture`, `Rescue`). `UHandsOnSubsystem::UpdateDowned` / `DrawDownedLabel`.
+
 `UBodyCarrySubsystem` draws it (see [weapon-hold.md](weapon-hold.md) "Carrying a body"); the carrier stands still over
 a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
 "Carrying Name  X: put in the bed / set down".
