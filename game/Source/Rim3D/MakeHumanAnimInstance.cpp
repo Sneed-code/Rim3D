@@ -59,6 +59,9 @@ namespace
 		{TEXT("butt_l"), 110.0f, 5.0f, 5.0f, true, 0.35f},
 		{TEXT("butt_r"), 110.0f, 5.0f, 5.0f, true, 0.35f},
 		{TEXT("genital"), 70.0f, 3.5f, 3.5f, false, 0.0f},
+		// A woman's outer lips (mh_common.add_labia_bones, sneed 2026-12-03): a quick, small wobble.
+		{TEXT("labia_l"), 180.0f, 6.0f, 0.8f, true, 0.0f},
+		{TEXT("labia_r"), 180.0f, 6.0f, 0.8f, true, 0.0f},
 		{TEXT("belly"), 110.0f, 4.5f, 6.0f, true, 0.45f},
 		{TEXT("thigh_soft_l"), 260.0f, 9.0f, 1.5f, true, 0.0f, true},
 		{TEXT("thigh_soft_r"), 260.0f, 9.0f, 1.5f, true, 0.0f, true},

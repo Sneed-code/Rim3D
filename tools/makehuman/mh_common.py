@@ -1116,6 +1116,96 @@ def innie_positions(P, N, cx, crotch, amount=1.0):
     return out, (t0, t1)
 
 
+def _outer_lip_weights(P, N, cx, crotch, hip_y):
+    """Weights (0..1, numpy) of the outer lips (labia majora) on a female anatomy body, in rig space (x across, -y front,
+    z up; metres): a ridge either side of the cleft, fullest 11 mm from the middle line and gone at 3 and 21 mm, from
+    just behind the crotch to the mons, on skin in front of the hip joints facing front, down or in to the cleft."""
+    import numpy as np
+    ax = np.abs(P[:, 0] - cx)
+    dz = P[:, 2] - crotch
+    across = np.clip(1.0 - ((ax - 0.011) / 0.009) ** 2, 0.0, 1.0) ** 2
+    up = np.clip((dz + 0.012) / 0.010, 0.0, 1.0) * np.clip((0.065 - dz) / 0.022, 0.0, 1.0)
+    up = up * up * (3.0 - 2.0 * up)
+    facing = ((N[:, 1] < 0.1) | (N[:, 2] < -0.3)) & (P[:, 1] < hip_y)
+    return across * up * facing
+
+
+def labia_thick(rig, body, amount=0.006, log=print):
+    """The creator's "thicker lips" (sneed 2026-12-03: "thicker labial lips (which also jiggle) so its more realistic ...
+    applies to all varieties"): the outer lips pushed out along their normals by up to `amount` metres, fullest along
+    their middle and fading to nothing at the cleft and the thighs, on any vulva (outie, innie, any size: the morphs add)."""
+    import numpy as np
+    to_rig = rig.matrix_world.inverted() @ body.matrix_world
+    rot = to_rig.to_3x3()
+    P = np.array([tuple(to_rig @ v.co) for v in body.data.vertices], dtype=np.float64)
+    N = np.array([tuple((rot @ v.normal).normalized()) for v in body.data.vertices], dtype=np.float64)
+    cx, crotch = _crotch(rig, [Vector(p) for p in P])
+    thigh = rig.data.bones.get("thigh_l")
+    if crotch is None or thigh is None:
+        log("thick labia: no crotch found")
+        return
+    w = _outer_lip_weights(P, N, cx, crotch, thigh.head_local.y)
+    scale = body.matrix_world.to_scale().x * (rig.matrix_world.to_scale().x or 1.0)
+    moved = 0
+    for i in np.where(w > 0.01)[0]:
+        v = body.data.vertices[int(i)]
+        v.co = v.co + v.normal * (amount * float(w[i]) / max(scale, 1e-6))
+        moved += 1
+    body.data.update()
+    log("thick labia", amount, "m on", moved, "vertices")
+
+
+def add_labia_bones(rig, body, log=print):
+    """Soft bones for the outer lips of a female anatomy body (jiggle, sneed 2026-12-03), one each side inside the lip,
+    parented to the pelvis, weighted by _outer_lip_weights (at most 0.6, so the lips wobble on the body, never come off
+    it). The game's spring node moves them (MakeHumanAnimInstance labia_l, labia_r)."""
+    import numpy as np
+    bones = rig.data.bones
+    if "pelvis" not in bones or "thigh_l" not in bones or "labia_l" in bones:
+        return
+    to_rig = rig.matrix_world.inverted() @ body.matrix_world
+    rot = to_rig.to_3x3()
+    P = np.array([tuple(to_rig @ v.co) for v in body.data.vertices], dtype=np.float64)
+    N = np.array([tuple((rot @ v.normal).normalized()) for v in body.data.vertices], dtype=np.float64)
+    cx, crotch = _crotch(rig, [Vector(p) for p in P])
+    if crotch is None:
+        log("labia bones: no crotch found")
+        return
+    w = _outer_lip_weights(P, N, cx, crotch, bones["thigh_l"].head_local.y) * 0.6
+    plans = {}
+    for name, sign in (("labia_l", 1.0), ("labia_r", -1.0)):
+        side = (w > 0.05) & ((P[:, 0] - cx) * sign > 0.0)
+        if side.sum() < 6:
+            log("labia bones: too little lip on", name)
+            return
+        centre = (P[side] * w[side, None]).sum(0) / w[side].sum()
+        head = Vector((float(centre[0]), float(centre[1]) + 0.008, float(centre[2])))   # a little in from the skin
+        plans[name] = (head, np.where(side)[0])
+    if bpy.context.object and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, (head, _) in plans.items():
+        eb = rig.data.edit_bones.new(name)
+        eb.head, eb.tail = head, head + Vector((0.0, -0.015, -0.01))
+        eb.parent = rig.data.edit_bones["pelvis"]
+        eb.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    groups = _deform_groups(body, rig)
+    for name, (_, ids) in plans.items():
+        group = body.vertex_groups.new(name=name)
+        for i in ids:
+            wi = float(w[i])
+            v = body.data.vertices[int(i)]
+            for g in v.groups:
+                if body.vertex_groups[g.group] in groups:
+                    g.weight *= (1.0 - wi)
+            group.add([int(i)], wi, "REPLACE")
+        log("labia bone", name, "weights", len(ids), "vertices")
+
+
 def _anus_weights(rig, pts, normals, side=0.016, along=0.024, strength=0.85):
     """Weights of the darker skin round the anus, on either anatomy body: the anus is the small ring of skin facing the
     middle line (its sides turn in, and face down and back) within 4 mm of the middle line, behind the hip joints and 3
@@ -2837,6 +2927,19 @@ def export_garments(rig, garments, out_dir, log=print):
         log("garment exported", name, len(obj.data.vertices), "vertices", keys, "morphs", path)
 
 
+def _arm_skin(body):
+    """Per body vertex: True where its largest skin weight is on an arm bone (upper arm, forearm, hand, their twist and
+    soft bones)."""
+    names = {g.index: g.name.lower() for g in body.vertex_groups}
+    arm = ("upperarm", "lowerarm", "hand_", "arm_soft", "index_", "middle_", "ring_", "pinky_", "thumb_")
+    out = []
+    for v in body.data.vertices:
+        best = max(v.groups, key=lambda e: e.weight) if len(v.groups) else None
+        name = names.get(best.group, "") if best is not None else ""
+        out.append(name.startswith(arm))
+    return out
+
+
 def _erode_cover(verts, covered, margin=0.015):
     """A covered vertex stays covered only if no uncovered one is within `margin` metres: the skin near a garment's edge
     stays drawn, so a hem that rides up when the body moves, or the gap between a top and trousers, never shows a hole
@@ -2901,6 +3004,10 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
     uv_layer.data.foreach_get("uv", uv)
     uv = uv.reshape(-1, 2)
     tris = [(t.vertices[:], t.loops[:]) for t in body.data.loop_triangles]
+    # The arms' skin (its main bone an arm bone): cloth facing back at it is the torso of a top beside the arm, never
+    # what covers it (sneed 2026-12-03: the inner arm and the back of the armpit were hidden under a tank top that only
+    # passed within 3 cm of them, a hole through the body at the armpit on the title screen).
+    arm_skin = _arm_skin(body)
     bits = np.zeros((size, size), dtype=np.uint32)
     out = {}
     zs = [p.z for p in verts]
@@ -2928,7 +3035,8 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
             # small of the back (sneed 2026-12-02: large breasts poked through a tank top whose cover was a sliver). Cloth
             # seen from outside that far off is another part of the garment (the torso of a top beside a bare arm).
             hit = tree.ray_cast(pl + nl * (0.004 * k), nl, inside_reach * k)
-            ok = hit[0] is not None and (hit[3] <= reach * k or hit[1].dot(nl) > 0.2)
+            facing_in = hit[0] is not None and hit[1].dot(nl) > 0.2
+            ok = hit[0] is not None and ((hit[3] <= reach * k and (facing_in or not arm_skin[i])) or facing_in)
             if not ok:
                 hit = tree.ray_cast(pl + nl * (0.01 * k), -nl, 0.012 * k)  # the garment sunk just under the skin
                 ok = hit[0] is not None
