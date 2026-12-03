@@ -430,7 +430,7 @@ TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground s
         heavy.hold = true;
         std::string why;
         STRING_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, heavy, &why));
-        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_LeapSlam" : "Motion_Hammer_ExecuteSpin"));
+        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_GroundSlam" : "Motion_Hammer_ExecuteSpin"));
         int heavySteps = 0;
         for (; heavySteps < 400 && !sim->melee().ready(hero); ++heavySteps) {
             sim->step();
@@ -440,8 +440,10 @@ TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground s
         const float a1Light = a1->seconds / (sim->melee().souls().kinds[0].speed * ms->speed * ms->lightSpeed);
         const float want = static_cast<float>(light) * 2.0f * avgLight / a1Light;
         CHECK(static_cast<float>(heavySteps) == doctest::Approx(want).epsilon(0.12));
-        // Footwork: it carries the body well forward.
-        CHECK(sim->things().registry().get<Position>(hero).x - x0 >= 1.2f);
+        // Footwork: the blades' spin carries the body well forward; the hammer's overhead slam is planted (sneed
+        // 2026-12-03: pulled back overhead and driven down into the ground in front), a short step in.
+        MESSAGE("heavy carried the body " << sim->things().registry().get<Position>(hero).x - x0 << " m");
+        CHECK(sim->things().registry().get<Position>(hero).x - x0 >= (hammer ? 0.2f : 1.2f));
     }
 }
 

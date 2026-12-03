@@ -560,6 +560,7 @@ public:
     uint64_t hits() const { return hits_; }
     // Blows that hurt a building or a tree (docs/design/structure-damage.md).
     uint64_t structureHits() const { return structureHits_; }
+    uint64_t corpseSureHits() const { return corpseSureHits_; }  // blows that met a corpse the swing's lines passed over
     uint64_t dodges() const { return dodges_; }
     uint64_t blocks() const { return blocks_; }
     uint64_t armBlocks() const { return armBlocks_; }  // weapon blows taken on a bare forearm held up
@@ -689,6 +690,7 @@ private:
     uint64_t swings_ = 0;
     uint64_t hits_ = 0;
     uint64_t structureHits_ = 0;  // blows that hurt a building or a tree
+    uint64_t corpseSureHits_ = 0;
     uint64_t dodges_ = 0;
     uint64_t blocks_ = 0;
     uint64_t armBlocks_ = 0;

@@ -1328,7 +1328,7 @@ void ATitleStage::Dress(USimPawnSubsystem& Pawns)
 		Piece.Cuts.Add(Top);
 		Piece.bHasTint = true;
 		Piece.Tint = TsTopColour;
-		Piece.Puff = 1.5f;  // over the torso, on the skin (FSimWornPiece::Puff)
+		Piece.PuffWaist = 1.5f;  // over the jeans at the waist, on the skin above (FSimWornPiece::PuffWaist)
 	}
 	DisplayPawn->ApplyApparel(Pawns, Clothes, 0x5449544C45535447ULL);
 	// The lumen-world look: one colour each (not the item palette), no wear, and a sheen.

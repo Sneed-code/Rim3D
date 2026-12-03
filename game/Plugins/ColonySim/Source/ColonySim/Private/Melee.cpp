@@ -1915,6 +1915,53 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
 
+    // A blow at a corpse always lands on it when it lies within the swing's reach (sneed 2026-12-03: "when I use zeus
+    // hammer on a corpse often it doesn't seem to break it up, the corpse just seems immune"). The lines above are struck
+    // at the aim height over a body lying flat and passed over it, or a heavy's leap carried the swing past it. Each blow
+    // goes on a part still there (the trunk half the time, else a limb or the head), so the pile takes the body apart.
+    // A part of the body still there: the trunk half the time, else a limb or the head.
+    const auto pickCorpsePart = [&](Entity body) {
+        static const char* const kMeleeCorpseParts[] = {"torso", "head", "left arm", "right arm", "left leg", "right leg", "torso", "torso"};
+        Rng pick(splitMix64(m.seed ^ 0xC0B5EULL ^ static_cast<uint64_t>(now())));
+        const int first = static_cast<int>(pick.below(8u));
+        for (int i = 0; i < 8; ++i) {
+            const int candidate = combat_.hitboxPart(body, kMeleeCorpseParts[(first + i) % 8]);
+            if (candidate >= 0 && health_.hasPart(body, candidate)) {
+                return candidate;
+            }
+        }
+        return -1;
+    };
+    bool corpseSure = false;
+    if (!execution && hit.kind != ProjectileHitKind::Pawn && m.target != kNoEntity && meleeDeadBody(reg, m.target) &&
+        things_.spawned(m.target) && reg.all_of<Position>(m.target) && health_.takesCorpseHits(m.target)) {
+        const Position& t = reg.get<Position>(m.target);
+        const float corpseReach = strikeReach + rules_.reachSlack + rules_.corpseReachExtra;
+        const auto within = [&](float px, float py) { return (t.x - px) * (t.x - px) + (t.y - py) * (t.y - py) <= corpseReach * corpseReach; };
+        if (t.level == pos.level && (within(ox, oy) || within(m.startX, m.startY) || within(ex, ey))) {
+            corpseSure = true;
+            const int part = pickCorpsePart(m.target);
+            hit.kind = ProjectileHitKind::Pawn;
+            hit.thing = m.target;
+            hit.part = part;
+            hit.x = t.x;
+            hit.y = t.y;
+            hit.z = map_.heightAt(t.x, t.y) + 0.15f;
+            ++corpseSureHits_;
+        }
+    }
+    // The line met the corpse on a part already gone (the head or a limb cut off): the blow goes on what is left, or every
+    // blow after the first fell on nothing and the trunk never burst (the "immune corpse", sneed 2026-12-03).
+    if (!corpseSure && !execution && hit.kind == ProjectileHitKind::Pawn && hit.thing != kNoEntity && hit.part >= 0 &&
+        meleeDeadBody(reg, hit.thing) && health_.takesCorpseHits(hit.thing) && !health_.hasPart(hit.thing, hit.part)) {
+        const int part = pickCorpsePart(hit.thing);
+        if (part >= 0) {
+            hit.part = part;
+            corpseSure = true;
+            ++corpseSureHits_;
+        }
+    }
+
     Event e;
     e.type = EventType::MeleeHit;
     e.thing = pawn;
@@ -2038,7 +2085,11 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             }
             // A corpse takes the blow (it piles up until the piece comes off) but staggers no one and angers no one.
             const bool corpse = health_.tracks(victim) && reg.get<Health>(victim).dead;
-            if (!result.deflected) {
+            if (corpseSure && hit.part >= 0) {
+                // A sure blow on a body lying ahead lands on the outer part it struck, full weight: the sub-part pick could
+                // send a torso blow to an organ that can't pile, and the trunk never burst (sneed 2026-12-03).
+                health_.applyHit(victim, tool->damageType, std::max(power, result.amount), hit.part);
+            } else if (!result.deflected) {
                 health_.applyHit(victim, result.damageType, result.amount, result.part);
             }
             // The impale was chosen because it kills: armour or a lucky organ doesn't leave the body breathing.

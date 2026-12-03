@@ -101,6 +101,25 @@ forearms, legs and head come off as the sim severs them, the back `ShieldUnit` b
 Both join remnant clusters by themselves (any `Mechanoid` def with a combat power is bought with the points) and stand in
 the gun range's M group: the borer far back, the breacher on the right. Tests: `Tests/Batch17Tests.cpp`.
 
+## Fighting machines (sneed 2026-12-03: "improve mech combat ... they should get damaged, lose plate parts etc ... then break down; sparks, clunks matching what hits them; work on their movements")
+
+All Unreal and sound, the sim's machines are unchanged:
+- **Movement** (ASimAnimalActor): a rigged machine's clips cross-fade over 0.3 s (its posed bones blended from the last
+  pose) so a walk never snaps to a stand or a strike; standing to fight it turns its whole body to face its target at
+  110 degrees a second, stepping round with its walk clip when it turns more than 6 degrees; under 30% health its stride
+  catches and lurches (a stutter in the walk's pace).
+- **Hits**: no blood on a mechanoid. A bullet throws a tight bright cone of sparks and paint flecks, a blade a long fan of
+  sparks along the cut, a club or hammer a heavy burst with grit and dust (UFightSubsystem::SpawnMachineHit), with an
+  orange flash; the body rocks away from the hit and springs back (Jolt). Sounds: a bullet on a machine is
+  `Impact_Steel` with a ricochet now and then, a blade `Hit_Sharp_Steel`, a club `Hit_Blunt_Steel`, both with a
+  `Melee_Clang` under it (sound.cpp `soundMachineStruck`).
+- **Plates**: each `shed` stage throws two dark armour plates that tumble and lie where they land (physics slabs, up to 60
+  about, gone after 45 s) with a clang; more stages for the trooper (hydraulic cylinders, its gun drum, claw fingers), the
+  reaper, the breacher, the scorcher and the borer (assets/animal_art.json).
+- **Breaking down**: under 45% health it spits sparks and smoke from its body, more often and with arcs the worse it is;
+  when it dies it breaks down in a shower of sparks, arcs, smoke and a ring of plates (UFightSubsystem::SpawnMachineBreakdown),
+  with its death sound and a big zap.
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

@@ -9,6 +9,7 @@
 #include "GoreOrgans.h"
 #include "ColonySim/Sound.h"
 #include "SoundSubsystem.h"
+#include "ShooterFeelSubsystem.h"
 
 #include "BlastFxSubsystem.h"
 #include "SeveredPieceActor.h"
@@ -24,6 +25,7 @@
 #include "DrawDebugHelpers.h"
 #include "GunRangeSubsystem.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -108,6 +110,7 @@ namespace
 	constexpr float FightExecuteHeadSpeed = 520.0f;
 	constexpr float FightExecuteHeadUp = 380.0f;
 	constexpr int64 FightExecuteSteps = 12;
+	constexpr int32 FightMaxMachinePlates = 60;  // plates thrown off machines lying about at once
 	constexpr float FightExecuteBurst = 2.5f;  // times a plain blow's electric burst  // how long after the blow the fling still applies
 	// A shot or blow on a ragdoll: the struck bone's velocity change, cm/s per point of damage, and its bounds.
 	constexpr float FightRagdollHitPerDamage = 40.0f;
@@ -678,6 +681,157 @@ void UFightSubsystem::SpawnMachineDebris(const FVector& At)
 	SpawnBurst(EFightParticle::Chip, At, FVector::UpVector, 8, 380.0f, 0.8f, 6.0f, 1.2f, 980.0f);
 	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, 6, 300.0f, 1.0f, 2.0f, 0.25f, 0.0f);
 	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, 5, 80.0f, 0.6f, 14.0f, 1.6f, -40.0f);
+	// The part's plating comes away too and clatters to the ground (sneed 2026-12-03: "lose plate parts").
+	SpawnMachinePlates(At, 2, 1.0f);
+	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>(); Sounds && Sounds->HasCue(TEXT("Hit_Blunt_Steel")))
+	{
+		Sounds->PlayCue(TEXT("Hit_Blunt_Steel"), At);
+	}
+}
+
+void UFightSubsystem::SpawnMachineHit(const FVector& At, const FVector& Direction, EMachineHit Kind, float Amount)
+{
+	++MachineHits;
+	const FVector Dir = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector Back = (-Dir + FVector::UpVector * 0.25f).GetSafeNormal();
+	const float Strength = FMath::Clamp(Amount / 15.0f, 0.5f, 2.5f);
+	FLinearColor Flash(1.0f, 0.78f, 0.45f);
+	float FlashScale = 0.6f;
+	switch (Kind)
+	{
+		case EMachineHit::Bullet:
+			// A round off plate: a tight bright cone back the way it came, a few slower embers, a fleck of paint.
+			SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(14.0f * Strength), 900.0f, 0.45f, 2.2f, 0.25f, 980.0f);
+			SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(5.0f * Strength), 300.0f, 0.9f, 3.0f, 0.6f, 980.0f);
+			SpawnBurst(EFightParticle::Chip, At, Back, 3, 260.0f, 0.7f, 1.6f, 0.6f, 980.0f);
+			break;
+		case EMachineHit::Sharp:
+		{
+			// An edge dragged across plate: a long fan of sparks thrown along the cut, sideways to the blow.
+			const FVector Along = FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+			SpawnBurst(EFightParticle::Spark, At, (Along + Back * 0.4f).GetSafeNormal(), FMath::RoundToInt(22.0f * Strength), 700.0f, 0.35f, 2.4f, 0.4f, 980.0f);
+			SpawnBurst(EFightParticle::Spark, At, (-Along + Back * 0.4f).GetSafeNormal(), FMath::RoundToInt(8.0f * Strength), 500.0f, 0.4f, 2.0f, 0.35f, 980.0f);
+			SpawnBurst(EFightParticle::Chip, At, Back, 4, 240.0f, 0.8f, 2.0f, 0.6f, 980.0f);
+			FlashScale = 0.8f;
+			break;
+		}
+		case EMachineHit::Blunt:
+			// A club or hammer on plate: a heavy burst all round the blow, grit and paint knocked off, a puff of dust.
+			SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(26.0f * Strength), 620.0f, 1.0f, 3.0f, 0.45f, 980.0f);
+			SpawnBurst(EFightParticle::Chip, At, Back, FMath::RoundToInt(8.0f * Strength), 360.0f, 0.9f, 3.5f, 0.9f, 980.0f);
+			SpawnBurst(EFightParticle::Dust, At, Back, 4, 140.0f, 0.7f, 10.0f, 0.7f, 60.0f);
+			FlashScale = 1.2f;
+			break;
+	}
+	if (Lights.Num() > 0)
+	{
+		const int32 Index = NextLight++ % Lights.Num();
+		if (Lights[Index])
+		{
+			Lights[Index]->SetWorldLocation(At + Back * 15.0f);
+			Lights[Index]->SetVisibility(true);
+			Lights[Index]->SetLightColor(Flash);
+			Lights[Index]->SetIntensity(FightLightIntensity * FlashScale * Strength);
+			LightAges[Index] = 0.0f;
+		}
+	}
+}
+
+void UFightSubsystem::SpawnMachinePlates(const FVector& At, int32 Count, float SizeScale)
+{
+	UWorld* World = GetWorld();
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!World || !Cube)
+	{
+		return;
+	}
+	const float Size = FMath::Clamp(SizeScale, 0.4f, 3.0f);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		const FVector Out = FVector(Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(0.6f, 1.4f)).GetSafeNormal();
+		AStaticMeshActor* Plate = World->SpawnActor<AStaticMeshActor>(At + Out * 15.0f * Size, FRotator(Random.FRandRange(0.0f, 360.0f), Random.FRandRange(0.0f, 360.0f), 0.0f), Params);
+		if (!Plate)
+		{
+			continue;
+		}
+		UStaticMeshComponent* Mesh = Plate->GetStaticMeshComponent();
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->SetStaticMesh(Cube);
+		// Cube is 1 m: a plate 18 to 34 cm long, 12 to 22 wide, 1.5 thick.
+		Mesh->SetWorldScale3D(FVector(Random.FRandRange(0.18f, 0.34f), Random.FRandRange(0.12f, 0.22f), 0.015f) * Size);
+		if (Paint)
+		{
+			if (UMaterialInstanceDynamic* Dark = UMaterialInstanceDynamic::Create(Paint, Mesh))
+			{
+				const float Grey = Random.FRandRange(0.05f, 0.14f);
+				Dark->SetVectorParameterValue(TEXT("Color"), FLinearColor(Grey, Grey * 1.02f, Grey * 1.08f));
+				Mesh->SetMaterial(0, Dark);
+			}
+		}
+		Mesh->SetCollisionProfileName(TEXT("PhysicsActor"));
+		Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Mesh->SetSimulatePhysics(true);
+		Mesh->SetMassOverrideInKg(NAME_None, 3.0f * Size, true);
+		Mesh->SetPhysicsLinearVelocity(Out * Random.FRandRange(350.0f, 650.0f));
+		Mesh->SetPhysicsAngularVelocityInDegrees(FVector(Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-360.0f, 360.0f)));
+		Plate->SetLifeSpan(45.0f);
+		MachinePlates.Add(Plate);
+		++MachinePlatesThrown;
+	}
+	MachinePlates.RemoveAll([](const TWeakObjectPtr<AActor>& One) { return !One.IsValid(); });
+	while (MachinePlates.Num() > FightMaxMachinePlates)
+	{
+		if (AActor* Old = MachinePlates[0].Get())
+		{
+			Old->Destroy();
+		}
+		MachinePlates.RemoveAt(0);
+	}
+}
+
+void UFightSubsystem::SpawnMachineDamageFx(const FVector& At, float Severity)
+{
+	const float S = FMath::Clamp(Severity, 0.0f, 1.0f);
+	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, FMath::RoundToInt(3.0f + 9.0f * S), 380.0f, 1.0f, 2.0f, 0.4f, 980.0f);
+	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, FMath::RoundToInt(1.0f + 3.0f * S), 70.0f, 0.5f, 10.0f + 10.0f * S, 1.8f, -50.0f);
+	if (S > 0.5f && Random.FRand() < S - 0.3f)
+	{
+		SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, 4, 240.0f, 1.2f, 2.0f, 0.15f, 0.0f);
+	}
+}
+
+void UFightSubsystem::SpawnMachineBreakdown(const FVector& At, float SizeScale)
+{
+	const float Size = FMath::Clamp(SizeScale, 0.5f, 3.0f);
+	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, FMath::RoundToInt(40.0f * Size), 700.0f, 1.2f, 3.0f, 0.7f, 980.0f);
+	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, FMath::RoundToInt(12.0f * Size), 420.0f, 1.4f, 3.0f, 0.3f, 0.0f);
+	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, FMath::RoundToInt(10.0f * Size), 120.0f, 0.8f, 24.0f * Size, 3.0f, -60.0f);
+	SpawnBurst(EFightParticle::Chip, At, FVector::UpVector, FMath::RoundToInt(12.0f * Size), 420.0f, 1.0f, 4.0f, 1.2f, 980.0f);
+	SpawnMachinePlates(At, FMath::RoundToInt(3.0f + 2.0f * Size), Size);
+	if (Lights.Num() > 0)
+	{
+		const int32 Index = NextLight++ % Lights.Num();
+		if (Lights[Index])
+		{
+			Lights[Index]->SetWorldLocation(At);
+			Lights[Index]->SetVisibility(true);
+			Lights[Index]->SetLightColor(FLinearColor(0.6f, 0.75f, 1.0f));
+			Lights[Index]->SetIntensity(FightLightIntensity * 2.0f * Size);
+			LightAges[Index] = 0.0f;
+		}
+	}
+	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
+	{
+		Sounds->PlayCue(Sounds->HasCue(TEXT("Animal_Mech_Death")) ? TEXT("Animal_Mech_Death") : TEXT("Zap_Big"), At);
+		if (Sounds->HasCue(TEXT("Zap_Big")))
+		{
+			Sounds->PlayCue(TEXT("Zap_Big"), At);
+		}
+	}
 }
 
 void UFightSubsystem::SpawnFlash(const FVector& Muzzle)
@@ -811,6 +965,35 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 			break;
 		case colony::ProjectileHitKind::Pawn:
 		{
+			// A machine bleeds no blood: sparks and grit by what struck it, and the body jolts (sneed 2026-12-03).
+			if (const USimSubsystem* MachineBridge = BridgeSource.Get(); MachineBridge && MachineBridge->GetDefs())
+			{
+				const colony::Snapshot& MachineSnap = MachineBridge->GetCurrentSnapshot();
+				const colony::ThingView* Struck = MachineSnap.find(Tracer.Target);
+				if (Struck && Struck->def.valid() && MachineBridge->GetDefs()->get(Struck->def).text("race.intelligence") == "Mechanoid")
+				{
+					EMachineHit Kind = EMachineHit::Bullet;
+					if (Tracer.Id == colony::kNoEntity)
+					{
+						Kind = EMachineHit::Blunt;
+						const colony::ThingView* Hitter = MachineSnap.find(Tracer.Shooter);
+						if (Hitter && Hitter->weapon.valid())
+						{
+							const std::string Slot = colony::soundSlot(MachineBridge->GetDefs()->get(Hitter->weapon), "hit");
+							Kind = Slot == "Flesh_Cut" || Slot == "Flesh_Stab" ? EMachineHit::Sharp : EMachineHit::Blunt;
+						}
+					}
+					SpawnMachineHit(At, Dir, Kind, Tracer.Amount);
+					if (const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>())
+					{
+						if (ASimAnimalActor* Machine = Machines->FindAnimal(Tracer.Target))
+						{
+							Machine->Jolt(Dir, FMath::Clamp(Tracer.Amount / 20.0f, 0.2f, 1.5f) * (Kind == EMachineHit::Blunt ? 1.6f : 1.0f));
+						}
+					}
+					break;
+				}
+			}
 			// Blood: UBloodSubsystem's spray, wounds and bleeding (docs/design/blood.md); the old bursts and decals if its
 			// assets are missing or Blood.Enabled is 0.
 			UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>();
@@ -1859,6 +2042,38 @@ void UFightSubsystem::SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity T
 		}
 	}
 }
+void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction)
+{
+	++GroundSlams;
+	const FVector Up = FVector::UpVector;
+	// Dust and grit thrown out round the spot, low and wide; a column of it up the middle.
+	for (int32 i = 0; i < 10; ++i)
+	{
+		const float Angle = 2.0f * PI * static_cast<float>(i) / 10.0f;
+		const FVector Out = (FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) + Up * 0.25f).GetSafeNormal();
+		SpawnBurst(EFightParticle::Dust, Ground + Out * 20.0f, Out, 3, 420.0f, 0.35f, 26.0f, 1.4f, 120.0f);
+	}
+	SpawnBurst(EFightParticle::Dust, Ground, Up, 8, 260.0f, 0.5f, 40.0f, 1.8f, 60.0f);
+	SpawnBurst(EFightParticle::Chip, Ground, (Up + Direction * 0.4f).GetSafeNormal(), 14, 520.0f, 0.9f, 2.5f, 0.9f, 980.0f);
+	SpawnGroundDecal(Ground, 45.0f);
+	// The weapon's own electricity (the zeushammer), bigger than on a body: it all goes into the ground.
+	SpawnWeaponHitFx(Attacker, colony::kNoEntity, Ground + Up * 8.0f, -Up, 1.8f);
+	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
+	{
+		const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+		const FVector Eye = Controller && Controller->PlayerCameraManager ? Controller->PlayerCameraManager->GetCameraLocation() : Ground;
+		const float Near = FMath::Clamp(1.0f - static_cast<float>(FVector::Dist(Eye, Ground)) / 2500.0f, 0.0f, 1.0f);
+		if (Near > 0.0f)
+		{
+			Feel->AddShake(1.6f * Near, 0.35f, 18.0f);
+		}
+	}
+	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
+	{
+		Sounds->PlayCue(Sounds->HasCue(TEXT("Impact_Ground")) ? TEXT("Impact_Ground") : TEXT("Zeus_Hit"), Ground);
+	}
+}
+
 // Downed and dead pawns fall; pawns that get up are put back on their feet; armed pawns show their gun.
 void UFightSubsystem::SyncPawns()
 {

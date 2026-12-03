@@ -321,6 +321,12 @@ void soundMeleeExtra(const DefDatabase& db, const SoundDefOf& defOf, const Event
     if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
 }
 
+// Whether the pawn struck is a machine (a mechanoid): its hits sound like steel, not flesh.
+bool soundMachineStruck(const DefDatabase& db, const SoundDefOf& defOf, Entity target) {
+    const Def* d = soundDefOfEntity(db, defOf, target);
+    return d != nullptr && d->text("race.intelligence") == "Mechanoid";
+}
+
 // The voice slot of a pawn's gender ("femaleHit"), or null when it has no voice.
 const char* soundVoiceSlot(SoundGender gender, SoundVoice voice) {
     if (gender == SoundGender::Female) return voice == SoundVoice::Hit ? "femaleHit" : "femaleScream";
@@ -430,12 +436,16 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::ProjectileHit: {
-            const std::string cue = soundImpactCue(db, e, stepAt);
+            // A machine struck rings like the steel it is (sneed 2026-12-03: "sparks, clunks etc matching what hits
+            // them"): a bullet on a mechanoid sounds as one on plate, whining off now and then.
+            const bool onMachine = e.hit == ProjectileHitKind::Pawn && soundMachineStruck(db, defOf, e.target);
+            Event metal = e;
+            if (onMachine) metal.hit = ProjectileHitKind::Armor;
+            const std::string cue = soundImpactCue(db, onMachine ? metal : e, stepAt);
             if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
-            if (e.hit == ProjectileHitKind::Pawn) {
-                if (voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
-            } else if (e.hit == ProjectileHitKind::Rock || e.hit == ProjectileHitKind::Armor ||
-                       (e.hit == ProjectileHitKind::Building && cue.find("_Wood") == std::string::npos)) {
+            if (e.hit == ProjectileHitKind::Pawn && voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
+            if (onMachine || e.hit == ProjectileHitKind::Rock || e.hit == ProjectileHitKind::Armor ||
+                (e.hit == ProjectileHitKind::Building && cue.find("_Wood") == std::string::npos)) {
                 // A bullet off stone or steel whines away now and then (a quarter of the time, by a hash of the hit).
                 const Def* projectile = soundDef(db, e.def);
                 const bool bullet = projectile == nullptr || soundSlot(*projectile, "impactSet").empty();
@@ -458,7 +468,20 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::MeleeHit:
-            soundMeleeHit(db, e, out);
+            if (e.hit == ProjectileHitKind::Pawn && e.message == "hit" && soundMachineStruck(db, defOf, e.target)) {
+                // A blow on a machine: the blade screeches on plate, a club or hammer clangs (Hit_Sharp_Steel,
+                // Hit_Blunt_Steel), with a deep clunk under it.
+                Event metal = e;
+                metal.hit = ProjectileHitKind::Armor;
+                soundMeleeHit(db, metal, out);
+                if (db.find("SoundCues", "Melee_Clang") != nullptr) {
+                    SoundPlay p = soundAt("Melee_Clang", e.x, e.y, e.z);
+                    p.delay = 0.02f;
+                    out.push_back(p);
+                }
+            } else {
+                soundMeleeHit(db, e, out);
+            }
             soundMeleeExtra(db, defOf, e, out);
             if (voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
             break;

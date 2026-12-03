@@ -26,6 +26,11 @@ inline constexpr int32 MakeHumanGarmentWearIndex = 3;
 inline constexpr int32 MakeHumanGarmentTintAmountIndex = 4;
 /** Custom primitive data on a garment at 5: cm pushed out along its normals (FSimWornPiece::Puff). */
 inline constexpr int32 MakeHumanGarmentPuffIndex = 5;
+/** Custom primitive data on a garment at 6: cm pushed out round the waist and hips only (FSimWornPiece::PuffWaist), fading
+ *  out between these rest heights (cm up the unscaled body): a top over trousers, still on the skin at the chest. */
+inline constexpr int32 MakeHumanGarmentPuffWaistIndex = 6;
+inline constexpr float MakeHumanPuffWaistFullCm = 104.0f;
+inline constexpr float MakeHumanPuffWaistNoneCm = 116.0f;
 /** Custom primitive data on a MakeHuman body: the cover bits of the garments worn (low 16 at 30, high 16 at 31); the skin
  *  material hides the skin where its GarmentCover texture has one of them (docs/design/clothes-draw.md "Skin under clothes"). */
 inline constexpr int32 MakeHumanCoverLowIndex = 30;
