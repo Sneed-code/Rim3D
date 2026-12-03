@@ -441,3 +441,17 @@ them to `mixamo.json`, then `-Clips -Only=...` (how the punches went in, 2026-11
   shadows); hardware ray tracing is off in the project (Lumen traces in software); DLSS (NVIDIA's plugin) not set up.
 - Pubic hair styles beyond natural/trimmed/stubble; body hair; a lower placement option.
 - Foot sliding is better but motion matching still picks odd clips at times (`-ShowcaseFeet`, `-CompareRecord`).
+
+### Thick lips, innie at large sizes, the armpit (sneed 2026-12-03)
+
+- **Innie at the largest size** pushed the inner lips out: the size morph pushes the whole vulva out along its normals,
+  inner lips too, and the innie morph only tucks them under the base's outer lips. `GenitalInnieLarge` is a corrective
+  morph (`creator.json` `"corrective"`, `mh_creator.py`): built with both changes, minus each one's own, so with the innie
+  at size s the game adds it at s (`CreatorApply`).
+- **Thick lips** (`LabiaThick`, `mh_common.labia_thick`): the outer lips pushed out up to 6 mm along their normals, fullest
+  11 mm from the middle line, on any vulva (morphs add). A toggle beside Outie and Innie (look key `labiaThick`). The
+  female base has two soft bones in them (`add_labia_bones`, `labia_l`/`labia_r`, weights up to 0.6) that the spring node
+  wobbles (`MakeHumanAnimInstance`, 180 stiffness, 0.8 cm room).
+- **Hole at the armpit** on the title screen: the garment cover hid the inner arm and the back of the armpit wherever the
+  tank top's side passed within 3 cm of them. Arm skin is now covered only by cloth seen from its inside (a sleeve), never
+  by the torso of a top beside it (`bake_garment_cover`, `_arm_skin`).

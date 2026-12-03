@@ -45,7 +45,7 @@ def log(*a):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mh_common import (add_hair_bones, fit_garments, lengthen_tops, follow_skin_morphs, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, follow_soft_bones, follow_skin_weights, add_tail, add_tusks, dump_vertices,  # noqa: E402
-                       fuller_labia, innie_labia, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
+                       fuller_labia, innie_labia, labia_thick, add_labia_bones, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
                        write_materials)
 
 try:
@@ -205,6 +205,10 @@ try:
         fuller_labia(rig, body, amount=cfg["labia"], log=log)  # the creator's genital size on a woman
     if cfg.get("labia_innie"):
         innie_labia(rig, body, amount=cfg["labia_innie"], log=log)  # the creator's innie vulva (inner lips tucked)
+    if cfg.get("labia_thick"):
+        labia_thick(rig, body, amount=cfg["labia_thick"], log=log)  # the creator's thicker outer lips
+    if cfg.get("labia_bones"):
+        add_labia_bones(rig, body, log=log)  # the outer lips jiggle (on the base's own shape, before any morph build's)
     for o in [o for o in bpy.data.objects if o.type == "MESH" and "pubic" in o.name.lower()]:
         lower_pubic_hair(o, body, top_share=cfg.get("pubic_top_share", 0.6), above_crotch=cfg.get("pubic_above_crotch", 0.025),
                          width=cfg.get("pubic_width", 1.0), depth=cfg.get("pubic_depth", 0.0), log=log)

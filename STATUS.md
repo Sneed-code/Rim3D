@@ -2,6 +2,18 @@
 
 Updated 2026-12-03.
 
+Creator body, hair, faces and mugshots (sneed, 2026-12-03; Blender art steps creator-bodies and hair-grow, Unreal;
+`makehuman.md` "Thick lips, innie at large sizes, the armpit", `hair-physics.md` "Fringes above the eyes",
+`faces-mocap.md` "Angry and the viewer", `ui-layout.md` "Colonists"): **no more hole at the armpit** (the title screen's
+woman showed the room through the back of her armpit: a tank top's side hid the arm skin next to it). **Angry** is a
+fierce look again, not a caveman's (brows less far down, no rolled lips or jutting jaw), the fight face too; the
+expression viewer lists only the made expressions, not the talking captured ones. **Fringes end above the brows** and
+stand off the forehead (Long with bangs, Bob with bangs and the other imported styles hung over the eyes and into the
+forehead). **The scalp no longer shows between clumps** (Long clumped): imported styles now get the undercoat the grown
+ones have. **Innie at the largest genital size** keeps the inner lips tucked (a corrective morph), and a new **Thick lips**
+toggle beside Outie and Innie gives fuller outer lips that jiggle, with any vulva. **Mugshots stay put**: a picture is
+taken again only when the look, clothes, hidden gear or a limb changes (it was redone whenever anyone arrived, left or
+died), and kept pictures are head up and straight ahead (Hawk's looked down at her sowing).
 Torso burst blood stays, rifles out of the body, tech shotgun kick (sneed, 2026-12-03; data, sound, Unreal; `blood.md`
 "Blood lands on the ground the sim draws", `weapon-hold.md` "Carried under the arm", `aiming.md` "The tech shotgun"):
 **a burst torso now leaves its puddle and spatter on the ground** (third time asked). The open ground has no collision, so
