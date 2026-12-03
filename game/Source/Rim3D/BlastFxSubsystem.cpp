@@ -54,6 +54,10 @@ namespace
 
 	const TCHAR* const BlastPlanePath = TEXT("/Engine/BasicShapes/Plane.Plane");
 	constexpr int32 BlastMaxScorches = 40;
+	/** A surface the scorch's trace meets counts as the ground only this near the ground's height (cm). */
+	constexpr double BlastScorchSurfaceCm = 35.0;
+	/** A blast this high over the ground leaves no scorch (cm). */
+	constexpr double BlastScorchAirCm = 450.0;
 	// Past this the sprites are not made (the light and the sound still are).
 	constexpr double BlastDrawMetres = 600.0;
 
@@ -385,7 +389,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;
 	}
-	const FVector Ground = Source->SimToWorld(Event.x, Event.y, 0);
+	const FVector Ground = Source->SimToWorld(Event.x, Event.y, Event.cell.level);
 	++BlastsDrawn;
 
 	// The light first: even a blast too far to draw lights the sky.
@@ -405,15 +409,45 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 	// The ground the dust and dirt come off: the terrain under it, or just below the blast if it went off up on something.
 	const double Above = Centre.Z - Ground.Z;
-	const FVector Floor(Centre.X, Centre.Y, Above >= 0.0 && Above < 150.0 ? Ground.Z : Centre.Z - 30.0);
+	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
 	SpawnBlast(Centre, Floor, RadiusM, bFire);
 	{
 		// The ground leans with the map there (as the debris floor). A molotov leaves a dark stain of burnt fuel, fainter.
-		const colony::Map& Map = Source->GetSim()->map();
+		// The slope is the plane that best fits the drawn ground under the whole mark (a 5 x 5 grid of the ground's height
+		// across it), so on a hillside it lies along the hill instead of tipping off a one-metre slope at its middle, and
+		// it sits on that plane where the blast was (sneed 2026-12-03: scorch marks floated 2 m over the battle field).
 		const float MX = Event.x;
 		const float MY = Event.y;
-		const FVector Normal = FVector((Map.heightAt(MX - 1.0f, MY) - Map.heightAt(MX + 1.0f, MY)) * 0.5f, (Map.heightAt(MX, MY - 1.0f) - Map.heightAt(MX, MY + 1.0f)) * 0.5f, 1.0f).GetSafeNormal();
-		SpawnScorch(Floor, Normal, bFire ? RadiusM * 0.9f : RadiusM, bFire ? 0.7f : 1.0f);
+		const float Span = FMath::Max(0.75f, (bFire ? RadiusM * 0.9f : RadiusM) * 0.8f);
+		double SumXX = 0.0, SumYY = 0.0, SumXZ = 0.0, SumYZ = 0.0, SumZ = 0.0;
+		int32 Count = 0;
+		for (int32 I = -2; I <= 2; ++I)
+		{
+			for (int32 J = -2; J <= 2; ++J)
+			{
+				const double DX = Span * I * 0.5;
+				const double DY = Span * J * 0.5;
+				const double Z = Source->SimToWorld(MX + static_cast<float>(DX), MY + static_cast<float>(DY), 0).Z * 0.01;
+				SumXX += DX * DX;
+				SumYY += DY * DY;
+				SumXZ += DX * Z;
+				SumYZ += DY * Z;
+				SumZ += Z;
+				++Count;
+			}
+		}
+		// The grid is symmetric, so the slopes come apart: dz/dx = sum(x z) / sum(x x), the same for y.
+		const double SlopeX = SumXX > 0.0 ? SumXZ / SumXX : 0.0;
+		const double SlopeY = SumYY > 0.0 ? SumYZ / SumYY : 0.0;
+		const FVector Normal = FVector(-SlopeX, -SlopeY, 1.0).GetSafeNormal();
+		// Always on the ground of the blast's own storey, however high it went off (a rocket bursting on a man's head or
+		// a wall top put the mark 2 m up in the air): none for a burst high in the air.
+		const double StoreyLift = Ground.Z - Source->SimToWorld(MX, MY, 0).Z;
+		const FVector OnGround(Centre.X, Centre.Y, SumZ / FMath::Max(Count, 1) * 100.0 + StoreyLift);
+		if (Centre.Z - OnGround.Z < BlastScorchAirCm)
+		{
+			SpawnScorch(OnGround, Normal, bFire ? RadiusM * 0.9f : RadiusM, bFire ? 0.7f : 1.0f);
+		}
 	}
 }
 
@@ -758,11 +792,14 @@ void UBlastFxSubsystem::SpawnScorch(const FVector& Ground, const FVector& Ground
 		Objects.AddObjectTypesToQuery(ECC_WorldStatic);
 		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(BlastScorchGround), true);
-		World->LineTraceMultiByObjectType(Hits, Ground + FVector(0.0, 0.0, 300.0), Ground - FVector(0.0, 0.0, 400.0), Objects, Params);
+		World->LineTraceMultiByObjectType(Hits, Ground + FVector(0.0, 0.0, 60.0), Ground - FVector(0.0, 0.0, 60.0), Objects, Params);
 		for (const FHitResult& Hit : Hits)
 		{
 			const UPrimitiveComponent* Component = Hit.GetComponent();
-			if (Component && Component->IsVisible() && !Component->bHiddenInGame && !Cast<APawn>(Hit.GetActor()))
+			// Only a surface at the ground's own height (a floor, a paved path): never the top of a plant, a sandbag, a
+			// barricade or a roof the trace met first, which left the mark floating (the open ground has no collision).
+			if (Component && Component->IsVisible() && !Component->bHiddenInGame && !Cast<APawn>(Hit.GetActor()) &&
+				FMath::Abs(Hit.ImpactPoint.Z - Ground.Z) <= BlastScorchSurfaceCm)
 			{
 				At = Hit.ImpactPoint;
 				Normal = Hit.ImpactNormal.Z > 0.5 ? FVector(Hit.ImpactNormal) : GroundNormal;

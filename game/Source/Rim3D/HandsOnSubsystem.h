@@ -35,6 +35,9 @@ struct FHandsOnStats
 	int32 ChainedJobs = 0;
 	/** Frames a pick-up label was drawn over an item in the world. */
 	int32 WorldLabelFrames = 0;
+	/** Frames a Capture / Rescue label was drawn over a downed person, and Y / U lifts sent. */
+	int32 DownedLabelFrames = 0;
+	int32 DownedLifts = 0;
 };
 
 /**
@@ -89,6 +92,9 @@ public:
 	bool IsInteracting() const { return bInteracting; }
 	const FString& GetMessage() const { return Message; }
 	const FHandsOnStats& GetStats() const { return Stats; }
+	/** The downed person you stand over and face (Y / U label), and whether it is a friend. */
+	colony::Entity GetDownedOver() const { return OverDowned; }
+	bool IsDownedOverFriend() const { return bOverFriend; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -103,6 +109,12 @@ private:
 	void DrawHud(USimSubsystem& Bridge);
 	/** The item looked at: its pick-up key and name drawn over it in the world (sneed 2026-11-25). */
 	void DrawWorldLabel(USimSubsystem& Bridge, float Scale);
+	/** The downed person you stand over and face (sneed 2026-12-03): Y captures an enemy, U rescues a friend (both lift
+	 *  them onto your back, X's carry); the key and word float over them. */
+	void UpdateDowned(USimSubsystem& Bridge, class APlayerController* PC, const FVector& ViewDirection);
+	void DrawDownedLabel(USimSubsystem& Bridge, float Scale);
+	colony::Entity OverDowned = colony::kNoEntity;
+	bool bOverFriend = false;
 	/** F still held and the job over: the next target of the same kind, or let go. */
 	void ContinueWork(USimSubsystem& Bridge, colony::Entity Pawn);
 

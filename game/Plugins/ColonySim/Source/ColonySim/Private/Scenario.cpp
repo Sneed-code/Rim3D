@@ -431,6 +431,14 @@ void Sim::clearLandingSite(const Def& scenario) {
 // Starts the scenario named in the settings (docs/design/colonists.md): the protagonist and the
 // colonists made from the seed, standing near the middle of the map, with the scenario's items
 // lying around them. Uses its own random streams, so the rest of the sim is not disturbed.
+Entity Sim::addProtagonist(CellPos cell, uint64_t seed) {
+    const Def* scenario = defs_->find("Scenarios", settings_.scenario);
+    if (scenario == nullptr || !map_.inBounds(cell)) {
+        return kNoEntity;
+    }
+    return makeScenarioColonist(*scenario, cell, seed, true);
+}
+
 void Sim::startScenario() {
     const Def* scenario = defs_->find("Scenarios", settings_.scenario);
     if (scenario == nullptr) {

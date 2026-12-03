@@ -500,7 +500,8 @@ void FighterSystem::step() {
         const Animal* wildLife = reg.try_get<Animal>(e);
         // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
         // Visitors and traders (C23) are nobody's target either.
-        p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e);
+        p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
+                   reg.all_of<NobodysTarget>(e);
         if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
             // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
             // others, its side, never saw it as an enemy (seed 42 of the year run).

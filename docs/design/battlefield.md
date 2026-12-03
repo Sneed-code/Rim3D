@@ -13,6 +13,17 @@ The overseer camera starts over the middle of the field and the speed buttons wo
 each side still stand, are down, dead or fleeing, and the shots fired. **K** starts a new battle (a new seed: new people,
 new gear deal, new layout). **F10** goes back to the title.
 
+## You in the battle
+
+sneed (2026-12-03): "add my character from the gun range there so I can participate (they never attack me but I can get
+hit by stray shots)". You start as the gun range's player (the creator's woman, or `-GunRangePlayerLook=<file>`) at the
+field's south edge, level with its middle, in third person facing the field: the range's rack of every gun and melee
+weapon at your feet (number keys and the panel pick, as on the range), the assault rifle in hand, a jump pack with 300
+chemfuel and five frag grenades. `colony::addBattlefieldPlayer` makes you a protagonist (`Sim::addProtagonist`) with
+`NobodysTarget`: no fighter of either side knows you as an enemy, aims at you or goes for you, as with a prisoner or a
+visitor (they keep you out of their line of fire as they do a friend), but shots that miss and blasts still hit you.
+O goes to the overseer view and back. Test: "battlefield: you stand at the edge and nobody goes for you".
+
 ## What the sim does
 
 `colony::setUpBattlefield` (`Battlefield.h`), on a sim started with the `Battlefield` scenario (no colonists, no

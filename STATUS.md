@@ -2,6 +2,18 @@
 
 Updated 2026-12-03.
 
+Shot pawns no longer fling an arm out, blast damage numbers, scorch marks on the ground, you in the battle, capture and
+rescue (sneed, 2026-12-03; sim, Unreal; `body-health.md` "Patching" and "Damage numbers", `blast-draw.md`,
+`battlefield.md` "You in the battle", `pawn-carry.md` "Capture and rescue"): **the arm thrown out to the side after a
+hit was the patching pose**: a pawn that bleeds and has no enemy near patches itself a moment after the hit, and its arm
+was turned by set angles meant for an arm hanging straight down, which threw a head-shot pawn's arm straight out. The
+hand now reaches for the wound itself (temple, belly, the hurt arm or thigh). **Your rockets, shells and grenades show
+damage numbers over everyone they hurt.** **Scorch marks lie on the ground**: they were put on whatever a downward
+trace met first (a plant top, a sandbag, a wall) or 30 cm under a rocket that burst on someone's head, 2 m up; now
+always on the map's ground, tilted along hills. **Debug > Battle** now puts you in it as the gun range's player at the
+south edge with the range's rack, a jump pack and grenades; no fighter of either side goes for you, but strays hit.
+**Y Capture / U Rescue**: right over a downed person and facing them, the key and word float over them, and the key
+lifts them onto your back (X sets them down, as before).
 Creator body, hair, faces and mugshots (sneed, 2026-12-03; Blender art steps creator-bodies and hair-grow, Unreal;
 `makehuman.md` "Thick lips, innie at large sizes, the armpit", `hair-physics.md` "Fringes above the eyes",
 `faces-mocap.md` "Angry and the viewer", `ui-layout.md` "Colonists"): **no more hole at the armpit** (the title screen's
