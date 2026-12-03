@@ -98,7 +98,7 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	{
 		if (!Hand()->SetOn(true))
 		{
-			Fail(TEXT("freehand_setup: free hand mode would not come on"));
+			Fail(FString::Printf(TEXT("freehand_setup: free hand mode would not come on (%s)"), *Hand()->GetLastRefusal()));
 		}
 	};
 	Phases.Add(MoveTemp(Setup));
@@ -125,6 +125,11 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		Phase.OnFrame = [=]() { Hand()->SetScriptedReach(InFront(Copy.Forward, Copy.Side, Copy.Up), false); };
 		Phase.Verify = [=, this]()
 		{
+			if (!Hand()->IsOn())
+			{
+				Fail(FString::Printf(TEXT("%s: free hand mode is off"), Copy.Name));
+				return;
+			}
 			const double Miss = FVector::Dist(Hand()->GetHandBone(), Hand()->GetHandGoal());
 			State->WorstMiss = FMath::Max(State->WorstMiss, Miss);
 			Notes.Add(FString::Printf(TEXT("%s: the hand bone %.1f cm from its goal"), Copy.Name, Miss));
@@ -144,9 +149,32 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	Grab.Setup = [=, this]()
 	{
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-		const FVector At = InFront(40.0f, 18.0f, 10.0f);
+		FVector At = InFront(40.0f, 18.0f, 0.0f);
 		FActorSpawnParameters Params;
 		Params.ObjectFlags |= RF_Transient;
+		// The drawn ground has no physics collision (ragdolls and gibs bring their own floor), so the box gets one: a
+		// thin slab on the height map's ground under it.
+		if (const USimSubsystem* B = Bridge(); B && B->GetSim())
+		{
+			const FVector Here = (At - B->GetWorldOrigin()) / 100.0;
+			At.Z = B->SimToWorld(static_cast<float>(Here.X), static_cast<float>(Here.Y), 0).Z;
+		}
+		if (Cube)
+		{
+			AActor* Floor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform(At - FVector(0.0, 0.0, 5.0)), Params);
+			UStaticMeshComponent* Slab = Floor ? NewObject<UStaticMeshComponent>(Floor) : nullptr;
+			if (Slab)
+			{
+				Floor->SetRootComponent(Slab);
+				Slab->SetStaticMesh(Cube);
+				Slab->SetWorldScale3D(FVector(3.0, 3.0, 0.1));
+				Slab->SetCollisionProfileName(TEXT("BlockAll"));
+				Slab->SetVisibility(false);
+				Slab->RegisterComponent();
+				Floor->SetActorLocation(At - FVector(0.0, 0.0, 5.0));
+			}
+		}
+		At.Z += 12.0;
 		AActor* Box = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform(At), Params);
 		if (!Cube || !Box)
 		{

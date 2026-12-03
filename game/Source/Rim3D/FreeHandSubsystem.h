@@ -37,6 +37,8 @@ public:
 	bool HandleWheel(float Notches);
 	/** Turns free hand mode on or off (J). False if it can't come on now (not walking in third person). */
 	bool SetOn(bool bWant);
+	/** Why the last SetOn(true) failed (empty when it worked), for the tests and the log. */
+	const FString& GetLastRefusal() const { return LastRefusal; }
 
 	/** Test input: the hand reaches for this world point and grips or not, instead of the mouse, until cleared. */
 	void SetScriptedReach(const FVector& WorldPoint, bool bGrip)
@@ -59,7 +61,7 @@ public:
 
 private:
 	void TurnOff();
-	USkeletalMeshComponent* FindBodyMesh() const;
+	USkeletalMeshComponent* FindBodyMesh(FString* OutWhyNot = nullptr) const;
 	void UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mesh);
 	void UpdateGrip(bool bGrip, USkeletalMeshComponent& Mesh);
 	void ApplyGoal(USkeletalMeshComponent& Mesh, bool bClear);
@@ -81,6 +83,7 @@ private:
 	FVector ScriptedPoint = FVector::ZeroVector;
 	TWeakObjectPtr<USkeletalMeshComponent> LastMesh;
 	FName HeldBone;
+	FString LastRefusal;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Holder;

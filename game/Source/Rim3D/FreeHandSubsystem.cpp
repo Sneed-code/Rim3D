@@ -51,18 +51,38 @@ void UFreeHandSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-USkeletalMeshComponent* UFreeHandSubsystem::FindBodyMesh() const
+USkeletalMeshComponent* UFreeHandSubsystem::FindBodyMesh(FString* OutWhyNot) const
 {
+	const auto Refuse = [OutWhyNot](const FString& Why) -> USkeletalMeshComponent*
+	{
+		if (OutWhyNot)
+		{
+			*OutWhyNot = Why;
+		}
+		return nullptr;
+	};
 	UWorld* World = GetWorld();
 	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
 	const USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	if (!Prot || !Pawns || Prot->GetControlled() == colony::kNoEntity)
 	{
-		return nullptr;
+		return Refuse(TEXT("nobody is under direct control"));
 	}
 	ASimPawnActor* Actor = Pawns->FindPawn(Prot->GetControlled());
 	USkeletalMeshComponent* Mesh = Actor ? HoldDraw::VisibleMesh(*Actor) : nullptr;
-	return Mesh && Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE && Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) ? Mesh : nullptr;
+	if (!Mesh)
+	{
+		return Refuse(TEXT("the controlled pawn has no drawn body"));
+	}
+	if (Mesh->GetBoneIndex(TEXT("hand_r")) == INDEX_NONE)
+	{
+		return Refuse(FString::Printf(TEXT("the body %s has no hand_r bone"), *GetNameSafe(Mesh->GetSkeletalMeshAsset())));
+	}
+	if (!Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()))
+	{
+		return Refuse(FString::Printf(TEXT("the body's animation is %s, not the MakeHuman one"), *GetNameSafe(Mesh->GetAnimInstance())));
+	}
+	return Mesh;
 }
 
 bool UFreeHandSubsystem::SetOn(bool bWant)
@@ -74,11 +94,15 @@ bool UFreeHandSubsystem::SetOn(bool bWant)
 	}
 	UWorld* World = GetWorld();
 	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
-	USkeletalMeshComponent* Mesh = FindBodyMesh();
+	FString WhyNot;
+	USkeletalMeshComponent* Mesh = FindBodyMesh(&WhyNot);
 	if (!Prot || !Prot->IsDirectMode() || !Mesh)
 	{
+		LastRefusal = !Prot || !Prot->IsDirectMode() ? FString(TEXT("not under direct control")) : WhyNot;
+		UE_LOG(LogTemp, Display, TEXT("Free hand can't come on: %s"), *LastRefusal);
 		return false;
 	}
+	LastRefusal.Reset();
 	// The right hand when both are empty, else the left (the weapon stays in the right).
 	bRightHand = true;
 	if (const USimSubsystem* Bridge = World->GetSubsystem<USimSubsystem>())

@@ -121,21 +121,31 @@ namespace
 	 * "Canopy", the new-game screens' own look: dark green-black glass panels with square corners and a short jade bar on
 	 * each panel's top edge; bone-white text; one jade accent for what is chosen and one ember accent for what costs.
 	 * Three text sizes only (titles, headings, body), one gap and one pad, so every screen lines up the same way.
+	 * Matched to the in-game HUD from a ChatGPT review of both sets of screenshots (2026-12-03, docs/design/new-game.md
+	 * "One format"): the HUD's glass and rule colours, 2 px corners, a 32 x 2 jade mark, sentence-case labels, a step strip
+	 * of tabs in the footer and hover outlines in jade.
 	 */
 	namespace NgStyle
 	{
-		const ImVec4 Panel(0.030f, 0.050f, 0.043f, 0.90f);
-		const ImVec4 PanelEdge(0.37f, 0.83f, 0.66f, 0.16f);
+		const ImVec4 Panel(0.035f, 0.055f, 0.047f, 0.94f);
+		const ImVec4 PanelEdge(0.106f, 0.212f, 0.173f, 0.92f);
+		const ImVec4 Header(0.055f, 0.082f, 0.071f, 0.97f);    // header and footer bars, the step strip
+		const ImVec4 Control(0.055f, 0.082f, 0.071f, 0.98f);   // a button or tile at rest
+		const ImVec4 HoverFill(0.078f, 0.153f, 0.125f, 1.0f);
 		const ImVec4 Text(0.91f, 0.89f, 0.84f, 1.0f);
-		const ImVec4 Dim(0.62f, 0.66f, 0.63f, 1.0f);
-		const ImVec4 Faint(0.40f, 0.45f, 0.42f, 1.0f);
-		const ImVec4 Jade(0.37f, 0.83f, 0.66f, 1.0f);
-		const ImVec4 JadeDeep(0.08f, 0.26f, 0.20f, 0.95f);
-		const ImVec4 Ember(1.00f, 0.56f, 0.36f, 1.0f);
+		const ImVec4 Dim(0.647f, 0.698f, 0.667f, 1.0f);         // labels and help
+		const ImVec4 Faint(0.447f, 0.506f, 0.475f, 1.0f);       // what can't be used yet
+		const ImVec4 Jade(0.369f, 0.831f, 0.659f, 1.0f);
+		const ImVec4 JadeHover(0.451f, 0.878f, 0.722f, 1.0f);
+		const ImVec4 JadeDeep(0.078f, 0.235f, 0.188f, 1.0f);   // chosen
+		const ImVec4 Ember(0.976f, 0.573f, 0.373f, 1.0f);
 		const ImVec4 Bad(0.93f, 0.38f, 0.34f, 1.0f);
-		const ImVec4 Field(0.015f, 0.025f, 0.022f, 0.95f);
-		constexpr float kTitle = 2.2f;
-		constexpr float kHeading = 1.25f;
+		const ImVec4 Field(0.024f, 0.037f, 0.033f, 0.98f);     // inputs, slider tracks, count badges
+		const ImVec4 OnJade(0.024f, 0.047f, 0.039f, 1.0f);     // text on solid jade
+		constexpr float kRound = 2.0f;
+		constexpr float kTitle = 1.6f;
+		constexpr float kHeading = 1.1f;
+		constexpr float kLabel = 0.9f;
 		constexpr float kPad = 24.0f;   // round the screen and between panels (times the view scale)
 		constexpr float kGap = 10.0f;   // between things in a panel
 	}
@@ -222,27 +232,35 @@ namespace
 		ImGui::PopFont();
 	}
 
-	void NgTitle(const FString& Text) { NgSized(NgStyle::kTitle, NgStyle::Text, Text.ToUpper()); }
+	/** A panel's title: bone, sentence case, with a thin rule under it (the panel's jade mark sits above it). */
+	void NgTitle(const FString& Text)
+	{
+		NgSized(NgStyle::kTitle, NgStyle::Text, Text);
+		const ImVec2 P = ImGui::GetCursorScreenPos();
+		const float W = ImGui::GetContentRegionAvail().x;
+		ImGui::GetWindowDrawList()->AddLine(P, ImVec2(P.x + W, P.y), ImGui::GetColorU32(NgStyle::PanelEdge), 1.0f);
+		ImGui::Dummy(ImVec2(W, 8.0f));
+	}
 
 	/** A thin jade rule across the panel. */
 	void NgRule()
 	{
 		const ImVec2 P = ImGui::GetCursorScreenPos();
 		const float W = ImGui::GetContentRegionAvail().x;
-		ImGui::GetWindowDrawList()->AddLine(P, ImVec2(P.x + W, P.y), ImGui::GetColorU32(ImVec4(NgStyle::Jade.x, NgStyle::Jade.y, NgStyle::Jade.z, 0.28f)), 1.0f);
+		ImGui::GetWindowDrawList()->AddLine(P, ImVec2(P.x + W, P.y), ImGui::GetColorU32(NgStyle::PanelEdge), 1.0f);
 		ImGui::Dummy(ImVec2(W, 6.0f));
 	}
 
-	/** A section heading: jade capitals and a rule under them. */
+	/** A section heading: jade, sentence case, a rule under it. */
 	void NgHeading(const FString& Text)
 	{
-		ImGui::Dummy(ImVec2(1.0f, 4.0f));
-		NgSized(NgStyle::kHeading, NgStyle::Jade, Text.ToUpper());
+		ImGui::Dummy(ImVec2(1.0f, 6.0f));
+		NgSized(NgStyle::kHeading, NgStyle::Jade, Text);
 		NgRule();
 	}
 
-	/** A field's small label: dim capitals. */
-	void NgLabel(const FString& Text) { ColonyHud::TextColored(NgStyle::Dim, Text.ToUpper()); }
+	/** A field's small label: the label grey, a size down. */
+	void NgLabel(const FString& Text) { NgSized(NgStyle::kLabel, NgStyle::Dim, Text); }
 
 	/** A panel: Canopy glass with the jade bar on top. Pair with NgEndPanel. */
 	bool NgBeginPanel(const char* Id, const ImVec2& Pos, const ImVec2& Size)
@@ -256,14 +274,20 @@ namespace
 		ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, NgStyle::Text);
 		ImGui::PushStyleColor(ImGuiCol_CheckMark, NgStyle::Jade);
 		ImGui::PushStyleColor(ImGuiCol_Text, NgStyle::Text);
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
-		ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 0.0f);
+		ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, NgStyle::HoverFill);
+		ImGui::PushStyleColor(ImGuiCol_Header, NgStyle::JadeDeep);
+		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, NgStyle::HoverFill);
+		ImGui::PushStyleColor(ImGuiCol_Separator, NgStyle::PanelEdge);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, NgStyle::kRound);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, NgStyle::kRound);
+		ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, NgStyle::kRound);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
 		const bool bOpen = ImGui::Begin(Id, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
 			ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
 		const ImVec2 At = ImGui::GetWindowPos();
-		ImGui::GetWindowDrawList()->AddRectFilled(At, ImVec2(At.x + ImGui::GetFontSize() * 3.0f, At.y + 3.0f), ImGui::GetColorU32(NgStyle::Jade));
+		// The HUD's mark: a short jade bar flush with the top left corner (32 x 2 at 1080p).
+		const float MarkScale = FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f);
+		ImGui::GetWindowDrawList()->AddRectFilled(At, ImVec2(At.x + 32.0f * MarkScale, At.y + 2.0f * MarkScale), ImGui::GetColorU32(NgStyle::Jade));
 		return bOpen;
 	}
 
@@ -271,41 +295,63 @@ namespace
 	{
 		ImGui::End();
 		ImGui::PopStyleVar(4);
-		ImGui::PopStyleColor(7);
+		ImGui::PopStyleColor(11);
 	}
 
-	/** A Canopy button: outlined; jade-filled while `bChosen`; solid jade with dark text when `bPrimary`. */
+	/** A Canopy button: outlined; jade-filled while `bChosen`; solid jade with dark text when `bPrimary`. At least 36 px
+	 *  high (at 1080p) with 12 px sides; a jade outline on hover, as in the HUD. */
 	bool NgButton(const FString& Label, bool bChosen = false, const ImVec2& Size = ImVec2(0.0f, 0.0f), bool bPrimary = false)
 	{
-		const ImVec4 Fill = bPrimary ? NgStyle::Jade : (bChosen ? NgStyle::JadeDeep : ImVec4(0.06f, 0.09f, 0.08f, 0.85f));
-		const ImVec4 Hover = bPrimary ? ImVec4(0.52f, 0.92f, 0.77f, 1.0f) : ImVec4(0.12f, 0.30f, 0.24f, 0.95f);
+		const ImVec4 Fill = bPrimary ? NgStyle::Jade : (bChosen ? NgStyle::JadeDeep : NgStyle::Control);
+		const ImVec4 Hover = bPrimary ? NgStyle::JadeHover : (bChosen ? NgStyle::JadeDeep : NgStyle::HoverFill);
+		const float Unit = FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f);
 		ImGui::PushStyleColor(ImGuiCol_Button, Fill);
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Hover);
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, NgStyle::Jade);
-		ImGui::PushStyleColor(ImGuiCol_Border, bChosen || bPrimary ? NgStyle::Jade : NgStyle::Faint);
-		ImGui::PushStyleColor(ImGuiCol_Text, bPrimary ? ImVec4(0.02f, 0.06f, 0.05f, 1.0f) : NgStyle::Text);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, bPrimary ? NgStyle::JadeHover : NgStyle::JadeDeep);
+		ImGui::PushStyleColor(ImGuiCol_Border, bChosen || bPrimary ? NgStyle::Jade : NgStyle::PanelEdge);
+		ImGui::PushStyleColor(ImGuiCol_Text, bPrimary ? NgStyle::OnJade : NgStyle::Text);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, NgStyle::kRound);
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f * Unit, FMath::Max(ImGui::GetStyle().FramePadding.y, (36.0f * Unit - ImGui::GetFontSize()) * 0.5f)));
 		const FTCHARToUTF8 Utf8(*Label);
 		const bool bClicked = ImGui::Button(Utf8.Get(), Size);
-		ImGui::PopStyleVar(2);
+		if (ImGui::IsItemHovered() && !bPrimary)
+		{
+			ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(NgStyle::Jade), NgStyle::kRound, 0, 1.0f);
+		}
+		ImGui::PopStyleVar(3);
 		ImGui::PopStyleColor(5);
 		return bClicked;
 	}
 
-	/** The new game's steps, the one we are on lit. */
+	/** The new game's steps as a strip of tabs (the HUD's tab strip): the one we are on chosen with a jade lower edge, the
+	 *  ones done in bone, the ones ahead greyed. Drawn only, never clicked. */
 	void NgSteps(int32 Current)
 	{
 		static const TCHAR* const Steps[] = {TEXT("Scenario"), TEXT("Landing site"), TEXT("You"), TEXT("Companions")};
+		const float Unit = FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f);
+		const ImVec2 TabSize(110.0f * Unit, ImGui::GetFrameHeight());
+		ImDrawList* Draw = ImGui::GetWindowDrawList();
 		for (int32 i = 0; i < 4; ++i)
 		{
 			if (i > 0)
 			{
-				ImGui::SameLine();
-				ColonyHud::TextColored(NgStyle::Faint, TEXT("  /  "));
-				ImGui::SameLine();
+				ImGui::SameLine(0.0f, 4.0f * Unit);
 			}
-			ColonyHud::TextColored(i == Current ? NgStyle::Jade : (i < Current ? NgStyle::Dim : NgStyle::Faint), FString(Steps[i]).ToUpper());
+			const ImVec2 At = ImGui::GetCursorScreenPos();
+			const ImVec2 End(At.x + TabSize.x, At.y + TabSize.y);
+			const bool bHere = i == Current;
+			Draw->AddRectFilled(At, End, ImGui::GetColorU32(bHere ? NgStyle::JadeDeep : NgStyle::Header), NgStyle::kRound);
+			Draw->AddRect(At, End, ImGui::GetColorU32(bHere ? NgStyle::Jade : NgStyle::PanelEdge), NgStyle::kRound, 0, 1.0f);
+			if (bHere)
+			{
+				Draw->AddRectFilled(ImVec2(At.x, End.y - 2.0f * Unit), End, ImGui::GetColorU32(NgStyle::Jade));
+			}
+			const FTCHARToUTF8 Utf8(Steps[i]);
+			const ImVec2 TextSize = ImGui::CalcTextSize(Utf8.Get());
+			Draw->AddText(ImVec2(At.x + (TabSize.x - TextSize.x) * 0.5f, At.y + (TabSize.y - TextSize.y) * 0.5f),
+				ImGui::GetColorU32(bHere ? NgStyle::Text : (i < Current ? NgStyle::Dim : NgStyle::Faint)), Utf8.Get());
+			ImGui::Dummy(TabSize);
 		}
 	}
 
@@ -1337,8 +1383,6 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 		return;
 	}
 	NgTitle(TEXT("New colony"));
-	NgSteps(0);
-	NgRule();
 
 	// The scenarios the menu offers (`"menu": true`), in their order.
 	TArray<const colony::Def*> Scenarios;
@@ -1365,8 +1409,8 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 		NewScenario = UTF8_TO_TCHAR(Picked->defName().c_str());
 	}
 
-	const float ListW = 300.0f * Scale;
-	const float FooterH = ImGui::GetFrameHeightWithSpacing() * 1.6f;
+	const float ListW = 260.0f * Scale;
+	const float FooterH = FMath::Max(ImGui::GetFrameHeightWithSpacing() * 1.6f, 64.0f * Scale);
 	ImGui::BeginChild("##NgScenarioList", ImVec2(ListW, -FooterH), ImGuiChildFlags_None);
 	for (const colony::Def* Def : Scenarios)
 	{
@@ -1394,7 +1438,7 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			: FString::Printf(TEXT("%lld colonists."), Strangers));
 		ImGui::Spacing();
 		NgLabel(TEXT("In the cargo pack"));
-		NgCargoTiles(GetWorld(), *Defs, *Picked, Scale, 60.0f);
+		NgCargoTiles(GetWorld(), *Defs, *Picked, Scale, 80.0f);
 		ImGui::Spacing();
 		NgLabel(TEXT("Narrator"));
 		for (const colony::DefId Id : Defs->idsOfKind("Narrators"))
@@ -1447,6 +1491,9 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			bLeavingDebugScene = DebugScenes::ReturnToTitle(GetWorld());
 		}
 	}
+	// The steps in the middle of the footer, as on the people pages.
+	ImGui::SameLine((ImGui::GetCursorStartPos().x + FooterRight) * 0.5f - 226.0f * Scale);
+	NgSteps(0);
 	ImGui::SameLine(FooterRight - 260.0f * Scale);
 	if ((NgButton(TEXT("Choose landing site"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
 	{

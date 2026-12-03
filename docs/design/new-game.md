@@ -270,3 +270,40 @@ The scenario page no longer has "Land somewhere random": the way on is "Choose l
 
 sneed's verdict on the Canopy look; the cargo pack as a thing to unpack; save pictures and day/wealth
 on the load list; age; face and expression sliders; a 3D globe for the landing site.
+
+## One format (2026-12-03)
+
+sneed: "the ui is very basic, take a snapshot of it, give it to ChatGPT and find a consistent format that matches the
+style we have in the game itself". We gave GPT 6.2 Sol (Codex) the creator screenshots and the in-game HUD screenshots
+from the smoke tests. Its proposal: the creator takes the HUD's look.
+
+- Colours (`NgStyle`, as RGBA from 0 to 1):
+  - panel glass 0.035/0.055/0.047/0.94
+  - edge and rules 0.106/0.212/0.173/0.92
+  - header bars 0.055/0.082/0.071
+  - control 0.055/0.082/0.071
+  - hover 0.078/0.153/0.125
+  - chosen 0.078/0.235/0.188
+  - jade 0.369/0.831/0.659 (0.451/0.878/0.722 on hover)
+  - bone text 0.91/0.89/0.84
+  - labels 0.647/0.698/0.667
+  - greyed 0.447/0.506/0.475
+  - ember 0.976/0.573/0.373
+  - text on jade 0.024/0.047/0.039
+- Shapes:
+  - Corners are 2 px.
+  - Each panel has a 32 x 2 jade mark in its top left corner.
+  - Buttons are at least 36 px high, with 12 px sides and a jade outline on hover.
+  - The primary action is solid jade.
+- Text:
+  - Sentence case, no more capitals.
+  - Title 1.6x, with a thin rule under it.
+  - Headings 1.1x, in jade.
+  - Labels 0.9x, in the label grey.
+- Steps: Scenario, Landing site, You and Companions are a strip of tabs in the middle of the footer. The current step is chosen and has a jade lower edge.
+- Item tiles (`ItemIconTile`):
+  - The thing's picture on control glass, with a 1 px edge.
+  - The count sits in a recessed badge in the top right corner.
+  - A jade edge shows on hover.
+  - The scenario's cargo pack shows 80 px tiles with names under them.
+  - The character screen has a "Landing with" row of 46 px tiles.

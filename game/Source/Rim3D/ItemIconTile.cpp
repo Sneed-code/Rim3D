@@ -44,8 +44,10 @@ namespace ItemIconTile
 		const bool bHover = ImGui::IsItemHovered();
 		ImDrawList* Draw = ImGui::GetWindowDrawList();
 		const ImVec2 End(At.x + Size, At.y + Size);
-		const float Round = FMath::Max(2.0f, Size * 0.06f);
-		Draw->AddRectFilled(At, End, ImGui::ColorConvertFloat4ToU32(ColonyHud::FieldBg()), Round);
+		// The HUD's item cell (ChatGPT style review 2026-12-03): control glass, 1 px edge, 2 px corners, jade on hover.
+		const float Round = 2.0f;
+		const ImU32 Fill = bHover ? IM_COL32(20, 39, 32, 255) : IM_COL32(14, 21, 18, 250);
+		Draw->AddRectFilled(At, End, Fill, Round);
 		UTexture* Picture = Get(World, Def);
 		++GItemTileCount;
 		if (Picture)
@@ -65,11 +67,16 @@ namespace ItemIconTile
 		{
 			const FTCHARToUTF8 Number(*FString::Printf(TEXT("%d"), Count));
 			const ImVec2 NumberSize = ImGui::CalcTextSize(Number.Get());
-			const ImVec2 NumberAt(End.x - NumberSize.x - Size * 0.07f, End.y - NumberSize.y - Size * 0.03f);
-			Draw->AddRectFilled(ImVec2(NumberAt.x - 3.0f, NumberAt.y), ImVec2(End.x - 1.0f, End.y - 1.0f), IM_COL32(6, 10, 9, 190), Round);
-			Draw->AddText(NumberAt, ImGui::ColorConvertFloat4ToU32(ColonyHud::TextMain()), Number.Get());
+			// A recessed badge in the top right corner, wide enough for its number.
+			const float Inset = FMath::Max(3.0f, Size * 0.06f);
+			const float BadgeW = FMath::Max(NumberSize.x + 8.0f, NumberSize.y * 1.4f);
+			const ImVec2 BadgeMin(End.x - Inset - BadgeW, At.y + Inset);
+			const ImVec2 BadgeMax(End.x - Inset, At.y + Inset + NumberSize.y + 2.0f);
+			Draw->AddRectFilled(BadgeMin, BadgeMax, IM_COL32(6, 9, 8, 250), Round);
+			Draw->AddRect(BadgeMin, BadgeMax, IM_COL32(27, 54, 44, 235), Round, 0, 1.0f);
+			Draw->AddText(ImVec2(BadgeMin.x + (BadgeW - NumberSize.x) * 0.5f, BadgeMin.y + 1.0f), ImGui::ColorConvertFloat4ToU32(ColonyHud::TextMain()), Number.Get());
 		}
-		Draw->AddRect(At, End, ImGui::ColorConvertFloat4ToU32(bHover ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), Round, bHover ? 1.5f : 1.0f);
+		Draw->AddRect(At, End, bHover ? IM_COL32(94, 212, 168, 255) : IM_COL32(27, 54, 44, 235), Round, 0, 1.0f);
 		if (bHover && !Label.IsEmpty())
 		{
 			ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*(Count > 1 ? FString::Printf(TEXT("%s x%d"), *Label, Count) : Label)));
