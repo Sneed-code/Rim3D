@@ -11,12 +11,15 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 
+#include "CreatorPeople.h"
 #include "FreeHandSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+
+#include "ColonySim/Snapshot.h"
 
 namespace
 {
@@ -89,6 +92,14 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		{
 			Fail(TEXT("could not take control of the protagonist"));
 			return;
+		}
+		// The creator's woman, as in the gun range: a bare StartSim gives the protagonist no character-screen look, so it
+		// would be drawn as the plain mannequin, which has no MakeHuman arms for the hand to move.
+		{
+			const colony::Snapshot& Snapshot = B->GetCurrentSnapshot();
+			const colony::ThingView* View = Snapshot.find(State->Me);
+			const FSimPawnLooks From = View && View->looks >= 0 ? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(View->looks)], B->GetDefs().get()) : FSimPawnLooks();
+			Pawns()->SetLooksOverride(State->Me, CreatorPeople::DefaultLooks(true, From));
 		}
 		// From the front left, so the reaching arm shows.
 		P->GetBody()->Look(FRotator::NormalizeAxis(150.0f - P->GetBody()->GetYaw()), -10.0f - P->GetBody()->GetPitch());
