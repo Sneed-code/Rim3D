@@ -18,6 +18,9 @@ animations for taking them to a bed (prisoner or medical, the same thing)."
 - The numbers are ours (RimWorld lifts a downed pawn instantly and carries it at full speed): `Rules/PawnCarryRules`.
 - Saved in section `pawnCarry` (v1): `HandCarry` on the carrier, `HandCarried` on the body; in `Sim::stateHash`.
 
+A **wreck** (a dead or broken-down machine, monsters.md "Wrecks") can be lifted the same way: its chassis rides on the
+back and X always sets it down on the ground.
+
 ## The AI
 
 Rescue and CapturePrisoner jobs take the same times: `LiftPawn` waits `liftSteps()` and `LayPawn` waits `laySteps()`

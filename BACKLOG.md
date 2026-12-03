@@ -125,3 +125,4 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 
 - (2026-12-01, batch 16) Uses not simulated yet: jump pack jump, broadshield pack dome, bandolier gun handling, psychic foil
   helmet, mech recharger charging, toxbomb gas (drawn as smoke). Hunter-killer drones still follow ground paths (fly over walls).
+- Mech wrecks as a resource (sneed 2026-12-03): a "shred machine" bill at the machining bench for a carried-in wreck (steel, plasteel, components, as RimWorld's mech corpses), and rebuilding a wreck's core later. Wrecks are already solid and carried with X (`monsters.md` "Wrecks").

@@ -71,9 +71,9 @@ public:
 
 	/** Hides the parts its whole health (0 to 1) has cost it; returns in OutNewlyLost where each part just lost was
 	 *  (world), for the sparks. Call after Apply. */
-	void ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost);
+	void ApplyShed(UPoseableMeshComponent& Posed, float WholeHealth, TArray<FVector>& OutNewlyLost, TArray<FName>* OutNewBones = nullptr);
 	/** Hides the limbs the sim says are gone (`Severed`, SeveredBits); the newly lost ones' places go to OutNewlyLost. */
-	void ApplySever(UPoseableMeshComponent& Posed, uint16 Severed, TArray<FVector>& OutNewlyLost);
+	void ApplySever(UPoseableMeshComponent& Posed, uint16 Severed, TArray<FVector>& OutNewlyLost, TArray<FName>* OutNewBones = nullptr);
 	int32 GetPartsLost() const { return PartsLost; }
 	/** Where the muzzle is now (world); false without a muzzle bone. */
 	bool GetMuzzle(UPoseableMeshComponent& Posed, FVector& Out) const;

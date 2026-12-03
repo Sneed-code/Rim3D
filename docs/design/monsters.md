@@ -120,6 +120,33 @@ All Unreal and sound, the sim's machines are unchanged:
   when it dies it breaks down in a shower of sparks, arcs, smoke and a ring of plates (UFightSubsystem::SpawnMachineBreakdown),
   with its death sound and a big zap.
 
+## Wrecks (sneed 2026-12-03: "when i kill a robot it should fall to the ground, not float ... not solid ... should have a corpse like a pawn ... blown to bits ... the core / chest chassis is an actual resource you can haul (on your back!)")
+
+**Sim.** A dead (or broken-down) machine is a **wreck**: solid like a standing body (Combat's `setSolid`), so the player and
+everyone else stop against it, and it doesn't give when walked into (`BodyMotionSystem::sweep`: an incapacitated body takes
+no shove). How wide a machine is comes from its def's `race.bodyRadiusM` (ours, the width its model fills: trooper 0.35 m,
+reaper 0.4, striker 0.38, dragoon 0.45, scorcher 0.55, borer 0.7, breacher 0.8, centroid 0.9), alive or dead; before, a
+breacher was as wide as its 3.5 body size said (0.47 m) and the player walked into its 1.7 m model. The player lifts a wreck
+with X like a downed person (`PawnCarrier`, pawn-carry.md) and carries it on the back; it is always laid on the ground (no
+bed). It stays the same dead entity, so a later job can shred it at a machining bench or rebuild it (BACKLOG).
+
+**Unreal** (`MachineWreck.*`, `ASimAnimalActor::UpdateWreck`). The mesh is read once (LOD0) and cut into limbs by its
+skeleton: a limb is the highest bone holding 2% to 35% of the vertices (an arm, a leg, the head, a turret, the gun, a
+centroid's tail end) with everything on it; the rest is the chassis. Seen dying, a machine **blows apart**: about half its
+limbs (at least one) are thrown off as real pieces of the machine, as posed (their own triangles and materials), each with
+sparks, arcs, smoke and a small burst of flame (`UBlastFxSubsystem::SpawnSmallBurst`), flying and bouncing on the sim's
+ground (`AGoreGibActor`'s sums: the drawn ground has no physics shape). The pose freezes and the wreck **topples** (a tall
+machine right over, 70 to 88 degrees, a low one slumps 8 to 22) and drops until what is left touches the ground (the lowest of
+about 2,500 of its vertices), never hanging over it or sinking in. Lifted, the last limbs fall off and the chassis rides on
+the carrier's back, tipped back along the spine; set down, it falls from there. A wreck seen first on a load just lies
+toppled. While it still fights, the parts it loses (`shed`, and limbs the sim says were shot off) fly off as real pieces too,
+with a small burst; the loose armour plates thrown by hits and the breakdown are now flown the same way (they were physics
+cubes that fell through the ground unseen). A heavy hit sometimes cooks off a small burst of flame and smoke. Muzzles: every
+war machine's shot has a big flash (a tongue of flame along the shot, a third of the machine's length, 35 to 90 cm); the
+scorcher's mini-flameblaster (`visual.flameStream`) throws a **stream of burning gel**: seven blobs of flame per shot laid
+over its 1/15 s, so the ten-shot burst reads as one sustained jet arcing at about 14 m/s to the target, widening as it goes,
+splashing into burning pools where it lands, with a flame licking from the nozzle (`SpawnFlameStream`; no bullet tracer).
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

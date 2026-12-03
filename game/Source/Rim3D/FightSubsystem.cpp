@@ -530,6 +530,38 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	{
 		++MuzzleShots;
 	}
+	// A war machine's gun (sneed 2026-12-03: "miltors dont have any gun muzzle flash, nor do scorchers who are supposed
+	// to spew out a stream of sustained napalm"): a flame stream from a flamethrower, a big flash from the rest.
+	const colony::ThingView* ShooterView = Bridge->GetCurrentSnapshot().find(Event.thing);
+	const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	const ASimAnimalActor* Machine = Machines ? Machines->FindAnimal(Event.thing) : nullptr;
+	const colony::Def* GunDef = ShooterView && ShooterView->weapon.valid() && Bridge->GetDefs() ? &Bridge->GetDefs()->get(ShooterView->weapon) : nullptr;
+	if (GunDef && GunDef->flag("visual.flameStream"))
+	{
+		FVector Target = Muzzle + (Machine ? Machine->GetActorForwardVector() : FVector::ForwardVector) * 400.0f;
+		if (ShooterView->fightTarget != colony::kNoEntity && Bridge->GetBlendedLocation(ShooterView->fightTarget, Target))
+		{
+			Target.Z += 70.0;
+		}
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>(); Blast && Blast->SpawnFlameStream(Muzzle, Target, 2.0f / 30.0f))
+		{
+			++Flashes;
+			return;  // the stream is the shot: no bullet tracer, no casing
+		}
+	}
+	if (!bBow && Machine)
+	{
+		FVector Aim = Machine->GetActorForwardVector();
+		FVector Target;
+		if (ShooterView && ShooterView->fightTarget != colony::kNoEntity && Bridge->GetBlendedLocation(ShooterView->fightTarget, Target))
+		{
+			Aim = (Target + FVector(0.0, 0.0, 100.0) - Muzzle).GetSafeNormal(UE_SMALL_NUMBER, Aim);
+		}
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			Blast->SpawnMuzzleFlash(Muzzle, Aim, FMath::Clamp(Machine->GetDrawLengthCm() * 0.35f, 35.0f, 90.0f));
+		}
+	}
 	if (!bBow)
 	{
 		SpawnFlash(Muzzle);
@@ -761,6 +793,14 @@ void UFightSubsystem::SpawnMachineHit(const FVector& At, const FVector& Directio
 			FlashScale = 1.2f;
 			break;
 	}
+	// A heavy hit sometimes cooks off something inside: a small burst of flame and smoke (sneed 2026-12-03).
+	if (Amount >= 14.0f && Random.FRand() < FMath::Clamp(Amount / 60.0f, 0.15f, 0.5f))
+	{
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			Blast->SpawnSmallBurst(At + Back * 8.0f, 0.3f);
+		}
+	}
 	if (Lights.Num() > 0)
 	{
 		const int32 Index = NextLight++ % Lights.Num();
@@ -791,16 +831,22 @@ void UFightSubsystem::SpawnMachinePlates(const FVector& At, int32 Count, float S
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Params.ObjectFlags |= RF_Transient;
 		const FVector Out = FVector(Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(0.6f, 1.4f)).GetSafeNormal();
-		AStaticMeshActor* Plate = World->SpawnActor<AStaticMeshActor>(At + Out * 15.0f * Size, FRotator(Random.FRandRange(0.0f, 360.0f), Random.FRandRange(0.0f, 360.0f), 0.0f), Params);
+		// Flown by the gib's own sums (the drawn ground has no physics shape, so a physics plate fell through it and was
+		// never seen landing): it tumbles, bounces and lies flat on the sim's ground.
+		AGoreGibActor* Plate = World->SpawnActor<AGoreGibActor>(AGoreGibActor::StaticClass(), FTransform(FRotator(Random.FRandRange(0.0f, 360.0f), Random.FRandRange(0.0f, 360.0f), 0.0f), At + Out * 15.0f * Size), Params);
 		if (!Plate)
 		{
 			continue;
 		}
-		UStaticMeshComponent* Mesh = Plate->GetStaticMeshComponent();
+		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Plate);
+		Mesh->SetupAttachment(Plate->GetRootComponent());
 		Mesh->SetMobility(EComponentMobility::Movable);
 		Mesh->SetStaticMesh(Cube);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		// Cube is 1 m: a plate 18 to 34 cm long, 12 to 22 wide, 1.5 thick.
-		Mesh->SetWorldScale3D(FVector(Random.FRandRange(0.18f, 0.34f), Random.FRandRange(0.12f, 0.22f), 0.015f) * Size);
+		const FVector PlateScale = FVector(Random.FRandRange(0.18f, 0.34f), Random.FRandRange(0.12f, 0.22f), 0.015f) * Size;
+		Mesh->SetRelativeScale3D(PlateScale);
+		Mesh->RegisterComponent();
 		if (Paint)
 		{
 			if (UMaterialInstanceDynamic* Dark = UMaterialInstanceDynamic::Create(Paint, Mesh))
@@ -810,12 +856,9 @@ void UFightSubsystem::SpawnMachinePlates(const FVector& At, int32 Count, float S
 				Mesh->SetMaterial(0, Dark);
 			}
 		}
-		Mesh->SetCollisionProfileName(TEXT("PhysicsActor"));
-		Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-		Mesh->SetSimulatePhysics(true);
-		Mesh->SetMassOverrideInKg(NAME_None, 3.0f * Size, true);
-		Mesh->SetPhysicsLinearVelocity(Out * Random.FRandRange(350.0f, 650.0f));
-		Mesh->SetPhysicsAngularVelocityInDegrees(FVector(Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-360.0f, 360.0f)));
+		Plate->SetRestAxis(FVector::UpVector);  // it comes to rest lying flat
+		Plate->Throw(Out * Random.FRandRange(350.0f, 650.0f), FRotator(Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-360.0f, 360.0f)),
+			static_cast<float>(PlateScale.Z) * 50.0f + 0.5f, false);
 		Plate->SetLifeSpan(45.0f);
 		MachinePlates.Add(Plate);
 		++MachinePlatesThrown;

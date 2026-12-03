@@ -14,6 +14,7 @@
 #include "ColonySim/Melee.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Traits.h"
@@ -794,11 +795,32 @@ CombatSystem::CombatSystem(Things& things, Map& map, HealthSystem& health)
     windowLintelDm_ = static_cast<float>(WindowNumbers::read(things.defs()).lintelDm);
     motion_->setMass([this](Entity pawn) { return bodySize_ ? bodySize_(pawn) : 1.0f; });
     motion_->setAble([this](Entity pawn) { return !health_.incapacitated(pawn); });
-    // Bodies on the ground (downed, knocked down, lying prone) don't stand in the way: they are stepped over.
+    // Bodies on the ground (downed, knocked down, lying prone) don't stand in the way: they are stepped over. A dead or
+    // broken-down machine is a heavy wreck (sneed 2026-12-03: "it should have a corpse like a pawn", solid): it stands in
+    // the way until someone carries it off.
     motion_->setSolid([this](Entity pawn) {
         const entt::registry& reg = things_.registry();
+        if (health_.incapacitated(pawn)) {
+            const Thing* thing = reg.try_get<Thing>(pawn);
+            return thing != nullptr && thing->def.valid() && !reg.all_of<HandCarried>(pawn) &&
+                   things_.defs().get(thing->def).flag("race.mechanical");
+        }
         const Posture& posture = reg.get<Posture>(pawn);
-        return posture.stance != Stance::Prone && !health_.incapacitated(pawn);
+        return posture.stance != Stance::Prone;
+    });
+    motion_->setRadius([this](Entity pawn) {
+        const Thing* thing = things_.registry().try_get<Thing>(pawn);
+        if (thing == nullptr || !thing->def.valid()) {
+            return 0.0f;
+        }
+        const size_t id = static_cast<size_t>(thing->def.value);
+        if (id >= defBodyRadius_.size()) {
+            defBodyRadius_.resize(id + 1, -1.0f);
+        }
+        if (defBodyRadius_[id] < 0.0f) {
+            defBodyRadius_[id] = std::max(0.0f, static_cast<float>(things_.defs().get(thing->def).number("race.bodyRadiusM", 0.0)));
+        }
+        return defBodyRadius_[id];
     });
     motion_->setHasClips([this](Entity pawn) {
         const Thing* thing = things_.registry().try_get<Thing>(pawn);

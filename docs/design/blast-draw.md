@@ -56,6 +56,31 @@ lights stay the fire subsystem's. `Fire.Flipbook 0` (or no blast art) goes back 
 
 Blasts beyond 600 m make only their light. Everything freezes while the game is paused and moves in real time otherwise.
 
+## Simulated fire (sneed 2026-12-03: "the fire animation is awful. wheres the realistic liquid fire?")
+
+The fireball (`T_BlastFire`) and a new **flame** flipbook (`T_BlastFlame`, `M_BlastFlame`) are made by a real fire
+simulation, `Rim3DEditor/FireSim.h` (plain C++; preview without Unreal: `tools/fire_sim_preview.cpp` and
+`tools/fire_sim_preview.py`): a 3D grid of gas (64 x 96 x 64 cells for the flame, 80 x 96 x 80 for the fireball) solved the
+way Niagara Fluids and EmberGen solve it (Stam's stable fluids: semi-Lagrangian advection, a 40-pass pressure projection,
+vorticity confinement), carrying fuel, temperature and soot. Fuel burns where the gas is hot enough, heating it and making
+soot; hot gas rises, soot sinks a little, the gas cools as it rises. The flame boils off a flickering patch of fuel and
+runs 160 steps before its first frame; the fireball is a lumpy ball of fuel thrown out from low in the grid. Each frame is
+drawn by marching rays through the grid into the flipbooks' usual pixels (heat, baked light, depth, opacity), so the
+materials are unchanged. It takes about a minute on the PC (`-run=BlastArt`, the `blast-art` art step).
+
+**Every fire** (burning ground, pools, burning pawns, campfires, torches) is drawn with the flame flipbook (`EKind::Flame`,
+`AddTongue`): a square sprite whose flame stands on its bottom edge, about a third of the frame wide at the base, 2.4 to 3
+times the old tongue's width, playing the simulation's own motion at 24 frames a second from a random moment for 1.1 to
+1.7 s, fading in over 0.22 s and out over the last 45%; only four in ten of the old tongue calls make one (each lives about
+three times as long). Without the new art the old fireball tongues are drawn.
+
+**Live gas simulation for near blasts** (`BlastFluid.cpp`): the NiagaraFluids plugin (now on in `Rim3D.uproject`) has a
+3D gas explosion template, a real simulation on the GPU. The nearest blasts (within `Blast.FluidRange`, 80 m) start one at
+the blast, sized by its radius (`Blast.FluidScale`), at most `Blast.FluidMax` (2) at once, each stopped after
+`Blast.FluidSeconds` (7); with one running the flipbook fireball is only two lumps. It is **off by default** (`Blast.Fluid 1` turns it on): in the first PC smoke the stock template, given only a location and scale, drew a flat orange box (its user parameters are DrawBounds, ResolutionMaxAxis, SourceOffset, WorldSpaceSize; the sources need setting up). Until then the baked fireball carries every blast.
+`Blast.FluidSystem` names another system (the template's user parameters are logged once, for tuning). A live sim for
+every fire would cost milliseconds of GPU each (a grass fire is 80+ burning cells), which is why fires stay baked.
+
 ## How it is drawn
 
 Each kind (fire, smoke, sparks, shimmer) is one instanced mesh of the engine's 1 m plane, turned to face the camera every
