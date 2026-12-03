@@ -103,6 +103,13 @@ namespace HoldDraw
 	 *  stock-to-grip line run back through Armpit (both in the world), its top towards Up, rolled by the place's roll. */
 	FTransform PlaceUnderarm(const colony::HoldPlace& Place, const FPoints& Points, float Size, const FVector& Grip, const FVector& Armpit, const FVector& Up);
 
+	/** How far (cm, world) a long gun carried at Weapon (world, unscaled; Shape in its own frame, times Size) must move
+	 *  along Out to clear the body: the ribcage from the waist to the top of the chest as wide as the body measures across
+	 *  its shoulder joints, and the breasts, with Margin cm to spare (sneed 2026-12-03: "the rifle still sits inside the
+	 *  torso"). 0 when it is already clear. Tested on the drawn bones, so it fits every body and every gun. */
+	double BodyClearance(const USkeletalMeshComponent* Mesh, const FTransform& Weapon, const FMakeHumanShape& Shape, float Size, const FVector& Out,
+						 double Margin, double* OutDeepest = nullptr);
+
 	/** A fist round a hilt (BladeFrame without its guards against clip wrists): the frame a hand closes on. */
 	bool FistFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out);
 
@@ -135,7 +142,7 @@ namespace HoldDraw
 	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. Shape (the weapon's own frame,
 	 *  before its size; WeaponShape) is given to the solver so both elbows swing round the weapon, not through it. */
 	void ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-					 float OffAlpha, const FMakeHumanShape* Shape = nullptr);
+					 float OffAlpha, const FMakeHumanShape* Shape = nullptr, const FVector* OffElbowWorld = nullptr);
 
 	/**
 	 * A weapon model's shape as round-ended tubes in its own frame (cm, before its size), for keeping arms out of it

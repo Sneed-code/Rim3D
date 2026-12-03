@@ -176,6 +176,10 @@ public:
 	float GetStockSlideCm() const { return StockSlideCm; }
 	/** The most a long gun at the low ready was slid back so its grip is a bent arm's reach from the shoulder (cm). */
 	float GetReadySlideCm() const { return ReadySlideCm; }
+	int32 GetRecoilKicksDrawn() const { return RecoilKicksDrawn; }
+	float GetUnderarmPushCm() const { return UnderarmPushCm; }
+	float GetUnderarmDeepestCm() const { return UnderarmDeepestCm; }
+	void ResetUnderarmPush() { UnderarmPushCm = UnderarmDeepestCm = 0.0f; }
 	float GetReadyForwardCm() const { return ReadyForwardCm; }
 	/** Support-hand grips moved onto the gun's model (SeatOffOnShape): the farthest move, cm, and frames moved. */
 	float GetOffSeatCm() const { return OffSeatCm; }
@@ -312,6 +316,9 @@ private:
 	int32 FinisherFrames = 0;
 	float StockSlideCm = 0.0f;
 	float ReadySlideCm = 0.0f;
+	int32 RecoilKicksDrawn = 0;
+	float UnderarmPushCm = 0.0f;     // the most a gun under the arm was moved out of the body (smoke tests)
+	float UnderarmDeepestCm = 0.0f;  // how deep in the body it was before that  // shots whose gun was drawn kicking (smoke tests)
 	float ReadyForwardCm = 0.0f;
 	float OffSeatCm = 0.0f;
 	int32 OffSeatFrames = 0;
