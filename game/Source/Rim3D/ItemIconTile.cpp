@@ -73,10 +73,10 @@ namespace ItemIconTile
 			const ImVec2 BadgeMin(End.x - Inset - BadgeW, At.y + Inset);
 			const ImVec2 BadgeMax(End.x - Inset, At.y + Inset + NumberSize.y + 2.0f);
 			Draw->AddRectFilled(BadgeMin, BadgeMax, IM_COL32(6, 9, 8, 250), Round);
-			Draw->AddRect(BadgeMin, BadgeMax, IM_COL32(27, 54, 44, 235), Round, 0, 1.0f);
+			Draw->AddRect(BadgeMin, BadgeMax, IM_COL32(27, 54, 44, 235), Round, 1.0f);
 			Draw->AddText(ImVec2(BadgeMin.x + (BadgeW - NumberSize.x) * 0.5f, BadgeMin.y + 1.0f), ImGui::ColorConvertFloat4ToU32(ColonyHud::TextMain()), Number.Get());
 		}
-		Draw->AddRect(At, End, bHover ? IM_COL32(94, 212, 168, 255) : IM_COL32(27, 54, 44, 235), Round, 0, 1.0f);
+		Draw->AddRect(At, End, bHover ? IM_COL32(94, 212, 168, 255) : IM_COL32(27, 54, 44, 235), Round, 1.0f);
 		if (bHover && !Label.IsEmpty())
 		{
 			ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*(Count > 1 ? FString::Printf(TEXT("%s x%d"), *Label, Count) : Label)));

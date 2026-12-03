@@ -317,7 +317,7 @@ namespace
 		const bool bClicked = ImGui::Button(Utf8.Get(), Size);
 		if (ImGui::IsItemHovered() && !bPrimary)
 		{
-			ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(NgStyle::Jade), NgStyle::kRound, 0, 1.0f);
+			ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(NgStyle::Jade), NgStyle::kRound, 1.0f);
 		}
 		ImGui::PopStyleVar(3);
 		ImGui::PopStyleColor(5);
@@ -342,7 +342,7 @@ namespace
 			const ImVec2 End(At.x + TabSize.x, At.y + TabSize.y);
 			const bool bHere = i == Current;
 			Draw->AddRectFilled(At, End, ImGui::GetColorU32(bHere ? NgStyle::JadeDeep : NgStyle::Header), NgStyle::kRound);
-			Draw->AddRect(At, End, ImGui::GetColorU32(bHere ? NgStyle::Jade : NgStyle::PanelEdge), NgStyle::kRound, 0, 1.0f);
+			Draw->AddRect(At, End, ImGui::GetColorU32(bHere ? NgStyle::Jade : NgStyle::PanelEdge), NgStyle::kRound, 1.0f);
 			if (bHere)
 			{
 				Draw->AddRectFilled(ImVec2(At.x, End.y - 2.0f * Unit), End, ImGui::GetColorU32(NgStyle::Jade));
