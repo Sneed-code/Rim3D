@@ -82,6 +82,7 @@ namespace
 	constexpr float HudMugshotFov = 20.0f;       // degrees
 	constexpr float HudMugshotDistance = 85.0f;  // cm from the face: about 30 cm of head in the picture, chin to crown
 	constexpr double HudMugshotSettleSeconds = 3.0;  // a body's first seconds: its creator look, hair and face still settling
+	constexpr float HudMugshotHeadTolerance = 12.0f;  // degrees the head may be off level and off the body's forward for a kept picture
 	constexpr float HudMugshotLift = 2.0f;       // cm from the head bone up to the middle of the face (9 framed the forehead, PC 2026-11-26)
 
 	TAutoConsoleVariable<int32> GHudShowUi(
@@ -166,10 +167,33 @@ namespace
 		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Share * 100.0));
 	}
 
-	/** The things an apparel or look change touches, so a mugshot is remade when they change. */
+	/** The things an apparel or look change touches, so a mugshot is remade when they change (and only then). The look is
+	 *  hashed by what it is: View.looks is only its place in this snapshot's list, which moves whenever anyone with a look
+	 *  arrives, leaves or dies (sneed 2026-12-03: "the mugshots update - it should not do this"). */
 	uint64 HudLookSignature(const colony::Snapshot& Snapshot, const colony::ThingView& View)
 	{
-		uint64 Hash = 1469598103934665603ull ^ static_cast<uint64>(View.looks + 1);
+		uint64 Hash = 1469598103934665603ull;
+		const auto Mix = [&Hash](uint64 Value) { Hash = (Hash ^ Value) * 1099511628211ull; };
+		const auto MixText = [&Mix](const std::string& Text)
+		{
+			for (const char C : Text)
+			{
+				Mix(static_cast<uint8>(C));
+			}
+			Mix(0xFFu);
+		};
+		if (View.looks >= 0 && static_cast<size_t>(View.looks) < Snapshot.looks.size())
+		{
+			const colony::PawnLooksView& Look = Snapshot.looks[static_cast<size_t>(View.looks)];
+			MixText(Look.creator);
+			MixText(Look.hairStyle);
+			MixText(Look.beard);
+			Mix(static_cast<uint64>(Look.female ? 1 : 2));
+			Mix(static_cast<uint64>(FMath::RoundToInt(Look.hair.r * 255.0f)) | (static_cast<uint64>(FMath::RoundToInt(Look.hair.g * 255.0f)) << 8) |
+				(static_cast<uint64>(FMath::RoundToInt(Look.hair.b * 255.0f)) << 16));
+			Mix(static_cast<uint64>(Look.tattoos.size() * 64 + Look.scars.size()));
+		}
+		Mix(static_cast<uint64>(View.severed) + 11);  // a lost limb or ear shows
 		for (uint32 Index = 0; Index < View.apparelCount; ++Index)
 		{
 			const colony::ApparelView& Piece = Snapshot.apparel[View.firstApparel + Index];
@@ -1796,8 +1820,26 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 		// A good picture: standing still and upright (not bent over a job, mid-stride or mid-swing), with its MakeHuman body
 		// built a few seconds ago (hair and face settled). Until then a first stand-in is taken once the body has had
 		// HudMugshotSettleSeconds, and taken again when they stand still (sneed 2026-11-27: every portrait close, head on).
-		const bool bStill = View.posture == colony::PawnPosture::Stand && View.vx * View.vx + View.vy * View.vy <= 0.0004f &&
+		bool bStill = View.posture == colony::PawnPosture::Stand && View.vx * View.vx + View.vy * View.vy <= 0.0004f &&
 			View.meleePhase == colony::MeleePhase::Ready && !View.meleeStunned;
+		// ... and the head up, looking straight ahead: one pose for every picture, Rusty's (sneed 2026-12-03: "Hawk's is
+		// bad, they are looking down"; she was bent over sowing, standing still). Within 12 degrees of level and of the body's
+		// forward, so a job's look down at the hands, or a glance aside, waits for a plain stand.
+		if (bStill)
+		{
+			const USkeletalMeshComponent* PoseMesh = Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody();
+			const int32 PoseHead = PoseMesh ? PoseMesh->GetBoneIndex(TEXT("head")) : INDEX_NONE;
+			if (PoseHead != INDEX_NONE && PoseMesh->GetSkeletalMeshAsset())
+			{
+				const FTransform RefHead = FAnimationRuntime::GetComponentSpaceTransformRefPose(PoseMesh->GetSkeletalMeshAsset()->GetRefSkeleton(), PoseHead);
+				const FQuat HeadWorld = PoseMesh->GetBoneQuaternion(TEXT("head"), EBoneSpaces::WorldSpace);
+				const FVector Ahead = Actor->GetActorForwardVector();
+				const FVector FaceInComponent = PoseMesh->GetComponentQuat().Inverse().RotateVector(Ahead);
+				const FVector Face = HeadWorld.RotateVector(RefHead.GetRotation().Inverse().RotateVector(FaceInComponent)).GetSafeNormal();
+				const float Level = FMath::Sin(FMath::DegreesToRadians(HudMugshotHeadTolerance));
+				bStill = FMath::Abs(Face.Z) <= Level && FVector::DotProduct(Face, Ahead) >= FMath::Cos(FMath::DegreesToRadians(HudMugshotHeadTolerance));
+			}
+		}
 		const bool bBuilt = Now - Shot->FirstSeen >= HudMugshotSettleSeconds && (Actor->GetMakeHumanMesh() || !Actor->GetBody() || Now - Shot->FirstSeen >= 4.0 * HudMugshotSettleSeconds);
 		if (!bBuilt || (Shot->Target && !bStill))
 		{
