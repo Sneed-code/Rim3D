@@ -1722,7 +1722,7 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 			if (SpinUp < 1.0f && SpinUp > 0.0f)
 			{
 				Draw->PathArcTo(At, 30.0f * Scale + Gap, -1.5707963f, -1.5707963f + 6.2831853f * SpinUp, 32);
-				Draw->PathStroke(IM_COL32(255, 200, 80, 220), ImDrawFlags_None, 2.5f * Scale);
+				Draw->PathStroke(IM_COL32(255, 200, 80, 220), 2.5f * Scale);
 			}
 		}
 		Draw->AddCircleFilled(Centre, 1.5f * Scale, IM_COL32(255, 255, 255, 90));  // where you look
