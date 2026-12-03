@@ -69,3 +69,12 @@ The creator's Looks tab plays any made or captured expression on a loop (`FPawnF
   any audio).
 - Head nods from the capture's timing (the eye look curves move the eyes through the face shapes now).
 - More takes and people from BEAT (30 speakers) if the variety shows repeats.
+
+## Angry and the viewer (sneed 2026-12-03)
+
+"Angry isn't quite right, makes her look like a cave man": brows pulled fully down (1.0, with the gain a heavy ridge over
+the eyes), lips pressed and rolled in with the jaw pushed forward (the mouth and chin stuck out). Now one angry face for
+fights and the viewer (`PawnExpressionAngry`, FACS 4+5+7+10+23): brows down 0.6, upper lids up 0.3, lower lids 0.22,
+nostrils 0.3, lips pressed 0.4 with the upper lip lifted 0.22 at the sides and the corners a little down; no roll, no jaw.
+The expression viewer no longer lists the captured emotions ("remove the (captured by actor) varieties, they talk"):
+only the 13 made expressions. Pawns still show captured emotions by mood in play.

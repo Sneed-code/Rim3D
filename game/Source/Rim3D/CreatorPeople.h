@@ -96,9 +96,8 @@ namespace CreatorPeople
 	/** The body areas a mark can go on for this look's base (sorted names, e.g. UpperArmL). */
 	TArray<FString> MarkAreas(const FLook& Look);
 
-	/** Every facial expression the game has, for the character screen's viewer (sneed 2026-11-30): the creator's made
-	 *  expressions (smile, frown, angry, in pain...) and then the captured emotions of the facial motion capture
-	 *  (docs/design/faces-mocap.md), which pawns show by mood. ShowExpression loops one on the pawn's face
+	/** The facial expressions for the character screen's viewer (sneed 2026-11-30): the creator's made expressions
+	 *  (smile, frown, angry, in pain...); the talking captured emotions were taken out (sneed 2026-12-03). ShowExpression loops one on the pawn's face
 	 *  (ASimPawnActor::ShowFacePreview); a negative index stops it. */
 	int32 ExpressionCount();
 	FString ExpressionLabel(int32 Index);

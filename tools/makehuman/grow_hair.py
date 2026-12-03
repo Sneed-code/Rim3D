@@ -77,6 +77,8 @@ MIN_CLEARANCE = 0.0012
 UNDER_LENGTH = 0.035
 UNDER_SHARE = 0.5
 UNDER_CLEARANCE = 0.0007
+# The eyes of the last body loaded (load_body): (centre, top height) in metres, or None.
+LAST_EYES = None
 
 
 def undercoat_style(style):
@@ -116,6 +118,14 @@ def load_body(path, joints_path):
     candidates = [o for o in meshes if not any(k in o.name.lower() for k in skip)] or meshes
     body = max(candidates, key=lambda o: (round(mesh_height(o), 2), len(o.data.vertices)))
     log("meshes", sorted((o.name, len(o.data.vertices)) for o in meshes))
+    # The eyes (their own mesh in the creator FBXs): the imported styles' fringes end above them (mh_hair_import.trim_fringe).
+    global LAST_EYES
+    LAST_EYES = None
+    eye_meshes = [o for o in meshes if "eye" in o.name.lower() and not any(k in o.name.lower() for k in ("brow", "lash"))]
+    if eye_meshes:
+        pts = np.array([tuple(o.matrix_world @ v.co) for o in eye_meshes for v in o.data.vertices])
+        if len(pts):
+            LAST_EYES = (pts.mean(0), float(pts[:, 2].max()))
     mesh = body.data
     world = body.matrix_world
     verts = np.array([tuple(world @ v.co) for v in mesh.vertices])
@@ -160,6 +170,9 @@ def load_body(path, joints_path):
     log("body", body.name, len(verts), "vertices,", len(tris), "triangles, height", round(height * scale, 3), "m,", len(keys), "shape keys")
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
+    if LAST_EYES is not None:
+        LAST_EYES = (LAST_EYES[0] * scale, LAST_EYES[1] * scale)
+        log("eyes: centre", np.round(LAST_EYES[0], 3), "top", round(LAST_EYES[1], 3))
     return (verts * scale, tris, head * scale, neck * scale, [(n, k * scale) for n, k in keys], {n: j * scale for n, j in arms.items()},
             bone_of)
 
@@ -1326,6 +1339,7 @@ def main():
     wanted = [s for s in a.styles.split(",") if s] or list(styles)
     verts, tris, head, neck, keys, arms, bone_of = load_body(a.body, a.joints)
     body = Body(verts, tris, head, neck, arms, bone_of)
+    body.eyes = LAST_EYES
     morphs = head_morphs(body, keys)
     log("head-changing sliders:", len(morphs), "of", len(keys))
     axes, scalp_points, scalp_normals, scalp_left = head_axes(body, keys)
@@ -1364,17 +1378,33 @@ def main():
         jobs.append((name, styles[name]))
         if hat and not a.no_hats and not styles[name].get("no_hat"):
             jobs.append((name + "Hat", dict(styles[name], _hat=hat)))  # the same style worn under a hat
-        under = None if styles[name].get("metahuman") else undercoat_style(styles[name])
+        if styles[name].get("metahuman"):
+            # An imported style's undercoat is made from its own strands (mh_hair_import.undercoat); the short cuts that
+            # keep still show their scalp on purpose (fades, buzz cuts).
+            under = None if name in still or styles[name].get("no_under") else dict(styles[name], _mh_under=True)
+        else:
+            under = undercoat_style(styles[name])
         if under:
             jobs.append((name + "Under", under))
     mh_fit = None
+    mh_imported = {}
     for name, style in jobs:
         rng = np.random.default_rng([a.seed, sum(map(ord, name.removesuffix("Hat").removesuffix("Under"))), 1 if name.endswith("Under") else 0])
-        if style.get("metahuman"):
+        if style.get("_mh_under"):
+            base_name = name.removesuffix("Under")
+            if base_name not in mh_imported:
+                continue
+            src_pts, src_end, _, seg_len, _ = mh_imported[base_name]
+            pts, end_idx, roots = mh_hair_import.undercoat(src_pts, src_end.copy(), seg_len, body, body.nearest_skin, rng,
+                                                           share=UNDER_SHARE, length=UNDER_LENGTH, low=UNDER_CLEARANCE)
+            style = dict(style, width_root=0.00012, width_tip=0.00008)   # a little thicker than the hair over it
+        elif style.get("metahuman"):
             if mh_fit is None:
                 mh_fit = metahuman_fit(body, mh_dir)
             pts, end_idx, roots, seg_len, width_scale = mh_hair_import.import_style(
                 body, style, mh_dir, mh_fit, rng, body.nearest_skin, body.nearest_skin, log=log)
+            if not style.get("_hat"):
+                mh_imported[name] = (pts.copy(), end_idx.copy(), roots, seg_len, width_scale)
             style = dict(style, width_root=style["width_root"] * width_scale, width_tip=style["width_tip"] * width_scale)
             if style.get("_hat"):
                 pts = press_under_hat(body, pts, style["_hat"])
