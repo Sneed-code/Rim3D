@@ -56,6 +56,25 @@ public:
 	bool GetPartAngle(uint32 Id, const FString& Part, float& OutDegrees) const;
 	int32 GetMounts() const { return MountsSent; }
 
+	/**
+	 * Where a rider sits (sneed 2026-12-03, aircraft.md "The seat"): the machine's frame this frame (the same blend the
+	 * machine is drawn with, so the body never lags it) and, in the world, the hip joint's spot over the saddle, the foot
+	 * pads and the hand grips. Any machine with a seat has them (assets/aircraft.json `rider`, else from the def's seat),
+	 * and the body is fitted to them whatever its size (UMakeHumanAnimInstance::SetSeat). False if it isn't riding.
+	 */
+	struct FRiderSeat
+	{
+		FTransform Frame;  // the machine's: +X its nose, +Z its up
+		FVector Hip = FVector::ZeroVector;
+		FVector FootL = FVector::ZeroVector;
+		FVector FootR = FVector::ZeroVector;
+		FVector HandL = FVector::ZeroVector;
+		FVector HandR = FVector::ZeroVector;
+	};
+	bool GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const;
+	/** The ridden machine's gun line this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
+	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
+
 private:
 	struct FPartConfig
 	{
@@ -81,7 +100,17 @@ private:
 		float DustPerSecond = 40.0f;
 		float DustRadiusM = 6.0f;
 		FVector BoxSizeM = FVector(6.0, 6.0, 2.0);
+		// The rider's anchors in the machine's frame (cm, +X nose, +Y right, +Z up): `rider` in assets/aircraft.json.
+		bool bRider = false;
+		FVector RiderHip = FVector::ZeroVector;
+		FVector RiderFootL = FVector::ZeroVector;
+		FVector RiderFootR = FVector::ZeroVector;
+		FVector RiderHandL = FVector::ZeroVector;
+		FVector RiderHandR = FVector::ZeroVector;
 	};
+	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
+	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
+	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const;
 	struct FPart
 	{
 		FString Name;

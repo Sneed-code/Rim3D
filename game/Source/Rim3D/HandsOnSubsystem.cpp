@@ -525,7 +525,8 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
 	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !(Air && Air->WantsInteract()));
 	Interact(*Bridge, bDown);
-	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown))
+	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
+	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RidingMe->riding != 0))  // X flies a drone down
 	{
 		PutDown();
 	}

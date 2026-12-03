@@ -20,7 +20,10 @@ The gunship is an **original design**, not a copy of any game's vehicle or name.
 - The fuel lives on the pack (`JumpPackFuel`, saved in section `jumpPacks`); the snapshot shows the wearer's
   `jumpPackFuel` (the share of the tank, 0 to 1; -1: none worn) and `jumpPackJumps`. **Refuel:** every 30 steps a pack under its cap takes chemfuel
   from its wearer's bag, one unit a unit (`Sim::jumpPackStep`), while not mid-move.
-- **Unreal:** T jumps; **T again in the air** bursts to the crosshair (`AProtagonistPawn::TryJet`). The pawn plays the
+- **Burst size (sneed 2026-12-03):** a burst costs 5 chemfuel, so a full tank holds **20 bursts** (RimWorld: 20 a jump,
+  five jumps; tuned on sneed's ask, noted in the def's `ours`).
+- **Unreal:** **K** bursts to the crosshair, from the ground or in the air (`AProtagonistPawn::TryJet`; it was T in the
+  air, which read as a roll). Looking at your feet or the sky goes straight ahead as far as the pack reaches. T only jumps. The pawn plays the
   fall loop through the air. The pack is worn as a `visual.backProp` (a rigid model on `spine_03`, placed like a head
   prop); its flame meshes (`flames`) show only while a Jet traverse runs, stretched and flickering with a blue light, and
   cue `Jet_Burst` plays on ignition (`ASimPawnActor::MakeBackProp`, `UpdateJetFlames`).
@@ -50,7 +53,15 @@ metres absolute), velocity (m per real second), yaw (radians, along +x is 0), pi
   bursts (`crashBlast`) where it hits the ground, throwing its rider off.
 - **Riding** (`rideable`): Mount within `mountReach` while parked or hovering low; the rider is slaved to the seat
   (snapshot posture Sit, `riding` = the machine's id) and cannot shoot or swing. `PilotCommand` each step: way (world
-  frame), up/down, boost, the aim point (the nose and turret follow it) and fire. Dismount sets it down first.
+  frame), up/down, boost, fire, and `steer` with `steerYaw`/`steerPitch`. Dismount sets it down first.
+- **Rider flight (sneed 2026-12-03):** the nose keeps its heading while the rider moves (moving steers the drone, not
+  the rider). With `steer` (right mouse held) the nose turns to `steerYaw` and the gun pitches to `steerPitch` (the
+  view's), the body tipping a third of that; let go, it levels out like a quadcopter and keeps the new heading.
+  `aimPitch` holds the gun's pitch.
+- **Rider gun (the skyrider's minigun):** RimWorld's minigun def fired from the twin muzzles along the nose at
+  `aimPitch` (`AircraftSystem::riderAim`, converging on that line `gunRange` out). Winds up for `spinUpSteps`, then one
+  shot every `gunEvery` steps while held (15 a second, no bursts); each shot adds `heatPerShot`, it cools `coolPerStep`,
+  and the spread runs from `gunSpread` cold to `gunSpreadMax` hot. Snapshot `aimPitch`, `spread`, `spinUp`.
 - Saved in section `aircraft` (defs by name); hashed; `Snapshot::aircraft`.
 
 ## Defs
@@ -64,11 +75,35 @@ patrol radius 50 m) and `Drone_Skyrider` (2.8 x 2.4 m, 350 hp, 14 m/s, boost 26,
 `UAircraftSubsystem` draws each machine from the snapshot, blended between steps: the body and each moving part
 (`assets/aircraft.json`: role tilt, spin, gear, yaw, pitch, barrels; pivots from there or the prep's `_info.json`),
 a dust downwash low over the ground, a gun glow while firing. Without the model, boxes. **F** near a skyrider gets on,
-F again gets off. Riding: W/S/A/D along the view, Space up, C or Left Ctrl down, sprint key boosts, left mouse fires at
-the crosshair (`UProtagonistSubsystem::OnBeforeStep` sends PilotCommand in place of DirectMove).
+F or **E** gets off. Riding: W/S/A/D along the drone's nose, **Z up, X down**, sprint key boosts, the mouse looks round
+freely, **hold right mouse** to steer and aim (the nose follows the view), left mouse fires the minigun
+(`UProtagonistSubsystem::OnBeforeStep` sends PilotCommand in place of DirectMove). The hand weapon is holstered; the
+rider plays no shooting clip.
 
-**Gun range keys:** P a skyrider beside you; Shift+P our kestrel takes off 35 m behind you and patrols the field; Ctrl+P
-a hostile kestrel comes from beyond the targets.
+### The seat (sneed 2026-12-03: "you'd straddle it so the feet are on the foot pads")
+
+One system for anything a rider straddles. A machine's `rider` block in `assets/aircraft.json` gives, in metres
+forward/left/up of its middle, `seatM` (the saddle's top), `footLM`/`footRM` (the pads) and `handLM`/`handRM` (the
+grips): for the skyrider, the Codex model's SEAT, FOOT_ and HAND_ sockets. A machine without one gets a saddle at the
+def's `seat` with pads and grips placed round it. `UAircraftSubsystem::GetRiderSeat` turns them into the world through
+the machine's frame this frame (the same blend it is drawn with); `ASimPawnActor` puts the body there turned and tipped
+with it, and `UMakeHumanAnimInstance::SetSeat` fits the body: `FMakeHumanSeatNode` brings the hips onto the saddle (the
+hip joints `HipAboveCm` over it, 11% of that skeleton's leg) and solves each leg as two bones so the ankle (its own rest
+height over the sole) lands on its pad with the knee forward and out; the arm solver then puts both hands on the grips,
+bowing the torso forward to reach. Short and tall bodies both fit: a short leg reaches as far as it can, a long one bends
+more. Only MakeHuman bodies (creator people) have the node.
+
+### Crosshairs (sneed 2026-12-03)
+
+Every ranged weapon draws a crosshair of its kind (`UProtagonistSubsystem::DrawCrosshair`): pistols a ring, rifles four
+ticks, snipers fine open lines, shotguns a wide ring, spray weapons (minigun, LMG, heavy SMG, machine pistol, turrets)
+brackets round a ring that opens while the trigger is held, launchers a chevron with drop marks, bows a post with drop
+marks; fists and melee only the dot. Riding, the crosshair is the drone gun's own line (where it meets the ground or 50 m
+out), its ring the sim's spread there, opening as the barrels heat, with an arc filling while it winds up.
+
+**Gun range keys:** P a skyrider beside you; Shift+P or **Shift+K** our kestrel takes off 35 m behind you and patrols the
+field; Ctrl+P a hostile kestrel comes from beyond the targets. (New targets moved from K to Home; the battle scene's new
+battle too.)
 
 ## Not yet
 

@@ -1133,6 +1133,11 @@ void saveFlightCommand(Ar& ar, Type& c) {
         ar.value("hasAim", c.hasAim);
         ar.value("fire", c.fire);
         ar.value("boost", c.boost);
+        if (ar.sectionVersion() >= 11) {  // right mouse steers the drone (sneed 2026-12-03)
+            ar.value("steer", c.steer);
+            ar.value("steerYaw", c.steerYaw);
+            ar.value("steerPitch", c.steerPitch);
+        }
     }
 }
 
@@ -3786,7 +3791,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 10, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 11, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4408,7 +4413,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
-    ar.section("aircraft", 1, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 2, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -4450,6 +4455,11 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("muzzleNext", a.muzzleNext);
             ar.value("shotsFired", a.shotsFired);
             ar.value("spinRoll", a.spinRoll);
+            if (ar.sectionVersion() >= 2) {  // the rider's aim and minigun (sneed 2026-12-03)
+                ar.value("aimPitch", a.aimPitch);
+                ar.value("heat", a.heat);
+                ar.value("spinUp", a.spinUp);
+            }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");
         });

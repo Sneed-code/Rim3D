@@ -9,6 +9,9 @@
 
 #include "ProtagonistSubsystem.generated.h"
 
+struct ImDrawList;
+struct ImVec2;
+
 class AProtagonistPawn;
 class APlayerController;
 class FNavigationConfig;
@@ -142,6 +145,8 @@ private:
 	void UpdateFocus(APlayerController& PC, USimSubsystem& Bridge);
 	void DrawFocus(USimSubsystem& Bridge, float Top, float Scale);
 	/** Top left: your health (worst body part, red) with the green stamina bar under it (souls-combat.md). */
+	void DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Draw, const ImVec2& Centre, float Scale);
+	float CrosshairBloom = 0.0f;  // a spray weapon's ring opened by a held trigger (0 to 1)
 	void DrawVitals(USimSubsystem& Bridge, float Left, float Top, float Scale);
 	void SubmitFocus(USimSubsystem& Bridge, colony::FocusMode Mode);
 	void ApplyBodyVisibility();

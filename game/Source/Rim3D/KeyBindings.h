@@ -52,6 +52,10 @@ enum class ERim3DAction : uint8
 	TakeCover,       // Left Ctrl (sneed 2026-11-29, take-cover.md): into the nearest cover, or out of it
 	Thrust,          // the mouse wheel click with a melee weapon (sneed 2026-11-29, souls-combat.md "The thrust")
 	EventsWindow,    // L: the Events window (narrator, scaling, recent letters, try an event; LettersSubsystem)
+	JetPack,         // K (sneed 2026-12-03): a jump pack burst to the crosshair, from the ground or in the air; Shift+K in the gun range: a kestrel
+	FlyUp,           // Z riding a drone: up (aircraft.md)
+	FlyDown,         // X riding a drone: down
+	Dismount,        // E riding a drone: get off (F still works too)
 	Count
 };
 

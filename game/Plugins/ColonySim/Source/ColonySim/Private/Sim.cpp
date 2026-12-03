@@ -3947,6 +3947,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.firing = a.firing;
         view.phase = static_cast<uint8_t>(a.phase);
         const AircraftSpec* spec = aircraft_->spec(a.def);
+        view.aimPitch = a.aimPitch;
+        view.spread = spec != nullptr ? AircraftSystem::riderSpread(*spec, a.heat) : 0.0f;
+        view.spinUp = spec != nullptr && spec->spinUpSteps > 0 ? static_cast<float>(a.spinUp) / static_cast<float>(spec->spinUpSteps) : 1.0f;
         view.health = spec != nullptr && spec->maxHp > 0.0f ? std::clamp(a.hp / spec->maxHp, 0.0f, 1.0f) : 1.0f;
         view.ground = map_.heightAt(a.x, a.y);
         view.rider = a.rider;
