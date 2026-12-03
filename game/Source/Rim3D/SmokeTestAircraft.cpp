@@ -40,6 +40,7 @@ namespace
 		float MaxJetBurn = 0.0f;
 		int32 JetFlames = 0;
 		bool bRode = false;
+		double JetStart = 0.0;
 	};
 }
 
@@ -283,6 +284,17 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			return;
 		}
 		Bridge()->Submit(colony::ControlPawnCommand{State->Rider});
+		// A MakeHuman body (the creator's kind, as the player has), the only kind a jump pack is worn on.
+		if (USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
+		{
+			if (const ASimPawnActor* Actor = Pawns->FindPawn(State->Rider))
+			{
+				FSimPawnLooks Looks = Actor->GetLooks();
+				Looks.MakeHuman = TEXT("Woman");
+				Looks.Height = 1.0f;
+				Pawns->SetLooksOverride(State->Rider, Looks);
+			}
+		}
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
 		colony::AircraftCommand Spawn;
 		Spawn.action = colony::AircraftAction::Spawn;
@@ -348,11 +360,14 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	// 6. Off, then a jump pack burst: flames under the pack.
 	FPhase Jet;
 	Jet.Name = TEXT("aircraft_jet");
-	Jet.WarmupSeconds = 6.0f;
-	Jet.MeasureSeconds = 1.5f;
-	Jet.ScreenshotAt = 0.3f;
+	// The burst is timed so the screenshot (0.4 s into the measuring) catches it in the air: off the drone in the first
+	// seconds, the burst 9.4 s in (0.5 s crouch), the shot at 10.4 s.
+	Jet.WarmupSeconds = 10.0f;
+	Jet.MeasureSeconds = 2.0f;
+	Jet.ScreenshotAt = 0.4f;
 	Jet.Setup = [=, this]()
 	{
+		State->JetStart = FPlatformTime::Seconds();
 		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
 		const colony::DefId PackDef = Sim->defs().idOf("Things", "Apparel_PackJump");
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
@@ -376,7 +391,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			return;
 		}
 		// After a few seconds on the ground (off the drone, the pack's model built), one burst 18 m along +x.
-		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && State->MaxJetBurn <= 0.0f && Me->jumpPackFuel >= 0.99f)
+		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && Me->jumpPackFuel >= 0.99f && FPlatformTime::Seconds() - State->JetStart >= 9.4)
 		{
 			Bridge()->Submit(colony::JetJumpCommand{State->Rider, Me->x + 18.0f, Me->y});
 		}
