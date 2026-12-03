@@ -160,3 +160,15 @@ weights and morph following (above) were in sneed's game; what still lifted ever
 along the normals over the whole garment, meant only to get a top over the trousers' waistband. Now that 1.5 cm fades out
 above the waist (`PuffWaist`), so the cloth lies on the shoulders, collarbones and chest of every body type; the jacket
 over a shirt keeps its 0.6 cm a layer everywhere. The title stage dresses its pawn with the same rule.
+
+### Clean seams (sneed, 2026-12-03)
+
+The women's tank top showed thin pale lines, a U under the bust and lines down both sides. Its textures and mesh were
+clean: the garment textures were named `T_MHG_<Garment>_<Slot>` without the base, so for a garment with a per-base
+`.mhclo` (Tank, Tees, Jeans, Trousers, UniformJacket, TacticalVest) the man's maps, imported second, replaced the
+woman's, and her tank top wore his tank shirt's texture on her own UVs. The maps are now `T_MHG_<Base>_<Garment>_<Slot>`.
+Two more seam fixes in the same pass: the colour map's alpha cuts the cloth only for slots `materials.json` marks
+`"alpha"` (`UseAlpha` on M_MH_Garment; taken everywhere, its mips opened see-through slits along every UV seam), and the
+texels outside the UV islands (alpha under one half) are filled with the islands' own colours, push-pull over a mip
+pyramid, in the colour map and, by the same mask, the normal map (`MhFillOutside`), so filtering never bleeds the
+background into a seam.

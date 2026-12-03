@@ -302,15 +302,130 @@ namespace
 		return nullptr;
 	}
 
-	UTexture2D* MhImportTexture(const FString& File, const FString& Folder, const FString& Name, bool bColor)
+	// Fills the texels outside a map's UV islands (Outside[i] != 0) with the colour of the nearest islands (push-pull over
+	// a mip pyramid), so filtering and mips at a garment's UV seams never bleed the background into the cloth; bOpaque also
+	// makes every texel opaque. A tank top's seams showed as thin pale lines under the bust and down the sides
+	// (sneed 2026-12-03).
+	void MhFillOutside(FImage& Image, const TArray64<uint8>& Outside, bool bOpaque)
+	{
+		FImage Work;
+		Image.CopyTo(Work, ERawImageFormat::RGBA32F, EGammaSpace::Linear);
+		TArrayView64<FLinearColor> Pixels = Work.AsRGBA32F();
+		if (Outside.Num() != Pixels.Num())
+		{
+			return;
+		}
+		struct FMhFillLevel
+		{
+			int32 W = 0, H = 0;
+			TArray64<FLinearColor> C;  // rgb * weight, weight in a
+		};
+		TArray<FMhFillLevel> Levels;
+		Levels.AddDefaulted();
+		Levels[0].W = Work.SizeX;
+		Levels[0].H = Work.SizeY;
+		Levels[0].C.SetNumUninitialized(Pixels.Num());
+		for (int64 i = 0; i < Pixels.Num(); ++i)
+		{
+			const float Weight = Outside[i] ? 0.0f : 1.0f;
+			Levels[0].C[i] = FLinearColor(Pixels[i].R * Weight, Pixels[i].G * Weight, Pixels[i].B * Weight, Weight);
+		}
+		while (Levels.Last().W > 1 || Levels.Last().H > 1)
+		{
+			const int32 Fine = Levels.Num() - 1;
+			FMhFillLevel Next;
+			Next.W = FMath::Max(1, (Levels[Fine].W + 1) / 2);
+			Next.H = FMath::Max(1, (Levels[Fine].H + 1) / 2);
+			Next.C.SetNumZeroed(int64(Next.W) * Next.H);
+			for (int32 Y = 0; Y < Levels[Fine].H; ++Y)
+			{
+				for (int32 X = 0; X < Levels[Fine].W; ++X)
+				{
+					Next.C[int64(Y / 2) * Next.W + X / 2] += Levels[Fine].C[int64(Y) * Levels[Fine].W + X];
+				}
+			}
+			Levels.Add(MoveTemp(Next));
+		}
+		if (Levels.Last().C[0].A <= 0.0f)
+		{
+			return;  // nothing inside to spread
+		}
+		for (int32 Level = Levels.Num() - 1; Level >= 0; --Level)
+		{
+			FMhFillLevel& L = Levels[Level];
+			for (int32 Y = 0; Y < L.H; ++Y)
+			{
+				for (int32 X = 0; X < L.W; ++X)
+				{
+					FLinearColor& C = L.C[int64(Y) * L.W + X];
+					if (C.A > 1e-6f)
+					{
+						C = FLinearColor(C.R / C.A, C.G / C.A, C.B / C.A, 1.0f);
+					}
+					else if (Level + 1 < Levels.Num())
+					{
+						const FMhFillLevel& Up = Levels[Level + 1];
+						C = Up.C[int64(Y / 2) * Up.W + X / 2];  // already normalised
+					}
+				}
+			}
+		}
+		for (int64 i = 0; i < Pixels.Num(); ++i)
+		{
+			const float A = bOpaque ? 1.0f : Pixels[i].A;
+			if (Outside[i])
+			{
+				Pixels[i] = FLinearColor(Levels[0].C[i].R, Levels[0].C[i].G, Levels[0].C[i].B, A);
+			}
+			Pixels[i].A = A;
+		}
+		FImage Out;
+		Work.CopyTo(Out, ERawImageFormat::BGRA8, Image.GammaSpace == EGammaSpace::Linear ? EGammaSpace::Linear : EGammaSpace::sRGB);
+		Image = MoveTemp(Out);
+	}
+
+	// Which texels of a colour map are outside its UV islands: alpha under one half. Empty when there are none.
+	TArray64<uint8> MhTransparentTexels(const FImage& Image)
+	{
+		FImage Work;
+		Image.CopyTo(Work, ERawImageFormat::RGBA32F, EGammaSpace::Linear);
+		const TArrayView64<FLinearColor> Pixels = Work.AsRGBA32F();
+		TArray64<uint8> Outside;
+		Outside.SetNumZeroed(Pixels.Num());
+		bool bAny = false;
+		for (int64 i = 0; i < Pixels.Num(); ++i)
+		{
+			Outside[i] = Pixels[i].A < 0.5f ? 1 : 0;
+			bAny = bAny || Outside[i];
+		}
+		if (!bAny)
+		{
+			Outside.Reset();
+		}
+		return Outside;
+	}
+
+	UTexture2D* MhTextureFromImage(const FImage& Image, const FString& Folder, const FString& Name, bool bColor);
+
+	bool MhReadImage(const FString& File, FImage& Image)
 	{
 		TArray64<uint8> Bytes;
-		FImage Image;
 		if (!FFileHelper::LoadFileToArray(Bytes, *File) || !FImageUtils::DecompressImage(Bytes.GetData(), Bytes.Num(), Image))
 		{
 			UE_LOG(LogMakeHumanArt, Error, TEXT("Could not read %s"), *File);
-			return nullptr;
+			return false;
 		}
+		return true;
+	}
+
+	UTexture2D* MhImportTexture(const FString& File, const FString& Folder, const FString& Name, bool bColor)
+	{
+		FImage Image;
+		return MhReadImage(File, Image) ? MhTextureFromImage(Image, Folder, Name, bColor) : nullptr;
+	}
+
+	UTexture2D* MhTextureFromImage(const FImage& Image, const FString& Folder, const FString& Name, bool bColor)
+	{
 		UPackage* Package = CreatePackage(*(Folder / Name));
 		UTexture2D* Texture = NewObject<UTexture2D>(Package, *Name, RF_Public | RF_Standalone);
 		Texture->PreEditChange(nullptr);
@@ -2644,7 +2759,7 @@ namespace
 			"float hole = step(n, w * 0.55);\n"
 			"float rim = smoothstep(w * 0.55, w * 0.55 + 0.1, n);\n"
 			"col *= lerp(1.0, 0.7, w) * lerp(0.5, 1.0, w > 0.001 ? rim : 1.0);\n"
-			"return float4(col, Tex.a * (1.0 - hole));\n");
+			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole));\n");
 		Look->Inputs.Reset();
 		const auto In = [Look](const TCHAR* InputName, UMaterialExpression* From, int32 Output)
 		{
@@ -2658,6 +2773,12 @@ namespace
 		In(TEXT("Tint"), Tint, 0);
 		In(TEXT("Wear"), Wear, 0);
 		In(TEXT("Amount"), Amount, 0);
+		// The colour map's alpha cuts the cloth only where materials.json says so ("alpha": lace, hair-like cutouts). Taken
+		// everywhere, its mips opened slits of see-through along every UV seam of an opaque garment.
+		auto* UseAlpha = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -900, 450));
+		UseAlpha->ParameterName = TEXT("UseAlpha");
+		UseAlpha->DefaultValue = 0.0f;
+		In(TEXT("UseAlpha"), UseAlpha, 0);
 		auto* Rgb = Cast<UMaterialExpressionComponentMask>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionComponentMask::StaticClass(), -100, 0));
 		Rgb->R = Rgb->G = Rgb->B = 1;
 		Rgb->A = 0;
@@ -2790,14 +2911,34 @@ namespace
 				FSkeletalMaterial& Material = Mesh->GetMaterials()[Slot];
 				const TSharedPtr<FJsonObject>* Entry = nullptr;
 				FString ColorFile, NormalFile;
+				bool bAlpha = false;
 				if (Manifest && Manifest->TryGetObjectField(Material.MaterialSlotName.ToString(), Entry))
 				{
 					(*Entry)->TryGetStringField(TEXT("color"), ColorFile);
 					(*Entry)->TryGetStringField(TEXT("normal"), NormalFile);
+					(*Entry)->TryGetBoolField(TEXT("alpha"), bAlpha);
 				}
-				const FString Prefix = TEXT("T_MHG_") + Garment + TEXT("_") + FString::FromInt(Slot);
-				UTexture2D* ColorMap = ColorFile.IsEmpty() ? nullptr : MhImportTexture(ColorFile, MakeHumanGarmentFolder, Prefix + TEXT("_C"), true);
-				UTexture2D* NormalMap = NormalFile.IsEmpty() ? nullptr : MhImportTexture(NormalFile, MakeHumanGarmentFolder, Prefix + TEXT("_N"), false);
+				// The base's name in the textures too: a garment with a per-base .mhclo (Tank, Tees, Jeans, Trousers...) has
+				// other maps on each base, and T_MHG_<Garment>_<Slot> made for the man replaced the woman's, so her tank top
+				// wore his tank shirt's texture on her own UVs (pale lines along her seams, sneed 2026-12-03).
+				const FString Prefix = TEXT("T_MHG_") + Files.Name + TEXT("_") + Garment + TEXT("_") + FString::FromInt(Slot);
+				// The texels outside the UV islands get the islands' colours (and the normal map's, by the same mask) so
+				// the seams don't bleed the background in.
+				FImage ColorImage, NormalImage;
+				const bool bHasColor = !ColorFile.IsEmpty() && MhReadImage(ColorFile, ColorImage);
+				const TArray64<uint8> Outside = bHasColor ? MhTransparentTexels(ColorImage) : TArray64<uint8>();
+				if (bHasColor && !Outside.IsEmpty())
+				{
+					MhFillOutside(ColorImage, Outside, !bAlpha);
+				}
+				const bool bHasNormal = !NormalFile.IsEmpty() && MhReadImage(NormalFile, NormalImage);
+				if (bHasNormal && !Outside.IsEmpty() && NormalImage.SizeX == ColorImage.SizeX && NormalImage.SizeY == ColorImage.SizeY)
+				{
+					NormalImage.GammaSpace = EGammaSpace::Linear;
+					MhFillOutside(NormalImage, Outside, true);
+				}
+				UTexture2D* ColorMap = bHasColor ? MhTextureFromImage(ColorImage, MakeHumanGarmentFolder, Prefix + TEXT("_C"), true) : nullptr;
+				UTexture2D* NormalMap = bHasNormal ? MhTextureFromImage(NormalImage, MakeHumanGarmentFolder, Prefix + TEXT("_N"), false) : nullptr;
 				auto* InstanceFactory = NewObject<UMaterialInstanceConstantFactoryNew>();
 				InstanceFactory->InitialParent = Master;
 				const FString InstanceName = TEXT("MI_MHG_") + Files.Name + TEXT("_") + Garment + TEXT("_") + FString::FromInt(Slot);
@@ -2819,6 +2960,7 @@ namespace
 					MhSave(NormalMap);
 					Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Normal")), NormalMap);
 				}
+				Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("UseAlpha")), bAlpha ? 1.0f : 0.0f);
 				Instance->PostEditChange();
 				Failures += MhSave(Instance) ? 0 : 1;
 				Material.MaterialInterface = Instance;

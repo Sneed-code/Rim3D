@@ -2,6 +2,13 @@
 
 Updated 2026-12-03.
 
+Clean seams on clothes (sneed, 2026-12-03; Unreal art step; `clothes-draw.md` "Clean seams"): **the pale lines on the
+women's tank top are gone** (a U under the bust and lines down both sides). Clothes that have a women's and a men's
+version shared one set of texture names, so the men's textures, made second, replaced the women's: her tank top (and
+tee, jeans, trousers, uniform jacket and tactical vest) wore the man's texture laid over her own pattern pieces. Each
+body now has its own. Clothes also no longer go see-through at their seams from a distance, and the empty space
+between the pattern pieces in a texture is filled with the cloth's colour so it never bleeds into the seams.
+
 Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
 data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",
 `monsters.md` "Fighting machines"): **tops no longer float over the shoulders and chest** on any body, the title screen
