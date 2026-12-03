@@ -20,6 +20,7 @@ struct BattlefieldCounts {
     int fighters[2] = {0, 0};  // pawns each side set down
     int naked[2] = {0, 0};     // of them with nothing on
     int armoured[2] = {0, 0};  // of them in marine, recon or cataphract armour
+    int grenadiers[2] = {0, 0};  // of them carrying grenades
     int sandbags = 0;
     int barricades = 0;
     int ruinWalls = 0;

@@ -2,6 +2,8 @@
 
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Explosives.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Raids.h"
@@ -260,9 +262,22 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
             return "side " + std::to_string(side + 1) + " (" + faction + "): " + error;
         }
         counts.squads[side] = squad;
+        // Grenadiers (the side's `grenades`): the first `fighters` of its gunmen each carry `count` of `thing`, as a
+        // raid's grenadiers do, so the AI's throws (flushing a target out of cover) show in the battle.
+        const std::string grenade = rules->text((sideBase + ".grenades.thing").c_str());
+        const DefId grenadeDef = grenade.empty() ? DefId{} : sim.defs().idOf("Things", grenade);
+        int grenadiers = grenadeDef.valid() ? static_cast<int>(rules->integer((sideBase + ".grenades.fighters").c_str(), 0)) : 0;
+        const int perGrenadier = static_cast<int>(rules->integer((sideBase + ".grenades.count").c_str(), 3));
         for (const Squad& s : sim.raids().state().squads) {
-            if (s.id == squad) {
-                counts.fighters[side] = s.started;
+            if (s.id != squad) {
+                continue;
+            }
+            counts.fighters[side] = s.started;
+            for (size_t i = 0; i < s.members.size() && grenadiers > 0; ++i) {
+                if (sim.fighters().weaponRange(s.members[i]) > 0.0f && sim.explosives().give(s.members[i], grenadeDef, perGrenadier) > 0) {
+                    --grenadiers;
+                    ++counts.grenadiers[side];
+                }
             }
         }
     }

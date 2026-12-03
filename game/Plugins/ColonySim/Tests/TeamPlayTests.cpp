@@ -2,8 +2,10 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -303,3 +305,110 @@ TEST_CASE("Team play: a fight is the same after a save and load") {
     CHECK(saved.sim->stateHash() == straight.sim->stateHash());
 }
 
+
+// Combat AI follow-ups (2026-12-03, docs/design/team-play.md "Holding the line").
+namespace {
+
+// Three riflemen against raiders behind sandbags 24 m off; `crowd` raiders stand by the one that runs off.
+int teamTestPushes(int crowd) {
+    TeamFight t = teamTestFight(true);
+    Sim& sim = *t.sim;
+    entt::registry& reg = sim.things().registry();
+    // The runner is raider2 (nearest the colonists' middle); the first raider leaves, and `crowd` more stand by it.
+    reg.get<Position>(t.raider).x = 10.5f;  // far off to the side, out of the way
+    std::vector<Entity> others;
+    for (int i = 0; i < crowd; ++i) {
+        others.push_back(teamTestPawn(sim, 43 + 2 * i, 62, "Gun_AssaultRifle"));
+        sim.submit(SetFactionCommand{others.back(), 2});
+    }
+    int pushes = 0;
+    for (int i = 0; i < 450; ++i) {
+        for (const Entity c : t.colonists) {
+            teamTestHeal(sim, c);
+        }
+        teamTestHeal(sim, t.raider2);
+        for (const Entity o : others) {
+            teamTestHeal(sim, o);
+        }
+        if (Fighter* f = reg.try_get<Fighter>(t.raider2)) {
+            f->mode = FightMode::Flee;  // backing off: a reason to push it
+        }
+        sim.step();
+        for (const Entity c : t.colonists) {
+            const Fighter& f = reg.get<Fighter>(c);
+            pushes += f.role == TeamRole::Push && f.target == t.raider2 ? 1 : 0;
+        }
+    }
+    return pushes;
+}
+
+}  // namespace
+
+TEST_CASE("Team play: a gunman pushes a lone enemy that backs off, never one in the middle of its friends") {
+    const int alone = teamTestPushes(0);
+    const int crowded = teamTestPushes(3);
+    MESSAGE("push steps on a lone runner " << alone << ", on one among three friends " << crowded);
+    CHECK(alone > 0);
+    CHECK(crowded == 0);
+}
+
+TEST_CASE("Team play: a grenadier flushes a lone enemy dug in behind sandbags it could still shoot at") {
+    TeamFight t = teamTestFight(true);
+    Sim& sim = *t.sim;
+    entt::registry& reg = sim.things().registry();
+    reg.get<Position>(t.raider2).x = 10.5f;  // one raider, alone behind the bags
+    reg.get<Position>(t.raider2).y = 10.5f;
+    const Entity grenadier = t.colonists[1];
+    reg.get<Position>(grenadier).y = 49.5f;  // within a frag's 12.9 m throw of the bags, and held there (a draft leash)
+    reg.get<Fighter>(grenadier).anchor = CellPos{43, 49, 0};
+    reg.get<Fighter>(grenadier).leash = 1.0f;
+    sim.explosives().give(grenadier, sim.defs().idOf("Things", "Grenade_Frag"), 2);
+    int thrown = 0;
+    int shotAt = 0;
+    for (int i = 0; i < 900 && thrown == 0; ++i) {
+        for (const Entity c : t.colonists) {
+            teamTestHeal(sim, c);
+        }
+        teamTestHeal(sim, t.raider);
+        const bool couldShoot = reg.get<Fighter>(grenadier).canFire;
+        sim.step();
+        shotAt += couldShoot ? 1 : 0;
+        for (const Event& e : sim.events()) {
+            // The wind-up starts while it still has its shot: thrown to flush, not for want of a shot.
+            thrown += e.type == EventType::PawnAction && e.action == PawnAction::Throw && e.thing == grenadier && couldShoot ? 1 : 0;
+        }
+    }
+    MESSAGE("steps with a shot " << shotAt << ", grenades thrown " << thrown);
+    CHECK(thrown > 0);
+}
+
+TEST_CASE("Team play: a cornered raider with nobody in sight hunts down the nearest enemy (its last stand)") {
+    auto sim = teamTestSim(true, 9);
+    const Entity colonist = teamTestPawn(*sim, 8, 48, "Gun_AssaultRifle");
+    const Entity raider = teamTestPawn(*sim, 88, 48, nullptr);
+    sim->submit(SetFactionCommand{raider, 2});
+    sim->step();
+    entt::registry& reg = sim->things().registry();
+    Raider r;
+    r.cornered = true;
+    reg.emplace_or_replace<Raider>(raider, r);
+    CHECK(reg.all_of<Fighter>(raider));
+    if (!reg.all_of<Fighter>(raider)) {
+        return;
+    }
+    reg.get<Fighter>(raider).hasGoal = false;
+    const auto gap = [&] {
+        const Position& a = reg.get<Position>(colonist);
+        const Position& b = reg.get<Position>(raider);
+        return std::hypot(a.x - b.x, a.y - b.y);
+    };
+    const float start = gap();
+    for (int i = 0; i < 600; ++i) {
+        teamTestHeal(*sim, colonist);
+        teamTestHeal(*sim, raider);
+        sim->step();
+    }
+    MESSAGE("gap " << start << " m at the start, " << gap() << " m after 20 s");
+    CHECK(start > 70.0f);
+    CHECK(gap() < start - 30.0f);
+}

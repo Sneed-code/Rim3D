@@ -63,8 +63,27 @@ surrounding or call-outs. Fighters then behave exactly as before team play (test
 Fighter fields `role`, `roleSince`, `flankSide`, `lastCall`, `calloutAt`, `alliesDown`, `allyDownAt`, `suppressedUntil`
 (save section `fighters` 6; hashed only away from their defaults). Tests `TeamPlayTests.cpp`.
 
+## Holding the line, flushing, last stands (2026-12-03)
+
+Found by watching the Debug battle (`battlefield.md`, `Tests/BattlefieldTests.cpp` "AI audit", skipped by default):
+
+- **Gunmen hold their cover against a line.** A gunman takes the Push part only at a target with at most `pushCrowd` (1)
+  other able, not fleeing enemies within `pushCrowdRadius` (8 m) of it (`FighterSystem::pushReason`). Before, every gun
+  emptying its store in a burst made "its gun has gone quiet" true all the time, and one hurt enemy was enough: in the
+  battle half of each side's gunmen left the sandbags inside 13 s and ran into the other line. Push roles at 13 s fell
+  from 16 to 8 of 30 (seed 7), suppress and flank rose. Melee fighters push as before.
+- **Grenades to flush a target out of cover.** A grenadier now also throws at a lone enemy it can still shoot when that
+  enemy has `flushCover` (0.5) cover against it, or when it has been flanking the same target for `flushAfterSteps`
+  (10 s) (`considerThrow`). It still throws at groups, and at a lone one it has no shot at, as before.
+- **Last stands.** A cornered raider (`Raider::cornered`, real-time-combat.md) never falls back, always takes Push, and
+  without a gun charges with whatever it has, its fists if nothing (an unarmed one stopped where it first saw a gunman
+  60 m off). A raider in Fight mode with no goal (cornered, or its squad gone) and nobody in sight walks to the nearest
+  enemy still on its feet instead of standing: the battle's last two stood 33 m apart out of each other's sight for ever.
+- The Debug battle's pirates bring four grenadiers with three frag grenades each (`BattlefieldRules` `sides.grenades`);
+  the clan has none, as RimWorld's tribals don't.
+
 ## Not yet
 
 - Unreal: voice barks for call-outs, a hand signal when flanking.
 - Ranged backpedal from melee and melee retargeting: the lock-on thread (`docs/design/lock-on.md`).
-- Grenades to flush a target out of cover once flanking fails; a "last stand" push when cornered beyond the raid rule.
+- Danger-aware paths (real-time-combat.md phase 3): the pathfinder has no cost yet for open ground in an enemy's sight.

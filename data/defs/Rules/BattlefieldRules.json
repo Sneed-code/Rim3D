@@ -4,7 +4,7 @@
     "note": "The Debug battle (sneed 2026-12-03, docs/design/battlefield.md): two hostile factions of 30 on a field with sandbag lines, barricades and ruined walls, made like a random raid, to watch the combat AI. Half of each side naked, half in gear from clothes to marine and cataphract armour; every fighter on a side has a different weapon.",
     "mapSize": 160,
     "sides": [
-      {"faction": "Pirate", "count": 30},
+      {"faction": "Pirate", "count": 30, "grenades": {"thing": "Grenade_Frag", "fighters": 4, "count": 3}},
       {"faction": "ClanSavage", "count": 30}
     ],
     "sideDistance": 76,

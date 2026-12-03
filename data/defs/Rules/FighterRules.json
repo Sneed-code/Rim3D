@@ -86,6 +86,10 @@
     "calloutEvery": 150,
     "calloutHearing": 15,
     "surroundMin": 3,
+    "pushCrowdRadius": 8,
+    "pushCrowd": 1,
+    "flushCover": 0.5,
+    "flushAfterSteps": 300,
     "profiles": {
       "colonists": { "holdsForFriends": true },
       "raiders": { "holdsForFriends": false }
@@ -103,6 +107,6 @@
              "aggressionTraits", "roleHoldSteps", "suppressStayBonus", "suppressNoShot", "maxFlankers", "flankWeight", "flankTravel",
              "flankDegrees", "flankOtherSide", "flankExposeWeight", "pushWeight", "pushExposed", "pushTooClose",
              "pushCooldownSteps", "suppressRadius", "suppressSteps", "suppressedCover", "allyDownSteps", "calloutEvery",
-             "calloutHearing", "surroundMin"]
+             "calloutHearing", "surroundMin", "pushCrowdRadius", "pushCrowd", "flushCover", "flushAfterSteps"]
   }
 ]
