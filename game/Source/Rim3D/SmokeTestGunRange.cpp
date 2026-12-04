@@ -2131,6 +2131,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Pos.y = WreckView->y;
 					B->Submit(colony::CarryPawnCommand{State->Player, State->WreckThing, false});
 				}
+				if (At(5.8f) && WreckSim && WreckSim->things().spawned(State->Player))
+				{
+					// Lifted: walk it 4 m clear of the body left lying, so the pictures show only what rides on the back.
+					colony::Position& Pos = WreckSim->things().registry().get<colony::Position>(State->Player);
+					Pos.x -= 4.0f;
+				}
 				if (Me && T > 6.0f && T < 8.4f)
 				{
 					const FVector Mid = Me->GetActorLocation() + FVector(0.0, 0.0, 110.0);
