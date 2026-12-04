@@ -85,7 +85,13 @@ alarm command; until then the button drafts everyone. Swap it for F6's command t
 ## Zone settings (sneed 2026-11-30)
 
 "When I'm in build mode and I click a zone it's selected, the zone's settings pop up with icons": with the Build menu
-open, a click on a zone (anything on it but people and animals) picks it; without the menu a **shift click** does. The
+open, a click on a zone (anything on it but people and animals) picks it; without the menu a **shift click** does.
+**Since 2026-12-04 a plain click picks zones too, menu or not, and clicks on one spot go round what is there**
+(`UOverseerSubsystem::SelectCycleAt`): people and animals, then other things (items, built buildings, plants), then the
+zone, then plans and frames, then the tile, then back to the first. Clicking another spot starts again at the top; a
+shift click still adds or takes off things (on bare ground it picks the zone). Zones are drawn nearly see-through (5% per
+face of the thin tile, about 90% see-through) with a mild dim outline unless selected; the selected zone shows in full
+colour (`ZoneFaintMaterial`, `DrawAllZoneOutlines`). The
 zone's outline lights up on the ground (green growing, blue stockpile, tan animal zone) and its panel
 (`OrdersZonePanel.cpp`) sits right on top of the Build menu, or above the bar with the menu closed. Esc, the panel's x or
 picking anything else closes it.
@@ -121,8 +127,8 @@ Driven by calls and by screen positions, as the mouse does. Phases:
    and each zone cell.
 4. `orders_cancel`: a wall is marked for deconstruction (a red mark shows), then Cancel takes off the wall and
    door plans, the deconstruct mark and the mine marks, and leaves the marks outside the dragged rectangles.
-3b. `orders_zones`: a growing zone is dragged out; with the Build menu open a click on the stockpile picks it; with the
-   menu closed a plain click picks no zone and a shift click picks the growing zone; the growing zone's panel stands on
+3b. `orders_zones`: a growing zone is dragged out; with the Build menu open clicks on the stockpile pick it; with the
+   menu closed clicks on one growing zone cell go round the zone and the tile, and a shift click picks the growing zone; the growing zone's panel stands on
    the Build menu's top for the picture; clearing the selection drops it.
 5. `orders_fight`: R drafts a colonist; a right click on the ground holds it near that cell; a right click on a
    pawn that was put on another side is an attack order; the alarm drafts the rest and, pressed again, sends all
