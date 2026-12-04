@@ -15,6 +15,17 @@ ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bu
 lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
 buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
 
+Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
+`battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
+mannequins**: only people from the character screen had a person's body, so raiders (and traders and wanderers everywhere)
+showed no clothes, armour or bare skin. Now every random person is drawn as the creator's random person, the same one each
+time, so half the battle is naked and the rest in their gear. **Marine, recon and cataphract armour show** as cargo
+trousers, jacket and tactical vest in the armour's colour (green, dark slate, steel), the flak jacket as jacket and vest,
+helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll straight back at least once every 30 s,
+9-12 roll aside at least 3 times and fight smarter (footwork, back off when hurt, sidestep a gun aimed at them), 13-16 and
+17+ move best and are hardest to hit; 1-8 charge without self-preservation. **Shooting by skill**: the computer's shooters
+hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
+
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two
 staggered rows over the columns so everything fits, a **row of painted work icons** (hunter, cook, grower...) under the
