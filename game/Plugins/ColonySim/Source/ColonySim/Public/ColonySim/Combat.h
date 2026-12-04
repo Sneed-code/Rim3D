@@ -630,6 +630,9 @@ public:
     // Elden Ring style melee (souls-combat.md): MeleeSystem decides whether a roll or a raised guard may start now
     // (stamina, the attack under way) and takes the roll's stamina. Unset: always.
     void setRollGate(std::function<bool(Entity, std::string*)> gate) { rollGate_ = std::move(gate); }
+    // Where a rolling pawn keeps facing (MeleeSystem::rollFacing: its lock-on target): the body faces it through the whole
+    // roll and the clip goes the roll's way under it (MotionRules lockedRollClip). False: it rolls facing its way.
+    void setRollFacing(std::function<bool(Entity, float&, float&)> facing) { rollFacing_ = std::move(facing); }
     void setGuardGate(std::function<bool(Entity, std::string*)> gate) { guardGate_ = std::move(gate); }
     // Clips that move bodies (docs/design/body-motion.md): rolls, sidesteps, staggers, knockdowns, blasts and
     // lunging swings all move pawns through this, and it is stepped with combat.
@@ -704,6 +707,7 @@ private:
     std::function<void(uint32_t, float, Entity)> airHit_;
     uint64_t airHits_ = 0;
     std::function<bool(Entity, std::string*)> rollGate_;
+    std::function<bool(Entity, float&, float&)> rollFacing_;
     std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;

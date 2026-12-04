@@ -87,8 +87,10 @@ public:
 	 *  copied onto it). False if Body wears no strands. */
 	bool GetHiddenWig(const USkeletalMeshComponent* Body, TArray<int32>& OutSections) const;
 
-	/** Frames (summed over wearers) a fast turn held someone's hair at rest (Pawns.StrandHairTurnHold), for notes. */
+	/** Frames (summed over wearers) a fast turn eased someone's hair off the body's spin (Pawns.StrandHairSpinEase), for notes. */
 	int32 GetTurnHoldFrames() const { return TurnHoldFrames; }
+	/** Times the strand hair was put back to its resting shape after it was first shown (a long hitch only), for notes. */
+	int32 GetHairResets() const { return HairResets; }
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -106,18 +108,15 @@ private:
 		bool bStrands = false;
 		uint32 ClothKey = 0;  // the outfit (garments and puff) the strands' collision was made for
 		uint32 HeadKey = 0;  // the head and face sliders the strands were fitted to
-		float LastYaw = 0.0f;  // the body's facing last tick (degrees), for Pawns.StrandHairTurnHold
-		bool bHaveYaw = false;
-		float TurnHold = 0.0f;  // seconds the hair is still held at rest after a fast turn
-		FVector LastHands[2] = {FVector::ZeroVector, FVector::ZeroVector};  // relative to the head, cm
-		bool bHaveHands = false;
+		FQuat LastFrame = FQuat::Identity;  // the simulation frame's bone (spine_03) last tick, world, for Pawns.StrandHairSpinEase
+		bool bHaveFrame = false;
+		float Spin = 1.0f;  // the share of the frame's turning the hair feels now (eased; 1 standing or walking)
 		int32 ForcedLod = -2;  // the LOD last forced on its strands (-1 Unreal's own pick by screen size, -2 not set yet)
 	};
 	TArray<FWearer> Wearers;
 	float SinceSort = 1.0f;
 	int32 TurnHoldFrames = 0;
-	int32 TurnHolds = 0;
-	int32 SwingHolds = 0;
+	int32 HairResets = 0;
 
 	void Show(FWearer& Wearer, bool bStrands);
 };

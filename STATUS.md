@@ -2,6 +2,21 @@
 
 Updated 2026-12-04.
 
+Hair that never snaps, an Elden Ring lock-on roll, one landing per jump, no disc under severed heads, no hair shadow
+patch (sneed, 2026-12-04; sim, Unreal, data; `lock-on.md`, `hair-physics.md`): **hair was being snapped back to its
+rest shape** on purpose whenever the body turned fast, a hand swung near the head or a frame hitched, so every roll,
+jump and attack reset it. Now it is never reset (except a real stall of half a second): on a very fast spin the hair
+only takes less of the spin, and it swings and settles on its own. **A locked-on roll faces the target the whole
+time**: it plays a dodge clip for its way (back, left, right, forward roll) instead of rolling the body round and
+swinging back after, and the camera follows the body without turning by itself (PC: facing 1.1 degrees off at most,
+camera 0). **The second landing after a jump** was the landing clip started at its feet touching while its real impact
+(knees taking the weight) comes 0.4 s later: the body landed, stood, then crouched again. A standing landing now starts at that impact,
+found from the clip's hips. **The disc under severed heads** was the head's cap: it hung down below all the neck's skin
+as a tall cream band and followed the shoulders' skin out as a plate with fins; the head is now cut halfway up the neck (the
+body still at its root, so the lower neck is destroyed) with a flush, neck-wide cap.
+**The dark patch over one pawn's chest and groin** was her long hair's shadow, traced through the hair as grainy speckles;
+hair no longer shadows the body (it keeps its own self-shadow).
+
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
 
