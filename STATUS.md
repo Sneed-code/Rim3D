@@ -1,6 +1,19 @@
 # Status
 
-Updated 2026-12-03.
+Updated 2026-12-04.
+
+Batch 19: a quad bike you can roll, the remnant seraph, two hive insects and real spark, arc and plasma effects (sneed,
+2026-12-04; sim, data, Unreal, art steps codex-models / codex-fx / animal-art; `vehicles.md`, `monsters.md` "Remnant
+seraph" and "Hive insects", `blast-draw.md` "Codex effects", `codex-models.md` batch 19): **the quad bike** (Codex) is
+ridden with F and WASD, Shift boosts. It drives along the ground and steers like a car. Yank it round hard at speed and
+it **rolls over and throws you** (knocked down, bruised past 4 m/s). F on an overturned bike tips it back onto its
+wheels. **The remnant seraph** (Codex) is a white floating sphere with a scope that turns all the way round and fires
+pulse lasers. Its **magnetic field** is up 8 s in every 20 and turns 60% of shots from outside 2 m aside, with a
+shimmering bubble and blue arcs. **The razorwing and the ravager** (Neon high, original designs) are flying and ground
+hive insects. Each hive's insects wear one of six chitin colours, and on death their limbs and wings fly off in yellow
+ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bursts where charge bolts land, and
+lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
+buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
 
 Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
