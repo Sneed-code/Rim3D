@@ -224,7 +224,9 @@ struct ThingView {
     // `lovinPose` is a LovinPose (0 side by side, 1 spooning, 2 embracing, cuddling under the covers; a kiss now and
     // then is Unreal's to add). No nudity and no sex animation.
     bool lovin = false;
-    int lovinPose = 0;
+    int lovinPose = 0;          // 3: self-lovin, alone under the covers
+    // Libido, 0 to 1 (sneed 2026-12-04, docs/design/lovin.md "Libido"); below 0: this pawn has none.
+    float libido = -1.0f;
     // Recreation, comfort and outdoors needs (docs/design/recreation.md): 0 empty to 1 full, else -1.
     float joy = -1.0f;
     float comfort = -1.0f;

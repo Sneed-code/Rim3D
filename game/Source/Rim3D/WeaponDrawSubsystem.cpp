@@ -2157,6 +2157,11 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		const float AtBlow = 1.0f - FMath::Clamp(FMath::Abs(T - Hit) / 0.12f, 0.0f, 1.0f);
 		Bend = FMath::Max(Bend, F.bend * In * (0.75f + 0.35f * AtBlow) + Pawn.FinisherReachBend * In);
 	}
+	// Kissing: leaning in to meet the partner's height (docs/design/lovin.md "Kisses").
+	if (FMath::Abs(Actor.GetKissBend()) > 0.05f)
+	{
+		Bend = FMath::Abs(Bend) > 0.05f ? FMath::Max(Bend, Actor.GetKissBend()) : Actor.GetKissBend();
+	}
 	Anim->SetSpineBend(Bend);
 }
 

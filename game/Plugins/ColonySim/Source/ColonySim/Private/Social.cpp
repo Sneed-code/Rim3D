@@ -143,6 +143,29 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     }
     r.lovinIntervalSpread = std::max(0.0f, socFloat(*rules, "lovin.intervalSpread", r.lovinIntervalSpread));
     r.lovinIntervalMin = std::max(0.01f, socFloat(*rules, "lovin.intervalMin", r.lovinIntervalMin));
+    r.harems = rules->flag("harems.on", r.harems);
+    r.womanForWomanWeight = std::max(0.0f, socFloat(*rules, "harems.womanForWomanWeight", r.womanForWomanWeight));
+    r.haremWeightFactor = std::max(0.0f, socFloat(*rules, "harems.addPartnerWeight", r.haremWeightFactor));
+    r.haremShare = std::clamp(socFloat(*rules, "harems.share", r.haremShare), 0.0f, 1.0f);
+    r.lovinHaremThought = socTrigger(defs, rules->text("harems.lovinThought"));
+    r.marriedHaremThought = socTrigger(defs, rules->text("harems.marriedThought"));
+    r.weddingPartyHaremThought = socTrigger(defs, rules->text("harems.weddingPartyThought"));
+    r.libidoDays = std::max(0.01f, socFloat(*rules, "libido.days", r.libidoDays));
+    r.libidoStart = std::clamp(socFloat(*rules, "libido.start", r.libidoStart), 0.0f, 1.0f);
+    r.libidoDropWoman = socFloat(*rules, "libido.dropWoman", r.libidoDropWoman);
+    r.libidoDropMan = socFloat(*rules, "libido.dropMan", r.libidoDropMan);
+    r.libidoDropHarem = socFloat(*rules, "libido.dropHarem", r.libidoDropHarem);
+    r.libidoWantsWoman = socFloat(*rules, "libido.wantsWoman", r.libidoWantsWoman);
+    r.libidoWantsMan = socFloat(*rules, "libido.wantsMan", r.libidoWantsMan);
+    r.libidoWantsHaremMan = socFloat(*rules, "libido.wantsHaremMan", r.libidoWantsHaremMan);
+    r.libidoWilling = std::max(0.0f, socFloat(*rules, "libido.willingFrom", r.libidoWilling));
+    r.selfLovinAbove = socFloat(*rules, "libido.selfLovinAbove", r.selfLovinAbove);
+    r.selfLovinSeconds = std::max(1.0f, socFloat(*rules, "libido.selfLovinSeconds", r.selfLovinSeconds));
+    r.selfLovinDrop = socFloat(*rules, "libido.selfLovinDrop", r.selfLovinDrop);
+    r.kissInteraction = rules->text("kiss.interaction", r.kissInteraction);
+    r.kissWalkSeconds = std::max(1.0f, socFloat(*rules, "kiss.walkSeconds", r.kissWalkSeconds));
+    r.kissSeconds = std::max(1.0f, socFloat(*rules, "kiss.seconds", r.kissSeconds));
+    r.kissGap = std::max(0.2f, socFloat(*rules, "kiss.gap", r.kissGap));
     r.fightLabel = rules->text("fight.label", r.fightLabel);
     r.fightOffset = socFloat(*rules, "fight.offset", r.fightOffset);
     r.fightDays = socFloat(*rules, "fight.days", r.fightDays);
@@ -186,6 +209,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
             i.requiresAdult = i.requiresAdult || need == "adult";
             i.requiresSingleOrOpen = i.requiresSingleOrOpen || need == "single-or-open";
             i.requiresLover = i.requiresLover || need == "lover";
+            i.requiresPartner = i.requiresPartner || need == "partner";
         }
         i.rejectedTrigger = socTrigger(defs, def.text("rejectedThought"));
         i.acceptedTrigger = socTrigger(defs, def.text("acceptedThought"));
@@ -441,6 +465,12 @@ Orientation SocialSystem::orientationOf(Entity pawn) const {
 
 bool SocialSystem::attractedTo(Entity pawn, Entity other) const {
     const entt::registry& reg = things_.registry();
+    if (rules_.harems) {
+        // Crashlanded (sneed 2026-12-04): men love women; women love men, and women too. No orientations.
+        const Colonist* a = reg.try_get<Colonist>(pawn);
+        const Colonist* b = reg.try_get<Colonist>(other);
+        return a == nullptr || b == nullptr || a->female || b->female;
+    }
     const Orientation orientation = orientationOf(pawn);
     if (orientation == Orientation::Asexual) {
         return false;
@@ -481,8 +511,12 @@ bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInte
     if (interaction.requiresAdult && (!isAdult(initiator) || !isAdult(recipient))) {
         return false;
     }
-    // The asker may have a partner (that is cheating, see `jealousy`); the one asked may not.
-    if (interaction.requiresSingleOrOpen && (!single(recipient) || (!single(initiator) && rules_.cheatWeightFactor <= 0.0f))) {
+    // The asker may have a partner (that is cheating, see `jealousy`); the one asked may not (with harems: see
+    // `recipientFree`).
+    if (interaction.requiresSingleOrOpen && (!recipientFree(initiator, recipient) || (cheats(initiator, recipient) && rules_.cheatWeightFactor <= 0.0f))) {
+        return false;
+    }
+    if (interaction.requiresPartner && !mates(initiator, recipient)) {
         return false;
     }
     if (interaction.requiresLover) {
@@ -609,7 +643,12 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
 
     if (interaction.bond == "Lover" && ok) {
         std::vector<Entity> betrayed;
-        if (const Social* social = things_.registry().try_get<Social>(initiator)) {
+        if (rules_.harems) {
+            // Only a woman who takes a second man betrays the first; harems and women's loves are no cheating.
+            if (cheats(initiator, recipient)) {
+                betrayed.push_back(maleMate(initiator));
+            }
+        } else if (const Social* social = things_.registry().try_get<Social>(initiator)) {
             for (const Bond& bond : social->bonds) {
                 if ((bond.kind == BondKind::Lover || bond.kind == BondKind::Spouse) && bond.other != recipient) {
                     betrayed.push_back(bond.other);
@@ -626,8 +665,11 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
         if (ok) {
             setBond(initiator, recipient, BondKind::Spouse);
             ++stats_.weddings;
-            thought(initiator, interaction.acceptedTrigger);
-            thought(recipient, interaction.acceptedTrigger);
+            for (const Entity pawn : {initiator, recipient}) {
+                // A harem woman's wedding counts for half (her own thought, SocialRules harems).
+                const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.marriedHaremThought.empty();
+                thought(pawn, share ? rules_.marriedHaremThought : interaction.acceptedTrigger);
+            }
             weddingParty(initiator, recipient);
         } else {
             thought(initiator, interaction.rejectedTrigger);
@@ -643,7 +685,9 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
 
     learn(initiator, interaction.xp > 0.0f ? static_cast<double>(interaction.xp) : static_cast<double>(rules_.defaultXp));
     push(EventType::Interaction, initiator, recipient, name, ok ? 1 : 0, opinion(recipient, initiator));
-    {
+    if (name == rules_.kissInteraction) {
+        startKiss(initiator, recipient, interaction);  // the kiss shows once they are close (stepKisses)
+    } else {
         const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.talkShowSeconds)));
         entt::registry& reg = things_.registry();
         reg.emplace_or_replace<Talking>(initiator, Talking{interaction.def, recipient, until, true, ok});
@@ -723,7 +767,8 @@ void SocialSystem::weddingParty(Entity a, Entity b) {
     int guests = 0;
     for (const Entity pawn : pawns) {
         if (pawn == a || pawn == b) {
-            thought(pawn, rules_.weddingPartyThought);
+            const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.weddingPartyHaremThought.empty();
+            thought(pawn, share ? rules_.weddingPartyHaremThought : rules_.weddingPartyThought);
         } else if (canTalk(pawn)) {
             thought(pawn, rules_.weddingGuestThought);
             ++guests;
@@ -949,13 +994,21 @@ void SocialSystem::roll(Entity pawn, const std::vector<Entity>& pawns) {
                 continue;
             }
             float weight = interaction.weight * traitWeight(pawn, interaction.defName);
-            if (interaction.requiresSingleOrOpen && !single(pawn)) {
+            if (interaction.requiresSingleOrOpen && cheats(pawn, other)) {
                 // Cheating: only when it thinks little enough of its partner.
-                const Entity mate = partner(pawn);
+                const Entity mate = rules_.harems ? maleMate(pawn) : partner(pawn);
                 if (mate == kNoEntity || opinion(pawn, mate) >= rules_.cheatPartnerBelow) {
                     continue;
                 }
                 weight *= rules_.cheatWeightFactor;
+            } else if (interaction.requiresSingleOrOpen && !single(pawn)) {
+                // Harems: a man adding a woman, a woman adding a woman. Not cheating, but less often.
+                weight *= rules_.haremWeightFactor;
+            }
+            if (rules_.harems && interaction.bond == "Lover" && female(pawn) && female(other)) {
+                // Women prefer men; a woman turns to a woman more when women outnumber men.
+                const float ratio = std::clamp(static_cast<float>(adultWomen_) / static_cast<float>(std::max(1, adultMen_)), 1.0f, 4.0f);
+                weight *= rules_.womanForWomanWeight * ratio;
             }
             if (weight > 0.0f) {
                 candidates_.push_back(Candidate{other, i, weight});
@@ -1015,7 +1068,8 @@ void SocialSystem::step(int64_t now) {
         }
     }
     for (const Entity pawn : made) {
-        reg.emplace<Social>(pawn);
+        Social& social = reg.emplace<Social>(pawn);
+        social.libido = rules_.libidoStart;
     }
 
     std::vector<Entity> pawns(reg.view<Social>().begin(), reg.view<Social>().end());
@@ -1043,11 +1097,14 @@ void SocialSystem::step(int64_t now) {
     }
 
     stepFights();
+    countGenders(pawns);
+    stepLibido(pawns);
     stepLovin(now, pawns);
+    stepKisses(now, pawns);
 
     std::vector<Entity> talkers;
     for (const Entity pawn : pawns) {
-        if (canTalk(pawn)) {
+        if (canTalk(pawn) && !reg.all_of<KissDate>(pawn)) {
             talkers.push_back(pawn);
         }
     }
@@ -1069,6 +1126,9 @@ void SocialSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(social->nextTalk);
         h.add(social->nextLovin);
         h.add(social->mourned);
+        h.add(social->libido);
+        h.add(social->lastLovin);
+        h.add(social->lastManLovin);
         h.add(static_cast<uint64_t>(social->memories.size()));
         for (const OpinionMemory& m : social->memories) {
             h.add(socId(m.other));
@@ -1095,6 +1155,12 @@ void SocialSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(fight->startedAt);
         h.add(fight->endsBy);
         h.add(fight->nextMove);
+    }
+    if (const KissDate* kiss = reg.try_get<KissDate>(e)) {
+        h.add(socId(kiss->other));
+        h.add(kiss->until);
+        h.add(kiss->kissing);
+        h.add(kiss->walker);
     }
     if (const Lovin* lovin = reg.try_get<Lovin>(e)) {
         h.add(socId(lovin->partner));

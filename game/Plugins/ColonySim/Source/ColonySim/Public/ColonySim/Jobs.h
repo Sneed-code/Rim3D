@@ -364,6 +364,10 @@ public:
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed
     // when there is a free slot in it, and two colonists who are not partners never share a bed (docs/design/lovin.md).
     void setPartnerOf(std::function<Entity(Entity)> partnerOf) { partnerOf_ = std::move(partnerOf); }
+    // Harems (docs/design/lovin.md): called before a pawn finds its bed (the beds swap for tonight's turn), and which free
+    // beds a pawn picks first whatever the distance (a harem woman: the beds in her man's room).
+    void setBeforeFindBed(std::function<void(Entity)> before) { beforeFindBed_ = std::move(before); }
+    void setBedPreferred(std::function<bool(Entity, Entity)> preferred) { bedPreferred_ = std::move(preferred); }
     const NeedRules& needRules() const { return rules_; }
     // Whether a cell is indoors decides where a pawn can stroll or watch the clouds (Recreation); without rooms
     // everywhere is outdoors.
@@ -913,6 +917,8 @@ private:
     std::function<bool(Entity)> animalGate_;
     std::function<bool(Entity)> pauseGate_;
     std::function<Entity(Entity)> partnerOf_;
+    std::function<void(Entity)> beforeFindBed_;
+    std::function<bool(Entity, Entity)> bedPreferred_;
     InspirationSystem* inspirations_ = nullptr;
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> gearWorkFactor_;
