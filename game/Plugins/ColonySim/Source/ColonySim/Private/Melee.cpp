@@ -1778,6 +1778,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     // As far as the aimed point and a little past it, but never further than the reach. The player's swing doesn't
     // step the body in (its feet are the player's), so its blow reaches as far as the clip's step would have taken it.
     float strikeReach = reach(pawn);
+    // A big body's arms start at its flank, not its middle (the breacher: engageDistance).
+    strikeReach += std::max(0.0f, combat_.motion().bodyRadius(pawn) - combat_.motion().rules().bodyRadius);
     if (meleeFreeFeet(m)) {
         bool weaponHeld = false;
         if (const ToolSet* set = toolsOf(pawn, weaponHeld, !m.weaponTool)) {

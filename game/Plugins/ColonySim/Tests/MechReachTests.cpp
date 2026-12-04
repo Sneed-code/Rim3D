@@ -33,8 +33,9 @@ std::shared_ptr<const DefDatabase> mrDefs() {
     return defs;
 }
 
-// Steps until the machine first winds up a swing at its stunned prey; -1 if it never does.
-int mrFirstSwing(const char* mech, int steps) {
+// Steps until the machine first winds up a swing at its prey (`hurt`: until its blow first wounds it); -1 if never. A
+// stunned prey stands; otherwise it runs from the machine.
+int mrFirstSwing(const char* mech, int steps, bool stunned = true, bool hurt = false) {
     SimSettings settings;
     settings.seed = 7;
     settings.mapSize = 96;
@@ -51,8 +52,17 @@ int mrFirstSwing(const char* mech, int steps) {
     sim->fighters().setFaction(m, 2, error);
     sim->fighters().enlist(m, "test: a machine hunting").advances = true;
     for (int i = 0; i < steps; ++i) {
-        reg.emplace_or_replace<Stunned>(prey, Stunned{5});
+        if (stunned) {
+            reg.emplace_or_replace<Stunned>(prey, Stunned{5});
+        }
         sim->step();
+        if (hurt) {
+            HealthReport report;
+            if (sim->healthReport(prey, report) && !report.injuries.empty()) {
+                return i;
+            }
+            continue;
+        }
         Snapshot snap;
         sim->writeSnapshot(snap);
         const ThingView* v = snap.find(m);
@@ -66,8 +76,9 @@ int mrFirstSwing(const char* mech, int steps) {
 }  // namespace
 
 TEST_CASE("mech reach: the wide remnant breacher reaches its prey with its claws and swings") {
-    const int swing = mrFirstSwing("Mech_Tunneler", 900);
-    CHECK(swing >= 0);
+    CHECK(mrFirstSwing("Mech_Tunneler", 900) >= 0);
+    CHECK(mrFirstSwing("Mech_Tunneler", 2400, true, true) >= 0);  // and its claws land
+    CHECK(mrFirstSwing("Mech_Tunneler", 1500, false) >= 0);       // a person running from it is caught and swung at
 }
 
 TEST_CASE("mech reach: the remnant reaper still swings at its prey") {
