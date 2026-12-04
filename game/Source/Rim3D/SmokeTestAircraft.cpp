@@ -443,6 +443,21 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			Fail(TEXT("aircraft_quad: no colonist"));
 			return;
 		}
+		// A clear run west for it (trees stop a bike like walls), with room north of it to swerve into and roll.
+		if (colony::Sim* QuadSim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			for (int32 Dy = -8; Dy <= 30; ++Dy)
+			{
+				for (int32 Dx = -110; Dx <= 4; ++Dx)
+				{
+					const colony::CellPos C{static_cast<int32>(Me->x) + Dx, static_cast<int32>(Me->y) + Dy, 0};
+					if (C.x >= 0 && C.y >= 0 && C.x < QuadSim->map().width() && C.y < QuadSim->map().height())
+					{
+						QuadSim->plants().remove(C);
+					}
+				}
+			}
+		}
 		colony::AircraftCommand Spawn;
 		Spawn.action = colony::AircraftAction::Spawn;
 		Spawn.def = "Vehicle_QuadBike";
