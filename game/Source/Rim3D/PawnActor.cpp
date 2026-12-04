@@ -787,7 +787,8 @@ namespace
 	/** When a jump clip's feet leave the ground (a take-off clip) or come back to it (a landing clip), seconds at play rate
 	 *  1, read off the clip's own foot bones once and kept. Take-off: the last moment both feet are still within 3 cm of
 	 *  where they stand at its first frame (nought if they never rise in its first 0.4 s). Landing: the first moment the
-	 *  lower foot is within 2.5 cm of where it stands at the end (nought if it starts on the ground). */
+	 *  lower foot is within 2.5 cm of where it stands at the end (nought if it starts on the ground), or later, the impact: when
+	 *  the hips come down fastest (if they sink 5 cm or more after it). */
 	float PawnJumpClipTime(const UAnimSequence* Clip, bool bTakeOff)
 	{
 		static TMap<TWeakObjectPtr<const UAnimSequence>, float> Known[2];
@@ -834,6 +835,40 @@ namespace
 					{
 						Result = static_cast<float>(T);
 						break;
+					}
+				}
+				// sneed 2026-12-04 ("the land is ok but then i do like a 2nd landing on the spot"): the GASP landings have
+				// their feet reaching the ground from the first frame while the hips are still coming down, and the real
+				// impact (the knees taking the weight) comes about 0.4 s in. Started at the foot moment, the body landed,
+				// stood up, then crouched into the clip's own impact: a second landing. The impact is when the hips come
+				// down fastest, so the touch-down is that moment when the hips sink at least 5 cm after it.
+				const int32 Pelvis = Ref.FindBoneIndex(TEXT("pelvis"));
+				if (Pelvis != INDEX_NONE)
+				{
+					const auto Hips = [&](double T) { return PawnMotionBoneAt(*Clip, Pelvis, T).Z; };
+					const double Search = FMath::Min(0.7, Length - Step);
+					double Fastest = 0.0;
+					double FastestAt = -1.0;
+					for (double T = 0.0; T <= Search; T += Step)
+					{
+						const double Down = Hips(T) - Hips(T + Step);
+						if (Down > Fastest)
+						{
+							Fastest = Down;
+							FastestAt = T;
+						}
+					}
+					if (FastestAt > Result)
+					{
+						double Lowest = Hips(FastestAt);
+						for (double T = FastestAt; T <= FMath::Min(FastestAt + 0.5, Length); T += Step)
+						{
+							Lowest = FMath::Min(Lowest, Hips(T));
+						}
+						if (Hips(FastestAt) - Lowest >= 5.0)
+						{
+							Result = static_cast<float>(FastestAt);
+						}
 					}
 				}
 			}
@@ -1070,7 +1105,8 @@ void ASimPawnActor::AdvanceJump(float GameDelta)
 	}
 	const float Left = JumpTotalSeconds() - JumpAge;
 	// The touch-down's lead: the landing clip's own time from its start to its feet on the ground, at least a short blend.
-	const float Lead = FMath::Clamp(JumpLandContact, 0.05f, 0.3f);
+	// At most 0.15 s of the clip before its impact: its hips come down by themselves there, on top of the body's own fall.
+	const float Lead = FMath::Clamp(JumpLandContact, 0.05f, 0.15f);
 	// The take-off animation runs out before the ground comes: the fall loop holds the body in the air.
 	if (Anim && !bJumpFalling && !bJumpLanding && JumpAge > JumpStartLength - 0.15f && Left > Lead + 0.1f)
 	{

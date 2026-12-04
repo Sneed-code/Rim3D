@@ -477,7 +477,7 @@ TEST_CASE("Focus: a locked-on roll plays the clip for its way from the facing, r
     const BodyMotionSystem& motion = sim->combat().motion();
     const std::string expected[4] = {"Motion_DodgeBack", "Motion_Roll", "Motion_DodgeLeft", "Motion_DodgeRight"};
     const float dx[4] = {-1.0f, 1.0f, 0.0f, 0.0f};
-    const float dy[4] = {0.0f, 0.0f, 1.0f, -1.0f};  // west (back), east (on), north (its left), south (its right)
+    const float dy[4] = {0.0f, 0.0f, -1.0f, 1.0f};  // west (back), east (on), south (its left), north (its right: right of (x, y) is (-y, x))
     for (int side = 0; side < 4; ++side) {
         CAPTURE(side);
         if (!motion.clipId(expected[side]).valid()) {
