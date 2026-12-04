@@ -945,6 +945,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 	Body->bPauseAnims = true;
 	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Body->SetCollisionProfileName(TEXT("Ragdoll"));
+	Body->SetGenerateOverlapEvents(false);
 	Body->SetAllBodiesSimulatePhysics(true);
 	Body->SetAllBodiesPhysicsBlendWeight(1.0f);
 	Body->bBlendPhysics = true;
@@ -977,8 +978,13 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		WreckFloor = NewObject<UStaticMeshComponent>(this, TEXT("WreckFloor"));
 		WreckFloor->SetStaticMesh(Cube);
 		WreckFloor->SetMobility(EComponentMobility::Movable);
+		// It holds up the falling steel and nothing else: no overlap events (a level's trigger volumes once took it for
+		// something walking in and moved the whole wreck to the player start), no blocking pawns, shots or the camera.
 		WreckFloor->SetCollisionProfileName(TEXT("BlockAll"));
 		WreckFloor->SetCollisionObjectType(ECC_WorldStatic);
+		WreckFloor->SetCollisionResponseToAllChannels(ECR_Ignore);
+		WreckFloor->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+		WreckFloor->SetGenerateOverlapEvents(false);
 		WreckFloor->SetCanEverAffectNavigation(false);
 		WreckFloor->SetCastShadow(false);
 		WreckFloor->SetVisibility(false);
@@ -1073,7 +1079,6 @@ void ASimAnimalActor::OnWreckRootMoved(USceneComponent* /*Moved*/, EUpdateTransf
 		bWreckMoveLogged = true;
 		UE_LOG(LogTemp, Warning, TEXT("WreckMoved %s: actor went from %s to %s while a ragdoll; body at %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
 			*WreckActorAt.ToCompactString(), *GetActorLocation().ToCompactString(), *Body->GetComponentLocation().ToCompactString());
-		FDebug::DumpStackTraceToLog(TEXT("WreckMoved stack"), ELogVerbosity::Warning);
 	}
 }
 
