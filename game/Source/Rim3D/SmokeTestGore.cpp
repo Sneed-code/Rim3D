@@ -552,9 +552,18 @@ void USmokeTestSubsystem::BuildGorePhases()
 				if (It->GetBit() == colony::kSeveredHead)
 				{
 					// The piece's bounds, not its actor: the head simulates and rolls away from where the actor was made.
+					// (The bounds take in the folded-away body too, 2.5 m across: aimed at the cut end when there is one, from
+					// its side and a little above, so the neck and anything under it show.)
 					const FBox Bounds = It->GetComponentsBoundingBox(true);
-					const FVector At = Bounds.IsValid ? Bounds.GetCenter() : It->GetActorLocation();
-					const FVector Eye = At + FVector(0.55, 0.45, 0.70).GetSafeNormal() * 120.0;
+					FVector At = Bounds.IsValid ? Bounds.GetCenter() : It->GetActorLocation();
+					FVector Dir(0.55, 0.45, 0.70);
+					if (const USceneComponent* CutEnd = It->GetCutEnd())
+					{
+						At = CutEnd->GetComponentLocation();
+						Dir = CutEnd->GetRightVector() + CutEnd->GetUpVector() * 0.4;
+						Dir.Z = FMath::Max(Dir.Z, 0.35);
+					}
+					const FVector Eye = At + Dir.GetSafeNormal() * 90.0;
 					ViewFrom(Eye, (At - Eye).Rotation());
 					break;
 				}
@@ -637,7 +646,10 @@ void USmokeTestSubsystem::BuildGorePhases()
 			const FVector At = Cut->GetComponentLocation();
 			const FVector Out = Cut->GetUpVector();
 			const FVector Side = Cut->GetForwardVector();
-			const FVector Eye = At + (Out * 0.85 + Side * 0.35 + FVector(0.0, 0.0, 0.25)).GetSafeNormal() * 45.0;
+			// Never from under the ground: a head lying on its cut had the camera inside the earth (all black).
+			FVector Dir = (Out * 0.85 + Side * 0.35 + FVector(0.0, 0.0, 0.25)).GetSafeNormal();
+			Dir.Z = FMath::Max(Dir.Z, 0.45);
+			const FVector Eye = At + Dir.GetSafeNormal() * 45.0;
 			ViewFrom(Eye, (At - Eye).Rotation());
 			if (PhaseTime >= Which + 0.6f && State->CutShots == Which)
 			{
