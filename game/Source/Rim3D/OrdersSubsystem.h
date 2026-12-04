@@ -193,6 +193,8 @@ public:
 	bool SelectZoneAt(const FVector2D& Screen);
 	/** Picks a zone by kind and id (tests); a zone that isn't there clears the pick. */
 	void SelectZone(EZoneKind Kind, uint32 Id);
+	/** The zone on a cell (growing, then stockpile, then animal); false when the cell has none. */
+	bool ZoneAtCell(const colony::CellPos& Cell, EZoneKind& OutKind, uint32& OutId) const;
 	void ClearZoneSelection()
 	{
 		ZoneKind = EZoneKind::None;
@@ -338,6 +340,8 @@ private:
 	/** The zone panel (OrdersZonePanel.cpp): the picked zone's settings, its outline on the ground, and the crop details. */
 	void DrawZonePanel(USimSubsystem& Bridge, float Scale);
 	void DrawZoneOutline(const USimSubsystem& Bridge) const;
+	/** A mild outline round every stockpile and growing zone, so a faint unselected zone still shows its edge. */
+	void DrawAllZoneOutlines(const USimSubsystem& Bridge) const;
 	void DrawCropDetails(const colony::Sim& Sim, colony::DefId Crop, float Scale);
 	/** The picked zone's cells (empty when it is gone). */
 	void ZoneCells(const colony::Sim& Sim, TArray<colony::CellPos>& Out) const;
@@ -478,6 +482,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> GrowZoneMaterial;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> LandZoneMaterial;
+	/** Zones not selected: nearly see-through (sneed 2026-12-04: "extremely transparent, only a mild outline"). */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> ZoneFaintMaterial;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> GrowZoneFaintMaterial;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> GhostGoodMaterial;
 	UPROPERTY()
@@ -497,6 +506,8 @@ private:
 	FVector OverlayOrigin = FVector::ZeroVector;
 	int64 OverlaySeconds = -1;
 	uint64 MarksSignature = 0;
+	/** The selected zone the overlay was last built for (kind << 32 | id), so picking another rebuilds it, paused too. */
+	uint64 OverlayZonePick = 0;
 	uint64 PreviewSignature = 0;
 	int32 ContentGeneration = -1;
 	FOrdersStats Stats;

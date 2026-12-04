@@ -2,6 +2,12 @@
 
 Updated 2026-12-04.
 
+Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
+with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
+**clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
+plans, then the tile, then back round. Gun range: **two targets in each group come dressed**, one in marine armour and
+helmet, one in a shirt, trousers and leather jacket. The F10 menu has no title any more, just its options.
+
 Photographed impact dust, zeushammer sledgehammer slam, no upside-down hammer (sneed, 2026-12-04; data, Unreal;
 `fights.md` "Impact", `souls-combat.md` "The zeushammer"): **every bullet, arrow and blow that hits the world throws up
 photographed dust in the colour of what it hit** (soil brown, sand pale, mud dark, stone grey powder, wood light splinter
