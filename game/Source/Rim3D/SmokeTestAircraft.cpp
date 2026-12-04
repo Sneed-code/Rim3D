@@ -429,7 +429,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	};
 	Phases.Add(MoveTemp(Jet));
 
-	// 7. The quad bike (batch 19, docs/design/vehicles.md): on, flat out along +x, its wheels turning.
+	// 7. The quad bike (batch 19, docs/design/vehicles.md): on, flat out along -x, its wheels turning.
 	FPhase Quad;
 	Quad.Name = TEXT("aircraft_quad");
 	Quad.WarmupSeconds = 5.0f;
@@ -446,7 +446,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		colony::AircraftCommand Spawn;
 		Spawn.action = colony::AircraftAction::Spawn;
 		Spawn.def = "Vehicle_QuadBike";
-		Spawn.x = Me->x + 1.2f;
+		Spawn.x = Me->x - 1.2f;
 		Spawn.y = Me->y;
 		Bridge()->Submit(Spawn);
 		Bridge()->StepOnce();
@@ -474,7 +474,8 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		}
 		colony::PilotCommand Pilot;
 		Pilot.pawn = State->Rider;
-		Pilot.fx = 1.0f;
+		// West, back across the map (the gunship ride and the jump ended east of home; the map's edge stops it).
+		Pilot.fx = -1.0f;
 		Pilot.boost = true;
 		Bridge()->Submit(Pilot);
 		Aim(V->x, V->y, 0.5f, 6.0f);
