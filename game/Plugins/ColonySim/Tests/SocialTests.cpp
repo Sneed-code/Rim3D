@@ -58,7 +58,9 @@ void socOrientations(Sim& sim, float straight, float gay, float bisexual, float 
 // Everybody is bisexual unless a test says otherwise, so who may love whom does not depend on the dice.
 void socAllBi(Sim& sim) { socOrientations(sim, 0.0f, 0.0f, 1.0f, 0.0f); }
 
+// These tests check the RimWorld rules with orientations: Crashlanded's harem rules (HaremTests.cpp) are turned off.
 void socOrientations(Sim& sim, float straight, float gay, float bisexual, float asexual) {
+    sim.social().rules().harems = false;
     float* weights = sim.social().rules().orientationWeights;
     weights[0] = straight;
     weights[1] = gay;
@@ -145,7 +147,7 @@ TEST_CASE("Social: colonists get a social life, and two strangers think about as
     SOC_REQUIRE(sim.things().registry().all_of<Social>(a) && sim.things().registry().all_of<Social>(b));
     const SocialRules& rules = sim.social().rules();
     SOC_REQUIRE(rules.present);
-    CHECK(rules.interactions.size() == 8);
+    CHECK(rules.interactions.size() == 9);  // with Kiss (lovin.md)
     // The first impression is the pair's compatibility: the same both ways, within the rules' range.
     const float ab = sim.social().opinion(a, b);
     const float ba = sim.social().opinion(b, a);

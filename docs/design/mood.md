@@ -123,3 +123,9 @@ joy, relationships, other pawns' deaths; social and mood stacking beyond one of 
 Inspirations, ideology and precepts; thoughts from pain, injuries, rooms, beauty,
 temperature, joy, relationships, other pawns' deaths, passions at work (`SkillRules.passionMood` is read by
 nothing yet); social and mood stacking beyond one of each; thoughts from traits' `moodWithRangedWeapon`.
+
+## Tooltips (sneed 2026-12-04)
+
+A Thoughts def may have a `description`: the colonist panel shows it as the thought line's tooltip
+(`ThoughtView.description`, filled by `MoodSystem::thoughts`). The harem, libido and kiss thoughts have one
+(docs/design/lovin.md); add more as thoughts are written.

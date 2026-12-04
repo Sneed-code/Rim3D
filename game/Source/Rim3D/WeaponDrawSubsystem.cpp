@@ -925,7 +925,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// Ready (docs/design/weapon-hold.md): the weapon is in the hands while the pawn is drafted, fighting, blocking,
 	// swinging, reloading or switching, or is the player's own; otherwise it rides in its holster, so a colonist
 	// at work has free hands. Carrying a body on the back always holsters it.
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity;
+	// Riding a drone, too: the hands are on its grips and its own gun fires (sneed 2026-12-03).
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
@@ -2067,7 +2068,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	float HoldAt = -1.0f;
 	float Upright = -1.0f;
 	colony::WeaponHold Hold;
-	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && colony::holdFor(Defs, View.weapon, Hold))
+	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.riding == 0 && colony::holdFor(Defs, View.weapon, Hold))
 	{
 		const bool bShieldArm = HasShieldOnArm(View);
 		const bool bGun = IsGun(View.weapon);
@@ -2156,6 +2157,11 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		const float In = MeleePose::EaseInOut(FMath::Clamp(T / 0.2f, 0.0f, 1.0f)) * (1.0f - MeleePose::EaseInOut(FMath::Clamp((T - 0.86f) / 0.14f, 0.0f, 1.0f)));
 		const float AtBlow = 1.0f - FMath::Clamp(FMath::Abs(T - Hit) / 0.12f, 0.0f, 1.0f);
 		Bend = FMath::Max(Bend, F.bend * In * (0.75f + 0.35f * AtBlow) + Pawn.FinisherReachBend * In);
+	}
+	// Kissing: leaning in to meet the partner's height (docs/design/lovin.md "Kisses").
+	if (FMath::Abs(Actor.GetKissBend()) > 0.05f)
+	{
+		Bend = FMath::Abs(Bend) > 0.05f ? FMath::Max(Bend, Actor.GetKissBend()) : Actor.GetKissBend();
 	}
 	Anim->SetSpineBend(Bend);
 }

@@ -39,6 +39,7 @@
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
+#include "AircraftSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -65,6 +66,16 @@ namespace
 {
 	/** The instance of Montage that shows most on Anim (defined further down). */
 	const FAnimMontageInstance* PawnMontageShown(const UAnimInstance* Anim, const TWeakObjectPtr<UAnimMontage>& Montage);
+
+	/** True while the sim shows this pawn kissing its partner (the Kiss interaction, docs/design/lovin.md "Kisses"). */
+	bool PawnIsKissing(const USimSubsystem& Bridge, const colony::ThingView& Now)
+	{
+		return Now.talkDef.valid() && Now.talkSecondsLeft > 0 && Now.talkWith != colony::kNoEntity && Bridge.GetDefs() &&
+			Bridge.GetDefs()->get(Now.talkDef).defName() == "Kiss";
+	}
+
+	TAutoConsoleVariable<float> GPawnKissGapCm(TEXT("Pawns.KissGapCm"), 17.0f,
+		TEXT("Centimetres between the two head centres when a kiss meets (docs/design/lovin.md \"Kisses\")."), ECVF_Default);
 
 	TAutoConsoleVariable<int32> GPawnLiveFace(TEXT("Pawns.LiveFace"), 1,
 		TEXT("1 plays facial capture on MakeHuman faces near the camera (docs/design/faces-mocap.md), 0 still faces."), ECVF_Default);
@@ -452,6 +463,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
+	else if (PawnIsKissing(Bridge, Now) && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
+	{
+		// Kissing: face the partner, the way the sim turned the two to each other (docs/design/lovin.md "Kisses").
+		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+		bHoldFacing = true;
+	}
 	else if (Now.motionClip.valid() && !bRagdoll && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// A clip the sim moves the body along plays facing the way the sim has the body face, not the way it is
@@ -548,9 +566,36 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 			PawnFacingSnaps, *GetName(), GetActorRotation().Yaw, DrawnYaw + PreviewSpin, Yaw, bTeleported ? 1 : 0, DeltaTime, Speed, GroundSpeed,
 			Now.motionClip.valid() ? 1 : 0, Now.focusTarget != colony::kNoEntity ? 1 : 0, static_cast<int32>(Now.meleePhase));
 	}
-	SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+	// Riding a drone (sneed 2026-12-03, aircraft.md "The seat"): astride its saddle, turned and tipped with it, feet on its
+	// pads and hands on its grips, from the machine's own frame this frame so the body never lags behind it.
+	UMakeHumanAnimInstance* SeatAnim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	UAircraftSubsystem::FRiderSeat Seat;
+	const UAircraftSubsystem* Air = Now.riding != 0 && !bRagdoll ? GetWorld()->GetSubsystem<UAircraftSubsystem>() : nullptr;
+	if (Air && Air->GetRiderSeat(Thing, Seat))
+	{
+		const FVector SeatUp = Seat.Frame.GetUnitAxis(EAxis::Z);
+		const FVector SeatForward = Seat.Frame.GetUnitAxis(EAxis::X);
+		// The actor stands where a standing body's hips would be over the saddle; the seat node brings the hips down.
+		const float BodyCm = Bridge.GetSim() ? Bridge.GetSim()->bodyHeightM(Thing) * 100.0f : 175.0f;
+		SetActorLocationAndRotation(Seat.Hip - SeatUp * (0.5 * BodyCm), Seat.Frame.GetRotation());
+		Yaw = DrawnYaw = static_cast<float>(Seat.Frame.Rotator().Yaw);
+		DrawnYawRate = 0.0f;
+		if (SeatAnim)
+		{
+			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp);
+		}
+	}
+	else
+	{
+		if (SeatAnim && SeatAnim->IsSeated())
+		{
+			SeatAnim->SetSeat(false);
+		}
+		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+	}
 	ApplySevered(Now.severed);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
+	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bRagdoll)
 	{
@@ -2456,6 +2501,12 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			Emotion = TEXT("fear");
 			bTalking = Now.downedAwake;  // moaning and begging
 		}
+		else if (bKissingNow)
+		{
+			// Kissing: soft and happy, mouth still (not talking), eyes closed below.
+			Emotion = TEXT("happiness");
+			Amount = 0.5f;
+		}
 		else if (bTalk)
 		{
 			bTalking = true;
@@ -2473,6 +2524,10 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		}
 		LiveFace.Tick(Delta, Emotion, bTalking, LiveFaceRandom);
 		LiveFace.AddCurves(Curves, Amount);
+		if (bKissingNow)
+		{
+			Library.AddNamedCurves(PawnExpressionAsleep, 0.85f, Curves);  // eyes shut, lips just apart
+		}
 	}
 	// The fight faces on top (pain wins over anger), with the capture under them turned down as they come in.
 	const float Pain = bPreview ? 0.0f : PainFace;
@@ -4334,6 +4389,11 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 			// Flirting: a blown kiss; it lands (shy) or it doesn't (cross).
 			return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("BlowAKiss") : (Now.talkOk ? TEXT("Bashful") : TEXT("AngryGesture")));
 		}
+		if (Talk == "Kiss")
+		{
+			// A kiss: the asker leans in (Kiss), the other meets it (KissB); UpdateKissLean bends each to the other's height.
+			return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("Kiss") : TEXT("KissB"));
+		}
 		if (Talk == "MarriageProposal")
 		{
 			return PawnMixamoClip(TEXT("Social"), Now.talkOk ? Pick({TEXT("Kiss"), TEXT("KissB")}, 2) : TEXT("Bashful"));
@@ -5083,6 +5143,46 @@ double ASimPawnActor::DistanceToDrawnBodyCm(const FVector& Point) const
 		Mesh = Body.Get();
 	}
 	return Mesh && DrawnHit::HasSkeleton(*Mesh) ? DrawnHit::DistanceCm(*Mesh, GetBodyScale(), Point) : -1.0;
+}
+
+// sneed 2026-12-04: "since there's different sizes heights how will you do this without it glitching". Closed loop on the
+// drawn bodies, not set numbers: every frame both heads are measured where the animation really puts them (whatever the
+// clip, height or build), and each upper body turns about spine_01 by the small angle that moves its head towards the
+// meeting point. The taller one does the lowering (the forward share grows with the height gap and the drop is all
+// theirs); both close the forward gap. A lean of t degrees moves the head forward r cos t and down r sin t per radian,
+// r the measured spine-to-head length, so the step is the least-squares answer for both errors at once, damped so the
+// heads ease together over about half a second and never overshoot through each other.
+void ASimPawnActor::UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta)
+{
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Partner = PawnIsKissing(Bridge, Now) && Pawns ? Pawns->FindPawn(Now.talkWith) : nullptr;
+	FVector MyHead;
+	FVector TheirHead;
+	const USkeletalMeshComponent* Spine = GetDecalMesh();
+	if (!Spine || !Spine->DoesSocketExist(TEXT("spine_01")))
+	{
+		Spine = Body.Get();
+	}
+	if (!Partner || bRagdoll || !Spine || !Spine->DoesSocketExist(TEXT("spine_01")) || !GetDrawnHeadCentre(MyHead) || !Partner->GetDrawnHeadCentre(TheirHead))
+	{
+		KissBend = FMath::FInterpConstantTo(KissBend, 0.0f, Delta, 30.0f);  // straighten up slowly afterwards
+		bKissingNow = false;
+		return;
+	}
+	bKissingNow = true;
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	const FVector Pivot = Spine->GetSocketLocation(TEXT("spine_01"));
+	const double Radius = FMath::Max(20.0, FVector::Dist(Pivot, MyHead));
+	const double Gap = FMath::Clamp(static_cast<double>(GPawnKissGapCm.GetValueOnGameThread()), 5.0, 40.0) * FMath::Clamp(GetBodyScale(), 0.8f, 1.2f);
+	const double Along = FVector::DotProduct(TheirHead - MyHead, Forward);  // how far ahead their head is
+	const double Above = MyHead.Z - TheirHead.Z;                            // how much higher mine is
+	const double TallShare = FMath::Clamp(0.5 + Above / 40.0, 0.2, 0.8);   // the taller one closes more of the gap
+	const double WantForward = (Along - Gap) * TallShare;
+	const double WantDown = FMath::Max(0.0, Above - 2.0) * 0.85;            // the shorter one tips the chin up the rest
+	const double Theta = FMath::DegreesToRadians(static_cast<double>(KissBend));
+	const double Step = (FMath::Cos(Theta) * WantForward + FMath::Sin(Theta) * WantDown + (Theta < 0.05 ? WantDown * 0.5 : 0.0)) / Radius;
+	const float Target = FMath::Clamp(KissBend + static_cast<float>(FMath::RadiansToDegrees(Step)), -8.0f, 35.0f);
+	KissBend = FMath::FInterpTo(KissBend, Target, Delta, 6.0f);
 }
 
 bool ASimPawnActor::GetDrawnHeadCentre(FVector& Out) const

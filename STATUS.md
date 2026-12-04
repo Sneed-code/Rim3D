@@ -13,6 +13,19 @@ helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll
 17+ move best and are hardest to hit; 1-8 charge without self-preservation. **Shooting by skill**: the computer's shooters
 hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
 
+Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
+`aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot
+pads either side, hands on the grips, leaning forward to them, fitted to any body size by one seat system any straddled
+seat can use (a machine's `rider` anchors). The hand weapon is holstered while riding and the rider plays no shooting
+clip. **Flying**: WASD moves the drone along its own nose (the mouse only looks round), Z up, X down, Shift boosts;
+**hold right mouse to steer**: the nose turns to where you look and tips up or down with it, which is also the aim; let
+go and it levels out like a quadcopter, keeping its heading. **E gets off** (F still does). **Its gun is now a
+minigun**: winds up, then a steady 15 shots a second that spread as the barrels heat. **Crosshairs match the weapon**
+(pistol ring, rifle ticks, sniper lines, shotgun ring, spray brackets that open while firing, launcher and bow drop
+marks); riding, the crosshair sits exactly on the drone gun's line with a ring as wide as its spread. **Jump pack: K**
+bursts to the crosshair from the ground or the air (T only jumps now; it read as a roll), and a tank holds **20
+bursts**. Gun range: **Shift+K** brings a kestrel; new targets moved from K to Home, the battle scene's new battle to End.
+
 Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
 gas solver (the same kind as Niagara Fluids and EmberGen: rising hot gas, swirls, fuel burning into soot) is run once by the
@@ -25,6 +38,19 @@ back** like a downed person (shredding or rebuilding it later is in BACKLOG). Pa
 fly off as real pieces with a small burst, and loose plates land instead of falling through the ground. **Every war
 machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
 burning pools. The breacher is being remade on Neon high (more detailed).
+
+Relationships, harems, libido, self-lovin and kisses (sneed, 2026-12-04; sim, data, Unreal; `lovin.md` "Harems",
+"Libido" and "Kisses", `mood.md` "Tooltips"): **men love women only; women love men and, less often, women** (more so when
+women outnumber men; gay, bisexual and asexual are out for now). **A man can take many women** (lovers and wives) without
+it being cheating; each harem woman's lovin, wedding and wedding party moods and lovin opinion count half, and while her man
+has had lovin with another wife since her last turn she has **harem jealousy** (-2). **The man takes his women in turn, one a
+night** in his double bed (the beds swap; the others sleep in his room, which counts as a bedroom), skipping anyone away.
+Harem women can love each other too. **New Libido bar**: fills in 3 days, lovin lowers it 40% (20% in a harem), at 0% no lovin,
+women want it over 40%, a harem's man over 20%; full is **Sexually Frustrated** (-2). A single colonist over 50% at bedtime
+has **self-lovin**, alone under the covers for 45 seconds. Lovin stays abstract (under the covers, a small heart now shows
+over them). **Daytime kisses**: partners near each other walk over, step close, face each other and kiss (Mixamo Kiss clips);
+each upper body leans by a closed loop on the drawn heads so any two heights meet. **Mood lines have tooltips** (the new
+moods have funny ones).
 
 Shot pawns no longer fling an arm out, blast damage numbers, scorch marks on the ground, you in the battle, capture and
 rescue (sneed, 2026-12-03; sim, Unreal; `body-health.md` "Patching" and "Damage numbers", `blast-draw.md`,
