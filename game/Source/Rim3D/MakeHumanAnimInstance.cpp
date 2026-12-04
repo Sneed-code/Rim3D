@@ -533,9 +533,92 @@ void FMakeHumanHairNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+void FMakeHumanTwistNode::Setup(const FReferenceSkeleton& Ref)
+{
+	Twists.Reset();
+	const auto Has = [&Ref](const FString& Name) { return Ref.FindBoneIndex(FName(*Name)) != INDEX_NONE; };
+	for (const TCHAR* S : {TEXT("l"), TEXT("r")})
+	{
+		const auto Add = [&](const FString& Twist, const FString& Driver, const FString& Along, float Share, bool bCounter)
+		{
+			if (!Has(Twist) || !Has(Driver) || !Has(Along))
+			{
+				return;
+			}
+			FTwist& T = Twists.AddDefaulted_GetRef();
+			T.Twist.BoneName = FName(*Twist);
+			T.Driver.BoneName = FName(*Driver);
+			T.Along.BoneName = FName(*Along);
+			T.Share = Share;
+			T.bCounter = bCounter;
+		};
+		// Shares match the weight hats of mh_common.TWIST_BONES: the roll rises evenly from elbow to wrist and from the
+		// shoulder (half) to the middle of the upper arm (all).
+		Add(FString::Printf(TEXT("lowerarm_twist_01_%s"), S), FString::Printf(TEXT("hand_%s"), S), FString::Printf(TEXT("hand_%s"), S), 0.5f, false);
+		Add(FString::Printf(TEXT("lowerarm_twist_02_%s"), S), FString::Printf(TEXT("hand_%s"), S), FString::Printf(TEXT("hand_%s"), S), 1.0f, false);
+		Add(FString::Printf(TEXT("upperarm_twist_01_%s"), S), FString::Printf(TEXT("upperarm_%s"), S), FString::Printf(TEXT("lowerarm_%s"), S), 0.5f, true);
+	}
+}
+
+bool FMakeHumanTwistNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	return !Twists.IsEmpty();
+}
+
+void FMakeHumanTwistNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	for (FTwist& T : Twists)
+	{
+		T.Twist.Initialize(RequiredBones);
+		T.Driver.Initialize(RequiredBones);
+		T.Along.Initialize(RequiredBones);
+	}
+}
+
+void FMakeHumanTwistNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	for (const FTwist& T : Twists)
+	{
+		if (!T.Twist.IsValidToEvaluate(Container) || !T.Driver.IsValidToEvaluate(Container) || !T.Along.IsValidToEvaluate(Container))
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex TwistI = T.Twist.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex DriverI = T.Driver.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex AlongI = T.Along.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex TwistParent = Container.GetParentBoneIndex(TwistI);
+		if (!TwistParent.IsValid())
+		{
+			continue;
+		}
+		// The driver's turn since its rest pose, in its parent's frame; the roll is its twist about the limb's line there
+		// (the forearm's for the hand, the upper arm's at rest for the upper arm). The rest is bend, left to the joint.
+		const FQuat Rest = Container.GetRefPoseTransform(DriverI).GetRotation();
+		const FQuat Now = Output.Pose.GetLocalSpaceTransform(DriverI).GetRotation();
+		const FQuat Turn = (Now * Rest.Inverse()).GetNormalized();
+		const FVector AlongLocal = Container.GetRefPoseTransform(AlongI).GetTranslation().GetSafeNormal();
+		if (AlongLocal.IsNearlyZero())
+		{
+			continue;
+		}
+		// The line in the twist bone's parent frame: the forearm's own (a follower sits on the driver's parent) or the
+		// upper arm's own (a counter sits on the driver itself).
+		const FVector Axis = T.bCounter ? Rest.RotateVector(AlongLocal) : AlongLocal;
+		float Roll = static_cast<float>(Turn.GetTwistAngle(Axis));
+		Roll = FMath::Clamp(Roll, -FMath::DegreesToRadians(160.0f), FMath::DegreesToRadians(160.0f));
+		LargestRoll = FMath::Max(LargestRoll, FMath::Abs(FMath::RadiansToDegrees(Roll)));
+		const FQuat Share = T.bCounter ? FQuat(AlongLocal, -T.Share * Roll) : FQuat(AlongLocal, T.Share * Roll);
+		FTransform Local = Output.Pose.GetLocalSpaceTransform(TwistI);
+		Local.SetRotation((Share * Container.GetRefPoseTransform(TwistI).GetRotation()).GetNormalized());
+		OutBoneTransforms.Add(FBoneTransform(TwistI, Local * Output.Pose.GetComponentSpaceTransform(TwistParent)));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
 bool FMakeHumanSeverNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	return !Names.IsEmpty();
+	return !Names.IsEmpty() || bHideHead;
 }
 
 void FMakeHumanSeverNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
@@ -549,6 +632,27 @@ void FMakeHumanSeverNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseC
 		if (Bone.Initialize(Container) && Bone.IsValidToEvaluate(Container))
 		{
 			Cut.Add(Bone.GetCompactPoseIndex(Container));
+		}
+	}
+	// The first-person head: folded to a point at the top of the neck (not a cut: no flat stump), with all on it.
+	FBoneReference Head;
+	Head.BoneName = TEXT("head");
+	if (bHideHead && !Names.Contains(Head.BoneName) && Head.Initialize(Container) && Head.IsValidToEvaluate(Container))
+	{
+		const FCompactPoseBoneIndex HeadI = Head.GetCompactPoseIndex(Container);
+		bool bUnderCut = false;
+		for (const FCompactPoseBoneIndex Other : Cut)
+		{
+			bUnderCut = bUnderCut || Container.BoneIsChildOf(HeadI, Other);
+		}
+		const FTransform HeadPose = Output.Pose.GetComponentSpaceTransform(HeadI);
+		const FTransform Folded(HeadPose.GetRotation(), HeadPose.GetTranslation(), FVector(GoreCut::Flat));
+		for (FCompactPoseBoneIndex Below(HeadI.GetInt()); !bUnderCut && Below.GetInt() < Container.GetCompactPoseNumBones(); ++Below)
+		{
+			if (Below == HeadI || Container.BoneIsChildOf(Below, HeadI))
+			{
+				OutBoneTransforms.Add(FBoneTransform(Below, Folded));
+			}
 		}
 	}
 	for (const FCompactPoseBoneIndex Index : Cut)
@@ -1536,6 +1640,18 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+float UMakeHumanAnimInstance::TakeLargestTwistRoll()
+{
+	FMakeHumanTwistNode& Node = GetProxyOnGameThread<FMakeHumanAnimProxy>().Twist;
+	if (Node.Twists.IsEmpty())
+	{
+		return -1.0f;
+	}
+	const float Largest = Node.LargestRoll;
+	Node.LargestRoll = 0.0f;
+	return Largest;
+}
+
 void UMakeHumanAnimInstance::SetLeftHandGrip(float Alpha, const FVector& InRightHandOffset, const FVector& InElbowWorld)
 {
 	FMakeHumanHandGoal Goal;
@@ -1704,6 +1820,12 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		ArmsIK.BreastR.BoneName = FName(TEXT("breast_r"));
 		ArmsIK.Alpha = 1.0f;
 	}
+	// Twist bones (mh_common.add_twist_bones; bodies exported before them have none and skip the node).
+	if (Asset)
+	{
+		Twist.Setup(Asset->GetRefSkeleton());
+		Twist.Alpha = 1.0f;
+	}
 	// Astride a seat (FMakeHumanSeatNode): the pelvis, legs and feet, with this skeleton's own ankle height and the hips'
 	// height over a saddle from its rest pose (so a small body and a big one both sit on it and reach the pads).
 	const bool bSeatBones = Asset && Asset->GetRefSkeleton().FindBoneIndex(TEXT("pelvis")) != INDEX_NONE &&
@@ -1752,6 +1874,11 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			ArmsIK.ComponentPose.SetLinkNode(Previous);
 			Previous = &ArmsIK;
 		}
+		if (!Twist.Twists.IsEmpty())
+		{
+			Twist.ComponentPose.SetLinkNode(Previous);
+			Previous = &Twist;
+		}
 		if (!Jiggle.Bodies.IsEmpty())
 		{
 			Jiggle.ComponentPose.SetLinkNode(Previous);
@@ -1781,6 +1908,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 	{
 		Retarget.IKRetargeterAsset = MakeHuman->GetRetargeter();
 		Sever.Names = MakeHuman->GetSeveredBones();
+		Sever.bHideHead = MakeHuman->IsHeadHidden();
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)

@@ -2,6 +2,16 @@
 
 Updated 2026-12-04.
 
+Free hand in first person, grabbing items, and arms that no longer look jointed (sneed, 2026-12-04; Unreal, Blender art
+step; `free-hand.md`, `makehuman.md` "Twist bones", decision 0013): **J now looks through your own eyes** (the head is
+folded away, the body faces where you look; the second exception to third person only). **Left click grabs and the next
+click lets go**, so what you hold stays held while you walk: physics things as before, and now **items lying on the
+ground** (steel, meals, parts) through the sim's own pick-up, drawn in your palm and put down on the cell under your hand.
+**The jointed arms**: the bodies had no twist bones, so every turned wrist twisted the skin at one ring and every rolled
+upper arm sheared the shoulder (in rifle holds, J reaches and plain clips alike). Every body and garment now has upper-arm
+and forearm twist bones, weighted evenly along the limb, and a new animation step spreads each limb's roll over them
+after all animation and aiming. The creator-bodies and garments art steps rebuild the bodies.
+
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
 mannequins**: only people from the character screen had a person's body, so raiders (and traders and wanderers everywhere)

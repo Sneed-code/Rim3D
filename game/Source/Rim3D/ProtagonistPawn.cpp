@@ -992,6 +992,20 @@ void AProtagonistPawn::UpdateCamera()
 		Location = Eye;
 		EffectiveArm = 0.0f;
 	}
+	// Free hand mode (J) looks through the colonist's own eyes (sneed 2026-12-04, an exception to third person only):
+	// the camera rides the head as it bows and kneels, eased a little so the walk's bob doesn't shake the view; the head
+	// itself is folded away (UFreeHandSubsystem) so the view is never from inside it.
+	FVector HeadEye = FVector::ZeroVector;
+	const UFreeHandSubsystem* FreeHandView = GetWorld() ? GetWorld()->GetSubsystem<UFreeHandSubsystem>() : nullptr;
+	const bool bWasFreeHandView = bFreeHandView;
+	bFreeHandView = !bScopeView && FreeHandView && FreeHandView->GetFirstPersonEye(Yaw, HeadEye);
+	if (bFreeHandView)
+	{
+		const double Share = !bWasFreeHandView || CameraDelta <= 0.0f ? 1.0 : 1.0 - FMath::Exp(-CameraDelta * 25.0);
+		FreeHandEyeNow = FMath::Lerp(FreeHandEyeNow, HeadEye, Share);
+		Location = FreeHandEyeNow;
+		EffectiveArm = 0.0f;
+	}
 	SetActorLocationAndRotation(Location, Look);
 
 	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
