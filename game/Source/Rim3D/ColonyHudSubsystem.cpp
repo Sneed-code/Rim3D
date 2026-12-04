@@ -1227,8 +1227,7 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		}
 		else
 		{
-			ColonyHud::Title(TEXT("Menu"));
-			ImGui::Separator();
+			// Just the options, no title (sneed 2026-12-04).
 			if (Row(TEXT("Back to the game")) || bEsc)
 			{
 				SetGameMenuOpen(false);

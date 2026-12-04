@@ -17,6 +17,19 @@ class UPointLightComponent;
 class UStaticMesh;
 class USimSubsystem;
 
+/** What a bullet, blow or slam struck, for the look of the dust it throws up (AddSurfaceImpact). */
+enum class EImpactDust : uint8
+{
+	Soil,
+	Sand,
+	Mud,
+	Stone,
+	Wood,
+	Metal,
+	Water,
+	Snow,
+};
+
 /**
  * What a blast looks like (docs/design/blast-draw.md): the sim's `Explosion` event drawn as a fireball, a white flash,
  * smoke that hangs for 10 to 20 seconds and drifts with the wind, dirt thrown up, a ring of dust racing out along the ground
@@ -91,6 +104,20 @@ public:
 	 *  thrown up and falling back, with a low brown haze left hanging. `Strength` 1 for a rifle round. */
 	void AddDirtImpact(const FVector& At, const FVector& Up, float Strength);
 	int32 GetDirtImpacts() const { return DirtImpacts; }
+
+	/**
+	 * Any bullet, arrow or blow striking the world (sneed 2026-12-04: "white uncoloured polygons ... fix this for all
+	 * weapons everywhere to be photo realistic dust"): the photographed smoke flipbook in the colour of what was hit, as
+	 * a jet of dust thrown back toward the shooter, a spray of small dense grit clumps that arc and fall, and a thin haze
+	 * left drifting on the wind. Soil is brown, sand pale, stone grey powder, wood light splinter dust, metal a faint grey
+	 * puff (the caller adds sparks), water white spray. `Tint` overrides the colour (a wall's stuff colour). `Strength` 1
+	 * for a rifle round. False without the blast art (nothing is drawn: never the old boxes).
+	 */
+	bool AddSurfaceImpact(const FVector& At, const FVector& Normal, const FVector& Back, float Strength, EImpactDust Dust, const FLinearColor* Tint = nullptr);
+	/** A heavy blow driven into the ground (the zeushammer's slam): a ring of dust racing out low along the ground, a
+	 *  column thrown up the middle, grit flung wide and haze left hanging. */
+	bool AddSlamImpact(const FVector& Ground, const FVector& Direction, float Strength, EImpactDust Dust);
+	int32 GetSurfaceImpacts() const { return SurfaceImpacts; }
 
 	/**
 	 * Flames for a fire this frame (UFireSubsystem calls it for every burning cell, burning pawn, campfire and torch, so all
@@ -281,6 +308,7 @@ private:
 	int32 LastGeneration = -1;
 	bool bTriedLoad = false;
 	int32 DirtImpacts = 0;
+	int32 SurfaceImpacts = 0;
 	bool bReady = false;
 	int32 BlastsDrawn = 0;
 	int32 RagdollsThrown = 0;
