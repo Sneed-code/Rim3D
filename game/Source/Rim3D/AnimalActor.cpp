@@ -808,7 +808,7 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 	// on the glTF material's BaseColorFactor of the model's <Name>_Chitin slots, which multiplies their grey chitin
 	// texture. Cosmetic: the sim doesn't know colours.
 	bChitinTinted = true;
-	const colony::DefDatabase* Defs = Bridge.GetDefs();
+	const colony::DefDatabase* Defs = Bridge.GetDefs().get();
 	if (!Defs || !Body)
 	{
 		return;
