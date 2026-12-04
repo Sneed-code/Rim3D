@@ -196,24 +196,44 @@ bool UOrdersSubsystem::SelectZoneAt(const FVector2D& Screen)
 	{
 		return false;
 	}
+	EZoneKind Kind = EZoneKind::None;
+	uint32 Id = 0;
+	if (!ZoneAtCell(Pick.Cell, Kind, Id))
+	{
+		return false;
+	}
+	SelectZone(Kind, Id);
+	UE_LOG(LogTemp, Log, TEXT("Zone picked at cell %d, %d: kind %d, zone %u"), Pick.Cell.x, Pick.Cell.y, static_cast<int32>(ZoneKind), SelectedZoneId);
+	return true;
+}
+
+bool UOrdersSubsystem::ZoneAtCell(const colony::CellPos& Cell, EZoneKind& OutKind, uint32& OutId) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
 	const colony::Sim& Sim = *Bridge->GetSim();
-	if (const colony::GrowingZoneId Grow = Sim.farming().zoneAt(Pick.Cell); Grow != colony::kNoGrowingZone)
+	if (const colony::GrowingZoneId Grow = Sim.farming().zoneAt(Cell); Grow != colony::kNoGrowingZone)
 	{
-		SelectZone(EZoneKind::Growing, Grow);
+		OutKind = EZoneKind::Growing;
+		OutId = Grow;
 	}
-	else if (const colony::ZoneId Store = Sim.zones().zoneAt(Pick.Cell); Store != colony::kNoZone)
+	else if (const colony::ZoneId Store = Sim.zones().zoneAt(Cell); Store != colony::kNoZone)
 	{
-		SelectZone(EZoneKind::Stockpile, Store);
+		OutKind = EZoneKind::Stockpile;
+		OutId = Store;
 	}
-	else if (const colony::AnimalZoneId Pen = Sim.husbandry().zoneAt(Pick.Cell); Pen != colony::kNoAnimalZone)
+	else if (const colony::AnimalZoneId Pen = Sim.husbandry().zoneAt(Cell); Pen != colony::kNoAnimalZone)
 	{
-		SelectZone(EZoneKind::Animal, Pen);
+		OutKind = EZoneKind::Animal;
+		OutId = Pen;
 	}
 	else
 	{
 		return false;
 	}
-	UE_LOG(LogTemp, Log, TEXT("Zone picked at cell %d, %d: kind %d, zone %u"), Pick.Cell.x, Pick.Cell.y, static_cast<int32>(ZoneKind), SelectedZoneId);
 	return true;
 }
 
@@ -317,6 +337,52 @@ void UOrdersSubsystem::DrawZoneOutline(const USimSubsystem& Bridge) const
 			Edge(FX + 1.0f, FY, FX + 1.0f, FY + 1.0f);
 		}
 	}
+}
+
+void UOrdersSubsystem::DrawAllZoneOutlines(const USimSubsystem& Bridge) const
+{
+	// Every stockpile and growing zone, unselected ones nearly see-through: a thin, dim line on the edge of each (sneed
+	// 2026-12-04, "only a mild outline"). Drawn in the world, so walls and crops hide it; the selected zone's bright one
+	// comes on top (DrawZoneOutline).
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	UWorld* World = GetWorld();
+	const FVector Lift(0.0, 0.0, 5.0);
+	const auto Outline = [&](const std::vector<colony::CellPos>& Cells, const FColor& Color)
+	{
+		TSet<uint64> In;
+		In.Reserve(static_cast<int32>(Cells.size()));
+		for (const colony::CellPos& Cell : Cells)
+		{
+			In.Add(ZpKey(Cell.x, Cell.y));
+		}
+		for (const colony::CellPos& Cell : Cells)
+		{
+			const float FX = static_cast<float>(Cell.x);
+			const float FY = static_cast<float>(Cell.y);
+			const auto Edge = [&](float AX, float AY, float BX, float BY)
+			{
+				DrawDebugLine(World, Bridge.SimToWorld(AX, AY, Cell.level) + Lift, Bridge.SimToWorld(BX, BY, Cell.level) + Lift, Color, false, -1.0f, SDPG_World, 1.5f);
+			};
+			if (!In.Contains(ZpKey(Cell.x, Cell.y - 1)))
+			{
+				Edge(FX, FY, FX + 1.0f, FY);
+			}
+			if (!In.Contains(ZpKey(Cell.x, Cell.y + 1)))
+			{
+				Edge(FX, FY + 1.0f, FX + 1.0f, FY + 1.0f);
+			}
+			if (!In.Contains(ZpKey(Cell.x - 1, Cell.y)))
+			{
+				Edge(FX, FY, FX, FY + 1.0f);
+			}
+			if (!In.Contains(ZpKey(Cell.x + 1, Cell.y)))
+			{
+				Edge(FX + 1.0f, FY, FX + 1.0f, FY + 1.0f);
+			}
+		}
+	};
+	Outline(Snapshot.zoneCells, FColor(55, 105, 150));
+	Outline(Snapshot.growingZoneCells, FColor(80, 130, 50));
 }
 
 // ---- The crop's details under the cursor -----------------------------------------------------------

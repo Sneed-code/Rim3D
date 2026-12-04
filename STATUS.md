@@ -2,6 +2,12 @@
 
 Updated 2026-12-04.
 
+Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
+with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
+**clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
+plans, then the tile, then back round. Gun range: **two targets in each group come dressed**, one in marine armour and
+helmet, one in a shirt, trousers and leather jacket. The F10 menu has no title any more, just its options.
+
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two
 staggered rows over the columns so everything fits, a **row of painted work icons** (hunter, cook, grower...) under the
