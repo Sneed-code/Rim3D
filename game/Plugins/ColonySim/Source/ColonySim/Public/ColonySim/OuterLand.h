@@ -105,7 +105,7 @@ private:
         std::vector<float> ground;       // smoothed over a few tens of metres
         std::vector<float> waterLevel;   // the nearest water's surface along the edge, NaN if the side has none
         std::vector<float> water;        // share of water cells in the edge's first few cells
-        std::vector<float> waterRun;     // metres of unbroken water along the edge in the nearest water
+        std::vector<float> waterRun;     // metres of unbroken water along the edge in the nearest water (a river: at most lakeFromM)
         std::vector<float> waterDist;    // metres along the edge to the nearest wet vertex (0 on one)
         std::vector<float> sand;
         std::vector<float> rock;

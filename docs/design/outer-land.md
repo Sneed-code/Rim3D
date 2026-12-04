@@ -22,7 +22,9 @@ NaN), sand, rock, gravel and snow weights, fertility, tree share and the distanc
   deep and 32 wide; over `edgeBlendM` (320 m) it fades into the far land. Ground cover (sand, rock, gravel, fertility,
   woods) fades over `coverBlendM` (140 m). Past a corner the two sides' ends are mixed by direction, so there is no seam.
 - **Rivers and lakes run on.** Water touching the edge carries on outwards, wandering up to 60 m and widening up to 6 m
-  each side; a river (under 40 m along the edge) runs 7 km and narrows to nothing, a lake reaches out 0.6 times its width.
+  each side; a river (flowing water, or still water under 40 m along the edge) runs 7 km and narrows to nothing, a lake
+  reaches out 0.6 times its width. Dry banks are raised to just above the water, so a river never ends in a dry hollow; past 20 m out the water's
+  surface follows the land up (rapids) rather than cutting a trench through higher ground at the map's level.
 - **The far land comes from the world.** The start tile and the tiles round it (7 by 7) are laid out `tileSpanM`
   (60 km) apart, the start tile's middle on the map's middle (cosmetic: a real tile is hundreds of km across, so
   nothing of the neighbours would show). Elevation, hilliness, rainfall and temperature are blended between tile

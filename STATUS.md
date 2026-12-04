@@ -9,7 +9,10 @@ hill ranges and mountains further out, snow on high peaks, beaches and sea where
 that run on past the edge, and the planet's curve dropping it away. **Trees, bushes, grass and rocks like those at the
 map's edge** grow out to 1.5 km. The land is drawn round the camera, finest next to it and coarser with distance, so it
 follows you wherever you go (walking, driving or flying out later). A pale line marks the map's edge in the overseer
-view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`.
+view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`. A river
+crossing the edge at a slant now runs on as a river (it used to stop after a few metres as a short lake, leaving a
+dry channel), dry banks beside the water no longer dip below it, and a river climbs with the land instead of cutting a trench
+through the far hills.
 
 Hair that never snaps, an Elden Ring lock-on roll, one landing per jump, no disc under severed heads, no hair shadow
 patch (sneed, 2026-12-04; sim, Unreal, data; `lock-on.md`, `hair-physics.md`): **hair was being snapped back to its

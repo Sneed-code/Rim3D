@@ -182,10 +182,26 @@ TEST_CASE("a river leaving the map runs on past the edge") {
     land.setup(map, nullptr, nullptr, -1, 42);
     int found = 0;
     int ran = 0;
+    int flowing = 0;
+    int farRan = 0;
     for (int u = 0; u < 512; u += 3) {
         const struct { int cx, cy; double ox, oy; } edges[4] = {{u, 0, u + 0.5, -15.0}, {511, u, 527.0, u + 0.5}, {u, 511, u + 0.5, 527.0}, {0, u, -15.0, u + 0.5}};
         for (const auto& e : edges) {
             const Terrain t = map.terrain(e.cx, e.cy);
+            // A river (water that flows) runs on as a river, not as a short lake: still there 120 m out.
+            float vx = 0.0f;
+            float vy = 0.0f;
+            map.flowAt(CellPos{e.cx, e.cy, 0}, vx, vy);
+            if (vx != 0.0f || vy != 0.0f) {
+                ++flowing;
+                bool far = false;
+                for (int k = -90; k <= 90 && !far; ++k) {
+                    const bool alongX = e.cy == 0 || e.cy == 511;
+                    const double out = e.cy == 0 || e.cx == 0 ? -120.0 : 632.0;
+                    far = land.at(alongX ? e.ox + k : out, alongX ? out : e.oy + k).hasWater();
+                }
+                farRan += far ? 1 : 0;
+            }
             if (t != Terrain::Water) {
                 continue;
             }
@@ -197,6 +213,20 @@ TEST_CASE("a river leaving the map runs on past the edge") {
                 wet = land.at(e.ox + (alongX ? k : 0), e.oy + (alongX ? 0 : k)).hasWater();
             }
             ran += wet ? 1 : 0;
+            // Out along the river, dry ground right beside the water is not below its surface (no dry hollow, no lip).
+            for (int k = 3; k <= 150; k += 7) {
+                for (int a = -40; a <= 40; ++a) {
+                    const bool alongX = e.cy == 0 || e.cy == 511;
+                    const double out = e.cy == 0 || e.cx == 0 ? -k : k;
+                    const double px = alongX ? e.ox + a : (e.cx == 0 ? 0.0 : 512.0) + out;
+                    const double py = alongX ? (e.cy == 0 ? 0.0 : 512.0) + out : e.oy + a;
+                    const OuterLandPoint dry = land.at(px, py);
+                    const OuterLandPoint next = land.at(px + (alongX ? 1.0 : 0.0), py + (alongX ? 0.0 : 1.0));
+                    if (!dry.hasWater() && next.hasWater()) {
+                        CHECK(dry.ground > next.waterLevel - 0.2f);
+                    }
+                }
+            }
         }
     }
     CHECK(found > 0);
@@ -204,6 +234,8 @@ TEST_CASE("a river leaving the map runs on past the edge") {
         return;
     }
     CHECK(ran == found);
+    CHECK(flowing > 0);
+    CHECK(farRan == flowing);
 }
 
 TEST_CASE("trees outside the map stand apart, by the same rule every time, as thick as the woods say") {

@@ -230,8 +230,23 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
             while (end <= length && s.water[static_cast<size_t>(end)] > 0.0f) {
                 ++end;
             }
+            // Water that flows is a river however long its stretch (one crossing the edge at a slant runs a long way
+            // along it): counted as no wider than a lake starts, so it runs on as a river, not a short lake.
+            bool flows = false;
+            for (int k = u; k < end && !flows; ++k) {
+                for (int dpt = 0; dpt < kOuterWaterDepth && !flows; ++dpt) {
+                    int fx = 0;
+                    int fy = 0;
+                    cellOf(side, std::min(k, length - 1), dpt, fx, fy);
+                    float vx = 0.0f;
+                    float vy = 0.0f;
+                    map.flowAt(CellPos{fx, fy, 0}, vx, vy);
+                    flows = vx != 0.0f || vy != 0.0f;
+                }
+            }
+            const double run = flows ? std::min(static_cast<double>(end - u), settings_.lakeFromM) : static_cast<double>(end - u);
             for (int k = u; k < end; ++k) {
-                s.waterRun[static_cast<size_t>(k)] = static_cast<float>(end - u);
+                s.waterRun[static_cast<size_t>(k)] = static_cast<float>(run);
             }
             u = end;
         }
@@ -541,15 +556,24 @@ OuterLandPoint OuterLand::at(double x, double y) const {
         const double fromWater = r.waterDist - widen + narrow;
         const bool exact = outside < 2.0 && r.exactWater == r.exactWater;
         // Dry ground right at the edge stays the map's own; the banks dip in over the first metres out.
+        // The water's surface: the map's at the edge; further out it follows the land up (a river comes down from
+        // higher ground) instead of cutting a trench through the hills at the map's level.
+        const float edgeLevel = exact ? r.exactWater : r.waterLevel;
+        const float level = exact || edgeLevel != edgeLevel
+                                ? edgeLevel
+                                : std::max(edgeLevel, outerLerp(edgeLevel, p.ground - 0.8f, outerSmooth(20.0, 400.0, outside)));
         const double bank = exact ? 1.0 : outerSmooth(18.0, 0.0, fromWater) * (fromWater <= 0.5 ? 1.0 : outerSmooth(0.0, 10.0, outside));
-        if (bank > 0.0 && r.waterLevel == r.waterLevel && outside < reach) {
-            const float level = exact ? r.exactWater : r.waterLevel;
+        if (bank > 0.0 && level == level && outside < reach) {
             const float bed = outerLerp(std::min(r.exactGround, level - 0.4f), level - 1.5f, outerSmooth(0.0, 200.0, outside));
             const double under = exact ? 1.0 : outerSmooth(0.0, -3.0, fromWater - 0.5);
             const float shore = outerLerp(level + 0.3f, bed, under);
-            p.ground = outerLerp(p.ground, std::min(p.ground, shore), bank);
+            // Under the water the bed is dug down; on the dry bank the ground meets the shore, raised where it lay below
+            // the water's surface (else the river would end in a dry hollow beside a lip of water).
+            const bool underWater = exact || fromWater <= 0.5;
+            p.ground = outerLerp(p.ground, underWater ? std::min(p.ground, shore) : shore, bank);
+            const bool wet = exact || (underWater && p.ground < level);
             p.sand = std::max(p.sand, static_cast<float>(0.4 * bank));
-            if (exact || fromWater <= 0.5) {
+            if (wet) {
                 p.waterLevel = level;
                 p.trees = 0.0f;
             } else {
