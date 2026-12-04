@@ -944,6 +944,10 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Body->SetCollisionProfileName(TEXT("Ragdoll"));
 	Body->SetGenerateOverlapEvents(false);
+	// Bounds from the mesh's own box round the falling body: the physics asset's bounds would count the bodies of shot-off
+	// parts (hidden, their bones zeroed) as sitting at the world's origin, a box kilometres wide.
+	Body->bComponentUseFixedSkelBounds = true;
+	Body->SetBoundsScale(FMath::Max(Body->BoundsScale, 1.5f));
 	Body->SetAllBodiesSimulatePhysics(true);
 	Body->SetAllBodiesPhysicsBlendWeight(1.0f);
 	Body->bBlendPhysics = true;

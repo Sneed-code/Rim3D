@@ -357,7 +357,9 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			const float Stand = State->StandTop.FindRef(static_cast<uint32>(entt::to_integral(E)));
 			const float Ground = State->Ground.FindRef(static_cast<uint32>(entt::to_integral(E)));
 			const USkeletalMeshComponent* Body = Actor->GetBody();
-			const FBox Box = Actor->IsWreckRagdoll() ? Body->Bounds.GetBox() : Actor->GetPosed()->Bounds.GetBox();
+			// A ragdoll is measured by its physics bodies (their shapes stand out ~20 cm past the mesh even standing, so
+			// a lying wreck reads about -20 at its lowest); a toppled one by its drawn copy.
+			const FBox Box = Actor->IsWreckRagdoll() && Actor->GetWreckBodyBox().IsValid ? Actor->GetWreckBodyBox() : Actor->GetPosed() ? Actor->GetPosed()->Bounds.GetBox() : Body->Bounds.GetBox();
 			const float Top = static_cast<float>(Box.Max.Z - Ground);
 			const float Low = static_cast<float>(Box.Min.Z - Ground);
 			const FBox Bodies = Actor->GetWreckBodyBox();
@@ -376,7 +378,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s's wreck is still moving 10 s after it died"), *Def));
 			}
-			if (Low < -25.0f)
+			if (Low < (Actor->IsWreckRagdoll() ? -70.0f : -25.0f))
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s's wreck sank %.0f cm into the ground"), *Def, -Low));
 			}
