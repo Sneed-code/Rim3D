@@ -64,8 +64,11 @@
     },
     {
       "name": "garments-fit",
-      "what": "Fit the MakeHuman clothes to the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "assets/makehuman_garments.json"],
+      "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
+      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "assets/makehuman_garments.json",
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json"],
+      "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
+              "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_garments.py"]}]
@@ -266,8 +269,8 @@
     },
     {
       "name": "makehuman-garments",
-      "what": "Bring the fitted clothes into the game",
-      "inputs": ["assets/makehuman_garments.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
+      "what": "Bring the fitted clothes and artificial limbs into the game",
+      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
       "after": ["garments-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]

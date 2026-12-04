@@ -1,4 +1,5 @@
-# Fits every garment in assets/makehuman_garments.json to the character creator's bases and writes each as an FBX of its
+# Fits every garment in assets/makehuman_garments.json, and every artificial limb in assets/makehuman_limbs.json (from the
+# Codex folder; docs/design/artificial-limbs.md), to the character creator's bases and writes each as an FBX of its
 # own, with the base's body-shape morphs (docs/design/clothes-draw.md "MakeHuman bodies"):
 #   game/Saved/MakeHuman/<Base>/Garments/<Garment>/<Garment>.fbx (+ materials.json)
 # Like mh_creator.py, a morph is the difference between the base and a variant build with one slider changed, but only
@@ -38,6 +39,24 @@ def garments_for(base, spec):
     return out
 
 
+def limbs_config():
+    """The artificial limbs to fit (assets/makehuman_limbs.json) from the Codex folder, and the reference they were made
+    on (docs/design/artificial-limbs.md). Empty when the Codex folder isn't on this PC."""
+    codex = os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex")))
+    spec = json.load(open(os.path.join(REPO, "assets", "makehuman_limbs.json"), encoding="utf-8"))
+    limbs, ref_glb = [], ""
+    for limb in spec["limbs"]:
+        folder = os.path.join(codex, limb["folder"])
+        glb = os.path.join(folder, limb["folder"] + "_Worn.glb")
+        if not os.path.isfile(glb):
+            print("limbs: not made yet", glb)
+            continue
+        limbs.append({"name": "Limb_" + limb["def"], "glb": glb, "slot": limb["slot"]})
+        if not ref_glb and os.path.isfile(os.path.join(folder, "limb_reference.glb")):
+            ref_glb = os.path.join(folder, "limb_reference.glb")
+    return {"limbs": limbs, "limb_ref_glb": ref_glb, "limb_ref_json": os.path.join(HERE, "limb_reference.json")} if limbs and ref_glb else {}
+
+
 def main():
     cover_only = "--cover-only" in sys.argv[1:]
     only = [a for a in sys.argv[1:] if a != "--cover-only"]
@@ -56,6 +75,7 @@ def main():
         cfg["skin_normal"] = False
         cfg["garments"] = garments
         cfg["garments_only"] = True
+        cfg.update(limbs_config())
         cfg["garments_out"] = os.path.join(REPO, "game", "Saved", "MakeHuman", name, "Garments")
         cfg["out"] = os.path.join(work, "_base", "_base.fbx")
         garments_dir = cfg["garments_out"]

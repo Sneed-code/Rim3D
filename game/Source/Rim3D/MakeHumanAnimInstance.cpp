@@ -533,6 +533,82 @@ void FMakeHumanHairNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+bool FMakeHumanLimpArmNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	return Alpha[0] > 0.0f || Alpha[1] > 0.0f;
+}
+
+void FMakeHumanLimpArmNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 0.05f);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (Alpha[Side] <= 0.0f)
+		{
+			Swing[Side] = FVector::ZeroVector;
+			continue;
+		}
+		const TCHAR* S = Side == 0 ? TEXT("l") : TEXT("r");
+		FBoneReference Upper, Lower, Hand;
+		Upper.BoneName = FName(*FString::Printf(TEXT("upperarm_%s"), S));
+		Lower.BoneName = FName(*FString::Printf(TEXT("lowerarm_%s"), S));
+		Hand.BoneName = FName(*FString::Printf(TEXT("hand_%s"), S));
+		if (!Upper.Initialize(Container) || !Lower.Initialize(Container) || !Hand.Initialize(Container) || !Upper.IsValidToEvaluate(Container) ||
+			!Lower.IsValidToEvaluate(Container) || !Hand.IsValidToEvaluate(Container))
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex Ui = Upper.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex Li = Lower.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex Hi = Hand.GetCompactPoseIndex(Container);
+		const FTransform U = Output.Pose.GetComponentSpaceTransform(Ui);
+		const FTransform L = Output.Pose.GetComponentSpaceTransform(Li);
+		const FTransform H = Output.Pose.GetComponentSpaceTransform(Hi);
+		const FVector Animated = (L.GetLocation() - U.GetLocation()).GetSafeNormal();
+		if (Animated.IsNearlyZero())
+		{
+			continue;
+		}
+		// Down, a little out from the body and a little forward of the hip.
+		FVector Out = FVector(U.GetLocation().X, U.GetLocation().Y, 0.0f).GetSafeNormal();
+		const FVector Target = (FVector(0.0f, 0.0f, -1.0f) + Out * 0.12f).GetSafeNormal();
+		if (Swing[Side].IsNearlyZero())
+		{
+			Swing[Side] = Animated;
+			SwingSpeed[Side] = FVector::ZeroVector;
+		}
+		// A pendulum: pulled to hang, damped, so a turn or a stop swings it a little.
+		const int32 Steps = FMath::Max(1, FMath::CeilToInt32(Dt / 0.008f));
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const float H8 = Dt / Steps;
+			SwingSpeed[Side] += ((Target - Swing[Side]) * 60.0f - SwingSpeed[Side] * 7.0f) * H8;
+			Swing[Side] = (Swing[Side] + SwingSpeed[Side] * H8).GetSafeNormal();
+		}
+		const FVector Dir = FMath::Lerp(Animated, Swing[Side], Alpha[Side]).GetSafeNormal();
+		const FQuat Turn = FQuat::FindBetweenNormals(Animated, Dir);
+		const float UpperLength = FVector::Dist(U.GetLocation(), L.GetLocation());
+		const float LowerLength = FVector::Dist(L.GetLocation(), H.GetLocation());
+		FTransform NewU = U;
+		NewU.SetRotation((Turn * U.GetRotation()).GetNormalized());
+		// The forearm straightens onto the same line (a broken arm has no muscle to bend it).
+		const FVector ForeNow = Turn.RotateVector((H.GetLocation() - L.GetLocation()).GetSafeNormal());
+		const FQuat Straighten = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(ForeNow, Dir), Alpha[Side]);
+		FTransform NewL = L;
+		NewL.SetLocation(U.GetLocation() + Dir * UpperLength);
+		NewL.SetRotation((Straighten * Turn * L.GetRotation()).GetNormalized());
+		const FVector Fore = (Straighten * Turn).RotateVector((H.GetLocation() - L.GetLocation()).GetSafeNormal());
+		FTransform NewH = H;
+		NewH.SetLocation(NewL.GetLocation() + Fore * LowerLength);
+		NewH.SetRotation((Straighten * Turn * H.GetRotation()).GetNormalized());
+		OutBoneTransforms.Add(FBoneTransform(Ui, NewU));
+		OutBoneTransforms.Add(FBoneTransform(Li, NewL));
+		OutBoneTransforms.Add(FBoneTransform(Hi, NewH));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
 bool FMakeHumanSeverNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
 	return !Names.IsEmpty();
@@ -1767,6 +1843,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			Hair.ComponentPose.SetLinkNode(Previous);
 			Previous = &Hair;
 		}
+		LimpArms.ComponentPose.SetLinkNode(Previous);
+		Previous = &LimpArms;
 		Sever.ComponentPose.SetLinkNode(Previous);
 		Previous = &Sever;
 		ToLocal.ComponentPose.SetLinkNode(Previous);
@@ -1781,6 +1859,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 	{
 		Retarget.IKRetargeterAsset = MakeHuman->GetRetargeter();
 		Sever.Names = MakeHuman->GetSeveredBones();
+		LimpArms.Alpha[0] = MakeHuman->GetArmLimp(false);
+		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
+		LimpArms.DeltaTime = DeltaSeconds;
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)

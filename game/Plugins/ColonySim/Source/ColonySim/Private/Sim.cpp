@@ -2949,6 +2949,22 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "patches"); patches_->step(); }
     if (calendar) {
         { SimLap lap(profile_, "prisoners"); prisoners_->step(); }
+        if (time_.seconds % 60 == 0) {
+            // A doctor plans a free peg leg or wooden arm for every lost limb of a colonist or prisoner whose care allows
+            // it (sneed 2026-12-04, docs/design/artificial-limbs.md).
+            entt::registry& reg = things_->registry();
+            for (const auto [pawn, health, worker] : reg.view<const Health, const Worker>().each()) {
+                (void)worker;
+                if (health.dead || health.missing.empty() || reg.all_of<Animal>(pawn) || medicine_->careOf(pawn) == MedicalCare::NoCare) {
+                    continue;
+                }
+                const Faction* side = reg.try_get<Faction>(pawn);
+                if (!reg.all_of<Prisoner>(pawn) && side != nullptr && side->id != kPlayerFaction) {
+                    continue;
+                }
+                surgery_->planFreeLimbs(pawn);
+            }
+        }
         { SimLap lap(profile_, "trade"); trade_->step(events_); }
         { SimLap lap(profile_, "quests"); quests_->step(); }
         { SimLap lap(profile_, "ship"); ship_->step(); }
@@ -2985,6 +3001,15 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
     { SimLap lap(profile_, "artillery"); artillery_->step(rng_); }
     raids_->takeFire();  // colonists hurt this step take cover or run (real-time-combat.md phase 3)
+    // Artificial limbs blown or hacked off the dead this step land beside the body as items (artificial-limbs.md).
+    for (const HealthSystem::DroppedPart& dropped : health_->takeDroppedParts()) {
+        entt::registry& reg = things_->registry();
+        const Position* at = reg.valid(dropped.from) ? reg.try_get<Position>(dropped.from) : nullptr;
+        const Entity item = at != nullptr ? things_->spawn(dropped.item, cellOf(*at)) : kNoEntity;
+        if (HitPoints* hp = item != kNoEntity ? reg.try_get<HitPoints>(item) : nullptr) {
+            hp->current = std::max(1, static_cast<int>(std::lround(static_cast<float>(hp->max) * dropped.hpShare)));
+        }
+    }
     { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
@@ -3484,6 +3509,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.downedAwake = health_->downedAwake(entity);
             view.crawling = health->downed && health->crawls;
             view.severed = health->missing.empty() ? uint16_t{0} : health_->severed(entity);
+            if (!health->added.empty()) {
+                for (int slot = 0; slot < kLimbSlots; ++slot) {
+                    float share = 1.0f;
+                    view.limbTiers[slot] = static_cast<uint8_t>(health_->limbTier(entity, slot, &share));
+                    if (view.limbTiers[slot] != 0 && share <= 0.0f) {
+                        view.limbsBroken = static_cast<uint8_t>(view.limbsBroken | (1u << slot));
+                    }
+                }
+            }
             view.dead = health->dead;
             if (const CorpseRot* corpse = reg.try_get<CorpseRot>(entity)) {
                 const CorpseLook look = spoilage_->corpseLook(corpse->days, temperature_->temperatureAt(cellOf(reg.get<Position>(entity))));
@@ -4990,7 +5024,7 @@ void Sim::gaitStep() {
             ++g->sprintSteps;
             g->pauseSteps = 0;
             if (melee_->soulsOn()) {
-                melee_->spendStamina(pawn, drain);
+                melee_->spendStamina(pawn, drain, MeleeSystem::StaminaUse::Legs);
                 if (melee_->stamina(pawn) <= 0.0f) {
                     // Out of breath: the player's sprint turns back into a run (Unreal turns its key off), an AI pawn
                     // runs on until half its bar is back.

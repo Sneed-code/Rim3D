@@ -37,6 +37,9 @@ inline constexpr int32 MakeHumanCoverLowIndex = 30;
 inline constexpr int32 MakeHumanCoverHighIndex = 31;
 /** The cover texture's last bit marks the crotch (genitals, pubic area, inner thighs), hidden under any trousers. */
 inline constexpr int32 MakeHumanCrotchCoverBit = 31;
+/** The cover bits of the natural limbs' skin (tools/makehuman/mh_limbs.py LIMB_COVER_BITS): this plus colony::LimbSlot
+ *  (left arm 27, right arm 28, left leg 29, right leg 30), hidden under a wooden, prosthetic or mechanical limb. */
+inline constexpr int32 MakeHumanLimbCoverBit = 27;
 inline FString MakeHumanCoverTextureName(const FString& Base) { return TEXT("T_MHG_") + Base + TEXT("_Cover"); }
 
 /** "/Game/.../Name.Name" in a folder. */

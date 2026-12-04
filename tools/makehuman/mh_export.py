@@ -199,6 +199,13 @@ try:
         lengthen_tops(body, garments, log=log)
         follow_soft_bones(rig, body, garments, log=log)
         follow_skin_weights(rig, body, garments, log=log)
+    # Artificial limbs (docs/design/artificial-limbs.md): the Codex models put on this body's own bones, both sides, as
+    # garments of their own (a variant build fits them too, for their morphs).
+    limbs = []
+    if cfg.get("limbs"):
+        from mh_limbs import fit_limbs
+        limbs = fit_limbs(rig, body, cfg["limbs"], cfg.get("limb_ref_json", ""), cfg.get("limb_ref_glb", ""),
+                          weights=not cfg.get("dump_vertices"), log=log)
     if cfg.get("genital_bone"):
         add_genital_bone(rig, body, log=log)
     if cfg.get("labia"):
@@ -267,10 +274,14 @@ try:
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
-        follow_skin_morphs(body, garments, log=log)
-        bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, log=log)
-        prepare_for_unreal(rig, garments)
-        export_garments(rig, garments, garments_out, log=log)
+        follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
+        bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
+        prepare_for_unreal(rig, garments + limbs)
+        export_garments(rig, garments + limbs, garments_out, log=log)
+        if limbs:
+            from mh_limbs import write_limb_materials
+            for limb in limbs:
+                write_limb_materials(limb, os.path.join(garments_out, limb["rim3d_garment"]), log=log)
         sys.exit(0)
     # Where markings go on this body (areas.json, for the creator).
     if cfg.get("body_areas"):

@@ -257,6 +257,12 @@ public:
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
 	uint16 GetSeveredShown() const { return SeveredShown; }
+	/** Artificial limbs (docs/design/artificial-limbs.md, PawnLimbs.cpp): the limb fitted in each slot (ThingView::limbTiers)
+	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
+	 *  wooden, prosthetic or mechanical one (cover bits 27-30), and a broken one hanging limp. */
+	void ApplyLimbs(const colony::ThingView& Now);
+	/** The limbs drawn now, by slot (null for none), for the tests. */
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
 	 *  where it lies with sprays of blood (AGoreGibActor::Burst), harder for more `Overkill` (damage past 0 that burst
 	 *  it), and the body goes (hidden a couple of frames later, once the limbs and head this hit took off have been
@@ -480,6 +486,23 @@ private:
 	bool bHeadwearDrawn = false;
 	/** The worn garments' cover bits (their UGarmentCoverData), without the crotch bit. */
 	uint32 GarmentCoverBits = 0;
+	/** The cover bits last given to the body without the limbs' (SetMakeHumanCoverBits adds LimbCoverBits to them). */
+	uint32 BodyCoverBits = 0;
+	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */
+	uint32 LimbCoverBits = 0;
+	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
+	TArray<FString> LimbGarments;
+	uint32 LimbKey = 0;
+	/** Broken artificial legs (bit 0 left, 1 right): the body drags them as a badly hurt leg. */
+	uint8 BrokenLegs = 0;
+	/** Folded limbs given back (a lost arm fitted with an artificial one): the stump caps made for each severed bit,
+	 *  so they go again. */
+	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredStumps;
+	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredBitParts;
+	/** Unfolds the limbs in `Bits` (SeveredBits) again: the sim fitted an artificial limb where one was lost. */
+	void RestoreSevered(uint16 Bits);
 	uint64 ApparelKey = 0;
 	bool bApparelApplied = false;
 	bool bBareLayerTried = false;

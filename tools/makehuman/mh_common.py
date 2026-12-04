@@ -2982,7 +2982,7 @@ def _cover_raster(bits, uv, size, faces, mask):
         bits[rows, cols] |= mask
 
 
-def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_reach=0.10, rig=None, log=print):
+def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_reach=0.10, rig=None, limbs=False, log=print):
     """Where each garment covers the body, as bits in a texture on the body's UVs (docs/design/clothes-draw.md "Skin under
     clothes"): a body face is covered when a ray out of each of its corners along the skin's normal meets the garment
     within `reach` metres (or the garment lies just under the skin). Garment i that covers anything gets bit i (up to 32,
@@ -3013,8 +3013,8 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
     zs = [p.z for p in verts]
     head_line = min(zs) + 0.80 * (max(zs) - min(zs))  # about the chin of a standing body
     for g in garments:
-        if len(out) >= 31:
-            log("garment cover: more than 31 covering garments;", g.name, "left out")
+        if len(out) >= 27:  # bits 27-30 are the artificial limbs' (mh_limbs.limb_cover_bits), 31 the crotch
+            log("garment cover: more than 27 covering garments;", g.name, "left out")
             break
         # Headwear never hides skin: a brim or visor is far from the face, and the scalp is under the hair anyway.
         lowest = min((g.matrix_world @ v.co).z for v in g.data.vertices) if g.data.vertices else 0.0
@@ -3065,6 +3065,10 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
             faces = [(v, l) for v, l in tris if near[v[0]] or near[v[1]] or near[v[2]]]
             _cover_raster(bits, uv, size, faces, np.uint32(1 << 31))
             log("garment cover: crotch bit 31,", len(faces), "body faces")
+    # Bits 27-30: each limb's own skin, hidden under a wooden, prosthetic or mechanical limb (docs/design/artificial-limbs.md).
+    if limbs and rig is not None:
+        from mh_limbs import limb_cover_bits
+        limb_cover_bits(rig, body, bits, size, uv, tris, log=log)
     # RGBA8: bits 0-7 red, 8-15 green, 16-23 blue, 24-31 alpha. Blender images start at the bottom row, like UV v.
     rgba = np.stack([(bits >> s) & 0xFF for s in (0, 8, 16, 24)], axis=-1).astype(np.float32) / 255.0
     image = bpy.data.images.new("GarmentCover", size, size, alpha=True, float_buffer=False)

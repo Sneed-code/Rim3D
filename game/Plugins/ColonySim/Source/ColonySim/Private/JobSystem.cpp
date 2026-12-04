@@ -107,7 +107,8 @@ enum class JobStepKind : uint8_t {
     LoadPodWork,    // put the carried stack into the pod (PodJobs.cpp)
     RemoveFloorWork,  // take the floor on the job's cell up (GatherJobs.cpp)
     EarthWork,        // dig or fill the job's cell (EarthJobs.cpp)
-    WindowWork        // cut, glaze or fill in the window of the wall in the job's cell (GatherJobs.cpp)
+    WindowWork,       // cut, glaze or fill in the window of the wall in the job's cell (GatherJobs.cpp)
+    LimbRepairWork    // mend the patient's artificial limb (MedicineJobs.cpp, artificial-limbs.md)
 };
 
 constexpr JobStepKind kJobsWaitSteps[] = {JobStepKind::Wait};
@@ -124,6 +125,7 @@ constexpr JobStepKind kJobsPlantSteps[] = {JobStepKind::GotoTouch, JobStepKind::
 constexpr JobStepKind kJobsRemoveFloorSteps[] = {JobStepKind::GotoTouch, JobStepKind::RemoveFloorWork};
 constexpr JobStepKind kJobsEarthworksSteps[] = {JobStepKind::GotoTouch, JobStepKind::EarthWork};
 constexpr JobStepKind kJobsWindowSteps[] = {JobStepKind::GotoTouch, JobStepKind::WindowWork};
+constexpr JobStepKind kJobsRepairLimbSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LimbRepairWork};
 constexpr JobStepKind kJobsCleanSteps[] = {JobStepKind::GotoCell, JobStepKind::CleanWork};
 constexpr uint8_t kJobsHaulPickUpStep = 1;
 constexpr uint8_t kJobsHaulCarryStep = 2;
@@ -218,6 +220,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::RemoveFloor: return {kJobsRemoveFloorSteps, static_cast<int>(std::size(kJobsRemoveFloorSteps))};
         case JobType::Earthworks: return {kJobsEarthworksSteps, static_cast<int>(std::size(kJobsEarthworksSteps))};
         case JobType::WindowWork: return {kJobsWindowSteps, static_cast<int>(std::size(kJobsWindowSteps))};
+        case JobType::RepairLimb: return {kJobsRepairLimbSteps, static_cast<int>(std::size(kJobsRepairLimbSteps))};
         case JobType::CutPlant:
         case JobType::SowCrop:
         case JobType::HarvestPlant: return {kJobsPlantSteps, static_cast<int>(std::size(kJobsPlantSteps))};
@@ -275,6 +278,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::RemoveFloorWork:
         case JobStepKind::EarthWork:
         case JobStepKind::WindowWork:
+        case JobStepKind::LimbRepairWork:
         case JobStepKind::PlantWork:
         case JobStepKind::BillWork:
         case JobStepKind::ResearchWork:
@@ -348,6 +352,7 @@ const char* jobTypeName(JobType type) {
         case JobType::WindowWork: return "WindowWork";
         case JobType::RepairBuilding: return "RepairBuilding";
         case JobType::MoveBuilding: return "MoveBuilding";
+        case JobType::RepairLimb: return "RepairLimb";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -706,6 +711,12 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             return 1;
         case JobType::StripPawn:
         case JobType::EquipWeapon:
+            out[0] = keyOf(JobTarget{job.thing, CellPos{}});
+            return 1;
+        case JobType::RepairLimb:
+            if (job.thing == kNoEntity) {
+                return 0;
+            }
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::SeekWarmth:
@@ -1581,6 +1592,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::Operate) {
         return failCheckOperate(pawn, job, why);
     }
+    if (job.type == JobType::RepairLimb) {
+        return failCheckRepairLimb(pawn, job, why);
+    }
     if (job.type == JobType::Rescue) {
         return failCheckRescue(pawn, job, why);
     }
@@ -1771,6 +1785,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return earthWork(pawn, job, why);
         case JobStepKind::WindowWork:
             return windowWork(pawn, job, why);
+        case JobStepKind::LimbRepairWork:
+            return limbRepairWork(pawn, job, why);
         case JobStepKind::PlantWork:
             return plantWork(pawn, job, why);
         case JobStepKind::DepositIngredient:
