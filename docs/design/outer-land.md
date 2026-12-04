@@ -45,15 +45,15 @@ NaN), sand, rock, gravel and snow weights, fertility, tree share and the distanc
 `UHorizonSubsystem` builds once the terrain has been built for the running sim. **Ground**: a quadtree of tiles round
 the camera, each 32 by 32 quads: level 0 has 1 m between vertices (on the same metre grid as the map, so it meets the
 map's mesh exactly), each level up twice that, to level 12 (4 km between vertices, 131 km tiles), out to 220 km. A tile
-is split while the camera is closer than `Horizon.Detail` (3) tile widths, and tiles crossing the map's edge are split
-to 1 m within 1.6 km. Quads inside the map are left out (the map draws its own). Each tile is lowered for the
+is split while the camera is closer than `Horizon.Detail` (2.5) tile widths, and tiles crossing the map's edge are split
+to 1 m within 400 m. Quads inside the map are left out (the map draws its own). Each tile is lowered for the
 curvature and has skirts down its sides so steps between levels never show a crack. The ground uses the terrain's own
 material instance (same textures, slope rock and rain wetness), with vertex tints for woods seen from afar (dark green
 canopy), snow and beaches; water uses `M_Water` without waves, over a wet bed. Tiles past level 4 cast no shadow and
 past level 5 stay out of the ray tracing scene.
 
-**Plants** within `Horizon.PlantRadius` (1.5 km) of the camera, in 256 m blocks: trees by `treeAt` (thinned past 600 m
-from the camera by (600/d)^2, cull distance 1.65 km), bushes, ground cover and rocks scattered as thickly as they grow
+**Plants** within `Horizon.PlantRadius` (1.5 km) of the camera, in 256 m blocks: trees by `treeAt` (thinned past 400 m
+from the camera by (400/d)^2, cull distance 1.65 km), bushes, ground cover and rocks scattered as thickly as they grow
 within 24 m of the map's edge (`GetEdgeKinds` counts them, every mesh variant on its own), where the ground suits them.
 Small things (ground cover, anything under 1.5 m) only in blocks within 160 m of the camera; shadows only within 400 m.
 
@@ -75,7 +75,7 @@ small-planet look; read at build), `Horizon.TileSpanKm` (read at build), `Horizo
 
 A 500 m Crashlanded map on world 42: the horizon builds (50+ tiles, levels 0 to 9 or more, under 8 s), the land just
 outside meets the map's edge; pictures from the edge on foot, over a corner in the overseer view (the edge line shown),
-1.5 km up, and 5 km out from the map 2 m up (1 m tiles have followed the camera); the GPU time with and without it.
+1.5 km up, and 5 km out from the map 12 m up (1 m tiles have followed the camera); the GPU time with and without it.
 
 ## Sky
 

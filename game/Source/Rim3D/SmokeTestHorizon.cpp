@@ -168,12 +168,12 @@ void USmokeTestSubsystem::BuildHorizonPhases()
 	High.Verify = [=, this]() { Numbers(TEXT("high")); };
 	Phases.Add(High);
 
-	// 5. 5 km out from the map, 2 m up: the fine tiles and plants have followed the camera.
+	// 5. 5 km out from the map, 12 m up (over the trees): the fine tiles and plants have followed the camera.
 	FPhase Far;
 	Far.Name = TEXT("horizon_far");
 	Far.WarmupSeconds = 10.0f;
 	Far.MeasureSeconds = 3.0f;
-	Far.Setup = [=, this]() { ViewFrom(At(State->MapSize + 5000.0, State->MapSize * 0.5, 2.0), FRotator(-3.0, 180.0, 0.0)); };
+	Far.Setup = [=, this]() { ViewFrom(At(State->MapSize + 5000.0, State->MapSize * 0.5, 12.0), FRotator(-6.0, 180.0, 0.0)); };
 	Far.Verify = [=, this]()
 	{
 		Numbers(TEXT("far"));

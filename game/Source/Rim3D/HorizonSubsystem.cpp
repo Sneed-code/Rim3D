@@ -30,7 +30,7 @@ namespace
 	TAutoConsoleVariable<int32> GHorizonEnable(
 		TEXT("Horizon.Enable"), 1, TEXT("1 draws the land past the map's edge out to the horizon, 0 leaves the void."), ECVF_Default);
 	TAutoConsoleVariable<float> GHorizonDetail(
-		TEXT("Horizon.Detail"), 3.0f, TEXT("How fine the land round the camera is: a tile is split while the camera is closer than this many tile widths."), ECVF_Default);
+		TEXT("Horizon.Detail"), 2.5f, TEXT("How fine the land round the camera is: a tile is split while the camera is closer than this many tile widths."), ECVF_Default);
 	TAutoConsoleVariable<float> GHorizonPlantRadius(
 		TEXT("Horizon.PlantRadius"), 1500.0f, TEXT("Metres from the camera within which trees, bushes and rocks are drawn past the map's edge (0 none)."), ECVF_Default);
 	TAutoConsoleVariable<float> GHorizonCurvature(
@@ -49,11 +49,11 @@ namespace
 	// How far out tiles are drawn (m): from 1.5 km up the horizon is past 140 km.
 	constexpr double HorRadiusM = 220000.0;
 	// Tiles crossing the map's edge are made of 1 m quads within this distance, so they meet the map's own mesh exactly.
-	constexpr double HorEdgeExactM = 1600.0;
+	constexpr double HorEdgeExactM = 400.0;
 	// Plant blocks.
 	constexpr int32 HorBlockM = 256;
 	constexpr double HorNearBlockM = 160.0;
-	constexpr double HorTreeThinFromM = 600.0;
+	constexpr double HorTreeThinFromM = 400.0;
 	constexpr double HorShadowM = 400.0;
 	constexpr int32 HorMaxTilesInFlight = 96;
 	constexpr int32 HorMaxBlocksInFlight = 12;
