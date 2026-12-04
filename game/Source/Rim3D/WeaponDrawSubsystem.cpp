@@ -2149,6 +2149,12 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		{
 			Weight *= 0.6f;  // crouched: the arms only
 		}
+		// A pila's throw and the draw off the back are the clip's own arms (PC 2026-12-04: the gun stance held the pila
+		// level at the hip through the whole wind-up).
+		if (IsThrowClip(View))
+		{
+			Weight = 0.0f;
+		}
 	}
 	Anim->SetUpperUpright(Upright);
 	Anim->SetUpperStance(Clip, Clip ? Weight : 0.0f, 0.2f, HoldAt >= 0.0f ? 3.5f : 5.0f, HoldAt);
