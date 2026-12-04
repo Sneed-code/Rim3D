@@ -1025,12 +1025,20 @@ int Construction::cancelEarthworks(const CellRect& area) {
 }
 
 bool Construction::canReplace(DefId def, DefId old) const {
-    return def.valid() && old.valid() && defs_.get(def).flag("building.canPlaceOverWall") &&
-           defs_.get(old).flag("building.isPlaceOverableWall");
+    if (!def.valid() || !old.valid() || def == old) {
+        return false;
+    }
+    const Def& d = defs_.get(def);
+    const Def& o = defs_.get(old);
+    // A door, cooler or vent over a wall (RimWorld's canPlaceOverWall / isPlaceOverableWall), and ours: a gate over a
+    // stretch of fence (sneed 2026-12-04, the wall-click build bar; docs/design/construction.md "Building into a wall").
+    return (d.flag("building.canPlaceOverWall") && o.flag("building.isPlaceOverableWall")) ||
+           (d.flag("building.gate") && o.flag("building.fence") && !o.flag("building.gate"));
 }
 
 Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
-    if (!def.valid() || defs_.get(def).text("thingClass") != "Building_Door") {
+    const bool gate = def.valid() && defs_.get(def).flag("building.gate");
+    if (!def.valid() || (defs_.get(def).text("thingClass") != "Building_Door" && !gate)) {
         return rot;
     }
     const entt::registry& reg = things_.registry();
@@ -1049,7 +1057,8 @@ Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
         for (const Entity e : {b, s}) {
             if (e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e)) {
                 const Def& d = defs_.get(reg.get<Thing>(e).def);
-                if (d.text("passability") == "Impassable" || d.text("thingClass") == "Building_Door") {
+                // A gate lines up with the fence it stands in (sneed 2026-12-04).
+                if (gate ? d.flag("building.fence") : (d.text("passability") == "Impassable" || d.text("thingClass") == "Building_Door")) {
                     return true;
                 }
             }

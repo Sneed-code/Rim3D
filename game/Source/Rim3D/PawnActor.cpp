@@ -58,6 +58,12 @@
 
 namespace
 {
+	/** cm each further garment of a several-garment cut sits out from the one under it (ApplyGarments). */
+	constexpr float PawnCutLayerPuff = 0.7f;
+}
+
+namespace
+{
 	/** The instance of Montage that shows most on Anim (defined further down). */
 	const FAnimMontageInstance* PawnMontageShown(const UAnimInstance* Anim, const TWeakObjectPtr<UAnimMontage>& Montage);
 
@@ -2130,11 +2136,19 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 	Apparel = Wanted;
 	for (const FSimWornPiece& Piece : Apparel.Pieces)
 	{
+		int32 Layer = 0;
 		for (int32 I = 0; I < WornMeshItems.Num(); ++I)
 		{
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
+				// vest goes over the jacket instead of through it.
+				if (Layer > 0 && Cast<USkeletalMeshComponent>(WornMeshes[I]))
+				{
+					WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffIndex, Piece.Puff + PawnCutLayerPuff * static_cast<float>(Layer));
+				}
+				++Layer;
 			}
 		}
 	}
@@ -2206,10 +2220,11 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 		FLinearColor(0.08f, 0.08f, 0.08f), FLinearColor(0.62f, 0.60f, 0.55f), FLinearColor(0.12f, 0.20f, 0.17f), FLinearColor(0.35f, 0.22f, 0.12f),
 		FLinearColor(0.25f, 0.27f, 0.30f), FLinearColor(0.40f, 0.30f, 0.32f), FLinearColor(0.28f, 0.30f, 0.20f), FLinearColor(0.15f, 0.10f, 0.18f)};
 	const uint32 Pick = FCrc::MemCrc32(&Piece.Item, sizeof(Piece.Item), 0x7c01u) % UE_ARRAY_COUNT(Palette);
-	const FLinearColor Colour = Palette[Pick];
+	// Armour has its own colour (visual.wornColor: marine green, cataphract steel), so it reads as armour, not clothes.
+	const FLinearColor Colour = Piece.bFixedColour ? Piece.FixedColour : Palette[Pick];
 	Mesh->SetCustomPrimitiveDataVector3(MakeHumanGarmentTintIndex, FVector(Colour.R, Colour.G, Colour.B));
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentWearIndex, Piece.Wear);
-	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentTintAmountIndex, Piece.bHasTint ? 1.0f : 0.0f);
+	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentTintAmountIndex, Piece.bHasTint || Piece.bFixedColour ? 1.0f : 0.0f);
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffIndex, Piece.Puff);
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffWaistIndex, Piece.PuffWaist);
 }

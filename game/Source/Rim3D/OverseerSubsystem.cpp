@@ -1,4 +1,5 @@
 #include "OverseerSubsystem.h"
+#include "BuildIntoBar.h"
 
 #include "HudIcons.h"
 #include "ItemIconTile.h"
@@ -917,6 +918,10 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 		}
 		ImGui::End();
 	}
+
+	// Click a wall, fence or other building: "Build copy" and what can be built into it, as big tiles bottom left
+	// (sneed 2026-12-04, BuildIntoBar.h).
+	BuildIntoBar::Draw(GetWorld(), Bridge, (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0) ? Selection.Thing : colony::kNoEntity, Scale);
 
 	// Key hints, bottom right, only while the key list is switched on (F1, or Menu > Key list). No folded "F1 keys" box any
 	// more (sneed 2026-11-25).

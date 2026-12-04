@@ -3,85 +3,105 @@
     "unverified": ["naturalPriority", "alwaysStartActive"] },
   {
     "defName": "Firefighter", "parent": "WorkTypeBase", "label": "firefight", "naturalPriority": 1400,
+    "description": "Beat out fires in the home area.",
     "workTags": ["Firefighting"], "alwaysStartActive": true, "tasks": ["ExtinguishFires"]
   },
   {
     "defName": "Patient", "parent": "WorkTypeBase", "label": "patient", "naturalPriority": 1300,
+    "description": "Go to a bed or a doctor when hurt or sick, to be looked after.",
     "alwaysStartActive": true, "tasks": ["GoToMedicalBed"]
   },
   {
     "defName": "Doctor", "parent": "WorkTypeBase", "label": "doctor", "naturalPriority": 1200,
+    "description": "Tend the wounded and sick, rescue the downed, operate and feed patients.",
     "relevantSkills": ["Medicine"], "workTags": ["Caring"], "tasks": ["TendPatients", "Rescue", "Operate", "FeedPatients"]
   },
   {
     "defName": "PatientBedRest", "parent": "WorkTypeBase", "label": "bed rest", "naturalPriority": 1150,
+    "description": "Stay in bed to rest and heal until well enough to get up.",
     "alwaysStartActive": true, "tasks": ["RestToHeal"]
   },
   {
     "defName": "BasicWorker", "parent": "WorkTypeBase", "label": "basic", "naturalPriority": 1100,
+    "description": "Small everyday jobs anyone can do: flick switches, open crates, take off marked things.",
     "alwaysStartActive": true, "inPrototype": true, "tasks": ["FlickSwitches", "OpenContainers"]
   },
   {
     "defName": "Warden", "parent": "WorkTypeBase", "label": "warden", "naturalPriority": 1050,
+    "description": "Feed, talk to and look after prisoners; recruit or enslave them.",
     "relevantSkills": ["Social"], "workTags": ["Social"], "tasks": ["CapturePrisoners", "FeedPrisoners", "ChatWithPrisoners"]
   },
   {
     "defName": "Handling", "parent": "WorkTypeBase", "label": "handle", "naturalPriority": 1000,
+    "description": "Tame, train, milk, shear and slaughter animals; take them to pens.",
     "relevantSkills": ["Animals"], "workTags": ["Animals"], "tasks": ["Tame", "Train", "Slaughter", "FeedAnimals", "Milk", "Shear"]
   },
   {
     "defName": "Cooking", "parent": "WorkTypeBase", "label": "cook", "naturalPriority": 950,
+    "description": "Cook meals at stoves, butcher carcasses and brew drinks.",
     "relevantSkills": ["Cooking"], "workTags": ["ManualSkilled", "Cooking"], "inPrototype": true,
     "tasks": ["DoBillsCookStove", "DoBillsButcher", "DoBillsBrew"]
   },
   {
     "defName": "Hunting", "parent": "WorkTypeBase", "label": "hunt", "naturalPriority": 900,
+    "description": "Hunt down the animals marked for hunting.",
     "relevantSkills": ["Shooting", "Animals"], "workTags": ["Violent"], "tasks": ["HuntDesignated"]
   },
   {
     "defName": "Construction", "parent": "WorkTypeBase", "label": "construct", "naturalPriority": 800,
+    "description": "Build, repair and take down buildings, and lay floors.",
     "relevantSkills": ["Construction"], "workTags": ["ManualSkilled", "Constructing"], "inPrototype": true,
     "tasks": ["Repair", "MoveBuildings", "BuildRoofs", "RemoveRoofs", "ConstructFinishFrames", "ConstructDeliverResources", "Deconstruct", "RemoveFloor", "WindowWork", "Earthworks", "RearmTraps"]
   },
   {
     "defName": "Growing", "parent": "WorkTypeBase", "label": "grow", "naturalPriority": 700,
+    "description": "Sow and harvest crops in growing zones.",
     "relevantSkills": ["Plants"], "workTags": ["ManualSkilled", "PlantWork"], "tasks": ["HarvestCrops", "SowCrops"]
   },
   {
     "defName": "Mining", "parent": "WorkTypeBase", "label": "mine", "naturalPriority": 600,
+    "description": "Dig out the rock and ore marked for mining.",
     "relevantSkills": ["Mining"], "workTags": ["ManualSkilled", "Mining"], "inPrototype": true, "tasks": ["Mine", "DrillDeep"]
   },
   {
     "defName": "PlantCutting", "parent": "WorkTypeBase", "label": "plant cut", "naturalPriority": 500,
+    "description": "Cut down the trees and plants marked for cutting, and harvest wild plants.",
     "relevantSkills": ["Plants"], "workTags": ["ManualDumb", "PlantWork"], "inPrototype": true,
     "tasks": ["CutOrHarvestDesignatedPlants"]
   },
   {
     "defName": "Smithing", "parent": "WorkTypeBase", "label": "smith", "naturalPriority": 470,
+    "description": "Make weapons and tools at smithies and machining tables.",
     "relevantSkills": ["Crafting"], "workTags": ["ManualSkilled", "Crafting"], "tasks": ["DoBillsSmithy", "RepairWeapons"]
   },
   {
     "defName": "Tailoring", "parent": "WorkTypeBase", "label": "tailor", "naturalPriority": 460,
+    "description": "Make clothes and armour at tailor benches.",
     "relevantSkills": ["Crafting"], "workTags": ["ManualSkilled", "Crafting"], "tasks": ["DoBillsTailor", "RepairApparel"]
   },
   {
     "defName": "Art", "parent": "WorkTypeBase", "label": "art", "naturalPriority": 450,
+    "description": "Sculpt works of art that make rooms beautiful.",
     "relevantSkills": ["Artistic"], "workTags": ["Artistic"], "tasks": ["BuildArt", "DoBillsSculpt"]
   },
   {
     "defName": "Crafting", "parent": "WorkTypeBase", "label": "craft", "naturalPriority": 400,
+    "description": "Make things at crafting spots and benches: components, drugs, stone blocks and more.",
     "relevantSkills": ["Crafting"], "workTags": ["ManualSkilled", "Crafting"], "tasks": ["RepairLimbs", "DoBillsCraftingSpot", "DoBillsStonecut", "DoBillsSmelt", "DoBillsDrugLab", "DoBillsRefine"]
   },
   {
     "defName": "Hauling", "parent": "WorkTypeBase", "label": "haul", "naturalPriority": 300,
+    "description": "Carry things to stockpiles and to where they are needed.",
     "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "Strip", "HaulToStockpile", "HaulCorpses", "DoBillsCremate"]
   },
   {
     "defName": "Cleaning", "parent": "WorkTypeBase", "label": "clean", "naturalPriority": 200,
+    "description": "Clean up dirt, blood and mess in the home area.",
     "workTags": ["ManualDumb", "Cleaning"], "tasks": ["ClearSnow", "CleanFilth"]
   },
   {
     "defName": "Research", "parent": "WorkTypeBase", "label": "research", "naturalPriority": 100,
+    "description": "Study at research benches to discover new technology.",
     "relevantSkills": ["Intellectual"], "workTags": ["Intellectual"], "tasks": ["Research", "ScanDeep"]
   }
 ]
