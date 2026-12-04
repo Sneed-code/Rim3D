@@ -514,6 +514,9 @@ public:
     // Recoil is not included.
     // `accuracyFactor` multiplies the hit chance (the weather's, for a shooter outdoors).
     float spread(DefId weapon, int shootingSkill, float distance, bool player, float accuracyFactor = 1.0f) const;
+    // Skill tiers (CombatRules shootingHitTiers, sneed 2026-12-04): the chance a computer-run person's shot at this skill
+    // lands on a standing man, or -1 when tiers are off or it isn't one (a turret, an animal, the player's own aim).
+    float skillTierHit(Entity pawn, int shootingSkill) const;
     int shootingSkill(Entity pawn) const;
 
     // Fires one projectile from the pawn's muzzle toward (x, y, z) with this spread. Returns it,

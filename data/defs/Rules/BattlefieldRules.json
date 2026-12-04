@@ -15,9 +15,9 @@
       {"label": "duster", "count": 2, "apparel": [{"thing": "Apparel_ButtonShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_Duster", "stuff": "Leather_Plain"}, {"thing": "Apparel_CowboyHat", "stuff": "Leather_Plain"}]},
       {"label": "flak", "count": 3, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_FlakPants"}, {"thing": "Apparel_FlakVest"}, {"thing": "Apparel_SimpleHelmet"}]},
       {"label": "flak jacket", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_FlakPants"}, {"thing": "Apparel_FlakJacket"}, {"thing": "Apparel_FlakHelmet", "stuff": "Steel"}]},
-      {"label": "marine", "count": 3, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_MarineArmor"}, {"thing": "Apparel_MarineHelmet"}]},
-      {"label": "recon", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_ReconArmor"}, {"thing": "Apparel_ReconHelmet"}]},
-      {"label": "cataphract", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_Pants", "stuff": "Cloth"}, {"thing": "Apparel_CataphractArmor"}, {"thing": "Apparel_CataphractHelmet"}]}
+      {"label": "marine", "count": 3, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_MarineArmor"}, {"thing": "Apparel_MarineHelmet"}]},
+      {"label": "recon", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_ReconArmor"}, {"thing": "Apparel_ReconHelmet"}]},
+      {"label": "cataphract", "count": 1, "apparel": [{"thing": "Apparel_TShirt", "stuff": "Cloth"}, {"thing": "Apparel_CataphractArmor"}, {"thing": "Apparel_CataphractHelmet"}]}
     ],
     "weapons": [
       "Gun_Revolver", "Gun_Autopistol", "Gun_MachinePistol", "Gun_HeavySMG", "Gun_PumpShotgun", "Gun_ChainShotgun", "Gun_TechShotgun",
