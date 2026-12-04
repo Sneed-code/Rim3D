@@ -63,6 +63,8 @@ struct FFightTracer
 	/** A beam weapon's shot (defs `visual.beam`, the charge lance): drawn as one line from the muzzle to the head, this
 	 *  wide (cm), and left glowing a moment after it lands (seconds left, counted once it has landed). */
 	bool bBeam = false;
+	/** A charge or pulse weapon's bolt (the weapon's visual.plasma, or a Charge projectile): a plasma flash where it lands. */
+	bool bPlasma = false;
 	float BeamWidthCm = 6.0f;
 	float BeamLinger = -1.0f;
 	/** An arrow or a thrown pila (the Projectiles def's visual.mesh): drawn as that model at the head, not as a streak;

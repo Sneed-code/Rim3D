@@ -160,7 +160,17 @@ private:
 	FVector WreckCoreLocal = FVector::ZeroVector;
 	FTransform WreckCarryFrom;
 	int32 LimbsThrown = 0;
+	/** A hive insect (defs race.chitinid, sneed 2026-12-04): -1 not looked at yet, 0 no, 1 yes. Its death throws off limbs
+	 *  and wings in yellow ichor (the wreck path without sparks), and its chitin is tinted its hive's colour once. */
+	int8 InsectState = -1;
+	bool bChitinTinted = false;
+	/** The hive colour its chitin slots were given (for the smoke test), and seconds of the field bubble owed. */
+	FLinearColor ChitinColour = FLinearColor::White;
+	float FieldDebt = 0.0f;
+	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
 public:
+	FLinearColor GetChitinColour() const { return ChitinColour; }
+	bool IsChitinTinted() const { return bChitinTinted; }
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */
 	int32 GetLimbsThrown() const { return LimbsThrown; }
 	bool IsWreck() const { return bWrecked; }

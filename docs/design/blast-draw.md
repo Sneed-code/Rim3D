@@ -81,6 +81,20 @@ the blast, sized by its radius (`Blast.FluidScale`), at most `Blast.FluidMax` (2
 `Blast.FluidSystem` names another system (the template's user parameters are logged once, for tuning). A live sim for
 every fire would cost milliseconds of GPU each (a grass fire is 80+ burning cells), which is why fires stay baked.
 
+## Codex effects (sneed 2026-12-04: "im not seeing good special effects in ue5 yet, like sparks fire lightning")
+
+Five flipbooks made by Codex Sol high (`tools/codex_assets/FX_*.md`): 4096 px sheets of 8 x 8 frames, with premultiplied
+colour on black. codex_prep (kind `fx`) copies them to assets/raw/codex/<Name>/. The `FxArt` commandlet (art step
+`codex-fx`) makes `T_FX_*` and additive sprites `M_FX_*` in /Game/Rim3D/Generated/Fx (FxArtData.h). `UBlastFxSubsystem`
+draws them as extra sprite kinds (`SpawnFx`). Each is skipped while its art is missing.
+
+- **Spark shower:** every hit on a machine (`UFightSubsystem::SpawnMachineHit`), over the particle sparks.
+- **Electric arc:** sometimes on machine hits (45% for blunt blows, 20% otherwise), in a field ripple, and as distant
+  lightning bolts in a thunderstorm (`USkySubsystem::UpdateLightning`, 250 to 600 m off on the side of the flash).
+- **Plasma impact:** where a charge or pulse bolt lands (the weapon's `visual.plasma`, or a `Charge` projectile).
+- **Magnetic field:** the seraph's bubble and ripple (monsters.md "Remnant seraph").
+- **Psychic distortion:** made, not used yet (psychic powers come later).
+
 ## How it is drawn
 
 Each kind (fire, smoke, sparks, shimmer) is one instanced mesh of the engine's 1 m plane, turned to face the camera every

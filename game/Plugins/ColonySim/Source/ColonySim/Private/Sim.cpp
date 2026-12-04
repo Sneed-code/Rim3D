@@ -562,6 +562,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
         return map_.inBounds(c) ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
     });
+    aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
@@ -579,7 +580,26 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const entt::registry& reg = things_->registry();
         return reg.valid(pawn) && reg.all_of<Position>(pawn) && !health_->incapacitated(pawn);
     });
+    combat_->setFieldDeflect([this](Entity target, float fromX, float fromY, uint64_t seed) {
+        if (!magFieldUp(target)) {
+            return false;
+        }
+        const entt::registry& reg = things_->registry();
+        const Def& def = defs_->get(reg.get<Thing>(target).def);
+        const Position& pos = reg.get<Position>(target);
+        const float radius = static_cast<float>(def.number("magField.radius", 2.0));
+        const float dx = fromX - pos.x;
+        const float dy = fromY - pos.y;
+        if (dx * dx + dy * dy <= radius * radius) {
+            return false;  // fired from inside the field: nothing to bend it
+        }
+        const float chance = static_cast<float>(def.number("magField.deflect", 0.5));
+        return static_cast<float>(splitMix64(seed ^ 0xF1E1DULL) >> 40) / static_cast<float>(1ULL << 24) < chance;
+    });
     aircraft_->setDropRider([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
+    aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float speed) {
+        throwRiderDown(pawn, x, y, fromX, fromY, speed);
+    });
     combat_->setAirTargets(
         [this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& airId) {
             return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId);
@@ -3851,6 +3871,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Suicide* suicide = reg.try_get<Suicide>(entity)) {
             view.suicideArmed = !suicide->fired;
         }
+        view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
             view.meleeStepsLeft = melee->stepsLeft;
@@ -4016,6 +4037,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.spin = a.spin;
         view.turretYaw = a.turretYaw;
         view.gunPitch = a.gunPitch;
+        view.steer = a.steer;
+        view.wheel = a.wheel;
         view.firing = a.firing;
         view.phase = static_cast<uint8_t>(a.phase);
         const AircraftSpec* spec = aircraft_->spec(a.def);

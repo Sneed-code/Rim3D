@@ -39,6 +39,7 @@ enum class AircraftPhase : uint8_t {
     Settling,  // on the ground, fans winding down
     Crashing,  // shot down: falling, spinning, until it hits the ground
     Wreck,     // burnt out where it fell; cleared after a while
+    Overturned,  // a ground vehicle on its roof (rolled over); a pawn standing by can tip it back onto its wheels
 };
 COLONY_API const char* aircraftPhaseName(AircraftPhase phase);
 
@@ -73,6 +74,20 @@ struct AircraftInput {
 struct AircraftSpec {
     bool valid = false;
     bool rideable = false;          // a pawn can sit on it and fly it (the skyrider)
+    // A ground vehicle (the quad bike, sneed 2026-12-04): it drives on its wheels over the ground instead of flying. The
+    // rider's way is where it steers to (the front wheels turn up to `maxSteer` degrees, a car's turning circle from
+    // `wheelBase`), the throttle how fast; a way behind it reverses. Turning hard at speed or crossing a steep slope
+    // builds sideways force; past `rollG` (in g) it tips over and throws its rider. A step up higher than `stepUp`
+    // metres stops it like a wall (a hard crash past `crashSpeed` hurts it and throws the rider).
+    bool ground = false;
+    float wheelBase = 1.3f;
+    float maxSteer = 35.0f;
+    float rollG = 0.85f;
+    float reverseSpeed = 4.0f;
+    float brake = 9.0f;              // m/s per second, braking or rolling to a stop with no throttle
+    float stepUp = 0.35f;
+    float crashSpeed = 6.0f;
+    float wheelRadius = 0.32f;
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
     float hoverSpeed = 8.0f;         // the most it flies with its fans level (m/s)
@@ -181,6 +196,8 @@ struct Aircraft {
     float heat = 0.0f;       // a rider's gun: 0 cold to 1 hot (its spread)
     int spinUp = 0;          // steps the rider's gun has wound up
     float spinRoll = 0.0f;   // Crashing: how fast it rolls over, degrees a second
+    float steer = 0.0f;      // ground vehicles: the front wheels' turn (radians, left positive)
+    float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
     AircraftInput input;
 };
 
@@ -195,12 +212,24 @@ public:
 
     // The highest thing to stand on at (x, y): the ground, a roof, a wall's top, a rock top (metres).
     void setGround(std::function<float(float, float)> ground) { ground_ = std::move(ground); }
+    // The map's size (m): a ground vehicle stops at its edge as at a wall.
+    void setBounds(float width, float height) {
+        boundW_ = width;
+        boundH_ = height;
+    }
     // Whether a pawn is an enemy of a side, alive, awake and worth shooting (Sim fills it in).
     void setEnemy(std::function<bool(uint32_t faction, Entity pawn)> enemy) { enemy_ = std::move(enemy); }
     // Whether a pawn can get on or keep riding (alive, awake, on the map).
     void setCanRide(std::function<bool(Entity pawn)> canRide) { canRide_ = std::move(canRide); }
     // Puts a rider down beside the machine when it lets it off (Sim finds a standable spot).
     void setDropRider(std::function<void(Entity pawn, float x, float y)> dropRider) { dropRider_ = std::move(dropRider); }
+    // Throws a rider off (a ground vehicle tipping over or crashing): put down at (x, y), knocked down away from
+    // (fromX, fromY), hurt by how fast it was going (m/s). Unset: dropRider.
+    void setThrowRider(std::function<void(Entity pawn, float x, float y, float fromX, float fromY, float speed)> throwRider) {
+        throwRider_ = std::move(throwRider);
+    }
+    // Overturned ground vehicles so far, and riders thrown (tests, smoke).
+    uint64_t rollovers() const { return rollovers_; }
 
     // ---- Commands ----
     // A new machine of a def with an `aircraft` block, parked at (x, y) on the ground with its nose along `yaw`.
@@ -261,15 +290,22 @@ private:
     void pickTarget(Aircraft& a, const AircraftSpec& s);
     void crash(Aircraft& a);
     void letRiderOff(Aircraft& a);
+    void throwRiderOff(Aircraft& a, float speed);
+    void drive(Aircraft& a, const AircraftSpec& s, int64_t now);
+    void overturn(Aircraft& a, float side);
 
     Things& things_;
     CombatSystem& combat_;
     const DefDatabase& defs_;
     Rng& rng_;
     std::function<float(float, float)> ground_;
+    float boundW_ = 0.0f;  // 0: no edge
+    float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;
     std::function<bool(Entity)> canRide_;
     std::function<void(Entity, float, float)> dropRider_;
+    std::function<void(Entity, float, float, float, float, float)> throwRider_;
+    uint64_t rollovers_ = 0;
     std::vector<Aircraft> aircraft_;
     mutable std::deque<std::pair<DefId, AircraftSpec>> specs_;  // a deque: spec() pointers stay good as it grows
     uint32_t nextId_ = 1;

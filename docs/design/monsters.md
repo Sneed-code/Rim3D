@@ -147,6 +147,35 @@ scorcher's mini-flameblaster (`visual.flameStream`) throws a **stream of burning
 over its 1/15 s, so the ten-shot burst reads as one sustained jet arcing at about 14 m/s to the target, widening as it goes,
 splashing into burning pools where it lands, with a flame licking from the nozzle (`SpawnFlameStream`; no bullet tracer).
 
+## Remnant seraph (sneed 2026-12-04: "a floating sphere mechanoid, white ... a central scope that rotates 360 and fires pulse lasers, and spawns a magnetic field")
+
+`Mech_Seraph` (label "remnant seraph"), ours. A white floating sphere at `flight.height` 1.6 m (`SeraphHitboxes`), armed
+with `Gun_PulseLaser` (three-shot bursts of `Bullet_PulseLaser`: 11 damage, 35% AP, the charge bolt's model, set near
+the charge rifle). Model: Codex high, `tools/codex_assets/Mech_Seraph.md`. Its scope (`ScopeYaw`, pivot at the sphere's
+centre) turns all the way round to aim; fins `FinN/E/S/W` open with the field.
+
+**Magnetic field** (def block `magField`): up for `onSeconds` 8, down for `offSeconds` 12. `Sim::magFieldUp` works it
+out from the step and the entity, with no state, so nothing is saved. While it is up, a shot from outside `radius` 2 m
+is turned aside with chance `deflect` 0.6 (`CombatSystem` `fieldDeflect_`, a seeded roll). That gives a hit event of kind
+`Field` with no damage. The snapshot's `magField` lets Unreal draw the bubble (the Codex `FX_MagneticField`, in
+`UBlastFxSubsystem::AddFieldBubble`) and a ripple with blue arcs where a bullet was turned (`AddFieldRipple`). Melee and
+point-blank shots get through.
+
+## Hive insects (sneed 2026-12-04: "a flying insect ... stinger acid attack ... swipes with its talons ... loses limbs wings on death ... yellow blood ... and a ground version")
+
+`Chitinid_Razorwing` (flying, `flight.height` 1.5 m, `FlyingInsectHitboxes`; talons Slash 10 and an acid sting 14) and
+`Chitinid_Ravager` (ground, scythe claws Cut 17 and a bite 12). Both `race.chitinid`, numbers set beside the megascarab
+and megaspider. Both are in the Hive's `hive.insects`. `Acid` is a new damage type (elemental, burns). Models: Neon high,
+original designs (sneed's own exception to "no AI creatures", for these two only), `tools/neon_assets/Chitinid_*.md`.
+Every part sits fully on its own bone.
+
+- **Hive colours.** The Hive def's `hive.chitinColours` (6). Unreal picks one by the nearest hive's 40 m square and sets
+  it on the `BaseColorFactor` of the model's `*_Chitin` material slots (`ASimAnimalActor::TintChitin`). The grey chitin
+  texture takes the colour; the darker markings stay darker. Cosmetic.
+- **Death.** A dead insect goes the wreck way (`UpdateWreck`): its pose freezes, about half its limbs, wings and
+  abdomen pieces are thrown off, and it topples. Each piece spurts the insect's own yellow blood (`InsectBlood`
+  filth, via `UBloodSubsystem`) instead of a machine's sparks.
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

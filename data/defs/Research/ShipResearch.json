@@ -29,7 +29,7 @@
   ],
   "benchTier": 2,
   "unlocks": {
-   "Things": [
+   "Things": ["CryptosleepCasket", 
     "ShipCryptosleepCasket"
    ]
   },

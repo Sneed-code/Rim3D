@@ -155,6 +155,27 @@ RimWorld buildings the game lacked.
   destruction and faster sleep are not simulated (BACKLOG); they build, draw, use and make power.
 - **Remnant borer and breacher** (Neon high): see [monsters.md](monsters.md).
 
+#### Batch 19 (2026-12-04): the quad bike, the remnant seraph, five effects and 18 more
+
+sneed: "do 25 new codex assets sol 6.2 high ... a ridable quad bike (that you fall off of if it flips upside down!) ... a
+mechanoid floating sphere thats white ... a central scope that rotates around its center 360 that fires pulse lasers but
+also spawns a magnetic field ... sparks fire lightning etc ... make 5 of these". How the bike drives:
+[vehicles.md](vehicles.md). The seraph and the two Neon hive insects: [monsters.md](monsters.md). The effects:
+[blast-draw.md](blast-draw.md) "Codex effects".
+
+- **Codex high:** `Vehicle_QuadBike` (parts `Handlebar`, `SteerFL/FR`, `WheelFL/FR/BL/BR`, `ShockFL/FR/B`; drawn by
+  `UAircraftSubsystem`), `Mech_Seraph` (rigged: `ScopeYaw` about the sphere's centre, `ScopePitch`, `Muzzle`, fins),
+  `FX_SparkShower`, `FX_ElectricArc`, `FX_PlasmaImpact`, `FX_MagneticField`, `FX_PsychicDistortion` (prep kind `fx`,
+  art step `codex-fx`), and the RimWorld war-cluster buildings `PsychicDroner`, `WeatherController`, `SmokeSpewer`,
+  `SunBlocker`, `EMIDynamo`, `MechAssembler`, `Turret_ChargeBlaster` (the cluster's auto charge turret), plus
+  `CryptosleepCasket` and `InfiniteChemreactor`.
+- **Codex medium:** `Lightball`, `Loudspeaker`, `Burnbong`, `Autobong`, `Reliquary`, `SlabBed`, `PsychicEmanator`,
+  `PsychicAnimalPulser`, `SerumCentrifuge`.
+- Defs in `data/defs/Things/Batch19.json` use wiki numbers. The cluster buildings are 6x6 and so on in RimWorld but
+  briefed about 2 m across, so they carry `visual.scale` 2.5 (BuildingSubsystem draws the model that much bigger). What
+  the cluster buildings do (psychic drone, weather, smoke, dark, EMP), dance parties, drugs from bongs, relics and
+  serums are not simulated (BACKLOG). They build, draw and take damage.
+
 #### Batch 18 (2026-12-03): the jump pack, the kestrel gunship, the skyrider drone and 19 more
 
 sneed: "on neon high make: a jetpack (jump pack) (blue flames) ... a gun ship ... scaled to size and accurate ... also

@@ -71,6 +71,29 @@ public:
 	/** A big gun's muzzle flash: a hot tongue of flame out along `Direction`, `SizeCm` long, and a flash ball. */
 	bool SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm);
 
+	/** The Codex effects (batch 19, FxArtData.h), in the order of FxArtData::Names. */
+	enum class EFx : uint8
+	{
+		SparkShower,
+		ElectricArc,
+		PlasmaImpact,
+		MagneticField,
+		PsychicDistortion,
+	};
+	/** True when that effect's art (art step codex-fx) is there. */
+	bool HasFx(EFx Kind);
+	/**
+	 * One Codex effect played once at `At`: its 64-frame flipbook over `Seconds`, a camera-facing square `SizeCm` across
+	 * (with `Stretch` above 1 a long sprite kept along `Axis`, an arc or a beam), tinted and `Bright`. False without its art.
+	 */
+	bool SpawnFx(EFx Kind, const FVector& At, float SizeCm, float Seconds, const FLinearColor& Tint = FLinearColor::White, float Bright = 1.0f,
+		const FVector& Axis = FVector::ZeroVector, float Stretch = 1.0f);
+	/** A bullet turned aside by a magnetic field (a seraph's): a flash of the field where it was met, arcs crackling. */
+	void AddFieldRipple(const FVector& At, const FVector& Dir);
+	/** A magnetic field standing round `Centre` this frame (`RadiusCm`): the shimmering bubble, called each frame it is up. */
+	void AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt);
+	int32 GetFxPlayed() const { return FxPlayed; }
+
 	/** A scorch mark alone at a map point, with no blast over it (the smoke test pictures it clear of smoke). */
 	void AddScorchForTest(float MapX, float MapY, float RadiusM);
 
@@ -133,6 +156,11 @@ private:
 		Spark,
 		Haze,
 		Flame,  // a simulated flame (T_BlastFlame, FireSim.h) standing on its base, playing the fire's own motion
+		FxSpark,  // the Codex effects (M_FX_*, FxArtData.h), in the order of EFx
+		FxArc,
+		FxPlasma,
+		FxField,
+		FxPsychic,
 		Count,
 	};
 
@@ -228,6 +256,7 @@ private:
 	void Teardown();
 	/** True when M_BlastFlame (the simulated flame) is there: flames use it; else tongues of the fireball flipbook. */
 	bool bFlameArt = false;
+	int32 FxPlayed = 0;
 	FSprite& Add(EKind Kind);
 	void UpdateSprites(float DeltaTime, float Wind);
 	void UpdateLight(float DeltaTime);

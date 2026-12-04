@@ -48,8 +48,11 @@
    "insects": [
     "Megascarab",
     "Spelopede",
-    "Megaspider"
+    "Megaspider",
+    "Chitinid_Razorwing",
+    "Chitinid_Ravager"
    ],
+   "chitinColours": [[0.86, 0.66, 0.14], [0.62, 0.13, 0.08], [0.84, 0.8, 0.68], [0.32, 0.46, 0.16], [0.4, 0.24, 0.5], [0.15, 0.32, 0.55]],
    "jellyAmount": 20,
    "jellyIntervalDays": [
     0.433,
@@ -64,7 +67,7 @@
    "stats.maxHitPoints",
    "hive.spreadRange"
   ],
-  "ours": [
+  "ours": ["hive.chitinColours: the hive colours its insects are tinted with (sneed 2026-12-04), picked per area by Unreal", 
    "hive",
    "visual"
   ],
