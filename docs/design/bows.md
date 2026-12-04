@@ -25,12 +25,17 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
 - **The string**: the model's straight string is hidden. Two pieces of it (the same mesh, stretched) run from the limb
   tips to the nock.
 - **Nocked**: with an arrow ready the arrow sits on the string where the model has it.
-- **The draw**: while the bow is drawn (the player aiming with the right mouse button or holding the left one; an AI
+- **Up and set**: while the bow is up (the player aiming with the right mouse button or holding the left one; an AI
   aiming at its target) the stance plays the longbow pack's aim clip (`Hold_Bow` "aim",
-  `A_ProLongbowStandingAimOverdraw`): bow arm out. Once the nock is within the string arm's reach, the string hand's
-  fingers are brought onto it (the MakeHuman right-hand reach, the elbow back along the arrow and a little out), take it,
-  and pull it back to the cheek over the bow's draw time (see "The draw to the cheek").
-  The arrow lies from the nock across the shelf. Let go without a shot and the string eases back.
+  `A_ProLongbowStandingAimOverdraw`): bow arm out, and the string hand's fingers are set on the string at the nock (the
+  MakeHuman right-hand reach, the elbow back along the arrow and a little out), the string barely taken (only as far as
+  the hand must come to reach it).
+- **The draw**: only while the left mouse button is held (sneed 2026-12-04: "it draws automatically for me, it should be
+  undrawn until I click to draw"; an AI while it aims at its target) is the string pulled back to the cheek, over the
+  bow's draw time (see "The draw to the cheek"). The arrow lies from the nock across the shelf.
+- **The let-down**: R, a dive, a sprint or a weapon switch while drawing lets the string down without a shot
+  (`UFightSubsystem` `bBowLetDown`): it comes forward under control over about half a second, the hand riding it, and the
+  arrow stays nocked. Holding the button on after a let-down draws nothing until it is pressed again.
 - **Loosed**: on the sim's `ShotFired` the string is straight again at once and shivers for 0.35 s (7% of the draw, 11
   times a second); the nocked arrow is gone. The flying arrow is the arrow projectile's model (`visual.mesh`, drawn by
   `UFightSubsystem`'s tracers, stuck in the ground where it lands), and it now starts at the nocked arrow's point
@@ -47,7 +52,7 @@ attack speed), then release when you release. The draw determines the power: 1 s
 distance."
 
 A bow's `charge` block (`data/defs/Things/WeaponsMore.json`): **press** the left mouse button to nock and draw, **let go**
-to loose. The string comes back over `charge.drawSeconds` (short bow 0.65 s, recurve 0.7, greatbow 0.9) divided by the
+to loose, **R** to let it down (the panel says so). The string comes back over `charge.drawSeconds` (short bow 0.65 s, recurve 0.7, greatbow 0.9) divided by the
 archer's attack speed (`HealthSystem::attackSpeedFactor`; `CombatSystem::bowDrawSeconds`). A press shorter than
 `charge.minSeconds` (0.25 s, the nock) still nocks before it looses. Right mouse aims over the shoulder as with any gun.
 
@@ -56,7 +61,27 @@ archer's attack speed (`HealthSystem::attackSpeedFactor`; `CombatSystem::bowDraw
 The seconds held make the draw: `power = held x attack speed / drawFullSeconds` (1 s, 1.2 the greatbow), at least
 `drawMinPower` (0.15), at most 1 (`CombatSystem::drawPowerFor`). A bow is a spring: the arrow leaves at `power` times
 its full speed and with `power` squared of the energy, so the damage is `power`^2 times (Sim's ShootCommand,
-`Shooter::speedFactor` and `chargeFactor`). It is aimed as for a full draw, so a short draw falls short.
+`Shooter::speedFactor` and `chargeFactor`). sneed 2026-12-04 ("arrow shots should be pretty straight"): the speed does not
+fall all the way with the draw: `charge.drawMinSpeed` (0.5) of the full speed at no draw, rising evenly to all of it
+(`CombatSystem::drawSpeedFor`), so half a draw flies at 3/4 speed and reaches a little over half as far.
+
+### Aiming
+
+The arrow is aimed for the speed it actually leaves at, so a short draw goes where the crosshair is as long as it is in
+reach (it used to be aimed as for a full draw and fell short). sneed 2026-12-04: "it kind of fires too high but sometimes
+straight ... I can't even hit something 5 m in front of me": the crosshair a little off a near target was on the ground
+far behind it or on the sky (150 m), and the arrow was **lobbed** at that point, up to 45 degrees, far over the target.
+Now the player's arrow at a point past the bow's range, or out of its reach, flies **straight along the line** to it and
+drops on its way (Combat `launch`, `player`); within range it is aimed a little high so its drop brings it onto the point
+(a recurve over 25 m: about 2 degrees). Test: GunTweakTests "the player's arrow goes where the crosshair is".
+
+### Aiming up and down
+
+sneed 2026-12-04: "when I aim up or down the bow and my body holding it should too, like any ranged weapon ... seamless,
+not jarring". While the bow is up the whole upper body leans about the waist (the pawn's spine bend) to the line from the
+shoulders to what the crosshair is on (an AI: its target's chest), from 50 degrees down to 60 up, following smoothly
+(exponential, `WeaponBowPitchRate`) and easing in and out with the bow (`UWeaponDrawSubsystem::BowAimPitch`). Loosed, the
+drawn arrow leaves along the bow and eases onto the sim's flight over a few frames (`FightArrowSettleRate`).
 
 ### Real arrows
 

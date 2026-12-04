@@ -159,6 +159,16 @@ bool FSimMachineWreck::BreakOff(UWorld& World, UPoseableMeshComponent& Posed, in
 	{
 		return false;
 	}
+	if (bHasCore)
+	{
+		for (const int32 Bone : Limbs[LimbIndex].Bones)
+		{
+			if (BoneCore.IsValidIndex(Bone) && BoneCore[Bone])
+			{
+				return false;  // part of what is hauled
+			}
+		}
+	}
 	Limbs[LimbIndex].bGone = true;
 	return ThrowBones(World, Posed, Limbs[LimbIndex].Bones, Velocity, OutAt);
 }
@@ -183,7 +193,102 @@ bool FSimMachineWreck::BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed
 	return ThrowBones(World, Posed, Bones, Velocity, OutAt);
 }
 
-bool FSimMachineWreck::ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt)
+void FSimMachineWreck::SetCore(const UPoseableMeshComponent& Posed, const TArray<FName>& Keep, const TArray<FName>& Drop)
+{
+	const USkeletalMesh* Asset = Cast<USkeletalMesh>(Posed.GetSkinnedAsset());
+	if (!bReady || !Asset || Keep.IsEmpty())
+	{
+		return;
+	}
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	const auto Under = [&](int32 Bone, const TArray<FName>& Tops)
+	{
+		for (const FName& Name : Tops)
+		{
+			const int32 Top = Ref.FindBoneIndex(Name);
+			if (Top != INDEX_NONE && (Bone == Top || Ref.BoneIsChildOf(Bone, Top)))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	BoneCore.Init(false, Ref.GetNum());
+	bool bAny = false;
+	for (int32 B = 0; B < Ref.GetNum(); ++B)
+	{
+		BoneCore[B] = Under(B, Keep) && !Under(B, Drop);
+		bAny |= BoneCore[B];
+	}
+	bHasCore = bAny;
+}
+
+int32 FSimMachineWreck::BreakAllButCore(UWorld& World, UPoseableMeshComponent& Posed, const FVector& Velocity)
+{
+	const USkeletalMesh* Asset = Cast<USkeletalMesh>(Posed.GetSkinnedAsset());
+	if (!bReady || !bHasCore || !Asset)
+	{
+		return 0;
+	}
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	// Each bone not in the core goes with the highest bone above it that is not in the core either: one piece per group.
+	TMap<int32, TArray<int32>> Groups;
+	for (int32 B = 0; B < Ref.GetNum(); ++B)
+	{
+		if (BoneCore[B] || BoneGone[B])
+		{
+			continue;
+		}
+		int32 Top = B;
+		for (int32 Parent = Ref.GetParentIndex(Top); Parent >= 0 && !BoneCore[Parent]; Parent = Ref.GetParentIndex(Top))
+		{
+			Top = Parent;
+		}
+		Groups.FindOrAdd(Top).Add(B);
+	}
+	int32 Pieces = 0;
+	for (const TPair<int32, TArray<int32>>& Group : Groups)
+	{
+		FVector At;
+		const FVector Scatter(FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(0.0f, 40.0f));
+		if (ThrowBones(World, Posed, Group.Value, Velocity + Scatter, At, 0.12f))
+		{
+			++Pieces;
+		}
+	}
+	for (FLimb& Limb : Limbs)
+	{
+		bool bAllGone = true;
+		for (const int32 Bone : Limb.Bones)
+		{
+			bAllGone &= BoneGone[Bone];
+		}
+		Limb.bGone |= bAllGone;
+	}
+	return Pieces;
+}
+
+FBox FSimMachineWreck::RestBox(const USkinnedMeshComponent& Mesh, const FTransform& Frame) const
+{
+	FBox Box(ForceInit);
+	if (!bReady)
+	{
+		return Mesh.Bounds.GetBox().TransformBy(Frame.Inverse());
+	}
+	TArray<FMatrix44f> Skin;
+	MachineWreckSkin(Mesh, InvRef, Skin);
+	for (const int32 V : Samples)
+	{
+		const int32 Bone = VertexBone[V];
+		if (!BoneGone[Bone])
+		{
+			Box += Frame.InverseTransformPosition(FVector(Skin[Bone].TransformPosition(RefPosition[V])));
+		}
+	}
+	return Box;
+}
+
+bool FSimMachineWreck::ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale)
 {
 	TArray<bool> Mask;
 	Mask.Init(false, BoneGone.Num());
@@ -283,7 +388,8 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, 
 	Gib->SetChunk(Chunk);
 	const FVector Half = Box.GetExtent();
 	const float Rest = static_cast<float>(FMath::Min3(Half.X, Half.Y, Half.Z)) * 0.8f;
-	const FRotator Tumble(FMath::FRandRange(-420.0f, 420.0f), FMath::FRandRange(-420.0f, 420.0f), FMath::FRandRange(-420.0f, 420.0f));
+	const float Spin = 420.0f * TumbleScale;
+	const FRotator Tumble(FMath::FRandRange(-Spin, Spin), FMath::FRandRange(-Spin, Spin), FMath::FRandRange(-Spin, Spin));
 	Gib->Throw(Velocity, Tumble, FMath::Max(Rest, 4.0f), false);
 	AGoreGibActor::Track(Gib);
 	return true;

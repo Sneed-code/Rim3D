@@ -21,6 +21,8 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "BloodSubsystem.h"
 #include "CreatorPeople.h"
 #include "FightSubsystem.h"
@@ -200,6 +202,11 @@ namespace
 		int32 HitRifle = 0;
 		TArray<int32> BowGuns;
 		int32 BowTour = 0;
+		// -GunRangeOnly=wreck (or after the bows): a centroid killed beside you and lifted with X (monsters.md "Wrecks").
+		bool bOnlyWreck = false;
+		colony::Entity WreckThing = colony::kNoEntity;
+		int32 BowHitsBefore = 0;
+		int32 BowAimShots = 0;
 		bool bBowFired = false;
 		// Shift/Ctrl+P: the gunship just spawned gets its patrol order this many ticks on, over this spot.
 		int32 AirPatrolWait = 0;
@@ -532,6 +539,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			FParse::Value(FCommandLine::Get(), TEXT("GunRangeOnly="), Only);
 			State->bOnlyHit = Only.Contains(TEXT("hit"));
 			State->bOnlyBows = Only.Contains(TEXT("bow"));
+			State->bOnlyWreck = Only.Contains(TEXT("wreck"));
 		}
 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
 		State->bMachines = FParse::Param(FCommandLine::Get(), TEXT("GunRangeMachines"));
@@ -1181,6 +1189,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		switch (State->Step)
 		{
 			case 0:  // pick the gun, look at the field
+				if (State->Gun == 0 && State->bOnlyWreck && !State->bOnlyHit && !State->bOnlyBows)
+				{
+					Next(33);
+					break;
+				}
 				if (State->Gun == 0 && (State->bOnlyHit || State->bOnlyBows))
 				{
 					for (int32 i = 0; i < GunCount; ++i)
@@ -1852,7 +1865,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					{
 						Fail(TEXT("gunrange: no arrow left from a nocked arrow"));
 					}
-					Next(99);
+					Next(State->BowGuns.IsEmpty() ? 99 : 32);
 					break;
 				}
 				const int32 BowIndex = State->BowGuns[State->BowTour];
@@ -1889,8 +1902,25 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						Notes.Add(FString::Printf(TEXT("gunrange: bow %s %s: models on the archer:%s"), *Name, What, *Worn));
 					}
 				};
-				// Ready, then aimed (drawn) from 2.2 s; loosed at 4.6 s; the next arrow nocked after.
+				// Ready, then aimed (up and set, not drawn) from 2.2 s, drawn (the button held) from 2.7 s; loosed at 4.6 s; the
+				// next arrow nocked after (sneed 2026-12-04: undrawn until the button is held).
 				Body->SetScriptedAim(T > 2.2f && T < 4.6f);
+				Fight->SetScriptedBowDraw(T > 2.7f && T < 4.6f);
+				if (At(2.6f))
+				{
+					Picture(*FString::Printf(TEXT("bow_%s_set"), *Name));
+					BowNote(TEXT("set (aimed, not drawn)"));
+					float SetDrawCm = 0.0f, SetHook = 0.0f;
+					int32 SetArrow = -1;
+					if (BowDraw && BowDraw->GetBowState(State->Player, SetDrawCm, SetHook, SetArrow))
+					{
+						PhaseNumbers.Add(FString::Printf(TEXT("bow_%s_set_draw_cm"), *Name), SetDrawCm);
+						if (SetDrawCm > 15.0f)
+						{
+							Fail(FString::Printf(TEXT("gunrange: bow %s drawn %.1f cm just by aiming (it must stay undrawn until the button is held)"), *Name, SetDrawCm));
+						}
+					}
+				}
 				const ASimPawnActor* Me = PlayerActor();
 				const UStaticMeshComponent* BowMesh = BowDraw ? BowDraw->GetHandsComponent(State->Player) : nullptr;
 				const FVector BowAt = BowMesh && BowMesh->IsVisible() ? BowMesh->Bounds.Origin : (Me ? Me->GetActorLocation() + FVector(0.0, 0.0, 120.0) : FVector::ZeroVector);
@@ -1932,7 +1962,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				{
 					ShotDone();
 					Body->SetScriptedAim(true);
-					if (Fight->Fire())
+					if (Fight->Fire(1.0f))
 					{
 						State->bBowFired = true;
 						State->StepTime = 4.6f;
@@ -1960,6 +1990,162 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					ShotDone();
 					++State->BowTour;
 					Next(31);
+				}
+				break;
+			}
+			case 32:  // a bow aimed: three full draws at the nearest target, then looking up and down (bows.md "Aiming")
+			{
+				const float T = State->StepTime;
+				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
+				const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+				if (T < Dt * 1.5f)
+				{
+					G->SelectGun(State->BowGuns[0]);
+					State->BowHitsBefore = Fight->GetPawnHitsSeen();
+					State->BowAimShots = 0;
+				}
+				Body->SetScriptedAim(true);
+				if (T < 6.0f)
+				{
+					AimAtNearest();
+					// Each shot: held 1.1 s, loosed at full draw.
+					bool bDrawing = false;
+					for (const float Shot : {2.0f, 3.6f, 5.2f})
+					{
+						bDrawing |= T > Shot - 1.1f && T < Shot;
+						if (At(Shot) && Fight->Fire(1.0f))
+						{
+							++State->BowAimShots;
+						}
+					}
+					Fight->SetScriptedBowDraw(bDrawing);
+				}
+				else
+				{
+					// Up 35 degrees, then down 25: the bow and the upper body follow (held drawn).
+					const float WantPitch = T < 7.6f ? 35.0f : -25.0f;
+					Body->Look(0.0f, FMath::Clamp(WantPitch - Body->GetPitch(), -90.0f * Dt, 90.0f * Dt));
+					Fight->SetScriptedBowDraw(true);
+					const ASimPawnActor* Me = PlayerActor();
+					if (Me && T > 6.8f)
+					{
+						const FVector Mid = Me->GetActorLocation() + FVector(0.0, 0.0, 120.0);
+						const FVector Side = FVector::CrossProduct(FVector::UpVector, Me->GetActorForwardVector().GetSafeNormal2D()).GetSafeNormal();
+						ShotLook(Mid + Side * 320.0 + FVector(0.0, 0.0, 20.0), Mid);
+					}
+				}
+				for (const TPair<float, const TCHAR*> Look : {TPair<float, const TCHAR*>(7.4f, TEXT("up")), TPair<float, const TCHAR*>(9.2f, TEXT("down"))})
+				{
+					if (At(Look.Key))
+					{
+						const float Lean = BowDraw ? BowDraw->GetBowLean(State->Player) : 0.0f;
+						Picture(*FString::Printf(TEXT("bow_aim_%s"), Look.Value), false);
+						Notes.Add(FString::Printf(TEXT("gunrange: bow aimed %s: view pitch %.1f, the archer leans %.1f deg"), Look.Value, Body->GetPitch(), Lean));
+						PhaseNumbers.Add(FString::Printf(TEXT("bow_lean_%s"), Look.Value), Lean);
+						const bool bUp = FCString::Strcmp(Look.Value, TEXT("up")) == 0;
+						if (bUp ? Lean < 15.0f : Lean > -10.0f)
+						{
+							Fail(FString::Printf(TEXT("gunrange: the bow aimed %s leaned only %.1f deg (it must follow the aim)"), Look.Value, Lean));
+						}
+					}
+				}
+				if (At(6.0f))
+				{
+					const int32 Hits = Fight->GetPawnHitsSeen() - State->BowHitsBefore;
+					Notes.Add(FString::Printf(TEXT("gunrange: bow aimed at the nearest target: %d arrows loosed, %d hit a body"), State->BowAimShots, Hits));
+					PhaseNumbers.Add(TEXT("bow_aimed_hits"), Hits);
+					if (State->BowAimShots >= 2 && Hits == 0)
+					{
+						Fail(FString::Printf(TEXT("gunrange: %d of %d full-draw arrows at the target in the crosshair hit it"), Hits, State->BowAimShots));
+					}
+				}
+				if (T > 9.5f)
+				{
+					ShotDone();
+					Fight->SetScriptedBowDraw(false);
+					Body->SetScriptedAim(false);
+					Next(33);
+				}
+				break;
+			}
+			case 33:  // a centroid killed beside you, then lifted with X: only its head piece rides on your back
+			{
+				const float T = State->StepTime;
+				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
+				const ASimPawnActor* Me = PlayerActor();
+				colony::Sim* WreckSim = const_cast<colony::Sim*>(B->GetSim());
+				const colony::ThingView* MeView = B->GetCurrentSnapshot().find(State->Player);
+				if (At(Dt) && MeView)
+				{
+					B->Submit(colony::SpawnThingCommand{"Mech_Centipede", colony::CellPos{FMath::FloorToInt32(MeView->x) + 4, FMath::FloorToInt32(MeView->y), 0}});
+				}
+				if (State->WreckThing == colony::kNoEntity && T > 0.3f)
+				{
+					for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+					{
+						if (View.def.valid() && B->GetDefs()->get(View.def).defName() == "Mech_Centipede")
+						{
+							State->WreckThing = View.id;
+							break;
+						}
+					}
+				}
+				const colony::ThingView* WreckView = State->WreckThing != colony::kNoEntity ? B->GetCurrentSnapshot().find(State->WreckThing) : nullptr;
+				if (WreckView && !WreckView->dead && T > 0.6f && T < 3.0f)
+				{
+					B->Submit(colony::DamagePawnCommand{State->WreckThing, "Bullet", 400.0f, 0});
+				}
+				const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+				const ASimAnimalActor* Wreck = Machines && State->WreckThing != colony::kNoEntity ? Machines->FindAnimal(State->WreckThing) : nullptr;
+				if (Wreck && T > 3.0f && T < 4.0f)
+				{
+					const FVector Mid = Wreck->GetActorLocation() + FVector(0.0, 0.0, 80.0);
+					ShotLook(Mid + FVector(500.0, 350.0, 300.0), Mid);
+				}
+				if (At(3.6f))
+				{
+					Picture(TEXT("wreck_lying"), false);
+				}
+				if (At(4.2f) && WreckView && WreckSim && WreckSim->things().spawned(State->Player))
+				{
+					// Beside its middle, then X.
+					colony::Position& Pos = WreckSim->things().registry().get<colony::Position>(State->Player);
+					Pos.x = WreckView->x - 1.2f;
+					Pos.y = WreckView->y;
+					B->Submit(colony::CarryPawnCommand{State->Player, State->WreckThing, false});
+				}
+				if (Me && T > 6.0f && T < 8.4f)
+				{
+					const FVector Mid = Me->GetActorLocation() + FVector(0.0, 0.0, 110.0);
+					const FVector Fwd = Me->GetActorForwardVector().GetSafeNormal2D();
+					const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+					ShotLook(T < 7.2f ? Mid + Side * 380.0 + FVector(0.0, 0.0, 40.0) : Mid - Fwd * 300.0 + Side * 200.0 + FVector(0.0, 0.0, 120.0), Mid);
+				}
+				if (At(7.0f))
+				{
+					Picture(TEXT("wreck_carried_side"), false);
+				}
+				if (At(8.2f))
+				{
+					Picture(TEXT("wreck_carried_back"), false);
+					const bool bCarried = Wreck && Wreck->IsWreckCarried();
+					const float Size = Wreck ? Wreck->GetWreckCarriedSizeCm() : 0.0f;
+					Notes.Add(FString::Printf(TEXT("gunrange: wreck: centroid %s, dead %d, carried %d, what rides is %.0f cm at its longest, %d pieces came off"),
+						Wreck ? TEXT("drawn") : TEXT("not drawn"), WreckView && WreckView->dead ? 1 : 0, bCarried ? 1 : 0, Size, Wreck ? Wreck->GetLimbsThrown() : 0));
+					PhaseNumbers.Add(TEXT("wreck_carried_cm"), Size);
+					if (!bCarried)
+					{
+						Fail(TEXT("gunrange: the dead centroid was not lifted onto the back"));
+					}
+					else if (Size > 300.0f)
+					{
+						Fail(FString::Printf(TEXT("gunrange: the carried centroid is %.0f cm long (only its head piece should ride)"), Size));
+					}
+				}
+				if (T > 8.5f)
+				{
+					ShotDone();
+					Next(99);
 				}
 				break;
 			}

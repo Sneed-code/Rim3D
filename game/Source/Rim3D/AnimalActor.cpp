@@ -622,7 +622,10 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 		Body->bPauseAnims = true;
 		Body->bNoSkeletonUpdate = true;
 		WreckBase = GetActorQuat();
-		Wreck.Init(*Posed);
+		if (Wreck.Init(*Posed))
+		{
+			Wreck.SetCore(*Posed, Model.Rig.CoreKeep, Model.Rig.CoreDrop);
+		}
 		// It topples one way or the other; a tall machine goes right over, a low one slumps.
 		const FBox Box = Posed->Bounds.GetBox();
 		const FVector Size = Box.GetSize();
@@ -690,20 +693,43 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 		{
 			bWreckCarried = true;
 			WreckCarryFrom = GetActorTransform();
-			for (int32 L = 0; L < Wreck.GetLimbCount(); ++L)
+			if (Wreck.HasCore())
 			{
-				FVector At;
-				if (!Wreck.IsGone(L) && Wreck.BreakOff(*World, *Posed, L, FVector(FMath::FRandRange(-80.0f, 80.0f), FMath::FRandRange(-80.0f, 80.0f), 60.0f), At))
+				// Only the hauled part goes up (a centroid's head and turret dome); the rest stays where it lay.
+				LimbsThrown += Wreck.BreakAllButCore(*World, *Posed, FVector(0.0, 0.0, 40.0));
+			}
+			else
+			{
+				for (int32 L = 0; L < Wreck.GetLimbCount(); ++L)
 				{
-					++LimbsThrown;
+					FVector At;
+					if (!Wreck.IsGone(L) && Wreck.BreakOff(*World, *Posed, L, FVector(FMath::FRandRange(-80.0f, 80.0f), FMath::FRandRange(-80.0f, 80.0f), 60.0f), At))
+					{
+						++LimbsThrown;
+					}
 				}
 			}
-			WreckCoreLocal = GetActorTransform().InverseTransformPosition(Wreck.RestCentre(*Posed));
+			WreckCoreBox = Wreck.RestBox(*Posed, GetActorTransform());
+			WreckCoreLocal = WreckCoreBox.IsValid ? WreckCoreBox.GetCenter() : GetActorTransform().InverseTransformPosition(Wreck.RestCentre(*Posed));
 		}
 		const FVector Facing = FVector(CarrierView->facingX, CarrierView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
 		// On its back across the carrier's shoulders: tipped back along the spine, its middle behind the shoulder blades.
 		const FQuat OnBack = FQuat(FVector::CrossProduct(FVector::UpVector, Facing).GetSafeNormal(), FMath::DegreesToRadians(-75.0f)) * Facing.ToOrientationQuat();
-		const FVector BackPoint = CarrierAt + FVector::UpVector * 120.0 - Facing * 32.0;
+		// Its front face sits just behind the carrier's back (sneed 2026-12-04: "the thing is inside my chest"): the most
+		// forward point of what is carried, turned as it rides, stays WreckBackGapCm behind the carrier's middle.
+		double Front = 32.0;
+		if (WreckCoreBox.IsValid)
+		{
+			Front = -TNumericLimits<double>::Max();
+			for (int32 Corner = 0; Corner < 8; ++Corner)
+			{
+				const FVector P((Corner & 1) ? WreckCoreBox.Max.X : WreckCoreBox.Min.X, (Corner & 2) ? WreckCoreBox.Max.Y : WreckCoreBox.Min.Y,
+					(Corner & 4) ? WreckCoreBox.Max.Z : WreckCoreBox.Min.Z);
+				Front = FMath::Max(Front, FVector::DotProduct(OnBack.RotateVector(P - WreckCoreLocal), Facing));
+			}
+			Front += WreckBackGapCm;
+		}
+		const FVector BackPoint = CarrierAt + FVector::UpVector * 120.0 - Facing * Front;
 		const FVector OnBackAt = BackPoint - OnBack.RotateVector(WreckCoreLocal);
 		float Share = 1.0f;
 		if (CarrierView->carryPhase == 1)

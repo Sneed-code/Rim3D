@@ -130,10 +130,16 @@ public:
 	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
 	bool GetBowArrowTip(colony::Entity Pawn, FVector& OutTip) const;
 	bool GetBowState(colony::Entity Pawn, float& OutDrawCm, float& OutHook, int32& OutArrow) const;
+	/** How far a bow's archer leans with the aim now (degrees, up positive; 0 with no bow up). */
+	float GetBowLean(colony::Entity Pawn) const;
 	/** The drawn string pieces for the smokes: each one's length, middle in the bow's space and whether it shows. */
 	FString DescribeBowString(colony::Entity Pawn) const;
-	/** Whether the pawn's bow is being drawn now (aimed, the trigger held, or an AI's aim at its target). */
+	/** Whether the pawn's bow is up now (aimed, the trigger held, or an AI's aim at its target): the aim stance, the
+	 *  string hand set on the string. */
 	bool IsBowDrawing(const colony::ThingView& View, bool bControlled) const;
+	/** Whether its string is being pulled back now: the player only while the trigger is held (sneed 2026-12-04: "it
+	 *  draws automatically for me, it should be undrawn until I click to draw"), an AI while it aims at its target. */
+	bool IsBowPulling(const colony::ThingView& View, bool bControlled) const;
 	/** Tests: bows set up (a string and an arrow part found), shots seen loosed from one, frames a bow was held drawn, and
 	 *  the longest draw seen (cm). */
 	int32 GetBowsMade() const { return BowsMade; }
@@ -273,6 +279,9 @@ private:
 		 *  the hands have goals from this drawing (so it lets them go once). */
 		float AimBlend = 0.0f;
 		float BlockBlend = 0.0f;
+		/** A bow up (aimed or drawn), eased 0 to 1, and the pitch its upper body leans to (degrees, up positive). */
+		float BowUp = 0.0f;
+		float BowPitch = 0.0f;
 		/** A two-handed melee weapon at rest in the main hand only (sneed 2026-12-01), 0 to 1, and how long it has been at rest. */
 		float RestBlend = 0.0f;
 		float RestSeconds = 0.0f;
@@ -370,6 +379,10 @@ private:
 	int32 GlowingBladesShown = 0;
 	bool MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown, colony::DefId Def, const FGunRangeGun* Art);
 	void UpdateStance(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, bool bControlled);
+	/** A bow held up in its aim stance (bows.md "Aiming up and down"). */
+	bool BowStanceUp(const ASimPawnActor& Actor, const colony::ThingView& View, const colony::WeaponHold& Hold, bool bControlled, bool bStance) const;
+	/** The pitch (degrees, up positive) from the archer's shoulders to what it shoots at. */
+	float BowAimPitch(const ASimPawnActor& Actor, const colony::ThingView& View, bool bControlled) const;
 	/** Holds the weapon at its style's place on the body and puts both hands on its grips (the arm solver's goals);
 	 *  OutWeaponInHand is the weapon in the main hand bone's space. False when the hold has no place or the body no
 	 *  MakeHuman hands (the weapon then follows the hand as before). */

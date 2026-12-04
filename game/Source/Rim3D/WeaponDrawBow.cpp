@@ -38,6 +38,8 @@ namespace
 	/** How fast the string hand takes the string (per second, 0 to 1) and lets it down without a shot. */
 	constexpr float BowHookRate = 7.0f;
 	constexpr float BowLetDownRate = 4.0f;
+	/** A draw let down without a shot comes forward under control, slower than it was pulled (per second, 0 to 1). */
+	constexpr float BowEaseForwardRate = 2.2f;
 	/** Once the hand has the string, how long it takes to pull it back to full draw (seconds; the quickest bow's RimWorld
 	 *  warmup is 0.675 s, the hand's reach takes the first 1/7 s). */
 	constexpr float BowPullSeconds = 0.45f;
@@ -174,8 +176,18 @@ bool UWeaponDrawSubsystem::IsBowDrawing(const colony::ThingView& View, bool bCon
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
 	const bool bAimed = Protagonist && Protagonist->GetBody() && Protagonist->GetBody()->GetAimBlend() > 0.3f;
-	const bool bHeld = Fight && Fight->GetChargeHeld() >= 0.0f;
+	const bool bHeld = Fight && (Fight->GetChargeHeld() >= 0.0f || Fight->IsScriptedBowDraw());
 	return bAimed || bHeld;
+}
+
+bool UWeaponDrawSubsystem::IsBowPulling(const colony::ThingView& View, bool bControlled) const
+{
+	if (!bControlled)
+	{
+		return View.fightTarget != colony::kNoEntity;
+	}
+	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+	return Fight && (Fight->GetChargeHeld() >= 0.0f || Fight->IsScriptedBowDraw());
 }
 
 void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, bool bShow, bool bInHands, bool bControlled,
@@ -290,8 +302,11 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// the arm's reach, and pulled on from there.
 	(void)bNear;
 	Shown.bBowHooked = bDrawing;
-	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
-	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f;
+	// Let go while still pulled back (a let-down, or the bow lowered mid-draw): the hand rides the string forward slowly.
+	const float UnhookRate = Shown.BowPull > 0.05f ? BowEaseForwardRate * 1.5f : BowLetDownRate;
+	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : UnhookRate);
+	// Set on the string while it is up; pulled back only while the trigger is held (an AI: while it aims).
+	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f && IsBowPulling(View, bControlled);
 	// Nocked and drawn over the bow's draw time at the archer's attack speed (sneed 2026-12-03: "draw slowly over 0.7 s,
 	// sped up by attack speed"); the hand's reach takes the first 1/7 s.
 	float PullSeconds = BowPullSeconds;
@@ -300,7 +315,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		const float DrawSeconds = PullBridge->GetSim()->combat().bowDrawSeconds(View.id, View.weapon);
 		PullSeconds = DrawSeconds > 0.0f ? FMath::Max(0.12f, DrawSeconds - 1.0f / BowHookRate) : BowPullSeconds;
 	}
-	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / PullSeconds : BowLetDownRate);
+	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / PullSeconds : BowEaseForwardRate);
 	if (!Shown.bBowHooked && Shown.BowHook <= 0.0f)
 	{
 		Shown.BowPull = 0.0f;
@@ -461,6 +476,12 @@ bool UWeaponDrawSubsystem::GetBowState(colony::Entity Pawn, float& OutDrawCm, fl
 		}
 	}
 	return false;
+}
+
+float UWeaponDrawSubsystem::GetBowLean(colony::Entity Pawn) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	return Found ? Found->BowPitch * MeleePose::EaseInOut(Found->BowUp) : 0.0f;
 }
 
 FString UWeaponDrawSubsystem::DescribeBowString(colony::Entity Pawn) const
