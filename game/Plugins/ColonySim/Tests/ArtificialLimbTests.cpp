@@ -234,7 +234,7 @@ TEST_CASE("Artificial limbs: the blow that would take a living limb off breaks t
     // Broken twice it stays broken, and says so once.
     CHECK_FALSE(sim.health().blastTear(pawn, arm, 500.0f));
     log.step(sim);
-    const long broken = std::count_if(log.events.begin(), log.events.end(), [](const Event& e) { return e.type == EventType::ArtificialLimbBroken; });
+    const auto broken = std::count_if(log.events.begin(), log.events.end(), [](const Event& e) { return e.type == EventType::ArtificialLimbBroken; });
     // (sim.events() only holds the last step's; the two breaks above came between steps)
     CHECK(broken <= 2);
     // Fully repaired it works again.
