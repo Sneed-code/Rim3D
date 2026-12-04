@@ -870,6 +870,48 @@ public:
     }
 };
 
+// RepairLimbs (sneed 2026-12-04, docs/design/artificial-limbs.md): a colonist or prisoner with a damaged artificial limb,
+// mended where it is by anyone in the Crafting work type: one's own limb any time, someone else's while it is down, in bed
+// or standing about (a busy one is not chased round the map).
+class RepairLimbsGiver final : public WorkGiver {
+public:
+    const char* task() const override { return "RepairLimbs"; }
+
+    void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
+        const entt::registry& reg = jobs.things().registry();
+        if (!jobs.canUseHands(pawn) || reg.all_of<Animal>(pawn)) {
+            return;
+        }
+        const Position& at = reg.get<Position>(pawn);
+        for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
+            if (health.added.empty() || pos.level != at.level || !medicalColonist(reg, patient) || jobs.health().repairable(patient).empty()) {
+                continue;
+            }
+            const MentalBreaker* breaker = reg.try_get<MentalBreaker>(patient);
+            if (breaker != nullptr && breaker->active) {
+                continue;
+            }
+            if (patient != pawn && !health.downed && !jobs.lyingInBed(patient)) {
+                const Worker* busy = reg.try_get<Worker>(patient);
+                if (busy != nullptr && busy->job.type != JobType::None && busy->job.type != JobType::Wait) {
+                    continue;
+                }
+            }
+            out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, workGiverDistSq(at, pos), 0, 0, false, CellPos{}});
+        }
+    }
+
+    bool makeJob(JobSystem& jobs, Entity, const WorkCandidate& candidate, Job& out) override {
+        if (jobs.health().repairable(candidate.target.thing).empty()) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::RepairLimb;
+        out.thing = candidate.target.thing;
+        return true;
+    }
+};
+
 // Rescue (WorkGiver_RescueDowned): a downed colonist that no bed holds goes to the best free bed.
 class RescueGiver final : public WorkGiver {
 public:
@@ -1353,6 +1395,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     givers.push_back(std::make_unique<DeepWorkGiver>("DrillDeep", DeepWorkKind::Drill));
     givers.push_back(std::make_unique<CleanFilthGiver>());
     givers.push_back(std::make_unique<TendPatientsGiver>());
+    givers.push_back(std::make_unique<RepairLimbsGiver>());
     givers.push_back(std::make_unique<RescueGiver>());
     givers.push_back(std::make_unique<OperateGiver>());
     givers.push_back(std::make_unique<GoToMedicalBedGiver>());

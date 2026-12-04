@@ -189,6 +189,10 @@ enum class EventType : uint8_t {
     PawnGibbed,       // a corpse with nothing left on it but the trunk burst into gibs (docs/design/body-health.md part F,
                       // "Trunks burst"): `thing` the body (it stays as a record; Unreal hides it and throws the gibs),
                       // `amount` the damage piled past 0 that burst it, `cell` where it lay
+    // Artificial limbs (docs/design/artificial-limbs.md).
+    ArtificialLimbBroken,  // a blow that would have taken a living pawn's limb off broke its artificial limb instead: `thing` the
+                           // pawn, `part` the body part it is fitted on, `def` its Hediffs def, `count` its LimbTier
+    ArtificialLimbRepaired,  // `thing` repaired `target`'s artificial limb (`part`), `amount` the hit points it took off the damage
 };
 
 // What stopped a projectile (ProjectileHit).

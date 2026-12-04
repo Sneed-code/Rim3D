@@ -376,6 +376,78 @@ JobSystem::StepResult JobSystem::walkToPatient(Entity pawn, Job& job, std::strin
     return walkTo(pawn, job, cellOf(there), why);
 }
 
+// ---- RepairLimb (sneed 2026-12-04, docs/design/artificial-limbs.md) ----------------------------------------------
+// Anyone who can craft mends a damaged artificial limb where its owner stands: no bed, no doctor, no surgery. The work is
+// MedicineRules artificialLimbs.repairSeconds for a fully broken limb, done in repairStepSeconds chunks so a patient who
+// walks off keeps what was done.
+
+bool JobSystem::failCheckRepairLimb(Entity pawn, Job& job, std::string& why) {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(job.thing) || !reg.all_of<Health>(job.thing) || reg.get<Health>(job.thing).dead) {
+        why = "the patient is gone";
+        return false;
+    }
+    if (!canUseHands(pawn)) {
+        why = "it can't use its hands";
+        return false;
+    }
+    if (health_.repairable(job.thing).empty()) {
+        why = "nothing left to repair";
+        return false;
+    }
+    return true;
+}
+
+JobSystem::StepResult JobSystem::limbRepairWork(Entity pawn, Job& job, std::string& why) {
+    entt::registry& reg = things_.registry();
+    const Entity patient = job.thing;
+    const std::vector<LimbRepair> damaged = health_.repairable(patient);
+    if (damaged.empty()) {
+        return StepResult::Next;
+    }
+    if (patient != pawn && medDistSq(reg.get<Position>(pawn), reg.get<Position>(patient)) > kMedReach * kMedReach) {
+        if (job.repaths < maxRepaths_) {
+            ++job.repaths;
+            ++stats_.repaths;
+            job.step = 0;  // it walked off: follow it
+            job.walk = 0;
+            return StepResult::Running;
+        }
+        why = "the patient moved away";
+        return StepResult::Failed;
+    }
+    const double speed = health_.capacityValue(pawn, "Manipulation") * workFactor(pawn);
+    if (speed <= 0.0) {
+        why = "it can't see to work";
+        return StepResult::Failed;
+    }
+    if (job.walk == 0) {
+        job.walk = 2;
+        pawnDid(pawn, PawnAction::Repair, patient);
+    }
+    const Def* rules = defs_.find("Rules", "MedicineRules");
+    const float total = rules != nullptr ? static_cast<float>(rules->number("artificialLimbs.repairSeconds", 240.0)) : 240.0f;
+    const float chunk = rules != nullptr ? static_cast<float>(rules->number("artificialLimbs.repairStepSeconds", 30.0)) : 30.0f;
+    job.progress += static_cast<float>(speed);
+    if (job.progress < std::max(1.0f, chunk)) {
+        return StepResult::Running;
+    }
+    job.progress = 0.0f;
+    const LimbRepair& worst = damaged.front();
+    const float fixed = health_.repairPart(patient, worst.part, worst.maxHp * std::max(1.0f, chunk) / std::max(1.0f, total));
+    if (fixed > 0.0f) {
+        Event e;
+        e.type = EventType::ArtificialLimbRepaired;
+        e.thing = pawn;
+        e.target = patient;
+        e.part = worst.part;
+        e.amount = fixed;
+        events_.push_back(std::move(e));
+        learnSkill(pawn, "Crafting", fixed * 2.0f);
+    }
+    return health_.repairable(patient).empty() ? StepResult::Next : StepResult::Running;
+}
+
 JobSystem::StepResult JobSystem::tendWork(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     const Entity patient = job.thing;

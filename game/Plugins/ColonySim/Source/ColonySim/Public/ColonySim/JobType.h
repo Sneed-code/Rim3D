@@ -59,6 +59,7 @@ enum class JobType : uint8_t {
     RemoveFloor,       // walk next to a cell marked to have its floor taken up and take it up (docs/design/build-menu.md)
     Earthworks,        // walk to ground planned flat and dig or fill it (docs/design/earthworks.md)
     WindowWork,        // walk next to a wall marked for a window and cut it, glaze it or fill it in (docs/design/windows.md)
+    RepairLimb,        // walk to a colonist (or stay, for one's own) and mend its damaged artificial limb (docs/design/artificial-limbs.md)
 };
 
 COLONY_API const char* jobTypeName(JobType type);
