@@ -931,6 +931,12 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		return false;
 	}
 	WreckBodyRelative = Body->GetRelativeTransform();
+	// The falling body is its own thing in the world: nothing that moves the actor drags it along.
+	Body->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	WreckActorAt = GetActorLocation();
+	bWreckMoveLogged = false;
+	Root->TransformUpdated.RemoveAll(this);
+	Root->TransformUpdated.AddUObject(this, &ASimAnimalActor::OnWreckRootMoved);
 	Body->SetVisibility(true);
 	Body->SetCastShadow(true);
 	Body->bNoSkeletonUpdate = false;
@@ -960,6 +966,8 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		Body->SetAllBodiesSimulatePhysics(false);
 		Body->bBlendPhysics = false;
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Root->TransformUpdated.RemoveAll(this);
+		Body->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		Body->SetRelativeTransform(WreckBodyRelative);
 		return false;
 	}
@@ -1058,6 +1066,17 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 	}
 }
 
+void ASimAnimalActor::OnWreckRootMoved(USceneComponent* /*Moved*/, EUpdateTransformFlags /*Flags*/, ETeleportType /*Teleport*/)
+{
+	if (bWreckRagdoll && !bWreckMoveLogged && FVector::Dist(GetActorLocation(), WreckActorAt) > 100.0)
+	{
+		bWreckMoveLogged = true;
+		UE_LOG(LogTemp, Warning, TEXT("WreckMoved %s: actor went from %s to %s while a ragdoll; body at %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
+			*WreckActorAt.ToCompactString(), *GetActorLocation().ToCompactString(), *Body->GetComponentLocation().ToCompactString());
+		FDebug::DumpStackTraceToLog(TEXT("WreckMoved stack"), ELogVerbosity::Warning);
+	}
+}
+
 FBox ASimAnimalActor::GetWreckBodyBox() const
 {
 	FBox Box(ForceInit);
@@ -1113,6 +1132,7 @@ void ASimAnimalActor::EndWreckRagdoll()
 	}
 	bWreckRagdoll = false;
 	bWreckAsleep = false;
+	Root->TransformUpdated.RemoveAll(this);
 	// The pose it lies in goes onto a poseable copy at the same place, which the carry (and the set-down fall) moves.
 	if (!Posed)
 	{

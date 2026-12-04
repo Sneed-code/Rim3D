@@ -164,6 +164,10 @@ private:
 	/** Keeps the slab under a ragdoll that moves (a blast), and puts it to sleep once it lies still. */
 	void UpdateWreckRagdoll(const USimSubsystem& Bridge, float GameDelta);
 	FTransform WreckBodyRelative;
+	/** Diagnostics: where the actor stood when the ragdoll began; logs (once, with a stack) whatever moves it after. */
+	FVector WreckActorAt = FVector::ZeroVector;
+	bool bWreckMoveLogged = false;
+	void OnWreckRootMoved(USceneComponent* Moved, EUpdateTransformFlags Flags, ETeleportType Teleport);
 	FVector WreckFloorAnchor = FVector::ZeroVector;
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> WreckFloor;

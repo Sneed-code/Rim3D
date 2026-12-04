@@ -404,7 +404,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			{
 				return;
 			}
-			const FVector Target = (Actor->IsWreckRagdoll() ? Actor->GetBody()->Bounds.Origin : Actor->GetActorLocation());
+			const FVector Target = Actor->IsWreckRagdoll() && Actor->GetWreckBodyBox().IsValid ? Actor->GetWreckBodyBox().GetCenter() : Actor->GetActorLocation();
 			const FVector From = Target + FVector(380.0, -520.0, 300.0);
 			ViewFrom(From, (Target - From).Rotation());
 		};
