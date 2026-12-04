@@ -246,12 +246,19 @@ namespace
 			const int32 First = D.Positions.Num();
 			for (const int32 V : {VA, VB})
 			{
-				D.Positions.Add(D.Positions[V] - FVector(0.0, 0.0, Skirt));
-				D.Normals.Add(D.Normals[V]);
-				D.UVs.Add(D.UVs[V]);
-				D.Colors.Add(D.Colors[V]);
-				D.Weights1.Add(D.Weights1[V]);
-				D.Weights2.Add(D.Weights2[V]);
+				// Copies first: Add may move the array an element is taken from.
+				const FVector Pos = D.Positions[V] - FVector(0.0, 0.0, Skirt);
+				const FVector Nrm = D.Normals[V];
+				const FVector2D UV = D.UVs[V];
+				const FColor Col = D.Colors[V];
+				const FVector2D W1 = D.Weights1[V];
+				const FVector2D W2 = D.Weights2[V];
+				D.Positions.Add(Pos);
+				D.Normals.Add(Nrm);
+				D.UVs.Add(UV);
+				D.Colors.Add(Col);
+				D.Weights1.Add(W1);
+				D.Weights2.Add(W2);
 			}
 			D.Triangles.Append({VA, First, VB, VB, First, First + 1});
 			D.Triangles.Append({VA, VB, First, VB, First + 1, First});
