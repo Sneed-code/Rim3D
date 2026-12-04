@@ -33,7 +33,7 @@ namespace
 {
 	/** The stock's middle: behind spine_03 and up (cm at body scale 1), its shafts up and out over the right shoulder. */
 	constexpr float PilaBackOutCm = 15.0f;
-	constexpr float PilaBackUpCm = 12.0f;
+	constexpr float PilaBackUpCm = 32.0f;  // the butts clear of the ground, the points well over the head
 	constexpr float PilaBackLean = 0.42f;   // right per unit up
 	constexpr float PilaBackTilt = 0.12f;   // back per unit up
 	/** The fan: each next one this far further left and out (cm), and a little lower. */

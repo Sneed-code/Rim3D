@@ -1468,7 +1468,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	// A pila's throw and the draw of the next off the back (sneed 2026-12-04) move the hand like a swing: the pila stays in it.
 	const bool bClipSwing = !bFinisher && Actor.IsInMotionClip() &&
-		((!bGun && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive())) || (bGun && IsThrowClip(View)));
+		((!bGun && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive())) || IsThrowClip(View));
 	const bool bWeaponSwing = !bFinisher && !bGun && !Actor.IsInMotionClip() && Actor.GetSwing().IsActive();
 	const bool bFullBodyClip = Actor.IsInMotionClip() && !Actor.IsMotionClipUpper();
 	// A full-body clip that is no swing (a roll, a stagger, a knockdown): the weapon rides with the upper body and both
