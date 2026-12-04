@@ -1,0 +1,200 @@
+﻿[2026.12.04-08.48.30:716][  0]LogModuleManager: InternalLoadLibrary: 'ImgMediaEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/ImgMedia/Binaries/Win64/UnrealEditor-ImgMediaEditor.dll')
+[2026.12.04-08.48.30:720][  0]LogModuleManager: InternalLoadLibrary: 'ImgMedia' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/ImgMedia/Binaries/Win64/UnrealEditor-ImgMedia.dll')
+[2026.12.04-08.48.30:720][  0]LogModuleManager: InternalLoadLibrary: 'ImgMediaFactory' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/ImgMedia/Binaries/Win64/UnrealEditor-ImgMediaFactory.dll')
+[2026.12.04-08.48.30:721][  0]LogModuleManager: InternalLoadLibrary: 'MediaCompositingEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/MediaCompositing/Binaries/Win64/UnrealEditor-MediaCompositingEditor.dll')
+[2026.12.04-08.48.30:721][  0]LogModuleManager: InternalLoadLibrary: 'SequenceRecorder' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-SequenceRecorder.dll')
+[2026.12.04-08.48.30:725][  0]LogModuleManager: InternalLoadLibrary: 'MediaIOEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/MediaIOFramework/Binaries/Win64/UnrealEditor-MediaIOEditor.dll')
+[2026.12.04-08.48.30:726][  0]LogModuleManager: InternalLoadLibrary: 'MediaPlayerEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/MediaPlayerEditor/Binaries/Win64/UnrealEditor-MediaPlayerEditor.dll')
+[2026.12.04-08.48.30:729][  0]LogModuleManager: InternalLoadLibrary: 'MP4Utilities' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/MP4Utilities/Binaries/Win64/UnrealEditor-MP4Utilities.dll')
+[2026.12.04-08.48.30:729][  0]LogModuleManager: InternalLoadLibrary: 'MP4Boxes' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/MP4Utilities/Binaries/Win64/UnrealEditor-MP4Boxes.dll')
+[2026.12.04-08.48.30:729][  0]LogModuleManager: InternalLoadLibrary: 'MP4Muxer' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/MP4Utilities/Binaries/Win64/UnrealEditor-MP4Muxer.dll')
+[2026.12.04-08.48.30:730][  0]LogModuleManager: InternalLoadLibrary: 'OpusDecoderElectra' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/OpusDecoderElectra/Binaries/Win64/UnrealEditor-OpusDecoderElectra.dll')
+[2026.12.04-08.48.30:731][  0]LogModuleManager: InternalLoadLibrary: 'TmvMedia' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/TmvMedia/Binaries/Win64/UnrealEditor-TmvMedia.dll')
+[2026.12.04-08.48.30:731][  0]LogModuleManager: InternalLoadLibrary: 'TmvMediaEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/TmvMedia/Binaries/Win64/UnrealEditor-TmvMediaEditor.dll')
+[2026.12.04-08.48.30:741][  0]LogModuleManager: InternalLoadLibrary: 'ApvMedia' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/TmvMedia/Binaries/Win64/UnrealEditor-ApvMedia.dll')
+[2026.12.04-08.48.30:742][  0]LogModuleManager: InternalLoadLibrary: 'TmvMediaMp4Utils' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/TmvMedia/Binaries/Win64/UnrealEditor-TmvMediaMp4Utils.dll')
+[2026.12.04-08.48.30:743][  0]LogModuleManager: InternalLoadLibrary: 'WebMMediaEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/WebMMedia/Binaries/Win64/UnrealEditor-WebMMediaEditor.dll')
+[2026.12.04-08.48.30:744][  0]LogModuleManager: InternalLoadLibrary: 'WebMMediaFactory' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/WebMMedia/Binaries/Win64/UnrealEditor-WebMMediaFactory.dll')
+[2026.12.04-08.48.30:745][  0]LogModuleManager: InternalLoadLibrary: 'WmfMediaEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/WmfMedia/Binaries/Win64/UnrealEditor-WmfMediaEditor.dll')
+[2026.12.04-08.48.30:747][  0]LogModuleManager: InternalLoadLibrary: 'WmfMediaFactory' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Media/WmfMedia/Binaries/Win64/UnrealEditor-WmfMediaFactory.dll')
+[2026.12.04-08.48.30:747][  0]LogModuleManager: InternalLoadLibrary: 'AndroidFileServerEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/AndroidFileServer/Binaries/Win64/UnrealEditor-AndroidFileServerEditor.dll')
+[2026.12.04-08.48.30:748][  0]LogModuleManager: InternalLoadLibrary: 'AudioCaptureEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/AudioCapture/Binaries/Win64/UnrealEditor-AudioCaptureEditor.dll')
+[2026.12.04-08.48.30:749][  0]LogModuleManager: InternalLoadLibrary: 'GooglePADEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/GooglePAD/Binaries/Win64/UnrealEditor-GooglePADEditor.dll')
+[2026.12.04-08.48.30:750][  0]LogModuleManager: InternalLoadLibrary: 'RigVMEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/RigVM/Binaries/Win64/UnrealEditor-RigVMEditor.dll')
+[2026.12.04-08.48.30:756][  0]LogModuleManager: InternalLoadLibrary: 'SmartObjectsEditorModule' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/SmartObjects/Binaries/Win64/UnrealEditor-SmartObjectsEditorModule.dll')
+[2026.12.04-08.48.30:764][  0]LogModuleManager: InternalLoadLibrary: 'ResonanceAudioEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/ResonanceAudio/Binaries/Win64/UnrealEditor-ResonanceAudioEditor.dll')
+[2026.12.04-08.48.30:766][  0]LogModuleManager: InternalLoadLibrary: 'WaveTableEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/WaveTable/Binaries/Win64/UnrealEditor-WaveTableEditor.dll')
+[2026.12.04-08.48.30:770][  0]LogModuleManager: InternalLoadLibrary: 'WorldConditionsEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Runtime/WorldConditions/Binaries/Win64/UnrealEditor-WorldConditionsEditor.dll')
+[2026.12.04-08.48.30:773][  0]LogModuleManager: InternalLoadLibrary: 'SmartSnapping' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/2D/Paper2D/Binaries/Win64/UnrealEditor-SmartSnapping.dll')
+[2026.12.04-08.48.30:776][  0]LogModuleManager: InternalLoadLibrary: 'AnimatorKitSettings' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/AnimatorKit/Binaries/Win64/UnrealEditor-AnimatorKitSettings.dll')
+[2026.12.04-08.48.30:778][  0]LogModuleManager: InternalLoadLibrary: 'ControlRigEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/ControlRig/Binaries/Win64/UnrealEditor-ControlRigEditor.dll')
+[2026.12.04-08.48.30:789][  0]LogModuleManager: InternalLoadLibrary: 'OptimusEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/DeformerGraph/Binaries/Win64/UnrealEditor-OptimusEditor.dll')
+[2026.12.04-08.48.30:805][  0]LogModuleManager: InternalLoadLibrary: 'RewindDebugger' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/GameplayInsights/Binaries/Win64/UnrealEditor-RewindDebugger.dll')
+[2026.12.04-08.48.30:818][  0]LogModuleManager: InternalLoadLibrary: 'RewindDebuggerVLog' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/GameplayInsights/Binaries/Win64/UnrealEditor-RewindDebuggerVLog.dll')
+[2026.12.04-08.48.30:837][  0]LogModuleManager: InternalLoadLibrary: 'IKRigEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/IKRig/Binaries/Win64/UnrealEditor-IKRigEditor.dll')
+[2026.12.04-08.48.30:840][  0]LogModuleManager: InternalLoadLibrary: 'LiveLinkMultiUser' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/LiveLink/Binaries/Win64/UnrealEditor-LiveLinkMultiUser.dll')
+[2026.12.04-08.48.30:841][  0]LogModuleManager: InternalLoadLibrary: 'PhysicsControlEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/PhysicsControl/Binaries/Win64/UnrealEditor-PhysicsControlEditor.dll')
+[2026.12.04-08.48.30:854][  0]LogModuleManager: InternalLoadLibrary: 'MetaHumanPerformance' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/MetaHuman/MetaHumanAnimator/Binaries/Win64/UnrealEditor-MetaHumanPerformance.dll')
+[2026.12.04-08.48.30:856][  0]LogModuleManager: InternalLoadLibrary: 'MetaHumanSequencer' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/MetaHuman/MetaHumanAnimator/Binaries/Win64/UnrealEditor-MetaHumanSequencer.dll')
+[2026.12.04-08.48.30:857][  0]LogModuleManager: InternalLoadLibrary: 'ScribbleEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Experimental/Animation/Scribble/Binaries/Win64/UnrealEditor-ScribbleEditor.dll')
+[2026.12.04-08.48.30:857][  0]LogModuleManager: InternalLoadLibrary: 'DLSS' ('C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/Win64/UnrealEditor-DLSS.dll')
+[2026.12.04-08.48.30:858][  0]LogDLSS: FDLSSModule::StartupModule Enter
+[2026.12.04-08.48.30:858][  0]LogDLSS: PluginBaseDir C:/Dev/Rim3D-bodies/game/Plugins/DLSS
+[2026.12.04-08.48.30:858][  0]LogDLSS: NGXBinariesDir C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/ThirdParty/Win64/
+[2026.12.04-08.48.30:858][  0]LogDLSS: GDynamicRHIName Unknown Null
+[2026.12.04-08.48.30:858][  0]LogDLSS: NVIDIA NGX DLSS requires an NVIDIA RTX series graphics card
+[2026.12.04-08.48.30:858][  0]LogDLSS: NVIDIA NGX DLSS supported DLSS-SR=0 DLSS-RR=0
+[2026.12.04-08.48.30:858][  0]LogDLSS: FDLSSModule::StartupModule Leave
+[2026.12.04-08.48.30:858][  0]LogGfxOptions: Display: Graphics: ray tracing off (hardware not available), TSR at 100%, frame generation 0, ray reconstruction 0
+[2026.12.04-08.48.30:858][  0]LogModuleManager: InternalLoadLibrary: 'NGXRHI' ('C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/Win64/UnrealEditor-NGXRHI.dll')
+[2026.12.04-08.48.30:858][  0]LogDLSSNGXRHI: FNGXRHIModule::StartupModule Enter
+[2026.12.04-08.48.30:858][  0]LogDLSSNGXRHI: FNGXRHIModule::StartupModule Leave
+[2026.12.04-08.48.30:858][  0]LogModuleManager: InternalLoadLibrary: 'NGXD3D11RHI' ('C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/Win64/UnrealEditor-NGXD3D11RHI.dll')
+[2026.12.04-08.48.30:860][  0]LogModuleManager: InternalLoadLibrary: 'NGXD3D12RHI' ('C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/Win64/UnrealEditor-NGXD3D12RHI.dll')
+[2026.12.04-08.48.30:862][  0]LogModuleManager: InternalLoadLibrary: 'NGXVulkanRHI' ('C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/Win64/UnrealEditor-NGXVulkanRHI.dll')
+[2026.12.04-08.48.30:864][  0]LogModuleManager: InternalLoadLibrary: 'DLSSEditor' ('C:/Dev/Rim3D-bodies/game/Plugins/DLSS/Binaries/Win64/UnrealEditor-DLSSEditor.dll')
+[2026.12.04-08.48.30:865][  0]LogDLSSEditor: FDLSSEditorModule::StartupModule Enter
+[2026.12.04-08.48.30:866][  0]LogDLSSEditor: DLSS module=000002654A9D2820, DLSS supported DLSS-SR=0, DLSS-RR=0 DLSSUpscaler = 0000000000000000
+[2026.12.04-08.48.30:866][  0]LogDLSSEditor: FDLSSEditorModule::StartupModule Leave
+[2026.12.04-08.48.30:866][  0]LogModuleManager: InternalLoadLibrary: 'StreamlineCore' ('C:/Dev/Rim3D-bodies/game/Plugins/StreamlineCore/Binaries/Win64/UnrealEditor-StreamlineCore.dll')
+[2026.12.04-08.48.30:870][  0]LogStreamline: FStreamlineCoreModule::StartupModule Enter
+[2026.12.04-08.48.30:870][  0]LogStreamline: NVIDIA Streamline supported 0
+[2026.12.04-08.48.30:870][  0]LogStreamline: FStreamlineCoreModule::StartupModule Leave
+[2026.12.04-08.48.30:870][  0]LogModuleManager: InternalLoadLibrary: 'StreamlineBlueprint' ('C:/Dev/Rim3D-bodies/game/Plugins/StreamlineCore/Binaries/Win64/UnrealEditor-StreamlineBlueprint.dll')
+[2026.12.04-08.48.30:874][  0]LogModuleManager: InternalLoadLibrary: 'StreamlineDLSSGBlueprint' ('C:/Dev/Rim3D-bodies/game/Plugins/StreamlineDLSSG/Binaries/Win64/UnrealEditor-StreamlineDLSSGBlueprint.dll')
+[2026.12.04-08.48.30:877][  0]LogModuleManager: InternalLoadLibrary: 'StreamlineReflexBlueprint' ('C:/Dev/Rim3D-bodies/game/Plugins/StreamlineReflex/Binaries/Win64/UnrealEditor-StreamlineReflexBlueprint.dll')
+[2026.12.04-08.48.30:884][  0]LogModuleManager: InternalLoadLibrary: 'ActorPickerMode' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-ActorPickerMode.dll')
+[2026.12.04-08.48.30:884][  0]LogModuleManager: InternalLoadLibrary: 'SceneDepthPickerMode' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-SceneDepthPickerMode.dll')
+[2026.12.04-08.48.30:885][  0]LogModuleManager: InternalLoadLibrary: 'LandscapeEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-LandscapeEditor.dll')
+[2026.12.04-08.48.30:913][  0]LogModuleManager: InternalLoadLibrary: 'EditorWidgets' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-EditorWidgets.dll')
+[2026.12.04-08.48.30:917][  0]LogModuleManager: InternalLoadLibrary: 'FoliageEdit' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-FoliageEdit.dll')
+[2026.12.04-08.48.30:921][  0]LogModuleManager: InternalLoadLibrary: 'VirtualTexturingEditor' ('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-VirtualTexturingEditor.dll')
+[2026.12.04-08.48.30:956][  0]LogPython: Display: Running start-up script C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/IKRig/Content/Python/init_unreal.py... started...
+[2026.12.04-08.48.30:971][  0]LogPython: Display: Running start-up script C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/IKRig/Content/Python/init_unreal.py... took 15.411 ms
+[2026.12.04-08.48.30:971][  0]LogPython: Display: Running start-up script C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/ControlRig/Content/Python/init_unreal.py... started...
+[2026.12.04-08.48.30:992][  0]LogPython: registering <class 'ControlRigWorkflows.workflow_deformation_rig_preset.provider'>
+
+[2026.12.04-08.48.30:995][  0]LogPython: Display: Running start-up script C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Animation/ControlRig/Content/Python/init_unreal.py... took 23.734 ms (total: 39.145 ms)
+[2026.12.04-08.48.30:995][  0]LogPython: Display: Running start-up script C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Importers/USDImporter/Content/Python/init_unreal.py... started...
+[2026.12.04-08.48.30:996][  0]LogPython: Display: Running start-up script C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Importers/USDImporter/Content/Python/init_unreal.py... took 148 us (total: 39.294 ms)
+[2026.12.04-08.48.31:494][  0]LogAssetRegistry: AssetRegistryGather time 2.1468s: AssetDataDiscovery 0.0000s, AssetDataGather 2.0164s, StoreResults 0.1304s. Wall time 3.4540s.
+	NumCachedDirectories 0. NumUncachedDirectories 4291. NumCachedFiles 15830. NumUncachedFiles 8302.
+	BackgroundTickInterruptions 0.
+[2026.12.04-08.48.31:508][  0]LogAssetRegistry: Display: Starting OnFilesLoaded.Broadcast
+[2026.12.04-08.48.31:516][  0]LogAssetRegistry: Display: Completed OnFilesLoaded.Broadcast: 0.008s
+[2026.12.04-08.48.31:824][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerA/mhc_mh002_fmn_f_facialloop_angry_f_s001.mhc_mh002_fmn_f_facialloop_angry_f_s001 (Required Memory Estimate: 71.02 MB)
+[2026.12.04-08.48.31:867][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerA/mhc_mh002_fmn_b_facialloop_angry_f_s001.mhc_mh002_fmn_b_facialloop_angry_f_s001 (Required Memory Estimate: 24.74 MB)
+[2026.12.04-08.48.32:007][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerB/mhc_mh002_fmn_f_facialloop_angry_m_s001.mhc_mh002_fmn_f_facialloop_angry_m_s001 (Required Memory Estimate: 66.43 MB)
+[2026.12.04-08.48.32:024][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerA/mhc_mh002_fmn_b_facialloop_angry_f_s001.mhc_mh002_fmn_b_facialloop_angry_f_s001, at AnimationSequence/76a17d243fc9290deaaaa779cf9c40b19b1f8a19
+[2026.12.04-08.48.32:052][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerB/mhc_mh002_fmn_b_facialloop_angry_m_s001.mhc_mh002_fmn_b_facialloop_angry_m_s001 (Required Memory Estimate: 23.57 MB)
+[2026.12.04-08.48.32:205][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerB/mhc_mh002_fmn_b_facialloop_angry_m_s001.mhc_mh002_fmn_b_facialloop_angry_m_s001, at AnimationSequence/2cff3b2f381a345343d76bb3b61cfe6478d194f2
+[2026.12.04-08.48.32:224][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearA/mhc_mh002_fmn_f_facialloop_fear_f_s001.mhc_mh002_fmn_f_facialloop_fear_f_s001 (Required Memory Estimate: 75.59 MB)
+[2026.12.04-08.48.32:268][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearA/mhc_mh002_fmn_b_facialloop_fear_f_s001.mhc_mh002_fmn_b_facialloop_fear_f_s001 (Required Memory Estimate: 26.07 MB)
+[2026.12.04-08.48.32:311][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerA/mhc_mh002_fmn_f_facialloop_angry_f_s001.mhc_mh002_fmn_f_facialloop_angry_f_s001, at AnimationSequence/0d4bc030fc9fa0609257b882caa73590d9815ac8
+[2026.12.04-08.48.32:427][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearB/mhc_mh002_fmn_f_facialloop_fear_m_s001.mhc_mh002_fmn_f_facialloop_fear_m_s001 (Required Memory Estimate: 66.48 MB)
+[2026.12.04-08.48.32:448][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearA/mhc_mh002_fmn_b_facialloop_fear_f_s001.mhc_mh002_fmn_b_facialloop_fear_f_s001, at AnimationSequence/2ddfc5d77194c23275247f0b7a062355fc013d9a
+[2026.12.04-08.48.32:472][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearB/mhc_mh002_fmn_b_facialloop_fear_m_s001.mhc_mh002_fmn_b_facialloop_fear_m_s001 (Required Memory Estimate: 23.57 MB)
+[2026.12.04-08.48.32:487][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/AngerB/mhc_mh002_fmn_f_facialloop_angry_m_s001.mhc_mh002_fmn_f_facialloop_angry_m_s001, at AnimationSequence/d31640ffbb402dae46691efc24337bcfd55aa458
+[2026.12.04-08.48.32:628][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearB/mhc_mh002_fmn_b_facialloop_fear_m_s001.mhc_mh002_fmn_b_facialloop_fear_m_s001, at AnimationSequence/ba5d8d03a29e6c2522ccf5b6e2462475dd4ef0b5
+[2026.12.04-08.48.32:637][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyA/mhc_mh002_fmn_f_facialloop_happy_f_s001.mhc_mh002_fmn_f_facialloop_happy_f_s001 (Required Memory Estimate: 70.64 MB)
+[2026.12.04-08.48.32:681][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyA/mhc_mh002_fmn_b_facialloop_happy_f_s001.mhc_mh002_fmn_b_facialloop_happy_f_s001 (Required Memory Estimate: 24.90 MB)
+[2026.12.04-08.48.32:745][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearA/mhc_mh002_fmn_f_facialloop_fear_f_s001.mhc_mh002_fmn_f_facialloop_fear_f_s001, at AnimationSequence/1e28355b1396b88f5e6a08a968810296b04812bd
+[2026.12.04-08.48.32:830][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyB/ue_mh002_fmn_f_facialloop_happy_m_s001.ue_mh002_fmn_f_facialloop_happy_m_s001 (Required Memory Estimate: 65.65 MB)
+[2026.12.04-08.48.32:854][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyA/mhc_mh002_fmn_b_facialloop_happy_f_s001.mhc_mh002_fmn_b_facialloop_happy_f_s001, at AnimationSequence/e1a4410a1fe2dee2450b71e7935cca8c61ed80ab
+[2026.12.04-08.48.32:871][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyB/mhc_mh002_fmn_b_facialloop_happy_m_s001.mhc_mh002_fmn_b_facialloop_happy_m_s001 (Required Memory Estimate: 23.57 MB)
+[2026.12.04-08.48.32:920][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/FearB/mhc_mh002_fmn_f_facialloop_fear_m_s001.mhc_mh002_fmn_f_facialloop_fear_m_s001, at AnimationSequence/556f60018aae55291cad0126deedbb9d00f4891b
+[2026.12.04-08.48.33:026][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyB/mhc_mh002_fmn_b_facialloop_happy_m_s001.mhc_mh002_fmn_b_facialloop_happy_m_s001, at AnimationSequence/308840a894e1eeb04d2451cca3c2992982f3f38f
+[2026.12.04-08.48.33:033][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadA/mhc_mh002_fmn_f_facialloop_sad_f_s001.mhc_mh002_fmn_f_facialloop_sad_f_s001 (Required Memory Estimate: 67.94 MB)
+[2026.12.04-08.48.33:086][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadA/mhc_mh002_fmn_b_facialloop_sad_f_s001.mhc_mh002_fmn_b_facialloop_sad_f_s001 (Required Memory Estimate: 23.57 MB)
+[2026.12.04-08.48.33:142][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyA/mhc_mh002_fmn_f_facialloop_happy_f_s001.mhc_mh002_fmn_f_facialloop_happy_f_s001, at AnimationSequence/6f6e91128a97e6d251b49a96fc383e3d28e2985f
+[2026.12.04-08.48.33:241][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadB/mhc_mh002_fmn_f_facialloop_sad_m_s001.mhc_mh002_fmn_f_facialloop_sad_m_s001 (Required Memory Estimate: 66.58 MB)
+[2026.12.04-08.48.33:251][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadA/mhc_mh002_fmn_b_facialloop_sad_f_s001.mhc_mh002_fmn_b_facialloop_sad_f_s001, at AnimationSequence/e418f39e079c1140593edb96e93105dcda0b2c79
+[2026.12.04-08.48.33:289][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadB/mhc_mh002_fmn_b_facialloop_sad_m_s001.mhc_mh002_fmn_b_facialloop_sad_m_s001 (Required Memory Estimate: 23.57 MB)
+[2026.12.04-08.48.33:295][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/HappyB/ue_mh002_fmn_f_facialloop_happy_m_s001.ue_mh002_fmn_f_facialloop_happy_m_s001, at AnimationSequence/a9b1c11c7984108ed5b5deff8891e271d7d67d50
+[2026.12.04-08.48.33:430][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SurpriseA/mhc_mh002_fmn_f_facialloop_surprise_f_s001.mhc_mh002_fmn_f_facialloop_surprise_f_s001 (Required Memory Estimate: 64.49 MB)
+[2026.12.04-08.48.33:432][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadB/mhc_mh002_fmn_b_facialloop_sad_m_s001.mhc_mh002_fmn_b_facialloop_sad_m_s001, at AnimationSequence/c2b9040ef1eaaa30b199a67726087b62db3c4d36
+[2026.12.04-08.48.33:475][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SurpriseA/mhc_mh002_fmn_b_facialloop_surprise_m_s001.mhc_mh002_fmn_b_facialloop_surprise_m_s001 (Required Memory Estimate: 28.50 MB)
+[2026.12.04-08.48.33:509][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadA/mhc_mh002_fmn_f_facialloop_sad_f_s001.mhc_mh002_fmn_f_facialloop_sad_f_s001, at AnimationSequence/c39fe204725d90ea884f90e1e7c8a3fd7ca6fc8b
+[2026.12.04-08.48.33:655][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SurpriseB/mhc_mh002_fmn_f_facialloop_surprise_m_s001.mhc_mh002_fmn_f_facialloop_surprise_m_s001 (Required Memory Estimate: 80.50 MB)
+[2026.12.04-08.48.33:676][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SurpriseA/mhc_mh002_fmn_b_facialloop_surprise_m_s001.mhc_mh002_fmn_b_facialloop_surprise_m_s001, at AnimationSequence/e36c85fe7cfe4f2ab696bcc2f430b6bbc34af197
+[2026.12.04-08.48.33:724][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadB/mhc_mh002_fmn_f_facialloop_sad_m_s001.mhc_mh002_fmn_f_facialloop_sad_m_s001, at AnimationSequence/4283e82c1aca40946e65134787f13f4e3d6d7302
+[2026.12.04-08.48.33:798][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Anger/mhc_mh002_fmn_f_gpf_anger_s001.mhc_mh002_fmn_f_gpf_anger_s001 (Required Memory Estimate: 0.41 MB)
+[2026.12.04-08.48.33:802][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Anger/mhc_mh002_fmn_f_gpf_anger_s001.mhc_mh002_fmn_f_gpf_anger_s001, at AnimationSequence/243d43d14a9f525d07da3cd864dab97e462ecb75
+[2026.12.04-08.48.33:880][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SurpriseA/mhc_mh002_fmn_f_facialloop_surprise_f_s001.mhc_mh002_fmn_f_facialloop_surprise_f_s001, at AnimationSequence/01cf6045ecca3563ebe815283900fa0b6bcd010b
+[2026.12.04-08.48.33:913][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Fear/mhc_mh002_fmn_f_gpf_fear_s001.mhc_mh002_fmn_f_gpf_fear_s001 (Required Memory Estimate: 0.40 MB)
+[2026.12.04-08.48.33:918][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Fear/mhc_mh002_fmn_f_gpf_fear_s001.mhc_mh002_fmn_f_gpf_fear_s001, at AnimationSequence/d23c80ae83c58cccfe07f4056a03a61c6c782c54
+[2026.12.04-08.48.34:015][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Happy/mhc_mh002_fmn_f_gpf_happy_s001.mhc_mh002_fmn_f_gpf_happy_s001 (Required Memory Estimate: 0.37 MB)
+[2026.12.04-08.48.34:018][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Happy/mhc_mh002_fmn_f_gpf_happy_s001.mhc_mh002_fmn_f_gpf_happy_s001, at AnimationSequence/5cc44c38bc3a45e8420182245a80b5ba64fd2fad
+[2026.12.04-08.48.34:108][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Sad/mhc_mh002_fmn_f_gpf_sad_s001.mhc_mh002_fmn_f_gpf_sad_s001 (Required Memory Estimate: 0.42 MB)
+[2026.12.04-08.48.34:112][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Sad/mhc_mh002_fmn_f_gpf_sad_s001.mhc_mh002_fmn_f_gpf_sad_s001, at AnimationSequence/4380d51891029c3db4cb09768cbaaffacd4d7643
+[2026.12.04-08.48.34:149][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SurpriseB/mhc_mh002_fmn_f_facialloop_surprise_m_s001.mhc_mh002_fmn_f_facialloop_surprise_m_s001, at AnimationSequence/3f4875e5e7363b962e79c09cc6c000bf2e726312
+[2026.12.04-08.48.34:202][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Surprise/mhc_mh002_fmn_f_gpf_surprise_s001.mhc_mh002_fmn_f_gpf_surprise_s001 (Required Memory Estimate: 0.47 MB)
+[2026.12.04-08.48.34:205][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Surprise/mhc_mh002_fmn_f_gpf_surprise_s001.mhc_mh002_fmn_f_gpf_surprise_s001, at AnimationSequence/17ba1f2c0777f924909c4cfc881b2dd369926da3
+[2026.12.04-08.48.34:789][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/BodyROM/mhc_body_rom_face.mhc_body_rom_face (Required Memory Estimate: 117.54 MB)
+[2026.12.04-08.48.35:143][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/BodyROM/mhc_body_rom_body.mhc_body_rom_body (Required Memory Estimate: 33.36 MB)
+[2026.12.04-08.48.35:419][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/BodyROM/mhc_body_rom_body.mhc_body_rom_body, at AnimationSequence/f4d7d6cc5a6cc3a4d70bbd308b353ae831903795
+[2026.12.04-08.48.35:694][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/FaceROM/mhc_mh001_fmn_rom_face.mhc_mh001_fmn_rom_face (Required Memory Estimate: 352.98 MB)
+[2026.12.04-08.48.35:885][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/FaceROM/mhc_mh001_fmn_b_rom_face.mhc_mh001_fmn_b_rom_face (Required Memory Estimate: 106.47 MB)
+[2026.12.04-08.48.36:074][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/BodyROM/mhc_body_rom_face.mhc_body_rom_face, at AnimationSequence/aadc9a431c4dd0e6e76dc65a59a4e0560c583e87
+[2026.12.04-08.48.36:122][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/Idle/mhc_mh001_fmn_f_idle.mhc_mh001_fmn_f_idle (Required Memory Estimate: 291.05 MB)
+[2026.12.04-08.48.36:200][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/Idle/mhc_mh001_fmn_b_idle.mhc_mh001_fmn_b_idle (Required Memory Estimate: 53.28 MB)
+[2026.12.04-08.48.36:399][  0]LogAnimationCompression: Display: Building compressed animation data for AnimSequence /MetaHumanCharacter/Face/ARKit/AS_MetaHuman_ARKit_Mapping.AS_MetaHuman_ARKit_Mapping (Required Memory Estimate: 5.61 MB)
+[2026.12.04-08.48.36:464][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Face/ARKit/AS_MetaHuman_ARKit_Mapping.AS_MetaHuman_ARKit_Mapping, at AnimationSequence/63fe542ac80c5c090bfd5164499323f0b7fdb95b
+[2026.12.04-08.48.36:475][  0]LogMetaHumanDump: Display: MetaHumanDump: 32 animations, eye graph 106090 chars -> C:/Dev/Rim3D-bodies/game/Saved/MetaHumanDump
+[2026.12.04-08.48.36:477][  0]LogCore: Engine exit requested (reason: Commandlet MetaHumanDumpCommandlet_0 finished execution (result 0))
+[2026.12.04-08.48.36:477][  0]LogInit: Display: 
+[2026.12.04-08.48.36:477][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)
+[2026.12.04-08.48.36:477][  0]LogInit: Display: 
+Execution of commandlet took:  5.52 seconds, PeakPhysMemoryMB=3249 MB, PeakVirtMemoryMB=3211 MB
+[2026.12.04-08.48.36:478][  0]LogCore: Engine exit requested (reason: EngineExit() was called; note: exit was already requested)
+[2026.12.04-08.48.36:652][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/Idle/mhc_mh001_fmn_b_idle.mhc_mh001_fmn_b_idle, at AnimationSequence/28d01b6674a8d5123c91c5d928de1bb9f02ae00d
+[2026.12.04-08.48.36:808][  0]LogAnimationCompression: Display: Storing compressed animation data for /MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/FaceROM/mhc_mh001_fmn_b_rom_face.mhc_mh001_fmn_b_rom_face, at AnimationSequence/0ea18a932cbf5e8390cbddb2d43b6e269528850e
+[2026.12.04-08.48.38:065][  0]LogStaticMesh: Abandoning remaining async distance field tasks for shutdown
+[2026.12.04-08.48.38:065][  0]LogStaticMesh: Abandoning remaining async card representation tasks for shutdown
+[2026.12.04-08.48.38:066][  0]MassEntity: New Page: MassEntity
+[2026.12.04-08.48.38:081][  0]LogMovieScene: USequencerBakeSubsystem subsystem deinitialized.
+[2026.12.04-08.48.38:090][  0]LogTedsSettings: UTedsSettingsEditorSubsystem::Deinitialize
+[2026.12.04-08.48.38:093][  0]LogLevelSequenceEditor: LevelSequenceEditor subsystem deinitialized.
+[2026.12.04-08.48.38:103][  0]LogRuntimeTelemetry: Recording EnginePreExit events
+[2026.12.04-08.48.38:114][  0]LogExit: Preparing to exit.
+[2026.12.04-08.48.38:277][  0]LogUObjectHash: Compacting FUObjectHashTables data took   0.92ms
+[2026.12.04-08.48.38:280][  0]LogPython: Display: Object '/ControlRig/Python/RigHierarchy/add_controls_for_selected_PY.ControlOutputFormat' was externally referenced when shutting down Python. Forcibly releasing its Python resources!
+[2026.12.04-08.48.38:300][  0]LogAssetRegistry: Display: CleanupOrphanedCacheFiles (PostWrite): 1 .ref files found, 1 referenced binaries
+[2026.12.04-08.48.38:301][  0]LogAssetRegistry: Display: CleanupOrphanedCacheFiles: 1 total binaries, 1 referenced (kept), 0 old-style pre-migration (kept), 0 orphans deleted, 0 orphans locked (kept)
+[2026.12.04-08.48.38:384][  0]LogDemo: Cleaned up 0 splitscreen connections, owner deletion: enabled
+[2026.12.04-08.48.38:418][  0]LogExit: Editor shut down
+[2026.12.04-08.48.38:537][  0]LogTemp: Actor being destructed
+[2026.12.04-08.48.38:672][  0]LogEditorDataStorage: Destroyed TEDS Core.
+[2026.12.04-08.48.38:672][  0]LogEditorDataStorage: Destroyed TEDS Compatibility.
+[2026.12.04-08.48.38:796][  0]LogExit: Object subsystem successfully closed.
+[2026.12.04-08.48.38:900][  0]LogShaderCompilers: Display: Exiting ShaderCompilingThread
+[2026.12.04-08.48.38:961][  0]LogStreamline: FStreamlineCoreModule::ShutdownModule Enter
+[2026.12.04-08.48.38:961][  0]LogStreamline: FStreamlineCoreModule::ShutdownModule Leave
+[2026.12.04-08.48.38:961][  0]LogDLSSEditor: FDLSSEditorModule::ShutdownModule Enter
+[2026.12.04-08.48.38:961][  0]LogDLSSEditor: FDLSSEditorModule::ShutdownModule Leave
+[2026.12.04-08.48.38:961][  0]LogDLSSNGXRHI: FNGXRHIModule::ShutdownModule Enter
+[2026.12.04-08.48.38:961][  0]LogDLSSNGXRHI: FNGXRHIModule::ShutdownModule Leave
+[2026.12.04-08.48.38:961][  0]LogDLSS: FDLSSModule::ShutdownModule Enter
+[2026.12.04-08.48.38:962][  0]LogDLSS: FDLSSModule::ShutdownModule Leave
+[2026.12.04-08.48.38:981][  0]LogTextureGraphEngine: Destroying the TextureGraphEngine!
+[2026.12.04-08.48.39:048][  0]LogObjectProfiler: Shutdown
+[2026.12.04-08.48.39:049][  0]LogMemoryProfiler: Shutdown
+[2026.12.04-08.48.39:049][  0]LogNetworkingProfiler: Shutdown
+[2026.12.04-08.48.39:049][  0]LogLoadingProfiler: Shutdown
+[2026.12.04-08.48.39:050][  0]LogTimingProfiler: Shutdown
+[2026.12.04-08.48.39:055][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDGenericDebugDrawExtension] ...
+[2026.12.04-08.48.39:055][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDAccelerationStructuresExtension] ...
+[2026.12.04-08.48.39:055][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDCameraTracesExtension] ...
+[2026.12.04-08.48.39:055][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDParticleExtraDataExtension] ...
+[2026.12.04-08.48.39:055][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FPerformanceMetricsExtension] ...
+[2026.12.04-08.48.39:057][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FMoverCVDExtension] ...
+[2026.12.04-08.48.39:216][  0]LogStreamlineRHI: FStreamlineRHIModule::ShutdownModule Enter
+[2026.12.04-08.48.39:216][  0]LogStreamlineRHI: FStreamlineRHIModule::ShutdownModule Leave
+[2026.12.04-08.48.39:230][  0]LogChaosDD: Chaos Debug Draw Shutdown
+[2026.12.04-08.48.39:232][  0]LogDLSSNGXVulkanRHIPreInit: FNGXVulkanRHIPreInitModule::ShutdownModule Enter
+[2026.12.04-08.48.39:232][  0]LogDLSSNGXVulkanRHIPreInit: FNGXVulkanRHIPreInitModule::ShutdownModule Leave
+[2026.12.04-08.48.39:299][  0]LogEOSShared: FEOSSDKManager::Shutdown EOS_Shutdown Result=[EOS_Success]
+[2026.12.04-08.48.39:299][  0]LogNFORDenoise: NFORDenoise function shutting down
+[2026.12.04-08.48.39:310][  0]LogPakFile: Destroying PakPlatformFile
+[2026.12.04-08.48.39:353][  0]LogExit: Exiting.
+[2026.12.04-08.48.39:364][  0]Log file closed, 12/04/26 18:48:39

@@ -1,0 +1,2431 @@
+==== /MetaHumanCharacter/Lookdev_UHM/Eye/Materials/M_eye_eyeball_unified.M_eye_eyeball_unified (627 nodes)
+[0] MaterialExpressionNamedRerouteUsage "Iris Mask" desc=""
+[1] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [580]:0
+    False <- [2]:0
+    Value <- [579]:0
+[2] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [581]:0
+    False <- [575]:0
+    Value <- [534]:0
+[3] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [120]:0
+    Normal (V3) <- [287]:0
+[4] MaterialExpressionPower "Power" desc="Adjust distance - Drives concavity"
+    Base <- [24]:0
+    Exponent <- [22]:0
+[5] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[6] MaterialExpressionLength "Length" desc=""
+    Input <- [7]:0
+[7] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [5]:0
+    B <- [156]:0
+[8] MaterialExpressionMaterialFunctionCall "MF_refractedUVs" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_refractedUVs.MF_refractedUVs
+    InternalIoR (S) <- [142]:0
+    UV (V2) <- [144]:0
+    DepthScale (S) <- [143]:0
+    DepthPlaneOffset (S) <- [145]:0
+    MidPlaneDisplacement (V3) <- [9]:0
+    EyeDirectionWorld (V3) <- [11]:0
+    mask (S) <- [150]:0
+    IrisUVRadius (S) <- [146]:0
+[9] MaterialExpressionTextureSample "Texture Sample" desc=""
+[10] MaterialExpressionTextureSample "Texture Sample" desc=""
+[11] MaterialExpressionTransform "Tangent Space to World Space | TransformVector" desc=""
+    Input <- [10]:0
+[12] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [14]:0
+[13] MaterialExpressionConstant "0.5" desc=""
+[14] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [28]:0
+    Y (S) <- [13]:0
+[15] MaterialExpressionScalarParameter "Param (1.336) | 'IoR'" desc=""
+[16] MaterialExpressionScalarParameter "Param (0.02) | 'Corneal Limbus Softness'" desc=""
+[17] MaterialExpressionScalarParameter "Param (1.2) | 'Refraction Depth Scale'" desc=""
+[18] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[19] MaterialExpressionMaterialFunctionCall "VectorLength" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/VectorLength.VectorLength
+    Vector 2 (V2) <- [20]:0
+[20] MaterialExpressionSubtract "Subtract" desc="Center Refracted UVs"
+    A <- [66]:0
+    B <- [21]:0
+[21] MaterialExpressionConstant "0.5" desc=""
+[22] MaterialExpressionScalarParameter "Param (0.28) | 'Iris Concavity Power'" desc=""
+[23] MaterialExpressionDivide "Divide" desc="Scale UV distance to match Iris size in UV space"
+    A <- [19]:1
+    B <- [36]:0
+[24] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [23]:0
+    B <- [25]:0
+[25] MaterialExpressionScalarParameter "Param (0.11) | 'Iris Concavity Scale'" desc=""
+[26] MaterialExpressionTangentOutput "Tangent output" desc=""
+    Input <- [584]:0
+[27] MaterialExpressionScalarParameter "Param (0.16) | 'Cornea Size'" desc=""
+[28] MaterialExpressionAdd "Add" desc=""
+    A <- [147]:0
+    B <- [13]:0
+[29] MaterialExpressionScalarParameter "Param (0.01) | 'Sclera Transmission Spread'" desc="Simulates the transmission of the Ciliary muscle present under the sclera."
+[30] MaterialExpressionScalarParameter "Param (0.08) | 'Corneal Limbus Size'" desc=""
+[31] MaterialExpressionScalarParameter "Param (0.04) | 'Limbal Ring Softness'" desc=""
+[32] MaterialExpressionNamedRerouteDeclaration "UV Length" desc=""
+    Input <- [6]:0
+[33] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[34] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[35] MaterialExpressionNamedRerouteDeclaration "Cornea Size" desc=""
+    Input <- [27]:0
+[36] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[37] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[38] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [33]:0
+    Size (S) <- [39]:0
+    Softness (S) <- [122]:0
+[39] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[40] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [41]:0
+    Size (S) <- [42]:0
+    Softness (S) <- [154]:0
+[41] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[42] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[43] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [343]:0
+    B <- [451]:0
+    Alpha <- [163]:0
+[44] MaterialExpressionNamedRerouteDeclaration "Cornea Mask" desc=""
+    Input <- [55]:0
+[45] MaterialExpressionNamedRerouteUsage "Cornea Mask" desc=""
+[46] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [539]:0
+    Size (S) <- [545]:0
+    Softness (S) <- [31]:0
+[47] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[48] MaterialExpressionNamedRerouteDeclaration "Limbus Ring Mask" desc=""
+    Input <- [46]:0
+[49] MaterialExpressionNamedRerouteUsage "Limbus Ring Mask" desc=""
+[50] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [167]:0
+    B <- [53]:0
+[51] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [50]:0
+    B <- [53]:0
+    Alpha <- [49]:0
+[52] MaterialExpressionScalarParameter "Param (0) | 'Limbal Ring Size'" desc=""
+[53] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [54]:0
+[54] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [77]:0
+    B <- [289]:0
+[55] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [57]:0
+    Alpha <- [148]:0
+[56] MaterialExpressionScalarParameter "Param (0) | 'Corneal Limbus Density'" desc=""
+[57] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [40]:0
+    Alpha <- [155]:0
+[58] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [67]:0
+    B <- [59]:0
+[59] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Corneal Limbus Color (Mult)'" desc=""
+[60] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [67]:0
+    B <- [58]:0
+    Alpha <- [45]:0
+[61] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [34]:0
+    Size (S) <- [37]:0
+    Center (S) <- [63]:0
+    Softness (S) <- [138]:0
+[62] MaterialExpressionNamedRerouteDeclaration "Sclera Transmission Mask" desc=""
+    Input <- [61]:0
+[63] MaterialExpressionConstant "0" desc=""
+[64] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Sclera Transmission Color (Mult)'" desc=""
+[65] MaterialExpressionNamedRerouteDeclaration "Iris Refracted UVs" desc=""
+    Input <- [8]:0
+[66] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs" desc=""
+[67] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [69]:0
+[68] MaterialExpressionNamedRerouteUsage "Sclera Transmission Mask" desc=""
+[69] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [164]:0
+    B <- [70]:0
+    Alpha <- [68]:0
+[70] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [64]:0
+    B <- [164]:0
+[71] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs" desc=""
+[72] MaterialExpressionLength "Length" desc=""
+    Input <- [73]:0
+[73] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [71]:0
+    B <- [156]:0
+[74] MaterialExpressionNamedRerouteDeclaration "Iris Refracted UV Length" desc=""
+    Input <- [72]:0
+[75] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [543]:0
+    Size (S) <- [176]:0
+    Softness (S) <- [177]:0
+[76] MaterialExpressionNamedRerouteDeclaration "Pupil Feathered Mask" desc=""
+    Input <- [91]:0
+[77] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Iris Color Multiply'" desc=""
+[78] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Sclera Color Multiply'" desc=""
+[79] MaterialExpressionScalarParameter "Param (0.07) | 'Pupil Feather Softness'" desc=""
+[80] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [543]:0
+    Size (S) <- [176]:0
+    Center (S) <- [92]:0
+    Softness (S) <- [79]:0
+[81] MaterialExpressionScalarParameter "Param (0.05) | 'Iris Mask Softness'" desc=""
+[82] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[83] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [82]:0
+    Size (S) <- [86]:0
+    Softness (S) <- [81]:0
+[84] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[85] MaterialExpressionNamedRerouteDeclaration "Iris Mask" desc=""
+    Input <- [83]:0
+[86] MaterialExpressionAdd "Add" desc=""
+    A <- [84]:0
+    B <- [87]:0
+[87] MaterialExpressionScalarParameter "Param (-0.025) | 'Iris Mask Offset'" desc="This is a shading model specific input.
+It determines the diameter of the iris "cavity" as an offset from the cornea diameter."
+[88] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [80]:0
+    Alpha <- [89]:0
+[89] MaterialExpressionScalarParameter "Param (0) | 'Pupil Feather Strength'" desc=""
+[90] MaterialExpressionMax "Max" desc=""
+    A <- [75]:0
+    B <- [88]:0
+[91] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [90]:0
+[92] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [177]:0
+[93] MaterialExpressionTextureSampleParameter2D "Param2D | 'Sclera Basecolor'" desc=""
+    Coordinates <- [518]:0
+[94] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [78]:0
+    B <- [162]:0
+[95] MaterialExpressionTextureSampleParameter2D "Param2D | 'Iris'" desc=""
+    Coordinates <- [489]:0
+[96] MaterialExpressionConstant "0.5" desc=""
+[97] MaterialExpressionConstant "2" desc=""
+[98] MaterialExpressionMultiply "Multiply" desc="Radius to diameter"
+    A <- [108]:0
+    B <- [97]:0
+[99] MaterialExpressionConstant "1" desc=""
+[100] MaterialExpressionDivide "Divide" desc="Scale Iris texture coordinates up
+by this amount before sampling iris"
+    A <- [99]:0
+    B <- [98]:0
+[101] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [107]:0
+    B <- [96]:0
+[102] MaterialExpressionMultiply "Multiply" desc="Centered Scale"
+    A <- [100]:0
+    B <- [101]:0
+[103] MaterialExpressionAdd "Add" desc=""
+    A <- [102]:0
+    B <- [96]:0
+[104] MaterialExpressionScalarParameter "Param (1) | 'Pupil Dilation'" desc=""
+[105] MaterialExpressionScalarParameter "Param (0) | 'Pupil Shift X'" desc=""
+[106] MaterialExpressionScalarParameter "Param (0) | 'Pupil Shift Y'" desc=""
+[107] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs" desc=""
+[108] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[109] MaterialExpressionAdd "Add" desc=""
+    A <- [111]:0
+    B <- [113]:0
+[110] MaterialExpressionSubtract "Subtract" desc="Re offset to maintain center"
+    A <- [109]:0
+    B <- [112]:0
+[111] MaterialExpressionDivide "Divide" desc=""
+    A <- [115]:0
+    B <- [114]:0
+[112] MaterialExpressionDivide "Divide" desc="Scale the center offset by the scaling factor"
+    A <- [113]:0
+    B <- [114]:0
+[113] MaterialExpressionConstant "0.5" desc=""
+[114] MaterialExpressionScalarParameter "Param (1) | 'Iris Scale'" desc=""
+[115] MaterialExpressionMaterialFunctionCall "MF_pupilScale" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_pupilScale.MF_pupilScale
+    UVs (V2) <- [103]:0
+    PupilScale (V3) <- [104]:0
+    PupilShiftX (S) <- [105]:0
+    PupilShiftY (S) <- [106]:0
+[116] MaterialExpressionNamedRerouteDeclaration "Iris Refracted UVs Transformed Rotated" desc=""
+    Input <- [282]:0
+[117] MaterialExpressionTextureSampleParameter2D "Param2D | 'Sclera Normal'" desc=""
+    Coordinates <- [519]:0
+[118] MaterialExpressionScalarParameter "Param (0.5) | 'Sclera Normal Strength'" desc=""
+[119] MaterialExpressionNamedRerouteUsage "Cornea Mask" desc=""
+[120] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [118]:0
+    Alpha <- [119]:0
+[121] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [178]:0
+[122] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [124]:0
+    B <- [125]:0
+    Alpha <- [121]:1
+[123] MaterialExpressionScalarParameter "Param (0.005) | 'Corneal Limbus Softness Variation Strength'" desc=""
+[124] MaterialExpressionAdd "Add" desc=""
+    A <- [123]:0
+    B <- [16]:0
+[125] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [16]:0
+    B <- [123]:0
+[126] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[127] MaterialExpressionScalarParameter "Param (1) | 'Corneal Limbus Softness Variation Scale'" desc=""
+[128] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [126]:0
+    B <- [127]:0
+[129] MaterialExpressionTextureSampleParameter2D "Param2D | 'Iris Normal'" desc=""
+    Coordinates <- [521]:0
+[130] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [131]:0
+    Normal (V3) <- [558]:0
+[131] MaterialExpressionScalarParameter "Param (0) | 'Iris Normal Strength'" desc="Requires "r.IrisNormal=True""
+[132] MaterialExpressionTextureSample "Texture Sample" desc=""
+[133] MaterialExpressionMaterialFunctionCall "BlendAngleCorrectedNormals" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/BlendAngleCorrectedNormals.BlendAngleCorrectedNormals
+    BaseNormal (V3) <- [514]:0
+    AdditionalNormal (V3) <- [389]:0
+[134] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [181]:0
+[135] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[136] MaterialExpressionScalarParameter "Param (1) | 'Sclera Transmission Variation Scale'" desc=""
+[137] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [135]:0
+    B <- [136]:0
+[138] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [140]:0
+    B <- [141]:0
+    Alpha <- [134]:1
+[139] MaterialExpressionScalarParameter "Param (0.005) | 'Sclera Transmission Variation Strength'" desc=""
+[140] MaterialExpressionAdd "Add" desc=""
+    A <- [139]:0
+    B <- [29]:0
+[141] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [29]:0
+    B <- [139]:0
+[142] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [15]:0
+[143] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [17]:0
+[144] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [18]:0
+[145] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [12]:1
+[146] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [147]:0
+[147] MaterialExpressionNamedRerouteUsage "Cornea Size" desc=""
+[148] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [38]:0
+[149] MaterialExpressionNamedRerouteUsage "Cornea Mask" desc=""
+[150] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [149]:0
+[151] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs Transformed Rotated" desc=""
+[152] MaterialExpressionNamedRerouteDeclaration "Tangent" desc=""
+    Input <- [11]:0
+[153] MaterialExpressionNamedRerouteUsage "Tangent" desc=""
+[154] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [30]:0
+[155] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [56]:0
+[156] MaterialExpressionConstant2Vector "0.5,0.5" desc=""
+[157] MaterialExpressionNamedRerouteDeclaration "Iris Distance" desc=""
+    Input <- [4]:0
+[158] MaterialExpressionNamedRerouteDeclaration "Basecolor" desc=""
+    Input <- [43]:0
+[159] MaterialExpressionNamedRerouteDeclaration "Normal Sclera - Cloudy Eye" desc=""
+    Input <- [364]:0
+[160] MaterialExpressionNamedRerouteDeclaration "Iris Normal" desc=""
+    Input <- [133]:0
+[161] MaterialExpressionNamedRerouteUsage "Iris Normal" desc=""
+[162] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [93]:0
+[163] MaterialExpressionNamedRerouteUsage "Cornea Mask" desc=""
+[164] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [94]:0
+[165] MaterialExpressionNamedRerouteDeclaration "Basecolor Sclera  - Base" desc=""
+    Input <- [206]:0
+[166] MaterialExpressionNamedRerouteUsage "Basecolor Sclera  - Base" desc=""
+[167] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Limbal Ring Color (Mult)'" desc=""
+[168] MaterialExpressionNamedRerouteDeclaration "Basecolor Iris - Base" desc=""
+    Input <- [175]:0
+[169] MaterialExpressionLength "Length" desc=""
+    Input <- [170]:0
+[170] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [172]:0
+    B <- [156]:0
+[171] MaterialExpressionNamedRerouteDeclaration "Iris Refracted UV Length Transformed Rotated" desc=""
+    Input <- [169]:0
+[172] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs Transformed Rotated" desc=""
+[173] MaterialExpressionNamedRerouteUsage "Pupil Feathered Mask" desc=""
+[174] MaterialExpressionMultiply "Multiply" desc=""
+    B <- [51]:0
+[175] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [51]:0
+    B <- [174]:0
+    Alpha <- [173]:0
+[176] MaterialExpressionConstant "0.125" desc=""
+[177] MaterialExpressionConstant "0.02" desc=""
+[178] MaterialExpressionRotator "Rotator" desc=""
+    Coordinate <- [128]:0
+    Time <- [180]:0
+[179] MaterialExpressionScalarParameter "Param (0) | 'Corneal Limbus Softness Variation Rotation'" desc=""
+[180] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [179]:0
+[181] MaterialExpressionRotator "Rotator" desc=""
+    Coordinate <- [137]:0
+    Time <- [183]:0
+[182] MaterialExpressionScalarParameter "Param (0) | 'Sclera Transmission Variation Rotation'" desc=""
+[183] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [182]:0
+[184] MaterialExpressionScalarParameter "Param (0) | 'Iris Rotation'" desc=""
+[185] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [184]:0
+[186] MaterialExpressionScalarParameter "Param (0) | 'Sclera Rotation'" desc=""
+[187] MaterialExpressionScalarParameter "Param (0.15) | 'Sclera Corner Softness'" desc="Simulates the transmission of the Ciliary muscle present under the sclera."
+[188] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[189] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [188]:0
+    Size (S) <- [208]:0
+    Center (S) <- [191]:0
+    Softness (S) <- [196]:0
+[190] MaterialExpressionNamedRerouteDeclaration "Sclera Corner Mask" desc=""
+    Input <- [203]:0
+[191] MaterialExpressionConstant "0" desc=""
+[192] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [200]:0
+[193] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[194] MaterialExpressionScalarParameter "Param (1) | 'Sclera Corner Variation Scale'" desc=""
+[195] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [193]:0
+    B <- [194]:0
+[196] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [198]:0
+    B <- [199]:0
+    Alpha <- [192]:1
+[197] MaterialExpressionScalarParameter "Param (0.005) | 'Sclera Corner Variation Strength'" desc=""
+[198] MaterialExpressionAdd "Add" desc=""
+    A <- [197]:0
+    B <- [187]:0
+[199] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [187]:0
+    B <- [197]:0
+[200] MaterialExpressionRotator "Rotator" desc=""
+    Coordinate <- [195]:0
+    Time <- [202]:0
+[201] MaterialExpressionScalarParameter "Param (0) | 'Sclera Corner Variation Rotation'" desc=""
+[202] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [201]:0
+[203] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [189]:0
+[204] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Sclera Corner Color (Mult)'" desc=""
+[205] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [204]:0
+    B <- [60]:0
+[206] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [60]:0
+    B <- [205]:0
+    Alpha <- [207]:0
+[207] MaterialExpressionNamedRerouteUsage "Sclera Corner Mask" desc=""
+[208] MaterialExpressionScalarParameter "Param (0.2) | 'Sclera Corner Size'" desc=""
+[209] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [245]:0
+[210] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [246]:0
+    B <- [249]:0
+[211] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [235]:0
+    B <- [599]:0
+[212] MaterialExpressionScalarParameter "Param (0.15) | 'Sclera Irritation Area Softness'" desc="Simulates the transmission of the Ciliary muscle present under the sclera."
+[213] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[214] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [213]:0
+    Size (S) <- [229]:0
+    Center (S) <- [216]:0
+    Softness (S) <- [221]:0
+[215] MaterialExpressionNamedRerouteDeclaration "Sclera Irritation Mask" desc=""
+    Input <- [214]:0
+[216] MaterialExpressionConstant "0.5" desc=""
+[217] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [225]:0
+[218] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[219] MaterialExpressionScalarParameter "Param (1) | 'Sclera Irritation Variation Scale'" desc=""
+[220] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [218]:0
+    B <- [219]:0
+[221] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [223]:0
+    B <- [224]:0
+    Alpha <- [217]:1
+[222] MaterialExpressionScalarParameter "Param (0.005) | 'Sclera Irritation Variation Strength'" desc=""
+[223] MaterialExpressionAdd "Add" desc=""
+    A <- [222]:0
+    B <- [212]:0
+[224] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [212]:0
+    B <- [222]:0
+[225] MaterialExpressionRotator "Rotator" desc=""
+    Coordinate <- [220]:0
+    Time <- [227]:0
+[226] MaterialExpressionScalarParameter "Param (0) | 'Sclera Irritation Variation Rotation'" desc=""
+[227] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [226]:0
+[228] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [214]:0
+[229] MaterialExpressionScalarParameter "Param (0.16) | 'Sclera Irritation Area Size'" desc=""
+[230] MaterialExpressionNamedRerouteUsage "Sclera Irritation Mask" desc=""
+[231] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [209]:0
+[232] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [231]:0
+[233] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [209]:0
+    B <- [232]:0
+    Alpha <- [248]:0
+[234] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Scela Irriration Bloodshot Color (Mult)'" desc=""
+[235] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [239]:0
+    Alpha <- [236]:0
+[236] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [248]:0
+[237] MaterialExpressionNamedRerouteDeclaration "Sclera UVs Rotated" desc=""
+    Input <- [284]:0
+[238] MaterialExpressionNamedRerouteUsage "Sclera UVs Rotated" desc=""
+[239] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [233]:0
+    Alpha <- [247]:0
+[240] MaterialExpressionScalarParameter "Param (0) | 'Sclera Irritation Veins Opacity'" desc=""
+[241] MaterialExpressionStaticSwitchParameter "Switch Param (False) | 'Use Sclera Irritation'" desc=""
+    True <- [250]:0
+    False <- [509]:0
+[242] MaterialExpressionComposite "Sclera Irritation" desc=""
+    UVs <- [251]:0
+    Color <- [234]:0
+    Veins Opacity <- [240]:0
+    Mask <- [230]:0
+    Basecolor <- [509]:0
+[243] MaterialExpressionPinBase "Input" desc=""
+[244] MaterialExpressionPinBase "Output" desc=""
+    Output <- [211]:0
+[245] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [251]:0
+[246] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [234]:0
+[247] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [240]:0
+[248] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [230]:0
+[249] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [509]:0
+[250] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [211]:0
+[251] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [238]:0
+[252] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[253] MaterialExpressionMaterialFunctionCall "BreakOutFloat2Components" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/BreakOutFloat2Components.BreakOutFloat2Components
+    Float2 (V2) <- [252]:0
+[254] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [277]:0
+    B <- [269]:0
+[255] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [269]:0
+    B <- [254]:0
+    Alpha <- [256]:0
+[256] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [573]:0
+[257] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [259]:0
+[258] MaterialExpressionScalarParameter "Param (0.2) | 'Sclera Gradient Mask Softness'" desc=""
+[259] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [260]:0
+[260] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [274]:0
+[261] MaterialExpressionScalarParameter "Param (0) | 'Sclera Gradient Mask Position'" desc=""
+[262] MaterialExpressionAdd "Add" desc=""
+    A <- [259]:0
+    B <- [267]:0
+[263] MaterialExpressionAdd "Add" desc=""
+    A <- [257]:0
+    B <- [267]:0
+[264] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [253]:0
+[265] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [264]:0
+    False <- [253]:0
+    Value <- [273]:0
+[266] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Sclera Gradient Mask Inverted'" desc=""
+[267] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [275]:0
+[268] MaterialExpressionStaticSwitchParameter "Switch Param (False) | 'Use Sclera Gradient Mask'" desc=""
+    True <- [276]:0
+    False <- [166]:0
+[269] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [278]:0
+[270] MaterialExpressionComposite "Sclera Gradient Mask" desc=""
+    Inverted <- [266]:0
+    Softness <- [258]:0
+    Position <- [261]:0
+    Color Mult <- [279]:0
+    Basecolor <- [166]:0
+[271] MaterialExpressionPinBase "Input" desc=""
+[272] MaterialExpressionPinBase "Output" desc=""
+    Output <- [255]:0
+[273] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [266]:0
+[274] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [258]:0
+[275] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [261]:0
+[276] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [255]:0
+[277] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [279]:0
+[278] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [166]:0
+[279] MaterialExpressionVectorParameter "Param (1,1,1,1) | 'Sclera Gradient Mask Color Multiply'" desc=""
+[280] MaterialExpressionNamedRerouteDeclaration "Iris Rotation" desc=""
+    Input <- [185]:0
+[281] MaterialExpressionNamedRerouteUsage "Iris Rotation" desc=""
+[282] MaterialExpressionMaterialFunctionCall "CustomRotator" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Texturing/CustomRotator.CustomRotator
+    UVs (V2) <- [110]:0
+    Rotation Angle (0-1) (S) <- [185]:0
+[283] MaterialExpressionMaterialFunctionCall "MF_normalRotator" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalRotator.MF_normalRotator
+    Normal (V3) <- [129]:0
+    Rotation (S) <- [281]:0
+[284] MaterialExpressionMaterialFunctionCall "CustomRotator" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Texturing/CustomRotator.CustomRotator
+    UVs (V2) <- [285]:0
+    Rotation Angle (0-1) (S) <- [186]:0
+[285] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[286] MaterialExpressionNamedRerouteDeclaration "Sclera Rotation" desc=""
+    Input <- [186]:0
+[287] MaterialExpressionMaterialFunctionCall "MF_normalRotator" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalRotator.MF_normalRotator
+    Normal (V3) <- [117]:0
+    Rotation (S) <- [288]:0
+[288] MaterialExpressionNamedRerouteUsage "Sclera Rotation" desc=""
+[289] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [292]:0
+    False <- [95]:0
+    Value <- [290]:0
+[290] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Custom Iris'" desc=""
+[291] MaterialExpressionClearCoatNormalCustomOutput "ClearCoatBottomNormal" desc=""
+    Input <- [583]:0
+[292] MaterialExpressionMaterialFunctionCall "MF_customIris" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_customIris.MF_customIris
+    UV (V2) <- [293]:0
+[293] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [489]:0
+[294] MaterialExpressionWorldPosition "Absolute World Position" desc=""
+[295] MaterialExpressionObjectPositionWS "Object Position  (Absolute)" desc=""
+[296] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [294]:0
+    B <- [295]:0
+[297] MaterialExpressionNormalize "Normalize" desc=""
+    VectorInput <- [296]:0
+[298] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [299]:0
+    B <- [301]:0
+[299] MaterialExpressionCameraVectorWS "Camera Vector" desc=""
+[300] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [302]:0
+[301] MaterialExpressionReflectionVectorWS "Reflection Vector" desc=""
+    CustomWorldNormal <- [439]:0
+[302] MaterialExpressionConstantBiasScale "ConstantBiasScale" desc=""
+    Input <- [440]:0
+[303] MaterialExpressionNamedRerouteDeclaration "Pupil Mask" desc=""
+    Input <- [75]:0
+[304] MaterialExpressionNamedRerouteDeclaration "Retina Mask" desc=""
+    Input <- [300]:0
+[305] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [543]:0
+    Size (S) <- [176]:0
+    Center (S) <- [307]:0
+    Softness (S) <- [306]:0
+[306] MaterialExpressionAdd "Add" desc=""
+    A <- [177]:0
+[307] MaterialExpressionConstant "0.9" desc=""
+[308] MaterialExpressionNamedRerouteDeclaration "Pupil Fade Mask" desc=""
+    Input <- [305]:0
+[309] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [311]:0
+    Size (S) <- [330]:0
+    Softness (S) <- [331]:0
+[310] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [327]:0
+[311] MaterialExpressionNamedRerouteUsage "Iris Refracted UV Length Transformed Rotated" desc=""
+[312] MaterialExpressionNamedRerouteDeclaration "Cloudy Cornea Mask" desc=""
+    Input <- [363]:0
+[313] MaterialExpressionNamedRerouteUsage "Cloudy Cornea Mask" desc=""
+[314] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [349]:0
+    B <- [332]:0
+    Alpha <- [320]:0
+[315] MaterialExpressionVectorParameter "Param (0.167,0.167,0.19,1) | 'Cloudy Eye Color'" desc=""
+[316] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [317]:0
+    Normal (V3) <- [347]:0
+[317] MaterialExpressionConstant "0" desc=""
+[318] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [347]:0
+    B <- [316]:0
+    Alpha <- [335]:0
+[319] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [325]:0
+    B <- [326]:0
+    Alpha <- [310]:1
+[320] MaterialExpressionScalarParameter "Param (0.5) | 'Cloudy Eye Intensity'" desc=""
+[321] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs" desc=""
+[322] MaterialExpressionScalarParameter "Param (0.25) | 'Cloudy Eye Variation'" desc=""
+[323] MaterialExpressionAdd "Add" desc=""
+    A <- [333]:0
+    B <- [322]:0
+[324] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [333]:0
+    B <- [322]:0
+[325] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [328]:0
+    Alpha <- [309]:0
+[326] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [329]:0
+    Alpha <- [309]:0
+[327] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [491]:0
+[328] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [324]:0
+[329] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [323]:0
+[330] MaterialExpressionScalarParameter "Param (0.3) | 'Cloudy Eye Size'" desc=""
+[331] MaterialExpressionScalarParameter "Param (0.5) | 'Cloudy Eye Softness'" desc=""
+[332] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [349]:0
+    B <- [315]:0
+    Alpha <- [313]:0
+[333] MaterialExpressionConstant "1" desc=""
+[334] MaterialExpressionNamedRerouteDeclaration "Cloudy Cornea Raw Mask" desc=""
+    Input <- [309]:0
+[335] MaterialExpressionNamedRerouteUsage "Cloudy Cornea Raw Mask" desc=""
+[336] MaterialExpressionTextureSample "Texture Sample" desc=""
+[337] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [345]:0
+    B <- [566]:0
+    Alpha <- [338]:0
+[338] MaterialExpressionNamedRerouteUsage "Cornea Mask" desc=""
+[339] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [384]:0
+    Normal (V3) <- [336]:0
+[340] MaterialExpressionShadingModel "Eye | Shading Model" desc=""
+[341] MaterialExpressionNamedRerouteDeclaration "Basecolor Sclera - Gradient Mask" desc=""
+    Input <- [268]:0
+[342] MaterialExpressionNamedRerouteDeclaration "Basecolor Sclera - Irritation" desc=""
+    Input <- [241]:0
+[343] MaterialExpressionNamedRerouteUsage "Basecolor Sclera - Irritation" desc=""
+[344] MaterialExpressionNamedRerouteDeclaration "Normal Sclera - Base" desc=""
+    Input <- [3]:0
+[345] MaterialExpressionNamedRerouteUsage "Normal Sclera - Base" desc=""
+[346] MaterialExpressionNamedRerouteDeclaration "Normal Iris - Base" desc=""
+    Input <- [565]:0
+[347] MaterialExpressionNamedRerouteUsage "Normal Iris - Base" desc=""
+[348] MaterialExpressionNamedRerouteDeclaration "Normal Iris - Cloudy Eye" desc=""
+    Input <- [369]:0
+[349] MaterialExpressionNamedRerouteUsage "Basecolor Iris - Base" desc=""
+[350] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [314]:0
+    False <- [349]:0
+    Value <- [354]:0
+[351] MaterialExpressionNamedRerouteDeclaration "Basecolor Iris - Cloudy Eye" desc=""
+    Input <- [350]:0
+[352] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cloudy Eye'" desc=""
+[353] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [368]:0
+    False <- [337]:0
+    Value <- [365]:0
+[354] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cloudy Eye'" desc=""
+[355] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cloudy Eye'" desc=""
+[356] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [372]:0
+    False <- [316]:0
+    Value <- [370]:0
+[357] MaterialExpressionScalarParameter "Param (0.075) | 'Cornea Roughness'" desc=""
+[358] MaterialExpressionNamedRerouteDeclaration "Roughness - Base" desc=""
+    Input <- [357]:0
+[359] MaterialExpressionNamedRerouteUsage "Roughness - Base" desc=""
+[360] MaterialExpressionNamedRerouteUsage "Pupil Mask" desc=""
+[361] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [319]:0
+    Alpha <- [360]:0
+[362] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cataract (Lens)'" desc="ON - Lens Cataract
+OFF - Cloudy Cornea"
+[363] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [361]:0
+    False <- [319]:0
+    Value <- [362]:0
+[364] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [353]:0
+    False <- [366]:0
+    Value <- [352]:0
+[365] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cataract (Lens)'" desc="ON - Lens Cataract
+OFF - Cloudy Cornea"
+[366] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [367]:0
+[367] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [345]:0
+[368] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [367]:0
+[369] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [356]:0
+    False <- [373]:0
+    Value <- [355]:0
+[370] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cataract (Lens)'" desc="ON - Lens Cataract
+OFF - Cloudy Cornea"
+[371] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [347]:0
+[372] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [371]:0
+[373] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [371]:0
+[374] MaterialExpressionNamedRerouteUsage "Iris Distance" desc=""
+[375] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cloudy Eye'" desc=""
+[376] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [380]:0
+    False <- [391]:0
+    Value <- [378]:0
+[377] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [376]:0
+    False <- [379]:0
+    Value <- [375]:0
+[378] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Cataract (Lens)'" desc="ON - Lens Cataract
+OFF - Cloudy Cornea"
+[379] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [374]:0
+[380] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [374]:0
+[381] MaterialExpressionNamedRerouteDeclaration "Iris Distance - Cloudy Cornea" desc=""
+    Input <- [377]:0
+[382] MaterialExpressionNamedRerouteUsage "Iris Distance - Cloudy Cornea" desc=""
+[383] MaterialExpressionScalarParameter "Param (0) | 'Cloudy Eye Cornea Normal Variation Strength'" desc=""
+[384] MaterialExpressionMultiply "Multiply" desc=""
+    B <- [383]:0
+[385] MaterialExpressionSetMaterialAttributes "SetMaterialAttributes" desc=""
+    Base Color <- [623]:0
+    Roughness <- [359]:0
+    Emissive Color <- [482]:0
+    Normal <- [516]:0
+    Iris Mask or Custom Data 0 <- [0]:0
+    Iris Distance or Custom Data 1 <- [382]:0
+    Shading Model <- [340]:0
+[386] MaterialExpressionSetMaterialAttributes "SetMaterialAttributes" desc=""
+    Base Color <- [626]:0
+    Roughness <- [388]:0
+    Emissive Color <- [483]:0
+    Normal <- [517]:0
+    Shading Model <- [387]:0
+[387] MaterialExpressionShadingModel "Default Lit | Shading Model" desc=""
+[388] MaterialExpressionNamedRerouteUsage "Roughness - Base" desc=""
+[389] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [390]:0
+    Normal (V3) <- [132]:0
+[390] MaterialExpressionConstant "1.25" desc=""
+[391] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [374]:0
+[392] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [521]:0
+[393] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [394]:0
+    Normal (V3) <- [392]:0
+[394] MaterialExpressionScalarParameter "Param (1) | 'Pupil Funnel Normal Strength'" desc=""
+[395] MaterialExpressionNamedRerouteUsage "Iris Rotation" desc=""
+[396] MaterialExpressionMaterialFunctionCall "MF_normalRotator" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalRotator.MF_normalRotator
+    Normal (V3) <- [393]:0
+    Rotation (S) <- [395]:0
+[397] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [398]:0
+    Size (S) <- [404]:0
+    Softness (S) <- [412]:0
+[398] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[399] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [416]:0
+    B <- [400]:0
+    Alpha <- [415]:0
+[400] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [437]:0
+    B <- [436]:0
+[401] MaterialExpressionNamedRerouteDeclaration "Basecolor Sclera - Melanosis" desc=""
+    Input <- [438]:0
+[402] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [398]:0
+    Size (S) <- [405]:0
+    Softness (S) <- [412]:0
+[403] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [402]:0
+[404] MaterialExpressionAdd "Add" desc=""
+    A <- [434]:0
+    B <- [435]:0
+[405] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [434]:0
+    B <- [435]:0
+[406] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [397]:0
+    B <- [403]:0
+[407] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [410]:0
+[408] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[409] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [408]:0
+    B <- [427]:0
+[410] MaterialExpressionRotator "Rotator" desc=""
+    Coordinate <- [409]:0
+    Time <- [411]:0
+[411] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [428]:0
+[412] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [413]:0
+    B <- [414]:0
+    Alpha <- [407]:0
+[413] MaterialExpressionAdd "Add" desc=""
+    A <- [430]:0
+    B <- [429]:0
+[414] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [429]:0
+    B <- [430]:0
+[415] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [418]:0
+[416] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [437]:0
+[417] MaterialExpressionNamedRerouteDeclaration "Cornea Mask Softness" desc=""
+    Input <- [178]:0
+[418] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [406]:0
+    B <- [424]:0
+[419] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [422]:0
+[420] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[421] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [420]:0
+    B <- [431]:0
+[422] MaterialExpressionRotator "Rotator" desc=""
+    Coordinate <- [421]:0
+    Time <- [423]:0
+[423] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [432]:0
+[424] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [567]:0
+[425] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [426]:0
+[426] MaterialExpressionDivide "Divide" desc=""
+    A <- [433]:0
+[427] MaterialExpressionScalarParameter "Param (1) | 'Melanosis Ring Softness Variation Scale'" desc=""
+[428] MaterialExpressionScalarParameter "Param (0) | 'Melanosis Ring Softness Variation Rotation'" desc=""
+[429] MaterialExpressionScalarParameter "Param (0.023) | 'Melanosis Ring Softness'" desc=""
+[430] MaterialExpressionScalarParameter "Param (0.02) | 'Melanosis Ring Softness Variation Strength'" desc=""
+[431] MaterialExpressionScalarParameter "Param (0.2) | 'Melanosis Ring Opacity Variation Scale'" desc=""
+[432] MaterialExpressionScalarParameter "Param (0) | 'Melanosis Ring Opacity Variation Rotation'" desc=""
+[433] MaterialExpressionScalarParameter "Param (0.8) | 'Melanosis Ring Opacity Variation Strength'" desc=""
+[434] MaterialExpressionScalarParameter "Param (0.158) | 'Melanosis Ring Distance'" desc=""
+[435] MaterialExpressionScalarParameter "Param (0.0015) | 'Melanosis Ring Thickness'" desc=""
+[436] MaterialExpressionVectorParameter "Param (0.593,0.246,0,1) | 'Melanosis Ring Color'" desc=""
+[437] MaterialExpressionNamedRerouteUsage "Basecolor Sclera - Gradient Mask" desc=""
+[438] MaterialExpressionStaticSwitchParameter "Switch Param (False) | 'Use Limbal Melanosis Ring'" desc=""
+    True <- [399]:0
+    False <- [416]:0
+[439] MaterialExpressionAdd "Add" desc=""
+    A <- [297]:0
+    B <- [442]:0
+[440] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [570]:0
+[441] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Is Right Eye'" desc=""
+[442] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [443]:0
+    False <- [444]:0
+    Value <- [441]:0
+[443] MaterialExpressionConstant3Vector "0.25,0,-0.75" desc=""
+[444] MaterialExpressionConstant3Vector "0.25,0,-0.75" desc=""
+[445] MaterialExpressionFresnel "Fresnel" desc=""
+    ExponentIn <- [461]:0
+    Normal <- [455]:0
+[446] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [511]:0
+    B <- [447]:0
+    Alpha <- [460]:0
+[447] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [511]:0
+    B <- [462]:0
+[448] MaterialExpressionNamedRerouteUsage "Pupil Mask" desc=""
+[449] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [448]:0
+[450] MaterialExpressionNamedRerouteDeclaration "Basecolor Iris - Caustics Compensation" desc=""
+    Input <- [464]:0
+[451] MaterialExpressionNamedRerouteUsage "Basecolor Iris - Caustics Compensation" desc=""
+[452] MaterialExpressionNamedRerouteUsage "Cornea Mask" desc=""
+[453] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [456]:0
+    Alpha <- [452]:0
+[454] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [458]:0
+[455] MaterialExpressionTransform "Tangent Space to World Space | TransformVector" desc=""
+    Input <- [457]:0
+[456] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [445]:0
+[457] MaterialExpressionMaterialFunctionCall "MF_normalStrength" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength
+    Strength (S) <- [463]:0
+    Normal (V3) <- [454]:0
+[458] MaterialExpressionMaterialFunctionCall "ScaleUVsByCenter" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions01/Texturing/ScaleUVsByCenter.ScaleUVsByCenter
+    UVs (V2) <- [598]:0
+    Texture Scale (V2) <- [459]:0
+[459] MaterialExpressionConstant "1.2" desc=""
+[460] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [453]:0
+    B <- [449]:0
+[461] MaterialExpressionScalarParameter "Param (2.25) | 'Caustics Compensation Fresnel Exponent'" desc=""
+[462] MaterialExpressionScalarParameter "Param (2.5) | 'Caustics Compensation Basecolor Multiply'" desc=""
+[463] MaterialExpressionScalarParameter "Param (0.75) | 'Caustics Compensation Depth'" desc=""
+[464] MaterialExpressionStaticSwitchParameter "Switch Param (False) | 'Use Caustics Compensation'" desc=""
+    True <- [446]:0
+    False <- [465]:0
+[465] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [511]:0
+[466] MaterialExpressionTextureSampleParameterCube "ParamCube | 'Fake Reflection Cube Map'" desc=""
+    Coordinates <- [467]:0
+[467] MaterialExpressionReflectionVectorWS "Reflection Vector" desc=""
+[468] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[469] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [466]:0
+    B <- [486]:0
+[470] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [469]:0
+    B <- [488]:0
+[471] MaterialExpressionMaterialFunctionCall "MF_circularMask" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask
+    UV Length (S) <- [477]:0
+    Size (S) <- [472]:0
+    Softness (S) <- [478]:0
+[472] MaterialExpressionConstant "0.1" desc=""
+[473] MaterialExpressionMaterialFunctionCall "ScaleUVsByCenter" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions01/Texturing/ScaleUVsByCenter.ScaleUVsByCenter
+    UVs (V2) <- [468]:0
+    Texture Scale (V2) <- [474]:0
+[474] MaterialExpressionConstant2Vector "2,0.8" desc=""
+[475] MaterialExpressionConstant2Vector "0.5,0.5" desc=""
+[476] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [473]:0
+    B <- [475]:0
+[477] MaterialExpressionLength "Length" desc=""
+    Input <- [479]:0
+[478] MaterialExpressionConstant "0.1" desc=""
+[479] MaterialExpressionAdd "Add" desc=""
+    A <- [476]:0
+    B <- [480]:0
+[480] MaterialExpressionConstant2Vector "0,-0.04" desc=""
+[481] MaterialExpressionNamedRerouteDeclaration "Emissive" desc=""
+    Input <- [484]:0
+[482] MaterialExpressionNamedRerouteUsage "Emissive" desc=""
+[483] MaterialExpressionNamedRerouteUsage "Emissive" desc=""
+[484] MaterialExpressionStaticSwitchParameter "Switch Param (False) | 'Use Fake Cube Reflection'" desc=""
+    True <- [470]:0
+    False <- [485]:0
+[485] MaterialExpressionConstant3Vector "0,0,0" desc=""
+[486] MaterialExpressionScalarParameter "Param (0.15) | 'Fake Reflection Intensity'" desc=""
+[487] MaterialExpressionScalarParameter "Param (1) | 'Fake Reflection Masking Strength'" desc=""
+[488] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [471]:0
+    Alpha <- [487]:0
+[489] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [490]:0
+    False <- [151]:0
+    Value <- [587]:0
+[490] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[491] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [492]:0
+    False <- [321]:0
+    Value <- [588]:0
+[492] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[493] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Baked Material'" desc=""
+[494] MaterialExpressionTextureSampleParameter2D "Param2D | 'Sclera Basecolor Baked'" desc=""
+[495] MaterialExpressionTextureSampleParameter2D "Param2D | 'Iris Basecolor Baked'" desc=""
+    Coordinates <- [556]:0
+[496] MaterialExpressionTextureSampleParameter2D "Param2D | 'Sclera Normal Baked'" desc=""
+[497] MaterialExpressionTextureSampleParameter2D "Param2D | 'Iris Normal Baked'" desc=""
+    Coordinates <- [557]:0
+[498] MaterialExpressionNamedRerouteUsage "Basecolor Iris - Cloudy Eye" desc=""
+[499] MaterialExpressionNamedRerouteUsage "Basecolor Sclera - Melanosis" desc=""
+[500] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [494]:0
+    False <- [499]:0
+    Value <- [493]:0
+[501] MaterialExpressionNamedRerouteDeclaration "Basecolor Sclera - Post Bake" desc=""
+    Input <- [500]:0
+[502] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [495]:0
+    False <- [498]:0
+    Value <- [503]:0
+[503] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Baked Material'" desc=""
+[504] MaterialExpressionNamedRerouteUsage "Normal Iris - Cloudy Eye" desc=""
+[505] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Baked Material'" desc=""
+[506] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [496]:0
+    False <- [515]:0
+    Value <- [505]:0
+[507] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Use Baked Material'" desc=""
+[508] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [561]:0
+    False <- [504]:0
+    Value <- [507]:0
+[509] MaterialExpressionNamedRerouteUsage "Basecolor Sclera - Post Bake" desc=""
+[510] MaterialExpressionNamedRerouteDeclaration "Basecolor Iris - Post Bake" desc=""
+    Input <- [502]:0
+[511] MaterialExpressionNamedRerouteUsage "Basecolor Iris - Post Bake" desc=""
+[512] MaterialExpressionNamedRerouteDeclaration "Normal Sclera - Post Bake" desc=""
+    Input <- [506]:0
+[513] MaterialExpressionNamedRerouteDeclaration "Normal Iris - Post Bake" desc=""
+    Input <- [508]:0
+[514] MaterialExpressionNamedRerouteUsage "Normal Iris - Post Bake" desc=""
+[515] MaterialExpressionNamedRerouteUsage "Normal Sclera - Cloudy Eye" desc=""
+[516] MaterialExpressionNamedRerouteUsage "Normal Sclera - Post Bake" desc=""
+[517] MaterialExpressionNamedRerouteUsage "Normal Sclera - Post Bake" desc=""
+[518] MaterialExpressionNamedRerouteUsage "Sclera UVs Rotated" desc=""
+[519] MaterialExpressionNamedRerouteUsage "Sclera UVs Rotated" desc=""
+[520] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs Transformed Rotated" desc=""
+[521] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [522]:0
+    False <- [520]:0
+    Value <- [589]:0
+[522] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[523] MaterialExpressionNamedRerouteUsage "Basecolor Sclera - Melanosis" desc=""
+[524] MaterialExpressionNamedRerouteDeclaration "Emissive - Bake" desc=""
+    Input <- [554]:0
+[525] MaterialExpressionNamedRerouteUsage "Basecolor Iris - Cloudy Eye" desc=""
+[526] MaterialExpressionNamedRerouteUsage "Normal Sclera - Cloudy Eye" desc=""
+[527] MaterialExpressionNamedRerouteUsage "Normal Iris - Cloudy Eye" desc=""
+[528] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [523]:0
+    B <- [525]:0
+    Alpha <- [529]:0
+[529] MaterialExpressionScalarParameter "Param (0) | 'Bake Basecolor Iris'" desc=""
+[530] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [528]:0
+    B <- [551]:0
+    Alpha <- [531]:0
+[531] MaterialExpressionScalarParameter "Param (0) | 'Bake Normal Sclera'" desc=""
+[532] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [530]:0
+    B <- [548]:0
+    Alpha <- [533]:0
+[533] MaterialExpressionScalarParameter "Param (0) | 'Bake Normal Iris'" desc=""
+[534] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Sclera ON'" desc=""
+[535] MaterialExpressionConstant "0" desc=""
+[536] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [535]:0
+    False <- [161]:0
+    Value <- [582]:0
+[537] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [535]:0
+    False <- [153]:0
+    Value <- [582]:0
+[538] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[539] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [538]:0
+    False <- [544]:0
+    Value <- [592]:0
+[540] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [541]:0
+    False <- [542]:0
+    Value <- [593]:0
+[541] MaterialExpressionNamedRerouteUsage "UV Length" desc=""
+[542] MaterialExpressionNamedRerouteUsage "Iris Refracted UV Length Transformed Rotated" desc=""
+[543] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [540]:0
+[544] MaterialExpressionNamedRerouteUsage "Iris Refracted UV Length Transformed Rotated" desc=""
+[545] MaterialExpressionAdd "Add" desc=""
+    A <- [47]:0
+    B <- [546]:0
+[546] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [52]:0
+[547] MaterialExpressionAdd "Add" desc=""
+    A <- [549]:0
+[548] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [547]:0
+[549] MaterialExpressionNormalize "Normalize" desc=""
+    VectorInput <- [527]:0
+[550] MaterialExpressionAdd "Add" desc=""
+    A <- [552]:0
+[551] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [550]:0
+[552] MaterialExpressionNormalize "Normalize" desc=""
+    VectorInput <- [526]:0
+[553] MaterialExpressionComponentMask "Mask ( R G B )" desc=""
+    Input <- [532]:0
+[554] MaterialExpressionAppendVector "Append" desc=""
+    A <- [553]:0
+    B <- [555]:0
+[555] MaterialExpressionConstant "1" desc=""
+[556] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs Transformed Rotated" desc=""
+[557] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs Transformed Rotated" desc=""
+[558] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [129]:0
+    False <- [283]:0
+    Value <- [590]:0
+[559] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [562]:0
+    False <- [396]:0
+    Value <- [591]:0
+[560] MaterialExpressionNamedRerouteUsage "Iris Rotation" desc=""
+[561] MaterialExpressionMaterialFunctionCall "MF_normalRotator" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalRotator.MF_normalRotator
+    Normal (V3) <- [497]:0
+    Rotation (S) <- [560]:0
+[562] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [393]:0
+[563] MaterialExpressionMaterialFunctionCall "MF_normalRotator" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalRotator.MF_normalRotator
+    Normal (V3) <- [496]:0
+    Rotation (S) <- [564]:0
+[564] MaterialExpressionNamedRerouteUsage "Sclera Rotation" desc=""
+[565] MaterialExpressionMaterialFunctionCall "MF_blendNormals" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_blendNormals.MF_blendNormals
+    Normal A (V3) <- [130]:0
+    Normal B (V3) <- [559]:0
+[566] MaterialExpressionMaterialFunctionCall "MF_blendNormals" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_blendNormals.MF_blendNormals
+    Normal A (V3) <- [339]:0
+    Normal B (V3) <- [345]:0
+[567] MaterialExpressionMaterialFunctionCall "RemapValueRange" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions03/Math/RemapValueRange.RemapValueRange
+    Input (S) <- [419]:0
+    Input Low (S) <- [426]:0
+    Input High (S) <- [425]:0
+    Target Low (S) <- [568]:0
+    Target High (S) <- [569]:0
+[568] MaterialExpressionConstant "0" desc=""
+[569] MaterialExpressionConstant "1" desc=""
+[570] MaterialExpressionMaterialFunctionCall "RemapValueRange" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions03/Math/RemapValueRange.RemapValueRange
+    Input (S) <- [298]:0
+    Input Low (S) <- [572]:1
+    Input High (S) <- [572]:2
+    Target Low (S) <- [571]:1
+    Target High (S) <- [571]:2
+[571] MaterialExpressionConstant2Vector "0,1" desc=""
+[572] MaterialExpressionConstant2Vector "-1,1" desc=""
+[573] MaterialExpressionMaterialFunctionCall "RemapValueRange" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions03/Math/RemapValueRange.RemapValueRange
+    Input (S) <- [265]:0
+    Input Low (S) <- [262]:0
+    Input High (S) <- [263]:0
+    Target Low (S) <- [574]:1
+    Target High (S) <- [574]:2
+[574] MaterialExpressionConstant2Vector "0,1" desc=""
+[575] MaterialExpressionMaterialFunctionCall "MF_UHM_QualitySwitch_MaterialAttributes" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_UHM_QualitySwitch_MaterialAttributes.MF_UHM_QualitySwitch_MaterialAttributes
+    Low - PC (MA) <- [386]:0
+    Medium- PC (MA) <- [386]:0
+    High (MA) <- [385]:0
+    Epic (MA) <- [385]:0
+    Low (MA) <- [386]:0
+    Medium (MA) <- [386]:0
+[576] MaterialExpressionSetMaterialAttributes "SetMaterialAttributes" desc=""
+    Base Color <- [523]:0
+    Normal <- [526]:0
+    Specular <- [595]:0
+    Shading Model <- [594]:0
+[577] MaterialExpressionNamedRerouteDeclaration "Bake Iris" desc=""
+    Input <- [596]:0
+[578] MaterialExpressionNamedRerouteDeclaration "Bake Sclera" desc=""
+    Input <- [576]:0
+[579] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[580] MaterialExpressionNamedRerouteUsage "Bake Iris" desc=""
+[581] MaterialExpressionNamedRerouteUsage "Bake Sclera" desc=""
+[582] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Sclera ON'" desc=""
+[583] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [585]:0
+    False <- [536]:0
+    Value <- [586]:0
+[584] MaterialExpressionStaticSwitch "Switch" desc=""
+    True <- [585]:0
+    False <- [537]:0
+    Value <- [586]:0
+[585] MaterialExpressionConstant "0" desc=""
+[586] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[587] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[588] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[589] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[590] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[591] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[592] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[593] MaterialExpressionStaticBoolParameter "Static Bool Param (False) | 'Bake Iris ON'" desc=""
+[594] MaterialExpressionShadingModel "Default Lit | Shading Model" desc=""
+[595] MaterialExpressionConstant "0" desc=""
+[596] MaterialExpressionSetMaterialAttributes "SetMaterialAttributes" desc=""
+    Base Color <- [525]:0
+    Normal <- [527]:0
+    Specular <- [595]:0
+    Shading Model <- [594]:0
+[597] MaterialExpressionNamedRerouteDeclaration "Iris Refracted UVs Transformed" desc=""
+    Input <- [110]:0
+[598] MaterialExpressionNamedRerouteUsage "Iris Refracted UVs Transformed" desc=""
+[599] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [249]:0
+    B <- [600]:0
+    Alpha <- [236]:0
+[600] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [249]:0
+    B <- [210]:0
+    Alpha <- [247]:0
+[601] MaterialExpressionRgbToHsv "RGBToHSV" desc=""
+    Input <- [620]:0
+[602] MaterialExpressionMaterialFunctionCall "BreakOutFloat3Components" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/BreakOutFloat3Components.BreakOutFloat3Components
+    Float3 (V3) <- [601]:0
+[603] MaterialExpressionScalarParameter "Param (0.3) | 'Fake AO Saturation'" desc=""
+[604] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [603]:0
+    B <- [610]:0
+[605] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [602]:2
+[606] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [602]:0
+[607] MaterialExpressionMaterialFunctionCall "MakeFloat3" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat3.MakeFloat3
+    X (S) <- [611]:0
+    Y (S) <- [604]:0
+    Z (S) <- [609]:0
+[608] MaterialExpressionHsvToRgb "HSVToRGB" desc=""
+    Input <- [607]:0
+[609] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [605]:0
+[610] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [602]:1
+[611] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [606]:0
+[612] MaterialExpressionPower "Power" desc=""
+    Base <- [608]:0
+    Exponent <- [619]:1
+[613] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [625]:0
+    B <- [612]:0
+[614] MaterialExpressionScalarParameter "Param (1.2) | 'Fake AO Strength'" desc="Adjust strength for fake AO on platforms that don't support SSS"
+[615] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [625]:0
+    B <- [613]:0
+    Alpha <- [614]:0
+[616] MaterialExpressionMaterialFunctionCall "MF_UHM_QualitySwitch_Vector3" desc=""
+    function /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_UHM_QualitySwitch_Vector3.MF_UHM_QualitySwitch_Vector3
+    Low - PC (V3) <- [617]:0
+    Med - PC (V3) <- [617]:0
+    High (V3) <- [618]:0
+    Epic (V3) <- [618]:0
+    Low (V3) <- [617]:0
+    Medium (V3) <- [617]:0
+[617] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [615]:0
+[618] MaterialExpressionStaticSwitchParameter "Switch Param (False) | 'UseSimpleShading'" desc=""
+    True <- [615]:0
+    False <- [625]:0
+[619] MaterialExpressionTextureSample "Texture Sample" desc=""
+[620] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [624]:0
+[621] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [616]:0
+[622] MaterialExpressionNamedRerouteDeclaration "BaseColor_Scalability" desc=""
+    Input <- [616]:0
+[623] MaterialExpressionNamedRerouteUsage "BaseColor_Scalability" desc=""
+[624] MaterialExpressionNamedRerouteUsage "Basecolor" desc=""
+[625] MaterialExpressionNamedRerouteUsage "Basecolor" desc=""
+[626] MaterialExpressionNamedRerouteUsage "BaseColor_Scalability" desc=""
+---- outputs (shading model 1, blend 0, material attributes 1)
+    property 16 <- [0]:0
+    property 33 <- [1]:0
+==== /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalStrength.MF_normalStrength (5 nodes)
+[0] MaterialExpressionFunctionOutput "Output Result" desc=""
+    None <- [3]:0
+[1] MaterialExpressionFunctionInput "Input Normal (Vector3)" desc=""
+[2] MaterialExpressionFunctionInput "Input Strength (Scalar)" desc=""
+[3] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [4]:0
+    B <- [1]:0
+    Alpha <- [2]:0
+[4] MaterialExpressionConstant3Vector "0,0,1" desc=""
+==== /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_refractedUVs.MF_refractedUVs (74 nodes)
+[0] MaterialExpressionPixelNormalWS "PixelNormalWS" desc=""
+[1] MaterialExpressionCameraVectorWS "Camera Vector" desc=""
+[2] MaterialExpressionDotProduct "Dot" desc="cosAlpha = Camera to Iris Plane Normal Facing Ratio"
+    A <- [1]:0
+    B <- [40]:0
+[3] MaterialExpressionAdd "Add" desc="Refracted UV"
+    A <- [15]:0
+    B <- [37]:0
+[4] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc="Refracted UV Offset"
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [31]:0
+    Y (S) <- [33]:0
+[5] MaterialExpressionConstant3Vector "0,1,0" desc=""
+[6] MaterialExpressionLinearInterpolate "Lerp" desc="Use Refracted UV within Iris based on Iris Mask"
+    A <- [37]:0
+    B <- [3]:0
+    Alpha <- [39]:0
+[7] MaterialExpressionFunctionOutput "Output RefractedUV" desc=""
+    None <- [6]:0
+[8] MaterialExpressionFunctionInput "Input IrisUVRadius (Scalar)" desc=""
+[9] MaterialExpressionFunctionInput "Input InternalIoR (Scalar)" desc=""
+[10] MaterialExpressionFunctionInput "Input UV (Vector2)" desc=""
+    Preview <- [44]:0
+[11] MaterialExpressionFunctionInput "Input DepthScale (Scalar)" desc=""
+[12] MaterialExpressionMultiply "Multiply" desc="Iris Depth"
+    A <- [19]:0
+    B <- [71]:0
+[13] MaterialExpressionDivide "Divide" desc="heightW / cosAlpha - scale distance to iris plane by facing ratio of camera and plane"
+    A <- [12]:0
+    B <- [23]:0
+[14] MaterialExpressionMultiply "Multiply" desc="Scale Refracted Offset Direction"
+    A <- [60]:0
+    B <- [13]:0
+[15] MaterialExpressionMultiply "Multiply" desc="Scale offset to within Iris"
+    A <- [17]:0
+    B <- [4]:0
+[16] MaterialExpressionConstant2Vector "-1,1" desc=""
+[17] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [38]:0
+    B <- [16]:0
+[18] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [22]:0
+    B <- [21]:0
+[19] MaterialExpressionMax "Max" desc=""
+    A <- [18]:0
+    B <- [20]:0
+[20] MaterialExpressionConstant "0" desc=""
+[21] MaterialExpressionFunctionInput "Input DepthPlaneOffset (Scalar)" desc="Offset depth of Iris from plane through middle of the eye"
+[22] MaterialExpressionFunctionInput "Input MidPlaneDisplacement (Vector3)" desc="Offset depth of Iris from plane through middle of the eye"
+[23] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    Alpha <- [24]:0
+[24] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [43]:0
+    B <- [43]:0
+[25] MaterialExpressionFunctionInput "Input EyeDirectionWorld (Vector3)" desc=""
+    Preview <- [5]:0
+[26] MaterialExpressionMaterialFunctionCall "TangentBasis" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/TangentBasis.TangentBasis
+[27] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [26]:0
+    B <- [34]:0
+[28] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [27]:0
+    B <- [35]:0
+[29] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [26]:0
+    B <- [28]:0
+[30] MaterialExpressionNormalize "Normalize" desc=""
+    VectorInput <- [29]:0
+[31] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [30]:0
+    B <- [42]:0
+[32] MaterialExpressionCrossProduct "Cross" desc=""
+    A <- [30]:0
+    B <- [35]:0
+[33] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [32]:0
+    B <- [42]:0
+[34] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [36]:0
+[35] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [34]:0
+[36] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [40]:0
+[37] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [41]:0
+[38] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [73]:0
+[39] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [45]:0
+[40] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [25]:0
+[41] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [10]:0
+[42] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [14]:0
+[43] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [2]:0
+[44] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[45] MaterialExpressionFunctionInput "Input mask (Scalar)" desc=""
+[46] MaterialExpressionConstant "1" desc=""
+[47] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [0]:0
+    B <- [1]:0
+[48] MaterialExpressionDivide "Divide" desc=""
+    A <- [46]:0
+    B <- [9]:0
+[49] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [61]:0
+    B <- [62]:0
+[50] MaterialExpressionSquareRoot "Sqrt" desc=""
+    Input <- [53]:0
+[51] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [64]:0
+    B <- [65]:0
+[52] MaterialExpressionAdd "Add" desc=""
+    A <- [64]:0
+    B <- [65]:0
+[53] MaterialExpressionAdd "Add" desc=""
+    B <- [54]:0
+[54] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [51]:0
+    B <- [52]:0
+[55] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [67]:0
+    B <- [68]:0
+[56] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [55]:0
+    B <- [72]:0
+[57] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [69]:0
+    B <- [1]:0
+[58] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [56]:0
+    B <- [57]:0
+[59] MaterialExpressionNormalize "Normalize" desc=""
+    VectorInput <- [58]:0
+[60] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [59]:0
+    B <- [70]:0
+[61] MaterialExpressionNamedRerouteDeclaration "n" desc=""
+    Input <- [48]:0
+[62] MaterialExpressionNamedRerouteDeclaration "facing" desc=""
+    Input <- [47]:0
+[63] MaterialExpressionNamedRerouteDeclaration "w" desc=""
+    Input <- [49]:0
+[64] MaterialExpressionNamedRerouteUsage "w" desc=""
+[65] MaterialExpressionNamedRerouteUsage "n" desc=""
+[66] MaterialExpressionNamedRerouteDeclaration "k" desc=""
+    Input <- [50]:0
+[67] MaterialExpressionNamedRerouteUsage "w" desc=""
+[68] MaterialExpressionNamedRerouteUsage "k" desc=""
+[69] MaterialExpressionNamedRerouteUsage "n" desc=""
+[70] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [59]:0
+[71] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [11]:0
+[72] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [0]:0
+[73] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [8]:0
+==== /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_circularMask.MF_circularMask (17 nodes)
+[0] MaterialExpressionFunctionOutput "Output Result" desc=""
+    None <- [8]:0
+[1] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [11]:0
+    B <- [3]:0
+[2] MaterialExpressionDivide "Divide" desc=""
+    A <- [1]:0
+    B <- [6]:0
+[3] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [9]:0
+    B <- [5]:0
+[4] MaterialExpressionSubtract "Subtract" desc=""
+    B <- [2]:0
+[5] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [6]:0
+    B <- [14]:0
+[6] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [15]:0
+[7] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [4]:0
+[8] MaterialExpressionSmoothStep "SmoothStep" desc=""
+    Value <- [7]:0
+[9] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [12]:0
+[10] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [13]:0
+[11] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [10]:0
+[12] MaterialExpressionFunctionInput "Input Size (Scalar)" desc=""
+[13] MaterialExpressionFunctionInput "Input UV Length (Scalar)" desc=""
+[14] MaterialExpressionFunctionInput "Input Center (Scalar)" desc=""
+    Preview <- [16]:0
+[15] MaterialExpressionFunctionInput "Input Softness (Scalar)" desc=""
+[16] MaterialExpressionConstant "0.5" desc=""
+==== /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_pupilScale.MF_pupilScale (46 nodes)
+[0] MaterialExpressionFunctionOutput "Output Result" desc=""
+    None <- [44]:0
+[1] MaterialExpressionPower "Power" desc=""
+    Base <- [3]:0
+[2] MaterialExpressionDistance "Distance" desc=""
+    A <- [4]:0
+    B <- [9]:0
+[3] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [7]:0
+[4] MaterialExpressionConstant "0.5" desc=""
+[5] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [2]:0
+[6] MaterialExpressionDivide "Divide" desc=""
+    A <- [5]:0
+[7] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [6]:0
+[8] MaterialExpressionNamedRerouteDeclaration "ShiftMask" desc=""
+    Input <- [1]:0
+[9] MaterialExpressionFunctionInput "Input UVs (Vector2)" desc=""
+[10] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [14]:0
+    B <- [20]:0
+[11] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [10]:0
+[12] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [14]:0
+    B <- [21]:0
+[13] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [12]:0
+[14] MaterialExpressionNamedRerouteUsage "ShiftMask" desc=""
+[15] MaterialExpressionNamedRerouteDeclaration "PupilShiftX" desc=""
+    Input <- [11]:0
+[16] MaterialExpressionNamedRerouteDeclaration "PupilShiftY" desc=""
+    Input <- [13]:0
+[17] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [15]:0
+    Y (S) <- [16]:0
+[18] MaterialExpressionAdd "Add" desc=""
+    A <- [17]:0
+    B <- [9]:0
+[19] MaterialExpressionNamedRerouteDeclaration "UVshifted" desc=""
+    Input <- [18]:0
+[20] MaterialExpressionFunctionInput "Input PupilShiftX (Scalar)" desc=""
+[21] MaterialExpressionFunctionInput "Input PupilShiftY (Scalar)" desc=""
+[22] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [23]:0
+    Y (S) <- [23]:0
+[23] MaterialExpressionConstant "0.5" desc=""
+[24] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [25]:0
+    B <- [22]:0
+[25] MaterialExpressionNamedRerouteUsage "UVshifted" desc=""
+[26] MaterialExpressionNamedRerouteDeclaration "UVcentered" desc=""
+    Input <- [24]:0
+[27] MaterialExpressionLength "Length" desc=""
+    Input <- [26]:0
+[28] MaterialExpressionNamedRerouteDeclaration "UVlength" desc=""
+    Input <- [27]:0
+[29] MaterialExpressionNormalize "Normalize" desc=""
+    VectorInput <- [30]:0
+[30] MaterialExpressionNamedRerouteUsage "UVcentered" desc=""
+[31] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [29]:0
+[32] MaterialExpressionNamedRerouteDeclaration "UVmax" desc=""
+    Input <- [31]:0
+[33] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [34]:0
+    B <- [35]:0
+    Alpha <- [41]:0
+[34] MaterialExpressionNamedRerouteUsage "UVmax" desc=""
+[35] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [36]:0
+    Y (S) <- [36]:0
+[36] MaterialExpressionConstant "0" desc=""
+[37] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [38]:0
+[38] MaterialExpressionNamedRerouteUsage "UVlength" desc=""
+[39] MaterialExpressionSubtract "Subtract" desc=""
+    B <- [37]:0
+[40] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [39]:0
+    B <- [45]:0
+[41] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [40]:0
+[42] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [43]:0
+    Y (S) <- [43]:0
+[43] MaterialExpressionConstant "0.5" desc=""
+[44] MaterialExpressionAdd "Add" desc=""
+    A <- [33]:0
+    B <- [42]:0
+[45] MaterialExpressionFunctionInput "Input PupilScale (Vector3)" desc=""
+==== /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_normalRotator.MF_normalRotator (19 nodes)
+[0] MaterialExpressionFunctionOutput "Output Normal" desc=""
+    None <- [10]:0
+[1] MaterialExpressionSine "Sine" desc=""
+    Input <- [14]:0
+[2] MaterialExpressionCosine "Cosine" desc=""
+    Input <- [17]:0
+[3] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [2]:0
+    Y (S) <- [1]:0
+[4] MaterialExpressionAdd "Add" desc=""
+    A <- [14]:0
+[5] MaterialExpressionSine "Sine" desc=""
+    Input <- [4]:0
+[6] MaterialExpressionCosine "Cosine" desc=""
+    Input <- [4]:0
+[7] MaterialExpressionMaterialFunctionCall "MakeFloat2" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat2.MakeFloat2
+    X (S) <- [6]:0
+    Y (S) <- [5]:0
+[8] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [11]:0
+    B <- [3]:0
+[9] MaterialExpressionDotProduct "Dot" desc=""
+    A <- [11]:0
+    B <- [7]:0
+[10] MaterialExpressionMaterialFunctionCall "MakeFloat3" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat3.MakeFloat3
+    X (S) <- [8]:0
+    Y (S) <- [9]:0
+    Z (S) <- [13]:0
+[11] MaterialExpressionComponentMask "Mask ( R G )" desc=""
+    Input <- [12]:0
+[12] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [15]:0
+[13] MaterialExpressionComponentMask "Mask ( B )" desc=""
+    Input <- [18]:0
+[14] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [16]:0
+[15] MaterialExpressionFunctionInput "Input Normal (Vector3)" desc=""
+[16] MaterialExpressionFunctionInput "Input Rotation (Scalar)" desc=""
+[17] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [14]:0
+[18] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [12]:0
+==== /MetaHumanCharacter/Lookdev_UHM/Eye/Material_Functions/MF_customIris.MF_customIris (95 nodes)
+[0] MaterialExpressionFunctionOutput "Output Result" desc=""
+    None <- [28]:0
+[1] MaterialExpressionTextureSampleParameter2D "Param2D | 'Iris Pattern Masks'" desc=""
+    Coordinates <- [93]:0
+[2] MaterialExpressionScalarParameter "Param (0.1) | 'Iris Color Hue Variation'" desc=""
+[3] MaterialExpressionScalarParameter "Param (0.25) | 'Iris Color Value Variation'" desc=""
+[4] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [9]:0
+[5] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [11]:0
+[6] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [12]:0
+[7] MaterialExpressionScalarParameter "Param (0.5) | 'Iris Primary Color Hue'" desc=""
+[8] MaterialExpressionScalarParameter "Param (0.3) | 'Iris Primary Color Value'" desc=""
+[9] MaterialExpressionAppendVector "Append" desc=""
+    A <- [7]:0
+    B <- [8]:0
+[10] MaterialExpressionAdd "Add" desc=""
+    A <- [24]:0
+    B <- [7]:0
+[11] MaterialExpressionAppendVector "Append" desc=""
+    A <- [10]:0
+    B <- [14]:0
+[12] MaterialExpressionAppendVector "Append" desc=""
+    A <- [13]:0
+    B <- [15]:0
+[13] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [7]:0
+    B <- [25]:0
+[14] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [8]:0
+    B <- [27]:0
+[15] MaterialExpressionAdd "Add" desc=""
+    A <- [8]:0
+    B <- [26]:0
+[16] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [5]:0
+    B <- [4]:0
+    Alpha <- [20]:0
+[17] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [16]:0
+    B <- [6]:0
+    Alpha <- [21]:0
+[18] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [66]:0
+[19] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [18]:0
+[20] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [18]:0
+[21] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [19]:0
+[22] MaterialExpressionNamedRerouteDeclaration "CI Hue Variation" desc=""
+    Input <- [2]:0
+[23] MaterialExpressionNamedRerouteDeclaration "CI Value Variation" desc=""
+    Input <- [3]:0
+[24] MaterialExpressionNamedRerouteUsage "CI Hue Variation" desc=""
+[25] MaterialExpressionNamedRerouteUsage "CI Hue Variation" desc=""
+[26] MaterialExpressionNamedRerouteUsage "CI Value Variation" desc=""
+[27] MaterialExpressionNamedRerouteUsage "CI Value Variation" desc=""
+[28] MaterialExpressionDesaturation "Desaturation" desc=""
+    Input <- [55]:0
+    Fraction <- [30]:0
+[29] MaterialExpressionScalarParameter "Param (1) | 'Iris Global Saturation'" desc=""
+[30] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [29]:0
+[31] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [36]:0
+[32] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [38]:0
+[33] MaterialExpressionTextureSample "Texture Sample" desc=""
+    Coordinates <- [39]:0
+[34] MaterialExpressionScalarParameter "Param (0.4) | 'Iris Secondary Color Hue'" desc=""
+[35] MaterialExpressionScalarParameter "Param (0.3) | 'Iris Secondary Color Value'" desc=""
+[36] MaterialExpressionAppendVector "Append" desc=""
+    A <- [34]:0
+    B <- [35]:0
+[37] MaterialExpressionAdd "Add" desc=""
+    A <- [43]:0
+    B <- [34]:0
+[38] MaterialExpressionAppendVector "Append" desc=""
+    A <- [37]:0
+    B <- [41]:0
+[39] MaterialExpressionAppendVector "Append" desc=""
+    A <- [40]:0
+    B <- [42]:0
+[40] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [34]:0
+    B <- [44]:0
+[41] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [35]:0
+    B <- [46]:0
+[42] MaterialExpressionAdd "Add" desc=""
+    A <- [35]:0
+    B <- [45]:0
+[43] MaterialExpressionNamedRerouteUsage "CI Hue Variation" desc=""
+[44] MaterialExpressionNamedRerouteUsage "CI Hue Variation" desc=""
+[45] MaterialExpressionNamedRerouteUsage "CI Value Variation" desc=""
+[46] MaterialExpressionNamedRerouteUsage "CI Value Variation" desc=""
+[47] MaterialExpressionNamedRerouteDeclaration "CI Iris Primary Color" desc=""
+    Input <- [17]:0
+[48] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [32]:0
+    B <- [31]:0
+    Alpha <- [52]:0
+[49] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [48]:0
+    B <- [33]:0
+    Alpha <- [53]:0
+[50] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [64]:0
+[51] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [50]:0
+[52] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [50]:0
+[53] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [51]:0
+[54] MaterialExpressionNamedRerouteDeclaration "CI Iris Secondary Color" desc=""
+    Input <- [49]:0
+[55] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [75]:0
+    B <- [56]:0
+    Alpha <- [57]:0
+[56] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [75]:0
+    B <- [58]:0
+[57] MaterialExpressionScalarParameter "Param (0) | 'Iris Shadow Details Amount'" desc=""
+[58] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [59]:0
+    Alpha <- [65]:0
+[59] MaterialExpressionVectorParameter "Param (0,0,0,1) | 'Iris Shadow Details Color'" desc=""
+[60] MaterialExpressionNamedRerouteDeclaration "CI Pattern Details" desc=""
+    Input <- [1]:1
+[61] MaterialExpressionNamedRerouteDeclaration "CI Pattern Shadow" desc=""
+    Input <- [1]:2
+[62] MaterialExpressionNamedRerouteDeclaration "CI Pattern Secondary" desc=""
+    Input <- [1]:3
+[63] MaterialExpressionNamedRerouteDeclaration "CI Pattern Pupil" desc=""
+    Input <- [1]:4
+[64] MaterialExpressionNamedRerouteUsage "CI Pattern Details" desc=""
+[65] MaterialExpressionNamedRerouteUsage "CI Pattern Shadow" desc=""
+[66] MaterialExpressionNamedRerouteUsage "CI Pattern Details" desc=""
+[67] MaterialExpressionSmoothStep "SmoothStep" desc=""
+    Min <- [69]:0
+    Max <- [68]:0
+    Value <- [80]:0
+[68] MaterialExpressionAdd "Add" desc=""
+    A <- [70]:0
+    B <- [71]:0
+[69] MaterialExpressionSubtract "Subtract" desc=""
+    A <- [70]:0
+    B <- [71]:0
+[70] MaterialExpressionScalarParameter "Param (1) | 'Iris Color Blend Coverage'" desc=""
+[71] MaterialExpressionScalarParameter "Param (0.5) | 'Iris Color Blend Coverage Softness'" desc=""
+[72] MaterialExpressionScalarParameter "Param (0.25) | 'Iris Saturation Variation'" desc=""
+[73] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [74]:0
+    B <- [72]:0
+[74] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    Alpha <- [86]:0
+[75] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [92]:0
+    B <- [91]:0
+    Alpha <- [76]:0
+[76] MaterialExpressionScalarParameter "Param (0) | 'Iris Color Blend Switch'" desc=""
+[77] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [82]:0
+    B <- [85]:0
+    Alpha <- [67]:0
+[78] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [85]:0
+    B <- [82]:0
+    Alpha <- [79]:0
+[79] MaterialExpressionSmoothStep "SmoothStep" desc=""
+    Min <- [69]:0
+    Max <- [68]:0
+    Value <- [81]:0
+[80] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [89]:0
+[81] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [90]:0
+[82] MaterialExpressionDesaturation "Desaturation" desc=""
+    Input <- [87]:0
+    Fraction <- [73]:0
+[83] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    Alpha <- [86]:0
+[84] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [83]:0
+    B <- [72]:0
+[85] MaterialExpressionDesaturation "Desaturation" desc=""
+    Input <- [88]:0
+    Fraction <- [84]:0
+[86] MaterialExpressionNamedRerouteUsage "CI Pattern Details" desc=""
+[87] MaterialExpressionNamedRerouteUsage "CI Iris Secondary Color" desc=""
+[88] MaterialExpressionNamedRerouteUsage "CI Iris Primary Color" desc=""
+[89] MaterialExpressionNamedRerouteUsage "CI Pattern Secondary" desc=""
+[90] MaterialExpressionNamedRerouteUsage "CI Pattern Details" desc=""
+[91] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [78]:0
+[92] MaterialExpressionReroute "Reroute Node (reroutes wires)" desc=""
+    Input <- [77]:0
+[93] MaterialExpressionFunctionInput "Input UV (Vector2)" desc=""
+    Preview <- [94]:0
+[94] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+==== /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_blendNormals.MF_blendNormals (9 nodes)
+[0] MaterialExpressionFunctionOutput "Output Normal" desc=""
+    None <- [6]:0
+[1] MaterialExpressionMaterialFunctionCall "BreakOutFloat3Components" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/BreakOutFloat3Components.BreakOutFloat3Components
+    Float3 (V3) <- [7]:0
+[2] MaterialExpressionMaterialFunctionCall "BreakOutFloat3Components" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/BreakOutFloat3Components.BreakOutFloat3Components
+    Float3 (V3) <- [8]:0
+[3] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [1]:2
+    B <- [2]:2
+[4] MaterialExpressionAdd "Add" desc=""
+    A <- [1]:0
+    B <- [2]:0
+[5] MaterialExpressionAdd "Add" desc=""
+    A <- [1]:1
+    B <- [2]:1
+[6] MaterialExpressionMaterialFunctionCall "MakeFloat3" desc=""
+    function /Engine/Functions/Engine_MaterialFunctions02/Utility/MakeFloat3.MakeFloat3
+    X (S) <- [4]:0
+    Y (S) <- [5]:0
+    Z (S) <- [3]:0
+[7] MaterialExpressionFunctionInput "Input Normal A (Vector3)" desc=""
+[8] MaterialExpressionFunctionInput "Input Normal B (Vector3)" desc=""
+==== /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_UHM_QualitySwitch_MaterialAttributes.MF_UHM_QualitySwitch_MaterialAttributes (11 nodes)
+[0] MaterialExpressionFunctionOutput "Output Result" desc=""
+    None <- [8]:0
+[1] MaterialExpressionFunctionInput "Input Epic (MaterialAttributes)" desc="PC - High and Epic
+Current Gen Consoles"
+[2] MaterialExpressionFunctionInput "Input High (MaterialAttributes)" desc="PC - Medium and Low
+Previous Gen Consoles"
+[3] MaterialExpressionFunctionInput "Input Medium (MaterialAttributes)" desc="Handheld platforms"
+[4] MaterialExpressionFunctionInput "Input Low (MaterialAttributes)" desc="PC Perf and Mobile platforms"
+[5] MaterialExpressionFunctionInput "Input Low - PC (MaterialAttributes)" desc="PC Low (Not Perf Mode)"
+[6] MaterialExpressionQualitySwitch "Quality Switch" desc=""
+    Default <- [1]:0
+    Low <- [5]:0
+    High <- [2]:0
+    Medium <- [10]:0
+    Epic <- [1]:0
+[7] MaterialExpressionQualitySwitch "Quality Switch" desc=""
+    Default <- [3]:0
+    Low <- [4]:0
+    Medium <- [3]:0
+[8] MaterialExpressionShadingPathSwitch "Shading Path Switch" desc=""
+    Default <- [6]:0
+    Deferred <- [6]:0
+    Mobile <- [7]:0
+[9] MaterialExpressionFunctionInput "Input -------- (Scalar)" desc=""
+[10] MaterialExpressionFunctionInput "Input Medium- PC (MaterialAttributes)" desc="PC - Medium and Low
+Previous Gen Consoles"
+==== /MetaHumanCharacter/Lookdev_UHM/Common/Material_Functions/MF_UHM_QualitySwitch_Vector3.MF_UHM_QualitySwitch_Vector3 (11 nodes)
+[0] MaterialExpressionFunctionOutput "Output Result" desc=""
+    None <- [8]:0
+[1] MaterialExpressionFunctionInput "Input Epic (Vector3)" desc="PC - High and Epic
+Current Gen Consoles"
+[2] MaterialExpressionFunctionInput "Input High (Vector3)" desc="PC - Medium and Low
+Previous Gen Consoles"
+[3] MaterialExpressionFunctionInput "Input Medium (Vector3)" desc="Handheld platforms"
+[4] MaterialExpressionFunctionInput "Input Low (Vector3)" desc="PC Perf and Mobile platforms"
+[5] MaterialExpressionFunctionInput "Input Low - PC (Vector3)" desc="PC Low (Not Perf Mode)"
+[6] MaterialExpressionQualitySwitch "Quality Switch" desc=""
+    Default <- [1]:0
+    Low <- [5]:0
+    High <- [2]:0
+    Medium <- [10]:0
+    Epic <- [1]:0
+[7] MaterialExpressionQualitySwitch "Quality Switch" desc=""
+    Default <- [3]:0
+    Low <- [4]:0
+    Medium <- [3]:0
+[8] MaterialExpressionShadingPathSwitch "Shading Path Switch" desc=""
+    Default <- [6]:0
+    Deferred <- [6]:0
+    Mobile <- [7]:0
+[9] MaterialExpressionFunctionInput "Input -------- (Scalar)" desc=""
+[10] MaterialExpressionFunctionInput "Input Med - PC (Vector3)" desc="PC - Medium and Low
+Previous Gen Consoles"
+==== /MetaHumanCharacter/Lookdev_UHM/Eye/Materials/M_eye_occlusion_unified.M_eye_occlusion_unified (196 nodes)
+[0] MaterialExpressionFeatureLevelSwitch "Feature Level Switch" desc=""
+    Default <- [3]:0
+    ES2 <- [190]:0
+    ES3_1 <- [190]:0
+[1] MaterialExpressionFeatureLevelSwitch "Feature Level Switch" desc=""
+    Default <- [191]:0
+    ES2 <- [190]:0
+    ES3_1 <- [190]:0
+[2] MaterialExpressionPathTracingQualitySwitch "PathTracingQualitySwitchReplace" desc=""
+    Normal <- [192]:0
+    PathTraced <- [193]:0
+[3] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [156]:0
+    B <- [188]:0
+[4] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [127]:0
+[5] MaterialExpressionScalarParameter "Param (0) | 'Blur Size'" desc=""
+[6] MaterialExpressionVectorParameter "Param (1,1,1,0) | 'Blur color'" desc=""
+[7] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [6]:0
+    B <- [75]:0
+[8] MaterialExpressionSceneTexture "SceneTexture:SceneDepth" desc=""
+[9] MaterialExpressionComponentMask "Mask ( R )" desc=""
+    Input <- [8]:0
+[10] MaterialExpressionDivide "Divide" desc=""
+    A <- [128]:0
+    B <- [12]:0
+[11] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [10]:0
+    B <- [5]:0
+[12] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [195]:0
+    B <- [9]:0
+[13] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [30]:0
+[14] MaterialExpressionConstant2Vector "0.404,-0.794" desc=""
+[15] MaterialExpressionConstant2Vector "-0.041,-0.597" desc=""
+[16] MaterialExpressionConstant2Vector "-0.371,-0.918" desc=""
+[17] MaterialExpressionConstant2Vector "0.373,-0.273" desc=""
+[18] MaterialExpressionConstant2Vector "-0.379,-0.335" desc=""
+[19] MaterialExpressionConstant2Vector "-0.315,0.107" desc=""
+[20] MaterialExpressionConstant2Vector "-0.767,-0.614" desc=""
+[21] MaterialExpressionConstant2Vector "-0.487,0.639" desc=""
+[22] MaterialExpressionConstant2Vector "0.236,0.151" desc=""
+[23] MaterialExpressionConstant2Vector "0.031,0.731" desc=""
+[24] MaterialExpressionConstant2Vector "-0.823,-0.106" desc=""
+[25] MaterialExpressionConstant2Vector "-0.873,0.303" desc=""
+[26] MaterialExpressionConstant2Vector "0.927,-0.116" desc=""
+[27] MaterialExpressionConstant2Vector "0.698,0.377" desc=""
+[28] MaterialExpressionConstant2Vector "0.824,-0.515" desc=""
+[29] MaterialExpressionConstant2Vector "0.508,0.753" desc=""
+[30] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [14]:0
+    B <- [11]:0
+[31] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [17]:0
+    B <- [11]:0
+[32] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [15]:0
+    B <- [11]:0
+[33] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [16]:0
+    B <- [11]:0
+[34] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [18]:0
+    B <- [11]:0
+[35] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [19]:0
+    B <- [11]:0
+[36] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [20]:0
+    B <- [11]:0
+[37] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [21]:0
+    B <- [11]:0
+[38] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [22]:0
+    B <- [11]:0
+[39] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [23]:0
+    B <- [11]:0
+[40] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [24]:0
+    B <- [11]:0
+[41] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [25]:0
+    B <- [11]:0
+[42] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [26]:0
+    B <- [11]:0
+[43] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [27]:0
+    B <- [11]:0
+[44] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [28]:0
+    B <- [11]:0
+[45] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [29]:0
+    B <- [11]:0
+[46] MaterialExpressionAdd "Add" desc=""
+    A <- [13]:0
+    B <- [52]:0
+[47] MaterialExpressionAdd "Add" desc=""
+    A <- [46]:0
+    B <- [53]:0
+[48] MaterialExpressionAdd "Add" desc=""
+    A <- [47]:0
+    B <- [54]:0
+[49] MaterialExpressionAdd "Add" desc=""
+    A <- [48]:0
+    B <- [55]:0
+[50] MaterialExpressionAdd "Add" desc=""
+    A <- [49]:0
+    B <- [56]:0
+[51] MaterialExpressionAdd "Add" desc=""
+    A <- [50]:0
+    B <- [57]:0
+[52] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [31]:0
+[53] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [32]:0
+[54] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [33]:0
+[55] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [34]:0
+[56] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [35]:0
+[57] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [36]:0
+[58] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [37]:0
+[59] MaterialExpressionAdd "Add" desc=""
+    A <- [76]:0
+    B <- [65]:0
+[60] MaterialExpressionAdd "Add" desc=""
+    A <- [59]:0
+    B <- [66]:0
+[61] MaterialExpressionAdd "Add" desc=""
+    A <- [60]:0
+    B <- [67]:0
+[62] MaterialExpressionAdd "Add" desc=""
+    A <- [61]:0
+    B <- [68]:0
+[63] MaterialExpressionAdd "Add" desc=""
+    A <- [62]:0
+    B <- [69]:0
+[64] MaterialExpressionAdd "Add" desc=""
+    A <- [63]:0
+    B <- [70]:0
+[65] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [38]:0
+[66] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [39]:0
+[67] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [40]:0
+[68] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [41]:0
+[69] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [42]:0
+[70] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [43]:0
+[71] MaterialExpressionAdd "Add" desc=""
+    A <- [64]:0
+    B <- [73]:0
+[72] MaterialExpressionAdd "Add" desc=""
+    A <- [71]:0
+    B <- [74]:0
+[73] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [44]:0
+[74] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [45]:0
+[75] MaterialExpressionDivide "Divide" desc=""
+    A <- [72]:0
+[76] MaterialExpressionAdd "Add" desc=""
+    A <- [51]:0
+    B <- [58]:0
+[77] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[78] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [79]:0
+    B <- [84]:0
+    Radius <- [93]:0
+    Hardness <- [94]:0
+[79] MaterialExpressionComponentMask "Mask ( R )" desc=""
+    Input <- [77]:0
+[80] MaterialExpressionComponentMask "Mask ( G )" desc=""
+    Input <- [77]:0
+[81] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [80]:0
+    B <- [84]:0
+    Radius <- [98]:0
+    Hardness <- [97]:0
+[82] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [79]:0
+    B <- [85]:0
+    Radius <- [96]:0
+    Hardness <- [95]:0
+[83] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [80]:0
+    B <- [85]:0
+    Radius <- [100]:0
+    Hardness <- [99]:0
+[84] MaterialExpressionConstant "0" desc=""
+[85] MaterialExpressionConstant "1" desc=""
+[86] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [89]:0
+    B <- [90]:0
+[87] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [91]:0
+    B <- [92]:0
+[88] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [86]:0
+    B <- [87]:0
+[89] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [78]:0
+[90] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [82]:0
+[91] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [83]:0
+[92] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [81]:0
+[93] MaterialExpressionScalarParameter "Param (0.3) | 'OuterBlur_Radius'" desc=""
+[94] MaterialExpressionScalarParameter "Param (0) | 'OuterBlur_Hardness'" desc=""
+[95] MaterialExpressionScalarParameter "Param (0) | 'InnerBlur_Hardness'" desc=""
+[96] MaterialExpressionScalarParameter "Param (0.3) | 'InnerBlur_Radius'" desc=""
+[97] MaterialExpressionScalarParameter "Param (0) | 'TopBlur_Hardness'" desc=""
+[98] MaterialExpressionScalarParameter "Param (0.3) | 'TopBlur_Radius'" desc=""
+[99] MaterialExpressionScalarParameter "Param (0) | 'BottomBlur_Hardness'" desc=""
+[100] MaterialExpressionScalarParameter "Param (0.3) | 'BottomBlur_Radius'" desc=""
+[101] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[102] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [103]:0
+    B <- [108]:0
+    Radius <- [117]:0
+    Hardness <- [118]:0
+[103] MaterialExpressionComponentMask "Mask ( R )" desc=""
+    Input <- [101]:0
+[104] MaterialExpressionComponentMask "Mask ( G )" desc=""
+    Input <- [101]:0
+[105] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [104]:0
+    B <- [108]:0
+    Radius <- [122]:0
+    Hardness <- [121]:0
+[106] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [103]:0
+    B <- [109]:0
+    Radius <- [120]:0
+    Hardness <- [119]:0
+[107] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [104]:0
+    B <- [109]:0
+    Radius <- [124]:0
+    Hardness <- [123]:0
+[108] MaterialExpressionConstant "0" desc=""
+[109] MaterialExpressionConstant "1" desc=""
+[110] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [113]:0
+    B <- [114]:0
+[111] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [115]:0
+    B <- [116]:0
+[112] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [110]:0
+    B <- [111]:0
+[113] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [102]:0
+[114] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [106]:0
+[115] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [107]:0
+[116] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [105]:0
+[117] MaterialExpressionScalarParameter "Param (0.05) | 'OuterBlurBorder_Radius'" desc=""
+[118] MaterialExpressionScalarParameter "Param (0) | 'OuterBlurBorder_Hardness'" desc=""
+[119] MaterialExpressionScalarParameter "Param (0) | 'InnerBlurBorder_Hardness'" desc=""
+[120] MaterialExpressionScalarParameter "Param (0.05) | 'InnerBlurBorder_Radius'" desc=""
+[121] MaterialExpressionScalarParameter "Param (0) | 'TopBlurBorder_Hardness'" desc=""
+[122] MaterialExpressionScalarParameter "Param (0.05) | 'TopBlurBorder_Radius'" desc=""
+[123] MaterialExpressionScalarParameter "Param (0) | 'BottomBlurBorder_Hardness'" desc=""
+[124] MaterialExpressionScalarParameter "Param (0.05) | 'BottomBlurBorder_Radius'" desc=""
+[125] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [112]:0
+[126] MaterialExpressionAdd "Add" desc=""
+    A <- [125]:0
+    B <- [88]:0
+[127] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [126]:0
+[128] MaterialExpressionConstant "0.2" desc=""
+[129] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[130] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [131]:0
+    B <- [136]:0
+    Radius <- [145]:0
+    Hardness <- [146]:0
+[131] MaterialExpressionComponentMask "Mask ( R )" desc=""
+    Input <- [129]:0
+[132] MaterialExpressionComponentMask "Mask ( G )" desc=""
+    Input <- [129]:0
+[133] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [132]:0
+    B <- [136]:0
+    Radius <- [150]:0
+    Hardness <- [149]:0
+[134] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [131]:0
+    B <- [137]:0
+    Radius <- [148]:0
+    Hardness <- [147]:0
+[135] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [132]:0
+    B <- [137]:0
+    Radius <- [152]:0
+    Hardness <- [151]:0
+[136] MaterialExpressionConstant "0" desc=""
+[137] MaterialExpressionConstant "1" desc=""
+[138] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [141]:0
+    B <- [142]:0
+[139] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [143]:0
+    B <- [144]:0
+[140] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [138]:0
+    B <- [139]:0
+[141] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [130]:0
+[142] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [134]:0
+[143] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [135]:0
+[144] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [133]:0
+[145] MaterialExpressionScalarParameter "Param (0) | 'OuterShadow_Radius'" desc=""
+[146] MaterialExpressionScalarParameter "Param (0) | 'OuterShadow_Hardness'" desc=""
+[147] MaterialExpressionScalarParameter "Param (0) | 'InnerShadow_Hardness'" desc=""
+[148] MaterialExpressionScalarParameter "Param (0) | 'InnerShadow_Radius'" desc=""
+[149] MaterialExpressionScalarParameter "Param (0) | 'TopShadow_Hardness'" desc=""
+[150] MaterialExpressionScalarParameter "Param (0) | 'TopShadow_Radius'" desc=""
+[151] MaterialExpressionScalarParameter "Param (0) | 'BottomShadow_Hardness'" desc=""
+[152] MaterialExpressionScalarParameter "Param (0) | 'BottomShadow_Radius'" desc=""
+[153] MaterialExpressionSaturate "Saturate" desc=""
+    Input <- [183]:0
+[154] MaterialExpressionSceneColor "Scene Color" desc=""
+    OffsetFraction <- [155]:0
+[155] MaterialExpressionConstant2Vector "0,0" desc=""
+[156] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    A <- [154]:0
+    B <- [7]:0
+    Alpha <- [4]:0
+[157] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [187]:0
+    Alpha <- [189]:0
+[158] MaterialExpressionVectorParameter "Param (0,0,0,1) | 'ShadowTint'" desc=""
+[159] MaterialExpressionTextureCoordinate "TexCoord[0]" desc=""
+[160] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [161]:0
+    B <- [166]:0
+    Radius <- [175]:0
+    Hardness <- [176]:0
+[161] MaterialExpressionComponentMask "Mask ( R )" desc=""
+    Input <- [159]:0
+[162] MaterialExpressionComponentMask "Mask ( G )" desc=""
+    Input <- [159]:0
+[163] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [162]:0
+    B <- [166]:0
+    Radius <- [180]:0
+    Hardness <- [179]:0
+[164] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [161]:0
+    B <- [167]:0
+    Radius <- [178]:0
+    Hardness <- [177]:0
+[165] MaterialExpressionSphereMask "SphereMask" desc=""
+    A <- [162]:0
+    B <- [167]:0
+    Radius <- [182]:0
+    Hardness <- [181]:0
+[166] MaterialExpressionConstant "0" desc=""
+[167] MaterialExpressionConstant "1" desc=""
+[168] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [171]:0
+    B <- [172]:0
+[169] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [173]:0
+    B <- [174]:0
+[170] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [168]:0
+    B <- [169]:0
+[171] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [160]:0
+[172] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [164]:0
+[173] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [165]:0
+[174] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [163]:0
+[175] MaterialExpressionScalarParameter "Param (0.05) | 'OuterShadowBorder_Radius'" desc=""
+[176] MaterialExpressionScalarParameter "Param (0) | 'OuterShadowBorder_Hardness'" desc=""
+[177] MaterialExpressionScalarParameter "Param (0) | 'InnerShadowBorder_Hardness'" desc=""
+[178] MaterialExpressionScalarParameter "Param (0.05) | 'InnerShadowBorder_Radius'" desc=""
+[179] MaterialExpressionScalarParameter "Param (0) | 'TopShadowBorder_Hardness'" desc=""
+[180] MaterialExpressionScalarParameter "Param (0.05) | 'TopShadowBorder_Radius'" desc=""
+[181] MaterialExpressionScalarParameter "Param (0) | 'BottomShadowBorder_Hardness'" desc=""
+[182] MaterialExpressionScalarParameter "Param (0.05) | 'BottomShadowBorder_Radius'" desc=""
+[183] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [184]:0
+    B <- [170]:0
+[184] MaterialExpressionOneMinus "1-x" desc=""
+    Input <- [140]:0
+[185] MaterialExpressionScalarParameter "Param (0) | 'ShadowMultiply'" desc=""
+[186] MaterialExpressionLinearInterpolate "Lerp" desc=""
+    B <- [158]:0
+    Alpha <- [189]:0
+[187] MaterialExpressionSubtract "Subtract" desc=""
+    B <- [185]:0
+[188] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [186]:0
+    B <- [157]:0
+[189] MaterialExpressionMultiply "Multiply" desc=""
+    A <- [153]:0
+    B <- [153]:0
+[190] MaterialExpressionConstant "0" desc=""
+[191] MaterialExpressionConstant "1" desc=""
+[192] MaterialExpressionSetMaterialAttributes "SetMaterialAttributes" desc=""
+    Emissive Color <- [0]:0
+    Opacity <- [1]:0
+[193] MaterialExpressionSetMaterialAttributes "SetMaterialAttributes" desc=""
+    Opacity <- [194]:0
+[194] MaterialExpressionConstant "0" desc=""
+[195] MaterialExpressionViewProperty "Tan(0.5 * Field Of View)" desc=""
+---- outputs (shading model 0, blend 2, material attributes 1)
+    property 33 <- [2]:0
