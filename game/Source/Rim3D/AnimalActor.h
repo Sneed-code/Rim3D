@@ -195,6 +195,9 @@ public:
 	/** Whether the wreck fell as a ragdoll, and whether it has come to rest. */
 	bool IsWreckRagdoll() const { return bWreckRagdoll; }
 	bool IsWreckAsleep() const { return bWreckAsleep; }
+	/** A ragdoll wreck's physics bodies as they lie (world box; invalid when it is not a ragdoll), and a line about them for logs. */
+	FBox GetWreckBodyBox() const;
+	FString DescribeWreck() const;
 	/** Strikes started, flinches played (for the smokes). */
 	int32 GetStrikesPlayed() const { return StrikeCount; }
 	int32 GetFlinches() const { return Flinches; }

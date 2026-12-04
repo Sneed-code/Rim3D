@@ -362,6 +362,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			const float Low = static_cast<float>(Box.Min.Z - Ground);
 			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm%s, %d limbs off;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
 				Stand, Low, Top, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown());
+			UE_LOG(LogTemp, Display, TEXT("MechWreck %s ground %.0f stood %.0f: %s"), *Def, Ground, Stand, *Actor->DescribeWreck());
 			if (!Actor->IsWreckRagdoll())
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s did not fall as a ragdoll (no physics bodies?)"), *Def));

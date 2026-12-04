@@ -979,6 +979,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 	}
 	PlaceWreckFloor(Bridge, Body->Bounds.Origin);
 	bWreckRagdoll = true;
+	UE_LOG(LogTemp, Display, TEXT("WreckStart %s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), *DescribeWreck());
 	bWreckAsleep = false;
 	WreckRagdollSeconds = 0.0f;
 	WreckStillSeconds = 0.0f;
@@ -1055,6 +1056,53 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 	{
 		bWreckAsleep = true;
 	}
+}
+
+FBox ASimAnimalActor::GetWreckBodyBox() const
+{
+	FBox Box(ForceInit);
+	if (!bWreckRagdoll || !Body)
+	{
+		return Box;
+	}
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics())
+		{
+			Box += Instance->GetBodyBounds();
+		}
+	}
+	return Box;
+}
+
+FString ASimAnimalActor::DescribeWreck() const
+{
+	if (!Body)
+	{
+		return TEXT("no body");
+	}
+	const FBox Bodies = GetWreckBodyBox();
+	FBox Bones(ForceInit);
+	for (int32 B = 0; B < Body->GetNumBones(); ++B)
+	{
+		const FName Bone = Body->GetBoneName(B);
+		if (!Body->IsBoneHiddenByName(Bone))
+		{
+			Bones += Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
+		}
+	}
+	int32 Simulating = 0;
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		Simulating += Instance && Instance->IsInstanceSimulatingPhysics() ? 1 : 0;
+	}
+	const FBox Drawn = Body->Bounds.GetBox();
+	return FString::Printf(TEXT("comp %s scale %s boundsScale %.2f | drawn box %s..%s | %d/%d bodies box %s..%s | bones box %s..%s | actor %s | slab top %.0f"),
+		*Body->GetComponentLocation().ToCompactString(), *Body->GetComponentScale().ToCompactString(), Body->BoundsScale,
+		*Drawn.Min.ToCompactString(), *Drawn.Max.ToCompactString(), Simulating, Body->Bodies.Num(),
+		Bodies.IsValid ? *Bodies.Min.ToCompactString() : TEXT("-"), Bodies.IsValid ? *Bodies.Max.ToCompactString() : TEXT("-"),
+		Bones.IsValid ? *Bones.Min.ToCompactString() : TEXT("-"), Bones.IsValid ? *Bones.Max.ToCompactString() : TEXT("-"),
+		*GetActorLocation().ToCompactString(), WreckFloor ? WreckFloor->Bounds.GetBox().Max.Z : -1.0);
 }
 
 void ASimAnimalActor::EndWreckRagdoll()
