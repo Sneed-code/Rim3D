@@ -26,6 +26,7 @@ public:
 		FName Emotion;
 		int32 Frames = 0;
 		TArray<uint8> Data;  // Frames x Channels, 0..255 = 0..1
+		bool bWhole = false; // played as made, mouth too, while not talking (MetaHuman's loops have no talking in them)
 	};
 	struct FDrive
 	{
@@ -34,6 +35,13 @@ public:
 	};
 	/** The morph a curve's own ARKit face shape has on the creator bases: "Face_AK_jawOpen". */
 	static FName DirectMorph(const FString& Curve) { return FName(*(TEXT("Face_AK_") + Curve)); }
+	/** MetaHuman's version of an emotion ("mh_anger"), if mh_clips.json has it; else the emotion itself. */
+	FName MetaHumanEmotion(FName Emotion) const
+	{
+		const FName Mh(*(TEXT("mh_") + Emotion.ToString()));
+		const TArray<int32>* Takes = ByEmotion.Find(Mh);
+		return Takes && !Takes->IsEmpty() ? Mh : Emotion;
+	}
 	/** Whether a body carries the ARKit face shapes (then the curves drive them one to one). */
 	static bool HasDirectShapes(const class USkeletalMesh* Mesh);
 

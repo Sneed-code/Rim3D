@@ -29,6 +29,7 @@
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
 #include "MakeHumanArt.h"
+#include "MetaHumanEyes.h"
 #include "SoftContactSubsystem.h"
 #include "StrandHair.h"
 #include "GroomComponent.h"
@@ -588,6 +589,8 @@ namespace
 		bool bOwnIris = false;         // the eyes' own iris colour, else the base's
 		float Iris[3] = {0.8f, 0.05f, 0.04f};
 		float IrisStrength = 1.0f;     // how strongly the colour shows (Drow: faint to vivid red)
+		bool bMhEyes = false;          // "MetaHuman eyes" ticked (look value mhEyes): MetaHuman's eye shading on the eyeballs
+		bool bMhFace = false;          // "MetaHuman expressions" ticked (mhFace): MetaHuman's emotion loops on the face
 		float BreastJiggle = 0.0f;     // 0 the default (firm) .. 1 looser and bouncier
 		int32 EarCover = 0;            // headgear test: 0 none, 1 covers the top of the ears, 2 covers them fully
 		bool bOwnFurColour = false;
@@ -976,6 +979,7 @@ namespace
 		{
 			return;  // its new base is not on yet
 		}
+		Pawn.SetMetaHumanFace(P.bMhFace);
 		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin))
 		{
 			// The skin as its own instance (for the markings), made again when the 2K / 4K skin is swapped.
@@ -1260,12 +1264,36 @@ namespace
 			{
 				continue;
 			}
-			UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
-			if (!Dynamic)
+			// "MetaHuman eyes" ticked: MetaHuman's own eye material on the same eyeballs (MetaHumanEyes commandlet), else the
+			// body's own eye material.
+			static TWeakObjectPtr<UMaterialInterface> CreatorMhEye;
+			if (P.bMhEyes && !CreatorMhEye.IsValid())
 			{
-				Dynamic = Mesh->CreateDynamicMaterialInstance(i);
+				CreatorMhEye = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanMhEyeInstance), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			}
-			if (Dynamic)
+			const TArray<FSkeletalMaterial>& AssetSlots = Mesh->GetSkeletalMeshAsset()->GetMaterials();
+			UMaterialInterface* EyeOwn = AssetSlots.IsValidIndex(i) ? AssetSlots[i].MaterialInterface.Get() : nullptr;
+			UMaterialInterface* EyeWanted = P.bMhEyes && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
+			UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
+			if (!Dynamic || (EyeWanted && Dynamic->Parent != EyeWanted))
+			{
+				Dynamic = EyeWanted ? Mesh->CreateDynamicMaterialInstance(i, EyeWanted) : Mesh->CreateDynamicMaterialInstance(i);
+			}
+			if (Dynamic && EyeWanted && EyeWanted == CreatorMhEye.Get())
+			{
+				// MetaHuman's custom iris: the picked colour as its hue and brightness (the MetaHuman Creator's own controls);
+				// without a pick, MetaHuman's preset iris.
+				if (P.bOwnIris)
+				{
+					const FLinearColor Hsv = FLinearColor(P.Iris[0], P.Iris[1], P.Iris[2]).LinearRGBToHSV();
+					Dynamic->SetScalarParameterValue(TEXT("Iris Primary Color Hue"), Hsv.R / 360.0f);
+					Dynamic->SetScalarParameterValue(TEXT("Iris Secondary Color Hue"), Hsv.R / 360.0f);
+					Dynamic->SetScalarParameterValue(TEXT("Iris Primary Color Value"), FMath::Clamp(Hsv.B, 0.05f, 1.0f));
+					Dynamic->SetScalarParameterValue(TEXT("Iris Secondary Color Value"), FMath::Clamp(Hsv.B * 0.55f, 0.03f, 1.0f));
+					Dynamic->SetScalarParameterValue(TEXT("Iris Global Saturation"), FMath::Clamp(Hsv.G * P.IrisStrength, 0.0f, 1.0f));
+				}
+			}
+			else if (Dynamic)
 			{
 				Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(P.Iris));
 				Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), P.bOwnIris ? FMath::Clamp(P.IrisStrength, 0.0f, 1.0f) : 0.0f);
@@ -2899,6 +2927,8 @@ namespace
 			P.Iris[1] = Look.Get(TEXT("irisG"), P.Iris[1]);
 			P.Iris[2] = Look.Get(TEXT("irisB"), P.Iris[2]);
 		}
+		P.bMhEyes = Look.Get(TEXT("mhEyes"), 0.0f) > 0.5f;
+		P.bMhFace = Look.Get(TEXT("mhFace"), 0.0f) > 0.5f;
 		switch (FMath::RoundToInt(Look.Get(TEXT("pubic"), 0.0f)))  // none unless picked (sneed 2026-11-26: "default the pubic hair as off")
 		{
 		case 0: P.Pubic = 0; break;
@@ -3115,11 +3145,33 @@ namespace
 	// it (sneed 2026-12-03: "remove the (captured by actor) varieties of emotions they talk"); pawns still show them by
 	// mood in play (docs/design/faces-mocap.md).
 	constexpr int32 CreatorViewerMade = static_cast<int32>(UE_ARRAY_COUNT(CreatorExpressions)) - 1;
+	// After them, MetaHuman's own emotion loops (assets/face_mocap/mh_clips.json), the ones it has.
+	struct FCreatorMhEmotion
+	{
+		const TCHAR* Label;
+		const TCHAR* Emotion;
+	};
+	const FCreatorMhEmotion CreatorMhEmotions[] = {{TEXT("Angry (MetaHuman)"), TEXT("mh_anger")}, {TEXT("Afraid (MetaHuman)"), TEXT("mh_fear")},
+		{TEXT("Happy (MetaHuman)"), TEXT("mh_happiness")}, {TEXT("Sad (MetaHuman)"), TEXT("mh_sadness")}, {TEXT("Surprised (MetaHuman)"), TEXT("mh_surprise")}};
+	TArray<int32> CreatorMhViewerList()
+	{
+		TArray<int32> Out;
+		const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+		for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(CreatorMhEmotions)); ++i)
+		{
+			const TArray<int32>* Takes = Library.ByEmotion.Find(FName(CreatorMhEmotions[i].Emotion));
+			if (Takes && !Takes->IsEmpty())
+			{
+				Out.Add(i);
+			}
+		}
+		return Out;
+	}
 }
 
 int32 CreatorPeople::ExpressionCount()
 {
-	return CreatorViewerMade;
+	return CreatorViewerMade + CreatorMhViewerList().Num();
 }
 
 FString CreatorPeople::ExpressionLabel(int32 Index)
@@ -3127,6 +3179,11 @@ FString CreatorPeople::ExpressionLabel(int32 Index)
 	if (Index >= 0 && Index < CreatorViewerMade)
 	{
 		return UTF8_TO_TCHAR(CreatorExpressions[Index + 1].Name);
+	}
+	const TArray<int32> Mh = CreatorMhViewerList();
+	if (Mh.IsValidIndex(Index - CreatorViewerMade))
+	{
+		return CreatorMhEmotions[Mh[Index - CreatorViewerMade]].Label;
 	}
 	return FString();
 }
@@ -3154,6 +3211,12 @@ void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
 			}
 		}
 		Pawn.ShowFacePreview(Units);
+		return;
+	}
+	const TArray<int32> Mh = CreatorMhViewerList();
+	if (Mh.IsValidIndex(Index - CreatorViewerMade))
+	{
+		Pawn.ShowFacePreviewCaptured(FName(CreatorMhEmotions[Mh[Index - CreatorViewerMade]].Emotion));
 		return;
 	}
 	Pawn.StopFacePreview();

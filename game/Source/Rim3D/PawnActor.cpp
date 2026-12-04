@@ -2522,6 +2522,12 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			Emotion = TEXT("happiness");
 			Amount = 0.7f;
 		}
+		if (bMetaHumanFace && !bTalking)
+		{
+			// "MetaHuman expressions" ticked: MetaHuman's own emotion loops where it has the emotion; talking keeps the
+			// capture (MetaHuman's loops do not talk).
+			Emotion = Library.MetaHumanEmotion(Emotion);
+		}
 		LiveFace.Tick(Delta, Emotion, bTalking, LiveFaceRandom);
 		LiveFace.AddCurves(Curves, Amount);
 		if (bKissingNow)

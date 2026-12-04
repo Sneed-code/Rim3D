@@ -13,6 +13,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstance.h"
 
 #include "ColonyHudSubsystem.h"
 #include "CreatorPeople.h"
@@ -334,6 +335,103 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		Actor->StopFacePreview();
 	};
 	Phases.Add(MoveTemp(ExpressionPhase));
+
+	// 3x. MetaHuman eyes and expressions (sneed 2026-12-04, the tick boxes beside Eyes): your face close up with the old
+	// eyes, then MetaHuman's (the eyeballs take MI_MH_EyeReal), then MetaHuman's angry loop playing on it in the viewer.
+	const auto MhPhase = [=, this](const TCHAR* Name, bool bMh, int32 MhExpression)
+	{
+		FPhase Phase;
+		Phase.Name = Name;
+		Phase.WarmupSeconds = MhExpression >= 0 ? 4.0f : 3.0f;
+		Phase.MeasureSeconds = 0.3f;
+		Phase.Setup = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+			CreatorPeople::FLook Look;
+			if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+			{
+				Fail(FString::Printf(TEXT("%s: your creator look did not read"), Name));
+				return;
+			}
+			if (State->YourLook.empty())
+			{
+				State->YourLook = Looks->creator;
+			}
+			Look.Values.Add(TEXT("mhEyes"), bMh ? 1.0f : 0.0f);
+			Look.Values.Add(TEXT("mhFace"), bMh ? 1.0f : 0.0f);
+			Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+			Hud()->SetPeopleDistanceForTest(70.0f);
+			const int32 Count = CreatorPeople::ExpressionCount();
+			int32 Pick = INDEX_NONE;
+			for (int32 e = 0; MhExpression >= 0 && e < Count; ++e)
+			{
+				Pick = CreatorPeople::ExpressionLabel(e).Contains(TEXT("(MetaHuman)")) && Pick == INDEX_NONE ? e : Pick;
+			}
+			if (MhExpression >= 0 && Pick == INDEX_NONE)
+			{
+				Fail(FString::Printf(TEXT("%s: no MetaHuman expression in the viewer (assets/face_mocap/mh_clips.json)"), Name));
+			}
+			Hud()->SetPeopleExpressionForTest(FMath::Max(Pick, 0), Pick != INDEX_NONE);
+		};
+		Phase.Verify = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+			USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+			FString Eyes;
+			bool bMhEyes = false;
+			for (int32 i = 0; Mesh && i < Mesh->GetNumMaterials(); ++i)
+			{
+				const FString Slot = Mesh->GetMaterialSlotNames().IsValidIndex(i) ? Mesh->GetMaterialSlotNames()[i].ToString() : FString();
+				if (Slot.Contains(TEXT("high_poly")) || Slot.Contains(TEXT("low_poly")))
+				{
+					const UMaterialInterface* Material = Mesh->GetMaterial(i);
+					const UMaterialInstance* Instance = Cast<UMaterialInstance>(Material);
+					const FString Parent = Instance && Instance->Parent ? Instance->Parent->GetName() : FString();
+					Eyes += FString::Printf(TEXT(" %s<-%s"), Material ? *Material->GetName() : TEXT("none"), *Parent);
+					bMhEyes |= Parent.Contains(TEXT("EyeReal"));
+				}
+			}
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: eyes%s, MetaHuman face %d, viewer on %d"), Name, *Eyes, Actor && Actor->HasMetaHumanFace() ? 1 : 0,
+				Actor && Actor->GetFacePreview().IsOn() ? 1 : 0);
+			if (!Actor || bMhEyes != bMh || Actor->HasMetaHumanFace() != bMh)
+			{
+				Fail(FString::Printf(TEXT("%s: MetaHuman eyes/expressions are not %s on you"), Name, bMh ? TEXT("on") : TEXT("off")));
+			}
+			Hud()->SetPeopleExpressionForTest(0, false);
+			if (Actor)
+			{
+				Actor->StopFacePreview();
+			}
+		};
+		return Phase;
+	};
+	Phases.Add(MhPhase(TEXT("newgame_eyes_old"), false, -1));
+	Phases.Add(MhPhase(TEXT("newgame_eyes_mh"), true, -1));
+	Phases.Add(MhPhase(TEXT("newgame_face_mh_angry"), true, 0));
+	{
+		// Back to your own look and the usual distance for the pages after.
+		FPhase Back;
+		Back.Name = TEXT("newgame_mh_back");
+		Back.WarmupSeconds = 0.5f;
+		Back.MeasureSeconds = 0.1f;
+		Back.Setup = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			CreatorPeople::FLook Mine;
+			if (!People.empty() && !State->YourLook.empty() && CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Mine))
+			{
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Mine);
+			}
+			State->YourLook.clear();
+			Hud()->SetPeopleDistanceForTest(280.0f);
+		};
+		Phases.Add(MoveTemp(Back));
+	}
 
 	// 3a. You with dark skin, seen from the lit side (sneed 2026-11-26: on this screen a Melanesian woman's lit skin washed
 	// out to white; the Debug creator never showed it). -NewGameEthnicity=<label or number> picks another preset.

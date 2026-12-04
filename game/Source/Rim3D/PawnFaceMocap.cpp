@@ -68,24 +68,49 @@ void FPawnFaceMocapLibrary::Load()
 		Direct[c] = DirectMorph(ChannelNames[c]);
 		DirectSet.Add(Direct[c]);
 	}
-	for (const TSharedPtr<FJsonValue>& Value : ClipsJson->GetArrayField(TEXT("clips")))
+	const auto AddClips = [this](const FJsonObject& Json, bool bWhole)
 	{
-		const TSharedPtr<FJsonObject> Object = Value->AsObject();
-		if (!Object.IsValid())
+		for (const TSharedPtr<FJsonValue>& Value : Json.GetArrayField(TEXT("clips")))
 		{
-			continue;
+			const TSharedPtr<FJsonObject> Object = Value->AsObject();
+			if (!Object.IsValid())
+			{
+				continue;
+			}
+			FClip Clip;
+			Clip.Name = Object->GetStringField(TEXT("name"));
+			Clip.Emotion = FName(*Object->GetStringField(TEXT("emotion")));
+			Clip.Frames = static_cast<int32>(Object->GetNumberField(TEXT("frames")));
+			Clip.bWhole = bWhole;
+			if (!FBase64::Decode(Object->GetStringField(TEXT("data")), Clip.Data) || Clip.Frames < 2 || Clip.Data.Num() != Clip.Frames * Channels)
+			{
+				UE_LOG(LogFaceMocap, Warning, TEXT("Clip %s is broken (%d bytes for %d frames)"), *Clip.Name, Clip.Data.Num(), Clip.Frames);
+				continue;
+			}
+			ByEmotion.FindOrAdd(Clip.Emotion).Add(Clips.Num());
+			Clips.Add(MoveTemp(Clip));
 		}
-		FClip Clip;
-		Clip.Name = Object->GetStringField(TEXT("name"));
-		Clip.Emotion = FName(*Object->GetStringField(TEXT("emotion")));
-		Clip.Frames = static_cast<int32>(Object->GetNumberField(TEXT("frames")));
-		if (!FBase64::Decode(Object->GetStringField(TEXT("data")), Clip.Data) || Clip.Frames < 2 || Clip.Data.Num() != Clip.Frames * Channels)
+	};
+	AddClips(*ClipsJson, false);
+	// MetaHuman's own emotion loops as ARKit curves (tools/makehuman/mh_expressions.py), emotions "mh_<emotion>": played
+	// instead of the capture's by a person with "MetaHuman expressions" ticked (MetaHumanEmotion). Same channels and fps.
+	FString MhText;
+	TSharedPtr<FJsonObject> MhJson;
+	if (FFileHelper::LoadFileToString(MhText, *(Folder / TEXT("mh_clips.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(MhText), MhJson) && MhJson.IsValid())
+	{
+		TArray<FString> MhChannels;
+		for (const TSharedPtr<FJsonValue>& Name : MhJson->GetArrayField(TEXT("channels")))
 		{
-			UE_LOG(LogFaceMocap, Warning, TEXT("Clip %s is broken (%d bytes for %d frames)"), *Clip.Name, Clip.Data.Num(), Clip.Frames);
-			continue;
+			MhChannels.Add(Name->AsString());
 		}
-		ByEmotion.FindOrAdd(Clip.Emotion).Add(Clips.Num());
-		Clips.Add(MoveTemp(Clip));
+		if (MhChannels == ChannelNames && FMath::IsNearlyEqual(static_cast<float>(MhJson->GetNumberField(TEXT("fps"))), Fps))
+		{
+			AddClips(*MhJson, true);
+		}
+		else
+		{
+			UE_LOG(LogFaceMocap, Warning, TEXT("mh_clips.json has other curves or fps than clips.json; MetaHuman expressions are off"));
+		}
 	}
 	const TSharedPtr<FJsonObject>* Map = nullptr;
 	if (MapJson->TryGetObjectField(TEXT("map"), Map))
@@ -207,7 +232,7 @@ void FPawnFacePlayer::Tick(float Delta, FName WantEmotion, bool bWantTalking, FR
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
 		const float Raw = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f;
-		const float Want = Raw * (bTalking ? 1.0f : Library.Quiet[c]);
+		const float Want = Raw * (bTalking || Playing->bWhole ? 1.0f : Library.Quiet[c]);
 		Curves[c] += (Want - Curves[c]) * Ease;
 	}
 }

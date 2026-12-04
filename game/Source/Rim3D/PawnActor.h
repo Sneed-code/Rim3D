@@ -683,6 +683,7 @@ private:
 	bool bLiveFaceActive = false;
 	bool bLiveFaceEnabled = true;
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
+	bool bMetaHumanFace = false;      // SetMetaHumanFace
 	bool bLiveFaceTalk = false;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
@@ -695,6 +696,10 @@ public:
 	/** Whether its body carries ARKit's 52 face shapes (Face_AK_<curve>, docs/design/faces-mocap.md "The face shapes"). */
 	bool HasArkitFace() const { return FPawnFaceMocapLibrary::HasDirectShapes(MakeHumanMesh.Get() ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr); }
 	void ShowFacePreviewCaptured(FName Emotion) { FacePreview.ShowCaptured(Emotion); }
+	/** The character screen's "MetaHuman expressions" tick box: MetaHuman's own emotion loops instead of the capture's
+	 *  while not talking (assets/face_mocap/mh_clips.json). */
+	void SetMetaHumanFace(bool bOn) { bMetaHumanFace = bOn; }
+	bool HasMetaHumanFace() const { return bMetaHumanFace; }
 	void StopFacePreview() { FacePreview.Stop(); }
 	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }
 	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }
