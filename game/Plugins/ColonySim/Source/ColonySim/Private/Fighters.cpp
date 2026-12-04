@@ -1247,8 +1247,8 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
         f.fallingBack = false;
     }
     // Skill tiers (sneed 2026-12-04): an amateur or trained melee fighter has little self-preservation: it charges in
-    // and keeps at it, hurt or outnumbered (an order to fall back still holds).
-    if (melee_ != nullptr && weaponRange(pawn) <= 0.0f && !f.retreat) {
+    // and keeps at it, hurt or outnumbered (an order to fall back, or a wimp's fright, still holds).
+    if (melee_ != nullptr && weaponRange(pawn) <= 0.0f && !f.retreat && now() >= f.cowerUntil) {  // a wimp still runs
         if (const MeleeAiTier* tier = melee_->aiTier(pawn); tier != nullptr && !tier->selfPreservation) {
             f.fallingBack = false;
         }

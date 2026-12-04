@@ -1,6 +1,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Fighters.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
@@ -1757,10 +1758,38 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         const float lx = fx - pos.x;
         const float ly = fy - pos.y;
         const float ll = std::max(0.01f, std::sqrt(lx * lx + ly * ly));
-        const float side = (rng.unit() < 0.5f ? -1.0f : 1.0f) * (model_->tierMissNear + rng.unit() * (model_->tierMissFar - model_->tierMissNear));
-        const float up = model_->tierMissDown + rng.unit() * (model_->tierMissUp - model_->tierMissDown);
-        fx += -ly / ll * side;
-        fy += lx / ll * side;
+        const float px = -ly / ll;
+        const float py = lx / ll;
+        const float reach = model_->tierMissNear + rng.unit() * (model_->tierMissFar - model_->tierMissNear);
+        float up = model_->tierMissDown + rng.unit() * (model_->tierMissUp - model_->tierMissDown);
+        // Never past a friend's side: the miss goes the side with no friend of the shooter near the line there, or over
+        // the target's head when both have one (a gunman beside a friend clubbing a bug kept shooting the friend).
+        const FactionId own = reg.all_of<Faction>(pawn) ? reg.get<Faction>(pawn).id : kPlayerFaction;
+        const auto friendNear = [&](float x, float y) {
+            for (const auto [e, fp, fm] : reg.view<const Position, const Mover>().each()) {
+                (void)fm;
+                if (e == pawn || e == s.target || fp.level != pos.level ||
+                    (reg.all_of<Faction>(e) ? reg.get<Faction>(e).id : kPlayerFaction) != own) {
+                    continue;
+                }
+                const float ex = fp.x - x;
+                const float ey = fp.y - y;
+                if (ex * ex + ey * ey < 1.5f * 1.5f) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        float side = rng.unit() < 0.5f ? -1.0f : 1.0f;
+        if (friendNear(fx + px * side * reach, fy + py * side * reach)) {
+            side = -side;
+            if (friendNear(fx + px * side * reach, fy + py * side * reach)) {
+                side = 0.0f;
+                up = model_->tierMissUp + 0.4f;
+            }
+        }
+        fx += px * side * reach;
+        fy += py * side * reach;
         fz += up;
     }
     // Tiered: dead on at the (possibly moved) aim; a hit is a hit, a miss is a miss, whatever the gun, range or recoil.
