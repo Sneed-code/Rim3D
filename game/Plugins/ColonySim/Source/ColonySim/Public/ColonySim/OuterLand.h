@@ -103,9 +103,10 @@ private:
         std::vector<float> exactGround;  // the corner height the terrain draws there (rock: its top)
         std::vector<float> exactWater;   // the water surface of the edge cell, NaN if none
         std::vector<float> ground;       // smoothed over a few tens of metres
-        std::vector<float> waterLevel;   // smoothed water surface, NaN where no water near
+        std::vector<float> waterLevel;   // the nearest water's surface along the edge, NaN if the side has none
         std::vector<float> water;        // share of water cells in the edge's first few cells
-        std::vector<float> waterRun;     // metres of unbroken water along the edge through this vertex (0 if dry)
+        std::vector<float> waterRun;     // metres of unbroken water along the edge in the nearest water
+        std::vector<float> waterDist;    // metres along the edge to the nearest wet vertex (0 on one)
         std::vector<float> sand;
         std::vector<float> rock;
         std::vector<float> gravel;
@@ -113,7 +114,7 @@ private:
         std::vector<float> trees;        // share of cells with a tree
     };
     struct Near {
-        float exactGround, ground, sand, rock, gravel, fertility, trees, water, waterRun, waterLevel, exactWater;
+        float exactGround, ground, sand, rock, gravel, fertility, trees, water, waterRun, waterDist, waterLevel, exactWater;
     };
     struct Far {
         float ground, sand, rock, snow, fertility, trees;

@@ -2,6 +2,15 @@
 
 Updated 2026-12-04.
 
+The planet past the map's edge (sneed, 2026-12-04; sim, Unreal; `outer-land.md`): **the grey void round the map is
+gone**. The land goes on to the horizon: right at the edge it is the map's own ground, then it fades into land made from
+the world tile and its neighbours (their height, hills, rain, sea and temperature) and the seed, with rolling ground,
+hill ranges and mountains further out, snow on high peaks, beaches and sea where the world has a coast, rivers and lakes
+that run on past the edge, and the planet's curve dropping it away. **Trees, bushes, grass and rocks like those at the
+map's edge** grow out to 1.5 km. The land is drawn round the camera, finest next to it and coarser with distance, so it
+follows you wherever you go (walking, driving or flying out later). A pale line marks the map's edge in the overseer
+view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`.
+
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
 **clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
