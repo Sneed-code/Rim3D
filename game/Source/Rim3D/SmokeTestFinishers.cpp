@@ -718,8 +718,14 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			{
 				const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
 				const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
-				*CamLook = Actor->GetActorLocation() + Fwd * 60.0 - FVector(0.0, 0.0, 20.0);
-				*CamEye = *CamLook + Right * 300.0 + Fwd * 40.0 + FVector(0.0, 0.0, 90.0);
+				FVector Feet = Actor->GetActorLocation();
+				if (const USkeletalMeshComponent* Body = Actor->GetBody(); Body && Body->GetBoneIndex(TEXT("foot_l")) != INDEX_NONE)
+				{
+					Feet.Z = Body->GetBoneLocation(TEXT("foot_l")).Z - 8.0;
+				}
+				*CamLook = Feet + Fwd * 70.0 + FVector(0.0, 0.0, 70.0);
+				*CamEye = *CamLook + Right * 480.0 + Fwd * 60.0 + FVector(0.0, 0.0, 60.0);
+				Notes.Add(FString::Printf(TEXT("zeus_slam camera: feet %s, actor %s, eye %.0f cm from the look point"), *Feet.ToString(), *Actor->GetActorLocation().ToString(), FVector::Dist(*CamEye, *CamLook)));
 			}
 			ViewFrom(*CamEye, (*CamLook - *CamEye).Rotation());
 			if (const colony::ThingView* Me = FinSmokeFind(*Bridge(), State->Me); Me && *Logged < 12 && PhaseTime - *SentAt >= 0.2f * static_cast<float>(*Logged))

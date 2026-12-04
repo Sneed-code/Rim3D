@@ -1208,7 +1208,7 @@ namespace
 			case EImpactDust::Metal: return {FLinearColor(0.3f, 0.3f, 0.31f), FLinearColor(0.2f, 0.2f, 0.21f), 0.35f, 0.3f, 0.6f, 0.5f, 0.9f};
 			case EImpactDust::Water: return {FLinearColor(0.7f, 0.74f, 0.78f), FLinearColor(0.62f, 0.68f, 0.74f), 1.2f, 2.0f, 0.3f, 0.6f, 1.3f};
 			case EImpactDust::Snow: return {FLinearColor(0.85f, 0.87f, 0.9f), FLinearColor(0.8f, 0.83f, 0.88f), 1.2f, 1.2f, 1.2f, 0.85f, 1.0f};
-			default: return {FLinearColor(0.32f, 0.23f, 0.15f), FLinearColor(0.16f, 0.115f, 0.075f), 1.0f, 1.0f, 1.0f, 0.85f, 1.0f};
+			default: return {FLinearColor(0.38f, 0.27f, 0.17f), FLinearColor(0.18f, 0.13f, 0.085f), 1.0f, 1.0f, 1.0f, 0.85f, 1.0f};
 		}
 	}
 }
