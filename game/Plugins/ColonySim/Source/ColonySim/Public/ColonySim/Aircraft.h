@@ -197,6 +197,11 @@ public:
 
     // The highest thing to stand on at (x, y): the ground, a roof, a wall's top, a rock top (metres).
     void setGround(std::function<float(float, float)> ground) { ground_ = std::move(ground); }
+    // The map's size (m): a ground vehicle stops at its edge as at a wall.
+    void setBounds(float width, float height) {
+        boundW_ = width;
+        boundH_ = height;
+    }
     // Whether a pawn is an enemy of a side, alive, awake and worth shooting (Sim fills it in).
     void setEnemy(std::function<bool(uint32_t faction, Entity pawn)> enemy) { enemy_ = std::move(enemy); }
     // Whether a pawn can get on or keep riding (alive, awake, on the map).
@@ -272,6 +277,8 @@ private:
     const DefDatabase& defs_;
     Rng& rng_;
     std::function<float(float, float)> ground_;
+    float boundW_ = 0.0f;  // 0: no edge
+    float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;
     std::function<bool(Entity)> canRide_;
     std::function<void(Entity, float, float)> dropRider_;

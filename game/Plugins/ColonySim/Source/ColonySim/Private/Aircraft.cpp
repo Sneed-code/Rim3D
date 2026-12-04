@@ -1125,7 +1125,10 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float nyp = a.y + nyy * speed * kAirDt;
     const float ahead = speed >= 0.0f ? 1.0f : -1.0f;
     const float gAhead = groundAt(nx + ny * ahead * half, nyp + nyy * ahead * half);
-    if (gAhead - g0 > s.stepUp) {
+    const bool offMap = boundW_ > 0.0f && (nx < 1.0f || nyp < 1.0f || nx > boundW_ - 1.0f || nyp > boundH_ - 1.0f);
+    if (offMap) {
+        speed = 0.0f;  // the map's edge stops it, gently
+    } else if (gAhead - g0 > s.stepUp) {
         const float hit = std::fabs(speed);
         if (hit > s.crashSpeed) {
             damage(a.id, (hit - s.crashSpeed) * 12.0f, kNoEntity);

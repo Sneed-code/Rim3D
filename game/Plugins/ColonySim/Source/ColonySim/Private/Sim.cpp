@@ -562,6 +562,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
         return map_.inBounds(c) ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
     });
+    aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {

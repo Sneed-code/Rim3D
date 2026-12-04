@@ -164,6 +164,20 @@ TEST_CASE("quad bike: yanked round at full speed it rolls over and throws its ri
     CHECK(a->rider == kNoEntity);  // tipping it back is all that happens
 }
 
+TEST_CASE("quad bike: stops at the map's edge") {
+    auto sim = b19Sim(64);
+    const Entity pawn = b19Player(*sim, CellPos{8, 32, 0});
+    const uint32_t id = b19Quad(*sim, 9.5f, 32.5f);
+    B19_REQUIRE(id != 0);
+    b19Mount(*sim, id, pawn);
+    b19Drive(*sim, pawn, -1.0f, 0.0f, 30 * 6, true);
+    const Aircraft* a = sim->aircraft().find(id);
+    B19_REQUIRE(a != nullptr);
+    CHECK(a->x >= 1.0f);
+    CHECK(a->x < 4.0f);
+    CHECK(std::hypot(a->vx, a->vy) < 0.5f);
+}
+
 TEST_CASE("quad bike: a ride survives a save") {
     auto sim = b19Sim(160);
     const Entity pawn = b19Player(*sim, CellPos{40, 80, 0});

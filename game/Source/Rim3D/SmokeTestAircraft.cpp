@@ -533,7 +533,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	};
 	Phases.Add(MoveTemp(Roll));
 
-	// 9. The seraph and the two hive insects beside a hive (pictures; the insects take the hive's colour).
+	// 9. The seraph and the two hive insects (pictures; the insects take a hive colour).
 	FPhase Hive;
 	Hive.Name = TEXT("aircraft_hive");
 	Hive.WarmupSeconds = 5.0f;
@@ -541,11 +541,11 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Hive.ScreenshotAt = 0.5f;
 	Hive.Setup = [=, this]()
 	{
-		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
-		const int32 X = Me ? static_cast<int32>(Me->x) : State->Home.x;
-		const int32 Y = (Me ? static_cast<int32>(Me->y) : State->Home.y) + 12;
+		// South of home, inside the map whatever the bike did (no hive building: a tree may stand on its cells; the insects
+		// then take the first hive colour).
+		const int32 X = State->Home.x;
+		const int32 Y = State->Home.y - 14;
 		State->HiveAt = colony::CellPos{X, Y, 0};
-		Bridge()->Submit(colony::SpawnThingCommand{"Hive", colony::CellPos{X, Y + 3, 0}});
 		Bridge()->Submit(colony::SpawnThingCommand{"Chitinid_Razorwing", colony::CellPos{X - 3, Y, 0}});
 		Bridge()->Submit(colony::SpawnThingCommand{"Chitinid_Ravager", colony::CellPos{X, Y, 0}});
 		Bridge()->Submit(colony::SpawnThingCommand{"Mech_Seraph", colony::CellPos{X + 4, Y, 0}});
