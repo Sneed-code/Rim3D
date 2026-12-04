@@ -29,16 +29,21 @@ struct OuterLandSettings {
     // How far apart neighbouring world tiles are drawn, in metres (cosmetic: a real tile is hundreds of km across, but
     // then nothing of the neighbours would show). The start tile's middle is the map's middle.
     double tileSpanM = 60000.0;
-    // Over this many metres past the edge the map's own edge (heights, ground, plants) fades into the far land.
-    double edgeBlendM = 600.0;
+    // Over this many metres past the edge the map's own edge heights fade into the far land; its ground cover and
+    // plants fade over coverBlendM.
+    double edgeBlendM = 320.0;
+    double coverBlendM = 140.0;
     // Height of the world's elevation differences (1 real).
     double reliefScale = 1.0;
     // Hills are this much lower at the edge and reach full height this far out, so the land next to the map stays
     // as flat as the map's own plain (docs/design/mapgen.md "Flat ground").
     double nearHillShare = 0.12;
     double hillRampM = 3000.0;
-    // Rivers that leave the map run on and wander for this many metres, narrowing to nothing at the end.
+    // Rivers that leave the map run on and wander for this many metres, narrowing to nothing at the end. Water wider
+    // along the edge than lakeFromM is a lake: it reaches out lakeReach times its width.
     double riverReachM = 7000.0;
+    double lakeFromM = 40.0;
+    double lakeReach = 0.6;
     double riverWanderM = 60.0;
 };
 
@@ -98,8 +103,10 @@ private:
         std::vector<float> exactGround;  // the corner height the terrain draws there (rock: its top)
         std::vector<float> exactWater;   // the water surface of the edge cell, NaN if none
         std::vector<float> ground;       // smoothed over a few tens of metres
-        std::vector<float> waterLevel;   // smoothed water surface, NaN where no water near
-        std::vector<float> water;        // share of water cells near
+        std::vector<float> waterLevel;   // the nearest water's surface along the edge, NaN if the side has none
+        std::vector<float> water;        // share of water cells in the edge's first few cells
+        std::vector<float> waterRun;     // metres of unbroken water along the edge in the nearest water
+        std::vector<float> waterDist;    // metres along the edge to the nearest wet vertex (0 on one)
         std::vector<float> sand;
         std::vector<float> rock;
         std::vector<float> gravel;
@@ -107,7 +114,7 @@ private:
         std::vector<float> trees;        // share of cells with a tree
     };
     struct Near {
-        float exactGround, ground, sand, rock, gravel, fertility, trees, water, waterLevel, exactWater;
+        float exactGround, ground, sand, rock, gravel, fertility, trees, water, waterRun, waterDist, waterLevel, exactWater;
     };
     struct Far {
         float ground, sand, rock, snow, fertility, trees;

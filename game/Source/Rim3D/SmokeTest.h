@@ -45,6 +45,7 @@ namespace colony { class Map; }
  * shuttle (the landing zone tool and overlay, a visitors' shuttle flying in, swinging its engines down, landing with flames, dust and leaning grass, door opening).
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
  * holsters (sneed 2026-11-30: carried weapons slung on the back and holstered on the hips of eight body types, clear of the head; pictures from behind and both sides).
+ * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
@@ -147,6 +148,7 @@ private:
 	void BuildPowerPhases();        // SmokeTestPower.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();
 	void WriteResultsAndQuit();

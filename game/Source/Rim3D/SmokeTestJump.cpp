@@ -39,6 +39,11 @@ namespace
 		double MaxHeight = 0.0;
 		double LastPelvisZ = 0.0;
 		bool bHavePelvis = false;
+		// The hips after the touchdown, for a second landing (sneed 2026-12-04: "the land is ok but then I do like a 2nd
+		// landing on the spot"): the lowest they went, the highest after that, and the deepest dip after that.
+		double LowAfter = 1.0e9;
+		double HighAfterLow = -1.0e9;
+		double SecondDip = 0.0;
 		TArray<double> FootTrail;  // the lower foot over the last frames before the touchdown
 
 		void Reset()
@@ -49,6 +54,9 @@ namespace
 			FootAtTouchdown = MaxFootLastTenth = MaxPelvisSpeedAfter = MaxPelvisStepAfter = MaxHeight = 0.0;
 			MinFootInAir = 1.0e9;
 			bHavePelvis = false;
+			LowAfter = 1.0e9;
+			HighAfterLow = -1.0e9;
+			SecondDip = 0.0;
 			FootTrail.Reset();
 		}
 	};
@@ -135,6 +143,28 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			State->MaxPelvisStepAfter = FMath::Max(State->MaxPelvisStepAfter, Step);
 			State->MaxPelvisSpeedAfter = FMath::Max(State->MaxPelvisSpeedAfter, Step / Delta);
 		}
+		if (State->bLanded && State->Age - State->LandedAt <= 1.6f)
+		{
+			// Hips relative to the ground: a dip, a rise of more than 3 cm, then a dip again is a second landing.
+			const double Up = Pelvis - State->GroundZ;
+			if (State->HighAfterLow < State->LowAfter + 3.0)
+			{
+				State->LowAfter = FMath::Min(State->LowAfter, Up);
+				State->HighAfterLow = FMath::Max(State->HighAfterLow, Up);
+				if (Up <= State->LowAfter)
+				{
+					State->HighAfterLow = Up;
+				}
+			}
+			else
+			{
+				State->HighAfterLow = FMath::Max(State->HighAfterLow, Up);
+				State->SecondDip = FMath::Max(State->SecondDip, State->HighAfterLow - Up);
+			}
+			const USkeletalMeshComponent* Mesh = A->GetBody();
+			UE_LOG(LogTemp, Display, TEXT("JUMPTRACE %.3f hips %.1f foot %.1f bodyZ %.1f"), State->Age - State->LandedAt, Up, Above,
+				Mesh ? Mesh->GetRelativeLocation().Z : 0.0);
+		}
 		State->LastPelvisZ = Pelvis;
 		State->bHavePelvis = true;
 	};
@@ -143,9 +173,14 @@ void USmokeTestSubsystem::BuildJumpPhases()
 	{
 		const ASimPawnActor* A = Actor();
 		Notes.Add(FString::Printf(TEXT("%s: %s; height %.0f cm; lower foot %.1f cm off the ground at the touchdown, up to %.1f cm in the last 0.1 s, "
-									   "lowest in the air %.1f cm; hips after: fastest %.0f cm/s, biggest frame %.1f cm"),
+									   "lowest in the air %.1f cm; hips after: fastest %.0f cm/s, biggest frame %.1f cm, second dip %.1f cm"),
 			Name, A ? *A->GetLastJumpTiming() : TEXT("?"), State->MaxHeight, State->FootAtTouchdown, State->MaxFootLastTenth, State->MinFootInAir,
-			State->MaxPelvisSpeedAfter, State->MaxPelvisStepAfter));
+			State->MaxPelvisSpeedAfter, State->MaxPelvisStepAfter, State->SecondDip));
+		// Only standing: walking and running hips bob with every stride anyway.
+		if (State->SecondDip > 3.0 && FCString::Strcmp(Name, TEXT("jump_stand")) == 0)
+		{
+			Fail(FString::Printf(TEXT("%s: the hips came up and dipped %.1f cm again after the landing (a second landing)"), Name, State->SecondDip));
+		}
 		if (!State->bLanded)
 		{
 			Fail(FString::Printf(TEXT("%s: the jump never landed"), Name));
@@ -230,7 +265,7 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		FPhase Jump;
 		Jump.Name = Kind.Name;
 		Jump.WarmupSeconds = 0.1f;
-		Jump.MeasureSeconds = 3.2f;
+		Jump.MeasureSeconds = 4.0f;
 		// The picture just after the touchdown (the jump goes up 1.5 s in and lands about 0.65 s later).
 		Jump.ScreenshotAt = 2.2f;
 		const FJumpKind K = Kind;

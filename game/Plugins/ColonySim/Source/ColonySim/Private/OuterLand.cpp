@@ -18,6 +18,9 @@ constexpr float kOuterRockTopM = 4.0f;
 // How many cells in from the edge, and how far along it each way, the smoothed edge profile looks.
 constexpr int kOuterBandDepth = 12;
 constexpr int kOuterBandHalf = 16;
+// Water is looked for in a narrower window, so a creek a few metres wide still counts.
+constexpr int kOuterWaterDepth = 6;
+constexpr int kOuterWaterHalf = 4;
 
 uint64_t outerHash(uint64_t v) {
     v += 0x9E3779B97F4A7C15ULL;
@@ -160,7 +163,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
         Side& s = sides_[static_cast<size_t>(side)];
         const size_t n = static_cast<size_t>(length) + 1;
         for (std::vector<float>* v : {&s.exactGround, &s.exactWater, &s.ground, &s.waterLevel, &s.water, &s.sand, &s.rock,
-                                      &s.gravel, &s.fertility, &s.trees}) {
+                                      &s.gravel, &s.fertility, &s.trees, &s.waterRun, &s.waterDist}) {
             v->assign(n, 0.0f);
         }
         for (int u = 0; u <= length; ++u) {
@@ -193,7 +196,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
                     gravel += kind == 3 ? 1.0 : 0.0;
                     fert += mapFertility_[i];
                     trees += treeCell[i];
-                    if (kind == 4 && mapWater_[i] == mapWater_[i]) {
+                    if (kind == 4 && mapWater_[i] == mapWater_[i] && dpt < kOuterWaterDepth && a >= u - kOuterWaterHalf && a < u + kOuterWaterHalf) {
                         wet += 1.0;
                         level += mapWater_[i];
                         ++levels;
@@ -208,7 +211,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
             s.gravel[static_cast<size_t>(u)] = static_cast<float>(gravel * inv);
             s.fertility[static_cast<size_t>(u)] = static_cast<float>(fert * inv);
             s.trees[static_cast<size_t>(u)] = static_cast<float>(trees * inv);
-            s.water[static_cast<size_t>(u)] = static_cast<float>(wet * inv);
+            s.water[static_cast<size_t>(u)] = static_cast<float>(wet / (kOuterWaterDepth * kOuterWaterHalf * 2));
             s.waterLevel[static_cast<size_t>(u)] = levels > 0 ? static_cast<float>(level / levels) : kOuterNaN;
             if (s.water[static_cast<size_t>(u)] < 0.05f) {
                 allGround.push_back(s.ground[static_cast<size_t>(u)]);
@@ -217,6 +220,61 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
             fertSum += fert * inv;
             ++edgeSamples;
         }
+        // Unbroken stretches of water along the edge: a creek or river is narrow, a lake wide.
+        for (int u = 0; u <= length;) {
+            if (s.water[static_cast<size_t>(u)] <= 0.0f) {
+                ++u;
+                continue;
+            }
+            int end = u;
+            while (end <= length && s.water[static_cast<size_t>(end)] > 0.0f) {
+                ++end;
+            }
+            for (int k = u; k < end; ++k) {
+                s.waterRun[static_cast<size_t>(k)] = static_cast<float>(end - u);
+            }
+            u = end;
+        }
+        // Distance along the edge to the nearest wet vertex, both ways, and that water's level for every vertex.
+        const float far = 1.0e6f;
+        std::vector<float> nearLevel(n, kOuterNaN);
+        std::vector<float> nearRun(n, 0.0f);
+        float last = far;
+        float lastLevel = kOuterNaN;
+        float lastRun = 0.0f;
+        for (int u = 0; u <= length; ++u) {
+            const size_t k = static_cast<size_t>(u);
+            if (s.water[k] > 0.0f && s.waterLevel[k] == s.waterLevel[k]) {
+                last = 0.0f;
+                lastLevel = s.waterLevel[k];
+                lastRun = s.waterRun[k];
+            } else {
+                last += 1.0f;
+            }
+            s.waterDist[k] = last;
+            nearLevel[k] = lastLevel;
+            nearRun[k] = lastRun;
+        }
+        last = far;
+        lastLevel = kOuterNaN;
+        lastRun = 0.0f;
+        for (int u = length; u >= 0; --u) {
+            const size_t k = static_cast<size_t>(u);
+            if (s.water[k] > 0.0f && s.waterLevel[k] == s.waterLevel[k]) {
+                last = 0.0f;
+                lastLevel = s.waterLevel[k];
+                lastRun = s.waterRun[k];
+            } else {
+                last += 1.0f;
+            }
+            if (last < s.waterDist[k]) {
+                s.waterDist[k] = last;
+                nearLevel[k] = lastLevel;
+                nearRun[k] = lastRun;
+            }
+        }
+        s.waterLevel = nearLevel;
+        s.waterRun = nearRun;
     }
     if (allGround.empty()) {
         allGround.push_back(sides_[0].ground.empty() ? 16.0f : sides_[0].ground[0]);
@@ -327,6 +385,8 @@ OuterLand::Near OuterLand::sideAt(int side, double along) const {
     n.fertility = lin(s.fertility);
     n.trees = lin(s.trees);
     n.water = lin(s.water);
+    n.waterRun = std::max(s.waterRun[static_cast<size_t>(i0)], s.waterRun[static_cast<size_t>(i1)]);
+    n.waterDist = lin(s.waterDist);
     n.waterLevel = pick(s.waterLevel);
     n.exactWater = pick(s.exactWater);
     return n;
@@ -338,6 +398,12 @@ OuterLand::Near OuterLand::nearAt(double x, double y, double& outside, int& side
     outside = std::sqrt(ex * ex + ey * ey);
     const int sideX = x < 0.0 ? 3 : 1;
     const int sideY = y < 0.0 ? 0 : 2;
+    if (ex == 0.0 && ey == 0.0) {
+        // Right on the far sides' line (x == width or y == height): that side, not the corner.
+        side = y >= height_ ? 2 : 1;
+        along = side == 2 ? std::clamp(x, 0.0, static_cast<double>(width_)) : std::clamp(y, 0.0, static_cast<double>(height_));
+        return sideAt(side, along);
+    }
     if (ey == 0.0) {
         side = sideX;
         along = std::clamp(y, 0.0, static_cast<double>(height_));
@@ -365,6 +431,8 @@ OuterLand::Near OuterLand::nearAt(double x, double y, double& outside, int& side
     n.fertility = outerLerp(a.fertility, b.fertility, t);
     n.trees = outerLerp(a.trees, b.trees, t);
     n.water = 0.0f;  // rivers don't run on past a corner
+    n.waterRun = 0.0f;
+    n.waterDist = 1.0e6f;
     n.waterLevel = kOuterNaN;
     n.exactWater = kOuterNaN;
     return n;
@@ -447,31 +515,46 @@ OuterLandPoint OuterLand::at(double x, double y) const {
     const Near n = nearAt(x, y, outside, side, along);
     const Far f = farAt(x, y, outside);
     const double w = outerSmooth(0.0, settings_.edgeBlendM, outside);
+    const double wc = outerSmooth(0.0, settings_.coverBlendM, outside);
     // Right at the edge the exact corner heights, smoothing out over the first tens of metres.
     const float nearGround = outerLerp(n.exactGround, n.ground, outerSmooth(0.0, 24.0, outside));
     p.ground = outerLerp(nearGround, f.ground, w);
-    p.sand = outerLerp(n.sand, f.sand, w);
-    p.rock = outerLerp(n.rock, f.rock, w);
-    p.gravel = outerLerp(n.gravel, 0.0f, w);
+    p.sand = outerLerp(n.sand, f.sand, wc);
+    p.rock = outerLerp(n.rock, f.rock, wc);
+    p.gravel = outerLerp(n.gravel, 0.0f, wc);
     p.snow = static_cast<float>(f.snow * w);
-    p.fertility = outerLerp(n.fertility, f.fertility, w);
-    p.trees = outerLerp(n.trees, f.trees, w);
+    p.fertility = outerLerp(n.fertility, f.fertility, wc);
+    p.trees = outerLerp(n.trees, f.trees, wc);
     p.outside = static_cast<float>(outside);
     p.waterLevel = kOuterNaN;
 
     // A river or lake that meets the edge runs on, wandering and narrowing to nothing.
-    if (outside < settings_.riverReachM && (n.water > 0.0f || n.exactWater == n.exactWater)) {
+    if (outside < settings_.riverReachM && n.waterDist < settings_.riverWanderM + 30.0) {
         const double wander = (outerFbm(seed_ + 31 + static_cast<uint64_t>(side), outside / 260.0, 0.5, 3) - 0.5) * 2.0 *
                               settings_.riverWanderM * outerSmooth(0.0, 150.0, outside);
+        // How far the point is from the water's edge (negative inside), measured along the map's edge after the wander.
+        // A river widens a little away from the map (up to 6 m each side); toward its reach it narrows to nothing.
         const Near r = sideAt(side, along + wander);
-        const double need = 0.35 + 0.6 * outerSmooth(settings_.riverReachM * 0.5, settings_.riverReachM, outside);
+        const double reach = r.waterRun > settings_.lakeFromM ? r.waterRun * settings_.lakeReach : settings_.riverReachM;
+        const double widen = std::min(outside / 150.0, 6.0);
+        const double narrow = outerSmooth(reach * 0.4, reach, outside) * (r.waterRun * 0.5 + widen + 1.0);
+        const double fromWater = r.waterDist - widen + narrow;
         const bool exact = outside < 2.0 && r.exactWater == r.exactWater;
-        if ((exact || r.water > need) && r.waterLevel == r.waterLevel) {
-            p.waterLevel = exact ? r.exactWater : r.waterLevel;
-            const float bed = std::min(r.exactGround, p.waterLevel - 0.4f);
-            p.ground = std::min(p.ground, outerLerp(bed, p.waterLevel - 1.5f, outerSmooth(0.0, 200.0, outside)));
-            p.trees = 0.0f;
-            p.sand = std::max(p.sand, 0.4f);
+        // Dry ground right at the edge stays the map's own; the banks dip in over the first metres out.
+        const double bank = exact ? 1.0 : outerSmooth(18.0, 0.0, fromWater) * (fromWater <= 0.5 ? 1.0 : outerSmooth(0.0, 10.0, outside));
+        if (bank > 0.0 && r.waterLevel == r.waterLevel && outside < reach) {
+            const float level = exact ? r.exactWater : r.waterLevel;
+            const float bed = outerLerp(std::min(r.exactGround, level - 0.4f), level - 1.5f, outerSmooth(0.0, 200.0, outside));
+            const double under = exact ? 1.0 : outerSmooth(0.0, -3.0, fromWater - 0.5);
+            const float shore = outerLerp(level + 0.3f, bed, under);
+            p.ground = outerLerp(p.ground, std::min(p.ground, shore), bank);
+            p.sand = std::max(p.sand, static_cast<float>(0.4 * bank));
+            if (exact || fromWater <= 0.5) {
+                p.waterLevel = level;
+                p.trees = 0.0f;
+            } else {
+                p.trees = static_cast<float>(p.trees * (1.0 - bank));
+            }
         }
     }
     // The sea.

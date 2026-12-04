@@ -4230,13 +4230,44 @@ bool CombatSystem::dodgeRoll(Entity pawn, float dx, float dy, std::string* why, 
     roll.stepsLeft = model_->rollStartUp > 0 ? model_->rollStartUp : model_->rollActive;
     roll.rolled = 0;
     roll.proof = false;
-    posture.facingX = roll.dirX;
-    posture.facingY = roll.dirY;
+    // Locked on, the body faces the target the whole way (sneed 2026-12-04, Elden Ring): the clip is the one for the way the
+    // roll goes from that facing (a roll forward, a dodge back, left or right), its frame turned so its path runs exactly
+    // the roll's way, the body never turned round to it and never swung back after it (MeleeSystem::steerRoll keeps the
+    // facing on the target as it goes). Otherwise the body turns and rolls its way.
+    float faceX = roll.dirX;
+    float faceY = roll.dirY;
+    float frameX = roll.dirX;
+    float frameY = roll.dirY;
+    DefId rollClip = motion_->clipId(motion_->rules().rollClip);
+    float lockX = 0.0f;
+    float lockY = 0.0f;
+    if (rollFacing_ && rollFacing_(pawn, lockX, lockY)) {
+        const float lockLen = std::sqrt(lockX * lockX + lockY * lockY);
+        if (lockLen > 1e-4f) {
+            faceX = lockX / lockLen;
+            faceY = lockY / lockLen;
+            const float along = roll.dirX * faceX + roll.dirY * faceY;
+            const float right = roll.dirY * faceX - roll.dirX * faceY;  // right of (x, y) is (-y, x)
+            const int side = std::fabs(along) >= std::fabs(right) ? (along < 0.0f ? 0 : 1) : (right < 0.0f ? 2 : 3);
+            const DefId sideClip = motion_->clipId(motion_->rules().lockedRollClip[side]);
+            if (sideClip.valid()) {
+                rollClip = sideClip;
+                // The clip's own way in its frame: back (-1, 0), forward (1, 0), left (0, -1), right (0, 1) as (along, right).
+                switch (side) {
+                    case 0: frameX = -roll.dirX; frameY = -roll.dirY; break;
+                    case 1: break;
+                    case 2: frameX = -roll.dirY; frameY = roll.dirX; break;
+                    default: frameX = roll.dirY; frameY = -roll.dirX; break;
+                }
+            }
+        }
+    }
+    posture.facingX = faceX;
+    posture.facingY = faceY;
     // The body really goes (docs/design/body-motion.md): the roll clip's own path when there is one, stretched over
     // the roll's start-up, roll and recovery; else a plain push over the rolling steps.
     const int total = model_->rollStartUp + model_->rollActive + model_->rollRecovery;
-    const DefId rollClip = motion_->clipId(motion_->rules().rollClip);
-    if (!rollClip.valid() || !motion_->play(pawn, rollClip, roll.dirX, roll.dirY, total, false)) {
+    if (!rollClip.valid() || !motion_->play(pawn, rollClip, frameX, frameY, total, false)) {
         motion_->push(pawn, roll.dirX, roll.dirY, model_->rollDistance * motion_->sizeScale(pawn), total, model_->rollStartUp,
                       model_->rollStartUp + model_->rollActive);
     }

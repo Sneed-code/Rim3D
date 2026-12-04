@@ -51,6 +51,23 @@ struct FTerrainPlantLook
 	float WindOffCm = 0.0f;
 };
 
+/** A plant, ground cover or rock kind as the terrain draws it, and how thick it grows along the map's edge: the horizon
+ *  (UHorizonSubsystem, docs/design/outer-land.md) draws the same kinds past the edge. */
+struct FTerrainEdgeKind
+{
+	UStaticMesh* Mesh = nullptr;
+	TArray<UMaterialInterface*> Materials;
+	float Scale = 1.0f;
+	float Jitter = 0.15f;
+	bool bCastShadow = true;
+	float CullDistanceCm = 0.0f;
+	float WindOffCm = 0.0f;
+	bool bTree = false;
+	bool bRock = false;
+	/** Trees: this kind's share of the edge's trees. Everything else: instances per square metre along the edge. */
+	float Amount = 0.0f;
+};
+
 /**
  * Draws the sim's ground and plants (docs/design/terrain.md). One actor holds a mesh component per
  * 32 m chunk of the map: the ground (a vertex per cell corner, rock cells as solid blocks, mined
@@ -97,6 +114,8 @@ public:
 	int32 GetPlantClearingCount() const { return PlantClearings.Num(); }
 
 	bool IsBuilt() const { return bBuilt; }
+	/** The sim generation (USimSubsystem::GetSimGeneration) the terrain was built for. */
+	int32 GetBuiltGeneration() const { return BuiltGeneration; }
 	bool IsTextured() const { return bTextured; }
 
 	/** How wet the ground looks, 0 dry to 1 soaked (darker and shinier; only the terrain material has it, and only once the
@@ -104,6 +123,10 @@ public:
 	void SetGroundWetness(float Wetness);
 	float GetGroundWetness() const { return GroundWetness; }
 	const FTerrainStats& GetStats() const { return Stats; }
+	/** The ground's material as the chunks use it (wetness included); null before a build. */
+	UMaterialInterface* GetGroundMaterial() const { return GroundMaterial; }
+	/** Every plant, cover and rock kind with how much of it grows within a few tens of metres of the map's edge. */
+	void GetEdgeKinds(TArray<FTerrainEdgeKind>& Out) const;
 
 	/** Chunk numbers of a cell. */
 	static void ChunkOfCell(colony::CellPos Cell, int32& OutX, int32& OutY);

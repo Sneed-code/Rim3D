@@ -275,6 +275,37 @@ def wait_for_other_update():
     say("the other update has finished")
 
 
+def take_lock():
+    """Holds update.lock for this update, waiting for any other one that holds it. The file is made only if it isn't
+    there (one step, so two updates started together can't both take it: 2026-12-04 three ran at once); a lock left by
+    an update that died is taken over."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            fd = os.open(str(LOCK_FILE), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            if update_holder():
+                wait_for_other_update()
+                continue
+            # Ours from before, or one whose update died: clear it and try again.
+            try:
+                LOCK_FILE.unlink()
+            except OSError:
+                time.sleep(1)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(f"{os.getpid()} {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        return
+
+
+def release_lock():
+    try:
+        if int(LOCK_FILE.read_text(encoding="utf-8").split()[0]) == os.getpid():
+            LOCK_FILE.unlink()
+    except (OSError, ValueError, IndexError):
+        pass
+
+
 def game_running():
     if os.name != "nt":
         return False
@@ -420,19 +451,14 @@ def main(argv=None):
 
     if args.list or args.adopt:
         return update(args)
-    wait_for_other_update()
-    if game_running():
-        say("Unreal or the game is open: close it first, then run this again")
-        return 2
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    LOCK_FILE.write_text(f"{os.getpid()} {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8")
+    take_lock()
     try:
+        if game_running():
+            say("Unreal or the game is open: close it first, then run this again")
+            return 2
         return run_update(args)
     finally:
-        try:
-            LOCK_FILE.unlink()
-        except OSError:
-            pass
+        release_lock()
 
 
 def run_update(args):

@@ -234,6 +234,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildSkyPhases();
 	}
+	else if (TestName == TEXT("horizon"))
+	{
+		BuildHorizonPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
