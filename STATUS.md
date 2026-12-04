@@ -2,6 +2,14 @@
 
 Updated 2026-12-04.
 
+Mech ragdoll wrecks, strikes timed to the hit, flinches, breacher reach (sneed, 2026-12-04; sim, data, Unreal art step;
+`monsters.md` "Ragdoll wrecks", "Strikes"): **a killed war machine falls as a real physics ragdoll** onto the ground, limp
+from where death caught it, with some limbs blown off, then lies still (it sleeps once settled; shots knock it about), solid
+in the sim, and X still carries it. **Strikes land on the hit**: the reaper's slash used to finish before the damage came, so
+it seemed to stare; now every machine's strike clip winds up over the swing and its blow lands exactly as the sim's hit does,
+and the reaper slashes with the blade it is hitting with. **Every machine flinches** when struck. **The breacher can
+finally hit**: its wide body stopped it short of its claws' reach. New smoke `mechs`.
+
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two
 staggered rows over the columns so everything fits, a **row of painted work icons** (hunter, cook, grower...) under the

@@ -33,15 +33,19 @@ public:
 	 * Throws `Limb` off the machine as drawn by `Posed` now: a piece flying at `Velocity` (cm/s, plus a tumble), its bones
 	 * hidden on `Posed`. OutAt: where it came off (world). False if it is gone already or has no triangles.
 	 */
-	bool BreakOff(UWorld& World, UPoseableMeshComponent& Posed, int32 Limb, const FVector& Velocity, FVector& OutAt);
+	bool BreakOff(UWorld& World, USkinnedMeshComponent& Posed, int32 Limb, const FVector& Velocity, FVector& OutAt);
 	/** The same for a part named by its bone (and everything on it): a plate, a tank or a shield unit knocked off while it
 	 *  still fights (MachineRig `shed`), or a limb the sim says was shot off (`sever`). */
-	bool BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
+	bool BreakOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
 
 	/** The lowest point (world Z) of what is left of the machine, as drawn now (sampled vertices). */
 	double LowestZ(const USkinnedMeshComponent& Mesh) const;
 	/** The middle of what is left (world), as drawn now. */
 	FVector RestCentre(const USkinnedMeshComponent& Mesh) const;
+	/** Whether a bone is thrown off (no longer part of the wreck). */
+	bool IsBoneGone(int32 Bone) const { return BoneGone.IsValidIndex(Bone) && BoneGone[Bone]; }
+	/** Marks a bone (and what hangs on it) gone without throwing it: a part shed earlier while it still fought. */
+	void MarkGone(const USkinnedMeshComponent& Mesh, FName Bone);
 
 private:
 	struct FLimb
@@ -68,7 +72,7 @@ private:
 	/** Bones already thrown off (their vertices are no longer part of the wreck). */
 	TArray<bool> BoneGone;
 	/** Throws the vertices on `Bones` (not gone yet) off as one piece and hides those bones. */
-	bool ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt);
+	bool ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt);
 	TArray<uint32> Indices;
 	TArray<FSection> Sections;
 	TArray<FMatrix44f> InvRef;

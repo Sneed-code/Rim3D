@@ -536,6 +536,9 @@ float MeleeSystem::engageDistance(Entity pawn, Entity target, bool fists) const 
     if (reg.valid(target)) {
         d += std::max(0.0f, motion.bodyRadius(target) - motion.rules().bodyRadius);  // a big body's flank is nearer than its centre
     }
+    // Its own big body the same (sneed 2026-12-04: the remnant breacher, 0.8 m wide, chased its prey and never swung: it
+    // stopped against it, its middle further off than its claws reach).
+    d += std::max(0.0f, motion.bodyRadius(pawn) - motion.rules().bodyRadius);
     if (motion.hasClips(pawn)) {
         d += set->lunge * motion.sizeScale(pawn);  // its clips step in before the blow
     }
