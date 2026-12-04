@@ -324,6 +324,21 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		WriteResultsAndQuit();
 		return;
 	}
+	// -SmokePhases=setup+finisher_zeushammer: only those phases, in their order (a quick look at one thing).
+	FString Only;
+	if (FParse::Value(FCommandLine::Get(), TEXT("SmokePhases="), Only) && !Only.IsEmpty())
+	{
+		TArray<FString> Names;
+		Only.ParseIntoArray(Names, TEXT("+"));
+		Phases.RemoveAll([&Names](const FPhase& Phase) { return !Names.Contains(Phase.Name); });
+		UE_LOG(LogSmoke, Display, TEXT("Smoke test '%s': %d phases kept by -SmokePhases"), *TestName, Phases.Num());
+		if (Phases.IsEmpty())
+		{
+			Fail(FString::Printf(TEXT("-SmokePhases=%s matched no phase"), *Only));
+			WriteResultsAndQuit();
+			return;
+		}
+	}
 	StartPhase(0);
 }
 

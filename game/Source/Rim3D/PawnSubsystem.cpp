@@ -40,6 +40,10 @@ namespace
 		TEXT("Pawns.FullDetail"), 20, TEXT("How many pawns nearest the camera get full motion matching."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnsNearDistance(
 		TEXT("Pawns.NearDistance"), 40.0f, TEXT("Metres: past this, pawns update their animation 8 times a second instead of 20."), ECVF_Default);
+	TAutoConsoleVariable<int32> GPawnsRandomPeople(
+		TEXT("Pawns.RandomPeople"), 1,
+		TEXT("1 draws every person without a creator look (raiders, traders, wanderers) as the creator's random person from their looks, ")
+		TEXT("so clothes, armour and bare skin show; 0 leaves them as plain mannequins."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnsMetaHumans(
 		TEXT("Pawns.MetaHumans"), 0, TEXT("1 draws pawns as MetaHumans (driven by a hidden mannequin), 0 as mannequins."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnsSkinRoughness(
@@ -321,6 +325,29 @@ FSimPawnLooks USimPawnSubsystem::MakeLooks(const colony::PawnLooksView& View, co
 	return Looks;
 }
 
+int32 USimPawnSubsystem::RandomPersonSeed(const colony::PawnLooksView& View)
+{
+	uint32 Hash = 0x5EED0001u;
+	const auto Mix = [&Hash](float Value) { Hash = HashCombineFast(Hash, GetTypeHash(FMath::RoundToInt32(Value * 10000.0f))); };
+	Mix(View.height);
+	Mix(View.weight);
+	Mix(View.faceShape);
+	Mix(View.brow);
+	Mix(View.nose);
+	Mix(View.jaw);
+	Mix(View.skin.r);
+	Mix(View.skin.g);
+	Mix(View.skin.b);
+	Mix(View.hair.r);
+	Mix(View.hair.g);
+	Mix(View.hair.b);
+	Mix(View.eyes.r);
+	Mix(View.eyes.g);
+	Mix(View.eyes.b);
+	Hash = HashCombineFast(Hash, GetTypeHash(FString(UTF8_TO_TCHAR(View.hairStyle.c_str()))));
+	return static_cast<int32>(Hash & 0x7FFFFFFFu);
+}
+
 namespace
 {
 	/** How torn a piece with this share of its hit points looks: whole above 70%, in tatters at none, in sixteenths. */
@@ -408,6 +435,13 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.bHasTint = true;
 				Worn.Tint = VisualMesh::ReadColor(Stuff, "visual.color", FLinearColor::White);
 			}
+		}
+		if (Def.count("visual.wornColor") >= 3)
+		{
+			Worn.bFixedColour = true;
+			Worn.FixedColour = FLinearColor(FColor(FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 0, 1.0), 0.0, 1.0) * 255.0),
+				FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 1, 1.0), 0.0, 1.0) * 255.0),
+				FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 2, 1.0), 0.0, 1.0) * 255.0)));
 		}
 		// MakeHuman bodies: the cuts this piece can be drawn as ("visual.cuts": ["Garment", "Top+Trousers", ...]).
 		const size_t CutCount = Def.count("visual.cuts");
@@ -801,7 +835,14 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			FSimPawnLooks Looks = MakeLooks(LooksView, Defs);
 			// A colonist from the character screen (docs/design/new-game.md): drawn as the creator's MakeHuman person.
 			CreatorPeople::FLook Look;
-			const FString CreatorText = LooksView.creator.empty() ? FString() : FString(UTF8_TO_TCHAR(LooksView.creator.c_str()));
+			FString CreatorText = LooksView.creator.empty() ? FString() : FString(UTF8_TO_TCHAR(LooksView.creator.c_str()));
+			if (CreatorText.IsEmpty() && GPawnsRandomPeople.GetValueOnGameThread() != 0)
+			{
+				// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
+				// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
+				// is the same person every time it is drawn, after a load too.
+				CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(LooksView), LooksView.female ? 1 : 0);
+			}
 			const bool bCreator = !CreatorText.IsEmpty() && CreatorPeople::Decode(CreatorText, Look);
 			if (bCreator)
 			{

@@ -98,8 +98,16 @@
     "footworkEverySteps": 24, "footworkChanceBySkill": [0.35, 0.8], "footworkTraitBonus": 0.2, "footworkTraits": ["Nimble"],
     "recklessFootwork": 0.5, "circleMetres": 0.6, "circleSteps": 18, "circleFlip": 0.3, "backShare": 0.5, "circleShare": 0.6, "backMetres": 0.6, "backSteps": 12,
     "crowdedShare": 0.6, "chaseSeconds": 6, "lineOfFireRange": 30, "lineOfFireClearance": 0.8,
+    "dodgeWindowSteps": 900,
+    "aiTiers": [
+      {"from": 0, "label": "amateur", "defend": 0, "parry": false, "roll": "none", "steps": false, "dodgesPer30s": 0, "footwork": 0, "dodgeShots": false, "jukeAim": 0, "selfPreservation": false},
+      {"from": 5, "label": "trained", "defend": 0.2, "parry": false, "roll": "back", "steps": false, "dodgesPer30s": 1, "rollEverySteps": 180, "footwork": 0, "dodgeShots": false, "jukeAim": 0, "selfPreservation": false},
+      {"from": 9, "label": "skilled", "defend": 0.7, "parry": true, "roll": "side", "steps": false, "dodgesPer30s": 3, "rollEverySteps": 150, "footwork": 0.8, "dodgeShots": true, "jukeAim": 0.35, "selfPreservation": true},
+      {"from": 13, "label": "expert", "defend": 1.0, "parry": true, "roll": "any", "steps": true, "dodgesPer30s": 5, "rollEverySteps": 120, "footwork": 1.3, "dodgeShots": true, "jukeAim": 0.6, "selfPreservation": true, "reactionFactor": 0.85},
+      {"from": 17, "label": "master", "defend": 1.25, "parry": true, "roll": "any", "steps": true, "dodgesPer30s": 8, "rollEverySteps": 90, "footwork": 1.7, "dodgeShots": true, "jukeAim": 0.9, "selfPreservation": true, "reactionFactor": 0.7}
+    ],
     "unverified": ["armorPenetrationPerDamage"],
-    "ours": [
+    "ours": ["aiTiers: sneed 2026-12-04 melee AI by skill (1-4 charge, no dodge; 5-8 roll back once per 30 s; 9-12 roll aside 3 times, smarter; 13-16 good movement; 17+ best)", "dodgeWindowSteps", 
       "bodyReach", "animalReachBase", "animalReachPerRoot", "weaponReach", "reachSlack", "closeIn", "standGround", "defaultWeaponReach", "shoulderBelowEye", "strikeDepth", "windupShare",
       "minWindup", "attackTimeFactor", "unarmedTimeFactor", "unarmedPowerFactor", "unarmedMinWindup", "unarmedWindupShare", "unarmedGapSteps", "playerFistChainSteps", "lowTimeFactor", "playerStepIn", "stepInFreesFeet", "stepInMaxSpeed", "commitSteps", "reactionStepsBySkill", "reactionJitter", "blockSteps",
       "defaultMeleeSkill", "skillSpeedBySkill", "skillDamageBySkill", "aimWobbleBySkill", "reactionTraitSteps", "guardBlocks",

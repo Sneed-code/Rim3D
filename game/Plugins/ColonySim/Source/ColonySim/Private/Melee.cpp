@@ -177,6 +177,32 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     num("chaseSeconds", r.chaseSeconds);
     num("lineOfFireRange", r.lineOfFireRange);
     num("lineOfFireClearance", r.lineOfFireClearance);
+    whole("dodgeWindowSteps", r.dodgeWindowSteps);
+    r.dodgeWindowSteps = std::max(1, r.dodgeWindowSteps);
+    if (def->has("aiTiers")) {
+        r.aiTiers.clear();
+        for (size_t i = 0; i < def->count("aiTiers"); ++i) {
+            const std::string b = "aiTiers." + std::to_string(i) + ".";
+            const auto key = [&b](const char* k) { return b + k; };
+            MeleeAiTier t;
+            t.from = static_cast<int>(def->integer(key("from").c_str(), t.from));
+            t.label = def->text(key("label").c_str(), t.label);
+            t.defend = static_cast<float>(def->number(key("defend").c_str(), t.defend));
+            t.parry = def->flag(key("parry").c_str(), t.parry);
+            const std::string roll = def->text(key("roll").c_str(), "any");
+            t.roll = roll == "none" ? MeleeAiRoll::None : roll == "back" ? MeleeAiRoll::Back : roll == "side" ? MeleeAiRoll::Side : MeleeAiRoll::Any;
+            t.steps = def->flag(key("steps").c_str(), t.steps);
+            t.dodgesPer30s = std::max(0, static_cast<int>(def->integer(key("dodgesPer30s").c_str(), t.dodgesPer30s)));
+            t.rollEverySteps = std::max(1, static_cast<int>(def->integer(key("rollEverySteps").c_str(), r.aiRollEverySteps)));
+            t.footwork = std::max(0.0f, static_cast<float>(def->number(key("footwork").c_str(), t.footwork)));
+            t.dodgeShots = def->flag(key("dodgeShots").c_str(), t.dodgeShots);
+            t.jukeAim = std::clamp(static_cast<float>(def->number(key("jukeAim").c_str(), t.jukeAim)), 0.0f, 1.0f);
+            t.selfPreservation = def->flag(key("selfPreservation").c_str(), t.selfPreservation);
+            t.reactionFactor = std::max(0.1f, static_cast<float>(def->number(key("reactionFactor").c_str(), t.reactionFactor)));
+            r.aiTiers.push_back(std::move(t));
+        }
+        std::sort(r.aiTiers.begin(), r.aiTiers.end(), [](const MeleeAiTier& a, const MeleeAiTier& b) { return a.from < b.from; });
+    }
     r.footworkEverySteps = std::max(1, r.footworkEverySteps);
     r.circleSteps = std::max(1, r.circleSteps);
     r.backSteps = std::max(1, r.backSteps);
@@ -596,6 +622,21 @@ int MeleeSystem::meleeSkill(Entity pawn) const {
         }
     }
     return std::clamp(rules_.defaultSkill, 0, 20);
+}
+
+const MeleeAiTier* MeleeSystem::aiTier(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (rules_.aiTiers.empty() || !reg.valid(pawn) || !reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
+        return nullptr;
+    }
+    const int skill = meleeSkill(pawn);
+    const MeleeAiTier* tier = &rules_.aiTiers.front();
+    for (const MeleeAiTier& t : rules_.aiTiers) {
+        if (skill >= t.from) {
+            tier = &t;
+        }
+    }
+    return tier;
 }
 
 float MeleeSystem::swingSpeed(Entity pawn) const { return meleeBySkill(rules_.skillSpeed, meleeSkill(pawn)); }
@@ -1204,21 +1245,44 @@ void MeleeSystem::prepareDefense(Entity defender, Entity attacker, int stepsToHi
         return;  // the fighter AI raises the shield, or it is up already: the shield takes the blow, not a weapon parry (shields.md)
     }
     Rng rng(splitMix64(seed ^ 0xD0D6EULL ^ (uint64_t{entt::to_integral(defender)} << 32)));
-    const float reaction = reactionSteps(defender) + (2.0f * rng.unit() - 1.0f) * rules_.reactionJitter;
+    const MeleeAiTier* tier = aiTier(defender);
+    const float reaction = reactionSteps(defender) * (tier != nullptr ? tier->reactionFactor : 1.0f) +
+                           (2.0f * rng.unit() - 1.0f) * rules_.reactionJitter;
     const int64_t noticed = now() + std::max(1, static_cast<int>(std::lround(reaction)));
     const int64_t hitAt = now() + stepsToHit;
     if (noticed >= hitAt) {
         return;  // too quick for it
     }
-    // Read in time, it defends as often as its skill says (sneed 2026-11-19: enemies that dodge, by skill): a parry
-    // with a weapon in hand (parryShare of the time for a fighter, which can also get out of the way), else a step back
-    // or aside (a roll from a heavy blow).
-    if (rng.unit() >= meleeBySkill(rules_.defendChance, meleeSkill(defender))) {
+    const bool fighter = reg.all_of<Fighter>(defender);
+    // Skill tiers (sneed 2026-12-04): each tier dodges at least its quota of blows in every 30 s window it is fought in
+    // (a trained fighter once, a skilled one three times...); past that, it defends as often as its skill and tier say.
+    bool quota = false;
+    if (tier != nullptr) {
+        if (now() - d.dodgeWindowFrom >= rules_.dodgeWindowSteps) {
+            d.dodgeWindowFrom = now();
+            d.dodgesInWindow = 0;
+        }
+        quota = fighter && static_cast<int>(d.dodgesInWindow) < tier->dodgesPer30s;
+        if (!quota && rng.unit() >= meleeBySkill(rules_.defendChance, meleeSkill(defender)) * tier->defend) {
+            return;
+        }
+    } else if (rng.unit() >= meleeBySkill(rules_.defendChance, meleeSkill(defender))) {
+        // Read in time, it defends as often as its skill says (sneed 2026-11-19: enemies that dodge, by skill): a parry
+        // with a weapon in hand (parryShare of the time for a fighter, which can also get out of the way), else a step back
+        // or aside (a roll from a heavy blow).
         return;
     }
     bool weapon = false;
     toolsOf(defender, weapon);
-    const bool fighter = reg.all_of<Fighter>(defender);
+    if (tier != nullptr && fighter && (quota || !tier->parry)) {
+        // A dodge it owes its quota, or a tier that never parries: out of the way, the tier's way.
+        if (tier->roll == MeleeAiRoll::None && !tier->steps) {
+            return;
+        }
+        d.defense = tier->steps && tier->roll != MeleeAiRoll::Back && rng.unit() < rules_.backstepShare ? MeleeDefense::Backstep : MeleeDefense::Dodge;
+        d.reactAt = std::max(noticed, hitAt - rules_.commitSteps);
+        return;
+    }
     if (weapon && weaponGuards(defender) && !guardBroken(defender) && (!fighter || rng.unit() < rules_.parryShare)) {
         d.defense = MeleeDefense::Block;
         d.reactAt = noticed;
@@ -1260,6 +1324,20 @@ void MeleeSystem::defend(Entity defender, Melee& d) {
         return;
     }
     if ((defense == MeleeDefense::Dodge || defense == MeleeDefense::Backstep) && swing->stepsLeft > 0) {
+        const MeleeAiTier* tier = aiTier(defender);
+        if (tier != nullptr) {
+            // Skill tiers: trained fighters only ever roll (straight back); skilled ones roll aside; experts and masters
+            // roll from a heavy blow and step back or aside from the rest, and roll anyway for a dodge they owe.
+            const bool owed = static_cast<int>(d.dodgesInWindow) < tier->dodgesPer30s;
+            const bool rolls = tier->roll != MeleeAiRoll::None && (!tier->steps || strongSwing(d.threat) || owed);
+            if (!(rolls && roll(defender, d)) && tier->steps && !(defense == MeleeDefense::Backstep && backstep(defender, d))) {
+                sidestep(defender, d);
+            }
+            if (d.dodged && d.dodgesInWindow < 255) {
+                ++d.dodgesInWindow;
+            }
+            return;
+        }
         // A heavy blow is worth a roll clear of it (phase 2); a light one a step back out of reach or aside.
         if (!(strongSwing(d.threat) && roll(defender, d)) && !(defense == MeleeDefense::Backstep && backstep(defender, d))) {
             sidestep(defender, d);
@@ -1284,11 +1362,18 @@ bool MeleeSystem::roll(Entity defender, Melee& d) {
     }
     ax /= len;
     ay /= len;
+    const MeleeAiTier* tier = aiTier(defender);
+    if (tier != nullptr && tier->roll == MeleeAiRoll::None) {
+        return false;
+    }
+    // Half across, half away: out of reach and off the line. Skill tiers: straight back (trained), or mostly across
+    // (skilled: aside, to stay in the fight).
+    const float across = tier == nullptr || tier->roll == MeleeAiRoll::Any ? 1.0f : tier->roll == MeleeAiRoll::Back ? 0.0f : 1.0f;
+    const float away = tier == nullptr || tier->roll == MeleeAiRoll::Any ? 1.0f : tier->roll == MeleeAiRoll::Back ? 1.0f : 0.35f;
     const float first = (Rng(d.reactAt ^ seed_ ^ 0x5011ULL).unit() < 0.5f) ? 1.0f : -1.0f;
     for (const float sign : {first, -first}) {
-        // Half across, half away: out of reach and off the line.
-        float rx = -ay * sign + ax;
-        float ry = ax * sign + ay;
+        float rx = -ay * sign * across + ax * away;
+        float ry = ax * sign * across + ay * away;
         const float rl = std::sqrt(rx * rx + ry * ry);
         rx /= rl;
         ry /= rl;
@@ -1303,7 +1388,7 @@ bool MeleeSystem::roll(Entity defender, Melee& d) {
             return false;
         }
         d.dodged = true;
-        d.nextRollAt = now() + rules_.aiRollEverySteps;
+        d.nextRollAt = now() + (tier != nullptr ? tier->rollEverySteps : rules_.aiRollEverySteps);
         ++rolls_;
         ++dodges_;
         const int total = combat_.rollTotalSteps();
@@ -2295,6 +2380,8 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->noDefendUntil);
     h.add(m->guardWaitFrom);
     h.add(m->nextRollAt);
+    h.add(m->dodgeWindowFrom);
+    h.add(m->dodgesInWindow);
     h.add(entt::to_integral(m->focus));
     h.add(m->focusPlayer);
     h.add(m->focusSeenAt);
@@ -2889,6 +2976,9 @@ bool MeleeSystem::footwork(Entity pawn, Entity target, bool reckless) {
     }
     if (reckless) {
         chance *= rules_.recklessFootwork;
+    }
+    if (const MeleeAiTier* tier = aiTier(pawn)) {
+        chance *= tier->footwork;  // skill tiers: amateurs and trained fighters stand and trade blows
     }
     if (const Health* h = reg.try_get<Health>(pawn)) {
         chance *= std::clamp(h->movingFactor, 0.0f, 1.0f);
