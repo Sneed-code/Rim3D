@@ -50,6 +50,7 @@ bool grimeDirtyWork(JobType type) {
         case JobType::RemoveFloor:
         case JobType::Earthworks:
         case JobType::WindowWork:
+        case JobType::RepairBuilding:
         case JobType::Butcher:
         case JobType::ExtinguishFire:
             return true;

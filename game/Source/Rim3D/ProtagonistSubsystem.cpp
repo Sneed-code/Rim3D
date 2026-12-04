@@ -912,10 +912,11 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			UColonyHudSubsystem* EscHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
-			if (EscHud && !EscHud->IsMainMenuOpen() && !(EscOrders && EscOrders->IsDirectBuilding()) && !(EscInventory && EscInventory->TakesEscape()) &&
-				!(EscLetters && EscLetters->TakesEscape()))
+			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
+				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()))
 			{
-				EscHud->SetMainMenuOpen(true);
+				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
+				EscHud->SetGameMenuOpen(true);
 			}
 		}
 		if (!bAsleep)

@@ -11,6 +11,7 @@
 #include "ColonySim/Crafting.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/FieldCare.h"
+#include "ColonySim/Farming.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Social.h"
@@ -91,6 +92,9 @@ enum class JobStepKind : uint8_t {
     DropCorpse,     // put the carried corpse down in the job's cell
     ButcherWork,    // cut the corpse up at the butcher table
     RearmWork,      // set the job's sprung trap again (DefenseJobs.cpp)
+    RepairWork,     // put a building's hit points back (RepairJobs.cpp)
+    UninstallWork,  // take a building up to move it (RepairJobs.cpp)
+    InstallWork,    // put the moved building down in its new place
     ButcherFinish,  // the meat and leather appear and the corpse is gone
     OperateGoto,     // operations (SurgeryJobs.cpp)
     OperatePickUp,
@@ -152,6 +156,8 @@ constexpr JobStepKind kJobsHandleFoodSteps[] = {JobStepKind::GotoThing, JobStepK
 constexpr JobStepKind kJobsHandleSteps[] = {JobStepKind::ApproachAnimal, JobStepKind::HandleWork};
 constexpr JobStepKind kJobsExtinguishSteps[] = {JobStepKind::GotoTouch, JobStepKind::ExtinguishWork};
 constexpr JobStepKind kJobsRearmSteps[] = {JobStepKind::GotoTouch, JobStepKind::RearmWork};
+constexpr JobStepKind kJobsRepairSteps[] = {JobStepKind::GotoCell, JobStepKind::RepairWork};
+constexpr JobStepKind kJobsMoveSteps[] = {JobStepKind::GotoCell, JobStepKind::UninstallWork, JobStepKind::GotoCell, JobStepKind::InstallWork};
 constexpr JobStepKind kJobsFeedPrisonerSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::ApproachPrisoner,
                                                   JobStepKind::FeedWork};
 constexpr JobStepKind kJobsChatSteps[] = {JobStepKind::ApproachPrisoner, JobStepKind::ChatWork};
@@ -245,6 +251,8 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::HaulCorpse: return {kJobsHaulCorpseSteps, static_cast<int>(std::size(kJobsHaulCorpseSteps))};
         case JobType::Butcher: return {kJobsButcherSteps, static_cast<int>(std::size(kJobsButcherSteps))};
         case JobType::RearmTrap: return {kJobsRearmSteps, static_cast<int>(std::size(kJobsRearmSteps))};
+        case JobType::RepairBuilding: return {kJobsRepairSteps, static_cast<int>(std::size(kJobsRepairSteps))};
+        case JobType::MoveBuilding: return {kJobsMoveSteps, static_cast<int>(std::size(kJobsMoveSteps))};
         case JobType::Party: return {kJobsPartySteps, static_cast<int>(std::size(kJobsPartySteps))};
         case JobType::SeekShelter: return {kJobsShelterSteps, static_cast<int>(std::size(kJobsShelterSteps))};
         case JobType::Operate: return {kJobsOperateSteps, static_cast<int>(std::size(kJobsOperateSteps))};
@@ -282,6 +290,9 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::GearWork:
         case JobStepKind::ButcherWork:
         case JobStepKind::RearmWork:
+        case JobStepKind::RepairWork:
+        case JobStepKind::UninstallWork:
+        case JobStepKind::InstallWork:
         case JobStepKind::PartyWork:
         case JobStepKind::OperateWork:
         case JobStepKind::Eat:
@@ -335,6 +346,8 @@ const char* jobTypeName(JobType type) {
         case JobType::RemoveFloor: return "RemoveFloor";
         case JobType::Earthworks: return "Earthworks";
         case JobType::WindowWork: return "WindowWork";
+        case JobType::RepairBuilding: return "RepairBuilding";
+        case JobType::MoveBuilding: return "MoveBuilding";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -723,6 +736,8 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[1] = keyOf(JobTarget{job.thing, CellPos{}});
             return 2;
         case JobType::RearmTrap:
+        case JobType::RepairBuilding:
+        case JobType::MoveBuilding:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::ManArtillery:  // the gun's crew post: a refueller may still bring it ammunition
@@ -1142,6 +1157,7 @@ void JobSystem::step() {
         // The player walks this one (U9): no think, until control is let go. Its only job is a
         // hands-on one the player started (U10), done in place.
         if (reg.all_of<PlayerControl>(pawn)) {
+            reg.remove<ForcedWork>(pawn);
             if (reg.get<Worker>(pawn).job.type != JobType::None && !(pauseGate_ && pauseGate_(pawn))) {
                 tickJob(pawn);
             }
@@ -1157,6 +1173,7 @@ void JobSystem::step() {
         }
         // It fights (drafted, or another faction's: F4): no think, no job, until it is undrafted.
         if (reg.all_of<Fighter>(pawn)) {
+            reg.remove<ForcedWork>(pawn);  // a "work here" order ends when it is drafted
             continue;
         }
         // It is in a fight with fists with a pawn it quarrelled with (C20): the social system acts for it.
@@ -1245,6 +1262,14 @@ void JobSystem::step() {
 }
 
 bool JobSystem::thinkWork(Entity pawn, Job& out) {
+    entt::registry& reg = things_.registry();
+    if (const ForcedWork* forced = reg.try_get<ForcedWork>(pawn)) {
+        const ForcedWork order = *forced;
+        if (thinkForcedWork(pawn, order, out)) {
+            return true;
+        }
+        reg.remove<ForcedWork>(pawn);  // that work is all done: back to the Work tab
+    }
     return thinkWorkPass(pawn, out, false);
 }
 
@@ -1254,7 +1279,6 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
     if (settings == nullptr) {
         return false;
     }
-    const CellPos at = cellOf(reg.get<Position>(pawn));
     for (int priority = 1; priority <= kMaxPriority; ++priority) {
         // Every scanner of every work type at this priority offers its targets; the nearest wins,
         // whichever work type it is (game design doc: within a priority, closer jobs first), except that
@@ -1278,40 +1302,193 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
                     }
                 }
             }
-            std::make_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
-            while (!candidates_.empty()) {
-                std::pop_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
-                const WorkCandidate c = candidates_.back();
-                candidates_.pop_back();
-                if (reservedByOther(c.target, pawn) || avoiding(pawn, c.target)) {
-                    continue;
-                }
-                if (dutyWork >= 0 &&
-                    !fieldCare_->dutyAllows(pawn, c.target, c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing)) : c.target.cell)) {
-                    continue;  // under fire: not now
-                }
-                const CellPos targetCell = c.hasReach ? c.reach
-                                           : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
-                                                                         : c.target.cell;
-                // Rock can't be walked into: the pawn works from a cell next to it.
-                if (areas_ != nullptr && !areas_->allows(pawn, targetCell)) {
-                    continue;
-                }
-                CellPos stand;
-                if (map_.walkable(targetCell) ? !canReach(at, targetCell) : !touchCell(at, targetCell, stand)) {
-                    continue;
-                }
-                Job job;
-                if (workTypes_[c.workType].givers[c.giver]->makeJob(*this, pawn, c, job)) {
-                    job.workType = workTypes_[c.workType].def;
-                    out = std::move(job);
-                    candidates_.clear();
-                    return true;
-                }
+            if (pickCandidate(pawn, out, dutyWork)) {
+                return true;
             }
         }
     }
     return false;
+}
+
+bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork) {
+    entt::registry& reg = things_.registry();
+    const CellPos at = cellOf(reg.get<Position>(pawn));
+    std::make_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
+    while (!candidates_.empty()) {
+        std::pop_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
+        const WorkCandidate c = candidates_.back();
+        candidates_.pop_back();
+        if (reservedByOther(c.target, pawn) || avoiding(pawn, c.target)) {
+            continue;
+        }
+        if (dutyWork >= 0 &&
+            !fieldCare_->dutyAllows(pawn, c.target, c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing)) : c.target.cell)) {
+            continue;  // under fire: not now
+        }
+        const CellPos targetCell = c.hasReach ? c.reach
+                                   : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
+                                                                 : c.target.cell;
+        // Rock can't be walked into: the pawn works from a cell next to it.
+        if (areas_ != nullptr && !areas_->allows(pawn, targetCell)) {
+            continue;
+        }
+        CellPos stand;
+        if (map_.walkable(targetCell) ? !canReach(at, targetCell) : !touchCell(at, targetCell, stand)) {
+            continue;
+        }
+        Job job;
+        if (workTypes_[c.workType].givers[c.giver]->makeJob(*this, pawn, c, job)) {
+            job.workType = workTypes_[c.workType].def;
+            out = std::move(job);
+            candidates_.clear();
+            return true;
+        }
+    }
+    return false;
+}
+
+namespace {
+
+// Where a work candidate is: the thing's cell, or the target cell.
+CellPos jobsCandidateCell(const entt::registry& reg, const WorkCandidate& c) {
+    return c.target.thing != kNoEntity && reg.valid(c.target.thing) && reg.all_of<Position>(c.target.thing)
+               ? cellOf(reg.get<Position>(c.target.thing))
+               : c.target.cell;
+}
+
+// The def of the thing a candidate works on (none for a cell).
+DefId jobsCandidateDef(const entt::registry& reg, const WorkCandidate& c) {
+    if (c.target.thing == kNoEntity || !reg.valid(c.target.thing)) {
+        return DefId{};
+    }
+    const Thing* info = reg.try_get<Thing>(c.target.thing);
+    return info != nullptr ? info->def : DefId{};
+}
+
+constexpr float kJobsPreferBonus = 1.0e7f;  // squared metres: the preferred kind of item comes before any other
+
+}  // namespace
+
+bool JobSystem::thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out) {
+    entt::registry& reg = things_.registry();
+    const WorkSettings* settings = reg.try_get<WorkSettings>(pawn);
+    if (settings == nullptr) {
+        return false;
+    }
+    int w = -1;
+    for (size_t i = 0; i < workTypes_.size() && i < settings->entries.size(); ++i) {
+        if (workTypes_[i].def == forced.workType && !settings->entries[i].disabled) {
+            w = static_cast<int>(i);
+        }
+    }
+    if (w < 0) {
+        return false;
+    }
+    candidates_.clear();
+    const WorkType& type = workTypes_[static_cast<size_t>(w)];
+    for (size_t g = 0; g < type.givers.size(); ++g) {
+        const size_t first = candidates_.size();
+        type.givers[g]->scan(*this, pawn, candidates_);
+        for (size_t i = first; i < candidates_.size(); ++i) {
+            candidates_[i].workType = static_cast<uint16_t>(w);
+            candidates_[i].giver = static_cast<uint16_t>(g);
+        }
+    }
+    // Only the work around the clicked cell (or in the growing zone clicked); the clicked kind of item first.
+    const float r2 = kForcedWorkRadius * kForcedWorkRadius;
+    size_t kept = 0;
+    for (size_t i = 0; i < candidates_.size(); ++i) {
+        WorkCandidate c = candidates_[i];
+        const CellPos cell = jobsCandidateCell(reg, c);
+        const float dx = static_cast<float>(cell.x - forced.anchor.x);
+        const float dy = static_cast<float>(cell.y - forced.anchor.y);
+        const bool inZone = forced.growingZone != 0 && farming_ != nullptr && farming_->zoneAt(cell) == forced.growingZone;
+        if (dx * dx + dy * dy > r2 && !inZone) {
+            continue;
+        }
+        if (forced.prefer.valid() && jobsCandidateDef(reg, c) == forced.prefer) {
+            c.distSq -= kJobsPreferBonus;
+        }
+        candidates_[kept++] = c;
+    }
+    candidates_.resize(kept);
+    return pickCandidate(pawn, out, -1);
+}
+
+bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
+        error = "that isn't a pawn who works";
+        return false;
+    }
+    if (health_.incapacitated(pawn)) {
+        error = "the pawn can't work now (downed or dead)";
+        return false;
+    }
+    if (reg.all_of<PlayerControl>(pawn) || reg.all_of<Fighter>(pawn)) {
+        error = "that pawn is drafted or steered";
+        return false;
+    }
+    // Every work the pawn can do (whatever its priority) that sits on the clicked cell or right beside it; the closest
+    // to the click wins.
+    const WorkSettings& settings = reg.get<WorkSettings>(pawn);
+    std::vector<WorkCandidate> found;
+    for (size_t w = 0; w < settings.entries.size() && w < workTypes_.size(); ++w) {
+        if (settings.entries[w].disabled) {
+            continue;
+        }
+        for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {
+            candidates_.clear();
+            workTypes_[w].givers[g]->scan(*this, pawn, candidates_);
+            for (WorkCandidate c : candidates_) {
+                const CellPos at = jobsCandidateCell(reg, c);
+                const int dx = at.x - cell.x;
+                const int dy = at.y - cell.y;
+                const int reach = c.target.thing != kNoEntity ? 2 : 1;  // a building's cell is its middle
+                if (std::abs(dx) > reach || std::abs(dy) > reach) {
+                    continue;
+                }
+                c.workType = static_cast<uint16_t>(w);
+                c.giver = static_cast<uint16_t>(g);
+                c.distSq = static_cast<float>(dx * dx + dy * dy);
+                found.push_back(c);
+            }
+        }
+    }
+    if (found.empty()) {
+        candidates_.clear();
+        error = "there is no work there this pawn can do";
+        return false;
+    }
+    // The kind of work and item of the closest one; the job is the first of those the pawn can take.
+    const auto best = std::min_element(found.begin(), found.end(), [](const WorkCandidate& a, const WorkCandidate& b) {
+        return jobsCandidateAfter(b, a);
+    });
+    ForcedWork forced;
+    forced.anchor = cell;
+    forced.workType = workTypes_[best->workType].def;
+    if (best->target.thing != kNoEntity && reg.valid(best->target.thing) && reg.all_of<StackCount>(best->target.thing)) {
+        forced.prefer = jobsCandidateDef(reg, *best);  // an item: that kind first
+    }
+    forced.growingZone = farming_ != nullptr ? farming_->zoneAt(cell) : 0;
+    const uint16_t workType = best->workType;
+    candidates_.clear();
+    for (const WorkCandidate& c : found) {
+        if (c.workType == workType) {
+            candidates_.push_back(c);
+        }
+    }
+    if (reg.get<Worker>(pawn).job.type != JobType::None) {
+        endJob(pawn, JobEnd::Interrupted, "ordered to work here");
+    }
+    Job job;
+    if (!pickCandidate(pawn, job, -1)) {
+        error = "the pawn can't get to that work (or someone else has it)";
+        return false;
+    }
+    reg.emplace_or_replace<ForcedWork>(pawn, forced);
+    startJob(pawn, std::move(job));
+    return true;
 }
 
 bool JobSystem::thinkIdle(Entity, Job& out) {
@@ -1449,6 +1626,12 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     }
     if (job.type == JobType::RearmTrap) {
         return failCheckRearm(pawn, job, why);
+    }
+    if (job.type == JobType::RepairBuilding) {
+        return failCheckRepair(pawn, job, why);
+    }
+    if (job.type == JobType::MoveBuilding) {
+        return failCheckMove(pawn, job, why);
     }
     if (job.type == JobType::ManArtillery) {
         return failCheckMan(pawn, job, why);
@@ -1654,6 +1837,12 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return extinguishWork(pawn, job, why);
         case JobStepKind::RearmWork:
             return rearmWork(pawn, job, why);
+        case JobStepKind::RepairWork:
+            return repairWork(pawn, job, why);
+        case JobStepKind::UninstallWork:
+            return uninstallWork(pawn, job, why);
+        case JobStepKind::InstallWork:
+            return installWork(pawn, job, why);
         case JobStepKind::ApproachPrisoner:
             return approachPrisoner(pawn, job, why);
         case JobStepKind::FeedWork:
@@ -2107,6 +2296,15 @@ void JobSystem::pawnDid(Entity pawn, PawnAction action, Entity target) {
     event.def = things_.registry().get<Thing>(pawn).def;
     event.action = action;
     event.target = target;
+    // What the building worked on is made of (for its sound: a steel frame clanks, a wooden one is hammered).
+    const entt::registry& reg = things_.registry();
+    if (target != kNoEntity && reg.valid(target)) {
+        if (const ConstructionSite* site = reg.try_get<ConstructionSite>(target)) {
+            event.stuff = site->stuff;
+        } else if (const BuiltOf* built = reg.try_get<BuiltOf>(target)) {
+            event.stuff = built->stuff;
+        }
+    }
     events_.push_back(std::move(event));
 }
 

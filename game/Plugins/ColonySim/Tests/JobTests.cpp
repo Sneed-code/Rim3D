@@ -3,6 +3,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Pathfinder.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -348,4 +349,71 @@ TEST_CASE("Jobs: a pawn walking to an item that was moved walks to where it is n
     CHECK(jobsRunUntil(sim, 3600, [&] { return sim.itemsLeft() == 0; }));
     CHECK(sim.stats().failedJobs == 0);
     CHECK(sim.stats().repaths >= 1);
+}
+
+TEST_CASE("Jobs: work here: a right click order hauls the clicked kind first, then the rest within 12 m, whatever the Work tab says") {
+    Sim sim = jobsTestSim();
+    sim.submit(CreateStockpileCommand{CellRect{2, 2, 3, 3, 0}});
+    const Entity pawn = jobsSpawn(sim, "Human", CellPos{10, 10, 0});
+    sim.submit(SetWorkPriorityCommand{pawn, "Hauling", 0});  // off in the Work tab
+    const Entity steelNear = jobsSpawn(sim, "Steel", CellPos{15, 10, 0}, 5);
+    const Entity wood = jobsSpawn(sim, "WoodLog", CellPos{20, 10, 0}, 5);
+    const Entity wood2 = jobsSpawn(sim, "WoodLog", CellPos{22, 12, 0}, 5);
+    const Entity farSteel = jobsSpawn(sim, "Steel", CellPos{29, 29, 0}, 5);  // 21 m from the click
+    const entt::registry& reg = sim.things().registry();
+    CHECK(jobOf(sim, pawn).type == JobType::Wait);
+
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{20, 10, 0}});
+    sim.step();
+    CHECK(jobsCount(sim, EventType::CommandFailed) == 0);
+    CHECK(reg.all_of<ForcedWork>(pawn));
+    CHECK(jobOf(sim, pawn).type == JobType::HaulToCell);
+    CHECK(jobOf(sim, pawn).thing == wood);
+    CHECK_FALSE(jobOf(sim, pawn).forced);  // hunger and sleep still come first
+
+    // Both stacks of wood go before the steel that is nearer the pawn.
+    std::vector<Entity> order;
+    JOBS_REQUIRE(jobsRunUntil(sim, 6000, [&] {
+        const Job& job = jobOf(sim, pawn);
+        if (job.type == JobType::HaulToCell && (order.empty() || order.back() != job.thing)) {
+            order.push_back(job.thing);
+        }
+        return !reg.all_of<ForcedWork>(pawn);
+    }));
+    JOBS_REQUIRE(order.size() >= 3);
+    CHECK(order[0] == wood);
+    CHECK(order[1] == wood2);
+    CHECK(order[2] == steelNear);
+    CHECK(sim.things().spawned(farSteel));  // too far from the click: left for the Work tab, which says no hauling
+    CHECK(std::find(order.begin(), order.end(), farSteel) == order.end());
+
+    // Nothing to do there, or a pawn that can't take orders: refused.
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{8, 25, 0}});
+    sim.submit(PrioritizeWorkCommand{steelNear, CellPos{29, 29, 0}});
+    sim.step();
+    CHECK(jobsCount(sim, EventType::CommandFailed) == 2);
+}
+
+TEST_CASE("Jobs: work here: drafting ends the order") {
+    Sim sim = jobsTestSim();
+    sim.submit(CreateStockpileCommand{CellRect{2, 2, 3, 3, 0}});
+    const Entity pawn = jobsSpawn(sim, "Human", CellPos{10, 10, 0});
+    sim.submit(SetWorkPriorityCommand{pawn, "Hauling", 0});
+    jobsSpawn(sim, "WoodLog", CellPos{20, 10, 0}, 5);
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{20, 10, 0}});
+    sim.step();
+    const entt::registry& reg = sim.things().registry();
+    JOBS_REQUIRE(reg.all_of<ForcedWork>(pawn));
+    // The order is saved with the game.
+    SaveLoadResult loaded = loadSim(saveSim(sim), testDefs());
+    JOBS_REQUIRE(loaded.sim != nullptr);
+    const ForcedWork* copy = loaded.sim->things().registry().try_get<ForcedWork>(pawn);
+    JOBS_REQUIRE(copy != nullptr);
+    CHECK(copy->anchor == CellPos{20, 10, 0});
+    CHECK(copy->workType == reg.get<ForcedWork>(pawn).workType);
+    CHECK(copy->prefer == sim.defs().idOf("Things", "WoodLog"));
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    sim.submit(DraftCommand{pawn, true});
+    sim.stepMany(3);
+    CHECK_FALSE(reg.all_of<ForcedWork>(pawn));
 }

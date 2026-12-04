@@ -1,13 +1,19 @@
 #include "LettersSubsystem.h"
 
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include <imgui.h>
+#include "BlastFxSubsystem.h"
+#include "BuildingSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "KeyBindings.h"
+#include "OverseerPawn.h"
+#include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "ColonySim/Clock.h"
@@ -104,12 +110,130 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 	Letter.Points = Event.amount;
 	Letter.At = Sim->time().seconds;
 	Letter.ShownAt = FPlatformTime::Seconds();
+	// Cell 0, 0 is an event's "no place".
+	Letter.bHasCell = Event.cell.x != 0 || Event.cell.y != 0;
+	Letter.CellX = Event.cell.x;
+	Letter.CellY = Event.cell.y;
+	// A pod event (its incident lands somewhere on the map, spotMapFraction): a pod is seen coming down there.
+	if (Letter.bHasCell && Event.def.valid() && Sim->defs().get(Event.def).count("spotMapFraction") > 0)
+	{
+		DropPod(*Bridge, Letter.CellX, Letter.CellY);
+	}
 	Letters.Add(MoveTemp(Letter));
 	if (Letters.Num() > LettersKept)
 	{
 		Letters.RemoveAt(0, Letters.Num() - LettersKept);
 	}
 	++LettersSeen;
+}
+
+namespace
+{
+	constexpr double LettersPodFallSeconds = 1.8;
+	constexpr double LettersPodStaySeconds = 40.0;
+	constexpr double LettersPodSinkSeconds = 4.0;
+	constexpr float LettersPodFallHeightCm = 12000.0f;
+}
+
+void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
+{
+	UWorld* World = GetWorld();
+	const colony::Sim* Sim = Bridge.GetSim();
+	if (!World || !Sim)
+	{
+		return;
+	}
+	UStaticMesh* Mesh = nullptr;
+	if (UBuildingSubsystem* Buildings = World->GetSubsystem<UBuildingSubsystem>())
+	{
+		const colony::DefId PodDef = Sim->defs().idOf("Things", "TransportPod");
+		Mesh = PodDef.valid() ? Buildings->GetWholeMesh(PodDef, colony::DefId()) : nullptr;
+	}
+	const bool bStandIn = Mesh == nullptr;
+	if (!Mesh)
+	{
+		Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	}
+	if (!Mesh)
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Ground = Bridge.SimToWorld(static_cast<float>(CellX) + 0.5f, static_cast<float>(CellY) + 0.5f, 0);
+	AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Ground + FVector(0.0, 0.0, LettersPodFallHeightCm)), Params);
+	if (!Actor)
+	{
+		return;
+	}
+	UStaticMeshComponent* Body = NewObject<UStaticMeshComponent>(Actor, TEXT("Pod"));
+	Body->SetStaticMesh(Mesh);
+	Body->SetMobility(EComponentMobility::Movable);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (bStandIn)
+	{
+		Body->SetRelativeScale3D(FVector(1.1, 1.1, 1.4));
+		Body->SetRelativeLocation(FVector(0.0, 0.0, 70.0));
+	}
+	Actor->SetRootComponent(Body);
+	Body->RegisterComponent();
+	FFallingPod Pod;
+	Pod.Actor = Actor;
+	Pod.Ground = Ground;
+	Pod.Start = FPlatformTime::Seconds();
+	Pods.Add(Pod);
+}
+
+void ULettersSubsystem::TickPods(float DeltaTime)
+{
+	const double Now = FPlatformTime::Seconds();
+	UBlastFxSubsystem* Fx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
+	for (int32 Index = Pods.Num() - 1; Index >= 0; --Index)
+	{
+		FFallingPod& Pod = Pods[Index];
+		AActor* Actor = Pod.Actor.Get();
+		const double Age = Now - Pod.Start;
+		if (!Actor || Age > LettersPodFallSeconds + LettersPodStaySeconds + LettersPodSinkSeconds)
+		{
+			if (Actor)
+			{
+				Actor->Destroy();
+			}
+			Pods.RemoveAt(Index);
+			continue;
+		}
+		if (Age < LettersPodFallSeconds)
+		{
+			// Falling faster and faster, a little off upright, smoke and flame behind.
+			const double T = Age / LettersPodFallSeconds;
+			const FVector At = Pod.Ground + FVector(0.0, 0.0, LettersPodFallHeightCm * (1.0 - T * T));
+			Actor->SetActorLocationAndRotation(At, FRotator(0.0, Age * 40.0, 8.0));
+			if (Fx)
+			{
+				Fx->AddTrail(At + FVector(0.0, 0.0, 120.0), FVector::UpVector, TEXT("rocket"), DeltaTime);
+			}
+			continue;
+		}
+		if (!Pod.bLanded)
+		{
+			// It strikes: a burst of soil, the pod tipped where it hit.
+			Pod.bLanded = true;
+			Actor->SetActorLocationAndRotation(Pod.Ground - FVector(0.0, 0.0, 20.0), FRotator(0.0, Age * 40.0, 8.0));
+			if (Fx)
+			{
+				Fx->AddDirtImpact(Pod.Ground, FVector::UpVector, 8.0f);
+				Fx->AddDirtImpact(Pod.Ground + FVector(60.0, 0.0, 0.0), FVector::UpVector, 5.0f);
+				Fx->AddDirtImpact(Pod.Ground - FVector(60.0, 0.0, 0.0), FVector::UpVector, 5.0f);
+			}
+			continue;
+		}
+		const double Sink = Age - LettersPodFallSeconds - LettersPodStaySeconds;
+		if (Sink > 0.0)
+		{
+			Actor->SetActorLocation(Pod.Ground - FVector(0.0, 0.0, 20.0 + 250.0 * Sink / LettersPodSinkSeconds));
+		}
+	}
 }
 
 bool ULettersSubsystem::TakesEscape() const
@@ -120,6 +244,7 @@ bool ULettersSubsystem::TakesEscape() const
 void ULettersSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	TickPods(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim() || Bridge->IsTitleBackdrop())
 	{
@@ -270,10 +395,25 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 					{
 						ImGui::TextColored(ColonyHud::TextFaint(), "Threat points %.0f", Letter.Points);
 					}
+					if (Letter.bHasCell)
+					{
+						ImGui::TextColored(ColonyHud::TextFaint(), "Click to look there");
+					}
 					ImGui::TextColored(ColonyHud::TextFaint(), "Right-click to put it away");
 					ImGui::PopTextWrapPos();
 					ImGui::EndTooltip();
 					bRemove = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+					// A left click puts the overseer's camera over the place at once (sneed 2026-12-03: the pan "took forever").
+					if (Letter.bHasCell && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+					{
+						UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+						AOverseerPawn* Camera = Overseer && Overseer->IsOverseerActive() ? Overseer->GetOverseerPawn() : nullptr;
+						if (Camera)
+						{
+							Camera->FocusOn(Bridge.SimToWorld(static_cast<float>(Letter.CellX) + 0.5f, static_cast<float>(Letter.CellY) + 0.5f, 0));
+							Camera->SnapCamera();
+						}
+					}
 				}
 				Y += ImGui::GetWindowHeight() + 4.0f * Scale;
 			}

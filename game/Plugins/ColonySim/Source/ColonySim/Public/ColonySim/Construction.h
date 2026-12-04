@@ -62,6 +62,19 @@ struct BuiltOf {
 // A building the player has marked to be taken down (RimWorld's deconstruct designation).
 struct MarkedForDeconstruct {};
 
+// A building the player said not to repair (R on the selected building, docs/design/construction.md "Repair"). Without
+// it, a damaged built building gets repaired by a constructor (RimWorld's WorkGiver_Repair).
+struct NoRepair {
+    uint8_t set = 1;
+};
+
+// A building the player ordered moved (M on the selected building, docs/design/construction.md "Moving"): a constructor
+// uninstalls it, walks to `to` and installs it there facing `rot` (RimWorld's reinstall).
+struct MovePlan {
+    CellPos to;
+    Rot4 rot = Rot4::North;
+};
+
 // The numbers in the ConstructionRules def (with these values when the def is missing).
 struct ConstructionNumbers {
     double buildWorkPerSecond = 1.7;  // work a pawn at construction speed 1 does per game second
@@ -184,6 +197,9 @@ public:
     // planned or framed, or rock) on its north and south only, a door (thingClass Building_Door) faces East; on its
     // east and west only, North. Anything else, and every other def, keeps `rot`. placeBlueprint and complete use it.
     Rot4 doorFacing(DefId def, CellPos cell, Rot4 rot) const;
+    // A door takes the material of the wall it goes in (sneed 2026-12-03: "door color should match the wall it's in"): the
+    // wall (built or planned) at the cell, else beside it, if the door can be made of that. Anything else keeps `stuff`.
+    DefId doorWallStuff(DefId def, CellPos cell, DefId stuff) const;
     // The site planned over a finished building to replace it, or kNoEntity.
     Entity replacedBy(Entity building) const;
     // Work the job at a site or building needs: total game seconds at speed 1.

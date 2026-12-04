@@ -741,6 +741,14 @@ void USkySubsystem::BuildScene()
 	Moon = MakeLight(0.0f, Look.MoonColor, 1, false);
 	Lightning = MakeLight(0.0f, FLinearColor(0.82f, 0.88f, 1.0f), -1, false);
 	Lightning->SetVisibility(false);
+	// Three directional lights: the sun is the one for forward shading, translucency, water and fog. Without an order the
+	// engine printed "Multiple directional lights are competing..." on screen in thunderstorms (sneed 2026-12-03).
+	Sun->ForwardShadingPriority = 2;
+	Moon->ForwardShadingPriority = 1;
+	Lightning->ForwardShadingPriority = 0;
+	Sun->MarkRenderStateDirty();
+	Moon->MarkRenderStateDirty();
+	Lightning->MarkRenderStateDirty();
 
 	Atmosphere = NewObject<USkyAtmosphereComponent>(Holder);
 	Atmosphere->SetupAttachment(Root);

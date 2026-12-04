@@ -195,6 +195,11 @@ struct ThingView {
     int materialsHave = 0;
     int materialsNeeded = 0;
     bool markedForDeconstruct = false;
+    bool noRepair = false;  // R switched repair off (NoRepair); otherwise constructors repair it when damaged
+    // M ordered it moved (MovePlan): where its footprint will start and which way it will face.
+    bool moving = false;
+    CellPos moveTo;
+    Rot4 moveRot = Rot4::North;
     // Doors: 0 closed to 1 open (it opens over about 0.75 real seconds while a pawn waits).
     float doorOpen = 0.0f;
     WindowState window = WindowState::None;  // walls: a window with glass, or with the glass broken

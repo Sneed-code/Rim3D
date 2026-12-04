@@ -831,6 +831,25 @@ TEST_CASE("Doors over walls: a wall's blueprint or frame is replaced by the door
     CHECK(sim.construction().siteAt(CellPos{14, 10, 0}) == door2);
 }
 
+TEST_CASE("Doors over walls: a door takes the material of the wall it goes in") {
+    // sneed 2026-12-03: "door color should match the wall it's in".
+    Sim sim = buildSim();
+    for (int x = 30; x <= 34; ++x) {
+        BUILD_REQUIRE(buildPlace(sim, "Wall", "Steel", CellPos{x, 30, 0}) != kNoEntity);
+    }
+    const Entity over = buildPlace(sim, "Door", "WoodLog", CellPos{32, 30, 0});
+    BUILD_REQUIRE(over != kNoEntity);
+    CHECK(buildSite(sim, over)->stuff == sim.defs().idOf("Things", "Steel"));
+    // Beside a wall (not over one): the wall's material too.
+    const Entity beside = buildPlace(sim, "Door", "WoodLog", CellPos{35, 30, 0});
+    BUILD_REQUIRE(beside != kNoEntity);
+    CHECK(buildSite(sim, beside)->stuff == sim.defs().idOf("Things", "Steel"));
+    // No wall near: the material picked.
+    const Entity alone = buildPlace(sim, "Door", "WoodLog", CellPos{40, 40, 0});
+    BUILD_REQUIRE(alone != kNoEntity);
+    CHECK(buildSite(sim, alone)->stuff == sim.defs().idOf("Things", "WoodLog"));
+}
+
 TEST_CASE("Doors over walls: cancelling the door keeps the wall, and a save with a door over a wall loads back") {
     Sim sim = buildSim();
     const Entity wall = buildSpawn(sim, "Wall", CellPos{14, 10, 0});
@@ -850,4 +869,86 @@ TEST_CASE("Doors over walls: cancelling the door keeps the wall, and a save with
     CHECK(sim.things().exists(wall));
     CHECK(buildIsWall(sim, CellPos{14, 10, 0}));
     CHECK(sim.construction().replacedBy(wall) == kNoEntity);
+}
+
+TEST_CASE("Repair: a constructor puts a damaged wall's hit points back, at RimWorld's pace, unless repair is switched off") {
+    Sim sim = buildSim();
+    const Entity pawn = buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    buildSpawn(sim, "Steel", CellPos{5, 5, 0}, 10);
+    BUILD_REQUIRE(buildPlace(sim, "Wall", "Steel", CellPos{14, 10, 0}) != kNoEntity);
+    BUILD_REQUIRE(buildRunUntil(sim, 1200, [&] { return buildIsWall(sim, CellPos{14, 10, 0}); }) >= 0);
+    const Entity wall = sim.map().buildingAt(CellPos{14, 10, 0});
+    BUILD_REQUIRE(wall != kNoEntity);
+    entt::registry& reg = sim.things().registry();
+
+    // Switched off: nobody comes.
+    sim.submit(SetRepairCommand{wall, false});
+    sim.step();
+    CHECK(reg.all_of<NoRepair>(wall));
+    reg.get<HitPoints>(wall).current = 280;
+    sim.stepMany(600);
+    CHECK(reg.get<HitPoints>(wall).current == 280);
+    const ThingView* view = nullptr;
+    {
+        Snapshot snap;
+        sim.writeSnapshot(snap);
+        view = snap.find(wall);
+        BUILD_REQUIRE(view != nullptr);
+        CHECK(view->noRepair);
+    }
+
+    // On again: the pawn walks over and repairs it. 20 points take 80 + 19 x 20 = 460 ticks of work at 1.7 a tick:
+    // 271 ticks, 390 game seconds at construction speed 1 (a little more with the walk).
+    sim.submit(SetRepairCommand{wall, true});
+    bool sawRepair = false;
+    const int steps = buildRunUntil(sim, 3000, [&] {
+        sawRepair = sawRepair || sim.things().registry().get<Worker>(pawn).job.type == JobType::RepairBuilding;
+        return reg.get<HitPoints>(wall).current == 300;
+    });
+    CHECK(sawRepair);
+    CHECK(steps > 300);
+    CHECK(steps < 1200);
+
+    sim.submit(SetRepairCommand{pawn, false});  // not a building
+    sim.step();
+    CHECK(buildCount(sim, EventType::CommandFailed) == 1);
+}
+
+TEST_CASE("Moving: a constructor takes a stove up and puts it down in its new place, as it was; walls can't be moved") {
+    Sim sim = buildSim();
+    buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    entt::registry& reg = sim.things().registry();
+    const Entity stove = sim.things().spawn("FueledStove", CellPos{20, 20, 0}, 1, Rot4::North);
+    BUILD_REQUIRE(stove != kNoEntity);
+    reg.get<HitPoints>(stove).current = reg.get<HitPoints>(stove).max;
+    const Entity wall = sim.things().spawn("Wall", CellPos{5, 20, 0});
+    BUILD_REQUIRE(wall != kNoEntity);
+
+    sim.submit(MoveBuildingCommand{wall, CellPos{6, 20, 0}, Rot4::North, false});   // a wall stays
+    sim.submit(MoveBuildingCommand{stove, CellPos{5, 20, 0}, Rot4::North, false});  // onto the wall: no
+    sim.step();
+    CHECK(buildCount(sim, EventType::CommandFailed) == 2);
+    sim.submit(MoveBuildingCommand{stove, CellPos{26, 14, 0}, Rot4::East, false});
+    sim.step();
+    CHECK(buildCount(sim, EventType::CommandFailed) == 0);
+    CHECK(reg.all_of<MovePlan>(stove));
+    {
+        Snapshot snap;
+        sim.writeSnapshot(snap);
+        const ThingView* view = snap.find(stove);
+        BUILD_REQUIRE(view != nullptr);
+        CHECK(view->moving);
+        CHECK(view->moveTo == CellPos{26, 14, 0});
+    }
+
+    // 200 RimWorld ticks of work (288 game seconds at speed 1) and the walks.
+    const int steps = buildRunUntil(sim, 3000, [&] { return !reg.all_of<MovePlan>(stove); });
+    CHECK(steps > 288);
+    CHECK(sim.things().spawned(stove));
+    CHECK(reg.get<Footprint>(stove).origin == CellPos{26, 14, 0});
+    CHECK(reg.get<Footprint>(stove).rotation == Rot4::East);
+    CHECK(sim.map().buildingAt(CellPos{20, 20, 0}) == kNoEntity);
+    CHECK(sim.map().buildingAt(CellPos{26, 14, 0}) == stove);
+    CHECK(reg.get<HitPoints>(stove).current == reg.get<HitPoints>(stove).max);
+    CHECK(sim.stats().failedJobs == 0);
 }
