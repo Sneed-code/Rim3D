@@ -61,6 +61,11 @@ struct AircraftInput {
     bool hasAim = false;
     bool fire = false;
     bool boost = false;
+    // Right mouse held (sneed 2026-12-03): the nose is steered to `steerYaw` (radians) and pitched to `steerPitch`
+    // (degrees, nose up positive), the way the rider looks; let go, it levels out and keeps that heading.
+    bool steer = false;
+    float steerYaw = 0.0f;
+    float steerPitch = 0.0f;
     int64_t step = -1;  // the step it came in; older than a few steps counts as no input
 };
 
@@ -100,6 +105,13 @@ struct AircraftSpec {
     int gunRest = 45;
     float gunRange = 70.0f;
     float gunSpread = 0.03f;
+    // A rider's gun (the skyrider's minigun, sneed 2026-12-03): winds up for `spinUpSteps`, then fires every `gunEvery`
+    // steps while the trigger is held (no bursts); each shot heats it by `heatPerShot` (0 to 1) and it cools by
+    // `coolPerStep`, the spread going from `gunSpread` cold to `gunSpreadMax` hot.
+    int spinUpSteps = 0;
+    float gunSpreadMax = 0.0f;
+    float heatPerShot = 0.0f;
+    float coolPerStep = 0.0f;
     float turretYawMax = 110.0f;
     float gunPitchMin = -60.0f;
     float gunPitchMax = 10.0f;
@@ -165,6 +177,9 @@ struct Aircraft {
     int muzzleNext = 0;
     int shotsFired = 0;
     bool firing = false;     // the gun fired this step (for Unreal's barrel spin and flash)
+    float aimPitch = 0.0f;   // the rider's gun pitch (degrees): the steered nose's, back to 0 when let go
+    float heat = 0.0f;       // a rider's gun: 0 cold to 1 hot (its spread)
+    int spinUp = 0;          // steps the rider's gun has wound up
     float spinRoll = 0.0f;   // Crashing: how fast it rolls over, degrees a second
     AircraftInput input;
 };
@@ -236,6 +251,13 @@ private:
     void aimTurret(Aircraft& a, const AircraftSpec& s, float tx, float ty, float tz);
     bool turretOn(const Aircraft& a, const AircraftSpec& s, float tx, float ty, float tz) const;
     void fireGun(Aircraft& a, const AircraftSpec& s, float tx, float ty, float tz, bool rockets);
+    void riderGun(Aircraft& a, const AircraftSpec& s, bool trigger);
+public:
+    // A rider's gun: where it points (metres from the machine's middle along it) and its spread now (radians-ish, the
+    // share fireFrom takes). The crosshair Unreal draws is this line.
+    static void riderAim(const Aircraft& a, float& dx, float& dy, float& dz);
+    static float riderSpread(const AircraftSpec& s, float heat);
+private:
     void pickTarget(Aircraft& a, const AircraftSpec& s);
     void crash(Aircraft& a);
     void letRiderOff(Aircraft& a);

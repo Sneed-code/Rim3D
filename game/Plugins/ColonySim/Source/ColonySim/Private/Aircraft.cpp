@@ -100,6 +100,10 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.gunRest = std::max(0, static_cast<int>(def.integer("aircraft.gunRest", s.gunRest)));
     s.gunRange = static_cast<float>(def.number("aircraft.gunRange", s.gunRange));
     s.gunSpread = static_cast<float>(def.number("aircraft.gunSpread", s.gunSpread));
+    s.spinUpSteps = std::max(0, static_cast<int>(def.integer("aircraft.spinUpSteps", s.spinUpSteps)));
+    s.gunSpreadMax = std::max(s.gunSpread, static_cast<float>(def.number("aircraft.gunSpreadMax", s.gunSpread)));
+    s.heatPerShot = std::max(0.0f, static_cast<float>(def.number("aircraft.heatPerShot", s.heatPerShot)));
+    s.coolPerStep = std::max(0.0f, static_cast<float>(def.number("aircraft.coolPerStep", s.coolPerStep)));
     s.turretYawMax = static_cast<float>(def.number("aircraft.turretYawMax", s.turretYawMax));
     s.gunPitchMin = static_cast<float>(def.number("aircraft.gunPitchMin", s.gunPitchMin));
     s.gunPitchMax = static_cast<float>(def.number("aircraft.gunPitchMax", s.gunPitchMax));
@@ -390,6 +394,11 @@ bool AircraftSystem::pilot(Entity pawn, const AircraftInput& input, std::string&
             }
             a.input.up = std::isfinite(a.input.up) ? std::clamp(a.input.up, -1.0f, 1.0f) : 0.0f;
             a.input.hasAim = a.input.hasAim && std::isfinite(a.input.aimX) && std::isfinite(a.input.aimY) && std::isfinite(a.input.aimZ);
+            a.input.steer = a.input.steer && std::isfinite(a.input.steerYaw) && std::isfinite(a.input.steerPitch);
+            if (!a.input.steer) {
+                a.input.steerYaw = 0.0f;
+                a.input.steerPitch = 0.0f;
+            }
             a.input.step = now_;
             return true;
         }
@@ -694,6 +703,55 @@ void AircraftSystem::fireGun(Aircraft& a, const AircraftSpec& s, float tx, float
     }
 }
 
+void AircraftSystem::riderAim(const Aircraft& a, float& dx, float& dy, float& dz) {
+    const float p = airRad(a.aimPitch);
+    dx = std::cos(a.yaw) * std::cos(p);
+    dy = std::sin(a.yaw) * std::cos(p);
+    dz = std::sin(p);
+}
+
+float AircraftSystem::riderSpread(const AircraftSpec& s, float heat) {
+    return s.gunSpread + (std::max(s.gunSpreadMax, s.gunSpread) - s.gunSpread) * std::clamp(heat, 0.0f, 1.0f);
+}
+
+void AircraftSystem::riderGun(Aircraft& a, const AircraftSpec& s, bool trigger) {
+    // A minigun on the nose (sneed 2026-12-03): winds up while the trigger is held, then a steady stream along the aim,
+    // spreading as it heats; let go, it winds down and cools.
+    a.spinUp = trigger ? std::min(a.spinUp + 1, s.spinUpSteps) : std::max(0, a.spinUp - 2);
+    if (!trigger || a.spinUp < s.spinUpSteps || !s.gun.valid() || s.muzzles.size() < 3) {
+        a.heat = std::max(0.0f, a.heat - s.coolPerStep);
+        return;
+    }
+    if (a.gunCooldown > 0) {
+        a.heat = std::max(0.0f, a.heat - s.coolPerStep * 0.25f);
+        return;
+    }
+    a.gunCooldown = std::max(1, s.gunEvery);
+    a.firing = true;
+    const size_t n = s.muzzles.size() / 3;
+    const size_t m = static_cast<size_t>(a.muzzleNext) % n;
+    ++a.muzzleNext;
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float oz = 0.0f;
+    bodyPoint(a, s.muzzles[m * 3], s.muzzles[m * 3 + 1], s.muzzles[m * 3 + 2], ox, oy, oz);
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float dz = 0.0f;
+    riderAim(a, dx, dy, dz);
+    // Aimed from the machine's middle so both muzzles converge on the crosshair's line at range.
+    const float range = std::max(5.0f, s.gunRange);
+    const float tx = a.x + dx * range;
+    const float ty = a.y + dy * range;
+    const float tz = a.z + dz * range;
+    const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
+    if (combat_.fireFrom(a.rider, s.gun, ox, oy, oz, 0, cell, tx, ty, tz, riderSpread(s, a.heat), rng_) != kNoEntity) {
+        ++a.shotsFired;
+        ++shots_;
+    }
+    a.heat = std::min(1.0f, a.heat + s.heatPerShot);
+}
+
 void AircraftSystem::crash(Aircraft& a) {
     if (a.phase == AircraftPhase::Crashing || a.phase == AircraftPhase::Wreck) {
         return;
@@ -783,20 +841,21 @@ void AircraftSystem::step(int64_t now) {
                     const float upIn = fresh ? a.input.up : 0.0f;
                     // Holds its height over the ground; up and down move that.
                     const float wantZ = a.z + upIn * s.climbRate * 0.6f;
-                    float wantYaw = a.yaw;
-                    if (fresh && a.input.hasAim) {
-                        wantYaw = std::atan2(a.input.aimY - a.y, a.input.aimX - a.x);
-                    } else if (fx * fx + fy * fy > 0.04f) {
-                        wantYaw = std::atan2(fy, fx);
-                    }
+                    // The heading stays where it was (sneed 2026-12-03: "mouse doesn't turn it when I ride") unless right
+                    // mouse steers it: then the nose turns and pitches the way the rider looks, and let go it levels out
+                    // as a quadcopter does, keeping the heading.
+                    const bool steer = fresh && a.input.steer;
+                    const float wantYaw = steer ? a.input.steerYaw : a.yaw;
+                    const float wantAimPitch = steer ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
+                    a.aimPitch = airApproach(a.aimPitch, wantAimPitch, (steer ? 90.0f : 45.0f) * kAirDt);
                     flyTowards(a, s, wantVx, wantVy, upIn == 0.0f ? std::max(a.z, clearanceGround(a) + s.minClearance) : wantZ, wantYaw, false,
                                std::sqrt(wantVx * wantVx + wantVy * wantVy));
-                    if (fresh && a.input.hasAim) {
-                        aimTurret(a, s, a.input.aimX, a.input.aimY, a.input.aimZ);
-                        if (a.input.fire) {
-                            fireGun(a, s, a.input.aimX, a.input.aimY, a.input.aimZ, false);
-                        }
-                    }
+                    // The body tips with the aim (a third of it; the gun's mount takes the rest) on top of the tilt
+                    // its speeding up gives; the gun points along the aim exactly.
+                    a.pitch = std::clamp(a.pitch + a.aimPitch * 0.35f, -40.0f, 30.0f);
+                    a.turretYaw = airApproach(a.turretYaw, 0.0f, airRad(240.0f) * kAirDt);
+                    a.gunPitch = airRad(a.aimPitch - a.pitch);
+                    riderGun(a, s, fresh && a.input.fire);
                 } else {
                     float wantVx = 0.0f;
                     float wantVy = 0.0f;
@@ -1054,6 +1113,9 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(a.tilt);
         h.add(a.gear);
         h.add(a.hp);
+        h.add(a.aimPitch);
+        h.add(a.heat);
+        h.add(static_cast<int32_t>(a.spinUp));
         h.add(static_cast<uint32_t>(entt::to_integral(a.rider)));
         h.add(static_cast<int>(a.order));
         h.add(static_cast<uint32_t>(entt::to_integral(a.target)));
