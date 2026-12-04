@@ -83,6 +83,8 @@ namespace
 
 	// How far the crosshair reaches, metres.
 	constexpr float FightAimRangeM = 150.0f;
+	/** How fast a loosed arrow's drawn line settles onto the sim's flight (per second). */
+	constexpr float FightArrowSettleRate = 14.0f;
 	// How far the drawn body may move on between the trigger and the bullet's arrival before a hit on it counts as off
 	// the body in the hit check (docs/design/aiming.md "Shots go where the crosshair is").
 	constexpr double FightDrawnDriftCm = 5.0;
@@ -1767,14 +1769,29 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 					ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Way).ToQuat(), Tracer.Start + Way * (Tracer.Distance - Tracer.TipCm)));
 					continue;
 				}
+				if (!Tracer.bFollowed)
+				{
+					// From the bow's own line onto the sim's (it leaves from the body's middle): eased over, not jumped.
+					const FVector BowTip = Tracer.Start + Way * Tracer.Distance;
+					Tracer.FollowOffset = BowTip - At;
+					Tracer.FollowOffset -= Way * FVector::DotProduct(Tracer.FollowOffset, Way);
+					if (Tracer.FollowOffset.Size() > 80.0)
+					{
+						Tracer.FollowOffset = FVector::ZeroVector;
+					}
+				}
+				else
+				{
+					Tracer.FollowOffset *= FMath::Exp(-FightArrowSettleRate * GameDelta);
+				}
 				Tracer.bFollowed = true;
 				Tracer.Dir = Way;
-				Tracer.LastAt = At;
+				Tracer.LastAt = At + Tracer.FollowOffset;
 				if (!ByArrowModel.IsValidIndex(Tracer.Model))
 				{
 					ByArrowModel.SetNum(ArrowModels.Num());
 				}
-				ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Way).ToQuat(), At - Way * Tracer.TipCm));
+				ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Way).ToQuat(), Tracer.LastAt - Way * Tracer.TipCm));
 				continue;
 			}
 		}
@@ -3130,7 +3147,7 @@ void UFightSubsystem::UpdatePlayerInput()
 		const USimSubsystem* ChargeBridge = BridgeSource.Get();
 		const bool bReady = ChargeBridge->GetSim()->combat().shotReadyIn(Protagonist->GetControlled()) <= 0;
 		const float ForceAt = static_cast<float>(ChargeDef->number("charge.forceSeconds", 4.0));
-		if (IsDown(PC, ERim3DAction::Attack) && bReady && ChargeBridge->GetSpeed() != 0)
+		if (IsDown(PC, ERim3DAction::Attack) && bReady && ChargeBridge->GetSpeed() != 0 && !bBowLetDown)
 		{
 			if (ChargeHeld < 0.0f)
 			{
@@ -3150,6 +3167,21 @@ void UFightSubsystem::UpdatePlayerInput()
 			{
 				ChargeHeld = -1.0f;
 			}
+		}
+		// A bow drawn and not loosed (sneed 2026-12-04: "there's an animation to ... undraw"): R, a dive or a sprint lets the
+		// string down without a shot; the arrow stays nocked (UWeaponDrawSubsystem eases the string and the hand back).
+		if (ChargeHeld >= 0.0f && ChargeDef->number("charge.drawSeconds", 0.0) > 0.0 &&
+			(WasPressed(PC, ERim3DAction::Reload) || WasPressed(PC, ERim3DAction::RollDash) || WasPressed(PC, ERim3DAction::Sprint) ||
+			 WasPressed(PC, ERim3DAction::SwitchWeapon)))
+		{
+			ChargeHeld = -1.0f;
+			bBowLetDown = true;
+			++BowLetDowns;
+		}
+		if (bBowLetDown)
+		{
+			// Held on after a let-down: nothing until the button is let go and pressed again.
+			bBowLetDown = IsDown(PC, ERim3DAction::Attack);
 		}
 		else if (ChargeHeld >= 0.0f)
 		{
@@ -3627,7 +3659,15 @@ void UFightSubsystem::DrawHud()
 				{
 					FightText(Label);
 					DrawShotStore(*View, Scale);
-					ImGui::TextUnformatted("Left mouse fire   C crouch   Z lie down");
+					if (Bridge->GetDefs()->get(View->weapon).number("charge.drawSeconds", 0.0) > 0.0)
+					{
+						// A bow (bows.md "The player's controls"): nothing is drawn until the button is held.
+						ImGui::TextUnformatted("Hold left mouse draw, let go loose   R let down   C crouch   Z lie down");
+					}
+					else
+					{
+						ImGui::TextUnformatted("Left mouse fire   C crouch   Z lie down");
+					}
 				}
 			}
 			else if (bMeleeWeapon)

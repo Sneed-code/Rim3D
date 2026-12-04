@@ -49,8 +49,13 @@ struct FSimMachineRig
 		TArray<FName> Bones;
 	};
 	TArray<FSever> Sever;
+	/** `core`: the part of its wreck you haul (sneed 2026-12-04: a centroid's core is "the top head piece"). Everything
+	 *  under a `keep` bone, minus everything under a `drop` bone, stays on the wreck when it is lifted; the rest comes off
+	 *  and stays on the ground. Empty: whatever the limb finder calls the core. */
+	TArray<FName> CoreKeep;
+	TArray<FName> CoreDrop;
 
-	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone() || Shed.Num() > 0 || Sever.Num() > 0; }
+	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone() || Shed.Num() > 0 || Sever.Num() > 0 || CoreKeep.Num() > 0; }
 	/** Reads a `rig` object; false (and an empty rig) when there is none. */
 	bool Read(const FJsonObject& Rig);
 };

@@ -57,6 +57,7 @@ struct CombatModel {
         // `charge.drawSeconds` to nock and draw at attack speed 1; sneed 2026-12-03). 0: no bow.
         float drawFull = 0.0f;
         float drawMin = 0.1f;
+        float drawMinSpeed = 0.0f;  // `charge.drawMinSpeed`: the arrow's speed share at no draw (drawSpeedFor)
         float drawSeconds = 0.0f;
         // ours: a thrown weapon (`throw` block, the pila: sneed 2026-12-04): the shot is a throw. `clip` (a MotionClips
         // def) is played first and the weapon leaves the hand at its hitSeconds; then `drawClip` takes the next one off
@@ -541,6 +542,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 g.chargeSlope = std::max(0.0f, static_cast<float>(def.number("charge.fullSlopeFactor", 1.0)));
                 g.drawFull = std::max(0.0f, static_cast<float>(def.number("charge.drawFullSeconds", 0.0)));
                 g.drawMin = std::clamp(static_cast<float>(def.number("charge.drawMinPower", 0.1)), 0.01f, 1.0f);
+                g.drawMinSpeed = std::clamp(static_cast<float>(def.number("charge.drawMinSpeed", 0.0)), 0.0f, 1.0f);
                 g.drawSeconds = std::max(0.0f, static_cast<float>(def.number("charge.drawSeconds", 0.0)));
             }
             if (def.has("throw")) {
@@ -1306,7 +1308,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
 }
 
 Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSlope, Rng& rng, float kickUp,
-                          float kickSide) {
+                          float kickSide, bool player) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Gear, Position, Posture>(pawn)) {
         return kNoEntity;
@@ -1337,7 +1339,7 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
     }
     return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + muzzle, pos.level, cellOf(pos), x, y, z,
-                  spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale);
+                  spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale, player);
 }
 
 Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell,
@@ -1347,7 +1349,7 @@ Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy,
 
 Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell,
                             float x, float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide,
-                            Posture* posture, float damageFactor, float pelletSlopeScale, float speedScale) {
+                            Posture* posture, float damageFactor, float pelletSlopeScale, float speedScale, bool player) {
     entt::registry& reg = things_.registry();
     const CombatModel::Gun* gun = model_->gun(weaponDef);
     if (gun == nullptr) {
@@ -1367,21 +1369,26 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
         posture->facingX = dx / flat;
         posture->facingY = dy / flat;
     }
-    // Aim above the point so the drop brings the shot onto it (the lower of the two arcs).
-    const float v = bullet.speed;
+    // Aim above the point so the drop brings the shot onto it (the lower of the two arcs), at the speed it leaves at (a
+    // bow drawn short leaves slower, and is aimed for that: bows.md "Aiming").
+    const float launchSpeed = bullet.speed * std::clamp(speedScale, 0.01f, 1.0f);
+    const float v = launchSpeed;
     const float g = model_->gravity * bullet.gravityFactor;
     const float v2 = v * v;
     float slope = dz / flat;  // no gravity (a rocket): straight at it
-    if (g > 0.0f) {
+    // The player's crosshair on something past the gun's range (the ground far behind, the sky: sneed 2026-12-04, "it
+    // fires too high ... I can't even hit something 5 m in front of me"): straight along the line to it, falling on its
+    // way, never lobbed; so is a point out of reach. Bows only: a grenade launcher is meant to lob its shell.
+    const bool playerBow = player && gun->drawSeconds > 0.0f;
+    const bool straight = playerBow && gun->range > 0.0f && flat > gun->range;
+    if (g > 0.0f && !straight) {
         const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
-        // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest.
-        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : 1.0f;
+        // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest (the player's: straight at it).
+        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : playerBow ? dz / flat : 1.0f;
     }
     CombatVec dir{dx / flat, dy / flat, slope};
     float n = std::sqrt(combatDot(dir, dir));
     dir = {dir.x / n, dir.y / n, dir.z / n};
-    // A bow drawn short (speedScale under 1): aimed as for a full draw, it leaves slower and falls short (bows.md).
-    const float launchSpeed = v * std::clamp(speedScale, 0.01f, 1.0f);
 
     // Spread: a direction picked evenly in a circle around the aim.
     CombatVec right{dir.y, -dir.x, 0.0f};
@@ -1493,6 +1500,15 @@ float CombatSystem::drawPowerFor(Entity pawn, DefId weaponDef, float seconds) co
     const float speed = std::max(0.1f, health_.attackSpeedFactor(pawn));
     const float held = std::isfinite(seconds) ? std::max(0.0f, seconds) : 0.0f;
     return std::clamp(held * speed / gun->drawFull, gun->drawMin, 1.0f);
+}
+
+float CombatSystem::drawSpeedFor(DefId weaponDef, float power) const {
+    const CombatModel::Gun* gun = model_->gun(weaponDef);
+    if (gun == nullptr || gun->drawFull <= 0.0f) {
+        return 1.0f;
+    }
+    const float p = std::clamp(std::isfinite(power) ? power : 1.0f, 0.0f, 1.0f);
+    return gun->drawMinSpeed + (1.0f - gun->drawMinSpeed) * p;
 }
 
 float CombatSystem::bowDrawSeconds(Entity pawn, DefId weaponDef) const {
@@ -1906,7 +1922,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         : (spread(weaponDef, skill, distance, s.player,
                   accuracyFactor * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
                steady + s.recoil) * gun->spreadFactor;
-    const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide);
+    const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide, s.player);
     if (s.throwStage == 1) {
         s.throwStage = 2;  // gone: the follow-through, then the draw (updateThrowDraw)
     }

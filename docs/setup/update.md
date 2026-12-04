@@ -16,6 +16,11 @@ Double-click **`C:\Dev\Rim3D\tools\update-and-play.bat`** (close the game first)
 
 `tools\play.bat` starts the title screen without updating.
 
+If an update is already running (one Claude started after a merge, or an earlier click), the new click **waits for it to
+finish** before going on and starting the game (`game/Saved/ArtSteps/update.lock` holds the running update's process id).
+It used to say "close it first" and offer to play at once, and a game started while the explosion art was being baked
+loaded half-written flame pictures: fire drew as grey checkerboard squares until the game was restarted (2026-12-04).
+
 ## How the art steps work (Claude)
 
 `tools/update.py` runs the steps in `tools/art_steps.json` in order. Each step has a fingerprint: the Git blob ids of

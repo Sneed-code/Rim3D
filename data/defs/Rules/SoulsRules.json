@@ -111,8 +111,8 @@
       "Motion_OneHand_ComboB1": "Forehand", "Motion_OneHand_ComboB2": "Rising", "Motion_OneHand_ComboB3": "Overhead", "Motion_OneHand_HeavyDiagonal": "Forehand"
     },
     "kinds": {
-      "Light":        {"stamina": 10, "damage": 1.0, "poise": 1.0, "speed": 1.75, "maxWarp": 0.5, "advance": 1, "push": 1},
-      "Heavy":        {"stamina": 20, "damage": 1.5, "poise": 3.0, "speed": 1.0, "maxWarp": 0.5, "hyperArmor": true, "advance": 2, "push": 2},
+      "Light":        {"stamina": 20, "damage": 1.0, "poise": 1.0, "speed": 1.75, "maxWarp": 0.5, "advance": 1, "push": 1},
+      "Heavy":        {"stamina": 30, "damage": 1.5, "poise": 3.0, "speed": 1.0, "maxWarp": 0.5, "hyperArmor": true, "advance": 2, "push": 2},
       "Charged":      {"stamina": 28, "damage": 2.0, "poise": 3.0, "speed": 1.0, "maxWarp": 0.5, "hyperArmor": true, "knockdown": true, "advance": 2, "push": 2},
       "Running":      {"stamina": 12, "damage": 1.1, "poise": 3.0, "speed": 1.3, "maxWarp": 0.8, "push": 1},
       "RunningHeavy": {"stamina": 22, "damage": 1.6, "poise": 3.0, "speed": 0.95, "maxWarp": 0.6, "push": 2},
