@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "HudIcons.h"
 
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
@@ -905,6 +906,27 @@ void UTradePanelSubsystem::DrawGiftWindow(USimSubsystem& Bridge, const colony::V
 	ImGui::End();
 }
 
+namespace
+{
+	/** A faction's emblem (assets/ui/icons/faction_<defname>_<1-3>.png): one of its variants, picked by the game's seed so
+	 *  it stays the same all game; a missing variant falls back to the others, a faction with none to faction_unknown_*.
+	 *  "colony" is the player's own colony. */
+	UTexture* TpFactionEmblem(const std::string& Faction, uint64 Seed, float Pixels)
+	{
+		const FString Base = FString(TEXT("faction_")) + FString(UTF8_TO_TCHAR(Faction.c_str())).ToLower() + TEXT("_");
+		const uint32 Pick = (GetTypeHash(Base) ^ static_cast<uint32>(Seed) ^ static_cast<uint32>(Seed >> 32)) % 3u;
+		for (uint32 Try = 0; Try < 3u; ++Try)
+		{
+			if (UTexture* Icon = HudIcons::Get(Base + FString::FromInt(static_cast<int32>((Pick + Try) % 3u) + 1), Pixels))
+			{
+				return Icon;
+			}
+		}
+		// A faction with no emblem of its own (a new one): the plain unknown crest.
+		return Faction == "unknown" ? nullptr : TpFactionEmblem("unknown", Seed, Pixels);
+	}
+}
+
 void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale)
 {
 	// RimWorld's Factions tab: each faction with its tech level, what it does, a goodwill bar with the hostile and ally lines,
@@ -935,6 +957,15 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 			: FString(TEXT("Build a comms console (and power it) to call allies for a caravan.")));
 		ImGui::Separator();
 
+		// The player's own colony first, with its crest.
+		if (UTexture* Ours = TpFactionEmblem("colony", Sim.seed(), 40.0f * Scale))
+		{
+			ImGui::Image(ImTextureRef(Ours), ImVec2(40.0f * Scale, 40.0f * Scale));
+			ImGui::SameLine(0.0f, 10.0f * Scale);
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 20.0f * Scale - ImGui::GetTextLineHeight() * 0.5f);
+			ColonyHud::Heading(TEXT("Your colony"));
+			ImGui::Separator();
+		}
 		const colony::TradeState& State = Trade.state();
 		for (const colony::GoodwillView& Line : Bridge.GetCurrentSnapshot().goodwill)
 		{
@@ -943,7 +974,22 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 			const ImVec4 Color = Line.relation == 0 ? ColonyHud::Bad() : Line.relation == 2 ? ColonyHud::Good() : ColonyHud::TextMain();
 			ImGui::PushID(Line.faction.c_str());
 
-			// Name, relation and what the faction does.
+			// The faction's emblem first, then its name, relation and what it does (sneed 2026-12-04: faction icons, a few
+			// variants each; which one a faction wears is fixed by the game's seed).
+			if (UTexture* Emblem = TpFactionEmblem(Line.faction, Sim.seed(), 56.0f * Scale))
+			{
+				const ImVec2 EmblemMin = ImGui::GetCursorScreenPos();
+				ImGui::Dummy(ImVec2(56.0f * Scale, 56.0f * Scale));
+				HudIcons::Draw(ImGui::GetWindowDrawList(), Emblem, ImVec2(EmblemMin.x + 28.0f * Scale, EmblemMin.y + 28.0f * Scale), 56.0f * Scale);
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+				{
+					ImGui::BeginTooltip();
+					ImGui::Image(ImTextureRef(Emblem), ImVec2(160.0f * Scale, 160.0f * Scale));
+					ImGui::EndTooltip();
+				}
+				ImGui::SameLine(0.0f, 10.0f * Scale);
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 28.0f * Scale - ImGui::GetTextLineHeight() * 0.5f);
+			}
 			ColonyHud::Heading(Name);
 			ImGui::SameLine();
 			ColonyHud::TextColored(Color, UTF8_TO_TCHAR(TpRelationWord(Line.relation)));

@@ -142,6 +142,18 @@ Nothing new is saved: a site over a building is a site like any other. Unreal dr
 little larger than it and turned along it (`BuildingSubsystem`, `BldOverBuilding`; the build tool's hover ghost likewise,
 `OrdersSubsystem::UpdatePreview`), so the plan shows until the door is done. Tests: `ConstructionTests.cpp` "Doors over walls".
 
+## Building into a wall
+
+sneed, 2026-12-04 (with a RimWorld screenshot of a wall's gizmos): clicking a wall shows what can be built into it, the
+same for fences and other structures. `Construction::canReplace` now also lets the **cooler and vent** be planned over a
+wall (RimWorld gives both `canPlaceOverWall`; they replace the wall as a door does, above) and, ours, a **fence gate** over
+a stretch of fence (`building.gate` over `building.fence`, not over another gate). A gate turns to run along the fence it
+stands in (`doorFacing`, fences count as its "walls"). In Unreal the selected building gets a row of big tiles bottom left
+(`BuildIntoBar`): **Build copy** (same building, same stuff), every Build-menu def that `canReplace` it, and **Window**
+for a wall that takes one. Picking such a building closes any open bar window (Build menu, Work...); a tile puts that
+building in hand, made of the clicked one's stuff where it can be. Research-locked tiles show greyed with the reason.
+Tests: `ConstructionTests.cpp` "Building into walls".
+
 ## Doors face their wall
 
 sneed, 2026-11-30: "when you build doors it should auto and forcibly face the correct way to the walls orientation". A door
