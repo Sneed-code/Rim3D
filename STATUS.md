@@ -2,6 +2,16 @@
 
 Updated 2026-12-04.
 
+Photographed impact dust, zeushammer sledgehammer slam, no upside-down hammer (sneed, 2026-12-04; data, Unreal;
+`fights.md` "Impact", `souls-combat.md` "The zeushammer"): **every bullet, arrow and blow that hits the world throws up
+photographed dust in the colour of what it hit** (soil brown, sand pale, mud dark, stone grey powder, wood light splinter
+dust, metal a faint puff with sparks, water white spray), as a jet, a spray of grit clumps and a drifting haze; the white
+box chips are gone everywhere (ground, walls, trees, machines, the hammer's slam). **The zeushammer's strong attack is a
+two-handed sledgehammer slam** (the great sword's downward slash) with the face landing flat in front, not the old
+one-handed axe chop. **At the downed the hammer no longer flips upside down mid-swing** (the aim correction only turns a
+weapon already pointing near the body). Smoke `finishers` has `finisher_zeushammer` and `zeus_slam`; any smoke test takes
+`-SmokePhases=a+b` to run only those phases.
+
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
 mannequins**: only people from the character screen had a person's body, so raiders (and traders and wanderers everywhere)
