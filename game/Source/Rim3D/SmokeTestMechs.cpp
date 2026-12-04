@@ -384,7 +384,9 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			}
 			// Lying, not standing: a machine taller than it is wide ends well under its standing height (the drone, the
 			// centroid and the low walkers are already near the ground).
-			if (Stand > 150.0f && Top > Stand * 0.75f)
+			// (The centipede is a fat cylinder: it is about as tall lying as standing, but far longer than tall.)
+			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
+			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f)
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm)"), *Def, Top, Stand));
 			}
@@ -400,7 +402,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 	{
 		FPhase One;
 		One.Name = FString::Printf(TEXT("mech_wreck_%s"), MechSmokeDefs[Index]);
-		One.WarmupSeconds = 0.4f;
+		One.WarmupSeconds = Index == 0 ? 1.5f : 0.4f;  // the eye adjusts from the wide day shot
 		One.MeasureSeconds = 0.4f;
 		One.Setup = [=, this]()
 		{
