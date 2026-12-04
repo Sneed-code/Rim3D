@@ -3056,15 +3056,6 @@
     0.45
    ]
   },
-  "PsychicEmanator": {
-   "kind": "building",
-   "def": "PsychicEmanator",
-   "size": [
-    1,
-    1,
-    1.1
-   ]
-  },
   "Mech_Seraph": {
    "kind": "creature"
   },
@@ -3088,6 +3079,123 @@
   },
   "FX_PsychicDistortion": {
    "kind": "fx"
+  },
+  "PsychicDroner": {
+   "kind": "building",
+   "def": "PsychicDroner",
+   "size": [
+    2,
+    2,
+    2.4
+   ],
+   "parts": [
+    "Rings"
+   ]
+  },
+  "WeatherController": {
+   "kind": "building",
+   "def": "WeatherController",
+   "size": [
+    2,
+    2,
+    2.6
+   ]
+  },
+  "SmokeSpewer": {
+   "kind": "building",
+   "def": "SmokeSpewer",
+   "size": [
+    2,
+    2,
+    1.8
+   ]
+  },
+  "SunBlocker": {
+   "kind": "building",
+   "def": "SunBlocker",
+   "size": [
+    2,
+    2,
+    2.8
+   ]
+  },
+  "EMIDynamo": {
+   "kind": "building",
+   "def": "EMIDynamo",
+   "size": [
+    2,
+    2,
+    2.0
+   ]
+  },
+  "MechAssembler": {
+   "kind": "building",
+   "def": "MechAssembler",
+   "size": [
+    3,
+    3,
+    2.6
+   ]
+  },
+  "Turret_ChargeBlaster": {
+   "kind": "building",
+   "def": "Turret_ChargeBlaster",
+   "size": [
+    2,
+    2,
+    1.9
+   ]
+  },
+  "CryptosleepCasket": {
+   "kind": "building",
+   "def": "CryptosleepCasket",
+   "size": [
+    1,
+    2,
+    1.1
+   ]
+  },
+  "InfiniteChemreactor": {
+   "kind": "building",
+   "def": "InfiniteChemreactor",
+   "size": [
+    1,
+    1,
+    1.4
+   ],
+   "parts": [
+    "Fluid"
+   ]
+  },
+  "SerumCentrifuge": {
+   "kind": "building",
+   "def": "SerumCentrifuge",
+   "size": [
+    2,
+    1,
+    1.1
+   ]
+  },
+  "PsychicAnimalPulser": {
+   "kind": "item",
+   "def": "PsychicAnimalPulser",
+   "size": [
+    0.28,
+    0.09,
+    0.13
+   ]
+  },
+  "PsychicEmanator": {
+   "kind": "building",
+   "def": "PsychicEmanator",
+   "size": [
+    1,
+    1,
+    1.1
+   ],
+   "parts": [
+    "Orb"
+   ]
   }
  },
  "buildings": [
@@ -7537,11 +7645,165 @@
    }
   },
   {
+   "def": "PsychicDroner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicDroner",
+    "fbx": "assets/raw/codex/PsychicDroner/PsychicDroner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicDroner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicDroner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicDroner_Rings",
+    "fbx": "assets/raw/codex/PsychicDroner/PsychicDroner_Rings_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicDroner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeatherController",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeatherController",
+    "fbx": "assets/raw/codex/WeatherController/WeatherController_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeatherController",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SmokeSpewer",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SmokeSpewer",
+    "fbx": "assets/raw/codex/SmokeSpewer/SmokeSpewer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SmokeSpewer",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SunBlocker",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SunBlocker",
+    "fbx": "assets/raw/codex/SunBlocker/SunBlocker_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SunBlocker",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EMIDynamo",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "EMIDynamo",
+    "fbx": "assets/raw/codex/EMIDynamo/EMIDynamo_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EMIDynamo",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechAssembler",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MechAssembler",
+    "fbx": "assets/raw/codex/MechAssembler/MechAssembler_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechAssembler",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Turret_ChargeBlaster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Turret_ChargeBlaster",
+    "fbx": "assets/raw/codex/Turret_ChargeBlaster/Turret_ChargeBlaster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Turret_ChargeBlaster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CryptosleepCasket",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "CryptosleepCasket",
+    "fbx": "assets/raw/codex/CryptosleepCasket/CryptosleepCasket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CryptosleepCasket",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "InfiniteChemreactor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "InfiniteChemreactor",
+    "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "InfiniteChemreactor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "InfiniteChemreactor_Fluid",
+    "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Fluid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SerumCentrifuge",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SerumCentrifuge",
+    "fbx": "assets/raw/codex/SerumCentrifuge/SerumCentrifuge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SerumCentrifuge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicAnimalPulser",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicAnimalPulser",
+    "fbx": "assets/raw/codex/PsychicAnimalPulser/PsychicAnimalPulser_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicAnimalPulser",
+    "normalOpenGL": true
+   }
+  },
+  {
    "def": "PsychicEmanator",
    "credit": "Codex (our own model)",
    "art": {
     "name": "PsychicEmanator",
     "fbx": "assets/raw/codex/PsychicEmanator/PsychicEmanator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicEmanator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicEmanator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicEmanator_Orb",
+    "fbx": "assets/raw/codex/PsychicEmanator/PsychicEmanator_Orb_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/PsychicEmanator",
     "normalOpenGL": true

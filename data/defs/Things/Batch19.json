@@ -350,7 +350,7 @@
  {
   "defName": "PsychicDroner",
   "visual": {
-   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner/SM_PsychicDroner.SM_PsychicDroner",
+   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner/SM_PsychicDroner.SM_PsychicDroner", "moving": {"anims": "PsychicDroner", "parts": [{"part": "Rings", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner_Rings/SM_PsychicDroner_Rings.SM_PsychicDroner_Rings"}], "play": [{"clip": "Resonator Rotation - 24s", "when": "always", "loop": true}]},
    "scale": 2.5
   },
   "parent": "BuildingBase",
@@ -648,7 +648,7 @@
  {
   "defName": "InfiniteChemreactor",
   "visual": {
-   "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/SM_InfiniteChemreactor.SM_InfiniteChemreactor"
+   "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/SM_InfiniteChemreactor.SM_InfiniteChemreactor", "moving": {"anims": "InfiniteChemreactor", "parts": [{"part": "Fluid", "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor_Fluid/SM_InfiniteChemreactor_Fluid.SM_InfiniteChemreactor_Fluid"}], "play": [{"clip": "Chemfuel Rotation", "when": "always", "loop": true}]}
   },
   "parent": "BuildingBase",
   "label": "infinite chemreactor",
@@ -901,7 +901,7 @@
  {
   "defName": "PsychicEmanator",
   "visual": {
-   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/SM_PsychicEmanator.SM_PsychicEmanator"
+   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/SM_PsychicEmanator.SM_PsychicEmanator", "moving": {"anims": "PsychicEmanator", "parts": [{"part": "Orb", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator_Orb/SM_PsychicEmanator_Orb.SM_PsychicEmanator_Orb"}], "play": [{"clip": "Orb_SlowSpin", "when": "always", "loop": true}]}
   },
   "parent": "BuildingBase",
   "label": "resonance emanator",
