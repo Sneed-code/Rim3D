@@ -1,0 +1,23 @@
+[
+ {
+  "defName": "Bullet_PulseLaser",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Bolt_Charge/SM_Bolt_Charge.SM_Bolt_Charge",
+   "tip": 0.0,
+   "stick": false,
+   "length": 1.4,
+   "plasma": true
+  },
+  "parent": "BulletBase",
+  "label": "pulse laser bolt",
+  "projectile": {
+   "damageAmountBase": 11,
+   "armorPenetrationBase": 0.35,
+   "stoppingPower": 0.5,
+   "speed": 9.0
+  },
+  "ours": [
+   "everything (the seraph's pulse laser): a fast, light bolt; the charge bolt's model, cyan"
+  ]
+ }
+]

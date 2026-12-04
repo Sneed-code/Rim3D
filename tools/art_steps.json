@@ -396,6 +396,14 @@
       "run": [{"commandlet": "BlastArt", "args": ["-force", "-nullrhi"]}]
     },
     {
+      "name": "codex-fx",
+      "what": "Codex special effects (sparks, arcs, plasma, magnetic field, psychic wave)",
+      "after": ["codex-models"],
+      "raw": ["assets/raw/codex"],
+      "makes": ["game/Content/Rim3D/Generated/Fx"],
+      "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "wet-look",
       "what": "Rain makes everything wet (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",

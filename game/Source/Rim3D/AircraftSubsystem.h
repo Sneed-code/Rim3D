@@ -61,7 +61,7 @@ private:
 	{
 		FString Name;
 		FString Parent;          // another part it rides on ("" the body)
-		FString Role;            // tilt, spin, gear, yaw, pitch, barrels, fixed
+		FString Role;            // tilt, spin, gear, yaw, pitch, barrels, steer, wheel, fixed
 		FVector PivotCm = FVector::ZeroVector;
 		bool bHasPivot = false;
 		FVector Axis = FVector(1.0, 0.0, 0.0);  // in the model's frame

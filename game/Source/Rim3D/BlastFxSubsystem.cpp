@@ -19,6 +19,7 @@
 #include "NiagaraComponent.h"
 
 #include "BlastFxData.h"
+#include "FxArtData.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -208,6 +209,7 @@ bool UBlastFxSubsystem::EnsureScene()
 		{BlastFxData::HazeMaterial, BlastFxData::HazeFloats, 0},
 		{BlastFxData::FlameMaterial, BlastFxData::SpriteFloats, 2},
 	};
+	static_assert(UE_ARRAY_COUNT(Arts) == static_cast<int32>(EKind::FxSpark), "a material for each blast kind");
 	Instances.Reset();
 	for (const FKindArt& Art : Arts)
 	{
@@ -231,6 +233,33 @@ bool UBlastFxSubsystem::EnsureScene()
 		Component->bUseAsOccluder = false;
 		Component->TranslucencySortPriority = Art.SortPriority;
 		Component->NumCustomDataFloats = Art.Floats;
+		Component->SetupAttachment(Root);
+		Component->RegisterComponent();
+		Instances.Add(Component);
+	}
+	// The Codex effects (art step codex-fx), each drawn only when its art is there.
+	for (const TCHAR* FxName : FxArtData::Names)
+	{
+		UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(Holder);
+		Component->SetStaticMesh(Plane);
+		const FString Path = FString(FxArtData::Folder) / TEXT("M_") + FxName + TEXT(".M_") + FxName;
+		if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Component->SetMaterial(0, Material);
+		}
+		else
+		{
+			Component->SetVisibility(false);
+		}
+		Component->SetMobility(EComponentMobility::Movable);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetGenerateOverlapEvents(false);
+		Component->SetCanEverAffectNavigation(false);
+		Component->SetCastShadow(false);
+		Component->bReceivesDecals = false;
+		Component->bUseAsOccluder = false;
+		Component->TranslucencySortPriority = 3;
+		Component->NumCustomDataFloats = FxArtData::Floats;
 		Component->SetupAttachment(Root);
 		Component->RegisterComponent();
 		Instances.Add(Component);
@@ -1227,6 +1256,61 @@ void UBlastFxSubsystem::AddDirtImpact(const FVector& At, const FVector& Up, floa
 }
 
 // ---------------------------------------------------------------------------
+// The Codex effects (batch 19): sparks, arcs, plasma, the magnetic field, the psychic wave.
+
+bool UBlastFxSubsystem::HasFx(EFx Kind)
+{
+	const int32 Index = static_cast<int32>(EKind::FxSpark) + static_cast<int32>(Kind);
+	return EnsureScene() && Instances.IsValidIndex(Index) && Instances[Index] && Instances[Index]->IsVisible();
+}
+
+bool UBlastFxSubsystem::SpawnFx(EFx Kind, const FVector& At, float SizeCm, float Seconds, const FLinearColor& Tint, float Bright, const FVector& Axis, float Stretch)
+{
+	if (!HasFx(Kind) || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 4)
+	{
+		return false;
+	}
+	++FxPlayed;
+	FSprite& Fx = Add(static_cast<EKind>(static_cast<int32>(EKind::FxSpark) + static_cast<int32>(Kind)));
+	Fx.Position = At;
+	Fx.Velocity = FVector::ZeroVector;
+	Fx.Drag = 0.0f;
+	Fx.Gravity = 0.0f;
+	Fx.Wind = 0.0f;
+	Fx.StartCm = SizeCm;
+	Fx.EndCm = SizeCm;
+	Fx.Life = FMath::Max(Seconds, 0.05f);
+	Fx.FadeIn = 0.0f;
+	Fx.Opacity = 1.0f;
+	Fx.FrameFrom = 0.0f;
+	Fx.FrameTo = 63.0f;
+	Fx.Roll = Stretch != 1.0f ? 0.0f : Random.FRandRange(0.0f, 360.0f);
+	Fx.Spin = 0.0f;
+	Fx.Stretch = Stretch;
+	Fx.Axis = Axis;
+	Fx.Tint = Tint;
+	Fx.FireGain = Bright;
+	return true;
+}
+
+void UBlastFxSubsystem::AddFieldRipple(const FVector& At, const FVector& Dir)
+{
+	SpawnFx(EFx::MagneticField, At, 90.0f, 0.35f, FLinearColor(0.55f, 0.8f, 1.0f), 1.6f);
+	SpawnFx(EFx::ElectricArc, At, 70.0f, 0.25f, FLinearColor(0.7f, 0.85f, 1.0f), 1.4f, FVector::CrossProduct(Dir, FVector::UpVector), 1.6f);
+}
+
+void UBlastFxSubsystem::AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt)
+{
+	// Overlapping plays of the field's loop, each about a second, so the shimmer never visibly restarts.
+	Debt += DeltaTime * 3.0f;
+	while (Debt >= 1.0f)
+	{
+		Debt -= 1.0f;
+		SpawnFx(EFx::MagneticField, Centre, RadiusCm * 2.2f, 1.0f, FLinearColor(0.5f, 0.75f, 1.0f), 0.45f);
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Flames: every fire in the game, and burning fuel.
 
 UBlastFxSubsystem::FSprite& UBlastFxSubsystem::AddTongue(const FVector& Base, float WidthCm, float FireGain)
@@ -1652,8 +1736,9 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 				Out[1] = 1.0f;
 				continue;
 			}
+			const bool bFx = Sprite.Kind >= EKind::FxSpark;
 			// The flipbooks' clouds fill less of their square than they used to (they no longer touch its edges): drawn bigger.
-			const float Scale = Sprite.Kind == EKind::Haze || Sprite.Kind == EKind::Flame ? 1.0f : BlastFxData::SpriteScale;
+			const float Scale = Sprite.Kind == EKind::Haze || Sprite.Kind == EKind::Flame || bFx ? 1.0f : BlastFxData::SpriteScale;
 			const float SizeCm = FMath::Lerp(Sprite.StartCm, Sprite.EndCm, 1.0f - FMath::Square(1.0f - T)) * Scale;
 			FQuat Facing;
 			float Tall = 1.0f;
@@ -1676,6 +1761,17 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 			if (Sprite.Kind == EKind::Haze)
 			{
 				Out[0] = Sprite.Opacity * (1.0f - T);
+				continue;
+			}
+			if (bFx)
+			{
+				// A Codex effect plays its own fade in and out; only a last soft tail here.
+				Out[FxArtData::DataFrame] = FMath::Lerp(Sprite.FrameFrom, Sprite.FrameTo, T);
+				Out[FxArtData::DataOpacity] = Sprite.Opacity * FadeIn * (T > 0.85f ? (1.0f - T) / 0.15f : 1.0f);
+				Out[FxArtData::DataTintR] = Sprite.Tint.R;
+				Out[FxArtData::DataTintG] = Sprite.Tint.G;
+				Out[FxArtData::DataTintB] = Sprite.Tint.B;
+				Out[FxArtData::DataBright] = Sprite.FireGain;
 				continue;
 			}
 			// Smoke fades out over the last 40% of its life; the fireball's own flipbook thins out, so only its last 15%.

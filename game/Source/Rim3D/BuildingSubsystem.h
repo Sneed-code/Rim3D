@@ -172,6 +172,8 @@ private:
 		float HeightCm = 0.0f;
 		/** The def's own mesh (visual.mesh, A1), already sized and stood on the ground; null draws the parts. A door's is its leaf. */
 		UStaticMesh* ArtMesh = nullptr;
+		/** Drawn this much bigger than made (defs visual.scale; the war-cluster buildings, briefed at 2 m). */
+		float ArtScale = 1.0f;
 		/** A part that turns (visual.rotor: a wind turbine's blades), drawn with the def's own mesh only; its origin is the hub. */
 		UStaticMesh* RotorMesh = nullptr;
 		/** Where the hub is (cm) and the axis it turns about, in the building's own frame (x east, y north, z up). */

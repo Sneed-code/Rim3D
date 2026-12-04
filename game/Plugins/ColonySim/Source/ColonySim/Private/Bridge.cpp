@@ -574,6 +574,7 @@ const char* projectileHitKindName(ProjectileHitKind kind) {
         case ProjectileHitKind::Armor: return "Armor";
         case ProjectileHitKind::Gone: return "Gone";
         case ProjectileHitKind::Plant: return "Plant";
+        case ProjectileHitKind::Field: return "Field";
     }
     return "?";
 }

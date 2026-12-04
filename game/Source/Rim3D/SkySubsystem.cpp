@@ -1,5 +1,6 @@
 #include "SkySubsystem.h"
 
+#include "BlastFxSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Dom/JsonObject.h"
@@ -1112,6 +1113,19 @@ void USkySubsystem::UpdateLightning(const colony::Sim& Sim, float RealDelta)
 			++Flashes;
 			NextFlashIn = Random.FRandRange(3.0f, 12.0f);
 			Lightning->SetWorldRotation(FRotator(Random.FRandRange(-75.0f, -50.0f), Random.FRandRange(0.0f, 360.0f), 0.0f));
+			// The bolt itself, far off on the side the light comes from (the Codex arc, stood up; none without its art).
+			if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+			{
+				if (const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
+				{
+					const float Yaw = Lightning->GetComponentRotation().Yaw + 180.0f;
+					const FVector Away = FRotator(0.0f, Yaw + Random.FRandRange(-30.0f, 30.0f), 0.0f).Vector();
+					const float HeightCm = Random.FRandRange(9000.0f, 16000.0f);
+					FVector At = Camera->GetCameraLocation() + Away * Random.FRandRange(25000.0f, 60000.0f);
+					At.Z = Camera->GetCameraLocation().Z - 3000.0f + HeightCm * 0.5f;
+					Blast->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, At, HeightCm / 6.0f, 0.3f, FLinearColor(0.85f, 0.9f, 1.0f), 6.0f, FVector::UpVector, 6.0f);
+				}
+			}
 		}
 	}
 	if (FlashAge <= 1.0f)

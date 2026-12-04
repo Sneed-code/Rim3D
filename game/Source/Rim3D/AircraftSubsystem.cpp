@@ -379,6 +379,8 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 	const float Gear = FMath::Lerp(A.gear, View.gear, Alpha);
 	const float Turret = FMath::RadiansToDegrees(AircraftLerpAngle(A.turretYaw, View.turretYaw, Alpha));
 	const float GunPitch = FMath::Lerp(A.gunPitch, View.gunPitch, Alpha);
+	const float Steer = FMath::RadiansToDegrees(FMath::Lerp(A.steer, View.steer, Alpha));
+	const float Wheel = FMath::RadiansToDegrees(AircraftLerpAngle(A.wheel, View.wheel, Alpha));
 	const FVector Location = Source.GetWorldOrigin() + FVector(X * 100.0, Y * 100.0, Z * 100.0);
 	M.Actor->SetActorLocationAndRotation(Location, FRotator(Pitch, Yaw, Roll));
 
@@ -423,6 +425,15 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		else if (Part.Role == TEXT("barrels"))
 		{
 			Angle = M.BarrelAngle;
+		}
+		else if (Part.Role == TEXT("steer"))
+		{
+			// A ground machine's front wheels and bars: the sim's steer angle, scaled by 'full' (1 = as steered).
+			Angle = Steer * (Part.Full != 0.0f ? Part.Full : 1.0f);
+		}
+		else if (Part.Role == TEXT("wheel"))
+		{
+			Angle = Wheel;
 		}
 		Part.Angle = Angle;
 		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));

@@ -1,0 +1,991 @@
+[
+ {
+  "defName": "Vehicle_QuadBike",
+  "label": "quad bike",
+  "source": "Rim3D",
+  "description": "A rugged one-seat all-terrain quad bike. Fast over open ground; turn it too hard at speed or cross a steep slope and it rolls over and throws its rider.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_QuadBike/SM_Vehicle_QuadBike.SM_Vehicle_QuadBike",
+   "sound": {
+    "loop": "Drone_FanLoop"
+   }
+  },
+  "stats": {
+   "mass": 290
+  },
+  "aircraft": {
+   "rideable": true,
+   "ground": true,
+   "maxHp": 220,
+   "armor": 0.05,
+   "maxSpeed": 14,
+   "boostSpeed": 19,
+   "accel": 5.5,
+   "brake": 9,
+   "reverseSpeed": 4,
+   "wheelBase": 1.3,
+   "maxSteer": 35,
+   "rollG": 0.85,
+   "stepUp": 0.35,
+   "crashSpeed": 7,
+   "wheelRadius": 0.32,
+   "seat": [
+    -0.1,
+    0,
+    0.88
+   ],
+   "mountReach": 2.2,
+   "hitSpheres": [
+    0,
+    0,
+    0.55,
+    0.75,
+    0.6,
+    0,
+    0.5,
+    0.5,
+    -0.6,
+    0,
+    0.5,
+    0.5
+   ],
+   "crashBlast": {
+    "radius": 2.0,
+    "damage": 15,
+    "damageDef": "Burn"
+   },
+   "wreckSeconds": 300
+  },
+  "ours": [
+   "everything: RimWorld has no vehicles (sneed 2026-12-04: 'a ridable quad bike (that you fall off of if it flips upside down!)')",
+   "maxSpeed 14 m/s (50 km/h) on the throttle, 19 with boost; accel/brake like a light ATV",
+   "rollG 0.85: a quad tips at about 0.85 g sideways; gentle steering is held under 0.6 g, yanking the bars round at speed (way wanted over 60 degrees off) asks 1 g and rolls it",
+   "crashBlast: its fuel burns when it is shot to pieces"
+  ]
+ },
+ {
+  "defName": "Chitinid_Razorwing",
+  "naturalMitigation": {
+   "blunt": 9,
+   "sharp": 18,
+   "elemental": 0
+  },
+  "parent": "AnimalBase",
+  "label": "chitinid razorwing",
+  "source": "Rim3D",
+  "description": "A giant flying hive insect: it hovers round its prey slashing with two jackknife talons and curls its abdomen forward to sting with acid.",
+  "stats": {
+   "moveSpeed": 0.29,
+   "marketValue": 0
+  },
+  "race": {
+   "body": "QuadrupedAnimal",
+   "hitboxes": "FlyingInsectHitboxes",
+   "baseBodySize": 0.5,
+   "baseHealthScale": 0.9,
+   "lifeExpectancy": 3,
+   "diet": "Carnivore",
+   "foodPerDay": 0.1,
+   "wildness": 1.0,
+   "trainability": "None",
+   "lifeStages": [
+    {
+     "stage": "adult",
+     "minAgeYears": 0,
+     "bodySizeFactor": 1.0,
+     "healthScaleFactor": 1.0,
+     "foodFactor": 1.0
+    }
+   ],
+   "combatPower": 110,
+   "chitinid": true
+  },
+  "tools": [
+   {
+    "label": "left talon",
+    "capacities": [
+     "Slash"
+    ],
+    "power": 10,
+    "cooldownTime": 50,
+    "armorPenetration": 0.15
+   },
+   {
+    "label": "right talon",
+    "capacities": [
+     "Slash"
+    ],
+    "power": 10,
+    "cooldownTime": 50,
+    "armorPenetration": 0.15
+   },
+   {
+    "label": "acid stinger",
+    "capacities": [
+     "Acid"
+    ],
+    "power": 14,
+    "cooldownTime": 80,
+    "armorPenetration": 0.25,
+    "chanceFactor": 0.6
+   }
+  ],
+  "unverified": [],
+  "ours": [
+   "everything: an insect of ours, not in RimWorld (sneed 2026-12-04, Neon high model); numbers set beside the brood warrior's (Megaspider)"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Animal_Chitinid_Idle",
+    "hurt": "Animal_Chitinid_Hurt",
+    "death": "Animal_Chitinid_Death",
+    "burning": "Pawn_Burning"
+   }
+  },
+  "flight": {
+   "height": 1.5
+  }
+ },
+ {
+  "defName": "Chitinid_Ravager",
+  "naturalMitigation": {
+   "blunt": 18,
+   "sharp": 36,
+   "elemental": 0
+  },
+  "parent": "AnimalBase",
+  "label": "chitinid ravager",
+  "source": "Rim3D",
+  "description": "A heavy armoured hive brute: it scuttles in fast on four legs, rears up and tears into people with two huge scythe claws.",
+  "stats": {
+   "moveSpeed": 0.208,
+   "marketValue": 0
+  },
+  "race": {
+   "body": "QuadrupedAnimal",
+   "hitboxes": "LargeQuadrupedHitboxes",
+   "baseBodySize": 1.4,
+   "baseHealthScale": 2.2,
+   "lifeExpectancy": 3,
+   "diet": "Carnivore",
+   "foodPerDay": 0.1,
+   "wildness": 1.0,
+   "trainability": "None",
+   "lifeStages": [
+    {
+     "stage": "adult",
+     "minAgeYears": 0,
+     "bodySizeFactor": 1.0,
+     "healthScaleFactor": 1.0,
+     "foodFactor": 1.0
+    }
+   ],
+   "combatPower": 180,
+   "chitinid": true
+  },
+  "tools": [
+   {
+    "label": "left scythe claw",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 17,
+    "cooldownTime": 70,
+    "armorPenetration": 0.25
+   },
+   {
+    "label": "right scythe claw",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 17,
+    "cooldownTime": 70,
+    "armorPenetration": 0.25
+   },
+   {
+    "label": "mandibles",
+    "capacities": [
+     "Bite"
+    ],
+    "power": 12,
+    "cooldownTime": 70,
+    "armorPenetration": 0.18,
+    "chanceFactor": 0.4
+   }
+  ],
+  "unverified": [],
+  "ours": [
+   "everything: an insect of ours, not in RimWorld (sneed 2026-12-04, Neon high model); numbers set beside the brood warrior's (Megaspider)"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Animal_Chitinid_Idle",
+    "hurt": "Animal_Chitinid_Hurt",
+    "death": "Animal_Chitinid_Death",
+    "burning": "Pawn_Burning"
+   }
+  }
+ },
+ {
+  "defName": "Mech_Seraph",
+  "naturalMitigation": {
+   "blunt": 12,
+   "sharp": 24,
+   "elemental": 10,
+   "fire": 1000,
+   "toxic": -25,
+   "electric": -50
+  },
+  "label": "remnant seraph",
+  "source": "Rim3D",
+  "description": "A floating white war sphere of the Remnant. Its scope orbits all the way round its body to fire pulse lasers, and it raises a magnetic field that turns bullets aside.",
+  "category": "Pawn",
+  "stats": {
+   "moveSpeed": 0.11,
+   "marketValue": 1200,
+   "mass": 260.0,
+   "filthRate": 0,
+   "comfyTemperatureMin": -270,
+   "comfyTemperatureMax": 1000
+  },
+  "race": {
+   "intelligence": "Mechanoid",
+   "mechanical": true,
+   "body": "QuadrupedAnimal",
+   "hitboxes": "SeraphHitboxes",
+   "bodyRadiusM": 0.65,
+   "baseBodySize": 1.0,
+   "baseHealthScale": 1.0,
+   "combatPower": 160,
+   "weapon": "Gun_PulseLaser"
+  },
+  "tools": [
+   {
+    "label": "shell",
+    "capacities": [
+     "Blunt"
+    ],
+    "power": 10,
+    "cooldownTime": 80,
+    "armorPenetration": 0.12
+   }
+  ],
+  "flight": {
+   "height": 1.6
+  },
+  "magField": {
+   "radius": 2.0,
+   "deflect": 0.6,
+   "onSeconds": 8,
+   "offSeconds": 12
+  },
+  "unverified": [],
+  "ours": [
+   "everything: sneed's own design (2026-12-04), RimWorld has no such machine; hull like a striker's, a little tougher",
+   "magField: up 8 s in every 20; a bullet from outside 2 m is turned aside 60% of the time (no damage); shots from inside it and blasts are not",
+   "flight.height: it floats 1.6 m up (its hitboxes are there)"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Animal_Mech_Idle",
+    "loop": "Drone_Buzz",
+    "hurt": "Animal_Mech_Hurt",
+    "death": "Animal_Mech_Death",
+    "burning": "Pawn_Burning"
+   }
+  }
+ },
+ {
+  "defName": "Gun_PulseLaser",
+  "hold": {
+   "style": "Hold_Rifle",
+   "off": [
+    25,
+    0,
+    0
+   ]
+  },
+  "parent": "GunBase",
+  "label": "pulse laser",
+  "source": "Rim3D",
+  "weaponSlot": "Primary",
+  "stats": {
+   "mass": 10,
+   "rangedWeaponCooldown": 90,
+   "accuracyTouch": 0.7,
+   "accuracyShort": 0.82,
+   "accuracyMedium": 0.8,
+   "accuracyLong": 0.7
+  },
+  "verbs": [
+   {
+    "range": 30.9,
+    "warmupTime": 40,
+    "burstShotCount": 3,
+    "defaultProjectile": "Bullet_PulseLaser",
+    "secondsBetweenBurstShots": 6
+   }
+  ],
+  "recoilPerShot": 0.0,
+  "recoilKicks": [
+   {
+    "up": 0.1,
+    "side": 0.02
+   }
+  ],
+  "magazineSize": 9999,
+  "reloadTime": 30,
+  "mechOnly": true,
+  "unverified": [],
+  "ours": [
+   "everything: the seraph's own gun (sneed 2026-12-04), set near the charge rifle's numbers"
+  ],
+  "visual": {
+   "sound": {
+    "shot": "Shot_Charge"
+   },
+   "plasma": true
+  }
+ },
+ {
+  "defName": "PsychicDroner",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner/SM_PsychicDroner.SM_PsychicDroner",
+   "scale": 2.5
+  },
+  "parent": "BuildingBase",
+  "label": "resonance droner",
+  "source": "RimWorld wiki",
+  "size": [
+   6,
+   6
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 1500,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "resonance drone: mood -22 for one gender within the map, until destroyed"
+  },
+  "unverified": [],
+  "ours": [
+   "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
+   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+  ],
+  "note": "Wiki-checked 2026-12-04: 6x6, 1500 hp, 0% flammable, mechanoid cluster condition causer (resonance drone: mood -22 for one gender within the map, until destroyed). Not buildable (Codex model)."
+ },
+ {
+  "defName": "WeatherController",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/WeatherController/SM_WeatherController.SM_WeatherController",
+   "scale": 2.5
+  },
+  "parent": "BuildingBase",
+  "label": "weather controller",
+  "source": "RimWorld wiki",
+  "size": [
+   6,
+   6
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 1500,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "forces fog, foggy rain and storms"
+  },
+  "unverified": [],
+  "ours": [
+   "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
+   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+  ],
+  "note": "Wiki-checked 2026-12-04: 6x6, 1500 hp, 0% flammable, mechanoid cluster condition causer (forces fog, foggy rain and storms). Not buildable (Codex model)."
+ },
+ {
+  "defName": "SmokeSpewer",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SmokeSpewer/SM_SmokeSpewer.SM_SmokeSpewer",
+   "scale": 2.5
+  },
+  "parent": "BuildingBase",
+  "label": "smoke spewer",
+  "source": "RimWorld wiki",
+  "size": [
+   6,
+   5
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 1500,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "smoke cuts light by 14%"
+  },
+  "unverified": [],
+  "ours": [
+   "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
+   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+  ],
+  "note": "Wiki-checked 2026-12-04: 6x5, 1500 hp, 0% flammable, mechanoid cluster condition causer (smoke cuts light by 14%). Not buildable (Codex model)."
+ },
+ {
+  "defName": "SunBlocker",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SunBlocker/SM_SunBlocker.SM_SunBlocker",
+   "scale": 2.5
+  },
+  "parent": "BuildingBase",
+  "label": "sun blocker",
+  "source": "RimWorld wiki",
+  "size": [
+   6,
+   4
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 1500,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "blocks all sunlight"
+  },
+  "unverified": [],
+  "ours": [
+   "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
+   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+  ],
+  "note": "Wiki-checked 2026-12-04: 6x4, 1500 hp, 0% flammable, mechanoid cluster condition causer (blocks all sunlight). Not buildable (Codex model)."
+ },
+ {
+  "defName": "EMIDynamo",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/EMIDynamo/SM_EMIDynamo.SM_EMIDynamo",
+   "scale": 2.5
+  },
+  "parent": "BuildingBase",
+  "label": "EMI dynamo",
+  "source": "RimWorld wiki",
+  "size": [
+   6,
+   4
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 1500,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "shuts down electrical devices; EMP blast radius 10 when destroyed"
+  },
+  "unverified": [],
+  "ours": [
+   "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
+   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+  ],
+  "note": "Wiki-checked 2026-12-04: 6x4, 1500 hp, 0% flammable, mechanoid cluster condition causer (shuts down electrical devices; EMP blast radius 10 when destroyed). Not buildable (Codex model)."
+ },
+ {
+  "defName": "MechAssembler",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/MechAssembler/SM_MechAssembler.SM_MechAssembler"
+  },
+  "parent": "BuildingBase",
+  "label": "remnant assembler",
+  "source": "RimWorld wiki",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 0.0,
+   "workToBuild": 1,
+   "beauty": -20
+  },
+  "warCluster": {
+   "effect": "makes one remnant machine a day, four at most"
+  },
+  "costs": {
+   "ComponentIndustrial": 1,
+   "Plasteel": 10
+  },
+  "unverified": [
+   "costs: the deconstruct yield, rounded"
+  ],
+  "ours": [
+   "warCluster: comes with remnant clusters; making machines is not simulated yet (BACKLOG)"
+  ],
+  "note": "Wiki-checked 2026-12-04: 3x3, 260 hp, beauty -20, makes a mechanoid a day (stops after 4); deconstructs to 1.5 components and 10 plasteel. Not buildable (Codex model)."
+ },
+ {
+  "defName": "Gun_AutoChargeTurret",
+  "label": "auto charge turret gun",
+  "source": "RimWorld wiki",
+  "category": "Item",
+  "stackLimit": 1,
+  "turretGun": true,
+  "visual": {
+   "sound": {
+    "shot": "Shot_Charge"
+   },
+   "plasma": true
+  },
+  "stats": {
+   "maxHitPoints": 100,
+   "rangedWeaponCooldown": 120,
+   "accuracyTouch": 0.6,
+   "accuracyShort": 0.7,
+   "accuracyMedium": 0.65,
+   "accuracyLong": 0.55
+  },
+  "verbs": [
+   {
+    "range": 28.9,
+    "warmupTime": 40,
+    "burstShotCount": 3,
+    "secondsBetweenBurstShots": 6,
+    "defaultProjectile": "Bullet_ChargeRifle"
+   }
+  ],
+  "unverified": [
+   "stats",
+   "verbs"
+  ],
+  "ours": [
+   "turretGun",
+   "the charge rifle's bolt"
+  ]
+ },
+ {
+  "defName": "Turret_ChargeBlaster",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Turret_ChargeBlaster/SM_Turret_ChargeBlaster.SM_Turret_ChargeBlaster"
+  },
+  "parent": "BuildingBase",
+  "label": "auto charge turret",
+  "source": "RimWorld wiki",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 180,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "turret": {
+   "gun": "Gun_AutoChargeTurret",
+   "shootingSkill": 8,
+   "muzzleHeight": 1.6
+  },
+  "warCluster": {
+   "effect": "a remnant cluster's turret"
+  },
+  "unverified": [],
+  "ours": [
+   "turret: the gun numbers are guesses near the charge rifle"
+  ],
+  "note": "Wiki-checked 2026-12-04: the mechanoid cluster's auto charge turret, 2x2, 180 hp (Codex model 'charge blaster turret'). Not buildable."
+ },
+ {
+  "defName": "CryptosleepCasket",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/CryptosleepCasket/SM_CryptosleepCasket.SM_CryptosleepCasket"
+  },
+  "parent": "BuildingBase",
+  "label": "cryptosleep casket",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 250,
+   "flammability": 0.5,
+   "workToBuild": 1600,
+   "marketValue": 710
+  },
+  "designationCategory": "Misc",
+  "costs": {
+   "Steel": 180,
+   "Uranium": 5,
+   "ComponentIndustrial": 4,
+   "ComponentSpacer": 1
+  },
+  "researchPrerequisite": "ShipCryptosleep",
+  "explosion": {
+   "damageDef": "Burn",
+   "damage": 10,
+   "armorPenetration": 0.0,
+   "radius": 2.66
+  },
+  "explodeWhenDestroyed": true,
+  "unverified": [],
+  "ours": [
+   "explodeWhenDestroyed: the wiki's flame burst comes at 50 hp or less; ours when destroyed"
+  ],
+  "note": "Wiki-checked 2026-12-04: 1x2, 250 hp, 50% flammable, 180 steel + 5 uranium + 4 components + 1 advanced component, 3200 ticks (1600 steps), 710 silver; bursts into flame (10, radius 2.66). Sleeping in it is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "InfiniteChemreactor",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/SM_InfiniteChemreactor.SM_InfiniteChemreactor"
+  },
+  "parent": "BuildingBase",
+  "label": "infinite chemreactor",
+  "source": "RimWorld wiki",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 1.0,
+   "mass": 35,
+   "beauty": -10,
+   "marketValue": 1500,
+   "workToBuild": 1
+  },
+  "power": {
+   "consumption": 300
+  },
+  "explosion": {
+   "damageDef": "Burn",
+   "damage": 10,
+   "armorPenetration": 0.0,
+   "radius": 8
+  },
+  "explodeWhenDestroyed": true,
+  "unverified": [],
+  "note": "Wiki-checked 2026-12-04: 2x2, 200 hp, 100% flammable, 35 kg, beauty -10, 300 W, 75 chemfuel every 10 days, 1500 silver; flame burst radius 8. Quest reward only; making chemfuel is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "Lightball",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Lightball/SM_Lightball.SM_Lightball"
+  },
+  "parent": "BuildingBase",
+  "label": "lightball",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.35,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.0,
+   "mass": 5,
+   "workToBuild": 500,
+   "marketValue": 93
+  },
+  "designationCategory": "Joy",
+  "costs": {
+   "Steel": 30,
+   "ComponentIndustrial": 1
+  },
+  "power": {
+   "consumption": 60
+  },
+  "researchPrerequisite": "Electricity",
+  "glower": {
+   "radius": 4.69,
+   "lift": 1.2,
+   "color": [
+    0.9,
+    0.4,
+    1.0
+   ]
+  },
+  "unverified": [],
+  "ours": [
+   "glower.color: party violet"
+  ],
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 100 hp, 5 kg, 30 steel + 1 component, 1000 ticks, 60 W, light radius 4.69. Dance parties are not simulated yet (Codex model)."
+ },
+ {
+  "defName": "Loudspeaker",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker/SM_Loudspeaker.SM_Loudspeaker"
+  },
+  "parent": "BuildingBase",
+  "label": "loudspeaker",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.35,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.0,
+   "mass": 15,
+   "workToBuild": 500,
+   "marketValue": 220
+  },
+  "designationCategory": "Joy",
+  "costs": {
+   "Steel": 80,
+   "ComponentIndustrial": 2
+  },
+  "power": {
+   "consumption": 150
+  },
+  "researchPrerequisite": "Electricity",
+  "unverified": [],
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 100 hp, 15 kg, 80 steel + 2 components, 1000 ticks, 150 W. Party quality is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "Burnbong",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Burnbong/SM_Burnbong.SM_Burnbong"
+  },
+  "parent": "BuildingBase",
+  "label": "burnbong",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 50,
+   "flammability": 1.0,
+   "mass": 25,
+   "workToBuild": 5000,
+   "marketValue": 310
+  },
+  "designationCategory": "Joy",
+  "costs": {
+   "WoodLog": 30,
+   "SmokeleafLeaves": 150
+  },
+  "unverified": [
+   "stats.flammability: the wiki gives none"
+  ],
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 50 hp, 25 kg, 30 wood + 150 smokeleaf leaves, 10000 ticks, 310 silver. The smokeleaf ritual is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "Autobong",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Autobong/SM_Autobong.SM_Autobong"
+  },
+  "parent": "BuildingBase",
+  "label": "autobong",
+  "source": "RimWorld wiki",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 0.0,
+   "workToBuild": 400
+  },
+  "designationCategory": "Joy",
+  "costs": {
+   "Steel": 100,
+   "SmokeleafLeaves": 25,
+   "ComponentIndustrial": 3
+  },
+  "power": {
+   "consumption": 150
+  },
+  "researchPrerequisite": "Microelectronics",
+  "glower": {
+   "radius": 7.17,
+   "lift": 0.6,
+   "color": [
+    1.0,
+    0.55,
+    0.25
+   ]
+  },
+  "unverified": [
+   "costs: 100 of any metal or wood; steel here"
+  ],
+  "note": "Wiki-checked 2026-12-04 (Ideology): 2x2, 80 hp, 100 stuff + 25 smokeleaf + 3 components, 800 ticks, 150 W, light radius 7.17, holds 25 smokeleaf. Its smoke is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "Reliquary",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Reliquary/SM_Reliquary.SM_Reliquary"
+  },
+  "parent": "BuildingBase",
+  "label": "reliquary",
+  "source": "RimWorld wiki",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 350,
+   "flammability": 1.0,
+   "workToBuild": 20000
+  },
+  "designationCategory": "Misc",
+  "costs": {
+   "BlocksGranite": 300,
+   "Gold": 75
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "unverified": [
+   "costs: 300 of any metal or stone; granite blocks here"
+  ],
+  "note": "Wiki-checked 2026-12-04 (Ideology): 3x2, 350 hp, 100% flammable, 300 metal or stone + 75 gold, 40000 ticks. Relics and their mood are not simulated yet (Codex model)."
+ },
+ {
+  "defName": "SlabBed",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SlabBed/SM_SlabBed.SM_SlabBed"
+  },
+  "parent": "BuildingBase",
+  "label": "slab bed",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 1.0,
+   "mass": 30,
+   "workToBuild": 200,
+   "comfort": 0.0
+  },
+  "designationCategory": "Furniture",
+  "costs": {
+   "BlocksGranite": 30
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "bed": {
+   "slots": 1
+  },
+  "unverified": [
+   "costs: 30 of any metal, wood or stone; granite blocks here",
+   "bed: sleepable like a bed"
+  ],
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x2, 140 hp, 30 kg, 30 stuff, 400 ticks, comfort 0, immunity x1.07, +8 hp a day healing. The ascetic's mood is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "PsychicEmanator",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/SM_PsychicEmanator.SM_PsychicEmanator"
+  },
+  "parent": "BuildingBase",
+  "label": "resonance emanator",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.0,
+   "mass": 15,
+   "marketValue": 1300,
+   "workToBuild": 1
+  },
+  "power": {
+   "consumption": 200
+  },
+  "glower": {
+   "radius": 2.5,
+   "lift": 1.0,
+   "color": [
+    0.45,
+    0.6,
+    1.0
+   ]
+  },
+  "unverified": [],
+  "ours": [
+   "glower: its orb's soft blue light"
+  ],
+  "note": "Wiki-checked 2026-12-04: 1x1, 100 hp, 15 kg, 200 W, mood +5 within 14.9 m, 1300 silver. Quest reward only; the calm is not simulated yet (Codex model)."
+ },
+ {
+  "defName": "SerumCentrifuge",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SerumCentrifuge/SM_SerumCentrifuge.SM_SerumCentrifuge"
+  },
+  "parent": "BuildingBase",
+  "label": "serum centrifuge",
+  "source": "RimWorld wiki",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 0.5,
+   "workToBuild": 2000
+  },
+  "designationCategory": "Production",
+  "costs": {
+   "Steel": 100,
+   "ComponentIndustrial": 4
+  },
+  "power": {
+   "consumption": 200
+  },
+  "unverified": [
+   "size",
+   "stats",
+   "costs",
+   "power"
+  ],
+  "note": "Anomaly's serum centrifuge (Codex model). The wiki page could not be read on 2026-12-04, so its numbers are guesses (unverified). Making serums is not simulated yet."
+ },
+ {
+  "defName": "PsychicAnimalPulser",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PsychicAnimalPulser/SM_PsychicAnimalPulser.SM_PsychicAnimalPulser"
+  },
+  "parent": "ItemBase",
+  "label": "resonance animal pulser",
+  "source": "RimWorld wiki",
+  "stats": {
+   "maxHitPoints": 80,
+   "mass": 0.5,
+   "marketValue": 700,
+   "flammability": 0.0
+  },
+  "unverified": [],
+  "note": "Wiki-checked 2026-12-04: single use, 80 hp, 0.5 kg, 700 silver, drives wild animals into a manhunting rage (Codex model). Using it is not simulated yet."
+ }
+]

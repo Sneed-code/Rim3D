@@ -521,6 +521,11 @@ public:
 
     // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
     // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
+    // A magnetic field round a pawn (the remnant seraph, docs/design/monsters.md "Seraph"): asked for every bullet about
+    // to hit `target`, fired from (fromX, fromY); true turns it aside (no damage, a Field hit). Unset: never.
+    void setFieldDeflect(std::function<bool(Entity target, float fromX, float fromY, uint64_t seed)> deflect) {
+        fieldDeflect_ = std::move(deflect);
+    }
     void setAirTargets(std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> test,
                        std::function<void(uint32_t, float, Entity)> hit) {
         airTest_ = std::move(test);
@@ -693,6 +698,7 @@ private:
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
+    std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
     std::function<void(uint32_t, float, Entity)> airHit_;
     uint64_t airHits_ = 0;
     std::function<bool(Entity, std::string*)> rollGate_;
