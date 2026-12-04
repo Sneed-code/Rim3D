@@ -93,6 +93,7 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
             rules_.sidestepClip[i] = r->text((std::string("sidestepClip.") + sides[2 + i]).c_str(), rules_.sidestepClip[i]);
         }
         for (int i = 0; i < 4; ++i) {
+            rules_.lockedRollClip[i] = r->text((std::string("lockedRollClip.") + sides[i]).c_str(), rules_.lockedRollClip[i]);
             rules_.staggerClip[i] = r->text((std::string("staggerClip.") + sides[i]).c_str(), rules_.staggerClip[i]);
             rules_.flinchClip[i] = r->text((std::string("flinchClip.") + sides[i]).c_str(), rules_.flinchClip[i]);
             rules_.knockdownClip[i] = r->text((std::string("knockdownClip.") + sides[i]).c_str(), rules_.knockdownClip[i]);

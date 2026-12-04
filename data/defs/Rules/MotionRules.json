@@ -7,6 +7,7 @@
     "animalScalePerRoot": 1.0,
     "rollClip": "Motion_Roll",
     "sidestepClip": {"left": "Motion_SidestepLeft", "right": "Motion_SidestepRight"},
+    "lockedRollClip": {"back": "Motion_DodgeBack", "forward": "Motion_Roll", "left": "Motion_DodgeLeft", "right": "Motion_DodgeRight"},
     "staggerClip": {"back": "Motion_StaggerBack", "forward": "Motion_StaggerForward", "left": "Motion_StaggerLeft", "right": "Motion_StaggerRight"},
     "flinchClip": {"back": "Motion_FlinchBack", "forward": "Motion_FlinchForward", "left": "Motion_FlinchLeft", "right": "Motion_FlinchRight"},
     "knockdownClip": {"back": "Motion_KnockdownBack", "forward": "Motion_KnockdownForward", "left": "Motion_KnockdownLeft", "right": "Motion_KnockdownRight"},
@@ -18,7 +19,7 @@
     "sidestepMetres": 0.7, "sidestepSteps": 9,
     "blastSteps": 12,
     "ours": ["stepMetres", "bodyRadius", "minBodyRadius", "maxBodyRadius", "heightFollow", "animalScalePerRoot", "staggerMetres", "staggerSteps",
-             "knockdownMetres", "knockdownSteps", "sidestepMetres", "sidestepSteps", "blastSteps", "getUpSeconds", "getUpTurn", "getUpClips"],
+             "knockdownMetres", "knockdownSteps", "sidestepMetres", "sidestepSteps", "blastSteps", "getUpSeconds", "getUpTurn", "getUpClips", "lockedRollClip"],
     "getUpNote": "Each fall gets up from the pose it ends in (PC 2026-11-28, -run=MotionClips POSE lines): the back fall ends on the back, head 158 degrees round from the facing, the Game Animation Sample's up-from-the-back starts head 178 round, so it is turned 25 right; the forward fall and up-from-the-front both lie face down, head ahead (5); the left fall ends on the back, head to the left (up-from-the-back turned 106); the right fall face down, head to the right (up-from-the-front turned 101). The sample's left and right get-ups start on the side, which no fall ends in. The clips are cut at 3 s (standing by 2.75 s)"
   }
 ]
