@@ -14,6 +14,7 @@
 #include "ProtagonistSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
+#include "StrandHair.h"
 
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -496,9 +497,10 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		{
 			Fail(FString::Printf(TEXT("feel_roll: the camera ducked %.1f degrees (none wanted) and the blur reached %.2f"), -State->MinFeelPitch, State->MaxBlur));
 		}
-		if (State->MaxCameraTrail < 20.0 || State->MaxCameraTrail > 145.0 || State->CameraTrailAtEnd > 5.0)
+		// sneed 2026-12-04: the view must never glide on by itself after the roll: it follows as tightly as a run.
+		if (State->MaxCameraTrail > 60.0 || State->CameraTrailAtEnd > 5.0)
 		{
-			Fail(FString::Printf(TEXT("feel_roll: the camera trailed the body by up to %.0f cm and %.0f cm at the end (a soft follow of 20 to 140 cm that settles)"), State->MaxCameraTrail, State->CameraTrailAtEnd));
+			Fail(FString::Printf(TEXT("feel_roll: the camera trailed the body by up to %.0f cm and %.0f cm at the end (at most 60 cm, settled)"), State->MaxCameraTrail, State->CameraTrailAtEnd));
 		}
 		const colony::ThingView* Me = MyView();
 		if (!Me || Me->rollPhase != 0)
@@ -507,6 +509,146 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Roll));
+
+	// 5a. Locked on, rolling sideways (sneed 2026-12-04, Elden Ring: "I am just always facing even when rolling"): the drawn
+	// body faces the target the whole roll and after it, the view does not turn by itself, and strand hair is never put
+	// back to its resting shape.
+	struct FLockRoll
+	{
+		colony::Entity Target = colony::kNoEntity;
+		bool bSent = false;
+		bool bEnded = false;
+		float EndedAt = -1.0f;
+		float MaxFacingError = 0.0f;
+		float MaxAfterError = 0.0f;
+		float CameraYawAtEnd = 0.0f;
+		float MaxCameraTurnAfter = 0.0f;
+		int32 HairResetsBefore = 0;
+		FVector RollFrom = FVector::ZeroVector;
+		double Sideways = 0.0;
+	};
+	const TSharedRef<FLockRoll> Lock = MakeShared<FLockRoll>();
+	FPhase LockRoll;
+	LockRoll.Name = TEXT("feel_roll_locked");
+	LockRoll.WarmupSeconds = 1.0f;
+	LockRoll.MeasureSeconds = 3.5f;
+	LockRoll.ScreenshotAt = 1.0f;
+	LockRoll.Setup = [=, this]()
+	{
+		*Lock = FLockRoll();
+		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			return;
+		}
+		// The middle of the three men 14 m east.
+		float Best = 1.0e9f;
+		for (const colony::ThingView& V : Bridge()->GetCurrentSnapshot().things)
+		{
+			if (V.id == State->Me || V.dead || V.downed || !Pawns() || !Pawns()->FindPawn(V.id))
+			{
+				continue;
+			}
+			const float D = FMath::Square(V.x - (Me->x + 14.0f)) + FMath::Square(V.y - Me->y);
+			if (D < Best)
+			{
+				Best = D;
+				Lock->Target = V.id;
+			}
+		}
+		colony::FocusCommand Focus;
+		Focus.pawn = State->Me;
+		Focus.target = Lock->Target;
+		Focus.mode = colony::FocusMode::Set;
+		Bridge()->Submit(Focus);
+		if (const UStrandHairSubsystem* Hair = GetWorld()->GetSubsystem<UStrandHairSubsystem>())
+		{
+			Lock->HairResetsBefore = Hair->GetHairResets();
+		}
+	};
+	LockRoll.OnFrame = [=, this]()
+	{
+		Watch();
+		const colony::ThingView* Me = MyView();
+		const colony::ThingView* Target = Lock->Target != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(Lock->Target) : nullptr;
+		const ASimPawnActor* Drawn = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
+		AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr;
+		if (!Me || !Target || !Drawn || !Body)
+		{
+			return;
+		}
+		if (!Lock->bSent && PhaseTime > 0.5f && Me->focusTarget == Lock->Target)
+		{
+			Bridge()->GetBlendedLocation(State->Me, Lock->RollFrom);
+			Lock->bSent = Fight()->Roll(FVector2D(-1.0, 0.0));  // A: left of the view, across the target
+		}
+		if (!Lock->bSent)
+		{
+			return;
+		}
+		const FVector At = Drawn->GetActorLocation();
+		FVector TargetAt;
+		if (!Bridge()->GetBlendedLocation(Lock->Target, TargetAt))
+		{
+			return;
+		}
+		const float Want = FMath::RadiansToDegrees(FMath::Atan2(TargetAt.Y - At.Y, TargetAt.X - At.X));
+		const float Error = FMath::Abs(FMath::FindDeltaAngleDegrees(Drawn->GetActorRotation().Yaw, Want));
+		if (Me->rollPhase != 0)
+		{
+			Lock->MaxFacingError = FMath::Max(Lock->MaxFacingError, Error);
+			FVector Now;
+			Bridge()->GetBlendedLocation(State->Me, Now);
+			Lock->Sideways = FMath::Max(Lock->Sideways, FVector::Dist2D(Now, Lock->RollFrom));
+		}
+		else if (!Lock->bEnded)
+		{
+			Lock->bEnded = true;
+			Lock->EndedAt = PhaseTime;
+			Lock->CameraYawAtEnd = Body->GetYaw();
+		}
+		else if (PhaseTime - Lock->EndedAt < 1.2f)
+		{
+			Lock->MaxAfterError = FMath::Max(Lock->MaxAfterError, Error);
+			Lock->MaxCameraTurnAfter = FMath::Max(Lock->MaxCameraTurnAfter, FMath::Abs(FMath::FindDeltaAngleDegrees(Lock->CameraYawAtEnd, Body->GetYaw())));
+		}
+		UE_LOG(LogTemp, Display, TEXT("LOCKROLL t=%.3f phase=%d clip=%u facingErr=%.1f camYaw=%.1f trail=%.0f"), PhaseTime, static_cast<int32>(Me->rollPhase),
+			Me->motionClip.value, Error, Body->GetYaw(), Body->GetCameraTrail());
+	};
+	LockRoll.Verify = [=, this]()
+	{
+		const UStrandHairSubsystem* Hair = GetWorld()->GetSubsystem<UStrandHairSubsystem>();
+		const int32 Resets = Hair ? Hair->GetHairResets() - Lock->HairResetsBefore : 0;
+		Notes.Add(FString::Printf(TEXT("feel_roll_locked: moved %.0f cm sideways, facing off the target by up to %.1f degrees in the roll and %.1f after it, "
+									   "the view turned %.1f degrees by itself after it, hair reset %d times, strand wearers eased off a spin for %d frames"),
+			Lock->Sideways, Lock->MaxFacingError, Lock->MaxAfterError, Lock->MaxCameraTurnAfter, Resets, Hair ? Hair->GetTurnHoldFrames() : -1));
+		if (!Lock->bSent || !Lock->bEnded)
+		{
+			Fail(TEXT("feel_roll_locked: the locked-on roll was not sent or did not end"));
+			return;
+		}
+		if (Lock->MaxFacingError > 12.0f || Lock->MaxAfterError > 6.0f)
+		{
+			Fail(FString::Printf(TEXT("feel_roll_locked: the body turned off the target by %.1f degrees in the roll and %.1f after it"), Lock->MaxFacingError, Lock->MaxAfterError));
+		}
+		if (Lock->MaxCameraTurnAfter > 3.0f)
+		{
+			Fail(FString::Printf(TEXT("feel_roll_locked: the view turned %.1f degrees by itself after the roll"), Lock->MaxCameraTurnAfter));
+		}
+		if (Resets > 0)
+		{
+			Fail(FString::Printf(TEXT("feel_roll_locked: strand hair was put back to its resting shape %d times"), Resets));
+		}
+		if (Lock->Sideways < 80.0)
+		{
+			Fail(FString::Printf(TEXT("feel_roll_locked: the roll moved only %.0f cm"), Lock->Sideways));
+		}
+		colony::FocusCommand Clear;
+		Clear.pawn = State->Me;
+		Clear.mode = colony::FocusMode::Clear;
+		Bridge()->Submit(Clear);
+	};
+	Phases.Add(MoveTemp(LockRoll));
 
 	// 5b. The same roll with the walk key held through it and after it, as a player does (sneed 2026-11-24: "rolling still
 	// snaps my character back to a different point when it finishes", and the arm on a two-handed weapon went through the

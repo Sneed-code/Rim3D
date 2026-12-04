@@ -21,6 +21,24 @@
       "to": 0.55
     },
     {
+      "defName": "Motion_DodgeBack",
+      "anim": "Mixamo/Longbow/A_ProLongbowStandingDodgeBackward",
+      "from": 0.1,
+      "to": 1.15
+    },
+    {
+      "defName": "Motion_DodgeLeft",
+      "anim": "Mixamo/Longbow/A_ProLongbowStandingDodgeLeft",
+      "from": 0.0,
+      "to": 0.95
+    },
+    {
+      "defName": "Motion_DodgeRight",
+      "anim": "Mixamo/Longbow/A_ProLongbowStandingDodgeRight",
+      "from": 0.0,
+      "to": 0.95
+    },
+    {
       "defName": "Motion_StaggerBack",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromFront",
       "from": 0.1,
