@@ -334,6 +334,9 @@ public:
 	/** How tall the body is drawn, times the 1.80 m man (the looks' height; 1 before the looks arrive). Weapons and
 	 *  shields place themselves by it (docs/design/gear-size.md). */
 	float GetBodyScale() const { return bHasLooks ? Looks.Height : 1.0f; }
+	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
+	 *  the spine bend. */
+	float GetKissBend() const { return KissBend; }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -602,6 +605,8 @@ private:
 	/** Seconds the drawn guard stays up after the sim's block ends. */
 	float BlockHoldLeft = 0.0f;
 	float StanceHeight = 1.0f;
+	float KissBend = 0.0f;
+	bool bKissingNow = false;
 	float DodgeAge = kDodgeSeconds;
 	float DodgeSide = 1.0f;
 	float HitStopLeft = 0.0f;
@@ -680,6 +685,8 @@ private:
 	// Fight faces (docs/design/focus.md "Faces"): the pain face after a hit and the angry face in melee, eased 0 to 1 and
 	// laid on the MakeHuman body's Face_ morphs over the face it had before (kept in FaceBase while either shows).
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
+	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;

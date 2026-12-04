@@ -39,6 +39,19 @@ fly off as real pieces with a small burst, and loose plates land instead of fall
 machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
 burning pools. The breacher is being remade on Neon high (more detailed).
 
+Relationships, harems, libido, self-lovin and kisses (sneed, 2026-12-04; sim, data, Unreal; `lovin.md` "Harems",
+"Libido" and "Kisses", `mood.md` "Tooltips"): **men love women only; women love men and, less often, women** (more so when
+women outnumber men; gay, bisexual and asexual are out for now). **A man can take many women** (lovers and wives) without
+it being cheating; each harem woman's lovin, wedding and wedding party moods and lovin opinion count half, and while her man
+has had lovin with another wife since her last turn she has **harem jealousy** (-2). **The man takes his women in turn, one a
+night** in his double bed (the beds swap; the others sleep in his room, which counts as a bedroom), skipping anyone away.
+Harem women can love each other too. **New Libido bar**: fills in 3 days, lovin lowers it 40% (20% in a harem), at 0% no lovin,
+women want it over 40%, a harem's man over 20%; full is **Sexually Frustrated** (-2). A single colonist over 50% at bedtime
+has **self-lovin**, alone under the covers for 45 seconds. Lovin stays abstract (under the covers, a small heart now shows
+over them). **Daytime kisses**: partners near each other walk over, step close, face each other and kiss (Mixamo Kiss clips);
+each upper body leans by a closed loop on the drawn heads so any two heights meet. **Mood lines have tooltips** (the new
+moods have funny ones).
+
 Shot pawns no longer fling an arm out, blast damage numbers, scorch marks on the ground, you in the battle, capture and
 rescue (sneed, 2026-12-03; sim, Unreal; `body-health.md` "Patching" and "Damage numbers", `blast-draw.md`,
 `battlefield.md` "You in the battle", `pawn-carry.md` "Capture and rescue"): **the arm thrown out to the side after a

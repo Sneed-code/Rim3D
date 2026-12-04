@@ -906,11 +906,42 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     social_ = std::make_unique<SocialSystem>(*things_, *rooms_, *health_, *melee_, *mood_, *jobs_, *defs_, time_,
                                              splitMix64(settings.seed ^ 0x736F6369616CULL));
     social_->setEventLog(&events_);
-    jobs_->setPartnerOf([this](Entity pawn) { return social_->partner(pawn); });
+    // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
+    jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
+    jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
+    // A harem woman picks a free bed in her man's room first.
+    jobs_->setBedPreferred([this](Entity pawn, Entity bed) {
+        const Entity man = social_->haremMan(pawn);
+        if (man == kNoEntity || man == pawn) {
+            return false;
+        }
+        const Entity his = jobs_->bedOf(man);
+        const entt::registry& reg = things_->registry();
+        if (his == kNoEntity || !reg.all_of<Position>(his) || !reg.all_of<Position>(bed)) {
+            return false;
+        }
+        const RoomId room = rooms_->roomAt(cellOf(reg.get<Position>(his)));
+        return room != kNoRoom && room == rooms_->roomAt(cellOf(reg.get<Position>(bed)));
+    });
     rooms_->setPartnerOf([this](Entity pawn) { return social_->partner(pawn); });
+    rooms_->setMatesOf([this](Entity a, Entity b) { return social_->mates(a, b); });
     // Partners who don't share a bed want to (RimWorld's "want to sleep with partner"; docs/design/lovin.md): a partner
     // on the map whom the pawn thinks well of, and no bed of theirs in common.
     mood_->addSituation("wantToSleepWithPartner", [this](Entity pawn) {
+        if (const Entity man = social_->haremMan(pawn); man != kNoEntity) {
+            // A harem: the man always has a woman beside him; a woman wants her bed in his room (sneed 2026-12-04).
+            if (man == pawn || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
+                return -1;
+            }
+            const Entity mine = jobs_->bedOf(pawn);
+            const Entity his = jobs_->bedOf(man);
+            const entt::registry& reg = things_->registry();
+            if (mine == kNoEntity || his == kNoEntity || !reg.all_of<Position>(mine) || !reg.all_of<Position>(his)) {
+                return his == kNoEntity ? -1 : 0;
+            }
+            const RoomId room = rooms_->roomAt(cellOf(reg.get<Position>(his)));
+            return mine == his || (room != kNoRoom && room == rooms_->roomAt(cellOf(reg.get<Position>(mine)))) ? -1 : 0;
+        }
         const Entity partner = social_->partner(pawn);
         if (partner == kNoEntity || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
             return -1;
@@ -918,6 +949,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const Entity bed = jobs_->bedOf(pawn);
         return bed != kNoEntity && bed == jobs_->bedOf(partner) ? -1 : 0;
     });
+    // Harem jealousy and libido (sneed 2026-12-04, docs/design/lovin.md).
+    mood_->addSituation("haremJealous", [this](Entity pawn) { return social_->haremJealous(pawn) ? 0 : -1; });
+    mood_->addSituation("sexuallyFrustrated", [this](Entity pawn) { return social_->sexuallyFrustrated(pawn) ? 0 : -1; });
     resonance_ = std::make_unique<ResonanceSystem>(*things_, map_, *health_, *jobs_, *fighters_, *defs_, time_,
                                                    splitMix64(settings.seed ^ 0x7265736F6EULL));
     resonance_->setEventLog(&events_);
@@ -3586,6 +3620,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (reg.all_of<Social>(entity)) {
             view.partner = social_->partner(entity);
             view.socialFight = social_->fighting(entity);
+            view.libido = social_->libido(entity);
             if (const Lovin* lovin = reg.try_get<Lovin>(entity)) {
                 view.lovin = true;
                 view.lovinPose = static_cast<int>(lovin->pose);
