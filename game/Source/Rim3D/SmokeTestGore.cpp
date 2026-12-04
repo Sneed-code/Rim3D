@@ -560,8 +560,8 @@ void USmokeTestSubsystem::BuildGorePhases()
 					if (const USceneComponent* CutEnd = It->GetCutEnd())
 					{
 						At = CutEnd->GetComponentLocation();
-						Dir = CutEnd->GetRightVector() + CutEnd->GetUpVector() * 0.4;
-						Dir.Z = FMath::Max(Dir.Z, 0.35);
+						Dir = FVector(0.0, 0.0, 1.0) + CutEnd->GetRightVector() * 0.5 + CutEnd->GetUpVector() * 0.3;
+						Dir.Z = FMath::Max(Dir.Z, 0.8);
 					}
 					const FVector Eye = At + Dir.GetSafeNormal() * 90.0;
 					ViewFrom(Eye, (At - Eye).Rotation());
@@ -646,9 +646,14 @@ void USmokeTestSubsystem::BuildGorePhases()
 			const FVector At = Cut->GetComponentLocation();
 			const FVector Out = Cut->GetUpVector();
 			const FVector Side = Cut->GetForwardVector();
-			// Never from under the ground: a head lying on its cut had the camera inside the earth (all black).
 			FVector Dir = (Out * 0.85 + Side * 0.35 + FVector(0.0, 0.0, 0.25)).GetSafeNormal();
-			Dir.Z = FMath::Max(Dir.Z, 0.45);
+			if (Which == 0 && Cut->GetOwner() && Cut->GetOwner()->IsA<ASeveredPieceActor>())
+			{
+				// The head lying on the ground: from above, its cut end leaning towards the camera (out of its cut it had the
+				// camera inside the earth, all black, and low down the props lying round it filled the picture).
+				Dir = (FVector(0.0, 0.0, 1.0) + Out * 0.6).GetSafeNormal();
+				Dir.Z = FMath::Max(Dir.Z, 0.7);
+			}
 			const FVector Eye = At + Dir.GetSafeNormal() * 45.0;
 			ViewFrom(Eye, (At - Eye).Rotation());
 			if (PhaseTime >= Which + 0.6f && State->CutShots == Which)
