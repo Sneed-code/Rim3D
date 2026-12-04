@@ -212,6 +212,33 @@ class UpdateLock(unittest.TestCase):
         update.LOCK_FILE.write_text(f"{parent} now\n", encoding="utf-8")
         self.assertEqual(update.update_holder(), parent)
 
+    def test_take_and_release(self):
+        saved_dir = update.STATE_DIR
+        update.STATE_DIR = Path(self.dir.name)
+        try:
+            update.take_lock()
+            self.assertEqual(int(update.LOCK_FILE.read_text(encoding="utf-8").split()[0]), os.getpid())
+            update.release_lock()
+            self.assertFalse(update.LOCK_FILE.exists())
+        finally:
+            update.STATE_DIR = saved_dir
+
+    def test_take_over_stale_lock(self):
+        saved_dir = update.STATE_DIR
+        update.STATE_DIR = Path(self.dir.name)
+        try:
+            update.LOCK_FILE.write_text("999999999 then\n", encoding="utf-8")
+            update.take_lock()
+            self.assertEqual(int(update.LOCK_FILE.read_text(encoding="utf-8").split()[0]), os.getpid())
+            update.release_lock()
+        finally:
+            update.STATE_DIR = saved_dir
+
+    def test_release_leaves_anothers_lock(self):
+        update.LOCK_FILE.write_text("999999999 then\n", encoding="utf-8")
+        update.release_lock()
+        self.assertTrue(update.LOCK_FILE.exists())
+
     def test_stale_lock_ignored(self):
         update.LOCK_FILE.write_text("999999999 then\n", encoding="utf-8")
         self.assertEqual(update.update_holder(), 0)
