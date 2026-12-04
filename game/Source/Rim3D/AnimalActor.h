@@ -171,6 +171,8 @@ public:
 	/** Carried on someone's back now, and how big what is carried is (its longest side, cm; 0 before a lift). */
 	bool IsWreckCarried() const { return bWreckCarried; }
 	float GetWreckCarriedSizeCm() const { return WreckCoreBox.IsValid ? static_cast<float>(WreckCoreBox.GetSize().GetMax()) : 0.0f; }
+	/** Where a wreck and its core are drawn now (for the smokes' notes). */
+	FString GetWreckDebug() const;
 private:
 	float MachineLimpRate(const colony::ThingView& Now, float DeltaTime);
 };

@@ -590,6 +590,31 @@ void ASimAnimalActor::UpdateMachine(const colony::ThingView& Now, const FVector&
 	}
 }
 
+FString ASimAnimalActor::GetWreckDebug() const
+{
+	FString Out = FString::Printf(TEXT("actor (%.0f %.0f %.0f) core %d carried %d"), GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z,
+		Wreck.HasCore() ? 1 : 0, bWreckCarried ? 1 : 0);
+	if (Posed)
+	{
+		const FVector P = Posed->GetComponentLocation();
+		Out += FString::Printf(TEXT(", posed (%.0f %.0f %.0f) bounds r %.0f at (%.0f %.0f %.0f)"), P.X, P.Y, P.Z, Posed->Bounds.SphereRadius,
+			Posed->Bounds.Origin.X, Posed->Bounds.Origin.Y, Posed->Bounds.Origin.Z);
+		for (const TCHAR* Name : {TEXT("Root"), TEXT("Body"), TEXT("Seg01"), TEXT("TurretYaw"), TEXT("Seg02")})
+		{
+			if (Posed->GetBoneIndex(Name) != INDEX_NONE)
+			{
+				const FTransform T = Posed->GetBoneTransformByName(Name, EBoneSpaces::WorldSpace);
+				Out += FString::Printf(TEXT(", %s (%.0f %.0f %.0f) x%.3f"), Name, T.GetLocation().X, T.GetLocation().Y, T.GetLocation().Z, T.GetScale3D().X);
+			}
+			else
+			{
+				Out += FString::Printf(TEXT(", %s missing"), Name);
+			}
+		}
+	}
+	return Out;
+}
+
 bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location, float GameDelta, bool bTeleported)
 {
 	UWorld* World = GetWorld();

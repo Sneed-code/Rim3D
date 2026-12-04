@@ -2013,9 +2013,18 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					for (const float Shot : {2.0f, 3.6f, 5.2f})
 					{
 						bDrawing |= T > Shot - 1.1f && T < Shot;
-						if (At(Shot) && Fight->Fire(1.0f))
+						if (At(Shot))
 						{
-							++State->BowAimShots;
+							FVector AimNow = FVector::ZeroVector;
+							const bool bAimed = Fight->ComputeAimPoint(AimNow);
+							const bool bFired = Fight->Fire(1.0f);
+							State->BowAimShots += bFired ? 1 : 0;
+							const ASimPawnActor* Archer = PlayerActor();
+							const colony::ThingView* ArcherView = B->GetCurrentSnapshot().find(State->Player);
+							Notes.Add(FString::Printf(TEXT("gunrange: bow aimed shot at %.1f s: fired %d, ready in %d, crosshair %d at %.1f m (%.0f %.0f %.0f), hits so far %d (any %d)"), Shot,
+								bFired ? 1 : 0, ArcherView ? B->GetSim()->combat().shotReadyIn(State->Player) : -1, bAimed ? 1 : 0,
+								Archer ? FVector::Dist(AimNow, Archer->GetActorLocation()) / 100.0 : -1.0, AimNow.X, AimNow.Y, AimNow.Z,
+								Fight->GetPawnHitsSeen() - State->BowHitsBefore, Fight->GetHitsSeen()));
 						}
 					}
 					Fight->SetScriptedBowDraw(bDrawing);
@@ -2104,6 +2113,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				if (At(3.6f))
 				{
+					if (Wreck)
+					{
+						Notes.Add(FString::Printf(TEXT("gunrange: wreck lying: %s, %d pieces off"), *Wreck->GetWreckDebug(), Wreck->GetLimbsThrown()));
+					}
 					Picture(TEXT("wreck_lying"), false);
 				}
 				if (At(4.2f) && WreckView && WreckSim && WreckSim->things().spawned(State->Player))
@@ -2133,6 +2146,13 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Notes.Add(FString::Printf(TEXT("gunrange: wreck: centroid %s, dead %d, carried %d, what rides is %.0f cm at its longest, %d pieces came off"),
 						Wreck ? TEXT("drawn") : TEXT("not drawn"), WreckView && WreckView->dead ? 1 : 0, bCarried ? 1 : 0, Size, Wreck ? Wreck->GetLimbsThrown() : 0));
 					PhaseNumbers.Add(TEXT("wreck_carried_cm"), Size);
+					if (Wreck)
+					{
+						const colony::ThingView* CarrierNow = B->GetCurrentSnapshot().find(State->Player);
+						Notes.Add(FString::Printf(TEXT("gunrange: wreck drawn: %s; you at (%.0f %.0f %.0f), carry phase %d share %.2f"), *Wreck->GetWreckDebug(),
+							Me ? Me->GetActorLocation().X : 0.0, Me ? Me->GetActorLocation().Y : 0.0, Me ? Me->GetActorLocation().Z : 0.0,
+							CarrierNow ? static_cast<int32>(CarrierNow->carryPhase) : -1, CarrierNow ? CarrierNow->carryShare : -1.0f));
+					}
 					if (!bCarried)
 					{
 						Fail(TEXT("gunrange: the dead centroid was not lifted onto the back"));

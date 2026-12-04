@@ -231,16 +231,29 @@ int32 FSimMachineWreck::BreakAllButCore(UWorld& World, UPoseableMeshComponent& P
 		return 0;
 	}
 	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
-	// Each bone not in the core goes with the highest bone above it that is not in the core either: one piece per group.
+	// The bones above the core (a centroid's Root and Body) stay: shrinking one to throw it would shrink the core too.
+	TArray<bool> AboveCore;
+	AboveCore.Init(false, Ref.GetNum());
+	for (int32 B = 0; B < Ref.GetNum(); ++B)
+	{
+		if (BoneCore[B])
+		{
+			for (int32 Parent = Ref.GetParentIndex(B); Parent >= 0 && !BoneCore[Parent]; Parent = Ref.GetParentIndex(Parent))
+			{
+				AboveCore[Parent] = true;
+			}
+		}
+	}
+	// Each other bone goes with the highest bone above it that is in neither: one piece per group.
 	TMap<int32, TArray<int32>> Groups;
 	for (int32 B = 0; B < Ref.GetNum(); ++B)
 	{
-		if (BoneCore[B] || BoneGone[B])
+		if (BoneCore[B] || AboveCore[B] || BoneGone[B])
 		{
 			continue;
 		}
 		int32 Top = B;
-		for (int32 Parent = Ref.GetParentIndex(Top); Parent >= 0 && !BoneCore[Parent]; Parent = Ref.GetParentIndex(Top))
+		for (int32 Parent = Ref.GetParentIndex(Top); Parent >= 0 && !BoneCore[Parent] && !AboveCore[Parent]; Parent = Ref.GetParentIndex(Top))
 		{
 			Top = Parent;
 		}
