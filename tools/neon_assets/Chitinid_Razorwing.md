@@ -156,3 +156,6 @@ These override the building/hand-weapon parts of the shared brief:
 - Triangle budget as given; 2048 textures (BaseColor, Normal, ORM, plus Emissive for eyes/lights), one material if
   possible.
 - Also write `rig.json`: every bone's head and tail in metres (Blender axes).
+
+## Inspiration image
+`reference.png` in this folder is an inspiration picture sneed picked (a creature from another game). Use it only for the general feel: the silhouette, the bladed talon limbs, the glossy segmented chitin and the colour banding. Do not copy its design; make our own original creature to this brief, with more detail than the picture.
