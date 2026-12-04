@@ -1067,21 +1067,30 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
         const float wantYaw = std::atan2(fy, fx);
         const float off = airAngleTo(a.yaw, wantYaw);
         if (std::fabs(off) > airRad(120.0f) && speed < 2.0f) {
-            // The way wanted is behind: back up, steering the tail round toward it.
+            // The way wanted is behind: back up on full lock, swinging the nose round toward it (a three-point turn),
+            // until it is within 120 degrees and it can drive off forward. Dead behind, it swings left.
             wantSpeed = -throttle * s.reverseSpeed;
-            wantSteer = std::clamp(-airAngleTo(a.yaw, wantYaw + kAirPi) * 1.5f, -maxSteer, maxSteer);
+            const float backCap = std::min(maxSteer, std::atan(0.7f * s.rollG * kAirG * s.wheelBase / std::max(1.0f, speed * speed)));
+            wantSteer = off >= 0.0f ? -backCap : backCap;
         } else {
             const float top = a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
             wantSpeed = throttle * top;
             // A rider eases the bars at speed: a gentle line stays well inside what tips it, but yanking it round
             // (the way wanted more than 60 degrees off) at speed asks for more than the wheels can take: it rolls.
-            const float capG = (std::fabs(off) > airRad(60.0f) ? 1.15f : 0.7f) * s.rollG;
+            // Only already going fast does that tip it; turning hard from slow, it keeps slow (a car's U-turn) until the
+            // way wanted is ahead again.
+            const bool sharp = std::fabs(off) > airRad(60.0f);
+            const bool yank = sharp && speed > top * 0.5f;
+            const float capG = (yank ? 1.15f : 0.7f) * s.rollG;
             const float v2 = std::max(1.0f, speed * speed);
             const float steerCap = std::min(maxSteer, std::atan(capG * kAirG * s.wheelBase / v2));
             wantSteer = std::clamp(off * 1.5f, -steerCap, steerCap);
-            // Slows into a turn the way wanted is far off.
-            if (std::fabs(off) > airRad(60.0f)) {
+            if (yank) {
                 wantSpeed = std::min(wantSpeed, top * 0.6f);
+            } else if (sharp) {
+                // The fastest it takes full lock without leaning past 0.7 of what tips it.
+                const float safe = std::sqrt(0.7f * s.rollG * kAirG * s.wheelBase / std::max(0.05f, std::tan(maxSteer)));
+                wantSpeed = std::min(wantSpeed, safe);
             }
         }
     }

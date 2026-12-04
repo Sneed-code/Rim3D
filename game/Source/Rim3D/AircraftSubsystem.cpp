@@ -381,7 +381,14 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 	const float GunPitch = FMath::Lerp(A.gunPitch, View.gunPitch, Alpha);
 	const float Steer = FMath::RadiansToDegrees(FMath::Lerp(A.steer, View.steer, Alpha));
 	const float Wheel = FMath::RadiansToDegrees(AircraftLerpAngle(A.wheel, View.wheel, Alpha));
-	const FVector Location = Source.GetWorldOrigin() + FVector(X * 100.0, Y * 100.0, Z * 100.0);
+	FVector Location = Source.GetWorldOrigin() + FVector(X * 100.0, Y * 100.0, Z * 100.0);
+	// Rolled over on the ground (an overturned quad bike): its origin is at its wheels, so turned about it the body would sink
+	// into the ground; lifted by as much as its height swings down, so it lies on its roof (or side) on the ground.
+	if (View.z - View.ground < 0.5f && FMath::Abs(Roll) > 35.0f)
+	{
+		const float HeightCm = (M.Config ? M.Config->BoxSizeM.Z : 2.0f) * 100.0f;
+		Location.Z += HeightCm * 0.5f * (1.0f - FMath::Cos(FMath::DegreesToRadians(Roll))) + HeightCm * 0.5f * FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Roll))) * 0.6f;
+	}
 	M.Actor->SetActorLocationAndRotation(Location, FRotator(Pitch, Yaw, Roll));
 
 	// Forward speed for the drone's duct lean (m/s along its nose).

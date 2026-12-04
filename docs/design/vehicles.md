@@ -14,14 +14,16 @@ saves, the snapshot and Unreal's drawing are the skyrider's:
 - **Getting on.** F near it (within `mountReach` 2.2 m) mounts, F again gets off (Parked). WASD drives, Shift boosts
   (`boostSpeed` 19 m/s against `maxSpeed` 14).
 - **Driving** (`AircraftSystem::drive`). The input is the way wanted. The throttle pulls toward top speed (`accel`
-  5.5 m/s², `brake` 9); more than 120° off at under 2 m/s it backs up (`reverseSpeed` 4) steering the tail round. The
-  front wheels turn toward the way wanted (140°/s), capped by `maxSteer` 35° and by what the bike can take at that speed.
+  5.5 m/s², `brake` 9); more than 120° off at under 2 m/s it backs up (`reverseSpeed` 4) on as much lock as is safe,
+  swinging its nose round (a three-point turn), then drives off. Turning sharply from slow, it keeps to the speed it can
+  take full lock at. The front wheels turn toward the way wanted (140°/s), capped by `maxSteer` 35° and by what the bike
+  can take at that speed. It stops at the map's edge.
   It turns like a car: yaw rate = speed / `wheelBase` × tan(steer). It drives on the map's ground, pitched and rolled
   along the slope. A rise above `stepUp` (0.35 m) stops it; hit above `crashSpeed` (7 m/s) it is damaged and the rider
   thrown.
 - **Rolling over.** The sideways pull of the turn plus the hill's tilt, counted in g, is checked against `rollG` 0.85.
   A gentle turn or a hard turn at low speed stays under it, because the steering cap allows 0.7 × rollG. Wanting more
-  than 60° off at speed lets the bars go to 1.15 × rollG, which can tip it. Phase `Overturned` throws the rider. The
+  than 60° off while already past half its top speed lets the bars go to 1.15 × rollG, which tips it. Phase `Overturned` throws the rider. The
   bike rolls onto its roof at 420°/s and scrapes to a stop.
 - **Thrown rider** (`Sim::throwRiderDown`): put down beside it, knocked down away from it (4 s + speed), and past
   4 m/s bruised (Blunt, (speed − 4) × 1.5).
