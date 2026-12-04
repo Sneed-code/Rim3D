@@ -44,6 +44,18 @@ RimWorld's priority grid (a row per person, a column per kind of work, 1 to 4 or
 Growers, Miners, any name). Group buttons along the top filter the grid to that group. Slaves and
 prisoners have rows too, marked as such.
 
+As built 2026-12-04 (sneed, with RimWorld screenshots; `PanelsWorkTab.cpp`): every square is the same size and the work
+names stand over their columns in **two staggered rows** (first column low, next high...) with a tick down to each column,
+so a column is only as wide as its square. Under the last colonist a row of **painted work icons** as big as the squares
+(`work_<defname>.png`). A square is lighter the better the colonist is at the work (average of its relevant skills) and
+carries a **small flame for a passion, a big one for a burning passion** (`passion_minor/major.png`). Hover: a coloured
+tooltip (work in gold, priority in its number's colour, skills light blue, the average coloured red to gold by level,
+passion orange, then the work's `description` from WorkTypes.json). **Alt** toggles the squares to show each colonist's
+skill for the work instead of the priority; closing and opening the tab goes back to priorities.
+
+Factions window (2026-12-04): each faction has a painted emblem, three variants each (`faction_<defname>_<1-3>.png`, the
+one shown fixed by the game's seed; `faction_unknown_*` for one without), and "Your colony" heads the list with its own.
+
 ## The other tabs
 
 | Tab | What |
