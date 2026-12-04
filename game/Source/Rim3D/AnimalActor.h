@@ -27,7 +27,8 @@ enum class ESimAnimalPose : uint8
 	Sleep,
 	Dead,
 	Attack,  // a melee strike (models with an Attack clip), played once
-	Shoot    // a shot (models with a Shoot clip), played once
+	Shoot,   // a shot (models with a Shoot clip), played once
+	Hit      // a flinch as a blow or shot lands (models with a Hit clip), played once
 };
 
 /**
@@ -114,13 +115,19 @@ private:
 	float HoverCm = 0.0f;
 	bool bArmedSeen = false;
 	float SwimLiftCm = 0.0f;
-	/** Game time a one-shot fight clip (Attack, Shoot) began, and how long it lasts; -1 for none under way. */
-	float OneShotStart = -1.0f;
-	float OneShotLength = 0.0f;
 	/** The strike or leap clip SetPose plays for the Attack pose this time (one of several), and strikes so far. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> OneShotClip;
 	int32 StrikeCount = 0;
+	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
+	 *  "the reaper ... just stares then I take damage"); negative for none. */
+	float StrikeAtClip = -1.0f;
+	/** Whether a one-shot clip (strike, shot, leap, flinch) is playing out over the usual pose. */
+	bool bOneShot = false;
+	/** Picks the strike clip for the sim's tool and when in it the blow lands. */
+	UAnimSequence* PickStrike(const colony::ThingView& Now, float& OutStrikeAt);
+	/** Plays a one-shot clip over the usual pose. */
+	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
 	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */
@@ -144,6 +151,30 @@ private:
 	 * (X), the chassis rides on the carrier's back and the last limbs fall off. False while it is not a wreck.
 	 */
 	bool UpdateWreck(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location, float GameDelta, bool bTeleported);
+	/**
+	 * A wreck's fall as a ragdoll (sneed 2026-12-04: "it needs a rag doll corpse ... and it's solid"): the skeletal body,
+	 * on the physics asset its import made, goes limp and falls onto an unseen slab laid on the ground under it (the
+	 * drawn ground has no collision), then sleeps once it is still. False when the model has no physics bodies (the
+	 * old topple is used then).
+	 */
+	bool StartWreckRagdoll(const USimSubsystem& Bridge, const FVector& Push);
+	void PlaceWreckFloor(const USimSubsystem& Bridge, const FVector& Over);
+	/** Ends the ragdoll for a lift (X): the pose it lies in moves onto the poseable copy, which the carry moves. */
+	void EndWreckRagdoll();
+	/** Keeps the slab under a ragdoll that moves (a blast), and puts it to sleep once it lies still. */
+	void UpdateWreckRagdoll(const USimSubsystem& Bridge, float GameDelta);
+	FTransform WreckBodyRelative;
+	/** Diagnostics: where the actor stood when the ragdoll began; logs (once, with a stack) whatever moves it after. */
+	FVector WreckActorAt = FVector::ZeroVector;
+	bool bWreckMoveLogged = false;
+	void OnWreckRootMoved(USceneComponent* Moved, EUpdateTransformFlags Flags, ETeleportType Teleport);
+	FVector WreckFloorAnchor = FVector::ZeroVector;
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> WreckFloor;
+	bool bWreckRagdoll = false;
+	float WreckRagdollSeconds = 0.0f;
+	float WreckStillSeconds = 0.0f;
+	bool bWreckAsleep = false;
 	FSimMachineWreck Wreck;
 	bool bWrecked = false;
 	bool bWreckCarried = false;
@@ -164,10 +195,23 @@ private:
 	static constexpr double WreckBackGapCm = 20.0;
 	FTransform WreckCarryFrom;
 	int32 LimbsThrown = 0;
+	int32 Flinches = 0;
 public:
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */
 	int32 GetLimbsThrown() const { return LimbsThrown; }
 	bool IsWreck() const { return bWrecked; }
+	/** Whether the wreck fell as a ragdoll, and whether it has come to rest. */
+	bool IsWreckRagdoll() const { return bWreckRagdoll; }
+	bool IsWreckAsleep() const { return bWreckAsleep; }
+	/** A ragdoll wreck's physics bodies as they lie (world box; invalid when it is not a ragdoll), and a line about them for logs. */
+	FBox GetWreckBodyBox() const;
+	FString DescribeWreck() const;
+	/** Strikes started, flinches played (for the smokes). */
+	int32 GetStrikesPlayed() const { return StrikeCount; }
+	int32 GetFlinches() const { return Flinches; }
+	/** Where in its clip the strike playing now is (seconds), and where its blow lands; -1 when none. */
+	float GetStrikeClipTime() const;
+	float GetStrikeAt() const { return StrikeAtClip; }
 	/** Carried on someone's back now, and how big what is carried is (its longest side, cm; 0 before a lift). */
 	bool IsWreckCarried() const { return bWreckCarried; }
 	float GetWreckCarriedSizeCm() const { return WreckCoreBox.IsValid ? static_cast<float>(WreckCoreBox.GetSize().GetMax()) : 0.0f; }

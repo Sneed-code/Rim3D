@@ -2,6 +2,14 @@
 
 Updated 2026-12-04.
 
+Mech ragdoll wrecks, strikes timed to the hit, flinches, breacher reach (sneed, 2026-12-04; sim, data, Unreal art step;
+`monsters.md` "Ragdoll wrecks", "Strikes"): **a killed war machine falls as a real physics ragdoll** onto the ground, limp
+from where death caught it, with some limbs blown off, then lies still (it sleeps once settled; shots knock it about), solid
+in the sim, and X still carries it. **Strikes land on the hit**: the reaper's slash used to finish before the damage came, so
+it seemed to stare; now every machine's strike clip winds up over the swing and its blow lands exactly as the sim's hit does,
+and the reaper slashes with the blade it is hitting with. **Every machine flinches** when struck. **The breacher can
+finally hit**: its wide body stopped it short of its claws' reach. New smoke `mechs`.
+
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
 **clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then

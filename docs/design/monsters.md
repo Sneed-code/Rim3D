@@ -154,6 +154,34 @@ scorcher's mini-flameblaster (`visual.flameStream`) throws a **stream of burning
 over its 1/15 s, so the ten-shot burst reads as one sustained jet arcing at about 14 m/s to the target, widening as it goes,
 splashing into burning pools where it lands, with a flame licking from the nozzle (`SpawnFlameStream`; no bullet tracer).
 
+**Ragdoll wrecks (sneed 2026-12-04: "when I kill a scyther / reaper it needs a rag doll corpse (or any mech) ... and it's
+solid").** A dead machine now falls as a real **physics ragdoll** (`ASimAnimalActor::StartWreckRagdoll`): its skeletal body,
+on the physics asset its import made (every remnant model has one, `<model>_PhysicsAsset`), goes limp from the pose death
+caught it in, with a small push, onto an unseen slab laid on the ground under it (an engine cube, three machines wide, flat
+to the height map or the drawn floor; the drawn ground has no collision), as pawns' ragdolls do. Limbs blown off as it dies
+are hidden on the body with their physics bodies ended (`HideBoneByName`, `PBO_Term`); parts it shed while it fought stay off.
+Once every part is slower than 6 cm/s for 0.6 s (or after 10 s) it sleeps, so steel resting on steel never twitches; a shot
+or a blow knocks a lying wreck about and wakes it (`Jolt`), and the slab follows it if a blast throws it. Lifted with X, the
+pose it lies in moves onto the poseable copy that the carry moves (`EndWreckRagdoll`); set down, it falls as before. A
+model with no physics bodies still topples the old way. A wreck seen first on a load starts from the end of its death clip.
+The sim keeps the wreck solid where it died (`race.bodyRadiusM`).
+
+## Strikes (sneed 2026-12-04: "the reaper has no good attack animations, it just stares then I take damage")
+
+The strike clips were there, but each played at its own pace the moment a swing began: the reaper's 0.6 s slash peaks 0.27 s
+in, its wind-up is 22 steps (0.73 s), so the blade was back at rest before the hit came, and then it stood through its
+recovery. Now each strike is **timed to the sim's hit** (`ASimAnimalActor::UpdateFromSim`): `strikeAt` in
+`assets/animal_art.json` says where in each clip the blow lands (measured from the clips: the frame where the striking arm,
+blade, leg or body is furthest from its start); while the swing winds up the clip's draw-back is slowed to fill the spare
+time and its last 40% (the stroke) runs at about its own pace, ending exactly on the hit step (`meleeStepsLeft`), then it
+follows through. `strikes` picks the clip for the tool the sim swings with: the reaper's left blade slashes with its left
+arm (`AttackL`), the right with its right (`Attack`), the stabs with both (`AttackStab`); the breacher's left claw drills with
+its left. Every remnant also **flinches** as a blow or shot lands (its `Hit` clip, now imported), unless it is striking.
+
+**Breacher's reach.** The breacher (0.8 m wide) chased its prey and never swung: it stopped against it with its middle
+further off than its claws reach. A big attacker's own flank now counts towards its reach (`MeleeSystem::engageDistance`), as
+a big target's did. Smoke `mechs` checks both strikes (blow within 0.1 s of the hit) and every machine's ragdoll wreck.
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

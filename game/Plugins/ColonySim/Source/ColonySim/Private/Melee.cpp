@@ -562,6 +562,9 @@ float MeleeSystem::engageDistance(Entity pawn, Entity target, bool fists) const 
     if (reg.valid(target)) {
         d += std::max(0.0f, motion.bodyRadius(target) - motion.rules().bodyRadius);  // a big body's flank is nearer than its centre
     }
+    // Its own big body the same (sneed 2026-12-04: the remnant breacher, 0.8 m wide, chased its prey and never swung: it
+    // stopped against it, its middle further off than its claws reach).
+    d += std::max(0.0f, motion.bodyRadius(pawn) - motion.rules().bodyRadius);
     if (motion.hasClips(pawn)) {
         d += set->lunge * motion.sizeScale(pawn);  // its clips step in before the blow
     }
@@ -1860,6 +1863,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     // As far as the aimed point and a little past it, but never further than the reach. The player's swing doesn't
     // step the body in (its feet are the player's), so its blow reaches as far as the clip's step would have taken it.
     float strikeReach = reach(pawn);
+    // A big body's arms start at its flank, not its middle (the breacher: engageDistance).
+    strikeReach += std::max(0.0f, combat_.motion().bodyRadius(pawn) - combat_.motion().rules().bodyRadius);
     if (meleeFreeFeet(m)) {
         bool weaponHeld = false;
         if (const ToolSet* set = toolsOf(pawn, weaponHeld, !m.weaponTool)) {

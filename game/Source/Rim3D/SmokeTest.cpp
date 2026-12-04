@@ -230,6 +230,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildAnimalsPhases();
 	}
+	else if (TestName == TEXT("mechs"))
+	{
+		BuildMechsPhases();
+	}
 	else if (TestName == TEXT("sky"))
 	{
 		BuildSkyPhases();
