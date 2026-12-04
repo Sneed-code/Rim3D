@@ -54,6 +54,10 @@ enum class ERim3DAction : uint8
 	EventsWindow,    // L: the Events window (narrator, scaling, recent letters, try an event; LettersSubsystem)
 	Capture,         // Y (sneed 2026-12-03, pawn-carry.md): lift the downed enemy you stand over and face onto your back
 	Rescue,          // U: the same for a downed friend
+	JetPack,         // K (sneed 2026-12-03): a jump pack burst to the crosshair, from the ground or in the air; Shift+K in the gun range: a kestrel
+	FlyUp,           // Z riding a drone: up (aircraft.md)
+	FlyDown,         // X riding a drone: down
+	Dismount,        // E riding a drone: get off (F still works too)
 	Count
 };
 

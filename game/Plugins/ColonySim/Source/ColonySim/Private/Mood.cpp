@@ -266,7 +266,15 @@ void MoodSystem::breakLevels(Entity pawn, float& minor, float& major, float& ext
     extreme = std::clamp(rules_.extremeBreakThreshold + offset, 0.0f, 1.0f) * 100.0f;
 }
 
-std::vector<ThoughtView> MoodSystem::thoughts(Entity pawn, int64_t now) const { return thoughtList(pawn, now, true); }
+std::vector<ThoughtView> MoodSystem::thoughts(Entity pawn, int64_t now) const {
+    std::vector<ThoughtView> out = thoughtList(pawn, now, true);
+    for (ThoughtView& thought : out) {
+        if (const Def* def = defs_.find("Thoughts", thought.def)) {
+            thought.description = def->text("description");
+        }
+    }
+    return out;
+}
 
 std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool labels) const {
     std::vector<ThoughtView> out;
@@ -288,7 +296,7 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
             }
             if (band == thought.band) {
                 const Def& def = defs_.get(thought.def);
-                out.push_back(ThoughtView{def.defName(), labels ? def.label() : std::string(), thought.offset, true, 0});
+                out.push_back(ThoughtView{def.defName(), labels ? def.label() : std::string(), thought.offset, true, 0, {}});
             }
         }
     }
@@ -304,7 +312,7 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
         const Def& def = defs_.get(staged.def);
         out.push_back(ThoughtView{def.defName(),
                                   !labels ? std::string() : staged.labels[stage].empty() ? def.label() : staged.labels[stage],
-                                  staged.offsets[stage], true, 0});
+                                  staged.offsets[stage], true, 0, {}});
     }
     // Staged situations that read the pawn's room or its beauty need (C17).
     if (roomStats_ != nullptr) {
@@ -330,7 +338,7 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
                 continue;
             }
             const Def& def = defs_.get(thought.def);
-            out.push_back(ThoughtView{def.defName(), labels ? def.label() + ": " + picked.label : std::string(), picked.offset, true, 0});
+            out.push_back(ThoughtView{def.defName(), labels ? def.label() + ": " + picked.label : std::string(), picked.offset, true, 0, {}});
         }
     }
     // Situations judged by other systems (clothes, and later temperature and light).
@@ -355,7 +363,7 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
             if (stage >= 0 && static_cast<size_t>(stage) < thought.stages.size()) {
                 const Thought::Stage& s = thought.stages[static_cast<size_t>(stage)];
                 const Def& def = defs_.get(thought.def);
-                out.push_back(ThoughtView{def.defName(), !labels ? std::string() : s.label.empty() ? def.label() : s.label, s.offset, true, 0});
+                out.push_back(ThoughtView{def.defName(), !labels ? std::string() : s.label.empty() ? def.label() : s.label, s.offset, true, 0, {}});
             }
         }
     }
@@ -368,7 +376,7 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
         for (const Thought& thought : thoughts_) {
             if (thought.passion == passion) {
                 const Def& def = defs_.get(thought.def);
-                out.push_back(ThoughtView{def.defName(), def.label(), thought.offset, true, 0});
+                out.push_back(ThoughtView{def.defName(), def.label(), thought.offset, true, 0, {}});
             }
         }
     }
@@ -383,7 +391,7 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
                 continue;
             }
             if (def != nullptr) {
-                out.push_back(ThoughtView{def->defName(), labels ? def->label() : std::string(), moodFloat(*def, "moodOffset", 0.0f), false, memory.expires});
+                out.push_back(ThoughtView{def->defName(), labels ? def->label() : std::string(), moodFloat(*def, "moodOffset", 0.0f), false, memory.expires, {}});
             }
         }
     }

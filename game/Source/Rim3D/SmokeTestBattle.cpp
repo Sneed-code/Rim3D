@@ -2,7 +2,7 @@
 // on a field with sandbag lines, barricades and ruined walls, from the overseer camera, to watch the combat AI. The
 // sim's setUpBattlefield lays out the field and makes the fighters like a random raid (half naked, half in gear up to
 // marine and cataphract armour, every fighter on a side with a different weapon), so every change to the game's
-// fighting, gear or bodies shows here too. A new seed every time: K starts a new battle. F10 back to the title.
+// fighting, gear or bodies shows here too. A new seed every time: End starts a new battle. F10 back to the title.
 #include "SmokeTest.h"
 
 #include "Engine/Engine.h"
@@ -256,9 +256,9 @@ void USmokeTestSubsystem::BuildBattlePhases()
 		{
 			return;
 		}
-		// K: a new battle (the scene loads again with a new seed).
+		// End: a new battle (the scene loads again with a new seed). (K was, until K became the jump pack, sneed 2026-12-03.)
 		APlayerController* PC = GetWorld()->GetFirstPlayerController();
-		if (!State->bRelaunching && PC && PC->WasInputKeyJustPressed(EKeys::K))
+		if (!State->bRelaunching && PC && PC->WasInputKeyJustPressed(EKeys::End))
 		{
 			for (const DebugScenes::FScene& Scene : DebugScenes::All())
 			{
@@ -358,7 +358,7 @@ void USmokeTestSubsystem::BuildBattlePhases()
 			const colony::Fighter* F = Reg.try_get<colony::Fighter>(Pawn);
 			Fleeing[S] += F && F->mode == colony::FightMode::Flee ? 1 : 0;
 		}
-		const FString Line = FString::Printf(TEXT("%s %d standing (%d down, %d dead, %d fleeing)   vs   %s %d standing (%d down, %d dead, %d fleeing)      %d shots      K new battle, F10 back"),
+		const FString Line = FString::Printf(TEXT("%s %d standing (%d down, %d dead, %d fleeing)   vs   %s %d standing (%d down, %d dead, %d fleeing)      %d shots      End new battle, F10 back"),
 			*BattleSceneFactionLabel(*Sim, State->Counts.factions[0]), Standing[0], State->Down[0], State->Dead[0], Fleeing[0],
 			*BattleSceneFactionLabel(*Sim, State->Counts.factions[1]), Standing[1], State->Down[1], State->Dead[1], Fleeing[1], State->Shots);
 		GEngine->AddOnScreenDebugMessage(BattleSceneMessageKey, 1.5f, FColor(235, 225, 200), Line);

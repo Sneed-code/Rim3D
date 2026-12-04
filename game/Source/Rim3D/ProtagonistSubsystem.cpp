@@ -21,6 +21,7 @@
 
 #include "ColonyHudSubsystem.h"
 #include "DebugScenes.h"
+#include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
@@ -472,41 +473,42 @@ void UProtagonistSubsystem::OnBeforeStep()
 	{
 		Bridge->Submit(colony::JetJumpCommand{Controlled, static_cast<float>(JetTo.X), static_cast<float>(JetTo.Y)});
 	}
-	// Riding a drone: the keys fly it instead of walking (W/S/A/D along the view, Space up, C or Left Ctrl down, sprint to
-	// boost, the left mouse button fires its guns at the crosshair).
+	// Riding a drone (sneed 2026-12-03): W/S/A/D move the drone along its own nose, not the rider; Z up, X down; the
+	// sprint key boosts; the mouse only looks round until right mouse is held, which steers the nose to the view and
+	// tips it up or down with it (that is the aim); let go, it levels out and keeps the heading. Left mouse: its minigun
+	// along the nose (the crosshair is drawn on that line).
 	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && Rider->riding != 0)
 	{
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		colony::PilotCommand Pilot;
 		Pilot.pawn = Controlled;
-		if (PC)
+		float NoseYaw = FMath::DegreesToRadians(Body->GetYaw());
+		for (const colony::AircraftView& Air : Bridge->GetCurrentSnapshot().aircraft)
+		{
+			if (Air.id == Rider->riding)
+			{
+				NoseYaw = Air.yaw;
+			}
+		}
+		if (PC && !Rim3DKeys::AreGameKeysBlocked())
 		{
 			using Rim3DKeys::IsDown;
 			const float Forward = (IsDown(PC, ERim3DAction::MoveForward) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::MoveBack) ? 1.0f : 0.0f);
 			const float Right = (IsDown(PC, ERim3DAction::MoveRight) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::MoveLeft) ? 1.0f : 0.0f);
-			const float Rad = FMath::DegreesToRadians(Body->GetYaw());
-			FVector2D Way = FVector2D(FMath::Cos(Rad), FMath::Sin(Rad)) * Forward + FVector2D(-FMath::Sin(Rad), FMath::Cos(Rad)) * Right;
+			// Along the nose and to its right ((-sin, cos): Unreal's and the sim's map axes are the same).
+			FVector2D Way = FVector2D(FMath::Cos(NoseYaw), FMath::Sin(NoseYaw)) * Forward + FVector2D(-FMath::Sin(NoseYaw), FMath::Cos(NoseYaw)) * Right;
 			if (Way.SizeSquared() > 1.0)
 			{
 				Way.Normalize();
 			}
 			Pilot.fx = static_cast<float>(Way.X);
 			Pilot.fy = static_cast<float>(Way.Y);
-			Pilot.up = (IsDown(PC, ERim3DAction::RollDash) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::Crouch) || IsDown(PC, ERim3DAction::TakeCover) ? 1.0f : 0.0f);
+			Pilot.up = (IsDown(PC, ERim3DAction::FlyUp) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::FlyDown) ? 1.0f : 0.0f);
 			Pilot.boost = IsDown(PC, ERim3DAction::Sprint);
 			Pilot.fire = IsDown(PC, ERim3DAction::Attack);
-		}
-		if (const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>())
-		{
-			FVector Aim;
-			if (Fight->ComputeAimPoint(Aim))
-			{
-				const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
-				Pilot.aimX = static_cast<float>(Sim.X);
-				Pilot.aimY = static_cast<float>(Sim.Y);
-				Pilot.aimZ = static_cast<float>(Sim.Z);
-				Pilot.hasAim = true;
-			}
+			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock);
+			Pilot.steerYaw = FMath::DegreesToRadians(Body->GetYaw());
+			Pilot.steerPitch = Body->GetPitch();
 		}
 		Bridge->Submit(Pilot);
 		++MovesSent;
@@ -1144,6 +1146,125 @@ void UProtagonistSubsystem::DrawDeathScreen(float Seconds, bool bHasSave)
 	}
 }
 
+namespace
+{
+	/** The kinds of crosshair (sneed 2026-12-03: "give them cross hairs that match the weapons"). */
+	enum class EXhairKind : uint8 { Dot, Pistol, Rifle, Sniper, Shotgun, Spray, Launcher, Bow, Flame };
+
+	EXhairKind XhairKindOf(const FString& DefName)
+	{
+		const auto Has = [&DefName](const TCHAR* Part) { return DefName.Contains(Part); };
+		if (Has(TEXT("Bow")) || Has(TEXT("Pila")))
+		{
+			return EXhairKind::Bow;
+		}
+		if (Has(TEXT("Shotgun")))
+		{
+			return EXhairKind::Shotgun;
+		}
+		if (Has(TEXT("Minigun")) || Has(TEXT("LMG")) || Has(TEXT("HeavySMG")) || Has(TEXT("MachinePistol")) || Has(TEXT("ChargeBlaster")) || Has(TEXT("Turret")))
+		{
+			return EXhairKind::Spray;
+		}
+		if (Has(TEXT("Sniper")) || Has(TEXT("ChargeLance")) || Has(TEXT("NeedleGun")))
+		{
+			return EXhairKind::Sniper;
+		}
+		if (Has(TEXT("Launcher")) || Has(TEXT("Mortar")) || Has(TEXT("ThumpCannon")))
+		{
+			return EXhairKind::Launcher;
+		}
+		if (Has(TEXT("Flame")))
+		{
+			return EXhairKind::Flame;
+		}
+		if (Has(TEXT("Pistol")) || Has(TEXT("Revolver")))
+		{
+			return EXhairKind::Pistol;
+		}
+		return EXhairKind::Rifle;
+	}
+
+	/** One crosshair at `C`: `Gap` the open middle in pixels (how far a spray weapon's shots spread now). */
+	void XhairDraw(ImDrawList* Draw, const ImVec2& C, EXhairKind Kind, float Gap, float Scale, ImU32 Color)
+	{
+		const ImU32 Shadow = IM_COL32(0, 0, 0, 120);
+		const float W = 1.6f * Scale;
+		const auto Tick = [&](float Dx, float Dy, float From, float Len)
+		{
+			const ImVec2 A(C.x + Dx * From, C.y + Dy * From);
+			const ImVec2 B(C.x + Dx * (From + Len), C.y + Dy * (From + Len));
+			Draw->AddLine(ImVec2(A.x + 1.0f, A.y + 1.0f), ImVec2(B.x + 1.0f, B.y + 1.0f), Shadow, W + 1.0f);
+			Draw->AddLine(A, B, Color, W);
+		};
+		const auto Ring = [&](float R, int Segments)
+		{
+			Draw->AddCircle(ImVec2(C.x + 1.0f, C.y + 1.0f), R, Shadow, Segments, W + 1.0f);
+			Draw->AddCircle(C, R, Color, Segments, W);
+		};
+		Draw->AddCircleFilled(C, 2.0f * Scale, Color);
+		switch (Kind)
+		{
+			case EXhairKind::Dot:
+				break;
+			case EXhairKind::Pistol:
+				Ring(7.0f * Scale + Gap, 20);
+				break;
+			case EXhairKind::Rifle:
+				for (const ImVec2 D : {ImVec2(1, 0), ImVec2(-1, 0), ImVec2(0, 1), ImVec2(0, -1)})
+				{
+					Tick(D.x, D.y, 6.0f * Scale + Gap, 8.0f * Scale);
+				}
+				break;
+			case EXhairKind::Sniper:
+				// Fine lines with a wide open middle: a still, exact aim.
+				for (const ImVec2 D : {ImVec2(1, 0), ImVec2(-1, 0), ImVec2(0, 1)})
+				{
+					Tick(D.x, D.y, 10.0f * Scale, 22.0f * Scale);
+				}
+				break;
+			case EXhairKind::Shotgun:
+				Ring(18.0f * Scale + Gap, 32);
+				for (const ImVec2 D : {ImVec2(1, 0), ImVec2(-1, 0), ImVec2(0, 1), ImVec2(0, -1)})
+				{
+					Tick(D.x, D.y, 18.0f * Scale + Gap - 3.0f * Scale, 6.0f * Scale);
+				}
+				break;
+			case EXhairKind::Spray:
+				// Four brackets round a ring that opens as the barrels heat (the shots' spread).
+				Ring(10.0f * Scale + Gap, 28);
+				for (const ImVec2 D : {ImVec2(1, 0), ImVec2(-1, 0), ImVec2(0, 1), ImVec2(0, -1)})
+				{
+					Tick(D.x, D.y, 13.0f * Scale + Gap, 7.0f * Scale);
+				}
+				break;
+			case EXhairKind::Launcher:
+				// A chevron with drop marks under it (the shell arcs).
+				Tick(-0.7071f, 0.7071f, 0.0f, 12.0f * Scale);
+				Tick(0.7071f, 0.7071f, 0.0f, 12.0f * Scale);
+				for (int32 I = 1; I <= 3; ++I)
+				{
+					const float Y = C.y + (8.0f + 9.0f * I) * Scale;
+					Draw->AddLine(ImVec2(C.x - (10.0f - 2.0f * I) * Scale, Y), ImVec2(C.x + (10.0f - 2.0f * I) * Scale, Y), Color, W);
+				}
+				break;
+			case EXhairKind::Bow:
+				// A post with the arrow's drop below it.
+				Tick(0.0f, -1.0f, 5.0f * Scale, 10.0f * Scale);
+				Tick(0.0f, 1.0f, 5.0f * Scale, 26.0f * Scale);
+				for (int32 I = 1; I <= 3; ++I)
+				{
+					const float Y = C.y + (5.0f + 7.0f * I) * Scale;
+					Draw->AddLine(ImVec2(C.x - 4.0f * Scale, Y), ImVec2(C.x + 4.0f * Scale, Y), Color, W);
+				}
+				break;
+			case EXhairKind::Flame:
+				Ring(22.0f * Scale + Gap, 32);
+				break;
+		}
+	}
+}
+
 void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 {
 	const ImGui::FScopedContext ScopedContext;
@@ -1238,8 +1359,7 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 	// Crosshair, and who is under it.
 	const ImVec2 Centre(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.5f);
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
-	Draw->AddCircleFilled(Centre, 2.5f * Scale, IM_COL32(255, 255, 255, 220));
-	Draw->AddCircle(Centre, 8.0f * Scale, IM_COL32(255, 255, 255, 110), 24, 1.5f);
+	DrawCrosshair(Bridge, Draw, Centre, Scale);
 	// No "take over" over a colonist in the crosshair (sneed 2026-11-29: "remove the T take over from the game"); the
 	// overseer view picks who you play.
 
@@ -1557,6 +1677,75 @@ bool UProtagonistSubsystem::GetFocusPoint(FVector& OutPoint) const
 	const float HeightM = FMath::Max(0.3f, Bridge->GetSim()->bodyHeightM(Focus));
 	OutPoint = Bridge->SimToWorld(Target->x, Target->y, Target->level) + FVector(0.0, 0.0, bLow ? 25.0 : HeightM * 100.0 * 0.62);
 	return true;
+}
+
+void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Draw, const ImVec2& Centre, float Scale)
+{
+	const float Dt = GetWorld() ? FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f) : 0.016f;
+	const colony::ThingView* Me = Bridge.GetCurrentSnapshot().find(Controlled);
+	const colony::Sim* Sim = Bridge.GetSim();
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const ImU32 White = IM_COL32(255, 255, 255, 220);
+	// Riding a drone: its minigun's own line (along the nose at the steered pitch, AircraftSystem::riderAim), where it
+	// meets the ground or 50 m out, with a ring as wide as its spread there (it opens as the barrels heat).
+	const UAircraftSubsystem* Air = GetWorld() ? GetWorld()->GetSubsystem<UAircraftSubsystem>() : nullptr;
+	FVector From;
+	FVector Dir;
+	float Spread = 0.0f;
+	float SpinUp = 0.0f;
+	bool bFiring = false;
+	if (Me && Me->riding != 0 && Air && PC && Sim && Air->GetRiderGun(Controlled, From, Dir, Spread, SpinUp, bFiring))
+	{
+		const FVector Origin = Bridge.GetWorldOrigin();
+		FVector Hit = From + Dir * 5000.0;
+		for (double D = 200.0; D <= 5000.0; D += 100.0)
+		{
+			const FVector P = From + Dir * D;
+			const FVector S = (P - Origin) / 100.0;
+			if (Sim->map().inBounds(colony::CellPos{static_cast<int>(FMath::FloorToDouble(S.X)), static_cast<int>(FMath::FloorToDouble(S.Y)), 0}) &&
+				S.Z <= Sim->map().heightAt(static_cast<float>(S.X), static_cast<float>(S.Y), 0))
+			{
+				Hit = P;
+				break;
+			}
+		}
+		FVector2D OnScreen;
+		FVector2D Edge;
+		const FVector Side = FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER, FVector(0.0, 1.0, 0.0));
+		const double Dist = FVector::Dist(From, Hit);
+		if (PC->ProjectWorldLocationToScreen(Hit, OnScreen, true) && PC->ProjectWorldLocationToScreen(Hit + Side * (Spread * Dist), Edge, true))
+		{
+			const ImVec2 At(static_cast<float>(OnScreen.X), static_cast<float>(OnScreen.Y));
+			const float Gap = FMath::Clamp(static_cast<float>(FVector2D::Distance(OnScreen, Edge)), 0.0f, 120.0f * Scale);
+			const ImU32 Color = SpinUp >= 1.0f ? IM_COL32(255, 235, 120, 235) : IM_COL32(255, 255, 255, 200);
+			XhairDraw(Draw, At, EXhairKind::Spray, FMath::Max(0.0f, Gap - 10.0f * Scale), Scale, Color);
+			// Winding up: a short arc fills round it.
+			if (SpinUp < 1.0f && SpinUp > 0.0f)
+			{
+				Draw->PathArcTo(At, 30.0f * Scale + Gap, -1.5707963f, -1.5707963f + 6.2831853f * SpinUp, 32);
+				Draw->PathStroke(IM_COL32(255, 200, 80, 220), 2.5f * Scale);
+			}
+		}
+		Draw->AddCircleFilled(Centre, 1.5f * Scale, IM_COL32(255, 255, 255, 90));  // where you look
+		return;
+	}
+	// On foot: the weapon's own crosshair at the middle. Spray weapons open up while the trigger is held and close
+	// again after; a shotgun's ring is its pellets' spread.
+	EXhairKind Kind = EXhairKind::Dot;
+	if (Me && Me->weapon.valid() && Bridge.GetDefs() && Bridge.GetDefs()->get(Me->weapon).has("verbs"))
+	{
+		Kind = XhairKindOf(UTF8_TO_TCHAR(Bridge.GetDefs()->get(Me->weapon).defName().c_str()));  // fists and melee: the dot
+	}
+	const bool bHeld = PC && Rim3DKeys::IsDown(PC, ERim3DAction::Attack) && !Rim3DKeys::AreGameKeysBlocked();
+	if (Kind == EXhairKind::Spray || Kind == EXhairKind::Flame)
+	{
+		CrosshairBloom = bHeld ? FMath::Min(1.0f, CrosshairBloom + Dt * 0.7f) : FMath::Max(0.0f, CrosshairBloom - Dt * 1.5f);
+	}
+	else
+	{
+		CrosshairBloom = 0.0f;
+	}
+	XhairDraw(Draw, Centre, Kind, CrosshairBloom * 18.0f * Scale, Scale, White);
 }
 
 void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float Top, float Scale)

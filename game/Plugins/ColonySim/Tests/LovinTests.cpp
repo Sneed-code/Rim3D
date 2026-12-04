@@ -238,6 +238,7 @@ TEST_CASE("Lovin: never for anyone under the adult age, nor for an asexual pawn"
         const Entity b = lovinPawn(sim, CellPos{24, 20, 0}, round == 0 ? 17 : 25);
         sim.things().spawn("DoubleBed", CellPos{22, 24, 0});
         if (round == 1) {
+            sim.social().rules().harems = false;  // Crashlanded's harem rules have no orientations
             float* weights = sim.social().rules().orientationWeights;  // everybody asexual
             weights[2] = 0.0f;
             weights[3] = 1.0f;

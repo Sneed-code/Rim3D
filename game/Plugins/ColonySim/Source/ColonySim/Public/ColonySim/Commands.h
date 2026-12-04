@@ -1215,6 +1215,10 @@ struct PilotCommand {
     bool hasAim = false;
     bool fire = false;
     bool boost = false;
+    // Right mouse held: the nose turns to `steerYaw` (radians) and pitches to `steerPitch` (degrees) (AircraftInput).
+    bool steer = false;
+    float steerYaw = 0.0f;
+    float steerPitch = 0.0f;
 };
 
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
