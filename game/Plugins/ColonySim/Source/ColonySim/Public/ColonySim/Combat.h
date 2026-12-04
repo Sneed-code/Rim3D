@@ -448,6 +448,9 @@ public:
     // string held `seconds` is, 0 to 1 (`charge.drawMinPower` at the least; the pawn's attack speed draws faster); 1 for
     // a gun that is no bow. The arrow leaves at this share of its speed and with its square of the energy (damage).
     float drawPowerFor(Entity pawn, DefId weaponDef, float seconds) const;
+    // A bow's arrow speed for a draw's power (0 to 1): `charge.drawMinSpeed` of the full speed at no draw, rising evenly
+    // to all of it at a full draw (bows.md "The draw's power"). 1 for anything else.
+    float drawSpeedFor(DefId weaponDef, float power) const;
     // A bow's nock-and-draw time for this pawn (`charge.drawSeconds` over its attack speed), seconds; 0 for no bow.
     float bowDrawSeconds(Entity pawn, DefId weaponDef) const;
     bool shoot(Entity pawn, Entity target, float x, float y, float z, bool player, std::string* why = nullptr,
@@ -519,8 +522,10 @@ public:
     // Fires one projectile from the pawn's muzzle toward (x, y, z) with this spread. Returns it,
     // or kNoEntity if the pawn has no gun. The ShotFired event comes with it. `kickUp` and `kickSide`
     // (slopes) turn the shot up and to the right of the aim, the player's gun kick.
+    // `player`: the player's own shot (bows.md "Aiming"): an arrow at a point past the bow's range, or out of its reach,
+    // flies straight along the line to it and falls on its way, instead of being lobbed high at it.
     Entity fire(Entity pawn, float x, float y, float z, float spreadSlope, Rng& rng, float kickUp = 0.0f,
-                float kickSide = 0.0f);
+                float kickSide = 0.0f, bool player = false);
 
     // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
     // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
@@ -734,7 +739,7 @@ private:
     int pickOutsidePart(Entity pawn, Rng& rng) const;
     Entity launch(Entity launcher, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell, float x,
                   float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide, Posture* posture,
-                  float damageFactor = 1.0f, float pelletSlopeScale = 1.0f, float speedScale = 1.0f);
+                  float damageFactor = 1.0f, float pelletSlopeScale = 1.0f, float speedScale = 1.0f, bool player = false);
     void stepRolls();
     void dropTwoHandersOfOneArmed();
     void stepKicks();

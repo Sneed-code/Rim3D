@@ -80,6 +80,9 @@ struct FFightTracer
 	bool bFollowed = false;
 	bool bRebased = false;
 	FVector LastAt = FVector::ZeroVector;
+	/** An arrow taken over from the bow onto the sim's flight: how far the drawn one was off the sim's (cm), worn away
+	 *  over a few frames so it never jumps sideways. */
+	FVector FollowOffset = FVector::ZeroVector;
 	/** The arrow's own damage before armour (its def's damageAmountBase, tuned), cm of its model's length. */
 	float BaseDamage = 0.0f;
 	float ModelLengthCm = 0.0f;
@@ -145,6 +148,11 @@ public:
 	bool Reload();
 	/** A charged gun's trigger held this long (real seconds; -1 when not charging), for the charge meter. */
 	float GetChargeHeld() const { return ChargeHeld; }
+	/** Smokes: hold a bow's draw as if the button were held (the string is pulled back while this is on). */
+	void SetScriptedBowDraw(bool bOn) { bScriptedBowDraw = bOn; }
+	bool IsScriptedBowDraw() const { return bScriptedBowDraw; }
+	/** Bow draws let down without a shot (tests). */
+	int32 GetBowLetDowns() const { return BowLetDowns; }
 	/** The player's body turning round to face the crosshair before a shot goes (sneed 2026-12-03: "I turn around and
 	 *  shoot them instead"), or drawing a bow: the drawn body faces the view (PawnActor). */
 	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f; }
@@ -513,6 +521,10 @@ private:
 	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;
+	/** A bow's draw let down without a shot (R, a dive, a sprint): no new draw until the button is let go. */
+	bool bBowLetDown = false;
+	bool bScriptedBowDraw = false;
+	int32 BowLetDowns = 0;
 	/** A shot asked for while the body faced away: held this long (seconds) while it turns, then fired (its charge). */
 	float TurnToShootLeft = 0.0f;
 	float TurnToShootCharge = 0.0f;

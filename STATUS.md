@@ -37,6 +37,18 @@ helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll
 17+ move best and are hardest to hit; 1-8 charge without self-preservation. **Shooting by skill**: the computer's shooters
 hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
 
+Centroid core, checkerboard fire and bows (sneed, 2026-12-04; sim, data, Unreal, tools; `monsters.md` "Wrecks", `bows.md`,
+`setup/update.md`): **hauling a dead centroid now carries only its top head piece** (the turret dome with its minigun, a
+machine rig's new `core`); the body behind comes off and stays where it lay, and whatever is carried rides with its
+front 20 cm behind your back instead of inside your chest. **The grey checkerboard fire** was a game started while an update
+was still baking the flame pictures (the update-and-play click said "close it first" and offered to play anyway): a click
+now waits for a running update to finish. **Bows are undrawn until you hold the left button**: aiming raises the bow and
+sets the fingers on the string; holding draws it back to the cheek; letting go looses; **R** (or a dive, sprint or switch)
+lets the string down slowly without a shot. **Aiming up or down leans the whole upper body and bow** smoothly with the
+aim. **Arrows fly where the crosshair is**: a crosshair just past a near target used to land on the far ground or the sky,
+and the arrow was lobbed up to 45 degrees at it; now a point past the bow's range gets a straight shot that drops on its
+way, a point in range is hit exactly at any draw, and a short draw still flies fairly fast (half a draw, 3/4 speed).
+
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two
 staggered rows over the columns so everything fits, a **row of painted work icons** (hunter, cook, grower...) under the

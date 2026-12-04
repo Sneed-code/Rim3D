@@ -189,6 +189,10 @@ private:
 	float WreckFall = 0.0f;
 	/** Carried: the chassis's middle in actor space, and the actor's transform when the lift began. */
 	FVector WreckCoreLocal = FVector::ZeroVector;
+	/** What is carried, in the actor's space as it lay when lifted (MachineWreck RestBox). */
+	FBox WreckCoreBox = FBox(ForceInit);
+	/** How far behind the carrier's middle the front of a carried wreck rides, cm (the back of a torso is about 15). */
+	static constexpr double WreckBackGapCm = 20.0;
 	FTransform WreckCarryFrom;
 	int32 LimbsThrown = 0;
 	int32 Flinches = 0;
@@ -208,6 +212,11 @@ public:
 	/** Where in its clip the strike playing now is (seconds), and where its blow lands; -1 when none. */
 	float GetStrikeClipTime() const;
 	float GetStrikeAt() const { return StrikeAtClip; }
+	/** Carried on someone's back now, and how big what is carried is (its longest side, cm; 0 before a lift). */
+	bool IsWreckCarried() const { return bWreckCarried; }
+	float GetWreckCarriedSizeCm() const { return WreckCoreBox.IsValid ? static_cast<float>(WreckCoreBox.GetSize().GetMax()) : 0.0f; }
+	/** Where a wreck and its core are drawn now (for the smokes' notes). */
+	FString GetWreckDebug() const;
 private:
 	float MachineLimpRate(const colony::ThingView& Now, float DeltaTime);
 };
