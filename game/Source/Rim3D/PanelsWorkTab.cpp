@@ -391,7 +391,10 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		const float Top = ImGui::GetCursorScreenPos().y;
 		const float Tick = 5.0f * Scale;
 		const float HeaderHeight = 2.0f * LineHeight + Tick + 2.0f * Scale;
-		ImGui::Dummy(ImVec2(GridLeft + GridWidth, HeaderHeight));
+		// The last name may stand out past its column: the window is widened by that much so it is never cut off.
+		const float LastLabel = ImGui::CalcTextSize(TCHAR_TO_UTF8(*PwtCapital(Sim.defs().get(WorkTypes[Columns.back()].def).label()))).x;
+		const float Overhang = FMath::Max(0.0f, LastLabel * 0.5f - Pitch * 0.5f) + 4.0f * Scale;
+		ImGui::Dummy(ImVec2(GridLeft + GridWidth + Overhang, HeaderHeight));
 		Draw->AddText(ImVec2(ContentLeft + GroupWidth + Style.ItemSpacing.x, Top + HeaderHeight - LineHeight), ImGui::GetColorU32(ColonyHud::TextDim()), "Colonist");
 		const ImVec2 Mouse = ImGui::GetIO().MousePos;
 		for (int32 Column = 0; Column < static_cast<int32>(Columns.size()); ++Column)
@@ -525,7 +528,7 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 				if (Skill.Passion != colony::Passion::None)
 				{
 					const bool bMajor = Skill.Passion == colony::Passion::Major;
-					const float Size = Cell * (bMajor ? 0.62f : 0.40f);
+					const float Size = Cell * (bMajor ? 0.72f : 0.52f);
 					PwtDrawFlame(Draw, ImVec2(Max.x - Size * 0.42f - 1.0f, Max.y - 2.0f * Scale), Size, bMajor);
 				}
 				if (!Label.IsEmpty())
