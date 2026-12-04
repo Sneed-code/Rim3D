@@ -197,7 +197,7 @@ namespace
 			return EImpactDust::Stone;
 		}
 		const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
-		const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs() : nullptr;
+		const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
 		if (!Sim || !Defs)
 		{
 			return Kind == colony::ProjectileHitKind::Building ? EImpactDust::Stone : EImpactDust::Soil;
