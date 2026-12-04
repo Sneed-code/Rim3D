@@ -670,6 +670,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		const TSharedRef<FVector> CamLook = MakeShared<FVector>(FVector::ZeroVector);
 		const TSharedRef<int32> Logged = MakeShared<int32>(0);
 		const TSharedRef<int32> BurstsAtStart = MakeShared<int32>(0);
+		const TSharedRef<int32> Sends = MakeShared<int32>(0);
 		AddPhase(TEXT("zeus_slam"), [=, this]()
 		{
 			colony::Sim* Sim = MutableSim();
@@ -690,10 +691,11 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			*DustsAtStart = Fight() ? Fight()->GetSurfaceDusts() : 0;
 			*FramesAtStart = Weapons()->GetImpaleFrames();
 			*BurstsAtStart = Weapons()->GetSlamBursts();
+			*Sends = 0;
 			*CamEye = FVector::ZeroVector;
 			*CamLook = FVector::ZeroVector;
 			*Logged = 0;
-		}, 1.5f, 3.5f, [=, this]()
+		}, 1.0f, 6.0f, [=, this]()
 		{
 			colony::Sim* Sim = MutableSim();
 			ASimPawnActor* Actor = ActorOf(State->Me);
@@ -701,8 +703,27 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			{
 				return;
 			}
+			// Pressed once the body is free (the last phase's finisher can still be playing out), and again if the press
+			// was swallowed by it.
+			const colony::ThingView* MeNow = FinSmokeFind(*Bridge(), State->Me);
+			const bool bFree = MeNow && MeNow->meleePhase == colony::MeleePhase::Ready && !MeNow->motionClip.valid();
+			const bool bSwallowed = *SentAt >= 0.0f && PhaseTime - *SentAt > 0.5f && MeNow &&
+									static_cast<colony::SoulsAttack>(MeNow->meleeKind) != colony::SoulsAttack::Heavy && *Sends < 4;
+			if (bSwallowed)
+			{
+				*SentAt = -1.0f;
+				*SlamShots = 0;
+				*Logged = 0;
+				*CamEye = FVector::ZeroVector;
+				*CamLook = FVector::ZeroVector;
+			}
+			if (*SentAt < 0.0f && !bFree)
+			{
+				return;
+			}
 			if (*SentAt < 0.0f)
 			{
+				++*Sends;
 				colony::SoulsPress Heavy;
 				Heavy.heavy = true;
 				Heavy.hold = true;
