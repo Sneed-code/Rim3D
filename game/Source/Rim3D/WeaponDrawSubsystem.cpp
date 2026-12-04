@@ -107,6 +107,10 @@ namespace
 	constexpr double WeaponReadyFrontCm = 24.0;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
+	/** A bow's lean with the aim: how quickly it follows (per second, exponential, so it never jerks) and how far (degrees). */
+	constexpr float WeaponBowPitchRate = 9.0f;
+	constexpr float WeaponBowPitchUpMost = 60.0f;
+	constexpr float WeaponBowPitchDownMost = -50.0f;
 
 	const TCHAR* const WeaponSolidMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 
@@ -2114,6 +2118,17 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 			Weight *= 0.6f;  // crouched: the arms only
 		}
 	}
+	// A bow up follows the aim up and down (sneed 2026-12-04: "when I aim up or down the bow and my body holding it should
+	// too, like any ranged weapon ... seamless, not jarring"): the whole upper body leans about the waist to the line from
+	// the shoulders to what the crosshair is on (an AI: its target's chest), eased in and out with the bow.
+	{
+		const bool bBowUp = BowStanceUp(Actor, View, Hold, bControlled, bShow && Clip != nullptr);
+		Pawn.BowUp = FMath::FInterpConstantTo(Pawn.BowUp, bBowUp ? 1.0f : 0.0f, FrameDelta, 4.0f);
+		if (bBowUp)
+		{
+			Pawn.BowPitch = FMath::FInterpTo(Pawn.BowPitch, BowAimPitch(Actor, View, bControlled), FrameDelta, WeaponBowPitchRate);
+		}
+	}
 	Anim->SetUpperUpright(Upright);
 	Anim->SetUpperStance(Clip, Clip ? Weight : 0.0f, 0.2f, HoldAt >= 0.0f ? 3.5f : 5.0f, HoldAt);
 	Pawn.Debug += FString::Printf(TEXT(", stance %s want %.2f shown %s %.2f"), Clip ? *Clip->GetName() : TEXT("none"), Weight,
@@ -2141,12 +2156,67 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		const float AtBlow = 1.0f - FMath::Clamp(FMath::Abs(T - Hit) / 0.12f, 0.0f, 1.0f);
 		Bend = FMath::Max(Bend, F.bend * In * (0.75f + 0.35f * AtBlow) + Pawn.FinisherReachBend * In);
 	}
+	// A bow up: leaning back to shoot up, forward to shoot down (forward is a positive bend).
+	if (Pawn.BowUp > 0.0f)
+	{
+		Bend += -Pawn.BowPitch * MeleePose::EaseInOut(Pawn.BowUp);
+	}
 	// Kissing: leaning in to meet the partner's height (docs/design/lovin.md "Kisses").
 	if (FMath::Abs(Actor.GetKissBend()) > 0.05f)
 	{
 		Bend = FMath::Abs(Bend) > 0.05f ? FMath::Max(Bend, Actor.GetKissBend()) : Actor.GetKissBend();
 	}
 	Anim->SetSpineBend(Bend);
+}
+
+bool UWeaponDrawSubsystem::BowStanceUp(const ASimPawnActor& Actor, const colony::ThingView& View, const colony::WeaponHold& Hold, bool bControlled, bool bStance) const
+{
+	return bStance && Hold.grip == colony::HoldGrip::Bow && IsGun(View.weapon) && !View.reloading && !Actor.IsInWholeBodyClip() && IsBowDrawing(View, bControlled);
+}
+
+float UWeaponDrawSubsystem::BowAimPitch(const ASimPawnActor& Actor, const colony::ThingView& View, bool bControlled) const
+{
+	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	if (!Mesh || Mesh->GetBoneIndex(TEXT("upperarm_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("upperarm_r")) == INDEX_NONE)
+	{
+		return 0.0f;
+	}
+	// From between the shoulders, with the bend this frame taken back out, so the lean doesn't chase itself.
+	const FVector Shoulders = (Mesh->GetSocketLocation(TEXT("upperarm_l")) + Mesh->GetSocketLocation(TEXT("upperarm_r"))) * 0.5;
+	FVector To = FVector::ZeroVector;
+	bool bTo = false;
+	if (bControlled)
+	{
+		const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+		bTo = Fight && Fight->ComputeAimPoint(To);
+	}
+	else if (View.fightTarget != colony::kNoEntity)
+	{
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		if (const ASimPawnActor* Target = Pawns ? Pawns->FindPawn(View.fightTarget) : nullptr)
+		{
+			To = Target->GetActorLocation() + FVector(0.0, 0.0, 120.0 * Target->GetBodyScale());
+			bTo = true;
+		}
+	}
+	if (!bTo)
+	{
+		return 0.0f;
+	}
+	// The shoulders' height without this frame's lean: the waist (pelvis) stays put, the chest swings about it.
+	FVector From = Shoulders;
+	if (Mesh->GetBoneIndex(TEXT("spine_01")) != INDEX_NONE)
+	{
+		const FVector Waist = Mesh->GetSocketLocation(TEXT("spine_01"));
+		const double Up = FVector::Dist(Waist, Shoulders);
+		From = FVector(Waist.X, Waist.Y, Waist.Z + Up);
+	}
+	const FVector D = To - From;
+	if (D.Size2D() < 30.0)
+	{
+		return 0.0f;
+	}
+	return FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(D.Z, D.Size2D()))), WeaponBowPitchDownMost, WeaponBowPitchUpMost);
 }
 
 void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Height,
