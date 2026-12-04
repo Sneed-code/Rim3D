@@ -11,6 +11,9 @@ map's edge** grow out to 1.5 km. The land is drawn round the camera, finest next
 follows you wherever you go (walking, driving or flying out later). A pale line marks the map's edge in the overseer
 view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`.
 
+Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
+30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
+
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
 **clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
