@@ -1,6 +1,17 @@
 # Status
 
-Updated 2026-12-03.
+Updated 2026-12-04.
+
+Artificial arms and legs (sneed, 2026-12-04; sim, data, Codex models, Blender art step garments-fit, Unreal;
+`artificial-limbs.md`): **five tiers of arm and leg**: wooden (peg leg, wooden arm) works at 50%, prosthetic 90%,
+mechanical 100%, bionic 120%, archotech 150%. Mechanical, bionic and archotech take 20% less damage and use less stamina;
+wooden and prosthetic use more. **A doctor treating a colonist fits a free peg leg or wooden arm** on any missing limb
+(quick, never fails); better ones are fitted by bill. **An artificial limb is never cut off on a living pawn**: it breaks at
+the top and stays on at 0 hp, a broken arm hangs and swings, a broken leg drags, and anyone who can craft mends it where
+the owner stands (no surgery). Hits on one make no blood, and metal ones throw sparks. It is lost only when the pawn dies
+or surgery takes it off. **All ten limbs have Codex models** (Sol 6.2 high), fitted by Blender to every body shape so they
+sit snugly over the shoulder or hip with no stump gore: wooden, prosthetic and mechanical limbs replace the drawn limb,
+while bionic (plates and notches) and archotech (fine glowing wires) keep the old limb's look. Material costs come later.
 
 Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
