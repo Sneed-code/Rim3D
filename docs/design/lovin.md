@@ -54,18 +54,75 @@ under 60).
 couple under the covers in it and shows a small hearts icon; a kiss now and then is fine. No fade (the game runs in
 real time), no nudity in it and no sex animation.
 
+## Harems (sneed 2026-12-04)
+
+`SocialRules.harems.on` (data, on in Crashlanded). No orientations (gay, bisexual and asexual are out for now):
+
+- **Men love women only. Women love men, and women.** A woman's romance weight towards a woman is
+  `womanForWomanWeight` (0.25) times the ratio of adult women to adult men (1 to 4): women prefer men, and turn to
+  women more when men are scarce.
+- **A man may take many women** (lovers or wives; `MarriageProposal` works for each). A woman has one man at most, and
+  any number of women besides (a harem's women often pair up with each other). Another man may not court a woman who has
+  a man; only a woman who takes a second man is cheating (the old jealousy). A pawn who already has a partner courts at
+  `addPartnerWeight` (0.5) times the usual weight.
+- **A harem** is a man with two women or more, and his women. Each harem woman's lovin, wedding and wedding party
+  thoughts are her own half-size ones (`GotSomeLovinHarem` +5, `GotMarriedHarem` +10, `WeddingPartyHarem` +5), and the
+  lovin opinion she gets is half (`share` 0.5).
+- **Harem jealousy** (`HaremJealous`, -2, situation): a harem woman whose man has had lovin with another since he last
+  had it with her (`Social.lastLovin` of his against her `lastManLovin`), until she gets hers.
+- **Bed turns**: the man takes his women in turn, one a night (`SocialSystem::bedmateTonight`, by entity id, a night
+  running noon to noon; anyone away or down is skipped). Before a pawn finds its bed (`JobSystem` `beforeFindBed`),
+  `rotateHaremBeds` puts tonight's woman in the man's double bed in place of last night's, who takes tonight's woman's
+  own bed (or finds one). A harem woman picking a free bed takes one in her man's room first (`bedPreferred`), and her
+  `WantToSleepWithPartner` holds only while her bed is not in his room. A woman not on her night may share with one of
+  her women. A room whose beds belong to one man and his women counts as a bedroom (`Rooms::setMatesOf`).
+
+## Libido (sneed 2026-12-04)
+
+`Social.libido`, 0 to 1, for colonists of age with a Colonist record (snapshot `libido`, -1 for none; the colonist
+panel's Libido bar):
+
+- Fills from 0 to full in `libido.days` (3 game days), not while lovin lasts. New colonists start at `start` (0.5).
+- Lovin lowers it by 40% (`dropWoman`, `dropMan`), 20% for anyone in a harem (`dropHarem`).
+- Under `willingFrom` (1%, so 0% on the bar) a pawn has no lovin, whatever its partner wants. Lovin starts when both are
+  willing and one wants it: a woman over 40% (`wantsWoman`), a harem's man over 20% (`wantsHaremMan`), any other man over
+  0 (`wantsMan`). Lovin is checked for any two lovers or spouses lying in one bed (a woman and a woman too).
+- **Self-lovin**: a pawn with no lover or spouse, over 50% (`selfLovinAbove`) when it lies down in a bed, has a `Lovin`
+  with no partner and pose `Alone` (snapshot `lovinPose` 3) for 45 real seconds at 1x (`selfLovinSeconds` 1350 game
+  seconds), then libido drops by `selfLovinDrop` (0.4, ours). Abstract like lovin: under the covers, a small heart.
+- **Sexually frustrated** (`SexuallyFrustrated`, -2, situation) while libido is full.
+
+## Kisses (sneed 2026-12-04)
+
+The `Kiss` interaction (Interactions, `requires: partner`): lovers and spouses in earshot by day. The asker walks to the
+free cell beside the other (both on a `Party` job; the other waits), then both step in to `kiss.gap` (0.5 m) apart,
+the sim turns them to face each other (`Posture` facing) and the `Talking` component shows `Kiss` for `kiss.seconds`
+(120 game seconds, 4 real seconds at 1x). `KissDate` holds the pair meanwhile (gives up after `walkSeconds`). Opinion
+"kissed me" +3 for a day, mood `Kissed` +2 for 6 hours.
+
+Unreal: the asker plays Mixamo `Kiss`, the other `KissB`; the face goes soft and happy with the eyes shut. **Heights**:
+`ASimPawnActor::UpdateKissLean` is a closed loop on the drawn bodies. Every frame both head centres are measured where
+the animation really puts them, and each upper body turns about `spine_01` by a small damped step towards the meeting
+point (head centres `Pawns.KissGapCm`, 17 cm, apart): the taller one closes more of the forward gap and does all the
+lowering, the shorter one stays upright. The step is the least-squares answer for the forward and downward errors (a lean
+of t moves the head forward r cos t and down r sin t per radian, r the measured spine-to-head length), so any clip,
+height or build meets without set numbers, and the heads ease together without passing through each other.
+`WeaponDraw` adds it to the spine bend; it eases back at 30 degrees a second afterwards.
+
 ## What Unreal sees
 
-- **Snapshot:** per pawn `lovin` and `lovinPose` (0 side by side, 1 spooning, 2 embracing); `asleep` stays true.
+- **Snapshot:** per pawn `lovin` and `lovinPose` (0 side by side, 1 spooning, 2 embracing, 3 alone); `asleep` stays
+  true; `libido`. A small heart shows over each pawn having lovin (`LovinHearts.h`, both views).
 - **Event:** `Lovin` (`thing` and `target` the partners, `message` "started" with `amount` its seconds, "done" or
   "interrupted").
 - **Reads:** `sim.social().inLovin(pawn)`, `lovinIntervalHours(pawn)`, `stats().lovins`.
 
-The Unreal side (the hearts icon, the poses, a double-bed mesh) is a PC task in `BACKLOG.md`.
+The cuddling poses under the covers are still a PC task in `BACKLOG.md`. No sex animations, ever: lovin stays abstract.
 
 ## Save and hash
 
-Section `social` 2: `Social.nextLovin` and the `Lovin` component (older saves load with neither). A pawn that moves to
+Section `social` 2: `Social.nextLovin` and the `Lovin` component (older saves load with neither); `social` 4: libido,
+`lastLovin`, `lastManLovin` and `KissDate`. A pawn that moves to
 another map loses its `Lovin`, and an away pawn's pause is not kept (`maps` 1). Everything is in `Sim::stateHash`.
 
 ## Not yet

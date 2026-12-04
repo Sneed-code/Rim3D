@@ -142,6 +142,18 @@ Nothing new is saved: a site over a building is a site like any other. Unreal dr
 little larger than it and turned along it (`BuildingSubsystem`, `BldOverBuilding`; the build tool's hover ghost likewise,
 `OrdersSubsystem::UpdatePreview`), so the plan shows until the door is done. Tests: `ConstructionTests.cpp` "Doors over walls".
 
+## Building into a wall
+
+sneed, 2026-12-04 (with a RimWorld screenshot of a wall's gizmos): clicking a wall shows what can be built into it, the
+same for fences and other structures. `Construction::canReplace` now also lets the **cooler and vent** be planned over a
+wall (RimWorld gives both `canPlaceOverWall`; they replace the wall as a door does, above) and, ours, a **fence gate** over
+a stretch of fence (`building.gate` over `building.fence`, not over another gate). A gate turns to run along the fence it
+stands in (`doorFacing`, fences count as its "walls"). In Unreal the selected building gets a row of big tiles bottom left
+(`BuildIntoBar`): **Build copy** (same building, same stuff), every Build-menu def that `canReplace` it, and **Window**
+for a wall that takes one. Picking such a building closes any open bar window (Build menu, Work...); a tile puts that
+building in hand, made of the clicked one's stuff where it can be. Research-locked tiles show greyed with the reason.
+Tests: `ConstructionTests.cpp` "Building into walls".
+
 ## Doors face their wall
 
 sneed, 2026-11-30: "when you build doors it should auto and forcibly face the correct way to the walls orientation". A door
@@ -168,6 +180,33 @@ middle cells have no free side. When the work is done the plan goes and the floo
 (`Floors::set`); if it can't be any more the materials drop. The snapshot's `ThingView::floor` names
 the floor a plan lays. `PlaceFloorCommand` still lays floors at once, as a dev command. Save section
 `construction` 2 adds the plan's `floor` by `defName`.
+
+## Repair (sneed 2026-12-03)
+
+A damaged built building (hit points under max, over 0) is repaired by a constructor: the `Repair` task of the
+Construction work type (RimWorld's WorkGiver_Repair), nearest first, worked from a cell beside it, one colonist per
+building, no materials. The job (`RepairBuilding`: walk beside, then `RepairWork`) follows RimWorld's JobDriver_Repair:
+80 ticks of warm-up, then a hit point every 20 ticks, the countdown going down by ConstructionSpeed x 1.7 a tick (a
+tick is 1.44 game seconds). Repair is on for every building until R on the selected building switches it off
+(`SetRepairCommand`, the `NoRepair` part, saved in section `workHere`); a building marked to come down or on fire is
+not repaired. Unlike RimWorld it is not limited to the home area.
+
+## Moving (sneed 2026-12-03)
+
+RimWorld's reinstall, simplified. M on one selected built building that can be moved (anything with a build menu
+category except Structure, Floors, Ship and Earthworks, and not a door or wall; a def can say `building.minifiable`
+false) carries its ghost on the cursor like a plan; R turns it and a click picks the new place
+(`MoveBuildingCommand`, the `MovePlan` part, saved in section `workHere`). The new cells must be free ground with no
+other building or plan (its own cells count as free). The `MoveBuildings` task of Construction sends a constructor
+beside it to take it up: 200 RimWorld ticks of construction work (RimWorld's default `uninstallWork`), then it walks
+to a cell beside the new place and puts it down there, the same thing with its hit points, stuff and contents. Ours:
+the building stays standing in its old place while the constructor walks over (no minified item yet). M again calls it
+off.
+
+## Doors take the wall's material
+
+A door planned on a wall or wall plan (or right beside one) is made of the wall's material when that material can make
+doors (`Construction::doorWallStuff`), so a granite wall gets a granite door.
 
 ## Saves and hashes
 

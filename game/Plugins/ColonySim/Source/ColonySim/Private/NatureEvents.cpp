@@ -79,6 +79,31 @@ bool NatureEvents::openSpot(double lo, double hi, CellPos& out) {
     return false;
 }
 
+bool NatureEvents::mapSpot(double loFraction, double hiFraction, CellPos& out) {
+    // Between loFraction and hiFraction of the way from the map's middle to its edge (sneed 2026-12-03: pods "shouldn't be
+    // right on the edge, generally 10-70% distance from center of map").
+    const double cx = map_.width() * 0.5;
+    const double cy = map_.height() * 0.5;
+    const double half = std::min(cx, cy);
+    for (int tries = 0; tries < 300; ++tries) {
+        const double radius = half * (loFraction + static_cast<double>(rng_.unit()) * (hiFraction - loFraction));
+        const double angle = static_cast<double>(rng_.unit()) * 6.283185307179586;
+        const CellPos c{static_cast<int>(std::floor(cx + radius * std::cos(angle))), static_cast<int>(std::floor(cy + radius * std::sin(angle))), 0};
+        if (map_.inBounds(c) && map_.walkable(c) && map_.roof(c) == Roof::None) {
+            out = c;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool NatureEvents::podSpot(const Def& def, CellPos& out) {
+    if (def.count("spotMapFraction") >= 2) {
+        return mapSpot(def.numberAt("spotMapFraction", 0, 0.1), def.numberAt("spotMapFraction", 1, 0.7), out);
+    }
+    return openSpot(def.numberAt("spotRadius", 0, 10), def.numberAt("spotRadius", 1, 40), out);
+}
+
 // ---- Workers --------------------------------------------------------------------------------
 
 bool NatureEvents::wanderer(IncidentFiring& f) {
@@ -110,7 +135,7 @@ bool NatureEvents::refugee(IncidentFiring& f) {
         return false;
     }
     CellPos spot;
-    if (!openSpot(def->numberAt("spotRadius", 0, 10), def->numberAt("spotRadius", 1, 40), spot)) {
+    if (!podSpot(*def, spot)) {
         f.error = "no open ground for a pod to land on";
         return false;
     }
@@ -148,7 +173,7 @@ bool NatureEvents::cargoPod(IncidentFiring& f) {
         return false;
     }
     CellPos spot;
-    if (!openSpot(def->numberAt("spotRadius", 0, 10), def->numberAt("spotRadius", 1, 40), spot)) {
+    if (!podSpot(*def, spot)) {
         f.error = "no open ground for a pod to land on";
         return false;
     }

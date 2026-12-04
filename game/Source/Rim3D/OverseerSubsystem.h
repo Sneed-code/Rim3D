@@ -110,6 +110,11 @@ private:
 	FSimPick Selection;
 	/** Things selected with the main one (Selection), in the order picked. */
 	TArray<colony::Entity> Extra;
+	/** Clicks on one spot go round what is there (sneed 2026-12-04): pawns, other things, the zone, plans, the tile. */
+	bool bHaveLastClick = false;
+	colony::CellPos LastClickCell;
+	/** The click cycle (EndSelectPress): picks the next of what is under the cursor; false when nothing is there. */
+	bool SelectCycleAt(const FVector2D& Screen);
 	bool bBoxPressed = false;
 	bool bBoxActive = false;
 	FVector2D BoxStart = FVector2D::ZeroVector;

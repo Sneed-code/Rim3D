@@ -421,6 +421,30 @@ bool Rooms::roomsCoupleOwnsBeds(const std::vector<Entity>& beds) const {
         return false;
     }
     const entt::registry& reg = things_.registry();
+    if (matesOf_) {
+        // Every bed owned, and one owner the lover or spouse of every other (a couple, or a man and his women).
+        std::vector<Entity> owners;
+        for (const Entity bed : beds) {
+            const Bed* b = reg.try_get<Bed>(bed);
+            if (b == nullptr || std::none_of(b->owners.begin(), b->owners.end(), [](Entity o) { return o != kNoEntity; })) {
+                return false;
+            }
+            for (const Entity owner : b->owners) {
+                if (owner != kNoEntity && std::find(owners.begin(), owners.end(), owner) == owners.end()) {
+                    owners.push_back(owner);
+                }
+            }
+        }
+        if (owners.size() < 2) {
+            return false;
+        }
+        for (const Entity head : owners) {
+            if (std::all_of(owners.begin(), owners.end(), [&](Entity o) { return o == head || matesOf_(head, o); })) {
+                return true;
+            }
+        }
+        return false;
+    }
     Entity first = kNoEntity;
     Entity second = kNoEntity;
     for (const Entity bed : beds) {

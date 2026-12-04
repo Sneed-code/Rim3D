@@ -372,8 +372,47 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     return {};
 }
 
+DefId Construction::doorWallStuff(DefId def, CellPos cell, DefId stuff) const {
+    if (!def.valid() || defs_.get(def).text("thingClass") != "Building_Door") {
+        return stuff;
+    }
+    // The wall it goes in (the one it replaces, else one beside it, built or planned), when the door can be made of that.
+    const entt::registry& reg = things_.registry();
+    const auto wallStuffAt = [&](int x, int y) {
+        const CellPos c{x, y, cell.level};
+        if (!map_.inBounds(c)) {
+            return DefId{};
+        }
+        for (const Entity e : {map_.buildingAt(c), siteAt(c)}) {
+            if (e == kNoEntity || !reg.valid(e) || !reg.all_of<Thing>(e) || !defs_.get(reg.get<Thing>(e).def).flag("building.isPlaceOverableWall")) {
+                continue;
+            }
+            if (const BuiltOf* built = reg.try_get<BuiltOf>(e); built != nullptr && built->stuff.valid()) {
+                return built->stuff;
+            }
+            if (const ConstructionSite* site = reg.try_get<ConstructionSite>(e); site != nullptr && site->stuff.valid()) {
+                return site->stuff;
+            }
+        }
+        return DefId{};
+    };
+    static constexpr int kDoorWallDx[5] = {0, 1, -1, 0, 0};
+    static constexpr int kDoorWallDy[5] = {0, 0, 0, 1, -1};
+    for (int i = 0; i < 5; ++i) {
+        const int dx = kDoorWallDx[i];
+        const int dy = kDoorWallDy[i];
+        const DefId wall = wallStuffAt(cell.x + dx, cell.y + dy);
+        if (wall.valid() && stuffFits(def, wall)) {
+            return wall;
+        }
+    }
+    return stuff;
+}
+
 Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot, std::string& error) {
     rot = doorFacing(def, cell, rot);
+    // A door is made of its wall's material, so it matches the wall (sneed 2026-12-03).
+    stuff = doorWallStuff(def, cell, stuff);
     error = whyNotBlueprint(def, stuff, cell, rot);
     if (!error.empty()) {
         return kNoEntity;
@@ -986,12 +1025,20 @@ int Construction::cancelEarthworks(const CellRect& area) {
 }
 
 bool Construction::canReplace(DefId def, DefId old) const {
-    return def.valid() && old.valid() && defs_.get(def).flag("building.canPlaceOverWall") &&
-           defs_.get(old).flag("building.isPlaceOverableWall");
+    if (!def.valid() || !old.valid() || def == old) {
+        return false;
+    }
+    const Def& d = defs_.get(def);
+    const Def& o = defs_.get(old);
+    // A door, cooler or vent over a wall (RimWorld's canPlaceOverWall / isPlaceOverableWall), and ours: a gate over a
+    // stretch of fence (sneed 2026-12-04, the wall-click build bar; docs/design/construction.md "Building into a wall").
+    return (d.flag("building.canPlaceOverWall") && o.flag("building.isPlaceOverableWall")) ||
+           (d.flag("building.gate") && o.flag("building.fence") && !o.flag("building.gate"));
 }
 
 Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
-    if (!def.valid() || defs_.get(def).text("thingClass") != "Building_Door") {
+    const bool gate = def.valid() && defs_.get(def).flag("building.gate");
+    if (!def.valid() || (defs_.get(def).text("thingClass") != "Building_Door" && !gate)) {
         return rot;
     }
     const entt::registry& reg = things_.registry();
@@ -1010,7 +1057,8 @@ Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
         for (const Entity e : {b, s}) {
             if (e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e)) {
                 const Def& d = defs_.get(reg.get<Thing>(e).def);
-                if (d.text("passability") == "Impassable" || d.text("thingClass") == "Building_Door") {
+                // A gate lines up with the fence it stands in (sneed 2026-12-04).
+                if (gate ? d.flag("building.fence") : (d.text("passability") == "Impassable" || d.text("thingClass") == "Building_Door")) {
                     return true;
                 }
             }

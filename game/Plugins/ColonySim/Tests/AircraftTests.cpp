@@ -261,6 +261,127 @@ TEST_CASE("aircraft: a pawn mounts the skyrider, flies it, fires and gets off") 
     CHECK(sim->things().registry().get<Position>(pawn).level == 0);
 }
 
+TEST_CASE("aircraft: right mouse steers the skyrider's nose and pitch; let go it levels and keeps the heading") {
+    auto sim = airSim(96);
+    const Entity pawn = airPlayer(*sim, CellPos{40, 40, 0});
+    const Aircraft* a = airSpawn(*sim, "Drone_Skyrider", 41.5f, 40.5f);
+    AIR_REQUIRE(a != nullptr);
+    const uint32_t id = a->id;
+    AircraftCommand mount;
+    mount.action = AircraftAction::Mount;
+    mount.id = id;
+    mount.pawn = pawn;
+    sim->submit(mount);
+    sim->step();
+    for (int i = 0; i < 30 * 4; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.up = 1.0f;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    const float startYaw = a->yaw;
+    // Moving without steering never turns the nose.
+    for (int i = 0; i < 30 * 2; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fy = 1.0f;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(a->yaw - startYaw) < 0.02f);
+    // Steered: turns to the look and pitches down with it.
+    const float wantYaw = 1.2f;
+    for (int i = 0; i < 30 * 2; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.steer = true;
+        p.steerYaw = wantYaw;
+        p.steerPitch = -30.0f;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(a->yaw - wantYaw) < 0.05f);
+    CHECK(a->aimPitch == doctest::Approx(-30.0f).epsilon(0.02));
+    CHECK(a->pitch < -5.0f);
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float dz = 0.0f;
+    AircraftSystem::riderAim(*a, dx, dy, dz);
+    CHECK(dz < -0.4f);  // the gun's line, and so the crosshair, looks down with it
+    // Let go: level again, still facing the steered way.
+    for (int i = 0; i < 30 * 3; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(a->aimPitch) < 0.5f);
+    CHECK(std::fabs(a->pitch) < 3.0f);
+    CHECK(std::fabs(a->yaw - wantYaw) < 0.05f);
+}
+
+TEST_CASE("aircraft: the skyrider's minigun winds up, streams and spreads as it heats") {
+    auto sim = airSim(96);
+    const Entity pawn = airPlayer(*sim, CellPos{40, 40, 0});
+    const Aircraft* a = airSpawn(*sim, "Drone_Skyrider", 41.5f, 40.5f);
+    AIR_REQUIRE(a != nullptr);
+    const uint32_t id = a->id;
+    const AircraftSpec* s = sim->aircraft().spec(a->def);
+    AIR_REQUIRE(s != nullptr);
+    CHECK(s->spinUpSteps > 0);
+    CHECK(s->gunSpreadMax > s->gunSpread);
+    AircraftCommand mount;
+    mount.action = AircraftAction::Mount;
+    mount.id = id;
+    mount.pawn = pawn;
+    sim->submit(mount);
+    sim->step();
+    for (int i = 0; i < 30 * 3; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.up = 1.0f;
+        sim->submit(p);
+        sim->step();
+    }
+    const uint64_t before = sim->aircraft().shotsFired();
+    for (int i = 0; i < s->spinUpSteps - 1; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fire = true;
+        sim->submit(p);
+        sim->step();
+    }
+    CHECK(sim->aircraft().shotsFired() == before);  // still winding up
+    for (int i = 0; i < 30 * 2; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fire = true;
+        sim->submit(p);
+        sim->step();
+    }
+    const uint64_t fired = sim->aircraft().shotsFired() - before;
+    CHECK(fired >= 25);  // a steady stream, no bursts and rests
+    a = sim->aircraft().find(id);
+    CHECK(a->heat > 0.5f);
+    Snapshot snap;
+    sim->writeSnapshot(snap);
+    AIR_REQUIRE(!snap.aircraft.empty());
+    CHECK(snap.aircraft[0].spread > s->gunSpread);
+    // Let go: it cools.
+    for (int i = 0; i < 30 * 3; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        sim->submit(p);
+        sim->step();
+    }
+    CHECK(sim->aircraft().find(id)->heat < 0.05f);
+}
+
 TEST_CASE("aircraft: a pawn too far away cannot get on") {
     auto sim = airSim(64);
     const Entity pawn = airPlayer(*sim, CellPos{10, 10, 0});
@@ -275,7 +396,7 @@ TEST_CASE("aircraft: a pawn too far away cannot get on") {
     CHECK(sim->aircraft().ridden(pawn) == nullptr);
 }
 
-TEST_CASE("jump pack: a leap through the air costs 20 chemfuel and refills from chemfuel carried") {
+TEST_CASE("jump pack: a burst costs 5 chemfuel (20 to a tank) and refills from chemfuel carried") {
     auto sim = airSim(96);
     const Entity pawn = airPlayer(*sim, CellPos{20, 20, 0});
     // No pack: no jump.
@@ -289,17 +410,17 @@ TEST_CASE("jump pack: a leap through the air costs 20 chemfuel and refills from 
     AIR_REQUIRE(reg.all_of<Traverse>(pawn));
     CHECK(reg.get<Traverse>(pawn).kind == TraverseKind::Jet);
     AIR_REQUIRE(reg.all_of<JumpPackFuel>(pack));
-    CHECK(reg.get<JumpPackFuel>(pack).fuel == doctest::Approx(80.0f));
+    CHECK(reg.get<JumpPackFuel>(pack).fuel == doctest::Approx(95.0f));
     const float topZ = reg.get<Traverse>(pawn).topZ;
     airSteps(*sim, 30 * 5);
     const Position& pos = reg.get<Position>(pawn);
     CHECK(std::fabs(pos.x - 35.5f) < 1.5f);
     CHECK(topZ > 1.0f);  // it went up, not just along
-    // Four more jumps empty it; the sixth fails.
-    for (int j = 0; j < 4; ++j) {
+    // Nineteen more bursts empty it (sneed 2026-12-03: a tank holds 20); the 21st fails.
+    for (int j = 0; j < 19; ++j) {
         const float tx = j % 2 == 0 ? 25.5f : 35.5f;
         sim->submit(JetJumpCommand{pawn, tx, 20.5f});
-        airSteps(*sim, 30 * 5);
+        airSteps(*sim, 30 * 4);
     }
     CHECK(reg.get<JumpPackFuel>(pack).fuel < 1.0f);
     sim->submit(JetJumpCommand{pawn, 30.5f, 20.5f});
@@ -347,7 +468,7 @@ TEST_CASE("aircraft: machines, riders and jump pack fuel survive a save") {
     CHECK(gb.def == ga.def);
     CHECK(gb.phase == ga.phase);
     CHECK(gb.z == doctest::Approx(ga.z));
-    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel == doctest::Approx(80.0f));
+    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel == doctest::Approx(95.0f));
     CHECK(b.stateHash() == sim->stateHash());
     for (int i = 0; i < 300; ++i) {
         sim->step();

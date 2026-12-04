@@ -1300,17 +1300,8 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	if (Item(TEXT("Load a game"), FString(), false, 0.0f))
 	{
 		MainMenuPage = 2;
-		SaveSlots.Reset();
-		TArray<FString> Files;
-		IFileManager::Get().FindFiles(Files, *(USimSubsystem::GetSaveDirectory() / TEXT("*.save")), true, false);
-		Files.Sort([](const FString& A, const FString& B)
-		{
-			return IFileManager::Get().GetTimeStamp(*(USimSubsystem::GetSaveDirectory() / A)) > IFileManager::Get().GetTimeStamp(*(USimSubsystem::GetSaveDirectory() / B));
-		});
-		for (const FString& File : Files)
-		{
-			SaveSlots.Add(FPaths::GetBaseFilename(File));
-		}
+		bLoadFromGameMenu = false;
+		RefreshSaveSlots();
 	}
 	if (Item(TEXT("Settings"), FString(), false, 0.0f))
 	{
@@ -1353,6 +1344,21 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	ImGui::End();
 }
 
+void UColonyHudSubsystem::RefreshSaveSlots()
+{
+	SaveSlots.Reset();
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(USimSubsystem::GetSaveDirectory() / TEXT("*.save")), true, false);
+	Files.Sort([](const FString& A, const FString& B)
+	{
+		return IFileManager::Get().GetTimeStamp(*(USimSubsystem::GetSaveDirectory() / A)) > IFileManager::Get().GetTimeStamp(*(USimSubsystem::GetSaveDirectory() / B));
+	});
+	for (const FString& File : Files)
+	{
+		SaveSlots.Add(FPaths::GetBaseFilename(File));
+	}
+}
+
 void UColonyHudSubsystem::DrawLoadPage(USimSubsystem& Bridge, float Scale)
 {
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
@@ -1386,13 +1392,27 @@ void UColonyHudSubsystem::DrawLoadPage(USimSubsystem& Bridge, float Scale)
 	}
 	ImGui::EndChild();
 	NgRule();
-	if (NgButton(TEXT("Back"), false, ImVec2(160.0f * Scale, 0.0f)))
+	if (NgButton(TEXT("Back"), false, ImVec2(160.0f * Scale, 0.0f)) || (bLoadFromGameMenu && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
 	{
 		MainMenuPage = 0;
+		if (bLoadFromGameMenu)
+		{
+			// Opened from the F10 game menu: back to it, over the game.
+			bLoadFromGameMenu = false;
+			bMainMenuOpen = false;
+			GameMenuOpenedFrame = GFrameCounter;
+		}
 	}
 	NgEndPanel();
 	if (!Picked.IsEmpty())
 	{
+		if (bLoadFromGameMenu)
+		{
+			// The loaded game starts at its own speed, not the one the menu put by.
+			bLoadFromGameMenu = false;
+			bGameMenuOpen = false;
+			bSettingsOpen = false;
+		}
 		LoadFromMenu(Bridge, Picked);
 	}
 }

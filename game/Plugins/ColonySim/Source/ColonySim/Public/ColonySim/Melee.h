@@ -149,6 +149,9 @@ struct Melee {
     // (string * stringLength + blow) and the step it ended (or began, while under way); -1: none yet.
     int lightCombo = -1;
     int64_t lightAt = 0;
+    // Skill tiers (sneed 2026-12-04, MeleeRules aiTiers): the AI's dodges in its current 30 s window, and when it began.
+    int64_t dodgeWindowFrom = 0;
+    uint8_t dodgesInWindow = 0;
 };
 
 // A press of the attack buttons (MeleeCommand), Elden Ring style.
@@ -206,6 +209,25 @@ struct MeleeFinisher {
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
 // chances are gone (docs/decisions/0010-real-time-combat.md).
+// One step of the melee AI by skill (sneed 2026-12-04): amateurs charge and never dodge; trained fighters roll back;
+// skilled ones roll aside and fight smarter; experts and masters move well and are hard to hit.
+enum class MeleeAiRoll : uint8_t { None, Back, Side, Any };
+struct MeleeAiTier {
+    int from = 0;                    // Melee skill this tier starts at
+    std::string label;
+    float defend = 1.0f;             // times defendChanceBySkill, the chance it defends a swing it reads (past its quota)
+    bool parry = true;               // parries with a weapon
+    MeleeAiRoll roll = MeleeAiRoll::Any;  // which way it rolls out of a blow (None: never)
+    bool steps = true;               // also steps back or aside (not only rolls)
+    int dodgesPer30s = 0;            // dodges it makes for sure in each window (the swing read in time is dodged)
+    int rollEverySteps = 180;        // a roll at most this often
+    float footwork = 1.0f;           // times its footwork chance (0: stands and trades blows)
+    bool dodgeShots = true;          // steps out of the way of a slow shot (an arrow, a grenade)
+    float jukeAim = 0.0f;            // the chance it side-steps a gun aimed at it while it closes in
+    bool selfPreservation = true;    // backs off when hurt or outnumbered (false: charges till it drops)
+    float reactionFactor = 1.0f;     // times its reaction steps
+};
+
 struct MeleeRules {
     int defaultSkill = 4;             // pawns without skills
     float skillSpeed[2] = {0.8f, 1.2f};   // at Melee skill 0 and 20: a swing takes its time divided by this (sneed)
@@ -356,6 +378,10 @@ struct MeleeRules {
     float lineOfFireRange = 30.0f;    // footwork keeps out of the line of a friend's gun at the target within this range...
     float lineOfFireClearance = 0.8f; // ...by this many metres
     float chaseSeconds = 6.0f;        // a fighter that swung within this long follows a target that runs (whatever its side)
+    // Skill tiers for the melee AI (sneed 2026-12-04, docs/design/real-time-combat.md "Skill tiers"): a computer-run
+    // person's Melee skill puts it in the last tier whose `from` it reaches; empty: no tiers (the old behaviour).
+    std::vector<MeleeAiTier> aiTiers;
+    int dodgeWindowSteps = 900;       // the window the dodge quota counts over (30 s)
 };
 
 class COLONY_API MeleeSystem {
@@ -494,6 +520,8 @@ public:
     // so (Brawler). Others only strike back at enemies in reach.
     bool charges(Entity pawn) const;
     int meleeSkill(Entity pawn) const;
+    // The melee AI tier of a computer-run person (aiTiers), or nullptr: none (tiers off, an animal, a machine, the player's).
+    const MeleeAiTier* aiTier(Entity pawn) const;
     // Melee skill's factors (MeleeRules skillSpeedBySkill, skillDamageBySkill): >1 is faster or harder.
     float swingSpeed(Entity pawn) const;
     float swingDamage(Entity pawn) const;

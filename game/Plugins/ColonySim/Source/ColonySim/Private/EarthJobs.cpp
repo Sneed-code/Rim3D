@@ -156,7 +156,7 @@ bool JobSystem::failCheckEarth(Entity pawn, Job& job, std::string& why) {
 JobSystem::StepResult JobSystem::earthWork(Entity pawn, Job& job, std::string&) {
     if (job.walk == 0) {
         job.walk = 2;  // work steps don't walk: this marks that the animation event went out
-        gatherEvent(pawn, PawnAction::Build, job.cell);
+        gatherEvent(pawn, PawnAction::Build, job.cell, DefId{}, "earth");
     }
     job.progress += constructionSpeed(pawn) * static_cast<float>(construction_.numbers().buildWorkPerSecond);
     learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);

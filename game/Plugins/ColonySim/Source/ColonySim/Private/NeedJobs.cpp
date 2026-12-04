@@ -232,6 +232,7 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::RemoveFloor:
         case JobType::Earthworks:
         case JobType::WindowWork:
+        case JobType::RepairBuilding:
         case JobType::SowCrop:
         case JobType::DeliverResources:
         case JobType::BuildFrame:
@@ -642,6 +643,9 @@ bool JobSystem::bedSlotCell(Entity bed, Entity pawn, CellPos& out) const {
 // colonists who are not partners don't share a bed (docs/design/lovin.md). False: sleep on the ground.
 bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
     entt::registry& reg = things_.registry();
+    if (beforeFindBed_) {
+        beforeFindBed_(pawn);  // harems: tonight's turn in the man's bed
+    }
     const Position& at = reg.get<Position>(pawn);
     const CellPos pawnCell = cellOf(at);
     const auto usable = [&](Entity candidate, CellPos c) {
@@ -697,6 +701,7 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
 
     Entity best = kNoEntity;
     float bestDist = 0.0f;
+    bool bestPreferred = false;
     for (const auto [candidate, thing, owners, footprint] : reg.view<const Thing, const Bed, const Footprint>().each()) {
         const int slots = std::max(1, static_cast<int>(defs_.get(thing.def).integer("building.sleepingSlots", 1)));
         // A medical bed is for patients: nobody claims one to sleep in (RimWorld's rule).
@@ -715,12 +720,17 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
         }
         const CellPos c{rect.minX + index % rect.sizeX, rect.minY + index / rect.sizeX, rect.level};
         const float dist = needJobsDistSq(at, c);
-        if ((best != kNoEntity && (dist > bestDist || (dist == bestDist && candidate >= best))) ||
-            !usable(candidate, c)) {
+        const bool preferred = bedPreferred_ && bedPreferred_(pawn, candidate);
+        if (best != kNoEntity && bestPreferred && !preferred) {
+            continue;
+        }
+        const bool better = best == kNoEntity || (preferred && !bestPreferred) || dist < bestDist || (dist == bestDist && candidate < best);
+        if (!better || !usable(candidate, c)) {
             continue;
         }
         best = candidate;
         bestDist = dist;
+        bestPreferred = preferred;
         cell = c;
     }
     if (best == kNoEntity) {

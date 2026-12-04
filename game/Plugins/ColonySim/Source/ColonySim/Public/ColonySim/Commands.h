@@ -1215,6 +1215,10 @@ struct PilotCommand {
     bool hasAim = false;
     bool fire = false;
     bool boost = false;
+    // Right mouse held: the nose turns to `steerYaw` (radians) and pitches to `steerPitch` (degrees) (AircraftInput).
+    bool steer = false;
+    float steerYaw = 0.0f;
+    float steerPitch = 0.0f;
 };
 
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
@@ -1300,6 +1304,30 @@ struct SetColonistTraitsCommand {
     uint32_t roll = 0;
 };
 
+// Right click on work with an undrafted colonist selected ("work here", docs/design/jobs.md): the pawn drops what it
+// is doing, starts the work at `cell` and keeps at that kind of work around there until it is done. Fails if there is
+// no work at the cell the pawn can do.
+struct PrioritizeWorkCommand {
+    Entity pawn = kNoEntity;
+    CellPos cell;
+};
+
+// R on a selected building: whether constructors repair it when it is damaged (on unless switched off). Fails for
+// something that isn't a built building.
+struct SetRepairCommand {
+    Entity thing = kNoEntity;
+    bool repair = true;
+};
+
+// M on a selected building: a constructor moves it so its footprint starts at `cell` facing `rot` (RimWorld's
+// reinstall). `cancel` takes the order back. Fails for a building that can't be moved or a place it can't go.
+struct MoveBuildingCommand {
+    Entity thing = kNoEntity;
+    CellPos cell;
+    Rot4 rot = Rot4::North;
+    bool cancel = false;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1338,7 +1366,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
-                             JetJumpCommand, AircraftCommand, PilotCommand>;
+                             JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
+                             SetRepairCommand, MoveBuildingCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

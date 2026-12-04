@@ -283,21 +283,27 @@ bool AProtagonistPawn::TryJet()
 	{
 		return false;
 	}
-	const bool bAirborne = Actor->IsJumping() || View->traverse.kind == colony::TraverseKind::Drop;
-	if (!bAirborne)
+	if (View->traverse.kind != colony::TraverseKind::None && View->traverse.kind != colony::TraverseKind::Drop)
 	{
-		return false;
+		return false;  // mid-vault or -climb (the sim refuses it too)
 	}
 	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
 	FVector Aim;
-	if (!Fight || !Fight->ComputeAimPoint(Aim))
+	const float Rad = FMath::DegreesToRadians(Yaw);
+	const FVector2D Ahead(View->x + FMath::Cos(Rad) * 24.0f, View->y + FMath::Sin(Rad) * 24.0f);
+	FVector2D Target = Ahead;
+	if (Fight && Fight->ComputeAimPoint(Aim))
 	{
-		// No crosshair point: straight ahead, as far as the pack goes.
-		const float Rad = FMath::DegreesToRadians(Yaw);
-		Aim = Bridge->GetWorldOrigin() + FVector((View->x + FMath::Cos(Rad) * 24.0f) * 100.0, (View->y + FMath::Sin(Rad) * 24.0f) * 100.0, 0.0);
+		const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
+		Target = FVector2D(Sim.X, Sim.Y);
+		// Looking at your own feet or the sky (no point, or one under 3 m off): straight ahead as far as the pack goes
+		// instead (the sim refuses a burst under a metre, which read as "nothing happens").
+		if (FVector2D::Distance(Target, FVector2D(View->x, View->y)) < 3.0)
+		{
+			Target = Ahead;
+		}
 	}
-	const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
-	JetTarget = FVector2D(Sim.X, Sim.Y);
+	JetTarget = Target;
 	bJetWanted = true;
 	return true;
 }
@@ -442,11 +448,13 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		}
 		if (!bUnstucking && WasPressed(PC, ERim3DAction::Jump))
 		{
-			// In the air with a jump pack: a burst to the crosshair instead (aircraft.md); on the ground, a jump.
-			if (!TryJet())
-			{
-				Jump();
-			}
+			Jump();
+		}
+		// K (sneed 2026-12-03: "I can't get my jet pack to work, T just makes me roll"): a jump pack burst to the crosshair,
+		// from the ground or in the air. Shift+K is the gun range's kestrel, not a burst.
+		if (!bUnstucking && WasPressed(PC, ERim3DAction::JetPack) && !PC->IsInputKeyDown(EKeys::LeftShift) && !PC->IsInputKeyDown(EKeys::RightShift))
+		{
+			TryJet();
 		}
 		if (WasPressed(PC, ERim3DAction::SwitchMode))
 		{

@@ -1,5 +1,5 @@
 {
-  "comment": "The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it.",
+  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it.",
   "style": "Hand-painted semi-realistic game icon art, bold readable silhouette, object centred filling about 80% of its cell, soft top-left lighting, rich but slightly muted colours with one accent colour per icon, thin dark outline for a dark UI. No text, frames or backgrounds.",
   "sheets": [
     {"sheet": "A", "names": ["order_cancel", "order_deconstruct", "order_mine", "order_chop", "order_harvest", "order_remove_floor", "order_tame", "order_hunt", "order_slaughter"]},
@@ -8,6 +8,13 @@
     {"sheet": "D", "names": ["cat_recreation", "cat_ship", "cat_temperature", "tab_build", "tab_work", "tab_schedule", "tab_assign", "tab_animals", "tab_mechs"]},
     {"sheet": "E", "names": ["tab_wildlife", "tab_research", "tab_quests", "tab_world", "tab_inventory", "pawn_undraft", "area_paint", "area_erase", "log_messages"]},
     {"sheet": "F", "names": ["build_wall", "build_wall_diagonal", "build_door", "build_autodoor", "build_windowtool", "build_removewindowtool", "build_stairs", "build_ladder", "build_upperfloor"]},
-    {"sheet": "G", "names": ["build_bridge", "build_heavybridge", "build_fence", "build_fencegate", "build_woodfloor", "build_stonetile", "build_flagstone", "build_carpet", "build_steriletile"]}
+    {"sheet": "G", "names": ["build_bridge", "build_heavybridge", "build_fence", "build_fencegate", "build_woodfloor", "build_stonetile", "build_flagstone", "build_carpet", "build_steriletile"]},
+    {"sheet": "work_A", "names": ["work_firefighter", "work_patient", "work_doctor", "work_patientbedrest", "work_basicworker", "work_warden", "work_handling", "work_cooking", "work_hunting"]},
+    {"sheet": "work_B", "names": ["work_construction", "work_growing", "work_mining", "work_plantcutting", "work_smithing", "work_tailoring", "work_art", "work_crafting", "work_hauling"]},
+    {"sheet": "work_C", "names": ["work_cleaning", "work_research", "passion_minor", "passion_major", "build_cooler", "build_vent", "build_copy", "work_skills", "faction_colony_4"]},
+    {"sheet": "faction_A", "names": ["faction_pirate_1", "faction_pirate_2", "faction_pirate_3", "faction_fraycompact_1", "faction_fraycompact_2", "faction_fraycompact_3", "faction_freehold_1", "faction_freehold_2", "faction_freehold_3"]},
+    {"sheet": "faction_B", "names": ["faction_clangentle_1", "faction_clangentle_2", "faction_clangentle_3", "faction_clanfierce_1", "faction_clanfierce_2", "faction_clanfierce_3", "faction_clansavage_1", "faction_clansavage_2", "faction_clansavage_3"]},
+    {"sheet": "faction_C", "names": ["faction_concord_1", "faction_concord_2", "faction_concord_3", "faction_oldcrews_1", "faction_oldcrews_2", "faction_oldcrews_3", "faction_remnant_1", "faction_remnant_2", "faction_remnant_3"]},
+    {"sheet": "faction_D", "names": ["faction_chitinid_1", "faction_chitinid_2", "faction_chitinid_3", "faction_unknown_1", "faction_unknown_2", "faction_unknown_3", "faction_colony_1", "faction_colony_2", "faction_colony_3"]}
   ]
 }

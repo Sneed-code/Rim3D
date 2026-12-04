@@ -9,6 +9,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
+#include "LovinHearts.h"
 
 #include "ColonyHudSubsystem.h"
 #include "Engine/Engine.h"
@@ -164,18 +165,6 @@ namespace
 			case colony::ScheduleKind::Work: return "Work";
 			case colony::ScheduleKind::Joy: return "Joy";
 			default: return "Sleep";
-		}
-	}
-
-	ImVec4 PriorityColor(int32 Priority)
-	{
-		switch (Priority)
-		{
-			case 1: return ImVec4(0.22f, 0.62f, 0.28f, 1.0f);
-			case 2: return ImVec4(0.38f, 0.58f, 0.28f, 1.0f);
-			case 3: return ImVec4(0.52f, 0.52f, 0.30f, 1.0f);
-			case 4: return ImVec4(0.50f, 0.42f, 0.30f, 1.0f);
-			default: return ImVec4(0.20f, 0.20f, 0.22f, 1.0f);
 		}
 	}
 
@@ -698,6 +687,7 @@ void UPanelsSubsystem::DrawPanels(USimSubsystem& Bridge)
 	}
 
 	DrawLog(Bridge, Scale, Margin);
+	LovinHearts::Draw(GetWorld(), Bridge, Scale);
 	++Stats.FramesDrawn;
 }
 
@@ -837,239 +827,6 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 		}
 		// No pinned resources under the faces (sneed 2026-11-25: silver hidden); the Inventory tab lists them.
 		OutBottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y - Viewport->Pos.y;
-	}
-	ImGui::End();
-}
-
-namespace
-{
-	/** The work table's whole width (its columns' own widths), so the auto-sized window never cuts the last columns off. */
-	float WorkTableWidth(const colony::Sim& Sim, const std::vector<int32>& Columns, float Names, float Scale, float ViewportWidth)
-	{
-		const ImGuiStyle& Style = ImGui::GetStyle();
-		const float Cell = 2.0f * Style.CellPadding.x + 1.0f;
-		float Width = 110.0f * Scale + 2.0f * Style.FramePadding.x + Cell;
-		Names = FMath::Max(Names, ImGui::CalcTextSize("Colonist").x);
-		Width += Names + 2.0f * Style.FramePadding.x + Cell;
-		const auto& WorkTypes = Sim.jobs().workTypes();
-		for (const int32 Index : Columns)
-		{
-			const std::string Label = Sim.defs().get(WorkTypes[Index].def).label();
-			Width += FMath::Max(ImGui::CalcTextSize(Label.c_str()).x, ImGui::GetFrameHeight() * 1.6f) + Cell;
-		}
-		Width += Style.ScrollbarSize + 2.0f * Style.WindowPadding.x;
-		return FMath::Min(Width, ViewportWidth - 2.0f * Style.WindowPadding.x);
-	}
-}
-
-void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
-{
-	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const colony::Sim& Sim = *Bridge.GetSim();
-	const auto& WorkTypes = Sim.jobs().workTypes();
-	UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
-	// Only work that has a scanner does anything yet.
-	std::vector<int32> Columns;
-	for (int32 Index = 0; Index < static_cast<int32>(WorkTypes.size()); ++Index)
-	{
-		if (!WorkTypes[Index].givers.empty())
-		{
-			Columns.push_back(Index);
-		}
-	}
-	// From the screen's left edge, its bottom right on the bar (sneed 2026-11-24, HudLayout).
-	HudLayout::PlaceTab(Viewport, Scale);
-	ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(Viewport->Size.x, Viewport->Size.y * 0.7f));
-	if (ImGui::Begin("##PanelsWork", nullptr, PanelFlags() & ~ImGuiWindowFlags_NoScrollbar))
-	{
-		++Stats.WorkTabFrames;
-		ColonyHud::Title(TEXT("Work"));
-		ImGui::SameLine();
-		PTextColored(ColonyHud::TextDim(), TEXT("  1 is done first, 4 last, - is never.  Left click raises the number, right click lowers it.  X: can never do this."));
-		TArray<colony::Entity> Colonists;
-		GetColonists(Colonists);
-
-		// The work groups in use, as filter buttons along the top.
-		TArray<FString> Groups;
-		for (const colony::Entity Pawn : Colonists)
-		{
-			const colony::Colonist* Colonist = Sim.colonistOf(Pawn);
-			if (Colonist && !Colonist->workGroup.empty())
-			{
-				Groups.AddUnique(UTF8_TO_TCHAR(Colonist->workGroup.c_str()));
-			}
-		}
-		Groups.Sort();
-		if (!WorkGroupFilter.IsEmpty() && !Groups.Contains(WorkGroupFilter))
-		{
-			WorkGroupFilter.Reset();
-		}
-		PTextColored(ColonyHud::TextFaint(), TEXT("Show"));
-		ImGui::SameLine();
-		if (ColonyHud::Button(TEXT("Everyone"), WorkGroupFilter.IsEmpty()))
-		{
-			WorkGroupFilter.Reset();
-		}
-		for (const FString& Group : Groups)
-		{
-			ImGui::SameLine();
-			if (ColonyHud::Button(Group + TEXT("##filter"), WorkGroupFilter == Group))
-			{
-				WorkGroupFilter = WorkGroupFilter == Group ? FString() : Group;
-			}
-		}
-
-		// Prisoners have rows too, marked as such: they can't be given work.
-		TArray<colony::Entity> Prisoners;
-		for (const colony::ThingView& View : Bridge.GetCurrentSnapshot().things)
-		{
-			if (View.category == colony::ThingCategory::Pawn && View.prisoner && !View.dead)
-			{
-				Prisoners.Add(View.id);
-			}
-		}
-		const auto WorkNamesWidth = [this](const TArray<colony::Entity>& A, const TArray<colony::Entity>& B)
-		{
-			float Widest = 0.0f;
-			for (const TArray<colony::Entity>* List : {&A, &B})
-			{
-				for (const colony::Entity Pawn : *List)
-				{
-					Widest = FMath::Max(Widest, ImGui::CalcTextSize(TCHAR_TO_UTF8(*(NameOf(Pawn) + TEXT("  (prisoner)")))).x);
-				}
-			}
-			return Widest;
-		};
-		if ((Colonists.IsEmpty() && Prisoners.IsEmpty()) || Columns.empty())
-		{
-			PText(TEXT("No colonists or no work to set."));
-		}
-		else if (ImGui::BeginTable("##WorkTable", static_cast<int>(Columns.size()) + 2, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg |
-			ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX, ImVec2(WorkTableWidth(Sim, Columns, WorkNamesWidth(Colonists, Prisoners), Scale, Viewport->Size.x), FMath::Min(Viewport->Size.y * 0.52f, ImGui::GetFrameHeightWithSpacing() * (Colonists.Num() + Prisoners.Num() + 2)))))
-		{
-			ImGui::TableSetupScrollFreeze(2, 1);
-			ImGui::TableSetupColumn("Group");
-			ImGui::TableSetupColumn("Colonist");
-			for (const int32 Index : Columns)
-			{
-				ImGui::TableSetupColumn(TCHAR_TO_UTF8(*PCapital(Sim.defs().get(WorkTypes[Index].def).label())));
-			}
-			ImGui::TableHeadersRow();
-			for (const colony::Entity Pawn : Colonists)
-			{
-				const colony::WorkSettings* Settings = Sim.things().registry().try_get<colony::WorkSettings>(Pawn);
-				const colony::Colonist* Colonist = Sim.colonistOf(Pawn);
-				const FString Group = Colonist ? FString(UTF8_TO_TCHAR(Colonist->workGroup.c_str())) : FString();
-				if (!WorkGroupFilter.IsEmpty() && Group != WorkGroupFilter)
-				{
-					continue;
-				}
-				ImGui::TableNextRow();
-				// The work group: blank to start; a click puts the colonist in a group (an old one or a new name).
-				ImGui::TableNextColumn();
-				ImGui::PushID(PId(Pawn));
-				if (ColonyHud::Button(Group.IsEmpty() ? FString(TEXT("  +  ##group")) : Group + TEXT("##group"), false, ImVec2(110.0f * Scale, 0.0f)))
-				{
-					ImGui::OpenPopup("##GroupPopup");
-					NewGroupName[0] = 0;
-				}
-				ColonyHud::Tip(TEXT("Put this colonist in a work group (Fighters, Growers, any name). Groups sort and filter this list"));
-				if (ImGui::BeginPopup("##GroupPopup"))
-				{
-					for (const FString& Existing : Groups)
-					{
-						if (ImGui::Selectable(TCHAR_TO_UTF8(*Existing), Existing == Group) && Hud)
-						{
-							Hud->SetWorkGroup(Pawn, Existing);
-						}
-					}
-					for (const TCHAR* Suggested : {TEXT("Fighters"), TEXT("Growers"), TEXT("Miners"), TEXT("Builders"), TEXT("Cooks")})
-					{
-						if (!Groups.Contains(Suggested) && ImGui::Selectable(TCHAR_TO_UTF8(Suggested)) && Hud)
-						{
-							Hud->SetWorkGroup(Pawn, Suggested);
-						}
-					}
-					ImGui::SetNextItemWidth(180.0f * Scale);
-					if (ImGui::InputTextWithHint("##newgroup", "New group, Enter", NewGroupName, sizeof(NewGroupName), ImGuiInputTextFlags_EnterReturnsTrue) && Hud &&
-						NewGroupName[0] != 0)
-					{
-						Hud->SetWorkGroup(Pawn, UTF8_TO_TCHAR(NewGroupName));
-						ImGui::CloseCurrentPopup();
-					}
-					if (!Group.IsEmpty() && ImGui::Selectable("No group") && Hud)
-					{
-						Hud->SetWorkGroup(Pawn, FString());
-					}
-					ImGui::EndPopup();
-				}
-				ImGui::PopID();
-				ImGui::TableNextColumn();
-				PText(NameOf(Pawn));
-				int32 Column = 0;
-				for (const int32 Index : Columns)
-				{
-					ImGui::TableNextColumn();
-					++Column;
-					ImGui::PushID(PId(Pawn) * 64 + Index);
-					if (!Settings || Index >= static_cast<int32>(Settings->entries.size()))
-					{
-						PText(TEXT("."));
-					}
-					else if (Settings->entries[Index].disabled)
-					{
-						PTextColored(ImVec4(0.5f, 0.3f, 0.3f, 1.0f), TEXT(" X "));
-					}
-					else
-					{
-						const int32 Priority = Settings->entries[Index].priority;
-						ImGui::PushStyleColor(ImGuiCol_Button, PriorityColor(Priority));
-						const FString Label = Priority == 0 ? FString(TEXT("-")) : FString::FromInt(Priority);
-						ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(30.0f * Scale, 0.0f));
-						ImGui::PopStyleColor();
-						if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
-						{
-							CyclePriority(Pawn, Index, true);
-						}
-						else if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
-						{
-							CyclePriority(Pawn, Index, false);
-						}
-						if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-						{
-							const colony::Def& WorkDef = Sim.defs().get(WorkTypes[Index].def);
-							FString Tip = FString::Printf(TEXT("%s: %s"), *PCapital(WorkDef.label()), Priority == 0 ? TEXT("never") : *FString::Printf(TEXT("priority %d"), Priority));
-							const std::string Skill = WorkDef.textAt("relevantSkills", 0);
-							if (!Skill.empty() && Colonist)
-							{
-								if (const colony::SkillRecord* Record = Colonist->skill(Skill))
-								{
-									const colony::Def* SkillDef = Sim.defs().find("Skills", Skill);
-									Tip += FString::Printf(TEXT("\n%s %d"), SkillDef ? *PCapital(SkillDef->label()) : *PCapital(Skill), Record->level);
-								}
-							}
-							ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*Tip));
-						}
-					}
-					ImGui::PopID();
-				}
-			}
-			if (WorkGroupFilter.IsEmpty())
-			{
-				for (const colony::Entity Pawn : Prisoners)
-				{
-					ImGui::TableNextRow();
-					ImGui::TableNextColumn();
-					PTextColored(ColonyHud::Warn(), TEXT("Prisoner"));
-					ImGui::TableNextColumn();
-					const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Pawn);
-					PText(View ? PCapital(Sim.colonistOf(Pawn) ? std::string(TCHAR_TO_UTF8(*NameOf(Pawn))) : Sim.defs().get(View->def).label()) : FString(TEXT("?")));
-					ImGui::TableNextColumn();
-					PTextColored(ColonyHud::TextFaint(), TEXT("Prisoners don't work"));
-				}
-			}
-			ImGui::EndTable();
-		}
 	}
 	ImGui::End();
 }
@@ -1222,6 +979,14 @@ void UPanelsSubsystem::DrawColonistPanel(USimSubsystem& Bridge, const colony::Th
 				Bar("Rest", View.rest, FString::Printf(TEXT("%.0f%%"), View.rest * 100.0f));
 			}
 		}
+		if (View.libido >= 0.0f)
+		{
+			// Libido (sneed 2026-12-04, docs/design/lovin.md): fills in three days; full is Sexually Frustrated.
+			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, View.libido >= 0.999f ? ImVec4(0.85f, 0.3f, 0.45f, 1.0f) : ImVec4(0.75f, 0.45f, 0.65f, 1.0f));
+			Bar("Libido", View.libido, FString::Printf(TEXT("%.0f%%"), View.libido * 100.0f));
+			ImGui::PopStyleColor();
+			ColonyHud::Tip(TEXT("Fills over three days. Lovin lowers it (less in a harem), and a single colonist over half has a moment alone at bedtime. At 0 they want no lovin; full, they are sexually frustrated."));
+		}
 		if (View.mood >= 0.0f)
 		{
 			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, MoodColor(View.moodBand));
@@ -1242,6 +1007,10 @@ void UPanelsSubsystem::DrawColonistPanel(USimSubsystem& Bridge, const colony::Th
 					Line += Hours >= 24.0 ? FString::Printf(TEXT("  (%.1f days)"), Hours / 24.0) : FString::Printf(TEXT("  (%.0f h)"), Hours);
 				}
 				PTextColored(Thought.offset < 0.0f ? ImVec4(0.95f, 0.5f, 0.45f, 1.0f) : ImVec4(0.6f, 0.9f, 0.6f, 1.0f), Line);
+				if (!Thought.description.empty())
+				{
+					ColonyHud::Tip(FString(UTF8_TO_TCHAR(Thought.description.c_str())));
+				}
 			}
 		}
 

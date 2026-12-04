@@ -1,5 +1,7 @@
 #include "SimSubsystem.h"
 
+#include "ScreenNotices.h"
+
 #include "DrawDebugHelpers.h"
 #include "Engine/Console.h"
 #include "Engine/Engine.h"
@@ -118,10 +120,8 @@ namespace
 
 	void SimBridgeScreenMessage(int32 Slot, float Seconds, const FColor& Color, const FString& Text)
 	{
-		if (GEngine)
-		{
-			GEngine->AddOnScreenDebugMessage(SimBridgeMessageKey + Slot, Seconds, Color, Text);
-		}
+		// Drawn by the HUD above the bottom right corner, big enough to read (ScreenNotices), not Unreal's small debug text.
+		ScreenNotices::Add(Text, Color, Seconds, static_cast<int32>(SimBridgeMessageKey + Slot));
 	}
 
 	USimSubsystem* SimBridgeForWorld(UWorld* World)
@@ -480,10 +480,13 @@ void USimSubsystem::HandleEvents()
 		if (Event.type == colony::EventType::CommandFailed)
 		{
 			UE_LOG(LogColonySim, Warning, TEXT("Command %llu failed: %s"), static_cast<unsigned long long>(Event.command), UTF8_TO_TCHAR(Event.message.c_str()));
-			if (GEngine)
+			// The reason, in plain words, above the bottom right of the screen (sneed 2026-12-03: errors big, by the menus).
+			FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+			if (!Why.IsEmpty())
 			{
-				GEngine->AddOnScreenDebugMessage(-1, 6.0f, FColor::Red, FString::Printf(TEXT("Command failed: %s"), UTF8_TO_TCHAR(Event.message.c_str())));
+				Why[0] = FChar::ToUpper(Why[0]);
 			}
+			ScreenNotices::Add(Why, FColor(255, 89, 77), 6.0f);
 		}
 		OnSimEvent.Broadcast(Event);
 	}

@@ -333,23 +333,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 	}
 
 	UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
-	// The zeushammer's strong attack (sneed 2026-12-03: "an over head pull back then slam into the ground forward"): the
-	// head goes into the ground in front, hit or miss (ImpaleAim turns it down there), and the ground bursts.
-	if (Attacker && Fight && Event.count != 3)
-	{
-		const colony::ThingView* Hitter = Bridge->GetCurrentSnapshot().find(Event.thing);
-		const colony::SoulsAttack Kind = Hitter ? static_cast<colony::SoulsAttack>(Hitter->meleeKind) : colony::SoulsAttack::None;
-		const bool bHeavy = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
-							Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
-		if (bHeavy && Hitter->weapon.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(Hitter->weapon).flag("visual.groundSlam", false))
-		{
-			FVector Ground;
-			if (WeaponSlamGround(*Attacker, Ground))
-			{
-				Fight->SpawnGroundSlam(Event.thing, Ground, Attacker->GetActorForwardVector());
-			}
-		}
-	}
 	float Stop = 0.0f;
 	if (bHit)
 	{
@@ -925,7 +908,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// Ready (docs/design/weapon-hold.md): the weapon is in the hands while the pawn is drafted, fighting, blocking,
 	// swinging, reloading or switching, or is the player's own; otherwise it rides in its holster, so a colonist
 	// at work has free hands. Carrying a body on the back always holsters it.
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity;
+	// Riding a drone, too: the hands are on its grips and its own gun fires (sneed 2026-12-03).
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
@@ -2067,7 +2051,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	float HoldAt = -1.0f;
 	float Upright = -1.0f;
 	colony::WeaponHold Hold;
-	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && colony::holdFor(Defs, View.weapon, Hold))
+	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.riding == 0 && colony::holdFor(Defs, View.weapon, Hold))
 	{
 		const bool bShieldArm = HasShieldOnArm(View);
 		const bool bGun = IsGun(View.weapon);
@@ -2156,6 +2140,11 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		const float In = MeleePose::EaseInOut(FMath::Clamp(T / 0.2f, 0.0f, 1.0f)) * (1.0f - MeleePose::EaseInOut(FMath::Clamp((T - 0.86f) / 0.14f, 0.0f, 1.0f)));
 		const float AtBlow = 1.0f - FMath::Clamp(FMath::Abs(T - Hit) / 0.12f, 0.0f, 1.0f);
 		Bend = FMath::Max(Bend, F.bend * In * (0.75f + 0.35f * AtBlow) + Pawn.FinisherReachBend * In);
+	}
+	// Kissing: leaning in to meet the partner's height (docs/design/lovin.md "Kisses").
+	if (FMath::Abs(Actor.GetKissBend()) > 0.05f)
+	{
+		Bend = FMath::Abs(Bend) > 0.05f ? FMath::Max(Bend, Actor.GetKissBend()) : Actor.GetKissBend();
 	}
 	Anim->SetSpineBend(Bend);
 }
@@ -2329,7 +2318,19 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		const colony::ThingView* Struck = Bridge->GetCurrentSnapshot().find(View.meleeTarget);
 		bLowBlow = Struck && (Struck->downed || Struck->dead || Struck->knockedDown);
 	}
-	const bool bImpale = (bRiposte || bLowBlow) && (View.meleePhase != colony::MeleePhase::Ready || bOwnFinisher) &&
+	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) is always the sledgehammer slam,
+	// a body lying in front or not (sneed 2026-12-04: "the strong attack ... hasn't changed at all": near any body on
+	// the ground it was drawn as a low blow and never slammed).
+	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
+	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
+						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
+	const bool bSlamHeavy = Sim && bSlamKind && View.meleeFinisher == 0 && View.weapon.valid() && Bridge->GetDefs() &&
+							Bridge->GetDefs()->get(View.weapon).flag("visual.groundSlam", false);
+	if (!bSlamHeavy || View.meleePhase == colony::MeleePhase::Ready)
+	{
+		Pawn.bSlamBurst = false;
+	}
+	const bool bImpale = !bSlamHeavy && (bRiposte || bLowBlow) && (View.meleePhase != colony::MeleePhase::Ready || bOwnFinisher) &&
 		!(View.meleeFinisher != 0 && !bOwnFinisher);
 	if (!bImpale)
 	{
@@ -2388,11 +2389,7 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 	// a sledgehammer, the head's flat face leads the whole way down and lands flat on the ground in front, the haft
 	// sloping up to the hands (sneed 2026-12-03: "you make it hit the ground with the top of the hammer, not its smashing
 	// face, like these guys working"). It used to turn the haft's line at the ground, so the head's top end struck.
-	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
-	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
-						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
-	if (Sim && !bImpale && bSlamKind && View.weapon.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(View.weapon).flag("visual.groundSlam", false) &&
-		View.motionClip.valid() && !Pawn.PinTip.IsNearlyZero())
+	if (bSlamHeavy && View.motionClip.valid() && !Pawn.PinTip.IsNearlyZero())
 	{
 		const colony::MotionClip* Clip = Sim->combat().motion().clip(View.motionClip);
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
@@ -2446,12 +2443,31 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 				const double Drop = Grip.Z - Ground.Z - HeadHalf;
 				const double Sin = FMath::Clamp(Drop / Haft, FMath::Sin(FMath::DegreesToRadians(8.0)), FMath::Sin(FMath::DegreesToRadians(70.0)));
 				const double Cos = FMath::Sqrt(1.0 - Sin * Sin);
-				const FVector HaftGoal = Fwd * Cos - FVector::UpVector * Sin;
-				const FVector FaceGoal = -(FVector::UpVector * Cos + Fwd * Sin);  // straight down when the haft is level
+				// Along the swing's own line on the ground (the slash lands a little to the left of straight ahead), so the
+				// arms are not wrenched across; straight ahead if the haft points nowhere near forward.
+				FVector Line = Rolled.GetAxisX().GetSafeNormal2D();
+				if (Line.IsNearlyZero() || FVector::DotProduct(Line, Fwd) < 0.4)
+				{
+					Line = Fwd;
+				}
+				const FVector HaftGoal = Line * Cos - FVector::UpVector * Sin;
+				const FVector FaceGoal = -(FVector::UpVector * Cos + Line * Sin);  // straight down when the haft is level
 				const bool bFlip = FVector::DotProduct(Rolled.RotateVector(LocalFace), FaceGoal) < 0.0;
 				const FVector Wanted = bFlip ? -FaceGoal : FaceGoal;
 				const FQuat Landed = Pawn.bHeadAlongZ ? FRotationMatrix::MakeFromXZ(HaftGoal, Wanted).ToQuat() : FRotationMatrix::MakeFromXY(HaftGoal, Wanted).ToQuat();
 				Result = FQuat::Slerp(Rolled, Landed, LandW);
+				// The ground bursts where the head comes down, once a blow (dust in the ground's colour, the scorch, the
+				// zeushammer's arcs, the thump): drawn here, where the head really lands, hit or miss.
+				if (LandW > 0.9f && !Pawn.bSlamBurst)
+				{
+					Pawn.bSlamBurst = true;
+					++SlamBursts;
+					if (UFightSubsystem* SlamFight = GetWorld()->GetSubsystem<UFightSubsystem>())
+					{
+						const FVector Head = Grip + Landed.GetAxisX() * Haft;
+						SlamFight->SpawnGroundSlam(View.id, FVector(Head.X, Head.Y, Ground.Z), Line);
+					}
+				}
 				if (LandW > 0.95f)
 				{
 					++ImpaleFrames;
@@ -2480,7 +2496,25 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 	{
 		return Weapon;
 	}
-	const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Now, Goal), MeleePose::EaseInOut(FMath::Clamp(Pawn.ImpaleBlend, 0.0f, 1.0f)));
+	// Only a weapon already swinging at the body is turned onto it. A two-hander still raised overhead points away from
+	// a body at its feet: turned the whole way about the grip it went upside down mid swing, head at the hands and haft
+	// in the air (sneed 2026-12-04, zeushammer at a corpse). The turn fades out past 80 degrees, none past 130, and is
+	// never more than 70 degrees.
+	const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(Now, Goal)), -1.0f, 1.0f)));
+	const float Aligned = 1.0f - FMath::Clamp((Angle - 80.0f) / 50.0f, 0.0f, 1.0f);
+	if (Aligned <= 0.001f)
+	{
+		return Weapon;
+	}
+	FQuat Full = FQuat::FindBetweenNormals(Now, Goal);
+	if (Angle > 70.0f)
+	{
+		FVector Axis;
+		float Radians = 0.0f;
+		Full.ToAxisAndAngle(Axis, Radians);
+		Full = FQuat(Axis, FMath::DegreesToRadians(70.0f));
+	}
+	const FQuat Turn = FQuat::Slerp(FQuat::Identity, Full, MeleePose::EaseInOut(FMath::Clamp(Pawn.ImpaleBlend, 0.0f, 1.0f)) * Aligned);
 	const FTransform Turned = Weapon * (FTransform(-Grip) * FTransform(Turn) * FTransform(Grip));
 	if (Pawn.ImpaleBlend > 0.95f)
 	{

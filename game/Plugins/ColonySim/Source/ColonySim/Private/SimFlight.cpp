@@ -159,6 +159,9 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
         in.hasAim = pilot->hasAim;
         in.fire = pilot->fire;
         in.boost = pilot->boost;
+        in.steer = pilot->steer;
+        in.steerYaw = pilot->steerYaw;
+        in.steerPitch = pilot->steerPitch;
         if (!aircraft_->pilot(pilot->pawn, in, error)) {
             commandFailed(id, error);
         }
