@@ -38,6 +38,8 @@ namespace
 	/** How fast the string hand takes the string (per second, 0 to 1) and lets it down without a shot. */
 	constexpr float BowHookRate = 7.0f;
 	constexpr float BowLetDownRate = 4.0f;
+	/** A draw let down without a shot comes forward under control, slower than it was pulled (per second, 0 to 1). */
+	constexpr float BowEaseForwardRate = 2.2f;
 	/** Once the hand has the string, how long it takes to pull it back to full draw (seconds; the quickest bow's RimWorld
 	 *  warmup is 0.675 s, the hand's reach takes the first 1/7 s). */
 	constexpr float BowPullSeconds = 0.45f;
@@ -55,6 +57,8 @@ namespace
 	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
 	 *  far in front of the string. */
 	constexpr float BowHookReachCm = 32.0f;
+	/** Set on the string, not pulling: at most this much give in it (cm). */
+	constexpr float BowSetDrawCm = 4.0f;
 	constexpr float BowHookAheadCm = 15.0f;
 	/** How far off the arrow's line the drawn nock may go sideways (cm): a hand drawing a little wide pulls it a little. */
 	constexpr float BowSideSlackCm = 12.0f;
@@ -174,8 +178,18 @@ bool UWeaponDrawSubsystem::IsBowDrawing(const colony::ThingView& View, bool bCon
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
 	const bool bAimed = Protagonist && Protagonist->GetBody() && Protagonist->GetBody()->GetAimBlend() > 0.3f;
-	const bool bHeld = Fight && Fight->GetChargeHeld() >= 0.0f;
+	const bool bHeld = Fight && (Fight->GetChargeHeld() >= 0.0f || Fight->IsScriptedBowDraw());
 	return bAimed || bHeld;
+}
+
+bool UWeaponDrawSubsystem::IsBowPulling(const colony::ThingView& View, bool bControlled) const
+{
+	if (!bControlled)
+	{
+		return View.fightTarget != colony::kNoEntity;
+	}
+	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
+	return Fight && (Fight->GetChargeHeld() >= 0.0f || Fight->IsScriptedBowDraw());
 }
 
 void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, bool bShow, bool bInHands, bool bControlled,
@@ -290,8 +304,11 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// the arm's reach, and pulled on from there.
 	(void)bNear;
 	Shown.bBowHooked = bDrawing;
-	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : BowLetDownRate);
-	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f;
+	// Let go while still pulled back (a let-down, or the bow lowered mid-draw): the hand rides the string forward slowly.
+	const float UnhookRate = Shown.BowPull > 0.05f ? BowEaseForwardRate * 1.5f : BowLetDownRate;
+	Shown.BowHook = FMath::FInterpConstantTo(Shown.BowHook, Shown.bBowHooked ? 1.0f : 0.0f, Delta, Shown.bBowHooked ? BowHookRate : UnhookRate);
+	// Set on the string while it is up; pulled back only while the trigger is held (an AI: while it aims).
+	const bool bPulling = Shown.bBowHooked && Shown.BowHook > 0.95f && IsBowPulling(View, bControlled);
 	// Nocked and drawn over the bow's draw time at the archer's attack speed (sneed 2026-12-03: "draw slowly over 0.7 s,
 	// sped up by attack speed"); the hand's reach takes the first 1/7 s.
 	float PullSeconds = BowPullSeconds;
@@ -300,7 +317,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		const float DrawSeconds = PullBridge->GetSim()->combat().bowDrawSeconds(View.id, View.weapon);
 		PullSeconds = DrawSeconds > 0.0f ? FMath::Max(0.12f, DrawSeconds - 1.0f / BowHookRate) : BowPullSeconds;
 	}
-	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / PullSeconds : BowLetDownRate);
+	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / PullSeconds : BowEaseForwardRate);
 	if (!Shown.bBowHooked && Shown.BowHook <= 0.0f)
 	{
 		Shown.BowPull = 0.0f;
@@ -324,6 +341,12 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 			}
 		}
 	}
+	// Set on the string but not pulling (sneed 2026-12-04: "undrawn until I click"): the string stays at rest, short of a
+	// little give, even where the aim stance's arm can't quite reach it (the hand then rests just behind the string).
+	if (!bPulling && Shown.BowPull <= 0.01f)
+	{
+		ReachDraw = FMath::Min(ReachDraw, static_cast<double>(BowSetDrawCm));
+	}
 	const double DrawNow = FMath::Max(ReachDraw, FullDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
 	const FVector Pulled = NockRest - FVector(0.0, 0.0, DrawNow);
 	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
@@ -344,7 +367,20 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		if (Reach > 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE)
 		{
 			const FVector NockWorld = BodyWorld.TransformPosition(Pulled);  // where the string is taken (the drawn nock comes to it)
-			const FVector WristWorld = NockWorld + (Mesh->GetSocketLocation(TEXT("hand_r")) - HandWorld);
+			FVector WristWorld = NockWorld + (Mesh->GetSocketLocation(TEXT("hand_r")) - HandWorld);
+			if (!bPulling && Shown.BowPull <= 0.01f && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
+			{
+				// Set, not pulling: the string stays at rest, so the hand goes toward it only as far as the arm reaches (it
+				// takes the string as the draw begins), never asked for a point it can't get to.
+				const FVector ShoulderAt = Mesh->GetSocketLocation(TEXT("upperarm_r"));
+				const double Arm = (FVector::Dist(ShoulderAt, Mesh->GetSocketLocation(TEXT("lowerarm_r"))) +
+					FVector::Dist(Mesh->GetSocketLocation(TEXT("lowerarm_r")), Mesh->GetSocketLocation(TEXT("hand_r")))) * BowReachShare;
+				const FVector ToWrist = WristWorld - ShoulderAt;
+				if (ToWrist.Size() > Arm)
+				{
+					WristWorld = ShoulderAt + ToWrist.GetSafeNormal() * Arm;
+				}
+			}
 			const FVector Forward = BodyWorld.TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
 			const FVector Out = (Mesh->GetSocketLocation(TEXT("upperarm_r")) - Mesh->GetSocketLocation(TEXT("upperarm_l"))).GetSafeNormal();
 			const FVector ElbowWorld = WristWorld - Forward * BowElbowBackCm + Out * BowElbowOutCm;
@@ -461,6 +497,12 @@ bool UWeaponDrawSubsystem::GetBowState(colony::Entity Pawn, float& OutDrawCm, fl
 		}
 	}
 	return false;
+}
+
+float UWeaponDrawSubsystem::GetBowLean(colony::Entity Pawn) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	return Found ? Found->BowPitch * MeleePose::EaseInOut(Found->BowUp) : 0.0f;
 }
 
 FString UWeaponDrawSubsystem::DescribeBowString(colony::Entity Pawn) const

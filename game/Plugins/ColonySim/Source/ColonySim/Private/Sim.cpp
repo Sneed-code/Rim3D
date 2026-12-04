@@ -2386,7 +2386,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 // A bow: the draw's power sets the arrow's speed and (its square, the energy) its damage (bows.md).
                 const float power = combat_->drawPowerFor(shoot->pawn, held, shoot->charge);
                 s->chargeFactor *= power * power;
-                s->speedFactor = power;
+                s->speedFactor = combat_->drawSpeedFor(held, power);
             }
         }
     } else if (const auto* stance = std::get_if<SetStanceCommand>(&command)) {
