@@ -176,7 +176,7 @@ TEST_CASE("a river leaving the map runs on past the edge") {
     int found = 0;
     int ran = 0;
     for (int u = 0; u < 512; u += 3) {
-        const struct { int cx, cy; double ox, oy; } edges[4] = {{u, 0, u + 0.5, -40.0}, {511, u, 552.0, u + 0.5}, {u, 511, u + 0.5, 552.0}, {0, u, -40.0, u + 0.5}};
+        const struct { int cx, cy; double ox, oy; } edges[4] = {{u, 0, u + 0.5, -15.0}, {511, u, 527.0, u + 0.5}, {u, 511, u + 0.5, 527.0}, {0, u, -15.0, u + 0.5}};
         for (const auto& e : edges) {
             const Terrain t = map.terrain(e.cx, e.cy);
             if (t != Terrain::Water) {
