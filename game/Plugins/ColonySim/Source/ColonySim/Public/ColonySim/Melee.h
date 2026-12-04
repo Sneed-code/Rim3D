@@ -399,6 +399,8 @@ public:
     // CombatSystem asks before a roll starts (it takes the roll's stamina) and before a guard goes up. With an attack
     // past its cancel point, the attack ends for it.
     bool soulsRollGate(Entity pawn, std::string* why);
+    // Where a rolling pawn faces (CombatSystem::setRollFacing): toward its lock-on target (an AI's threat if it has no lock).
+    bool rollFacing(Entity pawn, float& x, float& y) const;
     bool soulsGuardGate(Entity pawn, std::string* why);
     // The player walks: an attack past its cancel point ends (true: the feet are free now).
     bool soulsCancel(Entity pawn);
@@ -668,8 +670,6 @@ private:
     // A rolling pawn with a target faces it every step of the roll (sneed 2026-12-04, Elden Ring): no turn during the roll
     // and none after it; its path stays the roll's. Every pawn's roll goes through here.
     void steerRoll(Entity pawn, Entity target);
-    // Where a rolling pawn faces (CombatSystem::setRollFacing): toward its lock-on target (an AI's threat if it has no lock).
-    bool rollFacing(Entity pawn, float& x, float& y) const;
     bool shoulder(Entity pawn, float& x, float& y, float& z) const;
     float swingTimeFactor(Entity pawn) const;
     int64_t now() const;
