@@ -168,6 +168,11 @@ private:
 	/** The Work tab: the work group shown (empty: everyone), and a new group's name being typed. */
 	FString WorkGroupFilter;
 	char NewGroupName[32] = {};
+	/** The Work tab's Alt view: each box shows the colonist's skill for that work (with passion flames) instead of the
+	 *  priority. A toggle that goes back to priorities whenever the tab is closed and opened again (sneed 2026-12-04). */
+	bool bWorkShowSkills = false;
+	/** GFrameCounter of the last frame the Work tab was drawn, to see it was closed in between. */
+	uint64 WorkTabLastFrame = 0;
 	TArray<FColonyLogLine> Log;
 	/** Alert kinds turned off for good (shift right click), kept in the player's settings. */
 	TArray<FString> ExcludedKinds;

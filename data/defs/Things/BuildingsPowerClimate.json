@@ -291,7 +291,8 @@
   ],
   "passability": "Impassable",
   "building": {
-   "holdsRoof": true
+   "holdsRoof": true,
+   "canPlaceOverWall": true
   },
   "costs": {
    "Steel": 100,
@@ -342,6 +343,7 @@
   "passability": "Impassable",
   "building": {
    "holdsRoof": true,
+   "canPlaceOverWall": true,
    "vent": true
   },
   "unverified": [

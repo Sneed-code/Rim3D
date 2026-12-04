@@ -851,3 +851,51 @@ TEST_CASE("Doors over walls: cancelling the door keeps the wall, and a save with
     CHECK(buildIsWall(sim, CellPos{14, 10, 0}));
     CHECK(sim.construction().replacedBy(wall) == kNoEntity);
 }
+
+// ---- Building into walls and fences (the wall-click build bar, docs/design/construction.md "Building into a wall") ----
+
+TEST_CASE("Building into walls: a vent or cooler is planned over a wall and replaces it; a gate goes over a fence") {
+    Sim sim = buildSim();
+    buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    buildSpawn(sim, "Steel", CellPos{5, 5, 0}, 75);
+    const CellPos at{14, 10, 0};
+    BUILD_REQUIRE(buildPlace(sim, "Wall", "Steel", at) != kNoEntity);
+    BUILD_REQUIRE(buildRunUntil(sim, 3000, [&] { return buildIsWall(sim, at); }) >= 0);
+    const Entity wall = sim.map().buildingAt(at);
+    BUILD_REQUIRE(wall != kNoEntity);
+    const DefId wallDef = sim.things().registry().get<Thing>(wall).def;
+    CHECK(sim.construction().canReplace(sim.defs().idOf("Things", "Cooler"), wallDef));
+    CHECK(sim.construction().canReplace(sim.defs().idOf("Things", "Vent"), wallDef));
+    CHECK_FALSE(sim.construction().canReplace(wallDef, wallDef));
+    CHECK_FALSE(sim.construction().canReplace(sim.defs().idOf("Things", "FenceGate"), wallDef));
+
+    sim.submit(UnlockResearchCommand{"ComplexFurniture"});
+    std::string ventError;
+    const Entity vent = buildPlace(sim, "Vent", "", at, Rot4::North, &ventError);
+    INFO(ventError);
+    BUILD_REQUIRE(vent != kNoEntity);
+    CHECK(sim.construction().replacing(vent) == wall);
+    BUILD_REQUIRE(buildRunUntil(sim, 12000, [&] {
+                      const Entity b = sim.map().buildingAt(at);
+                      return b != kNoEntity && sim.defs().get(sim.things().registry().get<Thing>(b).def).defName() == "Vent";
+                  }) >= 0);
+    CHECK_FALSE(sim.things().exists(wall));
+
+    // A fence's blueprint gives way to a gate, which turns to run along the fence; a gate over a gate is refused.
+    const DefId fence = sim.defs().idOf("Things", "Fence");
+    const DefId gate = sim.defs().idOf("Things", "FenceGate");
+    CHECK(sim.construction().canReplace(gate, fence));
+    CHECK_FALSE(sim.construction().canReplace(fence, gate));
+    CHECK_FALSE(sim.construction().canReplace(gate, gate));
+    for (int x = 20; x <= 22; ++x) {
+        BUILD_REQUIRE(buildPlace(sim, "Fence", "WoodLog", CellPos{x, 20, 0}) != kNoEntity);
+    }
+    CHECK(sim.construction().doorFacing(gate, CellPos{21, 20, 0}, Rot4::East) == Rot4::North);
+    const Entity planned = buildPlace(sim, "FenceGate", "WoodLog", CellPos{21, 20, 0}, Rot4::East);
+    BUILD_REQUIRE(planned != kNoEntity);
+    CHECK(sim.things().registry().get<ConstructionSite>(planned).rotation == Rot4::North);
+    std::string error;
+    buildPlace(sim, "FenceGate", "WoodLog", CellPos{21, 20, 0}, Rot4::North, &error);
+    CHECK_FALSE(error.empty());
+    CHECK(sim.construction().siteAt(CellPos{21, 20, 0}) == planned);
+}
