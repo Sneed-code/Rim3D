@@ -557,22 +557,22 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 
 UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& OutStrikeAt)
 {
-	const auto ByRole = [this](const FString& Role) -> UAnimSequence*
+	const auto ByRole = [this](const FString& StrikeRole) -> UAnimSequence*
 	{
-		if (Role == TEXT("Attack"))
+		if (StrikeRole == TEXT("Attack"))
 		{
 			return Model.Attack;
 		}
-		const int32 Index = Model.AttackAltRoles.IndexOfByKey(Role);
+		const int32 Index = Model.AttackAltRoles.IndexOfByKey(StrikeRole);
 		return Model.AttackAlts.IsValidIndex(Index) ? Model.AttackAlts[Index].Get() : nullptr;
 	};
-	FString Role = TEXT("Attack");
+	FString StrikeRole = TEXT("Attack");
 	UAnimSequence* Clip = Model.Attack;
 	if (Model.StrikeByTool.IsValidIndex(Now.meleeTool) && ByRole(Model.StrikeByTool[Now.meleeTool]))
 	{
 		// The blade the sim swings with: the reaper's left blade slashes with its left arm, its stab with both.
-		Role = Model.StrikeByTool[Now.meleeTool];
-		Clip = ByRole(Role);
+		StrikeRole = Model.StrikeByTool[Now.meleeTool];
+		Clip = ByRole(StrikeRole);
 	}
 	else if (Model.AttackAlts.Num() > 0)
 	{
@@ -580,12 +580,12 @@ UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& 
 		const int32 Pick = StrikeCount % (Model.AttackAlts.Num() + 1);
 		if (Pick > 0)
 		{
-			Role = Model.AttackAltRoles[Pick - 1];
+			StrikeRole = Model.AttackAltRoles[Pick - 1];
 			Clip = Model.AttackAlts[Pick - 1];
 		}
 	}
 	++StrikeCount;
-	const float* At = Model.StrikeAt.Find(Role);
+	const float* At = Model.StrikeAt.Find(StrikeRole);
 	const float Length = Clip ? Clip->GetPlayLength() : 0.0f;
 	OutStrikeAt = FMath::Clamp(At ? *At : Length * 0.45f, 0.05f, FMath::Max(Length - 0.05f, 0.05f));
 	return Clip;

@@ -3,6 +3,7 @@
 // and of the falls go to Saved/Smoke/mechs/.
 #include "SmokeTest.h"
 
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
