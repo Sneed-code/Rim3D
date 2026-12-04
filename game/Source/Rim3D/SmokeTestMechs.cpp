@@ -4,6 +4,7 @@
 #include "SmokeTest.h"
 
 #include "Components/PoseableMeshComponent.h"
+#include "PhysicsEngine/BodyInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
@@ -378,9 +379,23 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s's wreck is still moving 10 s after it died"), *Def));
 			}
-			if (Low < (Actor->IsWreckRagdoll() ? -70.0f : -25.0f))
+			// Sunk: a ragdoll's lowest body middle under the ground (a body's shape may poke a little way into the slab
+			// it lies on: the centipede's leg capsules dip ~50 cm while it rests on its belly on top of the grass).
+			float Sunk = Low;
+			if (Actor->IsWreckRagdoll())
 			{
-				Fail(FString::Printf(TEXT("mech_deaths: %s's wreck sank %.0f cm into the ground"), *Def, -Low));
+				Sunk = TNumericLimits<float>::Max();
+				for (const FBodyInstance* Instance : Body->Bodies)
+				{
+					if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics())
+					{
+						Sunk = FMath::Min(Sunk, static_cast<float>(Instance->GetUnrealWorldTransform().GetLocation().Z - Ground));
+					}
+				}
+			}
+			if (Sunk < -25.0f)
+			{
+				Fail(FString::Printf(TEXT("mech_deaths: %s's wreck sank %.0f cm into the ground"), *Def, -Sunk));
 			}
 			// Lying, not standing: a machine taller than it is wide ends well under its standing height (the drone, the
 			// centroid and the low walkers are already near the ground).
