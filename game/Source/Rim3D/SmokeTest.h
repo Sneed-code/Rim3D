@@ -133,6 +133,7 @@ private:
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp
 	void BuildPerfPhases();         // SmokeTestPerf.cpp
+	void BuildOutlandPhases();      // SmokeTestOutland.cpp
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp

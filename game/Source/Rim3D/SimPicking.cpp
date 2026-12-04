@@ -60,7 +60,14 @@ namespace
 		const FVector Local = (Point - Bridge.GetWorldOrigin()) / 100.0;
 		if (Local.X < 0.0 || Local.Y < 0.0 || Local.X >= Map.width() || Local.Y >= Map.height())
 		{
-			return false;
+			// The land past the edge (docs/design/outland.md): its ground, within the reach people may go.
+			if (!Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+			{
+				return false;
+			}
+			OutLevel = 0;
+			OutAbove = Point.Z - Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
+			return true;
 		}
 		OutLevel = FMath::Max(Level, 0);
 		if (Level < 0)
@@ -235,6 +242,10 @@ namespace SimPicking
 			{
 				Result.Kind = ESimPickKind::Cell;
 			}
+			else if (Bridge.GetSim()->map().inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+			{
+				Result.Kind = ESimPickKind::Outside;
+			}
 		}
 		return Result;
 	}
@@ -260,6 +271,10 @@ namespace SimPicking
 			if (Bridge.GetSim()->map().inBounds(OutCell.Cell))
 			{
 				OutCell.Kind = ESimPickKind::Cell;
+			}
+			else if (Bridge.GetSim()->map().inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+			{
+				OutCell.Kind = ESimPickKind::Outside;
 			}
 		}
 		const double Limit = bGround ? GroundT : SimPickMaxDistance;

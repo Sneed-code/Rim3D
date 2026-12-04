@@ -1,4 +1,6 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/OuterLand.h"
+#include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/TransportPods.h"
 
@@ -560,7 +562,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return z;
         }
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
-        return map_.inBounds(c) ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
+        if (!map_.inBounds(c)) {
+            return map_.outerLand() != nullptr ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;  // the land past the edge (outland.md)
+        }
+        return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
@@ -974,6 +979,32 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     travel_ = std::make_unique<TravelSystem>(*things_, map_, *jobs_, *raids_, *fire_, *animals_, *fighters_, *mentalBreaks_,
                                              *health_, *needs_, *defs_, time_);
     travel_->setEventLog(&events_);
+    // The land past the map's edge (docs/design/outland.md), on generated maps of 192 m or more. Set up here, from the
+    // map and plants as generated, before any scenario or save changes them, so a loaded game has the same land.
+    outland_ = std::make_unique<OutlandSystem>(*things_, map_, pathfinder_, *health_, *defs_);
+    if (!settings_.flatMap && std::min(map_.width(), map_.height()) >= 192) {
+        outerLand_ = std::make_unique<OuterLand>();
+        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, OuterLandSettings{});
+        map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
+    }
+    outland_->setBusy([this](Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        return reg.any_of<PlayerControl, CaravanMember, PodPassenger>(pawn) || aircraft_->ridden(pawn) != nullptr ||
+               (reg.all_of<MentalBreaker>(pawn) && reg.get<MentalBreaker>(pawn).active);
+    });
+    outland_->setNeeds([this](Entity pawn, float& food, float& rest) {
+        const Needs* needs = things_->registry().try_get<Needs>(pawn);
+        if (needs == nullptr) {
+            return false;
+        }
+        food = needs->food;
+        rest = needs->rest;
+        return true;
+    });
+    outland_->setDrafted([this](Entity pawn) {
+        const Fighter* f = things_->registry().try_get<Fighter>(pawn);
+        return f != nullptr && f->drafted;
+    });
     map_.regions().update();  // build every region now, not in the first step
 }
 
@@ -1534,6 +1565,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* cancelEarth = std::get_if<CancelEarthworksCommand>(&command)) {
         if (construction_->cancelEarthworks(cancelEarth->area) == 0) {
             commandFailed(id, "no earthworks planned there");
+        }
+        return;
+    }
+    if (const auto* outingCmd = std::get_if<OutingCommand>(&command)) {
+        if (!outland_->order(outingCmd->pawn, outingCmd->x, outingCmd->y, error)) {
+            commandFailed(id, error);
         }
         return;
     }
@@ -2968,6 +3005,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
+    { SimLap lap(profile_, "outland"); outland_->step(); }  // after the movement system: it walks those out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
@@ -3282,6 +3320,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.y = pos.y;
         view.z = map_.heightAt(pos.x, pos.y, pos.level);
         view.level = pos.level;
+        view.outside = OutlandSystem::offMap(map_, pos.x, pos.y);
+        if (const Outing* outing = reg.try_get<Outing>(entity)) {
+            view.outing = static_cast<uint8_t>(static_cast<int>(outing->leg) + 1);
+        }
         if (const Mover* mover = reg.try_get<Mover>(entity)) {
             view.vx = mover->vx;
             view.vy = mover->vy;
@@ -4279,6 +4321,7 @@ uint64_t Sim::stateHash() const {
     quests_->hashState(h);
     ship_->hashState(h);
     caravans_->hashState(h);
+    outland_->hashState(h);
     pods_->hashState(h);
     hashOtherMaps(h);
     talents_->hashState(h);

@@ -273,6 +273,8 @@ public:
 	bool OrderMoveSelected(colony::CellPos Cell);
 	/** Undrafted colonists selected, right click on work: "work here" (colony::PrioritizeWorkCommand) for each. */
 	bool OrderWorkHereSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
+	/** Right click on land past the map's edge: the selected colonists walk out there; on the map: those out there come back (colony::OutingCommand). False if it wasn't for them. */
+	bool OrderOutingSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
 	bool OrderAttackSelected(colony::Entity Target);
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);

@@ -1042,6 +1042,12 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 	{
 		SelectedColonists(*Bridge, Pawns);
 	}
+	// Past the map's edge (docs/design/outland.md): a right click on the land out there sends every selected colonist out to
+	// it, drafted or not; a right click on the map brings back those standing out there.
+	if (Camera && !Pawns.IsEmpty() && OrderOutingSelected(*Bridge, Pawns, Camera->PickAtScreenPosition(Screen)))
+	{
+		return true;
+	}
 	const colony::ThingView* Selected = nullptr;
 	for (const colony::ThingView* View : Pawns)
 	{
@@ -1741,6 +1747,44 @@ int32 UOrdersSubsystem::Alarm()
 		FlushIfPaused();
 	}
 	return Changed;
+}
+
+bool UOrdersSubsystem::OrderOutingSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick)
+{
+	if (Pick.Kind != ESimPickKind::Outside && Pick.Kind != ESimPickKind::Cell)
+	{
+		return false;
+	}
+	const FVector Local = (Pick.Location - Bridge.GetWorldOrigin()) / 100.0;
+	int32 Sent = 0;
+	int32 Next = 0;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (Pick.Kind == ESimPickKind::Cell)
+		{
+			// Back onto the map: only those out there now; the others take the click as before.
+			if (!View->outside && View->outing == 0)
+			{
+				continue;
+			}
+			Submit(colony::OutingCommand{View->id, static_cast<float>(Pick.Cell.x) + 0.5f, static_cast<float>(Pick.Cell.y) + 0.5f});
+			++Sent;
+			continue;
+		}
+		// Out there, side by side round the spot clicked, 1.5 m apart.
+		const float Ring = Next == 0 ? 0.0f : 1.5f * FMath::CeilToFloat(Next / 6.0f);
+		const float Angle = Next * 1.0472f;
+		Submit(colony::OutingCommand{View->id, static_cast<float>(Local.X) + Ring * FMath::Cos(Angle), static_cast<float>(Local.Y) + Ring * FMath::Sin(Angle)});
+		++Next;
+		++Sent;
+	}
+	if (Sent == 0)
+	{
+		return false;
+	}
+	Say(Pick.Kind == ESimPickKind::Outside ? FString::Printf(TEXT("%d sent out past the edge"), Sent) : FString::Printf(TEXT("%d coming back in"), Sent));
+	FlushIfPaused();
+	return true;
 }
 
 bool UOrdersSubsystem::OrderMoveSelected(colony::CellPos Cell)

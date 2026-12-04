@@ -106,6 +106,10 @@ struct ThingView {
     float x = 0.0f;  // metres on the level: cell centre, footprint centre, or a pawn's position
     float y = 0.0f;
     float z = 0.0f;  // ground height under it, metres (Map::heightAt)
+    // Out past the map's edge (docs/design/outland.md): standing off the map, and 1 to 5 for the leg of a walk out and
+    // back it is on (OutingLeg + 1), 0 when nobody walks it there.
+    bool outside = false;
+    uint8_t outing = 0;
     int level = 0;
     // Pawns: how fast they are moving, metres per game second (a step), and the route still ahead:
     // `waypointCount` points from Snapshot::waypoints[firstWaypoint], nearest first. The route is
