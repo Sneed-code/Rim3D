@@ -2,6 +2,7 @@
 
 #include "HudIcons.h"
 #include "ItemIconTile.h"
+#include "ItemTooltip.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -796,8 +797,25 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 					// The buttons sit centred on the big title's line, inside the box (they used to hang off its top edge).
 					ColonyHud::PushLarge();
 					const float TitleTop = ImGui::GetCursorPosY();
+					// A thing with a quality (a weapon, gear, furniture, art) has its name in the quality's colour and the full
+					// item tooltip on hover (sneed 2026-12-04, item-tooltips.md).
+					const bool bQualityTitle = View->category != colony::ThingCategory::Pawn && View->quality >= 0;
+					if (bQualityTitle)
+					{
+						ImGui::PushStyleColor(ImGuiCol_Text, ItemTooltip::QualityColor(View->quality));
+					}
 					OverseerText(OverseerLabel(Bridge, *View));
+					if (bQualityTitle)
+					{
+						ImGui::PopStyleColor();
+					}
 					const float TitleHeight = ImGui::GetItemRectSize().y;
+					if (View->category != colony::ThingCategory::Pawn && ImGui::IsItemHovered())
+					{
+						ColonyHud::PopLarge();
+						ItemTooltip::Show(GetWorld(), Sim, View->id);
+						ColonyHud::PushLarge();
+					}
 					const float CapHeight = ImGui::GetFontSize() * 0.78f;  // a capital letter's height in the big title
 					ColonyHud::PopLarge();
 					// A small picture of the thing after its name, as tall as a capital letter, the same size for everything

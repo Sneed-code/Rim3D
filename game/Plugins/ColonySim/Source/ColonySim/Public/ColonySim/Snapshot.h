@@ -279,6 +279,9 @@ struct ThingView {
     // invalid for none), in the hands or on the body, and while the pawn switches the slot it switches to and
     // the steps left (255 and 0 when it does not).
     DefId carried[3];
+    // The weapon items themselves (for their tooltips, colony::describeItem) and their quality (-1 none).
+    Entity carriedItem[3] = {kNoEntity, kNoEntity, kNoEntity};
+    int carriedQuality[3] = {-1, -1, -1};
     uint8_t switchSlot = 255;
     int switchStepsLeft = 0;
     // Pawns (docs/design/explosives.md): grenades on the belt, steps until the next throw can start
@@ -537,6 +540,7 @@ struct InventoryItemView {
     DefId def;
     int count = 1;
     float massKg = 0.0f;  // the whole stack, as heavy as it is for this pawn (its skills make some things lighter)
+    int quality = -1;     // QualityRules level, -1 for a thing without one (its tooltip's colour)
 };
 
 // An outfit policy by the id the commands use.

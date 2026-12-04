@@ -1,6 +1,15 @@
 # Status
 
-Updated 2026-12-03.
+Updated 2026-12-04.
+
+Item tooltips like World of Warcraft (sneed, 2026-12-04; sim, Unreal; `item-tooltips.md`): **hovering a weapon, piece of
+gear or item** in the inventory window (worn, carried weapons, bag, within reach), or the selected thing's name, shows its
+name in its **quality's colour** (awful grey, poor/normal white, good green, excellent blue, masterwork purple, legendary
+orange), then white facts (one/two-hand and slot, damage range and speed or damage per shot, range and accuracy, damage
+per second, armour %s, insulation, beauty and comfort for furniture and art, durability, weight), **green equip and use
+effects** and fitted gun parts, and its **value in silver** (market value with stuff and quality, not a trader's price).
+Inventory boxes of good quality or better are edged in their quality's colour. Built furniture with a quality now sends
+it to Unreal too (it was art only).
 
 Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
