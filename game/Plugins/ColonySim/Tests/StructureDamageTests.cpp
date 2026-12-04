@@ -116,12 +116,19 @@ Event structTestSwing(Sim& sim, Entity hero, float atX, float atY) {
     structTestFace(sim, hero, atX, atY);
     sim.things().registry().remove<Stamina>(hero);  // a fresh bar each blow: the test swings back to back
     std::string why;
-    if (!sim.melee().attack(hero, kNoEntity, true, &why)) {
+    // A one-handed weapon's string of three pauses a moment after its third blow (sneed 2026-12-04): wait it out.
+    bool started = sim.melee().attack(hero, kNoEntity, true, &why);
+    for (int wait = 0; !started && wait < 60; ++wait) {
+        sim.step();
+        started = sim.melee().attack(hero, kNoEntity, true, &why);
+    }
+    if (!started) {
         MESSAGE(why);
         return Event{};
     }
     Event hit;
-    for (int i = 0; i < 300 && !sim.melee().ready(hero); ++i) {
+    // (A press kept through the last string's opening plays when it ends: wait for its blow too.)
+    for (int i = 0; i < 300 && (!sim.melee().ready(hero) || hit.type != EventType::MeleeHit); ++i) {
         structTestFace(sim, hero, atX, atY);
         sim.step();
         for (const Event& e : sim.events()) {

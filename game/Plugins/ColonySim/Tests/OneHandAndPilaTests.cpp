@@ -154,7 +154,7 @@ TEST_CASE("One-handed strings: every one-handed weapon, shield or not, swings th
     ONEHAND_REQUIRE(ms != nullptr);
     CHECK(ms->stringLength == 3);
     CHECK(ms->clips[static_cast<size_t>(SoulsAttack::Light)].size() == 6);
-    CHECK(ms->noCharge);
+    CHECK_FALSE(ms->noCharge);  // held, the diagonal charges as the sword's heavy always did
     CHECK(ms->stringChainShare == doctest::Approx(1.0f));
     for (const std::string& name : ms->clips[static_cast<size_t>(SoulsAttack::Light)]) {
         const MotionClip* c = sim->combat().motion().clip(name);

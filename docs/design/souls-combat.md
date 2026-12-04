@@ -475,11 +475,11 @@ strings: `stringLength` 3, a short pause after the third (`stringPauseSteps` 12)
   backhand, overhead. **String 2** is the sword-and-shield Slash2 cut into three (`Motion_OneHand_ComboB1..3`): forehand,
   rising, overhead. Each blow starts in the pose the last one ended in, so a string plays as one unbroken motion
   (`stringChainShare` 1), and a jump between strings gets `stringBlendSteps` 5 more wind-up while Unreal cross-fades.
-- **Faster than the two-handers**: `lightSpeed` 0.78 against 0.67 (about 15% quicker at the clips' own pace, the moveset
-  `speed` 0.85).
+- **Faster than the two-handers**: `lightSpeed` 0.88 on the sword's old `speed` 0.75 (0.66 of the clips' pace against
+  the two-handers' 0.57, about 15% quicker).
 - **Each blow steps in**: `lightAdvance` 1.5 steps (0.9 m), all of it in by the hit; the Slash2 string travels its own 1.9 m.
 - **The strong attack** (`Motion_OneHand_HeavyDiagonal`, the sword-and-shield Slash): a big diagonal cut from high right to
-  low left with a step in, `heavyVsLight` 1.8 (about 1.8x a quick blow's time), never charged (`noCharge`). It is also the
+  low left with a step in, `heavyVsLight` 1.8 (about 1.8x a quick blow's time), held, it charges as before (the Souls charged heavy). It is also the
   running heavy and the guard counter.
 - With or without a shield: the shield stays on the other arm; the same blows play.
 
