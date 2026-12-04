@@ -11,6 +11,7 @@ two-handed sledgehammer slam** (the great sword's downward slash) with the face 
 one-handed axe chop. **At the downed the hammer no longer flips upside down mid-swing** (the aim correction only turns a
 weapon already pointing near the body). Smoke `finishers` has `finisher_zeushammer` and `zeus_slam`; any smoke test takes
 `-SmokePhases=a+b` to run only those phases.
+
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
 mannequins**: only people from the character screen had a person's body, so raiders (and traders and wanderers everywhere)
