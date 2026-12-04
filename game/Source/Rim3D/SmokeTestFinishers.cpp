@@ -316,6 +316,8 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		{TEXT("finisher_knife"), "Melee_Knife", "Knife", true},
 		// The monosword (sneed 2026-11-30): its two-handed hack, and its plasma glow and light while it is in the hands.
 		{TEXT("finisher_monosword"), "Melee_Monosword", "Sword", false},
+		// The zeushammer at the downed (sneed 2026-12-04: "half way through the weapon goes upside down").
+		{TEXT("finisher_zeushammer"), "Melee_Zeushammer", "Club", false},
 	};
 	for (const FFinSmokeWeapon& Weapon : FinWeapons)
 	{
@@ -651,6 +653,87 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			if (Hits <= 0)
 			{
 				Fail(PhaseName + TEXT(": the finisher's blow did not land"));
+			}
+		});
+	}
+
+	// 2b. The zeushammer's strong attack at nobody (sneed 2026-12-04): a two-handed sledgehammer slam, the hammer's flat
+	// face landing on the ground in front, and the ground bursting in photographed dust. Side-on pictures through it.
+	{
+		const TSharedRef<int32> SlamShots = MakeShared<int32>(0);
+		const TSharedRef<int32> DustsAtStart = MakeShared<int32>(0);
+		const TSharedRef<int32> FramesAtStart = MakeShared<int32>(0);
+		const TSharedRef<float> SentAt = MakeShared<float>(-1.0f);
+		const TSharedRef<float> BestMiss = MakeShared<float>(1.0e9f);
+		AddPhase(TEXT("zeus_slam"), [=, this]()
+		{
+			colony::Sim* Sim = MutableSim();
+			if (!Sim || State->Me == colony::kNoEntity)
+			{
+				return;
+			}
+			FinSmokeHeal(*Sim, State->Me);
+			const colony::Entity Item = Sim->things().spawn(std::string("Melee_Zeushammer"), State->Cell);
+			std::string Why;
+			if (!Sim->combat().equip(State->Me, Item, &Why))
+			{
+				Fail(FString::Printf(TEXT("zeus_slam: could not equip the zeushammer: %s"), UTF8_TO_TCHAR(Why.c_str())));
+			}
+			*SlamShots = 0;
+			*SentAt = -1.0f;
+			*BestMiss = 1.0e9f;
+			*DustsAtStart = Fight() ? Fight()->GetSurfaceDusts() : 0;
+			*FramesAtStart = Weapons()->GetImpaleFrames();
+		}, 1.5f, 3.5f, [=, this]()
+		{
+			colony::Sim* Sim = MutableSim();
+			ASimPawnActor* Actor = ActorOf(State->Me);
+			if (!Sim || !Actor)
+			{
+				return;
+			}
+			if (*SentAt < 0.0f)
+			{
+				colony::SoulsPress Heavy;
+				Heavy.heavy = true;
+				Heavy.hold = true;
+				std::string Why;
+				if (!Sim->melee().soulsAttack(State->Me, colony::kNoEntity, true, Heavy, &Why))
+				{
+					Fail(FString::Printf(TEXT("zeus_slam: no heavy: %s"), UTF8_TO_TCHAR(Why.c_str())));
+				}
+				*SentAt = PhaseTime;
+			}
+			const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+			const FVector Look = Actor->GetActorLocation() + Fwd * 70.0;
+			const FVector Eye = Look + Right * 330.0 + FVector(0.0, 0.0, 60.0);
+			ViewFrom(Eye, (Look - Eye).Rotation());
+			if (Weapons()->GetImpaleFrames() > *FramesAtStart && Weapons()->GetImpaleMiss() >= 0.0f)
+			{
+				*BestMiss = FMath::Min(*BestMiss, Weapons()->GetImpaleMiss());
+			}
+			const float T = PhaseTime - *SentAt;
+			if (*SlamShots < 16 && T >= 0.1f * static_cast<float>(*SlamShots))
+			{
+				Shot(FString::Printf(TEXT("zeus_slam_%02d"), *SlamShots));
+				++*SlamShots;
+			}
+		}, [=, this]()
+		{
+			const int32 Dusts = (Fight() ? Fight()->GetSurfaceDusts() : 0) - *DustsAtStart;
+			const int32 Frames = Weapons()->GetImpaleFrames() - *FramesAtStart;
+			Notes.Add(FString::Printf(TEXT("zeus_slam: %d landed frames, head %.1f cm off the ground at best, %d surface dust bursts"), Frames, *BestMiss, Dusts));
+			PhaseNumbers.Add(TEXT("landed_frames"), Frames);
+			PhaseNumbers.Add(TEXT("head_off_ground_cm"), *BestMiss);
+			PhaseNumbers.Add(TEXT("surface_dusts"), Dusts);
+			if (Frames <= 0)
+			{
+				Fail(TEXT("zeus_slam: the hammer never landed flat on the ground"));
+			}
+			if (Dusts <= 0)
+			{
+				Fail(TEXT("zeus_slam: the slam threw up no dust"));
 			}
 		});
 	}

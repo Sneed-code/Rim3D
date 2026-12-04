@@ -2452,8 +2452,15 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 				const double Drop = Grip.Z - Ground.Z - HeadHalf;
 				const double Sin = FMath::Clamp(Drop / Haft, FMath::Sin(FMath::DegreesToRadians(8.0)), FMath::Sin(FMath::DegreesToRadians(70.0)));
 				const double Cos = FMath::Sqrt(1.0 - Sin * Sin);
-				const FVector HaftGoal = Fwd * Cos - FVector::UpVector * Sin;
-				const FVector FaceGoal = -(FVector::UpVector * Cos + Fwd * Sin);  // straight down when the haft is level
+				// Along the swing's own line on the ground (the slash lands a little to the left of straight ahead), so the
+				// arms are not wrenched across; straight ahead if the haft points nowhere near forward.
+				FVector Line = Rolled.GetAxisX().GetSafeNormal2D();
+				if (Line.IsNearlyZero() || FVector::DotProduct(Line, Fwd) < 0.4)
+				{
+					Line = Fwd;
+				}
+				const FVector HaftGoal = Line * Cos - FVector::UpVector * Sin;
+				const FVector FaceGoal = -(FVector::UpVector * Cos + Line * Sin);  // straight down when the haft is level
 				const bool bFlip = FVector::DotProduct(Rolled.RotateVector(LocalFace), FaceGoal) < 0.0;
 				const FVector Wanted = bFlip ? -FaceGoal : FaceGoal;
 				const FQuat Landed = Pawn.bHeadAlongZ ? FRotationMatrix::MakeFromXZ(HaftGoal, Wanted).ToQuat() : FRotationMatrix::MakeFromXY(HaftGoal, Wanted).ToQuat();
@@ -2486,7 +2493,25 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 	{
 		return Weapon;
 	}
-	const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Now, Goal), MeleePose::EaseInOut(FMath::Clamp(Pawn.ImpaleBlend, 0.0f, 1.0f)));
+	// Only a weapon already swinging at the body is turned onto it. A two-hander still raised overhead points away from
+	// a body at its feet: turned the whole way about the grip it went upside down mid swing, head at the hands and haft
+	// in the air (sneed 2026-12-04, zeushammer at a corpse). The turn fades out past 80 degrees, none past 130, and is
+	// never more than 70 degrees.
+	const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(Now, Goal)), -1.0f, 1.0f)));
+	const float Aligned = 1.0f - FMath::Clamp((Angle - 80.0f) / 50.0f, 0.0f, 1.0f);
+	if (Aligned <= 0.001f)
+	{
+		return Weapon;
+	}
+	FQuat Full = FQuat::FindBetweenNormals(Now, Goal);
+	if (Angle > 70.0f)
+	{
+		FVector Axis;
+		float Radians = 0.0f;
+		Full.ToAxisAndAngle(Axis, Radians);
+		Full = FQuat(Axis, FMath::DegreesToRadians(70.0f));
+	}
+	const FQuat Turn = FQuat::Slerp(FQuat::Identity, Full, MeleePose::EaseInOut(FMath::Clamp(Pawn.ImpaleBlend, 0.0f, 1.0f)) * Aligned);
 	const FTransform Turned = Weapon * (FTransform(-Grip) * FTransform(Turn) * FTransform(Grip));
 	if (Pawn.ImpaleBlend > 0.95f)
 	{
