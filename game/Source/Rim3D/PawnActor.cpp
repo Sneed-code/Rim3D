@@ -544,6 +544,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	}
 	SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	ApplySevered(Now.severed);
+	ApplyLimbs(Now);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bRagdoll)
@@ -2140,6 +2141,8 @@ void ASimPawnActor::SetMakeHumanPubicCovered(bool bCovered)
 
 void ASimPawnActor::SetMakeHumanCoverBits(uint32 Bits)
 {
+	BodyCoverBits = Bits;
+	Bits |= LimbCoverBits;  // the natural limbs' skin under artificial ones (ApplyLimbs)
 	if (MakeHumanMesh)
 	{
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
@@ -2168,7 +2171,7 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || WornMeshes.IsEmpty())
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty()))
 	{
 		return;
 	}
@@ -2183,7 +2186,16 @@ void ASimPawnActor::SyncGarmentMorphs()
 		return;
 	}
 	GarmentMorphHash = Hash;
+	TArray<UMeshComponent*, TInlineAllocator<16>> Followers;
 	for (UMeshComponent* Mesh : WornMeshes)
+	{
+		Followers.Add(Mesh);
+	}
+	for (USkeletalMeshComponent* Limb : LimbMeshes)
+	{
+		Followers.Add(Limb);  // an artificial limb follows the body's build like a garment
+	}
+	for (UMeshComponent* Mesh : Followers)
 	{
 		if (USkeletalMeshComponent* Garment = Cast<USkeletalMeshComponent>(Mesh))
 		{
@@ -3206,8 +3218,9 @@ void ASimPawnActor::UpdateHurt(const USimSubsystem& Bridge, const colony::ThingV
 		return;
 	}
 	HurtAge = 0.0f;
-	LimpLeft = 0.0f;
-	LimpRight = 0.0f;
+	// A broken artificial leg (docs/design/artificial-limbs.md) drags whatever the pain: it has none.
+	LimpLeft = (BrokenLegs & 1u) != 0 ? 1.0f : 0.0f;
+	LimpRight = (BrokenLegs & 2u) != 0 ? 1.0f : 0.0f;
 	const colony::Sim* Sim = Bridge.GetSim();
 	if (!Sim || Now.pain <= 0.0f || Now.downed || Now.dead)
 	{
@@ -3222,7 +3235,8 @@ void ASimPawnActor::UpdateHurt(const USimSubsystem& Bridge, const colony::ThingV
 			continue;
 		}
 		const float Health = Sim->health().zoneHealth(Thing, static_cast<int>(i));
-		(bSecond ? LimpRight : LimpLeft) = FMath::Clamp((PawnLimpFrom - Health) / (PawnLimpFrom - PawnLimpFull), 0.0f, 1.0f);
+		float& Limp = bSecond ? LimpRight : LimpLeft;
+		Limp = FMath::Max(Limp, FMath::Clamp((PawnLimpFrom - Health) / (PawnLimpFrom - PawnLimpFull), 0.0f, 1.0f));
 		bSecond = true;
 	}
 }
