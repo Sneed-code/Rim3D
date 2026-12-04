@@ -74,7 +74,7 @@ struct FHudStats
  * The overseer's screen layout (docs/design/ui-layout.md), ImGui:
  *
  * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory);
- *   at the far right the speed buttons, Factions and Menu (which holds Tutorial and Keys). A click opens a tab's window above the bar,
+ *   at the far right the speed buttons, Factions (F10 opens the game menu, which holds Tutorial and Keys). A click opens a tab's window above the bar,
  *   a second click closes it; the open tab stays lit. Build, Work, Schedule, Quests and World are drawn by the subsystems
  *   that already had them (Orders, Panels, QuestPanel, WorldScreen); this one opens and closes them and draws the rest.
  * - The date, time, weather and the level looked at, just above the bar's right end.
@@ -127,6 +127,17 @@ public:
 	/** Also settles the launch check (a smoke test opening the menu keeps it open). */
 	void SetMainMenuOpen(bool bOpen) { bMainMenuOpen = bOpen; bMainMenuChecked = true; MainMenuOpenedFrame = GFrameCounter; }
 	bool IsMainMenuOpen() const { return bMainMenuOpen; }
+
+	// ---- The game menu (F10, sneed 2026-12-03) ----------------------------------------------
+	/** The menu in the middle of the screen over a game in progress: back, save, load, settings, message log, tutorial,
+	 *  keys, developer options, main menu (back to the title screen), quit. Opening it pauses the game; closing it puts
+	 *  back the speed it had (pause included). F10 opens and closes it, Esc goes back. */
+	void SetGameMenuOpen(bool bOpen);
+	bool IsGameMenuOpen() const { return bGameMenuOpen; }
+	/** Open, or closed this frame or the last (the Esc that closed it opens nothing else). */
+	bool IsGameMenuBusy() const { return bGameMenuOpen || GFrameCounter <= GameMenuClosedFrame + 1; }
+	/** Leaves the game for the title screen (the level loads again with a plain start). */
+	void ReturnToTitle();
 	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
 	bool IsPregameColony() const { return bPregameColony; }
 	/** The frame SetMainMenuOpen was last called: the Esc that opened the menu doesn't close it again that frame. */
@@ -222,7 +233,7 @@ private:
 	void DrawHud(USimSubsystem& Bridge);
 	void DrawBar(USimSubsystem& Bridge, float Scale);
 	void DrawDateBox(USimSubsystem& Bridge, float Scale);
-	void DrawMenuPopup(USimSubsystem& Bridge, float Scale);
+	void DrawGameMenu(USimSubsystem& Bridge);
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
 	void DrawInfoWindow(USimSubsystem& Bridge, float Scale);
 	void DrawSettings(USimSubsystem& Bridge, float Scale);
@@ -243,6 +254,8 @@ private:
 	/** The veil and vignette behind every menu page but the people pages. */
 	void DrawMenuBackdrop(USimSubsystem& Bridge, float Scale);
 	void DrawLoadPage(USimSubsystem& Bridge, float Scale);
+	/** The save files, newest first, into SaveSlots. */
+	void RefreshSaveSlots();
 	/** The title's camera: a slow drift round an open glade of the backdrop map, in morning light. */
 	void UpdateTitleCamera(USimSubsystem& Bridge);
 	/** The title in its starship (ATitleStage, Title.Stage 1): builds the stage high over the map once and puts the
@@ -331,6 +344,15 @@ private:
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;
 	bool bMainMenuChecked = false;
+	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options), the speed to put back. */
+	bool bGameMenuOpen = false;
+	int32 GameMenuPage = 0;
+	int32 GameMenuSpeedBefore = 1;
+	uint64 GameMenuOpenedFrame = 0;
+	uint64 GameMenuClosedFrame = 0;
+	/** The load page was opened from the game menu: its Back comes back to the game menu. */
+	bool bLoadFromGameMenu = false;
+	char SaveName[64] = {};
 	int32 MainMenuPage = 0;  // 0 the title, 1 new colony (scenario), 2 load, 3 you, 4 your companions, 5 debug scenes (docs/design/new-game.md)
 	/** The Debug page's picked scene (DebugScenes::All()). */
 	int32 DebugScenePicked = 0;

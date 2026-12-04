@@ -372,8 +372,47 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     return {};
 }
 
+DefId Construction::doorWallStuff(DefId def, CellPos cell, DefId stuff) const {
+    if (!def.valid() || defs_.get(def).text("thingClass") != "Building_Door") {
+        return stuff;
+    }
+    // The wall it goes in (the one it replaces, else one beside it, built or planned), when the door can be made of that.
+    const entt::registry& reg = things_.registry();
+    const auto wallStuffAt = [&](int x, int y) {
+        const CellPos c{x, y, cell.level};
+        if (!map_.inBounds(c)) {
+            return DefId{};
+        }
+        for (const Entity e : {map_.buildingAt(c), siteAt(c)}) {
+            if (e == kNoEntity || !reg.valid(e) || !reg.all_of<Thing>(e) || !defs_.get(reg.get<Thing>(e).def).flag("building.isPlaceOverableWall")) {
+                continue;
+            }
+            if (const BuiltOf* built = reg.try_get<BuiltOf>(e); built != nullptr && built->stuff.valid()) {
+                return built->stuff;
+            }
+            if (const ConstructionSite* site = reg.try_get<ConstructionSite>(e); site != nullptr && site->stuff.valid()) {
+                return site->stuff;
+            }
+        }
+        return DefId{};
+    };
+    static constexpr int kDoorWallDx[5] = {0, 1, -1, 0, 0};
+    static constexpr int kDoorWallDy[5] = {0, 0, 0, 1, -1};
+    for (int i = 0; i < 5; ++i) {
+        const int dx = kDoorWallDx[i];
+        const int dy = kDoorWallDy[i];
+        const DefId wall = wallStuffAt(cell.x + dx, cell.y + dy);
+        if (wall.valid() && stuffFits(def, wall)) {
+            return wall;
+        }
+    }
+    return stuff;
+}
+
 Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot, std::string& error) {
     rot = doorFacing(def, cell, rot);
+    // A door is made of its wall's material, so it matches the wall (sneed 2026-12-03).
+    stuff = doorWallStuff(def, cell, stuff);
     error = whyNotBlueprint(def, stuff, cell, rot);
     if (!error.empty()) {
         return kNoEntity;

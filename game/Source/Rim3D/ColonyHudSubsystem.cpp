@@ -45,6 +45,7 @@
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
+#include "ScreenNotices.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
@@ -766,12 +767,22 @@ void UColonyHudSubsystem::Tick(float DeltaTime)
 		bMainMenuOpen = (Bridge->GetStartOptions().Scenario.IsEmpty() || Bridge->IsTitleBackdrop()) && !FParse::Param(Line, TEXT("NoMenu")) && !FString(Line).Contains(TEXT("-SmokeTest="));
 	}
 	CheckLanding(*Bridge);
+	// F10: the game menu over a game in progress (sneed 2026-12-03). In a test scene F10 still goes back to the title.
+	if (APlayerController* F10PC = GetWorld()->GetFirstPlayerController(); F10PC && !bMainMenuOpen && !bPregameColony && !Bridge->IsTitleBackdrop() &&
+		!DebugScenes::IsDebugScene() && F10PC->WasInputKeyJustPressed(EKeys::F10))
+	{
+		SetGameMenuOpen(!bGameMenuOpen);
+	}
+	if (bGameMenuOpen && (bMainMenuOpen && !bLoadFromGameMenu))
+	{
+		bGameMenuOpen = false;  // the title took over (a death, a new colony)
+	}
 	// The menus are clicked with the mouse: show the cursor and let the UI have it while one is open (the level's
 	// default pawn starts with the mouse captured for looking around, so the title's buttons could not be clicked),
 	// and give it back to a directly controlled body when the menu closes (the overseer sets its own).
 	if (APlayerController* MenuPC = GetWorld()->GetFirstPlayerController())
 	{
-		if (bMainMenuOpen)
+		if (bMainMenuOpen || bGameMenuOpen)
 		{
 			MenuPC->bShowMouseCursor = true;
 			if (!bMenuMouse)
@@ -799,11 +810,27 @@ void UColonyHudSubsystem::Tick(float DeltaTime)
 		DrawMainMenu(*Bridge);
 		return;
 	}
+	if (bGameMenuOpen)
+	{
+		DrawGameMenu(*Bridge);
+		return;
+	}
 	EndTitleCamera();  // the world map or the game took over from the title
 	UpdateMugshots(*Bridge);
 	if (!IsOverseerActive() || GHudShowUi.GetValueOnGameThread() == 0)
 	{
 		bHasHoverCell = false;
+		// Notices and errors still show while walking, bottom right.
+		const ImGui::FScopedContext NoticeContext;
+		if (NoticeContext)
+		{
+			const ImGuiViewport* NoticeView = ImGui::GetMainViewport();
+			if (NoticeView->Size.y > 0.0f)
+			{
+				const float NoticeScale = ColonyHud::ViewScale(NoticeView);
+				ScreenNotices::Draw(NoticeView->Pos.y + NoticeView->Size.y - 60.0f * NoticeScale, NoticeScale);
+			}
+		}
 		return;
 	}
 	IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
@@ -871,6 +898,8 @@ void UColonyHudSubsystem::DrawHud(USimSubsystem& Bridge)
 	{
 		DrawSettings(Bridge, Scale);
 	}
+	// Notices and errors just above the bar's right end (the speed buttons), large (sneed 2026-12-03).
+	ScreenNotices::Draw(ColonyHud::AboveBar(Viewport, Scale), Scale);
 }
 
 // ---- The bottom bar ----------------------------------------------------------------------------
@@ -954,7 +983,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		const TCHAR* const Speeds[] = {TEXT("Pause"), TEXT("1x"), TEXT("2x"), TEXT("3x")};
 		// Speed, Factions and Menu are drawn as clean line icons on square-ish buttons (their names in the tooltips); Ship stays a word.
 		const float IconWidth = ImGui::GetFrameHeight() * 1.35f;
-		float RightWidth = 6.0f * (IconWidth + Style.ItemSpacing.x);
+		float RightWidth = 5.0f * (IconWidth + Style.ItemSpacing.x);
 		if (bShip)
 		{
 			RightWidth += ImGui::CalcTextSize("Ship").x + 2.0f * Style.FramePadding.x + Style.ItemSpacing.x;
@@ -1067,82 +1096,212 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		}
 		Record(TEXT("Factions"));
 		ColonyHud::Tip(TEXT("Factions: who they are and what they think of the colony"));
-		ImGui::SameLine();
-		if (IconButton(TEXT("Menu"), 6, ImGui::IsPopupOpen("##HudMenu")))
-		{
-			ImGui::OpenPopup("##HudMenu");
-			bQuitAsked = false;
-		}
-		Record(TEXT("Menu"));
-		ColonyHud::Tip(TEXT("Menu: settings, new colony or load, message log, quit"));
-		DrawMenuPopup(Bridge, Scale);
+		// No Menu button any more (sneed 2026-12-03): F10 opens the game menu in the middle of the screen.
 	}
 	ImGui::End();
 	ImGui::PopStyleVar(3);
 }
 
-void UColonyHudSubsystem::DrawMenuPopup(USimSubsystem& Bridge, float Scale)
+void UColonyHudSubsystem::SetGameMenuOpen(bool bOpen)
 {
-	if (!ImGui::BeginPopup("##HudMenu"))
+	if (bOpen == bGameMenuOpen)
 	{
 		return;
 	}
-	const float Width = 220.0f * Scale;
-	if (ColonyHud::Button(TEXT("Settings"), bSettingsOpen, ImVec2(Width, 0.0f)))
+	USimSubsystem* Bridge = GetBridge();
+	if (bOpen)
 	{
-		bSettingsOpen = !bSettingsOpen;
-		ImGui::CloseCurrentPopup();
-	}
-	if (ColonyHud::Button(TEXT("Main menu"), false, ImVec2(Width, 0.0f)))
-	{
-		bMainMenuOpen = true;
-		MainMenuPage = 0;
-		ImGui::CloseCurrentPopup();
-	}
-	UPanelsSubsystem* Panels = GetWorld()->GetSubsystem<UPanelsSubsystem>();
-	if (Panels && ColonyHud::Button(TEXT("Message log"), Panels->IsLogOpen(), ImVec2(Width, 0.0f)))
-	{
-		Panels->SetLogOpen(!Panels->IsLogOpen());
-		ImGui::CloseCurrentPopup();
-	}
-	// Keys and Tutorial used to be icon buttons on the bar; they live in this menu now (sneed 2026-11-25).
-	if (ColonyHud::Button(TEXT("Tutorial"), bLessonsOn, ImVec2(Width, 0.0f)))
-	{
-		bLessonsOn = !bLessonsOn;
-		SavePrefs();
-		ImGui::CloseCurrentPopup();
-	}
-	ColonyHud::Tip(FString::Printf(TEXT("Tutorial: the learning helper's short lessons as things happen (%d learned)"), LearnedLessons.Num()));
-	if (ColonyHud::Button(TEXT("Keys"), USimSubsystem::IsKeyHelpShown(), ImVec2(Width, 0.0f)))
-	{
-		if (IConsoleVariable* KeyHelp = IConsoleManager::Get().FindConsoleVariable(TEXT("UI.KeyHelp")))
+		// Paused while it is open; the speed it had (pause too) comes back when it closes.
+		GameMenuSpeedBefore = Bridge ? Bridge->GetSpeed() : 1;
+		if (Bridge)
 		{
-			KeyHelp->Set(USimSubsystem::IsKeyHelpShown() ? 0 : 1, ECVF_SetByCode);
+			Bridge->SetSpeed(0);
 		}
-		ImGui::CloseCurrentPopup();
-	}
-	ImGui::Separator();
-	if (!bQuitAsked)
-	{
-		if (ColonyHud::Button(TEXT("Quit to desktop"), false, ImVec2(Width, 0.0f)))
-		{
-			bQuitAsked = true;
-		}
+		GameMenuPage = 0;
+		bQuitAsked = false;
+		GameMenuOpenedFrame = GFrameCounter;
 	}
 	else
 	{
-		ColonyHud::TextColored(ColonyHud::Warn(), TEXT("Quit? Unsaved progress is lost."));
-		if (ColonyHud::Button(TEXT("Quit"), false, ImVec2(Width * 0.48f, 0.0f)))
+		bSettingsOpen = false;
+		GameMenuClosedFrame = GFrameCounter;
+		if (Bridge)
 		{
-			UKismetSystemLibrary::QuitGame(GetWorld(), GetWorld()->GetFirstPlayerController(), EQuitPreference::Quit, false);
-		}
-		ImGui::SameLine();
-		if (ColonyHud::Button(TEXT("Stay"), false, ImVec2(Width * 0.48f, 0.0f)))
-		{
-			bQuitAsked = false;
+			Bridge->SetSpeed(GameMenuSpeedBefore);
 		}
 	}
-	ImGui::EndPopup();
+	bGameMenuOpen = bOpen;
+}
+
+void UColonyHudSubsystem::ReturnToTitle()
+{
+	bGameMenuOpen = false;
+	bSettingsOpen = false;
+	// The level loads again with a plain start: the title screen over its rainforest, as at launch.
+	DebugScenes::ReturnToTitle(GetWorld());
+}
+
+void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
+{
+	const ImGui::FScopedContext ScopedContext;
+	if (!ScopedContext)
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (Viewport->Size.x <= 0.0f || Viewport->Size.y <= 0.0f)
+	{
+		return;
+	}
+	const float Scale = ColonyHud::ViewScale(Viewport);
+	ColonyHud::ApplyFrameStyle(Scale);
+	ButtonRects.Reset();
+	// The game dimmed behind it.
+	ImGui::GetBackgroundDrawList()->AddRectFilled(Viewport->Pos, ImVec2(Viewport->Pos.x + Viewport->Size.x, Viewport->Pos.y + Viewport->Size.y), IM_COL32(4, 10, 8, 150));
+	if (bSettingsOpen)
+	{
+		DrawSettings(Bridge, Scale);  // its own Close (or Esc) comes back here
+		GameMenuOpenedFrame = GFrameCounter;
+		return;
+	}
+	const bool bEsc = GFrameCounter > GameMenuOpenedFrame + 1 && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput;
+	const float Width = 340.0f * Scale;
+	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(Width + 2.0f * ImGui::GetStyle().WindowPadding.x, 0.0f), ImVec2(Viewport->Size.x * 0.8f, Viewport->Size.y * 0.9f));
+	if (ImGui::Begin("##GameMenu", nullptr, ColonyHud::BoxFlags() & ~ImGuiWindowFlags_NoFocusOnAppearing))
+	{
+		const auto Row = [&](const TCHAR* Label, bool bActive = false)
+		{
+			const bool bPressed = ColonyHud::Button(Label, bActive, ImVec2(Width, ImGui::GetFrameHeight() * 1.35f));
+			const ImVec2 Min = ImGui::GetItemRectMin();
+			const ImVec2 Max = ImGui::GetItemRectMax();
+			ButtonRects.Add(Label, FBox2D(FVector2D(Min.x, Min.y), FVector2D(Max.x, Max.y)));
+			return bPressed;
+		};
+		if (GameMenuPage == 1)
+		{
+			// Save: a new name, or over an old save.
+			ColonyHud::Title(TEXT("Save the game"));
+			ImGui::Separator();
+			ImGui::SetNextItemWidth(Width);
+			const bool bEnter = ImGui::InputTextWithHint("##SaveName", "Name of the save", SaveName, sizeof(SaveName), ImGuiInputTextFlags_EnterReturnsTrue);
+			FString Clean = FPaths::MakeValidFileName(FString(UTF8_TO_TCHAR(SaveName)).TrimStartAndEnd());
+			if ((Row(TEXT("Save")) || bEnter) && !Clean.IsEmpty())
+			{
+				Bridge.SaveGame(Clean);  // says on screen whether it worked
+				SaveName[0] = 0;
+				RefreshSaveSlots();
+				GameMenuPage = 0;
+			}
+			if (!SaveSlots.IsEmpty())
+			{
+				ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("Or save over:"));
+				for (int32 Index = 0; Index < SaveSlots.Num() && Index < 10; ++Index)
+				{
+					ImGui::PushID(Index);
+					if (Row(*SaveSlots[Index]))
+					{
+						Bridge.SaveGame(SaveSlots[Index]);
+						GameMenuPage = 0;
+					}
+					ImGui::PopID();
+				}
+			}
+			ImGui::Separator();
+			if (Row(TEXT("Back")) || bEsc)
+			{
+				GameMenuPage = 0;
+			}
+		}
+		else if (GameMenuPage == 2)
+		{
+			// Developer options: empty for now, a place to test things later (sneed 2026-12-03).
+			ColonyHud::Title(TEXT("Developer options"));
+			ImGui::Separator();
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Nothing here yet."));
+			ImGui::Separator();
+			if (Row(TEXT("Back")) || bEsc)
+			{
+				GameMenuPage = 0;
+			}
+		}
+		else
+		{
+			ColonyHud::Title(TEXT("Menu"));
+			ImGui::Separator();
+			if (Row(TEXT("Back to the game")) || bEsc)
+			{
+				SetGameMenuOpen(false);
+			}
+			if (Row(TEXT("Save")))
+			{
+				RefreshSaveSlots();
+				GameMenuPage = 1;
+			}
+			if (Row(TEXT("Load")))
+			{
+				RefreshSaveSlots();
+				bLoadFromGameMenu = true;
+				bMainMenuOpen = true;
+				MainMenuPage = 2;
+				MainMenuOpenedFrame = GFrameCounter;
+			}
+			if (Row(TEXT("Settings"), bSettingsOpen))
+			{
+				bSettingsOpen = true;
+			}
+			UPanelsSubsystem* Panels = GetWorld()->GetSubsystem<UPanelsSubsystem>();
+			if (Panels && IsOverseerActive() && Row(TEXT("Message log"), Panels->IsLogOpen()))
+			{
+				Panels->SetLogOpen(!Panels->IsLogOpen());
+				SetGameMenuOpen(false);
+			}
+			if (Row(TEXT("Tutorial"), bLessonsOn))
+			{
+				bLessonsOn = !bLessonsOn;
+				SavePrefs();
+			}
+			ColonyHud::Tip(FString::Printf(TEXT("Tutorial: the learning helper's short lessons as things happen (%d learned)"), LearnedLessons.Num()));
+			if (Row(TEXT("Keys"), USimSubsystem::IsKeyHelpShown()))
+			{
+				if (IConsoleVariable* KeyHelp = IConsoleManager::Get().FindConsoleVariable(TEXT("UI.KeyHelp")))
+				{
+					KeyHelp->Set(USimSubsystem::IsKeyHelpShown() ? 0 : 1, ECVF_SetByCode);
+				}
+			}
+			if (Row(TEXT("Developer options")))
+			{
+				GameMenuPage = 2;
+			}
+			ImGui::Separator();
+			if (Row(TEXT("Main menu")))
+			{
+				ReturnToTitle();
+			}
+			ColonyHud::Tip(TEXT("Leave this game for the title screen. Unsaved progress is lost"));
+			if (!bQuitAsked)
+			{
+				if (Row(TEXT("Quit to desktop")))
+				{
+					bQuitAsked = true;
+				}
+			}
+			else
+			{
+				ColonyHud::TextColored(ColonyHud::Warn(), TEXT("Quit? Unsaved progress is lost."));
+				if (ColonyHud::Button(TEXT("Quit"), false, ImVec2(Width * 0.48f, 0.0f)))
+				{
+					UKismetSystemLibrary::QuitGame(GetWorld(), GetWorld()->GetFirstPlayerController(), EQuitPreference::Quit, false);
+				}
+				ImGui::SameLine();
+				if (ColonyHud::Button(TEXT("Stay"), false, ImVec2(Width * 0.48f, 0.0f)))
+				{
+					bQuitAsked = false;
+				}
+			}
+		}
+	}
+	ImGui::End();
 }
 
 // ---- The date box ------------------------------------------------------------------------------

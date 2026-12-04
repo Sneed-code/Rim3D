@@ -153,6 +153,28 @@ TEST_CASE("Nature events: a cargo pod drops a stack of something useful") {
     CHECK(letter.find("cargo pod") != std::string::npos);
 }
 
+TEST_CASE("Nature events: cargo pods land 10 to 70 percent of the way out from the map's middle") {
+    // sneed 2026-12-03: a pod came down right at the map's edge.
+    auto sim = natureTestSim(33);
+    const double half = 64.0;
+    for (int i = 0; i < 12; ++i) {
+        const size_t before = sim->events().size();
+        NATURE_REQUIRE(natureFire(*sim, "ResourcePodCrash"));
+        const Event* letter = nullptr;
+        for (size_t e = before; e < sim->events().size(); ++e) {
+            if (sim->events()[e].type == EventType::Letter) {
+                letter = &sim->events()[e];
+            }
+        }
+        NATURE_REQUIRE(letter != nullptr);
+        const double dx = letter->cell.x + 0.5 - 64.0;
+        const double dy = letter->cell.y + 0.5 - 64.0;
+        const double out = std::sqrt(dx * dx + dy * dy) / half;
+        CHECK(out >= 0.08);
+        CHECK(out <= 0.72);
+    }
+}
+
 TEST_CASE("Nature events: a herd comes in from the edge, and an animal joins the colony") {
     auto sim = natureTestSim(21, 100);
     const size_t before = sim->animals().livingCount();

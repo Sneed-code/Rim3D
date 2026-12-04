@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
+#include "ColonyHudSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -312,14 +313,27 @@ void AOverseerPawn::OnRotateOrDraftPressed()
 
 void AOverseerPawn::OnClearPressed()
 {
-	// Esc puts down a tool first; only with none in hand does it clear the selection.
+	// Esc puts down a tool first; only with none in hand does it clear the selection, and with nothing selected it opens the
+	// game menu (the one F10 opens). While that menu is open its own Esc goes back.
+	UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	if (Hud && (Hud->IsGameMenuBusy() || Hud->IsMainMenuOpen()))
+	{
+		return;
+	}
 	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && Orders->CancelTool())
 	{
 		return;
 	}
 	if (UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
 	{
-		Overseer->ClearSelection();
+		if (Overseer->GetSelection().IsValid())
+		{
+			Overseer->ClearSelection();
+		}
+		else if (Hud && Hud->GetOpenTab() == EHudTab::None)
+		{
+			Hud->SetGameMenuOpen(true);
+		}
 	}
 }
 

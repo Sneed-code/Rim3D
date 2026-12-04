@@ -1246,6 +1246,21 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			Location.Z = (H00 + H10 + H01 + H11) * 25.0f;
 			Placed = FTransform(FRotationMatrix::MakeFromZX(Up, Forward).Rotator(), Location);
 		}
+		if (View.stage != colony::ConstructionStage::Built && Level == 0 && BuiltSim->defs().get(View.def).flag("building.floorPlan"))
+		{
+			// A floor's plan lies just over the highest corner of its cell: drawn at the lowest one, its thin slab sat in the
+			// ground and flickered against it, cell by cell (sneed 2026-12-03, floors planned on levelled earth). The slab's
+			// top is 2.5 cm under its origin.
+			float Top = Base;
+			for (int32 Y = OriginY; Y <= OriginY + View.sizeY; ++Y)
+			{
+				for (int32 X = OriginX; X <= OriginX + View.sizeX; ++X)
+				{
+					Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level}));
+				}
+			}
+			Placed.SetLocation(FVector(Location.X, Location.Y, Top * 100.0f + 2.5f + 3.0f));
+		}
 		switch (View.stage)
 		{
 			case colony::ConstructionStage::Built:

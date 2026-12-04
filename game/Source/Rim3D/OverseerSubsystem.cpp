@@ -1,5 +1,8 @@
 #include "OverseerSubsystem.h"
 #include "BuildIntoBar.h"
+
+#include "HudIcons.h"
+#include "ItemIconTile.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -796,7 +799,25 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 					const float TitleTop = ImGui::GetCursorPosY();
 					OverseerText(OverseerLabel(Bridge, *View));
 					const float TitleHeight = ImGui::GetItemRectSize().y;
+					const float CapHeight = ImGui::GetFontSize() * 0.78f;  // a capital letter's height in the big title
 					ColonyHud::PopLarge();
+					// A small picture of the thing after its name, as tall as a capital letter, the same size for everything
+					// (sneed 2026-12-03): the painted build icon of a building, else the thing's own photographed model.
+					if (View->category != colony::ThingCategory::Pawn)
+					{
+						const FString DefName = UTF8_TO_TCHAR(Sim.defs().get(View->def).defName().c_str());
+						UTexture* Icon = View->category == colony::ThingCategory::Building ? HudIcons::Get(TEXT("build_") + DefName.ToLower(), CapHeight) : nullptr;
+						if (!Icon)
+						{
+							Icon = ItemIconTile::Get(GetWorld(), View->def);
+						}
+						if (Icon)
+						{
+							ImGui::SameLine(0.0f, 10.0f * Scale);
+							ImGui::SetCursorPosY(TitleTop + FMath::Max(0.0f, (TitleHeight - CapHeight) * 0.5f));
+							ImGui::Image(ImTextureRef(Icon), ImVec2(CapHeight, CapHeight));
+						}
+					}
 					ImGui::SameLine(0.0f, 16.0f * Scale);
 					ImGui::SetCursorPosY(TitleTop + FMath::Max(0.0f, (TitleHeight - ImGui::GetFontSize()) * 0.5f));
 					if (ImGui::SmallButton(" i "))
@@ -858,7 +879,16 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 							OverseerText(FString::Printf(TEXT("Stack of %d"), View->stackCount));
 							break;
 						case colony::ThingCategory::Building:
+						{
+							// Cancel (C) a plan, Deconstruct (X) a building, for everything selected (sneed 2026-12-03).
+							if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>())
+							{
+								TArray<colony::Entity> Things;
+								GetSelectedThings(Things);
+								Orders->DrawSelectedOrders(Bridge, Things, Scale);
+							}
 							break;
+						}
 					}
 				}
 			}
