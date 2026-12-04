@@ -67,6 +67,13 @@ TEST_CASE("the land outside the map meets the map's edge exactly") {
         const float drawnE = map.groundHeight(map.width() - 1, y) + (map.terrain(map.width() - 1, y) == Terrain::Rock ? 4.0f : 0.0f);
         CHECK(std::fabs(land.at(map.width() + 0.001, y).ground - drawnE) < 0.05f);
     }
+    // Right on the far sides' line it is that side's edge, not a corner's.
+    for (int x = 0; x < map.width(); x += 9) {
+        const float drawnS = map.groundHeight(x, map.height() - 1) + (map.terrain(x, map.height() - 1) == Terrain::Rock ? 4.0f : 0.0f);
+        if (map.terrain(x, map.height() - 1) != Terrain::Water) {
+            CHECK(std::fabs(land.at(x, map.height()).ground - drawnS) < 0.05f);
+        }
+    }
     // On the map it is the map's own ground.
     CHECK(land.at(10.5, 20.5).ground == doctest::Approx(map.groundHeight(10, 20) + (map.terrain(10, 20) == Terrain::Rock ? 4.0f : 0.0f)));
     CHECK(land.at(10.5, 20.5).outside == 0.0f);

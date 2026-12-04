@@ -398,6 +398,12 @@ OuterLand::Near OuterLand::nearAt(double x, double y, double& outside, int& side
     outside = std::sqrt(ex * ex + ey * ey);
     const int sideX = x < 0.0 ? 3 : 1;
     const int sideY = y < 0.0 ? 0 : 2;
+    if (ex == 0.0 && ey == 0.0) {
+        // Right on the far sides' line (x == width or y == height): that side, not the corner.
+        side = y >= height_ ? 2 : 1;
+        along = side == 2 ? std::clamp(x, 0.0, static_cast<double>(width_)) : std::clamp(y, 0.0, static_cast<double>(height_));
+        return sideAt(side, along);
+    }
     if (ey == 0.0) {
         side = sideX;
         along = std::clamp(y, 0.0, static_cast<double>(height_));
@@ -534,7 +540,8 @@ OuterLandPoint OuterLand::at(double x, double y) const {
         const double narrow = outerSmooth(reach * 0.4, reach, outside) * (r.waterRun * 0.5 + widen + 1.0);
         const double fromWater = r.waterDist - widen + narrow;
         const bool exact = outside < 2.0 && r.exactWater == r.exactWater;
-        const double bank = exact ? 1.0 : outerSmooth(18.0, 0.0, fromWater);
+        // Dry ground right at the edge stays the map's own; the banks dip in over the first metres out.
+        const double bank = exact ? 1.0 : outerSmooth(18.0, 0.0, fromWater) * (fromWater <= 0.5 ? 1.0 : outerSmooth(0.0, 10.0, outside));
         if (bank > 0.0 && r.waterLevel == r.waterLevel && outside < reach) {
             const float level = exact ? r.exactWater : r.waterLevel;
             const float bed = outerLerp(std::min(r.exactGround, level - 0.4f), level - 1.5f, outerSmooth(0.0, 200.0, outside));
