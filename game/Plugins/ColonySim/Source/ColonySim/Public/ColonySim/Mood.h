@@ -52,6 +52,7 @@ struct ThoughtView {
     float offset = 0.0f;
     bool situation = false;  // true while a state holds (hungry); false for a memory that fades
     int64_t expires = 0;     // memories only
+    std::string description; // the def's `description`, the colonist panel's tooltip (thoughts() only)
 };
 
 // The numbers from the MoodRules def (data/defs/Rules). `present` is false when the defs have

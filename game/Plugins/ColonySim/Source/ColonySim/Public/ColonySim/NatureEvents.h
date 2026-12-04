@@ -15,6 +15,7 @@
 namespace colony {
 
 class AnimalSystem;
+class Def;
 class DefDatabase;
 class HealthSystem;
 class Husbandry;
@@ -86,6 +87,11 @@ private:
     bool bloom(IncidentFiring& f);
     // An open-sky cell `lo` to `hi` metres from the colony's middle (the player's colonist nearest the map's).
     bool openSpot(double lo, double hi, CellPos& out);
+    // An open cell between the two fractions of the way from the map's middle to its edge.
+    bool mapSpot(double loFraction, double hiFraction, CellPos& out);
+    // Where a pod lands: the def's `spotMapFraction` [lo, hi] of the way out from the map's middle, else `spotRadius`
+    // metres from the colony.
+    bool podSpot(const Def& def, CellPos& out);
     CellPos colonyMiddle();
 
     NarratorSystem& narrator_;

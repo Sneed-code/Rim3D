@@ -9,6 +9,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
+#include "LovinHearts.h"
 
 #include "ColonyHudSubsystem.h"
 #include "Engine/Engine.h"
@@ -698,6 +699,7 @@ void UPanelsSubsystem::DrawPanels(USimSubsystem& Bridge)
 	}
 
 	DrawLog(Bridge, Scale, Margin);
+	LovinHearts::Draw(GetWorld(), Bridge, Scale);
 	++Stats.FramesDrawn;
 }
 
@@ -1012,6 +1014,13 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 					ImGui::TableNextColumn();
 					++Column;
 					ImGui::PushID(PId(Pawn) * 64 + Index);
+					// Each cell sits centred under its work's name (sneed 2026-12-03: "work tiles should be centered under text").
+					const float CellWidth = 30.0f * Scale;
+					const float ColumnRoom = ImGui::GetContentRegionAvail().x;
+					if (ColumnRoom > CellWidth)
+					{
+						ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ColumnRoom - CellWidth) * 0.5f);
+					}
 					if (!Settings || Index >= static_cast<int32>(Settings->entries.size()))
 					{
 						PText(TEXT("."));
@@ -1025,7 +1034,7 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 						const int32 Priority = Settings->entries[Index].priority;
 						ImGui::PushStyleColor(ImGuiCol_Button, PriorityColor(Priority));
 						const FString Label = Priority == 0 ? FString(TEXT("-")) : FString::FromInt(Priority);
-						ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(30.0f * Scale, 0.0f));
+						ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(CellWidth, 0.0f));
 						ImGui::PopStyleColor();
 						if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
 						{
@@ -1222,6 +1231,14 @@ void UPanelsSubsystem::DrawColonistPanel(USimSubsystem& Bridge, const colony::Th
 				Bar("Rest", View.rest, FString::Printf(TEXT("%.0f%%"), View.rest * 100.0f));
 			}
 		}
+		if (View.libido >= 0.0f)
+		{
+			// Libido (sneed 2026-12-04, docs/design/lovin.md): fills in three days; full is Sexually Frustrated.
+			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, View.libido >= 0.999f ? ImVec4(0.85f, 0.3f, 0.45f, 1.0f) : ImVec4(0.75f, 0.45f, 0.65f, 1.0f));
+			Bar("Libido", View.libido, FString::Printf(TEXT("%.0f%%"), View.libido * 100.0f));
+			ImGui::PopStyleColor();
+			ColonyHud::Tip(TEXT("Fills over three days. Lovin lowers it (less in a harem), and a single colonist over half has a moment alone at bedtime. At 0 they want no lovin; full, they are sexually frustrated."));
+		}
 		if (View.mood >= 0.0f)
 		{
 			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, MoodColor(View.moodBand));
@@ -1242,6 +1259,10 @@ void UPanelsSubsystem::DrawColonistPanel(USimSubsystem& Bridge, const colony::Th
 					Line += Hours >= 24.0 ? FString::Printf(TEXT("  (%.1f days)"), Hours / 24.0) : FString::Printf(TEXT("  (%.0f h)"), Hours);
 				}
 				PTextColored(Thought.offset < 0.0f ? ImVec4(0.95f, 0.5f, 0.45f, 1.0f) : ImVec4(0.6f, 0.9f, 0.6f, 1.0f), Line);
+				if (!Thought.description.empty())
+				{
+					ColonyHud::Tip(FString(UTF8_TO_TCHAR(Thought.description.c_str())));
+				}
 			}
 		}
 

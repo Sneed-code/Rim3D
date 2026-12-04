@@ -1,5 +1,7 @@
 #include "FightSubsystem.h"
 
+#include "LovinHearts.h"
+
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 
@@ -3003,7 +3005,7 @@ void UFightSubsystem::UpdatePlayerInput()
 		const colony::ThingView* Rider = RideBridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
 		if (Rider && Rider->riding != 0)
 		{
-			return;  // riding a drone: its guns take the mouse and Space/C fly it (UAircraftSubsystem, aircraft.md)
+			return;  // riding a drone: its minigun takes the mouse, Z/X fly it and E gets off (UProtagonistSubsystem, aircraft.md)
 		}
 	}
 	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
@@ -3489,7 +3491,23 @@ void UFightSubsystem::DrawHud()
 	const FString Slots = View && Weapons ? Weapons->DescribeCarried(*View) : FString();
 	const bool bBleeding = View && View->patchZone < 0 && !View->downed && !View->dead && Sim.health().worstBleedingZone(Pawn) >= 0;
 	const bool bGunBox = View && !Protagonist->IsBuildUiOpen() && (bGun || bMeleeWeapon || EquipMessageSeconds > 0.0f || View->grenades > 0 || View->patchZone >= 0 || bBleeding || !Slots.IsEmpty());
-	if (bGunBox)
+	// Riding a drone: its keys instead of the gun's (sneed 2026-12-03, aircraft.md).
+	const bool bRiding = View && View->riding != 0;
+	if (bRiding && !Protagonist->IsBuildUiOpen())
+	{
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowBgAlpha(0.6f);
+		if (ImGui::Begin("##FightRide", nullptr, PanelFlags))
+		{
+			const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
+			ImGui::TextUnformatted("skyrider minigun");
+			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
+				*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
+			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off"), *KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Dismount))));
+		}
+		ImGui::End();
+	}
+	if (bGunBox && !bRiding)
 	{
 		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
@@ -3595,6 +3613,7 @@ void UFightSubsystem::DrawHud()
 	}
 	DrawDamageNumbers(Scale);
 	DrawAlertMarks(Scale);
+	LovinHearts::Draw(GetWorld(), *Bridge, Scale);
 	(void)Sim;
 	++HudFramesDrawn;
 }

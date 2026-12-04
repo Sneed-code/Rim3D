@@ -101,6 +101,30 @@ const char* soundWorkCue(PawnAction action) {
     }
 }
 
+// Cutting a plant by its size (sneed 2026-12-03): grass and brambles snip, bushes and crops rustle, bamboo and the
+// like hack. By RimWorld's harvestWork: under 100 small, over 600 large.
+const char* soundPlantCutCue(const Def& plant) {
+    const double work = plant.number("plant.harvestWork", 288.0);
+    return work < 100.0 ? "Work_PlantCut_Small" : work > 600.0 ? "Work_PlantCut_Large" : "Work_PlantCut_Medium";
+}
+
+// The building sound for a frame's building (or plan): its build menu category and material.
+std::string soundBuildCue(const DefDatabase& db, const Def* building, DefId stuff) {
+    const Def* made = building != nullptr ? db.find("Things", building->text("frameOf")) : nullptr;
+    const Def* b = made != nullptr ? made : building;
+    if (b != nullptr) {
+        const std::string category = b->text("designationCategory");
+        if (category == "Power" || b->has("comps.power") || b->number("power.consumption", 0.0) != 0.0) return "Work_Build_Electric";
+        if (category == "Furniture" || category == "Joy") return "Work_Build_Furniture";
+    }
+    std::string material = soundMaterialOf(db, stuff);
+    if (material.empty() && b != nullptr) material = soundMaterialOf(db, b->id());
+    if (material.empty() && b == nullptr) return "Work_Build";
+    if (material == "Steel") return "Work_Build_Steel";
+    if (material == "Stone") return "Work_Build_Stone";
+    return "Work_Build_Wood";
+}
+
 void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& defOf, std::vector<SoundPlay>& out) {
     if (e.action == PawnAction::Reload || e.action == PawnAction::Switch) {
         const char* slot = e.action == PawnAction::Reload ? "reload" : "switch";
@@ -126,10 +150,14 @@ void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& de
     // otherwise. Sowing (`message` "sow") digs the soil.
     if (e.action == PawnAction::Cut) {
         const Def* plant = soundDef(db, e.struckDef);
-        const char* fallback = plant != nullptr && !plant->flag("plant.isTree") ? "Work_PlantCut" : "Work_Chop";
+        const char* fallback = plant != nullptr && !plant->flag("plant.isTree") ? soundPlantCutCue(*plant) : "Work_Chop";
         name = soundSlotOr(plant, "cut", fallback);
     } else if (e.action == PawnAction::Harvest && e.message == "sow") {
         name = "Work_Sow";
+    } else if (e.action == PawnAction::Build) {
+        // Building by what goes up (sneed 2026-12-03): earthworks dig, wiring buzzes, steel clanks and welds, furniture
+        // is sawn and sanded, the rest hammered by its material.
+        name = e.message == "earth" ? std::string("Work_Earthworks") : soundBuildCue(db, soundDefOfEntity(db, defOf, e.target), e.stuff);
     }
     if (db.find("SoundCues", name) == nullptr) name = cue;
     // A bench names its own work sound ("work"): a smithy rings, a stove sizzles.

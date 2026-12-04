@@ -137,6 +137,8 @@ public:
     // belong to one couple is their bedroom, not a barracks (RimWorld). Unset, every room with two beds
     // or more is a barracks.
     void setPartnerOf(std::function<Entity(Entity)> partnerOf) { partnerOf_ = std::move(partnerOf); }
+    // Lovers or spouses of each other: a harem's beds in one room (one man and his women) make a bedroom too.
+    void setMatesOf(std::function<bool(Entity, Entity)> matesOf) { matesOf_ = std::move(matesOf); }
     // Looks for a change in who owns the beds or who is whose partner, and marks the roles for a fresh
     // look at the next update if there was one. The sim calls it once a step, before update.
     void noteBedOwners();
@@ -160,6 +162,7 @@ private:
     uint64_t buildingChanges_ = 0;
     uint64_t rebuilds_ = 0;
     std::function<Entity(Entity)> partnerOf_;
+    std::function<bool(Entity, Entity)> matesOf_;
     uint64_t ownerSignature_ = 0;
     bool ownersChanged_ = false;
     uint64_t roofChanges_ = 0;

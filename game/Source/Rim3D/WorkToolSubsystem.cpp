@@ -107,6 +107,7 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 		case JobType::BuildFrame: return View.workHigh ? EWork::BuildHigh : EWork::BuildLow;
 		case JobType::Deconstruct:
 		case JobType::WindowWork: return EWork::BuildHigh;
+		case JobType::RepairBuilding: return EWork::BuildLow;
 		case JobType::RemoveFloor: return EWork::BuildLow;
 		case JobType::Earthworks: return EWork::Dig;
 		default: return EWork::None;

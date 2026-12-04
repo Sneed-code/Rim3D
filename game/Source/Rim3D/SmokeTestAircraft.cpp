@@ -417,7 +417,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Jet.Verify = [=, this]()
 	{
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
-		if (!Me || Me->jumpPackFuel < 0.0f || Me->jumpPackFuel > 0.81f)
+		if (!Me || Me->jumpPackFuel < 0.0f || Me->jumpPackFuel > 0.97f)  // one burst of 20 a tank (sneed 2026-12-03)
 		{
 			Fail(FString::Printf(TEXT("aircraft_jet: no burst (tank %.2f full)"), Me ? Me->jumpPackFuel : -1.0f));
 		}

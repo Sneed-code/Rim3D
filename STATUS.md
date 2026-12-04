@@ -15,6 +15,19 @@ ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bu
 lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
 buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
 
+Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
+`aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot
+pads either side, hands on the grips, leaning forward to them, fitted to any body size by one seat system any straddled
+seat can use (a machine's `rider` anchors). The hand weapon is holstered while riding and the rider plays no shooting
+clip. **Flying**: WASD moves the drone along its own nose (the mouse only looks round), Z up, X down, Shift boosts;
+**hold right mouse to steer**: the nose turns to where you look and tips up or down with it, which is also the aim; let
+go and it levels out like a quadcopter, keeping its heading. **E gets off** (F still does). **Its gun is now a
+minigun**: winds up, then a steady 15 shots a second that spread as the barrels heat. **Crosshairs match the weapon**
+(pistol ring, rifle ticks, sniper lines, shotgun ring, spray brackets that open while firing, launcher and bow drop
+marks); riding, the crosshair sits exactly on the drone gun's line with a ring as wide as its spread. **Jump pack: K**
+bursts to the crosshair from the ground or the air (T only jumps now; it read as a roll), and a tank holds **20
+bursts**. Gun range: **Shift+K** brings a kestrel; new targets moved from K to Home, the battle scene's new battle to End.
+
 Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
 gas solver (the same kind as Niagara Fluids and EmberGen: rising hot gas, swirls, fuel burning into soot) is run once by the
@@ -27,6 +40,19 @@ back** like a downed person (shredding or rebuilding it later is in BACKLOG). Pa
 fly off as real pieces with a small burst, and loose plates land instead of falling through the ground. **Every war
 machine's shot has a big muzzle flash; the scorcher sprays a sustained arcing stream of burning gel** that splashes into
 burning pools. The breacher is being remade on Neon high (more detailed).
+
+Relationships, harems, libido, self-lovin and kisses (sneed, 2026-12-04; sim, data, Unreal; `lovin.md` "Harems",
+"Libido" and "Kisses", `mood.md` "Tooltips"): **men love women only; women love men and, less often, women** (more so when
+women outnumber men; gay, bisexual and asexual are out for now). **A man can take many women** (lovers and wives) without
+it being cheating; each harem woman's lovin, wedding and wedding party moods and lovin opinion count half, and while her man
+has had lovin with another wife since her last turn she has **harem jealousy** (-2). **The man takes his women in turn, one a
+night** in his double bed (the beds swap; the others sleep in his room, which counts as a bedroom), skipping anyone away.
+Harem women can love each other too. **New Libido bar**: fills in 3 days, lovin lowers it 40% (20% in a harem), at 0% no lovin,
+women want it over 40%, a harem's man over 20%; full is **Sexually Frustrated** (-2). A single colonist over 50% at bedtime
+has **self-lovin**, alone under the covers for 45 seconds. Lovin stays abstract (under the covers, a small heart now shows
+over them). **Daytime kisses**: partners near each other walk over, step close, face each other and kiss (Mixamo Kiss clips);
+each upper body leans by a closed loop on the drawn heads so any two heights meet. **Mood lines have tooltips** (the new
+moods have funny ones).
 
 Shot pawns no longer fling an arm out, blast damage numbers, scorch marks on the ground, you in the battle, capture and
 rescue (sneed, 2026-12-03; sim, Unreal; `body-health.md` "Patching" and "Damage numbers", `blast-draw.md`,
@@ -85,6 +111,20 @@ between the pattern pieces in a texture is filled with the cloth's colour so it 
 cloth takes its colour properly too: the tank top's body came out nearly black and shiny while its thin trim took the
 full colour, a pale stripe along the hem. So clothes now show their real colours, a little lighter than before for
 dark fabrics, and the title screen's tank top is the pearl it was meant to be (it came out charcoal).
+
+Colony menus and orders (sneed, 2026-12-03; sim, data, Unreal; `ui-layout.md`, `build-menu.md`, `jobs.md` "Work here",
+`construction.md` "Repair"): **F10 opens a game menu in the middle of the screen** (it pauses and puts the speed back:
+Save, Load, Settings, Keys, Developer options, Main menu goes back to the title); the bottom right Menu button is gone.
+**Build tiles: right click lists every material, wood always**, and the pick is remembered; wood floor and stone tiles
+are one Floor tile. **A selected building has Cancel (C) for plans, Deconstruct (X) and Repair (R) toggles** and a
+small icon after its name; builders now repair damaged buildings at RimWorld's pace unless R switched it off, and
+**M moves furniture, benches and machines**: pick the new place and a builder takes it up and puts it down there.
+**Right click on work with undrafted colonists selected: they keep at that work there** (12 m round the click, or the
+whole growing zone; hauling takes the clicked kind first) until it is done. Building sounds by kind (wood, steel,
+stone, wiring, furniture, earthworks) and plant cutting by size. Cargo pods fall visibly 10-70% of the way out from
+the middle, and a letter click puts the camera there at once. Doors take their wall's material. Errors show big above
+the bottom right. Work tab cells centred; floor plans no longer flicker on levelled earth. Still to do:
+ChatGPT icons for crops and buildings, new recordings for the work sounds; not yet compiled on the PC.
 
 Clothes sit on the shoulders, zeushammer ground slam, corpses break up, fighting machines (sneed, 2026-12-03; sim,
 data, sound, Unreal; `clothes-draw.md` "Sitting on the shoulders", `souls-combat.md` "Corpses always take the blow",

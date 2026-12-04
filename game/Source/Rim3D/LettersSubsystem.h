@@ -46,12 +46,29 @@ private:
 		float Points = 0.0f;
 		int64 At = 0;  // game second
 		double ShownAt = 0.0;  // real seconds (for the banner)
+		/** Where it happened, if it has a place: a left click on the letter puts the camera there at once. */
+		bool bHasCell = false;
+		int32 CellX = 0;
+		int32 CellY = 0;
 	};
 
 	void OnSimEvent(const colony::Event& Event);
 	void Draw(USimSubsystem& Bridge);
 	void DrawEventsWindow(USimSubsystem& Bridge, float Scale);
 	void UpdateCursor(bool bWant);
+
+	/** A pod coming down where a pod event put its cargo (sneed 2026-12-03: "the pod didn't actually drop"): it falls from
+	 *  high up trailing smoke, strikes the ground in a burst of dirt and lies there a while, then sinks away. Cosmetic. */
+	struct FFallingPod
+	{
+		TWeakObjectPtr<AActor> Actor;
+		FVector Ground = FVector::ZeroVector;
+		double Start = 0.0;
+		bool bLanded = false;
+	};
+	TArray<FFallingPod> Pods;
+	void DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY);
+	void TickPods(float DeltaTime);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	FDelegateHandle EventHandle;
