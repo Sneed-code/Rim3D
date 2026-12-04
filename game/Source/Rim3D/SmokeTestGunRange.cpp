@@ -2215,7 +2215,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			PhaseNumbers.Add(TEXT("shots_heard_recorded"), ShotsRecorded);
 			Notes.Add(FString::Printf(TEXT("gunrange: %d shots fired, %d gunshot sounds started on a voice, %d of them recordings (%d cues have files)"),
 				Fired, ShotsHeard, ShotsRecorded, S->GetCuesWithFiles()));
-			if (bScript && Fired > 0 && ShotsRecorded == 0)
+			// A thrown pila is no gunshot (its sound is Throw_Pila).
+			const int32 Thrown = GetWorld()->GetSubsystem<UFightSubsystem>() ? GetWorld()->GetSubsystem<UFightSubsystem>()->GetPilasFromHand() : 0;
+			if (bScript && Fired > Thrown && ShotsRecorded == 0)
 			{
 				Fail(FString::Printf(TEXT("gunrange: %d shots fired but no gunshot recording was played"), Fired));
 			}
@@ -2224,7 +2226,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		{
 			PhaseNumbers.Add(TEXT("casings"), Casings->GetCasingsEjected());
 			PhaseNumbers.Add(TEXT("severed_pushed"), Casings->GetSeveredPiecesPushed());
-			if (bScript && Casings->GetShotsSeen() > Casings->GetArrowsFromBow() && Casings->GetCasingsEjected() == 0)  // bows throw no case
+			if (bScript && Casings->GetShotsSeen() > Casings->GetArrowsFromBow() + Casings->GetPilasFromHand() && Casings->GetCasingsEjected() == 0)  // bows and pilas throw no case
 			{
 				Fail(TEXT("gunrange: shots fired but no spent case was thrown out"));
 			}
