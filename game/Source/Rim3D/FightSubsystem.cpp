@@ -1,5 +1,7 @@
 #include "FightSubsystem.h"
 
+#include "LovinHearts.h"
+
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 
@@ -3578,6 +3580,7 @@ void UFightSubsystem::DrawHud()
 	}
 	DrawDamageNumbers(Scale);
 	DrawAlertMarks(Scale);
+	LovinHearts::Draw(GetWorld(), *Bridge, Scale);
 	(void)Sim;
 	++HudFramesDrawn;
 }

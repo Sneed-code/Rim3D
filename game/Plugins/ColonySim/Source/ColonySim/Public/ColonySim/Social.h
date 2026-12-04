@@ -62,6 +62,20 @@ struct Social {
     int64_t nextTalk = 0;      // game second from which it may start an interaction (a pause after any)
     int64_t nextLovin = 0;     // game second from which it may have lovin again (docs/design/lovin.md)
     bool mourned = false;      // dead, and the ones who cared have been told (once)
+    // Libido (sneed 2026-12-04, docs/design/lovin.md "Libido"): 0 to 1, fills in `libidoDays`; lovin and self-lovin
+    // lower it. Social section 4.
+    float libido = 0.5f;
+    int64_t lastLovin = -1;     // game second its last lovin with anyone ended (-1: never)
+    int64_t lastManLovin = -1;  // a woman's: the last one with a man (harem jealousy)
+};
+
+// On both partners while one walks over to kiss the other (docs/design/lovin.md "Kisses"): the other waits where it
+// stands; once they are close the two kiss (the Talking component shows the Kiss interaction). Social section 4.
+struct KissDate {
+    Entity other = kNoEntity;
+    int64_t until = 0;      // game second it gives up (walking) or the kiss ends (kissing)
+    bool kissing = false;
+    bool walker = false;    // this one walks to the other
 };
 
 // On both pawns of the last interaction while it shows (AN1, docs/design/social.md "On screen"): what was said, to
@@ -86,7 +100,8 @@ struct SocialFight {
 // On both partners while they have lovin (docs/design/lovin.md): abstract and off-screen in all but name, the two
 // simply lie in their shared bed until `until`. Adults only. Every field is saved.
 // `pose` is how Unreal lays them under the covers (LovinPose); it is cosmetic.
-enum class LovinPose : uint8_t { SideBySide, Spooning, Embracing };
+// `Alone`: self-lovin, a single pawn alone under its covers (partner kNoEntity).
+enum class LovinPose : uint8_t { SideBySide, Spooning, Embracing, Alone };
 COLONY_API const char* lovinPoseName(LovinPose pose);
 struct Lovin {
     Entity partner = kNoEntity;
@@ -125,6 +140,7 @@ struct SocialInteraction {
     bool requiresAdult = false;
     bool requiresSingleOrOpen = false;
     bool requiresLover = false;
+    bool requiresPartner = false;  // a lover or spouse
     std::string rejectedTrigger;
     std::string acceptedTrigger;
 };
@@ -195,6 +211,30 @@ struct COLONY_API SocialRules {
     std::vector<std::pair<float, float>> lovinIntervalHours{{16.0f, 1.5f}, {22.0f, 1.5f}, {30.0f, 4.0f}, {50.0f, 12.0f}, {75.0f, 36.0f}};
     float lovinIntervalSpread = 0.3f;    // hours, the standard deviation around the curve
     float lovinIntervalMin = 0.5f;       // hours
+    // Crashlanded's relationships (sneed 2026-12-04, docs/design/lovin.md "Harems"), `harems` true: men love women only,
+    // women love men and, less often, women (more so when women outnumber men); a man may have many women (a harem) without
+    // it being cheating, a woman one man (and any women). Orientation weights are then unused.
+    bool harems = false;
+    float womanForWomanWeight = 0.25f;   // a woman's romance weight towards a woman, times the women-to-men ratio (1 to 4)
+    float haremWeightFactor = 0.5f;      // romance weight of a pawn that already has a partner and may add one
+    float haremShare = 0.5f;             // a harem woman's relationship mood and opinion gains are this share
+    std::string lovinHaremThought, marriedHaremThought, weddingPartyHaremThought;
+    // Libido: fills from 0 to 1 in `libidoDays`; lovin drops it by the drops, self-lovin by `selfLovinDrop`. A pawn at 0
+    // never has lovin; lovin starts when both are above 0 and one of them wants it (above its threshold).
+    float libidoDays = 3.0f;
+    float libidoStart = 0.5f;
+    float libidoDropWoman = 0.4f, libidoDropMan = 0.4f, libidoDropHarem = 0.2f;
+    float libidoWantsWoman = 0.4f, libidoWantsMan = 0.0f, libidoWantsHaremMan = 0.2f;
+    float libidoWilling = 0.01f;         // under this (0% on the bar) a pawn has no lovin at all
+    float selfLovinAbove = 0.5f;
+    float selfLovinSeconds = 1350.0f;    // game seconds: sneed's 45 real seconds at 1x
+    float selfLovinDrop = 0.4f;
+    // Kisses (an Interactions def, `kissInteraction`): the asker walks over (at most `kissWalkSeconds`), they stand
+    // `kissGap` metres apart and kiss for `kissSeconds`.
+    std::string kissInteraction = "Kiss";
+    float kissWalkSeconds = 600.0f;      // game seconds (20 real seconds at 1x)
+    float kissSeconds = 120.0f;          // 4 real seconds at 1x
+    float kissGap = 0.5f;
     float fightOffset = -20.0f;          // each one's opinion of the other afterwards...
     float fightDays = 30.0f;             // ...for this long
     std::vector<SocialInteraction> interactions;
@@ -225,6 +265,27 @@ public:
     const Bond* bondBetween(Entity a, Entity b) const;
     // The pawn's spouse, else its lover, else none.
     Entity partner(Entity pawn) const;
+    // Every lover and spouse, lowest id first.
+    std::vector<Entity> partners(Entity pawn) const;
+    // Lovers or spouses of each other.
+    bool mates(Entity a, Entity b) const;
+    // Harems (SocialRules.harems): a man with two women or more, or one of his women. `haremMan` is a woman's man, or
+    // the man himself.
+    bool inHarem(Entity pawn) const;
+    Entity haremMan(Entity pawn) const;
+    // Whom the pawn shares a bed with tonight: its partner; in a harem the man takes his women in turn, one a night
+    // (the others sleep in their own beds, or with a woman partner). kNoEntity: nobody.
+    Entity bedmateTonight(Entity pawn) const;
+    // Swaps the harem's beds for tonight's turn (JobSystem calls it before a pawn finds its bed): tonight's woman takes
+    // the place in the man's bed of the one who had it, who takes hers.
+    void rotateHaremBeds(Entity pawn);
+    // A harem woman whose man has had lovin with another since she last had it with him (the jealousy thought).
+    bool haremJealous(Entity pawn) const;
+    // 0 to 1, or -1 for a pawn without one (no social life, no Colonist record or under adult age).
+    float libido(Entity pawn) const;
+    bool sexuallyFrustrated(Entity pawn) const;
+    // Whether the pawn is in a kiss now (walking over or kissing).
+    bool kissing(Entity pawn) const;
     bool fighting(Entity pawn) const;
     // Whether the pawn is having lovin now (docs/design/lovin.md).
     bool inLovin(Entity pawn) const;
@@ -271,6 +332,8 @@ public:
         uint64_t weddingGuests = 0;   // thoughts of a wedding party given to the others
         uint64_t partyGuests = 0;     // colonists sent to a wedding party spot (the couple too)
         uint64_t lovins = 0;          // lovin finished (one per couple)
+        uint64_t selfLovins = 0;      // self-lovin finished
+        uint64_t kisses = 0;          // kisses that happened
     };
     const Stats& stats() const { return stats_; }
     Stats& stats() { return stats_; }
@@ -306,6 +369,19 @@ private:
     void endFight(Entity a, Entity b, const char* why);
     void stepFights();
     void stepLovin(int64_t now, const std::vector<Entity>& pawns);
+    void stepLibido(const std::vector<Entity>& pawns);
+    void stepKisses(int64_t now, const std::vector<Entity>& pawns);
+    void startKiss(Entity initiator, Entity recipient, const SocialInteraction& interaction);
+    void endKiss(Entity a, Entity b);
+    bool female(Entity pawn) const;
+    bool male(Entity pawn) const;
+    Entity maleMate(Entity woman) const;
+    int femaleMates(Entity man) const;
+    bool cheats(Entity initiator, Entity recipient) const;
+    bool recipientFree(Entity initiator, Entity recipient) const;
+    bool lovinWanted(Entity pawn) const;
+    float lovinDrop(Entity pawn) const;
+    void countGenders(const std::vector<Entity>& pawns);
     bool lovinReady(Entity pawn, int64_t now) const;
     Entity lovinBed(Entity pawn, int64_t& layDownAt) const;
     void endLovin(Entity a, Entity b, bool done);
@@ -328,6 +404,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::vector<Candidate> candidates_;      // scratch
     std::vector<Entity> near_;               // scratch
+    int adultWomen_ = 0;                     // this step's colonists of age, for women's romance weights
+    int adultMen_ = 0;
 };
 
 }  // namespace colony

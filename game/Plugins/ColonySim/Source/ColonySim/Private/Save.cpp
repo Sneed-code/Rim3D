@@ -487,6 +487,7 @@ struct SaveEntity {
     std::optional<Social> social;           // section "social" (C20)
     std::optional<SocialFight> socialFight; // section "social" (C20)
     std::optional<Lovin> lovin;             // section "social" 2 (docs/design/lovin.md)
+    std::optional<KissDate> kissDate;       // section "social" 4
     std::optional<SaveTalking> talking;     // section "social" 3 (AN1)
     std::optional<Staggered> staggered;     // section "combat" 3 (AN1)
     std::optional<Poise> poise;             // section "combat" 4 (body-health.md part C)
@@ -2988,10 +2989,16 @@ void saveMeleePart(Ar& ar, Melee& m) {
 }
 
 template <typename Ar>
-void saveSocialPart(Ar& ar, Social& social, bool withLovin) {
+void saveSocialPart(Ar& ar, Social& social, bool withLovin, bool withLibido = false) {
     ar.value("nextTalk", social.nextTalk);
     if (withLovin) {  // social section 2: lovin
         ar.value("nextLovin", social.nextLovin);
+    }
+    if (withLibido) {  // social section 4: libido (sneed 2026-12-04)
+        ar.value("libido", social.libido);
+        ar.value("lastLovin", social.lastLovin);
+        ar.value("lastManLovin", social.lastManLovin);
+        ar.require(social.libido >= 0.0f && social.libido <= 1.0f, "the save file has an impossible libido");
     }
     ar.value("mourned", social.mourned);
     ar.list("memories", social.memories, [&](OpinionMemory& m) {
@@ -3062,7 +3069,15 @@ void saveLovinPart(Ar& ar, Lovin& l) {
     ar.value("startedAt", l.startedAt);
     ar.value("until", l.until);
     ar.value("pose", l.pose);
-    ar.require(l.pose <= LovinPose::Embracing, "the save file has a bad lovin pose");
+    ar.require(l.pose <= LovinPose::Alone, "the save file has a bad lovin pose");
+}
+
+template <typename Ar>
+void saveKissDatePart(Ar& ar, KissDate& k) {
+    ar.value("other", k.other);
+    ar.value("until", k.until);
+    ar.value("kissing", k.kissing);
+    ar.value("walker", k.walker);
 }
 
 template <typename Ar>
@@ -4087,14 +4102,18 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("social", 3, [&] {
-        saveParts(ar, "social", e, &SaveEntity::social, [&](Social& social) { saveSocialPart(ar, social, ar.sectionVersion() >= 2); });
+    ar.section("social", 4, [&] {
+        saveParts(ar, "social", e, &SaveEntity::social,
+                  [&](Social& social) { saveSocialPart(ar, social, ar.sectionVersion() >= 2, ar.sectionVersion() >= 4); });
         saveParts(ar, "fight", e, &SaveEntity::socialFight, [&](SocialFight& f) { saveSocialFightPart(ar, f); });
         if (ar.sectionVersion() >= 2) {
             saveParts(ar, "lovin", e, &SaveEntity::lovin, [&](Lovin& l) { saveLovinPart(ar, l); });
         }
         if (ar.sectionVersion() >= 3) {  // AN1
             saveParts(ar, "talking", e, &SaveEntity::talking, [&](SaveTalking& t) { saveTalkingPart(ar, t); });
+        }
+        if (ar.sectionVersion() >= 4) {  // kisses (sneed 2026-12-04)
+            saveParts(ar, "kiss", e, &SaveEntity::kissDate, [&](KissDate& k) { saveKissDatePart(ar, k); });
         }
     });
     ar.section("apparel", 4, [&] {
@@ -5114,6 +5133,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Lovin* lovin = reg.try_get<Lovin>(e)) {
         out.lovin = *lovin;
     }
+    if (const KissDate* kiss = reg.try_get<KissDate>(e)) {
+        out.kissDate = *kiss;
+    }
     if (const Projectile* p = reg.try_get<Projectile>(e)) {
         out.projectile = SaveProjectile{sim.defs_->get(p->def).defName(), sim.defs_->get(p->weapon).defName(), *p};
     }
@@ -5770,6 +5792,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.lovin) {
         reg.emplace<Lovin>(entity, *e.lovin);
     }
+    if (e.kissDate) {
+        reg.emplace<KissDate>(entity, *e.kissDate);
+    }
     if (e.turret) {
         reg.emplace<Turret>(entity, *e.turret);
     } else if (e.footprint && e.thing && sim.defs_->get(reg.get<Thing>(entity).def).has("turret")) {
@@ -5946,6 +5971,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         e.playerControlled = false;
         e.socialFight.reset();
         e.lovin.reset();
+        e.kissDate.reset();
         if (!restoreEntity(to, e, error)) {
             return false;
         }
