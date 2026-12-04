@@ -120,6 +120,10 @@ struct Shooter {
     // A bow's draw (its `charge.drawFullSeconds`, sneed 2026-12-03): the share of the full launch speed the player's next
     // arrow leaves at (a half drawn bow throws it at half the speed, a quarter of the energy). Back to 1 once fired.
     float speedFactor = 1.0f;
+    // A thrown weapon (its def's `throw` block, the pila: sneed 2026-12-04): 0 nothing, 1 winding up (the throw clip
+    // plays, the shot goes at its hitSeconds), 2 thrown (the follow-through), 3 drawing the next one off the back. No
+    // new throw until it is back at 0.
+    uint8_t throwStage = 0;
 };
 
 // On a gun item once it has been fired: the rounds left in its magazine (F5). A gun without one
@@ -535,6 +539,11 @@ public:
         airHit_ = std::move(hit);
     }
     uint64_t airHits() const { return airHits_; }
+    // Thrown weapons (the pila): throws wound up and next weapons drawn off the back, since the start.
+    uint64_t throws() const { return throws_; }
+    uint64_t throwDraws() const { return throwDraws_; }
+    // The clip the pawn's body motion plays now (invalid: none).
+    DefId playingClip(Entity pawn) const;
 
     // A shot from a gun that no pawn holds (a turret, F11): from (ox, oy, oz) at `level` toward (x, y, z)
     // with this spread slope, as `fire` does. `launcher` (the turret) is never hit by it, nor is a building
@@ -703,6 +712,8 @@ private:
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
     std::function<void(uint32_t, float, Entity)> airHit_;
     uint64_t airHits_ = 0;
+    uint64_t throws_ = 0;
+    uint64_t throwDraws_ = 0;
     std::function<bool(Entity, std::string*)> rollGate_;
     std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;
@@ -724,6 +735,8 @@ private:
     void emitHit(Entity projectile, const Projectile& p, const TraceHit& hit, float amount);
     void impact(Entity projectile, Projectile& p, const TraceHit& hit);
     void updateShooter(Entity pawn, Shooter& s, Rng& rng);
+    bool startThrow(Entity pawn, Shooter& s, const std::string& throwClip);
+    void updateThrowDraw(Entity pawn, Shooter& s, const std::string& throwClip, const std::string& drawClip, float drawRate);
     void startReload(Entity pawn, Shooter& s, Entity weapon, int extraSteps);
     // Cooldown bursts: the steps a gun's store takes to fill again for this pawn (its cooldown, slowed by armour and
     // tiredness, quicker in a shooting frenzy), and the store made to belong to `weapon` (full if it was another's).

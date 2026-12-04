@@ -264,8 +264,14 @@ TEST_CASE("Swing speed: the club swings twice as fast, other melee weapons half 
     // At the default Melee skill (4) a swing takes 1 / 0.88 of the weapon's time, and every swing 0.75 of that
     // (attackTimeFactor: 0.75 "33% faster", then sneed 2026-11-23 again "slow it down 33%": 1.125).
     const float f = feelTestSim(1)->melee().rules().attackTimeFactor;
-    CHECK(club >= static_cast<int>(32.0f * f));
-    CHECK(club <= static_cast<int>(std::ceil(36.0f * f)));
+    if (feelTestSim(1)->melee().soulsOn()) {
+        // Every one-handed weapon swings the one-handed strings since sneed 2026-12-04: the club as the gladius.
+        CHECK(club >= 20);
+        CHECK(club <= 40);
+    } else {
+        CHECK(club >= static_cast<int>(32.0f * f));
+        CHECK(club <= static_cast<int>(std::ceil(36.0f * f)));
+    }
     if (feelTestSim(1)->melee().soulsOn()) {
         // Elden Ring style (souls-combat.md): the gladius swings its moveset's light attack, about a second all told.
         CHECK(gladius >= 20);
@@ -367,7 +373,7 @@ TEST_CASE("Swing speed: a person's fists punch at half the first batch's pace wi
 TEST_CASE("Swing speed: the player's next punch starts in the last steps of the last one's recovery (sneed 2026-11-25)") {
     auto sim = feelTestSim(302);
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, nullptr);
-    const Entity other = feelTestPawn(*sim, 34.5f, 30.5f, "Melee_Mace");
+    const Entity other = feelTestPawn(*sim, 34.5f, 30.5f, "Melee_Spear");  // a classic swing (one-handers chain Souls strings)
     feelTestFace(*sim, hero, 1.0f, 0.0f);
     const int chain = sim->melee().rules().playerFistChainSteps;
     FEEL_REQUIRE(chain > 0);
@@ -403,6 +409,7 @@ TEST_CASE("Swing speed: the player's next punch starts in the last steps of the 
 
 TEST_CASE("Defending: an enemy fighter dodges some of the player's knife swings by skill, and the rest land") {
     auto sim = feelTestSim(318);
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, "Melee_Knife");
     const Entity enemy = feelTestPawn(*sim, 31.4f, 30.5f);
     sim->submit(SetFactionCommand{enemy, 2});

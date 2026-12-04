@@ -86,6 +86,10 @@ struct FFightTracer
 	/** The arrow's own damage before armour (its def's damageAmountBase, tuned), cm of its model's length. */
 	float BaseDamage = 0.0f;
 	float ModelLengthCm = 0.0f;
+	/** The share of body hits that lodge (visual.lodgeChance, the pila 0.5; the rest glance off and fall), and how long a
+	 *  lodged one stays in before it falls out (visual.lodgeSeconds; 0 for the arrows' 60 s). */
+	float LodgeChance = 1.0f;
+	float LodgeSeconds = 0.0f;
 };
 
 /** A hit on a pawn as the sim reported it, and how far the hit point was from the pawn's hitboxes. */
@@ -160,6 +164,8 @@ public:
 	/** Tests: arrows that left from a drawn bow's nocked arrow (docs/design/bows.md). */
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
 	int32 GetArrowsLodged() const { return ArrowsLodged; }
+	int32 GetArrowsGlanced() const { return ArrowsGlanced; }
+	int32 GetPilasFromHand() const { return PilasFromHand; }
 	int32 GetArrowsSnapped() const { return ArrowsSnapped; }
 	int32 GetChargeFxFrames() const { return ChargeFxFrames; }
 	int32 GetElectricBursts() const { return ElectricBursts; }
@@ -436,8 +442,11 @@ private:
 		float Keep = 1.0f;     // the share of the arrow's length still on it (a snapped stub, a piece)
 		bool bPiece = false;   // the snapped-off rear (it keeps its fletching end)
 		float CheckIn = 0.0f;  // till the next look for something in the shaft's way
+		float InSeconds = 0.0f; // how long it stays in the body (0: FightLodgedSeconds)
 	};
 	void LodgeArrow(const FFightTracer& Tracer);
+	/** A body hit that didn't lodge (the pila half the time): it glances off where it struck and falls to the ground. */
+	void DropGlancedArrow(const FFightTracer& Tracer);
 	void UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel);
 	/** The index of the projectile model at Path (loaded once), -1 when there is none. */
 	int32 FindArrowModel(const std::string& Path);
@@ -496,6 +505,8 @@ private:
 	TArray<FStuckArrow> StuckArrows;
 	TArray<FLodgedArrow> LodgedArrows;
 	int32 ArrowsLodged = 0;
+	int32 ArrowsGlanced = 0;
+	int32 PilasFromHand = 0;
 	int32 ArrowsSnapped = 0;
 	int32 ArrowsDrawn = 0;
 	int32 CasingsEjected = 0;

@@ -648,6 +648,8 @@ private:
 	bool bMotionReaction = false;
 	/** How much the upper-body slot leaves the arms as they are (FSimPawnAnimInputs::UpperArmsKept). */
 	float UpperArmsKept = 0.0f;
+	/** The last stagger or flinch played on the upper body, kept while it fades out (its arms stay kept till it is gone). */
+	TWeakObjectPtr<class UAnimMontage> MotionReactMontage;
 	// The whole-body clip the one now playing took over from, while it fades out: its share of the set-back.
 	TWeakObjectPtr<class UAnimMontage> MotionOutMontage;
 	TWeakObjectPtr<class UAnimSequence> MotionOutAsset;

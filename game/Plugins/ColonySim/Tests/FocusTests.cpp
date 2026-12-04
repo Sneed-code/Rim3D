@@ -259,6 +259,7 @@ TEST_CASE("Focus: the player's swing goes at the focus, and down at a body on th
 
 TEST_CASE("Focus: melee fighters lock on, step round each other between swings, and still fight") {
     auto sim = focusTestSim(83);
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     const Entity raider = focusTestPawn(*sim, 34.5f, 30.5f, "Melee_Knife");
     const Entity colonist = focusTestPawn(*sim, 30.5f, 30.5f, "Melee_Club");
     Colonist& c = sim->things().registry().emplace<Colonist>(colonist);
