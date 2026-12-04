@@ -111,7 +111,7 @@ bool UWeaponDrawSubsystem::IsThrowClip(const colony::ThingView& View) const
 }
 
 void UWeaponDrawSubsystem::UpdatePila(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, const colony::WeaponHold& Hold, bool bShow,
-									  bool bInHands, bool bControlled, float Size, float FrameDelta, FTransform& World, bool& bOutHideHand)
+									  bool bInHands, bool bControlled, float Size, float PilaDelta, FTransform& World, bool& bOutHideHand)
 {
 	bOutHideHand = false;
 	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
@@ -143,7 +143,7 @@ void UWeaponDrawSubsystem::UpdatePila(ASimPawnActor& Actor, const colony::ThingV
 	}
 	else
 	{
-		Shown.PilaGap = FMath::Max(0.0f, Shown.PilaGap - FrameDelta);
+		Shown.PilaGap = FMath::Max(0.0f, Shown.PilaGap - PilaDelta);
 	}
 	const bool bBeforeGrab = bInDraw && T < Shown.PilaGrab;
 	const bool bHidden = bCurrent && (bThrown || bBeforeGrab || (Shown.PilaGap > 0.0f && !bInThrow));
@@ -228,7 +228,7 @@ void UWeaponDrawSubsystem::UpdatePila(ASimPawnActor& Actor, const colony::ThingV
 	}
 
 	// The wind-up: point it along the throw, turned about the grip in the hand.
-	Shown.PilaAim = bWindUp ? PilaSmooth(T / FMath::Max(0.05f, FMath::Min(PilaAimRampSeconds, Shown.PilaRelease))) : FMath::FInterpConstantTo(Shown.PilaAim, 0.0f, FrameDelta, 6.0f);
+	Shown.PilaAim = bWindUp ? PilaSmooth(T / FMath::Max(0.05f, FMath::Min(PilaAimRampSeconds, Shown.PilaRelease))) : FMath::FInterpConstantTo(Shown.PilaAim, 0.0f, PilaDelta, 6.0f);
 	if (Shown.PilaAim > 0.001f)
 	{
 		const FVector Grip = World.TransformPosition(GripLocal);
@@ -268,7 +268,7 @@ void UWeaponDrawSubsystem::UpdatePila(ASimPawnActor& Actor, const colony::ThingV
 	}
 	else
 	{
-		Shown.PilaTipAge += FrameDelta;
+		Shown.PilaTipAge += PilaDelta;
 	}
 }
 

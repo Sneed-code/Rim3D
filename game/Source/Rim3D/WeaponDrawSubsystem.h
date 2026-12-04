@@ -393,7 +393,7 @@ private:
 	 *  the back, turned to the aim through the wind-up and brought from the back to the hand (WeaponDrawPila.cpp). May
 	 *  change World (the hand one's place) and sets bOutHideHand. */
 	void UpdatePila(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, const colony::WeaponHold& Hold, bool bShow, bool bInHands,
-					bool bControlled, float Size, float FrameDelta, FTransform& World, bool& bOutHideHand);
+					bool bControlled, float Size, float PilaDelta, FTransform& World, bool& bOutHideHand);
 	/** Sets a displayed weapon up as a thrown one if its def has a `throw` block (MakeDisplayed). */
 	void SetUpPila(ASimPawnActor& Actor, FDisplayed& Shown);
 	/** Whether the pawn plays its weapon's throw or draw clip now (its hands then follow the clip). */
