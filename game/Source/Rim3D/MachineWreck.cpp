@@ -231,29 +231,27 @@ int32 FSimMachineWreck::BreakAllButCore(UWorld& World, UPoseableMeshComponent& P
 		return 0;
 	}
 	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
-	// The bones above the core (a centroid's Root and Body) stay: shrinking one to throw it would shrink the core too.
-	TArray<bool> AboveCore;
-	AboveCore.Init(false, Ref.GetNum());
+	// Everything else goes, the bones above the core too (a centroid's Root, Body and front shell over its turret): each
+	// bone with the highest bone above it that is not in the core, one piece per group. Shrinking a bone above the core
+	// shrinks the core with it, so the core's bones are put back where they were afterwards.
+	TArray<FTransform> CoreWas;
+	CoreWas.SetNum(Ref.GetNum());
 	for (int32 B = 0; B < Ref.GetNum(); ++B)
 	{
 		if (BoneCore[B])
 		{
-			for (int32 Parent = Ref.GetParentIndex(B); Parent >= 0 && !BoneCore[Parent]; Parent = Ref.GetParentIndex(Parent))
-			{
-				AboveCore[Parent] = true;
-			}
+			CoreWas[B] = Posed.GetBoneTransformByName(Ref.GetBoneName(B), EBoneSpaces::ComponentSpace);
 		}
 	}
-	// Each other bone goes with the highest bone above it that is in neither: one piece per group.
 	TMap<int32, TArray<int32>> Groups;
 	for (int32 B = 0; B < Ref.GetNum(); ++B)
 	{
-		if (BoneCore[B] || AboveCore[B] || BoneGone[B])
+		if (BoneCore[B] || BoneGone[B])
 		{
 			continue;
 		}
 		int32 Top = B;
-		for (int32 Parent = Ref.GetParentIndex(Top); Parent >= 0 && !BoneCore[Parent] && !AboveCore[Parent]; Parent = Ref.GetParentIndex(Top))
+		for (int32 Parent = Ref.GetParentIndex(Top); Parent >= 0 && !BoneCore[Parent]; Parent = Ref.GetParentIndex(Top))
 		{
 			Top = Parent;
 		}
@@ -267,6 +265,14 @@ int32 FSimMachineWreck::BreakAllButCore(UWorld& World, UPoseableMeshComponent& P
 		if (ThrowBones(World, Posed, Group.Value, Velocity + Scatter, At, 0.12f))
 		{
 			++Pieces;
+		}
+	}
+	// Parents come before their children in the skeleton, so each core bone goes back over its restored parent.
+	for (int32 B = 0; B < Ref.GetNum(); ++B)
+	{
+		if (BoneCore[B])
+		{
+			Posed.SetBoneTransformByName(Ref.GetBoneName(B), CoreWas[B], EBoneSpaces::ComponentSpace);
 		}
 	}
 	for (FLimb& Limb : Limbs)

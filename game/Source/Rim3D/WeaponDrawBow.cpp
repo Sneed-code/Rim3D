@@ -57,6 +57,8 @@ namespace
 	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
 	 *  far in front of the string. */
 	constexpr float BowHookReachCm = 32.0f;
+	/** Set on the string, not pulling: at most this much give in it (cm). */
+	constexpr float BowSetDrawCm = 4.0f;
 	constexpr float BowHookAheadCm = 15.0f;
 	/** How far off the arrow's line the drawn nock may go sideways (cm): a hand drawing a little wide pulls it a little. */
 	constexpr float BowSideSlackCm = 12.0f;
@@ -338,6 +340,12 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 				break;
 			}
 		}
+	}
+	// Set on the string but not pulling (sneed 2026-12-04: "undrawn until I click"): the string stays at rest, short of a
+	// little give, even where the aim stance's arm can't quite reach it (the hand then rests just behind the string).
+	if (!bPulling && Shown.BowPull <= 0.01f)
+	{
+		ReachDraw = FMath::Min(ReachDraw, static_cast<double>(BowSetDrawCm));
 	}
 	const double DrawNow = FMath::Max(ReachDraw, FullDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
 	const FVector Pulled = NockRest - FVector(0.0, 0.0, DrawNow);

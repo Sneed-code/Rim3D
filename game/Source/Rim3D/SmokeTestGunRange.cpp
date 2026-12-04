@@ -2007,7 +2007,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				Body->SetScriptedAim(true);
 				if (T < 6.0f)
 				{
-					AimAtNearest();
+					// At the chest: AimAtNearest's point (120 cm up) passes over a shoulder from the camera's height.
+					if (AimAtNearest())
+					{
+						Body->Look(0.0f, -1.5f);
+					}
 					// Each shot: held 1.1 s, loosed at full draw.
 					bool bDrawing = false;
 					for (const float Shot : {2.0f, 3.6f, 5.2f})
@@ -2157,9 +2161,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					{
 						Fail(TEXT("gunrange: the dead centroid was not lifted onto the back"));
 					}
-					else if (Size > 300.0f)
+					else if (Size > 150.0f)
 					{
-						Fail(FString::Printf(TEXT("gunrange: the carried centroid is %.0f cm long (only its head piece should ride)"), Size));
+						Fail(FString::Printf(TEXT("gunrange: the carried centroid is %.0f cm long (only its turret head should ride)"), Size));
 					}
 				}
 				if (T > 8.5f)

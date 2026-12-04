@@ -14,8 +14,8 @@ helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll
 hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
 
 Centroid core, checkerboard fire and bows (sneed, 2026-12-04; sim, data, Unreal, tools; `monsters.md` "Wrecks", `bows.md`,
-`setup/update.md`): **hauling a dead centroid now carries only its head piece** (the front shell with the turret dome and
-gun, a machine rig's new `core`); the body behind comes off and stays where it lay, and whatever is carried rides with its
+`setup/update.md`): **hauling a dead centroid now carries only its top head piece** (the turret dome with its minigun, a
+machine rig's new `core`); the body behind comes off and stays where it lay, and whatever is carried rides with its
 front 20 cm behind your back instead of inside your chest. **The grey checkerboard fire** was a game started while an update
 was still baking the flame pictures (the update-and-play click said "close it first" and offered to play anyway): a click
 now waits for a running update to finish. **Bows are undrawn until you hold the left button**: aiming raises the bow and
