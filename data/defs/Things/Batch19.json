@@ -728,7 +728,8 @@
  {
   "defName": "Loudspeaker",
   "visual": {
-   "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker/SM_Loudspeaker.SM_Loudspeaker"
+   "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker/SM_Loudspeaker.SM_Loudspeaker",
+   "moving": {"anims": "Loudspeaker", "parts": [{"part": "Cone", "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker_Cone/SM_Loudspeaker_Cone.SM_Loudspeaker_Cone"}], "play": [{"clip": "Woofer_Pump", "when": "running", "loop": true}]}
   },
   "parent": "BuildingBase",
   "label": "loudspeaker",
