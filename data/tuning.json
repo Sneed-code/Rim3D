@@ -16,6 +16,9 @@
     "Projectiles/Arrow_Great": {
       "projectile.speed": 0.3333333
     },
+    "Projectiles/Spear_Pila": {
+      "projectile.speed": 0.15
+    },
     "Things/Melee_Knife": {
       "tools.cooldownTime": 0.2222222,
       "tools.power": 0.5

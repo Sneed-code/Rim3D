@@ -663,6 +663,13 @@ void UWeaponDrawSubsystem::DestroyDisplayed(FDisplayed& Shown)
 			Part->DestroyComponent();
 		}
 	}
+	for (const TWeakObjectPtr<UStaticMeshComponent>& Spare : Shown.PilaBack)
+	{
+		if (Spare.IsValid())
+		{
+			Spare->DestroyComponent();
+		}
+	}
 	if (Shown.Component.IsValid())
 	{
 		Shown.Component->DestroyComponent();
@@ -708,6 +715,7 @@ bool UWeaponDrawSubsystem::MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown
 		(void)MeshFix;
 		SetUpBow(Actor, Shown, *Art);
 	}
+	SetUpPila(Actor, Shown);
 	return true;
 }
 
@@ -800,6 +808,8 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 	FrameDelta = DeltaTime;
 	GlowingBladesShown = GlowingBlades;
 	GlowingBlades = 0;
+	PilaBackShownLast = PilaBackShownNow;
+	PilaBackShownNow = 0;
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())
 	{
@@ -1298,6 +1308,13 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			}
 		}
 
+		// A thrown weapon (the pila): gone from the hand once thrown till the next is taken off the back, turned to the
+		// aim through the wind-up, and its stock on the back (WeaponDrawPila.cpp).
+		bool bPilaHidden = false;
+		if (Shown.bPila)
+		{
+			UpdatePila(Actor, View, Shown, Hold, bShow, Slot == InHands && InHand >= 0.999f && bInHandFrame, bControlled, Size, FrameDelta, World, bPilaHidden);
+		}
 		// Hung on the hand bone once fully in it (so it moves with the hand between our updates), else on the actor.
 		UStaticMeshComponent* Component = Shown.Component.Get();
 		// Fully holstered on the body's bones: hung on the bone it rides (the spine or the pelvis) so it stays put on the body.
@@ -1309,7 +1326,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Component->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
 		}
 		Component->SetWorldTransform(World);
-		Component->SetVisibility(bShow);
+		Component->SetVisibility(bShow && !bPilaHidden);
 		// A glowing blade (the monosword's plasma) is lit while it is in the hands, out in the holster.
 		UpdateBladeGlow(Shown, bShow && Slot == InHands ? InHand : 0.0f, Size);
 		for (const TWeakObjectPtr<UStaticMeshComponent>& Part : Shown.Parts)
@@ -1449,7 +1466,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 			: FinisherAhead < 5.0f ? FMath::Max(0.0f, Pawn.FinisherReachBend - 10.0f) : Pawn.FinisherReachBend;
 		Pawn.FinisherReachBend = FMath::FInterpTo(Pawn.FinisherReachBend, BendGoal, FrameDelta, 4.0f);
 	}
-	const bool bClipSwing = !bFinisher && !bGun && Actor.IsInMotionClip() && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive());
+	// A pila's throw and the draw of the next off the back (sneed 2026-12-04) move the hand like a swing: the pila stays in it.
+	const bool bClipSwing = !bFinisher && Actor.IsInMotionClip() &&
+		((!bGun && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive())) || (bGun && IsThrowClip(View)));
 	const bool bWeaponSwing = !bFinisher && !bGun && !Actor.IsInMotionClip() && Actor.GetSwing().IsActive();
 	const bool bFullBodyClip = Actor.IsInMotionClip() && !Actor.IsMotionClipUpper();
 	// A full-body clip that is no swing (a roll, a stagger, a knockdown): the weapon rides with the upper body and both

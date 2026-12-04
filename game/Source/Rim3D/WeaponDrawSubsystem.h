@@ -130,6 +130,14 @@ public:
 	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
 	bool GetBowArrowTip(colony::Entity Pawn, FVector& OutTip) const;
 	bool GetBowState(colony::Entity Pawn, float& OutDrawCm, float& OutHook, int32& OutArrow) const;
+	/** A thrown weapon in the pawn's hands (the pila): its point as drawn a moment ago (the flying one starts there). */
+	bool GetThrownTip(colony::Entity Pawn, FVector& OutTip) const;
+	/** Tests: pilas shown on backs last frame, frames a hand pila was turned to its aim, frames one was hidden (thrown,
+	 *  not yet drawn), and draws seen taking one off a back. */
+	int32 GetPilaBackShown() const { return PilaBackShownLast; }
+	int32 GetPilaAimFrames() const { return PilaAimFrames; }
+	int32 GetPilaHiddenFrames() const { return PilaHiddenFrames; }
+	int32 GetPilaGrabs() const { return PilaGrabs; }
 	/** The drawn string pieces for the smokes: each one's length, middle in the bow's space and whether it shows. */
 	FString DescribeBowString(colony::Entity Pawn) const;
 	/** Whether the pawn's bow is being drawn now (aimed, the trigger held, or an AI's aim at its target). */
@@ -243,6 +251,24 @@ private:
 		uint8 BowArrowShown = 0;
 		float BowPull = 0.0f;        // the draw once the hand has the string, 0 to 1
 		bool bBowReachSet = false;   // the string hand's reach is on (to be let go)
+		/** A thrown weapon (defs `throw`, the pila; WeaponDrawPila.cpp): its throw and draw clips and their release and
+		 *  grab moments (clip seconds), the stock on the back (defs `visual.backStock`), how far the hand pila is turned
+		 *  to the aim through the wind-up (0 to 1), a short hold on hiding it between the throw clip and the draw clip,
+		 *  where the drawn one was on the hand when it was taken off the back, and its point last frame (world). */
+		bool bPila = false;
+		colony::DefId PilaThrowClip;
+		colony::DefId PilaDrawClip;
+		float PilaRelease = 0.0f;
+		float PilaGrab = 0.0f;
+		float PilaDrawEnd = 0.0f;
+		TArray<TWeakObjectPtr<UStaticMeshComponent>> PilaBack;
+		float PilaAim = 0.0f;
+		float PilaGap = 0.0f;
+		bool bPilaGrabbed = false;
+		FTransform PilaGrabInHand = FTransform::Identity;
+		FVector PilaTip = FVector::ZeroVector;
+		float PilaTipAge = 99.0f;
+		int32 PilaBackShown = 0;
 	};
 
 	struct FPawnWeapons
@@ -363,8 +389,22 @@ private:
 	void UpdateBladeGlow(FDisplayed& Shown, float Wanted, float Size);
 	/** A bow's string, nocked arrow and draw this frame (WeaponDrawBow.cpp, docs/design/bows.md). */
 	void UpdateBow(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, bool bShow, bool bInHands, bool bControlled, float FrameDelta);
+	/** A thrown weapon (the pila): the stock on the back, the hand one hidden once thrown and till the next is taken off
+	 *  the back, turned to the aim through the wind-up and brought from the back to the hand (WeaponDrawPila.cpp). May
+	 *  change World (the hand one's place) and sets bOutHideHand. */
+	void UpdatePila(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, const colony::WeaponHold& Hold, bool bShow, bool bInHands,
+					bool bControlled, float Size, float FrameDelta, FTransform& World, bool& bOutHideHand);
+	/** Sets a displayed weapon up as a thrown one if its def has a `throw` block (MakeDisplayed). */
+	void SetUpPila(ASimPawnActor& Actor, FDisplayed& Shown);
+	/** Whether the pawn plays its weapon's throw or draw clip now (its hands then follow the clip). */
+	bool IsThrowClip(const colony::ThingView& View) const;
 	/** Sets a displayed weapon up as a bow if its model has a string and an arrow part (MakeDisplayed). */
 	void SetUpBow(ASimPawnActor& Actor, FDisplayed& Shown, const FGunRangeGun& Art);
+	int32 PilaBackShownNow = 0;
+	int32 PilaBackShownLast = 0;
+	int32 PilaAimFrames = 0;
+	int32 PilaHiddenFrames = 0;
+	int32 PilaGrabs = 0;
 	/** Blades glowing this frame (smoke tests). */
 	int32 GlowingBlades = 0;
 	int32 GlowingBladesShown = 0;

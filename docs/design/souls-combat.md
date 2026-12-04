@@ -463,6 +463,29 @@ holds up the weapon." MeleeRules `weaponGuard` false: no melee weapon is held up
 nothing with one) or the AI (it sidesteps or takes the blow instead of parrying). A raised shield and the bare-fist guard
 stay. A weapon listed in `guardWeapons` (none yet) could still parry.
 
+## One-handed quick strings (sneed 2026-12-04)
+
+"A 3 attack quick combo for 1 handed weapons (1 hand melee only or 1 hand with shield) ... similar to the witcher 3 attack
+combo for two hand ... a bit faster ... when they attack they step forward ... get a strong attack too, a strong diagonal
+swipe." Every one-handed weapon (moveset `OneHand`: the gladius and plasma sword by name, plus every weapon whose hold style
+is `OneHand` or `Club`: knife, club, mace, axe, warhammer...) now swings strings of three, the same rules as the two-handed
+strings: `stringLength` 3, a short pause after the third (`stringPauseSteps` 12), back to string 1 after 4 s of rest.
+
+- **String 1** is the Mixamo melee-axe standing combo cut into its three blows (`Motion_OneHand_ComboA1..3`): forehand,
+  backhand, overhead. **String 2** is the sword-and-shield Slash2 cut into three (`Motion_OneHand_ComboB1..3`): forehand,
+  rising, overhead. Each blow starts in the pose the last one ended in, so a string plays as one unbroken motion
+  (`stringChainShare` 1), and a jump between strings gets `stringBlendSteps` 5 more wind-up while Unreal cross-fades.
+- **Faster than the two-handers**: `lightSpeed` 0.78 against 0.67 (about 15% quicker at the clips' own pace, the moveset
+  `speed` 0.85).
+- **Each blow steps in**: `lightAdvance` 1.5 steps (0.9 m), all of it in by the hit; the Slash2 string travels its own 1.9 m.
+- **The strong attack** (`Motion_OneHand_HeavyDiagonal`, the sword-and-shield Slash): a big diagonal cut from high right to
+  low left with a step in, `heavyVsLight` 1.8 (about 1.8x a quick blow's time), never charged (`noCharge`). It is also the
+  running heavy and the guard counter.
+- With or without a shield: the shield stays on the other arm; the same blows play.
+
+Measured from the FBX files in Blender (hips at 30 a second, scaled to a 1.80 m man; blows at the hand's fastest point).
+Tests: `OneHandAndPilaTests.cpp`.
+
 ## Hit reactions by swing (sneed 2026-12-01)
 
 Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing

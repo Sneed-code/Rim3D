@@ -94,6 +94,30 @@ cheek, the hand at the corner of the jaw (head bone + 7 cm forward, 7 right, 3 d
 about its grip so the arrow runs from the anchor through the grip, and a full draw ends at the anchor (WeaponDrawBow,
 `BowAnchor*`). The body faces the crosshair while a bow is drawn.
 
+## The pila (sneed 2026-12-04)
+
+sneed (with a GIF of a javelin throw): "this is how pila is thrown and you see the projectile. its heavy so the range isn't
+as far ... the pila itself lodges in the target if it hits half the time, for 5 seconds before falling out. it breaks too
+like arrows if it collides with stuff. when the pila is thrown another is drawn. there should be pilas on the back x3".
+
+- **The throw** (sim, Combat `startThrow`): when the shot goes off (the player at once, the AI after its aim) the weapon's
+  `throw.clip` plays (`Motion_Pila_Throw`, Mixamo ThrowObject: step in, the arm cocked back behind the head, thrown overhand);
+  the pila leaves the hand at the clip's release (its `hitSeconds`). A blow or stun in the wind-up stops it; nothing is
+  thrown. The body turns to the aim.
+- **The next one** (`updateThrowDraw`): once the throw's follow-through is done, `throw.drawClip` (`Motion_Pila_Draw`, the
+  melee-axe over-the-shoulder draw, at 1.25x) plays on the upper body with the feet free, and no pila can be thrown until
+  it is done (`Shooter.throwStage`, saved, combat section 8).
+- **Heavy and short**: 18 m/s (`data/tuning.json` Spear_Pila `projectile.speed` 0.15), so it flies a visible arc and drops.
+- **In bodies**: half the hits lodge (`visual.lodgeChance` 0.5) and stay 5 s (`visual.lodgeSeconds`) before falling out; the
+  rest glance off and fall to the ground (UFightSubsystem `DropGlancedArrow`). A lodged pila snaps where its shaft meets a
+  tree, wall or rock, as arrows do.
+- **Drawn** (WeaponDrawPila.cpp): three pilas on the back (`visual.backStock`), fanned up over the right shoulder; two while
+  one is in the hand. Through the wind-up the hand pila turns about its grip to point at the crosshair or the target; once
+  thrown it is gone from the hand (the flying one starts at its point); the draw takes the nearest back one where it lies and
+  brings it round into the hand by the clip's end. The hand follows the clips (hands free, as in a swing).
+- Smoke: `-SmokeTest=gunrange -GunRangeScript -GunRangeOnly=pila`: two throws filmed from the side and behind,
+  numbers `pila_throws`, `pila_grabs`, `pila_aim_frames`, `pila_hidden_frames`, `pilas_from_hand`.
+
 ## Tests
 
 `-SmokeTest=gunrange -GunRangeScript -GunRangeOnly=bows`: each bow ready, drawn (behind, side, front), loosed and
@@ -106,4 +130,3 @@ nocked again, pictures in `game/Saved/GunRange/`, numbers `bows_made`, `bow_draw
 - No quiver on the back.
 - A short arrow with blue and white feathers shows through the archer's right hip in the gun range pictures; it is not
   one of the bow's parts (not found yet).
-- The pila and other thrown weapons still reload like a gun.
