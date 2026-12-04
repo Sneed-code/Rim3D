@@ -1086,7 +1086,19 @@ void ASimPawnActor::StartJumpLanding(float Lead)
 		// It plays on to its end standing (the knees take the weight and straighten), a short way when moving (the run
 		// takes over in stride); its legs stay its own through the blend back out.
 		const float Rest = FMath::Max(0.1f, Land->GetPlayLength() - StartAt - PawnJumpLandBlendOut);
-		const float Keep = GroundSpeed < 60.0f ? Rest : FMath::Min(Rest, Lead + 0.3f);
+		float Keep = GroundSpeed < 60.0f ? Rest : FMath::Min(Rest, Lead + 0.3f);
+		// The run's and sprint's landings have their own impact 0.38 s after their feet touch (their hips come down
+		// fastest there): played through it, the hips dipped 16 to 18 cm a moment after the body had landed, a second
+		// landing in stride (PC 2026-12-04). Started at that impact they popped 15 cm in a frame on the way back to the run,
+		// so instead they hand back to the run before it: fully the run's again by the impact's middle.
+		if (GroundSpeed >= 60.0f)
+		{
+			const float Impact = PawnJumpLandImpact(Land);
+			if (Impact > JumpLandContact + 0.1f)
+			{
+				Keep = FMath::Clamp(Impact - StartAt - 0.5f * PawnJumpLandBlendOut, 0.1f, Keep);
+			}
+		}
 		ActionEndSeconds = Keep;
 		JumpLandLegsLeft = Keep + PawnJumpLandBlendOut;
 	}

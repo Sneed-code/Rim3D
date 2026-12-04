@@ -1180,13 +1180,18 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 	// to remove neck stumps"): cut at the neck's root like the body, the skin weighted to the neck there hung 7 cm below
 	// the cut as a pale band flaring out to the shoulders, and the skin shared with the chest was flattened into a plate
 	// wider than the head. The body is still cut at the root, so the lower half of the neck is destroyed: the body ends
-	// flat on its shoulders and the head keeps only a short, neck-wide stub under the jaw.
-	if (Bit == colony::kSeveredHead && Body->GetBoneIndex(TEXT("neck_02")) != INDEX_NONE)
+	// flat on its shoulders and the head keeps at most a short, neck-wide stub under the jaw.
+	// (The MakeHuman bodies have one neck bone: those are cut at the skull's root, the neck's skin flattened under it.)
+	if (Bit == colony::kSeveredHead)
 	{
 		const USkeletalMeshComponent* Drawn = GetDecalMesh();
-		if (!Drawn || Drawn->GetBoneIndex(TEXT("neck_02")) != INDEX_NONE)
+		for (const TCHAR* Upper : {TEXT("neck_02"), TEXT("head")})
 		{
-			Bone = TEXT("neck_02");
+			if (Body->GetBoneIndex(Upper) != INDEX_NONE && (!Drawn || Drawn->GetBoneIndex(Upper) != INDEX_NONE))
+			{
+				Bone = Upper;
+				break;
+			}
 		}
 	}
 	const FVector Cut = Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
