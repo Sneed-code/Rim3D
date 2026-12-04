@@ -339,6 +339,7 @@ public:
 	 *  camera near the player. */
 	void SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction);
 	int32 GetGroundSlams() const { return GroundSlams; }
+	int32 GetSurfaceDusts() const { return SurfaceDusts; }
 	void SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::Entity Attacker, colony::Entity Target, const FVector& At,
 		const FVector& Direction, int32 Part, float Amount, float Stopped = 0.0f);
 
@@ -378,6 +379,7 @@ private:
 	void UpdateCasings(float GameDelta);
 	void OnProjectileHit(const colony::Event& Event);
 	void SpawnImpact(const FFightTracer& Tracer);
+	void SpawnMetalDust(const FVector& At, const FVector& Back, float Strength);
 	void SpawnFlash(const FVector& Muzzle);
 	/** Where the drawn gun's muzzle is for a shot by Shooter: the first-person view gun's, else the front end of the gun
 	 *  in its hands. False (Out unchanged) when no drawn gun is near the sim's muzzle point. */
@@ -506,6 +508,8 @@ private:
 	/** The zeushammer's electric bursts drawn (for the smokes). */
 	int32 ElectricBursts = 0;
 	int32 GroundSlams = 0;
+	/** Impacts on the world drawn as photographed surface dust (SpawnImpact, SpawnGroundSlam). */
+	int32 SurfaceDusts = 0;
 	void SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity Target, const FVector& At, const FVector& Direction, float Boost = 1.0f);
 	/** A charged gun (the charge lance, defs `charge`): how long the trigger has been held (real seconds, -1 none). */
 	float ChargeHeld = -1.0f;

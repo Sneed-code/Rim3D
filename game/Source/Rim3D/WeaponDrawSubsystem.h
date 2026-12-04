@@ -104,6 +104,8 @@ public:
 	FString DescribePawn(colony::Entity Pawn) const;
 	/** Tests: frames an impale's blade was turned fully through a chest, and how far its line passed from the chest's centre (cm). */
 	int32 GetImpaleFrames() const { return ImpaleFrames; }
+	/** Zeushammer slams that burst the ground where the head landed. */
+	int32 GetSlamBursts() const { return SlamBursts; }
 	/** Glowing blades (defs `visual.glow`) lit last frame. */
 	int32 GetGlowingBlades() const { return GlowingBladesShown; }
 	float GetImpaleMiss() const { return ImpaleMiss; }
@@ -295,6 +297,8 @@ private:
 		/** The impale (a riposte, sneed 2026-11-28): how far the blade is turned to run through the victim's chest (0 to 1),
 		 *  and the grip and point in the weapon's frame (cm) from the last placing. */
 		float ImpaleBlend = 0.0f;
+		/** This strong attack's slam has burst the ground already (ImpaleAim). */
+		bool bSlamBurst = false;
 		colony::Entity ImpaleTarget = colony::kNoEntity;  // the snapshot names the target only through the wind-up
 		/** The chest the blade is turned through, eased after the drawn bone (a pinned ragdoll still twitches a
 		 *  centimetre or two each frame; aimed at it raw the arm and blade jittered, sneed 2026-11-30), and whose. */
@@ -341,6 +345,7 @@ private:
 	FTransform ImpaleAim(const colony::ThingView& View, FPawnWeapons& Pawn, const FTransform& Weapon);
 	/** Impales drawn into a chest (frames), and how far the last one's blade line passed from the chest's centre (cm). */
 	int32 ImpaleFrames = 0;
+	int32 SlamBursts = 0;
 	int32 RagdollStrikes = 0;  // blows drawn on a lying ragdoll's chest instead of the sim spot
 	float ImpaleMiss = -1.0f;
 	bool FinisherPose(const ASimPawnActor& Actor, const colony::ThingView& View, const HoldDraw::FPoints& Points, float Size, FTransform& OutDrawn,

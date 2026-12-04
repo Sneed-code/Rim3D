@@ -8,6 +8,27 @@ with a mild dim outline, and show in full colour only when selected. **A plain c
 plans, then the tile, then back round. Gun range: **two targets in each group come dressed**, one in marine armour and
 helmet, one in a shirt, trousers and leather jacket. The F10 menu has no title any more, just its options.
 
+Photographed impact dust, zeushammer sledgehammer slam, no upside-down hammer (sneed, 2026-12-04; data, Unreal;
+`fights.md` "Impact", `souls-combat.md` "The zeushammer"): **every bullet, arrow and blow that hits the world throws up
+photographed dust in the colour of what it hit** (soil brown, sand pale, mud dark, stone grey powder, wood light splinter
+dust, metal a faint puff with sparks, water white spray), as a jet, a spray of grit clumps and a drifting haze; the white
+box chips are gone everywhere (ground, walls, trees, machines, the hammer's slam). **The zeushammer's strong attack is a
+two-handed sledgehammer slam** (the great sword's downward slash) with the face landing flat in front, not the old
+one-handed axe chop. **At the downed the hammer no longer flips upside down mid-swing** (the aim correction only turns a
+weapon already pointing near the body). Smoke `finishers` has `finisher_zeushammer` and `zeus_slam`; any smoke test takes
+`-SmokePhases=a+b` to run only those phases.
+
+Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
+`battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
+mannequins**: only people from the character screen had a person's body, so raiders (and traders and wanderers everywhere)
+showed no clothes, armour or bare skin. Now every random person is drawn as the creator's random person, the same one each
+time, so half the battle is naked and the rest in their gear. **Marine, recon and cataphract armour show** as cargo
+trousers, jacket and tactical vest in the armour's colour (green, dark slate, steel), the flak jacket as jacket and vest,
+helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll straight back at least once every 30 s,
+9-12 roll aside at least 3 times and fight smarter (footwork, back off when hurt, sidestep a gun aimed at them), 13-16 and
+17+ move best and are hardest to hit; 1-8 charge without self-preservation. **Shooting by skill**: the computer's shooters
+hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
+
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two
 staggered rows over the columns so everything fits, a **row of painted work icons** (hunter, cook, grower...) under the

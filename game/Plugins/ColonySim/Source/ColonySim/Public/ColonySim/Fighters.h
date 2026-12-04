@@ -385,6 +385,7 @@ public:
 
     // Counters for tests and simrun.
     uint64_t plans() const { return plans_; }
+    uint64_t jukes() const { return jukes_; }  // melee fighters that stepped aside from a gun aimed at them
     uint64_t sightChecks() const { return sightChecks_; }
 
     // Cooldown bursts: a fighter's whole store goes in one burst, so each shot after the first asks again whether a
@@ -428,6 +429,8 @@ private:
     void planGoal(Entity pawn, Fighter& f, const PawnInfo& self);
     void setCourse(Entity pawn, Fighter& f, CellPos at, CellPos goal);
     bool dodge(Entity pawn, Fighter& f);
+    // Skill tiers (sneed 2026-12-04): a skilled melee fighter closing on a gunman steps aside as the gun is aimed at it.
+    bool jukeAim(Entity pawn, Fighter& f);
     bool dive(Entity pawn, Fighter& f);
     bool considerThrow(Entity pawn, const Fighter& f);
     void tacticalReload(Entity pawn, const Fighter& f, bool canShoot);
@@ -520,6 +523,7 @@ private:
     MeleeSystem* melee_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     uint64_t plans_ = 0;
+    uint64_t jukes_ = 0;
     uint64_t sightChecks_ = 0;
     const Weather* weather_ = nullptr;
     StealthRules stealth_;

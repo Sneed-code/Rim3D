@@ -48,6 +48,14 @@ Everything above is data in `data/defs/Rules/BattlefieldRules.json` (sides and f
 cover). Tests: `Tests/BattlefieldTests.cpp` (30 a side, 15 naked, at least one marine, 30 different weapons a side,
 cover built, a new seed is a new battle, the sides close in and fight).
 
+- **Drawn as real people** (sneed 2026-12-04: "I don't see any marine armour, just normal clothes, and no one naked"):
+  the fighters were drawn as the plain orange mannequins, because only people from the character screen had a creator
+  look, so nothing they wore (or didn't) could show. Now every person the sim makes at random (raiders, traders,
+  wanderers, everywhere in the game) is drawn as the creator's random person, seeded from its looks
+  (`Pawns.RandomPeople`, 0 goes back to mannequins). Marine, recon and cataphract armour are drawn as cargo trousers,
+  a uniform jacket and a tactical vest over it in the armour's own colour (green, dark slate, steel; `visual.wornColor`),
+  the flak jacket as jacket and vest; helmets as their models on the head. The heavy sets wear no trousers under the
+  armour.
 - **Grenadiers**: a side's `grenades` (`thing`, `fighters`, `count`) go to its first gunmen; the pirates have four
   with three frag grenades each, the clan none (RimWorld's tribals carry none).
 

@@ -430,7 +430,7 @@ TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground s
         heavy.hold = true;
         std::string why;
         STRING_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, heavy, &why));
-        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_GroundSlam" : "Motion_Hammer_ExecuteSpin"));
+        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_SledgeSlam" : "Motion_Hammer_ExecuteSpin"));
         int heavySteps = 0;
         for (; heavySteps < 400 && !sim->melee().ready(hero); ++heavySteps) {
             sim->step();
