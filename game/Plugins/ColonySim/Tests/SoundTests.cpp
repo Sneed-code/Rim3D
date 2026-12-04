@@ -709,7 +709,21 @@ TEST_CASE("sound: gore, a felled tree and the work by the job") {
     act.struckDef = db.idOf("Things", "Plant_TreeOak");
     CHECK(soundTestPlay(db, act).at(0).cue == "Work_Chop");
     act.struckDef = db.idOf("Things", "Plant_Grass");
-    CHECK(soundTestPlay(db, act).at(0).cue == "Work_PlantCut");
+    CHECK(soundTestPlay(db, act).at(0).cue == "Work_PlantCut_Small");  // by size (sneed 2026-12-03)
+    act.struckDef = db.idOf("Things", "Plant_Bush");
+    CHECK(soundTestPlay(db, act).at(0).cue == "Work_PlantCut_Medium");
+    act.struckDef = db.idOf("Things", "Plant_Bamboo");
+    CHECK(soundTestPlay(db, act).at(0).cue == "Work_Chop");  // bamboo is felled like a tree
+    act.action = PawnAction::Build;
+    act.message = "earth";
+    CHECK(soundTestPlay(db, act).at(0).cue == "Work_Earthworks");
+    act.message.clear();
+    act.stuff = db.idOf("Things", "Steel");
+    CHECK(soundTestPlay(db, act).at(0).cue == "Work_Build_Steel");  // no frame to name: by its stuff
+    act.stuff = db.idOf("Things", "WoodLog");
+    CHECK(soundTestPlay(db, act).at(0).cue == "Work_Build_Wood");
+    act.stuff = colony::DefId{};
+    act.action = PawnAction::Cut;
     act.action = PawnAction::Harvest;
     act.message = "sow";
     CHECK(soundTestPlay(db, act).at(0).cue == "Work_Sow");

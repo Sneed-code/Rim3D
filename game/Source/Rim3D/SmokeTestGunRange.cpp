@@ -1,7 +1,7 @@
 // The gun range (docs/design/gun-range.md): a first-person scene to play, not a check. The player's colonist (a random
 // creator woman) stands at one end of a cleared flat field with the guns of assets/guns.json in a rack; random creator
 // women stand and walk at 8 to 30 m. The sim does all the shooting, wounds, downing and dying; UGunRangeSubsystem draws
-// the arms and guns. K (or downing them all) brings a new group. -GunRangeScript runs a short tour by itself and saves
+// the arms and guns. Home (or downing them all) brings a new group. -GunRangeScript runs a short tour by itself and saves
 // pictures to game/Saved/GunRange/ (each gun from the hip, aimed, firing and cooling down, then a downed target).
 
 #include "SmokeTest.h"
@@ -813,7 +813,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			}
 		}
 
-		// K (N is sleep now): a new group now. By itself only after everyone has been down a full minute (or dead for 20 seconds), so the
+		// Home (K is the jump pack now, sneed 2026-12-03; N is sleep): a new group now. By itself only after everyone has been down a full minute (or dead for 20 seconds), so the
 		// downed can still be shot and the bodies looked at (sneed: downed is not dead).
 		APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
 		const bool bAllDown = !State->Targets.IsEmpty() && Standing == 0;
@@ -821,8 +821,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		const float NewGroupAfter = Downed == 0 ? 20.0f : 60.0f;
 		const bool bWantGuards = PC && PC->WasInputKeyJustPressed(EKeys::U);
 		// P: a skyrider drone beside you (F to get on); Shift+P: our kestrel gunship takes off behind you and patrols the field;
-		// Ctrl+P: a hostile one comes for you (docs/design/aircraft.md).
-		if (PC && PC->WasInputKeyJustPressed(EKeys::P) && !Rim3DKeys::AreGameKeysBlocked())
+		// Ctrl+P: a hostile one comes for you (docs/design/aircraft.md). Shift+K (K is the jump pack) brings our kestrel too
+		// (sneed 2026-12-03: "shift + k spawns a kestrel just in the gun range for demo").
+		const bool bShiftK = PC && PC->WasInputKeyJustPressed(EKeys::K) && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+		if (PC && (PC->WasInputKeyJustPressed(EKeys::P) || bShiftK) && !Rim3DKeys::AreGameKeysBlocked())
 		{
 			USimSubsystem* AirBridge = Bridge();
 			const colony::ThingView* Me = AirBridge ? AirBridge->GetCurrentSnapshot().find(State->Player) : nullptr;
@@ -876,10 +878,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		}
 		// M (not Ctrl+M, the music mute): the remnant machines.
 		const bool bWantMachines = PC && PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
-		if (State->PendingSpawn == 0 && (bWantGuards || bWantMachines || (PC && PC->WasInputKeyJustPressed(EKeys::K)) || State->AllDownFor > NewGroupAfter))
+		if (State->PendingSpawn == 0 && (bWantGuards || bWantMachines || (PC && PC->WasInputKeyJustPressed(EKeys::Home)) || State->AllDownFor > NewGroupAfter))
 		{
-			// U: unaware guards; M: machines; K: ordinary targets (N is the sleep key); by itself: the same kind again.
-			const bool bWantPlain = PC && PC->WasInputKeyJustPressed(EKeys::K);
+			// U: unaware guards; M: machines; Home: ordinary targets (N is the sleep key); by itself: the same kind again.
+			const bool bWantPlain = PC && PC->WasInputKeyJustPressed(EKeys::Home);
 			State->bMachines = bWantMachines || (State->bMachines && !bWantPlain && !bWantGuards);
 			State->bGuards = !State->bMachines && (bWantGuards || (State->bGuards && !bWantPlain));
 			SpawnGroup();

@@ -39,6 +39,7 @@
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
+#include "AircraftSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -542,7 +543,33 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 			PawnFacingSnaps, *GetName(), GetActorRotation().Yaw, DrawnYaw + PreviewSpin, Yaw, bTeleported ? 1 : 0, DeltaTime, Speed, GroundSpeed,
 			Now.motionClip.valid() ? 1 : 0, Now.focusTarget != colony::kNoEntity ? 1 : 0, static_cast<int32>(Now.meleePhase));
 	}
-	SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+	// Riding a drone (sneed 2026-12-03, aircraft.md "The seat"): astride its saddle, turned and tipped with it, feet on its
+	// pads and hands on its grips, from the machine's own frame this frame so the body never lags behind it.
+	UMakeHumanAnimInstance* SeatAnim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	UAircraftSubsystem::FRiderSeat Seat;
+	const UAircraftSubsystem* Air = Now.riding != 0 && !bRagdoll ? GetWorld()->GetSubsystem<UAircraftSubsystem>() : nullptr;
+	if (Air && Air->GetRiderSeat(Thing, Seat))
+	{
+		const FVector SeatUp = Seat.Frame.GetUnitAxis(EAxis::Z);
+		const FVector SeatForward = Seat.Frame.GetUnitAxis(EAxis::X);
+		// The actor stands where a standing body's hips would be over the saddle; the seat node brings the hips down.
+		const float BodyCm = Bridge.GetSim() ? Bridge.GetSim()->bodyHeightM(Thing) * 100.0f : 175.0f;
+		SetActorLocationAndRotation(Seat.Hip - SeatUp * (0.5 * BodyCm), Seat.Frame.GetRotation());
+		Yaw = DrawnYaw = static_cast<float>(Seat.Frame.Rotator().Yaw);
+		DrawnYawRate = 0.0f;
+		if (SeatAnim)
+		{
+			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp);
+		}
+	}
+	else
+	{
+		if (SeatAnim && SeatAnim->IsSeated())
+		{
+			SeatAnim->SetSeat(false);
+		}
+		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+	}
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);

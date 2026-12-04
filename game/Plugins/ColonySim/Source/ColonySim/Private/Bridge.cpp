@@ -41,6 +41,12 @@ const char* bridgeLateCommandName() {
         return "CancelEarthworks";
     } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
         return "Unstuck";
+    } else if constexpr (std::is_same_v<Type, PrioritizeWorkCommand>) {
+        return "PrioritizeWork";
+    } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
+        return "SetRepair";
+    } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
+        return "MoveBuilding";
     } else if constexpr (std::is_same_v<Type, JumpCommand>) {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {

@@ -59,6 +59,8 @@ enum class JobType : uint8_t {
     RemoveFloor,       // walk next to a cell marked to have its floor taken up and take it up (docs/design/build-menu.md)
     Earthworks,        // walk to ground planned flat and dig or fill it (docs/design/earthworks.md)
     WindowWork,        // walk next to a wall marked for a window and cut it, glaze it or fill it in (docs/design/windows.md)
+    RepairBuilding,    // walk beside a damaged building and put its hit points back (docs/design/construction.md "Repair")
+    MoveBuilding,      // uninstall a building the player is moving, walk to its new place and install it there ("Moving")
     RepairLimb,        // walk to a colonist (or stay, for one's own) and mend its damaged artificial limb (docs/design/artificial-limbs.md)
 };
 
