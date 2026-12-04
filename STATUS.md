@@ -11,6 +11,19 @@ effects** and fitted gun parts, and its **value in silver** (market value with s
 Inventory boxes of good quality or better are edged in their quality's colour. Built furniture with a quality now sends
 it to Unreal too (it was art only).
 
+Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
+`aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot
+pads either side, hands on the grips, leaning forward to them, fitted to any body size by one seat system any straddled
+seat can use (a machine's `rider` anchors). The hand weapon is holstered while riding and the rider plays no shooting
+clip. **Flying**: WASD moves the drone along its own nose (the mouse only looks round), Z up, X down, Shift boosts;
+**hold right mouse to steer**: the nose turns to where you look and tips up or down with it, which is also the aim; let
+go and it levels out like a quadcopter, keeping its heading. **E gets off** (F still does). **Its gun is now a
+minigun**: winds up, then a steady 15 shots a second that spread as the barrels heat. **Crosshairs match the weapon**
+(pistol ring, rifle ticks, sniper lines, shotgun ring, spray brackets that open while firing, launcher and bow drop
+marks); riding, the crosshair sits exactly on the drone gun's line with a ring as wide as its spread. **Jump pack: K**
+bursts to the crosshair from the ground or the air (T only jumps now; it read as a roll), and a tank holds **20
+bursts**. Gun range: **Shift+K** brings a kestrel; new targets moved from K to Home, the battle scene's new battle to End.
+
 Realistic fire, mech wrecks, machine muzzle flashes and the scorcher's napalm stream (sneed, 2026-12-03; sim, data,
 Unreal art step; `blast-draw.md` "Simulated fire", `monsters.md` "Wrecks"): **fire is now a real fire simulation**: a 3D
 gas solver (the same kind as Niagara Fluids and EmberGen: rising hot gas, swirls, fuel burning into soot) is run once by the

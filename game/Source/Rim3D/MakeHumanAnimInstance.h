@@ -271,6 +271,35 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 };
 
 /**
+ * Sitting astride a seat (sneed 2026-12-03, docs/design/aircraft.md "The seat"): a drone's saddle, a bike's, anything a
+ * rider straddles. The pelvis comes to the hip spot over the saddle (the thighs' middle `HipAboveCm` over it, from this
+ * skeleton's own size), then each leg is solved as two bones so its ankle lands over its foot pad with the knee bent
+ * forward and out; a leg too short reaches as far as it can, a long one bends more. The feet keep their standing turn.
+ * The hands go to the grips through the arm solver after it (FMakeHumanAnimProxy::PreUpdate), which bows the torso
+ * forward to reach them.
+ */
+USTRUCT()
+struct FMakeHumanSeatNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Pelvis;
+	FBoneReference Thigh[2], Calf[2], Foot[2];  // 0 left, 1 right
+	bool bOn = false;
+	FVector Hip = FVector::ZeroVector;          // component space: the saddle's top under the hips
+	FVector Feet[2] = {FVector::ZeroVector, FVector::ZeroVector};  // the foot pads' tops
+	FVector Forward = FVector(0.0, 1.0, 0.0);   // the seat's forward and up in component space
+	FVector Up = FVector::UpVector;
+	float AnkleCm = 8.0f;                       // the ankle bone over the sole (this skeleton's rest pose)
+	float HipAboveCm = 9.0f;                    // the hip joints over the saddle (the buttocks under them)
+	float ShortBy[2] = {0.0f, 0.0f};            // cm each foot fell short of its pad last solve (tests)
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
+/**
  * The pose of the mesh this one is attached to (the pawn's hidden mannequin), retargeted; then, where the skeleton
  * has them, soft-body jiggle on the soft-tissue bones, a tail's swish and long hair's strands.
  */
@@ -289,6 +318,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanHairNode Hair;
 	FMakeHumanSeverNode Sever;       // last: what was cut off folds away after everything else has moved
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
+	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
 	bool bPhysics = false;
 
@@ -399,6 +429,28 @@ public:
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
 	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const;
+	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the
+	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
+	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,
+				 const FVector& InHandL = FVector::ZeroVector, const FVector& InHandR = FVector::ZeroVector, const FVector& InForward = FVector::ForwardVector,
+				 const FVector& InUp = FVector::UpVector)
+	{
+		bSeat = bOn;
+		SeatHip = InHip;
+		SeatFoot[0] = InFootL;
+		SeatFoot[1] = InFootR;
+		SeatHand[0] = InHandL;
+		SeatHand[1] = InHandR;
+		SeatForward = InForward;
+		SeatUp = InUp;
+	}
+	bool IsSeated() const { return bSeat; }
+	bool bSeat = false;
+	FVector SeatHip = FVector::ZeroVector;
+	FVector SeatFoot[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector SeatHand[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector SeatForward = FVector::ForwardVector;
+	FVector SeatUp = FVector::UpVector;
 	FMakeHumanHandGoal HandGoals[2];  // 0 left, 1 right
 	bool bAxesOverride = false;
 	FVector AxesUp = FVector::UpVector;

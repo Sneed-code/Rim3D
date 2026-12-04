@@ -28,7 +28,7 @@ namespace
 			TEXT("The gun range with two remnant troopers and a centroid: they stand idle until shot, then fight back to the end."),
 			TEXT("-SmokeTest=gunrange -SmokeTimeout=14700 -GunRangeMachines")},
 		{TEXT("battle"), TEXT("Battle, 30 against 30"), TEXT("Play"),
-			TEXT("Two hostile factions of 30 on a field with sandbags, barricades and ruins, made like random raids: half naked, half in gear up to marine armour, every fighter with a different weapon. Watch from above (overseer camera, speed buttons work). K new battle."),
+			TEXT("Two hostile factions of 30 on a field with sandbags, barricades and ruins, made like random raids: half naked, half in gear up to marine armour, every fighter with a different weapon. Watch from above (overseer camera, speed buttons work). End new battle."),
 			TEXT("-SmokeTest=battle -SmokeTimeout=14700")},
 		{TEXT("creator"), TEXT("Character creator"), TEXT("Play"),
 			TEXT("A woman, a man and an imp on the creator bodies with every slider, hair and clothes."),

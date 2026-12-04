@@ -153,6 +153,24 @@ void UAircraftSubsystem::ReadConfig()
 				}
 			}
 		}
+		// The rider's anchors (the model's SEAT, FOOT_ and HAND_ sockets), metres forward, left, up of the machine's
+		// middle: into its drawn frame (cm, +Y right). The hip joint sits `hipAboveSeatM` over the saddle's top.
+		const TSharedPtr<FJsonObject>* RiderPtr = nullptr;
+		if (J->TryGetObjectField(TEXT("rider"), RiderPtr) && RiderPtr && RiderPtr->IsValid())
+		{
+			const auto Anchor = [&RiderPtr](const TCHAR* Key, FVector& Out) -> bool
+			{
+				const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+				if (!(*RiderPtr)->TryGetArrayField(Key, A) || !A || A->Num() < 3)
+				{
+					return false;
+				}
+				Out = FVector((*A)[0]->AsNumber() * 100.0, -(*A)[1]->AsNumber() * 100.0, (*A)[2]->AsNumber() * 100.0);
+				return true;
+			};
+			C.bRider = Anchor(TEXT("seatM"), C.RiderHip) && Anchor(TEXT("footLM"), C.RiderFootL) && Anchor(TEXT("footRM"), C.RiderFootR) &&
+				Anchor(TEXT("handLM"), C.RiderHandL) && Anchor(TEXT("handRM"), C.RiderHandR);
+		}
 		// Pivots the prep measured (on sneed's PC, not in Git): the part objects' own origins in Unreal's frame.
 		TSharedPtr<FJsonObject> Info;
 		{
@@ -365,6 +383,113 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 	M.GunLight->RegisterComponent();
 }
 
+FTransform UAircraftSubsystem::MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source)
+{
+	const colony::AircraftView& A = Before ? *Before : View;
+	const FVector Location = Source.GetWorldOrigin() +
+		FVector(FMath::Lerp(A.x, View.x, Alpha) * 100.0, FMath::Lerp(A.y, View.y, Alpha) * 100.0, FMath::Lerp(A.z, View.z, Alpha) * 100.0);
+	const FRotator Rotation(FMath::Lerp(A.pitch, View.pitch, Alpha), FMath::RadiansToDegrees(AircraftLerpAngle(A.yaw, View.yaw, Alpha)),
+		FMath::Lerp(A.roll, View.roll, Alpha));
+	return FTransform(Rotation, Location);
+}
+
+const colony::AircraftView* UAircraftSubsystem::RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || Rider == colony::kNoEntity)
+	{
+		return nullptr;
+	}
+	for (const colony::AircraftView& View : Source->GetCurrentSnapshot().aircraft)
+	{
+		if (View.rider != Rider)
+		{
+			continue;
+		}
+		if (OutBefore)
+		{
+			*OutBefore = nullptr;
+			for (const colony::AircraftView& B : Source->GetPreviousSnapshot().aircraft)
+			{
+				if (B.id == View.id)
+				{
+					*OutBefore = &B;
+					break;
+				}
+			}
+		}
+		return &View;
+	}
+	return nullptr;
+}
+
+bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::AircraftView* Before = nullptr;
+	const colony::AircraftView* View = RiddenBy(Rider, &Before);
+	if (!Source || !View || !Source->GetSim())
+	{
+		return false;
+	}
+	Out.Frame = MachineFrame(*View, Before, Source->GetBlendAlpha(), *Source);
+	const FMachine* M = Machines.Find(View->id);
+	const FMachineConfig* C = M ? M->Config : nullptr;
+	FVector Hip;
+	FVector FootL;
+	FVector FootR;
+	FVector HandL;
+	FVector HandR;
+	if (C && C->bRider)
+	{
+		Hip = C->RiderHip;
+		FootL = C->RiderFootL;
+		FootR = C->RiderFootR;
+		HandL = C->RiderHandL;
+		HandR = C->RiderHandR;
+	}
+	else
+	{
+		// No anchors: a saddle at the def's seat, feet 55 cm under it either side, hands ahead at chest height.
+		const colony::AircraftSpec* Spec = Source->GetSim()->aircraft().spec(View->def);
+		const FVector Seat = Spec ? FVector(Spec->seat[0] * 100.0, -Spec->seat[1] * 100.0, Spec->seat[2] * 100.0) : FVector(0.0, 0.0, 95.0);
+		Hip = Seat;
+		FootL = Seat + FVector(15.0, -38.0, -57.0);
+		FootR = Seat + FVector(15.0, 38.0, -57.0);
+		HandL = Seat + FVector(70.0, -32.0, 12.0);
+		HandR = Seat + FVector(70.0, 32.0, 12.0);
+	}
+	Out.Hip = Out.Frame.TransformPosition(Hip);
+	Out.FootL = Out.Frame.TransformPosition(FootL);
+	Out.FootR = Out.Frame.TransformPosition(FootR);
+	Out.HandL = Out.Frame.TransformPosition(HandL);
+	Out.HandR = Out.Frame.TransformPosition(HandR);
+	return true;
+}
+
+bool UAircraftSubsystem::GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::AircraftView* Before = nullptr;
+	const colony::AircraftView* View = RiddenBy(Rider, &Before);
+	if (!Source || !View)
+	{
+		return false;
+	}
+	const float Alpha = Source->GetBlendAlpha();
+	const FTransform Frame = MachineFrame(*View, Before, Alpha, *Source);
+	// The sim fires along the nose's heading at the rider's aim pitch (AircraftSystem::riderAim), from the middle's line.
+	const colony::AircraftView& A = Before ? *Before : *View;
+	const float Yaw = AircraftLerpAngle(A.yaw, View->yaw, Alpha);
+	const float Pitch = FMath::DegreesToRadians(FMath::Lerp(A.aimPitch, View->aimPitch, Alpha));
+	OutFrom = Frame.GetLocation();
+	OutDir = FVector(FMath::Cos(Yaw) * FMath::Cos(Pitch), FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch));
+	OutSpread = View->spread;
+	OutSpinUp = View->spinUp;
+	bOutFiring = View->firing;
+	return true;
+}
+
 void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source, float Delta)
 {
 	// Where it is between the last two steps, so the flight is smooth at any frame rate.
@@ -548,7 +673,9 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 		}
 	}
 	bWantsInteract = View->riding != 0 || Near != 0;
-	if (!bWantsInteract || !Rim3DKeys::WasPressed(PC, ERim3DAction::Interact) || Source.GetSpeed() == 0)
+	// Riding, E gets off too (sneed 2026-12-03: "add a button so I can dismount").
+	const bool bOff = View->riding != 0 && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
+	if (!bWantsInteract || !(bOff || Rim3DKeys::WasPressed(PC, ERim3DAction::Interact)) || Source.GetSpeed() == 0)
 	{
 		return;
 	}
