@@ -761,6 +761,54 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		});
 	}
 
+	// 2c. Bullet strikes on the ground up close (sneed 2026-12-04: "white uncoloured polygons ... photo realistic dust"):
+	// a rifle round's impact every 0.6 s a metre and a half in front of a low camera, pictured 0.08 and 0.25 s after.
+	{
+		const TSharedRef<int32> Dusts = MakeShared<int32>(0);
+		const TSharedRef<int32> Made = MakeShared<int32>(0);
+		const TSharedRef<int32> Shots = MakeShared<int32>(0);
+		AddPhase(TEXT("impact_dust"), [=, this]()
+		{
+			*Dusts = Fight() ? Fight()->GetSurfaceDusts() : 0;
+			*Made = 0;
+			*Shots = 0;
+		}, 0.5f, 3.0f, [=, this]()
+		{
+			ASimPawnActor* Actor = ActorOf(State->Me);
+			if (!Actor || !Fight())
+			{
+				return;
+			}
+			const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+			const FVector Feet = Actor->GetActorLocation();  // a pawn actor stands on its feet
+			const FVector Spot = Actor->GetActorLocation() + Right * 250.0 + Fwd * 150.0;
+			const FVector Ground(Spot.X, Spot.Y, Feet.Z);
+			const FVector Eye = Ground - Fwd * 160.0 + Right * 60.0 + FVector(0.0, 0.0, 70.0);
+			ViewFrom(Eye, (Ground + FVector(0.0, 0.0, 15.0) - Eye).Rotation());
+			const float T = PhaseTime;
+			if (*Made < 4 && T >= 0.6f * static_cast<float>(*Made))
+			{
+				Fight()->SpawnMeleeImpact(colony::ProjectileHitKind::Ground, colony::kNoEntity, colony::kNoEntity, Ground, (Fwd + FVector(0.0, 0.0, -0.4)).GetSafeNormal(), -1, 12.0f);
+				++*Made;
+			}
+			const float Since = T - 0.6f * static_cast<float>(*Made - 1);
+			if (*Shots < *Made * 2 && Since >= (*Shots % 2 == 0 ? 0.08f : 0.25f))
+			{
+				Shot(FString::Printf(TEXT("impact_dust_%02d"), *Shots));
+				++*Shots;
+			}
+		}, [=, this]()
+		{
+			const int32 Got = (Fight() ? Fight()->GetSurfaceDusts() : 0) - *Dusts;
+			Notes.Add(FString::Printf(TEXT("impact_dust: %d impacts, %d drawn as surface dust"), *Made, Got));
+			if (Got < *Made)
+			{
+				Fail(TEXT("impact_dust: a ground impact drew no surface dust"));
+			}
+		});
+	}
+
 	// 3. Tab while sprinting, with real key presses: W held, sprint on, three Tabs a second apart. Running never slows and
 	// each Tab moves the lock-on to another enemy.
 	AddPhase(TEXT("tab_run"), [=, this]()
