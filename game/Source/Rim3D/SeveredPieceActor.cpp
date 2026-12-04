@@ -1176,6 +1176,19 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 	{
 		return nullptr;
 	}
+	// The head piece is cut halfway up the neck (sneed 2026-12-04: "some heads have a weird disc below the head, i told you
+	// to remove neck stumps"): cut at the neck's root like the body, the skin weighted to the neck there hung 7 cm below
+	// the cut as a pale band flaring out to the shoulders, and the skin shared with the chest was flattened into a plate
+	// wider than the head. The body is still cut at the root, so the lower half of the neck is destroyed: the body ends
+	// flat on its shoulders and the head keeps only a short, neck-wide stub under the jaw.
+	if (Bit == colony::kSeveredHead && Body->GetBoneIndex(TEXT("neck_02")) != INDEX_NONE)
+	{
+		const USkeletalMeshComponent* Drawn = GetDecalMesh();
+		if (!Drawn || Drawn->GetBoneIndex(TEXT("neck_02")) != INDEX_NONE)
+		{
+			Bone = TEXT("neck_02");
+		}
+	}
 	const FVector Cut = Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
 	FVector Middle = Cut;
 	if (!End.IsNone() && Body->GetBoneIndex(End) != INDEX_NONE)
