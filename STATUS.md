@@ -15,6 +15,18 @@ ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bu
 lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
 buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
 
+Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
+`construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two
+staggered rows over the columns so everything fits, a **row of painted work icons** (hunter, cook, grower...) under the
+last colonist, **flames for passions** (small for a passion, big for a burning one), a **coloured tooltip** with the
+work, its priority, the skills it uses, the colonist's average and passion and what the work does, and **Alt** switching
+the squares to each colonist's skill level (back to priorities when the tab is reopened). **Clicking a wall** closes any
+open side window and shows big tiles bottom left: Build copy, door, autodoor, cooler, vent and window; a fence shows the
+fence gate; any building shows Build copy. **Coolers and vents can now replace a wall** (as in RimWorld) and **a gate can
+replace a stretch of fence**, turning to run along it. **Every faction has a painted emblem** (three variants each, the
+one used is fixed per game) in the Factions window. 20 work icons, the flames, cooler/vent/copy icons and 37 emblems were
+painted with ChatGPT (`assets/ui/icons/sheets.json`).
+
 Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
 `aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot
 pads either side, hands on the grips, leaning forward to them, fitted to any body size by one seat system any straddled

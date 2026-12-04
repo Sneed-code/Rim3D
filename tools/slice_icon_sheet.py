@@ -42,6 +42,48 @@ def main():
         parser.error("give a sheet and its names, or --all FOLDER")
 
 
+def clean_cell(cell):
+    """Drops stray bits in a cell: a sliver of a neighbouring icon along the cell's edge, or a lone speck. Blobs are found
+    on the alpha at half size; a blob touching the edge that is under half the biggest, or any blob under 0.3% of
+    it, is cleared. The icon's own detached parts (sparks, steam) stay."""
+    w, h = cell.size
+    small = cell.getchannel("A").resize((max(1, w // 2), max(1, h // 2)), Image.NEAREST)
+    sw, sh = small.size
+    solid = [a > 6 for a in small.tobytes()]
+    label = [0] * (sw * sh)
+    blobs = []  # (size, touches_edge)
+    for start in range(sw * sh):
+        if not solid[start] or label[start]:
+            continue
+        blob_id = len(blobs) + 1
+        stack = [start]
+        label[start] = blob_id
+        size, edge = 0, False
+        while stack:
+            i = stack.pop()
+            size += 1
+            x, y = i % sw, i // sw
+            if x == 0 or y == 0 or x == sw - 1 or y == sh - 1:
+                edge = True
+            for j in (i - 1 if x > 0 else -1, i + 1 if x < sw - 1 else -1, i - sw if y > 0 else -1, i + sw if y < sh - 1 else -1):
+                if j >= 0 and solid[j] and not label[j]:
+                    label[j] = blob_id
+                    stack.append(j)
+        blobs.append((size, edge))
+    if not blobs:
+        return cell
+    biggest = max(size for size, _ in blobs)
+    drop = {i + 1 for i, (size, edge) in enumerate(blobs) if (edge and size < biggest * 0.5) or size < biggest * 0.003}
+    if not drop:
+        return cell
+    mask = Image.new("L", (sw, sh))
+    mask.putdata([0 if label[i] in drop else 255 for i in range(sw * sh)])
+    mask = mask.resize((w, h), Image.NEAREST)
+    out = cell.copy()
+    out.putalpha(Image.composite(cell.getchannel("A"), Image.new("L", (w, h), 0), mask))
+    return out
+
+
 def slice_sheet(path, names, n, size, out):
     sheet = Image.open(path).convert("RGBA")
     width, height = sheet.size
@@ -54,7 +96,8 @@ def slice_sheet(path, names, n, size, out):
             continue
         row, col = divmod(index, n)
         cell = (round(col * width / n), round(row * height / n), round((col + 1) * width / n), round((row + 1) * height / n))
-        box = alpha.crop(cell).getbbox()
+        cell_image = clean_cell(sheet.crop(cell))
+        box = cell_image.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
         if not box:
             print(f"{name}: empty cell", file=sys.stderr)
             continue
@@ -67,7 +110,7 @@ def slice_sheet(path, names, n, size, out):
         icon = Image.new("RGBA", (square[2] - square[0], square[3] - square[1]), (0, 0, 0, 0))
         # Only this cell's pixels: a neighbour's edge that pokes into the margin is left out.
         clip = (max(square[0], cell[0]), max(square[1], cell[1]), min(square[2], cell[2]), min(square[3], cell[3]))
-        icon.paste(sheet.crop(clip), (clip[0] - square[0], clip[1] - square[1]))
+        icon.paste(cell_image.crop((clip[0] - cell[0], clip[1] - cell[1], clip[2] - cell[0], clip[3] - cell[1])), (clip[0] - square[0], clip[1] - square[1]))
         icon = icon.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")  # premultiplied: no dark rims
         icon.save(os.path.join(out, name + ".png"), optimize=True)
         print(f"{name}: {right - left}x{bottom - top} px in the sheet")
