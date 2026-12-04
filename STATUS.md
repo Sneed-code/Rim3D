@@ -2,6 +2,9 @@
 
 Updated 2026-12-04.
 
+Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
+30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
+
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
 **clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
