@@ -412,6 +412,123 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	Phases.Add(MhPhase(TEXT("newgame_eyes_old"), false, -1));
 	Phases.Add(MhPhase(TEXT("newgame_eyes_mh"), true, -1));
 	Phases.Add(MhPhase(TEXT("newgame_face_mh_angry"), true, 0));
+
+	// 3y. MetaHuman face shapes proof (sneed 2026-12-04: "do the proof ... i will test it"): six far-apart faces, each close
+	// up twice at the same moment of MetaHuman's first emotion loop in the viewer, first on today's faceunits shapes, then
+	// with "MetaHuman face shapes" ticked (Face_MH_<curve>, tools/makehuman/mh_faceshapes.py). newgame_mhshapes_<face>_ak
+	// and _mh side by side.
+	struct FMhShapesFace
+	{
+		const TCHAR* Name;
+		bool bFemale;
+		float Height;    // NaN keeps the person's own
+		float Weight;
+		float Older;
+		float Shapes;    // every face shape slider at this (-1 .. 1), 0 keeps the person's own face
+		float Dark;      // 1: the darkest skin, African base shape
+	};
+	static const FMhShapesFace MhShapesFaces[] = {
+		{TEXT("woman"), true, -1.0f, -9.0f, 0.0f, 0.0f, 0.0f},
+		{TEXT("man"), false, -1.0f, -9.0f, 0.0f, 0.0f, 0.0f},
+		{TEXT("tiny"), true, 0.86f, -0.8f, 0.0f, -1.0f, 0.0f},
+		{TEXT("huge"), false, 1.12f, 0.9f, 0.0f, 1.0f, 0.0f},
+		{TEXT("old"), false, -1.0f, -9.0f, 0.8f, 0.0f, 0.0f},
+		{TEXT("dark"), true, -1.0f, -9.0f, 0.0f, 0.6f, 1.0f},
+	};
+	for (const FMhShapesFace& Face : MhShapesFaces)
+	{
+		for (int32 Mh = 0; Mh < 2; ++Mh)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_mhshapes_%s_%s"), Face.Name, Mh ? TEXT("mh") : TEXT("ak"));
+			Phase.WarmupSeconds = 4.0f;
+			Phase.MeasureSeconds = 0.3f;
+			const FString PhaseName = Phase.Name;
+			Phase.Setup = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+				CreatorPeople::FLook Look;
+				if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				if (State->YourLook.empty())
+				{
+					State->YourLook = Looks->creator;
+				}
+				Look.bFemale = Face.bFemale;
+				Look.Values.Add(TEXT("mhEyes"), 1.0f);
+				Look.Values.Add(TEXT("mhFace"), 1.0f);
+				Look.Values.Add(TEXT("mhShapes"), Mh ? 1.0f : 0.0f);
+				if (Face.Height > 0.0f)
+				{
+					Look.Values.Add(TEXT("height"), Face.Height);
+				}
+				if (Face.Weight > -5.0f)
+				{
+					Look.Values.Add(TEXT("weight"), Face.Weight);
+				}
+				Look.Values.Add(TEXT("older"), Face.Older);
+				for (int32 f = 0; Face.Shapes != 0.0f && f < CreatorPeople::FaceShapeCount(); ++f)
+				{
+					// Alternate signs so the face goes far from the base in every direction, not just bigger.
+					Look.Values.Add(CreatorPeople::FaceShapeKey(f), (f % 2 ? -1.0f : 1.0f) * Face.Shapes);
+				}
+				if (Face.Dark > 0.0f)
+				{
+					Look.Values.Add(TEXT("ethAfrican"), 1.0f);
+					Look.Values.Add(TEXT("skinR"), 0.30f);
+					Look.Values.Add(TEXT("skinG"), 0.20f);
+					Look.Values.Add(TEXT("skinB"), 0.15f);
+				}
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				Hud()->SetPeopleDistanceForTest(70.0f);
+				int32 Pick = INDEX_NONE;
+				for (int32 e = 0; e < CreatorPeople::ExpressionCount(); ++e)
+				{
+					Pick = CreatorPeople::ExpressionLabel(e).Contains(TEXT("(MetaHuman)")) && Pick == INDEX_NONE ? e : Pick;
+				}
+				Hud()->SetPeopleExpressionForTest(FMath::Max(Pick, 0), true);
+			};
+			Phase.Verify = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+				const bool bHas = FPawnFaceMocapLibrary::HasMetaHumanShapes(Asset);
+				// Which set moves now: the largest MetaHuman and faceunits shape weights on the mesh.
+				float MhMax = 0.0f;
+				float AkMax = 0.0f;
+				const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+				for (int32 c = 0; Mesh && c < FPawnFaceMocapLibrary::Channels; ++c)
+				{
+					MhMax = FMath::Max(MhMax, Mesh->GetMorphTarget(Library.DirectMh[c]));
+					AkMax = FMath::Max(AkMax, Mesh->GetMorphTarget(Library.Direct[c]));
+				}
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has MetaHuman shapes %d, ticked %d, largest MetaHuman shape %.2f, faceunits shape %.2f"),
+					*PhaseName, bHas ? 1 : 0, Actor && Actor->HasMetaHumanShapes() ? 1 : 0, MhMax, AkMax);
+				if (!Actor || !bHas)
+				{
+					Fail(FString::Printf(TEXT("%s: the body has no MetaHuman face shapes (Face_MH_jawOpen; creator-bodies step)"), *PhaseName));
+				}
+				else if (Mh ? MhMax < 0.05f : MhMax > 0.0f)
+				{
+					Fail(FString::Printf(TEXT("%s: MetaHuman face shapes should be %s"), *PhaseName, Mh ? TEXT("moving") : TEXT("still")));
+				}
+				Hud()->SetPeopleExpressionForTest(0, false);
+				if (Actor)
+				{
+					Actor->StopFacePreview();
+				}
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
 	{
 		// Back to your own look and the usual distance for the pages after.
 		FPhase Back;

@@ -684,6 +684,7 @@ private:
 	bool bLiveFaceEnabled = true;
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
+	bool bMetaHumanShapes = false;    // SetMetaHumanShapes
 	bool bLiveFaceTalk = false;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
@@ -700,6 +701,10 @@ public:
 	 *  while not talking (assets/face_mocap/mh_clips.json). */
 	void SetMetaHumanFace(bool bOn) { bMetaHumanFace = bOn; }
 	bool HasMetaHumanFace() const { return bMetaHumanFace; }
+	/** The character screen's "MetaHuman face shapes" tick box: the face moves with MetaHuman's own shapes wrapped onto
+	 *  this head (Face_MH_<curve>) instead of MakeHuman's faceunits ones. Works with either set of expressions. */
+	void SetMetaHumanShapes(bool bOn);
+	bool HasMetaHumanShapes() const { return bMetaHumanShapes; }
 	void StopFacePreview() { FacePreview.Stop(); }
 	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }
 	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }

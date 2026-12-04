@@ -44,6 +44,15 @@ public:
 	}
 	/** Whether a body carries the ARKit face shapes (then the curves drive them one to one). */
 	static bool HasDirectShapes(const class USkeletalMesh* Mesh);
+	/** MetaHuman's version of a curve's shape (tools/makehuman/mh_faceshapes.py): "Face_MH_jawOpen". */
+	static FName MetaHumanMorph(const FString& Curve) { return FName(*(TEXT("Face_MH_") + Curve)); }
+	/** Whether a body carries MetaHuman's face shapes (the "MetaHuman face shapes" tick box, docs/design/faces-mocap.md). */
+	static bool HasMetaHumanShapes(const class USkeletalMesh* Mesh);
+	/** "MetaHuman face shapes" ticked: every ARKit shape in Morphs (Face_AK_<curve>) moved onto MetaHuman's version where
+	 *  the body has it, at MetaHuman's own strength ("mhGain" in arkit_map.json, 1 by default: the rig's full move at
+	 *  curve 1) instead of the faceunits gain. Done last, so the capture, the made faces, the previews and the fight
+	 *  faces all reach the new shapes the same way. */
+	void ToMetaHumanShapes(const class USkeletalMesh* Mesh, TMap<FName, float>& Morphs) const;
 
 	/** The library, read once from assets/face_mocap (empty if the files are missing). */
 	static const FPawnFaceMocapLibrary& Get();
@@ -58,6 +67,8 @@ public:
 	TArray<FName> Morphs;                // every morph the curves drive
 	TArray<FDrive> Drives[Channels];     // per ARKit curve, onto MakeHuman's units (older bodies)
 	FName Direct[Channels];              // per ARKit curve, its own shape (Face_AK_<curve>)
+	FName DirectMh[Channels];            // per ARKit curve, MetaHuman's version of it (Face_MH_<curve>)
+	float MhGain[Channels];              // per ARKit curve on MetaHuman's version ("mhGain" in the map, default 1)
 	float Gain[Channels];                // per ARKit curve on its own shape: "gainAll" times its "gain" in the map
 	float CaptureGain = 1.0f;            // the capture's curves are first scaled by this ("captureGain")
 	float MaxDirect = 1.6f;              // the most an ARKit shape is pushed ("maxWeight"; MakeHuman's units stop at 1)

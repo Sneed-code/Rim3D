@@ -35,6 +35,34 @@ expression viewer and the Debug creator on a body with the shapes. The skin's wr
 (`FPawnFaceMocapLibrary::Wrinkles`: forehead from the brows up, furrow from the brows down, smile lines from the corners,
 cheeks and upper lip, nose from a sneer).
 
+## MetaHuman face shapes (sneed 2026-12-04, proof)
+
+"can't you like copy it or make it very similar ... id have it as a toggle option to avoid losing what we have". A third
+tick box on the character screen, **METAHUMAN FACE SHAPES** (look value `mhShapes`, off by default), beside MetaHuman eyes
+and MetaHuman expressions; any mix of the three works.
+
+- **What**: each ARKit shape as MetaHuman's own face rig makes it, copied onto our MakeHuman head: `Face_MH_<curve>` on both
+  creator bases (51 of the 52; MetaHuman's ARKit mapping has no `mouthClose`, which keeps the faceunits shape). The head
+  mesh is still ours, so it always fits the skull, hair, gore, clothes and races; only how it moves changes.
+- **How** (`tools/makehuman/mh_faceshapes.py`, run once in the cloud, output in Git as `assets/mh_faceshapes/<curve>.target`):
+  MetaHuman's rig is read from one of Epic's MetaHuman DNA files (Ada, from the public MetaHuman-DNA-Calibration
+  repository; `mh_dna.py` reads the file and evaluates the rig: controls, corrective expressions, 800+ joints, blend
+  shapes, skinning) at each ARKit pose of MetaHuman's own mapping pose asset (`assets/face_mocap/mh_arkit_pose.json`).
+  The MetaHuman head is lined up on MakeHuman's base mesh by the eyes and teeth, our head is wrapped onto it (non-rigid
+  ICP), and each of our vertices takes MetaHuman's move at its place; teeth, tongue and eyeballs follow MetaHuman's teeth
+  and eyes, lashes the lids. Each file is a MakeHuman target, so it adds on top of every face's own shape sliders like the
+  faceunits do, and `creator-bodies` builds the morphs. MetaHuman's DNA files are for Unreal Engine projects only, which
+  this is.
+- **In the game**: the face is worked out as ARKit curves exactly as before; with the box ticked, the last step
+  (`FPawnFaceMocapLibrary::ToMetaHumanShapes`) moves each `Face_AK_` weight onto `Face_MH_`, at MetaHuman's full strength
+  (`mhGain`, `mhGainAll` in `arkit_map.json`, default 1: no faceunits boost). So the capture, MetaHuman's expressions, the
+  made faces, the viewer and the fight faces all use the new shapes; the wrinkle maps still follow the curves.
+- **Proof shots**: smoke `newgame` phases `newgame_mhshapes_<woman|man|tiny|huge|old|dark>_<ak|mh>`, the same moment of
+  MetaHuman's first emotion loop on today's shapes and on MetaHuman's.
+- **Not yet** (after sneed's test): MetaHuman's own wrinkle maps (its rig drives 82 wrinkle masks; ours has 4 areas),
+  correctives for shapes worn together, more than ARKit's 52 (MetaHuman's 250 raw controls would need a morph each), a
+  second pass on the lid margins and lip corners where the wrap creases.
+
 ## On the face (bodies built before the face shapes)
 
 `assets/face_mocap/arkit_map.json` says how much of each MakeHuman morph each ARKit curve drives: MakeHuman's 34

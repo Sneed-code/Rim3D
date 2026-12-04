@@ -2147,6 +2147,8 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		MhTick("##mhEyes", TEXT("mhEyes"), TEXT("METAHUMAN EYES"), TEXT("MetaHuman's own eye shading: deeper iris, wet cornea, real refraction. Untick for the old eyes."));
 		ImGui::SameLine(0.0f, 2.0f * Gap);
 		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods play MetaHuman's own emotion animations (angry, afraid, happy, sad, surprised). Untick for the old ones."));
+		ImGui::SameLine(0.0f, 2.0f * Gap);
+		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("The face moves with MetaHuman's own face shapes, copied onto this head (lids, lips, cheeks, brows). Works with either expressions. Untick for the old shapes."));
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").

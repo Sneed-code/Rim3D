@@ -29,12 +29,42 @@ bool FPawnFaceMocapLibrary::HasDirectShapes(const USkeletalMesh* Mesh)
 	return Mesh && Mesh->FindMorphTarget(Probe) != nullptr;
 }
 
+bool FPawnFaceMocapLibrary::HasMetaHumanShapes(const USkeletalMesh* Mesh)
+{
+	static const FName MhProbe(TEXT("Face_MH_jawOpen"));
+	return Mesh && Mesh->FindMorphTarget(MhProbe) != nullptr;
+}
+
+void FPawnFaceMocapLibrary::ToMetaHumanShapes(const USkeletalMesh* Mesh, TMap<FName, float>& Morphs) const
+{
+	if (!CanDrive() || !HasMetaHumanShapes(Mesh))
+	{
+		return;
+	}
+	for (int32 c = 0; c < Channels; ++c)
+	{
+		float Value = 0.0f;
+		if (!Morphs.RemoveAndCopyValue(Direct[c], Value))
+		{
+			continue;
+		}
+		// MetaHuman's mapping has no pose for a few curves (mouthClose): those keep the faceunits shape.
+		if (!Mesh->FindMorphTarget(DirectMh[c]))
+		{
+			Morphs.Add(Direct[c], Value);
+			continue;
+		}
+		Morphs.FindOrAdd(DirectMh[c]) += Value / FMath::Max(Gain[c], 0.01f) * MhGain[c];
+	}
+}
+
 void FPawnFaceMocapLibrary::Load()
 {
 	for (int32 c = 0; c < Channels; ++c)
 	{
 		Quiet[c] = 1.0f;
 		Gain[c] = 1.0f;
+		MhGain[c] = 1.0f;
 	}
 	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/face_mocap"));
 	FString ClipsText;
@@ -67,6 +97,8 @@ void FPawnFaceMocapLibrary::Load()
 	{
 		Direct[c] = DirectMorph(ChannelNames[c]);
 		DirectSet.Add(Direct[c]);
+		DirectMh[c] = MetaHumanMorph(ChannelNames[c]);
+		DirectSet.Add(DirectMh[c]);
 	}
 	const auto AddClips = [this](const FJsonObject& Json, bool bWhole)
 	{
@@ -160,6 +192,28 @@ void FPawnFaceMocapLibrary::Load()
 		for (float& G : Gain)
 		{
 			G *= static_cast<float>(GainAll);
+		}
+	}
+	// MetaHuman's face shapes: its rig's full move at curve 1, so no faceunits boost; "mhGain" per curve and "mhGainAll"
+	// tune them apart from the faceunits gains.
+	const TSharedPtr<FJsonObject>* MhGainJson = nullptr;
+	if (MapJson->TryGetObjectField(TEXT("mhGain"), MhGainJson))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Curve : (*MhGainJson)->Values)
+		{
+			const int32 Channel = ChannelNames.IndexOfByKey(Curve.Key);
+			if (Channel != INDEX_NONE)
+			{
+				MhGain[Channel] = static_cast<float>(Curve.Value->AsNumber());
+			}
+		}
+	}
+	double MhGainAll = 1.0;
+	if (MapJson->TryGetNumberField(TEXT("mhGainAll"), MhGainAll))
+	{
+		for (float& G : MhGain)
+		{
+			G *= static_cast<float>(MhGainAll);
 		}
 	}
 	double Capture = 1.0;

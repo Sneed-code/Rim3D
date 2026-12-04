@@ -591,6 +591,7 @@ namespace
 		float IrisStrength = 1.0f;     // how strongly the colour shows (Drow: faint to vivid red)
 		bool bMhEyes = false;          // "MetaHuman eyes" ticked (look value mhEyes): MetaHuman's eye shading on the eyeballs
 		bool bMhFace = false;          // "MetaHuman expressions" ticked (mhFace): MetaHuman's emotion loops on the face
+		bool bMhShapes = false;        // "MetaHuman face shapes" ticked (mhShapes): MetaHuman's shapes wrapped onto the head
 		float BreastJiggle = 0.0f;     // 0 the default (firm) .. 1 looser and bouncier
 		int32 EarCover = 0;            // headgear test: 0 none, 1 covers the top of the ears, 2 covers them fully
 		bool bOwnFurColour = false;
@@ -980,6 +981,7 @@ namespace
 			return;  // its new base is not on yet
 		}
 		Pawn.SetMetaHumanFace(P.bMhFace);
+		Pawn.SetMetaHumanShapes(P.bMhShapes);
 		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin))
 		{
 			// The skin as its own instance (for the markings), made again when the 2K / 4K skin is swapped.
@@ -2929,6 +2931,7 @@ namespace
 		}
 		P.bMhEyes = Look.Get(TEXT("mhEyes"), 0.0f) > 0.5f;
 		P.bMhFace = Look.Get(TEXT("mhFace"), 0.0f) > 0.5f;
+		P.bMhShapes = Look.Get(TEXT("mhShapes"), 0.0f) > 0.5f;
 		switch (FMath::RoundToInt(Look.Get(TEXT("pubic"), 0.0f)))  // none unless picked (sneed 2026-11-26: "default the pubic hair as off")
 		{
 		case 0: P.Pubic = 0; break;
