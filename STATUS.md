@@ -5,6 +5,16 @@ Updated 2026-12-04.
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
 
+Out past the edge (sneed, 2026-12-04; sim, data, Unreal; `outland.md`): **the land round the home map can be walked**.
+The player's colonist walks, runs or sprints straight across the map's edge onto the land past it (the same land the
+horizon draws, from one generator the Sim owns), up to 3 km out; trees there are solid and water over 1.1 m deep can't
+be waded; a flying drone or gunship's ground out there is that land. **Right-click the land past the edge with colonists
+selected** (drafted or not) and they walk out to it and wait there; right-click the map and they come back to that spot.
+A colonist left out there (you let go of them, or a game was loaded) walks home by itself, and one standing out there
+walks home when hungry or tired. Work, building, fights and events stay on the home map. Footsteps and rain work out
+there and the overseer camera can follow out. Smoke test `outland`. Next: shuttle and vehicle flights over the planet,
+then caravans walking the land.
+
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
 **clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
