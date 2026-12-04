@@ -931,8 +931,6 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		return false;
 	}
 	WreckBodyRelative = Body->GetRelativeTransform();
-	// The falling body is its own thing in the world: nothing that moves the actor drags it along.
-	Body->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	WreckActorAt = GetActorLocation();
 	bWreckMoveLogged = false;
 	Root->TransformUpdated.RemoveAll(this);
@@ -968,7 +966,6 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		Body->bBlendPhysics = false;
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Root->TransformUpdated.RemoveAll(this);
-		Body->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		Body->SetRelativeTransform(WreckBodyRelative);
 		return false;
 	}
@@ -991,8 +988,8 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		WreckFloor->SetHiddenInGame(true);
 		WreckFloor->RegisterComponent();
 	}
-	PlaceWreckFloor(Bridge, Body->Bounds.Origin);
 	bWreckRagdoll = true;
+	PlaceWreckFloor(Bridge, GetWreckBodyBox().IsValid ? GetWreckBodyBox().GetCenter() : Body->Bounds.Origin);
 	UE_LOG(LogTemp, Display, TEXT("WreckStart %s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), *DescribeWreck());
 	bWreckAsleep = false;
 	WreckRagdollSeconds = 0.0f;
@@ -1029,7 +1026,8 @@ void ASimAnimalActor::PlaceWreckFloor(const USimSubsystem& Bridge, const FVector
 		Normal = Hit.ImpactNormal.Z > 0.7 ? FVector(Hit.ImpactNormal) : SimNormal;
 	}
 	Ground += Normal * WreckFloorLift;
-	const double Wide = FMath::Max(Body->Bounds.BoxExtent.GetMax() * 2.0 * WreckFloorWidths / 100.0, 3.0);
+	const FBox Lying = GetWreckBodyBox();
+	const double Wide = FMath::Clamp((Lying.IsValid ? Lying.GetExtent().GetMax() : Body->Bounds.BoxExtent.GetMax()) * 2.0 * WreckFloorWidths / 100.0, 3.0, 40.0);
 	WreckFloor->SetWorldScale3D(FVector(Wide, Wide, WreckFloorThickness));
 	WreckFloor->SetWorldLocationAndRotation(Ground - Normal * (WreckFloorThickness * 50.0f), FRotationMatrix::MakeFromZ(Normal).ToQuat());
 	WreckFloorAnchor = Over;
@@ -1045,7 +1043,8 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 	if (Body->RigidBodyIsAwake())
 	{
 		bWreckAsleep = false;
-		const FVector Middle = Body->Bounds.Origin;
+		const FBox Lying = GetWreckBodyBox();
+		const FVector Middle = Lying.IsValid ? Lying.GetCenter() : Body->Bounds.Origin;
 		if (FVector::DistSquared2D(Middle, WreckFloorAnchor) > WreckFloorFollow * WreckFloorFollow)
 		{
 			PlaceWreckFloor(Bridge, Middle);  // thrown along by a blast: the slab goes with it
