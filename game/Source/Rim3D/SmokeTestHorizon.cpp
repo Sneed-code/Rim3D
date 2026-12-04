@@ -159,6 +159,22 @@ void USmokeTestSubsystem::BuildHorizonPhases()
 	};
 	Phases.Add(Corner);
 
+	// 3b. The far edge close up, from inside the map and from outside looking back.
+	FPhase EdgeIn;
+	EdgeIn.Name = TEXT("horizon_edge_in");
+	EdgeIn.WarmupSeconds = 3.0f;
+	EdgeIn.MeasureSeconds = 1.0f;
+	EdgeIn.Setup = [=, this]() { ViewFrom(At(State->MapSize * 0.5 + 60.0, State->MapSize - 80.0, 18.0), FRotator(-12.0, 90.0, 0.0)); };
+	EdgeIn.Verify = [=, this]() { Numbers(TEXT("edge_in")); };
+	Phases.Add(EdgeIn);
+	FPhase EdgeOut;
+	EdgeOut.Name = TEXT("horizon_edge_out");
+	EdgeOut.WarmupSeconds = 3.0f;
+	EdgeOut.MeasureSeconds = 1.0f;
+	EdgeOut.Setup = [=, this]() { ViewFrom(At(State->MapSize * 0.5 + 60.0, State->MapSize + 80.0, 18.0), FRotator(-12.0, -90.0, 0.0)); };
+	EdgeOut.Verify = [=, this]() { Numbers(TEXT("edge_out")); };
+	Phases.Add(EdgeOut);
+
 	// 4. High up: 1.5 km over the map, the horizon far off and curving away.
 	FPhase High;
 	High.Name = TEXT("horizon_high");
