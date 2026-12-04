@@ -1,0 +1,511 @@
+#include "ColonySim/OuterLand.h"
+
+#include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
+#include "ColonySim/World.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace colony {
+
+namespace {
+
+constexpr float kOuterNaN = std::numeric_limits<float>::quiet_NaN();
+// The rock block the terrain draws on a rock cell (TerrainDraw::RockHeightM): the edge meets its top.
+constexpr float kOuterRockTopM = 4.0f;
+// How many cells in from the edge, and how far along it each way, the smoothed edge profile looks.
+constexpr int kOuterBandDepth = 12;
+constexpr int kOuterBandHalf = 16;
+
+uint64_t outerHash(uint64_t v) {
+    v += 0x9E3779B97F4A7C15ULL;
+    v = (v ^ (v >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    v = (v ^ (v >> 27)) * 0x94D049BB133111EBULL;
+    return v ^ (v >> 31);
+}
+
+double outerLattice(uint64_t seed, int64_t x, int64_t y) {
+    const uint64_t h = outerHash(seed ^ outerHash(static_cast<uint64_t>(x) * 0x632BE59BD9B4E019ULL + static_cast<uint64_t>(y)));
+    return static_cast<double>(h >> 11) * (1.0 / 9007199254740992.0);
+}
+
+double outerFade(double t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+
+// Value noise 0..1 at a point measured in lattice cells.
+double outerNoise(uint64_t seed, double x, double y) {
+    const double fx = std::floor(x);
+    const double fy = std::floor(y);
+    const int64_t ix = static_cast<int64_t>(fx);
+    const int64_t iy = static_cast<int64_t>(fy);
+    const double tx = outerFade(x - fx);
+    const double ty = outerFade(y - fy);
+    const double a = outerLattice(seed, ix, iy);
+    const double b = outerLattice(seed, ix + 1, iy);
+    const double c = outerLattice(seed, ix, iy + 1);
+    const double d = outerLattice(seed, ix + 1, iy + 1);
+    return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+}
+
+// Fractal value noise 0..1: `octaves` layers, each half the size and half the weight of the one before.
+double outerFbm(uint64_t seed, double x, double y, int octaves) {
+    double sum = 0.0;
+    double weight = 0.5;
+    double total = 0.0;
+    for (int o = 0; o < octaves; ++o) {
+        sum += outerNoise(seed + static_cast<uint64_t>(o) * 7919ULL, x, y) * weight;
+        total += weight;
+        weight *= 0.5;
+        x = x * 2.03 + 17.1;
+        y = y * 2.03 - 9.7;
+    }
+    return sum / total;
+}
+
+// Ridged fractal noise 0..1: sharp crests where the noise crosses its middle (mountain ridges).
+double outerRidged(uint64_t seed, double x, double y, int octaves) {
+    double sum = 0.0;
+    double weight = 0.5;
+    double total = 0.0;
+    double prev = 1.0;
+    for (int o = 0; o < octaves; ++o) {
+        double n = 1.0 - std::fabs(outerNoise(seed + static_cast<uint64_t>(o) * 104729ULL, x, y) * 2.0 - 1.0);
+        n *= n;
+        sum += n * weight * prev;
+        total += weight;
+        prev = std::clamp(n * 1.6, 0.0, 1.0);
+        weight *= 0.5;
+        x = x * 2.07 - 3.3;
+        y = y * 2.07 + 5.9;
+    }
+    return sum / total;
+}
+
+double outerSmooth(double a, double b, double v) {
+    if (a == b) {
+        return v < a ? 0.0 : 1.0;
+    }
+    const double t = std::clamp((v - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+float outerLerp(float a, float b, double t) { return static_cast<float>(a + (b - a) * t); }
+
+// Hill heights by world hilliness (Flat, SmallHills, LargeHills, Mountainous, Impassable): ours, by eye.
+constexpr double kOuterHillAmpM[5] = {35.0, 110.0, 260.0, 750.0, 1400.0};
+
+double outerHillAmp(double hills) {
+    const double h = std::clamp(hills, 0.0, 4.0);
+    const int i = std::min(static_cast<int>(h), 3);
+    return kOuterHillAmpM[i] + (kOuterHillAmpM[i + 1] - kOuterHillAmpM[i]) * (h - i);
+}
+
+}  // namespace
+
+void OuterLand::setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
+                      const OuterLandSettings& settings) {
+    settings_ = settings;
+    width_ = map.width();
+    height_ = map.height();
+    seed_ = outerHash(seed ^ 0x4F757465724C616EULL);
+    const int w = width_;
+    const int h = height_;
+    const size_t cells = static_cast<size_t>(w) * static_cast<size_t>(h);
+
+    // The map as it is now.
+    mapGround_.assign(cells, 0.0f);
+    mapWater_.assign(cells, kOuterNaN);
+    mapKind_.assign(cells, 0);
+    mapFertility_.assign(cells, 1.0f);
+    std::vector<uint8_t> treeCell(cells, 0);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const CellPos c{x, y, 0};
+            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+            const Terrain t = map.terrain(c);
+            mapGround_[i] = map.groundHeight(c) + (t == Terrain::Rock ? kOuterRockTopM : 0.0f);
+            const float surface = map.waterSurface(c);
+            const bool wet = t == Terrain::Water || t == Terrain::ShallowWater;
+            mapWater_[i] = wet ? surface : kOuterNaN;
+            mapKind_[i] = static_cast<uint8_t>(wet                             ? 4
+                                               : t == Terrain::Sand           ? 1
+                                               : t == Terrain::Rock           ? 2
+                                               : t == Terrain::RoughStone || t == Terrain::Mud ? 3
+                                                                                : 0);
+            if (plants) {
+                mapFertility_[i] = plants->fertility(c);
+                treeCell[i] = plants->isTree(c) ? 1 : 0;
+            }
+        }
+    }
+
+    // The edge, side by side. Cell (along, depth) of a side in map cells.
+    const auto cellOf = [w, h](int side, int along, int depth, int& cx, int& cy) {
+        switch (side) {
+            case 0: cx = along; cy = depth; break;
+            case 1: cx = w - 1 - depth; cy = along; break;
+            case 2: cx = along; cy = h - 1 - depth; break;
+            default: cx = depth; cy = along; break;
+        }
+        cx = std::clamp(cx, 0, w - 1);
+        cy = std::clamp(cy, 0, h - 1);
+    };
+    std::vector<float> allGround;
+    double treeSum = 0.0;
+    double fertSum = 0.0;
+    int edgeSamples = 0;
+    for (int side = 0; side < 4; ++side) {
+        const int length = side % 2 == 0 ? w : h;
+        Side& s = sides_[static_cast<size_t>(side)];
+        const size_t n = static_cast<size_t>(length) + 1;
+        for (std::vector<float>* v : {&s.exactGround, &s.exactWater, &s.ground, &s.waterLevel, &s.water, &s.sand, &s.rock,
+                                      &s.gravel, &s.fertility, &s.trees}) {
+            v->assign(n, 0.0f);
+        }
+        for (int u = 0; u <= length; ++u) {
+            // The exact edge: the corner height the terrain mesh draws at this vertex (the cell beside it, clamped).
+            int cx = 0;
+            int cy = 0;
+            cellOf(side, std::min(u, length - 1), 0, cx, cy);
+            const size_t ei = static_cast<size_t>(cy) * static_cast<size_t>(w) + static_cast<size_t>(cx);
+            const int gx = side == 1 ? w : side == 3 ? 0 : u;
+            const int gy = side == 2 ? h : side == 0 ? 0 : u;
+            float exact = map.groundHeight(std::clamp(gx, 0, w - 1), std::clamp(gy, 0, h - 1));
+            if (mapKind_[ei] == 2) {
+                exact += kOuterRockTopM;
+            }
+            s.exactGround[static_cast<size_t>(u)] = exact;
+            s.exactWater[static_cast<size_t>(u)] = mapWater_[ei];
+
+            // The smoothed edge: cells a band deep and a window wide.
+            double g = 0.0, sand = 0.0, rock = 0.0, gravel = 0.0, fert = 0.0, trees = 0.0, wet = 0.0, level = 0.0;
+            int count = 0;
+            int levels = 0;
+            for (int a = u - kOuterBandHalf; a < u + kOuterBandHalf; ++a) {
+                for (int dpt = 0; dpt < kOuterBandDepth; ++dpt) {
+                    cellOf(side, std::clamp(a, 0, length - 1), dpt, cx, cy);
+                    const size_t i = static_cast<size_t>(cy) * static_cast<size_t>(w) + static_cast<size_t>(cx);
+                    const uint8_t kind = mapKind_[i];
+                    g += mapGround_[i];
+                    sand += kind == 1 ? 1.0 : 0.0;
+                    rock += kind == 2 ? 1.0 : 0.0;
+                    gravel += kind == 3 ? 1.0 : 0.0;
+                    fert += mapFertility_[i];
+                    trees += treeCell[i];
+                    if (kind == 4 && mapWater_[i] == mapWater_[i]) {
+                        wet += 1.0;
+                        level += mapWater_[i];
+                        ++levels;
+                    }
+                    ++count;
+                }
+            }
+            const double inv = 1.0 / count;
+            s.ground[static_cast<size_t>(u)] = static_cast<float>(g * inv);
+            s.sand[static_cast<size_t>(u)] = static_cast<float>(sand * inv);
+            s.rock[static_cast<size_t>(u)] = static_cast<float>(rock * inv);
+            s.gravel[static_cast<size_t>(u)] = static_cast<float>(gravel * inv);
+            s.fertility[static_cast<size_t>(u)] = static_cast<float>(fert * inv);
+            s.trees[static_cast<size_t>(u)] = static_cast<float>(trees * inv);
+            s.water[static_cast<size_t>(u)] = static_cast<float>(wet * inv);
+            s.waterLevel[static_cast<size_t>(u)] = levels > 0 ? static_cast<float>(level / levels) : kOuterNaN;
+            if (s.water[static_cast<size_t>(u)] < 0.05f) {
+                allGround.push_back(s.ground[static_cast<size_t>(u)]);
+            }
+            treeSum += trees * inv;
+            fertSum += fert * inv;
+            ++edgeSamples;
+        }
+    }
+    if (allGround.empty()) {
+        allGround.push_back(sides_[0].ground.empty() ? 16.0f : sides_[0].ground[0]);
+    }
+    std::nth_element(allGround.begin(), allGround.begin() + static_cast<std::ptrdiff_t>(allGround.size() / 2), allGround.end());
+    plain_ = allGround[allGround.size() / 2];
+    edgeTrees_ = edgeSamples ? static_cast<float>(treeSum / edgeSamples) : 0.0f;
+    edgeFertility_ = edgeSamples ? static_cast<float>(fertSum / edgeSamples) : 1.0f;
+
+    // The world round the start tile.
+    hasWorld_ = world && !world->empty() && tile >= 0 && tile < world->tileCount();
+    mapHills_ = 0.0f;
+    seaLevel_ = kOuterNaN;
+    if (hasWorld_) {
+        const int sx = world->tileX(tile);
+        const int sy = world->tileY(tile);
+        const WorldTile& start = world->tile(tile);
+        startElevation_ = static_cast<float>(std::max<int>(start.elevation, 1));
+        startRain_ = start.rainfall;
+        startTemperature_ = start.temperature;
+        mapHills_ = static_cast<float>(start.hilliness);
+        bool anySea = false;
+        for (int dy = -kWorldReach; dy <= kWorldReach; ++dy) {
+            for (int dx = -kWorldReach; dx <= kWorldReach; ++dx) {
+                const int wx = ((sx + dx) % world->width() + world->width()) % world->width();
+                const int wy = std::clamp(sy + dy, 0, world->height() - 1);
+                const WorldTile& t = world->tile(world->index(wx, wy));
+                const size_t k = static_cast<size_t>((dy + kWorldReach) * kWorldSide + dx + kWorldReach);
+                // Land never drawn under the sea and sea never over land: a coast tile is a metre up at least.
+                elevation_[k] = t.water ? static_cast<float>(std::min<int>(t.elevation, -30)) : static_cast<float>(std::max<int>(t.elevation, 2));
+                hills_[k] = t.water ? 0.0f : static_cast<float>(t.hilliness);
+                rain_[k] = t.rainfall;
+                temperature_[k] = t.temperature;
+                anySea = anySea || t.water;
+            }
+        }
+        if (anySea) {
+            seaLevel_ = static_cast<float>(plain_ - startElevation_ * settings_.reliefScale);
+        }
+    } else {
+        startElevation_ = 50.0f;
+        startRain_ = 2000.0f;
+        startTemperature_ = 26.0f;
+        // Without a world, the hill share the map was made with says how hilly the land round is.
+        mapHills_ = 0.0f;
+    }
+}
+
+void OuterLand::tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const {
+    // tx, ty in tiles from the start tile's middle; values bilinear between tile middles with a soft step.
+    const double fx = std::clamp(tx, -static_cast<double>(kWorldReach), static_cast<double>(kWorldReach));
+    const double fy = std::clamp(ty, -static_cast<double>(kWorldReach), static_cast<double>(kWorldReach));
+    const double bx = std::floor(fx);
+    const double by = std::floor(fy);
+    const int ix = std::clamp(static_cast<int>(bx) + kWorldReach, 0, kWorldSide - 1);
+    const int iy = std::clamp(static_cast<int>(by) + kWorldReach, 0, kWorldSide - 1);
+    const int ix1 = std::min(ix + 1, kWorldSide - 1);
+    const int iy1 = std::min(iy + 1, kWorldSide - 1);
+    const double ax = outerSmooth(0.0, 1.0, fx - bx);
+    const double ay = outerSmooth(0.0, 1.0, fy - by);
+    const auto mix = [&](const std::array<float, kWorldSide * kWorldSide>& v) {
+        const float a = v[static_cast<size_t>(iy * kWorldSide + ix)];
+        const float b = v[static_cast<size_t>(iy * kWorldSide + ix1)];
+        const float c = v[static_cast<size_t>(iy1 * kWorldSide + ix)];
+        const float d = v[static_cast<size_t>(iy1 * kWorldSide + ix1)];
+        return outerLerp(outerLerp(a, b, ax), outerLerp(c, d, ax), ay);
+    };
+    elevation = mix(elevation_);
+    hills = mix(hills_);
+    rain = mix(rain_);
+    temperature = mix(temperature_);
+}
+
+double OuterLand::outsideDistance(double x, double y) const {
+    const double dx = x < 0.0 ? -x : x > width_ ? x - width_ : 0.0;
+    const double dy = y < 0.0 ? -y : y > height_ ? y - height_ : 0.0;
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+double OuterLand::curvatureDrop(double x, double y) const {
+    const double d = outsideDistance(x, y);
+    return d * d / (2.0 * settings_.planetRadiusM) * settings_.curvatureScale;
+}
+
+OuterLand::Near OuterLand::sideAt(int side, double along) const {
+    const Side& s = sides_[static_cast<size_t>(side)];
+    const int last = static_cast<int>(s.ground.size()) - 1;
+    const double a = std::clamp(along, 0.0, static_cast<double>(last));
+    const int i0 = std::min(static_cast<int>(a), last);
+    const int i1 = std::min(i0 + 1, last);
+    const double t = a - i0;
+    const auto lin = [&](const std::vector<float>& v) { return outerLerp(v[static_cast<size_t>(i0)], v[static_cast<size_t>(i1)], t); };
+    const auto pick = [&](const std::vector<float>& v) {
+        // Water levels: NaN where none; take the nearer vertex's.
+        const float v0 = v[static_cast<size_t>(i0)];
+        const float v1 = v[static_cast<size_t>(i1)];
+        if (v0 != v0 || v1 != v1) {
+            return t < 0.5 ? v0 : v1;
+        }
+        return outerLerp(v0, v1, t);
+    };
+    Near n{};
+    n.exactGround = lin(s.exactGround);
+    n.ground = lin(s.ground);
+    n.sand = lin(s.sand);
+    n.rock = lin(s.rock);
+    n.gravel = lin(s.gravel);
+    n.fertility = lin(s.fertility);
+    n.trees = lin(s.trees);
+    n.water = lin(s.water);
+    n.waterLevel = pick(s.waterLevel);
+    n.exactWater = pick(s.exactWater);
+    return n;
+}
+
+OuterLand::Near OuterLand::nearAt(double x, double y, double& outside, int& side, double& along) const {
+    const double ex = x < 0.0 ? -x : x > width_ ? x - width_ : 0.0;
+    const double ey = y < 0.0 ? -y : y > height_ ? y - height_ : 0.0;
+    outside = std::sqrt(ex * ex + ey * ey);
+    const int sideX = x < 0.0 ? 3 : 1;
+    const int sideY = y < 0.0 ? 0 : 2;
+    if (ey == 0.0) {
+        side = sideX;
+        along = std::clamp(y, 0.0, static_cast<double>(height_));
+        return sideAt(side, along);
+    }
+    if (ex == 0.0) {
+        side = sideY;
+        along = std::clamp(x, 0.0, static_cast<double>(width_));
+        return sideAt(side, along);
+    }
+    // Past a corner: the two sides' ends, mixed by direction so it joins both sides without a seam.
+    const double ax = std::clamp(y, 0.0, static_cast<double>(height_));
+    const double ay = std::clamp(x, 0.0, static_cast<double>(width_));
+    const Near a = sideAt(sideX, ax);
+    const Near b = sideAt(sideY, ay);
+    const double t = ey / (ex + ey);
+    side = t < 0.5 ? sideX : sideY;
+    along = t < 0.5 ? ax : ay;
+    Near n{};
+    n.exactGround = outerLerp(a.exactGround, b.exactGround, t);
+    n.ground = outerLerp(a.ground, b.ground, t);
+    n.sand = outerLerp(a.sand, b.sand, t);
+    n.rock = outerLerp(a.rock, b.rock, t);
+    n.gravel = outerLerp(a.gravel, b.gravel, t);
+    n.fertility = outerLerp(a.fertility, b.fertility, t);
+    n.trees = outerLerp(a.trees, b.trees, t);
+    n.water = 0.0f;  // rivers don't run on past a corner
+    n.waterLevel = kOuterNaN;
+    n.exactWater = kOuterNaN;
+    return n;
+}
+
+OuterLand::Far OuterLand::farAt(double x, double y, double outside) const {
+    Far f{};
+    const double cx = x - width_ * 0.5;
+    const double cy = y - height_ * 0.5;
+    float elevation = startElevation_;
+    float hills = mapHills_;
+    float rain = startRain_;
+    float temperature = startTemperature_;
+    if (hasWorld_) {
+        // The tile grid warped a little, so coasts and ranges don't follow it.
+        const double span = settings_.tileSpanM;
+        const double wx = (outerFbm(seed_ + 11, cx / 40000.0, cy / 40000.0, 3) - 0.5) * 0.7;
+        const double wy = (outerFbm(seed_ + 12, cx / 40000.0, cy / 40000.0, 3) - 0.5) * 0.7;
+        tileValues(cx / span + wx, cy / span + wy, elevation, hills, rain, temperature);
+    }
+    const double relief = settings_.reliefScale;
+    const double base = plain_ + (elevation - startElevation_) * relief;
+
+    // Hills: rolling ground everywhere, ridged ranges in clusters, all lower near the map.
+    const double ramp = settings_.nearHillShare + (1.0 - settings_.nearHillShare) * outerSmooth(0.0, settings_.hillRampM, outside);
+    const double amp = outerHillAmp(hills) * relief * ramp;
+    const double rolling = outerFbm(seed_ + 21, x / 1800.0, y / 1800.0, 4) - 0.5;
+    const double ridge = outerRidged(seed_ + 22, x / 5000.0, y / 5000.0, 5);
+    const double cluster = outerSmooth(0.42, 0.72, outerFbm(seed_ + 23, x / 11000.0, y / 11000.0, 3));
+    const double land = elevation > 0.0f ? 1.0 : outerSmooth(-60.0, 0.0, elevation);
+    double hill = amp * (cluster * ridge * 1.1 + 0.18 * ridge + 0.35 * rolling) * land;
+    // Small rolls like the map's plain, growing in from the edge.
+    hill += (outerFbm(seed_ + 24, x / 160.0, y / 160.0, 3) - 0.5) * 3.0 * outerSmooth(0.0, 120.0, outside);
+    f.ground = static_cast<float>(base + hill);
+
+    f.sea = seaLevel_ == seaLevel_ && f.ground < seaLevel_;
+    const double above = seaLevel_ == seaLevel_ ? f.ground - seaLevel_ : 1000.0;
+    const double heightAboveSea = (f.ground - plain_) / std::max(relief, 0.01) + startElevation_;
+    const double temp = temperature - 0.0065 * (heightAboveSea - elevation);
+    f.snow = static_cast<float>(outerSmooth(-1.0, -7.0, temp));
+    const double peak = cluster * ridge;
+    f.rock = static_cast<float>(std::max(outerSmooth(0.45, 0.8, peak) * std::min(1.0, amp / 250.0), outerSmooth(2500.0, 3500.0, heightAboveSea)));
+    f.sand = static_cast<float>(std::max(outerSmooth(3.5, 0.5, above), outerSmooth(450.0, 150.0, rain)));
+    f.fertility = static_cast<float>(std::clamp(rain / 1600.0, 0.5, 1.4));
+    // Woods: the edge's own, more or less with the rain, none on rock, snow, sand, water or above the tree line.
+    const double wet = std::clamp(rain / std::max(startRain_, 100.0f), 0.0f, 1.4f);
+    const double treeLine = outerSmooth(2.0, 7.0, temp);
+    const double patch = 0.6 + 0.8 * outerFbm(seed_ + 25, x / 700.0, y / 700.0, 3);
+    f.trees = static_cast<float>(edgeTrees_ * wet * treeLine * patch * (1.0 - f.rock) * (1.0 - f.snow) * (1.0 - 0.85 * f.sand) * (f.sea ? 0.0 : 1.0));
+    return f;
+}
+
+OuterLandPoint OuterLand::mapPoint(int x, int y) const {
+    OuterLandPoint p;
+    const size_t i = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
+    p.ground = mapGround_[i];
+    p.waterLevel = mapWater_[i];
+    const uint8_t kind = mapKind_[i];
+    p.sand = kind == 1 ? 1.0f : 0.0f;
+    p.rock = kind == 2 ? 1.0f : 0.0f;
+    p.gravel = kind == 3 ? 1.0f : 0.0f;
+    p.fertility = mapFertility_[i];
+    p.trees = 0.0f;
+    p.outside = 0.0f;
+    return p;
+}
+
+OuterLandPoint OuterLand::at(double x, double y) const {
+    OuterLandPoint p;
+    if (width_ <= 0) {
+        p.waterLevel = kOuterNaN;
+        return p;
+    }
+    if (x >= 0.0 && y >= 0.0 && x < width_ && y < height_) {
+        return mapPoint(static_cast<int>(x), static_cast<int>(y));
+    }
+    double outside = 0.0;
+    int side = 0;
+    double along = 0.0;
+    const Near n = nearAt(x, y, outside, side, along);
+    const Far f = farAt(x, y, outside);
+    const double w = outerSmooth(0.0, settings_.edgeBlendM, outside);
+    // Right at the edge the exact corner heights, smoothing out over the first tens of metres.
+    const float nearGround = outerLerp(n.exactGround, n.ground, outerSmooth(0.0, 24.0, outside));
+    p.ground = outerLerp(nearGround, f.ground, w);
+    p.sand = outerLerp(n.sand, f.sand, w);
+    p.rock = outerLerp(n.rock, f.rock, w);
+    p.gravel = outerLerp(n.gravel, 0.0f, w);
+    p.snow = static_cast<float>(f.snow * w);
+    p.fertility = outerLerp(n.fertility, f.fertility, w);
+    p.trees = outerLerp(n.trees, f.trees, w);
+    p.outside = static_cast<float>(outside);
+    p.waterLevel = kOuterNaN;
+
+    // A river or lake that meets the edge runs on, wandering and narrowing to nothing.
+    if (outside < settings_.riverReachM && (n.water > 0.0f || n.exactWater == n.exactWater)) {
+        const double wander = (outerFbm(seed_ + 31 + static_cast<uint64_t>(side), outside / 260.0, 0.5, 3) - 0.5) * 2.0 *
+                              settings_.riverWanderM * outerSmooth(0.0, 150.0, outside);
+        const Near r = sideAt(side, along + wander);
+        const double need = 0.35 + 0.6 * outerSmooth(settings_.riverReachM * 0.5, settings_.riverReachM, outside);
+        const bool exact = outside < 2.0 && r.exactWater == r.exactWater;
+        if ((exact || r.water > need) && r.waterLevel == r.waterLevel) {
+            p.waterLevel = exact ? r.exactWater : r.waterLevel;
+            const float bed = std::min(r.exactGround, p.waterLevel - 0.4f);
+            p.ground = std::min(p.ground, outerLerp(bed, p.waterLevel - 1.5f, outerSmooth(0.0, 200.0, outside)));
+            p.trees = 0.0f;
+            p.sand = std::max(p.sand, 0.4f);
+        }
+    }
+    // The sea.
+    if (seaLevel_ == seaLevel_ && p.ground < seaLevel_ && !p.hasWater()) {
+        p.waterLevel = seaLevel_;
+        p.trees = 0.0f;
+    }
+    return p;
+}
+
+bool OuterLand::treeAt(int cellX, int cellY, uint32_t* variant) const {
+    if (width_ <= 0 || (cellX >= 0 && cellY >= 0 && cellX < width_ && cellY < height_)) {
+        return false;
+    }
+    // Only the middle cell of each block can hold a tree.
+    const auto floorDiv = [](int v, int d) { return v >= 0 ? v / d : -((-v + d - 1) / d); };
+    const int bx = floorDiv(cellX, kTreeBlock);
+    const int by = floorDiv(cellY, kTreeBlock);
+    if (cellX != bx * kTreeBlock + kTreeBlock / 2 || cellY != by * kTreeBlock + kTreeBlock / 2) {
+        return false;
+    }
+    const OuterLandPoint p = at(cellX + 0.5, cellY + 0.5);
+    if (p.hasWater() || p.trees <= 0.0f) {
+        return false;
+    }
+    const uint64_t h = outerHash(seed_ ^ outerHash((static_cast<uint64_t>(static_cast<uint32_t>(cellX)) << 32) | static_cast<uint32_t>(cellY)));
+    const double roll = static_cast<double>(h & 0xFFFFFFULL) / 16777216.0;
+    if (roll >= static_cast<double>(p.trees) * kTreeBlock * kTreeBlock) {
+        return false;
+    }
+    if (variant) {
+        *variant = static_cast<uint32_t>(h >> 32);
+    }
+    return true;
+}
+
+}  // namespace colony
