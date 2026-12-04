@@ -2980,6 +2980,10 @@ void saveMeleePart(Ar& ar, Melee& m) {
         ar.value("lightCombo", m.lightCombo);
         ar.value("lightAt", m.lightAt);
     }
+    if (ar.sectionVersion() >= 14) {  // melee skill tiers' dodge quota (sneed 2026-12-04)
+        ar.value("dodgeWindowFrom", m.dodgeWindowFrom);
+        ar.value("dodgesInWindow", m.dodgesInWindow);
+    }
 }
 
 template <typename Ar>
@@ -4062,7 +4066,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<uint8_t>(g.chosen) < kGaitCount && g.sprintSteps >= 0, "the save file has an impossible gait");
         });
     });
-    ar.section("melee", 13, [&] {
+    ar.section("melee", 14, [&] {
         saveParts(ar, "melee", e, &SaveEntity::melee, [&](Melee& m) { saveMeleePart(ar, m); });
         if (ar.sectionVersion() >= 8) {  // Elden Ring style stamina and poise (souls-combat.md)
             saveParts(ar, "stamina", e, &SaveEntity::stamina, [&](Stamina& st) {

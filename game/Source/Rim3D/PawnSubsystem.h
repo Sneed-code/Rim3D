@@ -112,6 +112,10 @@ struct FSimWornPiece
 	/** The colour of the stuff it is made of (linear); without one the mesh's own colour stays. */
 	bool bHasTint = false;
 	FLinearColor Tint = FLinearColor::White;
+	/** `visual.wornColor` (sRGB 0..1, linear here): the colour a MakeHuman garment is always drawn in (armour: marine green,
+	 *  cataphract steel), in place of the clothing colour picked from the item. */
+	bool bFixedColour = false;
+	FLinearColor FixedColour = FLinearColor::White;
 	/** 0 whole to 1 in tatters, in sixteenths: how many holes the cloth has. */
 	float Wear = 0.0f;
 	bool bHidesHair = false;
@@ -255,6 +259,8 @@ public:
 	UMaterialInterface* GetShinySkin(UMaterialInterface* Skin);
 	/** Puts the skin shine on a pawn's own skin instance (the bare skin under clothes). */
 	void ApplySkinShine(UMaterialInstanceDynamic* Instance);
+	/** The creator's random person seed for a person the sim made with no creator look: stable, from its looks (0 and up). */
+	static int32 RandomPersonSeed(const colony::PawnLooksView& View);
 	/** The looks a pawn's sim looks and lineage add up to. */
 	static FSimPawnLooks MakeLooks(const colony::PawnLooksView& View, const colony::DefDatabase* Defs);
 	/** What a pawn wears, from the snapshot (U16), and a number that changes whenever any of it does (cheap: no allocation). */

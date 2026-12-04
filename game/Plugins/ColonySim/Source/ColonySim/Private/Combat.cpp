@@ -148,6 +148,13 @@ struct CombatModel {
 
     float accuracyBySkill[21] = {};
     float accuracyDistance[4] = {3.0f, 12.0f, 25.0f, 40.0f};
+    // Skill tiers for computer-run people's shots (sneed 2026-12-04): from this Shooting skill on, a shot at a standing man
+    // hits with this chance, whatever the gun, range or weather; empty: RimWorld's accuracy (above).
+    std::vector<std::pair<int, float>> hitTiers;
+    float tierMissNear = 0.6f;  // a tiered miss is aimed this far to his side at least (metres)...
+    float tierMissFar = 1.4f;   // ...and at most
+    float tierMissDown = -0.2f; // and this far below to above the chest
+    float tierMissUp = 0.8f;
     float minHitChance = 0.0201f;
     int defaultSkill = 4;
     // How much of a standing man facing the shooter a shot lands on when its direction is picked
@@ -334,6 +341,16 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
             accuracyDistance[i] = combatNum(*rules, std::string("accuracyDistances.") + names[i], accuracyDistance[i]);
         }
         minHitChance = combatNum(*rules, "minHitChance", minHitChance);
+        for (size_t i = 0; i < rules->count("shootingHitTiers"); ++i) {
+            const std::string b = "shootingHitTiers." + std::to_string(i);
+            hitTiers.emplace_back(static_cast<int>(rules->integer((b + ".from").c_str(), 0)),
+                                  std::clamp(static_cast<float>(rules->number((b + ".hit").c_str(), 1.0)), 0.01f, 1.0f));
+        }
+        std::sort(hitTiers.begin(), hitTiers.end());
+        tierMissNear = combatNum(*rules, "shootingTierMiss.near", tierMissNear);
+        tierMissFar = std::max(tierMissNear, combatNum(*rules, "shootingTierMiss.far", tierMissFar));
+        tierMissDown = combatNum(*rules, "shootingTierMiss.down", tierMissDown);
+        tierMissUp = std::max(tierMissDown, combatNum(*rules, "shootingTierMiss.up", tierMissUp));
         defaultSkill = static_cast<int>(rules->integer("defaultShootingSkill", defaultSkill));
         playerSpreadDistance = combatNum(*rules, "playerSpreadDistance", playerSpreadDistance);
         playerSpreadFactor = combatNum(*rules, "playerSpreadFactor", playerSpreadFactor);
@@ -916,6 +933,20 @@ float CombatSystem::spread(DefId weapon, int skill, float distance, bool player,
     const float shooter = combatPowDistance(perShot, d);
     const float hit = std::clamp(shooter * gunAccuracy(d) * accuracyFactor, model_->minHitChance, 1.0f);
     return model_->radiusFor(hit) / d;
+}
+
+float CombatSystem::skillTierHit(Entity pawn, int skill) const {
+    const entt::registry& reg = things_.registry();
+    if (model_->hitTiers.empty() || !reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
+        return -1.0f;
+    }
+    float hit = model_->hitTiers.front().second;
+    for (const auto& [from, chance] : model_->hitTiers) {
+        if (skill >= from) {
+            hit = chance;
+        }
+    }
+    return hit;
 }
 
 bool CombatSystem::aimPoint(Entity pawn, float& x, float& y, float& z) const {
@@ -1719,11 +1750,26 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     const WeaponMods* mods = reg.try_get<WeaponMods>(gear->weapon);
     const float partsAccuracy = mods != nullptr ? mods->accuracy : 1.0f;
     const float quality = rangedAccuracyFactor(gear->weapon);
-    const Entity shot = fire(pawn, fx, fy, fz,
-                             (spread(weaponDef, skill, distance, s.player,
-                                    accuracyFactor * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
-                                         steady + s.recoil) * gun->spreadFactor,
-                             rng, kickUp, kickSide);
+    const float tierHit = s.player || s.target == kNoEntity ? -1.0f : skillTierHit(pawn, skill);
+    if (tierHit > 0.0f && rng.unit() >= tierHit) {
+        // Skill tiers (sneed 2026-12-04): a miss is aimed off the man on purpose, past his side or over his shoulder
+        // (never at his legs), so it flies by; it may still hit someone behind or the cover.
+        const float lx = fx - pos.x;
+        const float ly = fy - pos.y;
+        const float ll = std::max(0.01f, std::sqrt(lx * lx + ly * ly));
+        const float side = (rng.unit() < 0.5f ? -1.0f : 1.0f) * (model_->tierMissNear + rng.unit() * (model_->tierMissFar - model_->tierMissNear));
+        const float up = model_->tierMissDown + rng.unit() * (model_->tierMissUp - model_->tierMissDown);
+        fx += -ly / ll * side;
+        fy += lx / ll * side;
+        fz += up;
+    }
+    // Tiered: dead on at the (possibly moved) aim; a hit is a hit, a miss is a miss, whatever the gun, range or recoil.
+    const float slope = tierHit > 0.0f
+        ? 0.0f
+        : (spread(weaponDef, skill, distance, s.player,
+                  accuracyFactor * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
+               steady + s.recoil) * gun->spreadFactor;
+    const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide);
     if (shot != kNoEntity && s.player) {
         reg.get<Projectile>(shot).drawn = s.drawn;
     }
