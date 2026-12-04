@@ -222,6 +222,38 @@ namespace
 			B.Submit(colony::DestroyThingCommand{Item});
 		}
 	}
+
+	/** Two of each group of targets come dressed (sneed 2026-12-04): the nearest in marine armour and helmet over a shirt
+	 *  and trousers, the next in everyday clothes. The rest stay bare, for the hit and gore checks. */
+	void GunRangeDress(colony::Sim& Sim, colony::Entity Pawn, int32 Index, colony::CellPos At)
+	{
+		static const std::vector<const char*> Outfits[2] = {
+			{"Apparel_Pants", "Apparel_TShirt", "Apparel_MarineArmor", "Apparel_MarineHelmet"},
+			{"Apparel_Pants", "Apparel_ButtonShirt", "Apparel_Jacket"},
+		};
+		if (Index < 0 || Index >= 2)
+		{
+			return;
+		}
+		for (const char* Name : Outfits[Index])
+		{
+			const colony::DefId Def = Sim.defs().idOf("Things", Name);
+			if (!Def.valid())
+			{
+				continue;
+			}
+			const bool bStuffed = Sim.defs().get(Def).has("stuffCategories");
+			const char* Stuff = std::string(Name) == "Apparel_Jacket" ? "Leather_Plain" : "Cloth";
+			const colony::DefId StuffId = bStuffed ? Sim.defs().idOf("Things", Stuff) : colony::DefId{};
+			std::string Why;
+			const colony::Entity Item = Sim.apparel().make(Def, StuffId, -1, At, &Why);
+			std::string Error;
+			if (Item == colony::kNoEntity || !Sim.apparel().putOn(Pawn, Item, Error))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Gun range: %s would not go on a target (%s%s)"), UTF8_TO_TCHAR(Name), UTF8_TO_TCHAR(Why.c_str()), UTF8_TO_TCHAR(Error.c_str()));
+			}
+		}
+	}
 }
 
 void USmokeTestSubsystem::BuildGunRangePhases()
@@ -333,6 +365,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			const FSimPawnLooks From = View.looks >= 0 ? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(View.looks)], Defs) : FSimPawnLooks();
 			Pawns->SetLooksOverride(View.id, CreatorPeople::RandomLooks(T.Seed, true, From));
 			GunRangeStrip(*Sim, *B, View.id);
+			GunRangeDress(*Sim, View.id, i, colony::CellPos{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), 0});
 			B->Submit(colony::SetFactionCommand{View.id, 1});
 			// The far half walk across the field and back; the near half stand. In each half: one stands, one flees when
 			// hit, one fights back with her fists, one flees as soon as she sees you.

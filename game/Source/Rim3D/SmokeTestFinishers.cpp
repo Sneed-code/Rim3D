@@ -31,6 +31,7 @@
 #include "ColonySim/FightResponse.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Souls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -316,6 +317,8 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		{TEXT("finisher_knife"), "Melee_Knife", "Knife", true},
 		// The monosword (sneed 2026-11-30): its two-handed hack, and its plasma glow and light while it is in the hands.
 		{TEXT("finisher_monosword"), "Melee_Monosword", "Sword", false},
+		// The zeushammer at the downed (sneed 2026-12-04: "half way through the weapon goes upside down").
+		{TEXT("finisher_zeushammer"), "Melee_Zeushammer", "Club", false},
 	};
 	for (const FFinSmokeWeapon& Weapon : FinWeapons)
 	{
@@ -651,6 +654,184 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			if (Hits <= 0)
 			{
 				Fail(PhaseName + TEXT(": the finisher's blow did not land"));
+			}
+		});
+	}
+
+	// 2b. The zeushammer's strong attack at nobody (sneed 2026-12-04): a two-handed sledgehammer slam, the hammer's flat
+	// face landing on the ground in front, and the ground bursting in photographed dust. Side-on pictures through it.
+	{
+		const TSharedRef<int32> SlamShots = MakeShared<int32>(0);
+		const TSharedRef<int32> DustsAtStart = MakeShared<int32>(0);
+		const TSharedRef<int32> FramesAtStart = MakeShared<int32>(0);
+		const TSharedRef<float> SentAt = MakeShared<float>(-1.0f);
+		const TSharedRef<float> BestMiss = MakeShared<float>(1.0e9f);
+		const TSharedRef<FVector> CamEye = MakeShared<FVector>(FVector::ZeroVector);
+		const TSharedRef<FVector> CamLook = MakeShared<FVector>(FVector::ZeroVector);
+		const TSharedRef<int32> Logged = MakeShared<int32>(0);
+		const TSharedRef<int32> BurstsAtStart = MakeShared<int32>(0);
+		const TSharedRef<int32> Sends = MakeShared<int32>(0);
+		AddPhase(TEXT("zeus_slam"), [=, this]()
+		{
+			colony::Sim* Sim = MutableSim();
+			if (!Sim || State->Me == colony::kNoEntity)
+			{
+				return;
+			}
+			FinSmokeHeal(*Sim, State->Me);
+			const colony::Entity Item = Sim->things().spawn(std::string("Melee_Zeushammer"), State->Cell);
+			std::string Why;
+			if (!Sim->combat().equip(State->Me, Item, &Why))
+			{
+				Fail(FString::Printf(TEXT("zeus_slam: could not equip the zeushammer: %s"), UTF8_TO_TCHAR(Why.c_str())));
+			}
+			*SlamShots = 0;
+			*SentAt = -1.0f;
+			*BestMiss = 1.0e9f;
+			*DustsAtStart = Fight() ? Fight()->GetSurfaceDusts() : 0;
+			*FramesAtStart = Weapons()->GetImpaleFrames();
+			*BurstsAtStart = Weapons()->GetSlamBursts();
+			*Sends = 0;
+			*CamEye = FVector::ZeroVector;
+			*CamLook = FVector::ZeroVector;
+			*Logged = 0;
+		}, 1.0f, 6.0f, [=, this]()
+		{
+			colony::Sim* Sim = MutableSim();
+			ASimPawnActor* Actor = ActorOf(State->Me);
+			if (!Sim || !Actor)
+			{
+				return;
+			}
+			// Pressed once the body is free (the last phase's finisher can still be playing out), and again if the press
+			// was swallowed by it.
+			const colony::ThingView* MeNow = FinSmokeFind(*Bridge(), State->Me);
+			const bool bFree = MeNow && MeNow->meleePhase == colony::MeleePhase::Ready && !MeNow->motionClip.valid();
+			const bool bSwallowed = *SentAt >= 0.0f && PhaseTime - *SentAt > 0.5f && MeNow &&
+									static_cast<colony::SoulsAttack>(MeNow->meleeKind) != colony::SoulsAttack::Heavy && *Sends < 4;
+			if (bSwallowed)
+			{
+				*SentAt = -1.0f;
+				*SlamShots = 0;
+				*Logged = 0;
+				*CamEye = FVector::ZeroVector;
+				*CamLook = FVector::ZeroVector;
+			}
+			if (*SentAt < 0.0f && !bFree)
+			{
+				return;
+			}
+			if (*SentAt < 0.0f)
+			{
+				++*Sends;
+				colony::SoulsPress Heavy;
+				Heavy.heavy = true;
+				Heavy.hold = true;
+				std::string Why;
+				if (!Sim->melee().soulsAttack(State->Me, colony::kNoEntity, true, Heavy, &Why))
+				{
+					Fail(FString::Printf(TEXT("zeus_slam: no heavy: %s"), UTF8_TO_TCHAR(Why.c_str())));
+				}
+				*SentAt = PhaseTime;
+			}
+			// The camera fixed where the blow began: side on, a little high, looking at the spot in front.
+			if (CamLook->IsZero())
+			{
+				const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
+				const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+				FVector Feet = Actor->GetActorLocation();
+				if (const USkeletalMeshComponent* Body = Actor->GetBody(); Body && Body->GetBoneIndex(TEXT("foot_l")) != INDEX_NONE)
+				{
+					Feet.Z = Body->GetBoneLocation(TEXT("foot_l")).Z - 8.0;
+				}
+				*CamLook = Feet + Fwd * 70.0 + FVector(0.0, 0.0, 70.0);
+				*CamEye = *CamLook + Right * 480.0 + Fwd * 60.0 + FVector(0.0, 0.0, 60.0);
+				Notes.Add(FString::Printf(TEXT("zeus_slam camera: feet %s, actor %s, eye %.0f cm from the look point"), *Feet.ToString(), *Actor->GetActorLocation().ToString(), FVector::Dist(*CamEye, *CamLook)));
+			}
+			ViewFrom(*CamEye, (*CamLook - *CamEye).Rotation());
+			if (const colony::ThingView* Me = FinSmokeFind(*Bridge(), State->Me); Me && *Logged < 12 && PhaseTime - *SentAt >= 0.2f * static_cast<float>(*Logged))
+			{
+				const colony::MotionClip* C = Me->motionClip.valid() ? Sim->combat().motion().clip(Me->motionClip) : nullptr;
+				Notes.Add(FString::Printf(TEXT("zeus_slam %.1f s: kind %s phase %d clip %s at %.2f s rate %.2f, target %u, finisher %d; %s"), PhaseTime - *SentAt,
+					UTF8_TO_TCHAR(colony::soulsAttackName(static_cast<colony::SoulsAttack>(Me->meleeKind))), static_cast<int32>(Me->meleePhase),
+					C ? UTF8_TO_TCHAR(C->name.c_str()) : TEXT("-"), Me->motionTime, Me->motionRate, static_cast<uint32>(entt::to_integral(Me->meleeTarget)),
+					static_cast<int32>(Me->meleeFinisher), *Weapons()->GetPinDebug()));
+				++*Logged;
+			}
+			if (Weapons()->GetImpaleFrames() > *FramesAtStart && Weapons()->GetImpaleMiss() >= 0.0f)
+			{
+				*BestMiss = FMath::Min(*BestMiss, Weapons()->GetImpaleMiss());
+			}
+			const float T = PhaseTime - *SentAt;
+			if (*SlamShots < 16 && T >= 0.1f * static_cast<float>(*SlamShots))
+			{
+				Shot(FString::Printf(TEXT("zeus_slam_%02d"), *SlamShots));
+				++*SlamShots;
+			}
+		}, [=, this]()
+		{
+			const int32 Dusts = (Fight() ? Fight()->GetSurfaceDusts() : 0) - *DustsAtStart;
+			const int32 Frames = Weapons()->GetImpaleFrames() - *FramesAtStart;
+			const int32 Bursts = Weapons()->GetSlamBursts() - *BurstsAtStart;
+			Notes.Add(FString::Printf(TEXT("zeus_slam: %d landed frames, head %.1f cm off the ground at best, %d slam bursts, %d surface dust bursts"), Frames, *BestMiss, Bursts, Dusts));
+			PhaseNumbers.Add(TEXT("landed_frames"), Frames);
+			PhaseNumbers.Add(TEXT("head_off_ground_cm"), *BestMiss);
+			PhaseNumbers.Add(TEXT("surface_dusts"), Dusts);
+			if (Frames <= 0)
+			{
+				Fail(TEXT("zeus_slam: the hammer never landed flat on the ground"));
+			}
+			if (Bursts <= 0 || Dusts <= 0)
+			{
+				Fail(TEXT("zeus_slam: the slam threw up no dust"));
+			}
+		});
+	}
+
+	// 2c. Bullet strikes on the ground up close (sneed 2026-12-04: "white uncoloured polygons ... photo realistic dust"):
+	// a rifle round's impact every 0.6 s a metre and a half in front of a low camera, pictured 0.08 and 0.25 s after.
+	{
+		const TSharedRef<int32> Dusts = MakeShared<int32>(0);
+		const TSharedRef<int32> Made = MakeShared<int32>(0);
+		const TSharedRef<int32> Shots = MakeShared<int32>(0);
+		AddPhase(TEXT("impact_dust"), [=, this]()
+		{
+			*Dusts = Fight() ? Fight()->GetSurfaceDusts() : 0;
+			*Made = 0;
+			*Shots = 0;
+		}, 0.5f, 3.0f, [=, this]()
+		{
+			ASimPawnActor* Actor = ActorOf(State->Me);
+			if (!Actor || !Fight())
+			{
+				return;
+			}
+			const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+			const FVector Feet = Actor->GetActorLocation();  // a pawn actor stands on its feet
+			const FVector Spot = Actor->GetActorLocation() + Right * 250.0 + Fwd * 150.0;
+			const FVector Ground(Spot.X, Spot.Y, Feet.Z);
+			const FVector Eye = Ground - Fwd * 160.0 + Right * 60.0 + FVector(0.0, 0.0, 70.0);
+			ViewFrom(Eye, (Ground + FVector(0.0, 0.0, 15.0) - Eye).Rotation());
+			const float T = PhaseTime;
+			if (*Made < 4 && T >= 0.6f * static_cast<float>(*Made))
+			{
+				Fight()->SpawnMeleeImpact(colony::ProjectileHitKind::Ground, colony::kNoEntity, colony::kNoEntity, Ground, (Fwd + FVector(0.0, 0.0, -0.4)).GetSafeNormal(), -1, 12.0f);
+				++*Made;
+			}
+			const float Since = T - 0.6f * static_cast<float>(*Made - 1);
+			if (*Shots < *Made * 2 && Since >= (*Shots % 2 == 0 ? 0.08f : 0.25f))
+			{
+				Shot(FString::Printf(TEXT("impact_dust_%02d"), *Shots));
+				++*Shots;
+			}
+		}, [=, this]()
+		{
+			const int32 Got = (Fight() ? Fight()->GetSurfaceDusts() : 0) - *Dusts;
+			Notes.Add(FString::Printf(TEXT("impact_dust: %d impacts, %d drawn as surface dust"), *Made, Got));
+			if (Got < *Made)
+			{
+				Fail(TEXT("impact_dust: a ground impact drew no surface dust"));
 			}
 		});
 	}

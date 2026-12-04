@@ -105,7 +105,7 @@
       "Motion_TwoHand_ComboA1": "Overhead", "Motion_TwoHand_ComboA2": "Backhand", "Motion_TwoHand_ComboA3": "Forehand",
       "Motion_Hammer_Sweep": "Rising", "Motion_Hammer_Overhead": "Overhead", "Motion_TwoHand_LowCut": "Low",
       "Motion_Hammer_LowSweep": "Backhand", "Motion_Hammer_Heavy": "Forehand", "Motion_Hammer_ExecuteSpin": "Forehand",
-      "Motion_Hammer_LeapSlam": "Overhead", "Motion_Hammer_GroundSlam": "Overhead", "Motion_Hammer_JumpSlam": "Overhead", "Motion_Hammer_DownSmash": "Overhead",
+      "Motion_Hammer_LeapSlam": "Overhead", "Motion_Hammer_GroundSlam": "Overhead", "Motion_Hammer_SledgeSlam": "Overhead", "Motion_Hammer_JumpSlam": "Overhead", "Motion_Hammer_DownSmash": "Overhead",
       "Motion_SS_Riposte": "Thrust", "Motion_SS_HeavyDown": "Overhead", "Motion_TwoHand_Slash2": "Forehand", "Motion_TwoHand_Attack": "Overhead",
       "Motion_OneHand_ComboA1": "Forehand", "Motion_OneHand_ComboA2": "Backhand", "Motion_OneHand_ComboA3": "Overhead",
       "Motion_OneHand_ComboB1": "Forehand", "Motion_OneHand_ComboB2": "Rising", "Motion_OneHand_ComboB3": "Overhead", "Motion_OneHand_HeavyDiagonal": "Forehand"
@@ -128,7 +128,7 @@
     },
     "movesets": {
       "TwoHandHammer": {
-        "comment": "sneed 2026-12-01: the zeushammer two-handed, fluid, fast but balanced; heavies never hang in the air (noCharge); sneed 2026-12-03: the heavy is an overhead pull back then a slam forward into the ground (Motion_Hammer_GroundSlam; visual.groundSlam turns the head into the ground and bursts it); executions knock the head off. Clips: the Mixamo great sword pack, measured frame by frame (docs/design/souls-combat.md 'The zeushammer').",
+        "comment": "sneed 2026-12-01: the zeushammer two-handed, fluid, fast but balanced; heavies never hang in the air (noCharge); sneed 2026-12-03: the heavy is an overhead pull back then a slam forward into the ground (sneed 2026-12-04: a two-handed sledgehammer slam, Motion_Hammer_SledgeSlam, the great sword downward slash, not the axe pack's one-handed chop; visual.groundSlam turns the head into the ground and bursts it); executions knock the head off. Clips: the Mixamo great sword pack, measured frame by frame (docs/design/souls-combat.md 'The zeushammer').",
         "weapons": ["Melee_Zeushammer"],
         "speed": 0.8,
         "weaponPoise": 2,
@@ -143,7 +143,7 @@
         "heavyVsLight": 2.0,
         "clips": {
           "Light": ["Motion_TwoHand_ComboA1", "Motion_TwoHand_ComboA2", "Motion_TwoHand_ComboA3", "Motion_Hammer_Sweep", "Motion_Hammer_Overhead", "Motion_TwoHand_LowCut", "Motion_Hammer_LowSweep", "Motion_Hammer_Heavy", "Motion_Hammer_ExecuteSpin"],
-          "Heavy": ["Motion_Hammer_GroundSlam"],
+          "Heavy": ["Motion_Hammer_SledgeSlam"],
           "RunningHeavy": ["Motion_Hammer_LeapSlam"],
           "Jump": ["Motion_Hammer_JumpSlam"],
           "JumpHeavy": ["Motion_Hammer_JumpSlam"],

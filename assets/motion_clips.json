@@ -466,6 +466,15 @@
       "note": "zeushammer at the downed: the overhead smash, its head down at 0.72 s 0.4 m off the ground, turned onto the head (finisher aim)"
     },
     {
+      "defName": "Motion_Hammer_SledgeSlam",
+      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
+      "kind": "Attack",
+      "from": 0.0,
+      "to": 1.27,
+      "hitSeconds": 0.76,
+      "note": "zeushammer heavy (sneed 2026-12-04): a two-handed sledgehammer slam, raised high behind the head and brought over into the ground in front; Unreal lands the hammer's face flat on the ground (visual.groundSlam)"
+    },
+    {
       "defName": "Motion_Executed",
       "anim": "Mixamo/Injured/A_DizzyIdle",
       "kind": "Clip",

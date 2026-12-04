@@ -82,6 +82,8 @@ namespace
 	constexpr int32 OrdLandRing = 10;
 	constexpr int32 OrdAreaRing = 11;
 	constexpr int32 OrdAnimalRing = 12;
+	constexpr int32 OrdZoneTileSel = 13;
+	constexpr int32 OrdGrowTileSel = 14;
 	constexpr int32 OrdKeyScale = 10000;
 
 	constexpr int32 OrdMaxBuildOrigins = 600;
@@ -1893,7 +1895,11 @@ void UOrdersSubsystem::EnsureOverlayActor()
 		};
 		ZoneMaterial = Make(FLinearColor(OrdZoneColor.R, OrdZoneColor.G, OrdZoneColor.B, 0.30f));
 		GrowZoneMaterial = Make(FLinearColor(OrdGrowColor.R, OrdGrowColor.G, OrdGrowColor.B, 0.22f));
-		LandZoneMaterial = Make(FLinearColor(OrdLandColor.R, OrdLandColor.G, OrdLandColor.B, 0.16f));
+		LandZoneMaterial = Make(FLinearColor(OrdLandColor.R, OrdLandColor.G, OrdLandColor.B, 0.05f));
+		// Unselected zones: about 90% see-through in all. The tile is a thin two-sided box, so its top and bottom both
+		// blend in: 5% each (sneed 2026-12-04).
+		ZoneFaintMaterial = Make(FLinearColor(OrdZoneColor.R, OrdZoneColor.G, OrdZoneColor.B, 0.05f));
+		GrowZoneFaintMaterial = Make(FLinearColor(OrdGrowColor.R, OrdGrowColor.G, OrdGrowColor.B, 0.05f));
 		GhostGoodMaterial = Make(FLinearColor(0.15f, 0.85f, 0.25f, 0.42f));
 		GhostBadMaterial = Make(FLinearColor(0.95f, 0.18f, 0.15f, 0.42f));
 	}
@@ -1948,9 +1954,11 @@ UStaticMesh* UOrdersSubsystem::GetMarkMesh(int32 Kind, int32 TopCm)
 			Box(FVector3f(70.0f, 70.0f, 8.0f), FVector3f::ZeroVector, OrdDeconstructColor);
 			break;
 		case OrdZoneTile:
+		case OrdZoneTileSel:
 			Box(FVector3f(96.0f, 96.0f, 3.0f), FVector3f::ZeroVector, OrdZoneColor);
 			break;
 		case OrdGrowTile:
+		case OrdGrowTileSel:
 			Box(FVector3f(96.0f, 96.0f, 3.0f), FVector3f::ZeroVector, OrdGrowColor);
 			break;
 		case OrdGrowRing:
@@ -2069,17 +2077,46 @@ void UOrdersSubsystem::RebuildMarks(const USimSubsystem& Bridge)
 	}
 	(void)Buildings;
 	(void)TopOfPlant;
+	// Zones are nearly see-through unless selected; the selected one shows in full colour (sneed 2026-12-04).
+	TSet<uint64> PickedCells;
+	if (ZoneKind == EZoneKind::Stockpile || ZoneKind == EZoneKind::Growing)
+	{
+		TArray<colony::CellPos> Cells;
+		ZoneCells(Sim, Cells);
+		for (const colony::CellPos& Cell : Cells)
+		{
+			PickedCells.Add(OrdCellKey(Cell.x, Cell.y));
+		}
+	}
 	UMaterialInterface* ZoneDraw = ZoneMaterial.Get();
+	UMaterialInterface* ZoneFaint = ZoneFaintMaterial.Get();
 	for (const colony::CellPos& Cell : Snapshot.zoneCells)
 	{
-		Place(ZoneDraw ? OrdZoneTile : OrdZoneRing, 0, Cell.x, Cell.y, 2.0, ZoneDraw);
+		const bool bPicked = ZoneKind == EZoneKind::Stockpile && PickedCells.Contains(OrdCellKey(Cell.x, Cell.y));
+		if (!ZoneDraw || !ZoneFaint)
+		{
+			Place(OrdZoneRing, 0, Cell.x, Cell.y, 2.0, nullptr);
+		}
+		else
+		{
+			Place(bPicked ? OrdZoneTileSel : OrdZoneTile, 0, Cell.x, Cell.y, 2.0, bPicked ? ZoneDraw : ZoneFaint);
+		}
 		++Stats.ZoneCells;
 	}
 	// Growing zones: a faint green tile under the crop, so a freshly drawn field shows before anything is sown.
 	UMaterialInterface* GrowDraw = GrowZoneMaterial.Get();
+	UMaterialInterface* GrowFaint = GrowZoneFaintMaterial.Get();
 	for (const colony::CellPos& Cell : Snapshot.growingZoneCells)
 	{
-		Place(GrowDraw ? OrdGrowTile : OrdGrowRing, 0, Cell.x, Cell.y, 1.0, GrowDraw);
+		const bool bPicked = ZoneKind == EZoneKind::Growing && PickedCells.Contains(OrdCellKey(Cell.x, Cell.y));
+		if (!GrowDraw || !GrowFaint)
+		{
+			Place(OrdGrowRing, 0, Cell.x, Cell.y, 1.0, nullptr);
+		}
+		else
+		{
+			Place(bPicked ? OrdGrowTileSel : OrdGrowTile, 0, Cell.x, Cell.y, 1.0, bPicked ? GrowDraw : GrowFaint);
+		}
 		++Stats.GrowCells;
 	}
 	// The landing zone: a faint amber tile, a little above the others so it shows over a stockpile or field.
@@ -2186,6 +2223,12 @@ void UOrdersSubsystem::RefreshOverlay()
 			Pair.Value->SetVisibility(bShow);
 		}
 	}
+	const uint64 ZonePick = (static_cast<uint64>(ZoneKind) << 32) | SelectedZoneId;
+	if (ZonePick != OverlayZonePick)
+	{
+		OverlayZonePick = ZonePick;
+		OverlaySeconds = -1;  // picking a zone repaints it at once, paused too
+	}
 	if (OverlaySeconds != Snapshot.gameSeconds)
 	{
 		OverlaySeconds = Snapshot.gameSeconds;
@@ -2206,6 +2249,7 @@ void UOrdersSubsystem::RefreshOverlay()
 			Signature = OrdMix(Signature, OrdCellKey(Cell.x, Cell.y) ^ 0x67726F77ULL);
 		}
 		Signature = OrdMix(Signature, Snapshot.landingZoneChanges ^ 0x4C414E44ULL);
+		Signature = OrdMix(Signature, ZonePick ^ 0x5049434BULL);
 		for (const colony::CellPos& Cell : Snapshot.animalZoneCells)
 		{
 			Signature = OrdMix(Signature, OrdCellKey(Cell.x, Cell.y) ^ 0x414E494DULL);
@@ -2506,6 +2550,7 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 	DrawDragOutline(*Bridge);
 	DrawDraftMarkers(*Bridge);
 	DrawOrderRings(*Bridge);
+	DrawAllZoneOutlines(*Bridge);
 	DrawZoneOutline(*Bridge);
 	IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
 	if (!ShowUi || ShowUi->GetInt() != 0)

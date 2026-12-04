@@ -56,6 +56,10 @@ namespace SimPicking
 	 *  above the highest level shown (ULevelsSubsystem) are not hit. */
 	FSimPick PickFromRay(const USimSubsystem& Bridge, const FVector& Origin, const FVector& Direction);
 
+	/** Every thing the ray passes through before the ground or floor it lands on, nearest first, and that cell (a Cell pick, or
+	 *  none). For a click that cycles through what is at one spot (sneed 2026-12-04). */
+	void PickAllFromRay(const USimSubsystem& Bridge, const FVector& Origin, const FVector& Direction, TArray<colony::Entity>& OutThings, FSimPick& OutCell);
+
 	/** The cell the ray lands on at the height of level `Level`, ignoring every thing in the way (a cell for a drag of the architect
 	 *  menu on the level looked at, docs/design/orders.md); a Cell pick with its Location, or none. */
 	FSimPick PickGroundFromRay(const USimSubsystem& Bridge, const FVector& Origin, const FVector& Direction, int32 Level = 0);

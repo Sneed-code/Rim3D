@@ -56,6 +56,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
@@ -180,6 +181,91 @@ namespace
 		const FVector Local(FVector::DotProduct(D, Forward), FVector::DotProduct(D, Left), D.Z);
 		const FVector Outside(FMath::Max(0.0, FMath::Abs(Local.X) - H.bx), FMath::Max(0.0, FMath::Abs(Local.Y) - H.by), FMath::Max(0.0, FMath::Abs(Local.Z) - H.bz));
 		return static_cast<float>(Outside.Size() * 100.0);
+	}
+
+	/** What a hit struck, for its dust (sneed 2026-12-04: dust "matched to the surface hit"): a wall's or a floor's stuff,
+	 *  the ground's terrain, a tree's wood. `Tint` is set (and true returned through bTint) for a wall of coloured stone. */
+	EImpactDust FightImpactDust(const USimSubsystem* Bridge, colony::ProjectileHitKind Kind, colony::Entity Target, const FVector& At, FLinearColor& Tint, bool& bTint)
+	{
+		bTint = false;
+		if (Kind == colony::ProjectileHitKind::Plant)
+		{
+			return EImpactDust::Wood;
+		}
+		if (Kind == colony::ProjectileHitKind::Rock)
+		{
+			return EImpactDust::Stone;
+		}
+		const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+		const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+		if (!Sim || !Defs)
+		{
+			return Kind == colony::ProjectileHitKind::Building ? EImpactDust::Stone : EImpactDust::Soil;
+		}
+		const auto FromSurface = [&](const colony::Def& Def, EImpactDust Otherwise)
+		{
+			const std::string Surface = Def.text("visual.surface");
+			if (Surface == "steel" || Surface == "plasteel" || Surface == "uranium" || Surface == "metal")
+			{
+				return EImpactDust::Metal;
+			}
+			if (Surface == "wood")
+			{
+				return EImpactDust::Wood;
+			}
+			if (!Surface.empty())
+			{
+				if (Def.has("visual.color"))
+				{
+					Tint = FLinearColor(static_cast<float>(Def.numberAt("visual.color", 0, 0.4)), static_cast<float>(Def.numberAt("visual.color", 1, 0.4)),
+								 static_cast<float>(Def.numberAt("visual.color", 2, 0.4))) * 0.8f;
+					bTint = true;
+				}
+				return EImpactDust::Stone;
+			}
+			return Otherwise;
+		};
+		if (Kind == colony::ProjectileHitKind::Building)
+		{
+			const colony::ThingView* Wall = Target != colony::kNoEntity ? Bridge->GetCurrentSnapshot().find(Target) : nullptr;
+			if (Wall && Wall->stuff.valid())
+			{
+				return FromSurface(Defs->get(Wall->stuff), EImpactDust::Stone);
+			}
+			return Wall ? FromSurface(Defs->get(Wall->def), EImpactDust::Stone) : EImpactDust::Stone;
+		}
+		// The ground: its floor, else its terrain.
+		const FVector Local = (At - Bridge->GetWorldOrigin()) / 100.0;
+		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
+		if (!Sim->map().inBounds(Cell))
+		{
+			return EImpactDust::Soil;
+		}
+		if (const colony::DefId Floor = Sim->floors().at(Cell); Floor.valid())
+		{
+			const std::string Step = colony::soundStepCue(*Defs, Floor);
+			if (Step == "Step_Wood")
+			{
+				return EImpactDust::Wood;
+			}
+			if (Step == "Step_Metal")
+			{
+				return EImpactDust::Metal;
+			}
+			return EImpactDust::Stone;
+		}
+		switch (Sim->map().terrain(Cell))
+		{
+			case colony::Terrain::Sand: return EImpactDust::Sand;
+			case colony::Terrain::Rock:
+			case colony::Terrain::RoughStone: return EImpactDust::Stone;
+			case colony::Terrain::Water:
+			case colony::Terrain::ShallowWater: return EImpactDust::Water;
+			case colony::Terrain::Marsh:
+			case colony::Terrain::Mud: return EImpactDust::Mud;
+			case colony::Terrain::UpperFloor: return EImpactDust::Wood;
+			default: return EImpactDust::Soil;
+		}
 	}
 
 	void FightText(const FString& Text)
@@ -756,10 +842,19 @@ void UFightSubsystem::SpawnBurst(EFightParticle Kind, const FVector& At, const F
 	}
 }
 
+// Grit and paint knocked off plate: a faint grey puff of the photographed smoke, never the old boxes (sneed 2026-12-04).
+void UFightSubsystem::SpawnMetalDust(const FVector& At, const FVector& Back, float Strength)
+{
+	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	{
+		Blast->AddSurfaceImpact(At, Back, Back, Strength, EImpactDust::Metal);
+	}
+}
+
 void UFightSubsystem::SpawnMachineDebris(const FVector& At)
 {
 	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, 14, 520.0f, 0.9f, 2.5f, 0.5f, 980.0f);
-	SpawnBurst(EFightParticle::Chip, At, FVector::UpVector, 8, 380.0f, 0.8f, 6.0f, 1.2f, 980.0f);
+	SpawnMetalDust(At, FVector::UpVector, 1.2f);
 	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, 6, 300.0f, 1.0f, 2.0f, 0.25f, 0.0f);
 	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, 5, 80.0f, 0.6f, 14.0f, 1.6f, -40.0f);
 	// The part's plating comes away too and clatters to the ground (sneed 2026-12-03: "lose plate parts").
@@ -784,7 +879,7 @@ void UFightSubsystem::SpawnMachineHit(const FVector& At, const FVector& Directio
 			// A round off plate: a tight bright cone back the way it came, a few slower embers, a fleck of paint.
 			SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(14.0f * Strength), 900.0f, 0.45f, 2.2f, 0.25f, 980.0f);
 			SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(5.0f * Strength), 300.0f, 0.9f, 3.0f, 0.6f, 980.0f);
-			SpawnBurst(EFightParticle::Chip, At, Back, 3, 260.0f, 0.7f, 1.6f, 0.6f, 980.0f);
+			SpawnMetalDust(At, Back, 0.5f);
 			break;
 		case EMachineHit::Sharp:
 		{
@@ -792,15 +887,14 @@ void UFightSubsystem::SpawnMachineHit(const FVector& At, const FVector& Directio
 			const FVector Along = FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
 			SpawnBurst(EFightParticle::Spark, At, (Along + Back * 0.4f).GetSafeNormal(), FMath::RoundToInt(22.0f * Strength), 700.0f, 0.35f, 2.4f, 0.4f, 980.0f);
 			SpawnBurst(EFightParticle::Spark, At, (-Along + Back * 0.4f).GetSafeNormal(), FMath::RoundToInt(8.0f * Strength), 500.0f, 0.4f, 2.0f, 0.35f, 980.0f);
-			SpawnBurst(EFightParticle::Chip, At, Back, 4, 240.0f, 0.8f, 2.0f, 0.6f, 980.0f);
+			SpawnMetalDust(At, Back, 0.6f);
 			FlashScale = 0.8f;
 			break;
 		}
 		case EMachineHit::Blunt:
 			// A club or hammer on plate: a heavy burst all round the blow, grit and paint knocked off, a puff of dust.
 			SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(26.0f * Strength), 620.0f, 1.0f, 3.0f, 0.45f, 980.0f);
-			SpawnBurst(EFightParticle::Chip, At, Back, FMath::RoundToInt(8.0f * Strength), 360.0f, 0.9f, 3.5f, 0.9f, 980.0f);
-			SpawnBurst(EFightParticle::Dust, At, Back, 4, 140.0f, 0.7f, 10.0f, 0.7f, 60.0f);
+			SpawnMetalDust(At, Back, Strength);
 			FlashScale = 1.2f;
 			break;
 	}
@@ -902,7 +996,7 @@ void UFightSubsystem::SpawnMachineBreakdown(const FVector& At, float SizeScale)
 	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, FMath::RoundToInt(40.0f * Size), 700.0f, 1.2f, 3.0f, 0.7f, 980.0f);
 	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, FMath::RoundToInt(12.0f * Size), 420.0f, 1.4f, 3.0f, 0.3f, 0.0f);
 	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, FMath::RoundToInt(10.0f * Size), 120.0f, 0.8f, 24.0f * Size, 3.0f, -60.0f);
-	SpawnBurst(EFightParticle::Chip, At, FVector::UpVector, FMath::RoundToInt(12.0f * Size), 420.0f, 1.0f, 4.0f, 1.2f, 980.0f);
+	SpawnMetalDust(At, FVector::UpVector, 1.5f * Size);
 	SpawnMachinePlates(At, FMath::RoundToInt(3.0f + 2.0f * Size), Size);
 	if (Lights.Num() > 0)
 	{
@@ -1186,38 +1280,35 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 	switch (Tracer.HitKind)
 	{
 		case colony::ProjectileHitKind::Ground:
+		case colony::ProjectileHitKind::Rock:
+		case colony::ProjectileHitKind::Building:
+		case colony::ProjectileHitKind::Plant:
 		{
-			// Soil (sneed 2026-11-23: "realistic dirt, not poofs"): clods and grit thrown up in a cone and falling back,
-			// and the soil jet and haze from the explosions' smoke sprites.
+			// Photographed dust in the colour of what was struck, for every gun, bow and blade (sneed 2026-12-04: "still
+			// do white uncolored polygons hitting ground etc environment, fix this for all weapons everywhere to be photo
+			// realistic dust"). The old clods and chips were boxes in a flat vertex colour, lit white by the sun.
+			FLinearColor Tint;
+			bool bTint = false;
+			const EImpactDust Dust = FightImpactDust(BridgeSource.Get(), Tracer.HitKind, Tracer.Target, At, Tint, bTint);
 			const float Strength = FMath::Clamp(Tracer.Amount / 12.0f, 0.5f, 2.0f);
-			const FVector Kick = (FVector::UpVector * 1.4f + Back * 0.5f).GetSafeNormal();
-			SpawnBurst(EFightParticle::Dust, At, Kick, FMath::RoundToInt(10.0f * Strength), 520.0f, 0.45f, 2.6f, 0.9f, 980.0f);
-			SpawnBurst(EFightParticle::Dust, At, Kick, FMath::RoundToInt(16.0f * Strength), 380.0f, 0.6f, 1.2f, 0.7f, 980.0f);
-			if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+			const bool bFlat = Tracer.HitKind == colony::ProjectileHitKind::Ground;
+			const FVector Normal = bFlat ? FVector::UpVector : (Back + FVector::UpVector * 0.3f).GetSafeNormal();
+			++SurfaceDusts;
+			UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+			if (!Blast || !Blast->AddSurfaceImpact(At, Normal, Back, Strength, Dust, bTint ? &Tint : nullptr))
 			{
-				Blast->AddDirtImpact(At, FVector::UpVector, Strength);
+				SpawnBurst(EFightParticle::Smoke, At, Normal, 3, 60.0f, 0.5f, 5.0f, 0.8f, -30.0f);
 			}
-			else
+			if (Dust == EImpactDust::Metal)
 			{
-				SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, 3, 60.0f, 0.5f, 5.0f, 0.8f, -30.0f);
+				SpawnBurst(EFightParticle::Spark, At, Back + FVector::UpVector * 0.3f, 10, 520.0f, 0.7f, 2.2f, 0.35f, 980.0f);
+			}
+			else if (Dust == EImpactDust::Stone && !bFlat)
+			{
+				SpawnBurst(EFightParticle::Spark, At, Back, 3, 450.0f, 0.6f, 2.0f, 0.25f, 980.0f);
 			}
 			break;
 		}
-		case colony::ProjectileHitKind::Rock:
-			SpawnBurst(EFightParticle::Dust, At, Back + FVector::UpVector * 0.5f, 6, 280.0f, 0.8f, 8.0f, 0.8f, 980.0f);
-			SpawnBurst(EFightParticle::Chip, At, Back + FVector::UpVector * 0.5f, 5, 380.0f, 0.7f, 5.0f, 0.7f, 980.0f);
-			SpawnBurst(EFightParticle::Spark, At, Back, 3, 450.0f, 0.6f, 2.5f, 0.3f, 980.0f);
-			break;
-		case colony::ProjectileHitKind::Building:
-			SpawnBurst(EFightParticle::Spark, At, Back + FVector::UpVector * 0.3f, 8, 480.0f, 0.7f, 2.5f, 0.35f, 980.0f);
-			SpawnBurst(EFightParticle::Chip, At, Back + FVector::UpVector * 0.3f, 6, 320.0f, 0.8f, 5.0f, 0.7f, 980.0f);
-			SpawnBurst(EFightParticle::Dust, At, Back, 3, 120.0f, 0.6f, 9.0f, 0.7f, 100.0f);
-			break;
-		case colony::ProjectileHitKind::Plant:
-			// A tree's trunk (docs/design/structure-damage.md): bark and wood chips, a puff of dust, no sparks.
-			SpawnBurst(EFightParticle::Chip, At, Back + FVector::UpVector * 0.4f, 9, 340.0f, 0.9f, 5.0f, 0.8f, 980.0f);
-			SpawnBurst(EFightParticle::Dust, At, Back, 3, 110.0f, 0.6f, 8.0f, 0.6f, 100.0f);
-			break;
 		case colony::ProjectileHitKind::Armor:
 			SpawnBurst(EFightParticle::Spark, At, Back, 12, 560.0f, 0.9f, 3.0f, 0.35f, 980.0f);
 			if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
@@ -2392,15 +2483,16 @@ void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Gr
 {
 	++GroundSlams;
 	const FVector Up = FVector::UpVector;
-	// Dust and grit thrown out round the spot, low and wide; a column of it up the middle.
-	for (int32 i = 0; i < 10; ++i)
+	// Photographed dust in the ground's own colour: a ring racing out low, a column up the middle, grit and haze (sneed
+	// 2026-12-04: "hammer hits into the ground make the polygon white dust, not dirt or whatever it hits").
+	FLinearColor Tint;
+	bool bTint = false;
+	const EImpactDust Dust = FightImpactDust(BridgeSource.Get(), colony::ProjectileHitKind::Ground, colony::kNoEntity, Ground, Tint, bTint);
+	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>(); !Blast || !Blast->AddSlamImpact(Ground, Direction, 1.0f, Dust))
 	{
-		const float Angle = 2.0f * PI * static_cast<float>(i) / 10.0f;
-		const FVector Out = (FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) + Up * 0.25f).GetSafeNormal();
-		SpawnBurst(EFightParticle::Dust, Ground + Out * 20.0f, Out, 3, 420.0f, 0.35f, 26.0f, 1.4f, 120.0f);
+		SpawnBurst(EFightParticle::Smoke, Ground, Up, 6, 120.0f, 0.6f, 20.0f, 1.4f, -30.0f);
 	}
-	SpawnBurst(EFightParticle::Dust, Ground, Up, 8, 260.0f, 0.5f, 40.0f, 1.8f, 60.0f);
-	SpawnBurst(EFightParticle::Chip, Ground, (Up + Direction * 0.4f).GetSafeNormal(), 14, 520.0f, 0.9f, 2.5f, 0.9f, 980.0f);
+	++SurfaceDusts;
 	SpawnGroundDecal(Ground, 45.0f);
 	// The weapon's own electricity (the zeushammer), bigger than on a body: it all goes into the ground.
 	SpawnWeaponHitFx(Attacker, colony::kNoEntity, Ground + Up * 8.0f, -Up, 1.8f);
