@@ -31,6 +31,7 @@
 #include "ColonySim/FightResponse.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Souls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -665,6 +666,10 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		const TSharedRef<int32> FramesAtStart = MakeShared<int32>(0);
 		const TSharedRef<float> SentAt = MakeShared<float>(-1.0f);
 		const TSharedRef<float> BestMiss = MakeShared<float>(1.0e9f);
+		const TSharedRef<FVector> CamEye = MakeShared<FVector>(FVector::ZeroVector);
+		const TSharedRef<FVector> CamLook = MakeShared<FVector>(FVector::ZeroVector);
+		const TSharedRef<int32> Logged = MakeShared<int32>(0);
+		const TSharedRef<int32> BurstsAtStart = MakeShared<int32>(0);
 		AddPhase(TEXT("zeus_slam"), [=, this]()
 		{
 			colony::Sim* Sim = MutableSim();
@@ -684,6 +689,10 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			*BestMiss = 1.0e9f;
 			*DustsAtStart = Fight() ? Fight()->GetSurfaceDusts() : 0;
 			*FramesAtStart = Weapons()->GetImpaleFrames();
+			*BurstsAtStart = Weapons()->GetSlamBursts();
+			*CamEye = FVector::ZeroVector;
+			*CamLook = FVector::ZeroVector;
+			*Logged = 0;
 		}, 1.5f, 3.5f, [=, this]()
 		{
 			colony::Sim* Sim = MutableSim();
@@ -704,11 +713,24 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 				}
 				*SentAt = PhaseTime;
 			}
-			const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
-			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
-			const FVector Look = Actor->GetActorLocation() + Fwd * 70.0;
-			const FVector Eye = Look + Right * 330.0 + FVector(0.0, 0.0, 60.0);
-			ViewFrom(Eye, (Look - Eye).Rotation());
+			// The camera fixed where the blow began: side on, a little high, looking at the spot in front.
+			if (CamLook->IsZero())
+			{
+				const FVector Fwd = Actor->GetActorForwardVector().GetSafeNormal2D();
+				const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+				*CamLook = Actor->GetActorLocation() + Fwd * 60.0 - FVector(0.0, 0.0, 20.0);
+				*CamEye = *CamLook + Right * 300.0 + Fwd * 40.0 + FVector(0.0, 0.0, 90.0);
+			}
+			ViewFrom(*CamEye, (*CamLook - *CamEye).Rotation());
+			if (const colony::ThingView* Me = FinSmokeFind(*Bridge(), State->Me); Me && *Logged < 12 && PhaseTime - *SentAt >= 0.2f * static_cast<float>(*Logged))
+			{
+				const colony::MotionClip* C = Me->motionClip.valid() ? Sim->combat().motion().clip(Me->motionClip) : nullptr;
+				Notes.Add(FString::Printf(TEXT("zeus_slam %.1f s: kind %s phase %d clip %s at %.2f s rate %.2f, target %u, finisher %d; %s"), PhaseTime - *SentAt,
+					UTF8_TO_TCHAR(colony::soulsAttackName(static_cast<colony::SoulsAttack>(Me->meleeKind))), static_cast<int32>(Me->meleePhase),
+					C ? UTF8_TO_TCHAR(C->name.c_str()) : TEXT("-"), Me->motionTime, Me->motionRate, static_cast<uint32>(entt::to_integral(Me->meleeTarget)),
+					static_cast<int32>(Me->meleeFinisher), *Weapons()->GetPinDebug()));
+				++*Logged;
+			}
 			if (Weapons()->GetImpaleFrames() > *FramesAtStart && Weapons()->GetImpaleMiss() >= 0.0f)
 			{
 				*BestMiss = FMath::Min(*BestMiss, Weapons()->GetImpaleMiss());
@@ -723,7 +745,8 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 		{
 			const int32 Dusts = (Fight() ? Fight()->GetSurfaceDusts() : 0) - *DustsAtStart;
 			const int32 Frames = Weapons()->GetImpaleFrames() - *FramesAtStart;
-			Notes.Add(FString::Printf(TEXT("zeus_slam: %d landed frames, head %.1f cm off the ground at best, %d surface dust bursts"), Frames, *BestMiss, Dusts));
+			const int32 Bursts = Weapons()->GetSlamBursts() - *BurstsAtStart;
+			Notes.Add(FString::Printf(TEXT("zeus_slam: %d landed frames, head %.1f cm off the ground at best, %d slam bursts, %d surface dust bursts"), Frames, *BestMiss, Bursts, Dusts));
 			PhaseNumbers.Add(TEXT("landed_frames"), Frames);
 			PhaseNumbers.Add(TEXT("head_off_ground_cm"), *BestMiss);
 			PhaseNumbers.Add(TEXT("surface_dusts"), Dusts);
@@ -731,7 +754,7 @@ void USmokeTestSubsystem::BuildFinishersPhases()
 			{
 				Fail(TEXT("zeus_slam: the hammer never landed flat on the ground"));
 			}
-			if (Dusts <= 0)
+			if (Bursts <= 0 || Dusts <= 0)
 			{
 				Fail(TEXT("zeus_slam: the slam threw up no dust"));
 			}

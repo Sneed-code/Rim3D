@@ -333,23 +333,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 	}
 
 	UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
-	// The zeushammer's strong attack (sneed 2026-12-03: "an over head pull back then slam into the ground forward"): the
-	// head goes into the ground in front, hit or miss (ImpaleAim turns it down there), and the ground bursts.
-	if (Attacker && Fight && Event.count != 3)
-	{
-		const colony::ThingView* Hitter = Bridge->GetCurrentSnapshot().find(Event.thing);
-		const colony::SoulsAttack Kind = Hitter ? static_cast<colony::SoulsAttack>(Hitter->meleeKind) : colony::SoulsAttack::None;
-		const bool bHeavy = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
-							Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
-		if (bHeavy && Hitter->weapon.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(Hitter->weapon).flag("visual.groundSlam", false))
-		{
-			FVector Ground;
-			if (WeaponSlamGround(*Attacker, Ground))
-			{
-				Fight->SpawnGroundSlam(Event.thing, Ground, Attacker->GetActorForwardVector());
-			}
-		}
-	}
 	float Stop = 0.0f;
 	if (bHit)
 	{
@@ -2335,7 +2318,19 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 		const colony::ThingView* Struck = Bridge->GetCurrentSnapshot().find(View.meleeTarget);
 		bLowBlow = Struck && (Struck->downed || Struck->dead || Struck->knockedDown);
 	}
-	const bool bImpale = (bRiposte || bLowBlow) && (View.meleePhase != colony::MeleePhase::Ready || bOwnFinisher) &&
+	// A strong attack with a ground slam weapon (defs `visual.groundSlam`, the zeushammer) is always the sledgehammer slam,
+	// a body lying in front or not (sneed 2026-12-04: "the strong attack ... hasn't changed at all": near any body on
+	// the ground it was drawn as a low blow and never slammed).
+	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
+	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
+						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
+	const bool bSlamHeavy = Sim && bSlamKind && View.meleeFinisher == 0 && View.weapon.valid() && Bridge->GetDefs() &&
+							Bridge->GetDefs()->get(View.weapon).flag("visual.groundSlam", false);
+	if (!bSlamHeavy || View.meleePhase == colony::MeleePhase::Ready)
+	{
+		Pawn.bSlamBurst = false;
+	}
+	const bool bImpale = !bSlamHeavy && (bRiposte || bLowBlow) && (View.meleePhase != colony::MeleePhase::Ready || bOwnFinisher) &&
 		!(View.meleeFinisher != 0 && !bOwnFinisher);
 	if (!bImpale)
 	{
@@ -2394,11 +2389,7 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 	// a sledgehammer, the head's flat face leads the whole way down and lands flat on the ground in front, the haft
 	// sloping up to the hands (sneed 2026-12-03: "you make it hit the ground with the top of the hammer, not its smashing
 	// face, like these guys working"). It used to turn the haft's line at the ground, so the head's top end struck.
-	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
-	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
-						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
-	if (Sim && !bImpale && bSlamKind && View.weapon.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(View.weapon).flag("visual.groundSlam", false) &&
-		View.motionClip.valid() && !Pawn.PinTip.IsNearlyZero())
+	if (bSlamHeavy && View.motionClip.valid() && !Pawn.PinTip.IsNearlyZero())
 	{
 		const colony::MotionClip* Clip = Sim->combat().motion().clip(View.motionClip);
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
@@ -2465,6 +2456,18 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 				const FVector Wanted = bFlip ? -FaceGoal : FaceGoal;
 				const FQuat Landed = Pawn.bHeadAlongZ ? FRotationMatrix::MakeFromXZ(HaftGoal, Wanted).ToQuat() : FRotationMatrix::MakeFromXY(HaftGoal, Wanted).ToQuat();
 				Result = FQuat::Slerp(Rolled, Landed, LandW);
+				// The ground bursts where the head comes down, once a blow (dust in the ground's colour, the scorch, the
+				// zeushammer's arcs, the thump): drawn here, where the head really lands, hit or miss.
+				if (LandW > 0.9f && !Pawn.bSlamBurst)
+				{
+					Pawn.bSlamBurst = true;
+					++SlamBursts;
+					if (UFightSubsystem* SlamFight = GetWorld()->GetSubsystem<UFightSubsystem>())
+					{
+						const FVector Head = Grip + Landed.GetAxisX() * Haft;
+						SlamFight->SpawnGroundSlam(View.id, FVector(Head.X, Head.Y, Ground.Z), Line);
+					}
+				}
 				if (LandW > 0.95f)
 				{
 					++ImpaleFrames;
