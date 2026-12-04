@@ -2,6 +2,9 @@
 
 Updated 2026-12-04.
 
+Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
+30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
+
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
 mannequins**: only people from the character screen had a person's body, so raiders (and traders and wanderers everywhere)
