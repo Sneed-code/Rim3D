@@ -1105,8 +1105,9 @@ void ASimPawnActor::AdvanceJump(float GameDelta)
 	}
 	const float Left = JumpTotalSeconds() - JumpAge;
 	// The touch-down's lead: the landing clip's own time from its start to its feet on the ground, at least a short blend.
-	// At most 0.15 s of the clip before its impact: its hips come down by themselves there, on top of the body's own fall.
-	const float Lead = FMath::Clamp(JumpLandContact, 0.05f, 0.15f);
+	// A short blend only, never more of the clip before its impact: its legs reach down and its hips come down there by
+	// themselves, on top of the body's own fall (PC: 0.15 s of it threw a run's hips 15 cm in a frame).
+	const float Lead = 0.05f;
 	// The take-off animation runs out before the ground comes: the fall loop holds the body in the air.
 	if (Anim && !bJumpFalling && !bJumpLanding && JumpAge > JumpStartLength - 0.15f && Left > Lead + 0.1f)
 	{
