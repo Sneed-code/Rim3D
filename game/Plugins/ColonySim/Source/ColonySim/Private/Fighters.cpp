@@ -581,7 +581,10 @@ void FighterSystem::step() {
         if (now() < f.dodgeUntil) {
             continue;  // out of the way of a shot: the plan waits until it has passed
         }
-        if (dive(pawn, f) || dodge(pawn, f)) {
+        // Skill tiers (sneed 2026-12-04): amateur and trained melee fighters just charge; they don't step out of a shot's
+        // way or juke a gun aimed at them.
+        const MeleeAiTier* tier = melee_ != nullptr && weaponRange(pawn) <= 0.0f ? melee_->aiTier(pawn) : nullptr;
+        if (dive(pawn, f) || ((tier == nullptr || tier->dodgeShots) && dodge(pawn, f)) || (tier != nullptr && jukeAim(pawn, f))) {
             continue;
         }
         if (f.mode == FightMode::Rescue) {
@@ -1242,6 +1245,13 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     // With an enemy already at arm's length there is no getting away on foot: it stands and fights (F8).
     if (f.fallingBack && !scared && melee_ != nullptr && threatCount > 0 && threats[0].d <= melee_->reach(pawn) + melee_->rules().standGround) {
         f.fallingBack = false;
+    }
+    // Skill tiers (sneed 2026-12-04): an amateur or trained melee fighter has little self-preservation: it charges in
+    // and keeps at it, hurt or outnumbered (an order to fall back, or a wimp's fright, still holds).
+    if (melee_ != nullptr && weaponRange(pawn) <= 0.0f && !f.retreat && now() >= f.cowerUntil) {  // a wimp still runs
+        if (const MeleeAiTier* tier = melee_->aiTier(pawn); tier != nullptr && !tier->selfPreservation) {
+            f.fallingBack = false;
+        }
     }
     // A cornered raider has nowhere left to go: it never backs off again (its last stand, real-time-combat.md).
     if (const Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && raider->cornered && !f.retreat) {
@@ -2320,6 +2330,76 @@ bool FighterSystem::dodge(Entity pawn, Fighter& f) {
             e.thing = pawn;
             e.def = reg.get<Thing>(pawn).def;
             e.target = threat->shot;
+            e.cell = n;
+            events_->push_back(std::move(e));
+        }
+        return true;
+    }
+    return false;
+}
+
+bool FighterSystem::jukeAim(Entity pawn, Fighter& f) {
+    entt::registry& reg = things_.registry();
+    const MeleeAiTier* tier = melee_ != nullptr ? melee_->aiTier(pawn) : nullptr;
+    if (tier == nullptr || tier->jukeAim <= 0.0f || f.mode != FightMode::Fight || melee_->winding(pawn) ||
+        combat_.motion().moving(pawn) || combat_.rollLocked(pawn) || (reg.try_get<Health>(pawn) != nullptr && reg.get<Health>(pawn).downed)) {
+        return false;
+    }
+    Melee& m = reg.get_or_emplace<Melee>(pawn);
+    if (now() < m.nextFootworkAt) {
+        return false;
+    }
+    const Position pos = reg.get<Position>(pawn);
+    // The gunman aiming at it, nearest first; none within reach of a blow (that is footwork's business).
+    Entity aimer = kNoEntity;
+    float best = 0.0f;
+    for (const auto [e, shooter, sp] : reg.view<const Shooter, const Position>().each()) {
+        if (e == pawn || shooter.target != pawn || shooter.phase != ShotPhase::Aiming || sp.level != pos.level) {
+            continue;
+        }
+        const float d = fightDist(sp.x, sp.y, pos.x, pos.y);
+        if (d < 3.0f) {
+            continue;
+        }
+        if (aimer == kNoEntity || d < best) {
+            aimer = e;
+            best = d;
+        }
+    }
+    if (aimer == kNoEntity) {
+        return false;
+    }
+    // One choice per aim: the next no sooner than a second and a half on.
+    m.nextFootworkAt = now() + 45;
+    Rng rng(splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL) ^ 0x10CEULL));
+    if (rng.unit() >= tier->jukeAim) {
+        return false;
+    }
+    const Position& sp = reg.get<Position>(aimer);
+    const float lx = pos.x - sp.x;
+    const float ly = pos.y - sp.y;
+    const float first = rng.unit() < 0.5f ? 1.0f : -1.0f;
+    const CellPos here = cellOf(pos);
+    for (const float sign : {first, -first}) {
+        // Across the gun's line, a little forward (it keeps closing in).
+        const Dir8Step d = dir8Step(dir8Toward(-ly * sign - lx * 0.4f, lx * sign - ly * 0.4f));
+        const CellPos n{here.x + d.dx, here.y + d.dy, here.level};
+        if (!map_.walkable(n) || map_.obstacleDm(n) > 0 || map_.isDoor(n) ||
+            !straightWalkIsClear(map_, pos.x, pos.y, fightCentre(n.x), fightCentre(n.y), kPawnRadius, here.level)) {
+            continue;
+        }
+        stop(pawn, f);
+        stepTo(pawn, n);
+        f.dodgeUntil = now() + 12;
+        f.nextPlan = std::min(f.nextPlan, f.dodgeUntil);
+        ++jukes_;
+        if (events_ != nullptr) {
+            Event e;
+            e.type = EventType::PawnAction;
+            e.action = PawnAction::Dodge;
+            e.thing = pawn;
+            e.def = reg.get<Thing>(pawn).def;
+            e.target = aimer;
             e.cell = n;
             events_->push_back(std::move(e));
         }

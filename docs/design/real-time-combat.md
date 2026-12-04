@@ -187,3 +187,37 @@ is a phase 2 candidate.
 
 Every number above lives in `data/defs/Rules/MeleeRules.json` or `FighterRules.json` (and `data/tuning.json`
 multipliers), so making skill matter more or less, the AI quicker or slower, or raiders braver is a data edit.
+
+## Skill tiers (sneed 2026-12-04)
+
+sneed: "add to the AI melee 1-4 = amateur meleers, they don't dodge or have good AI. 5-8 they dodge at least once every 30
+seconds in combat (roll) but only backwards. 9-12 they dodge at least 3 times, smarter AI and sideways to try and fight in
+melee. 13-16 high level AI for melee, good movement to be hard to hit. 17+ best AI you can get for melee. Shooting: 1-4
+accuracy is low, 33% hit rate, 5-8 50%, 9-12 66%, 13-16 80%, 17+ flawless. This is independent of the actual advantages.
+The melee fighters 1-8 basically just charge you and don't have great self-preservation save rolling; beyond that they are
+smart, move around and won't be sitting ducks to people who fire on them."
+
+Only computer-run people (a `Colonist` with skills, not the one the player runs); animals and machines keep the old AI.
+Skill still makes swings faster and harder and shots kick less (the "actual advantages"); the tiers are on top.
+
+**Shooting** (`CombatRules.shootingHitTiers`, `CombatSystem::skillTierHit`): each shot of a computer-run person rolls
+the tier's chance (33/50/66/80/100%). A hit is aimed dead on (no spread, no recoil; a moving target is still led with the
+skill's lead error); a miss is aimed on purpose 0.6 to 1.4 m to the man's side and from 0.2 m below to 0.8 m above his
+chest (`shootingTierMiss`), never at his legs, so it flies past (and may hit someone behind him, or the cover). At 20 m
+in the test: 29%, 49%, 68%, 81% and 99%. A crouched man or one behind cover is hit less, as he shows less. Empty list:
+RimWorld's accuracy by skill, gun and range as before.
+
+**Melee** (`MeleeRules.aiTiers`, `MeleeSystem::aiTier`):
+
+| Melee skill | Tier | Dodges | Movement |
+|---|---|---|---|
+| 0-4 | amateur | none | charges, no footwork, never backs off, doesn't step out of slow shots |
+| 5-8 | trained | rolls straight back, at least once in every 30 s it is fought in (`dodgesPer30s` 1) | charges as above |
+| 9-12 | skilled | rolls aside (mostly across, a little back) at least 3 times in 30 s, parries | footwork, backs off when hurt, steps out of slow shots, sidesteps a gun aimed at it while closing in (35%) |
+| 13-16 | expert | at least 5 in 30 s: rolls from heavy blows, steps back or aside from the rest, parries; reads blows 15% quicker | more footwork, jukes guns 60% |
+| 17+ | master | at least 8 in 30 s, reads 30% quicker, defends 25% more often | most footwork, jukes guns 90% |
+
+The quota: in each 30 s window (`dodgeWindowSteps`) the first `dodgesPer30s` blows it reads in time are dodged for sure;
+past that it defends by `defendChanceBySkill` times the tier's `defend`. Rolls keep their cooldown (`rollEverySteps`).
+The juke (`FighterSystem::jukeAim`): a melee fighter closing on a gunman aiming at it steps one cell across the line (and
+a little forward), at most once a second and a half. Tests: `Tests/SkillTierTests.cpp`.
