@@ -250,7 +250,7 @@ namespace
 		const bool bHovered = ImGui::IsItemHovered();
 		ImDrawList* Draw = ImGui::GetWindowDrawList();
 		Draw->AddRectFilled(Min, Max, ImGui::GetColorU32(bActive ? ColonyHud::AccentDark() : (bHovered ? ColonyHud::ButtonHover() : ColonyHud::PanelBg())), 4.0f * Scale);
-		Draw->AddRect(Min, Max, ImGui::GetColorU32(bActive ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), 4.0f * Scale, 0, FMath::Max(1.0f, Scale));
+		Draw->AddRect(Min, Max, ImGui::GetColorU32(bActive ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), 4.0f * Scale, FMath::Max(1.0f, Scale));
 		const float TextSize = ImGui::GetFontSize() * 0.78f;
 		TArray<FString> Lines;
 		Label.ParseIntoArray(Lines, TEXT("\n"));
@@ -627,6 +627,7 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 				}
 			}
 			ColonyHud::Tip(TEXT("Play as them, in third person."));
+		}
 		ImGui::End();
 	}
 
