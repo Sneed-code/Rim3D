@@ -114,6 +114,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["cancel"] = moveCmd->cancel;
         return j;
     }
+    if (const auto* draftOrder = std::get_if<DraftOrderCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(draftOrder->pawn);
+        j["target"] = entt::to_integral(draftOrder->target);
+        j["order"] = static_cast<int>(draftOrder->order);
+        return j;
+    }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(setRepair->thing);
         j["repair"] = setRepair->repair;
@@ -747,6 +753,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
                                           std::is_same_v<Type, SetRepairCommand> ||
+                                          std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
@@ -2223,6 +2230,19 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
             c.rot = static_cast<Rot4>(rot);
             out.command = c;
+            return true;
+        }
+        if (type == "DraftOrder") {
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            int order = 0;
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "target", target, where) || !r.integer(j, "order", order, where)) {
+                return false;
+            }
+            if (order < 0 || order > static_cast<int>(DraftOrder::Arrest)) {
+                return r.fail(where + ".order must be 0 to 3");
+            }
+            out.command = DraftOrderCommand{static_cast<Entity>(pawn), static_cast<Entity>(target), static_cast<DraftOrder>(order)};
             return true;
         }
         if (type == "SetRepair") {

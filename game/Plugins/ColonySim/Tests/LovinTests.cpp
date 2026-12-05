@@ -128,12 +128,12 @@ const ThingView* lovinView(const Snapshot& snap, Entity pawn) { return snap.find
 
 }  // namespace
 
-TEST_CASE("Lovin: the double bed is real data with two slots, unlocked by complex furniture") {
+TEST_CASE("Lovin: the double bed is real data with two slots, no research needed (sneed 2026-12-05)") {
     const Def* bed = lovinDefs()->find("Things", "DoubleBed");
     LOVIN_REQUIRE(bed != nullptr);
     CHECK(bed->flag("building.bed"));
     CHECK(bed->integer("building.sleepingSlots") == 2);
-    CHECK(bed->text("researchPrerequisite") == "ComplexFurniture");
+    CHECK(bed->text("researchPrerequisite").empty());
 }
 
 TEST_CASE("Lovin: partners in one double bed have lovin, stay in bed for it, and are glad afterwards") {

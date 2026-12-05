@@ -100,7 +100,7 @@ namespace
 		TEXT("UI.LogBoxes"), 0, TEXT("1 logs each box's width (BOXWIDTH) and stops boxes holding their widths, to measure them."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorldAndArgs GHudTabCommand(
-		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage); no name closes it."),
+		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint); no name closes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
@@ -380,6 +380,7 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::Quests: return TEXT("Quests");
 		case EHudTab::World: return TEXT("World");
 		case EHudTab::Inventory: return TEXT("Storage");  // sneed 2026-11-25: was "Inventory"; the enum and the icon name keep the old word
+		case EHudTab::Blueprint: return TEXT("Blueprint");
 		default: return TEXT("");
 	}
 }
@@ -1057,6 +1058,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::Quests: ColonyHud::Tip(TEXT("Offers waiting for an answer, quests under way and finished ones")); break;
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
+				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
 				default: break;
 			}
 			ImGui::SameLine();

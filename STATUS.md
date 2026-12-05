@@ -7,6 +7,24 @@ walk onto another tile's map, the game can draw that map** instead of the colony
 take control) go to it. The view follows your own colonist from map to map; console `Sim.ViewMap TILE` (and -1 for home)
 switches by hand. Saves and replays keep these orders. Smoke test `othermap`. Next: shuttle flights over the planet.
 
+The game folder stays on main (sneed, 2026-12-05; tools, `setup/update.md`): `C:\Dev\Rim3D` had been left on a thread's
+test branch, so updates skipped the day's merges. **`update.py` now puts the game folder back on main** (local changes
+stashed, nothing lost) or stops loudly, a new **"Update and play CRASHLANDED" desktop shortcut** always works whatever
+branch the folder is on, and **every thread updates the game headlessly after merging** (no game launch, no pop-ups).
+
+Drafting, selection rings and repair (sneed, 2026-12-05; sim, Unreal, data; `fighters.md` "Drafted orders" and "Hostile
+response", `prisoners.md`, `construction.md` "Unowned buildings", `orders.md`): **things that aren't the colony's**
+(the crash's ship chunks, ruined walls, a siege's works) can't be repaired and show no Repair button. **Deconstruct**
+no longer draws a separate red ring: the selection ring turns red while the marked building is selected. **Drafted
+pawns** have no red ring, and **every selection ring is half as thick**. **Double beds** need no research. **A drafted
+colonist's right click** on an enemy attacks it; on anyone else or a building it opens a small menu: attack (friends
+too, and walls: it walks up and hits or shoots them), arrest (a pawn on its feet; RimWorld's 60% + 7.5% per Social
+chance, else a colonist goes berserk and a visitor breaks free), rescue, capture and tend. The pawn stays drafted and
+holds where the job ends; a mental break still ends the draft. **Hostile response** per colonist (the "Hostiles" button
+under Draft): Attack (fights until the threat is gone, then back to work), Flee (to shelter) or Ignore (works on); a
+"work here" order beats it. **Double click** a thing in the overseer view to select every one of its kind on screen
+(plans with plans, built with built).
+
 A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
 `panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
 menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are
@@ -47,6 +65,12 @@ as a tall cream band and followed the shoulders' skin out as a plate with fins; 
 body still at its root, so the lower neck is destroyed) with a flush, neck-wide cap.
 **The dark patch over one pawn's chest and groin** was her long hair's shadow, traced through the hair as grainy speckles;
 hair no longer shadows the body (it keeps its own self-shadow).
+
+Saved blueprints and hotkeys (sneed, 2026-12-05; sim, Unreal; `blueprints.md`): **a new Blueprint tab** after Storage.
+Set blueprint, drag over walls, doors, furniture and floors (built or planned), press Enter and name it: it is saved as
+a file outside the save games, so every game has it. Up to 25 saved ones show as buttons bottom left; pick one, R turns
+it, click to paste it as plans. **A selected thing's order keys win** over the Build menu's letters (C cancels a
+selected plan even with the Structure tiles open), and **dragging a zone or building no longer drops the selection**.
 
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.

@@ -7,6 +7,8 @@
     "moodFactor": [[0, 0.2], [50, 1.0], [100, 1.5]],
     "negotiationBase": 0.5,
     "negotiationPerLevel": 0.05,
+    "arrestSuccessBase": 0.6,
+    "arrestSuccessPerLevel": 0.075,
     "defaultSkillLevel": 8,
     "chatIntervalSeconds": 21600,
     "chatWorkSeconds": 360,

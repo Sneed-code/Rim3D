@@ -252,3 +252,29 @@ steps as cover.md says.
 - Leaning is a one-cell step: the body is in the open cell while it shoots. Finer lean (part of the
   body out) waits for hitboxes that can lean.
 - Trees and plants as cover come with C2's plants in the obstacle layer; doors open and close with C5.
+
+## Drafted orders (sneed 2026-12-05)
+
+A drafted colonist is an RTS unit: it doesn't roam or work, and a mental break still ends the draft. Besides move and
+attack, the player may give it:
+
+- **Attack anyone or anything**: `AttackOrderCommand` takes any living pawn, its own side included, or a building with hit
+  points (`Fighter::forcedBuilding`, drafted only). For a building it walks to the nearest free cell beside it and swings
+  (the swing's trace takes the building's hit points, structure-damage.md), or with a gun shoots it from where it sees its
+  face. The order ends when the building is down; the pawn then holds there.
+- **Rescue, capture, tend, arrest**: `DraftOrderCommand {pawn, target, order}`. `JobSystem::orderDraftJob` finds the first
+  work on that target any enabled work type offers that makes a job of the kind (Rescue, CapturePrisoner, TendPatient) and
+  starts it; `Fighter::onJob` makes the fighter AI wait while the job system runs the job, and when it ends the pawn holds
+  where it is, still drafted. Arrest sets the ArrestOrder first (a pawn on its feet only; a downed one is captured) and may
+  be resisted (prisoners.md).
+
+Unreal: a drafted colonist's right click on an enemy on its feet attacks it at once; on anyone else (a friend, a visitor,
+the downed) or a building it opens a small menu of what it may do there. No red ring is drawn round drafted pawns.
+
+## Hostile response (sneed 2026-12-05)
+
+Per colonist, set from the selected colonist's "Hostiles" button: **Attack** (FightResponse Attack, the default: the alarm
+calls it up by its defense role and stands it down when the threat is gone, and it goes back to work), **Flee**
+(FleeOnSight: the alarm sends it to shelter whatever its role) or **Ignore** (it works on through the alarm and when hit).
+A "work here" order (ForcedWork) beats the response: a colonist called up but not drafted leaves the fight for it, and the
+alarm leaves it be until the order is done. Unarmed colonists with no defense plan still shelter (unless set to Fists).

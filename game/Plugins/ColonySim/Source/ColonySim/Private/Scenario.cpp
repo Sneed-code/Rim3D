@@ -1,6 +1,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Raids.h"
@@ -564,7 +565,8 @@ void Sim::startScenario() {
                 continue;
             }
             const Rot4 rot = static_cast<Rot4>(rng.below(4));
-            if (things_->spawn(def, cells[index], 1, rot) != kNoEntity) {
+            if (const Entity chunk = things_->spawn(def, cells[index], 1, rot); chunk != kNoEntity) {
+                things_->registry().emplace_or_replace<Unowned>(chunk);  // the crash's wreckage: nobody's to repair
                 used.insert(map_.index(cells[index]));
                 --left;
                 index += 150;  // the next one further out

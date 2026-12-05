@@ -16,6 +16,38 @@ Double-click **`C:\Dev\Rim3D\tools\update-and-play.bat`** (close the game first)
 
 `tools\play.bat` starts the title screen without updating.
 
+### Desktop shortcut: "Update and play CRASHLANDED"
+
+`Update and play CRASHLANDED.bat` on sneed's desktop (source: `tools/desktop/`) is the always-works button. It lives
+outside the game folder, so it runs whatever branch the folder was left on: it waits for a running update, puts
+`C:\Dev\Rim3D` back on `main` (changes in tracked files go to a named `git stash`, the branch stays, nothing is lost),
+then runs `tools\update-and-play.bat`. When `tools/desktop/` changes, the thread that merged it copies the new file to
+the desktop.
+
+## The game folder stays on main (all threads)
+
+`C:\Dev\Rim3D` is always on `main`. Never check out a PR branch there: build and test PRs in a separate clone
+(`C:\Dev\Rim3D-<thread>`, plugins copied, not junctioned). On 2026-12-05 a thread left it on its test branch and every
+update printed "not main: not pulling", so sneed played without the day's merges. `update.py` now guards this: in the
+game folder (`C:\Dev\Rim3D`, `RIM3D_PLAY_FOLDER` overrides) it stashes tracked changes, switches to `main` and pulls; if
+it can't switch it stops with exit code 2 and a loud message. Test clones on other branches are still left alone
+(`--main` switches any copy).
+
+## After every merge: headless update (all threads, standing)
+
+Once your PR is merged, update sneed's game yourself so sneed never has to (sneed, 2026-11-29 and 2026-12-05): through
+the PC session, in `C:\Dev\Rim3D`, run
+
+```
+python tools\update.py
+```
+
+That pulls `main`, builds at low priority and runs the changed art steps. **No game launch and no pop-up windows**: never
+run `update-and-play.bat` or `play.bat` for this. It waits by itself if another update holds `update.lock`; never delete
+the lock or start a second one alongside. Respect PC hours (from 10am Queensland time), bedtime (wrapped by 11:30pm) and
+one Unreal job at a time (wait for another thread's build or test to finish). Say in your reply that the game is updated
+(or what failed). If the update fails, fix it in a follow-up PR rather than leaving the game broken.
+
 If an update is already running (one Claude started after a merge, or an earlier click), the new click **waits for it to
 finish** before going on and starting the game (`game/Saved/ArtSteps/update.lock` holds the running update's process id).
 It used to say "close it first" and offer to play at once, and a game started while the explosion art was being baked
@@ -60,7 +92,7 @@ changed on every update and ran again for nothing.
 ## Test copies (Claude only)
 
 PR test builds on the PC still use separate clones (`pc-standing-ok`), but nobody plays from them, and
-`update.py` never pulls a copy that is not on `main`.
+`update.py` never pulls a test copy that is not on `main` (the game folder itself is switched back to `main`, above).
 
 ## Letting Claude update without a typed OK
 
