@@ -1,4 +1,5 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/Replay.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
@@ -1567,6 +1568,21 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* cancelEarth = std::get_if<CancelEarthworksCommand>(&command)) {
         if (construction_->cancelEarthworks(cancelEarth->area) == 0) {
             commandFailed(id, "no earthworks planned there");
+        }
+        return;
+    }
+    if (const auto* onMap = std::get_if<MapCommand>(&command)) {
+        // For another map (outland.md step 3): handed to that map's sim, applied on its next step.
+        Sim* other = otherMap(onMap->tile);
+        Command inner;
+        if (other == nullptr) {
+            commandFailed(id, "there is no map on that tile");
+        } else if (!commandFromText(onMap->command, inner, error)) {
+            commandFailed(id, "that isn't a command: " + error);
+        } else if (std::holds_alternative<MapCommand>(inner)) {
+            commandFailed(id, "a map command can't hold another");
+        } else {
+            other->submit(std::move(inner));
         }
         return;
     }

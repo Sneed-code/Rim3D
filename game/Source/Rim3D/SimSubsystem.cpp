@@ -21,7 +21,9 @@
 #include "ProtagonistSubsystem.h"
 #include "TitleStage.h"
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/OtherMaps.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Version.h"
@@ -33,6 +35,17 @@ DEFINE_LOG_CATEGORY_STATIC(LogColonySim, Log, All);
 
 namespace
 {
+	FAutoConsoleCommandWithWorldAndArgs GSimViewMapCommand(
+		TEXT("Sim.ViewMap"), TEXT("Sim.ViewMap TILE: draw the map of that world tile (colonists went there); -1 the colony's own."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr; Bridge && Args.Num() > 0)
+			{
+				Bridge->SetFollowProtagonist(false);
+				Bridge->ViewMap(FCString::Atoi(*Args[0]));
+			}
+		}));
+
 	// After a long hitch the sim catches up by at most this many steps, so one slow frame can't stall the next.
 	constexpr double SimBridgeMaxCatchUpSteps = static_cast<double>(colony::kStepsPerRealSecondAt1x) * 3.0;
 	// What the whole sim may cost in one frame at 3x (Stage 1 target).
@@ -357,9 +370,83 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	return bDefsOk;
 }
 
+const colony::Sim* USimSubsystem::ViewedSim() const
+{
+	if (Sim && ViewedTile >= 0)
+	{
+		if (const colony::Sim* Other = Sim->otherMap(ViewedTile))
+		{
+			return Other;
+		}
+	}
+	return Sim.get();
+}
+
+colony::Sim* USimSubsystem::ViewedSimMutable()
+{
+	return const_cast<colony::Sim*>(ViewedSim());
+}
+
+bool USimSubsystem::ViewMap(int32 Tile)
+{
+	if (!Sim || (Tile >= 0 && Sim->otherMap(Tile) == nullptr))
+	{
+		return false;
+	}
+	if (Tile == ViewedTile)
+	{
+		return true;
+	}
+	ViewedTile = Tile;
+	++SimGeneration;
+	ViewedSim()->writeSnapshot(Current);
+	Previous = Current;
+	BlendAlpha = 0.0f;
+	UE_LOG(LogColonySim, Display, TEXT("Viewing %s"), Tile < 0 ? TEXT("the colony's map") : *FString::Printf(TEXT("the map of tile %d"), Tile));
+	return true;
+}
+
+void USimSubsystem::FollowProtagonist()
+{
+	if (!Sim || !bFollowProtagonist)
+	{
+		return;
+	}
+	// The player's own colonist: on the colony's map, or away on another tile's (its AwayPawn names the tile).
+	const auto IsProtagonistOn = [](const colony::Sim& OnSim)
+	{
+		for (const auto [E, C] : OnSim.things().registry().view<const colony::Colonist>().each())
+		{
+			if (C.protagonist && OnSim.things().spawned(E))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	if (IsProtagonistOn(*ViewedSim()))
+	{
+		return;
+	}
+	if (ViewedTile >= 0 && IsProtagonistOn(*Sim))
+	{
+		ViewMap(-1);
+		return;
+	}
+	for (const colony::OtherMap& Other : Sim->otherMaps())
+	{
+		if (Other.tile != ViewedTile && Other.sim && IsProtagonistOn(*Other.sim))
+		{
+			ViewMap(Other.tile);
+			return;
+		}
+	}
+}
+
 void USimSubsystem::ResetAfterSimChange()
 {
 	++SimGeneration;
+	ViewedTile = -1;
 	// Both snapshots start as the current state, so nothing blends from an empty map.
 	Sim->writeSnapshot(Current);
 	Previous = Current;
@@ -456,11 +543,12 @@ void USimSubsystem::RunSteps(int64 Steps)
 			{
 				Swap(Previous, Current);  // the old newest becomes the one before it
 			}
-			Sim->writeSnapshot(Index == Steps - 1 ? Current : Previous);
+			ViewedSim()->writeSnapshot(Index == Steps - 1 ? Current : Previous);
 			SnapshotMs += (FPlatformTime::Seconds() - SnapshotStart) * 1000.0;
 		}
 	}
 
+	FollowProtagonist();
 	const double FrameMs = (FPlatformTime::Seconds() - FrameStart) * 1000.0;
 	WindowSteps += Steps;
 	WindowStepMs += StepMsTotal;
@@ -479,8 +567,22 @@ void USimSubsystem::RunSteps(int64 Steps)
 
 void USimSubsystem::HandleEvents()
 {
+	// The colony's events, then the viewed map's own when it is another (its sounds, failures and deaths).
+	std::vector<const colony::Event*> All;
 	for (const colony::Event& Event : Sim->events())
 	{
+		All.push_back(&Event);
+	}
+	if (ViewedSim() != Sim.get())
+	{
+		for (const colony::Event& Event : ViewedSim()->events())
+		{
+			All.push_back(&Event);
+		}
+	}
+	for (const colony::Event* EventPtr : All)
+	{
+		const colony::Event& Event = *EventPtr;
 		++EventCount;
 		if (Event.type == colony::EventType::CommandFailed)
 		{
@@ -959,7 +1061,24 @@ bool USimSubsystem::HandleKey(const FKey& Key)
 
 uint64 USimSubsystem::Submit(colony::Command Command)
 {
-	return Sim ? Sim->submit(std::move(Command)) : 0;
+	if (!Sim)
+	{
+		return 0;
+	}
+	// Viewing another map: map orders go there inside a MapCommand; colony-wide ones (caravans, time, research,
+	// the narrator) stay with the colony.
+	const bool bColonyWide = std::holds_alternative<colony::CaravanCommand>(Command) ||
+		std::holds_alternative<colony::SkipNightCommand>(Command) || std::holds_alternative<colony::FastTravelCommand>(Command) ||
+		std::holds_alternative<colony::CancelSkipCommand>(Command) || std::holds_alternative<colony::SetDayLengthCommand>(Command) ||
+		std::holds_alternative<colony::SetNarratorCommand>(Command) || std::holds_alternative<colony::SetResearchCommand>(Command) ||
+		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
+		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
+		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command);
+	if (ViewedTile >= 0 && ViewedSim() != Sim.get() && !bColonyWide)
+	{
+		return Sim->submit(colony::MapCommand{ViewedTile, colony::commandToText(Command)});
+	}
+	return Sim->submit(std::move(Command));
 }
 
 bool USimSubsystem::ApplyPregameCommands()
@@ -1008,7 +1127,7 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 		// Riding a drone (its seat, aircraft.md), mid-vault, -climb, -fall or -roll, standing on a wall's top or a roof, or hanging from an edge (its feet hangM
 		// under it, though its level is the top's): the sim's own height for the feet,
 		// kept relative to its ground as a wall climb's is.
-		const float GroundSimM = Sim->map().heightAt(View.x, View.y, 0);
+		const float GroundSimM = ViewedSim()->map().heightAt(View.x, View.y, 0);
 		return SimToWorld(View.x, View.y, 0) + FVector(0.0, 0.0, (View.z - GroundSimM) * 100.0);
 	}
 	if (View.climb <= 0.0f || !Sim)
@@ -1019,14 +1138,14 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 	{
 		// Up a wall the sim gives the height itself (on the face, then over the top: docs/design/climbing.md), measured
 		// from its own ground; kept relative to that so the body sits on the drawn terrain the same way.
-		const float GroundSimM = Sim->map().heightAt(View.x, View.y, 0);
+		const float GroundSimM = ViewedSim()->map().heightAt(View.x, View.y, 0);
 		return SimToWorld(View.x, View.y, 0) + FVector(0.0, 0.0, (View.z - GroundSimM) * 100.0);
 	}
 	// The link the pawn is on: one end on its level, and the pawn on the line between the two ends' middles.
 	const FVector2D At(View.x, View.y);
 	const colony::LevelLink* Best = nullptr;
 	double BestDistance = 0.75;
-	for (const colony::LevelLink& Link : Sim->map().levelLinks())
+	for (const colony::LevelLink& Link : ViewedSim()->map().levelLinks())
 	{
 		if (Link.low.level != View.level && Link.high.level != View.level)
 		{
@@ -1057,7 +1176,7 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 
 FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 {
-	const float GroundM = Sim ? SimBridgeGroundHeight(Sim->map(), X, Y) : 0.0f;
+	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) : 0.0f;
 	return WorldOrigin + FVector(X * 100.0, Y * 100.0, (GroundM + Level * SimBridgeLevelHeightM) * 100.0);
 }
 

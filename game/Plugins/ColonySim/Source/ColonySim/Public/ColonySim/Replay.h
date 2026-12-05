@@ -52,6 +52,10 @@ private:
 // Steps a sim made from `replay.settings` (and not stepped yet) up to step `endStep` (the game
 // second with the 48-minute day),
 // feeding it the replay's commands.
+// One command as a replay line (JSON text, step 0) and back; MapCommand carries commands for another map this way.
+COLONY_API std::string commandToText(const Command& command);
+COLONY_API bool commandFromText(const std::string& text, Command& out, std::string& error);
+
 COLONY_API void playReplay(const Replay& replay, Sim& sim, int64_t endStep);
 
 struct ReplayCheck {
