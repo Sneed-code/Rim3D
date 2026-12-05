@@ -2,6 +2,8 @@
 
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -12,7 +14,9 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "BuildingSubsystem.h"
 #include "ColonyHudSubsystem.h"
+#include "HandsOnSubsystem.h"
 #include "HoldDraw.h"
 #include "InventoryPanelSubsystem.h"
 #include "KeyBindings.h"
@@ -20,15 +24,19 @@
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "SimPicking.h"
 #include "SimSubsystem.h"
 #include "SoftContactSubsystem.h"
 
+#include "ColonySim/Commands.h"
 #include "ColonySim/Snapshot.h"
 
 namespace
 {
 	TAutoConsoleVariable<float> GFreeHandMaxGrabKg(TEXT("FreeHand.MaxGrabKg"), 40.0f,
 		TEXT("Heaviest loose thing (or ragdoll part) the free hand takes hold of with physics, kg."), ECVF_Default);
+	TAutoConsoleVariable<int32> GFreeHandFirstPerson(TEXT("FreeHand.FirstPerson"), 1,
+		TEXT("1: free hand mode (J) looks through the colonist's eyes (sneed 2026-12-04); 0: the third-person view."), ECVF_Default);
 	TAutoConsoleVariable<float> GFreeHandMouse(TEXT("FreeHand.MouseSpeed"), 1.0f, TEXT("How fast the mouse moves the free hand."), ECVF_Default);
 
 	constexpr float FreeHandGrabRadius = 14.0f;   // cm round the palm a loose thing is taken from
@@ -41,6 +49,11 @@ namespace
 	constexpr float FreeHandKneelBelow = 60.0f;   // cm over the ground: a point wanted lower than this, the body kneels
 	constexpr float FreeHandStandAbove = 85.0f;   // and stands again once it is wanted higher than this
 	constexpr float FreeHandLostCm = 70.0f;       // a held thing pulled this far from the palm is let go (stuck)
+	constexpr float FreeHandItemReach = 20.0f;    // cm from the palm to a sim item's drawn box for the grip to take it
+	constexpr double FreeHandItemSize = 12.0;     // cm, the longest side a sim item is drawn at in the hand
+	constexpr float FreeHandItemTop = 18.0f;      // cm of a sim item's pick box the hand closes on (a stack lies low, not 40 cm tall)
+	constexpr float FreeHandEyeUp = 10.0f;        // cm from the head bone (top of the neck) up to the eyes, at height 1
+	constexpr float FreeHandEyeAhead = 11.0f;     // and forward to just in front of them
 
 	const ERim3DAction FreeHandTakenKeys[] = {ERim3DAction::Attack, ERim3DAction::AimBlock, ERim3DAction::Thrust, ERim3DAction::HeavyAttack};
 
@@ -49,7 +62,7 @@ namespace
 
 void UFreeHandSubsystem::Deinitialize()
 {
-	TurnOff();
+	TurnOff(false);
 	Super::Deinitialize();
 }
 
@@ -115,6 +128,8 @@ bool UFreeHandSubsystem::SetOn(bool bWant)
 	bOn = true;
 	bGoalStarted = false;
 	bGripping = false;
+	bGripClosed = false;
+	ItemRefusal.Reset();
 	Alpha = 0.0f;
 	Cursor = FVector2D(bRightHand ? 0.62 : 0.38, 0.56);
 	LastMesh = Mesh;
@@ -126,12 +141,24 @@ bool UFreeHandSubsystem::SetOn(bool bWant)
 	return true;
 }
 
-void UFreeHandSubsystem::TurnOff()
+void UFreeHandSubsystem::TurnOff(bool bLetGoOfItem)
 {
 	if (Handle && Handle->GetGrabbedComponent())
 	{
 		Handle->ReleaseComponent();
 	}
+	// An item in the hand is put down where the hand is (or at the feet), as the grip opening would.
+	if (USkeletalMeshComponent* Mesh = LastMesh.Get(); Mesh && bLetGoOfItem && (bHoldingItem || PendingItemFor > 0.0f))
+	{
+		PutItemDown(Mesh->GetSocketLocation(FreeHandBone(bRightHand, TEXT("hand_l"), TEXT("hand_r"))));
+	}
+	bHoldingItem = false;
+	PendingItemFor = 0.0f;
+	if (HeldMesh)
+	{
+		HeldMesh->SetVisibility(false);
+	}
+	SetHeadHidden(LastMesh.Get(), false);
 	if (USkeletalMeshComponent* Mesh = LastMesh.Get())
 	{
 		ApplyGoal(*Mesh, true);
@@ -158,6 +185,7 @@ void UFreeHandSubsystem::TurnOff()
 	}
 	bOn = false;
 	bGripping = false;
+	bGripClosed = false;
 	bTouching = false;
 	bLooking = false;
 	Alpha = 0.0f;
@@ -220,9 +248,11 @@ void UFreeHandSubsystem::Tick(float DeltaTime)
 		if (USkeletalMeshComponent* Old = LastMesh.Get())
 		{
 			ApplyGoal(*Old, true);
+			SetHeadHidden(Old, false);
 		}
 		LastMesh = Mesh;
 	}
+	SetHeadHidden(Mesh, WantsFirstPerson());
 	bLooking = !bScripted && Rim3DKeys::IsDown(PC, ERim3DAction::FreeHandLook);
 	if (!bLooking && !bScripted)
 	{
@@ -235,8 +265,14 @@ void UFreeHandSubsystem::Tick(float DeltaTime)
 	}
 	Alpha = FMath::Min(1.0f, Alpha + DeltaTime * FreeHandEase);
 	UpdateGoal(DeltaTime, *Mesh);
-	const bool bGrip = bScripted ? bScriptedGrip : Rim3DKeys::IsDown(PC, ERim3DAction::FreeHandGrip);
-	UpdateGrip(bGrip, *Mesh);
+	// The grip toggles (sneed 2026-12-04, "grab loose objects and hold"): a click closes the hand, the next opens it, so
+	// what it holds stays held while you walk about.
+	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::FreeHandGrip))
+	{
+		bGripClosed = !bGripClosed;
+	}
+	const bool bGrip = bScripted ? bScriptedGrip : bGripClosed;
+	UpdateGrip(DeltaTime, bGrip, *Mesh);
 	ApplyGoal(*Mesh, false);
 	if (!bScripted)
 	{
@@ -393,7 +429,308 @@ void UFreeHandSubsystem::UpdateGoal(float DeltaTime, USkeletalMeshComponent& Mes
 	bTouching = bTouch;
 }
 
-void UFreeHandSubsystem::UpdateGrip(bool bGrip, USkeletalMeshComponent& Mesh)
+void UFreeHandSubsystem::EnsureHolder(const FVector& At)
+{
+	UWorld* World = GetWorld();
+	if (Holder || !World)
+	{
+		return;
+	}
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.ObjectFlags |= RF_Transient;
+	Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(At), SpawnParams);
+	if (!Holder)
+	{
+		return;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(Holder);
+	Holder->SetRootComponent(Root);
+	Root->RegisterComponent();
+	Handle = NewObject<UPhysicsHandleComponent>(Holder);
+	Handle->SetLinearDamping(120.0f);
+	Handle->SetLinearStiffness(900.0f);
+	Handle->SetAngularDamping(200.0f);
+	Handle->SetAngularStiffness(600.0f);
+	Handle->SetInterpolationSpeed(40.0f);
+	Handle->RegisterComponent();
+	// What the hand holds of the sim's items: their own model in the palm (no collision; the sim owns the item).
+	HeldMesh = NewObject<UStaticMeshComponent>(Holder);
+	HeldMesh->SetupAttachment(Root);
+	HeldMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeldMesh->SetMobility(EComponentMobility::Movable);
+	HeldMesh->SetUsingAbsoluteLocation(true);
+	HeldMesh->SetUsingAbsoluteRotation(true);
+	HeldMesh->SetVisibility(false);
+	HeldMesh->RegisterComponent();
+}
+
+bool UFreeHandSubsystem::WantsFirstPerson() const
+{
+	return bOn && GFreeHandFirstPerson.GetValueOnGameThread() != 0;
+}
+
+bool UFreeHandSubsystem::GetFirstPersonEye(float Yaw, FVector& OutEye) const
+{
+	const USkeletalMeshComponent* Mesh = LastMesh.Get();
+	if (!WantsFirstPerson() || !Mesh || Mesh->GetBoneIndex(TEXT("head")) == INDEX_NONE)
+	{
+		return false;
+	}
+	const AActor* Owner = Mesh->GetOwner();
+	const FVector Up = Owner ? Owner->GetActorUpVector() : FVector::UpVector;
+	const double Scale = FMath::Clamp(Mesh->GetComponentScale().Z, 0.5, 1.5);
+	OutEye = Mesh->GetBoneLocation(TEXT("head")) + Up * (FreeHandEyeUp * Scale) + FRotator(0.0, Yaw, 0.0).Vector() * (FreeHandEyeAhead * Scale);
+	return true;
+}
+
+void UFreeHandSubsystem::SetHeadHidden(USkeletalMeshComponent* Mesh, bool bHide)
+{
+	if (bHide == bHeadHidden && (!bHide || Mesh == LastMesh.Get()))
+	{
+		return;
+	}
+	// The head folds away in the body's own animation (FMakeHumanSeverNode::bHideHead: eyes, brows, the skin, clothes on
+	// it); what is attached at the head (strand hair, hats and helmets) is hidden outright but still casts its shadow.
+	if (Mesh)
+	{
+		if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()))
+		{
+			Anim->SetHeadHidden(bHide);
+		}
+	}
+	for (const TWeakObjectPtr<USceneComponent>& Weak : HiddenOnHead)
+	{
+		if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(Weak.Get()))
+		{
+			Prim->SetHiddenInGame(false);
+			Prim->SetCastHiddenShadow(false);
+		}
+	}
+	HiddenOnHead.Reset();
+	if (bHide && Mesh)
+	{
+		TArray<USceneComponent*> Attached;
+		Mesh->GetChildrenComponents(true, Attached);
+		for (USceneComponent* Child : Attached)
+		{
+			UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(Child);
+			if (!Prim || Prim->bHiddenInGame)
+			{
+				continue;
+			}
+			// On the head, or on something that is (hair under a hat).
+			bool bOnHead = false;
+			for (const USceneComponent* Up = Child; Up && Up != Mesh && !bOnHead; Up = Up->GetAttachParent())
+			{
+				bOnHead = Up->GetAttachParent() == Mesh && Up->GetAttachSocketName() == TEXT("head");
+			}
+			if (bOnHead)
+			{
+				Prim->SetCastHiddenShadow(true);
+				Prim->SetHiddenInGame(true);
+				HiddenOnHead.Add(Prim);
+			}
+		}
+	}
+	bHeadHidden = bHide;
+}
+
+bool UFreeHandSubsystem::GetItemGripBox(const USimSubsystem& Bridge, const colony::ThingView& Thing, FBox& Out)
+{
+	if (!SimPicking::ThingBox(Bridge, Thing, Out))
+	{
+		return false;
+	}
+	Out.Max.Z = FMath::Min(Out.Max.Z, Out.Min.Z + FreeHandItemTop);
+	return true;
+}
+
+double UFreeHandSubsystem::NearestItemCm(const FVector& Palm) const
+{
+	const UWorld* World = GetWorld();
+	const USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || !Prot)
+	{
+		return TNumericLimits<double>::Max();
+	}
+	const colony::Snapshot& Snap = Bridge->GetCurrentSnapshot();
+	const colony::ThingView* Self = Snap.find(Prot->GetControlled());
+	double Nearest = TNumericLimits<double>::Max();
+	for (const colony::ThingView& Thing : Snap.things)
+	{
+		FBox Box;
+		if (Self && Thing.category == colony::ThingCategory::Item && Thing.level == Self->level && GetItemGripBox(*Bridge, Thing, Box))
+		{
+			Nearest = FMath::Min(Nearest, FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Palm)));
+		}
+	}
+	return Nearest;
+}
+
+bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
+{
+	UWorld* World = GetWorld();
+	USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const UHandsOnSubsystem* HandsOn = World ? World->GetSubsystem<UHandsOnSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || !Prot || !HandsOn)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand grip: no sim, protagonist or hands-on subsystem"));
+		return false;
+	}
+	const colony::Entity Me = Prot->GetControlled();
+	const colony::Snapshot& Snap = Bridge->GetCurrentSnapshot();
+	const colony::ThingView* Self = Snap.find(Me);
+	if (!Self)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand grip: the controlled pawn is not in the snapshot"));
+		return false;
+	}
+	// The sim item whose drawn box is nearest the palm, within a hand's breadth of it.
+	const colony::ThingView* Best = nullptr;
+	double BestDist = TNumericLimits<double>::Max();
+	for (const colony::ThingView& Thing : Snap.things)
+	{
+		FBox Box;
+		if (Thing.category != colony::ThingCategory::Item || Thing.level != Self->level || !GetItemGripBox(*Bridge, Thing, Box))
+		{
+			continue;
+		}
+		const double Dist = FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Palm));
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			Best = &Thing;
+		}
+	}
+	if (!Best || BestDist > FreeHandItemReach)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand grip found no item within %.0f cm (nearest %.0f cm)"), FreeHandItemReach, Best ? BestDist : -1.0);
+		// Say how near the nearest item was when the hand closed close by, so a miss is not a mystery.
+		if (Best && BestDist < 80.0)
+		{
+			ItemRefusal = FString::Printf(TEXT("the item is %.0f cm from your hand"), BestDist);
+			UE_LOG(LogTemp, Display, TEXT("Free hand closed %.0f cm from the nearest item"), BestDist);
+		}
+		return false;
+	}
+	if (Self->carriedCount > 0)
+	{
+		ItemRefusal = TEXT("your hands already carry something");
+		return false;
+	}
+	// The sim's own pick-up (hands-on work, docs/design/handson.md): it says whether it can be done, and does it.
+	FHandsOnTarget Target;
+	Target.Thing = Best->id;
+	Target.Cell = colony::CellPos{FMath::FloorToInt32(Best->x), FMath::FloorToInt32(Best->y), Best->level};
+	Target.bGround = false;
+	Target.bValid = true;
+	const colony::HandsOnPlan Plan = HandsOn->PlanFor(*Bridge, Target);
+	if (Plan.kind != colony::HandsOnKind::PickUp || !Plan.ok())
+	{
+		ItemRefusal = Plan.error.empty() ? FString(TEXT("can't take that")) : FString(UTF8_TO_TCHAR(Plan.error.c_str()));
+		UE_LOG(LogTemp, Display, TEXT("Free hand can't take the item: %s"), *ItemRefusal);
+		return false;
+	}
+	Bridge->Submit(colony::HandsOnCommand{Me, colony::HandsOnMode::Work, Best->id, Target.Cell});
+	if (Bridge->GetSpeed() == 0)
+	{
+		Bridge->StepOnce();
+	}
+	HeldItemDef = Best->def;
+	PendingItemFor = 1.0f;
+	ItemRefusal.Reset();
+	UE_LOG(LogTemp, Display, TEXT("Free hand takes the item %s"), UTF8_TO_TCHAR(Plan.label.c_str()));
+	return true;
+}
+
+void UFreeHandSubsystem::PutItemDown(const FVector& Palm)
+{
+	UWorld* World = GetWorld();
+	USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const colony::ThingView* Self = Bridge && Prot ? Bridge->GetCurrentSnapshot().find(Prot->GetControlled()) : nullptr;
+	bHoldingItem = false;
+	PendingItemFor = 0.0f;
+	if (!Self || Self->carriedCount <= 0)
+	{
+		return;
+	}
+	// On the cell under the hand (the sim puts it at the feet if that cell can't take it).
+	const FVector Local = (Palm - Bridge->GetWorldOrigin()) / 100.0;
+	const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Self->level};
+	Bridge->Submit(colony::HandsOnCommand{Prot->GetControlled(), colony::HandsOnMode::PutDown, colony::kNoEntity, Cell});
+	if (Bridge->GetSpeed() == 0)
+	{
+		Bridge->StepOnce();
+	}
+	UE_LOG(LogTemp, Display, TEXT("Free hand puts the item down"));
+}
+
+void UFreeHandSubsystem::UpdateHeldItem(float DeltaTime, USkeletalMeshComponent& Mesh, const FVector& Palm)
+{
+	UWorld* World = GetWorld();
+	const USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const colony::ThingView* Self = Bridge && Prot ? Bridge->GetCurrentSnapshot().find(Prot->GetControlled()) : nullptr;
+	const bool bCarried = Self && Self->carriedCount > 0;
+	if (PendingItemFor > 0.0f)
+	{
+		if (bCarried)
+		{
+			bHoldingItem = true;
+			PendingItemFor = 0.0f;
+			HeldItemDef = Self->carriedDef;
+		}
+		else if ((PendingItemFor -= DeltaTime) <= 0.0f)
+		{
+			ItemRefusal = TEXT("it wasn't taken");
+		}
+	}
+	if (bHoldingItem && !bCarried)
+	{
+		bHoldingItem = false;  // the sim put it down or took it away
+	}
+	UStaticMesh* Model = nullptr;
+	if (bHoldingItem)
+	{
+		EnsureHolder(Palm);
+		if (UBuildingSubsystem* Buildings = World->GetSubsystem<UBuildingSubsystem>())
+		{
+			Model = Buildings->GetItemMesh(HeldItemDef);
+		}
+	}
+	if (!HeldMesh)
+	{
+		return;
+	}
+	if (!Model)
+	{
+		HeldMesh->SetVisibility(false);
+		return;
+	}
+	const bool bNewModel = HeldMesh->GetStaticMesh() != Model;
+	if (bNewModel)
+	{
+		HeldMesh->SetStaticMesh(Model);
+	}
+	// The model's middle in the palm, turned with the hand.
+	const FQuat Turn = Mesh.GetSocketQuaternion(FreeHandBone(bRightHand, TEXT("hand_l"), TEXT("hand_r")));
+	// A stack's model is a whole pile: drawn in the hand no bigger than a hand holds (its longest side FreeHandItemSize).
+	const FBoxSphereBounds Bounds = Model->GetBounds();
+	const double Longest = 2.0 * Bounds.BoxExtent.GetMax();
+	const double Scale = Longest > FreeHandItemSize ? FreeHandItemSize / Longest : 1.0;
+	HeldMesh->SetWorldScale3D(FVector(Scale));
+	if (bNewModel)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand draws %s in the palm: model %.0f cm long, scale %.2f"), *GetNameSafe(Model), Longest, Scale);
+	}
+	HeldMesh->SetWorldLocationAndRotation(Palm - Turn.RotateVector(Bounds.Origin * Scale), Turn);
+	HeldMesh->SetVisibility(true);
+}
+
+void UFreeHandSubsystem::UpdateGrip(float DeltaTime, bool bGrip, USkeletalMeshComponent& Mesh)
 {
 	UWorld* World = GetWorld();
 	const FVector Wrist = Mesh.GetSocketLocation(FreeHandBone(bRightHand, TEXT("hand_l"), TEXT("hand_r")));
@@ -402,25 +739,8 @@ void UFreeHandSubsystem::UpdateGrip(bool bGrip, USkeletalMeshComponent& Mesh)
 	if (bGrip && !bGripping)
 	{
 		// Closing the hand next to something loose takes hold of it.
-		if (!Holder)
-		{
-			FActorSpawnParameters SpawnParams;
-			SpawnParams.ObjectFlags |= RF_Transient;
-			Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Palm), SpawnParams);
-			if (Holder)
-			{
-				USceneComponent* Root = NewObject<USceneComponent>(Holder);
-				Holder->SetRootComponent(Root);
-				Root->RegisterComponent();
-				Handle = NewObject<UPhysicsHandleComponent>(Holder);
-				Handle->SetLinearDamping(120.0f);
-				Handle->SetLinearStiffness(900.0f);
-				Handle->SetAngularDamping(200.0f);
-				Handle->SetAngularStiffness(600.0f);
-				Handle->SetInterpolationSpeed(40.0f);
-				Handle->RegisterComponent();
-			}
-		}
+		EnsureHolder(Palm);
+		ItemRefusal.Reset();
 		TArray<FOverlapResult> Overlaps;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(FreeHandGrab), false);
 		Params.AddIgnoredActor(Mesh.GetOwner());
@@ -464,6 +784,11 @@ void UFreeHandSubsystem::UpdateGrip(bool bGrip, USkeletalMeshComponent& Mesh)
 				BestBone = Bone;
 			}
 		}
+		// A sim item nearer the palm than the nearest loose physics thing wins (a dropped box beside a stack of steel).
+		if (Best && NearestItemCm(Palm) < FMath::Sqrt(BestDist))
+		{
+			Best = nullptr;
+		}
 		if (Best && Handle)
 		{
 			Best->WakeAllRigidBodies();
@@ -471,13 +796,26 @@ void UFreeHandSubsystem::UpdateGrip(bool bGrip, USkeletalMeshComponent& Mesh)
 			Handle->GrabComponentAtLocationWithRotation(Best, BestBone, Palm, Mesh.GetSocketRotation(FreeHandBone(bRightHand, TEXT("hand_l"), TEXT("hand_r"))));
 			UE_LOG(LogTemp, Display, TEXT("Free hand took hold of %s (%s)"), *GetNameSafe(Best->GetOwner()), *BestBone.ToString());
 		}
+		else
+		{
+			// Nothing loose with physics: an item the sim owns (steel, a meal, a part) is taken into the hand.
+			TryTakeItem(Palm);
+		}
 	}
-	else if (!bGrip && bGripping && IsHolding())
+	else if (!bGrip && bGripping)
 	{
-		// Letting go: it flies on with the hand's speed (a throw).
-		Handle->ReleaseComponent();
+		if (IsHolding())
+		{
+			// Letting go: it flies on with the hand's speed (a throw).
+			Handle->ReleaseComponent();
+		}
+		if (bHoldingItem || PendingItemFor > 0.0f)
+		{
+			PutItemDown(Palm);
+		}
 	}
 	bGripping = bGrip;
+	UpdateHeldItem(DeltaTime, Mesh, Palm);
 	if (IsHolding())
 	{
 		UPrimitiveComponent* Held = GetHeld();
@@ -513,7 +851,7 @@ void UFreeHandSubsystem::ApplyGoal(USkeletalMeshComponent& Mesh, bool bClear)
 		Goal.bElbowPoint = true;
 		Goal.ElbowPoint = C.InverseTransformPosition(ElbowAt);
 		Goal.bCurl = bGripping;
-		Goal.CurlWrap = IsHolding() ? 1.0f : 1.5f;  // round what it holds, else a closed fist
+		Goal.CurlWrap = IsHolding() || bHoldingItem ? 1.0f : 1.5f;  // round what it holds, else a closed fist
 		Goal.bBow = true;                            // bow from the waist for what the arm alone can't reach
 	}
 	Anim->SetFreeHandGoal(bRightHand, Goal);
@@ -540,7 +878,10 @@ void UFreeHandSubsystem::DrawMarker() const
 	const ImVec2 At(Viewport->Pos.x + static_cast<float>(Cursor.X) * Viewport->Size.x, Viewport->Pos.y + static_cast<float>(Cursor.Y) * Viewport->Size.y);
 	const ImU32 Ring = bGripping ? IM_COL32(255, 210, 120, 230) : (bTouching ? IM_COL32(170, 230, 170, 220) : IM_COL32(235, 235, 235, 170));
 	Draw->AddCircle(At, (bGripping ? 5.0f : 8.0f) * Scale, Ring, 24, 2.0f * Scale);
-	const char* Hint = "Free hand   left mouse grip   right mouse look   wheel reach   J done";
+	const FString HintText = ItemRefusal.IsEmpty() ? FString(TEXT("Free hand   left click grab / let go   right mouse look   wheel reach   J done"))
+		: FString::Printf(TEXT("Free hand: %s"), *ItemRefusal);
+	const FTCHARToUTF8 HintUtf8(*HintText);
+	const char* Hint = HintUtf8.Get();
 	const ImVec2 Size = ImGui::CalcTextSize(Hint);
 	const ImVec2 TextAt(Viewport->Pos.x + (Viewport->Size.x - Size.x) * 0.5f, Viewport->Pos.y + Viewport->Size.y - Size.y - 64.0f * Scale);
 	Draw->AddRectFilled(ImVec2(TextAt.x - 10.0f * Scale, TextAt.y - 5.0f * Scale), ImVec2(TextAt.x + Size.x + 10.0f * Scale, TextAt.y + Size.y + 5.0f * Scale),

@@ -151,10 +151,41 @@ struct FMakeHumanSeverNode : public FAnimNode_SkeletalControlBase
 	GENERATED_BODY()
 
 	TArray<FName> Names;
+	/** The head (and all on it: eyes, hair, headgear) folded to a point at its joint while the player's own camera sits
+	 *  in it (free hand mode's first-person view), so the view is not from inside the skull. */
+	bool bHideHead = false;
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override {}
+};
+
+/**
+ * Twist bones (mh_common.add_twist_bones, sneed 2026-12-04 "the arms look jointed"): each turned by its share of its
+ * limb's roll, after all animation, IK and seats, so a turned wrist or rolled upper arm twists the skin evenly along the
+ * limb instead of at one ring. Forearm twist bones follow the hand's roll about the forearm (0.5, 1.0); the upper arm's
+ * holds half of the upper arm's roll back at the shoulder. Bodies exported before the twist bones skip it.
+ */
+USTRUCT()
+struct FMakeHumanTwistNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	struct FTwist
+	{
+		FBoneReference Twist;    // the twist bone (a child of Limb's parent for a follower, of Driver for a counter)
+		FBoneReference Driver;   // the bone whose roll it shares (the hand, or the upper arm)
+		FBoneReference Along;    // the bone at the limb's far end: its rest offset is the limb's line (hand, or forearm)
+		float Share = 0.5f;      // share of the roll
+		bool bCounter = false;   // true: the twist bone sits on the driver and takes back Share of its roll
+	};
+	TArray<FTwist> Twists;
+	float LargestRoll = 0.0f;    // degrees, the largest limb roll shared since the last read (tests)
+
+	void Setup(const FReferenceSkeleton& Ref);
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 };
 
 /** Where a hand's goal is given (FMakeHumanHandGoal). */
@@ -320,6 +351,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
+	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
 
 	virtual void Initialize(UAnimInstance* Instance) override;
@@ -388,6 +420,11 @@ public:
 	float GetBodySoftness() const { return BodySoftness; }
 	/** Bones cut off (each with all below it): folded to a point from the next animation update on. */
 	void SetSeveredBones(const TArray<FName>& Bones) { SeveredBones = Bones; }
+	/** The head folded away for a first-person view from it (free hand mode), from the next animation update on. */
+	void SetHeadHidden(bool bHide) { bHeadHidden = bHide; }
+	bool IsHeadHidden() const { return bHeadHidden; }
+	/** The largest limb roll the twist bones shared since the last call (degrees), for the tests; -1 without them. */
+	float TakeLargestTwistRoll();
 	const TArray<FName>& GetSeveredBones() const { return SeveredBones; }
 	/** Kicks queued since the last animation update (moved to the spring node in PreUpdate). */
 	TArray<FMakeHumanKick> PendingKicks;
@@ -468,6 +505,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UIKRetargeter> Retargeter;
 	TArray<FName> SeveredBones;
+	bool bHeadHidden = false;
 	float BodySoftness = 0.5f;
 	float BreastLooseness = 0.0f;  // SetBreastJiggle
 	float BreastMass = 1.0f;       // SetBreastSize: the breasts' mass against the default body's (about 0.35 .. 2.6)
