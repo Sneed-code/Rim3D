@@ -319,8 +319,45 @@ def git(*args, check=True):
     return subprocess.run(["git"] + list(args), cwd=ROOT, check=check).returncode
 
 
-def pull():
-    branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+# sneed's one game folder (docs/setup/update.md). It must always be on main: on 2026-12-05 a thread left it on its test
+# branch and updates quietly built that branch, missing the day's merges. Test copies live in other folders.
+PLAY_FOLDER = os.environ.get("RIM3D_PLAY_FOLDER", r"C:\Dev\Rim3D")
+
+
+def is_play_folder(root=None):
+    return os.path.normcase(os.path.normpath(str(root or ROOT))) == os.path.normcase(os.path.normpath(PLAY_FOLDER))
+
+
+def current_branch():
+    return subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def back_to_main(branch):
+    """Puts the play folder back on main. Changes in tracked files are stashed (named, so nothing is lost: `git stash
+    list` shows them); the branch itself stays, so its commits are kept too. Returns False if it could not switch."""
+    say(f"this is the game folder but it is on branch {branch}, not main: switching back to main")
+    subprocess.run(["git", "checkout", "--", "game/Config/DefaultEngine.ini"], cwd=ROOT, check=False)
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True,
+                           text=True).stdout.strip()
+    if dirty:
+        label = f"update.py: changes left on {branch} {time.strftime('%Y-%m-%d %H:%M')}"
+        if git("stash", "push", "-m", label, check=False) != 0:
+            say("could not put the changes aside (see above); staying on this branch")
+            return False
+        say(f"  changes put aside in git stash: \"{label}\"")
+    if git("checkout", "main", check=False) != 0:
+        say("could not switch to main (see above); staying on this branch")
+        return False
+    return True
+
+
+def pull(force_main=False):
+    branch = current_branch()
+    if branch != "main" and (force_main or is_play_folder()):
+        if not back_to_main(branch):
+            say("THE GAME FOLDER IS NOT ON MAIN: this update would miss the newest merges. Ask Claude to fix it.")
+            return False
+        branch = current_branch()
     if branch != "main":
         say(f"on branch {branch}, not main: not pulling (this is a test copy)")
         return True
@@ -442,6 +479,7 @@ def main(argv=None):
     p.add_argument("--adopt", action="store_true", help="mark every art step as done for the files as they are now")
     p.add_argument("--force", nargs="*", default=[], help="art steps to run even if nothing changed")
     p.add_argument("--no-pull", action="store_true")
+    p.add_argument("--main", action="store_true", help="switch to main first even if this is not the game folder")
     p.add_argument("--no-build", action="store_true")
     p.add_argument("--no-art", action="store_true")
     p.add_argument("--offline", action="store_true", help="skip the art steps that need internet")
@@ -463,7 +501,8 @@ def main(argv=None):
 
 def run_update(args):
     if not args.no_pull:
-        pull()
+        if not pull(args.main) and current_branch() != "main":
+            return 2
     if not args.no_build and not build(args.engine, args.threads):
         say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
         lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()

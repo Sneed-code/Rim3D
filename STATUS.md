@@ -2,6 +2,11 @@
 
 Updated 2026-12-05.
 
+The game folder stays on main (sneed, 2026-12-05; tools, `setup/update.md`): `C:\Dev\Rim3D` had been left on a thread's
+test branch, so updates skipped the day's merges. **`update.py` now puts the game folder back on main** (local changes
+stashed, nothing lost) or stops loudly, a new **"Update and play CRASHLANDED" desktop shortcut** always works whatever
+branch the folder is on, and **every thread updates the game headlessly after merging** (no game launch, no pop-ups).
+
 Drafting, selection rings and repair (sneed, 2026-12-05; sim, Unreal, data; `fighters.md` "Drafted orders" and "Hostile
 response", `prisoners.md`, `construction.md` "Unowned buildings", `orders.md`): **things that aren't the colony's**
 (the crash's ship chunks, ruined walls, a siege's works) can't be repaired and show no Repair button. **Deconstruct**

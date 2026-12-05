@@ -1,6 +1,7 @@
 """Tests for tools/update.py: the art step list is valid and the planner runs only what changed."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -244,3 +245,48 @@ class UpdateLock(unittest.TestCase):
         self.assertEqual(update.update_holder(), 0)
         update.LOCK_FILE.write_text("garbage\n", encoding="utf-8")
         self.assertEqual(update.update_holder(), 0)
+
+
+class PlayFolderOnMain(unittest.TestCase):
+    """The game folder is put back on main (changes stashed, branch kept); test copies on other branches are left alone."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.dir.name) / "Rim3D"
+        self.repo.mkdir()
+        g = lambda *a: subprocess.run(["git", "-C", str(self.repo)] + list(a), check=True, capture_output=True)
+        self.g = g
+        g("init", "-q", "-b", "main")
+        g("config", "user.email", "t@t")
+        g("config", "user.name", "t")
+        (self.repo / "a.txt").write_text("main\n", encoding="utf-8")
+        g("add", "a.txt")
+        g("commit", "-q", "-m", "first")
+        g("checkout", "-q", "-b", "claude/test")
+        (self.repo / "a.txt").write_text("local edit\n", encoding="utf-8")
+        self.saved = (update.ROOT, update.PLAY_FOLDER)
+        update.ROOT = self.repo
+
+    def tearDown(self):
+        update.ROOT, update.PLAY_FOLDER = self.saved
+        self.dir.cleanup()
+
+    def test_play_folder_goes_back_to_main(self):
+        update.PLAY_FOLDER = str(self.repo)
+        update.pull()  # the pull itself fails (no origin); the switch is what counts
+        self.assertEqual(update.current_branch(), "main")
+        self.assertEqual((self.repo / "a.txt").read_text(encoding="utf-8"), "main\n")
+        stash = self.g("stash", "list").stdout.decode()
+        self.assertIn("changes left on claude/test", stash)
+        self.assertIn("claude/test", self.g("branch").stdout.decode())
+
+    def test_test_copy_stays_on_its_branch(self):
+        update.PLAY_FOLDER = str(Path(self.dir.name) / "elsewhere")
+        self.assertTrue(update.pull())
+        self.assertEqual(update.current_branch(), "claude/test")
+        self.assertEqual((self.repo / "a.txt").read_text(encoding="utf-8"), "local edit\n")
+
+    def test_main_flag_switches_any_copy(self):
+        update.PLAY_FOLDER = str(Path(self.dir.name) / "elsewhere")
+        update.pull(force_main=True)
+        self.assertEqual(update.current_branch(), "main")
