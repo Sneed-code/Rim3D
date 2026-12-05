@@ -99,18 +99,29 @@ void USmokeTestSubsystem::BuildOutlandPhases()
 			return;
 		}
 		const colony::Map& Map = Sim->map();
-		for (int32 Y = Map.height() / 2; Y < Map.height() - 8 && State->Row < 0; ++Y)
+		// The row whose west edge is walkable with the longest straight run of open land past it (trees stand every few
+		// metres out there, so a long clear run is rare; 25 m is plenty for an 8 s sprint to pass -15).
+		int32 BestRun = 0;
+		for (int32 Y = 8; Y < Map.height() - 8; ++Y)
 		{
-			bool bClear = Map.walkable(colony::CellPos{0, Y, 0}) && Map.walkable(colony::CellPos{1, Y, 0}) && Map.walkable(colony::CellPos{2, Y, 0});
-			for (int32 X = -50; X < 0 && bClear; ++X)
+			if (!Map.walkable(colony::CellPos{0, Y, 0}) || !Map.walkable(colony::CellPos{1, Y, 0}) || !Map.walkable(colony::CellPos{2, Y, 0}))
 			{
-				bClear = Map.outsideOpen(X, Y) && Map.outsideOpen(X, Y - 1) && Map.outsideOpen(X, Y + 1);
+				continue;
 			}
-			State->Row = bClear ? Y : -1;
+			int32 Run = 0;
+			while (Run < 50 && Map.outsideOpen(-1 - Run, Y))
+			{
+				++Run;
+			}
+			if (Run > BestRun)
+			{
+				BestRun = Run;
+				State->Row = Y;
+			}
 		}
-		if (State->Row < 0)
+		if (BestRun < 25)
 		{
-			Fail(TEXT("No row on the west edge with 50 m of open land past it"));
+			Fail(FString::Printf(TEXT("No row on the west edge with 25 m of open land past it (best %d m)"), BestRun));
 			return;
 		}
 		std::vector<colony::Entity> Others;
@@ -140,7 +151,7 @@ void USmokeTestSubsystem::BuildOutlandPhases()
 		{
 			Fail(TEXT("Could not take control of the protagonist"));
 		}
-		Notes.Add(FString::Printf(TEXT("outland_start: west edge row %d is open for 50 m past the edge"), State->Row));
+		Notes.Add(FString::Printf(TEXT("outland_start: west edge row %d is open for %d m past the edge"), State->Row, BestRun));
 	}, 3.0f, 1.0f, [] {}, [] {});
 
 	// 2. Sprint west across the edge for 8 s: the colonist leaves the map and stands on the outer land's ground.
