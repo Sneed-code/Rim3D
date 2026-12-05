@@ -814,9 +814,6 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		Pick.Kind = ESimPickKind::Thing;
 		Pick.Thing = State->KeptPawn;
 		Overseer()->Select(Pick);
-		Orders()->SetBuildMenuOpen(true);
-		Orders()->SetOpenCategory(TEXT("Zone"));
-		Orders()->SetTool(EOrderTool::Stockpile);
 	};
 	// Offscreen, Slate's synthetic pointer events don't reach the world (main too, 2026-12-05), so the drag goes through the
 	// tool's cell functions and the release is also handed to the overseer's select path, as the viewport would.
@@ -827,7 +824,14 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		{
 			return;
 		}
-		if (F == 4)
+		if (F == 2)
+		{
+			// The tool is picked after the colonist, as in play: a newly picked colonist's box closes the bar windows once.
+			Orders()->SetBuildMenuOpen(true);
+			Orders()->SetOpenCategory(TEXT("Zone"));
+			Orders()->SetTool(EOrderTool::Stockpile);
+		}
+		else if (F == 4)
 		{
 			Overseer()->BeginSelectPress(FVector2D(400.0, 400.0));
 			Orders()->BeginDrag(Row(0));
