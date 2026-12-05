@@ -1008,6 +1008,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const Fighter* f = things_->registry().try_get<Fighter>(pawn);
         return f != nullptr && f->drafted;
     });
+    if (outerLand_) {
+        // Caravans walk out over that land when they leave, and in from it when they come home (outland.md step 3.4).
+        caravans_->setOutside([this](Entity pawn, float x, float y) { return outland_->walkToward(pawn, x, y); },
+                              [this](float x, float y) {
+                                  return OutlandSystem::offMap(map_, x, y) && swimmerFitsAt(map_, x, y, kPawnRadius, 0);
+                              });
+    }
     map_.regions().update();  // build every region now, not in the first step
 }
 
@@ -3057,7 +3064,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
-    { SimLap lap(profile_, "outland"); outland_->step(); }  // after the movement system: it walks those out past the edge
+    { SimLap lap(profile_, "outland"); outland_->step(); }
+    { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)

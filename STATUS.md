@@ -2,6 +2,11 @@
 
 Updated 2026-12-05.
 
+Caravans walk the land (sneed, 2026-12-05; sim; `outland.md` step 3 part 4): **a caravan's colonists now walk on
+past the map's edge, out over the land, until they are 150 m out**, then they are on the world map. Coming home they
+appear out there and walk in, as do colonists arriving at another tile's map. Colonists walking out there are now
+kept in saves. Next: ground vehicles past the edge, once the quad bike is merged.
+
 Shuttle flights to other places (sneed, 2026-12-05; sim, Unreal; `outland.md` step 3 part 2): **the colony's VTOL
 shuttle can be flown to another tile on the planet.** A colonist gets in (F, then fly it like the skyrider), and console
 `Sim.FlyTo TILE` takes off with everyone standing within 8 m aboard (up to 8). It flies off past the edge, crosses the

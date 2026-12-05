@@ -1,3 +1,4 @@
+#include "ColonySim/Caravans.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -10,6 +11,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/World.h"
 #include "ColonySim/Water.h"
 
 #include <doctest.h>
@@ -291,5 +293,127 @@ TEST_CASE("outland: the player's colonist walks across the edge, and a save with
     const Position* again = loaded.sim->things().registry().try_get<Position>(pawn);
     OUTLAND_REQUIRE(again != nullptr);
     CHECK(again->x == doctest::Approx(walked.x));
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
+TEST_CASE("outland: a caravan's colonists walk out over the land before they leave, and walk in when they come home") {
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const World& world = *sim.world();
+    int tile = -1;
+    for (int d = 0; d < 8 && tile < 0; ++d) {
+        const int t = world.neighbour(world.startTile(), d);
+        if (t >= 0 && world.canVisit(t) && !sim.caravans().findPath(world.startTile(), t, 0).empty()) {
+            tile = t;
+        }
+    }
+    OUTLAND_REQUIRE(tile >= 0);
+    std::vector<Entity> pawns;
+    for (const auto [e, c] : sim.things().registry().view<const Colonist>().each()) {
+        if (!c.protagonist && sim.things().spawned(e)) {
+            pawns.push_back(e);
+        }
+    }
+    std::sort(pawns.begin(), pawns.end());
+    pawns.resize(std::min<size_t>(pawns.size(), 2));
+    OUTLAND_REQUIRE(pawns.size() == 2);
+    CaravanCommand form;
+    form.action = "Form";
+    form.pawns = pawns;
+    form.tile = tile;
+    const uint64_t formed = sim.submit(form);
+    // They walk to the exit, then on past the edge; still in the caravan, still on screen, until far enough out.
+    const float walkOut = sim.caravans().rules().walkOutM;
+    float farthest = 0.0f;
+    bool departed = false;
+    bool seenOutside = false;
+    for (int i = 0; i < 6 * 3600 && !departed; ++i) {
+        sim.step();
+        OUTLAND_REQUIRE(!outlandFailed(sim, formed));
+        for (const Entity pawn : pawns) {
+            if (!sim.things().spawned(pawn)) {
+                continue;
+            }
+            const Position& pos = sim.things().registry().get<Position>(pawn);
+            if (OutlandSystem::offMap(sim.map(), pos.x, pos.y)) {
+                seenOutside = true;
+                const float w = static_cast<float>(sim.map().width());
+                const float h = static_cast<float>(sim.map().height());
+                const float past = std::max({-pos.x, -pos.y, pos.x - w, pos.y - h});
+                farthest = std::max(farthest, past);
+                CHECK(sim.things().registry().all_of<CaravanMember>(pawn));
+            }
+        }
+        for (const Event& e : sim.events()) {
+            departed = departed || e.type == EventType::CaravanDeparted;
+        }
+    }
+    OUTLAND_REQUIRE(departed);
+    CHECK(seenOutside);
+    CHECK(farthest > walkOut * 0.8f);
+    for (const Entity pawn : pawns) {
+        CHECK_FALSE(sim.things().spawned(pawn));
+    }
+
+    // Sent straight home: they are put down out on the land past the edge and walk in by themselves.
+    CaravanCommand home;
+    home.action = "Move";
+    home.caravan = sim.caravans().caravans().front().id;
+    home.tile = world.startTile();
+    sim.submit(home);
+    sim.step();
+    CHECK(sim.caravans().caravans().empty());
+    int outside = 0;
+    for (const Entity pawn : pawns) {
+        OUTLAND_REQUIRE(sim.things().spawned(pawn));
+        const Position& pos = sim.things().registry().get<Position>(pawn);
+        outside += OutlandSystem::offMap(sim.map(), pos.x, pos.y) ? 1 : 0;
+    }
+    CHECK(outside == 2);
+    bool allIn = false;
+    for (int i = 0; i < 4000 && !allIn; ++i) {
+        sim.step();
+        allIn = true;
+        for (const Entity pawn : pawns) {
+            const Position& pos = sim.things().registry().get<Position>(pawn);
+            allIn = allIn && !OutlandSystem::offMap(sim.map(), pos.x, pos.y);
+        }
+    }
+    CHECK(allIn);
+}
+
+TEST_CASE("outland: a save while a caravan walks out past the edge loads to the same game") {
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const World& world = *sim.world();
+    int tile = -1;
+    for (int d = 0; d < 8 && tile < 0; ++d) {
+        const int t = world.neighbour(world.startTile(), d);
+        if (t >= 0 && world.canVisit(t) && !sim.caravans().findPath(world.startTile(), t, 0).empty()) {
+            tile = t;
+        }
+    }
+    OUTLAND_REQUIRE(tile >= 0);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    CaravanCommand form;
+    form.action = "Form";
+    form.pawns = {pawn};
+    form.tile = tile;
+    sim.submit(form);
+    bool out = false;
+    for (int i = 0; i < 6 * 3600 && !out; ++i) {
+        sim.step();
+        const Position& pos = sim.things().registry().get<Position>(pawn);
+        out = sim.things().spawned(pawn) && OutlandSystem::offMap(sim.map(), pos.x, pos.y);
+    }
+    OUTLAND_REQUIRE(out);
+    sim.stepMany(40);
+    SaveLoadResult loaded = loadSim(saveSim(sim), outlandDefs());
+    INFO(loaded.error);
+    OUTLAND_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    loaded.sim->stepMany(300);
+    sim.stepMany(300);
     CHECK(loaded.sim->stateHash() == sim.stateHash());
 }
