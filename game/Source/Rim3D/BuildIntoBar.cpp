@@ -148,8 +148,9 @@ namespace BuildIntoBar
 				Orders->SetBuildMenuOpen(false);
 			}
 		}
-		// While a building from the bar is in hand the bar stays, as in RimWorld; the Build menu stays shut.
-		if (Orders->IsBuildMenuOpen())
+		// While a building from the bar is in hand the bar stays, as in RimWorld; the Build menu stays shut. The Blueprint
+		// tab's box takes the same corner.
+		if (Orders->IsBuildMenuOpen() || (Hud && Hud->GetOpenTab() == EHudTab::Blueprint))
 		{
 			return;
 		}

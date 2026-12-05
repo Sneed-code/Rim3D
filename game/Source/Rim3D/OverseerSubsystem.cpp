@@ -494,8 +494,25 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 	}
 }
 
+namespace
+{
+	/** A tool of the Build menu is in hand (or its drag under way): the left button is the tool's, never a select click. */
+	bool OverseerToolInHand(const UWorld* World)
+	{
+		const UOrdersSubsystem* Orders = World ? World->GetSubsystem<UOrdersSubsystem>() : nullptr;
+		return Orders && (Orders->GetTool() != EOrderTool::None || Orders->IsDragging());
+	}
+}
+
 void UOverseerSubsystem::BeginSelectPress(const FVector2D& Screen)
 {
+	if (OverseerToolInHand(GetWorld()))
+	{
+		// sneed 2026-12-05: dragging a zone or a building must not change what is selected (pawns included).
+		bBoxPressed = false;
+		bBoxActive = false;
+		return;
+	}
 	bBoxPressed = true;
 	bBoxActive = false;
 	BoxStart = BoxEnd = Screen;
@@ -522,6 +539,11 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 	}
 	UpdateSelectPress(Screen);
 	bBoxPressed = false;
+	if (OverseerToolInHand(GetWorld()))
+	{
+		bBoxActive = false;
+		return true;  // the tool's click: the selection stays as it was
+	}
 	if (bBoxActive)
 	{
 		bBoxActive = false;

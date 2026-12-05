@@ -31,6 +31,7 @@
 #include "BuildingSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "LevelsSubsystem.h"
+#include "BlueprintSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
@@ -207,6 +208,7 @@ namespace
 			case EOrderTool::Tame: return FColor(120, 200, 230);
 			case EOrderTool::Hunt: return FColor(230, 90, 70);
 			case EOrderTool::Slaughter: return FColor(190, 60, 60);
+			case EOrderTool::BlueprintArea: return FColor(90, 170, 255);
 			default: return FColor(255, 255, 255);
 		}
 	}
@@ -268,6 +270,8 @@ namespace
 			case EOrderTool::Tame: return TEXT("Tame");
 			case EOrderTool::Hunt: return TEXT("Hunt");
 			case EOrderTool::Slaughter: return TEXT("Slaughter");
+			case EOrderTool::BlueprintArea: return TEXT("BlueprintArea");
+			case EOrderTool::BlueprintPaste: return TEXT("BlueprintPaste");
 		}
 		return TEXT("?");
 	}
@@ -1127,9 +1131,19 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 
 bool UOrdersSubsystem::HandleRotateOrDraftKey()
 {
-	if (Tool == EOrderTool::Build)
+	// A selected colonist (Draft R) or building (Repair R) takes R before the ghost does (sneed 2026-12-05); the Turn (R)
+	// button on the Build strip still turns it.
+	if (Tool == EOrderTool::Build && !SelectionClaimsKey(EKeys::R))
 	{
 		RotateBuilding();
+		return true;
+	}
+	if (Tool == EOrderTool::BlueprintPaste && !SelectionClaimsKey(EKeys::R))
+	{
+		if (UBlueprintSubsystem* Blueprints = GetWorld()->GetSubsystem<UBlueprintSubsystem>())
+		{
+			Blueprints->TurnPaste();
+		}
 		return true;
 	}
 	return ToggleDraftSelected();
@@ -1275,6 +1289,18 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				: FString(TEXT("Can't build there")));
 			break;
 		}
+		case EOrderTool::BlueprintArea:
+			if (UBlueprintSubsystem* Blueprints = GetWorld()->GetSubsystem<UBlueprintSubsystem>())
+			{
+				Blueprints->OnAreaDragged(Rect);
+			}
+			break;
+		case EOrderTool::BlueprintPaste:
+			if (UBlueprintSubsystem* Blueprints = GetWorld()->GetSubsystem<UBlueprintSubsystem>())
+			{
+				Blueprints->PasteAt(Cell);
+			}
+			break;
 		case EOrderTool::Stockpile:
 			Submit(colony::CreateStockpileCommand{Rect, colony::StoragePriority::Normal});
 			Say(FString::Printf(TEXT("Stockpile zone %d x %d"), Rect.sizeX, Rect.sizeY));
@@ -1516,47 +1542,118 @@ int32 UOrdersSubsystem::CancelPlans(const USimSubsystem& Bridge, const TArray<co
 	return CommandsSent - SentBefore;
 }
 
+namespace
+{
+	/** What the selected things' order buttons count (DrawSelectedOrders and SelectionClaimsKey). */
+	struct FOrdSelectedCounts
+	{
+		int32 Plans = 0;
+		int32 Built = 0;
+		int32 Marked = 0;
+		int32 Repairable = 0;
+		int32 RepairOn = 0;
+		bool bMovable = false;
+		bool bColonist = false;
+	};
+
+	FOrdSelectedCounts OrdCountSelected(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
+	{
+		FOrdSelectedCounts Out;
+		const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+		const colony::Sim* Sim = Bridge.GetSim();
+		for (const colony::Entity Thing : Things)
+		{
+			const colony::ThingView* View = Snapshot.find(Thing);
+			if (!View)
+			{
+				continue;
+			}
+			if (View->category == colony::ThingCategory::Pawn && !View->dead && Sim && Sim->colonistOf(View->id) && View->faction == 1)
+			{
+				Out.bColonist = true;
+			}
+			if (View->category != colony::ThingCategory::Building)
+			{
+				continue;
+			}
+			if (View->stage != colony::ConstructionStage::Built)
+			{
+				++Out.Plans;
+			}
+			else
+			{
+				++Out.Built;
+				Out.Marked += View->markedForDeconstruct ? 1 : 0;
+				if (View->maxHitPoints > 0)
+				{
+					++Out.Repairable;
+					Out.RepairOn += View->noRepair ? 0 : 1;
+				}
+			}
+		}
+		const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+		Out.bMovable = Only && Sim && Only->category == colony::ThingCategory::Building && Only->stage == colony::ConstructionStage::Built &&
+			Sim->jobs().movable(Only->id);
+		return Out;
+	}
+}
+
+bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || !Overseer)
+	{
+		return false;
+	}
+	TArray<colony::Entity> Things;
+	Overseer->GetSelectedThings(Things);
+	if (Things.IsEmpty())
+	{
+		return false;
+	}
+	const FOrdSelectedCounts Counts = OrdCountSelected(*Bridge, Things);
+	if (Key == EKeys::C)
+	{
+		return Counts.Plans > 0;
+	}
+	if (Key == EKeys::X)
+	{
+		return Counts.Built > 0;
+	}
+	if (Key == EKeys::R)
+	{
+		return Counts.Repairable > 0 || Counts.bColonist;
+	}
+	if (Key == EKeys::M)
+	{
+		return Counts.bMovable;
+	}
+	return false;
+}
+
 void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale)
 {
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
-	int32 Plans = 0;
-	int32 Built = 0;
-	int32 Marked = 0;
-	int32 Repairable = 0;
-	int32 RepairOn = 0;
-	for (const colony::Entity Thing : Things)
-	{
-		const colony::ThingView* View = Snapshot.find(Thing);
-		if (!View || View->category != colony::ThingCategory::Building)
-		{
-			continue;
-		}
-		if (View->stage != colony::ConstructionStage::Built)
-		{
-			++Plans;
-		}
-		else
-		{
-			++Built;
-			Marked += View->markedForDeconstruct ? 1 : 0;
-			if (View->maxHitPoints > 0)
-			{
-				++Repairable;
-				RepairOn += View->noRepair ? 0 : 1;
-			}
-		}
-	}
+	const FOrdSelectedCounts Counts = OrdCountSelected(Bridge, Things);
+	const int32 Plans = Counts.Plans;
+	const int32 Built = Counts.Built;
+	const int32 Marked = Counts.Marked;
+	const int32 Repairable = Counts.Repairable;
+	const int32 RepairOn = Counts.RepairOn;
 	if (Plans == 0 && Built == 0)
 	{
 		return;
 	}
-	// The hotkeys work while the Build menu (whose tiles have their own letters) is shut and nothing is typed.
+	// The hotkeys work whenever nothing is typed, the Build menu open or a tool in hand too: a selected thing's order keys
+	// win over the menu's tile letters and the ghost's turn (sneed 2026-12-05; DrawBuildMenu and HandleRotateOrDraftKey skip
+	// a key SelectionClaimsKey gives the selection).
 	bool bCancelKey = false;
 	bool bDeconstructKey = false;
 	bool bRepairKey = false;
 	bool bMoveKey = false;
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
-	if (!ImGui::GetIO().WantTextInput && !bBuildMenuOpen && Tool == EOrderTool::None && !(Hud && Hud->IsGameMenuOpen()))
+	if (!ImGui::GetIO().WantTextInput && !(Hud && Hud->IsGameMenuOpen()))
 	{
 		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{
@@ -1604,9 +1701,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
-	const colony::Sim* MoveSim = Bridge.GetSim();
-	if (Only && Only->category == colony::ThingCategory::Building && Only->stage == colony::ConstructionStage::Built && MoveSim &&
-		MoveSim->jobs().movable(Only->id))
+	if (Only && Counts.bMovable)
 	{
 		ImGui::SameLine();
 		if (ColonyHud::Button(TEXT("Move (M)##SelMove"), Only->moving, Size) || bMoveKey)
@@ -2416,12 +2511,20 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 	Fill(GhostBad, GhostBadMaterial, Bad, Stats.GhostInvalid);
 }
 
+void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness) const
+{
+	if (const USimSubsystem* Bridge = GetBridge(); Bridge && Bridge->GetSim())
+	{
+		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness);
+	}
+}
+
 void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 {
 	UWorld* World = GetWorld();
-	if (Tool == EOrderTool::None || !bHasHover)
+	if (Tool == EOrderTool::None || Tool == EOrderTool::BlueprintPaste || !bHasHover)
 	{
-		return;
+		return;  // the paste's ghost is UBlueprintSubsystem's
 	}
 	if (Tool == EOrderTool::Build)
 	{
@@ -3101,7 +3204,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		}
 	};
 
-	// Hotkeys: the letter in each tile's corner, while nothing is being typed.
+	// Hotkeys: the letter in each tile's corner, while nothing is being typed, unless the selected thing has an order on that key.
 	if (!ImGui::GetIO().WantTextInput)
 	{
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
@@ -3110,7 +3213,8 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			for (int32 Index = 0; Index < Tiles.Num() && Index < KeyCount; ++Index)
 			{
 				const TCHAR Letter[2] = {OrdTileKeys[Index], 0};
-				if (PC->WasInputKeyJustPressed(FKey(FName(Letter))))
+				const FKey TileKey{FName(Letter)};
+				if (PC->WasInputKeyJustPressed(TileKey) && !SelectionClaimsKey(TileKey))
 				{
 					Activate(Tiles[Index]);
 					break;
