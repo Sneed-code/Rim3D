@@ -24,7 +24,10 @@ NaN), sand, rock, gravel and snow weights, fertility, tree share and the distanc
 - **Rivers and lakes run on.** Water touching the edge carries on outwards, wandering up to 60 m and widening up to 6 m
   each side; a river (flowing water, or still water under 40 m along the edge) runs 7 km and narrows to nothing, a lake
   reaches out 0.6 times its width. Dry banks are raised to just above the water, so a river never ends in a dry hollow; past 20 m out the water's
-  surface follows the land up (rapids) rather than cutting a trench through higher ground at the map's level.
+  surface follows the land up (rapids) rather than cutting a trench through higher ground at the map's level. The bed is a full
+  1.5 m deep from 30 m out and a metre inside the water line, so even a narrow river reads as water; tiles of 4 m or
+  coarser give a vertex the water when it is within 0.6 spacings of the water line (`OuterLandPoint::shore`), so a far
+  river stays a line of water, not of bank sand.
 - **The far land comes from the world.** The start tile and the tiles round it (7 by 7) are laid out `tileSpanM`
   (60 km) apart, the start tile's middle on the map's middle (cosmetic: a real tile is hundreds of km across, so
   nothing of the neighbours would show). Elevation, hilliness, rainfall and temperature are blended between tile

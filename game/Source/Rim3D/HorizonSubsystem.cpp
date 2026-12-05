@@ -158,7 +158,14 @@ namespace
 			{
 				const double X = X0 + A * S;
 				const double Y = Y0 + B * S;
-				const colony::OuterLandPoint P = Land.at(X, Y);
+				colony::OuterLandPoint P = Land.at(X, Y);
+				// Coarse tiles: a river narrower than the vertex spacing would fall between the samples (a dry line of bank
+				// sand from afar), so a sample within about half a spacing of its water line takes the water.
+				if (Level >= 2 && !P.hasWater() && P.shoreLevel == P.shoreLevel && P.shore < S * 0.6)
+				{
+					P.waterLevel = P.shoreLevel;
+					P.ground = FMath::Min(P.ground, P.shoreLevel - 1.0f);
+				}
 				double Z = P.ground;
 				if (P.hasWater() && !bWaterSurface)
 				{
