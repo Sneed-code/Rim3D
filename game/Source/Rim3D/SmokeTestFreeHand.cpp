@@ -329,6 +329,22 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			return false;
 		}
 		const colony::ThingView* View = B->GetCurrentSnapshot().find(State->Item);
+		if (!View)
+		{
+			// The stack laid down can merge into another or change its id as the sim steps: take the item nearest the
+			// cell it was laid on (within a cell and a half).
+			double BestD = 1.5;
+			for (const colony::ThingView& T : B->GetCurrentSnapshot().things)
+			{
+				const double D = FVector2D::Distance(FVector2D(T.x, T.y), FVector2D(State->ItemCell.x + 0.5, State->ItemCell.y + 0.5));
+				if (T.category == colony::ThingCategory::Item && T.level == State->ItemCell.level && D < BestD)
+				{
+					BestD = D;
+					View = &T;
+				}
+			}
+			State->Item = View ? View->id : State->Item;
+		}
 		return View && UFreeHandSubsystem::GetItemGripBox(*B, *View, Out);
 	};
 	FPhase Take;
