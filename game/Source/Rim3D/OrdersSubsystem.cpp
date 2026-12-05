@@ -1046,6 +1046,12 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 	{
 		SelectedColonists(*Bridge, Pawns);
 	}
+	// Past the map's edge (docs/design/outland.md): a right click on the land out there sends every selected colonist out to
+	// it, drafted or not; a right click on the map brings back those standing out there.
+	if (Camera && !Pawns.IsEmpty() && OrderOutingSelected(*Bridge, Pawns, Camera->PickAtScreenPosition(Screen)))
+	{
+		return true;
+	}
 	const colony::ThingView* Selected = nullptr;
 	for (const colony::ThingView* View : Pawns)
 	{
@@ -1838,6 +1844,44 @@ int32 UOrdersSubsystem::Alarm()
 	return Changed;
 }
 
+bool UOrdersSubsystem::OrderOutingSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick)
+{
+	if (Pick.Kind != ESimPickKind::Outside && Pick.Kind != ESimPickKind::Cell)
+	{
+		return false;
+	}
+	const FVector Local = (Pick.Location - Bridge.GetWorldOrigin()) / 100.0;
+	int32 Sent = 0;
+	int32 Next = 0;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (Pick.Kind == ESimPickKind::Cell)
+		{
+			// Back onto the map: only those out there now; the others take the click as before.
+			if (!View->outside && View->outing == 0)
+			{
+				continue;
+			}
+			Submit(colony::OutingCommand{View->id, static_cast<float>(Pick.Cell.x) + 0.5f, static_cast<float>(Pick.Cell.y) + 0.5f});
+			++Sent;
+			continue;
+		}
+		// Out there, side by side round the spot clicked, 1.5 m apart.
+		const float Ring = Next == 0 ? 0.0f : 1.5f * FMath::CeilToFloat(Next / 6.0f);
+		const float Angle = Next * 1.0472f;
+		Submit(colony::OutingCommand{View->id, static_cast<float>(Local.X) + Ring * FMath::Cos(Angle), static_cast<float>(Local.Y) + Ring * FMath::Sin(Angle)});
+		++Next;
+		++Sent;
+	}
+	if (Sent == 0)
+	{
+		return false;
+	}
+	Say(Pick.Kind == ESimPickKind::Outside ? FString::Printf(TEXT("%d sent out past the edge"), Sent) : FString::Printf(TEXT("%d coming back in"), Sent));
+	FlushIfPaused();
+	return true;
+}
+
 bool UOrdersSubsystem::OrderMoveSelected(colony::CellPos Cell)
 {
 	USimSubsystem* Bridge = GetBridge();
@@ -2499,6 +2543,86 @@ void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 	OrdDrawRect(World, Bridge, DragRect(), OrdToolColor(Tool), bDragging ? 6.0f : 3.0f);
 }
 
+void UOrdersSubsystem::DrawDragCounts(const USimSubsystem& Bridge) const
+{
+	if (Tool == EOrderTool::None || !bHasHover || !bDragging || !Bridge.GetSim())
+	{
+		return;
+	}
+	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (!PC || !Viewport)
+	{
+		return;
+	}
+	// What is being dragged out: the rectangle, and for buildings how many go in it and in what shape.
+	colony::CellRect Rect = DragRect();
+	int32 Count = Rect.sizeX * Rect.sizeY;
+	bool bSides = true;
+	if (Tool == EOrderTool::Build)
+	{
+		if (BuildShape == colony::DragShape::Single || MoveThing != colony::kNoEntity)
+		{
+			return;
+		}
+		TArray<colony::CellPos> Origins;
+		GetBuildOrigins(Origins);
+		if (Origins.IsEmpty())
+		{
+			return;
+		}
+		const colony::Def& Def = Bridge.GetSim()->defs().get(BuildDef);
+		const int32 SizeX = FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 0, 1.0))));
+		const int32 SizeY = FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 1, 1.0))));
+		int32 MinX = MAX_int32, MinY = MAX_int32, MaxX = MIN_int32, MaxY = MIN_int32;
+		for (const colony::CellPos& Origin : Origins)
+		{
+			const colony::CellRect Foot = colony::footprintRect(Origin, SizeX, SizeY, BuildRot);
+			MinX = FMath::Min(MinX, Foot.minX);
+			MinY = FMath::Min(MinY, Foot.minY);
+			MaxX = FMath::Max(MaxX, Foot.minX + Foot.sizeX);
+			MaxY = FMath::Max(MaxY, Foot.minY + Foot.sizeY);
+		}
+		Rect = colony::CellRect{MinX, MinY, MaxX - MinX, MaxY - MinY, Hover.level};
+		Count = Origins.Num();
+		// A line of walls shows only its count; a room's outline and a filled area show their sides too.
+		bSides = BuildShape != colony::DragShape::Line;
+	}
+	ImDrawList* Draw = ImGui::GetBackgroundDrawList();
+	const float FontSize = ImGui::GetFontSize() * 1.35f;
+	const auto Label = [&](float X, float Y, int32 Number, bool bBig)
+	{
+		// (X, Y) in cells; the number sits on the ground there, centred, on a dark plate so it reads over grass and snow.
+		FVector World = Bridge.SimToWorld(X, Y, Rect.level);
+		World.Z = OrdCorner(Bridge, FMath::RoundToInt32(X), FMath::RoundToInt32(Y), Rect.level).Z;
+		FVector2D P;
+		if (!PC->ProjectWorldLocationToScreen(World, P, true))
+		{
+			return;
+		}
+		const FString Text = FString::FromInt(Number);
+		const FTCHARToUTF8 Utf8(*Text);
+		const float Size = bBig ? FontSize * 1.25f : FontSize;
+		const ImVec2 TextSize = ImGui::GetFont()->CalcTextSizeA(Size, FLT_MAX, 0.0f, Utf8.Get());
+		const ImVec2 At(Viewport->Pos.x + static_cast<float>(P.X) - TextSize.x * 0.5f, Viewport->Pos.y + static_cast<float>(P.Y) - TextSize.y * 0.5f);
+		const float Pad = Size * 0.22f;
+		Draw->AddRectFilled(ImVec2(At.x - Pad, At.y - Pad * 0.5f), ImVec2(At.x + TextSize.x + Pad, At.y + TextSize.y + Pad * 0.5f),
+			IM_COL32(8, 14, 12, 190), Pad);
+		Draw->AddText(ImGui::GetFont(), Size, ImVec2(At.x + 1.0f, At.y + 1.0f), IM_COL32(0, 0, 0, 220), Utf8.Get());
+		Draw->AddText(ImGui::GetFont(), Size, At, IM_COL32(255, 255, 255, 255), Utf8.Get());
+	};
+	// SimToWorld's cell (x, y) is its corner; the middle of the rectangle and of its near sides.
+	const float CX = static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f;
+	const float CY = static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f;
+	Label(CX, CY, Count, true);
+	if (bSides && (Rect.sizeX > 1 || Rect.sizeY > 1))
+	{
+		Label(CX, static_cast<float>(Rect.minY) + 0.5f, Rect.sizeX, false);  // the width, on the middle of one long side
+		Label(static_cast<float>(Rect.minX) + 0.5f, CY, Rect.sizeY, false);  // the depth, on the middle of the other
+	}
+	++DragCountFrames;
+}
+
 void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 {
 	// sneed 2026-11-24: no tall marker posts. A flat ring on each marked cell (green chop, yellow harvest, orange mine,
@@ -2724,6 +2848,7 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	}
 	// The picked zone's settings, above the Build menu (or the bar).
 	DrawZonePanel(Bridge, Scale);
+	DrawDragCounts(Bridge);
 }
 
 void UOrdersSubsystem::SetBuildMenuOpen(bool bOpen)

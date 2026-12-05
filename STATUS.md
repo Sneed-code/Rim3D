@@ -2,6 +2,19 @@
 
 Updated 2026-12-05.
 
+A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
+`panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
+menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are
+doing, Draft and Take control buttons beside it, and a row of **Log, Gear, Social, Bio, Needs, Health** tabs that open above
+it (Health has Overview and Operations; the Log has talks and every blow and shot with its damage; no dev tools). The old
+box under the faces is gone. **The faces in the colonist bar** get white corner brackets when selected, Zzz asleep,
+"Downed" with a yellow edge when down or knocked out, a see-through red fill rising as they are hurt, and a black and white
+picture once dead (the dead stay in the bar). **While a drag is held** the zone or rectangle shows its width and depth on
+the middle of two sides and its cells in the middle; a line or room of walls shows how many. **An upper floor can be
+planned before its walls**: builders leave the plan until a wall, column or door within the roof reach (RimWorld's 6.9 m,
+six cells) holds it up, and roofs and floors still cave in when their last support is destroyed. **A slung or holstered
+gun stays put during any work** (felling with fists, pulling plants, building), even on the body you play.
+
 The planet past the map's edge (sneed, 2026-12-04; sim, Unreal; `outer-land.md`): **the grey void round the map is
 gone**. The land goes on to the horizon: right at the edge it is the map's own ground, then it fades into land made from
 the world tile and its neighbours (their height, hills, rain, sea and temperature) and the seed, with rolling ground,
@@ -12,7 +25,8 @@ follows you wherever you go (walking, driving or flying out later). A pale line 
 view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`. A river
 crossing the edge at a slant now runs on as a river (it used to stop after a few metres as a short lake, leaving a
 dry channel), dry banks beside the water no longer dip below it, and a river climbs with the land instead of cutting a trench
-through the far hills.
+through the far hills. The water past the edge is now drawn with its depth, as the map's water is, and the river past the edge is
+deep enough to show as water (it was a few centimetres deep, so it looked like a dry channel), also from far away.
 
 Hair that never snaps, an Elden Ring lock-on roll, one landing per jump, no disc under severed heads, no hair shadow
 patch (sneed, 2026-12-04; sim, Unreal, data; `lock-on.md`, `hair-physics.md`): **hair was being snapped back to its
@@ -37,6 +51,16 @@ selected plan even with the Structure tiles open), and **dragging a zone or buil
 
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
+
+Out past the edge (sneed, 2026-12-04; sim, data, Unreal; `outland.md`): **the land round the home map can be walked**.
+The player's colonist walks, runs or sprints straight across the map's edge onto the land past it (the same land the
+horizon draws, from one generator the Sim owns), up to 3 km out; trees there are solid and water over 1.1 m deep can't
+be waded; a flying drone or gunship's ground out there is that land. **Right-click the land past the edge with colonists
+selected** (drafted or not) and they walk out to it and wait there; right-click the map and they come back to that spot.
+A colonist left out there (you let go of them, or a game was loaded) walks home by itself, and one standing out there
+walks home when hungry or tired. Work, building, fights and events stay on the home map. Footsteps and rain work out
+there and the overseer camera can follow out. Smoke test `outland`. Next: shuttle and vehicle flights over the planet,
+then caravans walking the land.
 
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and

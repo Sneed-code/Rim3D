@@ -68,7 +68,11 @@ if (-not $Force -and -not $BuildOnly) {
 # --- Build at low priority --------------------------------------------------
 if (-not $NoBuild) {
     Write-Host "Building Rim3DEditor (below-normal priority, $Threads jobs)..."
-    $buildLog = Join-Path $env:TEMP "rim3d-build.log"
+    # One log per checkout, so two copies building at once don't fight over it; and a build that never ran
+    # (the log couldn't be opened) keeps exit -1 instead of passing on a stale $LASTEXITCODE.
+    $logTag = (Split-Path (Split-Path (Split-Path $Project -Parent) -Parent) -Leaf)
+    $buildLog = Join-Path $env:TEMP "rim3d-build-$logTag.log"
+    $global:LASTEXITCODE = -1
     & $BuildBat Rim3DEditor Win64 Development "-Project=$Project" "-MaxParallelActions=$Threads" -WaitMutex *> $buildLog
     $buildExit = $LASTEXITCODE
     if ($buildExit -ne 0) {

@@ -44,6 +44,10 @@ struct FHorizonTileData
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
 	TArray<FVector> WaterPositions;
+	/** The water's UVs as the map's water mesh has them (SimWaterSubsystem): map metres, and the true depth (M_Water's
+	 *  shore, colour and opacity come from it; without it the surface is see-through). */
+	TArray<FVector2D> WaterUV0;
+	TArray<FVector2D> WaterUV2;
 	TArray<int32> WaterTriangles;
 	double BuildMs = 0.0;
 };

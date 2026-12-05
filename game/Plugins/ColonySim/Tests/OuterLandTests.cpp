@@ -201,6 +201,21 @@ TEST_CASE("a river leaving the map runs on past the edge") {
                     far = land.at(alongX ? e.ox + k : out, alongX ? out : e.oy + k).hasWater();
                 }
                 farRan += far ? 1 : 0;
+                // And it is a river, not a wet film over its bed: somewhere across it, 60 m out, it is 0.8 m deep.
+                float deepest = 0.0f;
+                for (int k = -90; k <= 90; ++k) {
+                    const bool alongX = e.cy == 0 || e.cy == 511;
+                    const double out = e.cy == 0 || e.cx == 0 ? -60.0 : 572.0;
+                    const OuterLandPoint p = land.at(alongX ? e.ox + k : out, alongX ? out : e.oy + k);
+                    if (p.hasWater()) {
+                        deepest = std::max(deepest, p.waterLevel - p.ground);
+                    }
+                }
+                CHECK(deepest > 0.8f);
+                // Its banks say where its water line is, for a coarse drawing.
+                const bool alongX = e.cy == 0 || e.cy == 511;
+                const OuterLandPoint bank = land.at(alongX ? e.ox : (e.cx == 0 ? -60.0 : 572.0), alongX ? (e.cy == 0 ? -60.0 : 572.0) : e.oy);
+                CHECK(bank.shore < 200.0f);
             }
             if (t != Terrain::Water) {
                 continue;
