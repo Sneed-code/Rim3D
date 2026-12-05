@@ -104,7 +104,16 @@ void USmokeTestSubsystem::BuildOutlandPhases()
 		int32 BestRun = 0;
 		for (int32 Y = 8; Y < Map.height() - 8; ++Y)
 		{
-			if (!Map.walkable(colony::CellPos{0, Y, 0}) || !Map.walkable(colony::CellPos{1, Y, 0}) || !Map.walkable(colony::CellPos{2, Y, 0}))
+			// No rock or wall beside the start either: a face next to the row turns the sprint into a climb.
+			bool bOpenStart = true;
+			for (int32 SY = Y - 1; SY <= Y + 1; ++SY)
+			{
+				for (int32 SX = 0; SX < 3; ++SX)
+				{
+					bOpenStart = bOpenStart && Map.walkable(colony::CellPos{SX, SY, 0});
+				}
+			}
+			if (!bOpenStart)
 			{
 				continue;
 			}
