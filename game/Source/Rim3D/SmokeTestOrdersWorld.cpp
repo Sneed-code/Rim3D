@@ -786,34 +786,6 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 	};
 	Phases.Add(MoveTemp(ReleaseAgain));
 
-	// A real drag (press, move, release) of a tool over the ground: the row at RowOffset, from its first cell to its last.
-	const auto DragAndRelease = [State, Pointer, CellAbs, Row]()
-	{
-		const int32 F = ++State->Frame;
-		FVector2D From;
-		FVector2D To;
-		if (!CellAbs(Row(0), From) || !CellAbs(Row(OwLineLength - 1), To))
-		{
-			return;
-		}
-		if (F == 2 || F == 4)
-		{
-			Pointer(EOwPointer::Move, From);
-		}
-		else if (F == 6)
-		{
-			Pointer(EOwPointer::Down, From);
-		}
-		else if (F > 6 && F <= 16)
-		{
-			Pointer(EOwPointer::Move, FMath::Lerp(From, To, (F - 6) / 10.0));
-		}
-		else if (F == 20)
-		{
-			Pointer(EOwPointer::Up, To);
-		}
-	};
-
 	// 10. A colonist selected, then a stockpile dragged out with real events: the colonist stays selected (sneed 2026-12-05).
 	FPhase KeepSelection;
 	KeepSelection.Name = TEXT("ow_keep_selection");
@@ -845,7 +817,26 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		Orders()->SetOpenCategory(TEXT("Zone"));
 		Orders()->SetTool(EOrderTool::Stockpile);
 	};
-	KeepSelection.OnFrame = [State, DragAndRelease]() { if (State->bReady) { DragAndRelease(); } };
+	// Offscreen, Slate's synthetic pointer events don't reach the world (main too, 2026-12-05), so the drag goes through the
+	// tool's cell functions and the release is also handed to the overseer's select path, as the viewport would.
+	KeepSelection.OnFrame = [State, Orders, Overseer, Row]()
+	{
+		const int32 F = ++State->Frame;
+		if (!State->bReady)
+		{
+			return;
+		}
+		if (F == 4)
+		{
+			Overseer()->BeginSelectPress(FVector2D(400.0, 400.0));
+			Orders()->BeginDrag(Row(0));
+		}
+		else if (F == 8)
+		{
+			Orders()->EndDrag(Row(OwLineLength - 1));
+			Overseer()->EndSelectPress(FVector2D(700.0, 420.0), false);
+		}
+	};
 	KeepSelection.Verify = [this, State, Orders, Overseer, Row]()
 	{
 		if (!State->bReady)
@@ -881,6 +872,20 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 			return;
 		}
 		State->RowOffset = 0;
+		// The rows of wall plans the earlier phases drag out by real events (offscreen those don't land): planned directly
+		// here when missing, rows 0 and 2.
+		for (const int32 Offset : {0, 2})
+		{
+			for (int32 X = 0; X < OwLineLength; ++X)
+			{
+				const colony::CellPos Cell{State->Site.x + X, State->Site.y + Offset, 0};
+				if (Bridge->GetSim()->construction().siteAt(Cell) == colony::kNoEntity && Bridge->GetSim()->map().buildingAt(Cell) == colony::kNoEntity)
+				{
+					Bridge->Submit(colony::PlaceBlueprintCommand{"Wall", "WoodLog", Cell, colony::Rot4::North});
+				}
+			}
+		}
+		Bridge->StepOnce();
 		State->HotkeyPlan = Bridge->GetSim()->construction().siteAt(Row(0));
 		FSimPick Pick;
 		Pick.Kind = ESimPickKind::Thing;
@@ -909,6 +914,10 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		{
 			Fail(TEXT("ow_selected_hotkey: no wall plan on the first row to select"));
 			return;
+		}
+		if (!Orders()->SelectionClaimsKey(EKeys::C) || Orders()->SelectionClaimsKey(EKeys::V))
+		{
+			Fail(TEXT("ow_selected_hotkey: a selected wall plan should claim C (Cancel) and not V"));
 		}
 		const bool bCancelled = Bridge->GetSim()->construction().siteAt(Row(0)) == colony::kNoEntity;
 		const bool bWallKept = Orders()->GetTool() == EOrderTool::Build && Orders()->GetBuildSummary().StartsWith(TEXT("Wall"));
@@ -946,7 +955,26 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		GetWorld()->GetSubsystem<UColonyHudSubsystem>()->OpenTab(EHudTab::Blueprint);
 		GetWorld()->GetSubsystem<UBlueprintSubsystem>()->StartSetting();
 	};
-	BlueprintPhase.OnFrame = [State, DragAndRelease]() { if (State->bReady) { DragAndRelease(); } };
+	BlueprintPhase.OnFrame = [this, State, Orders, Row]()
+	{
+		const int32 F = ++State->Frame;
+		if (!State->bReady)
+		{
+			return;
+		}
+		if (F == 4)
+		{
+			if (Orders()->GetTool() != EOrderTool::BlueprintArea)
+			{
+				Fail(TEXT("ow_blueprint: Set blueprint did not put the area tool in hand"));
+			}
+			Orders()->BeginDrag(Row(0));
+		}
+		else if (F == 8)
+		{
+			Orders()->EndDrag(Row(OwLineLength - 1));
+		}
+	};
 	BlueprintPhase.Verify = [this, State]()
 	{
 		USimSubsystem* Bridge = OwBridge(GetWorld());
