@@ -50,6 +50,7 @@ namespace
 	constexpr float FreeHandStandAbove = 85.0f;   // and stands again once it is wanted higher than this
 	constexpr float FreeHandLostCm = 70.0f;       // a held thing pulled this far from the palm is let go (stuck)
 	constexpr float FreeHandItemReach = 20.0f;    // cm from the palm to a sim item's drawn box for the grip to take it
+	constexpr float FreeHandItemTop = 18.0f;      // cm of a sim item's pick box the hand closes on (a stack lies low, not 40 cm tall)
 	constexpr float FreeHandEyeUp = 10.0f;        // cm from the head bone (top of the neck) up to the eyes, at height 1
 	constexpr float FreeHandEyeAhead = 11.0f;     // and forward to just in front of them
 
@@ -533,6 +534,16 @@ void UFreeHandSubsystem::SetHeadHidden(USkeletalMeshComponent* Mesh, bool bHide)
 	bHeadHidden = bHide;
 }
 
+bool UFreeHandSubsystem::GetItemGripBox(const USimSubsystem& Bridge, const colony::ThingView& Thing, FBox& Out)
+{
+	if (!SimPicking::ThingBox(Bridge, Thing, Out))
+	{
+		return false;
+	}
+	Out.Max.Z = FMath::Min(Out.Max.Z, Out.Min.Z + FreeHandItemTop);
+	return true;
+}
+
 bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
 {
 	UWorld* World = GetWorld();
@@ -552,23 +563,29 @@ bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
 	}
 	// The sim item whose drawn box is nearest the palm, within a hand's breadth of it.
 	const colony::ThingView* Best = nullptr;
-	double BestDist = FreeHandItemReach;
+	double BestDist = TNumericLimits<double>::Max();
 	for (const colony::ThingView& Thing : Snap.things)
 	{
 		FBox Box;
-		if (Thing.category != colony::ThingCategory::Item || Thing.level != Self->level || !SimPicking::ThingBox(*Bridge, Thing, Box))
+		if (Thing.category != colony::ThingCategory::Item || Thing.level != Self->level || !GetItemGripBox(*Bridge, Thing, Box))
 		{
 			continue;
 		}
 		const double Dist = FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Palm));
-		if (Dist <= BestDist)
+		if (Dist < BestDist)
 		{
 			BestDist = Dist;
 			Best = &Thing;
 		}
 	}
-	if (!Best)
+	if (!Best || BestDist > FreeHandItemReach)
 	{
+		// Say how near the nearest item was when the hand closed close by, so a miss is not a mystery.
+		if (Best && BestDist < 80.0)
+		{
+			ItemRefusal = FString::Printf(TEXT("the item is %.0f cm from your hand"), BestDist);
+			UE_LOG(LogTemp, Display, TEXT("Free hand closed %.0f cm from the nearest item"), BestDist);
+		}
 		return false;
 	}
 	if (Self->carriedCount > 0)

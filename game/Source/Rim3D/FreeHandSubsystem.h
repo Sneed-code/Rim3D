@@ -14,6 +14,8 @@ class UPrimitiveComponent;
 class USceneComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class USimSubsystem;
+namespace colony { struct ThingView; }
 
 /**
  * Free hand mode (sneed 2026-11-17 and 2026-12-03, docs/design/free-hand.md): J in third person puts one of your hands
@@ -37,6 +39,9 @@ public:
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UFreeHandSubsystem, STATGROUP_Tickables); }
 	virtual bool IsTickableInEditor() const override { return false; }
 	virtual void Deinitialize() override;
+
+	/** The part of a sim item's pick box the hand closes on (its lowest FreeHandItemTop cm), for the grip and the tests. */
+	static bool GetItemGripBox(const USimSubsystem& Bridge, const colony::ThingView& Thing, FBox& Out);
 
 	bool IsOn() const { return bOn; }
 	/** Free hand mode on (and the camera not being turned with right mouse): the mouse moves the hand, not the view. */

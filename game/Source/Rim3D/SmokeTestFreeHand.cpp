@@ -329,7 +329,7 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			return false;
 		}
 		const colony::ThingView* View = B->GetCurrentSnapshot().find(State->Item);
-		return View && SimPicking::ThingBox(*B, *View, Out);
+		return View && UFreeHandSubsystem::GetItemGripBox(*B, *View, Out);
 	};
 	FPhase Take;
 	Take.Name = TEXT("freehand_item_take");
@@ -386,7 +386,12 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			LookAtPoint(Box.GetCenter(), true);
 			if (PhaseTime > 1.2f)
 			{
-				Hand()->SetScriptedReach(FVector(Box.GetCenter().X, Box.GetCenter().Y, Box.Max.Z + 3.0), PhaseTime > 3.4f);
+				// Onto the near side of the stack (the box point nearest the body, 8 cm in), at its top.
+				ASimPawnActor* A = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
+				const FVector From = A ? A->GetActorLocation() : Box.GetCenter();
+				const FBox Inner = Box.ExpandBy(FVector(-8.0, -8.0, 0.0));
+				const FVector Near = Inner.GetClosestPointTo(FVector(From.X, From.Y, Box.Max.Z));
+				Hand()->SetScriptedReach(FVector(Near.X, Near.Y, Box.Max.Z + 2.0), PhaseTime > 3.4f);
 			}
 		}
 		else if (Hand()->IsHoldingItem())
