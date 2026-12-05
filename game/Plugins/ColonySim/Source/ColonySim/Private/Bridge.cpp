@@ -523,6 +523,9 @@ const char* eventTypeName(EventType type) {
         case EventType::CaravanRequestFailed: return "CaravanRequestFailed";
         case EventType::BuildingWrecked: return "BuildingWrecked";
         case EventType::PawnGibbed: return "PawnGibbed";
+        case EventType::ShuttleDeparted: return "ShuttleDeparted";
+        case EventType::ShuttleLanded: return "ShuttleLanded";
+        case EventType::ShuttleLost: return "ShuttleLost";
     }
     return "?";
 }

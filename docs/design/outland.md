@@ -72,5 +72,19 @@ there. Everything between is the horizon's drawn planet. Done in parts, one PR e
 2. **Shuttle flights.** The VTOL shuttle as a rideable aircraft with passengers; flown out past the reach, it flies
    on over the world map to a tile (time runs as in fast travel), comes in over that tile's map (made then) and lands;
    passengers get out there. Flown home the same way.
+   **Done:** `Shuttle_Flyer` (rideable, 8 passengers, drawn with the visitors' VTOL shuttle model through
+   `artFolder` in assets/aircraft.json). `AircraftCommand` action `Travel` (`id` on map `map`, -1 the colony's, to world
+   tile `tile`) starts a `ShuttleTrip` (Sim.h, ShuttleTrips.cpp), run by the colony's sim: the free colonists within 8 m
+   board (despawned, up to `passengers`); the machine takes the new `Depart` order and flies at cruise height along the
+   world heading (east-west wraps) until 300 m out, then it and its pilot leave the map (stage 1). It crosses 20 s of
+   game time per tile (at least 30 s), then the tile's map is made if needed (`makeOtherMap`, shared with caravan
+   visits), the pawns move there with `moveOffMapThings` (placeholders `AwayPawn` kept at home; flying home fills
+   them), and the machine `arrive`s 150 m out over the edge it came from with order `Return` to the map's centre. Once
+   it settles everyone gets out beside it (`ShuttleLanded`); lost on the way out or down, the riders are put down where
+   it was (`ShuttleLost`). Refused with no world, for the tile it is on, a tile you can't visit, a machine that isn't
+   rideable or the colony's, or with no colonist flying it. Saves (section `shuttleTrips`) and replays keep trips.
+   Unreal: `Submit` sends `Travel` to the colony's sim with the viewed tile as `map`; console `Sim.FlyTo TILE` sends the
+   machine a colonist rides on the viewed map. Smoke test `shuttletrip`. Not yet: a "fly here" button on the world
+   map, and the view following the pilot to the new map (use `Sim.ViewMap`).
 3. **Ground vehicles** out past the edge, on the outer land.
 4. **Caravans** walking the drawn land when they leave or come home, from the edge to the reach.

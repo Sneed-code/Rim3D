@@ -1189,7 +1189,7 @@ struct JetJumpCommand {
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
 // gets off (it sets down first). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove };
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1199,6 +1199,10 @@ struct AircraftCommand {
     float y = 0.0f;
     float yaw = 0.0f;
     uint32_t faction = 1;
+    // Travel (outland.md step 3): `id` on the map of tile `map` (-1: the colony's) flies off to world tile `tile` with its
+    // rider and the free colonists beside it (up to its `passengers`), lands there and lets them out.
+    int tile = -1;
+    int map = -1;
 };
 
 // The rider's hands on the machine it sits on, every step while it flies (like DirectMoveCommand): the way to fly

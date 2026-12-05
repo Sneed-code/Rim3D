@@ -22,6 +22,7 @@
 #include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Replay.h"
@@ -44,6 +45,33 @@ namespace
 				Bridge->SetFollowProtagonist(false);
 				Bridge->ViewMap(FCString::Atoi(*Args[0]));
 			}
+		}));
+
+	// Sim.FlyTo TILE: the machine a colonist rides on the viewed map flies to that world tile, nearby colonists aboard
+	// (docs/design/outland.md step 3, part 2).
+	FAutoConsoleCommandWithWorldAndArgs GSimFlyToCommand(
+		TEXT("Sim.FlyTo"), TEXT("Sim.FlyTo TILE: the shuttle a colonist flies here takes off for that world tile, colonists within 8 m aboard."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+			const colony::Sim* Map = Bridge ? Bridge->GetSim() : nullptr;
+			if (!Map || Args.Num() == 0)
+			{
+				return;
+			}
+			for (const colony::Aircraft& A : Map->aircraft().all())
+			{
+				if (A.rider != colony::kNoEntity)
+				{
+					colony::AircraftCommand Travel;
+					Travel.action = colony::AircraftAction::Travel;
+					Travel.id = A.id;
+					Travel.tile = FCString::Atoi(*Args[0]);
+					Bridge->Submit(Travel);
+					return;
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("Sim.FlyTo: nobody is flying a machine on this map"));
 		}));
 
 	// After a long hitch the sim catches up by at most this many steps, so one slow frame can't stall the next.
@@ -1074,6 +1102,13 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
 		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command);
+	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
+	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);
+		Air && Air->action == colony::AircraftAction::Travel)
+	{
+		Air->map = (ViewedTile >= 0 && ViewedSim() != Sim.get()) ? ViewedTile : -1;
+		return Sim->submit(std::move(Command));
+	}
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get() && !bColonyWide)
 	{
 		return Sim->submit(colony::MapCommand{ViewedTile, colony::commandToText(Command)});

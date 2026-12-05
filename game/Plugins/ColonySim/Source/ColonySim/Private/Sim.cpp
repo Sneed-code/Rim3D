@@ -3141,6 +3141,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
+    if (!shuttleTrips_.empty()) {
+        stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
+    }
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
     }
@@ -4377,6 +4380,16 @@ uint64_t Sim::stateHash() const {
     outland_->hashState(h);
     pods_->hashState(h);
     hashOtherMaps(h);
+    h.add(static_cast<uint64_t>(shuttleTrips_.size()));
+    for (const ShuttleTrip& t : shuttleTrips_) {
+        h.add(t.stage);
+        h.add(t.to);
+        h.add(t.fromMap);
+        h.add(t.atMap);
+        h.add(static_cast<uint64_t>(t.aircraft));
+        h.add(static_cast<uint64_t>(t.pawns.size()));
+        h.add(t.progress);
+    }
     talents_->hashState(h);
     drugs_->hashState(h);
     pathfinder_.hashState(h);
