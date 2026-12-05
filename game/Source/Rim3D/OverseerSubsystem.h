@@ -113,6 +113,11 @@ private:
 	/** Clicks on one spot go round what is there (sneed 2026-12-04): pawns, other things, the zone, plans, the tile. */
 	bool bHaveLastClick = false;
 	colony::CellPos LastClickCell;
+	// Double click (sneed 2026-12-05): a second plain click on the same spot soon after the first selects every thing of the
+	// same kind on screen.
+	double LastPressSeconds = -1.0;
+	FVector2D LastPressScreen = FVector2D::ZeroVector;
+	bool SelectSameKindOnScreen(colony::Entity Thing);
 	/** The click cycle (EndSelectPress): picks the next of what is under the cursor; false when nothing is there. */
 	bool SelectCycleAt(const FVector2D& Screen);
 	bool bBoxPressed = false;

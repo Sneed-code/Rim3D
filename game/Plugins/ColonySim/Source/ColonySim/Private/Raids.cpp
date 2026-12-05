@@ -2133,6 +2133,15 @@ void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
     if (f != nullptr && !f->defending) {
         return;  // drafted: the player commands it
     }
+    // The pawn's hostile response (sneed 2026-12-05, RimWorld's Attack / Flee / Ignore): Ignore works on through the alarm,
+    // and so does one the player has given a "work here" order (the player's manual order beats the response).
+    const FightResponse response = fighters_.responseOf(pawn);
+    if (response == FightResponse::Ignore || reg.all_of<ForcedWork>(pawn)) {
+        if (f != nullptr) {
+            fighters_.standDown(pawn);
+        }
+        return;
+    }
     if (const Worker* w = reg.try_get<Worker>(pawn); f == nullptr && w != nullptr && w->job.type == JobType::ManArtillery) {
         return;  // a gun's crew stays at its post (docs/design/artillery.md)
     }
@@ -2145,9 +2154,12 @@ void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
     // (RimWorld's default hostility response: an unarmed colonist flees); an armed one defends.
     if (plan == nullptr) {
         const Gear* gear = reg.try_get<Gear>(pawn);
-        if (gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) {
+        if ((gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) && response != FightResponse::Fists) {
             role = DefenseRole::Shelter;
         }
+    }
+    if (FighterSystem::fleeResponse(response)) {
+        role = DefenseRole::Shelter;  // Flee: it runs for shelter whatever its defense role
     }
     const Position& pos = reg.get<Position>(pawn);
     if (role == DefenseRole::KeepWorking) {
@@ -2602,6 +2614,10 @@ void RaidSystem::takeFire() {
         }
         const DefensePlan* plan = reg.try_get<DefensePlan>(pawn);
         if (plan != nullptr && (plan->role == DefenseRole::Medic || plan->role == DefenseRole::Firefighter)) {
+            continue;
+        }
+        // Hostile response Ignore (sneed 2026-12-05): it works on even when hit; a player's "work here" order runs its course.
+        if (fighters_.responseOf(pawn) == FightResponse::Ignore || reg.all_of<ForcedWork>(pawn)) {
             continue;
         }
         const Position& from = reg.get<Position>(attacker);

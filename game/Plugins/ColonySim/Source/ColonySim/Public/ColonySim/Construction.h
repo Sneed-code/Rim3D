@@ -68,6 +68,12 @@ struct NoRepair {
     uint8_t set = 1;
 };
 
+// A building that isn't the colony's (sneed 2026-12-05): wreckage from the crash, ruins' walls, a siege camp's works.
+// Like RimWorld's buildings of no faction or another's, nobody repairs it and R isn't offered; it can still be taken down.
+struct Unowned {
+    uint8_t set = 1;
+};
+
 // A building the player ordered moved (M on the selected building, docs/design/construction.md "Moving"): a constructor
 // uninstalls it, walks to `to` and installs it there facing `rot` (RimWorld's reinstall).
 struct MovePlan {

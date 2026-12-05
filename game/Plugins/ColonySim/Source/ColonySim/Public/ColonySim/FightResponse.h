@@ -14,6 +14,7 @@ enum class FightResponse : uint8_t {
     Fists,        // attacked, it fights back, with its fists if it has no weapon
     Flee,         // attacked, it runs from the attacker for a while and doesn't fight
     FleeOnSight,  // it runs as soon as it sees an enemy, and doesn't fight
+    Ignore,       // a colonist at work pays enemies no heed: the alarm doesn't call it up, a hit doesn't stop it (sneed 2026-12-05)
 };
 
 COLONY_API const char* fightResponseName(FightResponse response);

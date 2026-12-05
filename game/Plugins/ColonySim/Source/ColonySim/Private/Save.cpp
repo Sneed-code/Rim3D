@@ -532,6 +532,7 @@ struct SaveEntity {
     std::optional<MovePlan> movePlan;            // section "workHere": M ordered this building moved
     std::optional<SaveMark> noRepair;            // section "workHere": R switched repair off for this building
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
+    std::optional<SaveMark> unowned;             // section "owners": not the colony's building
 };
 
 // Another map (W5): its tile, when it was made and its whole sim as a save of its own.
@@ -1419,6 +1420,11 @@ void saveCommandTail(Ar& ar, Type& c) {
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
+        } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("target", c.target);
+            ar.value("order", c.order);
+            ar.require(static_cast<int>(c.order) <= static_cast<int>(DraftOrder::Arrest), "the save file has a bad drafted order");
         } else if constexpr (std::is_same_v<Type, PrioritizeWorkCommand>) {
             ar.value("pawn", c.pawn);
             ar.group("cell", [&] { saveCell(ar, c.cell); });
@@ -1534,7 +1540,7 @@ void saveTradeCommand(Ar& ar, Type& c) {
     } else if constexpr (std::is_same_v<Type, SetFightResponseCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("response", c.response);
-        ar.require(c.response <= FightResponse::FleeOnSight, "the save file has a bad fight response");
+        ar.require(c.response <= FightResponse::Ignore, "the save file has a bad fight response");
     } else if constexpr (std::is_same_v<Type, SetWorkGroupCommand>) {
         ar.value("pawn", c.pawn);
         ar.text("group", c.group);
@@ -2864,6 +2870,10 @@ void saveFighterPart(Ar& ar, Fighter& f) {
         ar.value("suspect", f.suspect);
         ar.value("suspectAt", f.suspectAt);
     }
+    if (ar.sectionVersion() >= 9) {  // drafted orders (sneed 2026-12-05): a building to attack, a job of the player's
+        ar.value("forcedBuilding", f.forcedBuilding);
+        ar.value("onJob", f.onJob);
+    }
     if (ar.sectionVersion() >= 6) {  // team play (docs/design/team-play.md)
         ar.value("role", f.role);
         ar.require(static_cast<int>(f.role) <= static_cast<int>(TeamRole::FallBack), "the save file has a bad team role");
@@ -2919,7 +2929,7 @@ void saveMeleePart(Ar& ar, Melee& m) {
         ar.value("footworkUntil", m.footworkUntil);
         ar.value("engagedAt", m.engagedAt);
         ar.value("response", m.response);
-        ar.require(m.response <= FightResponse::FleeOnSight, "the save file has a bad fight response");
+        ar.require(m.response <= FightResponse::Ignore, "the save file has a bad fight response");
         ar.require(m.circleDir == 1 || m.circleDir == -1, "the save file has a bad footwork direction");
     }
     if (ar.sectionVersion() >= 5) {  // lock-on, Elden Ring style (docs/design/lock-on.md)
@@ -3901,7 +3911,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
-    ar.section("fighters", 8, [&] {
+    ar.section("fighters", 9, [&] {
         saveParts(ar, "faction", e, &SaveEntity::faction, [&](Faction& f) { saveFactionPart(ar, f); });
         saveParts(ar, "fighter", e, &SaveEntity::fighter, [&](Fighter& f) { saveFighterPart(ar, f); });
         if (ar.sectionVersion() >= 7) {  // the remnant reaper's pounce
@@ -4606,6 +4616,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<int>(m.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
         });
     });
+    ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
+        saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
+    });
     // New sections go here, at the end.
 }
 
@@ -4851,6 +4864,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<NoRepair>(e)) {
         out.noRepair = SaveMark{};
+    }
+    if (reg.all_of<Unowned>(e)) {
+        out.unowned = SaveMark{};
     }
     if (const MovePlan* plan = reg.try_get<MovePlan>(e)) {
         out.movePlan = *plan;
@@ -5316,6 +5332,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.noRepair) {
         reg.emplace<NoRepair>(entity);
+    }
+    if (e.unowned) {
+        reg.emplace<Unowned>(entity);
     }
     if (e.movePlan) {
         reg.emplace<MovePlan>(entity, *e.movePlan);

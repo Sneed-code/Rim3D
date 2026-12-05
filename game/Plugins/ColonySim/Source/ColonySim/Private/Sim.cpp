@@ -971,6 +971,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setInspirations(inspirations_.get());
     combat_->setInspirations(inspirations_.get());
     prisoners_->setInspirations(inspirations_.get());
+    prisoners_->setMentalBreaks(mentalBreaks_.get());
     mentalBreaks_->setSocial(social_.get());
     travel_ = std::make_unique<TravelSystem>(*things_, map_, *jobs_, *raids_, *fire_, *animals_, *fighters_, *mentalBreaks_,
                                              *health_, *needs_, *defs_, time_);
@@ -1544,11 +1545,39 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* draftOrder = std::get_if<DraftOrderCommand>(&command)) {
+        entt::registry& reg = things_->registry();
+        const Fighter* fighter = reg.valid(draftOrder->pawn) ? reg.try_get<Fighter>(draftOrder->pawn) : nullptr;
+        const JobType type = draftOrder->order == DraftOrder::Rescue  ? JobType::Rescue
+                             : draftOrder->order == DraftOrder::Tend ? JobType::TendPatient
+                                                                     : JobType::CapturePrisoner;
+        const bool arrest = draftOrder->order == DraftOrder::Arrest;
+        if (fighter == nullptr || !fighter->drafted) {
+            commandFailed(id, "that pawn isn't drafted");
+        } else if (!things_->spawned(draftOrder->target) || draftOrder->target == draftOrder->pawn) {
+            commandFailed(id, "that isn't someone on the map");
+        } else if (arrest && health_->incapacitated(draftOrder->target)) {
+            commandFailed(id, "a downed pawn is captured, not arrested");
+        } else if (arrest && !prisoners_->setArrest(draftOrder->target, true, error)) {
+            commandFailed(id, error);
+        } else if (!jobs_->orderDraftJob(draftOrder->pawn, draftOrder->target, type, error)) {
+            if (arrest) {
+                std::string ignored;
+                prisoners_->setArrest(draftOrder->target, false, ignored);
+            }
+            commandFailed(id, error);
+        } else {
+            fighters_->beginJob(draftOrder->pawn);
+        }
+        return;
+    }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&command)) {
         entt::registry& reg = things_->registry();
         if (!things_->spawned(setRepair->thing) || !reg.all_of<Footprint, HitPoints>(setRepair->thing) ||
             reg.all_of<ConstructionSite>(setRepair->thing)) {
             commandFailed(id, "that isn't a built building");
+        } else if (reg.all_of<Unowned>(setRepair->thing)) {
+            commandFailed(id, "that isn't the colony's to repair");
         } else if (setRepair->repair) {
             reg.remove<NoRepair>(setRepair->thing);
         } else {
@@ -1557,6 +1586,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&command)) {
+        // Called up by the alarm but not drafted: the player's order comes first (sneed 2026-12-05); it leaves the fight
+        // for the work, and the alarm leaves it be until the order is done (RaidSystem::callUp).
+        if (const Fighter* called = things_->registry().valid(workHere->pawn) ? things_->registry().try_get<Fighter>(workHere->pawn) : nullptr;
+            called != nullptr && called->defending && !called->drafted) {
+            fighters_->standDown(workHere->pawn);
+        }
         if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error)) {
             commandFailed(id, error);
         }
@@ -3421,6 +3456,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.sizeY = rect.sizeY;
             view.markedForDeconstruct = reg.all_of<MarkedForDeconstruct>(entity);
             view.noRepair = reg.all_of<NoRepair>(entity);
+            view.unowned = reg.all_of<Unowned>(entity);
             if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
                 view.moving = true;
                 view.moveTo = plan->to;
@@ -4542,6 +4578,9 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<NoRepair>(e)) {
             h.add(static_cast<uint64_t>(0x4e6f526570ULL));
+        }
+        if (reg.all_of<Unowned>(e)) {
+            h.add(static_cast<uint64_t>(0x556e6f776eULL));
         }
         if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
             simHashCell(h, forced->anchor);

@@ -372,11 +372,37 @@ bool FighterSystem::orderMove(Entity pawn, CellPos cell, std::string& error) {
         error = "the pawn can't get there";
         return false;
     }
+    if (f->onJob) {
+        f->onJob = false;
+        jobs_.interrupt(pawn, "ordered to move");
+    }
+    f->forcedBuilding = kNoEntity;
     f->anchor = cell;
     f->leash = rules_.holdRadius;
     f->moveOrdered = true;
     f->nextPlan = now();
     return true;
+}
+
+void FighterSystem::beginJob(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr) {
+        // The job system walks it now: its own route goes (stop clears the mover's path, so the job's walk starts afresh).
+        if (f->walk == 1) {
+            pathfinder_.cancel(f->path);
+        }
+        f->path = PathTicket{};
+        f->walk = 0;
+        f->hasSpot = false;
+        f->onJob = true;
+        f->forcedBuilding = kNoEntity;
+        f->forcedTarget = kNoEntity;
+        f->target = kNoEntity;
+        combat_.setStance(pawn, Stance::Standing);
+        if (melee_ != nullptr) {
+            melee_->setAiFocus(pawn, kNoEntity);
+        }
+    }
 }
 
 bool FighterSystem::orderAttack(Entity pawn, Entity target, std::string& error) {
@@ -386,13 +412,31 @@ bool FighterSystem::orderAttack(Entity pawn, Entity target, std::string& error) 
         error = "that pawn isn't drafted";
         return false;
     }
+    Entity building = kNoEntity;
     if (target != kNoEntity) {
         const Health* h = reg.valid(target) ? reg.try_get<Health>(target) : nullptr;
-        if (target == pawn || !things_.spawned(target) || !reg.all_of<Posture>(target) || (h != nullptr && h->dead)) {
-            error = "the target isn't a living pawn on the map";
+        const HitPoints* hp = reg.valid(target) ? reg.try_get<HitPoints>(target) : nullptr;
+        if (things_.spawned(target) && !reg.all_of<Posture>(target) && reg.all_of<Footprint>(target) && hp != nullptr && hp->current > 0) {
+            if (!f->drafted) {
+                error = "only a drafted pawn attacks buildings";
+                return false;
+            }
+            building = target;
+            target = kNoEntity;
+        } else if (target == pawn || !things_.spawned(target) || !reg.all_of<Posture>(target) || (h != nullptr && h->dead)) {
+            error = "the target isn't a living pawn or a building on the map";
             return false;
         }
     }
+    if (f->onJob) {
+        f->onJob = false;
+        jobs_.interrupt(pawn, "ordered to attack");
+    }
+    if (building != kNoEntity && f->walk != 0) {
+        stop(pawn, *f);
+    }
+    f->hasSpot = building != kNoEntity ? false : f->hasSpot;
+    f->forcedBuilding = building;
     f->forcedTarget = target;
     f->nextPlan = now();
     return true;
@@ -568,6 +612,10 @@ void FighterSystem::step() {
             }
             continue;
         }
+        // Doing a job the player gave it while drafted (DraftOrderCommand): the job system runs it.
+        if (f.onJob) {
+            continue;
+        }
         // Thrown to the ground by a blast, stunned, or winding up a power (X2): nothing until it is over.
         if (reg.any_of<KnockedDown, Stunned, Casting, Patching>(pawn)) {  // or patching a wound (body-health.md)
             if (f.walk != 0) {
@@ -589,6 +637,9 @@ void FighterSystem::step() {
         }
         if (f.mode == FightMode::Rescue) {
             rescueStep(pawn, f);
+        }
+        if (f.forcedBuilding != kNoEntity && attackBuilding(pawn, f)) {
+            continue;
         }
         // Hand to hand, a new enemy swinging at it is answered at once, not at the next plan (lock-on.md).
         if (now() < f.nextPlan && f.mode == FightMode::Fight && attackedByOther(pawn, f)) {
@@ -1292,7 +1343,9 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     // one used to stop where it first saw a gunman 60 m off and stand there.
     const Raider* lastStand = reg.try_get<Raider>(pawn);
     const bool desperate = lastStand != nullptr && lastStand->cornered && range <= 0.0f && !scared;
-    if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate)) {
+    // The player's attack order with nothing to shoot (sneed 2026-12-05): it walks up and hits the target with what it has.
+    const bool orderedIn = f.forcedTarget != kNoEntity && f.forcedTarget == f.target && range <= 0.0f;
+    if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate || orderedIn)) {
         const CellPos targetCell = cellOf(Position{tx, ty, targetInfo->level});
         const CellPos goal = chargeGoal(pawn, self, targetCell, tx, ty);  // round to the far side of a friend at it
         if (f.leash <= 0.0f || f.forcedTarget == f.target ||
@@ -2650,6 +2703,132 @@ void FighterSystem::stop(Entity pawn, Fighter& f) {
     }
 }
 
+bool FighterSystem::attackBuilding(Entity pawn, Fighter& f) {
+    entt::registry& reg = things_.registry();
+    const Entity building = f.forcedBuilding;
+    const Position& pos = reg.get<Position>(pawn);
+    const HitPoints* hp = reg.valid(building) ? reg.try_get<HitPoints>(building) : nullptr;
+    if (!things_.spawned(building) || hp == nullptr || hp->current <= 0 || !reg.all_of<Footprint>(building)) {
+        // It is down (or gone): the pawn holds where it stands, as after a move order.
+        f.forcedBuilding = kNoEntity;
+        f.anchor = cellOf(pos);
+        f.leash = rules_.holdRadius;
+        f.nextPlan = now();
+        return false;
+    }
+    const CellRect rect = reg.get<Footprint>(building).rect();
+    // The nearest point of the building's footprint, and the point just outside its face toward the pawn (aimed at, so the
+    // shot isn't "blocked" by the very wall it is meant to hit).
+    const float x0 = static_cast<float>(rect.minX);
+    const float y0 = static_cast<float>(rect.minY);
+    const float x1 = x0 + static_cast<float>(rect.sizeX);
+    const float y1 = y0 + static_cast<float>(rect.sizeY);
+    const float nx = std::clamp(pos.x, x0, x1);
+    const float ny = std::clamp(pos.y, y0, y1);
+    const float dist = std::hypot(pos.x - nx, pos.y - ny);
+    const float range = weaponRange(pawn);
+    float faceX = nx;
+    float faceY = ny;
+    if (dist > 0.01f) {
+        faceX += (pos.x - nx) / dist * 0.05f;
+        faceY += (pos.y - ny) / dist * 0.05f;
+    }
+    const bool sameLevel = pos.level == rect.level;
+    bool inPlace = false;
+    if (sameLevel && range > 0.0f) {
+        inPlace = dist <= range * 0.9f &&
+                  map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing}, Viewpoint{faceX, faceY, rect.level, Stance::Crouching});
+    } else if (sameLevel) {
+        inPlace = dist <= 0.9f;
+    }
+    Mover& mover = reg.get<Mover>(pawn);
+    if (!inPlace) {
+        // Walk to the nearest free cell beside it (once picked, kept while it walks).
+        if (f.walk == 1) {
+            const PathStatus status = pathfinder_.status(f.path);
+            if (status != PathStatus::Queued) {
+                std::vector<CellPos> route;
+                const bool found = pathfinder_.takePath(f.path, route);
+                f.path = PathTicket{};
+                if (found) {
+                    smoothPath(map_, pos.x, pos.y, route, pos.level);
+                    mover.walkTo(pos.x, pos.y, std::move(route));
+                    f.walk = 2;
+                    combat_.setStance(pawn, Stance::Standing);
+                } else {
+                    f.walk = 0;
+                    f.hasSpot = false;
+                }
+            }
+            return true;
+        }
+        if (f.walk == 2 && !mover.gaveUp && mover.next < mover.path.size()) {
+            return true;
+        }
+        if (f.walk == 2 && mover.gaveUp) {
+            mover.gaveUp = false;
+            f.hasSpot = false;
+        }
+        f.walk = 0;
+        const CellPos here = cellOf(pos);
+        if (!f.hasSpot || here == f.spot) {
+            bool found = false;
+            CellPos best;
+            float bestD = 0.0f;
+            for (int y = rect.minY - 1; y <= rect.minY + rect.sizeY; ++y) {
+                for (int x = rect.minX - 1; x <= rect.minX + rect.sizeX; ++x) {
+                    const CellPos c{x, y, rect.level};
+                    if (rect.contains(c) || !map_.inBounds(c) || !map_.walkable(c) || !map_.regions().canReach(here, c)) {
+                        continue;
+                    }
+                    const float d = std::hypot(static_cast<float>(x) + 0.5f - pos.x, static_cast<float>(y) + 0.5f - pos.y);
+                    if (!found || d < bestD) {
+                        found = true;
+                        best = c;
+                        bestD = d;
+                    }
+                }
+            }
+            if (!found || best == here) {
+                // Nowhere to stand beside it (or already there and still not close enough): give the order up.
+                f.forcedBuilding = kNoEntity;
+                f.anchor = here;
+                f.leash = rules_.holdRadius;
+                f.nextPlan = now();
+                return false;
+            }
+            f.hasSpot = true;
+            f.spot = best;
+        }
+        walkToSpot(pawn, f);
+        return true;
+    }
+    if (f.walk != 0) {
+        stop(pawn, f);
+        f.hasSpot = false;
+    }
+    combat_.setStance(pawn, Stance::Standing);
+    Posture& posture = reg.get<Posture>(pawn);
+    const float fx = faceX - pos.x;
+    const float fy = faceY - pos.y;
+    const float flen = std::hypot(fx, fy);
+    if (flen > 0.01f) {
+        posture.facingX = fx / flen;
+        posture.facingY = fy / flen;
+    }
+    if (range > 0.0f) {
+        const Shooter* shooter = reg.try_get<Shooter>(pawn);
+        if (shooter == nullptr || shooter->phase == ShotPhase::Ready) {
+            combat_.shoot(pawn, kNoEntity, faceX + (fx / std::max(flen, 0.01f)) * 0.1f, faceY + (fy / std::max(flen, 0.01f)) * 0.1f,
+                          map_.heightAt(faceX, faceY) + 0.8f, false);
+        }
+    } else if (melee_ != nullptr) {
+        // A swing at what is in front: the blow's trace meets the building and takes its hit points (structure damage).
+        melee_->attack(pawn, kNoEntity, true);
+    }
+    return true;
+}
+
 void FighterSystem::forget(Entity thing) {
     entt::registry& reg = things_.registry();
     if (Fighter* f = reg.valid(thing) ? reg.try_get<Fighter>(thing) : nullptr) {
@@ -2893,6 +3072,8 @@ void FighterSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(f->leash);
         h.add(f->moveOrdered);
         h.add(entt::to_integral(f->forcedTarget));
+        h.add(entt::to_integral(f->forcedBuilding));
+        h.add(f->onJob);
         h.add(entt::to_integral(f->target));
         h.add(f->hasSpot);
         cell(f->spot);

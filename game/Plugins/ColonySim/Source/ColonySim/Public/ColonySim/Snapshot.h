@@ -195,6 +195,7 @@ struct ThingView {
     int materialsHave = 0;
     int materialsNeeded = 0;
     bool markedForDeconstruct = false;
+    bool unowned = false;   // not the colony's (Unowned: wreckage, ruins, a siege's works): never repaired
     bool noRepair = false;  // R switched repair off (NoRepair); otherwise constructors repair it when damaged
     // M ordered it moved (MovePlan): where its footprint will start and which way it will face.
     bool moving = false;

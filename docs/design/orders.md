@@ -136,3 +136,10 @@ Driven by calls and by screen positions, as the mouse does. Phases:
 
 Not covered (needs a person): the buttons themselves, the keyboard binding of R and Esc, how the ghost feels
 under a moving mouse.
+
+## Selection rings and double click (sneed 2026-12-05)
+
+Selection rings are half as thick as before. A building marked to be taken down has no ring of its own: its selection ring
+turns red while it is selected. Drafted pawns have no red ring. A double click on a thing in the overseer view selects
+every thing of the same kind on screen: plans pick plans of that building (blueprints and frames), built ones built ones,
+people and animals those of the same side.

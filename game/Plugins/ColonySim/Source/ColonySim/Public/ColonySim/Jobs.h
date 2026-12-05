@@ -310,6 +310,10 @@ public:
     // PrioritizeWorkCommand: the work found at `cell` (or a cell beside it) starts now, and the pawn keeps at that work
     // around there (ForcedWork) until none is left. Fails when there is no work there it can do.
     bool orderWorkHere(Entity pawn, CellPos cell, std::string& error);
+    // A drafted pawn told to do one job on `target` (DraftOrderCommand, sneed 2026-12-05): the first work any of its
+    // enabled work types offers on that target that makes a job of `type` (Rescue, CapturePrisoner, TendPatient) starts at
+    // once. Fails when there is none (no bed, no medicine, can't reach it, someone else has it).
+    bool orderDraftJob(Entity pawn, Entity target, JobType type, std::string& error);
     static constexpr float kForcedWorkRadius = 12.0f;
     // A built building that is damaged and may be repaired (not marked off with NoRepair, not coming down, not burning).
     bool wantsRepair(Entity building) const;

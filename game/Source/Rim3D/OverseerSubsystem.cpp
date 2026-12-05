@@ -573,10 +573,66 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 		}
 		return true;
 	}
+	// A double click on a thing: every thing of its kind on screen (sneed 2026-12-05). The second click doesn't go round
+	// what is at the spot.
+	const double NowSeconds = FPlatformTime::Seconds();
+	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && FVector2D::Distance(Screen, LastPressScreen) < 10.0 &&
+		Selection.Kind == ESimPickKind::Thing;
+	LastPressSeconds = bDouble ? -1.0 : NowSeconds;
+	LastPressScreen = Screen;
+	if (bDouble && SelectSameKindOnScreen(Selection.Thing))
+	{
+		return true;
+	}
 	if (!SelectCycleAt(Screen))
 	{
 		Select(FSimPick());
 	}
+	return true;
+}
+
+bool UOverseerSubsystem::SelectSameKindOnScreen(colony::Entity Thing)
+{
+	// RimWorld's double click: everything of the clicked thing's kind in view. A plan or frame picks the plans of that
+	// building (blueprints included), a built one the built ones; people and animals only those of the same side; bodies
+	// only bodies.
+	const USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const colony::ThingView* Clicked = Bridge ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	if (!Clicked || !PC)
+	{
+		return false;
+	}
+	int32 SizeX = 0;
+	int32 SizeY = 0;
+	PC->GetViewportSize(SizeX, SizeY);
+	const int32 TopLevel = ULevelsSubsystem::TopShownLevel(GetWorld());
+	const auto IsPlan = [](const colony::ThingView& View)
+	{
+		return View.category == colony::ThingCategory::Building && View.stage != colony::ConstructionStage::Built;
+	};
+	TArray<colony::Entity> Found;
+	Found.Add(Thing);
+	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
+	{
+		if (View.id == Thing || View.def != Clicked->def || View.level > TopLevel || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
+			(View.category == colony::ThingCategory::Pawn && View.faction != Clicked->faction))
+		{
+			continue;
+		}
+		FVector Location;
+		if (!Bridge->GetBlendedLocation(View.id, Location))
+		{
+			continue;
+		}
+		FVector2D Screen;
+		if (PC->ProjectWorldLocationToScreen(Location, Screen, true) && Screen.X >= 0.0 && Screen.Y >= 0.0 && Screen.X <= SizeX && Screen.Y <= SizeY)
+		{
+			Found.Add(View.id);
+		}
+	}
+	SelectThings(Found);
+	UE_LOG(LogOverseer, Log, TEXT("Double click: %d of that kind selected"), Found.Num());
 	return true;
 }
 
@@ -845,7 +901,10 @@ void UOverseerSubsystem::DrawSelectionHighlight(const USimSubsystem& Bridge) con
 			float Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y));
 			Radius = View->category == colony::ThingCategory::Pawn ? FMath::Clamp(Radius * 0.85f, 45.0f, 260.0f) : FMath::Max(Radius * 0.95f, 35.0f);
 			const FVector Centre(Box.GetCenter().X, Box.GetCenter().Y, Feet.Z + 6.0);
-			DrawDebugCircle(World, Centre, Radius, 48, Ring, false, -1.0f, SDPG_World, FMath::Max(2.5f, Radius * 0.045f), FVector(1.0, 0.0, 0.0),
+			// Half as thick as before (sneed 2026-12-05), and red on a building marked to be taken down: the deconstruct mark
+			// shows only on the selection ring, not as a ring of its own.
+			const bool bTakeDown = View->category == colony::ThingCategory::Building && View->markedForDeconstruct;
+			DrawDebugCircle(World, Centre, Radius, 48, bTakeDown ? FColor(235, 60, 50) : Ring, false, -1.0f, SDPG_World, FMath::Max(1.25f, Radius * 0.0225f),
 				FVector(0.0, 1.0, 0.0), false);
 			// A moving pawn's route ahead, from its feet along the waypoints, flat on the ground.
 			if (View->category == colony::ThingCategory::Pawn && View->waypointCount > 0 && View->faction == 1)
