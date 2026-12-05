@@ -186,8 +186,18 @@ void USmokeTestSubsystem::BuildOutlandPhases()
 		{
 			return;
 		}
-		P->GetBody()->SetScriptedInput(0.0, 1.0, false, true);
 		const colony::ThingView* View = ViewOf(State->Protagonist);
+		// Keep facing straight out along the row, back towards its middle if the body drifted (a trunk next to the row
+		// would stop it otherwise: the PC run of 2026-12-05 stopped at x = 0 beside one).
+		if (View)
+		{
+			const FVector Here = B->SimToWorld(View->x, View->y, 0);
+			const FVector Ahead = B->SimToWorld(View->x - 6.0f, State->Row + 0.5f, 0);
+			const float Want = static_cast<float>((Ahead - Here).Rotation().Yaw);
+			AProtagonistPawn* Body = P->GetBody();
+			Body->Look(FRotator::NormalizeAxis(Want - Body->GetYaw()), 0.0f);
+		}
+		P->GetBody()->SetScriptedInput(0.0, 1.0, false, true);
 		FVector At;
 		if (View && View->outside && B->GetBlendedLocation(View->id, At))
 		{
