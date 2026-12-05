@@ -2,6 +2,11 @@
 
 Updated 2026-12-05.
 
+The game folder stays on main (sneed, 2026-12-05; tools, `setup/update.md`): `C:\Dev\Rim3D` had been left on a thread's
+test branch, so updates skipped the day's merges. **`update.py` now puts the game folder back on main** (local changes
+stashed, nothing lost) or stops loudly, a new **"Update and play CRASHLANDED" desktop shortcut** always works whatever
+branch the folder is on, and **every thread updates the game headlessly after merging** (no game launch, no pop-ups).
+
 A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
 `panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
 menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are
