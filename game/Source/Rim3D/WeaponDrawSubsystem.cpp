@@ -937,7 +937,12 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// the hands pinned to it standing up. (It used to go to an old lowered spot in the air, sneed 2026-11-20: "I press Z
 	// and the weapons float".)
 	const bool bStanding = Height > 0.9f;
-	const bool bWorkLoop = UWorkToolSubsystem::UsesWorkLoop(View);  // felling, mining, building: the work clip has the hands
+	// Felling, mining, building: the work clip has the hands. Any work at all (a tree punched with bare fists, a plant pulled,
+	// a crop sown) keeps a slung or holstered weapon where it is, even on the body you play or one that was fighting a moment
+	// ago (sneed 2026-12-05: a rifle came off the back into the fist while punching a tree). Only a real fight takes it out.
+	const bool bWorkTask = !View.drafted && !View.fighting && !View.blocking && !View.shieldUp && !View.reloading && Incoming < 0 &&
+		(View.atWork || View.felling || Actor.HasWorkLoop());
+	const bool bWorkLoop = UWorkToolSubsystem::UsesWorkLoop(View) || bWorkTask;
 	const bool bHands = GWeaponHands.GetValueOnGameThread() != 0 && Mesh && !View.swimming && !bWorkLoop;
 	Pawn.ForceHandSeconds = FMath::Max(0.0f, Pawn.ForceHandSeconds - FrameDelta);
 

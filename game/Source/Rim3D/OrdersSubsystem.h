@@ -256,6 +256,8 @@ public:
 	/** Ends the drag at `Cell` and gives the order. Returns how many commands it sent. */
 	int32 EndDrag(colony::CellPos Cell);
 	bool IsDragging() const { return bDragging; }
+	/** Frames the drag's numbers were drawn (smoke tests). */
+	int64 GetDragCountFrames() const { return DragCountFrames; }
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
 	void GetBuildOrigins(TArray<colony::CellPos>& Out) const;
 	/** Whether a building of this def could be planned here (the checks of Construction::placeBlueprint that don't need a command). */
@@ -383,6 +385,10 @@ private:
 	void RebuildMarks(const USimSubsystem& Bridge);
 	void UpdatePreview(USimSubsystem& Bridge);
 	void DrawDragOutline(const USimSubsystem& Bridge) const;
+	/** While a drag is held: how many are being made (a wall line or a room's walls, in the middle) and, for a rectangle (a
+	 *  zone, a floor, a mark), its width and depth on the middle of two sides and its cells in the middle (sneed 2026-12-05). */
+	void DrawDragCounts(const USimSubsystem& Bridge) const;
+	mutable int64 DragCountFrames = 0;
 	void DrawDraftMarkers(const USimSubsystem& Bridge) const;
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */

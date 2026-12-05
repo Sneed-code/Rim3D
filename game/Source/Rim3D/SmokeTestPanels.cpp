@@ -277,6 +277,7 @@ void USmokeTestSubsystem::BuildPanelsPhases()
 			return;
 		}
 		P->SetTab(EColonyTab::None);
+		P->SetPawnTab(EPawnTab::Health);  // the box bottom left, with its Health tab open over it (sneed 2026-12-05)
 		Select(State->Colonists[0]);
 		Bridge()->Submit(colony::DamagePawnCommand{State->Colonists[0], "Cut", 6.0f, -1});
 		Bridge()->StepOnce();
@@ -288,6 +289,15 @@ void USmokeTestSubsystem::BuildPanelsPhases()
 		{
 			Fail(TEXT("panels_colonist: the colonist panel was never drawn"));
 		}
+		if (P->GetStats().PawnTabFrames == 0)
+		{
+			Fail(TEXT("panels_colonist: the Health tab over the colonist's box was never drawn"));
+		}
+		if (P->GetStats().BarMarksDrawn == 0)
+		{
+			Fail(TEXT("panels_colonist: the colonist bar drew no marks over the faces"));
+		}
+		P->SetPawnTab(EPawnTab::None);
 		bool bHurt = false;
 		for (const FColonyLogLine& Line : P->GetLog())
 		{

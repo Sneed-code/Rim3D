@@ -25,6 +25,12 @@ public:
 
     // Why an upper floor can't be laid on the cell, or empty if it can (or is there already).
     std::string whyNotLay(CellPos c) const;
+    // Why an upper floor can't even be planned on the cell (off the map, the ground level, the mountain), or empty.
+    // A plan may go where nothing holds it up yet (sneed 2026-12-05: floors planned before the walls); builders leave
+    // it until a wall or column is in reach (supported).
+    std::string whyNotPlan(CellPos c) const;
+    // A wall, column or rock within the roof support radius on the level below holds the cell up.
+    bool supported(CellPos c) const;
     // Why the upper floor on the cell can't be taken up, or empty if it can (or there is none).
     std::string whyNotRemove(CellPos c) const;
     // Lays or takes up the floor of one cell. False, with the reason in `why`, if it can't be.

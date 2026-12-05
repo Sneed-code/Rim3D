@@ -215,6 +215,12 @@ bool Construction::isUpperFloor(DefId def) const {
     return def.valid() && def.value < defs_.size() && defs_.get(def).flag("building.upperFloor");
 }
 
+bool Construction::waitingForSupport(Entity site) const {
+    const entt::registry& reg = things_.registry();
+    const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
+    return s != nullptr && upperFloors_ != nullptr && isUpperFloor(reg.get<Thing>(site).def) && !upperFloors_->supported(s->origin);
+}
+
 bool Construction::isFloorPlan(Entity site) const {
     const entt::registry& reg = things_.registry();
     const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
@@ -314,7 +320,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 if (map_.upperFloor(c)) {
                     return "there is a floor at " + constructionCellText(c) + " already";
                 }
-                if (const std::string why = upperFloors_->whyNotLay(c); !why.empty()) {
+                if (const std::string why = upperFloors_->whyNotPlan(c); !why.empty()) {
                     return why;
                 }
             } else if (!buildingFitsCell(map_, d, c)) {

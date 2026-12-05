@@ -19,6 +19,7 @@ class USceneCaptureComponent2D;
 class USimSubsystem;
 class UTexture;
 class UTextureRenderTarget2D;
+class UTexture2D;
 struct ImGuiViewport;
 namespace colony
 {
@@ -188,6 +189,8 @@ public:
 	// ---- Mugshots -----------------------------------------------------------------------------
 	/** The colonist's face picture, or null until it has been made. */
 	UTexture* GetMugshot(colony::Entity Pawn) const;
+	/** The same picture in black and white, for a colonist who died (made once, from the last colour picture). */
+	UTexture* GetMugshotGrey(colony::Entity Pawn);
 
 	// ---- Work groups (the Work tab) -----------------------------------------------------------
 	/** Puts a colonist in a work group (SetWorkGroupCommand); an empty name takes it out. */
@@ -217,6 +220,8 @@ private:
 	struct FMugshot
 	{
 		TObjectPtr<UTextureRenderTarget2D> Target;
+		/** Black and white, once dead (GetMugshotGrey). */
+		TObjectPtr<UTexture2D> Grey;
 		uint64 Signature = 0;
 		double MadeAt = 0.0;
 		/** Taken standing still and upright with the body built and settled: a stand-in shot (taken early, walking,
@@ -418,6 +423,8 @@ private:
 	TMap<uint32, FMugshot> Mugshots;
 	UPROPERTY()
 	TArray<TObjectPtr<UTextureRenderTarget2D>> MugshotTargets;
+	UPROPERTY()
+	TArray<TObjectPtr<UTexture2D>> MugshotGreys;
 	UPROPERTY()
 	TObjectPtr<AActor> MugshotActor;
 	UPROPERTY()

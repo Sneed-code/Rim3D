@@ -916,7 +916,14 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// bar window (Build, Work...) is open, so nothing but that window shows over the world.
 	const UColonyHudSubsystem* TabsHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	const bool bTabOpen = TabsHud && TabsHud->GetOpenTab() != EHudTab::None;
-	if (Selection.IsValid() && !(bTabOpen && Selection.Kind == ESimPickKind::Cell))
+	// One colonist picked: their box is bottom left with its tabs (UPanelsSubsystem::DrawPawnInspect, sneed 2026-12-05).
+	bool bColonistBox = false;
+	if (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0)
+	{
+		const colony::ThingView* Picked = Snapshot.find(Selection.Thing);
+		bColonistBox = Picked && Picked->category == colony::ThingCategory::Pawn && Sim.colonistOf(Picked->id) != nullptr;
+	}
+	if (Selection.IsValid() && !(bTabOpen && Selection.Kind == ESimPickKind::Cell) && !bColonistBox)
 	{
 		HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Inspect, Scale);
 		ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f * Scale, 0.0f), ImVec2(560.0f * Scale, FLT_MAX));
