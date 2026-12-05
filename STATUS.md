@@ -2,6 +2,11 @@
 
 Updated 2026-12-05.
 
+Seeing the map where your colonists are (sneed, 2026-12-05; sim, Unreal; `outland.md` step 3 part 1): **when colonists
+walk onto another tile's map, the game can draw that map** instead of the colony's, and orders given there (draft, move,
+take control) go to it. The view follows your own colonist from map to map; console `Sim.ViewMap TILE` (and -1 for home)
+switches by hand. Saves and replays keep these orders. Smoke test `othermap`. Next: shuttle flights over the planet.
+
 A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
 `panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
 menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are

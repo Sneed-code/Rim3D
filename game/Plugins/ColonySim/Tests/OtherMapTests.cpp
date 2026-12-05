@@ -1,6 +1,7 @@
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Replay.h"
@@ -401,4 +402,40 @@ TEST_CASE("Other maps: saves during and after a visit load to the same game, and
     playReplay(read, again, sim.time().seconds);
     CHECK(again.stateHash() == sim.stateHash());
     CHECK(again.otherMaps().size() == 1);
+}
+
+TEST_CASE("Other maps: a MapCommand gives an order on another map, and it replays and saves") {
+    Sim sim(otherMapSettings(), otherMapDefs());
+    const std::vector<Entity> pawns = otherMapPawns(sim);
+    const int tile = otherMapVisit(sim, pawns, {});
+    OTHERMAP_REQUIRE(tile >= 0);
+    const std::vector<Entity> visitors = otherMapVisitors(*sim.otherMap(tile));
+    OTHERMAP_REQUIRE(!visitors.empty());
+    // Draft a visitor there: the order goes through the colony's sim and is applied on that map.
+    DraftCommand draft;
+    draft.pawn = visitors.front();
+    draft.drafted = true;
+    const uint64_t id = sim.submit(MapCommand{tile, commandToText(draft)});
+    sim.stepMany(2);
+    CHECK_FALSE(otherMapFailed(sim, id));
+    const Fighter* fighter = sim.otherMap(tile)->things().registry().try_get<Fighter>(visitors.front());
+    CHECK((fighter != nullptr && fighter->drafted));
+    // Refused: no map on that tile, text that isn't a command, a map command inside another.
+    const uint64_t noMap = sim.submit(MapCommand{sim.world()->startTile(), commandToText(draft)});
+    const uint64_t junk = sim.submit(MapCommand{tile, "{\"type\":\"NoSuchCommand\"}"});
+    const uint64_t nested = sim.submit(MapCommand{tile, commandToText(MapCommand{tile, commandToText(draft)})});
+    sim.step();
+    CHECK(otherMapFailed(sim, noMap));
+    CHECK(otherMapFailed(sim, junk));
+    CHECK(otherMapFailed(sim, nested));
+    // Saved and loaded, and played again from its commands, it is the same game.
+    SaveLoadResult loaded = loadSim(saveSim(sim), otherMapDefs());
+    OTHERMAP_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    Replay read;
+    std::string error;
+    OTHERMAP_REQUIRE(readReplay(writeReplay(recordReplay(sim)), read, error));
+    Sim again(read.settings, otherMapDefs());
+    playReplay(read, again, sim.time().seconds);
+    CHECK(again.stateHash() == sim.stateHash());
 }

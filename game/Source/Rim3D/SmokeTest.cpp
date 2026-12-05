@@ -298,6 +298,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildFirePhases();
 	}
+	else if (TestName == TEXT("othermap"))
+	{
+		BuildOtherMapPhases();
+	}
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();

@@ -96,6 +96,11 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["area"] = replayRectJson(cancelEarth->area);
         return j;
     }
+    if (const auto* onMap = std::get_if<MapCommand>(&logged.command)) {
+        j["tile"] = onMap->tile;
+        j["command"] = onMap->command;
+        return j;
+    }
     if (const auto* outing = std::get_if<OutingCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(outing->pawn);
         j["x"] = outing->x;
@@ -743,7 +748,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
                                           std::is_same_v<Type, SetRepairCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
-                                          std::is_same_v<Type, OutingCommand> ||
+                                          std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> ||
@@ -2184,6 +2189,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = c;
             return true;
         }
+        if (type == "Map") {
+            MapCommand c;
+            if (!r.integer(j, "tile", c.tile, where) || !r.text(j, "command", c.command, where)) {
+                return false;
+            }
+            out.command = c;
+            return true;
+        }
         if (type == "Outing") {
             OutingCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
@@ -2681,6 +2694,25 @@ ReplayCheck checkReplay(const Replay& expected, const Sim& sim) {
         }
     }
     return check;
+}
+
+std::string commandToText(const Command& command) {
+    return replayCommandJson(LoggedCommand{0, command}).dump();
+}
+
+bool commandFromText(const std::string& text, Command& out, std::string& error) {
+    const ReplayJson j = ReplayJson::parse(text, nullptr, false);
+    if (j.is_discarded()) {
+        error = "not JSON";
+        return false;
+    }
+    ReplayReader r(error);
+    LoggedCommand logged;
+    if (!replayReadCommand(r, j, "command", logged)) {
+        return false;
+    }
+    out = std::move(logged.command);
+    return true;
 }
 
 }  // namespace colony

@@ -53,7 +53,24 @@ protagonist's camera floor, footsteps (sand, water, stone or soil from the outer
 Not yet: raiders, animals and events stay on the map; nobody fights out there (a colonist out there is left out of
 fights); a downed colonist out there can't be rescued by the AI (carry them yourself).
 
-## Step 3 (next)
+## Step 3: flights, vehicles and caravans over the planet (in progress)
 
-Shuttle and ship flights over the planet with full detail loaded only where you land, ground vehicles, and caravans
-walking the land (building on `CaravanSystem`, W4, and other maps, W5).
+Full detail only where you are: the home tile, or another tile's map (W5, `Sim::otherMap`), made when someone lands
+there. Everything between is the horizon's drawn planet. Done in parts, one PR each:
+
+1. **See another map.** Unreal draws one map at a time, the "viewed" one: `USimSubsystem` points `GetSim()` and the
+   snapshot at that tile's sim and bumps `SimGeneration`, so every subsystem rebuilds for it as after a load. Orders go
+   there through `MapCommand{tile, command}` on the colony's sim (one command stream, so replays and saves still hold).
+   The view follows the player's own colonist; the world map can switch it to any map with colonists on it.
+   **Done:** `MapCommand` (with `commandToText` / `commandFromText`, Replay.h; refused for a tile with no map, text
+   that isn't a command, or a map command inside another), `USimSubsystem::ViewMap(tile)`, `GetSim()` (the viewed
+   map), `GetColonySim()`, the viewed map's events broadcast with the colony's, `Submit` wrapping map orders (caravan,
+   time, research, narrator, trade, comms and quest orders stay with the colony), following the player's colonist
+   (`SetFollowProtagonist`), console `Sim.ViewMap TILE`. Smoke test `othermap`. Not yet: a world map button to pick the
+   map; while another map is drawn the snapshot is that map's, so colony-wide lists (caravans, pods in flight) are
+   not in it.
+2. **Shuttle flights.** The VTOL shuttle as a rideable aircraft with passengers; flown out past the reach, it flies
+   on over the world map to a tile (time runs as in fast travel), comes in over that tile's map (made then) and lands;
+   passengers get out there. Flown home the same way.
+3. **Ground vehicles** out past the edge, on the outer land.
+4. **Caravans** walking the drawn land when they leave or come home, from the edge to the reach.

@@ -1337,6 +1337,14 @@ struct OutingCommand {
     float y = 0.0f;
 };
 
+// A command for another map's sim (W5, docs/design/outland.md step 3): `command` is the command written as a replay line
+// (commandToText), handed to Sim::otherMap(tile) and applied there on its next step. One command stream on the colony's
+// sim keeps replays and saves whole. Fails when that tile has no map or the text isn't a command.
+struct MapCommand {
+    int tile = -1;
+    std::string command;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1376,7 +1384,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
-                             SetRepairCommand, MoveBuildingCommand, OutingCommand>;
+                             SetRepairCommand, MoveBuildingCommand, OutingCommand, MapCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

@@ -1410,6 +1410,9 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, MapCommand>) {
+            ar.value("tile", c.tile);
+            ar.text("command", c.command);
         } else if constexpr (std::is_same_v<Type, OutingCommand>) {
             ar.value("pawn", c.pawn);
             ar.value("x", c.x);
