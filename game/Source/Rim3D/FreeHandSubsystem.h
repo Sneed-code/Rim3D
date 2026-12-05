@@ -67,6 +67,7 @@ public:
 	FVector GetHandGoal() const { return GoalWorld; }
 	bool IsTouching() const { return bTouching; }
 	bool IsKneeling() const { return bKneeling; }
+	bool IsGripping() const { return bGripping; }
 	bool IsHolding() const;
 	UPrimitiveComponent* GetHeld() const;
 	bool IsRightHand() const { return bRightHand; }

@@ -552,6 +552,7 @@ bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
 	const UHandsOnSubsystem* HandsOn = World ? World->GetSubsystem<UHandsOnSubsystem>() : nullptr;
 	if (!Bridge || !Bridge->GetSim() || !Prot || !HandsOn)
 	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand grip: no sim, protagonist or hands-on subsystem"));
 		return false;
 	}
 	const colony::Entity Me = Prot->GetControlled();
@@ -559,6 +560,7 @@ bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
 	const colony::ThingView* Self = Snap.find(Me);
 	if (!Self)
 	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand grip: the controlled pawn is not in the snapshot"));
 		return false;
 	}
 	// The sim item whose drawn box is nearest the palm, within a hand's breadth of it.
@@ -580,6 +582,7 @@ bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
 	}
 	if (!Best || BestDist > FreeHandItemReach)
 	{
+		UE_LOG(LogTemp, Display, TEXT("Free hand grip found no item within %.0f cm (nearest %.0f cm)"), FreeHandItemReach, Best ? BestDist : -1.0);
 		// Say how near the nearest item was when the hand closed close by, so a miss is not a mystery.
 		if (Best && BestDist < 80.0)
 		{

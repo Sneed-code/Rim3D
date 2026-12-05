@@ -405,6 +405,12 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		Notes.Add(FString::Printf(TEXT("freehand_item_take: the steel 10 at cell %d,%d; holding it %s, carried %d, refusal '%s', the hand bone %.0f cm from its goal"),
 			State->ItemCell.x, State->ItemCell.y, Hand()->IsHoldingItem() ? TEXT("yes") : TEXT("no"), Me ? Me->carriedCount : -1, *Hand()->GetItemRefusal(),
 			FVector::Dist(Hand()->GetHandBone(), Hand()->GetHandGoal())));
+		FBox Box;
+		const bool bBox = ItemBox(Box);
+		Notes.Add(FString::Printf(TEXT("freehand_item_take: item box %s, the hand bone %.0f cm from it, the goal %.0f cm from it, grip closed %s, kneeling %s"),
+			bBox ? TEXT("found") : TEXT("missing"), bBox ? FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Hand()->GetHandBone())) : -1.0,
+			bBox ? FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Hand()->GetHandGoal())) : -1.0, Hand()->IsGripping() ? TEXT("yes") : TEXT("no"),
+			Hand()->IsKneeling() ? TEXT("yes") : TEXT("no")));
 		NoteView(TEXT("freehand_item_take"), true);
 		if (!Hand()->IsHoldingItem() || !Me || Me->carriedCount <= 0)
 		{
