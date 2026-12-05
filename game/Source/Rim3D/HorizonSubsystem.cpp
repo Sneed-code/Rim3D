@@ -228,6 +228,8 @@ namespace
 							const double X = X0 + QA * S;
 							const double Y = Y0 + QB * S;
 							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Level0 - Land.curvatureDrop(X, Y)) * 100.0));
+							D.WaterUV0.Add(FVector2D(X, Y));
+							D.WaterUV2.Add(FVector2D(Level0 - Points[QB * Row + QA].ground, 0.0));
 						}
 						// Corners 0 (A,B), 1 (A+1,B), 2 (A,B+1), 3 (A+1,B+1), wound as the ground.
 						D.WaterTriangles.Append({First, First + 2, First + 1, First + 1, First + 2, First + 3});
@@ -651,13 +653,10 @@ void UHorizonSubsystem::ApplyTile(uint64 Key, FHorizonTileData& Data)
 	{
 		TArray<FVector> Normals;
 		Normals.Init(FVector::UpVector, Data.WaterPositions.Num());
-		TArray<FVector2D> UVs;
-		UVs.Reserve(Data.WaterPositions.Num());
-		for (const FVector& P : Data.WaterPositions)
-		{
-			UVs.Add(FVector2D(P.X * 0.01, P.Y * 0.01));
-		}
-		Mesh->CreateMeshSection(1, Data.WaterPositions, Data.WaterTriangles, Normals, UVs, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+		TArray<FVector2D> Still;
+		Still.Init(FVector2D::ZeroVector, Data.WaterPositions.Num());
+		Mesh->CreateMeshSection(1, Data.WaterPositions, Data.WaterTriangles, Normals, Data.WaterUV0, Still, Data.WaterUV2, TArray<FVector2D>(),
+			TArray<FColor>(), TArray<FProcMeshTangent>(), false);
 		Mesh->SetMaterial(1, WaterMaterial);
 	}
 	FTile Tile{Mesh, Level, Data.Positions.Num(), bWater};
