@@ -6,6 +6,6 @@ $set     = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoin
              -MultipleInstances IgnoreNew -Priority 7
 $princ   = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName 'BuildGovernor' -Action $action -Trigger $trigger -Settings $set -Principal $princ `
-    -Description 'Lowers build/compile process priority and cores while you use the PC (C:\Tools\BuildGovernor).' -Force | Out-Null
+    -Description 'Gives build/compile processes the spare CPU cores at low priority (C:\Tools\BuildGovernor).' -Force | Out-Null
 Start-ScheduledTask -TaskName 'BuildGovernor'
 Write-Host 'BuildGovernor installed and started.'

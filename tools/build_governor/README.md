@@ -5,23 +5,31 @@ It works for any project, not just Rim3D.
 
 ## What it does
 
-Every 4 seconds it checks whether you are at the PC, what window is in front, whether a game or local AI
-is running, total CPU, free RAM and GPU load. Then it sets the priority and CPU cores of build processes:
+It is purely resource based: it does not care whether you are at the PC or which window is in front.
+Every 2 seconds it measures how much CPU everything that is *not* a build uses, free RAM, GPU load and
+VRAM (every ~10 s, only while builds run), and whether a program is starting up. Then it gives build
+processes whatever is left over:
 
-| Mode  | When | Build processes get |
-|-------|------|---------------------|
-| IDLE  | no keyboard/mouse for 5 min and nothing heavy running | Normal priority, all 16 cores |
-| LIGHT | you are using the PC lightly | Below normal priority, all cores |
-| BUSY  | a game is running, a browser/editor/game is in front, local AI (Pinokio, Ollama...) is working, other programs use over 30% CPU, free RAM is low, or the GPU is busy with something you have in front | Idle priority, and only as many cores as keep the whole PC near 80% CPU (minimum 2; squeezed to 2 when free RAM drops under 6 GB) |
+- **Cores:** as many as keep the whole PC near **85% CPU**. With other programs using 10%, builds get
+  about 12 of the 16 threads; with a game using 50%, about 5.
+- **Starting programs:** when a new program climbs past ~1 core of CPU or 500 MB of RAM within 45 s of
+  starting (a game or heavy app loading), an extra 25% of CPU is kept free until 15 s after its last
+  spike, so it loads at full speed. Browsers, terminals, Claude and similar are ignored for this.
+- **RAM:** below 8 GB free, build cores shrink in step; at 4 GB free or less they drop to 1 core.
+- **GPU:** above 70% GPU load an extra 10% CPU is kept free (games are often CPU-bound on their render
+  thread). Under 1.5 GB free VRAM, builds are capped at half the cores.
+- **Priority:** always **Below normal**, or **Idle** while other programs use 15%+ CPU, something is
+  starting, or RAM/VRAM is tight, so whatever you are using always wins the scheduler.
 
-It steps down to BUSY at once and steps back up only after ~20 calm seconds. Builds get the highest-numbered
-cores, games and Windows mostly use the low ones.
+Load going up cuts build cores at the next poll (about 2 s). Load going down gives cores back gradually,
+two per poll once the spike has faded. Builds get the highest-numbered cores; games and Windows mostly
+use the low ones.
 
 Build processes are: UnrealBuildTool, cl, link, lib, clang, UnrealEditor-Cmd, ShaderCompileWorker, UnrealPak,
 Blender, msbuild, cmake, ninja, ctest, make, gcc, cargo/rustc, tsc and similar, plus python/node/dotnet/cmd/
 powershell when their command line looks like a build (update.py, smoke.ps1, package.ps1, RunUAT, `-run=`
 commandlets, "build", "compile", webpack/vite), and every child of update.py, smoke.ps1, package.ps1 or RunUAT.
-An interactive Unreal editor is treated as yours (it makes the PC BUSY), not as a build.
+An interactive Unreal editor is treated as yours and its CPU counts as other load, not as a build.
 
 It only changes priority and CPU affinity of processes that are already running. It never kills, pauses,
 restarts or starts anything, and does not touch lock files. New child processes (cl.exe and so on) inherit the
@@ -33,10 +41,10 @@ setting from their parent.
 - `install.ps1`: adds the hidden "BuildGovernor" logon task for your user (no admin) and starts it now
 - `uninstall.ps1`: restores build processes, stops the governor and removes the task
 - `off.cmd` / `on.cmd`: the off switch (creates or deletes a file called `off`; while off, it puts processes back as it found them)
-- `status.cmd`: shows the current mode and the last log lines
-- `status.txt`: current mode, rewritten every poll
-- `governor.log`: one line per mode change, trimmed to the last few hundred lines
-- `settings.json` (optional): override any setting at the top of the script, e.g. `{ "TargetTotalCpu": 70, "AwaySeconds": 600 }`
+- `status.cmd`: shows the current setting and the last log lines
+- `status.txt`: current priority, cores, CPU/RAM/GPU/VRAM, rewritten every poll
+- `governor.log`: one line per real change (priority, or 2+ cores), trimmed to the last few hundred lines
+- `settings.json` (optional): override any setting at the top of the script, e.g. `{ "TargetTotalCpu": 75, "ReserveRamMB": 6144 }`
 
 ## Install
 
@@ -48,7 +56,5 @@ Test without changing anything: `BuildGovernor.ps1 -DryRun -MaxLoops 3 -Dir <scr
 
 ## Cost
 
-One `Get-Process` every 4 s, a full process scan at most every 15 s (sooner only when a new python/node/editor
-process appears), and `nvidia-smi` at most every 12 s while builds are running. Well under 1% of one core.
-
-The installed copy lives in `C:\Tools\BuildGovernor` (machine-wide, for any project). This folder is a copy for reference; to install from here, copy the folder to `C:\Tools\BuildGovernor` and run `install.ps1`.
+One `Get-Process` every 2 s, a full process scan at most every 15 s (sooner only when a new python/node/editor
+process appears), and `nvidia-smi` at most every 10 s while builds are running. About 1% of one core.
