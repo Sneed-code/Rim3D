@@ -905,7 +905,7 @@ void UOverseerSubsystem::DrawSelectionHighlight(const USimSubsystem& Bridge) con
 			// shows only on the selection ring, not as a ring of its own.
 			const bool bTakeDown = View->category == colony::ThingCategory::Building && View->markedForDeconstruct;
 			DrawDebugCircle(World, Centre, Radius, 48, bTakeDown ? FColor(235, 60, 50) : Ring, false, -1.0f, SDPG_World, FMath::Max(1.25f, Radius * 0.0225f),
-				FVector(0.0, 1.0, 0.0), false);
+				FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), false);
 			// A moving pawn's route ahead, from its feet along the waypoints, flat on the ground.
 			if (View->category == colony::ThingCategory::Pawn && View->waypointCount > 0 && View->faction == 1)
 			{
