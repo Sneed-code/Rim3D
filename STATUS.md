@@ -25,7 +25,8 @@ follows you wherever you go (walking, driving or flying out later). A pale line 
 view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`. A river
 crossing the edge at a slant now runs on as a river (it used to stop after a few metres as a short lake, leaving a
 dry channel), dry banks beside the water no longer dip below it, and a river climbs with the land instead of cutting a trench
-through the far hills.
+through the far hills. The water past the edge is now drawn with its depth, as the map's water is, and the river past the edge is
+deep enough to show as water (it was a few centimetres deep, so it looked like a dry channel), also from far away.
 
 Hair that never snaps, an Elden Ring lock-on roll, one landing per jump, no disc under severed heads, no hair shadow
 patch (sneed, 2026-12-04; sim, Unreal, data; `lock-on.md`, `hair-physics.md`): **hair was being snapped back to its
