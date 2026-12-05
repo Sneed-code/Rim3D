@@ -183,3 +183,10 @@ A "was imprisoned" thought of its own, colonists who resist arrest, the rest of 
 euthanasia, the "innocent prisoner died" thought, selling prisoners, wardens escorting a freed prisoner out, goodwill from a release, prisoners eating from a dispenser or
 food lying in their cell, the warden's opinion in the resistance formula and prisoner traits (C20), the prisoner tab in the
 panels (U18), prisoners breaking out by themselves (T3 calls `breakOut`), a prisoner's mental breaks (C19).
+
+## Resisting arrest (sneed 2026-12-05)
+
+When the warden lifts a pawn on its feet for an arrest it rolls RimWorld's Arrest Success Chance: `arrestSuccessBase` 60%
+plus `arrestSuccessPerLevel` 7.5% per Social level of the warden, 60% to 100% (wiki). On a failure the order is off and an
+`ArrestResisted` event goes out: a colonist goes berserk, a visitor breaks free (its faction takes it as an arrest) and
+leaves. Drafted colonists can be told to arrest someone themselves (fighters.md "Drafted orders").

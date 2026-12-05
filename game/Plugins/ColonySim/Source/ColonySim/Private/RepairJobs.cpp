@@ -24,7 +24,7 @@ constexpr double kRepairSpeedPerTick = 1.7;
 bool JobSystem::wantsRepair(Entity building) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(building) || !reg.all_of<Footprint, Position>(building) || reg.all_of<ConstructionSite>(building) ||
-        reg.all_of<NoRepair>(building) || reg.all_of<MarkedForDeconstruct>(building) || reg.all_of<Burning>(building)) {
+        reg.all_of<NoRepair>(building) || reg.all_of<Unowned>(building) || reg.all_of<MarkedForDeconstruct>(building) || reg.all_of<Burning>(building)) {
         return false;
     }
     const HitPoints* hp = reg.try_get<HitPoints>(building);
