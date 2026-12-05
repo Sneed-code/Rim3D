@@ -207,6 +207,19 @@ void OutlandSystem::forget(Entity pawn) {
     }
 }
 
+bool OutlandSystem::walkToward(Entity pawn, float tx, float ty) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Position, Mover>(pawn)) {
+        return false;
+    }
+    Mover& mover = reg.get<Mover>(pawn);
+    const Health* health = reg.try_get<Health>(pawn);
+    const float speed = std::max(0.02f, mover.metresPerStep * (health != nullptr ? health->movingFactor : 1.0f));
+    mover.path.clear();
+    mover.next = 0;
+    return steer(pawn, tx, ty, speed);
+}
+
 bool OutlandSystem::steer(Entity pawn, float tx, float ty, float speed) {
     entt::registry& reg = things_.registry();
     Position& pos = reg.get<Position>(pawn);

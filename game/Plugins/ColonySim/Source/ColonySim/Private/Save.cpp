@@ -63,6 +63,7 @@
 #include "ColonySim/Caravans.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/Outland.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Research.h"
@@ -528,6 +529,7 @@ struct SaveEntity {
     std::optional<Visitor> visitor;         // section "trade" (C23)
     std::optional<Inspired> inspired;            // section "inspirations" (C25)
     std::optional<AwayPawn> away;                // section "maps" (W5)
+    std::optional<Outing> outing;                // section "outings" (outland.md): walking out past the edge or home
     std::optional<Window> window;                // section "windows" (docs/design/windows.md)
     std::optional<MovePlan> movePlan;            // section "workHere": M ordered this building moved
     std::optional<SaveMark> noRepair;            // section "workHere": R switched repair off for this building
@@ -4421,6 +4423,23 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.group("social", [&] { saveSocialPart(ar, a.social, false); });  // maps 1: no lovin pause (it starts again at 0)
         });
     });
+    ar.section("outings", 1, [&] {  // colonists walking out past the edge or home (docs/design/outland.md)
+        saveParts(ar, "outings", e, &SaveEntity::outing, [&](Outing& o) {
+            ar.value("leg", o.leg);
+            ar.require(static_cast<int>(o.leg) <= static_cast<int>(OutingLeg::ToCell), "the save file has a bad outing");
+            ar.value("tx", o.tx);
+            ar.value("ty", o.ty);
+            ar.group("edge", [&] { saveCell(ar, o.edge); });
+            ar.group("cell", [&] { saveCell(ar, o.cell); });
+            ar.value("walk", o.walk);
+            ar.require(o.walk <= 2, "the save file has a bad outing walk");
+            ar.value("repaths", o.repaths);
+            ar.value("blocked", o.blocked);
+            ar.value("byItself", o.byItself);
+            ar.value("pathSlot", o.path.slot);
+            ar.value("pathSerial", o.path.serial);
+        });
+    });
     ar.section("shuttleTrips", 1, [&] {  // trips by flying machine to other tiles (docs/design/outland.md step 3)
         ar.list("trips", d.shuttleTrips, [&](ShuttleTrip& t) {
             ar.value("stage", t.stage);
@@ -5218,6 +5237,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const AwayPawn* away = reg.try_get<AwayPawn>(e)) {
         out.away = *away;
     }
+    if (const Outing* outing = reg.try_get<Outing>(e)) {
+        out.outing = *outing;
+    }
 }
 
 // Puts one saved thing's parts back on the entity with its id, which has none yet.
@@ -5923,6 +5945,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.away) {
         reg.emplace<AwayPawn>(entity, std::move(*e.away));
+    }
+    if (e.outing) {
+        reg.emplace<Outing>(entity, *e.outing);
     }
     return true;
 }

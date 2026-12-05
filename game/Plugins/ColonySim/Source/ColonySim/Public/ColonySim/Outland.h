@@ -36,7 +36,7 @@ enum class OutingLeg : uint8_t {
 };
 
 // On a colonist the system walks out and back. The job system and the fighters leave such a pawn alone.
-// Not saved: a colonist found off the map after a load is walked home (step).
+// Saved (section "outings"); a colonist found off the map with none (let go out there) is walked home (step).
 struct Outing {
     OutingLeg leg = OutingLeg::ToEdge;
     float tx = 0.0f;           // where it is going off the map (Out), metres
@@ -72,6 +72,9 @@ public:
     bool order(Entity pawn, float x, float y, std::string& error);
     // Every step, after the movement system.
     void step();
+    // Moves a pawn one step (at its walking speed) toward (tx, ty) over the land out there or the map, stepping round
+    // trees and deep water; false when it found no way on. For other systems' walkers (caravans leaving).
+    bool walkToward(Entity pawn, float tx, float ty);
     // Called by the Sim: the player's colonist, a rider, a caravan member... nobody this system may walk.
     void setBusy(std::function<bool(Entity)> busy) { busy_ = std::move(busy); }
     // Food and rest of a colonist (0 to 1), for walking home by itself; unset: never.

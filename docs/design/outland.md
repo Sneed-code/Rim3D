@@ -88,3 +88,12 @@ there. Everything between is the horizon's drawn planet. Done in parts, one PR e
    map, and the view following the pilot to the new map (use `Sim.ViewMap`).
 3. **Ground vehicles** out past the edge, on the outer land.
 4. **Caravans** walking the drawn land when they leave or come home, from the edge to the reach.
+   **Done:** on a map with land past its edge (the colony's, or a tile's map), a caravan's colonists walk past the
+   exit cell on out over the land, straight away from the map (walker state 4, `CaravanSystem::stepOutside`, every
+   step after the outland system, moved by `OutlandSystem::walkToward`, which steps round trees and deep water), and
+   are gone only `walkOutM` (150 m, CaravanRules, ours) past the edge, or after 30 steps with no way on. Coming home
+   (`enterMap`), colonists are put down out there, side by side 2 m apart, each as far out (up to `walkOutM`) as a
+   straight line in from the entry is clear, and the outland system walks them home; the goods are put down at the
+   entry as before, and animals still come in at the edge. A member already out there (just arrived) who joins a new
+   caravan walks out from where it stands. `Outing` is now saved (section `outings`), so a save while colonists walk
+   in or out loads to the same game. Not yet: pack animals walking out, the goods carried out there.
