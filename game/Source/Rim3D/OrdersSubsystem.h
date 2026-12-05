@@ -68,6 +68,10 @@ enum class EOrderTool : uint8
 	Tame,
 	Hunt,
 	Slaughter,
+	/** Drag a rectangle: picks what a saved blueprint keeps (UBlueprintSubsystem, the Blueprint tab's Set blueprint). */
+	BlueprintArea,
+	/** A click: pastes the picked saved blueprint as plans (UBlueprintSubsystem draws its ghost; R turns it). */
+	BlueprintPaste,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -164,6 +168,10 @@ public:
 	/** M on a selected building: the Build tool carries its ghost until a click picks the new place. */
 	bool StartMove(const USimSubsystem& Bridge, colony::Entity Thing);
 	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** True if an order of what is selected has this hotkey (C cancel, X deconstruct, R repair or draft, M move). Those win
+	 *  over the Build menu's tile letters and the ghost's turn (sneed 2026-12-05: "whenever i have a thing selected it always
+	 *  takes priority on hotkeys if there are conflicts"). */
+	bool SelectionClaimsKey(const FKey& Key) const;
 
 	// ---- Tools ------------------------------------------------------------------------------
 	EOrderTool GetTool() const { return Tool; }
@@ -258,6 +266,8 @@ public:
 	bool IsDragging() const { return bDragging; }
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
 	void GetBuildOrigins(TArray<colony::CellPos>& Out) const;
+	/** Draws a cell rectangle's outline on the ground this frame (the drag outline's look), for other tools' ghosts. */
+	void DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness) const;
 	/** Whether a building of this def could be planned here (the checks of Construction::placeBlueprint that don't need a command). */
 	bool CanPlace(colony::DefId Def, colony::CellPos Origin, colony::Rot4 Rot) const;
 
