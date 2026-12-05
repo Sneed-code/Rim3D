@@ -256,6 +256,10 @@ public:
 	/** Ends the drag at `Cell` and gives the order. Returns how many commands it sent. */
 	int32 EndDrag(colony::CellPos Cell);
 	bool IsDragging() const { return bDragging; }
+	/** Drafts or stands down one colonist (the colonist box's Draft button). */
+	bool SetDraft(colony::Entity Pawn, bool bDraft);
+	/** Frames the drag's numbers were drawn (smoke tests). */
+	int64 GetDragCountFrames() const { return DragCountFrames; }
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
 	void GetBuildOrigins(TArray<colony::CellPos>& Out) const;
 	/** Whether a building of this def could be planned here (the checks of Construction::placeBlueprint that don't need a command). */
@@ -273,6 +277,8 @@ public:
 	bool OrderMoveSelected(colony::CellPos Cell);
 	/** Undrafted colonists selected, right click on work: "work here" (colony::PrioritizeWorkCommand) for each. */
 	bool OrderWorkHereSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
+	/** Right click on land past the map's edge: the selected colonists walk out there; on the map: those out there come back (colony::OutingCommand). False if it wasn't for them. */
+	bool OrderOutingSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
 	bool OrderAttackSelected(colony::Entity Target);
 	// A drafted colonist's right click on someone or something (sneed 2026-12-05): a small menu of what it may do there
 	// (attack, arrest, rescue, capture, tend), RimWorld's drafted orders. An enemy on its feet is attacked at once.
@@ -376,7 +382,6 @@ private:
 	int32 LevelHeightAtCm(colony::CellPos Cell) const;
 	void Submit(colony::Command Command);
 	void FlushIfPaused();
-	bool SetDraft(colony::Entity Pawn, bool bDraft);
 	/** The selected thing if it is one of the player's colonists on the map. */
 	const colony::ThingView* SelectedColonist(const USimSubsystem& Bridge) const;
 	void SelectedColonists(const USimSubsystem& Bridge, TArray<const colony::ThingView*>& Out) const;
@@ -388,6 +393,10 @@ private:
 	void RebuildMarks(const USimSubsystem& Bridge);
 	void UpdatePreview(USimSubsystem& Bridge);
 	void DrawDragOutline(const USimSubsystem& Bridge) const;
+	/** While a drag is held: how many are being made (a wall line or a room's walls, in the middle) and, for a rectangle (a
+	 *  zone, a floor, a mark), its width and depth on the middle of two sides and its cells in the middle (sneed 2026-12-05). */
+	void DrawDragCounts(const USimSubsystem& Bridge) const;
+	mutable int64 DragCountFrames = 0;
 	void DrawDraftMarkers(const USimSubsystem& Bridge) const;
 	void DrawDraftMenu(USimSubsystem& Bridge);
 	struct FDraftMenuOption

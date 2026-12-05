@@ -118,6 +118,9 @@ public:
     // is laid (UpperFloors::lay) instead of a building spawned. Without this, none can be planned.
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }
     bool isUpperFloor(DefId def) const;
+    // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
+    // and don't build it until one is (sneed 2026-12-05).
+    bool waitingForSupport(Entity site) const;
     // Ground floors (docs/design/construction.md "Floors"): a floor plan is a site of the FloorPlan
     // def that lays a Terrain floor def when built. Without this, none can be planned.
     void setFloors(Floors* floors) { floors_ = floors; }

@@ -1411,6 +1411,10 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, OutingCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
         } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
             ar.value("thing", c.thing);
             ar.group("cell", [&] { saveCell(ar, c.cell); });
@@ -5204,7 +5208,10 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
         reg.emplace<Thing>(entity, Thing{def->id(), e.thing->category});
     }
     if (e.position) {
-        if (!sim.map_.inBounds(cellOf(*e.position))) {
+        // A pawn may stand out past the edge, within reach (docs/design/outland.md); nothing else is ever off the map.
+        const bool outThere = e.thing && e.thing->category == ThingCategory::Pawn && e.position->level == 0 &&
+                              sim.map_.inOuterReach(e.position->x, e.position->y);
+        if (!sim.map_.inBounds(cellOf(*e.position)) && !outThere) {
             error = "the save has a thing outside the map";
             return false;
         }

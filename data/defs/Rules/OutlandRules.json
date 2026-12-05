@@ -1,0 +1,12 @@
+[
+ {
+  "defName": "OutlandRules",
+  "source": "ours (sneed 2026-12-04: walk, ride or order people out past the map's edge; docs/design/outland.md)",
+  "reachM": 3000,
+  "arriveM": 1.2,
+  "hungryAt": 0.2,
+  "tiredAt": 0.15,
+  "ours": ["reachM", "arriveM", "hungryAt", "tiredAt"],
+  "notes": "RimWorld has no land past the map. reachM: how far past the edge anyone may walk, ride or be sent (metres). arriveM: a colonist sent out is there within this. An undrafted colonist standing out there walks home by itself when food falls under hungryAt or rest under tiredAt."
+ }
+]

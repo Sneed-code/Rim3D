@@ -63,6 +63,10 @@ struct OuterLandPoint {
     float trees = 0.0f;
     // Metres outside the map (0 on it).
     float outside = 0.0f;
+    // Near a river or lake running on past the edge: metres from its water line (negative in the water) and its
+    // surface there; 1e6 and NaN elsewhere. A coarse drawing whose samples straddle a narrow river uses these to keep it.
+    float shore = 1.0e6f;
+    float shoreLevel = 0.0f;
     bool hasWater() const { return waterLevel == waterLevel; }
 };
 

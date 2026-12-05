@@ -44,8 +44,11 @@ An upper floor is the floor of a cell on level 1 or above. It is laid with `Uppe
 - **Taking one up** (`UpperFloors::remove`, the command with `remove`) is refused while a building, an
   item or a pawn is on it.
 - **Built by colonists** (M2): the `UpperFloor` building def is planned one cell at a time like any
-  building (`PlaceBlueprintCommand{"UpperFloor", stuff, cell}`), only where `UpperFloors::whyNotLay` allows,
-  and colonists deliver its materials and build it; when the frame is done the floor is laid instead of a
+  building (`PlaceBlueprintCommand{"UpperFloor", stuff, cell}`) wherever `UpperFloors::whyNotPlan` allows
+  (on an upper level, not over the mountain), **even where nothing holds it up yet** (sneed 2026-12-05: plan the
+  floor before the walls). Such a plan waits (`Construction::waitingForSupport`): nobody brings materials to it or
+  builds it until a finished wall, column or door within reach below holds the cell up. Then colonists deliver its
+  materials and build it; when the frame is done the floor is laid instead of a
   building spawned. A plan over open air is worked from the level below too, under it or beside that
   (`Construction::workCell`), so the first floor needs no stairs. Cost and work are the wood floor's: 4
   stuff (metal, wood or stone), 216 s (ours: RimWorld has no upper floors). `PlaceUpperFloorCommand`

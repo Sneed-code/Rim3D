@@ -73,6 +73,8 @@ class PatchSystem;
 class TalentSystem;
 class TraitBook;
 class TravelSystem;
+class OuterLand;
+class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
 class FieldCare;
@@ -353,6 +355,9 @@ public:
     // The world map, or null when SimSettings::world is off (docs/design/world-map.md). It does not
     // change in play: made from its settings when the sim is made and again when a save loads.
     const World* world() const { return world_.get(); }
+    // The land past the map's edge (docs/design/outland.md): null on maps under 192 m and flat maps.
+    const OuterLand* outerLand() const { return outerLand_.get(); }
+    const OutlandSystem& outland() const { return *outland_; }
     // What the world says about the colony's tile (biome, hills, river, road, climate, map seed),
     // or null without a world. The map generator (S8) and other maps (W5) read it.
     const WorldSite* site() const { return site_ ? &*site_ : nullptr; }
@@ -769,6 +774,8 @@ private:
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
+    std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
+    std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
 };

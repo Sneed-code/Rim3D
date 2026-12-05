@@ -1,4 +1,5 @@
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Outland.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Apparel.h"
@@ -601,6 +602,10 @@ void FighterSystem::step() {
     std::sort(order_.begin(), order_.end());
     for (const Entity pawn : order_) {
         Fighter& f = reg.get<Fighter>(pawn);
+        // Walked out past the map's edge or back (outland.md): that system walks it; it fights again once home.
+        if (reg.all_of<Outing>(pawn)) {
+            continue;
+        }
         // The player walks this one (U9), or it can't act: it stops where it is.
         if (!things_.spawned(pawn) || reg.all_of<PlayerControl>(pawn) || health_.incapacitated(pawn)) {
             if (f.mode == FightMode::Rescue) {

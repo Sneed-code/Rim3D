@@ -158,7 +158,14 @@ namespace
 			{
 				const double X = X0 + A * S;
 				const double Y = Y0 + B * S;
-				const colony::OuterLandPoint P = Land.at(X, Y);
+				colony::OuterLandPoint P = Land.at(X, Y);
+				// Coarse tiles: a river narrower than the vertex spacing would fall between the samples (a dry line of bank
+				// sand from afar), so a sample within about half a spacing of its water line takes the water.
+				if (Level >= 2 && !P.hasWater() && P.shoreLevel == P.shoreLevel && P.shore < S * 0.6)
+				{
+					P.waterLevel = P.shoreLevel;
+					P.ground = FMath::Min(P.ground, P.shoreLevel - 1.0f);
+				}
 				double Z = P.ground;
 				if (P.hasWater() && !bWaterSurface)
 				{
@@ -206,20 +213,25 @@ namespace
 				}
 				const int32 V = B * Row + A;
 				D.Triangles.Append({V, V + Row, V + 1, V + 1, V + Row, V + Row + 1});
-				// Water over the quad where any corner is wet: at the wet corners' highest level.
+				// Water over the quad where any corner is wet. A wet corner is at its own level, so a river coming down a
+				// slope is a sloping surface (at one level per quad it was a stair of shelves, edge-on from below); a dry
+				// corner (under the bank) takes the wet corners' mean.
 				if (bWaterSurface)
 				{
-					float Level0 = -1.0e9f;
+					float WetSum = 0.0f;
+					int32 WetCount = 0;
 					for (int32 K = 0; K < 4; ++K)
 					{
 						const colony::OuterLandPoint& P = Points[(B + K / 2) * Row + A + K % 2];
 						if (P.hasWater())
 						{
-							Level0 = FMath::Max(Level0, P.waterLevel);
+							WetSum += P.waterLevel;
+							++WetCount;
 						}
 					}
-					if (Level0 > -1.0e8f)
+					if (WetCount > 0)
 					{
+						const float Mean = WetSum / static_cast<float>(WetCount);
 						const int32 First = D.WaterPositions.Num();
 						for (int32 K = 0; K < 4; ++K)
 						{
@@ -227,7 +239,11 @@ namespace
 							const int32 QB = B + K / 2;
 							const double X = X0 + QA * S;
 							const double Y = Y0 + QB * S;
-							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Level0 - Land.curvatureDrop(X, Y)) * 100.0));
+							const colony::OuterLandPoint& Q = Points[QB * Row + QA];
+							const float Surface = Q.hasWater() ? Q.waterLevel : Mean;
+							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Surface - Land.curvatureDrop(X, Y)) * 100.0));
+							D.WaterUV0.Add(FVector2D(X, Y));
+							D.WaterUV2.Add(FVector2D(Surface - Q.ground, 0.0));
 						}
 						// Corners 0 (A,B), 1 (A+1,B), 2 (A,B+1), 3 (A+1,B+1), wound as the ground.
 						D.WaterTriangles.Append({First, First + 2, First + 1, First + 1, First + 2, First + 3});
@@ -651,13 +667,10 @@ void UHorizonSubsystem::ApplyTile(uint64 Key, FHorizonTileData& Data)
 	{
 		TArray<FVector> Normals;
 		Normals.Init(FVector::UpVector, Data.WaterPositions.Num());
-		TArray<FVector2D> UVs;
-		UVs.Reserve(Data.WaterPositions.Num());
-		for (const FVector& P : Data.WaterPositions)
-		{
-			UVs.Add(FVector2D(P.X * 0.01, P.Y * 0.01));
-		}
-		Mesh->CreateMeshSection(1, Data.WaterPositions, Data.WaterTriangles, Normals, UVs, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+		TArray<FVector2D> Still;
+		Still.Init(FVector2D::ZeroVector, Data.WaterPositions.Num());
+		Mesh->CreateMeshSection(1, Data.WaterPositions, Data.WaterTriangles, Normals, Data.WaterUV0, Still, Data.WaterUV2, TArray<FVector2D>(),
+			TArray<FColor>(), TArray<FProcMeshTangent>(), false);
 		Mesh->SetMaterial(1, WaterMaterial);
 	}
 	FTile Tile{Mesh, Level, Data.Positions.Num(), bWater};
