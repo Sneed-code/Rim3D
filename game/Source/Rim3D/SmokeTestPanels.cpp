@@ -2,6 +2,8 @@
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
@@ -83,6 +85,11 @@ void USmokeTestSubsystem::BuildPanelsPhases()
 		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Terrain.Roofs")))
 		{
 			Var->Set(0, ECVF_SetByCode);
+		}
+		// Full size, so the colonist's tab windows fit in the pictures (offscreen is 888x500).
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			PC->ConsoleCommand(TEXT("r.SetRes 1920x1080w"));
 		}
 		FSimStartOptions Options;
 		Options.Seed = 42;

@@ -241,6 +241,36 @@ namespace
 		return Kg < 1.0f ? FString::Printf(TEXT("%.0f g"), Kg * 1000.0f) : FString::Printf(TEXT("%.1f kg"), Kg);
 	}
 
+	/** A square order button, RimWorld's gizmo: the picture in the upper part, the name under it in small type. */
+	bool PiGizmo(const char* Id, UTexture* Icon, const FString& Label, bool bActive, float Size, float Scale)
+	{
+		const ImVec2 Min = ImGui::GetCursorScreenPos();
+		const ImVec2 Max(Min.x + Size, Min.y + Size);
+		const bool bClicked = ImGui::InvisibleButton(Id, ImVec2(Size, Size));
+		const bool bHovered = ImGui::IsItemHovered();
+		ImDrawList* Draw = ImGui::GetWindowDrawList();
+		Draw->AddRectFilled(Min, Max, ImGui::GetColorU32(bActive ? ColonyHud::AccentDark() : (bHovered ? ColonyHud::ButtonHover() : ColonyHud::PanelBg())), 4.0f * Scale);
+		Draw->AddRect(Min, Max, ImGui::GetColorU32(bActive ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), 4.0f * Scale, 0, FMath::Max(1.0f, Scale));
+		const float TextSize = ImGui::GetFontSize() * 0.78f;
+		TArray<FString> Lines;
+		Label.ParseIntoArray(Lines, TEXT("\n"));
+		const float LabelHeight = TextSize * static_cast<float>(FMath::Max(1, Lines.Num()));
+		if (Icon)
+		{
+			const float IconSize = FMath::Max(8.0f, Size - LabelHeight - 10.0f * Scale);
+			HudIcons::Draw(Draw, Icon, ImVec2(Min.x + Size * 0.5f, Min.y + 4.0f * Scale + IconSize * 0.5f), IconSize);
+		}
+		float Y = Icon ? Max.y - LabelHeight - 3.0f * Scale : Min.y + (Size - LabelHeight) * 0.5f;
+		for (const FString& Line : Lines)
+		{
+			const FTCHARToUTF8 Utf8(*Line);
+			const ImVec2 LineSize = ImGui::GetFont()->CalcTextSizeA(TextSize, FLT_MAX, 0.0f, Utf8.Get());
+			Draw->AddText(ImGui::GetFont(), TextSize, ImVec2(Min.x + (Size - LineSize.x) * 0.5f, Y), ImGui::GetColorU32(ColonyHud::TextMain()), Utf8.Get());
+			Y += TextSize;
+		}
+		return bClicked;
+	}
+
 	/** The tab row's names, in RimWorld's order. */
 	const TCHAR* PiTabName(EPawnTab Tab)
 	{
@@ -377,7 +407,7 @@ void UPanelsSubsystem::DrawBarMarks(USimSubsystem& Bridge, const colony::ThingVi
 	if (!View.dead)
 	{
 		const float Lost = FMath::Clamp(1.0f - View.wholeHealth, 0.0f, 1.0f);
-		if (Lost > 0.01f)
+		if (Lost > 0.002f)
 		{
 			Draw->AddRectFilled(ImVec2(Min.x, Max.y - H * Lost), Max, IM_COL32(220, 25, 20, 102));
 		}
@@ -484,7 +514,12 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 		ImGui::SameLine(0.0f, 0.0f);
 		PiText(View.dead ? TEXT(", dead") : TEXT(", colonist"), ColonyHud::TextDim());
 		ColonyHud::PopLarge();
-		ImGui::SameLine(Width - 64.0f * Scale);
+		// Right-aligned inside the box's padding: both small buttons and the gap between them.
+		{
+			const ImGuiStyle& Style = ImGui::GetStyle();
+			const float Buttons = ImGui::CalcTextSize(" i ").x + ImGui::CalcTextSize(" x ").x + 2.0f * Style.FramePadding.x * 2.0f + Style.ItemSpacing.x;
+			ImGui::SameLine(FMath::Max(0.0f, Width - Style.WindowPadding.x - Buttons));
+		}
 		if (ImGui::SmallButton(" i "))
 		{
 			if (Hud)
@@ -573,25 +608,25 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 		ImGui::SetNextWindowBgAlpha(0.0f);
 		if (ImGui::Begin("##PawnGizmos", nullptr, PiFlags() | ImGuiWindowFlags_NoBackground))
 		{
-			const ImVec2 Big(84.0f * Scale, 84.0f * Scale);
+			const float Big = 84.0f * Scale * Grow;
 			if (Orders && !View.downed)
 			{
-				UTexture* Icon = HudIcons::Get(View.drafted ? TEXT("pawn_undraft") : TEXT("pawn_draft"), Big.x * 0.6f);
-				if (HudIcons::Button(Icon, View.drafted ? TEXT("Stand down") : TEXT("Draft"), View.drafted, Big))
+				UTexture* Icon = HudIcons::Get(View.drafted ? TEXT("pawn_undraft") : TEXT("pawn_draft"), Big);
+				if (PiGizmo("##PawnDraft", Icon, View.drafted ? TEXT("Stand down") : TEXT("Draft"), View.drafted, Big, Scale))
 				{
 					Orders->SetDraft(View.id, !View.drafted);
 				}
 				ColonyHud::Tip(View.drafted ? TEXT("Stand down (R). Drafted: right click to move, or on an enemy to attack.") : TEXT("Draft (R): under your orders, weapon ready."));
 				ImGui::SameLine();
 			}
-			if (!View.downed && ColonyHud::Button(FString::Printf(TEXT("Take\ncontrol\n(%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)), false, Big))
+			if (!View.downed && PiGizmo("##PawnTakeControl", nullptr, FString::Printf(TEXT("Take\ncontrol\n(%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)), false, Big, Scale))
 			{
 				if (UProtagonistSubsystem* Protagonist = World->GetSubsystem<UProtagonistSubsystem>())
 				{
 					Protagonist->RequestControl(View.id);
 				}
 			}
-		}
+			ColonyHud::Tip(TEXT("Play as them, in third person."));
 		ImGui::End();
 	}
 
