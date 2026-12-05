@@ -116,6 +116,7 @@ private:
 	// Double click (sneed 2026-12-05): a second plain click on the same spot soon after the first selects every thing of the
 	// same kind on screen.
 	double LastPressSeconds = -1.0;
+	uint64 LastPressFrame = 0;
 	FVector2D LastPressScreen = FVector2D::ZeroVector;
 	bool SelectSameKindOnScreen(colony::Entity Thing);
 	/** The click cycle (EndSelectPress): picks the next of what is under the cursor; false when nothing is there. */

@@ -576,9 +576,11 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 	// A double click on a thing: every thing of its kind on screen (sneed 2026-12-05). The second click doesn't go round
 	// what is at the spot.
 	const double NowSeconds = FPlatformTime::Seconds();
-	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && FVector2D::Distance(Screen, LastPressScreen) < 10.0 &&
-		Selection.Kind == ESimPickKind::Thing;
+	// Presses in the same frame (scripted clicks going round a spot) are no double click: a real one spans frames.
+	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && GFrameCounter > LastPressFrame &&
+		FVector2D::Distance(Screen, LastPressScreen) < 10.0 && Selection.Kind == ESimPickKind::Thing;
 	LastPressSeconds = bDouble ? -1.0 : NowSeconds;
+	LastPressFrame = GFrameCounter;
 	LastPressScreen = Screen;
 	if (bDouble && SelectSameKindOnScreen(Selection.Thing))
 	{
