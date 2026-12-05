@@ -45,6 +45,7 @@ namespace
 		colony::Entity Item = colony::kNoEntity;
 		colony::CellPos ItemCell;
 		float ArmLengthBefore = 0.0f;
+		float ReachFrom = -1.0f;  // phase time the hand began to reach for the steel (after stepping up to it)
 	};
 }
 
@@ -349,7 +350,7 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	};
 	FPhase Take;
 	Take.Name = TEXT("freehand_item_take");
-	Take.WarmupSeconds = 4.5f;
+	Take.WarmupSeconds = 6.5f;
 	Take.MeasureSeconds = 0.5f;
 	Take.Setup = [=, this]()
 	{
@@ -406,27 +407,49 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	Take.OnFrame = [=, this]()
 	{
 		FBox Box;
-		if (ItemBox(Box))
-		{
-			// Face it and look down at it, then reach down onto it and close the hand.
-			LookAtPoint(Box.GetCenter(), true);
-			if (PhaseTime > 1.2f)
-			{
-				// Onto the near side of the stack (the box point nearest the body, 8 cm in), at its top.
-				ASimPawnActor* A = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
-				const FVector From = A ? A->GetActorLocation() : Box.GetCenter();
-				const FBox Inner = Box.ExpandBy(FVector(-8.0, -8.0, 0.0));
-				const FVector Near = Inner.GetClosestPointTo(FVector(From.X, From.Y, Box.Max.Z));
-				Hand()->SetScriptedReach(FVector(Near.X, Near.Y, Box.Max.Z + 2.0), PhaseTime > 3.4f);
-			}
-		}
-		else if (Hand()->IsHoldingItem())
+		if (Hand()->IsHoldingItem())
 		{
 			Hand()->SetScriptedReach(InFront(35.0f, 25.0f, 60.0f), true);
+		}
+		else if (ItemBox(Box))
+		{
+			// Face it and look down at it, step up to it as a player would (cells are 1 m, so a free cell's stack can
+			// lie beyond a kneeling arm), then reach down onto its near side and close the hand.
+			LookAtPoint(Box.GetCenter(), true);
+			ASimPawnActor* A = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
+			AProtagonistPawn* Walker = Prot() ? Prot()->GetBody() : nullptr;
+			const FVector From = A ? A->GetActorLocation() : Box.GetCenter();
+			const FBox Inner = Box.ExpandBy(FVector(-8.0, -8.0, 0.0));
+			const FVector Near = Inner.GetClosestPointTo(FVector(From.X, From.Y, Box.Max.Z));
+			const double Away = FVector2D::Distance(FVector2D(From), FVector2D(Near));
+			if (State->ReachFrom < 0.0f)
+			{
+				const bool bClose = Away < 38.0 || PhaseTime > 4.0f;
+				if (Walker)
+				{
+					if (bClose || PhaseTime < 0.6f)
+					{
+						Walker->ClearScriptedInput();
+					}
+					else
+					{
+						Walker->SetScriptedInput(0.0, 1.0, true);
+					}
+				}
+				State->ReachFrom = bClose && PhaseTime >= 0.6f ? PhaseTime : -1.0f;
+			}
+			if (State->ReachFrom >= 0.0f)
+			{
+				Hand()->SetScriptedReach(FVector(Near.X, Near.Y, Box.Max.Z + 2.0), PhaseTime > State->ReachFrom + 2.0f);
+			}
 		}
 	};
 	Take.Verify = [=, this]()
 	{
+		if (AProtagonistPawn* Walker = Prot() ? Prot()->GetBody() : nullptr)
+		{
+			Walker->ClearScriptedInput();
+		}
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
 		Notes.Add(FString::Printf(TEXT("freehand_item_take: the steel 10 at cell %d,%d; holding it %s, carried %d, refusal '%s', the hand bone %.0f cm from its goal"),
 			State->ItemCell.x, State->ItemCell.y, Hand()->IsHoldingItem() ? TEXT("yes") : TEXT("no"), Me ? Me->carriedCount : -1, *Hand()->GetItemRefusal(),
