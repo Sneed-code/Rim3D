@@ -75,6 +75,7 @@ namespace
 		// Selection kept through a zone drag, selected thing's hotkey, saved blueprints (sneed 2026-12-05).
 		colony::Entity KeptPawn = colony::kNoEntity;
 		colony::Entity HotkeyPlan = colony::kNoEntity;
+		bool bClaimsRight = false;
 		int32 Pasted = -1;
 	};
 
@@ -895,10 +896,11 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		Orders()->SetOpenCategory(TEXT("Structure"));
 		Orders()->SelectBuilding(TEXT("Wall"));
 	};
-	SelectedHotkey.OnFrame = [State, Note]()
+	SelectedHotkey.OnFrame = [State, Note, Orders]()
 	{
 		if (State->bReady && ++State->Frame == 6)
 		{
+			State->bClaimsRight = Orders()->SelectionClaimsKey(EKeys::C) && !Orders()->SelectionClaimsKey(EKeys::V);
 			const bool bTaken = OwSendKey(EKeys::C);
 			Note(FString::Printf(TEXT("C with a wall plan selected and the Structure tiles open: Slate %s"), bTaken ? TEXT("handled it") : TEXT("did not report it handled")));
 		}
@@ -915,7 +917,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 			Fail(TEXT("ow_selected_hotkey: no wall plan on the first row to select"));
 			return;
 		}
-		if (!Orders()->SelectionClaimsKey(EKeys::C) || Orders()->SelectionClaimsKey(EKeys::V))
+		if (!State->bClaimsRight)
 		{
 			Fail(TEXT("ow_selected_hotkey: a selected wall plan should claim C (Cancel) and not V"));
 		}
