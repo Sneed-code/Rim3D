@@ -38,6 +38,19 @@ public:
 	 *  still fights (MachineRig `shed`), or a limb the sim says was shot off (`sever`). */
 	bool BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
 
+	/**
+	 * Marks the part that is hauled (MachineRig `core`): every bone under one of `Keep`, minus everything under one of
+	 * `Drop`. From then on BreakOff leaves any limb holding a core bone alone (a centroid keeps its turret dome on its
+	 * head). No-op when `Keep` names no bone of the mesh.
+	 */
+	void SetCore(const UPoseableMeshComponent& Posed, const TArray<FName>& Keep, const TArray<FName>& Drop);
+	bool HasCore() const { return bHasCore; }
+	/** Throws off everything that is not the core, each attached group (a leg, the whole tail behind the head) as one
+	 *  piece moving at `Velocity` plus a little scatter. Returns how many pieces came off. */
+	int32 BreakAllButCore(UWorld& World, UPoseableMeshComponent& Posed, const FVector& Velocity);
+	/** The box round what is left of the machine as drawn now, in the space of `Frame` (sampled vertices). */
+	FBox RestBox(const USkinnedMeshComponent& Mesh, const FTransform& Frame) const;
+
 	/** The lowest point (world Z) of what is left of the machine, as drawn now (sampled vertices). */
 	double LowestZ(const USkinnedMeshComponent& Mesh) const;
 	/** The middle of what is left (world), as drawn now. */
@@ -65,10 +78,13 @@ private:
 	/** The limb each bone belongs to, or INDEX_NONE (the core). */
 	TArray<int32> BoneLimb;
 	TArray<FLimb> Limbs;
+	/** The hauled part's bones (SetCore). */
+	TArray<bool> BoneCore;
+	bool bHasCore = false;
 	/** Bones already thrown off (their vertices are no longer part of the wreck). */
 	TArray<bool> BoneGone;
 	/** Throws the vertices on `Bones` (not gone yet) off as one piece and hides those bones. */
-	bool ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt);
+	bool ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale = 1.0f);
 	TArray<uint32> Indices;
 	TArray<FSection> Sections;
 	TArray<FMatrix44f> InvRef;

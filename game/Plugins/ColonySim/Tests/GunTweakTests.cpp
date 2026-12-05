@@ -612,7 +612,52 @@ TEST_CASE("Bows: the time the string is held sets the arrow's speed and energy (
     const Entity second = gtPawn(*sim, 30, 50, "Gun_RecurveBow");
     loose(second, 0.5f, halfSpeed, halfDamage);
     CHECK(fullSpeed == doctest::Approx(58.0f).epsilon(0.02));
-    CHECK(halfSpeed == doctest::Approx(29.0f).epsilon(0.02));
+    CHECK(halfSpeed == doctest::Approx(58.0f * 0.75f).epsilon(0.02));  // drawMinSpeed 0.5: half a draw, 3/4 the speed
     CHECK(halfDamage == doctest::Approx(0.25f * fullDamage).epsilon(0.02));  // a quarter of the energy
     CHECK(sim->things().registry().get<Shooter>(archer).speedFactor == doctest::Approx(1.0f));  // one shot only
+}
+
+TEST_CASE("Bows: the player's arrow goes where the crosshair is, near and far, at any draw (bows.md \"Aiming\")") {
+    // sneed 2026-12-04: "arrow aiming seems to be off, it fires too high but sometimes straight ... I can't even hit
+    // something 5 m in front of me". Each arrow is followed until it passes the aimed point; it must pass within a few
+    // centimetres of it (spread aside), whether the string was held a moment or fully drawn.
+    for (const float range : {5.0f, 15.0f, 25.0f}) {
+        for (const float held : {0.3f, 0.6f, 1.0f}) {
+            auto sim = gtSim();
+            const Entity archer = gtPawn(*sim, 30, 40, "Gun_RecurveBow");
+            const Position& p = sim->things().registry().get<Position>(archer);
+            const float ax = p.x + range;
+            const float ay = p.y;
+            const float az = sim->map().heightAt(ax, ay) + 1.2f;
+            ShootCommand c{archer, kNoEntity, ax, ay, az, true};
+            c.charge = held;
+            sim->submit(c);
+            Entity arrow = kNoEntity;
+            float passZ = -100.0f;
+            float lastX = p.x, lastZ = 0.0f;
+            for (int i = 0; i < 200 && passZ < -99.0f; ++i) {
+                sim->step();
+                if (arrow == kNoEntity) {
+                    const std::vector<Entity> flying = gtProjectiles(*sim);
+                    if (!flying.empty()) {
+                        arrow = flying.front();
+                        lastX = sim->things().registry().get<Projectile>(arrow).x;
+                        lastZ = sim->things().registry().get<Projectile>(arrow).z;
+                    }
+                    continue;
+                }
+                if (!sim->things().registry().valid(arrow) || !sim->things().registry().all_of<Projectile>(arrow)) {
+                    break;
+                }
+                const Projectile& pr = sim->things().registry().get<Projectile>(arrow);
+                if (pr.x >= ax) {
+                    passZ = lastZ + (pr.z - lastZ) * (ax - lastX) / std::max(1e-4f, pr.x - lastX);
+                }
+                lastX = pr.x;
+                lastZ = pr.z;
+            }
+            INFO("range " << range << " m, held " << held << " s: passes at " << passZ << ", aimed " << az);
+            CHECK(std::fabs(passZ - az) < 0.04f * range + 0.05f);
+        }
+    }
 }

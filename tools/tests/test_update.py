@@ -186,3 +186,61 @@ class Running(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpdateLock(unittest.TestCase):
+    """A second update waits for one that is running (it holds update.lock) instead of letting the game start mid-bake."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.saved = update.LOCK_FILE
+        update.LOCK_FILE = Path(self.dir.name) / "update.lock"
+
+    def tearDown(self):
+        update.LOCK_FILE = self.saved
+        self.dir.cleanup()
+
+    def test_no_lock_no_holder(self):
+        self.assertEqual(update.update_holder(), 0)
+
+    def test_own_lock_is_not_another(self):
+        update.LOCK_FILE.write_text(f"{os.getpid()} now\n", encoding="utf-8")
+        self.assertEqual(update.update_holder(), 0)
+
+    def test_live_other_process_holds(self):
+        parent = os.getppid()
+        update.LOCK_FILE.write_text(f"{parent} now\n", encoding="utf-8")
+        self.assertEqual(update.update_holder(), parent)
+
+    def test_take_and_release(self):
+        saved_dir = update.STATE_DIR
+        update.STATE_DIR = Path(self.dir.name)
+        try:
+            update.take_lock()
+            self.assertEqual(int(update.LOCK_FILE.read_text(encoding="utf-8").split()[0]), os.getpid())
+            update.release_lock()
+            self.assertFalse(update.LOCK_FILE.exists())
+        finally:
+            update.STATE_DIR = saved_dir
+
+    def test_take_over_stale_lock(self):
+        saved_dir = update.STATE_DIR
+        update.STATE_DIR = Path(self.dir.name)
+        try:
+            update.LOCK_FILE.write_text("999999999 then\n", encoding="utf-8")
+            update.take_lock()
+            self.assertEqual(int(update.LOCK_FILE.read_text(encoding="utf-8").split()[0]), os.getpid())
+            update.release_lock()
+        finally:
+            update.STATE_DIR = saved_dir
+
+    def test_release_leaves_anothers_lock(self):
+        update.LOCK_FILE.write_text("999999999 then\n", encoding="utf-8")
+        update.release_lock()
+        self.assertTrue(update.LOCK_FILE.exists())
+
+    def test_stale_lock_ignored(self):
+        update.LOCK_FILE.write_text("999999999 then\n", encoding="utf-8")
+        self.assertEqual(update.update_holder(), 0)
+        update.LOCK_FILE.write_text("garbage\n", encoding="utf-8")
+        self.assertEqual(update.update_holder(), 0)

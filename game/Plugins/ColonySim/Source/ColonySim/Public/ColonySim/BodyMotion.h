@@ -98,6 +98,9 @@ struct MotionRules {
     // Which clip plays for what (MotionClips defNames; a missing one falls back to a plain push below).
     std::string rollClip = "Motion_Roll";
     std::string sidestepClip[2] = {"Motion_SidestepLeft", "Motion_SidestepRight"};
+    // A roll while locked on (sneed 2026-12-04, Elden Ring: "I am just always facing even when rolling"): the body faces
+    // the target the whole way and the clip is picked by the way it goes from there: back, forward, left, right.
+    std::string lockedRollClip[4] = {"Motion_DodgeBack", "Motion_Roll", "Motion_DodgeLeft", "Motion_DodgeRight"};
     // By the way the blow throws the body: back, forward, left, right.
     std::string staggerClip[4] = {"Motion_StaggerBack", "Motion_StaggerForward", "Motion_StaggerLeft", "Motion_StaggerRight"};
     // A bullet's stagger: a flinch on the spot, not the stumble a blow by hand gives. Without these clips a bullet

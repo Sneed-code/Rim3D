@@ -668,6 +668,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     melee_->setEventLog(&events_);
     // Elden Ring style melee (souls-combat.md): rolls and raised guards ask the melee system first (stamina, attacks).
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });
+    combat_->setRollFacing([this](Entity pawn, float& x, float& y) { return melee_->rollFacing(pawn, x, y); });
     combat_->setGuardGate([this](Entity pawn, std::string* why) { return melee_->soulsGuardGate(pawn, why); });
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
@@ -2385,7 +2386,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 // A bow: the draw's power sets the arrow's speed and (its square, the energy) its damage (bows.md).
                 const float power = combat_->drawPowerFor(shoot->pawn, held, shoot->charge);
                 s->chargeFactor *= power * power;
-                s->speedFactor = power;
+                s->speedFactor = combat_->drawSpeedFor(held, power);
             }
         }
     } else if (const auto* stance = std::get_if<SetStanceCommand>(&command)) {

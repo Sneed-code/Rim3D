@@ -11,6 +11,35 @@ ground** (steel, meals, parts) through the sim's own pick-up, drawn in your palm
 upper arm sheared the shoulder (in rifle holds, J reaches and plain clips alike). Every body and garment now has upper-arm
 and forearm twist bones, weighted evenly along the limb, and a new animation step spreads each limb's roll over them
 after all animation and aiming. The creator-bodies and garments art steps rebuild the bodies.
+The planet past the map's edge (sneed, 2026-12-04; sim, Unreal; `outer-land.md`): **the grey void round the map is
+gone**. The land goes on to the horizon: right at the edge it is the map's own ground, then it fades into land made from
+the world tile and its neighbours (their height, hills, rain, sea and temperature) and the seed, with rolling ground,
+hill ranges and mountains further out, snow on high peaks, beaches and sea where the world has a coast, rivers and lakes
+that run on past the edge, and the planet's curve dropping it away. **Trees, bushes, grass and rocks like those at the
+map's edge** grow out to 1.5 km. The land is drawn round the camera, finest next to it and coarser with distance, so it
+follows you wherever you go (walking, driving or flying out later). A pale line marks the map's edge in the overseer
+view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`. A river
+crossing the edge at a slant now runs on as a river (it used to stop after a few metres as a short lake, leaving a
+dry channel), dry banks beside the water no longer dip below it, and a river climbs with the land instead of cutting a trench
+through the far hills.
+
+Hair that never snaps, an Elden Ring lock-on roll, one landing per jump, no disc under severed heads, no hair shadow
+patch (sneed, 2026-12-04; sim, Unreal, data; `lock-on.md`, `hair-physics.md`): **hair was being snapped back to its
+rest shape** on purpose whenever the body turned fast, a hand swung near the head or a frame hitched, so every roll,
+jump and attack reset it. Now it is never reset (except a real stall of half a second): on a very fast spin the hair
+only takes less of the spin, and it swings and settles on its own. **A locked-on roll faces the target the whole
+time**: it plays a dodge clip for its way (back, left, right, forward roll) instead of rolling the body round and
+swinging back after, and the camera follows the body without turning by itself (PC: facing 1.1 degrees off at most,
+camera 0). **The second landing after a jump** was the landing clip started at its feet touching while its real impact
+(knees taking the weight) comes 0.4 s later: the body landed, stood, then crouched again. A standing landing now starts at that impact,
+found from the clip's hips. **The disc under severed heads** was the head's cap: it hung down below all the neck's skin
+as a tall cream band and followed the shoulders' skin out as a plate with fins; the head is now cut halfway up the neck (the
+body still at its root, so the lower neck is destroyed) with a flush, neck-wide cap.
+**The dark patch over one pawn's chest and groin** was her long hair's shadow, traced through the hair as grainy speckles;
+hair no longer shadows the body (it keeps its own self-shadow).
+
+Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
+30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
 
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
@@ -38,6 +67,18 @@ helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll
 9-12 roll aside at least 3 times and fight smarter (footwork, back off when hurt, sidestep a gun aimed at them), 13-16 and
 17+ move best and are hardest to hit; 1-8 charge without self-preservation. **Shooting by skill**: the computer's shooters
 hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
+
+Centroid core, checkerboard fire and bows (sneed, 2026-12-04; sim, data, Unreal, tools; `monsters.md` "Wrecks", `bows.md`,
+`setup/update.md`): **hauling a dead centroid now carries only its top head piece** (the turret dome with its minigun, a
+machine rig's new `core`); the body behind comes off and stays where it lay, and whatever is carried rides with its
+front 20 cm behind your back instead of inside your chest. **The grey checkerboard fire** was a game started while an update
+was still baking the flame pictures (the update-and-play click said "close it first" and offered to play anyway): a click
+now waits for a running update to finish. **Bows are undrawn until you hold the left button**: aiming raises the bow and
+sets the fingers on the string; holding draws it back to the cheek; letting go looses; **R** (or a dive, sprint or switch)
+lets the string down slowly without a shot. **Aiming up or down leans the whole upper body and bow** smoothly with the
+aim. **Arrows fly where the crosshair is**: a crosshair just past a near target used to land on the far ground or the sky,
+and the arrow was lobbed up to 45 degrees at it; now a point past the bow's range gets a straight shot that drops on its
+way, a point in range is hit exactly at any draw, and a short draw still flies fairly fast (half a draw, 3/4 speed).
 
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two

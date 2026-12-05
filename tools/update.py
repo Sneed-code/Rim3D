@@ -234,6 +234,78 @@ def command_line(command, engine, blender):
     return [editor_cmd, PROJECT, f"-run={command['commandlet']}", "-unattended", "-nosplash"] + command.get("args", [])
 
 
+LOCK_FILE = STATE_DIR / "update.lock"
+
+
+def process_alive(pid):
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def update_holder():
+    """The process id of another update that is running now (it holds update.lock), or 0."""
+    try:
+        pid = int(LOCK_FILE.read_text(encoding="utf-8").split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0
+    return pid if pid != os.getpid() and process_alive(pid) else 0
+
+
+def wait_for_other_update():
+    """Another update (a click on update-and-play, or one Claude started after a merge) is rewriting the art: starting
+    the game now would load half-written pictures (the grey checkerboard fire of 2026-12-04), so wait it out."""
+    pid = update_holder()
+    if not pid:
+        return
+    say("another update is still running (making the newest art); waiting for it to finish before going on...")
+    waited = 0
+    while process_alive(pid):
+        time.sleep(10)
+        waited += 10
+        if waited % 120 == 0:
+            say(f"  still updating ({waited // 60} min so far)")
+    say("the other update has finished")
+
+
+def take_lock():
+    """Holds update.lock for this update, waiting for any other one that holds it. The file is made only if it isn't
+    there (one step, so two updates started together can't both take it: 2026-12-04 three ran at once); a lock left by
+    an update that died is taken over."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            fd = os.open(str(LOCK_FILE), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            if update_holder():
+                wait_for_other_update()
+                continue
+            # Ours from before, or one whose update died: clear it and try again.
+            try:
+                LOCK_FILE.unlink()
+            except OSError:
+                time.sleep(1)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(f"{os.getpid()} {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        return
+
+
+def release_lock():
+    try:
+        if int(LOCK_FILE.read_text(encoding="utf-8").split()[0]) == os.getpid():
+            LOCK_FILE.unlink()
+    except (OSError, ValueError, IndexError):
+        pass
+
+
 def game_running():
     if os.name != "nt":
         return False
@@ -379,9 +451,17 @@ def main(argv=None):
 
     if args.list or args.adopt:
         return update(args)
-    if game_running():
-        say("Unreal or the game is open: close it first, then run this again")
-        return 2
+    take_lock()
+    try:
+        if game_running():
+            say("Unreal or the game is open: close it first, then run this again")
+            return 2
+        return run_update(args)
+    finally:
+        release_lock()
+
+
+def run_update(args):
     if not args.no_pull:
         pull()
     if not args.no_build and not build(args.engine, args.threads):

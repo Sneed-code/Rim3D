@@ -360,6 +360,17 @@ shapes stand 3 cm further out). `-CreatorRecord=1` with the demo also saves ever
 (`strandwalk_NNNN.png`). `-CreatorStrandWalkPitch=-70` holds the walk's view still, from one side and looking down
 at that pitch, so a turn shows whether the hair goes round the body or through it.
 
+**No more snapping (sneed 2026-12-04: "when i roll or jump the hair instantly snaps back to its default ... fix it once
+and for all universally").** The hold above reset the groom to its rest shape every frame a body turned fast, a hand
+swung near the head or a frame hitched, which rolls, jumps and attacks all did. It is gone: the simulation is reset only
+after a real stall (`Pawns.StrandHairHitch`, now 0.5 s; counted in `GetHairResets`). Instead, while the chest turns faster
+than `Pawns.StrandHairSpinEase` (240 degrees a second) the groom's `AngularVelocityScale` drops towards
+`Pawns.StrandHairSpinFloor` (0.2 at twice that speed) and comes back over `Pawns.StrandHairSpinBack` (0.35 s), so a spin
+moves the hair less instead of flinging it into a cloud, and it swings and settles by itself. The forearms and hands no
+longer push the hair (`Pawns.StrandHairForearms` 0): a swing near the head shoved it. Long hair also casts no shadow on
+the body any more: under virtual shadow maps that shadow is traced through the hair's voxels and showed as a grainy dark
+patch down the chest to the groin (`r.HairStrands.Voxelization.DensityScale.Shadow=0`; self-shadow unchanged).
+
 ## One barrier, for good (sneed, 2026-11-25)
 
 sneed: "why is it so hard to have a system that avoids hair clipping issues? even when i change brow height it seems to
