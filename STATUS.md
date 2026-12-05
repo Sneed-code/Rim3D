@@ -45,6 +45,15 @@ planned before its walls**: builders leave the plan until a wall, column or door
 six cells) holds it up, and roofs and floors still cave in when their last support is destroyed. **A slung or holstered
 gun stays put during any work** (felling with fists, pulling plants, building), even on the body you play.
 
+Free hand in first person, grabbing items, and arms that no longer look jointed (sneed, 2026-12-04; Unreal, Blender art
+step; `free-hand.md`, `makehuman.md` "Twist bones", decision 0013): **J now looks through your own eyes** (the head is
+folded away, the body faces where you look; the second exception to third person only). **Left click grabs and the next
+click lets go**, so what you hold stays held while you walk: physics things as before, and now **items lying on the
+ground** (steel, meals, parts) through the sim's own pick-up, drawn in your palm and put down on the cell under your hand.
+**The jointed arms**: the bodies had no twist bones, so every turned wrist twisted the skin at one ring and every rolled
+upper arm sheared the shoulder (in rifle holds, J reaches and plain clips alike). Every body and garment now has upper-arm
+and forearm twist bones, weighted evenly along the limb, and a new animation step spreads each limb's roll over them
+after all animation and aiming. The creator-bodies and garments art steps rebuild the bodies.
 The planet past the map's edge (sneed, 2026-12-04; sim, Unreal; `outer-land.md`): **the grey void round the map is
 gone**. The land goes on to the horizon: right at the edge it is the map's own ground, then it fades into land made from
 the world tile and its neighbours (their height, hills, rain, sea and temperature) and the seed, with rolling ground,

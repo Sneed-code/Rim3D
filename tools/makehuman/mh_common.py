@@ -278,6 +278,103 @@ def add_body_soft_bones(rig, body, log=print):
         log("soft bone", name, "weights", count, "vertices")
 
 
+# Twist bones (sneed 2026-12-04: "the arms look jointed... fix this problem of jointing on everything forever"). MPFB's
+# game_engine skeleton has no twist bones, so a turned wrist twisted all the skin between the forearm and the hand at
+# one ring (the wrist pinched like a sweet wrapper) and a rolled upper arm sheared the shoulder: the arm read as rigid
+# jointed pieces. Each entry: (twist bone, the limb bone it sits on, the limb's next bone (the far end), where along the
+# limb it sits (0 near end, 1 far end), the hat its weights take along the limb (centre, half width)). The game's twist
+# node (FMakeHumanTwistNode) turns each by its share of the limb's roll after all animation and IK, the UE mannequin's way.
+TWIST_BONES = (
+    ("upperarm_twist_01_{s}", "upperarm_{s}", "lowerarm_{s}", 0.0, (0.0, 0.5)),
+    ("lowerarm_twist_01_{s}", "lowerarm_{s}", "hand_{s}", 0.5, (0.5, 0.5)),
+    ("lowerarm_twist_02_{s}", "lowerarm_{s}", "hand_{s}", 1.0, (1.0, 0.5)),
+)
+
+
+def twist_shares(t, centre, half):
+    """How much of a point's limb-bone weight a twist bone takes: a hat over where along the limb the point is (t, 0 at
+    the near joint, 1 at the far one), 1 at `centre` falling to 0 at `half` either side; points past the limb's ends
+    count as its ends. Neighbouring hats sum to 1, so the roll eases evenly along the limb with no ring where it jumps."""
+    import numpy as np
+    t = np.clip(np.asarray(t, dtype=np.float64), 0.0, 1.0)
+    return np.clip(1.0 - np.abs(t - centre) / max(half, 1e-9), 0.0, 1.0)
+
+
+def add_twist_bones(rig, meshes, log=print):
+    """Adds the twist bones of TWIST_BONES to a MakeHuman rig and moves each skinned mesh's limb weights onto them by
+    where along the limb each point is (twist_shares): the body, garments, anything skinned to the limb. Call after the
+    soft bones and before the garments copy the skin's weights."""
+    from mathutils import Vector
+    bones = rig.data.bones
+    plans = []
+    for side in ("l", "r"):
+        for name, limb, far, at, hat in TWIST_BONES:
+            name, limb, far = name.format(s=side), limb.format(s=side), far.format(s=side)
+            if name in bones or limb not in bones or far not in bones:
+                continue
+            a, b = bones[limb].head_local.copy(), bones[far].head_local.copy()
+            if (b - a).length < 1e-4:
+                continue
+            plans.append((name, limb, a, b, at, hat))
+    if not plans:
+        return
+    if bpy.context.object and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    rig.hide_set(False)
+    rig.hide_viewport = False
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, limb, a, b, at, _ in plans:
+        # On the limb's own line, pointing along it and rolled as the limb bone is: turning it about its length turns
+        # the skin round the limb without moving it.
+        eb = rig.data.edit_bones.new(name)
+        parent = rig.data.edit_bones[limb]
+        axis = b - a
+        head = a + axis * min(at, 0.95)
+        eb.head = head
+        eb.tail = head + axis.normalized() * max(0.03, axis.length * 0.1)
+        eb.roll = parent.roll
+        eb.parent = parent
+        eb.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    limbs = {}
+    for name, limb, a, b, _, hat in plans:
+        limbs.setdefault(limb, (a, b, []))[2].append((name, hat))
+    for mesh in meshes:
+        if mesh is None or mesh.type != "MESH":
+            continue
+        to_rig = rig.matrix_world.inverted() @ mesh.matrix_world
+        moved = 0
+        for limb, (a, b, twists) in limbs.items():
+            src = mesh.vertex_groups.get(limb)
+            if src is None:
+                continue
+            axis = b - a
+            length2 = axis.length_squared
+            dst = [mesh.vertex_groups.get(name) or mesh.vertex_groups.new(name=name) for name, _ in twists]
+            for v in mesh.data.vertices:
+                for g in v.groups:
+                    if g.group != src.index or g.weight <= 0.0:
+                        continue
+                    t = (to_rig @ v.co - a).dot(axis) / length2
+                    w = g.weight
+                    shares = [float(twist_shares(t, c, h)) for _, (c, h) in twists]
+                    if sum(shares) <= 1e-3:
+                        break
+                    # Shares of the weight the point had (the hats sum to 1 at most), the limb bone keeps the rest.
+                    g.weight = w * max(0.0, 1.0 - sum(shares))
+                    for group, share in zip(dst, shares):
+                        if share > 1e-3:
+                            group.add([v.index], w * share, "ADD")
+                    moved += 1
+                    break
+        if moved:
+            log("twist bones:", mesh.name, moved, "weights moved")
+    log("twist bones added:", [p[0] for p in plans])
+
+
 # The soft bones add_soft_bones and add_body_soft_bones make (the breast bones come with MakeHuman's rig, so garments
 # fitted by MPFB already have their weights).
 SOFT_BONES = ("butt_l", "butt_r", "belly", "thigh_soft_l", "thigh_soft_r", "arm_soft_l", "arm_soft_r")
@@ -2198,7 +2295,9 @@ def add_jewellery(rig, body, female, color=(0.8, 0.7, 0.45), log=print):
                 b = bones[bone]
                 c = b.head_local.lerp(b.tail_local, at)
                 ax = b.tail_local - b.head_local
-                piece(_band("Jewel_" + name + side.upper(), c, ax, limb_radius(c, ax) + 0.004, h, 0.006), bone)
+                # A cuff rides the wrist end's twist bone, so it turns with the skin under it.
+                rides = "lowerarm_twist_02_" + side if name == "Cuff" and "lowerarm_twist_02_" + side in bones else bone
+                piece(_band("Jewel_" + name + side.upper(), c, ax, limb_radius(c, ax) + 0.004, h, 0.006), rides)
     log("jewellery", len(made), made)
     return made
 
