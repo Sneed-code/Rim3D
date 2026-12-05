@@ -256,6 +256,8 @@ public:
 	/** Ends the drag at `Cell` and gives the order. Returns how many commands it sent. */
 	int32 EndDrag(colony::CellPos Cell);
 	bool IsDragging() const { return bDragging; }
+	/** Drafts or stands down one colonist (the colonist box's Draft button). */
+	bool SetDraft(colony::Entity Pawn, bool bDraft);
 	/** Frames the drag's numbers were drawn (smoke tests). */
 	int64 GetDragCountFrames() const { return DragCountFrames; }
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
@@ -373,7 +375,6 @@ private:
 	int32 LevelHeightAtCm(colony::CellPos Cell) const;
 	void Submit(colony::Command Command);
 	void FlushIfPaused();
-	bool SetDraft(colony::Entity Pawn, bool bDraft);
 	/** The selected thing if it is one of the player's colonists on the map. */
 	const colony::ThingView* SelectedColonist(const USimSubsystem& Bridge) const;
 	void SelectedColonists(const USimSubsystem& Bridge, TArray<const colony::ThingView*>& Out) const;
