@@ -95,6 +95,7 @@ void USmokeTestSubsystem::BuildOtherMapPhases()
 			return;
 		}
 		B->SetFollowProtagonist(false);
+		Overseer()->EnterOverseerMode();
 		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetColonySim());
 		const colony::World& World = *Sim->world();
 		for (int32 D = 0; D < 8 && State->Tile < 0; ++D)
