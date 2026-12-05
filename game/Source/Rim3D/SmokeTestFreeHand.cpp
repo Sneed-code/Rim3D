@@ -371,7 +371,12 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			{
 				const colony::CellPos C{Own.x + Dx, Own.y + Dy, Own.level};
 				const double D = FVector2D::Distance(FVector2D(C.x + 0.5, C.y + 0.5), FVector2D(Me->x, Me->y));
-				if (D >= 0.35 && D < BestD && B->GetSim()->map().inBounds(C))
+				bool bTaken = false;  // a cell with other items (the landing's meals) would give the hand those instead
+				for (const colony::ThingView& T : B->GetCurrentSnapshot().things)
+				{
+					bTaken = bTaken || (T.category == colony::ThingCategory::Item && FMath::FloorToInt32(T.x) == C.x && FMath::FloorToInt32(T.y) == C.y);
+				}
+				if (!bTaken && D >= 0.35 && D < BestD && B->GetSim()->map().inBounds(C))
 				{
 					BestD = D;
 					Best = C;

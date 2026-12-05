@@ -50,6 +50,7 @@ namespace
 	constexpr float FreeHandStandAbove = 85.0f;   // and stands again once it is wanted higher than this
 	constexpr float FreeHandLostCm = 70.0f;       // a held thing pulled this far from the palm is let go (stuck)
 	constexpr float FreeHandItemReach = 20.0f;    // cm from the palm to a sim item's drawn box for the grip to take it
+	constexpr double FreeHandItemSize = 16.0;     // cm, the longest side a sim item is drawn at in the hand
 	constexpr float FreeHandItemTop = 18.0f;      // cm of a sim item's pick box the hand closes on (a stack lies low, not 40 cm tall)
 	constexpr float FreeHandEyeUp = 10.0f;        // cm from the head bone (top of the neck) up to the eyes, at height 1
 	constexpr float FreeHandEyeAhead = 11.0f;     // and forward to just in front of them
@@ -715,8 +716,12 @@ void UFreeHandSubsystem::UpdateHeldItem(float DeltaTime, USkeletalMeshComponent&
 	}
 	// The model's middle in the palm, turned with the hand.
 	const FQuat Turn = Mesh.GetSocketQuaternion(FreeHandBone(bRightHand, TEXT("hand_l"), TEXT("hand_r")));
-	const FVector Middle = Model->GetBounds().Origin;
-	HeldMesh->SetWorldLocationAndRotation(Palm - Turn.RotateVector(Middle), Turn);
+	// A stack's model is a whole pile: drawn in the hand no bigger than a hand holds (its longest side FreeHandItemSize).
+	const FBoxSphereBounds Bounds = Model->GetBounds();
+	const double Longest = 2.0 * Bounds.BoxExtent.GetMax();
+	const double Scale = Longest > FreeHandItemSize ? FreeHandItemSize / Longest : 1.0;
+	HeldMesh->SetWorldScale3D(FVector(Scale));
+	HeldMesh->SetWorldLocationAndRotation(Palm - Turn.RotateVector(Bounds.Origin * Scale), Turn);
 	HeldMesh->SetVisibility(true);
 }
 
