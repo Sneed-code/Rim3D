@@ -2,6 +2,19 @@
 
 Updated 2026-12-05.
 
+Drafting, selection rings and repair (sneed, 2026-12-05; sim, Unreal, data; `fighters.md` "Drafted orders" and "Hostile
+response", `prisoners.md`, `construction.md` "Unowned buildings", `orders.md`): **things that aren't the colony's**
+(the crash's ship chunks, ruined walls, a siege's works) can't be repaired and show no Repair button. **Deconstruct**
+no longer draws a separate red ring: the selection ring turns red while the marked building is selected. **Drafted
+pawns** have no red ring, and **every selection ring is half as thick**. **Double beds** need no research. **A drafted
+colonist's right click** on an enemy attacks it; on anyone else or a building it opens a small menu: attack (friends
+too, and walls: it walks up and hits or shoots them), arrest (a pawn on its feet; RimWorld's 60% + 7.5% per Social
+chance, else a colonist goes berserk and a visitor breaks free), rescue, capture and tend. The pawn stays drafted and
+holds where the job ends; a mental break still ends the draft. **Hostile response** per colonist (the "Hostiles" button
+under Draft): Attack (fights until the threat is gone, then back to work), Flee (to shelter) or Ignore (works on); a
+"work here" order beats it. **Double click** a thing in the overseer view to select every one of its kind on screen
+(plans with plans, built with built).
+
 A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
 `panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
 menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are

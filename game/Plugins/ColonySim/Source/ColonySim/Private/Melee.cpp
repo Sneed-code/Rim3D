@@ -2417,12 +2417,13 @@ const char* fightResponseName(FightResponse response) {
         case FightResponse::Fists: return "Fists";
         case FightResponse::Flee: return "Flee";
         case FightResponse::FleeOnSight: return "FleeOnSight";
+        case FightResponse::Ignore: return "Ignore";
     }
     return "Attack";
 }
 
 bool fightResponseFromName(const std::string& name, FightResponse& out) {
-    for (FightResponse r : {FightResponse::Attack, FightResponse::Fists, FightResponse::Flee, FightResponse::FleeOnSight}) {
+    for (FightResponse r : {FightResponse::Attack, FightResponse::Fists, FightResponse::Flee, FightResponse::FleeOnSight, FightResponse::Ignore}) {
         if (name == fightResponseName(r)) {
             out = r;
             return true;
@@ -2439,7 +2440,7 @@ bool MeleeSystem::setResponse(Entity pawn, FightResponse response, std::string* 
         }
         return false;
     }
-    if (response > FightResponse::FleeOnSight) {
+    if (response > FightResponse::Ignore) {
         if (why != nullptr) {
             *why = "no such fight response";
         }

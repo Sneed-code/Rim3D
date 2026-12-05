@@ -1,5 +1,6 @@
 #include "ColonySim/MapFeatures.h"
 
+#include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
@@ -131,7 +132,8 @@ MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed) {
                     if (gap || !standing) {
                         continue;
                     }
-                    if (things.spawn(wallDef, CellPos{x0 + dx, y0 + dy, 0}) != kNoEntity) {
+                    if (const Entity wall = things.spawn(wallDef, CellPos{x0 + dx, y0 + dy, 0}); wall != kNoEntity) {
+                        things.registry().emplace_or_replace<Unowned>(wall);  // ruins are nobody's
                         ++walls;
                     }
                 }

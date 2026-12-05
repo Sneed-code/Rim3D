@@ -466,6 +466,7 @@ void RaidSystem::finishBuild(Squad& squad, SiegeBuild& build) {
         return;
     }
     build.built = built;
+    things_.registry().emplace_or_replace<Unowned>(built);  // the siegers' works, not the colony's
     if (fuel_ != nullptr && things_.registry().all_of<Fuel>(built)) {
         fuel_->setRefuel(built, false, false, error);
     }

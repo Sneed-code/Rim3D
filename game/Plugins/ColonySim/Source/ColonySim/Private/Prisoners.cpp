@@ -14,6 +14,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Raids.h"
@@ -73,6 +74,8 @@ PrisonerRules PrisonerRules::read(const DefDatabase& defs) {
     }
     num("negotiationBase", r.negotiationBase);
     num("negotiationPerLevel", r.negotiationPerLevel);
+    num("arrestSuccessBase", r.arrestSuccessBase);
+    num("arrestSuccessPerLevel", r.arrestSuccessPerLevel);
     r.defaultSkillLevel = static_cast<int>(rules->integer("defaultSkillLevel", r.defaultSkillLevel));
     r.chatIntervalSeconds = std::max<int64_t>(1, rules->integer("chatIntervalSeconds", r.chatIntervalSeconds));
     r.executeWorkSeconds = std::max<int64_t>(1, rules->integer("executeWorkSeconds", r.executeWorkSeconds));
@@ -361,10 +364,31 @@ bool PrisonerSystem::setArrest(Entity pawn, bool on, std::string& error) {
     return true;
 }
 
-void PrisonerSystem::seize(Entity pawn, Entity warden) {
+float PrisonerSystem::arrestChance(Entity warden) const {
+    const float chance = rules_.arrestSuccessBase + rules_.arrestSuccessPerLevel * static_cast<float>(jobs_.skillLevel(warden, "Social"));
+    return std::clamp(chance, rules_.arrestSuccessBase, 1.0f);
+}
+
+bool PrisonerSystem::seize(Entity pawn, Entity warden) {
     entt::registry& reg = things_.registry();
     if (!reg.all_of<ArrestOrder>(pawn)) {
-        return;
+        return true;
+    }
+    if (reg.get<ArrestOrder>(pawn).by == kNoEntity && !health_.incapacitated(pawn) && rng_.unit() >= arrestChance(warden)) {
+        // Resisting arrest (RimWorld): the order is off and the pawn won't come quietly.
+        reg.remove<ArrestOrder>(pawn);
+        std::string ignored;
+        const bool visitor = reg.all_of<Visitor>(pawn);
+        emit(EventType::ArrestResisted, pawn, warden, 0.0f, visitor ? "broke free" : "berserk");
+        if (visitor) {
+            if (trade_ != nullptr) {
+                trade_->noteArrested(pawn);  // its faction takes the attempt as an arrest
+            }
+            letGo(pawn);
+        } else if (breaks_ == nullptr || !breaks_->start(pawn, "Berserk", rng_, ignored)) {
+            jobs_.interrupt(pawn, "resisted arrest");
+        }
+        return false;
     }
     jobs_.interrupt(pawn, "arrested");
     fighters_.standDown(pawn);
@@ -373,6 +397,7 @@ void PrisonerSystem::seize(Entity pawn, Entity warden) {
         // It keeps `Visitor` while carried (so turrets and fighters leave it alone) but is out of its visit.
         trade_->noteArrested(pawn);
     }
+    return true;
 }
 
 // ---- Capture ------------------------------------------------------------------------------------

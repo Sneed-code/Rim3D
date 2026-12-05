@@ -1314,6 +1314,17 @@ struct PrioritizeWorkCommand {
 
 // R on a selected building: whether constructors repair it when it is damaged (on unless switched off). Fails for
 // something that isn't a built building.
+// What a drafted pawn may still be told to do besides fighting (sneed 2026-12-05, RimWorld's drafted orders): carry a downed
+// colonist to a bed, carry a downed enemy to a prison bed, tend someone's wounds, or arrest a pawn on its feet (which may
+// resist: PrisonerSystem::seize). It stays drafted and holds where the job ends. Fails if the pawn isn't drafted or that job
+// can't be done for that target (no bed, can't reach it, not wounded, not arrestable).
+enum class DraftOrder : uint8_t { Rescue, Capture, Tend, Arrest };
+struct DraftOrderCommand {
+    Entity pawn = kNoEntity;
+    Entity target = kNoEntity;
+    DraftOrder order = DraftOrder::Rescue;
+};
+
 struct SetRepairCommand {
     Entity thing = kNoEntity;
     bool repair = true;
@@ -1376,7 +1387,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
-                             SetRepairCommand, MoveBuildingCommand, OutingCommand>;
+                             SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

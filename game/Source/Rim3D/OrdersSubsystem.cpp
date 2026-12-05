@@ -1069,13 +1069,14 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 	{
 		return false;
 	}
+	DraftMenu.Reset();
 	const FSimPick Pick = Camera->PickAtScreenPosition(Screen);
 	if (Pick.Kind == ESimPickKind::Thing)
 	{
 		const colony::ThingView* Target = Bridge->GetCurrentSnapshot().find(Pick.Thing);
-		if (Target && Target->category == colony::ThingCategory::Pawn && Target->faction != Selected->faction && !Target->dead)
+		if (Target && Target->id != Selected->id && OpenDraftMenu(*Bridge, *Target, Screen))
 		{
-			return OrderAttackSelected(Target->id);
+			return true;
 		}
 	}
 	if (Pick.Kind == ESimPickKind::None)
@@ -1500,7 +1501,8 @@ int32 UOrdersSubsystem::ToggleRepair(const USimSubsystem& Bridge, const TArray<c
 	for (const colony::Entity Thing : Things)
 	{
 		const colony::ThingView* View = Snapshot.find(Thing);
-		if (View && View->category == colony::ThingCategory::Building && View->stage == colony::ConstructionStage::Built && View->maxHitPoints > 0)
+		if (View && View->category == colony::ThingCategory::Building && View->stage == colony::ConstructionStage::Built && View->maxHitPoints > 0 &&
+			!View->unowned)
 		{
 			Built.Add(View);
 			bAllOn = bAllOn && !View->noRepair;
@@ -1584,7 +1586,7 @@ namespace
 			{
 				++Out.Built;
 				Out.Marked += View->markedForDeconstruct ? 1 : 0;
-				if (View->maxHitPoints > 0)
+				if (View->maxHitPoints > 0 && !View->unowned)  // wreckage, ruins and the like aren't the colony's to mend
 				{
 					++Out.Repairable;
 					Out.RepairOn += View->noRepair ? 0 : 1;
@@ -1954,6 +1956,134 @@ bool UOrdersSubsystem::OrderAttackSelected(colony::Entity Target)
 	return true;
 }
 
+bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingView& Target, const FVector2D& Screen)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	if (!Sim || Target.dead)
+	{
+		return false;
+	}
+	FString Name = UTF8_TO_TCHAR(Sim->defs().get(Target.def).label().c_str());
+	if (const colony::Colonist* Colonist = Sim->colonistOf(Target.id))
+	{
+		Name = UTF8_TO_TCHAR(Colonist->firstName.c_str());
+	}
+	DraftMenu.Reset();
+	const auto Add = [&](const FString& Label, int32 Kind)
+	{
+		FDraftMenuOption Option;
+		Option.Label = Label;
+		Option.Kind = Kind;
+		Option.Target = Target.id;
+		DraftMenu.Add(Option);
+	};
+	if (Target.category == colony::ThingCategory::Pawn)
+	{
+		const bool bOurs = Target.faction == 1;
+		const bool bPerson = Sim->colonistOf(Target.id) != nullptr || Sim->looksOf(Target.id) != nullptr;
+		if (!bOurs && !Target.downed && !Target.prisoner && !Target.visitor)
+		{
+			return OrderAttackSelected(Target.id);  // an enemy on its feet: attacked at once, as before
+		}
+		if (Target.downed)
+		{
+			Add(FString::Printf(TEXT("Rescue %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Rescue));
+			if (!bOurs || bPerson)
+			{
+				Add(FString::Printf(TEXT("Capture %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Capture));
+			}
+		}
+		if (Target.downed || Target.lowestPart < 0.999f)
+		{
+			Add(FString::Printf(TEXT("Tend %s's wounds"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Tend));
+		}
+		if (!Target.downed && bPerson && !Target.prisoner)
+		{
+			Add(FString::Printf(TEXT("Arrest %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Arrest));
+		}
+		Add(FString::Printf(TEXT("Attack %s"), *Name), 0);
+	}
+	else if (Target.category == colony::ThingCategory::Building && Target.maxHitPoints > 0)
+	{
+		Add(FString::Printf(TEXT("Attack %s"), *Name), 0);
+	}
+	if (DraftMenu.IsEmpty())
+	{
+		return false;
+	}
+	(void)Screen;
+	bDraftMenuFresh = true;
+	return true;
+}
+
+void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
+{
+	if (DraftMenu.IsEmpty())
+	{
+		return;
+	}
+	if (bDraftMenuFresh)
+	{
+		const ImVec2 Mouse = ImGui::GetMousePos();  // where it was right clicked, in the UI's own units
+		DraftMenuAt = FVector2D(Mouse.x, Mouse.y);
+	}
+	ImGui::SetNextWindowPos(ImVec2(static_cast<float>(DraftMenuAt.X) + 8.0f, static_cast<float>(DraftMenuAt.Y) + 8.0f), ImGuiCond_Always);
+	bool bOpen = true;
+	if (ImGui::Begin("##DraftMenu", &bOpen, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize |
+		ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse))
+	{
+		const bool bHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+		TOptional<FDraftMenuOption> Chosen;
+		for (int32 Index = 0; Index < DraftMenu.Num(); ++Index)
+		{
+			if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s##DraftOpt%d"), *DraftMenu[Index].Label, Index))))
+			{
+				Chosen = DraftMenu[Index];
+			}
+		}
+		// A click anywhere else, or Escape, closes it (not the click that opened it).
+		const bool bClickedAway = !bDraftMenuFresh && !bHovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right));
+		bDraftMenuFresh = false;
+		ImGui::End();
+		if (Chosen.IsSet())
+		{
+			DraftMenu.Reset();
+			if (Chosen->Kind == 0)
+			{
+				OrderAttackSelected(Chosen->Target);
+			}
+			else
+			{
+				TArray<const colony::ThingView*> Pawns;
+				SelectedColonists(Bridge, Pawns);
+				for (const colony::ThingView* View : Pawns)
+				{
+					if (View->drafted && View->id != Chosen->Target)
+					{
+						// One pawn does the job (the first drafted one); the rest hold where they are.
+						Submit(colony::DraftOrderCommand{View->id, Chosen->Target, static_cast<colony::DraftOrder>(Chosen->Kind - 1)});
+						break;
+					}
+				}
+				FlushIfPaused();
+			}
+			return;
+		}
+		if (bClickedAway || ImGui::IsKeyPressed(ImGuiKey_Escape))
+		{
+			DraftMenu.Reset();
+		}
+	}
+	else
+	{
+		ImGui::End();
+	}
+	if (!bOpen)
+	{
+		DraftMenu.Reset();
+	}
+}
+
 void UOrdersSubsystem::DrawAlarmButton(USimSubsystem& Bridge)
 {
 	// The alarm as a plain button beside the day (sneed 2026-11-25: "Draft", not a red ALARM box): drafts every colonist,
@@ -1992,11 +2122,61 @@ void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
 		{
 			DraftSelected(false);
 		}
-		ImGui::TextUnformatted("Right click: move, or attack an enemy");
+		ImGui::TextUnformatted("Right click: move, attack, or a person for more");
 	}
 	else if (!View.downed && HudIcons::Button(HudIcons::Get(TEXT("pawn_draft"), ImGui::GetFrameHeight()), TEXT("Draft (R)"), false, ImVec2(0.0f, 0.0f)))
 	{
 		DraftSelected(true);
+	}
+	DrawHostileResponse(View);
+}
+
+void UOrdersSubsystem::DrawHostileResponse(const colony::ThingView& View)
+{
+	// What the colonist does when it spots enemies while not drafted (sneed 2026-12-05, RimWorld's hostility response):
+	// Attack fights until the threat is gone and goes back to work, Flee runs for shelter, Ignore works on. A small button
+	// that opens the three choices; the choice goes to every selected colonist.
+	const bool bFlee = View.fightResponse == colony::FightResponse::Flee || View.fightResponse == colony::FightResponse::FleeOnSight;
+	const TCHAR* Current = View.fightResponse == colony::FightResponse::Ignore ? TEXT("Ignore") : (bFlee ? TEXT("Flee") : TEXT("Attack"));
+	if (ColonyHud::Button(*FString::Printf(TEXT("Hostiles: %s##HostileResponse"), Current), false, ImVec2(0.0f, 0.0f)))
+	{
+		ImGui::OpenPopup("##HostileResponsePopup");
+	}
+	ColonyHud::Tip(TEXT("How this colonist reacts to enemies when not drafted"));
+	if (ImGui::BeginPopup("##HostileResponsePopup"))
+	{
+		struct FChoice
+		{
+			const char* Label;
+			const char* Tip;
+			colony::FightResponse Response;
+		};
+		static const FChoice Choices[] = {
+			{"Ignore", "Keeps working whatever happens", colony::FightResponse::Ignore},
+			{"Attack", "Fights enemies it spots until they are gone, then goes back to work", colony::FightResponse::Attack},
+			{"Flee", "Runs for shelter when it spots enemies", colony::FightResponse::FleeOnSight},
+		};
+		for (const FChoice& Choice : Choices)
+		{
+			if (ImGui::Selectable(Choice.Label, FCStringAnsi::Strcmp(Choice.Label, TCHAR_TO_UTF8(Current)) == 0))
+			{
+				if (USimSubsystem* Bridge = GetBridge())
+				{
+					TArray<const colony::ThingView*> Pawns;
+					SelectedColonists(*Bridge, Pawns);
+					for (const colony::ThingView* Pawn : Pawns)
+					{
+						Submit(colony::SetFightResponseCommand{Pawn->id, Choice.Response});
+					}
+					FlushIfPaused();
+				}
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("%s", Choice.Tip);
+			}
+		}
+		ImGui::EndPopup();
 	}
 }
 
@@ -2646,7 +2826,7 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 	const auto Ring = [&](int32 X, int32 Y, double Z, const FLinearColor& Color, float RadiusCm)
 	{
 		const FVector Centre = Bridge.SimToWorld(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f, 0);
-		DrawDebugCircle(World, FVector(Centre.X, Centre.Y, Z), RadiusCm, 20, Color.ToFColor(true), false, -1.0f, SDPG_Foreground, 3.5f, FVector(1.0, 0.0, 0.0),
+		DrawDebugCircle(World, FVector(Centre.X, Centre.Y, Z), RadiusCm, 20, Color.ToFColor(true), false, -1.0f, SDPG_Foreground, 1.75f, FVector(1.0, 0.0, 0.0),
 			FVector(0.0, 1.0, 0.0), false);
 		++Drawn;
 	};
@@ -2671,20 +2851,8 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 			Ring(Mark.cell.x, Mark.cell.y, OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y) + 8.0, *Color, 38.0f);
 		}
 	}
-	for (const colony::ThingView& View : Snapshot.things)
-	{
-		if (View.category != colony::ThingCategory::Building || View.stage != colony::ConstructionStage::Built || !View.markedForDeconstruct)
-		{
-			continue;
-		}
-		const bool bThis = Overseer && Overseer->IsThingSelected(View.id);
-		if (bTakeDown || bThis)
-		{
-			const int32 X = FMath::FloorToInt32(View.x);
-			const int32 Y = FMath::FloorToInt32(View.y);
-			Ring(X, Y, OrdCellTopCm(Bridge, X, Y) + 8.0, OrdDeconstructColor, 45.0f * static_cast<float>(FMath::Max(View.sizeX, View.sizeY)));
-		}
-	}
+	// A building marked to be taken down has no ring of its own (sneed 2026-12-05): its selection ring turns red while it
+	// is selected (UOverseerSubsystem::DrawSelectionHighlight).
 }
 
 void UOrdersSubsystem::DrawDraftMarkers(const USimSubsystem& Bridge) const
@@ -2702,7 +2870,7 @@ void UOrdersSubsystem::DrawDraftMarkers(const USimSubsystem& Bridge) const
 		{
 			continue;
 		}
-		DrawDebugCircle(World, Feet + FVector(0.0, 0.0, 12.0), 55.0f, 24, FColor(235, 50, 40), false, -1.0f, SDPG_Foreground, 4.0f, FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), false);
+		// No red ring round a drafted pawn (sneed 2026-12-05): its usual selection ring is enough.
 		const FVector Spot = Bridge.SimToWorld(View.fightSpot.x + 0.5f, View.fightSpot.y + 0.5f, View.level);
 		if (View.fighting && FVector::DistSquared2D(Spot, Feet) > 150.0 * 150.0)
 		{
@@ -2735,6 +2903,7 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 
 	if (!IsOverseerActive())
 	{
+		DraftMenu.Reset();  // the drafted orders menu is the overseer's
 		// Walking the colony (U10): the Build tool stays, aimed by the crosshair (UHandsOnSubsystem), and draws its outline.
 		if (IsDirectBuilding())
 		{
@@ -2784,6 +2953,7 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 	{
 		DrawPanels(*Bridge);
 	}
+	DrawDraftMenu(*Bridge);
 }
 
 void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)

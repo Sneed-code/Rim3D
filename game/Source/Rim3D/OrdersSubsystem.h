@@ -290,8 +290,13 @@ public:
 	/** Right click on land past the map's edge: the selected colonists walk out there; on the map: those out there come back (colony::OutingCommand). False if it wasn't for them. */
 	bool OrderOutingSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
 	bool OrderAttackSelected(colony::Entity Target);
+	// A drafted colonist's right click on someone or something (sneed 2026-12-05): a small menu of what it may do there
+	// (attack, arrest, rescue, capture, tend), RimWorld's drafted orders. An enemy on its feet is attacked at once.
+	bool OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingView& Target, const FVector2D& Screen);
+	bool IsDraftMenuOpen() const { return DraftMenu.Num() > 0; }
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);
+	void DrawHostileResponse(const colony::ThingView& View);
 
 	// ---- State for tests --------------------------------------------------------------------
 	const FOrdersStats& GetStats() const { return Stats; }
@@ -403,6 +408,16 @@ private:
 	void DrawDragCounts(const USimSubsystem& Bridge) const;
 	mutable int64 DragCountFrames = 0;
 	void DrawDraftMarkers(const USimSubsystem& Bridge) const;
+	void DrawDraftMenu(USimSubsystem& Bridge);
+	struct FDraftMenuOption
+	{
+		FString Label;
+		int32 Kind = 0;  // 0 attack, else 1 + colony::DraftOrder
+		colony::Entity Target = colony::kNoEntity;
+	};
+	TArray<FDraftMenuOption> DraftMenu;
+	FVector2D DraftMenuAt = FVector2D::ZeroVector;
+	bool bDraftMenuFresh = false;
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
 	float BuildNavHeight = 0.0f;
