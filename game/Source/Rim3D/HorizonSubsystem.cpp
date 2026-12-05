@@ -213,20 +213,25 @@ namespace
 				}
 				const int32 V = B * Row + A;
 				D.Triangles.Append({V, V + Row, V + 1, V + 1, V + Row, V + Row + 1});
-				// Water over the quad where any corner is wet: at the wet corners' highest level.
+				// Water over the quad where any corner is wet. A wet corner is at its own level, so a river coming down a
+				// slope is a sloping surface (at one level per quad it was a stair of shelves, edge-on from below); a dry
+				// corner (under the bank) takes the wet corners' mean.
 				if (bWaterSurface)
 				{
-					float Level0 = -1.0e9f;
+					float WetSum = 0.0f;
+					int32 WetCount = 0;
 					for (int32 K = 0; K < 4; ++K)
 					{
 						const colony::OuterLandPoint& P = Points[(B + K / 2) * Row + A + K % 2];
 						if (P.hasWater())
 						{
-							Level0 = FMath::Max(Level0, P.waterLevel);
+							WetSum += P.waterLevel;
+							++WetCount;
 						}
 					}
-					if (Level0 > -1.0e8f)
+					if (WetCount > 0)
 					{
+						const float Mean = WetSum / static_cast<float>(WetCount);
 						const int32 First = D.WaterPositions.Num();
 						for (int32 K = 0; K < 4; ++K)
 						{
@@ -234,9 +239,11 @@ namespace
 							const int32 QB = B + K / 2;
 							const double X = X0 + QA * S;
 							const double Y = Y0 + QB * S;
-							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Level0 - Land.curvatureDrop(X, Y)) * 100.0));
+							const colony::OuterLandPoint& Q = Points[QB * Row + QA];
+							const float Surface = Q.hasWater() ? Q.waterLevel : Mean;
+							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Surface - Land.curvatureDrop(X, Y)) * 100.0));
 							D.WaterUV0.Add(FVector2D(X, Y));
-							D.WaterUV2.Add(FVector2D(Level0 - Points[QB * Row + QA].ground, 0.0));
+							D.WaterUV2.Add(FVector2D(Surface - Q.ground, 0.0));
 						}
 						// Corners 0 (A,B), 1 (A+1,B), 2 (A,B+1), 3 (A+1,B+1), wound as the ground.
 						D.WaterTriangles.Append({First, First + 2, First + 1, First + 1, First + 2, First + 3});
