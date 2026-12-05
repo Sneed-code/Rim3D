@@ -73,6 +73,48 @@ std::string Sim::placeName(int tile) const {
     return def != nullptr ? def->label() : biome;
 }
 
+OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
+    OtherMap* map = nullptr;
+    for (OtherMap& m : otherMaps_) {
+        if (m.tile == tile) {
+            map = &m;
+        }
+    }
+    if (map == nullptr) {
+        // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
+        const OtherMapRules rules = OtherMapRules::read(*defs_);
+        SimSettings s;
+        s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
+        s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
+        s.pathBudget = settings_.pathBudget;
+        s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
+        s.wildAnimals = settings_.wildAnimals;
+        s.world = settings_.world;
+        s.world.startTile = tile;
+        s.world.visit = true;
+        s.startSecond = time_.seconds;
+        s.dayMinutes = time_.dayMinutes;
+        auto sim = std::make_unique<Sim>(s, defs_);
+        if (!sim->setupErrors().empty() || sim->site() == nullptr) {
+            error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
+            return nullptr;
+        }
+        // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
+        sim->trade_->setGoodwillOwner(trade_.get());
+        std::string unbuilt;
+        sim->buildSettlement(unbuilt);
+        otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
+        map = &otherMaps_.back();
+        Event made;
+        made.type = EventType::OtherMapMade;
+        made.count = s.mapSize;
+        made.amount = static_cast<float>(tile);
+        made.message = placeName(tile);
+        events_.push_back(std::move(made));
+    }
+    return map;
+}
+
 bool Sim::visitMap(int caravanId, std::string& error) {
     if (world_ == nullptr || settings_.world.visit) {
         error = "there is no world map to visit";
@@ -104,43 +146,9 @@ bool Sim::visitMap(int caravanId, std::string& error) {
         error = "the caravan has nobody in it";
         return false;
     }
-    OtherMap* map = nullptr;
-    for (OtherMap& m : otherMaps_) {
-        if (m.tile == tile) {
-            map = &m;
-        }
-    }
+    OtherMap* map = makeOtherMap(tile, error);
     if (map == nullptr) {
-        // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
-        const OtherMapRules rules = OtherMapRules::read(*defs_);
-        SimSettings s;
-        s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
-        s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
-        s.pathBudget = settings_.pathBudget;
-        s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
-        s.wildAnimals = settings_.wildAnimals;
-        s.world = settings_.world;
-        s.world.startTile = tile;
-        s.world.visit = true;
-        s.startSecond = time_.seconds;
-        s.dayMinutes = time_.dayMinutes;
-        auto sim = std::make_unique<Sim>(s, defs_);
-        if (!sim->setupErrors().empty() || sim->site() == nullptr) {
-            error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
-            return false;
-        }
-        // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
-        sim->trade_->setGoodwillOwner(trade_.get());
-        std::string unbuilt;
-        sim->buildSettlement(unbuilt);
-        otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
-        map = &otherMaps_.back();
-        Event made;
-        made.type = EventType::OtherMapMade;
-        made.count = s.mapSize;
-        made.amount = static_cast<float>(tile);
-        made.message = placeName(tile);
-        events_.push_back(std::move(made));
+        return false;
     }
     Caravan taken;
     caravans_->release(caravanId, taken);

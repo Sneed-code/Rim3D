@@ -302,6 +302,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildOtherMapPhases();
 	}
+	else if (TestName == TEXT("shuttletrip"))
+	{
+		BuildShuttleTripPhases();
+	}
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();

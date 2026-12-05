@@ -709,6 +709,7 @@ struct SaveData {
     bool hasNature = false;            // section "nature" (T2)
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
+    std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1126,7 +1127,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
         ar.value("y", c.y);
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Remove), "the save file has a bad aircraft command");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Travel), "the save file has a bad aircraft command");
         ar.text("def", c.def);
         ar.value("id", c.id);
         ar.value("pawn", c.pawn);
@@ -1134,6 +1135,10 @@ void saveFlightCommand(Ar& ar, Type& c) {
         ar.value("y", c.y);
         ar.value("yaw", c.yaw);
         ar.value("faction", c.faction);
+        if (ar.sectionVersion() >= 12) {  // trips to other tiles (outland.md step 3)
+            ar.value("tile", c.tile);
+            ar.value("map", c.map);
+        }
     } else {
         static_assert(std::is_same_v<Type, PilotCommand>, "save every flight command here");
         ar.value("pawn", c.pawn);
@@ -3850,7 +3855,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 11, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 12, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4416,6 +4421,25 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.group("social", [&] { saveSocialPart(ar, a.social, false); });  // maps 1: no lovin pause (it starts again at 0)
         });
     });
+    ar.section("shuttleTrips", 1, [&] {  // trips by flying machine to other tiles (docs/design/outland.md step 3)
+        ar.list("trips", d.shuttleTrips, [&](ShuttleTrip& t) {
+            ar.value("stage", t.stage);
+            ar.require(t.stage >= 0 && t.stage <= 2, "the save file has a bad trip");
+            ar.value("fromMap", t.fromMap);
+            ar.value("atMap", t.atMap);
+            ar.value("to", t.to);
+            ar.value("aircraft", t.aircraft);
+            ar.text("def", t.def);
+            ar.value("hp", t.hp);
+            ar.list("pawns", t.pawns, [&](Entity& p) { ar.value(nullptr, p); });
+            ar.value("wayX", t.wayX);
+            ar.value("wayY", t.wayY);
+            ar.value("padX", t.padX);
+            ar.value("padY", t.padY);
+            ar.value("progress", t.progress);
+            ar.value("seconds", t.seconds);
+        });
+    });
     ar.section("comms", 2, [&] {  // the comms console's caravan requests (docs/design/comms-console.md); 2: the goodwill log
         ar.list("requests", d.trade.requests, [&](CaravanRequest& r) {
             ar.text("faction", r.faction);
@@ -4502,7 +4526,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hp", a.hp);
             ar.value("rider", a.rider);
             ar.value("order", a.order);
-            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Return), "the save file has a bad aircraft order");
+            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Depart), "the save file has a bad aircraft order");
             ar.value("cx", a.cx);
             ar.value("cy", a.cy);
             ar.value("padX", a.padX);
@@ -6261,6 +6285,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     for (const OtherMap& m : sim.otherMaps_) {
         d.maps.push_back(SaveOtherMap{m.tile, m.madeAt, saveSim(*m.sim)});
     }
+    for (const ShuttleTrip& t : sim.shuttleTrips_) {
+        d.shuttleTrips.push_back(t);
+    }
     {
         const WeatherState state = sim.weather_->state();
         const auto nameOf = [&](DefId def) { return def.valid() ? sim.defs_->get(def).defName() : std::string(); };
@@ -6594,6 +6621,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
+    sim.shuttleTrips_ = std::move(d.shuttleTrips);
     sim.apparel_->restoreOutfits(std::move(d.outfits), d.nextOutfitId);
     if (d.hasWeather) {
         WeatherState state;

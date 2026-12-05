@@ -153,6 +153,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["y"] = air->y;
         j["yaw"] = air->yaw;
         j["faction"] = air->faction;
+        if (air->action == AircraftAction::Travel) {
+            j["tile"] = air->tile;
+            j["map"] = air->map;
+        }
         return j;
     }
     if (const auto* pilot = std::get_if<PilotCommand>(&logged.command)) {
@@ -2107,8 +2111,11 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "yaw", c.yaw, where) || !r.integer(j, "faction", c.faction, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(AircraftAction::Remove)) {
+            if (action < 0 || action > static_cast<int>(AircraftAction::Travel)) {
                 return r.fail(where + ".action is not an aircraft action");
+            }
+            if ((j.contains("tile") && !r.integer(j, "tile", c.tile, where)) || (j.contains("map") && !r.integer(j, "map", c.map, where))) {
+                return false;
             }
             c.action = static_cast<AircraftAction>(action);
             c.pawn = static_cast<Entity>(pawn);

@@ -47,6 +47,8 @@ enum class AircraftOrder : uint8_t {
     Hold,    // stay parked (or, flying, hover where it is)
     Patrol,  // circle (cx, cy) and attack enemies near it
     Return,  // fly back to the pad and land
+    Depart,  // fly off the map along (cx, cy) (a unit way) at cruise height, the rider's hands off: a trip to another
+             // tile (outland.md step 3); the sim takes it off the map once it is far enough out
 };
 
 // The rider's hands this step (PilotCommand): the way to fly on the map (fx, fy; length 0 to 1 is the throttle), up or
@@ -73,6 +75,7 @@ struct AircraftInput {
 struct AircraftSpec {
     bool valid = false;
     bool rideable = false;          // a pawn can sit on it and fly it (the skyrider)
+    int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
     float hoverSpeed = 8.0f;         // the most it flies with its fans level (m/s)
@@ -207,12 +210,18 @@ public:
     bool spawn(DefId def, float x, float y, float yaw, uint32_t faction, uint32_t& id, std::string& error);
     // Gunship orders. Patrol starts it up if parked; Return brings it home; Hold parks it (lands where it is).
     bool order(uint32_t id, AircraftOrder order, float x, float y, std::string& error);
+    // Off on a trip: takes off if parked and flies away along (wayX, wayY), rider or not (outland.md step 3).
+    bool depart(uint32_t id, float wayX, float wayY, std::string& error);
+    // A machine arriving from a trip: in the air at (x, y), cruise height, coming in to land at (padX, padY).
+    bool arrive(DefId def, float x, float y, float padX, float padY, float hp, uint32_t faction, uint32_t& id, std::string& error);
     // A pawn gets on (it must be near and the machine parked or hovering low) or off.
     bool mount(uint32_t id, Entity pawn, std::string& error);
     bool dismount(Entity pawn, std::string& error);
     // The rider's hands this step.
     bool pilot(Entity pawn, const AircraftInput& input, std::string& error);
     bool remove(uint32_t id);
+    // Takes a machine away with its rider still aboard (off on a trip; the rider is the caller's to move).
+    bool takeAway(uint32_t id);
 
     // ---- Every step ----
     void step(int64_t now);

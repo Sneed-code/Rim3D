@@ -142,6 +142,9 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
                     error = "no such aircraft";
                 }
                 break;
+            case AircraftAction::Travel:
+                ok = startShuttleTrip(air->id, air->map, air->tile, error);
+                break;
         }
         if (!ok) {
             commandFailed(id, error);

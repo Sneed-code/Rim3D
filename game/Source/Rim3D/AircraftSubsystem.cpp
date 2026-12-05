@@ -1,5 +1,7 @@
 #include "AircraftSubsystem.h"
 
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -131,6 +133,7 @@ void UAircraftSubsystem::ReadConfig()
 		}
 		FMachineConfig& C = Configs.Add(Entry.Key);
 		J->TryGetStringField(TEXT("art"), C.Art);
+		J->TryGetStringField(TEXT("artFolder"), C.ArtFolder);
 		C.NoseYaw = static_cast<float>(AircraftNum(J, TEXT("noseYaw"), C.NoseYaw));
 		C.GroundLift = static_cast<float>(AircraftNum(J, TEXT("groundLiftCm"), C.GroundLift));
 		AircraftVec(J, TEXT("boxSizeM"), C.BoxSizeM);
@@ -287,7 +290,25 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 	M.Model->RegisterComponent();
 
 	int32 Found = 0;
-	if (M.Config && !M.Config->Art.IsEmpty())
+	if (M.Config && !M.Config->ArtFolder.IsEmpty())
+	{
+		// Every mesh in the folder, each already placed in the model's frame: the whole machine as one rigid model.
+		TArray<FAssetData> Assets;
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		Registry.GetAssetsByPath(FName(*M.Config->ArtFolder), Assets, true);
+		for (const FAssetData& Asset : Assets)
+		{
+			if (Asset.AssetClassPath == UStaticMesh::StaticClass()->GetClassPathName())
+			{
+				if (UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset()))
+				{
+					AircraftMeshComponent(M.Actor, M.Model, Mesh);
+					++Found;
+				}
+			}
+		}
+	}
+	else if (M.Config && !M.Config->Art.IsEmpty())
 	{
 		const FString& Art = M.Config->Art;
 		if (UStaticMesh* Body = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), AircraftArtRoot, *Art, *Art, *Art), nullptr, LOAD_NoWarn | LOAD_Quiet))

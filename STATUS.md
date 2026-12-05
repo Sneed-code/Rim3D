@@ -2,6 +2,13 @@
 
 Updated 2026-12-05.
 
+Shuttle flights to other places (sneed, 2026-12-05; sim, Unreal; `outland.md` step 3 part 2): **the colony's VTOL
+shuttle can be flown to another tile on the planet.** A colonist gets in (F, then fly it like the skyrider), and console
+`Sim.FlyTo TILE` takes off with everyone standing within 8 m aboard (up to 8). It flies off past the edge, crosses the
+planet (20 s of game time a tile), comes in over that tile's map and lands; everyone gets out there, and their places
+at home are kept. Fly it home the same way. Saves and replays keep trips in flight. Smoke test `shuttletrip`. Next:
+ground vehicles past the edge, then caravans walking the land.
+
 Seeing the map where your colonists are (sneed, 2026-12-05; sim, Unreal; `outland.md` step 3 part 1): **when colonists
 walk onto another tile's map, the game can draw that map** instead of the colony's, and orders given there (draft, move,
 take control) go to it. The view follows your own colonist from map to map; console `Sim.ViewMap TILE` (and -1 for home)

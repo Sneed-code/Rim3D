@@ -191,6 +191,10 @@ enum class EventType : uint8_t {
                       // `amount` the damage piled past 0 that burst it, `cell` where it lay
     ArrestResisted,   // a pawn on its feet failed the arrest roll (docs/design/prisoners.md): `thing` the pawn, `target` the one
                       // arresting it, `message` "berserk" (a colonist) or "broke free" (a visitor)
+    ShuttleDeparted,  // a flying machine on a trip left its map (outland.md step 3): `count` how many rode in it, `amount` the
+                      // tile it flies to, `message` the place
+    ShuttleLanded,    // it landed on the map of tile `amount` and let `count` out at `cell`; `message` the place (-1: home)
+    ShuttleLost,      // it was shot down or lost before it left or landed; those inside got out at `cell`
 };
 
 // What stopped a projectile (ProjectileHit).
