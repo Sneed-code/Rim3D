@@ -185,6 +185,129 @@ class Running(unittest.TestCase):
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
 
 
+class SideBySide(unittest.TestCase):
+    """Independent art steps run at once (2026-12-05); Unreal steps one at a time in list order; RAM kept free."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        for name, value in (("STATE_DIR", Path(self.dir.name)), ("STAMPS_FILE", Path(self.dir.name) / "stamps.json"),
+                            ("fingerprint", lambda step, *a, **k: step["name"] + "-fp"),
+                            ("free_ram_gb", lambda: 64.0)):
+            old = getattr(update, name)
+            setattr(update, name, value)
+            self.addCleanup(setattr, update, name, old)
+        self.lock = __import__("threading").Lock()
+        self.events = []
+        self.fail = set()
+
+    def fake_run(self, cmd, log, cwd=None):
+        name = Path(log).stem.split("-")[0] if not Path(log).stem.startswith("mixamo") else Path(log).stem
+        with self.lock:
+            self.events.append(("start", name))
+        __import__("time").sleep(0.3)
+        with self.lock:
+            self.events.append(("end", name))
+        return 1 if name in self.fail else 0
+
+    def run_all(self, steps, jobs=4, forced=None):
+        old = update.run_logged
+        update.run_logged = self.fake_run
+        self.addCleanup(setattr, update, "run_logged", old)
+        decisions = [(s, "run", "first run here") for s in steps]
+        if forced:
+            decisions = forced
+        stamps, failed, ran = {}, [], set()
+        code = update.run_steps(steps, stamps, {}, decisions, "", "", failed, ran, jobs)
+        return code, stamps, ran
+
+    def peak(self, names=None):
+        live, top = set(), 0
+        for kind, name in self.events:
+            if names and name not in names:
+                continue
+            live.add(name) if kind == "start" else live.discard(name)
+            top = max(top, len(live))
+        return top
+
+    def order(self, kind):
+        return [n for k, n in self.events if k == kind]
+
+    def test_blender_steps_run_at_once(self):
+        steps = [{"name": n, "run": [{"blender": ["x"]}]} for n in ("a", "b", "c", "d", "e")]
+        code, stamps, _ = self.run_all(steps, jobs=3)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.peak(), 3)
+        self.assertEqual(set(stamps), {"a", "b", "c", "d", "e"})
+        self.assertEqual(stamps["a"]["done"], "a-fp")
+
+    def test_one_job_is_one_at_a_time(self):
+        steps = [{"name": n, "run": [{"python": ["x"]}]} for n in ("a", "b", "c")]
+        self.run_all(steps, jobs=1)
+        self.assertEqual(self.peak(), 1)
+
+    def test_unreal_steps_keep_order_one_at_a_time(self):
+        steps = [{"name": n, "run": [{"commandlet": "X"}]} for n in ("u1", "u2", "u3")]
+        steps.insert(1, {"name": "b", "run": [{"blender": ["x"]}]})
+        self.run_all(steps)
+        self.assertEqual(self.peak({"u1", "u2", "u3"}), 1)
+        self.assertEqual([n for n in self.order("start") if n.startswith("u")], ["u1", "u2", "u3"])
+        self.assertEqual(self.peak(), 2)  # the Blender step runs beside an Unreal one
+
+    def test_after_waits_for_the_earlier_step(self):
+        steps = [{"name": "bake", "run": [{"blender": ["x"]}]},
+                 {"name": "other", "run": [{"blender": ["x"]}]},
+                 {"name": "import", "after": ["bake"], "run": [{"python": ["x"]}]}]
+        self.run_all(steps)
+        self.assertLess(self.events.index(("end", "bake")), self.events.index(("start", "import")))
+
+    def test_raw_folder_made_by_an_earlier_step_waits(self):
+        steps = [{"name": "bake", "makes": ["assets/raw/x/A.glb"], "run": [{"blender": ["x"]}]},
+                 {"name": "use", "raw": ["assets/raw/x"], "run": [{"python": ["x"]}]}]
+        self.assertEqual(update.step_deps(steps)["use"], {"bake"})
+
+    def test_after_a_failure_the_after_only_step_waits(self):
+        steps = [{"name": "bake", "run": [{"blender": ["x"]}]},
+                 {"name": "import", "after": ["bake"], "run": [{"python": ["x"]}]}]
+        self.fail = {"bake"}
+        decisions = [(steps[0], "run", "its inputs changed"), (steps[1], "run", "after bake")]
+        code, stamps, ran = self.run_all(steps, forced=decisions)
+        self.assertEqual(code, 1)
+        self.assertNotIn(("start", "import"), self.events)
+        self.assertEqual(stamps, {"bake": {"failed": "bake-fp"}})
+
+    def test_low_ram_runs_one_at_a_time(self):
+        update.free_ram_gb = lambda: 6.0  # 6 GB free, 4 kept: no room for a second 3 GB Blender
+        steps = [{"name": n, "run": [{"blender": ["x"]}]} for n in ("a", "b", "c")]
+        code, stamps, _ = self.run_all(steps)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.peak(), 1)
+        self.assertEqual(len(stamps), 3)
+
+    def test_covered_step_is_stamped_by_the_one_that_covers_it(self):
+        steps = [{"name": "bodies", "run": [{"commandlet": "MakeHumanArt"}]},
+                 {"name": "garments", "coveredBy": ["bodies"], "run": [{"commandlet": "MakeHumanArt"}]}]
+        decisions = [(steps[0], "run", "its inputs changed"), (steps[1], "covered", "done by bodies")]
+        code, stamps, _ = self.run_all(steps, forced=decisions)
+        self.assertEqual(self.order("start"), ["bodies"])
+        self.assertEqual(set(stamps), {"bodies", "garments"})
+
+    def test_real_list_dependencies(self):
+        steps = update.load_steps()
+        deps = update.step_deps(steps)
+        self.assertIn("creator-bodies", deps["hair-grow"])
+        self.assertIn("title-art", deps["title-planet"])
+        self.assertEqual(deps["codex-models"], set())  # Blender steps with nothing before them start at once
+        self.assertEqual(deps["cobra-bake"], set())
+        unreal = [s["name"] for s in steps if update.uses_unreal(s)]
+        for before, after in zip(unreal, unreal[1:]):
+            self.assertIn(before, deps[after])
+
+    def test_build_has_no_job_cap_unless_asked(self):
+        self.assertFalse(any("MaxParallelActions" in str(a) for a in update.build_command("E")))
+        self.assertIn("-MaxParallelActions=6", update.build_command("E", 6))
+
+
 if __name__ == "__main__":
     unittest.main()
 

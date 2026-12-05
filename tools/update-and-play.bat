@@ -1,6 +1,6 @@
 @echo off
-rem One click to play the newest version (docs/setup/update.md): pulls the newest main from GitHub, builds it at low
-rem priority, redoes only the art steps whose inputs changed (hair, clothes, blood, sounds ...), then starts the game on
+rem One click to play the newest version (docs/setup/update.md): pulls the newest main from GitHub, builds it (the
+rem build governor sets the pace), redoes only the art steps whose inputs changed (hair, clothes, blood, sounds ...), then starts the game on
 rem its title screen. The gun range, the character creator and the other test scenes are under Debug there.
 rem Close the game before running this. The first run after a big update can take a while; later ones take minutes.
 cd /d "%~dp0.."

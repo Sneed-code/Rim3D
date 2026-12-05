@@ -8,7 +8,7 @@ colony, the title screen, the gun range, the character creator, the test scenes)
 Double-click **`C:\Dev\Rim3D\tools\update-and-play.bat`** (close the game first). It:
 
 1. pulls the newest version from GitHub (`main`),
-2. builds it at low priority (6 compiler jobs, below-normal priority),
+2. builds it (the build governor, `C:\Tools\BuildGovernor`, keeps the PC at about 85% CPU and 4 GB RAM free),
 3. redoes only the one-off art steps whose inputs changed since they last ran on this PC (hair, clothes, blood,
    wetness, explosions, sounds, guns ...),
 4. starts the game on its title screen. The gun range, the character creator and the other test scenes are under
@@ -42,7 +42,7 @@ the PC session, in `C:\Dev\Rim3D`, run
 python tools\update.py
 ```
 
-That pulls `main`, builds at low priority and runs the changed art steps. **No game launch and no pop-up windows**: never
+That pulls `main`, builds and runs the changed art steps. **No game launch and no pop-up windows**: never
 run `update-and-play.bat` or `play.bat` for this. It waits by itself if another update holds `update.lock`; never delete
 the lock or start a second one alongside. Respect PC hours (from 10am Queensland time), bedtime (wrapped by 11:30pm) and
 one Unreal job at a time (wait for another thread's build or test to finish). Say in your reply that the game is updated
@@ -55,7 +55,7 @@ loaded half-written flame pictures: fire drew as grey checkerboard squares until
 
 ## How the art steps work (Claude)
 
-`tools/update.py` runs the steps in `tools/art_steps.json` in order. Each step has a fingerprint: the Git blob ids of
+`tools/update.py` runs the steps in `tools/art_steps.json`, several at once (2026-12-05, below). Each step has a fingerprint: the Git blob ids of
 its `inputs` (scripts, asset lists, defs), of its commandlet's own source files and the project headers they include,
 the names, sizes and times of the files in its `raw` folders (downloads and Blender output, not in Git), and its
 command line. The fingerprints of the last successful runs live in `game/Saved/ArtSteps/stamps.json` on each PC. A step
@@ -78,11 +78,28 @@ output is committed. Needs Blender 5.2 with MPFB for the MakeHuman steps (`BLEND
 need is missing waits for the next update. `{codex}` in a step is the Codex models folder outside the repo
 (`RIM3D_CODEX` overrides `~\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex`).
 
+### Steps side by side, no fixed throttles (2026-12-05)
+
+The updater sets no low priority, compile-job cap or worker cap of its own any more: the build governor
+(`C:\Tools\BuildGovernor`) lowers whatever is building when the PC is busy. `--threads N` still caps the compile jobs
+if ever wanted.
+
+Art steps run side by side. A step starts once every step it waits for has finished: its `after`, `coveredBy` and
+`waitsFor` steps (`waitsFor` is order only: it waits but is not re-run because the other ran), any earlier step whose
+`makes` is inside its `raw` folders or `makes`, and, for a step with a commandlet, the commandlet step before it, so
+Unreal steps still run one at a time in list order. Blender and Python steps (mostly one core each) run beside the
+Unreal one, up to 4 at once (`--jobs N` or `RIM3D_ART_JOBS`; `--jobs 1` is the old one at a time). A step starts only
+if the free RAM, less what steps started in the last minute will still take, covers its expected size (10 GB for a
+commandlet step, 3 GB Blender, 1.5 GB Python; a step's `"ramGB"` overrides) and leaves 4 GB free; while a step waits
+for RAM no later step starts ahead of it. Each finished step is stamped right away. **When a new step reads what
+another non-Unreal step writes, give it `after` (or `waitsFor`, or list the file in the other's `makes`)**, or they may
+run at the same time.
+
 ## Stopping an update part way
 
 Closing the window or pressing Ctrl+C during an art step leaves that step half done (the MakeHuman import, for
 one, clears its folder first). `update.py` then stamps nothing for it, so the next `update-and-play.bat` runs it
-again. `makehuman-bodies` also lists the creator bodies in its `makes`, so a missing body is redone even when
+again; every other step running at that moment is stopped too and runs again as well. `makehuman-bodies` also lists the creator bodies in its `makes`, so a missing body is redone even when
 nothing changed (2026-11-26: the colony creator showed Unreal's grey dummy after a stopped import).
 
 Each step is stamped with its fingerprint taken when it finishes, not when the update started: steps whose raw
