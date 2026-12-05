@@ -10,17 +10,28 @@ namespace colony {
 UpperFloors::UpperFloors(Map& map, Rooms& rooms, Things& things, Plants* plants)
     : map_(map), rooms_(rooms), things_(things), plants_(plants) {}
 
-std::string UpperFloors::whyNotLay(CellPos c) const {
+std::string UpperFloors::whyNotPlan(CellPos c) const {
     if (!map_.inBounds(c) || c.level < 1) {
         return "upper floors go on levels 1 to " + std::to_string(Map::kLevels - 1) + " of the map";
     }
     if (map_.upperFloor(c)) {
         return {};
     }
-    const CellPos below{c.x, c.y, c.level - 1};
-    if (map_.roof(below) == Roof::Thick) {
+    if (map_.roof(CellPos{c.x, c.y, c.level - 1}) == Roof::Thick) {
         return "the mountain is in the way";
     }
+    return {};
+}
+
+bool UpperFloors::supported(CellPos c) const {
+    return map_.inBounds(c) && c.level >= 1 && rooms_.roofSupported(CellPos{c.x, c.y, c.level - 1});
+}
+
+std::string UpperFloors::whyNotLay(CellPos c) const {
+    if (std::string why = whyNotPlan(c); !why.empty() || map_.upperFloor(c)) {
+        return why;
+    }
+    const CellPos below{c.x, c.y, c.level - 1};
     if (!rooms_.roofSupported(below)) {
         return "nothing holds it up: it needs a wall or column within " +
                std::to_string(static_cast<int>(rooms_.numbers().roofSupportRadius)) + " m on the level below";

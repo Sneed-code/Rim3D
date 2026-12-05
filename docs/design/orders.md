@@ -63,7 +63,10 @@ component for each kind (and each plant height), rebuilt only when a signature o
 | Stockpile cell | blue see-through tile (a blue ring if the ghost material is missing) |
 
 `Orders.Marks 0` hides them. While you drag, the rectangle is outlined in the tool's colour (lines on the ground
-following the terrain). Marks, ghosts and outlines are all ordinary static meshes and debug lines: no custom
+following the terrain). **Numbers while the drag is held** (sneed 2026-12-05, `DrawDragCounts`), white on a dark plate on
+the ground, gone once the drag ends: a zone or any other rectangle tool (and a filled build such as floors) shows its
+width on the middle of one side, its depth on the middle of the other and its cells (12 x 10 = 120) in the middle; a
+room's walls show the same with the number of walls in the middle; a line of walls shows only how many. Marks, ghosts and outlines are all ordinary static meshes and debug lines: no custom
 render passes, no dithering, no world-position offset, so DLSS stays possible
 ([terrain.md](terrain.md), [building-draw.md](building-draw.md)).
 

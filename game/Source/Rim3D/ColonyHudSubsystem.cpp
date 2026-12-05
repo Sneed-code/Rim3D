@@ -17,6 +17,8 @@
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/Texture2D.h"
+#include "TextureResource.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -258,6 +260,7 @@ void UColonyHudSubsystem::Deinitialize()
 	MugshotCapture = nullptr;
 	Mugshots.Reset();
 	MugshotTargets.Reset();
+	MugshotGreys.Reset();
 	Super::Deinitialize();
 }
 
@@ -757,6 +760,7 @@ void UColonyHudSubsystem::Tick(float DeltaTime)
 		AreaPicked = 0;
 		Mugshots.Reset();
 		MugshotTargets.Reset();
+		MugshotGreys.Reset();
 	}
 	SendPendingNarrator(*Bridge);
 	// The main menu at launch: a plain start (no scenario on the command line), not in a smoke test (-NoMenu skips it).
@@ -1768,6 +1772,62 @@ UTexture* UColonyHudSubsystem::GetMugshot(colony::Entity Pawn) const
 {
 	const FMugshot* Found = Mugshots.Find(static_cast<uint32>(entt::to_integral(Pawn)));
 	return Found && Found->Target ? Found->Target.Get() : nullptr;
+}
+
+UTexture* UColonyHudSubsystem::GetMugshotGrey(colony::Entity Pawn)
+{
+	FMugshot* Found = Mugshots.Find(static_cast<uint32>(entt::to_integral(Pawn)));
+	if (!Found || !Found->Target)
+	{
+		return nullptr;
+	}
+	if (Found->Grey)
+	{
+		return Found->Grey.Get();
+	}
+	// Read the colour picture back once and keep a small grey copy (the bar draws it at about a fifth of its size, so 128
+	// square, box-filtered, is as sharp as the picture and never sparkles).
+	FTextureRenderTargetResource* Resource = Found->Target->GameThread_GetRenderTargetResource();
+	TArray<FColor> Pixels;
+	const int32 Size = Found->Target->SizeX;
+	if (!Resource || Size <= 0 || Found->Target->SizeY != Size || !Resource->ReadPixels(Pixels) || Pixels.Num() != Size * Size)
+	{
+		return Found->Target.Get();
+	}
+	const int32 Out = FMath::Min(128, Size);
+	const int32 Step = Size / Out;
+	TArray<FColor> Small;
+	Small.SetNumUninitialized(Out * Out);
+	for (int32 Y = 0; Y < Out; ++Y)
+	{
+		for (int32 X = 0; X < Out; ++X)
+		{
+			float Sum = 0.0f;
+			for (int32 DY = 0; DY < Step; ++DY)
+			{
+				for (int32 DX = 0; DX < Step; ++DX)
+				{
+					const FColor& P = Pixels[(Y * Step + DY) * Size + X * Step + DX];
+					Sum += 0.299f * P.R + 0.587f * P.G + 0.114f * P.B;
+				}
+			}
+			const uint8 Grey = static_cast<uint8>(FMath::Clamp(Sum / static_cast<float>(Step * Step), 0.0f, 255.0f));
+			Small[Y * Out + X] = FColor(Grey, Grey, Grey, 255);
+		}
+	}
+	UTexture2D* Texture = UTexture2D::CreateTransient(Out, Out, PF_B8G8R8A8);
+	if (!Texture || !Texture->GetPlatformData() || Texture->GetPlatformData()->Mips.IsEmpty())
+	{
+		return Found->Target.Get();
+	}
+	void* Data = Texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
+	FMemory::Memcpy(Data, Small.GetData(), Small.Num() * sizeof(FColor));
+	Texture->GetPlatformData()->Mips[0].BulkData.Unlock();
+	Texture->SRGB = true;
+	Texture->UpdateResource();
+	Found->Grey = Texture;
+	MugshotGreys.Add(Texture);
+	return Texture;
 }
 
 void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)

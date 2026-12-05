@@ -1,6 +1,19 @@
 # Status
 
-Updated 2026-12-04.
+Updated 2026-12-05.
+
+A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
+`panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
+menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are
+doing, Draft and Take control buttons beside it, and a row of **Log, Gear, Social, Bio, Needs, Health** tabs that open above
+it (Health has Overview and Operations; the Log has talks and every blow and shot with its damage; no dev tools). The old
+box under the faces is gone. **The faces in the colonist bar** get white corner brackets when selected, Zzz asleep,
+"Downed" with a yellow edge when down or knocked out, a see-through red fill rising as they are hurt, and a black and white
+picture once dead (the dead stay in the bar). **While a drag is held** the zone or rectangle shows its width and depth on
+the middle of two sides and its cells in the middle; a line or room of walls shows how many. **An upper floor can be
+planned before its walls**: builders leave the plan until a wall, column or door within the roof reach (RimWorld's 6.9 m,
+six cells) holds it up, and roofs and floors still cave in when their last support is destroyed. **A slung or holstered
+gun stays put during any work** (felling with fists, pulling plants, building), even on the body you play.
 
 The planet past the map's edge (sneed, 2026-12-04; sim, Unreal; `outer-land.md`): **the grey void round the map is
 gone**. The land goes on to the horizon: right at the edge it is the map's own ground, then it fades into land made from
