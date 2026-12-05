@@ -378,6 +378,11 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 				}
 			}
 		}
+		// The box from the drop lies about where the steel goes: put it away so the hand closes on the steel.
+		if (AActor* OldBox = State->Box.Get())
+		{
+			OldBox->Destroy();
+		}
 		State->ItemCell = Best;
 		B->Submit(colony::SpawnThingCommand{"Steel", Best, 10});
 		B->StepOnce();
