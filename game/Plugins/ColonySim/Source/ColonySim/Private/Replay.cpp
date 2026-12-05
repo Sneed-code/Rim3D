@@ -96,6 +96,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["area"] = replayRectJson(cancelEarth->area);
         return j;
     }
+    if (const auto* outing = std::get_if<OutingCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(outing->pawn);
+        j["x"] = outing->x;
+        j["y"] = outing->y;
+        return j;
+    }
     if (const auto* moveCmd = std::get_if<MoveBuildingCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(moveCmd->thing);
         j["cell"] = {moveCmd->cell.x, moveCmd->cell.y, moveCmd->cell.level};
@@ -737,6 +743,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
                                           std::is_same_v<Type, SetRepairCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
+                                          std::is_same_v<Type, OutingCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> ||
@@ -2171,6 +2178,16 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             JumpCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Outing") {
+            OutingCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where)) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);

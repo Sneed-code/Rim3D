@@ -1328,6 +1328,15 @@ struct MoveBuildingCommand {
     bool cancel = false;
 };
 
+// Sends a colonist out past the map's edge to (x, y) metres, or a colonist out there back to the map cell at (x, y)
+// (docs/design/outland.md). Fails for a pawn that isn't a free, living colonist, a point past the reach or one nobody
+// can stand on.
+struct OutingCommand {
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1367,7 +1376,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
-                             SetRepairCommand, MoveBuildingCommand>;
+                             SetRepairCommand, MoveBuildingCommand, OutingCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

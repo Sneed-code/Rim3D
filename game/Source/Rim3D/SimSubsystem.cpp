@@ -58,6 +58,11 @@ namespace
 	// terrain mesh is (a vertex per cell corner), so things stand on the mesh.
 	float SimBridgeGroundHeight(const colony::Map& Map, float X, float Y)
 	{
+		// Off the map: the land past the edge (docs/design/outland.md), the same ground the horizon draws and the sim walks.
+		if (Map.outerLand() && (X < 0.0f || Y < 0.0f || X >= static_cast<float>(Map.width()) || Y >= static_cast<float>(Map.height())))
+		{
+			return Map.heightAt(X, Y);
+		}
 		const auto Corner = [&Map](int32 CX, int32 CY)
 		{
 			CX = FMath::Clamp(CX, 0, Map.width() - 1);

@@ -16,6 +16,8 @@ enum class ESimPickKind : uint8
 	Thing,
 	/** A ground cell (nothing standing in the way of the ray). */
 	Cell,
+	/** Ground past the map's edge, within reach (docs/design/outland.md): `Location` says where; `Cell` is off the map. */
+	Outside,
 };
 
 struct FSimPick

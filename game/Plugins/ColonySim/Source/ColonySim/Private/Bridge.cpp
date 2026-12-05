@@ -47,6 +47,8 @@ const char* bridgeLateCommandName() {
         return "SetRepair";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
         return "MoveBuilding";
+    } else if constexpr (std::is_same_v<Type, OutingCommand>) {
+        return "Outing";
     } else if constexpr (std::is_same_v<Type, JumpCommand>) {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {
