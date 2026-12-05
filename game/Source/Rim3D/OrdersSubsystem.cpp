@@ -3088,7 +3088,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			for (int32 Index = 0; Index < Tiles.Num() && Index < KeyCount; ++Index)
 			{
 				const TCHAR Letter[2] = {OrdTileKeys[Index], 0};
-				const FKey TileKey(FName(Letter));
+				const FKey TileKey{FName(Letter)};
 				if (PC->WasInputKeyJustPressed(TileKey) && !SelectionClaimsKey(TileKey))
 				{
 					Activate(Tiles[Index]);
