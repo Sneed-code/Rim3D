@@ -544,6 +544,29 @@ bool UFreeHandSubsystem::GetItemGripBox(const USimSubsystem& Bridge, const colon
 	return true;
 }
 
+double UFreeHandSubsystem::NearestItemCm(const FVector& Palm) const
+{
+	const UWorld* World = GetWorld();
+	const USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || !Prot)
+	{
+		return TNumericLimits<double>::Max();
+	}
+	const colony::Snapshot& Snap = Bridge->GetCurrentSnapshot();
+	const colony::ThingView* Self = Snap.find(Prot->GetControlled());
+	double Nearest = TNumericLimits<double>::Max();
+	for (const colony::ThingView& Thing : Snap.things)
+	{
+		FBox Box;
+		if (Self && Thing.category == colony::ThingCategory::Item && Thing.level == Self->level && GetItemGripBox(*Bridge, Thing, Box))
+		{
+			Nearest = FMath::Min(Nearest, FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Palm)));
+		}
+	}
+	return Nearest;
+}
+
 bool UFreeHandSubsystem::TryTakeItem(const FVector& Palm)
 {
 	UWorld* World = GetWorld();
@@ -750,6 +773,11 @@ void UFreeHandSubsystem::UpdateGrip(float DeltaTime, bool bGrip, USkeletalMeshCo
 				Best = Comp;
 				BestBone = Bone;
 			}
+		}
+		// A sim item nearer the palm than the nearest loose physics thing wins (a dropped box beside a stack of steel).
+		if (Best && NearestItemCm(Palm) < FMath::Sqrt(BestDist))
+		{
+			Best = nullptr;
 		}
 		if (Best && Handle)
 		{

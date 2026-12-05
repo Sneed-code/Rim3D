@@ -90,6 +90,8 @@ private:
 	void UpdateGrip(float DeltaTime, bool bGrip, USkeletalMeshComponent& Mesh);
 	void ApplyGoal(USkeletalMeshComponent& Mesh, bool bClear);
 	bool TryTakeItem(const FVector& Palm);
+	/** Cm from the palm to the nearest sim item's grip box on the same level (huge if none). */
+	double NearestItemCm(const FVector& Palm) const;
 	void PutItemDown(const FVector& Palm);
 	void UpdateHeldItem(float DeltaTime, USkeletalMeshComponent& Mesh, const FVector& Palm);
 	void EnsureHolder(const FVector& At);
