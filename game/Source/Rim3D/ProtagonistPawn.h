@@ -128,6 +128,8 @@ public:
 	float GetYaw() const { return Yaw; }
 	float GetPitch() const { return Pitch; }
 	float GetArmLength() const { return ArmLength; }
+	/** The third-person camera distance, set directly (smoke tests framing a close-up). */
+	void SetArmLength(float Cm) { ArmLength = FMath::Clamp(Cm, kMinArm, kMaxArm); }
 	const FVector2D& GetLocalVelocity() const { return Velocity; }
 	/** Where the camera looks from and along (world units), for aiming: the aim itself, without the gun's kick, the shake or a
 	 *  roll's dip, so the crosshair is where the bullet goes. */

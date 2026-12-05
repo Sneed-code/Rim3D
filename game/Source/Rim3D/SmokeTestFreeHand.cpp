@@ -24,6 +24,8 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "SimPicking.h"
 
@@ -42,6 +44,7 @@ namespace
 		bool bHeld = false;
 		colony::Entity Item = colony::kNoEntity;
 		colony::CellPos ItemCell;
+		float ArmLengthBefore = 0.0f;
 	};
 }
 
@@ -84,6 +87,18 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			return FVector::ZeroVector;
 		}
 		return A->GetActorLocation() + A->GetActorForwardVector() * Forward + A->GetActorRightVector() * Side + FVector(0.0, 0.0, Up);
+	};
+	// In first person the camera is the eyes: tilt it to look at a point (pitch only, so a goal that moves with the body
+	// can't chase the view round), or turn it to face a fixed point (the body turns with the view).
+	const auto LookAtPoint = [=](const FVector& Target, bool bTurn)
+	{
+		AProtagonistPawn* Cam = Prot() ? Prot()->GetBody() : nullptr;
+		if (!Cam || Target.IsZero())
+		{
+			return;
+		}
+		const FRotator Want = (Target - Cam->GetActorLocation()).Rotation();
+		Cam->Look(bTurn ? FRotator::NormalizeAxis(static_cast<float>(Want.Yaw) - Cam->GetYaw()) : 0.0f, static_cast<float>(Want.Pitch) - Cam->GetPitch());
 	};
 
 	// 1. The protagonist under direct control on a flat map, empty handed; free hand mode on.
@@ -163,7 +178,12 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		Phase.MeasureSeconds = 0.6f;
 		const FReach Copy = R;
 		Phase.Setup = [=]() { Hand()->SetScriptedReach(InFront(Copy.Forward, Copy.Side, Copy.Up), false); };
-		Phase.OnFrame = [=]() { Hand()->SetScriptedReach(InFront(Copy.Forward, Copy.Side, Copy.Up), false); };
+		Phase.OnFrame = [=]()
+		{
+			const FVector Goal = InFront(Copy.Forward, Copy.Side, Copy.Up);
+			Hand()->SetScriptedReach(Goal, false);
+			LookAtPoint(Goal, false);
+		};
 		Phase.Verify = [=, this]()
 		{
 			if (!Hand()->IsOn())
@@ -242,6 +262,7 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		{
 			// Open hand down onto the box, then close it.
 			Hand()->SetScriptedReach(Box->GetActorLocation() + FVector(0.0, 0.0, 4.0), PhaseTime > 2.0f);
+			LookAtPoint(Box->GetActorLocation(), false);
 		}
 	};
 	Grab.Verify = [=, this]()
@@ -262,7 +283,11 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	Lift.Name = TEXT("freehand_lift");
 	Lift.WarmupSeconds = 1.5f;
 	Lift.MeasureSeconds = 0.5f;
-	Lift.OnFrame = [=]() { Hand()->SetScriptedReach(InFront(35.0f, 40.0f, 115.0f), true); };
+	Lift.OnFrame = [=]()
+	{
+		Hand()->SetScriptedReach(InFront(35.0f, 40.0f, 115.0f), true);
+		LookAtPoint(InFront(35.0f, 40.0f, 115.0f), false);
+	};
 	Lift.Verify = [=, this]()
 	{
 		const AActor* Box = State->Box.Get();
@@ -308,7 +333,7 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	};
 	FPhase Take;
 	Take.Name = TEXT("freehand_item_take");
-	Take.WarmupSeconds = 3.0f;
+	Take.WarmupSeconds = 4.5f;
 	Take.MeasureSeconds = 0.5f;
 	Take.Setup = [=, this]()
 	{
@@ -319,8 +344,8 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			Fail(TEXT("freehand_item_take: no protagonist"));
 			return;
 		}
-		// The cell (its own or the one ahead) whose middle is nearest a point just in front of the right hand.
-		const FVector Want = (InFront(45.0f, 15.0f, 0.0f) - B->GetWorldOrigin()) / 100.0;
+		// A neighbouring cell whose middle is within an arm's reach of where the body stands (cells are 1 m, so the
+		// nearest middle not under the feet); the body then turns to face it.
 		const colony::CellPos Own{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level};
 		colony::CellPos Best = Own;
 		double BestD = 1e9;
@@ -329,8 +354,8 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 			for (int32 Dx = -1; Dx <= 1; ++Dx)
 			{
 				const colony::CellPos C{Own.x + Dx, Own.y + Dy, Own.level};
-				const double D = FVector2D::Distance(FVector2D(C.x + 0.5, C.y + 0.5), FVector2D(Want.X, Want.Y));
-				if (D < BestD)
+				const double D = FVector2D::Distance(FVector2D(C.x + 0.5, C.y + 0.5), FVector2D(Me->x, Me->y));
+				if (D >= 0.35 && D < BestD && B->GetSim()->map().inBounds(C))
 				{
 					BestD = D;
 					Best = C;
@@ -357,7 +382,12 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		FBox Box;
 		if (ItemBox(Box))
 		{
-			Hand()->SetScriptedReach(FVector(Box.GetCenter().X, Box.GetCenter().Y, Box.Max.Z + 3.0), PhaseTime > 2.2f);
+			// Face it and look down at it, then reach down onto it and close the hand.
+			LookAtPoint(Box.GetCenter(), true);
+			if (PhaseTime > 1.2f)
+			{
+				Hand()->SetScriptedReach(FVector(Box.GetCenter().X, Box.GetCenter().Y, Box.Max.Z + 3.0), PhaseTime > 3.4f);
+			}
 		}
 		else if (Hand()->IsHoldingItem())
 		{
@@ -367,8 +397,10 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	Take.Verify = [=, this]()
 	{
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
-		Notes.Add(FString::Printf(TEXT("freehand_item_take: the steel 10 at cell %d,%d; holding it %s, carried %d, refusal '%s'"), State->ItemCell.x, State->ItemCell.y,
-			Hand()->IsHoldingItem() ? TEXT("yes") : TEXT("no"), Me ? Me->carriedCount : -1, *Hand()->GetItemRefusal()));
+		Notes.Add(FString::Printf(TEXT("freehand_item_take: the steel 10 at cell %d,%d; holding it %s, carried %d, refusal '%s', the hand bone %.0f cm from its goal"),
+			State->ItemCell.x, State->ItemCell.y, Hand()->IsHoldingItem() ? TEXT("yes") : TEXT("no"), Me ? Me->carriedCount : -1, *Hand()->GetItemRefusal(),
+			FVector::Dist(Hand()->GetHandBone(), Hand()->GetHandGoal())));
+		NoteView(TEXT("freehand_item_take"), true);
 		if (!Hand()->IsHoldingItem() || !Me || Me->carriedCount <= 0)
 		{
 			Fail(FString::Printf(TEXT("freehand_item_take: the hand did not take the steel (%s)"), *Hand()->GetItemRefusal()));
@@ -381,7 +413,11 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	HoldUp.Name = TEXT("freehand_item_hold");
 	HoldUp.WarmupSeconds = 1.5f;
 	HoldUp.MeasureSeconds = 0.5f;
-	HoldUp.OnFrame = [=]() { Hand()->SetScriptedReach(InFront(40.0f, 18.0f, 135.0f), true); };
+	HoldUp.OnFrame = [=]()
+	{
+		Hand()->SetScriptedReach(InFront(40.0f, 18.0f, 135.0f), true);
+		LookAtPoint(InFront(40.0f, 18.0f, 135.0f), false);
+	};
 	HoldUp.Verify = [=, this]()
 	{
 		NoteView(TEXT("freehand_item_hold"), true);
@@ -426,10 +462,15 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 		{
 			First->Set(0, ECVF_SetByCode);
 		}
-		// From the front right, close.
-		if (AProtagonistPawn* Cam = Prot() ? Prot()->GetBody() : nullptr)
+		// From the front right of the body, close (the body faced the view in first person, so the camera's own yaw says
+		// nothing about where the body faces).
+		AProtagonistPawn* Cam = Prot() ? Prot()->GetBody() : nullptr;
+		ASimPawnActor* A = Pawns() ? Pawns()->FindPawn(State->Me) : nullptr;
+		if (Cam && A)
 		{
-			Cam->Look(FRotator::NormalizeAxis(-140.0f - Cam->GetYaw()), -8.0f - Cam->GetPitch());
+			State->ArmLengthBefore = Cam->GetArmLength();
+			Cam->SetArmLength(170.0f);
+			Cam->Look(FRotator::NormalizeAxis(static_cast<float>(A->GetActorRotation().Yaw) - 140.0f - Cam->GetYaw()), -8.0f - Cam->GetPitch());
 			Cam->SnapCamera();
 		}
 	};
@@ -437,6 +478,10 @@ void USmokeTestSubsystem::BuildFreeHandPhases()
 	Arm.Verify = [=, this]()
 	{
 		NoteView(TEXT("freehand_arm_third"), false);
+		if (AProtagonistPawn* Cam = Prot() ? Prot()->GetBody() : nullptr; Cam && State->ArmLengthBefore > 0.0f)
+		{
+			Cam->SetArmLength(State->ArmLengthBefore);
+		}
 		if (IConsoleVariable* First = IConsoleManager::Get().FindConsoleVariable(TEXT("FreeHand.FirstPerson")))
 		{
 			First->Set(1, ECVF_SetByCode);
