@@ -56,6 +56,12 @@ body still at its root, so the lower neck is destroyed) with a flush, neck-wide 
 **The dark patch over one pawn's chest and groin** was her long hair's shadow, traced through the hair as grainy speckles;
 hair no longer shadows the body (it keeps its own self-shadow).
 
+Saved blueprints and hotkeys (sneed, 2026-12-05; sim, Unreal; `blueprints.md`): **a new Blueprint tab** after Storage.
+Set blueprint, drag over walls, doors, furniture and floors (built or planned), press Enter and name it: it is saved as
+a file outside the save games, so every game has it. Up to 25 saved ones show as buttons bottom left; pick one, R turns
+it, click to paste it as plans. **A selected thing's order keys win** over the Build menu's letters (C cancels a
+selected plan even with the Structure tiles open), and **dragging a zone or building no longer drops the selection**.
+
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
 

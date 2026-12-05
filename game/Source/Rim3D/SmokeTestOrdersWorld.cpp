@@ -24,6 +24,8 @@
 
 #include <imgui.h>
 
+#include "BlueprintSubsystem.h"
+#include "ColonyHudSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
@@ -32,6 +34,7 @@
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
@@ -69,6 +72,11 @@ namespace
 		bool bOverUiBefore = false;
 		int32 PreFrames = 0;
 		TArray<FString> Log;
+		// Selection kept through a zone drag, selected thing's hotkey, saved blueprints (sneed 2026-12-05).
+		colony::Entity KeptPawn = colony::kNoEntity;
+		colony::Entity HotkeyPlan = colony::kNoEntity;
+		bool bClaimsRight = false;
+		int32 Pasted = -1;
 	};
 
 	USimSubsystem* OwBridge(UWorld* World) { return World ? World->GetSubsystem<USimSubsystem>() : nullptr; }
@@ -778,4 +786,259 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		}
 	};
 	Phases.Add(MoveTemp(ReleaseAgain));
+
+	// 10. A colonist selected, then a stockpile dragged out with real events: the colonist stays selected (sneed 2026-12-05).
+	FPhase KeepSelection;
+	KeepSelection.Name = TEXT("ow_keep_selection");
+	KeepSelection.WarmupSeconds = 1.5f;
+	KeepSelection.MeasureSeconds = 0.5f;
+	KeepSelection.Setup = [this, State, Orders, Overseer, Aim]()
+	{
+		State->Frame = 0;
+		State->RowOffset = 3;
+		USimSubsystem* Bridge = OwBridge(GetWorld());
+		if (!State->bReady || !Bridge)
+		{
+			return;
+		}
+		Aim();
+		for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
+		{
+			if (View.category == colony::ThingCategory::Pawn && View.faction == 1 && Bridge->GetSim()->colonistOf(View.id))
+			{
+				State->KeptPawn = View.id;
+				break;
+			}
+		}
+		FSimPick Pick;
+		Pick.Kind = ESimPickKind::Thing;
+		Pick.Thing = State->KeptPawn;
+		Overseer()->Select(Pick);
+	};
+	// Offscreen, Slate's synthetic pointer events don't reach the world (main too, 2026-12-05), so the drag goes through the
+	// tool's cell functions and the release is also handed to the overseer's select path, as the viewport would.
+	KeepSelection.OnFrame = [State, Orders, Overseer, Row]()
+	{
+		const int32 F = ++State->Frame;
+		if (!State->bReady)
+		{
+			return;
+		}
+		if (F == 2)
+		{
+			// The tool is picked after the colonist, as in play: a newly picked colonist's box closes the bar windows once.
+			Orders()->SetBuildMenuOpen(true);
+			Orders()->SetOpenCategory(TEXT("Zone"));
+			Orders()->SetTool(EOrderTool::Stockpile);
+		}
+		else if (F == 4)
+		{
+			Overseer()->BeginSelectPress(FVector2D(400.0, 400.0));
+			Orders()->BeginDrag(Row(0));
+		}
+		else if (F == 8)
+		{
+			Orders()->EndDrag(Row(OwLineLength - 1));
+			Overseer()->EndSelectPress(FVector2D(700.0, 420.0), false);
+		}
+	};
+	KeepSelection.Verify = [this, State, Orders, Overseer, Row]()
+	{
+		if (!State->bReady)
+		{
+			return;
+		}
+		EZoneKind Kind = EZoneKind::None;
+		uint32 Id = 0;
+		if (!Orders()->ZoneAtCell(Row(2), Kind, Id))
+		{
+			Fail(TEXT("ow_keep_selection: dragging the stockpile tool over the ground made no zone"));
+		}
+		if (State->KeptPawn == colony::kNoEntity || !Overseer()->IsThingSelected(State->KeptPawn))
+		{
+			Fail(FString::Printf(TEXT("ow_keep_selection: the selected colonist was dropped by the zone drag (selected now: %d things)"), Overseer()->GetSelectedCount()));
+		}
+		Orders()->CancelTool();
+	};
+	Phases.Add(MoveTemp(KeepSelection));
+
+	// 11. A wall plan selected with the Structure tiles showing (C is the Window tile there): C cancels the plan, the selected
+	// thing's order wins (sneed 2026-12-05).
+	FPhase SelectedHotkey;
+	SelectedHotkey.Name = TEXT("ow_selected_hotkey");
+	SelectedHotkey.WarmupSeconds = 1.0f;
+	SelectedHotkey.MeasureSeconds = 0.5f;
+	SelectedHotkey.Setup = [this, State, Orders, Overseer, Row]()
+	{
+		State->Frame = 0;
+		USimSubsystem* Bridge = OwBridge(GetWorld());
+		if (!State->bReady || !Bridge)
+		{
+			return;
+		}
+		State->RowOffset = 0;
+		// The rows of wall plans the earlier phases drag out by real events (offscreen those don't land): planned directly
+		// here when missing, rows 0 and 2.
+		for (const int32 Offset : {0, 2})
+		{
+			for (int32 X = 0; X < OwLineLength; ++X)
+			{
+				const colony::CellPos Cell{State->Site.x + X, State->Site.y + Offset, 0};
+				if (Bridge->GetSim()->construction().siteAt(Cell) == colony::kNoEntity && Bridge->GetSim()->map().buildingAt(Cell) == colony::kNoEntity)
+				{
+					Bridge->Submit(colony::PlaceBlueprintCommand{"Wall", "WoodLog", Cell, colony::Rot4::North});
+				}
+			}
+		}
+		Bridge->StepOnce();
+		State->HotkeyPlan = Bridge->GetSim()->construction().siteAt(Row(0));
+		FSimPick Pick;
+		Pick.Kind = ESimPickKind::Thing;
+		Pick.Thing = State->HotkeyPlan;
+		Overseer()->Select(Pick);
+		Orders()->SetBuildMenuOpen(true);
+		Orders()->SetOpenCategory(TEXT("Structure"));
+		Orders()->SelectBuilding(TEXT("Wall"));
+	};
+	SelectedHotkey.OnFrame = [State, Note, Orders]()
+	{
+		if (State->bReady && ++State->Frame == 6)
+		{
+			State->bClaimsRight = Orders()->SelectionClaimsKey(EKeys::C) && !Orders()->SelectionClaimsKey(EKeys::V);
+			const bool bTaken = OwSendKey(EKeys::C);
+			Note(FString::Printf(TEXT("C with a wall plan selected and the Structure tiles open: Slate %s"), bTaken ? TEXT("handled it") : TEXT("did not report it handled")));
+		}
+	};
+	SelectedHotkey.Verify = [this, State, Orders, Row]()
+	{
+		USimSubsystem* Bridge = OwBridge(GetWorld());
+		if (!State->bReady || !Bridge)
+		{
+			return;
+		}
+		if (State->HotkeyPlan == colony::kNoEntity)
+		{
+			Fail(TEXT("ow_selected_hotkey: no wall plan on the first row to select"));
+			return;
+		}
+		if (!State->bClaimsRight)
+		{
+			Fail(TEXT("ow_selected_hotkey: a selected wall plan should claim C (Cancel) and not V"));
+		}
+		const bool bCancelled = Bridge->GetSim()->construction().siteAt(Row(0)) == colony::kNoEntity;
+		const bool bWallKept = Orders()->GetTool() == EOrderTool::Build && Orders()->GetBuildSummary().StartsWith(TEXT("Wall"));
+		if (!State->bKeysRouted)
+		{
+			Notes.Add(FString::Printf(TEXT("orders_world: key events do not reach the game offscreen; C %s the plan, tool %s"),
+				bCancelled ? TEXT("cancelled") : TEXT("did not cancel"), bWallKept ? TEXT("still the wall") : TEXT("changed")));
+			return;
+		}
+		if (!bCancelled || !bWallKept)
+		{
+			Fail(FString::Printf(TEXT("ow_selected_hotkey: C with a wall plan selected %s the plan and %s (wanted: cancel, the wall stays in hand)"),
+				bCancelled ? TEXT("cancelled") : TEXT("did not cancel"), bWallKept ? TEXT("kept the wall") : *(TEXT("picked ") + Orders()->GetBuildSummary())));
+		}
+		Orders()->CancelTool();
+		Orders()->SetBuildMenuOpen(false);
+	};
+	Phases.Add(MoveTemp(SelectedHotkey));
+
+	// 12. Saved blueprints: the Blueprint tab, Set blueprint, a real drag over the second wall row, Enter (confirm), a name,
+	// saved to a file, then picked and pasted on the open row beside it: six more wall plans. The file is deleted after.
+	FPhase BlueprintPhase;
+	BlueprintPhase.Name = TEXT("ow_blueprint");
+	BlueprintPhase.WarmupSeconds = 1.5f;
+	BlueprintPhase.MeasureSeconds = 0.5f;
+	BlueprintPhase.Setup = [this, State]()
+	{
+		State->Frame = 0;
+		State->RowOffset = 2;
+		if (!State->bReady)
+		{
+			return;
+		}
+		GetWorld()->GetSubsystem<UOverseerSubsystem>()->ClearSelection();
+		GetWorld()->GetSubsystem<UColonyHudSubsystem>()->OpenTab(EHudTab::Blueprint);
+		GetWorld()->GetSubsystem<UBlueprintSubsystem>()->StartSetting();
+	};
+	BlueprintPhase.OnFrame = [this, State, Orders, Row]()
+	{
+		const int32 F = ++State->Frame;
+		if (!State->bReady)
+		{
+			return;
+		}
+		if (F == 4)
+		{
+			if (Orders()->GetTool() != EOrderTool::BlueprintArea)
+			{
+				Fail(TEXT("ow_blueprint: Set blueprint did not put the area tool in hand"));
+			}
+			Orders()->BeginDrag(Row(0));
+		}
+		else if (F == 8)
+		{
+			Orders()->EndDrag(Row(OwLineLength - 1));
+		}
+	};
+	BlueprintPhase.Verify = [this, State]()
+	{
+		USimSubsystem* Bridge = OwBridge(GetWorld());
+		UBlueprintSubsystem* Blueprints = GetWorld()->GetSubsystem<UBlueprintSubsystem>();
+		if (!State->bReady || !Bridge || !Blueprints)
+		{
+			return;
+		}
+		if (Blueprints->GetPanelFrames() == 0)
+		{
+			Fail(TEXT("ow_blueprint: the Blueprint tab's box was never drawn"));
+		}
+		const int32 Picked = static_cast<int32>(Blueprints->GetPending().parts.size());
+		PhaseNumbers.Add(TEXT("blueprint_parts"), Picked);
+		if (Picked != OwLineLength)
+		{
+			Fail(FString::Printf(TEXT("ow_blueprint: dragging over a row of %d wall plans picked %d things (%s)"), OwLineLength, Picked, *Blueprints->GetLastMessage()));
+			return;
+		}
+		const FString Name = TEXT("Smoke test wall row");
+		if (!Blueprints->ConfirmPending() || !Blueprints->SavePending(Name))
+		{
+			Fail(FString::Printf(TEXT("ow_blueprint: could not save the blueprint (%s)"), *Blueprints->GetLastMessage()));
+			return;
+		}
+		int32 Index = INDEX_NONE;
+		for (int32 At = 0; At < Blueprints->GetLibrary().Num(); ++At)
+		{
+			if (Blueprints->GetLibrary()[At].Name == Name)
+			{
+				Index = At;
+				break;
+			}
+		}
+		if (Index == INDEX_NONE)
+		{
+			Fail(FString::Printf(TEXT("ow_blueprint: the saved blueprint is not in %s"), *UBlueprintSubsystem::Folder()));
+			return;
+		}
+		const FString Path = Blueprints->GetLibrary()[Index].Path;
+		const int32 WallsBefore = OwCountWalls(*Bridge);
+		if (!Blueprints->StartPaste(Index))
+		{
+			Fail(TEXT("ow_blueprint: picking the saved blueprint did not start pasting"));
+		}
+		// Its middle on the open row just south of the first one (the site's row -1).
+		State->Pasted = Blueprints->PasteAt(colony::CellPos{State->Site.x + (OwLineLength - 1) / 2, State->Site.y - 1, 0});
+		Bridge->StepOnce();
+		const int32 WallsAfter = OwCountWalls(*Bridge);
+		PhaseNumbers.Add(TEXT("blueprint_pasted"), WallsAfter - WallsBefore);
+		if (State->Pasted != OwLineLength || WallsAfter - WallsBefore != OwLineLength)
+		{
+			Fail(FString::Printf(TEXT("ow_blueprint: pasting sent %d plans and %d walls appeared (wanted %d): %s"), State->Pasted, WallsAfter - WallsBefore,
+				OwLineLength, *Blueprints->GetLastMessage()));
+		}
+		Notes.Add(FString::Printf(TEXT("orders_world: blueprint saved to %s, pasted %d plans"), *Path, State->Pasted));
+		Blueprints->DeleteSaved(Index);
+		GetWorld()->GetSubsystem<UColonyHudSubsystem>()->CloseTabs();
+	};
+	Phases.Add(MoveTemp(BlueprintPhase));
 }
