@@ -1,0 +1,8 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/** "MetaHuman eyes" (the character screen's tick box, docs/design/makehuman.md): MetaHuman's own eye material laid on
+ *  MakeHuman's eyeballs by the MetaHumanEyes commandlet, an instance with MetaHuman's preset look, in MakeHumanFolder.
+ *  (Kept out of MakeHumanArt.h so the long MakeHuman body import does not run again when this changes.) */
+inline const TCHAR* const MakeHumanMhEyeInstance = TEXT("MI_MH_EyeReal");

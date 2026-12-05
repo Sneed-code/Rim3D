@@ -160,6 +160,7 @@ public:
 	void SetPeopleExpressionForTest(int32 Index, bool bOn) { PeopleExpression = Index; bPeopleExpressionOn = bOn; }
 	/** The right-button orbit of the character screen's camera, degrees round the body (smoke test). */
 	void SetPeopleOrbitForTest(float Degrees) { PeopleOrbit = Degrees; }
+	void SetPeopleDistanceForTest(float Centimetres) { PeopleDistance = Centimetres; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
 	/** Start on the people page, as the button does. */
 	void LandColonyForTest();

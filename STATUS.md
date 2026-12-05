@@ -43,6 +43,13 @@ body still at its root, so the lower neck is destroyed) with a flush, neck-wide 
 **The dark patch over one pawn's chest and groin** was her long hair's shadow, traced through the hair as grainy speckles;
 hair no longer shadows the body (it keeps its own self-shadow).
 
+MetaHuman face shapes, proof (sneed, 2026-12-04; tools, data, Unreal; `faces-mocap.md` "MetaHuman face shapes"): a third
+tick box on the character screen, **METAHUMAN FACE SHAPES** (off by default, works with MetaHuman eyes and expressions):
+the face moves with MetaHuman's own shapes for ARKit's 52 curves (51; mouth-close keeps the old one), copied onto our own
+MakeHuman head from MetaHuman's face rig (Epic's Ada DNA file, wrapped in the cloud by `tools/makehuman/mh_faceshapes.py`),
+built as `Face_MH_<curve>` morphs on both creator bases. Smoke `newgame` shoots six faces (woman, man, tiny, huge, old,
+dark) with the old and the new shapes. Waiting on sneed's test before any second pass.
+
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
 
