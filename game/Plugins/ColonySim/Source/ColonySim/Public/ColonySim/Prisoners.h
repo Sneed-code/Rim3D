@@ -18,6 +18,7 @@ class FighterSystem;
 class HealthSystem;
 class InspirationSystem;
 class JobSystem;
+class MentalBreakSystem;
 class Map;
 class RaidSystem;
 class Rng;
@@ -92,6 +93,10 @@ struct COLONY_API PrisonerRules {
     // Ours: the negotiation ability of a warden is `negotiationBase` plus `negotiationPerLevel` per Social level, times Talking.
     float negotiationBase = 0.5f;
     float negotiationPerLevel = 0.05f;
+    // RimWorld's Arrest Success Chance (wiki): 60% plus 7.5% per Social level of the one making the arrest, 60% to 100%. A
+    // pawn on its feet that fails the roll resists (sneed 2026-12-05): a colonist goes berserk, a visitor breaks free.
+    float arrestSuccessBase = 0.6f;
+    float arrestSuccessPerLevel = 0.075f;
     int defaultSkillLevel = 8;
     int64_t chatIntervalSeconds = 21600;   // "every several hours" (6 game hours)
     int64_t chatWorkSeconds = 360;
@@ -177,7 +182,12 @@ public:
     bool imprison(Entity pawn, Entity bed, Entity warden, std::string& error);
     // A warden has lifted `pawn` for an arrest: it stops what it is doing and goes where the warden goes. A visitor leaves its
     // visit and its faction turns hostile (TradeSystem::noteArrested).
-    void seize(Entity pawn, Entity warden);
+    // False if it resisted (RimWorld's arrest success chance, rolled once when the warden lifts a pawn on its feet): the
+    // order is off, a colonist goes berserk and a visitor breaks free and leaves.
+    bool seize(Entity pawn, Entity warden);
+    // The chance `warden` arrests a pawn on its feet without a fight.
+    float arrestChance(Entity warden) const;
+    void setMentalBreaks(MentalBreakSystem* breaks) { breaks_ = breaks; }
 
     // Whether a warden may start a talk with this prisoner now: it has a mode that wants one, its time has come, it is not
     // downed, it lies or stands somewhere a warden can walk to, and (Release) it can walk.
@@ -263,6 +273,7 @@ private:
     PrisonerRules rules_;
     std::vector<Event>* events_ = nullptr;
     TradeSystem* trade_ = nullptr;
+    MentalBreakSystem* breaks_ = nullptr;
     Rooms* rooms_ = nullptr;
 };
 

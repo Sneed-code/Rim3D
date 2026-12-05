@@ -614,9 +614,25 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 			V->EndSelectPress(Screen, bShift);
 			return true;
 		};
-		if (!Click(At(11, 11), false) || O->GetSelectedZoneKind() != EZoneKind::Stockpile)
+		// Clicks on one spot go round what is there (sneed 2026-12-04): things first, then the zone, then plans, then the tile.
+		const auto ClickUntilZone = [&](colony::CellPos Cell, EZoneKind Want) -> bool
 		{
-			Fail(FString::Printf(TEXT("orders_zones: a click on the stockpile with the Build menu open picked zone kind %d"), static_cast<int32>(O->GetSelectedZoneKind())));
+			for (int32 Try = 0; Try < 6; ++Try)
+			{
+				if (!Click(Cell, false))
+				{
+					return false;
+				}
+				if (O->GetSelectedZoneKind() == Want)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		if (!ClickUntilZone(At(11, 11), EZoneKind::Stockpile))
+		{
+			Fail(FString::Printf(TEXT("orders_zones: clicks on the stockpile never picked it (zone kind %d)"), static_cast<int32>(O->GetSelectedZoneKind())));
 		}
 		O->SetBuildMenuOpen(false);
 		// A zone cell nobody stands on (colonists come to sow it at once, and a shift click on a person picks the person).
@@ -639,11 +655,20 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 				}
 			}
 		}
-		Click(Free, false);
-		if (O->GetSelectedZoneKind() != EZoneKind::None)
+		// Without the Build menu too: the zone comes up, and clicking on goes to the tile and back round.
+		bool bSawZone = false;
+		bool bSawTile = false;
+		for (int32 Try = 0; Try < 8; ++Try)
 		{
-			Fail(TEXT("orders_zones: a plain click without the Build menu picked a zone"));
+			Click(Free, false);
+			bSawZone = bSawZone || O->GetSelectedZoneKind() == EZoneKind::Growing;
+			bSawTile = bSawTile || (O->GetSelectedZoneKind() == EZoneKind::None && V->GetSelection().Kind == ESimPickKind::Cell);
 		}
+		if (!bSawZone || !bSawTile)
+		{
+			Fail(FString::Printf(TEXT("orders_zones: clicks on one growing zone cell went round zone %d, tile %d"), bSawZone ? 1 : 0, bSawTile ? 1 : 0));
+		}
+		V->ClearSelection();
 		if (!Click(Free, true) || O->GetSelectedZoneKind() != EZoneKind::Growing)
 		{
 			TArray<colony::Entity> Picked;
@@ -653,7 +678,7 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 		}
 		// The picture: the growing zone's panel above the open Build menu.
 		O->SetBuildMenuOpen(true);
-		Click(At(11, 6), false);
+		ClickUntilZone(At(11, 6), EZoneKind::Growing);
 	};
 	Zones.Verify = [=, this]()
 	{

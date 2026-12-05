@@ -1,4 +1,7 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/Replay.h"
+#include "ColonySim/OuterLand.h"
+#include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/TransportPods.h"
 
@@ -560,7 +563,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return z;
         }
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
-        return map_.inBounds(c) ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
+        if (!map_.inBounds(c)) {
+            return map_.outerLand() != nullptr ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;  // the land past the edge (outland.md)
+        }
+        return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
@@ -688,6 +694,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     melee_->setEventLog(&events_);
     // Elden Ring style melee (souls-combat.md): rolls and raised guards ask the melee system first (stamina, attacks).
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });
+    combat_->setRollFacing([this](Entity pawn, float& x, float& y) { return melee_->rollFacing(pawn, x, y); });
     combat_->setGuardGate([this](Entity pawn, std::string* why) { return melee_->soulsGuardGate(pawn, why); });
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
@@ -990,10 +997,44 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setInspirations(inspirations_.get());
     combat_->setInspirations(inspirations_.get());
     prisoners_->setInspirations(inspirations_.get());
+    prisoners_->setMentalBreaks(mentalBreaks_.get());
     mentalBreaks_->setSocial(social_.get());
     travel_ = std::make_unique<TravelSystem>(*things_, map_, *jobs_, *raids_, *fire_, *animals_, *fighters_, *mentalBreaks_,
                                              *health_, *needs_, *defs_, time_);
     travel_->setEventLog(&events_);
+    // The land past the map's edge (docs/design/outland.md), on generated maps of 192 m or more. Set up here, from the
+    // map and plants as generated, before any scenario or save changes them, so a loaded game has the same land.
+    outland_ = std::make_unique<OutlandSystem>(*things_, map_, pathfinder_, *health_, *defs_);
+    if (!settings_.flatMap && std::min(map_.width(), map_.height()) >= 192) {
+        outerLand_ = std::make_unique<OuterLand>();
+        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, OuterLandSettings{});
+        map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
+    }
+    outland_->setBusy([this](Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        return reg.any_of<PlayerControl, CaravanMember, PodPassenger>(pawn) || aircraft_->ridden(pawn) != nullptr ||
+               (reg.all_of<MentalBreaker>(pawn) && reg.get<MentalBreaker>(pawn).active);
+    });
+    outland_->setNeeds([this](Entity pawn, float& food, float& rest) {
+        const Needs* needs = things_->registry().try_get<Needs>(pawn);
+        if (needs == nullptr) {
+            return false;
+        }
+        food = needs->food;
+        rest = needs->rest;
+        return true;
+    });
+    outland_->setDrafted([this](Entity pawn) {
+        const Fighter* f = things_->registry().try_get<Fighter>(pawn);
+        return f != nullptr && f->drafted;
+    });
+    if (outerLand_) {
+        // Caravans walk out over that land when they leave, and in from it when they come home (outland.md step 3.4).
+        caravans_->setOutside([this](Entity pawn, float x, float y) { return outland_->walkToward(pawn, x, y); },
+                              [this](float x, float y) {
+                                  return OutlandSystem::offMap(map_, x, y) && swimmerFitsAt(map_, x, y, kPawnRadius, 0);
+                              });
+    }
     map_.regions().update();  // build every region now, not in the first step
 }
 
@@ -1557,9 +1598,56 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* onMap = std::get_if<MapCommand>(&command)) {
+        // For another map (outland.md step 3): handed to that map's sim, applied on its next step.
+        Sim* other = otherMap(onMap->tile);
+        Command inner;
+        if (other == nullptr) {
+            commandFailed(id, "there is no map on that tile");
+        } else if (!commandFromText(onMap->command, inner, error)) {
+            commandFailed(id, "that isn't a command: " + error);
+        } else if (std::holds_alternative<MapCommand>(inner)) {
+            commandFailed(id, "a map command can't hold another");
+        } else {
+            other->submit(std::move(inner));
+        }
+        return;
+    }
+    if (const auto* outingCmd = std::get_if<OutingCommand>(&command)) {
+        if (!outland_->order(outingCmd->pawn, outingCmd->x, outingCmd->y, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
     if (const auto* moveCmd = std::get_if<MoveBuildingCommand>(&command)) {
         if (!jobs_->orderMove(moveCmd->thing, moveCmd->cell, moveCmd->rot, moveCmd->cancel, error)) {
             commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* draftOrder = std::get_if<DraftOrderCommand>(&command)) {
+        entt::registry& reg = things_->registry();
+        const Fighter* fighter = reg.valid(draftOrder->pawn) ? reg.try_get<Fighter>(draftOrder->pawn) : nullptr;
+        const JobType type = draftOrder->order == DraftOrder::Rescue  ? JobType::Rescue
+                             : draftOrder->order == DraftOrder::Tend ? JobType::TendPatient
+                                                                     : JobType::CapturePrisoner;
+        const bool arrest = draftOrder->order == DraftOrder::Arrest;
+        if (fighter == nullptr || !fighter->drafted) {
+            commandFailed(id, "that pawn isn't drafted");
+        } else if (!things_->spawned(draftOrder->target) || draftOrder->target == draftOrder->pawn) {
+            commandFailed(id, "that isn't someone on the map");
+        } else if (arrest && health_->incapacitated(draftOrder->target)) {
+            commandFailed(id, "a downed pawn is captured, not arrested");
+        } else if (arrest && !prisoners_->setArrest(draftOrder->target, true, error)) {
+            commandFailed(id, error);
+        } else if (!jobs_->orderDraftJob(draftOrder->pawn, draftOrder->target, type, error)) {
+            if (arrest) {
+                std::string ignored;
+                prisoners_->setArrest(draftOrder->target, false, ignored);
+            }
+            commandFailed(id, error);
+        } else {
+            fighters_->beginJob(draftOrder->pawn);
         }
         return;
     }
@@ -1568,6 +1656,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (!things_->spawned(setRepair->thing) || !reg.all_of<Footprint, HitPoints>(setRepair->thing) ||
             reg.all_of<ConstructionSite>(setRepair->thing)) {
             commandFailed(id, "that isn't a built building");
+        } else if (reg.all_of<Unowned>(setRepair->thing)) {
+            commandFailed(id, "that isn't the colony's to repair");
         } else if (setRepair->repair) {
             reg.remove<NoRepair>(setRepair->thing);
         } else {
@@ -1576,6 +1666,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&command)) {
+        // Called up by the alarm but not drafted: the player's order comes first (sneed 2026-12-05); it leaves the fight
+        // for the work, and the alarm leaves it be until the order is done (RaidSystem::callUp).
+        if (const Fighter* called = things_->registry().valid(workHere->pawn) ? things_->registry().try_get<Fighter>(workHere->pawn) : nullptr;
+            called != nullptr && called->defending && !called->drafted) {
+            fighters_->standDown(workHere->pawn);
+        }
         if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error)) {
             commandFailed(id, error);
         }
@@ -2405,7 +2501,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 // A bow: the draw's power sets the arrow's speed and (its square, the energy) its damage (bows.md).
                 const float power = combat_->drawPowerFor(shoot->pawn, held, shoot->charge);
                 s->chargeFactor *= power * power;
-                s->speedFactor = power;
+                s->speedFactor = combat_->drawSpeedFor(held, power);
             }
         }
     } else if (const auto* stance = std::get_if<SetStanceCommand>(&command)) {
@@ -2988,6 +3084,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
+    { SimLap lap(profile_, "outland"); outland_->step(); }
+    { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
@@ -3071,6 +3169,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
+    if (!shuttleTrips_.empty()) {
+        stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
+    }
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
     }
@@ -3302,6 +3403,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.y = pos.y;
         view.z = map_.heightAt(pos.x, pos.y, pos.level);
         view.level = pos.level;
+        view.outside = OutlandSystem::offMap(map_, pos.x, pos.y);
+        if (const Outing* outing = reg.try_get<Outing>(entity)) {
+            view.outing = static_cast<uint8_t>(static_cast<int>(outing->leg) + 1);
+        }
         if (const Mover* mover = reg.try_get<Mover>(entity)) {
             view.vx = mover->vx;
             view.vy = mover->vy;
@@ -3440,6 +3545,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.sizeY = rect.sizeY;
             view.markedForDeconstruct = reg.all_of<MarkedForDeconstruct>(entity);
             view.noRepair = reg.all_of<NoRepair>(entity);
+            view.unowned = reg.all_of<Unowned>(entity);
             if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
                 view.moving = true;
                 view.moveTo = plan->to;
@@ -4302,8 +4408,19 @@ uint64_t Sim::stateHash() const {
     quests_->hashState(h);
     ship_->hashState(h);
     caravans_->hashState(h);
+    outland_->hashState(h);
     pods_->hashState(h);
     hashOtherMaps(h);
+    h.add(static_cast<uint64_t>(shuttleTrips_.size()));
+    for (const ShuttleTrip& t : shuttleTrips_) {
+        h.add(t.stage);
+        h.add(t.to);
+        h.add(t.fromMap);
+        h.add(t.atMap);
+        h.add(static_cast<uint64_t>(t.aircraft));
+        h.add(static_cast<uint64_t>(t.pawns.size()));
+        h.add(t.progress);
+    }
     talents_->hashState(h);
     drugs_->hashState(h);
     pathfinder_.hashState(h);
@@ -4564,6 +4681,9 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<NoRepair>(e)) {
             h.add(static_cast<uint64_t>(0x4e6f526570ULL));
+        }
+        if (reg.all_of<Unowned>(e)) {
+            h.add(static_cast<uint64_t>(0x556e6f776eULL));
         }
         if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
             simHashCell(h, forced->anchor);

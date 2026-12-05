@@ -118,7 +118,8 @@ file's name (`AssaultRifle_Game`). `meshTextures` gives meshes their own maps (t
   `MeleeCommand`s). The arms are drawn in the main game's first person too (`View.Arms`).
 - The player is now the creator's generic woman: an untouched `FCreatorPerson` on CreatorFemale (every slider at its
   default, its own hair, fair skin), `CreatorPeople::DefaultLooks` / `ApplyDefault`. `-GunRangeRandomPlayer` gives the
-  old random woman. Targets stay random creator women.
+  old random woman. Targets stay random creator women; since 2026-12-04 the first two of each group come dressed
+  (`GunRangeDress`): marine armour and helmet over a shirt and trousers, and a shirt, trousers and leather jacket.
 
 ## After sneed's combat range try (2026-11-17)
 

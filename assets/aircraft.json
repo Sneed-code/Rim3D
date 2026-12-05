@@ -61,6 +61,14 @@
         {"name": "Turret", "role": "yaw", "axis": [0, 0, 1]},
         {"name": "Gun", "parent": "Turret", "role": "pitch", "axis": [1, 0, 0]}
       ]
+    },
+    "Shuttle_Flyer": {
+      "note": "The VTOL shuttle flown by hand (outland.md step 3): the visitors' shuttle model (assets/shuttle.json), every mesh in its folder drawn as one rigid machine; its nose is already +X.",
+      "artFolder": "/Game/Rim3D/Generated/Vehicles/VTOLShuttle",
+      "noseYaw": 0,
+      "groundLiftCm": -6.3,
+      "boxSizeM": [12, 6, 4.7],
+      "dust": {"fromHeightM": 16, "perSecond": 60, "radiusM": 9}
     }
   }
 }

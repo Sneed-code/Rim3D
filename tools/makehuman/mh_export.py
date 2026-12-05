@@ -44,7 +44,7 @@ def log(*a):
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mh_common import (add_hair_bones, fit_garments, lengthen_tops, follow_skin_morphs, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, follow_soft_bones, follow_skin_weights, add_tail, add_tusks, dump_vertices,  # noqa: E402
+from mh_common import (add_hair_bones, fit_garments, lengthen_tops, follow_skin_morphs, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, add_twist_bones, follow_soft_bones, follow_skin_weights, add_tail, add_tusks, dump_vertices,  # noqa: E402
                        fuller_labia, innie_labia, labia_thick, add_labia_bones, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
                        write_materials)
 
@@ -194,6 +194,10 @@ try:
         add_soft_bones(rig, body, log=log)
     if cfg.get("body_soft_bones", True):
         add_body_soft_bones(rig, body, log=log)
+    # Twist bones along the upper arms and forearms, so a turned wrist or rolled arm twists the skin evenly along the
+    # limb instead of at one joint ("twist_bones": false to leave them out).
+    if cfg.get("twist_bones", True):
+        add_twist_bones(rig, [body] + list(garments or []), log=log)
     # Garments were fitted before the soft bones existed: they take the skin's soft-bone weights, so they jiggle with it.
     if garments:
         lengthen_tops(body, garments, log=log)

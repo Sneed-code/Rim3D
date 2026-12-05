@@ -68,6 +68,10 @@ enum class EOrderTool : uint8
 	Tame,
 	Hunt,
 	Slaughter,
+	/** Drag a rectangle: picks what a saved blueprint keeps (UBlueprintSubsystem, the Blueprint tab's Set blueprint). */
+	BlueprintArea,
+	/** A click: pastes the picked saved blueprint as plans (UBlueprintSubsystem draws its ghost; R turns it). */
+	BlueprintPaste,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -164,6 +168,10 @@ public:
 	/** M on a selected building: the Build tool carries its ghost until a click picks the new place. */
 	bool StartMove(const USimSubsystem& Bridge, colony::Entity Thing);
 	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** True if an order of what is selected has this hotkey (C cancel, X deconstruct, R repair or draft, M move). Those win
+	 *  over the Build menu's tile letters and the ghost's turn (sneed 2026-12-05: "whenever i have a thing selected it always
+	 *  takes priority on hotkeys if there are conflicts"). */
+	bool SelectionClaimsKey(const FKey& Key) const;
 
 	// ---- Tools ------------------------------------------------------------------------------
 	EOrderTool GetTool() const { return Tool; }
@@ -193,6 +201,8 @@ public:
 	bool SelectZoneAt(const FVector2D& Screen);
 	/** Picks a zone by kind and id (tests); a zone that isn't there clears the pick. */
 	void SelectZone(EZoneKind Kind, uint32 Id);
+	/** The zone on a cell (growing, then stockpile, then animal); false when the cell has none. */
+	bool ZoneAtCell(const colony::CellPos& Cell, EZoneKind& OutKind, uint32& OutId) const;
 	void ClearZoneSelection()
 	{
 		ZoneKind = EZoneKind::None;
@@ -254,8 +264,14 @@ public:
 	/** Ends the drag at `Cell` and gives the order. Returns how many commands it sent. */
 	int32 EndDrag(colony::CellPos Cell);
 	bool IsDragging() const { return bDragging; }
+	/** Drafts or stands down one colonist (the colonist box's Draft button). */
+	bool SetDraft(colony::Entity Pawn, bool bDraft);
+	/** Frames the drag's numbers were drawn (smoke tests). */
+	int64 GetDragCountFrames() const { return DragCountFrames; }
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
 	void GetBuildOrigins(TArray<colony::CellPos>& Out) const;
+	/** Draws a cell rectangle's outline on the ground this frame (the drag outline's look), for other tools' ghosts. */
+	void DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness) const;
 	/** Whether a building of this def could be planned here (the checks of Construction::placeBlueprint that don't need a command). */
 	bool CanPlace(colony::DefId Def, colony::CellPos Origin, colony::Rot4 Rot) const;
 
@@ -271,9 +287,16 @@ public:
 	bool OrderMoveSelected(colony::CellPos Cell);
 	/** Undrafted colonists selected, right click on work: "work here" (colony::PrioritizeWorkCommand) for each. */
 	bool OrderWorkHereSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
+	/** Right click on land past the map's edge: the selected colonists walk out there; on the map: those out there come back (colony::OutingCommand). False if it wasn't for them. */
+	bool OrderOutingSelected(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const FSimPick& Pick);
 	bool OrderAttackSelected(colony::Entity Target);
+	// A drafted colonist's right click on someone or something (sneed 2026-12-05): a small menu of what it may do there
+	// (attack, arrest, rescue, capture, tend), RimWorld's drafted orders. An enemy on its feet is attacked at once.
+	bool OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingView& Target, const FVector2D& Screen);
+	bool IsDraftMenuOpen() const { return DraftMenu.Num() > 0; }
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);
+	void DrawHostileResponse(const colony::ThingView& View);
 
 	// ---- State for tests --------------------------------------------------------------------
 	const FOrdersStats& GetStats() const { return Stats; }
@@ -338,6 +361,8 @@ private:
 	/** The zone panel (OrdersZonePanel.cpp): the picked zone's settings, its outline on the ground, and the crop details. */
 	void DrawZonePanel(USimSubsystem& Bridge, float Scale);
 	void DrawZoneOutline(const USimSubsystem& Bridge) const;
+	/** A mild outline round every stockpile and growing zone, so a faint unselected zone still shows its edge. */
+	void DrawAllZoneOutlines(const USimSubsystem& Bridge) const;
 	void DrawCropDetails(const colony::Sim& Sim, colony::DefId Crop, float Scale);
 	/** The picked zone's cells (empty when it is gone). */
 	void ZoneCells(const colony::Sim& Sim, TArray<colony::CellPos>& Out) const;
@@ -367,7 +392,6 @@ private:
 	int32 LevelHeightAtCm(colony::CellPos Cell) const;
 	void Submit(colony::Command Command);
 	void FlushIfPaused();
-	bool SetDraft(colony::Entity Pawn, bool bDraft);
 	/** The selected thing if it is one of the player's colonists on the map. */
 	const colony::ThingView* SelectedColonist(const USimSubsystem& Bridge) const;
 	void SelectedColonists(const USimSubsystem& Bridge, TArray<const colony::ThingView*>& Out) const;
@@ -379,7 +403,21 @@ private:
 	void RebuildMarks(const USimSubsystem& Bridge);
 	void UpdatePreview(USimSubsystem& Bridge);
 	void DrawDragOutline(const USimSubsystem& Bridge) const;
+	/** While a drag is held: how many are being made (a wall line or a room's walls, in the middle) and, for a rectangle (a
+	 *  zone, a floor, a mark), its width and depth on the middle of two sides and its cells in the middle (sneed 2026-12-05). */
+	void DrawDragCounts(const USimSubsystem& Bridge) const;
+	mutable int64 DragCountFrames = 0;
 	void DrawDraftMarkers(const USimSubsystem& Bridge) const;
+	void DrawDraftMenu(USimSubsystem& Bridge);
+	struct FDraftMenuOption
+	{
+		FString Label;
+		int32 Kind = 0;  // 0 attack, else 1 + colony::DraftOrder
+		colony::Entity Target = colony::kNoEntity;
+	};
+	TArray<FDraftMenuOption> DraftMenu;
+	FVector2D DraftMenuAt = FVector2D::ZeroVector;
+	bool bDraftMenuFresh = false;
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
 	float BuildNavHeight = 0.0f;
@@ -478,6 +516,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> GrowZoneMaterial;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> LandZoneMaterial;
+	/** Zones not selected: nearly see-through (sneed 2026-12-04: "extremely transparent, only a mild outline"). */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> ZoneFaintMaterial;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> GrowZoneFaintMaterial;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> GhostGoodMaterial;
 	UPROPERTY()
@@ -497,6 +540,8 @@ private:
 	FVector OverlayOrigin = FVector::ZeroVector;
 	int64 OverlaySeconds = -1;
 	uint64 MarksSignature = 0;
+	/** The selected zone the overlay was last built for (kind << 32 | id), so picking another rebuilds it, paused too. */
+	uint64 OverlayZonePick = 0;
 	uint64 PreviewSignature = 0;
 	int32 ContentGeneration = -1;
 	FOrdersStats Stats;

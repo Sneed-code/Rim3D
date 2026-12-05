@@ -116,8 +116,8 @@ TEST_CASE("Souls: the rules come from the data, and the sword has a moveset") {
     auto sim = soulsTestSim(1);
     const SoulsRules& r = sim->melee().souls();
     CHECK(r.enabled);
-    CHECK(r.kinds[static_cast<size_t>(SoulsAttack::Light)].stamina == doctest::Approx(10.0f));  // sneed's numbers
-    CHECK(r.kinds[static_cast<size_t>(SoulsAttack::Heavy)].stamina == doctest::Approx(20.0f));
+    CHECK(r.kinds[static_cast<size_t>(SoulsAttack::Light)].stamina == doctest::Approx(20.0f));  // sneed's numbers
+    CHECK(r.kinds[static_cast<size_t>(SoulsAttack::Heavy)].stamina == doctest::Approx(30.0f));
     CHECK(r.rollCost == doctest::Approx(30.0f));
     CHECK(r.blockShare == doctest::Approx(0.5f));
     CHECK(r.regenSeconds == doctest::Approx(2.0f));
@@ -130,21 +130,21 @@ TEST_CASE("Souls: the rules come from the data, and the sword has a moveset") {
     CHECK(sim->melee().poiseMax(swordsman) == doctest::Approx(r.personPoise));
 }
 
-TEST_CASE("Souls: a light attack costs 10, a heavy 20, a roll 30, and the bar refills in 2 s of rest") {
+TEST_CASE("Souls: a light attack costs 20, a heavy 30, a roll 30, and the bar refills in 2 s of rest") {
     auto sim = soulsTestSim(2);
     const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     soulsTestFace(*sim, hero, 1.0f, 0.0f);
     std::string why;
     SOULS_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
-    CHECK(sim->melee().stamina(hero) == doctest::Approx(90.0f));
+    CHECK(sim->melee().stamina(hero) == doctest::Approx(80.0f));
     CHECK(sim->melee().attackKind(hero) == SoulsAttack::Light);
     // Nothing comes back while it swings.
     for (int s = 0; s < 6; ++s) {
         sim->step();
     }
-    CHECK(sim->melee().stamina(hero) == doctest::Approx(90.0f));
+    CHECK(sim->melee().stamina(hero) == doctest::Approx(80.0f));
     soulsTestRunOut(*sim, hero);
-    // About 2 s for the whole bar: 10 points in about 0.2 s.
+    // About 2 s for the whole bar: 20 points in about 0.2 s.
     int refill = 0;
     while (sim->melee().stamina(hero) < 99.99f && refill < 200) {
         sim->step();
@@ -154,7 +154,7 @@ TEST_CASE("Souls: a light attack costs 10, a heavy 20, a roll 30, and the bar re
     SoulsPress heavy;
     heavy.heavy = true;
     SOULS_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, heavy, &why));
-    CHECK(sim->melee().stamina(hero) == doctest::Approx(80.0f));
+    CHECK(sim->melee().stamina(hero) == doctest::Approx(70.0f));
     CHECK(sim->melee().attackKind(hero) == SoulsAttack::Heavy);
     soulsTestRunOut(*sim, hero);
     sim->things().registry().remove<Stamina>(hero);
@@ -316,7 +316,7 @@ TEST_CASE("Souls: a raised shield takes a blow for half its stamina cost, and br
         }
     }
     SOULS_REQUIRE(blocked == 1);
-    CHECK(sim->melee().stamina(hero) == doctest::Approx(95.0f));  // half the light attack's 10
+    CHECK(sim->melee().stamina(hero) == doctest::Approx(90.0f));  // half the light attack's 20
     HealthReport report;
     sim->health().report(hero, report);
     CHECK(report.injuries.empty());  // a steel shield stops all of it

@@ -60,7 +60,14 @@ namespace
 		const FVector Local = (Point - Bridge.GetWorldOrigin()) / 100.0;
 		if (Local.X < 0.0 || Local.Y < 0.0 || Local.X >= Map.width() || Local.Y >= Map.height())
 		{
-			return false;
+			// The land past the edge (docs/design/outland.md): its ground, within the reach people may go.
+			if (!Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+			{
+				return false;
+			}
+			OutLevel = 0;
+			OutAbove = Point.Z - Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
+			return true;
 		}
 		OutLevel = FMath::Max(Level, 0);
 		if (Level < 0)
@@ -235,7 +242,56 @@ namespace SimPicking
 			{
 				Result.Kind = ESimPickKind::Cell;
 			}
+			else if (Bridge.GetSim()->map().inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+			{
+				Result.Kind = ESimPickKind::Outside;
+			}
 		}
 		return Result;
+	}
+
+	void PickAllFromRay(const USimSubsystem& Bridge, const FVector& Origin, const FVector& InDirection, TArray<colony::Entity>& OutThings, FSimPick& OutCell)
+	{
+		OutThings.Reset();
+		OutCell = FSimPick();
+		FVector Direction = InDirection;
+		if (!Bridge.GetSim() || !Direction.Normalize())
+		{
+			return;
+		}
+		const int32 TopLevel = ULevelsSubsystem::TopShownLevel(Bridge.GetWorld());
+		double GroundT = SimPickMaxDistance;
+		int32 GroundLevel = 0;
+		const bool bGround = RayHitGround(Bridge, Origin, Direction, GroundT, -1, TopLevel, &GroundLevel);
+		if (bGround)
+		{
+			OutCell.Location = Origin + Direction * GroundT;
+			const FVector Local = (OutCell.Location - Bridge.GetWorldOrigin()) / 100.0;
+			OutCell.Cell = colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), GroundLevel};
+			if (Bridge.GetSim()->map().inBounds(OutCell.Cell))
+			{
+				OutCell.Kind = ESimPickKind::Cell;
+			}
+			else if (Bridge.GetSim()->map().inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+			{
+				OutCell.Kind = ESimPickKind::Outside;
+			}
+		}
+		const double Limit = bGround ? GroundT : SimPickMaxDistance;
+		TArray<TPair<double, colony::Entity>> Hits;
+		for (const colony::ThingView& View : Bridge.GetCurrentSnapshot().things)
+		{
+			FBox Box;
+			double T = 0.0;
+			if (View.level <= TopLevel && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T <= Limit)
+			{
+				Hits.Add({T, View.id});
+			}
+		}
+		Hits.Sort([](const TPair<double, colony::Entity>& L, const TPair<double, colony::Entity>& R) { return L.Key < R.Key; });
+		for (const TPair<double, colony::Entity>& Hit : Hits)
+		{
+			OutThings.Add(Hit.Value);
+		}
 	}
 }

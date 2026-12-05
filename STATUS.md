@@ -1,6 +1,126 @@
 # Status
 
-Updated 2026-12-04.
+Updated 2026-12-05.
+
+Caravans walk the land (sneed, 2026-12-05; sim; `outland.md` step 3 part 4): **a caravan's colonists now walk on
+past the map's edge, out over the land, until they are 150 m out**, then they are on the world map. Coming home they
+appear out there and walk in, as do colonists arriving at another tile's map. Colonists walking out there are now
+kept in saves. Next: ground vehicles past the edge, once the quad bike is merged.
+
+Shuttle flights to other places (sneed, 2026-12-05; sim, Unreal; `outland.md` step 3 part 2): **the colony's VTOL
+shuttle can be flown to another tile on the planet.** A colonist gets in (F, then fly it like the skyrider), and console
+`Sim.FlyTo TILE` takes off with everyone standing within 8 m aboard (up to 8). It flies off past the edge, crosses the
+planet (20 s of game time a tile), comes in over that tile's map and lands; everyone gets out there, and their places
+at home are kept. Fly it home the same way. Saves and replays keep trips in flight. Smoke test `shuttletrip`. Next:
+ground vehicles past the edge, then caravans walking the land.
+
+Seeing the map where your colonists are (sneed, 2026-12-05; sim, Unreal; `outland.md` step 3 part 1): **when colonists
+walk onto another tile's map, the game can draw that map** instead of the colony's, and orders given there (draft, move,
+take control) go to it. The view follows your own colonist from map to map; console `Sim.ViewMap TILE` (and -1 for home)
+switches by hand. Saves and replays keep these orders. Smoke test `othermap`. Next: shuttle flights over the planet.
+
+The game folder stays on main (sneed, 2026-12-05; tools, `setup/update.md`): `C:\Dev\Rim3D` had been left on a thread's
+test branch, so updates skipped the day's merges. **`update.py` now puts the game folder back on main** (local changes
+stashed, nothing lost) or stops loudly, a new **"Update and play CRASHLANDED" desktop shortcut** always works whatever
+branch the folder is on, and **every thread updates the game headlessly after merging** (no game launch, no pop-ups).
+
+Drafting, selection rings and repair (sneed, 2026-12-05; sim, Unreal, data; `fighters.md` "Drafted orders" and "Hostile
+response", `prisoners.md`, `construction.md` "Unowned buildings", `orders.md`): **things that aren't the colony's**
+(the crash's ship chunks, ruined walls, a siege's works) can't be repaired and show no Repair button. **Deconstruct**
+no longer draws a separate red ring: the selection ring turns red while the marked building is selected. **Drafted
+pawns** have no red ring, and **every selection ring is half as thick**. **Double beds** need no research. **A drafted
+colonist's right click** on an enemy attacks it; on anyone else or a building it opens a small menu: attack (friends
+too, and walls: it walks up and hits or shoots them), arrest (a pawn on its feet; RimWorld's 60% + 7.5% per Social
+chance, else a colonist goes berserk and a visitor breaks free), rescue, capture and tend. The pawn stays drafted and
+holds where the job ends; a mental break still ends the draft. **Hostile response** per colonist (the "Hostiles" button
+under Draft): Attack (fights until the threat is gone, then back to work), Flee (to shelter) or Ignore (works on); a
+"work here" order beats it. **Double click** a thing in the overseer view to select every one of its kind on screen
+(plans with plans, built with built).
+
+A RimWorld colonist box, drag numbers, floors planned early, guns that stay slung (sneed, 2026-12-05; sim, Unreal;
+`panels.md`, `orders.md`, `levels.md`): **picking a colonist opens their box bottom left** on the bar (it closes the Build
+menu or any bar window), RimWorld's layout in our look: name, health/mood/schedule/area chips, age, what they hold and are
+doing, Draft and Take control buttons beside it, and a row of **Log, Gear, Social, Bio, Needs, Health** tabs that open above
+it (Health has Overview and Operations; the Log has talks and every blow and shot with its damage; no dev tools). The old
+box under the faces is gone. **The faces in the colonist bar** get white corner brackets when selected, Zzz asleep,
+"Downed" with a yellow edge when down or knocked out, a see-through red fill rising as they are hurt, and a black and white
+picture once dead (the dead stay in the bar). **While a drag is held** the zone or rectangle shows its width and depth on
+the middle of two sides and its cells in the middle; a line or room of walls shows how many. **An upper floor can be
+planned before its walls**: builders leave the plan until a wall, column or door within the roof reach (RimWorld's 6.9 m,
+six cells) holds it up, and roofs and floors still cave in when their last support is destroyed. **A slung or holstered
+gun stays put during any work** (felling with fists, pulling plants, building), even on the body you play.
+
+Free hand in first person, grabbing items, and arms that no longer look jointed (sneed, 2026-12-04; Unreal, Blender art
+step; `free-hand.md`, `makehuman.md` "Twist bones", decision 0013): **J now looks through your own eyes** (the head is
+folded away, the body faces where you look; the second exception to third person only). **Left click grabs and the next
+click lets go**, so what you hold stays held while you walk: physics things as before, and now **items lying on the
+ground** (steel, meals, parts) through the sim's own pick-up, drawn in your palm and put down on the cell under your hand.
+**The jointed arms**: the bodies had no twist bones, so every turned wrist twisted the skin at one ring and every rolled
+upper arm sheared the shoulder (in rifle holds, J reaches and plain clips alike). Every body and garment now has upper-arm
+and forearm twist bones, weighted evenly along the limb, and a new animation step spreads each limb's roll over them
+after all animation and aiming. The creator-bodies and garments art steps rebuild the bodies.
+The planet past the map's edge (sneed, 2026-12-04; sim, Unreal; `outer-land.md`): **the grey void round the map is
+gone**. The land goes on to the horizon: right at the edge it is the map's own ground, then it fades into land made from
+the world tile and its neighbours (their height, hills, rain, sea and temperature) and the seed, with rolling ground,
+hill ranges and mountains further out, snow on high peaks, beaches and sea where the world has a coast, rivers and lakes
+that run on past the edge, and the planet's curve dropping it away. **Trees, bushes, grass and rocks like those at the
+map's edge** grow out to 1.5 km. The land is drawn round the camera, finest next to it and coarser with distance, so it
+follows you wherever you go (walking, driving or flying out later). A pale line marks the map's edge in the overseer
+view. Building, events and the colony stay on the map. `Horizon.Enable 0` turns it off. Smoke test `horizon`. A river
+crossing the edge at a slant now runs on as a river (it used to stop after a few metres as a short lake, leaving a
+dry channel), dry banks beside the water no longer dip below it, and a river climbs with the land instead of cutting a trench
+through the far hills. The water past the edge is now drawn with its depth, as the map's water is, and the river past the edge is
+deep enough to show as water (it was a few centimetres deep, so it looked like a dry channel), also from far away.
+
+Hair that never snaps, an Elden Ring lock-on roll, one landing per jump, no disc under severed heads, no hair shadow
+patch (sneed, 2026-12-04; sim, Unreal, data; `lock-on.md`, `hair-physics.md`): **hair was being snapped back to its
+rest shape** on purpose whenever the body turned fast, a hand swung near the head or a frame hitched, so every roll,
+jump and attack reset it. Now it is never reset (except a real stall of half a second): on a very fast spin the hair
+only takes less of the spin, and it swings and settles on its own. **A locked-on roll faces the target the whole
+time**: it plays a dodge clip for its way (back, left, right, forward roll) instead of rolling the body round and
+swinging back after, and the camera follows the body without turning by itself (PC: facing 1.1 degrees off at most,
+camera 0). **The second landing after a jump** was the landing clip started at its feet touching while its real impact
+(knees taking the weight) comes 0.4 s later: the body landed, stood, then crouched again. A standing landing now starts at that impact,
+found from the clip's hips. **The disc under severed heads** was the head's cap: it hung down below all the neck's skin
+as a tall cream band and followed the shoulders' skin out as a plate with fins; the head is now cut halfway up the neck (the
+body still at its root, so the lower neck is destroyed) with a flush, neck-wide cap.
+**The dark patch over one pawn's chest and groin** was her long hair's shadow, traced through the hair as grainy speckles;
+hair no longer shadows the body (it keeps its own self-shadow).
+
+Saved blueprints and hotkeys (sneed, 2026-12-05; sim, Unreal; `blueprints.md`): **a new Blueprint tab** after Storage.
+Set blueprint, drag over walls, doors, furniture and floors (built or planned), press Enter and name it: it is saved as
+a file outside the save games, so every game has it. Up to 25 saved ones show as buttons bottom left; pick one, R turns
+it, click to paste it as plans. **A selected thing's order keys win** over the Build menu's letters (C cancels a
+selected plan even with the Structure tiles open), and **dragging a zone or building no longer drops the selection**.
+
+Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
+30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
+
+Out past the edge (sneed, 2026-12-04; sim, data, Unreal; `outland.md`): **the land round the home map can be walked**.
+The player's colonist walks, runs or sprints straight across the map's edge onto the land past it (the same land the
+horizon draws, from one generator the Sim owns), up to 3 km out; trees there are solid and water over 1.1 m deep can't
+be waded; a flying drone or gunship's ground out there is that land. **Right-click the land past the edge with colonists
+selected** (drafted or not) and they walk out to it and wait there; right-click the map and they come back to that spot.
+A colonist left out there (you let go of them, or a game was loaded) walks home by itself, and one standing out there
+walks home when hungry or tired. Work, building, fights and events stay on the home map. Footsteps and rain work out
+there and the overseer camera can follow out. Smoke test `outland`. Next: shuttle and vehicle flights over the planet,
+then caravans walking the land.
+
+Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
+with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
+**clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
+plans, then the tile, then back round. Gun range: **two targets in each group come dressed**, one in marine armour and
+helmet, one in a shirt, trousers and leather jacket. The F10 menu has no title any more, just its options.
+
+Photographed impact dust, zeushammer sledgehammer slam, no upside-down hammer (sneed, 2026-12-04; data, Unreal;
+`fights.md` "Impact", `souls-combat.md` "The zeushammer"): **every bullet, arrow and blow that hits the world throws up
+photographed dust in the colour of what it hit** (soil brown, sand pale, mud dark, stone grey powder, wood light splinter
+dust, metal a faint puff with sparks, water white spray), as a jet, a spray of grit clumps and a drifting haze; the white
+box chips are gone everywhere (ground, walls, trees, machines, the hammer's slam). **The zeushammer's strong attack is a
+two-handed sledgehammer slam** (the great sword's downward slash) with the face landing flat in front, not the old
+one-handed axe chop. **At the downed the hammer no longer flips upside down mid-swing** (the aim correction only turns a
+weapon already pointing near the body). Smoke `finishers` has `finisher_zeushammer` and `zeus_slam`; any smoke test takes
+`-SmokePhases=a+b` to run only those phases.
 
 Batch 19: a quad bike you can roll, the remnant seraph, two hive insects and real spark, arc and plasma effects (sneed,
 2026-12-04; sim, data, Unreal, art steps codex-models / codex-fx / animal-art; `vehicles.md`, `monsters.md` "Remnant
@@ -25,6 +145,18 @@ helmets on the head. **Melee AI by skill**: 1-4 charge and never dodge, 5-8 roll
 9-12 roll aside at least 3 times and fight smarter (footwork, back off when hurt, sidestep a gun aimed at them), 13-16 and
 17+ move best and are hardest to hit; 1-8 charge without self-preservation. **Shooting by skill**: the computer's shooters
 hit a standing man 33%, 50%, 66%, 80% or every time at 1-4, 5-8, 9-12, 13-16 and 17+.
+
+Centroid core, checkerboard fire and bows (sneed, 2026-12-04; sim, data, Unreal, tools; `monsters.md` "Wrecks", `bows.md`,
+`setup/update.md`): **hauling a dead centroid now carries only its top head piece** (the turret dome with its minigun, a
+machine rig's new `core`); the body behind comes off and stays where it lay, and whatever is carried rides with its
+front 20 cm behind your back instead of inside your chest. **The grey checkerboard fire** was a game started while an update
+was still baking the flame pictures (the update-and-play click said "close it first" and offered to play anyway): a click
+now waits for a running update to finish. **Bows are undrawn until you hold the left button**: aiming raises the bow and
+sets the fingers on the string; holding draws it back to the cheek; letting go looses; **R** (or a dive, sprint or switch)
+lets the string down slowly without a shot. **Aiming up or down leans the whole upper body and bow** smoothly with the
+aim. **Arrows fly where the crosshair is**: a crosshair just past a near target used to land on the far ground or the sky,
+and the arrow was lobbed up to 45 degrees at it; now a point past the bow's range gets a straight shot that drops on its
+way, a point in range is hit exactly at any draw, and a short draw still flies fairly fast (half a draw, 3/4 speed).
 
 Work tab, building into walls and faction emblems (sneed, 2026-12-04; sim, data, Unreal; `ui-layout.md` "Work",
 `construction.md` "Building into a wall"): **the Work tab's squares are all the same size**, with the work names in two

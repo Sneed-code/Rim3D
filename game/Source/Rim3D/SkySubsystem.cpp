@@ -1244,7 +1244,7 @@ void USkySubsystem::RespawnDrop(FDrop& Drop, const colony::Sim& Sim, const USimS
 	Drop.Speed = 0.0f;
 	const FVector Origin = Source.GetWorldOrigin();
 	const colony::CellPos Cell{FMath::FloorToInt32((X - Origin.X) * 0.01), FMath::FloorToInt32((Y - Origin.Y) * 0.01), 0};
-	Drop.bShown = Sim.map().inBounds(Cell) && Sim.weather().outdoors(Cell);
+	Drop.bShown = !Sim.map().inBounds(Cell) || Sim.weather().outdoors(Cell);  // past the edge is all open sky (outland.md)
 }
 
 void USkySubsystem::ResetPrecipitation()
@@ -1313,7 +1313,7 @@ void USkySubsystem::UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& S
 	const auto Roofed = [&](const FVector& P)
 	{
 		const colony::CellPos Cell{FMath::FloorToInt32((P.X - Origin.X) * 0.01), FMath::FloorToInt32((P.Y - Origin.Y) * 0.01), 0};
-		return !(Sim.map().inBounds(Cell) && Sim.weather().outdoors(Cell));
+		return Sim.map().inBounds(Cell) && !Sim.weather().outdoors(Cell);  // past the edge is all open sky (outland.md)
 	};
 
 	const auto Fall = [&](TArray<FDrop>& Drops, int32 Want, int32 Max, bool bRain, UInstancedStaticMeshComponent* Instances, int32& OutDrawn)

@@ -66,7 +66,8 @@ bool swimmerFitsAt(const Map& map, float x, float y, float radius, int level) {
         for (int cx = minX; cx <= maxX; ++cx) {
             const CellPos c{cx, cy, level};
             if (map.walkable(c) ||
-                (map.inBounds(c) && map.terrain(c) == Terrain::Water && map.passage(c) != Passage::Blocked)) {
+                (map.inBounds(c) && map.terrain(c) == Terrain::Water && map.passage(c) != Passage::Blocked) ||
+                (level == 0 && !map.inBounds(c) && map.outsideOpen(cx, cy))) {  // the land past the edge (outland.md)
                 continue;
             }
             const float nx = std::clamp(x, static_cast<float>(cx), static_cast<float>(cx + 1));

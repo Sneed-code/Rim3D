@@ -1,4 +1,5 @@
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Outland.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Areas.h"
@@ -1168,12 +1169,30 @@ void JobSystem::step() {
             continue;
         }
         // It walks off the map with its caravan (W4), or to its transport pod: that system walks it.
-        if (reg.all_of<CaravanMember>(pawn) || reg.all_of<PodPassenger>(pawn)) {
+        // Or out past the map's edge, walked there and back (outland.md), or standing out there.
+        if (reg.all_of<CaravanMember>(pawn) || reg.all_of<PodPassenger>(pawn) || reg.all_of<Outing>(pawn) ||
+            !map_.inBounds(cellOf(reg.get<Position>(pawn)))) {
             continue;
         }
-        // It fights (drafted, or another faction's: F4): no think, no job, until it is undrafted.
-        if (reg.all_of<Fighter>(pawn)) {
+        // It fights (drafted, or another faction's: F4): no think, no job, until it is undrafted; except a job the player gave
+        // it while drafted (orderDraftJob), run here until it ends, when it holds where it stands.
+        if (Fighter* fighter = reg.try_get<Fighter>(pawn)) {
             reg.remove<ForcedWork>(pawn);  // a "work here" order ends when it is drafted
+            if (fighter->onJob) {
+                if (reg.get<Worker>(pawn).job.type != JobType::None && health_.incapacitated(pawn)) {
+                    endJob(pawn, JobEnd::Interrupted, "downed");
+                    dropCarried(pawn);
+                } else if (reg.get<Worker>(pawn).job.type != JobType::None) {
+                    tickJob(pawn);
+                }
+                Fighter* after = reg.try_get<Fighter>(pawn);
+                if (after != nullptr && after->onJob && reg.get<Worker>(pawn).job.type == JobType::None) {
+                    after->onJob = false;
+                    after->anchor = cellOf(reg.get<Position>(pawn));
+                    after->moveOrdered = false;
+                    after->nextPlan = now();
+                }
+            }
             continue;
         }
         // It is in a fight with fists with a pawn it quarrelled with (C20): the social system acts for it.
@@ -1489,6 +1508,49 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error) {
     reg.emplace_or_replace<ForcedWork>(pawn, forced);
     startJob(pawn, std::move(job));
     return true;
+}
+
+bool JobSystem::orderDraftJob(Entity pawn, Entity target, JobType type, std::string& error) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
+        error = "that isn't a pawn who works";
+        return false;
+    }
+    if (health_.incapacitated(pawn)) {
+        error = "the pawn can't do that now (downed or dead)";
+        return false;
+    }
+    const WorkSettings* settings = reg.try_get<WorkSettings>(pawn);
+    std::vector<WorkCandidate> found;
+    for (size_t w = 0; w < workTypes_.size(); ++w) {
+        if (settings != nullptr && w < settings->entries.size() && settings->entries[w].disabled) {
+            continue;
+        }
+        for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {
+            candidates_.clear();
+            workTypes_[w].givers[g]->scan(*this, pawn, candidates_);
+            for (WorkCandidate c : candidates_) {
+                if (c.target.thing == target) {
+                    c.workType = static_cast<uint16_t>(w);
+                    c.giver = static_cast<uint16_t>(g);
+                    found.push_back(c);
+                }
+            }
+        }
+    }
+    candidates_.clear();
+    if (reg.get<Worker>(pawn).job.type != JobType::None) {
+        endJob(pawn, JobEnd::Interrupted, "given an order");
+    }
+    for (const WorkCandidate& c : found) {
+        Job job;
+        if (workTypes_[c.workType].givers[c.giver]->makeJob(*this, pawn, c, job) && job.type == type) {
+            startJob(pawn, std::move(job));
+            return true;
+        }
+    }
+    error = found.empty() ? "there is nothing this pawn can do for that one now" : "this pawn can't do that for that one now";
+    return false;
 }
 
 bool JobSystem::thinkIdle(Entity, Job& out) {

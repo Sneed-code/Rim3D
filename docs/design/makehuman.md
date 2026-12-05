@@ -83,6 +83,25 @@ meet: `lower_pubic_hair` squeezes it to 60% of its height, narrows its top, and 
 sneed's Petite Natural Pale Adult is rebuilt from his MakeHuman save (`tools/makehuman/petite_pale.json`, `"mhm"`) with
 this skeleton rather than exported from his finished .blend (`blend_export.py`, Mixamo skeleton, no breast bones).
 
+## Twist bones (sneed 2026-12-04, "the arms look jointed")
+
+MPFB's `game_engine` skeleton has no twist bones, so every turn of the wrist (pronation, the hand rolled on a rifle's
+grip or a reach) twisted all the skin between forearm and hand at one ring (the wrist pinched like a sweet wrapper) and
+every roll of the upper arm sheared the shoulder: the arm read as rigid jointed pieces, in clips and IK alike. The UE
+mannequin has twist bones for this; ours now do too, made for any MakeHuman body with no hand work:
+
+- `mh_common.add_twist_bones` (in `mh_export.py` after the soft bones, before the garments copy the skin's weights;
+  `"twist_bones": false` leaves them out) adds `upperarm_twist_01_l/r` (on the upper arm at the shoulder),
+  `lowerarm_twist_01_l/r` (mid forearm) and `lowerarm_twist_02_l/r` (at the wrist), each on its limb's line, and moves the
+  limb bone's weights onto them by where along the limb each point lies (`twist_shares`: hats that sum to 1, so the roll
+  rises evenly along the limb). It does this for the body and every fitted garment; the wrist cuffs ride the wrist's twist
+  bone.
+- `FMakeHumanTwistNode` (right after the arm solver, so solved and animated turns alike) measures each limb's roll and
+  turns the twist bones by their share: the forearm's 0.5 and 1.0 of the hand's roll about the forearm, and the upper
+  arm's twist bone takes back half the upper arm's roll at the shoulder. Bodies built before have no twist bones and skip it.
+- Every limb part the game finds by bone (gore cuts, severed pieces, blood, wounds) takes children with their limb, so
+  the twist bones go with it.
+
 ## Showcase (play)
 
 `tools\play-showcase.bat` starts the editor build on the compare scene for play (smoke test `showcase`, which checks

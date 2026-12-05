@@ -1206,53 +1206,172 @@ void UBlastFxSubsystem::AddDebrisTrail(const FVector& At, float SizeCm)
 
 void UBlastFxSubsystem::AddDirtImpact(const FVector& At, const FVector& Up, float Strength)
 {
-	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 40)
+	if (AddSurfaceImpact(At, Up, Up, Strength, EImpactDust::Soil))
 	{
-		return;
+		++DirtImpacts;
 	}
-	++DirtImpacts;
+}
+
+namespace
+{
+	/** How an impact's dust looks on one surface (AddSurfaceImpact). Colours are linear albedo, lit by the scene. */
+	struct FImpactDustLook
+	{
+		FLinearColor Dust;    // the jet and the haze
+		FLinearColor Grit;    // the clumps and splinters
+		float Jets = 1.0f;    // times the soil's count
+		float GritCount = 1.0f;
+		float Haze = 1.0f;
+		float Opacity = 0.85f;
+		float Speed = 1.0f;
+	};
+
+	FImpactDustLook BlastImpactLook(EImpactDust Dust)
+	{
+		switch (Dust)
+		{
+			case EImpactDust::Sand: return {FLinearColor(0.46f, 0.37f, 0.24f), FLinearColor(0.36f, 0.28f, 0.17f), 1.2f, 1.3f, 1.3f, 0.8f, 1.0f};
+			case EImpactDust::Mud: return {FLinearColor(0.13f, 0.1f, 0.07f), FLinearColor(0.07f, 0.055f, 0.04f), 0.7f, 1.6f, 0.4f, 0.95f, 0.8f};
+			case EImpactDust::Stone: return {FLinearColor(0.42f, 0.41f, 0.39f), FLinearColor(0.3f, 0.3f, 0.29f), 0.9f, 1.0f, 1.1f, 0.75f, 1.1f};
+			case EImpactDust::Wood: return {FLinearColor(0.45f, 0.34f, 0.2f), FLinearColor(0.5f, 0.38f, 0.22f), 0.5f, 1.4f, 0.5f, 0.7f, 1.0f};
+			case EImpactDust::Metal: return {FLinearColor(0.3f, 0.3f, 0.31f), FLinearColor(0.2f, 0.2f, 0.21f), 0.35f, 0.3f, 0.6f, 0.5f, 0.9f};
+			case EImpactDust::Water: return {FLinearColor(0.7f, 0.74f, 0.78f), FLinearColor(0.62f, 0.68f, 0.74f), 1.2f, 2.0f, 0.3f, 0.6f, 1.3f};
+			case EImpactDust::Snow: return {FLinearColor(0.85f, 0.87f, 0.9f), FLinearColor(0.8f, 0.83f, 0.88f), 1.2f, 1.2f, 1.2f, 0.85f, 1.0f};
+			default: return {FLinearColor(0.38f, 0.27f, 0.17f), FLinearColor(0.18f, 0.13f, 0.085f), 1.0f, 1.0f, 1.0f, 0.85f, 1.0f};
+		}
+	}
+}
+
+bool UBlastFxSubsystem::AddSurfaceImpact(const FVector& At, const FVector& Normal, const FVector& Back, float Strength, EImpactDust Dust, const FLinearColor* Tint)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 60)
+	{
+		return false;
+	}
+	if (APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0); Camera && FVector::Dist(Camera->GetCameraLocation(), At) > BlastDrawMetres * 100.0)
+	{
+		return true;  // too far to see
+	}
+	++SurfaceImpacts;
+	FImpactDustLook Look = BlastImpactLook(Dust);
+	if (Tint)
+	{
+		Look.Dust = *Tint;
+		Look.Grit = *Tint * 0.7f;
+	}
 	const float S = FMath::Clamp(Strength, 0.3f, 3.0f);
-	const FVector Normal = Up.GetSafeNormal().IsNearlyZero() ? FVector::UpVector : Up.GetSafeNormal();
-	// The jet: a few dense soil puffs thrown up fast in a narrow cone, slowed by the air and pulled back down.
-	const int32 Jets = FMath::RoundToInt32(3.0f + 2.0f * S);
+	const FVector Up = Normal.GetSafeNormal().IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
+	// Dust leaves the surface back toward where the shot came from, and up off it.
+	FVector Out = Back.GetSafeNormal();
+	Out = (Up * 1.2f + (Out.IsNearlyZero() ? Up : Out) * 0.6f).GetSafeNormal();
+	// The jet: a few dense puffs thrown fast in a narrow cone, slowed by the air and pulled back down.
+	const int32 Jets = FMath::Max(1, FMath::RoundToInt32((3.0f + 2.0f * S) * Look.Jets));
 	for (int32 I = 0; I < Jets; ++I)
 	{
 		FSprite& Jet = Add(EKind::Smoke);
-		const FVector Dir = (Normal + Random.VRand() * 0.28f).GetSafeNormal();
-		Jet.Position = At + Normal * 4.0f;
-		Jet.Velocity = Dir * Random.FRandRange(260.0f, 460.0f) * FMath::Sqrt(S);
+		const FVector Dir = (Out + Random.VRand() * 0.3f).GetSafeNormal();
+		Jet.Position = At + Up * 3.0f;
+		Jet.Velocity = Dir * Random.FRandRange(240.0f, 440.0f) * FMath::Sqrt(S) * Look.Speed;
 		Jet.Drag = 3.5f;
 		Jet.Gravity = 420.0f;
 		Jet.Wind = 0.3f;
-		Jet.StartCm = 8.0f * S;
-		Jet.EndCm = Random.FRandRange(45.0f, 70.0f) * S;
-		Jet.Life = Random.FRandRange(0.55f, 0.9f);
+		Jet.StartCm = 6.0f * S;
+		Jet.EndCm = Random.FRandRange(38.0f, 60.0f) * S;
+		Jet.Life = Random.FRandRange(0.5f, 0.85f);
 		Jet.FadeIn = 0.0f;
-		Jet.Opacity = 0.85f;
+		Jet.Opacity = Look.Opacity;
 		Jet.FrameFrom = 2.0f;
 		Jet.FrameTo = 40.0f;
+		Jet.Roll = Random.FRandRange(0.0f, 360.0f);
 		Jet.Spin = Random.FRandRange(-60.0f, 60.0f);
-		Jet.Tint = BlastSoil;
+		Jet.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Jet.Tint = Look.Dust * Random.FRandRange(0.85f, 1.1f);
+	}
+	// Grit: small dense clumps (soil, stone powder, splinters, droplets) flung wide and fast, arcing down; drawn with
+	// the flipbook's first, tight frames so each reads as a clump with soft edges, never a polygon.
+	const int32 Grits = FMath::RoundToInt32((6.0f + 4.0f * S) * Look.GritCount);
+	for (int32 I = 0; I < Grits; ++I)
+	{
+		FSprite& Grit = Add(EKind::Smoke);
+		const FVector Dir = (Out + Random.VRand() * 0.7f).GetSafeNormal();
+		Grit.Position = At + Up * 2.0f;
+		Grit.Velocity = Dir * Random.FRandRange(300.0f, 750.0f) * FMath::Sqrt(S) * Look.Speed;
+		Grit.Drag = 1.2f;
+		Grit.Gravity = 980.0f;
+		Grit.Wind = 0.0f;
+		Grit.StartCm = Random.FRandRange(2.0f, 4.0f) * FMath::Sqrt(S);
+		Grit.EndCm = Grit.StartCm * Random.FRandRange(1.6f, 2.6f);
+		Grit.Life = Random.FRandRange(0.3f, 0.55f);
+		Grit.FadeIn = 0.0f;
+		Grit.Opacity = 1.0f;
+		Grit.FrameFrom = 3.0f;
+		Grit.FrameTo = 18.0f;
+		Grit.Roll = Random.FRandRange(0.0f, 360.0f);
+		Grit.Spin = Random.FRandRange(-200.0f, 200.0f);
+		Grit.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Grit.Tint = Look.Grit * Random.FRandRange(0.8f, 1.15f);
 	}
 	// The haze it leaves: low, wide and slow, drifting off on the wind.
-	for (int32 I = 0; I < 2; ++I)
+	const int32 Hazes = FMath::RoundToInt32(2.0f * Look.Haze * FMath::Sqrt(S));
+	for (int32 I = 0; I < Hazes; ++I)
 	{
 		FSprite& Haze = Add(EKind::Smoke);
-		Haze.Position = At + Normal * 10.0f + Random.VRand() * 6.0f;
-		Haze.Velocity = Random.VRand() * 25.0f + Normal * 20.0f;
+		Haze.Position = At + Up * 10.0f + Random.VRand() * 6.0f;
+		Haze.Velocity = Random.VRand() * 25.0f + Out * 25.0f;
 		Haze.Drag = 1.5f;
 		Haze.Gravity = -6.0f;
 		Haze.Wind = 0.8f;
 		Haze.StartCm = 20.0f * S;
 		Haze.EndCm = Random.FRandRange(90.0f, 130.0f) * S;
-		Haze.Life = Random.FRandRange(1.4f, 2.2f);
+		Haze.Life = Random.FRandRange(1.4f, 2.4f);
 		Haze.FadeIn = 0.08f;
-		Haze.Opacity = 0.35f;
+		Haze.Opacity = 0.3f;
 		Haze.FrameFrom = 12.0f;
 		Haze.FrameTo = 63.0f;
+		Haze.Roll = Random.FRandRange(0.0f, 360.0f);
 		Haze.Spin = Random.FRandRange(-15.0f, 15.0f);
-		Haze.Tint = BlastSoil;
+		Haze.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Haze.Tint = Look.Dust;
 	}
+	return true;
+}
+
+bool UBlastFxSubsystem::AddSlamImpact(const FVector& Ground, const FVector& Direction, float Strength, EImpactDust Dust)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 120)
+	{
+		return false;
+	}
+	const FImpactDustLook Look = BlastImpactLook(Dust);
+	const float S = FMath::Clamp(Strength, 0.5f, 3.0f);
+	// A ring of dust racing out low along the ground from under the head.
+	constexpr int32 Ring = 14;
+	for (int32 I = 0; I < Ring; ++I)
+	{
+		const float Angle = 2.0f * PI * (static_cast<float>(I) + Random.FRand() * 0.5f) / Ring;
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		FSprite& Puff = Add(EKind::Smoke);
+		Puff.Position = Ground + Out * 15.0f + FVector(0.0, 0.0, 8.0);
+		Puff.Velocity = Out * Random.FRandRange(320.0f, 480.0f) * S + FVector(0.0, 0.0, Random.FRandRange(20.0f, 60.0f));
+		Puff.Drag = 3.0f;
+		Puff.Gravity = 30.0f;
+		Puff.Wind = 0.6f;
+		Puff.StartCm = 18.0f * S;
+		Puff.EndCm = Random.FRandRange(80.0f, 120.0f) * S;
+		Puff.Life = Random.FRandRange(1.0f, 1.6f);
+		Puff.FadeIn = 0.02f;
+		Puff.Opacity = 0.7f * Look.Opacity;
+		Puff.FrameFrom = 4.0f;
+		Puff.FrameTo = 55.0f;
+		Puff.Roll = Random.FRandRange(0.0f, 360.0f);
+		Puff.Spin = Random.FRandRange(-25.0f, 25.0f);
+		Puff.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Puff.Tint = Look.Dust * Random.FRandRange(0.85f, 1.1f);
+	}
+	// The column thrown up where it struck, leaning the way the blow went, with grit and haze.
+	AddSurfaceImpact(Ground, FVector::UpVector, (FVector::UpVector + Direction.GetSafeNormal2D() * 0.3f), 2.2f * S, Dust);
+	AddSurfaceImpact(Ground + Direction.GetSafeNormal2D() * 10.0f, FVector::UpVector, Direction.GetSafeNormal2D(), 1.4f * S, Dust);
+	return true;
 }
 
 // ---------------------------------------------------------------------------

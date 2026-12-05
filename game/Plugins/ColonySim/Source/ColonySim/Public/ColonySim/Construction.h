@@ -68,6 +68,12 @@ struct NoRepair {
     uint8_t set = 1;
 };
 
+// A building that isn't the colony's (sneed 2026-12-05): wreckage from the crash, ruins' walls, a siege camp's works.
+// Like RimWorld's buildings of no faction or another's, nobody repairs it and R isn't offered; it can still be taken down.
+struct Unowned {
+    uint8_t set = 1;
+};
+
 // A building the player ordered moved (M on the selected building, docs/design/construction.md "Moving"): a constructor
 // uninstalls it, walks to `to` and installs it there facing `rot` (RimWorld's reinstall).
 struct MovePlan {
@@ -112,6 +118,9 @@ public:
     // is laid (UpperFloors::lay) instead of a building spawned. Without this, none can be planned.
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }
     bool isUpperFloor(DefId def) const;
+    // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
+    // and don't build it until one is (sneed 2026-12-05).
+    bool waitingForSupport(Entity site) const;
     // Ground floors (docs/design/construction.md "Floors"): a floor plan is a site of the FloorPlan
     // def that lays a Terrain floor def when built. Without this, none can be planned.
     void setFloors(Floors* floors) { floors_ = floors; }

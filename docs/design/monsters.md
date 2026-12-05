@@ -138,7 +138,14 @@ sparks, arcs, smoke and a small burst of flame (`UBlastFxSubsystem::SpawnSmallBu
 ground (`AGoreGibActor`'s sums: the drawn ground has no physics shape). The pose freezes and the wreck **topples** (a tall
 machine right over, 70 to 88 degrees, a low one slumps 8 to 22) and drops until what is left touches the ground (the lowest of
 about 2,500 of its vertices), never hanging over it or sinking in. Lifted, the last limbs fall off and the chassis rides on
-the carrier's back, tipped back along the spine; set down, it falls from there. A wreck seen first on a load just lies
+the carrier's back, tipped back along the spine, its front face 20 cm behind the carrier's middle (sneed 2026-12-04: "the
+thing is inside my chest"; measured from what is carried, as it is turned); set down, it falls from there. A machine's rig
+can name the hauled part (`core` in `assets/animal_art.json`: everything under its `keep` bones minus everything under
+its `drop` bones). sneed 2026-12-04: a hauled centroid "looks silly ... its core should be the top head piece", so its core
+is `TurretYaw` (the turret head on top: the dome and its minigun). The first try, `Seg01` (the whole front shell
+with the dome), was 1.6 m long and dragged on the ground behind the carrier in the PC smoke. Lifted, everything else (the
+bones above the core too, with the core's bones put back after) comes off as one piece and stays where it lay, and only
+the turret head goes on the back. Its dome is never thrown off as it dies. A wreck seen first on a load just lies
 toppled. While it still fights, the parts it loses (`shed`, and limbs the sim says were shot off) fly off as real pieces too,
 with a small burst; the loose armour plates thrown by hits and the breakdown are now flown the same way (they were physics
 cubes that fell through the ground unseen). A heavy hit sometimes cooks off a small burst of flame and smoke. Muzzles: every

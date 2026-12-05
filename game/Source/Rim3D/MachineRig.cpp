@@ -99,6 +99,25 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 		}
 		Shed.Sort([](const FShed& A, const FShed& B) { return A.Below > B.Below; });
 	}
+	const TSharedPtr<FJsonObject>* CoreJson = nullptr;
+	if (Json.TryGetObjectField(TEXT("core"), CoreJson) && CoreJson && CoreJson->IsValid())
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Names = nullptr;
+		if ((*CoreJson)->TryGetArrayField(TEXT("keep"), Names))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Names)
+			{
+				CoreKeep.Add(FName(*Value->AsString()));
+			}
+		}
+		if ((*CoreJson)->TryGetArrayField(TEXT("drop"), Names))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Names)
+			{
+				CoreDrop.Add(FName(*Value->AsString()));
+			}
+		}
+	}
 	const TSharedPtr<FJsonObject>* SeverJson = nullptr;
 	if (Json.TryGetObjectField(TEXT("sever"), SeverJson) && SeverJson && SeverJson->IsValid())
 	{

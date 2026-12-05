@@ -201,7 +201,18 @@ public:
 	 *  (the protagonist sends its position this way, once per step). */
 	FSimBeforeStepSignature OnBeforeStep;
 
-	const colony::Sim* GetSim() const { return Sim.get(); }
+	/** The sim of the map being drawn: the colony's, or another tile's map that colonists are on (docs/design/outland.md
+	 *  step 3). Everything that draws or picks reads this one. */
+	const colony::Sim* GetSim() const { return ViewedSim(); }
+	/** The colony's own sim (it owns the other maps, caravans, saves and the clock). */
+	const colony::Sim* GetColonySim() const { return Sim.get(); }
+	/** The tile of the map being drawn, -1 for the colony's own. */
+	int32 GetViewedTile() const { return ViewedTile; }
+	/** Draws another tile's map (one that exists: colonists went there) or, with -1, the colony's. Bumps SimGeneration so
+	 *  every drawing system rebuilds for it; orders sent with Submit go to that map. False if there is no such map. */
+	bool ViewMap(int32 Tile);
+	/** Follow the player's own colonist from map to map (on by default). */
+	void SetFollowProtagonist(bool bFollow) { bFollowProtagonist = bFollow; }
 	std::shared_ptr<const colony::DefDatabase> GetDefs() const { return Defs; }
 	/** Number of defs loaded from the data folder; 0 when it was missing or broken. */
 	int32 GetDefCount() const { return Defs ? static_cast<int32>(Defs->size()) : 0; }
@@ -248,6 +259,9 @@ private:
 	void RunSteps(int64 Steps);
 	void MaybeAutosave();
 	void ResetAfterSimChange();
+	const colony::Sim* ViewedSim() const;
+	colony::Sim* ViewedSimMutable();
+	void FollowProtagonist();
 	void HandleEvents();
 	void AdvanceTimingWindow(double DeltaTime);
 	void ShowTimings() const;
@@ -279,6 +293,8 @@ private:
 	bool bSavingBlocked = false;
 	int64 EventCount = 0;
 	int32 SimGeneration = 0;
+	int32 ViewedTile = -1;
+	bool bFollowProtagonist = true;
 	FVector WorldOrigin = FVector::ZeroVector;
 
 	// Timing window (about one second of real time).

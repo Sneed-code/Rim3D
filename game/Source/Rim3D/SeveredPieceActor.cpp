@@ -1176,6 +1176,24 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 	{
 		return nullptr;
 	}
+	// The head piece is cut halfway up the neck (sneed 2026-12-04: "some heads have a weird disc below the head, i told you
+	// to remove neck stumps"): cut at the neck's root like the body, the skin weighted to the neck there hung 7 cm below
+	// the cut as a pale band flaring out to the shoulders, and the skin shared with the chest was flattened into a plate
+	// wider than the head. The body is still cut at the root, so the lower half of the neck is destroyed: the body ends
+	// flat on its shoulders and the head keeps at most a short, neck-wide stub under the jaw.
+	// (The MakeHuman bodies have one neck bone: those are cut at the skull's root, the neck's skin flattened under it.)
+	if (Bit == colony::kSeveredHead)
+	{
+		const USkeletalMeshComponent* Drawn = GetDecalMesh();
+		for (const TCHAR* Upper : {TEXT("neck_02"), TEXT("head")})
+		{
+			if (Body->GetBoneIndex(Upper) != INDEX_NONE && (!Drawn || Drawn->GetBoneIndex(Upper) != INDEX_NONE))
+			{
+				Bone = Upper;
+				break;
+			}
+		}
+	}
 	const FVector Cut = Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
 	FVector Middle = Cut;
 	if (!End.IsNone() && Body->GetBoneIndex(End) != INDEX_NONE)
@@ -1516,12 +1534,23 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 		float PieceSkin = -1.0f;
 		// A head (with its neck) is cut at the neck's root: skin wholly on the piece closes over its cap, which stands below
 		// all of it.
-		const float PieceDome = SeveredDome(Skinned, Bone, true, PieceRadiusTable, PieceOpening, PieceSkin, Bit == colony::kSeveredHead);
-		const float PieceRadius = SeveredFitFace(PieceRadiusTable, PieceSkin);
+		float PieceDome = SeveredDome(Skinned, Bone, true, PieceRadiusTable, PieceOpening, PieceSkin, Bit == colony::kSeveredHead);
+		float PieceRadius = SeveredFitFace(PieceRadiusTable, PieceSkin);
+		if (Bit == colony::kSeveredHead)
+		{
+			// sneed 2026-12-04 ("some heads have a weird disc below the head, i told you to remove neck stumps"): stood
+			// below all of the head's skin, the cap's skirt hung down that far as a tall cream band, and at the table's
+			// width or more it stood out round the neck like a hat brim (1.3 to 1.5 times the neck on the PC). Flush with
+			// the cut, never wider than the neck's own skin there, so it closes the neck and nothing shows past it. Not fitted
+			// to the measured skin edge either: at the neck's root it caught the shoulders' skin, and the cap's edge followed
+			// it out and down as a wide plate with fins hanging under it.
+			PieceDome = 0.0f;
+			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * 0.95f, 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
+		}
 		UE_LOG(LogTemp, Log, TEXT("Severed piece 0x%x: bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, PieceDome, PieceRadius);
 		if (USceneComponent* Stump = GoreMakeStump(Piece, Piece->GetRootComponent(), NAME_None, At, -Along, Front, PieceRadius,
 				SeveredStumpKind(Bit), SeveredSkinColour(*this), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 17u + Bit * 7u),
-				SeveredFitCloth(SeveredClothOuter(Skinned, Skin, Bone, Bit), PieceOpening, PieceRadius), PieceDome, &PieceOutline))
+				SeveredFitCloth(SeveredClothOuter(Skinned, Skin, Bone, Bit), PieceOpening, PieceRadius), PieceDome, Bit == colony::kSeveredHead ? nullptr : &PieceOutline))
 		{
 			Piece->SetCutEnd(Stump);
 		}

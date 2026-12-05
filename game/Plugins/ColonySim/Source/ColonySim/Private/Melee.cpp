@@ -1491,37 +1491,6 @@ void MeleeSystem::sidestep(Entity defender, Melee& d) {
 
 // ---- Swinging --------------------------------------------------------------------------------
 
-namespace {
-
-// Normalised blend of two unit facings, w 0 gives a, 1 gives b. A blend of near-opposite facings goes round by the
-// side b lies on (through the facing at right angles to a), so a half turn never passes through nothing.
-void meleeTurnBlend(float ax, float ay, float bx, float by, float w, float& ox, float& oy) {
-    const float dot = ax * bx + ay * by;
-    if (dot < 0.0f) {
-        const float side = (ax * by - ay * bx) >= 0.0f ? 1.0f : -1.0f;
-        const float mx = -ay * side;  // a turned a quarter towards b
-        const float my = ax * side;
-        if (w < 0.5f) {
-            meleeTurnBlend(ax, ay, mx, my, w * 2.0f, ox, oy);
-        } else {
-            meleeTurnBlend(mx, my, bx, by, (w - 0.5f) * 2.0f, ox, oy);
-        }
-        return;
-    }
-    const float x = ax + (bx - ax) * w;
-    const float y = ay + (by - ay) * w;
-    const float len = std::sqrt(x * x + y * y);
-    if (len > 1e-6f) {
-        ox = x / len;
-        oy = y / len;
-    } else {
-        ox = bx;
-        oy = by;
-    }
-}
-
-}  // namespace
-
 void MeleeSystem::steerRoll(Entity pawn, Entity target) {
     entt::registry& reg = things_.registry();
     Posture* posture = reg.try_get<Posture>(pawn);
@@ -1533,30 +1502,41 @@ void MeleeSystem::steerRoll(Entity pawn, Entity target) {
     if (at == nullptr || at->level != pos->level) {
         return;
     }
-    // A gun in hand faces its free aim after the roll (lock-on.md), so it has nothing to turn to.
-    if (const Gear* gear = reg.try_get<Gear>(pawn);
-        gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
-        return;
-    }
-    float rx = 0.0f;
-    float ry = 0.0f;
-    if (!combat_.rollDirection(pawn, rx, ry)) {
-        return;
-    }
     const float dx = at->x - pos->x;
     const float dy = at->y - pos->y;
     const float len = std::sqrt(dx * dx + dy * dy);
     if (len < 0.05f) {
         return;
     }
-    // Held on the roll's way for the first quarter of the tumble, then turned round with an ease in and out over the rest
-    // and the recovery (about two thirds of a second), ending on the target as the roll ends: the axis swivels, the path
-    // doesn't.
-    float from = 0.0f;
-    const float progress = combat_.rollProgress(pawn, &from);
-    const float t = std::clamp((progress - from) / std::max(1e-4f, 1.0f - from), 0.0f, 1.0f);
-    const float w = t * t * (3.0f - 2.0f * t);
-    meleeTurnBlend(rx, ry, dx / len, dy / len, w, posture->facingX, posture->facingY);
+    // Locked on, the body faces the target through the whole roll, start-up to recovery, whatever is in its hands (sneed
+    // 2026-12-04, Elden Ring: "I am just always facing even when rolling"): the roll's clip goes the roll's way under it
+    // (CombatSystem::dodgeRoll, MotionRules lockedRollClip), so there is nothing to turn round to, during it or after.
+    posture->facingX = dx / len;
+    posture->facingY = dy / len;
+}
+
+bool MeleeSystem::rollFacing(Entity pawn, float& x, float& y) const {
+    const entt::registry& reg = things_.registry();
+    const Melee* m = reg.valid(pawn) ? reg.try_get<Melee>(pawn) : nullptr;
+    const Position* pos = m != nullptr ? reg.try_get<Position>(pawn) : nullptr;
+    if (pos == nullptr) {
+        return false;
+    }
+    // Its lock; an AI with none keeps its eyes on whoever it dodged (faceFocus steers it the same way).
+    Entity target = m->focus;
+    if (target == kNoEntity && !reg.all_of<PlayerControl>(pawn)) {
+        target = m->threat;
+    }
+    if (target == kNoEntity || !reg.valid(target) || !things_.spawned(target)) {
+        return false;
+    }
+    const Position* at = reg.try_get<Position>(target);
+    if (at == nullptr || at->level != pos->level) {
+        return false;
+    }
+    x = at->x - pos->x;
+    y = at->y - pos->y;
+    return x * x + y * y > 0.0025f;
 }
 
 Position MeleeSystem::finisherAim(Entity body, const MeleeFinisher& f) const {
@@ -2437,12 +2417,13 @@ const char* fightResponseName(FightResponse response) {
         case FightResponse::Fists: return "Fists";
         case FightResponse::Flee: return "Flee";
         case FightResponse::FleeOnSight: return "FleeOnSight";
+        case FightResponse::Ignore: return "Ignore";
     }
     return "Attack";
 }
 
 bool fightResponseFromName(const std::string& name, FightResponse& out) {
-    for (FightResponse r : {FightResponse::Attack, FightResponse::Fists, FightResponse::Flee, FightResponse::FleeOnSight}) {
+    for (FightResponse r : {FightResponse::Attack, FightResponse::Fists, FightResponse::Flee, FightResponse::FleeOnSight, FightResponse::Ignore}) {
         if (name == fightResponseName(r)) {
             out = r;
             return true;
@@ -2459,7 +2440,7 @@ bool MeleeSystem::setResponse(Entity pawn, FightResponse response, std::string* 
         }
         return false;
     }
-    if (response > FightResponse::FleeOnSight) {
+    if (response > FightResponse::Ignore) {
         if (why != nullptr) {
             *why = "no such fight response";
         }

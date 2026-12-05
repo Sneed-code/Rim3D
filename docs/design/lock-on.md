@@ -69,6 +69,13 @@ that had EndFocus on F1 move to the new default.
   free camera orbit while locked: the camera stick switches targets (here a mouse flick), so the only ways to turn away
   are sprinting and rolling.
 - **Roll**: goes the way you press, relative to the target when locked with melee.
+  **Since 2026-12-04** (sneed: "like an elden ring roll where i am just always facing even when rolling"), a locked-on
+  roll with any weapon keeps the body facing the target every step (`CombatSystem::setRollFacing` asks
+  `MeleeSystem::rollFacing`) and plays the clip for its way from that facing (`MotionRules.lockedRollClip`: back
+  `Motion_DodgeBack`, forward `Motion_Roll`, left `Motion_DodgeLeft`, right `Motion_DodgeRight`), its path turned to run
+  exactly the way pressed. Nothing turns at the end, so the camera eases with the body only (`ProtagonistFocusRollShare`
+  1) and follows it as tightly as a run (no trailing glide). Smoke `feel_roll_locked`: facing within 12 degrees in the
+  roll and 6 after, the view turning by itself under 3 degrees.
 
 ### Letting go
 

@@ -1,0 +1,66 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Grid.h"
+
+#include <string>
+#include <vector>
+
+namespace colony {
+
+class DefDatabase;
+struct Snapshot;
+
+// Saved blueprints (sneed 2026-12-05, docs/design/blueprints.md): a copy of a piece of the colony's buildings (walls,
+// doors, furniture, floors, windows; built ones and plans alike) that the player keeps in a file of its own, outside
+// the save games, and pastes into any game as plans. Nothing here is game state: a blueprint is captured from the
+// snapshot and pasted as ordinary PlaceBlueprintCommands, which the sim checks as if the player had planned each one.
+
+// One building, floor or window of a blueprint. `x`, `y` is where its footprint starts (the corner with the lowest x
+// and y), counted from the blueprint's own lowest corner; `rot` the way it faces. A floor's `def` is its Terrain def
+// (PlaceBlueprintCommand lays a floor plan for one); a window is the WindowTool build tool on a wall's cell.
+struct BlueprintPart {
+    std::string def;
+    std::string stuff;  // empty: no stuff, or (a laid floor) not known; the paste then picks one
+    int x = 0;
+    int y = 0;
+    Rot4 rot = Rot4::North;
+    int sizeX = 1;  // footprint as placed (rotation applied), for the ghost and turning
+    int sizeY = 1;
+    bool floor = false;
+};
+
+struct SavedBlueprint {
+    std::string name;
+    int sizeX = 0;  // the box round every part, cells
+    int sizeY = 0;
+    std::vector<BlueprintPart> parts;  // buildings first, then floors, then windows (the paste order)
+    // Where the box's lowest corner was on the map it was captured from (not written to the file).
+    int capturedX = 0;
+    int capturedY = 0;
+};
+
+// Everything the colony could build that stands in `area` (its footprint's middle inside it): finished buildings of
+// the player's and plans and frames (a def with a designationCategory, so no ruins, mounds or rock), floor plans, laid
+// floors and windows in walls. Living things and items are left out. The box is trimmed to the parts; an empty
+// blueprint (no parts) means nothing buildable was there.
+COLONY_API SavedBlueprint captureBlueprint(const Snapshot& snapshot, const DefDatabase& defs, const CellRect& area);
+
+// The blueprint turned `quarterTurns` times clockwise seen from above (North, the +y way, to East, +x), its box
+// starting at the same corner. Parts face the turned way; the sim turns doors to their walls anyway.
+COLONY_API SavedBlueprint turnBlueprint(const SavedBlueprint& blueprint, int quarterTurns);
+
+// The plans to paste the blueprint with its lowest corner at `corner` (level from it), in the parts' order.
+COLONY_API std::vector<PlaceBlueprintCommand> blueprintCommands(const SavedBlueprint& blueprint, CellPos corner);
+
+// The file format: a small JSON object ("format": "rim3d-blueprint", version 1). Reading checks every field and fails
+// with `error` in plain words, leaving `out` as it was.
+COLONY_API std::string blueprintToJson(const SavedBlueprint& blueprint);
+COLONY_API bool blueprintFromJson(const std::string& text, SavedBlueprint& out, std::string& error);
+
+// A name made safe as a file name (letters, digits, spaces, - and _ kept, the rest dropped; at most 40 characters;
+// "Blueprint" if nothing is left).
+COLONY_API std::string blueprintFileStem(const std::string& name);
+
+}  // namespace colony

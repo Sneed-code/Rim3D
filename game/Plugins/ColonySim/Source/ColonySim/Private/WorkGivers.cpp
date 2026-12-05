@@ -160,7 +160,8 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const ConstructionSite, const Position>().each([&](Entity site, const ConstructionSite& s, const Position& pos) {
             // A door planned over a wall gets nothing until the wall is down (RimWorld's blocking thing).
-            if (s.hasAllMaterials() || jobs.deliveryReservedByOther(site, pawn) || jobs.construction().replacing(site) != kNoEntity) {
+            if (s.hasAllMaterials() || jobs.deliveryReservedByOther(site, pawn) || jobs.construction().replacing(site) != kNoEntity ||
+                jobs.construction().waitingForSupport(site)) {
                 return;
             }
             CellPos stand;
@@ -233,7 +234,8 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const ConstructionSite, const Position>().each([&](Entity site, const ConstructionSite& s, const Position& pos) {
             if (s.stage != ConstructionStage::Frame || !s.hasAllMaterials() ||
-                jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity) {
+                jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity ||
+                jobs.construction().waitingForSupport(site)) {
                 return;
             }
             CellPos stand;

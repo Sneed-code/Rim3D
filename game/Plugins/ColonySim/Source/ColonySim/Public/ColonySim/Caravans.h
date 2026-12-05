@@ -54,8 +54,8 @@ struct CaravanMember {
 // One member walking to the exit cell (while the caravan forms).
 struct CaravanWalker {
     Entity pawn = kNoEntity;
-    uint8_t walk = 0;   // 0 not yet asked, 1 waiting for a path, 2 walking, 3 off the map
-    uint8_t repaths = 0;
+    uint8_t walk = 0;   // 0 not yet asked, 1 waiting for a path, 2 walking, 3 off the map, 4 walking out past the edge
+    uint8_t repaths = 0;  // walk 2: paths asked again; walk 4: steps in a row it found no way on
     PathTicket path;    // while `walk` is 1
 };
 
@@ -90,6 +90,7 @@ struct CaravanRules {
     double diagonalFactor = 1.41421356;  // ours: a diagonal step on our square grid
     double formHours = 12.0;             // ours: members not at the exit by then are left behind
     int exitDepth = 2;                   // ours: cells in from the edge the exit cell is
+    float walkOutM = 150.0f;             // ours: how far past the edge colonists walk out over the land (and in from)
     static CaravanRules read(const DefDatabase& defs);
 };
 
@@ -104,6 +105,16 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     void setJobs(JobSystem* jobs) { jobs_ = jobs; }
     void setSpoilage(SpoilageSystem* spoilage) { spoilage_ = spoilage; }
+    // The land past the map's edge (outland.md step 3, part 4), set by the Sim when the map has it: `walk` moves a pawn
+    // one step toward a point out there (false: no way on), `open` says whether a pawn can stand at a point out there.
+    // Leaving, colonists walk on past the exit to `walkOutM` before they are gone; coming home, they are put down that
+    // far out and walk in (the Sim's outland system walks them home).
+    void setOutside(std::function<bool(Entity, float, float)> walk, std::function<bool(float, float)> open) {
+        walkOutside_ = std::move(walk);
+        openOutside_ = std::move(open);
+    }
+    // Every step, after the outland system: members walking out past the edge.
+    void stepOutside();
 
     // ---- Commands. False, with a reason in plain words, when they can't be done. ----
     // Colonists on the map (alive, up, not drafted, not in a mental break, not the one the player
@@ -160,6 +171,7 @@ private:
     bool restHour() const;
     CellPos exitCell(const Caravan& c, const CellPos& from) const;
     void stepForming(Caravan& c);
+    bool outwardTarget(const CellPos& edge, float distance, float& x, float& y, float& nx, float& ny) const;
     void stepWorld(Caravan& c);
     void leaveMap(Caravan& c, CaravanWalker& w);
     void setOut(Caravan& c);
@@ -180,6 +192,8 @@ private:
     const World* world_;
     JobSystem* jobs_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;
+    std::function<bool(Entity, float, float)> walkOutside_;
+    std::function<bool(float, float)> openOutside_;
     CaravanRules rules_;
     std::vector<Caravan> caravans_;
     int nextId_ = 1;

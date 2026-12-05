@@ -96,17 +96,18 @@ namespace
 	// The locked-on view closes its gap with this time constant (s): it eases on, faster when further off,
 	// never over the turn rates above (Elden Ring: no whip).
 	constexpr float ProtagonistFocusEaseSeconds = 0.08f;
-	// Through a roll the lock-on view keeps following the enemy, more softly (sneed 2026-11-24: no swing back after the
-	// roll; the body itself curves round to the enemy in the sim, MeleeSystem::steerRoll): this share of the turn rate
-	// and this time constant. After the roll it eases back up to the full rate over ProtagonistFocusRecentreSeconds.
-	constexpr float ProtagonistFocusRollShare = 0.5f;
-	constexpr float ProtagonistFocusRollEaseSeconds = 0.2f;
+	// Through a roll the lock-on view follows the enemy just as it does walking (sneed 2026-12-04: the camera must never move
+	// on its own apart from the movement; the body faces the enemy the whole roll, MeleeSystem::steerRoll, so the view has
+	// nothing to catch up on after it). Kept as numbers so a softer roll view can be tried again.
+	constexpr float ProtagonistFocusRollShare = 1.0f;
+	constexpr float ProtagonistFocusRollEaseSeconds = ProtagonistFocusEaseSeconds;
 	constexpr float ProtagonistFocusRecentreSeconds = 0.5f;
 	// The third person camera follows the body softly (time constants, real seconds): barely while running, so it feels
-	// as it did, and more in a roll, so the view glides after the tumble instead of lurching with it (Elden Ring). Aiming
-	// follows a little more tightly. It never trails more than the most below (cm), and jumps (a teleport, a new body) are not followed.
+	// as it did, and the same in a roll (sneed 2026-12-04: a roll's 0.2 s left the view up to a metre behind, and it went on
+	// gliding by itself after the roll had stopped: "it should never move my center point"). Aiming follows a little more
+	// tightly. It never trails more than the most below (cm), and jumps (a teleport, a new body) are not followed.
 	constexpr float ProtagonistFollowRunSeconds = 0.05f;
-	constexpr float ProtagonistFollowRollSeconds = 0.2f;
+	constexpr float ProtagonistFollowRollSeconds = ProtagonistFollowRunSeconds;
 	constexpr float ProtagonistFollowAimSeconds = 0.04f;
 	constexpr float ProtagonistRollFollowPerSecond = 3.0f;
 	constexpr double ProtagonistFollowMaxTrail = 140.0;
@@ -969,7 +970,8 @@ void AProtagonistPawn::UpdateCamera()
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
-		if (Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height())
+		if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
+			Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))  // the land past the edge (outland.md)
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
 			Location.Z = FMath::Max(Location.Z, GroundZ + ProtagonistMinCameraHeight);
@@ -990,6 +992,20 @@ void AProtagonistPawn::UpdateCamera()
 	if (bScopeView)
 	{
 		Location = Eye;
+		EffectiveArm = 0.0f;
+	}
+	// Free hand mode (J) looks through the colonist's own eyes (sneed 2026-12-04, an exception to third person only):
+	// the camera rides the head as it bows and kneels, eased a little so the walk's bob doesn't shake the view; the head
+	// itself is folded away (UFreeHandSubsystem) so the view is never from inside it.
+	FVector HeadEye = FVector::ZeroVector;
+	const UFreeHandSubsystem* FreeHandView = GetWorld() ? GetWorld()->GetSubsystem<UFreeHandSubsystem>() : nullptr;
+	const bool bWasFreeHandView = bFreeHandView;
+	bFreeHandView = !bScopeView && FreeHandView && FreeHandView->GetFirstPersonEye(Yaw, HeadEye);
+	if (bFreeHandView)
+	{
+		const double Share = !bWasFreeHandView || CameraDelta <= 0.0f ? 1.0 : 1.0 - FMath::Exp(-CameraDelta * 25.0);
+		FreeHandEyeNow = FMath::Lerp(FreeHandEyeNow, HeadEye, Share);
+		Location = FreeHandEyeNow;
 		EffectiveArm = 0.0f;
 	}
 	SetActorLocationAndRotation(Location, Look);

@@ -45,8 +45,14 @@ const char* bridgeLateCommandName() {
         return "PrioritizeWork";
     } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
         return "SetRepair";
+    } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
+        return "DraftOrder";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
         return "MoveBuilding";
+    } else if constexpr (std::is_same_v<Type, OutingCommand>) {
+        return "Outing";
+    } else if constexpr (std::is_same_v<Type, MapCommand>) {
+        return "Map";
     } else if constexpr (std::is_same_v<Type, JumpCommand>) {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {
@@ -442,6 +448,7 @@ const char* eventTypeName(EventType type) {
         case EventType::PrisonerRecruited: return "PrisonerRecruited";
         case EventType::PrisonerReleased: return "PrisonerReleased";
         case EventType::PrisonerExecuted: return "PrisonerExecuted";
+        case EventType::ArrestResisted: return "ArrestResisted";
         case EventType::OrganHarvested: return "OrganHarvested";
         case EventType::PrisonBreak: return "PrisonBreak";
         case EventType::Interaction: return "Interaction";
@@ -516,6 +523,9 @@ const char* eventTypeName(EventType type) {
         case EventType::CaravanRequestFailed: return "CaravanRequestFailed";
         case EventType::BuildingWrecked: return "BuildingWrecked";
         case EventType::PawnGibbed: return "PawnGibbed";
+        case EventType::ShuttleDeparted: return "ShuttleDeparted";
+        case EventType::ShuttleLanded: return "ShuttleLanded";
+        case EventType::ShuttleLost: return "ShuttleLost";
     }
     return "?";
 }

@@ -264,7 +264,7 @@ void FighterSystem::noise(float x, float y, int level, float radius, Entity make
         f.suspectX = x;
         f.suspectY = y;
         // A turret gives itself away only to those who take turrets on (fighters.md "Turrets").
-        if (enemy && knowsMaker && makerPos != nullptr && (!reg.all_of<Turret>(maker) || shootsTurrets(pawn))) {
+        if (enemy && knowsMaker && makerPos != nullptr && !reg.all_of<NobodysTarget>(maker) && (!reg.all_of<Turret>(maker) || shootsTurrets(pawn))) {
             learnEnemy(f, KnownEnemy{maker, makerPos->x, makerPos->y, makerPos->level, now(), true});
         }
         alertTo(pawn, f, Alert::Alerted, why, false);
@@ -315,7 +315,7 @@ void FighterSystem::struck(Entity victim, Entity attacker) {
         return;
     }
     const Position* from = attacker != kNoEntity && reg.valid(attacker) ? reg.try_get<Position>(attacker) : nullptr;
-    if (from != nullptr && !reg.all_of<Animal>(attacker) && factionOf(attacker) != factionOf(victim)) {
+    if (from != nullptr && !reg.all_of<Animal>(attacker) && !reg.all_of<NobodysTarget>(attacker) && factionOf(attacker) != factionOf(victim)) {
         f->hasSuspect = true;
         f->suspectX = from->x;
         f->suspectY = from->y;

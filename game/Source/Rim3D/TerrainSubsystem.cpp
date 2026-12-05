@@ -1326,6 +1326,85 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 	}
 }
 
+void UTerrainSubsystem::GetEdgeKinds(TArray<FTerrainEdgeKind>& Out) const
+{
+	Out.Reset();
+	if (!BuiltSim || PlantVisuals.IsEmpty())
+	{
+		return;
+	}
+	const colony::Map& Map = BuiltSim->map();
+	const colony::Plants& Plants = BuiltSim->plants();
+	const int32 W = Map.width();
+	const int32 H = Map.height();
+	const int32 Depth = FMath::Min(24, FMath::Min(W, H) / 4);
+	TArray<int32> Counts;
+	Counts.Init(0, PlantVisuals.Num());
+	TArray<uint8> IsTreeKind;
+	IsTreeKind.Init(0, PlantVisuals.Num());
+	TArray<TArray<FTransform>> Scratch;
+	Scratch.SetNum(PlantVisuals.Num());
+	int32 Trees = 0;
+	int64 Cells = 0;
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		const bool bEdgeRow = Y < Depth || Y >= H - Depth;
+		for (int32 X = 0; X < W; ++X)
+		{
+			if (!bEdgeRow && X >= Depth && X < W - Depth)
+			{
+				X = W - Depth - 1;
+				continue;
+			}
+			++Cells;
+			const colony::CellPos Cell{X, Y, 0};
+			const bool bHasPlant = Plants.has(Cell);
+			if (Cover.Count > 0)
+			{
+				GatherCover(Map, Plants, Cell, bHasPlant, Scratch);
+			}
+			if (Rocks.Count > 0)
+			{
+				GatherRocks(Map, Cell, Scratch);
+			}
+			if (!bHasPlant)
+			{
+				continue;
+			}
+			const uint32 DefValue = Plants.defAt(Cell).value;
+			int32 Kind = DefValue < static_cast<uint32>(VisualOfDef.Num()) ? VisualOfDef[static_cast<int32>(DefValue)] : -1;
+			if (Kind < 0)
+			{
+				continue;
+			}
+			Kind = PlantVariant(Kind, DefValue, Map.index(Cell));
+			++Counts[Kind];
+			if (Plants.isTree(Cell))
+			{
+				IsTreeKind[Kind] = 1;
+				++Trees;
+			}
+		}
+	}
+	const float Area = static_cast<float>(FMath::Max<int64>(Cells, 1));
+	for (int32 Kind = 0; Kind < PlantVisuals.Num(); ++Kind)
+	{
+		const FPlantVisual& Visual = PlantVisuals[Kind];
+		FTerrainEdgeKind& K = Out.AddDefaulted_GetRef();
+		K.Mesh = Visual.Mesh;
+		K.Materials = Visual.Materials;
+		K.Scale = Visual.Scale;
+		K.Jitter = Visual.Jitter;
+		K.bCastShadow = Visual.bCastShadow;
+		K.CullDistanceCm = Visual.CullDistanceCm;
+		K.WindOffCm = Visual.WindOffCm;
+		K.bTree = IsTreeKind[Kind] != 0;
+		K.bRock = Rocks.Count > 0 && Kind >= Rocks.First && Kind < Rocks.First + Rocks.Count;
+		const int32 N = Counts[Kind] + Scratch[Kind].Num();
+		K.Amount = K.bTree ? static_cast<float>(Counts[Kind]) / static_cast<float>(FMath::Max(Trees, 1)) : static_cast<float>(N) / Area;
+	}
+}
+
 void UTerrainSubsystem::ScanPlants()
 {
 	const int32 Total = Chunks.Num();
