@@ -147,12 +147,23 @@ void USmokeTestSubsystem::BuildOutlandPhases()
 		}
 		B->StepOnce();
 		Overseer()->EnterOverseerMode();
-		if (!Prot()->TakeOver(State->Protagonist) || !Prot()->IsDirectMode())
+		Notes.Add(FString::Printf(TEXT("outland_start: west edge row %d is open for %d m past the edge"), State->Row, BestRun));
+	}, 3.0f, 1.0f, [=, this]()
+	{
+		// Take control once the pawn is drawn (its body needs a snapshot and a frame or two first).
+		UProtagonistSubsystem* P = Prot();
+		if (P && !P->IsDirectMode() && State->Protagonist != colony::kNoEntity)
+		{
+			P->EnterDirectMode(State->Protagonist);
+		}
+	}, [=, this]()
+	{
+		UProtagonistSubsystem* P = Prot();
+		if (!P || !P->IsDirectMode() || P->GetControlled() != State->Protagonist)
 		{
 			Fail(TEXT("Could not take control of the protagonist"));
 		}
-		Notes.Add(FString::Printf(TEXT("outland_start: west edge row %d is open for %d m past the edge"), State->Row, BestRun));
-	}, 3.0f, 1.0f, [] {}, [] {});
+	});
 
 	// 2. Sprint west across the edge for 8 s: the colonist leaves the map and stands on the outer land's ground.
 	AddPhase(TEXT("outland_walk_out"), [=, this]()
