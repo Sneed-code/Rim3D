@@ -23,7 +23,11 @@ constexpr int kMapFeatRuinTries = 80;
 constexpr int kMapFeatGeyserTries = 120;
 constexpr int kMapFeatGeyserRockTries = 80;    // the first tries want rock close by
 constexpr int kMapFeatRuinPer = 130000;        // cells of map for each ruin
-constexpr int kMapFeatGeyserPer = 260000;      // and each geyser after the first
+// Steam geysers: RimWorld scatters 0.7 to 1 per 10,000 cells, about 5 on its standard 250-cell map; our standard map
+// is 512 m across, so the same 5 or so are spread over it (sneed 2026-12-06: "do geothermal geysers exist? I can't see
+// any"). Per 10,000 square metres: RimWorld's figure times (250 / 512)^2.
+constexpr float kMapFeatGeyserMinPer10k = 0.7f * 0.2384f;
+constexpr float kMapFeatGeyserMaxPer10k = 1.0f * 0.2384f;
 constexpr int kMapFeatKeepPercent = 68;        // how much of a ruin's wall is still standing
 
 struct MapFeatSpot {
@@ -145,7 +149,8 @@ MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed) {
         }
     }
 
-    const int geyserCount = 1 + area / kMapFeatGeyserPer;
+    const float geyserShare = rng.range(kMapFeatGeyserMinPer10k, kMapFeatGeyserMaxPer10k);
+    const int geyserCount = std::max(1, static_cast<int>(std::lround(static_cast<float>(area) / 10000.0f * geyserShare)));
     for (int g = 0; g < geyserCount; ++g) {
         for (int attempt = 0; attempt < kMapFeatGeyserTries; ++attempt) {
             const int x0 = kMapFeatEdge + static_cast<int>(rng.below(static_cast<uint32_t>(map.width() - 2 - 2 * kMapFeatEdge)));
@@ -159,6 +164,11 @@ MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed) {
             }
             if (things.spawn(geyserDef, CellPos{x0, y0, 0}) != kNoEntity) {
                 ++counts.geysers;
+                for (int gy = y0; gy < y0 + 2; ++gy) {
+                    for (int gx = x0; gx < x0 + 2; ++gx) {
+                        map.setGeyser(CellPos{gx, gy, 0}, true);  // a geothermal generator over it makes power (power.md)
+                    }
+                }
                 placed.push_back(MapFeatSpot{static_cast<float>(x0) + 1.0f, static_cast<float>(y0) + 1.0f});
                 break;
             }

@@ -2976,6 +2976,12 @@ bool UWeaponDrawSubsystem::Block()
 	{
 		return false;
 	}
+	// A melee weapon that isn't held up to block (MeleeRules weaponGuard): don't ask, so no "isn't held up to block"
+	// warning piles up while the button is held (sneed 2026-12-06: "don't show it if it won't block").
+	if (Me->weapon.valid() && Bridge->GetSim() && !Bridge->GetSim()->melee().weaponGuards(Me->id))
+	{
+		return false;
+	}
 	Bridge->Submit(colony::MeleeCommand{Me->id, colony::kNoEntity, colony::MeleeMode::Block});
 	LastOrderStep = Bridge->GetGameSeconds();
 	++BlockOrders;

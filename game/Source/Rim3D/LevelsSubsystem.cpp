@@ -142,7 +142,8 @@ void ULevelsSubsystem::SetViewLevel(int32 Level)
 int32 ULevelsSubsystem::GetTopShownLevel() const
 {
 	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
-	return Overseer && Overseer->IsOverseerCamera() ? ViewLevel : colony::Map::kLevels - 1;
+	// Roofs shown (the \ key) show the floors above too: the colony as it stands (sneed 2026-12-06).
+	return Overseer && Overseer->IsOverseerCamera() && !Overseer->AreRoofsShown() ? ViewLevel : colony::Map::kLevels - 1;
 }
 
 int32 ULevelsSubsystem::TopShownLevel(const UWorld* World)
@@ -448,7 +449,7 @@ bool ULevelsSubsystem::WantRoofs() const
 		return Terrain->AreRoofsShown();
 	}
 	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
-	return !(Overseer && Overseer->IsOverseerCamera());
+	return !(Overseer && Overseer->IsOverseerCamera()) || Overseer->AreRoofsShown();
 }
 
 void ULevelsSubsystem::ApplyVisibility(bool bForce)

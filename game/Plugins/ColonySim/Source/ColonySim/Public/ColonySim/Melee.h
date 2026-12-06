@@ -461,6 +461,9 @@ public:
     // never stopping first. True if it lunged.
     bool aiLunge(Entity pawn, Entity victim);
 
+    // Whether the pawn's melee weapon may be held up to block (MeleeRules weaponGuard, guardWeapons), so Unreal asks for
+    // a block only when it can happen (sneed 2026-12-06: no "isn't held up to block" warnings).
+    bool weaponGuards(Entity pawn) const;
     // The player's block: raises the weapon (or a person's fists) for playerBlockSteps (after blockSteps); sent again
     // while it is up (the button held) it stays up playerBlockHoldSteps longer. Not with a gun in hand.
     bool block(Entity pawn, std::string* why = nullptr);
@@ -668,7 +671,6 @@ private:
     bool soulsReact(Entity attacker, const Melee& m, Entity victim, bool stagger);
     bool soulsStringEnds(Entity pawn, const Melee& m) const;
     int soulsChainAt(Entity pawn, const Melee& m) const;
-    bool weaponGuards(Entity pawn) const;
     void soulsInterrupt(Entity pawn, int steps, bool dropGuard);
     void soulsEnd(Entity pawn, Melee& m);
     float soulsCost(Entity attacker, const Melee& m) const;

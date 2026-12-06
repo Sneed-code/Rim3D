@@ -1694,6 +1694,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         applySleepCommand(*sleep, id);
         return;
     }
+    if (const auto* roofArea = std::get_if<SetRoofAreaCommand>(&command)) {
+        if (roofArea->mark > 2) {
+            commandFailed(id, "SetRoofArea needs mark 0 (none), 1 (build roof) or 2 (no roof)");
+        } else if (rooms_->paintRoofArea(roofArea->area, static_cast<RoofMark>(roofArea->mark)) == 0) {
+            commandFailed(id, "the roof area is already so there");
+        }
+        return;
+    }
     if (const auto* landingZone = std::get_if<SetLandingZoneCommand>(&command)) {
         if (landing_->paintZone(landingZone->area, landingZone->add) == 0) {
             commandFailed(id, "the landing zone is already so there");
@@ -3097,7 +3105,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "apparel"); apparel_->step(time_.seconds, rng_, events_, calendar); }
     { SimLap lap(profile_, "loot"); loot_->step(events_, 0, raids_->state(), time_.seconds); }  // raiders killed this step drop their packs
     { SimLap lap(profile_, "pathfinder"); pathfinder_.update(settings_.pathBudget); }  // paths asked for this step are ready next step at the earliest
-    { SimLap lap(profile_, "rooms"); rooms_->noteBedOwners(); rooms_->update(); }
+    { SimLap lap(profile_, "rooms"); rooms_->noteBedOwners(); rooms_->update(); rooms_->settleRoofs(); }  // later rooms are roofed by pawns
+    if (time_.steps % 60 == 0) {
+        construction_->respawnGeysers();  // a steam geyser comes back where a geothermal plan or generator is gone
+    }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     dropLostDecks();
     if (calendar) {
@@ -4275,6 +4286,14 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     out.roofCells = rooms_->thinRoofCells();
     out.roofChanges = rooms_->roofChanges();
+    if (out.roofAreaChanges != rooms_->roofAreaChanges()) {
+        out.roofAreaChanges = rooms_->roofAreaChanges();
+        out.roofAreaBuild.clear();
+        out.roofAreaRemove.clear();
+        for (const auto& [key, mark] : rooms_->roofMarks()) {
+            (mark == RoofMark::Build ? out.roofAreaBuild : out.roofAreaRemove).push_back(rooms_->cellOfRoofKey(key));
+        }
+    }
     out.roofCollapses = roofCollapse_->collapses();
     {
         const WeatherEffects effects = weather_->effects();
@@ -4416,6 +4435,11 @@ uint64_t Sim::stateHash() const {
         h.add(map_.levelHash());  // only once something was levelled, so older hashes stay
     }
     roofCollapse_->hashState(h);
+    h.add(static_cast<uint64_t>(rooms_->roofMarks().size()));
+    for (const auto& [key, mark] : rooms_->roofMarks()) {
+        h.add(key);
+        h.add(static_cast<uint64_t>(mark));
+    }
     areas_->hashState(h);
     landing_->hashState(h);
     aircraft_->hashState(h);

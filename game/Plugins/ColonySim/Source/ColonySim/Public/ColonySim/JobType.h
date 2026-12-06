@@ -61,6 +61,7 @@ enum class JobType : uint8_t {
     WindowWork,        // walk next to a wall marked for a window and cut it, glaze it or fill it in (docs/design/windows.md)
     RepairBuilding,    // walk beside a damaged building and put its hit points back (docs/design/construction.md "Repair")
     MoveBuilding,      // uninstall a building the player is moving, walk to its new place and install it there ("Moving")
+    AffectRoof,        // walk to a cell in a roof area and build the roof over it, or take it off (docs/design/roofs.md "Roof areas")
 };
 
 COLONY_API const char* jobTypeName(JobType type);

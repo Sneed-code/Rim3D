@@ -61,6 +61,7 @@ void roomsRing(Sim& sim, int x0, int y0, int x1, int y1, const std::vector<CellP
             }
         }
     }
+    sim.rooms().setInstantRoofs(true);  // these tests are about rooms, not about builders putting the roof up
     sim.rooms().update();
 }
 
@@ -272,7 +273,7 @@ TEST_CASE("Rooms: what is in a room gives it a role") {
     CHECK(snap.roofChanges == sim.rooms().roofChanges());
 }
 
-TEST_CASE("Rooms: colonists build a walled room with a door and it is roofed when the last wall stands") {
+TEST_CASE("Rooms: colonists build a walled room with a door and roof it once the last wall stands") {
     Sim sim = roomsSim(64);
     for (int i = 0; i < 3; ++i) {
         sim.submit(SpawnThingCommand{"Human", CellPos{30 + i, 30, 0}});
@@ -302,7 +303,12 @@ TEST_CASE("Rooms: colonists build a walled room with a door and it is roofed whe
     };
     bool roofedEarly = false;
     int steps = 0;
-    for (; steps < 12000 && !ringDone(); ++steps) {
+    // Builders put the roof up after the ring is closed (roof areas, docs/design/roofs.md).
+    const auto roofed = [&] {
+        const Room* r = roomsAt(sim, 22, 22);
+        return r != nullptr && !r->outdoors();
+    };
+    for (; steps < 12000 && (!ringDone() || !roofed()); ++steps) {
         sim.step();
         // The corner walls don't close the room (cells are 4-connected), so a roof may come before the last corner.
         bool sidesDone = true;

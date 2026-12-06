@@ -22,9 +22,10 @@ class Things;
 // A room is the regions (docs/design/regions.md) joined across every border except doors: a
 // door is not in any room, it is where two rooms (or a room and the outdoors) meet. A room that
 // reaches the map edge, or is huge, is the outdoors. A room that does not is enclosed and gets a
-// thin roof over every cell that has a roof holder (a wall, a door, rock) within the roof support
-// radius; a room with a cell left unroofed counts as outdoors. A room's role comes from what is
-// in it.
+// build-roof area over its cells (sneed 2026-12-06, RimWorld's auto roof area); pawns then build a
+// thin roof over every marked cell that has a roof holder (a wall, a door, rock) within the roof support
+// radius (docs/design/roofs.md "Roof areas"); a room with a cell left unroofed counts as outdoors. A
+// room's role comes from what is in it.
 //
 // Every level has its own rooms (docs/design/levels.md). On an upper level a room that reaches the
 // edge of its floor (a cell beside open air) is outdoors too, like one that reaches the map edge.
@@ -38,6 +39,10 @@ enum class RoomRole : uint8_t { None, Bedroom, Barracks, Kitchen, DiningRoom };
 COLONY_API const char* roomRoleName(RoomRole role);
 
 // The numbers in the RoomRules def (with these values when the def is missing).
+// A cell's mark in the roof areas (RimWorld's "Build roof" and "No roof" areas): pawns build a roof over
+// a Build cell where one can stand, and take the built roof off a Remove cell. Never both.
+enum class RoofMark : uint8_t { None, Build, Remove };
+
 struct COLONY_API RoomNumbers {
     struct RoleRule {
         RoomRole role = RoomRole::None;
@@ -49,6 +54,10 @@ struct COLONY_API RoomNumbers {
 
     float roofSupportRadius = 6.9f;  // metres from a roof holder that a roof can span
     int hugeRoomCells = 2000;        // a bigger room is the outdoors and is never roofed
+    // Work to build or take off one roof cell, in ConstructionRules buildWorkPerSecond units (RimWorld's 1.7 x
+    // construction speed a tick): RimWorld's 65 ticks (JobDriver_AffectRoof) x 1.44 game seconds a tick.
+    double roofWork = 93.6;
+    int roofCellsPerBuild = 9;       // a build also roofs the marked cells round it, 9 in all (RimWorld's)
     std::vector<RoleRule> roles;     // in priority order: the first whose minimums are met
 
     static RoomNumbers read(const DefDatabase& defs);
@@ -104,6 +113,9 @@ public:
     // and the outdoors gives both).
     std::vector<RoomId> roomsBesideDoor(CellPos door);
 
+    // The room a cell was in at the last update, without updating (for drawing); kNoRoom if none.
+    RoomId roomAtLast(CellPos c) const;
+
     // Role of the room a cell is in; None for a cell with no room.
     RoomRole roleAt(CellPos c);
     // Under a roof and not in an outdoor room. A cell with no room (a door, a wall) is indoors if it
@@ -131,6 +143,31 @@ public:
     // walls alone. False, and nothing changed, if a cell is off the map.
     bool restoreThinRoofs(const std::vector<CellPos>& cells);
 
+    // ---- Roof areas (docs/design/roofs.md "Roof areas") --------------------------------------
+    // Marks the rectangle's cells (None takes the marks off). Returns the cells that changed.
+    int paintRoofArea(CellRect rect, RoofMark mark);
+    RoofMark roofMark(CellPos c) const;
+    // Every marked cell by key (level, then cell index), and how many times the marks have changed.
+    const std::vector<std::pair<uint64_t, RoofMark>>& roofMarks() const { return marks_; }
+    uint64_t roofAreaChanges() const { return roofAreaChanges_; }
+    CellPos cellOfRoofKey(uint64_t key) const;
+    // Cells a pawn could build a roof over or take one off now, in key order: a Build cell with no roof that
+    // a holder reaches, next to a holder or a roof; a Remove cell with a built roof.
+    const std::vector<CellPos>& roofWork() const { return roofWork_; }
+    // Whether a roof job on the cell is still wanted, and which: true to build, false to take off.
+    bool roofWorkWanted(CellPos c, bool& build) const;
+    // Does the work: builds the roof over the cell (and up to roofCellsPerBuild - 1 marked cells round it that
+    // could be roofed) or takes the built roof off it. Returns the cells changed.
+    int affectRoof(CellPos c);
+    // Puts back a loaded save's marks (key order). False if a key is off the map.
+    bool restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks);
+    // Enclosed rooms are roofed at once on the first update (a new game's map, its scenario's buildings and other
+    // maps come roofed; a loaded save keeps what it had), after that by pawns. True roofs every new room at once
+    // (tests about other things).
+    void setInstantRoofs(bool instant) { instantRoofs_ = instant; }
+    // The sim's first step is over: from now on pawns build the roofs.
+    void settleRoofs() { roofedOnce_ = true; }
+
     uint64_t rebuilds() const { return rebuilds_; }
 
     // Who a pawn's partner (spouse or lover) is, for the couple's-bedroom rule: a room whose beds all
@@ -149,6 +186,11 @@ private:
     void scanContents();
     void levelRooms();
     bool roofHolderAt(CellPos c) const;
+    uint64_t roofKey(CellPos c) const;
+    bool roofBuildable(CellPos c) const;
+    void setRoofMark(CellPos c, RoofMark mark, bool& changed);
+    void refreshRoofWork();
+    void putThinRoof(CellPos c);
     bool roomsCoupleOwnsBeds(const std::vector<Entity>& beds) const;
 
     Map& map_;
@@ -172,6 +214,11 @@ private:
     std::vector<uint32_t> firstRegion_;  // per room, into roomRegions_ (rooms_.size() + 1 entries)
     std::vector<CellPos> cells_;
     std::vector<CellPos> thinCells_;
+    std::vector<std::pair<uint64_t, RoofMark>> marks_;  // the roof areas, by key
+    uint64_t roofAreaChanges_ = 0;
+    std::vector<CellPos> roofWork_;
+    bool instantRoofs_ = false;
+    bool roofedOnce_ = false;
     std::vector<CellPos> unsupported_;  // thin roofs that lost their support, until RoofCollapse takes them
 };
 

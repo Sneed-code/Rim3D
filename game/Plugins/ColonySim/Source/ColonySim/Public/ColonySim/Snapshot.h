@@ -1012,6 +1012,11 @@ struct Snapshot {
     // (`Map::roof` says which).
     std::vector<CellPos> roofCells;
     uint64_t roofChanges = 0;
+    // The roof areas (docs/design/roofs.md "Roof areas"): cells marked for a roof and cells marked to stay open, by
+    // level then cell; rewritten when `roofAreaChanges` moves.
+    std::vector<CellPos> roofAreaBuild;
+    std::vector<CellPos> roofAreaRemove;
+    uint64_t roofAreaChanges = ~0ULL;
     // How many roofs and floors have fallen (M3): when it goes up, redraw the mountain's roof and the upper floors
     // (`Map::roof`, `Map::upperFloorCells`).
     uint64_t roofCollapses = 0;

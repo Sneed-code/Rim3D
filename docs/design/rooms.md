@@ -55,9 +55,9 @@ has `ThingView::doorOpen`, 0 closed to 1 open, for Unreal).
 
 - **Thick** is the mountain: every rock cell the map was generated with. It stays when the cell is
   mined out (C3: a mined tunnel is roofed, so it is indoors).
-- **Thin** is the built roof. There is no roof designation and no roofing job: **a roof appears
-  by itself over an enclosed room** (task C5's "auto-roof"), at the end of the step the last wall
-  stands. Since M3 it **stays while a roof holder is in reach**, even if the room is opened, as in
+- **Thin** is the built roof. Since 2026-12-06 **builders put it up** over an enclosed room, which is marked
+  for a roof by itself (the roof areas, [roofs.md](roofs.md) "Roof areas"); only on the first step (a new map's
+  buildings) does it appear at once, as task C5's old "auto-roof" did. Since M3 it **stays while a roof holder is in reach**, even if the room is opened, as in
   RimWorld, and falls when the last holder goes ([roofs.md](roofs.md)). It is saved (section `roofs`).
 
 A cell of an enclosed room gets a thin roof if a **roof holder** is within **6.9 m**
@@ -113,7 +113,7 @@ rebuilt from the walls when a game loads (the thick roof from the seed's map; th
 
 ## Not yet
 
-- Roof and no-roof designations, building roofs as work. (Roof collapse is M3, [roofs.md](roofs.md).)
+- (Roof and no-roof areas and roof building came 2026-12-06; roof collapse is M3, [roofs.md](roofs.md).)
 - Cleanliness, beauty, space, wealth and impressiveness of a room are in
   [room-stats.md](room-stats.md) (C17); temperature is built, see [temperature.md](temperature.md).
 - **Room ownership and bedroom assignment** (a bed's owner and the room it is in), prison cells.

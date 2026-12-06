@@ -249,6 +249,8 @@
     "defName": "RoomRules", "source": "RimWorld wiki",
     "roofSupportRadius": 6.9,
     "hugeRoomCells": 2000,
+    "roofWork": 93.6,
+    "roofCellsPerBuild": 9,
     "roleOrder": ["Barracks", "Bedroom", "Kitchen", "DiningRoom"],
     "roles": {
       "Barracks": { "minBeds": 2 },
@@ -257,7 +259,8 @@
       "DiningRoom": { "minTables": 1 }
     },
     "unverified": ["roofSupportRadius"],
-    "ours": ["hugeRoomCells", "roleOrder", "roles"]
+    "ours": ["hugeRoomCells", "roleOrder", "roles"],
+    "note": "roofWork: RimWorld's 65 ticks of roof work (wiki, Constructed roof) x 1.44, done at buildWorkPerSecond (its 1.7 x construction speed); roofCellsPerBuild: one build roofs up to 9 marked cells (wiki)"
   },
   {
     "defName": "RoofRules", "source": "RimWorld wiki",

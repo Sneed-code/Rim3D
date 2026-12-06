@@ -2202,6 +2202,24 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 		GarmentCoverBits = CoverBits;
 	}
 	Apparel = Wanted;
+	// Tops tuck into the trousers (sneed 2026-12-06): the highest top edge of the legwear drawn, in the garments' shared
+	// rest space (the body's, unscaled), less a little overlap; nothing of a tucked top is drawn below it.
+	float WaistTopCm = MakeHumanGarmentNoTuck;
+	for (const FSimWornPiece& Piece : Apparel.Pieces)
+	{
+		if (!Piece.bLegwear)
+		{
+			continue;
+		}
+		for (int32 I = 0; I < WornMeshItems.Num(); ++I)
+		{
+			const USkeletalMeshComponent* Legs = WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) ? Cast<USkeletalMeshComponent>(WornMeshes[I]) : nullptr;
+			if (const USkeletalMesh* LegsMesh = Legs ? Legs->GetSkeletalMeshAsset() : nullptr)
+			{
+				WaistTopCm = FMath::Max(WaistTopCm, static_cast<float>(LegsMesh->GetImportedBounds().GetBox().Max.Z) - MakeHumanTuckOverlapCm);
+			}
+		}
+	}
 	for (const FSimWornPiece& Piece : Apparel.Pieces)
 	{
 		int32 Layer = 0;
@@ -2210,6 +2228,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
 				if (Layer > 0 && Cast<USkeletalMeshComponent>(WornMeshes[I]))

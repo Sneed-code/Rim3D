@@ -167,6 +167,9 @@ private:
 	struct FChunk
 	{
 		UProceduralMeshComponent* Mesh = nullptr;
+		/** The chunk's roofs (thin and mountain): hidden in the overseer view unless roofs are shown (the \ key), but its
+		 *  shadow and its shade on the light stay (sneed 2026-12-06: "lighting, shading etc is still seen"). */
+		UProceduralMeshComponent* RoofMesh = nullptr;
 		/** Plant instances by plant kind (an index into PlantVisuals); null until the chunk has one. */
 		TArray<UInstancedStaticMeshComponent*> Plants;
 		int32 GroundVertices = 0;
@@ -241,6 +244,8 @@ private:
 	TArray<uint8> ThinRoof;
 	TArray<int32> ThinRoofCells;
 	uint64 LastRoofChanges = 0;
+	/** The rooms whose roof is left off while roofs are shown: where the selected pawns stand (0 for none). */
+	uint64 LastRoofHideSignature = 0;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
 	int32 BuiltGeneration = -1;

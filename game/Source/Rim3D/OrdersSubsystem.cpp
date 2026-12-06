@@ -85,6 +85,8 @@ namespace
 	constexpr int32 OrdAnimalRing = 12;
 	constexpr int32 OrdZoneTileSel = 13;
 	constexpr int32 OrdGrowTileSel = 14;
+	constexpr int32 OrdRoofRing = 15;
+	constexpr int32 OrdNoRoofRing = 16;
 	constexpr int32 OrdKeyScale = 10000;
 
 	constexpr int32 OrdMaxBuildOrigins = 600;
@@ -103,6 +105,13 @@ namespace
 	const FLinearColor OrdLandColor = FLinearColor::FromSRGBColor(FColor(250, 185, 40));
 	const FLinearColor OrdAreaColor = FLinearColor::FromSRGBColor(FColor(120, 150, 240));
 	const FLinearColor OrdAnimalColor = FLinearColor::FromSRGBColor(FColor(205, 150, 90));
+	const FLinearColor OrdRoofColor = FLinearColor::FromSRGBColor(FColor(110, 200, 255));
+	const FLinearColor OrdNoRoofColor = FLinearColor::FromSRGBColor(FColor(235, 80, 70));
+
+	bool OrdIsRoofTool(EOrderTool Tool)
+	{
+		return Tool == EOrderTool::RoofArea || Tool == EOrderTool::NoRoofArea || Tool == EOrderTool::ClearRoofArea;
+	}
 
 	uint64 OrdMix(uint64 Seed, uint64 Value)
 	{
@@ -209,6 +218,9 @@ namespace
 			case EOrderTool::Hunt: return FColor(230, 90, 70);
 			case EOrderTool::Slaughter: return FColor(190, 60, 60);
 			case EOrderTool::BlueprintArea: return FColor(90, 170, 255);
+			case EOrderTool::RoofArea: return FColor(110, 200, 255);
+			case EOrderTool::NoRoofArea: return FColor(235, 80, 70);
+			case EOrderTool::ClearRoofArea: return FColor(160, 160, 170);
 			default: return FColor(255, 255, 255);
 		}
 	}
@@ -241,6 +253,9 @@ namespace
 			case EOrderTool::Tame: return TEXT("Tame");
 			case EOrderTool::Hunt: return TEXT("Hunt");
 			case EOrderTool::Slaughter: return TEXT("Slaughter");
+			case EOrderTool::RoofArea: return TEXT("Add roof area");
+			case EOrderTool::NoRoofArea: return TEXT("No roof area");
+			case EOrderTool::ClearRoofArea: return TEXT("Remove roof area");
 			default: return TEXT("Build");
 		}
 	}
@@ -272,6 +287,9 @@ namespace
 			case EOrderTool::Slaughter: return TEXT("Slaughter");
 			case EOrderTool::BlueprintArea: return TEXT("BlueprintArea");
 			case EOrderTool::BlueprintPaste: return TEXT("BlueprintPaste");
+			case EOrderTool::RoofArea: return TEXT("RoofArea");
+			case EOrderTool::NoRoofArea: return TEXT("NoRoofArea");
+			case EOrderTool::ClearRoofArea: return TEXT("ClearRoofArea");
 		}
 		return TEXT("?");
 	}
@@ -1336,6 +1354,18 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 			Say(FString::Printf(TEXT("Growing zone %d x %d: %s"), Rect.sizeX, Rect.sizeY, *OrdCapital(Crop.label())));
 			break;
 		}
+		case EOrderTool::RoofArea:
+		case EOrderTool::NoRoofArea:
+		case EOrderTool::ClearRoofArea:
+		{
+			// The roof areas (docs/design/roofs.md "Roof areas"): 1 roof here, 2 keep it open, 0 no mark.
+			const uint8 Mark = Tool == EOrderTool::RoofArea ? 1 : (Tool == EOrderTool::NoRoofArea ? 2 : 0);
+			Submit(colony::SetRoofAreaCommand{Rect, Mark});
+			Say(Mark == 1 ? FString::Printf(TEXT("Roof area %d x %d: builders put a roof up where walls hold it"), Rect.sizeX, Rect.sizeY)
+				: Mark == 2 ? FString::Printf(TEXT("No roof area %d x %d: builders take built roofs off"), Rect.sizeX, Rect.sizeY)
+							: FString(TEXT("Roof area marks removed")));
+			break;
+		}
 		case EOrderTool::LandingZone:
 		case EOrderTool::RemoveLandingZone:
 		{
@@ -2295,6 +2325,12 @@ UStaticMesh* UOrdersSubsystem::GetMarkMesh(int32 Kind, int32 TopCm)
 		case OrdAnimalRing:
 			Ring(OrdAnimalColor);
 			break;
+		case OrdRoofRing:
+			Ring(OrdRoofColor);
+			break;
+		case OrdNoRoofRing:
+			Ring(OrdNoRoofColor);
+			break;
 		default:
 			Ring(OrdZoneColor);
 			break;
@@ -2452,6 +2488,20 @@ void UOrdersSubsystem::RebuildMarks(const USimSubsystem& Bridge)
 		++Stats.AnimalZoneCells;
 	}
 
+	// The roof areas while a roof tool is in hand (docs/design/roofs.md "Roof areas"): blue rings where a roof goes up,
+	// red where it stays open. Upper levels' marks sit on their floors.
+	if (OrdIsRoofTool(Tool))
+	{
+		for (const colony::CellPos& Cell : Snapshot.roofAreaBuild)
+		{
+			Place(OrdRoofRing, 0, Cell.x, Cell.y, 6.0 + 300.0 * Cell.level, nullptr);
+		}
+		for (const colony::CellPos& Cell : Snapshot.roofAreaRemove)
+		{
+			Place(OrdNoRoofRing, 0, Cell.x, Cell.y, 6.0 + 300.0 * Cell.level, nullptr);
+		}
+	}
+
 	// The allowed area being painted (docs/design/areas.md): a blue ring on each of its cells while an area tool is in hand.
 	if (AreaToolArea != 0 && (Tool == EOrderTool::PaintArea || Tool == EOrderTool::EraseArea))
 	{
@@ -2568,6 +2618,7 @@ void UOrdersSubsystem::RefreshOverlay()
 			Signature = OrdMix(Signature, OrdCellKey(Cell.x, Cell.y) ^ 0x67726F77ULL);
 		}
 		Signature = OrdMix(Signature, Snapshot.landingZoneChanges ^ 0x4C414E44ULL);
+		Signature = OrdMix(Signature, OrdIsRoofTool(Tool) ? (Snapshot.roofAreaChanges ^ 0x524F4F46ULL) : 0ULL);
 		Signature = OrdMix(Signature, ZonePick ^ 0x5049434BULL);
 		for (const colony::CellPos& Cell : Snapshot.animalZoneCells)
 		{
@@ -3327,6 +3378,9 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Remove zone"), EOrderTool::RemoveZone, TEXT("Drag over zone cells to take them out of their zones"));
 		AddTool(TEXT("Landing zone"), EOrderTool::LandingZone, TEXT("Drag where shuttles may set down"));
 		AddTool(TEXT("Remove landing zone"), EOrderTool::RemoveLandingZone, TEXT("Drag over landing zone cells to take them out"));
+		AddTool(TEXT("Add roof area"), EOrderTool::RoofArea, TEXT("Drag a roof area: builders put a roof up where walls or columns hold it (closed rooms get one by themselves)"));
+		AddTool(TEXT("Remove roof area"), EOrderTool::ClearRoofArea, TEXT("Drag over roof area cells to take the marks off (built roofs stay)"));
+		AddTool(TEXT("No roof area"), EOrderTool::NoRoofArea, TEXT("Drag a no-roof area: builders take built roofs off and closed rooms there stay open to the sky"));
 	}
 	else if (!OpenCategory.IsEmpty())
 	{
@@ -3582,7 +3636,8 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 					const FColor Color = OrdToolColor(Tile.TileTool);
 					Draw->AddCircle(IconCentre, IconSize * 0.45f, IM_COL32(Color.R, Color.G, Color.B, 255), 24, 3.0f * Scale);
 					if (Tile.TileTool == EOrderTool::Cancel || Tile.TileTool == EOrderTool::Deconstruct || Tile.TileTool == EOrderTool::RemoveZone ||
-						Tile.TileTool == EOrderTool::RemoveFloor || Tile.TileTool == EOrderTool::RemoveLandingZone || Tile.TileTool == EOrderTool::CancelEarth)
+						Tile.TileTool == EOrderTool::RemoveFloor || Tile.TileTool == EOrderTool::RemoveLandingZone || Tile.TileTool == EOrderTool::CancelEarth ||
+						Tile.TileTool == EOrderTool::NoRoofArea || Tile.TileTool == EOrderTool::ClearRoofArea)
 					{
 						const float R = IconSize * 0.3f;
 						Draw->AddLine(ImVec2(IconCentre.x - R, IconCentre.y - R), ImVec2(IconCentre.x + R, IconCentre.y + R), IM_COL32(Color.R, Color.G, Color.B, 255), 3.0f * Scale);
@@ -3785,6 +3840,11 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			{
 				ColonyHud::Title(TEXT("Animal zone"));
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Drag rectangles. Then pick the zone for animals in the Animals tab. Ring it with fence (Structure) and a fence gate to make a pen they can't leave."));
+			}
+			else if (Tool == EOrderTool::RoofArea || Tool == EOrderTool::NoRoofArea || Tool == EOrderTool::ClearRoofArea)
+			{
+				ColonyHud::Title(OrdToolLabel(Tool));
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Blue rings: a roof goes up there (builders, Construction work). Red rings: kept open, built roofs come off. Closed rooms are marked by themselves. A roof needs a wall or column within 6.9 m."));
 			}
 			else if (Tool == EOrderTool::LandingZone)
 			{

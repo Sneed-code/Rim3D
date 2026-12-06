@@ -1,6 +1,18 @@
 # Status
 
-Updated 2026-12-05.
+Updated 2026-12-06.
+
+Roof areas, roof view, tucked shirts, bow hand, geysers (sneed, 2026-12-06; sim, Unreal, data; `roofs.md` "Roof areas",
+`controls.md`, `clothes-draw.md` "Tucked in", `bows.md`, `power.md`): **builders now put roofs up**: a room closed by walls
+is marked for a roof by itself and colonists with Construction roof it (RimWorld's 65 ticks a cell, 9 cells a build).
+Zone tab **Add roof area**, **Remove roof area** and **No roof area** (builders take built roofs off). **\** in the
+overseer view shows roofs, ceilings and upper floors (off at the start, rebindable under Controls); hidden roofs still
+shade and shelter, and shown ones leave the roof off the room a selected colonist is in. **Shirts tuck into trousers**
+(nothing of a skin-layer top is drawn below the legwear's top edge, on every body shape). **The bow's string hand sits on
+the nock** before the draw, then pulls back to full draw. **No block warnings** with a weapon that can't block. **Steam
+geysers**: about 5 a standard map (was 2), and a geothermal generator now goes right over one and makes power (nothing
+had set the vents before). **Vanometric power cell** needs the new very late research "vanometric power" (after the
+starship reactor).
 
 Caravans walk the land (sneed, 2026-12-05; sim; `outland.md` step 3 part 4): **a caravan's colonists now walk on
 past the map's edge, out over the land, until they are 150 m out**, then they are on the world map. Coming home they

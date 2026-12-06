@@ -309,9 +309,13 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     if (d.has("building.climb") && rect.level + 1 >= Map::kLevels) {
         return "there is no level above " + constructionCellText(cell) + " to climb to";
     }
+    const bool needsGeyser = d.flag("power.needsGeyser");
     for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
         for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
             const CellPos c{x, y, rect.level};
+            if (needsGeyser && !map_.geyser(c)) {
+                return "it goes right over a steam geyser";  // RimWorld's PlaceWorker_OnSteamGeyser
+            }
             if (upperFloor) {
                 // An upper floor goes on open air, where it would be held up (docs/design/levels.md).
                 if (upperFloors_ == nullptr || !map_.inBounds(c) || c.level < 1) {
@@ -334,7 +338,8 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 const CellRect old = fp != nullptr ? fp->rect() : CellRect{};
                 const bool inside = fp != nullptr && old.minX >= rect.minX && old.minY >= rect.minY &&
                                     old.minX + old.sizeX <= rect.minX + rect.sizeX && old.minY + old.sizeY <= rect.minY + rect.sizeY;
-                if (!inside || !canReplace(def, things_.registry().get<Thing>(there).def)) {
+                const bool geyser = needsGeyser && defs_.get(things_.registry().get<Thing>(there).def).flag("building.geyser");
+                if (!geyser && (!inside || !canReplace(def, things_.registry().get<Thing>(there).def))) {
                     return "there is a building at " + constructionCellText(c);
                 }
             }
@@ -447,6 +452,19 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     for (const Entity planned : replacedPlans) {
         std::string ignored;
         cancel(planned, ignored);
+    }
+    if (d.flag("power.needsGeyser")) {
+        // The plan takes the steam geyser's place; its vent stays (Map::geyser), and respawnGeysers puts the geyser back
+        // if the plan is cancelled or the generator comes down.
+        for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+            for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                const Entity there = map_.buildingAt(CellPos{x, y, rect.level});
+                if (there != kNoEntity && defs_.get(things_.registry().get<Thing>(there).def).flag("building.geyser")) {
+                    things_.destroy(there);
+                }
+            }
+        }
+        overBuilt = true;  // the vent's ground stays as it is
     }
 
     // The plan marks its ground to be dug or filled flat; a builder does that earthwork first, when it starts on
@@ -1118,9 +1136,72 @@ Entity Construction::replacedBy(Entity building) const {
     return kNoEntity;
 }
 
+void Construction::respawnGeysers() {
+    if (!geyserVentsFound_) {
+        geyserVentsFound_ = true;
+        geyserVents_.clear();
+        for (int y = 0; y < map_.height(); ++y) {
+            for (int x = 0; x < map_.width(); ++x) {
+                if (map_.geyser(CellPos{x, y, 0}) && !map_.geyser(CellPos{x - 1, y, 0}) && !map_.geyser(CellPos{x, y - 1, 0})) {
+                    geyserVents_.push_back(CellPos{x, y, 0});
+                }
+            }
+        }
+    }
+    if (geyserVents_.empty()) {
+        return;
+    }
+    DefId geyserDef;
+    for (const CellPos& vent : geyserVents_) {
+        bool free = true;
+        for (int y = vent.y; y < vent.y + 2 && free; ++y) {
+            for (int x = vent.x; x < vent.x + 2; ++x) {
+                const CellPos c{x, y, 0};
+                if (!map_.inBounds(c) || map_.buildingAt(c) != kNoEntity || siteAt(c) != kNoEntity) {
+                    free = false;
+                    break;
+                }
+            }
+        }
+        if (!free) {
+            continue;
+        }
+        if (!geyserDef.valid()) {
+            geyserDef = defs_.idOf("Things", "SteamGeyser");
+            if (!geyserDef.valid()) {
+                return;
+            }
+        }
+        things_.spawn(geyserDef, vent);
+    }
+}
+
 bool Construction::afterLoad(std::string& error) {
     siteAt_.clear();
     entt::registry& reg = things_.registry();
+    // The vents (Map::geyser) are not saved: under every steam geyser and every geothermal generator, built or planned.
+    for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
+        const Def& d = defs_.get(thing.def);
+        if (d.flag("building.geyser") || d.flag("power.needsGeyser")) {
+            const CellRect r = footprint.rect();
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                    map_.setGeyser(CellPos{x, y, 0}, true);
+                }
+            }
+        }
+    }
+    for (const auto [e, thing, site] : reg.view<const Thing, const ConstructionSite>().each()) {
+        if (defs_.get(thing.def).flag("power.needsGeyser")) {
+            const CellRect r = site.rect();
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                    map_.setGeyser(CellPos{x, y, 0}, true);
+                }
+            }
+        }
+    }
+    geyserVentsFound_ = false;
     std::vector<Entity> sites;
     for (const Entity e : reg.view<ConstructionSite>()) {
         sites.push_back(e);

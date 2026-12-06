@@ -115,7 +115,11 @@ campfire) shine while they have fuel ([fuel.md](fuel.md)).
 Wood-fired 1000 W (63 wood a day), chemfuel 1000 W (75 capacity, 4.5 a day, unverified), solar 1700 W, wind
 1700 W (blocked by obstacles), geothermal 3600 W (needs a geyser). Battery 1000 Wd, half kept. The electric
 stove (350 W), smithy (210), machining table (250) and hi-tech research bench (250) draw power and do nothing
-without it. Geysers are set with `Map::setGeyser`; S8 map generation places them and they are not saved.
+without it. Geysers are set with `Map::setGeyser`; map generation sets the vents under each `SteamGeyser` (2026-12-06: before
+that nothing set them, so no generator ever ran). A geothermal generator is planned exactly over a geyser (RimWorld's
+PlaceWorker_OnSteamGeyser): the plan takes the geyser's place, and `Construction::respawnGeysers` (every 60 steps) puts it
+back when the plan is cancelled or the generator comes down. The vents are not saved: a loaded game sets them again
+under every geyser and geothermal generator, built or planned.
 
 ## Not here
 
