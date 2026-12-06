@@ -417,11 +417,56 @@ def build_command(engine, threads=None):
     return cmd
 
 
+BUILD_STEP = re.compile(r"\[(\d+)/(\d+)\]")
+TICK_SECONDS = 15
+
+
+def build_progress(log_text):
+    """(n, m) from the last UBT '[n/m]' line of the build log, or None."""
+    found = BUILD_STEP.findall(log_text)
+    return (int(found[-1][0]), int(found[-1][1])) if found else None
+
+
+def fmt_elapsed(seconds):
+    seconds = int(seconds)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def progress_line(done, total, names, elapsed, compile_nm=None):
+    """'Step 3 of 12 (25%), garments-fit + makehuman-clips, 4:05' (+ 'compiling 120/800 (15%)')."""
+    shown = done + 1 if names and done < total else done
+    pct = int(100 * done / total) if total else 100
+    parts = [f"Step {min(shown, total)} of {total} ({pct}%)"]
+    if names:
+        parts.append(" + ".join(names))
+    if compile_nm:
+        n, m = compile_nm
+        parts.append(f"compiling {n}/{m} ({int(100 * n / m) if m else 0}%)")
+    parts.append(fmt_elapsed(elapsed))
+    return ", ".join(parts)
+
+
 def build(engine, threads=None):
     jobs = f"{threads} jobs" if threads else "the build governor sets the pace"
     say(f"building the game ({jobs}); log in game/Saved/ArtSteps/logs/build.log")
     started = time.time()
-    code = run_logged(build_command(engine, threads), STATE_DIR / "logs" / "build.log")
+    log_path = STATE_DIR / "logs" / "build.log"
+    done = threading.Event()
+
+    def tick():
+        while not done.wait(TICK_SECONDS):
+            try:
+                text = log_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            say("  " + progress_line(0, 1, ["build"], time.time() - started, build_progress(text)))
+
+    ticker = threading.Thread(target=tick, daemon=True)
+    ticker.start()
+    try:
+        code = run_logged(build_command(engine, threads), log_path)
+    finally:
+        done.set()
     say(f"build {'ok' if code == 0 else 'FAILED'} in {time.time() - started:.0f} s")
     return code == 0
 
@@ -635,6 +680,9 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             stamps.setdefault(name, {})["failed"] = fingerprint(step)
         save_stamps(stamps)
 
+    total = sum(1 for d in decisions if d[1] in ("run", "covered"))
+    began = time.time()
+    last_tick = [began]
     try:
         while True:
             start_ready()
@@ -647,6 +695,10 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             try:
                 name, outcome, log = results.get(timeout=1)
             except queue.Empty:
+                if time.time() - last_tick[0] >= TICK_SECONDS and total > 1:
+                    last_tick[0] = time.time()
+                    say("  " + progress_line(len(finished & {d[0]["name"] for d in decisions if d[1] in ("run", "covered")}), total,
+                                             list(running), time.time() - began))
                 continue  # wakes now and then for Ctrl+C and to retry steps that waited for RAM
             if outcome == "interrupted":
                 raise KeyboardInterrupt
