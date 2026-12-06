@@ -2,6 +2,14 @@
 
 Ideas parked for later. Newest first. Move an item into a stage plan when it's picked up.
 - Batch 19 uses (2026-12-04, `docs/design/codex-models.md` "Batch 19", `vehicles.md` "Not done"): war-cluster effects (psychic droner, weather controller, smoke spewer, sun blocker, EMI dynamo, mech assembler making machines), cryptosleep, the chemreactor's endless chemfuel, dance parties at the lightball and loudspeaker, bong drugs, relics in reliquaries, slab-bed and emanator moods, the animal pulser, serums; quad bike bumps and jumps, skids, passengers, fuel, AI riders; a second chitin colour for the insects' markings; psychic distortion effect uses.
+- Models still missing or placeholder (sneed 2026-12-06, screenshot 10: "ancient walls... drums harp aren't in"), for the next
+  Codex / Neon batch: **AncientWall** (ruins' walls draw as plain grey code boxes; needs a weathered concrete/stone wall
+  model or material set: straight, corner, broken end), **Hoopstone** ring (def points at SM_Hoopstone, never made:
+  no Rim3D_Codex folder), and code-built placeholders Wall, Fence, PowerConduit, Bridge/HeavyBridge, Cooler and Vent
+  (Autodoor and Cooler Codex models exist but are not wired). Drum, Harp, Piano, Harpsichord and Telescope **are**
+  imported on the PC (Generated/Buildings/<Name>, 2026-12-06 check); in game the planned drum shows as a blue box (the
+  blueprint ghost) and the locked ones' tiles are faint: check the built drum draws its model, and its light-leather
+  tint isn't washing it white. Cargo pods small/medium/large made 2026-12-06 (`tools/codex_assets/CargoPod*.md`).
 - Bows next (2026-12-02, `docs/design/bows.md`): the limbs bending as the string is drawn, a quiver on the back the next arrow is taken from, and the short blue-feathered arrow that shows through the archer's right hip in the gun range (not a bow part; find what draws it).
 - Batch 18 uses (2026-12-03, `docs/design/codex-models.md` "Batch 18", `aircraft.md` "Not yet"): genes (growth vat, assembler, extractor, gene bank), deathrest, subcore scanners, holding platform entities, the mech booster, psychic shock and insanity lances, the power beam targeter, hemogen, the lectern and pew in rituals, the skullspike mood; aircraft: building or buying machines, AI pilots for raiders' drones, landing pads as buildings, shot-off parts, gunship passengers and pilots drawn.
 - Batch 17 uses (2026-12-02, `docs/design/codex-models.md` "Batch 17", `monsters.md` "Remnant breacher"): energy shields (the shield belt, the breacher's innate 250 hp shield) and the breacher's smokepop; the thump cannon's forced miss radius; burial in graves; mech gestation, subcores, band nodes and bandwidth (binders); toxifier pollution; wastepack atomizing; sleep accelerator's faster sleep.

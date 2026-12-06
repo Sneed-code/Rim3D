@@ -121,3 +121,13 @@ rebuilt from the walls when a game loads (the thick roof from the seed's map; th
   of the cell below ([levels.md](levels.md)); roof collapse is M3 ([roofs.md](roofs.md)).
 - **Mining and terrain edits**: the code that mines rock must call `Regions::markDirty` (it does
   already for the regions), and leaves `Roof::Thick` alone.
+
+## Hinged doors and the autodoor (sneed 2026-12-06)
+
+- Doors swing on hinges in Unreal (`BuildingSubsystem` AnimateDoors, a quarter turn about the leaf's edge); only defs with
+  `visual.doorMotion: "slide"` (the autodoor) slide.
+- Doors close over `closeTicks` (45, as they open) instead of in one step; the powered autodoor slides shut slowly over
+  `autoCloseTicks` (120, ours). Needed while closing, a door opens on from where it is (`Door::progress`, 16 units a step).
+- A powered autodoor opens ahead for friends (colonists, their animals, visitors; not prisoners or raiders) walking a
+  path through it within `autoOpenReach` (4 m, ours), so they don't stop. Sitting or sleeping pawns don't walk, so they
+  never open it.

@@ -65,6 +65,11 @@ public:
             if (jobs.storedPriority(item) >= best && !wantsOtherZone(jobs, item)) {
                 return;
             }
+            // A chunk lies where it is until the player marks it to be hauled (sneed 2026-12-06, RimWorld's chunks).
+            if (!reg.all_of<HaulMarked>(item) && jobs.storedPriority(item) == StoragePriority::Unstored &&
+                thingNeedsHaulMark(jobs.defs().get(reg.get<Thing>(item).def))) {
+                return;
+            }
             out.push_back(WorkCandidate{JobTarget{item, CellPos{}}, levelDistSq(pos.x - at.x, pos.y - at.y, pos.level - at.level), 0, 0, false,
                                         CellPos{}});
         });

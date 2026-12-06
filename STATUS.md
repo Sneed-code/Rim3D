@@ -8,6 +8,16 @@ a 16 m blast with a fireball), and raiders may fire one at you from 6 km away. *
 burning liquid napalm. **The tunnel wyrm**, a burrowing hive centipede that dives underground, tunnels under walls and
 bursts up under its prey, knocking them down; and a new hive warrior model. Hives are dressed with 18 kinds of jelly
 combs, eggs, cocoons and resin. Models by Neon and Codex (`tools/neon_assets`, `tools/codex_assets`). Also lands batch 19.
+Orders, doors and notices (sneed, 2026-12-06; sim, Unreal, data; `orders.md` "Drafted menu, Allow, Haul things and
+Prioritize", `rooms.md` "Hinged doors and the autodoor"): **the drafted right-click menu now stays open** until you click
+away, press Esc or undraft. **Doors swing on hinges**; only the autodoor slides, and a powered one **opens ahead for
+friends** so they don't stop, slides shut slowly and opens again from where it is. Selected items and bodies get an
+**Allow** tile (forbidden ones show a small red X in the overseer view); **chunks wait for "Haul things"** (blue ring)
+before going to a stockpile. **Right clicking a job with colonists selected lists "Prioritize ..." lines.** Needs bars
+are all one colour and size, libido last. Stairs need a free cell at their foot. Notices are colour coded (good news
+white), fade after 20 to 60 s and never stay. The map's edge line is gone over water and no longer glows. A build drag
+that is all red says why. Three Codex cargo pods (small, medium, large) fall for drop events. Missing models listed in
+BACKLOG.
 
 Caravans walk the land (sneed, 2026-12-05; sim; `outland.md` step 3 part 4): **a caravan's colonists now walk on
 past the map's edge, out over the land, until they are 150 m out**, then they are on the world map. Coming home they

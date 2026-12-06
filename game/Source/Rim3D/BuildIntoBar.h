@@ -19,6 +19,12 @@ namespace BuildIntoBar
 	 *  kNoEntity for nothing or more than a building). */
 	void Draw(UWorld* World, USimSubsystem& Bridge, colony::Entity Selected, float Scale);
 
+	/** The Allow tile (a hand: green tick allowed, red cross forbidden) for selected items and bodies, and the Haul things
+	 *  tile (a blue ring once marked) for selected chunks, in the same corner (sneed 2026-12-06, RimWorld's forbid and haul
+	 *  gizmos). Only in the overseer view. Sends colony::ThingMarkCommand. */
+	void DrawMarks(UWorld* World, USimSubsystem& Bridge, const TArray<colony::Entity>& Selected, float Scale);
+	int64 MarkFramesDrawn();
+
 	/** How many frames the bar has been drawn, and how many tiles it showed last (smoke tests). */
 	int64 FramesDrawn();
 	int32 LastTileCount();

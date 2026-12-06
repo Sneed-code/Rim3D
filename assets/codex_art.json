@@ -2981,6 +2981,30 @@
     "FlameR"
    ]
   },
+  "CargoPodSmall": {
+   "kind": "building",
+   "size": [
+    0.8,
+    0.8,
+    1.1
+   ]
+  },
+  "CargoPodMedium": {
+   "kind": "building",
+   "size": [
+    1.2,
+    1.2,
+    1.6
+   ]
+  },
+  "CargoPodLarge": {
+   "kind": "building",
+   "size": [
+    1.8,
+    1.8,
+    2.1
+   ]
+  },
   "Vehicle_QuadBike": {
    "kind": "building",
    "def": "Vehicle_QuadBike",
@@ -7683,6 +7707,36 @@
     "fbx": "assets/raw/codex/Apparel_PackJumpNeon/Apparel_PackJumpNeon_FlameR_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Apparel_PackJumpNeon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "credit": "Codex (our own model): a dropped cargo pod, drawn only (no def)",
+   "art": {
+    "name": "CargoPodSmall",
+    "fbx": "assets/raw/codex/CargoPodSmall/CargoPodSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CargoPodSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "credit": "Codex (our own model): a dropped cargo pod, drawn only (no def)",
+   "art": {
+    "name": "CargoPodMedium",
+    "fbx": "assets/raw/codex/CargoPodMedium/CargoPodMedium_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CargoPodMedium",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "credit": "Codex (our own model): a dropped cargo pod, drawn only (no def)",
+   "art": {
+    "name": "CargoPodLarge",
+    "fbx": "assets/raw/codex/CargoPodLarge/CargoPodLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CargoPodLarge",
     "normalOpenGL": true
    }
   },

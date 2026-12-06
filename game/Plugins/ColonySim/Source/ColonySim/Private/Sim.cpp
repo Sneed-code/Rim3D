@@ -436,6 +436,19 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;
     });
+    // A powered autodoor opens ahead for friends only (sneed 2026-12-06): the colony's own pawns and animals, and visitors;
+    // not prisoners, raiders or wild animals. Asleep, seated or downed pawns don't walk, so never ask.
+    movement_->setDoorOpensAhead([this](Entity door, Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        if (defs_->get(reg.get<Thing>(door).def).integer("door.openSpeedFactor", 1) <= 1 || !power_->running(door)) {
+            return false;
+        }
+        if (reg.all_of<Prisoner>(pawn)) {
+            return false;
+        }
+        const Faction* side = reg.try_get<Faction>(pawn);
+        return side == nullptr || side->id == kPlayerFaction || reg.all_of<Visitor>(pawn);
+    });
     health_->setAsleep([this](Entity pawn) {
         const Worker* worker = things_->registry().try_get<Worker>(pawn);
         return worker != nullptr && jobIsLyingDown(worker->job);
@@ -1688,6 +1701,40 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
+        entt::registry& reg = things_->registry();
+        const Entity thing = mark->thing;
+        const bool item = things_->spawned(thing) && reg.all_of<StackCount, Thing>(thing);
+        const Health* body = things_->spawned(thing) ? reg.try_get<Health>(thing) : nullptr;
+        const bool corpse = body != nullptr && body->dead;
+        if (!item && !corpse) {
+            commandFailed(id, "only an item or a body can be marked");
+            return;
+        }
+        const bool needsHaul = item && thingNeedsHaulMark(defs_->get(reg.get<Thing>(thing).def));
+        if (mark->mark == ThingMark::Haul) {
+            if (!needsHaul) {
+                commandFailed(id, "that is hauled anyway; only chunks wait for a haul mark");
+                return;
+            }
+            if (mark->on) {
+                reg.emplace_or_replace<HaulMarked>(thing);
+            } else {
+                reg.remove<HaulMarked>(thing);
+            }
+            return;
+        }
+        if (needsHaul) {
+            commandFailed(id, "a chunk can't be forbidden; mark it to be hauled instead");
+            return;
+        }
+        if (mark->on) {
+            reg.emplace_or_replace<Forbidden>(thing);
+        } else {
+            reg.remove<Forbidden>(thing);
+        }
+        return;
+    }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&command)) {
         entt::registry& reg = things_->registry();
         if (!things_->spawned(setRepair->thing) || !reg.all_of<Footprint, HitPoints>(setRepair->thing) ||
@@ -1709,7 +1756,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             called != nullptr && called->defending && !called->drafted) {
             fighters_->standDown(workHere->pawn);
         }
-        if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error)) {
+        if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error, workHere->task)) {
             commandFailed(id, error);
         }
         return;
@@ -3080,6 +3127,19 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         jobs_->fuel().step();  // fuel burns by the day
     }
     { SimLap lap(profile_, "jobs"); jobs_->step(); }
+    // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
+    {
+        entt::registry& reg = things_->registry();
+        std::vector<Entity> stored;
+        for (const auto [item, pos] : reg.view<const HaulMarked, const Position>().each()) {
+            if (zones_->stockpileAt(cellOf(pos)) != nullptr) {
+                stored.push_back(item);
+            }
+        }
+        for (const Entity item : stored) {
+            reg.remove<HaulMarked>(item);
+        }
+    }
     if (calendar) {
         // after the jobs, which leave caravan members alone; before movement walks them
         { SimLap lap(profile_, "caravans"); caravans_->step(); }
@@ -3631,7 +3691,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.autoRefuel = fuel->autoRefuel;
             view.fillOrdered = fuel->fillOrdered;
         }
+        view.forbidden = reg.all_of<Forbidden>(entity);
+        view.haulMarked = reg.all_of<HaulMarked>(entity);
         if (const StackCount* stack = reg.try_get<StackCount>(entity)) {
+            view.needsHaulMark = defs_->get(reg.get<Thing>(entity).def).flag("designateHaulable", false);
             view.stackCount = stack->count;
         }
         if (const Spoilage* spoilage = reg.try_get<Spoilage>(entity)) {
@@ -4818,6 +4881,12 @@ uint64_t Sim::stateHash() const {
             h.add(static_cast<uint64_t>(door->progress));
             h.add(static_cast<uint64_t>(door->hold));
             h.add(door->open);
+        }
+        if (reg.all_of<Forbidden>(e)) {
+            h.add(std::string_view("forbidden").size());
+        }
+        if (reg.all_of<HaulMarked>(e)) {
+            h.add(std::string_view("haulMarked").size());
         }
         if (const PowerPart* power = reg.try_get<PowerPart>(e)) {
             h.add(power->on);

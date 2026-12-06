@@ -533,6 +533,8 @@ struct SaveEntity {
     std::optional<Window> window;                // section "windows" (docs/design/windows.md)
     std::optional<MovePlan> movePlan;            // section "workHere": M ordered this building moved
     std::optional<SaveMark> noRepair;            // section "workHere": R switched repair off for this building
+    std::optional<SaveMark> forbidden;           // section "marks": the player forbade this item or corpse
+    std::optional<SaveMark> haulMarked;          // section "marks": a chunk marked to be hauled
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
     std::optional<SaveMark> unowned;             // section "owners": not the colony's building
 };
@@ -1431,6 +1433,11 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("rot", c.rot);
             ar.value("cancel", c.cancel);
             ar.require(static_cast<int>(c.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        } else if constexpr (std::is_same_v<Type, ThingMarkCommand>) {
+            ar.value("thing", c.thing);
+            ar.value("mark", c.mark);
+            ar.value("on", c.on);
+            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::Haul), "the save file has a bad thing mark");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -1442,6 +1449,9 @@ void saveCommandTail(Ar& ar, Type& c) {
         } else if constexpr (std::is_same_v<Type, PrioritizeWorkCommand>) {
             ar.value("pawn", c.pawn);
             ar.group("cell", [&] { saveCell(ar, c.cell); });
+            if (ar.sectionVersion() >= 13) {  // "commands" section 13: the menu's task
+                ar.text("task", c.task);
+            }
         } else if constexpr (std::is_same_v<Type, JumpCommand>) {
             ar.value("pawn", c.pawn);
         } else if constexpr (std::is_same_v<Type, SlideCommand>) {
@@ -3865,7 +3875,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 12, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 13, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4692,6 +4702,10 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
+    ar.section("marks", 1, [&] {  // the player's forbid and haul marks on things (sneed 2026-12-06)
+        saveParts(ar, "forbidden", e, &SaveEntity::forbidden, [&](SaveMark&) {});
+        saveParts(ar, "haulMarked", e, &SaveEntity::haulMarked, [&](SaveMark&) {});
+    });
     // New sections go here, at the end.
 }
 
@@ -4937,6 +4951,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<NoRepair>(e)) {
         out.noRepair = SaveMark{};
+    }
+    if (reg.all_of<Forbidden>(e)) {
+        out.forbidden = SaveMark{};
+    }
+    if (reg.all_of<HaulMarked>(e)) {
+        out.haulMarked = SaveMark{};
     }
     if (reg.all_of<Unowned>(e)) {
         out.unowned = SaveMark{};
@@ -5411,6 +5431,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.noRepair) {
         reg.emplace<NoRepair>(entity);
+    }
+    if (e.forbidden) {
+        reg.emplace<Forbidden>(entity);
+    }
+    if (e.haulMarked) {
+        reg.emplace<HaulMarked>(entity);
     }
     if (e.unowned) {
         reg.emplace<Unowned>(entity);
