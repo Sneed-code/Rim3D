@@ -863,7 +863,8 @@ void UHorizonSubsystem::BuildEdgeLine()
 	TArray<FColor> Colors;
 	const double W = Land->mapWidth();
 	const double H = Land->mapHeight();
-	const FColor Color = FLinearColor(0.85f, 0.82f, 0.7f).ToFColor(false);
+	// Unlit, so a soft grey: the old near-white glowed at night.
+	const FColor Color = FLinearColor(0.42f, 0.4f, 0.34f).ToFColor(false);
 	const auto Add = [&](double X, double Y, double OX, double OY)
 	{
 		const double Z = (Land->at(X + OX * 0.01, Y + OY * 0.01).ground + 0.03) * 100.0;
@@ -879,15 +880,30 @@ void UHorizonSubsystem::BuildEdgeLine()
 	const auto Side = [&](double XA, double YA, double XB, double YB, double OX, double OY)
 	{
 		const int32 Steps = FMath::Max(1, FMath::RoundToInt(FMath::Max(FMath::Abs(XB - XA), FMath::Abs(YB - YA))));
+		// No line where there is water on either side of the edge (sneed 2026-12-06, screenshot 9): under the water it was a
+		// black seam through the lake, and out of it a glowing white strip.
+		const auto Wet = [&](double X, double Y)
+		{
+			return Land->at(X + OX * 0.15, Y + OY * 0.15).hasWater() || Land->at(X - OX * 0.5, Y - OY * 0.5).hasWater() ||
+				Land->at(X + OX * 2.0, Y + OY * 2.0).hasWater();
+		};
 		int32 Prev = Add(XA, YA, OX, OY);
+		bool bPrevWet = Wet(XA, YA);
 		for (int32 K = 1; K <= Steps; ++K)
 		{
 			const double T = static_cast<double>(K) / Steps;
-			const int32 Next = Add(XA + (XB - XA) * T, YA + (YB - YA) * T, OX, OY);
-			// Both windings: seen from above whichever way the side runs.
-			Triangles.Append({Prev, Next, Prev + 1, Prev + 1, Next, Next + 1});
-			Triangles.Append({Prev, Prev + 1, Next, Prev + 1, Next + 1, Next});
+			const double X = XA + (XB - XA) * T;
+			const double Y = YA + (YB - YA) * T;
+			const int32 Next = Add(X, Y, OX, OY);
+			const bool bWet = Wet(X, Y);
+			if (!bWet && !bPrevWet)
+			{
+				// Both windings: seen from above whichever way the side runs.
+				Triangles.Append({Prev, Next, Prev + 1, Prev + 1, Next, Next + 1});
+				Triangles.Append({Prev, Prev + 1, Next, Prev + 1, Next + 1, Next});
+			}
 			Prev = Next;
+			bPrevWet = bWet;
 		}
 	};
 	Side(0.0, 0.0, W, 0.0, 0.0, -1.0);

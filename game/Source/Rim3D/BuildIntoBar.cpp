@@ -22,6 +22,7 @@
 namespace
 {
 	int64 GBuildIntoFrames = 0;
+	int64 GBuildIntoMarkFrames = 0;
 	int32 GBuildIntoTiles = 0;
 	colony::Entity GBuildIntoLast = colony::kNoEntity;
 
@@ -115,6 +116,140 @@ namespace
 namespace BuildIntoBar
 {
 	int64 FramesDrawn() { return GBuildIntoFrames; }
+	int64 MarkFramesDrawn() { return GBuildIntoMarkFrames; }
+
+	void DrawMarks(UWorld* World, USimSubsystem& Bridge, const TArray<colony::Entity>& Selected, float Scale)
+	{
+		const colony::Sim* Sim = Bridge.GetSim();
+		UOrdersSubsystem* Orders = World ? World->GetSubsystem<UOrdersSubsystem>() : nullptr;
+		if (!Sim || !Orders || Selected.IsEmpty() || Orders->IsBuildMenuOpen())
+		{
+			return;
+		}
+		// What is selected: items and bodies take Allow, chunks take Haul things; buildings and the living take neither.
+		TArray<colony::Entity> Allowable;
+		TArray<colony::Entity> Haulable;
+		int32 Forbidden = 0;
+		int32 Marked = 0;
+		for (const colony::Entity Thing : Selected)
+		{
+			const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Thing);
+			if (!View)
+			{
+				continue;
+			}
+			const bool bItem = View->category == colony::ThingCategory::Item && View->stackCount > 0;
+			const bool bBody = View->category == colony::ThingCategory::Pawn && View->dead;
+			if (bItem && View->needsHaulMark)
+			{
+				Haulable.Add(Thing);
+				Marked += View->haulMarked ? 1 : 0;
+			}
+			else if (bItem || bBody)
+			{
+				Allowable.Add(Thing);
+				Forbidden += View->forbidden ? 1 : 0;
+			}
+		}
+		if (Allowable.IsEmpty() && Haulable.IsEmpty())
+		{
+			return;
+		}
+		const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+		const float Tile = 84.0f * Scale;
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + 8.0f * Scale, ColonyHud::AboveBar(Viewport, Scale)), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+		const ImGuiWindowFlags Flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
+			ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBackground;
+		if (!ImGui::Begin("##ThingMarkBar", nullptr, Flags))
+		{
+			ImGui::End();
+			return;
+		}
+		++GBuildIntoMarkFrames;
+		ImDrawList* DrawList = ImGui::GetWindowDrawList();
+		const auto TileButton = [&](const char* Id, const TCHAR* IconName, const TCHAR* Label, bool bOn, const ImVec4& Badge, bool bCross, const TCHAR* Tip)
+		{
+			ImGui::PushID(Id);
+			const ImVec2 Min = ImGui::GetCursorScreenPos();
+			const ImVec2 Max(Min.x + Tile, Min.y + Tile);
+			const bool bClicked = ImGui::InvisibleButton("##mark", ImVec2(Tile, Tile));
+			const bool bHovered = ImGui::IsItemHovered();
+			DrawList->AddRectFilled(Min, Max, ImGui::GetColorU32(bHovered ? ColonyHud::ButtonHover() : ColonyHud::PanelBg()), 4.0f * Scale);
+			DrawList->AddRect(Min, Max, ImGui::GetColorU32(bOn ? ColonyHud::Accent() : ColonyHud::ButtonBorder()), 4.0f * Scale, FMath::Max(1.0f, Scale));
+			const float LabelHeight = ImGui::GetTextLineHeight();
+			const float IconSize = Tile - LabelHeight - 10.0f * Scale;
+			const ImVec2 IconCentre(Min.x + Tile * 0.5f, Min.y + 4.0f * Scale + IconSize * 0.5f);
+			if (UTexture* Icon = HudIcons::Get(IconName, IconSize))
+			{
+				HudIcons::Draw(DrawList, Icon, IconCentre, IconSize);
+			}
+			// The badge top right: a green tick or a red cross (Allow), a blue ring (Haul things marked).
+			const ImVec2 B(Max.x - Tile * 0.2f, Min.y + Tile * 0.2f);
+			const float R = Tile * 0.12f;
+			const ImU32 BadgeColour = ImGui::GetColorU32(Badge);
+			const float Thick = FMath::Max(2.0f, 3.5f * Scale);
+			if (bCross)
+			{
+				DrawList->AddLine(ImVec2(B.x - R, B.y - R), ImVec2(B.x + R, B.y + R), BadgeColour, Thick);
+				DrawList->AddLine(ImVec2(B.x - R, B.y + R), ImVec2(B.x + R, B.y - R), BadgeColour, Thick);
+			}
+			else if (FCString::Strcmp(IconName, TEXT("order_allow")) == 0)
+			{
+				DrawList->AddLine(ImVec2(B.x - R, B.y), ImVec2(B.x - R * 0.3f, B.y + R * 0.8f), BadgeColour, Thick);
+				DrawList->AddLine(ImVec2(B.x - R * 0.3f, B.y + R * 0.8f), ImVec2(B.x + R, B.y - R), BadgeColour, Thick);
+			}
+			else if (bOn)
+			{
+				DrawList->AddCircle(B, R, BadgeColour, 24, Thick);
+			}
+			const FTCHARToUTF8 Utf8(Label);
+			const float LabelWidth = ImGui::CalcTextSize(Utf8.Get()).x;
+			DrawList->AddText(ImVec2(Min.x + (Tile - LabelWidth) * 0.5f, Max.y - LabelHeight - 3.0f * Scale), ImGui::GetColorU32(ColonyHud::TextMain()), Utf8.Get());
+			if (bHovered)
+			{
+				ImGui::BeginTooltip();
+				ImGui::PushTextWrapPos(ImGui::GetFontSize() * 20.0f);
+				ImGui::TextColored(ColonyHud::TextMain(), "%s", TCHAR_TO_UTF8(Tip));
+				ImGui::PopTextWrapPos();
+				ImGui::EndTooltip();
+			}
+			ImGui::PopID();
+			return bClicked;
+		};
+		bool bFirst = true;
+		if (!Allowable.IsEmpty())
+		{
+			const bool bAllAllowed = Forbidden == 0;
+			if (TileButton("allow", TEXT("order_allow"), TEXT("Allow"), bAllAllowed, bAllAllowed ? ImVec4(0.35f, 0.85f, 0.35f, 1.0f) : ImVec4(0.9f, 0.2f, 0.2f, 1.0f), !bAllAllowed,
+					bAllAllowed ? TEXT("Allowed: colonists may haul it, use it, eat it or build with it. Click to forbid it.")
+								: TEXT("Forbidden: colonists leave it alone. Click to allow it.")))
+			{
+				for (const colony::Entity Thing : Allowable)
+				{
+					Orders->SubmitCommand(colony::ThingMarkCommand{Thing, colony::ThingMark::Forbid, bAllAllowed});
+				}
+			}
+			bFirst = false;
+		}
+		if (!Haulable.IsEmpty())
+		{
+			if (!bFirst)
+			{
+				ImGui::SameLine(0.0f, 6.0f * Scale);
+			}
+			const bool bAllMarked = Marked == Haulable.Num();
+			if (TileButton("haul", TEXT("work_hauling"), TEXT("Haul things"), bAllMarked, ImVec4(0.3f, 0.6f, 1.0f, 1.0f), false,
+					bAllMarked ? TEXT("Marked: a hauler takes it to a stockpile that accepts it. Click to take the mark off.")
+							   : TEXT("Chunks lie where they are. Click to have it hauled to a stockpile that accepts it.")))
+			{
+				for (const colony::Entity Thing : Haulable)
+				{
+					Orders->SubmitCommand(colony::ThingMarkCommand{Thing, colony::ThingMark::Haul, !bAllMarked});
+				}
+			}
+		}
+		ImGui::End();
+	}
 	int32 LastTileCount() { return GBuildIntoTiles; }
 
 	void Draw(UWorld* World, USimSubsystem& Bridge, colony::Entity Selected, float Scale)

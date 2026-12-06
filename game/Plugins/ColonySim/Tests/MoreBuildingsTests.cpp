@@ -1,6 +1,7 @@
 // The autodoor, the flood light and the vitals monitor (docs/design/autodoor-lights-monitor.md).
 #include "ColonySim/Defs.h"
 #include "ColonySim/Doors.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
@@ -9,6 +10,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 
 #include <doctest.h>
@@ -136,4 +138,105 @@ TEST_CASE("Vitals monitor: it counts only powered and beside the bed") {
         sim.stepMany(3);
         CHECK(sim.jobs().bedMonitored(bed) == c.expect);
     }
+}
+
+// The powered autodoor opens ahead (sneed 2026-12-06): for a friend walking at it, it is open before the pawn reaches
+// it, so the pawn never stops; a raider still waits at its edge. Once nobody needs it, it slides shut slowly, and a pawn
+// coming meanwhile opens it again from where it is.
+namespace {
+
+struct MoreAheadRun {
+    bool waited = false;       // the pawn stood still before the door with its walk not done
+    float openAtEdge = -1.0f;  // how far open the door was when the pawn was a metre off
+    Entity door = kNoEntity;
+};
+
+MoreAheadRun moreAheadWalk(bool raider, std::unique_ptr<Sim>* keep = nullptr) {
+    MoreAheadRun run;
+    // A wall with the door its only way through; the solar generator stands south of it, joined by conduit.
+    auto owned = moreSim(true, CellPos{30, 31, 0});
+    Sim& sim = *owned;
+    for (int x = 4; x <= 40; ++x) {
+        if (x != 20) {
+            sim.things().spawn("Wall", CellPos{x, 24, 0});
+        }
+    }
+    run.door = sim.things().spawn("Autodoor", CellPos{20, 24, 0});
+    for (int x = 20; x <= 30; ++x) {
+        sim.things().spawn("PowerConduit", CellPos{x, 25, 0});
+    }
+    for (int y = 26; y <= 30; ++y) {
+        sim.things().spawn("PowerConduit", CellPos{30, y, 0});  // up to the generator's corner at (30,31)
+    }
+    sim.step();
+    const Entity pawn = sim.things().spawn("Human", CellPos{20, 20, 0});
+    if (raider) {
+        sim.things().registry().emplace_or_replace<Faction>(pawn, Faction{7});
+    }
+    std::vector<CellPos> path;
+    if (!sim.pathfinder().findPath(CellPos{20, 20, 0}, CellPos{20, 28, 0}, path)) {
+        return run;
+    }
+    const Position start = sim.things().registry().get<Position>(pawn);
+    sim.things().registry().get<Mover>(pawn).walkTo(start.x, start.y, path);
+    Snapshot snap;
+    for (int i = 0; i < 600 && !sim.things().registry().get<Mover>(pawn).arrived(); ++i) {
+        sim.step();
+        const Position& at = sim.things().registry().get<Position>(pawn);
+        const Mover& mover = sim.things().registry().get<Mover>(pawn);
+        if (at.y < 24.0f && at.y > 21.0f && i > 5 && mover.vx * mover.vx + mover.vy * mover.vy < 1.0e-8f) {
+            run.waited = true;
+        }
+        if (run.openAtEdge < 0.0f && at.y >= 23.0f - 0.3f) {
+            sim.writeSnapshot(snap);
+            run.openAtEdge = snap.find(run.door)->doorOpen;
+        }
+    }
+    if (keep != nullptr) {
+        *keep = std::move(owned);
+    }
+    return run;
+}
+
+}  // namespace
+
+TEST_CASE("Autodoor: powered, it opens ahead of a friend walking at it, not of a raider") {
+    const MoreAheadRun friendRun = moreAheadWalk(false);
+    CHECK(friendRun.openAtEdge == doctest::Approx(1.0f));
+    CHECK_FALSE(friendRun.waited);
+    const MoreAheadRun raiderRun = moreAheadWalk(true);
+    CHECK(raiderRun.openAtEdge < 0.5f);
+    CHECK(raiderRun.waited);
+}
+
+TEST_CASE("Autodoor: it slides shut slowly, and opens again from where it is for someone coming") {
+    std::unique_ptr<Sim> owned;
+    const MoreAheadRun run = moreAheadWalk(false, &owned);
+    CHECK(owned != nullptr);
+    if (!(owned != nullptr)) {
+        return;
+    }
+    Sim& sim = *owned;
+    const DoorNumbers n = DoorNumbers::read(sim.defs());
+    for (int i = 0; i < n.closeDelaySteps + 3 && sim.things().registry().get<Door>(run.door).open; ++i) {
+        sim.step();
+    }
+    Door door = sim.things().registry().get<Door>(run.door);
+    CHECK_FALSE(door.open);
+    sim.stepMany(n.autoCloseSteps / 2);
+    door = sim.things().registry().get<Door>(run.door);
+    const int half = door.progress;
+    CHECK(half > 0);
+    CHECK(half < n.openSteps * Door::kUnits);
+    // Someone walks back through: the door opens on from half way (faster than from shut).
+    const Entity pawn = sim.things().spawn("Human", CellPos{20, 21, 0});
+    std::vector<CellPos> path;
+    CHECK(sim.pathfinder().findPath(CellPos{20, 21, 0}, CellPos{20, 28, 0}, path));
+    if (!(sim.pathfinder().findPath(CellPos{20, 21, 0}, CellPos{20, 28, 0}, path))) {
+        return;
+    }
+    const Position start = sim.things().registry().get<Position>(pawn);
+    sim.things().registry().get<Mover>(pawn).walkTo(start.x, start.y, path);
+    sim.step();
+    CHECK(sim.things().registry().get<Door>(run.door).progress > half);
 }

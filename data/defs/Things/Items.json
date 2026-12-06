@@ -94,6 +94,7 @@
   },
   {
     "defName": "ChunkBase", "visual": {"parts": [{"shape": "sphere", "radius": 0.28, "height": 0.3, "at": [0, 0, 0], "color": [0.55, 0.53, 0.5]}]}, "parent": "ItemBase", "abstract": true, "stackLimit": 1,
+    "designateHaulable": true,
     "unverified": ["stats.marketValue", "stats.flammability"],
     "stats": { "maxHitPoints": 300, "marketValue": 0, "mass": 20, "flammability": 0 }
   },

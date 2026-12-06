@@ -387,8 +387,16 @@ TEST_CASE("Doors: a pawn waits for a closed door to open, then the door stays op
     CHECK(roomsDoor(sim, door).open);
     sim.writeSnapshot(snap);
     CHECK(snap.find(door)->doorOpen == 1.0f);
-    sim.stepMany(numbers.closeDelaySteps + 5);
+    for (int i = 0; i < numbers.closeDelaySteps + 5 && roomsDoor(sim, door).open; ++i) {
+        sim.step();
+    }
     CHECK_FALSE(roomsDoor(sim, door).open);
+    // It swings shut over closeSteps (sneed 2026-12-06), no longer in one step: caught just after it starts to close.
+    sim.step();
+    sim.writeSnapshot(snap);
+    CHECK(snap.find(door)->doorOpen > 0.0f);
+    CHECK(snap.find(door)->doorOpen < 1.0f);
+    sim.stepMany(numbers.closeSteps + 2);
     sim.writeSnapshot(snap);
     CHECK(snap.find(door)->doorOpen == 0.0f);
 }

@@ -641,6 +641,17 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				Look.SlideCm = FMath::Max(Look.SlideCm, Part.Slide);
 			}
 		}
+		if (Look.bDoor && Look.bHasSliding && Def.text("visual.doorMotion") != "slide")
+		{
+			Look.bHingedDoor = true;
+			for (const VisualMesh::FPart& Part : Look.Parts)
+			{
+				if (Part.Slide > 0.0f)
+				{
+					Look.HingeCm = Part.At.X - FMath::Abs(Part.Size.X) * 0.5f;  // the leaf's west edge
+				}
+			}
+		}
 		Look.MaxPieces = FMath::Max(1, static_cast<int32>(Def.integer("visual.pieces", 1)));
 		Look.LayerCm = static_cast<float>(Def.number("visual.layer", 0.1)) * 100.0f;
 		Look.StackLimit = FMath::Max(1, static_cast<int32>(Def.integer("stackLimit", 1)));
@@ -657,6 +668,11 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				if (!Look.bDoor)
 				{
 					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f;
+				}
+				else if (Look.bHingedDoor)
+				{
+					const FBoxSphereBounds Leaf = Look.ArtMesh->GetBounds();
+					Look.HingeCm = static_cast<float>(Leaf.Origin.X - Leaf.BoxExtent.X);  // the model leaf's own edge
 				}
 			}
 			else
@@ -1125,6 +1141,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		FTransform Base;
 		FVector Direction;
 		float SlideCm;
+		bool bHinged;
+		float HingeCm;
 	};
 	TArray<FPendingDoor> Pending;
 	struct FPendingRotor
@@ -1299,7 +1317,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				if (Look.Sliding)
 				{
 					const int32 Index = Add(LookId, BldSliding, Look.Sliding, false, false, true, Placed, BldDamageOf(View));
-					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm});
+					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
+						DefLook->bHingedDoor, DefLook->HingeCm});
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
 				{
@@ -1395,6 +1414,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.Base = Door.Base;
 		Slot.Direction = Door.Direction;
 		Slot.SlideCm = Door.SlideCm;
+		Slot.bHinged = Door.bHinged;
+		Slot.HingeCm = Door.HingeCm;
 		Slot.Shown = 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
 		Chunk.Doors.Add(static_cast<colony::Entity>(Door.Id));
@@ -1469,7 +1490,18 @@ void UBuildingSubsystem::AnimateDoors()
 		}
 		Slot.Shown = Open;
 		FTransform Moved = Slot.Base;
-		Moved.AddToTranslation(Slot.Direction * (Open * Slot.SlideCm));
+		if (Slot.bHinged)
+		{
+			// Swung on its hinge, a quarter turn when wide open (an ease in and out, as a hand pushes a door).
+			const float Eased = Open * Open * (3.0f - 2.0f * Open);
+			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(-90.0f * Eased));
+			const FVector Hinge(Slot.HingeCm, 0.0, 0.0);
+			Moved = FTransform(Swing, Hinge - Swing.RotateVector(Hinge)) * Slot.Base;
+		}
+		else
+		{
+			Moved.AddToTranslation(Slot.Direction * (Open * Slot.SlideCm));
+		}
 		Slot.Component->UpdateInstanceTransform(Slot.Index, Moved, false, false, true);
 		Touched.Add(Slot.Component);
 	}

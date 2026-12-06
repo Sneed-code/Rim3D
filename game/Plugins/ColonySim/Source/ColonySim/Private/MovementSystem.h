@@ -14,6 +14,7 @@ namespace colony {
 
 class Lights;
 class Map;
+struct Mover;
 class TraitBook;
 class Weather;
 
@@ -40,6 +41,8 @@ public:
     void setWeather(const Weather* weather) { weather_ = weather; }
     // How many times faster a door opens than a plain one (an autodoor with power: 4); 1 if none set.
     void setDoorSpeed(std::function<int(Entity)> speed) { doorSpeed_ = std::move(speed); }
+    // Whether `door` opens ahead for `pawn` walking towards it (a powered autodoor and a friend, Doors.h); none if not set.
+    void setDoorOpensAhead(std::function<bool(Entity door, Entity pawn)> ahead) { doorOpensAhead_ = std::move(ahead); }
     // How tall a pawn is, metres, which decides how deep water is for it (docs/design/water.md); 1.8 if none set.
     void setBodyHeight(std::function<float(Entity)> height) { bodyHeight_ = std::move(height); }
     void step(entt::registry& registry, Map& map);
@@ -81,6 +84,8 @@ private:
     std::function<float(Entity)> speedFactor_;
     const Weather* weather_ = nullptr;
     std::function<int(Entity)> doorSpeed_;
+    std::function<bool(Entity, Entity)> doorOpensAhead_;
+    void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step
 };

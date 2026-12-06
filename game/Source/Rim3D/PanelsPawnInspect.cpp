@@ -718,19 +718,17 @@ void UPanelsSubsystem::DrawPawnNeeds(USimSubsystem& Bridge, const colony::ThingV
 				ImGui::Dummy(ImVec2(1.0f, 6.0f * Scale));
 			}
 		};
+		// Every need the same: one colour, one bar size, one text size; libido last (sneed 2026-12-06).
 		Need(TEXT("Food"), View.food, Cyan, BarWide);
 		Need(TEXT("Rest"), View.rest, Cyan, BarWide);
 		Need(TEXT("Recreation"), View.joy, Cyan, BarWide);
+		Need(TEXT("Comfort"), View.comfort, Cyan, BarWide);
+		Need(TEXT("Outdoors"), View.outdoors, Cyan, BarWide);
 		if (View.libido >= 0.0f)
 		{
-			Need(TEXT("Libido"), View.libido, View.libido >= 0.999f ? ImVec4(0.85f, 0.3f, 0.45f, 1.0f) : ImVec4(0.75f, 0.45f, 0.65f, 1.0f), BarWide);
+			Need(TEXT("Libido"), View.libido, Cyan, BarWide);
 			ColonyHud::Tip(TEXT("Fills over three days. Lovin lowers it; full, they are sexually frustrated."));
 		}
-		ImGui::Dummy(ImVec2(1.0f, 4.0f * Scale));
-		ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 0.85f);
-		Need(TEXT("Comfort"), View.comfort, Cyan, BarWide * 0.65f);
-		Need(TEXT("Outdoors"), View.outdoors, Cyan, BarWide * 0.65f);
-		ImGui::PopFont();
 
 		ImGui::TableNextColumn();
 		if (View.mood >= 0.0f)

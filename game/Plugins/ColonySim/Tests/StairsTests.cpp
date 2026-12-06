@@ -630,3 +630,28 @@ TEST_CASE("Stairs: an upper corner wall whose two sides stand is built from the 
     CHECK(std::abs(stand.x - 10) <= 1);
     CHECK(std::abs(stand.y - 10) <= 1);
 }
+
+// sneed 2026-12-06: the foot of the stairs needs a free cell to step on from; a wall there, built or planned, refuses them.
+TEST_CASE("Stairs: they can't be planned with a wall, built or planned, on the cell in front of their foot") {
+    auto sim = stairsSim();
+    std::string error;
+    const DefDatabase& defs = sim->defs();
+    const DefId stairs = defs.idOf("Things", "Stairs");
+    const DefId wall = defs.idOf("Things", "Wall");
+    const DefId wood = defs.idOf("Things", "WoodLog");
+    const auto footOf = [](CellPos at) {
+        return levelLinksOf(footprintRect(at, 1, 3, Rot4::North), Rot4::North, kNoEntity, 0.6f).front().low;
+    };
+    // A built wall at the foot.
+    const CellPos a{40, 40, 0};
+    sim->things().spawn("Wall", footOf(a));
+    CHECK(sim->construction().placeBlueprint(stairs, wood, a, Rot4::North, error) == kNoEntity);
+    CHECK(error.find("foot of the stairs") != std::string::npos);
+    // A planned wall at the foot.
+    const CellPos b{20, 20, 0};
+    CHECK(sim->construction().placeBlueprint(wall, wood, footOf(b), Rot4::North, error) != kNoEntity);
+    CHECK(sim->construction().placeBlueprint(stairs, wood, b, Rot4::North, error) == kNoEntity);
+    CHECK(error.find("foot of the stairs") != std::string::npos);
+    // A free foot: fine.
+    CHECK(sim->construction().placeBlueprint(stairs, wood, CellPos{10, 30, 0}, Rot4::North, error) != kNoEntity);
+}

@@ -1314,6 +1314,17 @@ struct SetColonistTraitsCommand {
 struct PrioritizeWorkCommand {
     Entity pawn = kNoEntity;
     CellPos cell;
+    std::string task;  // a task picked from the right-click menu (JobSystem::workHereOptions); empty = the closest work
+};
+
+// The Allow (hand) and Haul buttons on a selected thing (sneed 2026-12-06, RimWorld's forbid and "haul things"): Forbid
+// sets or clears Forbidden on an item or corpse; Haul sets or clears HaulMarked on a thing whose def needs the mark
+// (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid).
+enum class ThingMark : uint8_t { Forbid, Haul };
+struct ThingMarkCommand {
+    Entity thing = kNoEntity;
+    ThingMark mark = ThingMark::Forbid;
+    bool on = false;
 };
 
 // R on a selected building: whether constructors repair it when it is damaged (on unless switched off). Fails for
@@ -1399,7 +1410,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
-                             SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand>;
+                             SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
+                             ThingMarkCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

@@ -146,3 +146,20 @@ Selection rings are half as thick as before. A building marked to be taken down 
 turns red while it is selected. Drafted pawns have no red ring. A double click on a thing in the overseer view selects
 every thing of the same kind on screen: plans pick plans of that building (blueprints and frames), built ones built ones,
 people and animals those of the same side.
+
+## Drafted menu, Allow, Haul things and Prioritize (sneed 2026-12-06)
+
+- **The drafted right-click menu stays open** until the player right clicks elsewhere, presses Esc, left clicks
+  something else or the pawn is undrafted. It no longer closes on the click that opened it (ImGui sees Unreal's click a
+  frame late, so the menu only "arms" once both mouse buttons have been seen up). A target that walks off keeps its line.
+- **Allow** (`ThingMarkCommand` Forbid, sim `Forbidden`): items and bodies that can be hauled show an Allow tile (hand
+  icon, `assets/ui/icons/order_allow.png`, from game-icons.net "hand" by Lorc, CC BY 3.0) when selected. Everything is
+  allowed by default. A forbidden thing gets a small red X over it, drawn in the overseer view only, and colonists
+  leave it alone (work givers skip it through `avoiding()`; other factions ignore the mark). Kept in saves.
+- **Haul things** (`ThingMarkCommand` Haul, sim `HaulMarked`): chunks (stone, slag: `designateHaulable` on ChunkBase)
+  are left where they lie, as in RimWorld, until marked. A marked chunk has a blue ring (overseer view only) and goes
+  to a stockpile that takes it, then the mark goes. Chunks can't be forbidden. Carried one at a time, in the hands.
+- **Prioritize** with undrafted colonists selected: a right click lists one "Prioritize <task> <thing>" line per job
+  there (`JobSystem::workHereOptions`: blueprints, plans, repairs, sowing, hauling, ...), and picking one sends
+  `PrioritizeWorkCommand` with that task. With one line only it still shows the menu.
+- A build drag that is all red now says why ("Can't: ...") where the plan count was.

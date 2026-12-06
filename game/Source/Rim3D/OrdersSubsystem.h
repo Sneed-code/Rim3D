@@ -294,6 +294,10 @@ public:
 	// (attack, arrest, rescue, capture, tend), RimWorld's drafted orders. An enemy on its feet is attacked at once.
 	bool OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingView& Target, const FVector2D& Screen);
 	bool IsDraftMenuOpen() const { return DraftMenu.Num() > 0; }
+	/** Sends a command from another HUD piece (the Allow and Haul tiles), shown at once while paused. */
+	void SubmitCommand(colony::Command Command) { Submit(MoveTemp(Command)); FlushIfPaused(); }
+	/** Closes the right-click orders menu; false if none was open. */
+	bool CloseDraftMenu() { const bool bWas = DraftMenu.Num() > 0; DraftMenu.Reset(); return bWas; }
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);
 	void DrawHostileResponse(const colony::ThingView& View);
@@ -412,12 +416,21 @@ private:
 	struct FDraftMenuOption
 	{
 		FString Label;
-		int32 Kind = 0;  // 0 attack, else 1 + colony::DraftOrder
+		int32 Kind = 0;  // 0 attack, else 1 + colony::DraftOrder; KindWork for an undrafted colonist's "Prioritize ..."
 		colony::Entity Target = colony::kNoEntity;
+		FString Task;  // KindWork: the giver's task (colony::JobSystem::WorkHereOption)
+		colony::CellPos Cell;
 	};
+	static constexpr int32 DraftMenuKindWork = -1;
 	TArray<FDraftMenuOption> DraftMenu;
 	FVector2D DraftMenuAt = FVector2D::ZeroVector;
 	bool bDraftMenuFresh = false;
+	/** The menu takes clicks only once every button that opened it is seen up (ImGui gets the opening right press a frame
+	 *  late, which used to close it at once: sneed 2026-12-06 "only shows for a split second"). */
+	bool bDraftMenuArmed = false;
+	/** The menu is for drafted colonists (attack, arrest...) or undrafted ones (Prioritize ...); it closes once none is selected. */
+	bool bDraftMenuForDrafted = true;
+	bool OpenWorkMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, colony::CellPos Cell);
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
 	float BuildNavHeight = 0.0f;

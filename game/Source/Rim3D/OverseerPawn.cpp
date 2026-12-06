@@ -326,9 +326,9 @@ void AOverseerPawn::OnClearPressed()
 	{
 		return;
 	}
-	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && Orders->CancelTool())
+	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && (Orders->CloseDraftMenu() || Orders->CancelTool()))
 	{
-		return;
+		return;  // an open right-click menu closes first, keeping the selection
 	}
 	if (UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
 	{

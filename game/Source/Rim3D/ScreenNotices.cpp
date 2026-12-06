@@ -38,7 +38,7 @@ void ScreenNotices::Add(const FString& Text, const FColor& Color, float Seconds,
 	FScreenNotice Notice;
 	Notice.Text = Text;
 	Notice.Color = Color;
-	Notice.Until = FPlatformTime::Seconds() + FMath::Max(1.0f, Seconds);
+	Notice.Until = FPlatformTime::Seconds() + FMath::Clamp(Seconds, 1.0f, 60.0f);  // never longer than a minute (sneed 2026-12-06)
 	Notice.Key = Key;
 	GScreenNoticeList.Add(Notice);
 	while (GScreenNoticeList.Num() > ScreenNoticeMax)
