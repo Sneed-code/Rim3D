@@ -716,6 +716,26 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     return 0
 
 
+def quick_edit_off(mode):
+    """Console mode with Quick Edit cleared (a click in the window would otherwise pause all output). Extended flags
+    must stay set or Windows ignores the change."""
+    return (mode & ~0x0040) | 0x0080
+
+
+def disable_quick_edit():
+    """Stops a click inside this console from freezing the update. Only this console window, not the user's settings."""
+    if os.name != "nt":
+        return
+    try:
+        k = ctypes.windll.kernel32
+        h = k.GetStdHandle(-10)
+        mode = ctypes.c_uint32()
+        if k.GetConsoleMode(h, ctypes.byref(mode)):
+            k.SetConsoleMode(h, quick_edit_off(mode.value))
+    except Exception:
+        pass
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--list", action="store_true", help="show what would run, change nothing")
@@ -732,6 +752,7 @@ def main(argv=None):
     p.add_argument("--jobs", type=int, default=int(os.environ.get("RIM3D_ART_JOBS", DEFAULT_JOBS)),
                    help=f"Blender/Python art steps at once beside one Unreal step (default {DEFAULT_JOBS})")
     args = p.parse_args(argv)
+    disable_quick_edit()
 
     if args.list or args.adopt:
         return update(args)
