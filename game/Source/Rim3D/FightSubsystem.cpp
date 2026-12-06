@@ -626,14 +626,32 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	const ASimAnimalActor* Machine = Machines ? Machines->FindAnimal(Event.thing) : nullptr;
 	const colony::Def* GunDef = ShooterView && ShooterView->weapon.valid() && Bridge->GetDefs() ? &Bridge->GetDefs()->get(ShooterView->weapon) : nullptr;
-	if (GunDef && GunDef->flag("visual.flameStream"))
+	// The incinerator (visual.flameStream "napalm", sneed 2026-12-06) throws liquid burning gel, in anyone's hands.
+	const bool bNapalm = GunDef && GunDef->text("visual.flameStream") == "napalm";
+	if (GunDef && (GunDef->flag("visual.flameStream") || bNapalm))
 	{
-		FVector Target = Muzzle + (Machine ? Machine->GetActorForwardVector() : FVector::ForwardVector) * 400.0f;
+		const FVector Facing = Machine ? Machine->GetActorForwardVector()
+			: FVector(ShooterView->facingX, ShooterView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		FVector Target = Muzzle + Facing * (bNapalm ? 1200.0f : 400.0f);
+		// Where the sim's shot is going, when it is in flight: the stream follows it.
+		if (bNapalm && Event.target != colony::kNoEntity)
+		{
+			for (const colony::ProjectileView& Shot : Bridge->GetCurrentSnapshot().projectiles)
+			{
+				if (Shot.id == Event.target)
+				{
+					const FVector Way = FVector(Shot.vx, Shot.vy, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, Facing);
+					Target = Muzzle + Way * 1200.0f;
+					break;
+				}
+			}
+		}
 		if (ShooterView->fightTarget != colony::kNoEntity && Bridge->GetBlendedLocation(ShooterView->fightTarget, Target))
 		{
 			Target.Z += 70.0;
 		}
-		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>(); Blast && Blast->SpawnFlameStream(Muzzle, Target, 2.0f / 30.0f))
+		UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+		if (Blast && (bNapalm ? Blast->SpawnNapalmStream(Muzzle, Target, 2.0f / 30.0f) : Blast->SpawnFlameStream(Muzzle, Target, 2.0f / 30.0f)))
 		{
 			++Flashes;
 			return;  // the stream is the shot: no bullet tracer, no casing

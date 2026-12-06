@@ -491,6 +491,10 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         a.nextThink = now + 1;
         return true;
     }
+    if (a.burrow != BurrowPhase::None) {
+        a.nextThink = now + 1;  // the burrow has it (AnimalBurrow.cpp)
+        return true;
+    }
     const Entity enemy = a.enemy;
     const bool valid = enemy != kNoEntity && reg.valid(enemy) && reg.all_of<Position, Posture>(enemy) && things_.spawned(enemy);
     const bool dead = valid && fightDead(reg, enemy);
@@ -564,6 +568,10 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     }
     // Out of reach: run at it. The goal is set again when it has moved or the last walk is over.
     const float d = std::sqrt(fightDist2(pos.x, pos.y, target.x, target.y));
+    // A burrower far off digs in and comes up beside it instead (AnimalBurrow.cpp).
+    if (kind.burrower && target.level == 0 && startDive(e, a, kind, d, now)) {
+        return true;
+    }
     const bool moved = fightDist2(static_cast<float>(a.goal.x) + 0.5f, static_cast<float>(a.goal.y) + 0.5f, target.x, target.y) >
                        kFightRetarget * kFightRetarget;
     if (a.mode != AnimalMode::Chase || mover.arrived() || mover.gaveUp || moved) {

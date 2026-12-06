@@ -81,6 +81,15 @@ public:
 	 * into burning pools where it lands (sneed 2026-12-03: "scorchers ... spew out a stream of sustained napalm").
 	 */
 	bool SpawnFlameStream(const FVector& Muzzle, const FVector& Target, float Seconds);
+	// The incinerator's stream (sneed 2026-12-06: "photorealistic napalm like a liquid"): a rope of sticky orange gel
+	// arcing out from the nozzle, burning as it flies, splashing and pooling where it lands.
+	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
+	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
+	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	// The ridge of churned earth over a burrower tunnelling along under the ground (`Way` its heading on the ground).
+	void AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime);
+	// A cruise missile's lift-off at its launcher: the booster's flame and a wall of smoke rolling out of the flame trench.
+	void SpawnMissileLaunch(const FVector& Pad, const FVector& TrenchOut);
 	/** A big gun's muzzle flash: a hot tongue of flame out along `Direction`, `SizeCm` long, and a flash ball. */
 	bool SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm);
 
@@ -257,6 +266,9 @@ private:
 
 	void OnSimEvent(const colony::Event& Event);
 	void SpawnBlast(const FVector& Centre, const FVector& Ground, float RadiusM, bool bFire);
+	// On top of an ordinary blast, one of 10 m or more (the cruise missile): a rising mushroom of fire and smoke, a ground
+	// shock ring tens of metres wide, burning debris and a smoke column that hangs for a minute.
+	void SpawnMegaBlast(const FVector& Centre, const FVector& Ground, float RadiusM);
 	/** A live NiagaraFluids gas-simulation fireball here, when one may run (BlastFluid.cpp); false: use the flipbooks. */
 	bool SpawnFluidBlast(const FVector& Centre, float RadiusM);
 	void UpdateFluid(float DeltaTime);

@@ -17,6 +17,7 @@
 namespace colony {
 
 struct AnimalCare;
+class CombatSystem;
 class HealthSystem;
 class Husbandry;
 class Map;
@@ -64,6 +65,15 @@ enum class AnimalMode : uint8_t {
     Seized     // prey caught by a predator: frozen with fear until `until` (the predator renews it while it fights)
 };
 
+// A burrowing creature's way through the ground (the tunnel wyrm, docs/design/monsters.md "Burrowers"). Saved as a
+// number: don't reorder.
+enum class BurrowPhase : uint8_t {
+    None,    // above ground, as any animal
+    Dive,    // digging in where it stands (still on the map, its Burrow clip playing) for `burrowSteps`
+    Under,   // off the map, tunnelling at (`burrowX`, `burrowY`) towards its enemy for at most `burrowSteps`
+    Emerge   // burst up out of the ground (back on the map, its Emerge clip playing) for `burrowSteps`
+};
+
 // What an animal has against the colony. Anything but Calm is an enemy to the fighter AI.
 enum class AnimalTemper : uint8_t {
     Calm,
@@ -93,7 +103,15 @@ struct Animal {
     Entity enemy = kNoEntity;  // whom it chases, fights or has killed and eats (Chase, Fight, Feast, Gorge)
     int64_t temperUntil = 0;   // game second a Revenge or Manhunter temper ends
     int64_t huntAfter = 0;     // a predator looks for prey again from this game second
+    // Burrowers (a def with a `burrow` block): where it is in a dive, a tunnel or an emergence.
+    BurrowPhase burrow = BurrowPhase::None;
+    int burrowSteps = 0;       // steps left of the phase
+    float burrowX = 0.0f;      // metres: where it is under the ground (Under), level 0
+    float burrowY = 0.0f;
+    int64_t burrowAfter = 0;   // it may dig in again from this game second
 };
+
+struct BurrowView;  // Snapshot.h
 
 // The numbers (AnimalRules in data/defs/Rules/AnimalRules.json, all ours: RimWorld's animals have
 // no herd walking to copy).
@@ -213,6 +231,16 @@ public:
     // ---- Fights (AnimalFights.cpp, docs/design/animal-fights.md)
     // Melee is how animals bite and claw. Without it they only run.
     void setMelee(MeleeSystem* melee) { melee_ = melee; }
+    // The emergence of a burrower knocks down and hurts those over it (docs/design/monsters.md "Burrowers"). Null: it
+    // comes up harmlessly.
+    void setCombat(CombatSystem* combat) { combat_ = combat; }
+    // Burrowers under the ground now (off the map), in id order.
+    std::vector<BurrowView> burrows() const;
+    // Whether the animal is in a dive, a tunnel or an emergence (its own moves are the burrow's then).
+    bool burrowing(Entity animal) const;
+    // Counters for tests and simrun.
+    uint64_t dives() const { return dives_; }
+    uint64_t emergences() const { return emergences_; }
     // Something hurt `victim`: a hurt animal runs, fights back or turns manhunter; its herd runs.
     // Called by the combat code the moment the hit lands.
     void hurt(Entity victim, Entity attacker);
@@ -314,6 +342,20 @@ private:
         double lifeExpectancyDays = 0.0;
         bool predator = false;       // N5: hunts when hungry
         bool tusker = false;         // `race.manhunterOnDamage`
+        // Burrowing (`burrow` block, all ours: RimWorld has no burrowers): steps of the Burrow and Emerge clips, the
+        // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
+        // least `minDistance` off for it to dig in, and it comes up within `emergeDistance`; the burst as it comes up.
+        bool burrower = false;
+        int diveSteps = 60;
+        int emergeSteps = 48;
+        int maxUnderSteps = 900;
+        int burrowCooldown = 450;
+        float underSpeed = 0.15f;
+        float burrowMinDistance = 10.0f;
+        float emergeDistance = 1.5f;
+        float burstRadius = 1.8f;
+        float burstDamage = 0.0f;
+        DefId burstType;
         std::vector<Stage> stages;
     };
 
@@ -331,6 +373,9 @@ private:
     void beginChase(Entity e, Animal& a, const Kind& kind, Entity enemy, AnimalTemper temper, int64_t chaseUntil);
     bool chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     bool feastStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    bool startDive(Entity e, Animal& a, const Kind& kind, float enemyDistance, int64_t now);
+    void burrowStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    void emerge(Entity e, Animal& a, const Kind& kind, int64_t now);
     Entity nearestColonist(Entity e, float range) const;
     bool walkAt(Entity e, Animal& a, const Kind& kind, float x, float y, float speedShare, AnimalMode mode);
     float meatNutritionOf(Entity corpse) const;
@@ -388,6 +433,9 @@ private:
     Husbandry* husbandry_ = nullptr;
     Pathfinder* pathfinder_ = nullptr;
     MeleeSystem* melee_ = nullptr;
+    CombatSystem* combat_ = nullptr;
+    uint64_t dives_ = 0;
+    uint64_t emergences_ = 0;
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed
 };

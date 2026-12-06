@@ -195,6 +195,12 @@ enum class EventType : uint8_t {
                       // tile it flies to, `message` the place
     ShuttleLanded,    // it landed on the map of tile `amount` and let `count` out at `cell`; `message` the place (-1: home)
     ShuttleLost,      // it was shot down or lost before it left or landed; those inside got out at `cell`
+    BurrowDived,      // a burrower began to dig in at (x, y, z) (docs/design/monsters.md "Burrowers"): `thing` the creature,
+                      // `def` its def; it leaves the map when its dive is over (ThingDespawned)
+    BurrowEmerged,    // it burst up out of the ground at (x, y, z), back on the map (ThingSpawned came first): `count` how
+                      // many it threw off their feet
+    MissileLaunched,  // a cruise missile left its launcher (or was fired at the map from far away: `thing` none): `target` the
+                      // missile's shell, (x, y) where it will land, `amount` the steps until it does (docs/design/artillery.md)
 };
 
 // What stopped a projectile (ProjectileHit).

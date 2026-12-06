@@ -963,6 +963,12 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 			{
 				Turn = (bFlying ? FRotationMatrix::MakeFromX(Flight.GetSafeNormal()).ToQuat() : FQuat::Identity) * FQuat(FVector::ForwardVector, Seconds * 6.0f);
 			}
+			else if (Source.GetDefs()->get(View.def).flag("visual.noseUp"))
+			{
+				// A model built standing on its tail (the cruise missile, nose up +Z): its nose turned along the flight.
+				Turn = (bFlying ? FRotationMatrix::MakeFromX(Flight.GetSafeNormal()).ToQuat() : FQuat::Identity) *
+					FQuat::FindBetweenNormals(FVector::UpVector, FVector::ForwardVector);
+			}
 			else if (!Source.GetDefs()->get(View.def).has("thrown") && bFlying)
 			{
 				Turn = FRotationMatrix::MakeFromX(Flight.GetSafeNormal()).ToQuat();  // a shell flies nose first

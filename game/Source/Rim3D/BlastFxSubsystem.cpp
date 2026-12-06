@@ -617,6 +617,382 @@ bool UBlastFxSubsystem::SpawnFlameStream(const FVector& Muzzle, const FVector& T
 	return true;
 }
 
+bool UBlastFxSubsystem::SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 80)
+	{
+		return false;
+	}
+	++FlameStreamShots;
+	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	// Gel thrown at about 24 m/s (the sim's shot speed): it sags in a long arc under gravity, a rope rather than a cone.
+	const double Distance = FVector::Dist(Muzzle, Target);
+	const float Flight = FMath::Clamp(static_cast<float>(Distance) / 2400.0f, 0.06f, 0.75f);
+	const float Gravity = 980.0f;
+	const FVector Throw = (Target - Muzzle) / Flight + FVector(0.0, 0.0, 0.5f * Gravity * Flight);
+	const FVector Along = (Target - Muzzle).GetSafeNormal();
+	// The liquid itself: bright orange-yellow gel drops, small and close together along the rope, stretched along their
+	// flight so they read as a pouring stream; each trails a thin tongue of flame and a little black smoke.
+	const int32 Drops = 14;
+	for (int32 I = 0; I < Drops; ++I)
+	{
+		const float Lead = Seconds * static_cast<float>(I) / Drops;
+		FSprite& Gel = Add(EKind::Fire);
+		Gel.Age = -Lead;
+		Gel.Position = Muzzle;
+		Gel.Velocity = Throw + Random.VRand() * 18.0f;
+		Gel.Gravity = Gravity;
+		Gel.Drag = 0.0f;
+		Gel.Axis = Along;
+		Gel.Stretch = 2.6f;
+		Gel.StartCm = Random.FRandRange(7.0f, 10.0f);
+		Gel.EndCm = Random.FRandRange(14.0f, 20.0f);
+		Gel.Life = Flight * Random.FRandRange(1.0f, 1.08f);
+		Gel.FadeIn = 0.0f;
+		Gel.FrameFrom = 0.0f;
+		Gel.FrameTo = 3.0f;  // the flipbook's white-hot first frames: the gel glows
+		Gel.FireGain = FireGain * 2.2f;
+		Gel.Tint = BlastFuelSoot;
+		if (I % 2 == 0)
+		{
+			FSprite& Lick = Add(EKind::Fire);
+			Lick.Age = -Lead - 0.02f;
+			Lick.Position = Muzzle;
+			Lick.Velocity = Throw * 0.98f + Random.VRand() * 50.0f;
+			Lick.Gravity = Gravity * 0.9f;
+			Lick.StartCm = Random.FRandRange(16.0f, 24.0f);
+			Lick.EndCm = Random.FRandRange(70.0f, 110.0f);
+			Lick.Life = Flight * Random.FRandRange(1.0f, 1.3f);
+			Lick.FadeIn = 0.03f;
+			Lick.FrameFrom = Random.FRandRange(3.0f, 8.0f);
+			Lick.FrameTo = Lick.FrameFrom + 24.0f;
+			Lick.FireGain = FireGain * 1.3f;
+			Lick.Roll = Random.FRandRange(-30.0f, 30.0f);
+			Lick.Tint = BlastFuelSoot;
+		}
+	}
+	// The nozzle's pilot flame and the burst of gel catching as it leaves.
+	{
+		FSprite& Tongue = Add(EKind::Fire);
+		Tongue.Position = Muzzle + Along * 20.0f;
+		Tongue.Axis = Along;
+		Tongue.Stretch = 2.0f;
+		Tongue.StartCm = 22.0f;
+		Tongue.EndCm = 30.0f;
+		Tongue.Life = FMath::Max(Seconds, 0.05f) * 1.3f;
+		Tongue.FrameFrom = 0.0f;
+		Tongue.FrameTo = 6.0f;
+		Tongue.FireGain = FireGain * 2.0f;
+		Tongue.Tint = BlastFuelSoot;
+	}
+	// Where it lands: it splashes in burning drops and lies there as a sticky burning pool, every other shot.
+	const FVector Ground(Target.X, Target.Y, GroundZAt(Target) + 3.0);
+	if (FlameStreamShots % 2 == 0)
+	{
+		AddPool(Ground + FVector(Random.FRandRange(-50.0f, 50.0f), Random.FRandRange(-50.0f, 50.0f), 0.0f), Random.FRandRange(35.0f, 60.0f),
+			Random.FRandRange(5.0f, 9.0f), 1.0f, false);
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const float Angle = Random.FRandRange(0.0f, 2.0f * PI);
+			const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+			AddDrop(Ground + FVector(0.0, 0.0, 15.0), Out * Random.FRandRange(150.0f, 380.0f) + FVector(0.0, 0.0, Random.FRandRange(120.0f, 300.0f)),
+				Random.FRandRange(12.0f, 24.0f), Random.FRandRange(2.0f, 5.0f), false);
+		}
+	}
+	if (FlameStreamShots % 3 == 0)
+	{
+		FSprite& Smoke = AddFireSmoke(Ground + FVector(0.0, 0.0, 80.0), 60.0f, 0.6f);
+		Smoke.Life *= 0.8f;
+	}
+	return true;
+}
+
+void UBlastFxSubsystem::SpawnBurrowBurst(const FVector& Ground, float Strength)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 60)
+	{
+		return;
+	}
+	const float S = FMath::Clamp(Strength, 0.5f, 2.0f);
+	// Clods and earth thrown up round the hole, falling back as a brown haze; a ring of dust rolling out low.
+	for (int32 I = 0; I < 14; ++I)
+	{
+		const float Angle = Random.FRandRange(0.0f, 2.0f * PI);
+		const float Lean = Random.FRandRange(0.2f, 0.7f);
+		const FVector Dir = FVector(FMath::Cos(Angle) * Lean, FMath::Sin(Angle) * Lean, 1.0f).GetSafeNormal();
+		FSprite& Jet = Add(EKind::Smoke);
+		Jet.Position = Ground + Dir * 30.0f + FVector(0.0, 0.0, 10.0);
+		Jet.Velocity = Dir * Random.FRandRange(450.0f, 800.0f) * S;
+		Jet.Gravity = 980.0f;
+		Jet.Drag = 1.2f;
+		Jet.Wind = 0.3f;
+		Jet.StartCm = 25.0f * S;
+		Jet.EndCm = Random.FRandRange(110.0f, 160.0f) * S;
+		Jet.Life = Random.FRandRange(1.2f, 2.0f);
+		Jet.FadeIn = 0.02f;
+		Jet.Opacity = 0.9f;
+		Jet.FrameFrom = 2.0f;
+		Jet.FrameTo = 63.0f;
+		Jet.Spin = Random.FRandRange(-40.0f, 40.0f);
+		Jet.Tint = FLinearColor::LerpUsingHSV(BlastSoil, FLinearColor(0.06f, 0.045f, 0.03f), Random.FRand());
+	}
+	for (int32 I = 0; I < 12; ++I)
+	{
+		const float Angle = (I + Random.FRandRange(-0.3f, 0.3f)) / 12.0f * 2.0f * PI;
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		FSprite& Dust = Add(EKind::Smoke);
+		Dust.Position = Ground + Out * 50.0f + FVector(0.0, 0.0, 20.0);
+		Dust.Velocity = Out * Random.FRandRange(350.0f, 600.0f) * S;
+		Dust.Drag = 3.0f;
+		Dust.Gravity = -10.0f;
+		Dust.Wind = 0.6f;
+		Dust.StartCm = 60.0f * S;
+		Dust.EndCm = Random.FRandRange(200.0f, 280.0f) * S;
+		Dust.Life = Random.FRandRange(2.0f, 3.2f);
+		Dust.FadeIn = 0.05f;
+		Dust.Opacity = 0.6f;
+		Dust.Tint = BlastDust;
+	}
+	for (int32 I = 0; I < 10; ++I)
+	{
+		FSprite& Stone = Add(EKind::Spark);
+		FVector Dir = Random.VRand();
+		Dir.Z = FMath::Abs(Dir.Z) + 0.4f;
+		Stone.Position = Ground + FVector(0.0, 0.0, 15.0);
+		Stone.Velocity = Dir.GetSafeNormal() * Random.FRandRange(300.0f, 650.0f) * S;
+		Stone.Gravity = 980.0f;
+		Stone.Drag = 0.4f;
+		Stone.Life = Random.FRandRange(0.6f, 1.1f);
+		Stone.StartCm = Stone.EndCm = Random.FRandRange(3.0f, 6.0f);
+		Stone.FireGain = 0.0f;
+		Stone.Tint = BlastSoil;
+	}
+}
+
+void UBlastFxSubsystem::AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime)
+{
+	if (!EnsureScene() || DeltaTime <= 0.0f || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 120)
+	{
+		return;
+	}
+	// A low hump of earth heaving along over it: brown puffs kicked up just behind and to both sides, settling fast.
+	const int32 Count = FMath::Clamp(FMath::FloorToInt32(DeltaTime * 24.0f + Random.FRand()), 0, 4);
+	const FVector Side = FVector::CrossProduct(Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector), FVector::UpVector);
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const float Lateral = Random.FRandRange(-1.0f, 1.0f);
+		FSprite& Dirt = Add(EKind::Smoke);
+		Dirt.Position = Ground + Side * Lateral * 35.0f - Way.GetSafeNormal() * Random.FRandRange(0.0f, 60.0f) + FVector(0.0, 0.0, 15.0);
+		Dirt.Velocity = Side * Lateral * Random.FRandRange(60.0f, 140.0f) + FVector(0.0, 0.0, Random.FRandRange(80.0f, 200.0f));
+		Dirt.Gravity = 700.0f;
+		Dirt.Drag = 2.0f;
+		Dirt.Wind = 0.4f;
+		Dirt.StartCm = Random.FRandRange(30.0f, 45.0f);
+		Dirt.EndCm = Random.FRandRange(110.0f, 150.0f);
+		Dirt.Life = Random.FRandRange(0.9f, 1.5f);
+		Dirt.FadeIn = 0.03f;
+		Dirt.Opacity = 0.8f;
+		Dirt.FrameFrom = 4.0f;
+		Dirt.FrameTo = 63.0f;
+		Dirt.Spin = Random.FRandRange(-30.0f, 30.0f);
+		Dirt.Tint = FLinearColor::LerpUsingHSV(BlastSoil, BlastDust, Random.FRand() * 0.5f);
+	}
+}
+
+void UBlastFxSubsystem::SpawnMissileLaunch(const FVector& Pad, const FVector& TrenchOut)
+{
+	if (!EnsureScene())
+	{
+		return;
+	}
+	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	const float SmokeSeconds = FMath::Clamp(GBlastSmokeSeconds.GetValueOnGameThread(), 1.0f, 120.0f);
+	const FVector Out = TrenchOut.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	// The booster lights: a blinding ball of flame on the pad and fire jetting out of the flame trench.
+	for (int32 I = 0; I < 10; ++I)
+	{
+		FSprite& Fire = Add(EKind::Fire);
+		Fire.Age = -I * 0.05f;
+		Fire.Position = Pad + Out * (100.0f + I * 60.0f) + FVector(0.0, 0.0, 60.0);
+		Fire.Velocity = Out * Random.FRandRange(900.0f, 1400.0f) + FVector(0.0, 0.0, Random.FRandRange(50.0f, 200.0f));
+		Fire.Drag = 2.5f;
+		Fire.Gravity = -100.0f;
+		Fire.StartCm = Random.FRandRange(220.0f, 300.0f);
+		Fire.EndCm = Random.FRandRange(450.0f, 600.0f);
+		Fire.Life = Random.FRandRange(0.8f, 1.3f);
+		Fire.FadeIn = 0.02f;
+		Fire.FireGain = FireGain * 1.4f;
+		Fire.Roll = Random.FRandRange(-30.0f, 30.0f);
+		Fire.Tint = BlastFuelSoot;
+	}
+	// A wall of pale exhaust rolling out along the ground and up round the pad, hanging for half a minute.
+	for (int32 I = 0; I < 36; ++I)
+	{
+		FSprite& Smoke = Add(EKind::Smoke);
+		const float Angle = Random.FRandRange(-0.9f, 0.9f);
+		const FVector Dir = Out.RotateAngleAxis(FMath::RadiansToDegrees(Angle), FVector::UpVector);
+		const bool bUp = I % 4 == 0;
+		Smoke.Age = -Random.FRandRange(0.0f, 1.5f);
+		Smoke.Position = Pad + (bUp ? FVector(Random.FRandRange(-150.0f, 150.0f), Random.FRandRange(-150.0f, 150.0f), 100.0f) : Dir * 200.0f + FVector(0.0, 0.0, 80.0));
+		Smoke.Velocity = bUp ? FVector(0.0, 0.0, Random.FRandRange(150.0f, 400.0f)) : Dir * Random.FRandRange(900.0f, 1700.0f) + FVector(0.0, 0.0, Random.FRandRange(30.0f, 120.0f));
+		Smoke.Drag = 1.2f;
+		Smoke.Gravity = -18.0f;
+		Smoke.Wind = 1.0f;
+		Smoke.StartCm = Random.FRandRange(250.0f, 350.0f);
+		Smoke.EndCm = Random.FRandRange(900.0f, 1400.0f);
+		Smoke.Life = SmokeSeconds * Random.FRandRange(1.5f, 2.4f);
+		Smoke.FadeIn = 0.15f;
+		Smoke.Opacity = 0.75f;
+		Smoke.Glow = 0.4f;
+		Smoke.Spin = Random.FRandRange(-6.0f, 6.0f);
+		Smoke.Tint = FLinearColor(0.62f, 0.6f, 0.57f);
+	}
+	FlashAt = Pad + FVector(0.0, 0.0, 300.0);
+	FlashAge = 0.0f;
+	FlashScale = 3.0f;
+	bFlashFire = true;
+	if (FlashLight)
+	{
+		FlashLight->SetWorldLocation(FlashAt);
+	}
+}
+
+void UBlastFxSubsystem::SpawnMegaBlast(const FVector& Centre, const FVector& Ground, float RadiusM)
+{
+	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	const float SmokeSeconds = FMath::Clamp(GBlastSmokeSeconds.GetValueOnGameThread(), 1.0f, 120.0f);
+	const float M = FMath::Clamp(RadiusM / 16.0f, 0.6f, 2.0f);
+	// The fireball: a dome of fire 30 m across that churns up and out over three seconds.
+	for (int32 I = 0; I < 40; ++I)
+	{
+		FSprite& Fire = Add(EKind::Fire);
+		const FVector Dir = FVector(Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(0.0f, 1.0f)).GetSafeNormal();
+		Fire.Age = -Random.FRandRange(0.0f, 0.35f);
+		Fire.Position = Ground + Dir * Random.FRandRange(0.0f, 600.0f * M) + FVector(0.0, 0.0, 150.0);
+		Fire.Velocity = Dir * Random.FRandRange(500.0f, 1100.0f) * M + FVector(0.0, 0.0, 250.0f);
+		Fire.Drag = 1.8f;
+		Fire.Gravity = -200.0f;
+		Fire.Wind = 0.2f;
+		Fire.StartCm = Random.FRandRange(700.0f, 1000.0f) * M;
+		Fire.EndCm = Random.FRandRange(1300.0f, 1800.0f) * M;
+		Fire.Life = Random.FRandRange(2.2f, 3.4f);
+		Fire.FadeIn = 0.02f;
+		Fire.FireGain = FireGain * 0.8f;
+		Fire.Roll = Random.FRandRange(-30.0f, 30.0f);
+		Fire.Spin = Random.FRandRange(-8.0f, 8.0f);
+		Fire.Tint = BlastSoot;
+	}
+	// The stem and the cap of the mushroom: fire and then soot rising fast up a column, rolling out wide at the top.
+	for (int32 I = 0; I < 30; ++I)
+	{
+		const float Up = static_cast<float>(I) / 30.0f;
+		FSprite& Stem = Add(EKind::Fire);
+		Stem.Age = -Up * 0.8f;
+		Stem.Position = Ground + FVector(Random.FRandRange(-200.0f, 200.0f) * M, Random.FRandRange(-200.0f, 200.0f) * M, 200.0f);
+		Stem.Velocity = FVector(0.0, 0.0, Random.FRandRange(1600.0f, 2600.0f) * M);
+		Stem.Drag = 0.7f;
+		Stem.Gravity = -50.0f;
+		Stem.Wind = 0.4f;
+		Stem.StartCm = Random.FRandRange(500.0f, 700.0f) * M;
+		Stem.EndCm = Random.FRandRange(1500.0f, 2200.0f) * M;
+		Stem.Life = Random.FRandRange(3.0f, 4.5f);
+		Stem.FadeIn = 0.05f;
+		Stem.FireGain = FireGain * 0.7f;
+		Stem.Roll = Random.FRandRange(-30.0f, 30.0f);
+		Stem.Tint = BlastSoot;
+	}
+	for (int32 I = 0; I < 36; ++I)
+	{
+		FSprite& Cap = Add(EKind::Smoke);
+		const float Angle = Random.FRandRange(0.0f, 2.0f * PI);
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		Cap.Age = -Random.FRandRange(1.0f, 2.2f);
+		Cap.Position = Ground + Out * Random.FRandRange(0.0f, 300.0f) * M + FVector(0.0, 0.0, Random.FRandRange(2500.0f, 4000.0f) * M);
+		Cap.Velocity = Out * Random.FRandRange(300.0f, 700.0f) * M + FVector(0.0, 0.0, Random.FRandRange(150.0f, 400.0f));
+		Cap.Drag = 0.5f;
+		Cap.Gravity = -20.0f;
+		Cap.Wind = 1.2f;
+		Cap.StartCm = Random.FRandRange(1200.0f, 1800.0f) * M;
+		Cap.EndCm = Random.FRandRange(3500.0f, 5000.0f) * M;
+		Cap.Life = SmokeSeconds * Random.FRandRange(3.0f, 4.5f);
+		Cap.FadeIn = 0.6f;
+		Cap.Opacity = 0.8f;
+		Cap.Glow = 0.5f;
+		Cap.Spin = Random.FRandRange(-4.0f, 4.0f);
+		Cap.Tint = FLinearColor::LerpUsingHSV(BlastSoot, BlastDust, Random.FRand() * 0.5f);
+	}
+	// The smoke column that hangs over the crater for a minute or more.
+	for (int32 I = 0; I < 24; ++I)
+	{
+		FSprite& Column = Add(EKind::Smoke);
+		Column.Age = -Random.FRandRange(1.5f, 4.0f);
+		Column.Position = Ground + FVector(Random.FRandRange(-400.0f, 400.0f) * M, Random.FRandRange(-400.0f, 400.0f) * M, Random.FRandRange(200.0f, 2500.0f) * M);
+		Column.Velocity = FVector(0.0, 0.0, Random.FRandRange(80.0f, 220.0f));
+		Column.Drag = 0.4f;
+		Column.Gravity = -15.0f;
+		Column.Wind = 1.0f;
+		Column.StartCm = Random.FRandRange(900.0f, 1300.0f) * M;
+		Column.EndCm = Random.FRandRange(2500.0f, 3500.0f) * M;
+		Column.Life = SmokeSeconds * Random.FRandRange(4.0f, 6.0f);
+		Column.FadeIn = 1.0f;
+		Column.Opacity = 0.7f;
+		Column.Glow = 0.25f;
+		Column.Spin = Random.FRandRange(-4.0f, 4.0f);
+		Column.Tint = FLinearColor::LerpUsingHSV(BlastSoot, FLinearColor(0.08f, 0.075f, 0.07f), Random.FRand());
+	}
+	// The shock ring: a wall of dust racing out along the ground for 40 m and more.
+	for (int32 I = 0; I < 64; ++I)
+	{
+		FSprite& Dust = Add(EKind::Smoke);
+		const float Angle = (I + Random.FRandRange(-0.3f, 0.3f)) / 64.0f * 2.0f * PI;
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		Dust.Position = Ground + Out * 500.0f * M + FVector(0.0, 0.0, 60.0);
+		Dust.Velocity = Out * Random.FRandRange(4500.0f, 6000.0f) * M + FVector(0.0, 0.0, Random.FRandRange(0.0f, 200.0f));
+		Dust.Drag = 1.6f;
+		Dust.Gravity = -15.0f;
+		Dust.Wind = 0.7f;
+		Dust.StartCm = 400.0f * M;
+		Dust.EndCm = Random.FRandRange(1200.0f, 1700.0f) * M;
+		Dust.Life = Random.FRandRange(4.0f, 6.5f);
+		Dust.FadeIn = 0.05f;
+		Dust.Opacity = 0.6f;
+		Dust.Tint = BlastDust;
+	}
+	// Burning debris flung far out in long arcs, and the crater burning.
+	for (int32 I = 0; I < 40; ++I)
+	{
+		FSprite& Spark = Add(EKind::Spark);
+		FVector Dir = Random.VRand();
+		Dir.Z = FMath::Abs(Dir.Z) + 0.3f;
+		Spark.Position = Ground + FVector(0.0, 0.0, 100.0);
+		Spark.Velocity = Dir.GetSafeNormal() * Random.FRandRange(1500.0f, 3500.0f) * M;
+		Spark.Gravity = 980.0f;
+		Spark.Drag = 0.3f;
+		Spark.Life = Random.FRandRange(1.5f, 3.5f);
+		Spark.StartCm = Spark.EndCm = Random.FRandRange(6.0f, 14.0f);
+		Spark.FireGain = 3.0f;
+		Spark.FadeIn = 0.0f;
+	}
+	for (int32 I = 0; I < 10; ++I)
+	{
+		const float Angle = Random.FRandRange(0.0f, 2.0f * PI);
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		const FVector At = Ground + Out * Random.FRandRange(0.0f, RadiusM * 60.0f);
+		AddPool(FVector(At.X, At.Y, GroundZAt(At) + 3.0), Random.FRandRange(80.0f, 160.0f) * M, Random.FRandRange(10.0f, 25.0f), 1.0f, true);
+	}
+	// A heat shimmer as wide as the blast, and a sky-wide flash.
+	{
+		FSprite& Haze = Add(EKind::Haze);
+		Haze.Position = Centre + FVector(0.0, 0.0, 300.0);
+		Haze.StartCm = 1000.0f * M;
+		Haze.EndCm = 9000.0f * M;
+		Haze.Life = 0.7f;
+		Haze.FadeIn = 0.0f;
+		Haze.Opacity = 0.7f;
+	}
+	FlashScale = 12.0f;
+}
+
 bool UBlastFxSubsystem::SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm)
 {
 	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 10)
@@ -749,6 +1125,10 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 	const float Root = FMath::Sqrt(S);
 	// A near blast is a live gas simulation as well (BlastFluid.cpp): then only two flipbook lumps under it.
 	const bool bFluid = SpawnFluidBlast(Centre, RadiusM);
+	if (RadiusM >= 10.0f)
+	{
+		SpawnMegaBlast(Centre, Ground, RadiusM);
+	}
 
 	// The flash: a white-hot ball for a tenth of a second.
 	{
@@ -1062,7 +1442,11 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 	{
 		return;
 	}
-	const bool bRocket = Kind == TEXT("rocket");
+	// A cruise missile (visual.trail "missile", sneed 2026-12-06) trails as a rocket does, four times as big, its smoke
+	// hanging three times as long: a contrail across the sky.
+	const bool bMissile = Kind == TEXT("missile");
+	const bool bRocket = Kind == TEXT("rocket") || bMissile;
+	const float Big = bMissile ? 4.0f : 1.0f;
 	const bool bFlame = Kind == TEXT("flame");
 	// Puffs a second, whatever the frame rate; spread back along the way it came so they don't bunch at the frame's end.
 	// A rocket's smoke is a thin trail behind it (sneed 2026-11-24: a third of the old radius): more, smaller puffs, so it
@@ -1072,7 +1456,7 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
 	for (int32 I = 0; I < Count; ++I)
 	{
-		const FVector Where = At + Back * Random.FRandRange(30.0f, 70.0f) + Random.VRand() * (bRocket ? 1.5f : 4.0f);
+		const FVector Where = At + Back * Random.FRandRange(30.0f, 70.0f) * Big + Random.VRand() * (bRocket ? 1.5f : 4.0f) * Big;
 		if (bFlame)
 		{
 			FSprite& Fire = Add(EKind::Fire);
@@ -1096,9 +1480,9 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 		Smoke.Wind = 0.7f;
 		// A flipbook's early cloud fills only about a third of its square: these sizes make a trail about half a metre wide
 		// at once, swelling to a couple of metres (PC round 13: 22 cm puffs were dots at 13 m).
-		Smoke.StartCm = bRocket ? 24.0f : 25.0f;
-		Smoke.EndCm = (bRocket ? Random.FRandRange(95.0f, 125.0f) : Random.FRandRange(90.0f, 140.0f));
-		Smoke.Life = bRocket ? Random.FRandRange(3.0f, 4.2f) : Random.FRandRange(1.0f, 1.6f);
+		Smoke.StartCm = (bRocket ? 24.0f : 25.0f) * Big;
+		Smoke.EndCm = (bRocket ? Random.FRandRange(95.0f, 125.0f) : Random.FRandRange(90.0f, 140.0f)) * Big;
+		Smoke.Life = (bRocket ? Random.FRandRange(3.0f, 4.2f) : Random.FRandRange(1.0f, 1.6f)) * (bMissile ? 3.0f : 1.0f);
 		Smoke.FadeIn = 0.03f;
 		Smoke.Opacity = bRocket ? 0.7f : 0.45f;
 		Smoke.FrameFrom = 6.0f;
@@ -1113,9 +1497,9 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 		// The motor's flame: one bright short-lived blob right behind it each frame.
 		FSprite& Fire = Add(EKind::Fire);
 		// (The rocket's model is about 55 cm long round `At`: its nozzle is 27 cm back.)
-		Fire.Position = At + Back * 32.0f;
-		Fire.StartCm = Random.FRandRange(48.0f, 64.0f);
-		Fire.EndCm = 26.0f;
+		Fire.Position = At + Back * 32.0f * Big;
+		Fire.StartCm = Random.FRandRange(48.0f, 64.0f) * Big;
+		Fire.EndCm = 26.0f * Big;
 		Fire.Life = FMath::Max(DeltaTime * 1.5f, 0.03f);
 		Fire.FadeIn = 0.0f;
 		Fire.FrameFrom = 0.0f;
@@ -1129,11 +1513,11 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 		for (int32 Tongue = 0; Tongue < 4; ++Tongue)
 		{
 			FSprite& Plume = Add(EKind::Fire);
-			Plume.Position = At + Back * (36.0f + 30.0f * Tongue * Flicker) + Random.VRand() * 2.0f;
+			Plume.Position = At + Back * (36.0f + 30.0f * Tongue * Flicker) * Big + Random.VRand() * 2.0f;
 			Plume.Velocity = Back * 400.0f;
 			Plume.Axis = Back;
 			Plume.Stretch = Tongue == 0 ? 2.2f : 2.8f;
-			Plume.StartCm = (Tongue == 0 ? 30.0f : 34.0f - 6.0f * Tongue) * Flicker;
+			Plume.StartCm = (Tongue == 0 ? 30.0f : 34.0f - 6.0f * Tongue) * Flicker * Big;
 			Plume.EndCm = Plume.StartCm * 0.6f;
 			Plume.Life = FMath::Max(DeltaTime * 1.5f, 0.04f);
 			Plume.FadeIn = 0.0f;

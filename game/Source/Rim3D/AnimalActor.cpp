@@ -466,6 +466,23 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
 	// again); each plays once over whatever the body was doing, then the usual pose comes back.
 	const float GameTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): its Burrow or Emerge clip plays through,
+	// timed to the sim's phase (a creature that just came up is a new actor, so no earlier view is needed for Emerge).
+	if (!Now.dead && !Now.downed && (Now.burrowPhase == 1 || Now.burrowPhase == 3) && (!Before || Before->burrowPhase != Now.burrowPhase))
+	{
+		if (UAnimSequence* Clip = Now.burrowPhase == 1 ? Model.Burrow.Get() : Model.Emerge.Get())
+		{
+			OneShotStart = GameTime;
+			OneShotLength = Clip->GetPlayLength() / FMath::Max(static_cast<float>(Speed), 1.0f);
+			if (bPoseSet && Pose == ESimAnimalPose::Attack)
+			{
+				Pose = ESimAnimalPose::Idle;
+			}
+			OneShotClip = Clip;
+			SetPose(ESimAnimalPose::Attack, 1.0f);
+			OneShotClip = nullptr;
+		}
+	}
 	if (!Now.dead && !Now.downed && Before)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;

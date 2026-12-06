@@ -1,6 +1,13 @@
 # Status
 
-Updated 2026-12-05.
+Updated 2026-12-06.
+
+Batch 20 (sneed, 2026-12-06; sim, Unreal, data; `monsters.md` "Tunnel wyrm", `artillery.md` "Cruise missile"): **a
+cruise missile launcher** (build it, load a missile, fire it anywhere on the map; it climbs, flies out and dives in for
+a 16 m blast with a fireball), and raiders may fire one at you from 6 km away. **The Incinerator** flamethrower throws
+burning liquid napalm. **The tunnel wyrm**, a burrowing hive centipede that dives underground, tunnels under walls and
+bursts up under its prey, knocking them down; and a new hive warrior model. Hives are dressed with 18 kinds of jelly
+combs, eggs, cocoons and resin. Models by Neon and Codex (`tools/neon_assets`, `tools/codex_assets`). Also lands batch 19.
 
 Caravans walk the land (sneed, 2026-12-05; sim; `outland.md` step 3 part 4): **a caravan's colonists now walk on
 past the map's edge, out over the land, until they are 150 m out**, then they are on the world map. Coming home they

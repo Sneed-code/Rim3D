@@ -526,6 +526,9 @@ const char* eventTypeName(EventType type) {
         case EventType::ShuttleDeparted: return "ShuttleDeparted";
         case EventType::ShuttleLanded: return "ShuttleLanded";
         case EventType::ShuttleLost: return "ShuttleLost";
+        case EventType::BurrowDived: return "BurrowDived";
+        case EventType::BurrowEmerged: return "BurrowEmerged";
+        case EventType::MissileLaunched: return "MissileLaunched";
     }
     return "?";
 }

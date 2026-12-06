@@ -2466,6 +2466,14 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("huntAfter", a.huntAfter);
         ar.require(static_cast<int>(a.temper) <= static_cast<int>(AnimalTemper::Manhunter), "the save file has a bad animal temper");
     }
+    if (ar.sectionVersion() >= 3) {  // burrowers (monsters.md)
+        ar.value("burrow", a.burrow);
+        ar.value("burrowSteps", a.burrowSteps);
+        ar.value("burrowX", a.burrowX);
+        ar.value("burrowY", a.burrowY);
+        ar.value("burrowAfter", a.burrowAfter);
+        ar.require(static_cast<int>(a.burrow) <= static_cast<int>(BurrowPhase::Emerge), "the save file has a bad burrow phase");
+    }
     ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Seized), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
 }
@@ -3990,7 +3998,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("earthTargets", d.earth.targetCm, [&](int32_t& cm) { ar.value(nullptr, cm); });
         }
     });
-    ar.section("animals", 2, [&] {
+    ar.section("animals", 3, [&] {
         ar.value("wildAnimals", d.wildAnimals);
         ar.value("populated", d.animals.populated);
         ar.value("percent", d.animals.percent);

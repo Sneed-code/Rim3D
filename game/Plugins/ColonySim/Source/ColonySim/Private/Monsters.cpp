@@ -54,6 +54,11 @@ struct MonsterSystem::Impl {
     DefId hiveDef;
     DefId jellyDef;
     std::vector<DefId> insectDefs;
+    // The hive's props (jelly comb, egg clusters, spires...: `hive.props`, sneed 2026-12-06), scattered round each new
+    // mound: `hive.propsPerHive` tries within `hive.propRadius` metres.
+    std::vector<DefId> propDefs;
+    int propsPerHive = 0;
+    float propRadius = 4.0f;
     // Numbers of the hive def.
     float jellyAmount = 20;
     double jellyDaysMin = 0.433, jellyDaysMax = 0.5;
@@ -86,6 +91,14 @@ struct MonsterSystem::Impl {
             destroyJelly = static_cast<int>(def.number("hive.destroyJelly", destroyJelly));
             spreadRange = static_cast<float>(def.number("hive.spreadRange", spreadRange));
             maxHives = static_cast<size_t>(def.number("hive.maxHives", static_cast<double>(maxHives)));
+            for (size_t i = 0; i < def.count("hive.props"); ++i) {
+                const DefId id = defs.idOf("Things", def.textAt("hive.props", i));
+                if (id.valid()) {
+                    propDefs.push_back(id);
+                }
+            }
+            propsPerHive = static_cast<int>(def.number("hive.propsPerHive", 0.0));
+            propRadius = static_cast<float>(def.number("hive.propRadius", propRadius));
         }
     }
 
@@ -313,7 +326,36 @@ Entity MonsterSystem::spawnHive(CellPos cell) {
     if (!s.hiveDef.valid() || !s.map.walkable(cell) || s.map.obstacleDm(cell) != 0) {
         return kNoEntity;
     }
-    return s.things.spawn(s.hiveDef, cell);
+    const Entity hive = s.things.spawn(s.hiveDef, cell);
+    if (hive == kNoEntity || s.propDefs.empty() || s.propsPerHive <= 0) {
+        return hive;
+    }
+    // Its props, on open ground round it (their own random stream, so the hive's other choices don't change).
+    Rng props(splitMix64(static_cast<uint64_t>(entt::to_integral(hive)) ^ 0x50524F50ull), 23);
+    const int reach = std::max(2, static_cast<int>(std::ceil(s.propRadius)));
+    for (int i = 0; i < s.propsPerHive; ++i) {
+        const DefId def = s.propDefs[props.below(static_cast<uint32_t>(s.propDefs.size()))];
+        const Def& d = s.defs.get(def);
+        const int sx = std::max(1, static_cast<int>(d.number("size.0", 1.0)));
+        const int sy = std::max(1, static_cast<int>(d.number("size.1", 1.0)));
+        const int dx = static_cast<int>(props.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
+        const int dy = static_cast<int>(props.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
+        if (std::abs(dx) <= 1 && std::abs(dy) <= 1) {
+            continue;  // the mound's own cell and the ring round it stay clear, for its insects and jelly
+        }
+        const CellPos at{cell.x + dx, cell.y + dy, cell.level};
+        bool free = true;
+        for (int y = 0; y < sy && free; ++y) {
+            for (int x = 0; x < sx && free; ++x) {
+                const CellPos c{at.x + x, at.y + y, at.level};
+                free = s.map.walkable(c) && s.map.obstacleDm(c) == 0 && !s.map.isDoor(c) && s.map.buildingAt(c) == kNoEntity;
+            }
+        }
+        if (free) {
+            s.things.spawn(def, at);
+        }
+    }
+    return hive;
 }
 
 bool MonsterSystem::infest(float points, std::string& error, bool underMountain) {

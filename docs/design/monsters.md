@@ -183,6 +183,23 @@ Every part sits fully on its own bone.
   abdomen pieces are thrown off, and it topples. Each piece spurts the insect's own yellow blood (`InsectBlood`
   filth, via `UBloodSubsystem`) instead of a machine's sparks.
 
+## Tunnel wyrm and burrowers (sneed 2026-12-06: "a burrowing centipede thing that can burrow and emerge")
+
+`Chitinid_Tunnelwyrm`: a 4.6 m, 18-segment armoured centipede (Neon high, sneed's exception to "no AI creatures" for
+this request, `tools/neon_assets/Chitinid_Tunnelwyrm.md`), fangs Bite 20 and a head shield Blunt 14, `CentipedeHitboxes`.
+It is in the Hive's insects. Its numbers sit between the megaspider and a thrumbo; nothing in RimWorld matches.
+
+A def's `burrow` block makes any creature a **burrower** (`AnimalBurrow.cpp`): chasing an enemy on the ground at least
+`minDistance` m away, it dives (`diveSteps`, `BurrowDived`), leaves the map (despawned, so nothing can see, shoot or hit
+it) and tunnels at `underSpeed` m a step toward its quarry, under walls. Within `emergeDistance` (or after `maxUnderSteps`,
+or with nobody left) it bursts up on the nearest walkable cell, knocking down and hitting (`burstDamage` of
+`burstDamageDef`) every non-friendly pawn within `burstRadius` (`BurrowEmerged`, `count` how many), then waits
+`cooldownSteps` before it may dive again. Snapshot `burrows` lists the tunnellers (Unreal draws a moving ridge of earth),
+`ThingView::burrowPhase` the dive/emerge for the Burrow and Emerge clips. Saved in `animals` 3.
+
+The Warrior (`Chitinid_Warrior`, Neon) is the megaspider's new model. Hives also scatter `hive.props` (jelly combs,
+eggs, cocoons, resin, husks; Codex, rigid moving parts) around each hive: `propsPerHive` within `propRadius` m.
+
 ## `MonsterSystem` (no state, so nothing in the save)
 
 `StartThreatCommand{kind, points, edge}`, "Infestation" or "RemnantCluster", points 0 meaning what the

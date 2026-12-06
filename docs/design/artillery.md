@@ -80,6 +80,17 @@ The fuel system ([fuel.md](fuel.md)) holds it and haulers bring it (the Refuel j
 Times are ticks / 2 for combat (steps), ticks x 1.44 for work, as for every def. The **Classic mortars** rules are
 used because RimWorld 1.6's mortar needs a reinforced barrel, which can't be made (sieges and traders bring them).
 
+## Cruise missile (sneed 2026-12-06: "a cruise missile 10 meters high ... fired at a great distance and does a MASSIVE explosion")
+
+`CruiseMissileLauncher` (4x4, research `CruiseMissiles`) holds one `CruiseMissile` item (its fuel; made at the
+fabrication bench). Its gun `Gun_CruiseMissile` aims anywhere on the map past 40 m like a mortar, one shot, 60 s cooldown.
+`Bullet_CruiseMissile` has a `cruise` block, so its flight is not a mortar's arc (`cruiseMissileAt`): it boosts straight
+up (`boostHeight`), flies out `approachM` m on the launcher's side and low (`approachHeight`, with a `loft`), then dives
+on the target over `terminalSteps`. 660 steps (22 s). It bursts as Bomb 120, radius 16 m. `MissileLaunched` carries
+the shell and landing spot. Incident `CruiseMissileStrike` (from day 30) fires one at a colonist from 6 km away
+(`launchFromAfar`, no launcher). Unreal: the missile stands on a loaded launcher, the pad blasts out of its trench, the
+shell is drawn nose first with a long smoke trail, and blasts of 10 m or more add a mushroom fireball (`SpawnMegaBlast`).
+
 ## Snapshot, events, commands, saves
 
 - Snapshot `ThingView`: `turretPhase`, `turretTarget` (the pawn this volley is at), `artilleryCrew`, `artilleryManned`,

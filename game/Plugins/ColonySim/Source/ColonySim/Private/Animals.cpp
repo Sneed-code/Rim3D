@@ -176,6 +176,19 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.domestic = def.flag("race.domestic");
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
+        if (def.has("burrow")) {
+            k.burrower = true;
+            k.diveSteps = std::max(1, static_cast<int>(def.number("burrow.diveSteps", k.diveSteps)));
+            k.emergeSteps = std::max(1, static_cast<int>(def.number("burrow.emergeSteps", k.emergeSteps)));
+            k.maxUnderSteps = std::max(1, static_cast<int>(def.number("burrow.maxUnderSteps", k.maxUnderSteps)));
+            k.burrowCooldown = std::max(0, static_cast<int>(def.number("burrow.cooldownSteps", k.burrowCooldown)));
+            k.underSpeed = std::max(0.01f, static_cast<float>(def.number("burrow.underSpeed", k.underSpeed)));
+            k.burrowMinDistance = static_cast<float>(def.number("burrow.minDistance", k.burrowMinDistance));
+            k.emergeDistance = std::max(0.3f, static_cast<float>(def.number("burrow.emergeDistance", k.emergeDistance)));
+            k.burstRadius = static_cast<float>(def.number("burrow.burstRadius", k.burstRadius));
+            k.burstDamage = static_cast<float>(def.number("burrow.burstDamage", 0.0));
+            k.burstType = defs.idOf("DamageTypes", def.text("burrow.burstDamageDef", "Blunt"));
+        }
         if (def.has("race.herd")) {
             k.herdMin = std::max(1, static_cast<int>(def.number("race.herd.minSize", 1.0)));
             k.herdMax = std::max(k.herdMin, static_cast<int>(def.number("race.herd.maxSize", static_cast<double>(k.herdMin))));
@@ -402,6 +415,13 @@ void AnimalSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(a->temperUntil);
         h.add(a->huntAfter);
     }
+    if (a->burrow != BurrowPhase::None || a->burrowAfter != 0) {
+        h.add(static_cast<int>(a->burrow));
+        h.add(a->burrowSteps);
+        h.add(a->burrowX);
+        h.add(a->burrowY);
+        h.add(a->burrowAfter);
+    }
 }
 
 // ---- Filling the map ------------------------------------------------------------------------
@@ -595,7 +615,28 @@ void AnimalSystem::step() {
     const int64_t now = time_.seconds;
     due_.clear();
     bool herds = false;
+    // Burrowers in a dive, a tunnel or an emergence: the burrow moves them (off the map under the ground), not their mind.
+    for (const auto [e, a] : reg.view<Animal>().each()) {
+        if (a.burrow != BurrowPhase::None) {
+            due_.push_back(e);
+        }
+    }
+    if (!due_.empty()) {
+        std::sort(due_.begin(), due_.end());
+        for (const Entity e : due_) {
+            Animal& a = reg.get<Animal>(e);
+            if (const Kind* kind = kindOf(e)) {
+                burrowStep(e, a, *kind, now);
+            } else {
+                a.burrow = BurrowPhase::None;
+            }
+        }
+        due_.clear();
+    }
     for (const auto [e, a, mover] : reg.view<Animal, Mover>().each()) {
+        if (a.burrow != BurrowPhase::None) {
+            continue;
+        }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
                      a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized;
         if (husbandry_ != nullptr) {

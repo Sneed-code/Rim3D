@@ -737,6 +737,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     construction_->setUpperFloors(upperFloors_.get());
     construction_->setFloors(floors_.get());
     animals_->setMelee(melee_.get());
+    animals_->setCombat(combat_.get());
     // Tab picks enemies first (docs/design/focus.md): another side's pawn that isn't a visitor or prisoner, or a mad animal.
     melee_->setHostile([this](Entity pawn, Entity other) {
         const entt::registry& reg = things_->registry();
@@ -866,6 +867,42 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return false;
         }
         f.text = "Infestation: chitinids are tunnelling up from under the mountain.";
+        return true;
+    });
+    narrator_->setWorker("CruiseMissileStrike", [this](IncidentFiring& f) {
+        // A hostile faction fires a cruise missile at the colony from far away (sneed 2026-12-06): it aims at one of the
+        // colony's buildings or colonists, picked by chance, and comes in from a random side about 20 seconds later.
+        const Def* incident = defs_->find("Incidents", "CruiseMissileStrike");
+        const DefId missile = defs_->idOf("Projectiles", incident != nullptr ? incident->text("missile", "Bullet_CruiseMissile")
+                                                                             : std::string("Bullet_CruiseMissile"));
+        if (!missile.valid() || artillery_->cruiseOf(missile).steps <= 0) {
+            f.error = "no cruise missile def";
+            return false;
+        }
+        std::vector<std::pair<float, float>> aims;
+        entt::registry& reg = things_->registry();
+        for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+            if (fighters_->factionOf(pawn) == kPlayerFaction && pos.level == 0) {
+                aims.emplace_back(pos.x, pos.y);
+            }
+        }
+        if (aims.empty()) {
+            f.error = "no colonists on the map";
+            return false;
+        }
+        Rng rng = loot_->rngFor(0x6D69737369ULL, time_.seconds);
+        const std::pair<float, float> aim = aims[rng.below(static_cast<uint32_t>(aims.size()))];
+        const float bearing = rng.unit() * 6.2831853f;
+        const float fromM = incident != nullptr ? static_cast<float>(incident->number("fromM", 6000.0)) : 6000.0f;
+        if (artillery_->launchFromAfar(missile, aim.first, aim.second, bearing, fromM, rng) == kNoEntity) {
+            f.error = "the missile could not be fired";
+            return false;
+        }
+        const int seconds = std::max(1, artillery_->cruiseOf(missile).steps / 30);
+        f.hasCell = true;
+        f.cell = CellPos{static_cast<int>(aim.first), static_cast<int>(aim.second), 0};
+        f.text = "Cruise missile! Someone far away has fired a cruise missile at the colony. It will hit here in about " +
+                 std::to_string(seconds) + " seconds: get everyone clear!";
         return true;
     });
     narrator_->setWorker("RemnantCluster", [this](IncidentFiring& f) {
@@ -3974,6 +4011,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Pounce* pounce = reg.try_get<Pounce>(entity)) {
             view.pouncing = pounce->stepsLeft > 0;
         }
+        if (const Animal* burrower = reg.try_get<Animal>(entity); burrower != nullptr && burrower->burrow != BurrowPhase::None) {
+            view.burrowPhase = static_cast<uint8_t>(burrower->burrow);
+        }
         if (const Suicide* suicide = reg.try_get<Suicide>(entity)) {
             view.suicideArmed = !suicide->fired;
         }
@@ -4331,11 +4371,12 @@ void Sim::writeSnapshot(Snapshot& out) const {
         float vx = 0.0f;
         float vy = 0.0f;
         float vz = 0.0f;
-        artilleryShellAt(s, map_, artillery_->numbers().apexShare, x, y, z, vx, vy, vz);
+        artillery_->shellAt(s, x, y, z, vx, vy, vz);
         out.projectiles.push_back(ProjectileView{shell, s.def, x, y, z, vx, vy, vz, s.level});
     }
     std::sort(out.projectiles.begin(), out.projectiles.end(),
               [](const ProjectileView& a, const ProjectileView& b) { return a.id < b.id; });
+    out.burrows = animals_->burrows();
     {
         const NarratorState state = narrator_->state();
         NarratorView& n = out.narrator;
