@@ -226,6 +226,10 @@ bool UPanelsSubsystem::IsOverseerActive() const
 void UPanelsSubsystem::ResetForNewSim()
 {
 	Log.Reset();
+	PawnLog.Reset();
+	ShotBy.Reset();
+	ShotGun.Reset();
+	LastInspected = colony::kNoEntity;
 	PopupLine = -1;
 	Stats.CommandsSent = 0;
 	NewBillBuilding = colony::kNoEntity;
@@ -260,7 +264,7 @@ FString UPanelsSubsystem::NameOf(colony::Entity Pawn) const
 	return UTF8_TO_TCHAR((Colonist->nickName.empty() ? Colonist->firstName : Colonist->nickName).c_str());
 }
 
-void UPanelsSubsystem::GetColonists(TArray<colony::Entity>& Out) const
+void UPanelsSubsystem::GetColonists(TArray<colony::Entity>& Out, bool bWithDead) const
 {
 	Out.Reset();
 	const USimSubsystem* Bridge = GetBridge();
@@ -270,7 +274,7 @@ void UPanelsSubsystem::GetColonists(TArray<colony::Entity>& Out) const
 	}
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.category == colony::ThingCategory::Pawn && View.faction == 1 && !View.dead && Bridge->GetSim()->colonistOf(View.id))
+		if (View.category == colony::ThingCategory::Pawn && View.faction == 1 && (bWithDead || !View.dead) && Bridge->GetSim()->colonistOf(View.id))
 		{
 			Out.Add(View.id);
 		}
@@ -411,6 +415,7 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 	const colony::Sim& Sim = *Bridge->GetSim();
 	const bool bColonist = Sim.colonistOf(Event.thing) != nullptr;
+	PawnLogEvent(Sim, Event);
 	switch (Event.type)
 	{
 		case colony::EventType::CommandFailed:
@@ -670,7 +675,13 @@ void UPanelsSubsystem::DrawPanels(USimSubsystem& Bridge)
 			const float Top = MenuBottom;  // touching the faces' box (sneed 2026-11-25)
 			if (View->category == colony::ThingCategory::Pawn && Bridge.GetSim()->colonistOf(View->id))
 			{
-				DrawColonistPanel(Bridge, *View, Left, Top, Scale);
+				// Bottom left over the bar, RimWorld's way, with its tabs (sneed 2026-12-05, PanelsPawnInspect.cpp).
+				TArray<colony::Entity> Picked;
+				Overseer->GetSelectedThings(Picked);
+				if (Picked.Num() <= 1)
+				{
+					DrawPawnInspect(Bridge, *View, Scale);
+				}
 			}
 			else if (View->category == colony::ThingCategory::Building && View->stage == colony::ConstructionStage::Built)
 			{
@@ -714,7 +725,7 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 	if (ImGui::Begin("##PanelsMenu", nullptr, PanelFlags()))
 	{
 		TArray<colony::Entity> Colonists;
-		GetColonists(Colonists);
+		GetColonists(Colonists, true);  // the dead stay, in grey (sneed 2026-12-05)
 		const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
 		// The portraits grow with the text (sneed 2026-11-24: everything 50% bigger).
 		const float Face = 56.0f * Scale * FMath::Max(1.0f, ImGui::GetStyle().FontScaleMain / (1.2f * Scale));
@@ -737,9 +748,9 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 			ImGui::PushID(PId(Pawn));
 			ImGui::BeginGroup();
 			const ImVec2 Corner = ImGui::GetCursorScreenPos();
-			UTexture* Mugshot = Hud ? Hud->GetMugshot(Pawn) : nullptr;
+			UTexture* Mugshot = Hud ? (View->dead ? Hud->GetMugshotGrey(Pawn) : Hud->GetMugshot(Pawn)) : nullptr;
 			ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::ButtonBg());
-			ImGui::PushStyleColor(ImGuiCol_Border, bSelected ? ColonyHud::Accent() : ColonyHud::ButtonBorder());
+			ImGui::PushStyleColor(ImGuiCol_Border, ColonyHud::ButtonBorder());
 			bool bClicked = false;
 			if (Mugshot)
 			{
@@ -760,8 +771,9 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 					View->food * 100.0f, View->rest * 100.0f) : FString::Printf(TEXT("%s\nClick to select"), *NameOf(Pawn));
 				ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*Tip));
 			}
-			// Drafted: a red edge; downed: greyed.
+			// Drafted: a red edge. Selected brackets, Zzz, downed, hurt and dead marks over the picture (sneed 2026-12-05).
 			const ImVec2 FaceMax = ImGui::GetItemRectMax();
+			DrawBarMarks(Bridge, *View, Corner, FaceMax, bSelected, Scale);
 			if (View->drafted)
 			{
 				ImGui::GetWindowDrawList()->AddRect(Corner, FaceMax, ImGui::GetColorU32(ColonyHud::Bad()), 4.0f * Scale, 2.0f * Scale, 0);
@@ -900,217 +912,6 @@ void UPanelsSubsystem::DrawScheduleTab(USimSubsystem& Bridge, float Scale)
 				}
 			}
 			ImGui::EndTable();
-		}
-	}
-	ImGui::End();
-}
-
-void UPanelsSubsystem::DrawColonistPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale)
-{
-	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const colony::Sim& Sim = *Bridge.GetSim();
-	const colony::Colonist& Colonist = *Sim.colonistOf(View.id);
-	const colony::DefDatabase& Defs = Sim.defs();
-	const int64 Now = Sim.time().seconds;
-
-	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Left, Viewport->Pos.y + Top), ImGuiCond_Always, ImVec2(0.0f, 0.0f));
-	// The width it had before the text grew half as big again (sneed 2026-11-24: boxes keep their widths).
-	ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f * Scale, 0.0f), ImVec2(360.0f * Scale, FMath::Max(200.0f * Scale, Viewport->Size.y - Top - 330.0f * Scale)));
-	ColonyHud::HeldBoxes().Add(ImHashStr("##PanelsColonist"));
-	if (ImGui::Begin("##PanelsColonist", nullptr, PanelFlags() & ~ImGuiWindowFlags_NoScrollbar))
-	{
-		++Stats.ColonistPanelFrames;
-		// Who.
-		FString Full = UTF8_TO_TCHAR(Colonist.firstName.c_str());
-		if (!Colonist.nickName.empty())
-		{
-			Full += FString::Printf(TEXT(" '%s'"), UTF8_TO_TCHAR(Colonist.nickName.c_str()));
-		}
-		Full += FString::Printf(TEXT(" %s"), UTF8_TO_TCHAR(Colonist.lastName.c_str()));
-		PText(Full);
-		PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("%s, %d"), Colonist.female ? TEXT("Female") : TEXT("Male"), Colonist.age));
-		const auto BackstoryLabel = [&](const std::string& Name) -> FString
-		{
-			const colony::Def* Def = Defs.find("Backstories", Name);
-			// Backstories carry a title ("hunter's child"), not a label.
-			return PCapital(Def ? Def->text("title", Def->label()) : Name);
-		};
-		if (!Colonist.childhood.empty() || !Colonist.adulthood.empty())
-		{
-			PText(FString::Printf(TEXT("%s, %s"), *BackstoryLabel(Colonist.childhood), *BackstoryLabel(Colonist.adulthood)));
-		}
-		if (!Colonist.traits.empty())
-		{
-			FString Traits;
-			for (const colony::TraitRecord& Trait : Colonist.traits)
-			{
-				const colony::Def* Def = Defs.find("Traits", Trait.def);
-				FString Label = Def ? FString(UTF8_TO_TCHAR(Def->label().c_str())) : FString(UTF8_TO_TCHAR(Trait.def.c_str()));
-				for (size_t Index = 0; Def && Index < Def->count("degreeDatas"); ++Index)
-				{
-					const std::string Base = "degreeDatas." + std::to_string(Index);
-					if (static_cast<int>(Def->integer((Base + ".degree").c_str(), 0)) == Trait.degree)
-					{
-						Label = UTF8_TO_TCHAR(Def->text((Base + ".label").c_str(), Def->label()).c_str());
-					}
-				}
-				Traits += (Traits.IsEmpty() ? TEXT("") : TEXT(", ")) + Label;
-			}
-			PText(PCapital(std::string(TCHAR_TO_UTF8(*Traits))));
-		}
-		ImGui::Separator();
-
-		// What they are doing.
-		FString Doing = View.dead ? TEXT("Dead") : (View.downed ? TEXT("Down") : (View.asleep ? TEXT("Asleep") : (View.drafted ? TEXT("Drafted") : PWords(colony::jobTypeName(View.job)))));
-		PText(FString::Printf(TEXT("Doing: %s"), *Doing));
-
-		// Needs and mood.
-		const auto Bar = [&](const char* Name, float Fraction, const FString& Overlay)
-		{
-			PText(FString(UTF8_TO_TCHAR(Name)));
-			ImGui::SameLine(80.0f * Scale * ColonyHud::TextGrow());
-			ImGui::ProgressBar(FMath::Clamp(Fraction, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), TCHAR_TO_UTF8(*Overlay));
-		};
-		if (View.food >= 0.0f)
-		{
-			Bar("Food", View.food, FString::Printf(TEXT("%.0f%%"), View.food * 100.0f));
-			if (View.rest >= 0.0f)  // below 0: this pawn has no rest need (never sleeps)
-			{
-				Bar("Rest", View.rest, FString::Printf(TEXT("%.0f%%"), View.rest * 100.0f));
-			}
-		}
-		if (View.libido >= 0.0f)
-		{
-			// Libido (sneed 2026-12-04, docs/design/lovin.md): fills in three days; full is Sexually Frustrated.
-			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, View.libido >= 0.999f ? ImVec4(0.85f, 0.3f, 0.45f, 1.0f) : ImVec4(0.75f, 0.45f, 0.65f, 1.0f));
-			Bar("Libido", View.libido, FString::Printf(TEXT("%.0f%%"), View.libido * 100.0f));
-			ImGui::PopStyleColor();
-			ColonyHud::Tip(TEXT("Fills over three days. Lovin lowers it (less in a harem), and a single colonist over half has a moment alone at bedtime. At 0 they want no lovin; full, they are sexually frustrated."));
-		}
-		if (View.mood >= 0.0f)
-		{
-			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, MoodColor(View.moodBand));
-			Bar("Mood", View.mood / 100.0f, FString::Printf(TEXT("%.0f"), View.mood));
-			ImGui::PopStyleColor();
-			float Minor = 0.0f;
-			float Major = 0.0f;
-			float Extreme = 0.0f;
-			Sim.mood().breakLevels(View.id, Minor, Major, Extreme);
-			PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("Breaks below %.0f (minor), %.0f (major), %.0f (extreme)"), Minor, Major, Extreme));
-			const std::vector<colony::ThoughtView> Thoughts = Sim.mood().thoughts(View.id, Now);
-			for (const colony::ThoughtView& Thought : Thoughts)
-			{
-				FString Line = FString::Printf(TEXT("%+.0f  %s"), Thought.offset, *PCapital(Thought.label));
-				if (!Thought.situation && Thought.expires > Now)
-				{
-					const double Hours = static_cast<double>(Thought.expires - Now) / static_cast<double>(colony::kSecondsPerHour);
-					Line += Hours >= 24.0 ? FString::Printf(TEXT("  (%.1f days)"), Hours / 24.0) : FString::Printf(TEXT("  (%.0f h)"), Hours);
-				}
-				PTextColored(Thought.offset < 0.0f ? ImVec4(0.95f, 0.5f, 0.45f, 1.0f) : ImVec4(0.6f, 0.9f, 0.6f, 1.0f), Line);
-				if (!Thought.description.empty())
-				{
-					ColonyHud::Tip(FString(UTF8_TO_TCHAR(Thought.description.c_str())));
-				}
-			}
-		}
-
-		// Bed.
-		const colony::Entity BedOwned = Sim.jobs().bedOf(View.id);
-		if (View.food >= 0.0f)
-		{
-			ImGui::Separator();
-			const colony::ThingView* BedView = BedOwned == colony::kNoEntity ? nullptr : Bridge.GetCurrentSnapshot().find(BedOwned);
-			if (BedView)
-			{
-				PText(FString::Printf(TEXT("Bed: %s at %d, %d"), *PCapital(Defs.get(BedView->def).label()), FMath::FloorToInt32(BedView->x), FMath::FloorToInt32(BedView->y)));
-				ImGui::SameLine();
-				if (ImGui::SmallButton("Free it"))
-				{
-					AssignBed(BedOwned, colony::kNoEntity);
-				}
-			}
-			else
-			{
-				PText(TEXT("Bed: none (sleeps on the ground)"));
-			}
-			if (ImGui::BeginCombo("##AssignBed", "Assign a bed"))
-			{
-				for (const colony::ThingView& Other : Bridge.GetCurrentSnapshot().things)
-				{
-					if (Other.category != colony::ThingCategory::Building || Other.stage != colony::ConstructionStage::Built || !Defs.get(Other.def).has("building.bed"))
-					{
-						continue;
-					}
-					const colony::Bed* Bed = Sim.things().registry().try_get<colony::Bed>(Other.id);
-					FString Owners;
-					for (const colony::Entity Owner : Bed ? Bed->owners : std::vector<colony::Entity>())
-					{
-						Owners += (Owners.IsEmpty() ? TEXT("") : TEXT(", ")) + NameOf(Owner);
-					}
-					ImGui::PushID(PId(Other.id));
-					const FString Line = FString::Printf(TEXT("%s at %d, %d%s"), *PCapital(Defs.get(Other.def).label()), FMath::FloorToInt32(Other.x), FMath::FloorToInt32(Other.y),
-						Owners.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("  (%s)"), *Owners));
-					if (ImGui::Selectable(TCHAR_TO_UTF8(*Line), Other.id == BedOwned))
-					{
-						AssignBed(Other.id, View.id);
-					}
-					ImGui::PopID();
-				}
-				ImGui::EndCombo();
-			}
-		}
-
-		// Skills.
-		ImGui::Separator();
-		PText(TEXT("Skills"));
-		for (const colony::SkillRecord& Skill : Colonist.skills)
-		{
-			const colony::Def* SkillDef = Defs.find("Skills", Skill.def);
-			const FString Name = PCapital(SkillDef ? SkillDef->label() : Skill.def);
-			const char* Passion = Skill.passion == colony::Passion::Major ? "**" : (Skill.passion == colony::Passion::Minor ? "*" : "");
-			// Canopy: jade bars, ember for a passion (deeper for a major one), as on the companions screen.
-			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, Skill.passion == colony::Passion::Major ? ColonyHud::Ember() :
-				(Skill.passion == colony::Passion::Minor ? ImVec4(0.85f, 0.55f, 0.38f, 0.85f) : ImVec4(0.30f, 0.66f, 0.53f, 0.85f)));
-			const FString Overlay = Skill.disabled ? FString(TEXT("incapable")) : FString::Printf(TEXT("%d %s"), Skill.level, UTF8_TO_TCHAR(Passion));
-			PText(Name);
-			ImGui::SameLine(110.0f * Scale * ColonyHud::TextGrow());
-			ImGui::ProgressBar(Skill.disabled ? 0.0f : Skill.level / 20.0f, ImVec2(-1.0f, 0.0f), TCHAR_TO_UTF8(*Overlay));
-			ImGui::PopStyleColor();
-		}
-
-		// Health.
-		colony::HealthReport Report;
-		if (Sim.healthReport(View.id, Report))
-		{
-			ImGui::Separator();
-			PText(TEXT("Health"));
-			if (Report.dead)
-			{
-				PTextColored(ImVec4(0.95f, 0.35f, 0.30f, 1.0f), TEXT("Dead"));
-			}
-			else if (Report.downed)
-			{
-				PTextColored(ImVec4(0.95f, 0.60f, 0.25f, 1.0f), TEXT("Down"));
-			}
-			if (Report.injuries.empty() && Report.missingParts.empty())
-			{
-				PTextColored(ImVec4(0.6f, 0.9f, 0.6f, 1.0f), TEXT("Healthy"));
-			}
-			PText(FString::Printf(TEXT("Pain %.0f%%   Bleeding %.1f/day   Blood lost %.0f%%"), Report.pain * 100.0f, Report.bleedPerDay, Report.bloodLoss * 100.0f));
-			for (const colony::HealthReport::InjuryLine& Injury : Report.injuries)
-			{
-				PTextColored(Injury.tended ? ImVec4(0.8f, 0.8f, 0.5f, 1.0f) : ImVec4(0.95f, 0.5f, 0.45f, 1.0f),
-					FString::Printf(TEXT("%s: %s %.1f%s"), *PCapital(Injury.part), UTF8_TO_TCHAR(Injury.injury.c_str()), Injury.severity, Injury.tended ? TEXT(" (tended)") : TEXT("")));
-			}
-			for (const std::string& Missing : Report.missingParts)
-			{
-				PTextColored(ImVec4(0.95f, 0.5f, 0.45f, 1.0f), FString::Printf(TEXT("%s: missing"), *PCapital(Missing)));
-			}
-			for (const colony::HealthReport::CapacityLine& Capacity : Report.capacities)
-			{
-				const colony::Def* CapacityDef = Defs.find("Capacities", Capacity.name);
-				PText(FString::Printf(TEXT("%s %.0f%%"), *PCapital(CapacityDef ? CapacityDef->label() : Capacity.name), Capacity.value * 100.0f));
-			}
 		}
 	}
 	ImGui::End();

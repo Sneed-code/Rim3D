@@ -81,7 +81,7 @@ private:
 	{
 		FString Name;
 		FString Parent;          // another part it rides on ("" the body)
-		FString Role;            // tilt, spin, gear, yaw, pitch, barrels, fixed
+		FString Role;            // tilt, spin, gear, yaw, pitch, barrels, steer, wheel, fixed
 		FVector PivotCm = FVector::ZeroVector;
 		bool bHasPivot = false;
 		FVector Axis = FVector(1.0, 0.0, 0.0);  // in the model's frame
@@ -93,6 +93,9 @@ private:
 	struct FMachineConfig
 	{
 		FString Art;
+		/** A folder of part meshes all in the model's frame (the VTOL shuttle's): every static mesh in it is drawn as one
+		 *  rigid model, in place of `art`'s SM_<art> and its parts. */
+		FString ArtFolder;
 		float NoseYaw = -90.0f;  // turns the model so its nose is +X (the brief has it at Blender -Y, Unreal +Y)
 		float GroundLift = 0.0f; // cm
 		TArray<FPartConfig> Parts;

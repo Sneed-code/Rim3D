@@ -228,3 +228,10 @@ others. All of it is in `Sim::stateHash`. Saves of formats 6 and 7 still load.
 - Frames and blueprints have no hit points and can't burn or be shot.
 - A cancelled plan with a pawn mid-delivery makes that job fail once (the pawn puts the material
   down); nothing is lost.
+
+## Unowned buildings (sneed 2026-12-05)
+
+Buildings that aren't the colony's carry `Unowned` (saved in the "owners" section): the scenario's crash wreckage (ship
+chunks), the map's ruined walls and a siege camp's works. Like RimWorld's buildings of no faction or another's, nobody
+repairs them, `SetRepairCommand` refuses them and the selected-building panel offers no Repair; they can still be taken
+down. Snapshot `unowned`.

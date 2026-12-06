@@ -60,6 +60,7 @@ const char* aircraftPhaseName(AircraftPhase phase) {
         case AircraftPhase::Settling: return "Settling";
         case AircraftPhase::Crashing: return "Crashing";
         case AircraftPhase::Wreck: return "Wreck";
+        case AircraftPhase::Overturned: return "Overturned";
     }
     return "?";
 }
@@ -71,6 +72,16 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     }
     s.valid = true;
     s.rideable = def.flag("aircraft.rideable", false);
+    s.ground = def.flag("aircraft.ground", false);
+    s.wheelBase = std::max(0.3f, static_cast<float>(def.number("aircraft.wheelBase", s.wheelBase)));
+    s.maxSteer = std::clamp(static_cast<float>(def.number("aircraft.maxSteer", s.maxSteer)), 1.0f, 60.0f);
+    s.rollG = std::max(0.1f, static_cast<float>(def.number("aircraft.rollG", s.rollG)));
+    s.reverseSpeed = static_cast<float>(def.number("aircraft.reverseSpeed", s.reverseSpeed));
+    s.brake = std::max(0.5f, static_cast<float>(def.number("aircraft.brake", s.brake)));
+    s.stepUp = static_cast<float>(def.number("aircraft.stepUp", s.stepUp));
+    s.crashSpeed = static_cast<float>(def.number("aircraft.crashSpeed", s.crashSpeed));
+    s.wheelRadius = std::max(0.05f, static_cast<float>(def.number("aircraft.wheelRadius", s.wheelRadius)));
+    s.passengers = static_cast<int>(def.number("aircraft.passengers", 0.0));
     s.maxHp = static_cast<float>(def.number("aircraft.maxHp", s.maxHp));
     s.armor = std::clamp(static_cast<float>(def.number("aircraft.armor", s.armor)), 0.0f, 0.9f);
     s.hoverSpeed = static_cast<float>(def.number("aircraft.hoverSpeed", s.hoverSpeed));
@@ -261,6 +272,60 @@ bool AircraftSystem::spawn(DefId def, float x, float y, float yaw, uint32_t fact
     return true;
 }
 
+bool AircraftSystem::depart(uint32_t id, float wayX, float wayY, std::string& error) {
+    Aircraft* a = get(id);
+    if (a == nullptr) {
+        error = "no such aircraft";
+        return false;
+    }
+    if (a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck) {
+        error = "it is shot down";
+        return false;
+    }
+    const float len = std::sqrt(wayX * wayX + wayY * wayY);
+    if (!std::isfinite(len) || len < 1.0e-4f) {
+        error = "no way to fly";
+        return false;
+    }
+    a->order = AircraftOrder::Depart;
+    a->cx = wayX / len;
+    a->cy = wayY / len;
+    if (a->phase == AircraftPhase::Parked || a->phase == AircraftPhase::Settling) {
+        a->padX = a->x;
+        a->padY = a->y;
+        a->padYaw = a->yaw;
+        setPhase(*a, AircraftPhase::Spooling);
+    } else if (a->phase == AircraftPhase::Landing) {
+        setPhase(*a, AircraftPhase::Flying);
+    }
+    return true;
+}
+
+bool AircraftSystem::arrive(DefId def, float x, float y, float padX, float padY, float hp, uint32_t faction, uint32_t& id,
+                            std::string& error) {
+    if (!spawn(def, x, y, std::atan2(padY - y, padX - x), faction, id, error)) {
+        return false;
+    }
+    Aircraft& a = *get(id);
+    const AircraftSpec& s = *spec(def);
+    a.hp = std::min(hp > 0.0f ? hp : s.maxHp, s.maxHp);
+    a.z = groundAt(x, y) + s.cruiseHeight;
+    a.gear = 0.0f;
+    a.spin = 1.0f;
+    a.tilt = 1.0f;
+    const float dx = padX - x;
+    const float dy = padY - y;
+    const float len = std::max(1.0f, std::sqrt(dx * dx + dy * dy));
+    a.vx = dx / len * s.cruiseSpeed * 0.5f;
+    a.vy = dy / len * s.cruiseSpeed * 0.5f;
+    a.padX = padX;
+    a.padY = padY;
+    a.padYaw = a.yaw;
+    a.order = AircraftOrder::Return;
+    setPhase(a, AircraftPhase::Flying);
+    return true;
+}
+
 bool AircraftSystem::order(uint32_t id, AircraftOrder order, float x, float y, std::string& error) {
     Aircraft* a = get(id);
     if (a == nullptr) {
@@ -324,6 +389,26 @@ bool AircraftSystem::mount(uint32_t id, Entity pawn, std::string& error) {
         return false;
     }
     const Position& pos = reg.get<Position>(pawn);
+    if (s->ground) {
+        const float gx = pos.x - a->x;
+        const float gy = pos.y - a->y;
+        if (gx * gx + gy * gy > s->mountReach * s->mountReach) {
+            error = "too far from it";
+            return false;
+        }
+        if (a->phase == AircraftPhase::Overturned) {
+            // On its roof: the pawn tips it back onto its wheels (nobody gets on this time).
+            a->roll = 0.0f;
+            a->spinRoll = 0.0f;
+            a->vx = a->vy = 0.0f;
+            setPhase(*a, AircraftPhase::Parked);
+            return true;
+        }
+        a->rider = pawn;
+        a->input = AircraftInput{};
+        setPhase(*a, AircraftPhase::Flying);
+        return true;
+    }
     const float dx = pos.x - a->x;
     const float dy = pos.y - a->y;
     if (dx * dx + dy * dy > s->mountReach * s->mountReach || a->z - groundAt(a->x, a->y) > 2.5f) {
@@ -360,6 +445,15 @@ bool AircraftSystem::dismount(Entity pawn, std::string& error) {
     for (Aircraft& a : aircraft_) {
         if (a.rider != pawn) {
             continue;
+        }
+        const AircraftSpec* gs = spec(a.def);
+        if (gs != nullptr && gs->ground) {
+            // Hops off; the vehicle rolls to a stop on its own.
+            letRiderOff(a);
+            if (a.phase == AircraftPhase::Flying) {
+                setPhase(a, AircraftPhase::Parked);
+            }
+            return true;
         }
         if (a.phase == AircraftPhase::Flying || a.phase == AircraftPhase::Lifting || a.phase == AircraftPhase::Spooling) {
             // Sets down first; the rider steps off on touching down.
@@ -413,6 +507,16 @@ bool AircraftSystem::remove(uint32_t id) {
             if (aircraft_[i].rider != kNoEntity) {
                 letRiderOff(aircraft_[i]);
             }
+            aircraft_.erase(aircraft_.begin() + static_cast<std::ptrdiff_t>(i));
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AircraftSystem::takeAway(uint32_t id) {
+    for (size_t i = 0; i < aircraft_.size(); ++i) {
+        if (aircraft_[i].id == id) {
             aircraft_.erase(aircraft_.begin() + static_cast<std::ptrdiff_t>(i));
             return true;
         }
@@ -756,6 +860,31 @@ void AircraftSystem::crash(Aircraft& a) {
     if (a.phase == AircraftPhase::Crashing || a.phase == AircraftPhase::Wreck) {
         return;
     }
+    const AircraftSpec* gs = spec(a.def);
+    if (gs != nullptr && gs->ground) {
+        // A ground vehicle shot to pieces: the rider is thrown, the fuel goes up, the wreck stays where it is.
+        if (a.rider != kNoEntity) {
+            throwRiderOff(a, std::sqrt(a.vx * a.vx + a.vy * a.vy));
+        }
+        a.vx = a.vy = a.vz = 0.0f;
+        a.spin = 0.0f;
+        a.firing = false;
+        if (gs->crashBlastRadius > 0.0f && gs->crashBlastType.valid()) {
+            Explosion ex;
+            ex.x = a.x;
+            ex.y = a.y;
+            ex.z = a.z + 0.5f;
+            ex.level = 0;
+            ex.radius = gs->crashBlastRadius;
+            ex.damage = gs->crashBlastDamage;
+            ex.damageType = gs->crashBlastType;
+            ex.penetration = 0.1f;
+            ex.seed = splitMix64(static_cast<uint64_t>(now_) * 0x9E3779B97F4A7C15ULL ^ a.id);
+            combat_.explode(ex);
+        }
+        setPhase(a, AircraftPhase::Wreck);
+        return;
+    }
     if (a.rider != kNoEntity) {
         letRiderOff(a);  // thrown clear as it goes down
     }
@@ -790,6 +919,16 @@ void AircraftSystem::step(int64_t now) {
         }
         const float since = static_cast<float>(now - a.phaseStep) * kAirDt;
         const float ground = groundAt(a.x, a.y);
+        if (s.ground && a.phase != AircraftPhase::Wreck) {
+            drive(a, s, now);
+            if (a.rider != kNoEntity && things_.registry().valid(a.rider)) {
+                if (Position* pos = things_.registry().try_get<Position>(a.rider)) {
+                    pos->x = a.x;
+                    pos->y = a.y;
+                }
+            }
+            continue;
+        }
         switch (a.phase) {
             case AircraftPhase::Parked:
                 a.spin = airApproach(a.spin, 0.0f, kAirDt / std::max(0.1f, s.spoolDownSeconds));
@@ -830,7 +969,13 @@ void AircraftSystem::step(int64_t now) {
                 a.spin = 1.0f;
                 const float h = a.z - clearanceGround(a);
                 a.gear = airApproach(a.gear, h > s.gearUpHeight ? 0.0f : 1.0f, kAirDt / std::max(0.1f, s.gearSeconds));
-                if (a.rider != kNoEntity) {
+                if (a.order == AircraftOrder::Depart) {
+                    // Off on a trip: away along its way at cruise height and speed, the rider's hands off.
+                    const float wantSpeed = s.cruiseSpeed;
+                    flyTowards(a, s, a.cx * wantSpeed, a.cy * wantSpeed, clearanceGround(a) + s.cruiseHeight, std::atan2(a.cy, a.cx), true,
+                               wantSpeed);
+                    a.turretYaw = airApproach(a.turretYaw, 0.0f, airRad(240.0f) * kAirDt);
+                } else if (a.rider != kNoEntity) {
                     // The rider's hands: the way and the throttle, up and down, the turret on the aim.
                     const bool fresh = a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
                     const float fx = fresh ? a.input.fx : 0.0f;
@@ -863,7 +1008,7 @@ void AircraftSystem::step(int64_t now) {
                     float wantYaw = a.yaw;
                     float wantSpeed = 0.0f;
                     bool cruise = false;
-                    if (s.rideable && a.order != AircraftOrder::Patrol) {
+                    if (s.rideable && a.order != AircraftOrder::Patrol && a.order != AircraftOrder::Return) {
                         a.padX = a.x;  // an empty riding drone sets down where it is
                         a.padY = a.y;
                         a.padYaw = a.yaw;
@@ -959,6 +1104,8 @@ void AircraftSystem::step(int64_t now) {
                 }
                 break;
             }
+            case AircraftPhase::Overturned:
+                break;  // only ground vehicles turn over (drive)
             case AircraftPhase::Wreck:
                 if (s.wreckSeconds > 0 && since >= static_cast<float>(s.wreckSeconds)) {
                     gone.push_back(a.id);
@@ -975,6 +1122,174 @@ void AircraftSystem::step(int64_t now) {
     }
     for (const uint32_t id : gone) {
         remove(id);
+    }
+}
+
+// ---- Driving (ground vehicles) ------------------------------------------------------------------
+
+void AircraftSystem::throwRiderOff(Aircraft& a, float speed) {
+    const Entity rider = a.rider;
+    a.rider = kNoEntity;
+    a.input = AircraftInput{};
+    if (rider == kNoEntity) {
+        return;
+    }
+    // Flung out the way the vehicle tips (its roll side) and on along its travel.
+    const float side = a.spinRoll >= 0.0f ? -1.0f : 1.0f;  // rolling right-side-down throws to the right
+    const float lx = -std::sin(a.yaw) * side;
+    const float ly = std::cos(a.yaw) * side;
+    const float fx = std::cos(a.yaw);
+    const float fy = std::sin(a.yaw);
+    const float carry = std::min(2.5f, speed * 0.25f);
+    const float x = a.x + lx * 1.5f + fx * carry;
+    const float y = a.y + ly * 1.5f + fy * carry;
+    if (throwRider_) {
+        throwRider_(rider, x, y, a.x, a.y, speed);
+    } else if (dropRider_) {
+        dropRider_(rider, x, y);
+    }
+}
+
+void AircraftSystem::overturn(Aircraft& a, float side) {
+    // Tips over onto its side and roof, throwing the rider off that way.
+    a.spinRoll = (side >= 0.0f ? 1.0f : -1.0f) * 420.0f;
+    const float speed = std::sqrt(a.vx * a.vx + a.vy * a.vy);
+    ++rollovers_;
+    throwRiderOff(a, speed);
+    a.spin = 0.0f;
+    setPhase(a, AircraftPhase::Overturned);
+}
+
+void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
+    const float cy = std::cos(a.yaw);
+    const float sy = std::sin(a.yaw);
+    float speed = a.vx * cy + a.vy * sy;  // along the nose; negative reversing
+    const float g0 = groundAt(a.x, a.y);
+    if (a.phase == AircraftPhase::Overturned) {
+        // Rolls over onto its roof and scrapes to a stop.
+        if (a.spinRoll != 0.0f) {
+            a.roll += a.spinRoll * kAirDt;
+            if (std::fabs(a.roll) >= 180.0f) {
+                a.roll = a.roll > 0.0f ? 180.0f : -180.0f;
+                a.spinRoll = a.spinRoll > 0.0f ? 0.001f : -0.001f;  // keeps the side it went over for the thrown rider
+            }
+        }
+        speed = airApproach(speed, 0.0f, 7.0f * kAirDt);
+        a.x += cy * speed * kAirDt;
+        a.y += sy * speed * kAirDt;
+        a.vx = cy * speed;
+        a.vy = sy * speed;
+        a.z = groundAt(a.x, a.y);
+        a.pitch = airApproach(a.pitch, 0.0f, 30.0f * kAirDt);
+        a.steer = airApproach(a.steer, 0.0f, 2.0f * kAirDt);
+        a.spin = 0.0f;
+        return;
+    }
+    // The rider's hands, if fresh.
+    const bool fresh = a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
+    const float fx = fresh ? a.input.fx : 0.0f;
+    const float fy = fresh ? a.input.fy : 0.0f;
+    const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
+    const float maxSteer = airRad(s.maxSteer);
+    float wantSpeed = 0.0f;
+    float wantSteer = 0.0f;
+    if (throttle > 0.1f) {
+        const float wantYaw = std::atan2(fy, fx);
+        const float off = airAngleTo(a.yaw, wantYaw);
+        if (std::fabs(off) > airRad(120.0f) && speed < 2.0f) {
+            // The way wanted is behind: back up on full lock, swinging the nose round toward it (a three-point turn),
+            // until it is within 120 degrees and it can drive off forward. Dead behind, it swings left.
+            wantSpeed = -throttle * s.reverseSpeed;
+            const float backCap = std::min(maxSteer, std::atan(0.7f * s.rollG * kAirG * s.wheelBase / std::max(1.0f, speed * speed)));
+            wantSteer = off >= 0.0f ? -backCap : backCap;
+        } else {
+            const float top = a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+            wantSpeed = throttle * top;
+            // A rider eases the bars at speed: a gentle line stays well inside what tips it, but yanking it round
+            // (the way wanted more than 60 degrees off) at speed asks for more than the wheels can take: it rolls.
+            // Only already going fast does that tip it; turning hard from slow, it keeps slow (a car's U-turn) until the
+            // way wanted is ahead again.
+            const bool sharp = std::fabs(off) > airRad(60.0f);
+            const bool yank = sharp && speed > top * 0.5f;
+            const float capG = (yank ? 1.15f : 0.7f) * s.rollG;
+            const float v2 = std::max(1.0f, speed * speed);
+            const float steerCap = std::min(maxSteer, std::atan(capG * kAirG * s.wheelBase / v2));
+            wantSteer = std::clamp(off * 1.5f, -steerCap, steerCap);
+            if (yank) {
+                wantSpeed = std::min(wantSpeed, top * 0.6f);
+            } else if (sharp) {
+                // The fastest it takes full lock without leaning past 0.7 of what tips it.
+                const float safe = std::sqrt(0.7f * s.rollG * kAirG * s.wheelBase / std::max(0.05f, std::tan(maxSteer)));
+                wantSpeed = std::min(wantSpeed, safe);
+            }
+        }
+    }
+    a.steer = airApproach(a.steer, wantSteer, airRad(140.0f) * kAirDt);
+    const bool speeding = (wantSpeed > 0.0f && speed >= 0.0f && wantSpeed > speed) || (wantSpeed < 0.0f && speed <= 0.0f && wantSpeed < speed);
+    speed = airApproach(speed, wantSpeed, (speeding ? s.accel : s.brake) * kAirDt);
+    // A car's turn: how fast the nose swings is the speed over the wheelbase times tan of the steer.
+    const float yawRate = speed / s.wheelBase * std::tan(a.steer);
+    a.yaw += yawRate * kAirDt;
+    if (a.yaw > kAirPi) {
+        a.yaw -= 2.0f * kAirPi;
+    } else if (a.yaw < -kAirPi) {
+        a.yaw += 2.0f * kAirPi;
+    }
+    const float ny = std::cos(a.yaw);
+    const float nyy = std::sin(a.yaw);
+    // The ground's slope under it: across (left higher than right tips it right) and along (pitch).
+    const float half = s.wheelBase * 0.5f;
+    const float leftX = -nyy;
+    const float leftY = ny;
+    const float gl = groundAt(a.x + leftX * 0.55f, a.y + leftY * 0.55f);
+    const float gr = groundAt(a.x - leftX * 0.55f, a.y - leftY * 0.55f);
+    const float gf = groundAt(a.x + ny * half, a.y + nyy * half);
+    const float gb = groundAt(a.x - ny * half, a.y - nyy * half);
+    // A wall's top or a rock in front is not a slope: only rises it could climb count.
+    const float across = std::clamp(gl - gr, -0.6f, 0.6f);
+    const float along = std::clamp(gf - gb, -0.8f, 0.8f);
+    const float sideSlope = std::atan2(across, 1.1f);
+    // Sideways force on it, in g, toward its right: thrown outward in a turn, pulled down the slope.
+    const float rightG = speed * yawRate / kAirG + std::sin(sideSlope);
+    if (std::fabs(rightG) > s.rollG) {
+        a.vx = ny * speed;
+        a.vy = nyy * speed;
+        overturn(a, rightG);
+        return;
+    }
+    a.roll = airApproach(a.roll, std::clamp(rightG * 14.0f + airDeg(sideSlope), -30.0f, 30.0f), 60.0f * kAirDt);
+    a.pitch = airApproach(a.pitch, airDeg(std::atan2(along, s.wheelBase)), 60.0f * kAirDt);
+    // Moving on: a step too high stops it like a wall; a hard hit hurts it and throws the rider.
+    const float nx = a.x + ny * speed * kAirDt;
+    const float nyp = a.y + nyy * speed * kAirDt;
+    const float ahead = speed >= 0.0f ? 1.0f : -1.0f;
+    const float gAhead = groundAt(nx + ny * ahead * half, nyp + nyy * ahead * half);
+    const bool offMap = boundW_ > 0.0f && (nx < 1.0f || nyp < 1.0f || nx > boundW_ - 1.0f || nyp > boundH_ - 1.0f);
+    if (offMap) {
+        speed = 0.0f;  // the map's edge stops it, gently
+    } else if (gAhead - g0 > s.stepUp) {
+        const float hit = std::fabs(speed);
+        if (hit > s.crashSpeed) {
+            damage(a.id, (hit - s.crashSpeed) * 12.0f, kNoEntity);
+            if (a.rider != kNoEntity) {
+                a.spinRoll = 0.001f;
+                throwRiderOff(a, hit);
+            }
+        }
+        speed = 0.0f;
+    } else {
+        a.x = nx;
+        a.y = nyp;
+    }
+    a.z = groundAt(a.x, a.y);
+    a.vx = ny * speed;
+    a.vy = nyy * speed;
+    a.vz = 0.0f;
+    a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
+    // The engine: idling with a rider on, revving with the throttle, off without one.
+    a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
+    if (a.rider == kNoEntity && a.phase == AircraftPhase::Flying) {
+        setPhase(a, AircraftPhase::Parked);
     }
 }
 
@@ -1121,6 +1436,8 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(static_cast<uint32_t>(entt::to_integral(a.target)));
         h.add(a.run);
         h.add(a.shotsFired);
+        h.add(a.steer);
+        h.add(a.roll);
     }
 }
 

@@ -71,6 +71,42 @@ void Sim::putRiderDown(Entity pawn, float x, float y) {
     unstuckPawn(pawn, why);  // onto the nearest clear spot (the cell itself if it is clear)
 }
 
+bool Sim::magFieldUp(Entity pawn) const {
+    const entt::registry& reg = things_->registry();
+    if (!reg.valid(pawn) || !reg.all_of<Thing, Health>(pawn) || reg.get<Health>(pawn).dead) {
+        return false;
+    }
+    const Def& def = defs_->get(reg.get<Thing>(pawn).def);
+    if (!def.has("magField")) {
+        return false;
+    }
+    const int64_t on = std::max<int64_t>(1, static_cast<int64_t>(def.number("magField.onSeconds", 8.0) * kStepsPerRealSecondAt1x));
+    const int64_t off = std::max<int64_t>(0, static_cast<int64_t>(def.number("magField.offSeconds", 12.0) * kStepsPerRealSecondAt1x));
+    const int64_t offset = static_cast<int64_t>(splitMix64(static_cast<uint64_t>(entt::to_integral(pawn))) % static_cast<uint64_t>(on + off));
+    return (time_.steps + offset) % (on + off) < on;
+}
+
+void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed) {
+    putRiderDown(pawn, x, y);
+    entt::registry& reg = things_->registry();
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
+        return;
+    }
+    HitFrom from;
+    from.known = true;
+    from.x = fromX;
+    from.y = fromY;
+    from.blow = true;
+    combat_->knockDown(pawn, from, 4.0f + speed);
+    if (speed > 4.0f) {
+        // Tumbling off at speed: a bruise or two (sneed: falls off). The damage type is plain blunt.
+        const DefId blunt = health_->damageTypeId("Blunt");
+        if (blunt.valid()) {
+            health_->applyDamage(pawn, blunt, (speed - 4.0f) * 1.5f, -1, rng_);
+        }
+    }
+}
+
 void Sim::applyFlightCommand(const Command& command, uint64_t id) {
     std::string error;
     entt::registry& reg = things_->registry();
@@ -141,6 +177,9 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
                 if (!ok) {
                     error = "no such aircraft";
                 }
+                break;
+            case AircraftAction::Travel:
+                ok = startShuttleTrip(air->id, air->map, air->tile, error);
                 break;
         }
         if (!ok) {

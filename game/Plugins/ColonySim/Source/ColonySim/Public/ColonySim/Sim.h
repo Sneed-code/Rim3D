@@ -73,6 +73,8 @@ class PatchSystem;
 class TalentSystem;
 class TraitBook;
 class TravelSystem;
+class OuterLand;
+class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
 class FieldCare;
@@ -194,6 +196,25 @@ class Sim;
 
 // Another world tile's map (W5, docs/design/other-maps.md): a sim of its own, made the first time a
 // caravan visits the tile and kept from then on, stepped with the colony's.
+// A trip by a flying machine to another world tile (docs/design/outland.md step 3): it flies off its map, then is off
+// every map for `seconds`, then comes in over the tile's map and lands; those inside get out there.
+struct ShuttleTrip {
+    int stage = 0;              // 0 flying off the map it left, 1 between maps, 2 coming in to land
+    int fromMap = -1;           // the tile of the map it left (-1: the colony's)
+    int atMap = -1;             // stage 2: the tile of the map it lands on (-1: the colony's)
+    int to = -1;                // the world tile it flies to
+    uint32_t aircraft = 0;      // stage 0: its id on the map it left; stage 2: on the map it lands on
+    std::string def;            // its def by name
+    float hp = 0.0f;
+    std::vector<Entity> pawns;  // inside, off the map (stage 0 not yet the rider, who is still at the controls)
+    float wayX = 0.0f;          // the way from the map it left towards `to`, on the map
+    float wayY = 0.0f;
+    float padX = 0.0f;          // stage 2: where it lands
+    float padY = 0.0f;
+    double progress = 0.0;      // stage 1: game seconds flown
+    double seconds = 0.0;
+};
+
 struct OtherMap {
     int tile = -1;
     int64_t madeAt = 0;  // the colony's game second when it was made
@@ -238,6 +259,9 @@ public:
 
     // Fills `out` with what Unreal draws, reusing its memory.
     void writeSnapshot(Snapshot& out) const;
+    // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
+    // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
+    bool magFieldUp(Entity pawn) const;
 
     // Hash of the whole game state: same seed and commands, same hash. Every piece of sim state
     // must go in it (docs/design/bridge.md). Costs about a microsecond per thing.
@@ -353,6 +377,9 @@ public:
     // The world map, or null when SimSettings::world is off (docs/design/world-map.md). It does not
     // change in play: made from its settings when the sim is made and again when a save loads.
     const World* world() const { return world_.get(); }
+    // The land past the map's edge (docs/design/outland.md): null on maps under 192 m and flat maps.
+    const OuterLand* outerLand() const { return outerLand_.get(); }
+    const OutlandSystem& outland() const { return *outland_; }
     // What the world says about the colony's tile (biome, hills, river, road, climate, map seed),
     // or null without a world. The map generator (S8) and other maps (W5) read it.
     const WorldSite* site() const { return site_ ? &*site_ : nullptr; }
@@ -591,6 +618,9 @@ private:
     void jumpPackStep();
     Entity wornJumpPack(Entity pawn) const;
     void putRiderDown(Entity pawn, float x, float y);
+    // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
+    // past 4 m/s, bruised by the fall (docs/design/vehicles.md).
+    void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed);
     // True when this AI pawn would sprint by what it does (pawnSprinting before stamina is looked at).
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;
@@ -621,6 +651,13 @@ private:
     void placeStockpileAndThings();
     // W5 (OtherMaps.cpp): a caravan on another tile walks onto its map, made the first time.
     bool visitMap(int caravan, std::string& error);
+    // Trips by flying machine (ShuttleTrips.cpp, outland.md step 3).
+    bool startShuttleTrip(uint32_t aircraft, int map, int tile, std::string& error);
+    void stepShuttleTrips();
+    OtherMap* makeOtherMap(int tile, std::string& error);  // the tile's map, made the first time
+public:
+    const std::vector<ShuttleTrip>& shuttleTrips() const { return shuttleTrips_; }
+private:
     // A caravan formed by colonists on another map; it comes back here once it sets out.
     bool formOnMap(int tile, const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination,
                    int& formed, std::string& error);
@@ -769,8 +806,11 @@ private:
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
+    std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
+    std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
+    std::vector<ShuttleTrip> shuttleTrips_;
 };
 
 }  // namespace colony

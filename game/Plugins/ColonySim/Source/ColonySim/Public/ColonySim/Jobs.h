@@ -309,7 +309,23 @@ public:
     bool orderHaul(Entity pawn, Entity thing, std::string& error);
     // PrioritizeWorkCommand: the work found at `cell` (or a cell beside it) starts now, and the pawn keeps at that work
     // around there (ForcedWork) until none is left. Fails when there is no work there it can do.
-    bool orderWorkHere(Entity pawn, CellPos cell, std::string& error);
+    // With `task` (a giver's task name, e.g. "Repair", from workHereOptions) only that task's work counts.
+    bool orderWorkHere(Entity pawn, CellPos cell, std::string& error, const std::string& task = std::string());
+    // What a right click at `cell` could make the pawn do (sneed 2026-12-06, RimWorld's "Prioritize ..." menu): one entry
+    // per task with work there, closest first. Empty for a pawn that is drafted, steered, downed or doesn't work. Only
+    // runs the scanners (cheap, read-only checks), so the UI may ask between steps.
+    struct WorkHereOption {
+        DefId workType;
+        std::string task;
+        Entity target = kNoEntity;  // the thing worked on, or none for a cell (sowing, mining)
+        DefId targetDef;
+        CellPos cell;
+    };
+    std::vector<WorkHereOption> workHereOptions(Entity pawn, CellPos cell);
+    // A drafted pawn told to do one job on `target` (DraftOrderCommand, sneed 2026-12-05): the first work any of its
+    // enabled work types offers on that target that makes a job of `type` (Rescue, CapturePrisoner, TendPatient) starts at
+    // once. Fails when there is none (no bed, no medicine, can't reach it, someone else has it).
+    bool orderDraftJob(Entity pawn, Entity target, JobType type, std::string& error);
     static constexpr float kForcedWorkRadius = 12.0f;
     // A built building that is damaged and may be repaired (not marked off with NoRepair, not coming down, not burning).
     bool wantsRepair(Entity building) const;
@@ -700,6 +716,7 @@ private:
     // index in workTypes_) it asks only that work type, whatever its priority, and only targets FieldCare allows.
     bool thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWork = -1, int onlyWork = -1);
     // The next job of a pawn's ForcedWork, or false when that work is all done.
+    void collectWorkHere(Entity pawn, CellPos cell, const std::string& task, std::vector<WorkCandidate>& found);
     bool thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out);
     // Tries the candidates (nearest first) and makes the first job that works out.
     bool pickCandidate(Entity pawn, Job& out, int dutyWork);

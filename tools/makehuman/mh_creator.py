@@ -36,6 +36,51 @@ def morph_file(value):
     return value["path"] if isinstance(value, dict) else value
 
 
+def free_ram_gb():
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                    (n, ctypes.c_ulonglong) for n in ("total", "avail", "p1", "p2", "v1", "v2", "v3")]
+            st = Status()
+            st.length = ctypes.sizeof(Status)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+            return st.avail / 2 ** 30
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 30
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def worker_count(jobs, cores=None, free_gb=None, per_job_gb=3.0, reserve_gb=4.0):
+    """How many Blender runs to do at once: a quarter of the cores (the build governor keeps most of the CPU free), as
+    many as the free RAM holds beyond the reserve, never more than the jobs; RIM3D_BLENDER_WORKERS overrides."""
+    forced = os.environ.get("RIM3D_BLENDER_WORKERS")
+    if forced:
+        return max(1, min(jobs, int(forced)))
+    cores = cores or os.cpu_count() or 4
+    free_gb = free_ram_gb() if free_gb is None else free_gb
+    n = max(1, cores // 4)
+    if free_gb is not None:
+        n = min(n, int((free_gb - reserve_gb) // per_job_gb))
+    return max(1, min(jobs, n))
+
+
+def run_many(items):
+    """items: [(cfg, work, label)]. Runs them side by side (worker_count) and fails if any failed."""
+    n = worker_count(len(items))
+    if n <= 1:
+        for it in items:
+            run(*it)
+        return
+    print(f"  {len(items)} Blender runs, {n} at once")
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(n) as pool:
+        for f in [pool.submit(run, *it) for it in items]:
+            f.result()
+
+
 def run(cfg, work, label):
     path = os.path.join(work, label + ".json")
     with open(path, "w", encoding="utf-8") as f:
@@ -83,6 +128,7 @@ def main():
                 run(first, work, "_layout")
         morphs = {}
         sided = {}
+        todo = []
         for name, change in base["morphs"].items():
             # A one-sided morph ({"from": "<morph>", "side": "l" or "r"}) reuses another morph's build and keeps its change
             # on one side of the face (mh_common.add_morphs): left and right mouth units for facial capture.
@@ -94,8 +140,9 @@ def main():
             variant["dump_vertices"] = os.path.join(work, name + ".npz")
             variant["skin_normal"] = False
             if not (reuse and os.path.exists(variant["dump_vertices"])):
-                run(variant, work, name)
+                todo.append((variant, work, name))
             morphs[name] = variant["dump_vertices"]
+        run_many(todo)
         # A corrective morph ({"corrective": [morph, ...], ...its change}) is built with all those morphs' changes at once
         # and keeps only what that build differs by from their sum, so worn together at full they give that build (sneed
         # 2026-12-03: the innie at the largest genital size pushed the inner lips back out, as the size morph pushes all

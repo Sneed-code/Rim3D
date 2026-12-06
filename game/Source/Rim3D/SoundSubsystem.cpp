@@ -35,6 +35,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Sound.h"
@@ -1569,12 +1570,26 @@ const USoundSubsystem::FDefSounds& USoundSubsystem::SoundsOfDef(colony::DefId De
 
 FString USoundSubsystem::StepCueAt(const colony::Sim& Sim, const colony::CellPos& Cell)
 {
-	const colony::DefId Floor = Sim.floors().at(Cell);
-	if (Floor.valid())
+	colony::Terrain Ground = colony::Terrain::Soil;
+	if (!Sim.map().inBounds(Cell))
 	{
-		return SoundsOfDef(Floor).Step;
+		// Out past the map's edge (docs/design/outland.md): the outer land's ground.
+		if (const colony::OuterLand* Outer = Sim.outerLand())
+		{
+			const colony::OuterLandPoint P = Outer->at(Cell.x + 0.5, Cell.y + 0.5);
+			Ground = P.hasWater() && P.waterLevel > P.ground ? colony::Terrain::Water : P.sand > 0.5f ? colony::Terrain::Sand
+				: P.rock > 0.5f ? colony::Terrain::RoughStone : colony::Terrain::Soil;
+		}
 	}
-	const colony::Terrain Ground = Sim.map().terrain(Cell);
+	else
+	{
+		const colony::DefId Floor = Sim.floors().at(Cell);
+		if (Floor.valid())
+		{
+			return SoundsOfDef(Floor).Step;
+		}
+		Ground = Sim.map().terrain(Cell);
+	}
 	if (Ground == colony::Terrain::UpperFloor)
 	{
 		return TEXT("Step_Wood");

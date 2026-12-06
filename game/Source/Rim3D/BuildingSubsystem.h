@@ -166,12 +166,18 @@ private:
 		TArray<VisualMesh::FPart> Parts;
 		bool bHasSliding = false;
 		float SlideCm = 0.0f;
+		/** A plain door's leaf swings on hinges (sneed 2026-12-06); only one with visual.doorMotion "slide" (the autodoor)
+		 *  slides. HingeCm: the hinge's place along the leaf (the building's own x, cm). */
+		bool bHingedDoor = false;
+		float HingeCm = 0.0f;
 		int32 MaxPieces = 1;
 		float LayerCm = 10.0f;
 		int32 StackLimit = 1;
 		float HeightCm = 0.0f;
 		/** The def's own mesh (visual.mesh, A1), already sized and stood on the ground; null draws the parts. A door's is its leaf. */
 		UStaticMesh* ArtMesh = nullptr;
+		/** Drawn this much bigger than made (defs visual.scale; the war-cluster buildings, briefed at 2 m). */
+		float ArtScale = 1.0f;
 		/** A part that turns (visual.rotor: a wind turbine's blades), drawn with the def's own mesh only; its origin is the hub. */
 		UStaticMesh* RotorMesh = nullptr;
 		/** Where the hub is (cm) and the axis it turns about, in the building's own frame (x east, y north, z up). */
@@ -236,6 +242,8 @@ private:
 		FVector Direction = FVector::ForwardVector;
 		float SlideCm = 0.0f;
 		float Shown = 0.0f;
+		bool bHinged = false;
+		float HingeCm = 0.0f;
 	};
 
 	/** A turning part (visual.rotor), for the animation. */

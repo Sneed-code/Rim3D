@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Second pass on finished assets: CRITIQUE.md beside BRIEF.md, then Codex improves the asset in place.
-#   CODEX_MODEL=<id> OUT=<folder> tools/codex_assets/run_critique.sh Name [Name ...]   (all run at once)
+#   CODEX_MODEL=<id> CODEX_EFFORT=high OUT=<folder> tools/codex_assets/run_critique.sh Name [Name ...]   (all run at once)
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-/c/Users/thill/OneDrive/Documents/ChatGPT/Models/Rim3D_Codex}"
 MODEL_ARGS=(); [ -n "${CODEX_MODEL:-}" ] && MODEL_ARGS=(-m "$CODEX_MODEL")
+# CODEX_EFFORT=high sets the reasoning effort, as in run_codex_assets.sh (the Codex default is medium).
+[ -n "${CODEX_EFFORT:-}" ] && MODEL_ARGS+=(-c "model_reasoning_effort=\"$CODEX_EFFORT\"")
 for name in "$@"; do
   dir="$OUT/$name"
   cp "$HERE/critiques/$name.md" "$dir/CRITIQUE.md"

@@ -81,8 +81,40 @@ public:
 	 * into burning pools where it lands (sneed 2026-12-03: "scorchers ... spew out a stream of sustained napalm").
 	 */
 	bool SpawnFlameStream(const FVector& Muzzle, const FVector& Target, float Seconds);
+	// The incinerator's stream (sneed 2026-12-06: "photorealistic napalm like a liquid"): a rope of sticky orange gel
+	// arcing out from the nozzle, burning as it flies, splashing and pooling where it lands.
+	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
+	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
+	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	// The ridge of churned earth over a burrower tunnelling along under the ground (`Way` its heading on the ground).
+	void AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime);
+	// A cruise missile's lift-off at its launcher: the booster's flame and a wall of smoke rolling out of the flame trench.
+	void SpawnMissileLaunch(const FVector& Pad, const FVector& TrenchOut);
 	/** A big gun's muzzle flash: a hot tongue of flame out along `Direction`, `SizeCm` long, and a flash ball. */
 	bool SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm);
+
+	/** The Codex effects (batch 19, FxArtData.h), in the order of FxArtData::Names. */
+	enum class EFx : uint8
+	{
+		SparkShower,
+		ElectricArc,
+		PlasmaImpact,
+		MagneticField,
+		PsychicDistortion,
+	};
+	/** True when that effect's art (art step codex-fx) is there. */
+	bool HasFx(EFx Kind);
+	/**
+	 * One Codex effect played once at `At`: its 64-frame flipbook over `Seconds`, a camera-facing square `SizeCm` across
+	 * (with `Stretch` above 1 a long sprite kept along `Axis`, an arc or a beam), tinted and `Bright`. False without its art.
+	 */
+	bool SpawnFx(EFx Kind, const FVector& At, float SizeCm, float Seconds, const FLinearColor& Tint = FLinearColor::White, float Bright = 1.0f,
+		const FVector& Axis = FVector::ZeroVector, float Stretch = 1.0f);
+	/** A bullet turned aside by a magnetic field (a seraph's): a flash of the field where it was met, arcs crackling. */
+	void AddFieldRipple(const FVector& At, const FVector& Dir);
+	/** A magnetic field standing round `Centre` this frame (`RadiusCm`): the shimmering bubble, called each frame it is up. */
+	void AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt);
+	int32 GetFxPlayed() const { return FxPlayed; }
 
 	/** A scorch mark alone at a map point, with no blast over it (the smoke test pictures it clear of smoke). */
 	void AddScorchForTest(float MapX, float MapY, float RadiusM);
@@ -160,6 +192,11 @@ private:
 		Spark,
 		Haze,
 		Flame,  // a simulated flame (T_BlastFlame, FireSim.h) standing on its base, playing the fire's own motion
+		FxSpark,  // the Codex effects (M_FX_*, FxArtData.h), in the order of EFx
+		FxArc,
+		FxPlasma,
+		FxField,
+		FxPsychic,
 		Count,
 	};
 
@@ -229,6 +266,9 @@ private:
 
 	void OnSimEvent(const colony::Event& Event);
 	void SpawnBlast(const FVector& Centre, const FVector& Ground, float RadiusM, bool bFire);
+	// On top of an ordinary blast, one of 10 m or more (the cruise missile): a rising mushroom of fire and smoke, a ground
+	// shock ring tens of metres wide, burning debris and a smoke column that hangs for a minute.
+	void SpawnMegaBlast(const FVector& Centre, const FVector& Ground, float RadiusM);
 	/** A live NiagaraFluids gas-simulation fireball here, when one may run (BlastFluid.cpp); false: use the flipbooks. */
 	bool SpawnFluidBlast(const FVector& Centre, float RadiusM);
 	void UpdateFluid(float DeltaTime);
@@ -255,6 +295,7 @@ private:
 	void Teardown();
 	/** True when M_BlastFlame (the simulated flame) is there: flames use it; else tongues of the fireball flipbook. */
 	bool bFlameArt = false;
+	int32 FxPlayed = 0;
 	FSprite& Add(EKind Kind);
 	void UpdateSprites(float DeltaTime, float Wind);
 	void UpdateLight(float DeltaTime);

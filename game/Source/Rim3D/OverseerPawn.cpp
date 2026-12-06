@@ -192,8 +192,10 @@ void AOverseerPawn::KeepFocusOnMap()
 	}
 	const colony::Map& Map = Bridge->GetSim()->map();
 	const FVector Origin = Bridge->GetWorldOrigin();
-	const float XMetres = FMath::Clamp(static_cast<float>((Focus.X - Origin.X) / 100.0), 0.0f, static_cast<float>(Map.width() - 1));
-	const float YMetres = FMath::Clamp(static_cast<float>((Focus.Y - Origin.Y) / 100.0), 0.0f, static_cast<float>(Map.height() - 1));
+	// With land past the edge (docs/design/outland.md) the view may go out over it, as far as people may go.
+	const float Reach = Map.outerReach();
+	const float XMetres = FMath::Clamp(static_cast<float>((Focus.X - Origin.X) / 100.0), -Reach, static_cast<float>(Map.width() - 1) + Reach);
+	const float YMetres = FMath::Clamp(static_cast<float>((Focus.Y - Origin.Y) / 100.0), -Reach, static_cast<float>(Map.height() - 1) + Reach);
 	const ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
 	Focus = Bridge->SimToWorld(XMetres, YMetres, Levels ? Levels->GetViewLevel() : 0);
 }
@@ -207,7 +209,11 @@ void AOverseerPawn::PlaceBody()
 	{
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
-		if (Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height())
+		if (Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+		{
+			Location.Z = FMath::Max(Location.Z, Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z + 150.0);
+		}
+		else if (Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height())
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
 			// Rock stands as a block on the ground, and a mined-out tunnel keeps the mountain's roof over it.
@@ -320,9 +326,9 @@ void AOverseerPawn::OnClearPressed()
 	{
 		return;
 	}
-	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && Orders->CancelTool())
+	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && (Orders->CloseDraftMenu() || Orders->CancelTool()))
 	{
-		return;
+		return;  // an open right-click menu closes first, keeping the selection
 	}
 	if (UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
 	{

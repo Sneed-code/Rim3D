@@ -641,6 +641,17 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				Look.SlideCm = FMath::Max(Look.SlideCm, Part.Slide);
 			}
 		}
+		if (Look.bDoor && Look.bHasSliding && Def.text("visual.doorMotion") != "slide")
+		{
+			Look.bHingedDoor = true;
+			for (const VisualMesh::FPart& Part : Look.Parts)
+			{
+				if (Part.Slide > 0.0f)
+				{
+					Look.HingeCm = Part.At.X - FMath::Abs(Part.Size.X) * 0.5f;  // the leaf's west edge
+				}
+			}
+		}
 		Look.MaxPieces = FMath::Max(1, static_cast<int32>(Def.integer("visual.pieces", 1)));
 		Look.LayerCm = static_cast<float>(Def.number("visual.layer", 0.1)) * 100.0f;
 		Look.StackLimit = FMath::Max(1, static_cast<int32>(Def.integer("stackLimit", 1)));
@@ -654,9 +665,15 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			if (Look.ArtMesh)
 			{
 				KeepMeshes.Add(Look.ArtMesh);
+				Look.ArtScale = FMath::Clamp(static_cast<float>(Def.number("visual.scale", 1.0)), 0.1f, 10.0f);
 				if (!Look.bDoor)
 				{
-					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f;
+					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f * Look.ArtScale;
+				}
+				else if (Look.bHingedDoor)
+				{
+					const FBoxSphereBounds Leaf = Look.ArtMesh->GetBounds();
+					Look.HingeCm = static_cast<float>(Leaf.Origin.X - Leaf.BoxExtent.X);  // the model leaf's own edge
 				}
 			}
 			else
@@ -1125,6 +1142,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		FTransform Base;
 		FVector Direction;
 		float SlideCm;
+		bool bHinged;
+		float HingeCm;
 	};
 	TArray<FPendingDoor> Pending;
 	struct FPendingRotor
@@ -1264,10 +1283,17 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		switch (View.stage)
 		{
 			case colony::ConstructionStage::Built:
+			{
+				// A model drawn bigger than its footprint (defs visual.scale: the war-cluster buildings, briefed at 2 m).
+				FTransform ArtPlaced = Placed;
+				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh && DefLook->ArtScale != 1.0f)
+				{
+					ArtPlaced.SetScale3D(Placed.GetScale3D() * DefLook->ArtScale);
+				}
 				if (Look.Fixed)
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
-					Add(LookId, BldFixed, Look.Fixed, false, false, true, Placed, BldDamageOf(View));
+					Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View));
 				}
 				if (DefLook->bCable && DefLook->ArtMesh && Look.All && Look.All != Look.Fixed)
 				{
@@ -1287,28 +1313,30 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					{
 						const FMovingPart& Part = DefLook->MovingParts[P];
 						const int32 Key = BldMovingKeyBase + Look.DefValue * BldMaxMovingParts + P;
-						const FTransform Rest = (Set ? PropAnims::RestOf(*Set, Part.Part) : FTransform::Identity) * Placed;
+						const FTransform Rest = (Set ? PropAnims::RestOf(*Set, Part.Part) : FTransform::Identity) * ArtPlaced;
 						FBldBatch& Batch = Batches.FindOrAdd(Key);
 						Batch.Mesh = Part.Mesh;
 						Batch.bShadow = true;
 						Batch.Damage.Add(0.0f);
 						const int32 Index = Batch.Transforms.Add(Rest);
-						PendingMoving.Add({View.id, Look.DefValue, P, Key, Index, Placed});
+						PendingMoving.Add({View.id, Look.DefValue, P, Key, Index, ArtPlaced});
 					}
 				}
 				if (Look.Sliding)
 				{
 					const int32 Index = Add(LookId, BldSliding, Look.Sliding, false, false, true, Placed, BldDamageOf(View));
-					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm});
+					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
+						DefLook->bHingedDoor, DefLook->HingeCm});
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
 				{
-					const FTransform Hub = FTransform(FQuat::Identity, DefLook->RotorAtCm) * Placed;
+					const FTransform Hub = FTransform(FQuat::Identity, DefLook->RotorAtCm) * ArtPlaced;
 					const int32 Index = Add(LookId, BldRotor, DefLook->RotorMesh, false, false, true, Hub, BldDamageOf(View));
 					PendingRotors.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldRotor, Index, Hub,
 						Placed.TransformVectorNoScale(DefLook->RotorAxis).GetSafeNormal(), DefLook->RotorRpm, DefLook->RotorFullWatts});
 				}
 				break;
+			}
 			case colony::ConstructionStage::Frame:
 			{
 				// The part-built building inside the ghost of the whole.
@@ -1395,6 +1423,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.Base = Door.Base;
 		Slot.Direction = Door.Direction;
 		Slot.SlideCm = Door.SlideCm;
+		Slot.bHinged = Door.bHinged;
+		Slot.HingeCm = Door.HingeCm;
 		Slot.Shown = 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
 		Chunk.Doors.Add(static_cast<colony::Entity>(Door.Id));
@@ -1469,7 +1499,18 @@ void UBuildingSubsystem::AnimateDoors()
 		}
 		Slot.Shown = Open;
 		FTransform Moved = Slot.Base;
-		Moved.AddToTranslation(Slot.Direction * (Open * Slot.SlideCm));
+		if (Slot.bHinged)
+		{
+			// Swung on its hinge, a quarter turn when wide open (an ease in and out, as a hand pushes a door).
+			const float Eased = Open * Open * (3.0f - 2.0f * Open);
+			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(-90.0f * Eased));
+			const FVector Hinge(Slot.HingeCm, 0.0, 0.0);
+			Moved = FTransform(Swing, Hinge - Swing.RotateVector(Hinge)) * Slot.Base;
+		}
+		else
+		{
+			Moved.AddToTranslation(Slot.Direction * (Open * Slot.SlideCm));
+		}
 		Slot.Component->UpdateInstanceTransform(Slot.Index, Moved, false, false, true);
 		Touched.Add(Slot.Component);
 	}

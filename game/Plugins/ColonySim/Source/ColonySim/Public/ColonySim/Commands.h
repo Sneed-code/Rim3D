@@ -1189,7 +1189,7 @@ struct JetJumpCommand {
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
 // gets off (it sets down first). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove };
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1199,6 +1199,10 @@ struct AircraftCommand {
     float y = 0.0f;
     float yaw = 0.0f;
     uint32_t faction = 1;
+    // Travel (outland.md step 3): `id` on the map of tile `map` (-1: the colony's) flies off to world tile `tile` with its
+    // rider and the free colonists beside it (up to its `passengers`), lands there and lets them out.
+    int tile = -1;
+    int map = -1;
 };
 
 // The rider's hands on the machine it sits on, every step while it flies (like DirectMoveCommand): the way to fly
@@ -1310,10 +1314,32 @@ struct SetColonistTraitsCommand {
 struct PrioritizeWorkCommand {
     Entity pawn = kNoEntity;
     CellPos cell;
+    std::string task;  // a task picked from the right-click menu (JobSystem::workHereOptions); empty = the closest work
+};
+
+// The Allow (hand) and Haul buttons on a selected thing (sneed 2026-12-06, RimWorld's forbid and "haul things"): Forbid
+// sets or clears Forbidden on an item or corpse; Haul sets or clears HaulMarked on a thing whose def needs the mark
+// (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid).
+enum class ThingMark : uint8_t { Forbid, Haul };
+struct ThingMarkCommand {
+    Entity thing = kNoEntity;
+    ThingMark mark = ThingMark::Forbid;
+    bool on = false;
 };
 
 // R on a selected building: whether constructors repair it when it is damaged (on unless switched off). Fails for
 // something that isn't a built building.
+// What a drafted pawn may still be told to do besides fighting (sneed 2026-12-05, RimWorld's drafted orders): carry a downed
+// colonist to a bed, carry a downed enemy to a prison bed, tend someone's wounds, or arrest a pawn on its feet (which may
+// resist: PrisonerSystem::seize). It stays drafted and holds where the job ends. Fails if the pawn isn't drafted or that job
+// can't be done for that target (no bed, can't reach it, not wounded, not arrestable).
+enum class DraftOrder : uint8_t { Rescue, Capture, Tend, Arrest };
+struct DraftOrderCommand {
+    Entity pawn = kNoEntity;
+    Entity target = kNoEntity;
+    DraftOrder order = DraftOrder::Rescue;
+};
+
 struct SetRepairCommand {
     Entity thing = kNoEntity;
     bool repair = true;
@@ -1326,6 +1352,23 @@ struct MoveBuildingCommand {
     CellPos cell;
     Rot4 rot = Rot4::North;
     bool cancel = false;
+};
+
+// Sends a colonist out past the map's edge to (x, y) metres, or a colonist out there back to the map cell at (x, y)
+// (docs/design/outland.md). Fails for a pawn that isn't a free, living colonist, a point past the reach or one nobody
+// can stand on.
+struct OutingCommand {
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// A command for another map's sim (W5, docs/design/outland.md step 3): `command` is the command written as a replay line
+// (commandToText), handed to Sim::otherMap(tile) and applied there on its next step. One command stream on the colony's
+// sim keeps replays and saves whole. Fails when that tile has no map or the text isn't a command.
+struct MapCommand {
+    int tile = -1;
+    std::string command;
 };
 
 // New commands go at the end: a save names a command by its place in this list.
@@ -1367,7 +1410,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
-                             SetRepairCommand, MoveBuildingCommand>;
+                             SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
+                             ThingMarkCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

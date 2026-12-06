@@ -494,8 +494,25 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 	}
 }
 
+namespace
+{
+	/** A tool of the Build menu is in hand (or its drag under way): the left button is the tool's, never a select click. */
+	bool OverseerToolInHand(const UWorld* World)
+	{
+		const UOrdersSubsystem* Orders = World ? World->GetSubsystem<UOrdersSubsystem>() : nullptr;
+		return Orders && (Orders->GetTool() != EOrderTool::None || Orders->IsDragging());
+	}
+}
+
 void UOverseerSubsystem::BeginSelectPress(const FVector2D& Screen)
 {
+	if (OverseerToolInHand(GetWorld()))
+	{
+		// sneed 2026-12-05: dragging a zone or a building must not change what is selected (pawns included).
+		bBoxPressed = false;
+		bBoxActive = false;
+		return;
+	}
 	bBoxPressed = true;
 	bBoxActive = false;
 	BoxStart = BoxEnd = Screen;
@@ -522,6 +539,11 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 	}
 	UpdateSelectPress(Screen);
 	bBoxPressed = false;
+	if (OverseerToolInHand(GetWorld()))
+	{
+		bBoxActive = false;
+		return true;  // the tool's click: the selection stays as it was
+	}
 	if (bBoxActive)
 	{
 		bBoxActive = false;
@@ -573,10 +595,68 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 		}
 		return true;
 	}
+	// A double click on a thing: every thing of its kind on screen (sneed 2026-12-05). The second click doesn't go round
+	// what is at the spot.
+	const double NowSeconds = FPlatformTime::Seconds();
+	// Presses in the same frame (scripted clicks going round a spot) are no double click: a real one spans frames.
+	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && GFrameCounter > LastPressFrame &&
+		FVector2D::Distance(Screen, LastPressScreen) < 10.0 && Selection.Kind == ESimPickKind::Thing;
+	LastPressSeconds = bDouble ? -1.0 : NowSeconds;
+	LastPressFrame = GFrameCounter;
+	LastPressScreen = Screen;
+	if (bDouble && SelectSameKindOnScreen(Selection.Thing))
+	{
+		return true;
+	}
 	if (!SelectCycleAt(Screen))
 	{
 		Select(FSimPick());
 	}
+	return true;
+}
+
+bool UOverseerSubsystem::SelectSameKindOnScreen(colony::Entity Thing)
+{
+	// RimWorld's double click: everything of the clicked thing's kind in view. A plan or frame picks the plans of that
+	// building (blueprints included), a built one the built ones; people and animals only those of the same side; bodies
+	// only bodies.
+	const USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const colony::ThingView* Clicked = Bridge ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	if (!Clicked || !PC)
+	{
+		return false;
+	}
+	int32 SizeX = 0;
+	int32 SizeY = 0;
+	PC->GetViewportSize(SizeX, SizeY);
+	const int32 TopLevel = ULevelsSubsystem::TopShownLevel(GetWorld());
+	const auto IsPlan = [](const colony::ThingView& View)
+	{
+		return View.category == colony::ThingCategory::Building && View.stage != colony::ConstructionStage::Built;
+	};
+	TArray<colony::Entity> Found;
+	Found.Add(Thing);
+	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
+	{
+		if (View.id == Thing || View.def != Clicked->def || View.level > TopLevel || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
+			(View.category == colony::ThingCategory::Pawn && View.faction != Clicked->faction))
+		{
+			continue;
+		}
+		FVector Location;
+		if (!Bridge->GetBlendedLocation(View.id, Location))
+		{
+			continue;
+		}
+		FVector2D Screen;
+		if (PC->ProjectWorldLocationToScreen(Location, Screen, true) && Screen.X >= 0.0 && Screen.Y >= 0.0 && Screen.X <= SizeX && Screen.Y <= SizeY)
+		{
+			Found.Add(View.id);
+		}
+	}
+	SelectThings(Found);
+	UE_LOG(LogOverseer, Log, TEXT("Double click: %d of that kind selected"), Found.Num());
 	return true;
 }
 
@@ -845,8 +925,11 @@ void UOverseerSubsystem::DrawSelectionHighlight(const USimSubsystem& Bridge) con
 			float Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y));
 			Radius = View->category == colony::ThingCategory::Pawn ? FMath::Clamp(Radius * 0.85f, 45.0f, 260.0f) : FMath::Max(Radius * 0.95f, 35.0f);
 			const FVector Centre(Box.GetCenter().X, Box.GetCenter().Y, Feet.Z + 6.0);
-			DrawDebugCircle(World, Centre, Radius, 48, Ring, false, -1.0f, SDPG_World, FMath::Max(2.5f, Radius * 0.045f), FVector(1.0, 0.0, 0.0),
-				FVector(0.0, 1.0, 0.0), false);
+			// Half as thick as before (sneed 2026-12-05), and red on a building marked to be taken down: the deconstruct mark
+			// shows only on the selection ring, not as a ring of its own.
+			const bool bTakeDown = View->category == colony::ThingCategory::Building && View->markedForDeconstruct;
+			DrawDebugCircle(World, Centre, Radius, 48, bTakeDown ? FColor(235, 60, 50) : Ring, false, -1.0f, SDPG_World, FMath::Max(1.25f, Radius * 0.0225f),
+				FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), false);
 			// A moving pawn's route ahead, from its feet along the waypoints, flat on the ground.
 			if (View->category == colony::ThingCategory::Pawn && View->waypointCount > 0 && View->faction == 1)
 			{
@@ -916,7 +999,14 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// bar window (Build, Work...) is open, so nothing but that window shows over the world.
 	const UColonyHudSubsystem* TabsHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	const bool bTabOpen = TabsHud && TabsHud->GetOpenTab() != EHudTab::None;
-	if (Selection.IsValid() && !(bTabOpen && Selection.Kind == ESimPickKind::Cell))
+	// One colonist picked: their box is bottom left with its tabs (UPanelsSubsystem::DrawPawnInspect, sneed 2026-12-05).
+	bool bColonistBox = false;
+	if (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0)
+	{
+		const colony::ThingView* Picked = Snapshot.find(Selection.Thing);
+		bColonistBox = Picked && Picked->category == colony::ThingCategory::Pawn && Sim.colonistOf(Picked->id) != nullptr;
+	}
+	if (Selection.IsValid() && !(bTabOpen && Selection.Kind == ESimPickKind::Cell) && !bColonistBox)
 	{
 		HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Inspect, Scale);
 		ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f * Scale, 0.0f), ImVec2(560.0f * Scale, FLT_MAX));
@@ -1055,6 +1145,12 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// Click a wall, fence or other building: "Build copy" and what can be built into it, as big tiles bottom left
 	// (sneed 2026-12-04, BuildIntoBar.h).
 	BuildIntoBar::Draw(GetWorld(), Bridge, (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0) ? Selection.Thing : colony::kNoEntity, Scale);
+	// Items and bodies: the Allow tile; chunks: Haul things (sneed 2026-12-06), same corner.
+	{
+		TArray<colony::Entity> Picked;
+		GetSelectedThings(Picked);
+		BuildIntoBar::DrawMarks(GetWorld(), Bridge, Picked, Scale);
+	}
 
 	// Key hints, bottom right, only while the key list is switched on (F1, or Menu > Key list). No folded "F1 keys" box any
 	// more (sneed 2026-11-25).

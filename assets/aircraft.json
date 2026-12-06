@@ -1,5 +1,5 @@
 {
-  "comment": "How the flying machines are drawn (docs/design/aircraft.md), read by UAircraftSubsystem at start and on F6. 'art' is the prepped model's name (the body SM_<art>, each part SM_<art>_<part>, assets/codex_art.json). The model frame is Unreal's as imported (cm): the brief has the nose at Blender -Y, which is Unreal +Y, so 'noseYaw' -90 turns it to +X. A part's pivot comes from 'pivotCm' here or else from the prep's assets/raw/codex/<art>/<art>_info.json. Roles: tilt (rest = hover, full = cruise, degrees about 'axis', plus 'lean' degrees per m/s forward), spin ('rpm' at full spin, about its own axis), gear (rest = down, full = up), yaw (the turret's aim), pitch (the gun's), barrels (spin while firing). 'parent' hangs a part on another (its pivot moves with it). All numbers are ours.",
+  "comment": "How the flying machines are drawn (docs/design/aircraft.md), read by UAircraftSubsystem at start and on F6. 'art' is the prepped model's name (the body SM_<art>, each part SM_<art>_<part>, assets/codex_art.json). The model frame is Unreal's as imported (cm): the brief has the nose at Blender -Y, which is Unreal +Y, so 'noseYaw' -90 turns it to +X. A part's pivot comes from 'pivotCm' here or else from the prep's assets/raw/codex/<art>/<art>_info.json. Roles: tilt (rest = hover, full = cruise, degrees about 'axis', plus 'lean' degrees per m/s forward), spin ('rpm' at full spin, about its own axis), gear (rest = down, full = up), yaw (the turret's aim), pitch (the gun's), barrels (spin while firing), steer (a ground machine's front wheels and bars: the sim's steer angle times 'full', default 1), wheel (rolls with the sim's wheel turn, about the axle). 'parent' hangs a part on another (its pivot moves with it). All numbers are ours.",
   "aircraft": {
     "Gunship_Kestrel": {
       "art": "Gunship_Kestrel",
@@ -19,6 +19,26 @@
         {"name": "ChinTurret", "role": "yaw", "axis": [0, 0, 1]},
         {"name": "ChinGun", "parent": "ChinTurret", "role": "pitch", "axis": [1, 0, 0]},
         {"name": "Barrels", "parent": "ChinGun", "role": "barrels", "axis": [0, 1, 0]}
+      ]
+    },
+    "Vehicle_QuadBike": {
+      "art": "Vehicle_QuadBike",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [2.0, 1.2, 1.15],
+      "muzzlesCm": [],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "parts": [
+        {"name": "Handlebar", "role": "steer", "axis": [0, 0, 1], "full": 0.7},
+        {"name": "SteerFL", "role": "steer", "axis": [0, 0, 1]},
+        {"name": "SteerFR", "role": "steer", "axis": [0, 0, 1]},
+        {"name": "WheelFL", "parent": "SteerFL", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "WheelFR", "parent": "SteerFR", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "WheelBL", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "WheelBR", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "ShockFL", "parent": "SteerFL", "role": "fixed"},
+        {"name": "ShockFR", "parent": "SteerFR", "role": "fixed"},
+        {"name": "ShockB", "role": "fixed"}
       ]
     },
     "Drone_Skyrider": {
@@ -41,6 +61,14 @@
         {"name": "Turret", "role": "yaw", "axis": [0, 0, 1]},
         {"name": "Gun", "parent": "Turret", "role": "pitch", "axis": [1, 0, 0]}
       ]
+    },
+    "Shuttle_Flyer": {
+      "note": "The VTOL shuttle flown by hand (outland.md step 3): the visitors' shuttle model (assets/shuttle.json), every mesh in its folder drawn as one rigid machine; its nose is already +X.",
+      "artFolder": "/Game/Rim3D/Generated/Vehicles/VTOLShuttle",
+      "noseYaw": 0,
+      "groundLiftCm": -6.3,
+      "boxSizeM": [12, 6, 4.7],
+      "dust": {"fromHeightM": 16, "perSecond": 60, "radiusM": 9}
     }
   }
 }

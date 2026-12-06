@@ -363,7 +363,7 @@ TEST_CASE("Jobs: work here: a right click order hauls the clicked kind first, th
     const entt::registry& reg = sim.things().registry();
     CHECK(jobOf(sim, pawn).type == JobType::Wait);
 
-    sim.submit(PrioritizeWorkCommand{pawn, CellPos{20, 10, 0}});
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{20, 10, 0}, {}});
     sim.step();
     CHECK(jobsCount(sim, EventType::CommandFailed) == 0);
     CHECK(reg.all_of<ForcedWork>(pawn));
@@ -388,8 +388,8 @@ TEST_CASE("Jobs: work here: a right click order hauls the clicked kind first, th
     CHECK(std::find(order.begin(), order.end(), farSteel) == order.end());
 
     // Nothing to do there, or a pawn that can't take orders: refused.
-    sim.submit(PrioritizeWorkCommand{pawn, CellPos{8, 25, 0}});
-    sim.submit(PrioritizeWorkCommand{steelNear, CellPos{29, 29, 0}});
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{8, 25, 0}, {}});
+    sim.submit(PrioritizeWorkCommand{steelNear, CellPos{29, 29, 0}, {}});
     sim.step();
     CHECK(jobsCount(sim, EventType::CommandFailed) == 2);
 }
@@ -400,7 +400,7 @@ TEST_CASE("Jobs: work here: drafting ends the order") {
     const Entity pawn = jobsSpawn(sim, "Human", CellPos{10, 10, 0});
     sim.submit(SetWorkPriorityCommand{pawn, "Hauling", 0});
     jobsSpawn(sim, "WoodLog", CellPos{20, 10, 0}, 5);
-    sim.submit(PrioritizeWorkCommand{pawn, CellPos{20, 10, 0}});
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{20, 10, 0}, {}});
     sim.step();
     const entt::registry& reg = sim.things().registry();
     JOBS_REQUIRE(reg.all_of<ForcedWork>(pawn));

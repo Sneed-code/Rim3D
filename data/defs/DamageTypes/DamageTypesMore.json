@@ -1,3 +1,4 @@
 [
-  {"defName": "Arrow", "mix": {"sharp": 1}, "parent": "DamageTypeBase", "label": "arrow", "reachesInside": true, "hediff": "Stab", "source": "RimWorld wiki"}
+  {"defName": "Arrow", "mix": {"sharp": 1}, "parent": "DamageTypeBase", "label": "arrow", "reachesInside": true, "hediff": "Stab", "source": "RimWorld wiki"},
+ {"defName": "Acid", "mix": {"elemental": 1, "sub": "Toxic"}, "visual": {"sound": {"hit": "Flesh_Burn"}}, "parent": "DamageTypeBase", "label": "acid burn", "hediff": "Burn", "source": "Rim3D", "ours": ["everything: the razorwing's acid sting (sneed 2026-12-04); burns like fire but toxic armour stops it"]}
 ]

@@ -626,14 +626,32 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	const ASimAnimalActor* Machine = Machines ? Machines->FindAnimal(Event.thing) : nullptr;
 	const colony::Def* GunDef = ShooterView && ShooterView->weapon.valid() && Bridge->GetDefs() ? &Bridge->GetDefs()->get(ShooterView->weapon) : nullptr;
-	if (GunDef && GunDef->flag("visual.flameStream"))
+	// The incinerator (visual.flameStream "napalm", sneed 2026-12-06) throws liquid burning gel, in anyone's hands.
+	const bool bNapalm = GunDef && GunDef->text("visual.flameStream") == "napalm";
+	if (GunDef && (GunDef->flag("visual.flameStream") || bNapalm))
 	{
-		FVector Target = Muzzle + (Machine ? Machine->GetActorForwardVector() : FVector::ForwardVector) * 400.0f;
+		const FVector Facing = Machine ? Machine->GetActorForwardVector()
+			: FVector(ShooterView->facingX, ShooterView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		FVector Target = Muzzle + Facing * (bNapalm ? 1200.0f : 400.0f);
+		// Where the sim's shot is going, when it is in flight: the stream follows it.
+		if (bNapalm && Event.target != colony::kNoEntity)
+		{
+			for (const colony::ProjectileView& Shot : Bridge->GetCurrentSnapshot().projectiles)
+			{
+				if (Shot.id == Event.target)
+				{
+					const FVector Way = FVector(Shot.vx, Shot.vy, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, Facing);
+					Target = Muzzle + Way * 1200.0f;
+					break;
+				}
+			}
+		}
 		if (ShooterView->fightTarget != colony::kNoEntity && Bridge->GetBlendedLocation(ShooterView->fightTarget, Target))
 		{
 			Target.Z += 70.0;
 		}
-		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>(); Blast && Blast->SpawnFlameStream(Muzzle, Target, 2.0f / 30.0f))
+		UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+		if (Blast && (bNapalm ? Blast->SpawnNapalmStream(Muzzle, Target, 2.0f / 30.0f) : Blast->SpawnFlameStream(Muzzle, Target, 2.0f / 30.0f)))
 		{
 			++Flashes;
 			return;  // the stream is the shot: no bullet tracer, no casing
@@ -671,6 +689,8 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 				Tracer.bBeam = true;
 				Tracer.BeamWidthCm = static_cast<float>(BeamWidth * 100.0);
 			}
+			const colony::Def& WeaponDef = Bridge->GetDefs()->get(Shooter->weapon);
+			Tracer.bPlasma = WeaponDef.flag("visual.plasma") || WeaponDef.text("verbs.0.defaultProjectile").find("Charge") != std::string::npos;
 		}
 		Tracers.Add(Tracer);
 		++TracersSpawned;
@@ -890,6 +910,15 @@ void UFightSubsystem::SpawnMachineHit(const FVector& At, const FVector& Directio
 			SpawnMetalDust(At, Back, Strength);
 			FlashScale = 1.2f;
 			break;
+	}
+	// The Codex spark shower over the particle sparks, and now and then a wire shorting in blue arcs (sneed 2026-12-04).
+	if (UBlastFxSubsystem* FxBlast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	{
+		FxBlast->SpawnFx(UBlastFxSubsystem::EFx::SparkShower, At + Back * 6.0f, 70.0f * Strength, 0.5f, FLinearColor::White, 1.4f);
+		if (Random.FRand() < (Kind == EMachineHit::Blunt ? 0.45f : 0.2f))
+		{
+			FxBlast->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, At + Back * 4.0f, 50.0f * Strength, 0.3f, FLinearColor(0.7f, 0.85f, 1.0f), 1.3f);
+		}
 	}
 	// A heavy hit sometimes cooks off something inside: a small burst of flame and smoke (sneed 2026-12-03).
 	if (Amount >= 14.0f && Random.FRand() < FMath::Clamp(Amount / 60.0f, 0.15f, 0.5f))
@@ -1239,6 +1268,14 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 			}
 		}
 	}
+	// A charge or pulse bolt bursts as plasma where it lands, whatever it struck (sneed 2026-12-04: real effects).
+	if (Tracer.bPlasma && Tracer.HitKind != colony::ProjectileHitKind::Field)
+	{
+		if (UBlastFxSubsystem* PlasmaFx = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			PlasmaFx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, At - Dir * 5.0f, FMath::Clamp(Tracer.Amount * 6.0f, 60.0f, 140.0f), 0.45f, FLinearColor(0.55f, 0.9f, 1.0f), 1.8f);
+		}
+	}
 	// Your bullet passed through a body lying on the ground (a dead one, which the sim no longer counts, or a downed one
 	// whose ragdoll lies off its hitboxes): the blood, a wound and a push, where the line met the body. Cosmetic; the sim
 	// decided the bullet's hit, and a dead body has nothing left for it to decide.
@@ -1275,6 +1312,20 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 			else if (Dust == EImpactDust::Stone && !bFlat)
 			{
 				SpawnBurst(EFightParticle::Spark, At, Back, 3, 450.0f, 0.6f, 2.0f, 0.25f, 980.0f);
+			}
+			break;
+		}
+		case colony::ProjectileHitKind::Field:
+		{
+			// Turned aside by a seraph's magnetic field (docs/design/monsters.md): a crackle of blue arcs round where it met
+			// the field and a spray of sparks glancing off sideways. No wound, the sim dealt none.
+			const FVector Side = FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+			SpawnBurst(EFightParticle::Arc, At, Back, 10, 260.0f, 0.25f, 2.0f, 0.3f, 0.0f);
+			SpawnBurst(EFightParticle::Spark, At, (Side + Dir * 0.6f).GetSafeNormal(), 8, 700.0f, 0.3f, 2.0f, 0.3f, 980.0f);
+			SpawnBurst(EFightParticle::Spark, At, (-Side + Dir * 0.6f).GetSafeNormal(), 8, 700.0f, 0.3f, 2.0f, 0.3f, 980.0f);
+			if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+			{
+				Blast->AddFieldRipple(At, Dir);
 			}
 			break;
 		}

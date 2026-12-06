@@ -115,6 +115,11 @@ struct Fighter {
     float leash = 0.0f;      // how far from the anchor it may stand, metres; 0 for no limit
     bool moveOrdered = false;
     Entity forcedTarget = kNoEntity;  // the player's attack order
+    // The player's attack order on a building (sneed 2026-12-05: a drafted pawn can attack a wall): it walks up to it and
+    // swings, or shoots it from where it sees it, until it is gone or the order changes.
+    Entity forcedBuilding = kNoEntity;
+    // A drafted pawn doing a job the player gave it (DraftOrderCommand): the job system runs it, the fighter AI waits.
+    bool onJob = false;
     Entity target = kNoEntity;        // whom it shoots at
     bool hasSpot = false;
     CellPos spot;            // where it stands between shots
@@ -347,8 +352,12 @@ public:
     bool draft(Entity pawn, bool drafted, std::string& error);
     // A fighter goes to `cell` and holds there, taking the best cover within holdRadius.
     bool orderMove(Entity pawn, CellPos cell, std::string& error);
-    // A fighter shoots `target` whenever it can; kNoEntity lets it choose again.
+    // A fighter shoots `target` whenever it can; kNoEntity lets it choose again. A drafted pawn may be told to attack anyone,
+    // its own side too, or a building (sneed 2026-12-05): it walks up and swings at it, or shoots it from where it sees it.
     bool orderAttack(Entity pawn, Entity target, std::string& error);
+    // A drafted pawn starts a job the player gave it (DraftOrderCommand, the job already started by the job system): the
+    // fighter AI waits until the job ends, then the pawn holds where it is.
+    void beginJob(Entity pawn);
     // Dev command until raids (F6): puts a pawn on a side. A pawn of another faction than the
     // player's fights at once and advances on its enemies; back on the player's side it works again.
     bool setFaction(Entity pawn, FactionId faction, std::string& error);
@@ -458,6 +467,9 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    // The player's attack order on a building (Fighter::forcedBuilding): walks up and hits it, or shoots it. False once the
+    // building is gone (the order ends and the fighter plans as usual).
+    bool attackBuilding(Entity pawn, Fighter& f);
     // A melee fighter after a target running off (sneed 2026-12-02): with a clear straight line it runs straight at where
     // the target is about to be, every step, instead of along a path planned to where it was (that ran out under it and it
     // stood while the next was found). True if it is running it down.

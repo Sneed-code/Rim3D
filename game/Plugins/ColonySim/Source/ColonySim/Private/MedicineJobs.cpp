@@ -477,7 +477,7 @@ bool JobSystem::failCheckRescue(Entity, Job& job, std::string& why) {
     return true;
 }
 
-JobSystem::StepResult JobSystem::liftPawn(Entity pawn, Job& job, std::string&) {
+JobSystem::StepResult JobSystem::liftPawn(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     const Position& at = reg.get<Position>(pawn);
     Position& there = reg.get<Position>(job.thing);
@@ -510,7 +510,11 @@ JobSystem::StepResult JobSystem::liftPawn(Entity pawn, Job& job, std::string&) {
     there.level = at.level;
     pawnDid(pawn, PawnAction::LiftPawn, job.thing);
     if (job.type == JobType::CapturePrisoner && prisoners_ != nullptr) {
-        prisoners_->seize(job.thing, pawn);  // an arrest: the pawn stops what it is doing and is carried
+        // An arrest: the pawn stops what it is doing and is carried, unless it resists.
+        if (!prisoners_->seize(job.thing, pawn)) {
+            why = "it resisted arrest";
+            return StepResult::Failed;
+        }
     }
     return StepResult::Next;
 }

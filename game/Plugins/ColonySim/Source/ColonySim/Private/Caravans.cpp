@@ -27,6 +27,10 @@ namespace {
 
 constexpr int kCaravanMaxRepaths = 5;
 constexpr float kCaravanExitReach = 1.5f;  // metres from the exit cell's centre that count as there
+constexpr float kCaravanOutsideArrive = 1.5f;  // metres from the point out past the edge that count as there
+constexpr int kCaravanOutsideBlocked = 30;
+constexpr float kCaravanOutsideFirst = 3.0f;   // metres past the edge the first point an arriving colonist may stand
+constexpr float kCaravanOutsideProbe = 0.5f;   // metres between the points checked along its line in     // steps in a row with no way on out there before it goes from where it is
 
 // Food first eaten, as RimWorld's preferability: a better meal before a worse one, raw food last.
 int caravanFoodRank(const std::string& preferability) {
@@ -79,6 +83,7 @@ CaravanRules CaravanRules::read(const DefDatabase& defs) {
     r.diagonalFactor = rules->number("diagonalFactor", r.diagonalFactor);
     r.formHours = rules->number("formHours", r.formHours);
     r.exitDepth = std::max(0, static_cast<int>(rules->integer("exitDepth", r.exitDepth)));
+    r.walkOutM = std::max(0.0f, static_cast<float>(rules->number("walkOutM", r.walkOutM)));
     return r;
 }
 
@@ -411,7 +416,18 @@ bool CaravanSystem::form(const std::vector<Entity>& pawns, const std::vector<Ent
         return false;
     }
     // The exit: the map edge facing the way it goes, reachable from the first member.
-    c.exit = exitCell(c, cellOf(reg.get<Position>(c.members.front().pawn)));
+    // (A member still out past the edge, walking in, counts from the edge cell nearest it.)
+    const Position& first = reg.get<Position>(c.members.front().pawn);
+    CellPos firstCell = cellOf(Position{std::clamp(first.x, 0.0f, static_cast<float>(map_.width()) - 0.5f),
+                                        std::clamp(first.y, 0.0f, static_cast<float>(map_.height()) - 0.5f), first.level});
+    // From off the map: the first walkable cell in from the edge, toward the middle.
+    const int inX = first.x < 0.0f ? 1 : (first.x >= static_cast<float>(map_.width()) ? -1 : 0);
+    const int inY = first.y < 0.0f ? 1 : (first.y >= static_cast<float>(map_.height()) ? -1 : 0);
+    for (int k = 0; k < 32 && (inX != 0 || inY != 0) && !map_.walkable(firstCell); ++k) {
+        firstCell.x += inX;
+        firstCell.y += inY;
+    }
+    c.exit = exitCell(c, firstCell);
     if (c.exit.x < 0) {
         error = "there is no way to the edge of the map";
         return false;
@@ -569,7 +585,36 @@ void CaravanSystem::stepForming(Caravan& c) {
         const Position& pos = reg.get<Position>(pawn);
         const float dx = pos.x - (static_cast<float>(c.exit.x) + 0.5f);
         const float dy = pos.y - (static_cast<float>(c.exit.y) + 0.5f);
+        if (w.walk == 4) {
+            continue;  // out past the edge: stepOutside walks it
+        }
+        if (walkOutside_ && rules_.walkOutM > 0.0f && (pos.x < 0.0f || pos.y < 0.0f || pos.x >= static_cast<float>(map_.width()) ||
+                                                       pos.y >= static_cast<float>(map_.height()))) {
+            // Already out past the edge (it was walking in): it walks on out from where it is.
+            mover.path.clear();
+            mover.next = 0;
+            if (w.walk == 1) {
+                pathfinder_.cancel(w.path);
+                w.path = PathTicket{};
+            }
+            w.walk = 4;
+            w.repaths = 0;
+            continue;
+        }
         if (dx * dx + dy * dy <= kCaravanExitReach * kCaravanExitReach) {
+            // A colonist walks on over the land past the edge (when the map has it) before it is gone.
+            if (walkOutside_ && rules_.walkOutM > 0.0f && reg.all_of<Colonist>(pawn)) {
+                mover.path.clear();
+                mover.next = 0;
+                mover.gaveUp = false;
+                if (w.walk == 1) {
+                    pathfinder_.cancel(w.path);
+                    w.path = PathTicket{};
+                }
+                w.walk = 4;
+                w.repaths = 0;
+                continue;
+            }
             leaveMap(c, w);
             continue;
         }
@@ -616,6 +661,65 @@ void CaravanSystem::stepForming(Caravan& c) {
     const bool allGone = std::all_of(c.members.begin(), c.members.end(), [](const CaravanWalker& w) { return w.walk == 3; });
     if (allGone) {
         setOut(c);
+    }
+}
+
+// The point `distance` metres straight out past the map's edge from an edge cell (`exitDepth` in from it), and the
+// outward way (nx, ny). False for a cell that isn't near an edge.
+bool CaravanSystem::outwardTarget(const CellPos& edge, float distance, float& x, float& y, float& nx, float& ny) const {
+    const int w = map_.width();
+    const int h = map_.height();
+    const int d = std::min(rules_.exitDepth, std::min(w, h) / 2);
+    nx = 0.0f;
+    ny = 0.0f;
+    if (edge.y <= d) {
+        ny = -1.0f;
+    } else if (edge.x >= w - 1 - d) {
+        nx = 1.0f;
+    } else if (edge.y >= h - 1 - d) {
+        ny = 1.0f;
+    } else if (edge.x <= d) {
+        nx = -1.0f;
+    } else {
+        return false;
+    }
+    const float out = distance + static_cast<float>(d) + 0.5f;
+    x = static_cast<float>(edge.x) + 0.5f + nx * out;
+    y = static_cast<float>(edge.y) + 0.5f + ny * out;
+    return true;
+}
+
+void CaravanSystem::stepOutside() {
+    if (!walkOutside_) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    for (Caravan& c : caravans_) {
+        if (c.state != CaravanState::Forming) {
+            continue;
+        }
+        float tx = 0.0f;
+        float ty = 0.0f;
+        float nx = 0.0f;
+        float ny = 0.0f;
+        const bool out = outwardTarget(c.exit, rules_.walkOutM, tx, ty, nx, ny);
+        for (CaravanWalker& w : c.members) {
+            if (w.walk != 4 || !reg.valid(w.pawn) || !things_.spawned(w.pawn) || !reg.all_of<Position>(w.pawn)) {
+                continue;
+            }
+            const Position& pos = reg.get<Position>(w.pawn);
+            const float dx = tx - pos.x;
+            const float dy = ty - pos.y;
+            if (!out || dx * dx + dy * dy <= kCaravanOutsideArrive * kCaravanOutsideArrive) {
+                leaveMap(c, w);
+                continue;
+            }
+            if (walkOutside_(w.pawn, tx, ty)) {
+                w.repaths = 0;
+            } else if (++w.repaths >= kCaravanOutsideBlocked) {
+                leaveMap(c, w);  // no way on out there (trees, water): it goes from here
+            }
+        }
     }
 }
 
@@ -875,9 +979,46 @@ void CaravanSystem::enterMap(Caravan& c) {
     for (const CaravanWalker& w : c.members) {
         pawns.push_back(w.pawn);
     }
+    // Colonists come in over the land past the edge when the map has it: put down `walkOutM` out, side by side, they
+    // walk home by themselves (the outland system walks a colonist found out there home).
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float nx = 0.0f;
+    float ny = 0.0f;
+    const bool fromOutside = walkOutside_ && openOutside_ && rules_.walkOutM > 0.0f && entry.x >= 0 &&
+                             outwardTarget(entry, rules_.walkOutM, ox, oy, nx, ny);
+    int placed = 0;
     for (const Entity pawn : pawns) {
         reg.remove<CaravanMember>(pawn);
         things_.spawnAt(pawn, at);
+        if (!fromOutside || !reg.all_of<Colonist, Position>(pawn)) {
+            continue;
+        }
+        // Along the edge from the middle: 0, +2, -2, +4 m...; each on its own straight line out from the edge, as far
+        // out (up to walkOutM) as that line is clear of trees and deep water, so the walk in has nothing in the way.
+        const float side = static_cast<float>((placed + 1) / 2) * (placed % 2 == 1 ? 2.0f : -2.0f);
+        ++placed;
+        const float baseX = ox - nx * rules_.walkOutM - ny * side;
+        const float baseY = oy - ny * rules_.walkOutM + nx * side;
+        float bestX = 0.0f;
+        float bestY = 0.0f;
+        bool any = false;
+        for (float out = kCaravanOutsideFirst; out <= rules_.walkOutM; out += kCaravanOutsideProbe) {
+            const float x = baseX + nx * out;
+            const float y = baseY + ny * out;
+            if (!openOutside_(x, y)) {
+                break;
+            }
+            bestX = x;
+            bestY = y;
+            any = true;
+        }
+        if (any) {
+            Position& p = reg.get<Position>(pawn);
+            p.x = bestX;
+            p.y = bestY;
+            p.level = 0;
+        }
     }
     size_t next = 0;
     for (int ring = 0; ring < 12 && next < c.items.size(); ++ring) {

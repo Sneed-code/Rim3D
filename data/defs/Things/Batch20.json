@@ -1,0 +1,1313 @@
+[
+ {
+  "defName": "Chitinid_Tunnelwyrm",
+  "naturalMitigation": {
+   "blunt": 18,
+   "sharp": 30,
+   "elemental": 0
+  },
+  "parent": "AnimalBase",
+  "label": "tunnel wyrm",
+  "source": "Rim3D",
+  "description": "A giant armoured burrowing centipede of the hive. It tunnels under the ground, walls and all, bursts up beside its prey throwing people off their feet, strikes with venom fangs and dives back into the earth.",
+  "stats": {
+   "moveSpeed": 0.2,
+   "marketValue": 0
+  },
+  "race": {
+   "body": "QuadrupedAnimal",
+   "hitboxes": "CentipedeHitboxes",
+   "baseBodySize": 2.0,
+   "baseHealthScale": 2.6,
+   "lifeExpectancy": 3,
+   "diet": "Carnivore",
+   "foodPerDay": 0.1,
+   "wildness": 1.0,
+   "trainability": "None",
+   "lifeStages": [
+    {
+     "stage": "adult",
+     "minAgeYears": 0,
+     "bodySizeFactor": 1.0,
+     "healthScaleFactor": 1.0,
+     "foodFactor": 1.0
+    }
+   ],
+   "combatPower": 220,
+   "chitinid": true,
+   "bodyRadiusM": 0.5
+  },
+  "tools": [
+   {
+    "label": "venom fangs",
+    "capacities": [
+     "Bite"
+    ],
+    "power": 20,
+    "cooldownTime": 75,
+    "armorPenetration": 0.3
+   },
+   {
+    "label": "head shield",
+    "capacities": [
+     "Blunt"
+    ],
+    "power": 14,
+    "cooldownTime": 70,
+    "armorPenetration": 0.15,
+    "chanceFactor": 0.4
+   }
+  ],
+  "burrow": {
+   "diveSteps": 60,
+   "emergeSteps": 48,
+   "maxUnderSteps": 900,
+   "cooldownSteps": 450,
+   "underSpeed": 0.15,
+   "minDistance": 10,
+   "emergeDistance": 1.5,
+   "burstRadius": 2.0,
+   "burstDamage": 12,
+   "burstDamageDef": "Blunt"
+  },
+  "unverified": [],
+  "ours": [
+   "everything: a hive creature of ours, not in RimWorld (sneed 2026-12-06, Neon high model); numbers set beside the ravager's",
+   "burrow: digs in when its enemy is 10 m or more off, tunnels at 4.5 m/s for at most 30 s, bursts up within 1.5 m (a 2 m burst: 12 blunt and a knockdown), then 15 s above ground before the next dive"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Animal_Chitinid_Idle",
+    "hurt": "Animal_Chitinid_Hurt",
+    "death": "Animal_Chitinid_Death",
+    "burning": "Pawn_Burning"
+   }
+  }
+ },
+ {
+  "defName": "Gun_CruiseMissile",
+  "keepBurst": true,
+  "label": "cruise missile launch rail",
+  "source": "Rim3D",
+  "category": "Item",
+  "stackLimit": 1,
+  "turretGun": true,
+  "visual": {
+   "sound": {
+    "shot": "Missile_Launch"
+   }
+  },
+  "stats": {
+   "maxHitPoints": 100,
+   "rangedWeaponCooldown": 1800,
+   "accuracyTouch": 1,
+   "accuracyShort": 1,
+   "accuracyMedium": 1,
+   "accuracyLong": 1
+  },
+  "verbs": [
+   {
+    "range": 99999,
+    "minRange": 40,
+    "warmupTime": 180,
+    "burstShotCount": 1,
+    "secondsBetweenBurstShots": 0,
+    "defaultProjectile": "Bullet_CruiseMissile"
+   }
+  ],
+  "ours": [
+   "everything: RimWorld has no cruise missile (sneed 2026-12-06). Reaches anywhere on the map (and the flight goes far off it); 6 s launch sequence, 60 s before the next"
+  ]
+ },
+ {
+  "defName": "CruiseMissileLauncher",
+  "parent": "BuildingBase",
+  "label": "cruise missile launcher",
+  "source": "Rim3D",
+  "description": "A compact launch pad with an erector tower that holds one 10-metre cruise missile upright. A colonist at its console fires it at any point on the map: it blasts off, flies far out over the horizon and comes screaming back in for a massive explosion.",
+  "researchPrerequisite": "CruiseMissiles",
+  "size": [
+   4,
+   4
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "designationCategory": "Security",
+  "costs": {
+   "Steel": 400,
+   "Plasteel": 60,
+   "ComponentIndustrial": 8
+  },
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher/SM_CruiseMissileLauncher.SM_CruiseMissileLauncher",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.8,
+      3.8,
+      0.6
+     ],
+     "color": [
+      0.32,
+      0.34,
+      0.28
+     ]
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.6,
+      0.6,
+      10.5
+     ],
+     "at": [
+      0,
+      1.4,
+      0.6
+     ],
+     "color": [
+      0.3,
+      0.32,
+      0.27
+     ]
+    },
+    {
+     "shape": "cylinder",
+     "radius": 0.5,
+     "height": 10.0,
+     "at": [
+      0,
+      0,
+      0.6
+     ],
+     "color": [
+      0.8,
+      0.8,
+      0.78
+     ]
+    }
+   ],
+   "missile": {
+    "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissile/SM_CruiseMissile.SM_CruiseMissile",
+    "socket": [
+     0,
+     0,
+     0.8
+    ]
+   },
+   "moving": {
+    "anims": "CruiseMissileLauncher",
+    "parts": [
+     {
+      "part": "Erector",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_Erector/SM_CruiseMissileLauncher_Erector.SM_CruiseMissileLauncher_Erector"
+     },
+     {
+      "part": "ClampL1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampL1/SM_CruiseMissileLauncher_ClampL1.SM_CruiseMissileLauncher_ClampL1"
+     },
+     {
+      "part": "ClampL2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampL2/SM_CruiseMissileLauncher_ClampL2.SM_CruiseMissileLauncher_ClampL2"
+     },
+     {
+      "part": "ClampL3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampL3/SM_CruiseMissileLauncher_ClampL3.SM_CruiseMissileLauncher_ClampL3"
+     },
+     {
+      "part": "ClampR1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampR1/SM_CruiseMissileLauncher_ClampR1.SM_CruiseMissileLauncher_ClampR1"
+     },
+     {
+      "part": "ClampR2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampR2/SM_CruiseMissileLauncher_ClampR2.SM_CruiseMissileLauncher_ClampR2"
+     },
+     {
+      "part": "ClampR3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampR3/SM_CruiseMissileLauncher_ClampR3.SM_CruiseMissileLauncher_ClampR3"
+     },
+     {
+      "part": "Umbilical",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_Umbilical/SM_CruiseMissileLauncher_Umbilical.SM_CruiseMissileLauncher_Umbilical"
+     },
+     {
+      "part": "Hatch",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_Hatch/SM_CruiseMissileLauncher_Hatch.SM_CruiseMissileLauncher_Hatch"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 400,
+   "workToBuild": 20000,
+   "flammability": 0.3,
+   "beauty": -25
+  },
+  "fuel": {
+   "item": "CruiseMissile",
+   "capacity": 1,
+   "perUse": 1,
+   "autoRefuelPercent": 0
+  },
+  "artillery": {
+   "gun": "Gun_CruiseMissile",
+   "overhead": true,
+   "autoTarget": false,
+   "missRadius": 3,
+   "crewScaled": false,
+   "singleVolley": true,
+   "muzzleHeight": 0.6
+  },
+  "ours": [
+   "everything (sneed 2026-12-06): ours, RimWorld has no cruise missiles. Costs set beside the rocketswarm launcher's, doubled"
+  ]
+ },
+ {
+  "defName": "CruiseMissile",
+  "parent": "ItemBase",
+  "label": "cruise missile",
+  "source": "Rim3D",
+  "researchPrerequisite": "CruiseMissiles",
+  "description": "A 10-metre long-range cruise missile with a massive high-explosive warhead, crated for the launcher. Handle with care.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileItem/SM_CruiseMissileItem.SM_CruiseMissileItem",
+   "layer": 0.3,
+   "parts": [
+    {
+     "shape": "cylinder",
+     "radius": 0.45,
+     "height": 10.0,
+     "rot": [
+      0,
+      90,
+      0
+     ],
+     "color": [
+      0.82,
+      0.82,
+      0.8
+     ]
+    }
+   ]
+  },
+  "stackLimit": 1,
+  "stats": {
+   "maxHitPoints": 200,
+   "marketValue": 3800,
+   "mass": 1400,
+   "flammability": 1.0
+  },
+  "ours": [
+   "everything: ours (sneed 2026-12-06)"
+  ]
+ },
+ {
+  "defName": "Gun_Incinerator",
+  "parent": "GunBase",
+  "label": "incinerator",
+  "source": "RimWorld wiki",
+  "twoHanded": true,
+  "description": "A heavy two-handed flamethrower. It throws a long arcing stream of burning napalm gel that splashes, sticks and keeps burning where it lands.",
+  "researchPrerequisite": "Incinerators",
+  "hold": {
+   "style": "Hold_Rifle",
+   "off": [
+    25,
+    0,
+    0
+   ]
+  },
+  "stats": {
+   "mass": 3.4,
+   "marketValue": 530,
+   "rangedWeaponCooldown": 90,
+   "accuracyTouch": 0.6,
+   "accuracyShort": 0.6,
+   "accuracyMedium": 0.6,
+   "accuracyLong": 0.6
+  },
+  "verbs": [
+   {
+    "range": 15.9,
+    "minRange": 5.9,
+    "warmupTime": 15,
+    "burstShotCount": 20,
+    "secondsBetweenBurstShots": 1,
+    "defaultProjectile": "Bullet_Incinerator"
+   }
+  ],
+  "spreadFactor": 0.0,
+  "recoilPerShot": 0.0,
+  "recoilKicks": [
+   {
+    "up": 0.3,
+    "side": 0.05
+   }
+  ],
+  "magazineSize": 9999,
+  "reloadTime": 30,
+  "keepBurst": true,
+  "tools": [
+   {
+    "label": "nozzle",
+    "capacities": [
+     "Blunt"
+    ],
+    "power": 9,
+    "cooldownTime": 78,
+    "armorPenetration": 0.135
+   }
+  ],
+  "visual": {
+   "sound": {
+    "shot": "Flame_Spray",
+    "pump": "Scorcher_Ignite"
+   },
+   "flameStream": "napalm"
+  },
+  "unverified": [
+   "stats.accuracy*"
+  ],
+  "ours": [
+   "stats.accuracy*: the wiki lists none (shooting skill does not matter): a flat 60%",
+   "recoilPerShot",
+   "recoilKicks",
+   "magazineSize: no reloads (sneed's gun rule)",
+   "reloadTime",
+   "keepBurst: the whole 20-shot spray each time",
+   "visual.flameStream napalm: drawn as a liquid stream of burning gel (sneed 2026-12-06)",
+   "tools"
+  ],
+  "note": "Wiki-checked 2026-12-06 (Anomaly): range 15.9, minimum 5.9, warm-up 30 ticks, cooldown 180 ticks, 20 shots 2 ticks apart, 10 flame damage a shot, 0% armour penetration, 3.4 kg, 530 silver. Times are ticks / 2 (steps). Its one-shot bioferrite burner is not made."
+ },
+ {
+  "defName": "HiveJellyComb",
+  "parent": "BuildingBase",
+  "label": "jelly comb",
+  "source": "Rim3D",
+  "description": "A slab of giant wax comb, its cells brimming with glowing brood jelly.",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveJellyComb/SM_HiveJellyComb.SM_HiveJellyComb",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveEggCluster",
+  "parent": "BuildingBase",
+  "label": "egg cluster",
+  "source": "Rim3D",
+  "description": "A clutch of leathery hive eggs glued to the ground with resin.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster/SM_HiveEggCluster.SM_HiveEggCluster",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ],
+   "moving": {
+    "anims": "HiveEggCluster",
+    "parts": [
+     {
+      "part": "Egg01",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg01/SM_HiveEggCluster_Egg01.SM_HiveEggCluster_Egg01"
+     },
+     {
+      "part": "Egg02",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg02/SM_HiveEggCluster_Egg02.SM_HiveEggCluster_Egg02"
+     },
+     {
+      "part": "Egg03",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg03/SM_HiveEggCluster_Egg03.SM_HiveEggCluster_Egg03"
+     },
+     {
+      "part": "Egg04",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg04/SM_HiveEggCluster_Egg04.SM_HiveEggCluster_Egg04"
+     },
+     {
+      "part": "Egg05",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg05/SM_HiveEggCluster_Egg05.SM_HiveEggCluster_Egg05"
+     },
+     {
+      "part": "Egg06",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg06/SM_HiveEggCluster_Egg06.SM_HiveEggCluster_Egg06"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveSpire",
+  "parent": "BuildingBase",
+  "label": "hive spire",
+  "source": "Rim3D",
+  "description": "A twisted vent chimney of chewed pulp and resin.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveSpire/SM_HiveSpire.SM_HiveSpire",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveTunnelMouth",
+  "parent": "BuildingBase",
+  "label": "tunnel mouth",
+  "source": "Rim3D",
+  "description": "A torn hole in the ground ringed with shed chitin, where burrowers come up.",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth/SM_HiveTunnelMouth.SM_HiveTunnelMouth",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      1.8,
+      0.08
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ],
+   "moving": {
+    "anims": "HiveTunnelMouth",
+    "parts": [
+     {
+      "part": "Petal1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal1/SM_HiveTunnelMouth_Petal1.SM_HiveTunnelMouth_Petal1"
+     },
+     {
+      "part": "Petal2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal2/SM_HiveTunnelMouth_Petal2.SM_HiveTunnelMouth_Petal2"
+     },
+     {
+      "part": "Petal3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal3/SM_HiveTunnelMouth_Petal3.SM_HiveTunnelMouth_Petal3"
+     },
+     {
+      "part": "Petal4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal4/SM_HiveTunnelMouth_Petal4.SM_HiveTunnelMouth_Petal4"
+     },
+     {
+      "part": "Petal5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal5/SM_HiveTunnelMouth_Petal5.SM_HiveTunnelMouth_Petal5"
+     },
+     {
+      "part": "Petal6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal6/SM_HiveTunnelMouth_Petal6.SM_HiveTunnelMouth_Petal6"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveCocoon",
+  "parent": "BuildingBase",
+  "label": "silk cocoon",
+  "source": "Rim3D",
+  "description": "A silk-wrapped cocoon hanging from a resin stalk.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon/SM_HiveCocoon.SM_HiveCocoon",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ],
+   "moving": {
+    "anims": "HiveCocoon",
+    "parts": [
+     {
+      "part": "Stalk",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon_Stalk/SM_HiveCocoon_Stalk.SM_HiveCocoon_Stalk"
+     },
+     {
+      "part": "Cord",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon_Cord/SM_HiveCocoon_Cord.SM_HiveCocoon_Cord"
+     },
+     {
+      "part": "Cocoon",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon_Cocoon/SM_HiveCocoon_Cocoon.SM_HiveCocoon_Cocoon"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 50,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveResinArch",
+  "parent": "BuildingBase",
+  "label": "resin arch",
+  "source": "Rim3D",
+  "description": "A gateway arch of resin and chitin over a hive path.",
+  "size": [
+   3,
+   1
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveResinArch/SM_HiveResinArch.SM_HiveResinArch",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      2.7,
+      0.9,
+      0.08
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveBroodChamber",
+  "parent": "BuildingBase",
+  "label": "brood chamber",
+  "source": "Rim3D",
+  "description": "A swollen nursery pod of papery pulp, broken open on one side.",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.9,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveBroodChamber/SM_HiveBroodChamber.SM_HiveBroodChamber",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      1.8,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 220,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveNestPillar",
+  "parent": "BuildingBase",
+  "label": "nest pillar",
+  "source": "Rim3D",
+  "description": "A resin column holding up the hive, studded with things the insects dragged in.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveNestPillar/SM_HiveNestPillar.SM_HiveNestPillar",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 250,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveGlowPodCluster",
+  "parent": "BuildingBase",
+  "label": "glow pods",
+  "source": "Rim3D",
+  "description": "Bioluminescent sacs on resin stalks that light the hive.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster/SM_HiveGlowPodCluster.SM_HiveGlowPodCluster",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ],
+   "moving": {
+    "anims": "HiveGlowPodCluster",
+    "parts": [
+     {
+      "part": "Stalk1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk1/SM_HiveGlowPodCluster_Stalk1.SM_HiveGlowPodCluster_Stalk1"
+     },
+     {
+      "part": "Stalk2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk2/SM_HiveGlowPodCluster_Stalk2.SM_HiveGlowPodCluster_Stalk2"
+     },
+     {
+      "part": "Stalk3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk3/SM_HiveGlowPodCluster_Stalk3.SM_HiveGlowPodCluster_Stalk3"
+     },
+     {
+      "part": "Stalk4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk4/SM_HiveGlowPodCluster_Stalk4.SM_HiveGlowPodCluster_Stalk4"
+     },
+     {
+      "part": "Stalk5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk5/SM_HiveGlowPodCluster_Stalk5.SM_HiveGlowPodCluster_Stalk5"
+     },
+     {
+      "part": "Stalk6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk6/SM_HiveGlowPodCluster_Stalk6.SM_HiveGlowPodCluster_Stalk6"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 30,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveChitinBarricade",
+  "parent": "BuildingBase",
+  "label": "chitin barricade",
+  "source": "Rim3D",
+  "description": "Shed shells and resin piled into a low spiky wall.",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveChitinBarricade/SM_HiveChitinBarricade.SM_HiveChitinBarricade",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 180,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveEggSingle",
+  "parent": "BuildingBase",
+  "label": "giant egg",
+  "source": "Rim3D",
+  "description": "A single giant leathery egg.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggSingle/SM_HiveEggSingle.SM_HiveEggSingle",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 30,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveJellyGlobs",
+  "parent": "BuildingBase",
+  "label": "spilled jelly",
+  "source": "Rim3D",
+  "description": "Spilled brood jelly, glossy and sticky.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveJellyGlobs/SM_HiveJellyGlobs.SM_HiveJellyGlobs",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.08
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 10,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "ChitinHusk",
+  "parent": "BuildingBase",
+  "label": "shed husk",
+  "source": "Rim3D",
+  "description": "The empty moulted shell of a big hive insect.",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ChitinHusk/SM_ChitinHusk.SM_ChitinHusk",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveResinNode",
+  "parent": "BuildingBase",
+  "label": "resin node",
+  "source": "Rim3D",
+  "description": "A knot of glowing amber resin growing out of the ground.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveResinNode/SM_HiveResinNode.SM_HiveResinNode",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.08
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 20,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveSilkStrands",
+  "parent": "BuildingBase",
+  "label": "silk strands",
+  "source": "Rim3D",
+  "description": "A sticky curtain of silk strung between two resin posts.",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveSilkStrands/SM_HiveSilkStrands.SM_HiveSilkStrands",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 15,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveSporeVent",
+  "parent": "BuildingBase",
+  "label": "spore vent",
+  "source": "Rim3D",
+  "description": "A squat resin chimney that puffs out spores.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveSporeVent/SM_HiveSporeVent.SM_HiveSporeVent",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.4
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ],
+   "moving": {
+    "anims": "HiveSporeVent",
+    "parts": [
+     {
+      "part": "Lid",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveSporeVent_Lid/SM_HiveSporeVent_Lid.SM_HiveSporeVent_Lid"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "ChitinShards",
+  "parent": "BuildingBase",
+  "label": "chitin shards",
+  "source": "Rim3D",
+  "description": "Broken pieces of chitin shell half sunk in leaf litter.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ChitinShards/SM_ChitinShards.SM_ChitinShards",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.08
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ]
+  },
+  "stats": {
+   "maxHitPoints": 10,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ },
+ {
+  "defName": "HiveLarvaPods",
+  "parent": "BuildingBase",
+  "label": "larva pods",
+  "source": "Rim3D",
+  "description": "A clump of small soft-shelled pods on resin stems.",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods/SM_HiveLarvaPods.SM_HiveLarvaPods",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.9,
+      0.9,
+      0.08
+     ],
+     "color": [
+      0.55,
+      0.45,
+      0.25
+     ]
+    }
+   ],
+   "moving": {
+    "anims": "HiveLarvaPods",
+    "parts": [
+     {
+      "part": "Pod1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod1/SM_HiveLarvaPods_Pod1.SM_HiveLarvaPods_Pod1"
+     },
+     {
+      "part": "Pod2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod2/SM_HiveLarvaPods_Pod2.SM_HiveLarvaPods_Pod2"
+     },
+     {
+      "part": "Pod3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod3/SM_HiveLarvaPods_Pod3.SM_HiveLarvaPods_Pod3"
+     },
+     {
+      "part": "Pod4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod4/SM_HiveLarvaPods_Pod4.SM_HiveLarvaPods_Pod4"
+     },
+     {
+      "part": "Pod5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod5/SM_HiveLarvaPods_Pod5.SM_HiveLarvaPods_Pod5"
+     },
+     {
+      "part": "Pod6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod6/SM_HiveLarvaPods_Pod6.SM_HiveLarvaPods_Pod6"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "stats": {
+   "maxHitPoints": 15,
+   "flammability": 0.6,
+   "beauty": -10,
+   "workToBuild": 1
+  },
+  "hiveProp": true,
+  "ours": [
+   "everything: a hive prop of ours (sneed 2026-12-06, Codex model); the hive scatters them round new mounds (hive.props)"
+  ]
+ }
+]

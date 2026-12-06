@@ -17,7 +17,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
-from mh_creator import merge, run  # noqa: E402
+from mh_creator import merge, run, run_many  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
 SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
@@ -62,14 +62,17 @@ def main():
         if cover_only:
             cfg["garments_out"] = os.path.join(work, "Garments")
         morphs = {}
+        todo = []
         for morph, change in ({} if cover_only else base["morphs"]).items():
             if morph.startswith(SKIP_PREFIXES):
                 continue
             variant = merge(cfg, change)
             variant["out"] = os.path.join(work, morph, morph + ".fbx")
+            variant["garments_out"] = os.path.join(work, morph, "Garments")  # parallel runs must not share files
             variant["dump_vertices"] = os.path.join(work, morph + ".npz")
-            run(variant, work, morph)
+            todo.append((variant, work, morph))
             morphs[morph] = variant["dump_vertices"]
+        run_many(todo)
         cfg["morphs"] = morphs
         run(cfg, work, name)
         if cover_only:

@@ -96,11 +96,34 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["area"] = replayRectJson(cancelEarth->area);
         return j;
     }
+    if (const auto* onMap = std::get_if<MapCommand>(&logged.command)) {
+        j["tile"] = onMap->tile;
+        j["command"] = onMap->command;
+        return j;
+    }
+    if (const auto* outing = std::get_if<OutingCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(outing->pawn);
+        j["x"] = outing->x;
+        j["y"] = outing->y;
+        return j;
+    }
     if (const auto* moveCmd = std::get_if<MoveBuildingCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(moveCmd->thing);
         j["cell"] = {moveCmd->cell.x, moveCmd->cell.y, moveCmd->cell.level};
         j["rot"] = static_cast<int>(moveCmd->rot);
         j["cancel"] = moveCmd->cancel;
+        return j;
+    }
+    if (const auto* draftOrder = std::get_if<DraftOrderCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(draftOrder->pawn);
+        j["target"] = entt::to_integral(draftOrder->target);
+        j["order"] = static_cast<int>(draftOrder->order);
+        return j;
+    }
+    if (const auto* mark = std::get_if<ThingMarkCommand>(&logged.command)) {
+        j["thing"] = entt::to_integral(mark->thing);
+        j["mark"] = static_cast<int>(mark->mark);
+        j["on"] = mark->on;
         return j;
     }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&logged.command)) {
@@ -111,6 +134,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(workHere->pawn);
         j["cell"] = {workHere->cell.x, workHere->cell.y, workHere->cell.level};
+        if (!workHere->task.empty()) {
+            j["task"] = workHere->task;
+        }
         return j;
     }
     if (const auto* unstuck = std::get_if<UnstuckCommand>(&logged.command)) {
@@ -136,6 +162,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["y"] = air->y;
         j["yaw"] = air->yaw;
         j["faction"] = air->faction;
+        if (air->action == AircraftAction::Travel) {
+            j["tile"] = air->tile;
+            j["map"] = air->map;
+        }
         return j;
     }
     if (const auto* pilot = std::get_if<PilotCommand>(&logged.command)) {
@@ -735,8 +765,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> ||
+                                          std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
+                                          std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> ||
@@ -2088,8 +2120,11 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "yaw", c.yaw, where) || !r.integer(j, "faction", c.faction, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(AircraftAction::Remove)) {
+            if (action < 0 || action > static_cast<int>(AircraftAction::Travel)) {
                 return r.fail(where + ".action is not an aircraft action");
+            }
+            if ((j.contains("tile") && !r.integer(j, "tile", c.tile, where)) || (j.contains("map") && !r.integer(j, "map", c.map, where))) {
+                return false;
             }
             c.action = static_cast<AircraftAction>(action);
             c.pawn = static_cast<Entity>(pawn);
@@ -2177,6 +2212,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = c;
             return true;
         }
+        if (type == "Map") {
+            MapCommand c;
+            if (!r.integer(j, "tile", c.tile, where) || !r.text(j, "command", c.command, where)) {
+                return false;
+            }
+            out.command = c;
+            return true;
+        }
+        if (type == "Outing") {
+            OutingCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
         if (type == "MoveBuilding") {
             MoveBuildingCommand c;
             uint32_t thing = entt::to_integral(kNoEntity);
@@ -2192,6 +2245,34 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.thing = static_cast<Entity>(thing);
             c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
             c.rot = static_cast<Rot4>(rot);
+            out.command = c;
+            return true;
+        }
+        if (type == "DraftOrder") {
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            int order = 0;
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "target", target, where) || !r.integer(j, "order", order, where)) {
+                return false;
+            }
+            if (order < 0 || order > static_cast<int>(DraftOrder::Arrest)) {
+                return r.fail(where + ".order must be 0 to 3");
+            }
+            out.command = DraftOrderCommand{static_cast<Entity>(pawn), static_cast<Entity>(target), static_cast<DraftOrder>(order)};
+            return true;
+        }
+        if (type == "ThingMark") {
+            ThingMarkCommand c;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            int mark = 0;
+            if (!r.integer(j, "thing", thing, where) || !r.integer(j, "mark", mark, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (mark < 0 || mark > static_cast<int>(ThingMark::Haul)) {
+                return r.fail(where + ".mark must be 0 (forbid) or 1 (haul)");
+            }
+            c.thing = static_cast<Entity>(thing);
+            c.mark = static_cast<ThingMark>(mark);
             out.command = c;
             return true;
         }
@@ -2215,8 +2296,11 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !(*cell)[1].is_number_integer() || !(*cell)[2].is_number_integer()) {
                 return r.fail(where + ".cell must be [x, y, level]");
             }
-            out.command = PrioritizeWorkCommand{static_cast<Entity>(pawn),
-                                                CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()}};
+            PrioritizeWorkCommand c{static_cast<Entity>(pawn), CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()}, {}};
+            if (const auto task = j.find("task"); task != j.end() && task->is_string()) {
+                c.task = task->get<std::string>();
+            }
+            out.command = c;
             return true;
         }
         if (type == "Unstuck") {
@@ -2664,6 +2748,25 @@ ReplayCheck checkReplay(const Replay& expected, const Sim& sim) {
         }
     }
     return check;
+}
+
+std::string commandToText(const Command& command) {
+    return replayCommandJson(LoggedCommand{0, command}).dump();
+}
+
+bool commandFromText(const std::string& text, Command& out, std::string& error) {
+    const ReplayJson j = ReplayJson::parse(text, nullptr, false);
+    if (j.is_discarded()) {
+        error = "not JSON";
+        return false;
+    }
+    ReplayReader r(error);
+    LoggedCommand logged;
+    if (!replayReadCommand(r, j, "command", logged)) {
+        return false;
+    }
+    out = std::move(logged.command);
+    return true;
 }
 
 }  // namespace colony

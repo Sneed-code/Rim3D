@@ -369,14 +369,12 @@ TEST_CASE("Stairs: a colonist builds an upper floor with materials and work, fro
     STAIRS_REQUIRE(pawn != kNoEntity);
     STAIRS_REQUIRE(stairsSpawn(*sim, "WoodLog", CellPos{22, 5, 0}, 20) != kNoEntity);
 
-    // Unsupported floors can't be planned; a floor over the house can.
+    // A floor with nothing under it can be planned (sneed 2026-12-05: before the walls), but waits; one over the house is built.
     sim->submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", CellPos{40, 40, 1}, Rot4::North});
     sim->step();
-    bool refused = false;
-    for (const Event& e : sim->events()) {
-        refused = refused || (e.type == EventType::CommandFailed && e.message.find("holds it up") != std::string::npos);
-    }
-    CHECK(refused);
+    const Entity waiting = sim->construction().siteAt(CellPos{40, 40, 1});
+    STAIRS_REQUIRE(waiting != kNoEntity);
+    CHECK(sim->construction().waitingForSupport(waiting));
     sim->submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", CellPos{13, 13, 1}, Rot4::North});
     sim->step();
     const Entity site = sim->construction().siteAt(CellPos{13, 13, 1});
@@ -409,6 +407,20 @@ TEST_CASE("Stairs: a colonist builds an upper floor with materials and work, fro
     }
     CHECK(logs == 16);
     CHECK(sim->stats().failedJobs == 0);
+
+    // The floor out in the open was left alone: no materials, no floor. A column under it holds it up, and then it is built.
+    CHECK(sim->construction().siteAt(CellPos{40, 40, 1}) == waiting);
+    CHECK(reg.get<ConstructionSite>(waiting).materialsHave() == 0);
+    CHECK_FALSE(sim->map().upperFloor(CellPos{40, 40, 1}));
+    STAIRS_REQUIRE(sim->things().spawn("Column", CellPos{42, 42, 0}) != kNoEntity);
+    sim->rooms().update();
+    CHECK_FALSE(sim->construction().waitingForSupport(waiting));
+    bool built = false;
+    for (int i = 0; i < 4000 && !built; ++i) {
+        sim->step();
+        built = sim->map().upperFloor(CellPos{40, 40, 1});
+    }
+    CHECK(built);
 }
 
 TEST_CASE("Stairs: colonists haul to a stockpile upstairs, up the stairs, and walk through a door up there") {
@@ -617,4 +629,29 @@ TEST_CASE("Stairs: an upper corner wall whose two sides stand is built from the 
     CHECK(stand.level == 0);
     CHECK(std::abs(stand.x - 10) <= 1);
     CHECK(std::abs(stand.y - 10) <= 1);
+}
+
+// sneed 2026-12-06: the foot of the stairs needs a free cell to step on from; a wall there, built or planned, refuses them.
+TEST_CASE("Stairs: they can't be planned with a wall, built or planned, on the cell in front of their foot") {
+    auto sim = stairsSim();
+    std::string error;
+    const DefDatabase& defs = sim->defs();
+    const DefId stairs = defs.idOf("Things", "Stairs");
+    const DefId wall = defs.idOf("Things", "Wall");
+    const DefId wood = defs.idOf("Things", "WoodLog");
+    const auto footOf = [](CellPos at) {
+        return levelLinksOf(footprintRect(at, 1, 3, Rot4::North), Rot4::North, kNoEntity, 0.6f).front().low;
+    };
+    // A built wall at the foot.
+    const CellPos a{40, 40, 0};
+    sim->things().spawn("Wall", footOf(a));
+    CHECK(sim->construction().placeBlueprint(stairs, wood, a, Rot4::North, error) == kNoEntity);
+    CHECK(error.find("foot of the stairs") != std::string::npos);
+    // A planned wall at the foot.
+    const CellPos b{20, 20, 0};
+    CHECK(sim->construction().placeBlueprint(wall, wood, footOf(b), Rot4::North, error) != kNoEntity);
+    CHECK(sim->construction().placeBlueprint(stairs, wood, b, Rot4::North, error) == kNoEntity);
+    CHECK(error.find("foot of the stairs") != std::string::npos);
+    // A free foot: fine.
+    CHECK(sim->construction().placeBlueprint(stairs, wood, CellPos{10, 30, 0}, Rot4::North, error) != kNoEntity);
 }

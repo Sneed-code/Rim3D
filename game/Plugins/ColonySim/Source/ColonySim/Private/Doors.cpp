@@ -21,6 +21,9 @@ DoorNumbers DoorNumbers::read(const DefDatabase& defs) {
     n.openSteps = std::max(1, static_cast<int>(std::ceil(def->number("openTicks", 45.0) * stepsPerTick)));
     n.closeDelaySteps = std::max(1, static_cast<int>(std::ceil(def->number("closeDelayTicks", 110.0) * stepsPerTick)));
     n.pathCost = static_cast<float>(def->number("pathCost", n.pathCost));
+    n.closeSteps = std::max(1, static_cast<int>(std::ceil(def->number("closeTicks", 45.0) * stepsPerTick)));
+    n.autoCloseSteps = std::max(1, static_cast<int>(std::ceil(def->number("autoCloseTicks", 120.0) * stepsPerTick)));
+    n.autoOpenReach = static_cast<float>(def->number("autoOpenReach", n.autoOpenReach));
     return n;
 }
 

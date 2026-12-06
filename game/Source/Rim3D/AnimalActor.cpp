@@ -9,8 +9,10 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "AnimalSubsystem.h"
+#include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
 #include "SimSubsystem.h"
@@ -334,8 +336,27 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 		bArmedSeen = Now.suicideArmed;
 	}
-	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back.
-	if (Now.lifeStage < 0 && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	if (InsectState < 0 && Bridge.GetDefs() && Now.def.valid())
+	{
+		InsectState = Bridge.GetDefs()->get(Now.def).flag("race.chitinid") ? 1 : 0;
+	}
+	if (InsectState == 1 && !bChitinTinted)
+	{
+		TintChitin(Bridge, Now);
+	}
+	// The remnant seraph's magnetic field while the sim says it is up (docs/design/monsters.md "Seraph"): a shimmering
+	// bubble round its middle (the Codex field effect; nothing without its art).
+	if (Now.magField && Bridge.GetDefs() && Now.def.valid())
+	{
+		if (UBlastFxSubsystem* FieldFx = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			const float RadiusCm = static_cast<float>(Bridge.GetDefs()->get(Now.def).number("magField.radius", 2.0)) * 100.0f;
+			FieldFx->AddFieldBubble(Location + FVector(0.0, 0.0, 70.0), RadiusCm, DeltaTime, FieldDebt);
+		}
+	}
+	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
+	// insect the same, its limbs and wings thrown off in ichor.
+	if ((Now.lifeStage < 0 || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
 	{
 		return;
 	}
@@ -445,6 +466,23 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
 	// again); each plays once over whatever the body was doing, then the usual pose comes back.
 	const float GameTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): its Burrow or Emerge clip plays through,
+	// timed to the sim's phase (a creature that just came up is a new actor, so no earlier view is needed for Emerge).
+	if (!Now.dead && !Now.downed && (Now.burrowPhase == 1 || Now.burrowPhase == 3) && (!Before || Before->burrowPhase != Now.burrowPhase))
+	{
+		if (UAnimSequence* Clip = Now.burrowPhase == 1 ? Model.Burrow.Get() : Model.Emerge.Get())
+		{
+			OneShotStart = GameTime;
+			OneShotLength = Clip->GetPlayLength() / FMath::Max(static_cast<float>(Speed), 1.0f);
+			if (bPoseSet && Pose == ESimAnimalPose::Attack)
+			{
+				Pose = ESimAnimalPose::Idle;
+			}
+			OneShotClip = Clip;
+			SetPose(ESimAnimalPose::Attack, 1.0f);
+			OneShotClip = nullptr;
+		}
+	}
 	if (!Now.dead && !Now.downed && Before)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
@@ -640,6 +678,11 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 			Posed->RegisterComponent();
 			Posed->SetRelativeTransform(Body->GetRelativeTransform());
 			Posed->CopyPoseFromSkeletalComponent(Body);
+			// Its materials as drawn (an insect's hive tint).
+			for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+			{
+				Posed->SetMaterial(Slot, Body->GetMaterial(Slot));
+			}
 		}
 		// The pose freezes where death caught it; the hidden body stops animating.
 		Body->SetVisibility(false);
@@ -662,10 +705,13 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 		WreckSpin = 0.0f;
 		WreckDrop = 0.0f;
 		WreckFall = 0.0f;
+		const bool bInsect = InsectState == 1;
 		if (bSeenDying && Wreck.IsReady())
 		{
-			// Blown apart: about half its limbs (at least one) thrown off, each in sparks and a small burst.
-			UFightSubsystem* Fight = World->GetSubsystem<UFightSubsystem>();
+			// Blown apart: about half its limbs (at least one) thrown off, each in sparks and a small burst. An insect's
+			// come off in spurts of its own yellow ichor, no sparks (sneed 2026-12-04).
+			UFightSubsystem* Fight = bInsect ? nullptr : World->GetSubsystem<UFightSubsystem>();
+			UBloodSubsystem* Ichor = bInsect ? World->GetSubsystem<UBloodSubsystem>() : nullptr;
 			const float SizeScale = FMath::Clamp(static_cast<float>(Posed->Bounds.SphereRadius) / 120.0f, 0.5f, 3.0f);
 			if (Fight)
 			{
@@ -700,7 +746,17 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 						Fight->SpawnMachineDebris(At);
 						Fight->SpawnMachineDamageFx(At, 1.0f);
 					}
-					if (UBlastFxSubsystem* Blast = World->GetSubsystem<UBlastFxSubsystem>())
+					if (Ichor && Ichor->IsReady())
+					{
+						FBloodHit Spurt;
+						Spurt.At = At;
+						Spurt.Direction = -Velocity;
+						Spurt.Kind = EBloodWound::Cut;
+						Spurt.Damage = 18.0f;
+						Spurt.Victim = Thing;
+						Ichor->AddHit(Spurt);
+					}
+					else if (UBlastFxSubsystem* Blast = bInsect ? nullptr : World->GetSubsystem<UBlastFxSubsystem>())
 					{
 						Blast->SpawnSmallBurst(At, 0.5f + 1.2f * Wreck.GetLimbShare(L));
 					}
@@ -812,3 +868,59 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 	return true;
 }
 
+
+void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	// Each hive's insects wear its colour (sneed 2026-12-04: "different hives and colours"): the Hive def's
+	// hive.chitinColours, one picked by where the nearest hive stands (an insect far from any hive takes the first). Set
+	// on the glTF material's BaseColorFactor of the model's <Name>_Chitin slots, which multiplies their grey chitin
+	// texture. Cosmetic: the sim doesn't know colours.
+	bChitinTinted = true;
+	const colony::DefDatabase* Defs = Bridge.GetDefs().get();
+	if (!Defs || !Body)
+	{
+		return;
+	}
+	const colony::DefId HiveId = Defs->idOf("Things", "Hive");
+	if (!HiveId.valid())
+	{
+		return;
+	}
+	const colony::Def& Hive = Defs->get(HiveId);
+	const size_t Colours = Hive.count("hive.chitinColours");
+	if (Colours == 0)
+	{
+		return;
+	}
+	float Best = 60.0f * 60.0f;
+	uint32 Pick = 0;
+	for (const colony::ThingView& T : Bridge.GetCurrentSnapshot().things)
+	{
+		if (T.def == HiveId)
+		{
+			const float D = FMath::Square(T.x - Now.x) + FMath::Square(T.y - Now.y);
+			if (D < Best)
+			{
+				Best = D;
+				// Hives a few metres apart (one brood mound) share a colour: by a 40 m square.
+				Pick = HashCombine(GetTypeHash(FMath::FloorToInt32(T.x / 40.0f)), GetTypeHash(FMath::FloorToInt32(T.y / 40.0f)));
+			}
+		}
+	}
+	const size_t Index = static_cast<size_t>(Pick % static_cast<uint32>(Colours));
+	const std::string Path = "hive.chitinColours." + std::to_string(Index);
+	ChitinColour = FLinearColor(static_cast<float>(Hive.numberAt(Path.c_str(), 0, 0.5)), static_cast<float>(Hive.numberAt(Path.c_str(), 1, 0.5)),
+		static_cast<float>(Hive.numberAt(Path.c_str(), 2, 0.5)), 1.0f);
+	const TArray<FName> Slots = Body->GetMaterialSlotNames();
+	for (int32 I = 0; I < Slots.Num(); ++I)
+	{
+		if (!Slots[I].ToString().Contains(TEXT("_Chitin")))
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Tint = Body->CreateDynamicMaterialInstance(Body->GetMaterialIndex(Slots[I])))
+		{
+			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), ChitinColour);
+		}
+	}
+}

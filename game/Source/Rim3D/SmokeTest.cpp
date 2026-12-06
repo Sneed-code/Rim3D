@@ -234,6 +234,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildSkyPhases();
 	}
+	else if (TestName == TEXT("horizon"))
+	{
+		BuildHorizonPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
@@ -293,6 +297,18 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("fire"))
 	{
 		BuildFirePhases();
+	}
+	else if (TestName == TEXT("othermap"))
+	{
+		BuildOtherMapPhases();
+	}
+	else if (TestName == TEXT("shuttletrip"))
+	{
+		BuildShuttleTripPhases();
+	}
+	else if (TestName == TEXT("outland"))
+	{
+		BuildOutlandPhases();
 	}
 	else if (TestName == TEXT("perf"))
 	{

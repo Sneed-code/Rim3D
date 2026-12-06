@@ -215,6 +215,12 @@ bool Construction::isUpperFloor(DefId def) const {
     return def.valid() && def.value < defs_.size() && defs_.get(def).flag("building.upperFloor");
 }
 
+bool Construction::waitingForSupport(Entity site) const {
+    const entt::registry& reg = things_.registry();
+    const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
+    return s != nullptr && upperFloors_ != nullptr && isUpperFloor(reg.get<Thing>(site).def) && !upperFloors_->supported(s->origin);
+}
+
 bool Construction::isFloorPlan(Entity site) const {
     const entt::registry& reg = things_.registry();
     const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
@@ -303,6 +309,21 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     if (d.has("building.climb") && rect.level + 1 >= Map::kLevels) {
         return "there is no level above " + constructionCellText(cell) + " to climb to";
     }
+    if (d.has("building.climb")) {
+        // Stairs and ladders need a free cell at their foot to step on from (sneed 2026-12-06: no stairs ending in a wall).
+        for (const LevelLink& link : levelLinksOf(rect, rot, kNoEntity, 1.0f)) {
+            const CellPos foot = link.low;
+            bool blocked = !map_.walkable(foot);
+            if (const Entity planned = map_.inBounds(foot) ? siteAt(foot) : kNoEntity; planned != kNoEntity) {
+                const DefId what = things_.registry().get<Thing>(planned).def;
+                blocked = blocked || (!things_.registry().get<ConstructionSite>(planned).floor.valid() &&
+                                      defs_.get(what).text("passability") == "Impassable");
+            }
+            if (blocked) {
+                return "the foot of the stairs needs a free cell to step on from (" + constructionCellText(foot) + ")";
+            }
+        }
+    }
     for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
         for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
             const CellPos c{x, y, rect.level};
@@ -314,7 +335,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 if (map_.upperFloor(c)) {
                     return "there is a floor at " + constructionCellText(c) + " already";
                 }
-                if (const std::string why = upperFloors_->whyNotLay(c); !why.empty()) {
+                if (const std::string why = upperFloors_->whyNotPlan(c); !why.empty()) {
                     return why;
                 }
             } else if (!buildingFitsCell(map_, d, c)) {

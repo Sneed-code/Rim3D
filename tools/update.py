@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Brings this copy of the game up to date in one go (docs/setup/update.md): pulls the newest main from GitHub, builds
-the editor at low priority, then runs only the one-off art steps (tools/art_steps.json) whose inputs changed since they
-last ran here. tools/update-and-play.bat runs this and then starts the game on the title screen.
+the editor, then runs only the one-off art steps (tools/art_steps.json) whose inputs changed since they last ran here,
+several at once where they don't depend on each other. CPU and priority are left to the build governor
+(C:/Tools/BuildGovernor: about 85% CPU, 4 GB RAM kept free), so the updater itself sets no low priority or job caps.
+tools/update-and-play.bat runs this and then starts the game on the title screen.
 
   python tools/update.py               pull, build, art steps
   python tools/update.py --list        show every art step and whether it would run, change nothing
@@ -9,18 +11,23 @@ last ran here. tools/update-and-play.bat runs this and then starts the game on t
                                        (after the steps were run by hand)
   python tools/update.py --force hair-grow blood-art   run these steps even if nothing changed
   python tools/update.py --no-pull --no-build --offline   skip parts (offline: skip steps that need internet)
+  python tools/update.py --jobs 1      one art step at a time (default: up to 4 Blender/Python steps beside one Unreal)
 
 Exit code: 0 all done, 1 an art step failed (the game still runs, without that step's update), 2 the pull or the build
 failed or the game is open.
 """
 
 import argparse
+import atexit
+import ctypes
 import hashlib
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -36,7 +43,12 @@ DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
 }
-BELOW_NORMAL = 0x00004000  # Windows BELOW_NORMAL_PRIORITY_CLASS: sneed's games and tools keep the CPU
+# Art steps at once. Unreal commandlets run one at a time (they share the project, its asset registry and the DDC, and
+# each takes ~10 GB); Blender and Python steps (mostly one core each) run beside them, up to DEFAULT_JOBS, and only
+# while RAM_RESERVE_GB stays free after their expected use (STEP_RAM_GB, or a step's own "ramGB").
+DEFAULT_JOBS = max(1, min(4, (os.cpu_count() or 4) // 4))
+RAM_RESERVE_GB = 4.0
+STEP_RAM_GB = {"commandlet": 10.0, "blender": 3.0, "python": 1.5}
 
 
 def say(*parts):
@@ -54,14 +66,14 @@ def load_steps(path=STEPS_FILE):
 
 
 def check_steps(steps):
-    """Names are unique, and 'after' and 'coveredBy' name steps earlier in the list (they run in order)."""
+    """Names are unique, and 'after', 'coveredBy' and 'waitsFor' name steps earlier in the list."""
     problems = []
     seen = set()
     for step in steps:
         name = step.get("name")
         if not name or name in seen:
             problems.append(f"step name {name!r} missing or used twice")
-        for key in ("after", "coveredBy"):
+        for key in ("after", "coveredBy", "waitsFor"):
             for other in step.get(key, []):
                 if other not in seen:
                     problems.append(f"{name}: {key} {other!r} is not an earlier step")
@@ -215,14 +227,36 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
 
 # ---- Running things -----------------------------------------------------------------------------------------------
 
+RUNNING = set()  # the art step processes running now, stopped all together on Ctrl+C
+RUNNING_LOCK = threading.Lock()
+STOPPING = threading.Event()
+
+
 def run_logged(cmd, log_path, cwd=ROOT):
+    """Runs cmd with its output in log_path. Normal priority: the build governor lowers it when the PC is busy."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    flags = BELOW_NORMAL if os.name == "nt" else 0
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
         log.write(" ".join(str(c) for c in cmd) + "\n\n")
         log.flush()
-        proc = subprocess.run([str(c) for c in cmd], cwd=cwd, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
-    return proc.returncode
+        proc = subprocess.Popen([str(c) for c in cmd], cwd=cwd, stdout=log, stderr=subprocess.STDOUT)
+        with RUNNING_LOCK:
+            RUNNING.add(proc)
+        try:
+            return proc.wait()
+        finally:
+            with RUNNING_LOCK:
+                RUNNING.discard(proc)
+
+
+def stop_running():
+    STOPPING.set()
+    with RUNNING_LOCK:
+        procs = list(RUNNING)
+    for proc in procs:
+        try:
+            proc.kill()
+        except OSError:
+            pass
 
 
 def command_line(command, engine, blender):
@@ -250,13 +284,35 @@ def process_alive(pid):
     return True
 
 
+STALE_LOCK_SECONDS = 6 * 3600
+
+
+def is_updater(pid):
+    """True if the process looks like an update (python), not some other program that reused a dead update's id."""
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return "python" in out.lower()
+    try:
+        return b"update" in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return True
+
+
 def update_holder():
-    """The process id of another update that is running now (it holds update.lock), or 0."""
+    """The process id of another update that is running now (it holds update.lock), or 0. A lock whose owner is dead,
+    is not a python process (the id was reused), or is over 6 h old is stale: it is removed, with one printed line."""
     try:
         pid = int(LOCK_FILE.read_text(encoding="utf-8").split()[0])
+        age = time.time() - LOCK_FILE.stat().st_mtime
     except (OSError, ValueError, IndexError):
         return 0
-    return pid if pid != os.getpid() and process_alive(pid) else 0
+    if pid == os.getpid():
+        return 0
+    if process_alive(pid) and is_updater(pid) and age < STALE_LOCK_SECONDS:
+        return pid
+    if process_alive(pid):
+        say(f"removing a stale update lock (process {pid} is not a running update)")
+    return 0
 
 
 def wait_for_other_update():
@@ -275,6 +331,37 @@ def wait_for_other_update():
     say("the other update has finished")
 
 
+def take_lock():
+    """Holds update.lock for this update, waiting for any other one that holds it. The file is made only if it isn't
+    there (one step, so two updates started together can't both take it: 2026-12-04 three ran at once); a lock left by
+    an update that died is taken over."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            fd = os.open(str(LOCK_FILE), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            if update_holder():
+                wait_for_other_update()
+                continue
+            # Ours from before, or one whose update died: clear it and try again.
+            try:
+                LOCK_FILE.unlink()
+            except OSError:
+                time.sleep(1)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(f"{os.getpid()} {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        return
+
+
+def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
+    try:
+        if int(LOCK_FILE.read_text(encoding="utf-8").split()[0]) == os.getpid():
+            LOCK_FILE.unlink()
+    except (OSError, ValueError, IndexError):
+        pass
+
+
 def game_running():
     if os.name != "nt":
         return False
@@ -288,8 +375,45 @@ def git(*args, check=True):
     return subprocess.run(["git"] + list(args), cwd=ROOT, check=check).returncode
 
 
-def pull():
-    branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+# sneed's one game folder (docs/setup/update.md). It must always be on main: on 2026-12-05 a thread left it on its test
+# branch and updates quietly built that branch, missing the day's merges. Test copies live in other folders.
+PLAY_FOLDER = os.environ.get("RIM3D_PLAY_FOLDER", r"C:\Dev\Rim3D")
+
+
+def is_play_folder(root=None):
+    return os.path.normcase(os.path.normpath(str(root or ROOT))) == os.path.normcase(os.path.normpath(PLAY_FOLDER))
+
+
+def current_branch():
+    return subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def back_to_main(branch):
+    """Puts the play folder back on main. Changes in tracked files are stashed (named, so nothing is lost: `git stash
+    list` shows them); the branch itself stays, so its commits are kept too. Returns False if it could not switch."""
+    say(f"this is the game folder but it is on branch {branch}, not main: switching back to main")
+    subprocess.run(["git", "checkout", "--", "game/Config/DefaultEngine.ini"], cwd=ROOT, check=False)
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True,
+                           text=True).stdout.strip()
+    if dirty:
+        label = f"update.py: changes left on {branch} {time.strftime('%Y-%m-%d %H:%M')}"
+        if git("stash", "push", "-m", label, check=False) != 0:
+            say("could not put the changes aside (see above); staying on this branch")
+            return False
+        say(f"  changes put aside in git stash: \"{label}\"")
+    if git("checkout", "main", check=False) != 0:
+        say("could not switch to main (see above); staying on this branch")
+        return False
+    return True
+
+
+def pull(force_main=False):
+    branch = current_branch()
+    if branch != "main" and (force_main or is_play_folder()):
+        if not back_to_main(branch):
+            say("THE GAME FOLDER IS NOT ON MAIN: this update would miss the newest merges. Ask Claude to fix it.")
+            return False
+        branch = current_branch()
     if branch != "main":
         say(f"on branch {branch}, not main: not pulling (this is a test copy)")
         return True
@@ -307,12 +431,65 @@ def pull():
     return True
 
 
-def build(engine, threads):
+def build_command(engine, threads=None):
+    """No -MaxParallelActions unless asked (--threads): the build governor keeps the CPU at about 85%."""
     build_bat = Path(engine) / "Engine" / "Build" / "BatchFiles" / "Build.bat"
-    say(f"building the game (low priority, {threads} jobs); log in game/Saved/ArtSteps/logs/build.log")
+    cmd = [build_bat, "Rim3DEditor", "Win64", "Development", f"-Project={PROJECT}", "-WaitMutex"]
+    if threads:
+        cmd.append(f"-MaxParallelActions={threads}")
+    return cmd
+
+
+BUILD_STEP = re.compile(r"\[(\d+)/(\d+)\]")
+TICK_SECONDS = 15
+
+
+def build_progress(log_text):
+    """(n, m) from the last UBT '[n/m]' line of the build log, or None."""
+    found = BUILD_STEP.findall(log_text)
+    return (int(found[-1][0]), int(found[-1][1])) if found else None
+
+
+def fmt_elapsed(seconds):
+    seconds = int(seconds)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def progress_line(done, total, names, elapsed, compile_nm=None):
+    """'Step 3 of 12 (25%), garments-fit + makehuman-clips, 4:05' (+ 'compiling 120/800 (15%)')."""
+    shown = done + 1 if names and done < total else done
+    pct = int(100 * done / total) if total else 100
+    parts = [f"Step {min(shown, total)} of {total} ({pct}%)"]
+    if names:
+        parts.append(" + ".join(names))
+    if compile_nm:
+        n, m = compile_nm
+        parts.append(f"compiling {n}/{m} ({int(100 * n / m) if m else 0}%)")
+    parts.append(fmt_elapsed(elapsed))
+    return ", ".join(parts)
+
+
+def build(engine, threads=None):
+    jobs = f"{threads} jobs" if threads else "the build governor sets the pace"
+    say(f"building the game ({jobs}); log in game/Saved/ArtSteps/logs/build.log")
     started = time.time()
-    code = run_logged([build_bat, "Rim3DEditor", "Win64", "Development", f"-Project={PROJECT}", f"-MaxParallelActions={threads}", "-WaitMutex"],
-                      STATE_DIR / "logs" / "build.log")
+    log_path = STATE_DIR / "logs" / "build.log"
+    done = threading.Event()
+
+    def tick():
+        while not done.wait(TICK_SECONDS):
+            try:
+                text = log_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            say("  " + progress_line(0, 1, ["build"], time.time() - started, build_progress(text)))
+
+    ticker = threading.Thread(target=tick, daemon=True)
+    ticker.start()
+    try:
+        code = run_logged(build_command(engine, threads), log_path)
+    finally:
+        done.set()
     say(f"build {'ok' if code == 0 else 'FAILED'} in {time.time() - started:.0f} s")
     return code == 0
 
@@ -344,7 +521,7 @@ def update(args):
     failed = []
     ran = set()
     try:
-        return run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran)
+        return run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
     except KeyboardInterrupt:
         # Ctrl+C or a closed window: whatever was running is left half done, so it is not stamped (done or failed)
         # and runs again on the next update.
@@ -362,33 +539,160 @@ def stamp_done(stamps, step):
     stamps[step["name"]] = {"done": fingerprint(step), "when": time.strftime("%Y-%m-%d %H:%M")}
 
 
-def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran):
-    for step, decision, why in decisions:
-        name = step["name"]
-        # A step that comes after one that failed waits for next time, unless it has reasons of its own.
-        if decision == "run" and why.startswith("after ") and not any(a in ran for a in step.get("after", [])):
-            say(f"- {name}: waits (the step before it failed)")
-            continue
-        if decision == "covered" and not any(c in ran for c in step.get("coveredBy", [])):
-            decision, why = "run", why.replace("done by", "instead of")
-        if decision != "run":
-            if decision in ("wait", "failed"):
-                say(f"- {name}: {why}")
-            continue
-        say(f"+ {name}: {step.get('what', '')} ({why})")
-        started = time.time()
-        ok = True
+def uses_unreal(step):
+    return any("commandlet" in c for c in step["run"])
+
+
+def step_ram_gb(step):
+    if "ramGB" in step:
+        return float(step["ramGB"])
+    kinds = [k for c in step["run"] for k in STEP_RAM_GB if k in c]
+    if "blender" in step.get("needs", []):
+        kinds.append("blender")  # a Python step that drives Blender (creator-bodies)
+    return max(STEP_RAM_GB[k] for k in kinds)
+
+
+def _paths_overlap(a_list, b_list):
+    def norm(p):
+        return expand(p).replace("\\", "/").rstrip("/").lower()
+    for a in map(norm, a_list):
+        for b in map(norm, b_list):
+            if a == b or a.startswith(b + "/") or b.startswith(a + "/"):
+                return True
+    return False
+
+
+def step_deps(steps):
+    """{name: earlier steps it must wait for}: its 'after', 'coveredBy' and 'waitsFor' steps, earlier steps that make
+    something in its raw folders or that make the same files, and (for an Unreal step) the Unreal step before it, so
+    commandlets keep the list's order and never run two at once."""
+    deps = {}
+    last_unreal = None
+    for i, step in enumerate(steps):
+        need = set(step.get("after", [])) | set(step.get("coveredBy", [])) | set(step.get("waitsFor", []))
+        for earlier in steps[:i]:
+            if _paths_overlap(step.get("raw", []) + step.get("makes", []), earlier.get("makes", [])):
+                need.add(earlier["name"])
+        if uses_unreal(step):
+            if last_unreal:
+                need.add(last_unreal)
+            last_unreal = step["name"]
+        deps[step["name"]] = need
+    return deps
+
+
+def free_ram_gb():
+    """Physical memory free now, in GB (None if it can't be read: no RAM limit then)."""
+    try:
+        if os.name == "nt":
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                    (n, ctypes.c_ulonglong) for n in ("total", "avail", "totalPage", "availPage", "totalVirtual",
+                                                      "availVirtual", "availExtended")]
+            status = MemoryStatus()
+            status.length = ctypes.sizeof(MemoryStatus)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return None
+            return status.avail / 2 ** 30
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 30
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def _run_step_commands(step, engine, blender, results):
+    name = step["name"]
+    try:
         for i, command in enumerate(step["run"]):
             log = STATE_DIR / "logs" / f"{name}{'' if i == 0 else '-' + str(i + 1)}.log"
+            if STOPPING.is_set():
+                results.put((name, "interrupted", log))
+                return
             code = run_logged(command_line(command, engine, blender), log)
-            if code in INTERRUPTED_CODES:
-                raise KeyboardInterrupt
+            if code in INTERRUPTED_CODES or STOPPING.is_set():
+                results.put((name, "interrupted", log))
+                return
             if code != 0:
-                say(f"  FAILED, log: {log}")
-                ok = False
-                break
-        say(f"  {'done' if ok else 'failed'} in {time.time() - started:.0f} s")
-        if ok:
+                results.put((name, "failed", log))
+                return
+        results.put((name, "ok", None))
+    except Exception as e:  # noqa: BLE001 - a step that can't start fails; the others carry on
+        results.put((name, "failed", f"could not run: {e}"))
+
+
+def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jobs=None):
+    """Runs the 'run' decisions, several at once: a step starts once every step it waits for (step_deps) is finished,
+    an Unreal step only when no other is running, a Blender/Python step only while fewer than `jobs` are running, and
+    any step (beyond the first one running) only while its expected RAM leaves RAM_RESERVE_GB free. Stamps are written
+    as each step finishes, with its fingerprint taken then."""
+    jobs = max(1, jobs or DEFAULT_JOBS)
+    deps = step_deps(steps)
+    pending = list(decisions)
+    finished = set()
+    running = {}  # name -> (step, started, thread)
+    results = queue.Queue()
+    STOPPING.clear()
+    if sum(1 for d in decisions if d[1] == "run") > 1:
+        say(f"art steps run side by side: up to {jobs} Blender/Python steps beside one Unreal step"
+            f" (keeping {RAM_RESERVE_GB:.0f} GB RAM free)")
+
+    def room_for(step):
+        """'yes', 'busy' (its lane is full) or 'ram' (not enough memory free for it now)."""
+        if uses_unreal(step):
+            if any(uses_unreal(r[0]) for r in running.values()):
+                return "busy"
+        elif sum(1 for r in running.values() if not uses_unreal(r[0])) >= jobs:
+            return "busy"
+        if not running:
+            return "yes"
+        free = free_ram_gb()
+        if free is None:
+            return "yes"
+        # Steps started in the last minute may not have reached their full size yet.
+        settling = sum(step_ram_gb(r[0]) for r in running.values() if time.time() - r[1] < 60)
+        return "yes" if free - settling - step_ram_gb(step) >= RAM_RESERVE_GB else "ram"
+
+    def start_ready():
+        for entry in list(pending):
+            step, decision, why = entry
+            name = step["name"]
+            if decision not in ("run", "covered"):
+                if decision in ("wait", "failed"):
+                    say(f"- {name}: {why}")
+                pending.remove(entry)
+                finished.add(name)
+                continue
+            if not deps[name] <= finished:
+                continue
+            # A step that comes after one that failed waits for next time, unless it has reasons of its own.
+            if decision == "run" and why.startswith("after ") and not any(a in ran for a in step.get("after", [])):
+                say(f"- {name}: waits (the step before it failed)")
+                pending.remove(entry)
+                finished.add(name)
+                continue
+            if decision == "covered":
+                if any(c in ran for c in step.get("coveredBy", [])):
+                    pending.remove(entry)
+                    finished.add(name)
+                    continue
+                decision, why = "run", why.replace("done by", "instead of")
+            room = room_for(step)
+            if room == "ram":
+                break  # nothing later starts ahead of it, or small steps could keep a big one waiting
+            if room != "yes":
+                continue
+            pending.remove(entry)
+            say(f"+ {name}: {step.get('what', '')} ({why})")
+            thread = threading.Thread(target=_run_step_commands, args=(step, engine, blender, results), daemon=True)
+            running[name] = (step, time.time(), thread)
+            thread.start()
+
+    def finish(name, outcome, log):
+        step, started, _ = running.pop(name)
+        finished.add(name)
+        if outcome == "failed":
+            say(f"  {name} FAILED, log: {log}")
+        say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")
+        if outcome == "ok":
             ran.add(name)
             stamp_done(stamps, step)
             for s in steps:  # steps this one covers count as done too
@@ -398,11 +702,61 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran):
             failed.append(name)
             stamps.setdefault(name, {})["failed"] = fingerprint(step)
         save_stamps(stamps)
+
+    total = sum(1 for d in decisions if d[1] in ("run", "covered"))
+    began = time.time()
+    last_tick = [began]
+    try:
+        while True:
+            start_ready()
+            if not running:
+                if pending:  # can't happen (steps only wait for earlier ones); run the rest one by one
+                    for step, _, _ in pending:
+                        deps[step["name"]] = set()
+                    continue
+                break
+            try:
+                name, outcome, log = results.get(timeout=1)
+            except queue.Empty:
+                if time.time() - last_tick[0] >= TICK_SECONDS and total > 1:
+                    last_tick[0] = time.time()
+                    say("  " + progress_line(len(finished & {d[0]["name"] for d in decisions if d[1] in ("run", "covered")}), total,
+                                             list(running), time.time() - began))
+                continue  # wakes now and then for Ctrl+C and to retry steps that waited for RAM
+            if outcome == "interrupted":
+                raise KeyboardInterrupt
+            finish(name, outcome, log)
+    except KeyboardInterrupt:
+        # Everything running is left half done: stop it all, stamp none of it (done or failed), so it runs again.
+        stop_running()
+        for _, _, thread in list(running.values()):
+            thread.join(timeout=10)
+        raise
     if failed:
         say("art steps that failed: " + ", ".join(failed) + " (the game still runs; logs in game/Saved/ArtSteps/logs)")
         return 1
     say("art steps up to date")
     return 0
+
+
+def quick_edit_off(mode):
+    """Console mode with Quick Edit cleared (a click in the window would otherwise pause all output). Extended flags
+    must stay set or Windows ignores the change."""
+    return (mode & ~0x0040) | 0x0080
+
+
+def disable_quick_edit():
+    """Stops a click inside this console from freezing the update. Only this console window, not the user's settings."""
+    if os.name != "nt":
+        return
+    try:
+        k = ctypes.windll.kernel32
+        h = k.GetStdHandle(-10)
+        mode = ctypes.c_uint32()
+        if k.GetConsoleMode(h, ctypes.byref(mode)):
+            k.SetConsoleMode(h, quick_edit_off(mode.value))
+    except Exception:
+        pass
 
 
 def main(argv=None):
@@ -411,33 +765,35 @@ def main(argv=None):
     p.add_argument("--adopt", action="store_true", help="mark every art step as done for the files as they are now")
     p.add_argument("--force", nargs="*", default=[], help="art steps to run even if nothing changed")
     p.add_argument("--no-pull", action="store_true")
+    p.add_argument("--main", action="store_true", help="switch to main first even if this is not the game folder")
     p.add_argument("--no-build", action="store_true")
     p.add_argument("--no-art", action="store_true")
     p.add_argument("--offline", action="store_true", help="skip the art steps that need internet")
     p.add_argument("--engine", default=DEFAULT_ENGINE)
-    p.add_argument("--threads", type=int, default=6)
+    p.add_argument("--threads", type=int, default=None,
+                   help="cap the compile jobs (default: none, the build governor keeps the CPU at about 85%%)")
+    p.add_argument("--jobs", type=int, default=int(os.environ.get("RIM3D_ART_JOBS", DEFAULT_JOBS)),
+                   help=f"Blender/Python art steps at once beside one Unreal step (default {DEFAULT_JOBS})")
     args = p.parse_args(argv)
+    disable_quick_edit()
 
     if args.list or args.adopt:
         return update(args)
-    wait_for_other_update()
-    if game_running():
-        say("Unreal or the game is open: close it first, then run this again")
-        return 2
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    LOCK_FILE.write_text(f"{os.getpid()} {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8")
+    take_lock()
+    atexit.register(release_lock)
     try:
+        if game_running():
+            say("Unreal or the game is open: close it first, then run this again")
+            return 2
         return run_update(args)
     finally:
-        try:
-            LOCK_FILE.unlink()
-        except OSError:
-            pass
+        release_lock()
 
 
 def run_update(args):
     if not args.no_pull:
-        pull()
+        if not pull(args.main) and current_branch() != "main":
+            return 2
     if not args.no_build and not build(args.engine, args.threads):
         say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
         lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()

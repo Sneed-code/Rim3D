@@ -1,6 +1,8 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
+#include "ColonySim/Melee.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
@@ -793,4 +795,161 @@ TEST_CASE("Prisoners: an arrest is written into a replay and read back") {
     playReplay(parsed, again, replay.endStep);
     CHECK(checkReplay(parsed, again).matched());
     CHECK(again.stateHash() == recorded.stateHash());
+}
+
+// ---- Drafted orders, hostile response, unowned buildings (sneed 2026-12-05) ----------------------
+
+namespace {
+const ThingView* priView(const Sim& sim, Snapshot& snapshot, Entity e) {
+    sim.writeSnapshot(snapshot);
+    for (const ThingView& v : snapshot.things) {
+        if (v.id == e) {
+            return &v;
+        }
+    }
+    return nullptr;
+}
+}  // namespace
+
+TEST_CASE("Drafted orders: a drafted colonist captures a downed enemy and stays drafted") {
+    PriCamp camp;
+    Sim& sim = camp.sim;
+    PriLog log;
+    sim.submit(DraftCommand{camp.warden, true});
+    log.step(sim);
+    // Not drafted: refused.
+    const Entity idle = priColonist(sim, CellPos{12, 10, 0}, false);  // no warden: it doesn't take the capture itself
+    sim.submit(DraftOrderCommand{idle, camp.enemy, DraftOrder::Capture});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 1);
+    sim.submit(DraftOrderCommand{camp.warden, camp.enemy, DraftOrder::Capture});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 1);
+    const entt::registry& reg = sim.things().registry();
+    PRI_REQUIRE(reg.all_of<Fighter>(camp.warden));
+    CHECK(reg.get<Fighter>(camp.warden).onJob);
+    CHECK(reg.get<Worker>(camp.warden).job.type == JobType::CapturePrisoner);
+    PRI_REQUIRE(camp.capture(log));
+    // The job done, it is still drafted and holds where it is.
+    for (int i = 0; i < 5; ++i) {
+        log.step(sim);
+    }
+    PRI_REQUIRE(reg.all_of<Fighter>(camp.warden));
+    CHECK(reg.get<Fighter>(camp.warden).drafted);
+    CHECK_FALSE(reg.get<Fighter>(camp.warden).onJob);
+    CHECK(reg.get<Worker>(camp.warden).job.type == JobType::None);
+}
+
+TEST_CASE("Drafted orders: a drafted colonist arrests a colonist on its feet; a downed one is captured instead") {
+    PriCamp camp;
+    Sim& sim = camp.sim;
+    sim.things().destroy(camp.enemy);
+    const Entity colonist = priColonist(sim, CellPos{12, 12, 0}, false);
+    PriLog log;
+    sim.submit(DraftCommand{camp.warden, true});
+    log.step(sim);
+    // The arrest chance: 60% plus 7.5% per Social level, never above 100%.
+    CHECK(sim.prisoners().arrestChance(camp.warden) >= 0.6f);
+    CHECK(sim.prisoners().arrestChance(camp.warden) <= 1.0f);
+    sim.submit(DraftOrderCommand{camp.warden, colonist, DraftOrder::Arrest});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 0);
+    PRI_REQUIRE(priRunUntil(sim, log, 4000, [&] {
+        return sim.prisoners().isPrisoner(colonist) || log.count(EventType::ArrestResisted) > 0;
+    }));
+    if (log.count(EventType::ArrestResisted) > 0) {
+        // It resisted: the order is off and the colonist went berserk.
+        CHECK_FALSE(sim.things().registry().all_of<ArrestOrder>(colonist));
+        CHECK(log.type(EventType::ArrestResisted)->message == "berserk");
+    } else {
+        CHECK(log.type(EventType::PrisonerCaptured)->message == "arrested");
+    }
+    CHECK(sim.things().registry().get<Fighter>(camp.warden).drafted);
+}
+
+TEST_CASE("Drafted orders: a drafted pawn attacks a wall until it is down, and a friend when told") {
+    Sim sim = priSim();
+    const Entity a = priColonist(sim, CellPos{10, 10, 0});
+    const Entity b = priColonist(sim, CellPos{30, 30, 0});
+    const Entity wall = sim.things().spawn("Wall", CellPos{14, 10, 0});
+    PRI_REQUIRE(wall != kNoEntity);
+    PriLog log;
+    // Undrafted: a building can't be attacked.
+    sim.submit(AttackOrderCommand{a, wall});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 1);
+    sim.submit(DraftCommand{a, true});
+    log.step(sim);
+    const entt::registry& reg = sim.things().registry();
+    const int full = reg.get<HitPoints>(wall).current;
+    sim.submit(AttackOrderCommand{a, wall});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 1);
+    CHECK(reg.get<Fighter>(a).forcedBuilding == wall);
+    for (int i = 0; i < 900 && sim.things().spawned(wall) && reg.get<HitPoints>(wall).current == full; ++i) {
+        log.step(sim);
+    }
+    PRI_REQUIRE(sim.things().spawned(wall));
+    CHECK(reg.get<HitPoints>(wall).current < full);
+    // A friend: the drafted pawn goes for it (sneed: "even friendlies if you order them to").
+    sim.submit(AttackOrderCommand{a, b});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 1);
+    CHECK(reg.get<Fighter>(a).forcedTarget == b);
+    CHECK(reg.get<Fighter>(a).forcedBuilding == kNoEntity);
+    bool hurt = false;
+    for (int i = 0; i < 1500 && !hurt; ++i) {
+        log.step(sim);
+        hurt = std::any_of(log.events.begin(), log.events.end(),
+                           [&](const Event& e) { return e.type == EventType::MeleeHit && e.target == b && e.message == "hit"; });
+    }
+    CHECK(hurt);
+}
+
+TEST_CASE("Hostile response: Ignore keeps a colonist at work through the alarm; the names round trip") {
+    FightResponse back = FightResponse::Attack;
+    CHECK(fightResponseFromName("Ignore", back));
+    CHECK(back == FightResponse::Ignore);
+    CHECK(std::string(fightResponseName(FightResponse::Ignore)) == "Ignore");
+
+    Sim sim = priSim();
+    const Entity calm = priColonist(sim, CellPos{10, 10, 0});
+    const Entity brave = priColonist(sim, CellPos{10, 14, 0});
+    sim.things().registry().emplace_or_replace<Colonist>(calm);  // the alarm calls up colonists
+    sim.things().registry().emplace_or_replace<Colonist>(brave);
+    sim.submit(SetFightResponseCommand{calm, FightResponse::Ignore});
+    priEnemy(sim, CellPos{20, 12, 0}, false);
+    PriLog log;
+    bool called = false;
+    for (int i = 0; i < 120; ++i) {
+        log.step(sim);
+        called = called || sim.things().registry().all_of<Fighter>(brave);
+        CHECK_FALSE(sim.things().registry().all_of<Fighter>(calm));
+    }
+    CHECK(called);
+}
+
+TEST_CASE("Unowned buildings: wreckage and ruins are never repaired, and stay unowned through a save") {
+    Sim sim = priSim();
+    const Entity chunk = sim.things().spawn("Wall", CellPos{20, 20, 0});
+    PRI_REQUIRE(chunk != kNoEntity);
+    entt::registry& reg = sim.things().registry();
+    reg.emplace<Unowned>(chunk);
+    reg.get<HitPoints>(chunk).current = reg.get<HitPoints>(chunk).max / 2;
+    CHECK_FALSE(sim.jobs().wantsRepair(chunk));
+    PriLog log;
+    sim.submit(SetRepairCommand{chunk, true});
+    log.step(sim);
+    CHECK(log.count(EventType::CommandFailed) == 1);
+    Snapshot snapshot;
+    const ThingView* view = priView(sim, snapshot, chunk);
+    PRI_REQUIRE(view != nullptr);
+    CHECK(view->unowned);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), priDefs());
+    PRI_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->things().registry().all_of<Unowned>(chunk));
+    // The double bed needs no research (sneed 2026-12-05).
+    const Def* bed = priDefs()->find("Things", "DoubleBed");
+    PRI_REQUIRE(bed != nullptr);
+    CHECK(bed->text("researchPrerequisite", "").empty());
 }

@@ -62,6 +62,8 @@ public:
 	/** Holding aim with a scoped gun (the bolt-action rifle), fully aimed: the camera is at the eyes, the body hidden and
 	 *  the view the scope's (UGunRangeSubsystem::GetScopeFov). */
 	bool IsScopeView() const { return bScopeView; }
+	/** Free hand mode's first-person view (J): the camera in the colonist's own eyes (sneed 2026-12-04). */
+	bool IsFreeHandView() const { return bFreeHandView; }
 	/** For smoke tests' outside cameras: false keeps the over-the-shoulder aim even with a scope. */
 	void SetScopeAllowed(bool bAllowed) { bScopeAllowed = bAllowed; }
 	/** Puts the camera where it is heading right now (after switching bodies or views), with no soft follow. */
@@ -126,6 +128,8 @@ public:
 	float GetYaw() const { return Yaw; }
 	float GetPitch() const { return Pitch; }
 	float GetArmLength() const { return ArmLength; }
+	/** The third-person camera distance, set directly (smoke tests framing a close-up). */
+	void SetArmLength(float Cm) { ArmLength = FMath::Clamp(Cm, kMinArm, kMaxArm); }
 	const FVector2D& GetLocalVelocity() const { return Velocity; }
 	/** Where the camera looks from and along (world units), for aiming: the aim itself, without the gun's kick, the shake or a
 	 *  roll's dip, so the crosshair is where the bullet goes. */
@@ -201,6 +205,8 @@ private:
 	float ArmLength = 350.0f;
 	bool bFirstPerson = false;  // always false now (third person only); the old first-person branches stay unused
 	bool bScopeView = false;
+	bool bFreeHandView = false;
+	FVector FreeHandEyeNow = FVector::ZeroVector;  // the first-person camera, eased after the head
 	bool bScopeAllowed = true;
 	/** The aim camera's shoulder (right) and lift offsets now, easing to the held gun's (cm; X < 0 before the first frame). */
 	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);

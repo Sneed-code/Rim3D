@@ -1,6 +1,7 @@
 #include "ColonySim/Map.h"
 
 #include "ColonySim/Cover.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 
@@ -249,6 +250,10 @@ std::vector<uint32_t> Map::takeLostDecks() {
 float Map::waterDepthAt(float x, float y, int level) const {
     if (level != 0) {
         return 0.0f;
+    }
+    if (inOuterReach(x, y)) {
+        const OuterLandPoint p = outer_->at(x, y);
+        return std::isnan(p.waterLevel) ? 0.0f : std::max(0.0f, static_cast<float>(p.waterLevel - p.ground));
     }
     const CellPos c{std::clamp(static_cast<int>(std::floor(x)), 0, width_ - 1), std::clamp(static_cast<int>(std::floor(y)), 0, height_ - 1), 0};
     const float surface = waterSurface(c);
@@ -1317,7 +1322,39 @@ void Map::addWetlands() {
     }
 }
 
+bool Map::inOuterReach(float x, float y) const {
+    if (outer_ == nullptr || !std::isfinite(x) || !std::isfinite(y)) {
+        return false;
+    }
+    const float w = static_cast<float>(width_);
+    const float h = static_cast<float>(height_);
+    if (x >= 0.0f && y >= 0.0f && x < w && y < h) {
+        return false;
+    }
+    const float dx = x < 0.0f ? -x : (x >= w ? x - w : 0.0f);
+    const float dy = y < 0.0f ? -y : (y >= h ? y - h : 0.0f);
+    return std::max(dx, dy) <= outerReach_;
+}
+
+bool Map::outsideOpen(int x, int y) const {
+    const float cx = static_cast<float>(x) + 0.5f;
+    const float cy = static_cast<float>(y) + 0.5f;
+    if (!inOuterReach(cx, cy)) {
+        return false;
+    }
+    const OuterLandPoint p = outer_->at(cx, cy);
+    if (!std::isnan(p.waterLevel) && p.waterLevel - p.ground > kOuterDeepWaterM) {
+        return false;  // deep water: nobody swims out there
+    }
+    return !outer_->treeAt(x, y, nullptr);
+}
+
 float Map::heightAt(float x, float y, int level) const {
+    if (outer_ != nullptr && (x < 0.0f || y < 0.0f || x >= static_cast<float>(width_) || y >= static_cast<float>(height_)) &&
+        std::isfinite(x) && std::isfinite(y)) {
+        // Off the map: the land outside, which meets the edge.
+        return static_cast<float>(outer_->at(x, y).ground) + static_cast<float>(level) * kLevelHeightM;
+    }
     x = std::clamp(x, 0.0f, static_cast<float>(width_ - 1));
     y = std::clamp(y, 0.0f, static_cast<float>(height_ - 1));
     const int x0 = static_cast<int>(x);

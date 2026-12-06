@@ -529,6 +529,11 @@ public:
 
     // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
     // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
+    // A magnetic field round a pawn (the remnant seraph, docs/design/monsters.md "Seraph"): asked for every bullet about
+    // to hit `target`, fired from (fromX, fromY); true turns it aside (no damage, a Field hit). Unset: never.
+    void setFieldDeflect(std::function<bool(Entity target, float fromX, float fromY, uint64_t seed)> deflect) {
+        fieldDeflect_ = std::move(deflect);
+    }
     void setAirTargets(std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> test,
                        std::function<void(uint32_t, float, Entity)> hit) {
         airTest_ = std::move(test);
@@ -630,6 +635,9 @@ public:
     // Elden Ring style melee (souls-combat.md): MeleeSystem decides whether a roll or a raised guard may start now
     // (stamina, the attack under way) and takes the roll's stamina. Unset: always.
     void setRollGate(std::function<bool(Entity, std::string*)> gate) { rollGate_ = std::move(gate); }
+    // Where a rolling pawn keeps facing (MeleeSystem::rollFacing: its lock-on target): the body faces it through the whole
+    // roll and the clip goes the roll's way under it (MotionRules lockedRollClip). False: it rolls facing its way.
+    void setRollFacing(std::function<bool(Entity, float&, float&)> facing) { rollFacing_ = std::move(facing); }
     void setGuardGate(std::function<bool(Entity, std::string*)> gate) { guardGate_ = std::move(gate); }
     // Clips that move bodies (docs/design/body-motion.md): rolls, sidesteps, staggers, knockdowns, blasts and
     // lunging swings all move pawns through this, and it is stepped with combat.
@@ -701,9 +709,11 @@ private:
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
+    std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
     std::function<void(uint32_t, float, Entity)> airHit_;
     uint64_t airHits_ = 0;
     std::function<bool(Entity, std::string*)> rollGate_;
+    std::function<bool(Entity, float&, float&)> rollFacing_;
     std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;

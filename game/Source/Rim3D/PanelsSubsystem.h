@@ -12,6 +12,8 @@
 #include "PanelsSubsystem.generated.h"
 
 class USimSubsystem;
+namespace colony { class Sim; }
+struct ImVec2;
 
 /** Which big table is open in the middle of the screen. */
 enum class EColonyTab : uint8
@@ -21,6 +23,28 @@ enum class EColonyTab : uint8
 	Work,
 	/** Schedule tab: a row for each colonist, a column for each hour of the day. */
 	Schedule,
+};
+
+/** The tabs over a selected colonist's box, bottom left (RimWorld's inspect tabs, sneed 2026-12-05). */
+enum class EPawnTab : uint8
+{
+	None,
+	Log,
+	Gear,
+	Social,
+	Bio,
+	Needs,
+	Health,
+};
+
+/** One line of a colonist's own log: a talk with someone, or a blow or shot that hit or was dealt (the Log tab). */
+struct FPawnLogLine
+{
+	int64 GameSeconds = 0;
+	FString Text;
+	colony::Entity A = colony::kNoEntity;
+	colony::Entity B = colony::kNoEntity;
+	bool bCombat = false;
 };
 
 /** One line of the message log, and the short alert it shows on the right while it is fresh (docs/design/ui-layout.md "Alerts"). */
@@ -58,6 +82,9 @@ struct FPanelsStats
 	int32 BillPanelFrames = 0;
 	int32 LogPanelFrames = 0;
 	int32 ThermostatPanelFrames = 0;
+	/** The selected colonist's tab windows drawn (any tab), and the colonist bar's state marks drawn (brackets, Zzz, downed, hurt, dead). */
+	int32 PawnTabFrames = 0;
+	int32 BarMarksDrawn = 0;
 	/** Commands the panels sent since the sim started. */
 	int32 CommandsSent = 0;
 };
@@ -132,8 +159,13 @@ public:
 	bool IsAlertKindOff(const FString& Kind) const { return ExcludedKinds.Contains(Kind); }
 	void SetAlertKindOff(const FString& Kind, bool bOff);
 	const TArray<FString>& GetExcludedKinds() const { return ExcludedKinds; }
-	/** The colonists the tabs list, in the order of the snapshot. */
-	void GetColonists(TArray<colony::Entity>& Out) const;
+	/** The colonists the tabs list, in the order of the snapshot. `bWithDead`: the colonist bar keeps the dead (drawn grey). */
+	void GetColonists(TArray<colony::Entity>& Out, bool bWithDead = false) const;
+	/** The tab open over the selected colonist's box (None: just the box). */
+	EPawnTab GetPawnTab() const { return PawnTab; }
+	void SetPawnTab(EPawnTab NewTab) { PawnTab = NewTab; }
+	void SetHealthOperations(bool bOn) { bHealthOperations = bOn; }
+	const TArray<FPawnLogLine>& GetPawnLog() const { return PawnLog; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -158,7 +190,20 @@ private:
 	void DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale, float Margin, float& OutBottom);
 	void DrawWorkTab(USimSubsystem& Bridge, float Scale);
 	void DrawScheduleTab(USimSubsystem& Bridge, float Scale);
-	void DrawColonistPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale);
+	/** The selected colonist, bottom left over the bar (PanelsPawnInspect.cpp): who and what, its tab row, the tab open
+	 *  above it and the draft / take control buttons to its right. */
+	void DrawPawnInspect(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void DrawPawnNeeds(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void DrawPawnBio(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void DrawPawnSocial(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void DrawPawnGear(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void DrawPawnLogTab(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void DrawPawnHealth(USimSubsystem& Bridge, const colony::ThingView& View, float Scale);
+	void AddPawnLog(const FString& Text, colony::Entity A, colony::Entity B, bool bCombat);
+	/** Talks, blows and shots that go in a colonist's Log tab. */
+	void PawnLogEvent(const colony::Sim& Sim, const colony::Event& Event);
+	/** The colonist bar's marks over one mugshot (sneed 2026-12-05). */
+	void DrawBarMarks(USimSubsystem& Bridge, const colony::ThingView& View, const ImVec2& Min, const ImVec2& Max, bool bSelected, float Scale);
 	void DrawBillsPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale);
 	void DrawThermostatPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale);
 	void DrawLog(USimSubsystem& Bridge, float Scale, float Margin);
@@ -194,6 +239,16 @@ private:
 	colony::Entity ThermoBuilding = colony::kNoEntity;
 	float ThermoDragValue = 0.0f;
 	bool bThermoDragging = false;
+
+	EPawnTab PawnTab = EPawnTab::None;
+	bool bHealthOperations = false;
+	bool bPawnLogSocial = true;
+	bool bPawnLogCombat = true;
+	colony::Entity LastInspected = colony::kNoEntity;
+	TArray<FPawnLogLine> PawnLog;
+	/** Who fired each projectile still in the air (ShotFired), so its hit names the shooter. */
+	TMap<uint32, colony::Entity> ShotBy;
+	TMap<uint32, colony::DefId> ShotGun;
 
 	FPanelsStats Stats;
 	float TopLeftBottom = 0.0f;

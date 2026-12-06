@@ -1,0 +1,277 @@
+// Trips by flying machine to other world tiles (docs/design/outland.md step 3, part 2): the machine flies off its map
+// with its rider at the controls and the colonists who got in beside it, is off every map for a while, then comes in
+// over the tile's map (made the first time) and lands; everyone gets out there.
+#include "ColonySim/Sim.h"
+
+#include "ColonySim/Aircraft.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/OtherMaps.h"
+#include "ColonySim/Save.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/TransportPods.h"
+#include "ColonySim/World.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace colony {
+
+namespace {
+
+// How far past its map's edge a departing machine flies before it is off on its way (ours).
+constexpr float kShuttleDepartOutM = 300.0f;
+// How far out from the map's edge an arriving machine comes in (ours).
+constexpr float kShuttleArriveOutM = 150.0f;
+// Colonists this near the machine get in with the rider (ours).
+constexpr float kShuttleBoardReachM = 8.0f;
+// Game seconds a tile of the world takes (ours: a shuttle is quicker than a caravan, slower than a drop pod).
+constexpr double kShuttleSecondsPerTile = 20.0;
+constexpr double kShuttleMinSeconds = 30.0;
+
+float shuttleOutside(const Map& map, float x, float y) {
+    const float ox = x < 0.0f ? -x : (x > static_cast<float>(map.width()) ? x - static_cast<float>(map.width()) : 0.0f);
+    const float oy = y < 0.0f ? -y : (y > static_cast<float>(map.height()) ? y - static_cast<float>(map.height()) : 0.0f);
+    return std::max(ox, oy);
+}
+
+}  // namespace
+
+bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& error) {
+    if (world_ == nullptr || settings_.world.visit) {
+        error = "there is no world map to fly over";
+        return false;
+    }
+    Sim* from = map < 0 ? this : otherMap(map);
+    if (from == nullptr) {
+        error = "there is no map on that tile";
+        return false;
+    }
+    const int fromTile = map < 0 ? world_->startTile() : map;
+    if (tile < 0 || tile >= world_->width() * world_->height()) {
+        error = "no such tile";
+        return false;
+    }
+    if (tile == fromTile) {
+        error = "it is on that tile already";
+        return false;
+    }
+    if (tile != world_->startTile() && !world_->canVisit(tile)) {
+        error = "there is no ground to land on there";
+        return false;
+    }
+    const Aircraft* a = from->aircraft_->find(aircraftId);
+    const AircraftSpec* spec = a != nullptr ? from->aircraft_->spec(a->def) : nullptr;
+    if (a == nullptr || spec == nullptr) {
+        error = "no such aircraft";
+        return false;
+    }
+    if (!spec->rideable || a->faction != kPlayerFaction) {
+        error = "only the colony's own riding machines make trips";
+        return false;
+    }
+    if (a->rider == kNoEntity || from->colonistOf(a->rider) == nullptr) {
+        error = "a colonist has to be at the controls";
+        return false;
+    }
+    if (a->order == AircraftOrder::Depart) {
+        error = "it is on a trip already";
+        return false;
+    }
+    if (a->phase != AircraftPhase::Parked && a->phase != AircraftPhase::Settling && a->phase != AircraftPhase::Flying &&
+        a->phase != AircraftPhase::Landing && a->phase != AircraftPhase::Lifting && a->phase != AircraftPhase::Spooling) {
+        error = "it can't fly";
+        return false;
+    }
+    // The way there on the map: east and west wrap round the world.
+    float wx = static_cast<float>(world_->tileX(tile) - world_->tileX(fromTile));
+    const float wy = static_cast<float>(world_->tileY(tile) - world_->tileY(fromTile));
+    const float half = static_cast<float>(world_->width()) * 0.5f;
+    if (wx > half) {
+        wx -= static_cast<float>(world_->width());
+    } else if (wx < -half) {
+        wx += static_cast<float>(world_->width());
+    }
+    // Free colonists beside it get in (nearest first, by id among equals), up to its seats.
+    entt::registry& reg = from->things_->registry();
+    std::vector<std::pair<float, Entity>> near;
+    if (spec->passengers > 0) {
+        for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+            (void)colonist;
+            const float dx = pos.x - a->x;
+            const float dy = pos.y - a->y;
+            const float d2 = dx * dx + dy * dy;
+            if (e == a->rider || d2 > kShuttleBoardReachM * kShuttleBoardReachM || pos.level != 0 || reg.all_of<PlayerControl>(e) ||
+                from->health_->incapacitated(e) || from->aircraft_->ridden(e) != nullptr) {
+                continue;
+            }
+            near.emplace_back(d2, e);
+        }
+        std::sort(near.begin(), near.end(), [](const auto& l, const auto& r) {
+            return l.first != r.first ? l.first < r.first : entt::to_integral(l.second) < entt::to_integral(r.second);
+        });
+        if (near.size() > static_cast<size_t>(spec->passengers)) {
+            near.resize(static_cast<size_t>(spec->passengers));
+        }
+    }
+    if (!from->aircraft_->depart(aircraftId, wx, wy, error)) {
+        return false;
+    }
+    ShuttleTrip trip;
+    trip.fromMap = map;
+    trip.to = tile;
+    trip.aircraft = aircraftId;
+    trip.def = defs_->get(a->def).defName();
+    trip.hp = a->hp;
+    trip.wayX = a->cx;
+    trip.wayY = a->cy;
+    for (const auto& [d2, e] : near) {
+        (void)d2;
+        from->things_->despawn(e);
+        trip.pawns.push_back(e);
+    }
+    shuttleTrips_.push_back(std::move(trip));
+    return true;
+}
+
+void Sim::stepShuttleTrips() {
+    const auto emitTrip = [this](EventType type, int count, int tile, CellPos cell) {
+        Event e;
+        e.type = type;
+        e.count = count;
+        e.amount = static_cast<float>(tile);
+        e.cell = cell;
+        e.message = world_ != nullptr && tile >= 0 && tile != world_->startTile() ? placeName(tile) : std::string();
+        events_.push_back(std::move(e));
+    };
+    for (size_t i = 0; i < shuttleTrips_.size();) {
+        ShuttleTrip& t = shuttleTrips_[i];
+        bool done = false;
+        if (t.stage == 0) {
+            Sim* from = t.fromMap < 0 ? this : otherMap(t.fromMap);
+            const Aircraft* a = from != nullptr ? from->aircraft_->find(t.aircraft) : nullptr;
+            if (from == nullptr || a == nullptr || a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck ||
+                a->order != AircraftOrder::Depart) {
+                // Shot down (or turned back) before it left: those inside get out where it came down.
+                if (from != nullptr) {
+                    const CellPos at = from->pods_->landHere(t.pawns, {}, a != nullptr
+                        ? CellPos{std::clamp(static_cast<int>(a->x), 0, from->map_.width() - 1), std::clamp(static_cast<int>(a->y), 0, from->map_.height() - 1), 0}
+                        : CellPos{-1, -1, 0});
+                    emitTrip(EventType::ShuttleLost, static_cast<int>(t.pawns.size()), t.to, at);
+                }
+                done = true;
+            } else if (shuttleOutside(from->map_, a->x, a->y) >= kShuttleDepartOutM) {
+                // Far enough out: off every map now, its rider with those inside.
+                t.hp = a->hp;
+                const Entity rider = a->rider;
+                from->aircraft_->takeAway(t.aircraft);
+                if (rider != kNoEntity && from->things_->exists(rider)) {
+                    from->things_->registry().remove<PlayerControl>(rider);
+                    from->things_->despawn(rider);
+                    t.pawns.insert(t.pawns.begin(), rider);
+                }
+                const int fromTile = t.fromMap < 0 ? world_->startTile() : t.fromMap;
+                t.seconds = std::max(kShuttleMinSeconds, kShuttleSecondsPerTile * static_cast<double>(pods_->distance(fromTile, t.to)));
+                t.progress = 0.0;
+                t.aircraft = 0;
+                t.stage = 1;
+                emitTrip(EventType::ShuttleDeparted, static_cast<int>(t.pawns.size()), t.to, CellPos{});
+            }
+        } else if (t.stage == 1) {
+            t.progress += 1.0;
+            if (t.progress >= t.seconds) {
+                Sim* from = t.fromMap < 0 ? this : otherMap(t.fromMap);
+                const bool home = t.to == world_->startTile();
+                std::string error;
+                OtherMap* made = home ? nullptr : makeOtherMap(t.to, error);
+                Sim* to = home ? this : (made != nullptr ? made->sim.get() : from);
+                const int toMap = home ? -1 : (made != nullptr ? t.to : t.fromMap);
+                if (from == nullptr || to == nullptr) {
+                    done = true;
+                } else {
+                    std::vector<Entity> inside = t.pawns;
+                    if (to != from && !inside.empty()) {
+                        // Colonists of the colony fill the places kept for them, or keep them while away.
+                        entt::registry& homeReg = things_->registry();
+                        std::vector<Entity> into(inside.size(), kNoEntity);
+                        if (to == this) {
+                            for (const auto [e, away] : homeReg.view<const AwayPawn>().each()) {
+                                for (size_t k = 0; k < inside.size(); ++k) {
+                                    if (away.tile == t.fromMap && away.there == inside[k]) {
+                                        into[k] = e;
+                                    }
+                                }
+                            }
+                        }
+                        std::vector<Entity> moved;
+                        if (moveOffMapThings(*from, inside, *to, into, from == this, moved, error)) {
+                            if (from == this) {
+                                for (size_t k = 0; k < inside.size(); ++k) {
+                                    if (AwayPawn* away = homeReg.try_get<AwayPawn>(inside[k])) {
+                                        away->tile = toMap;
+                                        away->there = moved[k];
+                                    }
+                                }
+                            } else if (to != this) {
+                                for (const auto [e, away] : homeReg.view<AwayPawn>().each()) {
+                                    for (size_t k = 0; k < inside.size(); ++k) {
+                                        if (away.tile == t.fromMap && away.there == inside[k]) {
+                                            away.tile = toMap;
+                                            away.there = moved[k];
+                                        }
+                                    }
+                                }
+                            }
+                            inside = moved;
+                        }
+                    }
+                    // In over the edge on the side it came from, down near the middle.
+                    const Map& m = to->map_;
+                    const float cxm = static_cast<float>(m.width()) * 0.5f;
+                    const float cym = static_cast<float>(m.height()) * 0.5f;
+                    const float reach = std::max(cxm, cym) + kShuttleArriveOutM;
+                    const float ex = cxm - t.wayX * reach;
+                    const float ey = cym - t.wayY * reach;
+                    uint32_t id = 0;
+                    if (to->aircraft_->arrive(defs_->idOf("Things", t.def), ex, ey, cxm + 0.5f, cym + 0.5f, t.hp, kPlayerFaction, id, error)) {
+                        t.pawns = inside;
+                        t.aircraft = id;
+                        t.atMap = toMap;
+                        t.padX = cxm + 0.5f;
+                        t.padY = cym + 0.5f;
+                        t.stage = 2;
+                    } else {
+                        const CellPos at = to->pods_->landHere(inside, {}, CellPos{-1, -1, 0});
+                        emitTrip(EventType::ShuttleLanded, static_cast<int>(inside.size()), toMap, at);
+                        done = true;
+                    }
+                }
+            }
+        } else {
+            Sim* at = t.atMap < 0 ? this : otherMap(t.atMap);
+            const Aircraft* a = at != nullptr ? at->aircraft_->find(t.aircraft) : nullptr;
+            if (at == nullptr) {
+                done = true;
+            } else if (a == nullptr || a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck) {
+                const CellPos cell = at->pods_->landHere(t.pawns, {}, CellPos{-1, -1, 0});
+                emitTrip(EventType::ShuttleLost, static_cast<int>(t.pawns.size()), t.atMap, cell);
+                done = true;
+            } else if (a->phase == AircraftPhase::Settling || a->phase == AircraftPhase::Parked) {
+                const CellPos pad{std::clamp(static_cast<int>(a->x), 0, at->map_.width() - 1), std::clamp(static_cast<int>(a->y), 0, at->map_.height() - 1), 0};
+                const CellPos cell = at->pods_->landHere(t.pawns, {}, pad);
+                emitTrip(EventType::ShuttleLanded, static_cast<int>(t.pawns.size()), t.atMap, cell);
+                done = true;
+            }
+        }
+        if (done) {
+            shuttleTrips_.erase(shuttleTrips_.begin() + static_cast<std::ptrdiff_t>(i));
+        } else {
+            ++i;
+        }
+    }
+}
+
+}  // namespace colony

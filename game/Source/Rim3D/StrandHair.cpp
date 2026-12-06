@@ -63,19 +63,22 @@ namespace
 		TEXT("its linear velocity scale; turning is felt in full). Walking and running start and stop within a tenth of a second, ")
 		TEXT("a jolt of 6 to 7 g that flung long hair through the skull and back (sneed 2026-11-25); a head and neck soften a real ")
 		TEXT("start. 1: the whole jolt, as in the world."));
-	TAutoConsoleVariable<float> GStrandHairSwingHold(TEXT("Pawns.StrandHairSwingHold"), 350.0f,
-		TEXT("cm/s: a hand moving faster than this within 45 cm of the head holds the strand hair at rest while it passes (the arm ")
-		TEXT("shapes swept through it and threw it up, sneed 2026-11-23). 0: off."));
-	TAutoConsoleVariable<float> GStrandHairTurnHold(TEXT("Pawns.StrandHairTurnHold"), 240.0f,
-		TEXT("Degrees a second: while a strand-haired body turns faster than this (a turn round, a swing at someone) its hair is ")
-		TEXT("held at its resting shape on the head, turning with the body, and swings freely again from there once the turn ends; ")
-		TEXT("a frame longer than Pawns.StrandHairHitch does the same. Simulated through fast turns and hitches, long bare-skinned ")
-		TEXT("hair passed into the back or blew into a frizzy cloud (PC 2026-11-22, #450); the resting shape lies clear of the body. ")
-		TEXT("0: never held."));
-	TAutoConsoleVariable<float> GStrandHairHitch(TEXT("Pawns.StrandHairHitch"), 0.1f,
-		TEXT("Seconds: a frame longer than this holds strand hair at rest (as a fast turn does) instead of simulating one long step."));
-	TAutoConsoleVariable<float> GStrandHairTurnHoldAfter(TEXT("Pawns.StrandHairTurnHoldAfter"), 0.08f,
-		TEXT("Seconds the hair stays held after the body's turn slows below Pawns.StrandHairTurnHold (the drawn turn eases out)."));
+	TAutoConsoleVariable<float> GStrandHairSpinEase(TEXT("Pawns.StrandHairSpinEase"), 240.0f,
+		TEXT("Degrees a second: while the hair's frame (the upper chest) spins faster than this (a turn round, a roll's tumble, a ")
+		TEXT("swing) the hair feels less of that spin, down to Pawns.StrandHairSpinFloor by twice this speed, and back to all of it ")
+		TEXT("over Pawns.StrandHairSpinBack once the spin slows. It keeps simulating all the while: it is never put back to its ")
+		TEXT("resting shape (sneed 2026-12-04: the old hold did that every frame, so hair snapped back on every roll, jump and ")
+		TEXT("attack). Felt in full, long hair swept through the back on fast turns (PC 2026-11-22, #450). 0: always felt in full."));
+	TAutoConsoleVariable<float> GStrandHairSpinFloor(TEXT("Pawns.StrandHairSpinFloor"), 0.2f,
+		TEXT("0 to 1: the least share of a fast spin the hair feels (Pawns.StrandHairSpinEase)."));
+	TAutoConsoleVariable<float> GStrandHairSpinBack(TEXT("Pawns.StrandHairSpinBack"), 0.35f,
+		TEXT("Seconds the hair takes to feel the body's whole spin again after a fast one (Pawns.StrandHairSpinEase)."));
+	TAutoConsoleVariable<float> GStrandHairHitch(TEXT("Pawns.StrandHairHitch"), 0.5f,
+		TEXT("Seconds: only a frame longer than this (a load, a stall) puts strand hair back to its resting shape instead of ")
+		TEXT("simulating one long step. Nothing a body does in play does."));
+	TAutoConsoleVariable<int32> GStrandHairForearms(TEXT("Pawns.StrandHairForearms"), 0,
+		TEXT("1: the forearms are in the strand hair's collision. Off: a hand swung fast past the head (an overhead blow, a jump's ")
+		TEXT("arm swing) threw the hair straight up (sneed 2026-11-23); the upper arms, shoulders and body still hold it."));
 	TAutoConsoleVariable<int32> GStrandHairBreasts(TEXT("Pawns.StrandHairBreasts"), 1,
 		TEXT("1: a collision capsule in each breast, on its bone, sized to this person's bust (hair no longer through the chest)."));
 	TAutoConsoleVariable<float> GStrandHairFullDetail(TEXT("Pawns.StrandHairFullDetail"), 8.0f,
@@ -156,7 +159,7 @@ namespace
 			return;
 		}
 		const float Inertia = FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f);
-		const FString Text = FString::Printf(TEXT("(bLocalSimulation=True,LinearVelocityScale=%.3f,AngularVelocityScale=1.000000,LocalBone=\"spine_03\")"), Inertia);
+		const FString Text = FString::Printf(TEXT("(bLocalSimulation=True,LinearVelocityScale=%.3f,AngularVelocityScale=1.000000,LocalBone=\"spine_03\",TeleportDistance=300.000000)"), Inertia);
 		void* Value = Setup->ContainerPtrToValuePtr<void>(Property->ContainerPtrToValuePtr<void>(&Hair));
 		const TCHAR* End = Setup->ImportText_Direct(*Text, Value, &Hair, PPF_None);
 		static bool bLogged = false;
@@ -920,6 +923,10 @@ namespace
 		for (int32 ShapeIndex = 0; ShapeIndex < HeadFit.Collision.Num(); ++ShapeIndex)
 		{
 			const FStrandHairShape& Shape = HeadFit.Collision[ShapeIndex];
+			if (GStrandHairForearms.GetValueOnGameThread() == 0 && (Shape.Part.StartsWith(TEXT("lowerarm")) || Shape.Part.StartsWith(TEXT("hand"))))
+			{
+				continue;  // a fast hand past the head threw the hair up (Pawns.StrandHairForearms)
+			}
 			if (Placed >= StrandHairMaxShapes)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("STRANDHAIR collision for %s: more than %d shapes, the rest left out"), *Mesh.GetName(), StrandHairMaxShapes);
@@ -1317,64 +1324,38 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 void UStrandHairSubsystem::Tick(float DeltaTime)
 {
 	Wearers.RemoveAll([](const FWearer& W) { return !W.Body.IsValid(); });
-	// Fast turns: the hair is held at its resting shape (reset every frame) while the body turns faster than
-	// Pawns.StrandHairTurnHold, so the back never turns through it; it swings freely again from rest once the turn ends.
-	const float HoldRate = GStrandHairTurnHold.GetValueOnGameThread();
+	// Fast spins (a turn round, a roll's tumble, a swing): the hair feels less of its frame's spin while it lasts and all of
+	// it again soon after, simulating the whole time. It is never put back to its resting shape in play (sneed 2026-12-04:
+	// "the hair will adhere to physics and return on its own for any motion").
+	const float SpinEase = GStrandHairSpinEase.GetValueOnGameThread();
+	const float SpinFloor = FMath::Clamp(GStrandHairSpinFloor.GetValueOnGameThread(), 0.0f, 1.0f);
+	const float SpinBack = FMath::Max(0.01f, GStrandHairSpinBack.GetValueOnGameThread());
+	const bool bHitch = DeltaTime > FMath::Max(0.1f, GStrandHairHitch.GetValueOnGameThread());
 	for (FWearer& Wearer : Wearers)
 	{
-		const float Yaw = static_cast<float>(Wearer.Body->GetComponentRotation().Yaw);
+		USkeletalMeshComponent* Body = Wearer.Body.Get();
 		UGroomComponent* Strands = Wearer.Strands.Get();
-		const bool bHitch = DeltaTime > FMath::Max(0.02f, GStrandHairHitch.GetValueOnGameThread());
-		if (Wearer.bHaveYaw && DeltaTime > 0.0f && HoldRate > 0.0f &&
-			(bHitch || FMath::Abs(FMath::FindDeltaAngleDegrees(Wearer.LastYaw, Yaw)) > HoldRate * DeltaTime))
+		const FName FrameBone = Body->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE ? FName(TEXT("spine_03")) : NAME_None;
+		const FQuat Frame = FrameBone.IsNone() ? Body->GetComponentQuat() : Body->GetSocketQuaternion(FrameBone);
+		float Want = 1.0f;
+		if (Wearer.bHaveFrame && DeltaTime > 0.0f && SpinEase > 0.0f)
 		{
-			if (Wearer.TurnHold <= 0.0f && ++TurnHolds <= 40)
-			{
-				UE_LOG(LogTemp, Display, TEXT("STRANDHAIR turn hold %d on %s: turning %.0f degrees a second, frame %.3f s"), TurnHolds,
-					*GetNameSafe(Wearer.Body->GetOwner()), FMath::Abs(FMath::FindDeltaAngleDegrees(Wearer.LastYaw, Yaw)) / DeltaTime, DeltaTime);
-			}
-			Wearer.TurnHold = FMath::Max(0.0f, GStrandHairTurnHoldAfter.GetValueOnGameThread()) + DeltaTime;
+			const float Degrees = FMath::RadiansToDegrees(Frame.AngularDistance(Wearer.LastFrame));
+			const float Rate = Degrees / DeltaTime;
+			Want = FMath::GetMappedRangeValueClamped(FVector2f(SpinEase, 2.0f * SpinEase), FVector2f(1.0f, SpinFloor), Rate);
 		}
-		Wearer.LastYaw = Yaw;
-		Wearer.bHaveYaw = true;
-		// A hand swung fast past the head (an overhead club or hammer blow): the arms' collision shapes swept through
-		// the hair and threw it straight up (sneed 2026-11-23). Held at rest while it passes, like a fast turn.
+		Wearer.LastFrame = Frame;
+		Wearer.bHaveFrame = true;
+		// Down at once (the spin is felt from its first frame), back up smoothly.
+		Wearer.Spin = Want < Wearer.Spin ? Want : FMath::Min(Want, Wearer.Spin + DeltaTime / SpinBack);
+		TurnHoldFrames += Wearer.Spin < 0.999f ? 1 : 0;
+		if (Wearer.bStrands && Strands && Strands->IsVisible())
 		{
-			USkeletalMeshComponent* Body = Wearer.Body.Get();
-			const FVector Head = Body->GetSocketLocation(TEXT("head"));
-			const FName HandBones[2] = {TEXT("hand_l"), TEXT("hand_r")};
-			const float SwingSpeed = FMath::Max(50.0f, GStrandHairSwingHold.GetValueOnGameThread());
-			bool bSweep = false;
-			for (int32 H = 0; H < 2; ++H)
-			{
-				if (Body->GetBoneIndex(HandBones[H]) == INDEX_NONE)
-				{
-					continue;
-				}
-				const FVector Hand = Body->GetSocketLocation(HandBones[H]) - Head;
-				if (Wearer.bHaveHands && DeltaTime > 0.0f && Hand.Size() < 45.0 && (Hand - Wearer.LastHands[H]).Size() / DeltaTime > SwingSpeed)
-				{
-					bSweep = true;
-				}
-				Wearer.LastHands[H] = Hand;
-			}
-			Wearer.bHaveHands = true;
-			if (bSweep && GStrandHairSwingHold.GetValueOnGameThread() > 0.0f)
-			{
-				if (Wearer.TurnHold <= 0.0f)
-				{
-					++SwingHolds;
-				}
-				Wearer.TurnHold = FMath::Max(Wearer.TurnHold, 0.12f + DeltaTime);
-			}
-		}
-		if (Wearer.TurnHold > 0.0f)
-		{
-			Wearer.TurnHold -= DeltaTime;
-			if (Wearer.bStrands && Strands && Strands->IsVisible())
+			Strands->SimulationSettings.SimulationSetup.AngularVelocityScale = Wearer.Spin;
+			if (bHitch)
 			{
 				Strands->ResetSimulation();
-				++TurnHoldFrames;
+				++HairResets;
 			}
 		}
 	}

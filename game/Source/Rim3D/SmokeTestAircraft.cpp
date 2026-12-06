@@ -1,11 +1,14 @@
 // Smoke test `aircraft` (docs/design/aircraft.md): the kestrel gunship spooling up, lifting off with its fan rings level,
 // tilting them forward into its patrol, then coming home and landing on its gear; a colonist getting on the skyrider drone,
-// flying it and getting off; a jump pack burst with its flames. Pictures of each, from the overseer camera at noon.
+// flying it and getting off; a jump pack burst with its flames; the quad bike driven and rolled over; the seraph and
+// the hive insects. Pictures of each, from the overseer camera at noon.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
 
 #include "AircraftSubsystem.h"
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
@@ -41,6 +44,12 @@ namespace
 		int32 JetFlames = 0;
 		bool bRode = false;
 		double JetStart = 0.0;
+		uint32 Quad = 0;
+		bool bQuadRode = false;
+		bool bWheelTurned = false;
+		bool bOverturned = false;
+		float QuadTopSpeed = 0.0f;
+		colony::CellPos HiveAt{128, 140, 0};
 	};
 }
 
@@ -417,6 +426,173 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			Fail(FString::Printf(TEXT("aircraft_jet: the pack's flames burned only %.2f"), State->MaxJetBurn));
 		}
 		Notes.Add(FString::Printf(TEXT("aircraft_jet: tank %.2f full, %d flame meshes (0: no MakeHuman body to wear it), burn up to %.2f"), Me ? Me->jumpPackFuel : -1.0f, State->JetFlames, State->MaxJetBurn));
+	};
+	Phases.Add(MoveTemp(Jet));
+
+	// 7. The quad bike (batch 19, docs/design/vehicles.md): on, flat out along -x, its wheels turning.
+	FPhase Quad;
+	Quad.Name = TEXT("aircraft_quad");
+	Quad.WarmupSeconds = 5.0f;
+	Quad.MeasureSeconds = 2.0f;
+	Quad.ScreenshotAt = 1.0f;
+	Quad.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!Me)
+		{
+			Fail(TEXT("aircraft_quad: no colonist"));
+			return;
+		}
+		// A clear run west for it (trees stop a bike like walls), with room north of it to swerve into and roll.
+		if (colony::Sim* QuadSim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			for (int32 Dy = -8; Dy <= 30; ++Dy)
+			{
+				for (int32 Dx = -110; Dx <= 4; ++Dx)
+				{
+					const colony::CellPos C{static_cast<int32>(Me->x) + Dx, static_cast<int32>(Me->y) + Dy, 0};
+					if (C.x >= 0 && C.y >= 0 && C.x < QuadSim->map().width() && C.y < QuadSim->map().height())
+					{
+						QuadSim->plants().remove(C);
+					}
+				}
+			}
+		}
+		colony::AircraftCommand Spawn;
+		Spawn.action = colony::AircraftAction::Spawn;
+		Spawn.def = "Vehicle_QuadBike";
+		Spawn.x = Me->x - 1.2f;
+		Spawn.y = Me->y;
+		Bridge()->Submit(Spawn);
+		Bridge()->StepOnce();
+		Bridge()->StepOnce();
+		State->Quad = Bridge()->GetCurrentSnapshot().aircraft.back().id;
+		colony::AircraftCommand Mount;
+		Mount.action = colony::AircraftAction::Mount;
+		Mount.id = State->Quad;
+		Mount.pawn = State->Rider;
+		Bridge()->Submit(Mount);
+	};
+	Quad.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Quad);
+		if (!V)
+		{
+			return;
+		}
+		State->bQuadRode = State->bQuadRode || V->rider == State->Rider;
+		State->QuadTopSpeed = FMath::Max(State->QuadTopSpeed, FMath::Sqrt(V->vx * V->vx + V->vy * V->vy));
+		float Angle = 0.0f;
+		if (Air()->GetPartAngle(State->Quad, TEXT("WheelBL"), Angle))
+		{
+			State->bWheelTurned = State->bWheelTurned || FMath::Abs(Angle) > 1.0f;
+		}
+		colony::PilotCommand Pilot;
+		Pilot.pawn = State->Rider;
+		// West, back across the map (the gunship ride and the jump ended east of home; the map's edge stops it).
+		Pilot.fx = -1.0f;
+		Pilot.boost = true;
+		Bridge()->Submit(Pilot);
+		Aim(V->x, V->y, 0.5f, 6.0f);
+	};
+	Quad.Verify = [=, this]()
+	{
+		if (!State->bQuadRode || State->QuadTopSpeed < 6.0f)
+		{
+			Fail(FString::Printf(TEXT("aircraft_quad: rode %d, top speed %.1f m/s"), State->bQuadRode ? 1 : 0, State->QuadTopSpeed));
+		}
+		if (Air()->HasArt(State->Quad) && !State->bWheelTurned)
+		{
+			Fail(TEXT("aircraft_quad: the wheels never turned"));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_quad: top %.1f m/s, wheels turned %d, model %s"), State->QuadTopSpeed, State->bWheelTurned ? 1 : 0,
+			Air()->HasArt(State->Quad) ? TEXT("yes") : TEXT("no (boxes)")));
+	};
+	Phases.Add(MoveTemp(Quad));
+
+	// 8. Yanked hard round at speed: it rolls over and throws its rider; the picture shows it on its roof.
+	FPhase Roll;
+	Roll.Name = TEXT("aircraft_quad_roll");
+	Roll.WarmupSeconds = 6.0f;
+	Roll.MeasureSeconds = 1.0f;
+	Roll.ScreenshotAt = 0.5f;
+	Roll.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Quad);
+		if (!V)
+		{
+			return;
+		}
+		if (V->phase == static_cast<uint8>(colony::AircraftPhase::Overturned))
+		{
+			State->bOverturned = true;
+		}
+		else if (!State->bOverturned)
+		{
+			colony::PilotCommand Pilot;
+			Pilot.pawn = State->Rider;
+			Pilot.fy = 1.0f;
+			Pilot.boost = true;
+			Bridge()->Submit(Pilot);
+		}
+		Aim(V->x, V->y, 0.5f, 6.0f);
+	};
+	Roll.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Quad);
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!State->bOverturned || !V || V->rider != colony::kNoEntity || (Me && Me->riding != 0))
+		{
+			Fail(FString::Printf(TEXT("aircraft_quad_roll: overturned %d, rider still on %d"), State->bOverturned ? 1 : 0, V && V->rider != colony::kNoEntity ? 1 : 0));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_quad_roll: overturned %d, roll %.0f"), State->bOverturned ? 1 : 0, V ? V->roll : 0.0f));
+	};
+	Phases.Add(MoveTemp(Roll));
+
+	// 9. The seraph and the two hive insects (pictures; the insects take a hive colour).
+	FPhase Hive;
+	Hive.Name = TEXT("aircraft_hive");
+	Hive.WarmupSeconds = 5.0f;
+	Hive.MeasureSeconds = 1.0f;
+	Hive.ScreenshotAt = 0.5f;
+	Hive.Setup = [=, this]()
+	{
+		// South of home, inside the map whatever the bike did (no hive building: a tree may stand on its cells; the insects
+		// then take the first hive colour).
+		const int32 X = State->Home.x;
+		const int32 Y = State->Home.y - 14;
+		State->HiveAt = colony::CellPos{X, Y, 0};
+		Bridge()->Submit(colony::SpawnThingCommand{"Chitinid_Razorwing", colony::CellPos{X - 3, Y, 0}});
+		Bridge()->Submit(colony::SpawnThingCommand{"Chitinid_Ravager", colony::CellPos{X, Y, 0}});
+		Bridge()->Submit(colony::SpawnThingCommand{"Mech_Seraph", colony::CellPos{X + 4, Y, 0}});
+		Bridge()->StepOnce();
+	};
+	Hive.OnFrame = [=, this]() { Aim(State->HiveAt.x + 0.5f, State->HiveAt.y + 0.5f, 1.0f, 5.0f); };
+	Hive.Verify = [=, this]()
+	{
+		const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+		const colony::DefDatabase& Defs = *Bridge()->GetDefs();
+		int32 Found = 0;
+		int32 Tinted = 0;
+		for (const colony::ThingView& T : Bridge()->GetCurrentSnapshot().things)
+		{
+			if (!T.def.valid())
+			{
+				continue;
+			}
+			const std::string Name = Defs.get(T.def).defName();
+			if (Name == "Chitinid_Razorwing" || Name == "Chitinid_Ravager" || Name == "Mech_Seraph")
+			{
+				++Found;
+				const ASimAnimalActor* Actor = Animals ? Animals->FindAnimal(T.id) : nullptr;
+				Tinted += Actor && Actor->IsChitinTinted() ? 1 : 0;
+			}
+		}
+		if (Found != 3)
+		{
+			Fail(FString::Printf(TEXT("aircraft_hive: %d of the 3 creatures there"), Found));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_hive: %d creatures, %d insects tinted"), Found, Tinted));
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
 		{
 			Hour->Set(-1.0f, ECVF_SetByCode);
@@ -426,5 +602,5 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			Bodies->Set(0, ECVF_SetByCode);
 		}
 	};
-	Phases.Add(MoveTemp(Jet));
+	Phases.Add(MoveTemp(Hive));
 }
