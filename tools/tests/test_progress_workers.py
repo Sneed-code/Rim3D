@@ -14,6 +14,11 @@ class Progress(unittest.TestCase):
         self.assertIsNone(update.build_progress("nothing"))
         self.assertEqual(update.build_progress("[1/800] a\n[120/800] b\n"), (120, 800))
 
+    def test_quick_edit_off(self):
+        self.assertEqual(update.quick_edit_off(0x01F7), 0x01B7 | 0x80)
+        self.assertEqual(update.quick_edit_off(0x0040) & 0x40, 0)
+        self.assertTrue(update.quick_edit_off(0) & 0x80)
+
     def test_line(self):
         self.assertEqual(update.progress_line(2, 12, ["garments-fit", "clips"], 245),
                          "Step 3 of 12 (16%), garments-fit + clips, 4:05")
