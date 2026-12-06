@@ -35,7 +35,7 @@ bool FPawnFaceMocapLibrary::HasMetaHumanShapes(const USkeletalMesh* Mesh)
 	return Mesh && Mesh->FindMorphTarget(MhProbe) != nullptr;
 }
 
-void FPawnFaceMocapLibrary::ToMetaHumanShapes(const USkeletalMesh* Mesh, TMap<FName, float>& Morphs) const
+void FPawnFaceMocapLibrary::ToMetaHumanShapes(const USkeletalMesh* Mesh, TMap<FName, float>& Weights) const
 {
 	if (!CanDrive() || !HasMetaHumanShapes(Mesh))
 	{
@@ -44,17 +44,17 @@ void FPawnFaceMocapLibrary::ToMetaHumanShapes(const USkeletalMesh* Mesh, TMap<FN
 	for (int32 c = 0; c < Channels; ++c)
 	{
 		float Value = 0.0f;
-		if (!Morphs.RemoveAndCopyValue(Direct[c], Value))
+		if (!Weights.RemoveAndCopyValue(Direct[c], Value))
 		{
 			continue;
 		}
 		// MetaHuman's mapping has no pose for a few curves (mouthClose): those keep the faceunits shape.
 		if (!Mesh->FindMorphTarget(DirectMh[c]))
 		{
-			Morphs.Add(Direct[c], Value);
+			Weights.Add(Direct[c], Value);
 			continue;
 		}
-		Morphs.FindOrAdd(DirectMh[c]) += Value / FMath::Max(Gain[c], 0.01f) * MhGain[c];
+		Weights.FindOrAdd(DirectMh[c]) += Value / FMath::Max(Gain[c], 0.01f) * MhGain[c];
 	}
 }
 

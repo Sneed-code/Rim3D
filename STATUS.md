@@ -1,6 +1,10 @@
 # Status
 
-Updated 2026-12-06.
+Updated 2026-12-07.
+
+MetaHuman eyes, expressions and face shapes merged (sneed, 2026-12-07; Unreal, tools): the three tick boxes on the
+character screen (**METAHUMAN EYES**, **METAHUMAN EXPRESSIONS**, **METAHUMAN FACE SHAPES**, all off by default) are now
+on main. The eyes work had sat unmerged on its branch; the face shapes proof rode on top of it.
 
 Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock left by a dead update, one whose process
 number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the

@@ -48,11 +48,11 @@ public:
 	static FName MetaHumanMorph(const FString& Curve) { return FName(*(TEXT("Face_MH_") + Curve)); }
 	/** Whether a body carries MetaHuman's face shapes (the "MetaHuman face shapes" tick box, docs/design/faces-mocap.md). */
 	static bool HasMetaHumanShapes(const class USkeletalMesh* Mesh);
-	/** "MetaHuman face shapes" ticked: every ARKit shape in Morphs (Face_AK_<curve>) moved onto MetaHuman's version where
+	/** "MetaHuman face shapes" ticked: every ARKit shape in Weights (Face_AK_<curve>) moved onto MetaHuman's version where
 	 *  the body has it, at MetaHuman's own strength ("mhGain" in arkit_map.json, 1 by default: the rig's full move at
 	 *  curve 1) instead of the faceunits gain. Done last, so the capture, the made faces, the previews and the fight
 	 *  faces all reach the new shapes the same way. */
-	void ToMetaHumanShapes(const class USkeletalMesh* Mesh, TMap<FName, float>& Morphs) const;
+	void ToMetaHumanShapes(const class USkeletalMesh* Mesh, TMap<FName, float>& Weights) const;
 
 	/** The library, read once from assets/face_mocap (empty if the files are missing). */
 	static const FPawnFaceMocapLibrary& Get();
