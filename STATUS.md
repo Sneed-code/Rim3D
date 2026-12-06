@@ -1,5 +1,13 @@
 # Status
 
+Updated 2026-12-06.
+
+Batch 20 (sneed, 2026-12-06; sim, Unreal, data; `monsters.md` "Tunnel wyrm", `artillery.md` "Cruise missile"): **a
+cruise missile launcher** (build it, load a missile, fire it anywhere on the map; it climbs, flies out and dives in for
+a 16 m blast with a fireball), and raiders may fire one at you from 6 km away. **The Incinerator** flamethrower throws
+burning liquid napalm. **The tunnel wyrm**, a burrowing hive centipede that dives underground, tunnels under walls and
+bursts up under its prey, knocking them down; and a new hive warrior model. Hives are dressed with 18 kinds of jelly
+combs, eggs, cocoons and resin. Models by Neon and Codex (`tools/neon_assets`, `tools/codex_assets`). Also lands batch 19.
 Orders, doors and notices (sneed, 2026-12-06; sim, Unreal, data; `orders.md` "Drafted menu, Allow, Haul things and
 Prioritize", `rooms.md` "Hinged doors and the autodoor"): **the drafted right-click menu now stays open** until you click
 away, press Esc or undraft. **Doors swing on hinges**; only the autodoor slides, and a powered one **opens ahead for
@@ -10,8 +18,6 @@ are all one colour and size, libido last. Stairs need a free cell at their foot.
 white), fade after 20 to 60 s and never stay. The map's edge line is gone over water and no longer glows. A build drag
 that is all red says why. Three Codex cargo pods (small, medium, large) fall for drop events. Missing models listed in
 BACKLOG.
-
-Updated 2026-12-06.
 
 Caravans walk the land (sneed, 2026-12-05; sim; `outland.md` step 3 part 4): **a caravan's colonists now walk on
 past the map's edge, out over the land, until they are 150 m out**, then they are on the world map. Coming home they
@@ -132,6 +138,19 @@ two-handed sledgehammer slam** (the great sword's downward slash) with the face 
 one-handed axe chop. **At the downed the hammer no longer flips upside down mid-swing** (the aim correction only turns a
 weapon already pointing near the body). Smoke `finishers` has `finisher_zeushammer` and `zeus_slam`; any smoke test takes
 `-SmokePhases=a+b` to run only those phases.
+
+Batch 19: a quad bike you can roll, the remnant seraph, two hive insects and real spark, arc and plasma effects (sneed,
+2026-12-04; sim, data, Unreal, art steps codex-models / codex-fx / animal-art; `vehicles.md`, `monsters.md` "Remnant
+seraph" and "Hive insects", `blast-draw.md` "Codex effects", `codex-models.md` batch 19): **the quad bike** (Codex) is
+ridden with F and WASD, Shift boosts. It drives along the ground and steers like a car. Yank it round hard at speed and
+it **rolls over and throws you** (knocked down, bruised past 4 m/s). F on an overturned bike tips it back onto its
+wheels. **The remnant seraph** (Codex) is a white floating sphere with a scope that turns all the way round and fires
+pulse lasers. Its **magnetic field** is up 8 s in every 20 and turns 60% of shots from outside 2 m aside, with a
+shimmering bubble and blue arcs. **The razorwing and the ravager** (Neon high, original designs) are flying and ground
+hive insects. Each hive's insects wear one of six chitin colours, and on death their limbs and wings fly off in yellow
+ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bursts where charge bolts land, and
+lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
+buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
 
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange

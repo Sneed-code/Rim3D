@@ -220,7 +220,7 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		Model.Attack = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Attack"));
 		Model.Shoot = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Shoot"));
 		Model.AttackAlts.Reset();
-		for (const TCHAR* Alt : {TEXT("AttackL"), TEXT("AttackStab")})
+		for (const TCHAR* Alt : {TEXT("AttackL"), TEXT("AttackStab"), TEXT("AttackBite"), TEXT("AttackSlam")})
 		{
 			if (UAnimSequence* Clip = AnimalLoad<UAnimSequence>(Name, Prefix + Alt))
 			{
@@ -229,6 +229,8 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 			}
 		}
 		Model.Charge = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Charge"));
+		Model.Burrow = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Burrow"));
+		Model.Emerge = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Emerge"));
 		if (const TMap<FString, FString>* Paths = ImportAssets.Find(OutArt.Model))
 		{
 			// A pack already in Unreal's format: the art table names each asset by its path.
@@ -290,6 +292,8 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		KeepAlive.Add(Model.Death);
 		KeepAlive.Add(Model.Attack);
 		KeepAlive.Add(Model.Charge);
+		KeepAlive.Add(Model.Burrow);
+		KeepAlive.Add(Model.Emerge);
 		KeepAlive.Add(Model.Shoot);
 		UE_LOG(LogSimAnimals, Display, TEXT("Model %s loaded: half size %.0f x %.0f x %.0f cm, fitted by %.2f"), *Name, Model.Extent.X, Model.Extent.Y, Model.Extent.Z, Model.FitScale);
 	}

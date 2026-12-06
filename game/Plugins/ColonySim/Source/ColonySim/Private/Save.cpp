@@ -2476,6 +2476,14 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("huntAfter", a.huntAfter);
         ar.require(static_cast<int>(a.temper) <= static_cast<int>(AnimalTemper::Manhunter), "the save file has a bad animal temper");
     }
+    if (ar.sectionVersion() >= 3) {  // burrowers (monsters.md)
+        ar.value("burrow", a.burrow);
+        ar.value("burrowSteps", a.burrowSteps);
+        ar.value("burrowX", a.burrowX);
+        ar.value("burrowY", a.burrowY);
+        ar.value("burrowAfter", a.burrowAfter);
+        ar.require(static_cast<int>(a.burrow) <= static_cast<int>(BurrowPhase::Emerge), "the save file has a bad burrow phase");
+    }
     ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Seized), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
 }
@@ -4000,7 +4008,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("earthTargets", d.earth.targetCm, [&](int32_t& cm) { ar.value(nullptr, cm); });
         }
     });
-    ar.section("animals", 2, [&] {
+    ar.section("animals", 3, [&] {
         ar.value("wildAnimals", d.wildAnimals);
         ar.value("populated", d.animals.populated);
         ar.value("percent", d.animals.percent);
@@ -4529,14 +4537,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
-    ar.section("aircraft", 2, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
             ar.text("def", a.defName);
             ar.value("faction", a.faction);
             ar.value("phase", a.phase);
-            ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Wreck), "the save file has a bad aircraft phase");
+            ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Overturned), "the save file has a bad aircraft phase");
             ar.value("phaseStep", a.phaseStep);
             ar.value("x", a.x);
             ar.value("y", a.y);
@@ -4575,6 +4583,21 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("aimPitch", a.aimPitch);
                 ar.value("heat", a.heat);
                 ar.value("spinUp", a.spinUp);
+            }
+            if (ar.sectionVersion() >= 3) {  // ground vehicles (the quad bike)
+                ar.value("steer", a.steer);
+                ar.value("wheel", a.wheel);
+                // The rider's last input, still fresh for a few steps after it came (a save mid-ride plays on the same).
+                ar.value("inFx", a.input.fx);
+                ar.value("inFy", a.input.fy);
+                ar.value("inUp", a.input.up);
+                ar.value("inAimX", a.input.aimX);
+                ar.value("inAimY", a.input.aimY);
+                ar.value("inAimZ", a.input.aimZ);
+                ar.value("inHasAim", a.input.hasAim);
+                ar.value("inFire", a.input.fire);
+                ar.value("inBoost", a.input.boost);
+                ar.value("inStep", a.input.step);
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");

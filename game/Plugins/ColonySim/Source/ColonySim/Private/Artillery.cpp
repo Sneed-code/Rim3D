@@ -43,6 +43,7 @@ struct ArtilleryModel {
         float missRadius = 0.0f;
         float muzzleHeight = 1.0f;
         float ammo = 0.0f;           // the def's `fuel.perUse`
+        CruiseProfile cruise;        // the projectile's `cruise` block (steps 0: an ordinary shell)
     };
     std::vector<Info> infos;  // by Things DefId value
 
@@ -77,6 +78,16 @@ struct ArtilleryModel {
             a.blastDamage = static_cast<float>(shot.number("explosion.damage"));
             a.blastPenetration = static_cast<float>(shot.number("explosion.armorPenetration"));
             a.blastType = defs.idOf("DamageTypes", shot.text("explosion.damageDef", "Bomb"));
+            if (shot.has("cruise")) {
+                CruiseProfile& c = a.cruise;
+                c.steps = std::max(30, static_cast<int>(shot.number("cruise.steps", 600.0)));
+                c.boostSteps = std::clamp(static_cast<int>(shot.number("cruise.boostSteps", c.boostSteps)), 1, c.steps / 3);
+                c.terminalSteps = std::clamp(static_cast<int>(shot.number("cruise.terminalSteps", c.terminalSteps)), 1, c.steps / 3);
+                c.boostHeight = static_cast<float>(shot.number("cruise.boostHeight", c.boostHeight));
+                c.approachM = std::max(50.0f, static_cast<float>(shot.number("cruise.approachM", c.approachM)));
+                c.approachHeight = static_cast<float>(shot.number("cruise.approachHeight", c.approachHeight));
+                c.loft = static_cast<float>(shot.number("cruise.loft", c.loft));
+            }
             a.valid = true;
         }
     }
@@ -130,6 +141,72 @@ void artilleryShellAt(const ArtilleryShell& s, const Map& map, float apexShare, 
     vx = (s.toX - s.fromX) / steps;
     vy = (s.toY - s.fromY) / steps;
     vz = ((toZ - s.fromZ) + 4.0f * apex * (1.0f - 2.0f * t)) / steps;
+}
+
+namespace {
+
+// The cruise missile's place at `age` steps into its flight (see CruiseProfile).
+void cruiseMissilePoint(const ArtilleryShell& s, const Map& map, const CruiseProfile& c, float age, float& x, float& y,
+                        float& z) {
+    const float steps = static_cast<float>(std::max(1, s.steps));
+    const CellPos to{static_cast<int>(std::floor(s.toX)), static_cast<int>(std::floor(s.toY)), s.level};
+    const float toZ = map.inBounds(to) ? map.heightAt(s.toX, s.toY, s.level) : s.fromZ;
+    // The way out: from the target back past the launcher (straight up over a launcher right at the target: east).
+    float ox = s.fromX - s.toX;
+    float oy = s.fromY - s.toY;
+    const float ol = std::sqrt(ox * ox + oy * oy);
+    if (ol > 1e-3f) {
+        ox /= ol;
+        oy /= ol;
+    } else {
+        ox = 1.0f;
+        oy = 0.0f;
+    }
+    const float ax = s.toX + ox * c.approachM;
+    const float ay = s.toY + oy * c.approachM;
+    const float az = toZ + c.approachHeight;
+    const float bz = s.fromZ + c.boostHeight;
+    const float boost = static_cast<float>(c.boostSteps);
+    const float terminal = static_cast<float>(c.terminalSteps);
+    const float out = std::max(1.0f, steps - boost - terminal);
+    const float a = std::clamp(age, 0.0f, steps);
+    if (a <= boost) {
+        // Straight up, faster and faster, leaning over towards the way out at the top.
+        const float t = a / boost;
+        x = s.fromX + ox * c.boostHeight * 0.15f * t * t * t;
+        y = s.fromY + oy * c.boostHeight * 0.15f * t * t * t;
+        z = s.fromZ + c.boostHeight * t * t;
+        return;
+    }
+    const float bx = s.fromX + ox * c.boostHeight * 0.15f;
+    const float by = s.fromY + oy * c.boostHeight * 0.15f;
+    if (a <= boost + out) {
+        const float t = (a - boost) / out;
+        x = bx + (ax - bx) * t;
+        y = by + (ay - by) * t;
+        z = bz + (az - bz) * t + 4.0f * c.loft * t * (1.0f - t);
+        return;
+    }
+    // In from the approach point, level at first and steeper and steeper onto the target.
+    const float t = std::clamp((a - boost - out) / terminal, 0.0f, 1.0f);
+    x = ax + (s.toX - ax) * t;
+    y = ay + (s.toY - ay) * t;
+    z = az + (toZ - az) * t * t;
+}
+
+}  // namespace
+
+void cruiseMissileAt(const ArtilleryShell& s, const Map& map, const CruiseProfile& c, float& x, float& y, float& z, float& vx,
+                     float& vy, float& vz) {
+    const float age = static_cast<float>(s.age);
+    cruiseMissilePoint(s, map, c, age, x, y, z);
+    float nx = 0.0f;
+    float ny = 0.0f;
+    float nz = 0.0f;
+    cruiseMissilePoint(s, map, c, age + 1.0f, nx, ny, nz);
+    vx = nx - x;
+    vy = ny - y;
+    vz = nz - z;
 }
 
 ArtillerySystem::ArtillerySystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, PowerGrid& power,
@@ -540,9 +617,23 @@ void ArtillerySystem::fire(Entity building, Artillery& a, float x, float y, Rng&
     s.toX = tx;
     s.toY = ty;
     s.level = pos.level;
-    s.steps = std::max(1, static_cast<int>(std::ceil(artilleryDistance(ox, oy, tx, ty) / info.speed)));
+    s.steps = info.cruise.steps > 0 ? info.cruise.steps
+                                    : std::max(1, static_cast<int>(std::ceil(artilleryDistance(ox, oy, tx, ty) / info.speed)));
     s.seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
     reg.emplace<ArtilleryShell>(shell, s);
+    if (info.cruise.steps > 0 && events_ != nullptr) {
+        Event e;
+        e.type = EventType::MissileLaunched;
+        e.thing = building;
+        e.def = info.projectile;
+        e.target = shell;
+        e.x = tx;
+        e.y = ty;
+        e.z = oz;
+        e.amount = static_cast<float>(s.steps);
+        e.cell = CellPos{static_cast<int>(std::floor(tx)), static_cast<int>(std::floor(ty)), pos.level};
+        events_->push_back(std::move(e));
+    }
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::ShotFired;
@@ -741,6 +832,70 @@ void ArtillerySystem::stepShells() {
         ex.seed = landed.seed;
         combat_.explode(ex);
     }
+}
+
+CruiseProfile ArtillerySystem::cruiseOf(DefId projectile) const {
+    for (const ArtilleryModel::Info& i : model_->infos) {
+        if (i.valid && i.projectile == projectile) {
+            return i.cruise;
+        }
+    }
+    return CruiseProfile{};
+}
+
+void ArtillerySystem::shellAt(const ArtilleryShell& s, float& x, float& y, float& z, float& vx, float& vy, float& vz) const {
+    const CruiseProfile c = cruiseOf(s.def);
+    if (c.steps > 0) {
+        cruiseMissileAt(s, map_, c, x, y, z, vx, vy, vz);
+    } else {
+        artilleryShellAt(s, map_, numbers_.apexShare, x, y, z, vx, vy, vz);
+    }
+}
+
+Entity ArtillerySystem::launchFromAfar(DefId projectile, float x, float y, float bearing, float fromM, Rng& rng) {
+    const CellPos to{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+    const ArtilleryModel::Info* info = nullptr;
+    for (const ArtilleryModel::Info& i : model_->infos) {
+        if (i.valid && i.projectile == projectile) {
+            info = &i;
+            break;
+        }
+    }
+    if (info == nullptr || !map_.inBounds(to)) {
+        return kNoEntity;
+    }
+    entt::registry& reg = things_.registry();
+    const float cx = static_cast<float>(map_.width()) * 0.5f;
+    const float cy = static_cast<float>(map_.height()) * 0.5f;
+    ArtilleryShell s;
+    s.def = projectile;
+    s.gun = info->gun;
+    s.launcher = kNoEntity;
+    s.fromX = cx + std::cos(bearing) * fromM;
+    s.fromY = cy + std::sin(bearing) * fromM;
+    s.fromZ = map_.heightAt(x, y, 0);
+    s.toX = x;
+    s.toY = y;
+    s.level = 0;
+    s.steps = info->cruise.steps > 0 ? info->cruise.steps
+                                     : std::max(1, static_cast<int>(std::ceil(artilleryDistance(s.fromX, s.fromY, x, y) / info->speed)));
+    s.seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
+    const Entity shell = reg.create();
+    reg.emplace<ArtilleryShell>(shell, s);
+    if (events_ != nullptr) {
+        Event e;
+        e.type = EventType::MissileLaunched;
+        e.thing = kNoEntity;
+        e.def = projectile;
+        e.target = shell;
+        e.x = x;
+        e.y = y;
+        e.z = s.fromZ;
+        e.amount = static_cast<float>(s.steps);
+        e.cell = to;
+        events_->push_back(std::move(e));
+    }
+    return shell;
 }
 
 void ArtillerySystem::step(Rng& rng) {

@@ -2290,6 +2290,19 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
                 emitHit(projectile, p, h, 0.0f);
                 break;
             }
+            float fieldFromX = h.x - p.vx * 30.0f;  // where it came from: its shooter, else back along its flight
+            float fieldFromY = h.y - p.vy * 30.0f;
+            if (p.launcher != kNoEntity && reg.valid(p.launcher)) {
+                if (const Position* lp = reg.try_get<Position>(p.launcher)) {
+                    fieldFromX = lp->x;
+                    fieldFromY = lp->y;
+                }
+            }
+            if (fieldDeflect_ && reg.valid(hit.thing) && fieldDeflect_(hit.thing, fieldFromX, fieldFromY, p.seed)) {
+                h.kind = ProjectileHitKind::Field;
+                emitHit(projectile, p, h, 0.0f);
+                break;
+            }
             // RimWorld's stagger: before the damage, armor or not, a bullet with the stopping power for the body. A body
             // with zones uses sneed's poise and stagger rules instead (jolt, after the damage).
             const bool zoned = reg.valid(hit.thing) && health_.partZoneHp(hit.thing, 0) > 0.0f;

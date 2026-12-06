@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator). Batch 18 (2026-12-03, docs/design/aircraft.md): the Neon kestrel gunship and jump pack and the Codex skyrider drone, prepped with their moving parts (turn none, origin kept: the vehicles' footprint centre on the ground, the pack's between the shoulder blades) and drawn by UAircraftSubsystem / the pawn's back prop; and 19 new Biotech, Royalty, Ideology and Anomaly things.",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator). Batch 18 (2026-12-03, docs/design/aircraft.md): the Neon kestrel gunship and jump pack and the Codex skyrider drone, prepped with their moving parts (turn none, origin kept: the vehicles' footprint centre on the ground, the pack's between the shoulder blades) and drawn by UAircraftSubsystem / the pawn's back prop; and 19 new Biotech, Royalty, Ideology and Anomaly things. Batch 20 (2026-12-06): the cruise missile (drawn standing on its launcher, nose first in flight, and lying as the CruiseMissileItem copy), the Neon cruise missile launcher with its erector and clamps, the Incinerator, the Neon tunnel wyrm and hive warrior, and 18 hive props (jelly combs, eggs, cocoons, resin, husks) with their slow idle sway as moving parts.",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -3004,6 +3004,462 @@
     1.8,
     2.1
    ]
+  },
+  "Vehicle_QuadBike": {
+   "kind": "building",
+   "def": "Vehicle_QuadBike",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Handlebar",
+    "SteerFL",
+    "SteerFR",
+    "WheelFL",
+    "WheelFR",
+    "WheelBL",
+    "WheelBR",
+    "ShockFL",
+    "ShockFR",
+    "ShockB"
+   ]
+  },
+  "Lightball": {
+   "kind": "building",
+   "def": "Lightball",
+   "size": [
+    1,
+    1,
+    1.4
+   ]
+  },
+  "Loudspeaker": {
+   "kind": "building",
+   "def": "Loudspeaker",
+   "size": [
+    1,
+    1,
+    1.5
+   ],
+   "parts": [
+    "Cone"
+   ]
+  },
+  "Burnbong": {
+   "kind": "building",
+   "def": "Burnbong",
+   "size": [
+    1,
+    1,
+    1.0
+   ]
+  },
+  "Autobong": {
+   "kind": "building",
+   "def": "Autobong",
+   "size": [
+    1,
+    1,
+    1.2
+   ]
+  },
+  "Reliquary": {
+   "kind": "building",
+   "def": "Reliquary",
+   "size": [
+    2,
+    1,
+    1.6
+   ]
+  },
+  "SlabBed": {
+   "kind": "building",
+   "def": "SlabBed",
+   "size": [
+    1,
+    2,
+    0.45
+   ]
+  },
+  "Mech_Seraph": {
+   "kind": "creature"
+  },
+  "Chitinid_Razorwing": {
+   "kind": "creature"
+  },
+  "Chitinid_Ravager": {
+   "kind": "creature"
+  },
+  "FX_SparkShower": {
+   "kind": "fx"
+  },
+  "FX_ElectricArc": {
+   "kind": "fx"
+  },
+  "FX_PlasmaImpact": {
+   "kind": "fx"
+  },
+  "FX_MagneticField": {
+   "kind": "fx"
+  },
+  "FX_PsychicDistortion": {
+   "kind": "fx"
+  },
+  "PsychicDroner": {
+   "kind": "building",
+   "def": "PsychicDroner",
+   "size": [
+    2,
+    2,
+    2.4
+   ],
+   "parts": [
+    "Rings"
+   ]
+  },
+  "WeatherController": {
+   "kind": "building",
+   "def": "WeatherController",
+   "size": [
+    2,
+    2,
+    2.6
+   ]
+  },
+  "SmokeSpewer": {
+   "kind": "building",
+   "def": "SmokeSpewer",
+   "size": [
+    2,
+    2,
+    1.8
+   ]
+  },
+  "SunBlocker": {
+   "kind": "building",
+   "def": "SunBlocker",
+   "size": [
+    2,
+    2,
+    2.8
+   ]
+  },
+  "EMIDynamo": {
+   "kind": "building",
+   "def": "EMIDynamo",
+   "size": [
+    2,
+    2,
+    2.0
+   ]
+  },
+  "MechAssembler": {
+   "kind": "building",
+   "def": "MechAssembler",
+   "size": [
+    3,
+    3,
+    2.6
+   ]
+  },
+  "Turret_ChargeBlaster": {
+   "kind": "building",
+   "def": "Turret_ChargeBlaster",
+   "size": [
+    2,
+    2,
+    1.9
+   ]
+  },
+  "CryptosleepCasket": {
+   "kind": "building",
+   "def": "CryptosleepCasket",
+   "size": [
+    1,
+    2,
+    1.1
+   ]
+  },
+  "InfiniteChemreactor": {
+   "kind": "building",
+   "def": "InfiniteChemreactor",
+   "size": [
+    1,
+    1,
+    1.4
+   ],
+   "parts": [
+    "Fluid"
+   ]
+  },
+  "SerumCentrifuge": {
+   "kind": "building",
+   "def": "SerumCentrifuge",
+   "size": [
+    2,
+    1,
+    1.1
+   ]
+  },
+  "PsychicAnimalPulser": {
+   "kind": "item",
+   "def": "PsychicAnimalPulser",
+   "size": [
+    0.28,
+    0.09,
+    0.13
+   ]
+  },
+  "PsychicEmanator": {
+   "kind": "building",
+   "def": "PsychicEmanator",
+   "size": [
+    1,
+    1,
+    1.1
+   ],
+   "parts": [
+    "Orb"
+   ]
+  },
+  "HiveJellyComb": {
+   "kind": "building",
+   "def": "HiveJellyComb",
+   "size": [
+    2,
+    1,
+    1.8
+   ]
+  },
+  "HiveEggCluster": {
+   "kind": "building",
+   "def": "HiveEggCluster",
+   "size": [
+    1,
+    1,
+    0.9
+   ],
+   "parts": [
+    "Egg01",
+    "Egg02",
+    "Egg03",
+    "Egg04",
+    "Egg05",
+    "Egg06"
+   ]
+  },
+  "HiveSpire": {
+   "kind": "building",
+   "def": "HiveSpire",
+   "size": [
+    1,
+    1,
+    3.2
+   ]
+  },
+  "HiveTunnelMouth": {
+   "kind": "building",
+   "def": "HiveTunnelMouth",
+   "size": [
+    2,
+    2,
+    0.7
+   ],
+   "parts": [
+    "Petal1",
+    "Petal2",
+    "Petal3",
+    "Petal4",
+    "Petal5",
+    "Petal6"
+   ],
+   "turn": "none"
+  },
+  "HiveCocoon": {
+   "kind": "building",
+   "def": "HiveCocoon",
+   "size": [
+    1,
+    1,
+    2.1
+   ],
+   "parts": [
+    "Stalk",
+    "Cord",
+    "Cocoon"
+   ]
+  },
+  "HiveResinArch": {
+   "kind": "building",
+   "def": "HiveResinArch",
+   "size": [
+    3,
+    1,
+    2.8
+   ]
+  },
+  "HiveBroodChamber": {
+   "kind": "building",
+   "def": "HiveBroodChamber",
+   "size": [
+    2,
+    2,
+    1.7
+   ]
+  },
+  "HiveNestPillar": {
+   "kind": "building",
+   "def": "HiveNestPillar",
+   "size": [
+    1,
+    1,
+    3.0
+   ]
+  },
+  "HiveGlowPodCluster": {
+   "kind": "building",
+   "def": "HiveGlowPodCluster",
+   "size": [
+    1,
+    1,
+    1.3
+   ],
+   "parts": [
+    "Stalk1",
+    "Stalk2",
+    "Stalk3",
+    "Stalk4",
+    "Stalk5",
+    "Stalk6"
+   ]
+  },
+  "HiveChitinBarricade": {
+   "kind": "building",
+   "def": "HiveChitinBarricade",
+   "size": [
+    2,
+    1,
+    1.0
+   ]
+  },
+  "HiveEggSingle": {
+   "kind": "building",
+   "def": "HiveEggSingle",
+   "size": [
+    0.4,
+    0.4,
+    0.65
+   ]
+  },
+  "HiveJellyGlobs": {
+   "kind": "building",
+   "def": "HiveJellyGlobs",
+   "size": [
+    0.9,
+    0.7,
+    0.15
+   ]
+  },
+  "ChitinHusk": {
+   "kind": "building",
+   "def": "ChitinHusk",
+   "size": [
+    1.6,
+    1.15,
+    0.6
+   ]
+  },
+  "HiveResinNode": {
+   "kind": "building",
+   "def": "HiveResinNode",
+   "size": [
+    0.45,
+    0.41,
+    0.35
+   ]
+  },
+  "HiveSilkStrands": {
+   "kind": "building",
+   "def": "HiveSilkStrands",
+   "size": [
+    2,
+    1,
+    1.4
+   ]
+  },
+  "HiveSporeVent": {
+   "kind": "building",
+   "def": "HiveSporeVent",
+   "size": [
+    1,
+    1,
+    0.7
+   ],
+   "parts": [
+    "Lid"
+   ]
+  },
+  "ChitinShards": {
+   "kind": "building",
+   "def": "ChitinShards"
+  },
+  "HiveLarvaPods": {
+   "kind": "building",
+   "def": "HiveLarvaPods",
+   "size": [
+    1,
+    1,
+    0.4
+   ],
+   "parts": [
+    "Pod1",
+    "Pod2",
+    "Pod3",
+    "Pod4",
+    "Pod5",
+    "Pod6"
+   ]
+  },
+  "CruiseMissileLauncher": {
+   "kind": "building",
+   "def": "CruiseMissileLauncher",
+   "turn": "none",
+   "parts": [
+    "Erector",
+    "ClampL1",
+    "ClampL2",
+    "ClampL3",
+    "ClampR1",
+    "ClampR2",
+    "ClampR3",
+    "Umbilical",
+    "Hatch"
+   ],
+   "keepOrigin": true
+  },
+  "CruiseMissile": {
+   "kind": "building",
+   "def": "Bullet_CruiseMissile",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "CruiseMissileItem": {
+   "kind": "item",
+   "def": "CruiseMissile",
+   "size": [
+    10.0,
+    1.15,
+    1.13
+   ],
+   "turn": "x+90"
+  },
+  "Gun_Incinerator": {
+   "kind": "gun"
+  },
+  "Chitinid_Tunnelwyrm": {
+   "kind": "creature"
+  },
+  "Chitinid_Warrior": {
+   "kind": "creature"
   }
  },
  "buildings": [
@@ -7281,6 +7737,1033 @@
     "fbx": "assets/raw/codex/CargoPodLarge/CargoPodLarge_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/CargoPodLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_Handlebar",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_Handlebar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_SteerFL",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_SteerFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_SteerFR",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_SteerFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_WheelFL",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_WheelFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_WheelFR",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_WheelFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_WheelBL",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_WheelBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_WheelBR",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_WheelBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_ShockFL",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_ShockFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_ShockFR",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_ShockFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_QuadBike",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Vehicle_QuadBike_ShockB",
+    "fbx": "assets/raw/codex/Vehicle_QuadBike/Vehicle_QuadBike_ShockB_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_QuadBike",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Lightball",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Lightball",
+    "fbx": "assets/raw/codex/Lightball/Lightball_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Lightball",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Loudspeaker",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Loudspeaker",
+    "fbx": "assets/raw/codex/Loudspeaker/Loudspeaker_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Loudspeaker",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Loudspeaker",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Loudspeaker_Cone",
+    "fbx": "assets/raw/codex/Loudspeaker/Loudspeaker_Cone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Loudspeaker",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Burnbong",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Burnbong",
+    "fbx": "assets/raw/codex/Burnbong/Burnbong_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Burnbong",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Autobong",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Autobong",
+    "fbx": "assets/raw/codex/Autobong/Autobong_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Autobong",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Reliquary",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Reliquary",
+    "fbx": "assets/raw/codex/Reliquary/Reliquary_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Reliquary",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SlabBed",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SlabBed",
+    "fbx": "assets/raw/codex/SlabBed/SlabBed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SlabBed",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicDroner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicDroner",
+    "fbx": "assets/raw/codex/PsychicDroner/PsychicDroner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicDroner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicDroner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicDroner_Rings",
+    "fbx": "assets/raw/codex/PsychicDroner/PsychicDroner_Rings_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicDroner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeatherController",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeatherController",
+    "fbx": "assets/raw/codex/WeatherController/WeatherController_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeatherController",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SmokeSpewer",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SmokeSpewer",
+    "fbx": "assets/raw/codex/SmokeSpewer/SmokeSpewer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SmokeSpewer",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SunBlocker",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SunBlocker",
+    "fbx": "assets/raw/codex/SunBlocker/SunBlocker_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SunBlocker",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EMIDynamo",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "EMIDynamo",
+    "fbx": "assets/raw/codex/EMIDynamo/EMIDynamo_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EMIDynamo",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechAssembler",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "MechAssembler",
+    "fbx": "assets/raw/codex/MechAssembler/MechAssembler_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechAssembler",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Turret_ChargeBlaster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Turret_ChargeBlaster",
+    "fbx": "assets/raw/codex/Turret_ChargeBlaster/Turret_ChargeBlaster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Turret_ChargeBlaster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CryptosleepCasket",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "CryptosleepCasket",
+    "fbx": "assets/raw/codex/CryptosleepCasket/CryptosleepCasket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CryptosleepCasket",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "InfiniteChemreactor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "InfiniteChemreactor",
+    "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "InfiniteChemreactor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "InfiniteChemreactor_Fluid",
+    "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Fluid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SerumCentrifuge",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SerumCentrifuge",
+    "fbx": "assets/raw/codex/SerumCentrifuge/SerumCentrifuge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SerumCentrifuge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicAnimalPulser",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicAnimalPulser",
+    "fbx": "assets/raw/codex/PsychicAnimalPulser/PsychicAnimalPulser_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicAnimalPulser",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicEmanator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicEmanator",
+    "fbx": "assets/raw/codex/PsychicEmanator/PsychicEmanator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicEmanator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PsychicEmanator",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PsychicEmanator_Orb",
+    "fbx": "assets/raw/codex/PsychicEmanator/PsychicEmanator_Orb_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PsychicEmanator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveJellyComb",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveJellyComb",
+    "fbx": "assets/raw/codex/HiveJellyComb/HiveJellyComb_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveJellyComb",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster_Egg01",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Egg01_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster_Egg02",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Egg02_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster_Egg03",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Egg03_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster_Egg04",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Egg04_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster_Egg05",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Egg05_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveEggCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggCluster_Egg06",
+    "fbx": "assets/raw/codex/HiveEggCluster/HiveEggCluster_Egg06_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 1.5
+   }
+  },
+  {
+   "def": "HiveSpire",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveSpire",
+    "fbx": "assets/raw/codex/HiveSpire/HiveSpire_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveSpire",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth_Petal1",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Petal1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth_Petal2",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Petal2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth_Petal3",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Petal3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth_Petal4",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Petal4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth_Petal5",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Petal5_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveTunnelMouth",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveTunnelMouth_Petal6",
+    "fbx": "assets/raw/codex/HiveTunnelMouth/HiveTunnelMouth_Petal6_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveTunnelMouth",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveCocoon",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveCocoon",
+    "fbx": "assets/raw/codex/HiveCocoon/HiveCocoon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveCocoon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveCocoon",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveCocoon_Stalk",
+    "fbx": "assets/raw/codex/HiveCocoon/HiveCocoon_Stalk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveCocoon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveCocoon",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveCocoon_Cord",
+    "fbx": "assets/raw/codex/HiveCocoon/HiveCocoon_Cord_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveCocoon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveCocoon",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveCocoon_Cocoon",
+    "fbx": "assets/raw/codex/HiveCocoon/HiveCocoon_Cocoon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveCocoon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveResinArch",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveResinArch",
+    "fbx": "assets/raw/codex/HiveResinArch/HiveResinArch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveResinArch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveBroodChamber",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveBroodChamber",
+    "fbx": "assets/raw/codex/HiveBroodChamber/HiveBroodChamber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveBroodChamber",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveNestPillar",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveNestPillar",
+    "fbx": "assets/raw/codex/HiveNestPillar/HiveNestPillar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveNestPillar",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster_Stalk1",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Stalk1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster_Stalk2",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Stalk2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster_Stalk3",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Stalk3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster_Stalk4",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Stalk4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster_Stalk5",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Stalk5_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveGlowPodCluster",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveGlowPodCluster_Stalk6",
+    "fbx": "assets/raw/codex/HiveGlowPodCluster/HiveGlowPodCluster_Stalk6_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveGlowPodCluster",
+    "normalOpenGL": true,
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "def": "HiveChitinBarricade",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveChitinBarricade",
+    "fbx": "assets/raw/codex/HiveChitinBarricade/HiveChitinBarricade_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveChitinBarricade",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveEggSingle",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveEggSingle",
+    "fbx": "assets/raw/codex/HiveEggSingle/HiveEggSingle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveEggSingle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveJellyGlobs",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveJellyGlobs",
+    "fbx": "assets/raw/codex/HiveJellyGlobs/HiveJellyGlobs_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveJellyGlobs",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChitinHusk",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChitinHusk",
+    "fbx": "assets/raw/codex/ChitinHusk/ChitinHusk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChitinHusk",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveResinNode",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveResinNode",
+    "fbx": "assets/raw/codex/HiveResinNode/HiveResinNode_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveResinNode",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0
+   }
+  },
+  {
+   "def": "HiveSilkStrands",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveSilkStrands",
+    "fbx": "assets/raw/codex/HiveSilkStrands/HiveSilkStrands_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveSilkStrands",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveSporeVent",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveSporeVent",
+    "fbx": "assets/raw/codex/HiveSporeVent/HiveSporeVent_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveSporeVent",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveSporeVent",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveSporeVent_Lid",
+    "fbx": "assets/raw/codex/HiveSporeVent/HiveSporeVent_Lid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveSporeVent",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "ChitinShards",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChitinShards",
+    "fbx": "assets/raw/codex/ChitinShards/ChitinShards_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChitinShards",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods_Pod1",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Pod1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods_Pod2",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Pod2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods_Pod3",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Pod3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods_Pod4",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Pod4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods_Pod5",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Pod5_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "HiveLarvaPods",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "HiveLarvaPods_Pod6",
+    "fbx": "assets/raw/codex/HiveLarvaPods/HiveLarvaPods_Pod6_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/HiveLarvaPods",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_Erector",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_Erector_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_ClampL1",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_ClampL1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_ClampL2",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_ClampL2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_ClampL3",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_ClampL3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_ClampR1",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_ClampR1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_ClampR2",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_ClampR2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_ClampR3",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_ClampR3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_Umbilical",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_Umbilical_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CruiseMissileLauncher",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CruiseMissileLauncher_Hatch",
+    "fbx": "assets/raw/codex/CruiseMissileLauncher/CruiseMissileLauncher_Hatch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileLauncher",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Bullet_CruiseMissile",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "CruiseMissile",
+    "fbx": "assets/raw/codex/CruiseMissile/CruiseMissile_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissile",
+    "normalOpenGL": true,
+    "emissiveStrength": 2.0
+   }
+  },
+  {
+   "def": "CruiseMissile",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "CruiseMissileItem",
+    "fbx": "assets/raw/codex/CruiseMissileItem/CruiseMissileItem_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CruiseMissileItem",
     "normalOpenGL": true
    }
   }

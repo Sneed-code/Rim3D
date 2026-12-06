@@ -259,6 +259,9 @@ public:
 
     // Fills `out` with what Unreal draws, reusing its memory.
     void writeSnapshot(Snapshot& out) const;
+    // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
+    // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
+    bool magFieldUp(Entity pawn) const;
 
     // Hash of the whole game state: same seed and commands, same hash. Every piece of sim state
     // must go in it (docs/design/bridge.md). Costs about a microsecond per thing.
@@ -615,6 +618,9 @@ private:
     void jumpPackStep();
     Entity wornJumpPack(Entity pawn) const;
     void putRiderDown(Entity pawn, float x, float y);
+    // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
+    // past 4 m/s, bruised by the fall (docs/design/vehicles.md).
+    void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed);
     // True when this AI pawn would sprint by what it does (pawnSprinting before stamina is looked at).
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;

@@ -1,6 +1,7 @@
 # Backlog
 
 Ideas parked for later. Newest first. Move an item into a stage plan when it's picked up.
+- Batch 19 uses (2026-12-04, `docs/design/codex-models.md` "Batch 19", `vehicles.md` "Not done"): war-cluster effects (psychic droner, weather controller, smoke spewer, sun blocker, EMI dynamo, mech assembler making machines), cryptosleep, the chemreactor's endless chemfuel, dance parties at the lightball and loudspeaker, bong drugs, relics in reliquaries, slab-bed and emanator moods, the animal pulser, serums; quad bike bumps and jumps, skids, passengers, fuel, AI riders; a second chitin colour for the insects' markings; psychic distortion effect uses.
 - Models still missing or placeholder (sneed 2026-12-06, screenshot 10: "ancient walls... drums harp aren't in"), for the next
   Codex / Neon batch: **AncientWall** (ruins' walls draw as plain grey code boxes; needs a weathered concrete/stone wall
   model or material set: straight, corner, broken end), **Hoopstone** ring (def points at SM_Hoopstone, never made:

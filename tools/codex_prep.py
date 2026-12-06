@@ -20,6 +20,8 @@ Kinds ("kind" in the prep entry):
   creature         a rigged, animated creature (the Neon remnants and chitinids): the GLB is copied as it is to
                    assets/raw/codex/<Name>/<Name>.glb for the AnimalArt commandlet (assets/animal_art.json "imports");
                    with "drop" it is read into Blender, those objects deleted and the GLB written again.
+  fx               a Codex effect: no model, its flipbook PNGs (T_<Name>_Flipbook.png and extras) copied to
+                   assets/raw/codex/<Name>/ for the BlastArt commandlet.
 "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
@@ -404,6 +406,21 @@ def pivots_by_part(pivots, part):
 
 
 def prep(src_root, name, entry):
+    if entry["kind"] == "fx":
+        # A Codex effect (batch 19): flipbook pictures, no model. The PNGs are copied as they are for the BlastArt
+        # commandlet, which makes them into additive sprite materials (docs/design/blast-draw.md).
+        import shutil
+        src = os.path.join(src_root, name)
+        pngs = [f for f in os.listdir(src) if f.lower().endswith(".png")] if os.path.isdir(src) else []
+        if not any(f.endswith("_Flipbook.png") for f in pngs):
+            print(f"CODEXPREP {name}: no T_{name}_Flipbook.png in {src}")
+            return False
+        out = os.path.join(OUT, name)
+        os.makedirs(out, exist_ok=True)
+        for f in pngs:
+            shutil.copyfile(os.path.join(src, f), os.path.join(out, f))
+        print(f"CODEXPREP {name}: effect, {len(pngs)} picture(s) copied -> {out}")
+        return True
     bpy.ops.wm.read_factory_settings(use_empty=True)
     glb = os.path.join(src_root, name, f"{name}.glb")
     if not os.path.exists(glb):

@@ -581,6 +581,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
+    aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
@@ -598,7 +599,26 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const entt::registry& reg = things_->registry();
         return reg.valid(pawn) && reg.all_of<Position>(pawn) && !health_->incapacitated(pawn);
     });
+    combat_->setFieldDeflect([this](Entity target, float fromX, float fromY, uint64_t seed) {
+        if (!magFieldUp(target)) {
+            return false;
+        }
+        const entt::registry& reg = things_->registry();
+        const Def& def = defs_->get(reg.get<Thing>(target).def);
+        const Position& pos = reg.get<Position>(target);
+        const float radius = static_cast<float>(def.number("magField.radius", 2.0));
+        const float dx = fromX - pos.x;
+        const float dy = fromY - pos.y;
+        if (dx * dx + dy * dy <= radius * radius) {
+            return false;  // fired from inside the field: nothing to bend it
+        }
+        const float chance = static_cast<float>(def.number("magField.deflect", 0.5));
+        return static_cast<float>(splitMix64(seed ^ 0xF1E1DULL) >> 40) / static_cast<float>(1ULL << 24) < chance;
+    });
     aircraft_->setDropRider([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
+    aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float speed) {
+        throwRiderDown(pawn, x, y, fromX, fromY, speed);
+    });
     combat_->setAirTargets(
         [this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& airId) {
             return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId);
@@ -730,6 +750,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     construction_->setUpperFloors(upperFloors_.get());
     construction_->setFloors(floors_.get());
     animals_->setMelee(melee_.get());
+    animals_->setCombat(combat_.get());
     // Tab picks enemies first (docs/design/focus.md): another side's pawn that isn't a visitor or prisoner, or a mad animal.
     melee_->setHostile([this](Entity pawn, Entity other) {
         const entt::registry& reg = things_->registry();
@@ -859,6 +880,42 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return false;
         }
         f.text = "Infestation: chitinids are tunnelling up from under the mountain.";
+        return true;
+    });
+    narrator_->setWorker("CruiseMissileStrike", [this](IncidentFiring& f) {
+        // A hostile faction fires a cruise missile at the colony from far away (sneed 2026-12-06): it aims at one of the
+        // colony's buildings or colonists, picked by chance, and comes in from a random side about 20 seconds later.
+        const Def* incident = defs_->find("Incidents", "CruiseMissileStrike");
+        const DefId missile = defs_->idOf("Projectiles", incident != nullptr ? incident->text("missile", "Bullet_CruiseMissile")
+                                                                             : std::string("Bullet_CruiseMissile"));
+        if (!missile.valid() || artillery_->cruiseOf(missile).steps <= 0) {
+            f.error = "no cruise missile def";
+            return false;
+        }
+        std::vector<std::pair<float, float>> aims;
+        entt::registry& reg = things_->registry();
+        for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+            if (fighters_->factionOf(pawn) == kPlayerFaction && pos.level == 0) {
+                aims.emplace_back(pos.x, pos.y);
+            }
+        }
+        if (aims.empty()) {
+            f.error = "no colonists on the map";
+            return false;
+        }
+        Rng rng = loot_->rngFor(0x6D69737369ULL, time_.seconds);
+        const std::pair<float, float> aim = aims[rng.below(static_cast<uint32_t>(aims.size()))];
+        const float bearing = rng.unit() * 6.2831853f;
+        const float fromM = incident != nullptr ? static_cast<float>(incident->number("fromM", 6000.0)) : 6000.0f;
+        if (artillery_->launchFromAfar(missile, aim.first, aim.second, bearing, fromM, rng) == kNoEntity) {
+            f.error = "the missile could not be fired";
+            return false;
+        }
+        const int seconds = std::max(1, artillery_->cruiseOf(missile).steps / 30);
+        f.hasCell = true;
+        f.cell = CellPos{static_cast<int>(aim.first), static_cast<int>(aim.second), 0};
+        f.text = "Cruise missile! Someone far away has fired a cruise missile at the colony. It will hit here in about " +
+                 std::to_string(seconds) + " seconds: get everyone clear!";
         return true;
     });
     narrator_->setWorker("RemnantCluster", [this](IncidentFiring& f) {
@@ -4017,9 +4074,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Pounce* pounce = reg.try_get<Pounce>(entity)) {
             view.pouncing = pounce->stepsLeft > 0;
         }
+        if (const Animal* burrower = reg.try_get<Animal>(entity); burrower != nullptr && burrower->burrow != BurrowPhase::None) {
+            view.burrowPhase = static_cast<uint8_t>(burrower->burrow);
+        }
         if (const Suicide* suicide = reg.try_get<Suicide>(entity)) {
             view.suicideArmed = !suicide->fired;
         }
+        view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
             view.meleeStepsLeft = melee->stepsLeft;
@@ -4185,6 +4246,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.spin = a.spin;
         view.turretYaw = a.turretYaw;
         view.gunPitch = a.gunPitch;
+        view.steer = a.steer;
+        view.wheel = a.wheel;
         view.firing = a.firing;
         view.phase = static_cast<uint8_t>(a.phase);
         const AircraftSpec* spec = aircraft_->spec(a.def);
@@ -4371,11 +4434,12 @@ void Sim::writeSnapshot(Snapshot& out) const {
         float vx = 0.0f;
         float vy = 0.0f;
         float vz = 0.0f;
-        artilleryShellAt(s, map_, artillery_->numbers().apexShare, x, y, z, vx, vy, vz);
+        artillery_->shellAt(s, x, y, z, vx, vy, vz);
         out.projectiles.push_back(ProjectileView{shell, s.def, x, y, z, vx, vy, vz, s.level});
     }
     std::sort(out.projectiles.begin(), out.projectiles.end(),
               [](const ProjectileView& a, const ProjectileView& b) { return a.id < b.id; });
+    out.burrows = animals_->burrows();
     {
         const NarratorState state = narrator_->state();
         NarratorView& n = out.narrator;

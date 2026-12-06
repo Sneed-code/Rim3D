@@ -78,6 +78,24 @@ struct ArtilleryShell {
 COLONY_API void artilleryShellAt(const ArtilleryShell& shell, const Map& map, float apexShare, float& x, float& y, float& z,
                                  float& vx, float& vy, float& vz);
 
+// A cruise missile's flight (a Projectiles def with a `cruise` block, all ours: RimWorld has no cruise missiles). It
+// climbs straight up off its launcher for `boostSteps` to `boostHeight` metres, flies out to a point `approachM` metres
+// from its target on the launcher's side (out of sight for a launcher on the map) at about `approachHeight` metres, and
+// comes in from there for the last `terminalSteps`, diving onto the target. The whole flight takes `steps`.
+struct CruiseProfile {
+    int steps = 0;              // 0: not a cruise missile (an ordinary shell's arc)
+    int boostSteps = 120;
+    int terminalSteps = 150;
+    float boostHeight = 300.0f;
+    float approachM = 1500.0f;
+    float approachHeight = 120.0f;
+    float loft = 250.0f;        // extra height at the middle of the flight out
+};
+
+// Where a cruise missile is on its flight now, and its velocity in metres per step (for the snapshot).
+COLONY_API void cruiseMissileAt(const ArtilleryShell& shell, const Map& map, const CruiseProfile& profile, float& x, float& y,
+                                float& z, float& vx, float& vy, float& vz);
+
 // The numbers in the ArtilleryRules def (with these values when the def is missing). All ours: RimWorld has a
 // manning interaction cell, and its shells' arcs are drawn, not simulated.
 struct COLONY_API ArtilleryNumbers {
@@ -140,6 +158,15 @@ public:
     bool setForeignCrew(Entity building, Entity pawn);
     // The pawn the gun would pick by itself now (the nearest able enemy of its crew within its ranges), or none.
     Entity enemyInRange(Entity building) const { return pickTarget(building); }
+
+    // Where a shell is now and its velocity (an ordinary shell's arc or a cruise missile's flight), for the snapshot.
+    void shellAt(const ArtilleryShell& shell, float& x, float& y, float& z, float& vx, float& vy, float& vz) const;
+    // The cruise profile of a Projectiles def (steps 0 for one that isn't a cruise missile).
+    CruiseProfile cruiseOf(DefId projectile) const;
+    // A cruise missile fired at the map from far away (the CruiseMissileStrike incident): a shell of `projectile` (it must
+    // be some artillery building's ammunition, for its blast) coming from `bearing` radians (0 east, counterclockwise)
+    // `fromM` metres beyond the map's middle, landing at (x, y) on level 0. Returns the shell, kNoEntity if it can't.
+    Entity launchFromAfar(DefId projectile, float x, float y, float bearing, float fromM, Rng& rng);
 
     // One step: crews are checked, manned artillery aims and fires, shells fly and land.
     void step(Rng& rng);

@@ -404,6 +404,8 @@ struct ThingView {
     Entity meleeTarget = kNoEntity;
     bool blocking = false;
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
+    uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
+    bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Focus and footwork (docs/design/focus.md): the swing under way goes down at a body on the ground (a downward poke,
@@ -635,6 +637,8 @@ struct AircraftView {
     float spin = 0.0f;
     float turretYaw = 0.0f;
     float gunPitch = 0.0f;
+    float steer = 0.0f;   // ground vehicles: front wheels' turn (radians, left positive)
+    float wheel = 0.0f;   // ground vehicles: wheel turn (radians, wrapped)
     bool firing = false;
     float aimPitch = 0.0f;  // a rider's gun pitch (degrees); its line is along yaw at this pitch (the crosshair)
     float spread = 0.0f;    // a rider's gun's spread now (fireFrom's share; grows as it heats)
@@ -679,6 +683,16 @@ struct QuestView {
     int people = 0;
     float points = 0.0f;
     std::vector<std::pair<std::string, int>> rewards;
+};
+
+// One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
+struct BurrowView {
+    Entity id = kNoEntity;
+    DefId def;
+    float x = 0.0f;
+    float y = 0.0f;
+    float vx = 0.0f;  // metres a step it moved last
+    float vy = 0.0f;
 };
 
 // A bullet in flight (docs/design/combat.md). Unreal draws a tracer along its velocity; it
@@ -1021,6 +1035,7 @@ struct Snapshot {
     // (`Map::roof`, `Map::upperFloorCells`).
     uint64_t roofCollapses = 0;
     std::vector<ProjectileView> projectiles;  // sorted by id
+    std::vector<BurrowView> burrows;          // burrowers under the ground (off the map), sorted by id
     std::vector<PawnLooksView> looks;      // see ThingView::looks
     std::vector<WoundView> wounds;         // see ThingView::firstWound
     std::vector<PowerNetView> powerNets;   // by id - 1, see ThingView::powerNet

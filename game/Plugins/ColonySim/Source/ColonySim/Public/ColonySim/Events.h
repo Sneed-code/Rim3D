@@ -195,6 +195,12 @@ enum class EventType : uint8_t {
                       // tile it flies to, `message` the place
     ShuttleLanded,    // it landed on the map of tile `amount` and let `count` out at `cell`; `message` the place (-1: home)
     ShuttleLost,      // it was shot down or lost before it left or landed; those inside got out at `cell`
+    BurrowDived,      // a burrower began to dig in at (x, y, z) (docs/design/monsters.md "Burrowers"): `thing` the creature,
+                      // `def` its def; it leaves the map when its dive is over (ThingDespawned)
+    BurrowEmerged,    // it burst up out of the ground at (x, y, z), back on the map (ThingSpawned came first): `count` how
+                      // many it threw off their feet
+    MissileLaunched,  // a cruise missile left its launcher (or was fired at the map from far away: `thing` none): `target` the
+                      // missile's shell, (x, y) where it will land, `amount` the steps until it does (docs/design/artillery.md)
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -207,6 +213,7 @@ enum class ProjectileHitKind : uint8_t {
     Armor,     // a pawn's armor stopped it (`target`, `part`)
     Gone,      // flew off the map or for too long, hitting nothing
     Plant,     // a tree's trunk in `cell`; it lost `amount` hit points (docs/design/structure-damage.md)
+    Field,     // a pawn's magnetic field (the remnant seraph's, `target`) turned it aside: no damage
 };
 
 // What a PawnAction event's pawn did. Later jobs add theirs (chop, mine, build, eat); Unreal plays

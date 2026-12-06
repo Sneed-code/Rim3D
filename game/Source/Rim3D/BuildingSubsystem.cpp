@@ -665,9 +665,10 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			if (Look.ArtMesh)
 			{
 				KeepMeshes.Add(Look.ArtMesh);
+				Look.ArtScale = FMath::Clamp(static_cast<float>(Def.number("visual.scale", 1.0)), 0.1f, 10.0f);
 				if (!Look.bDoor)
 				{
-					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f;
+					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f * Look.ArtScale;
 				}
 				else if (Look.bHingedDoor)
 				{
@@ -1282,10 +1283,17 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		switch (View.stage)
 		{
 			case colony::ConstructionStage::Built:
+			{
+				// A model drawn bigger than its footprint (defs visual.scale: the war-cluster buildings, briefed at 2 m).
+				FTransform ArtPlaced = Placed;
+				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh && DefLook->ArtScale != 1.0f)
+				{
+					ArtPlaced.SetScale3D(Placed.GetScale3D() * DefLook->ArtScale);
+				}
 				if (Look.Fixed)
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
-					Add(LookId, BldFixed, Look.Fixed, false, false, true, Placed, BldDamageOf(View));
+					Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View));
 				}
 				if (DefLook->bCable && DefLook->ArtMesh && Look.All && Look.All != Look.Fixed)
 				{
@@ -1305,13 +1313,13 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					{
 						const FMovingPart& Part = DefLook->MovingParts[P];
 						const int32 Key = BldMovingKeyBase + Look.DefValue * BldMaxMovingParts + P;
-						const FTransform Rest = (Set ? PropAnims::RestOf(*Set, Part.Part) : FTransform::Identity) * Placed;
+						const FTransform Rest = (Set ? PropAnims::RestOf(*Set, Part.Part) : FTransform::Identity) * ArtPlaced;
 						FBldBatch& Batch = Batches.FindOrAdd(Key);
 						Batch.Mesh = Part.Mesh;
 						Batch.bShadow = true;
 						Batch.Damage.Add(0.0f);
 						const int32 Index = Batch.Transforms.Add(Rest);
-						PendingMoving.Add({View.id, Look.DefValue, P, Key, Index, Placed});
+						PendingMoving.Add({View.id, Look.DefValue, P, Key, Index, ArtPlaced});
 					}
 				}
 				if (Look.Sliding)
@@ -1322,12 +1330,13 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
 				{
-					const FTransform Hub = FTransform(FQuat::Identity, DefLook->RotorAtCm) * Placed;
+					const FTransform Hub = FTransform(FQuat::Identity, DefLook->RotorAtCm) * ArtPlaced;
 					const int32 Index = Add(LookId, BldRotor, DefLook->RotorMesh, false, false, true, Hub, BldDamageOf(View));
 					PendingRotors.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldRotor, Index, Hub,
 						Placed.TransformVectorNoScale(DefLook->RotorAxis).GetSafeNormal(), DefLook->RotorRpm, DefLook->RotorFullWatts});
 				}
 				break;
+			}
 			case colony::ConstructionStage::Frame:
 			{
 				// The part-built building inside the ghost of the whole.
