@@ -193,11 +193,19 @@ bool Sim::rerollColonist(int slot, std::string& error) {
     const CellPos cell = cellOf(things_->registry().get<Position>(old));
     const bool protagonist = things_->registry().get<Colonist>(old).protagonist;
     std::vector<Entity> gear;
+    // What the scenario handed over (`giveTo`: the gun, the toolkit) passes to the new colonist: the bag, and the weapon
+    // when the colonists come with no pawn kind's own weapons.
+    std::vector<Entity> handedBag;
+    Entity handedWeapon = kNoEntity;
+    const bool kindArms = !scenario->text("colonistPawnKind").empty();
     if (const Gear* worn = things_->registry().try_get<Gear>(old)) {
         gear = worn->apparel;
         gear.insert(gear.end(), worn->stowed.begin(), worn->stowed.end());
-        if (worn->weapon != kNoEntity) {
+        handedBag = worn->inventory;
+        if (worn->weapon != kNoEntity && kindArms) {
             gear.push_back(worn->weapon);
+        } else {
+            handedWeapon = worn->weapon;
         }
     }
     const uint64_t colonistSeed = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
@@ -211,9 +219,24 @@ bool Sim::rerollColonist(int slot, std::string& error) {
     mentalBreaks_->forget(old);
     things_->destroy(old);
     const size_t errorsBefore = setupErrors_.size();
-    if (makeScenarioColonist(*scenario, cell, colonistSeed, protagonist) == kNoEntity) {
+    const Entity remade = makeScenarioColonist(*scenario, cell, colonistSeed, protagonist);
+    if (remade == kNoEntity) {
         error = setupErrors_.size() > errorsBefore ? setupErrors_.back() : "the colonist could not be made";
         return false;
+    }
+    entt::registry& reg = things_->registry();
+    if (handedWeapon != kNoEntity && reg.valid(handedWeapon) && !combat_->equip(remade, handedWeapon)) {
+        things_->destroy(handedWeapon);
+    }
+    for (const Entity item : handedBag) {
+        if (!reg.valid(item)) {
+            continue;
+        }
+        if (things_->spawned(item)) {
+            things_->despawn(item);
+        }
+        reg.get_or_emplace<Gear>(remade).inventory.push_back(item);
+        reg.emplace_or_replace<EquippedBy>(item, EquippedBy{remade});
     }
     return true;
 }
@@ -486,6 +509,7 @@ void Sim::startScenario() {
     // The colonists, two metres apart; the protagonist first.
     const int count = static_cast<int>(scenario->integer("colonists", 0)) + (scenario->flag("protagonist") ? 1 : 0);
     int placed = 0;
+    std::vector<Entity> landed;  // the colonists in the order they were made: the protagonist first
     for (const CellPos& cell : cells) {
         if (placed >= count) {
             break;
@@ -495,9 +519,11 @@ void Sim::startScenario() {
         }
         const bool protagonist = placed == 0 && scenario->flag("protagonist");
         const uint64_t colonistSeed = splitMix64(settings_.seed ^ 0x636F6C6FULL) + static_cast<uint64_t>(placed);
-        if (makeScenarioColonist(*scenario, cell, colonistSeed, protagonist) == kNoEntity) {
+        const Entity colonistMade = makeScenarioColonist(*scenario, cell, colonistSeed, protagonist);
+        if (colonistMade == kNoEntity) {
             return;
         }
+        landed.push_back(colonistMade);
         used.insert(map_.index(cell));
         ++placed;
     }
@@ -524,6 +550,47 @@ void Sim::startScenario() {
             if (!stuffName.empty() && !stuff.valid()) {
                 setupErrors_.push_back("scenario '" + settings_.scenario + "': no Things def '" + stuffName + "'");
                 return;
+            }
+            // `giveTo` (sneed 2026-12-06): the thing starts in a colonist's hands or bag instead of on the ground:
+            // "protagonist" (the player's own colonist; the scenario's gun) or "colonist" (the first of the others;
+            // the toolkit). A weapon goes in the hands, anything else in the bag. With no such colonist it drops.
+            const std::string giveTo = scenario->text((base + ".giveTo").c_str());
+            if (!giveTo.empty() && !stuff.valid()) {
+                const bool hasProtagonist = scenario->flag("protagonist");
+                const size_t who = giveTo == "protagonist" ? 0 : (hasProtagonist ? 1 : 0);
+                const bool known = giveTo == "protagonist" || giveTo == "colonist";
+                if (!known) {
+                    setupErrors_.push_back("scenario '" + settings_.scenario + "': giveTo '" + giveTo + "' is not protagonist or colonist");
+                    return;
+                }
+                if ((giveTo != "protagonist" || hasProtagonist) && who < landed.size()) {
+                    const Entity pawn = landed[who];
+                    const CellPos at = cellOf(things_->registry().get<Position>(pawn));
+                    int given = 0;
+                    const int wanted = static_cast<int>(scenario->integer((base + ".count").c_str(), 0));
+                    for (; given < wanted; ++given) {
+                        const Entity made = things_->spawn(item, at, 1);
+                        if (made == kNoEntity) {
+                            break;
+                        }
+                        WeaponSlot slot = WeaponSlot::Primary;
+                        if (combat_->weaponSlot(item, slot)) {
+                            if (!combat_->equip(pawn, made)) {
+                                things_->destroy(made);
+                                break;
+                            }
+                        } else {
+                            things_->despawn(made);
+                            things_->registry().get_or_emplace<Gear>(pawn).inventory.push_back(made);
+                            things_->registry().emplace_or_replace<EquippedBy>(made, EquippedBy{pawn});
+                        }
+                    }
+                    if (given >= wanted) {
+                        continue;
+                    }
+                    setupErrors_.push_back("scenario '" + settings_.scenario + "': can't give '" + name + "' to a colonist");
+                    return;
+                }
             }
             const int limit = stuff.valid() ? 1 : std::max(1, static_cast<int>(defs_->get(item).integer("stackLimit", 1)));
             for (int left = static_cast<int>(scenario->integer((base + ".count").c_str(), 0)); left > 0; left -= limit) {

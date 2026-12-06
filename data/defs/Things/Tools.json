@@ -38,5 +38,18 @@
     ]},
     "stats": {"maxHitPoints": 200, "marketValue": 220, "mass": 1.0, "flammability": 0.0, "deteriorationRate": 0.5},
     "unverified": ["stats"]
+  },
+  {
+    "defName": "Toolkit", "parent": "ItemBase", "label": "toolkit", "source": "ours (sneed 2026-12-06, docs/design/work-tools.md \"The toolkit\")",
+    "stackLimit": 1, "thingCategories": ["Manufactured"],
+    "workTool": {"kind": "Toolkit"},
+    "description": "A steel toolbox holding a full set of hand tools: hammer, saws, hatchet, chisel, wrench, blowtorch, sowing bag, watering can, sickle, shovel, cleaver, ladle, shears and a first-aid roll. Carried in the bag, it makes building, crafting, farming, butchering, cooking, tailoring and doctoring 50% faster, the right tool coming out for each job.",
+    "note": "Not a weapon (no equipmentType). Speed: WorkTools.toolkitFactor on the jobs and benches WorkTools.toolkitJobs / toolkitBenches name; without a Mineaxe its hatchet and hammer fell trees and break rock at a steel weapon's pace x toolkitFactor.",
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Toolkit/SM_Toolkit.SM_Toolkit", "pieces": 1, "layer": 0.08, "parts": [
+      {"shape": "box", "size": [0.56, 0.26, 0.26], "at": [0, 0, 0.13], "color": [0.62, 0.2, 0.1]},
+      {"shape": "box", "size": [0.3, 0.03, 0.04], "at": [0, 0, 0.29], "color": [0.15, 0.15, 0.16]}
+    ]},
+    "stats": {"maxHitPoints": 150, "marketValue": 350, "mass": 9, "flammability": 0.2, "deteriorationRate": 1},
+    "ours": ["everything: RimWorld has no toolkit"]
   }
 ]

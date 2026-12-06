@@ -2110,7 +2110,60 @@ JobSystem::StepResult JobSystem::place(Entity pawn, Job& job, std::string& why) 
 float JobSystem::constructionSpeed(Entity pawn, const char* skillName) const {
     const float talent = talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "buildSpeed")) : 1.0f;
     return construction_.skillSpeed(pawn, skillName) * health_.capacityValue(pawn, "Manipulation") * workFactor(pawn) * talent *
-           static_cast<float>(gather_.constructionSpeed);
+           static_cast<float>(gather_.constructionSpeed) * static_cast<float>(toolkitFactor(pawn));
+}
+
+ToolkitTool JobSystem::toolkitTool(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Worker* worker = workTools_.loaded && reg.valid(pawn) ? reg.try_get<Worker>(pawn) : nullptr;
+    if (worker == nullptr || worker->job.type == JobType::None || worker->job.walk == 1) {
+        return ToolkitTool::None;
+    }
+    const Job& job = worker->job;
+    const JobsSteps steps = jobsStepsOf(job.type);
+    if (job.step >= steps.count || carriedToolkit(things_, defs_, pawn) == kNoEntity) {
+        return ToolkitTool::None;
+    }
+    switch (steps.steps[job.step]) {
+        case JobStepKind::BuildWork:
+        case JobStepKind::DeconstructWork:
+        case JobStepKind::RepairWork:
+        case JobStepKind::RemoveFloorWork:
+        case JobStepKind::EarthWork:
+        case JobStepKind::WindowWork:
+        case JobStepKind::TendWork:
+        case JobStepKind::ButcherWork:
+        case JobStepKind::OperateWork:
+            return workTools_.toolkitForJob(jobTypeName(job.type));
+        case JobStepKind::PlantWork: {
+            if (job.type == JobType::SowCrop) {
+                // Seeds in from the sowing bag, then the watering can over them.
+                const ToolkitTool first = workTools_.toolkitForJob("SowCrop");
+                const DefId crop = farming_ != nullptr ? farming_->cropAt(job.cell) : DefId{};
+                const double work = crop.valid() ? defs_.get(crop).number("plant.sowWork", 1.0) : 1.0;
+                const bool late = workTools_.toolkitSowSecond != ToolkitTool::None && first != ToolkitTool::None &&
+                                  static_cast<double>(job.progress) >= workTools_.toolkitSowSecondFrom * work;
+                return late ? workTools_.toolkitSowSecond : first;
+            }
+            // A tree goes by the work tool (the toolkit's hatchet is one of them); grass, bushes and crops by the sickle.
+            const DefId plant = plants_.defAt(job.cell);
+            if (plant.valid() && defs_.get(plant).flag("plant.isTree") && job.type == JobType::CutPlant) {
+                return ToolkitTool::None;
+            }
+            return workTools_.toolkitForJob(jobTypeName(job.type));
+        }
+        case JobStepKind::BillWork: {
+            if (!reg.valid(job.site) || !reg.all_of<Thing>(job.site)) {
+                return ToolkitTool::None;
+            }
+            return workTools_.toolkitForBench(defs_.get(reg.get<Thing>(job.site).def).defName());
+        }
+        default: return ToolkitTool::None;
+    }
+}
+
+double JobSystem::toolkitFactor(Entity pawn) const {
+    return toolkitTool(pawn) != ToolkitTool::None ? workTools_.toolkitFactor : 1.0;
 }
 
 JobSystem::StepResult JobSystem::deliver(Entity pawn, Job& job, std::string& why) {

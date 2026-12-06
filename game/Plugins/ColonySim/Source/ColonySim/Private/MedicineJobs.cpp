@@ -404,7 +404,7 @@ JobSystem::StepResult JobSystem::tendWork(Entity pawn, Job& job, std::string& wh
         job.walk = 2;
         pawnDid(pawn, PawnAction::Tend, patient);
     }
-    job.progress += static_cast<float>(speed);
+    job.progress += static_cast<float>(speed * toolkitFactor(pawn));
     if (job.progress < static_cast<float>(rules.tendWorkSeconds)) {
         return StepResult::Running;
     }

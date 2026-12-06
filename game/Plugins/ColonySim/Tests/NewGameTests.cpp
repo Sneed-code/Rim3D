@@ -147,21 +147,60 @@ TEST_CASE("Crash Landed: the amnesiac player and two 18-year-old strangers, nake
     CHECK(protagonists == 1);
     CHECK(sim.things().registry().get<Colonist>(people[0]).protagonist);
 
-    // The kit lies beside them: nothing more, nothing less (only one gun, carried by nobody).
+    // The kit lies beside them: nothing more, nothing less. The one gun is in the player's hands and the toolkit in the
+    // first stranger's bag (sneed 2026-12-06).
     const Position at = sim.things().registry().get<Position>(people[0]);
     CHECK(newGameItemsNear(sim, "MealSurvivalPack", at, 12.0f) == 50);
     CHECK(newGameItemsNear(sim, "Silver", at, 12.0f) == 200);
     CHECK(newGameItemsNear(sim, "Steel", at, 12.0f) == 50);
     CHECK(newGameItemsNear(sim, "ComponentIndustrial", at, 12.0f) == 30);
-    CHECK(newGameItemsNear(sim, "Gun_BoltActionRifle", at, 12.0f) == 1);
+    CHECK(newGamePiecesNear(sim, "Gun_BoltActionRifle", at, 12.0f) == 0);
+    CHECK(newGamePiecesNear(sim, "Toolkit", at, 12.0f) == 0);
     CHECK(newGameItemsNear(sim, "WoodLog", at, 12.0f) == 0);
     // The cargo pack's cotton shirt and trousers for each of the three.
     CHECK(newGamePiecesNear(sim, "Apparel_TShirt", at, 12.0f) == 3);
     CHECK(newGamePiecesNear(sim, "Apparel_Pants", at, 12.0f) == 3);
-    for (const Entity e : people) {
+    const DefId rifle = defs->idOf("Things", "Gun_BoltActionRifle");
+    const DefId toolkit = defs->idOf("Things", "Toolkit");
+    const auto bagHas = [&](Entity e, DefId def) {
         const Gear* gear = sim.things().registry().try_get<Gear>(e);
-        CHECK((gear == nullptr || gear->weapon == kNoEntity));
+        return gear != nullptr && std::any_of(gear->inventory.begin(), gear->inventory.end(), [&](Entity item) {
+                   return sim.things().registry().get<Thing>(item).def == def;
+               });
+    };
+    for (size_t i = 0; i < people.size(); ++i) {
+        const Gear* gear = sim.things().registry().try_get<Gear>(people[i]);
+        const Entity weapon = gear != nullptr ? gear->weapon : kNoEntity;
+        if (i == 0) {
+            NG_REQUIRE(weapon != kNoEntity);
+            CHECK(sim.things().registry().get<Thing>(weapon).def == rifle);
+        } else {
+            CHECK(weapon == kNoEntity);
+        }
+        CHECK(bagHas(people[i], toolkit) == (i == 1));
     }
+    // A reroll on the character screen keeps what was handed over: the new stranger has the toolkit, the player the gun.
+    sim.submit(RerollColonistCommand{1});
+    NG_REQUIRE(sim.applyPregameCommands());
+    const std::vector<Entity> after = newGameColonists(sim);
+    NG_REQUIRE(after.size() == 3);
+    int withKit = 0;
+    for (const Entity e : after) {
+        withKit += bagHas(e, toolkit) ? 1 : 0;
+    }
+    CHECK(withKit == 1);
+    CHECK(newGamePiecesNear(sim, "Toolkit", at, 12.0f) == 0);
+    sim.submit(RerollColonistCommand{0});
+    NG_REQUIRE(sim.applyPregameCommands());
+    int withRifle = 0;
+    for (const Entity e : newGameColonists(sim)) {
+        const Gear* gear = sim.things().registry().try_get<Gear>(e);
+        if (gear != nullptr && gear->weapon != kNoEntity && sim.things().registry().get<Thing>(gear->weapon).def == rifle) {
+            ++withRifle;
+            CHECK(sim.things().registry().get<Colonist>(e).protagonist);
+        }
+    }
+    CHECK(withRifle == 1);
 }
 
 TEST_CASE("Crash Landed: the character screen renames, changes gender and stores the creator's look, before the start only") {

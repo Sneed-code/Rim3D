@@ -14,8 +14,31 @@ const char* workToolKindName(WorkToolKind kind) {
         case WorkToolKind::Hands: return "Hands";
         case WorkToolKind::Melee: return "Melee";
         case WorkToolKind::Mineaxe: return "Mineaxe";
+        case WorkToolKind::Toolkit: return "Toolkit";
     }
     return "Hands";
+}
+
+namespace {
+
+constexpr const char* kWorkToolsToolkitNames[kToolkitToolCount] = {
+    "",      "Hammer",  "Handsaw",     "Hacksaw", "Hatchet", "Chisel", "Wrench", "Blowtorch", "TapeMeasure",
+    "SowingBag", "WateringCan", "Sickle", "Shovel", "Cleaver", "Ladle", "Shears", "MedKit"};
+
+}  // namespace
+
+const char* toolkitToolName(ToolkitTool tool) {
+    const int i = static_cast<int>(tool);
+    return i >= 0 && i < kToolkitToolCount ? kWorkToolsToolkitNames[i] : "";
+}
+
+ToolkitTool toolkitToolFromName(const std::string& name) {
+    for (int i = 1; i < kToolkitToolCount; ++i) {
+        if (name == kWorkToolsToolkitNames[i]) {
+            return static_cast<ToolkitTool>(i);
+        }
+    }
+    return ToolkitTool::None;
 }
 
 WorkToolRules WorkToolRules::read(const DefDatabase& defs) {
@@ -28,6 +51,17 @@ WorkToolRules WorkToolRules::read(const DefDatabase& defs) {
     r.handsFactor = std::max(0.01, def->number("handsFactor", r.handsFactor));
     r.meleeFactor = std::max(0.01, def->number("meleeFactor", r.meleeFactor));
     r.mineaxeFactor = std::max(0.01, def->number("mineaxeFactor", r.mineaxeFactor));
+    r.toolkitFactor = std::max(0.01, def->number("toolkitFactor", r.toolkitFactor));
+    for (const std::string& key : def->keys("toolkitJobs")) {
+        const std::string path = "toolkitJobs." + key;
+        r.toolkitJobs.emplace_back(key, toolkitToolFromName(def->text(path.c_str())));
+    }
+    for (const std::string& key : def->keys("toolkitBenches")) {
+        const std::string path = "toolkitBenches." + key;
+        r.toolkitBenches.emplace_back(key, toolkitToolFromName(def->text(path.c_str())));
+    }
+    r.toolkitSowSecond = toolkitToolFromName(def->text("toolkitSowSecond"));
+    r.toolkitSowSecondFrom = std::clamp(def->number("toolkitSowSecondFrom", r.toolkitSowSecondFrom), 0.0, 1.0);
     r.defaultMaterial = std::max(0.01, def->number("defaultMaterial", r.defaultMaterial));
     for (const std::string& key : def->keys("materials")) {
         const std::string path = "materials." + key;
@@ -45,8 +79,44 @@ double WorkToolRules::materialFactor(const std::string& defName) const {
     return defaultMaterial;
 }
 
+ToolkitTool WorkToolRules::toolkitForJob(const std::string& jobType) const {
+    for (const auto& [name, tool] : toolkitJobs) {
+        if (name == jobType) {
+            return tool;
+        }
+    }
+    return ToolkitTool::None;
+}
+
+ToolkitTool WorkToolRules::toolkitForBench(const std::string& benchDefName) const {
+    for (const auto& [name, tool] : toolkitBenches) {
+        if (name == benchDefName) {
+            return tool;
+        }
+    }
+    return ToolkitTool::None;
+}
+
 bool isMineaxe(const DefDatabase& defs, DefId def) {
     return def.valid() && defs.get(def).text("workTool.kind") == "Mineaxe";
+}
+
+bool isToolkit(const DefDatabase& defs, DefId def) {
+    return def.valid() && defs.get(def).text("workTool.kind") == "Toolkit";
+}
+
+Entity carriedToolkit(const Things& things, const DefDatabase& defs, Entity pawn) {
+    const entt::registry& reg = things.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (gear == nullptr) {
+        return kNoEntity;
+    }
+    for (const Entity item : gear->inventory) {
+        if (reg.valid(item) && reg.all_of<Thing>(item) && isToolkit(defs, reg.get<Thing>(item).def)) {
+            return item;
+        }
+    }
+    return kNoEntity;
 }
 
 namespace {
@@ -96,6 +166,17 @@ WorkToolChoice chooseWorkTool(const Things& things, const DefDatabase& defs, con
                 best.def = reg.get<Thing>(item).def;
                 best.factor = factor;
             }
+        }
+    }
+    // No Mineaxe: the toolkit's steel hatchet (a tree) or hammer (rock) when it beats bare hands or the weapon.
+    if (best.kind != WorkToolKind::Mineaxe && rules.loaded) {
+        const Entity kit = carriedToolkit(things, defs, pawn);
+        const double factor = rules.meleeFactor * rules.materialFactor("Steel") * rules.toolkitFactor;
+        if (kit != kNoEntity && factor > best.factor) {
+            best.kind = WorkToolKind::Toolkit;
+            best.item = kit;
+            best.def = reg.get<Thing>(kit).def;
+            best.factor = factor;
         }
     }
     return best;
