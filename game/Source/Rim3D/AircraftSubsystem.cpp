@@ -588,6 +588,13 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		{
 			Angle = Wheel;
 		}
+		else if (Part.Role == TEXT("stand"))
+		{
+			// A motorcycle's side stand: down ('full') when parked with nobody on it, folded up ('rest') when ridden.
+			const bool bParked = View.rider == colony::kNoEntity && FMath::Abs(Along) < 0.3f;
+			M.StandShare = FMath::FInterpConstantTo(M.StandShare, bParked ? 1.0f : 0.0f, Delta, 2.0f);
+			Angle = FMath::Lerp(Part.Rest, Part.Full, M.StandShare);
+		}
 		Part.Angle = Angle;
 		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
 	}

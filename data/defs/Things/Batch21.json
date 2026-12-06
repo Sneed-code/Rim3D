@@ -1,0 +1,406 @@
+[
+ {
+  "defName": "Vehicle_Motorcycle",
+  "label": "motorcycle",
+  "source": "Rim3D",
+  "description": "A colony-built trail motorcycle: fast and nimble over open ground, it leans into the turns. Turn too hard at speed and it slides out from under its rider.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_Motorcycle/SM_Vehicle_Motorcycle.SM_Vehicle_Motorcycle",
+   "sound": {
+    "loop": "Drone_FanLoop"
+   }
+  },
+  "stats": {
+   "mass": 135
+  },
+  "aircraft": {
+   "rideable": true,
+   "ground": true,
+   "lean": true,
+   "maxLean": 48,
+   "parkRoll": -9,
+   "maxHp": 140,
+   "armor": 0.0,
+   "maxSpeed": 22,
+   "boostSpeed": 30,
+   "accel": 7.5,
+   "brake": 10,
+   "reverseSpeed": 2,
+   "wheelBase": 1.48,
+   "maxSteer": 35,
+   "rollG": 1.0,
+   "stepUp": 0.3,
+   "crashSpeed": 7,
+   "wheelRadius": 0.35,
+   "seat": [
+    -0.1,
+    0,
+    0.92
+   ],
+   "mountReach": 2.0,
+   "hitSpheres": [
+    0.45,
+    0,
+    0.55,
+    0.45,
+    -0.45,
+    0,
+    0.55,
+    0.45
+   ],
+   "crashBlast": {
+    "radius": 1.5,
+    "damage": 10,
+    "damageDef": "Burn"
+   },
+   "wreckSeconds": 300
+  },
+  "ours": [
+   "everything: RimWorld has no vehicles (sneed 2026-12-06: 'do we have motorcycles? make one of those, have it rigged too')",
+   "maxSpeed 22 m/s (80 km/h), 30 with boost",
+   "lean: leans into turns up to 48 degrees; rollG 1.0 is where it slides out",
+   "parkRoll -9: rests on its left stand"
+  ]
+ },
+ {
+  "defName": "Vehicle_Buggy",
+  "label": "buggy",
+  "source": "Rim3D",
+  "description": "A welded tube-frame dune buggy with a rear engine and long-travel suspension. Quick and tough over rough ground; it can still roll on a hard turn.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_Buggy/SM_Vehicle_Buggy.SM_Vehicle_Buggy",
+   "sound": {
+    "loop": "Drone_FanLoop"
+   }
+  },
+  "stats": {
+   "mass": 650
+  },
+  "aircraft": {
+   "rideable": true,
+   "ground": true,
+   "maxHp": 320,
+   "armor": 0.08,
+   "maxSpeed": 20,
+   "boostSpeed": 27,
+   "accel": 6,
+   "brake": 9,
+   "reverseSpeed": 5,
+   "wheelBase": 2.3,
+   "maxSteer": 32,
+   "rollG": 0.95,
+   "stepUp": 0.45,
+   "crashSpeed": 8,
+   "wheelRadius": 0.39,
+   "seat": [
+    0,
+    0.35,
+    0.55
+   ],
+   "mountReach": 2.6,
+   "hitSpheres": [
+    0.9,
+    0,
+    0.7,
+    0.8,
+    -0.2,
+    0,
+    0.8,
+    0.9,
+    -1.2,
+    0,
+    0.7,
+    0.7
+   ],
+   "crashBlast": {
+    "radius": 2.5,
+    "damage": 18,
+    "damageDef": "Burn"
+   },
+   "wreckSeconds": 300
+  },
+  "ours": [
+   "everything: RimWorld has no vehicles (sneed 2026-12-06 asset batch)",
+   "driver in the left seat; the passenger seat is drawn but not ridden yet"
+  ]
+ },
+ {
+  "defName": "Vehicle_Technical",
+  "label": "technical",
+  "source": "Rim3D",
+  "description": "A battered 4x4 pickup up-armoured with scrap plate, a heavy machine gun on a ring mount in the bed. The driver works the gun from the cab: it turns wherever they look.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_Technical/SM_Vehicle_Technical.SM_Vehicle_Technical",
+   "sound": {
+    "loop": "Drone_FanLoop",
+    "shot": "Shot_Turret"
+   }
+  },
+  "stats": {
+   "mass": 2400
+  },
+  "aircraft": {
+   "rideable": true,
+   "ground": true,
+   "maxHp": 700,
+   "armor": 0.25,
+   "maxSpeed": 18,
+   "boostSpeed": 23,
+   "accel": 4,
+   "brake": 8,
+   "reverseSpeed": 5,
+   "wheelBase": 3.0,
+   "maxSteer": 32,
+   "rollG": 0.8,
+   "stepUp": 0.45,
+   "crashSpeed": 9,
+   "wheelRadius": 0.425,
+   "seat": [
+    0.3,
+    0.4,
+    0.9
+   ],
+   "mountReach": 3.2,
+   "gun": "Gun_LMG",
+   "gunEvery": 3,
+   "gunRange": 55,
+   "gunSpread": 0.01,
+   "gunSpreadMax": 0.035,
+   "spinUpSteps": 1,
+   "heatPerShot": 0.02,
+   "coolPerStep": 0.02,
+   "turretYawMax": 180,
+   "gunPitchMin": -10,
+   "gunPitchMax": 60,
+   "muzzles": [
+    -0.9,
+    0,
+    2.25
+   ],
+   "hitSpheres": [
+    1.4,
+    0,
+    1.0,
+    1.0,
+    0,
+    0,
+    1.0,
+    1.0,
+    -1.4,
+    0,
+    1.0,
+    1.0,
+    -0.9,
+    0,
+    2.0,
+    0.6
+   ],
+   "crashBlast": {
+    "radius": 3.5,
+    "damage": 30,
+    "damageDef": "Bomb"
+   },
+   "wreckSeconds": 300
+  },
+  "ours": [
+   "everything: RimWorld has no vehicles (sneed 2026-12-06 asset batch)",
+   "gun: the LMG's bullets from the bed's ring mount; the turret follows the driver's look (groundGun)",
+   "muzzles: the mount's middle, until the model's MUZZLE socket is read"
+  ]
+ },
+ {
+  "defName": "Bookcase",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Bookcase/SM_Bookcase.SM_Bookcase"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "parent": "StuffBuildingBase",
+  "label": "bookcase",
+  "source": "RimWorld wiki",
+  "size": [
+   2,
+   1
+  ],
+  "stuffCategories": [
+   "Metallic",
+   "Woody",
+   "Stony"
+  ],
+  "costStuffCount": 20,
+  "fillPercent": 0.4,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 720.0,
+   "mass": 8,
+   "flammability": 1.0,
+   "beauty": 0.5
+  },
+  "building": {
+   "bookCapacity": 10
+  },
+  "unverified": [
+   "fillPercent"
+  ],
+  "ours": [
+   "building.bookCapacity: not used by the sim yet (books and reading are a later task)"
+  ],
+  "note": "Wiki-checked 2026-12-06 (1.5): 2x1, 20 stuff, 500 ticks, 100 hp, 8 kg, beauty 0.5, complex furniture, holds 10 books. Codex model full of books."
+ },
+ {
+  "defName": "Book",
+  "parent": "ItemBase",
+  "label": "book",
+  "source": "RimWorld wiki",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Book/SM_Book.SM_Book",
+   "pieces": 1,
+   "layer": 0.04,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.24,
+      0.17,
+      0.04
+     ],
+     "at": [
+      0,
+      0,
+      0.02
+     ],
+     "color": [
+      0.2,
+      0.32,
+      0.22
+     ]
+    }
+   ]
+  },
+  "stackLimit": 1,
+  "thingCategories": [
+   "Manufactured"
+  ],
+  "description": "A hardback book. Reading it is a quiet pleasure (reading is not simulated yet).",
+  "stats": {
+   "maxHitPoints": 60,
+   "mass": 0.5,
+   "marketValue": 40,
+   "flammability": 1.0
+  },
+  "unverified": [
+   "stats"
+  ],
+  "ours": [
+   "one book def for novels, textbooks and schematics until reading is simulated"
+  ]
+ },
+ {
+  "defName": "GameOfUrBoard",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/GameOfUrBoard/SM_GameOfUrBoard.SM_GameOfUrBoard"
+  },
+  "parent": "StuffBuildingBase",
+  "label": "Game of Ur table",
+  "source": "ours",
+  "size": [
+   1,
+   1
+  ],
+  "stuffCategories": [
+   "Woody",
+   "Stony"
+  ],
+  "costStuffCount": 40,
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "designationCategory": "Joy",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 1800,
+   "flammability": 1.0,
+   "beauty": 0.5
+  },
+  "building": {
+   "joyKind": "Cerebral",
+   "joyGainFactor": 1.0,
+   "maxSimultaneousUsers": 2,
+   "standCells": [
+    [
+     0,
+     -1
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "isTable": false
+  },
+  "ours": [
+   "everything: RimWorld has no Game of Ur (sneed 2026-12-06: missing recreation props); a small board-game table like the chess table"
+  ]
+ },
+ {
+  "defName": "AltarSmall",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/AltarSmall/SM_AltarSmall.SM_AltarSmall"
+  },
+  "parent": "StuffBuildingBase",
+  "label": "small altar",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   1
+  ],
+  "stuffCategories": [
+   "Metallic",
+   "Woody",
+   "Stony"
+  ],
+  "costStuffCount": 50,
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 50,
+   "workToBuild": 5000,
+   "flammability": 0.0,
+   "beauty": 10
+  },
+  "unverified": [
+   "fillPercent"
+  ],
+  "note": "Wiki-checked 2026-12-06 (Ideology): 1x1, 50 stuff, 5000 ticks, 50 hp, beauty 10. Ideoligions and rituals are not simulated yet: decoration."
+ },
+ {
+  "defName": "Ideogram",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Ideogram/SM_Ideogram.SM_Ideogram"
+  },
+  "parent": "BuildingBase",
+  "label": "ideogram",
+  "source": "RimWorld wiki",
+  "size": [
+   3,
+   3
+  ],
+  "costs": {
+   "Steel": 50
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 50,
+   "workToBuild": 25000,
+   "flammability": 0.0,
+   "beauty": 10
+  },
+  "unverified": [
+   "fillPercent"
+  ],
+  "note": "Wiki-checked 2026-12-06 (Ideology): 3x3, 50 steel, 25000 ticks, 50 hp, beauty 10. Ideoligions are not simulated yet: decoration."
+ }
+]
