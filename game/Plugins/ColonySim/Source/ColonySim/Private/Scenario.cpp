@@ -197,12 +197,25 @@ bool Sim::rerollColonist(int slot, std::string& error) {
     // when the colonists come with no pawn kind's own weapons.
     std::vector<Entity> handedBag;
     Entity handedWeapon = kNoEntity;
-    const bool kindArms = !scenario->text("colonistPawnKind").empty();
+    // A weapon is the scenario's own gift when its def is a `giveTo` starting thing; otherwise (a pawn kind's) it goes.
+    const auto handedOver = [&](Entity item) {
+        if (item == kNoEntity || !things_->registry().valid(item)) {
+            return false;
+        }
+        const std::string& itemName = defs_->get(things_->registry().get<Thing>(item).def).defName();
+        for (size_t i = 0; i < scenario->count("startingThings"); ++i) {
+            const std::string base = "startingThings." + std::to_string(i);
+            if (!scenario->text((base + ".giveTo").c_str()).empty() && scenario->text((base + ".thing").c_str()) == itemName) {
+                return true;
+            }
+        }
+        return false;
+    };
     if (const Gear* worn = things_->registry().try_get<Gear>(old)) {
         gear = worn->apparel;
         gear.insert(gear.end(), worn->stowed.begin(), worn->stowed.end());
         handedBag = worn->inventory;
-        if (worn->weapon != kNoEntity && kindArms) {
+        if (worn->weapon != kNoEntity && !handedOver(worn->weapon)) {
             gear.push_back(worn->weapon);
         } else {
             handedWeapon = worn->weapon;

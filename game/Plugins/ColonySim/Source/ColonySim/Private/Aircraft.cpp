@@ -492,8 +492,11 @@ bool AircraftSystem::pilot(Entity pawn, const AircraftInput& input, std::string&
             }
             a.input.up = std::isfinite(a.input.up) ? std::clamp(a.input.up, -1.0f, 1.0f) : 0.0f;
             a.input.hasAim = a.input.hasAim && std::isfinite(a.input.aimX) && std::isfinite(a.input.aimY) && std::isfinite(a.input.aimZ);
-            a.input.steer = a.input.steer && std::isfinite(a.input.steerYaw) && std::isfinite(a.input.steerPitch);
-            if (!a.input.steer) {
+            // The look is kept even without right mouse: a ground gun's turret follows it (the drone reads it only when
+            // steering).
+            const bool lookOk = std::isfinite(a.input.steerYaw) && std::isfinite(a.input.steerPitch);
+            a.input.steer = a.input.steer && lookOk;
+            if (!lookOk) {
                 a.input.steerYaw = 0.0f;
                 a.input.steerPitch = 0.0f;
             }

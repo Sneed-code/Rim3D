@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Genes.h"
@@ -239,6 +240,11 @@ TEST_CASE("genes: hunger, damage, walking speed and skills follow the genes") {
     GENES_REQUIRE(plainHurt > 0.0f);
     CHECK(frostHurt / plainHurt == doctest::Approx(0.75f).epsilon(0.02));
 
+    // Nothing carried or worn (the scenario hands out a rifle, a toolkit and a pawn kind's gear, some of it heavy): a
+    // load or armour would slow the walk.
+    for (const Entity pawn : {plain, ember}) {
+        sim.combat().dropGear(pawn);
+    }
     // Walking: drafted and sent along a free row; once up to speed the Impid (+5%) covers more ground
     // in the same time.
     const auto posOf = [&](Entity pawn) { return sim.things().registry().get<Position>(pawn); };

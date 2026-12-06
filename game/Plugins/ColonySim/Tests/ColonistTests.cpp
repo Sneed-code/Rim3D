@@ -428,7 +428,8 @@ TEST_CASE("Crashlanded: the kind of colonist sets what they land wearing") {
             } else {
                 ++dressed;
                 CHECK(worn == 2);
-                CHECK(gear->weapon == kNoEntity);
+                // The scenario's rifle goes to the player's own colonist (sneed 2026-12-06); nobody else is armed.
+                CHECK((gear->weapon != kNoEntity) == c.protagonist);
             }
         });
     }
