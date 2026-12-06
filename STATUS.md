@@ -2,6 +2,10 @@
 
 Updated 2026-12-06.
 
+Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock left by a dead update, one whose process
+number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the
+lock is always released when an update ends (also at exit). The desktop bat does the same.
+
 Batch 20 (sneed, 2026-12-06; sim, Unreal, data; `monsters.md` "Tunnel wyrm", `artillery.md` "Cruise missile"): **a
 cruise missile launcher** (build it, load a missile, fire it anywhere on the map; it climbs, flies out and dives in for
 a 16 m blast with a fireball), and raiders may fire one at you from 6 km away. **The Incinerator** flamethrower throws
