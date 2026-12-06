@@ -2,6 +2,10 @@
 
 Updated 2026-12-06.
 
+Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock left by a dead update, one whose process
+number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the
+lock is always released when an update ends (also at exit). The desktop bat does the same.
+
 Update window fix (sneed, 2026-12-06; `tools/update.py`): clicking inside the update window no longer freezes it (Quick Edit
 is switched off for that window only).
 

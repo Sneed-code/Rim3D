@@ -18,6 +18,7 @@ failed or the game is open.
 """
 
 import argparse
+import atexit
 import ctypes
 import hashlib
 import json
@@ -283,13 +284,35 @@ def process_alive(pid):
     return True
 
 
+STALE_LOCK_SECONDS = 6 * 3600
+
+
+def is_updater(pid):
+    """True if the process looks like an update (python), not some other program that reused a dead update's id."""
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return "python" in out.lower()
+    try:
+        return b"update" in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return True
+
+
 def update_holder():
-    """The process id of another update that is running now (it holds update.lock), or 0."""
+    """The process id of another update that is running now (it holds update.lock), or 0. A lock whose owner is dead,
+    is not a python process (the id was reused), or is over 6 h old is stale: it is removed, with one printed line."""
     try:
         pid = int(LOCK_FILE.read_text(encoding="utf-8").split()[0])
+        age = time.time() - LOCK_FILE.stat().st_mtime
     except (OSError, ValueError, IndexError):
         return 0
-    return pid if pid != os.getpid() and process_alive(pid) else 0
+    if pid == os.getpid():
+        return 0
+    if process_alive(pid) and is_updater(pid) and age < STALE_LOCK_SECONDS:
+        return pid
+    if process_alive(pid):
+        say(f"removing a stale update lock (process {pid} is not a running update)")
+    return 0
 
 
 def wait_for_other_update():
@@ -331,7 +354,7 @@ def take_lock():
         return
 
 
-def release_lock():
+def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
     try:
         if int(LOCK_FILE.read_text(encoding="utf-8").split()[0]) == os.getpid():
             LOCK_FILE.unlink()
@@ -757,6 +780,7 @@ def main(argv=None):
     if args.list or args.adopt:
         return update(args)
     take_lock()
+    atexit.register(release_lock)
     try:
         if game_running():
             say("Unreal or the game is open: close it first, then run this again")

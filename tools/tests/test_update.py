@@ -334,7 +334,32 @@ class UpdateLock(unittest.TestCase):
     def test_live_other_process_holds(self):
         parent = os.getppid()
         update.LOCK_FILE.write_text(f"{parent} now\n", encoding="utf-8")
-        self.assertEqual(update.update_holder(), parent)
+        saved = update.is_updater
+        update.is_updater = lambda pid: True
+        try:
+            self.assertEqual(update.update_holder(), parent)
+        finally:
+            update.is_updater = saved
+
+    def test_live_non_updater_is_stale(self):
+        update.LOCK_FILE.write_text(f"{os.getppid()} now\n", encoding="utf-8")
+        saved = update.is_updater
+        update.is_updater = lambda pid: False
+        try:
+            self.assertEqual(update.update_holder(), 0)
+        finally:
+            update.is_updater = saved
+
+    def test_old_lock_is_stale(self):
+        update.LOCK_FILE.write_text(f"{os.getppid()} now\n", encoding="utf-8")
+        old = __import__("time").time() - update.STALE_LOCK_SECONDS - 60
+        os.utime(update.LOCK_FILE, (old, old))
+        saved = update.is_updater
+        update.is_updater = lambda pid: True
+        try:
+            self.assertEqual(update.update_holder(), 0)
+        finally:
+            update.is_updater = saved
 
     def test_take_and_release(self):
         saved_dir = update.STATE_DIR

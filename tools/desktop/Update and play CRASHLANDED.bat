@@ -9,12 +9,15 @@ cd /d C:\Dev\Rim3D || (echo The game folder C:\Dev\Rim3D was not found. & pause 
 :waitlock
 if exist game\Saved\ArtSteps\update.lock (
   for /f "usebackq tokens=1" %%p in ("game\Saved\ArtSteps\update.lock") do (
-    tasklist /FI "PID eq %%p" /NH 2>nul | find " %%p " >nul && (
+    tasklist /FI "PID eq %%p" /NH 2>nul | find /i "python" >nul && (
       echo Another update is still running ^(making the newest version^). Waiting for it to finish...
       timeout /t 15 /nobreak >nul
       goto waitlock
     )
   )
+  rem No python update owns the lock (it died, or its number was reused): remove it.
+  echo Removing a stale update lock ^(no update is running^).
+  del /f /q game\Saved\ArtSteps\update.lock
 )
 
 set "BR="
