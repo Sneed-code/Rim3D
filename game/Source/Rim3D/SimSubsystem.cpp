@@ -24,6 +24,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"

@@ -16,6 +16,7 @@
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
