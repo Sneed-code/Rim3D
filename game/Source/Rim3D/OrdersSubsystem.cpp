@@ -1113,12 +1113,18 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 		const FVector Local = (Pick.Location - Bridge.GetWorldOrigin()) / 100.0;
 		Cell = colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Pick.Kind == ESimPickKind::Cell ? Pick.Cell.level : 0};
 	}
+	// A menu of what can be done there (RimWorld's "Prioritize constructing ..."), sneed 2026-12-06; with nothing to offer the
+	// order still goes in, so the sim says why there is no work there.
+	if (OpenWorkMenu(Bridge, Pawns, Cell))
+	{
+		return true;
+	}
 	int32 Sent = 0;
 	for (const colony::ThingView* View : Pawns)
 	{
 		if (View && !View->drafted && !View->dead)
 		{
-			Submit(colony::PrioritizeWorkCommand{View->id, Cell});
+			Submit(colony::PrioritizeWorkCommand{View->id, Cell, {}});
 			++Sent;
 		}
 	}
@@ -1127,6 +1133,86 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 		return false;
 	}
 	FlushIfPaused();
+	return true;
+}
+
+namespace
+{
+	/** "constructing", "repairing"... for a giver's task, as RimWorld's float menu words it. */
+	const TCHAR* OrdersTaskVerb(const FString& Task)
+	{
+		static const TMap<FString, const TCHAR*> Verbs = {
+			{TEXT("Repair"), TEXT("repairing")}, {TEXT("MoveBuildings"), TEXT("moving")}, {TEXT("BuildRoofs"), TEXT("building the roof")},
+			{TEXT("RemoveRoofs"), TEXT("removing the roof")}, {TEXT("ConstructFinishFrames"), TEXT("constructing")},
+			{TEXT("ConstructDeliverResources"), TEXT("bringing materials for")}, {TEXT("Deconstruct"), TEXT("deconstructing")},
+			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("Earthworks"), TEXT("digging")},
+			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
+			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
+			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("Strip"), TEXT("stripping")},
+			{TEXT("Refuel"), TEXT("refuelling")}, {TEXT("LoadPods"), TEXT("loading")}, {TEXT("CleanFilth"), TEXT("cleaning")},
+			{TEXT("ClearSnow"), TEXT("clearing")}, {TEXT("ExtinguishFires"), TEXT("putting out")}, {TEXT("TendPatients"), TEXT("tending")},
+			{TEXT("Rescue"), TEXT("rescuing")}, {TEXT("FeedPatients"), TEXT("feeding")}, {TEXT("Research"), TEXT("researching at")},
+			{TEXT("FlickSwitches"), TEXT("flicking")}, {TEXT("OpenContainers"), TEXT("opening")}, {TEXT("HuntDesignated"), TEXT("hunting")},
+			{TEXT("Tame"), TEXT("taming")}, {TEXT("Train"), TEXT("training")}, {TEXT("Slaughter"), TEXT("slaughtering")},
+			{TEXT("Milk"), TEXT("milking")}, {TEXT("Shear"), TEXT("shearing")}, {TEXT("BuildArt"), TEXT("sculpting")},
+			{TEXT("CapturePrisoners"), TEXT("capturing")}, {TEXT("RepairWeapons"), TEXT("repairing")}, {TEXT("RepairApparel"), TEXT("mending")}};
+		if (const TCHAR* const* Verb = Verbs.Find(Task))
+		{
+			return *Verb;
+		}
+		return Task.StartsWith(TEXT("DoBills")) ? TEXT("working at") : TEXT("working on");
+	}
+}
+
+bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, colony::CellPos Cell)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	const colony::ThingView* Pawn = nullptr;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (View && !View->drafted && !View->dead)
+		{
+			Pawn = View;
+			break;
+		}
+	}
+	if (!Sim || !Pawn)
+	{
+		return false;
+	}
+	// The scanners only read the world (JobSystem::workHereOptions), so asking between steps is safe.
+	const std::vector<colony::JobSystem::WorkHereOption> Options = const_cast<colony::Sim*>(Sim)->jobs().workHereOptions(Pawn->id, Cell);
+	DraftMenu.Reset();
+	for (const colony::JobSystem::WorkHereOption& Option : Options)
+	{
+		FDraftMenuOption Line;
+		Line.Kind = DraftMenuKindWork;
+		Line.Task = UTF8_TO_TCHAR(Option.task.c_str());
+		Line.Cell = Cell;
+		Line.Target = Option.target;
+		FString What;
+		if (Option.targetDef.valid())
+		{
+			What = UTF8_TO_TCHAR(Sim->defs().get(Option.targetDef).label().c_str());
+		}
+		else if (Option.task == "SowCrops" || Option.task == "HarvestCrops")
+		{
+			What = TEXT("the growing zone");
+		}
+		else
+		{
+			What = TEXT("here");
+		}
+		Line.Label = FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
+		DraftMenu.Add(Line);
+	}
+	if (DraftMenu.IsEmpty())
+	{
+		return false;
+	}
+	bDraftMenuForDrafted = false;
+	bDraftMenuFresh = true;
+	bDraftMenuArmed = false;
 	return true;
 }
 
@@ -2012,7 +2098,9 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 		return false;
 	}
 	(void)Screen;
+	bDraftMenuForDrafted = true;
 	bDraftMenuFresh = true;
+	bDraftMenuArmed = false;
 	return true;
 }
 
@@ -2021,6 +2109,20 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 	if (DraftMenu.IsEmpty())
 	{
 		return;
+	}
+	// It stays until dismissed (sneed 2026-12-06): a right click elsewhere (which opens the next menu), Escape, a left click off
+	// it, or once none of the colonists it is for is selected (the draft ended, another thing was picked). The target moving
+	// doesn't close it.
+	{
+		TArray<const colony::ThingView*> Pawns;
+		SelectedColonists(Bridge, Pawns);
+		const bool bStillFor = Pawns.ContainsByPredicate([this](const colony::ThingView* View)
+			{ return View && !View->dead && View->drafted == bDraftMenuForDrafted; });
+		if (!bStillFor)
+		{
+			DraftMenu.Reset();
+			return;
+		}
 	}
 	if (bDraftMenuFresh)
 	{
@@ -2041,14 +2143,32 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 				Chosen = DraftMenu[Index];
 			}
 		}
-		// A click anywhere else, or Escape, closes it (not the click that opened it).
-		const bool bClickedAway = !bDraftMenuFresh && !bHovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right));
+		// A new click anywhere else closes it; the click that opened it reaches ImGui a frame late, so clicks count only once
+		// both buttons have been seen up since it opened.
+		const bool bClickedAway = bDraftMenuArmed && !bHovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right));
+		if (!bDraftMenuFresh && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && !ImGui::IsMouseDown(ImGuiMouseButton_Right))
+		{
+			bDraftMenuArmed = true;
+		}
 		bDraftMenuFresh = false;
 		ImGui::End();
 		if (Chosen.IsSet())
 		{
 			DraftMenu.Reset();
-			if (Chosen->Kind == 0)
+			if (Chosen->Kind == DraftMenuKindWork)
+			{
+				TArray<const colony::ThingView*> Pawns;
+				SelectedColonists(Bridge, Pawns);
+				for (const colony::ThingView* View : Pawns)
+				{
+					if (View && !View->drafted && !View->dead)
+					{
+						Submit(colony::PrioritizeWorkCommand{View->id, Chosen->Cell, std::string(TCHAR_TO_UTF8(*Chosen->Task))});
+					}
+				}
+				FlushIfPaused();
+			}
+			else if (Chosen->Kind == 0)
 			{
 				OrderAttackSelected(Chosen->Target);
 			}
@@ -2853,6 +2973,41 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 	}
 	// A building marked to be taken down has no ring of its own (sneed 2026-12-05): its selection ring turns red while it
 	// is selected (UOverseerSubsystem::DrawSelectionHighlight).
+
+	// The player's marks on things (sneed 2026-12-06), always shown in the overseer view: a small red X over a forbidden item
+	// or body, a blue ring round a chunk marked to be hauled.
+	const FColor ForbidColour(230, 40, 35);
+	const FColor HaulColour(70, 150, 255);
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (Drawn >= 4000)
+		{
+			break;
+		}
+		if (!View.forbidden && !View.haulMarked)
+		{
+			continue;
+		}
+		FVector At;
+		if (!Bridge.GetBlendedLocation(View.id, At))
+		{
+			At = Bridge.SimToWorld(View.x, View.y, View.level);
+		}
+		if (View.forbidden)
+		{
+			const FVector Mid = At + FVector(0.0, 0.0, 45.0);
+			const double Half = 9.0;
+			DrawDebugLine(World, Mid + FVector(-Half, -Half, 0.0), Mid + FVector(Half, Half, 0.0), ForbidColour, false, -1.0f, SDPG_Foreground, 2.5f);
+			DrawDebugLine(World, Mid + FVector(-Half, Half, 0.0), Mid + FVector(Half, -Half, 0.0), ForbidColour, false, -1.0f, SDPG_Foreground, 2.5f);
+			++Drawn;
+		}
+		if (View.haulMarked)
+		{
+			DrawDebugCircle(World, At + FVector(0.0, 0.0, 6.0), 42.0f, 24, HaulColour, false, -1.0f, SDPG_Foreground, 2.0f, FVector(1.0, 0.0, 0.0),
+				FVector(0.0, 1.0, 0.0), false);
+			++Drawn;
+		}
+	}
 }
 
 void UOrdersSubsystem::DrawDraftMarkers(const USimSubsystem& Bridge) const
@@ -3710,11 +3865,19 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 							}
 							PlanText = FString::Printf(TEXT("%d planned%s%s"), Preview.plannable, Cost.IsEmpty() ? TEXT("") : TEXT("  -  "), *Cost);
 							bPlanAffordable = Preview.affordable();
+							// A drag that is all red says why (sneed 2026-12-06: "i can't seem to make floors inside a room?").
+							if (Preview.plannable == 0 && !Preview.spots.empty() && !Preview.spots.front().whyNot.empty())
+							{
+								PlanText = FString::Printf(TEXT("Can't: %s"), UTF8_TO_TCHAR(Preview.spots.front().whyNot.c_str()));
+								bPlanAffordable = false;
+								UE_LOG(LogOrders, Log, TEXT("Build drag of %s at level %d: none can be planned (%s)"), UTF8_TO_TCHAR(Def.defName().c_str()),
+									Start.level, *PlanText);
+							}
 						}
 					}
 					ImGui::SameLine(0.0f, 16.0f * Scale);
 					ColonyHud::TextColored(bPlanAffordable ? ColonyHud::Good() : ColonyHud::Warn(), PlanText);
-					if (!bPlanAffordable)
+					if (!bPlanAffordable && !PlanText.StartsWith(TEXT("Can't")))
 					{
 						ColonyHud::Tip(TEXT("Not enough on the map yet: builders wait for more, as in RimWorld"));
 					}

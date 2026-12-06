@@ -87,6 +87,15 @@ struct StackCount {
     int count = 1;
 };
 
+// The player's forbid (RimWorld's; sneed 2026-12-06): the colony's pawns leave this item or corpse alone (no hauling,
+// eating, using, building with it) until it is allowed again. Things are allowed by default.
+struct Forbidden {};
+// The player's "haul things" mark on a thing whose def has `designateHaulable` (stone and slag chunks): those lie where
+// they are until marked, then go to a stockpile that takes them like any item. The mark goes once it is stored.
+struct HaulMarked {};
+// A def whose things wait for the haul mark (ThingMarkCommand) instead of being hauled by themselves.
+bool thingNeedsHaulMark(const Def& def);
+
 // Items and buildings whose def has `stats.maxHitPoints`. Pawns have per-part health instead
 // (Health.h).
 struct HitPoints {

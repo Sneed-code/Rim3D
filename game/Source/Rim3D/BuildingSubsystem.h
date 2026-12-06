@@ -166,6 +166,10 @@ private:
 		TArray<VisualMesh::FPart> Parts;
 		bool bHasSliding = false;
 		float SlideCm = 0.0f;
+		/** A plain door's leaf swings on hinges (sneed 2026-12-06); only one with visual.doorMotion "slide" (the autodoor)
+		 *  slides. HingeCm: the hinge's place along the leaf (the building's own x, cm). */
+		bool bHingedDoor = false;
+		float HingeCm = 0.0f;
 		int32 MaxPieces = 1;
 		float LayerCm = 10.0f;
 		int32 StackLimit = 1;
@@ -236,6 +240,8 @@ private:
 		FVector Direction = FVector::ForwardVector;
 		float SlideCm = 0.0f;
 		float Shown = 0.0f;
+		bool bHinged = false;
+		float HingeCm = 0.0f;
 	};
 
 	/** A turning part (visual.rotor), for the animation. */

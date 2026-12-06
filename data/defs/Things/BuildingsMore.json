@@ -2,6 +2,7 @@
   {
     "defName": "Autodoor", "parent": "Door", "label": "autodoor",
     "visual": {
+      "doorMotion": "slide",
       "sound": { "open": "Door_Open", "close": "Door_Close" },
       "parts": [
         { "shape": "box", "size": [0, 0, 0.8], "at": [0, 0, 2.2], "color": [0.62, 0.68, 0.74], "stuff": true },

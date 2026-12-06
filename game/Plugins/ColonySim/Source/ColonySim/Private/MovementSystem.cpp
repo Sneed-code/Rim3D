@@ -181,33 +181,76 @@ void MovementSystem::step(entt::registry& reg, Map& map) {
     updateDoors(reg, map);
 }
 
-// Each door opens while some pawn needs it and closes `closeDelaySteps` after the last one did.
+// Each door opens while some pawn needs it, starts to close `closeDelaySteps` after the last one did and swings (or, a
+// powered autodoor, slides slowly) shut; needed again while closing, it opens again from where it is.
 void MovementSystem::updateDoors(entt::registry& reg, Map& map) {
     std::sort(doorRequests_.begin(), doorRequests_.end());
+    const int full = doors_.openSteps * Door::kUnits;
     for (const auto [entity, door] : reg.view<Door>().each()) {
         const bool wasOpen = door.open;
+        const int speed = std::max(1, doorSpeed_ ? doorSpeed_(entity) : 1);
         if (std::binary_search(doorRequests_.begin(), doorRequests_.end(), entity)) {
             if (door.open) {
                 door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
-            } else if ((door.progress = static_cast<uint16_t>(door.progress + std::max(1, doorSpeed_ ? doorSpeed_(entity) : 1))) >=
-                       doors_.openSteps) {
-                door.open = true;
-                door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
+            } else {
+                const int now = std::min(full, static_cast<int>(door.progress) + Door::kUnits * speed);
+                door.progress = static_cast<uint16_t>(now);
+                if (now >= full) {
+                    door.open = true;
+                    door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
+                }
             }
         } else if (door.open) {
             if (door.hold > 0) {
                 --door.hold;
             }
             if (door.hold == 0) {
-                door.open = false;
-                door.progress = 0;
+                door.open = false;  // shut to pawns at once; the leaf closes over the next steps
+                door.progress = static_cast<uint16_t>(full);
             }
-        } else {
-            door.progress = 0;
+        } else if (door.progress > 0) {
+            const int steps = speed > 1 ? doors_.autoCloseSteps : doors_.closeSteps;
+            const int fall = std::max(1, (full + steps - 1) / std::max(1, steps));
+            door.progress = static_cast<uint16_t>(std::max(0, static_cast<int>(door.progress) - fall));
         }
         if (door.open != wasOpen) {
             setDoorSight(map, reg.get<Footprint>(entity), door.open);
         }
+    }
+}
+
+// A powered autodoor on the pawn's way within `autoOpenReach` metres starts to open for a friend before it gets there
+// (sneed 2026-12-06): the route ahead is walked in half-metre samples, waypoint to waypoint.
+void MovementSystem::requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map) {
+    float left = doors_.autoOpenReach;
+    float fromX = x;
+    float fromY = y;
+    Entity last = kNoEntity;
+    for (size_t i = mover.next; i < mover.path.size() && left > 0.0f; ++i) {
+        const CellPos to = mover.path[i];
+        if (to.level != level) {
+            break;
+        }
+        const float toX = static_cast<float>(to.x) + 0.5f;
+        const float toY = static_cast<float>(to.y) + 0.5f;
+        const float len = std::sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY));
+        const float walk = std::min(len, left);
+        const int samples = std::max(1, static_cast<int>(std::ceil(walk / 0.5f)));
+        for (int s = 1; s <= samples; ++s) {
+            const float t = len > 1.0e-4f ? walk * static_cast<float>(s) / static_cast<float>(samples) / len : 1.0f;
+            const CellPos c{static_cast<int>(std::floor(fromX + (toX - fromX) * t)), static_cast<int>(std::floor(fromY + (toY - fromY) * t)), level};
+            if (!map.inBounds(c) || map.passage(c) != Passage::Door) {
+                continue;
+            }
+            const Entity door = map.buildingAt(c);
+            if (door != kNoEntity && door != last && doorOpensAhead_(door, pawn)) {
+                requestDoor(door);
+                last = door;
+            }
+        }
+        left -= len;
+        fromX = toX;
+        fromY = toY;
     }
 }
 
@@ -256,6 +299,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         const CellPos here{static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)), a.level};
         if (map.inBounds(here) && map.passage(here) == Passage::Door) {
             requestDoor(map.buildingAt(here));
+        }
+        if (doorOpensAhead_ && !mover.arrived() && !mover.hold) {
+            requestDoorsAhead(a.entity, mover, a.x, a.y, a.level, map);
         }
         if (reg.all_of<PlayerControl>(a.entity) && !mover.climbing(a.level)) {
             // The player's pawn: DirectMoveCommand moved it already (but ClimbCommand's climb is done below). The others steer around it. It

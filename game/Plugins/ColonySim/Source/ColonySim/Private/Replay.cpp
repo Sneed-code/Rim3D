@@ -120,6 +120,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* mark = std::get_if<ThingMarkCommand>(&logged.command)) {
+        j["thing"] = entt::to_integral(mark->thing);
+        j["mark"] = static_cast<int>(mark->mark);
+        j["on"] = mark->on;
+        return j;
+    }
     if (const auto* setRepair = std::get_if<SetRepairCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(setRepair->thing);
         j["repair"] = setRepair->repair;
@@ -128,6 +134,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(workHere->pawn);
         j["cell"] = {workHere->cell.x, workHere->cell.y, workHere->cell.level};
+        if (!workHere->task.empty()) {
+            j["task"] = workHere->task;
+        }
         return j;
     }
     if (const auto* unstuck = std::get_if<UnstuckCommand>(&logged.command)) {
@@ -756,7 +765,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2252,6 +2261,21 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = DraftOrderCommand{static_cast<Entity>(pawn), static_cast<Entity>(target), static_cast<DraftOrder>(order)};
             return true;
         }
+        if (type == "ThingMark") {
+            ThingMarkCommand c;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            int mark = 0;
+            if (!r.integer(j, "thing", thing, where) || !r.integer(j, "mark", mark, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (mark < 0 || mark > static_cast<int>(ThingMark::Haul)) {
+                return r.fail(where + ".mark must be 0 (forbid) or 1 (haul)");
+            }
+            c.thing = static_cast<Entity>(thing);
+            c.mark = static_cast<ThingMark>(mark);
+            out.command = c;
+            return true;
+        }
         if (type == "SetRepair") {
             SetRepairCommand c;
             uint32_t thing = entt::to_integral(kNoEntity);
@@ -2272,8 +2296,11 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !(*cell)[1].is_number_integer() || !(*cell)[2].is_number_integer()) {
                 return r.fail(where + ".cell must be [x, y, level]");
             }
-            out.command = PrioritizeWorkCommand{static_cast<Entity>(pawn),
-                                                CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()}};
+            PrioritizeWorkCommand c{static_cast<Entity>(pawn), CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()}, {}};
+            if (const auto task = j.find("task"); task != j.end() && task->is_string()) {
+                c.task = task->get<std::string>();
+            }
+            out.command = c;
             return true;
         }
         if (type == "Unstuck") {

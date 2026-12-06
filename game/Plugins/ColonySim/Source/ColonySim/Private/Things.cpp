@@ -20,6 +20,10 @@
 
 namespace colony {
 
+bool thingNeedsHaulMark(const Def& def) {
+    return def.flag("designateHaulable", false);
+}
+
 namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.

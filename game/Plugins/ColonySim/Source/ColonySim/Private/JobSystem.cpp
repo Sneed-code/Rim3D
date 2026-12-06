@@ -779,6 +779,13 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
     if (worker == nullptr) {
         return false;
     }
+    // A forbidden item or body (the player's Allow button): the colony's own pawns leave it alone.
+    if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<Forbidden>(target.thing)) {
+        const Faction* side = things_.registry().try_get<Faction>(pawn);
+        if (side == nullptr || side->id == kPlayerFaction) {
+            return true;
+        }
+    }
     const TargetKey key = keyOf(target);
     for (const AvoidTarget& avoid : worker->avoid) {
         const TargetKey other = keyOf(avoid.target);
@@ -1434,7 +1441,67 @@ bool JobSystem::thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out)
     return pickCandidate(pawn, out, -1);
 }
 
-bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error) {
+void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& task, std::vector<WorkCandidate>& found) {
+    // Every work the pawn can do (whatever its priority) that sits on the clicked cell or right beside it.
+    entt::registry& reg = things_.registry();
+    found.clear();
+    const WorkSettings& settings = reg.get<WorkSettings>(pawn);
+    for (size_t w = 0; w < settings.entries.size() && w < workTypes_.size(); ++w) {
+        if (settings.entries[w].disabled) {
+            continue;
+        }
+        for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {
+            if (!task.empty() && task != workTypes_[w].givers[g]->task()) {
+                continue;
+            }
+            candidates_.clear();
+            workTypes_[w].givers[g]->scan(*this, pawn, candidates_);
+            for (WorkCandidate c : candidates_) {
+                const CellPos at = jobsCandidateCell(reg, c);
+                const int dx = at.x - cell.x;
+                const int dy = at.y - cell.y;
+                const int reach = c.target.thing != kNoEntity ? 2 : 1;  // a building's cell is its middle
+                if (std::abs(dx) > reach || std::abs(dy) > reach || avoiding(pawn, c.target)) {
+                    continue;  // too far from the click, or forbidden
+                }
+                c.workType = static_cast<uint16_t>(w);
+                c.giver = static_cast<uint16_t>(g);
+                c.distSq = static_cast<float>(dx * dx + dy * dy);
+                found.push_back(c);
+            }
+        }
+    }
+    candidates_.clear();
+}
+
+std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, CellPos cell) {
+    std::vector<WorkHereOption> options;
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn) || health_.incapacitated(pawn) ||
+        reg.all_of<PlayerControl>(pawn) || reg.all_of<Fighter>(pawn)) {
+        return options;
+    }
+    std::vector<WorkCandidate> found;
+    collectWorkHere(pawn, cell, std::string(), found);
+    std::sort(found.begin(), found.end(), [](const WorkCandidate& a, const WorkCandidate& b) { return jobsCandidateAfter(b, a); });
+    // One line per task (the closest target of each), in the order of how close it is to the click.
+    for (const WorkCandidate& c : found) {
+        const std::string task = workTypes_[c.workType].givers[c.giver]->task();
+        if (std::any_of(options.begin(), options.end(), [&](const WorkHereOption& o) { return o.task == task; })) {
+            continue;
+        }
+        WorkHereOption o;
+        o.workType = workTypes_[c.workType].def;
+        o.task = task;
+        o.target = c.target.thing;
+        o.targetDef = jobsCandidateDef(reg, c);
+        o.cell = jobsCandidateCell(reg, c);
+        options.push_back(std::move(o));
+    }
+    return options;
+}
+
+bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, const std::string& task) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
         error = "that isn't a pawn who works";
@@ -1448,32 +1515,9 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error) {
         error = "that pawn is drafted or steered";
         return false;
     }
-    // Every work the pawn can do (whatever its priority) that sits on the clicked cell or right beside it; the closest
-    // to the click wins.
-    const WorkSettings& settings = reg.get<WorkSettings>(pawn);
+    // The closest work to the click wins (only the chosen task's, when the menu named one).
     std::vector<WorkCandidate> found;
-    for (size_t w = 0; w < settings.entries.size() && w < workTypes_.size(); ++w) {
-        if (settings.entries[w].disabled) {
-            continue;
-        }
-        for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {
-            candidates_.clear();
-            workTypes_[w].givers[g]->scan(*this, pawn, candidates_);
-            for (WorkCandidate c : candidates_) {
-                const CellPos at = jobsCandidateCell(reg, c);
-                const int dx = at.x - cell.x;
-                const int dy = at.y - cell.y;
-                const int reach = c.target.thing != kNoEntity ? 2 : 1;  // a building's cell is its middle
-                if (std::abs(dx) > reach || std::abs(dy) > reach) {
-                    continue;
-                }
-                c.workType = static_cast<uint16_t>(w);
-                c.giver = static_cast<uint16_t>(g);
-                c.distSq = static_cast<float>(dx * dx + dy * dy);
-                found.push_back(c);
-            }
-        }
-    }
+    collectWorkHere(pawn, cell, task, found);
     if (found.empty()) {
         candidates_.clear();
         error = "there is no work there this pawn can do";

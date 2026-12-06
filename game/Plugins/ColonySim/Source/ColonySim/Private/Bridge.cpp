@@ -45,6 +45,8 @@ const char* bridgeLateCommandName() {
         return "PrioritizeWork";
     } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
         return "SetRepair";
+    } else if constexpr (std::is_same_v<Type, ThingMarkCommand>) {
+        return "ThingMark";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
         return "DraftOrder";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {

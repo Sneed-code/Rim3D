@@ -32,15 +32,30 @@ namespace
 	constexpr double LettersBannerSeconds = 6.0;  // the banner across the top
 	constexpr int32 LettersKept = 40;
 	constexpr int32 LettersTabsShown = 8;
+	constexpr double LettersFadeSeconds = 3.0;  // a tab fades out slowly at the end of its time
 
+	// Colour coded by kind (sneed 2026-12-06: white text for a cargo pod, a good event).
 	ImVec4 LettersKindColour(uint8 Kind)
 	{
 		switch (Kind)
 		{
 		case 0: return ImVec4(0.86f, 0.22f, 0.20f, 1.0f);  // big threat: red
 		case 1: return ImVec4(0.95f, 0.55f, 0.18f, 1.0f);  // bad: orange
-		case 3: return ImVec4(0.30f, 0.58f, 0.95f, 1.0f);  // good: blue
-		default: return ImVec4(0.55f, 0.62f, 0.70f, 1.0f); // neutral: grey-blue
+		case 3: return ImVec4(0.96f, 0.96f, 0.96f, 1.0f);  // good (a cargo pod, a wanderer): white
+		default: return ImVec4(0.55f, 0.75f, 0.95f, 1.0f); // neutral: light blue
+		}
+	}
+
+	// How long a letter's tab stays at the right edge, in real seconds whatever the game speed (sneed 2026-12-06: a cargo pod
+	// 20 s, nothing ever stays for good, the longest a minute), then it fades over LettersFadeSeconds.
+	double LettersTabSeconds(uint8 Kind)
+	{
+		switch (Kind)
+		{
+		case 0: return 60.0;
+		case 1: return 45.0;
+		case 3: return 20.0;
+		default: return 30.0;
 		}
 	}
 
@@ -364,7 +379,8 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 		ImGui::PopStyleColor();
 	}
 
-	// The stack of letters at the right edge, newest on top: hover for the text, right-click puts one away.
+	// The stack of letters at the right edge, newest on top: hover for the text, right-click puts one away. Each goes by itself
+	// after its time (LettersTabSeconds, real time), fading at the end; the one under the mouse waits.
 	if (Letters.Num() > 0)
 	{
 		const float TabWide = 190.0f * Scale;
@@ -372,11 +388,19 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 		int32 Shown = 0;
 		for (int32 I = Letters.Num() - 1; I >= 0 && Shown < LettersTabsShown; --I, ++Shown)
 		{
-			const FLetter& Letter = Letters[I];
+			FLetter& Letter = Letters[I];
+			if (Now - Letter.ShownAt > LettersTabSeconds(Letter.Kind) + LettersFadeSeconds)
+			{
+				--Shown;  // its time is up: no tab (still in the Events window's list)
+				continue;
+			}
 			const ImVec4 Colour = LettersKindColour(Letter.Kind);
+			const double Left = LettersTabSeconds(Letter.Kind) + LettersFadeSeconds - (Now - Letter.ShownAt);
+			const float Fade = static_cast<float>(FMath::Clamp(Left / LettersFadeSeconds, 0.0, 1.0));
 			ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - TabWide - 8.0f * Scale, Y), ImGuiCond_Always);
 			ImGui::SetNextWindowSize(ImVec2(TabWide, 0.0f), ImGuiCond_Always);
-			ImGui::SetNextWindowBgAlpha(0.80f);
+			ImGui::SetNextWindowBgAlpha(0.80f * Fade);
+			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, Fade);
 			ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(Colour.x, Colour.y, Colour.z, 0.8f));
 			const FString Id = FString::Printf(TEXT("##LetterTab%d"), I);
 			const ImGuiWindowFlags Flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
@@ -387,6 +411,8 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 				ImGui::TextColored(Colour, "%s", TCHAR_TO_UTF8(*Letter.Title));
 				if (ImGui::IsWindowHovered())
 				{
+					// Being read: its time stands still (and it comes back from a fade).
+					Letter.ShownAt = FMath::Max(Letter.ShownAt, Now - LettersTabSeconds(Letter.Kind) * 0.75);
 					ImGui::BeginTooltip();
 					ImGui::PushTextWrapPos(420.0f * Scale);
 					ImGui::TextUnformatted(TCHAR_TO_UTF8(*Letter.Text));
@@ -419,6 +445,7 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 			}
 			ImGui::End();
 			ImGui::PopStyleColor();
+			ImGui::PopStyleVar();
 			if (bRemove)
 			{
 				Letters.RemoveAt(I);

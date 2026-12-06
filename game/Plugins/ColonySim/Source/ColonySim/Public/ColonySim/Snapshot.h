@@ -201,6 +201,11 @@ struct ThingView {
     bool markedForDeconstruct = false;
     bool unowned = false;   // not the colony's (Unowned: wreckage, ruins, a siege's works): never repaired
     bool noRepair = false;  // R switched repair off (NoRepair); otherwise constructors repair it when damaged
+    // The Allow and Haul buttons (ThingMarkCommand): forbidden (a small X over it in the overseer view), and for a thing that
+    // waits for the haul mark (needsHaulMark: chunks), whether it has it (a blue circle).
+    bool forbidden = false;
+    bool needsHaulMark = false;
+    bool haulMarked = false;
     // M ordered it moved (MovePlan): where its footprint will start and which way it will face.
     bool moving = false;
     CellPos moveTo;

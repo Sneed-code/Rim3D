@@ -1145,6 +1145,12 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// Click a wall, fence or other building: "Build copy" and what can be built into it, as big tiles bottom left
 	// (sneed 2026-12-04, BuildIntoBar.h).
 	BuildIntoBar::Draw(GetWorld(), Bridge, (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0) ? Selection.Thing : colony::kNoEntity, Scale);
+	// Items and bodies: the Allow tile; chunks: Haul things (sneed 2026-12-06), same corner.
+	{
+		TArray<colony::Entity> Picked;
+		GetSelectedThings(Picked);
+		BuildIntoBar::DrawMarks(GetWorld(), Bridge, Picked, Scale);
+	}
 
 	// Key hints, bottom right, only while the key list is switched on (F1, or Menu > Key list). No folded "F1 keys" box any
 	// more (sneed 2026-11-25).
