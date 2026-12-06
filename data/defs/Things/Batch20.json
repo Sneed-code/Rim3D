@@ -195,6 +195,59 @@
      0,
      0.6
     ]
+   },
+   "moving": {
+    "anims": "CruiseMissileLauncher",
+    "parts": [
+     {
+      "part": "Erector",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_Erector/SM_CruiseMissileLauncher_Erector.SM_CruiseMissileLauncher_Erector"
+     },
+     {
+      "part": "ClampL1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampL1/SM_CruiseMissileLauncher_ClampL1.SM_CruiseMissileLauncher_ClampL1"
+     },
+     {
+      "part": "ClampL2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampL2/SM_CruiseMissileLauncher_ClampL2.SM_CruiseMissileLauncher_ClampL2"
+     },
+     {
+      "part": "ClampL3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampL3/SM_CruiseMissileLauncher_ClampL3.SM_CruiseMissileLauncher_ClampL3"
+     },
+     {
+      "part": "ClampR1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampR1/SM_CruiseMissileLauncher_ClampR1.SM_CruiseMissileLauncher_ClampR1"
+     },
+     {
+      "part": "ClampR2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampR2/SM_CruiseMissileLauncher_ClampR2.SM_CruiseMissileLauncher_ClampR2"
+     },
+     {
+      "part": "ClampR3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_ClampR3/SM_CruiseMissileLauncher_ClampR3.SM_CruiseMissileLauncher_ClampR3"
+     },
+     {
+      "part": "Umbilical",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_Umbilical/SM_CruiseMissileLauncher_Umbilical.SM_CruiseMissileLauncher_Umbilical"
+     },
+     {
+      "part": "Hatch",
+      "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileLauncher_Hatch/SM_CruiseMissileLauncher_Hatch.SM_CruiseMissileLauncher_Hatch"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Raise",
+      "when": "fueled",
+      "hold": true
+     },
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
    }
   },
   "stats": {
@@ -230,7 +283,7 @@
   "researchPrerequisite": "CruiseMissiles",
   "description": "A 10-metre long-range cruise missile with a massive high-explosive warhead, crated for the launcher. Handle with care.",
   "visual": {
-   "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissile/SM_CruiseMissile.SM_CruiseMissile",
+   "mesh": "/Game/Rim3D/Generated/Buildings/CruiseMissileItem/SM_CruiseMissileItem.SM_CruiseMissileItem",
    "layer": 0.3,
    "parts": [
     {
@@ -409,7 +462,43 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveEggCluster",
+    "parts": [
+     {
+      "part": "Egg01",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg01/SM_HiveEggCluster_Egg01.SM_HiveEggCluster_Egg01"
+     },
+     {
+      "part": "Egg02",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg02/SM_HiveEggCluster_Egg02.SM_HiveEggCluster_Egg02"
+     },
+     {
+      "part": "Egg03",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg03/SM_HiveEggCluster_Egg03.SM_HiveEggCluster_Egg03"
+     },
+     {
+      "part": "Egg04",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg04/SM_HiveEggCluster_Egg04.SM_HiveEggCluster_Egg04"
+     },
+     {
+      "part": "Egg05",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg05/SM_HiveEggCluster_Egg05.SM_HiveEggCluster_Egg05"
+     },
+     {
+      "part": "Egg06",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggCluster_Egg06/SM_HiveEggCluster_Egg06.SM_HiveEggCluster_Egg06"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 60,
@@ -491,7 +580,43 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveTunnelMouth",
+    "parts": [
+     {
+      "part": "Petal1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal1/SM_HiveTunnelMouth_Petal1.SM_HiveTunnelMouth_Petal1"
+     },
+     {
+      "part": "Petal2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal2/SM_HiveTunnelMouth_Petal2.SM_HiveTunnelMouth_Petal2"
+     },
+     {
+      "part": "Petal3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal3/SM_HiveTunnelMouth_Petal3.SM_HiveTunnelMouth_Petal3"
+     },
+     {
+      "part": "Petal4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal4/SM_HiveTunnelMouth_Petal4.SM_HiveTunnelMouth_Petal4"
+     },
+     {
+      "part": "Petal5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal5/SM_HiveTunnelMouth_Petal5.SM_HiveTunnelMouth_Petal5"
+     },
+     {
+      "part": "Petal6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveTunnelMouth_Petal6/SM_HiveTunnelMouth_Petal6.SM_HiveTunnelMouth_Petal6"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 200,
@@ -532,7 +657,31 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveCocoon",
+    "parts": [
+     {
+      "part": "Stalk",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon_Stalk/SM_HiveCocoon_Stalk.SM_HiveCocoon_Stalk"
+     },
+     {
+      "part": "Cord",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon_Cord/SM_HiveCocoon_Cord.SM_HiveCocoon_Cord"
+     },
+     {
+      "part": "Cocoon",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveCocoon_Cocoon/SM_HiveCocoon_Cocoon.SM_HiveCocoon_Cocoon"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 50,
@@ -696,7 +845,43 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveGlowPodCluster",
+    "parts": [
+     {
+      "part": "Stalk1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk1/SM_HiveGlowPodCluster_Stalk1.SM_HiveGlowPodCluster_Stalk1"
+     },
+     {
+      "part": "Stalk2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk2/SM_HiveGlowPodCluster_Stalk2.SM_HiveGlowPodCluster_Stalk2"
+     },
+     {
+      "part": "Stalk3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk3/SM_HiveGlowPodCluster_Stalk3.SM_HiveGlowPodCluster_Stalk3"
+     },
+     {
+      "part": "Stalk4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk4/SM_HiveGlowPodCluster_Stalk4.SM_HiveGlowPodCluster_Stalk4"
+     },
+     {
+      "part": "Stalk5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk5/SM_HiveGlowPodCluster_Stalk5.SM_HiveGlowPodCluster_Stalk5"
+     },
+     {
+      "part": "Stalk6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster_Stalk6/SM_HiveGlowPodCluster_Stalk6.SM_HiveGlowPodCluster_Stalk6"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 30,
@@ -778,7 +963,27 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveEggSingle",
+    "parts": [
+     {
+      "part": "Shell",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggSingle_Shell/SM_HiveEggSingle_Shell.SM_HiveEggSingle_Shell"
+     },
+     {
+      "part": "Lid",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggSingle_Lid/SM_HiveEggSingle_Lid.SM_HiveEggSingle_Lid"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 30,
@@ -983,7 +1188,23 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveSporeVent",
+    "parts": [
+     {
+      "part": "Lid",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveSporeVent_Lid/SM_HiveSporeVent_Lid.SM_HiveSporeVent_Lid"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 40,
@@ -1065,7 +1286,43 @@
       0.25
      ]
     }
-   ]
+   ],
+   "moving": {
+    "anims": "HiveLarvaPods",
+    "parts": [
+     {
+      "part": "Pod1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod1/SM_HiveLarvaPods_Pod1.SM_HiveLarvaPods_Pod1"
+     },
+     {
+      "part": "Pod2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod2/SM_HiveLarvaPods_Pod2.SM_HiveLarvaPods_Pod2"
+     },
+     {
+      "part": "Pod3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod3/SM_HiveLarvaPods_Pod3.SM_HiveLarvaPods_Pod3"
+     },
+     {
+      "part": "Pod4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod4/SM_HiveLarvaPods_Pod4.SM_HiveLarvaPods_Pod4"
+     },
+     {
+      "part": "Pod5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod5/SM_HiveLarvaPods_Pod5.SM_HiveLarvaPods_Pod5"
+     },
+     {
+      "part": "Pod6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/HiveLarvaPods_Pod6/SM_HiveLarvaPods_Pod6.SM_HiveLarvaPods_Pod6"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
   },
   "stats": {
    "maxHitPoints": 15,
