@@ -199,6 +199,8 @@ TEST_CASE("Steam geysers: about five on a standard map, and a geothermal generat
     // Off the vent: refused; right over it: planned, and the geyser makes way.
     CHECK_FALSE(sim.construction().whyNotBlueprint(gen, DefId{}, CellPos{rect.minX + 1, rect.minY, 0}, Rot4::North).empty());
     CHECK(sim.construction().whyNotBlueprint(gen, DefId{}, CellPos{rect.minX, rect.minY, 0}, Rot4::North) == "");
+    std::string unlockError;
+    CHECK(sim.research().unlock("GeothermalPower", unlockError));
     sim.submit(PlaceBlueprintCommand{"GeothermalGenerator", "", CellPos{rect.minX, rect.minY, 0}, Rot4::North});
     sim.step();
     CHECK(sim.construction().siteAt(CellPos{rect.minX, rect.minY, 0}) != kNoEntity);
