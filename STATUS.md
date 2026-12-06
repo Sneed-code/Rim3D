@@ -1,6 +1,14 @@
 # Status
 
-Updated 2026-12-06.
+Updated 2026-12-07.
+
+Long hair settles and stays still (sneed, 2026-12-07; Unreal; `hair-physics.md`): **thin strands lying on the body, shoulders
+or face no longer pulse and vibrate**. They were pushed out of the body's collision and pulled back by their own springs
+every frame, forever, also while paused (pause stops the colony, not the breathing). Now once the head has been still for
+0.6 s the hair's damping and its friction on skin and cloth rise (`Pawns.StrandHairRest*`), so it comes to rest where
+gravity puts it and stays; any movement gives it its normal swing back at once. **No more resets in play**: a long stall
+now carries the hair along with the body for that frame instead of putting it back to its grown shape, and the near/far
+detail switch has a metre's margin (flicking at the edge rebuilt the simulation).
 
 Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock left by a dead update, one whose process
 number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the
