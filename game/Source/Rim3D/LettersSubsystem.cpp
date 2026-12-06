@@ -159,7 +159,16 @@ void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
 		return;
 	}
 	UStaticMesh* Mesh = nullptr;
-	if (UBuildingSubsystem* Buildings = World->GetSubsystem<UBuildingSubsystem>())
+	// One of the three Codex cargo pods (sneed 2026-12-06: small, medium and large), picked by the landing cell so the same
+	// drop always looks the same; the transport pod's model if they aren't imported yet.
+	{
+		static const TCHAR* const PodNames[] = {TEXT("CargoPodSmall"), TEXT("CargoPodMedium"), TEXT("CargoPodLarge")};
+		const TCHAR* const Name = PodNames[static_cast<uint32>(HashCombine(GetTypeHash(CellX), GetTypeHash(CellY))) % 3u];
+		Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Buildings/%s/SM_%s.SM_%s"), Name, Name, Name), nullptr,
+			LOAD_NoWarn | LOAD_Quiet);
+	}
+	UBuildingSubsystem* Buildings = Mesh ? nullptr : World->GetSubsystem<UBuildingSubsystem>();
+	if (Buildings)
 	{
 		const colony::DefId PodDef = Sim->defs().idOf("Things", "TransportPod");
 		Mesh = PodDef.valid() ? Buildings->GetWholeMesh(PodDef, colony::DefId()) : nullptr;
