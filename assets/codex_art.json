@@ -3247,7 +3247,8 @@
     "Petal4",
     "Petal5",
     "Petal6"
-   ]
+   ],
+   "turn": "none"
   },
   "HiveCocoon": {
    "kind": "building",
@@ -3323,10 +3324,6 @@
     0.4,
     0.4,
     0.65
-   ],
-   "parts": [
-    "Shell",
-    "Lid"
    ]
   },
   "HiveJellyGlobs": {
@@ -3412,7 +3409,8 @@
     "ClampR3",
     "Umbilical",
     "Hatch"
-   ]
+   ],
+   "keepOrigin": true
   },
   "CruiseMissile": {
    "kind": "building",
@@ -8413,28 +8411,6 @@
    "art": {
     "name": "HiveEggSingle",
     "fbx": "assets/raw/codex/HiveEggSingle/HiveEggSingle_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/HiveEggSingle",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "HiveEggSingle",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "HiveEggSingle_Shell",
-    "fbx": "assets/raw/codex/HiveEggSingle/HiveEggSingle_Shell_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/HiveEggSingle",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "HiveEggSingle",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "HiveEggSingle_Lid",
-    "fbx": "assets/raw/codex/HiveEggSingle/HiveEggSingle_Lid_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/HiveEggSingle",
     "normalOpenGL": true

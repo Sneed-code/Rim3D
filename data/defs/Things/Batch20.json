@@ -193,7 +193,7 @@
     "socket": [
      0,
      0,
-     0.6
+     0.8
     ]
    },
    "moving": {
@@ -237,11 +237,6 @@
      }
     ],
     "play": [
-     {
-      "clip": "Raise",
-      "when": "fueled",
-      "hold": true
-     },
      {
       "clip": "Idle",
       "when": "always",
@@ -963,27 +958,7 @@
       0.25
      ]
     }
-   ],
-   "moving": {
-    "anims": "HiveEggSingle",
-    "parts": [
-     {
-      "part": "Shell",
-      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggSingle_Shell/SM_HiveEggSingle_Shell.SM_HiveEggSingle_Shell"
-     },
-     {
-      "part": "Lid",
-      "mesh": "/Game/Rim3D/Generated/Buildings/HiveEggSingle_Lid/SM_HiveEggSingle_Lid.SM_HiveEggSingle_Lid"
-     }
-    ],
-    "play": [
-     {
-      "clip": "Idle",
-      "when": "always",
-      "loop": true
-     }
-    ]
-   }
+   ]
   },
   "stats": {
    "maxHitPoints": 30,
