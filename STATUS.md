@@ -6,6 +6,9 @@ Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock le
 number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the
 lock is always released when an update ends (also at exit). The desktop bat does the same.
 
+Update window fix (sneed, 2026-12-06; `tools/update.py`): clicking inside the update window no longer freezes it (Quick Edit
+is switched off for that window only).
+
 Batch 20 (sneed, 2026-12-06; sim, Unreal, data; `monsters.md` "Tunnel wyrm", `artillery.md` "Cruise missile"): **a
 cruise missile launcher** (build it, load a missile, fire it anywhere on the map; it climbs, flies out and dives in for
 a 16 m blast with a fireball), and raiders may fire one at you from 6 km away. **The Incinerator** flamethrower throws
