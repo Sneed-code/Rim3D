@@ -1,9 +1,10 @@
-# Ideogram (budget 15k tris, 2048 textures)
-Game use: the **ideogram**, a 1x1 cell standing symbol / totem placed near an altar or in a meeting room: decoration
+# Ideogram (budget 30k tris, 2048 textures)
+Game use: the **ideogram**, a 3x3 cell monument: a big standing symbol placed near an altar or in a meeting place: decoration
 and a ritual focus. ORIGINAL design, a colony's own emblem: NOT the symbol of any real religion, nation or brand.
 ## Size and shape
-- A **standing emblem on a post**, 1 x 1 m footprint, **2.10 m tall**: a squared **hardwood post** set in a stepped
-  stone base, carrying at the top a **0.75 m wrought-iron and brass emblem**: an abstract design of a ring crossed by
+- A **standing emblem on a plinth**, **3 x 3 m** footprint, **3.4 m tall**: a stepped round stone plinth (2.8 m across,
+  three low steps colonists can stand on), a squared **hardwood post** rising from it, carrying at the top a **1.6 m
+  wrought-iron and brass emblem**: an abstract design of a ring crossed by
   a stylised falling star / comet trail with three radiating rays (the colonists' crash-landing turned into a sign),
   riveted and hand-forged; ribbons and strings of small shells and beads tied below it, fluttering cloth strips.
 - Materials: weathered teak with deep grain and cracks, rust on the iron, patinated brass with bright worn edges,

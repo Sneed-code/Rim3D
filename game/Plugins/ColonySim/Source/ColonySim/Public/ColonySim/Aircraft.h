@@ -90,6 +90,14 @@ struct AircraftSpec {
     float stepUp = 0.35f;
     float crashSpeed = 6.0f;
     float wheelRadius = 0.32f;
+    // A two-wheeler (the motorcycle, sneed 2026-12-06): it leans INTO a turn (atan of the sideways g, up to `maxLean`
+    // degrees) instead of rolling out of it, and parked with no rider it rests on its stand, tipped `parkRoll` degrees.
+    bool lean = false;
+    float maxLean = 50.0f;
+    float parkRoll = 0.0f;
+    // A ground vehicle with a `gun` (the technical): the rider's look turns the turret (up to `turretYawMax` either side)
+    // and raises the gun (`gunPitchMin` to `gunPitchMax`); the trigger fires it along that aim.
+    bool groundGun = false;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
