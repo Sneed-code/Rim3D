@@ -633,10 +633,10 @@ bool UBlastFxSubsystem::SpawnNapalmStream(const FVector& Muzzle, const FVector& 
 	const FVector Along = (Target - Muzzle).GetSafeNormal();
 	// The liquid itself: bright orange-yellow gel drops, small and close together along the rope, stretched along their
 	// flight so they read as a pouring stream; each trails a thin tongue of flame and a little black smoke.
-	const int32 Drops = 14;
-	for (int32 I = 0; I < Drops; ++I)
+	const int32 NumDrops = 14;
+	for (int32 I = 0; I < NumDrops; ++I)
 	{
-		const float Lead = Seconds * static_cast<float>(I) / Drops;
+		const float Lead = Seconds * static_cast<float>(I) / NumDrops;
 		FSprite& Gel = Add(EKind::Fire);
 		Gel.Age = -Lead;
 		Gel.Position = Muzzle;
