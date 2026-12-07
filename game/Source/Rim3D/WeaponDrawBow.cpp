@@ -328,7 +328,11 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// After a shot the hand keeps hold of its point while the draw eases forward (BowPull above), so it comes back from the
 	// cheek to the set point with the new arrow; once the bow is lowered (loaded and not up) the hold fades.
 	const bool bComingBack = bInHands && bHand && (!bLoaded || IsBowDrawing(View, bControlled) || Shown.bBowHooked);
-	if (!bComingBack)
+	if (!bInHands)
+	{
+		Shown.BowHandBack = 0.0f;  // put away or swapped: the next bow starts with its hand free
+	}
+	else if (!bComingBack)
 	{
 		Shown.BowHandBack = FMath::FInterpConstantTo(Shown.BowHandBack, 0.0f, Delta, BowHandBackFadeRate);
 	}
