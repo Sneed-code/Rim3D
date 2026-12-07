@@ -1,0 +1,204 @@
+{
+"comment": "MetaHuman ARKit mapping pose asset (MetaHumanCharacter plugin, read by the MetaHumanDump commandlet): for each ARKit shape, the MetaHuman raw face controls (CTRL_expressions.<name>) it sets. Used by tools/makehuman/mh_faceshapes.py.",
+"poses": {
+"EyeBlinkLeft": {
+"eyeBlinkL": 1
+},
+"EyeLookDownLeft": {
+"eyeLookDownL": 1
+},
+"EyeLookInLeft": {
+"eyeLookRightL": 1
+},
+"EyeLookOutLeft": {
+"eyeLookLeftL": 1
+},
+"EyeLookUpLeft": {
+"eyeLookUpL": 1
+},
+"EyeSquintLeft": {
+"eyeSquintInnerL": 1
+},
+"EyeWideLeft": {
+"eyeWidenL": 1
+},
+"EyeBlinkRight": {
+"eyeBlinkR": 1
+},
+"EyeLookDownRight": {
+"eyeLookDownR": 1
+},
+"EyeLookInRight": {
+"eyeLookLeftR": 1
+},
+"EyeLookOutRight": {
+"eyeLookRightR": 1
+},
+"EyeLookUpRight": {
+"eyeLookUpR": 1
+},
+"EyeSquintRight": {
+"eyeSquintInnerR": 1
+},
+"EyeWideRight": {
+"eyeWidenR": 1
+},
+"JawForward": {
+"jawFwd": 0.999
+},
+"JawLeft": {
+"jawLeft": 1
+},
+"JawRight": {
+"jawRight": 1
+},
+"JawOpen": {
+"jawOpen": 1
+},
+"MouthFunnel": {
+"mouthFunnelUL": 1,
+"mouthFunnelUR": 1,
+"mouthFunnelDL": 1,
+"mouthFunnelDR": 1
+},
+"MouthPucker": {
+"mouthLipsPurseUL": 1,
+"mouthLipsPurseUR": 1,
+"mouthLipsPurseDL": 1,
+"mouthLipsPurseDR": 1,
+"mouthLipsTowardsUL": 0.412,
+"mouthLipsTowardsUR": 0.412,
+"mouthLipsTowardsDL": 0.412,
+"mouthLipsTowardsDR": 0.412,
+"mouthFunnelUL": 0.752,
+"mouthFunnelUR": 0.752,
+"mouthFunnelDL": 0.752,
+"mouthFunnelDR": 0.752
+},
+"MouthLeft": {
+"mouthLeft": 1
+},
+"MouthRight": {
+"mouthRight": 1
+},
+"MouthSmileLeft": {
+"mouthCornerPullL": 1
+},
+"MouthSmileRight": {
+"mouthCornerPullR": 1,
+"mouthDimpleR": 0.003
+},
+"MouthFrownLeft": {
+"mouthCornerDepressL": 1
+},
+"MouthFrownRight": {
+"mouthCornerDepressR": 1
+},
+"MouthDimpleLeft": {
+"mouthDimpleL": 1
+},
+"MouthDimpleRight": {
+"mouthDimpleR": 1
+},
+"MouthStretchLeft": {
+"mouthStretchL": 1
+},
+"MouthStretchRight": {
+"mouthStretchR": 1
+},
+"MouthRollLower": {
+"mouthUpperLipRollInL": 0.499,
+"mouthUpperLipRollInR": 0.499,
+"mouthLowerLipRollInL": 1,
+"mouthLowerLipRollInR": 1
+},
+"MouthRollUpper": {
+"mouthUpperLipRollInL": 0.998,
+"mouthUpperLipRollInR": 0.998
+},
+"MouthShrugLower": {
+"jawChinRaiseDL": 1,
+"jawChinRaiseDR": 1
+},
+"MouthShrugUpper": {
+"jawChinRaiseUL": 1,
+"jawChinRaiseUR": 1
+},
+"MouthPressLeft": {
+"mouthPressUL": 1,
+"mouthPressDL": 1
+},
+"MouthPressRight": {
+"mouthPressUR": 1,
+"mouthPressDR": 1
+},
+"MouthLowerDownLeft": {
+"mouthLowerLipDepressL": 1
+},
+"MouthLowerDownRight": {
+"mouthLowerLipDepressR": 1
+},
+"MouthUpperUpLeft": {
+"mouthUpperLipRaiseL": 1
+},
+"MouthUpperUpRight": {
+"mouthUpperLipRaiseR": 1
+},
+"BrowDownLeft": {
+"browDownL": 1,
+"browLateralL": 0.031
+},
+"BrowDownRight": {
+"browDownR": 1,
+"browLateralL": 0.031
+},
+"BrowInnerUp": {
+"browLateralL": 1,
+"browLateralR": 1,
+"browRaiseInL": 1,
+"browRaiseInR": 1
+},
+"BrowOuterUpLeft": {
+"browLateralL": 0.031,
+"browRaiseInL": 1,
+"browRaiseOuterL": 1
+},
+"BrowOuterUpRight": {
+"browLateralL": 0.031,
+"browRaiseInR": 1,
+"browRaiseOuterR": 1
+},
+"CheekPuff": {
+"browLateralL": 0.031,
+"mouthCheekBlowL": 1,
+"mouthCheekBlowR": 1,
+"mouthLipsBlowL": 1,
+"mouthLipsBlowR": 1
+},
+"CheekSquintLeft": {
+"browLateralL": 0.031,
+"eyeCheekRaiseL": 1
+},
+"CheekSquintRight": {
+"browLateralL": 0.031,
+"eyeCheekRaiseR": 1
+},
+"NoseSneerLeft": {
+"browLateralL": 0.031,
+"noseWrinkleL": 1,
+"tongueRollDown": -0.0049
+},
+"NoseSneerRight": {
+"browLateralL": 0.031,
+"noseWrinkleR": 1
+},
+"TongueOut": {
+"browLateralL": 0.031,
+"tongueDown": 0.826,
+"tongueRight": 0.07,
+"tongueOut": 0.769,
+"tongueRollDown": 0.2473,
+"tongueWide": 0.628
+}
+}
+}

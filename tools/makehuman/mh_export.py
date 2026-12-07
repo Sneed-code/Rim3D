@@ -83,6 +83,9 @@ try:
             if name.startswith("{faceunits}/"):
                 import faceunits
                 path = faceunits.find(places["faceunits"], name.split("/", 1)[1])
+            # "{mhfaces}/jawOpen": MetaHuman's version of an ARKit shape on the base mesh (mh_faceshapes.py, in Git).
+            elif name.startswith("{mhfaces}/"):
+                path = os.path.join(repo, "assets", "mh_faceshapes", name.split("/", 1)[1] + ".target")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:

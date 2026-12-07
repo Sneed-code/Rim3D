@@ -1,6 +1,10 @@
 # Status
 
-Updated 2026-12-06.
+Updated 2026-12-07.
+
+MetaHuman eyes, expressions and face shapes merged (sneed, 2026-12-07; Unreal, tools): the three tick boxes on the
+character screen (**METAHUMAN EYES**, **METAHUMAN EXPRESSIONS**, **METAHUMAN FACE SHAPES**, all off by default) are now
+on main. The eyes work had sat unmerged on its branch; the face shapes proof rode on top of it.
 
 Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock left by a dead update, one whose process
 number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the
@@ -116,6 +120,13 @@ Set blueprint, drag over walls, doors, furniture and floors (built or planned), 
 a file outside the save games, so every game has it. Up to 25 saved ones show as buttons bottom left; pick one, R turns
 it, click to paste it as plans. **A selected thing's order keys win** over the Build menu's letters (C cancels a
 selected plan even with the Structure tiles open), and **dragging a zone or building no longer drops the selection**.
+
+MetaHuman face shapes, proof (sneed, 2026-12-04; tools, data, Unreal; `faces-mocap.md` "MetaHuman face shapes"): a third
+tick box on the character screen, **METAHUMAN FACE SHAPES** (off by default, works with MetaHuman eyes and expressions):
+the face moves with MetaHuman's own shapes for ARKit's 52 curves (51; mouth-close keeps the old one), copied onto our own
+MakeHuman head from MetaHuman's face rig (Epic's Ada DNA file, wrapped in the cloud by `tools/makehuman/mh_faceshapes.py`),
+built as `Face_MH_<curve>` morphs on both creator bases. Smoke `newgame` shoots six faces (woman, man, tiny, huge, old,
+dark) with the old and the new shapes. Waiting on sneed's test before any second pass.
 
 Melee stamina (sneed, 2026-12-04; `SoulsRules.json`): a light (quick) attack now costs 20 stamina and a heavy (strong) one
 30 (was 10 and 20); fighters also never learn a "nobody's target" pawn (the Debug battle's you) as an enemy from a blow.
