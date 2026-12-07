@@ -15,6 +15,17 @@
     "newMoonShare": 0.4,
     "color": [0.62, 0.74, 1.0]
   },
+  "gasGiant": {
+    "comment": "Sky.GasGiant (Settings > Graphics, sneed 2026-12-07; docs/design/sky.md 'Gas giant'). Hangs still (tidally locked) at this bearing and height, this wide (Jupiter from Io is 19 degrees). Its light on the ground is the sunlight it throws back (albedo, its size, a Lambert sphere's phase) times lightScale (1 is the full real value, about 1,700 lux at full phase). surfaceLux lights its own disc on screen. dayHours: one turn of its bands.",
+    "azimuthDeg": 200.0,
+    "elevationDeg": 38.0,
+    "diameterDeg": 20.0,
+    "albedo": 0.52,
+    "lightScale": 0.3,
+    "surfaceLux": 4000.0,
+    "dayHours": 10.0,
+    "lightColor": [1.0, 0.9, 0.78]
+  },
   "skyLight": {
     "day": 1.0,
     "night": 1.0,
