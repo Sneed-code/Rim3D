@@ -4903,10 +4903,31 @@ void ASimPawnActor::StartRagdoll(const FVector& Impulse)
 	{
 		bSoftTissueBeforeRagdoll = Soft->IsSoftTissueEnabled();
 	}
+	// Weighed (sneed 2026-12-07): the physics asset's parts keep their shares (from their volumes) and are scaled so the
+	// whole body weighs BodyMassKg, so it lands, rolls and knocks into things as heavy as it is.
+	{
+		float AssetKg = 0.0f;
+		for (const FBodyInstance* Instance : Body->Bodies)
+		{
+			AssetKg += Instance && Instance->IsInstanceSimulatingPhysics() ? Instance->GetBodyMass() : 0.0f;
+		}
+		if (AssetKg > 0.01f)
+		{
+			const float Scale = BodyMassKg / AssetKg;
+			for (FBodyInstance* Instance : Body->Bodies)
+			{
+				if (Instance && Instance->IsInstanceSimulatingPhysics())
+				{
+					Instance->SetMassOverride(Instance->GetBodyMass() * Scale, true);
+				}
+			}
+			++RagdollsWeighed;
+		}
+	}
 	Body->WakeAllRigidBodies();
 	if (!Impulse.IsNearlyZero())
 	{
-		Body->AddImpulse(Impulse, NAME_None, true);
+		Body->AddImpulse(Impulse * GetPushShare(), NAME_None, true);
 	}
 }
 
@@ -5158,7 +5179,7 @@ void ASimPawnActor::PushRagdoll(const FVector& Centre, float RadiusCm, float Spe
 		const double Into = FVector::DotProduct(Out, RagdollGroundNormal);
 		Out = Out - RagdollGroundNormal * FMath::Min(Into, 0.0) + RagdollGroundNormal * 0.35;
 		Out = Out.GetSafeNormal(UE_SMALL_NUMBER, RagdollGroundNormal);
-		Instance->AddImpulse(Out * (SpeedCmPerSecond * (1.0 - Away / RadiusCm)), true);
+		Instance->AddImpulse(Out * (SpeedCmPerSecond * GetPushShare() * (1.0 - Away / RadiusCm)), true);
 	}
 	bRagdollBlastThrown = true;
 	BlastFlesh(Centre, SpeedCmPerSecond * 0.5f, RadiusCm);
@@ -5197,7 +5218,7 @@ void ASimPawnActor::PushRagdollAt(const FVector& At, const FVector& Impulse)
 	const FName Bone = Body->FindClosestBone(At, nullptr, 0.0f, true);
 	Body->WakeAllRigidBodies();
 	// The ground takes what drives a lying body down into it: only the part along or away from the ground is kept.
-	FVector Push = Impulse;
+	FVector Push = Impulse * GetPushShare();  // sized for a 70 kg person: a heavier body moves less
 	const double Into = FVector::DotProduct(Push, RagdollGroundNormal);
 	if (Into < 0.0)
 	{
@@ -5427,4 +5448,24 @@ void ASimPawnActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		MetaHuman->Destroy();
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void ASimPawnActor::PushRagdollMomentum(const FVector& Direction, float KgMetresPerSecond)
+{
+	if (!bRagdoll || !Body || !Body->IsSimulatingPhysics() || KgMetresPerSecond <= 0.0f)
+	{
+		return;
+	}
+	FVector Push = Direction.GetSafeNormal() * (KgMetresPerSecond / BodyMassKg * 100.0f);  // m/s to cm/s on every part
+	const double Into = FVector::DotProduct(Push, RagdollGroundNormal);
+	if (Into < 0.0)
+	{
+		Push -= RagdollGroundNormal * Into;
+	}
+	Body->WakeAllRigidBodies();
+	Body->AddImpulse(Push, NAME_None, true);
+	RagdollSeconds = 0.0f;
+	RagdollStillSeconds = 0.0f;
+	RagdollCreepSeconds = 0.0f;
+	++RagdollHitPushes;
 }

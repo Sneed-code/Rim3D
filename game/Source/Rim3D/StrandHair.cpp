@@ -77,14 +77,23 @@ namespace
 		TEXT("Seconds: in a frame longer than this (a load, a stall) strand hair is carried along with the body as it is, feeling ")
 		TEXT("none of that frame's movement, instead of being flung by one long step. It is never put back to its resting shape ")
 		TEXT("(sneed 2026-12-07: hair must never reset)."));
-	TAutoConsoleVariable<float> GStrandHairStillSpeed(TEXT("Pawns.StrandHairStillSpeed"), 6.0f,
+	TAutoConsoleVariable<float> GStrandHairStillSpeed(TEXT("Pawns.StrandHairStillSpeed"), 14.0f,
 		TEXT("cm a second: while the head moves slower than this (and turns slower than Pawns.StrandHairStillTurn) for ")
 		TEXT("Pawns.StrandHairStillDelay seconds, strand hair settles: its bend and stretch damping and its friction on the body rise ")
 		TEXT("to Pawns.StrandHairRestDamping and Pawns.StrandHairRestFriction, so strands lying on the skin, shoulders or face stop ")
 		TEXT("pulsing against the collision and stay where they came to rest (sneed 2026-12-07: thin strands vibrated non-stop, even ")
 		TEXT("paused). Any movement puts the hair's own settings back at once; the shape it rests in is gravity's, nothing is reset."));
-	TAutoConsoleVariable<float> GStrandHairStillTurn(TEXT("Pawns.StrandHairStillTurn"), 12.0f,
+	TAutoConsoleVariable<float> GStrandHairStillTurn(TEXT("Pawns.StrandHairStillTurn"), 25.0f,
 		TEXT("Degrees a second: the head turning faster than this is movement (Pawns.StrandHairStillSpeed)."));
+	// sneed 2026-12-07 ("standing still and breathing can make long hair just randomly pulse periodically"): an idle's sway
+	// or a breath now and then went over the old 6 cm/s, and each time the settled hair was let go at once, its springs
+	// released together: a pulse every idle cycle. The head's speed is now smoothed, the limits sit above an idle's sway, and
+	// only real movement (Pawns.StrandHairWakeSpeed) lets go at once; anything less eases the hair back over a second.
+	TAutoConsoleVariable<float> GStrandHairWakeSpeed(TEXT("Pawns.StrandHairWakeSpeed"), 45.0f,
+		TEXT("cm a second (smoothed): the head moving faster than this, or turning three times Pawns.StrandHairStillTurn, gives ")
+		TEXT("settled strand hair its own physics back at once; slower movement eases it back over Pawns.StrandHairWakeSeconds."));
+	TAutoConsoleVariable<float> GStrandHairWakeSeconds(TEXT("Pawns.StrandHairWakeSeconds"), 1.0f,
+		TEXT("Seconds settled strand hair takes to get its own physics back after a small movement (Pawns.StrandHairWakeSpeed)."));
 	TAutoConsoleVariable<float> GStrandHairStillDelay(TEXT("Pawns.StrandHairStillDelay"), 0.6f,
 		TEXT("Seconds of stillness before strand hair settles (Pawns.StrandHairStillSpeed); it eases in over as long again."));
 	TAutoConsoleVariable<float> GStrandHairRestDamping(TEXT("Pawns.StrandHairRestDamping"), 0.08f,
@@ -1420,18 +1429,36 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 		const FVector HeadAt = HeadBone.IsNone() ? Body->GetComponentLocation() : Body->GetSocketLocation(HeadBone);
 		const FQuat HeadTurn = HeadBone.IsNone() ? Body->GetComponentQuat() : Body->GetSocketQuaternion(HeadBone);
 		bool bStill = false;
+		bool bWake = false;
 		if (Wearer.bHaveFrame && DeltaTime > 0.0f && !bHitch)
 		{
 			const float Speed = static_cast<float>(FVector::Dist(HeadAt, Wearer.LastHead)) / DeltaTime;
 			const float Turn = FMath::RadiansToDegrees(HeadTurn.AngularDistance(Wearer.LastHeadTurn)) / DeltaTime;
-			bStill = Speed < GStrandHairStillSpeed.GetValueOnGameThread() && Turn < GStrandHairStillTurn.GetValueOnGameThread() && Want >= 1.0f;
+			// Smoothed over about a quarter of a second: one quick frame of an idle's sway is not movement.
+			const float Smooth = 1.0f - FMath::Exp(-DeltaTime / 0.25f);
+			Wearer.HeadSpeed += (Speed - Wearer.HeadSpeed) * Smooth;
+			Wearer.HeadTurnRate += (Turn - Wearer.HeadTurnRate) * Smooth;
+			const float StillTurn = GStrandHairStillTurn.GetValueOnGameThread();
+			bStill = Wearer.HeadSpeed < GStrandHairStillSpeed.GetValueOnGameThread() && Wearer.HeadTurnRate < StillTurn && Want >= 1.0f;
+			bWake = Wearer.HeadSpeed > GStrandHairWakeSpeed.GetValueOnGameThread() || Wearer.HeadTurnRate > 3.0f * StillTurn || Want < 1.0f;
 		}
 		Wearer.LastHead = HeadAt;
 		Wearer.LastHeadTurn = HeadTurn;
 		const float StillDelay = FMath::Max(0.01f, GStrandHairStillDelay.GetValueOnGameThread());
 		Wearer.StillFor = bStill ? Wearer.StillFor + DeltaTime : 0.0f;
-		// Moving: the hair's own settings at once. Still: eased in after the delay.
-		Wearer.Rest = Wearer.StillFor < StillDelay ? 0.0f : FMath::Min(1.0f, Wearer.Rest + DeltaTime / StillDelay);
+		// Really moving: the hair's own settings at once. A little movement: eased back. Still: eased in after the delay.
+		if (bWake)
+		{
+			Wearer.Rest = 0.0f;
+		}
+		else if (Wearer.StillFor < StillDelay)
+		{
+			Wearer.Rest = FMath::Max(0.0f, Wearer.Rest - DeltaTime / FMath::Max(0.05f, GStrandHairWakeSeconds.GetValueOnGameThread()));
+		}
+		else
+		{
+			Wearer.Rest = FMath::Min(1.0f, Wearer.Rest + DeltaTime / StillDelay);
+		}
 		Wearer.LastFrame = Frame;
 		Wearer.bHaveFrame = true;
 		// Down at once (the spin is felt from its first frame), back up smoothly.

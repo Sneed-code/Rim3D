@@ -115,6 +115,8 @@ private:
 		FQuat LastHeadTurn = FQuat::Identity;
 		float StillFor = 0.0f;  // seconds the head has been still
 		float Rest = 0.0f;  // how settled the hair is (0 its own physics, 1 fully settled)
+		float HeadSpeed = 0.0f;  // the head's speed (cm/s) and turn (deg/s), smoothed over a fraction of a second
+		float HeadTurnRate = 0.0f;
 		int32 ForcedLod = -2;  // the LOD last forced on its strands (-1 Unreal's own pick by screen size, -2 not set yet)
 	};
 	TArray<FWearer> Wearers;

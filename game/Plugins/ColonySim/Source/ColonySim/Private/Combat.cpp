@@ -45,6 +45,9 @@ struct CombatModel {
         int burstGap = 0;  // steps
         float accuracy[4] = {1.0f, 1.0f, 1.0f, 1.0f};  // touch, short, medium, long
         float recoil = 0.0f;
+        // ours: how fast its kick wears off, times the rules' recoilKickRecoveryPerStep (`recoilRecoveryFactor`; sneed
+        // 2026-12-07: the pump shotgun's view "flicks down instantly", 0.35 brings it back over about 2 s).
+        float kickRecoveryFactor = 1.0f;
         float spreadFactor = 1.0f;  // ours: times the gun's whole spray (accuracy cone and the recoil it builds up)
         bool store = false;  // sneed's cooldown bursts: the shots are a store refilled by the cooldown (no magazine)
         // ours: a charged shot (`charge` block: maxSeconds held gives maxDamageFactor times the damage).
@@ -555,6 +558,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 g.accuracy[i] = combatNum(def, acc[i], 1.0);
             }
             g.recoil = combatNum(def, "recoilPerShot", 0.0);
+            g.kickRecoveryFactor = std::max(0.01f, static_cast<float>(def.number("recoilRecoveryFactor", 1.0)));
             g.spreadFactor = std::max(0.0f, static_cast<float>(def.number("spreadFactor", 1.0)));
             g.magazine = g.store ? 0 : std::max(0, static_cast<int>(def.integer("magazineSize", 0)));
             g.reloadTime = std::max(0, static_cast<int>(std::lround(def.number("reloadTime"))));
@@ -838,6 +842,20 @@ CombatSystem::CombatSystem(Things& things, Map& map, HealthSystem& health)
         }
         const Posture& posture = reg.get<Posture>(pawn);
         return posture.stance != Stance::Prone;
+    });
+    // A wreck's lying footprint: its `race.wreckRadiusM`, else a little more than its standing body (a fallen machine lies
+    // stretched out over more ground than it stood on).
+    motion_->setWreckRadius([this](Entity pawn) {
+        const entt::registry& reg = things_.registry();
+        if (!health_.incapacitated(pawn) || reg.all_of<HandCarried>(pawn)) {
+            return 0.0f;
+        }
+        const Thing* thing = reg.try_get<Thing>(pawn);
+        if (thing == nullptr || !thing->def.valid() || !things_.defs().get(thing->def).flag("race.mechanical")) {
+            return 0.0f;
+        }
+        const float own = static_cast<float>(things_.defs().get(thing->def).number("race.wreckRadiusM", 0.0));
+        return own > 0.0f ? own : motion_->bodyRadius(pawn) * 1.6f;
     });
     motion_->setRadius([this](Entity pawn) {
         const Thing* thing = things_.registry().try_get<Thing>(pawn);
@@ -1379,7 +1397,9 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
     // The player's crosshair on something past the gun's range (the ground far behind, the sky: sneed 2026-12-04, "it
     // fires too high ... I can't even hit something 5 m in front of me"): straight along the line to it, falling on its
     // way, never lobbed; so is a point out of reach. Bows only: a grenade launcher is meant to lob its shell.
-    const bool playerBow = player && gun->drawSeconds > 0.0f;
+    // A thrown pila too (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): it was lobbed at
+    // 45 degrees whenever the crosshair was on the ground behind the target.
+    const bool playerBow = player && (gun->drawSeconds > 0.0f || !gun->throwClip.empty());
     const bool straight = playerBow && gun->range > 0.0f && flat > gun->range;
     if (g > 0.0f && !straight) {
         const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
@@ -4251,11 +4271,17 @@ void CombatSystem::stepKicks() {
         // Held for a moment after a shot, then it drops straight back toward the aim.
         if (kick.sinceShot > model_->kickHold && (kick.up != 0.0f || kick.side != 0.0f)) {
             const float length = std::sqrt(kick.up * kick.up + kick.side * kick.side);
-            if (length <= model_->kickRecovery) {
+            float recovery = model_->kickRecovery;
+            if (const Gear* kickGear = reg.try_get<Gear>(pawn); kickGear != nullptr && kickGear->weapon != kNoEntity && reg.valid(kickGear->weapon)) {
+                if (const CombatModel::Gun* kickGun = model_->gun(reg.get<Thing>(kickGear->weapon).def); kickGun != nullptr) {
+                    recovery *= kickGun->kickRecoveryFactor;
+                }
+            }
+            if (length <= recovery) {
                 kick.up = 0.0f;
                 kick.side = 0.0f;
             } else {
-                const float scale = 1.0f - model_->kickRecovery / length;
+                const float scale = 1.0f - recovery / length;
                 kick.up *= scale;
                 kick.side *= scale;
             }

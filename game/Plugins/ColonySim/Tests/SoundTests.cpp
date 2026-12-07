@@ -428,14 +428,14 @@ TEST_CASE("sound: melee blows sound by what strikes what") {
     e.type = EventType::MeleeHit;
     e.hit = ProjectileHitKind::Pawn;
     e.message = "hit";
-    // Blunt blows on flesh by the weapon's stuff (or its def): a wooden club thuds, a steel one or a mace smacks.
+        // sneed 2026-12-07: every blunt weapon in flesh is the meaty set, whatever it is made of.
     e.def = club;
-    CHECK(soundMeleeCue(db, e) == "Hit_Wood_Flesh");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blunt_Flesh");
     e.stuff = steel;
-    CHECK(soundMeleeCue(db, e) == "Hit_Steel_Flesh");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blunt_Flesh");
     e.stuff = DefId{};
     e.def = mace;
-    CHECK(soundMeleeCue(db, e) == "Hit_Steel_Flesh");
+    CHECK(soundMeleeCue(db, e) == "Hit_Blunt_Flesh");
     // A light blade in flesh (sneed 2026-11-28): the knife, the gladius and the reaper's arms pick from sneed's own set;
     // a heavier blade sounds like itself.
     e.def = knife;
@@ -623,6 +623,17 @@ TEST_CASE("sound: bullets and arrows sound by what they strike") {
     CHECK(soundImpactCue(db, hit) == "Arrow_Stone");
     hit.hit = ProjectileHitKind::Building;
     hit.struckStuff = db.idOf("Things", "WoodLog");
+    CHECK(soundImpactCue(db, hit) == "Arrow_Wood");
+
+    // A pila (sneed 2026-12-07): its steel point rings on plate (and a machine, struck as armour), drives into flesh, and
+    // otherwise lands like an arrow.
+    hit.def = db.idOf("Projectiles", "Spear_Pila");
+    hit.struckStuff = DefId{};
+    hit.hit = ProjectileHitKind::Armor;
+    CHECK(soundImpactCue(db, hit) == "Pila_Steel");
+    hit.hit = ProjectileHitKind::Pawn;
+    CHECK(soundImpactCue(db, hit) == "Pila_Flesh");
+    hit.hit = ProjectileHitKind::Plant;
     CHECK(soundImpactCue(db, hit) == "Arrow_Wood");
 
     // A bullet off rock whines away a quarter of the time, decided by the hit itself.

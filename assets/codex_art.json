@@ -2931,6 +2931,12 @@
    "def": "Apparel_PackJump",
    "turn": "none",
    "keepOrigin": true,
+   "dropIslands": [
+    {
+     "object": "Pack",
+     "belowY": -0.05
+    }
+   ],
    "parts": [
     "FlameL",
     "FlameR"

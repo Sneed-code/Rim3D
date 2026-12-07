@@ -1816,6 +1816,11 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     blow *= swingDamage(pawn) * combat_.traitMeleeDamage(pawn);  // melee skill (real-time-combat.md) and traits (Wimp)
     if (m.kind != SoulsAttack::None) {
         blow *= souls_.kinds[static_cast<size_t>(m.kind)].damage;  // a heavy, charged or jumping blow (souls-combat.md)
+        if (soulsStringEnds(pawn, m)) {
+            if (const SoulsMoveset* lastSet = soulsSetFor(pawn, SoulsAttack::Light); lastSet != nullptr) {
+                blow *= lastSet->stringLastDamage;  // a string's finishing blow (sneed 2026-12-07: one-handed +50%)
+            }
+        }
     }
     // An impale (sneed 2026-11-28) is the blow that kills: through the chest, its own share of the weapon's blow.
     const MeleeFinisher* impale = m.finisher != 0 && m.finisher <= rules_.finishers.size() && rules_.finishers[m.finisher - 1].impale

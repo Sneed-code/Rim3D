@@ -185,7 +185,7 @@
         }
       },
       "OneHand": {
-        "comment": "sneed 2026-12-04 (one-handed weapons, with or without a shield on the other arm: a three-attack quick combo like the two-handers' Witcher 3 strings, a bit faster, stepping forward with every blow, no snap back at the end; the strong attack a strong diagonal swipe): every one-handed weapon (the OneHand and Club styles). Light attacks are strings of three: 1 the axe pack's own three-blow combo (forehand, backhand, overhead chop), 2 the sword-and-shield three-cut combo (high cut down, rising backhand, overhead), each blow the clip's whole follow-through flowing into the next (stringChainShare 1), at about 1.15 times the clips' own pace (two-handers 1.0); each light blow steps in 0.9 m by the hit (lightAdvance 1.5). The heavy is the big diagonal slash from high right to low left, 1.8 times a light blow. Clips measured frame by frame (docs/design/souls-combat.md 'One-handed strings').",
+        "comment": "sneed 2026-12-04 (one-handed weapons, with or without a shield on the other arm: a three-attack quick combo like the two-handers' Witcher 3 strings, a bit faster, stepping forward with every blow, no snap back at the end; the strong attack a strong diagonal swipe; sneed 2026-12-07: the final blow of the combo does 50% more, stringLastDamage 1.5): every one-handed weapon (the OneHand and Club styles). Light attacks are strings of three: 1 the axe pack's own three-blow combo (forehand, backhand, overhead chop), 2 the sword-and-shield three-cut combo (high cut down, rising backhand, overhead), each blow the clip's whole follow-through flowing into the next (stringChainShare 1), at about 1.15 times the clips' own pace (two-handers 1.0); each light blow steps in 0.9 m by the hit (lightAdvance 1.5). The heavy is the big diagonal slash from high right to low left, 1.8 times a light blow. Clips measured frame by frame (docs/design/souls-combat.md 'One-handed strings').",
         "weapons": ["Melee_Gladius", "Melee_Plasmasword"],
         "styles": ["OneHand", "Club"],
         "speed": 0.75,
@@ -196,6 +196,7 @@
         "stringResetSteps": 120,
         "lightAdvance": 1.5,
         "lightSpeed": 0.88,
+        "stringLastDamage": 1.5,
         "stringChainShare": 1.0,
         "stringBlendSteps": 5,
         "heavyVsLight": 1.8,

@@ -2,6 +2,17 @@
 
 Updated 2026-12-07.
 
+Combat polish and body weights (sneed, 2026-12-07; sim, Unreal, data, tools; `bows.md`, `body-weights.md`): **every bow**
+puts the next arrow in the hand nock first, and the hand carries it back to the set; a click during that draws as soon as
+it is on the string. **The pila** flies flat past its range (a 10 m throw hits), does double damage, hits with 4 kg of
+momentum (stagger, corpse and wreck shoves) and has its own sounds, steel on a mech's plates too. **Gun range**: Space
+after dying starts the range again. **One-hand weapons**: the last blow of the string does 50% more. **Blunt hits on
+flesh** play one of 6 meaty thuds, only on contact. **Pistol**: steadier move to aim, support hand higher and on the grip.
+**Minigun** at rest: left arm out of the body. **Hair**: breathing and idle sway no longer wake the settled hair. **Jet
+pack**: harness straps cut off, pack stays where it was on the back. **Pump shotgun**: the view comes back from the kick
+slowly. **Mech wrecks are solid** for their lying size. **Weights**: every race has `race.massKg`
+(`ColonySim/BodyMass.h`); ragdolls, wreck ragdolls, blasts and hits use them without touching motion.
+
 Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
 toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,
 farms, digs and doctors **50% faster**, the right tool in hand for each job (hammer, hacksaw, wrench, chisel, shovel,
