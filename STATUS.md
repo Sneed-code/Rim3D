@@ -12,6 +12,13 @@ turns and rests on its side stand, **a buggy**, and **a technical** (a pickup wi
 look). Furniture: bookcase, book, Game of Ur table, small altar, ideogram. Models: 3 Neon vehicles and 8 Codex jobs
 (the toolbox, two tool sets split into 16 tools by `codex_prep.py` "from/only/originAt", the furniture), all in;
 the motorcycle's raked fork and kickstand hinge come from its rig; smoke `aircraft` has a batch 21 phase.
+Long hair settles and stays still (sneed, 2026-12-07; Unreal; `hair-physics.md`): **thin strands lying on the body, shoulders
+or face no longer pulse and vibrate**. They were pushed out of the body's collision and pulled back by their own springs
+every frame, forever, also while paused (pause stops the colony, not the breathing). Now once the head has been still for
+0.6 s the hair's damping and its friction on skin and cloth rise (`Pawns.StrandHairRest*`), so it comes to rest where
+gravity puts it and stays; any movement gives it its normal swing back at once. **No more resets in play**: a long stall
+now carries the hair along with the body for that frame instead of putting it back to its grown shape, and the near/far
+detail switch has a metre's margin (flicking at the edge rebuilt the simulation).
 
 MetaHuman eyes, expressions and face shapes merged (sneed, 2026-12-07; Unreal, tools): the three tick boxes on the
 character screen (**METAHUMAN EYES**, **METAHUMAN EXPRESSIONS**, **METAHUMAN FACE SHAPES**, all off by default) are now
