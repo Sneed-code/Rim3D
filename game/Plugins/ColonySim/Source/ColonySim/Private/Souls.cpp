@@ -336,7 +336,7 @@ float MeleeSystem::staminaShare(Entity pawn) const {
     return std::clamp(stamina(pawn) / souls_.staminaMax, 0.0f, 1.0f);
 }
 
-bool MeleeSystem::spendStamina(Entity pawn, float points) {
+bool MeleeSystem::spendStamina(Entity pawn, float points, StaminaUse use) {
     entt::registry& reg = things_.registry();
     if (!souls_.enabled || !reg.valid(pawn)) {
         return true;
@@ -348,6 +348,8 @@ bool MeleeSystem::spendStamina(Entity pawn, float points) {
     if (s->value <= 0.0f) {
         return false;
     }
+    // Wooden and prosthetic limbs are hard work, mechanical and better ones save effort (artificial-limbs.md).
+    points *= health_.limbStaminaFactor(pawn, use != StaminaUse::Legs, use != StaminaUse::Arms);
     s->value = std::max(0.0f, s->value - std::max(0.0f, points));
     s->lastUse = now();
     return true;
@@ -904,7 +906,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         clip = motion.clip(set->attackClips.front());  // the moveset's clips aren't measured yet: the style's own
     }
     const SoulsKind& rule = souls_.kinds[k];
-    if (!spendStamina(pawn, rule.stamina)) {
+    if (!spendStamina(pawn, rule.stamina, StaminaUse::Arms)) {
         return fail("out of stamina");
     }
     // The blade: the hardest-hitting sweeping tool (a sword's edge), else the hardest-hitting.
@@ -1628,7 +1630,8 @@ bool MeleeSystem::soulsStepWindup(Entity pawn, Melee& m) {
         if (m.chargeSteps >= souls_.minChargeSteps) {
             m.kind = SoulsAttack::Charged;
             spendStamina(pawn, std::max(0.0f, souls_.kinds[static_cast<size_t>(SoulsAttack::Charged)].stamina -
-                                                  souls_.kinds[static_cast<size_t>(SoulsAttack::Heavy)].stamina));
+                                                  souls_.kinds[static_cast<size_t>(SoulsAttack::Heavy)].stamina),
+                         StaminaUse::Arms);
             const int rest = std::max(1, m.stepsLeft);
             prepareDefense(m.target, pawn, rest, m.seed ^ 0xC4A8ULL);
         }

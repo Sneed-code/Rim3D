@@ -931,7 +931,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
         }
         Melee probe;
         probe.weaponTool = weapon;
-        spendStamina(pawn, soulsCost(pawn, probe));
+        spendStamina(pawn, soulsCost(pawn, probe), StaminaUse::Arms);
     }
     Melee& m = reg.get_or_emplace<Melee>(pawn);
     m.kind = SoulsAttack::None;

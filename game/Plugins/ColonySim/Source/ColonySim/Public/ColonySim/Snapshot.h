@@ -408,6 +408,10 @@ struct ThingView {
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
+    // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
+    // and a bit per slot (1 << slot) for one broken at 0 hit points: Unreal draws the fitted limb, and a broken one hangs limp.
+    uint8_t limbTiers[4] = {0, 0, 0, 0};
+    uint8_t limbsBroken = 0;
     // Focus and footwork (docs/design/focus.md): the swing under way goes down at a body on the ground (a downward poke,
     // smash or hack); the pawn it is locked on to (it faces it; the player's lock-on camera follows it when focusPlayer);
     // stepping round or back from its enemy (a strafe or back step, facing the focus); what it does about enemies.

@@ -445,15 +445,6 @@
     "ComponentSpacerStack"
    ]
   },
-  "BionicArm": {
-   "kind": "item",
-   "def": "BionicArm",
-   "size": [
-    0.75,
-    0.15,
-    0.12
-   ]
-  },
   "Melee_Monosword": {
    "kind": "gun"
   },
@@ -530,15 +521,6 @@
     1,
     0.4,
     1.0
-   ]
-  },
-  "BionicLeg": {
-   "kind": "item",
-   "def": "BionicLeg",
-   "size": [
-    1.0,
-    0.2,
-    0.15
    ]
   },
   "Grenade_EMP": {
@@ -1183,15 +1165,6 @@
     0.09
    ]
   },
-  "PegLeg": {
-   "kind": "item",
-   "def": "PegLeg",
-   "size": [
-    0.55,
-    0.14,
-    0.14
-   ]
-  },
   "InsectJelly": {
    "kind": "item",
    "def": "InsectJelly",
@@ -1334,24 +1307,6 @@
     0.161,
     0.161,
     0.18
-   ]
-  },
-  "ProstheticArm": {
-   "kind": "item",
-   "def": "ProstheticArm",
-   "size": [
-    0.718,
-    0.301,
-    0.118
-   ]
-  },
-  "ProstheticLeg": {
-   "kind": "item",
-   "def": "ProstheticLeg",
-   "size": [
-    0.942,
-    0.319,
-    0.197
    ]
   },
   "BionicEye": {
@@ -3460,6 +3415,96 @@
   },
   "Chitinid_Warrior": {
    "kind": "creature"
+  },
+  "Limb_PegLeg": {
+   "kind": "item",
+   "def": "PegLeg",
+   "size": [
+    0.98,
+    0.2,
+    0.18
+   ]
+  },
+  "Limb_WoodenArm": {
+   "kind": "item",
+   "def": "WoodenArm",
+   "size": [
+    0.78,
+    0.16,
+    0.14
+   ]
+  },
+  "Limb_ProstheticArm": {
+   "kind": "item",
+   "def": "ProstheticArm",
+   "size": [
+    0.78,
+    0.16,
+    0.14
+   ]
+  },
+  "Limb_ProstheticLeg": {
+   "kind": "item",
+   "def": "ProstheticLeg",
+   "size": [
+    0.98,
+    0.2,
+    0.18
+   ]
+  },
+  "Limb_MechanicalArm": {
+   "kind": "item",
+   "def": "MechanicalArm",
+   "size": [
+    0.78,
+    0.16,
+    0.14
+   ]
+  },
+  "Limb_MechanicalLeg": {
+   "kind": "item",
+   "def": "MechanicalLeg",
+   "size": [
+    0.98,
+    0.2,
+    0.18
+   ]
+  },
+  "Limb_BionicArm": {
+   "kind": "item",
+   "def": "BionicArm",
+   "size": [
+    0.78,
+    0.16,
+    0.14
+   ]
+  },
+  "Limb_BionicLeg": {
+   "kind": "item",
+   "def": "BionicLeg",
+   "size": [
+    0.98,
+    0.2,
+    0.18
+   ]
+  },
+  "Limb_ArchotechArm": {
+   "kind": "item",
+   "def": "ArchotechArm",
+   "size": [
+    0.78,
+    0.16,
+    0.14
+   ]
+  },
+  "Limb_ArchotechLeg": {
+   "kind": "item",
+   "def": "ArchotechLeg",
+   "size": [
+    0.98,
+    0.2,
+    0.18
+   ]
   }
  },
  "buildings": [
@@ -3986,18 +4031,6 @@
    }
   },
   {
-   "def": "BionicArm",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "BionicArm",
-    "fbx": "assets/raw/codex/BionicArm/BionicArm_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/BionicArm",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
-   }
-  },
-  {
    "def": "DoubleBed",
    "credit": "Codex (our own model)",
    "art": {
@@ -4075,18 +4108,6 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Barricade",
     "normalOpenGL": true
-   }
-  },
-  {
-   "def": "BionicLeg",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "BionicLeg",
-    "fbx": "assets/raw/codex/BionicLeg/BionicLeg_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/BionicLeg",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
    }
   },
   {
@@ -5051,17 +5072,6 @@
    }
   },
   {
-   "def": "PegLeg",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PegLeg",
-    "fbx": "assets/raw/codex/PegLeg/PegLeg_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PegLeg",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "InsectJelly",
    "credit": "Codex (our own model)",
    "art": {
@@ -5234,28 +5244,6 @@
     "fbx": "assets/raw/codex/SleeperShard/SleeperShard_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/SleeperShard",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ProstheticArm",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ProstheticArm",
-    "fbx": "assets/raw/codex/ProstheticArm/ProstheticArm_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ProstheticArm",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ProstheticLeg",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ProstheticLeg",
-    "fbx": "assets/raw/codex/ProstheticLeg/ProstheticLeg_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ProstheticLeg",
     "normalOpenGL": true
    }
   },
@@ -8764,6 +8752,116 @@
     "fbx": "assets/raw/codex/CruiseMissileItem/CruiseMissileItem_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/CruiseMissileItem",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PegLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_PegLeg",
+    "fbx": "assets/raw/codex/Limb_PegLeg/Limb_PegLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_PegLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WoodenArm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_WoodenArm",
+    "fbx": "assets/raw/codex/Limb_WoodenArm/Limb_WoodenArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_WoodenArm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ProstheticArm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_ProstheticArm",
+    "fbx": "assets/raw/codex/Limb_ProstheticArm/Limb_ProstheticArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_ProstheticArm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ProstheticLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_ProstheticLeg",
+    "fbx": "assets/raw/codex/Limb_ProstheticLeg/Limb_ProstheticLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_ProstheticLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechanicalArm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_MechanicalArm",
+    "fbx": "assets/raw/codex/Limb_MechanicalArm/Limb_MechanicalArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_MechanicalArm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechanicalLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_MechanicalLeg",
+    "fbx": "assets/raw/codex/Limb_MechanicalLeg/Limb_MechanicalLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_MechanicalLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BionicArm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_BionicArm",
+    "fbx": "assets/raw/codex/Limb_BionicArm/Limb_BionicArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_BionicArm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BionicLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_BionicLeg",
+    "fbx": "assets/raw/codex/Limb_BionicLeg/Limb_BionicLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_BionicLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ArchotechArm",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_ArchotechArm",
+    "fbx": "assets/raw/codex/Limb_ArchotechArm/Limb_ArchotechArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_ArchotechArm",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ArchotechLeg",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Limb_ArchotechLeg",
+    "fbx": "assets/raw/codex/Limb_ArchotechLeg/Limb_ArchotechLeg_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Limb_ArchotechLeg",
     "normalOpenGL": true
    }
   }

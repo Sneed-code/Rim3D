@@ -62,6 +62,7 @@ enum class JobType : uint8_t {
     RepairBuilding,    // walk beside a damaged building and put its hit points back (docs/design/construction.md "Repair")
     MoveBuilding,      // uninstall a building the player is moving, walk to its new place and install it there ("Moving")
     AffectRoof,        // walk to a cell in a roof area and build the roof over it, or take it off (docs/design/roofs.md "Roof areas")
+    RepairLimb,        // walk to a colonist (or stay, for one's own) and mend its damaged artificial limb (docs/design/artificial-limbs.md)
 };
 
 COLONY_API const char* jobTypeName(JobType type);

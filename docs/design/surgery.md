@@ -39,7 +39,8 @@ everything under it:
 - the parts under it (foot, toes, hand, fingers) work at full and can't be hit (`PartCondition::Covered`);
 - fitting one over a **lost** part tends the lost part (it stops bleeding and hurting); fitting over a **wounded** part clears the
   wounds on it and what is under it;
-- if the artificial part's hit points run out it is destroyed like a natural part: the part is lost, the artificial part is gone;
+- if the artificial part's hit points run out it is destroyed like a natural part: the part is lost, the artificial part is gone.
+  A whole artificial arm or leg (`wholeLimb`) on a living pawn breaks instead and stays on (`artificial-limbs.md`);
 - `HealthSystem::partCondition(pawn, part)` says Whole, Missing, Under, Covered or Fitted; `installPart`, `uninstallPart`,
   `removePart`, `botch` do the changes; the report lists `addedParts` and leaves a fitted part out of `missingParts`.
 

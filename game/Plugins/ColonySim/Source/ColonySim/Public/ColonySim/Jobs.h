@@ -789,6 +789,9 @@ private:
     bool failCheckRescue(Entity pawn, Job& job, std::string& why);
     bool failCheckBedRest(Entity pawn, Job& job, std::string& why);
     bool failCheckOperate(Entity pawn, Job& job, std::string& why);
+    // RepairLimb (artificial-limbs.md): `thing` the patient (the pawn itself for its own limb), `bill` the body part of the limb.
+    bool failCheckRepairLimb(Entity pawn, Job& job, std::string& why);
+    StepResult limbRepairWork(Entity pawn, Job& job, std::string& why);
     StepResult operateGoto(Entity pawn, Job& job, std::string& why);
     StepResult operatePickUp(Entity pawn, Job& job, std::string& why);
     StepResult operateDeposit(Entity pawn, Job& job, std::string& why);

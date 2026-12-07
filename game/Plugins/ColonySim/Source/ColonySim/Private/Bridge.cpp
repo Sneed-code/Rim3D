@@ -533,6 +533,8 @@ const char* eventTypeName(EventType type) {
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::BurrowEmerged: return "BurrowEmerged";
         case EventType::MissileLaunched: return "MissileLaunched";
+        case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";
+        case EventType::ArtificialLimbRepaired: return "ArtificialLimbRepaired";
     }
     return "?";
 }

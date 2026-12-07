@@ -335,6 +335,15 @@ JobSystem::StepResult JobSystem::stripWork(Entity pawn, Job& job, std::string& w
         return StepResult::Running;
     }
     apparel_->strip(job.thing);
+    // A dead body gives up its artificial limbs too, broken or not (artificial-limbs.md).
+    if (const Health* health = reg.try_get<Health>(job.thing); health != nullptr && health->dead) {
+        for (const TakenPart& taken : health_.takeArtificialParts(job.thing)) {
+            const Entity item = things_.spawn(taken.item, cellOf(there));
+            if (HitPoints* hp = item != kNoEntity ? reg.try_get<HitPoints>(item) : nullptr) {
+                hp->current = std::max(1, static_cast<int>(std::lround(static_cast<float>(hp->max) * taken.hpShare)));
+            }
+        }
+    }
     std::string error;
     apparel_->markStrip(job.thing, false, error);
     return StepResult::Next;
