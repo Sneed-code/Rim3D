@@ -396,7 +396,7 @@ TEST_CASE("aircraft: a pawn too far away cannot get on") {
     CHECK(sim->aircraft().ridden(pawn) == nullptr);
 }
 
-TEST_CASE("jump pack: a burst costs 5 chemfuel (20 to a tank) and refills from chemfuel carried") {
+TEST_CASE("jump pack: fuel is air time (200 s a tank) and refills from chemfuel carried") {
     auto sim = airSim(96);
     const Entity pawn = airPlayer(*sim, CellPos{20, 20, 0});
     // No pack: no jump.
@@ -408,44 +408,56 @@ TEST_CASE("jump pack: a burst costs 5 chemfuel (20 to a tank) and refills from c
     sim->step();
     entt::registry& reg = sim->things().registry();
     AIR_REQUIRE(reg.all_of<Traverse>(pawn));
-    CHECK(reg.get<Traverse>(pawn).kind == TraverseKind::Jet);
+    const Traverse flight = reg.get<Traverse>(pawn);
+    CHECK(flight.kind == TraverseKind::Jet);
     AIR_REQUIRE(reg.all_of<JumpPackFuel>(pack));
-    CHECK(reg.get<JumpPackFuel>(pack).fuel == doctest::Approx(95.0f));
-    const float topZ = reg.get<Traverse>(pawn).topZ;
+    const float airSeconds = static_cast<float>(flight.steps - flight.catchSteps) / 30.0f;
+    CHECK(reg.get<JumpPackFuel>(pack).fuel == doctest::Approx(200.0f - airSeconds));
     airSteps(*sim, 30 * 5);
     const Position& pos = reg.get<Position>(pawn);
     CHECK(std::fabs(pos.x - 35.5f) < 1.5f);
-    CHECK(topZ > 1.0f);  // it went up, not just along
-    // Nineteen more bursts empty it (sneed 2026-12-03: a tank holds 20); the 21st fails.
-    for (int j = 0; j < 19; ++j) {
-        const float tx = j % 2 == 0 ? 25.5f : 35.5f;
-        sim->submit(JetJumpCommand{pawn, tx, 20.5f});
-        airSteps(*sim, 30 * 4);
-    }
-    CHECK(reg.get<JumpPackFuel>(pack).fuel < 1.0f);
-    sim->submit(JetJumpCommand{pawn, 30.5f, 20.5f});
+    CHECK(flight.topZ > 1.0f);  // it went up, not just along
+    // Nearly empty: not enough for any flight.
+    reg.get<JumpPackFuel>(pack).fuel = 0.3f;
+    sim->submit(JetJumpCommand{pawn, 25.5f, 20.5f});
     sim->step();
     CHECK_FALSE(reg.all_of<Traverse>(pawn));
-    // Carried chemfuel refills it.
+    // Carried chemfuel refills it, a unit a second of air.
     const Entity fuel = sim->things().spawn("Chemfuel", CellPos{20, 21, 0});
     if (StackCount* stack = reg.try_get<StackCount>(fuel)) {
-        stack->count = 150;
+        stack->count = 250;
     }
     reg.get<Gear>(pawn).inventory.push_back(fuel);
     airSteps(*sim, 60);
-    CHECK(reg.get<JumpPackFuel>(pack).fuel == doctest::Approx(100.0f).epsilon(0.01));
+    CHECK(reg.get<JumpPackFuel>(pack).fuel == doctest::Approx(200.0f).epsilon(0.01));
     AIR_REQUIRE(reg.valid(fuel));
     CHECK(reg.get<StackCount>(fuel).count == 50);
 }
 
-TEST_CASE("jump pack: the leap is limited to the pack's range") {
+TEST_CASE("jump pack: a heroic leap goes as far as you aim, arcing high") {
     auto sim = airSim(128);
     const Entity pawn = airPlayer(*sim, CellPos{10, 60, 0});
     airWearPack(*sim, pawn);
     sim->submit(JetJumpCommand{pawn, 100.5f, 60.5f});
-    airSteps(*sim, 30 * 8);
+    sim->step();
+    entt::registry& reg = sim->things().registry();
+    AIR_REQUIRE(reg.all_of<Traverse>(pawn));
+    CHECK(reg.get<Traverse>(pawn).topZ > 10.0f);
+    airSteps(*sim, 30 * 10);
+    const Position& pos = reg.get<Position>(pawn);
+    CHECK(std::fabs(pos.x - 100.5f) < 2.0f);
+}
+
+TEST_CASE("jump pack: a short tank lands short") {
+    auto sim = airSim(128);
+    const Entity pawn = airPlayer(*sim, CellPos{10, 60, 0});
+    const Entity pack = airWearPack(*sim, pawn);
+    sim->things().registry().emplace_or_replace<JumpPackFuel>(pack, JumpPackFuel{2.0f});
+    sim->submit(JetJumpCommand{pawn, 110.5f, 60.5f});
+    airSteps(*sim, 30 * 10);
     const Position& pos = sim->things().registry().get<Position>(pawn);
-    CHECK(pos.x - 10.5f < 25.0f);
+    CHECK(pos.x > 15.0f);
+    CHECK(pos.x < 60.0f);  // 20 m/s for 2 s of fuel
 }
 
 TEST_CASE("aircraft: machines, riders and jump pack fuel survive a save") {
@@ -468,7 +480,8 @@ TEST_CASE("aircraft: machines, riders and jump pack fuel survive a save") {
     CHECK(gb.def == ga.def);
     CHECK(gb.phase == ga.phase);
     CHECK(gb.z == doctest::Approx(ga.z));
-    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel == doctest::Approx(95.0f));
+    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel == doctest::Approx(sim->things().registry().get<JumpPackFuel>(pack).fuel));
+    CHECK(b.things().registry().get<JumpPackFuel>(pack).fuel < 200.0f);
     CHECK(b.stateHash() == sim->stateHash());
     for (int i = 0; i < 300; ++i) {
         sim->step();

@@ -1448,6 +1448,12 @@ void UColonyHudSubsystem::DrawHoverReadout(USimSubsystem& Bridge, float Scale)
 		++Stats.HoverFrames;
 		const colony::DefId Floor = Sim.floors().at(HoverCell);
 		ColonyHud::Title(Floor.valid() ? HudCapital(Sim.defs().get(Floor).label()) : FString(HudTerrainName(Map.terrain(HoverCell))));
+		if (Floor.valid() && Map.terrain(HoverCell) != colony::Terrain::UpperFloor)
+		{
+			// A floor laid over the ground says what it lies on too (sneed 2026-12-07: "it doesn't say soil, it just has
+			// what the thing is").
+			ColonyHud::Text(FString::Printf(TEXT("Over %s"), *FString(HudTerrainName(Map.terrain(HoverCell))).ToLower()));
+		}
 		if (!Map.walkable(HoverCell))
 		{
 			ColonyHud::Text(TEXT("Can't be walked on"));

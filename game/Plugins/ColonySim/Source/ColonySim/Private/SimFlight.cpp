@@ -31,6 +31,7 @@ JetJumpSpec flightJetSpec(const Def& pack) {
     spec.maxRise = static_cast<float>(pack.number("jumpPack.maxRise", spec.maxRise));
     spec.minArc = static_cast<float>(pack.number("jumpPack.minArc", spec.minArc));
     spec.clearance = static_cast<float>(pack.number("jumpPack.clearance", spec.clearance));
+    spec.arcPerMetre = static_cast<float>(pack.number("jumpPack.arcPerMetre", spec.arcPerMetre));
     return spec;
 }
 
@@ -126,17 +127,28 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
         }
         const Def& packDef = defs_->get(reg.get<Thing>(pack).def);
         const float cap = static_cast<float>(packDef.number("jumpPack.fuel", 100.0));
-        const float cost = static_cast<float>(packDef.number("jumpPack.fuelPerJump", 20.0));
+        // Fuel is air time (sneed 2026-12-07: "200 sec of fuel, air time = fuel use"); a pack with fuelPerJump keeps the
+        // old per-burst cost.
+        const float perSecond = static_cast<float>(packDef.number("jumpPack.fuelPerSecond", 0.0));
+        const float cost = static_cast<float>(packDef.number("jumpPack.fuelPerJump", perSecond > 0.0f ? 0.0 : 20.0));
         JumpPackFuel& fuel = reg.get_or_emplace<JumpPackFuel>(pack, JumpPackFuel{cap});
-        if (fuel.fuel + 1.0e-3f < cost) {
+        if (fuel.fuel + 1.0e-3f < std::max(cost, perSecond * 0.6f)) {
             commandFailed(id, "the jump pack is out of fuel");
             return;
         }
-        if (!parkour_->jetJump(jet->pawn, jet->x, jet->y, flightJetSpec(packDef), time_.steps, error)) {
+        JetJumpSpec spec = flightJetSpec(packDef);
+        if (perSecond > 0.0f) {
+            spec.maxSeconds = (fuel.fuel - cost) / perSecond;
+        }
+        if (!parkour_->jetJump(jet->pawn, jet->x, jet->y, spec, time_.steps, error)) {
             commandFailed(id, error);
             return;
         }
-        fuel.fuel = std::max(0.0f, fuel.fuel - cost);
+        float used = cost;
+        if (const Traverse* flight = reg.try_get<Traverse>(jet->pawn); flight != nullptr && perSecond > 0.0f) {
+            used += perSecond * static_cast<float>(flight->steps - flight->catchSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
+        }
+        fuel.fuel = std::max(0.0f, fuel.fuel - used);
         coverTaker_->leave(jet->pawn);
         return;
     }
