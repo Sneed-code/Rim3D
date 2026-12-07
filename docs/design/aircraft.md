@@ -20,10 +20,18 @@ The gunship is an **original design**, not a copy of any game's vehicle or name.
 - The fuel lives on the pack (`JumpPackFuel`, saved in section `jumpPacks`); the snapshot shows the wearer's
   `jumpPackFuel` (the share of the tank, 0 to 1; -1: none worn) and `jumpPackJumps`. **Refuel:** every 30 steps a pack under its cap takes chemfuel
   from its wearer's bag, one unit a unit (`Sim::jumpPackStep`), while not mid-move.
-- **Burst size (sneed 2026-12-03):** a burst costs 5 chemfuel, so a full tank holds **20 bursts** (RimWorld: 20 a jump,
-  five jumps; tuned on sneed's ask, noted in the def's `ours`).
-- **Unreal:** **K** bursts to the crosshair, from the ground or in the air (`AProtagonistPawn::TryJet`; it was T in the
-  air, which read as a roll). Looking at your feet or the sky goes straight ahead as far as the pack reaches. T only jumps. The pawn plays the
+- **Heroic leap (sneed 2026-12-07, replaces the 20 bursts of 2026-12-03):** "jump packs work like World of Warcraft's
+  heroic leap - tap K and you see the small circle in the distance where you can jet to, left click and it does it; the
+  range can be gigantic; 200 sec of fuel, air time = fuel use; you are a solid thing, you can't fly through cliffs or
+  walls". The def now has `range` 2000, `fuel` 200, `fuelPerSecond` 1 (no `fuelPerJump`), `speed` 20, `maxRise` 40 and
+  `arcPerMetre` 0.15 (a long leap arcs high). The sim charges the flight's seconds (`Traverse.steps - catchSteps`) and
+  gives `jetJump` the fuel's seconds as `JetJumpSpec.maxSeconds`: a short tank lands short. The way is still checked
+  against everything under it (it rises over a wall or cliff, never through one; past `maxRise` it lands short), at most
+  ~80 landing spots tried.
+- **Unreal:** **K** starts aiming (`AProtagonistPawn::TryJet`, `TickJetAim`): a blue ring is drawn where the crosshair
+  meets the world, traced 1.5 km out (`JetAimPoint`, the sim's own trace); **left click** leaps there (Attack and
+  Aim are held off meanwhile); K again, right click or Esc stops aiming. Nothing under the crosshair (the sky): no ring,
+  no leap. T only jumps. The pawn plays the
   fall loop through the air. The pack is worn as a `visual.backProp` (a rigid model on `spine_03`, placed like a head
   prop); its flame meshes (`flames`) show only while a Jet traverse runs, stretched and flickering with a blue light, and
   cue `Jet_Burst` plays on ignition (`ASimPawnActor::MakeBackProp`, `UpdateJetFlames`).

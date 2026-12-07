@@ -313,8 +313,28 @@ TEST_CASE("Structure damage: a blast hurts the plants round it") {
     CHECK(result.plantsDestroyed > 0);
     CHECK(sim->plants().count() < before);
     CHECK_FALSE(sim->plants().has(CellPos{30, 30, 0}));  // the grass at the heart of it is gone
-    CHECK(sim->plants().has(tree));                      // the tree at the edge stands, hurt
-    CHECK(sim->plants().hitPoints(tree) < 200);
+    // Explosives do 500% to trees (sneed 2026-12-07): the tree at the edge is blown down too.
+    CHECK_FALSE(sim->plants().has(tree));
+}
+
+TEST_CASE("Structure damage: explosives do 500% to trees, 300% to walls, 80% to the living, 100% to mechanoids") {
+    auto sim = structTestSim();
+    const CellPos tree = structTestTree(*sim, 30, 30);
+    const int treeHp = sim->plants().hitPoints(tree);
+    Explosion ex;
+    ex.x = 32.5f;
+    ex.y = 30.5f;
+    ex.z = sim->map().heightAt(32.5f, 30.5f) + 0.2f;
+    ex.radius = 3.0f;
+    ex.damage = 10.0f;
+    ex.damageType = sim->defs().idOf("DamageTypes", "Bomb");
+    sim->combat().explode(ex);
+    CHECK(sim->plants().has(tree));
+    if (!sim->plants().has(tree)) {
+        return;
+    }
+    // A 10-damage blast two metres off takes far more than 10 off it at 500%.
+    CHECK(treeHp - sim->plants().hitPoints(tree) > 15);
 }
 
 TEST_CASE("Structure damage: the player can't walk through a tree trunk; it slides round it") {

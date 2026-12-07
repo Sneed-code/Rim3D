@@ -3283,7 +3283,8 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             nearest = std::min(nearest, d);
         }
         const bool mechanicalBody = things_.defs().get(reg.get<Thing>(pawn).def).flag("race.mechanical");
-        const float bodyFactor = mechanicalBody ? model_->blastMechanicalFactor : model_->blastFleshFactor;
+        // A corpse still tears whole (sneed 2026-11-20); the living take the explosive's factor for their body.
+        const float bodyFactor = corpse ? 1.0f : mechanicalBody ? model_->blastMechanicalFactor : model_->blastFleshFactor;
         const float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance] * bodyFactor;
         if (amount < 1.0f) {
             continue;
