@@ -145,6 +145,22 @@ void USimAnimalSubsystem::LoadArtTable()
 					Rigs.Add(ModelName, Rig);
 				}
 			}
+			if (const TSharedPtr<FJsonObject>* Strikes = nullptr; Entry->TryGetObjectField(TEXT("strikeAt"), Strikes))
+			{
+				TMap<FString, float>& Times = ImportStrikeAt.Add(ModelName);
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Strikes)->Values)
+				{
+					Times.Add(Pair.Key, static_cast<float>(Pair.Value->AsNumber()));
+				}
+			}
+			if (const TArray<TSharedPtr<FJsonValue>>* ByTool = nullptr; Entry->TryGetArrayField(TEXT("strikes"), ByTool))
+			{
+				TArray<FString>& Roles = ImportStrikes.Add(ModelName);
+				for (const TSharedPtr<FJsonValue>& Role : *ByTool)
+				{
+					Roles.Add(Role->AsString());
+				}
+			}
 			if (const TArray<TSharedPtr<FJsonValue>>* PartList = nullptr; Entry->TryGetArrayField(TEXT("parts"), PartList))
 			{
 				TArray<FString>& Paths = ImportParts.Add(ModelName);
@@ -220,17 +236,22 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		Model.Attack = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Attack"));
 		Model.Shoot = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Shoot"));
 		Model.AttackAlts.Reset();
+		Model.AttackAltRoles.Reset();
 		for (const TCHAR* Alt : {TEXT("AttackL"), TEXT("AttackStab"), TEXT("AttackBite"), TEXT("AttackSlam")})
 		{
 			if (UAnimSequence* Clip = AnimalLoad<UAnimSequence>(Name, Prefix + Alt))
 			{
 				Model.AttackAlts.Add(Clip);
+				Model.AttackAltRoles.Add(Alt);
 				KeepAlive.Add(Clip);
 			}
 		}
 		Model.Charge = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Charge"));
 		Model.Burrow = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Burrow"));
 		Model.Emerge = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Emerge"));
+		Model.Hit = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Hit"));
+		Model.StrikeAt = ImportStrikeAt.FindRef(OutArt.Model);
+		Model.StrikeByTool = ImportStrikes.FindRef(OutArt.Model);
 		if (const TMap<FString, FString>* Paths = ImportAssets.Find(OutArt.Model))
 		{
 			// A pack already in Unreal's format: the art table names each asset by its path.
@@ -294,6 +315,7 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		KeepAlive.Add(Model.Charge);
 		KeepAlive.Add(Model.Burrow);
 		KeepAlive.Add(Model.Emerge);
+		KeepAlive.Add(Model.Hit);
 		KeepAlive.Add(Model.Shoot);
 		UE_LOG(LogSimAnimals, Display, TEXT("Model %s loaded: half size %.0f x %.0f x %.0f cm, fitted by %.2f"), *Name, Model.Extent.X, Model.Extent.Y, Model.Extent.Z, Model.FitScale);
 	}

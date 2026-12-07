@@ -96,6 +96,11 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["area"] = replayRectJson(cancelEarth->area);
         return j;
     }
+    if (const auto* roofArea = std::get_if<SetRoofAreaCommand>(&logged.command)) {
+        j["area"] = replayRectJson(roofArea->area);
+        j["mark"] = roofArea->mark;
+        return j;
+    }
     if (const auto* onMap = std::get_if<MapCommand>(&logged.command)) {
         j["tile"] = onMap->tile;
         j["command"] = onMap->command;
@@ -769,6 +774,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
+                                          std::is_same_v<Type, SetRoofAreaCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> ||
@@ -2246,6 +2252,19 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
             c.rot = static_cast<Rot4>(rot);
             out.command = c;
+            return true;
+        }
+        if (type == "SetRoofArea") {
+            SetRoofAreaCommand c;
+            int mark = 1;
+            if (!replayReadRect(r, j, where, c.area) || !r.integer(j, "mark", mark, where)) {
+                return false;
+            }
+            if (mark < 0 || mark > 2) {
+                return r.fail(where + ".mark must be 0 to 2");
+            }
+            c.mark = static_cast<uint8_t>(mark);
+            out.command = std::move(c);
             return true;
         }
         if (type == "DraftOrder") {

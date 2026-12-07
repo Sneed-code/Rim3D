@@ -5,6 +5,27 @@ Code: `ColonySim/RoofCollapse.h`, `Private/RoofCollapse.cpp`; the lost-roof list
 `rockChanges`). Numbers: `RoofRules` in `data/defs/Rules/Rules.json`. Event `RoofCollapsed`. Tests:
 `Tests/RoofTests.cpp`. Task M3. Builds on [rooms](rooms.md) and [levels](levels.md).
 
+## Roof areas (sneed 2026-12-06)
+
+As RimWorld's "Build roof" and "No roof" areas (`Rooms::paintRoofArea`, `RoofMark`, command `SetRoofArea`, jobs in
+`Private/RoofJobs.cpp`, tests `Tests/RoofAreaTests.cpp`):
+
+- **Closed rooms are marked by themselves**: when walls close a room, its cells and the walls round them go into the
+  build-roof area (RimWorld's AutoBuildRoofAreaSetter), except cells in the no-roof area. A room that is not under a full
+  roof is outdoors until builders finish it.
+- **Builders put the roof up** (work giver `BuildRoofs`, Construction work type): a marked cell with open sky, a roof
+  holder within 6.9 m and a holder or a roof next to it. 65 RimWorld ticks of work (`RoomRules.roofWork` 93.6, at
+  `buildWorkPerSecond`, its 1.7 x construction speed), no materials; one build roofs up to 9 marked cells round it
+  (`roofCellsPerBuild`). Job `AffectRoof`.
+- **No roof area**: builders take a built (thin) roof off (`RemoveRoofs`), same work, nothing falls. The mountain's roof
+  and upper floors can't be taken off. Closed rooms there stay open.
+- **The first step** (a new game's map, its scenario buildings, another map) roofs closed rooms at once, as before;
+  `Rooms::setInstantRoofs(true)` does it always (tests). A loaded save keeps the roofs it had.
+- Unreal: Zone tab "Add roof area", "Remove roof area" (takes the marks off; built roofs stay) and "No roof area"; while
+  one is in hand the marks show as blue (roof) and red (open) rings. Snapshot `roofAreaBuild`, `roofAreaRemove`,
+  `roofAreaChanges`. Saved in section `roofs` 2 (`marks`), hashed.
+- Not done: RimWorld's "can't build a roof over a tree" (inside rooms trees are rare).
+
 ## The rule
 
 A roof is held up by a roof holder (rock, or a building with `holdsRoof`: wall, column, door) within the

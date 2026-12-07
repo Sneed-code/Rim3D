@@ -26,7 +26,9 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Snapshot.h"
 
 #include <string>
@@ -835,12 +837,59 @@ void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
 		return;
 	}
 	const colony::Snapshot& Snapshot = Sim->GetCurrentSnapshot();
-	if (bBuilt && Snapshot.roofChanges == LastRoofChanges)
+	const colony::Map& Map = Sim->GetSim()->map();
+	// sneed 2026-12-06: "when a pawn is in a room you can see inside it". With roofs shown in the overseer view, the roof
+	// over the room a selected pawn stands in (and over its walls) stays off.
+	TArray<colony::RoomId> HideRooms;
+	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (Overseer && Overseer->IsOverseerCamera() && Overseer->AreRoofsShown())
+	{
+		TArray<colony::Entity> Picked;
+		Overseer->GetSelectedThings(Picked);
+		const entt::registry& Reg = Sim->GetSim()->things().registry();
+		for (const colony::Entity Thing : Picked)
+		{
+			const colony::Position* At = Reg.valid(Thing) ? Reg.try_get<colony::Position>(Thing) : nullptr;
+			if (At && At->level == 0 && Reg.all_of<colony::Mover>(Thing))
+			{
+				const colony::RoomId Room = Sim->GetSim()->rooms().roomAtLast(colony::cellOf(*At));
+				if (Room != colony::kNoRoom && Sim->GetSim()->rooms().room(Room).enclosed())
+				{
+					HideRooms.AddUnique(Room);
+				}
+			}
+		}
+		HideRooms.Sort();
+	}
+	uint64 HideSignature = HideRooms.IsEmpty() ? 0 : 1469598103934665603ULL;
+	for (const colony::RoomId Room : HideRooms)
+	{
+		HideSignature = (HideSignature ^ static_cast<uint64>(Room)) * 1099511628211ULL;
+	}
+	if (bBuilt && Snapshot.roofChanges == LastRoofChanges && HideSignature == LastRoofHideSignature)
 	{
 		return;
 	}
 	LastRoofChanges = Snapshot.roofChanges;
-	const colony::Map& Map = Sim->GetSim()->map();
+	LastRoofHideSignature = HideSignature;
+	TSet<int32> Hidden;
+	for (const colony::RoomId Room : HideRooms)
+	{
+		for (const colony::CellPos& Cell : Sim->GetSim()->rooms().cellsOf(Sim->GetSim()->rooms().room(Room)))
+		{
+			for (int32 DY = -1; DY <= 1; ++DY)
+			{
+				for (int32 DX = -1; DX <= 1; ++DX)
+				{
+					const colony::CellPos Side{Cell.x + DX, Cell.y + DY, 0};
+					if (Map.inBounds(Side))
+					{
+						Hidden.Add(Map.index(Side));
+					}
+				}
+			}
+		}
+	}
 	TArray<uint8> Flags;
 	Flags.Init(0, Map.width() * Map.height());
 	TArray<int32> Cells;
@@ -848,7 +897,7 @@ void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
 	for (const colony::CellPos& Cell : Snapshot.roofCells)
 	{
 		// The roofs of rooms upstairs are drawn with the upper floors (ULevelsSubsystem).
-		if (Map.onGround(Cell))
+		if (Map.onGround(Cell) && !Hidden.Contains(Map.index(Cell)))
 		{
 			const int32 Index = Map.index(Cell);
 			Flags[Index] = 1;
@@ -903,7 +952,7 @@ bool UTerrainSubsystem::WantRoofs() const
 		return Mode != 0;
 	}
 	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
-	return !(Overseer && Overseer->IsOverseerCamera());
+	return !(Overseer && Overseer->IsOverseerCamera()) || Overseer->AreRoofsShown();
 }
 
 void UTerrainSubsystem::UpdateRoofVisibility(bool bForce)
@@ -916,9 +965,9 @@ void UTerrainSubsystem::UpdateRoofVisibility(bool bForce)
 	bRoofsShown = bWant;
 	for (FChunk& Chunk : Chunks)
 	{
-		if (Chunk.Mesh && Chunk.RoofVertices > 0)
+		if (Chunk.RoofMesh)
 		{
-			Chunk.Mesh->SetMeshSectionVisible(1, bRoofsShown);
+			Chunk.RoofMesh->SetHiddenInGame(!bRoofsShown);
 		}
 	}
 }
@@ -932,6 +981,16 @@ void UTerrainSubsystem::CreateChunk(int32 ChunkX, int32 ChunkY)
 	Chunk.Mesh->SetCanEverAffectNavigation(false);
 	Chunk.Mesh->SetupAttachment(TerrainActor->GetRootComponent());
 	Chunk.Mesh->RegisterComponent();
+	// Roofs on their own component: hidden in game, they still cast their shadow and shade the light under them.
+	Chunk.RoofMesh = NewObject<UProceduralMeshComponent>(TerrainActor);
+	Chunk.RoofMesh->bUseAsyncCooking = false;
+	Chunk.RoofMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Chunk.RoofMesh->SetCanEverAffectNavigation(false);
+	Chunk.RoofMesh->bCastHiddenShadow = true;
+	Chunk.RoofMesh->bAffectIndirectLightingWhileHidden = true;
+	Chunk.RoofMesh->SetHiddenInGame(!bRoofsShown);
+	Chunk.RoofMesh->SetupAttachment(TerrainActor->GetRootComponent());
+	Chunk.RoofMesh->RegisterComponent();
 	Chunk.Plants.Init(nullptr, PlantVisuals.Num());
 }
 
@@ -965,11 +1024,7 @@ void UTerrainSubsystem::RebuildChunkGround(int32 ChunkX, int32 ChunkY)
 	Chunk.GroundVertices = Ground.Num();
 	Chunk.RoofVertices = Roof.Num();
 	TerrApplySection(Chunk.Mesh, 0, Ground, GroundMaterial);
-	TerrApplySection(Chunk.Mesh, 1, Roof, GroundMaterial);
-	if (Roof.Num() > 0 && !bRoofsShown)
-	{
-		Chunk.Mesh->SetMeshSectionVisible(1, false);
-	}
+	TerrApplySection(Chunk.RoofMesh, 0, Roof, GroundMaterial);
 	Chunk.bGroundDirty = false;
 	++Stats.ChunkRebuilds;
 	Stats.SlowestChunkMs = FMath::Max(Stats.SlowestChunkMs, (FPlatformTime::Seconds() - Start) * 1000.0);
@@ -1536,11 +1591,7 @@ void UTerrainSubsystem::RebuildAll()
 			Stats.GroundVertices += Chunk.GroundVertices;
 			Stats.RoofVertices += Chunk.RoofVertices;
 			TerrApplySection(Chunk.Mesh, 0, Build.Ground, GroundMaterial);
-			TerrApplySection(Chunk.Mesh, 1, Build.Roof, GroundMaterial);
-			if (Build.Roof.Num() > 0 && !bRoofsShown)
-			{
-				Chunk.Mesh->SetMeshSectionVisible(1, false);
-			}
+			TerrApplySection(Chunk.RoofMesh, 0, Build.Roof, GroundMaterial);
 			Chunk.PlantSignature = Build.PlantSignature;
 			ApplyChunkPlants(Chunk, Build.Plants);
 		}

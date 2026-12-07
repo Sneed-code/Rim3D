@@ -68,6 +68,11 @@ enum class EOrderTool : uint8
 	Tame,
 	Hunt,
 	Slaughter,
+	/** Drag a rectangle: marks its cells for a roof, which builders put up where walls hold it (docs/design/roofs.md
+	 *  "Roof areas"); NoRoofArea marks them to stay open (builders take a built roof off); ClearRoofArea takes the marks off. */
+	RoofArea,
+	NoRoofArea,
+	ClearRoofArea,
 	/** Drag a rectangle: picks what a saved blueprint keeps (UBlueprintSubsystem, the Blueprint tab's Set blueprint). */
 	BlueprintArea,
 	/** A click: pastes the picked saved blueprint as plans (UBlueprintSubsystem draws its ghost; R turns it). */

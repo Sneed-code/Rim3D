@@ -1319,6 +1319,7 @@ void ATitleStage::Dress(USimPawnSubsystem& Pawns)
 		Piece.bHasTint = true;
 		Piece.Tint = TsBottomColour;
 		Piece.bCoversCrotch = true;
+		Piece.bLegwear = true;
 	}
 	if (!Top.IsEmpty())
 	{
@@ -1329,6 +1330,7 @@ void ATitleStage::Dress(USimPawnSubsystem& Pawns)
 		Piece.bHasTint = true;
 		Piece.Tint = TsTopColour;
 		Piece.PuffWaist = 1.5f;  // over the jeans at the waist, on the skin above (FSimWornPiece::PuffWaist)
+		Piece.bTuckIn = true;    // tucked into the jeans below their top edge (FSimWornPiece::bTuckIn)
 	}
 	DisplayPawn->ApplyApparel(Pawns, Clothes, 0x5449544C45535447ULL);
 	// The lumen-world look: one colour each (not the item palette), no wear, and a sheen.

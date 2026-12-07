@@ -335,7 +335,7 @@ TEST_CASE("defs: medicine and disease data (D7)") {
         CHECK_MESSAGE(surgery->text("surgery.part") == h.text("addedPart.part"), h.defName());
         CHECK_MESSAGE(surgery->text("workSkill") == "Medicine", h.defName());   // from SurgeryBase
     }
-    CHECK(artificial == 9);
+    CHECK(artificial == 12);  // ten artificial limbs (docs/design/artificial-limbs.md), a bionic eye and ear
     CHECK(db.find("Hediffs", "PegLeg")->number("addedPart.efficiency") < 1.0);
     CHECK(db.find("Hediffs", "BionicEye")->number("addedPart.efficiency") > 1.0);
     CHECK(db.find("Recipes", "InstallBionicArm")->integer("minSkill") == 8);

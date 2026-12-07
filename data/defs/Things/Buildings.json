@@ -28,7 +28,7 @@
   {
     "defName": "SteamGeyser", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/SteamGeyser/SM_SteamGeyser.SM_SteamGeyser", "moving": {"anims": "SteamGeyser", "parts": [{"part": "Water", "mesh": "/Game/Rim3D/Generated/Buildings/SteamGeyser_Water/SM_SteamGeyser_Water.SM_SteamGeyser_Water"}, {"part": "Bubbles", "mesh": "/Game/Rim3D/Generated/Buildings/SteamGeyser_Bubbles/SM_SteamGeyser_Bubbles.SM_SteamGeyser_Bubbles"}, {"part": "Throat", "mesh": "/Game/Rim3D/Generated/Buildings/SteamGeyser_Throat/SM_SteamGeyser_Throat.SM_SteamGeyser_Throat"}], "play": [{"clip": "Bubbling", "when": "always", "loop": true}]}, "parts": [{"shape": "cylinder", "radius": 0.85, "height": 0.35, "color": [0.4, 0.38, 0.35]}, {"shape": "cylinder", "radius": 0.35, "height": 0.5, "color": [0.55, 0.55, 0.55]}]}, "parent": "BuildingBase", "label": "steam geyser",
     "size": [2, 2], "passability": "Impassable", "fillPercent": 0.3,
-    "stats": { "maxHitPoints": 100000, "flammability": 0 }, "mapFeature": true,
+    "stats": { "maxHitPoints": 100000, "flammability": 0 }, "mapFeature": true, "building": {"geyser": true},
     "ours": ["stats.maxHitPoints", "mapFeature: not the colony's, so not its home (raids.md)"],
     "note": "Found on the map, never built. Steam power and eruptions come with the events (docs/design/mapgen.md)."
   },

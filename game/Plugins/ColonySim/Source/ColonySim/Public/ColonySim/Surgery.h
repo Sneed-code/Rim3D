@@ -39,7 +39,8 @@ struct SurgeryRecipe {
     DefId adds;
     DefId ingredient;
     std::string partDef;
-    bool requiresMissing = false;  // the natural part must be lost already
+    bool requiresMissing = false;  // the natural part (or something under it: a lost hand for a whole arm) must be lost already
+    bool neverFails = false;       // a free peg leg or wooden arm (artificial-limbs.md): always works, needs no item
     // A removal: takes any part off (or the artificial part on it, which comes back as an item).
     bool removes = false;
     bool limbsOnly = false;
@@ -142,6 +143,9 @@ public:
     SurgeryResult perform(Entity patient, uint32_t operation, float chance, bool success, float tendQuality, float deathRoll01);
     // Takes off the lines that can no longer be done.
     void prune(Entity patient);
+    // Plans a free peg leg or wooden arm (artificial-limbs.md) on every lost whole arm or leg of the patient that has no
+    // artificial part and no install planned. Returns how many it planned.
+    int planFreeLimbs(Entity patient);
 
     void hashPawn(Entity pawn, StateHasher& h) const;
 

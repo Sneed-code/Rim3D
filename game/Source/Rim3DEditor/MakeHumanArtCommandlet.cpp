@@ -38,6 +38,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
@@ -2791,7 +2792,9 @@ namespace
 			"float hole = step(n, w * 0.55);\n"
 			"float rim = smoothstep(w * 0.55, w * 0.55 + 0.1, n);\n"
 			"col *= lerp(1.0, 0.7, w) * lerp(0.5, 1.0, w > 0.001 ? rim : 1.0);\n"
-			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole));\n");
+			// Tucked in (custom primitive data 7, MakeHumanGarmentTuckIndex): nothing below the trousers' top edge.
+			"float tucked = RestZ < Tuck ? 0.0 : 1.0;\n"
+			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole) * tucked);\n");
 		Look->Inputs.Reset();
 		const auto In = [Look](const TCHAR* InputName, UMaterialExpression* From, int32 Output)
 		{
@@ -2805,6 +2808,22 @@ namespace
 		In(TEXT("Tint"), Tint, 0);
 		In(TEXT("Wear"), Wear, 0);
 		In(TEXT("Amount"), Amount, 0);
+		// The tuck (sneed 2026-12-06): a top's pixels below the rest height in custom primitive data 7 are cut away. The rest
+		// height is the pre-skinned position's Z, from the vertex shader, so it holds in any pose and on any body shape.
+		auto* Tuck = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -900, 500));
+		Tuck->ParameterName = TEXT("TuckBelow");
+		Tuck->DefaultValue = MakeHumanGarmentNoTuck;
+		Tuck->bUseCustomPrimitiveData = true;
+		Tuck->PrimitiveDataIndex = MakeHumanGarmentTuckIndex;
+		auto* TuckRest = Cast<UMaterialExpressionPreSkinnedPosition>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionPreSkinnedPosition::StaticClass(), -1200, 550));
+		auto* TuckRestZ = Cast<UMaterialExpressionComponentMask>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionComponentMask::StaticClass(), -1050, 550));
+		TuckRestZ->R = TuckRestZ->G = TuckRestZ->A = 0;
+		TuckRestZ->B = 1;
+		TuckRestZ->Input.Connect(0, TuckRest);
+		auto* TuckToPixel = Cast<UMaterialExpressionVertexInterpolator>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVertexInterpolator::StaticClass(), -900, 550));
+		TuckToPixel->Input.Connect(0, TuckRestZ);
+		In(TEXT("RestZ"), TuckToPixel, 0);
+		In(TEXT("Tuck"), Tuck, 0);
 		// The colour map's alpha cuts the cloth only where materials.json says so ("alpha": lace, hair-like cutouts). Taken
 		// everywhere, its mips opened slits of see-through along every UV seam of an opaque garment.
 		auto* UseAlpha = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -900, 450));
@@ -2876,6 +2895,145 @@ namespace
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;
+	}
+
+	// An artificial limb's material (docs/design/artificial-limbs.md, tools/makehuman/mh_limbs.py): its own colour, normal,
+	// glTF metal-and-rough map (roughness in G, metal in B) and glow, untinted. Wood, polymer, steel and the archotech's
+	// filaments need the metal and the glow a garment's cloth material doesn't have.
+	UMaterial* MhLimbMaterial(IAssetTools& Tools)
+	{
+		const FString Name = TEXT("M_MH_Limb");
+		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
+		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		{
+			return Existing;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, MakeHumanGarmentFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_MorphTargets, bRecompile);
+		auto* Coord = Cast<UMaterialExpressionTextureCoordinate>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1200, 0));
+		auto* Color = Cast<UMaterialExpressionTextureSampleParameter2D>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureSampleParameter2D::StaticClass(), -800, -300));
+		Color->ParameterName = TEXT("BaseColor");
+		Color->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+		Color->Coordinates.Connect(0, Coord);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Color, TEXT("RGB"), MP_BaseColor);
+		auto* Normal = Cast<UMaterialExpressionTextureSampleParameter2D>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureSampleParameter2D::StaticClass(), -800, 0));
+		Normal->ParameterName = TEXT("Normal");
+		Normal->SamplerType = SAMPLERTYPE_Normal;
+		Normal->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineMaterials/FlatNormal.FlatNormal"));
+		Normal->Coordinates.Connect(0, Coord);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Normal, TEXT("RGB"), MP_Normal);
+		auto* Orm = Cast<UMaterialExpressionTextureSampleParameter2D>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureSampleParameter2D::StaticClass(), -800, 300));
+		Orm->ParameterName = TEXT("ORM");
+		Orm->SamplerType = SAMPLERTYPE_LinearColor;
+		// Without a map: rough (G) 0.6, no metal (B).
+		Orm->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+		Orm->Coordinates.Connect(0, Coord);
+		auto* HasOrm = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -800, 550));
+		HasOrm->ParameterName = TEXT("HasORM");
+		HasOrm->DefaultValue = 0.0f;
+		auto* Surface = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -400, 350));
+		Surface->OutputType = CMOT_Float2;
+		Surface->Description = TEXT("LimbRoughMetal");
+		Surface->Code = TEXT("return lerp(float2(0.6, 0.0), float2(Orm.g, Orm.b), Has);");
+		Surface->Inputs.SetNum(2);
+		Surface->Inputs[0].InputName = TEXT("Orm");
+		Surface->Inputs[1].InputName = TEXT("Has");
+		Surface->Inputs[0].Input.Connect(0, Orm);
+		Surface->Inputs[1].Input.Connect(0, HasOrm);
+		auto* Rough = Cast<UMaterialExpressionComponentMask>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionComponentMask::StaticClass(), -150, 300));
+		Rough->R = 1;
+		Rough->G = 0;
+		Rough->B = 0;
+		Rough->A = 0;
+		Rough->Input.Connect(0, Surface);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		auto* Metal = Cast<UMaterialExpressionComponentMask>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionComponentMask::StaticClass(), -150, 400));
+		Metal->R = 0;
+		Metal->G = 1;
+		Metal->B = 0;
+		Metal->A = 0;
+		Metal->Input.Connect(0, Surface);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Metal, TEXT(""), MP_Metallic);
+		auto* Glow = Cast<UMaterialExpressionTextureSampleParameter2D>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureSampleParameter2D::StaticClass(), -800, 700));
+		Glow->ParameterName = TEXT("Emissive");
+		Glow->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
+		Glow->Coordinates.Connect(0, Coord);
+		auto* GlowStrength = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -800, 950));
+		GlowStrength->ParameterName = TEXT("EmissiveStrength");
+		GlowStrength->DefaultValue = 3.0f;
+		auto* GlowTimes = Cast<UMaterialExpressionMultiply>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionMultiply::StaticClass(), -400, 750));
+		GlowTimes->A.Connect(0, Glow);
+		GlowTimes->B.Connect(0, GlowStrength);
+		UMaterialEditingLibrary::ConnectMaterialProperty(GlowTimes, TEXT(""), MP_EmissiveColor);
+		Material->PostEditChange();
+		MhSave(Material);
+		return Material;
+	}
+
+	// One material slot of an artificial limb: its maps as textures (T_MHG_<Base>_<Limb>_<Slot>_C/_N/_ORM/_E) on an
+	// instance of M_MH_Limb.
+	bool MhMakeLimbSlot(IAssetTools& Tools, const FString& Base, const FString& Garment, int32 Slot, const FJsonObject& Entry, FSkeletalMaterial& Material)
+	{
+		UMaterial* Master = MhLimbMaterial(Tools);
+		if (!Master)
+		{
+			return false;
+		}
+		const FString Prefix = TEXT("T_MHG_") + Base + TEXT("_") + Garment + TEXT("_") + FString::FromInt(Slot);
+		const auto Map = [&](const TCHAR* Key, const TCHAR* Suffix, bool bColor) -> UTexture2D*
+		{
+			FString File;
+			if (!Entry.TryGetStringField(Key, File) || File.IsEmpty())
+			{
+				return nullptr;
+			}
+			UTexture2D* Texture = MhImportTexture(File, MakeHumanGarmentFolder, Prefix + Suffix, bColor);
+			if (Texture)
+			{
+				MhSave(Texture);
+			}
+			return Texture;
+		};
+		UTexture2D* ColorMap = Map(TEXT("color"), TEXT("_C"), true);
+		UTexture2D* NormalMap = Map(TEXT("normal"), TEXT("_N"), false);
+		UTexture2D* OrmMap = Map(TEXT("orm"), TEXT("_ORM"), false);
+		UTexture2D* GlowMap = Map(TEXT("emissive"), TEXT("_E"), true);
+		auto* InstanceFactory = NewObject<UMaterialInstanceConstantFactoryNew>();
+		InstanceFactory->InitialParent = Master;
+		const FString InstanceName = TEXT("MI_MHG_") + Base + TEXT("_") + Garment + TEXT("_") + FString::FromInt(Slot);
+		auto* Instance = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(InstanceName, MakeHumanGarmentFolder, UMaterialInstanceConstant::StaticClass(), InstanceFactory));
+		if (!Instance)
+		{
+			return false;
+		}
+		if (ColorMap)
+		{
+			Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("BaseColor")), ColorMap);
+		}
+		if (NormalMap)
+		{
+			Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Normal")), NormalMap);
+		}
+		if (OrmMap)
+		{
+			Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("ORM")), OrmMap);
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("HasORM")), 1.0f);
+		}
+		if (GlowMap)
+		{
+			Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Emissive")), GlowMap);
+		}
+		Instance->PostEditChange();
+		Material.MaterialInterface = Instance;
+		UE_LOG(LogMakeHumanArt, Display, TEXT("Limb %s %s slot %d: colour %d, normal %d, metal/rough %d, glow %d"), *Base, *Garment, Slot,
+			ColorMap != nullptr, NormalMap != nullptr, OrmMap != nullptr, GlowMap != nullptr);
+		return MhSave(Instance);
 	}
 
 	// Every garment exported beside a character (game/Saved/MakeHuman/<Name>/Garments/<Garment>/<Garment>.fbx, from
@@ -2958,11 +3116,18 @@ namespace
 				const TSharedPtr<FJsonObject>* Entry = nullptr;
 				FString ColorFile, NormalFile;
 				bool bAlpha = false;
+				bool bLimb = false;
 				if (Manifest && Manifest->TryGetObjectField(Material.MaterialSlotName.ToString(), Entry))
 				{
 					(*Entry)->TryGetStringField(TEXT("color"), ColorFile);
 					(*Entry)->TryGetStringField(TEXT("normal"), NormalFile);
 					(*Entry)->TryGetBoolField(TEXT("alpha"), bAlpha);
+					(*Entry)->TryGetBoolField(TEXT("limb"), bLimb);
+				}
+				if (bLimb)
+				{
+					Failures += MhMakeLimbSlot(Tools, Files.Name, Garment, Slot, **Entry, Material) ? 0 : 1;
+					continue;
 				}
 				// The base's name in the textures too: a garment with a per-base .mhclo (Tank, Tees, Jeans, Trousers...) has
 				// other maps on each base, and T_MHG_<Garment>_<Slot> made for the man replaced the woman's, so her tank top

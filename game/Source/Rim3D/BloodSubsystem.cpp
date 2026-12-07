@@ -16,6 +16,7 @@
 #include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
 
+#include "FightSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -23,6 +24,7 @@
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Filth.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Sim.h"
@@ -590,6 +592,34 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 		if (Kind == EBloodWound::Auto)
 		{
 			Kind = Hit.Fallback == EBloodWound::Auto ? EBloodWound::Blunt : Hit.Fallback;
+		}
+	}
+	// An artificial limb (docs/design/artificial-limbs.md) never bleeds: a metal one throws sparks, a wooden or polymer one
+	// takes the knock without a mark of blood.
+	if (Sim && Hit.Victim != colony::kNoEntity)
+	{
+		int32 Part = Hit.Part;
+		const FInjury* Recent = Injuries.Find(entt::to_integral(Hit.Victim));
+		const bool bRecent = Recent && Bridge && Bridge->GetSteps() - Recent->Step <= 150;
+		if (Part < 0 && bRecent)
+		{
+			Part = Recent->Part;
+		}
+		const colony::LimbTier Tier = Part >= 0 ? Sim->health().artificialAt(Hit.Victim, Part) : colony::LimbTier::None;
+		if (Tier != colony::LimbTier::None || (bRecent && Recent->Hediff == TEXT("ArtificialDamage") && Part < 0))
+		{
+			++ArtificialHits;
+			if (Tier >= colony::LimbTier::Mechanical)
+			{
+				if (UFightSubsystem* Fight = GetWorld() ? GetWorld()->GetSubsystem<UFightSubsystem>() : nullptr)
+				{
+					const UFightSubsystem::EMachineHit Spark = Kind == EBloodWound::Gunshot ? UFightSubsystem::EMachineHit::Bullet
+						: (Kind == EBloodWound::Cut || Kind == EBloodWound::Stab) ? UFightSubsystem::EMachineHit::Sharp
+						: UFightSubsystem::EMachineHit::Blunt;
+					Fight->SpawnMachineHit(Hit.At, Hit.Direction.IsNearlyZero() ? -FVector::UpVector : Hit.Direction.GetSafeNormal(), Spark, FMath::Max(1.0f, Hit.Damage));
+				}
+			}
+			return;
 		}
 	}
 	++Hits;

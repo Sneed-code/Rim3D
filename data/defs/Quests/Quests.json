@@ -27,5 +27,21 @@
     "faction": "Pirate", "points": [200, 700], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "Silver", "count": [150, 400]}],
     "notes": "Accepting sends a raid of the given points after delayHours; paid when it is over, failed if it is still there at the deadline."
+  },
+  {
+    "defName": "ArchotechRelicArm", "source": "ours", "label": "an archotech arm", "questType": "Defend",
+    "text": "A trader's courier is carrying an archotech arm, a machine-mind relic worth a fortune, and a war band means to take it. Shelter the courier until they are beaten and the relic is yours.",
+    "weight": 0.15, "earliestDay": 30, "minColonists": 3, "offerDays": [1, 3],
+    "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
+    "rewards": [{"thing": "ArchotechArm", "count": [1, 1]}],
+    "notes": "sneed 2026-12-04: archotech limbs are rare quest items (docs/design/artificial-limbs.md). Weight, day and points ours."
+  },
+  {
+    "defName": "ArchotechRelicLeg", "source": "ours", "label": "an archotech leg", "questType": "Defend",
+    "text": "A trader's courier is carrying an archotech leg, a machine-mind relic worth a fortune, and a war band means to take it. Shelter the courier until they are beaten and the relic is yours.",
+    "weight": 0.15, "earliestDay": 30, "minColonists": 3, "offerDays": [1, 3],
+    "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
+    "rewards": [{"thing": "ArchotechLeg", "count": [1, 1]}],
+    "notes": "sneed 2026-12-04: archotech limbs are rare quest items (docs/design/artificial-limbs.md). Weight, day and points ours."
   }
 ]

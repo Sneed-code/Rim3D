@@ -403,6 +403,7 @@ TEST_CASE("Motion: a staggering blow throws the body away from it, through the w
 
 TEST_CASE("Motion: a swing plays a short attack clip timed to the hit, steps the body in, and never a long flourish") {
     auto sim = motionTestSim();
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     BodyMotionSystem& motion = sim->combat().motion();
     const Entity attacker = motionTestPawn(*sim, 30.5f, 30.5f, "Melee_Club");
     const Entity target = motionTestPawn(*sim, 31.7f, 30.5f);
@@ -628,6 +629,7 @@ TEST_CASE("Motion: the player's own swing leaves the feet free: walking goes on,
     // sneed (2026-11-18): "it resets my position if I try to move while meleeing ... it's critical I can move while
     // meleeing". The swing is the arms' and the chest's; the walking keys keep the body.
     auto sim = motionTestSim();
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     BodyMotionSystem& motion = sim->combat().motion();
     const Entity player = motionTestPawn(*sim, 20.5f, 30.5f, "Melee_Club");
     const Entity target = motionTestPawn(*sim, 21.7f, 30.5f);

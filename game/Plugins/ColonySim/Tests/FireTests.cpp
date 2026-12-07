@@ -128,6 +128,7 @@ struct FireFixture {
                 }
             }
         }
+        sim.rooms().setInstantRoofs(true);  // roofed at once: these tests are about fire, not builders
         sim.rooms().update();
     }
 };

@@ -235,6 +235,14 @@ TEST_CASE("Souls: presses during a light attack chain the combo, each blow the n
     for (int s = 0; s < 30; ++s) {
         sim->step();
     }
+    // One-handed lights come in strings of three (sneed 2026-12-04): soon after, the next press is string 2's first blow;
+    // after a long rest it is string 1 again.
+    SOULS_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
+    CHECK(sim->things().registry().get<Melee>(hero).combo == 3);
+    soulsTestRunOut(*sim, hero);
+    for (int s = 0; s < 200; ++s) {
+        sim->step();
+    }
     SOULS_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
     CHECK(sim->things().registry().get<Melee>(hero).combo == 0);
 }
@@ -707,7 +715,9 @@ TEST_CASE("Souls: a press during a swing chains the next blow right after it, an
     }
     SOULS_REQUIRE(sim->melee().swings() == swings + 1);
     MESSAGE("chained " << intoRecovery << " steps into a " << recovery << " step recovery");
-    CHECK(intoRecovery <= static_cast<int>(std::lround(static_cast<float>(recovery) * sim->melee().souls().chainShare)) + 1);
+    // A one-handed string chains on the last step of the recovery, so each blow plays its whole follow-through (sneed
+    // 2026-12-04, `stringChainShare` 1); still right after it.
+    CHECK(intoRecovery <= recovery + 1);
     CHECK(reg.get<Melee>(hero).combo == 1);
     // And the third the same way.
     CHECK(sim->melee().soulsAttack(hero, kNoEntity, true, SoulsPress{}, &why));
@@ -742,7 +752,7 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a groun
     auto sim = soulsTestSim(32);
     const SoulsMoveset* ms = nullptr;
     for (const SoulsMoveset& m : sim->melee().souls().movesets) {
-        if (m.key == "OneHandSword") {
+        if (m.key == "OneHand") {
             ms = &m;
         }
     }
@@ -753,18 +763,18 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a groun
     const MotionClip* leap = clipOf(SoulsAttack::RunningHeavy);
     SOULS_REQUIRE(heavy != nullptr);
     SOULS_REQUIRE(leap != nullptr);
-    CHECK(heavy->name == "Motion_SS_HeavyDown");
-    CHECK(leap->name == "Motion_SS_Attack3");  // sneed 2026-11-29: no air time in the running heavy
+    CHECK(heavy->name == "Motion_OneHand_HeavyDiagonal");  // sneed 2026-12-04: a strong diagonal swipe
+    CHECK(leap->name == "Motion_OneHand_HeavyDiagonal");  // sneed 2026-11-29: no air time in the running heavy
     // Each starts from standing: the first tenth of a second moves the body under 0.2 m.
     for (const MotionClip* c : {heavy, leap}) {
         float f = 0.0f, r = 0.0f, yaw = 0.0f;
         c->sample(0.1f, f, r, yaw);
         CHECK(std::sqrt(f * f + r * r) < 0.2f);
     }
-    // The heavy stays on its feet's spot; the running heavy steps in (a stride, not a 3 m leap).
+    // The heavy steps in a little; the running heavy a stride, not a 3 m leap.
     float f = 0.0f, r = 0.0f, yaw = 0.0f;
     heavy->sample(heavy->hitSeconds, f, r, yaw);
-    CHECK(std::fabs(f) < 0.3f);
+    CHECK(std::fabs(f) < 0.6f);  // the diagonal's own half step in (every attack advances, sneed 2026-11-29)
     leap->sample(leap->hitSeconds, f, r, yaw);
     CHECK(f < 1.6f);
     // The carry-in stays small, so a blow is a lean, not a glide.
@@ -780,7 +790,7 @@ TEST_CASE("Souls (tactical): poise 10, a weak hit takes 2 and a strong one 6; br
     const SoulsRules& r = sim->melee().souls();
     const SoulsMoveset* sword = nullptr;
     for (const SoulsMoveset& ms : r.movesets) {
-        sword = ms.key == "OneHandSword" ? &ms : sword;
+        sword = ms.key == "OneHand" ? &ms : sword;
     }
     SOULS_REQUIRE(sword != nullptr);
     CHECK(r.personPoise == doctest::Approx(10.0f));
@@ -938,7 +948,8 @@ TEST_CASE("Souls (tactical): a blow on a guard puts both sides' next attack back
     SOULS_REQUIRE(blocked);
     const int64_t now = sim->time().steps - 1;  // the step the blow landed
     const Melee& am = reg.get<Melee>(foe);
-    const int chainAt = static_cast<int>(std::lround(static_cast<float>(am.recoverySteps) * sim->melee().souls().chainShare));
+    // One-handed strings chain on the recovery's last step (`stringChainShare` 1, sneed 2026-12-04).
+    const int chainAt = am.recoverySteps - 1;
     CHECK(am.attackAfter == now + chainAt + 5);
     CHECK(reg.get<Melee>(hero).attackAfter == now + sim->melee().souls().blockStunSteps + 5);
     // The blocker lowers its guard and swings back the moment its block stun is over: it waits 5 steps more.

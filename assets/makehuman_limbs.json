@@ -1,0 +1,15 @@
+{
+  "comment": "Artificial limbs fitted to the creator's bodies (docs/design/artificial-limbs.md, tools/makehuman/mh_limbs.py). Each is a Codex model in <Rim3D_Codex>/<folder>/<folder>_Worn.glb, made on the reference body in limb_reference.glb beside it. The game draws garment Limb_<def>_<L|R>.",
+  "limbs": [
+    {"def": "PegLeg", "folder": "Limb_PegLeg", "slot": "leg"},
+    {"def": "WoodenArm", "folder": "Limb_WoodenArm", "slot": "arm"},
+    {"def": "ProstheticArm", "folder": "Limb_ProstheticArm", "slot": "arm"},
+    {"def": "ProstheticLeg", "folder": "Limb_ProstheticLeg", "slot": "leg"},
+    {"def": "MechanicalArm", "folder": "Limb_MechanicalArm", "slot": "arm"},
+    {"def": "MechanicalLeg", "folder": "Limb_MechanicalLeg", "slot": "leg"},
+    {"def": "BionicArm", "folder": "Limb_BionicArm", "slot": "arm", "overlay": true},
+    {"def": "BionicLeg", "folder": "Limb_BionicLeg", "slot": "leg", "overlay": true},
+    {"def": "ArchotechArm", "folder": "Limb_ArchotechArm", "slot": "arm", "overlay": true},
+    {"def": "ArchotechLeg", "folder": "Limb_ArchotechLeg", "slot": "leg", "overlay": true}
+  ]
+}
