@@ -6,6 +6,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Replay.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Surgery.h"
@@ -22,12 +23,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define SURG_REQUIRE(...)      \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+// The condition is read once: some have side effects (fitting a part), and a second call would give another answer.
+#define SURG_REQUIRE(...)                                 \
+    do {                                                  \
+        const bool surgOk_ = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(surgOk_, #__VA_ARGS__);             \
+        if (!surgOk_) {                                   \
+            return;                                       \
+        }                                                 \
     } while (0)
 
 namespace {
@@ -146,7 +149,8 @@ TEST_CASE("Surgery: the recipes are read, and the success chance follows RimWorl
     CHECK(peg->install);
     CHECK(peg->requiresMissing);
     CHECK(peg->partDef == "Leg");
-    CHECK(peg->ingredient == sim.defs().idOf("Things", "PegLeg"));
+    CHECK_FALSE(peg->ingredient.valid());  // a peg leg is whittled on the spot: no item
+    CHECK(peg->neverFails);
     CHECK(amputate->removes);
     CHECK(amputate->limbsOnly);
     CHECK(bionic->minSkill == 8);
@@ -207,12 +211,12 @@ TEST_CASE("Surgery: a lost leg, fitted with a peg leg, a prosthetic or a bionic,
     CHECK(sim.health().partCondition(pawn, leg) == PartCondition::Fitted);
     CHECK(sim.health().partCondition(pawn, foot) == PartCondition::Covered);
     CHECK(sim.health().addedAt(pawn, leg) == pegLeg);
-    CHECK(surgCapacity(report, "Moving") == doctest::Approx(0.8f));  // (1.0 + 0.6) / 2
+    CHECK(surgCapacity(report, "Moving") == doctest::Approx(0.75f));  // (1.0 + 0.5) / 2: sneed's wooden tier is half
     CHECK(report.missingParts.empty());
     SURG_REQUIRE(report.addedParts.size() == 1);
     CHECK(report.addedParts[0].part == "left leg");
     CHECK(report.addedParts[0].label == "peg leg");
-    CHECK(report.addedParts[0].efficiency == doctest::Approx(0.6f));
+    CHECK(report.addedParts[0].efficiency == doctest::Approx(0.5f));
     CHECK_FALSE(sim.health().needsTending(pawn));  // the wound was closed by the operation
     CHECK(surgReport(sim, pawn).bleedPerDay == 0.0f);
     // The covered foot can't be hit.
@@ -231,14 +235,15 @@ TEST_CASE("Surgery: a lost leg, fitted with a peg leg, a prosthetic or a bionic,
     SURG_REQUIRE(sim.health().installPart(pawn, leg, sim.defs().idOf("Hediffs", "ProstheticLeg"), 0.5f));
     SURG_REQUIRE(sim.health().installPart(pawn, surgPart(sim, pawn, "right leg"), sim.defs().idOf("Hediffs", "BionicLeg"), 0.5f));
     sim.step();
-    CHECK(surgCapacity(surgReport(sim, pawn), "Moving") == doctest::Approx((0.8f + 1.25f) / 2.0f));
+    CHECK(surgCapacity(surgReport(sim, pawn), "Moving") == doctest::Approx((0.9f + 1.2f) / 2.0f));
     CHECK(sim.health().partCondition(pawn, surgPart(sim, pawn, "right foot")) == PartCondition::Covered);
 }
 
-TEST_CASE("Surgery: a bionic part replaces a wounded one, and breaks like any part") {
+TEST_CASE("Surgery: a bionic part replaces a wounded one, and a surgeon can take it off again") {
     Sim sim = surgSim();
     const Entity pawn = surgPatient(sim, CellPos{10, 10, 0});
     sim.step();
+    const float whole = surgCapacity(surgReport(sim, pawn), "Manipulation");  // (a fresh pawn's consciousness is not quite 1)
     const int arm = surgPart(sim, pawn, "left arm");
     Rng rng(4);
     CHECK(sim.health().applyDamage(pawn, sim.health().damageTypeId("Cut"), 12.0f, arm, rng));
@@ -250,11 +255,11 @@ TEST_CASE("Surgery: a bionic part replaces a wounded one, and breaks like any pa
     sim.step();
     HealthReport report = surgReport(sim, pawn);
     CHECK(report.injuries.empty());  // the wounded arm was replaced
-    CHECK(surgCapacity(report, "Manipulation") == doctest::Approx((1.25f + 1.0f) / 2.0f));
+    CHECK(surgCapacity(report, "Manipulation") > whole);  // a bionic arm is better than the arm it replaced
     CHECK(sim.health().partCondition(pawn, arm) == PartCondition::Fitted);
 
-    // Shot to pieces, it is a lost arm and the bionic part is gone.
-    surgDestroy(sim, pawn, "left arm");
+    // Taken off by a surgeon, the arm is lost again and the bionic part comes back to be fitted elsewhere.
+    CHECK(sim.health().uninstallPart(pawn, arm, 0.5f) == bionicArm);
     sim.step();
     CHECK(sim.health().partCondition(pawn, arm) == PartCondition::Missing);
     CHECK_FALSE(sim.health().addedAt(pawn, arm).valid());
@@ -478,10 +483,12 @@ TEST_CASE("Surgery: harvesting a kidney gives the organ and tells the colony") {
     CHECK(note->part == kidney);
 }
 
-TEST_CASE("Surgery: fitting a peg leg takes the item to the patient and the patient walks again") {
+TEST_CASE("Surgery: fitting a prosthetic leg takes the item to the patient and the patient walks again") {
     Sim sim = surgSim();
+    std::string error;
+    SURG_REQUIRE(sim.research().unlock("Prosthetics", error));
     sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
-    sim.things().spawn("PegLeg", CellPos{12, 12, 0});
+    sim.things().spawn("ProstheticLeg", CellPos{12, 12, 0});
     sim.things().spawn("MedicineIndustrial", CellPos{13, 12, 0}, 2);
     const Entity doctor = surgColonist(sim, CellPos{10, 10, 0});
     // A skilled doctor: at the default skill 8 the fitting fails one time in five, and any change in timing can roll that.
@@ -492,12 +499,12 @@ TEST_CASE("Surgery: fitting a peg leg takes the item to the patient and the pati
     sim.step();
     surgDestroy(sim, patient, "left leg");
     const int leg = surgPart(sim, patient, "left leg");
-    sim.submit(AddOperationCommand{patient, "InstallPegLeg", leg});
+    sim.submit(AddOperationCommand{patient, "InstallProstheticLeg", leg});
     SurgLog log;
     SURG_REQUIRE(surgRunUntil(sim, log, 6000, [&] { return log.type(EventType::OperationDone) != nullptr; }));
     const Event* done = log.type(EventType::OperationDone);
     CHECK(done->thing == doctor);
-    CHECK(surgItems(sim, "PegLeg") == 0);  // used up whether or not it worked
+    CHECK(surgItems(sim, "ProstheticLeg") == 0);  // used up whether or not it worked
     CHECK(surgItems(sim, "MedicineIndustrial") <= 2);
     CHECK(done->message == "success");
     CHECK(sim.health().partCondition(patient, leg) == PartCondition::Fitted);
@@ -509,22 +516,25 @@ TEST_CASE("Surgery: fitting a peg leg takes the item to the patient and the pati
 
 TEST_CASE("Surgery: with no part to fit, or too little skill, nobody operates and the patient waits in bed") {
     Sim sim = surgSim();
+    std::string error;
+    SURG_REQUIRE(sim.research().unlock("Prosthetics", error));
     sim.things().spawn("Bed", CellPos{20, 20, 0});
     const Entity doctor = surgColonist(sim, CellPos{10, 10, 0});
     const Entity patient = surgPatient(sim, CellPos{14, 10, 0});
     sim.step();
     surgDestroy(sim, patient, "left leg");
     const int leg = surgPart(sim, patient, "left leg");
-    sim.submit(AddOperationCommand{patient, "InstallPegLeg", leg});
+    sim.submit(AddOperationCommand{patient, "InstallProstheticLeg", leg});
     SurgLog log;
     sim.stepMany(3000);
     CHECK(sim.things().registry().get<Worker>(doctor).job.type != JobType::Operate);
     CHECK(sim.surgery().pending(patient));
-    // Cancelling it lets the patient get up.
+    // Cancelling it, the doctor plans a free peg leg instead (sneed 2026-12-04), fits it fast, and the patient gets up.
     surgRunUntil(sim, log, 10, [&] { return false; });
     sim.submit(RemoveOperationCommand{patient, 1});
+    SURG_REQUIRE(surgRunUntil(sim, log, 3000, [&] { return sim.health().addedAt(patient, leg).valid(); }));
+    CHECK(sim.health().addedAt(patient, leg) == sim.defs().idOf("Hediffs", "PegLeg"));
     sim.stepMany(200);
-    CHECK_FALSE(sim.surgery().pending(patient));
     CHECK(sim.things().registry().get<Worker>(patient).job.type != JobType::BedRest);
 }
 

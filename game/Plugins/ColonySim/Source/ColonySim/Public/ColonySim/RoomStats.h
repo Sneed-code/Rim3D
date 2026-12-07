@@ -140,6 +140,12 @@ public:
     // Market value of a finished building (its materials and its work); 0 for a def with none.
     float marketValueOf(Entity building) const;
     float marketValueOfFloor(DefId floor) const;
+    // A def's own market value: its stat, else its materials (not the stuff) and work; 0 for one with none.
+    float baseMarketValue(DefId def) const { return def.valid() && def.value < baseValue_.size() ? baseValue_[def.value] : 0.0f; }
+    // An item's market value without its stuff and quality: its stat, else (RimWorld's way) its recipe's ingredients and
+    // work; and how much stuff it is made of (costStuffCount, else its recipe's), for adding the stuff's value.
+    float itemMarketValue(DefId def) const { return def.valid() && def.value < itemValue_.size() ? itemValue_[def.value] : 0.0f; }
+    float itemStuffCount(DefId def) const { return def.valid() && def.value < itemStuffCount_.size() ? itemStuffCount_[def.value] : 0.0f; }
 
     // The beauty need of a pawn, or null.
     const BeautyNeed* beautyNeed(Entity pawn) const;
@@ -175,6 +181,7 @@ private:
     // Per def id: beauty indoors and outdoors, cleanliness, market value of the materials and work,
     // and whether a building can be stood on.
     std::vector<float> beautyIndoors_, beautyOutdoors_, cleanliness_, baseValue_, stuffBeauty_, stuffCount_;
+    std::vector<float> itemValue_, itemStuffCount_;  // itemMarketValue, itemStuffCount
     // Per def id: the flat beauty a stuff adds after its factor (gold, silver, jade, marble) and whether
     // the building is art, whose quality scales its beauty and value (Art.h notes in docs/design/art.md).
     std::vector<float> stuffBeautyOffset_;

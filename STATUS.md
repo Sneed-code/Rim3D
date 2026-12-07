@@ -6,6 +6,17 @@ MetaHuman eyes, expressions and face shapes merged (sneed, 2026-12-07; Unreal, t
 character screen (**METAHUMAN EYES**, **METAHUMAN EXPRESSIONS**, **METAHUMAN FACE SHAPES**, all off by default) are now
 on main. The eyes work had sat unmerged on its branch; the face shapes proof rode on top of it.
 
+Roof areas, roof view, tucked shirts, bow hand, geysers (sneed, 2026-12-06; sim, Unreal, data; `roofs.md` "Roof areas",
+`controls.md`, `clothes-draw.md` "Tucked in", `bows.md`, `power.md`): **builders now put roofs up**: a room closed by walls
+is marked for a roof by itself and colonists with Construction roof it (RimWorld's 65 ticks a cell, 9 cells a build).
+Zone tab **Add roof area**, **Remove roof area** and **No roof area** (builders take built roofs off). **\** in the
+overseer view shows roofs, ceilings and upper floors (off at the start, rebindable under Controls); hidden roofs still
+shade and shelter, and shown ones leave the roof off the room a selected colonist is in. **Shirts tuck into trousers**
+(nothing of a skin-layer top is drawn below the legwear's top edge, on every body shape). **The bow's string hand sits on
+the nock** before the draw, then pulls back to full draw. **No block warnings** with a weapon that can't block. **Steam
+geysers**: about 5 a standard map (was 2), and a geothermal generator now goes right over one and makes power (nothing
+had set the vents before). **Vanometric power cell** needs the new very late research "vanometric power" (after the
+starship reactor).
 Stale update lock (sneed, 2026-12-06; `tools/update.py`, desktop bat): a lock left by a dead update, one whose process
 number was reused by another program, or one over 6 h old is now removed automatically with one printed line, and the
 lock is always released when an update ends (also at exit). The desktop bat does the same.
@@ -141,6 +152,14 @@ walks home when hungry or tired. Work, building, fights and events stay on the h
 there and the overseer camera can follow out. Smoke test `outland`. Next: shuttle and vehicle flights over the planet,
 then caravans walking the land.
 
+Mech ragdoll wrecks, strikes timed to the hit, flinches, breacher reach (sneed, 2026-12-04; sim, data, Unreal art step;
+`monsters.md` "Ragdoll wrecks", "Strikes"): **a killed war machine falls as a real physics ragdoll** onto the ground, limp
+from where death caught it, with some limbs blown off, then lies still (it sleeps once settled; shots knock it about), solid
+in the sim, and X still carries it. **Strikes land on the hit**: the reaper's slash used to finish before the damage came, so
+it seemed to stare; now every machine's strike clip winds up over the swing and its blow lands exactly as the sim's hit does,
+and the reaper slashes with the blade it is hitting with. **Every machine flinches** when struck. **The breacher can
+finally hit**: its wide body stopped it short of its claws' reach. New smoke `mechs`.
+
 Zones and clicking (sneed, 2026-12-04; Unreal; `orders.md` "Zone settings"): **zones are nearly see-through** (about 90%)
 with a mild dim outline, and show in full colour only when selected. **A plain click now picks a zone**, menu or not, and
 **clicking the same spot again goes round what is there**: people and animals, then other things, then the zone, then
@@ -169,6 +188,25 @@ hive insects. Each hive's insects wear one of six chitin colours, and on death t
 ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bursts where charge bolts land, and
 lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
 buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
+Pila throw and one-handed quick strings (sneed, 2026-12-04; sim, data, Unreal; `bows.md` "The pila", `souls-combat.md`
+"One-handed quick strings"): **the pila is thrown with a real overhead throw** (raised over the shoulder and aimed, then
+let fly) and flies as a heavy javelin with a short range. **Half the time it lodges in what it hits for 5 s, then falls
+out**; otherwise it glances off and breaks like an arrow. **Three pilas ride on the thrower's back**; after each throw the
+next is drawn off the back, and the back stock fills up again. **One-handed weapons (with or without a shield) now swing a
+3-blow quick string**, a little faster than the two-handed one, stepping into each blow, plus a **strong diagonal swipe**
+(held, it charges). No arm pop any more when a swing cuts a stagger or flinch short. PC smoke `-GunRangeOnly=pila` and the
+duel recorder pass.
+
+Artificial arms and legs (sneed, 2026-12-04; sim, data, Codex models, Blender art step garments-fit, Unreal;
+`artificial-limbs.md`): **five tiers of arm and leg**: wooden (peg leg, wooden arm) works at 50%, prosthetic 90%,
+mechanical 100%, bionic 120%, archotech 150%. Mechanical, bionic and archotech take 20% less damage and use less stamina;
+wooden and prosthetic use more. **A doctor treating a colonist fits a free peg leg or wooden arm** on any missing limb
+(quick, never fails); better ones are fitted by bill. **An artificial limb is never cut off on a living pawn**: it breaks at
+the top and stays on at 0 hp, a broken arm hangs and swings, a broken leg drags, and anyone who can craft mends it where
+the owner stands (no surgery). Hits on one make no blood, and metal ones throw sparks. It is lost only when the pawn dies
+or surgery takes it off. **All ten limbs have Codex models** (Sol 6.2 high), fitted by Blender to every body shape so they
+sit snugly over the shoulder or hip with no stump gore: wooden, prosthetic and mechanical limbs replace the drawn limb,
+while bionic (plates and notches) and archotech (fine glowing wires) keep the old limb's look. Material costs come later.
 
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange
@@ -204,6 +242,16 @@ fence gate; any building shows Build copy. **Coolers and vents can now replace a
 replace a stretch of fence**, turning to run along it. **Every faction has a painted emblem** (three variants each, the
 one used is fixed per game) in the Factions window. 20 work icons, the flames, cooler/vent/copy icons and 37 emblems were
 painted with ChatGPT (`assets/ui/icons/sheets.json`).
+Updated 2026-12-04.
+
+Item tooltips like World of Warcraft (sneed, 2026-12-04; sim, Unreal; `item-tooltips.md`): **hovering a weapon, piece of
+gear or item** in the inventory window (worn, carried weapons, bag, within reach), or the selected thing's name, shows its
+name in its **quality's colour** (awful grey, poor/normal white, good green, excellent blue, masterwork purple, legendary
+orange), then white facts (one/two-hand and slot, damage range and speed or damage per shot, range and accuracy, damage
+per second, armour %s, insulation, beauty and comfort for furniture and art, durability, weight), **green equip and use
+effects** and fitted gun parts, and its **value in silver** (market value with stuff and quality, not a trader's price).
+Inventory boxes of good quality or better are edged in their quality's colour. Built furniture with a quality now sends
+it to Unreal too (it was art only).
 
 Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
 `aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot

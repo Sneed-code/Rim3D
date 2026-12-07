@@ -595,6 +595,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	}
 	ApplySevered(Now.severed);
+	ApplyLimbs(Now);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
@@ -2202,6 +2203,24 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 		GarmentCoverBits = CoverBits;
 	}
 	Apparel = Wanted;
+	// Tops tuck into the trousers (sneed 2026-12-06): the highest top edge of the legwear drawn, in the garments' shared
+	// rest space (the body's, unscaled), less a little overlap; nothing of a tucked top is drawn below it.
+	float WaistTopCm = MakeHumanGarmentNoTuck;
+	for (const FSimWornPiece& Piece : Apparel.Pieces)
+	{
+		if (!Piece.bLegwear)
+		{
+			continue;
+		}
+		for (int32 I = 0; I < WornMeshItems.Num(); ++I)
+		{
+			const USkeletalMeshComponent* Legs = WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) ? Cast<USkeletalMeshComponent>(WornMeshes[I]) : nullptr;
+			if (const USkeletalMesh* LegsMesh = Legs ? Legs->GetSkeletalMeshAsset() : nullptr)
+			{
+				WaistTopCm = FMath::Max(WaistTopCm, static_cast<float>(LegsMesh->GetImportedBounds().GetBox().Max.Z) - MakeHumanTuckOverlapCm);
+			}
+		}
+	}
 	for (const FSimWornPiece& Piece : Apparel.Pieces)
 	{
 		int32 Layer = 0;
@@ -2210,6 +2229,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
 				if (Layer > 0 && Cast<USkeletalMeshComponent>(WornMeshes[I]))
@@ -2268,6 +2288,8 @@ void ASimPawnActor::SetMakeHumanPubicCovered(bool bCovered)
 
 void ASimPawnActor::SetMakeHumanCoverBits(uint32 Bits)
 {
+	BodyCoverBits = Bits;
+	Bits |= LimbCoverBits;  // the natural limbs' skin under artificial ones (ApplyLimbs)
 	if (MakeHumanMesh)
 	{
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
@@ -2297,7 +2319,7 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || WornMeshes.IsEmpty())
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty()))
 	{
 		return;
 	}
@@ -2312,7 +2334,16 @@ void ASimPawnActor::SyncGarmentMorphs()
 		return;
 	}
 	GarmentMorphHash = Hash;
+	TArray<UMeshComponent*, TInlineAllocator<16>> Followers;
 	for (UMeshComponent* Mesh : WornMeshes)
+	{
+		Followers.Add(Mesh);
+	}
+	for (USkeletalMeshComponent* Limb : LimbMeshes)
+	{
+		Followers.Add(Limb);  // an artificial limb follows the body's build like a garment
+	}
+	for (UMeshComponent* Mesh : Followers)
 	{
 		if (USkeletalMeshComponent* Garment = Cast<USkeletalMeshComponent>(Mesh))
 		{
@@ -3088,6 +3119,10 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			{
 				Held->bEnableAutoBlendOut = false;
 			}
+			if (bMotionUpper && bMotionReaction)
+			{
+				MotionReactMontage = MotionMontage;
+			}
 			MotionClipDef = Now.motionClip.value;
 			ActionEndSeconds = 0.0;
 			++MotionClipsPlayed;
@@ -3152,9 +3187,25 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 	// The arms under a hit react or a stagger stay as they were (sneed 2026-11-27: the right arm went up and down);
 	// any other upper-body clip (the player's own swing) takes them.
 	{
-		const bool bReactShown = PawnMontageShown(Anim, HitMontage) != nullptr;
+		// Kept until the react has faded out of the slot (PC duel 2026-12-04: the stagger's montage was let go the frame
+		// its clip ended while it still showed, and the arms jumped 45 cm to its pose and back), and handed over to a swing
+		// that cuts in over as long as the swing takes to blend in, never in one frame (the hand jumped 54 cm when the
+		// player's blow cut a flinch short).
+		const bool bReactShown = PawnMontageShown(Anim, HitMontage) != nullptr || PawnMontageShown(Anim, MotionReactMontage) != nullptr;
 		const bool bOtherUpper = Shown && bMotionUpper && !bMotionReaction;
-		UpperArmsKept = (bReactShown || (Shown && bMotionUpper && bMotionReaction)) && !bOtherUpper ? 1.0f : 0.0f;
+		const float KeptWant = (bReactShown || (Shown && bMotionUpper && bMotionReaction)) && !bOtherUpper ? 1.0f : 0.0f;
+		if (KeptWant >= UpperArmsKept || !bOtherUpper)
+		{
+			UpperArmsKept = KeptWant;
+		}
+		else
+		{
+			UpperArmsKept = FMath::FInterpConstantTo(UpperArmsKept, KeptWant, World ? World->GetDeltaSeconds() : 0.0f, 1.0f / PawnMotionFollowBlendIn);
+		}
+		if (!bReactShown)
+		{
+			MotionReactMontage.Reset();
+		}
 	}
 	const FAnimMontageInstance* Out = MotionOutMontage != MotionMontage ? PawnMontageShown(Anim, MotionOutMontage) : nullptr;
 	if (Out && MotionOutAsset.IsValid() && MotionOutPelvisBone != INDEX_NONE)
@@ -3380,8 +3431,9 @@ void ASimPawnActor::UpdateHurt(const USimSubsystem& Bridge, const colony::ThingV
 		return;
 	}
 	HurtAge = 0.0f;
-	LimpLeft = 0.0f;
-	LimpRight = 0.0f;
+	// A broken artificial leg (docs/design/artificial-limbs.md) drags whatever the pain: it has none.
+	LimpLeft = (BrokenLegs & 1u) != 0 ? 1.0f : 0.0f;
+	LimpRight = (BrokenLegs & 2u) != 0 ? 1.0f : 0.0f;
 	const colony::Sim* Sim = Bridge.GetSim();
 	if (!Sim || Now.pain <= 0.0f || Now.downed || Now.dead)
 	{
@@ -3396,7 +3448,8 @@ void ASimPawnActor::UpdateHurt(const USimSubsystem& Bridge, const colony::ThingV
 			continue;
 		}
 		const float Health = Sim->health().zoneHealth(Thing, static_cast<int>(i));
-		(bSecond ? LimpRight : LimpLeft) = FMath::Clamp((PawnLimpFrom - Health) / (PawnLimpFrom - PawnLimpFull), 0.0f, 1.0f);
+		float& Limp = bSecond ? LimpRight : LimpLeft;
+		Limp = FMath::Max(Limp, FMath::Clamp((PawnLimpFrom - Health) / (PawnLimpFrom - PawnLimpFull), 0.0f, 1.0f));
 		bSecond = true;
 	}
 }

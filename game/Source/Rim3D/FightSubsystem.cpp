@@ -610,11 +610,20 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
 	FVector ArrowTip;
 	const bool bBow = BowDraw && BowDraw->GetBowArrowTip(Event.thing, ArrowTip);
+	FVector PilaTip;
+	const bool bPilaThrow = !bBow && BowDraw && BowDraw->GetThrownTip(Event.thing, PilaTip);
 	if (bBow && FVector::Dist(ArrowTip, Muzzle) < 160.0)
 	{
 		Muzzle = ArrowTip;
 		++MuzzleShots;
 		++ArrowsFromBow;
+	}
+	else if (bPilaThrow && FVector::Dist(PilaTip, Muzzle) < 250.0)
+	{
+		// A thrown pila leaves from the point of the one in the hand (sneed 2026-12-04), no flash.
+		Muzzle = PilaTip;
+		++MuzzleShots;
+		++PilasFromHand;
 	}
 	else if (!bBow && FindDrawnMuzzle(Event.thing, Muzzle))
 	{
@@ -670,7 +679,7 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 			Blast->SpawnMuzzleFlash(Muzzle, Aim, FMath::Clamp(Machine->GetDrawLengthCm() * 0.35f, 35.0f, 90.0f));
 		}
 	}
-	if (!bBow)
+	if (!bBow && !bPilaThrow)
 	{
 		SpawnFlash(Muzzle);
 	}
@@ -1129,7 +1138,31 @@ void UFightSubsystem::LodgeArrow(const FFightTracer& Tracer)
 	BoneWorld.SetScale3D(FVector::OneVector);
 	Lodged.InBone = Lodged.World.GetRelativeTransform(BoneWorld);
 	Lodged.CheckIn = FightLodgedCheckSeconds;
+	Lodged.InSeconds = Tracer.LodgeSeconds;
 	++ArrowsLodged;
+}
+
+void UFightSubsystem::DropGlancedArrow(const FFightTracer& Tracer)
+{
+	if (!ArrowModels.IsValidIndex(Tracer.Model))
+	{
+		return;
+	}
+	if (LodgedArrows.Num() >= FightMaxLodged)
+	{
+		LodgedArrows.RemoveAt(0);
+	}
+	const FVector Dir = Tracer.Dir.GetSafeNormal().IsNearlyZero() ? FVector::ForwardVector : Tracer.Dir.GetSafeNormal();
+	FLodgedArrow& Glanced = LodgedArrows.AddDefaulted_GetRef();
+	Glanced.Model = Tracer.Model;
+	Glanced.Pawn = Tracer.Target;
+	Glanced.State = 1;
+	Glanced.TipCm = Tracer.TipCm;
+	Glanced.LengthCm = Tracer.ModelLengthCm > 1.0f ? Tracer.ModelLengthCm : Tracer.TipCm * 2.0f;
+	// It struck point first and bounced back a little, turning as it goes.
+	Glanced.World = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Tracer.End - Dir * Tracer.TipCm);
+	Glanced.Velocity = -Dir * 120.0 + FVector(FMath::FRandRange(-60.0f, 60.0f), FMath::FRandRange(-60.0f, 60.0f), 140.0f);
+	++ArrowsGlanced;
 }
 
 void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel)
@@ -1145,7 +1178,7 @@ void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransfo
 		{
 			const ASimPawnActor* Victim = Pawns ? Pawns->FindPawn(Arrow.Pawn) : nullptr;
 			const USkeletalMeshComponent* Mesh = Victim ? HoldDraw::VisibleMesh(*Victim) : nullptr;
-			if (!Mesh || Mesh->GetBoneIndex(Arrow.Bone) == INDEX_NONE || Arrow.Age >= FightLodgedSeconds)
+			if (!Mesh || Mesh->GetBoneIndex(Arrow.Bone) == INDEX_NONE || Arrow.Age >= (Arrow.InSeconds > 0.0f ? Arrow.InSeconds : FightLodgedSeconds))
 			{
 				// Worked loose (or its body is gone): it falls.
 				Arrow.State = 1;
@@ -1723,6 +1756,8 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
 				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
 				Tracer.BaseDamage = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.damageAmountBase", 0.0));
+				Tracer.LodgeChance = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.lodgeChance", 1.0));
+				Tracer.LodgeSeconds = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.lodgeSeconds", 0.0));
 				if (ArrowModels.IsValidIndex(Tracer.Model) && ArrowModels[Tracer.Model].Get() && ArrowModels[Tracer.Model].Get()->GetStaticMesh())
 				{
 					Tracer.ModelLengthCm = static_cast<float>(ArrowModels[Tracer.Model].Get()->GetStaticMesh()->GetBoundingBox().GetSize().X);
@@ -1866,7 +1901,15 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			}
 			if (Tracer.Model >= 0 && Tracer.bStick && (Tracer.HitKind == colony::ProjectileHitKind::Pawn || Tracer.HitKind == colony::ProjectileHitKind::Armor))
 			{
-				LodgeArrow(Tracer);
+				// The pila lodges half the time (sneed 2026-12-04, visual.lodgeChance); the rest glance off and fall.
+				if (Tracer.LodgeChance >= 0.999f || FMath::FRand() < Tracer.LodgeChance)
+				{
+					LodgeArrow(Tracer);
+				}
+				else
+				{
+					DropGlancedArrow(Tracer);
+				}
 			}
 			const FFightTracer Done = Tracer;
 			Tracers.RemoveAtSwap(Index);

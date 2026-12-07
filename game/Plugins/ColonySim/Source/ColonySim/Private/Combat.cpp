@@ -59,6 +59,12 @@ struct CombatModel {
         float drawMin = 0.1f;
         float drawMinSpeed = 0.0f;  // `charge.drawMinSpeed`: the arrow's speed share at no draw (drawSpeedFor)
         float drawSeconds = 0.0f;
+        // ours: a thrown weapon (`throw` block, the pila: sneed 2026-12-04): the shot is a throw. `clip` (a MotionClips
+        // def) is played first and the weapon leaves the hand at its hitSeconds; then `drawClip` takes the next one off
+        // the back at `drawRate` times its own pace, and no throw starts until it has. Empty: an ordinary gun.
+        std::string throwClip;
+        std::string drawClip;
+        float drawRate = 1.0f;
         int magazine = 0;    // rounds; 0 for none (never reloads)
         int reloadTime = 0;  // steps, at the skill where reloadTimeFactorBySkill is 1
         // The player's gun kick per shot of a spray (P2), degrees: up, then to the right. The shot
@@ -538,6 +544,11 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 g.drawMin = std::clamp(static_cast<float>(def.number("charge.drawMinPower", 0.1)), 0.01f, 1.0f);
                 g.drawMinSpeed = std::clamp(static_cast<float>(def.number("charge.drawMinSpeed", 0.0)), 0.0f, 1.0f);
                 g.drawSeconds = std::max(0.0f, static_cast<float>(def.number("charge.drawSeconds", 0.0)));
+            }
+            if (def.has("throw")) {
+                g.throwClip = def.text("throw.clip");
+                g.drawClip = def.text("throw.drawClip");
+                g.drawRate = std::max(0.1f, static_cast<float>(def.number("throw.drawRate", 1.0)));
             }
             const char* acc[4] = {"stats.accuracyTouch", "stats.accuracyShort", "stats.accuracyMedium", "stats.accuracyLong"};
             for (int i = 0; i < 4; ++i) {
@@ -1555,6 +1566,9 @@ bool CombatSystem::shoot(Entity pawn, Entity target, float x, float y, float z, 
     if (s.phase == ShotPhase::Firing || s.phase == ShotPhase::Cooling) {
         return fail("not ready to fire yet");
     }
+    if (s.throwStage != 0) {
+        return fail("drawing the next one");
+    }
     CombatModel::Gun moddedGun;
     const CombatModel::Gun& gun = *combatGunOf(*model_, reg, gear->weapon, moddedGun);
     if (gun.store) {
@@ -1601,6 +1615,80 @@ bool CombatSystem::setStance(Entity pawn, Stance stance) {
     return true;
 }
 
+DefId CombatSystem::playingClip(Entity pawn) const {
+    const BodyMotion* m = things_.registry().valid(pawn) ? things_.registry().try_get<BodyMotion>(pawn) : nullptr;
+    return m != nullptr ? m->clip : DefId{};
+}
+
+// A thrown weapon's wind-up (sneed 2026-12-04, the pila: "this is how pila is thrown"): the throw clip plays, timed so
+// its hitSeconds (the weapon leaving the hand) comes on the step the shot goes. The player keeps the feet (the throw is
+// drawn over the walk); a fighter's whole body throws. False when there is nothing to play (an ordinary gun, an animal,
+// a clip not measured): the shot goes at once.
+bool CombatSystem::startThrow(Entity pawn, Shooter& s, const std::string& throwClip) {
+    if (throwClip.empty() || !motion_->hasClips(pawn)) {
+        return false;
+    }
+    const MotionClip* c = motion_->clip(throwClip);
+    entt::registry& reg = things_.registry();
+    if (c == nullptr || !(c->hitSeconds > 0.0f) || !reg.all_of<Position, Posture>(pawn)) {
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    float fx = s.aimX - pos.x;
+    float fy = s.aimY - pos.y;
+    const float flat = std::sqrt(fx * fx + fy * fy);
+    if (flat > 0.01f) {
+        fx /= flat;
+        fy /= flat;
+    } else {
+        fx = reg.get<Posture>(pawn).facingX;
+        fy = reg.get<Posture>(pawn).facingY;
+    }
+    const float factor = attackTimeFactor(pawn) / std::max(0.1f, health_.attackSpeedFactor(pawn));
+    const int steps = std::max(2, static_cast<int>(std::lround(c->hitSeconds * static_cast<float>(kStepsPerRealSecondAt1x) * factor)));
+    if (!motion_->playTimed(pawn, c->def, c->hitSeconds, steps, fx, fy, true)) {
+        return false;
+    }
+    motion_->setLayers(pawn, false, s.player);
+    if (s.player) {
+        motion_->walkUnder(pawn);
+    }
+    s.throwStage = 1;
+    s.stepsLeft = steps;
+    ++throws_;
+    return true;
+}
+
+// After a throw: once the throw clip has played out the next weapon comes off the back (the draw clip on the upper
+// body, the feet free), and when that is done the hand is ready again (sneed 2026-12-04: "when the pila is thrown
+// another is drawn").
+void CombatSystem::updateThrowDraw(Entity pawn, Shooter& s, const std::string& throwClip, const std::string& drawClip, float drawRate) {
+    if (throwClip.empty()) {
+        s.throwStage = 0;  // the weapon changed: nothing to draw
+        return;
+    }
+    const DefId playing = playingClip(pawn);
+    if (s.throwStage == 2) {
+        if (playing.valid() && playing == motion_->clipId(throwClip)) {
+            return;  // the follow-through
+        }
+        const MotionClip* draw = drawClip.empty() ? nullptr : motion_->clip(drawClip);
+        const float factor = attackTimeFactor(pawn) / std::max(0.1f, health_.attackSpeedFactor(pawn)) / std::max(0.1f, drawRate);
+        const int steps = draw != nullptr ? std::max(2, static_cast<int>(std::lround(draw->seconds * static_cast<float>(kStepsPerRealSecondAt1x) * factor))) : 0;
+        if (draw == nullptr || health_.incapacitated(pawn) || !motion_->play(pawn, draw->def, 0.0f, 0.0f, steps, false)) {
+            s.throwStage = 0;
+            return;
+        }
+        motion_->setLayers(pawn, true, true);  // drawn over whatever the legs do
+        s.throwStage = 3;
+        ++throwDraws_;
+        return;
+    }
+    if (!playing.valid() || playing != motion_->clipId(drawClip)) {
+        s.throwStage = 0;  // drawn (or the draw was cut off by a blow: the hand has it anyway)
+    }
+}
+
 void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     entt::registry& reg = things_.registry();
     s.recoil = std::max(0.0f, s.recoil - model_->recoilRecovery);
@@ -1623,7 +1711,21 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             s.phase = ShotPhase::Ready;  // the shot (or reload) is off
             s.shotsLeft = 0;
             s.stepsLeft = 0;
+            if (s.throwStage == 1) {
+                // A throw cut off in its wind-up: the arm drops, nothing leaves the hand.
+                if (gun != nullptr && playingClip(pawn) == motion_->clipId(gun->throwClip)) {
+                    motion_->stop(pawn);
+                }
+                s.throwStage = 0;
+            }
             return;
+        }
+    }
+    if (s.throwStage >= 2) {
+        if (gun != nullptr) {
+            updateThrowDraw(pawn, s, gun->throwClip, gun->drawClip, gun->drawRate);
+        } else {
+            s.throwStage = 0;
         }
     }
     switch (s.phase) {
@@ -1659,10 +1761,16 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             }
             s.phase = ShotPhase::Firing;
             s.stepsLeft = 0;
+            if (s.throwStage == 0 && gun != nullptr && startThrow(pawn, s, gun->throwClip)) {
+                return;  // aimed: now the throw's wind-up
+            }
             break;
         case ShotPhase::Firing:
             if (s.stepsLeft > 0 && --s.stepsLeft > 0) {
                 return;
+            }
+            if (s.throwStage == 0 && gun != nullptr && startThrow(pawn, s, gun->throwClip)) {
+                return;  // the wind-up first: the weapon leaves the hand at the throw clip's hitSeconds
             }
             break;
     }
@@ -1815,6 +1923,9 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
                   accuracyFactor * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
                steady + s.recoil) * gun->spreadFactor;
     const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide, s.player);
+    if (s.throwStage == 1) {
+        s.throwStage = 2;  // gone: the follow-through, then the draw (updateThrowDraw)
+    }
     if (shot != kNoEntity && s.player) {
         reg.get<Projectile>(shot).drawn = s.drawn;
     }
@@ -4076,6 +4187,7 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(s->drawn.dx);
         h.add(s->drawn.dy);
         h.add(s->drawn.up);
+        h.add(static_cast<int>(s->throwStage));
     }
     if (const Projectile* p = reg.try_get<Projectile>(e)) {
         h.add(p->def.value);

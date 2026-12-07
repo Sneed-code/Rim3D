@@ -83,6 +83,7 @@ SurgerySystem::SurgerySystem(Things& things, const DefDatabase& defs, HealthSyst
         r.successChance = static_cast<float>(def.number("surgery.successChance", 1.0));
         r.needsBed = def.flag("surgery.needsBed", true);
         r.requiresMissing = def.flag("surgery.requiresMissing");
+        r.neverFails = def.flag("surgery.neverFails");
         r.removes = def.flag("surgery.removes");
         r.limbsOnly = def.flag("surgery.limbsOnly");
         r.harvests = def.flag("surgery.harvests");
@@ -112,6 +113,20 @@ DefId SurgerySystem::organItem(Entity patient, int part) const {
 
 bool SurgerySystem::eligible(Entity patient, const SurgeryRecipe& recipe, int part, std::string& why) const {
     const entt::registry& reg = things_.registry();
+    // A lost part under this one (a lost hand under a whole arm): a whole artificial limb can go on (artificial-limbs.md).
+    const auto lostUnder = [&](Entity who, int at) {
+        const int parts = health_.partCount(reg.get<Thing>(who).def);
+        for (int p = at + 1; p < parts; ++p) {
+            const PartCondition c = health_.partCondition(who, p);
+            if (c == PartCondition::Missing) {
+                // Only a part inside this one counts: walk its parents up.
+                if (health_.partIsUnder(who, p, at)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
     if (!health_.tracks(patient) || reg.get<Health>(patient).dead) {
         why = "that has no living body to operate on";
         return false;
@@ -137,7 +152,7 @@ bool SurgerySystem::eligible(Entity patient, const SurgeryRecipe& recipe, int pa
             why = "there is an artificial part there already";
         } else if (condition == PartCondition::Under || condition == PartCondition::Covered) {
             why = "the part above it is gone";
-        } else if (recipe.requiresMissing && condition != PartCondition::Missing) {
+        } else if (recipe.requiresMissing && condition != PartCondition::Missing && !lostUnder(patient, part)) {
             why = "the part must be gone first";
         } else {
             return true;
@@ -284,6 +299,9 @@ float SurgerySystem::skillFactor(int level) const { return surgeryInterpolate(nu
 float SurgerySystem::cleanlinessFactor(float cleanliness) const { return surgeryInterpolate(numbers_.cleanlinessFactor, cleanliness); }
 
 float SurgerySystem::successChance(const SurgeryRecipe& recipe, const SurgeryConditions& c) const {
+    if (recipe.neverFails) {
+        return 1.0f;
+    }
     float medicine = numbers_.noMedicineFactor;
     if (c.medicine != nullptr) {
         medicine = std::max(numbers_.noMedicineFactor, numbers_.noMedicineFactor + numbers_.medicinePotencyWeight * c.medicine->potency);
@@ -337,6 +355,34 @@ SurgeryResult SurgerySystem::perform(Entity patient, uint32_t operation, float c
     }
     prune(patient);
     return result;
+}
+
+int SurgerySystem::planFreeLimbs(Entity patient) {
+    entt::registry& reg = things_.registry();
+    if (!things_.exists(patient) || !health_.tracks(patient) || reg.get<Health>(patient).dead) {
+        return 0;
+    }
+    int planned = 0;
+    for (const SurgeryRecipe& r : recipes_) {
+        if (!r.neverFails || !r.install) {
+            continue;
+        }
+        for (const int part : targets(patient, r)) {
+            // Not when another install is already planned on that part (the player chose a better limb).
+            bool taken = false;
+            if (const Operations* ops = of(patient)) {
+                for (const Operation& op : ops->list) {
+                    const SurgeryRecipe* other = recipe(op.recipe);
+                    taken = taken || (other != nullptr && other->install && op.part == part);
+                }
+            }
+            std::string error;
+            if (!taken && add(patient, r.defName, part, error) != 0) {
+                ++planned;
+            }
+        }
+    }
+    return planned;
 }
 
 void SurgerySystem::prune(Entity patient) {

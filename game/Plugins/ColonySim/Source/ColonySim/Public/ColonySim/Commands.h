@@ -811,6 +811,14 @@ struct SetLandingZoneCommand {
     bool add = true;
 };
 
+// Paints the roof areas (sneed 2026-12-06, RimWorld's "Build roof" and "No roof" areas; docs/design/roofs.md "Roof
+// areas"): `mark` 1 marks the rectangle for pawns to roof, 2 for pawns to take the built roof off, 0 takes the marks
+// off. Fails if no cell changed.
+struct SetRoofAreaCommand {
+    CellRect area;
+    uint8_t mark = 1;
+};
+
 // Resonance (task X2, docs/design/resonance.md). Attune sets a pawn's attunement level, 0 to 6 (0 takes it away);
 // each new level teaches one power of that level at random. Stands in for RimWorld's neuroformer and titles.
 struct AttuneCommand {
@@ -1411,7 +1419,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
-                             ThingMarkCommand>;
+                             ThingMarkCommand,
+                             SetRoofAreaCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

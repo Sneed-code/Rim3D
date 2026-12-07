@@ -36,6 +36,10 @@ public:
 	bool IsOverseerActive() const;
 	/** True only while the overseer's own top-down camera is the view (the levels cutaway and the roofs go by this). */
 	bool IsOverseerCamera() const;
+	/** Roofs, ceilings and the floors above shown in the overseer view (the ToggleRoofs key, \; sneed 2026-12-06: off at
+	 *  start). Off, they are cut away as before; their shade and shelter stay either way. */
+	bool AreRoofsShown() const { return bShowRoofs; }
+	void ToggleRoofs() { bShowRoofs = !bShowRoofs; }
 	/** Hides the overseer's panels while another view has the player controller (direct mode,
 	 *  U9). The camera pawn stays, with its focus, distance and the selection. EnterOverseerMode
 	 *  brings it back. */
@@ -89,6 +93,7 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	bool bShowRoofs = false;
 	/** Drops a picked zone (UOrdersSubsystem's zone panel). */
 	void ClearZonePick();
 	/** Spawns the camera pawn (not possessed) if there is none. */

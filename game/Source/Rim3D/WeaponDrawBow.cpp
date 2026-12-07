@@ -54,11 +54,12 @@ namespace
 	constexpr float BowElbowOutCm = 8.0f;
 	/** The string hand reaches for the nock once it is this share of the arm's length from the shoulder. */
 	constexpr double BowReachShare = 0.92;
+	/** Set on the string, not pulling, the arm may straighten further to keep the fingers on the nock (sneed 2026-12-06:
+	 *  "the hand has to be on the base of the arrow before I draw, not away from it"). */
+	constexpr double BowSetReachShare = 0.98;
 	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
 	 *  far in front of the string. */
 	constexpr float BowHookReachCm = 32.0f;
-	/** Set on the string, not pulling: at most this much give in it (cm). */
-	constexpr float BowSetDrawCm = 4.0f;
 	constexpr float BowHookAheadCm = 15.0f;
 	/** How far off the arrow's line the drawn nock may go sideways (cm): a hand drawing a little wide pulls it a little. */
 	constexpr float BowSideSlackCm = 12.0f;
@@ -331,22 +332,20 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		const double ArmLength = FVector::Dist(ShoulderR, ElbowR) + FVector::Dist(ElbowR, WristR);
 		const FVector FingersToWrist = WristR - HandWorld;
 		ReachDraw = FullDraw;
-		for (double Try = 0.0; Try <= FullDraw; Try += 2.0)
+		const double Share = bPulling || Shown.BowPull > 0.01f ? BowReachShare : BowSetReachShare;
+		for (double Try = 0.0; Try <= FullDraw; Try += 1.0)
 		{
 			const FVector WristThere = BodyWorld.TransformPosition(NockRest - FVector(0.0, 0.0, Try)) + FingersToWrist;
-			if (FVector::Dist(ShoulderR, WristThere) < ArmLength * BowReachShare)
+			if (FVector::Dist(ShoulderR, WristThere) < ArmLength * Share)
 			{
 				ReachDraw = Try;
 				break;
 			}
 		}
 	}
-	// Set on the string but not pulling (sneed 2026-12-04: "undrawn until I click"): the string stays at rest, short of a
-	// little give, even where the aim stance's arm can't quite reach it (the hand then rests just behind the string).
-	if (!bPulling && Shown.BowPull <= 0.01f)
-	{
-		ReachDraw = FMath::Min(ReachDraw, static_cast<double>(BowSetDrawCm));
-	}
+	// Set on the string but not pulling (sneed 2026-12-04: "undrawn until I click"): the fingers are on the nock, the
+	// string taken only as far as the arm must come to hold it there (sneed 2026-12-06: "the hand has to be on the base
+	// of the arrow before I draw"); the click pulls it back from there to the full draw.
 	const double DrawNow = FMath::Max(ReachDraw, FullDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
 	const FVector Pulled = NockRest - FVector(0.0, 0.0, DrawNow);
 	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
@@ -370,11 +369,11 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 			FVector WristWorld = NockWorld + (Mesh->GetSocketLocation(TEXT("hand_r")) - HandWorld);
 			if (!bPulling && Shown.BowPull <= 0.01f && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
 			{
-				// Set, not pulling: the string stays at rest, so the hand goes toward it only as far as the arm reaches (it
-				// takes the string as the draw begins), never asked for a point it can't get to.
+				// Set, not pulling: the nock was brought back into the arm's reach above, so the hand holds it; never asked
+				// for a point it can't get to.
 				const FVector ShoulderAt = Mesh->GetSocketLocation(TEXT("upperarm_r"));
 				const double Arm = (FVector::Dist(ShoulderAt, Mesh->GetSocketLocation(TEXT("lowerarm_r"))) +
-					FVector::Dist(Mesh->GetSocketLocation(TEXT("lowerarm_r")), Mesh->GetSocketLocation(TEXT("hand_r")))) * BowReachShare;
+					FVector::Dist(Mesh->GetSocketLocation(TEXT("lowerarm_r")), Mesh->GetSocketLocation(TEXT("hand_r")))) * BowSetReachShare;
 				const FVector ToWrist = WristWorld - ShoulderAt;
 				if (ToWrist.Size() > Arm)
 				{

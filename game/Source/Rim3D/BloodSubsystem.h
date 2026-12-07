@@ -428,6 +428,8 @@ private:
 	int32 LastFlips = -1;
 
 	int32 Hits = 0;
+	/** Hits on an artificial limb: no blood, sparks on a metal one (docs/design/artificial-limbs.md). */
+	int32 ArtificialHits = 0;
 	int32 HitsByKind[8] = {};
 	TMap<uint32, int32> HitsByFluid;
 	int32 DropsSpawned = 0;

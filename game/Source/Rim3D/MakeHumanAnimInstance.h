@@ -188,6 +188,26 @@ struct FMakeHumanTwistNode : public FAnimNode_SkeletalControlBase
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 };
 
+/**
+ * A broken artificial arm (docs/design/artificial-limbs.md: it snaps at the top and hangs): the upper arm swings down
+ * from the shoulder on a damped spring, the forearm straight below it, so it sways and lags as the body moves.
+ * Alpha 0..1 per side (0 left, 1 right).
+ */
+USTRUCT()
+struct FMakeHumanLimpArmNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	float Alpha[2] = {0.0f, 0.0f};
+	float DeltaTime = 0.0f;
+	FVector Swing[2] = {FVector::ZeroVector, FVector::ZeroVector};      // the hanging upper arm's direction, component space
+	FVector SwingSpeed[2] = {FVector::ZeroVector, FVector::ZeroVector};
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override {}
+};
+
 /** Where a hand's goal is given (FMakeHumanHandGoal). */
 enum class EMakeHumanGoalSpace : uint8
 {
@@ -347,6 +367,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanJiggleNode Jiggle;
 	FMakeHumanTailNode Tail;
 	FMakeHumanHairNode Hair;
+	FMakeHumanLimpArmNode LimpArms;  // a broken artificial arm hangs (before the sever node)
 	FMakeHumanSeverNode Sever;       // last: what was cut off folds away after everything else has moved
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
@@ -425,6 +446,9 @@ public:
 	bool IsHeadHidden() const { return bHeadHidden; }
 	/** The largest limb roll the twist bones shared since the last call (degrees), for the tests; -1 without them. */
 	float TakeLargestTwistRoll();
+	/** A broken artificial arm hangs limp (docs/design/artificial-limbs.md): 0 left, 1 right; 0 off .. 1 fully. */
+	void SetArmLimp(bool bRight, float Alpha) { LimpArm[bRight ? 1 : 0] = FMath::Clamp(Alpha, 0.0f, 1.0f); }
+	float GetArmLimp(bool bRight) const { return LimpArm[bRight ? 1 : 0]; }
 	const TArray<FName>& GetSeveredBones() const { return SeveredBones; }
 	/** Kicks queued since the last animation update (moved to the spring node in PreUpdate). */
 	TArray<FMakeHumanKick> PendingKicks;
@@ -506,6 +530,7 @@ private:
 	TObjectPtr<UIKRetargeter> Retargeter;
 	TArray<FName> SeveredBones;
 	bool bHeadHidden = false;
+	float LimpArm[2] = {0.0f, 0.0f};
 	float BodySoftness = 0.5f;
 	float BreastLooseness = 0.0f;  // SetBreastJiggle
 	float BreastMass = 1.0f;       // SetBreastSize: the breasts' mass against the default body's (about 0.35 .. 2.6)

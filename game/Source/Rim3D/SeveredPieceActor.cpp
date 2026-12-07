@@ -949,6 +949,14 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 	{
 		HideGibbedBody();
 	}
+	// A limb the sim no longer counts as gone on a living body: an artificial one was fitted where it was lost (the sim's
+	// severed() skips a lost part with a part fitted on it; docs/design/artificial-limbs.md). Folded back out.
+	constexpr uint16 LimbBits = colony::kSeveredLeftForearm | colony::kSeveredLeftArm | colony::kSeveredRightForearm | colony::kSeveredRightArm |
+		colony::kSeveredLeftLowerLeg | colony::kSeveredLeftLeg | colony::kSeveredRightLowerLeg | colony::kSeveredRightLeg;
+	if (const uint16 Back = static_cast<uint16>(SeveredShown & ~Bits & LimbBits); Back != 0 && (Bits & colony::kSeveredTrunk) == 0)
+	{
+		RestoreSevered(Back);
+	}
 	const uint16 Fresh = static_cast<uint16>(Bits & ~SeveredShown);
 	if (Fresh == 0)
 	{
@@ -1034,11 +1042,13 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 				SeveredMeasureOutline(*Skin, Skinning, InPiece, At, Along, Front, 0.3f * Table, 1.6f * Table, BodyOutline, TEXT("body"));
 			}
 		}
-		if (bFrame &&
+		UProceduralMeshComponent* Stump = bFrame ?
 			GoreMakeStump(this, Skin, Skin->GetParentBone(Bone), At, Along, Front, CapRadius, SeveredStumpKind(Bit),
 				SeveredSkinColour(*this), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit), SeveredFitCloth(SeveredClothOuter(Skinned, Skin, Bone, Bit), BodyOpening, CapRadius), BodyDome,
-				&BodyOutline))
+				&BodyOutline) : nullptr;
+		if (Stump)
 		{
+			SeveredStumps.FindOrAdd(Bit).Add(Stump);
 			++SeveredCaps;
 			SeveredDrip(GetWorld(), At, Along, Skin, GSeveredDripSeconds.GetValueOnGameThread());
 		}
@@ -1066,11 +1076,72 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 				if (Part->IsVisible())
 				{
 					SeveredHiddenParts.Add(Part);  // it still goes into the piece
+					SeveredBitParts.FindOrAdd(Bit).Add(Part);
 				}
 				Part->SetVisibility(false, true);
 			}
 		}
 	}
+}
+
+void ASimPawnActor::RestoreSevered(uint16 Bits)
+{
+	TArray<USkinnedMeshComponent*> Skinned;
+	SeveredSkinned(*this, Skinned);
+	for (uint16 Bit = 1; Bit != 0 && Bit <= colony::kSeveredRightLeg; Bit = static_cast<uint16>(Bit << 1))
+	{
+		FName Bone;
+		FName End;
+		if ((Bits & Bit) == 0 || !SeveredBones(Bit, Bone, End))
+		{
+			continue;
+		}
+		for (USkinnedMeshComponent* Mesh : Skinned)
+		{
+			if (!Mesh || Mesh->GetBoneIndex(Bone) == INDEX_NONE)
+			{
+				continue;
+			}
+			if (Mesh == Body.Get() || Mesh->LeaderPoseComponent.IsValid())
+			{
+				Mesh->UnHideBoneByName(Bone);
+			}
+			else if (Mesh == MakeHumanMesh.Get())
+			{
+				if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()))
+				{
+					TArray<FName> Gone = Anim->GetSeveredBones();
+					Gone.Remove(Bone);
+					Anim->SetSeveredBones(Gone);
+				}
+			}
+		}
+		if (TArray<TWeakObjectPtr<USceneComponent>>* Stumps = SeveredStumps.Find(Bit))
+		{
+			for (const TWeakObjectPtr<USceneComponent>& Stump : *Stumps)
+			{
+				if (Stump.IsValid())
+				{
+					Stump->DestroyComponent();
+				}
+			}
+			SeveredStumps.Remove(Bit);
+		}
+		if (TArray<TWeakObjectPtr<USceneComponent>>* Hidden = SeveredBitParts.Find(Bit))
+		{
+			for (const TWeakObjectPtr<USceneComponent>& Part : *Hidden)
+			{
+				if (Part.IsValid())
+				{
+					SeveredHiddenParts.Remove(Part);
+					Part->SetVisibility(true, true);
+				}
+			}
+			SeveredBitParts.Remove(Bit);
+		}
+		UE_LOG(LogTemp, Log, TEXT("Severed 0x%x given back on %s (an artificial limb fitted)"), Bit, *GetName());
+	}
+	SeveredShown = static_cast<uint16>(SeveredShown & ~Bits);
 }
 
 void ASimPawnActor::HideGibbedBody()

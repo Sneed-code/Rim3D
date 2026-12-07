@@ -33,17 +33,17 @@ public:
 	 * Throws `Limb` off the machine as drawn by `Posed` now: a piece flying at `Velocity` (cm/s, plus a tumble), its bones
 	 * hidden on `Posed`. OutAt: where it came off (world). False if it is gone already or has no triangles.
 	 */
-	bool BreakOff(UWorld& World, UPoseableMeshComponent& Posed, int32 Limb, const FVector& Velocity, FVector& OutAt);
+	bool BreakOff(UWorld& World, USkinnedMeshComponent& Posed, int32 Limb, const FVector& Velocity, FVector& OutAt);
 	/** The same for a part named by its bone (and everything on it): a plate, a tank or a shield unit knocked off while it
 	 *  still fights (MachineRig `shed`), or a limb the sim says was shot off (`sever`). */
-	bool BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
+	bool BreakOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
 
 	/**
 	 * Marks the part that is hauled (MachineRig `core`): every bone under one of `Keep`, minus everything under one of
 	 * `Drop`. From then on BreakOff leaves any limb holding a core bone alone (a centroid keeps its turret dome on its
 	 * head). No-op when `Keep` names no bone of the mesh.
 	 */
-	void SetCore(const UPoseableMeshComponent& Posed, const TArray<FName>& Keep, const TArray<FName>& Drop);
+	void SetCore(const USkinnedMeshComponent& Posed, const TArray<FName>& Keep, const TArray<FName>& Drop);
 	bool HasCore() const { return bHasCore; }
 	/** Throws off everything that is not the core, each attached group (a leg, the whole tail behind the head) as one
 	 *  piece moving at `Velocity` plus a little scatter. Returns how many pieces came off. */
@@ -55,6 +55,10 @@ public:
 	double LowestZ(const USkinnedMeshComponent& Mesh) const;
 	/** The middle of what is left (world), as drawn now. */
 	FVector RestCentre(const USkinnedMeshComponent& Mesh) const;
+	/** Whether a bone is thrown off (no longer part of the wreck). */
+	bool IsBoneGone(int32 Bone) const { return BoneGone.IsValidIndex(Bone) && BoneGone[Bone]; }
+	/** Marks a bone (and what hangs on it) gone without throwing it: a part shed earlier while it still fought. */
+	void MarkGone(const USkinnedMeshComponent& Mesh, FName Bone);
 
 private:
 	struct FLimb
@@ -84,7 +88,7 @@ private:
 	/** Bones already thrown off (their vertices are no longer part of the wreck). */
 	TArray<bool> BoneGone;
 	/** Throws the vertices on `Bones` (not gone yet) off as one piece and hides those bones. */
-	bool ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale = 1.0f);
+	bool ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale = 1.0f);
 	TArray<uint32> Indices;
 	TArray<FSection> Sections;
 	TArray<FMatrix44f> InvRef;

@@ -181,6 +181,7 @@ float meleeTestDistance(Sim& sim, Entity a, Entity b) {
 // Swings `swings` times at a standing man (no dodging, no blocking) and counts the hits.
 double meleeTestHitRate(int skill, int swings, uint64_t seed) {
     auto sim = meleeTestSim(seed);
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Knife");
     const Entity target = meleeTestPawn(*sim, 31.5f, 30.5f);
     meleeTestSkill(*sim, attacker, skill);
@@ -329,6 +330,7 @@ TEST_CASE("Melee: a swing winds up, hits at its moment and recovers") {
 
 TEST_CASE("Melee: reach is real: a target that steps back once the strike is fixed is missed") {
     auto sim = meleeTestSim();
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Knife");
     const Entity target = meleeTestPawn(*sim, 31.4f, 30.5f);
     meleeTestSkill(*sim, attacker, 20);
@@ -397,6 +399,7 @@ TEST_CASE("Melee: a skilled blow hurts more than an unskilled one") {
 TEST_CASE("Melee: an unarmed fighter sidesteps the swings it reads in time; a slow reader gets hit") {
   const auto run = [](int defenderSkill, int& outSwings, int& outDodged, int& outHits) {
     auto sim = meleeTestSim(31);
+    sim->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Club");
     const Entity defender = meleeTestPawn(*sim, 31.5f, 30.5f);
     meleeTestSkill(*sim, attacker, 20);

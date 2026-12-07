@@ -232,6 +232,7 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::RemoveFloor:
         case JobType::Earthworks:
         case JobType::WindowWork:
+        case JobType::AffectRoof:
         case JobType::RepairBuilding:
         case JobType::SowCrop:
         case JobType::DeliverResources:

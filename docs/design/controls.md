@@ -33,6 +33,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
+| \ | overseer view: show or hide roofs, ceilings and upper floors (off at the start: cut away as before; their shade and shelter stay either way). Shown, the roof over the room a selected colonist is in stays off so you can see in (sneed 2026-12-06) |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |

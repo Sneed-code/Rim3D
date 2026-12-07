@@ -690,6 +690,7 @@ struct SaveData {
     std::vector<Thermostat> thermostats;            // section "thermostats"
     std::vector<CellPos> upperFloors;  // section "levels" (M1), by level then row
     RoofCollapseSaved roofs;           // section "roofs" (M3)
+    std::vector<std::pair<uint64_t, RoofMark>> roofMarks;  // section "roofs" 2: the roof areas
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
@@ -1420,6 +1421,10 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("area", [&] { saveRect(ar, cancelEarth->area); });
         } else if constexpr (std::is_same_v<Type, UnstuckCommand>) {
             ar.value("pawn", c.pawn);
+        } else if constexpr (std::is_same_v<Type, SetRoofAreaCommand>) {
+            ar.group("area", [&] { saveRect(ar, c.area); });
+            ar.value("mark", c.mark);
+            ar.require(c.mark <= 2, "the save file has a bad roof area mark");
         } else if constexpr (std::is_same_v<Type, MapCommand>) {
             ar.value("tile", c.tile);
             ar.text("command", c.command);
@@ -2102,7 +2107,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::MoveBuilding, "the save file has a bad job");
+    ar.require(job.type <= JobType::RepairLimb, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -2593,6 +2598,10 @@ void saveShooterPart(Ar& ar, Shooter& sh) {
     }
     if (ar.sectionVersion() >= 6) {  // the crosshair on a drawn body
         saveDrawnAim(ar, sh.drawn);
+    }
+    if (ar.sectionVersion() >= 8) {  // thrown weapons (the pila)
+        ar.value("throwStage", sh.throwStage);
+        ar.require(sh.throwStage <= 3, "the save file has a bad throw");
     }
 }
 
@@ -3926,7 +3935,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("mood", 1, [&] {
         saveParts(ar, "mood", e, &SaveEntity::mood, [&](Mood& m) { saveMoodPart(ar, m); });
     });
-    ar.section("combat", 7, [&] {
+    ar.section("combat", 8, [&] {
         saveParts(ar, "posture", e, &SaveEntity::posture, [&](Posture& p) { savePosturePart(ar, p); });
         saveParts(ar, "gear", e, &SaveEntity::gear, [&](Gear& g) { saveGearPart(ar, g); });
         saveParts(ar, "equippedBy", e, &SaveEntity::equippedBy, [&](EquippedBy& b) { saveEquippedByPart(ar, b); });
@@ -4374,11 +4383,20 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("found", d.deep.found);
         ar.value("portions", d.deep.portions);
     });
-    ar.section("roofs", 1, [&] {
+    ar.section("roofs", 2, [&] {
         ar.value("collapses", d.roofs.collapses);
         ar.list("thin", d.roofs.thin, [&](CellPos& c) { saveCell(ar, c); });
         ar.list("fallenThick", d.roofs.fallenThick, [&](int& cell) { ar.value("cell", cell); });
         ar.list("pending", d.roofs.pending, [&](CellPos& c) { saveCell(ar, c); });
+        if (ar.sectionVersion() >= 2) {  // the roof areas (sneed 2026-12-06)
+            ar.list("marks", d.roofMarks, [&](std::pair<uint64_t, RoofMark>& m) {
+                ar.value("key", m.first);
+                uint8_t mark = static_cast<uint8_t>(m.second);
+                ar.value("mark", mark);
+                ar.require(mark >= 1 && mark <= 2, "the save file has a bad roof area mark");
+                m.second = static_cast<RoofMark>(mark);
+            });
+        }
     });
     ar.section("crafting", 1, [&] {
         ar.value("rngState", d.craftingState.rngState);
@@ -6319,6 +6337,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.thermostats = sim.temperature_->thermostats();
     d.upperFloors = sim.map_.upperFloorCells();
     d.roofs = sim.roofCollapse_->state();
+    d.roofMarks = sim.rooms_->roofMarks();
     d.areas = sim.areas_->saved();
     d.landing = sim.landing_->saved();
     d.aircraft = sim.aircraft_->saved();
@@ -6836,6 +6855,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.rooms_->restoreThinRoofs(d.roofs.thin)) {
         error = "the save has a roof outside the map";
+        return false;
+    }
+    if (!sim.rooms_->restoreRoofMarks(d.roofMarks)) {
+        error = "the save has a roof area off the map";
         return false;
     }
     sim.rooms_->update();

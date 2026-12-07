@@ -58,6 +58,7 @@ enum class ERim3DAction : uint8
 	FlyUp,           // Z riding a drone: up (aircraft.md)
 	FlyDown,         // X riding a drone: down
 	Dismount,        // E riding a drone: get off (F still works too)
+	ToggleRoofs,     // \ (sneed 2026-12-06): the overseer view shows roofs, ceilings and upper floors, or cuts them away (off at start)
 	Count
 };
 
