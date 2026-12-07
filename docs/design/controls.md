@@ -33,6 +33,10 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
+| B (overseer) | open or close the Build tab (sneed 2026-12-07) |
+| Y (overseer) | plans as see-through blue ghosts (at the start) or plain white outlines (sneed 2026-12-07) |
+| T (overseer) | Build copy: another of the selected building in hand, same material (sneed 2026-12-07) |
+| Esc (overseer) | puts down a tool, then closes an open bar window (Build, Work...), then deselects, then opens the game menu |
 | \ | overseer view: show or hide roofs, ceilings and upper floors (off at the start: cut away as before; their shade and shelter stay either way). Shown, the roof over the room a selected colonist is in stays off so you can see in (sneed 2026-12-06) |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |

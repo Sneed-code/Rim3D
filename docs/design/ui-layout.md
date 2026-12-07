@@ -242,7 +242,12 @@ wider", and "stop looking basic, make it professional ... be consistent".
 - **Bar windows** (Work, Schedule, Assign, the Build menu and every other tab) start at the screen's left edge and sit right
   on the bottom bar, no gap. They are only as wide as they need to be. The Build menu's list and tiles are equal height
   and touch. While a tab is open the terrain hover box and a selected cell's box are hidden.
-- **The right column** stacks from the very top right: the inspect box (or the hover readout when nothing is selected),
+- **The inspect box** (sneed 2026-12-07, RimWorld's inspect pane): whatever is selected (a building, an item, a plan, a
+  cell with its plant's growth, an animal) shows bottom left on the bar, as wide as a colonist's box, with its command
+  tiles in a row to its right (`BuildIntoBar.h`: Cancel C, Deconstruct X, Repair R, Move M, Build copy T, what can be
+  built into it, Allow, Haul things; icon, hotkey letter top left, name under). Picking something never closes an open
+  bar window; while one is open the box goes top right (the right column) with its order buttons.
+- **The right column** stacks from the very top right: the inspect box while a bar window is open (or the hover readout),
   the alarm, the learning helper, then the alerts. Each box reports its height. The next frame stacks on those heights.
 - The bottom bar's buttons are 1.35 frame heights tall (`ColonyHud::BarButtonHeight`). The text size comes from the
   shared Canopy style (`TextGrow`).

@@ -622,7 +622,12 @@ void USimSubsystem::HandleEvents()
 			{
 				Why[0] = FChar::ToUpper(Why[0]);
 			}
-			ScreenNotices::Add(Why, FColor(255, 89, 77), 6.0f);
+			// A growing zone dragged over ground already zoned, built on or not soil just leaves those cells out: no big red
+			// error for it (sneed 2026-12-07).
+			if (!USimSubsystem::IsQuietFailure(Event.message))
+			{
+				ScreenNotices::Add(Why, FColor(255, 89, 77), 6.0f);
+			}
 		}
 		OnSimEvent.Broadcast(Event);
 	}

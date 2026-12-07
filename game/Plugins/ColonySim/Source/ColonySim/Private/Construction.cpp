@@ -184,7 +184,7 @@ int Construction::stackLimit(DefId def) const {
 
 // ---- Sites ----------------------------------------------------------------------------------
 
-Entity Construction::siteAt(CellPos cell) const {
+Entity Construction::buildingSiteAt(CellPos cell) const {
     const auto it = siteAt_.find(constructionCellKey(cell));
     if (it == siteAt_.end()) {
         return kNoEntity;
@@ -194,17 +194,62 @@ Entity Construction::siteAt(CellPos cell) const {
     return reg.valid(it->second) && reg.all_of<ConstructionSite>(it->second) ? it->second : kNoEntity;
 }
 
+Entity Construction::floorSiteAt(CellPos cell) const {
+    const auto it = floorSiteAt_.find(constructionCellKey(cell));
+    if (it == floorSiteAt_.end()) {
+        return kNoEntity;
+    }
+    const entt::registry& reg = things_.registry();
+    return reg.valid(it->second) && reg.all_of<ConstructionSite>(it->second) ? it->second : kNoEntity;
+}
+
+Entity Construction::siteAt(CellPos cell) const {
+    const Entity building = buildingSiteAt(cell);
+    return building != kNoEntity ? building : floorSiteAt(cell);
+}
+
+bool Construction::waitingForFloorRemoval(Entity site) const {
+    const entt::registry& reg = things_.registry();
+    const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
+    if (s == nullptr || !s->floor.valid() || floors_ == nullptr) {
+        return false;
+    }
+    const DefId laid = floors_->at(s->origin);
+    return laid.valid() && (laid != s->floor || floors_->stuffAt(s->origin) != s->stuff);
+}
+
+bool Construction::replacesStuff(DefId def, DefId stuff, Entity old) const {
+    const entt::registry& reg = things_.registry();
+    if (!def.valid() || !stuff.valid() || !reg.valid(old) || !reg.all_of<Thing>(old) || reg.get<Thing>(old).def != def) {
+        return false;
+    }
+    const Def& d = defs_.get(def);
+    const bool structure = d.flag("building.isPlaceOverableWall") || d.text("thingClass") == "Building_Door" || d.flag("building.fence");
+    if (!structure) {
+        return false;
+    }
+    DefId oldStuff;
+    if (const BuiltOf* built = reg.try_get<BuiltOf>(old)) {
+        oldStuff = built->stuff;
+    } else if (const ConstructionSite* site = reg.try_get<ConstructionSite>(old)) {
+        oldStuff = site->stuff;
+    }
+    return oldStuff.valid() && oldStuff != stuff;
+}
+
 void Construction::indexSite(Entity site, bool add) {
-    const CellRect rect = things_.registry().get<ConstructionSite>(site).rect();
+    const ConstructionSite& s = things_.registry().get<ConstructionSite>(site);
+    const CellRect rect = s.rect();
+    auto& index = s.floor.valid() ? floorSiteAt_ : siteAt_;
     for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
         for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
             const uint64_t key = constructionCellKey(CellPos{x, y, rect.level});
             if (add) {
-                siteAt_[key] = site;
+                index[key] = site;
             } else {
-                const auto it = siteAt_.find(key);
-                if (it != siteAt_.end() && it->second == site) {
-                    siteAt_.erase(it);
+                const auto it = index.find(key);
+                if (it != index.end() && it->second == site) {
+                    index.erase(it);
                 }
             }
         }
@@ -242,15 +287,16 @@ std::string Construction::whyNotFloorPlan(DefId floor, DefId stuff, CellPos cell
     if (!map_.inBounds(cell) || cell.level != 0 || !map_.groundBuildable(cell, false) || map_.hasDeck(cell)) {
         return "can't lay a floor on " + constructionCellText(cell);
     }
-    if (floors_->at(cell) == floor) {
+    if (floors_->at(cell) == floor && floors_->stuffAt(cell) == stuff) {
         return "that floor is laid at " + constructionCellText(cell) + " already";
     }
-    if (const Entity building = map_.buildingAt(cell);
-        building != kNoEntity && defs_.get(things_.registry().get<Thing>(building).def).text("passability") == "Impassable") {
-        return "there is a building at " + constructionCellText(cell);
-    }
-    if (siteAt(cell) != kNoEntity) {
-        return "something is already planned at " + constructionCellText(cell);
+    // Under a wall, a door or furniture too (sneed 2026-12-07): a builder lays it from beside the cell. Another floor's
+    // plan there is replaced (placeFloorPlan), the same one is there already.
+    if (const Entity planned = floorSiteAt(cell); planned != kNoEntity) {
+        const ConstructionSite& old = things_.registry().get<ConstructionSite>(planned);
+        if (old.floor == floor && old.stuff == stuff) {
+            return "that floor is already planned at " + constructionCellText(cell);
+        }
     }
     return {};
 }
@@ -262,7 +308,14 @@ Entity Construction::placeFloorPlan(DefId floor, DefId stuff, CellPos cell, std:
     }
     const DefId planDef = defs_.idOf("Things", "FloorPlan");
     const Def& d = defs_.get(floor);
-    map_.planGround(CellRect{cell.x, cell.y, 1, 1, cell.level});  // a floor lies flat, dug when work starts (docs/design/earthworks.md)
+    if (const Entity old = floorSiteAt(cell); old != kNoEntity) {
+        // Another floor planned here: the new plan takes its place (what was brought to it is put down beside it).
+        std::string ignored;
+        cancel(old, ignored);
+    }
+    if (map_.buildingAt(cell) == kNoEntity && buildingSiteAt(cell) == kNoEntity) {
+        map_.planGround(CellRect{cell.x, cell.y, 1, 1, cell.level});  // a floor lies flat, dug when work starts (docs/design/earthworks.md)
+    }  // a floor lies flat, dug when work starts (docs/design/earthworks.md)
 
     ConstructionSite site;
     site.stuff = stuff;
@@ -314,7 +367,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
         for (const LevelLink& link : levelLinksOf(rect, rot, kNoEntity, 1.0f)) {
             const CellPos foot = link.low;
             bool blocked = !map_.walkable(foot);
-            if (const Entity planned = map_.inBounds(foot) ? siteAt(foot) : kNoEntity; planned != kNoEntity) {
+            if (const Entity planned = map_.inBounds(foot) ? buildingSiteAt(foot) : kNoEntity; planned != kNoEntity) {
                 const DefId what = things_.registry().get<Thing>(planned).def;
                 blocked = blocked || (!things_.registry().get<ConstructionSite>(planned).floor.valid() &&
                                       defs_.get(what).text("passability") == "Impassable");
@@ -354,14 +407,18 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 const bool inside = fp != nullptr && old.minX >= rect.minX && old.minY >= rect.minY &&
                                     old.minX + old.sizeX <= rect.minX + rect.sizeX && old.minY + old.sizeY <= rect.minY + rect.sizeY;
                 const bool geyser = needsGeyser && defs_.get(things_.registry().get<Thing>(there).def).flag("building.geyser");
-                if (!geyser && (!inside || !canReplace(def, things_.registry().get<Thing>(there).def))) {
+                const bool restuff = inside && replacesStuff(def, stuff, there);  // sandstone walls over wooden ones
+                if (!geyser && !restuff && (!inside || !canReplace(def, things_.registry().get<Thing>(there).def))) {
                     return "there is a building at " + constructionCellText(c);
                 }
             }
-            if (const Entity planned = siteAt(c); planned != kNoEntity) {
-                // A wall's blueprint or frame gives way to a door's plan.
+            if (const Entity planned = buildingSiteAt(c); planned != kNoEntity) {
+                // A wall's blueprint or frame gives way to a door's plan, or to the same wall in another material.
                 const entt::registry& reg = things_.registry();
-                if (reg.get<ConstructionSite>(planned).floor.valid() || !canReplace(def, reg.get<Thing>(planned).def)) {
+                const CellRect old = reg.get<ConstructionSite>(planned).rect();
+                const bool inside = old.minX >= rect.minX && old.minY >= rect.minY && old.minX + old.sizeX <= rect.minX + rect.sizeX &&
+                                    old.minY + old.sizeY <= rect.minY + rect.sizeY;
+                if (!canReplace(def, reg.get<Thing>(planned).def) && !(inside && replacesStuff(def, stuff, planned))) {
                     return "something is already planned at " + constructionCellText(c);
                 }
             }
@@ -458,7 +515,7 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
         for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
             const CellPos c{x, y, rect.level};
             overBuilt = overBuilt || map_.buildingAt(c) != kNoEntity;
-            const Entity planned = siteAt(c);
+            const Entity planned = buildingSiteAt(c);  // a floor plan under it stays
             if (planned != kNoEntity && std::find(replacedPlans.begin(), replacedPlans.end(), planned) == replacedPlans.end()) {
                 replacedPlans.push_back(planned);
             }
@@ -686,7 +743,7 @@ Entity Construction::complete(Entity frame) {
         // A floor plan becomes the floor on its cell (the plan itself is no building).
         indexSite(frame, false);
         things_.destroy(frame);
-        if (floors_ == nullptr || !floors_->set(site.origin, site.floor)) {
+        if (floors_ == nullptr || !floors_->set(site.origin, site.floor, site.stuff)) {
             for (const MaterialCount& m : site.materials) {
                 dropNear(m.item, m.have, rect);
             }
@@ -870,8 +927,8 @@ bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) co
         const CellPos c{x, y, level};
         // Not on a planned building's cells: it may be finished while the pawn stands there. A
         // floor plan's cells are fine: a finished floor is walked on.
-        const Entity there = siteAt(c);
-        if (!map_.walkable(c) || (there != kNoEntity && !isFloorPlan(there)) || !map_.regions().canReach(from, c)) {
+        const Entity there = buildingSiteAt(c);
+        if (!map_.walkable(c) || there != kNoEntity || !map_.regions().canReach(from, c)) {
             return;
         }
         const float dx = static_cast<float>(x - from.x);
@@ -887,7 +944,7 @@ bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) co
     // A floor plan is laid standing on it, as in RimWorld (a big floor's middle has no free side).
     if (rect.sizeX == 1 && rect.sizeY == 1) {
         const CellPos self{rect.minX, rect.minY, rect.level};
-        if (map_.inBounds(self) && isFloorPlan(siteAt(self))) {
+        if (map_.inBounds(self) && floorSiteAt(self) != kNoEntity && buildingSiteAt(self) == kNoEntity) {
             consider(self.x, self.y);
         }
     }
@@ -1142,8 +1199,8 @@ Entity Construction::replacedBy(Entity building) const {
     const CellRect rect = fp->rect();
     for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
         for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
-            const Entity site = siteAt(CellPos{x, y, rect.level});
-            if (site != kNoEntity && !reg.get<ConstructionSite>(site).floor.valid()) {
+            const Entity site = buildingSiteAt(CellPos{x, y, rect.level});
+            if (site != kNoEntity) {
                 return site;
             }
         }
@@ -1193,6 +1250,7 @@ void Construction::respawnGeysers() {
 
 bool Construction::afterLoad(std::string& error) {
     siteAt_.clear();
+    floorSiteAt_.clear();
     entt::registry& reg = things_.registry();
     // The vents (Map::geyser) are not saved: under every steam geyser and every geothermal generator, built or planned.
     for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
@@ -1223,7 +1281,9 @@ bool Construction::afterLoad(std::string& error) {
     }
     std::sort(sites.begin(), sites.end());
     for (const Entity e : sites) {
-        const CellRect rect = reg.get<ConstructionSite>(e).rect();
+        const ConstructionSite& s = reg.get<ConstructionSite>(e);
+        const CellRect rect = s.rect();
+        auto& index = s.floor.valid() ? floorSiteAt_ : siteAt_;
         for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
             for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
                 const CellPos c{x, y, rect.level};
@@ -1231,7 +1291,7 @@ bool Construction::afterLoad(std::string& error) {
                     error = "the save has a building plan off the map";
                     return false;
                 }
-                if (!siteAt_.emplace(constructionCellKey(c), e).second) {
+                if (!index.emplace(constructionCellKey(c), e).second) {
                     error = "the save has two building plans on the same cell";
                     return false;
                 }

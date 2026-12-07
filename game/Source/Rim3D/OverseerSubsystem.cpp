@@ -35,6 +35,8 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Farming.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Sim.h"
 
@@ -996,21 +998,59 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 
 	// The speed buttons, the date and the level looked at are on the bottom bar now (UColonyHudSubsystem).
 
-	// Inspect panel, fully top right (sneed 2026-11-24): what is selected. A selected ground cell's box is left out while a
-	// bar window (Build, Work...) is open, so nothing but that window shows over the world.
-	const UColonyHudSubsystem* TabsHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
-	const bool bTabOpen = TabsHud && TabsHud->GetOpenTab() != EHudTab::None;
+	UColonyHudSubsystem* TabsHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	UOrdersSubsystem* KeyOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+
+	// Overseer keys (sneed 2026-12-07): B opens or closes the Build tab, Y switches plans between the blue ghosts and white
+	// outlines, T puts another of the selected building in hand (Build copy). Not while typing or in the game menu.
+	if (const APlayerController* KeyPC = GetWorld()->GetFirstPlayerController();
+		KeyPC && !ImGui::GetIO().WantTextInput && !(TabsHud && (TabsHud->IsGameMenuBusy() || TabsHud->IsMainMenuOpen())))
+	{
+		if (KeyPC->WasInputKeyJustPressed(EKeys::B) && TabsHud)
+		{
+			TabsHud->ToggleTab(EHudTab::Build);
+		}
+		if (KeyPC->WasInputKeyJustPressed(EKeys::Y))
+		{
+			if (UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>())
+			{
+				Buildings->ToggleBlueprintOutlines();
+			}
+		}
+		if (KeyPC->WasInputKeyJustPressed(EKeys::T) && Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0)
+		{
+			BuildIntoBar::BuildCopy(GetWorld(), Bridge, Selection.Thing);
+		}
+	}
+
+	// The inspect box (sneed 2026-12-07, RimWorld's inspect pane): bottom left on the bar, as wide as a colonist's, with the
+	// command tiles in a row to its right. Picking something no longer closes an open bar window (Build, Work...): while
+	// one is open the box goes top right, where it was, and keeps its order buttons there.
+	const bool bTabOpen = (TabsHud && TabsHud->GetOpenTab() != EHudTab::None) || (KeyOrders && KeyOrders->IsBuildMenuOpen());
 	// One colonist picked: their box is bottom left with its tabs (UPanelsSubsystem::DrawPawnInspect, sneed 2026-12-05).
 	bool bColonistBox = false;
-	if (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0)
+	if (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0 && !bTabOpen)
 	{
 		const colony::ThingView* Picked = Snapshot.find(Selection.Thing);
 		bColonistBox = Picked && Picked->category == colony::ThingCategory::Pawn && Sim.colonistOf(Picked->id) != nullptr;
 	}
-	if (Selection.IsValid() && !(bTabOpen && Selection.Kind == ESimPickKind::Cell) && !bColonistBox)
+	const bool bBottomLeft = !bTabOpen;
+	const float BoxWidth = 470.0f * Scale * FMath::Max(1.0f, ColonyHud::TextGrow());
+	bool bBoxDrawn = false;
+	if (Selection.IsValid() && !bColonistBox)
 	{
-		HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Inspect, Scale);
-		ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f * Scale, 0.0f), ImVec2(560.0f * Scale, FLT_MAX));
+		if (bBottomLeft)
+		{
+			ImGui::SetNextWindowPos(ImVec2(HudLayout::TabLeft(Viewport), HudLayout::TabBottom(Viewport, Scale)), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+			ImGui::SetNextWindowSizeConstraints(ImVec2(BoxWidth, 150.0f * Scale * FMath::Max(1.0f, ColonyHud::TextGrow())), ImVec2(BoxWidth, Viewport->Size.y * 0.45f));
+			ColonyHud::HeldBoxes().Add(ImHashStr("##OverseerInspect"));
+		}
+		else
+		{
+			HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Inspect, Scale);
+			ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f * Scale, 0.0f), ImVec2(560.0f * Scale, FLT_MAX));
+		}
+		bBoxDrawn = true;
 		if (ImGui::Begin("##OverseerInspect", nullptr, PanelFlags))
 		{
 			if (Selection.Kind == ESimPickKind::Thing)
@@ -1117,12 +1157,35 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 							break;
 						}
 						case colony::ThingCategory::Item:
+						{
+							// Items (components, steel, meals...) as RimWorld shows them: the stack, its worth and weight, a line
+							// about it, and whether colonists may touch it (the Allow tile beside the box).
+							const colony::Def& ItemDef = Sim.defs().get(View->def);
 							OverseerText(FString::Printf(TEXT("Stack of %d"), View->stackCount));
+							const double Value = ItemDef.number("stats.marketValue", 0.0);
+							const double Mass = ItemDef.number("stats.mass", 0.0);
+							if (Value > 0.0 || Mass > 0.0)
+							{
+								ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("Worth %.0f silver each   %.2f kg each"), Value, Mass));
+							}
+							if (View->forbidden)
+							{
+								ColonyHud::TextColored(ColonyHud::Bad(), TEXT("Forbidden: colonists leave it alone"));
+							}
+							const std::string Description = ItemDef.text("description");
+							if (!Description.empty())
+							{
+								ImGui::PushTextWrapPos(0.0f);
+								ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Description.c_str()));
+								ImGui::PopTextWrapPos();
+							}
 							break;
+						}
 						case colony::ThingCategory::Building:
 						{
-							// Cancel (C) a plan, Deconstruct (X) a building, for everything selected (sneed 2026-12-03).
-							if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>())
+							// Cancel (C) a plan, Deconstruct (X) a building, for everything selected (sneed 2026-12-03); bottom
+							// left these are the command tiles beside the box.
+							if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && !bBottomLeft)
 							{
 								TArray<colony::Entity> Things;
 								GetSelectedThings(Things);
@@ -1142,6 +1205,20 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 				ImGui::Separator();
 				OverseerText(FString::Printf(TEXT("%s, ground %.1f m"), OverseerTerrainName(Map.terrain(Cell)), Map.groundHeight(Cell)));
 				OverseerText(FString(Map.isDoor(Cell) ? TEXT("Door: walkable, own region") : (Map.walkable(Cell) ? TEXT("Walkable") : TEXT("Not walkable"))));
+				// A plant on the cell and how far grown it is (sneed 2026-12-07: a sown cell shows its sprout at 0%).
+				if (Cell.level == 0 && Sim.plants().has(Cell))
+				{
+					const colony::Def& PlantDef = Sim.defs().get(Sim.plants().defAt(Cell));
+					FString PlantName = UTF8_TO_TCHAR(PlantDef.label().c_str());
+					if (!PlantName.IsEmpty())
+					{
+						PlantName[0] = FChar::ToUpper(PlantName[0]);
+					}
+					const float Grown = Sim.plants().growth(Cell);
+					ColonyHud::TextColored(ColonyHud::Accent(), FString::Printf(TEXT("%s, %d%% grown%s"), *PlantName, FMath::FloorToInt32(Grown * 100.0f),
+						Grown >= 1.0f ? TEXT(" (ready)") : TEXT("")));
+					ImGui::ProgressBar(Grown, ImVec2(-1.0f, ImGui::GetFontSize() * 0.5f), "");
+				}
 				const colony::Entity Building = Map.buildingAt(Cell);
 				if (const colony::ThingView* View = Building == colony::kNoEntity ? nullptr : Snapshot.find(Building))
 				{
@@ -1155,19 +1232,38 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 					}
 				}
 			}
-			HudLayout::ReportRight(HudLayout::ERightSlot::Inspect);
+			if (!bBottomLeft)
+			{
+				HudLayout::ReportRight(HudLayout::ERightSlot::Inspect);
+			}
 		}
 		ImGui::End();
 	}
 
-	// Click a wall, fence or other building: "Build copy" and what can be built into it, as big tiles bottom left
-	// (sneed 2026-12-04, BuildIntoBar.h).
-	BuildIntoBar::Draw(GetWorld(), Bridge, (Selection.Kind == ESimPickKind::Thing && Extra.Num() == 0) ? Selection.Thing : colony::kNoEntity, Scale);
-	// Items and bodies: the Allow tile; chunks: Haul things (sneed 2026-12-06), same corner.
+	// The command tiles right of the bottom-left box (BuildIntoBar.h): orders (Cancel, Deconstruct, Repair, Move), Build copy
+	// and what can be built into a wall or fence, Allow and Haul things. The colonist box draws its own (Draft, take control).
+	if (bBoxDrawn && bBottomLeft && Selection.Kind == ESimPickKind::Thing)
 	{
 		TArray<colony::Entity> Picked;
 		GetSelectedThings(Picked);
-		BuildIntoBar::DrawMarks(GetWorld(), Bridge, Picked, Scale);
+		ImGui::SetNextWindowPos(ImVec2(HudLayout::TabLeft(Viewport) + BoxWidth + 6.0f * Scale, HudLayout::TabBottom(Viewport, Scale)), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+		ImGui::SetNextWindowBgAlpha(0.0f);
+		if (ImGui::Begin("##OverseerGizmos", nullptr, PanelFlags | ImGuiWindowFlags_NoBackground))
+		{
+			const float Tile = BuildIntoBar::TileSize(Scale);
+			int32 Tiles = 0;
+			if (KeyOrders)
+			{
+				KeyOrders->DrawSelectedGizmos(Bridge, Picked, Tile, Scale, Tiles);
+			}
+			BuildIntoBar::DrawInto(GetWorld(), Bridge, Extra.Num() == 0 ? Selection.Thing : colony::kNoEntity, Tile, Scale, Tiles);
+			BuildIntoBar::DrawMarks(GetWorld(), Bridge, Picked, Tile, Scale, Tiles);
+			if (Tiles == 0)
+			{
+				ImGui::Dummy(ImVec2(1.0f, 1.0f));
+			}
+		}
+		ImGui::End();
 	}
 
 	// Key hints, bottom right, only while the key list is switched on (F1, or Menu > Key list). No folded "F1 keys" box any

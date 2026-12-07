@@ -87,6 +87,9 @@ class RIM3D_API USimSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** A refused order that is shown nowhere but the log (a growing zone dragged where there is no free soil). */
+	static bool IsQuietFailure(const std::string& Message) { return Message.find("no free soil") != std::string::npos; }
+
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;

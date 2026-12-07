@@ -914,7 +914,8 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	const float Height = ColonyHud::BarHeight(Scale);
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x, Viewport->Pos.y + Viewport->Size.y - Height), ImGuiCond_Always);
-	ImGui::SetNextWindowSize(ImVec2(Viewport->Size.x, Height), ImGuiCond_Always);
+	// It runs a few pixels past the screen's bottom edge, so no sliver of the world shows under it (sneed 2026-12-07).
+	ImGui::SetNextWindowSize(ImVec2(Viewport->Size.x, Height + 4.0f * Scale), ImGuiCond_Always);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f * Scale, ColonyHud::BarPadY(Scale)));
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(3.0f * Scale, 0.0f));

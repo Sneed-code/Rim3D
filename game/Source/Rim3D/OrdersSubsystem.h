@@ -166,6 +166,9 @@ public:
 	/** Under the selected thing's name: Cancel (C) for plans and frames, Deconstruct (X, again to take the mark off), and the
 	 *  hotkeys for them. Every selected thing takes the order. */
 	void DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale);
+	/** The same orders as RimWorld's command tiles, with icons and hotkey letters (BuildIntoBar::GizmoTile), in a row in the
+	 *  current window: the bottom-left gizmo row right of the inspect box (sneed 2026-12-07). Hotkeys as DrawSelectedOrders. */
+	void DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Size, float Scale, int32& Count);
 	/** Marks the built ones to be taken down, or takes the marks off if every one is marked already. Count of commands. */
 	int32 ToggleDeconstruct(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** Takes back the plans and frames among them. Count of commands. */

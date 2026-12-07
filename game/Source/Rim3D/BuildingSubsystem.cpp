@@ -1,6 +1,7 @@
 #include "BuildingSubsystem.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "DrawDebugHelpers.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -34,7 +35,8 @@ namespace
 	// The same flat-colour material as the terrain, and the see-through one the BuildingMaterials commandlet makes for the ghosts.
 	const TCHAR* const BldGhostMaterialPath = TEXT("/Game/Rim3D/Generated/Buildings/M_BuildingGhost.M_BuildingGhost");
 	const TCHAR* const BldGlassMaterialPath = TEXT("/Game/Rim3D/Generated/Buildings/M_WindowGlass.M_WindowGlass");
-	const FLinearColor BldGhostColor(0.18f, 0.42f, 0.95f, 0.38f);
+	// Half as opaque as before (sneed 2026-12-07: "50% more transparent", 0.38 was too solid).
+	const FLinearColor BldGhostColor(0.18f, 0.42f, 0.95f, 0.19f);
 
 	// What a component draws: the fixed parts of a finished building, a door's leaf, a frame (all parts, solid), a ghost (all parts, see-through).
 	constexpr int32 BldFixed = 0;
@@ -380,6 +382,7 @@ namespace
 		bool bGhost = false;
 		bool bItem = false;
 		bool bShadow = true;
+		UMaterialInterface* Override = nullptr;  // over every slot (a door's leaf in its stuff), null for the mesh's own
 		TArray<FTransform> Transforms;
 		TArray<float> Damage;  // per instance, 0 whole .. 1 nearly gone (custom data WetnessShared::DamageDataIndex)
 	};
@@ -418,6 +421,8 @@ void UBuildingSubsystem::Deinitialize()
 	// The world is going away and takes the actor and its components with it.
 	DrawActor = nullptr;
 	Chunks.Reset();
+	FloorComponents.Reset();
+	FloorMeshes.Reset();
 	DoorSlots.Reset();
 	RotorSlots.Reset();
 	MovingSlots.Reset();
@@ -433,6 +438,9 @@ void UBuildingSubsystem::Teardown()
 	}
 	DrawActor = nullptr;
 	Chunks.Reset();
+	FloorComponents.Reset();
+	FloorMeshes.Reset();
+	BuiltFloorChanges = ~0ULL;
 	DoorSlots.Reset();
 	RotorSlots.Reset();
 	MovingSlots.Reset();
@@ -818,7 +826,21 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	Look.Fixed = Make(DefLook->bHasSliding ? VisualMesh::EPartSet::Fixed : VisualMesh::EPartSet::All);
 	if (DefLook->bHasSliding)
 	{
-		Look.Sliding = DefLook->bDoor && DefLook->ArtMesh ? DefLook->ArtMesh : Make(VisualMesh::EPartSet::Sliding);
+		// A door's leaf is its own model in the stuff's surface (wood, stone, steel); a stuff with no surface (silver,
+		// gold) gets the plain leaf in its colour, so the door always matches what it is made of (sneed 2026-12-07).
+		if (DefLook->bDoor && DefLook->ArtMesh && Surface)
+		{
+			Look.Sliding = DefLook->ArtMesh;
+			Look.SlidingMaterial = Surface;
+		}
+		else if (DefLook->bDoor && DefLook->ArtMesh && Stuff.valid())
+		{
+			Look.Sliding = Make(VisualMesh::EPartSet::Sliding);
+		}
+		else
+		{
+			Look.Sliding = DefLook->bDoor && DefLook->ArtMesh ? DefLook->ArtMesh : Make(VisualMesh::EPartSet::Sliding);
+		}
 		Look.All = Make(VisualMesh::EPartSet::All);
 	}
 	else if (DefLook->ArtMesh)
@@ -845,7 +867,7 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	return Index;
 }
 
-UInstancedStaticMeshComponent* UBuildingSubsystem::GetComponent(FChunk& Chunk, int32 Key, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bCastShadow)
+UInstancedStaticMeshComponent* UBuildingSubsystem::GetComponent(FChunk& Chunk, int32 Key, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bCastShadow, UMaterialInterface* Override)
 {
 	if (UInstancedStaticMeshComponent** Found = Chunk.Components.Find(Key))
 	{
@@ -863,6 +885,13 @@ UInstancedStaticMeshComponent* UBuildingSubsystem::GetComponent(FChunk& Chunk, i
 		for (int32 Slot = 0; Slot < FMath::Max(1, Mesh ? Mesh->GetStaticMaterials().Num() : 1); ++Slot)
 		{
 			Component->SetMaterial(Slot, GhostMaterial);
+		}
+	}
+	if (Override && !bGhost)
+	{
+		for (int32 Slot = 0; Slot < FMath::Max(1, Mesh ? Mesh->GetStaticMaterials().Num() : 1); ++Slot)
+		{
+			Component->SetMaterial(Slot, Override);
 		}
 	}
 	if (!bGhost && !bItem)
@@ -911,7 +940,7 @@ void UBuildingSubsystem::RebuildAll()
 	{
 		UMaterialInstanceDynamic* Ghost = UMaterialInstanceDynamic::Create(Parent, this);
 		Ghost->SetVectorParameterValue(TEXT("Color"), BldGhostColor);
-		Ghost->SetScalarParameterValue(TEXT("Opacity"), BldGhostColor.A);
+		Ghost->SetScalarParameterValue(TEXT("Opacity"), bBlueprintOutlines ? 0.0f : BldGhostColor.A);
 		GhostMaterial = Ghost;
 	}
 	else
@@ -1325,6 +1354,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				if (Look.Sliding)
 				{
 					const int32 Index = Add(LookId, BldSliding, Look.Sliding, false, false, true, Placed, BldDamageOf(View));
+					Batches.FindOrAdd(LookId * BldVariants + BldSliding).Override = Look.SlidingMaterial;
 					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
 						DefLook->bHingedDoor, DefLook->HingeCm});
 				}
@@ -1398,7 +1428,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	for (TPair<int32, FBldBatch>& Pair : Batches)
 	{
 		FBldBatch& Batch = Pair.Value;
-		UInstancedStaticMeshComponent* Component = GetComponent(Chunk, Pair.Key, Batch.Mesh, Batch.bGhost, Batch.bItem, Batch.bShadow);
+		UInstancedStaticMeshComponent* Component = GetComponent(Chunk, Pair.Key, Batch.Mesh, Batch.bGhost, Batch.bItem, Batch.bShadow, Batch.Override);
 		const int32 First = Component->GetInstanceCount();
 		Component->AddInstances(Batch.Transforms, false, false, false);
 		if (Component->NumCustomDataFloats > WetnessShared::DamageDataIndex)
@@ -1682,6 +1712,177 @@ void UBuildingSubsystem::AnimateMoving()
 	}
 }
 
+UStaticMesh* UBuildingSubsystem::FloorMeshOf(colony::DefId Floor, colony::DefId Stuff)
+{
+	const int64 Key = (static_cast<int64>(Floor.value) << 32) | static_cast<int64>(Stuff.valid() ? Stuff.value + 1 : 0);
+	if (UStaticMesh** Found = FloorMeshes.Find(Key))
+	{
+		return *Found;
+	}
+	UStaticMesh* Mesh = nullptr;
+	const colony::Def& Def = BuiltSim->defs().get(Floor);
+	if (!Def.flag("visual.noTile"))
+	{
+		// The floor's own surface (wood boards, square tiles, flagstones, carpet: assets/stuff_textures.json "floor_*"), tinted
+		// by the stuff where the def says so (stone tiles take the stone's colour, carpet the fabric's); without the surface
+		// material the tile is drawn in that plain colour, never as the soil under it.
+		UMaterialInterface* Surface = nullptr;
+		const std::string SurfaceName = Def.text("visual.floorSurface");
+		if (!SurfaceName.empty())
+		{
+			const FString Name = FString::Printf(TEXT("MI_Surface_%s"), UTF8_TO_TCHAR(SurfaceName.c_str()));
+			Surface = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), BldSurfaceFolder, *Name, *Name));
+			if (!Surface)
+			{
+				UE_LOG(LogSimBuildings, Warning, TEXT("%s not found: %s is drawn in its plain colour. The update's stuff textures and SurfaceMaterials steps make it."),
+					*Name, UTF8_TO_TCHAR(Def.defName().c_str()));
+			}
+		}
+		FLinearColor Color = VisualMesh::ReadColor(Def, "visual.color", FLinearColor(0.55f, 0.5f, 0.45f));
+		if (Stuff.valid() && Def.flag("visual.tintByStuff"))
+		{
+			Color = VisualMesh::ReadColor(BuiltSim->defs().get(Stuff), "visual.color", Color);
+		}
+		else if (Surface)
+		{
+			Color = FLinearColor::White;  // the surface's own colour
+		}
+		TArray<VisualMesh::FPart> Parts;
+		VisualMesh::FPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Shape = VisualMesh::EShape::Box;
+		Part.Size = FVector3f(100.0f, 100.0f, 4.0f);
+		Part.At = FVector3f(0.0f, 0.0f, -3.0f);  // the top 1 cm over the cell's highest corner
+		Part.Color = Color;
+		Part.bStuff = Surface != nullptr;
+		Mesh = VisualMesh::MakeMesh(this, SolidMaterial, Parts, VisualMesh::EPartSet::All, &Color, false, Surface);
+		if (Mesh)
+		{
+			KeepMeshes.Add(Mesh);
+			++Stats.Meshes;
+		}
+	}
+	FloorMeshes.Add(Key, Mesh);
+	return Mesh;
+}
+
+void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
+{
+	BuiltFloorChanges = Snapshot.floorChanges;
+	++Stats.FloorBuilds;
+	for (TPair<int64, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : FloorComponents)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->ClearInstances();
+		}
+	}
+	const colony::Map& Map = BuiltSim->map();
+	TMap<int64, TArray<FTransform>> Batches;
+	for (const colony::FloorView& Floor : Snapshot.floors)
+	{
+		UStaticMesh* Mesh = FloorMeshOf(Floor.def, Floor.stuff);
+		if (!Mesh || !Map.inBounds(Floor.cell))
+		{
+			continue;
+		}
+		float Top = -1.0e9f;
+		for (int32 Y = Floor.cell.y; Y <= Floor.cell.y + 1; ++Y)
+		{
+			for (int32 X = Floor.cell.x; X <= Floor.cell.x + 1; ++X)
+			{
+				Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), 0}));
+			}
+		}
+		const int64 Key = (static_cast<int64>(Floor.def.value) << 32) | static_cast<int64>(Floor.stuff.valid() ? Floor.stuff.value + 1 : 0);
+		Batches.FindOrAdd(Key).Add(FTransform(FVector((Floor.cell.x + 0.5f) * 100.0f, (Floor.cell.y + 0.5f) * 100.0f, Top * 100.0f)));
+	}
+	int32 Count = 0;
+	for (TPair<int64, TArray<FTransform>>& Pair : Batches)
+	{
+		TObjectPtr<UInstancedStaticMeshComponent>& Component = FloorComponents.FindOrAdd(Pair.Key);
+		if (!Component)
+		{
+			const int64 LookKey = Pair.Key;
+			Component = NewObject<UInstancedStaticMeshComponent>(DrawActor);
+			Component->SetStaticMesh(FloorMeshes.FindRef(LookKey));
+			Component->SetMobility(EComponentMobility::Movable);
+			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Component->SetCanEverAffectNavigation(false);
+			Component->SetCastShadow(false);
+			Component->bAffectDistanceFieldLighting = false;
+			Component->SetupAttachment(DrawActor->GetRootComponent());
+			Component->RegisterComponent();
+		}
+		Component->AddInstances(Pair.Value, false, false, false);
+		Count += Pair.Value.Num();
+	}
+	Stats.Floors = Count;
+}
+
+void UBuildingSubsystem::SetBlueprintOutlines(bool bOn)
+{
+	bBlueprintOutlines = bOn;
+	OutlinesDrawn = 0;
+	if (UMaterialInstanceDynamic* Ghost = Cast<UMaterialInstanceDynamic>(GhostMaterial.Get()))
+	{
+		// The ghosts stay where they are, only unseen: the outlines take their place.
+		Ghost->SetScalarParameterValue(TEXT("Opacity"), bOn ? 0.0f : BldGhostColor.A);
+	}
+}
+
+void UBuildingSubsystem::DrawBlueprintOutlines(const colony::Snapshot& Snapshot)
+{
+	UWorld* World = GetWorld();
+	if (!World || !BuiltSim)
+	{
+		return;
+	}
+	const colony::Map& Map = BuiltSim->map();
+	const FVector Origin = BuiltOrigin;
+	int32 Count = 0;
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (View.category != colony::ThingCategory::Building || View.stage == colony::ConstructionStage::Built || (ShownTop >= 0 && View.level > ShownTop))
+		{
+			continue;
+		}
+		const int32 MinX = FMath::RoundToInt32(View.x - static_cast<float>(View.sizeX) * 0.5f);
+		const int32 MinY = FMath::RoundToInt32(View.y - static_cast<float>(View.sizeY) * 0.5f);
+		const colony::CellPos Corner{FMath::Clamp(MinX, 0, Map.width() - 1), FMath::Clamp(MinY, 0, Map.height() - 1), View.level};
+		float Base = Map.groundHeight(Corner);
+		for (int32 Y = MinY; Y <= MinY + View.sizeY; ++Y)
+		{
+			for (int32 X = MinX; X <= MinX + View.sizeX; ++X)
+			{
+				Base = FMath::Max(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), View.level}));
+			}
+		}
+		const double Z0 = Origin.Z + Base * 100.0 + colony::Map::kLevelHeightM * 100.0 * View.level + 3.0;
+		// A floor's plan is a flat square; a building's a box as tall as it will stand (at least knee high).
+		const double Height = View.floor.valid() ? 0.0 : FMath::Max(40.0, static_cast<double>(GetDrawnHeightCm(View.def)));
+		const double X0 = Origin.X + MinX * 100.0 + 2.0;
+		const double Y0 = Origin.Y + MinY * 100.0 + 2.0;
+		const double X1 = Origin.X + (MinX + View.sizeX) * 100.0 - 2.0;
+		const double Y1 = Origin.Y + (MinY + View.sizeY) * 100.0 - 2.0;
+		const FVector P[4] = {FVector(X0, Y0, Z0), FVector(X1, Y0, Z0), FVector(X1, Y1, Z0), FVector(X0, Y1, Z0)};
+		const FColor White(245, 245, 245, 255);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FVector& A = P[I];
+			const FVector& B = P[(I + 1) % 4];
+			DrawDebugLine(World, A, B, White, false, -1.0f, SDPG_World, 2.0f);
+			if (Height > 0.0)
+			{
+				const FVector Up(0.0, 0.0, Height);
+				DrawDebugLine(World, A + Up, B + Up, White, false, -1.0f, SDPG_World, 2.0f);
+				DrawDebugLine(World, A, A + Up, White, false, -1.0f, SDPG_World, 2.0f);
+			}
+		}
+		++Count;
+	}
+	OutlinesDrawn = Count;
+}
+
 void UBuildingSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -1702,10 +1903,18 @@ void UBuildingSubsystem::Tick(float DeltaTime)
 	{
 		Refresh();
 	}
+	if (bBuilt && DrawActor && Sim->GetCurrentSnapshot().floorChanges != BuiltFloorChanges)
+	{
+		RebuildFloors(Sim->GetCurrentSnapshot());
+	}
 	if (Sim->GetWorldOrigin() != BuiltOrigin && DrawActor)
 	{
 		BuiltOrigin = Sim->GetWorldOrigin();
 		DrawActor->SetActorLocation(BuiltOrigin);
+	}
+	if (bBlueprintOutlines && bBuilt)
+	{
+		DrawBlueprintOutlines(Sim->GetCurrentSnapshot());
 	}
 	ApplyCut(false);
 	AnimateDoors();

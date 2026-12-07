@@ -192,8 +192,19 @@ public:
     int leaveWreck(DefId def, DefId stuff, const CellRect& rect, bool finished, uint64_t seed);
 
     // ---- Looking up -------------------------------------------------------------------------
-    // The blueprint or frame covering a cell, or kNoEntity.
+    // The blueprint or frame covering a cell, or kNoEntity: a building's plan first, else a floor plan. A floor plan
+    // and a building's plan may share a cell (sneed 2026-12-07: floors go under walls, doors and furniture).
     Entity siteAt(CellPos cell) const;
+    // Only a building's plan (not a floor plan) on the cell, or kNoEntity.
+    Entity buildingSiteAt(CellPos cell) const;
+    // Only a floor plan on the cell, or kNoEntity.
+    Entity floorSiteAt(CellPos cell) const;
+    // A floor plan over a laid floor of another kind or material (sneed 2026-12-07): the old floor is taken up first
+    // (the RemoveFloor mark Sim puts on the cell), and until then nothing is brought and nothing laid.
+    bool waitingForFloorRemoval(Entity site) const;
+    // A plan of `def` made of `stuff` replacing the same building made of another stuff (sneed 2026-12-07: sandstone
+    // walls over wooden ones): only structure, walls, doors and fences, is replaced this way.
+    bool replacesStuff(DefId def, DefId stuff, Entity old) const;
     // Replacing a wall (RimWorld's canPlaceOverWall, docs/design/construction.md "Doors over walls"): true if a plan
     // of `def` may go over a wall def (`building.isPlaceOverableWall`) because it has `building.canPlaceOverWall` (a
     // door). A wall's blueprint or frame there is cancelled when the plan is placed; a finished wall stays standing
@@ -261,7 +272,8 @@ private:
     ConstructionNumbers numbers_;
     UpperFloors* upperFloors_ = nullptr;
     Floors* floors_ = nullptr;
-    std::unordered_map<uint64_t, Entity> siteAt_;  // by packed cell; looked up only, never iterated
+    std::unordered_map<uint64_t, Entity> siteAt_;  // buildings' plans by packed cell; looked up only, never iterated
+    std::unordered_map<uint64_t, Entity> floorSiteAt_;  // floor plans by packed cell
     std::vector<CellPos> geyserVents_;  // the bottom-left cell of each 2x2 vent, in cell order
     bool geyserVentsFound_ = false;
 };

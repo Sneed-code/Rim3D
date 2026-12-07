@@ -2,6 +2,21 @@
 
 Updated 2026-12-07.
 
+Floors, inspect box and build keys (sneed 2026-12-07; sim, Unreal, data; `construction.md` "Floors", `ui-layout.md`,
+`controls.md`): **floors are drawn** (they never were, only roads): every laid floor is a thin tile in its own surface, wood
+boards, stone tiles in the stone's colour, flagstones, carpet in the fabric's colour, sterile tiles, smooth stone
+(Poly Haven CC0 textures, `floor_*` in `assets/stuff_textures.json`). **Floors go under walls, doors and furniture**
+(planned or built; laid from the cell beside), and **everything builds on floors and floor plans**. **Replacing**: another
+floor or material over a floor plan, or a wall/door/fence in another material over its plan, changes the plan; over a laid
+floor or a built wall it is taken up/down first, then the new one goes in. Floors keep their stuff (save `roomstats` 3).
+**Inspect box bottom left** like RimWorld's for everything (buildings, items with worth/weight/description, plans, cells
+with a plant's growth %), with icon command tiles to its right (hotkey letters; new Repair and Move icons from game-icons.net,
+CC BY 3.0). Picking something no longer closes an open tab; **Esc** closes it. **B** opens Build, **T** builds a copy of the
+selected building, **Y** switches plans between blue ghosts (now half as opaque) and white outlines. Wooden doors are wood
+(the door model takes the material's surface). No yellow earthwork squares round new plans (only with an earthworks tool),
+no red "no free soil" error, bottom bar runs past the screen edge. Bio tab: **Show XP** (on) draws a thin XP bar under each
+skill name; hovering a skill shows XP / next level, passion rate and today's learning. Sown cells lose their grass tufts.
+
 Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
 toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,
 farms, digs and doctors **50% faster**, the right tool in hand for each job (hammer, hacksaw, wrench, chisel, shovel,

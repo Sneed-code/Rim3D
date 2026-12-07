@@ -828,6 +828,7 @@ struct RoomView {
 struct FloorView {
     CellPos cell;
     DefId def;  // a Terrain def
+    DefId stuff;  // what it is made of (a Things def), invalid for none
 };
 
 struct FilthView {
