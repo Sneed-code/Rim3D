@@ -89,7 +89,7 @@ public:
 
 	/** Frames (summed over wearers) a fast turn eased someone's hair off the body's spin (Pawns.StrandHairSpinEase), for notes. */
 	int32 GetTurnHoldFrames() const { return TurnHoldFrames; }
-	/** Times the strand hair was put back to its resting shape after it was first shown (a long hitch only), for notes. */
+	/** Times the strand hair was put back to its resting shape in play, for notes: none since 2026-12-07 (a hitch carries it instead). */
 	int32 GetHairResets() const { return HairResets; }
 
 	virtual void Tick(float DeltaTime) override;
@@ -111,12 +111,17 @@ private:
 		FQuat LastFrame = FQuat::Identity;  // the simulation frame's bone (spine_03) last tick, world, for Pawns.StrandHairSpinEase
 		bool bHaveFrame = false;
 		float Spin = 1.0f;  // the share of the frame's turning the hair feels now (eased; 1 standing or walking)
+		FVector LastHead = FVector::ZeroVector;  // the head bone last tick, world, for Pawns.StrandHairStillSpeed
+		FQuat LastHeadTurn = FQuat::Identity;
+		float StillFor = 0.0f;  // seconds the head has been still
+		float Rest = 0.0f;  // how settled the hair is (0 its own physics, 1 fully settled)
 		int32 ForcedLod = -2;  // the LOD last forced on its strands (-1 Unreal's own pick by screen size, -2 not set yet)
 	};
 	TArray<FWearer> Wearers;
 	float SinceSort = 1.0f;
 	int32 TurnHoldFrames = 0;
 	int32 HairResets = 0;
+	int32 HairHitchFrames = 0;  // frames the hair rode a hitch along with the body (Pawns.StrandHairHitch)
 
 	void Show(FWearer& Wearer, bool bStrands);
 };
