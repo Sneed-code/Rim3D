@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <functional>
 #include <vector>
 
 namespace colony {
@@ -178,6 +179,10 @@ public:
     uint64_t shotsFired() const { return shots_; }
     uint64_t shellsLanded() const { return landed_; }
 
+    // A roof over the landing point (pitched roofs, sneed 2026-12-07): the shell bursts on it, at its level and height.
+    using RoofCover = std::function<bool(float x, float y, int level, int& roofLevel, float& roofZ)>;
+    void setRoofCover(RoofCover cover) { roofCover_ = std::move(cover); }
+
 private:
     Things& things_;
     Map& map_;
@@ -206,6 +211,7 @@ private:
     void stepBuilding(Entity building, Artillery& a, Rng& rng);
     void fire(Entity building, Artillery& a, float x, float y, Rng& rng);
     void stepShells();
+    RoofCover roofCover_;
 };
 
 }  // namespace colony

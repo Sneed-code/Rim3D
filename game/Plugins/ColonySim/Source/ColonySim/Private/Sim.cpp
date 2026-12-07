@@ -81,6 +81,7 @@
 #include "ColonySim/Monsters.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/RoofCollapse.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
@@ -748,6 +749,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     roofCollapse_->setEventLog(&events_);
     roofCollapse_->setInterruptHandler([this](Entity pawn, const std::string& why) { jobs_->interrupt(pawn, why); });
     construction_->setUpperFloors(upperFloors_.get());
+    pitchedRoofs_ = std::make_unique<PitchedRoofs>(map_, *things_, *construction_, *defs_, events_);
+    construction_->setPitchedRoofs(pitchedRoofs_.get());
     construction_->setFloors(floors_.get());
     animals_->setMelee(melee_.get());
     animals_->setCombat(combat_.get());
@@ -788,6 +791,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setDefense(defense_.get());
     jobs_->setDefense(defense_.get());
     artillery_ = std::make_unique<ArtillerySystem>(*things_, map_, *combat_, *health_, *power_, *jobs_, *defs_, time_);
+    artillery_->setRoofCover([this](float x, float y, int level, int& roofLevel, float& roofZ) {
+        return pitchedRoofs_ != nullptr && pitchedRoofs_->coverAt(x, y, level, roofLevel, roofZ);
+    });
     artillery_->setEventLog(&events_);
     artillery_->setFuel(&jobs_->fuel());
     raids_->setSiegeParts(construction_.get(), artillery_.get(), &jobs_->fuel());
@@ -1474,6 +1480,10 @@ bool Sim::startClimb(Entity pawn, float dx, float dy, std::string& error) {
         }
     }
     if (best == nullptr) {
+        // No stairs: the jump key at a wall, a rock face or a roof's edge climbs it (sneed 2026-12-07).
+        if (!anyWay && parkour_->climbAhead(pawn, dx, dy, true)) {
+            return true;
+        }
         error = "there are no stairs or ladder that way";
         return false;
     }
@@ -3252,6 +3262,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         construction_->respawnGeysers();  // a steam geyser comes back where a geothermal plan or generator is gone
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
+    { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
     dropLostDecks();
     if (calendar) {
         SimLap lap(profile_, "power");
@@ -4606,6 +4617,7 @@ uint64_t Sim::stateHash() const {
         h.add(map_.levelHash());  // only once something was levelled, so older hashes stay
     }
     roofCollapse_->hashState(h);
+    pitchedRoofs_->hashState(h);
     h.add(static_cast<uint64_t>(rooms_->roofMarks().size()));
     for (const auto& [key, mark] : rooms_->roofMarks()) {
         h.add(key);

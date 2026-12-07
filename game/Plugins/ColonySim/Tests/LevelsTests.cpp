@@ -146,7 +146,9 @@ TEST_CASE("Levels: an upper floor needs a wall or column within the roof span on
     CHECK(sim->upperFloors().lay(CellPos{26, 20, 1}));  // 6 m away
     CHECK(sim->upperFloors().lay(CellPos{24, 25, 1}));  // 4 by 5: 6.4 m
     CHECK_FALSE(sim->upperFloors().lay(CellPos{27, 20, 1}));  // 7 m
-    CHECK_FALSE(sim->upperFloors().lay(CellPos{25, 25, 1}));  // 5 by 5: 7.07 m
+    CHECK(sim->upperFloors().lay(CellPos{25, 25, 1}));  // 5 by 5: in the 6-cell square (sneed 2026-12-07)
+    CHECK(sim->upperFloors().lay(CellPos{26, 26, 1}));  // the square's corner
+    CHECK_FALSE(sim->upperFloors().lay(CellPos{27, 26, 1}));
 
     // A wall on level 1 (on that floor) holds up a floor on level 2; the column below does not.
     CHECK_FALSE(sim->upperFloors().lay(CellPos{20, 20, 2}));
