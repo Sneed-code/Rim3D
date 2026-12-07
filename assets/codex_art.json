@@ -3618,7 +3618,6 @@
    "keepOrigin": true,
    "parts": [
     "Fork",
-    "ForkLower",
     "WheelF",
     "SwingArm",
     "WheelB",
@@ -9229,17 +9228,6 @@
    "art": {
     "name": "Vehicle_Motorcycle_Fork",
     "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_Fork_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Motorcycle",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Motorcycle_ForkLower",
-    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_ForkLower_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
     "normalOpenGL": true

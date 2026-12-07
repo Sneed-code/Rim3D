@@ -18,7 +18,7 @@
    "ground": true,
    "lean": true,
    "maxLean": 48,
-   "parkRoll": -9,
+   "parkRoll": -9.2,
    "maxHp": 140,
    "armor": 0.0,
    "maxSpeed": 22,
@@ -33,9 +33,9 @@
    "crashSpeed": 7,
    "wheelRadius": 0.35,
    "seat": [
-    -0.1,
+    -0.22,
     0,
-    0.92
+    0.94
    ],
    "mountReach": 2.0,
    "hitSpheres": [
@@ -93,9 +93,9 @@
    "crashSpeed": 8,
    "wheelRadius": 0.39,
    "seat": [
-    0,
-    0.35,
-    0.55
+    -0.14,
+    0.34,
+    0.63
    ],
    "mountReach": 2.6,
    "hitSpheres": [
@@ -156,9 +156,9 @@
    "crashSpeed": 9,
    "wheelRadius": 0.425,
    "seat": [
-    0.3,
-    0.4,
-    0.9
+    0.05,
+    0.42,
+    0.94
    ],
    "mountReach": 3.2,
    "gun": "Gun_LMG",
@@ -173,9 +173,9 @@
    "gunPitchMin": -10,
    "gunPitchMax": 60,
    "muzzles": [
-    -0.9,
+    -1.22,
     0,
-    2.25
+    2.23
    ],
    "hitSpheres": [
     1.4,
@@ -205,7 +205,7 @@
   "ours": [
    "everything: RimWorld has no vehicles (sneed 2026-12-06 asset batch)",
    "gun: the LMG's bullets from the bed's ring mount; the turret follows the driver's look (groundGun)",
-   "muzzles: the mount's middle, until the model's MUZZLE socket is read"
+   "muzzles: the turret's pivot from the model (bullets fly along the driver's look, so a point on the turning axis is right at any turret angle)"
   ]
  },
  {

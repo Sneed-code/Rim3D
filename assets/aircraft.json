@@ -71,15 +71,14 @@
       "dust": {"fromHeightM": 16, "perSecond": 60, "radiusM": 9}
     },
     "Vehicle_Motorcycle": {
-      "art": "Vehicle_Motorcycle", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [2.2, 0.85, 1.25], "muzzlesCm": [], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1}, "note": "The fork turns about Blender Z here; the model's raked steering axis (rig.json) is read once the model is in. Kickstand axis and sign to check on the PC.",
+      "art": "Vehicle_Motorcycle", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [2.2, 0.85, 1.25], "muzzlesCm": [], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1}, "note": "Axes from the Neon rig.json (Blender axes turned into Unreal's: Y flipped and negated for the mirror): fork turns about the 27 degree raked steering axis; kickstand swings 96 degrees about its own tilted hinge. The model has no separate ForkLower (the lower legs are part of Fork).",
       "parts": [
-        {"name": "Fork", "role": "steer", "axis": [0, 0, 1], "full": 0.8},
-        {"name": "ForkLower", "parent": "Fork", "role": "fixed"},
-        {"name": "WheelF", "parent": "ForkLower", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "Fork", "role": "steer", "axis": [0, -0.454, 0.891], "full": 0.8},
+        {"name": "WheelF", "parent": "Fork", "role": "wheel", "axis": [-1, 0, 0]},
         {"name": "SwingArm", "role": "fixed"},
         {"name": "WheelB", "parent": "SwingArm", "role": "wheel", "axis": [-1, 0, 0]},
         {"name": "Shock", "role": "fixed"},
-        {"name": "Kickstand", "role": "stand", "axis": [0, 1, 0], "rest": 0, "full": 95}
+        {"name": "Kickstand", "role": "stand", "axis": [0.6686, 0.2222, 0.7096], "rest": 0, "full": 95.8}
       ]
     },
     "Vehicle_Buggy": {
@@ -100,7 +99,7 @@
       ]
     },
     "Vehicle_Technical": {
-      "art": "Vehicle_Technical", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [5.1, 2.0, 2.7], "muzzlesCm": [[0, -120, 225]], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "art": "Vehicle_Technical", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [5.1, 2.0, 2.7], "muzzlesCm": [[0, -121.7, 222.5]], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
       "parts": [
         {"name": "SteeringWheel", "role": "steer", "axis": [0, 1, 0], "full": -6},
         {"name": "SteerFL", "role": "steer", "axis": [0, 0, 1]},
