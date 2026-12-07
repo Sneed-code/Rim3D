@@ -176,11 +176,43 @@ namespace
 		return Bridge.GetWorldOrigin().Z + static_cast<double>(High) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, X + 0.5, Y + 0.5);
 	}
 
-	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness)
+	/** A cell rectangle's outline on the ground. InsetCm pulls it in from the cells' edges: two outlines of different colours
+	 *  on the same edge (a red cell beside a green one in a drag, a blueprint's part on its area's border) drew the same
+	 *  line twice and flickered between the colours (sneed 2026-12-08). */
+	constexpr float OrdFootprintInsetCm = 5.0f;  // each planned footprint's outline, inside its cells' edges
+
+	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f)
 	{
+		const FVector Mid = Bridge.SimToWorld(static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f,
+			static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f, Rect.level);
+		const auto Inset = [&](FVector Point)
+		{
+			if (InsetCm > 0.0f)
+			{
+				Point.X += FMath::Sign(Mid.X - Point.X) * InsetCm;
+				Point.Y += FMath::Sign(Mid.Y - Point.Y) * InsetCm;
+			}
+			return Point;
+		};
 		const auto Segment = [&](int32 X0, int32 Y0, int32 X1, int32 Y1)
 		{
-			DrawDebugLine(World, OrdCorner(Bridge, X0, Y0, Rect.level), OrdCorner(Bridge, X1, Y1, Rect.level), Color, false, -1.0f, SDPG_Foreground, Thickness);
+			// Each end pulled in towards the middle on both axes, judged from the segment's ends together, so a run of
+			// segments along one edge stays one straight line.
+			const FVector A = OrdCorner(Bridge, X0, Y0, Rect.level);
+			const FVector B = OrdCorner(Bridge, X1, Y1, Rect.level);
+			FVector AIn = Inset(A);
+			FVector BIn = Inset(B);
+			if (X0 == X1)
+			{
+				AIn.Y = A.Y + (Y0 == Rect.minY ? FMath::Sign(Mid.Y - A.Y) * InsetCm : 0.0);
+				BIn.Y = B.Y + (Y1 == Rect.minY + Rect.sizeY ? FMath::Sign(Mid.Y - B.Y) * InsetCm : 0.0);
+			}
+			else
+			{
+				AIn.X = A.X + (X0 == Rect.minX ? FMath::Sign(Mid.X - A.X) * InsetCm : 0.0);
+				BIn.X = B.X + (X1 == Rect.minX + Rect.sizeX ? FMath::Sign(Mid.X - B.X) * InsetCm : 0.0);
+			}
+			DrawDebugLine(World, AIn, BIn, Color, false, -1.0f, SDPG_Foreground, Thickness);
 		};
 		for (int32 X = Rect.minX; X < Rect.minX + Rect.sizeX; ++X)
 		{
@@ -2488,6 +2520,9 @@ UInstancedStaticMeshComponent* UOrdersSubsystem::GetOverlayComponent(int32 Key, 
 	{
 		Component->SetMaterial(0, Material);
 	}
+	// See-through zone tiles always draw under plans and the cursor's ghost (UBuildingSubsystem's sort order): sorted by
+	// distance, the order swapped as the camera moved and a plan over a zone flickered (sneed 2026-12-08).
+	Component->SetTranslucentSortPriority(-2);
 	Component->SetupAttachment(OverlayActor->GetRootComponent());
 	Component->RegisterComponent();
 	OverlayComponents.Add(Key, Component);
@@ -2845,6 +2880,7 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 			Component->SetCanEverAffectNavigation(false);
 			Component->SetCastShadow(false);
 			Component->bAffectDistanceFieldLighting = false;
+			Component->SetTranslucentSortPriority(1);  // over plans and zones (see GetOverlayComponent)
 			Component->SetupAttachment(OverlayActor->GetRootComponent());
 			Component->RegisterComponent();
 		}
@@ -2869,11 +2905,11 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 	Fill(GhostBad, GhostBadMaterial, Bad, Stats.GhostInvalid);
 }
 
-void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness) const
+void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm) const
 {
 	if (const USimSubsystem* Bridge = GetBridge(); Bridge && Bridge->GetSim())
 	{
-		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness);
+		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness, InsetCm);
 	}
 }
 
@@ -2922,7 +2958,7 @@ void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 			const colony::CellRect Rect = colony::footprintRect(Origin, FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 0, 1.0)))),
 				FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 1, 1.0)))), BuildRot);
 			const bool bCanPlace = CanPlace(BuildDef, Origin, BuildRot);
-			OrdDrawRect(World, Bridge, Rect, bCanPlace ? FColor(60, 230, 90) : FColor(240, 60, 50), 4.0f);
+			OrdDrawRect(World, Bridge, Rect, bCanPlace ? FColor(60, 230, 90) : FColor(240, 60, 50), 4.0f, OrdFootprintInsetCm);
 			// Where a pawn will stand to work it (a bench's work spot), centred on its front and turning with it.
 			if (Bridge.GetSim()->construction().hasWorkSpot(BuildDef))
 			{

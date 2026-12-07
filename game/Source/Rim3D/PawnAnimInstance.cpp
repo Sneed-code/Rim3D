@@ -1995,13 +1995,11 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		MaxLimp = FMath::Max(MaxLimp, LimpNow);
 	}
 
-	// Patching: bent over the wound with a hand on it (the left hand for the right arm, else the right). The hand is put
-	// on the wound by reaching for it (below, once the body is bent), not by turning the arm by set angles: those were
-	// worked out for an arm hanging straight down and threw it out sideways from any other pose (sneed 2026-12-03, asked
-	// four times: a pawn shot in the head stood patching with one arm flung out to the side).
+	// Patching: a slight bend over the wound, arms left alone. No hand ever goes to the wound: first set arm angles threw
+	// an arm out sideways (sneed 2026-12-03), then the reach put a hand up to the head after head shots (2026-12-08).
+	// A head wound shows nothing.
 	FQuat PatchBody = FQuat::Identity;
 	FQuat PatchHead = FQuat::Identity;
-	int32 PatchArm = 1;
 	float PatchShow = 0.0f;
 	if (Patch > 0.01f)
 	{
@@ -2011,12 +2009,11 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		switch (PatchZone)
 		{
 			case ESimPawnZone::Head:
-				Bend = 5.0f; Nod = 8.0f;
+				Bend = 0.0f; Nod = 0.0f;
 				break;
 			case ESimPawnZone::ArmLeft:
 			case ESimPawnZone::ArmRight:
 				Bend = 10.0f; Nod = 18.0f;
-				PatchArm = PatchZone == ESimPawnZone::ArmRight ? 0 : 1;
 				break;
 			case ESimPawnZone::LegLeft:
 			case ESimPawnZone::LegRight:
@@ -2345,64 +2342,8 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		PawnTurnBone(Pose, UpperArm[Side], PawnRotationOf(ArmKick));
 		PawnTurnBone(Pose, Thigh[Side], PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::LegLeft) + Side].Angle));
 	}
-	// The patching hand onto the wound (mesh space: forward +Y, left +X, up +Z), the elbow out and down.
-	if (PatchShow > 0.0f && PawnBoneValid(Pose, UpperArm[PatchArm]) && PawnBoneValid(Pose, LowerArm[PatchArm]) && PawnBoneValid(Pose, HandBone[PatchArm]))
-	{
-		const FVector HandSide = SideOf[PatchArm];
-		FVector Wound = FVector::ZeroVector;
-		bool bWound = false;
-		const auto Between = [&Pose](FCompactPoseBoneIndex A, FCompactPoseBoneIndex B) { return (PawnBonePlace(Pose, A) + PawnBonePlace(Pose, B)) * 0.5; };
-		switch (PatchZone)
-		{
-			case ESimPawnZone::Head:
-				if (PawnBoneValid(Pose, Head))
-				{
-					// The temple on the hand's own side, a little in front.
-					Wound = PawnBonePlace(Pose, Head) + FVector(0.0, 0.0, 9.0) + Forward * 9.0 + HandSide * 7.0;
-					bWound = true;
-				}
-				break;
-			case ESimPawnZone::ArmLeft:
-			case ESimPawnZone::ArmRight:
-			{
-				const int32 Hurt = 1 - PatchArm;
-				if (PawnBoneValid(Pose, UpperArm[Hurt]) && PawnBoneValid(Pose, LowerArm[Hurt]))
-				{
-					// The hurt upper arm's middle, from its front and outside.
-					Wound = Between(UpperArm[Hurt], LowerArm[Hurt]) + Forward * 6.0 + SideOf[Hurt] * 3.0;
-					bWound = true;
-				}
-				break;
-			}
-			case ESimPawnZone::LegLeft:
-			case ESimPawnZone::LegRight:
-			{
-				const int32 Hurt = PatchZone == ESimPawnZone::LegLeft ? 0 : 1;
-				if (PawnBoneValid(Pose, Thigh[Hurt]) && PawnBoneValid(Pose, Calf[Hurt]))
-				{
-					Wound = Between(Thigh[Hurt], Calf[Hurt]) + Forward * 9.0;
-					bWound = true;
-				}
-				break;
-			}
-			default:
-				if (PawnBoneValid(Pose, SpineMid))
-				{
-					// The belly, a hand's width in front, a little toward the middle.
-					Wound = PawnBonePlace(Pose, SpineMid) + Forward * 16.0 - HandSide * 4.0;
-					bWound = true;
-				}
-				break;
-		}
-		if (bWound)
-		{
-			const FVector HandNow = PawnBonePlace(Pose, HandBone[PatchArm]);
-			const FVector Target = FMath::Lerp(HandNow, Wound, static_cast<double>(PatchShow));
-			const FVector Pole = (HandSide - FVector::ZAxisVector * 0.8 - Forward * 0.2).GetSafeNormal();
-			PawnReachLeg(Pose, UpperArm[PatchArm], LowerArm[PatchArm], HandBone[PatchArm], Target, &Pole);
-			++PatchReaches;
-		}
-	}
+	// No patching hand: a shot or hurt pawn never lifts a hand to its wound (sneed 2026-12-08, asked five times: a pawn
+	// shot in the head put its hand up to its helmet). Patching shows only as the slight bend above; PatchReaches stays 0.
 
 	// Planted feet, last, over everything above: each foot held at its place (or on its way in a step), the leg bent to
 	// reach it, blended with the animation's foot by how much the hold shows.

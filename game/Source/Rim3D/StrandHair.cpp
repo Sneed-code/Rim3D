@@ -77,13 +77,13 @@ namespace
 		TEXT("Seconds: in a frame longer than this (a load, a stall) strand hair is carried along with the body as it is, feeling ")
 		TEXT("none of that frame's movement, instead of being flung by one long step. It is never put back to its resting shape ")
 		TEXT("(sneed 2026-12-07: hair must never reset)."));
-	TAutoConsoleVariable<float> GStrandHairStillSpeed(TEXT("Pawns.StrandHairStillSpeed"), 6.0f,
+	TAutoConsoleVariable<float> GStrandHairStillSpeed(TEXT("Pawns.StrandHairStillSpeed"), 14.0f,
 		TEXT("cm a second: while the head moves slower than this (and turns slower than Pawns.StrandHairStillTurn) for ")
 		TEXT("Pawns.StrandHairStillDelay seconds, strand hair settles: its bend and stretch damping and its friction on the body rise ")
 		TEXT("to Pawns.StrandHairRestDamping and Pawns.StrandHairRestFriction, so strands lying on the skin, shoulders or face stop ")
 		TEXT("pulsing against the collision and stay where they came to rest (sneed 2026-12-07: thin strands vibrated non-stop, even ")
 		TEXT("paused). Any movement puts the hair's own settings back at once; the shape it rests in is gravity's, nothing is reset."));
-	TAutoConsoleVariable<float> GStrandHairStillTurn(TEXT("Pawns.StrandHairStillTurn"), 12.0f,
+	TAutoConsoleVariable<float> GStrandHairStillTurn(TEXT("Pawns.StrandHairStillTurn"), 20.0f,
 		TEXT("Degrees a second: the head turning faster than this is movement (Pawns.StrandHairStillSpeed)."));
 	TAutoConsoleVariable<float> GStrandHairStillDelay(TEXT("Pawns.StrandHairStillDelay"), 0.6f,
 		TEXT("Seconds of stillness before strand hair settles (Pawns.StrandHairStillSpeed); it eases in over as long again."));
@@ -93,13 +93,23 @@ namespace
 	TAutoConsoleVariable<float> GStrandHairRestFriction(TEXT("Pawns.StrandHairRestFriction"), 1.5f,
 		TEXT("Strand hair's static friction on the body once settled (the grooms' own is 0.1): strands on skin or cloth stay put ")
 		TEXT("instead of sliding and being pushed back every frame. Kinetic friction goes to half of it."));
+	TAutoConsoleVariable<float> GStrandHairMoveDamping(TEXT("Pawns.StrandHairMoveDamping"), 0.03f,
+		TEXT("Strand hair's bend and stretch damping while the head moves (the grooms' own is 0.005, so thin that strands lying ")
+		TEXT("against the body or clothes kept bouncing off the collision and back: sneed 2026-12-08, hair \"pulsing like it is ")
+		TEXT("repelled by a solid\", asked since 2026-11-20). Swings, falls and sways still play out; only the buzz dies. 0: the groom's own."));
+	TAutoConsoleVariable<float> GStrandHairMoveFriction(TEXT("Pawns.StrandHairMoveFriction"), 0.6f,
+		TEXT("Strand hair's static friction on the body while the head moves (the grooms' own is 0.1): strands touching skin or ")
+		TEXT("cloth drag along it instead of skating and being pushed back out. Kinetic friction is half. 0: the groom's own."));
+	TAutoConsoleVariable<float> GStrandHairUnsettle(TEXT("Pawns.StrandHairUnsettle"), 0.3f,
+		TEXT("Seconds settled strand hair takes to go back to its moving settings once the head moves (it used to drop at once, so ")
+		TEXT("every idle sway switched the settling off and on: a pulse every few seconds)."));
 	TAutoConsoleVariable<int32> GStrandHairForearms(TEXT("Pawns.StrandHairForearms"), 0,
 		TEXT("1: the forearms are in the strand hair's collision. Off: a hand swung fast past the head (an overhead blow, a jump's ")
 		TEXT("arm swing) threw the hair straight up (sneed 2026-11-23); the upper arms, shoulders and body still hold it."));
 	TAutoConsoleVariable<int32> GStrandHairBreasts(TEXT("Pawns.StrandHairBreasts"), 1,
 		TEXT("1: a collision capsule in each breast, on its bone, sized to this person's bust (hair no longer through the chest)."));
 	TAutoConsoleVariable<float> GStrandHairFullDetail(TEXT("Pawns.StrandHairFullDetail"), 8.0f,
-		TEXT("Metres from the camera within which strand hair always draws every strand (its first LOD). Further off Unreal picks ")
+		TEXT("Above 0 (2026-12-08): every strand-haired person draws its first LOD at any distance. It was metres from the camera within which strand hair always drew every strand. Further off Unreal picked ")
 		TEXT("the LOD by screen size, and its second LOD keeps only a third of the strands: in the colony creator and over the ")
 		TEXT("shoulder the head was small enough on screen for that, so the scalp showed through while the Debug creator, closer ")
 		TEXT("in, was fine (sneed 2026-11-25). The undercoat always draws all of its strands. 0: Unreal's pick everywhere."));
@@ -236,11 +246,19 @@ namespace
 		Out.StretchStiffness = Mat.StretchConstraint.StretchStiffness;
 		Out.CollisionRadius = Mat.CollisionConstraint.CollisionRadius;
 		Out.StrandsViscosity = Mat.CollisionConstraint.StrandsViscosity;
-		const auto Toward = [R](float Own, float Settled) { return FMath::Lerp(Own, FMath::Max(Own, Settled), R); };
-		Out.BendDamping = Toward(Mat.BendConstraint.BendDamping, Damping);
-		Out.StretchDamping = Toward(Mat.StretchConstraint.StretchDamping, Damping);
-		Out.StaticFriction = Toward(Mat.CollisionConstraint.StaticFriction, Friction);
-		Out.KineticFriction = Toward(Mat.CollisionConstraint.KineticFriction, 0.5f * Friction);
+		// Moving: at least Pawns.StrandHairMoveDamping/Friction (the grooms' own let strands buzz against the collision);
+		// settled: up to the rest values.
+		const float MoveDamping = FMath::Max(0.0f, GStrandHairMoveDamping.GetValueOnGameThread());
+		const float MoveFriction = FMath::Max(0.0f, GStrandHairMoveFriction.GetValueOnGameThread());
+		const auto Toward = [R](float Own, float Moving, float Settled)
+		{
+			const float Floor = FMath::Max(Own, Moving);
+			return FMath::Lerp(Floor, FMath::Max(Floor, Settled), R);
+		};
+		Out.BendDamping = Toward(Mat.BendConstraint.BendDamping, MoveDamping, Damping);
+		Out.StretchDamping = Toward(Mat.StretchConstraint.StretchDamping, MoveDamping, Damping);
+		Out.StaticFriction = Toward(Mat.CollisionConstraint.StaticFriction, MoveFriction, Friction);
+		Out.KineticFriction = Toward(Mat.CollisionConstraint.KineticFriction, 0.5f * MoveFriction, 0.5f * Friction);
 	}
 
 	/** Whether Body's pawn has lost its head (body-health.md part F): no strands then. */
@@ -790,6 +808,20 @@ namespace
 		return Out;
 	}
 
+	/** Whether a worn garment is body armour (vests, flak, plate): it stands well off the body, so hair lies further out. */
+	bool StrandHairIsArmour(const USkeletalMesh& Mesh)
+	{
+		const FString Name = Mesh.GetName();
+		for (const TCHAR* Word : {TEXT("Vest"), TEXT("Armor"), TEXT("Armour"), TEXT("Flak"), TEXT("Plate"), TEXT("Cataphract"), TEXT("Marine"), TEXT("Recon")})
+		{
+			if (Name.Contains(Word))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** How big a collision shape (segment A to B, radius cm) under the skin with outward normal Out must be to reach just
 	 *  past the worn clothes over it: for each garment that covers it (at least 3 of its vertices within 6 cm of the
 	 *  shape and within 50 degrees of Out), the distance from the shape's line to that garment's nearest vertex there,
@@ -797,15 +829,19 @@ namespace
 	 *  close-fitting part of it). The outermost covering garment wins (hair lies on the top layer). At most 6 cm more. */
 	float StrandHairClothRadius(const FVector& A, const FVector& B, float Radius, const FVector& Out, const TArray<FStrandHairCloth>& Cloth, float GapCm)
 	{
-		constexpr float ReachCm = 6.0f;
 		constexpr float MaxGrowCm = 4.0f;  // was 6: a thick jumper's shoulders lifted long hair off them (2026-11-30)
+		// Armour stands much further off the body: a flak or tactical vest's back is up to 10 cm out, so long hair went
+		// straight through it (sneed 2026-12-08, c7). Those garments reach and grow further.
+		constexpr float ArmourGrowCm = 11.0f;
 		const float ConeCos = FMath::Cos(FMath::DegreesToRadians(50.0f));
-		const FBox Around = FBox(A.ComponentMin(B), A.ComponentMax(B)).ExpandBy(Radius + ReachCm);
 		const FVector AB = B - A;
 		const double AB2 = FMath::Max(AB.SizeSquared(), UE_SMALL_NUMBER);
 		float Best = Radius;
 		for (const FStrandHairCloth& Piece : Cloth)
 		{
+			const float PieceGrowCm = StrandHairIsArmour(*Piece.Mesh) ? ArmourGrowCm : MaxGrowCm;
+			const float ReachCm = PieceGrowCm + 2.0f;
+			const FBox Around = FBox(A.ComponentMin(B), A.ComponentMax(B)).ExpandBy(Radius + ReachCm);
 			const TArray<FVector3f>& Vertices = StrandHairClothVertices(*Piece.Mesh);
 			float NearestAll = TNumericLimits<float>::Max();
 			float NearestCone = TNumericLimits<float>::Max();
@@ -833,7 +869,7 @@ namespace
 			}
 			if (InCone >= 3)
 			{
-				Best = FMath::Max(Best, FMath::Min(FMath::Min(NearestCone, NearestAll) + Piece.PuffCm + GapCm, Radius + MaxGrowCm));
+				Best = FMath::Max(Best, FMath::Min(FMath::Min(NearestCone, NearestAll) + Piece.PuffCm + GapCm, Radius + PieceGrowCm));
 			}
 		}
 		return Best;
@@ -1430,8 +1466,11 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 		Wearer.LastHeadTurn = HeadTurn;
 		const float StillDelay = FMath::Max(0.01f, GStrandHairStillDelay.GetValueOnGameThread());
 		Wearer.StillFor = bStill ? Wearer.StillFor + DeltaTime : 0.0f;
-		// Moving: the hair's own settings at once. Still: eased in after the delay.
-		Wearer.Rest = Wearer.StillFor < StillDelay ? 0.0f : FMath::Min(1.0f, Wearer.Rest + DeltaTime / StillDelay);
+		// Still: eased in after the delay. Moving: eased back out over Pawns.StrandHairUnsettle (at once, every idle sway
+		// flicked the settling off and on), at once for a fast spin or a hitch.
+		const float Unsettle = FMath::Max(0.01f, GStrandHairUnsettle.GetValueOnGameThread());
+		Wearer.Rest = Wearer.StillFor >= StillDelay ? FMath::Min(1.0f, Wearer.Rest + DeltaTime / StillDelay)
+			: (bHitch || Want < 1.0f) ? 0.0f : FMath::Max(0.0f, Wearer.Rest - DeltaTime / Unsettle);
 		Wearer.LastFrame = Frame;
 		Wearer.bHaveFrame = true;
 		// Down at once (the spin is felt from its first frame), back up smoothly.
@@ -1502,10 +1541,10 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 		// the Debug scenes, since they all wear hair through this subsystem.
 		if (UGroomComponent* Strands = Wearer.bStrands ? Wearer.Strands.Get() : nullptr)
 		{
-			const float FullCm = FMath::Max(0.0f, GStrandHairFullDetail.GetValueOnGameThread()) * 100.0f;
-			const float Away = static_cast<float>(FVector::Dist(Wearer.Body->GetComponentLocation(), Eye));
-			// A metre's margin either way: the LOD flicking at the edge rebuilt the simulation and reset the hair.
-			const int32 Lod = Away < FullCm + (Wearer.ForcedLod == 0 ? 100.0f : 0.0f) ? 0 : -1;
+			// Always the first LOD (unless Pawns.StrandHairFullDetail is 0): past 8 m Unreal used to pick by screen size, and
+			// as a body swayed or a scope zoomed it switched LODs, each switch rebuilding the simulation (a pulse; sneed
+			// 2026-12-08). At most Pawns.StrandHairMax people within Pawns.StrandHairNear wear strands, so the cost is bounded.
+			const int32 Lod = GStrandHairFullDetail.GetValueOnGameThread() <= 0.0f ? -1 : 0;
 			if (Lod != Wearer.ForcedLod)
 			{
 				Strands->SetForcedLOD(Lod);
