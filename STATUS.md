@@ -231,6 +231,16 @@ fence gate; any building shows Build copy. **Coolers and vents can now replace a
 replace a stretch of fence**, turning to run along it. **Every faction has a painted emblem** (three variants each, the
 one used is fixed per game) in the Factions window. 20 work icons, the flames, cooler/vent/copy icons and 37 emblems were
 painted with ChatGPT (`assets/ui/icons/sheets.json`).
+Updated 2026-12-04.
+
+Item tooltips like World of Warcraft (sneed, 2026-12-04; sim, Unreal; `item-tooltips.md`): **hovering a weapon, piece of
+gear or item** in the inventory window (worn, carried weapons, bag, within reach), or the selected thing's name, shows its
+name in its **quality's colour** (awful grey, poor/normal white, good green, excellent blue, masterwork purple, legendary
+orange), then white facts (one/two-hand and slot, damage range and speed or damage per shot, range and accuracy, damage
+per second, armour %s, insulation, beauty and comfort for furniture and art, durability, weight), **green equip and use
+effects** and fitted gun parts, and its **value in silver** (market value with stuff and quality, not a trader's price).
+Inventory boxes of good quality or better are edged in their quality's colour. Built furniture with a quality now sends
+it to Unreal too (it was art only).
 
 Skyrider seat and controls, drone minigun, crosshairs, jump pack on K (sneed, 2026-12-03; sim, data, Unreal;
 `aircraft.md` "The seat", "Crosshairs"). PC compile and smoke `aircraft` pass. **You sit astride the skyrider**: hips on the saddle, feet on the foot

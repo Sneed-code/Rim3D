@@ -3527,6 +3527,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.growingZoneCells.insert(out.growingZoneCells.end(), zone.cells.begin(), zone.cells.end());
     }
     const entt::registry& reg = things_->registry();
+    // An item's quality level for its tooltip colour, -1 for a thing that has none.
+    const auto snapshotQualityOf = [&](Entity item) {
+        const DefId d = reg.get<Thing>(item).def;
+        return apparel_->stats().isApparel(d) || crafting_->hasQuality(d) || reg.all_of<Quality>(item) ? apparel_->stats().qualityOf(reg, item) : -1;
+    };
     for (const auto [entity, thing, pos] : reg.view<const Thing, const Position>().each()) {
         ThingView view;
         view.id = entity;
@@ -3958,6 +3963,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 const Entity item = combat_->weaponIn(entity, static_cast<WeaponSlot>(slot));
                 if (item != kNoEntity) {
                     view.carried[slot] = reg.get<Thing>(item).def;
+                    view.carriedItem[slot] = item;
+                    view.carriedQuality[slot] = snapshotQualityOf(item);
                 }
             }
             WeaponSlot target = WeaponSlot::Primary;
@@ -3990,6 +3997,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 const StackCount* stack = reg.try_get<StackCount>(item);
                 bagged.count = stack != nullptr ? stack->count : 1;
                 bagged.massKg = static_cast<float>(jobs_->itemMassFor(entity, item));
+                bagged.quality = snapshotQualityOf(item);
                 out.inventory.push_back(bagged);
             }
             view.inventoryCount = static_cast<uint32_t>(out.inventory.size()) - view.firstInventory;
@@ -4040,7 +4048,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.fittedCount = static_cast<uint32_t>(parts->parts.size());
             }
         }
-        if (view.category == ThingCategory::Building && construction_->isArt(thing.def) && !reg.all_of<ConstructionSite>(entity)) {
+        if (view.category == ThingCategory::Building && (construction_->isArt(thing.def) || reg.all_of<Quality>(entity)) &&
+            !reg.all_of<ConstructionSite>(entity)) {
             // A sculpture: made of a stuff and of a quality the artist's skill rolled.
             if (const BuiltOf* built = reg.try_get<BuiltOf>(entity)) {
                 view.stuff = built->stuff;
