@@ -58,6 +58,10 @@ namespace
 		TEXT("Sky.FogLuminance"), 1.0f, TEXT("Scales the brightness of the fog's own colour (0 leaves the fog to the atmosphere)."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyCloudDensity(
 		TEXT("Sky.CloudDensity"), -1.0f, TEXT("The clouds' density (Cloud_GlobalDensity); negative leaves the material's own."), ECVF_Default);
+	TAutoConsoleVariable<int32> GSkyGasGiant(
+		TEXT("Sky.GasGiant"), 0, TEXT("1 hangs a gas giant in the sky (this world is its moon): it lights the night and takes the moon's place. Settings > Graphics."), ECVF_Default);
+	TAutoConsoleVariable<float> GSkyGasGiantLux(
+		TEXT("Sky.GasGiantLux"), -1.0f, TEXT("How brightly the gas giant's disc is lit (lux); negative takes data/look.json gasGiant.surfaceLux."), ECVF_Default);
 	TAutoConsoleVariable<int32> GSkyPrecipitation(
 		TEXT("Sky.Precipitation"), 1, TEXT("1 draws rain and snow in the air, 0 draws none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GLookQuality(
@@ -188,6 +192,15 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(MoonJson, TEXT("fullLux"), MoonFullLux);
 	LookNumber(MoonJson, TEXT("newMoonShare"), MoonNewShare);
 	LookColor(MoonJson, TEXT("color"), MoonColor);
+	const TSharedPtr<FJsonObject> GiantJson = LookObject(Root, TEXT("gasGiant"));
+	LookNumber(GiantJson, TEXT("azimuthDeg"), GasGiantAzimuthDeg);
+	LookNumber(GiantJson, TEXT("elevationDeg"), GasGiantElevationDeg);
+	LookNumber(GiantJson, TEXT("diameterDeg"), GasGiantDiameterDeg);
+	LookNumber(GiantJson, TEXT("albedo"), GasGiantAlbedo);
+	LookNumber(GiantJson, TEXT("lightScale"), GasGiantLightScale);
+	LookNumber(GiantJson, TEXT("surfaceLux"), GasGiantSurfaceLux);
+	LookNumber(GiantJson, TEXT("dayHours"), GasGiantDayHours);
+	LookColor(GiantJson, TEXT("lightColor"), GasGiantLightColor);
 	const TSharedPtr<FJsonObject> SkyJson = LookObject(Root, TEXT("skyLight"));
 	LookNumber(SkyJson, TEXT("day"), SkyLightDay);
 	LookNumber(SkyJson, TEXT("night"), SkyLightNight);
@@ -571,6 +584,28 @@ FSkyState USkySubsystem::ComputeState(const colony::Sim& Sim, float Hour, float 
 	S.SunLux = Look.SunClearNoonLux * SkySmooth(Look.SunFadeBelowDeg, Look.SunFadeAboveDeg, Elevation) * FMath::Square(Glow);
 	S.MoonLux = Look.MoonFullLux * (Look.MoonNewShare + (1.0f - Look.MoonNewShare) * S.MoonFullness) * SkySmooth(0.0f, 12.0f, S.MoonElevation) * (1.0f - S.Daylight) *
 		FMath::Lerp(1.0f, 0.3f, S.Overcast);
+	if (GSkyGasGiant.GetValueOnGameThread() != 0)
+	{
+		// The gas giant (docs/design/sky.md "Gas giant"): a moon keeps one face to its planet, so the giant hangs still in the
+		// sky and goes through its phases once a day as the sun goes round. Its light on the ground is the sunlight its lit
+		// part throws back (a Lambert sphere: full when it stands opposite the sun), and it hides the sun when it passes
+		// in front. It takes the moon's place (this world's only moon is the giant).
+		S.bGasGiant = true;
+		S.ToGasGiant = SkyDirection(Look.GasGiantElevationDeg, Look.GasGiantAzimuthDeg);
+		const float Radius = FMath::DegreesToRadians(Look.GasGiantDiameterDeg * 0.5f);
+		const float Phase = FMath::Acos(FMath::Clamp(static_cast<float>(-FVector::DotProduct(S.ToSun, S.ToGasGiant)), -1.0f, 1.0f));
+		S.GasGiantLit = (FMath::Sin(Phase) + (PI - Phase) * FMath::Cos(Phase)) / PI;
+		const float SolidAngle = 2.0f * PI * (1.0f - FMath::Cos(Radius));
+		const float FullLux = Look.SunClearNoonLux * Look.GasGiantAlbedo / PI * SolidAngle * Look.GasGiantLightScale;
+		const float FromSunDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(S.ToSun, S.ToGasGiant)), -1.0f, 1.0f)));
+		S.SunUncovered = SkySmooth(Look.GasGiantDiameterDeg * 0.5f - 0.3f, Look.GasGiantDiameterDeg * 0.5f + 0.3f, FromSunDeg);
+		S.SunLux *= S.SunUncovered;
+		S.MoonElevation = Look.GasGiantElevationDeg;
+		S.MoonAzimuth = Look.GasGiantAzimuthDeg;
+		S.ToMoon = S.ToGasGiant;
+		S.MoonFullness = S.GasGiantLit;
+		S.MoonLux = FullLux * S.GasGiantLit * FMath::Lerp(1.0f, 0.3f, S.Overcast);
+	}
 	S.SkyLightIntensity = FMath::Lerp(Look.SkyLightNight, Look.SkyLightDay * FMath::Lerp(1.0f, Look.SkyLightOvercast, S.Overcast), S.Daylight);
 
 	// The exposure follows the light on open ground (the sun's share that falls on it, the sky's own light through the day and
@@ -916,6 +951,10 @@ void USkySubsystem::DestroyScene()
 	Exposure = nullptr;
 	StarDome = nullptr;
 	StarMaterial = nullptr;
+	GasGiant = nullptr;
+	GasGiantSun = nullptr;
+	GasGiantMaterial = nullptr;
+	bGasGiantTried = false;
 	RainInstances = nullptr;
 	SnowInstances = nullptr;
 	SplashInstances = nullptr;
@@ -947,6 +986,11 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 
 	Moon->SetWorldRotation((-State.ToMoon).Rotation());
 	Moon->SetIntensity(FMath::Max(State.MoonLux, 0.0001f));
+	const FLinearColor MoonTint = State.bGasGiant ? Look.GasGiantLightColor : Look.MoonColor;
+	if (!Moon->GetLightColor().Equals(MoonTint, 0.002f))
+	{
+		Moon->SetLightColor(MoonTint);
+	}
 	const bool bMoonUp = State.MoonLux > 0.005f;
 	if (Moon->IsVisible() != bMoonUp)
 	{
@@ -1499,6 +1543,10 @@ void USkySubsystem::Tick(float DeltaTime)
 		{
 			StarDome->SetWorldLocation(CameraManager->GetCameraLocation());
 		}
+	}
+	if (const APlayerCameraManager* GiantCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
+	{
+		UpdateGasGiant(GiantCamera->GetCameraLocation());
 	}
 	ApplyWetness(Sim, static_cast<float>(Source->GetGameSeconds()), DeltaTime);
 

@@ -65,6 +65,8 @@ struct FFightTracer
 	bool bBeam = false;
 	/** A charge or pulse weapon's bolt (the weapon's visual.plasma, or a Charge projectile): a plasma flash where it lands. */
 	bool bPlasma = false;
+	/** Fired by the player's side (or a friend): a laser is green, red from anyone else (sneed 2026-12-07). */
+	bool bFriendly = false;
 	float BeamWidthCm = 6.0f;
 	float BeamLinger = -1.0f;
 	/** An arrow or a thrown pila (the Projectiles def's visual.mesh): drawn as that model at the head, not as a streak;
@@ -452,6 +454,8 @@ private:
 	void UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel);
 	/** The index of the projectile model at Path (loaded once), -1 when there is none. */
 	int32 FindArrowModel(const std::string& Path);
+	/** A laser bolt's model (visual.laser) drawn as light of one colour: green for friends, red for the rest. */
+	int32 FindLaserModel(const std::string& Path, bool bFriendly);
 
 	void DrawGrenadeArc(USimSubsystem& Bridge, colony::Entity Pawn);
 	/** The world point a throw goes to now: the crosshair's, pulled in to the arm's range. False with no aim. */
@@ -478,6 +482,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;
+	UPROPERTY()
+	TArray<TObjectPtr<UObject>> KeepLaserLooks;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> SolidMaterial;

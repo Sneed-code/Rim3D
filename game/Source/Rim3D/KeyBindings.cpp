@@ -393,6 +393,27 @@ namespace Rim3DKeys
 		}
 	}
 
+	// sneed 2026-12-07: "hide the point on centre of vision when I am controlling a pawn ... the dot should only show when I am
+	// wielding / aiming a ranged weapon". This puts it back always.
+	bool IsAlwaysCrosshairEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("AlwaysCrosshair"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetAlwaysCrosshairEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("AlwaysCrosshair"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsCapturing()
 	{
 		return GKeyBindCapture.IsValid();
@@ -418,6 +439,11 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Lock the camera on your focus with a gun in hand too (melee and fists always do)", &bRangedCamera))
 		{
 			SetRangedFocusCameraEnabled(bRangedCamera);
+		}
+		bool bAlwaysDot = IsAlwaysCrosshairEnabled();
+		if (ImGui::Checkbox("Show the centre dot without a ranged weapon too (off: only with a gun or bow in hand)", &bAlwaysDot))
+		{
+			SetAlwaysCrosshairEnabled(bAlwaysDot);
 		}
 		ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Click a key, then press the new one. Esc cancels.");
 		FString LastGroup;
