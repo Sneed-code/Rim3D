@@ -134,7 +134,7 @@ TEST_CASE("sound: events turn into cues") {
     mh.def = db.idOf("Things", "Melee_Club");
     mh.message = "hit";
     mh.hit = ProjectileHitKind::Pawn;
-    CHECK(soundTestPlay(db, mh).at(0).cue == "Hit_Wood_Flesh");
+    CHECK(soundTestPlay(db, mh).at(0).cue == "Hit_Blunt_Flesh");  // sneed 2026-12-07: meaty thuds for blunt on flesh
     mh.message = "deflected";
     mh.hit = ProjectileHitKind::Armor;
     CHECK(soundTestPlay(db, mh).at(0).cue == "Hit_Blunt_Steel");  // sneed 2026-11-23: sharp and blunt sets by surface
@@ -275,8 +275,8 @@ TEST_CASE("sound: a woman grunts at some hard melee hits and screams when downed
     }
     CHECK(grunts > 160);
     CHECK(grunts < 240);
-    // The club's own hit sound (wood on flesh) still plays with it.
-    CHECK(soundTestPlay(db, mh, defOf).at(0).cue == "Hit_Wood_Flesh");
+    // The club's own hit sound (a meaty thud on flesh) still plays with it.
+    CHECK(soundTestPlay(db, mh, defOf).at(0).cue == "Hit_Blunt_Flesh");
 
     // 3 damage or less, a blocked or deflected blow, an animal, or no gender callback: no grunt.
     bool any = false;

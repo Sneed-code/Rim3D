@@ -140,8 +140,10 @@ like arrows if it collides with stuff. when the pila is thrown another is drawn.
   melee-axe over-the-shoulder draw, at 1.25x) plays on the upper body with the feet free, and no pila can be thrown until
   it is done (`Shooter.throwStage`, saved, combat section 8).
 - **Thrown flat** (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): the player's pila
-  thrown at a crosshair past its range (the ground behind the target, the sky) or out of its reach flies along the line
-  to it, dropping, as the player's arrows do; it used to go up at 45 degrees. Within reach it takes the lower arc.
+  thrown at a crosshair past its range (the ground behind the target, the sky) takes the low arc that comes back onto
+  the line to the crosshair 60% of its range out (11 m), so it is at chest height through 10 m and carries on; it used
+  to go up at 45 degrees (and straight along the line it fell into the ground at 9 m). Within reach it takes the lower
+  arc onto the crosshair.
 - **Damage and weight**: twice its old damage (`data/tuning.json` Spear_Pila damageAmountBase 2.0, undoing the -50% on
   ranged hits); 4 kg (`projectile.massKg`), so it knocks what it hits (body-weights.md "Heavy thrown weapons").
 - **Sounds**: `impactSet` Pila: `Pila_Steel` on a machine or plate (a steel point on a clanker, three made layers),

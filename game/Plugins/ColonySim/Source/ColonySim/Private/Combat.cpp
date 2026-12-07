@@ -1401,7 +1401,15 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
     // 45 degrees whenever the crosshair was on the ground behind the target.
     const bool playerBow = player && (gun->drawSeconds > 0.0f || !gun->throwClip.empty());
     const bool straight = playerBow && gun->range > 0.0f && flat > gun->range;
-    if (g > 0.0f && !straight) {
+    if (g > 0.0f && straight && !gun->throwClip.empty()) {
+        // A throw past its reach: the low arc that comes back onto the line to the crosshair 60% of its range out (11 m
+        // for the pila), so it flies flat at chest height through 10 m and carries on; straight along the line it fell
+        // into the ground about 9 m out, and an arc to its full range went over a man's head at 10 m.
+        const float reach = 0.6f * gun->range;
+        const float dzR = dz * reach / flat;
+        const float disc = v2 * v2 - g * (g * reach * reach + 2.0f * dzR * v2);
+        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * reach) : 1.0f;
+    } else if (g > 0.0f && !straight) {
         const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
         // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest (the player's: straight at it).
         slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : playerBow ? dz / flat : 1.0f;
