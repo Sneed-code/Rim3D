@@ -1,6 +1,7 @@
 #include "MachineWreck.h"
 
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
@@ -153,7 +154,7 @@ bool FSimMachineWreck::Init(const USkinnedMeshComponent& Mesh)
 	return true;
 }
 
-bool FSimMachineWreck::BreakOff(UWorld& World, UPoseableMeshComponent& Posed, int32 LimbIndex, const FVector& Velocity, FVector& OutAt)
+bool FSimMachineWreck::BreakOff(UWorld& World, USkinnedMeshComponent& Posed, int32 LimbIndex, const FVector& Velocity, FVector& OutAt)
 {
 	if (!bReady || !Limbs.IsValidIndex(LimbIndex) || Limbs[LimbIndex].bGone)
 	{
@@ -173,7 +174,7 @@ bool FSimMachineWreck::BreakOff(UWorld& World, UPoseableMeshComponent& Posed, in
 	return ThrowBones(World, Posed, Limbs[LimbIndex].Bones, Velocity, OutAt);
 }
 
-bool FSimMachineWreck::BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed, FName BoneName, const FVector& Velocity, FVector& OutAt)
+bool FSimMachineWreck::BreakOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName BoneName, const FVector& Velocity, FVector& OutAt)
 {
 	const int32 Top = bReady ? Posed.GetBoneIndex(BoneName) : INDEX_NONE;
 	const USkeletalMesh* Asset = Cast<USkeletalMesh>(Posed.GetSkinnedAsset());
@@ -193,7 +194,7 @@ bool FSimMachineWreck::BreakOffBone(UWorld& World, UPoseableMeshComponent& Posed
 	return ThrowBones(World, Posed, Bones, Velocity, OutAt);
 }
 
-void FSimMachineWreck::SetCore(const UPoseableMeshComponent& Posed, const TArray<FName>& Keep, const TArray<FName>& Drop)
+void FSimMachineWreck::SetCore(const USkinnedMeshComponent& Posed, const TArray<FName>& Keep, const TArray<FName>& Drop)
 {
 	const USkeletalMesh* Asset = Cast<USkeletalMesh>(Posed.GetSkinnedAsset());
 	if (!bReady || !Asset || Keep.IsEmpty())
@@ -307,7 +308,7 @@ FBox FSimMachineWreck::RestBox(const USkinnedMeshComponent& Mesh, const FTransfo
 	return Box;
 }
 
-bool FSimMachineWreck::ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale)
+bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale)
 {
 	TArray<bool> Mask;
 	Mask.Init(false, BoneGone.Num());
@@ -367,12 +368,22 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, UPoseableMeshComponent& Posed, 
 			Pieces.Add(MoveTemp(Piece));
 		}
 	}
+	UPoseableMeshComponent* AsPosed = Cast<UPoseableMeshComponent>(&Posed);
+	USkeletalMeshComponent* AsBody = Cast<USkeletalMeshComponent>(&Posed);
 	for (int32 Bone = 0; Bone < Mask.Num(); ++Bone)
 	{
 		if (Mask[Bone])
 		{
 			BoneGone[Bone] = true;
-			Posed.SetBoneScaleByName(Posed.GetBoneName(Bone), FVector(0.001), EBoneSpaces::ComponentSpace);
+			if (AsPosed)
+			{
+				AsPosed->SetBoneScaleByName(Posed.GetBoneName(Bone), FVector(0.001), EBoneSpaces::ComponentSpace);
+			}
+			else if (AsBody && !AsBody->IsBoneHiddenByName(Posed.GetBoneName(Bone)))
+			{
+				// A ragdoll: the part and everything on it hidden, its physics bodies gone with it.
+				AsBody->HideBoneByName(Posed.GetBoneName(Bone), EPhysBodyOp::PBO_Term);
+			}
 		}
 	}
 	if (Pieces.IsEmpty() || !Box.IsValid)
@@ -454,4 +465,22 @@ FVector FSimMachineWreck::RestCentre(const USkinnedMeshComponent& Mesh) const
 		Box += FVector(Skin[Bone].TransformPosition(RefPosition[V]));
 	}
 	return Box.IsValid ? Box.GetCenter() : Mesh.Bounds.Origin;
+}
+
+void FSimMachineWreck::MarkGone(const USkinnedMeshComponent& Mesh, FName BoneName)
+{
+	const int32 Top = bReady ? Mesh.GetBoneIndex(BoneName) : INDEX_NONE;
+	const USkeletalMesh* Asset = Cast<USkeletalMesh>(Mesh.GetSkinnedAsset());
+	if (Top == INDEX_NONE || !Asset || !BoneGone.IsValidIndex(Top))
+	{
+		return;
+	}
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	for (int32 B = 0; B < Ref.GetNum() && B < BoneGone.Num(); ++B)
+	{
+		if (B == Top || Ref.BoneIsChildOf(B, Top))
+		{
+			BoneGone[B] = true;
+		}
+	}
 }
