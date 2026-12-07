@@ -250,6 +250,9 @@ public:
     const LevelLink* levelLinkBetween(CellPos a, CellPos b) const;
     // Whether any stairs, ladder or wall climb starts or ends in the cell (a quick test before a scan).
     bool linkAt(CellPos c) const { return linkCells_.count(linkCellKey(c)) != 0; }
+    // The cell is over stairs or a ladder (the building one level down climbs: sneed 2026-12-07, stairs poke a hole in
+    // the ceiling). No ceiling goes there, and the open air of a stairwell doesn't open an upper room to the sky.
+    bool stairwell(CellPos c) const;
 
     // Wall climbing (docs/design/climbing.md): with a speed above 0, the outside face of every
     // full-height wall is a climb from the cell in front of it, under open air, up to the upper floor

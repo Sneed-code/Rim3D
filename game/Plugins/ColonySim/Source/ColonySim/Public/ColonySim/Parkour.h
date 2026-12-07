@@ -270,6 +270,13 @@ public:
     bool pushed(Entity pawn, float wantX, float wantY, float gotX, float gotY);
     // The player's jump (Space): costs jumpStamina. False if there is too little (souls on) or the pawn can't jump now.
     bool jump(Entity pawn, std::string& error);
+    // The jump key facing a wall, a rock face or a roof's edge (sneed 2026-12-07: "T into a wall should climb it"): the
+    // face within reach the way (fx, fy) looks (snapped to the nearest side) is climbed or mantled from standing. With
+    // `apply` false it only says whether it would (Unreal asks before it plays a jump).
+    bool climbAhead(Entity pawn, float fx, float fy, bool apply);
+    bool canClimbAhead(Entity pawn, float fx, float fy) const {
+        return const_cast<ParkourSystem*>(this)->climbAhead(pawn, fx, fy, false);  // changes nothing without `apply`
+    }
     // A jump pack's leap at (tx, ty) (aircraft.md "Jump pack"): as near the point as it can land, at most the pack's
     // range, clearing walls and roofs on the way. False with `error` if it can't (busy, downed, nowhere to land).
     bool jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& spec, int64_t now, std::string& error);
@@ -308,7 +315,7 @@ public:
 private:
     bool startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player);
     bool startClimb(Entity pawn, const Position& pos, float fromZ, float ux, float uy, float speed, const ParkourColumn& top,
-                    float edge, int64_t now);
+                    float edge, int64_t now, bool apply = true);
     bool startDrop(Entity pawn, float x, float y, float z, int level, float ux, float uy, float speed, int64_t now,
                    bool letGo);
     void startLand(Entity pawn, Traverse& t, int64_t now);

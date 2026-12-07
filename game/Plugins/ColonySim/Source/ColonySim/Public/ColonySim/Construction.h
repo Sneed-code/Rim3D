@@ -19,6 +19,7 @@ class Rng;
 class Floors;
 class Things;
 class UpperFloors;
+class PitchedRoofs;
 
 // Building: blueprints, frames, materials, finished buildings and taking them down. See
 // docs/design/construction.md.
@@ -117,6 +118,8 @@ public:
     // delivered to and built like any building, one cell at a time, and when it is done the floor
     // is laid (UpperFloors::lay) instead of a building spawned. Without this, none can be planned.
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }
+    // Pitched roofs (docs/design/pitched-roofs.md): told when a roof tile is planned, cancelled or taken down.
+    void setPitchedRoofs(PitchedRoofs* roofs) { pitchedRoofs_ = roofs; }
     bool isUpperFloor(DefId def) const;
     // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
     // and don't build it until one is (sneed 2026-12-05).
@@ -260,6 +263,7 @@ private:
     std::vector<Event>& events_;
     ConstructionNumbers numbers_;
     UpperFloors* upperFloors_ = nullptr;
+    PitchedRoofs* pitchedRoofs_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // by packed cell; looked up only, never iterated
     std::vector<CellPos> geyserVents_;  // the bottom-left cell of each 2x2 vent, in cell order

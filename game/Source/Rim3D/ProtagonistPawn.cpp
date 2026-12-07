@@ -258,6 +258,20 @@ bool AProtagonistPawn::Jump()
 			return false;
 		}
 	}
+	// The jump key at a wall, a rock face or a roof's edge climbs it instead (sneed 2026-12-07: "can't climb walls with T"):
+	// the face the walk heads at, or the one the view looks at standing still. The sim's ClimbCommand starts the climb.
+	{
+		const double YawRad = FMath::DegreesToRadians(static_cast<double>(Yaw));
+		const FVector2D Facing = Velocity.SizeSquared() > 0.04 ? Velocity.GetSafeNormal() : FVector2D(FMath::Cos(YawRad), FMath::Sin(YawRad));
+		if (Bridge->GetSim()->parkour().canClimbAhead(Thing, static_cast<float>(Facing.X), static_cast<float>(Facing.Y)))
+		{
+			bClimbWanted = true;
+			ClimbDirection = Facing;
+			ClimbWait = ProtagonistClimbWait;
+			Velocity = FVector2D::ZeroVector;
+			return true;
+		}
+	}
 	if (!Actor->StartJump())
 	{
 		return false;
@@ -692,6 +706,46 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		Velocity = FVector2D::ZeroVector;
 		return;
 	}
+	// Walking at stairs or a ladder from beside their foot (or head): the walk is steered onto the cell they are climbed
+	// from, and climbs on from there (sneed 2026-12-07: "I can't traverse stairs"; the climb only starts on that cell).
+	if (!Wanted.IsNearlyZero() && ClimbWait <= 0.0f)
+	{
+		const colony::CellPos Here{FMath::FloorToInt32(Position.X), FMath::FloorToInt32(Position.Y), Level};
+		const FVector2D Probe = Position + Wanted * (colony::kPawnRadius + 0.4);
+		const colony::CellPos Into{FMath::FloorToInt32(Probe.X), FMath::FloorToInt32(Probe.Y), Level};
+		const colony::CellPos Under{Into.x, Into.y, Level - 1};
+		for (const colony::LevelLink& Link : Map.levelLinks())
+		{
+			if (Link.wall || Link.low == Here || Link.high == Here)
+			{
+				continue;
+			}
+			const bool bAtStairs = (Map.inBounds(Into) && Map.buildingAt(Into) == Link.building) || (Map.inBounds(Under) && Map.buildingAt(Under) == Link.building);
+			if (!bAtStairs)
+			{
+				continue;
+			}
+			for (const colony::CellPos& End : {Link.low, Link.high})
+			{
+				if (End.level != Level || FMath::Abs(End.x - Here.x) > 1 || FMath::Abs(End.y - Here.y) > 1 || !Map.walkable(End))
+				{
+					continue;
+				}
+				const FVector2D ToEnd = FVector2D(End.x + 0.5, End.y + 0.5) - Position;
+				if (FVector2D::DotProduct(ToEnd.GetSafeNormal(), Wanted) > -0.3)
+				{
+					Velocity = ToEnd.GetSafeNormal() * Velocity.Size();
+					SteerStairs = Link.building;
+					SteerStairsSeconds = 1.5f;
+				}
+			}
+		}
+	}
+	SteerStairsSeconds = FMath::Max(0.0f, SteerStairsSeconds - DeltaTime);
+	if (Wanted.IsNearlyZero() || SteerStairsSeconds <= 0.0f)
+	{
+		SteerStairs = colony::kNoEntity;
+	}
 
 	// The whole move, or sliding along one axis (a wall), or no move: the sim does the same.
 	const FVector2D Delta = Velocity * DeltaTime;
@@ -734,10 +788,14 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 			const bool bIntoStairs = (Map.inBounds(Into) && Map.buildingAt(Into) == Link.building) || (Map.inBounds(Under) && Map.buildingAt(Under) == Link.building);
 			const colony::CellPos Other = Link.low == Here ? Link.high : Link.low;
 			const FVector2D Towards = FVector2D(Other.x - Here.x, Other.y - Here.y).GetSafeNormal();
-			if ((bBlocked || bIntoStairs) && FVector2D::DotProduct(Towards, Wanted) > ProtagonistClimbDot)
+			// Steered onto the foot (above): climbs on whichever way the keys point, as long as it isn't away.
+			const bool bSteered = SteerStairs == Link.building && FVector2D::DotProduct(Towards, Wanted) > -0.3;
+			if (((bBlocked || bIntoStairs) && FVector2D::DotProduct(Towards, Wanted) > ProtagonistClimbDot) || bSteered ||
+				(bIntoStairs && FVector2D::DotProduct(Towards, Wanted) > 0.2))
 			{
 				bClimbWanted = true;
-				ClimbDirection = Wanted;
+				ClimbDirection = bSteered ? Towards : Wanted;
+				SteerStairs = colony::kNoEntity;
 				ClimbWait = ProtagonistClimbWait;
 				Velocity = FVector2D::ZeroVector;
 				return;

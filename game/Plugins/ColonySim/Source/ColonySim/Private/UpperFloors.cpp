@@ -20,11 +20,23 @@ std::string UpperFloors::whyNotPlan(CellPos c) const {
     if (map_.roof(CellPos{c.x, c.y, c.level - 1}) == Roof::Thick) {
         return "the mountain is in the way";
     }
+    if (map_.stairwell(c)) {
+        return "stairs go up through here: a ceiling can't cover them";
+    }
     return {};
 }
 
+bool UpperFloors::supportedOrPlanned(CellPos c, const std::function<bool(CellPos)>& plannedHolderAt) const {
+    return map_.inBounds(c) && c.level >= 1 && rooms_.ceilingSupported(CellPos{c.x, c.y, c.level - 1}, &plannedHolderAt);
+}
+
+std::string UpperFloors::supportText() const {
+    return "nothing holds it up: a ceiling goes on walls, and reaches at most " +
+           std::to_string(rooms_.numbers().ceilingSupportCells) + " cells from a wall or column on the level below";
+}
+
 bool UpperFloors::supported(CellPos c) const {
-    return map_.inBounds(c) && c.level >= 1 && rooms_.roofSupported(CellPos{c.x, c.y, c.level - 1});
+    return map_.inBounds(c) && c.level >= 1 && rooms_.ceilingSupported(CellPos{c.x, c.y, c.level - 1});
 }
 
 std::string UpperFloors::whyNotLay(CellPos c) const {
@@ -32,9 +44,8 @@ std::string UpperFloors::whyNotLay(CellPos c) const {
         return why;
     }
     const CellPos below{c.x, c.y, c.level - 1};
-    if (!rooms_.roofSupported(below)) {
-        return "nothing holds it up: it needs a wall or column within " +
-               std::to_string(static_cast<int>(rooms_.numbers().roofSupportRadius)) + " m on the level below";
+    if (!rooms_.ceilingSupported(below)) {
+        return supportText();
     }
     return {};
 }
