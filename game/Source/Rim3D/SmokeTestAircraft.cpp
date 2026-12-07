@@ -569,14 +569,15 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			colony::AircraftCommand Spawn;
 			Spawn.action = colony::AircraftAction::Spawn;
 			Spawn.def = VehicleDefs[I];
-			Spawn.x = static_cast<float>(X) + 0.5f + 3.5f * static_cast<float>(I);
-			Spawn.y = static_cast<float>(Y) + 0.5f;
+			// Side by side across their length (they face +x), well apart.
+			Spawn.x = static_cast<float>(X) + 0.5f;
+			Spawn.y = static_cast<float>(Y) + 0.5f + 4.5f * static_cast<float>(I);
 			Bridge()->Submit(Spawn);
 			Bridge()->StepOnce();
 			State->Garage[I] = Bridge()->GetCurrentSnapshot().aircraft.back().id;
 		}
 	};
-	Garage.OnFrame = [=, this]() { Aim(State->GarageAt.x + 4.0f, State->GarageAt.y + 0.5f, 0.8f, 9.0f); };
+	Garage.OnFrame = [=, this]() { Aim(State->GarageAt.x + 0.5f, State->GarageAt.y + 5.0f, 0.8f, 5.0f); };
 	Garage.Verify = [=, this]()
 	{
 		int32 Models = 0;
@@ -600,6 +601,15 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			bStand ? TEXT("at") : TEXT("missing"), Stand));
 	};
 	Phases.Add(MoveTemp(Garage));
+
+	// The motorcycle close up, to see the stand on the ground and the lean onto it.
+	FPhase Bike;
+	Bike.Name = TEXT("aircraft_batch21_bike");
+	Bike.WarmupSeconds = 3.0f;
+	Bike.MeasureSeconds = 1.0f;
+	Bike.ScreenshotAt = 0.5f;
+	Bike.OnFrame = [=, this]() { AimAt(State->Garage[0], 9.0f); };
+	Phases.Add(MoveTemp(Bike));
 
 	// 10. The seraph and the two hive insects (pictures; the insects take a hive colour).
 	FPhase Hive;
