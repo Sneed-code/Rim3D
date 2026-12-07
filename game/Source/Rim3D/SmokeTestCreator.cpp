@@ -3210,8 +3210,8 @@ namespace
 		return Out;
 	}
 
-	/** A viewer index as a made expression (0 and up, CreatorExpressions minus Neutral) or a MetaHuman loop (-1 - its
-	 *  CreatorMhEmotions index). MetaHuman's loops come first when listed. False past the end. */
+	/** A viewer index as a made expression (OutMade: CreatorExpressions minus Neutral) or a MetaHuman loop (OutMh: into
+	 *  CreatorMhEmotions); the other is INDEX_NONE. MetaHuman's loops come first when listed. False past the end. */
 	bool CreatorViewerEntry(int32 Index, bool bMetaHuman, int32& OutMade, int32& OutMh)
 	{
 		OutMade = INDEX_NONE;
