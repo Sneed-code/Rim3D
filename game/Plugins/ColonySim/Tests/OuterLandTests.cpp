@@ -309,3 +309,45 @@ TEST_CASE("trees outside the map stand apart, by the same rule every time, as th
         }
     }
 }
+
+TEST_CASE("regions: the map's own generated country goes on past the edge") {
+    const Map& map = outerTestMap();
+    const MapGenField field = map.genField();
+    CHECK(field.valid());
+    if (!field.valid()) {
+        return;
+    }
+    // On the map the field gives what the map was generated with (rivers and wetlands aside).
+    int same = 0;
+    int samples = 0;
+    for (int y = 3; y < map.height(); y += 11) {
+        for (int x = 5; x < map.width(); x += 13) {
+            ++samples;
+            same += std::fabs(field.at(x, y).ground - map.groundHeight(x, y)) < 0.01f ? 1 : 0;
+        }
+    }
+    CHECK(same > samples * 7 / 10);
+
+    // Outside it is the same kind of land: plain, hills with bare rock tops, some lakes, and the same every time.
+    OuterLand land;
+    land.setup(map, nullptr, nullptr, -1, 42);
+    int rock = 0;
+    int hills = 0;
+    int lakes = 0;
+    int count = 0;
+    for (int y = -3000; y < 3000; y += 37) {
+        for (int x = -3000; x < -400; x += 41) {
+            const OuterLandPoint p = land.at(x, y);
+            ++count;
+            rock += p.rock > 0.5f ? 1 : 0;
+            hills += p.ground > land.plainHeight() + 6.0f ? 1 : 0;
+            lakes += p.hasWater() ? 1 : 0;
+            CHECK(p.ground == land.at(x, y).ground);
+        }
+    }
+    MESSAGE("regions: ", count, " samples, rock ", rock, ", hills ", hills, ", lakes ", lakes);
+    CHECK(hills > 0);
+    CHECK(rock > 0);
+    CHECK(rock < count / 3);
+    CHECK(hills < count * 2 / 3);
+}

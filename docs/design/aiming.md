@@ -237,3 +237,9 @@ within the noise of the machine).
 - Reacting to a target that pops up from cover: the fighter AI shoots at where an enemy will
   show itself (fighters.md), so it has no separate "it just appeared" moment yet.
 - Unreal: a reload animation and sound for `Reload`, a sidestep for `Dodge`, the reload key (U11).
+
+## The centre dot only with a ranged weapon (sneed, 2026-12-07)
+
+Walking a colonist, the crosshair (and the plain dot) shows only with a weapon that shoots in hand (a def with `verbs`:
+guns, bows, launchers). With fists or a melee weapon nothing is drawn in the middle of the screen. Settings > Controls
+"Show the centre dot without a ranged weapon too" (`AlwaysCrosshair` in the game's user settings) puts the dot back.
