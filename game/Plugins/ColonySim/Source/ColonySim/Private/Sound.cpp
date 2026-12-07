@@ -280,6 +280,21 @@ std::string soundFirstCue(const DefDatabase& db, std::initializer_list<std::stri
 
 }  // namespace
 
+// What a worn piece is made of, for its hit sound: its own words, else armour with no stuff (a flak vest, a marine
+// helmet: steel and plasteel plates) is steel, other clothes cloth.
+namespace {
+std::string soundGearMaterial(const DefDatabase& db, DefId def) {
+    const Def* d = soundDef(db, def);
+    if (d == nullptr) return {};
+    std::string m = soundMaterialOf(db, def);
+    if (!m.empty()) return m;
+    if (d->text("gear.kind") == "Armour") return "Steel";
+    const std::string costs = d->has("costs.Plasteel") || d->has("costs.Steel") ? "Steel" : "";
+    if (!costs.empty() && d->count("stuffCategories") == 0) return costs;
+    return "Flesh";
+}
+}  // namespace
+
 std::string soundImpactCue(const DefDatabase& db, const Event& e, const SoundStepAt& stepAt) {
     const Def* projectile = soundDef(db, e.def);
     std::string set = projectile != nullptr ? soundSlot(*projectile, "impactSet") : std::string();
@@ -288,10 +303,25 @@ std::string soundImpactCue(const DefDatabase& db, const Event& e, const SoundSte
     std::string old;  // the general cue from before surfaces, the last fallback
     switch (e.hit) {
         case ProjectileHitKind::Pawn: {
+            // Worn gear met first (sneed 2026-12-07: "when I shoot someone wearing a helmet it shouldn't make a flesh
+            // noise"): a metal or composite piece rings like steel, wood like wood; cloth and leather still give like a body.
+            std::string worn = soundMaterialOf(db, e.struckStuff);
+            if (worn.empty()) worn = soundGearMaterial(db, e.struckDef);
+            if (worn == "Steel" || worn == "Stone" || worn == "Wood") {
+                surface = worn == "Wood" ? "Wood" : "Steel";
+                old = "Impact_Armor";
+                break;
+            }
             const std::string flesh = soundFleshCue(db, soundDamageTypeOfProjectile(db, e.def));
             return set == "Impact" ? flesh : soundFirstCue(db, {set + "_Flesh", flesh});
         }
-        case ProjectileHitKind::Armor: surface = "Steel"; old = "Impact_Armor"; break;
+        case ProjectileHitKind::Armor: {
+            std::string worn = soundMaterialOf(db, e.struckStuff);
+            if (worn.empty()) worn = soundGearMaterial(db, e.struckDef);
+            surface = worn == "Wood" ? "Wood" : worn == "Flesh" ? "Dirt" : "Steel";  // a vest of cloth thuds
+            old = "Impact_Armor";
+            break;
+        }
         case ProjectileHitKind::Rock: surface = "Stone"; old = "Impact_Rock"; break;
         case ProjectileHitKind::Building: {
             std::string m = soundMaterialOf(db, e.struckStuff);

@@ -201,6 +201,9 @@ struct CombatModel {
     float rangedBuildingFactor = 1.0f;
     float rangedPlantFactor = 1.0f;
     float blastPlantFactor = 0.0f;
+    float blastBuildingBonus = 1.0f;     // sneed 2026-12-07: explosives 300% to structures
+    float blastFleshFactor = 1.0f;       // and 80% to flesh pawns,
+    float blastMechanicalFactor = 1.0f;  // 100% to mechanoids
     bool tracesMeetTrees = false;
     float edgeFactor = 0.4f;
     float stanceFactor[3] = {1.0f, 0.85f, 0.5f};
@@ -407,6 +410,9 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
         rangedBuildingFactor = std::max(0.0f, combatNum(*rules, "rangedBuildingFactor", rangedBuildingFactor));
         rangedPlantFactor = std::max(0.0f, combatNum(*rules, "rangedPlantFactor", rangedPlantFactor));
         blastPlantFactor = std::max(0.0f, combatNum(*rules, "blastPlantFactor", blastPlantFactor));
+        blastBuildingBonus = std::max(0.0f, combatNum(*rules, "blastBuildingBonus", blastBuildingBonus));
+        blastFleshFactor = std::max(0.0f, combatNum(*rules, "blastFleshFactor", blastFleshFactor));
+        blastMechanicalFactor = std::max(0.0f, combatNum(*rules, "blastMechanicalFactor", blastMechanicalFactor));
         tracesMeetTrees = rules->flag("tracesMeetTrees");
     }
 
@@ -2328,7 +2334,7 @@ int CombatSystem::shotReadyIn(Entity pawn) const {
     return s->stepsLeft + std::max(0, s->shotsLeft - 1) * std::max(1, gun->burstGap) + gun->cooldown;
 }
 
-void CombatSystem::emitHit(Entity projectile, const Projectile& p, const TraceHit& hit, float amount) {
+void CombatSystem::emitHit(Entity projectile, const Projectile& p, const TraceHit& hit, float amount, Entity struckApparel) {
     if (events_ == nullptr) {
         return;
     }
@@ -2351,6 +2357,12 @@ void CombatSystem::emitHit(Entity projectile, const Projectile& p, const TraceHi
         if (const Thing* t = reg.try_get<Thing>(hit.thing)) e.struckDef = t->def;
         if (const MadeOf* made = reg.try_get<MadeOf>(hit.thing)) e.struckStuff = made->stuff;
         else if (const BuiltOf* built = reg.try_get<BuiltOf>(hit.thing)) e.struckStuff = built->stuff;
+    }
+    // A shot on a pawn that met worn gear first (a helmet, a vest): that piece and its stuff, so it rings like metal
+    // rather than sounding like flesh (sneed 2026-12-07).
+    if ((hit.kind == ProjectileHitKind::Pawn || hit.kind == ProjectileHitKind::Armor) && struckApparel != kNoEntity && reg.valid(struckApparel)) {
+        if (const Thing* t = reg.try_get<Thing>(struckApparel)) e.struckDef = t->def;
+        if (const MadeOf* made = reg.try_get<MadeOf>(struckApparel)) e.struckStuff = made->stuff;
     }
     events_->push_back(std::move(e));
 }
@@ -2424,13 +2436,14 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
             const PawnHitResult result = hitPawn(hit.thing, hit.part, bullet.damageType, damage * p.damageFactor,
                                                  bullet.penetration * p.damageFactor, p.seed, HitFrom{true, h.x - p.vx, h.y - p.vy});
             h.part = result.part;
+            const Entity struckGear = result.wear.empty() || result.shieldBlocked ? kNoEntity : result.wear.front().first;
             if (result.deflected) {
                 h.kind = ProjectileHitKind::Armor;
-                emitHit(projectile, p, h, 0.0f);
+                emitHit(projectile, p, h, 0.0f, struckGear);
                 wearApparel(hit.thing, result);
                 return;
             }
-            emitHit(projectile, p, h, result.amount);
+            emitHit(projectile, p, h, result.amount, struckGear);
             // A corpse takes the damage (it piles up until the piece comes off) but nobody is credited or angered.
             const bool corpse = health_.tracks(hit.thing) && reg.get<Health>(hit.thing).dead;
             health_.applyHit(hit.thing, result.damageType, result.amount, result.part);
@@ -3269,7 +3282,9 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             sum += falloff(d);
             nearest = std::min(nearest, d);
         }
-        const float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance];
+        const bool mechanicalBody = things_.defs().get(reg.get<Thing>(pawn).def).flag("race.mechanical");
+        const float bodyFactor = mechanicalBody ? model_->blastMechanicalFactor : model_->blastFleshFactor;
+        const float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance] * bodyFactor;
         if (amount < 1.0f) {
             continue;
         }
@@ -3465,7 +3480,7 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             continue;
         }
         const Footprint* footprint = reg.try_get<Footprint>(target.building);
-        float factor = blast.buildingFactor;
+        float factor = blast.buildingFactor * model_->blastBuildingBonus;
         if (footprint != nullptr && footprint->blocksMovement) {
             factor *= blast.impassableFactor;
             if (things_.defs().get(reg.get<Thing>(target.building).def).flag("building.holdsRoof")) {

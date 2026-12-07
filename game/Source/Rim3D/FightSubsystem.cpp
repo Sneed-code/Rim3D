@@ -2602,7 +2602,9 @@ void UFightSubsystem::SyncPawns()
 			continue;
 		}
 		// A pawn downed by its torso and awake crawls instead of going limp (body-health.md parts D and E).
-		const bool bDown = (View.downed && !View.crawling) || View.dead;
+		// Carried (rescue, capture, X), even one that was crawling, it goes limp so it can ride over the shoulder
+		// (sneed 2026-12-07: carried pawns stayed glued in the crawl clip, spinning like a pinata).
+		const bool bDown = (View.downed && (!View.crawling || View.carriedBy != colony::kNoEntity)) || View.dead;
 		if (bDown && !Actor->IsRagdoll())
 		{
 			FVector Impulse = FVector::ZeroVector;

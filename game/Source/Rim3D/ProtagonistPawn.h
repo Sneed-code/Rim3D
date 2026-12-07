@@ -121,6 +121,8 @@ public:
 	/** K with a jump pack on (docs/design/aircraft.md), on the ground or in the air: a burst to the crosshair's point (sim metres);
 	 *  true once, with the point. */
 	bool TakeJetRequest(FVector2D& OutTarget);
+	/** Aiming a leap with K: left click leaps instead of shooting. */
+	bool IsJetAiming() const { return bJetAiming; }
 	/** Standing on a top surface (a wall's top, a roof, a rock top): walking follows the sim's parkour columns. */
 	void SetPerched(bool bOn) { bPerched = bOn; }
 
@@ -192,8 +194,14 @@ private:
 	bool bJumpWanted = false;
 	bool bJetWanted = false;
 	FVector2D JetTarget = FVector2D::ZeroVector;
-	/** A jump pack burst to the crosshair (K), if one is worn with fuel; true if one was asked for. */
+	/** K (sneed 2026-12-07, a heroic leap): K shows a ring where the crosshair meets the ground, as far off as you can
+	 *  see; left click leaps there, K again, right click or Esc puts it away. True if aiming began or ended. */
 	bool TryJet();
+	/** Where the crosshair meets the world for a leap (sim metres, and the world point for the ring); false at the sky. */
+	bool JetAimPoint(FVector2D& OutSim, FVector& OutWorld) const;
+	void TickJetAim();
+	void StopJetAim();
+	bool bJetAiming = false;
 	FVector2D PushIntent = FVector2D::ZeroVector;
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */

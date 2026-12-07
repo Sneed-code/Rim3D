@@ -118,13 +118,9 @@ bool UFreeHandSubsystem::SetOn(bool bWant)
 		return false;
 	}
 	LastRefusal.Reset();
-	// The right hand when both are empty, else the left (the weapon stays in the right).
+	// Always the right hand, palm forward (sneed 2026-12-07): the weapon goes to its holster while J is on
+	// (UWeaponDrawSubsystem asks IsOnFor), so it never gets in the way of the arm or the movement.
 	bRightHand = true;
-	if (const USimSubsystem* Bridge = World->GetSubsystem<USimSubsystem>())
-	{
-		const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Prot->GetControlled());
-		bRightHand = !(View && View->weapon.valid());
-	}
 	bOn = true;
 	bGoalStarted = false;
 	bGripping = false;
@@ -853,6 +849,43 @@ void UFreeHandSubsystem::ApplyGoal(USkeletalMeshComponent& Mesh, bool bClear)
 		Goal.bCurl = bGripping;
 		Goal.CurlWrap = IsHolding() || bHoldingItem ? 1.0f : 1.5f;  // round what it holds, else a closed fist
 		Goal.bBow = true;                            // bow from the waist for what the arm alone can't reach
+		// The palm always faces forward, away from the body, along the reach (sneed 2026-12-07: "the palm is always
+		// forward"); on a surface it faces into it. The hand's current frame (palm normal from its knuckles, fingers from
+		// the wrist to the middle knuckle) is turned onto the wanted frame, so the goal is the same pose each frame.
+		const TCHAR* S = bRightHand ? TEXT("r") : TEXT("l");
+		const FName HandBone(*FString::Printf(TEXT("hand_%s"), S));
+		const FName IndexBone(*FString::Printf(TEXT("index_01_%s"), S));
+		const FName PinkyBone(*FString::Printf(TEXT("pinky_01_%s"), S));
+		const FName MiddleBone(*FString::Printf(TEXT("middle_01_%s"), S));
+		if (Mesh.GetBoneIndex(HandBone) != INDEX_NONE && Mesh.GetBoneIndex(IndexBone) != INDEX_NONE &&
+			Mesh.GetBoneIndex(PinkyBone) != INDEX_NONE && Mesh.GetBoneIndex(MiddleBone) != INDEX_NONE)
+		{
+			const FTransform HandNow = Mesh.GetSocketTransform(HandBone, RTS_World);
+			const FVector Fingers = (Mesh.GetSocketLocation(MiddleBone) - HandNow.GetLocation()).GetSafeNormal();
+			const FVector Across = (Mesh.GetSocketLocation(IndexBone) - Mesh.GetSocketLocation(PinkyBone)).GetSafeNormal();
+			FVector PalmNow = FVector::CrossProduct(Fingers, Across) * (bRightHand ? 1.0f : -1.0f);
+			FVector Out = (GoalWorld - Shoulder).GetSafeNormal(UE_SMALL_NUMBER, Owner ? Owner->GetActorForwardVector() : FVector::ForwardVector);
+			if (bTouching && !SurfaceNormal.IsNearlyZero())
+			{
+				Out = -SurfaceNormal;
+			}
+			if (!PalmNow.IsNearlyZero() && !Fingers.IsNearlyZero())
+			{
+				// Fingers up the wanted palm plane (towards the sky, or forward when the palm faces down).
+				FVector FingersWant = Up - Out * FVector::DotProduct(Up, Out);
+				if (FingersWant.SizeSquared() < 0.04f)
+				{
+					const FVector Fwd = Owner ? Owner->GetActorForwardVector() : FVector::ForwardVector;
+					FingersWant = Fwd - Out * FVector::DotProduct(Fwd, Out);
+				}
+				const FMatrix Now = FRotationMatrix::MakeFromXZ(Fingers, PalmNow.GetSafeNormal());
+				const FMatrix Want = FRotationMatrix::MakeFromXZ(FingersWant.GetSafeNormal(), Out);
+				const FQuat Delta = Want.ToQuat() * Now.ToQuat().Inverse();
+				const FQuat HandWant = Delta * HandNow.GetRotation();
+				Goal.Target.SetRotation(C.InverseTransformRotation(HandWant));
+				Goal.bRotation = true;
+			}
+		}
 	}
 	Anim->SetFreeHandGoal(bRightHand, Goal);
 	if (bClear)

@@ -1,12 +1,15 @@
 [
   {
     "defName": "StructureDamageRules",
-    "source": "sneed (2026-11-20): anything that can take damage takes it from melee weapons; guns do 50% less to buildings and trees for now. Blasts hurting plants is RimWorld's (no plant factor on its damage defs, so 1).",
+    "source": "sneed (2026-11-20): anything that can take damage takes it from melee weapons; guns do 50% less to buildings and trees for now. Blasts hurting plants is RimWorld's. sneed (2026-12-07): explosive weapons (rockets, grenades, shells) do 500% to trees and plants, 300% to structures (times the damage type's own building factors), 80% to living flesh and 100% to mechanoids.",
     "meleeBuildingFactor": 1.0,
     "meleePlantFactor": 1.0,
     "rangedBuildingFactor": 0.5,
     "rangedPlantFactor": 0.5,
-    "blastPlantFactor": 1.0,
+    "blastPlantFactor": 5.0,
+    "blastBuildingBonus": 3.0,
+    "blastFleshFactor": 0.8,
+    "blastMechanicalFactor": 1.0,
     "tracesMeetTrees": true,
     "note": "docs/design/structure-damage.md. Factors times the blow's or bullet's damage after skill, quality and stuff. tracesMeetTrees: bullets, sight-free shots and melee blows stop at a tree's trunk (visual.stem radius and height, scaled by growth). Explosions keep their own building factors (DamageTypes explosion.*)."
   }
