@@ -1,6 +1,6 @@
 [
   {
-    "defName": "BiofuelRefinery", "workGiver": "DoBillsRefine", "parent": "BuildingBase", "label": "biofuel refinery",
+    "defName": "BiofuelRefinery", "interactionCell": true, "workGiver": "DoBillsRefine", "parent": "BuildingBase", "label": "biofuel refinery",
     "researchPrerequisite": "BiofuelRefining",
     "size": [3, 2], "passability": "PassThroughOnly", "fillPercent": 0.5, "designationCategory": "Production",
     "costs": { "Steel": 150, "ComponentIndustrial": 3 },

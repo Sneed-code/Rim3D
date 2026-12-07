@@ -149,6 +149,8 @@ public:
     // it can. The same rule placeBlueprint keeps (research is the caller's: Sim checks it). The build
     // menu's ghosts ask this too (BuildPlanner, docs/design/build-menu.md).
     std::string whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
+    // The work-spot part of whyNotBlueprint: the plan's own spot must be free, and it must not block another's.
+    std::string whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const;
     // The same for a floor plan (placeFloorPlan's rule).
     std::string whyNotFloorPlan(DefId floor, DefId stuff, CellPos cell) const;
     // A blueprint of `def` made of `stuff`, its footprint starting at `cell` facing `rot`. Every
@@ -219,6 +221,17 @@ public:
     // over open air on an upper level (an upper floor) can also be worked from the level below,
     // under it or beside that.
     bool workCell(const CellRect& rect, CellPos from, CellPos& out) const;
+    // Work spots (RimWorld's interaction cell, sneed 2026-12-07; docs/design/construction.md "Work spots"): a def with
+    // `interactionCell` true (research benches, stoves, smithies, every crafting bench) is worked from one cell, centred
+    // on its front (the side it faces: north of the footprint facing North, east facing East, ...). Nothing that blocks
+    // walking may be built there, and the bench itself can't be planned with its spot blocked.
+    bool hasWorkSpot(DefId def) const;
+    static CellPos workSpotOf(const CellRect& rect, Rot4 rot);
+    // The work spot of a building or plan (false if its def has none).
+    bool workSpotOf(Entity building, CellPos& out) const;
+    // Where a pawn stands to use a building: its work spot when it has one and `from` can reach it, else (no spot, or an
+    // old save's bench with its spot walled in) the nearest free cell beside it, as workCell.
+    bool useCell(Entity building, CellPos from, CellPos& out) const;
     // Construction speed from the pawn's Construction skill (`skillSpeedBase` + `skillSpeedPerLevel`
     // x level); `defaultSkillLevel` if it has no skills.
     float skillSpeed(Entity pawn, const char* skillName = "Construction") const;
