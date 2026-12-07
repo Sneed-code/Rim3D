@@ -177,8 +177,8 @@ TEST_CASE("Bridges: a big blast takes a wooden bridge at once; a heavy bridge sh
     CHECK_FALSE(reg.valid(wood));
     CHECK(reg.valid(heavy));
     CHECK(reg.get<HitPoints>(heavy).current == heavyHp);
-    // A weak blast only dents one.
-    sim->submit(ExplodeCommand{11.5f, 25.5f, 1.9f, 20.0f, "Bomb", 0.1f});
+    // A weak blast only dents one (explosives do 300% to structures, sneed 2026-12-07).
+    sim->submit(ExplodeCommand{11.5f, 25.5f, 1.9f, 6.0f, "Bomb", 0.1f});
     sim->step();
     CHECK(reg.valid(woodFar));
     if (!(reg.valid(woodFar))) {

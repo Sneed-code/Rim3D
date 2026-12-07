@@ -201,9 +201,9 @@ TEST_CASE("Explosives: a wall shields, and a frag grenade brings down a wall nex
         const Entity bed = sim->things().spawn("Bed", CellPos{40, 41, 0});
         EXPLO_REQUIRE(bed != kNoEntity);
         const int hp = sim->things().registry().get<HitPoints>(bed).current;
-        exploBlast(*sim, 40.5f, 40.5f);  // beside a bed (furniture takes x2)
-        const int left = sim->things().registry().get<HitPoints>(bed).current;
-        CHECK(left < hp);
+        exploBlast(*sim, 40.5f, 40.5f);  // beside a bed (furniture takes x2, explosives x3 on top: sneed 2026-12-07)
+        const bool gone = !sim->things().exists(bed);
+        CHECK((gone || sim->things().registry().get<HitPoints>(bed).current < hp));
     }
 }
 

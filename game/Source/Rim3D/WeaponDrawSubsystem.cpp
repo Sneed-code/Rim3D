@@ -1,5 +1,7 @@
 #include "WeaponDrawSubsystem.h"
 
+#include "FreeHandSubsystem.h"
+
 #include "BodyCarrySubsystem.h"
 #include "WorkToolSubsystem.h"
 #include "GunRangeSubsystem.h"
@@ -923,7 +925,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// swinging, reloading or switching, or is the player's own; otherwise it rides in its holster, so a colonist
 	// at work has free hands. Carrying a body on the back always holsters it.
 	// Riding a drone, too: the hands are on its grips and its own gun fires (sneed 2026-12-03).
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0;
+	// The free hand (J) holsters it too (sneed 2026-12-07: "when i use j i holster weapon so its not messing up the movement").
+	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor));
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
