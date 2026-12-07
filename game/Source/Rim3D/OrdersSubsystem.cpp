@@ -612,6 +612,12 @@ colony::DefId UOrdersSubsystem::ChooseStuffFor(colony::DefId Def) const
 	{
 		return Sim.defs().idOf("Things", TCHAR_TO_UTF8(*Remembered));
 	}
+	// The def's own default (building.defaultStuff: steel for the wall ladder, sneed 2026-12-07).
+	const std::string Default = Sim.defs().get(Def).text("building.defaultStuff");
+	if (!Default.empty() && Fits(Default))
+	{
+		return Sim.defs().idOf("Things", Default);
+	}
 	// Wood is the go-to, whether or not any lies on the map yet (a plan waits for it).
 	if (Fits("WoodLog"))
 	{
@@ -1634,7 +1640,7 @@ int32 UOrdersSubsystem::ToggleRepair(const USimSubsystem& Bridge, const TArray<c
 	}
 	if (CommandsSent > SentBefore)
 	{
-		Say(bAllOn ? FString(TEXT("Repair off: left as it is when damaged")) : FString(TEXT("Repair on: builders mend it when damaged")));
+		Say(bAllOn ? FString(TEXT("Auto repair off: left as it is when damaged")) : FString(TEXT("Auto repair on: builders mend it when damaged")));
 		FlushIfPaused();
 	}
 	return CommandsSent - SentBefore;
@@ -1810,12 +1816,13 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	{
 		ImGui::SameLine();
 		const bool bAllOn = RepairOn == Repairable;
-		if (ColonyHud::Button(TEXT("Repair (R)##SelRepair"), bAllOn, Size) || bRepairKey)
+		// "Auto repair" with its icon, lit while on (sneed 2026-12-07); on by itself for everything the colony builds.
+		if (HudIcons::Button(HudIcons::Get(TEXT("order_auto_repair"), ImGui::GetFrameHeight()), TEXT("Auto repair (R)##SelRepair"), bAllOn, Size) || bRepairKey)
 		{
 			ToggleRepair(Bridge, Things);
 		}
-		ColonyHud::Tip(bAllOn ? FString(TEXT("On: a builder mends it whenever it is damaged. R turns it off"))
-			: FString(TEXT("Off: left damaged. R has builders mend it again")));
+		ColonyHud::Tip(bAllOn ? FString(TEXT("Auto repair on: a builder mends it whenever it is damaged (on for everything you build). R turns it off"))
+			: FString(TEXT("Auto repair off: left damaged. R has builders mend it again")));
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;

@@ -1,4 +1,5 @@
 #include "FightSubsystem.h"
+#include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
 
@@ -3267,7 +3268,11 @@ void UFightSubsystem::UpdatePlayerInput()
 			bTurnShotPending = false;  // could not shoot after all (the gun not ready, no aim)
 		}
 	}
-	if (!bBuilding && WasPressed(PC, ERim3DAction::Reload))
+	// Over a downed friend, R (Rescue's default, sneed 2026-12-07) carries them off and does nothing else.
+	const UHandsOnSubsystem* RescueHands = GetWorld()->GetSubsystem<UHandsOnSubsystem>();
+	const bool bRescueKey = RescueHands && RescueHands->GetDownedOver() != colony::kNoEntity && RescueHands->IsDownedOverFriend() &&
+		WasPressed(PC, ERim3DAction::Rescue);
+	if (!bBuilding && !bRescueKey && WasPressed(PC, ERim3DAction::Reload))
 	{
 		Reload();
 	}
@@ -3320,7 +3325,7 @@ void UFightSubsystem::UpdatePlayerInput()
 	}
 	// Grenades (sneed 2026-11-19): R picks the kind. G in third person while locked on throws at the target at once;
 	// otherwise G held shows the arc and letting go throws where the crosshair is.
-	if (!bBuilding && WasPressed(PC, ERim3DAction::NextGrenade))
+	if (!bBuilding && !bRescueKey && WasPressed(PC, ERim3DAction::NextGrenade))
 	{
 		NextGrenade();
 	}

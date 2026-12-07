@@ -35,6 +35,8 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Mineables.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Sim.h"
 
@@ -61,7 +63,7 @@ namespace
 		Actor->GetComponents<UPrimitiveComponent>(Parts, true);
 		for (UPrimitiveComponent* Part : Parts)
 		{
-			if (Part && Part->IsVisible())
+			if (Part && Part->IsVisible() && !Part->ComponentHasTag(TEXT("NoSeeThrough")))
 			{
 				Part->SetRenderCustomDepth(true);
 				Part->SetCustomDepthStencilValue(Stencil);
@@ -806,9 +808,139 @@ void UOverseerSubsystem::Tick(float DeltaTime)
 	}
 	UpdateSeeThrough(*Bridge);
 	DrawSelectionHighlight(*Bridge);
+	DrawResourceMarks(*Bridge);
 	if (GOverseerShowUi.GetValueOnGameThread() != 0)
 	{
 		DrawPanels(*Bridge);
+	}
+}
+
+void UOverseerSubsystem::ScanResourceMarks(const USimSubsystem& Bridge)
+{
+	ResourceMarks.Reset();
+	const colony::Sim* Sim = Bridge.GetSim();
+	if (!Sim || !Bridge.GetDefs())
+	{
+		return;
+	}
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const colony::DefDatabase& Defs = *Bridge.GetDefs();
+	const colony::Map& Map = Sim->map();
+	// Stockpile cells: what lies there is already stored, not to grab.
+	TSet<uint64> Stored;
+	const auto CellKey = [](int32 X, int32 Y, int32 Level) { return (static_cast<uint64>(Level) << 48) | (static_cast<uint64>(static_cast<uint32>(Y)) << 24) | static_cast<uint32>(X); };
+	for (const colony::CellPos& C : Snapshot.zoneCells)
+	{
+		Stored.Add(CellKey(C.x, C.y, C.level));
+	}
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (!View.def.valid() || View.def.value >= Defs.size())
+		{
+			continue;
+		}
+		const colony::Def& Def = Defs.get(View.def);
+		if (View.category == colony::ThingCategory::Building)
+		{
+			if (Def.flag("building.geyser"))
+			{
+				const FVector At = Bridge.SimToWorld(View.x, View.y, View.level);
+				ResourceMarks.Add({At + FVector(0.0, 0.0, 20.0), 100.0f, 100.0f, 0});
+			}
+			continue;
+		}
+		if (View.category != colony::ThingCategory::Item)
+		{
+			continue;
+		}
+		const int32 CX = FMath::FloorToInt(View.x);
+		const int32 CY = FMath::FloorToInt(View.y);
+		if (Stored.Contains(CellKey(CX, CY, View.level)))
+		{
+			continue;
+		}
+		// Only useful things: no stone chunks, slag or bodies.
+		const FString Name = UTF8_TO_TCHAR(Def.defName().c_str());
+		if (Name.StartsWith(TEXT("Chunk")) || Name.Contains(TEXT("Corpse")) || Name.Contains(TEXT("Filth")) || Def.text("category") != "Item")
+		{
+			continue;
+		}
+		const bool bGear = Def.has("apparel") || Def.has("verbs") || Def.has("weaponSlot") || Def.has("tools") || Def.has("art") ||
+			Def.has("comps.quality") || Def.flag("quality");
+		const FVector At = Bridge.SimToWorld(View.x, View.y, View.level);
+		ResourceMarks.Add({At + FVector(0.0, 0.0, 8.0), 42.0f, 42.0f, static_cast<uint8>(bGear ? 2 : 1)});
+	}
+	// Ore you can see: an ore cell with open ground beside it (not one deep inside the rock).
+	const colony::Mineables& Rock = Sim->mineables();
+	for (int32 Level = 0; Level < 2; ++Level)
+	{
+		for (int32 Y = 0; Y < Map.height(); ++Y)
+		{
+			for (int32 X = 0; X < Map.width(); ++X)
+			{
+				const colony::CellPos C{X, Y, Level};
+				if (!Rock.has(C) || !Rock.isOre(Rock.defAt(C)))
+				{
+					continue;
+				}
+				bool bSeen = false;
+				for (const colony::CellPos N : {colony::CellPos{X + 1, Y, Level}, colony::CellPos{X - 1, Y, Level}, colony::CellPos{X, Y + 1, Level}, colony::CellPos{X, Y - 1, Level}})
+				{
+					bSeen = bSeen || (Map.inBounds(N) && !Rock.has(N));
+				}
+				if (bSeen)
+				{
+					const FVector At = Bridge.SimToWorld(X + 0.5f, Y + 0.5f, Level);
+					ResourceMarks.Add({At + FVector(0.0, 0.0, 120.0), 50.0f, 50.0f, 0});
+				}
+			}
+		}
+	}
+}
+
+void UOverseerSubsystem::DrawResourceMarks(const USimSubsystem& Bridge)
+{
+	if (!bShowResources || !IsOverseerCamera())
+	{
+		return;
+	}
+	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	if (!PC)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Now >= NextResourceScan)
+	{
+		NextResourceScan = Now + 1.0;
+		ScanResourceMarks(Bridge);
+	}
+	// On the background, under the panels, over the world: they show through trees and roofs.
+	ImDrawList* Draw = ImGui::GetBackgroundDrawList();
+	static const ImU32 Lines[3] = {IM_COL32(90, 170, 255, 235), IM_COL32(255, 70, 60, 235), IM_COL32(255, 210, 60, 235)};
+	static const ImU32 Fills[3] = {IM_COL32(90, 170, 255, 40), IM_COL32(255, 70, 60, 40), IM_COL32(255, 210, 60, 40)};
+	const ImVec2 Display = ImGui::GetIO().DisplaySize;
+	for (const FResourceMark& Mark : ResourceMarks)
+	{
+		const FVector Corners[4] = {Mark.Centre + FVector(-Mark.HalfX, -Mark.HalfY, 0.0), Mark.Centre + FVector(Mark.HalfX, -Mark.HalfY, 0.0),
+			Mark.Centre + FVector(Mark.HalfX, Mark.HalfY, 0.0), Mark.Centre + FVector(-Mark.HalfX, Mark.HalfY, 0.0)};
+		ImVec2 Points[4];
+		bool bAll = true;
+		bool bOnScreen = false;
+		for (int32 I = 0; I < 4 && bAll; ++I)
+		{
+			FVector2D Screen;
+			bAll = PC->ProjectWorldLocationToScreen(Corners[I], Screen, true);
+			Points[I] = ImVec2(static_cast<float>(Screen.X), static_cast<float>(Screen.Y));
+			bOnScreen = bOnScreen || (Screen.X >= 0.0 && Screen.Y >= 0.0 && Screen.X <= Display.x && Screen.Y <= Display.y);
+		}
+		if (!bAll || !bOnScreen)
+		{
+			continue;
+		}
+		const uint8 Kind = FMath::Min<uint8>(Mark.Kind, 2);
+		Draw->AddConvexPolyFilled(Points, 4, Fills[Kind]);
+		Draw->AddPolyline(Points, 4, Lines[Kind], ImDrawFlags_Closed, 2.0f);
 	}
 }
 

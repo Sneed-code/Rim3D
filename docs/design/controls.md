@@ -33,6 +33,8 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
+| R (over a downed friend) | **rescue**: lift a downed friend you stand over and carry them (sneed 2026-12-07, was U; reload and next grenade wait while you're over one) |
+| U | overseer view: **resource outlines** on / off (off at the start): blue for ore showing on a rock face and geysers, red for useful loose things outside your stockpiles (components, steel...), yellow for guns, clothes and crafted things, seen through jungle and walls (sneed 2026-12-07) |
 | \ | overseer view: show or hide roofs, ceilings and upper floors (off at the start: cut away as before; their shade and shelter stay either way). Shown, the roof over the room a selected colonist is in stays off so you can see in (sneed 2026-12-06) |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |

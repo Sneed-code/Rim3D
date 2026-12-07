@@ -16,6 +16,7 @@
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Areas.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Drugs.h"
@@ -241,7 +242,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 
 				// Allowed area.
 				ImGui::TableNextColumn();
-				FString AreaName = TEXT("Unrestricted");
+				FString AreaName = View.area == colony::kHomeArea ? FString(TEXT("Home")) : FString(TEXT("Unrestricted"));
 				for (const colony::AreaView& Area : Snapshot.areas)
 				{
 					AreaName = Area.id == View.area ? FString(UTF8_TO_TCHAR(Area.name.c_str())) : AreaName;
@@ -252,6 +253,11 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 					if (ImGui::Selectable("Unrestricted", View.area == 0))
 					{
 						Submit(colony::AssignAreaCommand{View.id, 0});
+					}
+					// Home (sneed 2026-12-07): within 10 m of what the colony has built or grows, kept up to date.
+					if (ImGui::Selectable("Home", View.area == colony::kHomeArea))
+					{
+						Submit(colony::AssignAreaCommand{View.id, colony::kHomeArea});
 					}
 					for (const colony::AreaView& Area : Snapshot.areas)
 					{
@@ -268,7 +274,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 		}
 		if (Snapshot.areas.empty())
 		{
-			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("No allowed areas yet."));
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Home keeps them within 10 m of what the colony has built or grows. No painted areas yet."));
 		}
 	}
 	ImGui::End();

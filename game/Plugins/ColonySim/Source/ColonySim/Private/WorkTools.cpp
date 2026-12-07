@@ -52,6 +52,7 @@ WorkToolRules WorkToolRules::read(const DefDatabase& defs) {
     r.meleeFactor = std::max(0.01, def->number("meleeFactor", r.meleeFactor));
     r.mineaxeFactor = std::max(0.01, def->number("mineaxeFactor", r.mineaxeFactor));
     r.toolkitFactor = std::max(0.01, def->number("toolkitFactor", r.toolkitFactor));
+    r.weldFrom = std::clamp(def->number("weldFrom", r.weldFrom), 0.0, 1.0);
     for (const std::string& key : def->keys("toolkitJobs")) {
         const std::string path = "toolkitJobs." + key;
         r.toolkitJobs.emplace_back(key, toolkitToolFromName(def->text(path.c_str())));

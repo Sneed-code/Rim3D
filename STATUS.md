@@ -2,6 +2,19 @@
 
 Updated 2026-12-07.
 
+Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
+`controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
+outlined by default): blue for ore on rock faces and geysers, red for loose useful things outside stockpiles, yellow for
+guns, clothes and crafted things, drawn through jungle and walls. **Home area**: every cell within 10 of what you build
+or grow, updating itself; the area chip on a selected colonist is now a menu (Unrestricted, Home, your areas). **The
+protagonist has no libido.** **Sleeping pawns lie down**: 12 poses made in Blender (art step `sleep-poses`), each pawn
+picking one per day, on the ground or in a bed. **Mugshots stay while asleep** (just the Z over them). **Rescue is R**
+(over a downed friend), U went to the outlines. **Auto repair** button with an icon (on by default for what you build).
+**Welding**: metal frames from half way, metal repairs and the smithy blowtorch put a welding mask over the head (the
+real headgear only hidden), the blowtorch in hand, sparks, a flickering light and a blowtorch hiss; all building,
+digging and mining kicks up dust. **Wall ladder**: a new straight ladder, built only against a wall, steel (default) or
+wood, each its own Codex model; the old angled ladder stays in the data but is off the build menu.
+
 Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
 toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,
 farms, digs and doctors **50% faster**, the right tool in hand for each job (hammer, hacksaw, wrench, chisel, shovel,

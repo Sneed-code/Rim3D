@@ -1833,6 +1833,20 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 			}
 		}
 	}
+	// A welder's blowtorch hisses while it welds (the snapshot's `welding`, sneed 2026-12-07 "base work 2").
+	for (const colony::ThingView& View : Snap.things)
+	{
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed || !View.welding)
+		{
+			continue;
+		}
+		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 110.0);
+		if (FVector::DistSquared(Location, Ears) < FMath::Square(3000.0f))
+		{
+			KeepLoop(TEXT("Work_Blowtorch"), SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(TEXT("Work_Blowtorch")) << 32), Location, View.id,
+				false, 1.0f);
+		}
+	}
 	// Pawns that hum as they live (a def's `visual.sound.loop`: the hunter-killer drone's rotors, sneed 2026-12-01).
 	for (const colony::ThingView& View : Snap.things)
 	{

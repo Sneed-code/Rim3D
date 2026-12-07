@@ -658,6 +658,8 @@ private:
 public:
     const std::vector<ShuttleTrip>& shuttleTrips() const { return shuttleTrips_; }
 private:
+    // Makes the Home area's cells again (Areas kHomeArea).
+    void refreshHomeRange();
     // A caravan formed by colonists on another map; it comes back here once it sets out.
     bool formOnMap(int tile, const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination,
                    int& formed, std::string& error);

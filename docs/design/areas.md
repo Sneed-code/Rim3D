@@ -18,9 +18,18 @@ A pawn with no area, which is every pawn until a command says otherwise, is not 
 
 The snapshot has `areas` (`AreaView`: id, name, cells from `areaCells`) and `ThingView::area` for each pawn.
 
+## Home (sneed 2026-12-07 "base work 2")
+
+`kHomeArea` (0xFFFFFFFF) is the colony's **Home**: every cell within `Rules/AreaRules` `homeRadius` (10, ours) of a
+building we own (any not marked Unowned) or of a growing zone, on any level. It updates itself: `Sim::refreshHomeRange`
+re-stamps it every game minute (and at once after an assign or a load) while any pawn is limited to Home, and nobody pays
+for it otherwise. It is derived, so it is not saved and not hashed. Before the colony has anything, Home allows anywhere.
+A pawn limited to an area also strolls (recreation) only inside it. Unreal: the area chip on a selected colonist's
+inspect pane is clickable (Unrestricted, Home, each painted area), and the Assign tab's combo lists Home too.
+
 ## Not done (BACKLOG)
 
-- A limited pawn that is outside its area is not walked back in, and idle wandering and recreation are not limited to it
+- A limited pawn that is outside its area is not walked back in, and idle wandering is not limited to it
   (RimWorld does both). Eating and sleeping ignore areas on purpose, as in RimWorld.
 - Animal zones (`husbandry.md`) and the fire "home area" (`fire.md`) stay separate.
 - No Unreal UI yet (an Areas tab and a paint tool are a U task).
