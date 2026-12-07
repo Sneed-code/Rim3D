@@ -147,7 +147,12 @@ RimWorld buildings the game lacked.
   uranium slug, autocannon shell, tech shotgun slug, thump shell (the borer), 40 mm shell (incendiary, EMP, smoke,
   toxbomb and grenade launchers). `UFightSubsystem` draws a bullet's model at its head as it did arrows, but
   `visual.stick: false` keeps it from staying stuck where it lands, and `visual.length` (the model's length with its
-  streak) squeezes it into the distance flown so far, so the streak never pokes out behind the muzzle. Shells with an
+  streak) squeezes it into the distance flown so far, so the streak never pokes out behind the muzzle. **Streaks you can see** (sneed 2026-12-07: "bring back the bullets that we can see, like hot lead"): a
+  rifle bullet flies 210 m/s, so its 1.4 m model jumped 3 to 7 m between frames and was never seen; the streak is now
+  stretched to the distance the bullet flies in 0.03 s of game time (6 m for a rifle, never shorter than the model or
+  longer than 12 m, never back past the muzzle). **Lasers** (`visual.laser`: charge rifle, charge lance, heavy charge
+  blaster, pulse laser) draw their bolt's shape as pure light, `M_GunGlow` instances with a one-pixel colour map: a pale
+  core in a **green** sheath when fired by the player's side, **red** from anyone else. Shells with an
   explosion are drawn by `UShooterFeelSubsystem` with the same mesh.
 - **Buildings** (`data/defs/Things/Batch17.json`, wiki numbers): `Grave` (1x2, medium), `MechGestator` (3x2),
   `SubcoreEncoder` (3x2), `BandNode` (2x2), `ToxifierGenerator` (2x2, makes 1400 W), `WastepackAtomizer` (3x2),

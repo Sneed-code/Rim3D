@@ -1135,10 +1135,146 @@ void Map::generateFlatLand() {
     }
 }
 
+// ---- The generator's country past the edge (docs/design/outer-land.md "Regions") ----------------------------------
+// The same formulas as generateFlatLand, term for term, so a point on the map gives what it was generated with.
+
+// How far past the map edge its own hill, lake and rock thresholds give way to the land round's.
+constexpr float kFarFromM = 300.0f;
+
+MapGenField Map::genField() const {
+    MapGenField f;
+    if (!worldGenerated_ || std::min(width_, height_) < kMapGenWorldMin) {
+        return f;  // a flat test map or the old generator's
+    }
+    f.seed_ = seed_;
+    f.midX_ = static_cast<float>(width_) * 0.5f;
+    f.midY_ = static_cast<float>(height_) * 0.5f;
+    const size_t cells = static_cast<size_t>(width_) * static_cast<size_t>(height_);
+    std::vector<float> hill(cells);
+    std::vector<float> lake(cells);
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const float fx = static_cast<float>(x);
+            const float fy = static_cast<float>(y);
+            const float dx = fx - f.midX_;
+            const float dy = fy - f.midY_;
+            const float middle = mapGenSmooth(mapGenClamp01(1.0f - std::sqrt(dx * dx + dy * dy) / kMiddleClearM));
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            hill[i] = 0.65f * mapGenValueNoise(seed_, fx, fy, 260.0f, 70) + 0.35f * mapGenValueNoise(seed_, fx, fy, 110.0f, 71) - 0.5f * middle;
+            lake[i] = 0.8f * mapGenValueNoise(seed_, fx, fy, 170.0f, 80) + 0.2f * mapGenValueNoise(seed_, fx, fy, 60.0f, 81) - 0.6f * middle;
+        }
+    }
+    f.hillAtMap_ = mapGenThreshold(hill, width_, height_, hills_ * kHillFootprint);
+    for (size_t i = 0; i < cells; ++i) {
+        lake[i] -= mapGenSmooth(mapGenClamp01((hill[i] - (f.hillAtMap_ - 2.0f * kHillRamp)) / kHillRamp));
+    }
+    f.lakeAtMap_ = mapGenThreshold(lake, width_, height_, kLakeShare * std::min(1.0f, river_));
+    std::vector<float> rise(cells, 0.0f);
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            const float up = mapGenClamp01((hill[i] - f.hillAtMap_) / kHillRamp);
+            if (up > 0.0f) {
+                const float fx = static_cast<float>(x);
+                const float fy = static_cast<float>(y);
+                const float detail = 0.7f * mapGenValueNoise(seed_, fx, fy, 48.0f, 72) + 0.3f * mapGenValueNoise(seed_, fx, fy, 20.0f, 73);
+                rise[i] = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail);
+            }
+        }
+    }
+    f.rockAtMap_ = std::clamp(mapGenThreshold(rise, width_, height_, hills_ * kRockOfHills), kHillRockMinM, kHillRockMaxM);
+
+    // Past the edge there is no cleared middle, so this map's thresholds would raise hills nearly everywhere: the land
+    // round gets its own, from a wide stretch of it (8 km across, every 16 m), so its hills cover the same share.
+    constexpr int kSide = 512;
+    constexpr float kStep = 16.0f;
+    const float origin = f.midX_ - kSide * kStep * 0.5f;
+    const float originY = f.midY_ - kSide * kStep * 0.5f;
+    std::vector<float> farHill(static_cast<size_t>(kSide) * kSide);
+    std::vector<float> farLake(farHill.size());
+    for (int j = 0; j < kSide; ++j) {
+        for (int k = 0; k < kSide; ++k) {
+            const float fx = origin + k * kStep;
+            const float fy = originY + j * kStep;
+            const size_t i = static_cast<size_t>(j * kSide + k);
+            farHill[i] = 0.65f * mapGenValueNoise(seed_, fx, fy, 260.0f, 70) + 0.35f * mapGenValueNoise(seed_, fx, fy, 110.0f, 71);
+            farLake[i] = 0.8f * mapGenValueNoise(seed_, fx, fy, 170.0f, 80) + 0.2f * mapGenValueNoise(seed_, fx, fy, 60.0f, 81);
+        }
+    }
+    f.farHillAt_ = mapGenThreshold(farHill, kSide, kSide, hills_ * kHillFootprint);
+    for (size_t i = 0; i < farHill.size(); ++i) {
+        farLake[i] -= mapGenSmooth(mapGenClamp01((farHill[i] - (f.farHillAt_ - 2.0f * kHillRamp)) / kHillRamp));
+    }
+    f.farLakeAt_ = mapGenThreshold(farLake, kSide, kSide, kLakeShare * std::min(1.0f, river_));
+    std::vector<float> farRise(farHill.size(), 0.0f);
+    for (int j = 0; j < kSide; ++j) {
+        for (int k = 0; k < kSide; ++k) {
+            const size_t i = static_cast<size_t>(j * kSide + k);
+            const float up = mapGenClamp01((farHill[i] - f.farHillAt_) / kHillRamp);
+            if (up > 0.0f) {
+                const float fx = origin + k * kStep;
+                const float fy = originY + j * kStep;
+                const float detail = 0.7f * mapGenValueNoise(seed_, fx, fy, 48.0f, 72) + 0.3f * mapGenValueNoise(seed_, fx, fy, 20.0f, 73);
+                farRise[i] = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail);
+            }
+        }
+    }
+    f.farRockAt_ = std::clamp(mapGenThreshold(farRise, kSide, kSide, hills_ * kRockOfHills), kHillRockMinM, kHillRockMaxM);
+    f.width_ = static_cast<float>(width_);
+    f.height_ = static_cast<float>(height_);
+    f.valid_ = true;
+    return f;
+}
+
+MapGenLand MapGenField::at(double x, double y) const {
+    MapGenLand out;
+    out.waterTable = kWaterBelow * kMapGenMaxHeight;
+    if (!valid_) {
+        return out;
+    }
+    const float fx = static_cast<float>(x);
+    const float fy = static_cast<float>(y);
+    const float dx = fx - midX_;
+    const float dy = fy - midY_;
+    const float middle = mapGenSmooth(mapGenClamp01(1.0f - std::sqrt(dx * dx + dy * dy) / kMiddleClearM));
+    // On the map its own thresholds; from the edge out to kFarFromM the land round's (see genField).
+    const float ex = fx < 0.0f ? -fx : fx > width_ ? fx - width_ : 0.0f;
+    const float ey = fy < 0.0f ? -fy : fy > height_ ? fy - height_ : 0.0f;
+    const float away = mapGenSmooth(mapGenClamp01(std::sqrt(ex * ex + ey * ey) / kFarFromM));
+    const float gHillAt = hillAtMap_ + (farHillAt_ - hillAtMap_) * away;
+    const float gLakeAt = lakeAtMap_ + (farLakeAt_ - lakeAtMap_) * away;
+    const float gRockAt = rockAtMap_ + (farRockAt_ - rockAtMap_) * away;
+    const float hill = 0.65f * mapGenValueNoise(seed_, fx, fy, 260.0f, 70) + 0.35f * mapGenValueNoise(seed_, fx, fy, 110.0f, 71) - 0.5f * middle;
+    float lake = 0.8f * mapGenValueNoise(seed_, fx, fy, 170.0f, 80) + 0.2f * mapGenValueNoise(seed_, fx, fy, 60.0f, 81) - 0.6f * middle;
+    lake -= mapGenSmooth(mapGenClamp01((hill - (gHillAt - 2.0f * kHillRamp)) / kHillRamp));
+    const float roll = 0.75f * mapGenValueNoise(seed_, fx, fy, 220.0f, 60) + 0.25f * mapGenValueNoise(seed_, fx, fy, 90.0f, 61);
+    float ground = kPlainLowM + kPlainRiseM * roll;
+    const float up = mapGenClamp01((hill - gHillAt) / kHillRamp);
+    if (up > 0.0f) {
+        const float detail = 0.7f * mapGenValueNoise(seed_, fx, fy, 48.0f, 72) + 0.3f * mapGenValueNoise(seed_, fx, fy, 20.0f, 73);
+        out.rise = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail);
+        ground += out.rise;
+    }
+    const float down = mapGenClamp01((lake - gLakeAt) / kLakeRamp);
+    if (down > 0.0f) {
+        ground += (kLakeBedM - ground) * mapGenSmooth(down);
+    }
+    out.ground = ground;
+    out.rock = mapGenSmooth(mapGenClamp01((out.rise - gRockAt + 2.0f) / 4.0f));
+    const float deepBelowM = kDeepBelow * kMapGenMaxHeight;
+    out.terrain = ground < deepBelowM                                ? Terrain::Water
+                  : ground < out.waterTable                         ? Terrain::ShallowWater
+                  : ground < out.waterTable + kBeachAboveWaterM     ? Terrain::Sand
+                  : out.rise > gRockAt                               ? Terrain::Rock
+                                                                     : Terrain::Soil;
+    return out;
+}
+
 void Map::generate() {
     const bool world = std::min(width_, height_) >= kMapGenWorldMin;
     waterTable_ = kWaterBelow * kMapGenMaxHeight;  // every water cell lies below it (docs/design/water.md)
     if (world) {
+        worldGenerated_ = true;
         generateFlatLand();
         carveRivers();
         addWetlands();

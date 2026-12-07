@@ -61,6 +61,16 @@ struct FLookConfig
 	float MoonFullLux = 0.5f;
 	float MoonNewShare = 0.25f;
 	FLinearColor MoonColor = FLinearColor(0.62f, 0.74f, 1.0f);
+	// The gas giant (sneed 2026-12-07; docs/design/sky.md "Gas giant"): where it hangs (tidally locked, so it stays put),
+	// how big it looks, how much sunlight it throws back, and how brightly its own disc is lit on screen.
+	float GasGiantAzimuthDeg = 200.0f;
+	float GasGiantElevationDeg = 38.0f;
+	float GasGiantDiameterDeg = 20.0f;
+	float GasGiantAlbedo = 0.52f;
+	float GasGiantLightScale = 0.3f;
+	float GasGiantSurfaceLux = 4000.0f;
+	float GasGiantDayHours = 10.0f;
+	FLinearColor GasGiantLightColor = FLinearColor(1.0f, 0.9f, 0.78f);
 	float SkyLightDay = 1.0f;
 	float SkyLightNight = 1.0f;
 	float SkyLightOvercast = 0.8f;
@@ -192,6 +202,12 @@ struct FSkyState
 	float Snow = 0.0f;
 	float Wetness = 0.0f;
 	bool bLightning = false;
+	/** The gas giant (when on): toward it, how much of its disc is lit as seen from here (0 to 1), and the share of the sun
+	 *  it leaves (1 none hidden, 0 a total eclipse). */
+	bool bGasGiant = false;
+	FVector ToGasGiant = FVector::UpVector;
+	float GasGiantLit = 0.0f;
+	float SunUncovered = 1.0f;
 };
 
 /**
@@ -309,6 +325,9 @@ private:
 	};
 
 	void BuildScene();
+	/** The gas giant in the sky (Sky.GasGiant): made the first time it is wanted, hidden when it is not. */
+	void UpdateGasGiant(const FVector& CameraLocation);
+	void BuildGasGiant();
 	void WatchExposure(float RealDelta);
 	void DestroyScene();
 	void HideLevelParts();
@@ -350,6 +369,16 @@ private:
 	TObjectPtr<class UStaticMeshComponent> StarDome;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> StarMaterial;
+	UPROPERTY()
+	TObjectPtr<class UProceduralMeshComponent> GasGiant;
+	/** Sunlight on the gas giant only (lighting channel 1), so the ground under the horizon never shades it. */
+	UPROPERTY()
+	TObjectPtr<UDirectionalLightComponent> GasGiantSun;
+	UPROPERTY()
+	TObjectPtr<class UTexture2D> GasGiantMap;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> GasGiantMaterial;
+	bool bGasGiantTried = false;
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> RainInstances;
 	UPROPERTY()

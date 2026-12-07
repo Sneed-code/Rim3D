@@ -96,6 +96,9 @@ namespace Rim3DKeys
 	// Off by default: a gun keeps the camera free while locked on; on, the camera locks on the focus as with melee.
 	RIM3D_API bool IsRangedFocusCameraEnabled();
 	RIM3D_API void SetRangedFocusCameraEnabled(bool bEnabled);
+	// Off by default (sneed 2026-12-07): the dot in the middle of the screen shows only with a ranged weapon in hand; on, always.
+	RIM3D_API bool IsAlwaysCrosshairEnabled();
+	RIM3D_API void SetAlwaysCrosshairEnabled(bool bEnabled);
 
 	/** Draws the rebind list with ImGui inside a window someone else began. Click a key, then press the new one (Esc cancels). */
 	RIM3D_API void DrawControlsPage(float Scale);

@@ -39,6 +39,8 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Construction.h"
+#include "ColonySim/Things.h"
 
 #include <cmath>
 
@@ -1063,6 +1065,19 @@ void UOverseerSubsystem::DrawSelectionHighlight(const USimSubsystem& Bridge) con
 			const bool bTakeDown = View->category == colony::ThingCategory::Building && View->markedForDeconstruct;
 			DrawDebugCircle(World, Centre, Radius, 48, bTakeDown ? FColor(235, 60, 50) : Ring, false, -1.0f, SDPG_World, FMath::Max(1.25f, Radius * 0.0225f),
 				FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), false);
+			// A bench's work spot (sneed 2026-12-07): where its worker stands.
+			if (View->category == colony::ThingCategory::Building && Bridge.GetSim())
+			{
+				colony::CellPos Spot;
+				const colony::Footprint* Print = Bridge.GetSim()->things().registry().try_get<colony::Footprint>(View->id);
+				if (Print && Bridge.GetSim()->construction().workSpotOf(View->id, Spot))
+				{
+					if (const UOrdersSubsystem* Orders = World->GetSubsystem<UOrdersSubsystem>())
+					{
+						Orders->DrawWorkSpot(Spot, Print->rect(), FColor(250, 220, 90));
+					}
+				}
+			}
 			// A moving pawn's route ahead, from its feet along the waypoints, flat on the ground.
 			if (View->category == colony::ThingCategory::Pawn && View->waypointCount > 0 && View->faction == 1)
 			{

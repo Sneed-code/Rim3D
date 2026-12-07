@@ -61,8 +61,8 @@ public:
 
 	static constexpr float kMinDistance = 600.0f;
 	static constexpr float kMaxDistance = 30000.0f;
-	static constexpr float kMinTilt = 25.0f;
-	static constexpr float kMaxTilt = 85.0f;
+	static constexpr float kMinTilt = 8.0f;  // low enough to look out at the horizon and the sky (sneed 2026-12-07)
+	static constexpr float kMaxTilt = 89.0f;
 
 private:
 	void OnSelectPressed();
