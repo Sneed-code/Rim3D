@@ -15,6 +15,19 @@ real headgear only hidden), the blowtorch in hand, sparks, a flickering light an
 digging and mining kicks up dust. **Wall ladder**: a new straight ladder, built only against a wall, steel (default) or
 wood, each its own Codex model; the old angled ladder stays in the data but is off the build menu.
 
+
+Carrying, jump pack, fire, explosives (sneed, 2026-12-07, part 1 of 2; sim, Unreal, data; `pawn-carry.md`,
+`aircraft.md`, `structure-damage.md`): **carried people ride over your right shoulder** (rescue U, capture Y, X), their
+back to the camera, on the outside of a worn jump pack; the back holds still and the arms, head and lower legs swing
+with real weight. Someone who was crawling now goes limp when lifted (they stayed glued in the crawl, spinning).
+**K aims a heroic leap**: a ring where you look, as far as you can see; left click leaps there over walls and cliffs (never
+through); the pack holds 200 s of air time. **J holsters your weapon**, always uses the right hand, palm forward.
+**Explosives** do 500% to trees and plants, 300% to structures, 80% to living people, 100% to mechanoids (corpses still
+tear whole). **Fire:** a burning body burns along the ground where it lies (no more flames floating over it); burnt
+ground is soft overlapping scorch marks instead of black squares. **Minigun** bursts no longer climb into the sky (its
+kicks were 1 degree a shot over 25 shots). **A shot on a helmet or armour rings like metal**, not flesh. A floor's hover
+box says what it is laid over ("Over soil"). Part 2 (tend toggle, clothes taint/strip/ownership, dress policies, weapon
+AI, tree damage marks) follows.
 Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
 `controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
 benches, stoves, smithies, tailoring, machining and the rest are worked from one cell centred on their front, which turns

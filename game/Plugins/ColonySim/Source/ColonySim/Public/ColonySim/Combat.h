@@ -742,7 +742,7 @@ private:
     std::function<float(Entity)> aimFactor_;
     std::vector<Entity> scratch_;
 
-    void emitHit(Entity projectile, const Projectile& p, const TraceHit& hit, float amount);
+    void emitHit(Entity projectile, const Projectile& p, const TraceHit& hit, float amount, Entity struckApparel = kNoEntity);
     void impact(Entity projectile, Projectile& p, const TraceHit& hit);
     void updateShooter(Entity pawn, Shooter& s, Rng& rng);
     bool startThrow(Entity pawn, Shooter& s, const std::string& throwClip);

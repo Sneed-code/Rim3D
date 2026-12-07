@@ -18,7 +18,8 @@ namespace colony
 
 /**
  * Carrying a body (docs/design/pawn-carry.md, weapon-hold.md): a downed pawn or a corpse the sim says is carried
- * (`carriedBy`) rides on the carrier's back, back to back (sneed 2026-12-01: "one lugs them"). Its ragdoll is never moved
+ * (`carriedBy`) rides over the carrier's right shoulder, a fireman's carry (sneed 2026-12-07; it was back to back before),
+ * its back to the camera and on the outside of a worn pack. Its ragdoll is never moved
  * at once: a point that follows the carrier holds its chest with a joint, and that point travels in a smooth arc from
  * where the chest lay up onto the carrier's back over the sim's lift (`carryPhase`, `carryShare`) while the carrier bends
  * down to it, and back down to the ground or the bed over the lay. On the back the body lies along the carrier's bent
@@ -51,8 +52,11 @@ private:
 		TWeakObjectPtr<USphereComponent> Anchor;
 		TWeakObjectPtr<UPhysicsConstraintComponent> Joint;
 		/** The wrists hooked over the carrier's shoulders: a point at each of its hands, joined softly to the carried hand. */
-		TWeakObjectPtr<USphereComponent> Hook[2];
-		TWeakObjectPtr<UPhysicsConstraintComponent> HookJoint[2];
+		/** Held points: the two knees in the carrier's right arm and the pelvis on its shoulder. */
+		TWeakObjectPtr<USphereComponent> Hook[3];
+		TWeakObjectPtr<UPhysicsConstraintComponent> HookJoint[3];
+		/** Each ragdoll body's own damping before the carry (put back when it ends). */
+		TArray<FVector2f> Damping;
 		/** The chest as it lay when the lift began, and the anchor when the lay began. */
 		FTransform Start;
 		FTransform LayFrom;
@@ -63,13 +67,18 @@ private:
 		bool bHands = false;
 	};
 
-	/** Where the carried chest goes on the carrier's back, back to back, turned and bent with it. */
-	bool BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out) const;
+	static constexpr int32 BodyCarryHooks = 3;
+	/** The carrier's chest bone and its spine's up, front and right. */
+	bool CarrierFrame(const ASimPawnActor& Carrier, FVector& Chest, FVector& Up, FVector& Front, FVector& Right) const;
+	/** How far a worn back pack stands out behind the chest bone (cm), 0 without one. */
+	static float PackDepth(const ASimPawnActor& Carrier, const FVector& Chest, const FVector& Front);
+	/** Where the carried chest goes over the carrier's shoulder (and, if asked, where its pelvis rests on the shoulder). */
+	bool BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out, FVector* OutPelvis = nullptr) const;
 	/** The chest bone's world rotation that puts the carried body's front along Front and its head along Up. */
 	FQuat ChestRotation(const ASimPawnActor& Carried, const FVector& Front, const FVector& Up) const;
 	bool Begin(FCarry& Carry);
 	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime);
-	void UpdateHooks(FCarry& Carry, float Grip);
+	void UpdateHooks(FCarry& Carry, float Grip, const FVector& PelvisAt);
 	void End(FCarry& Carry);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;

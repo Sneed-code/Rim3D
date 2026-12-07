@@ -365,7 +365,8 @@ TEST_CASE("Team play: a grenadier flushes a lone enemy dug in behind sandbags it
     sim.explosives().give(grenadier, sim.defs().idOf("Things", "Grenade_Frag"), 2);
     int thrown = 0;
     int shotAt = 0;
-    for (int i = 0; i < 900 && thrown == 0; ++i) {
+    // Up to 80 s: when the throw comes depends on the fight's random rolls (2026-12-07: new rules data moved it past 30 s).
+    for (int i = 0; i < 2400 && thrown == 0; ++i) {
         for (const Entity c : t.colonists) {
             teamTestHeal(sim, c);
         }

@@ -198,6 +198,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> UnlitMaterial;
 
+	/** Burnt ground as soft scorch marks (the blast's scorch material, one turned mark a cell, overlapping) instead of
+	 *  charcoal squares (sneed 2026-12-07: "scorch areas are black squares"). Null without the blast art. */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> ScorchMarks;
+	uint64 ScorchMarksHash = 0;
+	void RebuildScorchMarks(const USimSubsystem& Source);
+
 	/** Cells (y * 65536 + x) of the burnt ground and of the ash, by chunk, as of the last snapshot. */
 	TArray<TArray<int32>> BurntBuckets;
 	TArray<TArray<int32>> AshBuckets;

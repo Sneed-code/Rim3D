@@ -34,7 +34,7 @@ namespace
 			{ERim3DAction::Sprint, TEXT("Sprint"), TEXT("Sprint (on / off)"), TEXT("Moving"), EKeys::LeftShift},
 			{ERim3DAction::Jump, TEXT("Jump"), TEXT("Jump"), TEXT("Moving"), EKeys::T},
 			{ERim3DAction::RollDash, TEXT("RollDash"), TEXT("Dive (roll)"), TEXT("Moving"), EKeys::SpaceBar},
-			{ERim3DAction::JetPack, TEXT("JetPack"), TEXT("Jump pack burst to the crosshair"), TEXT("Moving"), EKeys::K},
+			{ERim3DAction::JetPack, TEXT("JetPack"), TEXT("Jump pack: aim a leap (left click to go)"), TEXT("Moving"), EKeys::K},
 			{ERim3DAction::FlyUp, TEXT("FlyUp"), TEXT("Up (riding a drone)"), TEXT("Riding"), EKeys::Z},
 			{ERim3DAction::FlyDown, TEXT("FlyDown"), TEXT("Down (riding a drone)"), TEXT("Riding"), EKeys::X},
 			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (riding a drone)"), TEXT("Riding"), EKeys::E},
