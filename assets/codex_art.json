@@ -3505,6 +3505,208 @@
     0.2,
     0.18
    ]
+  },
+  "Toolkit": {
+   "kind": "item",
+   "def": "Toolkit",
+   "size": [
+    0.56,
+    0.26,
+    0.3
+   ]
+  },
+  "Tool_Hammer": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Hammer",
+   "originAt": "Tool_Hammer"
+  },
+  "Tool_Handsaw": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Handsaw",
+   "originAt": "Tool_Handsaw"
+  },
+  "Tool_Hacksaw": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Hacksaw",
+   "originAt": "Tool_Hacksaw"
+  },
+  "Tool_Hatchet": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Hatchet",
+   "originAt": "Tool_Hatchet"
+  },
+  "Tool_Chisel": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Chisel",
+   "originAt": "Tool_Chisel"
+  },
+  "Tool_Wrench": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Wrench",
+   "originAt": "Tool_Wrench"
+  },
+  "Tool_Blowtorch": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_Blowtorch",
+   "originAt": "Tool_Blowtorch"
+  },
+  "Tool_TapeMeasure": {
+   "kind": "gun",
+   "from": "ToolkitTools_Build",
+   "only": "Tool_TapeMeasure",
+   "originAt": "Tool_TapeMeasure"
+  },
+  "Tool_SowingBag": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_SowingBag",
+   "originAt": "Tool_SowingBag"
+  },
+  "Tool_WateringCan": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_WateringCan",
+   "originAt": "Tool_WateringCan"
+  },
+  "Tool_Sickle": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_Sickle",
+   "originAt": "Tool_Sickle"
+  },
+  "Tool_Shovel": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_Shovel",
+   "originAt": "Tool_Shovel"
+  },
+  "Tool_Cleaver": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_Cleaver",
+   "originAt": "Tool_Cleaver"
+  },
+  "Tool_Ladle": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_Ladle",
+   "originAt": "Tool_Ladle"
+  },
+  "Tool_Shears": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_Shears",
+   "originAt": "Tool_Shears"
+  },
+  "Tool_MedKit": {
+   "kind": "gun",
+   "from": "ToolkitTools_Field",
+   "only": "Tool_MedKit",
+   "originAt": "Tool_MedKit"
+  },
+  "Bookcase": {
+   "kind": "building",
+   "def": "Bookcase",
+   "size": [
+    1.94,
+    0.94,
+    1.95
+   ]
+  },
+  "Book": {
+   "kind": "item",
+   "def": "Book",
+   "size": [
+    0.24,
+    0.17,
+    0.04
+   ]
+  },
+  "GameOfUrBoard": {
+   "kind": "building",
+   "def": "GameOfUrBoard",
+   "size": [
+    0.94,
+    0.94,
+    0.72
+   ]
+  },
+  "AltarSmall": {
+   "kind": "building",
+   "def": "AltarSmall",
+   "size": [
+    0.94,
+    0.94,
+    1.05
+   ]
+  },
+  "Ideogram": {
+   "kind": "building",
+   "def": "Ideogram",
+   "size": [
+    2.94,
+    2.94,
+    3.4
+   ]
+  },
+  "Vehicle_Motorcycle": {
+   "kind": "building",
+   "def": "Vehicle_Motorcycle",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Fork",
+    "WheelF",
+    "SwingArm",
+    "WheelB",
+    "Shock",
+    "Kickstand"
+   ]
+  },
+  "Vehicle_Buggy": {
+   "kind": "building",
+   "def": "Vehicle_Buggy",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "SteeringWheel",
+    "SteerFL",
+    "SteerFR",
+    "WheelFL",
+    "WheelFR",
+    "WheelBL",
+    "WheelBR",
+    "ShockFL",
+    "ShockFR",
+    "ShockBL",
+    "ShockBR",
+    "Fan"
+   ]
+  },
+  "Vehicle_Technical": {
+   "kind": "building",
+   "def": "Vehicle_Technical",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "SteeringWheel",
+    "SteerFL",
+    "SteerFR",
+    "WheelFL",
+    "WheelFR",
+    "WheelBL",
+    "WheelBR",
+    "Turret",
+    "Gun",
+    "Barrel"
+   ]
   }
  },
  "buildings": [
@@ -8862,6 +9064,589 @@
     "fbx": "assets/raw/codex/Limb_ArchotechLeg/Limb_ArchotechLeg_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Limb_ArchotechLeg",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Toolkit",
+    "fbx": "assets/raw/codex/Toolkit/Toolkit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Toolkit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Hammer",
+    "fbx": "assets/raw/codex/Tool_Hammer/Tool_Hammer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Hammer",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Handsaw",
+    "fbx": "assets/raw/codex/Tool_Handsaw/Tool_Handsaw_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Handsaw",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Hacksaw",
+    "fbx": "assets/raw/codex/Tool_Hacksaw/Tool_Hacksaw_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Hacksaw",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Hatchet",
+    "fbx": "assets/raw/codex/Tool_Hatchet/Tool_Hatchet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Hatchet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Chisel",
+    "fbx": "assets/raw/codex/Tool_Chisel/Tool_Chisel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Chisel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Wrench",
+    "fbx": "assets/raw/codex/Tool_Wrench/Tool_Wrench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Wrench",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Blowtorch",
+    "fbx": "assets/raw/codex/Tool_Blowtorch/Tool_Blowtorch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Blowtorch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_TapeMeasure",
+    "fbx": "assets/raw/codex/Tool_TapeMeasure/Tool_TapeMeasure_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_TapeMeasure",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_SowingBag",
+    "fbx": "assets/raw/codex/Tool_SowingBag/Tool_SowingBag_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_SowingBag",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_WateringCan",
+    "fbx": "assets/raw/codex/Tool_WateringCan/Tool_WateringCan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_WateringCan",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Sickle",
+    "fbx": "assets/raw/codex/Tool_Sickle/Tool_Sickle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Sickle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Shovel",
+    "fbx": "assets/raw/codex/Tool_Shovel/Tool_Shovel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Shovel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Cleaver",
+    "fbx": "assets/raw/codex/Tool_Cleaver/Tool_Cleaver_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Cleaver",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Ladle",
+    "fbx": "assets/raw/codex/Tool_Ladle/Tool_Ladle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Ladle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_Shears",
+    "fbx": "assets/raw/codex/Tool_Shears/Tool_Shears_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Shears",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Tool_MedKit",
+    "fbx": "assets/raw/codex/Tool_MedKit/Tool_MedKit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_MedKit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Bookcase",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Bookcase",
+    "fbx": "assets/raw/codex/Bookcase/Bookcase_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Bookcase",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Book",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Book",
+    "fbx": "assets/raw/codex/Book/Book_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Book",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GameOfUrBoard",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "GameOfUrBoard",
+    "fbx": "assets/raw/codex/GameOfUrBoard/GameOfUrBoard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GameOfUrBoard",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "AltarSmall",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "AltarSmall",
+    "fbx": "assets/raw/codex/AltarSmall/AltarSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/AltarSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Ideogram",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Ideogram",
+    "fbx": "assets/raw/codex/Ideogram/Ideogram_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Ideogram",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle_Fork",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_Fork_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle_WheelF",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_WheelF_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle_SwingArm",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_SwingArm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle_WheelB",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_WheelB_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle_Shock",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_Shock_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Motorcycle",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Motorcycle_Kickstand",
+    "fbx": "assets/raw/codex/Vehicle_Motorcycle/Vehicle_Motorcycle_Kickstand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Motorcycle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_SteeringWheel",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteeringWheel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_SteerFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteerFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_SteerFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteerFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Buggy_Fan",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_SteeringWheel",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_SteeringWheel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_SteerFL",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_SteerFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_SteerFR",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_SteerFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_WheelFL",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_WheelFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_WheelFR",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_WheelFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_WheelBL",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_WheelBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_WheelBR",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_WheelBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_Turret",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_Turret_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_Gun",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_Gun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Technical",
+   "credit": "Neon (our own model)",
+   "art": {
+    "name": "Vehicle_Technical_Barrel",
+    "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_Barrel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
     "normalOpenGL": true
    }
   }

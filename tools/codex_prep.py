@@ -22,6 +22,8 @@ Kinds ("kind" in the prep entry):
                    with "drop" it is read into Blender, those objects deleted and the GLB written again.
   fx               a Codex effect: no model, its flipbook PNGs (T_<Name>_Flipbook.png and extras) copied to
                    assets/raw/codex/<Name>/ for the BlastArt commandlet.
+"from": <Model> with "only": <prefix> makes this model out of the objects of another model's GLB whose names start with
+the prefix, and "originAt": <object> puts that object's own origin at 0 (the toolkit's tools, two Codex files of 8 each).
 "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
@@ -422,7 +424,11 @@ def prep(src_root, name, entry):
         print(f"CODEXPREP {name}: effect, {len(pngs)} picture(s) copied -> {out}")
         return True
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    glb = os.path.join(src_root, name, f"{name}.glb")
+    # "from": the model is one object of another model's file (the toolkit's tool sets, batch 21): read
+    # <from>/<from>.glb, keep only the objects (and empties) whose name starts with "only", and with "originAt" move
+    # that object's own origin (the brief's grip) to 0.
+    src_name = entry.get("from", name)
+    glb = os.path.join(src_root, src_name, f"{src_name}.glb")
     if not os.path.exists(glb):
         print(f"CODEXPREP {name}: no {glb}")
         return False
@@ -451,13 +457,27 @@ def prep(src_root, name, entry):
     parts = entry.get("parts", [])
     sampled, rest, bake = sample_actions(parts) if parts else ({}, {}, {})
     drop = set(entry.get("drop", []))
-    empties = [{"name": o.name, "pos": o.matrix_world.translation.copy()} for o in bpy.context.scene.objects if o.type == "EMPTY"]
-    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not any(o.name.startswith(d) for d in drop)]
+    only = entry.get("only")
+    keep = (lambda n: n.startswith(only)) if only else (lambda n: True)
+    origin_at = None
+    if entry.get("originAt"):
+        hit = [o for o in bpy.context.scene.objects if re.sub(r"\.\d+$", "", o.name) == entry["originAt"]]
+        if hit:
+            origin_at = hit[0].matrix_world.translation.copy()
+        else:
+            print(f"CODEXPREP {name}: no object {entry['originAt']} for originAt, origin kept")
+    empties = [{"name": o.name, "pos": o.matrix_world.translation.copy()} for o in bpy.context.scene.objects if o.type == "EMPTY" and keep(o.name)]
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and keep(o.name) and not any(o.name.startswith(d) for d in drop)]
+    if not meshes:
+        print(f"CODEXPREP {name}: no mesh in {glb}" + (f" starting with {only}" if only else ""))
+        return False
     for o in list(bpy.context.scene.objects):
         if o not in meshes:
             bpy.data.objects.remove(o, do_unlink=True)
     pivots = {o.name: o.matrix_world.translation.copy() for o in meshes}  # each object's own origin, before baking
     apply_all(meshes)
+    if origin_at is not None:
+        transform_all(meshes, empties, mathutils.Matrix.Translation(-origin_at))
     # "align": parts posed open in the model (a break-open barrel) are turned about their own origin, in the gun's
     # side plane, until their long axis runs along +X again.
     import numpy as np

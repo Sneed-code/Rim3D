@@ -3809,6 +3809,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             // At work on a tree: work done piles up only in the plant work step, once the walk is over.
             view.felling = worker->job.type == JobType::CutPlant && worker->job.progress > 0.0f && plants_->isTree(worker->job.cell);
             view.atWork = jobs_->atWork(entity);
+            view.toolkitTool = static_cast<uint8_t>(jobs_->toolkitTool(entity));
             if (view.atWork && (worker->job.type == JobType::Mine || worker->job.type == JobType::CutPlant)) {
                 const WorkToolChoice tool = jobs_->workTool(entity);
                 view.workTool = static_cast<uint8_t>(tool.kind);

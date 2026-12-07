@@ -65,7 +65,58 @@ over the old one, so a builder stands up as the wall passes half. Pulling grass 
 picking stay with the everyday motions ([pawns.md](pawns.md) "Everyday motions"). All clips are already in the game
 (the Mixamo packs and art step `mixamo-extra`); none were downloaded for this.
 
-## Not yet
+## The toolkit
+
+sneed, 2026-12-06: "add a new item (you get one crashlanded) called toolkit. with it you get all the items you need -
+hammer, saws, axes, blowtorch for metal work, etc. techwise you can make them industrial age. they speed up respective
+jobs by 50% and get utilized when those jobs are done. (and a sowing bag, waterer etc ...)"
+
+Item `Toolkit` (`workTool.kind` "Toolkit", Things/Tools.json): a steel cantilever toolbox, 9 kg, carried in the bag like a
+Mineaxe, never a weapon. The Crash Landed starts hand one to the first stranger (`giveTo` "colonist") and the bolt-action
+rifle to the player's own colonist (`giveTo` "protagonist"); a reroll on the character screen passes both on. More are
+made at a machining table (`MakeToolkit`, Machining research, 80 steel, 15 wood, 2 components; ours).
+
+With a toolkit in its bag a colonist does the matching job `WorkTools.toolkitFactor` (1.5) times as fast and the sim puts
+the matching tool in its fist (`JobSystem::toolkitTool`, snapshot `toolkitTool`, a `ToolkitTool`):
+
+| Job (`toolkitJobs`) or bench (`toolkitBenches`) | Tool |
+| --- | --- |
+| BuildFrame, WindowWork | hammer |
+| Deconstruct | hacksaw |
+| RepairBuilding | wrench |
+| RemoveFloor | chisel |
+| Earthworks | shovel |
+| SowCrop | sowing bag, then the watering can from 60% of the work (`toolkitSowSecond`, `toolkitSowSecondFrom`) |
+| HarvestPlant, CutPlant (not a tree) | sickle |
+| Butcher, butcher table | cleaver |
+| TendPatient, Operate | first-aid roll |
+| crafting spot | handsaw |
+| fueled and electric smithy | blowtorch |
+| machining table, fabrication bench | wrench |
+| tailoring benches | shears |
+| stonecutter's table | chisel |
+| fueled and electric stove | ladle |
+
+Felling and mining go by the work tool as before; a toolkit with no Mineaxe adds `WorkToolKind::Toolkit`: its hatchet on a
+tree and its hammer on rock, at a steel weapon's pace times `toolkitFactor` (it beats hands and a weapon of steel or less;
+a Mineaxe always wins). The speed-up is in `constructionSpeed` (build, deconstruct, repair, windows, floors,
+earthworks), `billWork`, the butcher, plant and sowing work, tending and operations; only while the job's working step has
+a tool, so a bench nobody named (a drug lab, a research bench) goes at its usual pace.
+
+Unreal (`UWorkToolSubsystem`): with `toolkitTool` set the tool is drawn in the right fist from
+`WorkTools.toolkitTools.<Tool>.visual` (the Codex model `SM_Tool_<Tool>`, else box parts). On felling, mining,
+building and digging it replaces the default hammer or bare hands under the usual clip; at a bench, a crop, a patient or
+the butcher table (`EWork::HandTool`) the tool is in the fist with the everyday motion and the weapon holstered.
+
+Models (Codex GPT 6.2 Sol, industrial age): `tools/codex_assets/Toolkit.md` (the box, lids open in `Open`),
+`ToolkitTools_Build.md` (hammer, handsaw, hacksaw, hatchet, chisel, wrench, blowtorch, tape measure) and
+`ToolkitTools_Field.md` (sowing bag, watering can, sickle, shovel, cleaver, ladle, shears, first-aid roll), one object
+per tool, its origin at the grip.
+
+Not yet: colonists don't fetch a loose toolkit by themselves (it is handed over, or taken with the inventory); tools don't
+wear out.
+
+## Not yet (Mineaxes)
 
 - Proper building clips (hammering at a wall, kneeling to hammer): Mixamo's packs have none; the axe and hack blows stand
   in with a hammer in the hand.

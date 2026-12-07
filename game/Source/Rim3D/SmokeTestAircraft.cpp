@@ -50,6 +50,8 @@ namespace
 		bool bOverturned = false;
 		float QuadTopSpeed = 0.0f;
 		colony::CellPos HiveAt{128, 140, 0};
+		colony::CellPos GarageAt{128, 140, 0};
+		uint32 Garage[3] = {0, 0, 0};
 	};
 }
 
@@ -549,7 +551,67 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	};
 	Phases.Add(MoveTemp(Roll));
 
-	// 9. The seraph and the two hive insects (pictures; the insects take a hive colour).
+	// 9. Batch 21 (docs/design/vehicles.md): the motorcycle parked on its kickstand, leaning onto it, the buggy and the
+	// technical beside it; one picture of all three.
+	FPhase Garage;
+	Garage.Name = TEXT("aircraft_batch21");
+	Garage.WarmupSeconds = 4.0f;
+	Garage.MeasureSeconds = 1.0f;
+	Garage.ScreenshotAt = 0.5f;
+	Garage.Setup = [=, this]()
+	{
+		const int32 X = State->Home.x + 6;
+		const int32 Y = State->Home.y - 6;
+		State->GarageAt = colony::CellPos{X, Y, 0};
+		const char* const VehicleDefs[] = {"Vehicle_Motorcycle", "Vehicle_Buggy", "Vehicle_Technical"};
+		for (int32 I = 0; I < 3; ++I)
+		{
+			colony::AircraftCommand Spawn;
+			Spawn.action = colony::AircraftAction::Spawn;
+			Spawn.def = VehicleDefs[I];
+			// Side by side across their length (they face +x), well apart.
+			Spawn.x = static_cast<float>(X) + 0.5f;
+			Spawn.y = static_cast<float>(Y) + 0.5f + 4.5f * static_cast<float>(I);
+			Bridge()->Submit(Spawn);
+			Bridge()->StepOnce();
+			State->Garage[I] = Bridge()->GetCurrentSnapshot().aircraft.back().id;
+		}
+	};
+	Garage.OnFrame = [=, this]() { Aim(State->GarageAt.x + 0.5f, State->GarageAt.y + 5.0f, 0.8f, 5.0f); };
+	Garage.Verify = [=, this]()
+	{
+		int32 Models = 0;
+		for (int32 I = 0; I < 3; ++I)
+		{
+			if (!Find(State->Garage[I]))
+			{
+				Fail(FString::Printf(TEXT("aircraft_batch21: vehicle %d not there"), I));
+				return;
+			}
+			Models += Air()->HasArt(State->Garage[I]) ? 1 : 0;
+		}
+		const colony::AircraftView* Bike = Find(State->Garage[0]);
+		float Stand = 0.0f;
+		const bool bStand = Air()->GetPartAngle(State->Garage[0], TEXT("Kickstand"), Stand);
+		if (Bike && FMath::Abs(Bike->roll) < 4.0f)
+		{
+			Fail(FString::Printf(TEXT("aircraft_batch21: the parked motorcycle stands upright (roll %.1f)"), Bike->roll));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_batch21: %d of 3 models, bike roll %.1f, kickstand %s %.0f"), Models, Bike ? Bike->roll : 0.0f,
+			bStand ? TEXT("at") : TEXT("missing"), Stand));
+	};
+	Phases.Add(MoveTemp(Garage));
+
+	// The motorcycle close up, to see the stand on the ground and the lean onto it.
+	FPhase Bike;
+	Bike.Name = TEXT("aircraft_batch21_bike");
+	Bike.WarmupSeconds = 3.0f;
+	Bike.MeasureSeconds = 1.0f;
+	Bike.ScreenshotAt = 0.5f;
+	Bike.OnFrame = [=, this]() { AimAt(State->Garage[0], 9.0f); };
+	Phases.Add(MoveTemp(Bike));
+
+	// 10. The seraph and the two hive insects (pictures; the insects take a hive colour).
 	FPhase Hive;
 	Hive.Name = TEXT("aircraft_hive");
 	Hive.WarmupSeconds = 5.0f;

@@ -184,6 +184,9 @@ struct ThingView {
     bool atWork = false;
     uint8_t workTool = 0;
     DefId workToolDef;
+    // The tool it has out of its toolkit for the job in hand (ToolkitTool, 0 none; docs/design/work-tools.md "The
+    // toolkit"): Unreal draws it in the right fist (UWorkToolSubsystem).
+    uint8_t toolkitTool = 0;
     bool workHigh = false;
     DefId carriedDef;
     int carriedCount = 0;

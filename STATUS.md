@@ -2,6 +2,16 @@
 
 Updated 2026-12-07.
 
+Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
+toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,
+farms, digs and doctors **50% faster**, the right tool in hand for each job (hammer, hacksaw, wrench, chisel, shovel,
+blowtorch, handsaw, shears, ladle, cleaver, sickle, sowing bag then watering can, first-aid roll); without a Mineaxe its
+hatchet and hammer fell trees and break rock. Made at a machining table. **Crash Landed now puts the rifle in the
+player's hands and the toolkit in a stranger's bag** (kept through a reroll). Vehicles: **a motorcycle** that leans into
+turns and rests on its side stand, **a buggy**, and **a technical** (a pickup with a machine gun whose turret follows your
+look). Furniture: bookcase, book, Game of Ur table, small altar, ideogram. Models: 3 Neon vehicles and 8 Codex jobs
+(the toolbox, two tool sets split into 16 tools by `codex_prep.py` "from/only/originAt", the furniture), all in;
+the motorcycle's raked fork and kickstand hinge come from its rig; smoke `aircraft` has a batch 21 phase.
 Long hair settles and stays still (sneed, 2026-12-07; Unreal; `hair-physics.md`): **thin strands lying on the body, shoulders
 or face no longer pulse and vibrate**. They were pushed out of the body's collision and pulled back by their own springs
 every frame, forever, also while paused (pause stops the colony, not the breathing). Now once the head has been still for

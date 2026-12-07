@@ -140,6 +140,8 @@ private:
 		bool bSeen = false;
 		float SpinAngle = 0.0f;
 		float BarrelAngle = 0.0f;
+		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
+		float StandShare = 0.0f;
 		float Clock = 0.0f;
 	};
 	struct FDustPuff

@@ -270,3 +270,75 @@ TEST_CASE("Work tools: a tree falls faster to a Mineaxe than to a knife, and to 
     CHECK(axe < knife);
     CHECK(knife < hands);
 }
+
+TEST_CASE("Toolkit: the right tool for the job, 50% faster, and its hatchet fells trees without a Mineaxe") {
+    Sim sim = toolsSim();
+    const WorkToolRules& rules = sim.jobs().workToolRules();
+    TOOLS_REQUIRE(rules.loaded);
+    CHECK(rules.toolkitFactor == doctest::Approx(1.5));
+    CHECK(rules.toolkitForJob("BuildFrame") == ToolkitTool::Hammer);
+    CHECK(rules.toolkitForJob("SowCrop") == ToolkitTool::SowingBag);
+    CHECK(rules.toolkitSowSecond == ToolkitTool::WateringCan);
+    CHECK(rules.toolkitForBench("FueledSmithy") == ToolkitTool::Blowtorch);
+    CHECK(rules.toolkitForBench("ResearchBench") == ToolkitTool::None);
+    for (int i = 1; i < kToolkitToolCount; ++i) {
+        const ToolkitTool tool = static_cast<ToolkitTool>(i);
+        CHECK(toolkitToolFromName(toolkitToolName(tool)) == tool);
+        // Every tool has something to draw.
+        const std::string parts = std::string("toolkitTools.") + toolkitToolName(tool) + ".visual.parts";
+        CHECK(sim.defs().find("Rules", "WorkTools")->count(parts.c_str()) > 0);
+    }
+    const Entity pawn = toolsSpawn(sim, "Human", CellPos{10, 10, 0});
+    TOOLS_REQUIRE(pawn != kNoEntity);
+    CHECK(sim.jobs().toolkitTool(pawn) == ToolkitTool::None);
+    const Entity kit = toolsSpawn(sim, "Toolkit", CellPos{10, 11, 0});
+    TOOLS_REQUIRE(kit != kNoEntity);
+    CHECK(isToolkit(sim.defs(), sim.things().registry().get<Thing>(kit).def));
+    TOOLS_REQUIRE(toolsRun(sim, InventoryCommand{pawn, "Take", kit, 0}));
+    CHECK(carriedToolkit(sim.things(), sim.defs(), pawn) == kit);
+    // Idle: no tool out, no speed-up.
+    CHECK(sim.jobs().toolkitTool(pawn) == ToolkitTool::None);
+    CHECK(sim.jobs().toolkitFactor(pawn) == doctest::Approx(1.0));
+    // Trees and rock: the hatchet and hammer beat bare hands, at a steel weapon's pace x 1.5.
+    WorkToolChoice tool = sim.jobs().workTool(pawn);
+    CHECK(tool.kind == WorkToolKind::Toolkit);
+    CHECK(tool.factor == doctest::Approx(rules.meleeFactor * rules.materialFactor("Steel") * rules.toolkitFactor));
+    // A Mineaxe still wins.
+    const Entity axe = toolsSpawn(sim, "Mineaxe_Steel", CellPos{11, 10, 0});
+    TOOLS_REQUIRE(toolsRun(sim, InventoryCommand{pawn, "Take", axe, 0}));
+    CHECK(sim.jobs().workTool(pawn).kind == WorkToolKind::Mineaxe);
+}
+
+TEST_CASE("Toolkit: a colonist builds a wall faster with a toolkit, the hammer out while it works") {
+    const auto buildSteps = [](bool withKit, bool& sawHammer) {
+        Sim sim = toolsSim();
+        const Entity pawn = toolsSpawn(sim, "Human", CellPos{10, 10, 0});
+        sim.things().registry().emplace_or_replace<Colonist>(pawn, Colonist{});
+        if (withKit) {
+            const Entity kit = toolsSpawn(sim, "Toolkit", CellPos{10, 11, 0});
+            toolsRun(sim, InventoryCommand{pawn, "Take", kit, 0});
+        }
+        toolsSpawn(sim, "WoodLog", CellPos{12, 12, 0}, 75);
+        const Entity site = toolsPlace(sim, "Wall", "WoodLog", CellPos{14, 10, 0});
+        if (site == kNoEntity) {
+            return -2;
+        }
+        sawHammer = false;
+        return toolsRunUntil(sim, 40000, [&] {
+            if (sim.jobs().toolkitTool(pawn) == ToolkitTool::Hammer) {
+                sawHammer = true;
+            }
+            return sim.construction().siteAt(CellPos{14, 10, 0}) == kNoEntity;
+        });
+    };
+    bool hammerWith = false;
+    bool hammerWithout = false;
+    const int with = buildSteps(true, hammerWith);
+    const int without = buildSteps(false, hammerWithout);
+    MESSAGE("wall build steps: toolkit " << with << ", none " << without);
+    TOOLS_REQUIRE(with > 0);
+    TOOLS_REQUIRE(without > 0);
+    CHECK(with < without);
+    CHECK(hammerWith);
+    CHECK_FALSE(hammerWithout);
+}

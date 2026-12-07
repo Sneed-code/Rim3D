@@ -600,6 +600,11 @@ public:
     // The tool the pawn fells trees and breaks rock with (docs/design/work-tools.md): a Mineaxe from its bag, its melee
     // weapon, or its hands, and how many times RimWorld's speed it gives. Mining a rock and felling a tree go at that.
     WorkToolChoice workTool(Entity pawn) const;
+    // The tool the pawn has out of its toolkit now (docs/design/work-tools.md "The toolkit"): none without a toolkit in
+    // its bag, off the job's working step, or on a job no toolkit tool fits. Felling and mining go by workTool instead.
+    ToolkitTool toolkitTool(Entity pawn) const;
+    // The toolkit's speed-up on the job in hand: WorkTools.toolkitFactor with a toolkit tool out, else 1.
+    double toolkitFactor(Entity pawn) const;
     const WorkToolRules& workToolRules() const { return workTools_; }
     // Whether the pawn is on the working step of its job (at the rock, plant, frame or ground, not walking there).
     bool atWork(Entity pawn) const;

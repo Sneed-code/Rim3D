@@ -162,7 +162,8 @@ JobSystem::StepResult JobSystem::billWork(Entity pawn, Job& job, std::string& wh
         }
     }
     job.progress += bills_->workSpeed(pawn, *recipe) * health_.capacityValue(pawn, "Manipulation") * workFactor(pawn) *
-                    benchFactor / std::max(stuffFactor, 0.01f) * static_cast<float>(gather_.craftingSpeed);
+                    benchFactor / std::max(stuffFactor, 0.01f) * static_cast<float>(gather_.craftingSpeed) *
+                    static_cast<float>(toolkitFactor(pawn));
     // The recipe's experience is what a run gives at 100% speed, so it comes in a steady stream
     // while the pawn works, whatever its speed (a slow worker earns more from a run). The bench speed-up
     // (tuning `work.craftingSpeed`) counts as 100%.

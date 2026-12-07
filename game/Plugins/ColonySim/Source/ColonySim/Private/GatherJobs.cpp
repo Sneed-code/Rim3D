@@ -578,7 +578,8 @@ JobSystem::StepResult JobSystem::plantWork(Entity pawn, Job& job, std::string& w
     // for the rest); a plant teaches as much as before.
     const double fellFactor = plantWorkFactor(plant);
     // A tree goes at the tool's pace too (docs/design/work-tools.md): a Mineaxe's axe, a melee weapon or fists.
-    const double toolFactor = !harvest && def.flag("plant.isTree") ? workTool(pawn).factor : 1.0;
+    // Anything else at the toolkit's sickle's pace when the pawn carries one.
+    const double toolFactor = !harvest && def.flag("plant.isTree") ? workTool(pawn).factor : toolkitFactor(pawn);
     job.progress += static_cast<float>(speed * fellFactor * toolFactor);
     learnSkill(pawn, "Plants", gather_.plantXpPerSecond * fellFactor);
     if (static_cast<double>(job.progress) < def.number("plant.harvestWork", 1.0)) {
@@ -645,7 +646,7 @@ JobSystem::StepResult JobSystem::sowWork(Entity pawn, Job& job, std::string& why
         gatherEvent(pawn, PawnAction::Harvest, job.cell, crop, "sow");
     }
     const double sowFactor = gather_.plantSpeed;  // sowing is plant work, a sapling too (not the felling speed-up)
-    job.progress += static_cast<float>(speed * sowFactor);
+    job.progress += static_cast<float>(speed * sowFactor * toolkitFactor(pawn));
     learnSkill(pawn, "Plants", gather_.plantXpPerSecond * sowFactor);
     if (static_cast<double>(job.progress) < def.number("plant.sowWork", 1.0)) {
         return StepResult::Running;

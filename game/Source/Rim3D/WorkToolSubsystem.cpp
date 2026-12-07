@@ -99,7 +99,8 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 	}
 	if (!View.atWork)
 	{
-		return EWork::None;
+		// A toolkit tool out at a bench, a crop, a patient or the butcher table: just the tool in the fist.
+		return View.toolkitTool != 0 ? EWork::HandTool : EWork::None;
 	}
 	switch (View.job)
 	{
@@ -110,7 +111,7 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 		case JobType::RepairBuilding: return EWork::BuildLow;
 		case JobType::RemoveFloor: return EWork::BuildLow;
 		case JobType::Earthworks: return EWork::Dig;
-		default: return EWork::None;
+		default: return View.toolkitTool != 0 ? EWork::HandTool : EWork::None;
 	}
 }
 
@@ -154,11 +155,68 @@ UStaticMesh* UWorkToolSubsystem::PartsMesh(const char* Path)
 	return Mesh;
 }
 
+UStaticMesh* UWorkToolSubsystem::ToolkitMesh(uint8 Tool)
+{
+	const char* Name = colony::toolkitToolName(static_cast<colony::ToolkitTool>(Tool));
+	if (!Name || !*Name)
+	{
+		return nullptr;
+	}
+	const FString Key = FString(TEXT("toolkit:")) + UTF8_TO_TCHAR(Name);
+	if (const TObjectPtr<UStaticMesh>* Found = Meshes.Find(Key))
+	{
+		return *Found;
+	}
+	if (MeshesTried.Contains(Key))
+	{
+		return nullptr;
+	}
+	MeshesTried.Add(Key);
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	const colony::Def* Tools = Defs ? Defs->find("Rules", "WorkTools") : nullptr;
+	if (!Tools)
+	{
+		return nullptr;
+	}
+	const std::string Visual = std::string("toolkitTools.") + Name + ".visual";
+	UStaticMesh* Mesh = nullptr;
+	const std::string MeshPath = Tools->text((Visual + ".mesh").c_str());
+	if (!MeshPath.empty())
+	{
+		Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(MeshPath.c_str()));
+	}
+	if (!Mesh)
+	{
+		// Not imported on this machine yet (art step codex-art): its parts.
+		if (!Solid)
+		{
+			Solid = LoadObject<UMaterialInterface>(nullptr, WorkSolidMaterialPath);
+		}
+		TArray<VisualMesh::FPart> Parts;
+		VisualMesh::ReadParts(*Tools, Visual.c_str(), FVector2f(100.0f, 100.0f), Parts);
+		Mesh = Solid && !Parts.IsEmpty() ? VisualMesh::MakeMesh(this, Solid, Parts, VisualMesh::EPartSet::All, nullptr, false) : nullptr;
+	}
+	if (Mesh)
+	{
+		Meshes.Add(Key, Mesh);
+	}
+	return Mesh;
+}
+
 UStaticMesh* UWorkToolSubsystem::ToolMesh(const colony::ThingView& View, EWork Work, bool& bFlip)
 {
 	bFlip = false;
 	const USimSubsystem* Bridge = BridgeSource.Get();
 	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	if (View.toolkitTool != 0)
+	{
+		// The toolkit's tool for this job (the sim picks it), when there is a model or parts for it.
+		if (UStaticMesh* Kit = ToolkitMesh(View.toolkitTool))
+		{
+			return Kit;
+		}
+	}
 	switch (Work)
 	{
 		case EWork::BuildLow:
@@ -166,11 +224,18 @@ UStaticMesh* UWorkToolSubsystem::ToolMesh(const colony::ThingView& View, EWork W
 			return PartsMesh("buildHammer.visual");
 		case EWork::Dig:
 		case EWork::None:
+		case EWork::HandTool:
 			return nullptr;
 		default:
 			break;
 	}
 	const colony::WorkToolKind Kind = static_cast<colony::WorkToolKind>(View.workTool);
+	if (Kind == colony::WorkToolKind::Toolkit)
+	{
+		// No Mineaxe: the toolkit's hatchet on a tree, its hammer on rock.
+		UStaticMesh* Kit = ToolkitMesh(static_cast<uint8>(Work == EWork::Mine ? colony::ToolkitTool::Hammer : colony::ToolkitTool::Hatchet));
+		return Kit ? Kit : PartsMesh(Work == EWork::Mine ? "buildHammer.visual" : "fellingAxe.visual");
+	}
 	if (Kind == colony::WorkToolKind::Hands)
 	{
 		// Fists on a tree; a stone picked up off the ground on rock.

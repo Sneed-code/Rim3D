@@ -162,6 +162,655 @@
           }
         ]
       }
-    }
+    },
+    "toolkitFactor": 1.5,
+    "toolkitJobs": {
+      "BuildFrame": "Hammer",
+      "WindowWork": "Hammer",
+      "Deconstruct": "Hacksaw",
+      "RepairBuilding": "Wrench",
+      "RemoveFloor": "Chisel",
+      "Earthworks": "Shovel",
+      "SowCrop": "SowingBag",
+      "HarvestPlant": "Sickle",
+      "CutPlant": "Sickle",
+      "Butcher": "Cleaver",
+      "TendPatient": "MedKit",
+      "Operate": "MedKit"
+    },
+    "toolkitSowSecond": "WateringCan",
+    "toolkitSowSecondFrom": 0.6,
+    "toolkitBenches": {
+      "CraftingSpot": "Handsaw",
+      "FueledSmithy": "Blowtorch",
+      "ElectricSmithy": "Blowtorch",
+      "MachiningTable": "Wrench",
+      "FabricationBench": "Wrench",
+      "TailorBenchHand": "Shears",
+      "TailorBenchElectric": "Shears",
+      "StonecutterTable": "Chisel",
+      "FueledStove": "Ladle",
+      "ElectricStove": "Ladle",
+      "ButcherTable": "Cleaver"
+    },
+    "toolkitTools": {
+      "Hammer": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Hammer/SM_Tool_Hammer.SM_Tool_Hammer",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.32,
+                0.026,
+                0.03
+              ],
+              "at": [
+                0.08,
+                0,
+                0
+              ],
+              "color": [
+                0.48,
+                0.34,
+                0.2
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.03,
+                0.03,
+                0.11
+              ],
+              "at": [
+                0.23,
+                0,
+                0.01
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Handsaw": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Handsaw/SM_Tool_Handsaw.SM_Tool_Handsaw",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.12,
+                0.03,
+                0.09
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "color": [
+                0.48,
+                0.34,
+                0.2
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.5,
+                0.004,
+                0.12
+              ],
+              "at": [
+                0.3,
+                0,
+                -0.02
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Hacksaw": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Hacksaw/SM_Tool_Hacksaw.SM_Tool_Hacksaw",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.1,
+                0.03,
+                0.08
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "color": [
+                0.15,
+                0.15,
+                0.16
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.32,
+                0.012,
+                0.012
+              ],
+              "at": [
+                0.2,
+                0,
+                0.07
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.32,
+                0.003,
+                0.012
+              ],
+              "at": [
+                0.2,
+                0,
+                -0.01
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Hatchet": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Hatchet/SM_Tool_Hatchet.SM_Tool_Hatchet",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.38,
+                0.03,
+                0.034
+              ],
+              "at": [
+                0.1,
+                0,
+                0
+              ],
+              "color": [
+                0.48,
+                0.34,
+                0.2
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.05,
+                0.02,
+                0.12
+              ],
+              "at": [
+                0.27,
+                0,
+                -0.04
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Chisel": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Chisel/SM_Tool_Chisel.SM_Tool_Chisel",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.22,
+                0.02,
+                0.02
+              ],
+              "at": [
+                0.05,
+                0,
+                0
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Wrench": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Wrench/SM_Tool_Wrench.SM_Tool_Wrench",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.3,
+                0.012,
+                0.03
+              ],
+              "at": [
+                0.08,
+                0,
+                0
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.05,
+                0.015,
+                0.07
+              ],
+              "at": [
+                0.24,
+                0,
+                0
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Blowtorch": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Blowtorch/SM_Tool_Blowtorch.SM_Tool_Blowtorch",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.1,
+                0.08,
+                0.18
+              ],
+              "at": [
+                0,
+                0,
+                -0.06
+              ],
+              "color": [
+                0.62,
+                0.2,
+                0.1
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.3,
+                0.015,
+                0.015
+              ],
+              "at": [
+                0.18,
+                0,
+                0.03
+              ],
+              "color": [
+                0.72,
+                0.45,
+                0.25
+              ]
+            }
+          ]
+        }
+      },
+      "TapeMeasure": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_TapeMeasure/SM_Tool_TapeMeasure.SM_Tool_TapeMeasure",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.08,
+                0.04,
+                0.08
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "color": [
+                0.85,
+                0.7,
+                0.1
+              ]
+            }
+          ]
+        }
+      },
+      "SowingBag": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_SowingBag/SM_Tool_SowingBag.SM_Tool_SowingBag",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.3,
+                0.12,
+                0.25
+              ],
+              "at": [
+                0.05,
+                0,
+                -0.18
+              ],
+              "color": [
+                0.62,
+                0.55,
+                0.4
+              ]
+            }
+          ]
+        }
+      },
+      "WateringCan": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_WateringCan/SM_Tool_WateringCan.SM_Tool_WateringCan",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.25,
+                0.15,
+                0.22
+              ],
+              "at": [
+                0.05,
+                0,
+                -0.14
+              ],
+              "color": [
+                0.6,
+                0.62,
+                0.6
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.28,
+                0.025,
+                0.025
+              ],
+              "at": [
+                0.28,
+                0,
+                -0.08
+              ],
+              "color": [
+                0.6,
+                0.62,
+                0.6
+              ]
+            }
+          ]
+        }
+      },
+      "Sickle": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Sickle/SM_Tool_Sickle.SM_Tool_Sickle",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.13,
+                0.03,
+                0.03
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "color": [
+                0.48,
+                0.34,
+                0.2
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.3,
+                0.004,
+                0.04
+              ],
+              "at": [
+                0.22,
+                0,
+                0.04
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Shovel": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Shovel/SM_Tool_Shovel.SM_Tool_Shovel",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                1.0,
+                0.035,
+                0.035
+              ],
+              "at": [
+                0.1,
+                0,
+                0
+              ],
+              "color": [
+                0.48,
+                0.34,
+                0.2
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.28,
+                0.22,
+                0.01
+              ],
+              "at": [
+                0.68,
+                0,
+                0
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Cleaver": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Cleaver/SM_Tool_Cleaver.SM_Tool_Cleaver",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.12,
+                0.025,
+                0.03
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "color": [
+                0.48,
+                0.34,
+                0.2
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.2,
+                0.006,
+                0.1
+              ],
+              "at": [
+                0.16,
+                0,
+                -0.03
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Ladle": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Ladle/SM_Tool_Ladle.SM_Tool_Ladle",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.28,
+                0.015,
+                0.01
+              ],
+              "at": [
+                0.08,
+                0,
+                0
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            },
+            {
+              "shape": "box",
+              "size": [
+                0.08,
+                0.08,
+                0.04
+              ],
+              "at": [
+                0.25,
+                0,
+                -0.02
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "Shears": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_Shears/SM_Tool_Shears.SM_Tool_Shears",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.3,
+                0.03,
+                0.015
+              ],
+              "at": [
+                0.08,
+                0,
+                0
+              ],
+              "color": [
+                0.45,
+                0.46,
+                0.48
+              ]
+            }
+          ]
+        }
+      },
+      "MedKit": {
+        "visual": {
+          "mesh": "/Game/Rim3D/Generated/Buildings/Tool_MedKit/SM_Tool_MedKit.SM_Tool_MedKit",
+          "parts": [
+            {
+              "shape": "box",
+              "size": [
+                0.25,
+                0.1,
+                0.1
+              ],
+              "at": [
+                0.05,
+                0,
+                -0.08
+              ],
+              "color": [
+                0.85,
+                0.85,
+                0.8
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "toolkitNote": "The toolkit (sneed 2026-12-06: 'they speed up respective jobs by 50% and get utilized when those jobs are done'): with a Toolkit in its bag a colonist does the jobs in toolkitJobs and the bills of the benches in toolkitBenches toolkitFactor times as fast, the named tool in its right fist (Unreal draws toolkitTools.<Tool>.visual: the Codex model by mesh, else the parts; weapon frame, metres, x along the tool from the grip). Sowing: the sowing bag, then the watering can from toolkitSowSecondFrom of the work. Felling and mining without a Mineaxe: its hatchet and hammer at a steel weapon's pace times toolkitFactor. Every number is ours."
   }
 ]

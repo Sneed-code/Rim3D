@@ -202,7 +202,7 @@ JobSystem::StepResult JobSystem::operateWork(Entity pawn, Job& job, std::string&
         why = "it can't see to work";
         return StepResult::Failed;
     }
-    job.progress += static_cast<float>(speed);
+    job.progress += static_cast<float>(speed * toolkitFactor(pawn));
     return job.progress < recipe->work ? StepResult::Running : StepResult::Next;
 }
 

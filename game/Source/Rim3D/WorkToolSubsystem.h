@@ -25,7 +25,11 @@ namespace colony
  * - mining: a Mineaxe's pick side (the head turned over), its melee weapon, or a stone picked up off the ground;
  * - building, deconstructing, a window or a floor: a hammer; crouched (the low hammering clip) for low things and the
  *   first half of a tall one, standing (the overhead clip) once a wall is past half (`workHigh`);
- * - earthworks: digging, no tool.
+ * - earthworks: digging, no tool (a shovel from a toolkit);
+ * - with a toolkit in the bag (`toolkitTool`, docs/design/work-tools.md "The toolkit"): the matching tool instead (a
+ *   hammer, hacksaw, wrench, chisel or shovel on those jobs; the hatchet or hammer felling and mining without a Mineaxe),
+ *   and at a bench, sowing, picking, tending or butchering the tool alone in the fist (HandTool: no clip, the everyday
+ *   motion plays on).
  * Pulling grass, sowing and picking stay with the everyday motions (ASimPawnActor::PickEverydayMotion).
  * A Mineaxe is drawn from its def's `visual.mesh` (the Codex model) or its parts; a melee weapon from UWeaponDrawSubsystem's
  * mesh; the hammer, stone and old felling axe from `visual.parts` of the Rules def WorkTools.
@@ -67,10 +71,13 @@ private:
 		BuildLow,
 		BuildHigh,
 		Dig,
+		HandTool,  // a toolkit tool in the fist (a bench, sowing, picking, tending, butchering), no work clip of ours
 	};
 	static EWork WorkOf(const colony::ThingView& View);
 
 	UStaticMesh* PartsMesh(const char* Path);
+	/** The toolkit tool's mesh (WorkTools.toolkitTools.<Tool>.visual: the Codex model, else its parts), or null. */
+	UStaticMesh* ToolkitMesh(uint8 Tool);
 	UStaticMesh* ToolMesh(const colony::ThingView& View, EWork Work, bool& bFlip);
 	UAnimSequence* ClipFor(const colony::ThingView& View, EWork Work, float& Rate);
 	UAnimSequence* LoadClip(const FString& Path);
