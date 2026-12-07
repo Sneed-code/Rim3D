@@ -164,6 +164,17 @@ The waist push goes straight out from the body's upright centre line (rest pose)
 are sewn panels with split normals at the seams, and pushed along those the seams opened into thin lines of bare skin
 (seen on the tank top under the bust and down the sides in the first PC check).
 
+### Tucked in (sneed, 2026-12-06)
+
+"Some clothes still clip: shirts go over pants. This woman is larger, heavy set, with larger buttocks, so make this fix
+universal." A puff only moves cloth a fixed distance, and over a big seat and hips the trousers, fitted to the same
+body, still came through the shirt in patches. Now a top on the skin layer over the torso (`FSimWornPiece::bTuckIn`) is
+**tucked into the legwear worn with it** (`bLegwear`: trousers, shorts, a skirt; not a shell): nothing of the top is
+drawn below the legwear's top edge (its mesh's rest-pose height, less 3 cm of overlap, `MakeHumanTuckOverlapCm`). The
+rest height is the pre-skinned position, so it holds in every pose and on every body shape (the tuck cuts by height,
+which a body's width and seat don't change). Custom data 7 (`MakeHumanGarmentTuckIndex`, -10000 for no tuck) in
+M_MH_Garment's opacity. Jackets, dusters and other middle and shell layers still hang over.
+
 ### Clean seams (sneed, 2026-12-03)
 
 The women's tank top showed thin pale lines, a U under the bust and lines down both sides. Its textures and mesh were

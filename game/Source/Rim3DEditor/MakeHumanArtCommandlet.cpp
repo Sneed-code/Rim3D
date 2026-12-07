@@ -38,6 +38,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
@@ -2791,7 +2792,9 @@ namespace
 			"float hole = step(n, w * 0.55);\n"
 			"float rim = smoothstep(w * 0.55, w * 0.55 + 0.1, n);\n"
 			"col *= lerp(1.0, 0.7, w) * lerp(0.5, 1.0, w > 0.001 ? rim : 1.0);\n"
-			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole));\n");
+			// Tucked in (custom primitive data 7, MakeHumanGarmentTuckIndex): nothing below the trousers' top edge.
+			"float tucked = RestZ < Tuck ? 0.0 : 1.0;\n"
+			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole) * tucked);\n");
 		Look->Inputs.Reset();
 		const auto In = [Look](const TCHAR* InputName, UMaterialExpression* From, int32 Output)
 		{
@@ -2805,6 +2808,22 @@ namespace
 		In(TEXT("Tint"), Tint, 0);
 		In(TEXT("Wear"), Wear, 0);
 		In(TEXT("Amount"), Amount, 0);
+		// The tuck (sneed 2026-12-06): a top's pixels below the rest height in custom primitive data 7 are cut away. The rest
+		// height is the pre-skinned position's Z, from the vertex shader, so it holds in any pose and on any body shape.
+		auto* Tuck = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -900, 500));
+		Tuck->ParameterName = TEXT("TuckBelow");
+		Tuck->DefaultValue = MakeHumanGarmentNoTuck;
+		Tuck->bUseCustomPrimitiveData = true;
+		Tuck->PrimitiveDataIndex = MakeHumanGarmentTuckIndex;
+		auto* TuckRest = Cast<UMaterialExpressionPreSkinnedPosition>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionPreSkinnedPosition::StaticClass(), -1200, 550));
+		auto* TuckRestZ = Cast<UMaterialExpressionComponentMask>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionComponentMask::StaticClass(), -1050, 550));
+		TuckRestZ->R = TuckRestZ->G = TuckRestZ->A = 0;
+		TuckRestZ->B = 1;
+		TuckRestZ->Input.Connect(0, TuckRest);
+		auto* TuckToPixel = Cast<UMaterialExpressionVertexInterpolator>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVertexInterpolator::StaticClass(), -900, 550));
+		TuckToPixel->Input.Connect(0, TuckRestZ);
+		In(TEXT("RestZ"), TuckToPixel, 0);
+		In(TEXT("Tuck"), Tuck, 0);
 		// The colour map's alpha cuts the cloth only where materials.json says so ("alpha": lace, hair-like cutouts). Taken
 		// everywhere, its mips opened slits of see-through along every UV seam of an opaque garment.
 		auto* UseAlpha = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -900, 450));

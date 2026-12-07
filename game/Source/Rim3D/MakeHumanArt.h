@@ -31,6 +31,13 @@ inline constexpr int32 MakeHumanGarmentPuffIndex = 5;
 inline constexpr int32 MakeHumanGarmentPuffWaistIndex = 6;
 inline constexpr float MakeHumanPuffWaistFullCm = 104.0f;
 inline constexpr float MakeHumanPuffWaistNoneCm = 116.0f;
+/** Custom primitive data on a garment at 7: the rest height (cm up the unscaled body, pre-skinned) below which the garment
+ *  is not drawn: a top tucked into the trousers worn with it, so it can never poke through them on any body (sneed
+ *  2026-12-06, a heavy-set woman's hips and seat). -10000 (the default) draws it all. */
+inline constexpr int32 MakeHumanGarmentTuckIndex = 7;
+inline constexpr float MakeHumanGarmentNoTuck = -10000.0f;
+/** How far below the trousers' top edge a tucked top still goes (cm), so no skin shows between them. */
+inline constexpr float MakeHumanTuckOverlapCm = 3.0f;
 /** Custom primitive data on a MakeHuman body: the cover bits of the garments worn (low 16 at 30, high 16 at 31); the skin
  *  material hides the skin where its GarmentCover texture has one of them (docs/design/clothes-draw.md "Skin under clothes"). */
 inline constexpr int32 MakeHumanCoverLowIndex = 30;

@@ -95,6 +95,13 @@ void AOverseerPawn::Tick(float DeltaTime)
 		{
 			OnTakeControlPressed();
 		}
+		if (Rim3DKeys::WasPressed(PC, ERim3DAction::ToggleRoofs))
+		{
+			if (UOverseerSubsystem* RoofOverseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
+			{
+				RoofOverseer->ToggleRoofs();
+			}
+		}
 		float BoxX = 0.0f;
 		float BoxY = 0.0f;
 		UOverseerSubsystem* BoxOverseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();

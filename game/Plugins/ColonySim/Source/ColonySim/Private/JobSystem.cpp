@@ -108,7 +108,8 @@ enum class JobStepKind : uint8_t {
     LoadPodWork,    // put the carried stack into the pod (PodJobs.cpp)
     RemoveFloorWork,  // take the floor on the job's cell up (GatherJobs.cpp)
     EarthWork,        // dig or fill the job's cell (EarthJobs.cpp)
-    WindowWork        // cut, glaze or fill in the window of the wall in the job's cell (GatherJobs.cpp)
+    WindowWork,       // cut, glaze or fill in the window of the wall in the job's cell (GatherJobs.cpp)
+    RoofWork          // build the roof over the job's cell or take it off (RoofJobs.cpp)
 };
 
 constexpr JobStepKind kJobsWaitSteps[] = {JobStepKind::Wait};
@@ -125,6 +126,7 @@ constexpr JobStepKind kJobsPlantSteps[] = {JobStepKind::GotoTouch, JobStepKind::
 constexpr JobStepKind kJobsRemoveFloorSteps[] = {JobStepKind::GotoTouch, JobStepKind::RemoveFloorWork};
 constexpr JobStepKind kJobsEarthworksSteps[] = {JobStepKind::GotoTouch, JobStepKind::EarthWork};
 constexpr JobStepKind kJobsWindowSteps[] = {JobStepKind::GotoTouch, JobStepKind::WindowWork};
+constexpr JobStepKind kJobsRoofSteps[] = {JobStepKind::GotoTouch, JobStepKind::RoofWork};
 constexpr JobStepKind kJobsCleanSteps[] = {JobStepKind::GotoCell, JobStepKind::CleanWork};
 constexpr uint8_t kJobsHaulPickUpStep = 1;
 constexpr uint8_t kJobsHaulCarryStep = 2;
@@ -254,6 +256,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::RearmTrap: return {kJobsRearmSteps, static_cast<int>(std::size(kJobsRearmSteps))};
         case JobType::RepairBuilding: return {kJobsRepairSteps, static_cast<int>(std::size(kJobsRepairSteps))};
         case JobType::MoveBuilding: return {kJobsMoveSteps, static_cast<int>(std::size(kJobsMoveSteps))};
+        case JobType::AffectRoof: return {kJobsRoofSteps, static_cast<int>(std::size(kJobsRoofSteps))};
         case JobType::Party: return {kJobsPartySteps, static_cast<int>(std::size(kJobsPartySteps))};
         case JobType::SeekShelter: return {kJobsShelterSteps, static_cast<int>(std::size(kJobsShelterSteps))};
         case JobType::Operate: return {kJobsOperateSteps, static_cast<int>(std::size(kJobsOperateSteps))};
@@ -276,6 +279,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::RemoveFloorWork:
         case JobStepKind::EarthWork:
         case JobStepKind::WindowWork:
+        case JobStepKind::RoofWork:
         case JobStepKind::PlantWork:
         case JobStepKind::BillWork:
         case JobStepKind::ResearchWork:
@@ -349,6 +353,7 @@ const char* jobTypeName(JobType type) {
         case JobType::WindowWork: return "WindowWork";
         case JobType::RepairBuilding: return "RepairBuilding";
         case JobType::MoveBuilding: return "MoveBuilding";
+        case JobType::AffectRoof: return "AffectRoof";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -623,6 +628,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::RemoveFloor:
         case JobType::Earthworks:
         case JobType::WindowWork:
+        case JobType::AffectRoof:
         case JobType::SowCrop:
         case JobType::CleanFilth:
             out[0] = keyOf(JobTarget{kNoEntity, job.cell});
@@ -1739,6 +1745,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::MoveBuilding) {
         return failCheckMove(pawn, job, why);
     }
+    if (job.type == JobType::AffectRoof) {
+        return failCheckRoof(pawn, job, why);
+    }
     if (job.type == JobType::ManArtillery) {
         return failCheckMan(pawn, job, why);
     }
@@ -1877,6 +1886,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return earthWork(pawn, job, why);
         case JobStepKind::WindowWork:
             return windowWork(pawn, job, why);
+        case JobStepKind::RoofWork:
+            return roofWork(pawn, job, why);
         case JobStepKind::PlantWork:
             return plantWork(pawn, job, why);
         case JobStepKind::DepositIngredient:

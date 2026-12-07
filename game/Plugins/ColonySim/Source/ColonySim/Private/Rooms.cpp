@@ -65,6 +65,8 @@ RoomNumbers RoomNumbers::read(const DefDatabase& defs) {
     }
     n.roofSupportRadius = static_cast<float>(def->number("roofSupportRadius", n.roofSupportRadius));
     n.hugeRoomCells = std::max(1, static_cast<int>(def->integer("hugeRoomCells", n.hugeRoomCells)));
+    n.roofWork = std::max(1.0, def->number("roofWork", n.roofWork));
+    n.roofCellsPerBuild = std::max(1, static_cast<int>(def->integer("roofCellsPerBuild", n.roofCellsPerBuild)));
     if (def->count("roleOrder") > 0) {
         n.roles.clear();
         for (size_t i = 0; i < def->count("roleOrder"); ++i) {
@@ -291,6 +293,14 @@ void Rooms::levelRooms() {
     }
 }
 
+RoomId Rooms::roomAtLast(CellPos c) const {
+    if (!map_.inBounds(c)) {
+        return kNoRoom;
+    }
+    const RegionId region = map_.regions().regionAtNow(c);
+    return region != kNoRegion && region < roomOfRegion_.size() && roomOfRegion_[region] < rooms_.size() ? roomOfRegion_[region] : kNoRoom;
+}
+
 bool Rooms::roofHolderAt(CellPos c) const {
     if (map_.terrain(c) == Terrain::Rock) {
         return true;
@@ -315,9 +325,11 @@ bool Rooms::roofSupported(CellPos c) const {
     return false;
 }
 
-// A thin roof goes up over the cells of an enclosed room that a roof holder reaches, and stays while one
-// does, whether or not the room is kept closed (RimWorld's). With nothing in reach any more it falls
-// (M3): the cell is reported through takeUnsupportedRoofs for RoofCollapse.
+// A thin roof stays while a roof holder is in reach, whether or not the room is kept closed (RimWorld's). With
+// nothing in reach any more it falls (M3): the cell is reported through takeUnsupportedRoofs for RoofCollapse.
+// Enclosed rooms get a build-roof area over their cells and the walls round them (RimWorld's
+// AutoBuildRoofAreaSetter), not over cells marked to stay open; pawns build the roof (roofWork). The first time,
+// and with instant roofs, the roof goes up at once.
 void Rooms::roof() {
     std::vector<CellPos> fresh;
     for (const CellPos& c : thinCells_) {
@@ -334,8 +346,19 @@ void Rooms::roof() {
             unsupported_.push_back(c);
         }
     }
+    const bool instant = instantRoofs_ || !roofedOnce_;
+    bool marked = false;
     const auto mark = [&](int x, int y, int level) {
         const CellPos c{x, y, level};
+        if (roofMark(c) == RoofMark::Remove) {
+            return false;  // the player keeps it open
+        }
+        if (roofMark(c) == RoofMark::None) {
+            setRoofMark(c, RoofMark::Build, marked);
+        }
+        if (!instant) {
+            return true;
+        }
         Roof& slot = map_.roofSlot(c);
         if (slot != Roof::None || map_.floorAbove(c)) {
             return false;  // already roofed, or an upper floor is its roof
@@ -352,9 +375,10 @@ void Rooms::roof() {
             if (map_.floorAbove(c)) {
                 continue;  // its roof is the floor above
             }
-            if (!roofSupported(c) || !mark(c.x, c.y, c.level)) {
+            if ((instant && !roofSupported(c)) || roofMark(c) == RoofMark::Remove) {
                 continue;
             }
+            mark(c.x, c.y, c.level);
             // The walls, doors and furniture round a roofed cell are under the roof too.
             for (const auto& n : kRoomsNeighbours) {
                 const int nx = c.x + n[0];
@@ -365,13 +389,172 @@ void Rooms::roof() {
             }
         }
     }
+    if (marked) {
+        ++roofAreaChanges_;
+    }
     std::sort(fresh.begin(), fresh.end(), [&](const CellPos& a, const CellPos& b) {
         return a.level != b.level ? a.level < b.level : map_.index(a) < map_.index(b);
     });
+    fresh.erase(std::unique(fresh.begin(), fresh.end(), [](const CellPos& a, const CellPos& b) {
+                    return a.x == b.x && a.y == b.y && a.level == b.level;
+                }),
+                fresh.end());
     if (fresh != thinCells_) {
         ++roofChanges_;
         thinCells_ = std::move(fresh);
     }
+    refreshRoofWork();
+}
+
+// ---- Roof areas ---------------------------------------------------------------------------------
+
+uint64_t Rooms::roofKey(CellPos c) const {
+    return static_cast<uint64_t>(c.level) * static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height()) +
+           static_cast<uint64_t>(map_.index(c));
+}
+
+CellPos Rooms::cellOfRoofKey(uint64_t key) const {
+    const uint64_t perLevel = static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height());
+    return map_.cellAt(static_cast<int>(key % perLevel), static_cast<int>(key / perLevel));
+}
+
+RoofMark Rooms::roofMark(CellPos c) const {
+    if (marks_.empty() || !map_.inBounds(c)) {
+        return RoofMark::None;
+    }
+    const uint64_t key = roofKey(c);
+    const auto it = std::lower_bound(marks_.begin(), marks_.end(), key, [](const auto& m, uint64_t k) { return m.first < k; });
+    return it != marks_.end() && it->first == key ? it->second : RoofMark::None;
+}
+
+void Rooms::setRoofMark(CellPos c, RoofMark mark, bool& changed) {
+    const uint64_t key = roofKey(c);
+    const auto it = std::lower_bound(marks_.begin(), marks_.end(), key, [](const auto& m, uint64_t k) { return m.first < k; });
+    const bool there = it != marks_.end() && it->first == key;
+    if (mark == RoofMark::None) {
+        if (there) {
+            marks_.erase(it);
+            changed = true;
+        }
+    } else if (!there) {
+        marks_.insert(it, {key, mark});
+        changed = true;
+    } else if (it->second != mark) {
+        it->second = mark;
+        changed = true;
+    }
+}
+
+int Rooms::paintRoofArea(CellRect rect, RoofMark mark) {
+    int count = 0;
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            const CellPos c{x, y, rect.level};
+            if (!map_.inBounds(c)) {
+                continue;
+            }
+            bool changed = false;
+            setRoofMark(c, mark, changed);
+            count += changed ? 1 : 0;
+        }
+    }
+    if (count > 0) {
+        ++roofAreaChanges_;
+        refreshRoofWork();
+    }
+    return count;
+}
+
+bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks) {
+    const uint64_t perLevel = static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height());
+    for (size_t i = 0; i < marks.size(); ++i) {
+        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kLevels) || marks[i].second == RoofMark::None ||
+            (i > 0 && marks[i - 1].first >= marks[i].first)) {
+            return false;
+        }
+    }
+    marks_ = marks;
+    ++roofAreaChanges_;
+    roofWork_.clear();  // worked out again at the next update, once the rooms are built
+    return true;
+}
+
+// A roof can go up over the cell now: open sky, held up by a holder in reach, and next to a holder or a roof
+// (RimWorld's: a new roof joins one, or a wall).
+bool Rooms::roofBuildable(CellPos c) const {
+    if (!map_.inBounds(c) || map_.roof(c) != Roof::None || (c.level > 0 && map_.terrain(c) == Terrain::Air) || !roofSupported(c)) {
+        return false;
+    }
+    if (roofHolderAt(c)) {
+        return true;
+    }
+    for (const auto& n : kRoomsNeighbours) {
+        const CellPos side{c.x + n[0], c.y + n[1], c.level};
+        if (map_.inBounds(side) && (roofHolderAt(side) || map_.roof(side) != Roof::None)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Rooms::refreshRoofWork() {
+    roofWork_.clear();
+    for (const auto& [key, mark] : marks_) {
+        const CellPos c = cellOfRoofKey(key);
+        if (mark == RoofMark::Build ? roofBuildable(c) : map_.roof(c) == Roof::Thin) {
+            roofWork_.push_back(c);
+        }
+    }
+}
+
+bool Rooms::roofWorkWanted(CellPos c, bool& build) const {
+    const RoofMark mark = roofMark(c);
+    build = mark == RoofMark::Build;
+    if (mark == RoofMark::None) {
+        return false;
+    }
+    return build ? roofBuildable(c) : map_.roof(c) == Roof::Thin;
+}
+
+void Rooms::putThinRoof(CellPos c) {
+    map_.roofSlot(c) = Roof::Thin;
+    const auto less = [&](const CellPos& a, const CellPos& b) {
+        return a.level != b.level ? a.level < b.level : map_.index(a) < map_.index(b);
+    };
+    thinCells_.insert(std::lower_bound(thinCells_.begin(), thinCells_.end(), c, less), c);
+}
+
+int Rooms::affectRoof(CellPos c) {
+    bool build = false;
+    if (!roofWorkWanted(c, build)) {
+        return 0;
+    }
+    int count = 0;
+    if (build) {
+        putThinRoof(c);
+        ++count;
+        // The marked cells round it go up with it (RimWorld roofs up to nine cells a build), nearest first.
+        for (const auto& n : kRoomsNeighbours) {
+            if (count >= numbers_.roofCellsPerBuild) {
+                break;
+            }
+            const CellPos side{c.x + n[0], c.y + n[1], c.level};
+            if (roofMark(side) == RoofMark::Build && roofBuildable(side)) {
+                putThinRoof(side);
+                ++count;
+            }
+        }
+    } else {
+        map_.roofSlot(c) = Roof::None;
+        thinCells_.erase(std::remove_if(thinCells_.begin(), thinCells_.end(),
+                                        [&](const CellPos& t) { return t.x == c.x && t.y == c.y && t.level == c.level; }),
+                         thinCells_.end());
+        count = 1;
+    }
+    ++roofChanges_;
+    built_ = false;  // the rooms' open-roof counts (indoors, outdoors) are worked out again at the next update
+    refreshRoofWork();
+    return count;
 }
 
 bool Rooms::restoreThinRoofs(const std::vector<CellPos>& cells) {
@@ -381,6 +564,7 @@ bool Rooms::restoreThinRoofs(const std::vector<CellPos>& cells) {
         }
     }
     thinCells_ = cells;
+    roofedOnce_ = true;  // a loaded save keeps the roofs it had
     for (const CellPos& c : thinCells_) {
         Roof& slot = map_.roofSlot(c);
         if (slot == Roof::None) {

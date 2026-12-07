@@ -227,6 +227,12 @@ public:
     // sites overlap or one stands where a building is.
     bool afterLoad(std::string& error);
 
+    // ---- Steam geysers (docs/design/power.md) ---------------------------------------------------
+    // A geothermal generator (power.needsGeyser) is planned right over a steam geyser (building.geyser): its plan
+    // takes the geyser's place (the vent stays, Map::geyser). Puts a geyser back where a vent has no building and no
+    // plan any more (the plan was cancelled, the generator came down). Cheap; the sim calls it now and then.
+    void respawnGeysers();
+
     // ---- Earthworks (docs/design/earthworks.md) -------------------------------------------------
     // Plans the ground of `area` (ground cells with no building or plan, not rock or water) dug or
     // filled to `base`. Cells whose corners are more than earthMaxM from `base` are left out. Returns
@@ -256,6 +262,8 @@ private:
     UpperFloors* upperFloors_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // by packed cell; looked up only, never iterated
+    std::vector<CellPos> geyserVents_;  // the bottom-left cell of each 2x2 vent, in cell order
+    bool geyserVentsFound_ = false;
 };
 
 }  // namespace colony

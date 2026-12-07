@@ -427,6 +427,8 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 		// left bare by a short top).
 		Worn.Puff = (bOverTorso ? 0.0f : (bOverLegs ? 0.8f : 0.0f)) + 0.6f * static_cast<float>(LayerRank);
 		Worn.PuffWaist = bOverTorso ? 1.5f : 0.0f;
+		Worn.bTuckIn = bOverTorso && !bOverLegs && LayerRank == 0;
+		Worn.bLegwear = bOverLegs && !bOverTorso && LayerRank < 2;
 		if (Piece->stuff.valid() && Piece->stuff.value < Defs->size())
 		{
 			const colony::Def& Stuff = Defs->get(Piece->stuff);

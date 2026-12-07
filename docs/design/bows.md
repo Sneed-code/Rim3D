@@ -28,8 +28,10 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
 - **Up and set**: while the bow is up (the player aiming with the right mouse button or holding the left one; an AI
   aiming at its target) the stance plays the longbow pack's aim clip (`Hold_Bow` "aim",
   `A_ProLongbowStandingAimOverdraw`): bow arm out, and the string hand's fingers are set on the string at the nock (the
-  MakeHuman right-hand reach, the elbow back along the arrow and a little out), the string barely taken (only as far as
-  the hand must come to reach it).
+  MakeHuman right-hand reach, the elbow back along the arrow and a little out), the string taken only as far as the hand
+  must come to hold it, the arm up to 98% straight (`BowSetReachShare`). sneed 2026-12-06: "the hand has to be on the base
+  of the arrow before I draw, not away from it": until then the set string was capped at 4 cm of give, so where the aim
+  stance's arm could not reach the nock the hand floated short of it.
 - **The draw**: only while the left mouse button is held (sneed 2026-12-04: "it draws automatically for me, it should be
   undrawn until I click to draw"; an AI while it aims at its target) is the string pulled back to the cheek, over the
   bow's draw time (see "The draw to the cheek"). The arrow lies from the nock across the shelf.

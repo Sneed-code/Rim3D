@@ -129,6 +129,11 @@ struct FSimWornPiece
 	/** cm more round the waist and hips only (MakeHumanGarmentPuffWaistIndex): 1.5 for a piece over the torso, so a top
 	 *  goes over the waistband and a belt, but sits on the shoulders and chest. */
 	float PuffWaist = 0.0f;
+	/** A top worn on the skin over the torso (not the legs): tucked into the trousers worn with it, never drawn below
+	 *  their top edge (MakeHumanGarmentTuckIndex; sneed 2026-12-06: "shirts go over pants", on every body shape). */
+	bool bTuckIn = false;
+	/** Trousers, shorts or a skirt (over the legs, not the torso, not a shell layer): the tops tuck into them. */
+	bool bLegwear = false;
 	/** The cuts a MakeHuman body can wear this piece as (`visual.cuts`, docs/design/clothes-draw.md "MakeHuman bodies"):
 	 *  each one or more garment names joined by '+'; the pawn draws one of them, picked by the item. */
 	TArray<FString> Cuts;
