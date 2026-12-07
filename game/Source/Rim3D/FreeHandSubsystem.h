@@ -44,6 +44,8 @@ public:
 	static bool GetItemGripBox(const USimSubsystem& Bridge, const colony::ThingView& Thing, FBox& Out);
 
 	bool IsOn() const { return bOn; }
+	/** On for this pawn's body: its weapon rides in the holster meanwhile (sneed 2026-12-07). */
+	bool IsOnFor(const AActor* Actor) const { return bOn && Actor && LastMesh.IsValid() && LastMesh->GetOwner() == Actor; }
 	/** Free hand mode on (and the camera not being turned with right mouse): the mouse moves the hand, not the view. */
 	bool TakesMouseLook() const { return bOn && !bLooking; }
 	/** The wheel in free hand mode sets the reach; true if it was used. */

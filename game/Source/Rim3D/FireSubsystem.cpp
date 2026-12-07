@@ -1,5 +1,11 @@
 #include "FireSubsystem.h"
 
+#include "BlastFxData.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "PawnSubsystem.h"
+#include "PawnActor.h"
+#include "Components/InstancedStaticMeshComponent.h"
+
 #include "BlastFxSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -133,6 +139,8 @@ void UFireSubsystem::Teardown()
 	Lights.Reset();
 	KeepMeshes.Reset();
 	GroundChunks.Reset();
+	ScorchMarks = nullptr;
+	ScorchMarksHash = 0;
 	ResetFire();
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -215,6 +223,28 @@ void UFireSubsystem::EnsureScene()
 #endif
 	LitMaterial = LoadObject<UMaterialInterface>(nullptr, FireLitMaterialPath);
 	UnlitMaterial = LitMaterial;
+	ScorchMarks = nullptr;
+	ScorchMarksHash = 0;
+	if (UMaterialInterface* Scorch = LoadObject<UMaterialInterface>(nullptr, BlastFxData::ScorchMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+		{
+			ScorchMarks = NewObject<UInstancedStaticMeshComponent>(Holder);
+			ScorchMarks->SetStaticMesh(Plane);
+			ScorchMarks->SetMaterial(0, Scorch);
+			ScorchMarks->SetMobility(EComponentMobility::Movable);
+			ScorchMarks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			ScorchMarks->SetGenerateOverlapEvents(false);
+			ScorchMarks->SetCanEverAffectNavigation(false);
+			ScorchMarks->SetCastShadow(false);
+			ScorchMarks->bReceivesDecals = false;
+			ScorchMarks->bUseAsOccluder = false;
+			ScorchMarks->TranslucencySortPriority = -2;
+			ScorchMarks->NumCustomDataFloats = 2;  // fade, age (old: no embers)
+			ScorchMarks->SetupAttachment(Root);
+			ScorchMarks->RegisterComponent();
+		}
+	}
 	if (!LitMaterial)
 	{
 		UE_LOG(LogFire, Error, TEXT("Could not load %s; fire and smoke cannot be drawn"), FireLitMaterialPath);
@@ -364,6 +394,20 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		Emitter.Scale = 0.8f;
 		Emitter.SpreadCm = 22.0f;
 		Emitter.HeightSpreadCm = 140.0f;
+		// A body lying down (downed, dead, a ragdoll) burns along the ground where it is drawn, not in a standing column
+		// over its sim spot (sneed 2026-12-07: flames floated in the air over a burning corpse).
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(View.id) : nullptr;
+		if (View.downed || View.dead || (Actor && Actor->IsRagdoll()))
+		{
+			const USkeletalMeshComponent* Body = Actor ? Actor->GetBody() : nullptr;
+			if (Body && Body->GetBoneIndex(TEXT("spine_02")) != INDEX_NONE)
+			{
+				Emitter.Position = Body->GetSocketLocation(TEXT("spine_02")) - FVector(0.0, 0.0, 12.0);
+			}
+			Emitter.SpreadCm = 55.0f;
+			Emitter.HeightSpreadCm = 10.0f;
+		}
 		Out.Add(Emitter);
 	}
 }
@@ -698,6 +742,59 @@ void UFireSubsystem::StartGroundCheck(const USimSubsystem& Source)
 	}
 	GroundCursor = 0;
 	bGroundChecking = true;
+	RebuildScorchMarks(Source);
+}
+
+void UFireSubsystem::RebuildScorchMarks(const USimSubsystem& Source)
+{
+	if (!ScorchMarks)
+	{
+		return;
+	}
+	const colony::Snapshot& Snapshot = Source.GetCurrentSnapshot();
+	const colony::Map& Map = Source.GetSim()->map();
+	uint64 Hash = Snapshot.burnt.empty() ? 0 : 1469598103934665603ULL;
+	for (const colony::CellPos& Cell : Snapshot.burnt)
+	{
+		Hash = (Hash ^ static_cast<uint64>(static_cast<uint32>(Cell.y * 65536 + Cell.x))) * 1099511628211ULL;
+	}
+	if (Hash == ScorchMarksHash)
+	{
+		return;
+	}
+	ScorchMarksHash = Hash;
+	ScorchMarks->ClearInstances();
+	TArray<FTransform> Marks;
+	TArray<float> Fades;
+	Marks.Reserve(static_cast<int32>(Snapshot.burnt.size()));
+	for (const colony::CellPos& Cell : Snapshot.burnt)
+	{
+		if (!Map.inBounds(Cell) || Map.terrain(Cell.x, Cell.y) == colony::Terrain::Rock || Map.terrain(Cell.x, Cell.y) == colony::Terrain::Water)
+		{
+			continue;
+		}
+		// One soft charred mark a cell, a little off its middle, turned and sized by the cell, overlapping its
+		// neighbours so a burnt patch has a ragged, natural edge and no squares.
+		const uint32 H = FireHash(Cell.x * 7 + 3, Cell.y * 13 + 5);
+		const float Turn = static_cast<float>(H & 1023u) / 1023.0f * 2.0f * PI;
+		const float OffX = (static_cast<float>((H >> 10) & 255u) / 255.0f - 0.5f) * 0.5f;
+		const float OffY = (static_cast<float>((H >> 18) & 255u) / 255.0f - 0.5f) * 0.5f;
+		const float Size = 1.5f + 0.9f * static_cast<float>((H >> 26) & 63u) / 63.0f;
+		const FVector At = Source.SimToWorld(Cell.x + 0.5f + OffX, Cell.y + 0.5f + OffY, Cell.level) + FVector(0.0, 0.0, 3.0 + 0.02 * ((H >> 4) & 63u));
+		Marks.Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Turn), 0.0), At, FVector(Size, Size, 1.0f)));
+		Fades.Add(0.55f + 0.3f * static_cast<float>((H >> 7) & 63u) / 63.0f);
+	}
+	if (Marks.IsEmpty())
+	{
+		return;
+	}
+	ScorchMarks->AddInstances(Marks, false, true);
+	for (int32 I = 0; I < Fades.Num(); ++I)
+	{
+		ScorchMarks->SetCustomDataValue(I, 0, Fades[I], false);
+		ScorchMarks->SetCustomDataValue(I, 1, 1000.0f, false);
+	}
+	ScorchMarks->MarkRenderStateDirty();
 }
 
 bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX, int32 ChunkY)
@@ -770,7 +867,7 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 	{
 		return (FireBurntColor * (0.8f + 0.45f * static_cast<float>(FireHash(CX, CY) & 255u) / 255.0f)).ToFColor(false);
 	};
-	for (const int32 Packed : Burnt)
+	for (const int32 Packed : ScorchMarks ? TArray<int32>() : Burnt)
 	{
 		const int32 X = Packed & 0xFFFF;
 		const int32 Y = Packed >> 16;

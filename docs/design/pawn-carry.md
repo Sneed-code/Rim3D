@@ -36,6 +36,14 @@ over them: **Y Capture** for anyone not on your side, **U Rescue** for a friend.
 same carry as X (`CarryPawnCommand`); X sets them down as before (a prison bed for a captive). Both keys are rebindable
 (`ERim3DAction::Capture`, `Rescue`). `UHandsOnSubsystem::UpdateDowned` / `DrawDownedLabel`.
 
+**Over the shoulder (sneed 2026-12-07):** the carried body rides a fireman's carry: its pelvis on the carrier's right
+shoulder, its chest hanging behind the carrier's back, head down, its back to the camera; the carrier's right arm wraps
+its knees (soft joints at both calves and the pelvis), the left hand is free. The chest joint allows only 3 to 4 degrees,
+so the back stays put; arms, head and lower legs swing as a ragdoll with heavy damping (linear 0.8, angular 5) so they
+move like a real weight, not a rag. A worn back pack (any `visual.backProp`, the jump pack) pushes the body out onto the
+pack's outer side. A downed pawn that was crawling goes limp the moment it is carried (it used to stay in the crawl clip
+glued to the carrier). Rescue (U), capture (Y) and X all use it.
+
 `UBodyCarrySubsystem` draws it (see [weapon-hold.md](weapon-hold.md) "Carrying a body"); the carrier stands still over
 a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
 "Carrying Name  X: put in the bed / set down".

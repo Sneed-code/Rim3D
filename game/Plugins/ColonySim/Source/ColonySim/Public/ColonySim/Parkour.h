@@ -207,6 +207,8 @@ struct JetJumpSpec {
     float maxRise = 7.0f;
     float minArc = 2.0f;
     float clearance = 0.5f;
+    float arcPerMetre = 0.0f;  // a long leap arcs higher: at least this many metres up per metre across (to maxRise)
+    float maxSeconds = 1.0e9f;  // the furthest flight the fuel allows (fuel is air time, sneed 2026-12-07)
 };
 
 // A jump pack's fuel, on the worn pack (item) itself; none yet means a full tank.

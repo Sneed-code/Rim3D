@@ -1,6 +1,7 @@
 #include "ProtagonistPawn.h"
 
 #include "Camera/CameraComponent.h"
+#include "DrawDebugHelpers.h"
 #include "Components/InputComponent.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -33,6 +34,9 @@
 
 namespace
 {
+	/** How far off a leap can be aimed (m): as far as you can see (sneed 2026-12-07). */
+	constexpr double ProtagonistJetAimRangeM = 1500.0;
+
 	// Degrees per unit of the mouse axis (the engine has already scaled each count by the input's 0.07), so the
 	// default turns about 0.08 degrees a count. 0.12 was 0.008 a count and much too slow (sneed's G2 playtest), and
 	// 0.7 still too slow in the gun range; the Settings window has a slider (saved in GameUserSettings.ini).
@@ -287,39 +291,98 @@ FVector2D AProtagonistPawn::TakePushIntent()
 	return Out;
 }
 
+bool AProtagonistPawn::JetAimPoint(FVector2D& OutSim, FVector& OutWorld) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
+	const FVector Direction = GetViewDirection().GetSafeNormal();
+	const FVector Start = GetViewLocation() + Direction * GetEffectiveArmLength();
+	const FVector A = (Start - Bridge->GetWorldOrigin()) / 100.0;
+	const FVector B = A + Direction * ProtagonistJetAimRangeM;
+	const colony::CellPos OwnCell{FMath::FloorToInt32(View ? View->x : 0.0f), FMath::FloorToInt32(View ? View->y : 0.0f), 0};
+	const colony::TraceHit Hit = Bridge->GetSim()->combat().trace(static_cast<float>(A.X), static_cast<float>(A.Y), static_cast<float>(A.Z),
+		static_cast<float>(B.X), static_cast<float>(B.Y), static_cast<float>(B.Z), 0, Thing, OwnCell, false);
+	if (Hit.kind == colony::ProjectileHitKind::None)
+	{
+		return false;  // the sky: nowhere to land
+	}
+	OutSim = FVector2D(Hit.x, Hit.y);
+	OutWorld = Bridge->GetWorldOrigin() + FVector(Hit.x, Hit.y, Hit.z) * 100.0;
+	return true;
+}
+
 bool AProtagonistPawn::TryJet()
 {
+	if (bJetAiming)
+	{
+		StopJetAim();
+		return true;
+	}
 	const USimSubsystem* Bridge = GetBridge();
 	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Actor = Pawns && Thing != colony::kNoEntity ? Pawns->FindPawn(Thing) : nullptr;
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
-	if (!Actor || !View || View->jumpPackFuel < 0.0f || View->riding != 0 || Bridge->GetSpeed() == 0)
+	if (!Actor || !View || View->jumpPackFuel <= 0.0f || View->riding != 0 || Bridge->GetSpeed() == 0)
 	{
 		return false;
 	}
-	if (View->traverse.kind != colony::TraverseKind::None && View->traverse.kind != colony::TraverseKind::Drop)
-	{
-		return false;  // mid-vault or -climb (the sim refuses it too)
-	}
-	const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
-	FVector Aim;
-	const float Rad = FMath::DegreesToRadians(Yaw);
-	const FVector2D Ahead(View->x + FMath::Cos(Rad) * 24.0f, View->y + FMath::Sin(Rad) * 24.0f);
-	FVector2D Target = Ahead;
-	if (Fight && Fight->ComputeAimPoint(Aim))
-	{
-		const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
-		Target = FVector2D(Sim.X, Sim.Y);
-		// Looking at your own feet or the sky (no point, or one under 3 m off): straight ahead as far as the pack goes
-		// instead (the sim refuses a burst under a metre, which read as "nothing happens").
-		if (FVector2D::Distance(Target, FVector2D(View->x, View->y)) < 3.0)
-		{
-			Target = Ahead;
-		}
-	}
-	JetTarget = Target;
-	bJetWanted = true;
+	bJetAiming = true;
+	Rim3DKeys::SetSuppressed(ERim3DAction::Attack, true);
+	Rim3DKeys::SetSuppressed(ERim3DAction::AimBlock, true);
 	return true;
+}
+
+void AProtagonistPawn::StopJetAim()
+{
+	if (bJetAiming)
+	{
+		Rim3DKeys::SetSuppressed(ERim3DAction::Attack, false);
+		Rim3DKeys::SetSuppressed(ERim3DAction::AimBlock, false);
+	}
+	bJetAiming = false;
+}
+
+void AProtagonistPawn::TickJetAim()
+{
+	if (!bJetAiming)
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	APlayerController* PC = GetPlayerController();
+	if (!View || !PC || View->jumpPackFuel <= 0.0f || View->riding != 0 || View->downed || View->dead)
+	{
+		StopJetAim();
+		return;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton) || PC->WasInputKeyJustPressed(EKeys::Escape))
+	{
+		StopJetAim();
+		return;
+	}
+	FVector2D Target;
+	FVector World;
+	const bool bPoint = JetAimPoint(Target, World);
+	if (bPoint)
+	{
+		// The ring on the ground where it lands, and a faint line up so it reads from far off (WoW's heroic leap).
+		const FColor Ring(90, 200, 255);
+		DrawDebugCircle(GetWorld(), World + FVector(0.0, 0.0, 8.0), 130.0f, 40, Ring, false, -1.0f, SDPG_World, 6.0f, FVector(1.0, 0.0, 0.0),
+			FVector(0.0, 1.0, 0.0), false);
+		DrawDebugCircle(GetWorld(), World + FVector(0.0, 0.0, 8.0), 40.0f, 20, Ring, false, -1.0f, SDPG_World, 4.0f, FVector(1.0, 0.0, 0.0),
+			FVector(0.0, 1.0, 0.0), false);
+	}
+	if (bPoint && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && FVector2D::Distance(Target, FVector2D(View->x, View->y)) >= 1.5)
+	{
+		JetTarget = Target;
+		bJetWanted = true;
+		StopJetAim();
+	}
 }
 
 bool AProtagonistPawn::TakeJetRequest(FVector2D& OutTarget)
@@ -469,6 +532,10 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		if (!bUnstucking && WasPressed(PC, ERim3DAction::JetPack) && !PC->IsInputKeyDown(EKeys::LeftShift) && !PC->IsInputKeyDown(EKeys::RightShift))
 		{
 			TryJet();
+		}
+		if (!bUnstucking)
+		{
+			TickJetAim();
 		}
 		if (WasPressed(PC, ERim3DAction::SwitchMode))
 		{

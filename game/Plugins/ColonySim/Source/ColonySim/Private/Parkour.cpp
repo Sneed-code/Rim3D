@@ -1100,8 +1100,10 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
     const float uy = dy / len;
     len = std::min(len, spec.range);
     const float ceiling = fromZ + spec.maxRise;
-    // From the furthest spot back toward the pawn: the first one it can land on with a way there it can clear.
-    for (float d = len; d >= 1.0f; d -= 0.5f) {
+    // From the furthest spot back toward the pawn: the first one it can land on with a way there it can clear. A long leap
+    // (a heroic leap across the map) tries at most ~80 spots, each checked along the whole way.
+    const float back = std::max(0.5f, len / 80.0f);
+    for (float d = len; d >= 1.0f; d -= back) {
         const float px = pos.x + ux * d;
         const float py = pos.y + uy * d;
         int lv = 0;
@@ -1118,7 +1120,7 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
             continue;
         }
         // The arc over everything under the way: what stands there (its top) must stay `clearance` under the feet.
-        float arc = spec.minArc;
+        float arc = std::max(spec.minArc, std::min(spec.maxRise, d * spec.arcPerMetre));
         bool blocked = false;
         const int samples = std::max(2, static_cast<int>(d / 0.5f));
         for (int i = 1; i < samples; ++i) {
@@ -1140,6 +1142,9 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
             continue;
         }
         const float flightSeconds = std::max(0.6f, std::max(d / std::max(1.0f, spec.speed), 2.0f * std::sqrt(2.0f * arc / rules_.gravity) * 0.6f));
+        if (flightSeconds > spec.maxSeconds) {
+            continue;  // not enough fuel to fly that far: a nearer spot
+        }
         Traverse t;
         t.kind = TraverseKind::Jet;
         t.landing = LandingKind::Crouch;
