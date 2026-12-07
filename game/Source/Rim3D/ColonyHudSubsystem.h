@@ -297,7 +297,7 @@ private:
 	void DrawPeopleJewellery(CreatorPeople::FLook& Look, const CreatorPeople::FLook& Full, bool& bLive, bool& bSend, float Scale);
 	void DrawPeopleLooks(const colony::Sim& Sim, colony::Entity Picked, int32 Slot, bool bYou, float Scale);
 	/** The looks' expression viewer: the drop-down, the wheel, the loop tick (CreatorPeople::ShowExpression). */
-	void DrawPeopleExpressions(const colony::Sim& Sim, colony::Entity Picked, float Scale);
+	void DrawPeopleExpressions(const colony::Sim& Sim, colony::Entity Picked, float Scale, bool bMetaHuman);
 	void DrawTraitShop(const colony::Sim& Sim, const colony::Colonist& Colonist, int32 Slot, float Scale);
 
 	// The learning helper (ColonyHudLessons.cpp).

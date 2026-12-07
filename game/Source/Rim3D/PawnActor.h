@@ -135,6 +135,8 @@ public:
 	void SyncGarmentMorphs();
 	/** The garment names each worn piece is drawn as on a MakeHuman body (one cut of its `visual.cuts`), by item; empty on a MetaHuman. */
 	const TMap<uint32, FString>& GetGarmentCuts() const { return GarmentCuts; }
+	/** The rigid packs worn on the back now (`visual.backProp`: a jump pack), for the holsters to lie over. */
+	void GetBackProps(TArray<const UStaticMeshComponent*>& Out) const;
 	/** A hat or helmet is drawn on this MakeHuman body (its strand hair should take the under-a-hat groom). */
 	bool WearsDrawnHeadwear() const { return bHeadwearDrawn; }
 	uint64 GetApparelKey() const { return ApparelKey; }

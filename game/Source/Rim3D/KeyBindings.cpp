@@ -416,6 +416,55 @@ namespace Rim3DKeys
 		}
 	}
 
+	// sneed 2026-12-08: "set an option in menu settings to hide holstered weapons (on your character) and for other pawns as a
+	// separate option, not on by default". Read once, then kept (asked every frame for every pawn).
+	static int32 GHideOwnHolstered = -1;
+	static int32 GHideOthersHolstered = -1;
+
+	static bool KeyBindCachedBool(int32& Cache, const TCHAR* Key)
+	{
+		if (Cache < 0)
+		{
+			bool bEnabled = false;
+			if (GConfig)
+			{
+				GConfig->GetBool(KeyBindSection, Key, bEnabled, GGameUserSettingsIni);
+			}
+			Cache = bEnabled ? 1 : 0;
+		}
+		return Cache != 0;
+	}
+
+	static void KeyBindSetCachedBool(int32& Cache, const TCHAR* Key, bool bEnabled)
+	{
+		Cache = bEnabled ? 1 : 0;
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, Key, bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	bool IsHideOwnHolsteredEnabled()
+	{
+		return KeyBindCachedBool(GHideOwnHolstered, TEXT("HideOwnHolstered"));
+	}
+
+	void SetHideOwnHolsteredEnabled(bool bEnabled)
+	{
+		KeyBindSetCachedBool(GHideOwnHolstered, TEXT("HideOwnHolstered"), bEnabled);
+	}
+
+	bool IsHideOthersHolsteredEnabled()
+	{
+		return KeyBindCachedBool(GHideOthersHolstered, TEXT("HideOthersHolstered"));
+	}
+
+	void SetHideOthersHolsteredEnabled(bool bEnabled)
+	{
+		KeyBindSetCachedBool(GHideOthersHolstered, TEXT("HideOthersHolstered"), bEnabled);
+	}
+
 	bool IsCapturing()
 	{
 		return GKeyBindCapture.IsValid();
@@ -446,6 +495,16 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Show the centre dot without a ranged weapon too (off: only with a gun or bow in hand)", &bAlwaysDot))
 		{
 			SetAlwaysCrosshairEnabled(bAlwaysDot);
+		}
+		bool bHideOwn = IsHideOwnHolsteredEnabled();
+		if (ImGui::Checkbox("Hide your own holstered weapons (the ones on your back and hips, not the one in your hands)", &bHideOwn))
+		{
+			SetHideOwnHolsteredEnabled(bHideOwn);
+		}
+		bool bHideOthers = IsHideOthersHolsteredEnabled();
+		if (ImGui::Checkbox("Hide everyone else's holstered weapons", &bHideOthers))
+		{
+			SetHideOthersHolsteredEnabled(bHideOthers);
 		}
 		ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Click a key, then press the new one. Esc cancels.");
 		FString LastGroup;

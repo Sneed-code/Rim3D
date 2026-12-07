@@ -40,6 +40,13 @@
       "clump": 0.1, "clump_size": 0.006, "wave": 0.0, "frizz": 0.0004, "u_cut": 0.0,
       "width_root": 0.00007, "width_tip": 0.00005, "fringe": 0.0
     },
+    "Twintails": {
+      "count": 50000, "to": "mid_back", "part": "gather", "segments": 64,
+      "lift": 0.004, "volume": 0.004, "stiffness": 0.7, "gravity": 0.3, "back": 0.0,
+      "gather": {"up": 0.012, "back": 0.0, "band": 0.011, "tail_spread": 0.028, "twin": {"side": 0.9, "behind": 0.3}},
+      "clump": 0.45, "clump_size": 0.01, "wave": 0.0, "frizz": 0.0012, "u_cut": 0.02,
+      "width_root": 0.00008, "width_tip": 0.00004, "fringe": 0.0
+    },
     "Braid": {
       "count": 30000, "to": "waist", "part": "gather", "segments": 200,
       "lift": 0.006, "volume": 0.004, "stiffness": 0.70, "gravity": 0.30, "back": 0.0,

@@ -5,6 +5,8 @@
 #include "GroomAsset.h"
 #include "GroomComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "PawnFaces.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
@@ -1190,23 +1192,60 @@ float StrandHairMelanin(float Luminance)
 	return 0.0f;
 }
 
-void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair)
+namespace
+{
+	/** The hair material's own value of a colour parameter (what an undyed head goes back to). */
+	FLinearColor StrandHairDefaultColour(UGroomComponent* Groom, FName Name, const FLinearColor& Fallback)
+	{
+		FLinearColor Value = Fallback;
+		if (UMaterialInterface* Material = Groom->GetMaterial(0))
+		{
+			if (UMaterialInterface* Parent = Cast<UMaterialInstanceDynamic>(Material) ? Cast<UMaterialInstanceDynamic>(Material)->Parent.Get() : Material)
+			{
+				Parent->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value);
+			}
+		}
+		return Value;
+	}
+
+	void StrandHairSetOn(UGroomComponent* Groom, const FLinearColor& Hair, const FStrandHairTint& Tint)
+	{
+		// The MetaHuman hair material is coloured by melanin and redness (as ASimPawnActor does for the MetaHuman grooms).
+		const float Melanin = StrandHairMelanin(Hair.GetLuminance());
+		const float Redness = FMath::Clamp((Hair.R - Hair.B) / FMath::Max(Hair.R, 0.01f), 0.0f, 1.0f) * 0.8f;
+		Groom->SetScalarParameterValueOnMaterials(TEXT("HairMelanin"), Melanin);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("HairRedness"), Redness);
+		// Sun-lightened ends: the same hair with far less melanin at the tips, a touch more red (sun bleaches brown to gold).
+		Groom->SetScalarParameterValueOnMaterials(TEXT("OmbreIntensity"), Tint.Ombre);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("OmbreMelanin"), Melanin * 0.35f);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("OmbreRedness"), FMath::Min(1.0f, Redness + 0.1f));
+		Groom->SetScalarParameterValueOnMaterials(TEXT("OmbreShift"), 0.45f);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("OmbreContrast"), 0.35f);
+		// Streaks: single lighter strands through it.
+		Groom->SetScalarParameterValueOnMaterials(TEXT("HighlightsIntensity"), Tint.Streaks);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("HighlightsMelanin"), Melanin * 0.3f);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("HighlightsRedness"), Redness);
+		Groom->SetScalarParameterValueOnMaterials(TEXT("HighlightsBlending"), 0.5f);
+		// Dye: the material's dye colour, or its own (no dye) again.
+		for (const TCHAR* Name : {TEXT("hairDye"), TEXT("HairDyeColor"), TEXT("DyeColor")})
+		{
+			Groom->SetColorParameterValueOnMaterials(Name, Tint.bDyed ? Tint.Dye : StrandHairDefaultColour(Groom, Name, FLinearColor::White));
+		}
+	}
+}
+
+void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair, const FStrandHairTint& Tint)
 {
 	if (!Groom)
 	{
 		return;
 	}
-	// The MetaHuman hair material is coloured by melanin and redness (as ASimPawnActor does for the MetaHuman grooms).
-	const float Melanin = StrandHairMelanin(Hair.GetLuminance());
-	const float Redness = FMath::Clamp((Hair.R - Hair.B) / FMath::Max(Hair.R, 0.01f), 0.0f, 1.0f) * 0.8f;
-	Groom->SetScalarParameterValueOnMaterials(TEXT("HairMelanin"), Melanin);
-	Groom->SetScalarParameterValueOnMaterials(TEXT("HairRedness"), Redness);
+	StrandHairSetOn(Groom, Hair, Tint);
 	for (USceneComponent* Child : Groom->GetAttachChildren())
 	{
 		if (UGroomComponent* Under = Cast<UGroomComponent>(Child))
 		{
-			Under->SetScalarParameterValueOnMaterials(TEXT("HairMelanin"), Melanin);  // the undercoat
-			Under->SetScalarParameterValueOnMaterials(TEXT("HairRedness"), Redness);
+			StrandHairSetOn(Under, Hair, Tint);  // the undercoat
 		}
 	}
 }
@@ -1248,7 +1287,7 @@ namespace
 }
 
 void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Base, const FString& CreatorStyle, const FLinearColor& Colour,
-	const TArray<int32>& WigSections, bool bUnderHat)
+	const TArray<int32>& WigSections, bool bUnderHat, const FStrandHairTint& Tint)
 {
 	if (!Body)
 	{
@@ -1285,7 +1324,7 @@ void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Bas
 		Found->Body = Body;
 	}
 	// The creator's apply calls this often with nothing changed: then only the wig it just showed is hidden again.
-	const bool bSame = Found->Groom.Get() == Groom && Found->Colour.Equals(Colour) && Found->WigSections == WigSections && Found->Base.IsValid();
+	const bool bSame = Found->Groom.Get() == Groom && Found->Colour.Equals(Colour) && Found->Tint == Tint && Found->WigSections == WigSections && Found->Base.IsValid();
 	if (bSame)
 	{
 		if (Found->bStrands)
@@ -1294,7 +1333,7 @@ void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Bas
 		}
 		return;
 	}
-	const bool bNewColour = !Found->Colour.Equals(Colour);
+	const bool bNewColour = !Found->Colour.Equals(Colour) || Found->Tint != Tint;
 	Found->Groom = Groom;
 	if (!Found->Base.IsValid() || !Found->Base->GetName().EndsWith(Base))
 	{
@@ -1302,12 +1341,13 @@ void UStrandHairSubsystem::Want(USkeletalMeshComponent* Body, const FString& Bas
 			LOAD_NoWarn | LOAD_Quiet);
 	}
 	Found->Colour = Colour;
+	Found->Tint = Tint;
 	Found->WigSections = WigSections;
 	if (Found->bStrands)
 	{
 		if (bNewColour)
 		{
-			StrandHairSetColour(Found->Strands.Get(), Colour);
+			StrandHairSetColour(Found->Strands.Get(), Colour, Found->Tint);
 		}
 		Show(*Found, true);  // the wig the apply just showed goes again
 	}
@@ -1375,7 +1415,7 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 		}
 		else if (!Wearer.bStrands)
 		{
-			StrandHairSetColour(Strands, Wearer.Colour);  // on coming into view; Want sets a changed colour
+			StrandHairSetColour(Strands, Wearer.Colour, Wearer.Tint);  // on coming into view; Want sets a changed colour
 			// From the shape it was grown in: a groom shown again (or a new style on the same component) kept whatever its
 			// simulation last had, from another style or from before the body moved or turned while it was hidden.
 			Strands->ResetSimulation();

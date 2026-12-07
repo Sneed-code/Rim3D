@@ -893,6 +893,14 @@ def grow(body, style, rng, count_scale):
             w_scale = 1.0 + rng.normal(0, 0.02)
         else:
             g_centre = body.skull + np.array([0.0, body.skull_r + gather["back"], gather["up"]])
+            twin = gather.get("twin")
+            if twin:
+                # Twin tails (pigtails, sneed 2026-12-08): a parting down the middle, each strand combed to the band on its
+                # own side of the head, above and a little behind the ear, and the two tails hanging from there.
+                side = np.where(roots[:, 0] >= body.skull[0], 1.0, -1.0)
+                g_centre = body.skull[None, :] + np.c_[side * body.skull_r * twin["side"],
+                                                         np.full(n, body.skull_r * twin["behind"] + gather["back"]),
+                                                         np.full(n, gather["up"])]
             disc = rng.normal(0, 1, (n, 2))
             disc = disc / np.linalg.norm(disc, axis=1, keepdims=True) * np.sqrt(rng.random(n))[:, None]
         band_target = g_centre + np.c_[disc[:, 0] * gather["band"], np.zeros(n), disc[:, 1] * gather["band"]]

@@ -49,8 +49,27 @@ UGroomAsset* StrandHairFindGrown(const FString& Base, const FString& CreatorStyl
  *  skull change grow_hair.py measured per slider, game/Saved/Grooms/<base>/grooms.json). Existing is reused if given. */
 UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset* Groom, const USkeletalMesh* Base, UGroomComponent* Existing);
 
-/** The pawn's hair colour (linear) on a groom's MetaHuman hair material (melanin and redness). */
-void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair);
+/**
+ * Natural colour and dye on top of the hair colour (sneed 2026-12-08, t2: sun-lightened ends and streaks, "accepts dyes";
+ * a colour setting, no new hair): the MetaHuman hair material's own ombre (towards the tips), highlights (streaks) and
+ * dye colour. All off by default.
+ */
+struct FStrandHairTint
+{
+	float Ombre = 0.0f;    // 0 .. 1: the ends lighter than the roots, as sun does
+	float Streaks = 0.0f;  // 0 .. 1: lighter strands through it
+	bool bDyed = false;
+	FLinearColor Dye = FLinearColor::White;  // linear
+
+	bool operator==(const FStrandHairTint& Other) const
+	{
+		return Ombre == Other.Ombre && Streaks == Other.Streaks && bDyed == Other.bDyed && (!bDyed || Dye.Equals(Other.Dye));
+	}
+	bool operator!=(const FStrandHairTint& Other) const { return !(*this == Other); }
+};
+
+/** The pawn's hair colour (linear) on a groom's MetaHuman hair material (melanin and redness), with its tint. */
+void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair, const FStrandHairTint& Tint = FStrandHairTint());
 /** The MetaHuman hair material's melanin (1 black .. 0 white) for a hair colour's linear luminance: black 1, brown 0.64,
  *  light brown 0.43, blond 0.2, platinum 0.08, the Drow's white 0. */
 float StrandHairMelanin(float Luminance);
@@ -74,7 +93,7 @@ public:
 	 *  person wears a hat or helmet that leaves hair showing (the style's under-a-hat groom); one that covers all the
 	 *  hair should pass an empty style. */
 	void Want(USkeletalMeshComponent* Body, const FString& Base, const FString& CreatorStyle, const FLinearColor& Colour, const TArray<int32>& WigSections,
-		bool bUnderHat = false);
+		bool bUnderHat = false, const FStrandHairTint& Tint = FStrandHairTint());
 
 	/** Body's strands handed over (a severed head takes them with it, still simulated): the groom, which this
 	 *  subsystem no longer moves, hides or resets; null if Body wears none now. */
@@ -104,6 +123,7 @@ private:
 		TWeakObjectPtr<const USkeletalMesh> Base;
 		TWeakObjectPtr<UGroomComponent> Strands;
 		FLinearColor Colour = FLinearColor::Black;
+		FStrandHairTint Tint;
 		TArray<int32> WigSections;
 		bool bStrands = false;
 		uint32 ClothKey = 0;  // the outfit (garments and puff) the strands' collision was made for

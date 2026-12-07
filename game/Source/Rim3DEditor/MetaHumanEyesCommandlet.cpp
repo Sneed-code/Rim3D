@@ -12,6 +12,9 @@
 #include "Materials/MaterialExpressionFunctionInput.h"
 #include "Materials/MaterialExpressionStaticBoolParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionTextureSampleParameterCube.h"
+#include "Engine/TextureCube.h"
 #include "Materials/MaterialFunction.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Misc/PackageName.h"
@@ -69,6 +72,12 @@ namespace
 			{
 				return true;
 			}
+			// A sample with nothing in its coordinates reads UV 0 by itself.
+			if (const UMaterialExpressionTextureSample* Sample = Cast<UMaterialExpressionTextureSample>(Expr);
+				Sample && !Sample->Coordinates.Expression && Sample->ConstCoordinate == 0 && !Cast<UMaterialExpressionTextureSampleParameterCube>(Sample))
+			{
+				return true;
+			}
 			if (UMaterialExpressionMaterialFunctionCall* Call = Cast<UMaterialExpressionMaterialFunctionCall>(Expr); Call && MhEyesHasTexCoord(Call->MaterialFunction, Seen))
 			{
 				return true;
@@ -81,7 +90,8 @@ namespace
 	{
 		IAssetTools& Tools;
 		TMap<UMaterialFunctionInterface*, UMaterialFunction*> Copies;
-		int32 Moved = 0;
+		int32 MovedCount = 0;
+		int32 ImplicitCount = 0;
 
 		// The scale: a parameter in the material; inside a function a constant (functions cannot read material parameters
 		// by name without exposing an input, and the scale is fixed by the two layouts).
@@ -95,6 +105,32 @@ namespace
 				return P;
 			}
 			return nullptr;
+		}
+
+		// A node that turns MakeHuman's eye UV (from `Coord`) into MetaHuman's.
+		UMaterialExpressionCustom* Moved(UObject* Graph, UMaterialExpression* Coord, UMaterialExpression* ScaleNode)
+		{
+			auto* Custom = MhEyesMake<UMaterialExpressionCustom>(Graph, Coord->MaterialExpressionEditorX + 150, Coord->MaterialExpressionEditorY);
+			Custom->Description = TEXT("MakeHuman eye UV to MetaHuman eye UV");
+			Custom->OutputType = CMOT_Float2;
+			Custom->Code = TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\nreturn float2(0.5, 0.5) + (UV - c) * Scale;");
+			Custom->Inputs.Reset();
+			FCustomInput& UV = Custom->Inputs.AddDefaulted_GetRef();
+			UV.InputName = TEXT("UV");
+			UV.Input.Connect(0, Coord);
+			FCustomInput& ScaleIn = Custom->Inputs.AddDefaulted_GetRef();
+			ScaleIn.InputName = TEXT("Scale");
+			if (ScaleNode)
+			{
+				ScaleIn.Input.Connect(0, ScaleNode);
+			}
+			else
+			{
+				// In a function: a constant node.
+				Custom->Code = FString::Printf(TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\nreturn float2(0.5, 0.5) + (UV - c) * %.5f;"), MhEyesUVScale);
+				Custom->Inputs.SetNum(1);
+			}
+			return Custom;
 		}
 
 		void Fix(UObject* Graph)
@@ -145,26 +181,7 @@ namespace
 				{
 					ScaleNode = Scale(Graph);
 				}
-				auto* Custom = MhEyesMake<UMaterialExpressionCustom>(Graph, Coord->MaterialExpressionEditorX + 150, Coord->MaterialExpressionEditorY);
-				Custom->Description = TEXT("MakeHuman eye UV to MetaHuman eye UV");
-				Custom->OutputType = CMOT_Float2;
-				Custom->Code = TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\nreturn float2(0.5, 0.5) + (UV - c) * Scale;");
-				Custom->Inputs.Reset();
-				FCustomInput& UV = Custom->Inputs.AddDefaulted_GetRef();
-				UV.InputName = TEXT("UV");
-				UV.Input.Connect(0, Coord);
-				FCustomInput& ScaleIn = Custom->Inputs.AddDefaulted_GetRef();
-				ScaleIn.InputName = TEXT("Scale");
-				if (ScaleNode)
-				{
-					ScaleIn.Input.Connect(0, ScaleNode);
-				}
-				else
-				{
-					// In a function: a constant node.
-					Custom->Code = FString::Printf(TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\nreturn float2(0.5, 0.5) + (UV - c) * %.5f;"), MhEyesUVScale);
-					Custom->Inputs.SetNum(1);
-				}
+				UMaterialExpressionCustom* Custom = Moved(Graph, Coord, ScaleNode);
 				// Everything that read the coordinate reads the moved one.
 				for (UMaterialExpression* Other : MhEyesExpressions(Graph))
 				{
@@ -190,7 +207,32 @@ namespace
 						}
 					}
 				}
-				++Moved;
+				++MovedCount;
+			}
+			// Texture samples with nothing in their coordinates read the mesh's UV 0 by themselves (sneed 2026-12-08 eyes1:
+			// the eyes came out pink and blank; MetaHuman's mid-plane displacement and eye direction maps, the baked sclera
+			// and others sample that way, so they read MakeHuman's layout): they get the moved UV too.
+			UMaterialExpressionCustom* Implicit = nullptr;
+			for (UMaterialExpression* Expr : Before)
+			{
+				UMaterialExpressionTextureSample* Sample = Cast<UMaterialExpressionTextureSample>(Expr);
+				if (!Sample || Sample->Coordinates.Expression || Sample->ConstCoordinate != 0 || Cast<UMaterialExpressionTextureSampleParameterCube>(Sample) ||
+					(Sample->Texture && Sample->Texture->IsA<UTextureCube>()))
+				{
+					continue;
+				}
+				if (!Implicit)
+				{
+					if (Cast<UMaterial>(Graph) && !ScaleNode)
+					{
+						ScaleNode = Scale(Graph);
+					}
+					auto* Coord = MhEyesMake<UMaterialExpressionTextureCoordinate>(Graph, Sample->MaterialExpressionEditorX - 400, Sample->MaterialExpressionEditorY);
+					Coord->CoordinateIndex = 0;
+					Implicit = Moved(Graph, Coord, ScaleNode);
+				}
+				Sample->Coordinates.Connect(0, Implicit);
+				++ImplicitCount;
 			}
 		}
 	};
@@ -259,7 +301,7 @@ int32 UMetaHumanEyesCommandlet::Main(const FString& Params)
 	}
 	Instance->PostEditChange();
 	MhEyesSave(Instance);
-	UE_LOG(LogMetaHumanEyes, Display, TEXT("MetaHumanEyes: %s with %d texture coordinates moved, %d functions copied; %s"), *Material->GetPathName(), Fixer.Moved,
-		Fixer.Copies.Num(), *Instance->GetPathName());
+	UE_LOG(LogMetaHumanEyes, Display, TEXT("MetaHumanEyes: %s with %d texture coordinates moved, %d samples given the moved UV, %d functions copied; %s"), *Material->GetPathName(),
+		Fixer.MovedCount, Fixer.ImplicitCount, Fixer.Copies.Num(), *Instance->GetPathName());
 	return 0;
 }

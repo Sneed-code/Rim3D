@@ -196,6 +196,8 @@ namespace
 		{"Updo", TEXT("short02|ponytail01"), ECreatorHairWear::Women, 0.8f},
 		{"Braided updo", TEXT("braid01|short02"), ECreatorHairWear::Women, 0.6f},
 		{"Buns", TEXT("short02|ponytail01"), ECreatorHairWear::Women, 0.6f},
+		// Twin tails (sneed 2026-12-08: "add pigtails / twin tails hair style for women"), grown by grow_hair.py.
+		{"Pigtails", TEXT("ponytail01|long01"), ECreatorHairWear::Women, 0.6f},
 	};
 	constexpr int32 CreatorHairStyleCount = UE_ARRAY_COUNT(CreatorHairStyles);
 	// Every hair mesh any style draws far off.
@@ -290,6 +292,20 @@ namespace
 		// Lips rounded and pushed forward (sipping, sucking, whistling): what "pout" was.
 		{"Sip", {{24, 0.80f}, {23, 0.60f}}},
 		{"Asleep", {{0, 1.00f}, {3, 1.00f}, {20, 0.05f}}},
+		// More (sneed 2026-12-08: "add more emotions"); ARKit versions in PawnExpressions.h by the same names.
+		{"Laugh", {{15, 1.00f}, {20, 0.45f}, {26, 0.40f}, {2, 0.50f}, {5, 0.50f}, {8, 0.20f}, {12, 0.20f}}},
+		{"Smirk", {{15, 0.40f}, {2, 0.15f}, {11, 0.20f}}},
+		{"Contempt", {{15, 0.25f}, {14, 0.25f}, {33, 0.15f}, {2, 0.15f}, {5, 0.15f}}},
+		{"Wink", {{0, 1.00f}, {15, 0.50f}, {2, 0.20f}}},
+		{"Kiss", {{24, 0.90f}, {23, 0.50f}, {0, 0.55f}, {3, 0.55f}}},
+		{"Confused", {{6, 0.50f}, {11, 0.50f}, {12, 0.30f}, {14, 0.20f}}},
+		{"Suspicious", {{2, 0.60f}, {5, 0.60f}, {6, 0.35f}, {10, 0.35f}, {14, 0.30f}}},
+		{"Bored", {{0, 0.35f}, {3, 0.35f}, {16, 0.15f}}},
+		{"Tired", {{0, 0.50f}, {3, 0.50f}, {8, 0.30f}, {12, 0.30f}, {16, 0.15f}}},
+		{"Determined", {{6, 0.45f}, {10, 0.45f}, {2, 0.30f}, {5, 0.30f}, {14, 0.50f}}},
+		{"Shocked", {{9, 1.00f}, {13, 1.00f}, {1, 1.00f}, {4, 1.00f}, {20, 0.70f}}},
+		{"Flirty", {{15, 0.50f}, {2, 0.30f}, {5, 0.30f}, {7, 0.20f}, {11, 0.20f}}},
+		{"Crying", {{8, 0.90f}, {12, 0.90f}, {16, 0.70f}, {25, 0.30f}, {2, 0.50f}, {5, 0.50f}, {20, 0.15f}}},
 	};
 	// The facial capture's emotions (assets/face_mocap/clips.json), for the Face tab's test; 0 is off.
 	const char* const CreatorLiveEmotions[] = {"off", "neutral", "happiness", "anger", "sadness", "contempt", "surprise", "fear", "disgust"};
@@ -579,6 +595,12 @@ namespace
 		float PubicLow = 0.0f;
 		float Skin[3] = {0.91f, 0.80f, 0.75f};
 		float Hair[3] = {0.10f, 0.08f, 0.07f};
+		// Natural colour and dye over it (sneed 2026-12-08, t2; StrandHair.h FStrandHairTint): sun-lightened ends, lighter
+		// streaks, and a dye colour (sRGB) when dyed. Off unless picked.
+		float HairOmbre = 0.0f;
+		float HairStreaks = 0.0f;
+		bool bHairDyed = false;
+		float HairDye[3] = {1.0f, 1.0f, 1.0f};
 		bool bOwnPubicColour = false;  // else a little darker than the head hair, as is usual
 		float PubicHair[3] = {0.07f, 0.055f, 0.05f};
 		// Beast-Strain fur (cat ears and tail): the body hair's colour with a shade of its own, or a colour of its own.
@@ -1191,6 +1213,8 @@ namespace
 		const auto Linear = [](const float* C) { return FLinearColor::FromSRGBColor(FLinearColor(C[0], C[1], C[2]).ToFColor(false)); };
 		const float PubicDefault[3] = {P.Hair[0] * 0.72f, P.Hair[1] * 0.70f, P.Hair[2] * 0.70f};
 		const FLinearColor HairColour = Linear(P.Hair);
+		// The wig further off shows a dyed head in its dye (the strands up close blend it in the hair material).
+		const FLinearColor WigColour = P.bHairDyed ? Linear(P.HairDye) * 0.6f + HairColour * 0.4f : HairColour;
 		const FLinearColor PubicColour = Linear(P.bOwnPubicColour ? P.PubicHair : PubicDefault);
 		// Eyelashes (sneed 2026-11-28: "regular lashes should just be black ... platinum is a drow feature"): near black with
 		// a hint of the hair's colour (an auburn or blond person's lashes are a very dark brown), the hair's own colour only
@@ -1219,7 +1243,7 @@ namespace
 			}
 			if (Dynamic)
 			{
-				Dynamic->SetVectorParameterValue(TEXT("Tint"), bPubic ? PubicColour : (bLash ? LashTint : (bBrow ? HairColour * 0.8f : HairColour)));
+				Dynamic->SetVectorParameterValue(TEXT("Tint"), bPubic ? PubicColour : (bLash ? LashTint : (bBrow ? HairColour * 0.8f : WigColour)));
 			}
 		}
 		// Only the chosen jewellery shows, in its metal.
@@ -1374,8 +1398,13 @@ namespace
 			FString Base = Mesh->GetSkeletalMeshAsset() ? Mesh->GetSkeletalMeshAsset()->GetName() : FString();
 			Base.RemoveFromStart(TEXT("SK_MH_"));
 			// Under a drawn hat or helmet (or with -CreatorHairHat) the under-a-hat version: pressed flat above the brim, hanging below it.
+			FStrandHairTint Tint;
+			Tint.Ombre = P.HairOmbre;
+			Tint.Streaks = P.HairStreaks;
+			Tint.bDyed = P.bHairDyed;
+			Tint.Dye = Linear(P.HairDye);
 			Strands->Want(Mesh, Base, bGroom || !Chosen.Wigs ? FString() : FString(UTF8_TO_TCHAR(Chosen.Label)), HairColour, WigSections,
-				Pawn.WearsDrawnHeadwear() || FParse::Param(FCommandLine::Get(), TEXT("CreatorHairHat")));
+				Pawn.WearsDrawnHeadwear() || FParse::Param(FCommandLine::Get(), TEXT("CreatorHairHat")), Tint);
 		}
 		// The panel's colour is as seen (sRGB); the skin material takes it linear, as FSimPawnLooks::Skin is.
 		const FLinearColor Skin = FLinearColor::FromSRGBColor(FLinearColor(P.Skin[0], P.Skin[1], P.Skin[2]).ToFColor(false));
@@ -2920,6 +2949,12 @@ namespace
 		P.Hair[0] = Look.Get(TEXT("hairR"), P.Hair[0]);
 		P.Hair[1] = Look.Get(TEXT("hairG"), P.Hair[1]);
 		P.Hair[2] = Look.Get(TEXT("hairB"), P.Hair[2]);
+		P.HairOmbre = FMath::Clamp(Look.Get(TEXT("hairOmbre"), P.HairOmbre), 0.0f, 1.0f);
+		P.HairStreaks = FMath::Clamp(Look.Get(TEXT("hairStreaks"), P.HairStreaks), 0.0f, 1.0f);
+		P.bHairDyed = Look.Get(TEXT("dye"), 0.0f) > 0.5f;
+		P.HairDye[0] = Look.Get(TEXT("dyeR"), P.HairDye[0]);
+		P.HairDye[1] = Look.Get(TEXT("dyeG"), P.HairDye[1]);
+		P.HairDye[2] = Look.Get(TEXT("dyeB"), P.HairDye[2]);
 		CreatorSetSkin(P, Look.Get(TEXT("skinR"), P.Skin[0]), Look.Get(TEXT("skinG"), P.Skin[1]), Look.Get(TEXT("skinB"), P.Skin[2]));
 		if (Look.Values.Contains(TEXT("irisR")))
 		{
@@ -3106,6 +3141,9 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("hairR"), P.Hair[0]);
 	Keep(TEXT("hairG"), P.Hair[1]);
 	Keep(TEXT("hairB"), P.Hair[2]);
+	Keep(TEXT("hairOmbre"), P.HairOmbre);
+	Keep(TEXT("hairStreaks"), P.HairStreaks);
+	Keep(TEXT("dye"), P.bHairDyed ? 1.0f : 0.0f);
 	Keep(TEXT("skinR"), P.Skin[0]);
 	Keep(TEXT("skinG"), P.Skin[1]);
 	Keep(TEXT("skinB"), P.Skin[2]);
@@ -3148,14 +3186,15 @@ namespace
 	// it (sneed 2026-12-03: "remove the (captured by actor) varieties of emotions they talk"); pawns still show them by
 	// mood in play (docs/design/faces-mocap.md).
 	constexpr int32 CreatorViewerMade = static_cast<int32>(UE_ARRAY_COUNT(CreatorExpressions)) - 1;
-	// After them, MetaHuman's own emotion loops (assets/face_mocap/mh_clips.json), the ones it has.
+	// Before them when "MetaHuman expressions" is ticked: MetaHuman's own emotion loops (assets/face_mocap/mh_clips.json), the ones it has.
 	struct FCreatorMhEmotion
 	{
 		const TCHAR* Label;
 		const TCHAR* Emotion;
 	};
-	const FCreatorMhEmotion CreatorMhEmotions[] = {{TEXT("Angry (MetaHuman)"), TEXT("mh_anger")}, {TEXT("Afraid (MetaHuman)"), TEXT("mh_fear")},
-		{TEXT("Happy (MetaHuman)"), TEXT("mh_happiness")}, {TEXT("Sad (MetaHuman)"), TEXT("mh_sadness")}, {TEXT("Surprised (MetaHuman)"), TEXT("mh_surprise")}};
+	const FCreatorMhEmotion CreatorMhEmotions[] = {{TEXT("Calm (MetaHuman)"), TEXT("mh_neutral")}, {TEXT("Angry (MetaHuman)"), TEXT("mh_anger")},
+		{TEXT("Afraid (MetaHuman)"), TEXT("mh_fear")}, {TEXT("Happy (MetaHuman)"), TEXT("mh_happiness")}, {TEXT("Sad (MetaHuman)"), TEXT("mh_sadness")},
+		{TEXT("Surprised (MetaHuman)"), TEXT("mh_surprise")}};
 	TArray<int32> CreatorMhViewerList()
 	{
 		TArray<int32> Out;
@@ -3170,59 +3209,82 @@ namespace
 		}
 		return Out;
 	}
-}
 
-int32 CreatorPeople::ExpressionCount()
-{
-	return CreatorViewerMade + CreatorMhViewerList().Num();
-}
-
-FString CreatorPeople::ExpressionLabel(int32 Index)
-{
-	if (Index >= 0 && Index < CreatorViewerMade)
+	/** A viewer index as a made expression (0 and up, CreatorExpressions minus Neutral) or a MetaHuman loop (-1 - its
+	 *  CreatorMhEmotions index). MetaHuman's loops come first when listed. False past the end. */
+	bool CreatorViewerEntry(int32 Index, bool bMetaHuman, int32& OutMade, int32& OutMh)
 	{
-		return UTF8_TO_TCHAR(CreatorExpressions[Index + 1].Name);
-	}
-	const TArray<int32> Mh = CreatorMhViewerList();
-	if (Mh.IsValidIndex(Index - CreatorViewerMade))
-	{
-		return CreatorMhEmotions[Mh[Index - CreatorViewerMade]].Label;
-	}
-	return FString();
-}
-
-void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn)
-{
-	if (Index >= 0 && Index < CreatorViewerMade)
-	{
-		TArray<TPair<FName, float>> Units;
-		// A body with ARKit's face shapes shows the expression's ARKit version on them (PawnExpressions.h), an older one
-		// MakeHuman's units.
-		const TArrayView<const FPawnArkitWeight> Arkit = PawnArkitExpression(CreatorExpressions[Index + 1].Name);
-		if (Pawn.HasArkitFace() && !Arkit.IsEmpty())
+		OutMade = INDEX_NONE;
+		OutMh = INDEX_NONE;
+		if (Index < 0)
 		{
-			for (const FPawnArkitWeight& Curve : Arkit)
-			{
-				Units.Emplace(FPawnFaceMocapLibrary::DirectMorph(Curve.Curve), Curve.Weight * FPawnFaceMocapLibrary::Get().GainOf(Curve.Curve));
-			}
+			return false;
 		}
-		else
+		const TArray<int32> Mh = bMetaHuman ? CreatorMhViewerList() : TArray<int32>();
+		if (Index < Mh.Num())
 		{
-			for (const TPair<int32, float>& Unit : CreatorExpressions[Index + 1].Units)
-			{
-				Units.Emplace(FName(*(FString(TEXT("Face_")) + CreatorUnits[Unit.Key])), Unit.Value);
-			}
+			OutMh = Mh[Index];
+			return true;
 		}
-		Pawn.ShowFacePreview(Units);
+		const int32 Made = Index - Mh.Num();
+		if (Made < CreatorViewerMade)
+		{
+			OutMade = Made;
+			return true;
+		}
+		return false;
+	}
+}
+
+int32 CreatorPeople::ExpressionCount(bool bMetaHuman)
+{
+	return CreatorViewerMade + (bMetaHuman ? CreatorMhViewerList().Num() : 0);
+}
+
+FString CreatorPeople::ExpressionLabel(int32 Index, bool bMetaHuman)
+{
+	int32 Made = INDEX_NONE;
+	int32 Mh = INDEX_NONE;
+	if (!CreatorViewerEntry(Index, bMetaHuman, Made, Mh))
+	{
+		return FString();
+	}
+	return Mh != INDEX_NONE ? FString(CreatorMhEmotions[Mh].Label) : FString(UTF8_TO_TCHAR(CreatorExpressions[Made + 1].Name));
+}
+
+void CreatorPeople::ShowExpression(int32 Index, ASimPawnActor& Pawn, bool bMetaHuman)
+{
+	int32 Made = INDEX_NONE;
+	int32 Mh = INDEX_NONE;
+	if (!CreatorViewerEntry(Index, bMetaHuman, Made, Mh))
+	{
+		Pawn.StopFacePreview();
 		return;
 	}
-	const TArray<int32> Mh = CreatorMhViewerList();
-	if (Mh.IsValidIndex(Index - CreatorViewerMade))
+	if (Mh != INDEX_NONE)
 	{
-		Pawn.ShowFacePreviewCaptured(FName(CreatorMhEmotions[Mh[Index - CreatorViewerMade]].Emotion));
+		Pawn.ShowFacePreviewCaptured(FName(CreatorMhEmotions[Mh].Emotion));
 		return;
 	}
-	Pawn.StopFacePreview();
+	TArray<TPair<FName, float>> Units;
+	// A body with ARKit's face shapes shows the expression's ARKit version on them (PawnExpressions.h), an older one
+	// MakeHuman's units.
+	const TArrayView<const FPawnArkitWeight> Arkit = PawnArkitExpression(CreatorExpressions[Made + 1].Name);
+	if (Pawn.HasArkitFace() && !Arkit.IsEmpty())
+	{
+		for (const FPawnArkitWeight& Curve : Arkit)
+		{
+			Units.Emplace(FPawnFaceMocapLibrary::DirectMorph(Curve.Curve), Curve.Weight * FPawnFaceMocapLibrary::Get().GainOf(Curve.Curve));
+		}
+	}
+	else
+	{
+		for (const TPair<int32, float>& Unit : CreatorExpressions[Made + 1].Units)
+		{
+			Units.Emplace(FName(*(FString(TEXT("Face_")) + CreatorUnits[Unit.Key])), Unit.Value);
+		}
+	}
+	Pawn.ShowFacePreview(Units);
 }
 
 int32 CreatorPeople::FaceShapeCount()

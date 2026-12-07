@@ -712,8 +712,11 @@ bool UWeaponDrawSubsystem::MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown
 // armour and long coats on the hips (WeaponHolster).
 static void WeaponHolsterBulk(const colony::DefDatabase& Defs, const colony::Snapshot& Snapshot, const colony::ThingView& View, float& OutTorso, float& OutHip)
 {
-	OutTorso = 0.5f;  // a shirt
-	OutHip = 0.5f;
+	// Bare skin to start (sneed 2026-12-08: with no clothes it lies close); a shirt or trousers add half a centimetre.
+	OutTorso = 0.0f;
+	OutHip = 0.0f;
+	bool bTorsoCovered = false;
+	bool bLegsCovered = false;
 	float Middle = 0.0f;
 	float Shell = 0.0f;
 	float Legs = 0.0f;
@@ -743,6 +746,8 @@ static void WeaponHolsterBulk(const colony::DefDatabase& Defs, const colony::Sna
 		}
 		// Plate, marine, recon and cataphract armour: thick plates all round.
 		const bool bArmour = bMiddle && bShell && Worn.defName().find("Armor") != std::string::npos;
+		bTorsoCovered = bTorsoCovered || bTorso;
+		bLegsCovered = bLegsCovered || bLegs;
 		if (bTorso)
 		{
 			Middle = FMath::Max(Middle, bMiddle ? (bArmour ? 4.0f : 2.5f) : 0.0f);
@@ -753,8 +758,8 @@ static void WeaponHolsterBulk(const colony::DefDatabase& Defs, const colony::Sna
 			Legs = FMath::Max(Legs, bArmour ? 4.0f : 1.5f);
 		}
 	}
-	OutTorso += Middle + Shell;
-	OutHip += Legs;
+	OutTorso += (bTorsoCovered ? 0.5f : 0.0f) + Middle + Shell;
+	OutHip += (bLegsCovered ? 0.5f : 0.0f) + Legs;
 }
 
 // Where a carried weapon rides on the body (actor space, cm). `Height` is 1 standing, less crouching and prone.
@@ -884,6 +889,10 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	const double Place = Gear.place;
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const bool bControlled = Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == View.id;
+	// You: the person you play (controlled now, walking or from the overseer view).
+	const bool bYou = Protagonist && Protagonist->GetControlled() == View.id;
+	const UColonyHudSubsystem* PregameHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	const bool bPregame = PregameHud && PregameHud->IsPregameColony();
 	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
 	UGunRangeSubsystem* Range = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 
@@ -1019,6 +1028,25 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Reach = FMath::Max(Reach, FVector::DotProduct(P - HolsterBody.ChestAt, -HolsterBody.Forward));
 		}
 		HolsterShieldOut = FMath::Max(0.0f, static_cast<float>(Reach) - HolsterBody.BackOut);
+	}
+	// A worn back pack (a jump pack, sneed 2026-12-08 "if a jetpack is worn it should be on that too"): long weapons
+	// go over it, from its model's own box where it rides now.
+	if (bHolsterBody)
+	{
+		TArray<const UStaticMeshComponent*> Packs;
+		Actor.GetBackProps(Packs);
+		for (const UStaticMeshComponent* Pack : Packs)
+		{
+			const FBox PackBox = Pack->GetStaticMesh()->GetBoundingBox();
+			const FTransform PackWorld = Pack->GetComponentTransform();
+			double Reach = -1.0e9;
+			for (int32 Corner = 0; Corner < 8; ++Corner)
+			{
+				const FVector P((Corner & 1) ? PackBox.Max.X : PackBox.Min.X, (Corner & 2) ? PackBox.Max.Y : PackBox.Min.Y, (Corner & 4) ? PackBox.Max.Z : PackBox.Min.Z);
+				Reach = FMath::Max(Reach, FVector::DotProduct(PackWorld.TransformPosition(P) - HolsterBody.ChestAt, -HolsterBody.Forward));
+			}
+			HolsterShieldOut = FMath::Max(HolsterShieldOut, static_cast<float>(Reach) - HolsterBody.BackOut);
+		}
 	}
 	int32 HolsterBacks = 0;
 	int32 HolsterHips = 0;
@@ -1322,14 +1350,17 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Component->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
 		}
 		Component->SetWorldTransform(World);
-		Component->SetVisibility(bShow && !bPilaHidden);
+		// Holstered weapons hidden (sneed 2026-12-08): never on the character screen's people (a portrait: the guns are
+		// in their bags), and in play when Settings > Controls says so, yours and everyone else's apart.
+		const bool bHolsterHidden = InHand <= 0.001f && (bPregame || (bYou ? Rim3DKeys::IsHideOwnHolsteredEnabled() : Rim3DKeys::IsHideOthersHolsteredEnabled()));
+		Component->SetVisibility(bShow && !bPilaHidden && !bHolsterHidden);
 		// A glowing blade (the monosword's plasma) is lit while it is in the hands, out in the holster.
 		UpdateBladeGlow(Shown, bShow && Slot == InHands ? InHand : 0.0f, Size);
 		for (const TWeakObjectPtr<UStaticMeshComponent>& Part : Shown.Parts)
 		{
 			if (Part.IsValid())
 			{
-				Part->SetVisibility(bShow);
+				Part->SetVisibility(bShow && !bHolsterHidden);
 			}
 		}
 		// A minigun's barrels spin up while it fires and run down after (docs/design/neon-assets.md "Minigun").
