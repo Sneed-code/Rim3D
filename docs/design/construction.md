@@ -208,6 +208,19 @@ off.
 A door planned on a wall or wall plan (or right beside one) is made of the wall's material when that material can make
 doors (`Construction::doorWallStuff`), so a granite wall gets a granite door.
 
+## Work spots (sneed 2026-12-07)
+
+RimWorld's interaction cell: a def with `interactionCell: true` (research benches, stoves, smithies, tailoring, machining
+and fabrication benches, the butcher table, the crafting spot, drug lab, brewery-free refinery, smelter, stonecutter,
+crematorium, deep drill, ground scanner) is worked from **one cell, centred on its front**: the side it faces (north of
+the footprint facing North, east facing East and so on; for an even side, the cell left of the middle as you face the
+bench, so a turn turns it). `Construction::workSpotOf`, `useCell` (DoBills, Research and DeepWork stand there; an old
+save's bench with its spot walled in falls back to the nearest free side), `whyNotWorkSpot` (in `whyNotBlueprint`): a
+bench can't be planned with its spot off the map, unwalkable or under a planned wall or bench, and nothing that blocks
+standing (`passability` Impassable or PassThroughOnly, not doors) can be planned on another's spot, built or planned.
+Chairs and floors may go there. Unreal draws the spot (an inset yellow square with a tick toward the bench) on the build
+ghost and on a selected bench. Tests `WorkSpotTests.cpp`.
+
 ## Saves and hashes
 
 Save format 10. A plan is a thing with an optional `site` (stage, stuff, origin, rotation, size,

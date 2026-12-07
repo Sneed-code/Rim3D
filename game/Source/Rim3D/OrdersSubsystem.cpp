@@ -2870,6 +2870,33 @@ void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& 
 	}
 }
 
+void UOrdersSubsystem::DrawWorkSpot(const colony::CellPos& Spot, const colony::CellRect& Bench, const FColor& Color) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim() || !Bridge->GetSim()->map().inBounds(Spot))
+	{
+		return;
+	}
+	// RimWorld's interaction spot: an inset square on the cell, and a line from its middle to the bench's edge.
+	const FVector A = OrdCorner(*Bridge, Spot.x, Spot.y, Spot.level);
+	const FVector B = OrdCorner(*Bridge, Spot.x + 1, Spot.y, Spot.level);
+	const FVector C = OrdCorner(*Bridge, Spot.x + 1, Spot.y + 1, Spot.level);
+	const FVector D = OrdCorner(*Bridge, Spot.x, Spot.y + 1, Spot.level);
+	const FVector Mid = (A + B + C + D) * 0.25 + FVector(0.0, 0.0, 3.0);
+	const FVector Corners[4] = {A, B, C, D};
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		const FVector P0 = FMath::Lerp(Mid, Corners[Index] + FVector(0.0, 0.0, 3.0), 0.6);
+		const FVector P1 = FMath::Lerp(Mid, Corners[(Index + 1) % 4] + FVector(0.0, 0.0, 3.0), 0.6);
+		DrawDebugLine(GetWorld(), P0, P1, Color, false, -1.0f, SDPG_Foreground, 3.0f);
+	}
+	const int32 BX = FMath::Clamp(Spot.x, Bench.minX, Bench.minX + Bench.sizeX - 1);
+	const int32 BY = FMath::Clamp(Spot.y, Bench.minY, Bench.minY + Bench.sizeY - 1);
+	const FVector Toward = Bridge->SimToWorld(BX + 0.5f, BY + 0.5f, Spot.level);
+	const FVector Edge = FMath::Lerp(Mid, FVector(Toward.X, Toward.Y, Mid.Z), 0.5);
+	DrawDebugLine(GetWorld(), Mid, Edge, Color, false, -1.0f, SDPG_Foreground, 2.0f);
+}
+
 void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 {
 	UWorld* World = GetWorld();
@@ -2887,7 +2914,13 @@ void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 		{
 			const colony::CellRect Rect = colony::footprintRect(Origin, FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 0, 1.0)))),
 				FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 1, 1.0)))), BuildRot);
-			OrdDrawRect(World, Bridge, Rect, CanPlace(BuildDef, Origin, BuildRot) ? FColor(60, 230, 90) : FColor(240, 60, 50), 4.0f);
+			const bool bCanPlace = CanPlace(BuildDef, Origin, BuildRot);
+			OrdDrawRect(World, Bridge, Rect, bCanPlace ? FColor(60, 230, 90) : FColor(240, 60, 50), 4.0f);
+			// Where a pawn will stand to work it (a bench's work spot), centred on its front and turning with it.
+			if (Bridge.GetSim()->construction().hasWorkSpot(BuildDef))
+			{
+				DrawWorkSpot(colony::Construction::workSpotOf(Rect, BuildRot), Rect, bCanPlace ? FColor(250, 220, 90) : FColor(240, 60, 50));
+			}
 		}
 		return;
 	}

@@ -32,6 +32,15 @@ uint64_t constructionCellKey(CellPos c) {
            static_cast<uint64_t>(static_cast<uint32_t>(c.x) & 0xFFFFFFu);
 }
 
+// A building that can't be stood in (a wall, a bench, a shelf) blocks a work spot; a chair or a floor doesn't.
+bool constructionBlocksSpot(const Def& d) {
+    if (d.text("thingClass") == "Building_Door") {
+        return false;  // walked through
+    }
+    const std::string pass = d.text("passability");
+    return pass == "Impassable" || pass == "PassThroughOnly";
+}
+
 std::string constructionCellText(CellPos c) {
     return "(" + std::to_string(c.x) + ", " + std::to_string(c.y) + ")";
 }
@@ -293,6 +302,50 @@ Entity Construction::placeFloorPlan(DefId floor, DefId stuff, CellPos cell, std:
     return e;
 }
 
+std::string Construction::whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const {
+    const entt::registry& reg = things_.registry();
+    const Def& d = defs_.get(def);
+    // Its own work spot must be a cell a pawn can stand on, with nothing in the way planned there either.
+    if (hasWorkSpot(def)) {
+        const CellPos spot = workSpotOf(rect, rot);
+        bool blocked = !map_.inBounds(spot) || !map_.walkable(spot);
+        if (!blocked) {
+            const Entity planned = siteAt(spot);
+            blocked = planned != kNoEntity && !isFloorPlan(planned) && constructionBlocksSpot(defs_.get(reg.get<Thing>(planned).def));
+        }
+        if (blocked) {
+            return "its work spot (" + constructionCellText(spot) + ") must be free to stand on";
+        }
+    }
+    // Nothing that blocks standing goes on another bench's work spot (built or planned).
+    if (!constructionBlocksSpot(d)) {
+        return {};
+    }
+    std::string why;
+    const auto test = [&](Entity other, DefId otherDef, const CellRect& otherRect, Rot4 otherRot) {
+        if (!why.empty() || !hasWorkSpot(otherDef) || otherRect.level != rect.level) {
+            return;
+        }
+        // Only benches near enough for their spot to fall in the rect.
+        if (otherRect.minX > rect.minX + rect.sizeX + 1 || otherRect.minX + otherRect.sizeX < rect.minX - 1 ||
+            otherRect.minY > rect.minY + rect.sizeY + 1 || otherRect.minY + otherRect.sizeY < rect.minY - 1) {
+            return;
+        }
+        if (rect.contains(workSpotOf(otherRect, otherRot)) && other != kNoEntity) {
+            why = "that would block the work spot of the " + defs_.get(otherDef).label();
+        }
+    };
+    reg.view<const Thing, const Footprint>().each([&](Entity e, const Thing& thing, const Footprint& fp) {
+        test(e, thing.def, fp.rect(), fp.rotation);
+    });
+    reg.view<const Thing, const ConstructionSite>().each([&](Entity e, const Thing& thing, const ConstructionSite& site) {
+        if (!site.floor.valid()) {
+            test(e, thing.def, site.rect(), site.rotation);
+        }
+    });
+    return why;
+}
+
 std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const {
     if (!buildable(def)) {
         return "that can't be built";
@@ -365,6 +418,11 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                     return "something is already planned at " + constructionCellText(c);
                 }
             }
+        }
+    }
+    if (!upperFloor) {
+        if (const std::string why = whyNotWorkSpot(def, rect, rot); !why.empty()) {
+            return why;
         }
     }
     if (!onWater && !upperFloor && rect.level == 0 && groundFitOf(d) == GroundFit::Flat) {
@@ -862,6 +920,52 @@ void Construction::dropNear(DefId item, int count, const CellRect& rect, bool sk
 }
 
 // ---- Where pawns stand and how fast they work -------------------------------------------------
+
+bool Construction::hasWorkSpot(DefId def) const {
+    return def.valid() && defs_.get(def).flag("interactionCell");
+}
+
+CellPos Construction::workSpotOf(const CellRect& rect, Rot4 rot) {
+    // The middle of the front side (for an even side the cell left of the middle as you face the bench, so a turn
+    // turns the spot with it).
+    switch (rot) {
+        case Rot4::North: return CellPos{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY, rect.level};
+        case Rot4::East: return CellPos{rect.minX + rect.sizeX, rect.minY + (rect.sizeY - 1) / 2, rect.level};
+        case Rot4::South: return CellPos{rect.minX + (rect.sizeX - 1) / 2, rect.minY - 1, rect.level};
+        case Rot4::West: return CellPos{rect.minX - 1, rect.minY + rect.sizeY / 2, rect.level};
+    }
+    return CellPos{rect.minX, rect.minY - 1, rect.level};
+}
+
+bool Construction::workSpotOf(Entity building, CellPos& out) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(building) || !reg.all_of<Thing>(building) || !hasWorkSpot(reg.get<Thing>(building).def)) {
+        return false;
+    }
+    if (const Footprint* fp = reg.try_get<Footprint>(building)) {
+        out = workSpotOf(fp->rect(), fp->rotation);
+        return true;
+    }
+    if (const ConstructionSite* site = reg.try_get<ConstructionSite>(building); site != nullptr && !site->floor.valid()) {
+        out = workSpotOf(site->rect(), site->rotation);
+        return true;
+    }
+    return false;
+}
+
+bool Construction::useCell(Entity building, CellPos from, CellPos& out) const {
+    const entt::registry& reg = things_.registry();
+    CellPos spot;
+    if (workSpotOf(building, spot) && map_.inBounds(spot) && map_.walkable(spot) && map_.regions().canReach(from, spot)) {
+        const Entity there = siteAt(spot);
+        if (there == kNoEntity || isFloorPlan(there) || !constructionBlocksSpot(defs_.get(reg.get<Thing>(there).def))) {
+            out = spot;
+            return true;
+        }
+    }
+    const Footprint* fp = reg.valid(building) ? reg.try_get<Footprint>(building) : nullptr;
+    return fp != nullptr && workCell(fp->rect(), from, out);
+}
 
 bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) const {
     bool found = false;

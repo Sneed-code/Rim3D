@@ -52,6 +52,22 @@ mesh costs about 0.5 to 1 ms. Snow is on the ground only: not yet on plants, roc
 | Fog and cloud mappings, particle counts and speeds | ours, found by eye in the `sky` smoke test's screenshots |
 | Weather's `skyGlow`, `sightFactor`, `rainRate`, `snowRate`, `wetness`, `lightning` | E1's Weathers defs ([weather.md](weather.md)) |
 
+## Gas giant (sneed 2026-12-07)
+
+Settings > Graphics **Gas giant in the sky** (`Sky.GasGiant`, saved; on or off at once, no reload) makes this world the
+moon of a banded giant planet (`GasGiantSky.cpp`, `data/look.json` "gasGiant"). A moon keeps one face to its planet, so
+the giant **hangs still** (bearing 200, 38 degrees up, 20 degrees across: Jupiter from Io is 19) and goes through its
+**phases once a day** as the sun goes round: full at midnight, a crescent at dusk and dawn, dark at noon, when the sun
+can pass **behind it (an eclipse**: the sunlight fades over the sun's own width and comes back as it leaves the far
+edge). It is a sphere 45 km out kept round the camera (inside the 50 km star dome, above the clouds, under the sky's
+haze by day), with a 2048 x 1024 cloud-top map painted at start (cream zones, rust belts with sheared, eddying edges,
+white ovals, a great red storm, grey-blue poles), turning once every `dayHours` (10) so the bands drift. It is lit only
+by its own copy of the sun on lighting channel 1 (no shadows), so the land never shades it and its night side is black.
+**Its light on the ground** takes the moon's place: the sunlight its lit part throws back (albedo 0.52, its solid angle,
+a Lambert sphere's phase), about 1,700 lux at full phase for real, times `lightScale` 0.3 (about 520 lux), from its
+direction, warm white. `Sky.GasGiantLux` sets how brightly its disc is lit on screen (`surfaceLux` 4,000). The eclipse
+and the giant's light are Unreal's alone: the sim's light (crops, sleep, stealth) is unchanged.
+
 ## Console
 
 `Sky.Enable` (0 puts the level's own sky back), `Sky.Hour` and `Sky.DayOfYear` (show a time of day and day of the
