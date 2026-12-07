@@ -45,6 +45,17 @@ NaN), sand, rock, gravel and snow weights, fertility, tree share and the distanc
 - **The planet curves**: `curvatureDrop` lowers a point by d^2 / 2R (d metres outside the map, R 6,371 km, times
   `curvatureScale`): 2 m at 5 km, 79 m at 25 km, 785 m at 100 km. The map itself is flat.
 
+## Regions (base work 1a)
+
+On a generated world map the land past the edge is no longer only generic far land. `Map::genField()`
+hands `OuterLand` a `MapGenField`: the same hill, lake, rock and soil noise the home map was made from,
+sampled in absolute metres, so the home tile's country carries on in every direction with its own hills,
+rock outcrops, lakes, beaches and patchy trees. The thresholds blend from the map's own values to ones
+measured over a 8 km block within 300 m of the edge (the cleared middle no longer skews them). The region
+is full out to 6 km, fades into far land by 9 km, and blends over 60 m at the map edge. Nothing is
+loaded: every point is computed when the horizon or the sim asks. Ancient threats and buildings are not
+placed out there. The overseer camera may pan 10 km from the map.
+
 ## How it is drawn
 
 `UHorizonSubsystem` builds once the terrain has been built for the running sim. **Ground**: a quadtree of tiles round

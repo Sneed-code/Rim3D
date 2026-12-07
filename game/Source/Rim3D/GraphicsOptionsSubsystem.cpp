@@ -49,6 +49,7 @@ namespace
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
+		TEXT("Sky.GasGiant"),
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -318,6 +319,16 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			}
 			ImGui::SameLine();
 			ImGui::TextColored(Grey, "(smoother motion, slightly more input lag)");
+		}
+	}
+
+	// The gas giant (sneed 2026-12-07): this world as a giant planet's moon; on or off at once, no reload.
+	{
+		bool bGiant = GfxGetInt(TEXT("Sky.GasGiant"), 0) != 0;
+		if (ImGui::Checkbox("Gas giant in the sky (this world is its moon: it lights the night)##Gfx", &bGiant))
+		{
+			GfxSetInt(TEXT("Sky.GasGiant"), bGiant ? 1 : 0);
+			bChanged = true;
 		}
 	}
 

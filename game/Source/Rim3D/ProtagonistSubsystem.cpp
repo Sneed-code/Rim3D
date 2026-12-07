@@ -1732,9 +1732,16 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 	// On foot: the weapon's own crosshair at the middle. Spray weapons open up while the trigger is held and close
 	// again after; a shotgun's ring is its pellets' spread.
 	EXhairKind Kind = EXhairKind::Dot;
-	if (Me && Me->weapon.valid() && Bridge.GetDefs() && Bridge.GetDefs()->get(Me->weapon).has("verbs"))
+	const bool bRanged = Me && Me->weapon.valid() && Bridge.GetDefs() && Bridge.GetDefs()->get(Me->weapon).has("verbs");
+	if (bRanged)
 	{
 		Kind = XhairKindOf(UTF8_TO_TCHAR(Bridge.GetDefs()->get(Me->weapon).defName().c_str()));  // fists and melee: the dot
+	}
+	else if (!Rim3DKeys::IsAlwaysCrosshairEnabled())
+	{
+		// Fists or a melee weapon: no dot (sneed 2026-12-07), unless Settings > Controls puts it back.
+		CrosshairBloom = 0.0f;
+		return;
 	}
 	const bool bHeld = PC && Rim3DKeys::IsDown(PC, ERim3DAction::Attack) && !Rim3DKeys::AreGameKeysBlocked();
 	if (Kind == EXhairKind::Spray || Kind == EXhairKind::Flame)

@@ -13,6 +13,20 @@ and a ridge cap, with Codex textures. **Stairs**: walking at them from the side 
 **T at a wall climbs it.** **A selected blueprint shows the same build tiles as the built thing** (build copy and the
 rest) plus Cancel.
 
+Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
+`controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
+benches, stoves, smithies, tailoring, machining and the rest are worked from one cell centred on their front, which turns
+with them and is drawn (a yellow square) on the build ghost and on a selected bench; nothing that blocks standing can go
+on it, and a bench can't be planned facing a wall. **The overseer camera turns and tilts again** (middle mouse drag,
+Q/E, Ctrl+W/S; tilt down to 8 degrees to look at the horizon) and **pans 10 km out** past the edge. **No dot in the
+middle of the screen** unless a ranged weapon is in hand (Settings > Controls puts it back always). **Bullets show
+again**: each streak is as long as its bullet flies in 0.03 s (a rifle's 6 m), so tracers read like RimWorld's hot lead;
+**charge weapons fire lasers**, green from your side and red from everyone else. **A gas giant in the sky** (Settings >
+Graphics, off by default, on/off at once): this world is its moon; it hangs still, goes through its phases each day,
+lights the night (about 520 lux at full) and eclipses the sun when it passes in front. **Past the map edge the home
+country carries on** (`outer-land.md` "Regions"): the same hills, rock, lakes, beaches and woods out to 6 km, fading into
+far land by 9 km, all computed on the fly with no extra loading; no ancient threats out there.
+
 Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
 toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,
 farms, digs and doctors **50% faster**, the right tool in hand for each job (hammer, hacksaw, wrench, chisel, shovel,
