@@ -71,6 +71,15 @@ every frame:
   coats and vests (2 to 2.5 cm) and for plate or power armour (7 cm on the torso, 4 cm on the legs); the weapon's thinnest
   side lies against it with a 2.5 cm gap. Each weapon's box is centred on its place, so any model with any origin fits.
 - Fully holstered, the weapon hangs from `spine_03` (back) or `pelvis` (hips), so it moves with the body between updates.
+- **On the skin, the clothes, a pack** (sneed 2026-12-08, "it floats off the back ... when they are wearing clothes it
+  should move out based on what's worn ... if a jetpack is worn it should be on that too"): the surface is now the body's
+  own physics asset first (a MakeHuman body's is fitted to its own skin at import, so a slim woman's back is where her skin
+  is; the mannequin's capsules are a big man's), the mannequin's only without one (`Weapons.HolsterOwnBody 0` forces it).
+  Bare skin adds nothing; a shirt or trousers half a centimetre, then coats and armour as above. A worn back pack
+  (`visual.backProp`: the jump pack) counts like a slung shield: long weapons go over its model's box.
+- **Hidden** (sneed 2026-12-08): never on the character screen's people (a portrait: their guns are in the bags), and in
+  play when Settings > Controls says so: "Hide your own holstered weapons" and "Hide everyone else's holstered weapons",
+  both off by default (saved in the user settings, `Rim3D.Keys` `HideOwnHolstered` / `HideOthersHolstered`).
 
 Smoke test `holsters`: eight colonists of the corner body types (two in armour), each with a set of weapons (rifle,
 pistol, blades, a bow, a spear, crossed pairs), checked every frame (each weapon at its holster, the right place,
