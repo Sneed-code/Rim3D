@@ -2599,6 +2599,10 @@ void saveShooterPart(Ar& ar, Shooter& sh) {
     if (ar.sectionVersion() >= 6) {  // the crosshair on a drawn body
         saveDrawnAim(ar, sh.drawn);
     }
+    if (ar.sectionVersion() >= 8) {  // thrown weapons (the pila)
+        ar.value("throwStage", sh.throwStage);
+        ar.require(sh.throwStage <= 3, "the save file has a bad throw");
+    }
 }
 
 template <typename Ar>
@@ -3931,7 +3935,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("mood", 1, [&] {
         saveParts(ar, "mood", e, &SaveEntity::mood, [&](Mood& m) { saveMoodPart(ar, m); });
     });
-    ar.section("combat", 7, [&] {
+    ar.section("combat", 8, [&] {
         saveParts(ar, "posture", e, &SaveEntity::posture, [&](Posture& p) { savePosturePart(ar, p); });
         saveParts(ar, "gear", e, &SaveEntity::gear, [&](Gear& g) { saveGearPart(ar, g); });
         saveParts(ar, "equippedBy", e, &SaveEntity::equippedBy, [&](EquippedBy& b) { saveEquippedByPart(ar, b); });

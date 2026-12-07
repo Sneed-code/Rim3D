@@ -3072,6 +3072,10 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			{
 				Held->bEnableAutoBlendOut = false;
 			}
+			if (bMotionUpper && bMotionReaction)
+			{
+				MotionReactMontage = MotionMontage;
+			}
 			MotionClipDef = Now.motionClip.value;
 			ActionEndSeconds = 0.0;
 			++MotionClipsPlayed;
@@ -3136,9 +3140,25 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 	// The arms under a hit react or a stagger stay as they were (sneed 2026-11-27: the right arm went up and down);
 	// any other upper-body clip (the player's own swing) takes them.
 	{
-		const bool bReactShown = PawnMontageShown(Anim, HitMontage) != nullptr;
+		// Kept until the react has faded out of the slot (PC duel 2026-12-04: the stagger's montage was let go the frame
+		// its clip ended while it still showed, and the arms jumped 45 cm to its pose and back), and handed over to a swing
+		// that cuts in over as long as the swing takes to blend in, never in one frame (the hand jumped 54 cm when the
+		// player's blow cut a flinch short).
+		const bool bReactShown = PawnMontageShown(Anim, HitMontage) != nullptr || PawnMontageShown(Anim, MotionReactMontage) != nullptr;
 		const bool bOtherUpper = Shown && bMotionUpper && !bMotionReaction;
-		UpperArmsKept = (bReactShown || (Shown && bMotionUpper && bMotionReaction)) && !bOtherUpper ? 1.0f : 0.0f;
+		const float KeptWant = (bReactShown || (Shown && bMotionUpper && bMotionReaction)) && !bOtherUpper ? 1.0f : 0.0f;
+		if (KeptWant >= UpperArmsKept || !bOtherUpper)
+		{
+			UpperArmsKept = KeptWant;
+		}
+		else
+		{
+			UpperArmsKept = FMath::FInterpConstantTo(UpperArmsKept, KeptWant, World ? World->GetDeltaSeconds() : 0.0f, 1.0f / PawnMotionFollowBlendIn);
+		}
+		if (!bReactShown)
+		{
+			MotionReactMontage.Reset();
+		}
 	}
 	const FAnimMontageInstance* Out = MotionOutMontage != MotionMontage ? PawnMontageShown(Anim, MotionOutMontage) : nullptr;
 	if (Out && MotionOutAsset.IsValid() && MotionOutPelvisBone != INDEX_NONE)

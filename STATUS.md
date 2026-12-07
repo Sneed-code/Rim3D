@@ -177,6 +177,14 @@ hive insects. Each hive's insects wear one of six chitin colours, and on death t
 ichor. **Effects:** spark showers on every machine hit, electric arcs, plasma bursts where charge bolts land, and
 lightning bolts in thunderstorms (psychic distortion is made, for later). 18 more RimWorld things (war-cluster
 buildings, cryptosleep casket, chemreactor, lightball, loudspeaker, bongs, reliquary, slab bed and more) build and draw.
+Pila throw and one-handed quick strings (sneed, 2026-12-04; sim, data, Unreal; `bows.md` "The pila", `souls-combat.md`
+"One-handed quick strings"): **the pila is thrown with a real overhead throw** (raised over the shoulder and aimed, then
+let fly) and flies as a heavy javelin with a short range. **Half the time it lodges in what it hits for 5 s, then falls
+out**; otherwise it glances off and breaks like an arrow. **Three pilas ride on the thrower's back**; after each throw the
+next is drawn off the back, and the back stock fills up again. **One-handed weapons (with or without a shield) now swing a
+3-blow quick string**, a little faster than the two-handed one, stepping into each blow, plus a **strong diagonal swipe**
+(held, it charges). No arm pop any more when a swing cuts a stagger or flinch short. PC smoke `-GunRangeOnly=pila` and the
+duel recorder pass.
 
 Real people in the battle, armour you can see, and the computer's fighters by skill (sneed, 2026-12-04; sim, data, Unreal;
 `battlefield.md` "Drawn as real people", `real-time-combat.md` "Skill tiers"): **the battle's fighters were orange

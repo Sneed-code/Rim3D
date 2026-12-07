@@ -267,7 +267,7 @@ TEST_CASE("Lunge: each weapon kind lunges with its own clip (one hand, two hand,
     }
 }
 
-TEST_CASE("Lunge: a club's lunge breaks 6 of a man's 10 poise, and a standing club blow is still the old swing") {
+TEST_CASE("Lunge: a club's lunge breaks 6 of a man's 10 poise, and a standing club blow is a one-handed string blow") {
     auto sim = lungeTestSim(3);
     const Entity hero = lungeTestHero(*sim, 30.5f, 30.5f, "Melee_Club");
     const Entity foe = lungeTestPawn(*sim, 32.3f, 30.5f, nullptr);
@@ -289,12 +289,12 @@ TEST_CASE("Lunge: a club's lunge breaks 6 of a man's 10 poise, and a standing cl
     const PoiseMeter* p = reg.try_get<PoiseMeter>(foe);
     LUNGE_REQUIRE(p != nullptr);
     CHECK(p->value == doctest::Approx(4.0f));
-    // A press standing still is the club's old swing (no moveset for it yet).
+    // A press standing still is the one-handed strings' light blow (sneed 2026-12-04).
     for (int s = 0; s < 120 && (!sim->melee().ready(hero) || sim->melee().inOpening(hero)); ++s) {
         sim->step();
     }
     LUNGE_REQUIRE(sim->melee().soulsAttack(hero, foe, true, SoulsPress{}, &why));
-    CHECK(sim->melee().attackKind(hero) == SoulsAttack::None);
+    CHECK(sim->melee().attackKind(hero) == SoulsAttack::Light);
 }
 
 TEST_CASE("Lunge: the lunge keeps the pace it ran at and slows into the blow, it doesn't stop dead") {

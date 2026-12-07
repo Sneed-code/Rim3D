@@ -42,6 +42,7 @@
 
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Apparel.h"
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
@@ -189,6 +190,10 @@ namespace
 		// "bows": each bow drawn, loosed and nocked again, close up (docs/design/bows.md).
 		bool bOnlyHit = false;
 		bool bOnlyBows = false;
+		/** -GunRangeOnly=pila: the pila thrown twice and the next drawn off the back, filmed (docs/design/bows.md "The pila"). */
+		bool bOnlyPila = false;
+		int32 PilaGun = -1;
+		int32 PilaThrows = 0;
 		colony::Entity HitTarget = colony::kNoEntity;
 		int32 HitShot = 0;
 		int32 HitFrame = 0;
@@ -572,6 +577,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			FParse::Value(FCommandLine::Get(), TEXT("GunRangeOnly="), Only);
 			State->bOnlyHit = Only.Contains(TEXT("hit"));
 			State->bOnlyBows = Only.Contains(TEXT("bow"));
+			State->bOnlyPila = Only.Contains(TEXT("pila"));
 			State->bOnlyWreck = Only.Contains(TEXT("wreck"));
 		}
 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
@@ -1222,6 +1228,18 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		switch (State->Step)
 		{
 			case 0:  // pick the gun, look at the field
+				if (State->Gun == 0 && State->bOnlyPila && !State->bOnlyHit && !State->bOnlyBows)
+				{
+					for (int32 i = 0; i < GunCount; ++i)
+					{
+						if (G->GetGuns()[i].Def == TEXT("Gun_Pila"))
+						{
+							State->PilaGun = i;
+						}
+					}
+					Next(40);
+					break;
+				}
 				if (State->Gun == 0 && State->bOnlyWreck && !State->bOnlyHit && !State->bOnlyBows)
 				{
 					Next(33);
@@ -1898,7 +1916,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					{
 						Fail(TEXT("gunrange: no arrow left from a nocked arrow"));
 					}
-					Next(State->BowGuns.IsEmpty() ? 99 : 32);
+					Next(State->bOnlyPila ? 40 : State->BowGuns.IsEmpty() ? 99 : 32);
 					break;
 				}
 				const int32 BowIndex = State->BowGuns[State->BowTour];
@@ -2023,6 +2041,115 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					ShotDone();
 					++State->BowTour;
 					Next(31);
+				}
+				break;
+			}
+			case 40:  // -GunRangeOnly=pila: thrown overhand twice, the next drawn off the back each time (sneed 2026-12-04)
+			{
+				const UWeaponDrawSubsystem* PilaDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+				if (State->PilaGun < 0)
+				{
+					Fail(TEXT("gunrange: no pila on the rack"));
+					Next(99);
+					break;
+				}
+				const float T = State->StepTime;
+				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
+				if (T < Dt * 1.5f)
+				{
+					G->SelectGun(State->PilaGun);
+				}
+				AimAtNearest();
+				const ASimPawnActor* Me = PlayerActor();
+				const FVector Fwd = Me ? Me->GetActorForwardVector().GetSafeNormal2D() : FVector::ForwardVector;
+				const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+				const FVector Chest = Me ? Me->GetActorLocation() + FVector(0.0, 0.0, 60.0 * Me->GetBodyScale()) : FVector::ZeroVector;
+				const auto PilaNote = [&](const TCHAR* What)
+				{
+					const colony::ThingView* MeView = B->GetCurrentSnapshot().find(State->Player);
+					const colony::MotionClip* Clip = MeView && MeView->motionClip.valid() ? B->GetSim()->combat().motion().clip(MeView->motionClip) : nullptr;
+					Notes.Add(FString::Printf(TEXT("gunrange: pila %s: clip %s at %.2f s, back stock shown %d, hand pila %s, %s"), What,
+						Clip ? UTF8_TO_TCHAR(Clip->name.c_str()) : TEXT("-"), MeView ? MeView->motionTime : 0.0f, PilaDraw ? PilaDraw->GetPilaBackShown() : -1,
+						PilaDraw && PilaDraw->GetHandsComponent(State->Player) && PilaDraw->GetHandsComponent(State->Player)->IsVisible() ? TEXT("shown") : TEXT("hidden"),
+						PilaDraw ? *PilaDraw->DescribePawn(State->Player) : TEXT("")));
+				};
+				// Each throw: fired at 3.0 s (and 9.0 s); the throw clip lets go about 0.55 s later, then the draw off the back.
+				const float Throw = State->PilaThrows == 0 ? 3.0f : 9.0f;
+				Body->SetScriptedAim(T > Throw - 0.8f && T < Throw + 0.2f);
+				if (At(2.4f))
+				{
+					Picture(TEXT("pila_ready"));
+					PilaNote(TEXT("ready"));
+				}
+				if (T > 2.45f && T < 2.95f && Me)
+				{
+					ShotLook(Chest - Fwd * 170.0 + Side * 60.0 + FVector(0.0, 0.0, 40.0), Chest);
+				}
+				if (At(2.8f))
+				{
+					Picture(TEXT("pila_back_stock"), false);
+					PilaNote(TEXT("back stock"));
+				}
+				if (T >= Throw && State->PilaThrows < 2 && T < Throw + 0.5f)
+				{
+					ShotDone();
+					Body->SetScriptedAim(true);
+					if (Fight->Fire())
+					{
+						++State->PilaThrows;
+						State->StepTime = Throw;
+					}
+				}
+				// The throw from the right side, then the draw from behind and the side.
+				const float Since = T - (State->PilaThrows == 2 ? 9.0f : 3.0f);
+				if (State->PilaThrows > 0 && Since > 0.0f && Since < 3.2f && Me)
+				{
+					if (Since < 1.0f)
+					{
+						ShotLook(Chest + Side * 260.0 + Fwd * 40.0 + FVector(0.0, 0.0, 30.0), Chest + Fwd * 40.0);
+					}
+					else
+					{
+						ShotLook(Chest - Fwd * 160.0 + Side * 120.0 + FVector(0.0, 0.0, 50.0), Chest + FVector(0.0, 0.0, 20.0));
+					}
+				}
+				for (const float When : {0.15f, 0.3f, 0.45f, 0.55f, 0.7f, 0.9f, 1.15f, 1.4f, 1.65f, 1.9f, 2.15f, 2.4f, 2.8f})
+				{
+					if (State->PilaThrows > 0 && At((State->PilaThrows == 2 ? 9.0f : 3.0f) + When))
+					{
+						const FString Label = FString::Printf(TEXT("pila%d_%.2f"), State->PilaThrows, When);
+						Picture(*Label, false);
+						PilaNote(*Label);
+					}
+				}
+				if (T > 12.5f)
+				{
+					ShotDone();
+					Body->SetScriptedAim(false);
+					PhaseNumbers.Add(TEXT("pila_throws"), State->PilaThrows);
+					PhaseNumbers.Add(TEXT("pila_grabs"), PilaDraw ? PilaDraw->GetPilaGrabs() : 0);
+					PhaseNumbers.Add(TEXT("pila_aim_frames"), PilaDraw ? PilaDraw->GetPilaAimFrames() : 0);
+					PhaseNumbers.Add(TEXT("pila_hidden_frames"), PilaDraw ? PilaDraw->GetPilaHiddenFrames() : 0);
+					PhaseNumbers.Add(TEXT("pilas_from_hand"), Fight->GetPilasFromHand());
+					PhaseNumbers.Add(TEXT("pilas_lodged_or_arrows"), Fight->GetArrowsLodged());
+					PhaseNumbers.Add(TEXT("pilas_glanced"), Fight->GetArrowsGlanced());
+					if (State->PilaThrows < 2)
+					{
+						Fail(FString::Printf(TEXT("gunrange: only %d pila throws went off"), State->PilaThrows));
+					}
+					if (!PilaDraw || PilaDraw->GetPilaGrabs() < State->PilaThrows)
+					{
+						Fail(TEXT("gunrange: a pila was thrown but the next was never taken off the back"));
+					}
+					if (Fight->GetPilasFromHand() == 0)
+					{
+						Fail(TEXT("gunrange: no flying pila started from the one in the hand"));
+					}
+					if (PilaDraw && PilaDraw->GetPilaAimFrames() == 0)
+					{
+						Fail(TEXT("gunrange: the pila was never turned to its aim in the wind-up"));
+					}
+					Next(99);
 				}
 				break;
 			}
@@ -2337,7 +2464,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			PhaseNumbers.Add(TEXT("shots_heard_recorded"), ShotsRecorded);
 			Notes.Add(FString::Printf(TEXT("gunrange: %d shots fired, %d gunshot sounds started on a voice, %d of them recordings (%d cues have files)"),
 				Fired, ShotsHeard, ShotsRecorded, S->GetCuesWithFiles()));
-			if (bScript && Fired > 0 && ShotsRecorded == 0)
+			// A thrown pila is no gunshot (its sound is Throw_Pila).
+			const int32 Thrown = GetWorld()->GetSubsystem<UFightSubsystem>() ? GetWorld()->GetSubsystem<UFightSubsystem>()->GetPilasFromHand() : 0;
+			if (bScript && Fired > Thrown && ShotsRecorded == 0)
 			{
 				Fail(FString::Printf(TEXT("gunrange: %d shots fired but no gunshot recording was played"), Fired));
 			}
@@ -2346,7 +2475,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		{
 			PhaseNumbers.Add(TEXT("casings"), Casings->GetCasingsEjected());
 			PhaseNumbers.Add(TEXT("severed_pushed"), Casings->GetSeveredPiecesPushed());
-			if (bScript && Casings->GetShotsSeen() > Casings->GetArrowsFromBow() && Casings->GetCasingsEjected() == 0)  // bows throw no case
+			if (bScript && Casings->GetShotsSeen() > Casings->GetArrowsFromBow() + Casings->GetPilasFromHand() && Casings->GetCasingsEjected() == 0)  // bows and pilas throw no case
 			{
 				Fail(TEXT("gunrange: shots fired but no spent case was thrown out"));
 			}
