@@ -30,7 +30,7 @@ class Things;
 
 enum class RoofStyle : uint8_t { Gable, Shed };
 
-struct PitchedRoof {
+struct COLONY_API PitchedRoof {
     int id = 0;
     CellRect rect;               // the roof's bounding box; rect.level is the ceiling's level the tiles stand on
     std::vector<uint8_t> want;   // per cell of rect (row by row): 1 if a tile belongs there

@@ -3,9 +3,12 @@
 // collapse at 51% of the ceiling gone, gaps planned again, shells bursting on the roof, saves; and the jump key at a
 // wall climbing it.
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PitchedRoofs.h"
@@ -119,22 +122,24 @@ TEST_CASE("Ceilings: can't be planned without walls in reach, but can with walls
 TEST_CASE("Ceilings: stairs poke a hole, and the stairwell doesn't open the room above") {
     auto sim = proofSim();
     proofHouse(*sim);
-    // Stairs inside, climbing north from (12, 11) to (12, 14 + 1) one level up.
+    // Stairs inside, climbing east from (11, 12) on the ground to (15, 12) one level up.
     const DefId stairs = sim->defs().idOf("Things", "Stairs");
     const DefId wood = sim->defs().idOf("Things", "WoodLog");
     std::string error;
-    const Entity site = sim->construction().placeBlueprint(stairs, wood, CellPos{12, 12, 0}, Rot4::North, error);
+    const Entity site = sim->construction().placeBlueprint(stairs, wood, CellPos{12, 12, 0}, Rot4::East, error);
     PROOF_REQUIRE(site != kNoEntity);
     PROOF_REQUIRE(sim->construction().complete(site) != kNoEntity);
     int holes = 0;
     for (int y = 10; y <= 14; ++y) {
-        if (!sim->map().upperFloor(CellPos{12, y, 1})) {
-            ++holes;
-            CHECK(sim->map().stairwell(CellPos{12, y, 1}));
+        for (int x = 10; x <= 16; ++x) {
+            if (!sim->map().upperFloor(CellPos{x, y, 1})) {
+                ++holes;
+                CHECK(sim->map().stairwell(CellPos{x, y, 1}));
+                CHECK_FALSE(sim->upperFloors().whyNotLay(CellPos{x, y, 1}).empty());
+            }
         }
     }
     CHECK(holes == 3);
-    CHECK_FALSE(sim->upperFloors().whyNotLay(CellPos{12, 12, 1}).empty());
 }
 
 TEST_CASE("Pitched roofs: only on a ceiling; touching tiles make one roof whose ridge runs along the longer side") {
@@ -184,7 +189,7 @@ TEST_CASE("Pitched roofs: shells burst on the roof; half the ceiling gone brings
             if (tile != kNoEntity) {
                 sim->things().destroy(tile);
             }
-            sim->map().setUpperFloor(CellPos{x, y, 1}, false);
+            sim->upperFloors().remove(CellPos{x, y, 1});
             ++gone;
         }
     }
@@ -239,20 +244,48 @@ TEST_CASE("Pitched roofs: a lean-to rises the way it faces, and roofs come back 
     CHECK(loaded.sim->stateHash() == hash);
 }
 
-TEST_CASE("Climbing: the jump key facing a wall with a ceiling on it climbs it") {
+TEST_CASE("Climbing: the jump key facing a wall climbs it (a wall with a ceiling by its wall link, a bare one by parkour)") {
     auto sim = proofSim();
     proofHouse(*sim);
+    for (int x = 25; x <= 29; ++x) {
+        CHECK(sim->things().spawn("Wall", CellPos{x, 30, 0}) != kNoEntity);
+    }
+    sim->rooms().update();
     const Entity pawn = sim->things().spawn("Human", CellPos{13, 8, 0});
     PROOF_REQUIRE(pawn != kNoEntity);
+    sim->things().registry().emplace<Colonist>(pawn);
+    sim->jobs().addWorker(pawn);
     sim->submit(ControlPawnCommand{pawn});
     sim->step();
-    // Walk up to the south wall (y = 10) and stand against it.
     Position& pos = sim->things().registry().get<Position>(pawn);
+    // Against the house's south wall (a ceiling on it): climbed up its wall link.
     pos.x = 13.5f;
     pos.y = 9.6f;
     CHECK(sim->parkour().canClimbAhead(pawn, 0.0f, 1.0f));
     CHECK_FALSE(sim->parkour().canClimbAhead(pawn, 0.0f, -1.0f));  // facing away: nothing to climb
     sim->submit(ClimbCommand{pawn, 0.0f, 1.0f});
+    sim->step();
+    const Mover& mover = sim->things().registry().get<Mover>(pawn);
+    CHECK((sim->parkour().busy(pawn) || mover.climbing(0)));
+}
+
+TEST_CASE("Climbing: the jump key at a bare wall climbs onto its top") {
+    auto sim = proofSim();
+    for (int x = 25; x <= 29; ++x) {
+        CHECK(sim->things().spawn("Wall", CellPos{x, 30, 0}) != kNoEntity);
+    }
+    sim->rooms().update();
+    const Entity pawn = sim->things().spawn("Human", CellPos{27, 29, 0});
+    PROOF_REQUIRE(pawn != kNoEntity);
+    sim->things().registry().emplace<Colonist>(pawn);
+    sim->jobs().addWorker(pawn);
+    sim->submit(ControlPawnCommand{pawn});
+    sim->step();
+    Position& pos = sim->things().registry().get<Position>(pawn);
+    pos.x = 27.5f;
+    pos.y = 29.6f;
+    PROOF_REQUIRE(sim->parkour().canClimbAhead(pawn, 0.1f, 1.0f));
+    sim->submit(ClimbCommand{pawn, 0.1f, 1.0f});
     sim->step();
     CHECK(sim->parkour().busy(pawn));
 }
