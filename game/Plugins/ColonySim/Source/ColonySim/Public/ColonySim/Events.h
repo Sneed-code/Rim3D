@@ -201,6 +201,10 @@ enum class EventType : uint8_t {
                       // many it threw off their feet
     MissileLaunched,  // a cruise missile left its launcher (or was fired at the map from far away: `thing` none): `target` the
                       // missile's shell, (x, y) where it will land, `amount` the steps until it does (docs/design/artillery.md)
+    // Artificial limbs (docs/design/artificial-limbs.md).
+    ArtificialLimbBroken,  // a blow that would have taken a living pawn's limb off broke its artificial limb instead: `thing` the
+                           // pawn, `part` the body part it is fitted on, `def` its Hediffs def, `count` its LimbTier
+    ArtificialLimbRepaired,  // `thing` repaired `target`'s artificial limb (`part`), `amount` the hit points it took off the damage
 };
 
 // What stopped a projectile (ProjectileHit).

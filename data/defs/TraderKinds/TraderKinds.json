@@ -18,7 +18,7 @@
   {
     "defName": "ExoticGoods", "source": "RimWorld wiki", "label": "exotic goods trader",
     "silver": [1500, 3000],
-    "stock": [ { "thing": "ComponentIndustrial", "count": [20, 60] }, { "thing": "MedicineLumen", "count": [2, 6] }, { "thing": "BionicArm", "count": [0, 1] }, { "thing": "BionicLeg", "count": [0, 1] }, { "thing": "BionicEye", "count": [0, 1] }, { "thing": "BionicEar", "count": [0, 1] }, { "thing": "ProstheticArm", "count": [0, 2] }, { "thing": "ProstheticLeg", "count": [0, 2] } ],
+    "stock": [ { "thing": "ComponentIndustrial", "count": [20, 60] }, { "thing": "MedicineLumen", "count": [2, 6] }, { "thing": "BionicArm", "count": [0, 1] }, { "thing": "BionicLeg", "count": [0, 1] }, { "thing": "MechanicalArm", "count": [0, 1] }, { "thing": "MechanicalLeg", "count": [0, 1] }, { "thing": "BionicEye", "count": [0, 1] }, { "thing": "BionicEar", "count": [0, 1] }, { "thing": "ProstheticArm", "count": [0, 2] }, { "thing": "ProstheticLeg", "count": [0, 2] } ],
     "buys": ["Drugs", "Bionics", "AdvancedComponents", "Artifacts", "Metals"], "sells": ["Drugs", "Bionics", "AdvancedComponents", "Artifacts", "Metals"], "refusesRawPlants": true,
     "unverified": ["silver", "stock", "buys", "sells"],
     "notes": "Artifacts, bionics, advanced components, drugs, skill trainers, plasteel, gold, uranium. Does not take raw plant material. The silver range and counts are ours; the wiki page that lists them was cut off."

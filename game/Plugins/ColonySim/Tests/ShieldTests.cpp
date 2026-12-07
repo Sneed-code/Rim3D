@@ -387,6 +387,7 @@ TEST_CASE("Shields: a fighter raises its shield at a shot aimed at it and lowers
 
     // Toe to toe with a knifeman: it still swings (it lowers the shield whenever its mace is ready).
     auto duel = shieldTestSim(18);
+    duel->melee().setSoulsEnabled(false);  // the classic swing (one-handed weapons swing the Souls strings since sneed 2026-12-04)
     entt::registry& dreg = duel->things().registry();
     const Entity guard = shieldPawn(*duel, 20, 20);
     shieldHold(*duel, guard, "Melee_Mace");

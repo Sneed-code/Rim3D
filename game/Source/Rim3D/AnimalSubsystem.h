@@ -43,6 +43,16 @@ struct FSimAnimalModel
 	/** A burrower's dive into the ground and its burst out of it (`Burrow`, `Emerge`: the tunnel wyrm). */
 	TObjectPtr<UAnimSequence> Burrow;
 	TObjectPtr<UAnimSequence> Emerge;
+	/** The art table's names for AttackAlts, in the same order (`AttackL`, `AttackStab`). */
+	TArray<FString> AttackAltRoles;
+	/** A flinch as a blow or a shot lands (`Hit`), null when the model has none. */
+	TObjectPtr<UAnimSequence> Hit;
+	/** `strikeAt` in the art table: seconds into each strike clip (by its name: Attack, AttackL ...) where the blade or
+	 *  fist is at the end of its blow, so the clip can be timed to land on the sim's hit step. */
+	TMap<FString, float> StrikeAt;
+	/** `strikes` in the art table: the strike clip for each of the def's melee tools, by tool index (the reaper's left
+	 *  blade slashes with its left arm). Empty: strikes are taken in turn. */
+	TArray<FString> StrikeByTool;
 	/** Half the model's size in cm, from its bounds (for the log and the tests). */
 	FVector Extent = FVector::ZeroVector;
 	/** Scale that makes the imported mesh as long as the animal really is (`lengthM` in the art table). */
@@ -144,6 +154,8 @@ private:
 	TMap<FName, TArray<FString>> ImportParts;
 	/** `rig` by model (the Codex war machines). */
 	TMap<FName, FSimMachineRig> Rigs;
+	TMap<FName, TMap<FString, float>> ImportStrikeAt;
+	TMap<FName, TArray<FString>> ImportStrikes;
 	TMap<FName, FSimAnimalModel> Models;
 
 	/** Keeps every loaded mesh and clip alive (the models above are not a UPROPERTY). */

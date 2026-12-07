@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -67,6 +68,27 @@ struct Injury {
 struct AddedPart {
     uint16_t part = 0;
     DefId hediff;
+};
+
+// The tiers of an artificial whole arm or leg (sneed 2026-12-04, docs/design/artificial-limbs.md): `addedPart.limbTier` of its
+// Hediffs def. The number is what the snapshot gives Unreal (which draws each its own way).
+enum class LimbTier : uint8_t { None, Wooden, Prosthetic, Mechanical, Bionic, Archotech };
+
+// The four whole limbs, in the order the snapshot lists them.
+enum LimbSlot : uint8_t { kLimbLeftArm, kLimbRightArm, kLimbLeftLeg, kLimbRightLeg, kLimbSlots };
+
+// A damaged artificial part a crafter can repair (HealthSystem::repairable).
+struct LimbRepair {
+    int part = -1;          // the body part the artificial part is fitted on
+    float damage = 0.0f;    // hit points it has lost
+    float maxHp = 0.0f;
+};
+
+// An artificial part taken off a dead body (HealthSystem::takeArtificialParts): the item it goes back to, and the share of
+// its hit points it still had.
+struct TakenPart {
+    DefId item;
+    float hpShare = 1.0f;
 };
 
 // What a body part is, for surgery (HealthSystem::partCondition).
@@ -450,6 +472,8 @@ public:
     PartCondition partCondition(Entity pawn, int part, bool* ok = nullptr) const;
     // The part's Bodies part def ("Leg"), "" if it has none.
     std::string partDef(Entity pawn, int part) const;
+    // True if `part` is inside `under`'s part tree (a finger under the arm), not counting `under` itself.
+    bool partIsUnder(Entity pawn, int part, int under) const;
     // True for the parts the limb capacities are built from (arm, hand, fingers, leg, foot, toes).
     bool partIsLimb(Entity pawn, int part) const;
     // Whether an operation may take the natural part off: it is Whole, can be destroyed, and neither it nor anything
@@ -473,6 +497,33 @@ public:
     // is there, if it is missing). A cut never destroys the part.
     void botch(Entity pawn, int part, float fraction);
 
+    // ---- Artificial limbs (sneed 2026-12-04, docs/design/artificial-limbs.md) -------------------------------------
+    // The tier of the artificial whole limb in a slot (None for a natural or lost one), and the share of its hit points it
+    // has left (0: broken; it hangs limp, works not at all, and is never lost while the pawn lives).
+    LimbTier limbTier(Entity pawn, int slot, float* hpShare = nullptr) const;
+    // The tier of the artificial part that is `part` or stands for it (a hand under a mechanical arm), None for flesh: a hit
+    // there shows sparks or splinters, not blood.
+    LimbTier artificialAt(Entity pawn, int part) const;
+    // How much stamina what the limbs do costs (the Hediffs def's `addedPart.staminaFactor`): the average over the arms, the
+    // legs or both of each limb's factor, 1 for a natural limb.
+    float limbStaminaFactor(Entity pawn, bool arms, bool legs) const;
+    // The damaged artificial parts on a living pawn, the worst first.
+    std::vector<LimbRepair> repairable(Entity pawn) const;
+    // Takes `hp` hit points of damage off the artificial part fitted on `part`. Returns what it took off (0: nothing).
+    float repairPart(Entity pawn, int part, float hp);
+    // Takes every artificial part off a dead body (stripping it): the parts under them are lost.
+    std::vector<TakenPart> takeArtificialParts(Entity pawn);
+    // Free-fit limbs (peg leg, wooden arm: `addedPart.freeFit`), for the surgery that plans one by itself.
+    const std::vector<DefId>& freeFitParts() const;
+    // The artificial parts that came off a dead body since the last call (a robot arm blown off a corpse lands as an
+    // item): the body, the item and its share of hit points. The sim drops them where the body lies.
+    struct DroppedPart {
+        Entity from = kNoEntity;
+        DefId item;
+        float hpShare = 1.0f;
+    };
+    std::vector<DroppedPart> takeDroppedParts() { return std::exchange(droppedParts_, {}); }
+
     // Hit points of a part right now (0 if it is missing), and with no damage.
     float partHitPoints(Entity pawn, int part) const;
     float partMaxHitPoints(Entity pawn, int part) const;
@@ -492,6 +543,7 @@ private:
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it
     std::vector<size_t> healable_;  // scratch for step: the injuries that can heal
     std::function<void(Entity, HealthMods&)> mods_;
+    std::vector<DroppedPart> droppedParts_;
 
     // Works out pain, bleeding, capacities and what they mean (the death cause and whether the
     // pawn should be downed) into `health`'s derived fields. Changes nothing else.
@@ -509,6 +561,8 @@ private:
     bool damagePart(Entity pawn, Health& health, int part, DefId hediff, float amount);
     void destroyPart(Entity pawn, Health& health, int part, float amount);
     void dismember(Entity pawn, Health& health, int zone, int struck, float overkill);
+    // The artificial whole limb fitted in a zone (its body part), -1 for none.
+    int zoneArtificialLimb(Entity pawn, const Health& health, int zone) const;
     // A body that piles damage past 0 and comes apart (zones, not the protagonist, dismemberment on).
     bool cutsUp(const Health& health) const;
     void leaveScar(Entity pawn, Health& health, const Injury& healed, Rng& rng);

@@ -55,6 +55,8 @@ const char* bridgeLateCommandName() {
         return "Outing";
     } else if constexpr (std::is_same_v<Type, MapCommand>) {
         return "Map";
+    } else if constexpr (std::is_same_v<Type, SetRoofAreaCommand>) {
+        return "SetRoofArea";
     } else if constexpr (std::is_same_v<Type, JumpCommand>) {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {
@@ -531,6 +533,8 @@ const char* eventTypeName(EventType type) {
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::BurrowEmerged: return "BurrowEmerged";
         case EventType::MissileLaunched: return "MissileLaunched";
+        case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";
+        case EventType::ArtificialLimbRepaired: return "ArtificialLimbRepaired";
     }
     return "?";
 }

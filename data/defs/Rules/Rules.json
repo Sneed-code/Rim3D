@@ -249,6 +249,8 @@
     "defName": "RoomRules", "source": "RimWorld wiki",
     "roofSupportRadius": 6.9,
     "hugeRoomCells": 2000,
+    "roofWork": 93.6,
+    "roofCellsPerBuild": 9,
     "roleOrder": ["Barracks", "Bedroom", "Kitchen", "DiningRoom"],
     "roles": {
       "Barracks": { "minBeds": 2 },
@@ -257,7 +259,8 @@
       "DiningRoom": { "minTables": 1 }
     },
     "unverified": ["roofSupportRadius"],
-    "ours": ["hugeRoomCells", "roleOrder", "roles"]
+    "ours": ["hugeRoomCells", "roleOrder", "roles"],
+    "note": "roofWork: RimWorld's 65 ticks of roof work (wiki, Constructed roof) x 1.44, done at buildWorkPerSecond (its 1.7 x construction speed); roofCellsPerBuild: one build roofs up to 9 marked cells (wiki)"
   },
   {
     "defName": "RoofRules", "source": "RimWorld wiki",
@@ -478,6 +481,7 @@
     "surgeryBotchHpFraction": 0.3,
     "surgeryXp": 1200,
     "surgeryMaxOperations": 12,
+    "artificialLimbs": { "repairSeconds": 240, "repairCostShare": 0.25, "repairStepSeconds": 30, "autoPlanFreeFit": true, "autoPlanEverySeconds": 60, "note": "sneed 2026-12-04 (docs/design/artificial-limbs.md): a broken artificial limb is repaired on the spot by anyone who can craft, no bed or doctor; repairSeconds is the work to fix a fully broken limb at work speed 1, in repairStepSeconds chunks. repairCostShare is the share of the limb's price a repair will cost once material costs are done (not charged yet). Free-fit limbs (peg leg, wooden arm) are planned on their own for colonists and prisoners with a missing limb whose medical care is allowed." },
     "immunityGainPerDayMultiplierWhenTended": 1.0,
     "infection": { "delayHoursMin": 6, "delayHoursMax": 18, "tendedChanceFactorAtQuality0": 0.85, "tendedChanceFactorAtQuality1": 0.05, "cleanlinessSlope": -0.25, "chanceFactorMin": 0.5, "chanceFactorMax": 2.0 },
     "immunityGainSpeedByRest": { "Ground": 1.0, "Bed": 1.177, "HospitalBed": 1.221 },
@@ -487,7 +491,7 @@
     "foodPoisoningChancePerMeal": { "default": 0.0, "dirtyKitchen": 0.02, "rotten": 0.25 },
     "bodyTemperatureC": { "normal": 37.0, "hypothermiaBelow": 35.0, "heatstrokeAbove": 37.5 },
     "unverified": ["tendQualityNoMedicineFactor", "tendWorkSeconds", "tendXp", "selfTendQualityFactor", "surgeryFailDeathChanceFactor", "diseaseOnsetMtbDays", "foodPoisoningChancePerMeal", "bodyTemperatureC"],
-    "ours": ["immunityGainPerDayMultiplierWhenTended", "foodPoisoningChancePerMeal.dirtyKitchen", "careHerbalMaxPotency", "careNormalMaxPotency", "infection", "diseaseUpdateSeconds", "surgeryNoMedicineFactor", "surgeryMedicinePotencyWeight", "surgeryBotchHpFraction", "surgeryXp", "surgeryMaxOperations"]
+    "ours": ["immunityGainPerDayMultiplierWhenTended", "foodPoisoningChancePerMeal.dirtyKitchen", "careHerbalMaxPotency", "careNormalMaxPotency", "infection", "diseaseUpdateSeconds", "surgeryNoMedicineFactor", "surgeryMedicinePotencyWeight", "surgeryBotchHpFraction", "surgeryXp", "surgeryMaxOperations", "artificialLimbs"]
   },
   {"defName": "MentalBreakRules", "source": "RimWorld", "meanDaysBetweenBreaks": {"Minor": 4.0, "Major": 1.5, "Extreme": 0.5}, "moodCurve": [[0, 0.1], [0.5, 0.5], [1, 1]], "moodCurveNote": "x is mood / threshold level, y multiplies the mean days between breaks (lower mood, shorter wait)", "catharsisThought": "Catharsis", "minHoursBetweenBreaks": 24, "recoveryMoodMargin": 0.1, "restOnlyWhenAwake": true, "unverified": ["meanDaysBetweenBreaks", "moodCurve", "minHoursBetweenBreaks", "recoveryMoodMargin"], "ours": ["restOnlyWhenAwake"]},
   {"defName": "JoyRules", "source": "RimWorld wiki (Recreation)", "fallPerHourHigh": 0.025, "fallPerHourMid": 0.0175, "fallPerHourLow": 0.01, "joyHours": [19, 21], "toleranceGainFraction": 0.6667, "boredAbove": 0.5, "boredBelow": 0.3, "toleranceMinGainFactor": 0.1, "toleranceMax": 1.0, "note": "Recreation falls an hour awake by fallPerHourHigh at 30% or more, fallPerHourMid from 15% to under 30%, fallPerHourLow under 15%, and not at all at 0 (wiki). It is done in the joy hours of the schedule (C18): the standard schedule has Joy from the first hour through the second, inclusive (19:00 to 21:59, three evening hours). Effective gain = joyPerHour x (1 - tolerance of the kind) x joyGainFactor, never under toleranceMinGainFactor. Tolerance grows by toleranceGainFraction (two thirds) of the joy gained and wears off by the kind's toleranceDecayPerDay (10%, the wiki's moderate wealth; wealth does not change it yet). A pawn is bored of a kind above boredAbove tolerance until it is under boredBelow, and then picks other kinds first.", "unverified": ["toleranceMinGainFactor"], "ours": ["joyHours", "toleranceMax"]},

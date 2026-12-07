@@ -14,6 +14,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "ItemTooltip.h"
 
 #include "BuildingSubsystem.h"
 #include "ColonyHudSubsystem.h"
@@ -95,11 +96,6 @@ namespace
 			Out[0] = FChar::ToUpper(Out[0]);
 		}
 		return Out;
-	}
-
-	double InvMass(const colony::Sim& Sim, colony::DefId Def)
-	{
-		return Def.valid() ? Sim.defs().get(Def).number("stats.mass", 1.0) : 0.0;
 	}
 
 	bool InvHas(const std::vector<std::string>& List, const char* Name)
@@ -607,7 +603,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 		bool bLeft = false;
 		bool bRight = false;
 	};
-	const auto Box = [&](const char* Id, colony::DefId Def, int32 Count, float Condition, float Size, const TCHAR* EmptyLabel) -> FBoxClick
+	const auto Box = [&](const char* Id, colony::DefId Def, int32 Count, float Condition, float Size, const TCHAR* EmptyLabel, int32 Quality = -1) -> FBoxClick
 	{
 		FBoxClick Out;
 		const ImVec2 Min = ImGui::GetCursorScreenPos();
@@ -655,7 +651,9 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			Draw->AddText(ImVec2(Min.x + (Size - TextSize.x) * 0.5f, Min.y + (Size - TextSize.y) * 0.5f), TextDim, Label.Get());
 			ImGui::PopClipRect();
 		}
-		Draw->AddRect(Min, Max, Out.bHovered ? BoxHot : BoxEdge, Round, Out.bHovered ? 2.0f * Scale : 1.0f);
+		// A thing of good quality or better (or awful) is edged in its quality's colour, as its tooltip's name.
+		const ImU32 QualityEdge = Def.valid() ? ItemTooltip::QualityEdge(Quality) : 0;
+		Draw->AddRect(Min, Max, Out.bHovered ? BoxHot : (QualityEdge != 0 ? QualityEdge : BoxEdge), Round, Out.bHovered || QualityEdge != 0 ? 2.0f * Scale : 1.0f);
 		return Out;
 	};
 
@@ -737,16 +735,14 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 		{
 			ImGui::SetCursorScreenPos(At);
 			ImGui::PushID(Id);
-			const FBoxClick Click = Box("##slot", Piece ? Piece->def : colony::DefId(), 1, Piece ? Piece->durability : -1.0f, Size, EmptyLabel);
+			const FBoxClick Click = Box("##slot", Piece ? Piece->def : colony::DefId(), 1, Piece ? Piece->durability : -1.0f, Size, EmptyLabel, Piece ? Piece->quality : -1);
 			if (Piece)
 			{
 				++Stats.WornRows;
 				DragSource("INV_WORN", Piece->item, Piece->def);
 				if (Click.bHovered)
 				{
-					const FTCHARToUTF8 Tip(*FString::Printf(TEXT("%s (%s)\n%d%% condition, %.1f kg%s\nClick: into the bag   Shift+click: drop it"), *InvLabel(Sim, Piece->def),
-						SlotName, FMath::RoundToInt(100.0f * Piece->durability), InvMass(Sim, Piece->def), Piece->durability <= 0.0f ? TEXT(", tattered") : TEXT("")));
-					ImGui::SetTooltip("%s", Tip.Get());
+					ItemTooltip::Show(World, Sim, Piece->item, TEXT("Click: into the bag   Shift+click: drop it"), FString::Printf(TEXT("Worn: %s"), SlotName));
 				}
 				if (Click.bLeft || Click.bRight)
 				{
@@ -804,15 +800,15 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			const colony::DefId Def = View->carried[Slot];
 			ImGui::SetCursorScreenPos(ImVec2(DollOrigin.x + Slot * (Cell + Gap) * 1.33f, WeaponTop));
 			ImGui::PushID(200 + Slot);
-			const FBoxClick Click = Box("##weapon", Def, 1, -1.0f, Cell * 1.25f, WeaponSlots[Slot]);
+			const FBoxClick Click = Box("##weapon", Def, 1, -1.0f, Cell * 1.25f, WeaponSlots[Slot], View->carriedQuality[Slot]);
 			if (Def.valid())
 			{
 				++Stats.WeaponRows;
 				const bool bInHands = Def == View->weapon;
 				if (Click.bHovered)
 				{
-					const FTCHARToUTF8 Tip(*FString::Printf(TEXT("%s: %s, %.1f kg%s"), WeaponSlots[Slot], *InvLabel(Sim, Def), InvMass(Sim, Def), bInHands ? TEXT("\nIn the hands") : TEXT("")));
-					ImGui::SetTooltip("%s", Tip.Get());
+					ItemTooltip::Show(World, Sim, View->carriedItem[Slot], FString(),
+						FString::Printf(TEXT("%s%s"), WeaponSlots[Slot], bInHands ? TEXT(", in the hands") : TEXT("")));
 				}
 				if (bInHands)
 				{
@@ -853,11 +849,10 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			}
 			ImGui::PushID(static_cast<int>(entt::to_integral(Thing.id)) + 100000);
 			const int32 Count = FMath::Max(Thing.stackCount, 1);
-			const FBoxClick Click = Box("##near", Thing.def, Count, -1.0f, Small, nullptr);
+			const FBoxClick Click = Box("##near", Thing.def, Count, -1.0f, Small, nullptr, Thing.quality);
 			if (Click.bHovered)
 			{
-				const FTCHARToUTF8 Tip(*FString::Printf(TEXT("%s x%d, %.1f kg\nClick: take it"), *InvLabel(Sim, Thing.def), Count, InvMass(Sim, Thing.def) * Count));
-				ImGui::SetTooltip("%s", Tip.Get());
+				ItemTooltip::Show(World, Sim, Thing.id, TEXT("Click: take it"));
 			}
 			if (Click.bLeft || Click.bRight)
 			{
@@ -886,15 +881,14 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			if (i < Filled)
 			{
 				const colony::InventoryItemView& Item = Snap.inventory[View->firstInventory + i];
-				const FBoxClick Click = Box("##bag", Item.def, Item.count, -1.0f, Cell, nullptr);
+				const FBoxClick Click = Box("##bag", Item.def, Item.count, -1.0f, Cell, nullptr, Item.quality);
 				DragSource("INV_BAG", Item.item, Item.def);
 				const bool bWearable = Sim.apparel().stats().isApparel(Item.def) || Item.def == View->carried[0] || Item.def == View->carried[1] ||
 					Item.def == View->carried[2] || Sim.defs().get(Item.def).has("verbs") || Sim.defs().get(Item.def).has("tools");
 				if (Click.bHovered)
 				{
-					const FTCHARToUTF8 Tip(*FString::Printf(TEXT("%s x%d, %.2f kg\n%sRight click: drop   Shift+right click: drop one"), *InvLabel(Sim, Item.def), Item.count, Item.massKg,
+					ItemTooltip::Show(World, Sim, Item.item, FString::Printf(TEXT("Carried weight %.2f kg\n%sRight click: drop   Shift+right click: drop one"), Item.massKg,
 						bWearable ? TEXT("Click: put on / take in hand\n") : TEXT("")));
-					ImGui::SetTooltip("%s", Tip.Get());
 				}
 				if (Click.bLeft && bWearable)
 				{

@@ -794,6 +794,9 @@ private:
     bool failCheckRescue(Entity pawn, Job& job, std::string& why);
     bool failCheckBedRest(Entity pawn, Job& job, std::string& why);
     bool failCheckOperate(Entity pawn, Job& job, std::string& why);
+    // RepairLimb (artificial-limbs.md): `thing` the patient (the pawn itself for its own limb), `bill` the body part of the limb.
+    bool failCheckRepairLimb(Entity pawn, Job& job, std::string& why);
+    StepResult limbRepairWork(Entity pawn, Job& job, std::string& why);
     StepResult operateGoto(Entity pawn, Job& job, std::string& why);
     StepResult operatePickUp(Entity pawn, Job& job, std::string& why);
     StepResult operateDeposit(Entity pawn, Job& job, std::string& why);
@@ -903,6 +906,8 @@ private:
     // Earthworks (EarthJobs.cpp, docs/design/earthworks.md).
     StepResult earthWork(Entity pawn, Job& job, std::string& why);
     bool failCheckEarth(Entity pawn, Job& job, std::string& why);
+    StepResult roofWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckRoof(Entity pawn, Job& job, std::string& why);
     void earthMoved(int corner, bool clearAll);
     void markEarthTrees();
     uint64_t earthMarked_ = 0;
@@ -1099,6 +1104,7 @@ void addHuntWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that carries stacks into transport pods being loaded (PodJobs.cpp).
 void addPodWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addEarthWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+void addRoofWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // A butcher bill's job: the nearest corpse the bill may use (within its radius), carried to the table's `stand` cell. False if there is none.
 bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& bill, CellPos stand, Job& out);
 // Haul jobs, shared by the hauling scanner and the haul order: the job to store `item`, or false.

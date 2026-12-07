@@ -78,7 +78,8 @@ and sea ice none. The biome is the sim's (`Sim::biome()`: the world tile's, else
 
 `placeMapFeatures` runs when a new game's map is made (not on a flat map, not under 256 m, not when
 loading: the things are in the save). It uses its own random stream. One ruin for every 130,000
-cells (2 on 512 m, 8 on 1 km) and 1 + one per 260,000 cells geysers. A ruin is the outline of a room (7 to 13 by 6 to 10
+cells (2 on 512 m, 8 on 1 km) and steam geysers at RimWorld's 0.7 to 1 per 10,000 cells scaled from its 250-cell map to our 512 m one (about 5 on 512 m,
+20 on 1 km; sneed 2026-12-06 couldn't find any; RimWorld's figure recalled, not verified). A ruin is the outline of a room (7 to 13 by 6 to 10
 cells), sometimes with an inner wall, each wall cell standing 68% of the time, with two doorways
 cut out: `AncientWall` buildings (200 hit points, hold a roof, so a player who closes the gaps
 gets a roof-able room). A geyser is a 2x2 `SteamGeyser` building that cannot be walked over, on flat open

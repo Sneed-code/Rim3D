@@ -145,7 +145,7 @@ TEST_CASE("Thrust and push-back: a light attack at nothing steps one step forwar
     const float light = thrustTestX(*sim, hero) - x0;
     MESSAGE("light step " << light);
     CHECK(light > 0.45f);
-    CHECK(light < 0.9f);
+    CHECK(light < 1.1f);  // the one-handed strings step in 1.5 steps (sneed 2026-12-04)
 
     x0 = thrustTestX(*sim, hero);
     thrustTestFace(*sim, hero, 1.0f, 0.0f);

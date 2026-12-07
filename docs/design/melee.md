@@ -76,6 +76,9 @@ gone (decision 0010); skill now shows as speed, damage, a steadier hand and quic
 
 ## Defending: dodges and blocks with timing
 
+(sneed 2026-12-06) The player's right mouse with a melee weapon that isn't held up to block (`MeleeSystem::weaponGuards`
+false) no longer asks for a block, so no "this weapon isn't held up to block" warnings pile up while the button is held.
+
 When a swing starts at a pawn that isn't controlled by the player, isn't downed and isn't busy (its
 own wind-up, aiming or firing, or within `recoveryNoDefendSteps` (12) after its own strike or `dodgeRecoverySteps`
 (30) after a sidestep), it **reads** the swing after its reaction time: 14 steps at Melee 0 to 5 at Melee 20

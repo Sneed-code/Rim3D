@@ -217,8 +217,15 @@ public:
         std::string part;  // the Bodies part def it goes on
         DefId item;
         float efficiency = 1.0f;
+        // Artificial limbs (sneed 2026-12-04, docs/design/artificial-limbs.md).
+        LimbTier tier = LimbTier::None;  // addedPart.limbTier
+        bool wholeLimb = false;          // a whole arm or leg: broken at 0, never lost while the pawn lives
+        float staminaFactor = 1.0f;      // what the limb does costs this much stamina
+        float damageFactor = 1.0f;       // hits on it do this much damage
+        bool freeFit = false;            // a doctor fits it for free, planned on its own for a missing limb
     };
     std::vector<AddedDef> addedDefs;      // by DefId value
+    std::vector<DefId> freeFit;           // the free-fit AddedPart defs, by DefId value
     std::vector<Hediff> hediffs;          // by DefId value
     std::vector<DamageType> damageTypes;  // by DefId value
     std::vector<Kind> kinds;              // by DefId value of a Things def
@@ -290,6 +297,7 @@ public:
     float scarSeverity = 1.0f;
     float oldWoundFromHp = 14.0f;
     DefId scarHediff;
+    DefId artificialHediff;  // ArtificialDamage: what any hit on an artificial part leaves (artificial-limbs.md)
     DefId oldWoundHediff;
     // Diseases (H2): the infection of a wound and the rest of MedicineRules that applies.
     DefId infectionHediff;
@@ -525,6 +533,8 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
         h.infectionChance = static_cast<float>(def.number("infectionChance"));
         if (def.defName() == "Scar") {
             scarHediff = id;
+        } else if (def.defName() == "ArtificialDamage") {
+            artificialHediff = id;
         } else if (def.defName() == "OldWound") {
             oldWoundHediff = id;
         }
@@ -534,6 +544,20 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
             a.part = def.text("addedPart.part");
             a.item = defs.idOf(kHealthThingsKind, def.text("addedPart.item"));
             a.efficiency = static_cast<float>(def.number("addedPart.efficiency", 1.0));
+            const std::string tier = def.text("addedPart.limbTier");
+            a.tier = tier == "Wooden"       ? LimbTier::Wooden
+                     : tier == "Prosthetic" ? LimbTier::Prosthetic
+                     : tier == "Mechanical" ? LimbTier::Mechanical
+                     : tier == "Bionic"     ? LimbTier::Bionic
+                     : tier == "Archotech"  ? LimbTier::Archotech
+                                            : LimbTier::None;
+            a.wholeLimb = def.flag("addedPart.wholeLimb");
+            a.staminaFactor = static_cast<float>(def.number("addedPart.staminaFactor", 1.0));
+            a.damageFactor = static_cast<float>(def.number("addedPart.damageFactor", 1.0));
+            a.freeFit = def.flag("addedPart.freeFit");
+            if (a.freeFit) {
+                freeFit.push_back(id);
+            }
         }
         if (def.defName() == "MissingBodyPart") {
             missingHediff = id;
@@ -806,6 +830,7 @@ struct HealthEval {
     std::vector<uint8_t> gone;   // missing, or under a missing part, or under a fitted artificial part
     std::vector<uint8_t> covered;  // under a fitted artificial part: it stands for them, so they work at full
     std::vector<float> added;    // efficiency of the artificial part fitted on each part, 0 for none
+    std::vector<uint8_t> fitted;  // an artificial part is fitted on it (even at 0 efficiency): its wounds neither hurt nor bleed
     std::vector<float> value;    // capacity values, as they are worked out
     std::vector<uint8_t> state;  // 0 not yet, 1 in progress, 2 done
     float pain = 0.0f;
@@ -817,7 +842,7 @@ struct HealthEval {
 
     HealthEval(const HealthModel& m, const HealthModel::Body& b, const Health& h, float factor)
         : model(m), body(b), health(h), hpFactor(factor), damage(b.parts.size(), 0.0f), gone(b.parts.size(), 0),
-          covered(b.parts.size(), 0), added(b.parts.size(), 0.0f), value(m.capacities.size(), 1.0f), state(m.capacities.size(), 0) {
+          covered(b.parts.size(), 0), added(b.parts.size(), 0.0f), fitted(b.parts.size(), 0), value(m.capacities.size(), 1.0f), state(m.capacities.size(), 0) {
         for (const MissingPart& missing : h.missing) {
             if (missing.part < body.parts.size()) {
                 const int end = body.parts[missing.part].end;
@@ -832,6 +857,7 @@ struct HealthEval {
                 continue;
             }
             added[a.part] = std::max(0.0f, model.addedDefs[a.hediff.value].efficiency);
+            fitted[a.part] = 1;
             const int end = body.parts[a.part].end;
             for (int i = a.part + 1; i < end; ++i) {
                 gone[static_cast<size_t>(i)] = 1;
@@ -889,6 +915,9 @@ struct HealthEval {
             if (injury.part >= body.parts.size() || !injury.hediff.valid() || injury.hediff.value >= model.hediffs.size()) {
                 continue;
             }
+            if (fitted[injury.part] != 0) {
+                continue;  // an artificial part feels nothing and does not bleed (artificial-limbs.md)
+            }
             const HealthModel::Hediff& h = model.hediffs[injury.hediff.value];
             pain += injury.severity * h.painPerSeverity;
             if (!injury.tended()) {
@@ -898,7 +927,7 @@ struct HealthEval {
         if (model.missingHediff.valid()) {
             const HealthModel::Hediff& h = model.hediffs[model.missingHediff.value];
             for (const MissingPart& missing : health.missing) {
-                if (missing.part >= body.parts.size() || missing.tended()) {
+                if (missing.part >= body.parts.size() || missing.tended() || fitted[missing.part] != 0) {
                     continue;
                 }
                 const float lost = maxHp(missing.part);
@@ -932,6 +961,9 @@ struct HealthEval {
             if (z < 0 || (parent >= 0 && gone[static_cast<size_t>(parent)] != 0)) {
                 continue;  // under a lost part: that one counts
             }
+            if (fitted[missing.part] != 0) {
+                continue;  // an artificial part stands for it: its own damage counted above
+            }
             zoneDamage[static_cast<size_t>(z)] += maxHp(static_cast<int>(missing.part));
             open[static_cast<size_t>(z)] = open[static_cast<size_t>(z)] != 0 || !missing.tended() ? 1 : 0;
         }
@@ -940,7 +972,7 @@ struct HealthEval {
             const bool bleeds = injury.hediff.valid() && injury.hediff.value < model.hediffs.size() &&
                                 model.hediffs[injury.hediff.value].bleedRate > 0.0f;
             if (bleeds && injury.part < body.parts.size() && body.zoneOf[injury.part] >= 0 && gone[injury.part] == 0 &&
-                !injury.tended()) {
+                fitted[injury.part] == 0 && !injury.tended()) {
                 open[static_cast<size_t>(body.zoneOf[injury.part])] = 1;
             }
         }
@@ -1444,7 +1476,13 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
                 coreGone = coreGone || f <= 0.0f;
                 coreLow = coreLow || f <= model_->deadLimbsCore;
             } else if (kind == HealthModel::ZoneKind::Arm || kind == HealthModel::ZoneKind::Leg) {
-                limbsGone += f <= 0.0f ? 1 : 0;
+                // A broken artificial limb is not a lost one: it does not count towards death (artificial-limbs.md).
+                bool artificial = false;
+                for (const AddedPart& a : health.added) {
+                    artificial = artificial || (a.part < body.zoneOf.size() && body.zoneOf[a.part] == static_cast<int>(z) &&
+                                                a.hediff.value < model_->addedDefs.size() && model_->addedDefs[a.hediff.value].wholeLimb);
+                }
+                limbsGone += f <= 0.0f && !artificial ? 1 : 0;
                 (kind == HealthModel::ZoneKind::Arm ? armSlow : legSlow) +=
                     model_->limbSlowPerShare * std::max(0.0f, model_->limbSlowBelow - f) * mods.debuffFactor;
             }
@@ -1715,7 +1753,8 @@ bool HealthSystem::applyHit(Entity pawn, DefId damageType, float amount, int par
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     const Health& health = reg.get<Health>(pawn);
     const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
-    if (static_cast<size_t>(part) >= body.parts.size() || eval.gone[static_cast<size_t>(part)] != 0) {
+    // (A hand under an artificial arm is gone, but the arm stands for it: hitPart sends the hit there.)
+    if (static_cast<size_t>(part) >= body.parts.size() || (eval.gone[static_cast<size_t>(part)] != 0 && eval.covered[static_cast<size_t>(part)] == 0)) {
         return false;
     }
     return hitPart(pawn, damageType, amount, part, true, tear);
@@ -1759,7 +1798,24 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
         amount *= traits_->of(pawn).damageFactor;  // Tough
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
+    // lands on the artificial part, which a sturdy one shrugs part of off (addedPart.damageFactor).
+    for (const AddedPart& a : health.added) {
+        if (a.part < body.parts.size() && target > static_cast<int>(a.part) && target < body.parts[a.part].end) {
+            target = a.part;
+        }
+    }
+    bool onArtificial = false;
+    for (const AddedPart& a : health.added) {
+        if (static_cast<int>(a.part) == target && a.hediff.value < model_->addedDefs.size()) {
+            amount *= model_->addedDefs[a.hediff.value].damageFactor;
+            onArtificial = true;
+        }
+    }
     const auto hediffFor = [&](int p) {
+        if (onArtificial && p == target && model_->artificialHediff.valid()) {
+            return model_->artificialHediff;
+        }
         const DefId solid = type.hediffSolid;
         return body.parts[static_cast<size_t>(p)].solid && solid.valid() ? solid : type.hediff;
     };
@@ -1957,11 +2013,12 @@ bool HealthSystem::blastTear(Entity pawn, int part, float amount) {
         amount + 1e-3f < model_->dismemberBlastTear * z.hp * healthHpFactor(*model_, body, health)) {
         return false;
     }
+    const uint16_t before = severed(pawn);
     health.zoneOverkill.resize(body.zones.size(), 0.0f);
     health.zoneOverkill[static_cast<size_t>(zone)] = 0.0f;
     dismember(pawn, health, zone, part, amount);
     recompute(pawn, health, true);
-    return true;
+    return severed(pawn) != before;  // (an artificial limb breaks and stays on)
 }
 
 bool HealthSystem::severAt(Entity pawn, int part) {
@@ -2071,6 +2128,34 @@ void HealthSystem::dismember(Entity pawn, Health& health, int zone, int struck, 
     };
     const uint16_t severedBefore = severed(pawn);
     const HealthModel::Zone& z = body.zones[static_cast<size_t>(zone)];
+    // An artificial whole limb on a living body breaks instead (sneed 2026-12-04): it snaps at the top, no blood, no gore,
+    // and stays on at 0 hit points until a crafter repairs it. It only comes off a dead body (destroyPart drops it).
+    if (!health.dead && (z.kind == HealthModel::ZoneKind::Arm || z.kind == HealthModel::ZoneKind::Leg)) {
+        const int limb = zoneArtificialLimb(pawn, health, zone);
+        if (limb >= 0) {
+            const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
+            const float left = eval.maxHp(limb) - eval.damage[static_cast<size_t>(limb)];
+            if (left > 0.0f && model_->artificialHediff.valid()) {
+                Injury injury;
+                injury.part = static_cast<uint16_t>(limb);
+                injury.hediff = model_->artificialHediff;
+                injury.severity = left;
+                health.injuries.push_back(injury);
+                health.dirty = true;
+            }
+            const DefId hediff = addedAt(pawn, limb);
+            Event e;
+            e.type = EventType::ArtificialLimbBroken;
+            e.thing = pawn;
+            e.part = limb;
+            e.def = hediff;
+            e.count = hediff.valid() && hediff.value < model_->addedDefs.size() ? static_cast<int>(model_->addedDefs[hediff.value].tier) : 0;
+            if (events_ != nullptr && left > 0.0f) {
+                events_->push_back(std::move(e));
+            }
+            return;
+        }
+    }
     switch (z.kind) {
         case HealthModel::ZoneKind::Arm:
         case HealthModel::ZoneKind::Leg: {
@@ -2152,8 +2237,9 @@ uint16_t HealthSystem::severed(Entity pawn) const {
         uint16_t out = 0;
         for (const MissingPart& lost : health.missing) {
             const int part = static_cast<int>(lost.part);
-            if (part < 0 || static_cast<size_t>(part) >= body.parts.size()) {
-                continue;
+            if (part < 0 || static_cast<size_t>(part) >= body.parts.size() ||
+                std::any_of(health.added.begin(), health.added.end(), [&](const AddedPart& a) { return a.part == lost.part; })) {
+                continue;  // (an artificial part stands for it)
             }
             for (int i = part; i < body.parts[static_cast<size_t>(part)].end; ++i) {
                 const HealthModel::Part& p = body.parts[static_cast<size_t>(i)];
@@ -2184,8 +2270,9 @@ uint16_t HealthSystem::severed(Entity pawn) const {
     uint16_t out = 0;
     for (const MissingPart& lost : health.missing) {
         const int part = static_cast<int>(lost.part);
-        if (static_cast<size_t>(part) >= body.zoneOf.size() || body.zoneOf[static_cast<size_t>(part)] < 0) {
-            continue;
+        if (static_cast<size_t>(part) >= body.zoneOf.size() || body.zoneOf[static_cast<size_t>(part)] < 0 ||
+            std::any_of(health.added.begin(), health.added.end(), [&](const AddedPart& a) { return a.part == lost.part; })) {
+            continue;  // an artificial limb is fitted there: nothing to cap (artificial-limbs.md)
         }
         const int zone = body.zoneOf[static_cast<size_t>(part)];
         const HealthModel::Zone& z = body.zones[static_cast<size_t>(zone)];
@@ -2285,6 +2372,16 @@ void HealthSystem::destroyPart(Entity pawn, Health& health, int part, float amou
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     const int end = body.parts[static_cast<size_t>(part)].end;
     const auto inside = [&](int p) { return p >= part && p < end; };
+    if (health.dead) {
+        // An artificial limb blown or hacked off a dead body lands beside it as an item (artificial-limbs.md).
+        const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
+        for (const AddedPart& a : health.added) {
+            if (inside(a.part) && a.hediff.value < model_->addedDefs.size() && model_->addedDefs[a.hediff.value].wholeLimb &&
+                model_->addedDefs[a.hediff.value].item.valid()) {
+                droppedParts_.push_back(DroppedPart{pawn, model_->addedDefs[a.hediff.value].item, eval.hpFraction(a.part)});
+            }
+        }
+    }
     health.injuries.erase(std::remove_if(health.injuries.begin(), health.injuries.end(),
                                          [&](const Injury& i) { return inside(i.part); }),
                           health.injuries.end());
@@ -2581,8 +2678,9 @@ void HealthSystem::rollInfection(Entity pawn, Health& health, Injury& injury) {
         return;
     }
     const HealthModel::Hediff& h = model_->hediffs[injury.hediff.value];
-    if (h.infectionChance <= 0.0f || h.permanent) {
-        return;
+    if (h.infectionChance <= 0.0f || h.permanent ||
+        std::any_of(health.added.begin(), health.added.end(), [&](const AddedPart& a) { return a.part == injury.part; })) {
+        return;  // (an artificial part can't be infected)
     }
     float factor = 1.0f;
     if (cleanliness_) {
@@ -2941,8 +3039,11 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
                                         (zone >= health.zoneHurtAt.size() || health.zoneHurtAt[zone] < 0 ||
                                          seconds - health.zoneHurtAt[zone] >= delay) &&
                                         (zone >= health.zoneBleeds.size() || health.zoneBleeds[zone] == 0);
-                    // A dirty wound on its way to an infection (rollInfection) festers until the infection has come.
-                    if (!rested || model_->hediffs[injury.hediff.value].permanent || injury.infectAt >= 0) {
+                    // A dirty wound on its way to an infection (rollInfection) festers until the infection has come. An
+                    // artificial part does not heal: it is repaired (artificial-limbs.md).
+                    const bool onArtificial = std::any_of(health.added.begin(), health.added.end(),
+                                                          [&](const AddedPart& a) { return a.part == injury.part; });
+                    if (!rested || onArtificial || model_->hediffs[injury.hediff.value].permanent || injury.infectAt >= 0) {
                         ++i;
                         continue;
                     }
@@ -2974,7 +3075,9 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
         // Scars and old wounds never heal.
         healable_.clear();
         for (size_t i = 0; i < health.injuries.size(); ++i) {
-            if (!model_->hediffs[health.injuries[i].hediff.value].permanent) {
+            const uint16_t part = health.injuries[i].part;
+            if (!model_->hediffs[health.injuries[i].hediff.value].permanent &&
+                std::none_of(health.added.begin(), health.added.end(), [part](const AddedPart& a) { return a.part == part; })) {
                 healable_.push_back(i);
             }
         }
@@ -3061,6 +3164,16 @@ std::string HealthSystem::partDef(Entity pawn, int part) const {
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     return static_cast<size_t>(part) < body.parts.size() ? body.parts[static_cast<size_t>(part)].def : std::string();
+}
+
+bool HealthSystem::partIsUnder(Entity pawn, int part, int under) const {
+    const entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr || under < 0) {
+        return false;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    return static_cast<size_t>(under) < body.parts.size() && part > under && part < body.parts[static_cast<size_t>(under)].end;
 }
 
 bool HealthSystem::partIsLimb(Entity pawn, int part) const {
@@ -3226,6 +3339,190 @@ void HealthSystem::botch(Entity pawn, int part, float fraction) {
     damagePart(pawn, health, target, hediff, std::min(fraction * eval.maxHp(target), room));
     recompute(pawn, health, true);
 }
+
+// ---- Artificial limbs (docs/design/artificial-limbs.md) ----------------------------------------------------
+
+int HealthSystem::zoneArtificialLimb(Entity pawn, const Health& health, int zone) const {
+    const HealthModel::Kind* kind = healthKindOf(*model_, things_.registry(), pawn);
+    if (kind == nullptr || zone < 0) {
+        return -1;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    for (const AddedPart& a : health.added) {
+        if (a.part < body.zoneOf.size() && body.zoneOf[a.part] == zone && a.hediff.valid() && a.hediff.value < model_->addedDefs.size() &&
+            model_->addedDefs[a.hediff.value].wholeLimb) {
+            return static_cast<int>(a.part);
+        }
+    }
+    return -1;
+}
+
+LimbTier HealthSystem::limbTier(Entity pawn, int slot, float* hpShare) const {
+    if (hpShare != nullptr) {
+        *hpShare = 1.0f;
+    }
+    const entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr || slot < 0 || slot >= kLimbSlots) {
+        return LimbTier::None;
+    }
+    const Health& health = reg.get<Health>(pawn);
+    if (health.added.empty()) {
+        return LimbTier::None;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    const HealthModel::ZoneKind want = slot <= kLimbRightArm ? HealthModel::ZoneKind::Arm : HealthModel::ZoneKind::Leg;
+    const int nth = slot % 2;  // the first arm (or leg) zone is the left one
+    int seen = 0;
+    for (int z = 0; z < static_cast<int>(body.zones.size()); ++z) {
+        if (body.zones[static_cast<size_t>(z)].kind != want) {
+            continue;
+        }
+        if (seen++ != nth) {
+            continue;
+        }
+        const int limb = zoneArtificialLimb(pawn, health, z);
+        if (limb < 0) {
+            return LimbTier::None;
+        }
+        const DefId hediff = addedAt(pawn, limb);
+        if (hpShare != nullptr) {
+            const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
+            *hpShare = eval.hpFraction(limb);
+        }
+        return model_->addedDefs[hediff.value].tier;
+    }
+    return LimbTier::None;
+}
+
+LimbTier HealthSystem::artificialAt(Entity pawn, int part) const {
+    const entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr || part < 0) {
+        return LimbTier::None;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    for (const AddedPart& a : reg.get<Health>(pawn).added) {
+        if (a.part < body.parts.size() && part >= static_cast<int>(a.part) && part < body.parts[a.part].end &&
+            a.hediff.value < model_->addedDefs.size()) {
+            return model_->addedDefs[a.hediff.value].tier;
+        }
+    }
+    return LimbTier::None;
+}
+
+float HealthSystem::limbStaminaFactor(Entity pawn, bool arms, bool legs) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).added.empty() || (!arms && !legs)) {
+        return 1.0f;
+    }
+    const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
+    if (kind == nullptr) {
+        return 1.0f;
+    }
+    const Health& health = reg.get<Health>(pawn);
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    float sum = 0.0f;
+    int limbs = 0;
+    for (int z = 0; z < static_cast<int>(body.zones.size()); ++z) {
+        const HealthModel::ZoneKind k = body.zones[static_cast<size_t>(z)].kind;
+        if (!((arms && k == HealthModel::ZoneKind::Arm) || (legs && k == HealthModel::ZoneKind::Leg))) {
+            continue;
+        }
+        const int limb = zoneArtificialLimb(pawn, health, z);
+        const DefId hediff = limb >= 0 ? addedAt(pawn, limb) : DefId{};
+        sum += hediff.valid() ? model_->addedDefs[hediff.value].staminaFactor : 1.0f;
+        ++limbs;
+    }
+    return limbs > 0 ? sum / static_cast<float>(limbs) : 1.0f;
+}
+
+std::vector<LimbRepair> HealthSystem::repairable(Entity pawn) const {
+    std::vector<LimbRepair> out;
+    const entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr) {
+        return out;
+    }
+    const Health& health = reg.get<Health>(pawn);
+    if (health.dead || health.added.empty()) {
+        return out;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
+    for (const AddedPart& a : health.added) {
+        if (a.part >= body.parts.size() || eval.damage[a.part] <= 0.0f) {
+            continue;
+        }
+        out.push_back(LimbRepair{static_cast<int>(a.part), std::min(eval.damage[a.part], eval.maxHp(a.part)), eval.maxHp(a.part)});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const LimbRepair& x, const LimbRepair& y) { return x.damage / x.maxHp > y.damage / y.maxHp; });
+    return out;
+}
+
+float HealthSystem::repairPart(Entity pawn, int part, float hp) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Health>(pawn) || !(hp > 0.0f) || !addedAt(pawn, part).valid()) {
+        return 0.0f;
+    }
+    Health& health = reg.get<Health>(pawn);
+    float taken = 0.0f;
+    for (size_t i = health.injuries.size(); i-- > 0 && hp > 0.0f;) {
+        Injury& injury = health.injuries[i];
+        if (injury.part != part) {
+            continue;
+        }
+        const float off = std::min(hp, injury.severity);
+        injury.severity -= off;
+        hp -= off;
+        taken += off;
+        if (injury.severity <= 1.0e-4f) {
+            health.injuries.erase(health.injuries.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+    }
+    if (taken > 0.0f) {
+        recompute(pawn, health, true);
+    }
+    return taken;
+}
+
+std::vector<TakenPart> HealthSystem::takeArtificialParts(Entity pawn) {
+    std::vector<TakenPart> out;
+    entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr) {
+        return out;
+    }
+    Health& health = reg.get<Health>(pawn);
+    if (!health.dead || health.added.empty()) {
+        return out;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    const std::vector<AddedPart> added = health.added;
+    for (const AddedPart& a : added) {
+        if (a.hediff.value >= model_->addedDefs.size() || !model_->addedDefs[a.hediff.value].item.valid() || a.part >= body.parts.size()) {
+            continue;
+        }
+        const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
+        out.push_back(TakenPart{model_->addedDefs[a.hediff.value].item, eval.hpFraction(a.part)});
+        const int part = a.part;
+        health.added.erase(std::remove_if(health.added.begin(), health.added.end(), [part](const AddedPart& x) { return x.part == part; }),
+                           health.added.end());
+        health.injuries.erase(std::remove_if(health.injuries.begin(), health.injuries.end(), [part](const Injury& i) { return i.part == part; }),
+                              health.injuries.end());
+        if (std::none_of(health.missing.begin(), health.missing.end(), [part](const MissingPart& m) { return m.part == part; })) {
+            MissingPart lost;
+            lost.part = static_cast<uint16_t>(part);
+            lost.tendQuality = 0.0f;  // (a dead body: nothing bleeds)
+            health.missing.push_back(lost);
+        }
+    }
+    health.dirty = true;
+    recompute(pawn, health, false);
+    return out;
+}
+
+const std::vector<DefId>& HealthSystem::freeFitParts() const { return model_->freeFit; }
 
 float HealthSystem::partHitPoints(Entity pawn, int part) const {
     const entt::registry& reg = things_.registry();

@@ -7,6 +7,10 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -16,6 +20,7 @@
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
 #include "SimSubsystem.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
 #include "ColonySim/Clock.h"
@@ -46,6 +51,17 @@ namespace
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
 	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
 	constexpr float MachineJoltDamping = 11.0f;
+	// A wreck's ragdoll (StartWreckRagdoll): the unseen slab it falls on (a 1 m engine cube scaled), as wide as this
+	// many times the machine, this thick (m), lifted this far (cm) over the ground so its plates rest on it, not in it.
+	constexpr float WreckFloorWidths = 3.0f;
+	constexpr float WreckFloorThickness = 0.5f;
+	constexpr float WreckFloorLift = 2.0f;
+	constexpr double WreckFloorFollow = 80.0;          // the slab is laid again when the body moved this far (cm)
+	constexpr float WreckRestSpeed = 6.0f;             // cm/s: every part slower than this ...
+	constexpr float WreckRestSeconds = 0.6f;           // ... for this long (and the fall at least WreckRestAfter) sleeps
+	constexpr float WreckRestAfter = 1.5f;
+	constexpr float WreckRestAtLatest = 10.0f;
+	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
 }
 
 ASimAnimalActor::ASimAnimalActor()
@@ -236,7 +252,8 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Eat: Clip = Model.Eat; break;
 			case ESimAnimalPose::Dead: Clip = Model.Death; bLoop = false; break;
 			case ESimAnimalPose::Attack: Clip = OneShotClip ? OneShotClip.Get() : (Model.Attack ? Model.Attack.Get() : Model.Idle.Get()); bLoop = false; break;
-			case ESimAnimalPose::Shoot: Clip = Model.Shoot ? Model.Shoot.Get() : Model.Idle.Get(); bLoop = false; break;
+			case ESimAnimalPose::Shoot: Clip = OneShotClip ? OneShotClip.Get() : (Model.Shoot ? Model.Shoot.Get() : Model.Idle.Get()); bLoop = false; break;
+			case ESimAnimalPose::Hit: Clip = OneShotClip ? OneShotClip.Get() : (Model.Hit ? Model.Hit.Get() : Model.Idle.Get()); bLoop = false; break;
 			default: break;
 		}
 		const bool bWasPlaced = bPoseSet;
@@ -255,7 +272,7 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			// It was already dead when we first saw it (a load): lie where it fell.
 			Single->SetPosition(Clip->GetPlayLength(), false);
 		}
-		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot)
+		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || NewPose == ESimAnimalPose::Hit)
 		{
 			Single->SetPosition(0.0f, false);
 		}
@@ -464,23 +481,16 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
-	// again); each plays once over whatever the body was doing, then the usual pose comes back.
-	const float GameTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	// again), a flinch as a blow lands; each plays once over whatever the body was doing, then the usual pose comes back.
+	UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance();
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): its Burrow or Emerge clip plays through,
 	// timed to the sim's phase (a creature that just came up is a new actor, so no earlier view is needed for Emerge).
 	if (!Now.dead && !Now.downed && (Now.burrowPhase == 1 || Now.burrowPhase == 3) && (!Before || Before->burrowPhase != Now.burrowPhase))
 	{
-		if (UAnimSequence* Clip = Now.burrowPhase == 1 ? Model.Burrow.Get() : Model.Emerge.Get())
+		if (UAnimSequence* BurrowClip = Now.burrowPhase == 1 ? Model.Burrow.Get() : Model.Emerge.Get())
 		{
-			OneShotStart = GameTime;
-			OneShotLength = Clip->GetPlayLength() / FMath::Max(static_cast<float>(Speed), 1.0f);
-			if (bPoseSet && Pose == ESimAnimalPose::Attack)
-			{
-				Pose = ESimAnimalPose::Idle;
-			}
-			OneShotClip = Clip;
-			SetPose(ESimAnimalPose::Attack, 1.0f);
-			OneShotClip = nullptr;
+			StrikeAtClip = -1.0f;
+			PlayOneShot(BurrowClip, ESimAnimalPose::Attack);
 		}
 	}
 	if (!Now.dead && !Now.downed && Before)
@@ -489,32 +499,63 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		const bool bShot = Model.Shoot && Model.Rig.bShootClip && bFired;
 		// The reaper's pounce: its leap plays as it springs (the sim carries the body), and its strike as it lands.
 		const bool bPounce = Model.Charge && Now.pouncing && !Before->pouncing;
-		if (bStrike || bShot || bPounce)
+		// Struck: a flinch, unless it is striking, leaping or shooting (a machine doesn't stop its blow for a scratch).
+		const bool bHurt = Model.Hit && Now.wholeHealth < Before->wholeHealth - 0.003f && Moving <= 60.0f;
+		if (bPounce)
 		{
-			UAnimSequence* Clip = bPounce ? Model.Charge.Get() : (bStrike ? Model.Attack.Get() : Model.Shoot.Get());
-			if (bStrike && !bPounce && Model.AttackAlts.Num() > 0)
-			{
-				// Strikes in turn: right slash, left slash, the double stab (cosmetic; the sim's blow is the same).
-				const int32 Pick = StrikeCount++ % (Model.AttackAlts.Num() + 1);
-				Clip = Pick == 0 ? Model.Attack.Get() : Model.AttackAlts[Pick - 1].Get();
-			}
-			OneShotStart = GameTime;
-			OneShotLength = Clip->GetPlayLength() / FMath::Max(static_cast<float>(Speed), 1.0f);
-			const ESimAnimalPose Wanted = bShot && !bStrike && !bPounce ? ESimAnimalPose::Shoot : ESimAnimalPose::Attack;
-			if (bPoseSet && Pose == Wanted)
-			{
-				Pose = ESimAnimalPose::Idle;  // so SetPose starts the clip again
-			}
-			OneShotClip = Clip;
-			SetPose(Wanted, 1.0f);
-			OneShotClip = nullptr;
+			StrikeAtClip = -1.0f;
+			PlayOneShot(Model.Charge, ESimAnimalPose::Attack);
+		}
+		else if (bStrike)
+		{
+			float StrikeAt = 0.0f;
+			UAnimSequence* Clip = PickStrike(Now, StrikeAt);
+			PlayOneShot(Clip, ESimAnimalPose::Attack);
+			StrikeAtClip = StrikeAt;
+		}
+		else if (bShot && !(bOneShot && Pose == ESimAnimalPose::Attack))
+		{
+			StrikeAtClip = -1.0f;
+			PlayOneShot(Model.Shoot, ESimAnimalPose::Shoot);
+		}
+		else if (bHurt && !(bOneShot && Pose != ESimAnimalPose::Hit) && Now.meleePhase != colony::MeleePhase::Windup)
+		{
+			StrikeAtClip = -1.0f;
+			++Flinches;
+			PlayOneShot(Model.Hit, ESimAnimalPose::Hit);
 		}
 	}
-	if (OneShotStart >= 0.0f && !Now.dead && !Now.downed && GameTime - OneShotStart < OneShotLength)
+	if (bOneShot && Single && !Now.dead && !Now.downed)
 	{
-		return;  // the strike or shot plays out
+		const UAnimSequence* Playing = Cast<UAnimSequence>(Single->GetCurrentAsset());
+		const float Length = Playing ? Playing->GetPlayLength() : 0.0f;
+		const float At = Single->GetCurrentTime();
+		const bool bWindingUp = Pose == ESimAnimalPose::Attack && StrikeAtClip >= 0.0f && Now.meleePhase == colony::MeleePhase::Windup;
+		if (bWindingUp)
+		{
+			// The blow lands on the sim's hit step: the clip is paced so the blade reaches the end of its stroke as the
+			// hit comes (a long wind-up draws the blade back slowly, a quick one snaps it), then plays on at its own pace.
+			const float HitIn = FMath::Max((static_cast<float>(Now.meleeStepsLeft) - Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x), 0.02f);
+			// The draw-back takes up the spare time; the stroke itself (its last part) goes at about its own pace.
+			const float Stroke = 0.4f * StrikeAtClip;
+			const float Rate = At < StrikeAtClip - Stroke && HitIn > Stroke + 0.02f ? (StrikeAtClip - Stroke - At) / (HitIn - Stroke) : (StrikeAtClip - At) / HitIn;
+			Single->SetPlayRate(FMath::Clamp(Rate, 0.0f, 3.0f));
+		}
+		else
+		{
+			Single->SetPlayRate(1.0f);
+		}
+		if (bWindingUp || (Playing && At < Length - 0.01f && Single->IsPlaying()))
+		{
+			return;  // the strike, shot, leap or flinch plays out
+		}
+		bOneShot = false;
+		StrikeAtClip = -1.0f;
 	}
-	OneShotStart = -1.0f;
+	else
+	{
+		bOneShot = false;
+	}
 	if (Now.dead || (Now.lifeStage < 0 && Now.downed))
 	{
 		SetPose(ESimAnimalPose::Dead, 1.0f);
@@ -543,6 +584,64 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Idle, 1.0f);
 	}
+}
+
+UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& OutStrikeAt)
+{
+	const auto ByRole = [this](const FString& StrikeRole) -> UAnimSequence*
+	{
+		if (StrikeRole == TEXT("Attack"))
+		{
+			return Model.Attack;
+		}
+		const int32 Index = Model.AttackAltRoles.IndexOfByKey(StrikeRole);
+		return Model.AttackAlts.IsValidIndex(Index) ? Model.AttackAlts[Index].Get() : nullptr;
+	};
+	FString StrikeRole = TEXT("Attack");
+	UAnimSequence* Clip = Model.Attack;
+	if (Model.StrikeByTool.IsValidIndex(Now.meleeTool) && ByRole(Model.StrikeByTool[Now.meleeTool]))
+	{
+		// The blade the sim swings with: the reaper's left blade slashes with its left arm, its stab with both.
+		StrikeRole = Model.StrikeByTool[Now.meleeTool];
+		Clip = ByRole(StrikeRole);
+	}
+	else if (Model.AttackAlts.Num() > 0)
+	{
+		// Strikes in turn: right, left, the double stab (cosmetic; the sim's blow is the same).
+		const int32 Pick = StrikeCount % (Model.AttackAlts.Num() + 1);
+		if (Pick > 0)
+		{
+			StrikeRole = Model.AttackAltRoles[Pick - 1];
+			Clip = Model.AttackAlts[Pick - 1];
+		}
+	}
+	++StrikeCount;
+	const float* At = Model.StrikeAt.Find(StrikeRole);
+	const float Length = Clip ? Clip->GetPlayLength() : 0.0f;
+	OutStrikeAt = FMath::Clamp(At ? *At : Length * 0.45f, 0.05f, FMath::Max(Length - 0.05f, 0.05f));
+	return Clip;
+}
+
+void ASimAnimalActor::PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As)
+{
+	if (!Clip)
+	{
+		return;
+	}
+	if (bPoseSet && Pose == As)
+	{
+		Pose = ESimAnimalPose::Idle;  // so SetPose starts the clip again
+	}
+	OneShotClip = Clip;
+	SetPose(As, 1.0f);
+	OneShotClip = nullptr;
+	bOneShot = true;
+}
+
+float ASimAnimalActor::GetStrikeClipTime() const
+{
+	const UAnimSingleNodeInstance* Single = Body ? Body->GetSingleNodeInstance() : nullptr;
+	return Single && bOneShot && Pose == ESimAnimalPose::Attack ? Single->GetCurrentTime() : -1.0f;
 }
 
 void ASimAnimalActor::SetDetail(ESimAnimalDetail InDetail)
@@ -579,6 +678,15 @@ float ASimAnimalActor::MachineLimpRate(const colony::ThingView& Now, float Delta
 
 void ASimAnimalActor::Jolt(const FVector& Direction, float Strength)
 {
+	if (bWreckRagdoll && Body && Body->IsSimulatingPhysics())
+	{
+		// A wreck on the ground is knocked about by what hits it.
+		Body->WakeAllRigidBodies();
+		Body->AddImpulse(Direction.GetSafeNormal() * WreckShotPushPerStrength * FMath::Clamp(Strength, 0.0f, 2.0f), NAME_None, true);
+		bWreckAsleep = false;
+		WreckStillSeconds = 0.0f;
+		return;
+	}
 	// Pitch back when struck from the front, roll away from a blow on the side (the actor's own axes).
 	const FVector Local = GetActorTransform().InverseTransformVectorNoScale(Direction.GetSafeNormal2D());
 	const float Deg = MachineJoltDegPerStrength * FMath::Clamp(Strength, 0.0f, 2.0f);
@@ -665,46 +773,89 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 		bWrecked = true;
 		bBrokenDown = true;
 		const bool bSeenDying = !bTeleported && bPoseSet;
-		if (!Posed)
+		if (!bSeenDying && Model.bHasDeath && Model.Death)
 		{
-			// A machine without a procedural rig: a poseable copy of its body as it stands now becomes the wreck.
-			Posed = NewObject<UPoseableMeshComponent>(this, TEXT("Wreck"));
-			Posed->SetupAttachment(Root);
-			Posed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Posed->SetGenerateOverlapEvents(false);
-			Posed->SetCanEverAffectNavigation(false);
-			Posed->bReceivesDecals = true;
-			Posed->SetSkinnedAssetAndUpdate(Model.Mesh);
-			Posed->RegisterComponent();
-			Posed->SetRelativeTransform(Body->GetRelativeTransform());
-			Posed->CopyPoseFromSkeletalComponent(Body);
-			// Its materials as drawn (an insect's hive tint).
-			for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
-			{
-				Posed->SetMaterial(Slot, Body->GetMaterial(Slot));
-			}
+			// Already a wreck when first seen (a load): it starts from where its death clip leaves it.
+			Body->SetAnimation(Model.Death);
+			Body->SetPosition(Model.Death->GetPlayLength(), false);
+			Body->TickAnimation(0.0f, false);
+			Body->RefreshBoneTransforms();
 		}
-		// The pose freezes where death caught it; the hidden body stops animating.
-		Body->SetVisibility(false);
-		Body->SetCastShadow(false);
-		Body->bPauseAnims = true;
-		Body->bNoSkeletonUpdate = true;
-		WreckBase = GetActorQuat();
-		if (Wreck.Init(*Posed))
-		{
-			Wreck.SetCore(*Posed, Model.Rig.CoreKeep, Model.Rig.CoreDrop);
-		}
-		// It topples one way or the other; a tall machine goes right over, a low one slumps.
-		const FBox Box = Posed->Bounds.GetBox();
-		const FVector Size = Box.GetSize();
-		const bool bTall = Size.Z > 1.15 * FMath::Max(Size.X, Size.Y);
 		const FVector Way = FRotator(0.0f, FMath::FRandRange(0.0f, 360.0f), 0.0f).Vector();
 		WreckAxis = FVector::CrossProduct(FVector::UpVector, Way).GetSafeNormal();
-		WreckTarget = bTall ? FMath::FRandRange(70.0f, 88.0f) : FMath::FRandRange(8.0f, 22.0f);
-		WreckAngle = bSeenDying ? 2.0f : WreckTarget;
-		WreckSpin = 0.0f;
-		WreckDrop = 0.0f;
-		WreckFall = 0.0f;
+		// Parts it shed while it fought are gone from the drawn copy; the body that falls has them hidden too.
+		TArray<FName> ShedBones;
+		if (Posed)
+		{
+			for (int32 B = 0; B < Posed->GetBoneSpaceTransforms().Num(); ++B)
+			{
+				if (Posed->GetBoneSpaceTransforms()[B].GetScale3D().GetAbsMax() < 0.01)
+				{
+					ShedBones.Add(Posed->GetBoneName(B));
+				}
+			}
+		}
+		if (StartWreckRagdoll(Bridge, Way * FMath::FRandRange(60.0f, 140.0f) + FVector(0.0, 0.0, 40.0)))
+		{
+			for (const FName& Bone : ShedBones)
+			{
+				Body->HideBoneByName(Bone, EPhysBodyOp::PBO_Term);
+			}
+			if (Posed)
+			{
+				Posed->SetVisibility(false);
+			}
+			if (Wreck.Init(*Body))
+			{
+				Wreck.SetCore(*Body, Model.Rig.CoreKeep, Model.Rig.CoreDrop);
+			}
+			for (const FName& Bone : ShedBones)
+			{
+				Wreck.MarkGone(*Body, Bone);
+			}
+		}
+		else
+		{
+			if (!Posed)
+			{
+				// A machine without a procedural rig: a poseable copy of its body as it stands now becomes the wreck.
+				Posed = NewObject<UPoseableMeshComponent>(this, TEXT("Wreck"));
+				Posed->SetupAttachment(Root);
+				Posed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Posed->SetGenerateOverlapEvents(false);
+				Posed->SetCanEverAffectNavigation(false);
+				Posed->bReceivesDecals = true;
+				Posed->SetSkinnedAssetAndUpdate(Model.Mesh);
+				Posed->RegisterComponent();
+				Posed->SetRelativeTransform(Body->GetRelativeTransform());
+				Posed->CopyPoseFromSkeletalComponent(Body);
+				// Its materials as drawn (an insect's hive tint).
+				for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+				{
+					Posed->SetMaterial(Slot, Body->GetMaterial(Slot));
+				}
+			}
+			// The pose freezes where death caught it; the hidden body stops animating.
+			Body->SetVisibility(false);
+			Body->SetCastShadow(false);
+			Body->bPauseAnims = true;
+			Body->bNoSkeletonUpdate = true;
+			WreckBase = GetActorQuat();
+			if (Wreck.Init(*Posed))
+			{
+				Wreck.SetCore(*Posed, Model.Rig.CoreKeep, Model.Rig.CoreDrop);
+			}
+			// It topples one way or the other; a tall machine goes right over, a low one slumps.
+			const FBox Box = Posed->Bounds.GetBox();
+			const FVector Size = Box.GetSize();
+			const bool bTall = Size.Z > 1.15 * FMath::Max(Size.X, Size.Y);
+			WreckTarget = bTall ? FMath::FRandRange(70.0f, 88.0f) : FMath::FRandRange(8.0f, 22.0f);
+			WreckAngle = bSeenDying ? 2.0f : WreckTarget;
+			WreckSpin = 0.0f;
+			WreckDrop = 0.0f;
+			WreckFall = 0.0f;
+		}
+		USkinnedMeshComponent* Wrecked = bWreckRagdoll ? static_cast<USkinnedMeshComponent*>(Body.Get()) : static_cast<USkinnedMeshComponent*>(Posed.Get());
 		const bool bInsect = InsectState == 1;
 		if (bSeenDying && Wreck.IsReady())
 		{
@@ -712,10 +863,10 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 			// come off in spurts of its own yellow ichor, no sparks (sneed 2026-12-04).
 			UFightSubsystem* Fight = bInsect ? nullptr : World->GetSubsystem<UFightSubsystem>();
 			UBloodSubsystem* Ichor = bInsect ? World->GetSubsystem<UBloodSubsystem>() : nullptr;
-			const float SizeScale = FMath::Clamp(static_cast<float>(Posed->Bounds.SphereRadius) / 120.0f, 0.5f, 3.0f);
+			const float SizeScale = FMath::Clamp(static_cast<float>(Wrecked->Bounds.SphereRadius) / 120.0f, 0.5f, 3.0f);
 			if (Fight)
 			{
-				Fight->SpawnMachineBreakdown(Posed->Bounds.Origin, SizeScale);
+				Fight->SpawnMachineBreakdown(Wrecked->Bounds.Origin, SizeScale);
 				++Breakdowns;
 			}
 			TArray<int32> Order;
@@ -728,7 +879,7 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 				Order.Swap(I, FMath::RandRange(0, I));
 			}
 			const int32 Throw = Order.IsEmpty() ? 0 : FMath::Clamp(FMath::RoundToInt32(Order.Num() * FMath::FRandRange(0.4f, 0.65f)), 1, Order.Num());
-			const FVector Middle = Posed->Bounds.Origin;
+			const FVector Middle = Wrecked->Bounds.Origin;
 			for (int32 I = 0; I < Throw; ++I)
 			{
 				const int32 L = Order[I];
@@ -738,7 +889,7 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 				const FVector Guess = Middle + FMath::VRand() * 30.0f;
 				FVector Out = (Guess - Middle).GetSafeNormal2D();
 				FVector Velocity = Out * Speed + FVector(0.0, 0.0, FMath::FRandRange(250.0f, 520.0f));
-				if (Wreck.BreakOff(*World, *Posed, L, Velocity, At))
+				if (Wreck.BreakOff(*World, *Wrecked, L, Velocity, At))
 				{
 					++LimbsThrown;
 					if (Fight)
@@ -772,6 +923,7 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 	{
 		if (!bWreckCarried)
 		{
+			EndWreckRagdoll();
 			bWreckCarried = true;
 			WreckCarryFrom = GetActorTransform();
 			if (Wreck.HasCore())
@@ -834,6 +986,12 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 		WreckAngle = WreckTarget = WreckSpin = 0.0f;
 		WreckDrop = static_cast<float>(GetActorLocation().Z - Location.Z);
 		WreckFall = 0.0f;
+	}
+
+	if (bWreckRagdoll)
+	{
+		UpdateWreckRagdoll(Bridge, GameDelta);
+		return true;
 	}
 
 	// Toppling: gravity's pull on a tipping body grows as it leans; it knocks back a little where it hits.
@@ -922,5 +1080,259 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 		{
 			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), ChitinColour);
 		}
+	}
+}
+
+bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVector& Push)
+{
+	if (bWreckRagdoll || !Body || !Body->GetSkeletalMeshAsset() || !Body->GetPhysicsAsset() || !Bridge.GetSim())
+	{
+		return false;
+	}
+	WreckBodyRelative = Body->GetRelativeTransform();
+	WreckActorAt = GetActorLocation();
+	bWreckMoveLogged = false;
+	Root->TransformUpdated.RemoveAll(this);
+	Root->TransformUpdated.AddUObject(this, &ASimAnimalActor::OnWreckRootMoved);
+	Body->SetVisibility(true);
+	Body->SetCastShadow(true);
+	Body->bNoSkeletonUpdate = false;
+	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	// The clip stops where death caught it: bones without a physics body keep that pose instead of playing on.
+	Body->bPauseAnims = true;
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Body->SetCollisionProfileName(TEXT("Ragdoll"));
+	Body->SetGenerateOverlapEvents(false);
+	// Bounds from the mesh's own box round the falling body: the physics asset's bounds would count the bodies of shot-off
+	// parts (hidden, their bones zeroed) as sitting at the world's origin, a box kilometres wide.
+	Body->bComponentUseFixedSkelBounds = true;
+	Body->SetBoundsScale(FMath::Max(Body->BoundsScale, 1.5f));
+	Body->SetAllBodiesSimulatePhysics(true);
+	Body->SetAllBodiesPhysicsBlendWeight(1.0f);
+	Body->bBlendPhysics = true;
+	int32 Simulating = 0;
+	for (FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsInstanceSimulatingPhysics())
+		{
+			++Simulating;
+			// Heavy steel: damped like a limp body, swept so a thrown part can't pass through the thin slab.
+			Instance->LinearDamping = FMath::Max(Instance->LinearDamping, 0.15f);
+			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, 1.5f);
+			Instance->UpdateDampingProperties();
+			Instance->SetUseCCD(true);
+		}
+	}
+	if (Simulating == 0)
+	{
+		Body->SetAllBodiesSimulatePhysics(false);
+		Body->bBlendPhysics = false;
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Root->TransformUpdated.RemoveAll(this);
+		Body->SetRelativeTransform(WreckBodyRelative);
+		return false;
+	}
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube && !WreckFloor)
+	{
+		WreckFloor = NewObject<UStaticMeshComponent>(this, TEXT("WreckFloor"));
+		WreckFloor->SetStaticMesh(Cube);
+		WreckFloor->SetMobility(EComponentMobility::Movable);
+		// It holds up the falling steel and nothing else: no overlap events (a level's trigger volumes once took it for
+		// something walking in and moved the whole wreck to the player start), no blocking pawns, shots or the camera.
+		WreckFloor->SetCollisionProfileName(TEXT("BlockAll"));
+		WreckFloor->SetCollisionObjectType(ECC_WorldStatic);
+		WreckFloor->SetCollisionResponseToAllChannels(ECR_Ignore);
+		WreckFloor->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+		WreckFloor->SetGenerateOverlapEvents(false);
+		WreckFloor->SetCanEverAffectNavigation(false);
+		WreckFloor->SetCastShadow(false);
+		WreckFloor->SetVisibility(false);
+		WreckFloor->SetHiddenInGame(true);
+		WreckFloor->RegisterComponent();
+	}
+	bWreckRagdoll = true;
+	PlaceWreckFloor(Bridge, GetWreckBodyBox().IsValid ? GetWreckBodyBox().GetCenter() : Body->Bounds.Origin);
+	UE_LOG(LogTemp, Display, TEXT("WreckStart %s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), *DescribeWreck());
+	bWreckAsleep = false;
+	WreckRagdollSeconds = 0.0f;
+	WreckStillSeconds = 0.0f;
+	Body->WakeAllRigidBodies();
+	if (!Push.IsNearlyZero())
+	{
+		Body->AddImpulse(Push, NAME_None, true);
+	}
+	return true;
+}
+
+void ASimAnimalActor::PlaceWreckFloor(const USimSubsystem& Bridge, const FVector& Over)
+{
+	if (!WreckFloor || !Bridge.GetSim())
+	{
+		return;
+	}
+	const FVector Here = (Over - Bridge.GetWorldOrigin()) / 100.0;
+	const colony::Map& Map = Bridge.GetSim()->map();
+	const float X = static_cast<float>(Here.X);
+	const float Y = static_cast<float>(Here.Y);
+	const FVector SimNormal = FVector((Map.heightAt(X - 1.0f, Y) - Map.heightAt(X + 1.0f, Y)) * 0.5f, (Map.heightAt(X, Y - 1.0f) - Map.heightAt(X, Y + 1.0f)) * 0.5f, 1.0f).GetSafeNormal();
+	FVector Ground = Bridge.SimToWorld(X, Y, 0);
+	FVector Normal = SimNormal;
+	// The ground that is drawn, where it differs from the height map (a floor, a road), not a plant or a crate on it.
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WreckGround), false, this);
+	const FVector Above(Over.X, Over.Y, Ground.Z);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Above + FVector(0, 0, 150), Above - FVector(0, 0, 300), ECC_Visibility, Params) &&
+		!Cast<ASimAnimalActor>(Hit.GetActor()) && FMath::Abs(Hit.ImpactPoint.Z - Ground.Z) < 30.0)
+	{
+		Ground = Hit.ImpactPoint;
+		Normal = Hit.ImpactNormal.Z > 0.7 ? FVector(Hit.ImpactNormal) : SimNormal;
+	}
+	Ground += Normal * WreckFloorLift;
+	const FBox Lying = GetWreckBodyBox();
+	const double Wide = FMath::Clamp((Lying.IsValid ? Lying.GetExtent().GetMax() : Body->Bounds.BoxExtent.GetMax()) * 2.0 * WreckFloorWidths / 100.0, 3.0, 40.0);
+	WreckFloor->SetWorldScale3D(FVector(Wide, Wide, WreckFloorThickness));
+	WreckFloor->SetWorldLocationAndRotation(Ground - Normal * (WreckFloorThickness * 50.0f), FRotationMatrix::MakeFromZ(Normal).ToQuat());
+	WreckFloorAnchor = Over;
+}
+
+void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float GameDelta)
+{
+	if (!bWreckRagdoll || !Body->IsSimulatingPhysics())
+	{
+		return;
+	}
+	WreckRagdollSeconds += GameDelta;
+	if (Body->RigidBodyIsAwake())
+	{
+		bWreckAsleep = false;
+		const FBox Lying = GetWreckBodyBox();
+		const FVector Middle = Lying.IsValid ? Lying.GetCenter() : Body->Bounds.Origin;
+		if (FVector::DistSquared2D(Middle, WreckFloorAnchor) > WreckFloorFollow * WreckFloorFollow)
+		{
+			PlaceWreckFloor(Bridge, Middle);  // thrown along by a blast: the slab goes with it
+		}
+		float Fastest = 0.0f;
+		for (const FBodyInstance* Instance : Body->Bodies)
+		{
+			if (Instance && Instance->IsInstanceSimulatingPhysics())
+			{
+				Fastest = FMath::Max(Fastest, static_cast<float>(Instance->GetUnrealWorldVelocity().Size()));
+			}
+		}
+		WreckStillSeconds = Fastest < WreckRestSpeed ? WreckStillSeconds + GameDelta : 0.0f;
+		if ((WreckStillSeconds > WreckRestSeconds && WreckRagdollSeconds > WreckRestAfter) || WreckRagdollSeconds > WreckRestAtLatest)
+		{
+			// Settled: it sleeps, so steel resting on steel doesn't twitch. A shot or a blast wakes it again.
+			Body->PutAllRigidBodiesToSleep();
+			bWreckAsleep = true;
+		}
+	}
+	else
+	{
+		bWreckAsleep = true;
+	}
+}
+
+void ASimAnimalActor::OnWreckRootMoved(USceneComponent* /*Moved*/, EUpdateTransformFlags /*Flags*/, ETeleportType /*Teleport*/)
+{
+	if (bWreckRagdoll && !bWreckMoveLogged && FVector::Dist(GetActorLocation(), WreckActorAt) > 100.0)
+	{
+		bWreckMoveLogged = true;
+		UE_LOG(LogTemp, Warning, TEXT("WreckMoved %s: actor went from %s to %s while a ragdoll; body at %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
+			*WreckActorAt.ToCompactString(), *GetActorLocation().ToCompactString(), *Body->GetComponentLocation().ToCompactString());
+	}
+}
+
+FBox ASimAnimalActor::GetWreckBodyBox() const
+{
+	FBox Box(ForceInit);
+	if (!bWreckRagdoll || !Body)
+	{
+		return Box;
+	}
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics())
+		{
+			Box += Instance->GetBodyBounds();
+		}
+	}
+	return Box;
+}
+
+FString ASimAnimalActor::DescribeWreck() const
+{
+	if (!Body)
+	{
+		return TEXT("no body");
+	}
+	const FBox Bodies = GetWreckBodyBox();
+	FBox Bones(ForceInit);
+	for (int32 B = 0; B < Body->GetNumBones(); ++B)
+	{
+		const FName Bone = Body->GetBoneName(B);
+		if (!Body->IsBoneHiddenByName(Bone))
+		{
+			Bones += Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
+		}
+	}
+	int32 Simulating = 0;
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		Simulating += Instance && Instance->IsInstanceSimulatingPhysics() ? 1 : 0;
+	}
+	const FBox Drawn = Body->Bounds.GetBox();
+	return FString::Printf(TEXT("comp %s scale %s boundsScale %.2f | drawn box %s..%s | %d/%d bodies box %s..%s | bones box %s..%s | actor %s | slab top %.0f"),
+		*Body->GetComponentLocation().ToCompactString(), *Body->GetComponentScale().ToCompactString(), Body->BoundsScale,
+		*Drawn.Min.ToCompactString(), *Drawn.Max.ToCompactString(), Simulating, Body->Bodies.Num(),
+		Bodies.IsValid ? *Bodies.Min.ToCompactString() : TEXT("-"), Bodies.IsValid ? *Bodies.Max.ToCompactString() : TEXT("-"),
+		Bones.IsValid ? *Bones.Min.ToCompactString() : TEXT("-"), Bones.IsValid ? *Bones.Max.ToCompactString() : TEXT("-"),
+		*GetActorLocation().ToCompactString(), WreckFloor ? WreckFloor->Bounds.GetBox().Max.Z : -1.0);
+}
+
+void ASimAnimalActor::EndWreckRagdoll()
+{
+	if (!bWreckRagdoll)
+	{
+		return;
+	}
+	bWreckRagdoll = false;
+	bWreckAsleep = false;
+	Root->TransformUpdated.RemoveAll(this);
+	// The pose it lies in goes onto a poseable copy at the same place, which the carry (and the set-down fall) moves.
+	if (!Posed)
+	{
+		Posed = NewObject<UPoseableMeshComponent>(this, TEXT("Wreck"));
+		Posed->SetupAttachment(Root);
+		Posed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Posed->SetGenerateOverlapEvents(false);
+		Posed->SetCanEverAffectNavigation(false);
+		Posed->bReceivesDecals = true;
+		Posed->SetSkinnedAssetAndUpdate(Model.Mesh);
+		Posed->RegisterComponent();
+	}
+	Posed->SetWorldTransform(Body->GetComponentTransform());
+	Posed->CopyPoseFromSkeletalComponent(Body);
+	for (int32 B = 0; B < Body->GetNumBones(); ++B)
+	{
+		const FName Bone = Body->GetBoneName(B);
+		if (Body->IsBoneHiddenByName(Bone))
+		{
+			Posed->SetBoneScaleByName(Bone, FVector(0.001), EBoneSpaces::ComponentSpace);
+		}
+	}
+	Posed->SetVisibility(true);
+	Body->SetAllBodiesSimulatePhysics(false);
+	Body->bBlendPhysics = false;
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Body->SetRelativeTransform(WreckBodyRelative);
+	Body->SetVisibility(false);
+	Body->SetCastShadow(false);
+	if (WreckFloor)
+	{
+		WreckFloor->DestroyComponent();
+		WreckFloor = nullptr;
 	}
 }

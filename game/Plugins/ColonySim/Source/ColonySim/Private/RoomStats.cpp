@@ -200,6 +200,56 @@ RoomStats::RoomStats(Map& map, Things& things, Rooms& rooms, const Floors& floor
             baseValue_[i] = value;
         }
     }
+    // Items RimWorld prices only through their recipe (most guns and armour here have no marketValue): the recipe's
+    // ingredients plus its work, as RimWorld's StatWorker_MarketValue does. An ingredient the product is made of (its
+    // stuff) is left to the stuff; another stuff-category ingredient counts at the cheapest stuff of that category.
+    itemValue_ = baseValue_;
+    itemStuffCount_ = stuffCount_;
+    const auto cheapestOf = [&](const std::string& category) {
+        float best = 0.0f;
+        for (const DefId id : defs.idsOfKind("Things")) {
+            const Def& stuffDef = defs.get(id);
+            for (size_t k = 0; k < stuffDef.count("stuffProps.categories"); ++k) {
+                const float v = roomStatsFloat(stuffDef, "stats.marketValue", 0.0f);
+                if (stuffDef.textAt("stuffProps.categories", k) == category && v > 0.0f && (best == 0.0f || v < best)) {
+                    best = v;
+                }
+            }
+        }
+        return best;
+    };
+    for (const DefId recipeId : defs.idsOfKind("Recipes")) {
+        const Def& recipe = defs.get(recipeId);
+        const std::vector<std::string> products = recipe.keys("products");
+        if (products.size() != 1) {
+            continue;
+        }
+        const Def* product = defs.find("Things", products[0]);
+        if (product == nullptr || itemValue_[product->id().value] > 0.0f || product->has("stats.marketValue")) {
+            continue;
+        }
+        const double made = std::max(1.0, recipe.number(("products." + products[0]).c_str(), 1.0));
+        const bool madeOf = recipe.flag("productsMadeOfIngredient");
+        float value = roomStatsFloat(recipe, "workAmount", 0.0f) * numbers_.ticksPerWorkSecond * numbers_.workTicksFactor;
+        for (size_t k = 0; k < recipe.count("ingredients"); ++k) {
+            const std::string base = "ingredients." + std::to_string(k);
+            const float count = roomStatsFloat(recipe, (base + ".count").c_str(), 1.0f);
+            if (recipe.count((base + ".items").c_str()) > 0) {
+                if (const Def* item = defs.find("Things", recipe.textAt((base + ".items").c_str(), 0))) {
+                    value += count * roomStatsFloat(*item, "stats.marketValue", 0.0f);
+                }
+            } else if (recipe.count((base + ".stuffCategories").c_str()) > 0) {
+                if (madeOf || product->has("costStuffCount")) {
+                    if (itemStuffCount_[product->id().value] == 0.0f) {
+                        itemStuffCount_[product->id().value] = count;
+                    }
+                } else {
+                    value += count * cheapestOf(recipe.textAt((base + ".stuffCategories").c_str(), 0));
+                }
+            }
+        }
+        itemValue_[product->id().value] = value / static_cast<float>(made);
+    }
     if (const Def* rules = defs.find("Rules", "QualityRules")) {
         const std::string defaultLevel = rules->text("defaultLevel", "Normal");
         for (size_t i = 0; i < rules->count("levels"); ++i) {

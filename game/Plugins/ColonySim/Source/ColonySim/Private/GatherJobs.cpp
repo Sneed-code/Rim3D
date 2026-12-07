@@ -179,6 +179,7 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::RemoveFloor:
         case JobType::WindowWork:
         case JobType::Earthworks:
+        case JobType::AffectRoof:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
         default: return false;
@@ -256,6 +257,7 @@ std::string JobSystem::activeSkill(Entity pawn) const {
         case JobType::RemoveFloor:
         case JobType::Earthworks:
         case JobType::WindowWork:
+        case JobType::AffectRoof:
             return "Construction";
         case JobType::DoBill: {
             const Bill* bill = bills_->find(job.site, job.bill);

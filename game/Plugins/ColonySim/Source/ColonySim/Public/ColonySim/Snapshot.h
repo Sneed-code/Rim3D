@@ -294,6 +294,9 @@ struct ThingView {
     // invalid for none), in the hands or on the body, and while the pawn switches the slot it switches to and
     // the steps left (255 and 0 when it does not).
     DefId carried[3];
+    // The weapon items themselves (for their tooltips, colony::describeItem) and their quality (-1 none).
+    Entity carriedItem[3] = {kNoEntity, kNoEntity, kNoEntity};
+    int carriedQuality[3] = {-1, -1, -1};
     uint8_t switchSlot = 255;
     int switchStepsLeft = 0;
     // Pawns (docs/design/explosives.md): grenades on the belt, steps until the next throw can start
@@ -411,6 +414,10 @@ struct ThingView {
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
+    // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
+    // and a bit per slot (1 << slot) for one broken at 0 hit points: Unreal draws the fitted limb, and a broken one hangs limp.
+    uint8_t limbTiers[4] = {0, 0, 0, 0};
+    uint8_t limbsBroken = 0;
     // Focus and footwork (docs/design/focus.md): the swing under way goes down at a body on the ground (a downward poke,
     // smash or hack); the pawn it is locked on to (it faces it; the player's lock-on camera follows it when focusPlayer);
     // stepping round or back from its enemy (a strafe or back step, facing the focus); what it does about enemies.
@@ -554,6 +561,7 @@ struct InventoryItemView {
     DefId def;
     int count = 1;
     float massKg = 0.0f;  // the whole stack, as heavy as it is for this pawn (its skills make some things lighter)
+    int quality = -1;     // QualityRules level, -1 for a thing without one (its tooltip's colour)
 };
 
 // An outfit policy by the id the commands use.
@@ -1034,6 +1042,11 @@ struct Snapshot {
     // (`Map::roof` says which).
     std::vector<CellPos> roofCells;
     uint64_t roofChanges = 0;
+    // The roof areas (docs/design/roofs.md "Roof areas"): cells marked for a roof and cells marked to stay open, by
+    // level then cell; rewritten when `roofAreaChanges` moves.
+    std::vector<CellPos> roofAreaBuild;
+    std::vector<CellPos> roofAreaRemove;
+    uint64_t roofAreaChanges = ~0ULL;
     // How many roofs and floors have fallen (M3): when it goes up, redraw the mountain's roof and the upper floors
     // (`Map::roof`, `Map::upperFloorCells`).
     uint64_t roofCollapses = 0;

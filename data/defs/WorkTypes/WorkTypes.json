@@ -87,7 +87,7 @@
   {
     "defName": "Crafting", "parent": "WorkTypeBase", "label": "craft", "naturalPriority": 400,
     "description": "Make things at crafting spots and benches: components, drugs, stone blocks and more.",
-    "relevantSkills": ["Crafting"], "workTags": ["ManualSkilled", "Crafting"], "tasks": ["DoBillsCraftingSpot", "DoBillsStonecut", "DoBillsSmelt", "DoBillsDrugLab", "DoBillsRefine"]
+    "relevantSkills": ["Crafting"], "workTags": ["ManualSkilled", "Crafting"], "tasks": ["RepairLimbs", "DoBillsCraftingSpot", "DoBillsStonecut", "DoBillsSmelt", "DoBillsDrugLab", "DoBillsRefine"]
   },
   {
     "defName": "Hauling", "parent": "WorkTypeBase", "label": "haul", "naturalPriority": 300,

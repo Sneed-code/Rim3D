@@ -91,7 +91,7 @@ bool JobSystem::planOperation(Entity doctor, Entity patient, Job& out) {
             continue;
         }
         std::vector<BillPick> picks;
-        if (recipe->install) {
+        if (recipe->install && recipe->ingredient.valid()) {  // (a free peg leg or wooden arm needs no item)
             const Entity part = findPartItem(doctor, recipe->ingredient);
             if (part == kNoEntity) {
                 continue;
