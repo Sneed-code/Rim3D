@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
 
+#include <functional>
 #include <string>
 
 namespace colony {
@@ -31,6 +32,11 @@ public:
     std::string whyNotPlan(CellPos c) const;
     // A wall, column or rock within the roof support radius on the level below holds the cell up.
     bool supported(CellPos c) const;
+    // Held up once the walls planned with it are built: a finished holder, or one `plannedHolderAt` says is planned, in
+    // reach on the level below (sneed 2026-12-07: "it won't let you build without support").
+    bool supportedOrPlanned(CellPos c, const std::function<bool(CellPos)>& plannedHolderAt) const;
+    // The reason given when nothing holds a ceiling up.
+    std::string supportText() const;
     // Why the upper floor on the cell can't be taken up, or empty if it can (or there is none).
     std::string whyNotRemove(CellPos c) const;
     // Lays or takes up the floor of one cell. False, with the reason in `why`, if it can't be.

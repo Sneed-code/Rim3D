@@ -43,6 +43,7 @@
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/RoofCollapse.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Jobs.h"
@@ -691,6 +692,7 @@ struct SaveData {
     std::vector<CellPos> upperFloors;  // section "levels" (M1), by level then row
     RoofCollapseSaved roofs;           // section "roofs" (M3)
     std::vector<std::pair<uint64_t, RoofMark>> roofMarks;  // section "roofs" 2: the roof areas
+    std::vector<PitchedRoofSaved> pitchedRoofs;           // section "roofs" 3: slanted roofs (sneed 2026-12-07)
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
@@ -4383,7 +4385,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("found", d.deep.found);
         ar.value("portions", d.deep.portions);
     });
-    ar.section("roofs", 2, [&] {
+    ar.section("roofs", 3, [&] {
         ar.value("collapses", d.roofs.collapses);
         ar.list("thin", d.roofs.thin, [&](CellPos& c) { saveCell(ar, c); });
         ar.list("fallenThick", d.roofs.fallenThick, [&](int& cell) { ar.value("cell", cell); });
@@ -4395,6 +4397,17 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("mark", mark);
                 ar.require(mark >= 1 && mark <= 2, "the save file has a bad roof area mark");
                 m.second = static_cast<RoofMark>(mark);
+            });
+        }
+        if (ar.sectionVersion() >= 3) {  // pitched roofs (docs/design/pitched-roofs.md)
+            ar.list("pitched", d.pitchedRoofs, [&](PitchedRoofSaved& r) {
+                ar.value("id", r.id);
+                ar.group("rect", [&] { saveRect(ar, r.rect); });
+                ar.text("want", r.want);
+                ar.text("def", r.def);
+                ar.text("stuff", r.stuff);
+                ar.value("rot", r.rot);
+                ar.value("repair", r.repair);
             });
         }
     });
@@ -6338,6 +6351,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.upperFloors = sim.map_.upperFloorCells();
     d.roofs = sim.roofCollapse_->state();
     d.roofMarks = sim.rooms_->roofMarks();
+    d.pitchedRoofs = sim.pitchedRoofs_->state();
     d.areas = sim.areas_->saved();
     d.landing = sim.landing_->saved();
     d.aircraft = sim.aircraft_->saved();
@@ -6902,6 +6916,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         error = "the save has a fallen roof outside the map";
         return false;
     }
+    sim.pitchedRoofs_->restore(d.pitchedRoofs);
     sim.crafting_->restore(d.craftingState);
     sim.repair_->restoreMods();
     if (!sim.fire_->restore(d.fire, error)) {

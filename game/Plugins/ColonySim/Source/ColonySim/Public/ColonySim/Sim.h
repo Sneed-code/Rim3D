@@ -101,6 +101,7 @@ class RepairSystem;
 class Things;
 class UpperFloors;
 class RoofCollapse;
+class PitchedRoofs;
 class Weather;
 class Zones;
 class Farming;
@@ -452,6 +453,8 @@ public:
     // Allowed areas: named cell sets a pawn can be limited to (docs/design/areas.md).
     Areas& areas() { return *areas_; }
     const Areas& areas() const { return *areas_; }
+    PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
+    const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
     RoofCollapse& roofCollapse() { return *roofCollapse_; }
     const RoofCollapse& roofCollapse() const { return *roofCollapse_; }
 
@@ -765,6 +768,7 @@ private:
     std::unique_ptr<UpperFloors> upperFloors_;  // M1
     std::unique_ptr<Areas> areas_;                // allowed areas, before the job system uses them
     std::unique_ptr<RoofCollapse> roofCollapse_;  // M3, after the rooms and the job system
+    std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids

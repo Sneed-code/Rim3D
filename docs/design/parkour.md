@@ -68,6 +68,9 @@ All in `data/defs/Rules/ParkourRules.json`: RimWorld has no parkour, so they are
 - The player's colonist: walking into a face the local body can't enter sends the sim the place pushed for (a step's walk
   beyond), so the sim sees the push; while a move runs the body follows the sim like a climb; on a top surface the local
   walk follows the sim's parkour columns. Space checks the snapshot's stamina and sends `JumpCommand`.
+- **The jump key at a face climbs it** (sneed 2026-12-07): T facing a wall, rock face or roof edge within reach (the
+  way the walk heads, or the view standing still) sends `ClimbCommand` instead of jumping; with no stairs that way the sim
+  starts the same climb or mantle from standing (`ParkourSystem::climbAhead`).
 - Smoke test `parkour` (`tools\smoke.ps1 -Test parkour`): vault sandbags, climb a wall, run over it and roll off; fails on
   a hips pop over 30 cm in a frame.
 

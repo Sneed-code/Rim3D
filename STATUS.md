@@ -15,6 +15,17 @@ real headgear only hidden), the blowtorch in hand, sparks, a flickering light an
 digging and mining kicks up dust. **Wall ladder**: a new straight ladder, built only against a wall, steel (default) or
 wood, each its own Codex model; the old angled ladder stays in the data but is off the build menu.
 
+Ceilings and slanted roofs (sneed, 2026-12-07; sim, Unreal, data; `pitched-roofs.md`): the Structure tab has **Ceiling**,
+**Gable roof** and **Lean-to roof** next to the floors. A ceiling goes on top of walls and reaches 6 cells from a wall or
+column in a square; with nothing in reach it can't be planned. **Stairs poke a hole** in the ceiling over them. Roofs are
+dragged out on a ceiling (so at least one level up), in wood shingles or terracotta tiles (any stone), cheap; touching
+tiles make one roof whose ridge runs along its longer side, steeper on narrow houses (at most 3 m). Each tile is its own
+building; shells burst on the roof instead of in the room; when 51% of the ceiling under it is gone the whole roof falls;
+blown-out tiles and the ceiling under them are planned again while repair is on. Drawn with eaves, gable boards, trusses
+and a ridge cap, with Codex textures. **Stairs**: walking at them from the side now steers onto the foot and climbs.
+**T at a wall climbs it.** **A selected blueprint shows the same build tiles as the built thing** (build copy and the
+rest) plus Cancel.
+
 
 Carrying, jump pack, fire, explosives (sneed, 2026-12-07, part 1 of 2; sim, Unreal, data; `pawn-carry.md`,
 `aircraft.md`, `structure-damage.md`): **carried people ride over your right shoulder** (rescue U, capture Y, X), their

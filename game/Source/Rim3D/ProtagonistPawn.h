@@ -206,6 +206,9 @@ private:
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */
 	float ClimbWait = 0.0f;
+	/** Stairs the walk is being steered onto the foot of (sneed 2026-12-07), and for how much longer. */
+	colony::Entity SteerStairs = colony::kNoEntity;
+	float SteerStairsSeconds = 0.0f;
 	FVector2D Velocity = FVector2D::ZeroVector;  // sim metres per second at 1x
 	float CruiseSpeed = 4.6f;
 	float Yaw = 0.0f;

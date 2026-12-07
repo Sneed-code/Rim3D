@@ -854,6 +854,22 @@ void Map::removeLevelLinks(Entity building) {
     rebuildLinkCells();
 }
 
+bool Map::stairwell(CellPos c) const {
+    if (c.level < 1 || !inBounds(c)) {
+        return false;
+    }
+    const Entity below = buildingAt(CellPos{c.x, c.y, c.level - 1});
+    if (below == kNoEntity) {
+        return false;
+    }
+    for (const LevelLink& link : levelLinks_) {
+        if (!link.wall && link.building == below) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const LevelLink* Map::levelLinkBetween(CellPos a, CellPos b) const {
     for (const LevelLink& link : levelLinks_) {
         if ((link.low == a && link.high == b) || (link.low == b && link.high == a)) {

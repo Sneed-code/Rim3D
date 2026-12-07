@@ -118,7 +118,7 @@ bool RoofCollapse::dropFloors(Rng& rng) {
     bool any = false;
     // Lowest level first: a floor that falls takes its walls, and so the floors they held up.
     for (const CellPos& c : map_.upperFloorCells()) {
-        if (map_.upperFloor(c) && !rooms_.roofSupported(CellPos{c.x, c.y, c.level - 1})) {
+        if (map_.upperFloor(c) && !rooms_.ceilingSupported(CellPos{c.x, c.y, c.level - 1})) {
             dropFloor(c, rng);
             any = true;
         }
