@@ -940,7 +940,7 @@ void UOverseerSubsystem::DrawResourceMarks(const USimSubsystem& Bridge)
 		}
 		const uint8 Kind = FMath::Min<uint8>(Mark.Kind, 2);
 		Draw->AddConvexPolyFilled(Points, 4, Fills[Kind]);
-		Draw->AddPolyline(Points, 4, Lines[Kind], ImDrawFlags_Closed, 2.0f);
+		Draw->AddPolyline(Points, 4, Lines[Kind], 2.0f, ImDrawFlags_Closed);
 	}
 }
 
