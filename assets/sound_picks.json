@@ -160,6 +160,7 @@
     "Fire_Out": {"files": ["freesound/155660.mp3", "freesound/274309.mp3"], "trimSilence": true, "seconds": 1.5},
     "Flesh_Burn": {"files": ["freesound/436791.mp3", "freesound/234124.mp3"], "trimSilence": true, "seconds": 2.0},
     "Pawn_Burning": {"files": ["freesound/564621.mp3"]},
+    "Work_Blowtorch": {"files": ["freesound/79577.mp3", "freesound/79576.mp3"], "start": 1.0, "seconds": 5.0, "loop": true},
     "Hum_Generator": {"files": ["freesound/162146.mp3", "freesound/186937.mp3"]},
     "Hum_Climate": {"files": ["freesound/121286.mp3"]},
     "Hum_Wind": {"files": ["freesound/13160.mp3", "freesound/459849.mp3"]},

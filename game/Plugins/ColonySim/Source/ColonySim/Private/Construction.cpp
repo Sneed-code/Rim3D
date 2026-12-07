@@ -128,6 +128,16 @@ bool Construction::stuffFits(DefId def, DefId stuff) const {
     if (s.kind() != "Things") {
         return false;
     }
+    // Only these stuffs (sneed 2026-12-07: "ladders are steel or wood only").
+    if (const size_t only = d.count("building.stuffOnly"); only > 0) {
+        bool listed = false;
+        for (size_t i = 0; i < only; ++i) {
+            listed = listed || d.textAt("building.stuffOnly", i) == s.defName();
+        }
+        if (!listed) {
+            return false;
+        }
+    }
     for (size_t i = 0; i < d.count("stuffCategories"); ++i) {
         const std::string wanted = d.textAt("stuffCategories", i);
         for (size_t j = 0; j < s.count("stuffProps.categories"); ++j) {
@@ -375,6 +385,18 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
             }
             if (blocked) {
                 return "the foot of the stairs needs a free cell to step on from (" + constructionCellText(foot) + ")";
+            }
+            // A wall ladder (sneed 2026-12-07) stands straight against a wall: built or planned, right behind it.
+            if (d.flag("building.climb.againstWall", false)) {
+                const CellPos wall{link.high.x, link.high.y, rect.level};
+                bool isWall = map_.inBounds(wall) && map_.passage(wall) == Passage::Blocked && map_.buildingAt(wall) != kNoEntity;
+                if (const Entity planned = map_.inBounds(wall) && !isWall ? siteAt(wall) : kNoEntity; planned != kNoEntity) {
+                    const Def& what = defs_.get(things_.registry().get<Thing>(planned).def);
+                    isWall = what.text("passability") == "Impassable" && what.has("visual.link");
+                }
+                if (!isWall) {
+                    return "a wall ladder goes against a wall (" + constructionCellText(wall) + " has none)";
+                }
             }
         }
     }

@@ -605,6 +605,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bConform = Category == "Building" && colony::groundFitOf(Def) == colony::GroundFit::Conform;
 		Look.bDeck = Category == "Building" && colony::bridgeKindOf(Def) != colony::BridgeKind::None;
 		Look.bDrawnElsewhere = !Def.text("visual.drawnBy").empty();
+		Look.bNoOutline = Def.flag("mapFeature");
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
 		Look.bPowered = Category == "Building" && Def.has("power");
 		if (Def.has("visual.cable"))
@@ -666,6 +667,17 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			{
 				KeepMeshes.Add(Look.ArtMesh);
 				Look.ArtScale = FMath::Clamp(static_cast<float>(Def.number("visual.scale", 1.0)), 0.1f, 10.0f);
+				Look.ArtAtCm = FVector(Def.numberAt("visual.meshAt", 0, 0.0), Def.numberAt("visual.meshAt", 1, 0.0), Def.numberAt("visual.meshAt", 2, 0.0)) * 100.0;
+				Look.ArtYaw = static_cast<float>(Def.number("visual.meshYaw", 0.0));
+				for (const std::string& StuffName : Def.keys("visual.stuffMesh"))
+				{
+					const std::string StuffPath = Def.text(("visual.stuffMesh." + StuffName).c_str());
+					if (UStaticMesh* StuffMesh = StuffPath.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(StuffPath.c_str())))
+					{
+						KeepMeshes.Add(StuffMesh);
+						Look.StuffMeshes.Add(UTF8_TO_TCHAR(StuffName.c_str()), StuffMesh);
+					}
+				}
 				if (!Look.bDoor)
 				{
 					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f * Look.ArtScale;
@@ -826,6 +838,14 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 		// Frames and ghosts keep the plain shapes: the ghost material replaces only the first material of a mesh.
 		Look.All = Make(VisualMesh::EPartSet::All);
 		Look.Fixed = DefLook->ArtMesh;
+		if (Stuff.valid())
+		{
+			if (UStaticMesh* const* ForStuff = DefLook->StuffMeshes.Find(UTF8_TO_TCHAR(BuiltSim->defs().get(Stuff).defName().c_str())))
+			{
+				Look.Fixed = *ForStuff;
+			}
+		}
+		Look.bArt = true;
 	}
 	else
 	{
@@ -1290,6 +1310,10 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				{
 					ArtPlaced.SetScale3D(Placed.GetScale3D() * DefLook->ArtScale);
 				}
+				if (Look.bArt && (DefLook->ArtYaw != 0.0f || !DefLook->ArtAtCm.IsNearlyZero()))
+				{
+					ArtPlaced = FTransform(FRotator(0.0, DefLook->ArtYaw, 0.0), DefLook->ArtAtCm) * ArtPlaced;
+				}
 				if (Look.Fixed)
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
@@ -1399,6 +1423,15 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	{
 		FBldBatch& Batch = Pair.Value;
 		UInstancedStaticMeshComponent* Component = GetComponent(Chunk, Pair.Key, Batch.Mesh, Batch.bGhost, Batch.bItem, Batch.bShadow);
+		{
+			const int32 BatchDef = Pair.Key >= BldMovingKeyBase ? (Pair.Key - BldMovingKeyBase) / BldMaxMovingParts
+				: (Looks.IsValidIndex(Pair.Key / BldVariants) ? Looks[Pair.Key / BldVariants].DefValue : -1);
+			if (DefLooks.IsValidIndex(BatchDef) && DefLooks[BatchDef].bNoOutline)
+			{
+				Component->ComponentTags.AddUnique(TEXT("NoSeeThrough"));
+				Component->SetRenderCustomDepth(false);
+			}
+		}
 		const int32 First = Component->GetInstanceCount();
 		Component->AddInstances(Batch.Transforms, false, false, false);
 		if (Component->NumCustomDataFloats > WetnessShared::DamageDataIndex)

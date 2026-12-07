@@ -332,7 +332,8 @@ float SocialSystem::libido(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Social* social = reg.valid(pawn) ? reg.try_get<Social>(pawn) : nullptr;
     const Colonist* colonist = reg.valid(pawn) ? reg.try_get<Colonist>(pawn) : nullptr;
-    if (social == nullptr || colonist == nullptr || colonist->age < rules_.adultAge) {
+    // The protagonist has no libido need (sneed 2026-12-07): no bar, never frustrated, never wants lovin.
+    if (social == nullptr || colonist == nullptr || colonist->age < rules_.adultAge || colonist->protagonist) {
         return -1.0f;
     }
     return social->libido;

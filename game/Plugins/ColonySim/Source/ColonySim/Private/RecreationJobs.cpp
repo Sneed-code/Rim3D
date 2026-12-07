@@ -1,5 +1,6 @@
 // Recreation on the job system (task C18, docs/design/recreation.md): choosing something to do for
 // joy, walking to the place, and playing, sitting or strolling there for a while.
+#include "ColonySim/Areas.h"
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Clock.h"
@@ -114,8 +115,9 @@ bool JobSystem::strollCell(Entity pawn, CellPos& out, bool wander) {
     const Position& at = reg.get<Position>(pawn);
     const CellPos from = cellOf(at);
     const auto usable = [&](CellPos c) {
+        // Inside its allowed area (sneed 2026-12-07: Home keeps pawns from venturing too far).
         return map_.inBounds(c) && map_.walkable(c) && isOutdoorsCell(c) && !avoiding(pawn, JobTarget{kNoEntity, c}) &&
-               canReach(from, c);
+               (areas_ == nullptr || areas_->allows(pawn, c)) && canReach(from, c);
     };
     if (wander) {
         // Integer offsets from the hash, no trigonometry: the same answer on every platform.

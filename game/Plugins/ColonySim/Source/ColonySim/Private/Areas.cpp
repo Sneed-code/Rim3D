@@ -99,11 +99,14 @@ bool Areas::assign(Entity pawn, AreaId id, std::string& error) {
         error = "no such pawn";
         return false;
     }
-    if (id != kNoArea && find(id) == nullptr) {
+    if (id != kNoArea && id != kHomeArea && find(id) == nullptr) {
         error = "no such area";
         return false;
     }
     assigned_.erase(std::remove_if(assigned_.begin(), assigned_.end(), [&](const auto& p) { return p.first == pawn; }), assigned_.end());
+    if (id == kHomeArea) {
+        homeStale_ = true;
+    }
     if (id != kNoArea) {
         assigned_.emplace_back(pawn, id);
         std::sort(assigned_.begin(), assigned_.end());
@@ -122,6 +125,9 @@ AreaId Areas::areaOf(Entity pawn) const {
 }
 
 bool Areas::contains(AreaId id, CellPos cell) const {
+    if (id == kHomeArea) {
+        return inHome(cell);
+    }
     const std::set<uint64_t>* set = cellsOf(id);
     return set != nullptr && set->count(key(cell)) > 0;
 }
@@ -174,7 +180,7 @@ bool Areas::restore(const AreasSaved& saved, std::string& error) {
         }
     }
     for (const auto& p : saved.assigned) {
-        if (find(p.second) == nullptr) {
+        if (p.second != kHomeArea && find(p.second) == nullptr) {
             error = "the save file limits a pawn to an area that is not there";
             return false;
         }
@@ -182,8 +188,31 @@ bool Areas::restore(const AreasSaved& saved, std::string& error) {
     }
     std::sort(assigned_.begin(), assigned_.end());
     nextId_ = saved.nextId;
+    homeStale_ = true;
     ++changeCount_;
     return true;
+}
+
+void Areas::setHomeRange(std::vector<uint8_t> cells, int width, int height) {
+    home_ = std::move(cells);
+    homeWidth_ = width;
+    homeHeight_ = height;
+    homeCount_ = static_cast<size_t>(std::count_if(home_.begin(), home_.end(), [](uint8_t c) { return c != 0; }));
+    homeStale_ = false;
+}
+
+bool Areas::inHome(CellPos cell) const {
+    if (homeCount_ == 0) {
+        return true;  // nothing of the colony's yet: nowhere is out of bounds
+    }
+    if (cell.x < 0 || cell.y < 0 || cell.x >= homeWidth_ || cell.y >= homeHeight_) {
+        return false;
+    }
+    return home_[static_cast<size_t>(cell.y) * static_cast<size_t>(homeWidth_) + static_cast<size_t>(cell.x)] != 0;
+}
+
+bool Areas::anyHome() const {
+    return std::any_of(assigned_.begin(), assigned_.end(), [](const auto& p) { return p.second == kHomeArea; });
 }
 
 void Areas::hashState(StateHasher& h) const {

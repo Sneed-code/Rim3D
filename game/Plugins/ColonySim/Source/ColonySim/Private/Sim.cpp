@@ -110,6 +110,20 @@ namespace {
 // cell in front, and its feet this far under the top when its hands reach the edge.
 constexpr float kSimWallFace = 0.28f;
 constexpr float kSimWallHang = 1.1f;
+
+// Metal to weld (the snapshot's `welding`): stuff whose stuffProps.categories hold Metallic.
+bool simIsMetal(const DefDatabase& defs, DefId stuff) {
+    if (!stuff.valid()) {
+        return false;
+    }
+    const Def& def = defs.get(stuff);
+    for (size_t i = 0; i < def.count("stuffProps.categories"); ++i) {
+        if (def.textAt("stuffProps.categories", i) == "Metallic") {
+            return true;
+        }
+    }
+    return false;
+}
 }  // namespace
 
 namespace {
@@ -3077,6 +3091,54 @@ void Sim::step() {
     }
 }
 
+void Sim::refreshHomeRange() {
+    const int w = map_.width();
+    const int h = map_.height();
+    std::vector<uint8_t> cells(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
+    int radius = 10;
+    if (const Def* rules = defs_->find("Rules", "AreaRules")) {
+        radius = std::clamp(static_cast<int>(rules->number("homeRadius", radius)), 0, 60);
+    }
+    // One row span per offset: a disc of `radius` cells round each cell of the colony's.
+    std::vector<int> span(static_cast<size_t>(radius) + 1, 0);
+    for (int dy = 0; dy <= radius; ++dy) {
+        span[static_cast<size_t>(dy)] = static_cast<int>(std::floor(std::sqrt(static_cast<float>(radius * radius - dy * dy))));
+    }
+    const auto stamp = [&](int cx, int cy) {
+        for (int dy = -radius; dy <= radius; ++dy) {
+            const int y = cy + dy;
+            if (y < 0 || y >= h) {
+                continue;
+            }
+            const int half = span[static_cast<size_t>(std::abs(dy))];
+            const int x0 = std::max(0, cx - half);
+            const int x1 = std::min(w - 1, cx + half);
+            if (x0 > x1) {
+                continue;
+            }
+            std::fill(cells.begin() + static_cast<std::ptrdiff_t>(y) * w + x0, cells.begin() + static_cast<std::ptrdiff_t>(y) * w + x1 + 1, uint8_t{1});
+        }
+    };
+    const entt::registry& reg = things_->registry();
+    for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
+        if (thing.category != ThingCategory::Building || reg.all_of<Unowned>(e)) {
+            continue;
+        }
+        const CellRect r = footprint.rect();
+        for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+            for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                stamp(x, y);
+            }
+        }
+    }
+    for (const GrowingZone& zone : farming_->zones()) {
+        for (const CellPos& c : zone.cells) {
+            stamp(c.x, c.y);
+        }
+    }
+    areas_->setHomeRange(std::move(cells), w, h);
+}
+
 void Sim::setDayMinutes(int minutes) {
     time_.dayMinutes = std::clamp(minutes, kBaseDayMinutes, kMaxDayMinutes);
     calendarAcc_ = std::min(calendarAcc_, time_.dayMinutes - 1);
@@ -3123,6 +3185,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     applying.clear();
     pending_.swap(applying);
 
+    // The colony's Home area (Areas kHomeArea), made again each game minute while a pawn is limited to it.
+    if (areas_->anyHome() && (areas_->homeStale() || time_.steps % 60 == 0)) {
+        refreshHomeRange();
+    }
     temperature_->setOutdoor(outdoorTemperature());
     if (calendar) {
         { SimLap lap(profile_, "health"); health_->step(time_.seconds, settings_.seed); }
@@ -3830,6 +3896,16 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 // Tall things (walls, doors: they fill their cell) are built crouched to half way, then standing.
                 const Def& building = defs_->get(reg.get<Thing>(worker->job.thing).def);
                 view.workHigh = building.number("fillPercent", 0.0) >= 0.75 && view.jobProgress >= 0.5f;
+                const ConstructionSite* site = reg.try_get<ConstructionSite>(worker->job.thing);
+                view.welding = site != nullptr && simIsMetal(*defs_, site->stuff) &&
+                               view.jobProgress >= static_cast<float>(jobs_->workToolRules().weldFrom);
+            }
+            if (view.atWork && worker->job.type == JobType::RepairBuilding && reg.valid(worker->job.thing)) {
+                const BuiltOf* built = reg.try_get<BuiltOf>(worker->job.thing);
+                view.welding = built != nullptr && simIsMetal(*defs_, built->stuff);
+            }
+            if (view.toolkitTool == static_cast<uint8_t>(ToolkitTool::Blowtorch)) {
+                view.welding = true;
             }
             view.carryingPawn = jobs_->carryingPawn(entity);
             if (view.carryingPawn != kNoEntity) {
