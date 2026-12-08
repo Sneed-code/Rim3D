@@ -1,4 +1,5 @@
 #include "AnimalActor.h"
+#include "ColonySim/BodyMass.h"
 #include "ColonySim/Sound.h"
 #include "SoundSubsystem.h"
 #include "WaterDraw.h"
@@ -682,7 +683,7 @@ void ASimAnimalActor::Jolt(const FVector& Direction, float Strength)
 	{
 		// A wreck on the ground is knocked about by what hits it.
 		Body->WakeAllRigidBodies();
-		Body->AddImpulse(Direction.GetSafeNormal() * WreckShotPushPerStrength * FMath::Clamp(Strength, 0.0f, 2.0f), NAME_None, true);
+		Body->AddImpulse(Direction.GetSafeNormal() * WreckShotPushPerStrength * WreckMassShare * FMath::Clamp(Strength, 0.0f, 2.0f), NAME_None, true);
 		bWreckAsleep = false;
 		WreckStillSeconds = 0.0f;
 		return;
@@ -1151,6 +1152,30 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		WreckFloor->SetHiddenInGame(true);
 		WreckFloor->RegisterComponent();
 	}
+	// Weighed (sneed 2026-12-07, body-weights.md): the physics asset's parts scaled so the wreck weighs what the machine
+	// does (a scyther 240 kg, a centipede 2.4 t); the push it falls with is sized for a 240 kg machine and shared out by that.
+	float WreckShare = 1.0f;
+	if (const colony::ThingView* Dead = Bridge.GetCurrentSnapshot().find(Thing); Dead && Dead->def.valid() && Bridge.GetDefs())
+	{
+		const float Kg = colony::bodyMassKg(Bridge.GetDefs()->get(Dead->def));
+		float AssetKg = 0.0f;
+		for (const FBodyInstance* Instance : Body->Bodies)
+		{
+			AssetKg += Instance && Instance->IsInstanceSimulatingPhysics() ? Instance->GetBodyMass() : 0.0f;
+		}
+		if (AssetKg > 0.01f && Kg > 0.0f)
+		{
+			for (FBodyInstance* Instance : Body->Bodies)
+			{
+				if (Instance && Instance->IsInstanceSimulatingPhysics())
+				{
+					Instance->SetMassOverride(Instance->GetBodyMass() * Kg / AssetKg, true);
+				}
+			}
+			WreckShare = FMath::Clamp(240.0f / Kg, 0.1f, 3.0f);
+			WreckMassShare = WreckShare;
+		}
+	}
 	bWreckRagdoll = true;
 	PlaceWreckFloor(Bridge, GetWreckBodyBox().IsValid ? GetWreckBodyBox().GetCenter() : Body->Bounds.Origin);
 	UE_LOG(LogTemp, Display, TEXT("WreckStart %s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), *DescribeWreck());
@@ -1160,7 +1185,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 	Body->WakeAllRigidBodies();
 	if (!Push.IsNearlyZero())
 	{
-		Body->AddImpulse(Push, NAME_None, true);
+		Body->AddImpulse(Push * WreckShare, NAME_None, true);
 	}
 	return true;
 }

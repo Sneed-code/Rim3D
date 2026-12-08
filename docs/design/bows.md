@@ -42,7 +42,12 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
   times a second); the nocked arrow is gone. The flying arrow is the arrow projectile's model (`visual.mesh`, drawn by
   `UFightSubsystem`'s tracers, stuck in the ground where it lands), and it now starts at the nocked arrow's point
   (it used to start at the top limb's tip, where a gun's muzzle would be). No muzzle flash.
-- **The next arrow**: over the sim's wait for the next shot (its refill bar, else its cooldown or reload) the arrow is
+- **The next arrow** (sneed 2026-12-07: "the arrow spawns (the end) in the hand and then the arm moves back to position
+  (non draw) for the next shot; if it's clicked it just draws immediately after the arrow's in position"): right after
+  the loose the new arrow is in the string hand, its nock end in the fingers, and the hand rides forward along the arrow's
+  line from the cheek to the set point on the string (`BowHandBack`) as the draw eases off; there the arrow is laid on
+  the string. A click while it comes back is kept (`UFightSubsystem` `bBowClickQueued`) and draws the moment the arrow is
+  on (a quick click: nock and loose). The old way, kept for a bow that is lowered: over the sim's wait for the next shot (its refill bar, else its cooldown or reload) the arrow is
   hidden for the first 40% (the hand goes back for it, the `Hold_Bow` "reload" clip `A_ProLongbowStandingDrawArrow`),
   then held in the string hand along the forearm, and it stays in the hand until the hand takes the string; it rides
   the fingers onto the nock (sneed 2026-12-08: it used to slide onto the string by itself from 78% of the wait, ahead of
@@ -146,6 +151,15 @@ like arrows if it collides with stuff. when the pila is thrown another is drawn.
 - **The next one** (`updateThrowDraw`): once the throw's follow-through is done, `throw.drawClip` (`Motion_Pila_Draw`, the
   melee-axe over-the-shoulder draw, at 1.25x) plays on the upper body with the feet free, and no pila can be thrown until
   it is done (`Shooter.throwStage`, saved, combat section 8).
+- **Thrown flat** (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): the player's pila
+  thrown at a crosshair past its range (the ground behind the target, the sky) takes the low arc that comes back onto
+  the line to the crosshair 60% of its range out (11 m), so it is at chest height through 10 m and carries on; it used
+  to go up at 45 degrees (and straight along the line it fell into the ground at 9 m). Within reach it takes the lower
+  arc onto the crosshair.
+- **Damage and weight**: twice its old damage (`data/tuning.json` Spear_Pila damageAmountBase 2.0, undoing the -50% on
+  ranged hits); 4 kg (`projectile.massKg`), so it knocks what it hits (body-weights.md "Heavy thrown weapons").
+- **Sounds**: `impactSet` Pila: `Pila_Steel` on a machine or plate (a steel point on a clanker, three made layers),
+  `Pila_Flesh` in a body; elsewhere the arrows' cues.
 - **Heavy and short**: 18 m/s (`data/tuning.json` Spear_Pila `projectile.speed` 0.15), so it flies a visible arc and drops.
 - **In bodies**: half the hits lodge (`visual.lodgeChance` 0.5) and stay 5 s (`visual.lodgeSeconds`) before falling out; the
   rest glance off and fall to the ground (UFightSubsystem `DropGlancedArrow`). A lodged pila snaps where its shaft meets a

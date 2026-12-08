@@ -418,7 +418,8 @@ bool BodyMotionSystem::bodiesClear(Entity pawn, float fromX, float fromY, float 
         if (e == pawn || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
             continue;
         }
-        const float r = mine + bodyRadius(e);
+        const float wreck = wreckRadius(e);
+        const float r = mine + (wreck > 0.0f ? wreck : bodyRadius(e));
         const float dx = x - pos.x;
         const float dy = y - pos.y;
         const float d2 = dx * dx + dy * dy;

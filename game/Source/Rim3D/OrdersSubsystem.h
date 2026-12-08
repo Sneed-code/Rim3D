@@ -144,6 +144,20 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
+	// ---- The gun range's spawn menu (docs/design/gun-range.md "Spawn menu") ---------------------
+	/** B in the gun range (sneed 2026-12-08): every building there is, A to Z down the columns, an X by the ones without a
+	 *  model of their own; a click picks one up as a ghost under the cursor like a plan, and a click on the ground builds it
+	 *  at once (SpawnThingCommand). Right click puts it down and shows the list again; Esc or B closes the menu. Drawn over
+	 *  the walking view's build screen (UProtagonistSubsystem::OpenBuildUi) with the Build menu shut. */
+	bool IsSpawnMenuOpen() const { return bSpawnMenuOpen; }
+	void SetSpawnMenuOpen(bool bOpen);
+	/** Picks building `DefName` up to be built at once where the next click puts it (any building, research or not). */
+	bool SelectInstantBuilding(const FString& DefName);
+	bool IsInstantBuilding() const { return Tool == EOrderTool::Build && bInstantBuild; }
+	/** Rows of the spawn list last drawn, and how many of them had no model (smoke tests). */
+	int32 GetSpawnMenuEntries() const { return SpawnEntries.Num(); }
+	int32 GetSpawnMenuMissing() const;
+
 	// ---- The Build tab (docs/design/ui-layout.md) --------------------------------------------
 	/** The Build menu above the bottom bar: categories on the left, the category's tiles beside them. The bar's Build tab opens it. */
 	bool IsBuildMenuOpen() const { return bBuildMenuOpen; }
@@ -479,6 +493,24 @@ private:
 	colony::Entity MoveThing = colony::kNoEntity;
 	int32 MoveSizeX = 1;
 	int32 MoveSizeY = 1;
+	/** The spawn menu's tool: the Build tool spawns the building built (SpawnThingCommand) instead of planning it. */
+	bool bInstantBuild = false;
+	int32 InstantSizeX = 1;
+	int32 InstantSizeY = 1;
+	bool bSpawnMenuOpen = false;
+	struct FSpawnEntry
+	{
+		FString DefName;
+		FString Label;
+		int32 SizeX = 1;
+		int32 SizeY = 1;
+		bool bModel = false;
+	};
+	/** The spawn list, read when the menu opens (the building looks must be read by then to know which have models). */
+	TArray<FSpawnEntry> SpawnEntries;
+	/** The spawn menu (OrdersSpawnMenu.cpp). */
+	void DrawSpawnMenu(USimSubsystem& Bridge, float Scale);
+	void ReadSpawnEntries();
 	FString PlanText;
 	bool bPlanAffordable = true;
 

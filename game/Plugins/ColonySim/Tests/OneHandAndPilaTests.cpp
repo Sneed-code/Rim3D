@@ -171,6 +171,9 @@ TEST_CASE("One-handed strings: every one-handed weapon, shield or not, swings th
     const SoulsMoveset* two = oneHandSet(*sim, "TwoHand");
     ONEHAND_REQUIRE(two != nullptr);
     CHECK(ms->speed * ms->lightSpeed > two->speed * two->lightSpeed * 1.05f);
+    // The string's last blow hits half as hard again (sneed 2026-12-07); the two-handers' strings stay even.
+    CHECK(ms->stringLastDamage == doctest::Approx(1.5f));
+    CHECK(two->stringLastDamage == doctest::Approx(1.0f));
     float x = 20.5f;
     for (const char* weapon : {"Melee_Gladius", "Melee_Plasmasword", "Melee_Knife", "Melee_Club", "Melee_Mace", "Melee_Axe"}) {
         CAPTURE(weapon);

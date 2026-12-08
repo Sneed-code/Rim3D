@@ -299,3 +299,26 @@ bool DebugScenes::IsDebugScene()
 	FString Id;
 	return FParse::Value(FCommandLine::Get(), TEXT("DebugScene="), Id) && !Id.IsEmpty();
 }
+
+bool DebugScenes::IsGunRangeScene()
+{
+	FString Id;
+	return FParse::Value(FCommandLine::Get(), TEXT("DebugScene="), Id) && Id.StartsWith(TEXT("gunrange"));
+}
+
+bool DebugScenes::RestartScene(UWorld* World)
+{
+	FString Id;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("DebugScene="), Id) || Id.IsEmpty())
+	{
+		return false;
+	}
+	for (const FScene& Scene : DebugSceneList)
+	{
+		if (Id == Scene.Id)
+		{
+			return Launch(World, Scene);
+		}
+	}
+	return false;
+}

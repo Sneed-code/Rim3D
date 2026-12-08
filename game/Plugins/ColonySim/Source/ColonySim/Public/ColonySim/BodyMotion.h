@@ -147,6 +147,10 @@ public:
     // A body's own radius in metres (a def's `race.bodyRadiusM`: a machine much wider than its weight says), or 0 for
     // the one from its weight (sneed 2026-12-03: "the robots are not solid objects ... I can walk through it").
     void setRadius(std::function<float(Entity)> radius) { radius_ = std::move(radius); }
+    // A wreck lying on the ground (a dead machine, solid): how far round its middle it is in the way, metres, as it lies
+    // stretched out (sneed 2026-12-07: "I can still walk inside mech corpses"); 0 for a body that is not a wreck.
+    void setWreckRadius(std::function<float(Entity)> radius) { wreckRadius_ = std::move(radius); }
+    float wreckRadius(Entity pawn) const { return wreckRadius_ ? wreckRadius_(pawn) : 0.0f; }
 
     const MotionClip* clip(DefId def) const;
     const MotionClip* clip(const std::string& name) const;
@@ -238,6 +242,7 @@ private:
     std::function<bool(Entity)> solid_;
     std::function<bool(Entity)> able_;
     std::function<float(Entity)> radius_;
+    std::function<float(Entity)> wreckRadius_;
     std::function<bool(Entity)> hasClips_;
     std::vector<Entity> order_;
     std::vector<Entity> near_;

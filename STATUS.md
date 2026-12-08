@@ -15,6 +15,14 @@ fights. Outfits change clothes for **better quality and better material** (switc
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
 
+Gun range spawn menu, leap circle (sneed, 2026-12-08; Unreal, a sim helper, an art step; `gun-range.md` "Spawn menu",
+`ground-markers.md`): **B in the gun range opens a spawn menu** of every building in the game (buildable or not), A to Z
+down the columns, scrolling; a red X marks the ones without a model of their own. Click one, then click the ground: it is
+built there at once (R turns it, right click picks another, Esc or B closes). **The K heroic leap's circle** is now a
+glowing green World of Warcraft style target on the ground: a fine double ring with tick marks and chevrons, and a slowly
+turning band of runes inside, lying over slopes. It is a reusable marker (`UGroundMarkerSubsystem`, target/friendly/danger
+colours) for later uses.
+
 Recoil, loose arrows, title gaps (sneed, 2026-12-08; Unreal, a sim-plugin cosmetic helper, a MakeHuman art step):
 **natural recoil on automatic guns** (minigun, heavy blaster and the rest): each shot kicks a damped spring instead of
 snapping the gun up and back; under sustained fire the shots add up to a held climb with a small shudder, the shooter
@@ -36,6 +44,17 @@ simulation), and armour garments (vests, flak, plate) grow the hair's collision 
 **No flicker**: part-built buildings' ghosts stand a hair outside the frame, see-through draw order fixed (zones, floor
 plans, plans, cursor ghost), footprint and blueprint part outlines inset so different colours never share an edge, the
 walking-view build cursor always uses the sim's ground pick, and the floor cursor ghost lies over the highest corner.
+
+Combat polish and body weights (sneed, 2026-12-07; sim, Unreal, data, tools; `bows.md`, `body-weights.md`): **every bow**
+puts the next arrow in the hand nock first, and the hand carries it back to the set; a click during that draws as soon as
+it is on the string. **The pila** flies flat past its range (a 10 m throw hits), does double damage, hits with 4 kg of
+momentum (stagger, corpse and wreck shoves) and has its own sounds, steel on a mech's plates too. **Gun range**: Space
+after dying starts the range again. **One-hand weapons**: the last blow of the string does 50% more. **Blunt hits on
+flesh** play one of 6 meaty thuds, only on contact. **Pistol**: steadier move to aim, support hand higher and on the grip.
+**Minigun** at rest: left arm out of the body. **Jet
+pack**: harness straps cut off, pack stays where it was on the back. **Pump shotgun**: the view comes back from the kick
+slowly. **Mech wrecks are solid** for their lying size. **Weights**: every race has `race.massKg`
+(`ColonySim/BodyMass.h`); ragdolls, wreck ragdolls, blasts and hits use them without touching motion.
 
 Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
 `controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
@@ -73,6 +92,7 @@ tear whole). **Fire:** a burning body burns along the ground where it lies (no m
 ground is soft overlapping scorch marks instead of black squares. **Minigun** bursts no longer climb into the sky (its
 kicks were 1 degree a shot over 25 shots). **A shot on a helmet or armour rings like metal**, not flesh. A floor's hover
 box says what it is laid over ("Over soil"). Part 2 is above.
+
 Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
 `controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
 benches, stoves, smithies, tailoring, machining and the rest are worked from one cell centred on their front, which turns

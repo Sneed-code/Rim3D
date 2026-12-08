@@ -109,6 +109,11 @@ public:
 	/** The mesh of a whole building of this def made of this stuff (invalid for none), made if it is new, for the placement ghost of
 	 *  the architect menu (docs/design/orders.md); null if the def has no picture or the subsystem is not built yet. */
 	UStaticMesh* GetWholeMesh(colony::DefId Def, colony::DefId Stuff);
+	/** True if a building of this def is drawn with a real look: its own model (visual.mesh, imported), or drawn on purpose
+	 *  without one (walls and conduits joining their neighbours, things a subsystem of its own draws, floor plans). False
+	 *  when only the stand-in shapes from its parts are drawn, or the def is unknown (the gun range's B spawn menu marks
+	 *  those with an X, docs/design/gun-range.md "Spawn menu"). */
+	bool HasModel(colony::DefId Def) const;
 	/** The mesh a lying item of this def is drawn with (its model, or the stand-in made from its parts); null for none or before
 	 *  the subsystem is built. The inventory window's item pictures. */
 	UStaticMesh* GetItemMesh(colony::DefId Def);

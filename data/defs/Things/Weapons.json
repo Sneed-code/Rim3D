@@ -36,6 +36,7 @@
     "verbs": [ { "range": 15.9, "warmupTime": 27, "burstShotCount": 1, "defaultProjectile": "Bullet_Shotgun" } ],
     "recoilPerShot": 0.03,
     "recoilKicks": [{"up": 4.0, "side": 0.3}],
+    "recoilRecoveryFactor": 0.35,
     "magazineSize": 6, "reloadTime": 150
   },
   {
