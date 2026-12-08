@@ -48,6 +48,13 @@ namespace DebugScenes
 	/** This copy was started from the Debug page (-DebugScene= on its command line). */
 	bool IsDebugScene();
 
+	/** The scene running now is one of the gun ranges (its id starts "gunrange"). */
+	bool IsGunRangeScene();
+
+	/** Loads the scene running now again from its start (sneed 2026-12-07: in the gun range, Space after dying resets
+	 *  the scenario). False if no scene is running. */
+	bool RestartScene(UWorld* World);
+
 	/**
 	 * The command line this copy was started with, without any scene's arguments: the project, map and window settings
 	 * that every copy keeps. Public for the cloud check of the argument stripping.

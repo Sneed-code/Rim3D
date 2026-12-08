@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/GunRecoil.h"
 
 #include "MeleePose.h"
 
@@ -258,6 +259,7 @@ private:
 		/** 0 none, 1 nocked on the string, 2 in the string hand (being nocked). */
 		uint8 BowArrowShown = 0;
 		float BowPull = 0.0f;        // the draw once the hand has the string, 0 to 1
+		float BowHandBack = 0.0f;    // after a shot: the string hand, new arrow in it, held on its way back to the set point (0 to 1)
 		bool bBowReachSet = false;   // the string hand's reach is on (to be let go)
 		/** A thrown weapon (defs `throw`, the pila; WeaponDrawPila.cpp): its throw and draw clips and their release and
 		 *  grab moments (clip seconds), the stock on the back (defs `visual.backStock`), how far the hand pila is turned
@@ -307,6 +309,11 @@ private:
 		 *  the hands have goals from this drawing (so it lets them go once). */
 		float AimBlend = 0.0f;
 		float BlockBlend = 0.0f;
+		/** The gun's drawn recoil (colony::GunRecoilState: a spring each shot kicks, braced under sustained fire), the
+		 *  world time it was last stepped, and the shots fired since. */
+		colony::GunRecoilState Recoil;
+		float RecoilSteppedAt = -1.0f;
+		int32 RecoilShots = 0;
 		/** A bow up (aimed or drawn), eased 0 to 1, and the pitch its upper body leans to (degrees, up positive). */
 		float BowUp = 0.0f;
 		float BowPitch = 0.0f;

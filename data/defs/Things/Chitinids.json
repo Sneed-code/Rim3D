@@ -11,7 +11,7 @@
   "race": {
    "body": "QuadrupedAnimal",
    "hitboxes": "TinyQuadrupedHitboxes",
-   "baseBodySize": 0.2,
+   "baseBodySize": 0.2, "massKg": 8,
    "baseHealthScale": 0.4,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -83,7 +83,7 @@
   "race": {
    "body": "QuadrupedAnimal",
    "hitboxes": "SmallQuadrupedHitboxes",
-   "baseBodySize": 0.8,
+   "baseBodySize": 0.8, "massKg": 75,
    "baseHealthScale": 1.7,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -154,7 +154,7 @@
   "race": {
    "body": "QuadrupedAnimal",
    "hitboxes": "MediumQuadrupedHitboxes",
-   "baseBodySize": 1.2,
+   "baseBodySize": 1.2, "massKg": 160,
    "baseHealthScale": 2.5,
    "lifeExpectancy": 3,
    "diet": "Carnivore",

@@ -29,6 +29,13 @@ bool pawnCarryWreck(const Things& things, const entt::registry& reg, Entity e) {
            things.defs().get(thing->def).flag("race.mechanical");
 }
 
+// How much further a wreck can be picked up from: it lies stretched out over its `race.wreckRadiusM` (sneed 2026-12-07,
+// wrecks solid all over), so its middle is that far off when the carrier stands against it.
+float pawnCarryWreckReach(const Things& things, const entt::registry& reg, Entity e) {
+    if (!pawnCarryWreck(things, reg, e)) return 0.0f;
+    return static_cast<float>(things.defs().get(reg.get<Thing>(e).def).number("race.wreckRadiusM", 0.0));
+}
+
 int pawnCarrySteps(float seconds) {
     return std::max(1, static_cast<int>(std::lround(seconds * static_cast<float>(kStepsPerRealSecondAt1x))));
 }
@@ -86,7 +93,7 @@ bool PawnCarrier::canCarry(Entity pawn, Entity target, std::string& error) const
     }
     const Position& at = reg.get<Position>(pawn);
     const Position& there = reg.get<Position>(target);
-    if (at.level != there.level || pawnCarryDist(at, there) > rules_.reachM) {
+    if (at.level != there.level || pawnCarryDist(at, there) > rules_.reachM + pawnCarryWreckReach(things_, reg, target)) {
         error = "too far away to pick up";
         return false;
     }
@@ -258,7 +265,7 @@ Entity PawnCarrier::pickable(Entity pawn) const {
     std::vector<Entity> near;
     for (const auto [other, health, pos] : reg.view<const Health, const Position>().each()) {
         if (other != pawn && ((health.downed && !health.dead) || pawnCarryWreck(things_, reg, other)) && pos.level == at.level &&
-            pawnCarryDist(at, pos) <= rules_.reachM) {
+            pawnCarryDist(at, pos) <= rules_.reachM + pawnCarryWreckReach(things_, reg, other)) {
             near.push_back(other);
         }
     }

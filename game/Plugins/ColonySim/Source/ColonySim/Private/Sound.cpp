@@ -223,6 +223,8 @@ std::string soundMeleeCue(const DefDatabase& db, const Event& e) {
         }
         // A blade sounds like itself in flesh (its `hit`: Flesh_Cut, Flesh_Stab); a blunt blow by what it is made of.
         if (!slot.empty() && slot != "Flesh_Blunt") return slot;
+        // sneed 2026-12-07: a club, mace or hammer in flesh makes a really meaty noise (Hit_Blunt_Flesh, six made varieties).
+        if (slot == "Flesh_Blunt" && db.find("SoundCues", "Hit_Blunt_Flesh") != nullptr) return "Hit_Blunt_Flesh";
         if (!weapon.empty() && !slot.empty()) return "Hit_" + weapon + "_Flesh";
         if (!slot.empty()) return slot;
         return weaponDef != nullptr && weaponDef->text("race.intelligence") == "Humanlike" ? "Punch" : "Flesh_Bite";
@@ -341,6 +343,12 @@ std::string soundImpactCue(const DefDatabase& db, const Event& e, const SoundSte
     if (set == "Arrow") {
         const std::string arrow = surface == "Steel" ? "Stone" : surface == "Sand" ? "Dirt" : surface;
         return soundFirstCue(db, {set + "_" + surface, set + "_" + arrow, "Impact_" + surface, old});
+    }
+    // A pila (sneed 2026-12-07: "a steel tip pila hitting a clanker") has its own steel and flesh strikes; elsewhere it lands
+    // like a heavy arrow.
+    if (set == "Pila") {
+        const std::string arrow = surface == "Steel" ? "Stone" : surface == "Sand" ? "Dirt" : surface;
+        return soundFirstCue(db, {set + "_" + surface, "Arrow_" + surface, "Arrow_" + arrow, "Impact_" + surface, old});
     }
     return soundFirstCue(db, {set + "_" + surface, "Impact_" + surface, old});
 }

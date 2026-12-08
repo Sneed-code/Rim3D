@@ -14,6 +14,39 @@ back), out over clothes and armour, and over a worn jump pack. **Hair: eight mor
 lighter streaks and dyes** (a colour setting on every style; dark hair is bleached under a dye), and **Pigtails** for women (art step `hair-grow`). Backing
 out of Create new colony crashed in the ImGui overlay (the same bug as the main-menu crash, fixed in its own thread).
 
+Recoil, loose arrows, title gaps (sneed, 2026-12-08; Unreal, a sim-plugin cosmetic helper, a MakeHuman art step):
+**natural recoil on automatic guns** (minigun, heavy blaster and the rest): each shot kicks a damped spring instead of
+snapping the gun up and back; under sustained fire the shots add up to a held climb with a small shudder, the shooter
+braces against it while the muzzle wanders slowly, and it eases back to the aim when the firing stops; quick shots shake
+the view less and the view comes back down eased (`shooter-feel-draw.md` "Drawn recoil"). **Loose arrows and pilas fall
+under physics**: a miss only sticks where its point meets the drawn ground, a wall or a tree steeply enough; otherwise it
+flies on, skids, bounces and lies flat on the slope (no more pilas floating on nothing; `bows.md`). **The next arrow stays
+in the string hand until the hand takes the string** (it no longer slides onto the string ahead of the hand). **Title
+character's tank top**: the skin near the armholes (shoulders, armpits) is kept drawn 4 cm in from a top's edge (was
+1.5), so no see-through gaps where the arm down pulls the skin out of the armhole (garments-fit art step reruns).
+
+Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
+(the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;
+`Rim3D.cpp` now collapses the overlay from PreLoadMap until the new world has drawn a fresh frame). **Shot pawns never lift
+a hand to the wound** (the hit layer's patching hand reach is gone; patching is a slight bend, none for the head).
+**Strand hair**: steadier damping/friction while moving (`Pawns.StrandHairMoveDamping/MoveFriction`), settling eases out
+instead of dropping on every idle sway, wider stillness thresholds, always LOD 0 (Unreal's screen-size LOD swaps rebuilt the
+simulation), and armour garments (vests, flak, plate) grow the hair's collision up to 11 cm out so long hair lies on them.
+**No flicker**: part-built buildings' ghosts stand a hair outside the frame, see-through draw order fixed (zones, floor
+plans, plans, cursor ghost), footprint and blueprint part outlines inset so different colours never share an edge, the
+walking-view build cursor always uses the sim's ground pick, and the floor cursor ghost lies over the highest corner.
+
+Combat polish and body weights (sneed, 2026-12-07; sim, Unreal, data, tools; `bows.md`, `body-weights.md`): **every bow**
+puts the next arrow in the hand nock first, and the hand carries it back to the set; a click during that draws as soon as
+it is on the string. **The pila** flies flat past its range (a 10 m throw hits), does double damage, hits with 4 kg of
+momentum (stagger, corpse and wreck shoves) and has its own sounds, steel on a mech's plates too. **Gun range**: Space
+after dying starts the range again. **One-hand weapons**: the last blow of the string does 50% more. **Blunt hits on
+flesh** play one of 6 meaty thuds, only on contact. **Pistol**: steadier move to aim, support hand higher and on the grip.
+**Minigun** at rest: left arm out of the body. **Jet
+pack**: harness straps cut off, pack stays where it was on the back. **Pump shotgun**: the view comes back from the kick
+slowly. **Mech wrecks are solid** for their lying size. **Weights**: every race has `race.massKg`
+(`ColonySim/BodyMass.h`); ragdolls, wreck ragdolls, blasts and hits use them without touching motion.
+
 Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
 `controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
 outlined by default): blue for ore on rock faces and geysers, red for loose useful things outside stockpiles, yellow for
@@ -51,6 +84,7 @@ ground is soft overlapping scorch marks instead of black squares. **Minigun** bu
 kicks were 1 degree a shot over 25 shots). **A shot on a helmet or armour rings like metal**, not flesh. A floor's hover
 box says what it is laid over ("Over soil"). Part 2 (tend toggle, clothes taint/strip/ownership, dress policies, weapon
 AI, tree damage marks) follows.
+
 Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
 `controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
 benches, stoves, smithies, tailoring, machining and the rest are worked from one cell centred on their front, which turns
@@ -64,6 +98,21 @@ Graphics, off by default, on/off at once): this world is its moon; it hangs stil
 lights the night (about 520 lux at full) and eclipses the sun when it passes in front. **Past the map edge the home
 country carries on** (`outer-land.md` "Regions"): the same hills, rock, lakes, beaches and woods out to 6 km, fading into
 far land by 9 km, all computed on the fly with no extra loading; no ancient threats out there.
+
+Floors, inspect box and build keys (sneed 2026-12-07; sim, Unreal, data; `construction.md` "Floors", `ui-layout.md`,
+`controls.md`): **floors are drawn** (they never were, only roads): every laid floor is a thin tile in its own surface, wood
+boards, stone tiles in the stone's colour, flagstones, carpet in the fabric's colour, sterile tiles, smooth stone
+(Poly Haven CC0 textures, `floor_*` in `assets/stuff_textures.json`). **Floors go under walls, doors and furniture**
+(planned or built; laid from the cell beside), and **everything builds on floors and floor plans**. **Replacing**: another
+floor or material over a floor plan, or a wall/door/fence in another material over its plan, changes the plan; over a laid
+floor or a built wall it is taken up/down first, then the new one goes in. Floors keep their stuff (save `roomstats` 3).
+**Inspect box bottom left** like RimWorld's for everything (buildings, items with worth/weight/description, plans, cells
+with a plant's growth %), with icon command tiles to its right (hotkey letters; new Repair and Move icons from game-icons.net,
+CC BY 3.0). Picking something no longer closes an open tab; **Esc** closes it. **B** opens Build, **T** builds a copy of the
+selected building, **Y** switches plans between blue ghosts (now half as opaque) and white outlines. Wooden doors are wood
+(the door model takes the material's surface). No yellow earthwork squares round new plans (only with an earthworks tool),
+no red "no free soil" error, bottom bar runs past the screen edge. Bio tab: **Show XP** (on) draws a thin XP bar under each
+skill name; hovering a skill shows XP / next level, passion rate and today's learning. Sown cells lose their grass tufts.
 
 Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
 toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,

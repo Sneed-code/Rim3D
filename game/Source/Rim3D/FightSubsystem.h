@@ -89,6 +89,8 @@ struct FFightTracer
 	FVector FollowOffset = FVector::ZeroVector;
 	/** The arrow's own damage before armour (its def's damageAmountBase, tuned), cm of its model's length. */
 	float BaseDamage = 0.0f;
+	/** A heavy thrown weapon's momentum, kg m/s (its projectile's `projectile.massKg` times its speed); 0 for others. */
+	float MomentumKgMs = 0.0f;
 	float ModelLengthCm = 0.0f;
 	/** The share of body hits that lodge (visual.lodgeChance, the pila 0.5; the rest glance off and fall), and how long a
 	 *  lodged one stays in before it falls out (visual.lodgeSeconds; 0 for the arrows' 60 s). */
@@ -169,6 +171,9 @@ public:
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
 	int32 GetArrowsLodged() const { return ArrowsLodged; }
 	int32 GetArrowsGlanced() const { return ArrowsGlanced; }
+	/** Missed arrows that skidded off a surface too shallow to stick in, and ones that flew on past where the sim ended them. */
+	int32 GetArrowsSkidded() const { return ArrowsSkidded; }
+	int32 GetArrowsFlownOn() const { return ArrowsFlownOn; }
 	int32 GetPilasFromHand() const { return PilasFromHand; }
 	int32 GetArrowsSnapped() const { return ArrowsSnapped; }
 	int32 GetChargeFxFrames() const { return ChargeFxFrames; }
@@ -447,7 +452,13 @@ private:
 		bool bPiece = false;   // the snapped-off rear (it keeps its fletching end)
 		float CheckIn = 0.0f;  // till the next look for something in the shaft's way
 		float InSeconds = 0.0f; // how long it stays in the body (0: FightLodgedSeconds)
+		bool bFlying = false;  // loose and still flying point first (turns with its flight, may stick where it lands)
+		uint8 Bounces = 0;     // how often it has bounced off the ground
 	};
+	/** An arrow or pila that missed the bodies: stuck where its point meets the ground or a wall steeply enough, else loose
+	 *  under gravity (sneed 2026-12-08), flying on, skidding, bouncing, lying where it comes to rest. */
+	void StickOrLooseArrow(const FFightTracer& Tracer);
+	void AddStuckArrow(int32 Model, const FVector& Point, const FVector& Dir, float TipCm);
 	void LodgeArrow(const FFightTracer& Tracer);
 	/** A body hit that didn't lodge (the pila half the time): it glances off where it struck and falls to the ground. */
 	void DropGlancedArrow(const FFightTracer& Tracer);
@@ -514,6 +525,8 @@ private:
 	TArray<FLodgedArrow> LodgedArrows;
 	int32 ArrowsLodged = 0;
 	int32 ArrowsGlanced = 0;
+	int32 ArrowsSkidded = 0;
+	int32 ArrowsFlownOn = 0;
 	int32 PilasFromHand = 0;
 	int32 ArrowsSnapped = 0;
 	int32 ArrowsDrawn = 0;
@@ -542,6 +555,7 @@ private:
 	float ChargeHeld = -1.0f;
 	/** A bow's draw let down without a shot (R, a dive, a sprint): no new draw until the button is let go. */
 	bool bBowLetDown = false;
+	bool bBowClickQueued = false;  // a bow clicked before its next arrow was ready: draws once it is
 	bool bScriptedBowDraw = false;
 	int32 BowLetDowns = 0;
 	/** A shot asked for while the body faced away: held this long (seconds) while it turns, then fired (its charge). */

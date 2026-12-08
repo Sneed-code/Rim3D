@@ -133,10 +133,12 @@ TEST_CASE("Floor plans: where a floor can and can't be planned") {
     sim.submit(PlaceFloorCommand{CellRect{8, 8, 1, 1, 0}, "WoodFloor"});
     sim.step();
     CHECK(!floorPlanPlace(sim, "WoodFloor", "", CellPos{8, 8, 0}).empty());
-    // Not under a wall (one planned there, or one standing).
+    // Under a wall's plan too (sneed 2026-12-07): the two plans share the cell.
     sim.submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{12, 12, 0}, Rot4::North});
     sim.step();
-    CHECK(!floorPlanPlace(sim, "WoodFloor", "", CellPos{12, 12, 0}).empty());
+    CHECK(floorPlanPlace(sim, "WoodFloor", "", CellPos{12, 12, 0}).empty());
+    CHECK(sim.construction().buildingSiteAt(CellPos{12, 12, 0}) != kNoEntity);
+    CHECK(sim.construction().floorSiteAt(CellPos{12, 12, 0}) != kNoEntity);
     // A stuff floor needs a stuff that fits, and its research.
     CHECK(!floorPlanPlace(sim, "StoneTile", "", CellPos{15, 15, 0}).empty());
     const std::string locked = floorPlanPlace(sim, "StoneTile", "BlocksGranite", CellPos{15, 15, 0});
@@ -206,4 +208,110 @@ TEST_CASE("Floor plans: a save in the middle of laying floors loads back the sam
     const DefId wood = original.defs().idOf("Terrain", "WoodFloor");
     CHECK(original.floors().at(CellPos{23, 20, 0}) == wood);
     CHECK(loaded.sim->floors().at(CellPos{23, 20, 0}) == wood);
+}
+
+TEST_CASE("Floor plans: floors go under walls and doors, laid from beside them; buildings go on floors and floor plans") {
+    Sim sim = floorPlanSim();
+    floorPlanSpawn(sim, "Human", CellPos{10, 10, 0});
+    floorPlanSpawn(sim, "WoodLog", CellPos{6, 6, 0}, 75);
+    const DefId wood = sim.defs().idOf("Terrain", "WoodFloor");
+    // A wall planned first, a floor planned under it; a floor first, then a door over it; a laid floor, then a bed on it.
+    sim.submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{20, 20, 0}, Rot4::North});
+    sim.step();
+    CHECK(floorPlanPlace(sim, "WoodFloor", "", CellPos{20, 20, 0}).empty());
+    CHECK(floorPlanPlace(sim, "WoodFloor", "", CellPos{21, 20, 0}).empty());
+    sim.submit(PlaceBlueprintCommand{"Door", "WoodLog", CellPos{21, 20, 0}, Rot4::North});
+    sim.step();
+    CHECK(sim.construction().buildingSiteAt(CellPos{21, 20, 0}) != kNoEntity);
+    CHECK(sim.construction().floorSiteAt(CellPos{21, 20, 0}) != kNoEntity);
+    int steps = 0;
+    while (steps < 20000 && (sim.floors().at(CellPos{20, 20, 0}) != wood || sim.floors().at(CellPos{21, 20, 0}) != wood ||
+                             sim.map().buildingAt(CellPos{20, 20, 0}) == kNoEntity || sim.map().buildingAt(CellPos{21, 20, 0}) == kNoEntity)) {
+        sim.step();
+        ++steps;
+    }
+    CHECK(sim.floors().at(CellPos{20, 20, 0}) == wood);
+    CHECK(sim.floors().at(CellPos{21, 20, 0}) == wood);
+    CHECK(sim.map().buildingAt(CellPos{20, 20, 0}) != kNoEntity);
+    CHECK(sim.map().buildingAt(CellPos{21, 20, 0}) != kNoEntity);
+    // A floor under a wall that stands already: laid from the cell beside it.
+    CHECK(floorPlanPlace(sim, "WoodFloor", "", CellPos{20, 20, 0}).size() > 0);  // that floor is there already
+    sim.submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{25, 20, 0}, Rot4::North});
+    sim.step();
+    steps = 0;
+    while (steps < 10000 && sim.map().buildingAt(CellPos{25, 20, 0}) == kNoEntity) {
+        sim.step();
+        ++steps;
+    }
+    FLOORPLAN_REQUIRE(sim.map().buildingAt(CellPos{25, 20, 0}) != kNoEntity);
+    CHECK(floorPlanPlace(sim, "WoodFloor", "", CellPos{25, 20, 0}).empty());
+    steps = 0;
+    while (steps < 6000 && sim.floors().at(CellPos{25, 20, 0}) != wood) {
+        sim.step();
+        ++steps;
+    }
+    CHECK(sim.floors().at(CellPos{25, 20, 0}) == wood);
+    CHECK(sim.map().buildingAt(CellPos{25, 20, 0}) != kNoEntity);  // the wall still stands
+    // Furniture on a laid floor.
+    sim.submit(PlaceBlueprintCommand{"Stool", "WoodLog", CellPos{21, 21, 0}, Rot4::North});
+    sim.step();
+    CHECK(floorPlanPlace(sim, "WoodFloor", "", CellPos{22, 22, 0}).empty());
+    sim.submit(PlaceBlueprintCommand{"Stool", "WoodLog", CellPos{22, 22, 0}, Rot4::North});
+    sim.step();
+    CHECK(sim.construction().buildingSiteAt(CellPos{22, 22, 0}) != kNoEntity);
+    CHECK(sim.construction().floorSiteAt(CellPos{22, 22, 0}) != kNoEntity);
+}
+
+TEST_CASE("Floor plans: another floor or material replaces a plan at once, and a laid floor is taken up first") {
+    Sim sim = floorPlanSim();
+    sim.submit(UnlockResearchCommand{"Stonecutting"});
+    sim.step();
+    const DefId tile = sim.defs().idOf("Terrain", "StoneTile");
+    const DefId granite = sim.defs().idOf("Things", "BlocksGranite");
+    const DefId sandstone = sim.defs().idOf("Things", "BlocksSandstone");
+    // A plan changed: granite tiles planned, then sandstone tiles over them.
+    CHECK(floorPlanPlace(sim, "StoneTile", "BlocksGranite", CellPos{15, 15, 0}).empty());
+    CHECK(!floorPlanPlace(sim, "StoneTile", "BlocksGranite", CellPos{15, 15, 0}).empty());
+    CHECK(floorPlanPlace(sim, "StoneTile", "BlocksSandstone", CellPos{15, 15, 0}).empty());
+    const Entity plan = sim.construction().floorSiteAt(CellPos{15, 15, 0});
+    FLOORPLAN_REQUIRE(plan != kNoEntity);
+    CHECK(sim.things().registry().get<ConstructionSite>(plan).stuff == sandstone);
+    int plans = 0;
+    sim.things().registry().view<const ConstructionSite>().each([&](const ConstructionSite& s) { plans += s.floor.valid() ? 1 : 0; });
+    CHECK(plans == 1);
+    CHECK(!sim.construction().waitingForFloorRemoval(plan));
+
+    // Sandstone tiles over laid wood: the wood is marked to be taken up, the plan waits for it, then a colonist lays it.
+    sim.submit(PlaceFloorCommand{CellRect{18, 18, 1, 1, 0}, "WoodFloor"});
+    sim.step();
+    CHECK(floorPlanPlace(sim, "StoneTile", "BlocksSandstone", CellPos{18, 18, 0}).empty());
+    const Entity over = sim.construction().floorSiteAt(CellPos{18, 18, 0});
+    FLOORPLAN_REQUIRE(over != kNoEntity);
+    CHECK(sim.construction().waitingForFloorRemoval(over));
+    CHECK(sim.designations().at(CellPos{18, 18, 0}) == DesignationKind::RemoveFloor);
+    floorPlanSpawn(sim, "Human", CellPos{10, 10, 0});
+    floorPlanSpawn(sim, "BlocksSandstone", CellPos{6, 6, 0}, 20);
+    int steps = 0;
+    while (steps < 20000 && sim.floors().at(CellPos{18, 18, 0}) != tile) {
+        sim.step();
+        ++steps;
+    }
+    CHECK(sim.floors().at(CellPos{18, 18, 0}) == tile);
+    CHECK(sim.floors().stuffAt(CellPos{18, 18, 0}) == sandstone);
+
+    // The material is kept through a save.
+    const std::vector<uint8_t> bytes = saveSim(sim);
+    SaveLoadResult loaded = loadSim(bytes, floorPlanDefs());
+    FLOORPLAN_REQUIRE(loaded.error.empty());
+    FLOORPLAN_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->floors().stuffAt(CellPos{18, 18, 0}) == sandstone);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    Snapshot snap;
+    sim.writeSnapshot(snap);
+    bool seen = false;
+    for (const FloorView& f : snap.floors) {
+        seen = seen || (f.cell.x == 18 && f.cell.y == 18 && f.stuff == sandstone);
+    }
+    CHECK(seen);
+    (void)granite;
 }

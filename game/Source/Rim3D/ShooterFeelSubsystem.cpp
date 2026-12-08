@@ -531,7 +531,13 @@ void UShooterFeelSubsystem::OnSimEvent(const colony::Event& Event)
 				{
 					FirstKick = static_cast<float>(Source->GetDefs()->get(Event.def).number("recoilKicks.0.up", 1.0));
 				}
-				AddShake(FeelShotShake + FeelShotShakePerKick * FirstKick, 0.13f, 31.0f);
+				// Sustained fire (sneed 2026-12-08, the minigun's view flicking): each quick shot shakes less, down to a
+				// third for a shot a twentieth of a second after the last, so the overlapping shakes rumble, not jolt.
+				const float FeltNow = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+				const float FeltGap = LastShotFeltAt >= 0.0f ? FeltNow - LastShotFeltAt : 1.0f;
+				LastShotFeltAt = FeltNow;
+				const float FeltShare = FMath::Clamp(FeltGap / 0.25f, 0.33f, 1.0f);
+				AddShake((FeelShotShake + FeelShotShakePerKick * FirstKick) * FeltShare, 0.13f, 31.0f);
 			}
 			break;
 		}
@@ -752,8 +758,9 @@ void UShooterFeelSubsystem::UpdateKick(float DeltaTime, const colony::Sim& Sim, 
 	// The sim's kick is in degrees: the view lifts and swings by it (up is positive pitch, right positive yaw).
 	const float WantPitch = View ? View->kickUp * Scale : 0.0f;
 	const float WantYaw = View ? View->kickSide * Scale : 0.0f;
-	KickPitch = FMath::FInterpTo(KickPitch, WantPitch, DeltaTime, 40.0f);
-	KickYaw = FMath::FInterpTo(KickYaw, WantYaw, DeltaTime, 40.0f);
+	// Up at once with the shot; back down to the aim eased (sneed 2026-12-08: "when you stop it naturally moves back").
+	KickPitch = FMath::FInterpTo(KickPitch, WantPitch, DeltaTime, FMath::Abs(WantPitch) >= FMath::Abs(KickPitch) ? 40.0f : 9.0f);
+	KickYaw = FMath::FInterpTo(KickYaw, WantYaw, DeltaTime, FMath::Abs(WantYaw) >= FMath::Abs(KickYaw) ? 40.0f : 9.0f);
 
 	// A dodge roll kicks the blur (and in first person widens the view): from where the sim has the roll (27 steps in all).
 	float Dip = 0.0f;

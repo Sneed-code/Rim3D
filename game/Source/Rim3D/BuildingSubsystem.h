@@ -28,6 +28,9 @@ struct FBuildingStats
 	int32 Blueprints = 0;
 	int32 Items = 0;
 	int32 Doors = 0;
+	/** Laid floors drawn (sneed 2026-12-07: a wood floor on soil looked like soil; floors were never drawn), and full floor redraws. */
+	int32 Floors = 0;
+	int32 FloorBuilds = 0;
 	/** Instances in all chunks (a stack of items is several, a frame two) and the instance components that hold them. */
 	int64 Instances = 0;
 	int32 Components = 0;
@@ -70,6 +73,12 @@ public:
 
 	/** The actor every building's mesh hangs off (the overseer marks it for its see-through outlines). */
 	AActor* GetDrawActor() const { return DrawActor; }
+
+	/** Y in the overseer view (sneed 2026-12-07): plans drawn as plain white outlines instead of the see-through blue ghosts. */
+	void ToggleBlueprintOutlines() { SetBlueprintOutlines(!bBlueprintOutlines); }
+	void SetBlueprintOutlines(bool bOn);
+	bool AreBlueprintOutlines() const { return bBlueprintOutlines; }
+	int32 GetOutlinesDrawn() const { return OutlinesDrawn; }
 
 	/** Reads the newest snapshot now and rebuilds the chunks that changed (the tick does this itself when a step has run). */
 	void Refresh();
@@ -153,6 +162,7 @@ private:
 		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
 		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
 		bool bNoOutline = false;
+		bool bFloorPlan = false;  // building.floorPlan: a floor's plan, a thin slab on the ground
 		/** Joins the walls, doors and rock beside it (visual.link, L4): drawn as a post with an arm to each, `LinkThicknessCm` thick. */
 		bool bLink = false;
 		float LinkThicknessCm = 50.0f;
@@ -211,6 +221,9 @@ private:
 		UStaticMesh* All = nullptr;
 		/** A window's glass (docs/design/windows.md), drawn see-through and casting no shadow; null for none. */
 		UStaticMesh* Glass = nullptr;
+		/** Drawn over every slot of the sliding part: a door's own model in its stuff's surface (sneed 2026-12-07, wooden doors
+		 * were white); null keeps the model's materials. */
+		UMaterialInterface* SlidingMaterial = nullptr;
 		/** Fixed is the def's own model (or its stuff's), placed by ArtAtCm / ArtYaw. */
 		bool bArt = false;
 	};
@@ -286,7 +299,7 @@ private:
 	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, const TArray<int32>& ThingIndexes, const colony::Snapshot& Snapshot);
 	/** Hides the chunks of the levels above the highest one shown (ULevelsSubsystem), and shows the rest. */
 	void ApplyCut(bool bForce);
-	UInstancedStaticMeshComponent* GetComponent(FChunk& Chunk, int32 Key, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bCastShadow);
+	UInstancedStaticMeshComponent* GetComponent(FChunk& Chunk, int32 Key, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bCastShadow, UMaterialInterface* Override = nullptr);
 	void AnimateDoors();
 	/** Turns the rotors at a speed eased towards their power output (cosmetic, real time, still while paused). */
 	void AnimateRotors(float DeltaTime);
@@ -296,6 +309,17 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<AActor> DrawActor;
+
+	/** Laid floors: one thin tile per floored cell in its floor's surface and stuff (RebuildFloors), one component per look. */
+	void RebuildFloors(const colony::Snapshot& Snapshot);
+	UStaticMesh* FloorMeshOf(colony::DefId Floor, colony::DefId Stuff);
+	UPROPERTY()
+	TMap<int64, TObjectPtr<UInstancedStaticMeshComponent>> FloorComponents;
+	TMap<int64, UStaticMesh*> FloorMeshes;
+	uint64 BuiltFloorChanges = ~0ULL;
+	bool bBlueprintOutlines = false;
+	int32 OutlinesDrawn = 0;
+	void DrawBlueprintOutlines(const colony::Snapshot& Snapshot);
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> SolidMaterial;

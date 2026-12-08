@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "BuildIntoBar.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -176,11 +177,43 @@ namespace
 		return Bridge.GetWorldOrigin().Z + static_cast<double>(High) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, X + 0.5, Y + 0.5);
 	}
 
-	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness)
+	/** A cell rectangle's outline on the ground. InsetCm pulls it in from the cells' edges: two outlines of different colours
+	 *  on the same edge (a red cell beside a green one in a drag, a blueprint's part on its area's border) drew the same
+	 *  line twice and flickered between the colours (sneed 2026-12-08). */
+	constexpr float OrdFootprintInsetCm = 5.0f;  // each planned footprint's outline, inside its cells' edges
+
+	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f)
 	{
+		const FVector Mid = Bridge.SimToWorld(static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f,
+			static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f, Rect.level);
+		const auto Inset = [&](FVector Point)
+		{
+			if (InsetCm > 0.0f)
+			{
+				Point.X += FMath::Sign(Mid.X - Point.X) * InsetCm;
+				Point.Y += FMath::Sign(Mid.Y - Point.Y) * InsetCm;
+			}
+			return Point;
+		};
 		const auto Segment = [&](int32 X0, int32 Y0, int32 X1, int32 Y1)
 		{
-			DrawDebugLine(World, OrdCorner(Bridge, X0, Y0, Rect.level), OrdCorner(Bridge, X1, Y1, Rect.level), Color, false, -1.0f, SDPG_Foreground, Thickness);
+			// Each end pulled in towards the middle on both axes, judged from the segment's ends together, so a run of
+			// segments along one edge stays one straight line.
+			const FVector A = OrdCorner(Bridge, X0, Y0, Rect.level);
+			const FVector B = OrdCorner(Bridge, X1, Y1, Rect.level);
+			FVector AIn = Inset(A);
+			FVector BIn = Inset(B);
+			if (X0 == X1)
+			{
+				AIn.Y = A.Y + (Y0 == Rect.minY ? FMath::Sign(Mid.Y - A.Y) * InsetCm : 0.0);
+				BIn.Y = B.Y + (Y1 == Rect.minY + Rect.sizeY ? FMath::Sign(Mid.Y - B.Y) * InsetCm : 0.0);
+			}
+			else
+			{
+				AIn.X = A.X + (X0 == Rect.minX ? FMath::Sign(Mid.X - A.X) * InsetCm : 0.0);
+				BIn.X = B.X + (X1 == Rect.minX + Rect.sizeX ? FMath::Sign(Mid.X - B.X) * InsetCm : 0.0);
+			}
+			DrawDebugLine(World, AIn, BIn, Color, false, -1.0f, SDPG_Foreground, Thickness);
 		};
 		for (int32 X = Rect.minX; X < Rect.minX + Rect.sizeX; ++X)
 		{
@@ -736,6 +769,10 @@ void UOrdersSubsystem::SetTool(EOrderTool NewTool)
 {
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	if (Tool != NewTool)
+	{
+		OverlaySeconds = -1;  // the marks that show only with some tools (earthworks, roof areas) come and go at once
+	}
 	Tool = NewTool;
 	if (Tool == EOrderTool::Build && !BuildDef.valid())
 	{
@@ -1753,7 +1790,125 @@ bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
 	{
 		return Counts.bMovable;
 	}
+	if (Key == EKeys::T)
+	{
+		// Build copy (sneed 2026-12-07): one finished colony building.
+		const colony::ThingView* Only = Things.Num() == 1 ? Bridge->GetCurrentSnapshot().find(Things[0]) : nullptr;
+		return Only && Only->category == colony::ThingCategory::Building && Only->stage == colony::ConstructionStage::Built && Only->faction == 1;
+	}
 	return false;
+}
+
+void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Size, float Scale, int32& Count)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const FOrdSelectedCounts Counts = OrdCountSelected(Bridge, Things);
+	if (Counts.Plans == 0 && Counts.Built == 0)
+	{
+		return;
+	}
+	bool bCancelKey = false;
+	bool bDeconstructKey = false;
+	bool bRepairKey = false;
+	bool bMoveKey = false;
+	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	if (!ImGui::GetIO().WantTextInput && !(Hud && Hud->IsGameMenuOpen()))
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
+			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
+		}
+	}
+	const auto Tip = [](const FString& Text)
+	{
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::BeginTooltip();
+			ImGui::PushTextWrapPos(ImGui::GetFontSize() * 20.0f);
+			ImGui::TextColored(ColonyHud::TextMain(), "%s", TCHAR_TO_UTF8(*Text));
+			ImGui::PopTextWrapPos();
+			ImGui::EndTooltip();
+		}
+	};
+	BuildIntoBar::FGizmo Gizmo;
+	if (Counts.Plans > 0)
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selcancel";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_cancel"), Size);
+		Gizmo.Label = TEXT("Cancel");
+		Gizmo.Key = TEXT("C");
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(TEXT("Cancel (C): take the plan back; what was brought to it is put on the ground"));
+		if (bClicked || bCancelKey)
+		{
+			CancelPlans(Bridge, Things);
+		}
+	}
+	if (Counts.Built > 0)
+	{
+		const bool bAllMarked = Counts.Marked == Counts.Built;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldeconstruct";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_deconstruct"), Size);
+		Gizmo.Label = TEXT("Deconstruct");
+		Gizmo.Key = TEXT("X");
+		Gizmo.bOn = bAllMarked;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllMarked ? FString(TEXT("Marked: a builder will take it down. X again takes the mark off"))
+			: FString(TEXT("Deconstruct (X): have a builder take it down; half the materials come back")));
+		if (bClicked || bDeconstructKey)
+		{
+			ToggleDeconstruct(Bridge, Things);
+		}
+	}
+	if (Counts.Repairable > 0)
+	{
+		const bool bAllOn = Counts.RepairOn == Counts.Repairable;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selrepair";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_repair"), Size);
+		Gizmo.Label = TEXT("Repair");
+		Gizmo.Key = TEXT("R");
+		Gizmo.bOn = bAllOn;
+		Gizmo.Badge = bAllOn ? BuildIntoBar::EBadge::Tick : BuildIntoBar::EBadge::Cross;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllOn ? FString(TEXT("Repair on (R): a builder mends it whenever it is damaged. R turns it off"))
+			: FString(TEXT("Repair off (R): left damaged. R has builders mend it again")));
+		if (bClicked || bRepairKey)
+		{
+			ToggleRepair(Bridge, Things);
+		}
+	}
+	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (Only && Counts.bMovable)
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selmove";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_move"), Size);
+		Gizmo.Label = TEXT("Move");
+		Gizmo.Key = TEXT("M");
+		Gizmo.bOn = Only->moving;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(Only->moving ? FString(TEXT("A builder will move it. M again calls it off"))
+			: FString(TEXT("Move (M): pick a new place for it; a builder takes it up and puts it down there")));
+		if (bClicked || bMoveKey)
+		{
+			if (Only->moving)
+			{
+				Submit(colony::MoveBuildingCommand{Only->id, Only->moveTo, Only->moveRot, true});
+				Say(TEXT("Move cancelled"));
+				FlushIfPaused();
+			}
+			else
+			{
+				StartMove(Bridge, Only->id);
+			}
+		}
+	}
 }
 
 void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale)
@@ -2488,6 +2643,9 @@ UInstancedStaticMeshComponent* UOrdersSubsystem::GetOverlayComponent(int32 Key, 
 	{
 		Component->SetMaterial(0, Material);
 	}
+	// See-through zone tiles always draw under plans and the cursor's ghost (UBuildingSubsystem's sort order): sorted by
+	// distance, the order swapped as the camera moved and a plan over a zone flickered (sneed 2026-12-08).
+	Component->SetTranslucentSortPriority(-2);
 	Component->SetupAttachment(OverlayActor->GetRootComponent());
 	Component->RegisterComponent();
 	OverlayComponents.Add(Key, Component);
@@ -2646,7 +2804,10 @@ void UOrdersSubsystem::RebuildMarks(const USimSubsystem& Bridge)
 		}
 	}
 
-	// Earthworks waiting (docs/design/earthworks.md): an amber ring on every cell round a corner still to be dug or filled.
+	// Earthworks waiting (docs/design/earthworks.md): an amber ring on every cell round a corner still to be dug or filled,
+	// only while an earthworks tool is in hand: every plan's corners touched the cells beside it, so a new bed, wall or
+	// floor came with yellow squares round it (sneed 2026-12-07).
+	if (Tool == EOrderTool::LevelEarth || Tool == EOrderTool::CancelEarth)
 	{
 		const colony::Map& Map = Sim.map();
 		TSet<int32> EarthCells;
@@ -2845,6 +3006,7 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 			Component->SetCanEverAffectNavigation(false);
 			Component->SetCastShadow(false);
 			Component->bAffectDistanceFieldLighting = false;
+			Component->SetTranslucentSortPriority(1);  // over plans and zones (see GetOverlayComponent)
 			Component->SetupAttachment(OverlayActor->GetRootComponent());
 			Component->RegisterComponent();
 		}
@@ -2869,11 +3031,11 @@ void UOrdersSubsystem::UpdatePreview(USimSubsystem& Bridge)
 	Fill(GhostBad, GhostBadMaterial, Bad, Stats.GhostInvalid);
 }
 
-void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness) const
+void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm) const
 {
 	if (const USimSubsystem* Bridge = GetBridge(); Bridge && Bridge->GetSim())
 	{
-		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness);
+		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness, InsetCm);
 	}
 }
 
@@ -2922,7 +3084,7 @@ void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 			const colony::CellRect Rect = colony::footprintRect(Origin, FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 0, 1.0)))),
 				FMath::Max(1, FMath::RoundToInt32(static_cast<float>(Def.numberAt("size", 1, 1.0)))), BuildRot);
 			const bool bCanPlace = CanPlace(BuildDef, Origin, BuildRot);
-			OrdDrawRect(World, Bridge, Rect, bCanPlace ? FColor(60, 230, 90) : FColor(240, 60, 50), 4.0f);
+			OrdDrawRect(World, Bridge, Rect, bCanPlace ? FColor(60, 230, 90) : FColor(240, 60, 50), 4.0f, OrdFootprintInsetCm);
 			// Where a pawn will stand to work it (a bench's work spot), centred on its front and turning with it.
 			if (Bridge.GetSim()->construction().hasWorkSpot(BuildDef))
 			{
