@@ -39,6 +39,7 @@ namespace
 	{
 		colony::Entity Me = colony::kNoEntity;
 		FVector LastPelvis = FVector::ZeroVector;
+		double LastSeconds = 0.0;       // the frame before's length
 		bool bHavePelvis = false;
 		double MaxPelvisStep = 0.0;     // the hips' biggest move in one frame (cm)
 		double MaxPelvisStepAt = 0.0;
@@ -72,6 +73,7 @@ namespace
 			bHavePelvis = false;
 			MaxPelvisStep = MaxPelvisStepAt = MaxOffset = MaxRise = WorstShare = WorstStep = WorstAt = WorstSeconds = 0.0;
 			MaxPelvisAllowed = WorstAllowed = 30.0;
+			LastSeconds = 0.0;
 			MaxStepWhat.Reset();
 			WorstWhat.Reset();
 			Trail.Reset();
@@ -156,7 +158,10 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		if (State->bHavePelvis)
 		{
 			const double Step = FVector::Dist(Pelvis, State->LastPelvis);
-			const double Allowed = ParkourSmokeAllowedStep(Seconds);
+			// This tick may come before the pawns are moved for the frame, so a move is seen a frame late: judged by the
+			// longer of the two frames (PC smoke 2026-12-08: a 113 ms hitch's 60 cm showed in the 11 ms frame after it, the
+			// sim's step count going up by the hitch's 3 steps in that short frame).
+			const double Allowed = ParkourSmokeAllowedStep(FMath::Max(Seconds, State->LastSeconds));
 			const auto Describe = [&]()
 			{
 				return FString::Printf(TEXT("hips moved %s, actor moved %s in %.0f ms; now: %s; before: %s"), *(Pelvis - State->LastPelvis).ToCompactString(),
@@ -186,6 +191,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		{
 			State->Trail.RemoveAt(0);
 		}
+		State->LastSeconds = Seconds;
 		State->LastWhat = What;
 		State->LastActor = A->GetActorLocation();
 		State->LastPelvis = Pelvis;

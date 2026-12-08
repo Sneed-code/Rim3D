@@ -2951,6 +2951,28 @@ void ASimPawnActor::RefreshTraverseSetBack()
 	// frame's placing missed. Read off the mesh as drawn, so however a clip's root is authored nothing pops. Where the
 	// fall left the hips and the lowest joint is carried into the landing and eased out, so the touch-down has no step
 	// (PC smoke 2026-11-29: the hips dropped 21 cm and slid 21 cm in the roll's first frame).
+	// A finished move's clip fading out (UpdateTraverse's !bOn branch): its travel taken out is set there from the weight
+	// the last pose used, but the pose drawn now has this frame's weight, and once the clip is gone it has no travel at
+	// all. At 60 fps the two differ by a centimetre; at 12 fps a frame takes a third of the 0.25 s blend-out, and the
+	// frame the roll's clip ended the hips were drawn 2.5 m off for a frame (PC smoke 2026-12-08, parkour_slow). So the
+	// body is set to the very weight drawn, and to nought the frame the clip is gone.
+	if (Body && !bRagdoll && !TraverseMontage.IsValid())
+	{
+		if (MixamoFadeMontage.IsValid())
+		{
+			const FAnimMontageInstance* Fading = PawnMontageShown(GetAnim(), MixamoFadeMontage);
+			const FVector Exact = Fading ? MixamoFadeOffset * Fading->GetWeight() : FVector::ZeroVector;
+			Body->SetRelativeLocation(Body->GetRelativeLocation() + (Exact - TraverseOffset));
+			TraverseOffset = Exact;
+		}
+		if (LandFadeMontage.IsValid() && !PawnMontageShown(GetAnim(), LandFadeMontage))
+		{
+			// The landing's clip is gone, and with it the travel its placing took out: the placing goes in the same frame.
+			Body->SetRelativeLocation(Body->GetRelativeLocation() - TraverseOffset);
+			TraverseOffset = FVector::ZeroVector;
+			LandFadeMontage.Reset();
+		}
+	}
 	const bool bLanding = TraverseMontage.IsValid() && TraverseKindShown == static_cast<uint8>(colony::TraverseKind::Land);
 	const bool bFading = LandFadeMontage.IsValid() && PawnMontageShown(GetAnim(), LandFadeMontage);
 	const bool bOtherMove = TraverseMontage.IsValid() && !bLanding;
