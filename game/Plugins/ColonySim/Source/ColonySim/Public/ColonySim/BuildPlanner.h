@@ -93,6 +93,10 @@ public:
     std::vector<BuildMenuCategory> menu() const;
     // One entry, by defName (a Things building first, else a Terrain floor); false if it isn't on the menu.
     bool entry(const std::string& defName, BuildMenuEntry& out) const;
+    // Every building there is (Things defs of category Building, buildable or not: ruins, hives, geysers too), for the
+    // gun range's B spawn menu (docs/design/gun-range.md "Spawn menu"): label, footprint and stuff, in A to Z order by
+    // label (then defName). Research is ignored (`locked` stays empty); `drag` is always Single.
+    std::vector<BuildMenuEntry> spawnable() const;
     // The stuffs `defName` can be made of, the most on the map first (then def order). Empty for one that
     // takes none.
     std::vector<StuffChoice> stuffChoices(const std::string& defName) const;

@@ -490,6 +490,9 @@ void UOrdersSubsystem::FlushIfPaused()
 void UOrdersSubsystem::ResetForNewSim()
 {
 	Tool = EOrderTool::None;
+	bInstantBuild = false;
+	bSpawnMenuOpen = false;
+	SpawnEntries.Reset();
 	bDragging = false;
 	bHasHover = false;
 	BuildDef = colony::DefId();
@@ -820,6 +823,7 @@ bool UOrdersSubsystem::SelectBuilding(const FString& DefName, const FString& Stu
 	const colony::DragShape Shape = Option->Drag;
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	bInstantBuild = false;
 	Tool = EOrderTool::Build;
 	BuildDef = Id;
 	BuildShape = Shape;
@@ -874,6 +878,7 @@ bool UOrdersSubsystem::CancelTool()
 	Tool = EOrderTool::None;
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	bInstantBuild = false;
 	return bHadOne;
 }
 
@@ -898,6 +903,7 @@ bool UOrdersSubsystem::StartMove(const USimSubsystem& Bridge, colony::Entity Thi
 	BuildRot = View->rotation;
 	PlanSignature = 0;
 	MoveThing = Thing;
+	bInstantBuild = false;
 	MoveSizeX = Foot ? Foot->sizeX : 1;
 	MoveSizeY = Foot ? Foot->sizeY : 1;
 	Say(FString::Printf(TEXT("Moving %s: click its new place (R turns it, right click stops)"), *OrdCapital(Sim->defs().get(View->def).label())));
@@ -1345,10 +1351,10 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 		return;
 	}
 	const FBuildOption* Option = FindOption(BuildDef);
-	const int32 SizeX = MoveThing != colony::kNoEntity ? MoveSizeX : Option ? Option->SizeX : 1;
-	const int32 SizeY = MoveThing != colony::kNoEntity ? MoveSizeY : Option ? Option->SizeY : 1;
+	const int32 SizeX = MoveThing != colony::kNoEntity ? MoveSizeX : bInstantBuild ? InstantSizeX : Option ? Option->SizeX : 1;
+	const int32 SizeY = MoveThing != colony::kNoEntity ? MoveSizeY : bInstantBuild ? InstantSizeY : Option ? Option->SizeY : 1;
 	const colony::CellRect Foot = colony::footprintRect(colony::CellPos{0, 0, 0}, SizeX, SizeY, BuildRot);
-	if (BuildShape == colony::DragShape::Single || MoveThing != colony::kNoEntity)
+	if (BuildShape == colony::DragShape::Single || MoveThing != colony::kNoEntity || bInstantBuild)
 	{
 		// One, with its footprint centred on the cursor's cell.
 		Out.Add(colony::CellPos{Hover.x - (Foot.sizeX - 1) / 2, Hover.y - (Foot.sizeY - 1) / 2, Hover.level});
@@ -1379,6 +1385,26 @@ bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colon
 	if (MoveThing != colony::kNoEntity && Def == BuildDef)
 	{
 		return Bridge->GetSim()->jobs().whyNotMove(MoveThing, Origin, Rot).empty();  // its own cells count as free
+	}
+	if (bInstantBuild && Def == BuildDef)
+	{
+		// The spawn menu: the sim's own rule for putting a building down (Things::spawnAt), every footprint cell fitting
+		// and free of buildings. Research and costs don't count.
+		const colony::Sim& Sim = *Bridge->GetSim();
+		const colony::Def& Placed = Sim.defs().get(Def);
+		const colony::CellRect Rect = colony::footprintRect(Origin, InstantSizeX, InstantSizeY, Rot);
+		for (int32 Y = Rect.minY; Y < Rect.minY + Rect.sizeY; ++Y)
+		{
+			for (int32 X = Rect.minX; X < Rect.minX + Rect.sizeX; ++X)
+			{
+				const colony::CellPos Cell{X, Y, Rect.level};
+				if (!Sim.map().inBounds(Cell) || !colony::buildingFitsCell(Sim.map(), Placed, Cell) || Sim.map().buildingAt(Cell) != colony::kNoEntity)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 	const colony::Construction& Construction = Bridge->GetSim()->construction();
 	const colony::DefId Stuff = Def == BuildDef ? BuildStuff : colony::DefId();
@@ -1417,6 +1443,19 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Say(TEXT("A builder will move it there"));
 				bDragging = false;
 				CancelTool();
+				break;
+			}
+			if (bInstantBuild)
+			{
+				// The spawn menu: built at once, the tool stays in hand for another.
+				const std::string Spawned = Bridge->GetSim()->defs().get(BuildDef).defName();
+				if (Origins.IsEmpty() || !CanPlace(BuildDef, Origins[0], BuildRot))
+				{
+					Say(TEXT("Can't put it there"));
+					break;
+				}
+				Submit(colony::SpawnThingCommand{Spawned, Origins[0], 1, BuildRot});
+				Say(FString::Printf(TEXT("Built %s"), *OrdCapital(Bridge->GetSim()->defs().get(BuildDef).label())));
 				break;
 			}
 			const std::string DefName = Bridge->GetSim()->defs().get(BuildDef).defName();
@@ -3410,7 +3449,11 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// own above the bar while the menu is closed (building in direct mode).
 	bBarShown = false;
 	bBuildMenuShown = false;
-	if (bBuildMenuOpen)
+	if (bSpawnMenuOpen)
+	{
+		DrawSpawnMenu(Bridge, Scale);
+	}
+	if (bBuildMenuOpen && !bSpawnMenuOpen)
 	{
 		DrawBuildMenu(Bridge, Scale);
 	}

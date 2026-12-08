@@ -15,6 +15,7 @@
 
 #include <doctest.h>
 
+#include <cctype>
 #include <memory>
 #include <set>
 #include <string>
@@ -308,4 +309,51 @@ TEST_CASE("Remove floor: cancelling the mark stops the work and keeps the floor"
     }
     CHECK(sim.floors().at(CellPos{20, 20, 0}).valid());
     CHECK(sim.designations().countOf(DesignationKind::RemoveFloor) == 0);
+}
+
+TEST_CASE("Build planner: the spawn menu lists every building A to Z, buildable or not") {
+    Sim sim = buildPlanSim();
+    const BuildPlanner planner(sim);
+    const std::vector<BuildMenuEntry> all = planner.spawnable();
+    BUILDPLAN_REQUIRE(all.size() > 50);
+    const auto find = [&](const std::string& defName) -> const BuildMenuEntry* {
+        for (const BuildMenuEntry& e : all) {
+            if (e.defName == defName) {
+                return &e;
+            }
+        }
+        return nullptr;
+    };
+    // On the architect menu, and not: a ruin's wall is never built but can still be spawned.
+    const BuildMenuEntry* bed = find("Bed");
+    BUILDPLAN_REQUIRE(bed != nullptr);
+    CHECK(bed->sizeY == 2);
+    CHECK(bed->needsStuff);
+    CHECK(find("AncientWall") != nullptr);
+    // No items, pawns, floors or build tools.
+    CHECK(find("Steel") == nullptr);
+    CHECK(find("WoodFloor") == nullptr);
+    for (const BuildMenuEntry& e : all) {
+        CHECK(sim.defs().get(sim.defs().idOf("Things", e.defName)).text("category") == "Building");
+        CHECK(!e.tool);
+        CHECK(!e.floor);
+        CHECK(e.locked.empty());
+    }
+    // A to Z by label, whatever the case.
+    for (size_t i = 1; i < all.size(); ++i) {
+        std::string a = all[i - 1].label;
+        std::string b = all[i].label;
+        for (char& c : a) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        for (char& c : b) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        CHECK(a <= b);
+    }
+    // Each one spawned (as the menu does, SpawnThingCommand) stands on the map, built at once.
+    const size_t before = sim.things().registry().view<const Thing>().size();
+    sim.submit(SpawnThingCommand{"Bed", CellPos{20, 20, 0}, 1, Rot4::East});
+    sim.step();
+    CHECK(sim.things().registry().view<const Thing>().size() == before + 1);
 }
