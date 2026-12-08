@@ -27,7 +27,9 @@ path function already took a `CellPos{x, y, level}`; M1 fills the upper levels i
 
 ## Upper floors
 
-An upper floor is the floor of a cell on level 1 or above. It is laid with `UpperFloors::lay` (and
+An upper floor is the floor of a cell on level 1 or above. Since 2026-12-07 the game calls it a **ceiling** and holds it up
+from walls within 6 cells in a square, refuses plans with nothing in reach, and leaves a hole over stairs
+([pitched-roofs](pitched-roofs.md)); the radius below is the older rule, still used for thin roofs. It is laid with `UpperFloors::lay` (and
 `PlaceUpperFloorCommand`, which does a rectangle and fails with the last reason if no cell changed).
 
 - **Support.** It is held up like a roof: a building that holds roofs (a wall, a column, a door) or

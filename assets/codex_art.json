@@ -3713,6 +3713,28 @@
     "Gun",
     "Barrel"
    ]
+  },
+  "WallLadderSteel": {
+   "kind": "building",
+   "def": "WallLadder",
+   "size": [
+    0.55,
+    0.25,
+    3.9
+   ]
+  },
+  "WallLadderWood": {
+   "kind": "building",
+   "def": "WallLadder",
+   "size": [
+    0.55,
+    0.25,
+    3.9
+   ]
+  },
+  "WeldingMask": {
+   "kind": "gun",
+   "def": "WeldingMask"
   }
  },
  "buildings": [
@@ -9653,6 +9675,39 @@
     "fbx": "assets/raw/codex/Vehicle_Technical/Vehicle_Technical_Barrel_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Vehicle_Technical",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WallLadder",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WallLadderSteel",
+    "fbx": "assets/raw/codex/WallLadderSteel/WallLadderSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallLadderSteel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WallLadder",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WallLadderWood",
+    "fbx": "assets/raw/codex/WallLadderWood/WallLadderWood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallLadderWood",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WeldingMask",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WeldingMask",
+    "fbx": "assets/raw/codex/WeldingMask/WeldingMask_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WeldingMask",
     "normalOpenGL": true
    }
   }

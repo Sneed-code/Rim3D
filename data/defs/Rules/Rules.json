@@ -246,8 +246,15 @@
     "note": "Windows in walls (docs/design/windows.md): free, cut and filled in by builders. Heights in decimetres above the ground; work in game seconds at construction speed, like taking up a floor."
   },
   {
+    "defName": "PitchedRoofRules", "source": "ours (sneed 2026-12-07: slanted roofs on ceilings; RimWorld has none)",
+    "gablePitchDeg": 35, "shedPitchDeg": 18, "maxRiseM": 3.0, "collapseShare": 0.51, "checkEverySteps": 15,
+    "ours": ["gablePitchDeg", "shedPitchDeg", "maxRiseM", "collapseShare: sneed's 51%", "checkEverySteps"],
+    "note": "docs/design/pitched-roofs.md: a gable rises at 35 degrees to its ridge, a lean-to at 18, at most 3 m (one level) high, so wide roofs are flatter; the whole roof falls when 51% of the ceiling cells under it are gone."
+  },
+  {
     "defName": "RoomRules", "source": "RimWorld wiki",
     "roofSupportRadius": 6.9,
+    "ceilingSupportCells": 6,
     "hugeRoomCells": 2000,
     "roofWork": 93.6,
     "roofCellsPerBuild": 9,
@@ -259,7 +266,7 @@
       "DiningRoom": { "minTables": 1 }
     },
     "unverified": ["roofSupportRadius"],
-    "ours": ["hugeRoomCells", "roleOrder", "roles"],
+    "ours": ["hugeRoomCells", "roleOrder", "roles", "ceilingSupportCells: a ceiling reaches 6 cells from a wall or column below, in a square (sneed 2026-12-07)"],
     "note": "roofWork: RimWorld's 65 ticks of roof work (wiki, Constructed roof) x 1.44, done at buildWorkPerSecond (its 1.7 x construction speed); roofCellsPerBuild: one build roofs up to 9 marked cells (wiki)"
   },
   {

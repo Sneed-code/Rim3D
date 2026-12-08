@@ -53,6 +53,9 @@ struct COLONY_API RoomNumbers {
     };
 
     float roofSupportRadius = 6.9f;  // metres from a roof holder that a roof can span
+    // Cells a ceiling (upper floor) reaches out from a holder on the level below, in a square (sneed 2026-12-07: a column
+    // holds 6 cells up, down and to the sides). Ours: RimWorld has no ceilings.
+    int ceilingSupportCells = 6;
     int hugeRoomCells = 2000;        // a bigger room is the outdoors and is never roofed
     // Work to build or take off one roof cell, in ConstructionRules buildWorkPerSecond units (RimWorld's 1.7 x
     // construction speed a tick): RimWorld's 65 ticks (JobDriver_AffectRoof) x 1.44 game seconds a tick.
@@ -126,6 +129,12 @@ public:
     // roofs (a wall, a column) within the roof support radius, on the cell's own level. An upper
     // floor needs this of the cell under it (docs/design/levels.md).
     bool roofSupported(CellPos c) const;
+    // A ceiling (upper floor) over the cell `below` is held up: a holder on that level within `ceilingSupportCells` in a
+    // square round it (sneed 2026-12-07). With `planned`, a wall, column or door still only planned or framed counts too
+    // (so a ceiling can be planned with its walls); `plannedHolderAt` says where one is.
+    bool ceilingSupported(CellPos below, const std::function<bool(CellPos)>* plannedHolderAt = nullptr) const;
+    // Rock, or a finished building that holds roofs (a wall, a column, a door).
+    bool roofHolderAt(CellPos c) const;
 
     // The cells with a thin roof, by level then cell index, and how many times that set has changed.
     const std::vector<CellPos>& thinRoofCells() const { return thinCells_; }
@@ -185,7 +194,6 @@ private:
     void roof();
     void scanContents();
     void levelRooms();
-    bool roofHolderAt(CellPos c) const;
     uint64_t roofKey(CellPos c) const;
     bool roofBuildable(CellPos c) const;
     void setRoofMark(CellPos c, RoofMark mark, bool& changed);

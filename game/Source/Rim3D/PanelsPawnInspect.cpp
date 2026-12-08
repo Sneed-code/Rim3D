@@ -23,6 +23,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Areas.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
@@ -557,7 +558,7 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 				: Hour == colony::ScheduleKind::Sleep ? ImVec4(0.20f, 0.26f, 0.55f, 0.95f) : ImVec4(0.30f, 0.30f, 0.32f, 0.95f);
 			PiChip(HourWord, HourFill, Chip, Scale);
 			ImGui::SameLine();
-			FString AreaName = TEXT("Unrestricted");
+			FString AreaName = View.area == colony::kHomeArea ? FString(TEXT("Home")) : FString(TEXT("Unrestricted"));
 			for (const colony::AreaView& Area : Bridge.GetCurrentSnapshot().areas)
 			{
 				if (View.area != 0 && Area.id == View.area)
@@ -565,7 +566,41 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 					AreaName = PiCap(Area.name);
 				}
 			}
-			PiChip(AreaName, ImVec4(0.30f, 0.30f, 0.32f, 0.95f), Chip, Scale);
+			// Click to choose where they may go (sneed 2026-12-07): Unrestricted, Home (10 cells round what the colony has
+			// built and grows, kept up to date) or a painted area.
+			const bool bOurs = View.faction == 1 && !View.dead;
+			PiChip(AreaName, bOurs && ImGui::IsMouseHoveringRect(ImGui::GetCursorScreenPos(), ImVec2(ImGui::GetCursorScreenPos().x + Chip,
+				ImGui::GetCursorScreenPos().y + ImGui::GetTextLineHeight() + 2.0f * Scale)) ? ImVec4(0.38f, 0.40f, 0.44f, 0.95f) : ImVec4(0.30f, 0.30f, 0.32f, 0.95f), Chip, Scale);
+			if (bOurs)
+			{
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("Where they may go. Click to change.\nHome: within 10 m of what the colony has built or grows.");
+				}
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+				{
+					ImGui::OpenPopup("##PiAreaPick");
+				}
+				if (ImGui::BeginPopup("##PiAreaPick"))
+				{
+					if (ImGui::Selectable("Unrestricted", View.area == 0))
+					{
+						Submit(colony::AssignAreaCommand{View.id, 0});
+					}
+					if (ImGui::Selectable("Home", View.area == colony::kHomeArea))
+					{
+						Submit(colony::AssignAreaCommand{View.id, colony::kHomeArea});
+					}
+					for (const colony::AreaView& Area : Bridge.GetCurrentSnapshot().areas)
+					{
+						if (ImGui::Selectable(TCHAR_TO_UTF8(*PiCap(Area.name)), Area.id == View.area))
+						{
+							Submit(colony::AssignAreaCommand{View.id, Area.id});
+						}
+					}
+					ImGui::EndPopup();
+				}
+			}
 		}
 
 		// Who, what they hold and what they are doing.

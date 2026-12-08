@@ -40,6 +40,11 @@ public:
 	 *  start). Off, they are cut away as before; their shade and shelter stay either way. */
 	bool AreRoofsShown() const { return bShowRoofs; }
 	void ToggleRoofs() { bShowRoofs = !bShowRoofs; }
+	/** Resource outlines (the ToggleResources key, U; sneed 2026-12-07, off at start): drawn over everything, so they show
+	 *  through jungle and roofs. Blue: ore you can see from outside (not inside the rock) and steam geysers; red: useful things
+	 *  lying about to grab (not in a stockpile); yellow: guns, clothes and crafted things lying about. */
+	bool AreResourcesShown() const { return bShowResources; }
+	void ToggleResources() { bShowResources = !bShowResources; NextResourceScan = 0.0; }
 	/** Hides the overseer's panels while another view has the player controller (direct mode,
 	 *  U9). The camera pawn stays, with its focus, distance and the selection. EnterOverseerMode
 	 *  brings it back. */
@@ -94,6 +99,19 @@ protected:
 
 private:
 	bool bShowRoofs = false;
+	bool bShowResources = false;
+	double NextResourceScan = 0.0;
+	/** One outline: a box on the ground (world cm) and its colour (0 blue, 1 red, 2 yellow). */
+	struct FResourceMark
+	{
+		FVector Centre = FVector::ZeroVector;
+		float HalfX = 50.0f;
+		float HalfY = 50.0f;
+		uint8 Kind = 0;
+	};
+	TArray<FResourceMark> ResourceMarks;
+	void ScanResourceMarks(const USimSubsystem& Bridge);
+	void DrawResourceMarks(const USimSubsystem& Bridge);
 	/** Drops a picked zone (UOrdersSubsystem's zone panel). */
 	void ClearZonePick();
 	/** Spawns the camera pawn (not possessed) if there is none. */

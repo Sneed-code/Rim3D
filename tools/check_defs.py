@@ -169,7 +169,7 @@ EVENT_CUES = {
     # Blasts by size and their debris, gore when a part comes off, a felled tree (soundForEvent)
     "Explosion_Large", "Explosion_Debris", "Gore_Sever", "Gore_Decap", "Gore_Splat", "Tree_Fall",
     # Work by the job (soundWorkCue): plants cut, soil dug to sow, buildings taken apart, repairs, drills, a bed
-    "Work_PlantCut", "Work_Sow", "Work_Deconstruct", "Work_Repair", "Work_Drill", "Bed_Creak",
+    "Work_PlantCut", "Work_Sow", "Work_Deconstruct", "Work_Repair", "Work_Drill", "Bed_Creak", "Work_Blowtorch",
     "Work_Build_Wood", "Work_Build_Steel", "Work_Build_Stone", "Work_Build_Electric", "Work_Build_Furniture",
     "Work_Earthworks", "Work_PlantCut_Small", "Work_PlantCut_Medium", "Work_PlantCut_Large",
 }

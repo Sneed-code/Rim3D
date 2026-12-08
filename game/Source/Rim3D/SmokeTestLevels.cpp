@@ -302,7 +302,7 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 	{
 		USimSubsystem* B = Bridge();
 		B->Submit(colony::PlaceUpperFloorCommand{colony::CellRect{State->Site.x, State->Site.y + 1, 9, 9, 1}});
-		// The landing covers the stairs too, as the house scenario's floor does: the stairwell is drawn open anyway.
+		// The landing is laid over the stairs too, but a ceiling never covers stairs (sneed 2026-12-07): those three stay open.
 		B->Submit(colony::PlaceUpperFloorCommand{colony::CellRect{State->Site.x + 9, State->Site.y + 2, 1, 8, 1}});
 		B->StepOnce();
 		for (int32 X = 1; X <= 5; ++X)
@@ -336,12 +336,12 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		{
 			Floors += Cell.level == 1 ? 1 : 0;
 		}
-		if (Floors != 89)
+		if (Floors != 86)
 		{
-			Fail(FString::Printf(TEXT("upper-floor: the sim has %d floor cells on level 1, not 89 (%s)"), Floors, *State->FirstFailure));
+			Fail(FString::Printf(TEXT("upper-floor: the sim has %d floor cells on level 1, not 86 (89 less the stairwell) (%s)"), Floors, *State->FirstFailure));
 		}
-		// The three over the stairs are the stairwell, not drawn.
-		if (L->GetFloorCells(1) != Floors - 3 || !L->IsLevelShown(1) || L->GetViewLevel() != 1)
+		// The stairwell has no ceiling in the sim now, so every laid cell is drawn.
+		if (L->GetFloorCells(1) != Floors || !L->IsLevelShown(1) || L->GetViewLevel() != 1)
 		{
 			Fail(FString::Printf(TEXT("upper-floor: %d floor cells drawn for %d less the stairwell, level 1 shown %d, looked at %d"), L->GetFloorCells(1), Floors, L->IsLevelShown(1) ? 1 : 0,
 				L->GetViewLevel()));

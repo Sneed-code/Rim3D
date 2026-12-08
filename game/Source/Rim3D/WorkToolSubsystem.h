@@ -8,6 +8,8 @@
 class ASimPawnActor;
 class UAnimSequence;
 class UMaterialInterface;
+class UMeshComponent;
+class UPointLightComponent;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -30,6 +32,10 @@ namespace colony
  *   hammer, hacksaw, wrench, chisel or shovel on those jobs; the hatchet or hammer felling and mining without a Mineaxe),
  *   and at a bench, sowing, picking, tending or butchering the tool alone in the fist (HandTool: no clip, the everyday
  *   motion plays on).
+ * Welding (the snapshot's `welding`: a metal frame past WorkTools `weldFrom`, repairing metal, or the toolkit's
+ * blowtorch at a smithy): the blowtorch in the fist, a welding mask (WorkTools `weldingMask`) over the head with the worn
+ * headgear hidden until it is done, sparks and a flickering blue-white light at the flame (USoundSubsystem hisses).
+ * Building, digging and mining kick up dust (UBlastFxSubsystem::AddSurfaceImpact) every second or so.
  * Pulling grass, sowing and picking stay with the everyday motions (ASimPawnActor::PickEverydayMotion).
  * A Mineaxe is drawn from its def's `visual.mesh` (the Codex model) or its parts; a melee weapon from UWeaponDrawSubsystem's
  * mesh; the hammer, stone and old felling axe from `visual.parts` of the Rules def WorkTools.
@@ -55,6 +61,9 @@ public:
 	/** Pawns drawn with a tool now, and work loops started (smoke tests). */
 	int32 GetAxesShown() const { return AxesShown; }
 	int32 GetChopsStarted() const { return ChopsStarted; }
+	/** Welding masks put on, and puffs of work dust (smoke tests). */
+	int32 GetMasksShown() const { return MasksShown; }
+	int32 GetDustKicked() const { return DustKicked; }
 	/** The tool component on a pawn's actor, if it is working with one. */
 	UStaticMeshComponent* GetAxe(const ASimPawnActor* Actor) const;
 
@@ -96,6 +105,24 @@ private:
 	TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>> Axes;
 	/** Pawns playing a work loop last tick. */
 	TSet<TWeakObjectPtr<ASimPawnActor>> Looped;
+	/** A welder's kit (sneed 2026-12-07 "base work 2"): the welding mask over its head, the headgear hidden under it (shown
+	 *  again after), the torch's flickering light and when the next sparks fly. */
+	struct FWeldKit
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Mask;
+		TWeakObjectPtr<UPointLightComponent> Light;
+		TArray<TWeakObjectPtr<UMeshComponent>> Hidden;
+		double NextSpark = 0.0;
+	};
+	TMap<TWeakObjectPtr<ASimPawnActor>, FWeldKit> Welders;
+	/** Per working pawn: when its work next kicks up dust (real seconds). */
+	TMap<TWeakObjectPtr<ASimPawnActor>, double> NextDust;
+	void UpdateWelder(ASimPawnActor& Actor, FWeldKit& Kit, const UStaticMeshComponent* Torch, double Now);
+	void EndWelder(FWeldKit& Kit);
+	void KickUpDust(ASimPawnActor& Actor, EWork Work, bool bWelding, double Now);
+	UStaticMesh* MaskMesh();
+	int32 MasksShown = 0;
+	int32 DustKicked = 0;
 	int32 AxesShown = 0;
 	int32 ChopsStarted = 0;
 };

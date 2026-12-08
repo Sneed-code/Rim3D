@@ -1,6 +1,8 @@
 #include "WorkToolSubsystem.h"
 
+#include "AnimationRuntime.h"
 #include "Animation/AnimSequence.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -11,6 +13,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkTools.h"
 
+#include "BlastFxSubsystem.h"
 #include "HoldDraw.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -71,6 +74,11 @@ void UWorkToolSubsystem::Deinitialize()
 		}
 	}
 	Axes.Reset();
+	for (TPair<TWeakObjectPtr<ASimPawnActor>, FWeldKit>& Pair : Welders)
+	{
+		EndWelder(Pair.Value);
+	}
+	Welders.Reset();
 	Super::Deinitialize();
 }
 
@@ -209,6 +217,14 @@ UStaticMesh* UWorkToolSubsystem::ToolMesh(const colony::ThingView& View, EWork W
 	bFlip = false;
 	const USimSubsystem* Bridge = BridgeSource.Get();
 	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	if (View.welding)
+	{
+		// Welding: the blowtorch, toolkit or not (cosmetic).
+		if (UStaticMesh* Torch = ToolkitMesh(static_cast<uint8>(colony::ToolkitTool::Blowtorch)))
+		{
+			return Torch;
+		}
+	}
 	if (View.toolkitTool != 0)
 	{
 		// The toolkit's tool for this job (the sim picks it), when there is a model or parts for it.
@@ -333,7 +349,8 @@ UAnimSequence* UWorkToolSubsystem::ClipFor(const colony::ThingView& View, EWork 
 			return LoadClip(WorkMixamoPath(TEXT("MeleeAxe"), TEXT("ProMeleeAxeStandingMeleeAttackDownward")));
 		case EWork::BuildLow:
 			Rate = GWorkBuildRate.GetValueOnGameThread();
-			return GWorkBuildLowClip.GetValueOnGameThread() == 1 ? LoadClip(WorkMixamoPath(TEXT("Farming"), TEXT("FarmingDigAndPlantSeeds")))
+			// Welding low: kneeling with the hands at the work, the torch held steady.
+			return GWorkBuildLowClip.GetValueOnGameThread() == 1 || View.welding ? LoadClip(WorkMixamoPath(TEXT("Farming"), TEXT("FarmingDigAndPlantSeeds")))
 																 : LoadClip(WorkMixamoPath(TEXT("Fighting"), TEXT("OneHandHackLow")));
 		case EWork::Dig:
 			Rate = GWorkBuildRate.GetValueOnGameThread();
@@ -349,6 +366,8 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	TSet<TWeakObjectPtr<ASimPawnActor>> Working;
 	TSet<TWeakObjectPtr<ASimPawnActor>> WithTool;
+	TSet<TWeakObjectPtr<ASimPawnActor>> Welding;
+	const double Now = GetWorld()->GetRealTimeSeconds();
 	if (Bridge && Bridge->GetSim() && Pawns && GWorkTools.GetValueOnGameThread() != 0)
 	{
 		for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
@@ -364,6 +383,7 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 				continue;
 			}
 			Working.Add(Actor);
+			KickUpDust(*Actor, Work, View.welding, Now);
 			// The work clip on a loop (a new one blends over the last: crouched to standing as a wall passes half).
 			float Rate = 1.0f;
 			if (UAnimSequence* Clip = ClipFor(View, Work, Rate))
@@ -405,6 +425,11 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			World.SetScale3D(FVector::OneVector);
 			Slot->SetWorldTransform(World);
 			Slot->SetVisibility(true);
+			if (View.welding)
+			{
+				Welding.Add(Actor);
+				UpdateWelder(*Actor, Welders.FindOrAdd(Actor), Slot.Get(), Now);
+			}
 		}
 	}
 	// Done (or gone, or bare-handed now): the tool goes.
@@ -420,6 +445,22 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 		}
 		It.RemoveCurrent();
 	}
+	// Welding over (or gone): the mask comes off, the headgear shows again, the torch light goes out.
+	for (auto It = Welders.CreateIterator(); It; ++It)
+	{
+		if (!Welding.Contains(It->Key))
+		{
+			EndWelder(It->Value);
+			It.RemoveCurrent();
+		}
+	}
+	for (auto It = NextDust.CreateIterator(); It; ++It)
+	{
+		if (!Working.Contains(It->Key))
+		{
+			It.RemoveCurrent();
+		}
+	}
 	// Work over: the clip blends out.
 	for (const TWeakObjectPtr<ASimPawnActor>& Looping : Looped)
 	{
@@ -429,4 +470,163 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 		}
 	}
 	Looped = Working;
+}
+
+UStaticMesh* UWorkToolSubsystem::MaskMesh()
+{
+	const FString Key(TEXT("weldingMask"));
+	if (const TObjectPtr<UStaticMesh>* Found = Meshes.Find(Key))
+	{
+		return *Found;
+	}
+	if (MeshesTried.Contains(Key))
+	{
+		return nullptr;
+	}
+	MeshesTried.Add(Key);
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	const colony::Def* Tools = Defs ? Defs->find("Rules", "WorkTools") : nullptr;
+	const std::string Path = Tools ? Tools->text("weldingMask.mesh") : std::string();
+	UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));
+	if (!Mesh)
+	{
+		UE_LOG(LogWorkTools, Warning, TEXT("No welding mask model (art step codex-art imports SM_WeldingMask): welders go bare-faced"));
+		return nullptr;
+	}
+	Meshes.Add(Key, Mesh);
+	return Mesh;
+}
+
+void UWorkToolSubsystem::UpdateWelder(ASimPawnActor& Actor, FWeldKit& Kit, const UStaticMeshComponent* Torch, double Now)
+{
+	USkeletalMeshComponent* Body = HoldDraw::VisibleMesh(Actor);
+	// The mask over the head, placed from the head bone's rest pose like a worn hat (ASimPawnActor::MakeHeadProp).
+	if (!Kit.Mask.IsValid() && Body && Body->GetSkeletalMeshAsset())
+	{
+		const FReferenceSkeleton& Ref = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+		const int32 Bone = Ref.FindBoneIndex(TEXT("head"));
+		UStaticMesh* Mesh = MaskMesh();
+		const USimSubsystem* Bridge = BridgeSource.Get();
+		const colony::Def* Tools = Bridge && Bridge->GetDefs() ? Bridge->GetDefs()->find("Rules", "WorkTools") : nullptr;
+		if (Mesh && Bone != INDEX_NONE && Tools)
+		{
+			const FVector At(Tools->numberAt("weldingMask.at", 0, 0.0), Tools->numberAt("weldingMask.at", 1, 0.0), Tools->numberAt("weldingMask.at", 2, 0.0));
+			const float Yaw = static_cast<float>(Tools->number("weldingMask.yaw", 90.0));
+			const float Scale = static_cast<float>(Tools->number("weldingMask.scale", 1.0));
+			const FTransform BoneRest = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone);
+			const FTransform Place(FRotator(0.0f, Yaw, 0.0f), BoneRest.GetLocation() + At, FVector(Scale));
+			UStaticMeshComponent* Mask = NewObject<UStaticMeshComponent>(&Actor);
+			Mask->SetStaticMesh(Mesh);
+			Mask->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mask->SetCanEverAffectNavigation(false);
+			Mask->bReceivesDecals = false;
+			Mask->SetupAttachment(Body, TEXT("head"));
+			Mask->SetRelativeTransform(Place.GetRelativeTransform(BoneRest));
+			Mask->RegisterComponent();
+			Kit.Mask = Mask;
+			++MasksShown;
+		}
+	}
+	// Whatever is worn on the head is hidden under it (and only hidden: the sim's apparel never changes). Checked every
+	// frame, since a change of clothes makes new meshes.
+	if (Kit.Mask.IsValid())
+	{
+		TSet<uint32> HeadItems;
+		for (const FSimWornPiece& Piece : Actor.GetApparel().Pieces)
+		{
+			if (Piece.bHeadwear)
+			{
+				HeadItems.Add(Piece.Item);
+			}
+		}
+		const TArray<TObjectPtr<UMeshComponent>>& Worn = Actor.GetWornMeshes();
+		const TArray<uint32>& Items = Actor.GetWornMeshItems();
+		for (int32 i = 0; i < Worn.Num() && i < Items.Num(); ++i)
+		{
+			UMeshComponent* Piece = Worn[i];
+			if (Piece && HeadItems.Contains(Items[i]) && Piece->IsVisible())
+			{
+				Piece->SetVisibility(false);
+				Kit.Hidden.Add(Piece);
+			}
+		}
+	}
+	if (!Torch)
+	{
+		return;
+	}
+	// The flame at the torch's nozzle: a blue-white light that flickers, and sparks every so often.
+	const FVector Flame = Torch->GetComponentTransform().TransformPosition(FVector(22.0, 0.0, 0.0));
+	if (!Kit.Light.IsValid())
+	{
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(&Actor);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetCastShadows(false);
+		Light->SetAttenuationRadius(350.0f);
+		Light->SetLightColor(FLinearColor(0.65f, 0.8f, 1.0f));
+		Light->RegisterComponent();
+		Kit.Light = Light;
+	}
+	Kit.Light->SetWorldLocation(Flame);
+	Kit.Light->SetIntensity(FMath::FRandRange(1500.0f, 6000.0f));
+	if (Now >= Kit.NextSpark)
+	{
+		Kit.NextSpark = Now + FMath::FRandRange(0.12, 0.3);
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			Blast->SpawnFx(UBlastFxSubsystem::EFx::SparkShower, Flame + FVector(0.0, 0.0, -4.0), FMath::FRandRange(18.0f, 32.0f), 0.35f,
+				FLinearColor(1.0f, 0.75f, 0.45f), 1.6f);
+		}
+	}
+}
+
+void UWorkToolSubsystem::EndWelder(FWeldKit& Kit)
+{
+	if (Kit.Mask.IsValid())
+	{
+		Kit.Mask->DestroyComponent();
+	}
+	if (Kit.Light.IsValid())
+	{
+		Kit.Light->DestroyComponent();
+	}
+	for (const TWeakObjectPtr<UMeshComponent>& Piece : Kit.Hidden)
+	{
+		if (Piece.IsValid())
+		{
+			Piece->SetVisibility(true);
+		}
+	}
+	Kit.Hidden.Reset();
+}
+
+void UWorkToolSubsystem::KickUpDust(ASimPawnActor& Actor, EWork Work, bool bWelding, double Now)
+{
+	// Building, digging and mining throw up dust at the work in front of the pawn every second or so (sneed 2026-12-07).
+	if (Work == EWork::Fell || Work == EWork::HandTool || Work == EWork::None)
+	{
+		return;
+	}
+	double& Next = NextDust.FindOrAdd(&Actor, Now + FMath::FRandRange(0.2, 0.9));
+	if (Now < Next)
+	{
+		return;
+	}
+	Next = Now + FMath::FRandRange(0.8, 1.5);
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	const USkeletalMeshComponent* Body = HoldDraw::VisibleMesh(Actor);
+	if (!Blast || !Body)
+	{
+		return;
+	}
+	const FVector Forward = Actor.GetActorForwardVector().GetSafeNormal2D();
+	const FVector Feet = Body->GetComponentLocation();
+	const float Up = Work == EWork::BuildHigh || Work == EWork::Mine ? 110.0f : 10.0f;
+	const FVector At = Feet + Forward * 65.0f + FVector(0.0, 0.0, Up);
+	const EImpactDust Dust = Work == EWork::Dig ? EImpactDust::Soil : (bWelding ? EImpactDust::Metal : EImpactDust::Stone);
+	if (Blast->AddSurfaceImpact(At, -Forward, -Forward, bWelding ? 0.2f : 0.35f, Dust))
+	{
+		++DustKicked;
+	}
 }

@@ -64,6 +64,7 @@ RoomNumbers RoomNumbers::read(const DefDatabase& defs) {
         return n;
     }
     n.roofSupportRadius = static_cast<float>(def->number("roofSupportRadius", n.roofSupportRadius));
+    n.ceilingSupportCells = static_cast<int>(def->number("ceilingSupportCells", n.ceilingSupportCells));
     n.hugeRoomCells = std::max(1, static_cast<int>(def->integer("hugeRoomCells", n.hugeRoomCells)));
     n.roofWork = std::max(1.0, def->number("roofWork", n.roofWork));
     n.roofCellsPerBuild = std::max(1, static_cast<int>(def->integer("roofCellsPerBuild", n.roofCellsPerBuild)));
@@ -216,7 +217,7 @@ void Rooms::rebuild() {
             for (const CellPos& c : cellsOf(room)) {
                 for (const auto& n : kRoomsNeighbours) {
                     const CellPos side{c.x + n[0], c.y + n[1], c.level};
-                    if ((n[0] == 0 || n[1] == 0) && map_.inBounds(side) && map_.terrain(side) == Terrain::Air) {
+                    if ((n[0] == 0 || n[1] == 0) && map_.inBounds(side) && map_.terrain(side) == Terrain::Air && !map_.stairwell(side)) {
                         room.openToAir = true;
                     }
                 }
@@ -320,6 +321,25 @@ bool Rooms::roofSupported(CellPos c) const {
         const CellPos n{c.x + dx, c.y + dy, c.level};
         if (map_.inBounds(n) && roofHolderAt(n)) {
             return true;
+        }
+    }
+    return false;
+}
+
+bool Rooms::ceilingSupported(CellPos below, const std::function<bool(CellPos)>* plannedHolderAt) const {
+    if (!map_.inBounds(below)) {
+        return false;
+    }
+    const int reach = std::max(0, numbers_.ceilingSupportCells);
+    for (int dy = -reach; dy <= reach; ++dy) {
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const CellPos n{below.x + dx, below.y + dy, below.level};
+            if (!map_.inBounds(n)) {
+                continue;
+            }
+            if (roofHolderAt(n) || (plannedHolderAt != nullptr && (*plannedHolderAt)(n))) {
+                return true;
+            }
         }
     }
     return false;

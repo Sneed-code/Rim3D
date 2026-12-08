@@ -331,6 +331,18 @@
       ]
     },
     {
+      "name": "sleep-poses",
+      "what": "Twelve sleeping poses lying on the ground (sneed 2026-12-07), made on the game's clip rig and imported",
+      "inputs": ["tools/makehuman/sleep_poses.py"],
+      "needs": ["blender"],
+      "after": ["mixamo-motions"],
+      "makes": ["game/Content/Rim3D/Generated/Animations/Mixamo/Sleep/A_Sleep12.uasset"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/sleep_poses.py", "--", "game/Saved/Mocap/MixamoNew"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=Sleep01,Sleep02,Sleep03,Sleep04,Sleep05,Sleep06,Sleep07,Sleep08,Sleep09,Sleep10,Sleep11,Sleep12", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "makehuman-clips",
       "what": "Animation clips",
       "inputs": ["assets/animations.json"],

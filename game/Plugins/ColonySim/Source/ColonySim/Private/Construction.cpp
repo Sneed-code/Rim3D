@@ -8,6 +8,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <algorithm>
@@ -126,6 +127,16 @@ bool Construction::stuffFits(DefId def, DefId stuff) const {
     const Def& s = defs_.get(stuff);
     if (s.kind() != "Things") {
         return false;
+    }
+    // Only these stuffs (sneed 2026-12-07: "ladders are steel or wood only").
+    if (const size_t only = d.count("building.stuffOnly"); only > 0) {
+        bool listed = false;
+        for (size_t i = 0; i < only; ++i) {
+            listed = listed || d.textAt("building.stuffOnly", i) == s.defName();
+        }
+        if (!listed) {
+            return false;
+        }
     }
     for (size_t i = 0; i < d.count("stuffCategories"); ++i) {
         const std::string wanted = d.textAt("stuffCategories", i);
@@ -375,6 +386,18 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
             if (blocked) {
                 return "the foot of the stairs needs a free cell to step on from (" + constructionCellText(foot) + ")";
             }
+            // A wall ladder (sneed 2026-12-07) stands straight against a wall: built or planned, right behind it.
+            if (d.flag("building.climb.againstWall", false)) {
+                const CellPos wall{link.high.x, link.high.y, rect.level};
+                bool isWall = map_.inBounds(wall) && map_.passage(wall) == Passage::Blocked && map_.buildingAt(wall) != kNoEntity;
+                if (const Entity planned = map_.inBounds(wall) && !isWall ? siteAt(wall) : kNoEntity; planned != kNoEntity) {
+                    const Def& what = defs_.get(things_.registry().get<Thing>(planned).def);
+                    isWall = what.text("passability") == "Impassable" && what.has("visual.link");
+                }
+                if (!isWall) {
+                    return "a wall ladder goes against a wall (" + constructionCellText(wall) + " has none)";
+                }
+            }
         }
     }
     const bool needsGeyser = d.flag("power.needsGeyser");
@@ -395,6 +418,17 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 if (const std::string why = upperFloors_->whyNotPlan(c); !why.empty()) {
                     return why;
                 }
+                // A ceiling goes on walls (sneed 2026-12-07): a wall, column or door, built or planned, within reach below.
+                const std::function<bool(CellPos)> planned = [this](CellPos n) {
+                    const Entity site = siteAt(n);
+                    return site != kNoEntity && !things_.registry().get<ConstructionSite>(site).floor.valid() &&
+                           defs_.get(things_.registry().get<Thing>(site).def).flag("building.holdsRoof");
+                };
+                if (!upperFloors_->supportedOrPlanned(c, planned)) {
+                    return upperFloors_->supportText();
+                }
+            } else if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def) && !pitchedRoofs_->whyNotPlace(c).empty()) {
+                return pitchedRoofs_->whyNotPlace(c);
             } else if (!buildingFitsCell(map_, d, c)) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
@@ -567,6 +601,9 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     reg.emplace<Position>(e, constructionRectCentre(rect));
     reg.emplace<ConstructionSite>(e, std::move(site));
     indexSite(e, true);
+    if (pitchedRoofs_ != nullptr) {
+        pitchedRoofs_->noteTile(cell, def, stuff, rot);
+    }
 
     Event event;
     event.type = EventType::ThingSpawned;
@@ -598,6 +635,9 @@ bool Construction::cancel(Entity thing, std::string& error) {
             map_.cancelEarth(cells);
         }
         indexSite(thing, false);
+        if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(reg.get<Thing>(thing).def)) {
+            pitchedRoofs_->forget(copy.origin);  // a cancelled roof tile leaves its roof
+        }
         things_.destroy(thing);
         for (const MaterialCount& m : copy.materials) {
             dropNear(m.item, m.have, copy.rect());
@@ -795,6 +835,21 @@ Entity Construction::complete(Entity frame) {
     if (site.stuff.valid()) {
         reg.emplace<BuiltOf>(building, BuiltOf{site.stuff});
     }
+    if (d.has("building.climb") && rect.level + 1 < Map::kLevels) {
+        // Stairs poke a hole in the ceiling over them (sneed 2026-12-07): plans for it are dropped, a laid one taken up.
+        for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+            for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                const CellPos above{x, y, rect.level + 1};
+                if (const Entity plan = siteAt(above); plan != kNoEntity && isUpperFloor(reg.get<Thing>(plan).def)) {
+                    std::string ignored;
+                    cancel(plan, ignored);
+                }
+                if (upperFloors_ != nullptr && map_.upperFloor(above)) {
+                    upperFloors_->remove(above);
+                }
+            }
+        }
+    }
     return building;
 }
 
@@ -847,6 +902,9 @@ bool Construction::deconstruct(Entity building) {
             ++count;
         }
         refund.push_back(Cost{cost.item, count});
+    }
+    if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def)) {
+        pitchedRoofs_->forget(CellPos{rect.minX, rect.minY, rect.level});  // taken down: no longer part of its roof
     }
     things_.destroy(building);
     for (const Cost& cost : refund) {

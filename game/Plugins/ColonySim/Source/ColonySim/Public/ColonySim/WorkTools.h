@@ -58,6 +58,7 @@ struct COLONY_API WorkToolRules {
     double handsFactor = 0.5;     // bare hands and a stone, against a melee weapon's 1
     double meleeFactor = 1.0;     // a melee weapon of a material with factor 1 (steel): RimWorld's own speeds
     double mineaxeFactor = 5.0;   // a Mineaxe: 400% faster than a melee weapon of the same material
+    double weldFrom = 0.5;  // the share of a metal frame's work after which it is welded (cosmetic, sneed 2026-12-07)
     double toolkitFactor = 1.5;   // a toolkit in the bag: the matching job 50% faster (sneed 2026-12-06)
     double defaultMaterial = 1.0;  // a material the table doesn't name, or a weapon made of nothing
     std::vector<std::pair<std::string, double>> materials;  // by Things defName ("WoodLog", "Steel"; "Stone" for knapped stone)

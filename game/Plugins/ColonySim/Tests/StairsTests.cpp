@@ -369,7 +369,12 @@ TEST_CASE("Stairs: a colonist builds an upper floor with materials and work, fro
     STAIRS_REQUIRE(pawn != kNoEntity);
     STAIRS_REQUIRE(stairsSpawn(*sim, "WoodLog", CellPos{22, 5, 0}, 20) != kNoEntity);
 
-    // A floor with nothing under it can be planned (sneed 2026-12-05: before the walls), but waits; one over the house is built.
+    // A ceiling with nothing in reach can't be planned (sneed 2026-12-07: "it won't let you build without support"); with a
+    // wall planned in reach it can, and waits for the wall; one over the house is built.
+    sim->submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", CellPos{40, 40, 1}, Rot4::North});
+    sim->step();
+    CHECK(sim->construction().siteAt(CellPos{40, 40, 1}) == kNoEntity);
+    sim->submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{40, 36, 0}, Rot4::North});
     sim->submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", CellPos{40, 40, 1}, Rot4::North});
     sim->step();
     const Entity waiting = sim->construction().siteAt(CellPos{40, 40, 1});

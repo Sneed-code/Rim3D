@@ -228,6 +228,16 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         std::fprintf(stderr, "landing %d,%d  house origin %d,%d\n", landing.x, landing.y, origin.x, origin.y);
     }
     const auto at = [&](int x, int y, int level) { return CellPos{origin.x + x, origin.y + y, level}; };
+    // Every cell of the house gets a ceiling but those over the stairs (a stairwell).
+    const auto houseFloorWanted = [&](const Sim& s) {
+        int n = 0;
+        for (int y = 0; y < kHeight; ++y) {
+            for (int x = 0; x < kWidth; ++x) {
+                n += s.map().stairwell(at(x, y, 1)) ? 0 : 1;
+            }
+        }
+        return n;
+    };
     const auto onRing = [](int x, int y) { return x == 0 || y == 0 || x == kWidth - 1 || y == kHeight - 1; };
 
     // Materials: Crashlanded drops 450 steel and 300 logs by the landing, which is not enough for two
@@ -423,6 +433,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 if (built("Wall", 0) + built("Door", 0) >= wallsPlanned) {
                     for (int y = 0; y < kHeight; ++y) {
                         for (int x = 0; x < kWidth; ++x) {
+                            if (sim.map().stairwell(at(x, y, 1))) {
+                                continue;  // stairs poke a hole in the ceiling (sneed 2026-12-07)
+                            }
                             sim.submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", at(x, y, 1), Rot4::North});
                         }
                     }
@@ -441,7 +454,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 // With the floor laid: the upper corner walls (an edge wall beside a corner would shut it in: the
                 // outside of the upper ring is open air, so a corner can only be built from the two cells
                 // that are walls by then), the beds, and a stockpile on each level that takes only one thing.
-                if (floorsLaid == kWidth * kHeight) {
+                if (floorsLaid == houseFloorWanted(sim)) {
                     for (const int y : {0, kHeight - 1}) {
                         for (const int x : {0, kWidth - 1}) {
                             sim.submit(PlaceBlueprintCommand{"Wall", "Steel", at(x, y, 1), Rot4::North});
@@ -640,9 +653,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
              jobTypeName(worst->worstJob), worst->worstCell.x, worst->worstCell.y, worst->worstCell.level);
     }
     if (unfinished > 0 || built("Wall", 0) != wallsPlanned - 1 || built("Door", 0) != 1 || built("Stairs", 0) != 1 ||
-        floorCells != kWidth * kHeight || built("Wall", 1) != wallsPlanned || built("Bed", 1) != kBeds) {
+        floorCells != houseFloorWanted(sim) || built("Wall", 1) != wallsPlanned || built("Bed", 1) != kBeds) {
         fail("the house is not finished (ground walls %d/%d, door %d/1, stairs %d/1, floor cells %d/%d, upper walls %d/%d, upper beds %d/%d, %d sites left)",
-             built("Wall", 0), wallsPlanned - 1, built("Door", 0), built("Stairs", 0), floorCells, kWidth * kHeight, built("Wall", 1),
+             built("Wall", 0), wallsPlanned - 1, built("Door", 0), built("Stairs", 0), floorCells, houseFloorWanted(sim), built("Wall", 1),
              wallsPlanned, built("Bed", 1), kBeds, unfinished);
     }
     if (upstairsRooms != 1) {

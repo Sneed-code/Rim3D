@@ -13,6 +13,31 @@ pack**: harness straps cut off, pack stays where it was on the back. **Pump shot
 slowly. **Mech wrecks are solid** for their lying size. **Weights**: every race has `race.massKg`
 (`ColonySim/BodyMass.h`); ragdolls, wreck ragdolls, blasts and hits use them without touching motion.
 
+Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
+`controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
+outlined by default): blue for ore on rock faces and geysers, red for loose useful things outside stockpiles, yellow for
+guns, clothes and crafted things, drawn through jungle and walls. **Home area**: every cell within 10 of what you build
+or grow, updating itself; the area chip on a selected colonist is now a menu (Unrestricted, Home, your areas). **The
+protagonist has no libido.** **Sleeping pawns lie down**: 12 poses made in Blender (art step `sleep-poses`), each pawn
+picking one per day, on the ground or in a bed. **Mugshots stay while asleep** (just the Z over them). **Rescue is R**
+(over a downed friend), U went to the outlines. **Auto repair** button with an icon (on by default for what you build).
+**Welding**: metal frames from half way, metal repairs and the smithy blowtorch put a welding mask over the head (the
+real headgear only hidden), the blowtorch in hand, sparks, a flickering light and a blowtorch hiss; all building,
+digging and mining kicks up dust. **Wall ladder**: a new straight ladder, built only against a wall, steel (default) or
+wood, each its own Codex model; the old angled ladder stays in the data but is off the build menu.
+
+Ceilings and slanted roofs (sneed, 2026-12-07; sim, Unreal, data; `pitched-roofs.md`): the Structure tab has **Ceiling**,
+**Gable roof** and **Lean-to roof** next to the floors. A ceiling goes on top of walls and reaches 6 cells from a wall or
+column in a square; with nothing in reach it can't be planned. **Stairs poke a hole** in the ceiling over them. Roofs are
+dragged out on a ceiling (so at least one level up), in wood shingles or terracotta tiles (any stone), cheap; touching
+tiles make one roof whose ridge runs along its longer side, steeper on narrow houses (at most 3 m). Each tile is its own
+building; shells burst on the roof instead of in the room; when 51% of the ceiling under it is gone the whole roof falls;
+blown-out tiles and the ceiling under them are planned again while repair is on. Drawn with eaves, gable boards, trusses
+and a ridge cap, with Codex textures. **Stairs**: walking at them from the side now steers onto the foot and climbs.
+**T at a wall climbs it.** **A selected blueprint shows the same build tiles as the built thing** (build copy and the
+rest) plus Cancel.
+
+
 Carrying, jump pack, fire, explosives (sneed, 2026-12-07, part 1 of 2; sim, Unreal, data; `pawn-carry.md`,
 `aircraft.md`, `structure-damage.md`): **carried people ride over your right shoulder** (rescue U, capture Y, X), their
 back to the camera, on the outside of a worn jump pack; the back holds still and the arms, head and lower legs swing

@@ -813,6 +813,13 @@ void ArtillerySystem::stepShells() {
         ex.y = landed.toY;
         ex.z = z;
         ex.level = landed.level;
+        if (int roofLevel = 0; roofCover_) {
+            // Sacrificial roofs: the burst is on the roof tiles, and the room under it is spared.
+            if (float roofZ = 0.0f; roofCover_(landed.toX, landed.toY, landed.level, roofLevel, roofZ)) {
+                ex.level = roofLevel;
+                ex.z = roofZ;
+            }
+        }
         // The blast is the projectile's: look it up by the shell's own def, whatever became of the mortar.
         for (const ArtilleryModel::Info& i : model_->infos) {
             if (i.valid && i.projectile == landed.def) {

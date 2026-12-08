@@ -3820,6 +3820,24 @@ namespace
 	}
 
 	/** A Mixamo clip the art steps imported (mixamo-motions and earlier): Generated/Animations/Mixamo/<Category>/A_<Name>. */
+	/** How far a sleeper lies above the floor (cm): on a bed's mattress, a bedroll's pad, or the bare ground (0). A bed def may
+	 *  say with visual.sleepHeight (m). */
+	float PawnSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now)
+	{
+		const colony::ThingView* Bed = Now.seat != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Now.seat) : nullptr;
+		if (!Bed || !Bridge.GetDefs() || !Bed->def.valid())
+		{
+			return 0.0f;
+		}
+		const colony::Def& Def = Bridge.GetDefs()->get(Bed->def);
+		if (Def.has("visual.sleepHeight"))
+		{
+			return static_cast<float>(Def.number("visual.sleepHeight", 0.0)) * 100.0f;
+		}
+		const FString Name = UTF8_TO_TCHAR(Def.defName().c_str());
+		return Name.Contains(TEXT("Bedroll")) ? 8.0f : (Name.Contains(TEXT("Spot")) ? 0.0f : 45.0f);
+	}
+
 	UAnimSequence* PawnMixamoClip(const TCHAR* Category, const TCHAR* Name)
 	{
 		const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/Animations/Mixamo/%s/A_%s.A_%s"), Category, Name, Name);
@@ -4474,6 +4492,10 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 			const float HangCm = Bridge.GetSim()->parkour().rules().hangM * 100.0f;
 			MoveLoopFull.Z = HangCm - PawnMixamoLimbZ(*Want, At, true) * Height;
 		}
+		if (Now.asleep && Now.posture == colony::PawnPosture::Lie && Want->GetPathName().Contains(TEXT("/Mixamo/Sleep/")))
+		{
+			MoveLoopFull.Z = PawnSleepLiftCm(Bridge, Now);
+		}
 		MoveLoopOffset = MoveLoopFull * Shown->GetWeight() + MoveLoopFadeOffsetNow();
 	}
 	else
@@ -4512,6 +4534,17 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	{
 		return Now.posture == PawnPosture::Lie || Now.knockedDown ? PawnMixamoClip(TEXT("Sick"), TEXT("LayingSeizure"))
 			: PawnMixamoClip(TEXT("Injured"), TEXT("BeingElectrocuted"));
+	}
+	// Asleep (sneed 2026-12-07: "my pawns sleeping. it just stands!"): lying in one of twelve sleeping poses
+	// (tools/makehuman/sleep_poses.py), a new one each day for each pawn; in a bed, lifted onto its mattress (UpdateMoreMoves).
+	if (Now.asleep && Now.posture == PawnPosture::Lie && !Now.downed && !Now.lovin)
+	{
+		static const TCHAR* const SleepPoses[] = {TEXT("Sleep01"), TEXT("Sleep02"), TEXT("Sleep03"), TEXT("Sleep04"), TEXT("Sleep05"), TEXT("Sleep06"),
+			TEXT("Sleep07"), TEXT("Sleep08"), TEXT("Sleep09"), TEXT("Sleep10"), TEXT("Sleep11"), TEXT("Sleep12")};
+		// The night's day: a sleep that runs past midnight keeps the pose it lay down in (the day changes at noon here).
+		const uint32 Day = static_cast<uint32>((Bridge.GetSteps() + colony::kSecondsPerDay / 2) / colony::kSecondsPerDay);
+		const uint32 Mix = (Seed ^ (Day * 0x9E3779B9u)) * 2246822519u;
+		return PawnMixamoClip(TEXT("Sleep"), SleepPoses[(Mix >> 13) % UE_ARRAY_COUNT(SleepPoses)]);
 	}
 	// Sick in bed, awake: coughing, harder the worse it hurts.
 	if (Now.job == JobType::BedRest && !Now.asleep && Now.posture == PawnPosture::Lie)
