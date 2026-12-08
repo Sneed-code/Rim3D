@@ -352,6 +352,9 @@ Entity ApparelStats::activeShield(const entt::registry& reg, Entity pawn) const 
     if (gear.weapon != kNoEntity && reg.valid(gear.weapon) && twoHanded(reg.get<Thing>(gear.weapon).def)) {
         return kNoEntity;  // slung on the back
     }
+    if (gear.offhand != kNoEntity && reg.valid(gear.offhand)) {
+        return kNoEntity;  // slung while the left hand holds a second weapon (CombatSystem::stepOffhands keeps it true)
+    }
     return shield;
 }
 

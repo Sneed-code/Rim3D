@@ -4060,6 +4060,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Gear* gear = reg.try_get<Gear>(entity); gear != nullptr && gear->weapon != kNoEntity) {
             view.weapon = reg.get<Thing>(gear->weapon).def;
+            if (const Entity off = combat_->offhand(entity); off != kNoEntity) {
+                view.offhand = reg.get<Thing>(off).def;
+                view.offhandItem = off;
+            }
         }
         if (const Gear* gear = reg.try_get<Gear>(entity); gear != nullptr && !(gear->weapon == kNoEntity && gear->stowed.empty())) {
             for (int slot = 0; slot < kWeaponSlotCount; ++slot) {

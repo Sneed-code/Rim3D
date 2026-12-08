@@ -512,6 +512,7 @@ struct SaveEntity {
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
     std::optional<WeaponSwitch> weaponSwitch;   // section "weapons"
+    std::optional<Entity> offhand;              // section "weapons" 2 (dual wielding): Gear::offhand
     std::optional<std::vector<Entity>> inventory;  // section "inventory": Gear::inventory (docs/design/inventory.md)
     std::optional<Turret> turret;           // section "defense" (F11)
     std::optional<Artillery> artillery;     // section "artillery" (mortars, rocketswarm launchers)
@@ -3060,6 +3061,9 @@ void saveMeleePart(Ar& ar, Melee& m) {
         ar.value("dodgeWindowFrom", m.dodgeWindowFrom);
         ar.value("dodgesInWindow", m.dodgesInWindow);
     }
+    if (ar.sectionVersion() >= 15) {  // dual wielding's off-hand blow (sneed 2026-12-08)
+        ar.value("offhandBlow", m.offhandBlow);
+    }
 }
 
 template <typename Ar>
@@ -4159,7 +4163,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<uint8_t>(g.chosen) < kGaitCount && g.sprintSteps >= 0, "the save file has an impossible gait");
         });
     });
-    ar.section("melee", 14, [&] {
+    ar.section("melee", 15, [&] {
         saveParts(ar, "melee", e, &SaveEntity::melee, [&](Melee& m) { saveMeleePart(ar, m); });
         if (ar.sectionVersion() >= 8) {  // Elden Ring style stamina and poise (souls-combat.md)
             saveParts(ar, "stamina", e, &SaveEntity::stamina, [&](Stamina& st) {
@@ -4198,9 +4202,12 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("nextOutfitId", d.nextOutfitId);
         ar.list("outfits", d.outfits, [&](OutfitPolicy& o) { saveOutfitPolicy(ar, o); });
     });
-    ar.section("weapons", 1, [&] {
+    ar.section("weapons", 2, [&] {
         saveParts(ar, "stowed", e, &SaveEntity::stowed, [&](std::vector<Entity>& items) { saveStowedPart(ar, items); });
         saveParts(ar, "switch", e, &SaveEntity::weaponSwitch, [&](WeaponSwitch& w) { saveWeaponSwitchPart(ar, w); });
+        if (ar.sectionVersion() >= 2) {  // dual wielding (sneed 2026-12-08)
+            saveParts(ar, "offhand", e, &SaveEntity::offhand, [&](Entity& item) { ar.value("item", item); });
+        }
     });
     ar.section("inventory", 1, [&] {
         saveParts(ar, "bag", e, &SaveEntity::inventory, [&](std::vector<Entity>& items) { saveStowedPart(ar, items); });
@@ -5181,6 +5188,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Gear* gear = reg.try_get<Gear>(e); gear != nullptr && !gear->inventory.empty()) {
         out.inventory = gear->inventory;
     }
+    if (const Gear* gear = reg.try_get<Gear>(e); gear != nullptr && gear->offhand != kNoEntity) {
+        out.offhand = gear->offhand;
+    }
     if (const WeaponSwitch* change = reg.try_get<WeaponSwitch>(e)) {
         out.weaponSwitch = *change;
     }
@@ -5841,6 +5851,13 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
             return false;
         }
         reg.get<Gear>(entity).stowed = *e.stowed;
+    }
+    if (e.offhand) {
+        if (!reg.all_of<Gear>(entity)) {
+            error = "the save has an off-hand weapon on a pawn without gear";
+            return false;
+        }
+        reg.get<Gear>(entity).offhand = *e.offhand;
     }
     if (e.inventory) {
         if (!reg.all_of<Gear>(entity)) {
@@ -6557,7 +6574,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         bool gearExists = true;
         if (e.gear) {
             const Gear& gear = reg.get<Gear>(static_cast<Entity>(e.id));
-            gearExists = exists(gear.weapon);
+            gearExists = exists(gear.weapon) && exists(gear.offhand);
             for (const Entity a : gear.apparel) {
                 gearExists = gearExists && a != kNoEntity && reg.valid(a);
             }

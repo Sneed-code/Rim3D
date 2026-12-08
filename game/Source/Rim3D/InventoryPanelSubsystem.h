@@ -69,6 +69,8 @@ public:
 	/** InventoryCommand Wear / Stow / TakeOff for the shown pawn. */
 	bool Wear(colony::Entity Item);
 	bool Stow(colony::Entity Item);
+	/** Dual wielding: a one-handed melee weapon (in the bag or on the belt) into the off hand, or kNoEntity to stop. */
+	bool OffHand(colony::Entity Item);
 	bool TakeOff(colony::Entity Item);
 	/** Whether the window has the mouse now (opened over the walking view). */
 	bool HasCursor() const { return bCursorTaken; }

@@ -345,6 +345,18 @@
       ]
     },
     {
+      "name": "melee-clips",
+      "what": "Hand-keyed melee attacks (sneed 2026-12-08): five lunges, the dual-wield combo and the zeushammer's sledgehammer slam, made on the game's clip rig and imported",
+      "inputs": ["tools/makehuman/melee_clips.py"],
+      "needs": ["blender"],
+      "after": ["mixamo-motions"],
+      "makes": ["game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HammerSledgeSlam.uasset"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LungeTwoHandBlunt,LungeTwoHandSharp,LungeOneHandBlunt,LungeOneHandSharp,LungeDualWield,DualCombo1,DualCombo2,DualCombo3,HammerSledgeSlam", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "makehuman-clips",
       "what": "Animation clips",
       "inputs": ["assets/animations.json"],
