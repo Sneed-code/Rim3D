@@ -1,6 +1,14 @@
 # Status
 
-Updated 2026-12-08.
+Updated 2026-12-09.
+
+Art restored, icons, gun range B (sneed, 2026-12-09; Unreal, icons): after the 12-08 Content wipe every art step that
+writes into Content was forced to run again on sneed's PC (grass and plants, MetaHuman eyes, hair colour, explosions
+and the rest). **B in the gun range opens the spawn menu again** (the overseer's B toggled the Build tab the same frame
+and only hid the interface; it now keeps out of the way while the bar is over the walking view, and follows the Build key
+binding). **Painted icons for every building in the Build menu, every crop** (the growing zone's crop picker) **and the
+roof and blueprint area tools** (ChatGPT, sheets bld00-bld19 in `assets/ui/icons/sheets.json`). Also landed: the parkour
+landing roll no longer pops metres off on a slow frame (#590).
 
 Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
 `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed
