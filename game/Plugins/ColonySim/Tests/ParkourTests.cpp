@@ -146,8 +146,8 @@ TEST_CASE("Parkour: the player runs into a wall, climbs it, walks along the top 
     }
     PARKOUR_REQUIRE(climbed);
     const float before = sim->melee().stamina(pawn);
-    // Drawn on the way: the snapshot follows the move.
-    for (int i = 0; i < 20; ++i) {
+    // Drawn on the way: the snapshot follows the move (into the hand over hand: the catch only reaches up from standing).
+    for (int i = 0; i < 40; ++i) {
         sim->step();
     }
     Snapshot snap;
@@ -345,8 +345,8 @@ TEST_CASE("Parkour: a climb in the middle survives a save and a load, and both g
     PARKOUR_REQUIRE(result.sim != nullptr);
     std::unique_ptr<Sim> loaded = std::move(result.sim);
     CHECK(loaded->stateHash() == sim->stateHash());
-    sim->stepMany(60);
-    loaded->stepMany(60);
+    sim->stepMany(130);  // the rest of the climb: hand over hand, then over the top
+    loaded->stepMany(130);
     CHECK(loaded->stateHash() == sim->stateHash());
     CHECK(loaded->things().registry().all_of<Perch>(pawn));
 }

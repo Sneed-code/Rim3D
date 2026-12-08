@@ -24,7 +24,7 @@ class UDecalComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UTexture;
-namespace colony { struct ThingView; }
+namespace colony { struct ThingView; struct TraverseView; }
 
 /**
  * One sim pawn on screen. It has no movement component and no collision: USimPawnSubsystem puts
@@ -848,6 +848,23 @@ private:
 	int32 TraverseLoopPelvis = INDEX_NONE;
 	FVector TraverseLoopPelvisStart = FVector::ZeroVector;
 	bool bTraverseLoopTried = false;
+	/** A wall climb drawn with Mixamo's climbing set (sneed 2026-12-09: "not a sheer climb, I go inside the wall then slide
+	 *  up"): reaching up into the hand-over-hand pose, "Climbing Up Wall" in whole cycles, "Climbing To Top" over the edge,
+	 *  hands and feet held on the face. False (and the old clips play) when the clips aren't there. */
+	bool UpdateWallClimb(const class USimSubsystem& Bridge, const colony::TraverseView& T, float Time);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> ClimbTopClip;
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> ClimbShownClip;
+	bool bClimbTopTried = false;
+	bool bClimbMixamoShown = false;     // the move on screen is drawn by UpdateWallClimb
+	FVector ClimbCarry = FVector::ZeroVector;  // cm, actor frame: what the last part left, eased out over the next
+	int32 WallClimbFrames = 0;
+	float WallClimbMaxInside = 0.0f;    // cm: the deepest a hand or foot was drawn inside the face (smoke test)
+public:
+	int32 GetWallClimbFrames() const { return WallClimbFrames; }
+	float GetWallClimbMaxInside() const { return WallClimbMaxInside; }
+private:
 	int32 TraversesPlayed = 0;
 	/** The lineage's jump height (cat-strain 2), from the snapshot, and the one fixed for the jump under way. */
 	float JumpHeightFactor = 1.0f;

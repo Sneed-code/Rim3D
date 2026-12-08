@@ -29,7 +29,7 @@ In Rim3D **the sim decides, Unreal shows** (CLAUDE.md), so the same idea is spli
 | --- | --- | --- |
 | **Vault** | walking or running (0.8 m/s and up) into something 0.3 to 1.4 m high (a building's fill height: tables, benches, sandbags, barricades, low walls), at most 2.6 m deep, that isn't a seat, a bed or a door. AI walkers vault what their path crosses; the player what it runs at. Lands 0.45 m past, keeping its speed | GASP Hurdle (under 0.75 m) or Vault, by gait |
 | **Mantle** | the player pushing straight at a face 0.6 to 1.7 m above its feet | GASP Mantle 1.0, by gait |
-| **Climb** | the player pushing straight at a face 1.7 to 6.6 m up (a wall, a door, a rock face, a roof's edge, cliffs): run-up and catch (the hands reach up to 3.2 m over the feet), hand over hand at 1.1 m/s, pull over the top | GASP Climb Start 2.5 (catch, then pull over) with Mixamo "Climbing Up Wall" between |
+| **Climb** | the player pushing straight at a face 1.7 to 6.6 m up (a wall, a door, a rock face, a roof's edge, cliffs), or T facing it: reach up from standing (the hands at 2 m over the feet, `standReachM`), hand over hand at 0.75 m/s in whole cycles of the clip (`climbCycleM` 1.2 m; a one-storey wall is one cycle), pull over the top (1.6 s) | Mixamo "Climbing Up Wall" (held at the sim's moment, whole cycles), then Mixamo "Climbing To Top"; hands and feet held on the face |
 | **Drop** | walking off an edge (a wall's top, a roof, an upper floor with nothing under it) or letting go | GASP fall loop, then a landing |
 | **Land** | under 1.5 m a light landing; 1.5 to 7 m a forward roll that keeps the run going (2.2 m) or a crouch if dropped standing; higher a hard landing. **Never any damage** | GASP landing clips (roll, heavy stand) |
 
@@ -62,7 +62,19 @@ All in `data/defs/Rules/ParkourRules.json`: RimWorld has no parkour, so they are
 - The root is warped: along the way stretched to the sim's distance, up scaled to the obstacle's height (vault) or the
   sim's rise (mantle, climb), so every part of the move starts and ends on the sim's points and the set-back is nought
   at each hand-over and at the end.
-- The hand-over-hand loop plays as fast as the sim climbs (its hips rise 1.21 m a 2 s cycle for a 1.8 m body), set back
+- **The wall climb** (sneed 2026-12-09: "not a sheer climb, a messed-up ledge climb: I go inside the wall half way then
+  slide to the top"; `ASimPawnActor::UpdateWallClimb`). A one-storey wall used to be all catch (the hands reached 3.2 m)
+  and drew GASP's 2.5 m ledge climb stretched over it, its root driven into the wall. Now: reaching up into the climbing
+  pose as the sim walks the last of the way; Mixamo's "Climbing Up Wall" held at the sim's moment for a whole number of
+  cycles, the hips rising as the clip's do (its pulls and pauses, scaled so the cycles make exactly the sim's climb, so
+  the hands and feet keep their holds instead of sliding); then Mixamo's "Climbing To Top", placed with the hands on the
+  edge as it starts and the feet on the top as it ends. Every frame the hands and feet as the pose draws them are measured
+  against the face: on the climb the deepest is put on the face (the climber holds on), reaching up and going over the
+  top only keep them out of it. What one part leaves is eased out over the next (no pop between clips). Without those
+  two clips the old GASP clips play. A wall with a ceiling on it (a wall link, climbing.md) is climbed this way too when
+  parkour can climb it. The `parkour` smoke test measures the drawn hands, feet, head and chest against the face (fails
+  past 8 cm in) and climbs a wall from standing with T (`parkour_tclimb`).
+- The hand-over-hand loop (old path) plays as fast as the sim climbs (its hips rise 1.21 m a 2 s cycle for a 1.8 m body), set back
   by its hips' own climb, so hands and feet keep their holds.
 - The facing follows the move (at the face, over the obstacle); a fall keeps its facing.
 - The player's colonist: walking into a face the local body can't enter sends the sim the place pushed for (a step's walk

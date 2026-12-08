@@ -29,12 +29,22 @@ floors, with the two roofs. It is dragged out like a floor.
 - **Stairs poke a hole**: no ceiling over stairs or a ladder (`Map::stairwell`), and when stairs are finished the ceiling
   over them is taken up and plans for it dropped. The stairwell's open air does not make the room above outdoors.
 - Ceilings still fall when their walls go (roofs.md); the collapse now uses the same square.
+- **Placing them** (sneed 2026-12-09: "every ceiling cell is red"): a ceiling is the floor of the level above, so the
+  tool used to aim at the ground and every cell was refused. Picking up the ceiling or a roof while the overseer looks at
+  the ground now raises the view to level 1 (`UOrdersSubsystem::FollowCeilingLevel`), where they are aimed on top of the
+  walls and their plans show; putting the tool away brings the view back down. Tools aim at the level looked at even
+  with the roofs shown (the backslash key), not at the top level of the map.
+- **Stairs bring their landing**: planning stairs plans a ceiling on each cell the climb ends on that has no floor, where
+  one can go. Climbing stairs that end on open air is refused with "there is no floor at the top of the stairs yet".
 
 ## Pitched roofs
 
 Two buildings, **Gable roof** and **Lean-to roof**, stuff wood (shingles) or any stone (terracotta tiles), 1 stuff and
-60 s a cell, 60 hit points. Dragged out like a floor, on ceiling cells only (so at least one level up: builders climb
-onto the flat ceiling by stairs, a ladder or a wall to build it).
+60 s a cell, 60 hit points. Dragged out like a floor, on ceiling cells (so at least one level up: builders climb
+onto the flat ceiling by stairs, a ladder or a wall to build it). **Dragged straight onto walls** (sneed 2026-12-09) a
+roof plans the ceiling under each cell first (wherever a ceiling could be planned) and remembers the tile, which is
+planned once that ceiling is built (the gap repair below); a ceiling still planned counts as there for the collapse, and
+a roof that was only ever planned is dropped quietly if its ceilings' plans are cancelled.
 
 - **One roof from many tiles**: every cell is its own roof tile building (built, damaged, repaired and clicked on its
   own). A planned tile joins every roof of the same kind on the same level that it touches; the roof's bounding box sets

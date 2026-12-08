@@ -54,10 +54,14 @@ struct ParkourRules {
     // A climb: the run-up and the catch (the hands reach at most catchHeightM above the feet), hand over hand at
     // climbSpeed metres a second for the rest, then the pull over the top. A walk-up climb's catch takes standCatchSeconds.
     float catchHeightM = 3.2f;
+    // Hand over hand starts above a standing reach (the hands' height reaching up from the feet), and climbs in whole
+    // cycles of the hand-over-hand clip where it can (sneed 2026-12-09: a one-storey wall was a stretched ledge clip).
+    float standReachM = 2.0f;
+    float climbCycleM = 1.2f;
     float catchSeconds = 0.75f;
     float standCatchSeconds = 1.0f;
-    float climbSpeed = 1.1f;
-    float topSeconds = 0.95f;
+    float climbSpeed = 0.75f;
+    float topSeconds = 1.6f;
     float faceGapM = 0.3f;      // the body's middle off the face while it climbs
     float hangM = 1.9f;          // the feet hang this far under the edge with the hands on it
     float climbStaminaPerM = 15.0f;  // sneed: climbing drains it fast

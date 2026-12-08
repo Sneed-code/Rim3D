@@ -477,6 +477,10 @@ private:
 	// What is in hand.
 	EOrderTool Tool = EOrderTool::None;
 	colony::DefId BuildDef;
+	/** A ceiling or a roof in hand while the overseer looks at the ground: the view goes up a level (they go on top of
+	 *  the walls), and back down to this level once they are put away; -1 when it wasn't raised. */
+	int32 CeilingViewFrom = -1;
+	void FollowCeilingLevel(const USimSubsystem& Bridge);
 	colony::DefId GrowCrop;
 	colony::DefId BuildStuff;
 	colony::Rot4 BuildRot = colony::Rot4::North;

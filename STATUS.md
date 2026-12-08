@@ -1,6 +1,15 @@
 # Status
 
-Updated 2026-12-08.
+Updated 2026-12-09.
+
+Ceilings, roofs, stairs and climbing (sneed, 2026-12-09; sim, Unreal; `pitched-roofs.md`, `parkour.md`): **ceilings can
+be built**: every cell was red because the tool aimed at the ground, and a ceiling is the floor of the level above;
+picking up the ceiling or a roof while looking at the ground now lifts the view to level 1 (back down when put away).
+**Roofs dragged straight onto walls** plan the ceiling under them first and the roof tiles once it is built. **Stairs
+plan their landing** (a ceiling where they arrive), and climbing stairs onto open air says so. Tools aim at the level
+looked at even with roofs shown. **Wall climbing is a real climb**: reach up, hand over hand (Mixamo "Climbing Up Wall",
+whole cycles, hands and feet on the face), then "Climbing To Top" over the edge; nothing is drawn inside the wall, and a
+house wall with a ceiling climbs the same way. Also lands PR 590 (the parkour landing roll pop on slow frames).
 
 Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
 `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed

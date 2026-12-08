@@ -264,6 +264,7 @@ void PitchedRoofs::step(int64_t now) {
         PitchedRoof& roof = roofs_[i];
         int wanted = 0;
         int missing = 0;
+        int built = 0;
         bool repair = true;
         for (int y = roof.rect.minY; y < roof.rect.minY + roof.rect.sizeY; ++y) {
             for (int x = roof.rect.minX; x < roof.rect.minX + roof.rect.sizeX; ++x) {
@@ -272,8 +273,12 @@ void PitchedRoofs::step(int64_t now) {
                     continue;
                 }
                 ++wanted;
-                missing += map_.upperFloor(c) ? 0 : 1;
+                // A ceiling still planned under it (a roof dragged straight onto walls) is not missing: it is coming.
+                const Entity plan = map_.upperFloor(c) ? kNoEntity : construction_.buildingSiteAt(c);
+                const bool ceilingPlanned = plan != kNoEntity && reg.get<Thing>(plan).def == upperFloorDef_;
+                missing += map_.upperFloor(c) || ceilingPlanned ? 0 : 1;
                 const Entity tile = map_.buildingAt(c);
+                built += tile != kNoEntity && isRoofTile(reg.get<Thing>(tile).def) ? 1 : 0;
                 if (tile != kNoEntity && reg.all_of<NoRepair>(tile)) {
                     repair = false;
                 }
@@ -285,6 +290,12 @@ void PitchedRoofs::step(int64_t now) {
             continue;
         }
         if (static_cast<float>(missing) >= numbers_.collapseShare * static_cast<float>(wanted)) {
+            if (built == 0) {
+                // Only ever a plan (its ceilings' plans were cancelled): nothing stood to fall, it is just dropped.
+                roofs_.erase(roofs_.begin() + static_cast<std::ptrdiff_t>(i));
+                ++changes_;
+                continue;
+            }
             collapse(i);
             continue;
         }
