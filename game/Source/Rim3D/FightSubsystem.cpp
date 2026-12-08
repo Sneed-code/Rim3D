@@ -62,6 +62,7 @@
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -588,6 +589,7 @@ void UFightSubsystem::ResetEffects()
 		}
 	}
 	Decals.Reset();
+	TreeScars.Reset();
 	if (TracerInstances)
 	{
 		TracerInstances->ClearInstances();
@@ -1544,6 +1546,12 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 			{
 				SpawnBurst(EFightParticle::Spark, At, Back + FVector::UpVector * 0.3f, 10, 520.0f, 0.7f, 2.2f, 0.35f, 980.0f);
 			}
+			if (Tracer.HitKind == colony::ProjectileHitKind::Plant)
+			{
+				// A hole, chips and, as the tree weakens, cracks (sneed 2026-12-07).
+				SpawnTreeMark(At, Dir, Tracer.Amount);
+				SpawnWoodChips(At, Back, FMath::Clamp(FMath::RoundToInt(3.0f + Tracer.Amount * 0.25f), 3, 9));
+			}
 			else if (Dust == EImpactDust::Stone && !bFlat)
 			{
 				SpawnBurst(EFightParticle::Spark, At, Back, 3, 450.0f, 0.6f, 2.0f, 0.25f, 980.0f);
@@ -1799,7 +1807,7 @@ void UFightSubsystem::SpawnBodyThroughHit(const FFightTracer& Tracer)
 	}
 }
 
-void UFightSubsystem::SpawnBodyDecal(ASimPawnActor& Actor, const FVector& At, const FVector& Direction, float Amount)
+bool UFightSubsystem::EnsureDecalMaterials()
 {
 	if (!bDecalMaterialTried)
 	{
@@ -1811,6 +1819,11 @@ void UFightSubsystem::SpawnBodyDecal(ASimPawnActor& Actor, const FVector& At, co
 			WoundMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.45f, 0.012f, 0.012f));
 			PoolMaterial = UMaterialInstanceDynamic::Create(DecalBase, this);
 			PoolMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.32f, 0.006f, 0.006f));
+			// Fresh wood under the bark is pale; the hole and the cracks are dark shadowed splits.
+			WoodTornMaterial = UMaterialInstanceDynamic::Create(DecalBase, this);
+			WoodTornMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.50f, 0.36f, 0.20f));
+			WoodHoleMaterial = UMaterialInstanceDynamic::Create(DecalBase, this);
+			WoodHoleMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.025f, 0.017f, 0.010f));
 		}
 		else
 		{
@@ -1818,6 +1831,156 @@ void UFightSubsystem::SpawnBodyDecal(ASimPawnActor& Actor, const FVector& At, co
 			UE_LOG(LogFights, Warning, TEXT("%s is missing, so there are no wound decals (UnrealEditor-Cmd.exe Rim3D.uproject -run=FightMaterials)"), FightDecalMaterialPath);
 		}
 	}
+	return DecalBase != nullptr;
+}
+
+void UFightSubsystem::SpawnTreeMark(const FVector& At, const FVector& Direction, float Amount)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim || !EnsureDecalMaterials() || !WoodTornMaterial || !WoodHoleMaterial)
+	{
+		return;
+	}
+	const FVector Local = (At - Bridge->GetWorldOrigin()) / 100.0;
+	const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
+	if (!Sim->map().inBounds(Cell) || !Sim->plants().has(Cell))
+	{
+		return;
+	}
+	FTreeScar& Scar = TreeScars.FindOrAdd(static_cast<int64>(Cell.x) + static_cast<int64>(Cell.y) * 65536);
+	// Into the trunk: level, along the shot, the decal's X axis; a random roll so no two holes look alike.
+	FVector Into = FVector(Direction.X, Direction.Y, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FRotator Facing(0.0f, Into.Rotation().Yaw, Random.FRandRange(0.0f, 360.0f));
+	const float Torn = FMath::Clamp(3.5f + Amount * 0.15f, 3.5f, 7.0f);
+	const auto Place = [&](UMaterialInstanceDynamic* Material, const FVector& Size, const FVector& Where, const FRotator& Turn)
+	{
+		UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), Material, Size, Where, Turn, 0.0f);
+		if (Decal)
+		{
+			Decal->SetFadeScreenSize(0.0f);
+			Decals.Add(Decal);
+			Scar.Marks.Add(Decal);
+		}
+		return Decal != nullptr;
+	};
+	Place(WoodTornMaterial, FVector(10.0f, Torn, Torn * Random.FRandRange(0.7f, 1.3f)), At - Into * 4.0f, Facing);
+	Place(WoodHoleMaterial, FVector(10.0f, Torn * 0.35f, Torn * 0.35f), At - Into * 4.0f, Facing);
+	++TreeMarks;
+	// Cracks up and down the trunk as it loses hit points: one per sixth of its hit points gone.
+	const int32 Max = FMath::Max(1, Sim->plants().maxHitPoints(Cell));
+	const float Lost = 1.0f - static_cast<float>(Sim->plants().hitPoints(Cell)) / static_cast<float>(Max);
+	const int32 Want = FMath::Clamp(FMath::FloorToInt32(Lost * 6.0f), 0, 6);
+	while (Scar.Cracks < Want)
+	{
+		++Scar.Cracks;
+		++TreeCracks;
+		// A long thin split along the grain, round the side the shots came from, at about the height they struck.
+		const float Around = Random.FRandRange(-50.0f, 50.0f);
+		const FVector Side = Into.RotateAngleAxis(Around, FVector::UpVector);
+		const FVector Where = At + FVector(0.0f, 0.0f, Random.FRandRange(-40.0f, 60.0f)) - Side * 4.0f;
+		const float Length = Random.FRandRange(18.0f, 45.0f) * (0.7f + 0.3f * static_cast<float>(Scar.Cracks));
+		Place(WoodHoleMaterial, FVector(10.0f, Random.FRandRange(0.8f, 1.6f), FMath::Min(Length, 120.0f)), Where,
+			FRotator(0.0f, Side.Rotation().Yaw, Random.FRandRange(-8.0f, 8.0f)));
+		Place(WoodTornMaterial, FVector(10.0f, Random.FRandRange(2.0f, 3.0f), FMath::Min(Length, 120.0f) * 0.9f), Where, FRotator(0.0f, Side.Rotation().Yaw, 0.0f));
+	}
+	TrimDecals();
+}
+
+void UFightSubsystem::UpdateTreeScars(float DeltaTime)
+{
+	TreeScarClock += DeltaTime;
+	if (TreeScarClock < 1.0f || TreeScars.IsEmpty())
+	{
+		return;
+	}
+	TreeScarClock = 0.0f;
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim)
+	{
+		return;
+	}
+	for (auto It = TreeScars.CreateIterator(); It; ++It)
+	{
+		const colony::CellPos Cell{static_cast<int32>(It.Key() % 65536), static_cast<int32>(It.Key() / 65536), 0};
+		It.Value().Marks.RemoveAll([](const TWeakObjectPtr<UDecalComponent>& Mark) { return !Mark.IsValid(); });
+		if (Sim->map().inBounds(Cell) && Sim->plants().has(Cell) && !It.Value().Marks.IsEmpty())
+		{
+			continue;
+		}
+		for (TWeakObjectPtr<UDecalComponent>& Mark : It.Value().Marks)
+		{
+			if (Mark.IsValid())
+			{
+				Mark->DestroyComponent();
+			}
+		}
+		++TreeScarsCleaned;
+		It.RemoveCurrent();
+	}
+}
+
+void UFightSubsystem::SpawnWoodChips(const FVector& At, const FVector& Back, int32 Count)
+{
+	UWorld* World = GetWorld();
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!World || !Cube)
+	{
+		return;
+	}
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		const FVector Out = (Back + Random.VRand() * 0.6f + FVector::UpVector * 0.3f).GetSafeNormal();
+		AGoreGibActor* Chip = World->SpawnActor<AGoreGibActor>(AGoreGibActor::StaticClass(),
+			FTransform(FRotator(Random.FRandRange(0.0f, 360.0f), Random.FRandRange(0.0f, 360.0f), 0.0f), At + Out * 3.0f), Params);
+		if (!Chip)
+		{
+			continue;
+		}
+		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Chip);
+		Mesh->SetupAttachment(Chip->GetRootComponent());
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->SetStaticMesh(Cube);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->CastShadow = false;
+		// A sliver along the grain: 2 to 7 cm long, under 1.5 cm wide, a few mm thick.
+		const FVector ChipScale(Random.FRandRange(0.02f, 0.07f), Random.FRandRange(0.005f, 0.015f), Random.FRandRange(0.002f, 0.005f));
+		Mesh->SetRelativeScale3D(ChipScale);
+		Mesh->RegisterComponent();
+		if (Paint)
+		{
+			if (UMaterialInstanceDynamic* Wood = UMaterialInstanceDynamic::Create(Paint, Mesh))
+			{
+				const float Tone = Random.FRandRange(0.75f, 1.1f);
+				Wood->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.42f * Tone, 0.30f * Tone, 0.17f * Tone));
+				Mesh->SetMaterial(0, Wood);
+			}
+		}
+		Chip->SetRestAxis(FVector::UpVector);
+		Chip->Throw(Out * Random.FRandRange(250.0f, 600.0f), FRotator(Random.FRandRange(-900.0f, 900.0f), Random.FRandRange(-900.0f, 900.0f), Random.FRandRange(-600.0f, 600.0f)),
+			0.3f, false);
+		Chip->SetLifeSpan(25.0f);
+		WoodChips.Add(Chip);
+	}
+	WoodChips.RemoveAll([](const TWeakObjectPtr<AActor>& One) { return !One.IsValid(); });
+	while (WoodChips.Num() > 120)
+	{
+		if (AActor* Old = WoodChips[0].Get())
+		{
+			Old->Destroy();
+		}
+		WoodChips.RemoveAt(0);
+	}
+}
+
+void UFightSubsystem::SpawnBodyDecal(ASimPawnActor& Actor, const FVector& At, const FVector& Direction, float Amount)
+{
+	EnsureDecalMaterials();
 	USkeletalMeshComponent* Mesh = Actor.GetDecalMesh();
 	if (!WoundMaterial || !Mesh)
 	{
@@ -1892,6 +2055,7 @@ void UFightSubsystem::Tick(float DeltaTime)
 			UpdateTracers(DeltaTime, GameDelta);
 			UpdateParticles(GameDelta);
 			UpdateCasings(GameDelta);
+			UpdateTreeScars(DeltaTime);
 			UpdateLights(GameDelta);
 			SyncPawns();
 		}

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -147,6 +148,9 @@ struct OutfitPolicy {
     // only when the pawn fights, then go back in the bag. Clothes in the bag are for nudists.
     bool armourInBag = false;
     bool clothesInBag = false;
+    // Change clothes for a better quality / a better material of the same kind (sneed 2026-12-07).
+    bool upgradeQuality = true;
+    bool upgradeMaterial = true;
 };
 
 // On a fighting pawn putting on gear from its bag (docs/design/armour.md): `item` goes on when `stepsLeft` runs out;
@@ -179,6 +183,7 @@ struct COLONY_API ApparelRules {
     float clothingInsulationCold = 10.0f;   // every regular garment, degrees (sneed)
     float clothingInsulationHeat = 2.0f;
     int taintedStageCap = 4;
+    std::string nudistOutfit = "NudistFightReady";  // a nudist's own outfit until the player picks one (sneed 2026-12-07)
     std::string defaultOutfit = "Anything";
     int wearSteps = 60;                     // putting on or taking off a weapon or a piece of other gear (belts)
     int clothingWearSteps = 1;              // a piece of clothing goes on at once (sneed)
@@ -194,6 +199,10 @@ struct COLONY_API ApparelRules {
     float scoreInsulationPerDegree = 0.01f;
     float scoreHpFloor = 0.4f;              // a piece at no hit points scores this share of its full score
     float taintedScorePenalty = 0.2f;
+    float scorePerQuality = 0.06f;          // per quality level, when the outfit upgrades for quality (ours)
+    float scorePerMaterialDoubling = 0.05f; // per doubling of the material's value, when it upgrades for material (ours)
+    float salvageArmourShare = 0.1f;        // stripping a dead pawn: tainted armour gives this share of its materials (sneed)
+    float salvageClothingShare = 0.2f;      // ...other tainted clothing this share (sneed)
     float minGain = 0.05f;                  // a change of clothes must score this much better
     float maxDistance = 50.0f;              // metres a pawn walks for clothes (ours)
 
@@ -357,6 +366,7 @@ public:
     bool allowed(const OutfitPolicy& outfit, Entity item) const;
     // Sets an outfit's fight gear: armour and/or clothes kept in the bag and put on for fights.
     bool setFightGear(uint32_t outfit, bool armourInBag, bool clothesInBag, std::string& error);
+    bool setUpgrades(uint32_t outfit, bool quality, bool material, std::string& error);
     // Whether the pawn's outfit keeps pieces of this def in the bag outside fights.
     bool bagged(Entity pawn, DefId def) const;
     // Whether the pawn is in a fight (drafted, called up, or an enemy), so it wears its fight gear.
@@ -370,6 +380,12 @@ public:
     // The apparel on the map the pawn would gain most by wearing, among those `usable` accepts
     // (not held by another, reachable), within maxDistance; kNoEntity if none gains `minGain`.
     Entity bestToWear(Entity pawn, const std::function<bool(Entity)>& usable) const;
+    // Whether this pawn may put the piece on at all: never tainted clothes (sneed 2026-12-07), and a piece stripped from
+    // a living pawn of another side only by that pawn until it joins the colony or dies (ApparelOwner). `why` says why not.
+    bool wearableBy(Entity pawn, Entity item, std::string* why = nullptr) const;
+    // What a piece gives back when stripped off the dead (tainted): a share of its materials (salvageArmourShare or
+    // salvageClothingShare of its `costs`, its `costStuffCount` of its stuff, else its recipe's ingredients).
+    std::vector<std::pair<DefId, int>> salvage(Entity item) const;
     // Puts it on (the pieces it replaces drop where the pawn stands) / takes it off and drops it there.
     bool putOn(Entity pawn, Entity item, std::string& error);
     bool takeOff(Entity pawn, Entity item, std::string& error);
@@ -385,6 +401,8 @@ public:
     bool setHideGear(Entity pawn, bool hide, std::string& error);
     bool gearHidden(Entity pawn) const;
     // Apparel and weapon off a downed or dead pawn, on the ground where it lies.
+    // Stripping (sneed 2026-12-07): off the dead, tainted clothes come back as materials (salvage); off a living pawn
+    // of another side, the clothes stay its own (ApparelOwner) until it joins the colony.
     bool strip(Entity pawn);
     // Whether the pawn wears anything over a body part group, and the pieces it wears.
     bool covered(Entity pawn, const std::string& group) const;
@@ -427,6 +445,9 @@ public:
 
 private:
     bool hasTrait(Entity pawn, const char* trait) const;
+    bool ownSide(Entity pawn) const;
+    void takeOwnership(Entity pawn, Entity item);
+    float upgradeBonus(const OutfitPolicy& policy, Entity item) const;
     bool isFemale(Entity pawn) const;
     bool conflicts(Entity item, Entity worn) const;
     int wearRank(DefId def) const;

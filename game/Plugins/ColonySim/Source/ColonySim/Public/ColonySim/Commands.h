@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Designations.h"
@@ -1083,6 +1084,18 @@ struct SetOutfitFightGearCommand {
     bool clothesInBag = false;
 };
 
+// What a colonist picks up and keeps (docs/design/gear-choice.md, sneed 2026-12-07): lock or free a weapon slot, put a
+// weapon back (it gets hauled to a stockpile), the weapon kinds it may use, self-tending, and an outfit's upgrades
+// (GearChoice.h names what each action does with `slot`, `value` and `flags`). Fails on a pawn that isn't a colonist
+// or a slot with nothing to put back.
+struct GearChoiceCommand {
+    Entity pawn = kNoEntity;
+    GearChoiceAction action = GearChoiceAction::LockWeapon;
+    WeaponSlot slot = WeaponSlot::Primary;
+    uint32_t value = 0;
+    uint32_t flags = 0;
+};
+
 // The look-only switch: `hide` true stops a pawn's clothes and armour being drawn; they still count.
 struct HideGearCommand {
     Entity pawn = kNoEntity;
@@ -1420,7 +1433,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
-                             SetRoofAreaCommand>;
+                             SetRoofAreaCommand, GearChoiceCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

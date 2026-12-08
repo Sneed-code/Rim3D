@@ -747,6 +747,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                     } else if constexpr (std::is_same_v<Type, HideGearCommand>) {
                         j["pawn"] = entt::to_integral(c.pawn);
                         j["hide"] = c.hide;
+                    } else if constexpr (std::is_same_v<Type, GearChoiceCommand>) {
+                        j["pawn"] = entt::to_integral(c.pawn);
+                        j["action"] = static_cast<int>(c.action);
+                        j["slot"] = static_cast<int>(c.slot);
+                        j["value"] = c.value;
+                        j["flags"] = c.flags;
                     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
                         j["minutes"] = c.minutes;
                     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -2361,6 +2367,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.flag(j, "clothesInBag", c.clothesInBag, where)) {
                 return false;
             }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "GearChoice") {
+            GearChoiceCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t action = 0;
+            uint32_t slot = 0;
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "action", action, where) || !r.integer(j, "slot", slot, where) ||
+                !r.integer(j, "value", c.value, where) || !r.integer(j, "flags", c.flags, where)) {
+                return false;
+            }
+            if (action >= static_cast<uint32_t>(kGearChoiceActionCount) || slot >= static_cast<uint32_t>(kWeaponSlotCount)) {
+                return r.fail(where + " has a bad gear choice action or slot");
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.action = static_cast<GearChoiceAction>(action);
+            c.slot = static_cast<WeaponSlot>(slot);
             out.command = std::move(c);
             return true;
         }

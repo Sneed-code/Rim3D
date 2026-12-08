@@ -457,8 +457,13 @@
     "scoreHpFloor": 0.4,
     "taintedScorePenalty": 0.2,
     "minGain": 0.05,
+    "nudistOutfit": "NudistFightReady",
+    "scorePerQuality": 0.06,
+    "scorePerMaterialDoubling": 0.05,
+    "salvageArmourShare": 0.1,
+    "salvageClothingShare": 0.2,
     "unverified": ["wearSteps", "stripStepsPerPiece"],
-    "ours": ["wearFactor", "tatteredBenefitFactor", "tatteredMitigationFactor: sneed, a worn-down piece mitigates 33% less", "clothingWearSteps", "armourWearSteps: sneed, 4 seconds a piece at 1x", "weightKgPerSlowdown", "workWeightShare: sneed, speed / (1 + kg / 100), work a quarter of armour kg", "clothingInsulationCold", "clothingInsulationHeat: sneed, every regular garment gives +10 cold and +2 heat", "durabilityNote", "defaultOutfit", "wearSteps", "stripStepsPerPiece", "checkEverySteps", "scoreBase", "scoreSharp", "scoreBlunt", "scoreHeat", "scoreInsulationPerDegree", "scoreHpFloor", "taintedScorePenalty", "minGain"]
+    "ours": ["nudistOutfit, salvageArmourShare, salvageClothingShare: sneed 2026-12-07, a nudist starts naked with fight gear in the bag; tainted clothes can't be worn, stripped off the dead armour gives 1/10 of its materials and other clothes 2/10", "scorePerQuality, scorePerMaterialDoubling: ours, how much a quality level and a doubling of the material's value count when an outfit changes for better quality or material (docs/design/gear-choice.md)", "wearFactor", "tatteredBenefitFactor", "tatteredMitigationFactor: sneed, a worn-down piece mitigates 33% less", "clothingWearSteps", "armourWearSteps: sneed, 4 seconds a piece at 1x", "weightKgPerSlowdown", "workWeightShare: sneed, speed / (1 + kg / 100), work a quarter of armour kg", "clothingInsulationCold", "clothingInsulationHeat: sneed, every regular garment gives +10 cold and +2 heat", "durabilityNote", "defaultOutfit", "wearSteps", "stripStepsPerPiece", "checkEverySteps", "scoreBase", "scoreSharp", "scoreBlunt", "scoreHeat", "scoreInsulationPerDegree", "scoreHpFloor", "taintedScorePenalty", "minGain"]
   },
   {
     "defName": "ShieldRules", "source": "ours",

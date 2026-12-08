@@ -341,6 +341,8 @@ public:
     // `needsRest`: a tended injury still healing, or any bleeding: the pawn belongs in a bed.
     // `urgentlyNeedsTending`: it needs tending and bleeds (so is losing blood).
     bool needsTending(Entity pawn) const;
+    // Only the wounds: an untended tendable injury or lost part, not an illness (self-tending skips illnesses).
+    bool woundsNeedTending(Entity pawn) const;
     bool needsRest(Entity pawn) const;
     bool urgentlyNeedsTending(Entity pawn) const;
 
