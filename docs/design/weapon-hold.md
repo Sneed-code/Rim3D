@@ -80,6 +80,9 @@ every frame:
 - **Hidden** (sneed 2026-12-08): never on the character screen's people (a portrait: their guns are in the bags), and in
   play when Settings > Controls says so: "Hide your own holstered weapons" and "Hide everyone else's holstered weapons",
   both off by default (saved in the user settings, `Rim3D.Keys` `HideOwnHolstered` / `HideOthersHolstered`).
+- **Hip weapons never hang low**: a sidearm or blade leaning down its thigh could reach 50 cm below the pelvis. Its whole
+  turned box is lifted until its lowest corner is within the smoke limit of the pelvis, along the hips' up and straight
+  down (bent over at work the hips tip forward).
 
 Smoke test `holsters`: eight colonists of the corner body types (two in armour), each with a set of weapons (rifle,
 pistol, blades, a bow, a spear, crossed pairs), checked every frame (each weapon at its holster, the right place,

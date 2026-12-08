@@ -14,6 +14,8 @@
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionTextureSampleParameterCube.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionSetMaterialAttributes.h"
 #include "Engine/TextureCube.h"
 #include "Materials/MaterialFunction.h"
 #include "Materials/MaterialInstanceConstant.h"
@@ -275,6 +277,46 @@ int32 UMetaHumanEyesCommandlet::Main(const FString& Params)
 		if (UMaterialExpressionStaticBoolParameter* Bool = Cast<UMaterialExpressionStaticBoolParameter>(Expr); Bool && Bool->ParameterName == TEXT("Use Custom Iris"))
 		{
 			Bool->DefaultValue = true;
+		}
+	}
+	// MakeHuman's eye is two layers: the eyeball, and a clear cornea shell over its front whose UVs sit on the small disc in
+	// the texture's corner (UV about 0.94, 0.94). MetaHuman's eye draws its own cornea, so on that shell it painted solid
+	// sclera over the iris (sneed 2026-12-08 eyes1: pink and blank). The shell's vertices are sunk 1.5 cm inside the eyeball.
+	{
+		FExpressionInput* Wpo = Material->GetExpressionInputForProperty(MP_WorldPositionOffset);
+		auto* RawUV = MhEyesMake<UMaterialExpressionTextureCoordinate>(Material, -1600, 1200);
+		RawUV->CoordinateIndex = 0;
+		auto* Normal = MhEyesMake<UMaterialExpressionVertexNormalWS>(Material, -1600, 1350);
+		auto* Hide = MhEyesMake<UMaterialExpressionCustom>(Material, -1200, 1250);
+		Hide->Description = TEXT("Sink MakeHuman's cornea shell");
+		Hide->OutputType = CMOT_Float3;
+		Hide->Inputs.Reset();
+		FCustomInput& HideUV = Hide->Inputs.AddDefaulted_GetRef();
+		HideUV.InputName = TEXT("UV");
+		HideUV.Input.Connect(0, RawUV);
+		FCustomInput& HideN = Hide->Inputs.AddDefaulted_GetRef();
+		HideN.InputName = TEXT("N");
+		HideN.Input.Connect(0, Normal);
+		Hide->Code = TEXT("float2 d = UV - float2(0.935, 0.935);\nreturn dot(d, d) < 0.0064 ? -N * 1.5 : float3(0, 0, 0);");
+		// MetaHuman's eye feeds everything through material attributes (its own pins, WPO among them, are ignored), and none
+		// of its SetMaterialAttributes nodes sets a world position offset: one more at the end of the chain sets ours.
+		FExpressionInput* Attributes = Material->GetExpressionInputForProperty(MP_MaterialAttributes);
+		if (Material->bUseMaterialAttributes && Attributes && Attributes->Expression)
+		{
+			auto* Set = MhEyesMake<UMaterialExpressionSetMaterialAttributes>(Material, -800, 1250);
+			if (Set->Inputs.IsEmpty())
+			{
+				Set->Inputs.AddDefaulted();
+			}
+			Set->Inputs[0] = *Attributes;
+			Set->ConnectInputAttribute(MP_WorldPositionOffset, Hide);
+			Attributes->Connect(0, Set);
+			UE_LOG(LogMetaHumanEyes, Display, TEXT("MetaHumanEyes: cornea shell sunk (through material attributes, %d inputs)"), Set->Inputs.Num());
+		}
+		else if (Wpo)
+		{
+			Wpo->Connect(0, Hide);
+			UE_LOG(LogMetaHumanEyes, Display, TEXT("MetaHumanEyes: cornea shell sunk (world position offset pin)"));
 		}
 	}
 	Material->bUsedWithSkeletalMesh = true;

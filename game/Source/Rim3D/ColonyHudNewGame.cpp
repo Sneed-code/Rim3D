@@ -2199,10 +2199,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			ColonyHud::TextColored(NgStyle::Text, MhLabel);
 			ColonyHud::Tip(MhTip);
 		};
+		// One per line (sneed 2026-12-08 "remove the big gap below the toggle options": side by side the second label
+		// folded a letter at a time down the narrow panel and pushed the third off its edge).
 		MhTick("##mhEyes", TEXT("mhEyes"), TEXT("METAHUMAN EYES"), TEXT("MetaHuman's own eye shading: deeper iris, wet cornea, real refraction. Untick for the old eyes."));
-		ImGui::SameLine(0.0f, 2.0f * Gap);
 		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods in play use MetaHuman's own emotion animations (calm, angry, afraid, happy, sad, surprised) instead of the recorded actors', and the expression list below starts with them. Untick for the old ones."));
-		ImGui::SameLine(0.0f, 2.0f * Gap);
 		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. Untick for the old shapes."));
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off

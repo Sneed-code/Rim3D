@@ -9,6 +9,8 @@
 #include "Materials/MaterialExpression.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
 #include "Materials/MaterialFunction.h"
+#include "Materials/MaterialInstance.h"
+#include "Engine/Texture.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -128,6 +130,63 @@ int32 UMetaHumanDumpCommandlet::Main(const FString& Params)
 {
 	const FString Dir = MhDumpOutDir();
 	IFileManager::Get().MakeDirectory(*Dir, true);
+
+	// -Hair: the strand hair material's parameters (name, kind, value) and its parent's graph (hair_material.txt).
+	// -Eye: the same for our MetaHuman eye (MI_MH_EyeReal and M_MH_EyeReal's graph, eye_ours.txt).
+	const bool bEye = FParse::Param(*Params, TEXT("Eye"));
+	if (FParse::Param(*Params, TEXT("Hair")) || bEye)
+	{
+		FString Hair;
+		const TCHAR* const HairPath = bEye ? TEXT("/Game/Rim3D/Generated/MakeHuman/MI_MH_EyeReal.MI_MH_EyeReal") : TEXT("/Game/MetaHumans/Common/Materials/MI_Hair.MI_Hair");
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, HairPath);
+		if (!M)
+		{
+			UE_LOG(LogMetaHumanDump, Error, TEXT("MetaHumanDump: no %s"), HairPath);
+			return 1;
+		}
+		for (UMaterialInterface* Up = M; Up; Up = Cast<UMaterialInstance>(Up) ? Cast<UMaterialInstance>(Up)->Parent.Get() : nullptr)
+		{
+			Hair += FString::Printf(TEXT("chain %s\n"), *Up->GetPathName());
+		}
+		TArray<FMaterialParameterInfo> Infos;
+		TArray<FGuid> Ids;
+		M->GetAllScalarParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& Info : Infos)
+		{
+			float V = 0.0f;
+			M->GetScalarParameterValue(FHashedMaterialParameterInfo(Info), V);
+			Hair += FString::Printf(TEXT("scalar %s = %g\n"), *Info.Name.ToString(), V);
+		}
+		M->GetAllVectorParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& Info : Infos)
+		{
+			FLinearColor V;
+			M->GetVectorParameterValue(FHashedMaterialParameterInfo(Info), V);
+			Hair += FString::Printf(TEXT("vector %s = %s\n"), *Info.Name.ToString(), *V.ToString());
+		}
+		M->GetAllTextureParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& Info : Infos)
+		{
+			UTexture* V = nullptr;
+			M->GetTextureParameterValue(FHashedMaterialParameterInfo(Info), V);
+			Hair += FString::Printf(TEXT("texture %s = %s\n"), *Info.Name.ToString(), V ? *V->GetPathName() : TEXT("none"));
+		}
+		M->GetAllStaticSwitchParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& Info : Infos)
+		{
+			bool V = false;
+			FGuid Id;
+			M->GetStaticSwitchParameterValue(FHashedMaterialParameterInfo(Info), V, Id);
+			Hair += FString::Printf(TEXT("switch %s = %d\n"), *Info.Name.ToString(), V ? 1 : 0);
+		}
+		if (UMaterial* Base = M->GetMaterial())
+		{
+			MhDumpMaterial(*Base->GetPathName(), Hair);
+		}
+		FFileHelper::SaveStringToFile(Hair, *(Dir / (bEye ? TEXT("eye_ours.txt") : TEXT("hair_material.txt"))));
+		UE_LOG(LogMetaHumanDump, Display, TEXT("MetaHumanDump: hair material -> %s"), *(Dir / TEXT("hair_material.txt")));
+		return 0;
+	}
 
 	FString Eye;
 	MhDumpMaterial(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/M_eye_eyeball_unified.M_eye_eyeball_unified"), Eye);

@@ -237,7 +237,8 @@ void USmokeTestSubsystem::BuildHolstersPhases()
 				}
 				const FString Name = UTF8_TO_TCHAR(Def);
 				const bool bLong = Name.Contains(TEXT("Rifle")) || Name.Contains(TEXT("LMG")) || Name.Contains(TEXT("Minigun")) || Name.Contains(TEXT("Shotgun")) ||
-					Name.Contains(TEXT("Bow")) || Name.Contains(TEXT("Longsword")) || Name.Contains(TEXT("Monosword")) || Name.Contains(TEXT("Spear"));
+					Name.Contains(TEXT("Bow")) || Name.Contains(TEXT("Longsword")) || Name.Contains(TEXT("Monosword")) || Name.Contains(TEXT("Spear")) ||
+					Name.Contains(TEXT("Zeushammer"));  // two-handed in its def: the game carries it on the back
 				(bLong ? WantBacks : WantHips) += 1;
 			}
 			const bool bAllHolstered = W->GetReady(Thing) < 0.01f;

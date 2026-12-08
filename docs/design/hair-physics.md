@@ -510,4 +510,9 @@ blond, honey, sun-kissed, strawberry blond, ash brown, chestnut, auburn, white).
 
 **Pigtails** (women): `Twintails` in `hair_styles.json`, a ponytail gather split in two (`gather.twin`: each strand
 combed to the band on its own side of the head, 0.9 skull radii out and 0.3 back, hanging to mid back); the far wig is the
-ponytail's.
+ponytail's. Strands that miss their own band join the tail once near it or after 25 cm (before, they steered off
+sideways like wings). It grows in 4 to 5 minutes alone. `grow_hair.py --styles` now keeps the other styles in grooms.json.
+
+The material's ends and streaks only show with its `Ombre` and `Highlights` switches at 1 (both 0 by default, so the first
+version did nothing). A dye multiplies the hair's own colour, so dark hair is bleached first (melanin at most 0.08, no
+redness) and the dye then shows as itself, like real dyed hair.

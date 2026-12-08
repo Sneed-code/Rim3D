@@ -121,7 +121,12 @@ only the 13 made expressions. Pawns still show captured emotions by mood in play
   `metahuman-eyes`, `MI_MH_EyeReal`), its texture coordinates moved from MakeHuman's eye layout to MetaHuman's. The first
   version moved only the explicit coordinate nodes; seven texture samples that read UV 0 by themselves (the refraction's
   mid-plane displacement and eye direction maps, the baked sclera and others) still read MakeHuman's layout, which made
-  the eyes pink and blank (eyes1). Now they get the moved coordinates too.
+  the eyes pink and blank (eyes1). Now they get the moved coordinates too. MakeHuman's eye also has a cornea shell over
+  the eyeball, its coordinates on the blue disc in the texture's corner; MetaHuman's eye draws its own cornea, and on the
+  shell it painted solid white over the iris. The material sinks that shell 1.5 cm inside the eyeball (a world position
+  offset through its material attributes), so the iris and pupil show. The eye shader compiles for minutes the first time;
+  until then the engine shows a grey eye.
+- The three boxes sit one per line (side by side, the second label folded a letter at a time and left a big gap).
 - 13 more made expressions (`PawnExpressions.h`, `CreatorExpressions`): laugh, smirk, contempt, wink, kiss, confused,
   suspicious, bored, tired, determined, shocked, flirty, crying. MetaHuman ships only those six loops, so new emotions are
   made ones (ARKit curves, so they play on either set of shapes).

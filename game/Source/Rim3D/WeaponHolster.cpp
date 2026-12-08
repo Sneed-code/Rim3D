@@ -331,6 +331,28 @@ namespace WeaponHolster
 			LocalThin = -ThinAxis;
 		}
 		const FQuat Turn = HolsterTurn(LocalUp, LocalThin, WorldUp, Outward);
+		if (!bBack)
+		{
+			// The lean above only counts the length: the whole turned box (a guard's width, a grip's depth) keeps its lowest
+			// corner within HolsterHipLowestCm of the pelvis, lifted if it would hang lower (smoke holsters: a gladius and a
+			// plasma sword hung 50 cm below the pelvis).
+			// Along the hips' own up, then straight down too (bent over at work the hips tip forward and the point dips lower).
+			const double Limit = HolsterHipLowestCm * Body.Scale;
+			for (const FVector& Along : {Body.HipUp, FVector::UpVector})
+			{
+				double Lowest = 1.0e9;
+				for (int32 Corner = 0; Corner < 8; ++Corner)
+				{
+					const FVector P((Corner & 1) ? Box.Max.X : Box.Min.X, (Corner & 2) ? Box.Max.Y : Box.Min.Y, (Corner & 4) ? Box.Max.Z : Box.Min.Z);
+					Lowest = FMath::Min(Lowest, FVector::DotProduct(Turn.RotateVector((P - Centre) * Size), Along));
+				}
+				const double Drop = FVector::DotProduct(Body.PelvisAt - At, Along) - Lowest;
+				if (Drop > Limit)
+				{
+					At += Along * (Drop - Limit);
+				}
+			}
+		}
 		// The box's middle lands on `At`.
 		const FVector Origin = At - Turn.RotateVector(Centre * Size);
 		return FTransform(Turn, Origin, FVector(Size));
