@@ -1,6 +1,17 @@
 # Status
 
-Updated 2026-12-07.
+Updated 2026-12-08.
+
+Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
+(the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;
+`Rim3D.cpp` now collapses the overlay from PreLoadMap until the new world has drawn a fresh frame). **Shot pawns never lift
+a hand to the wound** (the hit layer's patching hand reach is gone; patching is a slight bend, none for the head).
+**Strand hair**: steadier damping/friction while moving (`Pawns.StrandHairMoveDamping/MoveFriction`), settling eases out
+instead of dropping on every idle sway, wider stillness thresholds, always LOD 0 (Unreal's screen-size LOD swaps rebuilt the
+simulation), and armour garments (vests, flak, plate) grow the hair's collision up to 11 cm out so long hair lies on them.
+**No flicker**: part-built buildings' ghosts stand a hair outside the frame, see-through draw order fixed (zones, floor
+plans, plans, cursor ghost), footprint and blueprint part outlines inset so different colours never share an edge, the
+walking-view build cursor always uses the sim's ground pick, and the floor cursor ghost lies over the highest corner.
 
 Combat polish and body weights (sneed, 2026-12-07; sim, Unreal, data, tools; `bows.md`, `body-weights.md`): **every bow**
 puts the next arrow in the hand nock first, and the hand carries it back to the set; a click during that draws as soon as
@@ -8,7 +19,7 @@ it is on the string. **The pila** flies flat past its range (a 10 m throw hits),
 momentum (stagger, corpse and wreck shoves) and has its own sounds, steel on a mech's plates too. **Gun range**: Space
 after dying starts the range again. **One-hand weapons**: the last blow of the string does 50% more. **Blunt hits on
 flesh** play one of 6 meaty thuds, only on contact. **Pistol**: steadier move to aim, support hand higher and on the grip.
-**Minigun** at rest: left arm out of the body. **Hair**: breathing and idle sway no longer wake the settled hair. **Jet
+**Minigun** at rest: left arm out of the body. **Jet
 pack**: harness straps cut off, pack stays where it was on the back. **Pump shotgun**: the view comes back from the kick
 slowly. **Mech wrecks are solid** for their lying size. **Weights**: every race has `race.massKg`
 (`ColonySim/BodyMass.h`); ragdolls, wreck ragdolls, blasts and hits use them without touching motion.

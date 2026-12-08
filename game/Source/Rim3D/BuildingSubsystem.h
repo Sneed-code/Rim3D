@@ -153,6 +153,7 @@ private:
 		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
 		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
 		bool bNoOutline = false;
+		bool bFloorPlan = false;  // building.floorPlan: a floor's plan, a thin slab on the ground
 		/** Joins the walls, doors and rock beside it (visual.link, L4): drawn as a post with an arm to each, `LinkThicknessCm` thick. */
 		bool bLink = false;
 		float LinkThicknessCm = 50.0f;
