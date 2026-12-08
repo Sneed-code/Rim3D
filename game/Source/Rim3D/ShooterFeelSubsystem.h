@@ -229,6 +229,8 @@ private:
 	int32 ModelsDrawn = 0;
 	int32 ExplosionsSeen = 0;
 	int32 ShotsFelt = 0;
+	/** World seconds of the controlled pawn's last shot: quick shots shake less each, so sustained fire is a steady rumble. */
+	float LastShotFeltAt = -1.0f;
 	int32 HitsFelt = 0;
 	int32 DebrisMade = 0;
 	float DebrisLowestCm = 0.0f;

@@ -169,6 +169,9 @@ public:
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
 	int32 GetArrowsLodged() const { return ArrowsLodged; }
 	int32 GetArrowsGlanced() const { return ArrowsGlanced; }
+	/** Missed arrows that skidded off a surface too shallow to stick in, and ones that flew on past where the sim ended them. */
+	int32 GetArrowsSkidded() const { return ArrowsSkidded; }
+	int32 GetArrowsFlownOn() const { return ArrowsFlownOn; }
 	int32 GetPilasFromHand() const { return PilasFromHand; }
 	int32 GetArrowsSnapped() const { return ArrowsSnapped; }
 	int32 GetChargeFxFrames() const { return ChargeFxFrames; }
@@ -447,7 +450,13 @@ private:
 		bool bPiece = false;   // the snapped-off rear (it keeps its fletching end)
 		float CheckIn = 0.0f;  // till the next look for something in the shaft's way
 		float InSeconds = 0.0f; // how long it stays in the body (0: FightLodgedSeconds)
+		bool bFlying = false;  // loose and still flying point first (turns with its flight, may stick where it lands)
+		uint8 Bounces = 0;     // how often it has bounced off the ground
 	};
+	/** An arrow or pila that missed the bodies: stuck where its point meets the ground or a wall steeply enough, else loose
+	 *  under gravity (sneed 2026-12-08), flying on, skidding, bouncing, lying where it comes to rest. */
+	void StickOrLooseArrow(const FFightTracer& Tracer);
+	void AddStuckArrow(int32 Model, const FVector& Point, const FVector& Dir, float TipCm);
 	void LodgeArrow(const FFightTracer& Tracer);
 	/** A body hit that didn't lodge (the pila half the time): it glances off where it struck and falls to the ground. */
 	void DropGlancedArrow(const FFightTracer& Tracer);
@@ -514,6 +523,8 @@ private:
 	TArray<FLodgedArrow> LodgedArrows;
 	int32 ArrowsLodged = 0;
 	int32 ArrowsGlanced = 0;
+	int32 ArrowsSkidded = 0;
+	int32 ArrowsFlownOn = 0;
 	int32 PilasFromHand = 0;
 	int32 ArrowsSnapped = 0;
 	int32 ArrowsDrawn = 0;

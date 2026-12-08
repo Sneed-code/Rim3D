@@ -419,6 +419,10 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 	switch (Event.type)
 	{
 		case colony::EventType::CommandFailed:
+			if (USimSubsystem::IsQuietFailure(Event.message))
+			{
+				break;
+			}
 			AddAlert(TEXT("Order refused"), TEXT("Refused"), FString::Printf(TEXT("Refused: %s"), UTF8_TO_TCHAR(Event.message.c_str())), 1);
 			break;
 		case colony::EventType::PawnDied:

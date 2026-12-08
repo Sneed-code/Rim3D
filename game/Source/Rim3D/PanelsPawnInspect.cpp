@@ -475,21 +475,12 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 	const colony::Colonist& Colonist = *ColonistPtr;
 	UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
 	UOrdersSubsystem* Orders = World->GetSubsystem<UOrdersSubsystem>();
-	// Newly picked: whatever was open on the bar (the Build menu, Work, Animals...) closes, so the box shows (sneed 2026-12-05).
+	// Picking a colonist leaves an open bar window (the Build menu, Work, Animals...) open (sneed 2026-12-07: picking
+	// "minimised the UI"); while one is open the overseer's small box shows them top right instead.
 	if (LastInspected != View.id)
 	{
 		LastInspected = View.id;
-		if (Hud && Hud->GetOpenTab() != EHudTab::None)
-		{
-			Hud->CloseTabs();
-		}
-		if (Orders && Orders->IsBuildMenuOpen())
-		{
-			Orders->SetBuildMenuOpen(false);
-		}
-		Tab = EColonyTab::None;
 	}
-	// Opened again on purpose afterwards, a bar window is in front: the box waits under it.
 	if ((Hud && Hud->GetOpenTab() != EHudTab::None) || (Orders && Orders->IsBuildMenuOpen()) || Tab != EColonyTab::None)
 	{
 		return;
@@ -929,11 +920,65 @@ void UPanelsSubsystem::DrawPawnBio(USimSubsystem& Bridge, const colony::ThingVie
 		ImGui::TableNextColumn();
 		const float NameWide = 120.0f * Scale * Grow;
 		const float Flame = ImGui::GetTextLineHeight();
-		const float BarWide = ImGui::GetContentRegionAvail().x - NameWide - Flame - 12.0f * Scale;
+		const float ColumnWide = ImGui::GetContentRegionAvail().x;
+		const float BarWide = ColumnWide - NameWide - Flame - 12.0f * Scale;
+		// Show XP (sneed 2026-12-07): a thin bar under each name, as wide as the names' column, for the experience towards the
+		// next level; hovering a skill tells the numbers.
+		ImGui::Checkbox("Show XP##PawnSkillXp", &bShowSkillXp);
+		const colony::SkillRules& Rules = Sim.jobs().skillRules();
 		for (const colony::SkillRecord& Skill : Colonist.skills)
 		{
 			const colony::Def* SkillDef = Defs.find("Skills", Skill.def);
-			PiText(PiCap(SkillDef ? SkillDef->label() : Skill.def), Skill.disabled ? ColonyHud::TextFaint() : ColonyHud::TextMain());
+			const FString SkillName = PiCap(SkillDef ? SkillDef->label() : Skill.def);
+			const ImVec2 RowMin = ImGui::GetCursorScreenPos();
+			PiText(SkillName, Skill.disabled ? ColonyHud::TextFaint() : ColonyHud::TextMain());
+			const float RowBottom = ImGui::GetItemRectMax().y;
+			const int32 MaxLevel = Rules.maxLevel();
+			const double Need = Rules.xpToNextLevel.empty() ? 0.0
+				: Rules.xpToNextLevel[static_cast<size_t>(FMath::Clamp(Skill.level, 0, FMath::Max(0, MaxLevel)))];
+			const float Fill = Need > 0.0 ? FMath::Clamp(static_cast<float>(static_cast<double>(Skill.xp) / Need), 0.0f, 1.0f) : 0.0f;
+			if (bShowSkillXp && !Skill.disabled)
+			{
+				ImDrawList* Under = ImGui::GetWindowDrawList();
+				const float Thick = FMath::Max(2.0f, 2.0f * Scale);
+				const float Left = RowMin.x;
+				const float Wide = NameWide - 10.0f * Scale;
+				Under->AddRectFilled(ImVec2(Left, RowBottom - Thick), ImVec2(Left + Wide, RowBottom), IM_COL32(40, 46, 44, 200));
+				Under->AddRectFilled(ImVec2(Left, RowBottom - Thick), ImVec2(Left + Wide * Fill, RowBottom), ImGui::GetColorU32(ColonyHud::Accent()));
+			}
+			if (ImGui::IsMouseHoveringRect(RowMin, ImVec2(RowMin.x + ColumnWide, RowBottom)))
+			{
+				ImGui::BeginTooltip();
+				ImGui::TextColored(ColonyHud::Accent(), "%s: level %d", TCHAR_TO_UTF8(*SkillName), Skill.level);
+				if (Skill.disabled)
+				{
+					ImGui::TextColored(ColonyHud::TextDim(), "Can't do this work: learns nothing.");
+				}
+				else
+				{
+					if (Skill.level >= MaxLevel && MaxLevel > 0)
+					{
+						ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Top level. Experience %.0f / %.0f keeps it from slipping."), Skill.xp, Need)));
+					}
+					else
+					{
+						ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Experience %.0f / %.0f to level %d"), Skill.xp, Need, Skill.level + 1)));
+					}
+					const int32 PassionIndex = static_cast<int32>(Skill.passion);
+					const double Learn = Rules.passionLearn[FMath::Clamp(PassionIndex, 0, 2)];
+					const TCHAR* PassionWord = Skill.passion == colony::Passion::Major ? TEXT("burning passion") : Skill.passion == colony::Passion::Minor ? TEXT("interested") : TEXT("no passion");
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Learns at %.0f%% (%s)"), Learn * 100.0, PassionWord)));
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Learned today: %.0f (slows to %.0f%% after %.0f)"), Skill.xpToday, Rules.xpFactorOverCap * 100.0, Rules.dailyXpSoftCap)));
+					ImGui::TextColored(ColonyHud::TextDim(), "Doing the work this skill is for raises it a little every second.");
+				}
+				if (SkillDef && !SkillDef->text("description").empty())
+				{
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+					ImGui::TextColored(ColonyHud::TextDim(), "%s", SkillDef->text("description").c_str());
+					ImGui::PopTextWrapPos();
+				}
+				ImGui::EndTooltip();
+			}
 			ImGui::SameLine(NameWide);
 			const ImVec2 FlameAt = ImGui::GetCursorScreenPos();
 			ImGui::Dummy(ImVec2(Flame, Flame));

@@ -9,8 +9,8 @@
 //   point stays ahead of the grip); the arrow lies from the nock across the arrow shelf.
 // - Loosed (the sim's ShotFired): the string snaps straight and shivers a moment, the nocked arrow is gone (the flying
 //   one is UFightSubsystem's tracer model, starting at the nocked arrow's point).
-// - The next arrow: hidden while the hand goes back for it, then in the string hand, then laid onto the string, over
-//   the sim's cooldown or reload.
+// - The next arrow: hidden while the hand goes back for it, then in the string hand until the hand takes the string
+//   (it never goes onto the string ahead of the fingers), over the sim's cooldown or reload.
 
 #include "WeaponDrawSubsystem.h"
 
@@ -69,10 +69,9 @@ namespace
 	constexpr float BowShiverSeconds = 0.35f;
 	constexpr float BowShiverHz = 11.0f;
 	constexpr float BowShiverShare = 0.07f;
-	/** The next arrow over the wait for it (0 to 1): hidden until the first, in the string hand until the second, laid on
-	 *  the string by the end. */
+	/** The next arrow over the wait for it (0 to 1): hidden while the hand goes to the quiver, then in the string hand
+	 *  until the hand takes the string. */
 	constexpr float BowArrowInHandAt = 0.4f;
-	constexpr float BowArrowToStringAt = 0.78f;
 	/** After a shot the snapshot can still say loaded for a moment: the arrow stays gone at least this long (seconds). */
 	constexpr float BowGoneAtLeast = 0.15f;
 
@@ -413,23 +412,31 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	{
 		ArrowShown = 0;  // slung or on its way: the arrows are in the quiver
 	}
-	else if (bLoaded)
+	else if (bHand && (bLoaded || Wait >= BowArrowInHandAt))
 	{
-		ArrowShown = 1;
-	}
-	else if (Wait >= BowArrowInHandAt && bHand)
-	{
-		// In the string hand, along the forearm (fetched from over the shoulder), then laid onto the string.
+		// In the string hand from the quiver until it is loosed (sneed 2026-12-08: "the arrow still flows just before the
+		// arm goes back to put it in position ... it's just in the hand the whole time until release"): held along the
+		// forearm, and onto the string only as the hand takes the string, so it never goes ahead of the fingers.
 		FVector ForeArm = FVector::ZeroVector;
 		if (Mesh && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
 		{
 			ForeArm = BodyWorld.InverseTransformVector(HandWorld - Mesh->GetSocketLocation(TEXT("lowerarm_r"))).GetSafeNormal();
 		}
 		const FVector HeldDir = ForeArm.IsNearlyZero() ? ArrowDir : ForeArm;
-		const float Lay = Wait < BowArrowToStringAt ? 0.0f : MeleePose::EaseInOut((Wait - BowArrowToStringAt) / (1.0f - BowArrowToStringAt));
-		ArrowNock = FMath::Lerp(Hand, NockRest, static_cast<double>(Lay));
-		ArrowDir = FMath::Lerp(HeldDir, (Shelf - NockRest).GetSafeNormal(), static_cast<double>(Lay)).GetSafeNormal();
-		ArrowShown = 2;
+		// The hand itself is already carried to the string by its reach (weight EaseInOut(BowHook)), so the arrow rides
+		// the fingers and only settles exactly onto the nock as the reach completes.
+		const float Lay = bLoaded ? FMath::Pow(MeleePose::EaseInOut(Shown.BowHook), 4.0f) : 0.0f;
+		ArrowNock = FMath::Lerp(Hand, Nock, static_cast<double>(Lay));
+		ArrowDir = FMath::Lerp(HeldDir, ArrowDir, static_cast<double>(Lay)).GetSafeNormal();
+		if (ArrowDir.IsNearlyZero())
+		{
+			ArrowDir = FVector::UpVector;
+		}
+		ArrowShown = Lay >= 0.999f ? 1 : 2;
+	}
+	else if (bLoaded)
+	{
+		ArrowShown = 1;  // no string hand to hold it (a body without one): nocked
 	}
 	Shown.BowArrowShown = ArrowShown;
 	if (ArrowShown != 0)
