@@ -561,6 +561,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
 
         // The nearest pawns on the same level.
         int count = 0;
+        // Wrecks near it it can't walk into (solidBody_), as posts like trunks; ones it is already inside (its own carried
+        // load, a wreck that fell on it) are left alone so it walks out.
+        constexpr int kMoveMaxWrecks = 8;
+        MoveTrunk wrecks[kMoveMaxWrecks];
+        int wreckCount = 0;
         const int bx = a.bucket % bucketsX;
         const int by = a.bucket / bucketsX;
         for (int cy = std::max(by - 1, 0); cy <= std::min(by + 1, bucketsY - 1); ++cy) {
@@ -581,6 +586,12 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                         continue;
                     }
                     if (o.vx == 0.0f && o.vy == 0.0f && reg.all_of<Health>(o.entity) && reg.get<Health>(o.entity).movingFactor <= 0.0f) {
+                        if (const float solid = solidBody_ ? solidBody_(o.entity) : 0.0f; solid > 0.0f && wreckCount < kMoveMaxWrecks) {
+                            const float wreckReach = kTrunkBodyRadius + solid;
+                            if (n.dist2 >= wreckReach * wreckReach) {
+                                wrecks[wreckCount++] = MoveTrunk{n.px, n.py, solid};
+                            }
+                        }
                         // A downed pawn or a corpse lies on the ground and is stepped over, as in RimWorld (and so is the one a
                         // pawn carries, lying exactly where it stands). Three downed in a doorway held a doctor for 637 minutes.
                         continue;
@@ -660,6 +671,28 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 }
                 vx = post.px + nx / d * trunkReach;
                 vy = post.py + ny / d * trunkReach;
+            }
+        };
+
+        // A wreck: the part of a step going into it is taken off, so the body slides round its edge.
+        const auto slideOffWrecks = [&](float& vx, float& vy) {
+            for (int k = 0; k < wreckCount; ++k) {
+                const MoveTrunk& post = wrecks[k];
+                const float wreckReach = kTrunkBodyRadius + post.radius;
+                const float nx = vx - post.px;
+                const float ny = vy - post.py;
+                const float d2 = nx * nx + ny * ny;
+                if (d2 >= wreckReach * wreckReach) {
+                    continue;
+                }
+                const float d = std::sqrt(d2);
+                if (d < 1.0e-6f) {
+                    vx = 0.0f;
+                    vy = 0.0f;
+                    continue;
+                }
+                vx = post.px + nx / d * wreckReach;
+                vy = post.py + ny / d * wreckReach;
             }
         };
 
@@ -765,6 +798,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             float nvy = a.vy + dvy;
             // Against a trunk, judged by the slide it comes to, so a walker pressed against the bark slides on round it.
             slideOffTrunks(nvx, nvy);
+            slideOffWrecks(nvx, nvy);
 
             float cost = ((nvx - wantX) * (nvx - wantX) + (nvy - wantY) * (nvy - wantY)) / (base * base);
             const int steps = turn < 0 ? -turn : turn;
@@ -855,6 +889,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         }
         // Trunks are solid (docs/design/structure-damage.md): never into the bark.
         slideOffTrunks(bestVx, bestVy);
+        slideOffWrecks(bestVx, bestVy);
         // The wall costs only steer, so a pawn squeezed by others (or walking through them) could still be pushed into a
         // wall's cell and be shut in there for good, starving (found by the year run). Never into a cell it cannot stand in:
         // keep the part along one axis that stays out, else stand still.

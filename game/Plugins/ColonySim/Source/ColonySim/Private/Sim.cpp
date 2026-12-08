@@ -447,6 +447,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return static_cast<float>(defs_->get(things_->registry().get<Thing>(pawn).def).number("race.baseBodySize", 1.0));
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
+    movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
     movement_->setDoorSpeed([this](Entity door) {
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;

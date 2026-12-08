@@ -116,10 +116,10 @@
     "reload": "Mixamo/Firearms/A_Reload",
     "fpStance": "PistolAim/A_PistolAim",
     "holster": "RightHip",
-    "support": [2, -3, -3],
+    "support": [2, -3, 0],
     "offTurn": [68, 0, 135],
     "places": {
-      "ready": {"anchor": "Chest", "at": [26, 6, -22], "turn": [-40, 0, 0]},
+      "ready": {"anchor": "Chest", "at": [19, 5, -20], "turn": [-40, 0, 0]},
       "aim": {"anchor": "Head", "point": "Sight", "at": [40, 3, 6], "turn": [0, 0, 0]},
       "fpReady": {"anchor": "View", "point": "Sight", "at": [30, 10, -12], "turn": [0, 0, 0]},
       "fpAim": {"anchor": "View", "point": "Sight", "at": [34, 0, 0], "turn": [0, 0, 0]}

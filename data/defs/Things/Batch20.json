@@ -17,7 +17,7 @@
   "race": {
    "body": "QuadrupedAnimal",
    "hitboxes": "CentipedeHitboxes",
-   "baseBodySize": 2.0,
+   "baseBodySize": 2.0, "massKg": 950,
    "baseHealthScale": 2.6,
    "lifeExpectancy": 3,
    "diet": "Carnivore",

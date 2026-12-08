@@ -661,3 +661,70 @@ TEST_CASE("Bows: the player's arrow goes where the crosshair is, near and far, a
         }
     }
 }
+
+TEST_CASE("Pila: the player's throw at a far crosshair flies flat past a near target, never lobbed") {
+    // sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away from me". With the crosshair on the ground
+    // behind the target (past the pila's reach) it used to go up at 45 degrees; now it flies along the line, dropping.
+    auto sim = gtSim();
+    const Entity thrower = gtPawn(*sim, 30, 40, "Gun_Pila");
+    const Position& p = sim->things().registry().get<Position>(thrower);
+    const float startX = p.x;
+    const float ground = sim->map().heightAt(p.x + 10.0f, p.y);
+    ShootCommand c{thrower, kNoEntity, p.x + 60.0f, p.y, sim->map().heightAt(p.x + 60.0f, p.y) + 1.2f, true};
+    sim->submit(c);
+    Entity pila = kNoEntity;
+    float passZ = -100.0f;
+    float lastX = startX, lastZ = 0.0f;
+    for (int i = 0; i < 400 && passZ < -99.0f; ++i) {
+        sim->step();
+        if (pila == kNoEntity) {
+            const std::vector<Entity> flying = gtProjectiles(*sim);
+            if (!flying.empty()) {
+                pila = flying.front();
+                lastX = sim->things().registry().get<Projectile>(pila).x;
+                lastZ = sim->things().registry().get<Projectile>(pila).z;
+            }
+            continue;
+        }
+        if (!sim->things().registry().valid(pila) || !sim->things().registry().all_of<Projectile>(pila)) {
+            break;
+        }
+        const Projectile& pr = sim->things().registry().get<Projectile>(pila);
+        if (pr.x >= startX + 10.0f) {
+            passZ = lastZ + (pr.z - lastZ) * (startX + 10.0f - lastX) / std::max(1e-4f, pr.x - lastX);
+        }
+        lastX = pr.x;
+        lastZ = pr.z;
+    }
+    CHECK(pila != kNoEntity);
+    INFO("passes 10 m out at " << passZ - ground << " m above the ground");
+    CHECK(passZ > -99.0f);
+    CHECK(passZ - ground < 2.5f);
+}
+
+TEST_CASE("Recoil: the pump shotgun's kick wears off slowly, not in a flick") {
+    // sneed 2026-12-07: "pump shotgun's recoil is good but it flicks down instantly ... make it slower".
+    auto sim = gtSim();
+    const Entity shooter = gtPawn(*sim, 30, 40, "Gun_PumpShotgun");
+    const Position& p = sim->things().registry().get<Position>(shooter);
+    sim->submit(ShootCommand{shooter, kNoEntity, p.x + 10.0f, p.y, sim->map().heightAt(p.x + 10.0f, p.y) + 1.2f, true});
+    float peak = 0.0f;
+    int peakAt = -1;
+    float later = 0.0f;
+    for (int i = 0; i < 120; ++i) {
+        sim->step();
+        float up = 0.0f;
+        float side = 0.0f;
+        sim->combat().kickOf(shooter, up, side);
+        if (up > peak) {
+            peak = up;
+            peakAt = i;
+        }
+        if (peakAt >= 0 && i == peakAt + 20) {
+            later = up;
+        }
+    }
+    CHECK(peak > 0.0f);
+    // 20 steps (two thirds of a real second) on, most of it is still there (at the rules' pace it would be gone).
+    CHECK(later > peak * 0.4f);
+}

@@ -6,6 +6,7 @@
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 
+#include "ColonySim/BodyMass.h"
 #include "ColonySim/Parkour.h"
 
 #include "GoreGibActor.h"
@@ -159,6 +160,11 @@ namespace
 	constexpr float FightRagdollHitPerDamage = 40.0f;
 	constexpr float FightRagdollHitMin = 250.0f;
 	constexpr float FightRagdollHitMax = 900.0f;
+	// A heavy thrown weapon's knock (body-weights.md): the velocity its momentum gives the struck body, m/s. At this much a
+	// person staggers whatever the sim says; this much is a full flinch; a machine's jolt grows by this per m/s.
+	constexpr float FightMomentumStaggerMs = 0.6f;
+	constexpr float FightMomentumFullReactMs = 0.8f;
+	constexpr float FightMomentumJoltPerMs = 2.0f;
 	// A shot or blow on the soft flesh (MakeHuman's jiggle bones): the velocity kick, cm/s per point of damage, its
 	// bounds, and how far round the hit it reaches (cm). The creator's club gives about 300 at 40 cm.
 	constexpr float FightFleshKickPerDamage = 30.0f;
@@ -1605,7 +1611,11 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					{
 						if (ASimAnimalActor* Machine = Machines->FindAnimal(Tracer.Target))
 						{
-							Machine->Jolt(Dir, FMath::Clamp(Tracer.Amount / 20.0f, 0.2f, 1.5f) * (Kind == EMachineHit::Blunt ? 1.6f : 1.0f));
+							// A heavy pila knocks even a machine (its momentum against the machine's weight; a 240 kg scyther
+							// takes about 0.3 m/s from one).
+							const float MachineKg = colony::bodyMassKg(MachineBridge->GetDefs()->get(Struck->def));
+							const float Shove = Tracer.MomentumKgMs > 0.0f ? FMath::Clamp(Tracer.MomentumKgMs / MachineKg * FightMomentumJoltPerMs, 0.0f, 1.5f) : 0.0f;
+							Machine->Jolt(Dir, FMath::Clamp(Tracer.Amount / 20.0f, 0.2f, 1.5f) * (Kind == EMachineHit::Blunt ? 1.6f : 1.0f) + Shove);
 						}
 					}
 					break;
@@ -1622,12 +1632,19 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 				SpawnBurst(EFightParticle::Blood, At, Back + FVector::UpVector * 0.3f, FMath::RoundToInt(8.0f * Wound), 200.0f, 0.6f, 4.0f, 0.6f, 980.0f);
 				SpawnBurst(EFightParticle::Blood, At, Dir, 14, 110.0f, 0.9f, 6.0f, 0.45f, 120.0f);
 			}
-			const float Strength = FMath::Clamp(Tracer.Amount / 20.0f, 0.35f, 1.0f);
+			float Strength = FMath::Clamp(Tracer.Amount / 20.0f, 0.35f, 1.0f);
+			// The velocity a heavy thrown weapon gives the body it strikes (m/s): a pila into a 70 kg person, about 1.
 			const USimSubsystem* StaggerBridge = BridgeSource.Get();
 			const colony::ThingView* HitView = StaggerBridge && StaggerBridge->GetSim() ? StaggerBridge->GetCurrentSnapshot().find(Tracer.Target) : nullptr;
 			if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
 			{
 				ASimPawnActor* Actor = Pawns->FindPawn(Tracer.Target);
+				float Knock = 0.0f;
+				if (Actor && Tracer.MomentumKgMs > 0.0f && StaggerBridge && StaggerBridge->GetDefs() && HitView && HitView->def.valid())
+				{
+					Knock = Tracer.MomentumKgMs / colony::bodyMassKg(StaggerBridge->GetDefs()->get(HitView->def), Actor->GetBodyScale());
+					Strength = FMath::Max(Strength, FMath::Clamp(Knock / FightMomentumFullReactMs, 0.0f, 1.0f));
+				}
 				if (Actor)
 				{
 					// The struck zone is knocked along the hit and wobbles back, whatever else the body does: small hits
@@ -1644,7 +1661,7 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					// Not over a clip the sim plays on the whole body (an attack, its own stagger, a get-up): a second clip on
 					// top restarted every hit and the body flickered (sneed 2026-11-28); the lean below still shows the hit.
 					if (HitView && !HitView->downed && !HitView->dead && !Actor->IsInWholeBodyClip() &&
-						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit))
+						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit || Knock >= FightMomentumStaggerMs))
 					{
 						++HitClipsPlayed;
 					}
@@ -1665,6 +1682,7 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					{
 						const float JoltSpeed = FMath::Clamp(Tracer.Amount * FightRagdollHitPerDamage, FightRagdollHitMin, FightRagdollHitMax);
 						Actor->PushRagdollAt(At, (Dir.GetSafeNormal() + FVector::UpVector * 0.35f).GetSafeNormal() * JoltSpeed);
+						Actor->PushRagdollMomentum(Dir + FVector::UpVector * 0.2f, Tracer.MomentumKgMs);
 						++RagdollHitPushes;
 					}
 					// The soft flesh where it landed jiggles, the living and the dead alike (sneed 2026-11-27).
@@ -1954,6 +1972,10 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
 				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
 				Tracer.BaseDamage = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.damageAmountBase", 0.0));
+				// A heavy thrown weapon's push (sneed 2026-12-07: the pila "is strong like 5 kg at that m/s"): its weight
+				// (`projectile.massKg`) times the speed it flies at, kg m/s.
+				Tracer.MomentumKgMs = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.massKg", 0.0)) *
+					FVector(Found->vx, Found->vy, Found->vz).Size();
 				Tracer.LodgeChance = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.lodgeChance", 1.0));
 				Tracer.LodgeSeconds = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.lodgeSeconds", 0.0));
 				if (ArrowModels.IsValidIndex(Tracer.Model) && ArrowModels[Tracer.Model].Get() && ArrowModels[Tracer.Model].Get()->GetStaticMesh())
@@ -2815,6 +2837,10 @@ void UFightSubsystem::SyncPawns()
 			{
 				Impulse = (Flung->Key + FVector(0.0, 0.0, FightExecuteLift)) * FightExecuteImpulse;
 			}
+			if (Bridge->GetDefs() && View.def.valid())
+			{
+				Actor->SetBodyMassKg(colony::bodyMassKg(Bridge->GetDefs()->get(View.def), Actor->GetBodyScale()));  // body-weights.md
+			}
 			Actor->StartRagdoll(Impulse);
 			if (Actor->IsRagdoll())
 			{
@@ -3399,8 +3425,20 @@ void UFightSubsystem::UpdatePlayerInput()
 		const USimSubsystem* ChargeBridge = BridgeSource.Get();
 		const bool bReady = ChargeBridge->GetSim()->combat().shotReadyIn(Protagonist->GetControlled()) <= 0;
 		const float ForceAt = static_cast<float>(ChargeDef->number("charge.forceSeconds", 4.0));
-		if (IsDown(PC, ERim3DAction::Attack) && bReady && ChargeBridge->GetSpeed() != 0 && !bBowLetDown)
+		// A bow clicked while the next arrow is still coming (sneed 2026-12-07): it draws as soon as the arrow is on the string.
+		const bool bBowCharge = ChargeDef->number("charge.drawSeconds", 0.0) > 0.0;
+		if (bBowCharge && !bReady && WasPressed(PC, ERim3DAction::Attack))
 		{
+			bBowClickQueued = true;
+		}
+		if (!bBowCharge || bBowLetDown)
+		{
+			bBowClickQueued = false;
+		}
+		const bool bQueuedNow = bBowClickQueued && bReady && ChargeHeld < 0.0f;
+		if ((IsDown(PC, ERim3DAction::Attack) || bQueuedNow) && bReady && ChargeBridge->GetSpeed() != 0 && !bBowLetDown)
+		{
+			bBowClickQueued = false;
 			if (ChargeHeld < 0.0f)
 			{
 				ChargeHeld = 0.0f;

@@ -126,7 +126,8 @@ def pickProblems(picks, cues):
     problems = ["sound_picks.json names unknown cue " + c for c in picks["cues"] if c not in cues]
     listed = {"freesound/%d.mp3" % row[0] for row in freesoundRows()}
     for c, pick in picks["cues"].items():
-        for f in pick["files"]:
+        named = list(pick["files"]) + [v[k] for v in pick.get("variants", []) for k in ("file", "layer") if k in v]
+        for f in named:
             if f.startswith("freesound/") and f not in listed:
                 problems.append("sound_picks.json cue %s names %s, which sound_freesound.json does not list" % (c, f))
     return problems
@@ -181,6 +182,29 @@ def cutOne(ffmpeg, src, out, channels, pick, music):
         cutOne(ffmpeg, src, out, channels, dict(pick, trimSilence=False), music)
 
 
+def cutVariant(ffmpeg, v, out, channels, pick):
+    """One made variety: `file` with `layer` mixed under it (both trimmed to start at once), then cut. 0 if missing."""
+    main = expand([v["file"]])
+    if not main:
+        return 0
+    src = main[0]
+    if v.get("layer"):
+        layer = expand([v["layer"]])
+        if layer:
+            mixed = out + ".mix.wav"
+            trim = "silenceremove=start_periods=1:start_threshold=-45dB"
+            graph = "[0:a]%s,aformat=channel_layouts=mono[a];[1:a]%s,aformat=channel_layouts=mono,volume=%gdB[b];[a][b]amix=inputs=2:duration=longest:normalize=0" % (
+                trim, trim, float(v.get("layerGain", 0.0)))
+            subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-i", layer[0], "-filter_complex", graph,
+                            "-ar", "44100", "-c:a", "pcm_s16le", mixed], check=True)
+            src = mixed
+    own = dict(pick, filter=list(pick.get("filter", [])) + list(v.get("filter", [])))
+    cutOne(ffmpeg, src, out, channels, own, False)
+    if src.endswith(".mix.wav"):
+        Path(src).unlink(missing_ok=True)
+    return 1
+
+
 def wavFrames(path):
     """Sample frames in a WAV we wrote (0 if unreadable)."""
     try:
@@ -212,6 +236,12 @@ def cut():
         out.mkdir(parents=True, exist_ok=True)
         channels = 2 if cues[name]["range"] == 0 else 1  # heard everywhere: stereo; with a place: mono
         pick = dict(pick, loop=pick.get("loop", cues[name]["loop"]))
+        if pick.get("variants"):
+            # Made varieties (sneed 2026-12-07, "make a few varieties"): each one a recording with another laid under it
+            # (`layer`, `layerGain` dB), then its own extra filters, cut like any other.
+            for i, v in enumerate(pick["variants"][:8]):
+                made += cutVariant(ffmpeg, v, str(out / ("%d.wav" % i)), channels, pick)
+            continue
         for i, f in enumerate(files[:8]):
             cutOne(ffmpeg, f, str(out / ("%d.wav" % i)), channels, pick, False)
             made += 1

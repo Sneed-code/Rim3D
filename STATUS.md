@@ -24,6 +24,17 @@ simulation), and armour garments (vests, flak, plate) grow the hair's collision 
 plans, plans, cursor ghost), footprint and blueprint part outlines inset so different colours never share an edge, the
 walking-view build cursor always uses the sim's ground pick, and the floor cursor ghost lies over the highest corner.
 
+Combat polish and body weights (sneed, 2026-12-07; sim, Unreal, data, tools; `bows.md`, `body-weights.md`): **every bow**
+puts the next arrow in the hand nock first, and the hand carries it back to the set; a click during that draws as soon as
+it is on the string. **The pila** flies flat past its range (a 10 m throw hits), does double damage, hits with 4 kg of
+momentum (stagger, corpse and wreck shoves) and has its own sounds, steel on a mech's plates too. **Gun range**: Space
+after dying starts the range again. **One-hand weapons**: the last blow of the string does 50% more. **Blunt hits on
+flesh** play one of 6 meaty thuds, only on contact. **Pistol**: steadier move to aim, support hand higher and on the grip.
+**Minigun** at rest: left arm out of the body. **Jet
+pack**: harness straps cut off, pack stays where it was on the back. **Pump shotgun**: the view comes back from the kick
+slowly. **Mech wrecks are solid** for their lying size. **Weights**: every race has `race.massKg`
+(`ColonySim/BodyMass.h`); ragdolls, wreck ragdolls, blasts and hits use them without touching motion.
+
 Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
 `controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
 outlined by default): blue for ore on rock faces and geysers, red for loose useful things outside stockpiles, yellow for
@@ -61,6 +72,7 @@ ground is soft overlapping scorch marks instead of black squares. **Minigun** bu
 kicks were 1 degree a shot over 25 shots). **A shot on a helmet or armour rings like metal**, not flesh. A floor's hover
 box says what it is laid over ("Over soil"). Part 2 (tend toggle, clothes taint/strip/ownership, dress policies, weapon
 AI, tree damage marks) follows.
+
 Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
 `controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
 benches, stoves, smithies, tailoring, machining and the rest are worked from one cell centred on their front, which turns

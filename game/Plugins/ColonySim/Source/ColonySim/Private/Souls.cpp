@@ -314,6 +314,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         ms.stringChainShare = std::min(1.0f, static_cast<float>(def->number((base + "stringChainShare").c_str(), ms.stringChainShare)));
         ms.stringBlendSteps = std::max(0, static_cast<int>(def->number((base + "stringBlendSteps").c_str(), ms.stringBlendSteps)));
         ms.heavyVsLight = std::max(0.0f, static_cast<float>(def->number((base + "heavyVsLight").c_str(), ms.heavyVsLight)));
+        ms.stringLastDamage = std::max(0.0f, static_cast<float>(def->number((base + "stringLastDamage").c_str(), ms.stringLastDamage)));
         for (size_t i = 0; i < kSoulsAttackKinds; ++i) {
             const std::string clips = base + "clips." + kSoulsKindNames[i];
             for (size_t j = 0; j < def->count(clips.c_str()); ++j) {

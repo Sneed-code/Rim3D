@@ -45,6 +45,9 @@ public:
     void setDoorOpensAhead(std::function<bool(Entity door, Entity pawn)> ahead) { doorOpensAhead_ = std::move(ahead); }
     // How tall a pawn is, metres, which decides how deep water is for it (docs/design/water.md); 1.8 if none set.
     void setBodyHeight(std::function<float(Entity)> height) { bodyHeight_ = std::move(height); }
+    // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
+    // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
+    void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
     void step(entt::registry& registry, Map& map);
 
     // Pawns whose walk was held up by other pawns this step, for the stats simrun prints.
@@ -87,6 +90,7 @@ private:
     std::function<bool(Entity, Entity)> doorOpensAhead_;
     void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;
+    std::function<float(Entity)> solidBody_;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step
 };
 

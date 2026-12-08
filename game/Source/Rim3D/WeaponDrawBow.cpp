@@ -74,6 +74,11 @@ namespace
 	constexpr float BowArrowInHandAt = 0.4f;
 	/** After a shot the snapshot can still say loaded for a moment: the arrow stays gone at least this long (seconds). */
 	constexpr float BowGoneAtLeast = 0.15f;
+	// sneed 2026-12-07: "the arrow spawns (the end) in the hand and then the arm moves back to position (non draw) for the next
+	// shot": the new arrow shows in the string hand this long after the loose (the flown one has left it by then), and the hand
+	// rides forward along the arrow's line to the set point; once the bow is lowered the hand lets go of that hold at this rate.
+	constexpr float BowArrowBackAfter = 0.06f;
+	constexpr float BowHandBackFadeRate = 3.0f;
 
 	bool BowFindPart(const FGunRangeGun& Art, const TArray<int32>& PartDefs, const TCHAR* Name, int32& Out)
 	{
@@ -227,6 +232,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 			Shown.BowReleaseCm = Shown.BowDrawCm;
 			Shown.BowHook = 0.0f;
 			Shown.bBowHooked = false;
+			Shown.BowHandBack = bInHands ? 1.0f : 0.0f;
 			Shown.BowWaitMax = 0;
 			++BowsLoosed;
 		}
@@ -318,12 +324,27 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		PullSeconds = DrawSeconds > 0.0f ? FMath::Max(0.12f, DrawSeconds - 1.0f / BowHookRate) : BowPullSeconds;
 	}
 	Shown.BowPull = FMath::FInterpConstantTo(Shown.BowPull, bPulling ? 1.0f : 0.0f, Delta, bPulling ? 1.0f / PullSeconds : BowEaseForwardRate);
-	if (!Shown.bBowHooked && Shown.BowHook <= 0.0f)
+	// After a shot the hand keeps hold of its point while the draw eases forward (BowPull above), so it comes back from the
+	// cheek to the set point with the new arrow; once the bow is lowered (loaded and not up) the hold fades.
+	const bool bComingBack = bInHands && bHand && (!bLoaded || IsBowDrawing(View, bControlled) || Shown.bBowHooked);
+	if (!bInHands)
+	{
+		Shown.BowHandBack = 0.0f;  // put away or swapped: the next bow starts with its hand free
+	}
+	else if (!bComingBack)
+	{
+		Shown.BowHandBack = FMath::FInterpConstantTo(Shown.BowHandBack, 0.0f, Delta, BowHandBackFadeRate);
+	}
+	if (Shown.bBowHooked && Shown.BowHook > 0.95f)
+	{
+		Shown.BowHandBack = 0.0f;  // the hand has the string: the hook drives it from here
+	}
+	if (!Shown.bBowHooked && Shown.BowHook <= 0.0f && Shown.BowHandBack <= 0.0f)
 	{
 		Shown.BowPull = 0.0f;
 	}
 	double ReachDraw = 0.0;
-	if (Shown.BowHook > 0.0f && bHand && Mesh && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
+	if ((Shown.BowHook > 0.0f || Shown.BowHandBack > 0.0f) && bHand && Mesh && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE)
 	{
 		const FVector ShoulderR = Mesh->GetSocketLocation(TEXT("upperarm_r"));
 		const FVector ElbowR = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
@@ -361,7 +382,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// The string hand's reach: its fingers onto the nock, the elbow back along the arrow's line and a little out.
 	if (UMakeHumanAnimInstance* HandAnim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr)
 	{
-		const float Reach = bHand && bInHands ? MeleePose::EaseInOut(Shown.BowHook) : 0.0f;
+		const float Reach = bHand && bInHands ? FMath::Max(MeleePose::EaseInOut(Shown.BowHook), MeleePose::EaseInOut(Shown.BowHandBack)) : 0.0f;
 		if (Reach > 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE)
 		{
 			const FVector NockWorld = BodyWorld.TransformPosition(Pulled);  // where the string is taken (the drawn nock comes to it)
@@ -411,6 +432,19 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	if (!bInHands)
 	{
 		ArrowShown = 0;  // slung or on its way: the arrows are in the quiver
+	}
+	else if (Shown.BowHandBack > 0.0f && bHand && (bLoaded || Shown.BowSinceShot >= BowArrowBackAfter))
+	{
+		// Coming back from the shot: the new arrow's nock end in the string hand, lying along the line to the shelf (the hand
+		// rides that line forward), laid onto the string as the hand takes it.
+		const float OnString = bLoaded ? FMath::Pow(MeleePose::EaseInOut(Shown.BowHook), 4.0f) : 0.0f;  // as below: never ahead of the fingers
+		ArrowNock = FMath::Lerp(Hand, Nock, static_cast<double>(OnString));
+		ArrowDir = (Shelf - ArrowNock).GetSafeNormal();
+		if (ArrowDir.IsNearlyZero())
+		{
+			ArrowDir = FVector::UpVector;
+		}
+		ArrowShown = OnString >= 0.999f ? 1 : 2;
 	}
 	else if (bHand && (bLoaded || Wait >= BowArrowInHandAt))
 	{

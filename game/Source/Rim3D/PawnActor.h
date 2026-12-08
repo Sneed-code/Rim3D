@@ -212,6 +212,14 @@ public:
 	 *  MetaHuman follows it. `Impulse` is a velocity change in cm/s (the shot that did it). Cosmetic: the
 	 *  sim already has the pawn lying prone where it fell. */
 	void StartRagdoll(const FVector& Impulse);
+	/** How heavy this body is, kg (colony::bodyMassKg: the race's real weight times its drawn size cubed; sneed 2026-12-07:
+	 *  "when I say ragdoll I don't mean weightless"). The ragdoll's parts are weighed to it, and every push a ragdoll gets
+	 *  (a shot, a blow, a blast, the death throw) is a push sized for a 70 kg person shared out by this weight: a heavy body
+	 *  moves less, a light one flies further. Set before StartRagdoll. */
+	void SetBodyMassKg(float Kg) { BodyMassKg = FMath::Clamp(Kg, 0.5f, 20000.0f); }
+	float GetBodyMassKg() const { return BodyMassKg; }
+	/** The share of a push sized for a 70 kg person that this body takes (70 / its weight, within 0.05 to 3). */
+	float GetPushShare() const { return FMath::Clamp(70.0f / BodyMassKg, 0.05f, 3.0f); }
 	/** Gets up again: the animation takes over. */
 	void StopRagdoll();
 	bool IsRagdoll() const { return bRagdoll; }
@@ -224,6 +232,9 @@ public:
 	/** A blade driven down into the body on the ground (sneed 2026-11-28: "they don't move and I'm goring them"): for
 	 *  `Seconds` every part's motion is damped away, so the limp body stays pinned where it lies under the blow. */
 	void PinRagdoll(float Seconds);
+	/** A heavy thrown weapon's momentum (kg m/s, the pila: 4 kg at 18 m/s) on this ragdoll: the whole body takes the
+	 *  velocity it gives a body of this weight, along `Direction`. */
+	void PushRagdollMomentum(const FVector& Direction, float KgMetresPerSecond);
 	/** Where a blow at this body lands while it lies limp: the drawn chest (or head), wherever the ragdoll came to rest.
 	 *  False if it isn't a ragdoll. */
 	bool GetRagdollStrikePoint(bool bHead, FVector& OutLocation) const;
@@ -549,6 +560,7 @@ private:
 
 	FSimPawnLooks Looks;
 	bool bHasLooks = false;
+	float BodyMassKg = 70.0f;
 	bool bRagdoll = false;
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
@@ -561,6 +573,7 @@ private:
 	int32 RagdollPushes = 0;
 	int32 RagdollTethers = 0;
 	int32 RagdollHitPushes = 0;
+	int32 RagdollsWeighed = 0;
 	int32 RagdollPins = 0;
 	void UpdateRagdollRest(float DeltaTime);
 	/** A downed body's ragdoll is drawn over its sim spot: its pelvis is steered back there while it falls. */

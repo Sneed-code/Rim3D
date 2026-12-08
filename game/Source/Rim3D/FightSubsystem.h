@@ -89,6 +89,8 @@ struct FFightTracer
 	FVector FollowOffset = FVector::ZeroVector;
 	/** The arrow's own damage before armour (its def's damageAmountBase, tuned), cm of its model's length. */
 	float BaseDamage = 0.0f;
+	/** A heavy thrown weapon's momentum, kg m/s (its projectile's `projectile.massKg` times its speed); 0 for others. */
+	float MomentumKgMs = 0.0f;
 	float ModelLengthCm = 0.0f;
 	/** The share of body hits that lodge (visual.lodgeChance, the pila 0.5; the rest glance off and fall), and how long a
 	 *  lodged one stays in before it falls out (visual.lodgeSeconds; 0 for the arrows' 60 s). */
@@ -553,6 +555,7 @@ private:
 	float ChargeHeld = -1.0f;
 	/** A bow's draw let down without a shot (R, a dive, a sprint): no new draw until the button is let go. */
 	bool bBowLetDown = false;
+	bool bBowClickQueued = false;  // a bow clicked before its next arrow was ready: draws once it is
 	bool bScriptedBowDraw = false;
 	int32 BowLetDowns = 0;
 	/** A shot asked for while the body faced away: held this long (seconds) while it turns, then fired (its charge). */
