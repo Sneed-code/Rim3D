@@ -351,6 +351,10 @@ namespace
 			case EOrderTool::Tame: return TEXT("order_tame");
 			case EOrderTool::Hunt: return TEXT("order_hunt");
 			case EOrderTool::Slaughter: return TEXT("order_slaughter");
+			case EOrderTool::RoofArea: return TEXT("order_roof_area");
+			case EOrderTool::NoRoofArea: return TEXT("order_no_roof_area");
+			case EOrderTool::ClearRoofArea: return TEXT("order_clear_roof_area");
+			case EOrderTool::BlueprintArea: return TEXT("order_blueprint_area");
 			default: return TEXT("");
 		}
 	}
