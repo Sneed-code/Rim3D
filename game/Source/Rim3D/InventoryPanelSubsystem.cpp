@@ -251,6 +251,17 @@ bool UInventoryPanelSubsystem::Stow(colony::Entity Item)
 	return true;
 }
 
+bool UInventoryPanelSubsystem::OffHand(colony::Entity Item)
+{
+	const colony::Entity Pawn = GetShownPawn();
+	if (Pawn == colony::kNoEntity)
+	{
+		return false;
+	}
+	Submit(colony::InventoryCommand{Pawn, Item == colony::kNoEntity ? "OffHandClear" : "OffHand", Item, 0});
+	return true;
+}
+
 bool UInventoryPanelSubsystem::TakeOff(colony::Entity Item)
 {
 	const colony::Entity Pawn = GetShownPawn();
@@ -528,6 +539,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 	UWorld* World = GetWorld();
 	const ImGuiIO& Io = ImGui::GetIO();
 	const bool bShift = Io.KeyShift;
+	const bool bCtrl = Io.KeyCtrl;
 
 	// A fixed place that covers nothing else (docs/design/ui-layout.md): centred, its top under the clock box at the top
 	// middle, its bottom above the bottom bar's line. The bag's boxes are sized to fit that height.
@@ -805,10 +817,15 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			{
 				++Stats.WeaponRows;
 				const bool bInHands = Def == View->weapon;
+				const bool bOneHand = !bInHands && Sim.combat().oneHandMelee(Def);
 				if (Click.bHovered)
 				{
-					ItemTooltip::Show(World, Sim, View->carriedItem[Slot], FString(),
+					ItemTooltip::Show(World, Sim, View->carriedItem[Slot], bOneHand ? FString(TEXT("Ctrl+click: wield in the off hand (dual wield)")) : FString(),
 						FString::Printf(TEXT("%s%s"), WeaponSlots[Slot], bInHands ? TEXT(", in the hands") : TEXT("")));
+				}
+				if (Click.bLeft && bCtrl && bOneHand)
+				{
+					OffHand(View->carriedItem[Slot]);
 				}
 				if (bInHands)
 				{
@@ -820,6 +837,33 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			if (DropTarget("INV_BAG", Dropped))
 			{
 				Wear(Dropped);  // a weapon from the bag into the hands
+			}
+			ImGui::PopID();
+		}
+		// Dual wielding (sneed 2026-12-08): the off hand's weapon; a one-handed weapon dragged here from the bag is wielded
+		// in the left hand with the one in the right, a click lets go of it (back in the bag or on the belt).
+		{
+			ImGui::SetCursorScreenPos(ImVec2(DollOrigin.x + 3 * (Cell + Gap) * 1.33f, WeaponTop));
+			ImGui::PushID(203);
+			const FBoxClick Click = Box("##offhand", View->offhand, 1, -1.0f, Cell * 1.25f, TEXT("Off hand"));
+			if (Click.bHovered)
+			{
+				if (View->offhand.valid())
+				{
+					ItemTooltip::Show(World, Sim, View->offhandItem, TEXT("Click: stop dual wielding"), TEXT("Off hand (dual wielding)"));
+				}
+				else
+				{
+					ImGui::SetTooltip("Off hand: drag a one-handed melee weapon here from the bag (or Ctrl+click it) to dual wield");
+				}
+			}
+			if (Click.bLeft && View->offhand.valid())
+			{
+				OffHand(colony::kNoEntity);
+			}
+			if (DropTarget("INV_BAG", Dropped))
+			{
+				OffHand(Dropped);
 			}
 			ImGui::PopID();
 		}
@@ -885,12 +929,17 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 				DragSource("INV_BAG", Item.item, Item.def);
 				const bool bWearable = Sim.apparel().stats().isApparel(Item.def) || Item.def == View->carried[0] || Item.def == View->carried[1] ||
 					Item.def == View->carried[2] || Sim.defs().get(Item.def).has("verbs") || Sim.defs().get(Item.def).has("tools");
+				const bool bOffHandable = Sim.combat().oneHandMelee(Item.def);
 				if (Click.bHovered)
 				{
-					ItemTooltip::Show(World, Sim, Item.item, FString::Printf(TEXT("Carried weight %.2f kg\n%sRight click: drop   Shift+right click: drop one"), Item.massKg,
-						bWearable ? TEXT("Click: put on / take in hand\n") : TEXT("")));
+					ItemTooltip::Show(World, Sim, Item.item, FString::Printf(TEXT("Carried weight %.2f kg\n%s%sRight click: drop   Shift+right click: drop one"), Item.massKg,
+						bWearable ? TEXT("Click: put on / take in hand\n") : TEXT(""), bOffHandable ? TEXT("Ctrl+click: wield in the off hand (dual wield)\n") : TEXT("")));
 				}
-				if (Click.bLeft && bWearable)
+				if (Click.bLeft && bCtrl && bOffHandable)
+				{
+					OffHand(Item.item);
+				}
+				else if (Click.bLeft && bWearable)
 				{
 					Wear(Item.item);
 				}

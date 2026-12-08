@@ -306,6 +306,14 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         }
     }
     const Def* rulesDef = defs_.find("Rules", "MeleeRules");
+    dualSet_ = -1;
+    dualLunge_ = -1;
+    for (size_t i = 0; i < souls_.movesets.size(); ++i) {
+        const SoulsMoveset& ms = souls_.movesets[i];
+        if (std::find(ms.styles.begin(), ms.styles.end(), "DualWield") != ms.styles.end()) {
+            (ms.lungeOnly ? dualLunge_ : dualSet_) = static_cast<int>(i);
+        }
+    }
     tools_.resize(defs_.size());
     for (const DefId id : defs_.idsOfKind("Things")) {
         const Def& def = defs_.get(id);
@@ -427,11 +435,26 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         // Its Elden Ring style moveset (souls-combat.md): listed by weapon (or a creature's race def), else by style.
         // A lungeOnly moveset gives only the running lunge (sneed 2026-11-28): the weapon keeps its old swing otherwise.
         const bool person = !weapon && def.text("race.intelligence") == "Humanlike";
+        // Its lunge class (sneed 2026-12-08: the hammer's lunge for every blunt weapon and polearm, the sword's for every
+        // sharp one): Blunt when its hardest-hitting tool is blunt, or it is held like a polearm; else Sharp.
+        std::string lungeClass = "Sharp";
+        {
+            const Tool* top = nullptr;
+            for (const Tool& t : set.tools) {
+                top = top == nullptr || t.weight > top->weight ? &t : top;
+            }
+            WeaponHold hold;
+            const bool polearm = weapon && holdFor(defs_, id, hold) && hold.styleName == "Hold_Spear";
+            if (polearm || (top != nullptr && top->damageType.valid() && defs_.get(top->damageType).defName() == "Blunt")) {
+                lungeClass = "Blunt";
+            }
+        }
         bool lungeNamed = false;
         for (size_t i = 0; i < souls_.movesets.size(); ++i) {
             const SoulsMoveset& ms = souls_.movesets[i];
             const bool named = std::find(ms.weapons.begin(), ms.weapons.end(), def.defName()) != ms.weapons.end();
-            const bool styled = weapon && std::find(ms.styles.begin(), ms.styles.end(), style) != ms.styles.end();
+            const bool styled = weapon && std::find(ms.styles.begin(), ms.styles.end(), style) != ms.styles.end() &&
+                                (ms.lungeClass.empty() || ms.lungeClass == lungeClass);
             if (ms.lungeOnly) {
                 if ((weapon && named) || (!lungeNamed && (styled || (person && ms.unarmed)))) {
                     set.lungeSet = static_cast<int>(i);
@@ -443,10 +466,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
                 set.moveset = static_cast<int>(i);
             }
         }
-        // A full moveset with running clips lunges with its own.
-        if (set.moveset >= 0 && !souls_.movesets[static_cast<size_t>(set.moveset)].clips[static_cast<size_t>(SoulsAttack::Running)].empty()) {
-            set.lungeSet = set.moveset;
-        }
+        // (A full moveset's own running or thrust clips win over the lunge set's: soulsSetFor.)
         // A finisher at the downed (sneed 2026-11-20): the weapon's own entry if it has one, else its style's.
         if (weapon) {
             for (size_t i = 0; i < rules_.finishers.size(); ++i) {
@@ -522,13 +542,23 @@ bool MeleeSystem::strongSwing(Entity pawn) const {
     return mean > 0.0f && tool->power >= rules_.strongPowerShare * mean;
 }
 
+Entity MeleeSystem::strikingWeapon(Entity pawn, const Melee& m) const {
+    const entt::registry& reg = things_.registry();
+    if (m.offhandBlow) {
+        if (const Entity off = combat_.offhand(pawn); off != kNoEntity) {
+            return off;
+        }
+    }
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    return gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) ? gear->weapon : kNoEntity;
+}
+
 const MeleeSystem::Tool* MeleeSystem::toolOf(Entity pawn, const Melee& m) const {
     const entt::registry& reg = things_.registry();
     const ToolSet* set = nullptr;
     if (m.weaponTool) {
-        const Gear* gear = reg.try_get<Gear>(pawn);
-        if (gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) {
-            const DefId def = reg.get<Thing>(gear->weapon).def;
+        if (const Entity item = strikingWeapon(pawn, m); item != kNoEntity) {
+            const DefId def = reg.get<Thing>(item).def;
             set = def.value < tools_.size() ? &tools_[def.value] : nullptr;
         }
     } else {
@@ -1080,6 +1110,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     }
     m.footworkUntil = 0;
     m.weaponTool = weapon;
+    m.offhandBlow = false;
     m.player = player;
     m.committed = false;
     ++swings_;
@@ -1810,8 +1841,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     // A weapon's quality and stuff scale the blow (damage and armor penetration); fists and claws never.
     float blow = 1.0f;
     if (m.weaponTool) {
-        const Gear* held = reg.try_get<Gear>(pawn);
-        blow = held != nullptr ? combat_.meleeDamageFactor(held->weapon, tool->damageType) : 1.0f;
+        const Entity item = strikingWeapon(pawn, m);
+        blow = item != kNoEntity ? combat_.meleeDamageFactor(item, tool->damageType) : 1.0f;
     }
     blow *= swingDamage(pawn) * combat_.traitMeleeDamage(pawn);  // melee skill (real-time-combat.md) and traits (Wimp)
     if (m.kind != SoulsAttack::None) {
@@ -2040,7 +2071,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     Event e;
     e.type = EventType::MeleeHit;
     e.thing = pawn;
-    e.def = m.weaponTool ? reg.get<Thing>(reg.get<Gear>(pawn).weapon).def : reg.get<Thing>(pawn).def;
+    const Entity struckWith = m.weaponTool ? strikingWeapon(pawn, m) : kNoEntity;
+    e.def = struckWith != kNoEntity ? reg.get<Thing>(struckWith).def : reg.get<Thing>(pawn).def;
     e.target = hit.kind == ProjectileHitKind::Pawn ? hit.thing : m.target;
     e.hit = hit.kind;
     e.x = hit.kind == ProjectileHitKind::None ? ex : hit.x;
@@ -2048,8 +2080,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     e.z = hit.kind == ProjectileHitKind::None ? ez : hit.z;
     e.cell = CellPos{static_cast<int>(std::floor(e.x)), static_cast<int>(std::floor(e.y)), pos.level};
     e.message = "missed";
-    if (m.weaponTool) {
-        e.stuff = meleeSoundStuffOf(reg, reg.get<Gear>(pawn).weapon);
+    if (struckWith != kNoEntity) {
+        e.stuff = meleeSoundStuffOf(reg, struckWith);
     }
     if (hit.kind == ProjectileHitKind::Building && reg.valid(hit.thing)) {
         meleeSoundStruck(reg, hit.thing, e);
@@ -2416,6 +2448,7 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->shoveLeft);
     h.add(m->shoveSteps);
     h.add(m->lightCombo);
+    h.add(m->offhandBlow);
     h.add(m->lightAt);
 }
 

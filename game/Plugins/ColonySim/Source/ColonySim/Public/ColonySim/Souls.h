@@ -114,6 +114,9 @@ struct SoulsMoveset {
     std::string key;                  // the name in SoulsRules `movesets`
     std::vector<std::string> weapons;  // weapon defs that use it (or race defs, for a creature's body)
     std::vector<std::string> styles;   // or every weapon of these hold attack styles
+    // A lungeOnly set by style only for weapons of this lunge class (sneed 2026-12-08): "Blunt" (its hardest-hitting
+    // tool blunt, or a polearm) or "Sharp"; empty for all.
+    std::string lungeClass;
     std::array<std::vector<std::string>, kSoulsAttackKinds> clips;
     float speed = 1.0f;               // the whole moveset's pace
     float weaponPoise = 12.0f;        // poise damage of a light hit

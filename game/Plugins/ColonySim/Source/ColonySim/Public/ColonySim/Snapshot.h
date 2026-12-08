@@ -260,6 +260,9 @@ struct ThingView {
     float facingX = 1.0f;
     float facingY = 0.0f;
     DefId weapon;
+    // Dual wielding (sneed 2026-12-08): the one-handed melee weapon in the left hand (invalid: none) and the item.
+    DefId offhand;
+    Entity offhandItem = kNoEntity;
     int shotReadyIn = 0;
     // Pawns with a gun that takes a magazine (docs/design/aiming.md): rounds left of magazineSize
     // (both 0 without one), and whether it is reloading (shotReadyIn then counts the reload down).
@@ -492,7 +495,7 @@ struct ThingView {
     bool hideGear = false;     // the look-only switch: don't draw its clothes and armour (docs/design/armour.md)
     int dressingSteps = 0;     // steps left putting a piece of armour on from its bag in a fight, 0 for none
     bool shieldUp = false;     // holding its shield up (docs/design/shields.md); `facingX/Y` is where it points
-    bool shieldSlung = false;  // its shield hangs on its back behind a two-handed weapon
+    bool shieldSlung = false;  // its shield hangs on its back behind a two-handed weapon (or while dual wielding)
     DefId shield;              // the shield it wears (invalid: none) and what it is made of, for drawing it
     DefId shieldStuff;
     uint32_t firstApparel = 0;

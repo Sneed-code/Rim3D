@@ -300,6 +300,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         for (size_t i = 0; i < def->count(styles.c_str()); ++i) {
             ms.styles.push_back(def->textAt(styles.c_str(), i));
         }
+        ms.lungeClass = def->text((base + "lungeClass").c_str(), "");
         ms.speed = std::max(0.1f, static_cast<float>(def->number((base + "speed").c_str(), ms.speed)));
         ms.weaponPoise = static_cast<float>(def->number((base + "weaponPoise").c_str(), ms.weaponPoise));
         ms.lungeOnly = def->flag((base + "lungeOnly").c_str(), ms.lungeOnly);
@@ -387,6 +388,10 @@ const SoulsMoveset* MeleeSystem::movesetOf(Entity pawn) const {
     if (!souls_.enabled || !things_.registry().valid(pawn)) {
         return nullptr;
     }
+    // Dual wielding (sneed 2026-12-08): its own moveset, whatever the two weapons.
+    if (dualSet_ >= 0 && combat_.offhand(pawn) != kNoEntity) {
+        return &souls_.movesets[static_cast<size_t>(dualSet_)];
+    }
     bool weapon = false;
     const ToolSet* set = toolsOf(pawn, weapon);
     if (set == nullptr || set->moveset < 0 || static_cast<size_t>(set->moveset) >= souls_.movesets.size()) {
@@ -405,6 +410,9 @@ const SoulsMoveset* MeleeSystem::soulsSetFor(Entity pawn, SoulsAttack kind) cons
     }
     if (!ownKind || !souls_.enabled || !things_.registry().valid(pawn)) {
         return nullptr;
+    }
+    if (dualLunge_ >= 0 && combat_.offhand(pawn) != kNoEntity) {
+        return &souls_.movesets[static_cast<size_t>(dualLunge_)];  // the dual-wield lunge, whatever the two weapons
     }
     bool weapon = false;
     const ToolSet* set = toolsOf(pawn, weapon);
@@ -910,18 +918,31 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     if (!spendStamina(pawn, rule.stamina, StaminaUse::Arms)) {
         return fail("out of stamina");
     }
+    // Dual wielding (sneed 2026-12-08): a string's middle blow is the left hand's, struck with the off-hand weapon (the
+    // first is the right's, the last both at once).
+    const ToolSet* blowSet = set;
+    bool offhandBlow = false;
+    if (strings && weapon && ms->stringLength >= 3 && combo % static_cast<unsigned>(ms->stringLength) == 1u) {
+        if (const Entity off = combat_.offhand(pawn); off != kNoEntity) {
+            const DefId offDef = reg.get<Thing>(off).def;
+            if (offDef.value < tools_.size() && !tools_[offDef.value].tools.empty()) {
+                blowSet = &tools_[offDef.value];
+                offhandBlow = true;
+            }
+        }
+    }
     // The blade: the hardest-hitting sweeping tool (a sword's edge), else the hardest-hitting.
     uint8_t toolIndex = 0;
     float best = -1.0f;
-    for (size_t i = 0; i < set->tools.size(); ++i) {
-        const float score = set->tools[i].power + (arcSwing(set->tools[i].damageType) ? 1000.0f : 0.0f);
+    for (size_t i = 0; i < blowSet->tools.size(); ++i) {
+        const float score = blowSet->tools[i].power + (arcSwing(blowSet->tools[i].damageType) ? 1000.0f : 0.0f);
         if (score > best) {
             best = score;
             toolIndex = static_cast<uint8_t>(i);
         }
     }
     if (kind == SoulsAttack::Thrust) {
-        toolIndex = impaleTool(*set);  // the thrust goes in with the point (its stab, else the hardest-hitting)
+        toolIndex = impaleTool(*blowSet);  // the thrust goes in with the point (its stab, else the hardest-hitting)
     }
     // Pace: the clip's own, times the kind's and the moveset's speed, slowed by armour and quickened by skill.
     const float lightPace = kind == SoulsAttack::Light ? ms->lightSpeed : 1.0f;
@@ -970,6 +991,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
     m.target = target;
     m.tool = toolIndex;
     m.weaponTool = weapon;
+    m.offhandBlow = offhandBlow;
     m.player = player;
     m.committed = false;
     m.low = false;

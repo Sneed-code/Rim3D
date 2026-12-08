@@ -233,7 +233,20 @@ void Sim::applyInventoryCommand(const InventoryCommand& command, uint64_t id) {
         return;
     }
 
-    commandFailed(id, "no inventory action '" + command.action + "' (Take, Drop, DropAll, Wear, Stow, TakeOff)");
+    // Dual wielding (sneed 2026-12-08): a one-handed melee weapon in the bag or on the belt into the left hand, or out of it.
+    if (command.action == "OffHand" || command.action == "OffHandClear") {
+        if (command.action == "OffHand" && health_->incapacitated(pawn)) {
+            commandFailed(id, "that pawn is down");
+            return;
+        }
+        std::string error;
+        if (!combat_->setOffhand(pawn, command.action == "OffHand" ? command.item : kNoEntity, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+
+    commandFailed(id, "no inventory action '" + command.action + "' (Take, Drop, DropAll, Wear, Stow, TakeOff, OffHand, OffHandClear)");
 }
 
 }  // namespace colony

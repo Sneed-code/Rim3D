@@ -2,6 +2,17 @@
 
 Updated 2026-12-08.
 
+Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
+`souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed
+from sneed's five gifs (`tools/makehuman/melee_clips.py`, art step `melee-clips`): two-handed blunt weapons and polearms a
+leaping overhead hammer blow into the ground ahead, other two-handers the same leap driving the point ahead, one-handed
+blunt weapons an overhand club blow, one-handed sharp ones a long low lunge to full stretch; spears keep their impale.
+**Dual wielding**: a second one-handed melee weapon in the off hand (inventory window: the Off hand box, drag from the bag
+or Ctrl+click), drawn in the left fist; a three-blow string (right, left, both overhead) where the left hand's blow strikes
+with the off-hand weapon, and its own lunge whatever the two weapons; a shield is slung meanwhile (a shield alone keeps the
+one-handed moveset). **The zeushammer's strong attack** is a new hand-keyed sledgehammer blow that steps in and lands the
+face flat ahead; the drawing no longer pulls the hammer to the ground while it is still behind the head.
+
 Character screen, MetaHuman eyes and faces (sneed, 2026-12-08; Unreal, art steps; `faces-mocap.md` "The tick boxes",
 `weapon-hold.md` "Holsters", `hair-physics.md` "Natural colour, dyes, pigtails"): **MetaHuman eyes fixed** (they came out pink
 and blank: seven of MetaHuman's eye textures still read MakeHuman's layout, and MakeHuman's cornea shell was painted white over the iris; the `metahuman-eyes` step

@@ -2731,6 +2731,63 @@ bool CombatSystem::needsBothHands(DefId def) const {
     return def.valid() && def.value < model_->bothHands.size() && model_->bothHands[def.value] != 0;
 }
 
+bool CombatSystem::oneHandMelee(DefId def) const { return isMeleeWeapon(def) && !isGun(def) && !needsBothHands(def); }
+
+Entity CombatSystem::offhand(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (gear == nullptr || gear->offhand == kNoEntity || !reg.valid(gear->offhand) || gear->weapon == kNoEntity ||
+        !reg.valid(gear->weapon) || gear->offhand == gear->weapon) {
+        return kNoEntity;
+    }
+    const bool carried = std::find(gear->inventory.begin(), gear->inventory.end(), gear->offhand) != gear->inventory.end() ||
+                         std::find(gear->stowed.begin(), gear->stowed.end(), gear->offhand) != gear->stowed.end();
+    if (!carried || !oneHandMelee(reg.get<Thing>(gear->weapon).def) || !oneHandMelee(reg.get<Thing>(gear->offhand).def) || oneArmed(pawn)) {
+        return kNoEntity;
+    }
+    return gear->offhand;
+}
+
+bool CombatSystem::setOffhand(Entity pawn, Entity item, std::string& why) {
+    entt::registry& reg = things_.registry();
+    Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (gear == nullptr) {
+        why = "that pawn carries nothing";
+        return false;
+    }
+    if (item == kNoEntity) {
+        gear->offhand = kNoEntity;
+        return true;
+    }
+    const Entity before = gear->offhand;
+    gear->offhand = item;
+    if (offhand(pawn) == item) {
+        return true;
+    }
+    gear->offhand = before;
+    const bool carried = reg.valid(item) && (std::find(gear->inventory.begin(), gear->inventory.end(), item) != gear->inventory.end() ||
+                                             std::find(gear->stowed.begin(), gear->stowed.end(), item) != gear->stowed.end());
+    if (!carried) {
+        why = "that weapon isn't in the pawn's bag or on its belt";
+    } else if (!oneHandMelee(reg.get<Thing>(item).def)) {
+        why = "only a one-handed melee weapon goes in the off hand";
+    } else if (gear->weapon == kNoEntity || !reg.valid(gear->weapon) || !oneHandMelee(reg.get<Thing>(gear->weapon).def)) {
+        why = "dual wielding needs a one-handed melee weapon in the main hand";
+    } else {
+        why = "a pawn missing an arm can't dual wield";
+    }
+    return false;
+}
+
+void CombatSystem::stepOffhands() {
+    entt::registry& reg = things_.registry();
+    for (const auto [pawn, gear] : reg.view<Gear>().each()) {
+        if (gear.offhand != kNoEntity && offhand(pawn) == kNoEntity) {
+            gear.offhand = kNoEntity;
+        }
+    }
+}
+
 bool CombatSystem::oneArmed(Entity pawn) const {
     constexpr uint16_t arms = kSeveredLeftArm | kSeveredLeftForearm | kSeveredRightArm | kSeveredRightForearm;
     // A machine's gun is mounted: losing a blade arm doesn't make it drop it.
@@ -2869,6 +2926,7 @@ void CombatSystem::step(Rng& rng) {
     motion_->step();  // rolls, sidesteps, staggers, knockdowns and lunging swings move their bodies
     stepKicks();
     stepSwitches();
+    stepOffhands();
     // Pawns face where they aim, else where they walk.
     for (const auto [pawn, posture, mover] : reg.view<Posture, const Mover>().each()) {
         const Shooter* s = reg.try_get<Shooter>(pawn);
@@ -3695,6 +3753,9 @@ void CombatSystem::drop(Entity pawn, Entity item) {
         if (gear->weapon == item) {
             gear->weapon = kNoEntity;
         }
+        if (gear->offhand == item) {
+            gear->offhand = kNoEntity;
+        }
         gear->apparel.erase(std::remove(gear->apparel.begin(), gear->apparel.end(), item), gear->apparel.end());
         gear->stowed.erase(std::remove(gear->stowed.begin(), gear->stowed.end(), item), gear->stowed.end());
         gear->inventory.erase(std::remove(gear->inventory.begin(), gear->inventory.end(), item), gear->inventory.end());
@@ -4234,6 +4295,7 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
         for (const Entity a : g->stowed) {
             h.add(entt::to_integral(a));
         }
+        h.add(entt::to_integral(g->offhand));
     }
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         h.add(st->stepsLeft);

@@ -867,6 +867,8 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 			{
 				Found->Shield->SetVisibility(false);
 			}
+			DestroyDisplayed(Found->OffShown);
+			Found->OffReady = 0.0f;
 		}
 	}
 	for (auto It = Weapons.CreateIterator(); It; ++It)
@@ -1356,7 +1358,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		Component->SetWorldTransform(World);
 		// Holstered weapons hidden (sneed 2026-12-08): never on the character screen's people (a portrait: the guns are
 		// in their bags), and in play when Settings > Controls says so, yours and everyone else's apart.
-		const bool bHolsterHidden = InHand <= 0.001f && (bPregame || (bYou ? Rim3DKeys::IsHideOwnHolsteredEnabled() : Rim3DKeys::IsHideOthersHolsteredEnabled()));
+		// A stowed weapon dual wielded in the left hand is drawn there (UpdateOffHandWeapon), not on its holster.
+		const bool bInOffHand = Slot < colony::kWeaponSlotCount && View.offhandItem != colony::kNoEntity && View.carriedItem[Slot] == View.offhandItem &&
+								Pawn.OffReady > 0.5f;
+		const bool bHolsterHidden = (InHand <= 0.001f && (bPregame || (bYou ? Rim3DKeys::IsHideOwnHolsteredEnabled() : Rim3DKeys::IsHideOthersHolsteredEnabled()))) ||
+									bInOffHand;
 		Component->SetVisibility(bShow && !bPilaHidden && !bHolsterHidden);
 		// A glowing blade (the monosword's plasma) is lit while it is in the hands, out in the holster.
 		UpdateBladeGlow(Shown, bShow && Slot == InHands ? InHand : 0.0f, Size);
@@ -1418,6 +1424,51 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 
 	UpdateStance(Actor, View, Pawn, bShow && bHands && bStanding, bControlled);
 	UpdateShield(Actor, View, Pawn, bShow && !View.hideGear, Height, Gear);
+	UpdateOffHandWeapon(Actor, View, Pawn, bShow && bHands && !bWorkLoop && InHands >= 0 && Pawn.Ready > 0.5f, Gear.size);
+}
+
+// Dual wielding (sneed 2026-12-08, docs/design/souls-combat.md "Dual wielding"): the second one-handed weapon rides in the
+// left fist, its grip in the curled fingers and the blade out of the thumb side (HoldDraw::BladeFrame of the left hand),
+// whatever the hand does: the dual-wield clips swing it, the stance carries it. Out and away with the main weapon.
+void UWeaponDrawSubsystem::UpdateOffHandWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Size)
+{
+	FDisplayed& Shown = Pawn.OffShown;
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	const bool bWant = bShow && View.offhand.valid() && Defs && Mesh && HoldDraw::HasHand(Mesh, false);
+	Pawn.OffReady = FMath::FInterpConstantTo(Pawn.OffReady, bWant ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate * 2.0f);
+	if (!bWant || Pawn.OffReady <= 0.5f)
+	{
+		DestroyDisplayed(Shown);
+		return;
+	}
+	if (!Shown.Component.IsValid() || Shown.Def != View.offhand)
+	{
+		DestroyDisplayed(Shown);
+		if (!MakeDisplayed(Actor, Shown, View.offhand, nullptr))
+		{
+			return;
+		}
+	}
+	colony::WeaponHold Hold;
+	FTransform Fist;
+	if (!colony::holdFor(*Defs, View.offhand, Hold) || !HoldDraw::BladeFrame(Mesh, false, Fist))
+	{
+		Shown.Component->SetVisibility(false);
+		return;
+	}
+	Hold.hand = colony::HoldHand::Left;
+	const FTransform World = HoldDraw::WeaponWorld(Fist, Hold, Size);
+	UStaticMeshComponent* Component = Shown.Component.Get();
+	const FName Bone = HoldDraw::HandBone(Hold);
+	if (Component->GetAttachParent() != Mesh || Component->GetAttachSocketName() != Bone)
+	{
+		Component->AttachToComponent(Mesh, FAttachmentTransformRules::KeepWorldTransform, Bone);
+	}
+	Component->SetWorldTransform(World);
+	Component->SetVisibility(true);
+	UpdateBladeGlow(Shown, 1.0f, Size);
 }
 
 // Weapon first, then the hands (docs/design/weapon-hold.md): the weapon goes to its style's place on the body for what
@@ -2485,8 +2536,9 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 	// a body lying in front or not (sneed 2026-12-04: "the strong attack ... hasn't changed at all": near any body on
 	// the ground it was drawn as a low blow and never slammed).
 	const colony::SoulsAttack Kind = static_cast<colony::SoulsAttack>(View.meleeKind);
+	// The blunt two-hander's lunge (sneed 2026-12-08, Motion_Lunge_TwoHandBlunt) lands its head on the ground ahead too.
 	const bool bSlamKind = Kind == colony::SoulsAttack::Heavy || Kind == colony::SoulsAttack::RunningHeavy ||
-						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged;
+						   Kind == colony::SoulsAttack::JumpHeavy || Kind == colony::SoulsAttack::Charged || Kind == colony::SoulsAttack::Thrust;
 	const bool bSlamHeavy = Sim && bSlamKind && View.meleeFinisher == 0 && View.weapon.valid() && Bridge->GetDefs() &&
 							Bridge->GetDefs()->get(View.weapon).flag("visual.groundSlam", false);
 	if (!bSlamHeavy || View.meleePhase == colony::MeleePhase::Ready)
@@ -2567,7 +2619,11 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 			// The face onto the swing's line from the start of the wind-up, the head onto the ground round the blow.
 			const float RollW = MeleePose::EaseInOut(FMath::Clamp(T / (0.35f * Hit), 0.0f, 1.0f)) *
 								(1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - 0.3f * Rate) / (0.5f * Rate), 0.0f, 1.0f)));
-			const float LandW = MeleePose::EaseInOut(FMath::Clamp((T - 0.6f * Hit) / (0.4f * Hit), 0.0f, 1.0f)) *
+			// sneed 2026-12-08 ("it slams the hammer in the ground stupidly and jankily"): the clips (tools/makehuman/
+			// melee_clips.py) bring the head down onto the ground themselves, so the landing only settles it the last bit,
+			// over the final stretch before the blow, and only once the haft already swings down ahead (below): it used to
+			// pull the haft to the ground from 60% of the wind-up, the hammer still behind the head, and flipped it over.
+			float LandW = MeleePose::EaseInOut(FMath::Clamp((T - 0.82f * Hit) / (0.18f * Hit), 0.0f, 1.0f)) *
 								(1.0f - MeleePose::EaseInOut(FMath::Clamp((T - Hit - 0.3f * Rate) / (0.4f * Rate), 0.0f, 1.0f)));
 			if (RollW <= 0.001f && LandW <= 0.001f)
 			{
@@ -2618,16 +2674,20 @@ FTransform UWeaponDrawSubsystem::ImpaleAim(const colony::ThingView& View, FPawnW
 				const bool bFlip = FVector::DotProduct(Rolled.RotateVector(LocalFace), FaceGoal) < 0.0;
 				const FVector Wanted = bFlip ? -FaceGoal : FaceGoal;
 				const FQuat Landed = Pawn.bHeadAlongZ ? FRotationMatrix::MakeFromXZ(HaftGoal, Wanted).ToQuat() : FRotationMatrix::MakeFromXY(HaftGoal, Wanted).ToQuat();
+				// Only a haft already near its landing line is settled onto it (full within 25 degrees, none past 60).
+				const float Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(Rolled.GetAxisX(), HaftGoal)), -1.0f, 1.0f)));
+				const float LandTime = LandW;
+				LandW *= 1.0f - FMath::Clamp((Off - 25.0f) / 35.0f, 0.0f, 1.0f);
 				Result = FQuat::Slerp(Rolled, Landed, LandW);
 				// The ground bursts where the head comes down, once a blow (dust in the ground's colour, the scorch, the
 				// zeushammer's arcs, the thump): drawn here, where the head really lands, hit or miss.
-				if (LandW > 0.9f && !Pawn.bSlamBurst)
+				if (LandTime > 0.9f && !Pawn.bSlamBurst)
 				{
 					Pawn.bSlamBurst = true;
 					++SlamBursts;
 					if (UFightSubsystem* SlamFight = GetWorld()->GetSubsystem<UFightSubsystem>())
 					{
-						const FVector Head = Grip + Landed.GetAxisX() * Haft;
+						const FVector Head = Grip + Result.GetAxisX() * Haft;
 						SlamFight->SpawnGroundSlam(View.id, FVector(Head.X, Head.Y, Ground.Z), Line);
 					}
 				}

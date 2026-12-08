@@ -149,6 +149,8 @@ struct Melee {
     // (string * stringLength + blow) and the step it ended (or began, while under way); -1: none yet.
     int lightCombo = -1;
     int64_t lightAt = 0;
+    // Dual wielding (melee section 15, sneed 2026-12-08): this blow is struck with the off-hand weapon (Gear::offhand).
+    bool offhandBlow = false;
     // Skill tiers (sneed 2026-12-04, MeleeRules aiTiers): the AI's dodges in its current 30 s window, and when it began.
     int64_t dodgeWindowFrom = 0;
     uint8_t dodgesInWindow = 0;
@@ -687,6 +689,8 @@ private:
     float bodySizeOf(Entity pawn) const;
     bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
+    // The weapon item a blow strikes with: the off-hand one for a dual wielder's off-hand blow, else the one in the hands.
+    Entity strikingWeapon(Entity pawn, const Melee& m) const;
     void prepareDefense(Entity defender, Entity attacker, int stepsToHit, uint64_t seed);
     void defend(Entity defender, Melee& d);
     void sidestep(Entity defender, Melee& d);
@@ -717,6 +721,8 @@ private:
     MeleeRules rules_;
     SoulsRules souls_;
     std::vector<uint8_t> arcTypes_;  // by DamageTypes DefId value: 1 for a sweeping blow
+    int dualSet_ = -1;   // the SoulsRules moveset of the style DualWield (a dual wielder's), or -1
+    int dualLunge_ = -1; // and its lungeOnly set (its thrust), or -1
     std::vector<ToolSet> tools_;  // by Things DefId value: a melee weapon's tools, or a pawn def's body tools
     std::vector<Entity> order_;
     std::vector<Event>* events_ = nullptr;

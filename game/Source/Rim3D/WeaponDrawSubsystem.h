@@ -284,6 +284,9 @@ private:
 	struct FPawnWeapons
 	{
 		FDisplayed Slots[GWeaponDisplaySlots];
+		/** Dual wielding (sneed 2026-12-08): the off-hand weapon drawn in the left fist, and how far it is out (0 to 1). */
+		FDisplayed OffShown;
+		float OffReady = 0.0f;
 		/** Steps the switch in progress takes (from the Switch action), to turn steps left into progress. */
 		int32 SwitchTotal = 0;
 		/** The shield: its component, the def and stuff it was made for, and how far it is raised and slung (0 to 1). */
@@ -408,6 +411,8 @@ private:
 	void DestroyDisplayed(FDisplayed& Shown);
 	/** The blade's plasma glow and light (defs `visual.glow`): lit by `Wanted` (0 to 1, how far it is in the hands). */
 	void UpdateBladeGlow(FDisplayed& Shown, float Wanted, float Size);
+	/** The off-hand weapon of a dual wielder (View.offhand) in the left fist while the weapons are out. */
+	void UpdateOffHandWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Size);
 	/** A bow's string, nocked arrow and draw this frame (WeaponDrawBow.cpp, docs/design/bows.md). */
 	void UpdateBow(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, bool bShow, bool bInHands, bool bControlled, float FrameDelta);
 	/** A thrown weapon (the pila): the stock on the back, the hand one hidden once thrown and till the next is taken off

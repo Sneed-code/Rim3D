@@ -57,6 +57,10 @@ struct Gear {
     std::vector<Entity> stowed;
     // The pawn's bag (docs/design/inventory.md): items off the map it carries, owned by it (EquippedBy).
     std::vector<Entity> inventory;
+    // Dual wielding (sneed 2026-12-08, "enable dual wielding - you can use two weapons"): a one-handed melee weapon in the
+    // bag or stowed, held in the left hand while one is in the right (CombatSystem::offhand checks it still is). A shield
+    // on the arm is slung while it is.
+    Entity offhand = kNoEntity;
 };
 
 // On a pawn switching weapons (P1): the weapon in `to` (a stowed one) comes to the hands when the steps run out,
@@ -709,6 +713,13 @@ public:
     // times the quality. 0 for no weapon. Not the only thing that counts, but the default ranking.
     float weaponDps(Entity weapon) const;
     bool isGun(DefId def) const;
+    // A melee weapon held in one hand (not a gun, not a two-hander): what can be dual wielded.
+    bool oneHandMelee(DefId def) const;
+    // The off-hand weapon a pawn dual wields (Gear::offhand) while it still can: both weapons one-handed melee, the
+    // off-hand one in the bag or stowed, both arms there. kNoEntity otherwise.
+    Entity offhand(Entity pawn) const;
+    // Wields `item` (in the bag or stowed) in the off hand, or with kNoEntity stops dual wielding. False and why if not.
+    bool setOffhand(Entity pawn, Entity item, std::string& why);
 
 private:
     // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
@@ -772,6 +783,7 @@ private:
     void dropTwoHandersOfOneArmed();
     void stepKicks();
     void stepSwitches();
+    void stepOffhands();  // lets go of an off-hand weapon that can no longer be dual wielded
 };
 
 }  // namespace colony

@@ -1068,7 +1068,8 @@ struct CommsCommand {
 // `item`, which is in its bag, goes on the ground where it stands. "DropAll": its bag is emptied there. Fails with the
 // reason in plain words (no body, dead, downed, too far, too heavy, not in the bag). "Wear": `item` in its bag is put on
 // (apparel) or taken in hand (a weapon); what it replaces drops where it stands. "Stow": a worn `item` goes into the bag.
-// "TakeOff": a worn `item` goes on the ground.
+// "TakeOff": a worn `item` goes on the ground. "OffHand": `item`, a one-handed melee weapon in its bag or on its belt, is
+// dual wielded in the left hand (with one in the right); "OffHandClear" stops that.
 struct InventoryCommand {
     Entity pawn = kNoEntity;
     std::string action;

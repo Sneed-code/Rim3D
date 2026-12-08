@@ -232,7 +232,7 @@ lunging attack is -6 poise." Numbers: `SoulsRules` `lunge*`, `kinds.Running` (po
   a `lungeOnly` moveset that gives it only the running attack (the rest stays the old swing): one hand and clubs the
   sword-and-shield running slash (`Motion_SS_Attack3`), two hand (not spear) the forward greatsword slash
   (`Motion_TwoHand_Slash2`), the spear the straight impale lunge (`Motion_SS_Riposte`), the bare fists a lunging lead jab
-  (`Motion_Unarmed_Jab`, `unarmed`). `DualWieldLunge` is ready for the style `DualWield` (no dual-wield weapons yet). The
+  (`Motion_Unarmed_Jab`, `unarmed`). A dual wielder runs in with the sword-and-shield slash (`DualWield`). The
   player gets the same by attacking while sprinting.
 - **It runs into you** (`MeleeSystem::soulsLungeCarry`): the lunge starts at the pace the attacker ran at and, each step of
   its wind-up, is carried over its clip's own step at just the speed that brings it to stand right for the blow when it
@@ -487,6 +487,54 @@ strings: `stringLength` 3, a short pause after the third (`stringPauseSteps` 12)
 
 Measured from the FBX files in Blender (hips at 30 a second, scaled to a 1.80 m man; blows at the hand's fastest point).
 Tests: `OneHandAndPilaTests.cpp`.
+
+## Lunges by weapon kind (sneed 2026-12-08)
+
+sneed (five gifs): "thrust attacks animations ... two hand hammer (blunt) is thrust attack for all two hand blunt /
+polearm weapons (not spear) ... one for other two handers (two hand swords etc) too ... 1 hand blunt lunge and 1 hand
+sharp lunge (mace vs short etc use the appropriate model based on weapon) ... ensure all motion are fluid including lead
+up recovery and that there's no jankiness snapping or resetting and the movement is captured as they move forward."
+
+- **Hand-keyed clips.** No free mocap matched the gifs, so `tools/makehuman/melee_clips.py` keys them on the Mixamo clip
+  rig in Blender with a full-body IK solve (hips, lean, chest, two-bone arms with the grip and blade direction, legs with
+  heel-up, ground-fixed feet): eased keys (monotone cubic, zero end speed) so nothing snaps, each clip starts and ends in
+  its weapon's guard, and the hips travel the whole way forward (the root the sim moves the body along). The art step
+  `melee-clips` exports them as FBX and imports `Mixamo/Melee/A_*`; the root paths in `MotionClips.json` come from the same
+  script (`--root`), so no PC measuring run is needed.
+- **Which lunge** (`SoulsMoveset::lungeClass`, matched in `MeleeSystem` when the tool sets are built): a weapon is Blunt
+  when its hardest-hitting tool is blunt or it is held like a polearm (`Hold_Spear` and not a named spear), else Sharp.
+  `TwoHandBluntLunge` (zeushammer, breach axe: a crouch, a leap with the hammer high behind, the head brought down onto
+  the ground a long step ahead; the drawing settles the face flat and bursts the ground like the slam), `TwoHandSharpLunge`
+  (longsword, monosword: the same leap, the point driven ahead), `OneHandBluntLunge` (mace, club, warhammer: the club
+  cocked behind the head, an overhand blow as the lead foot lands), `OneHandSharpLunge` (gladius, knife, axe, plasmasword:
+  a long low leap, the arm whipping through to full stretch). Spears (spear, ikwa) keep the impale. A shield on the arm
+  changes nothing. Full movesets no longer carry their own `Thrust`, so the lunge set gives it.
+- **The zeushammer's strong attack** is redone the same way (`Motion_Hammer_SledgeSlam`): the hammer up over the right
+  shoulder and high behind the head as the weight rocks back, a long stride in, one vertical arc over the top and down far
+  ahead, the haft sloping so the face meets the ground flat, a beat, then drawn back up as the rear foot steps in. The
+  drawing's landing (`WeaponDrawSubsystem::ImpaleAim`) now only settles the last 18% before the blow, and only a haft
+  already within 25 to 60 degrees of its landing line: it used to pull the haft to the ground from 60% of the wind-up,
+  with the hammer still behind the head, and flipped it over.
+
+## Dual wielding (sneed 2026-12-08)
+
+"enable dual wielding - you can use two weapons. give a good three combo attack like the one hand but it alternates hands
+and the 3rd one swipes with both over head down at the same time fluid motion. when that's done the two hand dual-wield
+lunge is to be used (no matter what weapons are used in either hand as long as it's one handed and not ranged) note:
+using a shield offhand isn't a weapon and uses the 1 hand attack animation still."
+
+- **The off hand** (`Gear::offhand`): a one-handed melee weapon in the bag or on the belt, wielded in the left hand while
+  one is in the right (`InventoryCommand` `OffHand` / `OffHandClear`; the inventory window's Off hand box, drag from the
+  bag or Ctrl+click). `CombatSystem::offhand` checks it still can be (both one-handed melee, still carried, both arms);
+  `stepOffhands` lets go otherwise (a two-hander or a gun taken in hand, the weapon dropped). A worn shield is slung
+  meanwhile. Saved in `weapons` 2; the snapshot's `offhand`/`offhandItem` draws it in the left fist
+  (`UpdateOffHandWeapon`, the left hand's `BladeFrame`), its belt copy hidden.
+- **The moveset** (`DualWield`, chosen over the weapon's own while dual wielding): light strings of three hand-keyed
+  blows, `Motion_Dual_Combo1` the right hand's forehand, `Motion_Dual_Combo2` the left hand's backhand (struck with the
+  off-hand weapon's tools, quality and sounds: `Melee::offhandBlow`, melee section 15), `Motion_Dual_Combo3` both weapons
+  over the head and down together (`stringLastDamage` 1.5). Each blow ends in the pose the next starts from, so the
+  string needs no blend; the heavy is the both-hands blow at the heavy pace. The thrust is `DualWieldLunge`
+  (`Motion_Lunge_DualWield`: sink with both weapons low, spring up with both overhead, both down together as it lands).
 
 ## Hit reactions by swing (sneed 2026-12-01)
 
