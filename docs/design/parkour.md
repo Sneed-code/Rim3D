@@ -71,8 +71,13 @@ All in `data/defs/Rules/ParkourRules.json`: RimWorld has no parkour, so they are
 - **The jump key at a face climbs it** (sneed 2026-12-07): T facing a wall, rock face or roof edge within reach (the
   way the walk heads, or the view standing still) sends `ClimbCommand` instead of jumping; with no stairs that way the sim
   starts the same climb or mantle from standing (`ParkourSystem::climbAhead`).
-- Smoke test `parkour` (`tools\smoke.ps1 -Test parkour`): vault sandbags, climb a wall, run over it and roll off; fails on
-  a hips pop over 30 cm in a frame.
+- A landing (roll, crouch) is placed from its drawn pose once the bones are final (`RefreshTraverseSetBack`): the hips
+  go where the fall left them and the lowest joint on the ground, however far the sample's clip draws its hips off its
+  root (the roll: 7.4 m back and 8.5 m up where it starts). There is no distance limit on that placing (2026-12-08: a
+  4 m limit skipped it whenever one slow frame finished the landing's blend-in, so on a busy PC the roll popped 8.9 m).
+- Smoke test `parkour` (`tools\smoke.ps1 -Test parkour`): vault sandbags, climb a wall, run over it and roll off, then the
+  climb back the other way at 12 fps (`parkour_slow`, which meets the sandbags again); fails on a hips pop: over 30 cm
+  in a frame, or for a frame slower than 30 fps over what a 9 m/s body covers in it.
 
 ## More moves (sneed, 2026-11-29)
 

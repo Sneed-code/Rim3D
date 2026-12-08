@@ -23,6 +23,18 @@ namespace
 {
 	const FVector ParkourSmokeOrigin(-1850000.0, 0.0, 0.0);
 
+	/** The most the hips may move in one frame of Seconds before it counts as a pop (cm): 30 cm at 30 frames a second or
+	 *  faster (a run at 5 m/s goes about 17 cm a frame), else as far as a 9 m/s body goes in the frame. PC smoke 2026-12-08
+	 *  on a busy PC (8 fps): a vault's honest 2 m in a 0.3 s frame failed the flat 30 cm. */
+	double ParkourSmokeAllowedStep(double Seconds)
+	{
+		return FMath::Max(30.0, 900.0 * Seconds);
+	}
+
+	/** Frames a second for the slow run (parkour_slow): one slow frame finishes a 0.06 s blend in one go, the way a busy PC
+	 *  does (PC smoke 2026-12-08: the landing roll popped 8.9 m only at 17 fps). */
+	constexpr float ParkourSmokeSlowFps = 12.0f;
+
 	struct FParkourSmokeState
 	{
 		colony::Entity Me = colony::kNoEntity;
@@ -30,6 +42,13 @@ namespace
 		bool bHavePelvis = false;
 		double MaxPelvisStep = 0.0;     // the hips' biggest move in one frame (cm)
 		double MaxPelvisStepAt = 0.0;
+		double MaxPelvisAllowed = 30.0; // what that frame's length allowed (PawnSmokeParkourAllowedStep)
+		double WorstShare = 0.0;        // the worst frame's move against what its length allowed (over 1: a pop)
+		double WorstStep = 0.0;
+		double WorstAllowed = 30.0;
+		double WorstAt = 0.0;
+		double WorstSeconds = 0.0;
+		FString WorstWhat;
 		FString MaxStepWhat;            // what the body was doing the frame of the biggest step, and the frame before
 		FString LastWhat;
 		FVector LastActor = FVector::ZeroVector;
@@ -46,7 +65,10 @@ namespace
 		void Reset()
 		{
 			bHavePelvis = false;
-			MaxPelvisStep = MaxPelvisStepAt = MaxOffset = MaxRise = 0.0;
+			MaxPelvisStep = MaxPelvisStepAt = MaxOffset = MaxRise = WorstShare = WorstStep = WorstAt = WorstSeconds = 0.0;
+			MaxPelvisAllowed = WorstAllowed = 30.0;
+			MaxStepWhat.Reset();
+			WorstWhat.Reset();
 			Age = 0.0f;
 			bPerchedSeen = false;
 		}
@@ -101,7 +123,8 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		{
 			return;
 		}
-		State->Age += GetWorld()->GetDeltaSeconds();
+		const double Seconds = GetWorld()->GetDeltaSeconds();
+		State->Age += static_cast<float>(Seconds);
 		const FVector Pelvis = A->GetBody()->GetSocketLocation(TEXT("pelvis"));
 		const colony::ThingView* Seen = B->GetCurrentSnapshot().find(State->Me);
 		const AProtagonistPawn* Player = Prot() ? Prot()->GetBody() : nullptr;
@@ -112,12 +135,27 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		if (State->bHavePelvis)
 		{
 			const double Step = FVector::Dist(Pelvis, State->LastPelvis);
+			const double Allowed = ParkourSmokeAllowedStep(Seconds);
+			const auto Describe = [&]()
+			{
+				return FString::Printf(TEXT("hips moved %s, actor moved %s in %.0f ms; now: %s; before: %s"), *(Pelvis - State->LastPelvis).ToCompactString(),
+					*(A->GetActorLocation() - State->LastActor).ToCompactString(), Seconds * 1000.0, *What, *State->LastWhat);
+			};
 			if (Step > State->MaxPelvisStep)
 			{
 				State->MaxPelvisStep = Step;
 				State->MaxPelvisStepAt = State->Age;
-				State->MaxStepWhat = FString::Printf(TEXT("hips moved %s, actor moved %s; now: %s; before: %s"), *(Pelvis - State->LastPelvis).ToCompactString(),
-					*(A->GetActorLocation() - State->LastActor).ToCompactString(), *What, *State->LastWhat);
+				State->MaxPelvisAllowed = Allowed;
+				State->MaxStepWhat = Describe();
+			}
+			if (Step / Allowed > State->WorstShare)
+			{
+				State->WorstShare = Step / Allowed;
+				State->WorstStep = Step;
+				State->WorstAllowed = Allowed;
+				State->WorstAt = State->Age;
+				State->WorstSeconds = Seconds;
+				State->WorstWhat = Describe();
 			}
 		}
 		State->LastWhat = What;
@@ -143,15 +181,21 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			return;
 		}
 		Notes.Add(FString::Printf(TEXT("%s: %d moves drawn; sim vaults %llu, climbs %llu, rolls %llu; feet up to %.0f cm; perched %d; "
-									   "biggest warp %.0f cm; hips' biggest frame %.1f cm (%.2f s in)"),
+									   "biggest warp %.0f cm; hips' biggest frame %.1f cm (%.2f s in, %.0f cm allowed for its length)"),
 			Name, A->GetTraversesPlayed() - State->TraversesAtStart, Sim->parkour().vaults() - State->VaultsAtStart,
 			Sim->parkour().climbs() - State->ClimbsAtStart, Sim->parkour().rolls() - State->RollsAtStart, State->MaxRise,
-			State->bPerchedSeen ? 1 : 0, State->MaxOffset, State->MaxPelvisStep, State->MaxPelvisStepAt));
+			State->bPerchedSeen ? 1 : 0, State->MaxOffset, State->MaxPelvisStep, State->MaxPelvisStepAt, State->MaxPelvisAllowed));
 		Notes.Add(FString::Printf(TEXT("%s: the biggest frame: %s"), Name, *State->MaxStepWhat));
-		// Running at 5 m/s the hips go about 17 cm a frame at 30 frames a second: more is a pop.
-		if (State->MaxPelvisStep > 30.0)
+		if (State->WorstWhat != State->MaxStepWhat && !State->WorstWhat.IsEmpty())
 		{
-			Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one frame (a pop)"), Name, State->MaxPelvisStep));
+			Notes.Add(FString::Printf(TEXT("%s: the worst frame for its length (%.1f cm of %.0f allowed, %.2f s in): %s"), Name, State->WorstStep,
+				State->WorstAllowed, State->WorstAt, *State->WorstWhat));
+		}
+		// Running at 5 m/s the hips go about 17 cm a frame at 30 frames a second, and a slow frame further: more is a pop.
+		if (State->WorstShare > 1.0)
+		{
+			Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one %.0f ms frame (a pop; %.0f cm allowed)"), Name, State->WorstStep,
+				State->WorstSeconds * 1000.0, State->WorstAllowed));
 		}
 		if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
 		{
@@ -241,4 +285,36 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	};
 	Phases.Add(MoveTemp(Vault));
 
+	// 4. The climb again, turned round, at 12 frames a second: a slow PC's frames (one frame finishes a clip's blend-in)
+	// must not pop either. On the way back it meets the sandbags again, so a slow vault is checked too.
+	const TSharedRef<float> OldMaxFps = MakeShared<float>(0.0f);
+	FPhase Slow;
+	Slow.Name = TEXT("parkour_slow");
+	Slow.WarmupSeconds = 0.1f;
+	Slow.MeasureSeconds = 8.0f;
+	Slow.ScreenshotAt = 2.0f;
+	Slow.Setup = [=]()
+	{
+		if (IConsoleVariable* MaxFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS")))
+		{
+			*OldMaxFps = MaxFps->GetFloat();
+			MaxFps->Set(ParkourSmokeSlowFps, ECVF_SetByCode);
+		}
+		Begin(180.0f, TEXT("Wall"), 4, 3);
+	};
+	Slow.OnFrame = [=]() { Watch(); };
+	Slow.Verify = [=, this]()
+	{
+		if (IConsoleVariable* MaxFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS")))
+		{
+			MaxFps->Set(*OldMaxFps, ECVF_SetByCode);
+		}
+		Report(TEXT("parkour_slow"));
+		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+		if (Sim && Sim->parkour().climbs() == State->ClimbsAtStart)
+		{
+			Fail(TEXT("parkour_slow: running at a wall did not climb it"));
+		}
+	};
+	Phases.Add(MoveTemp(Slow));
 }

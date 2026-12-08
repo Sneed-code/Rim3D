@@ -2996,7 +2996,13 @@ void ASimPawnActor::RefreshTraverseSetBack()
 		TraverseLandCarry *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.12f);
 	}
 	const FVector Missed(TraverseLandCarry.X - Pelvis.X, TraverseLandCarry.Y - Pelvis.Y, Margin + TraverseLandCarry.Z - Lowest);
-	if (Missed.SizeSquared() < FMath::Square(400.0))
+	// Always taken, however far: the sample's roll draws its hips metres off its root (7.4 m back and 8.5 m up where it is
+	// started, nearly 10 m on by its end), and this is measured in the actor's own space, so a teleport can't make it
+	// big. PC smoke 2026-12-08 (parkour_climb at 17 fps): with a 4 m limit, a landing whose first frame showed the clip
+	// at full weight (one slow frame finishes its 0.06 s blend-in) was never placed, and the hips jumped 8.9 m up and
+	// back; at a high frame rate the blend-in kept each frame's miss under the limit, so it only showed on a busy PC.
+	// Only a broken pose (NaN, or a bone kilometres off) is left as it is.
+	if (!Missed.ContainsNaN() && Missed.SizeSquared() < FMath::Square(5000.0))
 	{
 		Body->SetRelativeLocation(Body->GetRelativeLocation() + Missed);
 		TraverseOffset += Missed;
