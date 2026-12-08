@@ -4529,14 +4529,16 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 	}
 	else
 	{
-		// Over the top: placed by its ends, the hands on the edge as it starts and the feet on the top as it ends, eased
-		// between; the clip's own heave shows on top of the sim's path (as the hang's pull-up, parkour.md "More moves").
+		// Over the top: the clip's own heave lifts the body (its timing, not the sim's eased path: no slide up), placed by
+		// its ends, the hands on the edge as it starts and the feet on the top as it ends, the difference eased in between.
+		// Across, the sim carries the body over the edge with the hips kept over it.
 		const float HandsStart = PawnMixamoLimbZ(Clip, 0.0, true) * Height;
 		const float FeetEnd = PawnMixamoLimbZ(Clip, Length * PawnClimbTopEnd, false) * Height;
-		const float StartZ = (EdgeZ - static_cast<float>(Pull.Z)) - HandsStart;  // the sim's feet hang under the edge here
-		const float EndZ = -FeetEnd;
+		const float StartZ = (EdgeZ - static_cast<float>(Pull.Z)) - HandsStart;          // the sim's feet hang under the edge here
+		const float EndZ = static_cast<float>(End.Z - Pull.Z) - FeetEnd;                   // and stand on the top here
 		const float S = U * U * (3.0f - 2.0f * U);
-		Root = Actor + ToWorld(FVector(-Hips.X, -Hips.Y, FMath::Lerp(StartZ, EndZ, S)));
+		Root = Actor + ToWorld(FVector(-Hips.X, -Hips.Y, 0.0));
+		Root.Z = Pull.Z + FMath::Lerp(StartZ, EndZ, S);
 	}
 
 	// ---- Hands and feet on the face, never in it ----
