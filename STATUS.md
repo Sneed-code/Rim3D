@@ -15,6 +15,17 @@ fights. Outfits change clothes for **better quality and better material** (switc
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
 
+Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
+(the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;
+`Rim3D.cpp` now collapses the overlay from PreLoadMap until the new world has drawn a fresh frame). **Shot pawns never lift
+a hand to the wound** (the hit layer's patching hand reach is gone; patching is a slight bend, none for the head).
+**Strand hair**: steadier damping/friction while moving (`Pawns.StrandHairMoveDamping/MoveFriction`), settling eases out
+instead of dropping on every idle sway, wider stillness thresholds, always LOD 0 (Unreal's screen-size LOD swaps rebuilt the
+simulation), and armour garments (vests, flak, plate) grow the hair's collision up to 11 cm out so long hair lies on them.
+**No flicker**: part-built buildings' ghosts stand a hair outside the frame, see-through draw order fixed (zones, floor
+plans, plans, cursor ghost), footprint and blueprint part outlines inset so different colours never share an edge, the
+walking-view build cursor always uses the sim's ground pick, and the floor cursor ghost lies over the highest corner.
+
 Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
 `controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
 outlined by default): blue for ore on rock faces and geysers, red for loose useful things outside stockpiles, yellow for
