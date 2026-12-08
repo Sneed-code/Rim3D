@@ -302,10 +302,21 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 	}
 	int32 Made = 0;
 	int32 Failed = 0;
+	// -Styles=A,B: only those styles (a quick look at a new one); every style otherwise.
+	TArray<FString> OnlyStyles;
+	FString OnlyList;
+	if (FParse::Value(*Params, TEXT("Styles="), OnlyList))
+	{
+		OnlyList.ParseIntoArray(OnlyStyles, TEXT(","));
+	}
 	for (const TSharedPtr<FJsonValue>& Base : Root->GetArrayField(TEXT("bases")))
 	{
 		for (const TSharedPtr<FJsonValue>& StyleValue : Root->GetArrayField(TEXT("styles")))
 		{
+			if (!OnlyStyles.IsEmpty() && !OnlyStyles.Contains(StyleValue->AsString()))
+			{
+				continue;
+			}
 			// Each style, its under-a-hat version (<Style>Hat; grow_hair.py makes one for every style but Buzz) and its
 			// undercoat (<Style>Under: short strands flat on the scalp, worn under the style, never simulated).
 			for (const FString& Style : {StyleValue->AsString(), StyleValue->AsString() + TEXT("Hat"), StyleValue->AsString() + TEXT("Under")})

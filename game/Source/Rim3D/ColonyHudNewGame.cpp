@@ -407,8 +407,15 @@ namespace
 		{"CatStrain", TEXT("Cat-strain")}};
 
 	// Swatches (sRGB): natural hair, skin from fair to dark, eyes.
+	// Natural hair: the first row as before, the second more natural shades (sneed 2026-12-08, t2): dirty blond, honey,
+	// sun-kissed blond, strawberry blond, ash brown, chestnut, auburn, white.
 	const float NgHairSwatches[][3] = {{0.07f, 0.06f, 0.055f}, {0.17f, 0.11f, 0.07f}, {0.32f, 0.22f, 0.14f}, {0.48f, 0.36f, 0.24f},
-		{0.78f, 0.66f, 0.45f}, {0.45f, 0.20f, 0.10f}, {0.62f, 0.27f, 0.12f}, {0.62f, 0.60f, 0.58f}};
+		{0.78f, 0.66f, 0.45f}, {0.45f, 0.20f, 0.10f}, {0.62f, 0.27f, 0.12f}, {0.62f, 0.60f, 0.58f},
+		{0.56f, 0.46f, 0.32f}, {0.60f, 0.42f, 0.22f}, {0.72f, 0.58f, 0.38f}, {0.80f, 0.56f, 0.38f}, {0.36f, 0.30f, 0.25f},
+		{0.36f, 0.18f, 0.09f}, {0.52f, 0.22f, 0.12f}, {0.86f, 0.85f, 0.83f}};
+	// Hair dyes (sneed 2026-12-08: "accepts dyes"): pink, red, orange, purple, blue, teal, green, platinum.
+	const float NgDyeSwatches[][3] = {{0.95f, 0.45f, 0.70f}, {0.80f, 0.10f, 0.12f}, {0.95f, 0.45f, 0.10f}, {0.50f, 0.25f, 0.75f},
+		{0.20f, 0.40f, 0.90f}, {0.15f, 0.70f, 0.70f}, {0.25f, 0.70f, 0.25f}, {0.92f, 0.92f, 0.95f}};
 	const float NgSkinSwatches[][3] = {{0.96f, 0.86f, 0.80f}, {0.91f, 0.80f, 0.75f}, {0.86f, 0.72f, 0.62f}, {0.78f, 0.62f, 0.50f},
 		{0.64f, 0.47f, 0.36f}, {0.48f, 0.34f, 0.25f}, {0.33f, 0.23f, 0.17f}, {0.27f, 0.185f, 0.135f}};  // as CreatorSkinRamp
 	const float NgEyeSwatches[][3] = {{0.30f, 0.20f, 0.12f}, {0.45f, 0.32f, 0.18f}, {0.35f, 0.50f, 0.65f}, {0.40f, 0.55f, 0.35f},
@@ -1960,7 +1967,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			bLive = bSend = true;
 		}
 	}
-	DrawPeopleExpressions(Sim, Picked, Scale);
+	DrawPeopleExpressions(Sim, Picked, Scale, Full.Get(TEXT("mhFace"), 0.0f) > 0.5f);
 	// The fine sliders, folded (35 of them): the face's parts, then the build's.
 	for (int32 Group = 0; Group < 2; ++Group)
 	{
@@ -1986,7 +1993,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		NgLabel(Label);
 		for (int32 i = 0; i < Count; ++i)
 		{
-			if (i > 0)
+			if (i % 8 != 0)
 			{
 				ImGui::SameLine(0.0f, Gap * 0.6f);
 			}
@@ -2075,6 +2082,54 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	Swatches(TEXT("Hair colour"), TEXT("hair"), NgHairSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgHairSwatches)), Full);
+	// Natural colour on top (sneed 2026-12-08, t2: "natural hair color and accepts dyes"): the MetaHuman hair material's own
+	// sun-lightened ends and streaks, and a dye. A colour setting on every style, no new hair (StrandHair.h FStrandHairTint).
+	Slider(TEXT("Sun-lightened ends"), TEXT("hairOmbre"), 0.0f, 1.0f);
+	ColonyHud::Tip(TEXT("Darker at the roots, lighter towards the ends, as sun and sea do."));
+	Slider(TEXT("Lighter streaks"), TEXT("hairStreaks"), 0.0f, 1.0f);
+	ColonyHud::Tip(TEXT("Single lighter strands through the hair."));
+	{
+		ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
+		NgLabel(TEXT("Dye"));
+		const bool bDyed = Full.Get(TEXT("dye"), 0.0f) > 0.5f;
+		if (NgButton(TEXT("None##dye"), !bDyed, ImVec2(Swatch * 2.2f, Swatch)))
+		{
+			Look.Values.Add(TEXT("dye"), 0.0f);
+			bLive = bSend = true;
+		}
+		ColonyHud::Tip(TEXT("Natural colour, no dye."));
+		for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(NgDyeSwatches)); ++i)
+		{
+			ImGui::SameLine(0.0f, Gap * 0.6f);
+			if (NgSwatch(TCHAR_TO_UTF8(*FString::Printf(TEXT("##dye%d"), i)), NgDyeSwatches[i], bDyed && NgSame(Full, TEXT("dye"), NgDyeSwatches[i]), Swatch))
+			{
+				NgSetColour(Look, TEXT("dye"), NgDyeSwatches[i]);
+				Look.Values.Add(TEXT("dye"), 1.0f);
+				bLive = bSend = true;
+			}
+		}
+		// Any dye colour: a wheel, as for the eyes.
+		ImGui::SameLine(0.0f, Gap * 0.6f);
+		if (NgButton(TEXT("Any##dyeWheel"), false, ImVec2(Swatch * 2.2f, Swatch)))
+		{
+			ImGui::OpenPopup("##dyeWheelPopup");
+		}
+		ColonyHud::Tip(TEXT("Any dye colour"));
+		if (ImGui::BeginPopup("##dyeWheelPopup"))
+		{
+			float Colour[3] = {Full.Get(TEXT("dyeR"), NgDyeSwatches[0][0]), Full.Get(TEXT("dyeG"), NgDyeSwatches[0][1]), Full.Get(TEXT("dyeB"), NgDyeSwatches[0][2])};
+			ImGui::SetNextItemWidth(220.0f * Scale);
+			if (ImGui::ColorPicker3("##dyeWheelPick", Colour, ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs |
+				ImGuiColorEditFlags_NoAlpha))
+			{
+				NgSetColour(Look, TEXT("dye"), Colour);
+				Look.Values.Add(TEXT("dye"), 1.0f);
+				bLive = true;
+			}
+			bSend |= ImGui::IsMouseReleased(ImGuiMouseButton_Left);  // let go: the colour goes to the sim
+			ImGui::EndPopup();
+		}
+	}
 	Swatches(TEXT("Eyes"), TEXT("iris"), NgEyeSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgEyeSwatches)), Look);
 	// Any eye colour (sneed 2026-11-30: "can you give eyes a color spectrum choice next to the pre-set colors"): a rainbow
 	// swatch after the presets opens a colour wheel; the pick is the iris's own colour like a preset's.
@@ -2144,11 +2199,11 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			ColonyHud::TextColored(NgStyle::Text, MhLabel);
 			ColonyHud::Tip(MhTip);
 		};
+		// One per line (sneed 2026-12-08 "remove the big gap below the toggle options": side by side the second label
+		// folded a letter at a time down the narrow panel and pushed the third off its edge).
 		MhTick("##mhEyes", TEXT("mhEyes"), TEXT("METAHUMAN EYES"), TEXT("MetaHuman's own eye shading: deeper iris, wet cornea, real refraction. Untick for the old eyes."));
-		ImGui::SameLine(0.0f, 2.0f * Gap);
-		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods play MetaHuman's own emotion animations (angry, afraid, happy, sad, surprised). Untick for the old ones."));
-		ImGui::SameLine(0.0f, 2.0f * Gap);
-		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("The face moves with MetaHuman's own face shapes, copied onto this head (lids, lips, cheeks, brows). Works with either expressions. Untick for the old shapes."));
+		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods in play use MetaHuman's own emotion animations (calm, angry, afraid, happy, sad, surprised) instead of the recorded actors', and the expression list below starts with them. Untick for the old ones."));
+		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. Untick for the old shapes."));
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").
@@ -2242,13 +2297,13 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	}
 }
 
-void UColonyHudSubsystem::DrawPeopleExpressions(const colony::Sim& Sim, colony::Entity Picked, float Scale)
+void UColonyHudSubsystem::DrawPeopleExpressions(const colony::Sim& Sim, colony::Entity Picked, float Scale, bool bMetaHuman)
 {
 	// The expression viewer (sneed 2026-11-30): a drop-down of every facial expression the game has; the mouse wheel over
 	// it runs through them quickly; the tick beside it loops the picked one on the face shown (in, held, back to a still
 	// face, again a moment later) until it is unticked. Cosmetic: nothing goes to the sim.
 	const float Gap = NgStyle::kGap * Scale;
-	const int32 Count = CreatorPeople::ExpressionCount();
+	const int32 Count = CreatorPeople::ExpressionCount(bMetaHuman);
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Facial expressions"));
 	if (Count > 0)
@@ -2258,11 +2313,11 @@ void UColonyHudSubsystem::DrawPeopleExpressions(const colony::Sim& Sim, colony::
 		ColonyHud::Tip(TEXT("Ticked: the face shows this expression over and over. Untick to stop."));
 		ImGui::SameLine(0.0f, Gap);
 		ImGui::SetNextItemWidth(-1.0f);
-		if (ImGui::BeginCombo("##expression", TCHAR_TO_UTF8(*CreatorPeople::ExpressionLabel(PeopleExpression)), ImGuiComboFlags_HeightLarge))
+		if (ImGui::BeginCombo("##expression", TCHAR_TO_UTF8(*CreatorPeople::ExpressionLabel(PeopleExpression, bMetaHuman)), ImGuiComboFlags_HeightLarge))
 		{
 			for (int32 e = 0; e < Count; ++e)
 			{
-				if (ImGui::Selectable(TCHAR_TO_UTF8(*CreatorPeople::ExpressionLabel(e)), e == PeopleExpression))
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*CreatorPeople::ExpressionLabel(e, bMetaHuman)), e == PeopleExpression))
 				{
 					PeopleExpression = e;
 					bPeopleExpressionOn = true;
@@ -2296,7 +2351,7 @@ void UColonyHudSubsystem::DrawPeopleExpressions(const colony::Sim& Sim, colony::
 		{
 			if (Pawn == Picked && bPeopleExpressionOn && Count > 0)
 			{
-				CreatorPeople::ShowExpression(PeopleExpression, *Actor);
+				CreatorPeople::ShowExpression(PeopleExpression, *Actor, bMetaHuman);
 			}
 			else
 			{

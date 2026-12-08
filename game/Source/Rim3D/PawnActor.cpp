@@ -2024,6 +2024,20 @@ UStaticMeshComponent* ASimPawnActor::MakeHeadProp(USimPawnSubsystem& Pawns, cons
 	return Component;
 }
 
+void ASimPawnActor::GetBackProps(TArray<const UStaticMeshComponent*>& Out) const
+{
+	Out.Reset();
+	for (int32 i = 0; i < WornMeshes.Num() && i < WornMeshItems.Num(); ++i)
+	{
+		const FString* Cut = GarmentCuts.Find(WornMeshItems[i]);
+		const UStaticMeshComponent* Pack = Cast<UStaticMeshComponent>(WornMeshes[i].Get());
+		if (Cut && *Cut == TEXT("BackProp") && Pack && Pack->GetStaticMesh())
+		{
+			Out.Add(Pack);
+		}
+	}
+}
+
 UStaticMeshComponent* ASimPawnActor::MakeBackProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece)
 {
 	// A rigid pack on a MakeHuman back (docs/design/aircraft.md "Jump pack"): placed from its spine bone in the body's rest

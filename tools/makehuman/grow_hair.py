@@ -876,6 +876,7 @@ def grow(body, style, rng, count_scale):
     flow = flow_directions(body, style, roots, rng)
     gather = style.get("gather")
     braid = gather.get("braid") if gather else None
+    twin_tails = gather.get("twin") if gather else None
     if gather:
         if braid:
             # A braid gathers low at the nape; each strand goes to the part of the band on its own side of the head
@@ -893,6 +894,14 @@ def grow(body, style, rng, count_scale):
             w_scale = 1.0 + rng.normal(0, 0.02)
         else:
             g_centre = body.skull + np.array([0.0, body.skull_r + gather["back"], gather["up"]])
+            twin = gather.get("twin")
+            if twin:
+                # Twin tails (pigtails, sneed 2026-12-08): a parting down the middle, each strand combed to the band on its
+                # own side of the head, above and a little behind the ear, and the two tails hanging from there.
+                side = np.where(roots[:, 0] >= body.skull[0], 1.0, -1.0)
+                g_centre = body.skull[None, :] + np.c_[side * body.skull_r * twin["side"],
+                                                         np.full(n, body.skull_r * twin["behind"] + gather["back"]),
+                                                         np.full(n, gather["up"])]
             disc = rng.normal(0, 1, (n, 2))
             disc = disc / np.linalg.norm(disc, axis=1, keepdims=True) * np.sqrt(rng.random(n))[:, None]
         band_target = g_centre + np.c_[disc[:, 0] * gather["band"], np.zeros(n), disc[:, 1] * gather["band"]]
@@ -931,6 +940,10 @@ def grow(body, style, rng, count_scale):
                 # Into the plait at the band even if not at its own spot there, and anything still wandering after
                 # 40 cm (a strand caught round an ear) joins it too, so no loose strand hangs beside the braid.
                 reached |= (np.linalg.norm(g_centre - p, axis=1) < gather["band"] + seg_len * 1.5) | (arc > 0.4)
+            elif twin_tails:
+                # Twin tails the same way (a strand that missed its own spot on the band went on steering sideways off the
+                # head, the wings in the first preview): near its band, or still wandering after 25 cm, it joins the tail.
+                reached |= (np.linalg.norm(g_centre - p, axis=1) < gather["band"] + seg_len * 1.5) | (arc > 0.25)
             newly = reached & ~in_tail
             in_tail |= reached
             desired = np.where(in_tail[:, None], 0, tangent(unit(to_band), n_here))
@@ -1432,6 +1445,14 @@ def main():
                 cap = (body.skull - head, body.skull_r + style["_hat"]["gap"] + 0.006, style["_hat"]["brim"])
             preview(verts, tris, obj, head, os.path.join(a.out, name + "_preview.png"), head, cap=cap)
         bpy.data.objects.remove(obj)
+    # Only some styles grown (--styles): the other styles already in the folder keep their entries.
+    old_manifest = os.path.join(a.out, "grooms.json")
+    if a.styles and os.path.exists(old_manifest):
+        try:
+            kept = json.load(open(old_manifest)).get("styles", {})
+            manifest["styles"] = {**{k: v for k, v in kept.items() if k not in manifest["styles"]}, **manifest["styles"]}
+        except (OSError, ValueError):
+            pass
     with open(os.path.join(a.out, "grooms.json"), "w") as f:
         json.dump(manifest, f, indent=1)
     log("done", a.out)

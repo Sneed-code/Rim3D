@@ -98,8 +98,10 @@ namespace CreatorPeople
 
 	/** The facial expressions for the character screen's viewer (sneed 2026-11-30): the creator's made expressions
 	 *  (smile, frown, angry, in pain...); the talking captured emotions were taken out (sneed 2026-12-03). ShowExpression loops one on the pawn's face
-	 *  (ASimPawnActor::ShowFacePreview); a negative index stops it. */
-	int32 ExpressionCount();
-	FString ExpressionLabel(int32 Index);
-	void ShowExpression(int32 Index, ASimPawnActor& Pawn);
+	 *  (ASimPawnActor::ShowFacePreview); a negative index stops it.
+	 *  With "MetaHuman expressions" ticked (bMetaHuman) MetaHuman's own emotion loops come first in the list; unticked they
+	 *  are left out, so the tick box changes what the viewer plays (sneed 2026-12-08: "the toggle doesn't change anything"). */
+	int32 ExpressionCount(bool bMetaHuman = true);
+	FString ExpressionLabel(int32 Index, bool bMetaHuman = true);
+	void ShowExpression(int32 Index, ASimPawnActor& Pawn, bool bMetaHuman = true);
 }

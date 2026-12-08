@@ -498,3 +498,21 @@ scalp, is it the hair type or not enough density or is it sunk in the skull?" (L
   Every imported style that moves (not the still short cuts, whose scalp shows on purpose) now gets `<Style>Under` from its
   own strands (`mh_hair_import.undercoat`): half of them, their first 3.5 cm pressed 0.7 to 1.8 mm off the scalp, a little
   thicker, still. The game already wears any `<Style>Under` it finds.
+
+## Natural colour, dyes, pigtails (sneed 2026-12-08)
+
+"add natural hair color and accepts dyes (is this a colour setting or new hairs needed?)": a colour setting. The
+MetaHuman hair material every groom wears has its own ombre, highlights and dye; the creator sets them
+(`FStrandHairTint`, look keys `hairOmbre`, `hairStreaks`, `dye` + `dyeR/G/B`): **Sun-lightened ends** (ombre towards the
+tips, 35% of the hair's melanin there, a touch redder), **Lighter streaks** (highlights at 30% melanin) and **Dye** (eight
+colours and a wheel; the far wig takes 60% of the dye). Eight more natural shades in the hair colour swatches (dirty
+blond, honey, sun-kissed, strawberry blond, ash brown, chestnut, auburn, white).
+
+**Pigtails** (women): `Twintails` in `hair_styles.json`, a ponytail gather split in two (`gather.twin`: each strand
+combed to the band on its own side of the head, 0.9 skull radii out and 0.3 back, hanging to mid back); the far wig is the
+ponytail's. Strands that miss their own band join the tail once near it or after 25 cm (before, they steered off
+sideways like wings). It grows in 4 to 5 minutes alone. `grow_hair.py --styles` now keeps the other styles in grooms.json.
+
+The material's ends and streaks only show with its `Ombre` and `Highlights` switches at 1 (both 0 by default, so the first
+version did nothing). A dye multiplies the hair's own colour, so dark hair is bleached first (melanin at most 0.08, no
+redness) and the dye then shows as itself, like real dyed hair.

@@ -271,6 +271,7 @@
     {
       "name": "metahuman-eyes",
       "what": "MetaHuman's own eye material fitted to the MakeHuman eyeballs (the MetaHuman eyes tick box)",
+      "inputs": ["game/Source/Rim3DEditor/MetaHumanEyesCommandlet.cpp"],
       "after": ["makehuman-bodies"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeReal.uasset", "game/Content/Rim3D/Generated/MakeHuman/MI_MH_EyeReal.uasset"],
       "run": [{"commandlet": "MetaHumanEyes", "args": ["-nullrhi"]}]

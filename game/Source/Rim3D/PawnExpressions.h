@@ -88,6 +88,32 @@ inline TArrayView<const FPawnArkitWeight> PawnArkitExpression(const char* Name)
 		{"Pout", {{TEXT("mouthShrugLower"), 0.60f}, {TEXT("mouthPucker"), 0.25f}, {TEXT("mouthFrownLeft"), 0.35f}, {TEXT("mouthFrownRight"), 0.35f}, {TEXT("browInnerUp"), 0.35f}}},
 		{"Sip", {{TEXT("mouthPucker"), 0.80f}, {TEXT("mouthFunnel"), 0.40f}}},
 		{"Asleep", TArray<FPawnArkitWeight>(PawnExpressionAsleep, UE_ARRAY_COUNT(PawnExpressionAsleep))},
+		// Laugh: the corners pulled high, the jaw dropped, cheeks up and the eyes squeezed (FACS 6+12+25+26).
+		{"Laugh", {{TEXT("mouthSmileLeft"), 0.85f}, {TEXT("mouthSmileRight"), 0.85f}, {TEXT("cheekSquintLeft"), 0.70f}, {TEXT("cheekSquintRight"), 0.70f}, {TEXT("eyeSquintLeft"), 0.45f}, {TEXT("eyeSquintRight"), 0.45f}, {TEXT("mouthUpperUpLeft"), 0.40f}, {TEXT("mouthUpperUpRight"), 0.40f}, {TEXT("mouthLowerDownLeft"), 0.45f}, {TEXT("mouthLowerDownRight"), 0.45f}, {TEXT("jawOpen"), 0.35f}, {TEXT("browInnerUp"), 0.20f}}},
+		// Smirk: one corner up, a dimple, the other side pressed (FACS R12+R14).
+		{"Smirk", {{TEXT("mouthSmileLeft"), 0.60f}, {TEXT("mouthDimpleLeft"), 0.30f}, {TEXT("cheekSquintLeft"), 0.30f}, {TEXT("eyeSquintLeft"), 0.15f}, {TEXT("mouthPressRight"), 0.20f}, {TEXT("browOuterUpRight"), 0.20f}}},
+		// Contempt: one corner tightened and pulled in, a touch of sneer (FACS R14).
+		{"Contempt", {{TEXT("mouthDimpleRight"), 0.55f}, {TEXT("mouthSmileRight"), 0.25f}, {TEXT("noseSneerRight"), 0.15f}, {TEXT("eyeSquintLeft"), 0.15f}, {TEXT("eyeSquintRight"), 0.15f}, {TEXT("browDownLeft"), 0.10f}, {TEXT("browDownRight"), 0.10f}, {TEXT("mouthRight"), 0.10f}}},
+		// Wink: the left eye shut, a half smile.
+		{"Wink", {{TEXT("eyeBlinkLeft"), 1.00f}, {TEXT("cheekSquintLeft"), 0.40f}, {TEXT("mouthSmileLeft"), 0.50f}, {TEXT("mouthSmileRight"), 0.30f}, {TEXT("browDownLeft"), 0.15f}}},
+		// Kiss: the lips puckered forward, the eyes half closed.
+		{"Kiss", {{TEXT("mouthPucker"), 0.90f}, {TEXT("mouthFunnel"), 0.20f}, {TEXT("eyeBlinkLeft"), 0.55f}, {TEXT("eyeBlinkRight"), 0.55f}, {TEXT("browInnerUp"), 0.15f}}},
+		// Confused: one brow down, the other up, the lips pressed to one side (FACS 4+R2).
+		{"Confused", {{TEXT("browDownLeft"), 0.50f}, {TEXT("browOuterUpRight"), 0.55f}, {TEXT("browInnerUp"), 0.30f}, {TEXT("mouthPressLeft"), 0.30f}, {TEXT("mouthLeft"), 0.20f}, {TEXT("eyeSquintLeft"), 0.20f}}},
+		// Suspicious: narrowed eyes, the brows low, the lips pressed (FACS 4+7+24).
+		{"Suspicious", {{TEXT("eyeSquintLeft"), 0.55f}, {TEXT("eyeSquintRight"), 0.55f}, {TEXT("browDownLeft"), 0.35f}, {TEXT("browDownRight"), 0.35f}, {TEXT("mouthPressLeft"), 0.30f}, {TEXT("mouthPressRight"), 0.30f}, {TEXT("mouthRollLower"), 0.10f}}},
+		// Bored: heavy lids, eyes down, the mouth slack to one side.
+		{"Bored", {{TEXT("eyeBlinkLeft"), 0.35f}, {TEXT("eyeBlinkRight"), 0.35f}, {TEXT("eyeLookDownLeft"), 0.15f}, {TEXT("eyeLookDownRight"), 0.15f}, {TEXT("mouthPressLeft"), 0.15f}, {TEXT("mouthPressRight"), 0.15f}, {TEXT("mouthShrugLower"), 0.15f}, {TEXT("mouthLeft"), 0.10f}}},
+		// Tired: drooping lids, the inner brows up, the jaw loose.
+		{"Tired", {{TEXT("eyeBlinkLeft"), 0.50f}, {TEXT("eyeBlinkRight"), 0.50f}, {TEXT("browInnerUp"), 0.35f}, {TEXT("mouthFrownLeft"), 0.15f}, {TEXT("mouthFrownRight"), 0.15f}, {TEXT("jawOpen"), 0.06f}}},
+		// Determined: the brows set low, the eyes narrowed, the lips pressed firm (FACS 4+7+24).
+		{"Determined", {{TEXT("browDownLeft"), 0.45f}, {TEXT("browDownRight"), 0.45f}, {TEXT("eyeSquintLeft"), 0.30f}, {TEXT("eyeSquintRight"), 0.30f}, {TEXT("mouthPressLeft"), 0.50f}, {TEXT("mouthPressRight"), 0.50f}, {TEXT("jawForward"), 0.10f}, {TEXT("noseSneerLeft"), 0.10f}, {TEXT("noseSneerRight"), 0.10f}}},
+		// Shocked: everything up and open: brows, lids, jaw (FACS 1+2+5+27).
+		{"Shocked", {{TEXT("browInnerUp"), 1.00f}, {TEXT("browOuterUpLeft"), 1.00f}, {TEXT("browOuterUpRight"), 1.00f}, {TEXT("eyeWideLeft"), 1.00f}, {TEXT("eyeWideRight"), 1.00f}, {TEXT("jawOpen"), 0.65f}, {TEXT("mouthFunnel"), 0.25f}, {TEXT("mouthStretchLeft"), 0.20f}, {TEXT("mouthStretchRight"), 0.20f}}},
+		// Flirty: a soft smile, lids lowered, a glance down, the outer brows up.
+		{"Flirty", {{TEXT("mouthSmileLeft"), 0.45f}, {TEXT("mouthSmileRight"), 0.45f}, {TEXT("eyeSquintLeft"), 0.30f}, {TEXT("eyeSquintRight"), 0.30f}, {TEXT("eyeBlinkLeft"), 0.20f}, {TEXT("eyeBlinkRight"), 0.20f}, {TEXT("browOuterUpLeft"), 0.25f}, {TEXT("browOuterUpRight"), 0.25f}, {TEXT("eyeLookDownLeft"), 0.15f}, {TEXT("eyeLookDownRight"), 0.15f}, {TEXT("mouthRollLower"), 0.15f}}},
+		// Crying: the inner brows high, the corners pulled down and out, the chin trembling up, the eyes squeezed (FACS 1+4+6+15+17).
+		{"Crying", {{TEXT("browInnerUp"), 0.90f}, {TEXT("browDownLeft"), 0.20f}, {TEXT("browDownRight"), 0.20f}, {TEXT("mouthFrownLeft"), 0.60f}, {TEXT("mouthFrownRight"), 0.60f}, {TEXT("mouthStretchLeft"), 0.40f}, {TEXT("mouthStretchRight"), 0.40f}, {TEXT("eyeSquintLeft"), 0.50f}, {TEXT("eyeSquintRight"), 0.50f}, {TEXT("mouthLowerDownLeft"), 0.30f}, {TEXT("mouthLowerDownRight"), 0.30f}, {TEXT("mouthShrugLower"), 0.40f}, {TEXT("jawOpen"), 0.15f}}},
 	};
 	for (const FEntry& Entry : Entries)
 	{

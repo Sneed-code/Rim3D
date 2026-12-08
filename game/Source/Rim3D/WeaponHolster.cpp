@@ -1,6 +1,7 @@
 #include "WeaponHolster.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "Engine/SkeletalMesh.h"
 #include "PhysicsEngine/AggregateGeom.h"
 #include "PhysicsEngine/PhysicsAsset.h"
@@ -48,6 +49,9 @@ namespace
 	constexpr float HolsterBackLengthCm = 125.0f;
 	// A pole this long goes point up on the back (a spear), a shorter two-handed blade hilt up.
 	constexpr float HolsterPoleLengthCm = 150.0f;
+
+	TAutoConsoleVariable<int32> GHolsterOwnBody(TEXT("Weapons.HolsterOwnBody"), 1,
+		TEXT("1: holstered weapons lie on the body's own physics asset (fitted to its skin); 0: on the mannequin ragdoll's capsules."));
 
 	const UPhysicsAsset* HolsterBodyAsset()
 	{
@@ -199,7 +203,13 @@ namespace WeaponHolster
 		Out.bMeasured = false;
 		Out.BackOut = HolsterGuessBackCm * Out.Scale;
 		Out.HipOutRight = Out.HipOutLeft = HolsterGuessHipCm * Out.Scale;
-		if (const UPhysicsAsset* Asset = HolsterBodyAsset())
+		// The body's own physics asset first (a MakeHuman body's is fitted to its own skin when it is imported, so a slim
+		// woman's back is where her skin is, sneed 2026-12-08 "it floats off the back"), else the mannequin ragdoll's
+		// (a big man's capsules). Weapons.HolsterOwnBody 0 always uses the mannequin's.
+		const UPhysicsAsset* Own = GHolsterOwnBody.GetValueOnGameThread() != 0 ? Mesh.GetPhysicsAsset() : nullptr;
+		double OwnReach = 0.0;
+		const bool bOwnBack = Own && HolsterSupport(Mesh, *Own, {TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05")}, -Forward, OwnReach);
+		if (const UPhysicsAsset* Asset = bOwnBack ? Own : HolsterBodyAsset())
 		{
 			double Reach = 0.0;
 			// The back: everything from the buttocks to the shoulder blades a straight weapon could touch.
@@ -321,6 +331,28 @@ namespace WeaponHolster
 			LocalThin = -ThinAxis;
 		}
 		const FQuat Turn = HolsterTurn(LocalUp, LocalThin, WorldUp, Outward);
+		if (!bBack)
+		{
+			// The lean above only counts the length: the whole turned box (a guard's width, a grip's depth) keeps its lowest
+			// corner within HolsterHipLowestCm of the pelvis, lifted if it would hang lower (smoke holsters: a gladius and a
+			// plasma sword hung 50 cm below the pelvis).
+			// Along the hips' own up, then straight down too (bent over at work the hips tip forward and the point dips lower).
+			const double Limit = HolsterHipLowestCm * Body.Scale;
+			for (const FVector& Along : {Body.HipUp, FVector::UpVector})
+			{
+				double Lowest = 1.0e9;
+				for (int32 Corner = 0; Corner < 8; ++Corner)
+				{
+					const FVector P((Corner & 1) ? Box.Max.X : Box.Min.X, (Corner & 2) ? Box.Max.Y : Box.Min.Y, (Corner & 4) ? Box.Max.Z : Box.Min.Z);
+					Lowest = FMath::Min(Lowest, FVector::DotProduct(Turn.RotateVector((P - Centre) * Size), Along));
+				}
+				const double Drop = FVector::DotProduct(Body.PelvisAt - At, Along) - Lowest;
+				if (Drop > Limit)
+				{
+					At += Along * (Drop - Limit);
+				}
+			}
+		}
 		// The box's middle lands on `At`.
 		const FVector Origin = At - Turn.RotateVector(Centre * Size);
 		return FTransform(Turn, Origin, FVector(Size));

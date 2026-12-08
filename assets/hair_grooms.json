@@ -16,6 +16,7 @@
     "Messy",
     "NaturalCurls",
     "ShoulderWavy",
+    "Twintails",
     "Hair_L_Straight",
     "Hair_L_StraightBangs",
     "Hair_L_MessyClumps",
@@ -145,6 +146,7 @@
     "Swept up": "Hair_S_SweptUp",
     "Updo": "Hair_S_Updo",
     "Braided updo": "Hair_S_UpdoBraids",
-    "Buns": "Hair_S_UpdoBuns"
+    "Buns": "Hair_S_UpdoBuns",
+    "Pigtails": "Twintails"
   }
 }

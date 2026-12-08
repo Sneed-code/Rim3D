@@ -2,6 +2,18 @@
 
 Updated 2026-12-08.
 
+Character screen, MetaHuman eyes and faces (sneed, 2026-12-08; Unreal, art steps; `faces-mocap.md` "The tick boxes",
+`weapon-hold.md` "Holsters", `hair-physics.md` "Natural colour, dyes, pigtails"): **MetaHuman eyes fixed** (they came out pink
+and blank: seven of MetaHuman's eye textures still read MakeHuman's layout, and MakeHuman's cornea shell was painted white over the iris; the `metahuman-eyes` step
+remakes the eye). **The three MetaHuman tick boxes sit one per line** (no big gap below them).
+**The MetaHuman expressions box now changes the expression list** (ticked: MetaHuman's six loops first, calm included);
+**13 more expressions** (laugh, smirk, contempt, wink, kiss, confused, suspicious, bored, tired, determined, shocked, flirty,
+crying). **No guns on the character screen's people.** **Settings > Controls: hide your own holstered weapons, and apart
+everyone else's** (both off). **Holstered weapons lie on the body** (hip weapons no longer hang below the hips): on the body's own fitted shape (no gap off a slim
+back), out over clothes and armour, and over a worn jump pack. **Hair: eight more natural shades, sun-lightened ends,
+lighter streaks and dyes** (a colour setting on every style; dark hair is bleached under a dye), and **Pigtails** for women (art step `hair-grow`). Backing
+out of Create new colony crashed in the ImGui overlay (the same bug as the main-menu crash, fixed in its own thread).
+
 Weapons, clothes and self-tending (sneed, 2026-12-07, part 2 of 2; sim, Unreal, data; `gear-choice.md`): **colonists
 tend their own wounds** without medicine whenever they are free (on by default; "Self-tend" right of Operations in the
 Health tab); **tending never uses medicine**. **Weapons by skill**: colonists take guns and melee weapons only from

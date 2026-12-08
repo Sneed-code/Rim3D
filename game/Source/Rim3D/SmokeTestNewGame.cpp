@@ -367,7 +367,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			int32 Pick = INDEX_NONE;
 			for (int32 e = 0; MhExpression >= 0 && e < Count; ++e)
 			{
-				Pick = CreatorPeople::ExpressionLabel(e).Contains(TEXT("(MetaHuman)")) && Pick == INDEX_NONE ? e : Pick;
+				Pick = CreatorPeople::ExpressionLabel(e).Contains(TEXT("Angry (MetaHuman)")) && Pick == INDEX_NONE ? e : Pick;
 			}
 			if (MhExpression >= 0 && Pick == INDEX_NONE)
 			{
@@ -489,7 +489,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				int32 Pick = INDEX_NONE;
 				for (int32 e = 0; e < CreatorPeople::ExpressionCount(); ++e)
 				{
-					Pick = CreatorPeople::ExpressionLabel(e).Contains(TEXT("(MetaHuman)")) && Pick == INDEX_NONE ? e : Pick;
+					Pick = CreatorPeople::ExpressionLabel(e).Contains(TEXT("Angry (MetaHuman)")) && Pick == INDEX_NONE ? e : Pick;
 				}
 				Hud()->SetPeopleExpressionForTest(FMath::Max(Pick, 0), true);
 			};
