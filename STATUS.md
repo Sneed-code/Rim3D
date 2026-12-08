@@ -37,6 +37,15 @@ stripped off a living enemy stay theirs until they join or die. **Nudists** star
 fights. Outfits change clothes for **better quality and better material** (switches on the outfit screen). Clothes come
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
+Parkour fix (2026-12-08; Unreal only, `parkour.md`): **no more pop when landing a roll after dropping off a wall**. On a
+busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the placing that keeps the roll's hips where
+the fall left them refused to move them more than 4 m, and the sample's roll draws its hips 7.4 m back and 8.5 m up, so
+the body jumped 8.9 m for the start of the roll. The placing now has no such limit. The `parkour` smoke test judges a slow
+frame by how far a fast body really goes in it (the vault's 2 m in a 0.3 s frame was honest movement, not a pop) and
+runs the climb back again at 12 fps. That slow run found more: on slow frames your walk stopped up to half a metre short
+of a wall (so running at it never climbed) and stood still through hitches (now swept in 10 cm steps); the body was
+pulled back 34 cm the moment a vault ended (the walk sent was still where the vault began); and the roll's clip fading
+out at 12 fps left the hips 2.5 m off for a frame.
 
 Gun range spawn menu, leap circle (sneed, 2026-12-08; Unreal, a sim helper, an art step; `gun-range.md` "Spawn menu",
 `ground-markers.md`): **B in the gun range opens a spawn menu** of every building in the game (buildable or not), A to Z

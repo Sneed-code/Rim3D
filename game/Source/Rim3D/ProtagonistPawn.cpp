@@ -69,6 +69,11 @@ namespace
 	constexpr float ProtagonistZoomPerNotch = 0.85f;
 	// How quickly the body gets up to speed and stops, per second (higher is snappier).
 	constexpr float ProtagonistAcceleration = 12.0f;
+	/** The local walk is swept in pieces no longer than this (metres): a slow frame's long step goes as far as fits, up to
+	 *  the face, instead of standing still because the whole step would end inside it (PC smoke 2026-12-08: at 12 fps the
+	 *  body stopped 0.5 m short of a wall, so its push never reached the face and it never climbed; after a 0.4 s hitch it
+	 *  stood still, then lurched 50 cm to catch up). */
+	constexpr double ProtagonistMovePieceM = 0.1;
 	/** Stamina share counted as empty for the sprint toggle (a step's sprint drain is about 0.003). */
 	constexpr float ProtagonistSprintEmptyShare = 0.01f;
 	// The local position and the sim's may differ by this much (metres) before the sim wins.
@@ -816,7 +821,6 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 
 	// The whole move, or sliding along one axis (a wall), or no move: the sim does the same.
 	const FVector2D Delta = Velocity * DeltaTime;
-	const FVector2D Tries[3] = {Delta, FVector2D(Delta.X, 0.0), FVector2D(0.0, Delta.Y)};
 	const auto Fits = [&](const FVector2D& Try)
 	{
 		// The player may swim: deep water counts as open (docs/design/water.md), as the sim's DirectMove does. Other
@@ -869,17 +873,25 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 			}
 		}
 	}
-	bool bMoved = false;
-	for (const FVector2D& Try : Tries)
+	// Swept in short pieces, each the whole piece or sliding along one axis, until one won't go (ProtagonistMovePieceM).
+	const int32 Pieces = FMath::Clamp(FMath::CeilToInt32(Delta.Size() / ProtagonistMovePieceM), 1, 64);
+	bool bStopped = false;
+	for (int32 Index = 0; Index < Pieces && !bStopped; ++Index)
 	{
-		if (!Try.IsNearlyZero(1.0e-7) && Fits(Try))
+		const FVector2D Piece = Delta / static_cast<double>(Pieces);
+		bool bPieceMoved = false;
+		for (const FVector2D& Try : {Piece, FVector2D(Piece.X, 0.0), FVector2D(0.0, Piece.Y)})
 		{
-			Position += Try;
-			bMoved = true;
-			break;
+			if (!Try.IsNearlyZero(1.0e-7) && Fits(Try))
+			{
+				Position += Try;
+				bPieceMoved = true;
+				break;
+			}
 		}
+		bStopped = !bPieceMoved;
 	}
-	if (!bMoved)
+	if (bStopped)
 	{
 		// Pushed into something the body can't walk into (a wall, a rock face, an upper floor's edge): the sim is sent
 		// the place pushed for, a step's walk beyond, so it sees the push and climbs, mantles or drops (parkour.md).
@@ -958,7 +970,11 @@ void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, b
 	bSimLed = false;
 	if (bSimClimbing)
 	{
+		// Kept on the sim's place while it carries the body: the walk sent each step is this place, and one left where
+		// the move began pulled the body back the moment the move ended (PC smoke 2026-12-08: 34 cm back, in the step
+		// after a vault, before the local body was set to where it landed).
 		bClimbing = true;
+		Position = SimPosition;
 		Velocity = FVector2D::ZeroVector;
 		return;
 	}
