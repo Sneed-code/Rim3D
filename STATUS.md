@@ -2,6 +2,14 @@
 
 Updated 2026-12-08.
 
+Gun range spawn menu, leap circle (sneed, 2026-12-08; Unreal, a sim helper, an art step; `gun-range.md` "Spawn menu",
+`ground-markers.md`): **B in the gun range opens a spawn menu** of every building in the game (buildable or not), A to Z
+down the columns, scrolling; a red X marks the ones without a model of their own. Click one, then click the ground: it is
+built there at once (R turns it, right click picks another, Esc or B closes). **The K heroic leap's circle** is now a
+glowing green World of Warcraft style target on the ground: a fine double ring with tick marks and chevrons, and a slowly
+turning band of runes inside, lying over slopes. It is a reusable marker (`UGroundMarkerSubsystem`, target/friendly/danger
+colours) for later uses.
+
 Recoil, loose arrows, title gaps (sneed, 2026-12-08; Unreal, a sim-plugin cosmetic helper, a MakeHuman art step):
 **natural recoil on automatic guns** (minigun, heavy blaster and the rest): each shot kicks a damped spring instead of
 snapping the gun up and back; under sustained fire the shots add up to a held climb with a small shudder, the shooter

@@ -1,4 +1,5 @@
 #include "FightMaterialsCommandlet.h"
+#include "GroundMarkerPattern.h"
 
 #include "AssetToolsModule.h"
 #include "Factories/MaterialFactoryNew.h"
@@ -22,6 +23,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -30,6 +32,7 @@
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "Engine/Texture2D.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFightMaterials, Log, All);
 
@@ -40,6 +43,9 @@ namespace
 	const TCHAR* const BloodSplatName = TEXT("M_BloodSplat");
 	// Versioned: a changed sheath gets a new name, so the art step makes it fresh (one that is there is kept).
 	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath3");
+	// The ground marker (docs/design/ground-markers.md), versioned with its pictures (GroundMarkerPattern::kVersion).
+	const TCHAR* const GroundMarkerFolder = TEXT("/Game/Rim3D/Generated/Markers");
+	const int32 GroundMarkerTextureSize = 1024;
 
 	void FightConnect(UMaterialExpression* From, const TCHAR* FromPin, UMaterialExpression* To, const TCHAR* ToPin)
 	{
@@ -360,6 +366,125 @@ namespace
 			++Failures;
 		}
 	}
+
+	bool FightSaveObject(UObject* Asset)
+	{
+		UPackage* Package = Asset->GetOutermost();
+		Package->MarkPackageDirty();
+		const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		const bool bSaved = UPackage::SavePackage(Package, Asset, *File, Args);
+		UE_LOG(LogFightMaterials, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), *File);
+		return bSaved;
+	}
+
+	/** T_GroundMarkerRim<v> / T_GroundMarkerRunes<v>: a grey mask with mips (fine lines stay clean far off), uncompressed. */
+	UTexture2D* FightMakeMarkerTexture(const FString& Name, bool bRunes, int32& Failures)
+	{
+		const FString PackageName = FString(GroundMarkerFolder) / Name;
+		if (FPackageName::DoesPackageExist(PackageName))
+		{
+			UE_LOG(LogFightMaterials, Display, TEXT("%s is there already"), *PackageName);
+			return LoadObject<UTexture2D>(nullptr, *(PackageName + TEXT(".") + Name));
+		}
+		const std::vector<uint8_t> Grey = GroundMarkerPattern::Draw(GroundMarkerTextureSize, bRunes);
+		UPackage* Package = CreatePackage(*PackageName);
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, *Name, RF_Public | RF_Standalone);
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(GroundMarkerTextureSize, GroundMarkerTextureSize, 1, 1, TSF_G8, Grey.data());
+		Texture->SRGB = false;
+		Texture->CompressionSettings = TC_Grayscale;
+		Texture->LODGroup = TEXTUREGROUP_World;
+		Texture->MipGenSettings = TMGS_FromTextureGroup;
+		Texture->PostEditChange();
+		if (!FightSaveObject(Texture))
+		{
+			++Failures;
+			return nullptr;
+		}
+		return Texture;
+	}
+
+	/** M_GroundMarker<v>: a glowing see-through decal of the `Mask` texture tinted `Color` (docs/design/ground-markers.md).
+	 *  Parameters: Mask (a marker picture), Color, Opacity (0..1), Glow (emissive strength, steady under any exposure). */
+	void FightMakeGroundMarker(IAssetTools& Tools, int32& Failures)
+	{
+		const int32 Version = GroundMarkerPattern::kVersion;
+		UTexture2D* Rim = FightMakeMarkerTexture(FString::Printf(TEXT("T_GroundMarkerRim%d"), Version), false, Failures);
+		UTexture2D* Runes = FightMakeMarkerTexture(FString::Printf(TEXT("T_GroundMarkerRunes%d"), Version), true, Failures);
+		const FString Name = FString::Printf(TEXT("M_GroundMarker%d"), Version);
+		const FString PackageName = FString(GroundMarkerFolder) / Name;
+		if (!Rim || !Runes)
+		{
+			return;
+		}
+		if (FPackageName::DoesPackageExist(PackageName))
+		{
+			UE_LOG(LogFightMaterials, Display, TEXT("%s is there already"), *PackageName);
+			return;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, GroundMarkerFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			UE_LOG(LogFightMaterials, Error, TEXT("Could not create %s"), *PackageName);
+			++Failures;
+			return;
+		}
+		Material->MaterialDomain = MD_DeferredDecal;
+		Material->BlendMode = BLEND_Translucent;
+		Material->DecalBlendMode = DBM_Translucent;
+		Material->SetShadingModel(MSM_DefaultLit);
+
+		auto* Sample = FightNode<UMaterialExpressionTextureSampleParameter2D>(Material, -1100, 0);
+		Sample->ParameterName = TEXT("Mask");
+		Sample->Texture = Rim;
+		Sample->SamplerType = SAMPLERTYPE_LinearGrayscale;
+		auto* Color = FightNode<UMaterialExpressionVectorParameter>(Material, -1100, -300);
+		Color->ParameterName = TEXT("Color");
+		Color->DefaultValue = FLinearColor(0.25f, 1.0f, 0.35f, 1.0f);
+		auto* Opacity = FightNode<UMaterialExpressionScalarParameter>(Material, -1100, 300);
+		Opacity->ParameterName = TEXT("Opacity");
+		Opacity->DefaultValue = 1.0f;
+		auto* Glow = FightNode<UMaterialExpressionScalarParameter>(Material, -1100, 450);
+		Glow->ParameterName = TEXT("Glow");
+		Glow->DefaultValue = 6.0f;
+		auto* Exposure = FightNode<UMaterialExpressionEyeAdaptationInverse>(Material, -1100, 600);
+
+		// Base colour: the tint, darkened (the glow carries the colour; lit, the lines still read in shade).
+		auto* Dim = FightNode<UMaterialExpressionMultiply>(Material, -800, -300);
+		FightConnect(Color, TEXT("RGB"), Dim, TEXT("A"));
+		Dim->ConstB = 0.25f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Dim, TEXT(""), MP_BaseColor);
+		auto* Roughness = FightNode<UMaterialExpressionConstant>(Material, -800, -150);
+		Roughness->R = 0.6f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Roughness, TEXT(""), MP_Roughness);
+
+		// Opacity: the mask x Opacity.
+		auto* Seen = FightNode<UMaterialExpressionMultiply>(Material, -800, 250);
+		FightConnect(Sample, TEXT("R"), Seen, TEXT("A"));
+		FightConnect(Opacity, TEXT(""), Seen, TEXT("B"));
+		auto* SeenClamped = FightNode<UMaterialExpressionSaturate>(Material, -650, 250);
+		FightConnect(Seen, TEXT(""), SeenClamped, TEXT(""));
+		UMaterialEditingLibrary::ConnectMaterialProperty(SeenClamped, TEXT(""), MP_Opacity);
+
+		// Emissive: tint x mask x Glow x the inverse exposure (as bright at noon as at night).
+		auto* Lit = FightNode<UMaterialExpressionMultiply>(Material, -800, 50);
+		FightConnect(Color, TEXT("RGB"), Lit, TEXT("A"));
+		FightConnect(Sample, TEXT("R"), Lit, TEXT("B"));
+		auto* Strong = FightNode<UMaterialExpressionMultiply>(Material, -650, 50);
+		FightConnect(Lit, TEXT(""), Strong, TEXT("A"));
+		FightConnect(Glow, TEXT(""), Strong, TEXT("B"));
+		auto* Steady = FightNode<UMaterialExpressionMultiply>(Material, -500, 50);
+		FightConnect(Strong, TEXT(""), Steady, TEXT("A"));
+		FightConnect(Exposure, TEXT(""), Steady, TEXT("B"));
+		auto* Faded = FightNode<UMaterialExpressionMultiply>(Material, -350, 50);
+		FightConnect(Steady, TEXT(""), Faded, TEXT("A"));
+		FightConnect(Opacity, TEXT(""), Faded, TEXT("B"));
+		UMaterialEditingLibrary::ConnectMaterialProperty(Faded, TEXT(""), MP_EmissiveColor);
+		Failures += FightSave(Material) ? 0 : 1;
+	}
 }
 
 UFightMaterialsCommandlet::UFightMaterialsCommandlet()
@@ -377,5 +502,6 @@ int32 UFightMaterialsCommandlet::Main(const FString& Params)
 	FightMakeWoundDecal(Tools, Failures);
 	FightMakeBloodSplat(Tools, Failures);
 	FightMakePlasmaSheath(Tools, Failures);
+	FightMakeGroundMarker(Tools, Failures);
 	return Failures == 0 ? 0 : 1;
 }

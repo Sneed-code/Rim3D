@@ -141,6 +141,17 @@ file's name (`AssaultRifle_Game`). `meshTextures` gives meshes their own maps (t
   (`sprinting` in the snapshot) like any enemy. The smoke test notes how many ran, sprinted and punched. Melee swings in the range may strike
   them although they are on your side (`UWeaponDrawSubsystem::FindSwingTarget`).
 
+## Spawn menu (sneed, 2026-12-08)
+
+B in the gun range opens the spawn menu instead of the build screen's Build menu (`OrdersSpawnMenu.cpp`): every
+building there is (`BuildPlanner::spawnable`: Things of category Building, buildable or not, so ruins, hive props and
+geysers too), A to Z down each column then the next column, scrolling down. A red **X** marks the ones still drawn from
+their stand-in shapes (`UBuildingSubsystem::HasModel`: no imported `visual.mesh`; walls, conduits and things drawn by
+their own subsystem count as having a look). A click picks one up as a ghost under the cursor, like a plan (green fits,
+red doesn't, R turns it); a click on the ground builds it at once (`SpawnThingCommand`, no materials, no builder) and keeps
+it in hand for another. Right click puts it down and shows the list again; Esc or B closes the menu. Spawned buildings
+have no stuff (drawn in their default colours). Only in the gun range (`UGunRangeSubsystem::IsEnabled`).
+
 ## Not done
 
 - The shotgun's pump and the slide of the pistol don't move (the shotgun comes as one mesh; its own rig and reload
