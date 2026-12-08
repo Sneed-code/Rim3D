@@ -8,6 +8,7 @@
 #include "BuildingSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OverseerPawn.h"
+#include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -435,6 +436,44 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		if (Pick.Kind != ESimPickKind::Cell || Pick.Cell != At(2, 3, 0))
 		{
 			Fail(FString::Printf(TEXT("cut-away: a click at (2, 3) picked kind %d level %d, not the ground under the cut-away floor"), static_cast<int32>(Pick.Kind), Pick.Cell.level));
+		}
+	});
+
+	// 4b. The ceiling tool picked up while looking at the ground (sneed 2026-12-09: "every ceiling cell is red"): the view
+	// goes up to level 1, a ceiling can be placed there beside the walls, and the view comes back down when it is put away.
+	AddPhase(TEXT("ceiling-tool"), [=, this]()
+	{
+		UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+		if (!Orders || !Orders->SelectBuilding(TEXT("UpperFloor")))
+		{
+			Fail(TEXT("ceiling-tool: the ceiling isn't in the build menu"));
+		}
+	}, 0.5f, 0.5f, [=]()
+	{
+		HouseView(1, 20.0, 55.0);
+	}, [=, this]()
+	{
+		UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+		ULevelsSubsystem* L = Levels();
+		const colony::Sim* Sim = Bridge()->GetSim();
+		if (L->GetViewLevel() != 1)
+		{
+			Fail(FString::Printf(TEXT("ceiling-tool: the view stayed on level %d with the ceiling in hand"), L->GetViewLevel()));
+		}
+		const colony::DefId Ceiling = Sim->defs().idOf("Things", "UpperFloor");
+		if (!Orders || !Orders->CanPlace(Ceiling, At(11, 3, 1), colony::Rot4::North))
+		{
+			Fail(FString::Printf(TEXT("ceiling-tool: a ceiling beside the house's walls can't be placed: %s"),
+				UTF8_TO_TCHAR(Sim->construction().whyNotBlueprint(Ceiling, Sim->defs().idOf("Things", "WoodLog"), At(11, 3, 1), colony::Rot4::North).c_str())));
+		}
+		if (Orders)
+		{
+			Orders->CancelTool();
+			Orders->Tick(0.0f);
+		}
+		if (L->GetViewLevel() != 0)
+		{
+			Fail(TEXT("ceiling-tool: the view didn't come back to the ground once the ceiling was put away"));
 		}
 	});
 
