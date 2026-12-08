@@ -13,6 +13,7 @@
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Filth.h"
@@ -846,6 +847,12 @@ public:
                 jobs.medicine()->careOf(patient) == MedicalCare::NoCare) {
                 continue;
             }
+            // Self-tending switched off: it waits for someone else (docs/design/gear-choice.md). On, it still tends only its
+            // own wounds: an illness is left to bed rest and another doctor.
+            if (const GearChoice* choice = reg.try_get<GearChoice>(patient);
+                patient == pawn && ((choice != nullptr && !choice->selfTend) || !jobs.health().woundsNeedTending(pawn))) {
+                continue;
+            }
             const bool bleeds = jobs.health().urgentlyNeedsTending(patient);
             // One in a mental break walks about and can't be caught up with (a tend takes minutes in reach), so the doctors
             // would chase it for hours; it is tended when the break is over.
@@ -864,7 +871,7 @@ public:
         }
     }
 
-    bool makeJob(JobSystem& jobs, Entity pawn, const WorkCandidate& candidate, Job& out) override {
+    bool makeJob(JobSystem& jobs, Entity /*pawn*/, const WorkCandidate& candidate, Job& out) override {
         const Entity patient = candidate.target.thing;
         if (!jobs.health().needsTending(patient)) {
             return false;
@@ -872,7 +879,7 @@ public:
         out = Job{};
         out.type = JobType::TendPatient;
         out.thing = patient;
-        out.site = jobs.findMedicine(pawn, patient);
+        out.site = kNoEntity;  // tending never uses medicine (sneed 2026-12-07; medicine comes back with its own rules later)
         return true;
     }
 };

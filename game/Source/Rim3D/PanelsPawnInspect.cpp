@@ -29,6 +29,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Jobs.h"
@@ -605,10 +606,83 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 
 		// Who, what they hold and what they are doing.
 		PiText(FString::Printf(TEXT("%s, age %d"), Colonist.female ? TEXT("Female") : TEXT("Male"), Colonist.age));
-		const colony::Gear* Gear = Sim.things().registry().try_get<colony::Gear>(View.id);
-		if (Gear && Gear->weapon != colony::kNoEntity)
+		// Their weapons as icons (sneed 2026-12-07): hover for the name and damage per second, right click to keep it
+		// (lock), let them choose again, or put it back in a stockpile. A locked slot has a gold frame.
 		{
-			PiText(FString::Printf(TEXT("Equipped: %s"), *PiItemLabel(Sim, Gear->weapon)));
+			const entt::registry& Reg = Sim.things().registry();
+			const colony::GearChoice* Choice = Reg.try_get<colony::GearChoice>(View.id);
+			const float Icon = ImGui::GetTextLineHeight() * 2.2f;
+			bool bAny = false;
+			for (int32 SlotIndex = 0; SlotIndex < colony::kWeaponSlotCount; ++SlotIndex)
+			{
+				const colony::WeaponSlot Slot = static_cast<colony::WeaponSlot>(SlotIndex);
+				const colony::Entity Weapon = Sim.combat().weaponIn(View.id, Slot);
+				const bool bLocked = Choice && Choice->locked(Slot);
+				if (Weapon == colony::kNoEntity && !bLocked)
+				{
+					continue;
+				}
+				if (bAny)
+				{
+					ImGui::SameLine();
+				}
+				bAny = true;
+				ImGui::PushID(SlotIndex + 7100);
+				const colony::Thing* WeaponThing = Weapon != colony::kNoEntity ? Reg.try_get<colony::Thing>(Weapon) : nullptr;
+				UTexture* Picture = WeaponThing ? ItemIconTile::Get(World, WeaponThing->def) : nullptr;
+				const ImVec2 At = ImGui::GetCursorScreenPos();
+				if (Picture)
+				{
+					ImGui::Image(ImTextureRef(Picture), ImVec2(Icon, Icon));
+				}
+				else
+				{
+					ImGui::Dummy(ImVec2(Icon, Icon));
+				}
+				ImDrawList* Draw = ImGui::GetWindowDrawList();
+				Draw->AddRect(At, ImVec2(At.x + Icon, At.y + Icon), bLocked ? IM_COL32(230, 190, 70, 255) : IM_COL32(90, 90, 96, 255), 3.0f, 0,
+					bLocked ? 2.5f * Scale : 1.0f);
+				if (!WeaponThing)
+				{
+					Draw->AddText(ImVec2(At.x + 4.0f * Scale, At.y + Icon * 0.3f), IM_COL32(200, 170, 80, 255), "none");
+				}
+				static const TCHAR* const SlotWords[] = {TEXT("Main weapon"), TEXT("Sidearm"), TEXT("Melee weapon")};
+				if (ImGui::IsItemHovered())
+				{
+					const FString Line = WeaponThing
+						? FString::Printf(TEXT("%s: %s\n%.1f damage a second%s\nRight click for options"), SlotWords[SlotIndex], *PiItemLabel(Sim, Weapon),
+							Sim.combat().weaponDps(Weapon), bLocked ? TEXT("\nKept: they won't swap it") : TEXT(""))
+						: FString::Printf(TEXT("%s: kept empty\nRight click for options"), SlotWords[SlotIndex]);
+					ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*Line));
+				}
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && View.faction == 1 && !View.dead)
+				{
+					ImGui::OpenPopup("##PiWeaponMenu");
+				}
+				if (ImGui::BeginPopup("##PiWeaponMenu"))
+				{
+					colony::GearChoiceCommand Command;
+					Command.pawn = View.id;
+					Command.slot = Slot;
+					if (!bLocked && ImGui::Selectable("Keep this weapon (lock it)"))
+					{
+						Command.action = colony::GearChoiceAction::LockWeapon;
+						Submit(Command);
+					}
+					if (bLocked && ImGui::Selectable("Let them choose a weapon (unlock)"))
+					{
+						Command.action = colony::GearChoiceAction::UnlockWeapon;
+						Submit(Command);
+					}
+					if (WeaponThing && ImGui::Selectable("Put it back in a stockpile"))
+					{
+						Command.action = colony::GearChoiceAction::ReturnWeapon;
+						Submit(Command);
+					}
+					ImGui::EndPopup();
+				}
+				ImGui::PopID();
+			}
 		}
 		FString Doing;
 		if (View.dead)
@@ -1161,6 +1235,41 @@ void UPanelsSubsystem::DrawPawnGear(USimSubsystem& Bridge, const colony::ThingVi
 	{
 		PiText(TEXT("None"), ColonyHud::TextFaint());
 	}
+	// Which kinds of weapon they may pick up for themselves (sneed 2026-12-07: "Bob is only allowed shotguns").
+	if (Reg.all_of<colony::Colonist>(View.id) && View.faction == 1)
+	{
+		ColonyHud::Heading(TEXT("Weapons they may use"));
+		const colony::GearChoice* Choice = Reg.try_get<colony::GearChoice>(View.id);
+		const uint32 Kinds = Choice ? Choice->weaponKinds : colony::kAllWeaponKinds;
+		static const TCHAR* const KindWords[colony::kWeaponKindCount] = {TEXT("Pistols"), TEXT("SMGs"), TEXT("Rifles"), TEXT("Shotguns"),
+			TEXT("Sniper rifles"), TEXT("Heavy guns"), TEXT("Launchers"), TEXT("Bows"), TEXT("Thrown"), TEXT("Blades"), TEXT("Blunt"), TEXT("Spears")};
+		if (ImGui::BeginTable("##PawnWeaponKinds", 3, ImGuiTableFlags_SizingStretchSame))
+		{
+			for (int32 Kind = 0; Kind < colony::kWeaponKindCount; ++Kind)
+			{
+				ImGui::TableNextColumn();
+				bool bOn = (Kinds & (1u << Kind)) != 0;
+				if (ImGui::Checkbox(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s##WeaponKind%d"), KindWords[Kind], Kind)), &bOn))
+				{
+					colony::GearChoiceCommand Command;
+					Command.pawn = View.id;
+					Command.action = colony::GearChoiceAction::WeaponKinds;
+					Command.value = bOn ? (Kinds | (1u << Kind)) : (Kinds & ~(1u << Kind));
+					Submit(Command);
+				}
+			}
+			ImGui::EndTable();
+		}
+		if (ColonyHud::Button(TEXT("All##WeaponKindsAll")))
+		{
+			colony::GearChoiceCommand Command;
+			Command.pawn = View.id;
+			Command.action = colony::GearChoiceAction::WeaponKinds;
+			Command.value = colony::kAllWeaponKinds;
+			Submit(Command);
+		}
+		ColonyHud::Tip(TEXT("They pick the weapon with the most damage a second from a stockpile, the best to the most skilled."));
+	}
 	ColonyHud::Heading(TEXT("Apparel"));
 	for (const colony::Entity Item : Gear ? Gear->apparel : std::vector<colony::Entity>())
 	{
@@ -1241,6 +1350,23 @@ void UPanelsSubsystem::DrawPawnHealth(USimSubsystem& Bridge, const colony::Thing
 	if (ColonyHud::Button(TEXT("Operations##PawnHealthOps"), bHealthOperations, ImVec2(140.0f * Scale * Grow, 0.0f)))
 	{
 		bHealthOperations = true;
+	}
+	// Self-tending (sneed 2026-12-07): a colonist tends its own wounds, without medicine, unless switched off here.
+	if (Sim.things().registry().all_of<colony::Colonist>(View.id))
+	{
+		const colony::GearChoice* Choice = Sim.things().registry().try_get<colony::GearChoice>(View.id);
+		const bool bSelfTend = !Choice || Choice->selfTend;
+		ImGui::SameLine();
+		if (ColonyHud::Button(bSelfTend ? TEXT("Self-tend: on##PawnSelfTend") : TEXT("Self-tend: off##PawnSelfTend"), bSelfTend,
+			ImVec2(140.0f * Scale * Grow, 0.0f)))
+		{
+			colony::GearChoiceCommand Command;
+			Command.pawn = View.id;
+			Command.action = colony::GearChoiceAction::SelfTend;
+			Command.value = bSelfTend ? 0u : 1u;
+			Submit(Command);
+		}
+		ColonyHud::Tip(TEXT("Tends their own wounds when free, any wound, without medicine. Click to switch."));
 	}
 	if (ImGui::BeginTable("##PawnHealth", 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerV))
 	{

@@ -245,6 +245,14 @@ public:
 	void SpawnMachineHit(const FVector& At, const FVector& Direction, EMachineHit Kind, float Amount);
 	/** Armour plates thrown off a machine as it is torn up: thin dark metal slabs that tumble and lie where they land. */
 	void SpawnMachinePlates(const FVector& At, int32 Count, float SizeScale);
+	/** A shot into a tree (sneed 2026-12-07): a bullet hole of torn pale wood round a dark core where it struck, wood
+	 *  chips thrown out, and cracks running up and down the trunk as the tree loses hit points. Cut or fallen, it is clean. */
+	void SpawnTreeMark(const FVector& At, const FVector& Direction, float Amount);
+	/** Splinters and chips of fresh wood: thin slivers that tumble out and lie where they land. */
+	void SpawnWoodChips(const FVector& At, const FVector& Back, int32 Count);
+	int32 GetTreeMarks() const { return TreeMarks; }
+	int32 GetTreeCracks() const { return TreeCracks; }
+	int32 GetTreeScarsCleaned() const { return TreeScarsCleaned; }
 	/** A badly hurt machine spitting sparks and smoke from its wounds (Severity 0 to 1). */
 	void SpawnMachineDamageFx(const FVector& At, float Severity);
 	/** A machine breaking down as it dies: a shower of sparks, arcs, smoke and a ring of plates. */
@@ -497,6 +505,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> PoolMaterial;
 
+	/** Bullet holes in trees: the torn pale wood and the dark hole and cracks (M_WoundDecal in wood colours). */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> WoodTornMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> WoodHoleMaterial;
+
 	UPROPERTY()
 	TArray<TWeakObjectPtr<UDecalComponent>> Decals;
 
@@ -529,6 +544,22 @@ private:
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	int32 LastGeneration = -1;
 	bool bDecalMaterialTried = false;
+	/** Loads M_WoundDecal and makes its coloured copies once; false if it is missing. */
+	bool EnsureDecalMaterials();
+	/** Every second: a tree's marks go once the tree is gone (cut, fallen, burnt). */
+	void UpdateTreeScars(float DeltaTime);
+	struct FTreeScar
+	{
+		TArray<TWeakObjectPtr<UDecalComponent>> Marks;
+		int32 Cracks = 0;
+	};
+	/** By the tree's cell (x + y * 65536). */
+	TMap<int64, FTreeScar> TreeScars;
+	float TreeScarClock = 0.0f;
+	int32 TreeMarks = 0;
+	int32 TreeCracks = 0;
+	int32 TreeScarsCleaned = 0;
+	TArray<TWeakObjectPtr<AActor>> WoodChips;
 	bool bDecalMaterialMissing = false;
 	int32 NextLight = 0;
 	int64 LastFireStep = -1;

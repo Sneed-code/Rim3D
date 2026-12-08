@@ -1,19 +1,32 @@
 // Changing clothes and stripping, as jobs (docs/design/apparel.md).
 #include "ColonySim/Apparel.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Prisoners.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Repair.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Zones.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <vector>
 
 namespace colony {
 
 namespace {
-constexpr int kMaxArmedColonists = 3;  // ours
+// A weapon must deal this many times the damage per second of the one carried to be worth a swap (ours).
+constexpr float kJobsWeaponGain = 1.05f;
+// One of the player's own colonists (raiders carry a Colonist too, with their side's Faction; prisoners keep theirs).
+bool jobsOwnColonist(const entt::registry& reg, Entity e) {
+    const Faction* side = reg.try_get<Faction>(e);
+    return reg.all_of<Colonist>(e) && (side == nullptr || side->id == kPlayerFaction) && !reg.any_of<Prisoner, Raider>(e);
+}
 // WearApparel's job.count: what it does with job.thing (docs/design/armour.md for the bag).
 constexpr int kWearPutOn = 0;     // put it on from the ground
 constexpr int kWearTakeOff = 1;   // take it off, onto the ground
@@ -57,9 +70,13 @@ bool JobSystem::thinkApparel(Entity pawn, Job& out) {
         out.cell = at;
         return true;
     }
+    // The colony's own pick clothes only from stockpiles (sneed 2026-12-07); others take what lies about.
+    const bool fromStockpiles = jobsOwnColonist(reg, pawn);
     const Entity best = apparel_->bestToWear(pawn, [&](Entity item) {
         const JobTarget target{item, CellPos{}};
-        if (reservedByOther(target, pawn) || avoiding(pawn, target) || !canReach(at, cellOf(reg.get<Position>(item)))) {
+        const CellPos cell = cellOf(reg.get<Position>(item));
+        if ((fromStockpiles && zones_.stockpileAt(cell) == nullptr) || reservedByOther(target, pawn) || avoiding(pawn, target) ||
+            !canReach(at, cell)) {
             return false;
         }
         // Fight gear goes in the bag: only as much as the pawn can carry.
@@ -87,67 +104,98 @@ bool JobSystem::thinkApparel(Entity pawn, Job& out) {
     return false;
 }
 
-// A colonist with no gun in a gun slot picks up the nearest gun lying about that fits it (rifles first, then sidearms): the
-// guns left at the landing and what a fallen colonist dropped arm the rest of the colony. Weapons already carried are never
-// swapped for better ones. Melee weapons are left lying: a colonist with only a knife stands and fights a wolf, and a
-// berserk one with a knife kills its friends. Ours.
+// Weapons by skill (docs/design/gear-choice.md, sneed 2026-12-07): a colonist picks up a weapon lying in a stockpile
+// when it beats what it carries in that slot by damage per second (CombatSystem::weaponDps), unless a colonist with
+// more skill for that slot (Shooting for guns, Melee for melee weapons) carries worse and should have it first. So
+// the best weapons go to the best shots and fighters, and the weapon each one puts down (in the stockpile, where it
+// picked the new one up) goes to the next. Slots the player locked, and kinds of weapon the pawn isn't allowed, are
+// left alone. Rifles first, then sidearms, then melee weapons.
 bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
     if (combat_ == nullptr) {
         return false;
     }
     entt::registry& reg = things_.registry();
-    if (!reg.all_of<Colonist>(pawn) || health_.incapacitated(pawn)) {
-        return false;
+    if (!jobsOwnColonist(reg, pawn) || health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn)) {
+        return false;  // the one the player plays picks its own weapons
     }
-    bool free[kWeaponSlotCount];
+    const GearChoice none;
+    const GearChoice* mine = reg.try_get<GearChoice>(pawn);
+    const GearChoice& choice = mine != nullptr ? *mine : none;
+    const auto skillFor = [&](Entity who, WeaponSlot slot) {
+        return skillLevel(who, slot == WeaponSlot::Melee ? "Melee" : "Shooting");
+    };
+    const auto carriedDps = [&](Entity who, WeaponSlot slot) {
+        const Entity held = combat_->weaponIn(who, slot);
+        return held == kNoEntity ? 0.0f : combat_->weaponDps(held);
+    };
+    float have[kWeaponSlotCount];
     for (int slot = 0; slot < kWeaponSlotCount; ++slot) {
-        free[slot] = combat_->weaponIn(pawn, static_cast<WeaponSlot>(slot)) == kNoEntity;
+        have[slot] = carriedDps(pawn, static_cast<WeaponSlot>(slot));
     }
-    // At most kMaxArmedColonists carry a gun: a colonist with a revolver goes to meet three wolves (the year run lost most of
-    // its colonists that way, and to berserk ones with guns), while one with none shelters.
-    bool armed = false;
-    for (int slot = 0; slot < kWeaponSlotCount; ++slot) {
-        armed = armed || !free[slot];
-    }
-    if (!armed) {
-        int others = 0;
-        for (const auto [other, colonist] : reg.view<const Colonist>().each()) {
-            (void)colonist;
-            if (other != pawn && !health_.incapacitated(other) &&
-                (combat_->weaponIn(other, WeaponSlot::Primary) != kNoEntity || combat_->weaponIn(other, WeaponSlot::Sidearm) != kNoEntity)) {
-                ++others;
-            }
-        }
-        if (others >= kMaxArmedColonists) {
-            return false;
+    // The other colonists who could want a weapon (in id order, for the same result every run).
+    std::vector<Entity> others;
+    for (const auto [other, colonist] : reg.view<const Colonist>().each()) {
+        (void)colonist;
+        if (other != pawn && jobsOwnColonist(reg, other) && !health_.incapacitated(other) && reg.all_of<Position>(other)) {
+            others.push_back(other);
         }
     }
+    std::sort(others.begin(), others.end());
     const CellPos at = cellOf(reg.get<Position>(pawn));
     Entity best = kNoEntity;
     int bestSlot = 0;
+    float bestDps = 0.0f;
     float bestDist = 0.0f;
     for (const auto [item, thing, position] : reg.view<const Thing, const Position>().each()) {
         WeaponSlot slot = WeaponSlot::Primary;
         if (thing.category != ThingCategory::Item || reg.all_of<EquippedBy>(item) || !combat_->weaponSlot(thing.def, slot) ||
-            slot == WeaponSlot::Melee || !free[static_cast<int>(slot)] || !things_.spawned(item) || position.level != at.level ||
+            choice.locked(slot) || !things_.spawned(item) || position.level != at.level ||
             reg.any_of<RepairMark, FitOrder>(item)) {  // marked for the bench: leave it for the crafter
+            continue;
+        }
+        const CellPos cell = cellOf(position);
+        if (zones_.stockpileAt(cell) == nullptr) {
+            continue;  // only what lies in a stockpile (sneed 2026-12-07)
+        }
+        const WeaponKind kind = weaponKindOf(defs_.get(thing.def));
+        if (!choice.allows(kind)) {
+            continue;
+        }
+        const float dps = combat_->weaponDps(item);
+        const int s = static_cast<int>(slot);
+        if (dps <= have[s] * kJobsWeaponGain + 1e-3f) {
+            continue;
+        }
+        const float dx = position.x - (static_cast<float>(at.x) + 0.5f);
+        const float dy = position.y - (static_cast<float>(at.y) + 0.5f);
+        const float dist = dx * dx + dy * dy;
+        if (best != kNoEntity && (s > bestSlot || (s == bestSlot && (dps < bestDps || (dps == bestDps && dist >= bestDist))))) {
             continue;
         }
         const JobTarget target{item, CellPos{}};
         if (reservedByOther(target, pawn) || avoiding(pawn, target)) {
             continue;
         }
-        const float dx = position.x - (static_cast<float>(at.x) + 0.5f);
-        const float dy = position.y - (static_cast<float>(at.y) + 0.5f);
-        const float dist = dx * dx + dy * dy;
-        if (best != kNoEntity && (static_cast<int>(slot) > bestSlot || (static_cast<int>(slot) == bestSlot && dist >= bestDist))) {
-            continue;
+        // A better hand who carries worse in this slot gets it first.
+        const int skill = skillFor(pawn, slot);
+        bool yield = false;
+        for (const Entity other : others) {
+            const GearChoice* theirs = reg.try_get<GearChoice>(other);
+            if (theirs != nullptr && (theirs->locked(slot) || !theirs->allows(kind))) {
+                continue;
+            }
+            const int otherSkill = skillFor(other, slot);
+            if ((otherSkill > skill || (otherSkill == skill && other < pawn)) && dps > carriedDps(other, slot) * kJobsWeaponGain + 1e-3f) {
+                yield = true;
+                break;
+            }
         }
-        if (!canReach(at, cellOf(position))) {
+        if (yield || !canReach(at, cell)) {
             continue;
         }
         best = item;
-        bestSlot = static_cast<int>(slot);
+        bestSlot = s;
+        bestDps = dps;
         bestDist = dist;
     }
     if (best == kNoEntity) {

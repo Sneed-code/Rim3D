@@ -2460,6 +2460,21 @@ int HealthSystem::tendAll(Entity pawn, float quality) {
     return tended;
 }
 
+bool HealthSystem::woundsNeedTending(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    if (health == nullptr || health->dead || healthKindOf(*model_, reg, pawn) == nullptr) {
+        return false;
+    }
+    for (const Injury& injury : health->injuries) {
+        const HealthModel::Hediff& h = model_->hediffs[injury.hediff.value];
+        if (!injury.tended() && h.tendable && !h.permanent) {
+            return true;
+        }
+    }
+    return std::any_of(health->missing.begin(), health->missing.end(), [](const MissingPart& m) { return !m.tended(); });
+}
+
 bool HealthSystem::needsTending(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;

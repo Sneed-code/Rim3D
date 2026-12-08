@@ -20,6 +20,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -265,6 +266,17 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 			// the plain pick-up, which would only carry it like a hauler.
 			LastCommand = Bridge.Submit(colony::EquipCommand{Pawn, Target.Thing});
 			++Stats.CommandsSent;
+			// Picked by hand: they keep it (sneed 2026-12-07: "if you force a pawn to get a gun they won't change it").
+			colony::WeaponSlot Slot = colony::WeaponSlot::Primary;
+			const colony::ThingView* Picked = Bridge.GetCurrentSnapshot().find(Target.Thing);
+			if (Picked && Bridge.GetSim() && Bridge.GetSim()->combat().weaponSlot(Picked->def, Slot))
+			{
+				colony::GearChoiceCommand Keep;
+				Keep.pawn = Pawn;
+				Keep.action = colony::GearChoiceAction::LockWeapon;
+				Keep.slot = Slot;
+				Bridge.Submit(Keep);
+			}
 		}
 		else if (Plan.ok() && Plan.kind == colony::HandsOnKind::Sleep)
 		{

@@ -354,11 +354,11 @@ TEST_CASE("Medicine: a doctor tends a bleeding, downed colonist where it lies, t
     const Event* tended = log.type(EventType::PawnTended);
     CHECK(tended->thing == doctor);
     CHECK(tended->target == patient);
-    CHECK(tended->message == "medicine");
-    CHECK(tended->def == sim.defs().idOf("Things", "MedicineIndustrial"));
-    CHECK(tended->amount >= 0.4f);  // skill 8 (0.68) x medicine 1.0 x a roll of 0.7 to 1.3
+    // Tending never uses medicine (sneed 2026-12-07, docs/design/gear-choice.md).
+    CHECK(tended->message != "medicine");
+    CHECK(tended->amount > 0.0f);
     CHECK(tended->amount <= 1.0f);
-    CHECK(medItems(sim, "MedicineIndustrial") == 4);
+    CHECK(medItems(sim, "MedicineIndustrial") == 5);
     CHECK(log.job(JobType::TendPatient, doctor) != nullptr);
     CHECK(log.type(EventType::PawnDied) == nullptr);
     CHECK_FALSE(sim.health().needsTending(patient));

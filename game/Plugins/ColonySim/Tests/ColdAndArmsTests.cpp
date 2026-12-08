@@ -131,6 +131,8 @@ TEST_CASE("Cold: with no warm room, or a colonist that is not cold enough, nothi
 
 TEST_CASE("Weapons: a colonist picks up a loose weapon for a slot it has nothing in, once, and two do not fight over one") {
     auto sim = coldArmsSim(15.0f);
+    // Weapons are only taken from stockpiles (docs/design/gear-choice.md).
+    sim->jobs().zones().createStockpile(CellRect{20, 23, 3, 8, 0});
     const Entity first = coldArmsColonist(*sim, 20, 20);
     const Entity second = coldArmsColonist(*sim, 22, 20);
     const Entity revolver = sim->things().spawn("Gun_Revolver", CellPos{21, 24, 0});
@@ -148,18 +150,19 @@ TEST_CASE("Weapons: a colonist picks up a loose weapon for a slot it has nothing
     const Entity spare = sim->things().spawn("Gun_Revolver", CellPos{21, 27, 0});
     sim->stepMany(900);
     CHECK(sim->things().spawned(spare));
-    // Another gun slot is taken (a shotgun for the primary slot) but melee weapons are left lying.
+    // Another gun slot is taken (a shotgun for the primary slot), and a melee weapon for the melee slot.
     const Entity shotgun = sim->things().spawn("Gun_PumpShotgun", CellPos{21, 28, 0});
     const Entity knife = sim->things().spawn("Melee_Knife", CellPos{21, 29, 0});
     sim->stepMany(2500);  // a colonist looks for clothes and weapons every 1,200 steps when it finds none
     CHECK_FALSE(sim->things().spawned(shotgun));
-    CHECK(sim->things().spawned(knife));
+    CHECK_FALSE(sim->things().spawned(knife));
 }
 
 TEST_CASE("Weapons: an equip order takes a loose gun from a colonist that is only walking over to pick it up") {
     auto sim = coldArmsSim(15.0f);
     const Entity walker = coldArmsColonist(*sim, 20, 10);
     const Entity player = sim->things().spawn("Human", CellPos{40, 40, 0});
+    sim->jobs().zones().createStockpile(CellRect{20, 50, 1, 1, 0});
     const Entity rifle = sim->things().spawn("Gun_BoltActionRifle", CellPos{20, 50, 0});
     COLDARMS_REQUIRE(rifle != kNoEntity);
     const auto walking = [&] {

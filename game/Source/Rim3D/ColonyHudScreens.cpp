@@ -25,6 +25,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Prisoners.h"
@@ -313,6 +314,25 @@ void UColonyHudSubsystem::DrawOutfitsScreen(USimSubsystem& Bridge, float Scale)
 	if (ImGui::Checkbox("Keep armour in the bag, put it on to fight", &bArmourInBag))
 	{
 		Submit(colony::SetOutfitFightGearCommand{Policy->id, bArmourInBag, Policy->clothesInBag});
+	}
+	bool bClothesInBag = Policy->clothesInBag;
+	if (ImGui::Checkbox("Keep clothes in the bag, put them on to fight (nudists)", &bClothesInBag))
+	{
+		Submit(colony::SetOutfitFightGearCommand{Policy->id, Policy->armourInBag, bClothesInBag});
+	}
+	// Changing for better clothes of the same kind (sneed 2026-12-07).
+	bool bUpQuality = Policy->upgradeQuality;
+	bool bUpMaterial = Policy->upgradeMaterial;
+	const bool bQualityTicked = ImGui::Checkbox("Change for better quality", &bUpQuality);
+	ImGui::SameLine();
+	const bool bMaterialTicked = ImGui::Checkbox("Change for a better material", &bUpMaterial);
+	if (bQualityTicked || bMaterialTicked)
+	{
+		colony::GearChoiceCommand Command;
+		Command.action = colony::GearChoiceAction::OutfitUpgrades;
+		Command.value = Policy->id;
+		Command.flags = (bUpQuality ? 1u : 0u) | (bUpMaterial ? 2u : 0u);
+		Submit(Command);
 	}
 
 	// The apparel, grouped by layer, a tick each.

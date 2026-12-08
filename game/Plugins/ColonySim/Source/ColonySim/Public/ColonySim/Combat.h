@@ -703,6 +703,11 @@ public:
                    std::vector<std::pair<Entity, float>>* contributions = nullptr) const;
     float rangedAccuracyFactor(Entity weapon) const;
     float rangedDamageFactor(Entity weapon) const;
+    // How much harm a weapon item does a second (sneed 2026-12-07, the gear AI's ranking): a gun's shots of a cycle
+    // (warm-up, burst, cooldown) times its bullet's damage (all pellets, a blast's damage for a rocket), its medium-range
+    // accuracy and its quality; a melee weapon's tools, each power over its cooldown, weighted as they are picked,
+    // times the quality. 0 for no weapon. Not the only thing that counts, but the default ranking.
+    float weaponDps(Entity weapon) const;
     bool isGun(DefId def) const;
 
 private:
