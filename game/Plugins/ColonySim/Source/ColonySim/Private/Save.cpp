@@ -30,6 +30,7 @@
 #include "ColonySim/Narrator.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Grime.h"
@@ -505,6 +506,8 @@ struct SaveEntity {
     std::optional<InCover> inCover;         // section "cover"
     std::optional<HandCarry> handCarry;     // section "pawnCarry" (pawn-carry.md)
     std::optional<HandCarried> handCarried; // section "pawnCarry"
+    std::optional<GearChoice> gearChoice;   // section "gearChoice" (gear-choice.md)
+    std::optional<ApparelOwner> apparelOwner;  // section "gearChoice"
     std::optional<MedicalSettings> medical;  // section "medicine"
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
@@ -1496,6 +1499,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
                                             std::is_same_v<Type, InventoryCommand> ||
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
+                                            std::is_same_v<Type, GearChoiceCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
@@ -1545,6 +1549,14 @@ void saveTradeCommand(Ar& ar, Type& c) {
     } else if constexpr (std::is_same_v<Type, HideGearCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("hide", c.hide);
+    } else if constexpr (std::is_same_v<Type, GearChoiceCommand>) {
+        ar.value("pawn", c.pawn);
+        ar.value("action", c.action);
+        ar.value("slot", c.slot);
+        ar.value("value", c.value);
+        ar.value("flags", c.flags);
+        ar.require(static_cast<int>(c.action) < kGearChoiceActionCount && static_cast<int>(c.slot) < kWeaponSlotCount,
+                   "the save file has a bad gear choice");
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -2345,6 +2357,10 @@ void saveOutfitPolicy(Ar& ar, OutfitPolicy& o) {
     if (ar.sectionVersion() >= 3) {
         ar.value("armourInBag", o.armourInBag);
         ar.value("clothesInBag", o.clothesInBag);
+    }
+    if (ar.sectionVersion() >= 5) {  // upgrades for quality and material (sneed 2026-12-07)
+        ar.value("upgradeQuality", o.upgradeQuality);
+        ar.value("upgradeMaterial", o.upgradeMaterial);
     }
     ar.require(o.id != 0 && o.hitPointsMin >= 0.0f && o.hitPointsMax <= 1.0f && o.hitPointsMin <= o.hitPointsMax &&
                    o.qualityMin <= o.qualityMax,
@@ -4177,7 +4193,7 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "kiss", e, &SaveEntity::kissDate, [&](KissDate& k) { saveKissDatePart(ar, k); });
         }
     });
-    ar.section("apparel", 4, [&] {
+    ar.section("apparel", 5, [&] {
         saveParts(ar, "apparel", e, &SaveEntity::apparel, [&](SaveApparel& a) { saveApparelPart(ar, a); });
         ar.value("nextOutfitId", d.nextOutfitId);
         ar.list("outfits", d.outfits, [&](OutfitPolicy& o) { saveOutfitPolicy(ar, o); });
@@ -4700,6 +4716,15 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<int>(c.phase) >= 1 && static_cast<int>(c.phase) <= 3 && c.left >= 0, "the save file has a bad carry");
         });
         saveParts(ar, "handCarried", e, &SaveEntity::handCarried, [&](HandCarried& c) { ar.value("by", c.by); });
+    });
+    ar.section("gearChoice", 1, [&] {  // weapon locks and kinds, self-tending, clothes' hidden owners (docs/design/gear-choice.md)
+        saveParts(ar, "choice", e, &SaveEntity::gearChoice, [&](GearChoice& g) {
+            ar.value("locked", g.lockedSlots);
+            ar.value("kinds", g.weaponKinds);
+            ar.value("selfTend", g.selfTend);
+            ar.require(g.lockedSlots < (1u << kWeaponSlotCount) && g.weaponKinds <= kAllWeaponKinds, "the save file has a bad gear choice");
+        });
+        saveParts(ar, "owner", e, &SaveEntity::apparelOwner, [&](ApparelOwner& o) { ar.value("pawn", o.pawn); });
     });
     ar.section("grime", 1, [&] {  // dirt and blood on bodies, clothes and weapons (docs/design/grime.md)
         ar.list("pawns", d.grime.pawns, [&](GrimeState::Entry& g) {
@@ -5262,6 +5287,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const InCover* inCover = reg.try_get<InCover>(e)) {
         out.inCover = *inCover;
+    }
+    if (const GearChoice* gearChoice = reg.try_get<GearChoice>(e)) {
+        out.gearChoice = *gearChoice;
+    }
+    if (const ApparelOwner* apparelOwner = reg.try_get<ApparelOwner>(e)) {
+        out.apparelOwner = *apparelOwner;
     }
     if (const HandCarry* handCarry = reg.try_get<HandCarry>(e)) {
         out.handCarry = *handCarry;
@@ -5936,6 +5967,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.inCover) {
         reg.emplace<InCover>(entity, *e.inCover);
+    }
+    if (e.gearChoice) {
+        reg.emplace<GearChoice>(entity, *e.gearChoice);
+    }
+    if (e.apparelOwner) {
+        reg.emplace<ApparelOwner>(entity, *e.apparelOwner);
     }
     if (e.handCarry) {
         reg.emplace<HandCarry>(entity, *e.handCarry);

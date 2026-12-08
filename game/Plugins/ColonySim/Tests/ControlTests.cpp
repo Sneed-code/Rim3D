@@ -410,12 +410,40 @@ TEST_CASE("Control: a real Crashlanded start can be controlled by the protagonis
     }
     CONTROL_REQUIRE(protagonist != kNoEntity);
     const Position start = sim.things().registry().get<Position>(protagonist);
+    // A way with 3 m clear (the landing's crates and pods lie about, wherever the seed puts them).
+    int dx = 1;
+    int dy = 0;
+    for (const auto& [wx, wy] : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+        bool clear = true;
+        for (int m = 1; m <= 3; ++m) {
+            clear = clear && sim.map().walkable(CellPos{static_cast<int>(start.x) + wx * m, static_cast<int>(start.y) + wy * m, 0});
+        }
+        if (clear) {
+            dx = wx;
+            dy = wy;
+            break;
+        }
+    }
+    // The others go (they walk about and push back: whether one crosses the way depends on what they are up to).
+    std::vector<Entity> others;
+    for (const auto [other, colonist] : sim.things().registry().view<const Colonist>().each()) {
+        if (other != protagonist) {
+            others.push_back(other);
+        }
+    }
+    for (const Entity other : others) {
+        sim.submit(DestroyThingCommand{other});
+    }
+    sim.step();
+    const size_t logged = sim.commandLog().size();
     sim.submit(ControlPawnCommand{protagonist});
     sim.step();
     for (int i = 0; i < 20; ++i) {
-        sim.submit(DirectMoveCommand{protagonist, start.x + 0.1f * static_cast<float>(i + 1), start.y});
+        const float along = 0.1f * static_cast<float>(i + 1);
+        sim.submit(DirectMoveCommand{protagonist, start.x + along * static_cast<float>(dx), start.y + along * static_cast<float>(dy)});
         sim.step();
     }
-    CHECK(sim.things().registry().get<Position>(protagonist).x == doctest::Approx(start.x + 2.0f));
-    CHECK(sim.commandLog().size() == 21);
+    CHECK(sim.things().registry().get<Position>(protagonist).x == doctest::Approx(start.x + 2.0f * static_cast<float>(dx)));
+    CHECK(sim.things().registry().get<Position>(protagonist).y == doctest::Approx(start.y + 2.0f * static_cast<float>(dy)));
+    CHECK(sim.commandLog().size() == logged + 21);
 }

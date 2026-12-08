@@ -5,12 +5,15 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Prisoners.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
 
@@ -106,6 +109,7 @@ ApparelRules ApparelRules::read(const DefDatabase& defs) {
     r.clothingInsulationHeat = apparelNum(*def, "clothingInsulationHeat", r.clothingInsulationHeat);
     r.taintedStageCap = std::max(1, static_cast<int>(def->integer("taintedStageCap", r.taintedStageCap)));
     r.defaultOutfit = def->text("defaultOutfit", r.defaultOutfit);
+    r.nudistOutfit = def->text("nudistOutfit", r.nudistOutfit);
     r.wearSteps = std::max(1, static_cast<int>(def->integer("wearSteps", r.wearSteps)));
     r.clothingWearSteps = std::max(1, static_cast<int>(def->integer("clothingWearSteps", r.clothingWearSteps)));
     r.armourWearSteps = std::max(1, static_cast<int>(def->integer("armourWearSteps", r.armourWearSteps)));
@@ -120,6 +124,10 @@ ApparelRules ApparelRules::read(const DefDatabase& defs) {
     r.scoreInsulationPerDegree = apparelNum(*def, "scoreInsulationPerDegree", r.scoreInsulationPerDegree);
     r.scoreHpFloor = apparelNum(*def, "scoreHpFloor", r.scoreHpFloor);
     r.taintedScorePenalty = apparelNum(*def, "taintedScorePenalty", r.taintedScorePenalty);
+    r.scorePerQuality = apparelNum(*def, "scorePerQuality", r.scorePerQuality);
+    r.scorePerMaterialDoubling = apparelNum(*def, "scorePerMaterialDoubling", r.scorePerMaterialDoubling);
+    r.salvageArmourShare = std::clamp(apparelNum(*def, "salvageArmourShare", r.salvageArmourShare), 0.0f, 1.0f);
+    r.salvageClothingShare = std::clamp(apparelNum(*def, "salvageClothingShare", r.salvageClothingShare), 0.0f, 1.0f);
     r.minGain = apparelNum(*def, "minGain", r.minGain);
     r.maxDistance = apparelNum(*def, "maxDistance", r.maxDistance);
     return r;
@@ -506,6 +514,8 @@ ApparelSystem::ApparelSystem(Things& things, CombatSystem& combat, HealthSystem&
         outfit.qualityMax = static_cast<uint8_t>(std::clamp(static_cast<int>(def.numberAt("quality", 1, 6.0)), 0, levels - 1));
         outfit.armourInBag = def.flag("armourInBag", false);
         outfit.clothesInBag = def.flag("clothesInBag", false);
+        outfit.upgradeQuality = def.flag("upgradeQuality", true);
+        outfit.upgradeMaterial = def.flag("upgradeMaterial", true);
         outfits_.push_back(std::move(outfit));
     }
     if (outfits_.empty()) {
@@ -592,6 +602,16 @@ uint32_t ApparelSystem::outfitOf(Entity pawn) const {
     if (reg.valid(pawn)) {
         if (const PawnOutfit* own = reg.try_get<PawnOutfit>(pawn); own != nullptr && outfit(own->outfit) != nullptr) {
             return own->outfit;
+        }
+    }
+    // A nudist starts with no clothes policy of its own: naked, fight gear in the bag (sneed 2026-12-07).
+    if (reg.valid(pawn) && hasTrait(pawn, "Nudist")) {
+        const Def* nudist = defs_.find("Outfits", rules_.nudistOutfit);  // outfits keep their label as their name
+        const std::string& label = nudist != nullptr ? nudist->label() : rules_.nudistOutfit;
+        for (const OutfitPolicy& o : outfits_) {
+            if (o.name == label) {
+                return o.id;
+            }
         }
     }
     for (const OutfitPolicy& o : outfits_) {
@@ -712,6 +732,18 @@ bool ApparelSystem::setFightGear(uint32_t outfitId, bool armourInBag, bool cloth
         if (o.id == outfitId) {
             o.armourInBag = armourInBag;
             o.clothesInBag = clothesInBag;
+            return true;
+        }
+    }
+    error = "there is no such outfit";
+    return false;
+}
+
+bool ApparelSystem::setUpgrades(uint32_t outfitId, bool quality, bool material, std::string& error) {
+    for (OutfitPolicy& o : outfits_) {
+        if (o.id == outfitId) {
+            o.upgradeQuality = quality;
+            o.upgradeMaterial = material;
             return true;
         }
     }
@@ -874,7 +906,7 @@ Entity ApparelSystem::bestToWear(Entity pawn, const std::function<bool(Entity)>&
         const float dx = pos.x - at->x;
         const float dy = pos.y - at->y;
         const float dist = dx * dx + dy * dy;
-        if (dist > maxDistSq || !allowed(*policy, item)) {
+        if (dist > maxDistSq || !allowed(*policy, item) || !wearableBy(pawn, item)) {
             continue;
         }
         // A shield is no use with a two-handed weapon in the hands (docs/design/shields.md).
@@ -885,10 +917,10 @@ Entity ApparelSystem::bestToWear(Entity pawn, const std::function<bool(Entity)>&
         // Fight gear is weighed against what is in the bag, the rest against what is worn.
         const bool toBag = bagged(pawn, thing.def);
         const std::vector<Entity>& against = toBag ? bag : wearing;
-        float gain = score(item);
+        float gain = score(item) + upgradeBonus(*policy, item);
         for (const Entity piece : against) {
             if ((!toBag || stats().isApparel(reg.get<Thing>(piece).def)) && conflicts(item, piece)) {
-                gain -= score(piece);
+                gain -= score(piece) + upgradeBonus(*policy, piece);
             }
         }
         if (gain < rules_.minGain) {
@@ -914,12 +946,130 @@ Entity ApparelSystem::bestToWear(Entity pawn, const std::function<bool(Entity)>&
 }
 
 bool ApparelSystem::putOn(Entity pawn, Entity item, std::string& error) {
-    const entt::registry& reg = things_.registry();
+    entt::registry& reg = things_.registry();
     if (!reg.valid(item) || !reg.all_of<Thing>(item) || !stats().isApparel(reg.get<Thing>(item).def)) {
         error = "that is not apparel";
         return false;
     }
-    return combat_.equip(pawn, item, &error);
+    if (!wearableBy(pawn, item, &error)) {
+        return false;
+    }
+    if (!combat_.equip(pawn, item, &error)) {
+        return false;
+    }
+    takeOwnership(pawn, item);
+    return true;
+}
+
+// ---- Ownership and taint (sneed 2026-12-07) ---------------------------------------------------
+
+bool ApparelSystem::ownSide(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Colonist>(pawn) || reg.any_of<Prisoner, Raider>(pawn)) {
+        return false;
+    }
+    const Faction* side = reg.try_get<Faction>(pawn);
+    return side == nullptr || side->id == kPlayerFaction;
+}
+
+void ApparelSystem::takeOwnership(Entity pawn, Entity item) {
+    entt::registry& reg = things_.registry();
+    if (ownSide(pawn)) {
+        reg.remove<ApparelOwner>(item);  // the colony's clothes are anyone's in the colony
+    } else {
+        reg.emplace_or_replace<ApparelOwner>(item, ApparelOwner{pawn});
+    }
+}
+
+bool ApparelSystem::wearableBy(Entity pawn, Entity item, std::string* why) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(item)) {
+        return false;
+    }
+    if (reg.all_of<Tainted>(item)) {
+        if (why != nullptr) {
+            *why = "tainted clothes can't be worn (strip the dead for materials)";
+        }
+        return false;
+    }
+    const ApparelOwner* owner = reg.try_get<ApparelOwner>(item);
+    if (owner == nullptr || owner->pawn == pawn || !reg.valid(owner->pawn) || ownSide(owner->pawn) ||
+        (health_.tracks(owner->pawn) && reg.get<Health>(owner->pawn).dead)) {
+        return true;
+    }
+    if (why != nullptr) {
+        *why = "that belongs to someone else";
+    }
+    return false;
+}
+
+float ApparelSystem::upgradeBonus(const OutfitPolicy& policy, Entity item) const {
+    const entt::registry& reg = things_.registry();
+    float bonus = 0.0f;
+    if (policy.upgradeQuality && reg.all_of<Quality>(item)) {
+        bonus += rules_.scorePerQuality * static_cast<float>(stats().qualityOf(reg, item));
+    }
+    if (policy.upgradeMaterial) {
+        if (const MadeOf* made = reg.try_get<MadeOf>(item); made != nullptr && made->stuff.valid()) {
+            const double value = defs_.get(made->stuff).number("stats.marketValue", 1.0);
+            bonus += rules_.scorePerMaterialDoubling * static_cast<float>(std::log2(1.0 + std::max(0.0, value)));
+        }
+    }
+    return bonus;
+}
+
+std::vector<std::pair<DefId, int>> ApparelSystem::salvage(Entity item) const {
+    std::vector<std::pair<DefId, int>> out;
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(item) || !reg.all_of<Thing>(item)) {
+        return out;
+    }
+    const DefId defId = reg.get<Thing>(item).def;
+    const Def& def = defs_.get(defId);
+    const float share = stats().gearKind(defId) == GearKind::Armour ? rules_.salvageArmourShare : rules_.salvageClothingShare;
+    const MadeOf* made = reg.try_get<MadeOf>(item);
+    const DefId stuff = made != nullptr ? made->stuff : DefId{};
+    std::vector<std::pair<DefId, double>> full;
+    if (def.has("costs") || def.has("costStuffCount")) {
+        for (const std::string& name : def.keys("costs")) {
+            const DefId cost = defs_.idOf("Things", name);
+            if (cost.valid()) {
+                full.emplace_back(cost, def.number(("costs." + name).c_str(), 0.0));
+            }
+        }
+        if (stuff.valid()) {
+            full.emplace_back(stuff, def.number("costStuffCount", 0.0));
+        }
+    } else {
+        // Priced only by its recipe (most armour here): the first recipe that makes it alone.
+        for (const DefId recipeId : defs_.idsOfKind("Recipes")) {
+            const Def& recipe = defs_.get(recipeId);
+            const std::vector<std::string> products = recipe.keys("products");
+            if (products.size() != 1 || products[0] != def.defName()) {
+                continue;
+            }
+            for (size_t k = 0; k < recipe.count("ingredients"); ++k) {
+                const std::string base = "ingredients." + std::to_string(k);
+                const double count = recipe.number((base + ".count").c_str(), 1.0);
+                if (recipe.count((base + ".items").c_str()) > 0) {
+                    const DefId ingredient = defs_.idOf("Things", recipe.textAt((base + ".items").c_str(), 0));
+                    if (ingredient.valid()) {
+                        full.emplace_back(ingredient, count);
+                    }
+                } else if (stuff.valid()) {
+                    full.emplace_back(stuff, count);
+                }
+            }
+            break;
+        }
+    }
+    for (const auto& [material, count] : full) {
+        const int back = static_cast<int>(std::floor(count * static_cast<double>(share) + 1e-6));
+        if (back > 0) {
+            out.emplace_back(material, back);
+        }
+    }
+    return out;
 }
 
 bool ApparelSystem::takeOff(Entity pawn, Entity item, std::string& error) {
@@ -1064,7 +1214,42 @@ bool ApparelSystem::strip(Entity pawn) {
     if (!hasGear(pawn)) {
         return false;
     }
+    entt::registry& reg = things_.registry();
+    const bool dead = health_.tracks(pawn) && reg.get<Health>(pawn).dead;
+    std::vector<Entity> pieces;
+    if (const Gear* gear = reg.try_get<Gear>(pawn)) {
+        for (const std::vector<Entity>* list : {&gear->apparel, &gear->inventory, &gear->stowed}) {
+            for (const Entity item : *list) {
+                if (reg.valid(item) && reg.all_of<Thing>(item) && stats().isApparel(reg.get<Thing>(item).def)) {
+                    pieces.push_back(item);
+                }
+            }
+        }
+    }
+    // A living pawn of another side keeps its clothes as its own until it joins the colony.
+    if (!dead && !ownSide(pawn)) {
+        for (const Entity item : pieces) {
+            reg.emplace_or_replace<ApparelOwner>(item, ApparelOwner{pawn});
+        }
+    }
     combat_.dropGear(pawn);
+    if (!dead) {
+        return true;
+    }
+    // Off the dead, tainted clothes are cut up for what they were made of.
+    for (const Entity item : pieces) {
+        if (!reg.valid(item) || !reg.all_of<Tainted>(item) || !things_.spawned(item) || !reg.all_of<Position>(item)) {
+            continue;
+        }
+        const CellPos cell = cellOf(reg.get<Position>(item));
+        for (const auto& [material, count] : salvage(item)) {
+            const int limit = std::max(1, static_cast<int>(defs_.get(material).integer("stackLimit", 75)));
+            for (int left = count; left > 0; left -= limit) {
+                things_.spawn(material, cell, std::min(left, limit));
+            }
+        }
+        things_.destroy(item);
+    }
     return true;
 }
 
@@ -1311,7 +1496,8 @@ void ApparelSystem::hashThing(Entity e, StateHasher& h) const {
     const uint64_t mask = (made != nullptr ? 1u : 0u) | (quality != nullptr ? 2u : 0u) | (reg.all_of<Tainted>(e) ? 4u : 0u) |
                           (reg.all_of<StripMark>(e) ? 8u : 0u) | (outfitOfPawn != nullptr ? 16u : 0u) |
                           (durability != nullptr ? 32u : 0u) | (reg.all_of<Dressing>(e) ? 64u : 0u) |
-                          (reg.all_of<HideGear>(e) ? 128u : 0u) | (reg.all_of<Blocking>(e) ? 256u : 0u);
+                          (reg.all_of<HideGear>(e) ? 128u : 0u) | (reg.all_of<Blocking>(e) ? 256u : 0u) |
+                          (reg.all_of<ApparelOwner>(e) ? 512u : 0u) | (reg.all_of<GearChoice>(e) ? 1024u : 0u);
     if (mask == 0) {
         return;  // most things have none of these: their hash stays what it was
     }
@@ -1334,6 +1520,14 @@ void ApparelSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(dressing->stepsLeft);
         h.add(dressing->injuries);
         h.add(dressing->gaveUp);
+    }
+    if (const ApparelOwner* owner = reg.try_get<ApparelOwner>(e)) {
+        h.add(entt::to_integral(owner->pawn));
+    }
+    if (const GearChoice* choice = reg.try_get<GearChoice>(e)) {
+        h.add(static_cast<int>(choice->lockedSlots));
+        h.add(choice->weaponKinds);
+        h.add(choice->selfTend);
     }
     if (const Blocking* blocking = reg.try_get<Blocking>(e)) {
         h.add(entt::to_integral(blocking->threat));
@@ -1362,6 +1556,10 @@ void ApparelSystem::hashState(StateHasher& h) const {
         if (o.armourInBag || o.clothesInBag) {
             h.add(o.armourInBag);
             h.add(o.clothesInBag);
+        }
+        if (!o.upgradeQuality || !o.upgradeMaterial) {
+            h.add(o.upgradeQuality);
+            h.add(o.upgradeMaterial);
         }
     }
 }

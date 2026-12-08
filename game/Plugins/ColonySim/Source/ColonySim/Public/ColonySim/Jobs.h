@@ -697,6 +697,7 @@ private:
     // The think list: each node may give a job; the first that does wins (docs/design/jobs.md).
     using ThinkNode = bool (JobSystem::*)(Entity pawn, Job& out);
     bool thinkEmergency(Entity pawn, Job& out);
+    bool thinkSelfTend(Entity pawn, Job& out);
     bool thinkNeeds(Entity pawn, Job& out);
     // An addict's dose, a scheduled one, or one for joy, as the pawn's drug policy says (DrugJobs.cpp, docs/design/drugs.md).
     bool thinkDrugs(Entity pawn, Job& out);

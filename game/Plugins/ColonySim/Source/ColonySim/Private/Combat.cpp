@@ -5,6 +5,7 @@
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -2800,6 +2801,43 @@ float CombatSystem::meleeDamageFactor(Entity weapon, DefId damageType) const {
         }
     }
     return factor;
+}
+
+float CombatSystem::weaponDps(Entity weapon) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(weapon) || !reg.all_of<Thing>(weapon)) {
+        return 0.0f;
+    }
+    const DefId def = reg.get<Thing>(weapon).def;
+    if (const CombatModel::Gun* gun = model_->gun(def)) {
+        const CombatModel::Bullet* bullet = model_->bullet(gun->projectile);
+        if (bullet == nullptr) {
+            return 0.0f;
+        }
+        const float perShot = bullet->blastRadius > 0.0f ? std::max(bullet->damage, bullet->blastDamage)
+                                                         : bullet->damage * static_cast<float>(std::max(1, bullet->pellets));
+        const int burst = std::max(1, gun->burst);
+        const float cycleSteps = static_cast<float>(std::max(1, gun->warmup + gun->cooldown + (burst - 1) * std::max(0, gun->burstGap)));
+        const float cycleSeconds = cycleSteps / static_cast<float>(kStepsPerRealSecondAt1x);
+        return perShot * static_cast<float>(burst) / cycleSeconds * gun->accuracy[2] * rangedAccuracyFactor(weapon) * rangedDamageFactor(weapon);
+    }
+    const Def& d = things_.defs().get(def);
+    const size_t tools = d.count("tools");
+    float weighted = 0.0f;
+    float weights = 0.0f;
+    for (size_t i = 0; i < tools; ++i) {
+        const std::string base = "tools." + std::to_string(i);
+        const float power = static_cast<float>(d.number((base + ".power").c_str(), 0.0));
+        const float cooldown = std::max(0.1f, static_cast<float>(d.number((base + ".cooldownTime").c_str(), 2.0)));
+        const float weight = static_cast<float>(d.number((base + ".chanceFactor").c_str(), 1.0)) * std::max(0.1f, power);
+        weighted += weight * power / cooldown;
+        weights += weight;
+    }
+    if (weights <= 0.0f) {
+        return 0.0f;
+    }
+    DefId sharp = things_.defs().idOf("DamageTypes", "Cut");
+    return weighted / weights * (sharp.valid() ? meleeDamageFactor(weapon, sharp) : 1.0f);
 }
 
 float CombatSystem::rangedAccuracyFactor(Entity weapon) const {

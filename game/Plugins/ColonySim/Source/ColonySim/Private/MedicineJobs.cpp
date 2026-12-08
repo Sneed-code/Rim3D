@@ -7,6 +7,9 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/GearChoice.h"
+#include "ColonySim/MentalBreaks.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Map.h"
@@ -151,6 +154,34 @@ bool JobSystem::thinkEmergency(Entity pawn, Job& out) {
         }
     }
     return thinkWorkPass(pawn, out, true, -1, emergencyWork_);
+}
+
+// Self-tending (sneed 2026-12-07): a colonist on its feet tends its own wounds, any of them, without medicine, as soon as
+// it is free, whether or not it doctors; on by default, off per pawn (GearChoice::selfTend, the health tab's switch).
+bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
+    entt::registry& reg = things_.registry();
+    const Faction* side = reg.try_get<Faction>(pawn);
+    if (medicine_ == nullptr || reg.any_of<Animal, Prisoner, Visitor, PlayerControl>(pawn) || (side != nullptr && side->id != kPlayerFaction) ||
+        !reg.all_of<Colonist>(pawn)) {
+        return false;
+    }
+    const GearChoice* choice = reg.try_get<GearChoice>(pawn);
+    if ((choice != nullptr && !choice->selfTend) || health_.incapacitated(pawn) || !health_.needsTending(pawn) || !canUseHands(pawn)) {
+        return false;
+    }
+    const MentalBreaker* breaker = reg.try_get<MentalBreaker>(pawn);
+    if (breaker != nullptr && breaker->active) {
+        return false;
+    }
+    // Only its own wounds: an illness is left to bed rest and a doctor.
+    if (!health_.woundsNeedTending(pawn)) {
+        return false;
+    }
+    out = Job{};
+    out.type = JobType::TendPatient;
+    out.thing = pawn;
+    out.site = kNoEntity;  // tending never uses medicine (sneed 2026-12-07)
+    return true;
 }
 
 bool JobSystem::needsRescue(Entity pawn) const {

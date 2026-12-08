@@ -1812,6 +1812,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* gearChoice = std::get_if<GearChoiceCommand>(&command)) {
+        std::string why;
+        if (!applyGearChoice(*gearChoice, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* hideGear = std::get_if<HideGearCommand>(&command)) {
         std::string why;
         if (!apparel_->setHideGear(hideGear->pawn, hideGear->hide, why)) {

@@ -86,7 +86,9 @@ Entity apparelWear(Sim& sim, Entity pawn, const char* def, int quality = -1, con
     return item;
 }
 
+// Lying in a stockpile cell: colonists only take clothes from stockpiles (docs/design/gear-choice.md).
 Entity apparelLying(Sim& sim, int x, int y, const char* def, int quality = -1, const char* stuff = "Cloth") {
+    sim.jobs().zones().createStockpile(CellRect{x, y, 1, 1, 0});
     const bool stuffed = sim.defs().get(apparelDef(sim, def)).flag("stuffRequired");
     return sim.apparel().make(apparelDef(sim, def), stuffed ? apparelDef(sim, stuff) : DefId{}, quality, CellPos{x, y, 0});
 }
@@ -659,7 +661,8 @@ TEST_CASE("Apparel: a pawn takes off a piece its outfit doesn't allow, and doesn
     CHECK_FALSE(apparelWearing(*sim, pawn, vest));
     CHECK(apparelWearing(*sim, pawn, shirt));
     CHECK(sim->things().spawned(vest));  // on the ground where the pawn stood
-    // Back to "Anything", it wears the vest again.
+    // Back to "Anything", it wears the vest again once it lies in a stockpile (gear-choice.md).
+    sim->jobs().zones().createStockpile(CellRect{cellOf(sim->things().registry().get<Position>(vest)).x, cellOf(sim->things().registry().get<Position>(vest)).y, 1, 1, 0});
     sim->submit(SetOutfitCommand{pawn, apparelOutfitId(*sim, "Anything")});
     for (int i = 0; i < 600; ++i) {
         sim->step();
@@ -810,11 +813,10 @@ TEST_CASE("Apparel: a colonist strips a dead pawn of clothes and weapon where it
     CHECK(stripJob);
     CHECK(done > 0);
     CHECK_FALSE(sim->apparel().stripMarked(victim));
-    CHECK(sim->things().spawned(shirt));
-    CHECK(sim->things().spawned(vest));
+    // What a human wore as they died is tainted: cut up for materials (gear-choice.md); the gun drops as it is.
+    CHECK_FALSE(sim->things().exists(shirt));
+    CHECK_FALSE(sim->things().exists(vest));
     CHECK(sim->things().spawned(gun));
-    CHECK(sim->things().registry().all_of<Tainted>(shirt));  // it was worn by a human as they died
-    CHECK_FALSE(sim->things().registry().all_of<EquippedBy>(vest));
 }
 
 TEST_CASE("Apparel: the strip order goes when the pawn gets up or has nothing left to take") {

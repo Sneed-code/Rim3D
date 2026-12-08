@@ -332,9 +332,11 @@ TEST_CASE("Inspirations: an inspired doctor's tend keeps its medicine") {
     bool keptUsed = false;
     INSP_REQUIRE(tend(false, plainLeft, plainUsed));
     INSP_REQUIRE(tend(true, keptLeft, keptUsed));
-    CHECK(plainLeft == 4);
+    // Tending never uses medicine now (sneed 2026-12-07, docs/design/gear-choice.md): both keep it all, and the
+    // inspiration waits for a tend that would have used some.
+    CHECK(plainLeft == 5);
     CHECK(keptLeft == 5);
-    CHECK(keptUsed);
+    CHECK_FALSE(keptUsed);
 }
 
 TEST_CASE("Inspirations: an inspired pawn saves and loads, and the loaded game goes on the same") {

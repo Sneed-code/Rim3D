@@ -2,6 +2,19 @@
 
 Updated 2026-12-08.
 
+Weapons, clothes and self-tending (sneed, 2026-12-07, part 2 of 2; sim, Unreal, data; `gear-choice.md`): **colonists
+tend their own wounds** without medicine whenever they are free (on by default; "Self-tend" right of Operations in the
+Health tab); **tending never uses medicine**. **Weapons by skill**: colonists take guns and melee weapons only from
+stockpiles, when free, the most damage a second going to the most skilled (Shooting for guns, Melee for blades); the
+weapon they carried goes down in the stockpile for the next. Every weapon has a damage per second. **The selected
+colonist's weapons show as icons**: right click to keep it (lock), let them choose, or put it back in a stockpile; a
+weapon picked up by hand is kept. **Weapon kinds** per pawn in the Gear tab (e.g. only shotguns). **Tainted clothes
+can't be worn**; stripped off the dead they are cut up for materials (armour 1/10, other clothes 2/10). Clothes
+stripped off a living enemy stay theirs until they join or die. **Nudists** start naked with clothes in the bag for
+fights. Outfits change clothes for **better quality and better material** (switches on the outfit screen). Clothes come
+from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
+weakens; a cut or fallen tree is clean.
+
 Gun range spawn menu, leap circle (sneed, 2026-12-08; Unreal, a sim helper, an art step; `gun-range.md` "Spawn menu",
 `ground-markers.md`): **B in the gun range opens a spawn menu** of every building in the game (buildable or not), A to Z
 down the columns, scrolling; a red X marks the ones without a model of their own. Click one, then click the ground: it is
@@ -78,8 +91,7 @@ through); the pack holds 200 s of air time. **J holsters your weapon**, always u
 tear whole). **Fire:** a burning body burns along the ground where it lies (no more flames floating over it); burnt
 ground is soft overlapping scorch marks instead of black squares. **Minigun** bursts no longer climb into the sky (its
 kicks were 1 degree a shot over 25 shots). **A shot on a helmet or armour rings like metal**, not flesh. A floor's hover
-box says what it is laid over ("Over soil"). Part 2 (tend toggle, clothes taint/strip/ownership, dress policies, weapon
-AI, tree damage marks) follows.
+box says what it is laid over ("Over soil"). Part 2 is above.
 
 Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
 `controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
