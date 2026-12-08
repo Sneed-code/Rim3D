@@ -7,7 +7,10 @@ busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the
 the fall left them refused to move them more than 4 m, and the sample's roll draws its hips 7.4 m back and 8.5 m up, so
 the body jumped 8.9 m for the start of the roll. The placing now has no such limit. The `parkour` smoke test judges a slow
 frame by how far a fast body really goes in it (the vault's 2 m in a 0.3 s frame was honest movement, not a pop) and
-runs the climb back again at 12 fps.
+runs the climb back again at 12 fps. That slow run found more: on slow frames your walk stopped up to half a metre short
+of a wall (so running at it never climbed) and stood still through hitches (now swept in 10 cm steps); the body was
+pulled back 34 cm the moment a vault ended (the walk sent was still where the vault began); and the roll's clip fading
+out at 12 fps left the hips 2.5 m off for a frame.
 
 Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
 (the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;

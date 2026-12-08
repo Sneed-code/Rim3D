@@ -23,12 +23,13 @@ namespace
 {
 	const FVector ParkourSmokeOrigin(-1850000.0, 0.0, 0.0);
 
-	/** The most the hips may move in one frame of Seconds before it counts as a pop (cm): 30 cm at 30 frames a second or
-	 *  faster (a run at 5 m/s goes about 17 cm a frame), else as far as a 9 m/s body goes in the frame. PC smoke 2026-12-08
-	 *  on a busy PC (8 fps): a vault's honest 2 m in a 0.3 s frame failed the flat 30 cm. */
+	/** The most the hips may move in one frame of Seconds before it counts as a pop (cm): 30 cm at 40 frames a second or
+	 *  faster (a run at 5 m/s goes about 17 cm a frame at 30), else as far as a 12 m/s body goes in the frame (the end of a
+	 *  3 m drop off a run: 7.7 m/s down and 7 on). PC smoke 2026-12-08 on a busy PC (8 fps): a vault's honest 2 m in a 0.3 s
+	 *  frame failed the flat 30 cm; at 12 fps the drop's last frame went 87 cm in 84 ms. */
 	double ParkourSmokeAllowedStep(double Seconds)
 	{
-		return FMath::Max(30.0, 900.0 * Seconds);
+		return FMath::Max(30.0, 1200.0 * Seconds);
 	}
 
 	/** Frames a second for the slow run (parkour_slow): one slow frame finishes a 0.06 s blend in one go, the way a busy PC

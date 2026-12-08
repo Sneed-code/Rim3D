@@ -970,7 +970,11 @@ void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, b
 	bSimLed = false;
 	if (bSimClimbing)
 	{
+		// Kept on the sim's place while it carries the body: the walk sent each step is this place, and one left where
+		// the move began pulled the body back the moment the move ended (PC smoke 2026-12-08: 34 cm back, in the step
+		// after a vault, before the local body was set to where it landed).
 		bClimbing = true;
+		Position = SimPosition;
 		Velocity = FVector2D::ZeroVector;
 		return;
 	}

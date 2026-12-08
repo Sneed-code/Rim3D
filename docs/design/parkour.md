@@ -76,8 +76,12 @@ All in `data/defs/Rules/ParkourRules.json`: RimWorld has no parkour, so they are
   root (the roll: 7.4 m back and 8.5 m up where it starts). There is no distance limit on that placing (2026-12-08: a
   4 m limit skipped it whenever one slow frame finished the landing's blend-in, so on a busy PC the roll popped 8.9 m).
 - Smoke test `parkour` (`tools\smoke.ps1 -Test parkour`): vault sandbags, climb a wall, run over it and roll off, then the
-  climb back the other way at 12 fps (`parkour_slow`, which meets the sandbags again); fails on a hips pop: over 30 cm
-  in a frame, or for a frame slower than 30 fps over what a 9 m/s body covers in it.
+  climb back the other way at 12 fps (`parkour_slow`); fails on a hips pop: over 30 cm in a frame, or for a frame slower
+  than 40 fps over what a 12 m/s body (the end of a drop off a run) covers in it. A frame is judged by the longer of it
+  and the frame before (the smoke may tick before the pawns move, so a hitch's movement shows a frame late).
+- Slow frames (2026-12-08): the player's local walk is swept in 10 cm pieces, so a long frame's step goes up to a face
+  (its push then climbs) instead of standing still; while the sim carries the body the local place follows the sim's, so
+  the walk sent when a move ends doesn't pull it back; a finished move's fading clip is placed at the weight drawn.
 
 ## More moves (sneed, 2026-11-29)
 
