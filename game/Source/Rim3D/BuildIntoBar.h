@@ -1,31 +1,66 @@
 #pragma once
 
-// The build-into bar (sneed 2026-12-04, after RimWorld's wall gizmos): click a finished wall, fence or other building and
-// a row of big icon tiles shows above the bottom bar, bottom left: "Build copy" of it, and everything that can be built
-// into it (a door, autodoor, cooler or vent in a wall, a window cut in it, a gate in a fence; Construction::canReplace).
-// Selecting such a building closes any open bar window (the Build menu, Work...), and a tile puts that building in hand,
-// made of the clicked one's stuff where it can be, ready to place.
+// The command tiles of what is selected in the overseer view (sneed 2026-12-04, -12-07, after RimWorld's gizmos): big
+// square icon tiles in a row right of the inspect box, bottom left, each with its hotkey letter in the top left corner.
+// - Orders (UOrdersSubsystem::DrawSelectedGizmos): Cancel (C) a plan, Deconstruct (X), Repair (R), Move (M).
+// - The build-into tiles for one finished colony building: "Build copy" (T) of it, and everything that can be built into
+//   it (a door, autodoor, cooler or vent in a wall, a window cut in it, a gate in a fence; Construction::canReplace). A tile
+//   puts that building in hand, made of the clicked one's stuff where it can be, ready to place.
+// - Allow (a hand: green tick allowed, red cross forbidden) for items and bodies, Haul things (a blue ring once marked) for
+//   chunks (sneed 2026-12-06, RimWorld's forbid and haul gizmos). Sends colony::ThingMarkCommand.
+// Picking something no longer closes an open bar window (sneed 2026-12-07); while one is open the inspect box goes top right
+// and these tiles wait.
 
 #include "CoreMinimal.h"
 
 #include "ColonySim/Entity.h"
 
+class UTexture;
 class UWorld;
 class USimSubsystem;
 
 namespace BuildIntoBar
 {
-	/** Draws the bar for the one selected building (call every frame from the overseer's panels with what is selected,
-	 *  kNoEntity for nothing or more than a building). */
-	void Draw(UWorld* World, USimSubsystem& Bridge, colony::Entity Selected, float Scale);
+	enum class EBadge : uint8
+	{
+		None,
+		Tick,   // green tick, top right
+		Cross,  // red cross
+		Ring,   // blue ring
+	};
 
-	/** The Allow tile (a hand: green tick allowed, red cross forbidden) for selected items and bodies, and the Haul things
-	 *  tile (a blue ring once marked) for selected chunks, in the same corner (sneed 2026-12-06, RimWorld's forbid and haul
-	 *  gizmos). Only in the overseer view. Sends colony::ThingMarkCommand. */
-	void DrawMarks(UWorld* World, USimSubsystem& Bridge, const TArray<colony::Entity>& Selected, float Scale);
+	/** One command tile's look. */
+	struct FGizmo
+	{
+		const char* Id = "";
+		UTexture* Icon = nullptr;
+		FString Label;
+		FString Key;               // the hotkey letter shown top left, empty for none
+		bool bOn = false;          // accent border (the order is on, the building in hand)
+		bool bLocked = false;      // greyed, can't be clicked
+		UTexture* Corner = nullptr;  // a small picture top right (the plus of "Build copy")
+		EBadge Badge = EBadge::None;
+	};
+
+	/** Draws a tile at the cursor of the current window, after the ones before it in the row (`Count` counts them); true
+	 *  when clicked. The caller shows the tooltip (ImGui::IsItemHovered is the tile). */
+	bool GizmoTile(const FGizmo& Gizmo, float Size, float Scale, int32& Count);
+
+	/** The tile side for the bottom-left row (the same as the colonist box's Draft tile). */
+	float TileSize(float Scale);
+
+	/** The build-into tiles for one selected finished colony building (none for anything else). */
+	void DrawInto(UWorld* World, USimSubsystem& Bridge, colony::Entity Selected, float Size, float Scale, int32& Count);
+
+	/** Allow and Haul things tiles for the selected items, bodies and chunks. */
+	void DrawMarks(UWorld* World, USimSubsystem& Bridge, const TArray<colony::Entity>& Selected, float Size, float Scale, int32& Count);
+
+	/** T (sneed 2026-12-07): another of the one selected finished colony building in hand, made of its stuff. False if
+	 *  nothing fitting is selected. */
+	bool BuildCopy(UWorld* World, USimSubsystem& Bridge, colony::Entity Selected);
+
 	int64 MarkFramesDrawn();
-
-	/** How many frames the bar has been drawn, and how many tiles it showed last (smoke tests). */
+	/** How many frames the build-into tiles have been drawn, and how many tiles they showed last (smoke tests). */
 	int64 FramesDrawn();
 	int32 LastTileCount();
 }

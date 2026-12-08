@@ -1003,3 +1003,38 @@ TEST_CASE("Moving: a constructor takes a stove up and puts it down in its new pl
     CHECK(reg.get<HitPoints>(stove).current == reg.get<HitPoints>(stove).max);
     CHECK(sim.stats().failedJobs == 0);
 }
+
+TEST_CASE("Replacing materials: a wall in another material replaces the plan at once, a built wall is taken down first") {
+    Sim sim = buildSim();
+    buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    buildSpawn(sim, "Steel", CellPos{5, 5, 0}, 20);
+    buildSpawn(sim, "WoodLog", CellPos{6, 5, 0}, 20);
+    // A wooden wall's plan becomes a steel one; the same wall in the same material is refused.
+    const CellPos plan{20, 12, 0};
+    BUILD_REQUIRE(buildPlace(sim, "Wall", "WoodLog", plan) != kNoEntity);
+    std::string error;
+    buildPlace(sim, "Wall", "WoodLog", plan, Rot4::North, &error);
+    CHECK_FALSE(error.empty());
+    const Entity steelPlan = buildPlace(sim, "Wall", "Steel", plan);
+    BUILD_REQUIRE(steelPlan != kNoEntity);
+    CHECK(sim.construction().siteAt(plan) == steelPlan);
+    CHECK(sim.things().registry().get<ConstructionSite>(steelPlan).stuff == sim.defs().idOf("Things", "Steel"));
+    // Not for furniture: a stool in another wood stays a stool.
+    sim.submit(CancelBuildCommand{steelPlan});
+    sim.step();
+
+    // A built wooden wall under a steel plan: a builder takes it down, then builds the steel one.
+    const CellPos at{14, 10, 0};
+    BUILD_REQUIRE(buildPlace(sim, "Wall", "WoodLog", at) != kNoEntity);
+    BUILD_REQUIRE(buildRunUntil(sim, 4000, [&] { return buildIsWall(sim, at); }) >= 0);
+    const Entity wooden = sim.map().buildingAt(at);
+    const Entity steel = buildPlace(sim, "Wall", "Steel", at);
+    BUILD_REQUIRE(steel != kNoEntity);
+    CHECK(sim.construction().replacing(steel) == wooden);
+    BUILD_REQUIRE(buildRunUntil(sim, 12000, [&] {
+                      const Entity b = sim.map().buildingAt(at);
+                      const BuiltOf* built = b != kNoEntity ? sim.things().registry().try_get<BuiltOf>(b) : nullptr;
+                      return built != nullptr && built->stuff == sim.defs().idOf("Things", "Steel");
+                  }) >= 0);
+    CHECK_FALSE(sim.things().exists(wooden));
+}

@@ -29,9 +29,12 @@ public:
 
     // The floor on a cell, or an invalid DefId.
     DefId at(CellPos c) const;
-    // Lays a floor (replacing any), or takes it off with an invalid DefId. False if the cell is off
-    // the map or is water or rock, or `floor` is not a floor def.
-    bool set(CellPos c, DefId floor);
+    // What the floor on a cell is made of (granite stone tiles, a fabric's carpet), or an invalid DefId for a floor of
+    // no stuff or none (sneed 2026-12-07: floors drawn in their material, a new material replaces the old floor).
+    DefId stuffAt(CellPos c) const;
+    // Lays a floor (replacing any) made of `stuff` (invalid for none), or takes it off with an invalid DefId. False if
+    // the cell is off the map or is water or rock, or `floor` is not a floor def.
+    bool set(CellPos c, DefId floor, DefId stuff = DefId{});
     bool isFloorDef(DefId def) const;
 
     size_t count() const { return floors_.size(); }
@@ -44,11 +47,16 @@ public:
     // Replaces every floor (loading a save). False, leaving none, on a cell off the map or a def
     // that is not a floor.
     bool restore(const std::vector<std::pair<int, DefId>>& floors);
+    // After restore: what each floor is made of (cell index, stuff), from saves that keep it. Cells with no floor are skipped.
+    void restoreStuff(const std::vector<std::pair<int, DefId>>& stuff);
+    // Every floor's stuff as (cell index, stuff), in cell order; floors of no stuff are left out.
+    const std::map<int, DefId>& allStuff() const { return stuff_; }
 
 private:
     const Map& map_;
     const DefDatabase& defs_;
     std::map<int, DefId> floors_;
+    std::map<int, DefId> stuff_;  // only floors made of something
     uint64_t changes_ = 0;
 };
 

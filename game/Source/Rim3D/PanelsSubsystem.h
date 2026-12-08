@@ -241,6 +241,8 @@ private:
 	bool bThermoDragging = false;
 
 	EPawnTab PawnTab = EPawnTab::None;
+	/** Bio tab: a thin experience bar under each skill's name (sneed 2026-12-07, "Show XP", on at the start). */
+	bool bShowSkillXp = true;
 	bool bHealthOperations = false;
 	bool bPawnLogSocial = true;
 	bool bPawnLogCombat = true;

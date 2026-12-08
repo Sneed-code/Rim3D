@@ -15,17 +15,26 @@ DefId Floors::at(CellPos c) const {
     return it == floors_.end() ? DefId{} : it->second;
 }
 
+DefId Floors::stuffAt(CellPos c) const {
+    if (!map_.onGround(c)) {
+        return DefId{};
+    }
+    const auto it = stuff_.find(map_.index(c));
+    return it == stuff_.end() ? DefId{} : it->second;
+}
+
 bool Floors::isFloorDef(DefId def) const {
     return def.valid() && def.value < defs_.size() && defs_.get(def).kind() == "Terrain" &&
            defs_.get(def).text("designationCategory") == "Floors";
 }
 
-bool Floors::set(CellPos c, DefId floor) {
+bool Floors::set(CellPos c, DefId floor, DefId stuff) {
     if (!map_.onGround(c) || !map_.groundWalkable(c)) {
         return false;
     }
     const int index = map_.index(c);
     if (!floor.valid()) {
+        stuff_.erase(index);
         if (floors_.erase(index) > 0) {
             ++changes_;
         }
@@ -35,8 +44,15 @@ bool Floors::set(CellPos c, DefId floor) {
         return false;
     }
     const auto it = floors_.find(index);
-    if (it == floors_.end() || it->second != floor) {
+    const auto old = stuff_.find(index);
+    const DefId oldStuff = old == stuff_.end() ? DefId{} : old->second;
+    if (it == floors_.end() || it->second != floor || oldStuff != stuff) {
         floors_[index] = floor;
+        if (stuff.valid()) {
+            stuff_[index] = stuff;
+        } else {
+            stuff_.erase(index);
+        }
         ++changes_;
     }
     return true;
@@ -48,10 +64,19 @@ void Floors::hashState(StateHasher& h) const {
         h.add(index);
         h.add(def.value);
     }
+    if (stuff_.empty()) {
+        return;  // hashes as before stuff was kept
+    }
+    h.add(static_cast<uint64_t>(stuff_.size()));
+    for (const auto& [index, def] : stuff_) {
+        h.add(index);
+        h.add(def.value);
+    }
 }
 
 bool Floors::restore(const std::vector<std::pair<int, DefId>>& floors) {
     floors_.clear();
+    stuff_.clear();
     ++changes_;
     for (const auto& [index, def] : floors) {
         if (index < 0 || index >= map_.width() * map_.height() || !isFloorDef(def)) {
@@ -61,6 +86,15 @@ bool Floors::restore(const std::vector<std::pair<int, DefId>>& floors) {
         floors_[index] = def;
     }
     return true;
+}
+
+void Floors::restoreStuff(const std::vector<std::pair<int, DefId>>& stuff) {
+    for (const auto& [index, def] : stuff) {
+        if (def.valid() && floors_.count(index) > 0) {
+            stuff_[index] = def;
+        }
+    }
+    ++changes_;
 }
 
 }  // namespace colony

@@ -388,6 +388,12 @@ void AOverseerPawn::OnClearPressed()
 	{
 		return;  // an open right-click menu closes first, keeping the selection
 	}
+	// Then an open bar window (Build, Work, Schedule...) closes (sneed 2026-12-07), the selection kept.
+	if (UOrdersSubsystem* TabOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Hud && (Hud->GetOpenTab() != EHudTab::None || (TabOrders && TabOrders->IsBuildMenuOpen())))
+	{
+		Hud->CloseTabs();
+		return;
+	}
 	if (UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
 	{
 		if (Overseer->GetSelection().IsValid())

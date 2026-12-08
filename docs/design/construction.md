@@ -171,8 +171,23 @@ as in RimWorld. `PlaceBlueprintCommand` with a **Terrain floor** defName (and a 
 other, its Thing def is `FloorPlan` (Things), and `ConstructionSite::floor` names the floor it lays.
 It costs the floor's `costs` and `costStuffCount`, its work is the floor's `workToBuild` (times the
 stuff's work factor), and it needs the floor's research (`researchPrerequisite`). It can't go where
-that floor already lies, under a wall or another impassable building, or on another plan; it levels
-its cell at once, as a floor lies flat ([levelling.md](levelling.md)).
+that floor in that stuff already lies or is planned; it levels its cell at once, as a floor lies flat
+([levelling.md](levelling.md)), unless a building stands or is planned there.
+
+**Under and over buildings (sneed 2026-12-07).** A floor plan may go under a wall, door or furniture, built
+or planned: floor plans have their own cell index (`Construction::floorSiteAt`), so a floor plan and a
+building's plan share a cell (`buildingSiteAt`; `siteAt` gives the building's first). A builder lays a floor
+under a standing wall from the cell beside it. Buildings of every kind go on laid floors and on floor plans.
+**Replacing**: another floor or another stuff over a floor *plan* replaces the plan at once (what was brought
+is put down); over a *laid* floor the plan waits (`waitingForFloorRemoval`) while the RemoveFloor mark Sim
+puts on the cell has the old floor taken up, then it is laid. Structure works the same way: a wall, door or
+fence planned over the same building in another stuff (`replacesStuff`) replaces its plan, or stands over the
+built one until a builder takes it down (as a door over a wall). Furniture is never replaced by stuff.
+
+**Floors keep their stuff** (`Floors::stuffAt`, `FloorView::stuff`, save section `roomstats` 3 adds `stuff`), and
+Unreal draws every laid floor as a thin tile in its floor's surface (`visual.floorSurface`, the `floor_*`
+surfaces of `assets/stuff_textures.json`), tinted by the stuff where `visual.tintByStuff` (stone tiles take the
+stone's colour, carpet the fabric's). Before this floors were not drawn at all, only roads.
 
 The same Construction jobs deliver to it and build it. A floor plan blocks nothing, and a builder may
 **stand on it** (its own cell, or any floor plan's cell next to another plan), since a big floor's
