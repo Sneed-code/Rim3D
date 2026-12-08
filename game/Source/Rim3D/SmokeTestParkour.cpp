@@ -144,9 +144,10 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			Player && Player->IsClimbing() ? 1 : 0, Player ? Player->GetSimLevel() : -1, *A->GetActorTransform().InverseTransformPosition(Pelvis).ToCompactString());
 		// Each frame in short, to see a pop's lead-up: whether the sim ran several steps in one frame, how the blend went.
 		const colony::Sim* SimNow = B->GetSim();
-		const FString Short = FString::Printf(TEXT("[%.0f ms, step %lld, blend %.2f, traverse %.2f, hips %s, actor %s]"), Seconds * 1000.0,
+		const FString Short = FString::Printf(TEXT("[%.0f ms, step %lld, blend %.2f, traverse %.2f, hips %s, actor %s, local x %.2f, sim x %.2f]"), Seconds * 1000.0,
 			SimNow ? static_cast<long long>(SimNow->time().steps) : -1LL, B->GetBlendAlpha(), Seen ? Seen->traverse.time : 0.0f,
-			*(Pelvis - ParkourSmokeOrigin).ToCompactString(), *(A->GetActorLocation() - ParkourSmokeOrigin).ToCompactString());
+			*(Pelvis - ParkourSmokeOrigin).ToCompactString(), *(A->GetActorLocation() - ParkourSmokeOrigin).ToCompactString(),
+			Player ? Player->GetSimPosition().X : 0.0, Seen ? Seen->x : 0.0f);
 		if (State->AfterWorst > 0)
 		{
 			State->WorstTrail += TEXT(" ") + Short;
