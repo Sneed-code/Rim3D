@@ -24,7 +24,7 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
 
 - **The string**: the model's straight string is hidden. Two pieces of it (the same mesh, stretched) run from the limb
   tips to the nock.
-- **Nocked**: with an arrow ready the arrow sits on the string where the model has it.
+- **Nocked**: with an arrow ready and the string hand on the string, the arrow sits on the string at the nock.
 - **Up and set**: while the bow is up (the player aiming with the right mouse button or holding the left one; an AI
   aiming at its target) the stance plays the longbow pack's aim clip (`Hold_Bow` "aim",
   `A_ProLongbowStandingAimOverdraw`): bow arm out, and the string hand's fingers are set on the string at the nock (the
@@ -44,7 +44,9 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
   (it used to start at the top limb's tip, where a gun's muzzle would be). No muzzle flash.
 - **The next arrow**: over the sim's wait for the next shot (its refill bar, else its cooldown or reload) the arrow is
   hidden for the first 40% (the hand goes back for it, the `Hold_Bow` "reload" clip `A_ProLongbowStandingDrawArrow`),
-  then held in the string hand along the forearm, and laid onto the string from 78% to the end.
+  then held in the string hand along the forearm, and it stays in the hand until the hand takes the string; it rides
+  the fingers onto the nock (sneed 2026-12-08: it used to slide onto the string by itself from 78% of the wait, ahead of
+  the hand). Loaded but not up, the arrow is in the string hand too, not left on the string.
 - Slung on the back, a bow shows no arrow (they are in the quiver; there is no quiver model yet).
 
 ## The player's controls
@@ -100,6 +102,16 @@ undo). Real figures, full draw:
 
 Over 25 m a recurve's arrow takes 0.43 s and drops about 0.9 m, so the sim aims it a little high. RimWorld's damage,
 armour penetration and range stay.
+
+### Loose arrows and pilas (sneed 2026-12-08)
+
+"Arrows, pilas etc should have weight and fall to the ground when loose under physics when not lodged." A missed arrow or
+pila (`UFightSubsystem::StickOrLooseArrow`) only stays stuck where its point meets something drawn (the ground, a wall, a
+tree) within 25 cm of where the sim ended it, coming in steeper than 25 degrees; the sim's ground can differ from the drawn
+one, and a throw that runs out of range ends in the air (PC picture: pilas lying on nothing). Too shallow, it skids on
+along the surface at 35% of its speed; with nothing there it flies on point first under gravity (80% of the shot's speed,
+at most 30 m/s) and sticks where it comes down steeply and fast (6 m/s) enough, else bounces (up 22% of its fall, on at 35%,
+at most 3 times) and lies flat along the slope it lands on. Glanced and worked-loose ones fall the same way.
 
 ## Arrows in bodies
 

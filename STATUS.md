@@ -2,6 +2,17 @@
 
 Updated 2026-12-08.
 
+Recoil, loose arrows, title gaps (sneed, 2026-12-08; Unreal, a sim-plugin cosmetic helper, a MakeHuman art step):
+**natural recoil on automatic guns** (minigun, heavy blaster and the rest): each shot kicks a damped spring instead of
+snapping the gun up and back; under sustained fire the shots add up to a held climb with a small shudder, the shooter
+braces against it while the muzzle wanders slowly, and it eases back to the aim when the firing stops; quick shots shake
+the view less and the view comes back down eased (`shooter-feel-draw.md` "Drawn recoil"). **Loose arrows and pilas fall
+under physics**: a miss only sticks where its point meets the drawn ground, a wall or a tree steeply enough; otherwise it
+flies on, skids, bounces and lies flat on the slope (no more pilas floating on nothing; `bows.md`). **The next arrow stays
+in the string hand until the hand takes the string** (it no longer slides onto the string ahead of the hand). **Title
+character's tank top**: the skin near the armholes (shoulders, armpits) is kept drawn 4 cm in from a top's edge (was
+1.5), so no see-through gaps where the arm down pulls the skin out of the armhole (garments-fit art step reruns).
+
 Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
 (the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;
 `Rim3D.cpp` now collapses the overlay from PreLoadMap until the new world has drawn a fresh frame). **Shot pawns never lift
