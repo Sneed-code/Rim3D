@@ -640,8 +640,8 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 					ImGui::Dummy(ImVec2(Icon, Icon));
 				}
 				ImDrawList* Draw = ImGui::GetWindowDrawList();
-				Draw->AddRect(At, ImVec2(At.x + Icon, At.y + Icon), bLocked ? IM_COL32(230, 190, 70, 255) : IM_COL32(90, 90, 96, 255), 3.0f, 0,
-					bLocked ? 2.5f * Scale : 1.0f);
+				Draw->AddRect(At, ImVec2(At.x + Icon, At.y + Icon), bLocked ? IM_COL32(230, 190, 70, 255) : IM_COL32(90, 90, 96, 255), 3.0f,
+					bLocked ? 2.5f * Scale : 1.0f, 0);
 				if (!WeaponThing)
 				{
 					Draw->AddText(ImVec2(At.x + 4.0f * Scale, At.y + Icon * 0.3f), IM_COL32(200, 170, 80, 255), "none");
