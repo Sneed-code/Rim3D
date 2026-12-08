@@ -81,7 +81,7 @@
   "race": {
    "body": "QuadrupedAnimal",
    "hitboxes": "FlyingInsectHitboxes",
-   "baseBodySize": 0.5,
+   "baseBodySize": 0.5, "massKg": 25,
    "baseHealthScale": 0.9,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -164,7 +164,7 @@
   "race": {
    "body": "QuadrupedAnimal",
    "hitboxes": "LargeQuadrupedHitboxes",
-   "baseBodySize": 1.4,
+   "baseBodySize": 1.4, "massKg": 220,
    "baseHealthScale": 2.2,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -254,7 +254,7 @@
    "body": "QuadrupedAnimal",
    "hitboxes": "SeraphHitboxes",
    "bodyRadiusM": 0.65,
-   "baseBodySize": 1.0,
+   "baseBodySize": 1.0, "massKg": 320, "wreckRadiusM": 0.7,
    "baseHealthScale": 1.0,
    "combatPower": 160,
    "weapon": "Gun_PulseLaser"

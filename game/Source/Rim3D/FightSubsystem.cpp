@@ -6,6 +6,7 @@
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 
+#include "ColonySim/BodyMass.h"
 #include "ColonySim/Parkour.h"
 
 #include "GoreGibActor.h"
@@ -110,6 +111,21 @@ namespace
 	constexpr int32 FightMaxStuckArrows = 64;
 	constexpr float FightStuckArrowSeconds = 60.0f;
 	constexpr float FightArrowSinkCm = 10.0f;
+	/** Loose arrows and pilas (sneed 2026-12-08: "arrows, pilas etc should have weight and fall to the ground when loose
+	 *  under physics when not lodged"): one only sticks where its point meets something within this far of where the sim
+	 *  ended it (cm), and only coming in steeper than FightArrowStickSine (the sine of the angle to the surface, 25 degrees)
+	 *  faster than FightArrowStickSpeed (cm/s); else it flies on under gravity, skids, bounces and lies on the ground. */
+	constexpr float FightArrowStickLookCm = 25.0f;
+	constexpr float FightArrowStickSine = 0.42f;
+	constexpr float FightArrowStickSpeed = 600.0f;
+	/** A loose one carries on at this share of the shot's speed (at most FightArrowLooseMaxSpeed cm/s), keeps this share of
+	 *  its speed along the ground when it skids or bounces, and bounces up this share of its fall; it settles below
+	 *  FightArrowSettleSpeed (cm/s). */
+	constexpr float FightArrowLooseShare = 0.8f;
+	constexpr float FightArrowLooseMaxSpeed = 3000.0f;
+	constexpr float FightArrowSkidShare = 0.35f;
+	constexpr float FightArrowBounceShare = 0.22f;
+	constexpr float FightArrowSettleSpeed = 250.0f;
 	/** Arrows in bodies (bows.md "Arrows in bodies"): in for this long, then on the ground this long (seconds); how deep
 	 *  (cm: 1 inch through armour that stopped most of it, 5 inches into bare flesh); at most this many. */
 	constexpr float FightLodgedSeconds = 60.0f;
@@ -144,6 +160,11 @@ namespace
 	constexpr float FightRagdollHitPerDamage = 40.0f;
 	constexpr float FightRagdollHitMin = 250.0f;
 	constexpr float FightRagdollHitMax = 900.0f;
+	// A heavy thrown weapon's knock (body-weights.md): the velocity its momentum gives the struck body, m/s. At this much a
+	// person staggers whatever the sim says; this much is a full flinch; a machine's jolt grows by this per m/s.
+	constexpr float FightMomentumStaggerMs = 0.6f;
+	constexpr float FightMomentumFullReactMs = 0.8f;
+	constexpr float FightMomentumJoltPerMs = 2.0f;
 	// A shot or blow on the soft flesh (MakeHuman's jiggle bones): the velocity kick, cm/s per point of damage, its
 	// bounds, and how far round the hit it reaches (cm). The creator's club gives about 300 at 40 cm.
 	constexpr float FightFleshKickPerDamage = 30.0f;
@@ -1244,6 +1265,65 @@ void UFightSubsystem::DropGlancedArrow(const FFightTracer& Tracer)
 	++ArrowsGlanced;
 }
 
+void UFightSubsystem::AddStuckArrow(int32 Model, const FVector& Point, const FVector& Dir, float TipCm)
+{
+	if (StuckArrows.Num() >= FightMaxStuckArrows)
+	{
+		StuckArrows.RemoveAt(0);  // the oldest goes
+	}
+	FStuckArrow& Stuck = StuckArrows.AddDefaulted_GetRef();
+	Stuck.Model = Model;
+	Stuck.At = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Point - Dir * FMath::Max(0.0f, TipCm - FightArrowSinkCm));
+}
+
+void UFightSubsystem::StickOrLooseArrow(const FFightTracer& Tracer)
+{
+	if (!ArrowModels.IsValidIndex(Tracer.Model))
+	{
+		return;
+	}
+	const FVector Dir = Tracer.Dir.GetSafeNormal().IsNearlyZero() ? FVector::ForwardVector : Tracer.Dir.GetSafeNormal();
+	const float Speed = FMath::Clamp(Tracer.Speed * FightArrowLooseShare, FightArrowStickSpeed, FightArrowLooseMaxSpeed);
+	// Its point into what the sim says it struck: the ground, a wall, a tree, as drawn here (the sim's ground and the drawn
+	// one can differ, and a shot that ran out of range ends in the air: PC picture 2026-12-08, pilas lying on nothing).
+	UWorld* World = GetWorld();
+	FHitResult Hit;
+	FCollisionQueryParams Params(TEXT("ArrowStick"), false);
+	const FVector From = Tracer.End - Dir * (Tracer.TipCm + FightArrowStickLookCm);
+	const FVector To = Tracer.End + Dir * FightArrowStickLookCm;
+	const bool bSurface = World && World->LineTraceSingleByChannel(Hit, From, To, ECC_WorldStatic, Params) && !Cast<ASimPawnActor>(Hit.GetActor());
+	if (bSurface && FVector::DotProduct(-Dir, Hit.ImpactNormal) >= FightArrowStickSine)
+	{
+		AddStuckArrow(Tracer.Model, Hit.ImpactPoint, Dir, Tracer.TipCm);
+		return;
+	}
+	if (LodgedArrows.Num() >= FightMaxLodged)
+	{
+		LodgedArrows.RemoveAt(0);
+	}
+	FLodgedArrow& Loose = LodgedArrows.AddDefaulted_GetRef();
+	Loose.Model = Tracer.Model;
+	Loose.Pawn = colony::kNoEntity;
+	Loose.State = 1;
+	Loose.TipCm = Tracer.TipCm;
+	Loose.LengthCm = Tracer.ModelLengthCm > 1.0f ? Tracer.ModelLengthCm : Tracer.TipCm * 2.0f;
+	if (bSurface)
+	{
+		// Too shallow to bite: it skids on along the surface, losing most of its speed, and tumbles.
+		const FVector Along = (Dir - Hit.ImpactNormal * FVector::DotProduct(Dir, Hit.ImpactNormal)).GetSafeNormal();
+		Loose.World = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Hit.ImpactPoint + Hit.ImpactNormal * 2.0 - Dir * Tracer.TipCm);
+		Loose.Velocity = Along * (Speed * FightArrowSkidShare) + Hit.ImpactNormal * (Speed * FightArrowBounceShare * 0.5f);
+		Loose.Bounces = 1;
+		++ArrowsSkidded;
+		return;
+	}
+	// Nothing there: it flies on point first under gravity until it comes down.
+	Loose.bFlying = true;
+	Loose.World = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Tracer.End - Dir * Tracer.TipCm);
+	Loose.Velocity = Dir * Speed;
+	++ArrowsFlownOn;
+}
+
 void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel)
 {
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
@@ -1305,20 +1385,63 @@ void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransfo
 		}
 		if (Arrow.State == 1)
 		{
-			// Falling: under gravity, turning flat, until it meets the ground.
+			// Loose (sneed 2026-12-08: weight, falls under physics): under gravity until it meets something. One still flying
+			// point first turns with its flight and sticks where its point meets the ground steeply and fast enough; else it
+			// bounces, skids and comes to lie flat on the surface it landed on.
 			const FVector From = Arrow.World.GetLocation();
 			Arrow.Velocity.Z -= 980.0 * GameDelta;
 			const FVector To = From + Arrow.Velocity * GameDelta;
+			const FVector Heading = Arrow.Velocity.GetSafeNormal();
+			if (Arrow.bFlying && !Heading.IsNearlyZero())
+			{
+				Arrow.World.SetRotation(FRotationMatrix::MakeFromX(Heading).ToQuat());
+			}
+			const FVector Way = Arrow.World.GetRotation().GetAxisX();
+			// A flying one leads with its point; a tumbling one with its middle.
+			const FVector Lead = Arrow.bFlying ? Way * Arrow.TipCm : FVector::ZeroVector;
 			FHitResult Hit;
 			FCollisionQueryParams Params(TEXT("LodgedArrowFall"), false);
-			const FVector Flat = Arrow.World.GetRotation().GetAxisX().GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Arrow.World.GetRotation().GetAxisX().GetSafeNormal2D();
+			const FVector Flat = Way.GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Way.GetSafeNormal2D();
 			const FQuat Lying = FQuat::Slerp(Arrow.World.GetRotation(), FRotationMatrix::MakeFromX(Flat).ToQuat(), FMath::Clamp(GameDelta * 6.0f, 0.0f, 1.0f));
-			if (World && GameDelta > 0.0f && World->LineTraceSingleByChannel(Hit, From + FVector(0.0, 0.0, 2.0), To - FVector(0.0, 0.0, 1.0), ECC_WorldStatic, Params) &&
+			if (World && GameDelta > 0.0f && World->LineTraceSingleByChannel(Hit, From + Lead + FVector(0.0, 0.0, 2.0), To + Lead - FVector(0.0, 0.0, 1.0), ECC_WorldStatic, Params) &&
 				!Cast<ASimPawnActor>(Hit.GetActor()))
 			{
-				Arrow.State = 2;
-				Arrow.Age = 0.0f;
-				Arrow.World = FTransform(FRotationMatrix::MakeFromX(Flat).ToQuat(), Hit.ImpactPoint + FVector(0.0, 0.0, 0.6), Arrow.World.GetScale3D());
+				const double SpeedNow = Arrow.Velocity.Size();
+				const double Steep = FVector::DotProduct(-Heading, Hit.ImpactNormal);
+				if (Arrow.bFlying && Arrow.Keep >= 0.999f && Steep >= FightArrowStickSine && SpeedNow >= FightArrowStickSpeed)
+				{
+					AddStuckArrow(Arrow.Model, Hit.ImpactPoint, Heading, Arrow.TipCm);
+					if (ByArrowModel.IsValidIndex(Arrow.Model))
+					{
+						ByArrowModel[Arrow.Model].Add(StuckArrows.Last().At);
+					}
+					LodgedArrows.RemoveAt(Index);
+					continue;
+				}
+				const FVector Normal = Hit.ImpactNormal.IsNearlyZero() ? FVector::UpVector : Hit.ImpactNormal;
+				const double Into = FVector::DotProduct(Arrow.Velocity, Normal);
+				const FVector Along = Arrow.Velocity - Normal * Into;
+				if (SpeedNow > FightArrowSettleSpeed && Arrow.Bounces < 3)
+				{
+					// A bounce: up off the surface a little, on along it slower, tumbling from now on.
+					Arrow.Velocity = Along * FightArrowSkidShare - Normal * (Into * FightArrowBounceShare);
+					Arrow.World.SetLocation(Hit.ImpactPoint - Lead + Normal * 2.0);
+					Arrow.bFlying = false;
+					++Arrow.Bounces;
+				}
+				else
+				{
+					// Lying on whatever it came down on, along its slope.
+					FVector OnGround = (Way - Normal * FVector::DotProduct(Way, Normal)).GetSafeNormal();
+					if (OnGround.IsNearlyZero())
+					{
+						OnGround = FVector::CrossProduct(Normal, FVector::RightVector).GetSafeNormal();
+					}
+					Arrow.State = 2;
+					Arrow.Age = 0.0f;
+					Arrow.bFlying = false;
+					Arrow.World = FTransform(FRotationMatrix::MakeFromXZ(OnGround, Normal).ToQuat(), Hit.ImpactPoint - Lead + Normal * 0.6, Arrow.World.GetScale3D());
+				}
 			}
 			else if (Arrow.Age > 10.0f)
 			{
@@ -1327,7 +1450,7 @@ void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransfo
 			}
 			else
 			{
-				Arrow.World = FTransform(Lying, To, Arrow.World.GetScale3D());
+				Arrow.World = FTransform(Arrow.bFlying ? Arrow.World.GetRotation() : Lying, To, Arrow.World.GetScale3D());
 			}
 		}
 		if (Arrow.State == 2 && Arrow.Age >= FightLodgedSeconds)
@@ -1488,7 +1611,11 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					{
 						if (ASimAnimalActor* Machine = Machines->FindAnimal(Tracer.Target))
 						{
-							Machine->Jolt(Dir, FMath::Clamp(Tracer.Amount / 20.0f, 0.2f, 1.5f) * (Kind == EMachineHit::Blunt ? 1.6f : 1.0f));
+							// A heavy pila knocks even a machine (its momentum against the machine's weight; a 240 kg scyther
+							// takes about 0.3 m/s from one).
+							const float MachineKg = colony::bodyMassKg(MachineBridge->GetDefs()->get(Struck->def));
+							const float Shove = Tracer.MomentumKgMs > 0.0f ? FMath::Clamp(Tracer.MomentumKgMs / MachineKg * FightMomentumJoltPerMs, 0.0f, 1.5f) : 0.0f;
+							Machine->Jolt(Dir, FMath::Clamp(Tracer.Amount / 20.0f, 0.2f, 1.5f) * (Kind == EMachineHit::Blunt ? 1.6f : 1.0f) + Shove);
 						}
 					}
 					break;
@@ -1505,12 +1632,19 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 				SpawnBurst(EFightParticle::Blood, At, Back + FVector::UpVector * 0.3f, FMath::RoundToInt(8.0f * Wound), 200.0f, 0.6f, 4.0f, 0.6f, 980.0f);
 				SpawnBurst(EFightParticle::Blood, At, Dir, 14, 110.0f, 0.9f, 6.0f, 0.45f, 120.0f);
 			}
-			const float Strength = FMath::Clamp(Tracer.Amount / 20.0f, 0.35f, 1.0f);
+			float Strength = FMath::Clamp(Tracer.Amount / 20.0f, 0.35f, 1.0f);
+			// The velocity a heavy thrown weapon gives the body it strikes (m/s): a pila into a 70 kg person, about 1.
 			const USimSubsystem* StaggerBridge = BridgeSource.Get();
 			const colony::ThingView* HitView = StaggerBridge && StaggerBridge->GetSim() ? StaggerBridge->GetCurrentSnapshot().find(Tracer.Target) : nullptr;
 			if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
 			{
 				ASimPawnActor* Actor = Pawns->FindPawn(Tracer.Target);
+				float Knock = 0.0f;
+				if (Actor && Tracer.MomentumKgMs > 0.0f && StaggerBridge && StaggerBridge->GetDefs() && HitView && HitView->def.valid())
+				{
+					Knock = Tracer.MomentumKgMs / colony::bodyMassKg(StaggerBridge->GetDefs()->get(HitView->def), Actor->GetBodyScale());
+					Strength = FMath::Max(Strength, FMath::Clamp(Knock / FightMomentumFullReactMs, 0.0f, 1.0f));
+				}
 				if (Actor)
 				{
 					// The struck zone is knocked along the hit and wobbles back, whatever else the body does: small hits
@@ -1527,7 +1661,7 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					// Not over a clip the sim plays on the whole body (an attack, its own stagger, a get-up): a second clip on
 					// top restarted every hit and the body flickered (sneed 2026-11-28); the lean below still shows the hit.
 					if (HitView && !HitView->downed && !HitView->dead && !Actor->IsInWholeBodyClip() &&
-						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit))
+						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit || Knock >= FightMomentumStaggerMs))
 					{
 						++HitClipsPlayed;
 					}
@@ -1548,6 +1682,7 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					{
 						const float JoltSpeed = FMath::Clamp(Tracer.Amount * FightRagdollHitPerDamage, FightRagdollHitMin, FightRagdollHitMax);
 						Actor->PushRagdollAt(At, (Dir.GetSafeNormal() + FVector::UpVector * 0.35f).GetSafeNormal() * JoltSpeed);
+						Actor->PushRagdollMomentum(Dir + FVector::UpVector * 0.2f, Tracer.MomentumKgMs);
 						++RagdollHitPushes;
 					}
 					// The soft flesh where it landed jiggles, the living and the dead alike (sneed 2026-11-27).
@@ -1837,6 +1972,10 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
 				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
 				Tracer.BaseDamage = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.damageAmountBase", 0.0));
+				// A heavy thrown weapon's push (sneed 2026-12-07: the pila "is strong like 5 kg at that m/s"): its weight
+				// (`projectile.massKg`) times the speed it flies at, kg m/s.
+				Tracer.MomentumKgMs = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("projectile.massKg", 0.0)) *
+					FVector(Found->vx, Found->vy, Found->vz).Size();
 				Tracer.LodgeChance = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.lodgeChance", 1.0));
 				Tracer.LodgeSeconds = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.lodgeSeconds", 0.0));
 				if (ArrowModels.IsValidIndex(Tracer.Model) && ArrowModels[Tracer.Model].Get() && ArrowModels[Tracer.Model].Get()->GetStaticMesh())
@@ -1972,13 +2111,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			// An arrow or pila that missed the bodies stays stuck where it landed, its point a little way in.
 			if (Tracer.Model >= 0 && Tracer.bStick && Tracer.HitKind != colony::ProjectileHitKind::Pawn && Tracer.HitKind != colony::ProjectileHitKind::Armor)
 			{
-				if (StuckArrows.Num() >= FightMaxStuckArrows)
-				{
-					StuckArrows.RemoveAt(0);  // the oldest goes
-				}
-				FStuckArrow& Stuck = StuckArrows.AddDefaulted_GetRef();
-				Stuck.Model = Tracer.Model;
-				Stuck.At = FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.End - Tracer.Dir * FMath::Max(0.0f, Tracer.TipCm - FightArrowSinkCm));
+				StickOrLooseArrow(Tracer);
 			}
 			if (Tracer.Model >= 0 && Tracer.bStick && (Tracer.HitKind == colony::ProjectileHitKind::Pawn || Tracer.HitKind == colony::ProjectileHitKind::Armor))
 			{
@@ -2704,6 +2837,10 @@ void UFightSubsystem::SyncPawns()
 			{
 				Impulse = (Flung->Key + FVector(0.0, 0.0, FightExecuteLift)) * FightExecuteImpulse;
 			}
+			if (Bridge->GetDefs() && View.def.valid())
+			{
+				Actor->SetBodyMassKg(colony::bodyMassKg(Bridge->GetDefs()->get(View.def), Actor->GetBodyScale()));  // body-weights.md
+			}
 			Actor->StartRagdoll(Impulse);
 			if (Actor->IsRagdoll())
 			{
@@ -3288,8 +3425,20 @@ void UFightSubsystem::UpdatePlayerInput()
 		const USimSubsystem* ChargeBridge = BridgeSource.Get();
 		const bool bReady = ChargeBridge->GetSim()->combat().shotReadyIn(Protagonist->GetControlled()) <= 0;
 		const float ForceAt = static_cast<float>(ChargeDef->number("charge.forceSeconds", 4.0));
-		if (IsDown(PC, ERim3DAction::Attack) && bReady && ChargeBridge->GetSpeed() != 0 && !bBowLetDown)
+		// A bow clicked while the next arrow is still coming (sneed 2026-12-07): it draws as soon as the arrow is on the string.
+		const bool bBowCharge = ChargeDef->number("charge.drawSeconds", 0.0) > 0.0;
+		if (bBowCharge && !bReady && WasPressed(PC, ERim3DAction::Attack))
 		{
+			bBowClickQueued = true;
+		}
+		if (!bBowCharge || bBowLetDown)
+		{
+			bBowClickQueued = false;
+		}
+		const bool bQueuedNow = bBowClickQueued && bReady && ChargeHeld < 0.0f;
+		if ((IsDown(PC, ERim3DAction::Attack) || bQueuedNow) && bReady && ChargeBridge->GetSpeed() != 0 && !bBowLetDown)
+		{
+			bBowClickQueued = false;
 			if (ChargeHeld < 0.0f)
 			{
 				ChargeHeld = 0.0f;

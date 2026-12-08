@@ -97,6 +97,8 @@ private:
 
 	FSimAnimalModel Model;
 	colony::Entity Thing = colony::kNoEntity;
+	/** A wreck's share of a push sized for a 240 kg machine (240 / its weight), set when it goes limp. */
+	float WreckMassShare = 1.0f;
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
 	ESimAnimalPose Pose = ESimAnimalPose::Idle;
 	bool bPlaced = false;

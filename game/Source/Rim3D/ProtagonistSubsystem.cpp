@@ -997,6 +997,13 @@ bool UProtagonistSubsystem::LeaveDeathScreen()
 		return false;
 	}
 	UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
+	// The gun range (sneed 2026-12-07): Space after dying starts the range again from the beginning, never a colony save.
+	if (DebugScenes::IsGunRangeScene())
+	{
+		EndDeathScreen();
+		UE_LOG(LogProtagonist, Log, TEXT("Death screen: the gun range starts again"));
+		return DebugScenes::RestartScene(World);
+	}
 	const FString Slot = USimSubsystem::FindNewestSaveSlot();
 	if (!Slot.IsEmpty())
 	{
@@ -1132,7 +1139,7 @@ void UProtagonistSubsystem::DrawDeathScreen(float Seconds, bool bHasSave)
 	if (PromptFade > 0.0f)
 	{
 		const int32 PromptAlpha = static_cast<int32>(235.0f * PromptFade);
-		const char* const Prompt = bHasSave ? "Space: load last save" : "Space: back to the title";
+		const char* const Prompt = DebugScenes::IsGunRangeScene() ? "Space: start the range again" : bHasSave ? "Space: load last save" : "Space: back to the title";
 		ImGui::PushFont(nullptr, TextSize * 0.2f * ToFont);
 		const ImVec2 PromptSize = ImGui::CalcTextSize(Prompt);
 		const float PromptY = CentreY + BandHalf + 14.0f * Scale;

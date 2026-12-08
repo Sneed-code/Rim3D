@@ -1,4 +1,5 @@
 #include "ProtagonistPawn.h"
+#include "GroundMarkerSubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
@@ -375,12 +376,11 @@ void AProtagonistPawn::TickJetAim()
 	const bool bPoint = JetAimPoint(Target, World);
 	if (bPoint)
 	{
-		// The ring on the ground where it lands, and a faint line up so it reads from far off (WoW's heroic leap).
-		const FColor Ring(90, 200, 255);
-		DrawDebugCircle(GetWorld(), World + FVector(0.0, 0.0, 8.0), 130.0f, 40, Ring, false, -1.0f, SDPG_World, 6.0f, FVector(1.0, 0.0, 0.0),
-			FVector(0.0, 1.0, 0.0), false);
-		DrawDebugCircle(GetWorld(), World + FVector(0.0, 0.0, 8.0), 40.0f, 20, Ring, false, -1.0f, SDPG_World, 4.0f, FVector(1.0, 0.0, 0.0),
-			FVector(0.0, 1.0, 0.0), false);
+		// WoW's heroic leap: a glowing green target circle on the ground where it lands (docs/design/ground-markers.md).
+		if (UGroundMarkerSubsystem* Markers = GetWorld()->GetSubsystem<UGroundMarkerSubsystem>())
+		{
+			Markers->Draw(TEXT("HeroicLeap"), World, 150.0f, EGroundMarkerStyle::Target);
+		}
 	}
 	if (bPoint && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && FVector2D::Distance(Target, FVector2D(View->x, View->y)) >= 1.5)
 	{

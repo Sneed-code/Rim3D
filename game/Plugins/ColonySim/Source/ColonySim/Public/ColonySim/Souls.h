@@ -150,6 +150,9 @@ struct SoulsMoveset {
     // other instead of snapping.
     float stringChainShare = -1.0f;
     int stringBlendSteps = 0;
+    // The last blow of a light string hits this many times as hard (sneed 2026-12-07: the one-handed combo's final blow
+    // does 50% more); 1 for none.
+    float stringLastDamage = 1.0f;
     // sneed 2026-12-02 ("a strong attack takes x2 as long to do as a quick attack"): above 0, a heavy lasts this many
     // times the moveset's average light blow (its clip played at whatever pace makes it so).
     float heavyVsLight = 0.0f;

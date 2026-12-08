@@ -447,6 +447,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return static_cast<float>(defs_->get(things_->registry().get<Thing>(pawn).def).number("race.baseBodySize", 1.0));
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
+    movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
     movement_->setDoorSpeed([this](Entity door) {
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;
@@ -2549,8 +2550,15 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 commandFailed(id, "no Things def '" + place->stuff + "'");
             } else if (!research_->unlocked(defs_->get(floor), error)) {
                 commandFailed(id, error);
-            } else if (construction_->placeFloorPlan(floor, stuff, place->cell, error) == kNoEntity) {
+            } else if (const Entity plan = construction_->placeFloorPlan(floor, stuff, place->cell, error); plan == kNoEntity) {
                 commandFailed(id, error);
+            } else if (construction_->waitingForFloorRemoval(plan)) {
+                // Another floor (or the same in another material) is laid there: a builder takes it up first, then lays
+                // the new one (sneed 2026-12-07).
+                designations_->set(place->cell, DesignationKind::RemoveFloor);
+                Event changed;
+                changed.type = EventType::DesignationsChanged;
+                events_.push_back(std::move(changed));
             }
         } else if (const BuildTool tool = buildToolOf(*defs_, place->def); tool != BuildTool::None) {
             // A build-menu tool (docs/design/windows.md): marks the cell for a builder instead of planning a building.
@@ -4499,7 +4507,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.floorChanges = floors_->changes();
         out.floors.clear();
         for (const auto& [index, def] : floors_->all()) {
-            out.floors.push_back(FloorView{map_.cellAt(index), def});
+            const auto stuff = floors_->allStuff().find(index);
+            out.floors.push_back(FloorView{map_.cellAt(index), def, stuff == floors_->allStuff().end() ? DefId{} : stuff->second});
         }
     }
     if (out.filthChanges != filth_->changes()) {

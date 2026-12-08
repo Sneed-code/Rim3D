@@ -17,7 +17,8 @@
       "projectile.speed": 0.3333333
     },
     "Projectiles/Spear_Pila": {
-      "projectile.speed": 0.15
+      "projectile.speed": 0.15,
+      "projectile.damageAmountBase": 2.0
     },
     "Things/Melee_Knife": {
       "tools.cooldownTime": 0.2222222,

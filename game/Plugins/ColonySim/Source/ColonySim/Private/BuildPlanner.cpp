@@ -8,6 +8,7 @@
 #include "ColonySim/Windows.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <set>
 
@@ -106,6 +107,37 @@ bool BuildPlanner::entry(const std::string& defName, BuildMenuEntry& out) const 
         dragShapeFromName(def->text("building.dragShape"), out.drag);
     }
     return true;
+}
+
+std::vector<BuildMenuEntry> BuildPlanner::spawnable() const {
+    const DefDatabase& defs = sim_.defs();
+    std::vector<BuildMenuEntry> out;
+    for (const DefId id : defs.idsOfKind("Things")) {
+        const Def& def = defs.get(id);
+        if (def.text("category") != "Building" || buildToolOf(defs, def.defName()) != BuildTool::None) {
+            continue;
+        }
+        BuildMenuEntry item;
+        item.defName = def.defName();
+        item.label = buildPlanCapital(def.label().empty() ? def.defName() : def.label());
+        item.sizeX = std::max(1, static_cast<int>(def.numberAt("size", 0, 1.0)));
+        item.sizeY = std::max(1, static_cast<int>(def.numberAt("size", 1, 1.0)));
+        item.needsStuff = def.count("stuffCategories") > 0;
+        item.drag = DragShape::Single;
+        out.push_back(std::move(item));
+    }
+    const auto lower = [](std::string text) {
+        for (char& c : text) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        return text;
+    };
+    std::sort(out.begin(), out.end(), [&](const BuildMenuEntry& a, const BuildMenuEntry& b) {
+        const std::string la = lower(a.label);
+        const std::string lb = lower(b.label);
+        return la != lb ? la < lb : a.defName < b.defName;
+    });
+    return out;
 }
 
 std::vector<BuildMenuCategory> BuildPlanner::menu() const {

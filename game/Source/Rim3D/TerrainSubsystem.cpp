@@ -23,6 +23,7 @@
 #include "SimWaterSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Farming.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
@@ -1348,6 +1349,15 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		(BuiltSim && BuiltSim->floors().at(Cell).valid()))  // no tufts on a road or a floor
 	{
 		return;
+	}
+	// A sown cell of a growing zone is bare tilled soil round its sprout (sneed 2026-12-07: sowing clears the grass).
+	if (bHasPlant && BuiltSim)
+	{
+		const colony::DefId Crop = BuiltSim->farming().cropAt(Cell);
+		if (Crop.valid() && Plants.defAt(Cell) == Crop)
+		{
+			return;
+		}
 	}
 	const int32 Index = Map.index(Cell);
 	if (ThinRoof.IsValidIndex(Index) && ThinRoof[Index])

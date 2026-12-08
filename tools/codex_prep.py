@@ -24,7 +24,8 @@ Kinds ("kind" in the prep entry):
                    assets/raw/codex/<Name>/ for the BlastArt commandlet.
 "from": <Model> with "only": <prefix> makes this model out of the objects of another model's GLB whose names start with
 the prefix, and "originAt": <object> puts that object's own origin at 0 (the toolkit's tools, two Codex files of 8 each).
-"keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack). Empties are recorded as sockets and not exported.
+"keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack).
+"dropIslands": [{"object": <prefix>, "belowY": m}] deletes the connected pieces of an object that reach below that Y (the jump pack's harness). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
 object, <Name>_<Part>, exported to its own <Name>_<Part>_Game.fbx next to the body's <Name>_Game.fbx (the rest of the
@@ -49,6 +50,51 @@ CONFIG = os.path.join(ROOT, "assets", "codex_art.json")
 ANIM_OUT = os.path.join(ROOT, "game", "Content", "Rim3D", "Generated", "PropAnims")
 # Everything transform_all did to the model since import (stand up, centre), so animation deltas can follow it.
 FRAME = [mathutils.Matrix.Identity(4)]
+
+
+def drop_islands(name, meshes, cut):
+    """"dropIslands": [{"object": <prefix>, "belowY": m}]: every connected piece of the object (vertices welded by
+    distance first) reaching below that Blender Y, in world space as imported, is deleted. The Neon jump pack's harness
+    straps and waist belt (sneed 2026-12-07: "remove the harness ... it creates too many overlap issues with shirts")
+    run forward of its back plate towards the wearer (-Y); the pack itself stays behind Y -0.02."""
+    import bmesh
+    import numpy as np
+    for o in meshes:
+        if not o.name.startswith(cut["object"]):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bm.faces.ensure_lookup_table()
+        island = {}
+        count = 0
+        for f in bm.faces:
+            if f.index in island:
+                continue
+            island[f.index] = count
+            stack = [f]
+            while stack:
+                a = stack.pop()
+                for e in a.edges:
+                    for b in e.link_faces:
+                        if b.index not in island:
+                            island[b.index] = count
+                            stack.append(b)
+            count += 1
+        low = np.full(count, 1e9)
+        mw = o.matrix_world
+        for f in bm.faces:
+            i = island[f.index]
+            for v in f.verts:
+                low[i] = min(low[i], (mw @ v.co)[1])
+        gone = [f for f in bm.faces if low[island[f.index]] < cut["belowY"]]
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+        loose = [v for v in bm.verts if not v.link_faces]
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+        print(f"CODEXPREP {name}: {o.name}: {int((low < cut['belowY']).sum())} of {count} pieces below Y {cut['belowY']} dropped ({len(gone)} faces)")
 
 
 def world_points(objs, m=None):
@@ -475,6 +521,8 @@ def prep(src_root, name, entry):
         if o not in meshes:
             bpy.data.objects.remove(o, do_unlink=True)
     pivots = {o.name: o.matrix_world.translation.copy() for o in meshes}  # each object's own origin, before baking
+    for cut in entry.get("dropIslands", []):
+        drop_islands(name, meshes, cut)
     apply_all(meshes)
     if origin_at is not None:
         transform_all(meshes, empties, mathutils.Matrix.Translation(-origin_at))

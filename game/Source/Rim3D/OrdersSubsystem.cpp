@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "BuildIntoBar.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -489,6 +490,9 @@ void UOrdersSubsystem::FlushIfPaused()
 void UOrdersSubsystem::ResetForNewSim()
 {
 	Tool = EOrderTool::None;
+	bInstantBuild = false;
+	bSpawnMenuOpen = false;
+	SpawnEntries.Reset();
 	bDragging = false;
 	bHasHover = false;
 	BuildDef = colony::DefId();
@@ -768,6 +772,10 @@ void UOrdersSubsystem::SetTool(EOrderTool NewTool)
 {
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	if (Tool != NewTool)
+	{
+		OverlaySeconds = -1;  // the marks that show only with some tools (earthworks, roof areas) come and go at once
+	}
 	Tool = NewTool;
 	if (Tool == EOrderTool::Build && !BuildDef.valid())
 	{
@@ -815,6 +823,7 @@ bool UOrdersSubsystem::SelectBuilding(const FString& DefName, const FString& Stu
 	const colony::DragShape Shape = Option->Drag;
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	bInstantBuild = false;
 	Tool = EOrderTool::Build;
 	BuildDef = Id;
 	BuildShape = Shape;
@@ -869,6 +878,7 @@ bool UOrdersSubsystem::CancelTool()
 	Tool = EOrderTool::None;
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	bInstantBuild = false;
 	return bHadOne;
 }
 
@@ -893,6 +903,7 @@ bool UOrdersSubsystem::StartMove(const USimSubsystem& Bridge, colony::Entity Thi
 	BuildRot = View->rotation;
 	PlanSignature = 0;
 	MoveThing = Thing;
+	bInstantBuild = false;
 	MoveSizeX = Foot ? Foot->sizeX : 1;
 	MoveSizeY = Foot ? Foot->sizeY : 1;
 	Say(FString::Printf(TEXT("Moving %s: click its new place (R turns it, right click stops)"), *OrdCapital(Sim->defs().get(View->def).label())));
@@ -1340,10 +1351,10 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 		return;
 	}
 	const FBuildOption* Option = FindOption(BuildDef);
-	const int32 SizeX = MoveThing != colony::kNoEntity ? MoveSizeX : Option ? Option->SizeX : 1;
-	const int32 SizeY = MoveThing != colony::kNoEntity ? MoveSizeY : Option ? Option->SizeY : 1;
+	const int32 SizeX = MoveThing != colony::kNoEntity ? MoveSizeX : bInstantBuild ? InstantSizeX : Option ? Option->SizeX : 1;
+	const int32 SizeY = MoveThing != colony::kNoEntity ? MoveSizeY : bInstantBuild ? InstantSizeY : Option ? Option->SizeY : 1;
 	const colony::CellRect Foot = colony::footprintRect(colony::CellPos{0, 0, 0}, SizeX, SizeY, BuildRot);
-	if (BuildShape == colony::DragShape::Single || MoveThing != colony::kNoEntity)
+	if (BuildShape == colony::DragShape::Single || MoveThing != colony::kNoEntity || bInstantBuild)
 	{
 		// One, with its footprint centred on the cursor's cell.
 		Out.Add(colony::CellPos{Hover.x - (Foot.sizeX - 1) / 2, Hover.y - (Foot.sizeY - 1) / 2, Hover.level});
@@ -1374,6 +1385,26 @@ bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colon
 	if (MoveThing != colony::kNoEntity && Def == BuildDef)
 	{
 		return Bridge->GetSim()->jobs().whyNotMove(MoveThing, Origin, Rot).empty();  // its own cells count as free
+	}
+	if (bInstantBuild && Def == BuildDef)
+	{
+		// The spawn menu: the sim's own rule for putting a building down (Things::spawnAt), every footprint cell fitting
+		// and free of buildings. Research and costs don't count.
+		const colony::Sim& Sim = *Bridge->GetSim();
+		const colony::Def& Placed = Sim.defs().get(Def);
+		const colony::CellRect Rect = colony::footprintRect(Origin, InstantSizeX, InstantSizeY, Rot);
+		for (int32 Y = Rect.minY; Y < Rect.minY + Rect.sizeY; ++Y)
+		{
+			for (int32 X = Rect.minX; X < Rect.minX + Rect.sizeX; ++X)
+			{
+				const colony::CellPos Cell{X, Y, Rect.level};
+				if (!Sim.map().inBounds(Cell) || !colony::buildingFitsCell(Sim.map(), Placed, Cell) || Sim.map().buildingAt(Cell) != colony::kNoEntity)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 	const colony::Construction& Construction = Bridge->GetSim()->construction();
 	const colony::DefId Stuff = Def == BuildDef ? BuildStuff : colony::DefId();
@@ -1412,6 +1443,19 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Say(TEXT("A builder will move it there"));
 				bDragging = false;
 				CancelTool();
+				break;
+			}
+			if (bInstantBuild)
+			{
+				// The spawn menu: built at once, the tool stays in hand for another.
+				const std::string Spawned = Bridge->GetSim()->defs().get(BuildDef).defName();
+				if (Origins.IsEmpty() || !CanPlace(BuildDef, Origins[0], BuildRot))
+				{
+					Say(TEXT("Can't put it there"));
+					break;
+				}
+				Submit(colony::SpawnThingCommand{Spawned, Origins[0], 1, BuildRot});
+				Say(FString::Printf(TEXT("Built %s"), *OrdCapital(Bridge->GetSim()->defs().get(BuildDef).label())));
 				break;
 			}
 			const std::string DefName = Bridge->GetSim()->defs().get(BuildDef).defName();
@@ -1785,7 +1829,125 @@ bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
 	{
 		return Counts.bMovable;
 	}
+	if (Key == EKeys::T)
+	{
+		// Build copy (sneed 2026-12-07): one finished colony building.
+		const colony::ThingView* Only = Things.Num() == 1 ? Bridge->GetCurrentSnapshot().find(Things[0]) : nullptr;
+		return Only && Only->category == colony::ThingCategory::Building && Only->stage == colony::ConstructionStage::Built && Only->faction == 1;
+	}
 	return false;
+}
+
+void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Size, float Scale, int32& Count)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const FOrdSelectedCounts Counts = OrdCountSelected(Bridge, Things);
+	if (Counts.Plans == 0 && Counts.Built == 0)
+	{
+		return;
+	}
+	bool bCancelKey = false;
+	bool bDeconstructKey = false;
+	bool bRepairKey = false;
+	bool bMoveKey = false;
+	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	if (!ImGui::GetIO().WantTextInput && !(Hud && Hud->IsGameMenuOpen()))
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
+			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
+		}
+	}
+	const auto Tip = [](const FString& Text)
+	{
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::BeginTooltip();
+			ImGui::PushTextWrapPos(ImGui::GetFontSize() * 20.0f);
+			ImGui::TextColored(ColonyHud::TextMain(), "%s", TCHAR_TO_UTF8(*Text));
+			ImGui::PopTextWrapPos();
+			ImGui::EndTooltip();
+		}
+	};
+	BuildIntoBar::FGizmo Gizmo;
+	if (Counts.Plans > 0)
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selcancel";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_cancel"), Size);
+		Gizmo.Label = TEXT("Cancel");
+		Gizmo.Key = TEXT("C");
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(TEXT("Cancel (C): take the plan back; what was brought to it is put on the ground"));
+		if (bClicked || bCancelKey)
+		{
+			CancelPlans(Bridge, Things);
+		}
+	}
+	if (Counts.Built > 0)
+	{
+		const bool bAllMarked = Counts.Marked == Counts.Built;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldeconstruct";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_deconstruct"), Size);
+		Gizmo.Label = TEXT("Deconstruct");
+		Gizmo.Key = TEXT("X");
+		Gizmo.bOn = bAllMarked;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllMarked ? FString(TEXT("Marked: a builder will take it down. X again takes the mark off"))
+			: FString(TEXT("Deconstruct (X): have a builder take it down; half the materials come back")));
+		if (bClicked || bDeconstructKey)
+		{
+			ToggleDeconstruct(Bridge, Things);
+		}
+	}
+	if (Counts.Repairable > 0)
+	{
+		const bool bAllOn = Counts.RepairOn == Counts.Repairable;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selrepair";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_repair"), Size);
+		Gizmo.Label = TEXT("Repair");
+		Gizmo.Key = TEXT("R");
+		Gizmo.bOn = bAllOn;
+		Gizmo.Badge = bAllOn ? BuildIntoBar::EBadge::Tick : BuildIntoBar::EBadge::Cross;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllOn ? FString(TEXT("Repair on (R): a builder mends it whenever it is damaged. R turns it off"))
+			: FString(TEXT("Repair off (R): left damaged. R has builders mend it again")));
+		if (bClicked || bRepairKey)
+		{
+			ToggleRepair(Bridge, Things);
+		}
+	}
+	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (Only && Counts.bMovable)
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selmove";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_move"), Size);
+		Gizmo.Label = TEXT("Move");
+		Gizmo.Key = TEXT("M");
+		Gizmo.bOn = Only->moving;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(Only->moving ? FString(TEXT("A builder will move it. M again calls it off"))
+			: FString(TEXT("Move (M): pick a new place for it; a builder takes it up and puts it down there")));
+		if (bClicked || bMoveKey)
+		{
+			if (Only->moving)
+			{
+				Submit(colony::MoveBuildingCommand{Only->id, Only->moveTo, Only->moveRot, true});
+				Say(TEXT("Move cancelled"));
+				FlushIfPaused();
+			}
+			else
+			{
+				StartMove(Bridge, Only->id);
+			}
+		}
+	}
 }
 
 void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale)
@@ -2681,7 +2843,10 @@ void UOrdersSubsystem::RebuildMarks(const USimSubsystem& Bridge)
 		}
 	}
 
-	// Earthworks waiting (docs/design/earthworks.md): an amber ring on every cell round a corner still to be dug or filled.
+	// Earthworks waiting (docs/design/earthworks.md): an amber ring on every cell round a corner still to be dug or filled,
+	// only while an earthworks tool is in hand: every plan's corners touched the cells beside it, so a new bed, wall or
+	// floor came with yellow squares round it (sneed 2026-12-07).
+	if (Tool == EOrderTool::LevelEarth || Tool == EOrderTool::CancelEarth)
 	{
 		const colony::Map& Map = Sim.map();
 		TSet<int32> EarthCells;
@@ -3284,7 +3449,11 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// own above the bar while the menu is closed (building in direct mode).
 	bBarShown = false;
 	bBuildMenuShown = false;
-	if (bBuildMenuOpen)
+	if (bSpawnMenuOpen)
+	{
+		DrawSpawnMenu(Bridge, Scale);
+	}
+	if (bBuildMenuOpen && !bSpawnMenuOpen)
 	{
 		DrawBuildMenu(Bridge, Scale);
 	}

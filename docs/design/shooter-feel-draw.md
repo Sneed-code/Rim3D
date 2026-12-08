@@ -25,9 +25,11 @@ degrees).
 to the aim, and the post-process:
 
 - **Gun kick**: the snapshot's `kickUp` and `kickSide` (degrees, what P2's sim has now) lift and swing the view by that much
-  times `Feel.Kick`. It holds for 5 steps after a shot and wears off by itself, as the sim says.
+  times `Feel.Kick`. It holds for 5 steps after a shot and wears off by itself, as the sim says. The view goes up with
+  the kick at once and comes back down eased (sneed 2026-12-08: "when you stop it naturally moves back").
 - **Shake**: a few sines per shake, dying away squared over its time, started by sim events: the player's shots (0.22 degrees
-  plus 0.07 per degree of the gun's first kick, 0.13 s), a hit on the player (1.1 degrees, 0.3 s), a knock-down (3.5 degrees,
+  plus 0.07 per degree of the gun's first kick, 0.13 s; a shot quicker than a quarter second after the last shakes less,
+  down to a third, so sustained fire rumbles instead of jolting), a hit on the player (1.1 degrees, 0.3 s), a knock-down (3.5 degrees,
   0.9 s), a blast by its nearness (5.5 degrees x a strength from its radius x closeness squared, out to 6 radii plus 30 m).
   Times `Feel.Shake`.
 - **Roll** (third person, Elden Ring, sneed 2026-11-19): the camera does **not** duck or zoom. It keeps its height and
@@ -84,3 +86,17 @@ Aim-down-sights sight picture and a held gun that follows the aim; a real roll a
 debris from walls (a destroyed building leaves nothing to fall yet); sound; the kick for AI fighters (none by design); stance effects on
 the kick; a `Feel` panel in direct mode itself (the mouse is the camera there, so the sliders live in the overseer view).
 - Since 2026-11-20 the fire, smoke, sparks and light of a blast are drawn by `UBlastFxSubsystem` when its art is in ([blast-draw.md](blast-draw.md)); this subsystem keeps the camera's feel and the debris (soil and stone clods trailing dust).
+
+## Drawn recoil (sneed 2026-12-08)
+
+"The minigun's recoil just flicks up and down rapidly rather than being more realistic with resisted moving as it fires;
+when you stop it naturally moves back, but as you fire your pawn tries to resist the spray." The gun drawn in the hands
+(`UWeaponDrawSubsystem::PinWeapon`) no longer snaps to its full kick and back on every shot. Each shot is an impulse into a
+damped spring (`colony::GunRecoilState`, `ColonySim/GunRecoil.h`, cosmetic, tested in `GunRecoilTests.cpp`): up about the
+grip, back into the shoulder and a little aside, peaking after about a twentieth of a second and settled in a third. A gun
+fired faster than every quarter second kicks less per shot (down to 12%), so its shots add up to a held climb with a small
+shudder. Shots closer than 0.3 s apart are sustained fire: over half a second the shooter braces (the spring 70% stiffer,
+better damped, 35% of each kick soaked up, the stock 0.6 cm harder in), and the muzzle wanders slowly (up to 1.8 degrees up
+and 2.4 aside, two slow swings at odd rates), held against it. Off the trigger, the brace and wander ease away over 0.4 s
+and the gun swings back to the aim. How hard: the gun's first `recoilKicks` up (7 = 24 degrees and 11 cm), times
+`Weapons.Recoil`.

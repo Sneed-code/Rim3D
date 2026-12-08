@@ -262,6 +262,8 @@ TEST_CASE("Pawn carry: a dead machine's wreck is solid and the player carries it
     }
     const Position stopped = sim.things().registry().get<Position>(me);
     CHECK(stopped.x < wreckX - radius);
+    // sneed 2026-12-07 ("I can still walk inside mech corpses"): it is solid over the whole length it lies at.
+    CHECK(stopped.x < wreckX - static_cast<float>(sim.defs().find("Things", "Mech_Tunneler")->number("race.wreckRadiusM", 0.0)));
     CHECK(sim.things().registry().get<Position>(mech).x == doctest::Approx(wreckX));
 
     // X picks it up (the wreck is what X would lift), carries it, and lays it on the ground (never in a bed).
