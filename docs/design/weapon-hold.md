@@ -121,6 +121,13 @@ carrier's shoulders (soft joints to the carrier's hands, which hold them there b
 bends deep over the lift and lay and leans 36 degrees between (`UBodyCarrySubsystem::CarrierBend`).
 `Pawns.CarryOnBack 0` turns it off.
 
+Since 2026-12-07 it is a fireman's carry over the right shoulder. Steady on the shoulder (sneed 2026-12-09: "they flail
+around when I run and vibrate and jiggle"): only the chest is held, fully locked (a second stiff hold on the pelvis fought
+it every frame); the knees in the carrier's arm are soft and slack; the carrier's frame is eased in its own space so the
+run's bob doesn't yank the body; damping no longer drags limbs against the world's motion, instead each part's motion
+relative to the shoulder dies away (`Calm`); on the shoulder the body touches nothing but itself; and the pawn's own
+ragdoll tether and settle-to-sleep leave a carried body alone (`ASimPawnActor::SetRagdollCarried`).
+
 ## Not done
 
 - Crouched or prone there is no crouch clip yet (only the drawn height drops), so the weapon keeps its old lowered place

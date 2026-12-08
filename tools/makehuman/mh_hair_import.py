@@ -193,7 +193,7 @@ def import_style(body, style, strands_dir, fit, rng, find, find_far, log=print):
     for _ in range(2):
         pushed = push_clear(flat, find_far, clearance)
     arr = flat.reshape(arr.shape)
-    trimmed = trim_fringe(arr, segs, body, log) if style.get("trim_fringe", True) else 0
+    trimmed, _ = trim_fringe(arr, segs, body, log, style, seg_len) if style.get("trim_fringe", True) else (0, "off")
     lifted = lift_front(arr, segs, body, find_far, float(style.get("front_clearance", 0.0035)))
     log(f"{style['metahuman']}: fringe ends cut above the brows on {trimmed} strands, {lifted} forehead points lifted clear")
     log(f"{style['metahuman']}: {total} strands, {len(counts)} kept (width x{width_scale:.2f}), longest {segs.max() * seg_len * 100:.0f} cm, "
@@ -211,17 +211,16 @@ def face_zone(body):
     return sign, float(centre[0]), float(top) + 0.008, float(body.heights["chin"])
 
 
-def trim_fringe(arr, segs, body, log=print):
-    """A fringe ends above the brows (sneed 2026-12-03: the bangs of "Long with bangs" and "Bob with bangs" hung through
-    the forehead and over the eyes). The grooms were made on the MetaHuman's head, whose bangs stop at its brows; fitted
-    to our heads by the cranium, the face under them sits differently and they came down over the eyes. Any strand that
-    comes down in front of the face (between the outer corners of the eyes, above the chin, below the brow line) is cut
-    where it first goes below the brows. Works in place on (n, k + 1, 3) points and their last indices; returns how many
-    strands were cut."""
+FRINGE_REMOVE_SHARE = 0.015
+FRINGE_STUB = 0.015
+
+
+def fringe_strands(arr, segs, body):
+    """Which strands come down in front of the face (between the outer corners of the eyes, above the chin, below the
+    brow line), and the first point of each that does; (cut mask, first index), or None without the eyes."""
     zone = face_zone(body)
     if zone is None:
-        log("fringe: no eyes on this body, fringes left as they are")
-        return 0
+        return None
     sign, mid_x, brow_z, chin_z = zone
     front = (arr[:, :, 1] - body.skull[1]) * sign > 0.45 * body.skull_r
     inside = (np.abs(arr[:, :, 0] - mid_x) < 0.05) & (arr[:, :, 2] < brow_z) & (arr[:, :, 2] > chin_z)
@@ -231,12 +230,45 @@ def trim_fringe(arr, segs, body, log=print):
     idx = np.arange(k)[None, :]
     over &= idx <= segs[:, None]
     cut = over.any(axis=1)
-    first = np.where(cut, over.argmax(axis=1), k)
+    return cut, np.where(cut, over.argmax(axis=1), k)
+
+
+def fringe_mode(style, share):
+    """"remove" (the style's front hair over the face goes, back to a stub at its root) or "trim" (cut at the brows),
+    for a style whose share of strands comes down over the eyes. A style's own "fringe" ("remove", "trim") wins; else a
+    style with more than FRINGE_REMOVE_SHARE of its strands over the eyes is a bangs style and loses them (sneed
+    2026-12-09: fringes cut at the brows still sagged into the forehead and the face), and one with a few stray wisps
+    (the pixie) is only trimmed, as before."""
+    mode = style.get("fringe")
+    if mode in ("remove", "trim"):
+        return mode
+    return "remove" if share > FRINGE_REMOVE_SHARE else "trim"
+
+
+def trim_fringe(arr, segs, body, log=print, style=None, seg_len=0.004):
+    """A fringe stays off the face (sneed 2026-12-03: the bangs of "Long with bangs" and "Bob with bangs" hung through
+    the forehead and over the eyes; 2026-12-09: some styles still went into the forehead and face). The grooms were made
+    on the MetaHuman's head, whose bangs stop at its brows; fitted to our heads by the cranium, the face under them sits
+    differently and they came down over the eyes. Any strand that comes down in front of the face is cut: where it first
+    goes below the brows in a style with only a few such strands (fringe_mode "trim"), or back to a short stub at its
+    root in a bangs style ("remove": its front hair goes, the undercoat keeps the scalp covered). Works in place on
+    (n, k + 1, 3) points and their last indices; returns (how many strands were cut, the mode)."""
+    found = fringe_strands(arr, segs, body)
+    if found is None:
+        log("fringe: no eyes on this body, fringes left as they are")
+        return 0, "none"
+    cut, first = found
+    share = float(cut.sum()) / max(1, len(segs))
+    mode = fringe_mode(style or {}, share)
+    stub = max(1, int(math.ceil(FRINGE_STUB / max(seg_len, 1e-4))))
     for i in np.nonzero(cut)[0]:
         last = max(1, int(first[i]) - 1)
+        if mode == "remove":
+            last = min(last, stub)
         segs[i] = last
         arr[i, last + 1:] = arr[i, last]
-    return int(cut.sum())
+    log(f"fringe: {share * 100:.1f}% of strands over the eyes, {mode}")
+    return int(cut.sum()), mode
 
 
 def lift_front(arr, segs, body, find, clearance):
