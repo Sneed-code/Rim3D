@@ -603,6 +603,7 @@ struct SaveDesignations {
 struct SaveFloor {
     uint32_t cell = 0;
     std::string def;  // Terrain defName
+    std::string stuff;  // what it is made of (section version 3), empty for none
 };
 
 // The weather: which kinds it is, when it ends, its random stream, and the snow as parallel lists, one
@@ -3559,6 +3560,9 @@ void saveRoomStatsSection(Ar& ar, SaveData& d) {
     ar.list("floors", d.floors, [&](SaveFloor& f) {
         ar.value("cell", f.cell);
         ar.text("def", f.def);
+        if (ar.sectionVersion() >= 3) {
+            ar.text("stuff", f.stuff);  // 3: floors keep their material (sneed 2026-12-07)
+        }
     });
     ar.list("filth", d.filth.piles, [&](FilthState::Entry& e) {
         ar.value("cell", e.cell);
@@ -4021,7 +4025,7 @@ void saveSections(Ar& ar, SaveData& d) {
     });
     ar.section("talents", 1, [&] { saveTalents(ar, d); });
     ar.section("drugs", 2, [&] { saveDrugs(ar, d); });
-    ar.section("roomstats", 2, [&] { saveRoomStatsSection(ar, d); });
+    ar.section("roomstats", 3, [&] { saveRoomStatsSection(ar, d); });
     ar.section("terrain", 3, [&] {
         ar.list("dried", d.driedCells, [&](uint32_t& cell) { ar.value(nullptr, cell); });
         if (ar.sectionVersion() >= 2) {
@@ -6379,7 +6383,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.earth = sim.map_.earthState();
     d.hasRoomStats = true;
     for (const auto& [cell, def] : sim.floors_->all()) {
-        d.floors.push_back(SaveFloor{static_cast<uint32_t>(cell), sim.defs_->get(def).defName()});
+        const auto stuff = sim.floors_->allStuff().find(cell);
+        d.floors.push_back(SaveFloor{static_cast<uint32_t>(cell), sim.defs_->get(def).defName(),
+                                     stuff == sim.floors_->allStuff().end() ? std::string() : sim.defs_->get(stuff->second).defName()});
     }
     d.filth = sim.filth_->state();
     d.roomStats = sim.roomStats_->state();
@@ -6887,6 +6893,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             error = "the save has a floor the data files can't place";
             return false;
         }
+        std::vector<std::pair<int, DefId>> floorStuff;
+        for (const SaveFloor& f : d.floors) {
+            if (!f.stuff.empty()) {
+                floorStuff.emplace_back(static_cast<int>(f.cell), sim.defs_->idOf("Things", f.stuff));
+            }
+        }
+        sim.floors_->restoreStuff(floorStuff);
         if (!sim.filth_->restore(d.filth, error) || !sim.roomStats_->restore(d.roomStats, error)) {
             return false;
         }

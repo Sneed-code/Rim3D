@@ -15,6 +15,17 @@ fights. Outfits change clothes for **better quality and better material** (switc
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
 
+Recoil, loose arrows, title gaps (sneed, 2026-12-08; Unreal, a sim-plugin cosmetic helper, a MakeHuman art step):
+**natural recoil on automatic guns** (minigun, heavy blaster and the rest): each shot kicks a damped spring instead of
+snapping the gun up and back; under sustained fire the shots add up to a held climb with a small shudder, the shooter
+braces against it while the muzzle wanders slowly, and it eases back to the aim when the firing stops; quick shots shake
+the view less and the view comes back down eased (`shooter-feel-draw.md` "Drawn recoil"). **Loose arrows and pilas fall
+under physics**: a miss only sticks where its point meets the drawn ground, a wall or a tree steeply enough; otherwise it
+flies on, skids, bounces and lies flat on the slope (no more pilas floating on nothing; `bows.md`). **The next arrow stays
+in the string hand until the hand takes the string** (it no longer slides onto the string ahead of the hand). **Title
+character's tank top**: the skin near the armholes (shoulders, armpits) is kept drawn 4 cm in from a top's edge (was
+1.5), so no see-through gaps where the arm down pulls the skin out of the armhole (garments-fit art step reruns).
+
 Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
 (the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;
 `Rim3D.cpp` now collapses the overlay from PreLoadMap until the new world has drawn a fresh frame). **Shot pawns never lift
@@ -75,6 +86,21 @@ Graphics, off by default, on/off at once): this world is its moon; it hangs stil
 lights the night (about 520 lux at full) and eclipses the sun when it passes in front. **Past the map edge the home
 country carries on** (`outer-land.md` "Regions"): the same hills, rock, lakes, beaches and woods out to 6 km, fading into
 far land by 9 km, all computed on the fly with no extra loading; no ancient threats out there.
+
+Floors, inspect box and build keys (sneed 2026-12-07; sim, Unreal, data; `construction.md` "Floors", `ui-layout.md`,
+`controls.md`): **floors are drawn** (they never were, only roads): every laid floor is a thin tile in its own surface, wood
+boards, stone tiles in the stone's colour, flagstones, carpet in the fabric's colour, sterile tiles, smooth stone
+(Poly Haven CC0 textures, `floor_*` in `assets/stuff_textures.json`). **Floors go under walls, doors and furniture**
+(planned or built; laid from the cell beside), and **everything builds on floors and floor plans**. **Replacing**: another
+floor or material over a floor plan, or a wall/door/fence in another material over its plan, changes the plan; over a laid
+floor or a built wall it is taken up/down first, then the new one goes in. Floors keep their stuff (save `roomstats` 3).
+**Inspect box bottom left** like RimWorld's for everything (buildings, items with worth/weight/description, plans, cells
+with a plant's growth %), with icon command tiles to its right (hotkey letters; new Repair and Move icons from game-icons.net,
+CC BY 3.0). Picking something no longer closes an open tab; **Esc** closes it. **B** opens Build, **T** builds a copy of the
+selected building, **Y** switches plans between blue ghosts (now half as opaque) and white outlines. Wooden doors are wood
+(the door model takes the material's surface). No yellow earthwork squares round new plans (only with an earthworks tool),
+no red "no free soil" error, bottom bar runs past the screen edge. Bio tab: **Show XP** (on) draws a thin XP bar under each
+skill name; hovering a skill shows XP / next level, passion rate and today's learning. Sown cells lose their grass tufts.
 
 Batch 21 and the toolkit (sneed, 2026-12-06; sim, Unreal, data; `work-tools.md` "The toolkit"): **a toolkit**, a steel
 toolbox of industrial-age hand tools; with one in the bag a colonist builds, crafts, smiths, tailors, cooks, butchers,

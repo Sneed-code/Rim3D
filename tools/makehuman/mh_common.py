@@ -3039,10 +3039,20 @@ def _arm_skin(body):
     return out
 
 
-def _erode_cover(verts, covered, margin=0.015):
+def _shoulder_skin(body, least=0.15):
+    """Per body vertex: True where at least `least` of its skin weight is on a clavicle or upper arm bone (the shoulder
+    and the armpit, which bend away from a top's armhole as the arms move)."""
+    names = {g.index: g.name.lower() for g in body.vertex_groups}
+    bones = ("clavicle", "upperarm", "shoulder")
+    return [any(e.weight >= least and names.get(e.group, "").startswith(bones) for e in v.groups) for v in body.data.vertices]
+
+
+def _erode_cover(verts, covered, margin=0.015, wide=None, wide_margin=0.04):
     """A covered vertex stays covered only if no uncovered one is within `margin` metres: the skin near a garment's edge
     stays drawn, so a hem that rides up when the body moves, or the gap between a top and trousers, never shows a hole
-    through the body (bare skin at a hem is fine; a see-through gap is not)."""
+    through the body (bare skin at a hem is fine; a see-through gap is not). Vertices marked in `wide` (the shoulders and
+    armpits) keep `wide_margin` instead (sneed 2026-12-08: holes through the title character at a tank top's strap and
+    armpit, where the arm down pulls the skin out of the armhole further than the cloth goes)."""
     from mathutils.kdtree import KDTree
     open_ = [i for i in range(len(verts)) if not covered[i]]
     if not open_:
@@ -3053,7 +3063,7 @@ def _erode_cover(verts, covered, margin=0.015):
     tree.balance()
     keep = covered.copy()
     for i in range(len(verts)):
-        if covered[i] and tree.find(verts[i])[2] < margin:
+        if covered[i] and tree.find(verts[i])[2] < (wide_margin if wide is not None and wide[i] else margin):
             keep[i] = False
     return keep
 
@@ -3107,6 +3117,7 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
     # what covers it (sneed 2026-12-03: the inner arm and the back of the armpit were hidden under a tank top that only
     # passed within 3 cm of them, a hole through the body at the armpit on the title screen).
     arm_skin = _arm_skin(body)
+    shoulder_skin = _shoulder_skin(body)
     bits = np.zeros((size, size), dtype=np.uint32)
     out = {}
     zs = [p.z for p in verts]
@@ -3140,7 +3151,7 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
                 hit = tree.ray_cast(pl + nl * (0.01 * k), -nl, 0.012 * k)  # the garment sunk just under the skin
                 ok = hit[0] is not None
             covered[i] = ok
-        covered = _erode_cover(verts, covered)
+        covered = _erode_cover(verts, covered, wide=shoulder_skin)
         faces = [(v, l) for v, l in tris if covered[v[0]] and covered[v[1]] and covered[v[2]]]
         if len(faces) < 40:
             continue  # a hat, gloves or a strap: nothing worth hiding

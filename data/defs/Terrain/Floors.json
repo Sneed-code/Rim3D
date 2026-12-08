@@ -1,6 +1,11 @@
 [
  {
-  "defName": "FloorBase", "visual": {"sound": {"step": "Step_Tile"}},
+  "defName": "FloorBase",
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   }
+  },
   "abstract": true,
   "parent": "TerrainBase",
   "source": "RimWorld wiki",
@@ -19,7 +24,18 @@
   ]
  },
  {
-  "defName": "WoodFloor", "visual": {"sound": {"step": "Step_Wood"}},
+  "defName": "WoodFloor",
+  "visual": {
+   "sound": {
+    "step": "Step_Wood"
+   },
+   "floorSurface": "floor_wood",
+   "color": [
+    0.55,
+    0.38,
+    0.22
+   ]
+  },
   "parent": "FloorBase",
   "label": "wood floor",
   "costs": {
@@ -39,7 +55,8 @@
   "note": "The wiki infobox says beauty 0; kept at 1 because the colony scenario (seed 42) sits on a food-supply edge that this flips (seeds 1 and 9 already fail there). See STATUS."
  },
  {
-  "defName": "StoneTile", "researchPrerequisite": "Stonecutting",
+  "defName": "StoneTile",
+  "researchPrerequisite": "Stonecutting",
   "parent": "FloorBase",
   "label": "stone tiles",
   "costStuffCount": 4,
@@ -53,10 +70,23 @@
   },
   "unverified": [
    "cleanliness"
-  ]
+  ],
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   },
+   "floorSurface": "floor_tile",
+   "tintByStuff": true,
+   "color": [
+    0.6,
+    0.6,
+    0.58
+   ]
+  }
  },
  {
-  "defName": "Flagstone", "researchPrerequisite": "Stonecutting",
+  "defName": "Flagstone",
+  "researchPrerequisite": "Stonecutting",
   "parent": "FloorBase",
   "label": "flagstone",
   "costStuffCount": 4,
@@ -70,10 +100,35 @@
   },
   "unverified": [
    "cleanliness"
-  ]
+  ],
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   },
+   "floorSurface": "floor_flagstone",
+   "tintByStuff": true,
+   "color": [
+    0.62,
+    0.6,
+    0.56
+   ]
+  }
  },
  {
-  "defName": "Carpet", "visual": {"sound": {"step": "Step_Carpet"}}, "researchPrerequisite": "CarpetMaking",
+  "defName": "Carpet",
+  "visual": {
+   "sound": {
+    "step": "Step_Carpet"
+   },
+   "floorSurface": "floor_carpet",
+   "tintByStuff": true,
+   "color": [
+    0.6,
+    0.2,
+    0.2
+   ]
+  },
+  "researchPrerequisite": "CarpetMaking",
   "parent": "FloorBase",
   "label": "carpet",
   "costStuffCount": 7,
@@ -91,7 +146,18 @@
   ]
  },
  {
-  "defName": "SmoothedStone", "visual": {"sound": {"step": "Step_Stone"}},
+  "defName": "SmoothedStone",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "floorSurface": "floor_smooth",
+   "color": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
   "parent": "FloorBase",
   "label": "smoothed stone",
   "smoothedFromRoughStone": true,
@@ -112,22 +178,71 @@
    "cleanliness"
   ]
  },
-  {
-    "defName": "SterileTile", "researchPrerequisite": "SterileMaterials", "parent": "FloorBase", "label": "sterile tile",
-    "costs": { "Steel": 3, "Silver": 12 }, "stuff": false, "workToBuild": 2304.0,
-    "stats": { "beauty": -1, "cleanliness": 0.6, "flammability": 0 },
-    "note": "Wiki-checked 2026-10-28: 3 steel + 12 silver, 1600 ticks, beauty -1, cleanliness +0.6, not flammable. The wiki's 60% cleaning time is not modelled."
+ {
+  "defName": "SterileTile",
+  "researchPrerequisite": "SterileMaterials",
+  "parent": "FloorBase",
+  "label": "sterile tile",
+  "costs": {
+   "Steel": 3,
+   "Silver": 12
   },
-  {
-    "defName": "PackedDirt", "visual": {"sound": {"step": "Step_Dirt"}}, "parent": "FloorBase", "label": "packed dirt",
-    "stats": { "beauty": -1, "cleanliness": -1 },
-    "note": "A dirt road's surface, laid by map generation where the world map has a road (docs/design/roads-bridges.md). No cost, so it is not on the Floors menu.",
-    "unverified": ["stats"]
+  "stuff": false,
+  "workToBuild": 2304.0,
+  "stats": {
+   "beauty": -1,
+   "cleanliness": 0.6,
+   "flammability": 0
   },
-  {
-    "defName": "BrokenAsphalt", "visual": {"sound": {"step": "Step_Stone"}}, "parent": "FloorBase", "label": "broken asphalt",
-    "stats": { "beauty": -1, "cleanliness": 0 },
-    "note": "An ancient asphalt road's surface, laid by map generation (docs/design/roads-bridges.md). No cost, so it is not on the Floors menu.",
-    "unverified": ["stats"]
+  "note": "Wiki-checked 2026-10-28: 3 steel + 12 silver, 1600 ticks, beauty -1, cleanliness +0.6, not flammable. The wiki's 60% cleaning time is not modelled.",
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   },
+   "floorSurface": "floor_sterile",
+   "color": [
+    0.92,
+    0.93,
+    0.95
+   ]
   }
+ },
+ {
+  "defName": "PackedDirt",
+  "visual": {
+   "sound": {
+    "step": "Step_Dirt"
+   },
+   "noTile": true
+  },
+  "parent": "FloorBase",
+  "label": "packed dirt",
+  "stats": {
+   "beauty": -1,
+   "cleanliness": -1
+  },
+  "note": "A dirt road's surface, laid by map generation where the world map has a road (docs/design/roads-bridges.md). No cost, so it is not on the Floors menu.",
+  "unverified": [
+   "stats"
+  ]
+ },
+ {
+  "defName": "BrokenAsphalt",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "noTile": true
+  },
+  "parent": "FloorBase",
+  "label": "broken asphalt",
+  "stats": {
+   "beauty": -1,
+   "cleanliness": 0
+  },
+  "note": "An ancient asphalt road's surface, laid by map generation (docs/design/roads-bridges.md). No cost, so it is not on the Floors menu.",
+  "unverified": [
+   "stats"
+  ]
+ }
 ]
