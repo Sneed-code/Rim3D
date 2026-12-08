@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "BuildIntoBar.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -768,6 +769,10 @@ void UOrdersSubsystem::SetTool(EOrderTool NewTool)
 {
 	bDragging = false;
 	MoveThing = colony::kNoEntity;
+	if (Tool != NewTool)
+	{
+		OverlaySeconds = -1;  // the marks that show only with some tools (earthworks, roof areas) come and go at once
+	}
 	Tool = NewTool;
 	if (Tool == EOrderTool::Build && !BuildDef.valid())
 	{
@@ -1785,7 +1790,125 @@ bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
 	{
 		return Counts.bMovable;
 	}
+	if (Key == EKeys::T)
+	{
+		// Build copy (sneed 2026-12-07): one finished colony building.
+		const colony::ThingView* Only = Things.Num() == 1 ? Bridge->GetCurrentSnapshot().find(Things[0]) : nullptr;
+		return Only && Only->category == colony::ThingCategory::Building && Only->stage == colony::ConstructionStage::Built && Only->faction == 1;
+	}
 	return false;
+}
+
+void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Size, float Scale, int32& Count)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	const FOrdSelectedCounts Counts = OrdCountSelected(Bridge, Things);
+	if (Counts.Plans == 0 && Counts.Built == 0)
+	{
+		return;
+	}
+	bool bCancelKey = false;
+	bool bDeconstructKey = false;
+	bool bRepairKey = false;
+	bool bMoveKey = false;
+	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	if (!ImGui::GetIO().WantTextInput && !(Hud && Hud->IsGameMenuOpen()))
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
+			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
+		}
+	}
+	const auto Tip = [](const FString& Text)
+	{
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::BeginTooltip();
+			ImGui::PushTextWrapPos(ImGui::GetFontSize() * 20.0f);
+			ImGui::TextColored(ColonyHud::TextMain(), "%s", TCHAR_TO_UTF8(*Text));
+			ImGui::PopTextWrapPos();
+			ImGui::EndTooltip();
+		}
+	};
+	BuildIntoBar::FGizmo Gizmo;
+	if (Counts.Plans > 0)
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selcancel";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_cancel"), Size);
+		Gizmo.Label = TEXT("Cancel");
+		Gizmo.Key = TEXT("C");
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(TEXT("Cancel (C): take the plan back; what was brought to it is put on the ground"));
+		if (bClicked || bCancelKey)
+		{
+			CancelPlans(Bridge, Things);
+		}
+	}
+	if (Counts.Built > 0)
+	{
+		const bool bAllMarked = Counts.Marked == Counts.Built;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldeconstruct";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_deconstruct"), Size);
+		Gizmo.Label = TEXT("Deconstruct");
+		Gizmo.Key = TEXT("X");
+		Gizmo.bOn = bAllMarked;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllMarked ? FString(TEXT("Marked: a builder will take it down. X again takes the mark off"))
+			: FString(TEXT("Deconstruct (X): have a builder take it down; half the materials come back")));
+		if (bClicked || bDeconstructKey)
+		{
+			ToggleDeconstruct(Bridge, Things);
+		}
+	}
+	if (Counts.Repairable > 0)
+	{
+		const bool bAllOn = Counts.RepairOn == Counts.Repairable;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selrepair";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_repair"), Size);
+		Gizmo.Label = TEXT("Repair");
+		Gizmo.Key = TEXT("R");
+		Gizmo.bOn = bAllOn;
+		Gizmo.Badge = bAllOn ? BuildIntoBar::EBadge::Tick : BuildIntoBar::EBadge::Cross;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllOn ? FString(TEXT("Repair on (R): a builder mends it whenever it is damaged. R turns it off"))
+			: FString(TEXT("Repair off (R): left damaged. R has builders mend it again")));
+		if (bClicked || bRepairKey)
+		{
+			ToggleRepair(Bridge, Things);
+		}
+	}
+	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (Only && Counts.bMovable)
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selmove";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_move"), Size);
+		Gizmo.Label = TEXT("Move");
+		Gizmo.Key = TEXT("M");
+		Gizmo.bOn = Only->moving;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(Only->moving ? FString(TEXT("A builder will move it. M again calls it off"))
+			: FString(TEXT("Move (M): pick a new place for it; a builder takes it up and puts it down there")));
+		if (bClicked || bMoveKey)
+		{
+			if (Only->moving)
+			{
+				Submit(colony::MoveBuildingCommand{Only->id, Only->moveTo, Only->moveRot, true});
+				Say(TEXT("Move cancelled"));
+				FlushIfPaused();
+			}
+			else
+			{
+				StartMove(Bridge, Only->id);
+			}
+		}
+	}
 }
 
 void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<colony::Entity>& Things, float Scale)
@@ -2681,7 +2804,10 @@ void UOrdersSubsystem::RebuildMarks(const USimSubsystem& Bridge)
 		}
 	}
 
-	// Earthworks waiting (docs/design/earthworks.md): an amber ring on every cell round a corner still to be dug or filled.
+	// Earthworks waiting (docs/design/earthworks.md): an amber ring on every cell round a corner still to be dug or filled,
+	// only while an earthworks tool is in hand: every plan's corners touched the cells beside it, so a new bed, wall or
+	// floor came with yellow squares round it (sneed 2026-12-07).
+	if (Tool == EOrderTool::LevelEarth || Tool == EOrderTool::CancelEarth)
 	{
 		const colony::Map& Map = Sim.map();
 		TSet<int32> EarthCells;

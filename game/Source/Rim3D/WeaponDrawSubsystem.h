@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/GunRecoil.h"
 
 #include "MeleePose.h"
 
@@ -308,6 +309,11 @@ private:
 		 *  the hands have goals from this drawing (so it lets them go once). */
 		float AimBlend = 0.0f;
 		float BlockBlend = 0.0f;
+		/** The gun's drawn recoil (colony::GunRecoilState: a spring each shot kicks, braced under sustained fire), the
+		 *  world time it was last stepped, and the shots fired since. */
+		colony::GunRecoilState Recoil;
+		float RecoilSteppedAt = -1.0f;
+		int32 RecoilShots = 0;
 		/** A bow up (aimed or drawn), eased 0 to 1, and the pitch its upper body leans to (degrees, up positive). */
 		float BowUp = 0.0f;
 		float BowPitch = 0.0f;

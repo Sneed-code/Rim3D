@@ -219,6 +219,10 @@ void UWeaponDrawSubsystem::OnSimEvent(const colony::Event& Event)
 			{
 				LastShotAt.Add(entt::to_integral(Event.thing), World->GetTimeSeconds());
 			}
+			if (FPawnWeapons* Shooter = Weapons.Find(entt::to_integral(Event.thing)))
+			{
+				++Shooter->RecoilShots;
+			}
 			break;
 		case colony::EventType::WeaponSwitched:
 			++SwitchesDone;
@@ -1715,29 +1719,50 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	{
 		// The gun kicks when it fires (sneed 2026-12-03: "the tech shotgun has extreme kick back / recoil when fired,
 		// accuracy unaffected but you see it"): drawn only, the shot's direction is the sim's. Back along the barrel into
-		// the shoulder and the muzzle up about the grip, at once, then settling back over about a third of a second; the
-		// hands are pinned to the gun, so the arms and shoulders take it too. How hard from the gun's first recoil kick
-		// (recoilKicks: a pistol about 1, rifles 2 to 4, the tech shotgun 7).
-		const float* ShotAt = LastShotAt.Find(entt::to_integral(View.id));
+		// the shoulder, the muzzle up about the grip and a touch aside; the hands are pinned to the gun, so the arms and
+		// shoulders take it too. How hard from the gun's first recoil kick (recoilKicks: a pistol about 1, rifles 2 to 4,
+		// the tech shotgun 7). Each shot is an impulse into a damped spring, braced against under sustained fire
+		// (colony::GunRecoilState; sneed 2026-12-08: the minigun "just flicks up and down rapidly rather than being more
+		// realistic with resisted moving as it fires ... when you stop it naturally moves back").
 		const UWorld* KickWorld = GetWorld();
-		const double KickAge = ShotAt && KickWorld ? KickWorld->GetTimeSeconds() - *ShotAt : 99.0;
+		const float KickNow = KickWorld ? KickWorld->GetTimeSeconds() : 0.0f;
+		const uint32 KickSeed = static_cast<uint32>(entt::to_integral(View.id)) * 2654435761u ^ View.weapon.value;
+		if (Pawn.RecoilSteppedAt < 0.0f || KickNow - Pawn.RecoilSteppedAt > 0.25f)
+		{
+			// Not drawn a while (holstered, off screen): start still, without the shots fired meanwhile.
+			Pawn.Recoil = colony::GunRecoilState();
+			Pawn.RecoilShots = 0;
+			Pawn.RecoilSteppedAt = KickNow;
+		}
+		const float KickDt = FMath::Clamp(KickNow - Pawn.RecoilSteppedAt, 0.0f, 0.1f);
+		if (KickDt > 0.0f || Pawn.RecoilShots > 0)
+		{
+			colony::stepGunRecoil(Pawn.Recoil, KickDt, Pawn.RecoilShots, KickSeed);
+			RecoilKicksDrawn += Pawn.RecoilShots;
+			Pawn.RecoilShots = 0;
+		}
+		Pawn.RecoilSteppedAt = KickNow;
 		const USimSubsystem* KickBridge = BridgeSource.Get();
-		if (KickAge >= 0.0 && KickAge < 0.6 && KickBridge && KickBridge->GetDefs() && View.weapon.valid())
+		if (KickBridge && KickBridge->GetDefs() && View.weapon.valid())
 		{
 			const double KickUp = KickBridge->GetDefs()->get(View.weapon).number("recoilKicks.0.up", 1.0);
-			const double KickScale = FMath::Clamp(KickUp / 7.0, 0.12, 1.0) * GWeaponRecoil.GetValueOnGameThread();
-			const double KickRise = KickAge < 0.03 ? KickAge / 0.03 : FMath::Exp(-(KickAge - 0.03) / 0.1);
-			const FVector KickBarrel = Weapon.GetRotation().GetAxisX();
-			const FVector KickSide = Weapon.GetRotation().GetAxisY();
-			const FVector KickPivot = Weapon.TransformPosition(Points.Main * Size);
-			// Muzzle up (a turn about the gun's own right axis, the way that lifts its front) and a touch to the right.
-			const FQuat KickTurn = FQuat(KickSide, -FMath::DegreesToRadians(WeaponRecoilRiseDeg * KickScale * KickRise)) *
-				FQuat(Actor.GetActorUpVector(), FMath::DegreesToRadians(WeaponRecoilYawDeg * KickScale * KickRise));
-			FTransform Kicked = Weapon;
-			Kicked.SetRotation((KickTurn * Weapon.GetRotation()).GetNormalized());
-			Kicked.SetLocation(KickPivot + KickTurn.RotateVector(Weapon.GetLocation() - KickPivot) - KickBarrel * (WeaponRecoilBackCm * KickScale * KickRise));
-			Weapon = Kicked;
-			RecoilKicksDrawn += KickAge < 0.02 ? 1 : 0;
+			const float KickScale = static_cast<float>(FMath::Clamp(KickUp / 7.0, 0.12, 1.0));
+			const colony::GunRecoilPose Kick = colony::gunRecoilPose(Pawn.Recoil, static_cast<float>(WeaponRecoilRiseDeg) * KickScale,
+				static_cast<float>(WeaponRecoilBackCm) * KickScale, static_cast<float>(WeaponRecoilYawDeg) * KickScale, KickSeed);
+			const double KickStrength = GWeaponRecoil.GetValueOnGameThread();
+			if (FMath::Abs(Kick.riseDeg) + FMath::Abs(Kick.yawDeg) + Kick.backCm > 0.001f)
+			{
+				const FVector KickBarrel = Weapon.GetRotation().GetAxisX();
+				const FVector KickSide = Weapon.GetRotation().GetAxisY();
+				const FVector KickPivot = Weapon.TransformPosition(Points.Main * Size);
+				// Muzzle up (a turn about the gun's own right axis, the way that lifts its front) and aside.
+				const FQuat KickTurn = FQuat(KickSide, -FMath::DegreesToRadians(Kick.riseDeg * KickStrength)) *
+					FQuat(Actor.GetActorUpVector(), FMath::DegreesToRadians(Kick.yawDeg * KickStrength));
+				FTransform Kicked = Weapon;
+				Kicked.SetRotation((KickTurn * Weapon.GetRotation()).GetNormalized());
+				Kicked.SetLocation(KickPivot + KickTurn.RotateVector(Weapon.GetLocation() - KickPivot) - KickBarrel * (Kick.backCm * KickStrength));
+				Weapon = Kicked;
+			}
 		}
 	}
 	if (Pawn.SwingBlend > 0.0f)

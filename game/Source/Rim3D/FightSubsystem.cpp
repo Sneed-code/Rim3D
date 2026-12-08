@@ -111,6 +111,21 @@ namespace
 	constexpr int32 FightMaxStuckArrows = 64;
 	constexpr float FightStuckArrowSeconds = 60.0f;
 	constexpr float FightArrowSinkCm = 10.0f;
+	/** Loose arrows and pilas (sneed 2026-12-08: "arrows, pilas etc should have weight and fall to the ground when loose
+	 *  under physics when not lodged"): one only sticks where its point meets something within this far of where the sim
+	 *  ended it (cm), and only coming in steeper than FightArrowStickSine (the sine of the angle to the surface, 25 degrees)
+	 *  faster than FightArrowStickSpeed (cm/s); else it flies on under gravity, skids, bounces and lies on the ground. */
+	constexpr float FightArrowStickLookCm = 25.0f;
+	constexpr float FightArrowStickSine = 0.42f;
+	constexpr float FightArrowStickSpeed = 600.0f;
+	/** A loose one carries on at this share of the shot's speed (at most FightArrowLooseMaxSpeed cm/s), keeps this share of
+	 *  its speed along the ground when it skids or bounces, and bounces up this share of its fall; it settles below
+	 *  FightArrowSettleSpeed (cm/s). */
+	constexpr float FightArrowLooseShare = 0.8f;
+	constexpr float FightArrowLooseMaxSpeed = 3000.0f;
+	constexpr float FightArrowSkidShare = 0.35f;
+	constexpr float FightArrowBounceShare = 0.22f;
+	constexpr float FightArrowSettleSpeed = 250.0f;
 	/** Arrows in bodies (bows.md "Arrows in bodies"): in for this long, then on the ground this long (seconds); how deep
 	 *  (cm: 1 inch through armour that stopped most of it, 5 inches into bare flesh); at most this many. */
 	constexpr float FightLodgedSeconds = 60.0f;
@@ -1250,6 +1265,65 @@ void UFightSubsystem::DropGlancedArrow(const FFightTracer& Tracer)
 	++ArrowsGlanced;
 }
 
+void UFightSubsystem::AddStuckArrow(int32 Model, const FVector& Point, const FVector& Dir, float TipCm)
+{
+	if (StuckArrows.Num() >= FightMaxStuckArrows)
+	{
+		StuckArrows.RemoveAt(0);  // the oldest goes
+	}
+	FStuckArrow& Stuck = StuckArrows.AddDefaulted_GetRef();
+	Stuck.Model = Model;
+	Stuck.At = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Point - Dir * FMath::Max(0.0f, TipCm - FightArrowSinkCm));
+}
+
+void UFightSubsystem::StickOrLooseArrow(const FFightTracer& Tracer)
+{
+	if (!ArrowModels.IsValidIndex(Tracer.Model))
+	{
+		return;
+	}
+	const FVector Dir = Tracer.Dir.GetSafeNormal().IsNearlyZero() ? FVector::ForwardVector : Tracer.Dir.GetSafeNormal();
+	const float Speed = FMath::Clamp(Tracer.Speed * FightArrowLooseShare, FightArrowStickSpeed, FightArrowLooseMaxSpeed);
+	// Its point into what the sim says it struck: the ground, a wall, a tree, as drawn here (the sim's ground and the drawn
+	// one can differ, and a shot that ran out of range ends in the air: PC picture 2026-12-08, pilas lying on nothing).
+	UWorld* World = GetWorld();
+	FHitResult Hit;
+	FCollisionQueryParams Params(TEXT("ArrowStick"), false);
+	const FVector From = Tracer.End - Dir * (Tracer.TipCm + FightArrowStickLookCm);
+	const FVector To = Tracer.End + Dir * FightArrowStickLookCm;
+	const bool bSurface = World && World->LineTraceSingleByChannel(Hit, From, To, ECC_WorldStatic, Params) && !Cast<ASimPawnActor>(Hit.GetActor());
+	if (bSurface && FVector::DotProduct(-Dir, Hit.ImpactNormal) >= FightArrowStickSine)
+	{
+		AddStuckArrow(Tracer.Model, Hit.ImpactPoint, Dir, Tracer.TipCm);
+		return;
+	}
+	if (LodgedArrows.Num() >= FightMaxLodged)
+	{
+		LodgedArrows.RemoveAt(0);
+	}
+	FLodgedArrow& Loose = LodgedArrows.AddDefaulted_GetRef();
+	Loose.Model = Tracer.Model;
+	Loose.Pawn = colony::kNoEntity;
+	Loose.State = 1;
+	Loose.TipCm = Tracer.TipCm;
+	Loose.LengthCm = Tracer.ModelLengthCm > 1.0f ? Tracer.ModelLengthCm : Tracer.TipCm * 2.0f;
+	if (bSurface)
+	{
+		// Too shallow to bite: it skids on along the surface, losing most of its speed, and tumbles.
+		const FVector Along = (Dir - Hit.ImpactNormal * FVector::DotProduct(Dir, Hit.ImpactNormal)).GetSafeNormal();
+		Loose.World = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Hit.ImpactPoint + Hit.ImpactNormal * 2.0 - Dir * Tracer.TipCm);
+		Loose.Velocity = Along * (Speed * FightArrowSkidShare) + Hit.ImpactNormal * (Speed * FightArrowBounceShare * 0.5f);
+		Loose.Bounces = 1;
+		++ArrowsSkidded;
+		return;
+	}
+	// Nothing there: it flies on point first under gravity until it comes down.
+	Loose.bFlying = true;
+	Loose.World = FTransform(FRotationMatrix::MakeFromX(Dir).ToQuat(), Tracer.End - Dir * Tracer.TipCm);
+	Loose.Velocity = Dir * Speed;
+	++ArrowsFlownOn;
+}
+
 void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransform>>& ByArrowModel)
 {
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
@@ -1311,20 +1385,63 @@ void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransfo
 		}
 		if (Arrow.State == 1)
 		{
-			// Falling: under gravity, turning flat, until it meets the ground.
+			// Loose (sneed 2026-12-08: weight, falls under physics): under gravity until it meets something. One still flying
+			// point first turns with its flight and sticks where its point meets the ground steeply and fast enough; else it
+			// bounces, skids and comes to lie flat on the surface it landed on.
 			const FVector From = Arrow.World.GetLocation();
 			Arrow.Velocity.Z -= 980.0 * GameDelta;
 			const FVector To = From + Arrow.Velocity * GameDelta;
+			const FVector Heading = Arrow.Velocity.GetSafeNormal();
+			if (Arrow.bFlying && !Heading.IsNearlyZero())
+			{
+				Arrow.World.SetRotation(FRotationMatrix::MakeFromX(Heading).ToQuat());
+			}
+			const FVector Way = Arrow.World.GetRotation().GetAxisX();
+			// A flying one leads with its point; a tumbling one with its middle.
+			const FVector Lead = Arrow.bFlying ? Way * Arrow.TipCm : FVector::ZeroVector;
 			FHitResult Hit;
 			FCollisionQueryParams Params(TEXT("LodgedArrowFall"), false);
-			const FVector Flat = Arrow.World.GetRotation().GetAxisX().GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Arrow.World.GetRotation().GetAxisX().GetSafeNormal2D();
+			const FVector Flat = Way.GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Way.GetSafeNormal2D();
 			const FQuat Lying = FQuat::Slerp(Arrow.World.GetRotation(), FRotationMatrix::MakeFromX(Flat).ToQuat(), FMath::Clamp(GameDelta * 6.0f, 0.0f, 1.0f));
-			if (World && GameDelta > 0.0f && World->LineTraceSingleByChannel(Hit, From + FVector(0.0, 0.0, 2.0), To - FVector(0.0, 0.0, 1.0), ECC_WorldStatic, Params) &&
+			if (World && GameDelta > 0.0f && World->LineTraceSingleByChannel(Hit, From + Lead + FVector(0.0, 0.0, 2.0), To + Lead - FVector(0.0, 0.0, 1.0), ECC_WorldStatic, Params) &&
 				!Cast<ASimPawnActor>(Hit.GetActor()))
 			{
-				Arrow.State = 2;
-				Arrow.Age = 0.0f;
-				Arrow.World = FTransform(FRotationMatrix::MakeFromX(Flat).ToQuat(), Hit.ImpactPoint + FVector(0.0, 0.0, 0.6), Arrow.World.GetScale3D());
+				const double SpeedNow = Arrow.Velocity.Size();
+				const double Steep = FVector::DotProduct(-Heading, Hit.ImpactNormal);
+				if (Arrow.bFlying && Arrow.Keep >= 0.999f && Steep >= FightArrowStickSine && SpeedNow >= FightArrowStickSpeed)
+				{
+					AddStuckArrow(Arrow.Model, Hit.ImpactPoint, Heading, Arrow.TipCm);
+					if (ByArrowModel.IsValidIndex(Arrow.Model))
+					{
+						ByArrowModel[Arrow.Model].Add(StuckArrows.Last().At);
+					}
+					LodgedArrows.RemoveAt(Index);
+					continue;
+				}
+				const FVector Normal = Hit.ImpactNormal.IsNearlyZero() ? FVector::UpVector : Hit.ImpactNormal;
+				const double Into = FVector::DotProduct(Arrow.Velocity, Normal);
+				const FVector Along = Arrow.Velocity - Normal * Into;
+				if (SpeedNow > FightArrowSettleSpeed && Arrow.Bounces < 3)
+				{
+					// A bounce: up off the surface a little, on along it slower, tumbling from now on.
+					Arrow.Velocity = Along * FightArrowSkidShare - Normal * (Into * FightArrowBounceShare);
+					Arrow.World.SetLocation(Hit.ImpactPoint - Lead + Normal * 2.0);
+					Arrow.bFlying = false;
+					++Arrow.Bounces;
+				}
+				else
+				{
+					// Lying on whatever it came down on, along its slope.
+					FVector OnGround = (Way - Normal * FVector::DotProduct(Way, Normal)).GetSafeNormal();
+					if (OnGround.IsNearlyZero())
+					{
+						OnGround = FVector::CrossProduct(Normal, FVector::RightVector).GetSafeNormal();
+					}
+					Arrow.State = 2;
+					Arrow.Age = 0.0f;
+					Arrow.bFlying = false;
+					Arrow.World = FTransform(FRotationMatrix::MakeFromXZ(OnGround, Normal).ToQuat(), Hit.ImpactPoint - Lead + Normal * 0.6, Arrow.World.GetScale3D());
+				}
 			}
 			else if (Arrow.Age > 10.0f)
 			{
@@ -1333,7 +1450,7 @@ void UFightSubsystem::UpdateLodgedArrows(float GameDelta, TArray<TArray<FTransfo
 			}
 			else
 			{
-				Arrow.World = FTransform(Lying, To, Arrow.World.GetScale3D());
+				Arrow.World = FTransform(Arrow.bFlying ? Arrow.World.GetRotation() : Lying, To, Arrow.World.GetScale3D());
 			}
 		}
 		if (Arrow.State == 2 && Arrow.Age >= FightLodgedSeconds)
@@ -1994,13 +2111,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			// An arrow or pila that missed the bodies stays stuck where it landed, its point a little way in.
 			if (Tracer.Model >= 0 && Tracer.bStick && Tracer.HitKind != colony::ProjectileHitKind::Pawn && Tracer.HitKind != colony::ProjectileHitKind::Armor)
 			{
-				if (StuckArrows.Num() >= FightMaxStuckArrows)
-				{
-					StuckArrows.RemoveAt(0);  // the oldest goes
-				}
-				FStuckArrow& Stuck = StuckArrows.AddDefaulted_GetRef();
-				Stuck.Model = Tracer.Model;
-				Stuck.At = FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.End - Tracer.Dir * FMath::Max(0.0f, Tracer.TipCm - FightArrowSinkCm));
+				StickOrLooseArrow(Tracer);
 			}
 			if (Tracer.Model >= 0 && Tracer.bStick && (Tracer.HitKind == colony::ProjectileHitKind::Pawn || Tracer.HitKind == colony::ProjectileHitKind::Armor))
 			{
