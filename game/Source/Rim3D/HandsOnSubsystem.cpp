@@ -517,18 +517,23 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	}
 	Target = FindTarget(*Bridge, Origin, Direction, Head);
 	Plan = PlanFor(*Bridge, Target);
-	bHasAim = Target.bValid;
-	if (Target.bValid && Target.bGround)
+	// The ground cell under the crosshair (on the player's level), for the ghost and for putting down: always the sim's
+	// own ground pick. It used to be the trace's cell when the crosshair was on bare ground and this pick when it was on a
+	// plant or a thing, and the two disagree at cell edges on uneven ground, so the build ghost jumped between two cells
+	// as the crosshair crossed grass (sneed 2026-12-08: the build cursor flickered). The trace's cell only if this misses.
 	{
-		AimCell = Target.Cell;
-	}
-	else
-	{
-		// The ground behind what is looked at (on the player's level), for the ghost and for putting down.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
 		const FSimPick Ground = SimPicking::PickGroundFromRay(*Bridge, Origin, Direction, Self ? Self->level : 0);
-		bHasAim = Ground.Kind == ESimPickKind::Cell;
-		AimCell = Ground.Cell;
+		if (Ground.Kind == ESimPickKind::Cell)
+		{
+			bHasAim = true;
+			AimCell = Ground.Cell;
+		}
+		else
+		{
+			bHasAim = Target.bValid && Target.bGround;
+			AimCell = Target.Cell;
+		}
 	}
 
 	// Near a rideable drone, or on one, F gets on or off instead (UAircraftSubsystem, aircraft.md).

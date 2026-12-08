@@ -385,7 +385,8 @@ void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 		for (const colony::BlueprintPart& Part : Pending.parts)
 		{
 			const colony::CellRect Rect{Pending.capturedX + Part.x, Pending.capturedY + Part.y, Part.sizeX, Part.sizeY, PendingArea.level};
-			Orders->DrawCellRect(Rect, Part.floor ? FColor(70, 140, 220) : FColor(140, 200, 255), Part.floor ? 1.5f : 3.0f);
+			// Inside the area's own outline (on the same edge the two flickered: sneed 2026-12-08), things inside floors.
+			Orders->DrawCellRect(Rect, Part.floor ? FColor(70, 140, 220) : FColor(140, 200, 255), Part.floor ? 1.5f : 3.0f, Part.floor ? 6.0f : 12.0f);
 		}
 	}
 	if (!IsPasting() || !Orders->HasHoverCell())
@@ -410,7 +411,7 @@ void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 				: Thing.valid() && Construction.whyNotBlueprint(Thing, Stuff, At, Part.rot).empty();
 		}
 		const FColor Color = bTool ? FColor(150, 210, 255) : bOk ? (Part.floor ? FColor(60, 190, 110) : FColor(60, 230, 90)) : FColor(240, 60, 50);
-		Orders->DrawCellRect(colony::CellRect{At.x, At.y, Part.sizeX, Part.sizeY, At.level}, Color, Part.floor ? 1.5f : 3.5f);
+		Orders->DrawCellRect(colony::CellRect{At.x, At.y, Part.sizeX, Part.sizeY, At.level}, Color, Part.floor ? 1.5f : 3.5f, Part.floor ? 6.0f : 12.0f);
 	}
 }
 

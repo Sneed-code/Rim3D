@@ -276,7 +276,7 @@ public:
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
 	void GetBuildOrigins(TArray<colony::CellPos>& Out) const;
 	/** Draws a cell rectangle's outline on the ground this frame (the drag outline's look), for other tools' ghosts. */
-	void DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness) const;
+	void DrawCellRect(const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f) const;
 	/** A bench's work spot (sneed 2026-12-07, Construction::workSpotOf): a small square in the cell with a tick towards the bench. */
 	void DrawWorkSpot(const colony::CellPos& Spot, const colony::CellRect& Bench, const FColor& Color) const;
 	/** Whether a building of this def could be planned here (the checks of Construction::placeBlueprint that don't need a command). */

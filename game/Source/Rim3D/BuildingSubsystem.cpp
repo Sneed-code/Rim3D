@@ -139,6 +139,10 @@ namespace
 	}
 	constexpr float BldOverBuildingGrow = 1.14f;  // the ghost's width and depth over a wall
 	constexpr float BldOverBuildingLift = 1.03f;  // and its height
+	constexpr float BldFrameGhostGrow = 1.03f;  // a part-built building's ghost: width and depth over the frame
+	constexpr float BldFrameGhostLift = 1.01f;  // and its height
+	constexpr int32 BldFloorPlanSort = -1;  // see-through draw order: zone tiles -2, floor plans -1, building plans 0, the cursor's 1
+	constexpr int32 BldGhostSort = 0;
 
 	// A linked wall's base course and cap (L4): this much wider than the wall on each side, this high, and this shade of it.
 	constexpr float BldBaseLedgeCm = 4.0f;
@@ -575,7 +579,21 @@ bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos C
 			Base = FMath::Min(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level}));
 		}
 	}
-	const FVector Local((static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f) * 100.0f, (static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f) * 100.0f, Base * 100.0f);
+	FVector Local((static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f) * 100.0f, (static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f) * 100.0f, Base * 100.0f);
+	if (Look->bFloorPlan)
+	{
+		// A floor's ghost under the cursor lies where its plan will: just over the highest corner. At the lowest one its thin
+		// slab sat in uneven ground and flickered against it (sneed 2026-12-08; the plans themselves were fixed 2026-12-03).
+		float Top = Base;
+		for (int32 Y = Rect.minY; Y <= Rect.minY + Rect.sizeY; ++Y)
+		{
+			for (int32 X = Rect.minX; X <= Rect.minX + Rect.sizeX; ++X)
+			{
+				Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level}));
+			}
+		}
+		Local.Z = Top * 100.0f + 2.5f + 3.0f;
+	}
 	OutWorld = FTransform(FRotator(0.0, BldYawOf(Rot), 0.0), BuiltOrigin + Local);
 	return true;
 }
@@ -606,6 +624,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bDeck = Category == "Building" && colony::bridgeKindOf(Def) != colony::BridgeKind::None;
 		Look.bDrawnElsewhere = !Def.text("visual.drawnBy").empty();
 		Look.bNoOutline = Def.flag("mapFeature");
+		Look.bFloorPlan = Def.flag("building.floorPlan");
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
 		Look.bPowered = Category == "Building" && Def.has("power");
 		if (Def.has("visual.cable"))
@@ -1363,13 +1382,16 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			}
 			case colony::ConstructionStage::Frame:
 			{
-				// The part-built building inside the ghost of the whole.
+				// The part-built building inside the ghost of the whole. The ghost stands a hair outside it: drawn on the
+				// same faces, it z-fought the part-built walls and flickered (sneed 2026-12-08).
 				FTransform Part = Placed;
 				Part.SetScale3D(FVector(1.0, 1.0, BldFrameScale(View)));
 				if (Look.All)
 				{
+					FTransform Ghost = Placed;
+					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
 					Add(LookId, BldAll, Look.All, false, false, true, Part);
-					Add(LookId, BldGhost, Look.All, true, false, false, Placed);
+					Add(LookId, BldGhost, Look.All, true, false, false, Ghost);
 				}
 				break;
 			}
@@ -1430,6 +1452,13 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			{
 				Component->ComponentTags.AddUnique(TEXT("NoSeeThrough"));
 				Component->SetRenderCustomDepth(false);
+			}
+			// See-through ghosts draw in a fixed order: floor plans under building plans (sneed 2026-12-08: a plan with
+			// anything inside it flickered; overlapping see-through meshes were sorted by their bounds' distance, which
+			// swapped as the camera moved). Zone tiles are under both (UOrdersSubsystem).
+			if (Batch.bGhost)
+			{
+				Component->SetTranslucentSortPriority(DefLooks.IsValidIndex(BatchDef) && DefLooks[BatchDef].bFloorPlan ? BldFloorPlanSort : BldGhostSort);
 			}
 		}
 		const int32 First = Component->GetInstanceCount();
