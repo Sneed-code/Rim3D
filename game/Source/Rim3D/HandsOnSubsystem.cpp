@@ -11,6 +11,8 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "ColonyHudSubsystem.h"
+#include "GunRangeSubsystem.h"
 #include "FightSubsystem.h"
 #include "KeyBindings.h"
 #include "OrdersSubsystem.h"
@@ -401,10 +403,33 @@ bool UHandsOnSubsystem::HandleWheel(float Notches)
 void UHandsOnSubsystem::ToggleBuilding()
 {
 	// B (sneed 2026-11-25): the overseer's bar over this view with Build open, the mouse placing plans under the cursor.
-	if (UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>())
+	UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	if (!Protagonist)
 	{
-		Protagonist->ToggleBuildUi();
+		return;
 	}
+	// In the gun range B is the spawn menu instead (sneed 2026-12-08, docs/design/gun-range.md "Spawn menu"): the same
+	// build screen, with every building there is to put down built at once.
+	const UGunRangeSubsystem* Range = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
+	UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+	if (Range && Range->IsEnabled() && Orders)
+	{
+		if (Protagonist->IsBuildUiOpen())
+		{
+			Protagonist->CloseBuildUi();
+			Orders->SetSpawnMenuOpen(false);
+		}
+		else if (Protagonist->OpenBuildUi())
+		{
+			if (UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>())
+			{
+				Hud->OpenTab(EHudTab::None);
+			}
+			Orders->SetSpawnMenuOpen(true);
+		}
+		return;
+	}
+	Protagonist->ToggleBuildUi();
 }
 
 bool UHandsOnSubsystem::PlaceBuilding()

@@ -553,6 +553,12 @@ UStaticMesh* UBuildingSubsystem::GetWholeMesh(colony::DefId Def, colony::DefId S
 	return LookId >= 0 ? Looks[LookId].All : nullptr;
 }
 
+bool UBuildingSubsystem::HasModel(colony::DefId Def) const
+{
+	const FDefLook* Look = LookOfDef(Def);
+	return Look && (Look->ArtMesh || Look->bLink || Look->bCable || Look->bDrawnElsewhere || Look->bFloorPlan);
+}
+
 UStaticMesh* UBuildingSubsystem::GetItemMesh(colony::DefId Def)
 {
 	const FDefLook* DefLook = bBuilt ? LookOfDef(Def) : nullptr;
