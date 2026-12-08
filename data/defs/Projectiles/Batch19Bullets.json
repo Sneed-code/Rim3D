@@ -1,7 +1,7 @@
 [
  {
   "defName": "Bullet_PulseLaser",
-  "visual": {
+  "visual": {"laser": true, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Bolt_Charge/SM_Bolt_Charge.SM_Bolt_Charge",
    "tip": 0.0,
    "stick": false,

@@ -53,12 +53,13 @@ enum class ERim3DAction : uint8
 	Thrust,          // the mouse wheel click with a melee weapon (sneed 2026-11-29, souls-combat.md "The thrust")
 	EventsWindow,    // L: the Events window (narrator, scaling, recent letters, try an event; LettersSubsystem)
 	Capture,         // Y (sneed 2026-12-03, pawn-carry.md): lift the downed enemy you stand over and face onto your back
-	Rescue,          // U: the same for a downed friend
+	Rescue,          // R (sneed 2026-12-07, was U): the same for a downed friend
 	JetPack,         // K (sneed 2026-12-03): a jump pack burst to the crosshair, from the ground or in the air; Shift+K in the gun range: a kestrel
 	FlyUp,           // Z riding a drone: up (aircraft.md)
 	FlyDown,         // X riding a drone: down
 	Dismount,        // E riding a drone: get off (F still works too)
 	ToggleRoofs,     // \ (sneed 2026-12-06): the overseer view shows roofs, ceilings and upper floors, or cuts them away (off at start)
+	ToggleResources, // U (sneed 2026-12-07): the overseer view outlines resources to grab, through trees and roofs (off at start)
 	Count
 };
 
@@ -95,6 +96,9 @@ namespace Rim3DKeys
 	// Off by default: a gun keeps the camera free while locked on; on, the camera locks on the focus as with melee.
 	RIM3D_API bool IsRangedFocusCameraEnabled();
 	RIM3D_API void SetRangedFocusCameraEnabled(bool bEnabled);
+	// Off by default (sneed 2026-12-07): the dot in the middle of the screen shows only with a ranged weapon in hand; on, always.
+	RIM3D_API bool IsAlwaysCrosshairEnabled();
+	RIM3D_API void SetAlwaysCrosshairEnabled(bool bEnabled);
 
 	/** Draws the rebind list with ImGui inside a window someone else began. Click a key, then press the new one (Esc cancels). */
 	RIM3D_API void DrawControlsPage(float Scale);

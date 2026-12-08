@@ -296,7 +296,10 @@ namespace BuildIntoBar
 		{
 			const colony::Sim* Sim = Bridge.GetSim();
 			const colony::ThingView* View = (Sim && Selected != colony::kNoEntity) ? Bridge.GetCurrentSnapshot().find(Selected) : nullptr;
-			if (!View || View->category != colony::ThingCategory::Building || View->stage != colony::ConstructionStage::Built || View->faction != 1)
+			// A blueprint or a frame shows the same tiles as the built thing (sneed 2026-12-07: "clicking a blueprint has the
+			// same buttons as the thing, plus cancel": its Cancel (C) is with the selection's orders).
+			const bool bPlan = View && View->stage != colony::ConstructionStage::Built;
+			if (!View || View->category != colony::ThingCategory::Building || (!bPlan && View->faction != 1))
 			{
 				return nullptr;
 			}

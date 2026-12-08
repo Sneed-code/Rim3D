@@ -8,6 +8,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <algorithm>
@@ -30,6 +31,15 @@ uint64_t constructionCellKey(CellPos c) {
     return (static_cast<uint64_t>(static_cast<uint32_t>(c.level)) << 48) |
            (static_cast<uint64_t>(static_cast<uint32_t>(c.y) & 0xFFFFFFu) << 24) |
            static_cast<uint64_t>(static_cast<uint32_t>(c.x) & 0xFFFFFFu);
+}
+
+// A building that can't be stood in (a wall, a bench, a shelf) blocks a work spot; a chair or a floor doesn't.
+bool constructionBlocksSpot(const Def& d) {
+    if (d.text("thingClass") == "Building_Door") {
+        return false;  // walked through
+    }
+    const std::string pass = d.text("passability");
+    return pass == "Impassable" || pass == "PassThroughOnly";
 }
 
 std::string constructionCellText(CellPos c) {
@@ -117,6 +127,16 @@ bool Construction::stuffFits(DefId def, DefId stuff) const {
     const Def& s = defs_.get(stuff);
     if (s.kind() != "Things") {
         return false;
+    }
+    // Only these stuffs (sneed 2026-12-07: "ladders are steel or wood only").
+    if (const size_t only = d.count("building.stuffOnly"); only > 0) {
+        bool listed = false;
+        for (size_t i = 0; i < only; ++i) {
+            listed = listed || d.textAt("building.stuffOnly", i) == s.defName();
+        }
+        if (!listed) {
+            return false;
+        }
     }
     for (size_t i = 0; i < d.count("stuffCategories"); ++i) {
         const std::string wanted = d.textAt("stuffCategories", i);
@@ -346,6 +366,50 @@ Entity Construction::placeFloorPlan(DefId floor, DefId stuff, CellPos cell, std:
     return e;
 }
 
+std::string Construction::whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const {
+    const entt::registry& reg = things_.registry();
+    const Def& d = defs_.get(def);
+    // Its own work spot must be a cell a pawn can stand on, with nothing in the way planned there either.
+    if (hasWorkSpot(def)) {
+        const CellPos spot = workSpotOf(rect, rot);
+        bool blocked = !map_.inBounds(spot) || !map_.walkable(spot);
+        if (!blocked) {
+            const Entity planned = siteAt(spot);
+            blocked = planned != kNoEntity && !isFloorPlan(planned) && constructionBlocksSpot(defs_.get(reg.get<Thing>(planned).def));
+        }
+        if (blocked) {
+            return "its work spot (" + constructionCellText(spot) + ") must be free to stand on";
+        }
+    }
+    // Nothing that blocks standing goes on another bench's work spot (built or planned).
+    if (!constructionBlocksSpot(d)) {
+        return {};
+    }
+    std::string why;
+    const auto test = [&](Entity other, DefId otherDef, const CellRect& otherRect, Rot4 otherRot) {
+        if (!why.empty() || !hasWorkSpot(otherDef) || otherRect.level != rect.level) {
+            return;
+        }
+        // Only benches near enough for their spot to fall in the rect.
+        if (otherRect.minX > rect.minX + rect.sizeX + 1 || otherRect.minX + otherRect.sizeX < rect.minX - 1 ||
+            otherRect.minY > rect.minY + rect.sizeY + 1 || otherRect.minY + otherRect.sizeY < rect.minY - 1) {
+            return;
+        }
+        if (rect.contains(workSpotOf(otherRect, otherRot)) && other != kNoEntity) {
+            why = "that would block the work spot of the " + defs_.get(otherDef).label();
+        }
+    };
+    reg.view<const Thing, const Footprint>().each([&](Entity e, const Thing& thing, const Footprint& fp) {
+        test(e, thing.def, fp.rect(), fp.rotation);
+    });
+    reg.view<const Thing, const ConstructionSite>().each([&](Entity e, const Thing& thing, const ConstructionSite& site) {
+        if (!site.floor.valid()) {
+            test(e, thing.def, site.rect(), site.rotation);
+        }
+    });
+    return why;
+}
+
 std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const {
     if (!buildable(def)) {
         return "that can't be built";
@@ -375,6 +439,18 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
             if (blocked) {
                 return "the foot of the stairs needs a free cell to step on from (" + constructionCellText(foot) + ")";
             }
+            // A wall ladder (sneed 2026-12-07) stands straight against a wall: built or planned, right behind it.
+            if (d.flag("building.climb.againstWall", false)) {
+                const CellPos wall{link.high.x, link.high.y, rect.level};
+                bool isWall = map_.inBounds(wall) && map_.passage(wall) == Passage::Blocked && map_.buildingAt(wall) != kNoEntity;
+                if (const Entity planned = map_.inBounds(wall) && !isWall ? siteAt(wall) : kNoEntity; planned != kNoEntity) {
+                    const Def& what = defs_.get(things_.registry().get<Thing>(planned).def);
+                    isWall = what.text("passability") == "Impassable" && what.has("visual.link");
+                }
+                if (!isWall) {
+                    return "a wall ladder goes against a wall (" + constructionCellText(wall) + " has none)";
+                }
+            }
         }
     }
     const bool needsGeyser = d.flag("power.needsGeyser");
@@ -395,6 +471,17 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 if (const std::string why = upperFloors_->whyNotPlan(c); !why.empty()) {
                     return why;
                 }
+                // A ceiling goes on walls (sneed 2026-12-07): a wall, column or door, built or planned, within reach below.
+                const std::function<bool(CellPos)> planned = [this](CellPos n) {
+                    const Entity site = siteAt(n);
+                    return site != kNoEntity && !things_.registry().get<ConstructionSite>(site).floor.valid() &&
+                           defs_.get(things_.registry().get<Thing>(site).def).flag("building.holdsRoof");
+                };
+                if (!upperFloors_->supportedOrPlanned(c, planned)) {
+                    return upperFloors_->supportText();
+                }
+            } else if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def) && !pitchedRoofs_->whyNotPlace(c).empty()) {
+                return pitchedRoofs_->whyNotPlace(c);
             } else if (!buildingFitsCell(map_, d, c)) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
@@ -422,6 +509,11 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                     return "something is already planned at " + constructionCellText(c);
                 }
             }
+        }
+    }
+    if (!upperFloor) {
+        if (const std::string why = whyNotWorkSpot(def, rect, rot); !why.empty()) {
+            return why;
         }
     }
     if (!onWater && !upperFloor && rect.level == 0 && groundFitOf(d) == GroundFit::Flat) {
@@ -566,6 +658,9 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     reg.emplace<Position>(e, constructionRectCentre(rect));
     reg.emplace<ConstructionSite>(e, std::move(site));
     indexSite(e, true);
+    if (pitchedRoofs_ != nullptr) {
+        pitchedRoofs_->noteTile(cell, def, stuff, rot);
+    }
 
     Event event;
     event.type = EventType::ThingSpawned;
@@ -597,6 +692,9 @@ bool Construction::cancel(Entity thing, std::string& error) {
             map_.cancelEarth(cells);
         }
         indexSite(thing, false);
+        if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(reg.get<Thing>(thing).def)) {
+            pitchedRoofs_->forget(copy.origin);  // a cancelled roof tile leaves its roof
+        }
         things_.destroy(thing);
         for (const MaterialCount& m : copy.materials) {
             dropNear(m.item, m.have, copy.rect());
@@ -794,6 +892,21 @@ Entity Construction::complete(Entity frame) {
     if (site.stuff.valid()) {
         reg.emplace<BuiltOf>(building, BuiltOf{site.stuff});
     }
+    if (d.has("building.climb") && rect.level + 1 < Map::kLevels) {
+        // Stairs poke a hole in the ceiling over them (sneed 2026-12-07): plans for it are dropped, a laid one taken up.
+        for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+            for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                const CellPos above{x, y, rect.level + 1};
+                if (const Entity plan = siteAt(above); plan != kNoEntity && isUpperFloor(reg.get<Thing>(plan).def)) {
+                    std::string ignored;
+                    cancel(plan, ignored);
+                }
+                if (upperFloors_ != nullptr && map_.upperFloor(above)) {
+                    upperFloors_->remove(above);
+                }
+            }
+        }
+    }
     return building;
 }
 
@@ -846,6 +959,9 @@ bool Construction::deconstruct(Entity building) {
             ++count;
         }
         refund.push_back(Cost{cost.item, count});
+    }
+    if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def)) {
+        pitchedRoofs_->forget(CellPos{rect.minX, rect.minY, rect.level});  // taken down: no longer part of its roof
     }
     things_.destroy(building);
     for (const Cost& cost : refund) {
@@ -919,6 +1035,52 @@ void Construction::dropNear(DefId item, int count, const CellRect& rect, bool sk
 }
 
 // ---- Where pawns stand and how fast they work -------------------------------------------------
+
+bool Construction::hasWorkSpot(DefId def) const {
+    return def.valid() && defs_.get(def).flag("interactionCell");
+}
+
+CellPos Construction::workSpotOf(const CellRect& rect, Rot4 rot) {
+    // The middle of the front side (for an even side the cell left of the middle as you face the bench, so a turn
+    // turns the spot with it).
+    switch (rot) {
+        case Rot4::North: return CellPos{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY, rect.level};
+        case Rot4::East: return CellPos{rect.minX + rect.sizeX, rect.minY + (rect.sizeY - 1) / 2, rect.level};
+        case Rot4::South: return CellPos{rect.minX + (rect.sizeX - 1) / 2, rect.minY - 1, rect.level};
+        case Rot4::West: return CellPos{rect.minX - 1, rect.minY + rect.sizeY / 2, rect.level};
+    }
+    return CellPos{rect.minX, rect.minY - 1, rect.level};
+}
+
+bool Construction::workSpotOf(Entity building, CellPos& out) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(building) || !reg.all_of<Thing>(building) || !hasWorkSpot(reg.get<Thing>(building).def)) {
+        return false;
+    }
+    if (const Footprint* fp = reg.try_get<Footprint>(building)) {
+        out = workSpotOf(fp->rect(), fp->rotation);
+        return true;
+    }
+    if (const ConstructionSite* site = reg.try_get<ConstructionSite>(building); site != nullptr && !site->floor.valid()) {
+        out = workSpotOf(site->rect(), site->rotation);
+        return true;
+    }
+    return false;
+}
+
+bool Construction::useCell(Entity building, CellPos from, CellPos& out) const {
+    const entt::registry& reg = things_.registry();
+    CellPos spot;
+    if (workSpotOf(building, spot) && map_.inBounds(spot) && map_.walkable(spot) && map_.regions().canReach(from, spot)) {
+        const Entity there = siteAt(spot);
+        if (there == kNoEntity || isFloorPlan(there) || !constructionBlocksSpot(defs_.get(reg.get<Thing>(there).def))) {
+            out = spot;
+            return true;
+        }
+    }
+    const Footprint* fp = reg.valid(building) ? reg.try_get<Footprint>(building) : nullptr;
+    return fp != nullptr && workCell(fp->rect(), from, out);
+}
 
 bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) const {
     bool found = false;

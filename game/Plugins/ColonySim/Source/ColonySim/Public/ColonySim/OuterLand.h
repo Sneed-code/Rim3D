@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Map.h"
 
 #include <array>
 #include <cstdint>
@@ -45,6 +46,12 @@ struct OuterLandSettings {
     double lakeFromM = 40.0;
     double lakeReach = 0.6;
     double riverWanderM = 60.0;
+    // Regions (sneed 2026-12-07, docs/design/outer-land.md "Regions"): out to regionFullM the land is more of the map's
+    // own generated country (Map::genField: its plain, hills, rock tops, lakes, beaches, woods and clearings), fading into
+    // the world's far land by regionFadeM. With it the map's edge blends in over regionEdgeBlendM, not edgeBlendM.
+    double regionFullM = 6000.0;
+    double regionFadeM = 9000.0;
+    double regionEdgeBlendM = 60.0;
 };
 
 // The ground at a point. Heights in metres in the same frame as Map::groundHeight (no curvature: see curvatureDrop).
@@ -128,6 +135,9 @@ private:
     Near nearAt(double x, double y, double& outside, int& side, double& along) const;
     Near sideAt(int side, double along) const;
     Far farAt(double x, double y, double outside) const;
+    // The map's own country there (regions), as a Far, its share against the far land and a lake's surface (NaN for
+    // none); false past the regions or without a generator field.
+    bool regionAt(double x, double y, double outside, Far& out, double& share, float& lake) const;
     void tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const;
     OuterLandPoint mapPoint(int x, int y) const;
 
@@ -140,6 +150,7 @@ private:
     float edgeTrees_ = 0.0f;  // the edge's mean tree share
     float edgeFertility_ = 1.0f;
     std::array<Side, 4> sides_;
+    MapGenField region_;  // the map's generator, to go on past the edge (regions)
 
     // The world round the start tile, copied (5 x 5 tiles about it, wrapping east-west, clamped at the poles).
     bool hasWorld_ = false;

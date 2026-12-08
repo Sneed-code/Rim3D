@@ -116,6 +116,15 @@ per tool, its origin at the grip.
 Not yet: colonists don't fetch a loose toolkit by themselves (it is handed over, or taken with the inventory); tools don't
 wear out.
 
+## Welding, dust (sneed 2026-12-07 "base work 2")
+
+The snapshot's `welding`: a frame of Metallic stuff past WorkTools `weldFrom` (0.5) of its work, repairing a metal
+building, or the toolkit's blowtorch at a smithy. Cosmetic only, toolkit or not: Unreal draws the blowtorch in the fist
+(kneeling for low work), a **welding mask** (Codex `WeldingMask`, placed by WorkTools `weldingMask` from the head bone)
+with the worn headgear hidden until the welding stops (the apparel itself never changes), sparks (the Codex spark shower)
+and a flickering blue-white light at the flame; USoundSubsystem loops `Work_Blowtorch` (freesound 79577/79576, CC-BY).
+Building, digging and mining kick up a puff of dust (`AddSurfaceImpact`) at the work every 0.8 to 1.5 s.
+
 ## Not yet (Mineaxes)
 
 - Proper building clips (hammering at a wall, kneeling to hammer): Mixamo's packs have none; the axe and hack blows stand

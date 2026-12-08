@@ -24,9 +24,20 @@ namespace
 	const FName BodyCarryChest(TEXT("spine_03"));
 	const FName BodyCarryNeck(TEXT("neck_01"));
 	const FName BodyCarryPelvis(TEXT("pelvis"));
-	/** How far behind the carrier's chest (out from its back) the carried chest goes, and how far up its spine (cm, 1.0 body). */
-	constexpr float BodyCarryBack = 23.0f;
-	constexpr float BodyCarryUp = 3.0f;
+	/** Over the shoulder (sneed 2026-12-07, a fireman's carry): the carried belly lies on the carrier's right shoulder,
+	 *  its pelvis there, its chest hanging behind the carrier's back, head down, its back to the camera. Offsets from the
+	 *  carrier's chest bone (cm, 1.0 body): the carried chest this far behind the back (more behind a worn pack), up and
+	 *  to the right; the carried pelvis up on the shoulder. */
+	constexpr float BodyCarryBack = 24.0f;
+	constexpr float BodyCarryUp = 6.0f;
+	constexpr float BodyCarrySide = 13.0f;
+	constexpr float BodyCarryPelvisUp = 36.0f;
+	constexpr float BodyCarryPelvisAhead = 6.0f;
+	/** A worn pack (a jump pack): the carried body rides on its outer side, this far off it (cm). */
+	constexpr float BodyCarryPackGap = 6.0f;
+	/** Real weight (sneed 2026-12-07: "like it has 0 weight"): limbs swing heavily and settle instead of flailing. */
+	constexpr float BodyCarryLinearDamping = 0.8f;
+	constexpr float BodyCarryAngularDamping = 5.0f;
 	/** Further than this (cm) from where it should be, the carried body is moved there at once (a teleport, a load). */
 	constexpr float BodyCarrySnap = 150.0f;
 	/** A carry the sim gives no lift time for (a fighter dragging a friend, a corpse): this long to get it up (s). */
@@ -133,11 +144,11 @@ float UBodyCarrySubsystem::CarrierBend(const colony::ThingView& View)
 	switch (View.carryPhase)
 	{
 	case 1:  // lifting: down to the body, then up with it on the back
-		return S < 0.45f ? FMath::Lerp(12.0f, 62.0f, BodyCarryEase(S / 0.45f)) : FMath::Lerp(62.0f, 36.0f, BodyCarryEase((S - 0.45f) / 0.55f));
+		return S < 0.45f ? FMath::Lerp(12.0f, 62.0f, BodyCarryEase(S / 0.45f)) : FMath::Lerp(62.0f, 14.0f, BodyCarryEase((S - 0.45f) / 0.55f));
 	case 3:  // laying: down with it, then straightening as it slides off
-		return S < 0.6f ? FMath::Lerp(36.0f, 64.0f, BodyCarryEase(S / 0.6f)) : FMath::Lerp(64.0f, 24.0f, BodyCarryEase((S - 0.6f) / 0.4f));
+		return S < 0.6f ? FMath::Lerp(14.0f, 64.0f, BodyCarryEase(S / 0.6f)) : FMath::Lerp(64.0f, 24.0f, BodyCarryEase((S - 0.6f) / 0.4f));
 	default:
-		return 36.0f;
+		return 14.0f;  // a fireman's carry stands nearly straight, the weight over the shoulder
 	}
 }
 
@@ -160,16 +171,15 @@ FQuat UBodyCarrySubsystem::ChestRotation(const ASimPawnActor& Carried, const FVe
 	return Want * Local.Inverse() * ChestRest;
 }
 
-bool UBodyCarrySubsystem::BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out) const
+bool UBodyCarrySubsystem::CarrierFrame(const ASimPawnActor& Carrier, FVector& Chest, FVector& Up, FVector& Front, FVector& Right) const
 {
-	// The carrier's own mannequin (it drives the MakeHuman body): the line of its bent spine and the way its back faces.
 	const USkeletalMeshComponent* Mesh = Carrier.GetBody();
 	if (!Mesh || Mesh->GetBoneIndex(BodyCarryChest) == INDEX_NONE)
 	{
 		return false;
 	}
-	const FVector Chest = Mesh->GetSocketLocation(BodyCarryChest);
-	FVector Up = FVector::UpVector;
+	Chest = Mesh->GetSocketLocation(BodyCarryChest);
+	Up = FVector::UpVector;
 	if (Mesh->GetBoneIndex(BodyCarryNeck) != INDEX_NONE && Mesh->GetBoneIndex(BodyCarryPelvis) != INDEX_NONE)
 	{
 		const FVector Spine = Mesh->GetSocketLocation(BodyCarryNeck) - Mesh->GetSocketLocation(BodyCarryPelvis);
@@ -179,11 +189,58 @@ bool UBodyCarrySubsystem::BackFrame(const ASimPawnActor& Carrier, const ASimPawn
 		}
 	}
 	const FVector Forward = Carrier.GetActorForwardVector();
-	FVector Back = -(Forward - Up * FVector::DotProduct(Forward, Up));
-	Back = Back.IsNearlyZero() ? -Forward : Back.GetSafeNormal();
+	Front = Forward - Up * FVector::DotProduct(Forward, Up);
+	Front = Front.IsNearlyZero() ? Forward : Front.GetSafeNormal();
+	Right = FVector::CrossProduct(Up, Front).GetSafeNormal();
+	return true;
+}
+
+float UBodyCarrySubsystem::PackDepth(const ASimPawnActor& Carrier, const FVector& Chest, const FVector& Front)
+{
+	// How far a worn back pack (its model, a jump pack) stands out behind the chest bone, past the plain back.
+	float Furthest = 0.0f;
+	const TArray<TObjectPtr<UMeshComponent>>& Meshes = Carrier.GetWornMeshes();
+	const TArray<uint32>& Items = Carrier.GetWornMeshItems();
+	for (int32 I = 0; I < Meshes.Num() && I < Items.Num(); ++I)
+	{
+		const FString* Cut = Carrier.GetGarmentCuts().Find(Items[I]);
+		const UMeshComponent* Pack = Meshes[I].Get();
+		if (!Cut || *Cut != TEXT("BackProp") || !Pack || !Pack->IsVisible())
+		{
+			continue;
+		}
+		const FBox Box = Pack->Bounds.GetBox();
+		for (int32 K = 0; K < 8; ++K)
+		{
+			const FVector Corner(K & 1 ? Box.Max.X : Box.Min.X, K & 2 ? Box.Max.Y : Box.Min.Y, K & 4 ? Box.Max.Z : Box.Min.Z);
+			Furthest = FMath::Max(Furthest, static_cast<float>(FVector::DotProduct(Chest - Corner, Front)));
+		}
+	}
+	return Furthest;
+}
+
+bool UBodyCarrySubsystem::BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out, FVector* OutPelvis) const
+{
+	FVector Chest, Up, Front, Right;
+	if (!CarrierFrame(Carrier, Chest, Up, Front, Right))
+	{
+		return false;
+	}
 	const float Scale = Carrier.GetBodyScale();
-	// Back to back: the carried chest against the carrier's back, its front facing away, its head up the same spine.
-	Out = FTransform(ChestRotation(Carried, Back, Up), Chest + Back * (BodyCarryBack * Scale) + Up * (BodyCarryUp * Scale));
+	// Behind a worn pack the body lies on the pack's outer side ("attached to the back of that"), else on the back.
+	const float Back = FMath::Max(BodyCarryBack * Scale, PackDepth(Carrier, Chest, Front) + BodyCarryPackGap * Scale);
+	const FVector Pelvis = Chest + (Up * BodyCarryPelvisUp + Right * BodyCarrySide + Front * BodyCarryPelvisAhead) * Scale;
+	const FVector ChestAt = Chest - Front * Back + (Up * BodyCarryUp + Right * BodyCarrySide) * Scale;
+	// Head down the carrier's back: the carried body's "up" (pelvis to head) runs from the shoulder down behind; its front
+	// (belly) faces the carrier, so its back faces whoever stands behind.
+	const FVector HeadWay = (ChestAt - Pelvis).GetSafeNormal(UE_SMALL_NUMBER, -Up);
+	FVector Belly = Front - HeadWay * FVector::DotProduct(Front, HeadWay);
+	Belly = Belly.IsNearlyZero() ? Front : Belly.GetSafeNormal();
+	Out = FTransform(ChestRotation(Carried, Belly, HeadWay), ChestAt);
+	if (OutPelvis)
+	{
+		*OutPelvis = Pelvis;
+	}
 	return true;
 }
 
@@ -222,9 +279,25 @@ bool UBodyCarrySubsystem::Begin(FCarry& Carry)
 	Joint->SetLinearYLimit(ELinearConstraintMotion::LCM_Locked, 0.0f);
 	Joint->SetLinearZLimit(ELinearConstraintMotion::LCM_Locked, 0.0f);
 	// The chest may sway a little; the arms, head and legs hang free from it by the ragdoll's own joints.
-	Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, 18.0f);
-	Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Limited, 18.0f);
-	Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Limited, 12.0f);
+	// The back holds still on the shoulder (sneed 2026-12-07: "they shouldn't have their back moving"); arms, head and legs
+	// hang from it by the ragdoll's own joints, heavily (damped) like a real body.
+	Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, 4.0f);
+	Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Limited, 4.0f);
+	Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Limited, 3.0f);
+	for (FBodyInstance* Body : Ragdoll->Bodies)
+	{
+		if (Body && Body->IsValidBodyInstance())
+		{
+			Carry.Damping.Add(FVector2f(Body->LinearDamping, Body->AngularDamping));
+			Body->LinearDamping = BodyCarryLinearDamping;
+			Body->AngularDamping = BodyCarryAngularDamping;
+			Body->UpdateDampingProperties();
+		}
+		else
+		{
+			Carry.Damping.Add(FVector2f(-1.0f, -1.0f));
+		}
+	}
 	Joint->SetConstrainedComponents(Anchor, NAME_None, Ragdoll, BodyCarryChest);
 
 	Carry.Anchor = Anchor;
@@ -237,80 +310,67 @@ bool UBodyCarrySubsystem::Begin(FCarry& Carry)
 	return true;
 }
 
-void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip)
+void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip, const FVector& PelvisAt)
 {
 	ASimPawnActor* Carrier = Carry.Carrier.Get();
 	ASimPawnActor* Carried = Carry.Carried.Get();
 	USkeletalMeshComponent* Ragdoll = Carried ? Carried->GetBody() : nullptr;
-	const USkeletalMeshComponent* Frame = Carrier ? Carrier->GetBody() : nullptr;
-	if (!Carrier || !Ragdoll || !Frame || Frame->GetBoneIndex(BodyCarryChest) == INDEX_NONE || !Holder)
+	FVector Chest, Up, Front, Right;
+	if (!Carrier || !Ragdoll || !Holder || !CarrierFrame(*Carrier, Chest, Up, Front, Right))
 	{
 		return;
 	}
 	const float Scale = Carrier->GetBodyScale();
-	const FVector Chest = Frame->GetSocketLocation(BodyCarryChest);
-	FVector Up = FVector::UpVector;
-	if (Frame->GetBoneIndex(BodyCarryNeck) != INDEX_NONE && Frame->GetBoneIndex(BodyCarryPelvis) != INDEX_NONE)
-	{
-		Up = (Frame->GetSocketLocation(BodyCarryNeck) - Frame->GetSocketLocation(BodyCarryPelvis)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	}
-	const FVector Right = Carrier->GetActorRightVector();
-	FVector Front = Carrier->GetActorForwardVector() - Up * FVector::DotProduct(Carrier->GetActorForwardVector(), Up);
-	Front = Front.GetSafeNormal(UE_SMALL_NUMBER, Carrier->GetActorForwardVector());
 
-	// The carrier's hands just in front of its shoulders, elbows down and out: holding the wrists hooked over them.
+	// The carrier's right arm wraps the carried legs just in front of its shoulder (a fireman's carry); the left hand is free.
 	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(*Carrier);
 	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
-	FVector HandAt[2];
-	for (int32 Side = 0; Side < 2; ++Side)
+	const FVector HandAt = Chest + (Up * 8.0f + Right * 17.0f + Front * 20.0f) * Scale;
+	if (Anim)
 	{
-		const float Sign = Side == 1 ? 1.0f : -1.0f;
-		HandAt[Side] = Chest + (Up * 15.0f + Right * (Sign * 16.0f) + Front * 11.0f) * Scale;
-		const FVector Elbow = Chest + (Front * 30.0f + Right * (Sign * 30.0f) - Up * 14.0f) * Scale;
-		if (Anim)
-		{
-			const FTransform MeshWorld = Mesh->GetComponentTransform();
-			if (Side == 1)
-			{
-				Anim->SetRightHandReach(Grip, MeshWorld.InverseTransformPosition(HandAt[Side]), MeshWorld.InverseTransformPosition(Elbow));
-			}
-			else
-			{
-				Anim->SetLeftHandReach(Grip, MeshWorld.InverseTransformPosition(HandAt[Side]), MeshWorld.InverseTransformPosition(Elbow));
-			}
-			Carry.bHands = true;
-		}
+		const FVector Elbow = Chest + (Front * 14.0f + Right * 32.0f - Up * 16.0f) * Scale;
+		const FTransform MeshWorld = Mesh->GetComponentTransform();
+		Anim->SetRightHandReach(Grip, MeshWorld.InverseTransformPosition(HandAt), MeshWorld.InverseTransformPosition(Elbow));
+		Anim->SetLeftHandReach(0.0f, FVector::ZeroVector, FVector::ZeroVector);
+		Carry.bHands = true;
 	}
 
-	// The carried wrists over those hands. Back to back its left hand comes over the carrier's right shoulder.
-	for (int32 Side = 0; Side < 2; ++Side)
+	// The knees in the crook of that arm, the pelvis on the shoulder. Each held by a soft joint made where the bone is now
+	// and drawn to its place as the grip closes: no jump.
+	const FName Bones[BodyCarryHooks] = {FName(TEXT("calf_l")), FName(TEXT("calf_r")), BodyCarryPelvis};
+	const FVector Targets[BodyCarryHooks] = {HandAt - Right * (5.0f * Scale) + Up * (4.0f * Scale), HandAt + Right * (5.0f * Scale) + Up * (4.0f * Scale), PelvisAt};
+	for (int32 Side = 0; Side < BodyCarryHooks; ++Side)
 	{
-		const bool bCarriedRight = Side == 0;  // the carrier's left hand holds the carried right wrist
-		const FTransform At(FQuat::Identity, HandAt[Side] + Up * (3.0f * Scale));
 		USphereComponent* Hook = Carry.Hook[Side].Get();
 		UPhysicsConstraintComponent* HookJoint = Carry.HookJoint[Side].Get();
 		if (Grip > 0.5f && !HookJoint)
 		{
-			const FName Bone = BodyCarryHandBone(*Ragdoll, bCarriedRight);
-			if (Bone.IsNone())
+			FName Bone = Bones[Side];
+			const FBodyInstance* Body = Ragdoll->GetBodyInstance(Bone);
+			if ((!Body || !Body->IsValidBodyInstance()) && Side < 2)
+			{
+				Bone = Side == 0 ? FName(TEXT("thigh_l")) : FName(TEXT("thigh_r"));  // physics assets differ
+				Body = Ragdoll->GetBodyInstance(Bone);
+			}
+			if (!Body || !Body->IsValidBodyInstance())
 			{
 				continue;
 			}
-			// Made where the wrist is now, then drawn softly to the hand: no jump.
-			const FTransform WristNow(FQuat::Identity, Ragdoll->GetSocketLocation(Bone));
-			Hook = BodyCarryPoint(*Holder, WristNow);
+			const FTransform BoneNow(FQuat::Identity, Ragdoll->GetSocketLocation(Bone));
+			Hook = BodyCarryPoint(*Holder, BoneNow);
 			HookJoint = NewObject<UPhysicsConstraintComponent>(Holder);
 			HookJoint->SetMobility(EComponentMobility::Movable);
 			HookJoint->RegisterComponent();
-			HookJoint->SetWorldTransform(WristNow);
+			HookJoint->SetWorldTransform(BoneNow);
 			HookJoint->SetDisableCollision(true);
 			FConstraintProfileProperties& Profile = HookJoint->ConstraintInstance.ProfileInstance;
 			Profile.LinearLimit.bSoftConstraint = true;
-			Profile.LinearLimit.Stiffness = 500.0f;
-			Profile.LinearLimit.Damping = 60.0f;
-			HookJoint->SetLinearXLimit(ELinearConstraintMotion::LCM_Limited, 4.0f);
-			HookJoint->SetLinearYLimit(ELinearConstraintMotion::LCM_Limited, 4.0f);
-			HookJoint->SetLinearZLimit(ELinearConstraintMotion::LCM_Limited, 4.0f);
+			Profile.LinearLimit.Stiffness = Side == 2 ? 2000.0f : 700.0f;
+			Profile.LinearLimit.Damping = Side == 2 ? 200.0f : 80.0f;
+			const float Slack = Side == 2 ? 2.0f : 4.0f;
+			HookJoint->SetLinearXLimit(ELinearConstraintMotion::LCM_Limited, Slack);
+			HookJoint->SetLinearYLimit(ELinearConstraintMotion::LCM_Limited, Slack);
+			HookJoint->SetLinearZLimit(ELinearConstraintMotion::LCM_Limited, Slack);
 			HookJoint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Free, 0.0f);
 			HookJoint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Free, 0.0f);
 			HookJoint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Free, 0.0f);
@@ -332,9 +392,8 @@ void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip)
 		}
 		if (Hook && HookJoint)
 		{
-			// Eased from where the wrist was taken towards the hand as the grip closes.
 			const FVector From = Hook->GetComponentLocation();
-			Hook->SetWorldLocation(FMath::Lerp(From, At.GetLocation(), FMath::Clamp(Grip, 0.25f, 1.0f)));
+			Hook->SetWorldLocation(FMath::Lerp(From, Targets[Side], FMath::Clamp(Grip, 0.25f, 1.0f)));
 		}
 	}
 }
@@ -347,7 +406,8 @@ void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierVi
 	USkeletalMeshComponent* Ragdoll = Carried ? Carried->GetBody() : nullptr;
 	USimSubsystem* Bridge = BridgeSource.Get();
 	FTransform Back;
-	if (!Carrier || !Anchor || !Ragdoll || !Bridge || !BackFrame(*Carrier, *Carried, Back))
+	FVector PelvisAt = FVector::ZeroVector;
+	if (!Carrier || !Anchor || !Ragdoll || !Bridge || !BackFrame(*Carrier, *Carried, Back, &PelvisAt))
 	{
 		return;
 	}
@@ -424,12 +484,12 @@ void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierVi
 
 	// The grip closes near the top of the lift and opens early in the lay.
 	const float Grip = FMath::Clamp((Carry.Lift - 0.7f) / 0.3f, 0.0f, 1.0f) * (1.0f - FMath::Clamp(Carry.Lay / 0.35f, 0.0f, 1.0f));
-	UpdateHooks(Carry, Grip);
+	UpdateHooks(Carry, Grip, PelvisAt);
 }
 
 void UBodyCarrySubsystem::End(FCarry& Carry)
 {
-	for (int32 Side = 0; Side < 2; ++Side)
+	for (int32 Side = 0; Side < BodyCarryHooks; ++Side)
 	{
 		if (UPhysicsConstraintComponent* HookJoint = Carry.HookJoint[Side].Get())
 		{
@@ -455,6 +515,16 @@ void UBodyCarrySubsystem::End(FCarry& Carry)
 		if (USkeletalMeshComponent* Ragdoll = Carried->GetBody(); Ragdoll && Carried->IsRagdoll())
 		{
 			Ragdoll->SetCollisionProfileName(TEXT("Ragdoll"));
+			for (int32 I = 0; I < Ragdoll->Bodies.Num() && I < Carry.Damping.Num(); ++I)
+			{
+				FBodyInstance* Body = Ragdoll->Bodies[I];
+				if (Body && Body->IsValidBodyInstance() && Carry.Damping[I].X >= 0.0f)
+				{
+					Body->LinearDamping = Carry.Damping[I].X;
+					Body->AngularDamping = Carry.Damping[I].Y;
+					Body->UpdateDampingProperties();
+				}
+			}
 			// It settles where it was laid: the floor under it there now.
 			Carried->ResetRagdollFloor(true);
 			Ragdoll->WakeAllRigidBodies();

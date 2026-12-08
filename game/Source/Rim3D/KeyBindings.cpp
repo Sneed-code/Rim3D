@@ -34,14 +34,14 @@ namespace
 			{ERim3DAction::Sprint, TEXT("Sprint"), TEXT("Sprint (on / off)"), TEXT("Moving"), EKeys::LeftShift},
 			{ERim3DAction::Jump, TEXT("Jump"), TEXT("Jump"), TEXT("Moving"), EKeys::T},
 			{ERim3DAction::RollDash, TEXT("RollDash"), TEXT("Dive (roll)"), TEXT("Moving"), EKeys::SpaceBar},
-			{ERim3DAction::JetPack, TEXT("JetPack"), TEXT("Jump pack burst to the crosshair"), TEXT("Moving"), EKeys::K},
+			{ERim3DAction::JetPack, TEXT("JetPack"), TEXT("Jump pack: aim a leap (left click to go)"), TEXT("Moving"), EKeys::K},
 			{ERim3DAction::FlyUp, TEXT("FlyUp"), TEXT("Up (riding a drone)"), TEXT("Riding"), EKeys::Z},
 			{ERim3DAction::FlyDown, TEXT("FlyDown"), TEXT("Down (riding a drone)"), TEXT("Riding"), EKeys::X},
 			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (riding a drone)"), TEXT("Riding"), EKeys::E},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
 			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},
-			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::U},
+			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::R},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
 			{ERim3DAction::SwitchWeapon, TEXT("SwitchWeapon"), TEXT("Switch weapon"), TEXT("Fighting"), EKeys::Q},
 			{ERim3DAction::Reload, TEXT("Reload"), TEXT("Reload"), TEXT("Fighting"), EKeys::R},
@@ -63,6 +63,7 @@ namespace
 			{ERim3DAction::EventsWindow, TEXT("EventsWindow"), TEXT("Events: the narrator, what raids scale to, recent events"), TEXT("Other"), EKeys::L},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
 			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Roofs, ceilings and upper floors in the overseer view (show / hide)"), TEXT("View"), EKeys::Backslash},
+			{ERim3DAction::ToggleResources, TEXT("ToggleResources"), TEXT("Resource outlines in the overseer view: ore and geysers blue, things to grab red, gear yellow (show / hide)"), TEXT("View"), EKeys::U},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
 			{ERim3DAction::FreeHandGrip, TEXT("FreeHandGrip"), TEXT("Grip (hold)"), TEXT("Free hand"), EKeys::LeftMouseButton},
 			{ERim3DAction::FreeHandLook, TEXT("FreeHandLook"), TEXT("Look around (hold)"), TEXT("Free hand"), EKeys::RightMouseButton},
@@ -123,6 +124,7 @@ namespace
 				const TCHAR* Id;
 				FKey Old;
 			} KeyBindMoved[] = {
+				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},  // sneed 2026-12-07: rescue is R
 				{ERim3DAction::Jump, TEXT("Jump"), EKeys::SpaceBar},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::MiddleMouseButton},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::T},
@@ -393,6 +395,27 @@ namespace Rim3DKeys
 		}
 	}
 
+	// sneed 2026-12-07: "hide the point on centre of vision when I am controlling a pawn ... the dot should only show when I am
+	// wielding / aiming a ranged weapon". This puts it back always.
+	bool IsAlwaysCrosshairEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("AlwaysCrosshair"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetAlwaysCrosshairEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("AlwaysCrosshair"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsCapturing()
 	{
 		return GKeyBindCapture.IsValid();
@@ -418,6 +441,11 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Lock the camera on your focus with a gun in hand too (melee and fists always do)", &bRangedCamera))
 		{
 			SetRangedFocusCameraEnabled(bRangedCamera);
+		}
+		bool bAlwaysDot = IsAlwaysCrosshairEnabled();
+		if (ImGui::Checkbox("Show the centre dot without a ranged weapon too (off: only with a gun or bow in hand)", &bAlwaysDot))
+		{
+			SetAlwaysCrosshairEnabled(bAlwaysDot);
 		}
 		ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Click a key, then press the new one. Esc cancels.");
 		FString LastGroup;

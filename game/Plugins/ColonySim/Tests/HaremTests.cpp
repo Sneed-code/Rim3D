@@ -171,6 +171,12 @@ TEST_CASE("Libido: fills in three days, Sexually Frustrated at full, and none fo
     CHECK(snap.find(pawn)->libido == doctest::Approx(1.0f));
     reg.get<Colonist>(pawn).age = 15;
     CHECK(sim.social().libido(pawn) < 0.0f);
+    // The protagonist has no libido need at all (sneed 2026-12-07).
+    reg.get<Colonist>(pawn).age = 30;
+    CHECK(sim.social().libido(pawn) >= 0.0f);
+    reg.get<Colonist>(pawn).protagonist = true;
+    CHECK(sim.social().libido(pawn) < 0.0f);
+    CHECK_FALSE(sim.social().sexuallyFrustrated(pawn));
 }
 
 TEST_CASE("Libido: no lovin at 0; lovin drops it 40%, a harem 20%") {

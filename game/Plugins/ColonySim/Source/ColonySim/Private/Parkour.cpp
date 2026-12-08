@@ -579,7 +579,7 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
 }
 
 bool ParkourSystem::startClimb(Entity pawn, const Position& pos, float fromZ, float ux, float uy, float speed,
-                               const ParkourColumn& top, float edge, int64_t now) {
+                               const ParkourColumn& top, float edge, int64_t now, bool apply) {
     const float rise = top.z - fromZ;
     if (rise < rules_.mantleMinM || rise > rules_.climbMaxM) {
         return false;
@@ -611,6 +611,9 @@ bool ParkourSystem::startClimb(Entity pawn, const Position& pos, float fromZ, fl
         if (!pawnFitsAt(map_, x1, y1, kPawnRadius * 0.5f, top.level)) {
             return false;
         }
+    }
+    if (!apply) {
+        return true;
     }
     entt::registry& reg = things_.registry();
     Traverse t;
@@ -996,6 +999,50 @@ bool ParkourSystem::pushed(Entity pawn, float wantX, float wantY, float gotX, fl
     return startClimb(pawn, pos, standZ, ux, uy, want, col, edge, now_);
 }
 
+bool ParkourSystem::climbAhead(Entity pawn, float fx, float fy, bool apply) {
+    entt::registry& reg = things_.registry();
+    if (!rules_.enabled || !reg.valid(pawn) || !reg.all_of<Position>(pawn) || reg.any_of<Traverse, Hang>(pawn) ||
+        health_.incapacitated(pawn)) {
+        return false;
+    }
+    const float len = std::sqrt(fx * fx + fy * fy);
+    if (!std::isfinite(len) || len < 1.0e-4f) {
+        return false;
+    }
+    // Straight at the nearest side: the face is the next cell that way.
+    int nx = 0;
+    int ny = 0;
+    if (std::abs(fx) >= std::abs(fy)) {
+        nx = fx > 0.0f ? 1 : -1;
+    } else {
+        ny = fy > 0.0f ? 1 : -1;
+    }
+    if ((static_cast<float>(nx) * fx + static_cast<float>(ny) * fy) / len < 0.5f) {
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const CellPos here = cellOf(pos);
+    const CellPos face{here.x + nx, here.y + ny, pos.level};
+    if (!map_.inBounds(face)) {
+        return false;
+    }
+    const float edge = distanceToCell(pos.x, pos.y, static_cast<float>(nx), static_cast<float>(ny), face.x, face.y);
+    if (edge > kPawnRadius + 0.75f) {
+        return false;  // too far from the face to reach it
+    }
+    const ParkourColumn col = column(face.x, face.y, pos.level);
+    if (col.kind != ParkourColumn::Kind::Surface) {
+        return false;
+    }
+    const Perch* perch = reg.try_get<Perch>(pawn);
+    const float standZ = perch != nullptr ? perch->z : map_.heightAt(pos.x, pos.y, pos.level);
+    if (col.z - standZ < rules_.mantleMinM) {
+        return false;
+    }
+    const float speed = rules_.pushMinSpeed / kParkourStepsPerSecond;
+    return startClimb(pawn, pos, standZ, static_cast<float>(nx), static_cast<float>(ny), speed, col, edge, now_, apply);
+}
+
 bool ParkourSystem::jump(Entity pawn, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
@@ -1053,8 +1100,10 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
     const float uy = dy / len;
     len = std::min(len, spec.range);
     const float ceiling = fromZ + spec.maxRise;
-    // From the furthest spot back toward the pawn: the first one it can land on with a way there it can clear.
-    for (float d = len; d >= 1.0f; d -= 0.5f) {
+    // From the furthest spot back toward the pawn: the first one it can land on with a way there it can clear. A long leap
+    // (a heroic leap across the map) tries at most ~80 spots, each checked along the whole way.
+    const float back = std::max(0.5f, len / 80.0f);
+    for (float d = len; d >= 1.0f; d -= back) {
         const float px = pos.x + ux * d;
         const float py = pos.y + uy * d;
         int lv = 0;
@@ -1071,7 +1120,7 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
             continue;
         }
         // The arc over everything under the way: what stands there (its top) must stay `clearance` under the feet.
-        float arc = spec.minArc;
+        float arc = std::max(spec.minArc, std::min(spec.maxRise, d * spec.arcPerMetre));
         bool blocked = false;
         const int samples = std::max(2, static_cast<int>(d / 0.5f));
         for (int i = 1; i < samples; ++i) {
@@ -1093,6 +1142,9 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
             continue;
         }
         const float flightSeconds = std::max(0.6f, std::max(d / std::max(1.0f, spec.speed), 2.0f * std::sqrt(2.0f * arc / rules_.gravity) * 0.6f));
+        if (flightSeconds > spec.maxSeconds) {
+            continue;  // not enough fuel to fly that far: a nearer spot
+        }
         Traverse t;
         t.kind = TraverseKind::Jet;
         t.landing = LandingKind::Crouch;

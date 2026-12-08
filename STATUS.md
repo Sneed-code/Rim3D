@@ -1,6 +1,68 @@
 # Status
 
-Updated 2026-12-07.
+Updated 2026-12-08.
+
+Bug fixes (sneed, 2026-12-08; Unreal only): **no crash going back to the title or backing out of the colony screen**
+(the ImGui overlay painted last frame's draw list after the level change had freed its mugshot/icon render targets;
+`Rim3D.cpp` now collapses the overlay from PreLoadMap until the new world has drawn a fresh frame). **Shot pawns never lift
+a hand to the wound** (the hit layer's patching hand reach is gone; patching is a slight bend, none for the head).
+**Strand hair**: steadier damping/friction while moving (`Pawns.StrandHairMoveDamping/MoveFriction`), settling eases out
+instead of dropping on every idle sway, wider stillness thresholds, always LOD 0 (Unreal's screen-size LOD swaps rebuilt the
+simulation), and armour garments (vests, flak, plate) grow the hair's collision up to 11 cm out so long hair lies on them.
+**No flicker**: part-built buildings' ghosts stand a hair outside the frame, see-through draw order fixed (zones, floor
+plans, plans, cursor ghost), footprint and blueprint part outlines inset so different colours never share an edge, the
+walking-view build cursor always uses the sim's ground pick, and the floor cursor ghost lies over the highest corner.
+
+Base work 2 (sneed, 2026-12-07; sim, Unreal, data, art steps; `areas.md` "Home", `work-tools.md` "Welding, dust",
+`controls.md`): **U in the overseer view shows resource outlines** (off at the start; the steam geyser is no longer
+outlined by default): blue for ore on rock faces and geysers, red for loose useful things outside stockpiles, yellow for
+guns, clothes and crafted things, drawn through jungle and walls. **Home area**: every cell within 10 of what you build
+or grow, updating itself; the area chip on a selected colonist is now a menu (Unrestricted, Home, your areas). **The
+protagonist has no libido.** **Sleeping pawns lie down**: 12 poses made in Blender (art step `sleep-poses`), each pawn
+picking one per day, on the ground or in a bed. **Mugshots stay while asleep** (just the Z over them). **Rescue is R**
+(over a downed friend), U went to the outlines. **Auto repair** button with an icon (on by default for what you build).
+**Welding**: metal frames from half way, metal repairs and the smithy blowtorch put a welding mask over the head (the
+real headgear only hidden), the blowtorch in hand, sparks, a flickering light and a blowtorch hiss; all building,
+digging and mining kicks up dust. **Wall ladder**: a new straight ladder, built only against a wall, steel (default) or
+wood, each its own Codex model; the old angled ladder stays in the data but is off the build menu.
+
+Ceilings and slanted roofs (sneed, 2026-12-07; sim, Unreal, data; `pitched-roofs.md`): the Structure tab has **Ceiling**,
+**Gable roof** and **Lean-to roof** next to the floors. A ceiling goes on top of walls and reaches 6 cells from a wall or
+column in a square; with nothing in reach it can't be planned. **Stairs poke a hole** in the ceiling over them. Roofs are
+dragged out on a ceiling (so at least one level up), in wood shingles or terracotta tiles (any stone), cheap; touching
+tiles make one roof whose ridge runs along its longer side, steeper on narrow houses (at most 3 m). Each tile is its own
+building; shells burst on the roof instead of in the room; when 51% of the ceiling under it is gone the whole roof falls;
+blown-out tiles and the ceiling under them are planned again while repair is on. Drawn with eaves, gable boards, trusses
+and a ridge cap, with Codex textures. **Stairs**: walking at them from the side now steers onto the foot and climbs.
+**T at a wall climbs it.** **A selected blueprint shows the same build tiles as the built thing** (build copy and the
+rest) plus Cancel.
+
+
+Carrying, jump pack, fire, explosives (sneed, 2026-12-07, part 1 of 2; sim, Unreal, data; `pawn-carry.md`,
+`aircraft.md`, `structure-damage.md`): **carried people ride over your right shoulder** (rescue U, capture Y, X), their
+back to the camera, on the outside of a worn jump pack; the back holds still and the arms, head and lower legs swing
+with real weight. Someone who was crawling now goes limp when lifted (they stayed glued in the crawl, spinning).
+**K aims a heroic leap**: a ring where you look, as far as you can see; left click leaps there over walls and cliffs (never
+through); the pack holds 200 s of air time. **J holsters your weapon**, always uses the right hand, palm forward.
+**Explosives** do 500% to trees and plants, 300% to structures, 80% to living people, 100% to mechanoids (corpses still
+tear whole). **Fire:** a burning body burns along the ground where it lies (no more flames floating over it); burnt
+ground is soft overlapping scorch marks instead of black squares. **Minigun** bursts no longer climb into the sky (its
+kicks were 1 degree a shot over 25 shots). **A shot on a helmet or armour rings like metal**, not flesh. A floor's hover
+box says what it is laid over ("Over soil"). Part 2 (tend toggle, clothes taint/strip/ownership, dress policies, weapon
+AI, tree damage marks) follows.
+Base work 1a (sneed, 2026-12-07; sim, Unreal, data; `construction.md` "Work spots", `sky.md` "Gas giant", `aiming.md`,
+`controls.md`, `codex-models.md` "Bullets in flight"): **production benches have a work spot** like RimWorld's: research
+benches, stoves, smithies, tailoring, machining and the rest are worked from one cell centred on their front, which turns
+with them and is drawn (a yellow square) on the build ghost and on a selected bench; nothing that blocks standing can go
+on it, and a bench can't be planned facing a wall. **The overseer camera turns and tilts again** (middle mouse drag,
+Q/E, Ctrl+W/S; tilt down to 8 degrees to look at the horizon) and **pans 10 km out** past the edge. **No dot in the
+middle of the screen** unless a ranged weapon is in hand (Settings > Controls puts it back always). **Bullets show
+again**: each streak is as long as its bullet flies in 0.03 s (a rifle's 6 m), so tracers read like RimWorld's hot lead;
+**charge weapons fire lasers**, green from your side and red from everyone else. **A gas giant in the sky** (Settings >
+Graphics, off by default, on/off at once): this world is its moon; it hangs still, goes through its phases each day,
+lights the night (about 520 lux at full) and eclipses the sun when it passes in front. **Past the map edge the home
+country carries on** (`outer-land.md` "Regions"): the same hills, rock, lakes, beaches and woods out to 6 km, fading into
+far land by 9 km, all computed on the fly with no extra loading; no ancient threats out there.
 
 Floors, inspect box and build keys (sneed 2026-12-07; sim, Unreal, data; `construction.md` "Floors", `ui-layout.md`,
 `controls.md`): **floors are drawn** (they never were, only roads): every laid floor is a thin tile in its own surface, wood

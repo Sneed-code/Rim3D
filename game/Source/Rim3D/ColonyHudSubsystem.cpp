@@ -1449,6 +1449,12 @@ void UColonyHudSubsystem::DrawHoverReadout(USimSubsystem& Bridge, float Scale)
 		++Stats.HoverFrames;
 		const colony::DefId Floor = Sim.floors().at(HoverCell);
 		ColonyHud::Title(Floor.valid() ? HudCapital(Sim.defs().get(Floor).label()) : FString(HudTerrainName(Map.terrain(HoverCell))));
+		if (Floor.valid() && Map.terrain(HoverCell) != colony::Terrain::UpperFloor)
+		{
+			// A floor laid over the ground says what it lies on too (sneed 2026-12-07: "it doesn't say soil, it just has
+			// what the thing is").
+			ColonyHud::Text(FString::Printf(TEXT("Over %s"), *FString(HudTerrainName(Map.terrain(HoverCell))).ToLower()));
+		}
 		if (!Map.walkable(HoverCell))
 		{
 			ColonyHud::Text(TEXT("Can't be walked on"));
@@ -1870,7 +1876,10 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 		}
 		// Only from the front of an upright pawn: lying in bed or downed, the camera saw the back of the head (a grey shape in
 		// the bar, PC 2026-11-24). The old picture stays until they are up again.
-		if (View.posture == colony::PawnPosture::Lie || View.downed)
+		// One who has never had a picture (asleep since the game began, sneed 2026-12-07: "when sleeping pawns dont show their
+		// mugshot, keep showing it") gets one now from in front of the face as it lies, and a proper one once up.
+		const bool bLying = View.posture == colony::PawnPosture::Lie || View.downed;
+		if (bLying && Shot->Target)
 		{
 			continue;
 		}
@@ -1882,7 +1891,7 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 		// A good picture: standing still and upright (not bent over a job, mid-stride or mid-swing), with its MakeHuman body
 		// built a few seconds ago (hair and face settled). Until then a first stand-in is taken once the body has had
 		// HudMugshotSettleSeconds, and taken again when they stand still (sneed 2026-11-27: every portrait close, head on).
-		bool bStill = View.posture == colony::PawnPosture::Stand && View.vx * View.vx + View.vy * View.vy <= 0.0004f &&
+		bool bStill = !bLying && View.posture == colony::PawnPosture::Stand && View.vx * View.vx + View.vy * View.vy <= 0.0004f &&
 			View.meleePhase == colony::MeleePhase::Ready && !View.meleeStunned;
 		// ... and the head up, looking straight ahead: one pose for every picture, Rusty's (sneed 2026-12-03: "Hawk's is
 		// bad, they are looking down"; she was bent over sowing, standing still). Within 12 degrees of level and of the body's
@@ -1967,7 +1976,10 @@ void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 			const FQuat HeadWorld = Mesh->GetBoneQuaternion(TEXT("head"), EBoneSpaces::WorldSpace);
 			const FVector FaceInComponent = Mesh->GetComponentQuat().Inverse().RotateVector(Actor->GetActorForwardVector());
 			FVector Face = HeadWorld.RotateVector(RefHead.GetRotation().Inverse().RotateVector(FaceInComponent));
-			Face.Z = 0.0f;
+			if (!bLying)
+			{
+				Face.Z = 0.0f;
+			}
 			if (Face.Normalize())
 			{
 				Forward = Face;

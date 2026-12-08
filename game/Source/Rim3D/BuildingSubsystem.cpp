@@ -141,6 +141,10 @@ namespace
 	}
 	constexpr float BldOverBuildingGrow = 1.14f;  // the ghost's width and depth over a wall
 	constexpr float BldOverBuildingLift = 1.03f;  // and its height
+	constexpr float BldFrameGhostGrow = 1.03f;  // a part-built building's ghost: width and depth over the frame
+	constexpr float BldFrameGhostLift = 1.01f;  // and its height
+	constexpr int32 BldFloorPlanSort = -1;  // see-through draw order: zone tiles -2, floor plans -1, building plans 0, the cursor's 1
+	constexpr int32 BldGhostSort = 0;
 
 	// A linked wall's base course and cap (L4): this much wider than the wall on each side, this high, and this shade of it.
 	constexpr float BldBaseLedgeCm = 4.0f;
@@ -583,7 +587,21 @@ bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos C
 			Base = FMath::Min(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level}));
 		}
 	}
-	const FVector Local((static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f) * 100.0f, (static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f) * 100.0f, Base * 100.0f);
+	FVector Local((static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f) * 100.0f, (static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f) * 100.0f, Base * 100.0f);
+	if (Look->bFloorPlan)
+	{
+		// A floor's ghost under the cursor lies where its plan will: just over the highest corner. At the lowest one its thin
+		// slab sat in uneven ground and flickered against it (sneed 2026-12-08; the plans themselves were fixed 2026-12-03).
+		float Top = Base;
+		for (int32 Y = Rect.minY; Y <= Rect.minY + Rect.sizeY; ++Y)
+		{
+			for (int32 X = Rect.minX; X <= Rect.minX + Rect.sizeX; ++X)
+			{
+				Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level}));
+			}
+		}
+		Local.Z = Top * 100.0f + 2.5f + 3.0f;
+	}
 	OutWorld = FTransform(FRotator(0.0, BldYawOf(Rot), 0.0), BuiltOrigin + Local);
 	return true;
 }
@@ -613,6 +631,8 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bConform = Category == "Building" && colony::groundFitOf(Def) == colony::GroundFit::Conform;
 		Look.bDeck = Category == "Building" && colony::bridgeKindOf(Def) != colony::BridgeKind::None;
 		Look.bDrawnElsewhere = !Def.text("visual.drawnBy").empty();
+		Look.bNoOutline = Def.flag("mapFeature");
+		Look.bFloorPlan = Def.flag("building.floorPlan");
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
 		Look.bPowered = Category == "Building" && Def.has("power");
 		if (Def.has("visual.cable"))
@@ -674,6 +694,17 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			{
 				KeepMeshes.Add(Look.ArtMesh);
 				Look.ArtScale = FMath::Clamp(static_cast<float>(Def.number("visual.scale", 1.0)), 0.1f, 10.0f);
+				Look.ArtAtCm = FVector(Def.numberAt("visual.meshAt", 0, 0.0), Def.numberAt("visual.meshAt", 1, 0.0), Def.numberAt("visual.meshAt", 2, 0.0)) * 100.0;
+				Look.ArtYaw = static_cast<float>(Def.number("visual.meshYaw", 0.0));
+				for (const std::string& StuffName : Def.keys("visual.stuffMesh"))
+				{
+					const std::string StuffPath = Def.text(("visual.stuffMesh." + StuffName).c_str());
+					if (UStaticMesh* StuffMesh = StuffPath.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(StuffPath.c_str())))
+					{
+						KeepMeshes.Add(StuffMesh);
+						Look.StuffMeshes.Add(UTF8_TO_TCHAR(StuffName.c_str()), StuffMesh);
+					}
+				}
 				if (!Look.bDoor)
 				{
 					Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f * Look.ArtScale;
@@ -848,6 +879,14 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 		// Frames and ghosts keep the plain shapes: the ghost material replaces only the first material of a mesh.
 		Look.All = Make(VisualMesh::EPartSet::All);
 		Look.Fixed = DefLook->ArtMesh;
+		if (Stuff.valid())
+		{
+			if (UStaticMesh* const* ForStuff = DefLook->StuffMeshes.Find(UTF8_TO_TCHAR(BuiltSim->defs().get(Stuff).defName().c_str())))
+			{
+				Look.Fixed = *ForStuff;
+			}
+		}
+		Look.bArt = true;
 	}
 	else
 	{
@@ -1319,6 +1358,10 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				{
 					ArtPlaced.SetScale3D(Placed.GetScale3D() * DefLook->ArtScale);
 				}
+				if (Look.bArt && (DefLook->ArtYaw != 0.0f || !DefLook->ArtAtCm.IsNearlyZero()))
+				{
+					ArtPlaced = FTransform(FRotator(0.0, DefLook->ArtYaw, 0.0), DefLook->ArtAtCm) * ArtPlaced;
+				}
 				if (Look.Fixed)
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
@@ -1369,13 +1412,16 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			}
 			case colony::ConstructionStage::Frame:
 			{
-				// The part-built building inside the ghost of the whole.
+				// The part-built building inside the ghost of the whole. The ghost stands a hair outside it: drawn on the
+				// same faces, it z-fought the part-built walls and flickered (sneed 2026-12-08).
 				FTransform Part = Placed;
 				Part.SetScale3D(FVector(1.0, 1.0, BldFrameScale(View)));
 				if (Look.All)
 				{
+					FTransform Ghost = Placed;
+					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
 					Add(LookId, BldAll, Look.All, false, false, true, Part);
-					Add(LookId, BldGhost, Look.All, true, false, false, Placed);
+					Add(LookId, BldGhost, Look.All, true, false, false, Ghost);
 				}
 				break;
 			}
@@ -1429,6 +1475,22 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	{
 		FBldBatch& Batch = Pair.Value;
 		UInstancedStaticMeshComponent* Component = GetComponent(Chunk, Pair.Key, Batch.Mesh, Batch.bGhost, Batch.bItem, Batch.bShadow, Batch.Override);
+		{
+			const int32 BatchDef = Pair.Key >= BldMovingKeyBase ? (Pair.Key - BldMovingKeyBase) / BldMaxMovingParts
+				: (Looks.IsValidIndex(Pair.Key / BldVariants) ? Looks[Pair.Key / BldVariants].DefValue : -1);
+			if (DefLooks.IsValidIndex(BatchDef) && DefLooks[BatchDef].bNoOutline)
+			{
+				Component->ComponentTags.AddUnique(TEXT("NoSeeThrough"));
+				Component->SetRenderCustomDepth(false);
+			}
+			// See-through ghosts draw in a fixed order: floor plans under building plans (sneed 2026-12-08: a plan with
+			// anything inside it flickered; overlapping see-through meshes were sorted by their bounds' distance, which
+			// swapped as the camera moved). Zone tiles are under both (UOrdersSubsystem).
+			if (Batch.bGhost)
+			{
+				Component->SetTranslucentSortPriority(DefLooks.IsValidIndex(BatchDef) && DefLooks[BatchDef].bFloorPlan ? BldFloorPlanSort : BldGhostSort);
+			}
+		}
 		const int32 First = Component->GetInstanceCount();
 		Component->AddInstances(Batch.Transforms, false, false, false);
 		if (Component->NumCustomDataFloats > WetnessShared::DamageDataIndex)

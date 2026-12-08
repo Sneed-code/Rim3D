@@ -1,0 +1,8 @@
+[
+  {
+    "defName": "AreaRules", "source": "ours (sneed 2026-12-07)",
+    "homeRadius": 10,
+    "ours": ["homeRadius"],
+    "notes": "Home area (docs/design/areas.md): cells within homeRadius of the colony's buildings and growing zones."
+  }
+]

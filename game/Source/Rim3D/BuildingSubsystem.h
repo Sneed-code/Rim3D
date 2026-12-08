@@ -159,6 +159,10 @@ private:
 		bool bDeck = false;
 		/** Drawn by a subsystem of its own (visual.drawnBy, e.g. "shuttle": UShuttleSubsystem), so not here. */
 		bool bDrawnElsewhere = false;
+		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
+		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
+		bool bNoOutline = false;
+		bool bFloorPlan = false;  // building.floorPlan: a floor's plan, a thin slab on the ground
 		/** Joins the walls, doors and rock beside it (visual.link, L4): drawn as a post with an arm to each, `LinkThicknessCm` thick. */
 		bool bLink = false;
 		float LinkThicknessCm = 50.0f;
@@ -187,6 +191,12 @@ private:
 		UStaticMesh* ArtMesh = nullptr;
 		/** Drawn this much bigger than made (defs visual.scale; the war-cluster buildings, briefed at 2 m). */
 		float ArtScale = 1.0f;
+		/** The model moved (cm, the building's own frame: x east, y north) and turned (degrees) from the footprint's middle
+		 *  (visual.meshAt, visual.meshYaw: the wall ladder, made centred and facing the other way, sits against its wall). */
+		FVector ArtAtCm = FVector::ZeroVector;
+		float ArtYaw = 0.0f;
+		/** Another model for some stuffs (visual.stuffMesh: {"WoodLog": path}), by the stuff's defName (the wall ladders). */
+		TMap<FString, UStaticMesh*> StuffMeshes;
 		/** A part that turns (visual.rotor: a wind turbine's blades), drawn with the def's own mesh only; its origin is the hub. */
 		UStaticMesh* RotorMesh = nullptr;
 		/** Where the hub is (cm) and the axis it turns about, in the building's own frame (x east, y north, z up). */
@@ -214,6 +224,8 @@ private:
 		/** Drawn over every slot of the sliding part: a door's own model in its stuff's surface (sneed 2026-12-07, wooden doors
 		 * were white); null keeps the model's materials. */
 		UMaterialInterface* SlidingMaterial = nullptr;
+		/** Fixed is the def's own model (or its stuff's), placed by ArtAtCm / ArtYaw. */
+		bool bArt = false;
 	};
 
 	/** One instance component and the instances put in it by the last rebuild of its chunk. */

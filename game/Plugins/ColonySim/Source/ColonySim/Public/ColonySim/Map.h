@@ -81,6 +81,39 @@ struct MapSettings {
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
 COLONY_API float mapHillShare(int hilliness);
 
+// The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
+// "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this
+// map's own thresholds, so the land past the edge goes on as more of this map's kind of land with no seam. Rivers,
+// wetlands, roads and everything on the ground (ore, ruins, plants) are the map's alone. Made by Map::genField; plain
+// numbers, so it can be sampled from any thread.
+struct MapGenLand {
+    float ground = 0.0f;  // metres, as Map::groundHeight
+    float rise = 0.0f;    // metres of hill over the plain
+    float rock = 0.0f;    // 0..1: bare rock (1 where the map would have a Rock cell), smoothed over a metre of rise
+    float waterTable = 0.0f;
+    Terrain terrain = Terrain::Soil;
+};
+class COLONY_API MapGenField {
+public:
+    bool valid() const { return valid_; }
+    MapGenLand at(double x, double y) const;
+
+private:
+    friend class Map;
+    bool valid_ = false;
+    uint64_t seed_ = 0;
+    float midX_ = 0.0f;
+    float midY_ = 0.0f;
+    float hillAtMap_ = 0.0f;
+    float lakeAtMap_ = 0.0f;
+    float rockAtMap_ = 0.0f;
+    float farHillAt_ = 0.0f;
+    float farLakeAt_ = 0.0f;
+    float farRockAt_ = 0.0f;
+    float width_ = 0.0f;
+    float height_ = 0.0f;
+};
+
 // The map grid: one flat array per layer, generated from a seed.
 //
 // The ground (level 0) is stored whole. Levels 1 to kLevels - 1 stack kLevelHeightM above it and
@@ -250,6 +283,9 @@ public:
     const LevelLink* levelLinkBetween(CellPos a, CellPos b) const;
     // Whether any stairs, ladder or wall climb starts or ends in the cell (a quick test before a scan).
     bool linkAt(CellPos c) const { return linkCells_.count(linkCellKey(c)) != 0; }
+    // The cell is over stairs or a ladder (the building one level down climbs: sneed 2026-12-07, stairs poke a hole in
+    // the ceiling). No ceiling goes there, and the open air of a stairwell doesn't open an upper room to the sky.
+    bool stairwell(CellPos c) const;
 
     // Wall climbing (docs/design/climbing.md): with a speed above 0, the outside face of every
     // full-height wall is a climb from the cell in front of it, under open air, up to the upper floor
@@ -441,6 +477,10 @@ public:
     uint64_t levelHash() const;
     bool geyser(CellPos c) const { return c.level == 0 && inBounds(c) && !geyser_.empty() && geyser_[static_cast<size_t>(index(c))] != 0; }
 
+    // The generator's country, to sample past the edge (MapGenField). Invalid for maps under 192 m (the old generator).
+    // Works out this map's hill, lake and rock thresholds again from the seed: a pass over the map (tens of ms).
+    MapGenField genField() const;
+
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
     // upper floor; else None. The cell must be in bounds.
@@ -569,6 +609,7 @@ private:
     float river_;
     float marsh_;
     float hills_;
+    bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
 };
 
 }  // namespace colony

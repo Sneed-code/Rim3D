@@ -158,6 +158,18 @@ std::vector<BuildMenuCategory> BuildPlanner::menu() const {
             BuildMenuCategory& target = categoryFor(also);
             target.entries.insert(target.entries.end(), floors.begin(), floors.end());
         }
+        // Ceilings and roofs sit next to the floors (sneed 2026-12-07: "a new thing in structure next to floor").
+        BuildMenuCategory& target = categoryFor(also);
+        std::vector<BuildMenuEntry> above;
+        std::vector<BuildMenuEntry> rest;
+        for (BuildMenuEntry& e : target.entries) {
+            const Def* d = e.floor || e.tool ? nullptr : defs.find("Things", e.defName);
+            const bool upper = d != nullptr && (d->flag("building.upperFloor") || d->has("building.pitchedRoof"));
+            (upper ? above : rest).push_back(std::move(e));
+        }
+        const auto firstFloor = std::find_if(rest.begin(), rest.end(), [](const BuildMenuEntry& e) { return e.floor; });
+        rest.insert(firstFloor, above.begin(), above.end());
+        target.entries = std::move(rest);
     }
     std::sort(out.begin() + static_cast<std::ptrdiff_t>(usual), out.end(),
               [](const BuildMenuCategory& a, const BuildMenuCategory& b) { return a.name < b.name; });

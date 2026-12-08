@@ -43,7 +43,8 @@ and any other view show every level. Console: `Levels.View N`, `Levels.Enable 0`
 
 ## Climbing in direct mode
 
-Walking into stairs or a ladder from the cell in front of their foot (or back towards them from the cell beyond
+Walking at stairs or a ladder from a cell beside their foot (or head) steers the walk onto that cell first, and then on up
+(sneed 2026-12-07: the climb only starts on that cell, so walking at the stairs' side did nothing). Walking into stairs or a ladder from the cell in front of their foot (or back towards them from the cell beyond
 their head, into the stairwell, floored or not), within about 45 degrees of their way, sends `ClimbCommand{pawn, dx, dy}`. The sim climbs the colonist
 as it climbs any pawn (at the link's share of its speed) and ignores `DirectMove` until it stands at the other end;
 the body stands still meanwhile, then takes the sim's place and level. The camera follows the drawn body up the slope.

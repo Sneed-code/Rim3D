@@ -1,4 +1,5 @@
 #include "FightSubsystem.h"
+#include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
 
@@ -34,7 +35,9 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 
 #include <imgui.h>
 
@@ -92,6 +95,14 @@ namespace
 	constexpr float FightEquipRangeM = 8.0f;
 	// Bullets that never report a hit are dropped after this long (real seconds) or this far (cm).
 	constexpr float FightTracerMaxAge = 6.0f;
+	// A bullet's streak is drawn as long as it flies in this much game time (sneed 2026-12-07: "bring back the bullets that we
+	// can see, like hot lead"): at 210 m/s a 1.4 m model is gone between frames, a 6 m streak reads as a tracer. Never shorter
+	// than its model, never longer than FightTracerStreakMaxCm, and never back past the muzzle.
+	constexpr float FightTracerStreakSeconds = 0.03f;
+	constexpr float FightTracerStreakMaxCm = 1200.0f;
+	const TCHAR* const FightLaserGlowPath = TEXT("/Game/Rim3D/Generated/Guns/M_GunGlow.M_GunGlow");
+	constexpr float FightLaserSheathGlow = 1.6f;
+	constexpr float FightLaserCoreGlow = 3.0f;
 	constexpr float FightTracerMaxDistance = 20000.0f;
 	constexpr int32 FightMaxTracers = 400;
 	/** Arrows and pilas left stuck in the ground or a wall: how many at most, how long each stays, and how far the
@@ -356,6 +367,72 @@ int32 UFightSubsystem::FindArrowModel(const std::string& Path)
 		Index = ArrowModels.Add(Component);
 	}
 	return ArrowModels[Index] ? Index : -1;
+}
+
+int32 UFightSubsystem::FindLaserModel(const std::string& Path, bool bFriendly)
+{
+	const int32 Plain = FindArrowModel(Path);
+	if (Plain < 0)
+	{
+		return -1;
+	}
+	const FString Key = FString(UTF8_TO_TCHAR(Path.c_str())) + (bFriendly ? TEXT("|green") : TEXT("|red"));
+	int32 Index = ArrowModelPaths.Find(Key);
+	if (Index != INDEX_NONE)
+	{
+		return ArrowModels[Index] ? Index : Plain;
+	}
+	// The bolt's own shape, every part of it light: a pale core inside a coloured sheath (M_GunGlow is additive, unlit and
+	// held bright through the exposure, so the bolt reads as a laser by day and night).
+	UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, FightLaserGlowPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UStaticMesh* Mesh = ArrowModels[Plain] ? ArrowModels[Plain]->GetStaticMesh() : nullptr;
+	if (!Glow || !Mesh)
+	{
+		ArrowModelPaths.Add(Key);
+		ArrowModels.Add(nullptr);
+		return Plain;  // without M_GunGlow the bolt keeps its own colours
+	}
+	const auto Solid = [this](const FLinearColor& Colour)
+	{
+		UTexture2D* Texture = UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8);
+		if (Texture && Texture->GetPlatformData() && Texture->GetPlatformData()->Mips.Num() > 0)
+		{
+			const FColor Pixel = Colour.ToFColor(true);
+			const uint8 Bgra[4] = {Pixel.B, Pixel.G, Pixel.R, 255};
+			FTexture2DMipMap& Mip = Texture->GetPlatformData()->Mips[0];
+			FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), Bgra, 4);
+			Mip.BulkData.Unlock();
+			Texture->SRGB = true;
+			Texture->UpdateResource();
+			KeepLaserLooks.Add(Texture);
+		}
+		return Texture;
+	};
+	const FLinearColor Sheath = bFriendly ? FLinearColor(0.12f, 1.0f, 0.22f) : FLinearColor(1.0f, 0.1f, 0.06f);
+	const FLinearColor Core = bFriendly ? FLinearColor(0.75f, 1.0f, 0.78f) : FLinearColor(1.0f, 0.72f, 0.66f);
+	const auto Look = [this, Glow, &Solid](const FLinearColor& Colour, float Strength)
+	{
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Glow, this);
+		if (UTexture2D* Texture = Solid(Colour))
+		{
+			Mid->SetTextureParameterValue(TEXT("EmissiveMap"), Texture);
+		}
+		Mid->SetScalarParameterValue(TEXT("GlowStrength"), Strength);
+		KeepLaserLooks.Add(Mid);
+		return Mid;
+	};
+	UMaterialInstanceDynamic* SheathLook = Look(Sheath, FightLaserSheathGlow);
+	UMaterialInstanceDynamic* CoreLook = Look(Core, FightLaserCoreGlow);
+	UInstancedStaticMeshComponent* Component = MakeInstanced(Mesh);
+	Component->SetCastShadow(false);
+	for (int32 Slot = 0; Slot < Component->GetNumMaterials(); ++Slot)
+	{
+		UMaterialInterface* Was = Component->GetMaterial(Slot);
+		const bool bGlowSlot = Was && Was->GetBaseMaterial() && Was->GetBaseMaterial()->GetName() == TEXT("M_GunGlow");
+		Component->SetMaterial(Slot, bGlowSlot ? SheathLook : CoreLook);
+	}
+	ArrowModelPaths.Add(Key);
+	return ArrowModels.Add(Component);
 }
 
 void UFightSubsystem::EnsureEffects()
@@ -701,6 +778,8 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 			const colony::Def& WeaponDef = Bridge->GetDefs()->get(Shooter->weapon);
 			Tracer.bPlasma = WeaponDef.flag("visual.plasma") || WeaponDef.text("verbs.0.defaultProjectile").find("Charge") != std::string::npos;
 		}
+		// Lasers: green from the player's side, red from everyone else (raiders, mechanoids, wild things).
+		Tracer.bFriendly = ShooterView ? ShooterView->faction == 1 : false;
 		Tracers.Add(Tracer);
 		++TracersSpawned;
 	}
@@ -1751,7 +1830,9 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			}
 			if (Found && Found->def.valid() && Bridge->GetDefs())
 			{
-				Tracer.Model = FindArrowModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"));
+				Tracer.Model = Bridge->GetDefs()->get(Found->def).flag("visual.laser")
+					? FindLaserModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"), Tracer.bFriendly)
+					: FindArrowModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"));
 				Tracer.TipCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.tip", 0.3) * 100.0);
 				Tracer.bStick = Bridge->GetDefs()->get(Found->def).flag("visual.stick", true);
 				Tracer.LengthCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.length", 0.0) * 100.0);
@@ -1936,8 +2017,15 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			{
 				ByArrowModel.SetNum(ArrowModels.Num());
 			}
-			// A bullet's streak is squeezed into the distance flown so far (it starts at the muzzle, not behind it).
-			const float Squeeze = Tracer.LengthCm > 1.0f ? FMath::Clamp(FMath::Min(Tracer.Distance, ChordLength) / Tracer.LengthCm, 0.05f, 1.0f) : 1.0f;
+			// A bullet's streak is as long as it flies in FightTracerStreakSeconds of game time (so it reads at any speed),
+			// squeezed into the distance flown so far (it starts at the muzzle, not behind it).
+			float Squeeze = 1.0f;
+			if (Tracer.LengthCm > 1.0f)
+			{
+				const float GameRate = DeltaTime > 0.0f ? GameDelta / DeltaTime : 0.0f;
+				const float Streak = FMath::Clamp(Tracer.Speed * FightTracerStreakSeconds * GameRate, Tracer.LengthCm, FightTracerStreakMaxCm);
+				Squeeze = FMath::Clamp(FMath::Min(FMath::Min(Tracer.Distance, ChordLength), Streak) / Tracer.LengthCm, 0.05f, Streak / Tracer.LengthCm);
+			}
 			ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * Head, FVector(Squeeze, 1.0f, 1.0f)));
 			continue;
 		}
@@ -2602,7 +2690,9 @@ void UFightSubsystem::SyncPawns()
 			continue;
 		}
 		// A pawn downed by its torso and awake crawls instead of going limp (body-health.md parts D and E).
-		const bool bDown = (View.downed && !View.crawling) || View.dead;
+		// Carried (rescue, capture, X), even one that was crawling, it goes limp so it can ride over the shoulder
+		// (sneed 2026-12-07: carried pawns stayed glued in the crawl clip, spinning like a pinata).
+		const bool bDown = (View.downed && (!View.crawling || View.carriedBy != colony::kNoEntity)) || View.dead;
 		if (bDown && !Actor->IsRagdoll())
 		{
 			FVector Impulse = FVector::ZeroVector;
@@ -3267,7 +3357,11 @@ void UFightSubsystem::UpdatePlayerInput()
 			bTurnShotPending = false;  // could not shoot after all (the gun not ready, no aim)
 		}
 	}
-	if (!bBuilding && WasPressed(PC, ERim3DAction::Reload))
+	// Over a downed friend, R (Rescue's default, sneed 2026-12-07) carries them off and does nothing else.
+	const UHandsOnSubsystem* RescueHands = GetWorld()->GetSubsystem<UHandsOnSubsystem>();
+	const bool bRescueKey = RescueHands && RescueHands->GetDownedOver() != colony::kNoEntity && RescueHands->IsDownedOverFriend() &&
+		WasPressed(PC, ERim3DAction::Rescue);
+	if (!bBuilding && !bRescueKey && WasPressed(PC, ERim3DAction::Reload))
 	{
 		Reload();
 	}
@@ -3320,7 +3414,7 @@ void UFightSubsystem::UpdatePlayerInput()
 	}
 	// Grenades (sneed 2026-11-19): R picks the kind. G in third person while locked on throws at the target at once;
 	// otherwise G held shows the arc and letting go throws where the crosshair is.
-	if (!bBuilding && WasPressed(PC, ERim3DAction::NextGrenade))
+	if (!bBuilding && !bRescueKey && WasPressed(PC, ERim3DAction::NextGrenade))
 	{
 		NextGrenade();
 	}

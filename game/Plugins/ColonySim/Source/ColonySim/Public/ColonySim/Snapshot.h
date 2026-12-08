@@ -188,6 +188,10 @@ struct ThingView {
     // toolkit"): Unreal draws it in the right fist (UWorkToolSubsystem).
     uint8_t toolkitTool = 0;
     bool workHigh = false;
+    // Welding (sneed 2026-12-07 "base work 2"): building or repairing something of metal (Metallic stuff), from
+    // WorkTools `weldFrom` of a frame's work on, or at a bench with the toolkit's blowtorch. Cosmetic: Unreal puts the
+    // blowtorch in the fist, a welding mask over the head (the worn headgear is untouched), sparks and its hiss.
+    bool welding = false;
     DefId carriedDef;
     int carriedCount = 0;
     // Buildings: Built, or a Blueprint or Frame still to be built (docs/design/construction.md). A

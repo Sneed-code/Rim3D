@@ -37,7 +37,10 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Y (overseer) | plans as see-through blue ghosts (at the start) or plain white outlines (sneed 2026-12-07) |
 | T (overseer) | Build copy: another of the selected building in hand, same material (sneed 2026-12-07) |
 | Esc (overseer) | puts down a tool, then closes an open bar window (Build, Work...), then deselects, then opens the game menu |
+| R (over a downed friend) | **rescue**: lift a downed friend you stand over and carry them (sneed 2026-12-07, was U; reload and next grenade wait while you're over one) |
+| U | overseer view: **resource outlines** on / off (off at the start): blue for ore showing on a rock face and geysers, red for useful loose things outside your stockpiles (components, steel...), yellow for guns, clothes and crafted things, seen through jungle and walls (sneed 2026-12-07) |
 | \ | overseer view: show or hide roofs, ceilings and upper floors (off at the start: cut away as before; their shade and shelter stay either way). Shown, the roof over the room a selected colonist is in stays off so you can see in (sneed 2026-12-06) |
+| Middle mouse drag / Q E / Ctrl+W S | overseer view: turn and tilt the camera (sneed 2026-12-07: the drag reads Slate's own cursor and buttons, as the player controller missed them under the panels); tilt goes from 8 to 89 degrees, low enough to look out at the horizon and the sky; Home resets. The camera may pan 10 km out past the map's edge |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |

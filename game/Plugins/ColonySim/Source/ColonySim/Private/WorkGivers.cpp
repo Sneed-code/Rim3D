@@ -543,7 +543,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         reg.view<const BillList, const Footprint, const Position, const Thing>().each(
-            [&](Entity building, const BillList& list, const Footprint& footprint, const Position& pos, const Thing& thing) {
+            [&](Entity building, const BillList& list, const Footprint&, const Position& pos, const Thing& thing) {
                 if (pos.level != at.level || reg.all_of<MarkedForDeconstruct>(building) || !jobs.buildingRuns(building) ||
                     !mine(jobs, thing.def)) {
                     return;
@@ -556,7 +556,7 @@ public:
                 CellPos stand;
                 // A stove with less fuel than one use takes is stopped until it is refuelled.
                 if (!any || !jobs.fuel().canUse(building, jobs.fuel().specOf(building).perUse) ||
-                    !jobs.construction().workCell(footprint.rect(), cellOf(at), stand)) {
+                    !jobs.construction().useCell(building, cellOf(at), stand)) {
                     return;
                 }
                 out.push_back(WorkCandidate{JobTarget{building, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});
@@ -743,7 +743,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         reg.view<const Thing, const Footprint, const Position>().each(
-            [&](Entity bench, const Thing& thing, const Footprint& footprint, const Position& pos) {
+            [&](Entity bench, const Thing& thing, const Footprint&, const Position& pos) {
                 const ResearchBenchInfo* info = research->benchInfo(thing.def);
                 if (info == nullptr || pos.level != at.level || reg.all_of<ConstructionSite>(bench) ||
                     reg.all_of<MarkedForDeconstruct>(bench) || !research->benchCanWork(*info) ||
@@ -756,7 +756,7 @@ public:
                     return;
                 }
                 CellPos stand;
-                if (!jobs.construction().workCell(footprint.rect(), cellOf(at), stand)) {
+                if (!jobs.construction().useCell(bench, cellOf(at), stand)) {
                     return;
                 }
                 out.push_back(WorkCandidate{JobTarget{bench, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});
@@ -789,13 +789,13 @@ public:
             return;
         }
         reg.view<const Thing, const Footprint, const Position>().each(
-            [&](Entity machine, const Thing&, const Footprint& footprint, const Position& pos) {
+            [&](Entity machine, const Thing&, const Footprint&, const Position& pos) {
                 std::string why;
                 if (pos.level != at.level || !(jobs.deepKindOf(machine) == kind_ || (kind_ == DeepWorkKind::Scan && jobs.deepKindOf(machine) == DeepWorkKind::LongScan)) || !jobs.deepWorkable(machine, why)) {
                     return;
                 }
                 CellPos stand;
-                if (!jobs.construction().workCell(footprint.rect(), cellOf(at), stand)) {
+                if (!jobs.construction().useCell(machine, cellOf(at), stand)) {
                     return;
                 }
                 out.push_back(WorkCandidate{JobTarget{machine, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});

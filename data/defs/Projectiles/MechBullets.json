@@ -1,6 +1,6 @@
 [
  {
-  "defName": "Bullet_ChargeLance", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Bolt_ChargeLance/SM_Bolt_ChargeLance.SM_Bolt_ChargeLance", "tip": 0.0, "stick": false, "length": 1.6},
+  "defName": "Bullet_ChargeLance", "visual": {"laser": true, "mesh": "/Game/Rim3D/Generated/Buildings/Bolt_ChargeLance/SM_Bolt_ChargeLance.SM_Bolt_ChargeLance", "tip": 0.0, "stick": false, "length": 1.6},
   "parent": "BulletBase",
   "label": "charge lance bolt",
   "projectile": {
@@ -22,7 +22,7 @@
   }
  },
  {
-  "defName": "Bullet_HeavyChargeBlaster", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Bolt_HeavyCharge/SM_Bolt_HeavyCharge.SM_Bolt_HeavyCharge", "tip": 0.0, "stick": false, "length": 1.104},
+  "defName": "Bullet_HeavyChargeBlaster", "visual": {"laser": true, "mesh": "/Game/Rim3D/Generated/Buildings/Bolt_HeavyCharge/SM_Bolt_HeavyCharge.SM_Bolt_HeavyCharge", "tip": 0.0, "stick": false, "length": 1.104},
   "parent": "BulletBase",
   "label": "blaster bolt",
   "projectile": {

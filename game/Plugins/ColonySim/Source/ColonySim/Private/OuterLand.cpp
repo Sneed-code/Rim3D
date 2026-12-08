@@ -299,6 +299,8 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
     edgeTrees_ = edgeSamples ? static_cast<float>(treeSum / edgeSamples) : 0.0f;
     edgeFertility_ = edgeSamples ? static_cast<float>(fertSum / edgeSamples) : 1.0f;
 
+    region_ = map.genField();
+
     // The world round the start tile.
     hasWorld_ = world && !world->empty() && tile >= 0 && tile < world->tileCount();
     mapHills_ = 0.0f;
@@ -500,6 +502,32 @@ OuterLand::Far OuterLand::farAt(double x, double y, double outside) const {
     return f;
 }
 
+bool OuterLand::regionAt(double x, double y, double outside, Far& out, double& share, float& lake) const {
+    lake = kOuterNaN;
+    share = region_.valid() ? 1.0 - outerSmooth(settings_.regionFullM, settings_.regionFadeM, outside) : 0.0;
+    if (share <= 0.0) {
+        return false;
+    }
+    // More of the map's own country: its generator's ground, bare rock where its hills stand highest (a rock cell's
+    // 4 m block, eased in over a metre of hill), its lakes at the water table, beaches round them.
+    const MapGenLand g = region_.at(x, y);
+    out = Far{};
+    out.ground = g.ground + kOuterRockTopM * g.rock;
+    out.rock = g.rock;
+    const float above = g.ground - g.waterTable;
+    out.sand = static_cast<float>(outerSmooth(1.6, 0.6, above));
+    out.sea = false;
+    out.snow = 0.0f;
+    out.fertility = edgeFertility_;
+    // Woods as thick as the map's edge, in patches: dense stands, open glades and clearings (none on rock, beach or water).
+    const double patch = outerFbm(seed_ + 41, x / 220.0, y / 220.0, 3);
+    const double glade = outerSmooth(0.36, 0.5, patch);
+    const double dense = 0.25 + 1.25 * glade + 0.35 * (outerFbm(seed_ + 42, x / 60.0, y / 60.0, 2) - 0.5);
+    lake = above < 0.0f ? g.waterTable : kOuterNaN;
+    out.trees = static_cast<float>(std::max(0.0, edgeTrees_ * dense) * (1.0 - g.rock) * (1.0 - out.sand) * (above < 0.0f ? 0.0 : 1.0));
+    return true;
+}
+
 OuterLandPoint OuterLand::mapPoint(int x, int y) const {
     OuterLandPoint p;
     const size_t i = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
@@ -530,9 +558,27 @@ OuterLandPoint OuterLand::at(double x, double y) const {
     int side = 0;
     double along = 0.0;
     const Near n = nearAt(x, y, outside, side, along);
-    const Far f = farAt(x, y, outside);
-    const double w = outerSmooth(0.0, settings_.edgeBlendM, outside);
-    const double wc = outerSmooth(0.0, settings_.coverBlendM, outside);
+    Far f = farAt(x, y, outside);
+    // Regions: the map's own generated country goes on past the edge, fading into the far land further out.
+    Far region;
+    double regionShare = 0.0;
+    float lakeLevel = kOuterNaN;
+    if (regionAt(x, y, outside, region, regionShare, lakeLevel)) {
+        const float t = static_cast<float>(regionShare);
+        if (regionShare <= 0.5) {
+            lakeLevel = kOuterNaN;
+        }
+        f.ground = outerLerp(f.ground, region.ground, t);
+        f.rock = outerLerp(f.rock, region.rock, t);
+        f.sand = outerLerp(f.sand, region.sand, t);
+        f.snow = outerLerp(f.snow, 0.0f, t);
+        f.fertility = outerLerp(f.fertility, region.fertility, t);
+        f.trees = outerLerp(f.trees, region.trees, t);
+        f.sea = f.sea && regionShare < 0.5;
+    }
+    const double blend = region_.valid() ? settings_.regionEdgeBlendM : settings_.edgeBlendM;
+    const double w = outerSmooth(0.0, blend, outside);
+    const double wc = outerSmooth(0.0, region_.valid() ? std::min(blend, settings_.coverBlendM) : settings_.coverBlendM, outside);
     // Right at the edge the exact corner heights, smoothing out over the first tens of metres.
     const float nearGround = outerLerp(n.exactGround, n.ground, outerSmooth(0.0, 24.0, outside));
     p.ground = outerLerp(nearGround, f.ground, w);
@@ -586,6 +632,11 @@ OuterLandPoint OuterLand::at(double x, double y) const {
                 p.trees = static_cast<float>(p.trees * (1.0 - bank));
             }
         }
+    }
+    // A lake of the map's country (its water table), clear of the map's own edge band.
+    if (lakeLevel == lakeLevel && !p.hasWater() && p.ground < lakeLevel && outside > blend) {
+        p.waterLevel = lakeLevel;
+        p.trees = 0.0f;
     }
     // The sea.
     if (seaLevel_ == seaLevel_ && p.ground < seaLevel_ && !p.hasWater()) {

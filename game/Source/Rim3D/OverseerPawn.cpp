@@ -4,6 +4,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -17,6 +18,7 @@
 #include "TerrainDraw.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/Sim.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOverseerInput, Log, All);
@@ -31,6 +33,7 @@ namespace
 	constexpr float OverseerKeyTurnSpeed = 90.0f;
 	constexpr float OverseerMouseTurn = 0.25f;
 	constexpr float OverseerZoomEase = 10.0f;
+	constexpr float OverseerCameraReachM = 10000.0f;
 }
 
 AOverseerPawn::AOverseerPawn()
@@ -95,6 +98,13 @@ void AOverseerPawn::Tick(float DeltaTime)
 		{
 			OnTakeControlPressed();
 		}
+		if (Rim3DKeys::WasPressed(PC, ERim3DAction::ToggleResources))
+		{
+			if (UOverseerSubsystem* MarkOverseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
+			{
+				MarkOverseer->ToggleResources();
+			}
+		}
 		if (Rim3DKeys::WasPressed(PC, ERim3DAction::ToggleRoofs))
 		{
 			if (UOverseerSubsystem* RoofOverseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
@@ -111,7 +121,8 @@ void AOverseerPawn::Tick(float DeltaTime)
 		}
 		const auto Down = [PC](const FKey& A, const FKey& B) { return PC->IsInputKeyDown(A) || PC->IsInputKeyDown(B); };
 		const double Right = (Down(EKeys::D, EKeys::Right) ? 1.0 : 0.0) - (Down(EKeys::A, EKeys::Left) ? 1.0 : 0.0);
-		const double Forward = (Down(EKeys::W, EKeys::Up) ? 1.0 : 0.0) - (Down(EKeys::S, EKeys::Down) ? 1.0 : 0.0);
+		// Ctrl + W/S tilts instead (below).
+		const double Forward = Down(EKeys::LeftControl, EKeys::RightControl) ? 0.0 : (Down(EKeys::W, EKeys::Up) ? 1.0 : 0.0) - (Down(EKeys::S, EKeys::Down) ? 1.0 : 0.0);
 		if (Right != 0.0 || Forward != 0.0)
 		{
 			Pan(Right, Forward, DeltaTime, Down(EKeys::LeftShift, EKeys::RightShift));
@@ -122,13 +133,28 @@ void AOverseerPawn::Tick(float DeltaTime)
 			Rotate(Turn * OverseerKeyTurnSpeed * DeltaTime, 0.0f);
 		}
 
-		// Middle button: turn and tilt by how far the cursor moved since the last frame.
-		float MouseX = 0.0f;
-		float MouseY = 0.0f;
-		if (PC->GetMousePosition(MouseX, MouseY))
+		// Middle button: turn and tilt by how far the cursor moved since the last frame (sneed 2026-12-07: "overseer camera
+		// angle is locked"). Slate's own cursor and buttons: the player controller doesn't hear the button or see the
+		// cursor move while the ImGui panels or a captured mouse hold them, which froze the orbit.
+		FVector2D Mouse;
+		bool bMouse = false;
+		bool bMiddle = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
+		if (FSlateApplication::IsInitialized())
 		{
-			const FVector2D Mouse(MouseX, MouseY);
-			if (bHadMouse && PC->IsInputKeyDown(EKeys::MiddleMouseButton))
+			Mouse = FSlateApplication::Get().GetCursorPos();
+			bMouse = true;
+			bMiddle = bMiddle || FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::MiddleMouseButton);
+		}
+		else
+		{
+			float MouseX = 0.0f;
+			float MouseY = 0.0f;
+			bMouse = PC->GetMousePosition(MouseX, MouseY);
+			Mouse = FVector2D(MouseX, MouseY);
+		}
+		if (bMouse)
+		{
+			if (bHadMouse && bMiddle)
 			{
 				const FVector2D Delta = Mouse - LastMouse;
 				Rotate(static_cast<float>(Delta.X) * OverseerMouseTurn, static_cast<float>(Delta.Y) * OverseerMouseTurn);
@@ -139,6 +165,16 @@ void AOverseerPawn::Tick(float DeltaTime)
 		else
 		{
 			bHadMouse = false;
+		}
+		// Keys too: Q/E turn, Ctrl + W/S tilt (Home resets the view).
+		const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+		if (bCtrl)
+		{
+			const float TiltKeys = (PC->IsInputKeyDown(EKeys::W) ? 1.0f : 0.0f) - (PC->IsInputKeyDown(EKeys::S) ? 1.0f : 0.0f);
+			if (TiltKeys != 0.0f)
+			{
+				Rotate(0.0f, TiltKeys * OverseerKeyTurnSpeed * 0.6f * DeltaTime);
+			}
 		}
 	}
 
@@ -200,11 +236,18 @@ void AOverseerPawn::KeepFocusOnMap()
 	const colony::Map& Map = Bridge->GetSim()->map();
 	const FVector Origin = Bridge->GetWorldOrigin();
 	// With land past the edge (docs/design/outland.md) the view may go out over it, as far as people may go.
-	const float Reach = Map.outerReach();
+	// The camera goes out 10 km past the edge (sneed 2026-12-07), people as far as Map::outerReach.
+	const float Reach = FMath::Max(Map.outerReach(), OverseerCameraReachM);
 	const float XMetres = FMath::Clamp(static_cast<float>((Focus.X - Origin.X) / 100.0), -Reach, static_cast<float>(Map.width() - 1) + Reach);
 	const float YMetres = FMath::Clamp(static_cast<float>((Focus.Y - Origin.Y) / 100.0), -Reach, static_cast<float>(Map.height() - 1) + Reach);
 	const ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
 	Focus = Bridge->SimToWorld(XMetres, YMetres, Levels ? Levels->GetViewLevel() : 0);
+	const bool bOff = XMetres < 0.0f || YMetres < 0.0f || XMetres >= Map.width() || YMetres >= Map.height();
+	if (const colony::OuterLand* Far = Bridge->GetSim()->outerLand(); Far && bOff && !Map.inOuterReach(XMetres, YMetres))
+	{
+		const colony::OuterLandPoint Point = Far->at(XMetres, YMetres);
+		Focus.Z = Origin.Z + (FMath::IsNaN(Point.waterLevel) ? Point.ground : FMath::Max(Point.ground, Point.waterLevel)) * 100.0;
+	}
 }
 
 void AOverseerPawn::PlaceBody()
@@ -219,6 +262,14 @@ void AOverseerPawn::PlaceBody()
 		if (Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
 		{
 			Location.Z = FMath::Max(Location.Z, Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z + 150.0);
+		}
+		else if (const colony::OuterLand* Far = Bridge->GetSim()->outerLand();
+				 Far && (Local.X < 0.0 || Local.Y < 0.0 || Local.X >= Map.width() || Local.Y >= Map.height()))
+		{
+			// Out past people's reach (the camera goes 10 km out): the far land's own ground.
+			const colony::OuterLandPoint Point = Far->at(Local.X, Local.Y);
+			const double Top = FMath::IsNaN(Point.waterLevel) ? Point.ground : FMath::Max(Point.ground, Point.waterLevel);
+			Location.Z = FMath::Max(Location.Z, Bridge->GetWorldOrigin().Z + Top * 100.0 + 150.0);
 		}
 		else if (Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height())
 		{
