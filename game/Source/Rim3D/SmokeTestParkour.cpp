@@ -49,6 +49,11 @@ namespace
 		double WorstAt = 0.0;
 		double WorstSeconds = 0.0;
 		FString WorstWhat;
+		TArray<FString> Trail;          // the last frames in short (time, sim step, blend, hips, actor), oldest first
+		FString WorstTrail;             // the frames before the worst one, and (filled in as they come) the ones after
+		int32 AfterWorst = 0;           // frames after the worst one still to add to WorstTrail
+		FVector2D StartSim = FVector2D::ZeroVector;
+		int32 ObstacleX = 0;
 		FString MaxStepWhat;            // what the body was doing the frame of the biggest step, and the frame before
 		FString LastWhat;
 		FVector LastActor = FVector::ZeroVector;
@@ -69,6 +74,9 @@ namespace
 			MaxPelvisAllowed = WorstAllowed = 30.0;
 			MaxStepWhat.Reset();
 			WorstWhat.Reset();
+			Trail.Reset();
+			WorstTrail.Reset();
+			AfterWorst = 0;
 			Age = 0.0f;
 			bPerchedSeen = false;
 		}
@@ -102,6 +110,8 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		const FVector2D At = Body->GetSimPosition();
 		const int32 Dir = Yaw < 90.0f ? 1 : -1;
 		const int32 X = FMath::FloorToInt32(At.X) + Dir * Ahead;
+		State->StartSim = At;
+		State->ObstacleX = X;
 		for (int32 Y = FMath::FloorToInt32(At.Y) - HalfWidth; Y <= FMath::FloorToInt32(At.Y) + HalfWidth; ++Y)
 		{
 			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{X, Y, 0}});
@@ -132,6 +142,16 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			Seen ? static_cast<int32>(Seen->traverse.kind) : -1, Seen ? Seen->traverse.time : 0.0f, Seen ? Seen->traverse.seconds : 0.0f,
 			Seen && Seen->perched ? 1 : 0, Seen ? Seen->level : -1, Seen ? Seen->z : 0.0f, A->IsTraversing() ? 1 : 0, *A->GetTraverseOffset().ToCompactString(),
 			Player && Player->IsClimbing() ? 1 : 0, Player ? Player->GetSimLevel() : -1, *A->GetActorTransform().InverseTransformPosition(Pelvis).ToCompactString());
+		// Each frame in short, to see a pop's lead-up: whether the sim ran several steps in one frame, how the blend went.
+		const colony::Sim* SimNow = B->GetSim();
+		const FString Short = FString::Printf(TEXT("[%.0f ms, step %lld, blend %.2f, traverse %.2f, hips %s, actor %s]"), Seconds * 1000.0,
+			SimNow ? static_cast<long long>(SimNow->time().steps) : -1LL, B->GetBlendAlpha(), Seen ? Seen->traverse.time : 0.0f,
+			*(Pelvis - ParkourSmokeOrigin).ToCompactString(), *(A->GetActorLocation() - ParkourSmokeOrigin).ToCompactString());
+		if (State->AfterWorst > 0)
+		{
+			State->WorstTrail += TEXT(" ") + Short;
+			--State->AfterWorst;
+		}
 		if (State->bHavePelvis)
 		{
 			const double Step = FVector::Dist(Pelvis, State->LastPelvis);
@@ -156,7 +176,14 @@ void USmokeTestSubsystem::BuildParkourPhases()
 				State->WorstAt = State->Age;
 				State->WorstSeconds = Seconds;
 				State->WorstWhat = Describe();
+				State->WorstTrail = FString::Join(State->Trail, TEXT(" ")) + TEXT(" WORST ") + Short + TEXT(" then");
+				State->AfterWorst = 4;
 			}
+		}
+		State->Trail.Add(Short);
+		if (State->Trail.Num() > 6)
+		{
+			State->Trail.RemoveAt(0);
 		}
 		State->LastWhat = What;
 		State->LastActor = A->GetActorLocation();
@@ -190,6 +217,14 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		{
 			Notes.Add(FString::Printf(TEXT("%s: the worst frame for its length (%.1f cm of %.0f allowed, %.2f s in): %s"), Name, State->WorstStep,
 				State->WorstAllowed, State->WorstAt, *State->WorstWhat));
+		}
+		Notes.Add(FString::Printf(TEXT("%s: frames round the worst: %s"), Name, *State->WorstTrail));
+		if (const AProtagonistPawn* Me = Prot() ? Prot()->GetBody() : nullptr)
+		{
+			const colony::ThingView* End = B->GetCurrentSnapshot().find(State->Me);
+			Notes.Add(FString::Printf(TEXT("%s: started at sim (%.2f, %.2f), obstacle at x %d; ended local (%.2f, %.2f), sim (%.2f, %.2f) level %d"), Name,
+				State->StartSim.X, State->StartSim.Y, State->ObstacleX, Me->GetSimPosition().X, Me->GetSimPosition().Y, End ? End->x : 0.0f,
+				End ? End->y : 0.0f, End ? End->level : -1));
 		}
 		// Running at 5 m/s the hips go about 17 cm a frame at 30 frames a second, and a slow frame further: more is a pop.
 		if (State->WorstShare > 1.0)
