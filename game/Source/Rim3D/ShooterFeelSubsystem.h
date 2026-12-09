@@ -113,6 +113,10 @@ public:
 	/** The camera's motion blur now. */
 	float GetBlurNow() const { return Feel.MotionBlur; }
 	float GetLargestShakeSeen() const { return LargestShake; }
+	/** The debris clod shapes (dark soil, brown soil, stones), made on first use; UBlastFxSubsystem builds crater rims from them. */
+	const TArray<TObjectPtr<UStaticMesh>>& GetClodMeshes();
+	/** Chunks knocked off walls and buildings by blasts (sneed 2026-12-09), made so far. */
+	int32 GetWallChunksMade() const { return WallChunksMade; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -166,6 +170,23 @@ private:
 	void UpdateDebris(float DeltaTime);
 	void UpdateFlash(float DeltaTime);
 	void SpawnDebris(const FVector& Centre, float RadiusM, const FVector& GroundNormal);
+	/** Chunks of a wall or building flung from `From` along `Away`: stone, brick, wood or metal in the building's colour. */
+	void SpawnChunks(const FVector& From, const FVector& Away, const FLinearColor& Colour, int32 Count, float Speed, float Size);
+	/** Blast chunks off the walls standing round a blast, and a burst of them for each one it brought down. */
+	void SpawnWallChunks(const colony::Event& Event, float RadiusM);
+	void OnBuildingGone(const colony::Event& Event);
+	/** The colour of a building's stuff (its walls' chunks and dust). */
+	FLinearColor ChunkColour(colony::Entity Thing, colony::DefId Def) const;
+	TMap<uint32, TArray<TObjectPtr<UStaticMesh>>> ChunkMeshes;
+	struct FFeelBlastSeen
+	{
+		FVector2D At = FVector2D::ZeroVector;
+		float RadiusM = 0.0f;
+		uint64 Step = 0;
+		int32 Level = 0;
+	};
+	TArray<FFeelBlastSeen> BlastsThisStep;
+	int32 WallChunksMade = 0;
 	void Burst(EBlastParticle Kind, const FVector& At, int32 Count, float Speed, float UpBias, float SizeCm, float Life, float Gravity);
 	colony::Entity ControlledPawn() const;
 	/** The instanced component that draws the model at Path (loaded once), or null when there is no such model. */

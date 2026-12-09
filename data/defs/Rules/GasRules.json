@@ -1,0 +1,18 @@
+[
+  {
+    "defName": "GasRules", "source": "RimWorld wiki (Gas, Tox gas exposure pages, 2026-12-09)",
+    "diffuseEvery": 32,
+    "diffuseMin": 17,
+    "fadeEvery": 64,
+    "toxFade": 3,
+    "smokeFade": 4,
+    "roofedFadeFactor": 0.5,
+    "effectEvery": 60,
+    "buildupPerTick": 0.00037,
+    "animalIrritation": 0.0,
+    "exposureFadePerCheck": 0.25,
+    "overflowReach": 40,
+    "ours": ["roofedFadeFactor: the wiki says gas thins slower under a roof but gives no figure", "exposureFadePerCheck: how fast the irritation passes out of the gas", "buildupPerTick: from the wiki's test (100% buildup in about 45 s at 100% gas, 2700 ticks), not RimWorld's code", "effectEvery"],
+    "note": "One step is one RimWorld tick here, as combat counts its warm-ups. Diffusion: a tile averages with a thinner neighbour, 1/32 of the map a tick, only above 17 (6.66%). Fading: 1/64 of the map a tick loses 3 (tox) or 4 (smoke). Smoke never spreads. A gas mask stops the irritation and cuts buildup by its 80% toxic environment resistance."
+  }
+]

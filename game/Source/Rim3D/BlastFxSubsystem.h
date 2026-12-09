@@ -169,6 +169,21 @@ public:
 	int32 GetFuelPools() const { return Pools.Num(); }
 	int32 GetFuelDrops() const { return Drops.Num(); }
 
+	/**
+	 * What kind of burst an Explosion event is (docs/design/gas.md): 0 an ordinary blast, 1 a smoke shell's, 2 a tox shell's
+	 * (its projectile def's `explosion.gas`). A gas burst is a pop and a cloud, never a fireball, and throws nothing.
+	 */
+	static int32 GasBurstKind(const USimSubsystem& Source, const colony::Event& Event);
+	/** Gas cells (smoke, tox) drawn this frame, gas puffs made so far, gas bursts drawn. */
+	int32 GetGasCellsDrawn() const { return GasCellsDrawn; }
+	int32 GetGasPuffs() const { return GasPuffs; }
+	int32 GetGasBursts() const { return GasBursts; }
+	/** Loose physics bodies (wrecks' loose parts, dropped arrows, held props, any simulating body) the blast wave pushed. */
+	int32 GetBodiesPushed() const { return BodiesPushed; }
+	/** Clods of the lasting crater rims standing now, and dust-wall puffs made so far. */
+	int32 GetCraterClods() const;
+	int32 GetSurgePuffs() const { return SurgePuffs; }
+
 	// For the smoke test and the screen.
 	int32 GetBlastsDrawn() const { return BlastsDrawn; }
 	int32 GetRagdollsThrown() const { return RagdollsThrown; }
@@ -265,6 +280,35 @@ private:
 	};
 
 	void OnSimEvent(const colony::Event& Event);
+	/** A smoke or tox shell bursting: a sharp pop, gas jetting out and billowing up, canister bits (no fireball). */
+	void SpawnGasBurst(const FVector& Ground, float RadiusM, bool bTox);
+	/** The sim's gas cells (Snapshot::gas) drawn as low drifting clouds: grey-white smoke, sickly yellow-green tox gas. */
+	void UpdateGas(float DeltaTime);
+	TMap<int32, float> GasDebt;
+	int32 GasCellsDrawn = 0;
+	int32 GasPuffs = 0;
+	int32 GasBursts = 0;
+	/** The blast wave pushing every loose simulating physics body near it (pawns and severed pieces are thrown apart). */
+	void PushPhysicsBodies(const FVector& Centre, double Reach, float Speed);
+	int32 BodiesPushed = 0;
+	/** The ground's dust and soil colours under the blast being drawn (by terrain or floor), for its dirt, ring and dust wall. */
+	void TintForGround(float MapX, float MapY);
+	FLinearColor GroundDust = FLinearColor(0.26f, 0.23f, 0.19f);
+	FLinearColor GroundSoil = FLinearColor(0.17f, 0.13f, 0.09f);
+	int32 SurgePuffs = 0;
+	/** A lasting crater: a ring of churned clods thrown up round the pit (stays `Blast.CraterSeconds`). */
+	void SpawnCrater(const FVector& Ground, const FVector& Normal, float RadiusM);
+	void UpdateCraters(float DeltaTime);
+	struct FCraterClod
+	{
+		int32 Mesh = 0;
+		float Age = 0.0f;
+		FTransform Where;
+	};
+	TArray<FCraterClod> CraterClods;
+	bool bCratersDirty = false;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> CraterInstances;
 	void SpawnBlast(const FVector& Centre, const FVector& Ground, float RadiusM, bool bFire);
 	// On top of an ordinary blast, one of 10 m or more (the cruise missile): a rising mushroom of fire and smoke, a ground
 	// shock ring tens of metres wide, burning debris and a smoke column that hangs for a minute.

@@ -105,7 +105,7 @@ bool exploSaw(const Sim& sim, EventType type) {
 }
 
 void exploBlast(Sim& sim, float x, float y, float radius = 1.9f, float damage = 50.0f) {
-    sim.submit(ExplodeCommand{x, y, radius, damage, "Bomb", 0.1f});
+    sim.submit(ExplodeCommand{x, y, radius, damage, "Bomb", 0.1f, ""});
     sim.step();
 }
 
@@ -593,7 +593,7 @@ TEST_CASE("Explosives: the throw and the blast go through a replay file and play
     original.step();
     original.submit(ThrowCommand{spawned[0], "Grenade_Frag", spawned[1], 0.0f, 0.0f, false});
     original.stepMany(200);
-    original.submit(ExplodeCommand{49.5f, 40.5f, 2.5f, 40.0f, "Bomb", 0.1f});
+    original.submit(ExplodeCommand{49.5f, 40.5f, 2.5f, 40.0f, "Bomb", 0.1f, ""});
     original.stepMany(10);
     const Replay recorded = recordReplay(original);
     Replay loaded;

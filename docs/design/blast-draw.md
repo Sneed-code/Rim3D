@@ -26,6 +26,11 @@ recorded blasts, a far layer past 100 m, heard late by the speed of sound).
 | Soil jets | 8 to 30 jets of dark earth flung up in a cone from the crater at 9 to 15 m/s, three blobs down each so it stretches as it flies, raining back down over 2 s |
 | Debris | `UShooterFeelSubsystem`'s Chaos rigid bodies: lumpy clods of dark and brown soil and a few grey stones (320-triangle noise-pushed balls, smooth shaded, mottled colour, rolling on a sphere), mostly small; the fast ones trail dust for their first second. sneed 2026-11-22: the old 10 cm cubes read as "ultra low poly" |
 | Scorch | a ragged charred core (mottled soot darker along cracks, patches of grey ash, a little sheen, embers a few centimetres across glowing and flickering for the first half minute) with spokes of soot thrown out past it, pale blown-out dust between the spokes, a small pit of churned soil in the middle and dark fragment pocks, 1.4 to 1.8 radii across, at a random turn, on a flat square laid on the ground 4 cm up (a deferred decal never showed on the PC), always on the ground of the blast's storey (the map's height: the open ground has no collision, so a trace met plant tops, sandbags or the top of a wall first, and a rocket that burst on a man's head put the mark 2 m up; sneed 2026-12-03), tilted to the plane that best fits a 5 x 5 grid of the ground's height across the mark so it lies along a hillside, none for a burst over 4.5 m up; fades over `Blast.ScorchSeconds` (5 minutes, slowly at first), at most 40 at once |
+| Dust wall | (sneed 2026-12-09: "photo realism and physics") what the shock wave lifts doesn't stop at the ring: two waves of big dust puffs in the ground's colour roll outward low along the ground (the front at 9 to 13 m/s, a denser body behind at 4.5 to 7), billowing to 4 to 7 m as they slow, hanging 6 to 13 s and drifting away on the wind |
+| Ground colour | the dirt, soil jets, dust ring and dust wall take the colour of the ground under the blast: soil brown, sand pale, stone and floors grey powder, mud dark, water white spray (`TintForGround`, from `BlastImpactLook`, a quarter of the old soil brown mixed in) |
+| Wall chunks | `UShooterFeelSubsystem::SpawnWallChunks`: every wall or other movement-blocking building standing within the radius (at most 8) spalls 2 to 7 chunks off the face toward the blast; a wall the blast brings down (its despawn in the same step, within the radius + 2 m) bursts outward in 12 big chunks. Chunks are lumpy blocky rigid bodies in the wall's stuff colour (`visual.color`, wood brown, steel grey), on the debris floor, gone with the debris |
+| Crater | a ground burst (under 1.5 m up) leaves a rim of churned clods round the pit (the debris clod shapes, 16 to 70, a fifth flung further out, half sunk, squashed flat), drawn as instanced meshes with no collision; they stay `Blast.CraterSeconds` (30 minutes), at most 2,400 at once; the scorch mark lies in the pit |
+| Blast wave on loose things | `PushPhysicsBodies`: every simulating physics body within the reach + 2.5 m (dropped arrows and pila, wreck parts, held props, debris; not pawns or severed pieces, thrown by their own rules above) gets a kick out and up by the same speed a body is thrown at, scaled by 70 kg over its mass (an arrow up to 1.5 times, a vehicle hardly at all), falling off to the edge, and a tumble (`Blast.Push` scales it) |
 | Camera | `UShooterFeelSubsystem`'s shake, blur and vignette by distance (unchanged) |
 
 **In flight**, a rocket is a rocket (`UShooterFeelSubsystem`, the shape in `RocketShape.h`: an olive body 55 cm long with a
@@ -127,16 +132,21 @@ M_BlastHaze, M_BlastScorch. It takes a few minutes (the flipbooks are drawn on a
 
 If the fire comes out upside down on the PC (the plane's texture runs the other way), `Blast.FlipV 1` turns it.
 
+A **gas shell** (a toxbomb or a smoke shell: the projectile def's `explosion.gas`) is no blast at all: a small pop, a few
+bits of casing and the gas jetting out low and billowing up ([gas.md](gas.md)), with no fireball, scorch, crater, debris or
+thrown bodies; the cloud that stays is the sim's gas, drawn every frame from the snapshot.
+
 ## Console
 
 `Blast.Enable`, `Blast.FireBrightness` (2), `Blast.LightScale` (1), `Blast.SmokeSeconds` (14), `Blast.ScorchSeconds` (300), `Blast.MaxSprites`
-(2600, raised from 1500 for the fires' flames), `Blast.FuelSeconds` (11), `Blast.PoolLight` (1), `Fire.Flipbook` (1), `Blast.FlipV`.
+(2600, raised from 1500 for the fires' flames), `Blast.FuelSeconds` (11), `Blast.PoolLight` (1), `Fire.Flipbook` (1), `Blast.FlipV`, `Blast.Gas` (1), `Blast.CraterSeconds` (1800),
+`Blast.Push` (1).
 
 ## Smoke test
 
 `feel` ends with `blast_fireball` (a frag blast 11 m off to one side at 14:00 in a patch cleared of plants, the camera turned to it, pictured 0.3 s in; it must draw 40+ sprites, a light
 over 2,000 cd and a scorch mark), `blast_smoke` (pictured about 4 s in), `blast_linger` (about 11 s in, looking at the hanging cloud: 3+ smoke puffs and the
-scorch still there), `blast_scorch` (a scorch mark alone, no smoke, looked down at from 5 m), `blast_scorch_close` (a fresh one 3 m off at dusk, for its embers) and `blast_molotov` (a fire blast, pictured 1.1 s in when the splash lies burning; it must make 3+ burning pools and 5+ burning drops), `blast_jets` (a frag blast 8 m off at 0.45 s: soil jets, billows and clods) and `blast_rocket` (a rocket trail laid by `AddTrailForTest` to a 3.9 m blast, at 0.25 s). Without the art they note it and pass.
+scorch still there), `blast_scorch` (a scorch mark alone, no smoke, looked down at from 5 m), `blast_scorch_close` (a fresh one 3 m off at dusk, for its embers) and `blast_molotov` (a fire blast, pictured 1.1 s in when the splash lies burning; it must make 3+ burning pools and 5+ burning drops), `blast_jets` (a frag blast 8 m off at 0.45 s: soil jets, billows and clods) and `blast_rocket` (a rocket trail laid by `AddTrailForTest` to a 3.9 m blast, at 0.25 s). `blast_toxgas` (a toxbomb shell 9 m off, pictured 3 s in: its burst drawn, 5+ gas cells and 20+ puffs, no scorch or crater) and `blast_wall` (a 3.9 m blast 2 m from a short wall, pictured 0.9 s in: wall chunks, 10+ crater clods and the dust wall). Without the art they note it and pass.
 
 ## Not yet
 
@@ -147,5 +157,6 @@ scorch still there), `blast_scorch` (a scorch mark alone, no smoke, looked down 
 
 - Blasts in water (a column of spray), on snow (white powder) and on stone floors (grey dust): the dust is soil-coloured
   everywhere.
-- Plants and grass flattened or burnt by the blast; ragdolls pushed by it (the sim's knock-down already throws pawns).
+- Plants and grass flattened or burnt by the blast.
+- A crater dug into the ground itself (the terrain mesh is made once; the rim of clods stands in for it) and kept in saves.
 - Niagara or GPU particles: not needed at these counts.
