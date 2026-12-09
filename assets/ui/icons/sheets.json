@@ -576,27 +576,28 @@
     {
       "sheet": "bld15",
       "names": [
-        "build_trapiedincendiary",
-        "build_trapiedemp",
-        "build_trapiedsmoke",
-        "build_trapiedfirefoam",
         "build_turret_mortar",
         "build_turret_rocketswarmlauncher",
         "build_turret_autocannon",
         "build_turret_uraniumslug",
-        "build_wallladder"
+        "build_wallladder",
+        "-",
+        "-",
+        "-",
+        "-"
       ],
       "labels": [
-        "IED incendiary trap",
-        "IED EMP trap",
-        "IED smoke trap",
-        "IED firefoam trap",
         "mortar",
         "rocketswarm launcher",
         "autocannon turret",
         "uranium slug turret",
-        "wall ladder"
-      ]
+        "wall ladder",
+        "(sandbag corner, unused)",
+        "",
+        "",
+        ""
+      ],
+      "note": "ChatGPT refused the four IED traps; they keep their mesh pictures."
     },
     {
       "sheet": "bld16",
