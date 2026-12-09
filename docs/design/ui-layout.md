@@ -183,7 +183,11 @@ text), made with ChatGPT as 3x3 sheets in one chat and cut into 256 px PNGs in `
 with 128/64/32 px copies so they stay smooth at any scale (`UI.HudIcons 0` turns them off). They show on the bottom bar
 tabs (icon left of the label), the Build categories, the order and zone tiles (in place of the coloured rings), Draft /
 Stand down, the alarm button and the area Paint / Erase buttons. A missing file falls back to the text or drawn icon.
-The speed, Keys, helper, Factions and Menu buttons keep their line icons. Building tiles keep their mesh pictures.
+The speed, Keys, helper, Factions and Menu buttons keep their line icons. Since 2026-12-09 every Build menu building has a
+painted `build_<defname>` icon (sheets bld00-bld19; a building without one falls back to its mesh picture), every crop a
+`crop_<name>` icon in the growing zone's crop picker (`Plant_Rice` is `crop_rice`; else the picture of its harvest), and
+the roof area and blueprint area tools theirs (`order_roof_area`, `order_no_roof_area`, `order_clear_roof_area`,
+`order_blueprint_area`).
 
 Each faction also shows its last three goodwill changes with why and the day ("Lately: -19 a caravan called (day 3)"),
 from the sim's goodwill log (`comms-console.md`). Build tiles fill their rows evenly (27 tiles: 9, 9, 9, not 13, 13, 1).

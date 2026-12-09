@@ -150,7 +150,9 @@ their stand-in shapes (`UBuildingSubsystem::HasModel`: no imported `visual.mesh`
 their own subsystem count as having a look). A click picks one up as a ghost under the cursor, like a plan (green fits,
 red doesn't, R turns it); a click on the ground builds it at once (`SpawnThingCommand`, no materials, no builder) and keeps
 it in hand for another. Right click puts it down and shows the list again; Esc or B closes the menu. Spawned buildings
-have no stuff (drawn in their default colours). Only in the gun range (`UGunRangeSubsystem::IsEnabled`).
+have no stuff (drawn in their default colours). Only in the gun range (`UGunRangeSubsystem::IsEnabled`). The overseer's own B (open or close the Build tab) stays out of
+the way while the bar is up over the walking view, or the two toggled the same frame and B only hid the interface (fixed
+2026-12-09).
 
 ## Not done
 

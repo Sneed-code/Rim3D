@@ -537,7 +537,11 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 				}
 				FString Name = ZpCapital(Def.label());
 				Name.RemoveFromEnd(TEXT(" plant"));
-				if (ZpPictureButton(FString::Printf(TEXT("##crop%d"), Index), GetTileIcon(Product.valid() ? Product : Crop), Fallback, Name, Crop == Current, bLocked, Size, Scale))
+				// The painted crop icon (assets/ui/icons/crop_<name>.png, ChatGPT, sneed 2026-12-09) first, else the picture of its harvest.
+				FString CropIcon = FString(UTF8_TO_TCHAR(Def.defName().c_str())).ToLower();
+				CropIcon.RemoveFromStart(TEXT("plant_"));
+				UTexture* Painted = HudIcons::Get(TEXT("crop_") + CropIcon, Size);
+				if (ZpPictureButton(FString::Printf(TEXT("##crop%d"), Index), Painted ? nullptr : GetTileIcon(Product.valid() ? Product : Crop), Painted ? Painted : Fallback, Name, Crop == Current, bLocked, Size, Scale))
 				{
 					if (bLocked)
 					{

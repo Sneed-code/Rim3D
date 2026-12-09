@@ -1,20 +1,677 @@
 {
-  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it.",
+  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it. Sheets bld00-bld19 (2026-12-09): every Build menu building without a painted icon, every crop (crop_<name>, shown in the growing zone's crop picker), and the roof/blueprint area tools; made in one new chat ('Create Sci Fi Icon Sheet') with the style text, labels in 'labels'. ChatGPT refused sheet bld15 (IED traps, mortar, turrets, wall ladder) twice as weapons; those keep their mesh pictures.",
   "style": "Hand-painted semi-realistic game icon art, bold readable silhouette, object centred filling about 80% of its cell, soft top-left lighting, rich but slightly muted colours with one accent colour per icon, thin dark outline for a dark UI. No text, frames or backgrounds.",
   "sheets": [
-    {"sheet": "A", "names": ["order_cancel", "order_deconstruct", "order_mine", "order_chop", "order_harvest", "order_remove_floor", "order_tame", "order_hunt", "order_slaughter"]},
-    {"sheet": "B", "names": ["zone_stockpile", "zone_grow", "zone_animal", "zone_remove", "zone_landing", "zone_remove_landing", "earth_level", "earth_cancel", "pawn_draft"]},
-    {"sheet": "C", "names": ["cat_orders", "cat_zone", "cat_structure", "cat_production", "cat_furniture", "cat_power", "cat_security", "cat_misc", "cat_floors"]},
-    {"sheet": "D", "names": ["cat_recreation", "cat_ship", "cat_temperature", "tab_build", "tab_work", "tab_schedule", "tab_assign", "tab_animals", "tab_mechs"]},
-    {"sheet": "E", "names": ["tab_wildlife", "tab_research", "tab_quests", "tab_world", "tab_inventory", "pawn_undraft", "area_paint", "area_erase", "log_messages"]},
-    {"sheet": "F", "names": ["build_wall", "build_wall_diagonal", "build_door", "build_autodoor", "build_windowtool", "build_removewindowtool", "build_stairs", "build_ladder", "build_upperfloor"]},
-    {"sheet": "G", "names": ["build_bridge", "build_heavybridge", "build_fence", "build_fencegate", "build_woodfloor", "build_stonetile", "build_flagstone", "build_carpet", "build_steriletile"]},
-    {"sheet": "work_A", "names": ["work_firefighter", "work_patient", "work_doctor", "work_patientbedrest", "work_basicworker", "work_warden", "work_handling", "work_cooking", "work_hunting"]},
-    {"sheet": "work_B", "names": ["work_construction", "work_growing", "work_mining", "work_plantcutting", "work_smithing", "work_tailoring", "work_art", "work_crafting", "work_hauling"]},
-    {"sheet": "work_C", "names": ["work_cleaning", "work_research", "passion_minor", "passion_major", "build_cooler", "build_vent", "build_copy", "work_skills", "faction_colony_4"]},
-    {"sheet": "faction_A", "names": ["faction_pirate_1", "faction_pirate_2", "faction_pirate_3", "faction_fraycompact_1", "faction_fraycompact_2", "faction_fraycompact_3", "faction_freehold_1", "faction_freehold_2", "faction_freehold_3"]},
-    {"sheet": "faction_B", "names": ["faction_clangentle_1", "faction_clangentle_2", "faction_clangentle_3", "faction_clanfierce_1", "faction_clanfierce_2", "faction_clanfierce_3", "faction_clansavage_1", "faction_clansavage_2", "faction_clansavage_3"]},
-    {"sheet": "faction_C", "names": ["faction_concord_1", "faction_concord_2", "faction_concord_3", "faction_oldcrews_1", "faction_oldcrews_2", "faction_oldcrews_3", "faction_remnant_1", "faction_remnant_2", "faction_remnant_3"]},
-    {"sheet": "faction_D", "names": ["faction_chitinid_1", "faction_chitinid_2", "faction_chitinid_3", "faction_unknown_1", "faction_unknown_2", "faction_unknown_3", "faction_colony_1", "faction_colony_2", "faction_colony_3"]}
+    {
+      "sheet": "A",
+      "names": [
+        "order_cancel",
+        "order_deconstruct",
+        "order_mine",
+        "order_chop",
+        "order_harvest",
+        "order_remove_floor",
+        "order_tame",
+        "order_hunt",
+        "order_slaughter"
+      ]
+    },
+    {
+      "sheet": "B",
+      "names": [
+        "zone_stockpile",
+        "zone_grow",
+        "zone_animal",
+        "zone_remove",
+        "zone_landing",
+        "zone_remove_landing",
+        "earth_level",
+        "earth_cancel",
+        "pawn_draft"
+      ]
+    },
+    {
+      "sheet": "C",
+      "names": [
+        "cat_orders",
+        "cat_zone",
+        "cat_structure",
+        "cat_production",
+        "cat_furniture",
+        "cat_power",
+        "cat_security",
+        "cat_misc",
+        "cat_floors"
+      ]
+    },
+    {
+      "sheet": "D",
+      "names": [
+        "cat_recreation",
+        "cat_ship",
+        "cat_temperature",
+        "tab_build",
+        "tab_work",
+        "tab_schedule",
+        "tab_assign",
+        "tab_animals",
+        "tab_mechs"
+      ]
+    },
+    {
+      "sheet": "E",
+      "names": [
+        "tab_wildlife",
+        "tab_research",
+        "tab_quests",
+        "tab_world",
+        "tab_inventory",
+        "pawn_undraft",
+        "area_paint",
+        "area_erase",
+        "log_messages"
+      ]
+    },
+    {
+      "sheet": "F",
+      "names": [
+        "build_wall",
+        "build_wall_diagonal",
+        "build_door",
+        "build_autodoor",
+        "build_windowtool",
+        "build_removewindowtool",
+        "build_stairs",
+        "build_ladder",
+        "build_upperfloor"
+      ]
+    },
+    {
+      "sheet": "G",
+      "names": [
+        "build_bridge",
+        "build_heavybridge",
+        "build_fence",
+        "build_fencegate",
+        "build_woodfloor",
+        "build_stonetile",
+        "build_flagstone",
+        "build_carpet",
+        "build_steriletile"
+      ]
+    },
+    {
+      "sheet": "work_A",
+      "names": [
+        "work_firefighter",
+        "work_patient",
+        "work_doctor",
+        "work_patientbedrest",
+        "work_basicworker",
+        "work_warden",
+        "work_handling",
+        "work_cooking",
+        "work_hunting"
+      ]
+    },
+    {
+      "sheet": "work_B",
+      "names": [
+        "work_construction",
+        "work_growing",
+        "work_mining",
+        "work_plantcutting",
+        "work_smithing",
+        "work_tailoring",
+        "work_art",
+        "work_crafting",
+        "work_hauling"
+      ]
+    },
+    {
+      "sheet": "work_C",
+      "names": [
+        "work_cleaning",
+        "work_research",
+        "passion_minor",
+        "passion_major",
+        "build_cooler",
+        "build_vent",
+        "build_copy",
+        "work_skills",
+        "faction_colony_4"
+      ]
+    },
+    {
+      "sheet": "faction_A",
+      "names": [
+        "faction_pirate_1",
+        "faction_pirate_2",
+        "faction_pirate_3",
+        "faction_fraycompact_1",
+        "faction_fraycompact_2",
+        "faction_fraycompact_3",
+        "faction_freehold_1",
+        "faction_freehold_2",
+        "faction_freehold_3"
+      ]
+    },
+    {
+      "sheet": "faction_B",
+      "names": [
+        "faction_clangentle_1",
+        "faction_clangentle_2",
+        "faction_clangentle_3",
+        "faction_clanfierce_1",
+        "faction_clanfierce_2",
+        "faction_clanfierce_3",
+        "faction_clansavage_1",
+        "faction_clansavage_2",
+        "faction_clansavage_3"
+      ]
+    },
+    {
+      "sheet": "faction_C",
+      "names": [
+        "faction_concord_1",
+        "faction_concord_2",
+        "faction_concord_3",
+        "faction_oldcrews_1",
+        "faction_oldcrews_2",
+        "faction_oldcrews_3",
+        "faction_remnant_1",
+        "faction_remnant_2",
+        "faction_remnant_3"
+      ]
+    },
+    {
+      "sheet": "faction_D",
+      "names": [
+        "faction_chitinid_1",
+        "faction_chitinid_2",
+        "faction_chitinid_3",
+        "faction_unknown_1",
+        "faction_unknown_2",
+        "faction_unknown_3",
+        "faction_colony_1",
+        "faction_colony_2",
+        "faction_colony_3"
+      ]
+    },
+    {
+      "sheet": "bld00",
+      "names": [
+        "build_sculpturesmall",
+        "build_sculpturelarge",
+        "build_sculpturegrand",
+        "build_sleepaccelerator",
+        "build_lectern",
+        "build_pew",
+        "build_darktorch",
+        "build_slabbed",
+        "build_bookcase"
+      ],
+      "labels": [
+        "small sculpture",
+        "large sculpture",
+        "grand sculpture",
+        "sleep accelerator",
+        "lectern",
+        "pew",
+        "darktorch",
+        "slab bed",
+        "bookcase"
+      ]
+    },
+    {
+      "sheet": "bld01",
+      "names": [
+        "build_altarsmall",
+        "build_ideogram",
+        "build_bed",
+        "build_doublebed",
+        "build_stool",
+        "build_table1x2",
+        "build_table2x2",
+        "build_table2x4",
+        "build_hospitalbed"
+      ],
+      "labels": [
+        "small altar",
+        "ideogram",
+        "bed",
+        "double bed",
+        "stool",
+        "table (1x2)",
+        "table (2x2)",
+        "table (2x4)",
+        "hospital bed"
+      ]
+    },
+    {
+      "sheet": "bld02",
+      "names": [
+        "build_diningchair",
+        "build_armchair",
+        "build_endtable",
+        "build_dresser",
+        "build_plantpot",
+        "build_column",
+        "build_floodlight",
+        "build_vitalsmonitor",
+        "build_standinglamp"
+      ],
+      "labels": [
+        "dining chair",
+        "armchair",
+        "end table",
+        "dresser",
+        "plant pot",
+        "column",
+        "flood light",
+        "vitals monitor",
+        "standing lamp"
+      ]
+    },
+    {
+      "sheet": "bld03",
+      "names": [
+        "build_sunlamp",
+        "build_torchlamp",
+        "build_bedroll",
+        "build_doublebedroll",
+        "build_royalbed",
+        "build_throne",
+        "build_grandthrone",
+        "build_table3x3",
+        "build_shelf"
+      ],
+      "labels": [
+        "sun lamp",
+        "torch lamp",
+        "bedroll",
+        "double bedroll",
+        "royal bed",
+        "throne",
+        "grand throne",
+        "table (3x3)",
+        "shelf"
+      ]
+    },
+    {
+      "sheet": "bld04",
+      "names": [
+        "build_shelfsmall",
+        "build_drape",
+        "build_brazier",
+        "build_darklightbrazier",
+        "build_animalsleepingspot",
+        "build_animalsleepingbox",
+        "build_animalbed",
+        "build_mechrecharger",
+        "build_grave"
+      ],
+      "labels": [
+        "small shelf",
+        "drape",
+        "brazier",
+        "darklight brazier",
+        "animal sleeping spot",
+        "animal sleeping box",
+        "animal bed",
+        "mech recharger",
+        "grave"
+      ]
+    },
+    {
+      "sheet": "bld05",
+      "names": [
+        "build_bandnode",
+        "build_wastepackatomizer",
+        "build_growthvat",
+        "build_geneassembler",
+        "build_geneextractor",
+        "build_deathrestcasket",
+        "build_holdingplatform",
+        "build_mechbooster",
+        "build_genebank"
+      ],
+      "labels": [
+        "band node",
+        "wastepack atomizer",
+        "growth vat",
+        "gene assembler",
+        "gene extractor",
+        "deathrest casket",
+        "holding platform",
+        "mech booster",
+        "gene bank"
+      ]
+    },
+    {
+      "sheet": "bld06",
+      "names": [
+        "build_skullspike",
+        "build_cryptosleepcasket",
+        "build_reliquary",
+        "build_commsconsole",
+        "build_orbitaltradebeacon",
+        "build_podlauncher",
+        "build_transportpod",
+        "build_shiplandingbeacon",
+        "build_sarcophagus"
+      ],
+      "labels": [
+        "skullspike",
+        "cryptosleep casket",
+        "reliquary",
+        "comms console",
+        "orbital trade beacon",
+        "pod launcher",
+        "transport pod",
+        "ship landing beacon",
+        "sarcophagus"
+      ]
+    },
+    {
+      "sheet": "bld07",
+      "names": [
+        "build_gibbetcage",
+        "build_neuralsupercharger",
+        "build_biosculpterpod",
+        "build_mechgestator",
+        "build_subcoreencoder",
+        "build_subcoresoftscanner",
+        "build_subcoreripscanner",
+        "build_serumcentrifuge",
+        "build_tailorbenchhand"
+      ],
+      "labels": [
+        "gibbet cage",
+        "neural supercharger",
+        "biosculpter pod",
+        "mech gestator",
+        "subcore encoder",
+        "subcore softscanner",
+        "subcore ripscanner",
+        "serum centrifuge",
+        "hand tailor bench"
+      ]
+    },
+    {
+      "sheet": "bld08",
+      "names": [
+        "build_tailorbenchelectric",
+        "build_fueledstove",
+        "build_hydroponicsbasin",
+        "build_craftingspot",
+        "build_butchertable",
+        "build_stonecuttertable",
+        "build_fueledsmithy",
+        "build_electricsmithy",
+        "build_machiningtable"
+      ],
+      "labels": [
+        "electric tailor bench",
+        "fueled stove",
+        "hydroponics basin",
+        "crafting spot",
+        "butcher table",
+        "stonecutter's table",
+        "fueled smithy",
+        "electric smithy",
+        "machining table"
+      ]
+    },
+    {
+      "sheet": "bld09",
+      "names": [
+        "build_electricstove",
+        "build_fabricationbench",
+        "build_nutrientpastedispenser",
+        "build_hopper",
+        "build_biofuelrefinery",
+        "build_multianalyzer",
+        "build_longrangemineralscanner",
+        "build_electricsmelter",
+        "build_crematorium"
+      ],
+      "labels": [
+        "electric stove",
+        "fabrication bench",
+        "nutrient paste dispenser",
+        "hopper",
+        "biofuel refinery",
+        "multi-analyzer",
+        "long-range mineral scanner",
+        "electric smelter",
+        "electric crematorium"
+      ]
+    },
+    {
+      "sheet": "bld10",
+      "names": [
+        "build_deepdrill",
+        "build_groundpenetratingscanner",
+        "build_druglab",
+        "build_fermentingbarrel",
+        "build_toolcabinet",
+        "build_simpleresearchbench",
+        "build_hitechresearchbench",
+        "build_toxifiergenerator",
+        "build_vanometricpowercell"
+      ],
+      "labels": [
+        "deep drill",
+        "ground-penetrating scanner",
+        "drug lab",
+        "fermenting barrel",
+        "tool cabinet",
+        "simple research bench",
+        "hi-tech research bench",
+        "toxifier generator",
+        "vanometric power cell"
+      ]
+    },
+    {
+      "sheet": "bld11",
+      "names": [
+        "build_powerconduit",
+        "build_powerswitch",
+        "build_woodfiredgenerator",
+        "build_chemfuelgenerator",
+        "build_geothermalgenerator",
+        "build_watermillgenerator",
+        "build_moisturepump",
+        "build_solargenerator",
+        "build_windturbine"
+      ],
+      "labels": [
+        "power conduit",
+        "power switch",
+        "wood-fired generator",
+        "chemfuel generator",
+        "geothermal generator",
+        "watermill generator",
+        "moisture pump",
+        "solar generator",
+        "wind turbine"
+      ]
+    },
+    {
+      "sheet": "bld12",
+      "names": [
+        "build_battery",
+        "build_lightball",
+        "build_loudspeaker",
+        "build_burnbong",
+        "build_autobong",
+        "build_gameofurboard",
+        "build_horseshoespin",
+        "build_chesstable",
+        "build_billiardstable"
+      ],
+      "labels": [
+        "battery",
+        "lightball",
+        "loudspeaker",
+        "burnbong",
+        "autobong",
+        "Game of Ur table",
+        "horseshoes pin",
+        "chess table",
+        "billiards table"
+      ]
+    },
+    {
+      "sheet": "bld13",
+      "names": [
+        "build_pokertable",
+        "build_tubetelevision",
+        "build_flatscreentelevision",
+        "build_telescope",
+        "build_meditationspot",
+        "build_piano",
+        "build_harp",
+        "build_harpsichord",
+        "build_drum"
+      ],
+      "labels": [
+        "poker table",
+        "tube television",
+        "flatscreen television",
+        "telescope",
+        "meditation spot",
+        "piano",
+        "harp",
+        "harpsichord",
+        "drum"
+      ]
+    },
+    {
+      "sheet": "bld14",
+      "names": [
+        "build_hoopstone",
+        "build_cruisemissilelauncher",
+        "build_turret_mini",
+        "build_foamturret",
+        "build_trapspike",
+        "build_trapiedexplosive",
+        "build_firefoampopper",
+        "build_sandbags",
+        "build_barricade"
+      ],
+      "labels": [
+        "hoopstone ring",
+        "cruise missile launcher",
+        "mini-turret",
+        "foam turret",
+        "spike trap",
+        "IED trap",
+        "firefoam popper",
+        "sandbags",
+        "barricade"
+      ]
+    },
+    {
+      "sheet": "bld16",
+      "names": [
+        "build_roofgable",
+        "build_roofshed",
+        "build_heater",
+        "build_passivecooler",
+        "build_hatchery",
+        "build_campfire",
+        "build_shipstructuralbeam",
+        "build_shipcryptosleepcasket",
+        "build_shipreactor"
+      ],
+      "labels": [
+        "gable roof",
+        "lean-to roof",
+        "heater",
+        "passive cooler",
+        "hatchery",
+        "campfire",
+        "ship structural beam",
+        "ship cryptosleep casket",
+        "ship reactor"
+      ]
+    },
+    {
+      "sheet": "bld17",
+      "names": [
+        "build_shipengine",
+        "build_shipcomputercore",
+        "build_shipsensorcluster",
+        "crop_smokeleaf",
+        "crop_psychoid",
+        "crop_hops",
+        "crop_treeoak",
+        "crop_treepoplar",
+        "crop_cocoa"
+      ],
+      "labels": [
+        "ship engine",
+        "ship computer core",
+        "ship sensor cluster",
+        "smokeleaf plant (crop plant)",
+        "psychoid plant (crop plant)",
+        "hops plant (crop plant)",
+        "oak tree (crop plant)",
+        "poplar tree (crop plant)",
+        "cocoa tree (crop plant)"
+      ]
+    },
+    {
+      "sheet": "bld18",
+      "names": [
+        "crop_rice",
+        "crop_potato",
+        "crop_corn",
+        "crop_strawberry",
+        "crop_haygrass",
+        "crop_cotton",
+        "crop_healroot",
+        "crop_devilstrand",
+        "crop_treepine"
+      ],
+      "labels": [
+        "rice plant (crop plant)",
+        "potato plant (crop plant)",
+        "corn plant (crop plant)",
+        "strawberry plant (crop plant)",
+        "haygrass (crop plant)",
+        "cotton plant (crop plant)",
+        "healroot (crop plant)",
+        "devilstrand (crop plant)",
+        "pine tree (crop plant)"
+      ]
+    },
+    {
+      "sheet": "bld19",
+      "names": [
+        "crop_treepalm",
+        "crop_treececropia",
+        "crop_treeteak",
+        "crop_bamboo",
+        "order_roof_area",
+        "order_no_roof_area",
+        "order_clear_roof_area",
+        "order_blueprint_area",
+        "order_forbid"
+      ],
+      "labels": [
+        "palm tree (crop plant)",
+        "cecropia tree (crop plant)",
+        "teak tree (crop plant)",
+        "bamboo (crop plant)",
+        "add roof area order (roof over a room outline)",
+        "no-roof area order (crossed-out roof)",
+        "remove roof area order (eraser over roof outline)",
+        "save blueprint area (blueprint scroll with selection box)",
+        "forbid order (red hand over a crate)"
+      ]
+    }
   ]
 }
