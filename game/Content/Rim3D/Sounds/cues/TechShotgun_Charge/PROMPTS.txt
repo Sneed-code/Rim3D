@@ -1,0 +1,14 @@
+TechShotgun_Charge: remade with Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium), sneed 2026-12-09.
+Settings: model defaults for steps/guidance; generated 1.8 s, then trimmed to 1.3 s,
+normalised to -16 LUFS with a limiter, 48 kHz 16-bit stereo.
+
+1.wav  (raw take TechShotgun_Charge_b_s7.wav, seed 7, score 4.755, 1.3 s, -16.0 LUFS, true peak -3.9 dBTP)
+  prompt: an electromagnetic weapon powering up, a fast rising electric whine over a building deep hum, finishing with a heavy metallic lock click, realistic sci-fi gun foley, no music, no speech, no voices, game sound effect, high quality
+
+2.wav  (raw take TechShotgun_Charge_b_s5.wav, seed 5, score 4.443, 1.3 s, -16.0 LUFS, true peak -5.2 dBTP)
+  prompt: an electromagnetic weapon powering up, a fast rising electric whine over a building deep hum, finishing with a heavy metallic lock click, realistic sci-fi gun foley, no music, no speech, no voices, game sound effect, high quality
+
+3.wav  (raw take TechShotgun_Charge_b_s42.wav, seed 42, score 4.399, 1.3 s, -16.0 LUFS, true peak -5.3 dBTP)
+  prompt: an electromagnetic weapon powering up, a fast rising electric whine over a building deep hum, finishing with a heavy metallic lock click, realistic sci-fi gun foley, no music, no speech, no voices, game sound effect, high quality
+
+Full method, scripts and exact commands: game\Saved\agj11y_sounds\HOW.txt on sneed's PC (C:\Dev\Rim3D).

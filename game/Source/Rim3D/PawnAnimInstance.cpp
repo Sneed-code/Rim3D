@@ -1959,6 +1959,22 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 {
 	Source->Evaluate_AnyThread(Output);
+	// Out of a ragdoll: the pose it lay in over the animation, fading (FSimPawnAnimInputs::RecoverBlend).
+	if (Proxy && Proxy->Inputs.RecoverBlend > 0.0f && Proxy->Inputs.RecoverPose.Num() > 0)
+	{
+		const float Weight = FMath::Clamp(Proxy->Inputs.RecoverBlend, 0.0f, 1.0f);
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		for (const FCompactPoseBoneIndex Index : Output.Pose.ForEachBoneIndex())
+		{
+			const int32 MeshIndex = Bones.MakeMeshPoseIndex(Index).GetInt();
+			if (Proxy->Inputs.RecoverPose.IsValidIndex(MeshIndex))
+			{
+				FTransform Blended;
+				Blended.Blend(Output.Pose[Index], Proxy->Inputs.RecoverPose[MeshIndex], Weight);
+				Output.Pose[Index] = Blended;
+			}
+		}
+	}
 	if (!bOn)
 	{
 		return;

@@ -159,6 +159,9 @@ struct SoulsMoveset {
     // sneed 2026-12-02 ("a strong attack takes x2 as long to do as a quick attack"): above 0, a heavy lasts this many
     // times the moveset's average light blow (its clip played at whatever pace makes it so).
     float heavyVsLight = 0.0f;
+    // sneed 2026-12-09 (strong attacks: a 0.3-0.4 s pull back, then a fast swipe): above 0, a heavy's clip plays at this
+    // pace whatever the moveset's speed and heavyVsLight (the hand-keyed heavies are timed in real seconds).
+    float heavyPace = 0.0f;
 };
 
 // The numbers (Rules/SoulsRules). Elden Ring's where it has them (as players measured them), sneed's where he set

@@ -942,7 +942,13 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// Riding a drone, too: the hands are on its grips and its own gun fires (sneed 2026-12-03).
 	// The free hand (J) holsters it too (sneed 2026-12-07: "when i use j i holster weapon so its not messing up the movement").
 	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor));
+	// Climbing (a wall's face, a ladder, a parkour climb or hang) puts it away too (sneed 2026-12-09: "when you climb you
+	// holster whatever you're holding").
+	const bool bClimbing = View.wallClimb || (View.climb > 0.0f && View.ladder) || View.hang.on ||
+		View.traverse.kind == colony::TraverseKind::Climb || View.traverse.kind == colony::TraverseKind::Mantle ||
+		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
+		View.traverse.kind == colony::TraverseKind::DownFace;
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);

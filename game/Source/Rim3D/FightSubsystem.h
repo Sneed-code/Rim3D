@@ -67,6 +67,8 @@ struct FFightTracer
 	bool bPlasma = false;
 	/** Fired by the player's side (or a friend): a laser is green, red from anyone else (sneed 2026-12-07). */
 	bool bFriendly = false;
+	/** A laser or charge bolt model (the Projectiles def's visual.laser): lights its way in its own colour. */
+	bool bLaser = false;
 	float BeamWidthCm = 6.0f;
 	float BeamLinger = -1.0f;
 	/** An arrow or a thrown pila (the Projectiles def's visual.mesh): drawn as that model at the head, not as a streak;
@@ -411,7 +413,13 @@ private:
 	void OnProjectileHit(const colony::Event& Event);
 	void SpawnImpact(const FFightTracer& Tracer);
 	void SpawnMetalDust(const FVector& At, const FVector& Back, float Strength);
-	void SpawnFlash(const FVector& Muzzle);
+	/** A gun's muzzle flash: the photographed fire tongue (UBlastFxSubsystem) sized for the gun, and a short flash of
+	 *  light in the flash's colour (sneed 2026-12-09: "muzzle flash with realistic lighting"). */
+	void SpawnFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm, const FLinearColor& Color);
+	/** One of the pooled flash lights, at this place, colour and peak brightness (candelas), fading over FightLightSeconds. */
+	void FlashLight(const FVector& At, const FLinearColor& Color, float Intensity, float RadiusCm = 700.0f);
+	/** Bullets, bolts, lasers and beams in flight light what they pass (the nearest few to the camera). */
+	void UpdateTracerLights(const TArray<TPair<FVector, FLinearColor>>& Glows, const TArray<float>& Strengths);
 	/** Where the drawn gun's muzzle is for a shot by Shooter: the first-person view gun's, else the front end of the gun
 	 *  in its hands. False (Out unchanged) when no drawn gun is near the sim's muzzle point. */
 	bool FindDrawnMuzzle(colony::Entity Shooter, FVector& InOutMuzzle) const;
@@ -547,6 +555,10 @@ private:
 	int32 ArrowsDrawn = 0;
 	int32 CasingsEjected = 0;
 	TArray<float> LightAges;
+	/** Each flash light's peak brightness, faded from by UpdateLights. */
+	TArray<float> LightPeaks;
+	/** Moving lights that ride bullets and lasers in flight. */
+	TArray<TObjectPtr<UPointLightComponent>> TracerLights;
 	TMap<uint32, TPair<FVector, int64>> RecentImpulse;
 	TMap<uint32, TPair<FVector, int64>> ExecutionFling;  // victim -> the swing's way (flat, unit) and the step it landed
 	int32 ExecutionsSeen = 0;
@@ -633,6 +645,8 @@ private:
 		float Stopped = 0.0f;
 		/** A hit on you (red), not one of yours. */
 		bool bOnMe = false;
+		/** Damage to a wall, door, building or tree (sneed 2026-12-09): its own sandstone orange. */
+		bool bStructure = false;
 	};
 	TArray<FFightDamageNumber> DamageNumbers;
 	TArray<FString> DamageNumberLog;
@@ -646,7 +660,7 @@ private:
 	int32 DamageNumbersOnMe = 0;
 	int32 ZoneKicks = 0;
 	int32 PatchOrders = 0;
-	void AddDamageNumber(const FFightTracer& Tracer, bool bArmour, bool bOnMe);
+	void AddDamageNumber(const FFightTracer& Tracer, bool bArmour, bool bOnMe, bool bStructure = false);
 	/** Your own blast this step (Explosion event with you as `target`): where, how far, and what each pawn it hurt took
 	 *  (summed over its injuries), put up as damage numbers on the next tick. */
 	int64 MyBlastStep = -1;

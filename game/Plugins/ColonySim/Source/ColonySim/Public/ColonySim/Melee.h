@@ -408,6 +408,12 @@ public:
     // Tests of the melee from before (parries wearing a guard down and the like) switch it off; the game reads it from
     // the data only.
     void setSoulsEnabled(bool on) { souls_.enabled = on; }
+    // Tests: a moveset's heavy held at its charge point again (every full moveset swings through since sneed 2026-12-09).
+    void setMovesetNoCharge(const std::string& key, bool noCharge) {
+        for (SoulsMoveset& m : souls_.movesets) {
+            if (m.key == key) m.noCharge = noCharge;
+        }
+    }
     void setWeaponGuard(bool on) { rules_.weaponGuard = on; }  // tests: the weapon parry (MeleeRules weaponGuard)
     // The pawn swings with a moveset (its weapon or its body has one), so its attacks are light/heavy combos.
     bool hasMoveset(Entity pawn) const;

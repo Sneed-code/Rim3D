@@ -536,6 +536,24 @@ using a shield offhand isn't a weapon and uses the 1 hand attack animation still
   string needs no blend; the heavy is the both-hands blow at the heavy pace. The thrust is `DualWieldLunge`
   (`Motion_Lunge_DualWield`: sink with both weapons low, spring up with both overhead, both down together as it lands).
 
+## Strong attacks (sneed 2026-12-09)
+
+sneed: "update the strong attack for 1 hand weapon, dual wield and other non mace two hand weapons ... they hold it in the
+air to release - dont do that. its just like a quick attack but slower, stronger with a diagonal swipe ... a delayed wind
+up as they pull back (.3-.4 sec approx) then a strong fast swipe and two steps forward while they swipe. dual wield strong
+attack should be both arms go wide and they bring them with the weapons facing outwards like a clap. also ensure for other
+two hand strong weapons the sharp / weapon face faces the direction of swing."
+
+- Three hand-keyed clips (`tools/makehuman/melee_clips.py`, art step `melee-clips`): `Motion_Heavy_OneHand`,
+  `Motion_Heavy_Dual`, `Motion_Heavy_TwoHand`, each 1.3-1.35 s with the hit at 0.5 s: pull back over 0.35 s, a fast
+  high-right to low-left swipe, the lead foot stepping at 0.18-0.36 s and the rear foot passing at 0.36-0.56 s (about a
+  metre of travel), recovery to the guard. The dual clip spreads both arms wide and claps them in, blades facing out.
+- The edge: new clip channels `re`/`le` (edge direction) and `ew` (how strongly the hand frame turns the blade's edge,
+  the fingers' direction, onto it) keep the edge leading through the swing; the two-handed clip leads with the axe's bit.
+- `SoulsRules.json`: `OneHand`, `DualWield` and `TwoHand` heavies play these with `noCharge` (never held in the air) and
+  `heavyPace 1` (the clip at its own pace, so the wind-up stays 0.35 s). Hammers and maces keep their slams.
+- Cloud check: `melee_clips.py --preview <dir>` draws a stick-figure contact sheet of a clip (side, front, top).
+
 ## Hit reactions by swing (sneed 2026-12-01)
 
 Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing

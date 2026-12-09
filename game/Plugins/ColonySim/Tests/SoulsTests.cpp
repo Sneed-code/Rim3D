@@ -273,7 +273,10 @@ TEST_CASE("Souls: the player's and an AI's sword attacks carry the whole body a 
 }
 
 TEST_CASE("Souls: a held heavy stops at its charge point and lets go as a charged heavy") {
+    // The mechanism, kept for a moveset that allows it: every full moveset swings its heavy through since sneed 2026-12-09
+    // ("they hold it in the air to release - dont do that").
     auto sim = soulsTestSim(6);
+    sim->melee().setMovesetNoCharge("OneHand", false);
     const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     soulsTestFace(*sim, hero, 1.0f, 0.0f);
     std::string why;
@@ -763,7 +766,7 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a groun
     const MotionClip* leap = clipOf(SoulsAttack::RunningHeavy);
     SOULS_REQUIRE(heavy != nullptr);
     SOULS_REQUIRE(leap != nullptr);
-    CHECK(heavy->name == "Motion_OneHand_HeavyDiagonal");  // sneed 2026-12-04: a strong diagonal swipe
+    CHECK(heavy->name == "Motion_Heavy_OneHand");  // sneed 2026-12-09: a pull back, then a strong diagonal swipe
     CHECK(leap->name == "Motion_OneHand_HeavyDiagonal");  // sneed 2026-11-29: no air time in the running heavy
     // Each starts from standing: the first tenth of a second moves the body under 0.2 m.
     for (const MotionClip* c : {heavy, leap}) {
@@ -774,7 +777,7 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a groun
     // The heavy steps in a little; the running heavy a stride, not a 3 m leap.
     float f = 0.0f, r = 0.0f, yaw = 0.0f;
     heavy->sample(heavy->hitSeconds, f, r, yaw);
-    CHECK(std::fabs(f) < 0.6f);  // the diagonal's own half step in (every attack advances, sneed 2026-11-29)
+    CHECK(std::fabs(f) < 1.3f);  // two steps in through the swipe (sneed 2026-12-09), not a leap
     leap->sample(leap->hitSeconds, f, r, yaw);
     CHECK(f < 1.6f);
     // The carry-in stays small, so a blow is a lean, not a glide.

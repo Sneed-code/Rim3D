@@ -105,3 +105,21 @@ try the left mouse button, R, C, Z and E once.
 - **MetaHuman ragdolls** go through the leader pose (the hidden mannequin simulates); strand hair and
   clothes follow it but have not been looked at closely.
 - **Grenades and explosions** have no sim yet.
+
+## Muzzle flashes, lit shots and no mesh puffs (sneed 2026-12-09)
+
+"make sure guns have muzzle flash with realistic lighting and bullets have lighting as well / lasers etc ... many guns
+still do placeholder low poly puffs fired and dust hitting stuff fix this! no more!"
+
+- Every gun's flash is the photographed fire tongue and ball (`UBlastFxSubsystem::SpawnMuzzleFlash`), aimed at the
+  target (else the way the shooter faces) and sized per gun: `visual.muzzleFlashCm` if the def gives it, else pistols 18 cm,
+  SMGs 22, rifles 28, heavies and snipers 40, shotguns 46 (war machines by their size). The opaque flash shapes are drawn
+  only if the photo art is missing; the muzzle smoke puff is gone.
+- Its light is a pooled point light (`FlashLight`) at the flash, 2500 cd x size/30 cm (clamped 0.5-3x), reach 5-17 m,
+  fading over 0.09 s from its own peak (it used to reset to one fixed brightness and colour). Charge, pulse and laser guns
+  have no fire: a blue (charge) or green/red (laser, friend/foe) light only.
+- Shots in flight light what they pass (`UpdateTracerLights`): six moving lights on the shots nearest the camera, warm
+  for bullets (220 cd), blue for charge bolts and red/green for lasers (900 cd), and charge-lance beams (1800 cd, at the
+  beam's middle).
+- No mesh smoke anywhere in fights: machine damage and breakdowns throw photographed grit (`SpawnMetalDust`), and an impact
+  or ground slam with no photo dust shows nothing rather than a grey ball.

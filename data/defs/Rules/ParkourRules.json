@@ -1,7 +1,7 @@
 [
   {
     "defName": "ParkourRules",
-    "source": "sneed 2026-11-29 (parkour: run into something low and slide or hop over it, run into a wall, rock face or roof edge as high as you or higher and climb it to the top, at most two walls high, cliffs too; climbing drains stamina fast and running out drops you; jumping drains stamina; medium falls roll forward with momentum, no fall damage; trees can't be climbed); every number ours (RimWorld has no parkour), times fitted to the Game Animation Sample's traversal clips (docs/design/parkour.md).",
+    "source": "sneed 2026-11-29 (parkour: run into something low and slide or hop over it, run into a wall, rock face or roof edge as high as you or higher and climb it to the top, at most two walls high, cliffs too; climbing drains stamina fast and running out drops you; jumping drains stamina; medium falls roll forward with momentum, no fall damage; trees can't be climbed); sneed 2026-12-09 (\"if its high landing you land flat taking damage ... laying down taking damage then get up slowly\": a fall from hardFromM, about a storey and a half, lands flat, blunt damage on the legs and torso, down 2 s, then the get-up); every number ours (RimWorld has no parkour), times fitted to the Game Animation Sample's traversal clips (docs/design/parkour.md).",
     "enabled": true,
     "vaultMinDm": 3,
     "vaultMaxDm": 14,
@@ -28,7 +28,10 @@
     "pushMinSpeed": 0.5,
     "gravity": 9.81,
     "rollFromM": 1.5,
-    "hardFromM": 7.0,
+    "hardFromM": 5.0,
+    "hardLandDamage": 6.0,
+    "hardLandDamagePerM": 3.0,
+    "hardLandDownSeconds": 2.0,
     "rollSeconds": 0.95,
     "rollDistanceM": 2.2,
     "rollMinSpeed": 1.2,

@@ -1,0 +1,14 @@
+TechShotgun_Fire: remade with Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium), sneed 2026-12-09.
+Settings: model defaults for steps/guidance; generated 2.2 s, then trimmed to 1.6 s,
+normalised to -16 LUFS with a limiter, 48 kHz 16-bit stereo.
+
+1.wav  (raw take TechShotgun_Fire_b_s23.wav, seed 23, score 2.692, 1.6 s, -16.0 LUFS, true peak -0.9 dBTP)
+  prompt: a futuristic magnetic shotgun firing, one huge punchy boom with an electric snap, scattered supersonic pellet cracks and a heavy mechanical thump, realistic gunshot, close, no music, no speech, no voices, game sound effect, high quality
+
+2.wav  (raw take TechShotgun_Fire_b_s5.wav, seed 5, score 1.789, 1.6 s, -16.0 LUFS, true peak -0.8 dBTP)
+  prompt: a futuristic magnetic shotgun firing, one huge punchy boom with an electric snap, scattered supersonic pellet cracks and a heavy mechanical thump, realistic gunshot, close, no music, no speech, no voices, game sound effect, high quality
+
+3.wav  (raw take TechShotgun_Fire_b_s99.wav, seed 99, score 1.351, 1.6 s, -16.2 LUFS, true peak -1.0 dBTP)
+  prompt: a futuristic magnetic shotgun firing, one huge punchy boom with an electric snap, scattered supersonic pellet cracks and a heavy mechanical thump, realistic gunshot, close, no music, no speech, no voices, game sound effect, high quality
+
+Full method, scripts and exact commands: game\Saved\agj11y_sounds\HOW.txt on sneed's PC (C:\Dev\Rim3D).

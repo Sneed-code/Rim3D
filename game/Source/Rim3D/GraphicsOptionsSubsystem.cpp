@@ -49,7 +49,7 @@ namespace
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -328,6 +328,16 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		if (ImGui::Checkbox("Gas giant in the sky (this world is its moon: it lights the night)##Gfx", &bGiant))
 		{
 			GfxSetInt(TEXT("Sky.GasGiant"), bGiant ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
+	// Dark sight (sneed 2026-12-09): a soft light over you in a pitch-black room, so you are never blind.
+	{
+		bool bDark = GfxGetInt(TEXT("Look.DarkSight"), 1) != 0;
+		if (ImGui::Checkbox("Light in pitch-black rooms (a soft glow around you when a roofed room has no light)##Gfx", &bDark))
+		{
+			GfxSetInt(TEXT("Look.DarkSight"), bDark ? 1 : 0);
 			bChanged = true;
 		}
 	}

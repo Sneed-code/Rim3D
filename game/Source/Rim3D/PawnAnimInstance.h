@@ -85,6 +85,11 @@ struct FSimPawnAnimInputs
 	 *  stagger: the chest, neck and head reel, the arms keep holding the gun or hanging; sneed 2026-11-27: "when I
 	 *  shoot a pawn sometimes they raise their right arm then lower it"). */
 	float UpperArmsKept = 0.0f;
+	/** Easing out of a ragdoll (a downed crawler a blast punted, sneed 2026-12-09): the pose the physics body lay in
+	 *  (local bone transforms by the mesh's bone index, ASimPawnActor::PuntDowned) laid over the animation at this
+	 *  weight, 1 to 0, so the body moves from where it landed back into the crawl with no snap. */
+	float RecoverBlend = 0.0f;
+	TArray<FTransform> RecoverPose;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */

@@ -261,6 +261,7 @@ private:
 		float BowPull = 0.0f;        // the draw once the hand has the string, 0 to 1
 		float BowHandBack = 0.0f;    // after a shot: the string hand, new arrow in it, held on its way back to the set point (0 to 1)
 		bool bBowReachSet = false;   // the string hand's reach is on (to be let go)
+		float BowClearW = 0.0f;      // fetching the next arrow: the string arm kept out of the chest (0 to 1, eased)
 		/** A thrown weapon (defs `throw`, the pila; WeaponDrawPila.cpp): its throw and draw clips and their release and
 		 *  grab moments (clip seconds), the stock on the back (defs `visual.backStock`), how far the hand pila is turned
 		 *  to the aim through the wind-up (0 to 1), a short hold on hiding it between the throw clip and the draw clip,
