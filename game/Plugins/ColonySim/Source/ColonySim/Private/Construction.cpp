@@ -609,6 +609,13 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     rot = doorFacing(def, cell, rot);
     // A door is made of its wall's material, so it matches the wall (sneed 2026-12-03).
     stuff = doorWallStuff(def, cell, stuff);
+    if (isUpperFloor(def) && map_.inBounds(cell)) {
+        // A ceiling over one already planned (the landing stairs planned, a roof's ceiling): that plan stands.
+        if (const Entity planned = buildingSiteAt(cell); planned != kNoEntity && isUpperFloor(things_.registry().get<Thing>(planned).def)) {
+            error.clear();
+            return planned;
+        }
+    }
     error = whyNotBlueprint(def, stuff, cell, rot);
     if (!error.empty()) {
         return kNoEntity;
