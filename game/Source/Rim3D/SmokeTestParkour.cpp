@@ -206,6 +206,9 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			++State->ClimbFrames;
 			const double FaceX = State->Dir > 0 ? static_cast<double>(State->ObstacleX) : static_cast<double>(State->ObstacleX + 1);
 			const double TopZ = State->StartZ + 300.0;
+			// Only the phase's own wall: the slow run goes on to the next wall and climbs it too (PC smoke 2026-12-09
+			// measured that climb against the first face, 7 m off). The first 0.1 s is still the run's pose blending out.
+			const bool bThisWall = FMath::Abs(static_cast<double>(Seen->x) - FaceX) < 1.5;
 			for (const TCHAR* Bone : {TEXT("hand_l"), TEXT("hand_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("head"), TEXT("spine_03")})
 			{
 				if (A->GetBody()->GetBoneIndex(FName(Bone)) == INDEX_NONE)
@@ -213,7 +216,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 					continue;
 				}
 				const FVector At = A->GetBody()->GetSocketLocation(FName(Bone));
-				if (At.Z > TopZ - 5.0)
+				if (!bThisWall || Seen->traverse.time < 0.1f || At.Z > TopZ - 5.0)
 				{
 					continue;  // over the top: on it, not in it
 				}
@@ -384,7 +387,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	FPhase TClimb;
 	TClimb.Name = TEXT("parkour_tclimb");
 	TClimb.WarmupSeconds = 0.1f;
-	TClimb.MeasureSeconds = 8.0f;
+	TClimb.MeasureSeconds = 11.0f;  // up, over the top and off it, down on the ground before the vault phase starts
 	TClimb.ScreenshotAt = 2.2f;
 	const TSharedRef<int32> TClimbStage = MakeShared<int32>(0);
 	TClimb.Setup = [=]()
@@ -422,6 +425,16 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		{
 			Body->Jump();
 			*TClimbStage = 21;
+		}
+		else if (*TClimbStage == 21 && Bridge())
+		{
+			// Up on the top: run on over it and off the far side, down on the ground for the vault phase.
+			const colony::ThingView* Seen = Bridge()->GetCurrentSnapshot().find(State->Me);
+			if (Seen && Seen->perched && Seen->traverse.kind == colony::TraverseKind::None)
+			{
+				Body->SetScriptedInput(0.0, 1.0, false, false);
+				*TClimbStage = 22;
+			}
 		}
 	};
 	TClimb.Verify = [=, this]()
