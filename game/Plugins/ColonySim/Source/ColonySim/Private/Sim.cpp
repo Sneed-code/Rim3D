@@ -1487,8 +1487,11 @@ bool Sim::startClimb(Entity pawn, float dx, float dy, std::string& error) {
     const LevelLink* best = nullptr;
     CellPos to;
     float bestDot = 0.5f;  // within 60 degrees
+    // A wall's face (a wall link, climbing.md) is climbed the parkour way when it can be: hand over hand, over the top
+    // (sneed 2026-12-09); its link is the way up only if parkour can't climb it.
+    const bool parkourFirst = !anyWay && parkour_->canClimbAhead(pawn, dx, dy);
     for (const LevelLink& link : map_.levelLinks()) {
-        if (link.low != here && link.high != here) {
+        if ((link.low != here && link.high != here) || (link.wall && parkourFirst)) {
             continue;
         }
         const CellPos other = link.low == here ? link.high : link.low;
@@ -1515,6 +1518,12 @@ bool Sim::startClimb(Entity pawn, float dx, float dy, std::string& error) {
     }
     if (handsFull && (best->wall || parkourLadder(*things_, best->building))) {
         error = "you can't climb while carrying something";
+        return false;
+    }
+    if (!map_.walkable(to)) {
+        // Stairs up to open air (sneed 2026-12-09): say so rather than stand there.
+        error = to.level > here.level ? "there is no floor at the top of the stairs yet: build a ceiling there"
+                                      : "the foot of the stairs is blocked";
         return false;
     }
     mover.walkTo(pos.x, pos.y, std::vector<CellPos>{to});

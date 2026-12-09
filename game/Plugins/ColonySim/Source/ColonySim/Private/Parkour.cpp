@@ -73,6 +73,8 @@ ParkourRules parkourRulesFrom(const DefDatabase& defs) {
     num("stepDownM", r.stepDownM);
     num("mantleSeconds", r.mantleSeconds);
     num("catchHeightM", r.catchHeightM);
+    num("standReachM", r.standReachM);
+    num("climbCycleM", r.climbCycleM);
     num("catchSeconds", r.catchSeconds);
     num("standCatchSeconds", r.standCatchSeconds);
     num("climbSpeed", r.climbSpeed);
@@ -676,8 +678,15 @@ bool ParkourSystem::startClimb(Entity pawn, const Position& pos, float fromZ, fl
         if (mps > 0.1f) {
             catchSeconds = std::max(catchSeconds, approach / mps);
         }
-        const float handsAtCatch = std::min(rise, rules_.catchHeightM);
-        const float loopRise = rise - handsAtCatch;
+        // The catch reaches up from standing; higher than that it is hand over hand, in whole cycles of the clip where the
+        // catch can make up the rest (a one-storey wall: one cycle).
+        float loopRise = 0.0f;
+        const float above = rise - std::max(0.5f, rules_.standReachM);
+        if (above > 0.05f) {
+            const float cycles = std::max(1.0f, std::round(above / std::max(0.2f, rules_.climbCycleM)));
+            loopRise = std::clamp(cycles * rules_.climbCycleM, std::max(0.0f, rise - rules_.catchHeightM), above);
+        }
+        const float handsAtCatch = rise - loopRise;
         t.catchSteps = parkourSteps(catchSeconds);
         t.loopSteps = loopRise > 0.01f ? parkourSteps(loopRise / (rules_.climbSpeed * climbFactor)) : 0;
         t.steps = t.catchSteps + t.loopSteps + parkourSteps(rules_.topSeconds);

@@ -121,6 +121,10 @@ public:
     // Pitched roofs (docs/design/pitched-roofs.md): told when a roof tile is planned, cancelled or taken down.
     void setPitchedRoofs(PitchedRoofs* roofs) { pitchedRoofs_ = roofs; }
     bool isUpperFloor(DefId def) const;
+    // The material a ceiling planned under a roof or at the head of stairs is made of: theirs if a ceiling can be, else wood.
+    DefId ceilingStuffFor(DefId stuff) const;
+    // A roof tile may be planned on `c` without a ceiling there yet: the ceiling is planned already, or could be.
+    bool roofCeilingPlannable(CellPos c, DefId roofStuff) const;
     // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
     // and don't build it until one is (sneed 2026-12-05).
     bool waitingForSupport(Entity site) const;

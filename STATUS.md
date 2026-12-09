@@ -2,6 +2,14 @@
 
 Updated 2026-12-09.
 
+Ceilings, roofs, stairs and climbing (sneed, 2026-12-09; sim, Unreal; `pitched-roofs.md`, `parkour.md`): **ceilings can
+be built**: every cell was red because the tool aimed at the ground, and a ceiling is the floor of the level above;
+picking up the ceiling or a roof while looking at the ground now lifts the view to level 1 (back down when put away).
+**Roofs dragged straight onto walls** plan the ceiling under them first and the roof tiles once it is built. **Stairs
+plan their landing** (a ceiling where they arrive), and climbing stairs onto open air says so. Tools aim at the level
+looked at even with roofs shown. **Wall climbing is a real climb**: reach up, hand over hand (Mixamo "Climbing Up Wall",
+whole cycles, hands and feet on the face), then "Climbing To Top" over the edge; nothing is drawn inside the wall, and a
+house wall with a ceiling climbs the same way. Also lands PR 590 (the parkour landing roll pop on slow frames).
 Realistic stumps (sneed, 2026-12-09; art steps `stumps-fit`, `makehuman-garments`, `blood-art`, Unreal; `body-health.md`
 "Authored stump ends"): **a cut-off arm, leg or head leaves a rounded, fitted stump** instead of a flat red lid: made once
 per body in Blender for each place the game cuts (shoulder, elbow, hip, knee, neck), it sits over the end of the body's
@@ -106,6 +114,7 @@ stripped off a living enemy stay theirs until they join or die. **Nudists** star
 fights. Outfits change clothes for **better quality and better material** (switches on the outfit screen). Clothes come
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
+
 Parkour fix (2026-12-08; Unreal only, `parkour.md`): **no more pop when landing a roll after dropping off a wall**. On a
 busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the placing that keeps the roll's hips where
 the fall left them refused to move them more than 4 m, and the sample's roll draws its hips 7.4 m back and 8.5 m up, so
@@ -190,7 +199,6 @@ blown-out tiles and the ceiling under them are planned again while repair is on.
 and a ridge cap, with Codex textures. **Stairs**: walking at them from the side now steers onto the foot and climbs.
 **T at a wall climbs it.** **A selected blueprint shows the same build tiles as the built thing** (build copy and the
 rest) plus Cancel.
-
 
 Carrying, jump pack, fire, explosives (sneed, 2026-12-07, part 1 of 2; sim, Unreal, data; `pawn-carry.md`,
 `aircraft.md`, `structure-damage.md`): **carried people ride over your right shoulder** (rescue U, capture Y, X), their
@@ -1287,7 +1295,6 @@ in its clips, and its skin is bound against a mesh in another unit. AnimalArt no
 but the pillars stay, so the Capybara def uses the ShibaInu model as a stand-in until the glb is re-exported from Blender
 with the armature scale applied (and its `Piel` material, an instance of Interchange's default, gets morph usage). PC (2026-11-24,
 test clone): compiles; `hud`, `orders`, `panels` pass; `newgame` fails only its 2 known clothes checks. The order icons came in #463.
-
 
 HUD icons (sneed, 2026-11-24; Unreal only): 45 painted icons made with ChatGPT in one style for the bottom bar tabs,
 Build categories, every order and zone tool, Draft / Stand down / alarm and area Paint / Erase, in

@@ -276,6 +276,22 @@ void Construction::indexSite(Entity site, bool add) {
     }
 }
 
+DefId Construction::ceilingStuffFor(DefId stuff) const {
+    const DefId ceiling = defs_.idOf("Things", "UpperFloor");
+    return stuff.valid() && stuffFits(ceiling, stuff) ? stuff : defs_.idOf("Things", "WoodLog");
+}
+
+bool Construction::roofCeilingPlannable(CellPos c, DefId roofStuff) const {
+    const DefId ceiling = defs_.idOf("Things", "UpperFloor");
+    if (!ceiling.valid() || !map_.inBounds(c) || c.level < 1) {
+        return false;
+    }
+    if (const Entity planned = buildingSiteAt(c); planned != kNoEntity) {
+        return isUpperFloor(things_.registry().get<Thing>(planned).def);  // its ceiling is planned already
+    }
+    return whyNotBlueprint(ceiling, ceilingStuffFor(roofStuff), c, Rot4::North).empty();
+}
+
 bool Construction::isUpperFloor(DefId def) const {
     return def.valid() && def.value < defs_.size() && defs_.get(def).flag("building.upperFloor");
 }
@@ -481,7 +497,12 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                     return upperFloors_->supportText();
                 }
             } else if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def) && !pitchedRoofs_->whyNotPlace(c).empty()) {
-                return pitchedRoofs_->whyNotPlace(c);
+                // A roof dragged straight onto walls (sneed 2026-12-09: "I can't build ceilings or roofs"): the ceiling
+                // under it is planned first, and the tile once that is built (PitchedRoofs::step's gap repair).
+                if (!roofCeilingPlannable(c, stuff)) {
+                    return pitchedRoofs_->whyNotPlace(c);
+                }
+                continue;  // the ceiling's own plan checked the cell
             } else if (!buildingFitsCell(map_, d, c)) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
@@ -588,9 +609,29 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     rot = doorFacing(def, cell, rot);
     // A door is made of its wall's material, so it matches the wall (sneed 2026-12-03).
     stuff = doorWallStuff(def, cell, stuff);
+    if (isUpperFloor(def) && map_.inBounds(cell)) {
+        // A ceiling over one already planned (the landing stairs planned, a roof's ceiling): that plan stands.
+        if (const Entity planned = buildingSiteAt(cell); planned != kNoEntity && isUpperFloor(things_.registry().get<Thing>(planned).def)) {
+            error.clear();
+            return planned;
+        }
+    }
     error = whyNotBlueprint(def, stuff, cell, rot);
     if (!error.empty()) {
         return kNoEntity;
+    }
+    if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def) && !map_.upperFloor(cell)) {
+        // No ceiling under the roof yet: the ceiling is planned now and the roof remembers the tile, which is planned
+        // once the ceiling is built (PitchedRoofs::step). The ceiling's plan is what this returns.
+        Entity ceiling = buildingSiteAt(cell);
+        if (ceiling == kNoEntity) {
+            ceiling = placeBlueprint(defs_.idOf("Things", "UpperFloor"), ceilingStuffFor(stuff), cell, Rot4::North, error);
+            if (ceiling == kNoEntity) {
+                return kNoEntity;
+            }
+        }
+        pitchedRoofs_->noteTile(cell, def, stuff, rot);
+        return ceiling;
     }
     const Def& d = defs_.get(def);
     const bool upperFloor = isUpperFloor(def);
@@ -660,6 +701,18 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     indexSite(e, true);
     if (pitchedRoofs_ != nullptr) {
         pitchedRoofs_->noteTile(cell, def, stuff, rot);
+    }
+    if (d.has("building.climb") && !d.flag("building.climb.againstWall", false)) {
+        // Stairs bring their landing (sneed 2026-12-09: "I still can't walk up a staircase"): a ceiling is planned on
+        // each cell the climb ends on that has no floor, where one can go, so the stairs lead somewhere.
+        const DefId ceilingDef = defs_.idOf("Things", "UpperFloor");
+        for (const LevelLink& link : levelLinksOf(rect, rot, kNoEntity, 1.0f)) {
+            if (ceilingDef.valid() && map_.inBounds(link.high) && !map_.upperFloor(link.high) && buildingSiteAt(link.high) == kNoEntity &&
+                map_.buildingAt(link.high) == kNoEntity) {
+                std::string ignored;
+                placeBlueprint(ceilingDef, ceilingStuffFor(stuff), link.high, Rot4::North, ignored);
+            }
+        }
     }
 
     Event event;

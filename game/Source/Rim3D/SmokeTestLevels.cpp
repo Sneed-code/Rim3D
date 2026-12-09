@@ -8,6 +8,7 @@
 #include "BuildingSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OverseerPawn.h"
+#include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -17,10 +18,13 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
@@ -268,6 +272,28 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 			Fail(TEXT("house: no open ground for the house north of the protagonist"));
 			return;
 		}
+		// The ground from the protagonist to the house's far side cleared of plants and loose things, and the other colonists
+		// gone: a scattered bush by the foot of the stairs kept the walk from the stairs (PC smoke 2026-12-09, "Cut bush").
+		{
+			const colony::Sim& Sim = *B->GetSim();
+			for (const auto [E, Pos, Kind] : Sim.things().registry().view<const colony::Position, const colony::Thing>().each())
+			{
+				(void)Kind;
+				if (E == State->Me || !Sim.things().spawned(E))
+				{
+					continue;
+				}
+				const int32 CX = FMath::FloorToInt32(Pos.x);
+				const int32 CY = FMath::FloorToInt32(Pos.y);
+				const bool bInWay = Pos.level == 0 && CX >= State->Site.x - 2 && CX <= State->Site.x + LevelsSiteW + 1 &&
+					CY >= From.y - 2 && CY <= State->Site.y + LevelsSiteH + 1;
+				if (bInWay || Sim.things().registry().all_of<colony::Colonist>(E))
+				{
+					B->Submit(colony::DestroyThingCommand{E});
+				}
+			}
+			B->StepOnce();
+		}
 		State->Low = At(9, 1);
 		State->High = At(9, 5, 1);
 		for (int32 Y = 2; Y <= 8; ++Y)
@@ -435,6 +461,44 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		if (Pick.Kind != ESimPickKind::Cell || Pick.Cell != At(2, 3, 0))
 		{
 			Fail(FString::Printf(TEXT("cut-away: a click at (2, 3) picked kind %d level %d, not the ground under the cut-away floor"), static_cast<int32>(Pick.Kind), Pick.Cell.level));
+		}
+	});
+
+	// 4b. The ceiling tool picked up while looking at the ground (sneed 2026-12-09: "every ceiling cell is red"): the view
+	// goes up to level 1, a ceiling can be placed there beside the walls, and the view comes back down when it is put away.
+	AddPhase(TEXT("ceiling-tool"), [=, this]()
+	{
+		UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+		if (!Orders || !Orders->SelectBuilding(TEXT("UpperFloor")))
+		{
+			Fail(TEXT("ceiling-tool: the ceiling isn't in the build menu"));
+		}
+	}, 0.5f, 0.5f, [=]()
+	{
+		HouseView(1, 20.0, 55.0);
+	}, [=, this]()
+	{
+		UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+		ULevelsSubsystem* L = Levels();
+		const colony::Sim* Sim = Bridge()->GetSim();
+		if (L->GetViewLevel() != 1)
+		{
+			Fail(FString::Printf(TEXT("ceiling-tool: the view stayed on level %d with the ceiling in hand"), L->GetViewLevel()));
+		}
+		const colony::DefId Ceiling = Sim->defs().idOf("Things", "UpperFloor");
+		if (!Orders || !Orders->CanPlace(Ceiling, At(11, 3, 1), colony::Rot4::North))
+		{
+			Fail(FString::Printf(TEXT("ceiling-tool: a ceiling beside the house's walls can't be placed: %s"),
+				UTF8_TO_TCHAR(Sim->construction().whyNotBlueprint(Ceiling, Sim->defs().idOf("Things", "WoodLog"), At(11, 3, 1), colony::Rot4::North).c_str())));
+		}
+		if (Orders)
+		{
+			Orders->CancelTool();
+			Orders->Tick(0.0f);
+		}
+		if (L->GetViewLevel() != 0)
+		{
+			Fail(TEXT("ceiling-tool: the view didn't come back to the ground once the ceiling was put away"));
 		}
 	});
 

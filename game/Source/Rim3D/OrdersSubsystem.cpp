@@ -51,6 +51,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <string>
@@ -1041,6 +1042,37 @@ bool UOrdersSubsystem::HandleSlateLeftButton(bool bPressed, const FVector2D& Scr
 	return HandleLeftReleased(Pixel);
 }
 
+void UOrdersSubsystem::FollowCeilingLevel(const USimSubsystem& Bridge)
+{
+	// sneed 2026-12-09 ("I can't build ceilings, every cell is red"): a ceiling is the floor of the level above, and a
+	// pitched roof sits on a ceiling, so neither can go on the ground. Picked up while the overseer looks at the ground,
+	// the view goes up one level, where they are aimed (on top of the walls) and their plans show; put away, it comes back.
+	ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+	if (!Levels || !Bridge.GetSim())
+	{
+		return;
+	}
+	const colony::Sim& Sim = *Bridge.GetSim();
+	const bool bOverWalls = Tool == EOrderTool::Build && !bInstantBuild && BuildDef.valid() && IsOverseerActive() &&
+		(Sim.construction().isUpperFloor(BuildDef) || Sim.pitchedRoofs().isRoofTile(BuildDef));
+	if (bOverWalls && CeilingViewFrom < 0 && Levels->GetViewLevel() == 0)
+	{
+		CeilingViewFrom = 0;
+		Levels->SetViewLevel(1);
+		bDragging = false;
+		bHasHover = false;
+		Say(TEXT("Ceilings and roofs go on top of the walls: looking at level 1 (Down to go back)"));
+	}
+	else if (!bOverWalls && CeilingViewFrom >= 0)
+	{
+		if (Levels->GetViewLevel() == CeilingViewFrom + 1)
+		{
+			Levels->SetViewLevel(CeilingViewFrom);
+		}
+		CeilingViewFrom = -1;
+	}
+}
+
 FSimPick UOrdersSubsystem::PickGroundAt(const FVector2D& Screen) const
 {
 	UWorld* World = GetWorld();
@@ -1054,7 +1086,10 @@ FSimPick UOrdersSubsystem::PickGroundAt(const FVector2D& Screen) const
 	}
 	// On the level the overseer looks at (docs/design/levels-draw.md). With the panels over the walking view (B) every
 	// level is shown, so the ground is the player's own level instead (as the crosshair's ghost picks it).
-	int32 Level = ULevelsSubsystem::TopShownLevel(World);
+	// The level looked at, not the top one drawn: with the roofs shown (the backslash key) every level is drawn, but tools still aim at
+	// the one looked at (it was the top level of the map, so nothing could be placed with roofs shown).
+	const ULevelsSubsystem* Levels = World->GetSubsystem<ULevelsSubsystem>();
+	int32 Level = Levels ? Levels->GetViewLevel() : ULevelsSubsystem::TopShownLevel(World);
 	const UOverseerSubsystem* Overseer = World->GetSubsystem<UOverseerSubsystem>();
 	const UProtagonistSubsystem* Protagonist = World->GetSubsystem<UProtagonistSubsystem>();
 	if (Overseer && !Overseer->IsOverseerCamera() && Protagonist)
@@ -3351,6 +3386,7 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 		ResetForNewSim();
 	}
 	RefreshOverlay();
+	FollowCeilingLevel(*Bridge);
 
 	if (!IsOverseerActive())
 	{
