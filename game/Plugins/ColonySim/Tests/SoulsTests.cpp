@@ -763,7 +763,7 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a groun
     const MotionClip* leap = clipOf(SoulsAttack::RunningHeavy);
     SOULS_REQUIRE(heavy != nullptr);
     SOULS_REQUIRE(leap != nullptr);
-    CHECK(heavy->name == "Motion_OneHand_HeavyDiagonal");  // sneed 2026-12-04: a strong diagonal swipe
+    CHECK(heavy->name == "Motion_Heavy_OneHand");  // sneed 2026-12-09: a pull back, then a strong diagonal swipe
     CHECK(leap->name == "Motion_OneHand_HeavyDiagonal");  // sneed 2026-11-29: no air time in the running heavy
     // Each starts from standing: the first tenth of a second moves the body under 0.2 m.
     for (const MotionClip* c : {heavy, leap}) {

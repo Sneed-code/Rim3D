@@ -184,7 +184,8 @@ TEST_CASE("Lunges by weapon kind: each weapon's thrust plays the lunge of its ki
     // The new clips are measured: a hit inside the clip, and the body carried forward into the blow.
     for (const char* name : {"Motion_Lunge_TwoHandBlunt", "Motion_Lunge_TwoHandSharp", "Motion_Lunge_OneHandBlunt",
                              "Motion_Lunge_OneHandSharp", "Motion_Lunge_DualWield", "Motion_Dual_Combo1", "Motion_Dual_Combo2",
-                             "Motion_Dual_Combo3", "Motion_Hammer_SledgeSlam"}) {
+                             "Motion_Dual_Combo3", "Motion_Hammer_SledgeSlam", "Motion_Heavy_OneHand", "Motion_Heavy_Dual",
+                             "Motion_Heavy_TwoHand"}) {
         CAPTURE(name);
         const MotionClip* c = sim->combat().motion().clip(name);
         DUAL_REQUIRE(c != nullptr);
@@ -330,6 +331,43 @@ TEST_CASE("Dual wielding: the string alternates hands and ends with both; the of
     CHECK(struck[1] == maceDef);
     CHECK(struck[2] == gladiusDef);
     CHECK(sim->things().registry().get<Position>(hero).x > x0);  // it stepped in with the blows
+}
+
+TEST_CASE("Strong attacks: one hand, dual wield and two-handed blades play the hand-keyed swipes, never held in the air") {
+    // sneed 2026-12-09: a 0.3-0.4 s pull back, then a strong fast swipe and two steps forward; dual wield a clap.
+    auto sim = dualSim(8);
+    const Entity hero = dualHero(*sim, 20.5f, 30.5f, "Melee_Gladius");
+    const Entity mace = dualBag(*sim, hero, "Melee_Mace");
+    DUAL_REQUIRE(mace != kNoEntity);
+    DUAL_REQUIRE(dualRun(*sim, InventoryCommand{hero, "OffHand", mace, 0}));
+    sim->stepMany(30);
+    const float x0 = sim->things().registry().get<Position>(hero).x;
+    SoulsPress heavy;
+    heavy.heavy = true;
+    heavy.hold = true;  // the button still down: it swings anyway
+    std::string why;
+    DUAL_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, heavy, &why));
+    CHECK(dualClip(*sim, hero) == "Motion_Heavy_Dual");
+    int steps = 0;
+    for (; steps < 300 && !sim->melee().ready(hero); ++steps) {
+        sim->step();
+    }
+    const MotionClip* clip = sim->combat().motion().clip("Motion_Heavy_Dual");
+    DUAL_REQUIRE(clip != nullptr);
+    CHECK(static_cast<float>(steps) == doctest::Approx(clip->seconds * 30.0f).epsilon(0.15));  // its own pace, no hold
+    CHECK(sim->things().registry().get<Position>(hero).x - x0 >= 0.9f);  // two steps in
+    for (const char* key : {"OneHand", "DualWield", "TwoHand"}) {
+        CAPTURE(key);
+        for (const SoulsMoveset& ms : sim->melee().souls().movesets) {
+            if (ms.key == key) {
+                CHECK(ms.noCharge);
+                CHECK(ms.heavyPace == doctest::Approx(1.0f));
+                const MotionClip* h = sim->combat().motion().clip(ms.clips[static_cast<size_t>(SoulsAttack::Heavy)].at(0));
+                DUAL_REQUIRE(h != nullptr);
+                CHECK(h->hitSeconds == doctest::Approx(0.5f));  // a 0.35 s pull back, then the swipe lands
+            }
+        }
+    }
 }
 
 TEST_CASE("Dual wielding: its thrust is the dual-wield lunge whatever the two weapons") {

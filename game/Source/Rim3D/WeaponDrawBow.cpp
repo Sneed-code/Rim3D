@@ -407,10 +407,23 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 			HandAnim->SetRightHandReach(Reach, MeshWorld.InverseTransformPosition(WristWorld), MeshWorld.InverseTransformPosition(ElbowWorld));
 			Shown.bBowReachSet = true;
 		}
-		else if (Shown.bBowReachSet)
+		else
 		{
-			HandAnim->SetRightHandReach(0.0f, FVector::ZeroVector, FVector::ZeroVector);
-			Shown.bBowReachSet = false;
+			// Fetching the next arrow (the Hold_Bow reload clip reaches back over the shoulder): the hand goes where the
+			// clip takes it but never through the chest, and the elbow swings round it (sneed 2026-12-09: "make sure the
+			// right arm doesn't go through the body"). Eased in and out so the arm never pops.
+			const bool bFetching = bInHands && bHand && !bLoaded && Wait < 1.0f;
+			Shown.BowClearW = FMath::FInterpConstantTo(Shown.BowClearW, bFetching ? 1.0f : 0.0f, Delta, 5.0f);
+			if (Shown.BowClearW > 0.001f)
+			{
+				HandAnim->SetRightHandClear(MeleePose::EaseInOut(Shown.BowClearW));
+				Shown.bBowReachSet = true;
+			}
+			else if (Shown.bBowReachSet)
+			{
+				HandAnim->SetRightHandReach(0.0f, FVector::ZeroVector, FVector::ZeroVector);
+				Shown.bBowReachSet = false;
+			}
 		}
 	}
 

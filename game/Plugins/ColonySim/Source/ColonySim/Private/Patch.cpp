@@ -167,6 +167,18 @@ Entity PatchSystem::crawlThreat(Entity pawn) const {
 void PatchSystem::crawl() {
     entt::registry& reg = things_.registry();
     const int64_t now = time_.steps;
+    // Punted by a blast: lies still until the rest is over (the body eases back into the crawl meanwhile).
+    {
+        std::vector<Entity> rested;
+        for (const auto [pawn, punted] : reg.view<BlastPunted>().each()) {
+            if (--punted.stepsLeft <= 0) {
+                rested.push_back(pawn);
+            }
+        }
+        for (const Entity pawn : rested) {
+            reg.remove<BlastPunted>(pawn);
+        }
+    }
     scratch_.clear();
     for (const auto [pawn, health] : reg.view<Health>().each()) {
         if (health.crawls && health.downed && !health.dead) {
@@ -192,7 +204,7 @@ void PatchSystem::crawl() {
             continue;
         }
         Mover& mover = reg.get<Mover>(pawn);
-        if (std::find(carried.begin(), carried.end(), pawn) != carried.end()) {
+        if (std::find(carried.begin(), carried.end(), pawn) != carried.end() || reg.all_of<BlastPunted>(pawn)) {
             mover.path.clear();
             mover.next = 0;
             continue;

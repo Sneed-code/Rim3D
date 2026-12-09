@@ -9,6 +9,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/PoseSnapshot.h"
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
 #include "MakeHumanAnimInstance.h"
@@ -609,6 +610,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 			UpdateRagdollTether(Location, DeltaTime);
 		}
 		UpdateRagdollRest(DeltaTime);
+		if (bPunt)
+		{
+			UpdatePunt(DeltaTime);
+		}
 		return;  // the physics body is on its own until the pawn gets up
 	}
 	StanceHeight = Now.stance == colony::Stance::Crouching ? 0.66f : (Now.stance == colony::Stance::Prone ? 0.24f : 1.0f);
@@ -637,6 +642,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DodgeAge = kDodgeSeconds;
 	}
 	UpdateCrawl(Now, DeltaTime * Speed);
+	UpdatePuntRecover(DeltaTime);
 	UpdateWallClimb(Bridge, Now);
 	UpdateTraverse(Bridge, Now, Before);
 	UpdateMoreMoves(Bridge, Now, DeltaTime * Speed);
@@ -5262,6 +5268,103 @@ void ASimPawnActor::PushRagdoll(const FVector& Centre, float RadiusCm, float Spe
 	RagdollStillSeconds = 0.0f;
 	RagdollCreepSeconds = 0.0f;
 	++RagdollPushes;
+}
+
+namespace
+{
+	/** A punt (PuntDowned): limp at least this long, and at most this long however it still slides (s). */
+	constexpr float PawnPuntMinSeconds = 0.9f;
+	constexpr float PawnPuntMaxSeconds = 1.8f;
+	/** Settled enough to come out of it: every part slower than this (cm/s). */
+	constexpr float PawnPuntSettledSpeed = 60.0f;
+	/** The ease from the pose it landed in back into the crawl (s): slow, so it reads as gathering itself. */
+	constexpr float PawnPuntRecoverSeconds = 1.3f;
+}
+
+void ASimPawnActor::PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond)
+{
+	if (bRagdoll || !Body)
+	{
+		return;
+	}
+	if (USimPawnAnimInstance* Anim = GetAnim())
+	{
+		Anim->Inputs.RecoverBlend = 0.0f;
+		Anim->Inputs.RecoverPose.Reset();
+	}
+	RecoverAge = -1.0f;
+	StartRagdoll(FVector::ZeroVector);
+	if (!bRagdoll)
+	{
+		return;
+	}
+	// The clips keep running under the physics (a corpse pauses them): the crawl is there to ease back into.
+	Body->bPauseAnims = false;
+	PushRagdoll(Centre, RadiusCm, SpeedCmPerSecond);
+	bPunt = true;
+	PuntSeconds = 0.0f;
+	++PuntsPlayed;
+}
+
+void ASimPawnActor::UpdatePunt(float DeltaTime)
+{
+	PuntSeconds += DeltaTime;
+	if (!bRagdoll || !Body || PuntSeconds < PawnPuntMinSeconds)
+	{
+		return;
+	}
+	float Fastest = 0.0f;
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsInstanceSimulatingPhysics())
+		{
+			Fastest = FMath::Max(Fastest, static_cast<float>(Instance->GetUnrealWorldVelocity().Size()));
+		}
+	}
+	if (Fastest > PawnPuntSettledSpeed && PuntSeconds < PawnPuntMaxSeconds)
+	{
+		return;
+	}
+	// Landed: the pose it lies in, as the mesh holds it now, kept for the ease back.
+	FPoseSnapshot Lying;
+	Body->SnapshotPose(Lying);
+	const FTransform LyingWorld = Body->GetComponentTransform();
+	bPunt = false;
+	StopRagdoll();
+	const FTransform DrawnWorld = Body->GetComponentTransform();
+	if (USimPawnAnimInstance* Anim = GetAnim(); Anim && Lying.bIsValid && Lying.LocalTransforms.Num() > 0)
+	{
+		// The root bone carries where the physics body lay against where the mesh is drawn now (back on the actor), so the
+		// first frame of the ease shows the body exactly where it landed and it then moves over to the crawl's place.
+		Lying.LocalTransforms[0] = Lying.LocalTransforms[0] * LyingWorld.GetRelativeTransform(DrawnWorld);
+		Anim->Inputs.RecoverPose = MoveTemp(Lying.LocalTransforms);
+		Anim->Inputs.RecoverBlend = 1.0f;
+		RecoverAge = 0.0f;
+		++PuntRecoveries;
+	}
+}
+
+void ASimPawnActor::UpdatePuntRecover(float DeltaTime)
+{
+	if (RecoverAge < 0.0f)
+	{
+		return;
+	}
+	USimPawnAnimInstance* Anim = GetAnim();
+	RecoverAge += DeltaTime;
+	const float T = FMath::Clamp(RecoverAge / PawnPuntRecoverSeconds, 0.0f, 1.0f);
+	if (!Anim || T >= 1.0f || bRagdoll)
+	{
+		if (Anim)
+		{
+			Anim->Inputs.RecoverBlend = 0.0f;
+			Anim->Inputs.RecoverPose.Reset();
+		}
+		RecoverAge = -1.0f;
+		return;
+	}
+	// Eased both ends: it gathers itself slowly, moves, and settles into the crawl.
+	Anim->Inputs.RecoverBlend = 1.0f - MeleePose::EaseInOut(T);
 }
 
 void ASimPawnActor::KickFlesh(const FVector& At, const FVector& Velocity, float RadiusCm)

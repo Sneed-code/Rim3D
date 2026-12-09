@@ -2,6 +2,7 @@
 // bleeding by zone and the 3000 blood store, on the game's real Human body.
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -1712,4 +1713,50 @@ TEST_CASE("Dismemberment: a pawn killed outright, never downed, loses the part s
     sim->things().registry().get<Health>(me).protagonist = true;
     CHECK(zoneTestHit(*sim, me, "Blunt", 200.0f, "head"));
     CHECK(sim->health().severed(me) == 0);
+}
+
+TEST_CASE("Crawling: a blast punts a crawler along the ground (no knock-down clip), it lies still, then crawls on (sneed 2026-12-09)") {
+    auto sim = zoneTestSim();
+    const Entity pawn = zoneTestPawn(*sim, 20, 20);
+    const Entity raider = sim->things().spawn("Human", CellPos{15, 20, 0});
+    sim->submit(SetFactionCommand{raider, 2});
+    sim->step();
+    entt::registry& reg = sim->things().registry();
+    reg.emplace<Stunned>(raider).stepsLeft = 100000;
+    CHECK(zoneTestHit(*sim, pawn, "Blunt", 80.0f, "torso"));
+    sim->step();
+    if (!sim->health().incapacitated(pawn)) {
+        FAIL_CHECK("not downed");
+        return;
+    }
+    sim->stepMany(60);
+    const Position before = reg.get<Position>(pawn);
+    Explosion ex;
+    ex.x = before.x - 1.2f;
+    ex.y = before.y;
+    ex.z = sim->map().heightAt(ex.x, ex.y) + 0.2f;
+    ex.radius = 3.0f;
+    ex.damage = 4.0f;
+    ex.damageType = sim->defs().idOf("DamageTypes", "Bomb");
+    const ExplosionResult result = sim->combat().explode(ex);
+    if (reg.get<Health>(pawn).dead) {
+        return;  // the blast finished it: nothing to crawl on
+    }
+    CHECK(result.pawnsPunted == 1);
+    CHECK_FALSE(reg.all_of<KnockedDown>(pawn));
+    CHECK(reg.all_of<BlastPunted>(pawn));
+    const BodyMotion* bm = reg.try_get<BodyMotion>(pawn);
+    CHECK((bm == nullptr || !bm->clip.valid()));  // no standing knock-down clip
+    sim->stepMany(20);
+    const Position thrown = reg.get<Position>(pawn);
+    CHECK(thrown.x > before.x + 0.1f);  // slid away from the blast
+    // Lies still through the rest, then crawls on.
+    sim->stepMany(40);
+    const Position resting = reg.get<Position>(pawn);
+    CHECK(std::hypot(resting.x - thrown.x, resting.y - thrown.y) < 0.05f);
+    sim->stepMany(kBlastPuntRestSteps);
+    CHECK_FALSE(reg.all_of<BlastPunted>(pawn));
+    sim->stepMany(300);
+    const Position later = reg.get<Position>(pawn);
+    CHECK(std::hypot(later.x - resting.x, later.y - resting.y) > 0.3f);
 }

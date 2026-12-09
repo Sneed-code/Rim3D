@@ -39,6 +39,12 @@ PRE = "mixamorig:"
 #   rh, lh (forward, right, height)      a hand's grip point, from the hips' ground point (moves with the body)
 #   rw, lw (forward, right, up)          the line the weapon in that hand points along
 #   rp, lp (forward, right, up)          the elbow's pole (which way it bends out)
+#   re, le (forward, right, up)          optional: the way the weapon's edge faces (the blade frame's +Z, the way the
+#                                        fingers point; an axe's bit, a sword's cutting edge). Without it the hand's roll
+#                                        follows the forearm. A strong swing keys it along the swing so the edge leads
+#                                        (sneed 2026-12-09: "axes use the side"). A two-handed clip's left hand uses re.
+#   ew     0..1                          how much the edge keys turn the hand (0: the forearm's roll, as the stance idles
+#                                        hold it, so a clip starts and ends on the idle's hand; 1 when unkeyed)
 #   rf, lf (forward, right, height)      the ankle, in the clip's frame (fixed to the ground: a planted foot holds)
 #   rt, lt degrees                       the foot's pitch: 0 flat, + heel up (toes stay down), - toes up
 # A two-handed clip ("twoHand") puts the left hand on the haft below the right (Hold_TwoHandBlade: 9 cm apart).
@@ -262,9 +268,104 @@ CLIPS["HammerSledgeSlam"] = dict(twoHand=True, seconds=2.0, hit=1.0, keys=[
 ])
 
 
+# ---- Strong attacks (sneed 2026-12-09) ---------------------------------------------------------------------------------
+# "its just like a quick attack but slower, stronger with a diagonal swipe that feels stronger - so for all cases theres a
+# delayed wind up as they pull back (.3-.4 sec approx) then a strong fast swipe and two steps forward while they swipe.
+# dual wield strong attack should be both arms go wide and they bring them with the weapons facing outwards like a clap.
+# also ensure for other two hand strong weapons the sharp / weapon face faces the direction of swing". No hold in the air
+# (the movesets are noCharge): the pull back takes 0.35 s, the swipe 0.15 s to the blow, and the feet take two steps
+# through it (the lead foot a long step as the swipe starts, the rear foot passing through as it lands, ending with the
+# lead foot stepping back in front for the guard). Played at their own pace (the movesets' heavyPace 1). The edge keys
+# (re, le) turn each weapon so its edge leads the swing.
+
+# One-handed weapons: from the sword guard, the blade drawn back high over the right shoulder, the weight rocking back,
+# then a big diagonal from high right to low left across the body.
+CLIPS["HeavyOneHand"] = dict(seconds=1.3, hit=0.50, keys=[
+    K(0.0, **BLADE_STANCE, ew=0),
+    K(0.14, ew=1, hips=(-0.05, 0.0, 0.66), lean=(2, 0, 0), chest=(-2, 28, 0), rh=(0.05, 0.45, 1.15), rw=(-0.3, 0.45, 0.85),
+      re=(0.3, -0.3, 0.9), lh=(0.32, -0.22, 0.95), lw=(0.6, 0.1, 0.6)),
+    K(0.18, lf=(0.12, -0.34, 0.06), lt=0),
+    K(0.26, lt=15),
+    K(0.35, hips=(0.02, 0.0, 0.64), lean=(4, 0, 0), chest=(-6, 45, 0), rh=(-0.04, 0.40, 1.34), rw=(-0.55, 0.35, 0.75),
+      re=(0.45, -0.1, 0.85), rp=(-0.1, 0.9, 0.3), lh=(0.34, -0.18, 1.0), lw=(0.7, 0.2, 0.5), lf=(0.36, -0.34, 0.16),
+      look=(4.0, 0.0, 1.3)),
+    K(0.38, rf=(-0.145, 0.37, 0.07), rt=10),
+    K(0.42, hips=(0.36, 0.0, 0.63), lean=(14, 0, 0), chest=(4, 15, 0), rh=(0.28, 0.42, 1.32), rw=(0.55, 0.35, 0.75),
+      re=(0.4, -0.55, -0.7), lf=(0.50, -0.34, 0.06), lt=0, rt=35),
+    K(0.50, hips=(0.62, 0.0, 0.62), lean=(16, 0, 0), chest=(8, -30, 0), rh=(0.48, -0.02, 0.88), rw=(0.75, -0.6, -0.25),
+      re=(0.05, -0.75, -0.65), rp=(-0.2, 0.9, -0.4), lh=(0.05, -0.42, 0.85), lw=(-0.4, -0.4, 0.5),
+      rf=(0.40, 0.37, 0.24), look=(2.5, -0.2, 0.6)),
+    K(0.56, rf=(0.935, 0.37, 0.07), rt=0, hips=(0.78, 0.0, 0.59)),
+    K(0.64, hips=(0.86, 0.0, 0.63), lean=(14, 0, 0), chest=(10, -45, 0), rh=(0.30, -0.24, 0.70), rw=(0.1, -0.85, -0.5),
+      re=(-0.35, -0.3, -0.85)),
+    K(0.80, hips=(0.94, 0.0, 0.63), lean=(10, 0, 0), chest=(6, -20, 0), rh=(0.35, 0.10, 0.75), rw=(0.6, -0.3, 0.5),
+      re=(0.3, 0.4, -0.85), ew=0.6, lf=(0.50, -0.34, 0.06), lt=20, look=(4.0, 0.0, 1.3)),
+    K(0.90, lf=(0.85, -0.34, 0.14), lt=0),
+    K(1.0, lf=(1.20, -0.34, 0.06), hips=(1.06, 0.0, 0.67)),
+    K(1.3, **stance(BLADE_STANCE, hips=(1.08, 0.0, 0.69), lf=(1.20, -0.34, 0.06), rf=(0.935, 0.37, 0.07),
+                    re=(0.4, 0.2, -0.9), ew=0)),
+])
+
+# Dual wielding: both arms swing out wide and back, the weapons pointing out to the sides, then both come in together
+# in front like a clap, the weapons still facing outwards, their edges leading in.
+CLIPS["HeavyDual"] = dict(seconds=1.3, hit=0.50, keys=[
+    K(0.0, **DUAL_STANCE, ew=0),
+    K(0.14, ew=1, hips=(-0.04, 0.0, 0.67), lean=(0, 0, 0), chest=(-6, 0, 0), rh=(0.05, 0.52, 1.0), rw=(0.0, 0.9, 0.4),
+      lh=(0.05, -0.52, 1.0), lw=(0.0, -0.9, 0.4), re=(0.9, 0.0, 0.3), le=(0.9, 0.0, 0.3),
+      rp=(-0.6, 0.6, -0.4), lp=(-0.6, -0.6, -0.4)),
+    K(0.18, lf=(0.11, -0.33, 0.06), lt=0),
+    K(0.26, lt=15),
+    K(0.35, hips=(0.02, 0.0, 0.66), lean=(-2, 0, 0), chest=(-12, 0, 0), rh=(-0.10, 0.60, 1.12), rw=(-0.35, 0.85, 0.35),
+      lh=(-0.10, -0.60, 1.12), lw=(-0.35, -0.85, 0.35), re=(0.9, 0.2, 0.3), le=(0.9, -0.2, 0.3),
+      lf=(0.34, -0.33, 0.16), look=(4.0, 0.0, 1.3)),
+    K(0.38, rf=(-0.09, 0.32, 0.07), rt=10),
+    K(0.43, hips=(0.36, 0.0, 0.64), lean=(10, 0, 0), chest=(0, 0, 0), rh=(0.35, 0.52, 1.10), rw=(0.45, 0.85, 0.25),
+      lh=(0.35, -0.52, 1.10), lw=(0.45, -0.85, 0.25), re=(0.75, -0.6, 0.0), le=(0.75, 0.6, 0.0),
+      lf=(0.55, -0.33, 0.06), lt=0, rt=35),
+    K(0.50, hips=(0.62, 0.0, 0.61), lean=(12, 0, 0), chest=(8, 0, 0), rh=(0.56, 0.11, 1.0), rw=(0.55, 0.8, 0.15),
+      lh=(0.56, -0.11, 1.0), lw=(0.55, -0.8, 0.15), re=(0.6, -0.8, 0.0), le=(0.6, 0.8, 0.0),
+      rp=(-0.3, 0.9, -0.4), lp=(-0.3, -0.9, -0.4), rf=(0.40, 0.32, 0.24), look=(2.5, 0.0, 0.8)),
+    K(0.56, rf=(0.95, 0.32, 0.07), rt=0, hips=(0.80, 0.0, 0.61)),
+    K(0.64, hips=(0.88, 0.0, 0.63), lean=(12, 0, 0), chest=(8, 0, 0), rh=(0.52, 0.05, 0.90), rw=(0.45, 0.85, 0.0),
+      lh=(0.52, -0.05, 0.90), lw=(0.45, -0.85, 0.0), re=(0.5, -0.8, -0.2), le=(0.5, 0.8, -0.2)),
+    K(0.80, hips=(0.94, 0.0, 0.64), lean=(10, 0, 0), chest=(6, 0, 0), rh=(0.40, 0.30, 0.72), rw=(0.75, -0.1, 0.6),
+      lh=(0.35, -0.33, 0.75), lw=(0.75, 0.12, 0.65), re=(0.3, 0.3, -0.9), le=(0.3, -0.3, -0.9), ew=0.6,
+      lf=(0.55, -0.33, 0.06), lt=20, look=(4.0, 0.0, 1.3)),
+    K(0.90, lf=(0.85, -0.33, 0.14), lt=0),
+    K(1.0, lf=(1.15, -0.33, 0.06), hips=(1.02, 0.0, 0.68)),
+    K(1.3, **stance(DUAL_STANCE, hips=(1.04, 0.0, 0.69), lf=(1.15, -0.33, 0.06), rf=(0.95, 0.32, 0.07), ew=0)),
+])
+
+# Two-handed swords and axes (not the hammer, which keeps its sledge slam): the weapon drawn back over the right
+# shoulder, then a big diagonal from high right to low left, the edge (an axe's bit) leading all the way.
+CLIPS["HeavyTwoHand"] = dict(twoHand=True, seconds=1.35, hit=0.50, keys=[
+    K(0.0, **TWO, re=(0.6, 0.0, -0.8), ew=0),
+    K(0.14, ew=1, hips=(-0.05, 0.0, 0.73), lean=(2, 0, 0), chest=(-4, 30, 0), rh=(0.12, 0.30, 1.22), rw=(-0.2, 0.5, 0.85),
+      re=(0.3, -0.2, 0.9), rp=(-0.1, 0.9, 0.1), lp=(-0.3, -0.9, -0.1)),
+    K(0.18, lf=(0.12, -0.17, 0.06), lt=0),
+    K(0.26, lt=15),
+    K(0.35, hips=(0.0, 0.0, 0.72), lean=(4, 0, 0), chest=(-8, 42, 0), rh=(-0.02, 0.30, 1.48), rw=(-0.55, 0.45, 0.70),
+      re=(0.45, -0.1, 0.85), rp=(0.0, 0.9, 0.3), lp=(-0.1, -0.9, 0.2), lf=(0.36, -0.17, 0.16), look=(4.0, 0.0, 1.3)),
+    K(0.38, rf=(-0.11, 0.19, 0.07), rt=10),
+    K(0.42, hips=(0.36, 0.0, 0.70), lean=(14, 0, 0), chest=(2, 15, 0), rh=(0.25, 0.30, 1.42), rw=(0.45, 0.35, 0.82),
+      re=(0.4, -0.5, -0.75), lf=(0.55, -0.17, 0.06), lt=0, rt=35),
+    K(0.50, hips=(0.62, 0.0, 0.66), lean=(16, 0, 0), chest=(10, -30, 0), rh=(0.52, 0.0, 0.97), rw=(0.80, -0.5, -0.30),
+      re=(0.1, -0.7, -0.7), rp=(-0.2, 0.9, -0.4), lp=(-0.2, -0.9, -0.4), rf=(0.40, 0.19, 0.24), look=(2.5, -0.2, 0.6)),
+    K(0.56, rf=(0.85, 0.19, 0.07), rt=0, hips=(0.78, 0.0, 0.65)),
+    K(0.66, hips=(0.86, 0.0, 0.67), lean=(14, 0, 0), chest=(12, -45, 0), rh=(0.34, -0.30, 0.66), rw=(0.15, -0.80, -0.58),
+      re=(-0.4, -0.2, -0.9)),
+    K(0.84, hips=(0.92, 0.0, 0.70), lean=(10, 0, 0), chest=(8, -15, 0), rh=(0.40, 0.0, 0.80), rw=(0.75, 0.0, 0.5),
+      re=(0.5, 0.0, -0.85), ew=0.6, lf=(0.55, -0.17, 0.06), lt=20, look=(4.0, 0.0, 1.3)),
+    K(0.94, lf=(0.80, -0.17, 0.14), lt=0),
+    K(1.04, lf=(1.08, -0.17, 0.06), hips=(0.95, 0.0, 0.75)),
+    K(1.35, **stance(TWO, hips=(0.96, 0.0, 0.76), lf=(1.08, -0.17, 0.06), rf=(0.85, 0.19, 0.07), re=(0.6, 0.0, -0.8), ew=0)),
+])
+
+
 def mirror_keys(keys):
     """Left and right swapped (a blow with the other hand): every right component negated, the channels' sides swapped."""
-    swap = {"rh": "lh", "lh": "rh", "rw": "lw", "lw": "rw", "rp": "lp", "lp": "rp", "rf": "lf", "lf": "rf", "rt": "lt", "lt": "rt"}
+    swap = {"rh": "lh", "lh": "rh", "rw": "lw", "lw": "rw", "rp": "lp", "lp": "rp", "rf": "lf", "lf": "rf", "rt": "lt", "lt": "rt",
+            "re": "le", "le": "re"}
     out = []
     for t, ch in keys:
         m = {}
@@ -426,6 +527,7 @@ class Solver:
     def solve(self, t):
         r, C = self.r, self.r.C
         P = {}  # armature-space matrices of posed bones
+        self.drawn = {}  # per hand: grip, weapon line, edge, elbow, shoulder (the --preview sheet)
 
         def carried(n):
             p = r.parent[n]
@@ -476,6 +578,7 @@ class Solver:
         rh = self.v("rh", t)
         rw = self.v("rw", t)
         hands = {}
+        edges = {"Right": self.v("re", t), "Left": self.v("re" if self.clip.get("twoHand") else "le", t)}
         if rh is not None:
             hands["Right"] = (body(Vector((ground.x + rh.x, ground.y + rh.y, 0))) + up * rh.z, body(rw).normalized())
         if self.clip.get("twoHand") and rh is not None:
@@ -513,6 +616,14 @@ class Solver:
             A = (g - S).normalized()
             for _ in range(3):
                 F = (A - w * A.dot(w))
+                if edges[s] is not None:
+                    # the edge keyed: the fingers (the blade frame's +Z) point the way the edge faces
+                    e = body(edges[s])
+                    Fe = e - w * e.dot(w)
+                    ew = max(0.0, min(1.0, self.v("ew", t, 1.0)))
+                    if Fe.length > 1e-3 and ew > 0.0:
+                        Fb = F.normalized() * (1.0 - ew) + Fe.normalized() * ew if F.length > 1e-4 else Fe
+                        F = Fb if Fb.length > 0.2 else Fe
                 if F.length < 1e-4:
                     F = up - w * up.dot(w)
                 F.normalize()
@@ -549,6 +660,7 @@ class Solver:
             m = Hrot.to_4x4()
             m.translation = T
             P[hd] = m
+            self.drawn[s] = (g, w, F.normalized(), E, S)
         # legs
         for s, key, tkey in (("Right", "rf", "rt"), ("Left", "lf", "lt")):
             fp = self.v(key, t)
@@ -666,6 +778,59 @@ def build(arm, name, clip):
     return act, root
 
 
+def preview(rig, clip, name, out_dir, length=0.8):
+    """A stick-figure contact sheet (side, front and top views every 0.1 s) of a clip, the weapon drawn from the grip with
+    a tick the way its edge faces: to check a clip in the cloud without Unreal (`--preview <dir>`; needs matplotlib)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    sol = Solver(rig, clip)
+    Ci = rig.C.inverted()
+    bones = [("Hips", "Spine"), ("Spine", "Spine1"), ("Spine1", "Spine2"), ("Spine2", "Neck"), ("Neck", "Head"),
+             ("Spine2", "RightShoulder"), ("RightShoulder", "RightArm"), ("RightArm", "RightForeArm"), ("RightForeArm", "RightHand"),
+             ("Spine2", "LeftShoulder"), ("LeftShoulder", "LeftArm"), ("LeftArm", "LeftForeArm"), ("LeftForeArm", "LeftHand"),
+             ("Hips", "RightUpLeg"), ("RightUpLeg", "RightLeg"), ("RightLeg", "RightFoot"), ("RightFoot", "RightToeBase"),
+             ("Hips", "LeftUpLeg"), ("LeftUpLeg", "LeftLeg"), ("LeftLeg", "LeftFoot"), ("LeftFoot", "LeftToeBase")]
+    times = sorted({round(t, 2) for t, _ in clip["keys"] if len(_) > 3} | {clip["hit"], clip["seconds"]})
+    views = (("side (fwd right, up)", 0, 2), ("front (right, up)", 1, 2), ("top (fwd up, right)", 0, 1))
+    armed = {"Right"} | ({"Left"} if clip.get("twoHand") or "Dual" in name else set())
+    fig, axes = plt.subplots(len(views), len(times), figsize=(2.6 * len(times), 2.6 * len(views)))
+    for col, t in enumerate(times):
+        P = sol.solve(t)
+        pts = {n[len(PRE):]: Ci @ P[n].translation for n in P}
+        for row, (title, a, b) in enumerate(views):
+            ax = axes[row][col]
+            for u, v in bones:
+                if u in pts and v in pts:
+                    side = "tab:red" if "Right" in v else ("tab:blue" if "Left" in v else "k")
+                    ax.plot([pts[u][a], pts[v][a]], [pts[u][b], pts[v][b]], color=side, lw=1.2)
+            for s, (g, w, F, E, S) in sol.drawn.items():
+                if s not in armed:
+                    continue
+                g, w, F = Ci @ g, Ci @ w, Ci @ F
+                tip = g + w * length
+                ax.plot([g[a] - w[a] * 0.15, tip[a]], [g[b] - w[b] * 0.15, tip[b]], color="tab:green", lw=2)
+                mid = g + w * length * 0.8
+                ax.plot([mid[a], mid[a] + F[a] * 0.12], [mid[b], mid[b] + F[b] * 0.12], color="orange", lw=2)
+            if b == 2:
+                ax.axhline(0, color="0.7", lw=0.5)
+            ax.set_aspect("equal")
+            ax.set_xlim(-0.6, 1.8) if a == 0 else ax.set_xlim(-1.0, 1.0)
+            ax.set_ylim(-0.05, 1.9) if b == 2 else ax.set_ylim(-1.0, 1.0)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            if row == 0:
+                ax.set_title(f"{t:.2f}s" + (" HIT" if abs(t - clip["hit"]) < 1e-6 else ""), fontsize=8)
+            if col == 0:
+                ax.set_ylabel(title, fontsize=7)
+    fig.suptitle(f"{name}: green weapon, orange tick = edge, red right side, blue left", fontsize=9)
+    fig.tight_layout()
+    path = os.path.join(out_dir, name + "_preview.png")
+    fig.savefig(path, dpi=70)
+    plt.close(fig)
+    print("[melee_clips] preview", path, flush=True)
+
+
 def export(path):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False,
@@ -692,6 +857,10 @@ def main():
         arm = load_rig(rig_blend)
         act, root = build(arm, name, clip)
         roots[name] = {"seconds": clip["seconds"], "hitSeconds": clip["hit"], "root": root}
+        if "--preview" in opts:
+            os.makedirs(opts["--preview"], exist_ok=True)
+            preview(Rig(arm), clip, name, opts["--preview"], 1.0 if clip.get("twoHand") else 0.75)
+            continue
         if "--blend" in opts:
             act.use_fake_user = True
             bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out_dir, name + ".blend"))

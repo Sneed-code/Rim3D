@@ -652,6 +652,8 @@ private:
     void commandFailed(uint64_t id, std::string message);
     // ClimbCommand (U17): sets the controlled pawn off up or down the stairs or ladder at its cell.
     bool startClimb(Entity pawn, float dx, float dy, std::string& error);
+    // A fall too high to roll off (ParkourSystem's hard landing): the body is hurt and knocked flat, then gets up.
+    void hardLanding(Entity pawn, float height, float ux, float uy);
     void placeStockpileAndThings();
     // W5 (OtherMaps.cpp): a caravan on another tile walks onto its map, made the first time.
     bool visitMap(int caravan, std::string& error);

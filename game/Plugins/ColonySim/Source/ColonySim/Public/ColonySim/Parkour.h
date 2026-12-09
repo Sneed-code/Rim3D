@@ -7,6 +7,7 @@
 #include <entt/entity/fwd.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -64,7 +65,10 @@ struct ParkourRules {
     float pushAlign = 0.7f;      // a push within about 45 degrees of straight at the face starts a climb
     float pushMinSpeed = 0.5f;   // metres per real second the player must push at
     // Falls: under rollFromM a light landing, up to hardFromM a forward roll (still moving) or a crouched landing
-    // (dropped standing), above it a hard landing; never any damage (sneed: medium falls roll, no fall damage).
+    // (dropped standing), above it a hard landing (sneed 2026-12-09: "if its high landing you land flat taking damage ...
+    // laying down taking damage then get up slowly"): knocked flat for hardLandDownSeconds, blunt damage of
+    // hardLandDamage plus hardLandDamagePerM a metre over hardFromM on the legs and the torso, then the slow get-up.
+    // Medium falls still roll, no damage.
     float gravity = 9.81f;
     float rollFromM = 1.5f;
     float hardFromM = 7.0f;
@@ -73,6 +77,9 @@ struct ParkourRules {
     float rollMinSpeed = 1.2f;   // metres per real second it must be moving to roll
     float crouchLandSeconds = 0.45f;
     float hardLandSeconds = 1.0f;
+    float hardLandDamage = 6.0f;
+    float hardLandDamagePerM = 3.0f;
+    float hardLandDownSeconds = 2.0f;
     float dropMinCarryM = 0.45f;  // a drop clears the edge by at least this
     float dropMaxSpeed = 7.0f;    // its sideways speed, metres per real second
     float jumpStamina = 10.0f;    // sneed: jumping drains stamina
@@ -222,6 +229,9 @@ COLONY_API void traversePoint(const Traverse& t, int done, float& x, float& y, f
 // Whether a level link's building is a ladder (its def's building.climb.ladder), not stairs: Unreal draws a ladder
 // climb hand over hand (parkour.md "More moves").
 COLONY_API bool parkourLadder(const Things& things, Entity building);
+// Carrying someone on the back or hauling a thing in the arms (sneed 2026-12-09: "you can't [climb] hauling / carrying
+// someone"): no climbing a wall, a ladder or a face while so (stairs and low mantles stay).
+COLONY_API bool parkourHandsFull(const entt::registry& reg, Entity pawn);
 
 // A pawn standing on a top surface (a wall's top, a roof, a rock top) rather than a floor: its Position's level is the
 // level it stands on and `z` the top's height. Only the player's colonist gets there (by climbing).
@@ -306,6 +316,10 @@ public:
     uint64_t vaults() const { return vaults_; }
     uint64_t climbs() const { return climbs_; }
     uint64_t drops() const { return drops_; }
+    uint64_t hardLandings() const { return hardLandings_; }
+    // A fall that ends in a hard landing (the Sim hurts the body and knocks it flat): the pawn, how far it fell (m), and
+    // the way it was going (a unit vector, or nought).
+    void setHardLanding(std::function<void(Entity, float, float, float)> fn) { hardLanding_ = std::move(fn); }
     uint64_t rolls() const { return rolls_; }
     uint64_t fallsOff() const { return fallsOff_; }
     uint64_t wallRuns() const { return wallRuns_; }
@@ -313,6 +327,10 @@ public:
     uint64_t skids() const { return skids_; }
     uint64_t hangs() const { return hangs_; }
     uint64_t jets() const { return jets_; }
+    // Lets go from height z over (x, y): the fall a ledge drop starts (tests and scripted falls).
+    bool dropFrom(Entity pawn, float x, float y, float z, float ux, float uy, int64_t now) {
+        return startDrop(pawn, x, y, z, 0, ux, uy, 0.0f, now, true);
+    }
 
 private:
     bool startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player);
@@ -345,6 +363,8 @@ private:
     uint64_t vaults_ = 0;
     uint64_t climbs_ = 0;
     uint64_t drops_ = 0;
+    uint64_t hardLandings_ = 0;
+    std::function<void(Entity, float, float, float)> hardLanding_;
     uint64_t rolls_ = 0;
     uint64_t fallsOff_ = 0;
     uint64_t wallRuns_ = 0;

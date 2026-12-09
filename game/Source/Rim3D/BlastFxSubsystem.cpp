@@ -403,6 +403,12 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 					Actor->PushRagdoll(Centre, static_cast<float>(Reach + 100.0), Speed);
 					++RagdollsThrown;
 				}
+				else if (Actor->IsCrawling() && Away < Reach + 100.0)
+				{
+					// A downed crawler: punted limp along the ground, then eased back into its crawl (sneed 2026-12-09).
+					Actor->PuntDowned(Centre, static_cast<float>(Reach + 100.0), Speed);
+					++RagdollsThrown;
+				}
 			}
 		}
 		// Severed limbs and heads fly too, lighter than a body: half again as fast, falling off to the edge, lifted.

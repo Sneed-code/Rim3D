@@ -1078,9 +1078,36 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	// The chest turns about the body's up axis (at most 40 degrees either way) when that brings grips into reach: a
 	// long gun's fore-end is past the far arm's reach with the shoulders square, and a shooter blades the body (left
 	// shoulder forward for a right-handed hold). The neck turns back so the head keeps looking where it did.
-	const auto GoalInComponent = [&Output, &Container](const FMakeHumanHandGoal& G, FTransform& OutT)
+	// The torso a bClearTorso goal's hand is kept out of (set below, with the gun torso).
+	FVector ClearBottom = FVector::ZeroVector, ClearTop = FVector::ZeroVector;
+	double ClearRadius = 0.0;
+	const auto GoalInComponent = [this, &Output, &Container, &ClearBottom, &ClearTop, &ClearRadius](const FMakeHumanHandGoal& G, FTransform& OutT)
 	{
 		OutT = G.Target;
+		if (G.Space == EMakeHumanGoalSpace::Animated)
+		{
+			const int32 Side = &G == &Goals[0] ? 0 : 1;
+			if (!Arms[Side].bValid || !Arms[Side].Hand.IsValidToEvaluate(Container))
+			{
+				return false;
+			}
+			OutT = Output.Pose.GetComponentSpaceTransform(Arms[Side].Hand.GetCompactPoseIndex(Container));
+		}
+		if (G.bClearTorso && ClearRadius > 1.0)
+		{
+			// Out of the chest's round tube by the wrist's own thickness, straight out from the nearest point on its spine.
+			const FVector P = OutT.GetLocation();
+			const FVector Axis = ClearTop - ClearBottom;
+			const double T = FMath::Clamp(FVector::DotProduct(P - ClearBottom, Axis) / FMath::Max(Axis.SizeSquared(), 1.0), 0.0, 1.0);
+			const FVector Nearest = ClearBottom + Axis * T;
+			const double Need = ClearRadius + 5.0;
+			const FVector Away = P - Nearest;
+			if (Away.Size() < Need)
+			{
+				const FVector Out = Away.Size() > 0.5 ? Away.GetSafeNormal() : (&G == &Goals[0] ? -Right : Right).GetSafeNormal();
+				OutT.SetLocation(Nearest + Out * Need);
+			}
+		}
 		if (G.Space == EMakeHumanGoalSpace::Anchor)
 		{
 			FBoneReference AnchorBone;
@@ -1134,7 +1161,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	// ready, the elbow went out and back and the forearm came forward through the chest): one round capsule from the
 	// waist to the top of the chest, as wide as most of the way out to the shoulder joints. Its own group, so it is
 	// always tested.
-	if (WeaponShape.Num() > 0 && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
+	const bool bClearAny = (Goals[0].bClearTorso && Goals[0].Alpha > 0.0f) || (Goals[1].bClearTorso && Goals[1].Alpha > 0.0f);
+	if ((WeaponShape.Num() > 0 || bClearAny) && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
 	{
 		const FVector Top = Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation();
 		const FVector Bottom = Output.Pose.GetComponentSpaceTransform(Waist.GetCompactPoseIndex(Container)).GetLocation();
@@ -1143,6 +1171,9 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		const double TorsoRadius = 0.36 * FVector::Dist(ShoulderL, ShoulderR);
 		if (TorsoRadius > 1.0 && !Top.Equals(Bottom, 1.0))
 		{
+			ClearBottom = Bottom;
+			ClearTop = Top;
+			ClearRadius = TorsoRadius;
 			const Capsule Torso{MhV(Bottom), MhV(Top), TorsoRadius};
 			if (WeaponGroups.Num() > 0)
 			{
@@ -1749,6 +1780,15 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	Goal.Target = FTransform(InTargetComponent);
 	Goal.bElbowPoint = true;
 	Goal.ElbowPoint = InElbowComponent;
+	HandGoals[1] = Goal;
+}
+
+void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
+{
+	FMakeHumanHandGoal Goal;
+	Goal.Alpha = Alpha;
+	Goal.Space = EMakeHumanGoalSpace::Animated;
+	Goal.bClearTorso = true;
 	HandGoals[1] = Goal;
 }
 

@@ -215,6 +215,7 @@ enum class EMakeHumanGoalSpace : uint8
 	Anchor,     // offset from a bone's place in component space this very pose (no lag behind the body), rotation in component space
 	OtherHand,  // in the other hand's bone space after that hand is solved (a second hand on the same weapon)
 	AnchorFull, // in a bone's whole transform this very pose (turns with it too: a weapon riding a rolling body)
+	Animated,   // the hand's own animated place this pose (Target ignored): with bClearTorso, kept out of the body
 };
 
 /** A round-ended tube (cm): a held weapon's shape for the arm solver to keep the arms out of (FMakeHumanHandGoal::Obstacles). */
@@ -260,6 +261,9 @@ struct FMakeHumanHandGoal
 	 *  instead of through it (docs/design/weapon-hold.md, "Arms clear of the gun"). Set on the main hand's goal. */
 	FMakeHumanShape Obstacles;
 	bool bBow = false;                  // the torso may bow from the waist to bring the shoulder within reach (free hand)
+	/** The hand (and both elbows) kept out of the torso: an animated reach behind the back for the next arrow sent the
+	 *  right arm through the chest on the petite rig (sneed 2026-12-09). */
+	bool bClearTorso = false;
 };
 
 /**
@@ -460,6 +464,9 @@ public:
 	/** The right hand's wrist moved to a point in this component's space (its rotation kept as animated), the elbow
 	 *  bent towards a point in the same space; Alpha 0 is off. */
 	void SetRightHandReach(float Alpha, const FVector& InTargetComponent, const FVector& InElbowComponent);
+	/** The right hand stays where its animation puts it, but never inside the torso, and the elbows swing round the
+	 *  chest (a reach behind the back for the next arrow, sneed 2026-12-09); Alpha 0 is off. */
+	void SetRightHandClear(float Alpha);
 	/** The left hand's wrist moved to a point in this component's space instead (a guard, a shield raised, hands under a
 	 *  carried body's legs), the elbow bent towards a point in the same space; Alpha 0 is off. Replaces the grip. */
 	void SetLeftHandReach(float Alpha, const FVector& InTargetComponent, const FVector& InElbowComponent);

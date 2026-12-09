@@ -409,7 +409,7 @@ TEST_CASE("Two-handed strings: a blow from another animation flows in over extra
     CHECK(sim->melee().stringBlends() == 1);
 }
 
-TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground slam for the hammer, twice a light blow's length") {
+TEST_CASE("Two-handed heavies: a stepping diagonal for blades at its own pace, the hammer's slam twice a light blow's length") {
     for (const char* weapon : {"Melee_Longsword", "Melee_Zeushammer"}) {
         CAPTURE(weapon);
         const bool hammer = std::string(weapon) == "Melee_Zeushammer";
@@ -430,7 +430,7 @@ TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground s
         heavy.hold = true;
         std::string why;
         STRING_REQUIRE(sim->melee().soulsAttack(hero, kNoEntity, true, heavy, &why));
-        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_SledgeSlam" : "Motion_Hammer_ExecuteSpin"));
+        CHECK(stringTestClip(*sim, hero) == (hammer ? "Motion_Hammer_SledgeSlam" : "Motion_Heavy_TwoHand"));
         int heavySteps = 0;
         for (; heavySteps < 400 && !sim->melee().ready(hero); ++heavySteps) {
             sim->step();
@@ -438,12 +438,15 @@ TEST_CASE("Two-handed heavies: a big stepping arc for blades, a leaping ground s
         // Light blow A1 lasts a1->seconds at the light pace; the heavy twice the average light blow.
         const float avgLight = sim->melee().soulsLightSeconds(*ms);
         const float a1Light = a1->seconds / (sim->melee().souls().kinds[0].speed * ms->speed * ms->lightSpeed);
-        const float want = static_cast<float>(light) * 2.0f * avgLight / a1Light;
+        // The blades' hand-keyed diagonal plays at its own pace (sneed 2026-12-09: a 0.35 s pull back, then the swipe).
+        const MotionClip* heavyClip = sim->combat().motion().clip(ms->clips[static_cast<size_t>(SoulsAttack::Heavy)][0]);
+        STRING_REQUIRE(heavyClip != nullptr);
+        const float want = hammer ? static_cast<float>(light) * 2.0f * avgLight / a1Light : heavyClip->seconds * 30.0f;
         CHECK(static_cast<float>(heavySteps) == doctest::Approx(want).epsilon(0.12));
         // Footwork: the blades' spin carries the body well forward; the hammer's overhead slam is planted (sneed
         // 2026-12-03: pulled back overhead and driven down into the ground in front), a short step in.
         MESSAGE("heavy carried the body " << sim->things().registry().get<Position>(hero).x - x0 << " m");
-        CHECK(sim->things().registry().get<Position>(hero).x - x0 >= (hammer ? 0.2f : 1.2f));
+        CHECK(sim->things().registry().get<Position>(hero).x - x0 >= (hammer ? 0.2f : 1.0f));
     }
 }
 
