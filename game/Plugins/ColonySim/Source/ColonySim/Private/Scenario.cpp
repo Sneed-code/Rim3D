@@ -20,6 +20,7 @@
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <optional>
 #include <cmath>
 #include <set>
 #include <string>
@@ -193,7 +194,11 @@ bool Sim::rerollColonist(int slot, std::string& error) {
         return false;
     }
     const Entity old = slots[static_cast<size_t>(slot)];
-    const CellPos cell = cellOf(things_->registry().get<Position>(old));
+    // Still in its landing pod (crash-landing.md): the new colonist takes the same seat and waits as long.
+    const InPod* oldPod = things_->registry().try_get<InPod>(old);
+    const std::optional<InPod> podded = oldPod != nullptr ? std::optional<InPod>(*oldPod) : std::nullopt;
+    const Position seat = things_->registry().get<Position>(old);
+    const CellPos cell = podded ? cellOf(Position{podded->exitX, podded->exitY, seat.level}) : cellOf(seat);
     const bool protagonist = things_->registry().get<Colonist>(old).protagonist;
     std::vector<Entity> gear;
     // What the scenario handed over (`giveTo`: the gun, the toolkit) passes to the new colonist: the bag, and the weapon
@@ -241,6 +246,14 @@ bool Sim::rerollColonist(int slot, std::string& error) {
         return false;
     }
     entt::registry& reg = things_->registry();
+    if (podded) {
+        reg.get<Position>(remade) = seat;
+        if (Posture* facing = reg.try_get<Posture>(remade)) {
+            facing->facingX = 0.0f;
+            facing->facingY = 1.0f;
+        }
+        reg.emplace_or_replace<InPod>(remade, *podded);
+    }
     if (handedWeapon != kNoEntity && reg.valid(handedWeapon) && !combat_->equip(remade, handedWeapon)) {
         things_->destroy(handedWeapon);
     }

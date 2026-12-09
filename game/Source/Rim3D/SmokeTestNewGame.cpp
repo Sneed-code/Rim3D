@@ -810,7 +810,8 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			{
 				Fail(TEXT("newgame_landed: a colonist lost its creator look"));
 			}
-			if (const ASimPawnActor* Actor = Pawns()->FindPawn(Pawn); Actor && Actor->IsBodyHidden())
+			// Cut away (still sitting in its closed landing pod) is not the character screen's hiding.
+			if (const ASimPawnActor* Actor = Pawns()->FindPawn(Pawn); Actor && Actor->IsBodyHidden() && !Actor->IsCutAway())
 			{
 				Fail(TEXT("newgame_landed: a colonist the character screen hid is still hidden"));
 			}

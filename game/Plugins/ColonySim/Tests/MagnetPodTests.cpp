@@ -293,3 +293,36 @@ TEST_CASE("Crash landing: every colonist comes down in a damaged pod and steps o
     sim.writeSnapshot(snap);
     CHECK_FALSE(snap.find(people[0])->inPod);
 }
+
+TEST_CASE("Crash landing: a starting colonist rerolled on the character screen keeps the pod and its wait") {
+    SimSettings settings;
+    settings.seed = 7;
+    settings.mapSize = 128;
+    settings.checkpointEvery = 0;
+    settings.scenario = "CrashLanded";
+    Sim sim(settings, magnetDefs());
+    MP_REQUIRE(sim.setupErrors().empty());
+    const std::vector<Entity> before = sim.startingColonistSlots();
+    MP_REQUIRE(before.size() == 3);
+    const InPod was = sim.things().registry().get<InPod>(before[2]);
+    const Position seat = sim.things().registry().get<Position>(before[2]);
+    sim.submit(RerollColonistCommand{2});
+    sim.applyPregameCommands();
+    CHECK(sim.time().steps == 0);
+    const std::vector<Entity> after = sim.startingColonistSlots();
+    MP_REQUIRE(after.size() == 3);
+    Entity remade = kNoEntity;
+    for (const Entity e : after) {
+        if (std::find(before.begin(), before.end(), e) == before.end()) {
+            remade = e;  // the one new colonist
+        }
+    }
+    MP_REQUIRE(remade != kNoEntity);
+    const InPod* now = sim.things().registry().try_get<InPod>(remade);
+    MP_REQUIRE(now != nullptr);
+    CHECK(now->pod == was.pod);
+    CHECK(now->waitSteps == was.waitSteps);
+    const Position& at = sim.things().registry().get<Position>(remade);
+    CHECK(std::abs(at.x - seat.x) < 0.01f);
+    CHECK(std::abs(at.y - seat.y) < 0.01f);
+}

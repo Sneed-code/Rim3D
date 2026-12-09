@@ -1,0 +1,13 @@
+Pod_Thrusters for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 5.0 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+3.0 s equal-power crossfaded seamless loop; loudness -17 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Pod_Thrusters_A.wav <- seed 7  3.00 s  -17.0 LUFS  peak -7.8 dBFS  centroid 1892 Hz  lo<150Hz 0.07
+Pod_Thrusters_B.wav <- seed 42  3.00 s  -17.0 LUFS  peak -7.8 dBFS  centroid 2124 Hz  lo<150Hz 0.04
+Pod_Thrusters_C.wav <- seed 11  3.00 s  -17.0 LUFS  peak -6.0 dBFS  centroid 2270 Hz  lo<150Hz 0.01
+
+PROMPT:
+  powerful retro rocket thrusters firing to brake a falling landing pod, a loud steady continuous roaring rocket engine burn with hissing gas jets, constant loudness, no gaps, no fade out, no music, game sound effect, high quality

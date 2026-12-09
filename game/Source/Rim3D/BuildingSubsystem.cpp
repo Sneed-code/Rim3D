@@ -553,6 +553,16 @@ UStaticMesh* UBuildingSubsystem::GetWholeMesh(colony::DefId Def, colony::DefId S
 	return LookId >= 0 ? Looks[LookId].All : nullptr;
 }
 
+UStaticMesh* UBuildingSubsystem::GetDrawnMesh(colony::DefId Def, colony::DefId Stuff)
+{
+	const int32 LookId = bBuilt ? GetLook(Def, Stuff) : -1;
+	if (LookId < 0)
+	{
+		return nullptr;
+	}
+	return Looks[LookId].bArt && Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
+}
+
 void UBuildingSubsystem::SetHiddenThings(const TArray<colony::Entity>& Things)
 {
 	TSet<uint32> Wanted;

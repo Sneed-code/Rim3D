@@ -1,0 +1,13 @@
+Magnet_Flyby for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 1.5 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 1.0 s, 4 ms fade-in, fade-out; loudness -22 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Magnet_Flyby_A.wav <- seed 42  1.00 s  -21.7 LUFS  peak -11.2 dBFS  centroid 615 Hz  lo<150Hz 0.67
+Magnet_Flyby_B.wav <- seed 7  1.00 s  -23.1 LUFS  peak -8.2 dBFS  centroid 940 Hz  lo<150Hz 0.51
+Magnet_Flyby_C.wav <- seed 11  1.00 s  -22.1 LUFS  peak -10.9 dBFS  centroid 400 Hz  lo<150Hz 0.68
+
+PROMPT:
+  a heavy object tumbling fast through the air past the listener, deep whooshing rush with a faint electric fizz, no music, game sound effect, high quality

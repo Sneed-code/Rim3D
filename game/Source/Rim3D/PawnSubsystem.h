@@ -286,6 +286,8 @@ private:
 	TMap<uint32, TObjectPtr<ASimPawnActor>> Pawns;
 	TMap<uint32, FSimPawnLooks> LooksOverrides;
 	TMap<uint32, TArray<FString>> ApparelPreviews;
+	/** The character screen hides the landing pods its people sit in (they stand on the spot there, crash-landing.md). */
+	bool bHidingPregamePods = false;
 
 	UPROPERTY()
 	TObjectPtr<USkeletalMesh> BodyMesh;
