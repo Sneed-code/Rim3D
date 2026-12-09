@@ -611,6 +611,15 @@ private:
 	 * crawling along the cells (added to the beams), a blue light on the gun and its glowing parts pushed brighter, then
 	 * fading after the shot. */
 	void UpdateChargeFx(float DeltaTime, TArray<FTransform>& Beams, TArray<FTransform>& BeamCores);
+	/** Magnet gauntlets (sneed 2026-12-09): the held object floating in front of the palms with lightning to it from both
+	 * gauntlets and a cyan light, and flung objects drawn tumbling where the sim's projectile is (no tracer). */
+	void UpdateMagnetFx(float DeltaTime, TArray<FTransform>& Beams, TArray<FTransform>& BeamCores);
+	UStaticMeshComponent* MagnetPiece(int32 Index, UStaticMesh* Mesh);
+	TArray<TObjectPtr<UStaticMeshComponent>> MagnetPieces;
+	TArray<TObjectPtr<UPointLightComponent>> MagnetLights;
+	/** Held magnet objects drawn (for the smokes). */
+	int32 MagnetHeldDrawn = 0;
+	int32 MagnetFlungDrawn = 0;
 	TWeakObjectPtr<UStaticMeshComponent> ChargeGun;
 	TWeakObjectPtr<UPointLightComponent> ChargeLight;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> ChargeMids;

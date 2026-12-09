@@ -1,4 +1,5 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/Magnet.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
@@ -1060,7 +1061,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     patches_ = std::make_unique<PatchSystem>(*things_, map_, *health_, *fighters_, time_);
     patches_->setEventLog(&events_);
-    jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching>(pawn); });
+    jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn); });
+    combat_->setMagnetHook([this](Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x,
+                                  float y, float z, bool player) {
+        return magnetShot(pawn, weapon, ox, oy, oz, level, startCell, x, y, z, player);
+    });
     mentalBreaks_->setEventLog(&events_);
     mentalBreaks_->setMelee(melee_.get());
     mentalBreaks_->setFire(fire_.get());
@@ -3345,6 +3350,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->noteVisits();
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
+    { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
@@ -4156,6 +4162,17 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.outfit = apparel_->outfitOf(entity);
             view.markedForStrip = apparel_->stripMarked(entity);
             view.hideGear = apparel_->gearHidden(entity);
+            if (const InPod* inPod = reg.try_get<InPod>(entity)) {
+                view.inPod = true;
+                view.pod = inPod->pod;
+                view.podStepOut = podStepOut(entity);
+            }
+            if (const MagnetHold* hold = reg.try_get<MagnetHold>(entity); hold != nullptr && reg.valid(hold->item)) {
+                view.magnetHeld = reg.get<Thing>(hold->item).def;
+                const StackCount* heldStack = reg.try_get<StackCount>(hold->item);
+                view.magnetHeldCount = heldStack != nullptr ? heldStack->count : 1;
+                view.magnetHeldKg = hold->kg;
+            }
             view.shieldUp = combat_->shieldUp(entity);
             const Entity shield = combat_->apparelStats().shieldWorn(reg, entity);
             view.shieldSlung = shield != kNoEntity && combat_->apparelStats().activeShield(reg, entity) == kNoEntity;
@@ -4191,6 +4208,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 out.fittedParts.insert(out.fittedParts.end(), parts->parts.begin(), parts->parts.end());
                 view.fittedCount = static_cast<uint32_t>(parts->parts.size());
             }
+        }
+        if (view.category == ThingCategory::Building && reg.all_of<PodOpen>(entity)) {
+            view.opened = true;
         }
         if (view.category == ThingCategory::Building && (construction_->isArt(thing.def) || reg.all_of<Quality>(entity)) &&
             !reg.all_of<ConstructionSite>(entity)) {
@@ -4629,10 +4649,21 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     out.projectiles.clear();
     for (const auto [shot, p] : reg.view<const Projectile>().each()) {
-        out.projectiles.push_back(ProjectileView{shot, p.def, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level});
+        out.projectiles.push_back(ProjectileView{shot, p.def, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, -1, DefId{}, 0, 0.0f});
+    }
+    // Things flung by the magnet gauntlets ride their projectiles (Unreal draws the thing).
+    for (const auto [item, flung] : reg.view<const MagnetFlung>().each()) {
+        for (ProjectileView& shotView : out.projectiles) {
+            if (shotView.id == flung.projectile) {
+                shotView.payload = reg.get<Thing>(item).def;
+                const StackCount* flungStack = reg.try_get<StackCount>(item);
+                shotView.payloadCount = flungStack != nullptr ? flungStack->count : 1;
+                shotView.payloadKg = flung.kg;
+            }
+        }
     }
     for (const auto [grenade, g] : reg.view<const Grenade>().each()) {
-        out.projectiles.push_back(ProjectileView{grenade, g.def, g.x, g.y, g.z, g.vx, g.vy, g.vz, g.level, g.fuse});
+        out.projectiles.push_back(ProjectileView{grenade, g.def, g.x, g.y, g.z, g.vx, g.vy, g.vz, g.level, g.fuse, DefId{}, 0, 0.0f});
     }
     for (const auto [shell, s] : reg.view<const ArtilleryShell>().each()) {  // a mortar's: on its arc (docs/design/artillery.md)
         float x = 0.0f;
@@ -4642,7 +4673,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         float vy = 0.0f;
         float vz = 0.0f;
         artillery_->shellAt(s, x, y, z, vx, vy, vz);
-        out.projectiles.push_back(ProjectileView{shell, s.def, x, y, z, vx, vy, vz, s.level});
+        out.projectiles.push_back(ProjectileView{shell, s.def, x, y, z, vx, vy, vz, s.level, -1, DefId{}, 0, 0.0f});
     }
     std::sort(out.projectiles.begin(), out.projectiles.end(),
               [](const ProjectileView& a, const ProjectileView& b) { return a.id < b.id; });

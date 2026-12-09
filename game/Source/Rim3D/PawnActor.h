@@ -272,6 +272,10 @@ public:
 	bool IsRagdollAsleep() const;
 	/** The ragdoll's floor taken away (carried on a back, BodyCarrySubsystem) or made again under where the pawn is now. */
 	void ResetRagdollFloor(bool bWanted);
+	/** Held on a carrier's shoulder (BodyCarrySubsystem): the tether to the sim spot and the settle-to-sleep leave it alone,
+	 *  so nothing else pulls at the body or freezes it mid-stride while the carry holds it. */
+	void SetRagdollCarried(bool bCarried) { bRagdollCarried = bCarried; }
+	bool IsRagdollCarried() const { return bRagdollCarried; }
 	/** Where the ragdoll's pelvis is now (world cm); false if the pawn is not a ragdoll. */
 	bool GetRagdollPelvis(FVector& OutLocation) const;
 	int32 GetRagdollsStarted() const { return RagdollsStarted; }
@@ -582,6 +586,7 @@ private:
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
+	bool bRagdollCarried = false;
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
 	float RagdollCreepSeconds = 0.0f;

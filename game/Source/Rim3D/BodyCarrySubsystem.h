@@ -51,10 +51,9 @@ private:
 		TWeakObjectPtr<ASimPawnActor> Carried;
 		TWeakObjectPtr<USphereComponent> Anchor;
 		TWeakObjectPtr<UPhysicsConstraintComponent> Joint;
-		/** The wrists hooked over the carrier's shoulders: a point at each of its hands, joined softly to the carried hand. */
-		/** Held points: the two knees in the carrier's right arm and the pelvis on its shoulder. */
-		TWeakObjectPtr<USphereComponent> Hook[3];
-		TWeakObjectPtr<UPhysicsConstraintComponent> HookJoint[3];
+		/** Held points: the two knees in the crook of the carrier's right arm (soft: they suggest, never fight the chest). */
+		TWeakObjectPtr<USphereComponent> Hook[2];
+		TWeakObjectPtr<UPhysicsConstraintComponent> HookJoint[2];
 		/** Each ragdoll body's own damping before the carry (put back when it ends). */
 		TArray<FVector2f> Damping;
 		/** The chest as it lay when the lift began, and the anchor when the lay began. */
@@ -65,20 +64,39 @@ private:
 		float Lay = 0.0f;
 		bool bLaying = false;
 		bool bHands = false;
+		/** The carrier's frame, smoothed in its own space (the run's bob and the spine's sway per stride were yanking the
+		 *  body up and down three times a second: sneed 2026-12-09 "they flail around when I run and vibrate"). */
+		bool bFrame = false;
+		FVector ChestLocal = FVector::ZeroVector;
+		FVector UpLocal = FVector::UpVector;
+		FVector FrameChest = FVector::ZeroVector;
+		FVector FrameUp = FVector::UpVector;
+		FVector FrameFront = FVector::ForwardVector;
+		FVector FrameRight = FVector::RightVector;
+		/** The anchor last frame, for its velocity (limbs are calmed toward the shoulder's motion, not the world's). */
+		FTransform PrevWant;
+		bool bPrevWant = false;
+		/** On the shoulder its parts touch nothing but each other (arms on the carrier's legs, the door frame: the jiggle). */
+		bool bGhost = false;
 	};
 
-	static constexpr int32 BodyCarryHooks = 3;
+	static constexpr int32 BodyCarryHooks = 2;
 	/** The carrier's chest bone and its spine's up, front and right. */
 	bool CarrierFrame(const ASimPawnActor& Carrier, FVector& Chest, FVector& Up, FVector& Front, FVector& Right) const;
 	/** How far a worn back pack stands out behind the chest bone (cm), 0 without one. */
 	static float PackDepth(const ASimPawnActor& Carrier, const FVector& Chest, const FVector& Front);
-	/** Where the carried chest goes over the carrier's shoulder (and, if asked, where its pelvis rests on the shoulder). */
-	bool BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out, FVector* OutPelvis = nullptr) const;
+	/** The carrier's frame eased in its own space (Carry.Frame*), from the raw one. */
+	bool SmoothFrame(FCarry& Carry, const ASimPawnActor& Carrier, float RealDelta) const;
+	/** Where the carried chest goes over the carrier's shoulder, from the smoothed frame. */
+	bool BackFrame(const FCarry& Carry, const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out) const;
 	/** The chest bone's world rotation that puts the carried body's front along Front and its head along Up. */
 	FQuat ChestRotation(const ASimPawnActor& Carried, const FVector& Front, const FVector& Up) const;
 	bool Begin(FCarry& Carry);
-	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime);
-	void UpdateHooks(FCarry& Carry, float Grip, const FVector& PelvisAt);
+	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime, float RealDelta);
+	void UpdateHooks(FCarry& Carry, float Grip);
+	/** Each part's motion relative to the anchor eased away (Rate per second): it swings and settles, never flails. */
+	void Calm(FCarry& Carry, const FTransform& Want, float RealDelta, float Rate);
+	void SetGhost(FCarry& Carry, bool bGhost);
 	void End(FCarry& Carry);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;

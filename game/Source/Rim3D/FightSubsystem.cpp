@@ -19,6 +19,7 @@
 #include "SeveredPieceActor.h"
 
 #include "BloodSubsystem.h"
+#include "BuildingSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
@@ -2217,8 +2218,10 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 					break;
 				}
 			}
-			// A rocket or a launcher's shell is drawn by UShooterFeelSubsystem (the rocket model, the shell), not as a streak.
-			if (Found && Found->def.valid() && Bridge->GetDefs() && Bridge->GetDefs()->get(Found->def).has("explosion"))
+			// A rocket or a launcher's shell is drawn by UShooterFeelSubsystem (the rocket model, the shell), not as a streak; a magnet
+			// fling (visual.payload) is the flung object itself, drawn by UpdateMagnetFx.
+			if (Found && Found->def.valid() && Bridge->GetDefs()
+				&& (Bridge->GetDefs()->get(Found->def).has("explosion") || Bridge->GetDefs()->get(Found->def).flag("visual.payload")))
 			{
 				Tracers.RemoveAtSwap(Index);
 				continue;
@@ -2479,6 +2482,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		}
 	}
 	UpdateChargeFx(DeltaTime, Beams, BeamCores);
+	UpdateMagnetFx(DeltaTime, Beams, BeamCores);
 	if (BeamInstances && BeamCoreInstances)
 	{
 		BeamInstances->ClearInstances();
@@ -2638,6 +2642,186 @@ void UFightSubsystem::UpdateChargeFx(float DeltaTime, TArray<FTransform>& Beams,
 		{
 			const FVector Out = Muzzle + FVector(FMath::FRandRange(3.0f, 9.0f), FMath::FRandRange(-6.0f, 6.0f), FMath::FRandRange(-5.0f, 6.0f));
 			AddArc(Muzzle, Out, 1.5f, 0.3f, 4);
+		}
+	}
+}
+
+UStaticMeshComponent* UFightSubsystem::MagnetPiece(int32 Index, UStaticMesh* Mesh)
+{
+	while (MagnetPieces.Num() <= Index)
+	{
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Holder);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetCanEverAffectNavigation(false);
+		Piece->SetCastShadow(true);
+		Piece->SetMobility(EComponentMobility::Movable);
+		Piece->SetupAttachment(Holder->GetRootComponent());
+		Piece->RegisterComponent();
+		MagnetPieces.Add(Piece);
+	}
+	UStaticMeshComponent* Piece = MagnetPieces[Index];
+	if (Piece->GetStaticMesh() != Mesh)
+	{
+		Piece->SetStaticMesh(Mesh);
+	}
+	Piece->SetVisibility(true);
+	return Piece;
+}
+
+void UFightSubsystem::UpdateMagnetFx(float DeltaTime, TArray<FTransform>& Beams, TArray<FTransform>& BeamCores)
+{
+	MagnetHeldDrawn = 0;
+	MagnetFlungDrawn = 0;
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
+	int32 Used = 0;
+	int32 LightsUsed = 0;
+	if (Bridge && Bridge->GetDefs() && Buildings && Holder)
+	{
+		const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
+		const colony::Snapshot& Before = Bridge->GetPreviousSnapshot();
+		const float Alpha = Bridge->GetSpeed() > 0 ? Bridge->GetBlendAlpha() : 1.0f;
+		const float Time = GetWorld()->GetTimeSeconds();
+		const auto AddWorldArc = [&Beams, &BeamCores](const FVector& From, const FVector& To, float Wiggle, float WidthCm, int32 Bits)
+		{
+			FVector Last = From;
+			for (int32 k = 1; k <= Bits; ++k)
+			{
+				FVector Next = FMath::Lerp(From, To, static_cast<float>(k) / static_cast<float>(Bits));
+				if (k < Bits)
+				{
+					Next += FMath::VRand() * FMath::FRandRange(0.3f, 1.0f) * Wiggle;
+				}
+				const FVector Line = Next - Last;
+				const double Length = Line.Size();
+				if (Length > 0.2)
+				{
+					const FQuat Along = FRotationMatrix::MakeFromZ(Line / Length).ToQuat();
+					Beams.Add(FTransform(Along, Last, FVector(WidthCm, WidthCm, Length / 100.0)));
+					BeamCores.Add(FTransform(Along, Last, FVector(WidthCm * 0.35f, WidthCm * 0.35f, Length / 100.0)));
+				}
+				Last = Next;
+			}
+		};
+		// Held: floats a hand's length past the palms, bobbing and slowly turning, held by crackling arcs.
+		for (const colony::ThingView& View : Now.things)
+		{
+			if (!View.magnetHeld.valid())
+			{
+				continue;
+			}
+			UStaticMeshComponent* Gun = GetHeldGun(View.id);
+			UStaticMesh* Mesh = Buildings->GetItemMesh(View.magnetHeld);
+			if (!Gun || !Gun->IsVisible() || !Gun->GetStaticMesh() || !Mesh)
+			{
+				continue;
+			}
+			const FBox Box = Gun->GetStaticMesh()->GetBoundingBox();
+			const FTransform Frame = Gun->GetComponentTransform();
+			const float Phase = static_cast<float>((entt::to_integral(View.id) % 97)) * 0.37f;
+			const FVector MidLocal((Box.Max.X + 38.0f), (Box.Min.Y + Box.Max.Y) * 0.5f, (Box.Min.Z + Box.Max.Z) * 0.5f + 4.0f * FMath::Sin(Time * 2.3f + Phase));
+			const FVector Mid = Frame.TransformPosition(MidLocal);
+			// Heavier things sit lower and turn slower.
+			const float Kg = FMath::Clamp(View.magnetHeldKg, 5.0f, 100.0f);
+			const float Spin = 40.0f / FMath::Sqrt(Kg);
+			const FBox MeshBox = Mesh->GetBoundingBox();
+			const float Size = FMath::Max(1.0f, static_cast<float>(MeshBox.GetSize().GetMax()));
+			const float Scale = FMath::Clamp(45.0f / Size, 0.3f, 1.5f);
+			const FQuat Turn = Frame.GetRotation() * FQuat(FRotator(8.0f * FMath::Sin(Time * 1.7f + Phase), Time * Spin * 6.0f, 6.0f * FMath::Cos(Time * 1.3f)));
+			UStaticMeshComponent* Piece = MagnetPiece(Used++, Mesh);
+			Piece->SetWorldTransform(FTransform(Turn, Mid - Turn.RotateVector(MeshBox.GetCenter() * Scale), FVector(Scale)));
+			++MagnetHeldDrawn;
+			// Arcs from both emitters (the front of each gauntlet) to the object, and a few licking around it.
+			const float Front = Box.Max.X - 2.0f;
+			const float MidZ = (Box.Min.Z + Box.Max.Z) * 0.5f;
+			const FVector Emit[2] = {Frame.TransformPosition(FVector(Front, FMath::Lerp(Box.Min.Y, Box.Max.Y, 0.15f), MidZ)),
+				Frame.TransformPosition(FVector(Front, FMath::Lerp(Box.Min.Y, Box.Max.Y, 0.85f), MidZ))};
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const int32 Arcs = 1 + (FMath::FRand() < 0.6f ? 1 : 0);
+				for (int32 a = 0; a < Arcs; ++a)
+				{
+					const FVector To = Mid + FMath::VRand() * Size * Scale * 0.35f;
+					AddWorldArc(Emit[Side], To, 3.5f, FMath::FRandRange(0.2f, 0.5f), 8);
+				}
+			}
+			if (FMath::FRand() < 0.5f)
+			{
+				const FVector A = Mid + FMath::VRand() * Size * Scale * 0.55f;
+				AddWorldArc(A, Mid + FMath::VRand() * Size * Scale * 0.55f, 2.0f, 0.25f, 5);
+			}
+			if (LightsUsed < 4)
+			{
+				while (MagnetLights.Num() <= LightsUsed)
+				{
+					UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
+					Light->SetupAttachment(Holder->GetRootComponent());
+					Light->SetIntensityUnits(ELightUnits::Candelas);
+					Light->SetAttenuationRadius(350.0f);
+					Light->SetLightColor(FLinearColor(0.45f, 0.8f, 1.0f));
+					Light->SetSourceRadius(4.0f);
+					Light->SetCastShadows(false);
+					Light->bAffectTranslucentLighting = false;
+					Light->RegisterComponent();
+					MagnetLights.Add(Light);
+				}
+				UPointLightComponent* Light = MagnetLights[LightsUsed++];
+				Light->SetWorldLocation(Mid);
+				Light->SetIntensity(35.0f * (0.75f + 0.25f * FMath::Sin(Time * 41.0f) + 0.15f * FMath::FRand()));
+				Light->SetVisibility(true);
+			}
+		}
+		// Flung: the object itself where the sim's projectile is, tumbling end over end (faster when lighter).
+		for (const colony::ProjectileView& View : Now.projectiles)
+		{
+			if (!View.payload.valid())
+			{
+				continue;
+			}
+			UStaticMesh* Mesh = Buildings->GetItemMesh(View.payload);
+			if (!Mesh)
+			{
+				continue;
+			}
+			FVector At = FightSimToWorldUnits(*Bridge, View.x, View.y, View.z);
+			for (const colony::ProjectileView& Old : Before.projectiles)
+			{
+				if (Old.id == View.id)
+				{
+					At = FMath::Lerp(FightSimToWorldUnits(*Bridge, Old.x, Old.y, Old.z), At, Alpha);
+					break;
+				}
+			}
+			const FVector Dir = FVector(View.vx, View.vy, View.vz).GetSafeNormal();
+			const float Kg = FMath::Clamp(View.payloadKg, 5.0f, 100.0f);
+			const FBox MeshBox = Mesh->GetBoundingBox();
+			const float Size = FMath::Max(1.0f, static_cast<float>(MeshBox.GetSize().GetMax()));
+			const float Scale = FMath::Clamp(45.0f / Size, 0.3f, 1.5f);
+			const float Phase = static_cast<float>((entt::to_integral(View.id) % 89)) * 0.53f;
+			const FQuat Heading = Dir.IsNearlyZero() ? FQuat::Identity : FRotationMatrix::MakeFromX(Dir).ToQuat();
+			const FQuat Turn = Heading * FQuat(FRotator(-(Time * 900.0f / FMath::Sqrt(Kg)) + Phase * 57.0f, 0.0f, Phase * 33.0f));
+			UStaticMeshComponent* Piece = MagnetPiece(Used++, Mesh);
+			Piece->SetWorldTransform(FTransform(Turn, At - Turn.RotateVector(MeshBox.GetCenter() * Scale), FVector(Scale)));
+			++MagnetFlungDrawn;
+			// A last flicker of charge clinging to it.
+			if (FMath::FRand() < 0.4f)
+			{
+				AddWorldArc(At + FMath::VRand() * Size * Scale * 0.5f, At + FMath::VRand() * Size * Scale * 0.5f, 2.0f, 0.2f, 4);
+			}
+		}
+	}
+	for (int32 i = Used; i < MagnetPieces.Num(); ++i)
+	{
+		if (MagnetPieces[i] && MagnetPieces[i]->IsVisible())
+		{
+			MagnetPieces[i]->SetVisibility(false);
+		}
+	}
+	for (int32 i = LightsUsed; i < MagnetLights.Num(); ++i)
+	{
+		if (MagnetLights[i] && MagnetLights[i]->IsVisible())
+		{
+			MagnetLights[i]->SetVisibility(false);
 		}
 	}
 }

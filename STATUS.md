@@ -3,7 +3,7 @@
 Updated 2026-12-09.
 
 Combat feel batch (sneed, 2026-12-09; sim, Unreal, data, art step `melee-clips`; `souls-combat.md` "Strong attacks",
-`parkour.md` "Hard landings" and "Climbing with full hands", `body-zones.md` "Blasts on crawlers", `light.md` "Dark
+`parkour.md` "Hard landings and full hands", `body-health.md` "Blasts on crawlers", `light.md` "Dark
 sight", `structure-damage.md`, `bows.md`): **strong attacks for one-handed weapons, dual wielding and two-handed blades**
 are new hand-keyed swipes, never held in the air: a 0.35 s pull back, a fast strong diagonal swipe that lands at 0.5 s,
 two steps forward through it; dual wielding swings both arms wide and claps them in with the blades facing out; the
@@ -19,6 +19,38 @@ damage numbers in sandstone orange.** **Flat roofs no longer shimmer where walls
 the 3 m walls, and no roof is drawn under an upper floor). **Settings > Graphics: light in pitch-black rooms** (on by
 default): a soft cool glow over you in a dark roofed room. **The bow's reach back for the next arrow keeps the right arm
 out of the body.** Landed PR #590 (the landing roll's pop on slow frames).
+
+Art restored, icons, gun range B (sneed, 2026-12-09; Unreal, icons): after the 12-08 Content wipe every art step that
+writes into Content was forced to run again on sneed's PC (grass and plants, MetaHuman eyes, hair colour, explosions
+and the rest). **B in the gun range opens the spawn menu again** (the overseer's B toggled the Build tab the same frame
+and only hid the interface; it now keeps out of the way while the bar is over the walking view, and follows the Build key
+binding). **Painted icons for every building in the Build menu, every crop** (the growing zone's crop picker) **and the
+roof and blueprint area tools** (ChatGPT, sheets bld00-bld19 in `assets/ui/icons/sheets.json`). Also landed: the parkour
+landing roll no longer pops metres off on a slow frame (#590). ChatGPT refused the traps, mortar and turrets, which keep their model pictures. The ground
+material step crashed on the copy of a Megascans texture; fixed (it waits for the texture build before saving).
+
+PC job queue (sneed, 2026-12-09; tools only, `docs/setup/pcqueue.md`): **PC jobs now go through a queue** that a hidden
+Windows task runs, one job at a time at low priority, waiting for updates and other Unreal or Blender work and for the
+quiet hours (23:30 to 10:00), so a dropped Remote Control session no longer stops or stalls PC work.
+
+Crash landing pods and magnet gauntlets (sneed, 2026-12-09; sim, Unreal, data, Neon models, Stable Audio sounds;
+`crash-landing.md`, `magnet-gauntlets.md`): **Crash Landed now starts in landing pods** (a new Neon model): an opening shot
+where the pods drop out of the sky on fire, brake on four thruster jets and smash into the ground while the ship chunks
+come down ahead as burning meteors, the camera riding beside your pod; on impact the screen goes black for a second and
+fades into the overseer view, then the hatches fall open and everyone steps out 1 to 3 s apart, only then shown on the
+colonist bar and controllable. The pods are **damaged pods**: deconstruct for steel, components and copper. **Magnet
+gauntlets** (research, spacer; Neon model, one on each hand): grab a 5 to 100 kg thing near the crosshair, it floats in
+crackling lightning, fire it as a real projectile (10 kg at 10 m/s, heavier slower, lighter faster, damage by momentum);
+up close against a machine a shock stuns it once, after which that machine has adapted. New sounds for the magnets, the
+impacts by material, the pods and the meteors.
+
+Carry and character details (sneed, 2026-12-09; Unreal, art steps; `weapon-hold.md` "Carrying a body", `hair-physics.md`):
+**a carried person no longer flails, vibrates or jiggles** while you run (one steady hold on the chest, the run's bob eased,
+limbs settle toward the shoulder's motion, nothing else pulls at the body). **The female pubic hair's top edge curves**: 7 mm
+higher in the middle, smoothly down to each side. **Large innie sizes stay closed** (the size push no longer drives the
+slit's sides across each other). **Bangs that came over the eyes are taken off** (Long with bangs, Bob with bangs and any
+style with over 1.5% of its strands over the eyes; the pixie and others are untouched). **Pigtails are swept back**, tied
+behind the ears and hanging just off the back instead of on the chest (art steps `creator-bodies`, `hair-grow`).
 
 Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
 `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed
@@ -55,6 +87,15 @@ stripped off a living enemy stay theirs until they join or die. **Nudists** star
 fights. Outfits change clothes for **better quality and better material** (switches on the outfit screen). Clothes come
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
+Parkour fix (2026-12-08; Unreal only, `parkour.md`): **no more pop when landing a roll after dropping off a wall**. On a
+busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the placing that keeps the roll's hips where
+the fall left them refused to move them more than 4 m, and the sample's roll draws its hips 7.4 m back and 8.5 m up, so
+the body jumped 8.9 m for the start of the roll. The placing now has no such limit. The `parkour` smoke test judges a slow
+frame by how far a fast body really goes in it (the vault's 2 m in a 0.3 s frame was honest movement, not a pop) and
+runs the climb back again at 12 fps. That slow run found more: on slow frames your walk stopped up to half a metre short
+of a wall (so running at it never climbed) and stood still through hitches (now swept in 10 cm steps); the body was
+pulled back 34 cm the moment a vault ended (the walk sent was still where the vault began); and the roll's clip fading
+out at 12 fps left the hips 2.5 m off for a frame.
 
 Parkour fix (2026-12-08; Unreal only, `parkour.md`): **no more pop when landing a roll after dropping off a wall**. On a
 busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the placing that keeps the roll's hips where

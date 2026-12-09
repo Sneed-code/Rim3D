@@ -1538,6 +1538,21 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			}
 			case 16:  // each gun held in third person: ready, aimed (a scoped gun: its scope), then close from the side and the front
 			{
+				// -GunRangeTour=<text>: only the guns whose def contains it (e.g. MagnetGauntlets), the rest skipped.
+				FString TourOnly;
+				if (FParse::Value(FCommandLine::Get(), TEXT("GunRangeTour="), TourOnly) && !TourOnly.IsEmpty())
+				{
+					while (G->GetGuns().IsValidIndex(State->GunTour) && !G->GetGuns()[State->GunTour].Def.Contains(TourOnly))
+					{
+						++State->GunTour;
+					}
+					if (!G->GetGuns().IsValidIndex(State->GunTour))
+					{
+						G->SelectGun(0);
+						Next(11);
+						break;
+					}
+				}
 				if (State->StepTime < Dt * 1.5f)
 				{
 					G->SelectGun(State->GunTour);

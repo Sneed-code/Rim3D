@@ -118,7 +118,7 @@ namespace
 	bool ProtagonistIsColonistOnMap(const USimSubsystem& Bridge, colony::Entity Pawn)
 	{
 		const colony::ThingView* View = Pawn != colony::kNoEntity && Bridge.GetSim() ? Bridge.GetCurrentSnapshot().find(Pawn) : nullptr;
-		return View != nullptr && !View->downed && !View->dead && Bridge.GetSim()->colonistOf(Pawn) != nullptr;
+		return View != nullptr && !View->downed && !View->dead && !View->inPod && Bridge.GetSim()->colonistOf(Pawn) != nullptr;
 	}
 }
 

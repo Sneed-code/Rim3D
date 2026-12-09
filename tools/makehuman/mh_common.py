@@ -1113,18 +1113,46 @@ def _male_genital_weights(rig, pts):
     return out
 
 
+def fuller_offsets(P, N, W, cx, amount):
+    """How far each vertex moves for the genital size (numpy, rig space; metres): along its normal by amount * weight,
+    but never towards the middle line. Skin facing into the cleft (its walls, the inner lips' sides) was pushed straight
+    across it at the large size, the two sides crossing over, and the innie then folded them inside out (sneed
+    2026-12-09: the larger innie "blows out weirdly like a big opening"). Its sideways part is dropped instead, so the
+    sides only swell outwards and forwards."""
+    import numpy as np
+    D = N * (amount * W)[:, None]
+    side = np.sign(P[:, 0] - cx)
+    across = D[:, 0] * side < 0.0
+    if amount > 0.0:
+        D[across, 0] = 0.0
+    else:
+        # Slimmer (a negative size) pulls skin in along -normal: the same rule keeps it from crossing the middle.
+        D[across, 0] = np.clip(D[across, 0], -np.abs(P[across, 0] - cx) * 0.5, np.abs(P[across, 0] - cx) * 0.5)
+    return D
+
+
 def fuller_labia(rig, body, amount=0.004, log=print):
     """The creator's genital size on a female anatomy body: the vulva pushed out along its normals by up to `amount`
-    metres (negative: slimmer), most at the middle line, fading to nothing at the edges."""
+    metres (negative: slimmer), most at the middle line, fading to nothing at the edges, never across the middle line
+    (fuller_offsets)."""
+    import numpy as np
     to_rig = rig.matrix_world.inverted() @ body.matrix_world
+    from_rig = to_rig.inverted()
     rot = to_rig.to_3x3()
     pts = [to_rig @ v.co for v in body.data.vertices]
     normals = [(rot @ v.normal).normalized() for v in body.data.vertices]
     weights = _vulva_weights(rig, pts, normals)
-    scale = body.matrix_world.to_scale().x * (rig.matrix_world.to_scale().x or 1.0)
-    for i, w in weights.items():
-        v = body.data.vertices[i]
-        v.co = v.co + v.normal * (amount * w / max(scale, 1e-6))
+    if not weights:
+        log("labia: no vulva found")
+        return
+    cx, _ = _crotch(rig, pts)
+    ids = np.array(sorted(weights), dtype=np.int64)
+    P = np.array([tuple(pts[i]) for i in ids], dtype=np.float64)
+    N = np.array([tuple(normals[i]) for i in ids], dtype=np.float64)
+    W = np.array([weights[int(i)] for i in ids], dtype=np.float64)
+    D = fuller_offsets(P, N, W, cx, amount)
+    for k, i in enumerate(ids):
+        body.data.vertices[int(i)].co = from_rig @ Vector(tuple(P[k] + D[k]))
     body.data.update()
     log("labia", amount, "m on", len(weights), "vertices")
 
@@ -1425,6 +1453,16 @@ def _perineum_heights(pts, cx, z_low, z_high):
     return out
 
 
+PUBIC_ARCH_RISE = 0.007
+
+
+def pubic_arch(dx, half_top, rise=PUBIC_ARCH_RISE):
+    """How far the female pubic top edge rises over its old straight line at dx from the middle line (metres): rise
+    at the middle, curving smoothly (level at the middle, no corner) to nothing at the top's half width."""
+    t = min(1.0, abs(dx) / half_top)
+    return rise * (1.0 - t * t) ** 1.5
+
+
 def _pubic_layout(rig, body, female, count, seed, log=print):
     """Where each pubic hair grows, chosen on this body: [triangle (3 vertex ids), barycentric weights, lateral u (0 at
     the middle line, 1 at the edge), height v (0 at the bottom, 1 at the top), length factor, curl, zone]. Kept as
@@ -1454,9 +1492,11 @@ def _pubic_layout(rig, body, female, count, seed, log=print):
             # gently rounded; the sides thin out so the outline is soft, the top stays a clean line. Trimmed lower and
             # a little narrower at the top (sneed 2026-12-02: everything above his line went, for a smoother, more
             # natural triangle).
+            # The top is no longer razor straight (sneed 2026-12-09): it rises 7 mm in the middle and curves smoothly
+            # down to the old line at each side (a flat-topped parabola, level at the middle line, no peak).
             z0 = crotch + 0.022
-            top = crotch + 0.068
             half_top = 0.043
+            top = crotch + 0.068 + pubic_arch(dx, half_top)
             corner = max(0.0, (dx / half_top - 0.7) / 0.3)
             z1 = top - 0.011 * min(corner, 1.0) ** 2
             if z0 <= p.z <= z1 and n.y < -0.25:
