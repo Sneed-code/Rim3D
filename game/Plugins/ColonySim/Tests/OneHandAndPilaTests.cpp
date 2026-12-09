@@ -154,7 +154,8 @@ TEST_CASE("One-handed strings: every one-handed weapon, shield or not, swings th
     ONEHAND_REQUIRE(ms != nullptr);
     CHECK(ms->stringLength == 3);
     CHECK(ms->clips[static_cast<size_t>(SoulsAttack::Light)].size() == 6);
-    CHECK_FALSE(ms->noCharge);  // held, the diagonal charges as the sword's heavy always did
+    CHECK(ms->noCharge);  // sneed 2026-12-09: the strong attack never hangs in the air
+    CHECK(ms->heavyPace == doctest::Approx(1.0f));
     CHECK(ms->stringChainShare == doctest::Approx(1.0f));
     for (const std::string& name : ms->clips[static_cast<size_t>(SoulsAttack::Light)]) {
         const MotionClip* c = sim->combat().motion().clip(name);
@@ -245,7 +246,7 @@ TEST_CASE("One-handed strings: the strong attack is the diagonal slash, longer t
     sim->stepMany(200);
     const float x0 = sim->things().registry().get<Position>(hero).x;
     ONEHAND_REQUIRE(oneHandPress(*sim, hero, true));
-    CHECK(oneHandClip(*sim, hero) == "Motion_OneHand_HeavyDiagonal");
+    CHECK(oneHandClip(*sim, hero) == "Motion_Heavy_OneHand");
     int heavy = 0;
     for (; heavy < 400 && !sim->melee().ready(hero); ++heavy) {
         sim->step();

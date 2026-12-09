@@ -146,6 +146,11 @@ namespace
 	constexpr int32 FightLightCount = 6;
 	constexpr float FightLightSeconds = 0.09f;
 	constexpr float FightLightIntensity = 2500.0f;
+	/** Lights riding bullets, bolts and lasers in flight (sneed 2026-12-09: "bullets have lighting as well / lasers"). */
+	constexpr int32 FightTracerLightCount = 6;
+	constexpr float FightTracerLightBullet = 220.0f;
+	constexpr float FightTracerLightLaser = 900.0f;
+	constexpr float FightTracerLightBeam = 1800.0f;
 	// Cm per second of velocity change a hit gives a falling pawn, per point of damage.
 	constexpr float FightImpulsePerDamage = 25.0f;
 	constexpr float FightImpulseMax = 700.0f;
@@ -555,6 +560,21 @@ void UFightSubsystem::EnsureEffects()
 		Light->SetVisibility(false);
 		Lights.Add(Light);
 		LightAges.Add(FightLightSeconds);
+		LightPeaks.Add(FightLightIntensity);
+	}
+	TracerLights.Reset();
+	for (int32 I = 0; I < FightTracerLightCount; ++I)
+	{
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetIntensity(0.0f);
+		Light->SetAttenuationRadius(450.0f);
+		Light->SetCastShadows(false);
+		Light->SetupAttachment(Holder->GetRootComponent());
+		Light->RegisterComponent();
+		Light->SetVisibility(false);
+		TracerLights.Add(Light);
 	}
 }
 
@@ -767,22 +787,50 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 			return;  // the stream is the shot: no bullet tracer, no casing
 		}
 	}
-	if (!bBow && Machine)
+	if (!bBow && !bPilaThrow)
 	{
-		FVector Aim = Machine->GetActorForwardVector();
+		// Which way the gun points: at the shooter's target when it has one, else the way it faces.
+		FVector Aim = Machine ? Machine->GetActorForwardVector()
+			: ShooterView ? FVector(ShooterView->facingX, ShooterView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector)
+			: FVector::ForwardVector;
 		FVector Target;
 		if (ShooterView && ShooterView->fightTarget != colony::kNoEntity && Bridge->GetBlendedLocation(ShooterView->fightTarget, Target))
 		{
-			Aim = (Target + FVector(0.0, 0.0, 100.0) - Muzzle).GetSafeNormal(UE_SMALL_NUMBER, Aim);
+			Aim = (Target + FVector(0.0, 0.0, Machine ? 100.0 : 110.0) - Muzzle).GetSafeNormal(UE_SMALL_NUMBER, Aim);
 		}
-		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		// Each gun its own flash (sneed 2026-12-09): visual.muzzleFlashCm when the def gives one, else by kind of gun.
+		float FlashCm = 28.0f;
+		bool bEnergy = false;
+		if (Machine)
 		{
-			Blast->SpawnMuzzleFlash(Muzzle, Aim, FMath::Clamp(Machine->GetDrawLengthCm() * 0.35f, 35.0f, 90.0f));
+			FlashCm = FMath::Clamp(Machine->GetDrawLengthCm() * 0.35f, 35.0f, 90.0f);
 		}
-	}
-	if (!bBow && !bPilaThrow)
-	{
-		SpawnFlash(Muzzle);
+		else if (GunDef)
+		{
+			const std::string& Name = GunDef->defName();
+			auto Has = [&Name](const char* Part) { return Name.find(Part) != std::string::npos; };
+			bEnergy = GunDef->flag("visual.plasma") || Has("Charge") || Has("Pulse") || Has("Laser") ||
+				GunDef->text("verbs.0.defaultProjectile").find("Charge") != std::string::npos;
+			FlashCm = Has("Shotgun") ? 46.0f
+				: (Has("Pistol") || Has("Revolver") || Has("Autopistol")) ? 18.0f
+				: (Has("Sniper") || Has("Minigun") || Has("LMG") || Has("Heavy")) ? 40.0f
+				: Has("SMG") ? 22.0f
+				: 28.0f;
+			FlashCm = static_cast<float>(GunDef->number("visual.muzzleFlashCm", FlashCm));
+		}
+		if (bEnergy)
+		{
+			// A charge or laser gun has no burning powder: no fire tongue, only its own coloured light.
+			++Flashes;
+			const bool bLaserGun = GunDef && GunDef->text("verbs.0.defaultProjectile").find("Laser") != std::string::npos;
+			const bool bFriendlyShot = ShooterView && ShooterView->faction == 1;
+			FlashLight(Muzzle + Aim * 10.0f, !bLaserGun ? FLinearColor(0.45f, 0.78f, 1.0f)
+				: bFriendlyShot ? FLinearColor(0.25f, 1.0f, 0.35f) : FLinearColor(1.0f, 0.15f, 0.1f), FightLightIntensity * 1.2f, 700.0f);
+		}
+		else
+		{
+			SpawnFlash(Muzzle, Aim, FlashCm, FLinearColor(1.0f, 0.62f, 0.28f));
+		}
 	}
 	EjectCasing(Event);
 	if (Tracers.Num() < FightMaxTracers)
@@ -981,7 +1029,6 @@ void UFightSubsystem::SpawnMachineDebris(const FVector& At)
 	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, 14, 520.0f, 0.9f, 2.5f, 0.5f, 980.0f);
 	SpawnMetalDust(At, FVector::UpVector, 1.2f);
 	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, 6, 300.0f, 1.0f, 2.0f, 0.25f, 0.0f);
-	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, 5, 80.0f, 0.6f, 14.0f, 1.6f, -40.0f);
 	// The part's plating comes away too and clatters to the ground (sneed 2026-12-03: "lose plate parts").
 	SpawnMachinePlates(At, 2, 1.0f);
 	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>(); Sounds && Sounds->HasCue(TEXT("Hit_Blunt_Steel")))
@@ -1040,18 +1087,7 @@ void UFightSubsystem::SpawnMachineHit(const FVector& At, const FVector& Directio
 			Blast->SpawnSmallBurst(At + Back * 8.0f, 0.3f);
 		}
 	}
-	if (Lights.Num() > 0)
-	{
-		const int32 Index = NextLight++ % Lights.Num();
-		if (Lights[Index])
-		{
-			Lights[Index]->SetWorldLocation(At + Back * 15.0f);
-			Lights[Index]->SetVisibility(true);
-			Lights[Index]->SetLightColor(Flash);
-			Lights[Index]->SetIntensity(FightLightIntensity * FlashScale * Strength);
-			LightAges[Index] = 0.0f;
-		}
-	}
+	FlashLight(At + Back * 15.0f, Flash, FightLightIntensity * FlashScale * Strength);
 }
 
 void UFightSubsystem::SpawnMachinePlates(const FVector& At, int32 Count, float SizeScale)
@@ -1117,7 +1153,7 @@ void UFightSubsystem::SpawnMachineDamageFx(const FVector& At, float Severity)
 {
 	const float S = FMath::Clamp(Severity, 0.0f, 1.0f);
 	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, FMath::RoundToInt(3.0f + 9.0f * S), 380.0f, 1.0f, 2.0f, 0.4f, 980.0f);
-	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, FMath::RoundToInt(1.0f + 3.0f * S), 70.0f, 0.5f, 10.0f + 10.0f * S, 1.8f, -50.0f);
+	SpawnMetalDust(At, FVector::UpVector, 0.4f + 0.6f * S);  // photographed grit, never the old mesh puffs (sneed 2026-12-09)
 	if (S > 0.5f && Random.FRand() < S - 0.3f)
 	{
 		SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, 4, 240.0f, 1.2f, 2.0f, 0.15f, 0.0f);
@@ -1129,21 +1165,9 @@ void UFightSubsystem::SpawnMachineBreakdown(const FVector& At, float SizeScale)
 	const float Size = FMath::Clamp(SizeScale, 0.5f, 3.0f);
 	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, FMath::RoundToInt(40.0f * Size), 700.0f, 1.2f, 3.0f, 0.7f, 980.0f);
 	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, FMath::RoundToInt(12.0f * Size), 420.0f, 1.4f, 3.0f, 0.3f, 0.0f);
-	SpawnBurst(EFightParticle::Smoke, At, FVector::UpVector, FMath::RoundToInt(10.0f * Size), 120.0f, 0.8f, 24.0f * Size, 3.0f, -60.0f);
 	SpawnMetalDust(At, FVector::UpVector, 1.5f * Size);
 	SpawnMachinePlates(At, FMath::RoundToInt(3.0f + 2.0f * Size), Size);
-	if (Lights.Num() > 0)
-	{
-		const int32 Index = NextLight++ % Lights.Num();
-		if (Lights[Index])
-		{
-			Lights[Index]->SetWorldLocation(At);
-			Lights[Index]->SetVisibility(true);
-			Lights[Index]->SetLightColor(FLinearColor(0.6f, 0.75f, 1.0f));
-			Lights[Index]->SetIntensity(FightLightIntensity * 2.0f * Size);
-			LightAges[Index] = 0.0f;
-		}
-	}
+	FlashLight(At, FLinearColor(0.6f, 0.75f, 1.0f), FightLightIntensity * 2.0f * Size);
 	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
 	{
 		Sounds->PlayCue(Sounds->HasCue(TEXT("Animal_Mech_Death")) ? TEXT("Animal_Mech_Death") : TEXT("Zap_Big"), At);
@@ -1154,42 +1178,94 @@ void UFightSubsystem::SpawnMachineBreakdown(const FVector& At, float SizeScale)
 	}
 }
 
-void UFightSubsystem::SpawnFlash(const FVector& Muzzle)
+void UFightSubsystem::SpawnFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm, const FLinearColor& Color)
 {
 	++Flashes;
-	// The flash and smoke shapes are opaque meshes, so they stay small, and none are drawn right in front of the camera
-	// (a first-person gun's muzzle is a hand's length from the eye, where they fill the screen as solid blobs); the
-	// flash light below still lights the scene there.
-	const APlayerCameraManager* FlashCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
-	const bool bNearCamera = FlashCamera && FVector::Dist(FlashCamera->GetCameraLocation(), Muzzle) <= FightMuzzleSmokeMinCameraCm;
-	if (!bNearCamera && Particles.Num() + 4 < FightMaxParticles)
+	// The photographed fire tongue and ball (sneed 2026-12-09: no more low-poly puffs): soft, see-through sprites, so they
+	// are fine near the camera too. The old opaque flash shapes are drawn only if the photo sprites can't be.
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	if (!Blast || !Blast->SpawnMuzzleFlash(Muzzle, Direction, SizeCm))
 	{
-		FParticle Big;
-		Big.Kind = EFightParticle::Flash;
-		Big.Position = Muzzle;
-		Big.SizeCm = 9.0f;
-		Big.Life = 0.04f;
-		Big.Gravity = 0.0f;
-		Particles.Add(Big);
-		FParticle Small = Big;
-		Small.SizeCm = 5.0f;
-		Small.Life = 0.08f;
-		Particles.Add(Small);
-	}
-	if (!bNearCamera)
-	{
-		SpawnBurst(EFightParticle::Smoke, Muzzle, FVector::UpVector, 3, 60.0f, 0.6f, 2.5f, 0.5f, -40.0f);
-	}
-	if (Lights.Num() > 0)
-	{
-		const int32 Index = NextLight++ % Lights.Num();
-		if (Lights[Index])
+		const APlayerCameraManager* FlashCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+		const bool bNearCamera = FlashCamera && FVector::Dist(FlashCamera->GetCameraLocation(), Muzzle) <= FightMuzzleSmokeMinCameraCm;
+		if (!bNearCamera && Particles.Num() + 2 < FightMaxParticles)
 		{
-			Lights[Index]->SetWorldLocation(Muzzle);
-			Lights[Index]->SetVisibility(true);
-			Lights[Index]->SetLightColor(FLinearColor(1.0f, 0.72f, 0.38f));
-			Lights[Index]->SetIntensity(FightLightIntensity);
-			LightAges[Index] = 0.0f;
+			FParticle Big;
+			Big.Kind = EFightParticle::Flash;
+			Big.Position = Muzzle;
+			Big.SizeCm = 9.0f;
+			Big.Life = 0.04f;
+			Big.Gravity = 0.0f;
+			Particles.Add(Big);
+		}
+	}
+	// A real muzzle flash lights the shooter, the gun and the walls around for a frame or two: brighter and wider for a
+	// bigger flash (a rifle's ~30 cm tongue gives the old 2500 cd, a shotgun's or a heavy's more).
+	const float Scale = FMath::Clamp(SizeCm / 30.0f, 0.5f, 3.0f);
+	FlashLight(Muzzle + Direction.GetSafeNormal() * SizeCm * 0.3f, Color, FightLightIntensity * Scale, 500.0f + 400.0f * Scale);
+}
+
+void UFightSubsystem::FlashLight(const FVector& At, const FLinearColor& Color, float Intensity, float RadiusCm)
+{
+	if (Lights.Num() == 0)
+	{
+		return;
+	}
+	const int32 Index = NextLight++ % Lights.Num();
+	if (!Lights[Index])
+	{
+		return;
+	}
+	Lights[Index]->SetWorldLocation(At);
+	Lights[Index]->SetVisibility(true);
+	Lights[Index]->SetLightColor(Color);
+	Lights[Index]->SetIntensity(Intensity);
+	Lights[Index]->SetAttenuationRadius(RadiusCm);
+	LightAges[Index] = 0.0f;
+	if (LightPeaks.IsValidIndex(Index))
+	{
+		LightPeaks[Index] = Intensity;
+	}
+}
+
+void UFightSubsystem::UpdateTracerLights(const TArray<TPair<FVector, FLinearColor>>& Glows, const TArray<float>& Strengths)
+{
+	if (TracerLights.IsEmpty())
+	{
+		return;
+	}
+	// The nearest glows to the camera get the lights (a handful is all a firefight needs; far ones would not show).
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+	const FVector Eye = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
+	TArray<int32> Order;
+	Order.Reserve(Glows.Num());
+	for (int32 I = 0; I < Glows.Num(); ++I)
+	{
+		Order.Add(I);
+	}
+	Order.Sort([&Glows, &Eye](int32 A, int32 B) { return FVector::DistSquared(Glows[A].Key, Eye) < FVector::DistSquared(Glows[B].Key, Eye); });
+	for (int32 L = 0; L < TracerLights.Num(); ++L)
+	{
+		UPointLightComponent* Light = TracerLights[L].Get();
+		if (!Light)
+		{
+			continue;
+		}
+		if (!Order.IsValidIndex(L))
+		{
+			if (Light->IsVisible())
+			{
+				Light->SetVisibility(false);
+			}
+			continue;
+		}
+		const int32 G = Order[L];
+		Light->SetWorldLocation(Glows[G].Key);
+		Light->SetLightColor(Glows[G].Value);
+		Light->SetIntensity(Strengths[G]);
+		if (!Light->IsVisible())
+		{
+			Light->SetVisibility(true);
 		}
 	}
 }
@@ -1539,13 +1615,23 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 			const FVector Normal = bFlat ? FVector::UpVector : (Back + FVector::UpVector * 0.3f).GetSafeNormal();
 			++SurfaceDusts;
 			UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
-			if (!Blast || !Blast->AddSurfaceImpact(At, Normal, Back, Strength, Dust, bTint ? &Tint : nullptr))
+			// No mesh puff when the photo dust can't be drawn (sneed 2026-12-09: "no more!").
+			if (Blast)
 			{
-				SpawnBurst(EFightParticle::Smoke, At, Normal, 3, 60.0f, 0.5f, 5.0f, 0.8f, -30.0f);
+				Blast->AddSurfaceImpact(At, Normal, Back, Strength, Dust, bTint ? &Tint : nullptr);
 			}
 			if (Dust == EImpactDust::Metal)
 			{
 				SpawnBurst(EFightParticle::Spark, At, Back + FVector::UpVector * 0.3f, 10, 520.0f, 0.7f, 2.2f, 0.35f, 980.0f);
+			}
+			// What your shot or blow did to the wall, door or tree, in its own colour (sneed 2026-12-09).
+			if (Tracer.Amount > 0.0f && Tracer.HitKind != colony::ProjectileHitKind::Ground)
+			{
+				if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+					Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Tracer.Shooter)
+				{
+					AddDamageNumber(Tracer, false, false, true);
+				}
 			}
 			if (Tracer.HitKind == colony::ProjectileHitKind::Plant)
 			{
@@ -2090,6 +2176,16 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 	TArray<FTransform> Beams;
 	TArray<FTransform> BeamCores;
 	TArray<TArray<FTransform>> ByArrowModel;
+	TArray<TPair<FVector, FLinearColor>> Glows;
+	TArray<float> GlowStrengths;
+	auto AddGlow = [&Glows, &GlowStrengths](const FFightTracer& T, const FVector& At, float Strength)
+	{
+		const FLinearColor Color = T.bPlasma ? FLinearColor(0.45f, 0.78f, 1.0f)
+			: T.bLaser ? (T.bFriendly ? FLinearColor(0.25f, 1.0f, 0.35f) : FLinearColor(1.0f, 0.15f, 0.1f))
+			: FLinearColor(1.0f, 0.68f, 0.32f);
+		Glows.Emplace(At, Color);
+		GlowStrengths.Add(Strength);
+	};
 	ByArrowModel.SetNum(ArrowModels.Num());
 	const auto AddBeam = [&Beams, &BeamCores](const FVector& From, const FVector& To, float WidthCm)
 	{
@@ -2132,7 +2228,8 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			}
 			if (Found && Found->def.valid() && Bridge->GetDefs())
 			{
-				Tracer.Model = Bridge->GetDefs()->get(Found->def).flag("visual.laser")
+				Tracer.bLaser = Bridge->GetDefs()->get(Found->def).flag("visual.laser");
+				Tracer.Model = Tracer.bLaser
 					? FindLaserModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"), Tracer.bFriendly)
 					: FindArrowModel(Bridge->GetDefs()->get(Found->def).text("visual.mesh"));
 				Tracer.TipCm = static_cast<float>(Bridge->GetDefs()->get(Found->def).number("visual.tip", 0.3) * 100.0);
@@ -2307,6 +2404,9 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		if (Tracer.bBeam)
 		{
 			AddBeam(Tracer.Start, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength), Tracer.BeamWidthCm);
+			FFightTracer Lit = Tracer;
+			Lit.bPlasma = !Tracer.bLaser;
+			AddGlow(Lit, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength) * 0.5f, FightTracerLightBeam);
 			continue;
 		}
 		if (Tracer.Model >= 0 && ArrowModels.IsValidIndex(Tracer.Model))
@@ -2327,6 +2427,10 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Squeeze = FMath::Clamp(FMath::Min(FMath::Min(Tracer.Distance, ChordLength), Streak) / Tracer.LengthCm, 0.05f, Streak / Tracer.LengthCm);
 			}
 			ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * Head, FVector(Squeeze, 1.0f, 1.0f)));
+			if (!Tracer.bStick)  // a bullet or bolt model, not an arrow or pila
+			{
+				AddGlow(Tracer, Tracer.Start + Tracer.Dir * Head, Tracer.bLaser || Tracer.bPlasma ? FightTracerLightLaser : FightTracerLightBullet);
+			}
 			continue;
 		}
 		const float Length = FMath::Clamp(Tracer.Speed * GameDelta * 1.5f, 150.0f, 1800.0f);
@@ -2335,8 +2439,10 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		if (Segment > 20.0f)
 		{
 			Transforms.Add(FTransform(FRotationMatrix::MakeFromZ(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * TailDistance, FVector(1.0, 1.0, Segment / 100.0f)));
+			AddGlow(Tracer, Tracer.Start + Tracer.Dir * Tracer.Distance, Tracer.bPlasma ? FightTracerLightLaser : FightTracerLightBullet);
 		}
 	}
+	UpdateTracerLights(Glows, GlowStrengths);
 
 	if (TracerInstances)
 	{
@@ -2925,7 +3031,7 @@ void UFightSubsystem::UpdateLights(float GameDelta)
 		}
 		else
 		{
-			Lights[Index]->SetIntensity(FightLightIntensity * FMath::Square(1.0f - LightAges[Index] / FightLightSeconds));
+			Lights[Index]->SetIntensity((LightPeaks.IsValidIndex(Index) ? LightPeaks[Index] : FightLightIntensity) * FMath::Square(1.0f - LightAges[Index] / FightLightSeconds));
 		}
 	}
 }
@@ -3103,18 +3209,7 @@ void UFightSubsystem::SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity T
 	SpawnBurst(EFightParticle::Arc, At, Back, FMath::RoundToInt(16.0f * Scale), 750.0f * FMath::Sqrt(Scale), 1.2f, 1.8f, 0.16f, 120.0f);
 	SpawnBurst(EFightParticle::Arc, At, FVector::UpVector, FMath::RoundToInt(6.0f * Scale), 260.0f, 1.6f, 3.2f, 0.09f, 0.0f);
 	SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(10.0f * Scale), 520.0f, 0.9f, 2.4f, 0.45f, 980.0f);
-	if (Lights.Num() > 0)
-	{
-		const int32 Index = NextLight++ % Lights.Num();
-		if (Lights[Index])
-		{
-			Lights[Index]->SetWorldLocation(At);
-			Lights[Index]->SetVisibility(true);
-			Lights[Index]->SetLightColor(FLinearColor(0.55f, 0.75f, 1.0f));
-			Lights[Index]->SetIntensity(FightLightIntensity * 1.5f * Scale);
-			LightAges[Index] = 0.0f;
-		}
-	}
+	FlashLight(At, FLinearColor(0.55f, 0.75f, 1.0f), FightLightIntensity * 1.5f * Scale);
 }
 void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction)
 {
@@ -3125,9 +3220,9 @@ void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Gr
 	FLinearColor Tint;
 	bool bTint = false;
 	const EImpactDust Dust = FightImpactDust(BridgeSource.Get(), colony::ProjectileHitKind::Ground, colony::kNoEntity, Ground, Tint, bTint);
-	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>(); !Blast || !Blast->AddSlamImpact(Ground, Direction, 1.0f, Dust))
+	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
 	{
-		SpawnBurst(EFightParticle::Smoke, Ground, Up, 6, 120.0f, 0.6f, 20.0f, 1.4f, -30.0f);
+		Blast->AddSlamImpact(Ground, Direction, 1.0f, Dust);
 	}
 	++SurfaceDusts;
 	SpawnGroundDecal(Ground, 45.0f);
@@ -3174,6 +3269,10 @@ void UFightSubsystem::SyncPawns()
 		// Carried (rescue, capture, X), even one that was crawling, it goes limp so it can ride over the shoulder
 		// (sneed 2026-12-07: carried pawns stayed glued in the crawl clip, spinning like a pinata).
 		const bool bDown = (View.downed && (!View.crawling || View.carriedBy != colony::kNoEntity)) || View.dead;
+		if (bDown && Actor->IsPunted())
+		{
+			Actor->EndPuntLimp();  // punted, then out cold or dead: it stays limp
+		}
 		if (bDown && !Actor->IsRagdoll())
 		{
 			FVector Impulse = FVector::ZeroVector;
@@ -3200,7 +3299,7 @@ void UFightSubsystem::SyncPawns()
 				}
 			}
 		}
-		else if (!bDown && Actor->IsRagdoll())
+		else if (!bDown && Actor->IsRagdoll() && !Actor->IsPunted())
 		{
 			Actor->StopRagdoll();
 		}
@@ -4402,7 +4501,7 @@ void UFightSubsystem::DrawHud()
 	++HudFramesDrawn;
 }
 
-void UFightSubsystem::AddDamageNumber(const FFightTracer& Tracer, bool bArmour, bool bOnMe)
+void UFightSubsystem::AddDamageNumber(const FFightTracer& Tracer, bool bArmour, bool bOnMe, bool bStructure)
 {
 	if (GFightDamageNumbers.GetValueOnGameThread() == 0)
 	{
@@ -4412,8 +4511,8 @@ void UFightSubsystem::AddDamageNumber(const FFightTracer& Tracer, bool bArmour, 
 	const FVector Jitter(Random.FRandRange(-8.0f, 8.0f), Random.FRandRange(-8.0f, 8.0f), Random.FRandRange(0.0f, 10.0f));
 	// A hit on you has no place in the world to float over that you could see (in first person it is behind the camera):
 	// it shows under the crosshair, and `At` is its offset there in 1080p pixels.
-	DamageNumbers.Add({bOnMe ? FVector(Random.FRandRange(-70.0f, 70.0f), Random.FRandRange(0.0f, 24.0f), 0.0f) : Tracer.End + Jitter, Tracer.Amount, 0.0f, bArmour, Tracer.Stopped, bOnMe});
-	DamageNumberLog.Add(FString::Printf(TEXT("%s%s%.0f"), bOnMe ? TEXT("me:") : TEXT(""), bArmour ? TEXT("stopped:") : TEXT(""), FMath::Max(Tracer.Amount, Tracer.Stopped)));
+	DamageNumbers.Add({bOnMe ? FVector(Random.FRandRange(-70.0f, 70.0f), Random.FRandRange(0.0f, 24.0f), 0.0f) : Tracer.End + Jitter, Tracer.Amount, 0.0f, bArmour, Tracer.Stopped, bOnMe, bStructure});
+	DamageNumberLog.Add(FString::Printf(TEXT("%s%s%s%.0f"), bOnMe ? TEXT("me:") : TEXT(""), bStructure ? TEXT("structure:") : TEXT(""), bArmour ? TEXT("stopped:") : TEXT(""), FMath::Max(Tracer.Amount, Tracer.Stopped)));
 	DamageNumbersOnMe += bOnMe ? 1 : 0;
 	if (DamageNumbers.Num() > 24)
 	{
@@ -4538,6 +4637,7 @@ void UFightSubsystem::DrawDamageNumbers(float Scale)
 		const ImVec2 Extent = Font->CalcTextSizeA(Size, FLT_MAX, 0.0f, Utf8.Get());
 		const ImVec2 At(Viewport->Pos.x + static_cast<float>(Screen.X) - Extent.x * 0.5f, Viewport->Pos.y + static_cast<float>(Screen.Y) - Extent.y - 50.0f * Scale * T);
 		const ImU32 Colour = Number.bOnMe ? IM_COL32(255, 70, 60, static_cast<int>(255 * Alpha))
+			: Number.bStructure ? IM_COL32(235, 160, 95, static_cast<int>(255 * Alpha))
 			: Number.bArmour ? IM_COL32(170, 200, 255, static_cast<int>(255 * Alpha))
 			: (Number.Amount >= 15.0f ? IM_COL32(255, 210, 60, static_cast<int>(255 * Alpha)) : IM_COL32(255, 255, 255, static_cast<int>(255 * Alpha)));
 		const ImU32 Shadow = IM_COL32(0, 0, 0, static_cast<int>(200 * Alpha));

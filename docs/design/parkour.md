@@ -123,6 +123,15 @@ Climbing Ladder (backwards going down), Walking Up The Stairs, Running Up Stairs
 Each is held at the sim's moment or played as fast as the sim moves the body, with the clip's hips travel taken out so
 only the sim moves the body (no sliding, no pop at the end or at the loop).
 
+## Hard landings and full hands (sneed 2026-12-09)
+
+- A drop from `hardFromM` (5 m) or more lands flat: no roll, `hardLandDamage` 6 + `hardLandDamagePerM` 3 per metre over
+  it as blunt wounds (legs 40% each, torso 20%), then a knock-down of `hardLandDownSeconds` (2 s) and the usual slow
+  get-up clip (`Sim::hardLanding`, `ParkourSystem::setHardLanding`).
+- No climbing with full hands: hauling a thing (`Carrying`) or carrying a pawn (`HandCarry`) refuses a wall or ladder
+  climb ("you can't climb while carrying something", `parkourHandsFull`). While climbing, the weapon in hand is holstered
+  (Unreal `WeaponDrawSubsystem`, climb, mantle, hang and ladder all count).
+
 ## Art steps
 
 `mixamo-climb` (tools/art_steps.json): Mixamo "Climbing Up Wall" (downloaded 2026-11-29 into

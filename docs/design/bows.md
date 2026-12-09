@@ -171,6 +171,13 @@ like arrows if it collides with stuff. when the pila is thrown another is drawn.
 - Smoke: `-SmokeTest=gunrange -GunRangeScript -GunRangeOnly=pila`: two throws filmed from the side and behind,
   numbers `pila_throws`, `pila_grabs`, `pila_aim_frames`, `pila_hidden_frames`, `pilas_from_hand`.
 
+## The reach for the next arrow (sneed 2026-12-09)
+
+"when doing a bow draw the pawn reaches back and loads the arrow now. make sure the arm (right arm) doesn't go through the
+body." While the next arrow is fetched (the `Hold_Bow` reload clip), the right hand gets an arm goal in its own animated
+place (`EMakeHumanGoalSpace::Animated`, `bClearTorso`): pushed out of the chest's tube (spine_01 to spine_05, 0.36 of the
+shoulder width, plus 5 cm) if the clip puts it inside, and the elbows swing round the chest as they do round a gun. Eased
+in and out at 5 a second (`BowClearW`), so it never pops.
 ## Tests
 
 `-SmokeTest=gunrange -GunRangeScript -GunRangeOnly=bows`: each bow ready, drawn (behind, side, front), loosed and

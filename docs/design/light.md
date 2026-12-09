@@ -54,3 +54,10 @@ steps puts a lamp beside the worker.
   above the ground the light sits) and its `visual.flame` (`lift`, `size`) puts flames on it.
 - **D9 thoughts:** "dark" and "in the light" can read `lightAt(pawn cell)`.
 - **E5 solar:** use `skyGlow()` for the sun's output.
+
+## Dark sight (Unreal, sneed 2026-12-09)
+
+"in pitch black rooms i want some light (lets have that as a setting i can toggle so im not blind)". `UDarkSightSubsystem`:
+a shadowless cool-grey point light (90 cd, 11 m reach) 2.3 m over the pawn you play, faded in over 0.8 s while it stands
+in a roofed cell whose `lightAt` is under 0.25 (full at 0). Settings > Graphics "Light in pitch-black rooms"
+(`Look.DarkSight`, on by default). Cosmetic only: the sim's light (work speed, mood) is unchanged.

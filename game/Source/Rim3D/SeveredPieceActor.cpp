@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Rendering/SkeletalMeshRenderData.h"
@@ -23,7 +24,9 @@
 #include "GoreOrgans.h"
 #include "GoreStump.h"
 #include "MakeHumanAnimInstance.h"
+#include "MakeHumanArt.h"
 #include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "StrandHair.h"
 
@@ -44,6 +47,8 @@ namespace
 		TEXT("How long blood keeps dripping from a fresh stump, seconds at 1x (a severed piece drips for 40% of it)."), ECVF_Default);
 	TAutoConsoleVariable<float> GSeveredClothRim(TEXT("Gore.ClothRim"), 1.12f,
 		TEXT("On a clothed limb, how wide the stump is against the bare limb (the sleeve or trouser leg is thicker), its rim the torn, soaked cloth (limb radii)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GSeveredStumpEnds(TEXT("Gore.StumpEnds"), 1,
+		TEXT("1: a MakeHuman body's cuts get its authored stump ends (tools/makehuman/mh_stumps.py), fitted to the joint; 0: the procedural caps."), ECVF_Default);
 	TAutoConsoleVariable<float> GSeveredStumpScale(TEXT("Gore.StumpScale"), 1.08f,
 		TEXT("Stump caps' size against the limb's usual thickness at the cut (bigger hides more of the flattened skin's edge)."), ECVF_Default);
 
@@ -64,6 +69,24 @@ namespace
 		// the head comes off"): cut at the neck's root on the shoulders, not under the skull.
 		case colony::kSeveredHead: OutBone = TEXT("neck_01"); OutEnd = TEXT("head"); return true;
 		default: return false;
+		}
+	}
+
+	/** The authored stump end a cut shows (tools/makehuman/mh_stumps.py names, by the cut bone's side), null for none. */
+	const TCHAR* SeveredStumpEndName(uint16 Bit)
+	{
+		switch (Bit)
+		{
+		case colony::kSeveredLeftForearm: return TEXT("Stump_Elbow_L");
+		case colony::kSeveredLeftArm: return TEXT("Stump_Shoulder_L");
+		case colony::kSeveredRightForearm: return TEXT("Stump_Elbow_R");
+		case colony::kSeveredRightArm: return TEXT("Stump_Shoulder_R");
+		case colony::kSeveredLeftLowerLeg: return TEXT("Stump_Knee_L");
+		case colony::kSeveredLeftLeg: return TEXT("Stump_Hip_L");
+		case colony::kSeveredRightLowerLeg: return TEXT("Stump_Knee_R");
+		case colony::kSeveredRightLeg: return TEXT("Stump_Hip_R");
+		case colony::kSeveredHead: return TEXT("Stump_Neck");
+		default: return nullptr;
 		}
 	}
 
@@ -1021,36 +1044,53 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 		{
 			Skin = Body;
 		}
-		FVector At;
-		FVector Along;
-		FVector Front;
-		float BodyOpening = -1.0f;
-		float BodySkin = -1.0f;
-		const float BodyDome = SeveredDome(Skinned, Bone, false, SeveredCapRadius(Bit) * GetBodyScale() * GSeveredStumpScale.GetValueOnGameThread(), BodyOpening, BodySkin);
-		const float CapRadius = SeveredFitFace(SeveredCapRadius(Bit) * GetBodyScale() * GSeveredStumpScale.GetValueOnGameThread(), BodySkin);
-		UE_LOG(LogTemp, Log, TEXT("Severed 0x%x: body side bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, BodyDome, CapRadius);
-		// The skin's own edge where it is cut, which the face fits flush (sneed 2026-11-27: a seamless cover, not a slab).
-		FGoreOutline BodyOutline;
-		const bool bFrame = Skin && Skin->GetBoneIndex(Bone) != INDEX_NONE && SeveredCutFrame(*Skin, Bone, At, Along, Front);
-		if (bFrame)
+		// The body's own authored stump end where it has one (sneed 2026-12-09: rounded, fitted to the joint, with its bone
+		// end), else the procedural cap.
+		if (USkeletalMeshComponent* AuthoredEnd = MakeStumpEnd(Bit))
 		{
-			TArray<FMatrix44f> Skinning;
-			TArray<bool> InPiece;
-			const float Table = SeveredCapRadius(Bit) * GetBodyScale();
-			if (SeveredBodySkinning(*Skin, Bone, Skinning, InPiece))
+			SeveredStumps.FindOrAdd(Bit).Add(AuthoredEnd);
+			++SeveredCaps;
+			FVector EndAt;
+			FVector EndAlong;
+			FVector EndFront;
+			if (Skin && Skin->GetBoneIndex(Bone) != INDEX_NONE && SeveredCutFrame(*Skin, Bone, EndAt, EndAlong, EndFront))
 			{
-				SeveredMeasureOutline(*Skin, Skinning, InPiece, At, Along, Front, 0.3f * Table, 1.6f * Table, BodyOutline, TEXT("body"));
+				SeveredDrip(GetWorld(), EndAt, EndAlong, Skin, GSeveredDripSeconds.GetValueOnGameThread());
 			}
 		}
-		UProceduralMeshComponent* Stump = bFrame ?
-			GoreMakeStump(this, Skin, Skin->GetParentBone(Bone), At, Along, Front, CapRadius, SeveredStumpKind(Bit),
-				SeveredSkinColour(*this), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit), SeveredFitCloth(SeveredClothOuter(Skinned, Skin, Bone, Bit), BodyOpening, CapRadius), BodyDome,
-				&BodyOutline) : nullptr;
-		if (Stump)
+		else
 		{
-			SeveredStumps.FindOrAdd(Bit).Add(Stump);
-			++SeveredCaps;
-			SeveredDrip(GetWorld(), At, Along, Skin, GSeveredDripSeconds.GetValueOnGameThread());
+			FVector At;
+			FVector Along;
+			FVector Front;
+			float BodyOpening = -1.0f;
+			float BodySkin = -1.0f;
+			const float BodyDome = SeveredDome(Skinned, Bone, false, SeveredCapRadius(Bit) * GetBodyScale() * GSeveredStumpScale.GetValueOnGameThread(), BodyOpening, BodySkin);
+			const float CapRadius = SeveredFitFace(SeveredCapRadius(Bit) * GetBodyScale() * GSeveredStumpScale.GetValueOnGameThread(), BodySkin);
+			UE_LOG(LogTemp, Log, TEXT("Severed 0x%x: body side bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, BodyDome, CapRadius);
+			// The skin's own edge where it is cut, which the face fits flush (sneed 2026-11-27: a seamless cover, not a slab).
+			FGoreOutline BodyOutline;
+			const bool bFrame = Skin && Skin->GetBoneIndex(Bone) != INDEX_NONE && SeveredCutFrame(*Skin, Bone, At, Along, Front);
+			if (bFrame)
+			{
+				TArray<FMatrix44f> Skinning;
+				TArray<bool> InPiece;
+				const float Table = SeveredCapRadius(Bit) * GetBodyScale();
+				if (SeveredBodySkinning(*Skin, Bone, Skinning, InPiece))
+				{
+					SeveredMeasureOutline(*Skin, Skinning, InPiece, At, Along, Front, 0.3f * Table, 1.6f * Table, BodyOutline, TEXT("body"));
+				}
+			}
+			UProceduralMeshComponent* Stump = bFrame ?
+				GoreMakeStump(this, Skin, Skin->GetParentBone(Bone), At, Along, Front, CapRadius, SeveredStumpKind(Bit),
+					SeveredSkinColour(*this), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit), SeveredFitCloth(SeveredClothOuter(Skinned, Skin, Bone, Bit), BodyOpening, CapRadius), BodyDome,
+					&BodyOutline) : nullptr;
+			if (Stump)
+			{
+				SeveredStumps.FindOrAdd(Bit).Add(Stump);
+				++SeveredCaps;
+				SeveredDrip(GetWorld(), At, Along, Skin, GSeveredDripSeconds.GetValueOnGameThread());
+			}
 		}
 		// What hangs on a socket of it (a hat, horns, a held thing) or grows from it (hair) goes with it.
 		for (USceneComponent* Part : Parts)
@@ -1082,6 +1122,76 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 			}
 		}
 	}
+}
+
+USkeletalMeshComponent* ASimPawnActor::MakeStumpEnd(uint16 Bit)
+{
+	const TCHAR* Name = SeveredStumpEndName(Bit);
+	if (!Name || GSeveredStumpEnds.GetValueOnGameThread() == 0 || !MakeHumanMesh || !MakeHumanMesh->GetSkeletalMeshAsset() || !HasLooks() ||
+		Looks.MakeHuman.IsEmpty() || !GetWorld())
+	{
+		return nullptr;
+	}
+	USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	USkeletalMesh* Mesh = Pawns ? Pawns->GetGarmentMesh(Looks.MakeHuman, Name) : nullptr;
+	static TWeakObjectPtr<UMaterialInterface> WoundMaterial;
+	if (!WoundMaterial.IsValid())
+	{
+		WoundMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_GoreStump.M_GoreStump"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	if (!Mesh || !WoundMaterial.IsValid())
+	{
+		UE_LOG(LogTemp, Log, TEXT("Severed 0x%x: no stump end %s on %s (%s) - procedural cap"), Bit, Name, *Looks.MakeHuman,
+			Mesh ? TEXT("no M_GoreStump: blood-art step not run yet?") : TEXT("stumps-fit / makehuman-garments steps not run yet?"));
+		return nullptr;
+	}
+	USkeletalMeshComponent* End = NewObject<USkeletalMeshComponent>(this);
+	End->SetSkeletalMeshAsset(Mesh);
+	End->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	End->SetCanEverAffectNavigation(false);
+	End->SetCastShadow(true);
+	End->SetupAttachment(MakeHumanMesh);
+	End->RegisterComponent();
+	End->SetLeaderPoseComponent(MakeHumanMesh);
+	// The wound in M_GoreStump with the pawn's skin colour for the skin's own cut edge; the collar in the body's own skin
+	// material (the 4K one if the body wears it), so it is the skin round it.
+	const FString SkinName = MakeHumanSkinName(Looks.MakeHuman);
+	UMaterialInterface* BodySkin = nullptr;
+	for (int32 Slot = 0; Slot < MakeHumanMesh->GetNumMaterials() && !BodySkin; ++Slot)
+	{
+		UMaterialInterface* Now = MakeHumanMesh->GetMaterial(Slot);
+		const UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Now);
+		const UMaterialInterface* Named = Dynamic && Dynamic->Parent ? Dynamic->Parent.Get() : Now;
+		if (Named && Named->GetName().StartsWith(SkinName))
+		{
+			BodySkin = Now;
+		}
+	}
+	UMaterialInstanceDynamic* Wound = UMaterialInstanceDynamic::Create(WoundMaterial.Get(), End);
+	Wound->SetVectorParameterValue(TEXT("Skin"), SeveredSkinColour(*this));
+	const TArray<FSkeletalMaterial>& Slots = Mesh->GetMaterials();
+	for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+	{
+		const bool bCollar = Slots[Slot].MaterialSlotName.ToString().Contains(TEXT("StumpSkin"));
+		End->SetMaterial(Slot, bCollar && BodySkin ? BodySkin : static_cast<UMaterialInterface*>(Wound));
+	}
+	// The skin material's per-body values (skin colour, grime, wetness...), without the clothes' cover: the collar shows
+	// at a sleeve's cut edge too.
+	const TArray<float>& Data = MakeHumanMesh->GetCustomPrimitiveData().Data;
+	for (int32 Index = 0; Index < Data.Num(); ++Index)
+	{
+		End->SetCustomPrimitiveDataFloat(Index, Data[Index]);
+	}
+	End->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, 0.0f);
+	End->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, 0.0f);
+	StumpEnds.RemoveAll([](const TWeakObjectPtr<USkeletalMeshComponent>& Old) { return !Old.IsValid(); });
+	StumpEnds.Add(End);
+	++StumpEndsMade;
+	GarmentMorphHash = 0;  // it takes the body's build
+	SyncGarmentMorphs();
+	UE_LOG(LogTemp, Log, TEXT("Severed 0x%x: stump end %s (%d morphs, collar %s)"), Bit, *Mesh->GetName(), Mesh->GetMorphTargets().Num(),
+		BodySkin ? *BodySkin->GetName() : TEXT("in the wound's material"));
+	return End;
 }
 
 void ASimPawnActor::RestoreSevered(uint16 Bits)

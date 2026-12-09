@@ -350,6 +350,22 @@ torsos, whole-corpse gibs) was never merged.
   stump for `Gore.DripSeconds` (120 s; a piece for 40% of it once it lands). `Gore.StumpScale` (1.08) sizes the caps
   against the limb thickness table. On a clothed limb (another drawn mesh covers the cut bone) the cap's rim spreads out
   ends in a band of torn, blood-soaked cloth at the limb's own width (spread wider it read as a loose hoop), and the whole face stands out past the cut by as much as any of the pawn's meshes still bulges there (skin weighted partly to both sides of the cut ends in a rounded dome, which hid the meat in the PC pictures; measured once per cut from the meshes' skin weights, logged as "bulges N cm"), the soaked cloth or skin hanging back over the gap. Where that can't be measured, a clothed limb uses `Gore.ClothLift` (0.25) radii. Without `M_Gore` (BloodArt not run) the caps draw in the blood drops' red.
+- **Authored stump ends** (sneed, 2026-12-09: "realistic dismember stumps"; flat caps looked bad at round joints like
+  the shoulder and hip). On a MakeHuman body the body's side of a cut no longer gets the procedural cap: it gets a stump
+  end made once per body in Blender (`tools/makehuman/mh_stumps.py`, art step `stumps-fit`, imported by
+  `makehuman-garments` as `SK_MHG_<base>_Stump_<Cut>_<L|R>`; cuts Shoulder, Elbow, Hip, Knee and Neck, the game's five).
+  It is built on the body folded exactly as the sever node folds it (in the rest pose), which already rounds off over
+  the joint into a small flat face; the stump end is a low lumpy dome of cut muscle over that face, a thin rim of fat and
+  dermis, and the joint's own end standing out of it in glossy cartilage ringed by bone (the shoulder blade's socket, the
+  humerus at the elbow, the hip's socket, the femur's condyles at the knee); at the neck the vertebra cut through, the
+  cord behind it and the windpipe in front. A collar of skin rolls from the wound's edge a couple of centimetres back
+  over the skin, a hair off it, with the body's own UVs. It takes the folded skin's weights (the cut bone's and those
+  under it given to its parent) and the body's build morphs like a garment, so it fits every body and moves with it.
+  `ASimPawnActor::MakeStumpEnd` attaches it on the body's pose: the wound in `M_GoreStump` (BloodArt, `GoreCutShader.h`
+  per pixel; UV2 the cut's plane in cm, UV1 the tissue, parameter `Skin`), the collar in the body's own skin material
+  (so it is the skin round it), the body's custom primitive data without the clothes' cover. Blood drips as before.
+  `Gore.StumpEnds 0` goes back to the procedural caps; a body without them (another base, the art steps not run) keeps
+  the procedural caps, and so do the severed pieces. Previewed in the cloud with pip `bpy` on a CreatorMale FBX.
 - **A severed head is a clean piece** (sneed, 2026-11-23: the head stayed tied to the neck stump by a long stretched
   pink and white tube; limbs were fine). A MakeHuman person keeps the MetaHuman actor hidden underneath it, and that
   actor's face kept its own "visible" flag, so cutting the head off counted it as drawn: it went into the head's piece
@@ -402,3 +418,13 @@ same shader code as C++ on a cut arm and neck, without Unreal. Without `M_GoreCu
 - **Head trophies**: a severed head becomes an item that can be carried and placed as a prop (on a pike, a shelf).
   Dismemberment (part F) makes severed parts real items in the sim (def, the pawn they came from, its looks), so a
   trophy is that item plus a prop to put it on.
+
+## Blasts on crawlers (sneed 2026-12-09)
+
+"if an explosive hits someone who's crawling it makes them stand up flop ... then snap back to crawling. instead make it
+punt them physics and all ... they recover slowly fluidly ... and then resume crawling." Sim (`CombatSystem::explode`):
+any blast that reaches a downed pawn pushes it along the ground (`BodyMotionSystem::push`) with no knock-down and no
+stand-up clip, and gives it `BlastPunted` (75 steps, 2.5 s) during which it neither crawls nor paths (`PatchSystem::crawl`).
+Unreal (`ASimPawnActor::PuntDowned`): a short ragdoll throw (0.9-1.8 s, until it settles), then the lying pose is
+snapshotted and the animation eases back from it over 1.3 s (`FSimPawnAnimInputs::RecoverPose`/`RecoverBlend`, blended
+in the hit layer), so the crawl resumes from where the body lay.

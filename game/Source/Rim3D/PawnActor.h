@@ -228,6 +228,16 @@ public:
 	/** A blast throws a ragdoll (a corpse or a downed body): a velocity change of up to `SpeedCmPerSecond` at the
 	 *  centre, falling off to nothing at `RadiusCm` (sneed 2026-11-20). Wakes a body that had gone to sleep. */
 	void PushRagdoll(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
+	/** A downed crawler a blast reached (sneed 2026-12-09: "punt them physics and all ... they recover slowly fluidly ...
+	 *  and then resume crawling"): goes limp, thrown along the ground like the corpses, and once it has landed eases
+	 *  out of the pose it lies in back into the crawl over PawnPuntRecoverSeconds (the sim lies it still meanwhile). */
+	void PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
+	/** In a punt's ragdoll (the pawn subsystem leaves it limp although the sim says it crawls). */
+	bool IsPunted() const { return bPunt; }
+	/** A punted body the sim now has dead or out cold: stays limp as any other. */
+	void EndPuntLimp() { bPunt = false; }
+	int32 GetPuntsPlayed() const { return PuntsPlayed; }
+	int32 GetPuntRecoveries() const { return PuntRecoveries; }
 	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
 	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
@@ -290,6 +300,8 @@ public:
 	int32 GetGibsThrown() const { return GibsThrown; }
 	/** How many stumps got their flesh cap. */
 	int32 GetSeveredCaps() const { return SeveredCaps; }
+	/** How many of them are authored stump ends (MakeStumpEnd). */
+	int32 GetStumpEnds() const { return StumpEndsMade; }
 	/** Severed heads that took their strands with them (for the gore smoke). */
 	int32 GetSeveredStrandsMoved() const { return SeveredStrandsMoved; }
 	/** The piece itself, as the body has it now, thrown clear (SeveredPieceActor.cpp). Null if the body has no such bone. */
@@ -518,6 +530,12 @@ private:
 	 *  so they go again. */
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredStumps;
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredBitParts;
+	/** The authored stump ends drawn at cuts (tools/makehuman/mh_stumps.py): they follow the body's build like garments. */
+	TArray<TWeakObjectPtr<USkeletalMeshComponent>> StumpEnds;
+	/** The body's authored stump end for a severed bit (SK_MHG_<base>_Stump_<Cut>), on the body's pose, its wound in
+	 *  M_GoreStump and its skin collar in the body's own skin material; null where this body has none (then the
+	 *  procedural cap, GoreStump.cpp). SeveredPieceActor.cpp. */
+	USkeletalMeshComponent* MakeStumpEnd(uint16 Bit);
 	/** Unfolds the limbs in `Bits` (SeveredBits) again: the sim fitted an artificial limb where one was lost. */
 	void RestoreSevered(uint16 Bits);
 	uint64 ApparelKey = 0;
@@ -568,6 +586,14 @@ private:
 	bool bHasLooks = false;
 	float BodyMassKg = 70.0f;
 	bool bRagdoll = false;
+	/** A punt (PuntDowned): limp for a moment, then RecoverAge counts the ease back into the animation (below 0: none). */
+	bool bPunt = false;
+	float PuntSeconds = 0.0f;
+	float RecoverAge = -1.0f;
+	int32 PuntsPlayed = 0;
+	int32 PuntRecoveries = 0;
+	void UpdatePunt(float DeltaTime);
+	void UpdatePuntRecover(float DeltaTime);
 	bool bRagdollCarried = false;
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
@@ -590,6 +616,7 @@ private:
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
 	int32 SeveredCaps = 0;
+	int32 StumpEndsMade = 0;
 	int32 SeveredStrandsMoved = 0;
 	/** The trunk burst: the body hides once GibHideFrames more frames have passed (pieces copy it first). */
 	bool bGibPending = false;

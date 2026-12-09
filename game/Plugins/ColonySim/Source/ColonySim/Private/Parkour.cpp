@@ -10,9 +10,11 @@
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Things.h"
 
 #include <entt/entity/registry.hpp>
@@ -90,6 +92,9 @@ ParkourRules parkourRulesFrom(const DefDatabase& defs) {
     num("rollMinSpeed", r.rollMinSpeed);
     num("crouchLandSeconds", r.crouchLandSeconds);
     num("hardLandSeconds", r.hardLandSeconds);
+    num("hardLandDamage", r.hardLandDamage);
+    num("hardLandDamagePerM", r.hardLandDamagePerM);
+    num("hardLandDownSeconds", r.hardLandDownSeconds);
     num("dropMinCarryM", r.dropMinCarryM);
     num("dropMaxSpeed", r.dropMaxSpeed);
     num("jumpStamina", r.jumpStamina);
@@ -580,11 +585,22 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
     return true;
 }
 
+bool parkourHandsFull(const entt::registry& reg, Entity pawn) {
+    if (reg.all_of<HandCarry>(pawn)) {
+        return true;
+    }
+    const Carrying* carrying = reg.try_get<Carrying>(pawn);
+    return carrying != nullptr && carrying->thing != kNoEntity;
+}
+
 bool ParkourSystem::startClimb(Entity pawn, const Position& pos, float fromZ, float ux, float uy, float speed,
                                const ParkourColumn& top, float edge, int64_t now, bool apply) {
     const float rise = top.z - fromZ;
     if (rise < rules_.mantleMinM || rise > rules_.climbMaxM) {
         return false;
+    }
+    if (rise >= rules_.climbMinM && parkourHandsFull(things_.registry(), pawn)) {
+        return false;  // the hands are full: no climbing (sneed 2026-12-09)
     }
     if (melee_.souls().enabled && melee_.stamina(pawn) <= 0.0f) {
         return false;  // too tired to start
@@ -1326,6 +1342,16 @@ void ParkourSystem::advance(Entity pawn, Traverse& t, int64_t now) {
             reg.remove<Perch>(pawn);
         }
         finish(pawn, ended);
+        if (ended.landing == LandingKind::Hard && hardLanding_) {
+            // Too far to roll it off: flat on the ground, hurt, then the slow get-up (the Sim's knock-down).
+            reg.remove<Traverse>(pawn);
+            const float hx = ended.x1 - ended.x0;
+            const float hy = ended.y1 - ended.y0;
+            const float hl = std::sqrt(hx * hx + hy * hy);
+            ++hardLandings_;
+            hardLanding_(pawn, std::max(0.0f, ended.topZ - ended.z1), hl > 1.0e-4f ? hx / hl : 0.0f, hl > 1.0e-4f ? hy / hl : 0.0f);
+            return;
+        }
         if (ended.landing != LandingKind::Light) {
             Traverse copy = ended;
             startLand(pawn, copy, now);  // replaces the Drop

@@ -10,6 +10,30 @@ plan their landing** (a ceiling where they arrive), and climbing stairs onto ope
 looked at even with roofs shown. **Wall climbing is a real climb**: reach up, hand over hand (Mixamo "Climbing Up Wall",
 whole cycles, hands and feet on the face), then "Climbing To Top" over the edge; nothing is drawn inside the wall, and a
 house wall with a ceiling climbs the same way. Also lands PR 590 (the parkour landing roll pop on slow frames).
+Realistic stumps (sneed, 2026-12-09; art steps `stumps-fit`, `makehuman-garments`, `blood-art`, Unreal; `body-health.md`
+"Authored stump ends"): **a cut-off arm, leg or head leaves a rounded, fitted stump** instead of a flat red lid: made once
+per body in Blender for each place the game cuts (shoulder, elbow, hip, knee, neck), it sits over the end of the body's
+own rounded stump, a low lumpy dome of cut muscle with a thin rim of fat and skin edge, the joint's glossy cartilage end
+ringed by bone standing out of it (at the neck the spine, its cord and the windpipe), and a collar of the body's own skin
+rolling into it; it follows every body shape and pose. Pawns only (animals and the severed pieces keep the old caps).
+
+Combat feel batch (sneed, 2026-12-09; sim, Unreal, data, art step `melee-clips`; `souls-combat.md` "Strong attacks",
+`parkour.md` "Hard landings and full hands", `body-health.md` "Blasts on crawlers", `light.md` "Dark
+sight", `structure-damage.md`, `bows.md`): **strong attacks for one-handed weapons, dual wielding and two-handed blades**
+are new hand-keyed swipes, never held in the air: a 0.35 s pull back, a fast strong diagonal swipe that lands at 0.5 s,
+two steps forward through it; dual wielding swings both arms wide and claps them in with the blades facing out; the
+two-handed blade leads with its edge (axes no longer hit with the side). Mace and hammer heavies keep their slams.
+**Climbing holsters what you hold, and you can't climb while hauling or carrying someone.** **A fall from 5 m or more
+lands flat**: no roll, blunt wounds to the legs and torso, down 2 s, then the slow get-up. **A blast on a crawling pawn
+punts it** like a body (a short ragdoll throw), it lies still 2.5 s and eases back into the crawl from the pose it lay
+in (no stand-up flop, no snap). **Every gun's muzzle flash is the photographed fire** sized per gun (pistol small,
+shotgun big), with a flash of light in its colour; charge and laser guns flash their own coloured light; **bullets,
+bolts, lasers and beams in flight light what they pass** (the six nearest the camera). **No more mesh puffs**: muzzle
+smoke, machine damage and fallback impact puffs are gone or photographed dust. **Your hits on walls, doors and trees show
+damage numbers in sandstone orange.** **Flat roofs no longer shimmer where walls come through** (the roof now rests on
+the 3 m walls, and no roof is drawn under an upper floor). **Settings > Graphics: light in pitch-black rooms** (on by
+default): a soft cool glow over you in a dark roofed room. **The bow's reach back for the next arrow keeps the right arm
+out of the body.** Landed PR #590 (the landing roll's pop on slow frames).
 
 Explosions and gas (sneed, 2026-12-09: "the explosions look basic. i want photo realism and physics", "also add tox smoke
 to the tox gun"; sim, Unreal, data; `gas.md`, `blast-draw.md`): **smoke and tox gas are real now**: RimWorld 1.4's per-cell
@@ -90,6 +114,16 @@ stripped off a living enemy stay theirs until they join or die. **Nudists** star
 fights. Outfits change clothes for **better quality and better material** (switches on the outfit screen). Clothes come
 from stockpiles only. **Shots into trees** leave holes of torn pale wood, throw wood chips, and crack the trunk as it
 weakens; a cut or fallen tree is clean.
+
+Parkour fix (2026-12-08; Unreal only, `parkour.md`): **no more pop when landing a roll after dropping off a wall**. On a
+busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the placing that keeps the roll's hips where
+the fall left them refused to move them more than 4 m, and the sample's roll draws its hips 7.4 m back and 8.5 m up, so
+the body jumped 8.9 m for the start of the roll. The placing now has no such limit. The `parkour` smoke test judges a slow
+frame by how far a fast body really goes in it (the vault's 2 m in a 0.3 s frame was honest movement, not a pop) and
+runs the climb back again at 12 fps. That slow run found more: on slow frames your walk stopped up to half a metre short
+of a wall (so running at it never climbed) and stood still through hitches (now swept in 10 cm steps); the body was
+pulled back 34 cm the moment a vault ended (the walk sent was still where the vault began); and the roll's clip fading
+out at 12 fps left the hips 2.5 m off for a frame.
 
 Parkour fix (2026-12-08; Unreal only, `parkour.md`): **no more pop when landing a roll after dropping off a wall**. On a
 busy PC (under about 20 fps) one slow frame finished the landing's blend-in, the placing that keeps the roll's hips where
