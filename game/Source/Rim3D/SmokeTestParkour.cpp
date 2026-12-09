@@ -127,6 +127,24 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		State->StartSim = At;
 		State->ObstacleX = X;
 		State->Dir = Dir;
+		// The run line cleared first: a scattered map tree (or an earlier phase's wall) in the lane stopped the T climb's walk
+		// 0.8 m short of its wall (PC smoke 2026-12-09). Everything but the protagonist from here to well past the obstacle.
+		{
+			const int32 FromX = FMath::Min(FMath::FloorToInt32(At.X), X + Dir * 10);
+			const int32 ToX = FMath::Max(FMath::FloorToInt32(At.X), X + Dir * 10);
+			const int32 FromY = FMath::FloorToInt32(At.Y) - HalfWidth - 1;
+			const int32 ToY = FMath::FloorToInt32(At.Y) + HalfWidth + 1;
+			for (const auto [E, Pos, Kind] : Sim->things().registry().view<const colony::Position, const colony::Thing>().each())
+			{
+				(void)Kind;
+				const int32 CX = FMath::FloorToInt32(Pos.x);
+				const int32 CY = FMath::FloorToInt32(Pos.y);
+				if (E != State->Me && Pos.level == 0 && CX >= FromX && CX <= ToX && CY >= FromY && CY <= ToY && Sim->things().spawned(E))
+				{
+					B->Submit(colony::DestroyThingCommand{E});
+				}
+			}
+		}
 		for (int32 Y = FMath::FloorToInt32(At.Y) - HalfWidth; Y <= FMath::FloorToInt32(At.Y) + HalfWidth; ++Y)
 		{
 			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{X, Y, 0}});
