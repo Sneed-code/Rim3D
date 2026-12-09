@@ -1,6 +1,24 @@
 # Status
 
-Updated 2026-12-08.
+Updated 2026-12-09.
+
+Combat feel batch (sneed, 2026-12-09; sim, Unreal, data, art step `melee-clips`; `souls-combat.md` "Strong attacks",
+`parkour.md` "Hard landings" and "Climbing with full hands", `body-zones.md` "Blasts on crawlers", `light.md` "Dark
+sight", `structure-damage.md`, `bows.md`): **strong attacks for one-handed weapons, dual wielding and two-handed blades**
+are new hand-keyed swipes, never held in the air: a 0.35 s pull back, a fast strong diagonal swipe that lands at 0.5 s,
+two steps forward through it; dual wielding swings both arms wide and claps them in with the blades facing out; the
+two-handed blade leads with its edge (axes no longer hit with the side). Mace and hammer heavies keep their slams.
+**Climbing holsters what you hold, and you can't climb while hauling or carrying someone.** **A fall from 5 m or more
+lands flat**: no roll, blunt wounds to the legs and torso, down 2 s, then the slow get-up. **A blast on a crawling pawn
+punts it** like a body (a short ragdoll throw), it lies still 2.5 s and eases back into the crawl from the pose it lay
+in (no stand-up flop, no snap). **Every gun's muzzle flash is the photographed fire** sized per gun (pistol small,
+shotgun big), with a flash of light in its colour; charge and laser guns flash their own coloured light; **bullets,
+bolts, lasers and beams in flight light what they pass** (the six nearest the camera). **No more mesh puffs**: muzzle
+smoke, machine damage and fallback impact puffs are gone or photographed dust. **Your hits on walls, doors and trees show
+damage numbers in sandstone orange.** **Flat roofs no longer shimmer where walls come through** (the roof now rests on
+the 3 m walls, and no roof is drawn under an upper floor). **Settings > Graphics: light in pitch-black rooms** (on by
+default): a soft cool glow over you in a dark roofed room. **The bow's reach back for the next arrow keeps the right arm
+out of the body.** Landed PR #590 (the landing roll's pop on slow frames).
 
 Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
 `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed

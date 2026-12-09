@@ -238,7 +238,6 @@
     "Saber_Hum": {"files": ["freesound/67878.mp3"], "start": 5.0, "seconds": 3.0},
     "Saber_Hit": {"files": ["freesound/804970.mp3"], "trimSilence": true, "seconds": 0.9},
     "Charge_Up": {"files": ["freesound/162229.mp3", "freesound/610361.mp3"], "trimSilence": true, "seconds": 2.0},
-    "Shot_ChargeLance": {"files": ["freesound/369516.mp3", "freesound/394623.mp3"], "trimSilence": true, "seconds": 1.5, "filter": ["bass=g=4"]},
     "Zap_Big": {"files": ["freesound/210878.mp3", "freesound/362975.mp3"], "trimSilence": true, "seconds": 1.8},
     "Hit_Sharp_Steel": {"files": ["freesound/326868.mp3", "freesound/180828.mp3", "freesound/364530.mp3"], "trimSilence": true, "seconds": 0.5, "filter": ["afade=t=out:st=0.15:d=0.35"]},
     "Block_Shield": {"files": ["kenney-impact/Audio/impactPlate_heavy_*.ogg", "kenney-impact/Audio/impactWood_heavy_*.ogg"], "seconds": 0.35, "filter": ["lowpass=f=2500", "afade=t=out:st=0.12:d=0.23"]},
