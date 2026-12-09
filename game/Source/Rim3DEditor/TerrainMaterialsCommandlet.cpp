@@ -27,6 +27,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "ShaderCompiler.h"
+#include "TextureCompiler.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
@@ -179,6 +180,11 @@ namespace
 		UPackage* Package = CreatePackage(*(FString(TerrFolder) / TEXT("Textures") / Name));
 		UTexture2D* Copy = DuplicateObject<UTexture2D>(Source, Package, *Name);
 		Copy->SetFlags(RF_Public | RF_Standalone);
+		// The duplicate carries the source's built virtual-texture data; finish any build still running on it first, and
+		// let PostEditChange rebuild it as a streamed texture, then wait for that build before saving, or the save trips
+		// over virtual-texture data on a texture that is no longer virtual (2026-12-09 crash in this function).
+		FTextureCompilingManager::Get().FinishCompilation({Copy});
+		Copy->PreEditChange(nullptr);
 		Copy->VirtualTextureStreaming = false;
 		Copy->LODGroup = bNormal ? TEXTUREGROUP_WorldNormalMap : TEXTUREGROUP_World;
 		Copy->CompressionSettings = bNormal ? TC_Normalmap : TC_Default;
@@ -186,6 +192,8 @@ namespace
 		Copy->AddressX = TA_Wrap;
 		Copy->AddressY = TA_Wrap;
 		Copy->PostEditChange();
+		Copy->UpdateResource();
+		FTextureCompilingManager::Get().FinishCompilation({Copy});
 		TerrSave(Copy);
 		return Copy;
 	}
