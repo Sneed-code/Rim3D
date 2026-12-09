@@ -1046,9 +1046,9 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 		}
 		// The body's own authored stump end where it has one (sneed 2026-12-09: rounded, fitted to the joint, with its bone
 		// end), else the procedural cap.
-		if (USkeletalMeshComponent* End = MakeStumpEnd(Bit))
+		if (USkeletalMeshComponent* AuthoredEnd = MakeStumpEnd(Bit))
 		{
-			SeveredStumps.FindOrAdd(Bit).Add(End);
+			SeveredStumps.FindOrAdd(Bit).Add(AuthoredEnd);
 			++SeveredCaps;
 			FVector EndAt;
 			FVector EndAlong;
@@ -1142,7 +1142,7 @@ USkeletalMeshComponent* ASimPawnActor::MakeStumpEnd(uint16 Bit)
 	if (!Mesh || !WoundMaterial.IsValid())
 	{
 		UE_LOG(LogTemp, Log, TEXT("Severed 0x%x: no stump end %s on %s (%s) - procedural cap"), Bit, Name, *Looks.MakeHuman,
-			Mesh ? TEXT("no M_GoreStump: blood-art step not run yet?") : TEXT("garments-fit / makehuman-garments steps not run yet?"));
+			Mesh ? TEXT("no M_GoreStump: blood-art step not run yet?") : TEXT("stumps-fit / makehuman-garments steps not run yet?"));
 		return nullptr;
 	}
 	USkeletalMeshComponent* End = NewObject<USkeletalMeshComponent>(this);

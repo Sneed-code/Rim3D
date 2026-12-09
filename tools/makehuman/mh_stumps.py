@@ -322,7 +322,12 @@ def _surface_lookup(cut, folded_tree, tris, uv_tris, weights, pts_world):
             continue
         a, b, c = (Vector(folded[v]) for v in tris[idx])
         bary = barycentric_transform(loc, a, b, c, Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
-        bw = np.clip(np.array(bary[:]), 0.0, 1.0)
+        bw = np.array(bary[:]) if bary is not None else np.full(3, np.nan)
+        if not np.all(np.isfinite(bw)):
+            # (a face the cut folded flat or to a point has no barycentric weights: the nearest corner's)
+            bw = np.zeros(3)
+            bw[int(np.argmin([(a - loc).length, (b - loc).length, (c - loc).length]))] = 1.0
+        bw = np.clip(bw, 0.0, 1.0)
         bw /= max(bw.sum(), 1e-9)
         uvs[i] = bw @ uv_tris[idx]
         out_w[i] = bw @ weights[tris[idx]]
