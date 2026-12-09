@@ -4455,6 +4455,7 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 		if (bFirst)
 		{
 			ClimbCarry = FVector::ZeroVector;
+			ClimbFaceMove = 0.0f;
 		}
 	}
 	if (!TraverseMontage.IsValid() || !ClimbShownClip)
@@ -4573,11 +4574,27 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 			Deepest = FMath::Max(Deepest, static_cast<float>(FVector::DotProduct(LimbAt - Face, Fwd)) + Limb.Off * Height);
 		}
 	}
-	if (Deepest > -1.0e5f)
+	const UWorld* World = GetWorld();
+	const float FrameSeconds = World ? World->GetDeltaSeconds() : 0.0f;
 	{
-		const float Move = Part == 1 ? -Deepest : FMath::Min(0.0f, -Deepest);
-		MeshRoot += Fwd * FMath::Clamp(Move, -40.0f, 40.0f);
-		WallClimbMaxInside = FMath::Max(WallClimbMaxInside, Deepest + Move);
+		const float Target = Deepest > -1.0e5f ? FMath::Clamp(Part == 1 ? -Deepest : FMath::Min(0.0f, -Deepest), -40.0f, 40.0f) : 0.0f;
+		if (Part == 1)
+		{
+			ClimbFaceMove = Target;  // hand over hand the holds are kept exactly
+		}
+		else
+		{
+			// Reaching up and over the top the limb that decides changes (a foot comes up over the edge and stops counting:
+			// PC smoke 2026-12-09, the hips snapped 30-40 cm in one frame late in the pull-up), so the correction is eased:
+			// out of the face quickly, back towards it slowly.
+			const float Tau = Target < ClimbFaceMove ? 0.06f : 0.2f;
+			ClimbFaceMove += (Target - ClimbFaceMove) * (1.0f - FMath::Exp(-FrameSeconds / Tau));
+		}
+		MeshRoot += Fwd * ClimbFaceMove;
+		if (Deepest > -1.0e5f)
+		{
+			WallClimbMaxInside = FMath::Max(WallClimbMaxInside, Deepest + ClimbFaceMove);
+		}
 	}
 	++WallClimbFrames;
 
@@ -4587,8 +4604,7 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 	{
 		ClimbCarry = TraverseOffset - Raw;
 	}
-	const UWorld* World = GetWorld();
-	ClimbCarry *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.15f);
+	ClimbCarry *= FMath::Exp(-FrameSeconds / 0.15f);
 	TraverseOffset = Raw + ClimbCarry;
 	if (TraverseOffset.SizeSquared() > FMath::Square(400.0))
 	{
