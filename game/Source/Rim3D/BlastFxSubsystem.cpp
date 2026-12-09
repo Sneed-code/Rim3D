@@ -2328,26 +2328,34 @@ void UBlastFxSubsystem::UpdateGas(float DeltaTime)
 				continue;
 			}
 			const int32 Key = (Cell.cell.y * 4096 + Cell.cell.x) * 2 + Kind;
+			const bool bNewCell = !GasDebt.Contains(Key);
 			float Debt = GasDebt.FindRef(Key);
-			// About two puffs alive over a full cell, fewer as it thins; each lives 4 to 6 s.
+			// About three puffs alive over a full cell, fewer as it thins; each lives 4 to 6 s. A cell the gas has just
+			// reached gets its share at once, so the cloud is full from the first frame instead of building up for
+			// seconds (PC round 1: 39 cells but only 5 puffs 3 s in).
 			const float Life = bTox ? 5.0f : 4.5f;
-			const int32 Make = Sprites.Num() < Cap ? BlastTake((bTox ? 1.6f : 2.0f) * FMath::Sqrt(Density) / Life, DeltaTime, Debt) : 0;
+			const float Alive = 3.0f * FMath::Sqrt(Density);
+			int32 Make = Sprites.Num() < Cap ? BlastTake(Alive / Life, DeltaTime, Debt) : 0;
+			if (bNewCell && Sprites.Num() < Cap)
+			{
+				Make += FMath::Max(1, FMath::RoundToInt32(Alive));
+			}
 			Next.Add(Key, Debt);
 			for (int32 I = 0; I < Make; ++I)
 			{
 				FSprite& Puff = Add(EKind::Smoke);
-				Puff.Position = Ground + FVector(Random.FRandRange(-55.0f, 55.0f), Random.FRandRange(-55.0f, 55.0f),
+				Puff.Position = Ground + FVector(Random.FRandRange(-70.0f, 70.0f), Random.FRandRange(-70.0f, 70.0f),
 										   bTox ? Random.FRandRange(25.0f, 90.0f) : Random.FRandRange(40.0f, 160.0f));
 				Puff.Velocity = FVector(Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(0.0f, bTox ? 10.0f : 22.0f));
 				Puff.Drag = 0.8f;
 				// Tox gas is heavy and hugs the ground; smoke lifts a little.
 				Puff.Gravity = bTox ? 4.0f : -6.0f;
 				Puff.Wind = 0.35f;
-				Puff.StartCm = Random.FRandRange(140.0f, 190.0f);
-				Puff.EndCm = Random.FRandRange(240.0f, 320.0f);
+				Puff.StartCm = Random.FRandRange(190.0f, 250.0f);
+				Puff.EndCm = Random.FRandRange(320.0f, 420.0f);
 				Puff.Life = Life * Random.FRandRange(0.85f, 1.2f);
 				Puff.FadeIn = Puff.Life * 0.3f;
-				Puff.Opacity = (bTox ? 0.12f + 0.4f * FMath::Sqrt(Density) : 0.15f + 0.55f * FMath::Sqrt(Density));
+				Puff.Opacity = (bTox ? 0.18f + 0.45f * FMath::Sqrt(Density) : 0.15f + 0.55f * FMath::Sqrt(Density));
 				Puff.Spin = Random.FRandRange(-6.0f, 6.0f);
 				// A slow stretch of the flipbook from its middle: a puff already formed, churning gently.
 				Puff.FrameFrom = Random.FRandRange(14.0f, 30.0f);

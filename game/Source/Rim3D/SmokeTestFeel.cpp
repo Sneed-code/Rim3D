@@ -833,6 +833,11 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		State->Reset();
 		State->ExplosionsAtStart = Feel()->GetExplosionsSeen();
 		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			Fail(TEXT("the blast phases need feel_setup first (no colonist to aim from)"));
+			return;
+		}
 		Bridge()->Submit(colony::ExplodeCommand{Me->x + 9.0f, Me->y, 5.0f, 30.0f, "Bomb", 0.1f, ""});
 	};
 	Big.OnFrame = Watch;
@@ -881,6 +886,11 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		State->Reset();
 		FeelSmokeSet(TEXT("Sky.Hour"), 14.0f);
 		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			Fail(TEXT("the blast phases need feel_setup first (no colonist to aim from)"));
+			return;
+		}
 		State->BlastsAtStart = Fx() ? Fx()->GetBlastsDrawn() : 0;
 		// A clearing ahead, so no tree stands between the camera and the blasts (the molotov's spot too).
 		if (colony::Sim* Sim = SimOf())
@@ -1038,6 +1048,11 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	{
 		State->Reset();
 		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			Fail(TEXT("the blast phases need feel_setup first (no colonist to aim from)"));
+			return;
+		}
 		// Nearer and looked down at, so the colonists standing about don't hide the burning ground (PC round 4).
 		LookAtBlast(Me->x + 6.0f, Me->y + 6.0f, -12.0f, -20.0f);
 		Bridge()->Submit(colony::ExplodeCommand{Me->x + 6.0f, Me->y + 6.0f, 1.1f, 10.0f, "Burn", 0.0f, ""});
