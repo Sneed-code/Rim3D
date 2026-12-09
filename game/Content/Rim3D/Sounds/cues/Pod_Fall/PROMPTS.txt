@@ -1,0 +1,12 @@
+Pod_Fall for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 6.0 s with seeds 42/7/11, best 2 picked by envelope/spectrum score.
+4.0 s equal-power crossfaded seamless loop; loudness -18 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Pod_Fall_A.wav <- seed 7  4.00 s  -21.6 LUFS  peak -7.6 dBFS  centroid 847 Hz  lo<150Hz 0.34
+Pod_Fall_B.wav <- seed 42  4.00 s  -21.0 LUFS  peak -6.8 dBFS  centroid 1650 Hz  lo<150Hz 0.26
+
+PROMPT:
+  a small space capsule plunging through the atmosphere, roaring rushing wind and fiery re-entry rumble, buffeting turbulence and rattling hull, continuous, no music, game sound effect, high quality

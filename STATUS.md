@@ -11,6 +11,21 @@ roof and blueprint area tools** (ChatGPT, sheets bld00-bld19 in `assets/ui/icons
 landing roll no longer pops metres off on a slow frame (#590). ChatGPT refused the traps, mortar and turrets, which keep their model pictures. The ground
 material step crashed on the copy of a Megascans texture; fixed (it waits for the texture build before saving).
 
+PC job queue (sneed, 2026-12-09; tools only, `docs/setup/pcqueue.md`): **PC jobs now go through a queue** that a hidden
+Windows task runs, one job at a time at low priority, waiting for updates and other Unreal or Blender work and for the
+quiet hours (23:30 to 10:00), so a dropped Remote Control session no longer stops or stalls PC work.
+
+Crash landing pods and magnet gauntlets (sneed, 2026-12-09; sim, Unreal, data, Neon models, Stable Audio sounds;
+`crash-landing.md`, `magnet-gauntlets.md`): **Crash Landed now starts in landing pods** (a new Neon model): an opening shot
+where the pods drop out of the sky on fire, brake on four thruster jets and smash into the ground while the ship chunks
+come down ahead as burning meteors, the camera riding beside your pod; on impact the screen goes black for a second and
+fades into the overseer view, then the hatches fall open and everyone steps out 1 to 3 s apart, only then shown on the
+colonist bar and controllable. The pods are **damaged pods**: deconstruct for steel, components and copper. **Magnet
+gauntlets** (research, spacer; Neon model, one on each hand): grab a 5 to 100 kg thing near the crosshair, it floats in
+crackling lightning, fire it as a real projectile (10 kg at 10 m/s, heavier slower, lighter faster, damage by momentum);
+up close against a machine a shock stuns it once, after which that machine has adapted. New sounds for the magnets, the
+impacts by material, the pods and the meteors.
+
 Carry and character details (sneed, 2026-12-09; Unreal, art steps; `weapon-hold.md` "Carrying a body", `hair-physics.md`):
 **a carried person no longer flails, vibrates or jiggles** while you run (one steady hold on the chest, the run's bob eased,
 limbs settle toward the shoulder's motion, nothing else pulls at the body). **The female pubic hair's top edge curves**: 7 mm

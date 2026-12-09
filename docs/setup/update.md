@@ -42,6 +42,9 @@ the PC session, in `C:\Dev\Rim3D`, run
 python tools\update.py
 ```
 
+Queue it through the PC job queue (`docs/setup/pcqueue.md`) so a dropped Remote Control session can't stop it:
+`python C:\Tools\PcQueue\pcqueue.py add --name update --cwd C:\Dev\Rim3D -- python tools\update.py`, then `wait <id>`.
+
 That pulls `main`, builds and runs the changed art steps. **No game launch and no pop-up windows**: never
 run `update-and-play.bat` or `play.bat` for this. It waits by itself if another update holds `update.lock`; never delete
 the lock or start a second one alongside. Respect PC hours (from 10am Queensland time), bedtime (wrapped by 11:30pm) and

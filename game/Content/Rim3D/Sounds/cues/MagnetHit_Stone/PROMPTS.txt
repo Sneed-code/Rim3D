@@ -1,0 +1,13 @@
+MagnetHit_Stone for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 2.0 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 1.2 s, 4 ms fade-in, fade-out; loudness -15 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+MagnetHit_Stone_A.wav <- seed 11  1.19 s  -15.0 LUFS  peak -2.1 dBFS  centroid 3366 Hz  lo<150Hz 0.18
+MagnetHit_Stone_B.wav <- seed 42  1.20 s  -15.2 LUFS  peak -1.4 dBFS  centroid 3229 Hz  lo<150Hz 0.19
+MagnetHit_Stone_C.wav <- seed 7  1.18 s  -15.2 LUFS  peak -1.4 dBFS  centroid 3677 Hz  lo<150Hz 0.18
+
+PROMPT:
+  a large heavy rock thrown hard smashing into a target, deep crunching stone impact, gravel and debris scattering, no music, game sound effect, high quality

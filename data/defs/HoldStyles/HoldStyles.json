@@ -149,6 +149,28 @@
     }
   },
   {
+    "defName": "Hold_Magnet",
+    "label": "magnet gauntlets",
+    "source": "ours (docs/design/magnet-gauntlets.md)",
+    "comment": "sneed 2026-12-09: a magnet gauntlet on each hand. The weapon is the right gauntlet (its origin at the right palm, fingers along +x); `off` is the left palm, 34 cm to its left (-y); both gauntlets are one model (assets/guns.json), the left one already there. Grip Gun so the hands close inside the gauntlets (grip None left them floating off the hands, 2026-12-09 smoke); the pair is centred on the chest: the right palm 17 cm right, the left 17 cm left. Ready: both hands low in front; aim: both arms out in front at chest height, palms forward, the held thing floating 0.9 m ahead of them.",
+    "hands": 2,
+    "grip": "Gun",
+    "attackStyle": "",
+    "main": [0, 0, 0],
+    "off": [0, -34, 0],
+    "offTurn": [0, 0, 0],
+    "stance": "Mixamo/Rifle/A_ProRifleIdle",
+    "aim": "Mixamo/Rifle/A_ProRifleIdleAiming",
+    "fpStance": "Mixamo/Rifle/A_ProRifleIdleAiming",
+    "holster": "Back",
+    "places": {
+      "ready": {"anchor": "Chest", "at": [32, 17, -34], "turn": [0, 0, 0]},
+      "aim": {"anchor": "Shoulder", "at": [44, 0, -8], "turn": [0, 0, 0]},
+      "fpReady": {"anchor": "View", "at": [34, 17, -22], "turn": [0, 0, 0]},
+      "fpAim": {"anchor": "View", "at": [44, 17, -14], "turn": [0, 0, 0]}
+    }
+  },
+  {
     "defName": "Hold_Bow",
     "label": "bow",
     "source": "ours (docs/design/weapon-hold.md)",

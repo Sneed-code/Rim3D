@@ -1,0 +1,12 @@
+Magnet_Equip for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 2.0 s with seeds 42/7/11, best 2 picked by envelope/spectrum score.
+Trimmed to 1.2 s, 4 ms fade-in, fade-out; loudness -20 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Magnet_Equip_A.wav <- seed 7  1.20 s  -21.2 LUFS  peak -2.2 dBFS  centroid 1797 Hz  lo<150Hz 0.39
+Magnet_Equip_B.wav <- seed 42  1.20 s  -21.8 LUFS  peak -1.6 dBFS  centroid 1915 Hz  lo<150Hz 0.42
+
+PROMPT:
+  heavy sci-fi electromagnet gauntlets powering on, a rising electrical hum with clicking relays and a deep magnetic thrum locking in, no music, game sound effect, high quality
