@@ -69,6 +69,9 @@ struct CombatModel {
         std::string throwClip;
         std::string drawClip;
         float drawRate = 1.0f;
+        // ours: the magnet gauntlets (`magnet` block, sneed 2026-12-09, docs/design/magnet-gauntlets.md): a shot grabs, flings
+        // or shocks through CombatSystem's magnet hook instead of firing its projectile.
+        bool magnet = false;
         int magazine = 0;    // rounds; 0 for none (never reloads)
         int reloadTime = 0;  // steps, at the skill where reloadTimeFactorBySkill is 1
         // The player's gun kick per shot of a spray (P2), degrees: up, then to the right. The shot
@@ -534,6 +537,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
             g.cooldown = static_cast<int>(std::lround(def.number("stats.rangedWeaponCooldown")));
             g.burst = std::max(1, static_cast<int>(def.integer("verbs.0.burstShotCount", 1)));
             g.burstGap = static_cast<int>(std::lround(def.number("verbs.0.secondsBetweenBurstShots")));
+            g.magnet = def.has("magnet");
             // sneed's cooldown bursts (docs/design/aiming.md "Cooldown bursts"): three times the shots, half the gap
             // between them (half the cooldown for a gun that fired one), the cooldown counted from the first shot and
             // no reloads. Snipers, bows and launchers (`keepBurst`) keep their shots and gaps.
@@ -1380,6 +1384,11 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
     if (gun == nullptr) {
         return kNoEntity;
     }
+    if (gun->magnet && magnetHook_ && !magnetLaunching_) {
+        // The magnet gauntlets: a held thing is flung (launchMagnet, back through here), else a machine in reach is shocked
+        // or a thing near the aim is grabbed. A grab or a shock fires no projectile.
+        return magnetHook_(pawn, weaponDef, ox, oy, oz, level, startCell, x, y, z, player);
+    }
     const CombatModel::Bullet& bullet = *model_->bullet(gun->projectile);
 
     float dx = x - ox;
@@ -1517,6 +1526,27 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
         events_->push_back(std::move(e));
     }
     return shot;
+}
+
+Entity CombatSystem::launchMagnet(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell,
+                                  float x, float y, float z, float speedScale, float damageFactor, bool player, Rng& rng) {
+    entt::registry& reg = things_.registry();
+    magnetLaunching_ = true;
+    const Entity shot = launch(pawn, weaponDef, ox, oy, oz, level, startCell, x, y, z, 0.0f, rng, 0.0f, 0.0f,
+                               reg.valid(pawn) ? reg.try_get<Posture>(pawn) : nullptr, damageFactor, 1.0f, speedScale, player);
+    magnetLaunching_ = false;
+    return shot;
+}
+
+bool CombatSystem::isMagnet(DefId def) const {
+    const CombatModel::Gun* gun = model_->gun(def);
+    return gun != nullptr && gun->magnet;
+}
+
+float CombatSystem::bulletSpeed(DefId weaponDef) const {
+    const CombatModel::Gun* gun = model_->gun(weaponDef);
+    const CombatModel::Bullet* bullet = gun != nullptr ? model_->bullet(gun->projectile) : nullptr;
+    return bullet != nullptr ? bullet->speed : 0.0f;
 }
 
 float CombatSystem::chargeFactorFor(DefId weaponDef, float seconds) const {

@@ -613,12 +613,23 @@ public:
     float lowestPartHealth(Entity pawn) const;
     /** Share of all its hit points a pawn still has, 0 to 1 (zones: their mean; dead: 0). */
     float wholeHealth(Entity pawn) const;
+    // The magnet gauntlets (docs/design/magnet-gauntlets.md): what an item weighs (its stack), and what the pawn holds.
+    float magnetItemKg(Entity item) const;
+    bool magnetHolding(Entity pawn, Entity* item = nullptr, float* kg = nullptr) const;
+    // Crash landing (docs/design/crash-landing.md): -1 while the pawn waits in its pod, 0..1 through stepping out, 1 out.
+    float podStepOut(Entity pawn) const;
 
 private:
     float pawnMoveFactor(Entity pawn) const;  // see Sim.cpp
     // After movement: sprinters spend stamina (GaitRules sprintStaminaPerSecond), and a sprint that ends starts the
     // breather (docs/design/gait.md).
     void gaitStep();
+    // The magnet gauntlets and the landing pods (SimMagnet.cpp; magnet-gauntlets.md, crash-landing.md).
+    Entity magnetShot(Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x, float y,
+                      float z, bool player);
+    bool magnetPutDown(Entity item, float x, float y, int level);
+    void magnetStep();
+    void podStep();
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();

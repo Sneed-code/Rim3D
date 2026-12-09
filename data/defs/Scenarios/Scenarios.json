@@ -5,7 +5,7 @@
     "colonists": 2, "protagonist": true, "colonistKind": "Human", "lineage": "Baseline", "biome": "TropicalRainforest",
     "siteBiomes": ["TropicalRainforest", "TropicalSwamp"],
     "traitPoints": 10, "colonistAge": 18, "startHour": 7,
-    "landingClearRadiusM": 9, "landingSearchM": 24,
+    "landingClearRadiusM": 9, "landingSearchM": 24, "landingPod": "DamagedPod", "intro": "PodsDown",
     "startingThings": [
       { "thing": "MealSurvivalPack", "count": 50 },
       { "thing": "Silver", "count": 200 },
@@ -17,7 +17,7 @@
       { "thing": "Apparel_Pants", "stuff": "Cloth", "count": 3 }
     ],
     "wreckage": [{ "thing": "ShipChunk", "count": 2, "firstCell": 300 }],
-    "ours": ["wreckage (sneed 2026-12-01: two ship chunks from the crash lie near the landing, to take apart for steel and components)", "colonists", "protagonist", "startingThings", "menu", "menuOrder", "siteBiomes", "description", "traitPoints", "colonistAge", "startHour", "landingClearRadiusM", "landingSearchM",
+    "ours": ["landingPod, intro (sneed 2026-12-09): each colonist comes down in its own landing pod (a DamagedPod) and steps out 1 to 3 s apart; Unreal plays the PodsDown intro (pods and the burning ship chunks falling, docs/design/crash-landing.md)", "wreckage (sneed 2026-12-01: two ship chunks from the crash lie near the landing, to take apart for steel and components)", "colonists", "protagonist", "startingThings", "menu", "menuOrder", "siteBiomes", "description", "traitPoints", "colonistAge", "startHour", "landingClearRadiusM", "landingSearchM",
              "sneed 2026-11-25: land in a cleared area, not in the trees (trees and tall plants cleared 9 m round the landing, grass stays)",
              "sneed 2026-11-21: the player and two human strangers with 50 survival meals, 200 silver, 50 steel, 30 components and a gun",
              "sneed 2026-11-21 (later): you are an amnesiac; everyone lands naked; the cargo pack has cotton trousers and a shirt for all 3 (the pack itself comes later); the strangers are 18; traits from a 10-point pool, no backstories"]

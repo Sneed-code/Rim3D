@@ -1,0 +1,13 @@
+MagnetHit_Crate for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 1.5 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 1.0 s, 4 ms fade-in, fade-out; loudness -16 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+MagnetHit_Crate_A.wav <- seed 42  0.96 s  -16.5 LUFS  peak -1.5 dBFS  centroid 1389 Hz  lo<150Hz 0.20
+MagnetHit_Crate_B.wav <- seed 11  1.00 s  -16.0 LUFS  peak -1.6 dBFS  centroid 1465 Hz  lo<150Hz 0.19
+MagnetHit_Crate_C.wav <- seed 7  0.81 s  -16.4 LUFS  peak -1.4 dBFS  centroid 1554 Hz  lo<150Hz 0.21
+
+PROMPT:
+  a heavy crate thrown hard smashing into a target, a deep thud with a hollow knock and rattling contents, no music, game sound effect, high quality

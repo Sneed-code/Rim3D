@@ -1,4 +1,5 @@
 #include "ColonySim/Save.h"
+#include "ColonySim/Magnet.h"
 
 #include "ColonySim/Genes.h"
 
@@ -543,6 +544,11 @@ struct SaveEntity {
     std::optional<SaveMark> haulMarked;          // section "marks": a chunk marked to be hauled
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
     std::optional<SaveMark> unowned;             // section "owners": not the colony's building
+    std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
+    std::optional<MagnetFlung> magnetFlung;      // section "magnet": a flung thing in the air (it comes down on load)
+    std::optional<SaveMark> magnetAdapted;       // section "magnet": a machine the gauntlets can't stun again
+    std::optional<InPod> inPod;                  // section "magnet": a colonist still in its landing pod (crash-landing.md)
+    std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
 };
 
 // Another map (W5): its tile, when it was made and its whole sim as a save of its own.
@@ -4786,6 +4792,28 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "forbidden", e, &SaveEntity::forbidden, [&](SaveMark&) {});
         saveParts(ar, "haulMarked", e, &SaveEntity::haulMarked, [&](SaveMark&) {});
     });
+    ar.section("magnet", 1, [&] {  // magnet gauntlets and landing pods (magnet-gauntlets.md, crash-landing.md)
+        saveParts(ar, "magnetHold", e, &SaveEntity::magnetHold, [&](MagnetHold& h) {
+            ar.value("item", h.item);
+            ar.value("kg", h.kg);
+        });
+        saveParts(ar, "magnetFlung", e, &SaveEntity::magnetFlung, [&](MagnetFlung& f) {
+            ar.value("x", f.x);
+            ar.value("y", f.y);
+            ar.value("z", f.z);
+            ar.value("level", f.level);
+            ar.value("kg", f.kg);
+        });
+        saveParts(ar, "magnetAdapted", e, &SaveEntity::magnetAdapted, [&](SaveMark&) {});
+        saveParts(ar, "inPod", e, &SaveEntity::inPod, [&](InPod& p) {
+            ar.value("pod", p.pod);
+            ar.value("waitSteps", p.waitSteps);
+            ar.value("stepSteps", p.stepSteps);
+            ar.value("exitX", p.exitX);
+            ar.value("exitY", p.exitY);
+        });
+        saveParts(ar, "podOpen", e, &SaveEntity::podOpen, [&](SaveMark&) {});
+    });
     // New sections go here, at the end.
 }
 
@@ -5040,6 +5068,22 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<Unowned>(e)) {
         out.unowned = SaveMark{};
+    }
+    if (const MagnetHold* hold = reg.try_get<MagnetHold>(e)) {
+        out.magnetHold = *hold;
+    }
+    if (const MagnetFlung* flung = reg.try_get<MagnetFlung>(e)) {
+        out.magnetFlung = *flung;
+        out.magnetFlung->projectile = kNoEntity;  // projectiles aren't saved: it comes down where it was
+    }
+    if (reg.all_of<MagnetAdapted>(e)) {
+        out.magnetAdapted = SaveMark{};
+    }
+    if (const InPod* pod = reg.try_get<InPod>(e)) {
+        out.inPod = *pod;
+    }
+    if (reg.all_of<PodOpen>(e)) {
+        out.podOpen = SaveMark{};
     }
     if (const MovePlan* plan = reg.try_get<MovePlan>(e)) {
         out.movePlan = *plan;
@@ -5529,6 +5573,21 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.unowned) {
         reg.emplace<Unowned>(entity);
+    }
+    if (e.magnetHold) {
+        reg.emplace<MagnetHold>(entity, *e.magnetHold);
+    }
+    if (e.magnetFlung) {
+        reg.emplace<MagnetFlung>(entity, *e.magnetFlung);
+    }
+    if (e.magnetAdapted) {
+        reg.emplace<MagnetAdapted>(entity);
+    }
+    if (e.inPod) {
+        reg.emplace<InPod>(entity, *e.inPod);
+    }
+    if (e.podOpen) {
+        reg.emplace<PodOpen>(entity);
     }
     if (e.movePlan) {
         reg.emplace<MovePlan>(entity, *e.movePlan);

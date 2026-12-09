@@ -109,6 +109,9 @@ public:
 	/** The mesh of a whole building of this def made of this stuff (invalid for none), made if it is new, for the placement ghost of
 	 *  the architect menu (docs/design/orders.md); null if the def has no picture or the subsystem is not built yet. */
 	UStaticMesh* GetWholeMesh(colony::DefId Def, colony::DefId Stuff);
+	/** The model a building is drawn with (its art mesh, without moving parts; else the plain shapes), for stand-ins such as
+	 *  the crash landing's falling pods. Null as GetWholeMesh. */
+	UStaticMesh* GetDrawnMesh(colony::DefId Def, colony::DefId Stuff);
 	/** True if a building of this def is drawn with a real look: its own model (visual.mesh, imported), or drawn on purpose
 	 *  without one (walls and conduits joining their neighbours, things a subsystem of its own draws, floor plans). False
 	 *  when only the stand-in shapes from its parts are drawn, or the def is unknown (the gun range's B spawn menu marks
@@ -120,11 +123,16 @@ public:
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
+	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
+	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */
+	void SetHiddenThings(const TArray<colony::Entity>& Things);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	TSet<uint32> HiddenThings;  // entt ids
+	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
 	{
@@ -143,6 +151,7 @@ private:
 		Off,
 		Working,
 		Fueled,
+		Opened,  // a landing pod whose hatch has blown (ThingView::opened)
 	};
 	struct FMoveRule
 	{

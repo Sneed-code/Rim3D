@@ -1153,7 +1153,10 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 	if (const APlayerController* KeyPC = GetWorld()->GetFirstPlayerController();
 		KeyPC && !ImGui::GetIO().WantTextInput && !(TabsHud && (TabsHud->IsGameMenuBusy() || TabsHud->IsMainMenuOpen())))
 	{
-		if (KeyPC->WasInputKeyJustPressed(EKeys::B) && TabsHud)
+		// Not while the bar is up over the walking view: there B belongs to UHandsOnSubsystem::ToggleBuilding (the build screen,
+		// or the gun range's spawn menu), and toggling the tab here too shut it again the same frame (sneed 2026-12-08: B in
+		// the gun range only hid the interface).
+		if (!bUiOverDirect && Rim3DKeys::WasPressed(KeyPC, ERim3DAction::BuildMode) && TabsHud)
 		{
 			TabsHud->ToggleTab(EHudTab::Build);
 		}

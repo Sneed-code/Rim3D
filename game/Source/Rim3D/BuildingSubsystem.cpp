@@ -553,6 +553,30 @@ UStaticMesh* UBuildingSubsystem::GetWholeMesh(colony::DefId Def, colony::DefId S
 	return LookId >= 0 ? Looks[LookId].All : nullptr;
 }
 
+UStaticMesh* UBuildingSubsystem::GetDrawnMesh(colony::DefId Def, colony::DefId Stuff)
+{
+	const int32 LookId = bBuilt ? GetLook(Def, Stuff) : -1;
+	if (LookId < 0)
+	{
+		return nullptr;
+	}
+	return Looks[LookId].bArt && Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
+}
+
+void UBuildingSubsystem::SetHiddenThings(const TArray<colony::Entity>& Things)
+{
+	TSet<uint32> Wanted;
+	for (const colony::Entity Thing : Things)
+	{
+		Wanted.Add(static_cast<uint32>(entt::to_integral(Thing)));
+	}
+	if (Wanted.Num() != HiddenThings.Num() || !Wanted.Includes(HiddenThings))
+	{
+		HiddenThings = MoveTemp(Wanted);
+		bHiddenChanged = true;
+	}
+}
+
 bool UBuildingSubsystem::HasModel(colony::DefId Def) const
 {
 	const FDefLook* Look = LookOfDef(Def);
@@ -773,7 +797,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				Rule.Clip = UTF8_TO_TCHAR(Def.text((Base + ".clip").c_str()).c_str());
 				const std::string When = Def.text((Base + ".when").c_str(), "always");
 				Rule.When = When == "running" ? EMoveWhen::Running : When == "on" ? EMoveWhen::On : When == "off" ? EMoveWhen::Off
-					: When == "working" ? EMoveWhen::Working : When == "fueled" ? EMoveWhen::Fueled : EMoveWhen::Always;
+					: When == "working" ? EMoveWhen::Working : When == "fueled" ? EMoveWhen::Fueled : When == "opened" ? EMoveWhen::Opened : EMoveWhen::Always;
 				Rule.bLoop = Def.flag((Base + ".loop").c_str());
 				Rule.bHold = Def.flag((Base + ".hold").c_str());
 				Look.MoveRules.Add(Rule);
@@ -1094,6 +1118,10 @@ void UBuildingSubsystem::Refresh()
 	{
 		const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
 		if (View.category == colony::ThingCategory::Pawn)
+		{
+			continue;
+		}
+		if (!HiddenThings.IsEmpty() && HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))))
 		{
 			continue;
 		}
@@ -1727,6 +1755,7 @@ void UBuildingSubsystem::AnimateMoving()
 					case EMoveWhen::Off: bHolds = Power == colony::PowerState::Off; break;
 					case EMoveWhen::Working: bHolds = WorkedAt.Contains(static_cast<uint32>(Slot.Thing)); break;
 					case EMoveWhen::Fueled: bHolds = View->fuel > 0.0f; break;
+					case EMoveWhen::Opened: bHolds = View->opened; break;  // a landing pod's hatch has blown (crash-landing.md)
 					default: break;
 				}
 				float& Since = State.Since[R];
@@ -1967,8 +1996,9 @@ void UBuildingSubsystem::Tick(float DeltaTime)
 	{
 		RebuildAll();
 	}
-	else if (Sim->GetCurrentSnapshot().gameSeconds != LastSeconds)
+	else if (Sim->GetCurrentSnapshot().gameSeconds != LastSeconds || bHiddenChanged)
 	{
+		bHiddenChanged = false;
 		Refresh();
 	}
 	if (bBuilt && DrawActor && Sim->GetCurrentSnapshot().floorChanges != BuiltFloorChanges)
