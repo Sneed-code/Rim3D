@@ -451,7 +451,7 @@ TEST_CASE("Fire: a blast of burn damage starts fires and sets pawns alight, an o
     FireFixture f;
     f.grassPatch(30, 30, 7, 7);
     const Entity pawn = f.sim.things().spawn("Human", CellPos{33, 33, 0});
-    f.sim.submit(ExplodeCommand{33.5f, 33.5f, 2.5f, 20.0f, "Bomb", 0.1f});
+    f.sim.submit(ExplodeCommand{33.5f, 33.5f, 2.5f, 20.0f, "Bomb", 0.1f, ""});
     f.run(2);
     CHECK(f.fire().count() == 0);
     CHECK(!f.fire().pawnBurning(pawn));
@@ -459,7 +459,7 @@ TEST_CASE("Fire: a blast of burn damage starts fires and sets pawns alight, an o
     FireFixture g;
     g.grassPatch(30, 30, 7, 7);
     const Entity victim = g.sim.things().spawn("Human", CellPos{33, 33, 0});
-    g.sim.submit(ExplodeCommand{33.5f, 33.5f, 2.5f, 1.0f, "Burn", 0.1f});
+    g.sim.submit(ExplodeCommand{33.5f, 33.5f, 2.5f, 1.0f, "Burn", 0.1f, ""});
     g.run(2);
     CHECK(g.fire().count() >= 5);
     CHECK(g.fire().burning(CellPos{33, 33, 0}));

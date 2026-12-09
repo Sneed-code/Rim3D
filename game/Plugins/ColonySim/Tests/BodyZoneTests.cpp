@@ -1330,7 +1330,7 @@ TEST_CASE("Dismemberment: a blast a metre from a corpse throws it and tears a pa
     const uint16_t before = sim->health().severed(pawn);
     MESSAGE("severed after the blow " << before);
     const Position at = sim->things().registry().get<Position>(pawn);
-    sim->submit(ExplodeCommand{at.x + 1.0f, at.y, 3.9f, 50.0f, "Bomb", 0.1f});
+    sim->submit(ExplodeCommand{at.x + 1.0f, at.y, 3.9f, 50.0f, "Bomb", 0.1f, ""});
     zoneTestRun(*sim, 60);
     const Position after = sim->things().registry().get<Position>(pawn);
     const float moved = std::hypot(after.x - at.x, after.y - at.y);
@@ -1488,7 +1488,7 @@ TEST_CASE("Blasts: a rocket at people's feet throws them down metres away and te
         const float angle = 6.2831853f * static_cast<float>(i) / static_cast<float>(people);
         const float bx = at.x + 0.8f * std::cos(angle);
         const float by = at.y + 0.8f * std::sin(angle);
-        sim->submit(ExplodeCommand{bx, by, 3.9f, 50.0f, "Bomb", 0.1f});
+        sim->submit(ExplodeCommand{bx, by, 3.9f, 50.0f, "Bomb", 0.1f, ""});
         zoneTestRun(*sim, 90);
         const Position after = sim->things().registry().get<Position>(pawn);
         const float moved = std::hypot(after.x - at.x, after.y - at.y);
@@ -1519,12 +1519,12 @@ TEST_CASE("Dismemberment: rockets on a corpse burst its trunk (smoke gore phase 
         sim->submit(DamagePawnCommand{pawn, "Blunt", 62.0f, zoneTestPart(*sim, pawn, "head")});
         zoneTestRun(*sim, 3);
         Position at = sim->things().registry().get<Position>(pawn);
-        sim->submit(ExplodeCommand{at.x + 1.0f, at.y, 3.9f, 50.0f, "Bomb", 0.1f});
+        sim->submit(ExplodeCommand{at.x + 1.0f, at.y, 3.9f, 50.0f, "Bomb", 0.1f, ""});
         zoneTestRun(*sim, 60);
         int blasts = 0;
         for (; blasts < 4 && !sim->health().gibbed(pawn); ++blasts) {
             at = sim->things().registry().get<Position>(pawn);
-            sim->submit(ExplodeCommand{at.x + 0.3f, at.y, 1.6f, 120.0f, "Bomb", 0.1f});
+            sim->submit(ExplodeCommand{at.x + 0.3f, at.y, 1.6f, 120.0f, "Bomb", 0.1f, ""});
             zoneTestRun(*sim, 18);
         }
         MESSAGE("seed " << seed << ": severed " << sim->health().severed(pawn) << " after " << blasts << " blasts, torso pile "
@@ -1550,7 +1550,7 @@ TEST_CASE("Dismemberment: a rocket a metre from a dressed corpse tears something
         const uint16_t before = sim->health().severed(pawn);
         const Position at = sim->things().registry().get<Position>(pawn);
         const float angle = 6.2831853f * static_cast<float>(i) / 8.0f;
-        sim->submit(ExplodeCommand{at.x + std::cos(angle), at.y + std::sin(angle), 3.9f, 50.0f, "Bomb", 0.1f});
+        sim->submit(ExplodeCommand{at.x + std::cos(angle), at.y + std::sin(angle), 3.9f, 50.0f, "Bomb", 0.1f, ""});
         zoneTestRun(*sim, 10);
         MESSAGE("side " << i << ": severed " << before << " -> " << sim->health().severed(pawn));
         CHECK((sim->health().severed(pawn) != before || sim->health().gibbed(pawn)));

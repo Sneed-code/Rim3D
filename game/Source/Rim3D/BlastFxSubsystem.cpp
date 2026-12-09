@@ -10,6 +10,8 @@
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Engine/OverlapResult.h"
+#include "CollisionQueryParams.h"
 #include "HAL/PlatformTime.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
@@ -22,9 +24,12 @@
 #include "FxArtData.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Floors.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Weather.h"
@@ -53,6 +58,14 @@ namespace
 		TEXT("1 draws every fire's flames (burning ground, bodies, campfires, torches) with the photographed fire flipbook, 0 with the simple cones."), ECVF_Default);
 	TAutoConsoleVariable<int32> GBlastFlipV(TEXT("Blast.FlipV"), 0,
 		TEXT("1 turns the fire and smoke pictures upside down (if the plane mesh's V runs the other way)."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> GBlastGas(TEXT("Blast.Gas"), 1,
+		TEXT("1 draws the sim's smoke and tox gas clouds (docs/design/gas.md), 0 hides them."), ECVF_Default);
+	TAutoConsoleVariable<float> GBlastCraterSeconds(TEXT("Blast.CraterSeconds"), 1800.0f,
+		TEXT("How long a blast's crater rim of churned clods stays, seconds."), ECVF_Default);
+	TAutoConsoleVariable<float> GBlastPush(TEXT("Blast.Push"), 1.0f,
+		TEXT("Scales how hard the blast wave throws loose physics bodies (wreck parts, dropped arrows, props); 0 turns it off."), ECVF_Default);
+	constexpr int32 BlastMaxCraterClods = 2400;
 
 	const TCHAR* const BlastPlanePath = TEXT("/Engine/BasicShapes/Plane.Plane");
 	constexpr int32 BlastMaxScorches = 40;
@@ -127,6 +140,9 @@ void UBlastFxSubsystem::Teardown()
 {
 	Scorches.Reset();
 	ScorchInstances = nullptr;
+	CraterClods.Reset();
+	CraterInstances.Reset();
+	GasDebt.Reset();
 	bLoggedScorchDraw = false;
 	Sprites.Reset();
 	if (Holder)
@@ -370,6 +386,20 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const FVector Centre = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
 	const colony::DefId Type = Event.def;
 	const bool bFire = Type.valid() && Source->GetDefs() && Source->GetDefs()->get(Type).text("mix.sub") == "Fire";
+	// A smoke or tox shell: a pop and a cloud, nothing thrown, no fireball, no scorch (docs/design/gas.md). The cloud that
+	// stays is the sim's gas, drawn each frame by UpdateGas.
+	if (const int32 BurstGas = GasBurstKind(*Source, Event); BurstGas != 0)
+	{
+		if (EnsureScene())
+		{
+			APlayerCameraManager* GasCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+			if (!GasCamera || FVector::Dist(GasCamera->GetCameraLocation(), Centre) <= BlastDrawMetres * 100.0)
+			{
+				SpawnGasBurst(Source->SimToWorld(Event.x, Event.y, Event.cell.level), RadiusM, BurstGas == 2);
+			}
+		}
+		return;
+	}
 	// Ragdolls (corpses, the knocked out) are thrown by it (sneed 2026-11-20: "punt and ragdoll corpses, not cartoonishly
 	// but a decent amount"): a frag grenade throws a body at about 5 m/s, a rocket about 7, a doomsday rocket 9, nothing at
 	// the edge. The sim moves the corpse's place the same way (CombatSystem::explode).
@@ -422,6 +452,8 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 		// And the gibs, organs and guts lying about, lighter still.
 		GorePushRadial(GetWorld(), Centre - FVector(0.0, 0.0, 40.0), static_cast<float>(Reach) + 150.0f, Speed * 1.6f);
+		// And everything else loose that physics moves (wreck parts, dropped arrows and pila, props, debris).
+		PushPhysicsBodies(Centre, Reach + 250.0, Speed);
 	}
 
 	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above.
@@ -450,6 +482,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	// The ground the dust and dirt come off: the terrain under it, or just below the blast if it went off up on something.
 	const double Above = Centre.Z - Ground.Z;
 	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
+	TintForGround(Event.x, Event.y);
 	SpawnBlast(Centre, Floor, RadiusM, bFire);
 	{
 		// The ground leans with the map there (as the debris floor). A molotov leaves a dark stain of burnt fuel, fainter.
@@ -487,6 +520,11 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		if (Centre.Z - OnGround.Z < BlastScorchAirCm)
 		{
 			SpawnScorch(OnGround, Normal, bFire ? RadiusM * 0.9f : RadiusM, bFire ? 0.7f : 1.0f);
+			// A ground burst leaves a crater: its rim of churned earth stays long after the soot fades.
+			if (!bFire && Centre.Z - OnGround.Z < 150.0)
+			{
+				SpawnCrater(OnGround, Normal, RadiusM);
+			}
 		}
 	}
 }
@@ -1188,7 +1226,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 		Smoke.Glow = 0.35f;
 		Smoke.Spin = Random.FRandRange(-8.0f, 8.0f);
 		const float Mix = Random.FRand();
-		Smoke.Tint = FLinearColor::LerpUsingHSV(BlastSoot, BlastDust, Mix * 0.8f);
+		Smoke.Tint = FLinearColor::LerpUsingHSV(BlastSoot, GroundDust, Mix * 0.8f);
 	}
 	// Dirt thrown up from the ground under the blast, falling back as a brown haze.
 	for (int32 I = 0; I < 7; ++I)
@@ -1206,7 +1244,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 		Dirt.Opacity = 0.9f;
 		Dirt.FrameFrom = 0.0f;
 		Dirt.FrameTo = 63.0f;
-		Dirt.Tint = BlastSoil;
+		Dirt.Tint = GroundSoil;
 	}
 	// Jets of soil: a cone of dark earth flung up from the crater in streaks, the first thing a ground blast shows past its
 	// flash, which then rains back down (sneed 2026-11-22: make blasts look high quality).
@@ -1234,7 +1272,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 			Jet.FrameFrom = 2.0f;
 			Jet.FrameTo = 63.0f;
 			Jet.Spin = Random.FRandRange(-40.0f, 40.0f);
-			Jet.Tint = FLinearColor::LerpUsingHSV(BlastSoil, FLinearColor(0.06f, 0.045f, 0.03f), Random.FRand());
+			Jet.Tint = FLinearColor::LerpUsingHSV(GroundSoil, FLinearColor(0.06f, 0.045f, 0.03f), Random.FRand());
 		}
 	}
 	// The shock wave: a ring of dust racing out along the ground and stopping a few metres out.
@@ -1254,7 +1292,36 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 		Dust.Life = Random.FRandRange(2.5f, 4.0f);
 		Dust.FadeIn = 0.05f;
 		Dust.Opacity = 0.55f;
-		Dust.Tint = BlastDust;
+		Dust.Tint = GroundDust;
+	}
+	// The dust wall (sneed 2026-12-09: "photo realism and physics"): what the shock wave lifts off the ground doesn't stop at
+	// the ring, it rolls on outward as a low wall of churning dust in the ground's colour, billowing taller as it slows, then
+	// hangs and drifts away on the wind. Two waves: the fast front and a slower, denser body behind it.
+	for (int32 Wave = 0; Wave < 2; ++Wave)
+	{
+		const int32 Count = FMath::Clamp(FMath::RoundToInt((Wave == 0 ? 22.0f : 16.0f) * Root), 12, 48);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			FSprite& Wall = Add(EKind::Smoke);
+			const float Angle = (I + Random.FRandRange(-0.4f, 0.4f)) / Count * 2.0f * PI;
+			const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+			Wall.Age = Wave == 0 ? -Random.FRandRange(0.02f, 0.08f) : -Random.FRandRange(0.15f, 0.35f);
+			Wall.Position = Ground + Out * (60.0f + 30.0f * Wave) * S + FVector(0.0, 0.0, 35.0 + 20.0 * Wave);
+			Wall.Velocity = Out * (Wave == 0 ? Random.FRandRange(900.0f, 1300.0f) : Random.FRandRange(450.0f, 700.0f)) * Root +
+							FVector(0.0, 0.0, Random.FRandRange(20.0f, 90.0f));
+			Wall.Drag = Wave == 0 ? 1.6f : 1.2f;
+			Wall.Gravity = -12.0f;
+			Wall.Wind = 0.8f;
+			Wall.StartCm = (Wave == 0 ? 110.0f : 160.0f) * S;
+			Wall.EndCm = Random.FRandRange(420.0f, 620.0f) * Root * (Wave == 0 ? 1.0f : 1.2f);
+			Wall.Life = Random.FRandRange(6.0f, 10.0f) * (Wave == 0 ? 1.0f : 1.3f);
+			Wall.FadeIn = 0.08f;
+			Wall.Opacity = Wave == 0 ? 0.5f : 0.62f;
+			Wall.Spin = Random.FRandRange(-10.0f, 10.0f);
+			Wall.FrameFrom = Random.FRandRange(0.0f, 8.0f);
+			Wall.Tint = FLinearColor::LerpUsingHSV(GroundDust, GroundSoil, Random.FRand() * 0.4f);
+			++SurgePuffs;
+		}
 	}
 	// Heat shimmer: a ring of bent light swelling out in a third of a second.
 	{
@@ -2139,6 +2206,355 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Gas, the blast wave on loose bodies, the ground's colours and craters (sneed 2026-12-09).
+
+int32 UBlastFxSubsystem::GasBurstKind(const USimSubsystem& Source, const colony::Event& Event)
+{
+	if (Event.type != colony::EventType::Explosion || !Event.struckDef.valid() || !Source.GetDefs())
+	{
+		return 0;
+	}
+	const std::string Gas = Source.GetDefs()->get(Event.struckDef).text("explosion.gas");
+	return Gas == "ToxGas" ? 2 : Gas == "Smoke" ? 1 : 0;
+}
+
+void UBlastFxSubsystem::SpawnGasBurst(const FVector& Ground, float RadiusM, bool bTox)
+{
+	++GasBursts;
+	const float S = FMath::Clamp(RadiusM / 1.9f, 0.5f, 3.0f);
+	const FLinearColor Light = bTox ? FLinearColor(0.42f, 0.45f, 0.15f) : FLinearColor(0.66f, 0.66f, 0.64f);
+	const FLinearColor Dark = bTox ? FLinearColor(0.26f, 0.3f, 0.08f) : FLinearColor(0.5f, 0.5f, 0.49f);
+	// The canister's pop: a small hot puff and a few bits of casing.
+	{
+		FSprite& Pop = Add(EKind::Fire);
+		Pop.Position = Ground + FVector(0.0, 0.0, 35.0);
+		Pop.StartCm = 50.0f;
+		Pop.EndCm = 110.0f;
+		Pop.Life = 0.22f;
+		Pop.FadeIn = 0.0f;
+		Pop.FrameTo = 10.0f;
+		Pop.FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread()) * 0.5f;
+		Pop.Tint = BlastSoot;
+	}
+	for (int32 I = 0; I < 8; ++I)
+	{
+		FSprite& Bit = Add(EKind::Spark);
+		FVector Dir = Random.VRand();
+		Dir.Z = FMath::Abs(Dir.Z) * 0.7f + 0.2f;
+		Bit.Position = Ground + FVector(0.0, 0.0, 25.0);
+		Bit.Velocity = Dir.GetSafeNormal() * Random.FRandRange(300.0f, 700.0f);
+		Bit.Gravity = 980.0f;
+		Bit.Drag = 1.0f;
+		Bit.Life = Random.FRandRange(0.5f, 0.9f);
+		Bit.StartCm = Bit.EndCm = 2.0f;
+		Bit.FireGain = 1.0f;
+		Bit.FadeIn = 0.0f;
+	}
+	// The gas jetting out of the burst canister, low along the ground, and stopping round the blast's edge.
+	const int32 Jets = FMath::RoundToInt(14.0f * FMath::Sqrt(S));
+	for (int32 I = 0; I < Jets; ++I)
+	{
+		FSprite& Jet = Add(EKind::Smoke);
+		const float Angle = (I + Random.FRandRange(-0.4f, 0.4f)) / Jets * 2.0f * PI;
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		Jet.Position = Ground + Out * 20.0f + FVector(0.0, 0.0, 30.0);
+		Jet.Velocity = Out * Random.FRandRange(500.0f, 850.0f) * S + FVector(0.0, 0.0, Random.FRandRange(30.0f, 120.0f));
+		Jet.Drag = 2.6f;
+		Jet.Gravity = bTox ? 8.0f : -10.0f;
+		Jet.Wind = 0.5f;
+		Jet.StartCm = 60.0f;
+		Jet.EndCm = Random.FRandRange(240.0f, 320.0f) * FMath::Sqrt(S);
+		Jet.Life = Random.FRandRange(3.5f, 5.5f);
+		Jet.FadeIn = 0.04f;
+		Jet.Opacity = 0.75f;
+		Jet.Spin = Random.FRandRange(-15.0f, 15.0f);
+		Jet.Tint = FLinearColor::LerpUsingHSV(Light, Dark, Random.FRand());
+	}
+	// And billowing up over the canister, thick at first.
+	for (int32 I = 0; I < 8; ++I)
+	{
+		FSprite& Billow = Add(EKind::Smoke);
+		Billow.Age = -Random.FRandRange(0.0f, 0.5f);
+		Billow.Position = Ground + FVector(Random.FRandRange(-40.0f, 40.0f), Random.FRandRange(-40.0f, 40.0f), 40.0f);
+		Billow.Velocity = FVector(Random.FRandRange(-60.0f, 60.0f), Random.FRandRange(-60.0f, 60.0f), Random.FRandRange(60.0f, 140.0f));
+		Billow.Drag = 1.0f;
+		Billow.Gravity = bTox ? 10.0f : -15.0f;
+		Billow.Wind = 0.6f;
+		Billow.StartCm = 90.0f;
+		Billow.EndCm = Random.FRandRange(260.0f, 360.0f) * FMath::Sqrt(S);
+		Billow.Life = Random.FRandRange(4.0f, 6.0f);
+		Billow.FadeIn = 0.1f;
+		Billow.Opacity = 0.8f;
+		Billow.Spin = Random.FRandRange(-8.0f, 8.0f);
+		Billow.Tint = FLinearColor::LerpUsingHSV(Light, Dark, Random.FRand());
+	}
+}
+
+void UBlastFxSubsystem::UpdateGas(float DeltaTime)
+{
+	GasCellsDrawn = 0;
+	USimSubsystem* Source = Bridge.Get();
+	if (!Source || DeltaTime <= 0.0f || GBlastGas.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const colony::Snapshot& Snap = Source->GetCurrentSnapshot();
+	if (Snap.gas.empty())
+	{
+		GasDebt.Reset();
+		return;
+	}
+	APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+	const FVector CameraAt = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
+	// Leave room for blasts: the clouds take at most 60% of the sprite budget.
+	const int32 Cap = GBlastMaxSprites.GetValueOnGameThread() * 6 / 10;
+	TMap<int32, float> Next;
+	Next.Reserve(static_cast<int32>(Snap.gas.size()) * 2);
+	for (const colony::GasView& Cell : Snap.gas)
+	{
+		const FVector Ground = Source->SimToWorld(static_cast<float>(Cell.cell.x) + 0.5f, static_cast<float>(Cell.cell.y) + 0.5f, 0);
+		if (Camera && FVector::DistSquared(CameraAt, Ground) > FMath::Square(250.0 * 100.0))
+		{
+			continue;
+		}
+		++GasCellsDrawn;
+		for (int32 Kind = 0; Kind < 2; ++Kind)
+		{
+			const bool bTox = Kind == 1;
+			const float Density = static_cast<float>(bTox ? Cell.tox : Cell.smoke) / 255.0f;
+			if (Density < 0.02f)
+			{
+				continue;
+			}
+			const int32 Key = (Cell.cell.y * 4096 + Cell.cell.x) * 2 + Kind;
+			float Debt = GasDebt.FindRef(Key);
+			// About two puffs alive over a full cell, fewer as it thins; each lives 4 to 6 s.
+			const float Life = bTox ? 5.0f : 4.5f;
+			const int32 Make = Sprites.Num() < Cap ? BlastTake((bTox ? 1.6f : 2.0f) * FMath::Sqrt(Density) / Life, DeltaTime, Debt) : 0;
+			Next.Add(Key, Debt);
+			for (int32 I = 0; I < Make; ++I)
+			{
+				FSprite& Puff = Add(EKind::Smoke);
+				Puff.Position = Ground + FVector(Random.FRandRange(-55.0f, 55.0f), Random.FRandRange(-55.0f, 55.0f),
+										   bTox ? Random.FRandRange(25.0f, 90.0f) : Random.FRandRange(40.0f, 160.0f));
+				Puff.Velocity = FVector(Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(0.0f, bTox ? 10.0f : 22.0f));
+				Puff.Drag = 0.8f;
+				// Tox gas is heavy and hugs the ground; smoke lifts a little.
+				Puff.Gravity = bTox ? 4.0f : -6.0f;
+				Puff.Wind = 0.35f;
+				Puff.StartCm = Random.FRandRange(140.0f, 190.0f);
+				Puff.EndCm = Random.FRandRange(240.0f, 320.0f);
+				Puff.Life = Life * Random.FRandRange(0.85f, 1.2f);
+				Puff.FadeIn = Puff.Life * 0.3f;
+				Puff.Opacity = (bTox ? 0.12f + 0.4f * FMath::Sqrt(Density) : 0.15f + 0.55f * FMath::Sqrt(Density));
+				Puff.Spin = Random.FRandRange(-6.0f, 6.0f);
+				// A slow stretch of the flipbook from its middle: a puff already formed, churning gently.
+				Puff.FrameFrom = Random.FRandRange(14.0f, 30.0f);
+				Puff.FrameTo = Puff.FrameFrom + Random.FRandRange(14.0f, 24.0f);
+				Puff.Tint = bTox ? FLinearColor::LerpUsingHSV(FLinearColor(0.42f, 0.45f, 0.15f), FLinearColor(0.27f, 0.31f, 0.09f), Random.FRand())
+								 : FLinearColor::LerpUsingHSV(FLinearColor(0.68f, 0.68f, 0.66f), FLinearColor(0.52f, 0.52f, 0.51f), Random.FRand());
+				++GasPuffs;
+			}
+		}
+	}
+	GasDebt = MoveTemp(Next);
+}
+
+void UBlastFxSubsystem::PushPhysicsBodies(const FVector& Centre, double Reach, float Speed)
+{
+	const float Scale = FMath::Max(0.0f, GBlastPush.GetValueOnGameThread());
+	UWorld* World = GetWorld();
+	if (!World || Scale <= 0.0f || Reach <= 0.0)
+	{
+		return;
+	}
+	TArray<FOverlapResult> Hits;
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objects.AddObjectTypesToQuery(ECC_Destructible);
+	Objects.AddObjectTypesToQuery(ECC_Vehicle);
+	World->OverlapMultiByObjectType(Hits, Centre, FQuat::Identity, Objects, FCollisionShape::MakeSphere(static_cast<float>(Reach)),
+		FCollisionQueryParams(SCENE_QUERY_STAT(BlastPush), false));
+	TSet<UPrimitiveComponent*> Done;
+	const FVector Origin = Centre - FVector(0.0, 0.0, 40.0);
+	for (const FOverlapResult& Hit : Hits)
+	{
+		UPrimitiveComponent* Body = Hit.GetComponent();
+		if (!Body || Done.Contains(Body) || !Body->IsSimulatingPhysics())
+		{
+			continue;
+		}
+		const AActor* Owner = Body->GetOwner();
+		// Bodies and severed pieces were thrown above, by their own rules.
+		if (Cast<ASimPawnActor>(Owner) || Cast<ASeveredPieceActor>(Owner))
+		{
+			continue;
+		}
+		Done.Add(Body);
+		const FVector Offset = Body->GetComponentLocation() - Origin;
+		const float Falloff = FMath::Clamp(1.0f - static_cast<float>(Offset.Size() / Reach), 0.0f, 1.0f);
+		if (Falloff <= 0.0f)
+		{
+			continue;
+		}
+		// The same push of air moves a light thing fast and a heavy one hardly at all: a person-sized 70 kg is thrown as a
+		// body is, an arrow up to half again as fast, a vehicle barely rocks.
+		const float Mass = FMath::Max(Body->GetMass(), 0.05f);
+		const float Share = FMath::Clamp(70.0f / Mass, 0.02f, 1.5f);
+		const FVector Out = (Offset.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector) + FVector(0.0, 0.0, 0.5)).GetSafeNormal();
+		Body->AddImpulse(Out * Speed * Share * Falloff * Scale, NAME_None, true);
+		Body->AddAngularImpulseInDegrees(Random.VRand() * 540.0f * Share * Falloff * Scale, NAME_None, true);
+		++BodiesPushed;
+	}
+}
+
+void UBlastFxSubsystem::TintForGround(float MapX, float MapY)
+{
+	GroundDust = BlastDust;
+	GroundSoil = BlastSoil;
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (!Sim)
+	{
+		return;
+	}
+	const colony::CellPos Cell{FMath::FloorToInt32(MapX), FMath::FloorToInt32(MapY), 0};
+	if (!Sim->map().inBounds(Cell))
+	{
+		return;
+	}
+	EImpactDust Dust = EImpactDust::Soil;
+	if (Sim->floors().at(Cell).valid())
+	{
+		Dust = EImpactDust::Stone;
+	}
+	else
+	{
+		switch (Sim->map().terrain(Cell))
+		{
+			case colony::Terrain::Sand: Dust = EImpactDust::Sand; break;
+			case colony::Terrain::Rock:
+			case colony::Terrain::RoughStone: Dust = EImpactDust::Stone; break;
+			case colony::Terrain::Water:
+			case colony::Terrain::ShallowWater: Dust = EImpactDust::Water; break;
+			case colony::Terrain::Marsh:
+			case colony::Terrain::Mud: Dust = EImpactDust::Mud; break;
+			default: break;
+		}
+	}
+	if (Dust == EImpactDust::Soil)
+	{
+		return;
+	}
+	const FImpactDustLook Look = BlastImpactLook(Dust);
+	// The blast's dust is darker than a bullet's puff (soot and churned earth in it).
+	GroundDust = FLinearColor::LerpUsingHSV(Look.Dust, BlastDust, 0.25f);
+	GroundSoil = FLinearColor::LerpUsingHSV(Look.Grit, BlastSoil, 0.25f);
+}
+
+int32 UBlastFxSubsystem::GetCraterClods() const
+{
+	return CraterClods.Num();
+}
+
+void UBlastFxSubsystem::SpawnCrater(const FVector& Ground, const FVector& Normal, float RadiusM)
+{
+	UShooterFeelSubsystem* Feel = GetWorld() ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr;
+	if (!Feel || !Holder)
+	{
+		return;
+	}
+	const TArray<TObjectPtr<UStaticMesh>>& Meshes = Feel->GetClodMeshes();
+	if (Meshes.IsEmpty())
+	{
+		return;
+	}
+	while (CraterInstances.Num() < Meshes.Num())
+	{
+		UInstancedStaticMeshComponent* Clods = NewObject<UInstancedStaticMeshComponent>(Holder);
+		Clods->SetStaticMesh(Meshes[CraterInstances.Num()]);
+		Clods->SetMobility(EComponentMobility::Movable);
+		Clods->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Clods->SetCanEverAffectNavigation(false);
+		Clods->SetCastShadow(true);
+		Clods->RegisterComponent();
+		Clods->AttachToComponent(Holder->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
+		CraterInstances.Add(Clods);
+	}
+	const float S = FMath::Clamp(RadiusM / 1.9f, 0.4f, 4.0f);
+	const float Root = FMath::Sqrt(S);
+	const FQuat Lean = FRotationMatrix::MakeFromZ(Normal).ToQuat();
+	const float RimCm = 45.0f * Root + 25.0f;
+	// The rim: churned earth thrown up round the pit, lumps bigger toward the middle of the ring, a few flung out past it.
+	const int32 Count = FMath::Clamp(FMath::RoundToInt(28.0f * Root), 16, 70);
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const bool bThrown = I >= Count - Count / 5;
+		const float Angle = Random.FRandRange(0.0f, 2.0f * PI);
+		const float Dist = bThrown ? RimCm * Random.FRandRange(1.3f, 2.6f) : RimCm * Random.FRandRange(0.8f, 1.2f);
+		const FVector Local(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, 0.0f);
+		const float Size = (bThrown ? Random.FRandRange(0.8f, 1.8f) : Random.FRandRange(1.8f, 4.0f)) * Root;
+		FCraterClod Clod;
+		Clod.Mesh = Random.RandRange(0, Meshes.Num() - 1);
+		// Mostly the soil shapes (the last meshes are stones).
+		if (Clod.Mesh >= Meshes.Num() - 2 && Random.FRand() < 0.6f)
+		{
+			Clod.Mesh = Random.RandRange(0, FMath::Max(0, Meshes.Num() - 3));
+		}
+		const FVector At = Ground + Lean.RotateVector(Local) - Normal * (2.0f * Size);
+		Clod.Where = FTransform(Lean * FQuat(FVector::UpVector, Random.FRandRange(0.0f, 2.0f * PI)), At,
+			FVector(Size * Random.FRandRange(1.0f, 1.6f), Size * Random.FRandRange(0.8f, 1.3f), Size * Random.FRandRange(0.45f, 0.75f)));
+		CraterClods.Add(Clod);
+	}
+	while (CraterClods.Num() > BlastMaxCraterClods)
+	{
+		CraterClods.RemoveAt(0);
+	}
+	bCratersDirty = true;
+}
+
+void UBlastFxSubsystem::UpdateCraters(float DeltaTime)
+{
+	if (CraterInstances.IsEmpty())
+	{
+		return;
+	}
+	const float Seconds = FMath::Max(GBlastCraterSeconds.GetValueOnGameThread(), 1.0f);
+	const int32 Before = CraterClods.Num();
+	for (FCraterClod& Clod : CraterClods)
+	{
+		Clod.Age += DeltaTime;
+	}
+	CraterClods.RemoveAll([Seconds](const FCraterClod& Clod) { return Clod.Age >= Seconds; });
+	if (!bCratersDirty && Before == CraterClods.Num())
+	{
+		return;
+	}
+	bCratersDirty = false;
+	TArray<TArray<FTransform>> ByMesh;
+	ByMesh.SetNum(CraterInstances.Num());
+	for (const FCraterClod& Clod : CraterClods)
+	{
+		if (ByMesh.IsValidIndex(Clod.Mesh))
+		{
+			ByMesh[Clod.Mesh].Add(Clod.Where);
+		}
+	}
+	for (int32 I = 0; I < CraterInstances.Num(); ++I)
+	{
+		if (UInstancedStaticMeshComponent* Clods = CraterInstances[I])
+		{
+			Clods->ClearInstances();
+			if (!ByMesh[I].IsEmpty())
+			{
+				Clods->AddInstances(ByMesh[I], false, true);
+			}
+		}
+	}
+}
+
 int32 UBlastFxSubsystem::GetSmokeAlive() const
 {
 	int32 Count = 0;
@@ -2423,5 +2839,7 @@ void UBlastFxSubsystem::Tick(float DeltaTime)
 	UpdateSprites(Step, Wind);
 	UpdateLight(Step);
 	UpdateScorches(Step);
+	UpdateCraters(Step);
+	UpdateGas(Step);
 	UpdateFluid(Step);
 }

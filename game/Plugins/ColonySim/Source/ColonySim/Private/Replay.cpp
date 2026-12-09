@@ -446,6 +446,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 j["damage"] = static_cast<double>(c.damage);
                 j["damageType"] = c.damageType;
                 j["penetration"] = static_cast<double>(c.penetration);
+                if (!c.projectile.empty()) {
+                    j["projectile"] = c.projectile;
+                }
             } else if constexpr (std::is_same_v<Type, StartRaidCommand>) {
                 j["faction"] = c.faction;
                 j["points"] = static_cast<double>(c.points);
@@ -1576,6 +1579,9 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         c.x = (*point)[0].get<float>();
         c.y = (*point)[1].get<float>();
+        if (const auto shell = j.find("projectile"); shell != j.end() && shell->is_string()) {
+            c.projectile = shell->get<std::string>();
+        }
         out.command = c;
     } else if (type == "Climb") {
         ClimbCommand c;

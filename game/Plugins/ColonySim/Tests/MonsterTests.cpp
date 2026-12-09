@@ -217,7 +217,7 @@ TEST_CASE("Monsters: a destroyed mound leaves 30 jelly, and a mound takes no mor
     CHECK(monsterJelly(*sim) <= 60);  // 40 cap plus at most one batch that came in as the cap was checked
     CHECK(monsterJelly(*sim) >= 20);
     const int before = monsterJelly(*sim);
-    sim->submit(ExplodeCommand{60.5f, 60.5f, 1.9f, 400.0f, "Bomb", 0.1f});  // a blast kills it inside a step
+    sim->submit(ExplodeCommand{60.5f, 60.5f, 1.9f, 400.0f, "Bomb", 0.1f, ""});  // a blast kills it inside a step
     sim->stepMany(3);
     CHECK(monsterJelly(*sim) == before + 30);
     CHECK(sim->monsters().hiveCount() == 0);
