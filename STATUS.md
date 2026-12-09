@@ -2,7 +2,7 @@
 
 Updated 2026-12-09.
 
-Realistic stumps (sneed, 2026-12-09; art steps `garments-fit`, `makehuman-garments`, `blood-art`, Unreal; `body-health.md`
+Realistic stumps (sneed, 2026-12-09; art steps `stumps-fit`, `makehuman-garments`, `blood-art`, Unreal; `body-health.md`
 "Authored stump ends"): **a cut-off arm, leg or head leaves a rounded, fitted stump** instead of a flat red lid: made once
 per body in Blender for each place the game cuts (shoulder, elbow, hip, knee, neck), it sits over the end of the body's
 own rounded stump, a low lumpy dome of cut muscle with a thin rim of fat and skin edge, the joint's glossy cartilage end

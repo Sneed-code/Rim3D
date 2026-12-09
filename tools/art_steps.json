@@ -64,10 +64,9 @@
     },
     {
       "name": "garments-fit",
-      "what": "Fit the MakeHuman clothes, the artificial limbs and the stump ends to the creator's bodies in Blender",
+      "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "assets/makehuman_garments.json",
-                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
-                 "tools/makehuman/mh_stumps.py"],
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
               "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
       "after": ["creator-bodies"],
@@ -278,10 +277,18 @@
       "run": [{"commandlet": "MetaHumanEyes", "args": ["-nullrhi"]}]
     },
     {
+      "name": "stumps-fit",
+      "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
+      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py"],
+      "after": ["creator-bodies"],
+      "needs": ["blender"],
+      "run": [{"python": ["tools/makehuman/mh_stumps_fit.py"]}]
+    },
+    {
       "name": "makehuman-garments",
-      "what": "Bring the fitted clothes and artificial limbs into the game",
+      "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
       "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
-      "after": ["garments-fit"],
+      "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
     },

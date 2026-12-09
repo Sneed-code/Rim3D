@@ -1,6 +1,5 @@
-# Fits every garment in assets/makehuman_garments.json, every artificial limb in assets/makehuman_limbs.json (from the
-# Codex folder; docs/design/artificial-limbs.md) and the stump ends for the game's cuts (mh_stumps.py), to the character
-# creator's bases and writes each as an FBX of its
+# Fits every garment in assets/makehuman_garments.json, and every artificial limb in assets/makehuman_limbs.json (from the
+# Codex folder; docs/design/artificial-limbs.md), to the character creator's bases and writes each as an FBX of its
 # own, with the base's body-shape morphs (docs/design/clothes-draw.md "MakeHuman bodies"):
 #   game/Saved/MakeHuman/<Base>/Garments/<Garment>/<Garment>.fbx (+ materials.json)
 # Like mh_creator.py, a morph is the difference between the base and a variant build with one slider changed, but only
@@ -77,7 +76,6 @@ def main():
         cfg["garments"] = garments
         cfg["garments_only"] = True
         cfg.update(limbs_config())
-        cfg["stumps"] = True  # the stump ends for the game's cuts (mh_stumps.py)
         cfg["garments_out"] = os.path.join(REPO, "game", "Saved", "MakeHuman", name, "Garments")
         cfg["out"] = os.path.join(work, "_base", "_base.fbx")
         garments_dir = cfg["garments_out"]

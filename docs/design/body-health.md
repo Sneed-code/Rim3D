@@ -352,7 +352,7 @@ torsos, whole-corpse gibs) was never merged.
   ends in a band of torn, blood-soaked cloth at the limb's own width (spread wider it read as a loose hoop), and the whole face stands out past the cut by as much as any of the pawn's meshes still bulges there (skin weighted partly to both sides of the cut ends in a rounded dome, which hid the meat in the PC pictures; measured once per cut from the meshes' skin weights, logged as "bulges N cm"), the soaked cloth or skin hanging back over the gap. Where that can't be measured, a clothed limb uses `Gore.ClothLift` (0.25) radii. Without `M_Gore` (BloodArt not run) the caps draw in the blood drops' red.
 - **Authored stump ends** (sneed, 2026-12-09: "realistic dismember stumps"; flat caps looked bad at round joints like
   the shoulder and hip). On a MakeHuman body the body's side of a cut no longer gets the procedural cap: it gets a stump
-  end made once per body in Blender (`tools/makehuman/mh_stumps.py`, art step `garments-fit`, imported by
+  end made once per body in Blender (`tools/makehuman/mh_stumps.py`, art step `stumps-fit`, imported by
   `makehuman-garments` as `SK_MHG_<base>_Stump_<Cut>_<L|R>`; cuts Shoulder, Elbow, Hip, Knee and Neck, the game's five).
   It is built on the body folded exactly as the sever node folds it (in the rest pose), which already rounds off over
   the joint into a small flat face; the stump end is a low lumpy dome of cut muscle over that face, a thin rim of fat and
