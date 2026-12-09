@@ -226,8 +226,11 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			const double FaceX = State->Dir > 0 ? static_cast<double>(State->ObstacleX) : static_cast<double>(State->ObstacleX + 1);
 			const double TopZ = State->StartZ + 300.0;
 			// Only the phase's own wall: the slow run goes on to the next wall and climbs it too (PC smoke 2026-12-09
-			// measured that climb against the first face, 7 m off). The first 0.1 s is still the run's pose blending out.
+			// measured that climb against the first face, 7 m off). 
 			const bool bThisWall = FMath::Abs(static_cast<double>(Seen->x) - FaceX) < 1.5;
+			// The run's pose blends out over the reach's blend-in (UpdateWallClimb: half the reach, 0.12 to 0.35 s); at 12 fps
+			// a frame of it still swings a foot to the face (PC smoke 2026-12-09: 10 cm at 0.17 s, 4 cm at 85 fps).
+			const float BlendIn = FMath::Clamp(Seen->traverse.catchSeconds * 0.5f, 0.12f, 0.35f);
 			for (const TCHAR* Bone : {TEXT("hand_l"), TEXT("hand_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("head"), TEXT("spine_03")})
 			{
 				if (A->GetBody()->GetBoneIndex(FName(Bone)) == INDEX_NONE)
@@ -235,7 +238,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 					continue;
 				}
 				const FVector At = A->GetBody()->GetSocketLocation(FName(Bone));
-				if (!bThisWall || Seen->traverse.time < 0.1f || At.Z > TopZ - 5.0)
+				if (!bThisWall || Seen->traverse.time < BlendIn || At.Z > TopZ - 5.0)
 				{
 					continue;  // over the top: on it, not in it
 				}

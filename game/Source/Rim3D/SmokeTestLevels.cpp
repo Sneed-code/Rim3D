@@ -18,11 +18,13 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
@@ -269,6 +271,28 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		{
 			Fail(TEXT("house: no open ground for the house north of the protagonist"));
 			return;
+		}
+		// The ground from the protagonist to the house's far side cleared of plants and loose things, and the other colonists
+		// gone: a scattered bush by the foot of the stairs kept the walk from the stairs (PC smoke 2026-12-09, "Cut bush").
+		{
+			const colony::Sim& Sim = *B->GetSim();
+			for (const auto [E, Pos, Kind] : Sim.things().registry().view<const colony::Position, const colony::Thing>().each())
+			{
+				(void)Kind;
+				if (E == State->Me || !Sim.things().spawned(E))
+				{
+					continue;
+				}
+				const int32 CX = FMath::FloorToInt32(Pos.x);
+				const int32 CY = FMath::FloorToInt32(Pos.y);
+				const bool bInWay = Pos.level == 0 && CX >= State->Site.x - 2 && CX <= State->Site.x + LevelsSiteW + 1 &&
+					CY >= From.y - 2 && CY <= State->Site.y + LevelsSiteH + 1;
+				if (bInWay || Sim.things().registry().all_of<colony::Colonist>(E))
+				{
+					B->Submit(colony::DestroyThingCommand{E});
+				}
+			}
+			B->StepOnce();
 		}
 		State->Low = At(9, 1);
 		State->High = At(9, 5, 1);
