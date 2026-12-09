@@ -3735,6 +3735,33 @@
   "WeldingMask": {
    "kind": "gun",
    "def": "WeldingMask"
+  },
+  "LandingPod": {
+   "kind": "building",
+   "def": "DamagedPod",
+   "parts": [
+    "Hatch",
+    "LegN",
+    "LegE",
+    "LegS",
+    "LegW"
+   ]
+  },
+  "Gun_MagnetGauntlets": {
+   "kind": "gun",
+   "parts": [
+    "Rotor_R",
+    "Rotor_L"
+   ],
+   "placeGroup": {
+    "suffix": "_L",
+    "anchor": "Gauntlet_L",
+    "at": [
+     0,
+     0.34,
+     0
+    ]
+   }
   }
  },
  "buildings": [
@@ -9708,6 +9735,72 @@
     "fbx": "assets/raw/codex/WeldingMask/WeldingMask_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WeldingMask",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DamagedPod",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LandingPod",
+    "fbx": "assets/raw/codex/LandingPod/LandingPod_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LandingPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DamagedPod",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LandingPod_Hatch",
+    "fbx": "assets/raw/codex/LandingPod/LandingPod_Hatch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LandingPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DamagedPod",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LandingPod_LegN",
+    "fbx": "assets/raw/codex/LandingPod/LandingPod_LegN_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LandingPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DamagedPod",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LandingPod_LegE",
+    "fbx": "assets/raw/codex/LandingPod/LandingPod_LegE_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LandingPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DamagedPod",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LandingPod_LegS",
+    "fbx": "assets/raw/codex/LandingPod/LandingPod_LegS_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LandingPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "DamagedPod",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LandingPod_LegW",
+    "fbx": "assets/raw/codex/LandingPod/LandingPod_LegW_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LandingPod",
     "normalOpenGL": true
    }
   }

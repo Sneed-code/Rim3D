@@ -1,0 +1,6 @@
+[
+  {"defName": "Magnet_Fling", "parent": "BulletBase", "label": "flung thing", "source": "ours",
+   "visual": {"sound": {"flyby": "Magnet_Flyby"}, "payload": true},
+   "projectile": {"damageDef": "Blunt", "damageAmountBase": 24, "armorPenetrationBase": 0.05, "stoppingPower": 2.0, "speed": 0.15713},
+   "ours": ["the whole def (sneed 2026-12-09, docs/design/magnet-gauntlets.md): the magnet gauntlets' flung thing; Unreal draws the thing itself (`payload`)", "projectile.speed: 14.1 m/s with tuning.json's x3, the 5 kg (lightest) thing's speed; heavier things leave slower (Magnet.h)", "projectile.damageAmountBase: 24 (12 after tuning's half) for a 10 kg thing at 10 m/s, times its momentum / 100 kg m/s: 5 kg 8.5, 10 kg 12, 50 kg 27, 100 kg 38 (a bolt-action rifle does 9)"]}
+]

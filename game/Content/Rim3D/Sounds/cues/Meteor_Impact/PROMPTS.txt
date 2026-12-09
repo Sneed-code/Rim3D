@@ -1,0 +1,13 @@
+Meteor_Impact for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 4.0 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 3.5 s, 4 ms fade-in, fade-out; loudness -12 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Meteor_Impact_A.wav <- seed 7  3.11 s  -13.0 LUFS  peak -1.8 dBFS  centroid 1825 Hz  lo<150Hz 0.20
+Meteor_Impact_B.wav <- seed 11  3.37 s  -12.1 LUFS  peak -1.4 dBFS  centroid 1833 Hz  lo<150Hz 0.25
+Meteor_Impact_C.wav <- seed 42  3.14 s  -12.1 LUFS  peak -1.4 dBFS  centroid 1918 Hz  lo<150Hz 0.20
+
+PROMPT:
+  a huge burning piece of spaceship wreckage slamming into a jungle, a massive explosion and ground shaking impact, metal tearing, trees cracking, debris and earth raining down, no music, game sound effect, high quality

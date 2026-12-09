@@ -584,6 +584,16 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::TrapSprung: out.push_back(soundAt("Trap_Spring", e.x, e.y, e.z)); break;
         case EventType::TrapRearmed: out.push_back(soundAtCell("Trap_Rearm", e.cell)); break;
         case EventType::WindowBroken: out.push_back(soundAt("Window_Shatter", e.x, e.y, e.z)); break;
+        // The magnet gauntlets (magnet-gauntlets.md): the weapon's grab and shock slots, a flung thing's impact by what it is.
+        case EventType::MagnetGrabbed: out.push_back(soundOn("Magnet_Grab", e.thing)); break;
+        case EventType::MagnetShock: out.push_back(soundAt("Magnet_Shock", e.x, e.y, e.z)); break;
+        case EventType::MagnetImpact: {
+            const std::string m = e.message.empty() ? std::string("crate") : e.message;
+            const std::string cue = std::string("MagnetHit_") + static_cast<char>(m[0] - 'a' + 'A') + m.substr(1);
+            out.push_back(soundAt(db.find("SoundCues", cue) != nullptr ? cue.c_str() : "MagnetHit_Crate", e.x, e.y, e.z));
+            break;
+        }
+        case EventType::PodOpened: out.push_back(soundAt("Pod_Hatch", e.x, e.y, e.z + 1.0f)); break;
         case EventType::PawnAction: soundPawnAction(db, e, defOf, out); break;
         case EventType::WeaponSwitched: break;  // the PawnAction Switch already sounded
         case EventType::PawnInjured:

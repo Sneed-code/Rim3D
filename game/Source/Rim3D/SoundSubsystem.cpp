@@ -1363,6 +1363,15 @@ void USoundSubsystem::UpdateEnvironment(const colony::Sim& Sim)
 }
 
 
+void USoundSubsystem::HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain)
+{
+	FHeldLoop& Held = HeldLoops.FindOrAdd(Key);
+	Held.Cue = Cue;
+	Held.Location = Location;
+	Held.Gain = Gain;
+	Held.Until = Now + 0.15;
+}
+
 void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector& Location, colony::Entity Follow, bool bEverywhere, float Gain)
 {
 	const FCue* Cue = FindCue(CueName);
@@ -1759,6 +1768,15 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 	{
 		Sound.bSeen = false;
 	}
+	for (auto It = HeldLoops.CreateIterator(); It; ++It)
+	{
+		if (It.Value().Until < Now)
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		KeepLoop(It.Value().Cue, It.Key(), It.Value().Location, colony::kNoEntity, false, It.Value().Gain);
+	}
 	for (const colony::ThingView& View : Snap.things)
 	{
 		if (View.category != colony::ThingCategory::Building || View.stage != colony::ConstructionStage::Built)
@@ -1844,6 +1862,20 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 		if (FVector::DistSquared(Location, Ears) < FMath::Square(3000.0f))
 		{
 			KeepLoop(TEXT("Work_Blowtorch"), SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(TEXT("Work_Blowtorch")) << 32), Location, View.id,
+				false, 1.0f);
+		}
+	}
+	// Magnet gauntlets holding a thing (magnet-gauntlets.md): the field's deep thrum and crackle until it is flung or let go.
+	for (const colony::ThingView& View : Snap.things)
+	{
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed || !View.magnetHeld.valid())
+		{
+			continue;
+		}
+		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 120.0);
+		if (FVector::DistSquared(Location, Ears) < FMath::Square(3000.0f))
+		{
+			KeepLoop(TEXT("Magnet_Hold"), SoundKey(ESoundKey::WeaponLoop, SoundEntityId(View.id)) ^ (SoundNameId(TEXT("Magnet_Hold")) << 32), Location, View.id,
 				false, 1.0f);
 		}
 	}

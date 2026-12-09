@@ -739,9 +739,9 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 		for (const colony::Entity Pawn : Colonists)
 		{
 			const colony::ThingView* View = Snapshot.find(Pawn);
-			if (!View)
+			if (!View || View->inPod)
 			{
-				continue;
+				continue;  // still in its landing pod: it joins the bar once it has stepped out (crash-landing.md)
 			}
 			if (Shown % PerRow != 0)
 			{

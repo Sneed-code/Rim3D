@@ -17,6 +17,9 @@
 #include "PoseSearch/PoseSearchDatabase.h"
 
 #include "AnimalSubsystem.h"
+#include "BuildingSubsystem.h"
+#include "ColonyHudSubsystem.h"
+#include "CrashIntroSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "PawnActor.h"
 #include "PawnFaces.h"
@@ -799,6 +802,34 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 	USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	// The levels above the one the overseer looks at are cut away (docs/design/levels-draw.md).
 	const int32 TopLevel = ULevelsSubsystem::TopShownLevel(GetWorld());
+	const UColonyHudSubsystem* PregameHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	const bool bPregame = PregameHud && PregameHud->IsPregameColony();
+	if (UBuildingSubsystem* PodBuildings = GetWorld()->GetSubsystem<UBuildingSubsystem>())
+	{
+		if (bPregame)
+		{
+			TArray<colony::Entity> Pods;
+			for (const colony::ThingView& View : Now.things)
+			{
+				if (View.inPod && View.pod != colony::kNoEntity)
+				{
+					Pods.AddUnique(View.pod);
+				}
+			}
+			PodBuildings->SetHiddenThings(Pods);
+			bHidingPregamePods = !Pods.IsEmpty();
+		}
+		else if (bHidingPregamePods)
+		{
+			// Landed: the opening shot hides the pods itself while they fall; otherwise show them again.
+			const UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>();
+			if (!Intro || !Intro->IsPlaying())
+			{
+				PodBuildings->SetHiddenThings({});
+			}
+			bHidingPregamePods = false;
+		}
+	}
 	TSet<uint32> Seen;
 	for (const colony::ThingView& View : Now.things)
 	{
@@ -826,7 +857,10 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			Pawn->Setup(*this, View.id, Cruise, bMetaHumans);
 		}
 		Pawn->UpdateFromSim(*Bridge, View, Before.find(View.id), DeltaTime, Bridge->GetSpeed());
-		Pawn->SetCutAway(View.level > TopLevel);
+		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
+		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
+		// The character screen (before landing) shows them on the spot, pods or not.
+		Pawn->SetCutAway(View.level > TopLevel || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);

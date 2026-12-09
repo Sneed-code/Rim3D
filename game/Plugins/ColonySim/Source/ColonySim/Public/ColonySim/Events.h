@@ -205,6 +205,17 @@ enum class EventType : uint8_t {
     ArtificialLimbBroken,  // a blow that would have taken a living pawn's limb off broke its artificial limb instead: `thing` the
                            // pawn, `part` the body part it is fitted on, `def` its Hediffs def, `count` its LimbTier
     ArtificialLimbRepaired,  // `thing` repaired `target`'s artificial limb (`part`), `amount` the hit points it took off the damage
+    // The magnet gauntlets (docs/design/magnet-gauntlets.md).
+    MagnetGrabbed,   // `thing` the wearer took hold of `target` (an item, off the map now), `def` its def, `count` how many, `amount`
+                     // its weight in kg; (x, y, z) where it lay
+    MagnetDropped,   // `thing` let go of `target` (it lies at `cell` again): put away, downed or swapped weapons
+    MagnetShock,     // `thing` shocked `target` at arm's reach, (x, y, z) the spot; `count` 1 if it stunned a machine, 2 if the
+                     // machine had adapted (no stun), 0 for flesh; `amount` the damage
+    MagnetImpact,    // a flung `target` (item, `def`) came down at (x, y, z) = `cell`: `amount` its momentum (kg m/s), `message`
+                     // what it is made of for the sound ("metal", "stone", "wood", "soft", "crate"), `count` 1 if it struck a pawn
+    // The crash-landing start (docs/design/crash-landing.md).
+    PodOpened,       // the landing pod `thing` blew its hatch open at `cell`
+    PodExited,       // `thing` stepped out of the pod `target` and is the player's to order now
 };
 
 // What stopped a projectile (ProjectileHit).

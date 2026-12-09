@@ -92,6 +92,10 @@ namespace SimPicking
 {
 	bool ThingBox(const USimSubsystem& Bridge, const colony::ThingView& View, FBox& OutBox)
 	{
+		if (View.inPod)
+		{
+			return false;  // still in its landing pod (crash-landing.md): not clickable until it has stepped out
+		}
 		FVector Location;
 		if (!Bridge.GetBlendedLocation(View.id, Location))
 		{
