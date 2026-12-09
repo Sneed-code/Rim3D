@@ -11,6 +11,18 @@ looked at even with roofs shown. **Wall climbing is a real climb**: reach up, ha
 whole cycles, hands and feet on the face), then "Climbing To Top" over the edge; nothing is drawn inside the wall, and a
 house wall with a ceiling climbs the same way. Also lands PR 590 (the parkour landing roll pop on slow frames).
 
+Explosions and gas (sneed, 2026-12-09: "the explosions look basic. i want photo realism and physics", "also add tox smoke
+to the tox gun"; sim, Unreal, data; `gas.md`, `blast-draw.md`): **smoke and tox gas are real now**: RimWorld 1.4's per-cell
+gas layer in the sim. The toxbomb launcher's shell fills its blast with tox gas that creeps out through open ground and
+doors, stops at walls and thins over a few minutes; standing in it burns the eyes and lungs (pain, sight and breathing
+worse) and builds toxic buildup (deadly in about 45 s of thick gas). A gas mask stops the irritation and cuts the buildup
+by 80%; machines don't care. The smoke launcher's shell lays smoke that hangs where it lands. Both draw as low drifting
+clouds (sickly yellow-green tox gas hugging the ground, grey-white smoke), and their burst is a pop, not a fireball.
+**Blasts**: a rolling dust wall in the ground's colour (soil, sand, stone, mud, water spray) races out past the shock
+ring and hangs; chunks fly off walls round the blast in the wall's own colour, and a wall it brings down bursts into big
+chunks; a ground burst leaves a lasting crater rim of churned clods (30 minutes); and the blast wave throws every loose
+physics object near it (dropped arrows and pila, wreck parts, props), lighter things further.
+
 Art restored, icons, gun range B (sneed, 2026-12-09; Unreal, icons): after the 12-08 Content wipe every art step that
 writes into Content was forced to run again on sneed's PC (grass and plants, MetaHuman eyes, hair colour, explosions
 and the rest). **B in the gun range opens the spawn menu again** (the overseer's B toggled the Build tab the same frame
@@ -153,7 +165,6 @@ blown-out tiles and the ceiling under them are planned again while repair is on.
 and a ridge cap, with Codex textures. **Stairs**: walking at them from the side now steers onto the foot and climbs.
 **T at a wall climbs it.** **A selected blueprint shows the same build tiles as the built thing** (build copy and the
 rest) plus Cancel.
-
 
 Carrying, jump pack, fire, explosives (sneed, 2026-12-07, part 1 of 2; sim, Unreal, data; `pawn-carry.md`,
 `aircraft.md`, `structure-damage.md`): **carried people ride over your right shoulder** (rescue U, capture Y, X), their
@@ -1250,7 +1261,6 @@ in its clips, and its skin is bound against a mesh in another unit. AnimalArt no
 but the pillars stay, so the Capybara def uses the ShibaInu model as a stand-in until the glb is re-exported from Blender
 with the armature scale applied (and its `Piel` material, an instance of Interchange's default, gets morph usage). PC (2026-11-24,
 test clone): compiles; `hud`, `orders`, `panels` pass; `newgame` fails only its 2 known clothes checks. The order icons came in #463.
-
 
 HUD icons (sneed, 2026-11-24; Unreal only): 45 painted icons made with ChatGPT in one style for the bottom bar tabs,
 Build categories, every order and zone tool, Draft / Stand down / alarm and area Paint / Erase, in

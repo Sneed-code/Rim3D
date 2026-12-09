@@ -364,6 +364,7 @@ Every section is version 1 at format 20. A task that changes a section adds a li
 - `apparel` 2 (durability): per item `hasDurability` and `durability` after `nextCheck` ([apparel-durability.md](apparel-durability.md)). Version 1 files load with every piece at full durability.
 - `movement` 2 (M2): each mover's `climbed` (metres up stairs or a ladder) after `gaveUp`. Version 1 files load with none; stairs and ladders need nothing saved (their links come from the buildings), stockpiles on upper levels were already saved with their level.
 - `looks` 2 (V1): after `hair`, the face sliders, `eyes`, `hairStyle`, `naturalBeard`, `beard`, `naturalBodyHair`, `bodyHair` and the lists `tattoos` and `scars` (region, style, u, v, size). Version 1 files load with an empty `hairStyle` and average faces.
+- `gas` 1 (sneed 2026-12-09): new section, every cell's smoke and tox gas density and the count of releases ([gas.md](gas.md)). Older saves load with no gas. `commands` 14: `Explode` gains `projectile` after `penetration`; version 13 files load with none.
 - `fire` 1 (E4): new section, see the table. Commands `Ignite` and `SetHomeArea` by name; the job check now accepts `ExtinguishFire`. Older saves load with no fires and a home area made at the first step.
 
 ## Why the state hash changed in S6

@@ -181,6 +181,8 @@ void UShooterFeelSubsystem::Teardown()
 	ModelInstances.Reset();
 	FlashLights.Reset();
 	KeepMeshes.Reset();
+	ChunkMeshes.Reset();
+	BlastsThisStep.Reset();
 	Particles.Reset();
 }
 
@@ -560,6 +562,9 @@ void UShooterFeelSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::Explosion:
 			OnExplosion(Event);
 			break;
+		case colony::EventType::ThingDespawned:
+			OnBuildingGone(Event);
+			break;
 		default:
 			break;
 	}
@@ -576,6 +581,18 @@ void UShooterFeelSubsystem::OnExplosion(const colony::Event& Event)
 	EnsureScene();
 	const float RadiusM = FMath::Max(Event.amount, 0.5f);
 	const FVector At = FeelSimToWorld(*Source, Event.x, Event.y, Event.z);
+	// A smoke or tox shell only pops (docs/design/gas.md): a small thump if it is close, no debris.
+	if (UBlastFxSubsystem::GasBurstKind(*Source, Event) != 0)
+	{
+		APlayerCameraManager* GasCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+		if (GasCamera && FVector::Dist(GasCamera->GetCameraLocation(), At) < 800.0)
+		{
+			AddShake(FeelBlastShake * 0.15f, 0.25f, 20.0f);
+		}
+		return;
+	}
+	BlastsThisStep.RemoveAll([Now = static_cast<uint64>(Source->GetSteps())](const FFeelBlastSeen& B) { return B.Step + 2 < Now; });
+	BlastsThisStep.Add(FFeelBlastSeen{FVector2D(Event.x, Event.y), RadiusM, static_cast<uint64>(Source->GetSteps()), Event.cell.level});
 
 	// The camera feels it by distance: the nearer the harder, none past the blast's reach.
 	APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
@@ -653,6 +670,186 @@ void UShooterFeelSubsystem::OnExplosion(const colony::Event& Event)
 		const FVector Normal = FVector((Map.heightAt(MX - 1.0f, MY) - Map.heightAt(MX + 1.0f, MY)) * 0.5f, (Map.heightAt(MX, MY - 1.0f) - Map.heightAt(MX, MY + 1.0f)) * 0.5f, 1.0f).GetSafeNormal();
 		const FVector Ground = Source->SimToWorld(MX, MY, 0);
 		SpawnDebris(Ground, RadiusM, Normal);
+		if (!(Type.valid() && Source->GetDefs() && Source->GetDefs()->get(Type).text("mix.sub") == "Fire"))
+		{
+			SpawnWallChunks(Event, RadiusM);
+		}
+	}
+}
+
+const TArray<TObjectPtr<UStaticMesh>>& UShooterFeelSubsystem::GetClodMeshes()
+{
+	EnsureScene();
+	return DebrisMeshes;
+}
+
+FLinearColor UShooterFeelSubsystem::ChunkColour(colony::Entity Thing, colony::DefId Def) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::DefDatabase* Defs = Source ? Source->GetDefs().get() : nullptr;
+	if (!Defs)
+	{
+		return FLinearColor(0.33f, 0.32f, 0.3f);
+	}
+	colony::DefId Stuff;
+	if (const colony::ThingView* View = Thing != colony::kNoEntity ? Source->GetCurrentSnapshot().find(Thing) : nullptr)
+	{
+		Stuff = View->stuff;
+		if (!Def.valid())
+		{
+			Def = View->def;
+		}
+	}
+	const colony::DefId Use = Stuff.valid() ? Stuff : Def;
+	if (!Use.valid())
+	{
+		return FLinearColor(0.33f, 0.32f, 0.3f);
+	}
+	const colony::Def& D = Defs->get(Use);
+	const std::string Surface = D.text("visual.surface");
+	if (D.has("visual.color"))
+	{
+		return FLinearColor(static_cast<float>(D.numberAt("visual.color", 0, 0.4)), static_cast<float>(D.numberAt("visual.color", 1, 0.4)),
+				   static_cast<float>(D.numberAt("visual.color", 2, 0.4))) * 0.85f;
+	}
+	if (Surface == "wood")
+	{
+		return FLinearColor(0.34f, 0.23f, 0.12f);
+	}
+	if (Surface == "steel" || Surface == "plasteel" || Surface == "metal" || Surface == "uranium")
+	{
+		return FLinearColor(0.24f, 0.24f, 0.25f);
+	}
+	return FLinearColor(0.36f, 0.34f, 0.31f);
+}
+
+void UShooterFeelSubsystem::SpawnChunks(const FVector& From, const FVector& Away, const FLinearColor& Colour, int32 Count, float Speed, float Size)
+{
+	if (Count <= 0 || !SolidMaterial)
+	{
+		return;
+	}
+	// A few chunk shapes per colour, made once: lumpier and blockier than soil clods.
+	const uint32 Key = (static_cast<uint32>(FMath::Clamp(Colour.R, 0.0f, 1.0f) * 31.0f) << 10) |
+					   (static_cast<uint32>(FMath::Clamp(Colour.G, 0.0f, 1.0f) * 31.0f) << 5) | static_cast<uint32>(FMath::Clamp(Colour.B, 0.0f, 1.0f) * 31.0f);
+	TArray<TObjectPtr<UStaticMesh>>& Shapes = ChunkMeshes.FindOrAdd(Key);
+	if (Shapes.IsEmpty())
+	{
+		for (int32 Shape = 0; Shape < 3; ++Shape)
+		{
+			if (UStaticMesh* Mesh = MakeClod(500 + static_cast<int32>(Key % 97) * 3 + Shape, Colour, 1.7f))
+			{
+				Shapes.Add(Mesh);
+			}
+		}
+		if (Shapes.IsEmpty())
+		{
+			return;
+		}
+	}
+	const FVector Out = Away.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	for (int32 I = 0; I < Count && Debris.Num() < FeelMaxDebris; ++I)
+	{
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Holder);
+		Piece->SetStaticMesh(Shapes[Random.RandRange(0, Shapes.Num() - 1)]);
+		Piece->SetMobility(EComponentMobility::Movable);
+		Piece->SetCollisionProfileName(TEXT("PhysicsActor"));
+		Piece->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+		Piece->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Piece->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore);
+		Piece->SetCanEverAffectNavigation(false);
+		Piece->SetCastShadow(true);
+		// Broken masonry: blocky, a few big pieces among many fist-sized ones (a clod is 10 cm before scaling).
+		const float Scale = Size * FMath::Lerp(0.8f, 2.6f, FMath::Square(Random.FRand()));
+		Piece->SetWorldScale3D(FVector(Scale * Random.FRandRange(1.0f, 1.7f), Scale * Random.FRandRange(0.8f, 1.2f), Scale * Random.FRandRange(0.5f, 0.9f)));
+		const FVector Start = From + FVector(Random.FRandRange(-35.0f, 35.0f), Random.FRandRange(-35.0f, 35.0f), Random.FRandRange(20.0f, 220.0f));
+		Piece->SetWorldLocationAndRotation(Start, FRotator(Random.FRand() * 360.0f, Random.FRand() * 360.0f, Random.FRand() * 360.0f));
+		Piece->RegisterComponent();
+		Piece->SetSimulatePhysics(true);
+		Piece->SetEnableGravity(true);
+		Piece->SetLinearDamping(0.5f);
+		Piece->SetAngularDamping(0.3f);
+		Piece->SetMassOverrideInKg(NAME_None, Random.FRandRange(0.8f, 4.0f) * Scale, true);
+		const FVector Spread = (Out + FVector(Random.FRandRange(-0.5f, 0.5f), Random.FRandRange(-0.5f, 0.5f), 0.0f)).GetSafeNormal();
+		Piece->SetPhysicsLinearVelocity(Spread * Speed * Random.FRandRange(0.5f, 1.1f) + FVector(0.0, 0.0, Random.FRandRange(150.0f, 520.0f)));
+		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(200.0f, 800.0f));
+		FFeelDebris Entry;
+		Entry.Piece = Piece;
+		Entry.Start = From;
+		Debris.Add(Entry);
+		++DebrisMade;
+		++WallChunksMade;
+	}
+}
+
+void UShooterFeelSubsystem::SpawnWallChunks(const colony::Event& Event, float RadiusM)
+{
+	USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (!Sim)
+	{
+		return;
+	}
+	const colony::Map& Map = Sim->map();
+	const int32 Reach = FMath::CeilToInt32(RadiusM);
+	const int32 CX = FMath::FloorToInt32(Event.x);
+	const int32 CY = FMath::FloorToInt32(Event.y);
+	int32 Walls = 0;
+	for (int32 DY = -Reach; DY <= Reach && Walls < 8; ++DY)
+	{
+		for (int32 DX = -Reach; DX <= Reach && Walls < 8; ++DX)
+		{
+			const colony::CellPos Cell{CX + DX, CY + DY, Event.cell.level};
+			if (!Map.inBounds(Cell) || Map.passage(Cell) != colony::Passage::Blocked)
+			{
+				continue;
+			}
+			const colony::Entity Building = Map.buildingAt(Cell);
+			if (Building == colony::kNoEntity)
+			{
+				continue;
+			}
+			const float CellX = static_cast<float>(Cell.x) + 0.5f;
+			const float CellY = static_cast<float>(Cell.y) + 0.5f;
+			const float Dist = FMath::Sqrt(FMath::Square(CellX - Event.x) + FMath::Square(CellY - Event.y));
+			if (Dist > RadiusM)
+			{
+				continue;
+			}
+			++Walls;
+			// The face toward the blast spalls off and flies back toward it and up.
+			const FVector Face = Source->SimToWorld(CellX - (CellX - Event.x) / FMath::Max(Dist, 0.3f) * 0.5f, CellY - (CellY - Event.y) / FMath::Max(Dist, 0.3f) * 0.5f, Cell.level);
+			const FVector Back = Source->SimToWorld(Event.x, Event.y, Cell.level) - Face;
+			const float Near = 1.0f - Dist / FMath::Max(RadiusM, 0.5f);
+			SpawnChunks(Face, Back, ChunkColour(Building, colony::DefId{}), FMath::RoundToInt(2.0f + 5.0f * Near), 250.0f + 300.0f * Near, 1.0f);
+		}
+	}
+}
+
+void UShooterFeelSubsystem::OnBuildingGone(const colony::Event& Event)
+{
+	USimSubsystem* Source = Bridge.Get();
+	if (!Source || BlastsThisStep.IsEmpty() || !Event.def.valid() || !Source->GetDefs() || GFeelDebris.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const colony::Def& Def = Source->GetDefs()->get(Event.def);
+	if (Def.text("category") != "Building" || Def.text("passability") != "Impassable")
+	{
+		return;
+	}
+	const FVector2D Cell(Event.cell.x + 0.5f, Event.cell.y + 0.5f);
+	for (const FFeelBlastSeen& Blast : BlastsThisStep)
+	{
+		if (Blast.Step + 1 < static_cast<uint64>(Source->GetSteps()) || Blast.Level != Event.cell.level || FVector2D::Distance(Blast.At, Cell) > Blast.RadiusM + 2.0f)
+		{
+			continue;
+		}
+		// Brought down by the blast: the whole wall bursts outward, away from it, in chunks.
+		const FVector From = Source->SimToWorld(Cell.X, Cell.Y, Event.cell.level);
+		const FVector Away = From - Source->SimToWorld(Blast.At.X, Blast.At.Y, Event.cell.level);
+		SpawnChunks(From, Away, ChunkColour(Event.thing, Event.def), 12, 650.0f, 1.3f);
+		break;
 	}
 }
 

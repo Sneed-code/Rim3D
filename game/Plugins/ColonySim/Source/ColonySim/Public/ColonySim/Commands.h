@@ -386,7 +386,8 @@ struct ThrowCommand {
 
 // Dev command: a blast now at (x, y) on the ground, as if a grenade went off there. `damageType` is a
 // DamageTypes defName ("Bomb"). Fails for an unknown type, a point off the map or a radius or damage
-// of 0 or less.
+// of 0 or less. `projectile` (a Projectiles defName, optional) names what burst, for its look, sound and gas
+// (docs/design/gas.md); with one, a damage of 0 is allowed (a smoke or tox shell).
 struct ExplodeCommand {
     float x = 0.0f;
     float y = 0.0f;
@@ -394,6 +395,7 @@ struct ExplodeCommand {
     float damage = 50.0f;
     std::string damageType = "Bomb";
     float penetration = 0.1f;
+    std::string projectile;
 };
 
 // Raids (F6, docs/design/raids.md). Dev command until the narrator sends raids: a raid of

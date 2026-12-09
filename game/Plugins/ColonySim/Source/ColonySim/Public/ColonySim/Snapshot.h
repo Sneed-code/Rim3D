@@ -868,6 +868,13 @@ struct FireView {
     float size = 0.0f;
 };
 
+// Smoke and tox gas in a ground cell, each 0 to 255 (docs/design/gas.md).
+struct GasView {
+    CellPos cell;
+    uint8_t smoke = 0;
+    uint8_t tox = 0;
+};
+
 // One mark on a cell: mine here, cut this plant, harvest it (docs/design/mining.md).
 struct DesignationView {
     CellPos cell;
@@ -1093,6 +1100,9 @@ struct Snapshot {
     uint64_t fireChanges = ~0ULL;
     std::vector<CellPos> burnt;
     uint64_t burntChanges = ~0ULL;
+    // Gas (docs/design/gas.md): every ground cell with smoke or tox gas, in cell order, rewritten when `gasChanges` moves.
+    std::vector<GasView> gas;
+    uint64_t gasChanges = ~0ULL;
     // Deep resources found by scanners, in cell order; rewritten when `deepChanges` moves (drills take units out).
     std::vector<DeepCellView> deepResources;
     uint64_t deepChanges = ~0ULL;
