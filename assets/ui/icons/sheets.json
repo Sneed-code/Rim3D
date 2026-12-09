@@ -1,5 +1,5 @@
 {
-  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it. Sheets bld00-bld19 (2026-12-09): every Build menu building without a painted icon, every crop (crop_<name>, shown in the growing zone's crop picker), and the roof/blueprint area tools; made in one new chat ('Create Sci Fi Icon Sheet') with the style text, labels in 'labels'.",
+  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it. Sheets bld00-bld19 (2026-12-09): every Build menu building without a painted icon, every crop (crop_<name>, shown in the growing zone's crop picker), and the roof/blueprint area tools; made in one new chat ('Create Sci Fi Icon Sheet') with the style text, labels in 'labels'. ChatGPT refused sheet bld15 (IED traps, mortar, turrets, wall ladder) twice as weapons; those keep their mesh pictures.",
   "style": "Hand-painted semi-realistic game icon art, bold readable silhouette, object centred filling about 80% of its cell, soft top-left lighting, rich but slightly muted colours with one accent colour per icon, thin dark outline for a dark UI. No text, frames or backgrounds.",
   "sheets": [
     {
@@ -572,32 +572,6 @@
         "sandbags",
         "barricade"
       ]
-    },
-    {
-      "sheet": "bld15",
-      "names": [
-        "build_turret_mortar",
-        "build_turret_rocketswarmlauncher",
-        "build_turret_autocannon",
-        "build_turret_uraniumslug",
-        "build_wallladder",
-        "-",
-        "-",
-        "-",
-        "-"
-      ],
-      "labels": [
-        "mortar",
-        "rocketswarm launcher",
-        "autocannon turret",
-        "uranium slug turret",
-        "wall ladder",
-        "(sandbag corner, unused)",
-        "",
-        "",
-        ""
-      ],
-      "note": "ChatGPT refused the four IED traps; they keep their mesh pictures."
     },
     {
       "sheet": "bld16",
