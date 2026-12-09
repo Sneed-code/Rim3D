@@ -386,6 +386,17 @@ public:
     void setPerformance(std::function<float(Entity)> performance) { performance_ = std::move(performance); }
     // Times a shooter's aim from its lineage (docs/design/races.md); more is steadier. Unset: 1.
     void setAimFactor(std::function<float(Entity)> aim) { aimFactor_ = std::move(aim); }
+    // The magnet gauntlets (docs/design/magnet-gauntlets.md): a shot of a gun with a `magnet` block goes to this hook
+    // (Sim's magnet code), which grabs, shocks or flings; what it returns is the shot's projectile (none for a grab or shock).
+    using MagnetHook = std::function<Entity(Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell,
+                                            float x, float y, float z, bool player)>;
+    void setMagnetHook(MagnetHook hook) { magnetHook_ = std::move(hook); }
+    // The fling itself: the gun's projectile at `speedScale` of its speed and `damageFactor` of its damage, no spread.
+    Entity launchMagnet(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell, float x, float y,
+                        float z, float speedScale, float damageFactor, bool player, Rng& rng);
+    bool isMagnet(DefId def) const;
+    // The gun's projectile speed, metres per step (tuning applied); 0 for no gun.
+    float bulletSpeed(DefId weaponDef) const;
     float performance(Entity pawn) const { return performance_ ? std::max(0.05f, performance_(pawn)) : 1.0f; }
     // Times for aiming, cooldown, reloading and swings are multiplied by this: worn armour's weight over performance.
     float attackTimeFactor(Entity pawn) const;
@@ -756,6 +767,8 @@ private:
     mutable std::vector<float> defBodyRadius_;
     std::function<float(Entity)> performance_;
     std::function<float(Entity)> aimFactor_;
+    MagnetHook magnetHook_;
+    bool magnetLaunching_ = false;
     std::vector<Entity> scratch_;
 
     void emitHit(Entity projectile, const Projectile& p, const TraceHit& hit, float amount, Entity struckApparel = kNoEntity);

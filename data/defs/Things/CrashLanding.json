@@ -1,0 +1,134 @@
+[
+ {
+  "defName": "DamagedPod",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/LandingPod/SM_LandingPod.SM_LandingPod",
+   "moving": {
+    "anims": "LandingPod",
+    "parts": [
+     {
+      "part": "Hatch",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LandingPod_Hatch/SM_LandingPod_Hatch.SM_LandingPod_Hatch"
+     },
+     {
+      "part": "LegN",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LandingPod_LegN/SM_LandingPod_LegN.SM_LandingPod_LegN"
+     },
+     {
+      "part": "LegE",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LandingPod_LegE/SM_LandingPod_LegE.SM_LandingPod_LegE"
+     },
+     {
+      "part": "LegS",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LandingPod_LegS/SM_LandingPod_LegS.SM_LandingPod_LegS"
+     },
+     {
+      "part": "LegW",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LandingPod_LegW/SM_LandingPod_LegW.SM_LandingPod_LegW"
+     }
+    ],
+    "play": [
+     {
+      "clip": "HatchOpen",
+      "when": "opened",
+      "hold": true
+     },
+     {
+      "clip": "LegsDeploy",
+      "when": "always",
+      "hold": true
+     }
+    ]
+   },
+   "sink": 0.12,
+   "scorch": 2.5
+  },
+  "parent": "BuildingBase",
+  "label": "damaged pod",
+  "source": "ours",
+  "size": [
+   2,
+   2
+  ],
+  "rotatable": false,
+  "costs": {
+   "Steel": 60,
+   "ComponentIndustrial": 4,
+   "Copper": 20
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.7,
+  "stats": {
+   "maxHitPoints": 250,
+   "workToBuild": 2400.0,
+   "flammability": 0.0,
+   "beauty": -10
+  },
+  "description": "A one-person landing pod, burnt and buckled by the fall. It will never fly again; take it apart for steel, components and copper.",
+  "ours": [
+   "the whole def (sneed 2026-12-09): each Crash Landed colonist comes down in one of these and steps out of it; not buildable, only salvaged (deconstruct) for steel, components and copper",
+   "costs: what salvage gives back from (deconstruct returns its share)",
+   "visual.sink, visual.scorch: drawn sunk into its crater with a scorched ring round it",
+   "size: 2 x 2 for a pod 1.8 m across"
+  ]
+ },
+ {
+  "defName": "Gun_MagnetGauntlets",
+  "visual": {
+   "sound": {
+    "shot": "Magnet_Fling",
+    "shell": "",
+    "reload": "",
+    "switch": "Magnet_Equip",
+    "grab": "Magnet_Grab",
+    "hold": "Magnet_Hold",
+    "shock": "Magnet_Shock"
+   }
+  },
+  "keepBurst": true,
+  "twoHanded": true,
+  "hold": {
+   "style": "Hold_Magnet"
+  },
+  "magnet": {
+   "arcs": true
+  },
+  "researchPrerequisite": "MagnetGauntlets",
+  "parent": "GunBase",
+  "label": "magnet gauntlets",
+  "source": "ours",
+  "techLevel": "Spacer",
+  "stats": {
+   "mass": 6.5,
+   "marketValue": 1250,
+   "rangedWeaponCooldown": 45,
+   "accuracyTouch": 0.9,
+   "accuracyShort": 0.85,
+   "accuracyMedium": 0.7,
+   "accuracyLong": 0.5
+  },
+  "verbs": [
+   {
+    "range": 14.9,
+    "warmupTime": 18,
+    "burstShotCount": 1,
+    "defaultProjectile": "Magnet_Fling"
+   }
+  ],
+  "recoilPerShot": 0.0,
+  "recoilKicks": [
+   {
+    "up": 1.5,
+    "side": 0.0
+   }
+  ],
+  "magazineSize": 0,
+  "reloadTime": 0,
+  "description": "A pair of heavy electromagnet gauntlets. Held out together they pull a thing of 5 to 100 kg into the air in front of the hands and fling it: light things fly fast, heavy ones are lobbed. Up close they shock; a machine is stunned the first time, then it adapts.",
+  "ours": [
+   "the whole def (sneed 2026-12-09, docs/design/magnet-gauntlets.md): a spacer weapon worn on both hands; a shot grabs a thing near the aim, the next flings it (same 500 J every fling: 10 kg at 10 m/s), at arm's reach it shocks (12 blunt) and stuns a machine once",
+   "verbs.range: about where a 5 kg thing still flies flat; heavier things fall short (physics)",
+   "magnet: the gauntlet hook (Combat.cpp); arcs: Unreal draws the electricity"
+  ]
+ }
+]

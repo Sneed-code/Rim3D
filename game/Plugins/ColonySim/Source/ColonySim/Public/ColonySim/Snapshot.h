@@ -549,6 +549,18 @@ struct ThingView {
     float coverHeight = 0.0f;
     uint8_t coverDir = 0;
     float vaultHeight = 0.0f;
+    // Crash landing (docs/design/crash-landing.md). Pawns still in their landing pod: `inPod`, the pod, and `podStepOut`
+    // -1 while waiting inside, 0 to 1 through stepping down the ramp to (x, y). Not in the colonist bar, not orderable.
+    // A landing pod: `opened` once its hatch has blown.
+    bool inPod = false;
+    float podStepOut = 1.0f;
+    Entity pod = kNoEntity;
+    bool opened = false;
+    // The magnet gauntlets (docs/design/magnet-gauntlets.md): the thing held in their field (invalid: none), how many and
+    // what it weighs.
+    DefId magnetHeld;
+    int magnetHeldCount = 0;
+    float magnetHeldKg = 0.0f;
 };
 
 // One piece of worn apparel (Unreal draws each layer on the pawn, torn by `hitPointShare`).
@@ -730,6 +742,11 @@ struct ProjectileView {
     float vz = 0.0f;
     int level = 0;
     int fuse = -1;
+    // A thing flung by the magnet gauntlets rides this projectile (docs/design/magnet-gauntlets.md): Unreal draws it
+    // instead of the projectile's own mesh. Invalid for none.
+    DefId payload;
+    int payloadCount = 0;
+    float payloadKg = 0.0f;
 };
 
 // How a pawn looks (docs/design/looks.md). The lineage is invalid if the defs have no such

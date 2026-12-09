@@ -16,6 +16,7 @@
 #include "Materials/MaterialInstance.h"
 
 #include "ColonyHudSubsystem.h"
+#include "CrashIntroSubsystem.h"
 #include "CreatorPeople.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -28,6 +29,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -752,15 +754,42 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	};
 	Phases.Add(MoveTemp(LooksPhase));
 
-	// 5. Start: the game runs, the people keep their looks.
+	// 5. Start: the pods come down in the opening shot (docs/design/crash-landing.md), the sim waiting.
+	FPhase IntroPhase;
+	IntroPhase.Name = TEXT("newgame_intro");
+	IntroPhase.WarmupSeconds = 4.0f;
+	IntroPhase.MeasureSeconds = 0.5f;
+	IntroPhase.Setup = [=, this]() { Hud()->LandColonyForTest(); };
+	IntroPhase.Verify = [=, this]()
+	{
+		const UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>();
+		const colony::Sim* Sim = Bridge()->GetSim();
+		UE_LOG(LogTemp, Display, TEXT("NEWGAME intro: playing %d, %d fallers, %d impacts, %.1f s"), Intro && Intro->IsPlaying() ? 1 : 0,
+			Intro ? Intro->GetFallers() : 0, Intro ? Intro->GetImpacts() : 0, Intro ? Intro->GetSeconds() : 0.0f);
+		if (!Intro || !Intro->IsPlaying() || Intro->GetFallers() < 3)
+		{
+			Fail(TEXT("newgame_intro: the landing pods' opening shot is not playing"));
+		}
+		if (Sim && Sim->time().steps > 1)
+		{
+			Fail(TEXT("newgame_intro: the sim ran during the opening shot"));
+		}
+	};
+	Phases.Add(MoveTemp(IntroPhase));
+
+	// 6. In on the overseer view: the game runs, the people keep their looks.
 	FPhase LandedPhase;
 	LandedPhase.Name = TEXT("newgame_landed");
-	LandedPhase.WarmupSeconds = 4.0f;
+	LandedPhase.WarmupSeconds = 6.0f;
 	LandedPhase.MeasureSeconds = 0.5f;
-	LandedPhase.Setup = [=, this]() { Hud()->LandColonyForTest(); };
 	LandedPhase.Verify = [=, this]()
 	{
 		const colony::Sim* Sim = Bridge()->GetSim();
+		if (const UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>(); !Intro || Intro->IsPlaying() || !Intro->HasFinished() ||
+			Intro->GetImpacts() < 3)
+		{
+			Fail(TEXT("newgame_landed: the opening shot did not end with every pod down"));
+		}
 		if (!Sim || Hud()->IsMainMenuOpen() || Sim->time().steps == 0)
 		{
 			Fail(TEXT("newgame_landed: the game did not start after Start"));
@@ -788,4 +817,26 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		}
 	};
 	Phases.Add(MoveTemp(LandedPhase));
+
+	// 7. Out of the pods, 1 to 3 s apart: everyone is out, on the colonist bar and can be taken over.
+	FPhase OutPhase;
+	OutPhase.Name = TEXT("newgame_pods_out");
+	OutPhase.WarmupSeconds = 7.0f;
+	OutPhase.MeasureSeconds = 0.5f;
+	OutPhase.Verify = [=, this]()
+	{
+		int32 Inside = 0;
+		int32 Open = 0;
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			Inside += View.inPod ? 1 : 0;
+			Open += View.opened ? 1 : 0;
+		}
+		UE_LOG(LogTemp, Display, TEXT("NEWGAME pods: %d still inside, %d hatches open"), Inside, Open);
+		if (Inside > 0 || Open < 3)
+		{
+			Fail(TEXT("newgame_pods_out: not everyone stepped out of an open pod"));
+		}
+	};
+	Phases.Add(MoveTemp(OutPhase));
 }

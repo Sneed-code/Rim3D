@@ -120,11 +120,16 @@ public:
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
+	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
+	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */
+	void SetHiddenThings(const TArray<colony::Entity>& Things);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	TSet<uint32> HiddenThings;  // entt ids
+	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
 	{
@@ -143,6 +148,7 @@ private:
 		Off,
 		Working,
 		Fueled,
+		Opened,  // a landing pod whose hatch has blown (ThingView::opened)
 	};
 	struct FMoveRule
 	{

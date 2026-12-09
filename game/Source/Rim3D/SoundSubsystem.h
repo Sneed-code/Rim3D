@@ -110,6 +110,9 @@ public:
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
+	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
+	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. */
+	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f);
 
 	/** Handles a play as if the sim had sent it, on the next tick (the smoke test sends pawn voices this way). */
 	void QueuePlay(const colony::SoundPlay& Play) { PendingPlays.push_back(Play); }
@@ -335,6 +338,14 @@ private:
 	void UpdateBeds(const colony::Sim& Sim, const colony::Snapshot& Snap, float Delta);
 	void UpdateMusic(const colony::Snapshot& Snap, float Delta);
 	void KeepLoop(const FString& CueName, uint64 Key, const FVector& Location, colony::Entity Follow, bool bEverywhere, float Gain);
+	struct FHeldLoop
+	{
+		FString Cue;
+		FVector Location = FVector::ZeroVector;
+		float Gain = 1.0f;
+		double Until = 0.0;
+	};
+	TMap<uint64, FHeldLoop> HeldLoops;
 	void MixAndAssign(const USimSubsystem* Bridge, float Delta);
 	void StartVoice(int32 VoiceIndex, int32 SoundIndex);
 	void FreeVoice(int32 VoiceIndex);

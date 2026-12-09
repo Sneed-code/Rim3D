@@ -1,6 +1,17 @@
 # Status
 
-Updated 2026-12-08.
+Updated 2026-12-09.
+
+Crash landing pods and magnet gauntlets (sneed, 2026-12-09; sim, Unreal, data, Neon models, Stable Audio sounds;
+`crash-landing.md`, `magnet-gauntlets.md`): **Crash Landed now starts in landing pods** (a new Neon model): an opening shot
+where the pods drop out of the sky on fire, brake on four thruster jets and smash into the ground while the ship chunks
+come down ahead as burning meteors, the camera riding beside your pod; on impact the screen goes black for a second and
+fades into the overseer view, then the hatches fall open and everyone steps out 1 to 3 s apart, only then shown on the
+colonist bar and controllable. The pods are **damaged pods**: deconstruct for steel, components and copper. **Magnet
+gauntlets** (research, spacer; Neon model, one on each hand): grab a 5 to 100 kg thing near the crosshair, it floats in
+crackling lightning, fire it as a real projectile (10 kg at 10 m/s, heavier slower, lighter faster, damage by momentum);
+up close against a machine a shock stuns it once, after which that machine has adapted. New sounds for the magnets, the
+impacts by material, the pods and the meteors.
 
 Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
 `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed

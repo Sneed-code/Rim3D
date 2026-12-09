@@ -826,7 +826,9 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			Pawn->Setup(*this, View.id, Cruise, bMetaHumans);
 		}
 		Pawn->UpdateFromSim(*Bridge, View, Before.find(View.id), DeltaTime, Bridge->GetSpeed());
-		Pawn->SetCutAway(View.level > TopLevel);
+		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
+		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
+		Pawn->SetCutAway(View.level > TopLevel || (View.inPod && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);
