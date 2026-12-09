@@ -70,9 +70,9 @@ bool UCrashIntroSubsystem::Begin()
 	USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
 	UBuildingSubsystem* Buildings = World ? World->GetSubsystem<UBuildingSubsystem>() : nullptr;
 	APlayerController* PC = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
-	if (bPlaying || !Bridge || !Bridge->GetSim() || !Bridge->GetDefs() || !Buildings || !PC || Bridge->GetCurrentSnapshot().gameSeconds > 1)
+	if (bPlaying || !Bridge || !Bridge->GetSim() || !Bridge->GetDefs() || !Buildings || !PC || Bridge->GetCurrentSnapshot().steps > 1)
 	{
-		return false;
+		return false;  // steps, not gameSeconds: the calendar starts at the scenario's hour (07:00), not at 0
 	}
 	BridgeSource = Bridge;
 	const colony::Snapshot& Snapshot = Bridge->GetCurrentSnapshot();
@@ -125,7 +125,7 @@ bool UCrashIntroSubsystem::Begin()
 		{
 			Faller.Landed = FTransform(Bridge->SimToWorld(View.x, View.y, View.level));
 		}
-		UStaticMesh* Model = Buildings->GetWholeMesh(View.def, View.stuff);
+		UStaticMesh* Model = Buildings->GetDrawnMesh(View.def, View.stuff);
 		if (!Model)
 		{
 			Model = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -139,6 +139,26 @@ bool UCrashIntroSubsystem::Begin()
 		Mesh->SetVisibility(false);
 		Mesh->RegisterComponent();
 		Faller.Mesh = Mesh;
+		// A Neon model's moving parts (the pod's hatch and legs, visual.moving.parts) ride along at rest: all are in the
+		// body's frame.
+		const colony::Def& FallerDef = Bridge->GetDefs()->get(View.def);
+		for (size_t P = 0; P < FallerDef.count("visual.moving.parts"); ++P)
+		{
+			const std::string PartPath = FallerDef.text(("visual.moving.parts." + std::to_string(P) + ".mesh").c_str());
+			UStaticMesh* PartModel = PartPath.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(PartPath.c_str()));
+			if (!PartModel)
+			{
+				continue;
+			}
+			UStaticMeshComponent* PartMesh = NewObject<UStaticMeshComponent>(Holder);
+			PartMesh->SetStaticMesh(PartModel);
+			PartMesh->SetMobility(EComponentMobility::Movable);
+			PartMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			PartMesh->SetCanEverAffectNavigation(false);
+			PartMesh->SetupAttachment(Mesh);
+			PartMesh->SetVisibility(false);
+			PartMesh->RegisterComponent();
+		}
 		if (bMeteor)
 		{
 			// Ahead of the pods, long burning streaks at a shallow slant.
@@ -293,7 +313,7 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 			// Down: the stand-in goes, the real one shows where it stands, dust and dirt everywhere.
 			Faller.bDown = true;
 			++Impacts;
-			Faller.Mesh->SetVisibility(false);
+			Faller.Mesh->SetVisibility(false, true);
 			const FVector Ground = Faller.Landed.GetLocation();
 			if (Fx)
 			{
@@ -326,7 +346,7 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 		const FVector At = FallerLocation(Faller, T);
 		const FVector Next = FallerLocation(Faller, T + 0.01f);
 		const FVector Way = (Next - At).GetSafeNormal();
-		Faller.Mesh->SetVisibility(true);
+		Faller.Mesh->SetVisibility(true, true);
 		FQuat Turn = Faller.Landed.GetRotation();
 		if (Faller.bMeteor)
 		{
@@ -392,6 +412,12 @@ void UCrashIntroSubsystem::Finish()
 	{
 		if (Faller.Mesh)
 		{
+			TArray<USceneComponent*> Parts;
+			Faller.Mesh->GetChildrenComponents(false, Parts);
+			for (USceneComponent* Part : Parts)
+			{
+				Part->DestroyComponent();
+			}
 			Faller.Mesh->DestroyComponent();
 		}
 	}

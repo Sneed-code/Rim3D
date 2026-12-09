@@ -1,0 +1,13 @@
+Magnet_Fling for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 2.0 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 1.0 s, 4 ms fade-in, fade-out; loudness -15 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Magnet_Fling_A.wav <- seed 7  1.00 s  -15.6 LUFS  peak -1.5 dBFS  centroid 286 Hz  lo<150Hz 0.81
+Magnet_Fling_B.wav <- seed 11  1.00 s  -15.0 LUFS  peak -1.5 dBFS  centroid 243 Hz  lo<150Hz 0.83
+Magnet_Fling_C.wav <- seed 42  1.00 s  -15.0 LUFS  peak -2.4 dBFS  centroid 241 Hz  lo<150Hz 0.84
+
+PROMPT:
+  a massive magnetic launch, a deep sub-bass whump and sharp electric discharge crack as a heavy object is hurled away by an electromagnet, railgun release, no music, game sound effect, high quality

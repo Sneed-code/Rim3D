@@ -1,0 +1,13 @@
+Meteor_Roar for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 8.0 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+4.0 s equal-power crossfaded seamless loop; loudness -17 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Meteor_Roar_A.wav <- seed 11  4.00 s  -18.7 LUFS  peak -5.1 dBFS  centroid 947 Hz  lo<150Hz 0.33
+Meteor_Roar_B.wav <- seed 7  4.00 s  -18.3 LUFS  peak -7.1 dBFS  centroid 983 Hz  lo<150Hz 0.31
+Meteor_Roar_C.wav <- seed 42  4.00 s  -18.8 LUFS  peak -8.2 dBFS  centroid 1268 Hz  lo<150Hz 0.29
+
+PROMPT:
+  a continuous deep roaring rumble of fire and rushing wind, like a huge burning meteor screaming through the sky, crackling flames, constant steady ambience loop, no fade out, no impact, no music, game sound effect, high quality

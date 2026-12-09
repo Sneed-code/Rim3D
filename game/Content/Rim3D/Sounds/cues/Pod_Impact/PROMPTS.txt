@@ -1,0 +1,12 @@
+Pod_Impact for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 3.0 s with seeds 42/7/11, best 2 picked by envelope/spectrum score.
+Trimmed to 2.5 s, 4 ms fade-in, fade-out; loudness -13 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Pod_Impact_A.wav <- seed 11  2.48 s  -13.0 LUFS  peak -3.5 dBFS  centroid 2628 Hz  lo<150Hz 0.12
+Pod_Impact_B.wav <- seed 42  2.03 s  -13.0 LUFS  peak -1.5 dBFS  centroid 2221 Hz  lo<150Hz 0.18
+
+PROMPT:
+  a heavy metal landing pod crashing into the ground at speed, an enormous earth shaking thud, metal crunching and groaning, dirt and rocks raining down, no music, game sound effect, high quality
