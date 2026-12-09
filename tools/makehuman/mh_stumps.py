@@ -378,8 +378,9 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
                 poly.material_index = slot
                 poly.use_smooth = True
             for slot_name in ("StumpWound", "StumpSkin"):
-                mat = bpy.data.materials.get(slot_name) or bpy.data.materials.new(slot_name)
-                mesh.materials.append(mat)
+                # (its own materials: write_materials renames each exported mesh's materials in place, so shared ones
+                # gathered an MHnn_ prefix per stump until the neck's names lost "StumpSkin" past 63 characters)
+                mesh.materials.append(bpy.data.materials.new(slot_name))
             if weights:
                 body_uv, skin_w = _surface_lookup(cut, folded_tree, tris, uv_tris, wts, world)
             else:
