@@ -604,6 +604,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// Downed and dead alike (sneed 2026-11-28: a blow at a corpse came down where its feet had been): the body lies
 		// over the sim's spot, so the chest drawn is the chest the sim strikes and measures reach to. A body a blast threw
 		// is left where it flew.
+		if (bRagdollCarried)
+		{
+			RagdollSeconds += DeltaTime;  // on a shoulder: the carry alone moves it (no tether, never put to sleep)
+			return;
+		}
 		if ((Now.downed || Now.dead) && !bRagdollBlastThrown)
 		{
 			UpdateRagdollTether(Location, DeltaTime);
@@ -5044,6 +5049,7 @@ void ASimPawnActor::StopRagdoll()
 		return;
 	}
 	bRagdoll = false;
+	bRagdollCarried = false;
 	Body->bPauseAnims = false;
 	if (UMakeHumanAnimInstance* Soft = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr)
 	{

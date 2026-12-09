@@ -899,6 +899,8 @@ def grow(body, style, rng, count_scale):
                 # Twin tails (pigtails, sneed 2026-12-08): a parting down the middle, each strand combed to the band on its
                 # own side of the head, above and a little behind the ear, and the two tails hanging from there.
                 side = np.where(roots[:, 0] >= body.skull[0], 1.0, -1.0)
+                twin_side = side
+                twin_back = back_profile(body)
                 g_centre = body.skull[None, :] + np.c_[side * body.skull_r * twin["side"],
                                                          np.full(n, body.skull_r * twin["behind"] + gather["back"]),
                                                          np.full(n, gather["up"])]
@@ -951,6 +953,8 @@ def grow(body, style, rng, count_scale):
             tail_depth = np.where(in_tail, tail_depth + np.where(newly, 0, seg_len), 0)
             spread = np.minimum(1.0, (tail_depth + seg_len) / 0.06) * (1.0 - 0.35 * np.minimum(1.0, tail_depth / 0.5))
             target = g_centre + DOWN[None, :] * (tail_depth + seg_len)[:, None] + tail_offset * spread[:, None] + BACK * 0.01
+            if twin_tails:
+                target = twin_tail_path(body, g_centre, tail_depth + seg_len, twin_side, twin_back) + tail_offset * spread[:, None]
             if braid:
                 t = tail_depth + seg_len
                 side, bk, radius = braid_offsets(t, bundle, braid, braid_len, w_scale)
@@ -1043,6 +1047,38 @@ def grow(body, style, rng, count_scale):
             break
     log("grown", n, "strands,", segs, "segments of", round(seg_len * 100, 2), "cm in", round(time.time() - t0, 1), "s")
     return pts, end_idx, roots, seg_len
+
+
+def back_profile(body, reach=0.13):
+    """How far back the body's back stands (its largest y, MakeHuman faces -y) at each height below the neck, for the
+    hair that hangs behind it: (heights rising, back y at each)."""
+    v = body.verts
+    near = np.abs(v[:, 0] - body.neck[0]) < reach
+    zs = np.arange(body.heights["waist"] - 0.05, body.neck[2] + 0.02, 0.02)
+    ys = np.full(len(zs), np.nan)
+    for i, z in enumerate(zs):
+        band = near & (np.abs(v[:, 2] - z) < 0.012)
+        if band.any():
+            ys[i] = v[band, 1].max()
+    have = ~np.isnan(ys)
+    if not have.any():
+        return zs, np.full(len(zs), body.neck[1] + 0.06)
+    return zs, np.interp(zs, zs[have], ys[have])
+
+
+def twin_tail_path(body, tie, depth, side, back, sweep=0.1, sweep_len=0.07, gap=0.025, inner=0.055):
+    """Where each twin tail's middle is `depth` metres down from its tie (n, 3): swept back from the tie (up to `sweep`,
+    most of it in the first `sweep_len`) and then hanging behind the shoulders, `gap` off the back and drawn in to
+    `inner` (for a 1.67 m body) either side of the spine (sneed 2026-12-09: the pigtails lay on the chest; "it should
+    be backwards and slightly off the back"). back: back_profile(body)."""
+    zs, ys = back
+    z = tie[:, 2] - depth * 0.94
+    y = tie[:, 1] + sweep * (1.0 - np.exp(-depth / sweep_len))
+    below = z < body.neck[2]
+    y = np.where(below, np.maximum(y, np.interp(z, zs, ys) + gap), y)
+    to = body.neck[0] + side * inner * body.height / 1.67
+    x = tie[:, 0] + (to - tie[:, 0]) * np.clip(depth / 0.18, 0.0, 1.0)
+    return np.c_[x, y, z]
 
 
 def comb(body, style, pts, end_idx, roots, rng, seg_len):
