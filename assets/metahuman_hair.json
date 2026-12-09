@@ -1,5 +1,5 @@
 {
- "comment": "The MetaHuman Creator's 38 strand grooms (engine plugin MetaHumanCharacter, Optional/Grooms/GroomAssets/Hair), worn as our own styles (docs/design/hair-physics.md 'MetaHuman styles'). The ScanSkin commandlet (-Hair) writes 'head' (the head they were made on) and each groom's strands to game/Saved/MetaHumanHair; grow_hair.py (mh_hair_import.py) moves each onto the creator's heads as the style named here, then HairGrooms imports it like a grown one. Who wears it (women, men, both) and which are still (too short or set to move) are in assets/hair_grooms.json and the creator's style list.",
+ "comment": "The MetaHuman Creator's 38 strand grooms (engine plugin MetaHumanCharacter, Optional/Grooms/GroomAssets/Hair), worn as our own styles (docs/design/hair-physics.md 'MetaHuman styles'). The ScanSkin commandlet (-Hair) writes 'head' (the head they were made on) and each groom's strands to game/Saved/MetaHumanHair; grow_hair.py (mh_hair_import.py) moves each onto the creator's heads as the style named here, then HairGrooms imports it like a grown one. Who wears it (women, men, both) and which are still (too short or set to move) are in assets/hair_grooms.json and the creator's style list. 'fringe': 'remove' takes a style's front hair off the face back to a stub (bangs), 'trim' cuts it at the brows; unset, a style with over 1.5% of its strands over the eyes is a bangs style (mh_hair_import.fringe_mode, sneed 2026-12-09).",
  "folder": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair",
  "head": "/MetaHumanCharacter/Optional/Grooms/GroomMesh/MH_Groom_Head.MH_Groom_Head",
  "defaults": {
@@ -19,6 +19,7 @@
   },
   "Hair_L_StraightBangs": {
    "groom": "Hair_L_StraightBangs",
+   "fringe": "remove",
    "wear": "women"
   },
   "Hair_L_MessyClumps": {
@@ -31,6 +32,7 @@
   },
   "Hair_M_BobBangs": {
    "groom": "Hair_M_BobBangs",
+   "fringe": "remove",
    "wear": "women"
   },
   "Hair_M_BobCurly": {
@@ -131,6 +133,7 @@
   },
   "Hair_S_Pixie": {
    "groom": "Hair_S_Pixie",
+   "fringe": "trim",
    "wear": "women"
   },
   "Hair_S_PulledBack": {

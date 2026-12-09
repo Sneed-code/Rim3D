@@ -509,10 +509,21 @@ colours and a wheel; the far wig takes 60% of the dye). Eight more natural shade
 blond, honey, sun-kissed, strawberry blond, ash brown, chestnut, auburn, white).
 
 **Pigtails** (women): `Twintails` in `hair_styles.json`, a ponytail gather split in two (`gather.twin`: each strand
-combed to the band on its own side of the head, 0.9 skull radii out and 0.3 back, hanging to mid back); the far wig is the
+combed to the band on its own side of the head, 0.9 skull radii out and 0.5 back, behind the ears; since 2026-12-09 each tail is swept back from its tie and hangs
+behind the shoulders 2.5 cm off the back, drawn in toward the spine: `twin_tail_path`, `back_profile`; it lay on the chest
+before); the far wig is the
 ponytail's. Strands that miss their own band join the tail once near it or after 25 cm (before, they steered off
 sideways like wings). It grows in 4 to 5 minutes alone. `grow_hair.py --styles` now keeps the other styles in grooms.json.
 
 The material's ends and streaks only show with its `Ombre` and `Highlights` switches at 1 (both 0 by default, so the first
 version did nothing). A dye multiplies the hair's own colour, so dark hair is bleached first (melanin at most 0.08, no
 redness) and the dye then shows as itself, like real dyed hair.
+
+## Fringes over the eyes (sneed 2026-12-09)
+
+Some MetaHuman styles still came into the forehead and face after the brow-line cut (#534). `mh_hair_import.trim_fringe`
+now picks a mode per style (`fringe_mode`): a style's own `"fringe"` in `assets/metahuman_hair.json` wins ("remove" for
+Long with bangs and Bob with bangs, "trim" for the pixie); otherwise a style with more than 1.5% of its strands coming
+down in front of the eyes is a bangs style and those strands are cut back to a 1.5 cm stub at their roots (the undercoat
+keeps the scalp covered), and one with fewer is only cut at the brows as before. The grow log prints each style's share.
+
