@@ -1,0 +1,13 @@
+Magnet_Shock for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 1.5 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 0.9 s, 4 ms fade-in, fade-out; loudness -16 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Magnet_Shock_A.wav <- seed 11  0.90 s  -17.9 LUFS  peak -5.6 dBFS  centroid 8693 Hz  lo<150Hz 0.01
+Magnet_Shock_B.wav <- seed 7  0.90 s  -18.4 LUFS  peak -9.6 dBFS  centroid 8645 Hz  lo<150Hz 0.01
+Magnet_Shock_C.wav <- seed 42  0.90 s  -18.3 LUFS  peak -5.3 dBFS  centroid 9083 Hz  lo<150Hz 0.01
+
+PROMPT:
+  a violent high voltage electric shock discharged into a metal robot at point blank range, loud crackling zap, sparks and a buzzing arc, short and punchy, no music, game sound effect, high quality

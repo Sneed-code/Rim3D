@@ -24,7 +24,7 @@ Kinds ("kind" in the prep entry):
                    assets/raw/codex/<Name>/ for the BlastArt commandlet.
 "from": <Model> with "only": <prefix> makes this model out of the objects of another model's GLB whose names start with
 the prefix, and "originAt": <object> puts that object's own origin at 0 (the toolkit's tools, two Codex files of 8 each).
-"keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack).
+"placeGroup" moves a suffix group of objects to a point (the left magnet gauntlet). "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack).
 "dropIslands": [{"object": <prefix>, "belowY": m}] deletes the connected pieces of an object that reach below that Y (the jump pack's harness). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
@@ -521,6 +521,25 @@ def prep(src_root, name, entry):
         if o not in meshes:
             bpy.data.objects.remove(o, do_unlink=True)
     pivots = {o.name: o.matrix_world.translation.copy() for o in meshes}  # each object's own origin, before baking
+    # "placeGroup": {"suffix": "_L", "anchor": "Gauntlet_L", "at": [x, y, z]} moves every object and empty whose name
+    # (without Blender's .001) ends with the suffix so the anchor object's origin lands on `at` (Blender metres). The
+    # magnet gauntlets' brief put the left hand on the wrong side; this puts its palm 0.34 m to the right hand's left.
+    group = entry.get("placeGroup")
+    if group:
+        base = lambda n: re.sub(r"\.\d+$", "", n)
+        anchor = [o for o in meshes if base(o.name) == group["anchor"]]
+        if anchor:
+            shift = mathutils.Vector(group["at"]) - pivots[anchor[0].name]
+            for o in meshes:
+                if base(o.name).endswith(group["suffix"]):
+                    o.matrix_world = mathutils.Matrix.Translation(shift) @ o.matrix_world
+                    pivots[o.name] = o.matrix_world.translation.copy()
+            for e in empties:
+                if base(e["name"]).endswith(group["suffix"]):
+                    e["pos"] = e["pos"] + shift
+            print(f"CODEXPREP {name}: moved the {group['suffix']} objects by {tuple(round(v, 3) for v in shift)}")
+        else:
+            print(f"CODEXPREP {name}: no {group['anchor']} for placeGroup, left as made")
     for cut in entry.get("dropIslands", []):
         drop_islands(name, meshes, cut)
     apply_all(meshes)

@@ -27,6 +27,7 @@
 #include "HudIcons.h"
 #include "ItemIconTile.h"
 #include "OverseerSubsystem.h"
+#include "CrashIntroSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -574,6 +575,11 @@ void UColonyHudSubsystem::LandColony(USimSubsystem& Bridge)
 	bPregameColony = false;
 	bMainMenuOpen = false;
 	MainMenuPage = 0;
+	// People who start in landing pods (Crash Landed) come down in the opening shot first; it ends on the overseer view.
+	if (UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>(); Intro && Intro->Begin())
+	{
+		return;
+	}
 	if (UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>())
 	{
 		Overseer->EnterOverseerMode();

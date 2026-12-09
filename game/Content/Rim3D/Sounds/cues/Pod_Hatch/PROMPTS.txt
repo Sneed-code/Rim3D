@@ -1,0 +1,13 @@
+Pod_Hatch for Rim3D (sneed 2026-12-09). Stable Audio 3 Medium (cocktailpeanut/stable-audio-3-medium, local Pinokio
+app stable-audio-3-small.pinokio), generated 3.0 s with seeds 42/7/11, best 3 picked by envelope/spectrum score.
+Trimmed to 2.0 s, 4 ms fade-in, fade-out; loudness -16 LUFS; peaks limited to about -1.5 dBFS. 16-bit PCM mono 44.1 kHz.
+Prompt list: tools/sounds/magnet_pod_prompts.json. Work folder: Downloads\GLOAMRUNE_work\sfx_magnetpod
+(gen_mp.py, pick_mp.py).
+
+PICKS:
+Pod_Hatch_A.wav <- seed 42  2.00 s  -16.0 LUFS  peak -1.5 dBFS  centroid 3109 Hz  lo<150Hz 0.09
+Pod_Hatch_B.wav <- seed 11  2.00 s  -18.4 LUFS  peak -4.1 dBFS  centroid 1973 Hz  lo<150Hz 0.09
+Pod_Hatch_C.wav <- seed 7  2.00 s  -16.2 LUFS  peak -1.3 dBFS  centroid 3774 Hz  lo<150Hz 0.06
+
+PROMPT:
+  explosive bolts popping on a space capsule hatch, a sharp bang and pressurised hiss, then a heavy metal hatch door swinging open and slamming down onto the ground with a clank, no music, game sound effect, high quality
