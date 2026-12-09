@@ -1399,6 +1399,16 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
             health.pain += def->stages[static_cast<size_t>(stage)].painOffset;
         }
     }
+    // An Environment hediff's stage pain (tox gas burns the eyes and throat, docs/design/gas.md).
+    if (!mechanical) {
+        for (const EnvironmentHediff& env : health.environment) {
+            const HealthModel::EnvironmentDef* def = model_->environmentOf(env.def);
+            const int stage = def != nullptr ? HealthModel::stageIn(def->stages, env.severity) : -1;
+            if (stage >= 0) {
+                health.pain += def->stages[static_cast<size_t>(stage)].painOffset;
+            }
+        }
+    }
     const bool zoned = !body.zones.empty();
     if (zoned) {
         eval.workOutZones();

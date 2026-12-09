@@ -172,13 +172,13 @@ TEST_CASE("Bridges: a big blast takes a wooden bridge at once; a heavy bridge sh
     auto& reg = sim->things().registry();
     const int heavyHp = reg.get<HitPoints>(heavy).current;
     // A frag grenade's blast (50 Bomb) next to them: the wooden deck has 100 hit points but goes at 35 or more.
-    sim->submit(ExplodeCommand{12.0f, 10.5f, 1.9f, 50.0f, "Bomb", 0.1f});
+    sim->submit(ExplodeCommand{12.0f, 10.5f, 1.9f, 50.0f, "Bomb", 0.1f, ""});
     sim->step();
     CHECK_FALSE(reg.valid(wood));
     CHECK(reg.valid(heavy));
     CHECK(reg.get<HitPoints>(heavy).current == heavyHp);
     // A weak blast only dents one (explosives do 300% to structures, sneed 2026-12-07).
-    sim->submit(ExplodeCommand{11.5f, 25.5f, 1.9f, 6.0f, "Bomb", 0.1f});
+    sim->submit(ExplodeCommand{11.5f, 25.5f, 1.9f, 6.0f, "Bomb", 0.1f, ""});
     sim->step();
     CHECK(reg.valid(woodFar));
     if (!(reg.valid(woodFar))) {

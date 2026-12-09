@@ -27,6 +27,7 @@
 #include "ColonySim/Filth.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
+#include "ColonySim/Gas.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
@@ -520,6 +521,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return combat_->hurtPawn(pawn, type, amount * (genes != nullptr ? genes->effects.thermalDamage : 1.0f), rng);
     });
     jobs_->setFire(fire_.get());
+    gas_ = std::make_unique<Gas>(map_, *things_, *health_, *defs_, settings.seed);
+    gas_->setRoofed([this](CellPos c) { return map_.roof(c) != Roof::None; });
     jobs_->fuel().setLights(lights_.get());
     // A wood-fired generator makes power only with fuel, and burns it only while it makes power.
     power_->setFuel([this](Entity building) { return jobs_->fuel().lit(building); });
@@ -2199,9 +2202,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* explode = std::get_if<ExplodeCommand>(&command)) {
         const DefId type = defs_->idOf("DamageTypes", explode->damageType);
         const CellPos at{static_cast<int>(std::floor(explode->x)), static_cast<int>(std::floor(explode->y)), 0};
+        const DefId shell = explode->projectile.empty() ? DefId{} : defs_->idOf("Projectiles", explode->projectile);
         if (!type.valid()) {
             commandFailed(id, "there is no such damage type");
-        } else if (!map_.inBounds(at) || !(explode->radius > 0.0f) || !(explode->damage > 0.0f)) {
+        } else if (!explode->projectile.empty() && !shell.valid()) {
+            commandFailed(id, "there is no such projectile");
+        } else if (!map_.inBounds(at) || !(explode->radius > 0.0f) || !(explode->damage > 0.0f || (shell.valid() && explode->damage == 0.0f))) {
             commandFailed(id, "that is not a blast on the map");
         } else {
             Explosion blast;
@@ -2212,6 +2218,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             blast.damage = explode->damage;
             blast.damageType = type;
             blast.penetration = explode->penetration;
+            blast.sourceDef = shell;
             blast.seed = splitMix64(settings_.seed ^ static_cast<uint64_t>(time_.seconds) ^ (id << 20));
             combat_->explode(blast);
         }
@@ -3334,6 +3341,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
+        { SimLap lap(profile_, "gas"); gas_->step(time_.steps, events_, 0); }  // gas blasts, spreads, thins, poisons
         for (size_t i = 0; i < events_.size(); ++i) {
             if (events_[i].type == EventType::PawnCaughtFire) {
                 jobs_->interrupt(events_[i].thing, "it caught fire");
@@ -4559,6 +4567,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
             out.fires.push_back(FireView{map_.cellAt(index), fire.size});
         }
     }
+    if (out.gasChanges != gas_->changes()) {
+        out.gasChanges = gas_->changes();
+        out.gas.clear();
+        for (const auto& [index, g] : gas_->all()) {
+            out.gas.push_back(GasView{map_.cellAt(index), g.smoke, g.tox});
+        }
+    }
     if (out.burntChanges != fire_->burntChanges()) {
         out.burntChanges = fire_->burntChanges();
         out.burnt.clear();
@@ -4738,6 +4753,7 @@ uint64_t Sim::stateHash() const {
     husbandry_->hashState(h);
     breeding_->hashState(h);
     fire_->hashState(h);
+    gas_->hashState(h);
     temperature_->hashState(h);
     h.add(map_.upperFloorHash());
     if (map_.anyLevelled()) {

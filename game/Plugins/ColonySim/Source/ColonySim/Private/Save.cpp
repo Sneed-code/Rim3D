@@ -36,6 +36,7 @@
 #include "ColonySim/Filth.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
+#include "ColonySim/Gas.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hash.h"
@@ -698,6 +699,7 @@ struct SaveData {
     HusbandrySaved husbandry;          // section "husbandry": animal zones and counters
     BreedingStats breeding;            // section "breeding": the counters (N4)
     FireSaved fire;                    // section "fire": fires, burnt ground, the home area (E4)
+    GasSaved gas;                      // section "gas": smoke and tox gas by cell (docs/design/gas.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
     std::vector<CellPos> upperFloors;  // section "levels" (M1), by level then row
@@ -1930,6 +1932,9 @@ void saveCommand(Ar& ar, Command& command, SaveCommandNames* names) {
                 ar.value("damage", c.damage);
                 ar.text("damageType", c.damageType);
                 ar.value("penetration", c.penetration);
+                if (ar.sectionVersion() >= 14) {  // the shell that burst, for its gas (docs/design/gas.md)
+                    ar.text("projectile", c.projectile);
+                }
             } else if constexpr (kSaveIsTradeCommand<Type>) {
                 saveTradeCommand(ar, c);
             } else {
@@ -3916,7 +3921,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 13, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4335,6 +4340,14 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.list("home", d.fire.home, [&](int& cell) { ar.value("cell", cell); });
         saveParts(ar, "burning", e, &SaveEntity::burning, [&](Burning& b) { ar.value("until", b.until); });
+    });
+    ar.section("gas", 1, [&] {
+        ar.value("releases", d.gas.releases);
+        ar.list("cells", d.gas.cells, [&](GasRecord& r) {
+            ar.value("cell", r.cell);
+            ar.value("smoke", r.gas.smoke);
+            ar.value("tox", r.gas.tox);
+        });
     });
     ar.section("resonance", 1, [&] {
         saveParts(ar, "attunement", e, &SaveEntity::attunement, [&](SaveAttunement& a) { saveAttunementPart(ar, a); });
@@ -6336,6 +6349,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.disasters = sim.disasters_->state();
     d.nature = sim.nature_->state();
     d.fire = sim.fire_->saved();
+    d.gas = sim.gas_->saved();
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
@@ -7046,6 +7060,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.crafting_->restore(d.craftingState);
     sim.repair_->restoreMods();
     if (!sim.fire_->restore(d.fire, error)) {
+        return false;
+    }
+    if (!sim.gas_->restore(d.gas, error)) {
         return false;
     }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it

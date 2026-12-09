@@ -309,7 +309,7 @@ TEST_CASE("Defense: a mini-turret below 20% of its hit points may spark and blow
 TEST_CASE("Defense: a mini-turret shot to pieces at once or pulled down does not blow up") {
     auto sim = defnSim();
     const Entity turret = sim->things().spawn("Turret_Mini", CellPos{40, 40, 0});
-    sim->submit(ExplodeCommand{40.5f, 40.5f, 0.5f, 500.0f, "Bomb", 0.1f});
+    sim->submit(ExplodeCommand{40.5f, 40.5f, 0.5f, 500.0f, "Bomb", 0.1f, ""});
     sim->step();
     CHECK_FALSE(sim->things().registry().valid(turret));
     sim->stepMany(150);
@@ -467,7 +467,7 @@ TEST_CASE("Defense: an IED blows up under the first enemy and is gone; a blast s
     auto other = defnSim(32);
     const Entity ied = other->things().spawn("TrapIEDExplosive", CellPos{40, 40, 0});
     const Entity bystander = other->things().spawn("Human", CellPos{40, 43, 0});
-    other->submit(ExplodeCommand{40.5f, 40.5f, 1.0f, 500.0f, "Bomb", 0.1f});
+    other->submit(ExplodeCommand{40.5f, 40.5f, 1.0f, 500.0f, "Bomb", 0.1f, ""});
     other->step();
     CHECK_FALSE(other->things().registry().valid(ied));
     CHECK(defnCount(*other, EventType::Explosion) == 2);  // the stray blast, then the IED

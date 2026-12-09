@@ -3,6 +3,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Gas.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -227,7 +228,10 @@ TEST_CASE("Vanilla gear: a rocket bursts where it lands and hurts a man nearby, 
     const Entity gunner = vgearPawn(*quiet, 10, 10, "Gun_SmokeLauncher");
     const Entity target = vgearPawn(*quiet, 20, 10);
     const std::vector<Event> puff = vgearFire(*quiet, gunner, 20.5f, 10.5f, 0.0f);
-    CHECK(puff.empty());  // the shell lands and bursts, but does no damage, so there is no blast to see
+    // The shell lands and bursts with no damage: its Explosion event is there only for its smoke (docs/design/gas.md).
+    VGEAR_REQUIRE(puff.size() == 1);
+    CHECK(puff[0].struckDef == quiet->defs().idOf("Projectiles", "Shell_Smoke"));
+    CHECK(quiet->gas().density(CellPos{20, 10, 0}, GasKind::Smoke) > 0);
     CHECK(!vgearHarmed);
     CHECK(vgearHurt(*quiet, target) == 0.0f);
 }
