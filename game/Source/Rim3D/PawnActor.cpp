@@ -644,6 +644,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateCrawl(Now, DeltaTime * Speed);
 	UpdateWallClimb(Bridge, Now);
 	UpdateTraverse(Bridge, Now, Before);
+	TraverseStartCarry *= FMath::Exp(-DeltaTime / 0.2f);
+	if (TraverseStartCarry.SizeSquared() < 0.01 || bRagdoll)
+	{
+		TraverseStartCarry = FVector::ZeroVector;
+	}
 	UpdateMoreMoves(Bridge, Now, DeltaTime * Speed);
 	UpdateFinisherKneel(Bridge, Now);
 	UpdateHurt(Bridge, Now, DeltaTime);
@@ -4044,6 +4049,14 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	if (T.started != TraverseStarted || static_cast<uint8>(T.kind) != TraverseKindShown)
 	{
 		const bool bFirst = TraverseStarted < 0;
+		// A move begun while the last one's warp was still fading out (off the top of a climb straight into the drop):
+		// that warp is carried and eased out, not dropped in one frame (PC smoke 2026-12-09: the hips jumped 44 cm).
+		if (!bRagdoll && !TraverseOffset.IsNearlyZero(0.5))
+		{
+			TraverseStartCarry += TraverseOffset;
+			TraverseOffset = FVector::ZeroVector;
+		}
+		MixamoFadeMontage.Reset();
 		TraverseStarted = T.started;
 		TraverseKindShown = static_cast<uint8>(T.kind);
 		TraverseLandingShown = static_cast<uint8>(T.landing);
@@ -4583,13 +4596,13 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 	const float FrameSeconds = World ? World->GetDeltaSeconds() : 0.0f;
 	{
 		const float Target = Deepest > -1.0e5f ? FMath::Clamp(Part == 1 ? -Deepest : FMath::Min(0.0f, -Deepest), -40.0f, 40.0f) : 0.0f;
-		if (Part == 1)
+		if (Part != 2)
 		{
-			ClimbFaceMove = Target;  // hand over hand the holds are kept exactly
+			ClimbFaceMove = Target;  // reaching up and hand over hand: kept off the face exactly
 		}
 		else
 		{
-			// Reaching up and over the top the limb that decides changes (a foot comes up over the edge and stops counting:
+			// Over the top the limb that decides changes (a foot comes up over the edge and stops counting:
 			// PC smoke 2026-12-09, the hips snapped 30-40 cm in one frame late in the pull-up), so the correction is eased:
 			// out of the face quickly, back towards it slowly.
 			const float Tau = Target < ClimbFaceMove ? 0.06f : 0.2f;
@@ -4972,7 +4985,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	AdvanceJump(GameDelta);
 	const float JumpHeight = GetJumpHeight();
 	const bool bMotion = !MotionOffset.IsNearlyZero(0.01) || !CrawlOffset.IsNearlyZero(0.01) || !WallClimbOffset.IsNearlyZero(0.01) ||
-		!TraverseOffset.IsNearlyZero(0.01) || !MoveLoopOffset.IsNearlyZero(0.01);
+		!TraverseOffset.IsNearlyZero(0.01) || !MoveLoopOffset.IsNearlyZero(0.01) || !TraverseStartCarry.IsNearlyZero(0.01);
 	const bool bJumpFeet = IsJumping() || JumpLandLegsLeft > 0.0f;
 	if (!bReacting && !bMelee && !bRolling && !bMotion && !bJumpFeet && FMath::IsNearlyZero(JumpHeight, 0.01f))
 	{
@@ -5053,6 +5066,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	Offset += CrawlOffset;   // and the crawl clip's
 	Offset += WallClimbOffset;  // and the wall climb's
 	Offset += TraverseOffset;   // and a parkour move's warp onto the real edge (parkour.md)
+	Offset += TraverseStartCarry;  // and what the move before left, easing out
 	Offset += MoveLoopOffset;   // and a hang, ladder, stairs or cover loop's own travel
 	Body->SetRelativeLocationAndRotation(Offset, RootQuat.Inverse() * RollWorld * LeanWorld * RootQuat * MeleeLocal * PawnBodyRelativeRotation.Quaternion());
 }
@@ -5187,6 +5201,7 @@ void ASimPawnActor::StartRagdoll(const FVector& Impulse)
 	WallClimbOffset = FVector::ZeroVector;
 	TraverseMontage.Reset();
 	TraverseOffset = FVector::ZeroVector;
+	TraverseStartCarry = FVector::ZeroVector;
 	TraverseStarted = -1;
 	TraversePart = -1;
 	MoveLoopMontage.Reset();

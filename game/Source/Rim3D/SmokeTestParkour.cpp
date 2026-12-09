@@ -144,6 +144,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 					B->Submit(colony::DestroyThingCommand{E});
 				}
 			}
+			B->StepOnce();  // cleared before the obstacle goes in (the same step's spawn of the sandbags came to nothing)
 		}
 		for (int32 Y = FMath::FloorToInt32(At.Y) - HalfWidth; Y <= FMath::FloorToInt32(At.Y) + HalfWidth; ++Y)
 		{
