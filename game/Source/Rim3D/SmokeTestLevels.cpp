@@ -19,6 +19,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
