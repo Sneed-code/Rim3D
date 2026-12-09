@@ -13,6 +13,14 @@ crackling lightning, fire it as a real projectile (10 kg at 10 m/s, heavier slow
 up close against a machine a shock stuns it once, after which that machine has adapted. New sounds for the magnets, the
 impacts by material, the pods and the meteors.
 
+Carry and character details (sneed, 2026-12-09; Unreal, art steps; `weapon-hold.md` "Carrying a body", `hair-physics.md`):
+**a carried person no longer flails, vibrates or jiggles** while you run (one steady hold on the chest, the run's bob eased,
+limbs settle toward the shoulder's motion, nothing else pulls at the body). **The female pubic hair's top edge curves**: 7 mm
+higher in the middle, smoothly down to each side. **Large innie sizes stay closed** (the size push no longer drives the
+slit's sides across each other). **Bangs that came over the eyes are taken off** (Long with bangs, Bob with bangs and any
+style with over 1.5% of its strands over the eyes; the pixie and others are untouched). **Pigtails are swept back**, tied
+behind the ears and hanging just off the back instead of on the chest (art steps `creator-bodies`, `hair-grow`).
+
 Melee lunges, dual wielding, the zeushammer's strong attack (sneed, 2026-12-08; sim, Unreal, data, an art step;
 `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the thrust (wheel click) is a lunge by weapon kind**, hand-keyed
 from sneed's five gifs (`tools/makehuman/melee_clips.py`, art step `melee-clips`): two-handed blunt weapons and polearms a

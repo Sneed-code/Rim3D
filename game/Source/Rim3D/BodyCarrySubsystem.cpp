@@ -35,9 +35,16 @@ namespace
 	constexpr float BodyCarryPelvisAhead = 6.0f;
 	/** A worn pack (a jump pack): the carried body rides on its outer side, this far off it (cm). */
 	constexpr float BodyCarryPackGap = 6.0f;
-	/** Real weight (sneed 2026-12-07: "like it has 0 weight"): limbs swing heavily and settle instead of flailing. */
-	constexpr float BodyCarryLinearDamping = 0.8f;
-	constexpr float BodyCarryAngularDamping = 5.0f;
+	/** Damping is against the WORLD's motion, so a strong linear damping dragged every limb backwards as the carrier ran
+	 *  (the flailing, sneed 2026-12-09); a little here, and the limbs calmed toward the shoulder's own motion (Calm). */
+	constexpr float BodyCarryLinearDamping = 0.05f;
+	constexpr float BodyCarryAngularDamping = 2.0f;
+	/** How fast each part's motion relative to the shoulder dies away (per second): held on the shoulder, and lifting. */
+	constexpr float BodyCarryCalmHeld = 5.0f;
+	constexpr float BodyCarryCalmLift = 2.0f;
+	/** The carrier's chest point and spine up, eased in the carrier's own space at these rates (per second). */
+	constexpr float BodyCarryFrameRate = 9.0f;
+	constexpr float BodyCarryUpRate = 5.0f;
 	/** Further than this (cm) from where it should be, the carried body is moved there at once (a teleport, a load). */
 	constexpr float BodyCarrySnap = 150.0f;
 	/** A carry the sim gives no lift time for (a fighter dragging a friend, a corpse): this long to get it up (s). */
@@ -219,29 +226,138 @@ float UBodyCarrySubsystem::PackDepth(const ASimPawnActor& Carrier, const FVector
 	return Furthest;
 }
 
-bool UBodyCarrySubsystem::BackFrame(const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out, FVector* OutPelvis) const
+bool UBodyCarrySubsystem::SmoothFrame(FCarry& Carry, const ASimPawnActor& Carrier, float RealDelta) const
 {
 	FVector Chest, Up, Front, Right;
 	if (!CarrierFrame(Carrier, Chest, Up, Front, Right))
 	{
 		return false;
 	}
+	// In the carrier's own space: its walk moves the actor smoothly, so only the bob and the sway of the bones are eased
+	// (easing in world space would trail a running carrier by most of a metre).
+	const FTransform Actor = Carrier.GetActorTransform();
+	const FVector ChestLocal = Actor.InverseTransformPosition(Chest);
+	const FVector UpLocal = Actor.InverseTransformVectorNoScale(Up);
+	if (!Carry.bFrame || RealDelta <= 0.0f)
+	{
+		if (!Carry.bFrame)
+		{
+			Carry.ChestLocal = ChestLocal;
+			Carry.UpLocal = UpLocal;
+			Carry.bFrame = true;
+		}
+	}
+	else
+	{
+		Carry.ChestLocal = FMath::Lerp(Carry.ChestLocal, ChestLocal, 1.0f - FMath::Exp(-BodyCarryFrameRate * RealDelta));
+		Carry.UpLocal = FMath::Lerp(Carry.UpLocal, UpLocal, 1.0f - FMath::Exp(-BodyCarryUpRate * RealDelta)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	}
+	Carry.FrameChest = Actor.TransformPosition(Carry.ChestLocal);
+	Carry.FrameUp = Actor.TransformVectorNoScale(Carry.UpLocal).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const FVector Forward = Carrier.GetActorForwardVector();
+	FVector F = Forward - Carry.FrameUp * FVector::DotProduct(Forward, Carry.FrameUp);
+	Carry.FrameFront = F.IsNearlyZero() ? Forward : F.GetSafeNormal();
+	Carry.FrameRight = FVector::CrossProduct(Carry.FrameUp, Carry.FrameFront).GetSafeNormal();
+	return true;
+}
+
+bool UBodyCarrySubsystem::BackFrame(const FCarry& Carry, const ASimPawnActor& Carrier, const ASimPawnActor& Carried, FTransform& Out) const
+{
+	if (!Carry.bFrame)
+	{
+		return false;
+	}
+	const FVector& Chest = Carry.FrameChest;
+	const FVector& Up = Carry.FrameUp;
+	const FVector& Front = Carry.FrameFront;
+	const FVector& Right = Carry.FrameRight;
 	const float Scale = Carrier.GetBodyScale();
 	// Behind a worn pack the body lies on the pack's outer side ("attached to the back of that"), else on the back.
 	const float Back = FMath::Max(BodyCarryBack * Scale, PackDepth(Carrier, Chest, Front) + BodyCarryPackGap * Scale);
 	const FVector Pelvis = Chest + (Up * BodyCarryPelvisUp + Right * BodyCarrySide + Front * BodyCarryPelvisAhead) * Scale;
 	const FVector ChestAt = Chest - Front * Back + (Up * BodyCarryUp + Right * BodyCarrySide) * Scale;
 	// Head down the carrier's back: the carried body's "up" (pelvis to head) runs from the shoulder down behind; its front
-	// (belly) faces the carrier, so its back faces whoever stands behind.
+	// (belly) faces the carrier, so its back faces whoever stands behind. Only the chest is held (fully, turn and all): the
+	// pelvis lies where the body's own spine puts it, over the shoulder. (A second stiff hold on the pelvis, at a spot the
+	// spine could not quite reach, fought the chest's every frame: the vibrating.)
 	const FVector HeadWay = (ChestAt - Pelvis).GetSafeNormal(UE_SMALL_NUMBER, -Up);
 	FVector Belly = Front - HeadWay * FVector::DotProduct(Front, HeadWay);
 	Belly = Belly.IsNearlyZero() ? Front : Belly.GetSafeNormal();
 	Out = FTransform(ChestRotation(Carried, Belly, HeadWay), ChestAt);
-	if (OutPelvis)
-	{
-		*OutPelvis = Pelvis;
-	}
 	return true;
+}
+
+void UBodyCarrySubsystem::Calm(FCarry& Carry, const FTransform& Want, float RealDelta, float Rate)
+{
+	ASimPawnActor* Carried = Carry.Carried.Get();
+	USkeletalMeshComponent* Ragdoll = Carried ? Carried->GetBody() : nullptr;
+	if (!Ragdoll || RealDelta <= 1.0e-4f)
+	{
+		Carry.PrevWant = Want;
+		Carry.bPrevWant = true;
+		return;
+	}
+	FVector AnchorV = FVector::ZeroVector;
+	FVector AnchorW = FVector::ZeroVector;
+	if (Carry.bPrevWant)
+	{
+		AnchorV = (Want.GetLocation() - Carry.PrevWant.GetLocation()) / RealDelta;
+		FQuat Turn = Want.GetRotation() * Carry.PrevWant.GetRotation().Inverse();
+		if (Turn.W < 0.0)
+		{
+			Turn = Turn * -1.0;  // the short way round
+		}
+		FVector Axis;
+		double Angle = 0.0;
+		Turn.ToAxisAndAngle(Axis, Angle);
+		AnchorW = Axis * (Angle / RealDelta);
+		// A teleport (a load, a snap) is no motion to follow.
+		if (AnchorV.Size() > 3000.0f || AnchorW.Size() > 20.0f)
+		{
+			AnchorV = FVector::ZeroVector;
+			AnchorW = FVector::ZeroVector;
+		}
+	}
+	Carry.PrevWant = Want;
+	Carry.bPrevWant = true;
+	const float Keep = FMath::Exp(-Rate * RealDelta);
+	const FVector Pivot = Want.GetLocation();
+	for (FBodyInstance* Body : Ragdoll->Bodies)
+	{
+		if (!Body || !Body->IsValidBodyInstance() || !Body->IsInstanceSimulatingPhysics())
+		{
+			continue;
+		}
+		const FVector At = Body->GetUnrealWorldTransform().GetLocation();
+		const FVector Frame = AnchorV + FVector::CrossProduct(AnchorW, At - Pivot);
+		const FVector V = Body->GetUnrealWorldVelocity();
+		const FVector W = Body->GetUnrealWorldAngularVelocityInRadians();
+		Body->SetLinearVelocity(Frame + (V - Frame) * Keep, false);
+		Body->SetAngularVelocityInRadians(AnchorW + (W - AnchorW) * Keep, false);
+	}
+}
+
+void UBodyCarrySubsystem::SetGhost(FCarry& Carry, bool bGhost)
+{
+	ASimPawnActor* Carried = Carry.Carried.Get();
+	USkeletalMeshComponent* Ragdoll = Carried ? Carried->GetBody() : nullptr;
+	if (!Ragdoll || Carry.bGhost == bGhost)
+	{
+		return;
+	}
+	Carry.bGhost = bGhost;
+	if (bGhost)
+	{
+		// Its parts still keep off each other (their own kind); everything else they pass by.
+		const ECollisionChannel Own = Ragdoll->GetCollisionObjectType();
+		Ragdoll->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Ragdoll->SetCollisionResponseToChannel(Own, ECR_Block);
+	}
+	else
+	{
+		Ragdoll->SetCollisionProfileName(TEXT("Ragdoll"));
+		Ragdoll->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
 }
 
 bool UBodyCarrySubsystem::Begin(FCarry& Carry)
@@ -267,6 +383,7 @@ bool UBodyCarrySubsystem::Begin(FCarry& Carry)
 	Carry.Start = Chest->GetUnrealWorldTransform();
 	Carry.Start.SetScale3D(FVector::OneVector);
 	Carried->ResetRagdollFloor(false);
+	Carried->SetRagdollCarried(true);
 	Ragdoll->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 
 	USphereComponent* Anchor = BodyCarryPoint(*Holder, Carry.Start);
@@ -278,12 +395,12 @@ bool UBodyCarrySubsystem::Begin(FCarry& Carry)
 	Joint->SetLinearXLimit(ELinearConstraintMotion::LCM_Locked, 0.0f);
 	Joint->SetLinearYLimit(ELinearConstraintMotion::LCM_Locked, 0.0f);
 	Joint->SetLinearZLimit(ELinearConstraintMotion::LCM_Locked, 0.0f);
-	// The chest may sway a little; the arms, head and legs hang free from it by the ragdoll's own joints.
-	// The back holds still on the shoulder (sneed 2026-12-07: "they shouldn't have their back moving"); arms, head and legs
-	// hang from it by the ragdoll's own joints, heavily (damped) like a real body.
-	Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, 4.0f);
-	Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Limited, 4.0f);
-	Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Limited, 3.0f);
+	// The back holds still on the shoulder (sneed 2026-12-07: "they shouldn't have their back moving"): locked, since a few
+	// degrees of slack knocked the chest from stop to stop each stride. Arms, head and legs hang from it by the ragdoll's
+	// own joints; the sway comes from the eased shoulder and the limbs.
+	Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Locked, 0.0f);
+	Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Locked, 0.0f);
+	Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Locked, 0.0f);
 	for (FBodyInstance* Body : Ragdoll->Bodies)
 	{
 		if (Body && Body->IsValidBodyInstance())
@@ -305,21 +422,27 @@ bool UBodyCarrySubsystem::Begin(FCarry& Carry)
 	Carry.Lift = 0.0f;
 	Carry.Lay = 0.0f;
 	Carry.bLaying = false;
+	Carry.bFrame = false;
+	Carry.bPrevWant = false;
+	Carry.bGhost = false;
 	Ragdoll->WakeAllRigidBodies();
 	++PickUps;
 	return true;
 }
 
-void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip, const FVector& PelvisAt)
+void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip)
 {
 	ASimPawnActor* Carrier = Carry.Carrier.Get();
 	ASimPawnActor* Carried = Carry.Carried.Get();
 	USkeletalMeshComponent* Ragdoll = Carried ? Carried->GetBody() : nullptr;
-	FVector Chest, Up, Front, Right;
-	if (!Carrier || !Ragdoll || !Holder || !CarrierFrame(*Carrier, Chest, Up, Front, Right))
+	if (!Carrier || !Ragdoll || !Holder || !Carry.bFrame)
 	{
 		return;
 	}
+	const FVector Chest = Carry.FrameChest;
+	const FVector Up = Carry.FrameUp;
+	const FVector Front = Carry.FrameFront;
+	const FVector Right = Carry.FrameRight;
 	const float Scale = Carrier->GetBodyScale();
 
 	// The carrier's right arm wraps the carried legs just in front of its shoulder (a fireman's carry); the left hand is free.
@@ -335,10 +458,10 @@ void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip, const FVector& 
 		Carry.bHands = true;
 	}
 
-	// The knees in the crook of that arm, the pelvis on the shoulder. Each held by a soft joint made where the bone is now
-	// and drawn to its place as the grip closes: no jump.
-	const FName Bones[BodyCarryHooks] = {FName(TEXT("calf_l")), FName(TEXT("calf_r")), BodyCarryPelvis};
-	const FVector Targets[BodyCarryHooks] = {HandAt - Right * (5.0f * Scale) + Up * (4.0f * Scale), HandAt + Right * (5.0f * Scale) + Up * (4.0f * Scale), PelvisAt};
+	// The knees in the crook of that arm. Each held by a soft, slack joint made where the bone is now and drawn to its place
+	// as the grip closes: no jump, and never a fight with the chest's hold (it gives where the legs can't reach).
+	const FName Bones[BodyCarryHooks] = {FName(TEXT("calf_l")), FName(TEXT("calf_r"))};
+	const FVector Targets[BodyCarryHooks] = {HandAt - Right * (5.0f * Scale) + Up * (4.0f * Scale), HandAt + Right * (5.0f * Scale) + Up * (4.0f * Scale)};
 	for (int32 Side = 0; Side < BodyCarryHooks; ++Side)
 	{
 		USphereComponent* Hook = Carry.Hook[Side].Get();
@@ -347,7 +470,7 @@ void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip, const FVector& 
 		{
 			FName Bone = Bones[Side];
 			const FBodyInstance* Body = Ragdoll->GetBodyInstance(Bone);
-			if ((!Body || !Body->IsValidBodyInstance()) && Side < 2)
+			if (!Body || !Body->IsValidBodyInstance())
 			{
 				Bone = Side == 0 ? FName(TEXT("thigh_l")) : FName(TEXT("thigh_r"));  // physics assets differ
 				Body = Ragdoll->GetBodyInstance(Bone);
@@ -365,9 +488,9 @@ void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip, const FVector& 
 			HookJoint->SetDisableCollision(true);
 			FConstraintProfileProperties& Profile = HookJoint->ConstraintInstance.ProfileInstance;
 			Profile.LinearLimit.bSoftConstraint = true;
-			Profile.LinearLimit.Stiffness = Side == 2 ? 2000.0f : 700.0f;
-			Profile.LinearLimit.Damping = Side == 2 ? 200.0f : 80.0f;
-			const float Slack = Side == 2 ? 2.0f : 4.0f;
+			Profile.LinearLimit.Stiffness = 250.0f;
+			Profile.LinearLimit.Damping = 60.0f;
+			const float Slack = 6.0f;
 			HookJoint->SetLinearXLimit(ELinearConstraintMotion::LCM_Limited, Slack);
 			HookJoint->SetLinearYLimit(ELinearConstraintMotion::LCM_Limited, Slack);
 			HookJoint->SetLinearZLimit(ELinearConstraintMotion::LCM_Limited, Slack);
@@ -398,7 +521,7 @@ void UBodyCarrySubsystem::UpdateHooks(FCarry& Carry, float Grip, const FVector& 
 	}
 }
 
-void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime)
+void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime, float RealDelta)
 {
 	ASimPawnActor* Carrier = Carry.Carrier.Get();
 	ASimPawnActor* Carried = Carry.Carried.Get();
@@ -406,8 +529,7 @@ void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierVi
 	USkeletalMeshComponent* Ragdoll = Carried ? Carried->GetBody() : nullptr;
 	USimSubsystem* Bridge = BridgeSource.Get();
 	FTransform Back;
-	FVector PelvisAt = FVector::ZeroVector;
-	if (!Carrier || !Anchor || !Ragdoll || !Bridge || !BackFrame(*Carrier, *Carried, Back, &PelvisAt))
+	if (!Carrier || !Anchor || !Ragdoll || !Bridge || !SmoothFrame(Carry, *Carrier, RealDelta) || !BackFrame(Carry, *Carrier, *Carried, Back))
 	{
 		return;
 	}
@@ -476,15 +598,22 @@ void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierVi
 	{
 		Anchor->SetWorldTransform(Want, false, nullptr, ETeleportType::TeleportPhysics);
 		BodyCarryTeleport(*Ragdoll, Want);
+		Carry.bPrevWant = false;
 	}
 	else
 	{
 		Anchor->SetWorldTransform(Want);
 	}
 
+	// Up on the shoulder it touches nothing outside itself and its limbs settle toward the shoulder's own motion; lifting
+	// and laying it meets the ground and the bed as before.
+	const bool bHeld = !Carry.bLaying && Carry.Lift > 0.97f;
+	SetGhost(Carry, bHeld);
+	Calm(Carry, Want, RealDelta, bHeld ? BodyCarryCalmHeld : BodyCarryCalmLift);
+
 	// The grip closes near the top of the lift and opens early in the lay.
 	const float Grip = FMath::Clamp((Carry.Lift - 0.7f) / 0.3f, 0.0f, 1.0f) * (1.0f - FMath::Clamp(Carry.Lay / 0.35f, 0.0f, 1.0f));
-	UpdateHooks(Carry, Grip, PelvisAt);
+	UpdateHooks(Carry, Grip);
 }
 
 void UBodyCarrySubsystem::End(FCarry& Carry)
@@ -512,6 +641,7 @@ void UBodyCarrySubsystem::End(FCarry& Carry)
 	}
 	if (ASimPawnActor* Carried = Carry.Carried.Get())
 	{
+		Carried->SetRagdollCarried(false);
 		if (USkeletalMeshComponent* Ragdoll = Carried->GetBody(); Ragdoll && Carried->IsRagdoll())
 		{
 			Ragdoll->SetCollisionProfileName(TEXT("Ragdoll"));
@@ -586,7 +716,7 @@ void UBodyCarrySubsystem::Tick(float DeltaTime)
 				Carry = &Carries.Add(Key, Made);
 			}
 			Seen.Add(Key);
-			Hold(*Carry, *CarrierView, GameDelta);
+			Hold(*Carry, *CarrierView, GameDelta, GameDelta > 0.0f ? DeltaTime : 0.0f);
 		}
 	}
 	for (auto It = Carries.CreateIterator(); It; ++It)

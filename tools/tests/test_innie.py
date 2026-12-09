@@ -70,6 +70,33 @@ class Innie(unittest.TestCase):
         out, span = mh.innie_positions(P[keep], N[keep], 0.0, 0.715)
         self.assertIsNone(out)
 
+    def test_large_innie_stays_closed(self):
+        # The genital size at its largest (8 mm along the normals) before the innie: the cleft's walls face across it
+        # and used to cross over, so the innie folded them open (sneed 2026-12-09). Now nothing crosses the middle line
+        # and the slit still closes.
+        P, N, kind = self.make()
+        W = np.where(np.abs(P[:, 0]) < 0.03, 1.0, 0.0)
+        D = mh.fuller_offsets(P, N, W, 0.0, 0.008)
+        big = P + D
+        for i, k in enumerate(kind):
+            if P[i, 0] != 0.0 and big[i, 0] != 0.0:
+                self.assertEqual(math.copysign(1.0, P[i, 0]), math.copysign(1.0, big[i, 0]))
+        out, _ = mh.innie_positions(big, N, 0.0, 0.715)
+        self.assertIsNotNone(out)
+        for i, k in enumerate(kind):
+            deg = math.degrees(math.atan2(P[i, 2] - CENTRE[1], P[i, 1] - CENTRE[0]))
+            if k in ("wall", "inner") and -120 < deg < -90:
+                self.assertLess(abs(out[i, 0]), 0.002)   # the slit's sides meet: no opening
+
+    def test_slimmer_never_crosses(self):
+        P, N, kind = self.make()
+        W = np.ones(len(P))
+        D = mh.fuller_offsets(P, N, W, 0.0, -0.01)
+        moved = P + D
+        for i in range(len(P)):
+            if P[i, 0] != 0.0:
+                self.assertGreater(moved[i, 0] * P[i, 0], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
