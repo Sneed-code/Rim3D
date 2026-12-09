@@ -135,8 +135,8 @@ TEST_CASE("batch 17: every gun's shot is drawn as a model, and bullets don't sti
             continue;
         }
         ++guns;
-        if (shot->text("visual.trail") == "flame") {
-            continue;  // the mini-flameblaster's burst is drawn as fire
+        if (shot->text("visual.trail") == "flame" || shot->flag("visual.payload")) {
+            continue;  // the mini-flameblaster's burst is drawn as fire; a magnet fling as the thing flung
         }
         CHECK_MESSAGE(!shot->text("visual.mesh").empty(), std::string(gun.defName() + " fires " + projectile + " with no model"));
         // An arrow or pila stays stuck where it lands; a bullet, bolt or slug doesn't.
