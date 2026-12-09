@@ -213,6 +213,12 @@ try:
         from mh_limbs import fit_limbs
         limbs = fit_limbs(rig, body, cfg["limbs"], cfg.get("limb_ref_json", ""), cfg.get("limb_ref_glb", ""),
                           weights=not cfg.get("dump_vertices"), log=log)
+    # Stump ends for the game's cuts (tools/makehuman/mh_stumps.py; docs/design/body-health.md "Gore"): garments of their
+    # own like the limbs, on the body as its soft and twist bones leave it (a variant build fits them too, for their morphs).
+    stumps = []
+    if cfg.get("stumps"):
+        from mh_stumps import fit_stumps
+        stumps = fit_stumps(rig, body, weights=not cfg.get("dump_vertices"), log=log, check=not cfg.get("dump_vertices"))
     if cfg.get("genital_bone"):
         add_genital_bone(rig, body, log=log)
     if cfg.get("labia"):
@@ -283,8 +289,8 @@ try:
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
         follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
-        prepare_for_unreal(rig, garments + limbs)
-        export_garments(rig, garments + limbs, garments_out, log=log)
+        prepare_for_unreal(rig, garments + limbs + stumps)
+        export_garments(rig, garments + limbs + stumps, garments_out, log=log)
         if limbs:
             from mh_limbs import write_limb_materials
             for limb in limbs:

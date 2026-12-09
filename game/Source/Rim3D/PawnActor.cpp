@@ -2338,7 +2338,7 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty()))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && StumpEnds.IsEmpty()))
 	{
 		return;
 	}
@@ -2361,6 +2361,13 @@ void ASimPawnActor::SyncGarmentMorphs()
 	for (USkeletalMeshComponent* Limb : LimbMeshes)
 	{
 		Followers.Add(Limb);  // an artificial limb follows the body's build like a garment
+	}
+	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
+	{
+		if (End.IsValid())
+		{
+			Followers.Add(End.Get());  // and so does a stump end
+		}
 	}
 	for (UMeshComponent* Mesh : Followers)
 	{

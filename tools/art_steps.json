@@ -64,9 +64,10 @@
     },
     {
       "name": "garments-fit",
-      "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
+      "what": "Fit the MakeHuman clothes, the artificial limbs and the stump ends to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "assets/makehuman_garments.json",
-                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json"],
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
+                 "tools/makehuman/mh_stumps.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
               "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
       "after": ["creator-bodies"],

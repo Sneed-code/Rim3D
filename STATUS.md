@@ -2,6 +2,13 @@
 
 Updated 2026-12-09.
 
+Realistic stumps (sneed, 2026-12-09; art steps `garments-fit`, `makehuman-garments`, `blood-art`, Unreal; `body-health.md`
+"Authored stump ends"): **a cut-off arm, leg or head leaves a rounded, fitted stump** instead of a flat red lid: made once
+per body in Blender for each place the game cuts (shoulder, elbow, hip, knee, neck), it sits over the end of the body's
+own rounded stump, a low lumpy dome of cut muscle with a thin rim of fat and skin edge, the joint's glossy cartilage end
+ringed by bone standing out of it (at the neck the spine, its cord and the windpipe), and a collar of the body's own skin
+rolling into it; it follows every body shape and pose. Pawns only (animals and the severed pieces keep the old caps).
+
 PC job queue (sneed, 2026-12-09; tools only, `docs/setup/pcqueue.md`): **PC jobs now go through a queue** that a hidden
 Windows task runs, one job at a time at low priority, waiting for updates and other Unreal or Blender work and for the
 quiet hours (23:30 to 10:00), so a dropped Remote Control session no longer stops or stalls PC work.
