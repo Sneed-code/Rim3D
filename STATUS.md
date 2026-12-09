@@ -2,6 +2,10 @@
 
 Updated 2026-12-09.
 
+PC job queue (sneed, 2026-12-09; tools only, `docs/setup/pcqueue.md`): **PC jobs now go through a queue** that a hidden
+Windows task runs, one job at a time at low priority, waiting for updates and other Unreal or Blender work and for the
+quiet hours (23:30 to 10:00), so a dropped Remote Control session no longer stops or stalls PC work.
+
 Crash landing pods and magnet gauntlets (sneed, 2026-12-09; sim, Unreal, data, Neon models, Stable Audio sounds;
 `crash-landing.md`, `magnet-gauntlets.md`): **Crash Landed now starts in landing pods** (a new Neon model): an opening shot
 where the pods drop out of the sky on fire, brake on four thruster jets and smash into the ground while the ship chunks
