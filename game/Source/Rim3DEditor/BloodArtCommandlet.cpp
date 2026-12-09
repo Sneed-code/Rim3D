@@ -1346,6 +1346,72 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 		Failures += BloodArtSave(Material) ? 0 : 1;
 	}
 
+	/**
+	 * M_GoreStump, the wound of an authored stump end (tools/makehuman/mh_stumps.py; sneed 2026-12-09: "realistic dismember
+	 * stumps"): M_GoreCut's tissue per pixel (GoreCutShader.h) on a skinned mesh with the body's morphs. The cut's plane in
+	 * cm is UV2 and the tissue UV1 (UV0 is the body's own, for the stump's skin collar, which the game draws in the body's
+	 * skin material); the skin's colour is the parameter Skin, and the bone's and cartilage's colours come from the part.
+	 */
+	void BloodArtMakeGoreStump(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = BloodArtNewMaterial(Tools, TEXT("M_GoreStump"), Failures);
+		if (!Material)
+		{
+			return;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Opaque;
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->bUsedWithSkeletalMesh = true;
+		Material->bUsedWithMorphTargets = true;
+		auto* P = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, -200);
+		P->CoordinateIndex = 2;
+		auto* T = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, -80);
+		T->CoordinateIndex = 1;
+		auto* Skin = BloodArtNode<UMaterialExpressionVectorParameter>(Material, -1600, 40);
+		Skin->ParameterName = TEXT("Skin");
+		Skin->DefaultValue = FLinearColor(0.45f, 0.26f, 0.2f);
+		auto* SkinRGB = BloodArtMask(Material, -1400, 40, Skin, TEXT(""), true, true, true, false);
+		// The part's own colour (GoreStump.cpp's): cartilage and the cord, bone, else the muscle's.
+		auto* Part = BloodArtNode<UMaterialExpressionCustom>(Material, -1400, 300);
+		Part->Description = TEXT("GoreStumpPartColour");
+		Part->OutputType = CMOT_Float3;
+		Part->Code = TEXT("return T.x > 2.5 ? float3(0.82, 0.76, 0.66) : (T.x > 0.5 ? float3(0.45, 0.40, 0.32) : float3(0.32, 0.026, 0.018));");
+		Part->Inputs.Reset();
+		SkinArtInput(Part, TEXT("T"), T);
+		UMaterialExpressionCustom* Outputs[3] = {};
+		for (int32 Which = 0; Which < 3; ++Which)
+		{
+			auto* Custom = BloodArtNode<UMaterialExpressionCustom>(Material, -700, -200 + Which * 250);
+			Custom->Description = Which == 0 ? TEXT("GoreStumpColour") : (Which == 1 ? TEXT("GoreStumpRoughness") : TEXT("GoreStumpNormal"));
+			Custom->OutputType = CMOT_Float3;
+			Custom->Code = GoreCutShaderCode;
+			Custom->Inputs.Reset();
+			SkinArtInput(Custom, TEXT("P"), P);
+			SkinArtInput(Custom, TEXT("T"), T);
+			SkinArtInput(Custom, TEXT("VC"), Part);
+			SkinArtInput(Custom, TEXT("SK"), SkinRGB);
+			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
+			Out->R = static_cast<float>(Which);
+			SkinArtInput(Custom, TEXT("Out"), Out);
+			Outputs[Which] = Custom;
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
+		auto* Rough = BloodArtMask(Material, -400, 50, Outputs[1], TEXT(""), true, false, false, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[2], TEXT(""), MP_Normal);
+		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 400);
+		Specular->R = 0.45f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		Failures += SkinArtReportErrors(Material) ? 1 : 0;
+		Failures += BloodArtSave(Material) ? 0 : 1;
+	}
+
 	// A gush of blood in the air (sneed 2026-11-20): a ragged streak, thick at its head (+U) and thinning to a tail, with
 	// drops flying off it, different for every seed (instance data 4); instance colour (0-2) and opacity (3).
 	const TCHAR* const BloodArtSprayCode = TEXT(R"HLSL(
@@ -1494,6 +1560,10 @@ int32 UBloodArtCommandlet::Main(const FString& Params)
 	if (BloodArtWanted(TEXT("M_GoreCut"), bForce))
 	{
 		BloodArtMakeGoreCut(Tools, Failures);
+	}
+	if (BloodArtWanted(TEXT("M_GoreStump"), bForce))
+	{
+		BloodArtMakeGoreStump(Tools, Failures);
 	}
 	if (BloodArtWanted(TEXT("M_Organ"), bForce))
 	{

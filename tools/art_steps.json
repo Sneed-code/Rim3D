@@ -277,10 +277,18 @@
       "run": [{"commandlet": "MetaHumanEyes", "args": ["-nullrhi"]}]
     },
     {
+      "name": "stumps-fit",
+      "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
+      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py"],
+      "after": ["creator-bodies"],
+      "needs": ["blender"],
+      "run": [{"python": ["tools/makehuman/mh_stumps_fit.py"]}]
+    },
+    {
       "name": "makehuman-garments",
-      "what": "Bring the fitted clothes and artificial limbs into the game",
+      "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
       "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
-      "after": ["garments-fit"],
+      "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
     },

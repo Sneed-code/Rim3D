@@ -2,6 +2,13 @@
 
 Updated 2026-12-09.
 
+Realistic stumps (sneed, 2026-12-09; art steps `stumps-fit`, `makehuman-garments`, `blood-art`, Unreal; `body-health.md`
+"Authored stump ends"): **a cut-off arm, leg or head leaves a rounded, fitted stump** instead of a flat red lid: made once
+per body in Blender for each place the game cuts (shoulder, elbow, hip, knee, neck), it sits over the end of the body's
+own rounded stump, a low lumpy dome of cut muscle with a thin rim of fat and skin edge, the joint's glossy cartilage end
+ringed by bone standing out of it (at the neck the spine, its cord and the windpipe), and a collar of the body's own skin
+rolling into it; it follows every body shape and pose. Pawns only (animals and the severed pieces keep the old caps).
+
 Combat feel batch (sneed, 2026-12-09; sim, Unreal, data, art step `melee-clips`; `souls-combat.md` "Strong attacks",
 `parkour.md` "Hard landings and full hands", `body-health.md` "Blasts on crawlers", `light.md` "Dark
 sight", `structure-damage.md`, `bows.md`): **strong attacks for one-handed weapons, dual wielding and two-handed blades**
