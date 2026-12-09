@@ -3357,7 +3357,25 @@ int CombatSystem::pickOutsidePart(Entity pawn, Rng& rng) const {
 ExplosionResult CombatSystem::explode(const Explosion& ex) {
     ExplosionResult result;
     entt::registry& reg = things_.registry();
-    if (ex.radius <= 0.0f || ex.damage <= 0.0f) {
+    if (ex.radius <= 0.0f || ex.damage < 0.0f || (ex.damage == 0.0f && !ex.sourceDef.valid())) {
+        return result;
+    }
+    // A harmless burst (a smoke or tox shell, damage 0): only the event, for its gas, look and sound (docs/design/gas.md).
+    if (ex.damage == 0.0f) {
+        if (events_ != nullptr) {
+            Event e;
+            e.type = EventType::Explosion;
+            e.thing = ex.source;
+            e.target = ex.instigator;
+            e.def = ex.damageType;
+            e.struckDef = ex.sourceDef;
+            e.amount = ex.radius;
+            e.x = ex.x;
+            e.y = ex.y;
+            e.z = ex.z;
+            e.cell = CellPos{static_cast<int>(std::floor(ex.x)), static_cast<int>(std::floor(ex.y)), ex.level};
+            events_->push_back(std::move(e));
+        }
         return result;
     }
     Rng rng(ex.seed);

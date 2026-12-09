@@ -20,6 +20,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -61,6 +62,7 @@ namespace
 		bool bRollSent = false;
 		bool bBodyHiddenAimed = false;
 		bool bThrown = false;
+		bool bFired = false;
 		FVector RollFrom = FVector::ZeroVector;
 		double RollMoved = 0.0;
 		// The drawn hips through the roll and after it (sneed 2026-11-23: "it still snaps back"): the biggest step back
@@ -84,6 +86,7 @@ namespace
 			MaxKickPitch = MaxFeelPitch = MinFeelPitch = MaxAimDirectionError = MaxShake = MaxBlur = MaxRollAngle = MaxFlash = 0.0f;
 			MaxBlast = MaxGrenades = MaxDebris = MaxSmoke = MaxPools = MaxDrops = MaxRockets = MaxModels = 0;
 			MaxCameraTrail = CameraTrailAtEnd = 0.0;
+			bFired = false;
 		}
 	};
 
@@ -830,7 +833,12 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		State->Reset();
 		State->ExplosionsAtStart = Feel()->GetExplosionsSeen();
 		const colony::ThingView* Me = MyView();
-		Bridge()->Submit(colony::ExplodeCommand{Me->x + 9.0f, Me->y, 5.0f, 30.0f, "Bomb", 0.1f});
+		if (!Me)
+		{
+			Fail(TEXT("the blast phases need feel_setup first (no colonist to aim from)"));
+			return;
+		}
+		Bridge()->Submit(colony::ExplodeCommand{Me->x + 9.0f, Me->y, 5.0f, 30.0f, "Bomb", 0.1f, ""});
 	};
 	Big.OnFrame = Watch;
 	Big.Verify = [=, this]()
@@ -878,6 +886,11 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		State->Reset();
 		FeelSmokeSet(TEXT("Sky.Hour"), 14.0f);
 		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			Fail(TEXT("the blast phases need feel_setup first (no colonist to aim from)"));
+			return;
+		}
 		State->BlastsAtStart = Fx() ? Fx()->GetBlastsDrawn() : 0;
 		// A clearing ahead, so no tree stands between the camera and the blasts (the molotov's spot too).
 		if (colony::Sim* Sim = SimOf())
@@ -902,7 +915,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		State->BlastX = Me->x + 9.0f;
 		State->BlastY = Me->y - 7.0f;
 		LookAtBlast(State->BlastX, State->BlastY, 0.0f, -20.0f);
-		Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 1.9f, 50.0f, "Bomb", 0.1f});
+		Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 1.9f, 50.0f, "Bomb", 0.1f, ""});
 	};
 	Fireball.OnFrame = Watch;
 	Fireball.Verify = [=, this]()
@@ -1035,9 +1048,14 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	{
 		State->Reset();
 		const colony::ThingView* Me = MyView();
+		if (!Me)
+		{
+			Fail(TEXT("the blast phases need feel_setup first (no colonist to aim from)"));
+			return;
+		}
 		// Nearer and looked down at, so the colonists standing about don't hide the burning ground (PC round 4).
 		LookAtBlast(Me->x + 6.0f, Me->y + 6.0f, -12.0f, -20.0f);
-		Bridge()->Submit(colony::ExplodeCommand{Me->x + 6.0f, Me->y + 6.0f, 1.1f, 10.0f, "Burn", 0.0f});
+		Bridge()->Submit(colony::ExplodeCommand{Me->x + 6.0f, Me->y + 6.0f, 1.1f, 10.0f, "Burn", 0.0f, ""});
 	};
 	Molotov.OnFrame = Watch;
 	Molotov.Verify = [=, this]()
@@ -1075,7 +1093,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		State->BlastX = Me->x + 7.0f;
 		State->BlastY = Me->y - 4.0f;
 		LookAtBlast(State->BlastX, State->BlastY, 4.0f, -20.0f);
-		Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 1.9f, 50.0f, "Bomb", 0.1f});
+		Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 1.9f, 50.0f, "Bomb", 0.1f, ""});
 	};
 	Jets.OnFrame = Watch;
 	Jets.Verify = [=, this]()
@@ -1112,7 +1130,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		Fx()->AddTrailForTest(From, To, 0.35f);
 		// The camera between the trail's start and the blast, so the trail crosses the picture.
 		LookAtBlast(State->BlastX, State->BlastY, 4.0f, 22.0f);
-		B->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 3.9f, 50.0f, "Bomb", 0.1f});
+		B->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 3.9f, 50.0f, "Bomb", 0.1f, ""});
 	};
 	Rocket.OnFrame = Watch;
 	Rocket.Verify = [=, this]()
@@ -1124,4 +1142,116 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		FeelSmokeSet(TEXT("Sky.Hour"), -1.0f);
 	};
 	Phases.Add(MoveTemp(Rocket));
+
+	// A tox shell (sneed 2026-12-09: "add tox smoke to the tox gun"): a pop and a yellow-green cloud that the sim spreads,
+	// pictured 3 s in. No fireball, no scorch, no crater.
+	FPhase ToxGas;
+	ToxGas.Name = TEXT("blast_toxgas");
+	ToxGas.WarmupSeconds = 0.2f;
+	ToxGas.MeasureSeconds = 3.5f;
+	ToxGas.ScreenshotAt = 3.0f;
+	ToxGas.Setup = [=, this]()
+	{
+		State->Reset();
+		FeelSmokeSet(TEXT("Sky.Hour"), 14.0f);
+		const colony::ThingView* Me = MyView();
+		if (!Me || !Fx())
+		{
+			return;
+		}
+		Fx()->ClearForTest();
+		State->BlastX = Me->x + 9.0f;
+		State->BlastY = Me->y - 3.0f;
+		LookAtBlast(State->BlastX, State->BlastY, 4.0f, -15.0f);
+		Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 1.9f, 0.0f, "Bomb", 0.0f, "Shell_Toxbomb"});
+	};
+	ToxGas.OnFrame = Watch;
+	ToxGas.Verify = [=, this]()
+	{
+		UBlastFxSubsystem* B = Fx();
+		if (!B)
+		{
+			return;
+		}
+		if (B->GetGasBursts() < 1)
+		{
+			Fail(TEXT("blast_toxgas: the tox shell's burst was not drawn"));
+		}
+		if (B->GetGasCellsDrawn() < 5 || B->GetGasPuffs() < 20)
+		{
+			Fail(FString::Printf(TEXT("blast_toxgas: the gas cloud is thin (%d cells, %d puffs)"), B->GetGasCellsDrawn(), B->GetGasPuffs()));
+		}
+		if (B->GetScorchMarks() > 0 || B->GetCraterClods() > 0)
+		{
+			Fail(TEXT("blast_toxgas: a gas shell left a scorch or a crater"));
+		}
+		Notes.Add(FString::Printf(TEXT("blast_toxgas: %d gas cells drawn, %d puffs: look for a low yellow-green cloud, no fireball"), B->GetGasCellsDrawn(), B->GetGasPuffs()));
+	};
+	Phases.Add(MoveTemp(ToxGas));
+
+	// A rocket beside a wall (sneed 2026-12-09: "photo realism and physics"): chunks off the wall, the rolling dust wall, a
+	// crater rim left behind, pictured 0.9 s in.
+	FPhase Wall;
+	Wall.Name = TEXT("blast_wall");
+	Wall.WarmupSeconds = 0.3f;
+	Wall.MeasureSeconds = 2.0f;
+	Wall.ScreenshotAt = 0.9f;
+	Wall.Setup = [=, this]()
+	{
+		State->Reset();
+		const colony::ThingView* Me = MyView();
+		USimSubsystem* B = Bridge();
+		if (!Me || !Fx() || !B)
+		{
+			return;
+		}
+		Fx()->ClearForTest();
+		State->BlastX = Me->x + 10.0f;
+		State->BlastY = Me->y + 6.0f;
+		for (int32 I = -2; I <= 2; ++I)
+		{
+			colony::SpawnThingCommand Brick;
+			Brick.def = "Wall";
+			Brick.cell = colony::CellPos{FMath::FloorToInt32(State->BlastX) + 2, FMath::FloorToInt32(State->BlastY) + I, 0};
+			B->Submit(Brick);
+		}
+		LookAtBlast(State->BlastX, State->BlastY, 4.0f, 10.0f);
+	};
+	Wall.OnFrame = [=, this]()
+	{
+		Watch();
+		// The walls are up a step after the setup: then the blast.
+		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+		const colony::CellPos WallCell{FMath::FloorToInt32(State->BlastX) + 2, FMath::FloorToInt32(State->BlastY), 0};
+		if (!State->bFired && Sim && Sim->map().inBounds(WallCell) && Sim->map().passage(WallCell) == colony::Passage::Blocked)
+		{
+			State->bFired = true;
+			Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 3.9f, 50.0f, "Bomb", 0.1f, ""});
+		}
+	};
+	Wall.Verify = [=, this]()
+	{
+		UBlastFxSubsystem* B = Fx();
+		UShooterFeelSubsystem* F = GetWorld()->GetSubsystem<UShooterFeelSubsystem>();
+		if (!B || !B->IsReady() || !F)
+		{
+			return;
+		}
+		if (B->GetSurgePuffs() < 20)
+		{
+			Fail(TEXT("blast_wall: no rolling dust wall"));
+		}
+		if (B->GetCraterClods() < 10)
+		{
+			Fail(FString::Printf(TEXT("blast_wall: no crater rim (%d clods)"), B->GetCraterClods()));
+		}
+		if (F->GetWallChunksMade() < 1)
+		{
+			Fail(TEXT("blast_wall: no chunks came off the walls"));
+		}
+		Notes.Add(FString::Printf(TEXT("blast_wall: %d wall chunks, %d crater clods, %d dust-wall puffs, %d loose bodies pushed: look for stone chunks, a dust wall rolling out and a rim of clods"),
+			F->GetWallChunksMade(), B->GetCraterClods(), B->GetSurgePuffs(), B->GetBodiesPushed()));
+		FeelSmokeSet(TEXT("Sky.Hour"), -1.0f);
+	};
+	Phases.Add(MoveTemp(Wall));
 }

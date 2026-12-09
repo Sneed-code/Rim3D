@@ -2,6 +2,18 @@
 
 Updated 2026-12-09.
 
+Explosions and gas (sneed, 2026-12-09: "the explosions look basic. i want photo realism and physics", "also add tox smoke
+to the tox gun"; sim, Unreal, data; `gas.md`, `blast-draw.md`): **smoke and tox gas are real now**: RimWorld 1.4's per-cell
+gas layer in the sim. The toxbomb launcher's shell fills its blast with tox gas that creeps out through open ground and
+doors, stops at walls and thins over a few minutes; standing in it burns the eyes and lungs (pain, sight and breathing
+worse) and builds toxic buildup (deadly in about 45 s of thick gas). A gas mask stops the irritation and cuts the buildup
+by 80%; machines don't care. The smoke launcher's shell lays smoke that hangs where it lands. Both draw as low drifting
+clouds (sickly yellow-green tox gas hugging the ground, grey-white smoke), and their burst is a pop, not a fireball.
+**Blasts**: a rolling dust wall in the ground's colour (soil, sand, stone, mud, water spray) races out past the shock
+ring and hangs; chunks fly off walls round the blast in the wall's own colour, and a wall it brings down bursts into big
+chunks; a ground burst leaves a lasting crater rim of churned clods (30 minutes); and the blast wave throws every loose
+physics object near it (dropped arrows and pila, wreck parts, props), lighter things further.
+
 Art restored, icons, gun range B (sneed, 2026-12-09; Unreal, icons): after the 12-08 Content wipe every art step that
 writes into Content was forced to run again on sneed's PC (grass and plants, MetaHuman eyes, hair colour, explosions
 and the rest). **B in the gun range opens the spawn menu again** (the overseer's B toggled the Build tab the same frame
