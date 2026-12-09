@@ -107,6 +107,11 @@ When it stops, the axe goes and the clip blends out. Hits on trunks throw bark a
 
 Smoke `handson` (chop by hand) fails if no axe was shown and logs the axes and chop loops.
 
+## Damage numbers on structures (Unreal, sneed 2026-12-09)
+
+Your shots and blows on a wall, door, building or tree float up their damage like hits on bodies, in sandstone orange
+(235, 160, 95) to tell them apart (`UFightSubsystem::AddDamageNumber` with `bStructure`; the log line says
+`structure:`). Ranged hits read the ProjectileHit's amount (what the building took), melee hits the MeleeHit's.
 ## Tests
 
 `Tests/StructureDamageTests.cpp`: a mace knocks a wall down blow by blow; a bullet does half to a wall; plant hit points,

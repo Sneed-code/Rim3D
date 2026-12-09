@@ -304,7 +304,7 @@ namespace
 		const int32 Nx = X1 - X0;
 		const int32 Ny = Y1 - Y0;
 		const double RockCm = TerrainDraw::RockHeightM * 100.0;
-		const double RoofCm = TerrainDraw::RoofHeightM * 100.0;
+		const double RoofCm = TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
 
 		// Ground height of a cell corner in cm (the map's last corner reuses the last cell's).
 		const auto Height = [&Map, MapW, MapH](int32 X, int32 Y)
@@ -432,7 +432,8 @@ namespace
 			{
 				const colony::CellPos Cell{X, Y, 0};
 				const bool bThick = Map.roof(Cell) == colony::Roof::Thick && !IsRock(X, Y);
-				const bool bThin = !bThick && ThinRoof[Map.index(Cell)] != 0;
+				// Under an upper floor, the floor's own slab is the roof: two surfaces 4 cm apart would shimmer.
+				const bool bThin = !bThick && ThinRoof[Map.index(Cell)] != 0 && !Map.upperFloor(colony::CellPos{X, Y, 1});
 				if (!bThick && !bThin)
 				{
 					continue;

@@ -193,6 +193,15 @@ struct KnockedDown {
     int side = -1;
 };
 
+// On a downed pawn a blast punted along the ground (sneed 2026-12-09: "if an explosive hits someone who's crawling ...
+// punt them physics and all, if they can keep crawling etc they recover slowly fluidly ... and then resume crawling"):
+// no knock-down clip (it stood the body up), the body slides as a corpse would and lies still this many steps while
+// Unreal's ragdoll lands and eases back into the crawl. Ours: 2.5 s.
+struct BlastPunted {
+    int stepsLeft = 0;
+};
+inline constexpr int kBlastPuntRestSteps = 75;
+
 // On a pawn staggered by a bullet whose stopping power is at least its body size (RimWorld's rule,
 // AN1, docs/design/combat.md "Stagger"): it walks at CombatRules `stagger.moveSpeedFactor` until the
 // steps run out. It can still shoot, swing and work.
@@ -236,6 +245,7 @@ struct Explosion {
 struct ExplosionResult {
     int pawnsHurt = 0;
     int pawnsKnocked = 0;
+    int pawnsPunted = 0;  // downed pawns slid along the ground (BlastPunted)
     int limbsTorn = 0;  // arms and legs a blast tore off the living (Health blastTear)
     int buildingsHit = 0;
     int buildingsDestroyed = 0;

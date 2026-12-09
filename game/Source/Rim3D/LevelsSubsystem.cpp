@@ -408,10 +408,11 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, con
 					Floors.AddQuad(Corner(X, Y + 1, B), Corner(X + 1, Y + 1, B), Corner(X + 1, Y + 1, T), Corner(X, Y + 1, T), FVector(0.0, 1.0, 0.0), LvlEdgeColor);
 				}
 			}
-			if ((Flags[Level * Cells + Map.index(colony::CellPos{X, Y, Level})] & 1) != 0)
+			if ((Flags[Level * Cells + Map.index(colony::CellPos{X, Y, Level})] & 1) != 0 &&
+				!(Level + 1 < colony::Map::kLevels && Map.upperFloor(colony::CellPos{X, Y, Level + 1})))
 			{
 				++RoofCells;
-				const double T = TerrainDraw::RoofHeightM * 100.0;
+				const double T = TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
 				const double B = T - LvlRoofThicknessCm;
 				Roofs.AddQuad(Corner(X, Y, T), Corner(X, Y + 1, T), Corner(X + 1, Y + 1, T), Corner(X + 1, Y, T), Up, LvlRoofColor);
 				Roofs.AddQuad(Corner(X, Y, B), Corner(X, Y + 1, B), Corner(X + 1, Y + 1, B), Corner(X + 1, Y, B), Down, LvlRoofUnderColor);

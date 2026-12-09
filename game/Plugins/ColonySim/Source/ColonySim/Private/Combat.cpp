@@ -3542,6 +3542,27 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             }
             continue;
         }
+        // Already down (crawling or out): no knock-down clip, which stood it up; punted along the ground like a body,
+        // then lying still a moment before it crawls on (BlastPunted).
+        // Any blast that reaches it does this, even one too weak to knock a standing pawn down (sneed 2026-12-09).
+        if (amount > 0.0f && (health == nullptr || !health->dead) && things_.spawned(pawn) && health_.incapacitated(pawn)) {
+            const Position& at = reg.get<Position>(pawn);
+            const float pushX = at.x - bx;
+            const float pushY = at.y - by;
+            const float share = std::clamp(1.0f - nearest / ex.radius, 0.0f, 1.0f);
+            if (const float push = model_->knockbackMetres * share; push > 0.01f && pushX * pushX + pushY * pushY > 1e-4f) {
+                motion_->push(pawn, pushX, pushY, push, motion_->rules().blastSteps);
+            }
+            reg.emplace_or_replace<BlastPunted>(pawn, BlastPunted{kBlastPuntRestSteps});
+            if (Mover* mover = reg.try_get<Mover>(pawn)) {
+                mover->path.clear();
+                mover->next = 0;
+                mover->vx = 0.0f;
+                mover->vy = 0.0f;
+            }
+            ++result.pawnsPunted;
+            continue;
+        }
         // Knock-down: the blast throws the pawn down and away, armor or not.
         if (amount < model_->knockMinDamage || (health != nullptr && health->dead) || !things_.spawned(pawn)) {
             continue;

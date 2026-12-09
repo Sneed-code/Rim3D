@@ -316,6 +316,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         ms.stringBlendSteps = std::max(0, static_cast<int>(def->number((base + "stringBlendSteps").c_str(), ms.stringBlendSteps)));
         ms.heavyVsLight = std::max(0.0f, static_cast<float>(def->number((base + "heavyVsLight").c_str(), ms.heavyVsLight)));
         ms.stringLastDamage = std::max(0.0f, static_cast<float>(def->number((base + "stringLastDamage").c_str(), ms.stringLastDamage)));
+        ms.heavyPace = std::max(0.0f, static_cast<float>(def->number((base + "heavyPace").c_str(), ms.heavyPace)));
         for (size_t i = 0; i < kSoulsAttackKinds; ++i) {
             const std::string clips = base + "clips." + kSoulsKindNames[i];
             for (size_t j = 0; j < def->count(clips.c_str()); ++j) {
@@ -955,6 +956,9 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         if (const float light = soulsLightSeconds(*ms); light > 0.0f) {
             pace = clipSeconds / (ms->heavyVsLight * light);
         }
+    }
+    if (kind == SoulsAttack::Heavy && ms->heavyPace > 0.0f) {
+        pace = ms->heavyPace;  // a hand-keyed heavy timed in real seconds (sneed 2026-12-09)
     }
     const float factor = combat_.attackTimeFactor(pawn) / swingSpeed(pawn) / std::max(0.1f, pace);
     int windup = std::max(3, static_cast<int>(std::lround(hitSeconds * 30.0f * factor)));

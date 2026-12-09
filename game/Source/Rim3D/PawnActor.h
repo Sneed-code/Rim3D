@@ -228,6 +228,16 @@ public:
 	/** A blast throws a ragdoll (a corpse or a downed body): a velocity change of up to `SpeedCmPerSecond` at the
 	 *  centre, falling off to nothing at `RadiusCm` (sneed 2026-11-20). Wakes a body that had gone to sleep. */
 	void PushRagdoll(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
+	/** A downed crawler a blast reached (sneed 2026-12-09: "punt them physics and all ... they recover slowly fluidly ...
+	 *  and then resume crawling"): goes limp, thrown along the ground like the corpses, and once it has landed eases
+	 *  out of the pose it lies in back into the crawl over PawnPuntRecoverSeconds (the sim lies it still meanwhile). */
+	void PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
+	/** In a punt's ragdoll (the pawn subsystem leaves it limp although the sim says it crawls). */
+	bool IsPunted() const { return bPunt; }
+	/** A punted body the sim now has dead or out cold: stays limp as any other. */
+	void EndPuntLimp() { bPunt = false; }
+	int32 GetPuntsPlayed() const { return PuntsPlayed; }
+	int32 GetPuntRecoveries() const { return PuntRecoveries; }
 	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
 	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
@@ -568,6 +578,14 @@ private:
 	bool bHasLooks = false;
 	float BodyMassKg = 70.0f;
 	bool bRagdoll = false;
+	/** A punt (PuntDowned): limp for a moment, then RecoverAge counts the ease back into the animation (below 0: none). */
+	bool bPunt = false;
+	float PuntSeconds = 0.0f;
+	float RecoverAge = -1.0f;
+	int32 PuntsPlayed = 0;
+	int32 PuntRecoveries = 0;
+	void UpdatePunt(float DeltaTime);
+	void UpdatePuntRecover(float DeltaTime);
 	bool bRagdollCarried = false;
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;

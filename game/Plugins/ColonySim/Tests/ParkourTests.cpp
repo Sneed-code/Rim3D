@@ -2,6 +2,8 @@
 // most two storeys, stamina permitting: out of it, the climber falls), walk along tops, drop off edges and roll.
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -349,4 +351,65 @@ TEST_CASE("Parkour: a climb in the middle survives a save and a load, and both g
     loaded->stepMany(60);
     CHECK(loaded->stateHash() == sim->stateHash());
     CHECK(loaded->things().registry().all_of<Perch>(pawn));
+}
+
+TEST_CASE("Parkour: no climbing a wall while hauling a thing or carrying someone (sneed 2026-12-09)") {
+    auto sim = parkourSim();
+    parkourWall(*sim, 12, 4, 16);
+    const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
+    entt::registry& reg = sim->things().registry();
+    const Entity load = sim->things().spawn("Steel", CellPos{2, 2, 0});
+    PARKOUR_REQUIRE(load != kNoEntity);
+    CHECK_FALSE(parkourHandsFull(reg, pawn));
+    reg.emplace_or_replace<Carrying>(pawn).thing = load;
+    CHECK(parkourHandsFull(reg, pawn));
+    parkourRun(*sim, pawn, 90);
+    CHECK(sim->parkour().climbs() == 0);
+    CHECK(reg.get<Position>(pawn).x < 12.0f);
+    const uint64_t id = sim->submit(ClimbCommand{pawn, 1.0f, 0.0f});
+    sim->step();
+    std::string why;
+    for (const Event& e : sim->events()) {
+        if (e.type == EventType::CommandFailed && e.command == id) {
+            why = e.message;
+        }
+    }
+    CHECK(why == "you can't climb while carrying something");
+    // Hands free again: the same push climbs it.
+    reg.remove<Carrying>(pawn);
+    bool climbed = false;
+    for (int i = 0; i < 90 && !climbed; ++i) {
+        parkourRun(*sim, pawn, 1);
+        climbed = parkourKind(*sim, pawn) == TraverseKind::Climb;
+    }
+    CHECK(climbed);
+}
+
+TEST_CASE("Parkour: a high fall lands flat, hurt, then gets up; a medium one still rolls unhurt (sneed 2026-12-09)") {
+    auto sim = parkourSim();
+    const Entity pawn = parkourPlayer(*sim, CellPos{10, 10, 0});
+    entt::registry& reg = sim->things().registry();
+    const Position at = reg.get<Position>(pawn);
+    const float ground = sim->map().heightAt(at.x, at.y);
+    // Dropped from 6 m (over hardFromM): no roll, a knock-down, blunt wounds on the legs and torso.
+    PARKOUR_REQUIRE(sim->parkour().dropFrom(pawn, at.x, at.y, ground + 6.0f, 1.0f, 0.0f, sim->time().steps));
+    bool down = false;
+    for (int i = 0; i < 120 && !down; ++i) {
+        sim->step();
+        down = reg.all_of<KnockedDown>(pawn);
+    }
+    CHECK(down);
+    CHECK(sim->parkour().hardLandings() == 1);
+    CHECK_FALSE(reg.all_of<Traverse>(pawn));
+    CHECK_FALSE(reg.get<Health>(pawn).injuries.empty());
+    CHECK_FALSE(sim->health().incapacitated(pawn));
+    // Down a while (two seconds), then up again on its own.
+    sim->stepMany(40);
+    CHECK(reg.all_of<KnockedDown>(pawn));
+    bool up = false;
+    for (int i = 0; i < 600 && !up; ++i) {
+        sim->step();
+        up = !reg.all_of<KnockedDown>(pawn);
+    }
+    CHECK(up);
 }

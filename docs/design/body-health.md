@@ -402,3 +402,13 @@ same shader code as C++ on a cut arm and neck, without Unreal. Without `M_GoreCu
 - **Head trophies**: a severed head becomes an item that can be carried and placed as a prop (on a pike, a shelf).
   Dismemberment (part F) makes severed parts real items in the sim (def, the pawn they came from, its looks), so a
   trophy is that item plus a prop to put it on.
+
+## Blasts on crawlers (sneed 2026-12-09)
+
+"if an explosive hits someone who's crawling it makes them stand up flop ... then snap back to crawling. instead make it
+punt them physics and all ... they recover slowly fluidly ... and then resume crawling." Sim (`CombatSystem::explode`):
+any blast that reaches a downed pawn pushes it along the ground (`BodyMotionSystem::push`) with no knock-down and no
+stand-up clip, and gives it `BlastPunted` (75 steps, 2.5 s) during which it neither crawls nor paths (`PatchSystem::crawl`).
+Unreal (`ASimPawnActor::PuntDowned`): a short ragdoll throw (0.9-1.8 s, until it settles), then the lying pose is
+snapshotted and the animation eases back from it over 1.3 s (`FSimPawnAnimInputs::RecoverPose`/`RecoverBlend`, blended
+in the hit layer), so the crawl resumes from where the body lay.

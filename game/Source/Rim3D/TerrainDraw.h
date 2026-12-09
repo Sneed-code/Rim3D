@@ -17,6 +17,9 @@ namespace TerrainDraw
 
 	/** Metres above the ground at which a built (thin) roof is drawn. */
 	constexpr float RoofHeightM = 3.0f;
+	/** A flat roof's top is drawn this far over RoofHeightM (cm), its underside 4 cm lower, so it rests ON the 3 m walls
+	 *  instead of sharing their top face (sneed 2026-12-09: tiles shook where walls came through the flat roof). */
+	constexpr double RoofSitCm = 6.0;
 
 	/** Cells along one side of a terrain chunk (one mesh, one set of plant instances). */
 	constexpr int32 ChunkCells = 32;

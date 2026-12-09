@@ -732,6 +732,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
     parkour_->setRules(parkourRulesFrom(*defs_));
+    parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
     coverTaker_->setRules(coverRulesFrom(*defs_));
@@ -1471,6 +1472,8 @@ bool Sim::startClimb(Entity pawn, float dx, float dy, std::string& error) {
         error = "that colonist is rolling";
         return false;
     }
+    // sneed 2026-12-09: no climbing while carrying someone or hauling something (stairs are fine).
+    const bool handsFull = parkourHandsFull(reg, pawn);
     const Position& pos = reg.get<Position>(pawn);
     Mover& mover = reg.get<Mover>(pawn);
     if (mover.climbing(pos.level)) {
@@ -1507,13 +1510,47 @@ bool Sim::startClimb(Entity pawn, float dx, float dy, std::string& error) {
         if (!anyWay && parkour_->climbAhead(pawn, dx, dy, true)) {
             return true;
         }
-        error = "there are no stairs or ladder that way";
+        error = handsFull ? "you can't climb while carrying something" : "there are no stairs or ladder that way";
+        return false;
+    }
+    if (handsFull && (best->wall || parkourLadder(*things_, best->building))) {
+        error = "you can't climb while carrying something";
         return false;
     }
     mover.walkTo(pos.x, pos.y, std::vector<CellPos>{to});
     mover.vx = 0.0f;
     mover.vy = 0.0f;
     return true;
+}
+
+void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
+    // sneed 2026-12-09: a high fall lands flat, hurt, and gets up slowly. Blunt damage on both legs and the torso (40%,
+    // 40%, 20%), then knocked down forward (the way it was falling) for hardLandDownSeconds before the get-up.
+    entt::registry& reg = things_->registry();
+    if (!reg.valid(pawn) || !reg.all_of<Thing>(pawn)) {
+        return;
+    }
+    const ParkourRules& rules = parkour_->rules();
+    const float amount = rules.hardLandDamage + rules.hardLandDamagePerM * std::max(0.0f, height - rules.hardFromM);
+    const DefId blunt = health_->damageTypeId("Blunt");
+    if (blunt.valid() && amount > 0.0f) {
+        const std::vector<BodyPartInfo> parts = health_->bodyParts(reg.get<Thing>(pawn).def);
+        for (size_t i = 0; i < parts.size(); ++i) {
+            const float share = parts[i].def == "Leg" ? 0.4f : (parts[i].def == "Torso" ? 0.2f : 0.0f);
+            if (share > 0.0f && health_->hasPart(pawn, static_cast<int>(i))) {
+                health_->applyHit(pawn, blunt, amount * share, static_cast<int>(i));
+            }
+        }
+    }
+    if (health_->incapacitated(pawn)) {
+        return;  // the fall put it down for good: no getting up
+    }
+    HitFrom from;
+    const Position& at = reg.get<Position>(pawn);
+    from.known = std::fabs(ux) + std::fabs(uy) > 0.0f;
+    from.x = at.x - ux;
+    from.y = at.y - uy;
+    combat_->knockDown(pawn, from, amount, std::max(1, static_cast<int>(std::lround(rules.hardLandDownSeconds * 30.0f))));
 }
 
 void Sim::applySleepCommand(const SleepCommand& sleep, uint64_t id) {
