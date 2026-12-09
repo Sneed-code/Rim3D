@@ -14,10 +14,12 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
@@ -333,6 +335,18 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		}
 		B->SetSpeed(1);
 		State->Me = P->FindProtagonist();
+		// The other five colonists start in a ring 2 m round the protagonist, one on the run line: they stood in front of
+		// the wall and stopped the run 0.9 m short of it (PC smoke 2026-12-09), so the test scene has the protagonist alone.
+		if (const colony::Sim* Sim = B->GetSim())
+		{
+			for (const auto [E, C] : Sim->things().registry().view<const colony::Colonist>().each())
+			{
+				if (!C.protagonist && E != State->Me)
+				{
+					B->Submit(colony::DestroyThingCommand{E});
+				}
+			}
+		}
 		B->StepOnce();
 		if (State->Me == colony::kNoEntity || !P->EnterDirectMode(State->Me))
 		{
