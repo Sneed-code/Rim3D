@@ -2712,6 +2712,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         if (simJobUses(*jobs_, things_->registry(), equip->item)) {
             commandFailed(id, "a job is using that thing");
+        } else if (!grenade && equip->dualWield && combat_->equipOffhand(equip->pawn, equip->item, error)) {
+            // into the off hand: dual wielding
         } else if (grenade ? !explosives_->take(equip->pawn, equip->item, &error)
                            : !combat_->equip(equip->pawn, equip->item, &error)) {
             commandFailed(id, error);
