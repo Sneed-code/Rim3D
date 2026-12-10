@@ -74,6 +74,8 @@ namespace
 	constexpr float BodyCarryFootClear = 9.0f;
 	/** And this far behind its pelvis (cm), level: its buttocks and the hands at its sides. */
 	constexpr float BodyCarryHipsBehind = 16.0f;
+	/** Balls round the carrier's shins, feet and forearms that the carried knees and feet keep out of (cm). */
+	constexpr float BodyCarryLimbBall = 13.0f;
 	/** The carried body sits this far to the carrier's right (cm). 0: off the middle the backs no longer match (tried 7). */
 	constexpr float BodyCarrySideOffset = 0.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
@@ -523,7 +525,7 @@ void UBodyCarrySubsystem::ArmTargets(const FCarry& Carry, const FTransform& Rel,
 }
 
 bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FTransform>& Base, const FVector Elbow[2], const FVector Wrist[2],
-	const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const TArray<FPlane>* Clear) const
+	const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const FCarryClear* Clear) const
 {
 	const USkeletalMeshComponent* Body = Carried.GetBody();
 	const USkeletalMesh* Asset = Body ? Body->GetSkeletalMeshAsset() : nullptr;
@@ -647,12 +649,27 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 			FVector End = From + Dir * Len;
 			for (int32 Pass = 0; Pass < 2; ++Pass)
 			{
-				for (const FPlane& Wall : *Clear)
+				for (const FPlane& Wall : Clear->Walls)
 				{
 					const double D = Wall.PlaneDot(End);
 					if (D < Room)
 					{
 						End += FVector(Wall) * (Room - D);
+					}
+				}
+				// Out of the carrier's limbs: the bone's end and middle both kept outside each ball.
+				for (const FSphere& Ball : Clear->Balls)
+				{
+					for (const double Share : {1.0, 0.5})
+					{
+						const FVector At = From + (End - From) * Share;
+						const FVector Off = At - Ball.Center;
+						const double Dist = Off.Size();
+						const double Need = Ball.W + Room * 0.5;
+						if (Dist < Need)
+						{
+							End += Off.GetSafeNormal(UE_SMALL_NUMBER, FVector(0.0, 1.0, 0.0)) * ((Need - Dist) / Share);
+						}
 					}
 				}
 				End = From + (End - From).GetSafeNormal(UE_SMALL_NUMBER, Dir) * Len;  // the bone keeps its length
@@ -1227,7 +1244,8 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 	// The carrier's back as a plane in the carried body's space (normal out behind it), for the hanging legs.
 	const FVector BackOut = -Carry.Seat.Front;
 	const FVector ClearNormal = Carry.Rel.InverseTransformVectorNoScale(BackOut).GetSafeNormal();
-	TArray<FPlane> ClearPlanes;
+	FCarryClear ClearAll;
+	TArray<FPlane>& ClearPlanes = ClearAll.Walls;
 	ClearPlanes.Emplace(Carry.Rel.InverseTransformPosition(BackOut * (BodyCarryBackSkin / Carry.Seat.UnitCm)), ClearNormal);
 	// And behind its hips (level, back from its pelvis): however far it leans, the legs never wrap round its sides to its
 	// hands and thighs.
@@ -1236,8 +1254,26 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		const FVector Fwd = Carrier->GetActorForwardVector().GetSafeNormal2D();
 		const FVector HipsBack = CarrierMesh->GetSocketLocation(TEXT("pelvis")) - Fwd * (BodyCarryHipsBehind * Carrier->GetBodyScale());
 		ClearPlanes.Emplace(CompWorld.InverseTransformPosition(HipsBack), CompWorld.InverseTransformVectorNoScale(-Fwd).GetSafeNormal());
+		// Its swinging limbs where they are drawn now: a heel kicked up behind on a turn, a hand at its side.
+		static const TCHAR* const LimbNames[][2] = {{TEXT("calf_l"), TEXT("foot_l")}, {TEXT("calf_r"), TEXT("foot_r")}, {TEXT("foot_l"), TEXT("ball_l")},
+			{TEXT("foot_r"), TEXT("ball_r")}, {TEXT("lowerarm_l"), TEXT("hand_l")}, {TEXT("lowerarm_r"), TEXT("hand_r")}};
+		const float CompScale = FMath::Max(0.01f, static_cast<float>(CompWorld.GetScale3D().X));
+		for (const auto& Limb : LimbNames)
+		{
+			if (CarrierMesh->GetBoneIndex(Limb[0]) == INDEX_NONE || CarrierMesh->GetBoneIndex(Limb[1]) == INDEX_NONE)
+			{
+				continue;
+			}
+			const FVector A = CarrierMesh->GetSocketLocation(Limb[0]);
+			const FVector B = CarrierMesh->GetSocketLocation(Limb[1]);
+			for (const double Along : {0.25, 0.75, 1.0})
+			{
+				// Balls along the limb, its thickness and a hanging limb's (cm, then into the carried body's units).
+				ClearAll.Balls.Emplace(CompWorld.InverseTransformPosition(A + (B - A) * Along), BodyCarryLimbBall * Carrier->GetBodyScale() / CompScale);
+			}
+		}
 	}
-	if (!MakePose(*Carried, Carry.PoseFrom, ElbowAt, WristAt, Down, Carry.SwayDown, Local, CS, &ClearPlanes))
+	if (!MakePose(*Carried, Carry.PoseFrom, ElbowAt, WristAt, Down, Carry.SwayDown, Local, CS, &ClearAll))
 	{
 		return;
 	}
