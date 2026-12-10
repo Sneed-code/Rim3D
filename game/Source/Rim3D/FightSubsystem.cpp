@@ -3225,7 +3225,7 @@ void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Gr
 		Blast->AddSlamImpact(Ground, Direction, 1.0f, Dust);
 		// A faint scorch where the charged head struck. (It was the blood pool's decal: sneed 2026-12-10 "leaves a weird red
 		// patch". The ground bleeds nothing.)
-		Blast->SpawnScorch(Ground, Up, 0.45f, 0.35f);
+		Blast->AddSlamScorch(Ground, Up, 0.45f, 0.35f);
 	}
 	++SurfaceDusts;
 	// The weapon's own electricity (the zeushammer), bigger than on a body: it all goes into the ground.

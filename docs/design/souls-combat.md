@@ -516,6 +516,20 @@ up recovery and that there's no jankiness snapping or resetting and the movement
   already within 25 to 60 degrees of its landing line: it used to pull the haft to the ground from 60% of the wind-up,
   with the hammer still behind the head, and flipped it over.
 
+- **Mocap for the sharp lunges (sneed 2026-12-10: "the lunging attacks are bad for 1 hand / 2 hand (non hammer) they
+  reset at the end and the arms all bent").** The hand-keyed sharp lunges were replaced by real Mixamo mocap already
+  imported on the PC: `Motion_Lunge_TwoHandSharp` is the great sword jump attack (`Mixamo/GreatSword/
+  A_GreatSwordGreatSwordJumpAttack`, 2.1 s, blow 1.12 s, 2.9 m), `Motion_Lunge_OneHandSharp` and `Motion_Lunge_DualWield`
+  the axe run-jump attack (`Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeRunJumpAttack` from 0.5 s, 2.8 s, blow 1.23 s: a
+  deep gather, a high leap, both hands down together, low a beat, a short step back as it rises). Their roots were
+  measured from the FBX hips (bpy, 1.2466 x the raw hips travel, as `Motion_Hammer_LeapSlam`). The hammer and mace keep
+  their hand-keyed clips (sneed: OK).
+- **The hammer's lunge no longer leaves a red patch**: the ground slam drew the blood pool's decal; it now leaves a light
+  scorch (`UFightSubsystem::SpawnGroundSlam`).
+- **Recording them** (`smoke.ps1 -Test duel -ExtraArgs '-DuelLunges'`): the duel recorder arms the player with each
+  weapon set (gladius, mace, longsword, zeushammer, gladius + mace) and lunges at a passive foe standing and walking (W
+  held on through the recovery), writing every frame and the body, feet, hands and off hand to `frames.csv`.
+
 ## Dual wielding (sneed 2026-12-08)
 
 "enable dual wielding - you can use two weapons. give a good three combo attack like the one hand but it alternates hands
@@ -535,6 +549,11 @@ using a shield offhand isn't a weapon and uses the 1 hand attack animation still
   over the head and down together (`stringLastDamage` 1.5). Each blow ends in the pose the next starts from, so the
   string needs no blend; the heavy is the both-hands blow at the heavy pace. The thrust is `DualWieldLunge`
   (`Motion_Lunge_DualWield`: sink with both weapons low, spring up with both overhead, both down together as it lands).
+
+- **Picking one up dual wields** (sneed 2026-12-10: "i cant even equip dual wield"): F or E on a one-handed weapon while
+  holding another one-handed melee weapon puts it in the off hand (`EquipCommand::dualWield`, `CombatSystem::equipOffhand`:
+  both one-handed melee, none in the off hand yet, two arms). A third one replaces the main hand; a two-hander or gun
+  replaces and the off hand lets go as before. Without the flag (the sim's own pawns) equip replaces as before.
 
 ## Strong attacks (sneed 2026-12-09)
 
