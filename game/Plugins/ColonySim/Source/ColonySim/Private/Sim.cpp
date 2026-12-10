@@ -1866,6 +1866,29 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* restore = std::get_if<RestoreZoneCommand>(&command)) {
+        // An undone zone deletion (sneed 2026-12-10, Ctrl+Z): the zone again, with its settings.
+        std::string why;
+        bool made = false;
+        if (restore->kind == 0) {
+            const ZoneId zone = zones_->createStockpile(restore->cells, restore->priority == StoragePriority::Unstored ? StoragePriority::Normal : restore->priority);
+            made = zone != kNoZone;
+            for (const std::string& name : restore->disallowed) {
+                const DefId def = defs_->idOf("Things", name);
+                if (made && def.valid()) {
+                    zones_->setAllowed(zone, def, false);
+                }
+            }
+        } else if (restore->kind == 1) {
+            made = farming_->createZone(restore->cells, defs_->idOf("Things", restore->crop), why) != kNoGrowingZone;
+        } else if (restore->kind == 2) {
+            made = husbandry_->createZone(restore->cells) != kNoAnimalZone;
+        }
+        if (!made) {
+            commandFailed(id, why.empty() ? std::string("none of those cells can hold the zone now") : why);
+        }
+        return;
+    }
     if (const auto* gearChoice = std::get_if<GearChoiceCommand>(&command)) {
         std::string why;
         if (!applyGearChoice(*gearChoice, why)) {
@@ -4183,6 +4206,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.inPod = true;
                 view.pod = inPod->pod;
                 view.podStepOut = podStepOut(entity);
+                if (const Position* at = reg.try_get<Position>(entity)) {
+                    view.podLift = podLiftAt(std::hypot(inPod->exitX - at->x, inPod->exitY - at->y));
+                }
             }
             if (const MagnetHold* hold = reg.try_get<MagnetHold>(entity); hold != nullptr && reg.valid(hold->item)) {
                 view.magnetHeld = reg.get<Thing>(hold->item).def;

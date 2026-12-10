@@ -58,6 +58,8 @@ public:
     // Cells another kind of zone has taken (a growing zone) can't be stockpile cells. Not saved.
     void setCellTaken(std::function<bool(CellPos)> taken) { taken_ = std::move(taken); }
     ZoneId createStockpile(const CellRect& area, StoragePriority priority = StoragePriority::Normal);
+    // The same over a list of cells (an undone zone deletion, sneed 2026-12-10): the ones that still qualify.
+    ZoneId createStockpile(const std::vector<CellPos>& cells, StoragePriority priority);
     // Takes the cells in `area` out of their zones; a zone left with no cells is deleted.
     // Returns how many cells were taken out.
     int removeCells(const CellRect& area);

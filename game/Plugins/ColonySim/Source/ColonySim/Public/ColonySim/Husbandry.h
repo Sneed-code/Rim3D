@@ -177,6 +177,8 @@ public:
     bool setTraining(Entity animal, Trainable what, bool wanted, std::string& error);
     // Zones. A new zone covers the cells of `area` that are walkable and in no zone; returns its id, or none.
     AnimalZoneId createZone(const CellRect& area);
+    // The same over a list of cells (an undone zone deletion, sneed 2026-12-10): the ones that still qualify.
+    AnimalZoneId createZone(const std::vector<CellPos>& cells);
     int removeZoneCells(const CellRect& area);
     // A tame animal stays in a zone (0: anywhere near home).
     bool assignZone(Entity animal, AnimalZoneId zone, std::string& error);

@@ -780,7 +780,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	// 6. In on the overseer view: the game runs, the people keep their looks.
 	FPhase LandedPhase;
 	LandedPhase.Name = TEXT("newgame_landed");
-	LandedPhase.WarmupSeconds = 6.0f;
+	LandedPhase.WarmupSeconds = 11.0f;  // the film: 5 s high, 6.5 s low, 1.1 s black (2026-12-10)
 	LandedPhase.MeasureSeconds = 0.5f;
 	LandedPhase.Verify = [=, this]()
 	{
@@ -822,7 +822,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	// 7. Out of the pods, 1 to 3 s apart: everyone is out, on the colonist bar and can be taken over.
 	FPhase OutPhase;
 	OutPhase.Name = TEXT("newgame_pods_out");
-	OutPhase.WarmupSeconds = 7.0f;
+	OutPhase.WarmupSeconds = 10.0f;
 	OutPhase.MeasureSeconds = 0.5f;
 	OutPhase.Verify = [=, this]()
 	{

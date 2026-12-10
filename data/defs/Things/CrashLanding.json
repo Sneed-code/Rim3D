@@ -40,6 +40,11 @@
      }
     ]
    },
+   "meshAt": [
+    0,
+    -1,
+    0
+   ],
    "sink": 0.12,
    "scorch": 2.5
   },
@@ -48,7 +53,7 @@
   "source": "ours",
   "size": [
    2,
-   2
+   4
   ],
   "rotatable": false,
   "costs": {
@@ -69,7 +74,7 @@
    "the whole def (sneed 2026-12-09): each Crash Landed colonist comes down in one of these and steps out of it; not buildable, only salvaged (deconstruct) for steel, components and copper",
    "costs: what salvage gives back from (deconstruct returns its share)",
    "visual.sink, visual.scorch: drawn sunk into its crater with a scorched ring round it",
-   "size: 2 x 2 for a pod 1.8 m across"
+   "size: 2 x 4: the pod 1.8 m across in the back half and its open ramp in the front half, both solid (sneed 2026-12-10); visual.meshAt moves the model back onto the pod's half"
   ]
  },
  {

@@ -756,6 +756,16 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["slot"] = static_cast<int>(c.slot);
                         j["value"] = c.value;
                         j["flags"] = c.flags;
+                    } else if constexpr (std::is_same_v<Type, RestoreZoneCommand>) {
+                        j["kind"] = c.kind;
+                        ReplayJson cells = ReplayJson::array();
+                        for (const CellPos& cell : c.cells) {
+                            cells.push_back(ReplayJson::array({cell.x, cell.y, cell.level}));
+                        }
+                        j["cells"] = cells;
+                        j["crop"] = c.crop;
+                        j["priority"] = static_cast<int>(c.priority);
+                        j["disallowed"] = c.disallowed;
                     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
                         j["minutes"] = c.minutes;
                     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -2372,6 +2382,41 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "outfit", c.outfit, where) || !r.flag(j, "armourInBag", c.armourInBag, where) ||
                 !r.flag(j, "clothesInBag", c.clothesInBag, where)) {
                 return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "RestoreZone") {
+            RestoreZoneCommand c;
+            int priority = static_cast<int>(StoragePriority::Normal);
+            if (!r.integer(j, "kind", c.kind, where) || !r.text(j, "crop", c.crop, where) || !r.integer(j, "priority", priority, where)) {
+                return false;
+            }
+            if (c.kind < 0 || c.kind > 2 || priority < 0 || priority > static_cast<int>(StoragePriority::Critical)) {
+                return r.fail(where + " has a bad zone kind or priority");
+            }
+            c.priority = static_cast<StoragePriority>(priority);
+            const auto cells = j.find("cells");
+            if (cells == j.end() || !cells->is_array()) {
+                return r.fail(where + ".cells must be a list of [x, y, level]");
+            }
+            for (const ReplayJson& cell : *cells) {
+                if (!cell.is_array() || cell.size() != 3 || !cell[0].is_number_integer() || !cell[1].is_number_integer() || !cell[2].is_number_integer()) {
+                    return r.fail(where + ".cells must be a list of [x, y, level]");
+                }
+                c.cells.push_back(CellPos{cell[0].get<int>(), cell[1].get<int>(), cell[2].get<int>()});
+            }
+            const auto names = j.find("disallowed");
+            if (names != j.end()) {
+                if (!names->is_array()) {
+                    return r.fail(where + ".disallowed must be a list of def names");
+                }
+                for (const ReplayJson& name : *names) {
+                    if (!name.is_string()) {
+                        return r.fail(where + ".disallowed must be a list of def names");
+                    }
+                    c.disallowed.push_back(name.get<std::string>());
+                }
             }
             out.command = std::move(c);
             return true;

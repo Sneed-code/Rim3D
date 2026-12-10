@@ -113,6 +113,8 @@ public:
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
 	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. */
 	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f);
+	/** Stops every HoldLoop loop now (the crash intro when it ends). */
+	void StopHeldLoops();
 
 	/** Handles a play as if the sim had sent it, on the next tick (the smoke test sends pawn voices this way). */
 	void QueuePlay(const colony::SoundPlay& Play) { PendingPlays.push_back(Play); }
