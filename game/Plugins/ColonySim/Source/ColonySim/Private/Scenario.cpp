@@ -540,14 +540,13 @@ void Sim::startScenario() {
     int placed = 0;
     std::vector<Entity> landed;  // the colonists in the order they were made: the protagonist first
     // Crash landing (docs/design/crash-landing.md, sneed 2026-12-09): each colonist comes down in its own landing pod
-    // (`landingPod`, a 2 x 2 building facing north with the colonist at the foot of its hatch ramp), five metres apart, and
+    // (`landingPod`, a 2 x 4 building, pod and ramp, facing north), in a row two metres apart, and
     // waits inside until its hatch blows, 1 to 3 seconds apart.
     const DefId podDef = scenario->text("landingPod").empty() ? DefId{} : defs_->idOf("Things", scenario->text("landingPod"));
     if (!scenario->text("landingPod").empty() && !podDef.valid()) {
         setupErrors_.push_back("scenario '" + settings_.scenario + "': no Things def '" + scenario->text("landingPod") + "'");
         return;
     }
-    const int spacing = podDef.valid() ? 5 : 2;
     Rng podRng(splitMix64(settings_.seed ^ 0x504F44534F574EULL), 9);  // its own stream: the rest of the landing stays as it was
     // Earth thrown up by an impact (sneed 2026-12-09: "dirt etc everywhere"): dirt in a ring round a crater, thickest
     // near it, a little ash and rubble at the rim. Where filth can lie (open ground) only.
@@ -568,25 +567,73 @@ void Sim::startScenario() {
         }
     };
     int podWait = 0;
-    for (const CellPos& cell : cells) {
-        if (placed >= count) {
-            break;
-        }
-        if (cell.x % spacing != 0 || cell.y % spacing != 0) {
-            continue;
-        }
-        const CellPos podAt{cell.x - 1, cell.y - 2, cell.level};
-        if (podDef.valid()) {
-            bool free = true;
-            for (int py = 0; py < 2 && free; ++py) {
-                for (int px = 0; px < 2 && free; ++px) {
-                    const CellPos c{podAt.x + px, podAt.y + py, cell.level};
-                    free = map_.walkable(c) && used.count(map_.index(c)) == 0 && things_->itemsAt(c).empty();
+    if (podDef.valid()) {
+        // The pods stand in one tidy row (sneed 2026-12-10: "the pods locations are varied and face in different
+        // directions, fix that"): side by side, two metres apart, every hatch facing the same way (+y), each 2 x 4
+        // footprint the pod (back half) and its open ramp (front half), solid; the colonist walks down the ramp and steps
+        // off at its foot. The row is the nearest place to the landing spot where all of it, and the row of cells at the
+        // ramps' feet, is open ground.
+        const int stride = kPodWidthCells + kPodGapCells;
+        const int rowWidth = count * stride - kPodGapCells;
+        const auto rowFits = [&](CellPos at) {
+            for (int dy = 0; dy <= kPodDepthCells; ++dy) {  // the footprint and the row at the ramps' feet
+                for (int dx = 0; dx < rowWidth; ++dx) {
+                    const CellPos c{at.x + dx, at.y + dy, at.level};
+                    if (!map_.inBounds(c) || !map_.walkable(c) || used.count(map_.index(c)) != 0 || !things_->itemsAt(c).empty()) {
+                        return false;
+                    }
                 }
             }
-            if (!free) {
-                continue;
+            return true;
+        };
+        std::optional<CellPos> rowAt;
+        for (const CellPos& cell : cells) {
+            const CellPos at{cell.x - rowWidth / 2, cell.y - kPodDepthCells / 2, cell.level};
+            if (rowFits(at)) {
+                rowAt = at;
+                break;
             }
+        }
+        for (int i = 0; rowAt && i < count; ++i) {
+            const CellPos podAt{rowAt->x + i * stride, rowAt->y, rowAt->level};
+            const CellPos foot{podAt.x + 1, podAt.y + kPodDepthCells, podAt.level};  // the cell at the ramp's foot
+            const bool protagonist = placed == 0 && scenario->flag("protagonist");
+            const uint64_t colonistSeed = splitMix64(settings_.seed ^ 0x636F6C6FULL) + static_cast<uint64_t>(placed);
+            const Entity colonistMade = makeScenarioColonist(*scenario, foot, colonistSeed, protagonist);
+            if (colonistMade == kNoEntity) {
+                return;
+            }
+            landed.push_back(colonistMade);
+            for (int dy = 0; dy <= kPodDepthCells; ++dy) {
+                for (int dx = 0; dx < kPodWidthCells; ++dx) {
+                    used.insert(map_.index(CellPos{podAt.x + dx, podAt.y + dy, podAt.level}));
+                }
+            }
+            if (const Entity pod = things_->spawn(podDef, podAt, 1, Rot4::North); pod != kNoEntity) {
+                things_->registry().emplace_or_replace<Unowned>(pod);  // a wreck to salvage, nobody's to repair
+                const float centreX = static_cast<float>(podAt.x) + 0.5f * static_cast<float>(kPodWidthCells);
+                craterDirt(centreX, static_cast<float>(podAt.y) + kPodBodyCentre, podAt.level, 3.5f);
+                podWait += kStepsPerRealSecondAt1x * (1 + static_cast<int>(podRng.below(3)));  // 1 to 3 s after the last
+                // In the seat inside, facing the hatch; when it is open, down the middle of the ramp and off its foot.
+                Position& seat = things_->registry().get<Position>(colonistMade);
+                const InPod inPod{pod, podWait + kPodHatchSteps, 0, centreX, static_cast<float>(podAt.y) + kPodExitAt};
+                seat.x = centreX;
+                seat.y = static_cast<float>(podAt.y) + kPodSeatAt;
+                if (Posture* facing = things_->registry().try_get<Posture>(colonistMade)) {
+                    facing->facingX = 0.0f;
+                    facing->facingY = 1.0f;
+                }
+                things_->registry().emplace_or_replace<InPod>(colonistMade, inPod);
+            }
+            ++placed;
+        }
+    }
+    for (const CellPos& cell : cells) {
+        if (placed >= count || podDef.valid()) {
+            break;
+        }
+        if (cell.x % 2 != 0 || cell.y % 2 != 0) {
+            continue;
         }
         const bool protagonist = placed == 0 && scenario->flag("protagonist");
         const uint64_t colonistSeed = splitMix64(settings_.seed ^ 0x636F6C6FULL) + static_cast<uint64_t>(placed);
@@ -596,27 +643,6 @@ void Sim::startScenario() {
         }
         landed.push_back(colonistMade);
         used.insert(map_.index(cell));
-        if (podDef.valid()) {
-            if (const Entity pod = things_->spawn(podDef, podAt, 1, Rot4::North); pod != kNoEntity) {
-                things_->registry().emplace_or_replace<Unowned>(pod);  // a wreck to salvage, nobody's to repair
-                craterDirt(static_cast<float>(podAt.x) + 1.0f, static_cast<float>(podAt.y) + 1.0f, cell.level, 3.5f);
-                for (int py = 0; py < 2; ++py) {
-                    for (int px = 0; px < 2; ++px) {
-                        used.insert(map_.index(CellPos{podAt.x + px, podAt.y + py, cell.level}));
-                    }
-                }
-                podWait += kStepsPerRealSecondAt1x * (1 + static_cast<int>(podRng.below(3)));  // 1 to 3 s after the last
-                // In the seat inside, facing the hatch; it walks out to the middle of its cell when the hatch is open.
-                Position& seat = things_->registry().get<Position>(colonistMade);
-                InPod inPod{pod, podWait + kPodHatchSteps, 0, seat.x, seat.y};
-                seat.y -= kPodSeatBack;
-                if (Posture* facing = things_->registry().try_get<Posture>(colonistMade)) {
-                    facing->facingX = 0.0f;
-                    facing->facingY = 1.0f;
-                }
-                things_->registry().emplace_or_replace<InPod>(colonistMade, inPod);
-            }
-        }
         ++placed;
     }
     if (placed < count) {

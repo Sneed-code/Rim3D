@@ -751,29 +751,11 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 			}
 			else
 			{
-				TArray<colony::CellRect> Runs;
-				ZpRuns(Cells, Runs);
-				for (const colony::CellRect& Run : Runs)
-				{
-					if (ZoneKind == EZoneKind::Growing)
-					{
-						Submit(colony::RemoveGrowingZoneCellsCommand{Run});
-					}
-					else if (ZoneKind == EZoneKind::Stockpile)
-					{
-						Submit(colony::RemoveZoneCellsCommand{Run});
-					}
-					else
-					{
-						Submit(colony::RemoveAnimalZoneCellsCommand{Run});
-					}
-				}
-				Say(FString::Printf(TEXT("%s deleted"), *Title));
-				ClearZoneSelection();
-				FlushIfPaused();
+				DeletePickedZone(Bridge);
+				Say(FString::Printf(TEXT("%s deleted (Ctrl+Z puts it back)"), *Title));
 			}
 		}
-		ColonyHud::Tip(TEXT("Takes the whole zone away"));
+		ColonyHud::Tip(TEXT("Takes the whole zone away (Delete does it at once; Ctrl+Z puts it back)"));
 		const ImVec2 Pos = ImGui::GetWindowPos();
 		const ImVec2 WindowSize = ImGui::GetWindowSize();
 		ZonePanelRect = FBox2D(FVector2D(Pos.x, Pos.y), FVector2D(Pos.x + WindowSize.x, Pos.y + WindowSize.y));
@@ -784,4 +766,70 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 	{
 		UpdateTileIcons();  // the Build menu makes one a frame while it is open
 	}
+}
+
+void UOrdersSubsystem::RememberZone(const USimSubsystem& Bridge, const TArray<colony::CellPos>& Cells)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	if (!Sim || ZoneKind == EZoneKind::None || Cells.IsEmpty())
+	{
+		return;
+	}
+	FUndoStep Step;
+	Step.bZone = true;
+	Step.Zone.kind = ZoneKind == EZoneKind::Stockpile ? 0 : (ZoneKind == EZoneKind::Growing ? 1 : 2);
+	for (const colony::CellPos& Cell : Cells)
+	{
+		Step.Zone.cells.push_back(Cell);
+	}
+	if (ZoneKind == EZoneKind::Stockpile)
+	{
+		if (const colony::StockpileZone* Zone = Sim->zones().find(SelectedZoneId))
+		{
+			Step.Zone.priority = Zone->priority;
+			for (const colony::DefId Def : Zone->disallowed)
+			{
+				Step.Zone.disallowed.push_back(Sim->defs().get(Def).defName());
+			}
+		}
+	}
+	else if (ZoneKind == EZoneKind::Growing)
+	{
+		if (const colony::GrowingZone* Zone = Sim->farming().find(SelectedZoneId); Zone && Zone->crop.valid())
+		{
+			Step.Zone.crop = Sim->defs().get(Zone->crop).defName();
+		}
+	}
+	PushUndo(MoveTemp(Step));
+}
+
+void UOrdersSubsystem::DeletePickedZone(USimSubsystem& Bridge)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	if (!Sim || ZoneKind == EZoneKind::None)
+	{
+		return;
+	}
+	TArray<colony::CellPos> Cells;
+	ZoneCells(*Sim, Cells);
+	RememberZone(Bridge, Cells);
+	TArray<colony::CellRect> Runs;
+	ZpRuns(Cells, Runs);
+	for (const colony::CellRect& Run : Runs)
+	{
+		if (ZoneKind == EZoneKind::Growing)
+		{
+			Submit(colony::RemoveGrowingZoneCellsCommand{Run});
+		}
+		else if (ZoneKind == EZoneKind::Stockpile)
+		{
+			Submit(colony::RemoveZoneCellsCommand{Run});
+		}
+		else
+		{
+			Submit(colony::RemoveAnimalZoneCellsCommand{Run});
+		}
+	}
+	ClearZoneSelection();
+	FlushIfPaused();
 }

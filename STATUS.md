@@ -45,6 +45,17 @@ own rounded stump, a low lumpy dome of cut muscle with a thin rim of fat and ski
 ringed by bone standing out of it (at the neck the spine, its cord and the windpipe), and a collar of the body's own skin
 rolling into it; it follows every body shape and pose. Pawns only (animals and the severed pieces keep the old caps).
 
+Crash landing redone and build keys (sneed, 2026-12-10; sim, Unreal, data, art steps `fight-materials` and `sounds`;
+`crash-landing.md`, `build-menu.md` "Keys and counts over walls"): **the pods stand in one tidy row**, all facing the
+same way, each pod and its ramp solid (2 x 4); people walk down the ramp and step off its foot. **The opening film starts
+far higher and faster**: 42 km up at about 6 km/s, heat shield first, wrapped in a glowing plasma shock layer and long wake
+(new M_ReentryPlasma, no more low-res fire flipbook), then a dip to black with a sonic boom and a lower shot from 1.2 km
+without fire; **every pod hits the ground at the same moment**; the landing sounds play once (the falling and thruster
+loops played on forever) and new free recordings (Freesound CC0) join them; the fade in from black takes 3 s. **Build
+keys**: a door held over a wall shows how far it is from each corner; Delete cancels selected plans and deletes the picked
+zone; Ctrl+Z puts them back; Esc closes the tool, Build menu, bar windows and zone panel in one press; crop and material
+lists have small pictures.
+
 Combat feel batch (sneed, 2026-12-09; sim, Unreal, data, art step `melee-clips`; `souls-combat.md` "Strong attacks",
 `parkour.md` "Hard landings and full hands", `body-health.md` "Blasts on crawlers", `light.md` "Dark
 sight", `structure-damage.md`, `bows.md`): **strong attacks for one-handed weapons, dual wielding and two-handed blades**

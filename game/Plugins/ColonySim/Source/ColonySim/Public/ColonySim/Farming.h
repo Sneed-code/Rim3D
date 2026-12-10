@@ -89,6 +89,8 @@ public:
     // A zone of the cells in `area` that are walkable, have fertility above 0 and lie in no zone and no
     // stockpile. Returns its id, or kNoGrowingZone with `error` set.
     GrowingZoneId createZone(const CellRect& area, DefId crop, std::string& error);
+    // The same over a list of cells (an undone zone deletion, sneed 2026-12-10): the ones that still qualify.
+    GrowingZoneId createZone(const std::vector<CellPos>& cells, DefId crop, std::string& error);
     // Takes the cells in `area` out of their zones; a zone left empty is deleted. Returns how many.
     int removeCells(const CellRect& area);
     bool setCrop(GrowingZoneId id, DefId crop, std::string& error);

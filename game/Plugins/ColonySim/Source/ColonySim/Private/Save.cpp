@@ -1508,7 +1508,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
                                             std::is_same_v<Type, InventoryCommand> ||
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
-                                            std::is_same_v<Type, GearChoiceCommand> ||
+                                            std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
@@ -1566,6 +1566,13 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("flags", c.flags);
         ar.require(static_cast<int>(c.action) < kGearChoiceActionCount && static_cast<int>(c.slot) < kWeaponSlotCount,
                    "the save file has a bad gear choice");
+    } else if constexpr (std::is_same_v<Type, RestoreZoneCommand>) {
+        ar.value("kind", c.kind);
+        ar.list("cells", c.cells, [&](CellPos& cell) { saveCell(ar, cell); });
+        ar.text("crop", c.crop);
+        ar.value("priority", c.priority);
+        ar.list("disallowed", c.disallowed, [&](std::string& name) { ar.text(nullptr, name); });
+        ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
