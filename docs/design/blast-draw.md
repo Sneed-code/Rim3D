@@ -25,7 +25,7 @@ recorded blasts, a far layer past 100 m, heard late by the speed of sound).
 | Fragments | 40 glowing streaks at 15 to 35 m/s (each as long as it flies in 1/25 s) and 10 slower embers that arc down |
 | Soil jets | 8 to 30 jets of dark earth flung up in a cone from the crater at 9 to 15 m/s, three blobs down each so it stretches as it flies, raining back down over 2 s |
 | Debris | `UShooterFeelSubsystem`'s Chaos rigid bodies: lumpy clods of dark and brown soil and a few grey stones (320-triangle noise-pushed balls, smooth shaded, mottled colour, rolling on a sphere), mostly small; the fast ones trail dust for their first second. sneed 2026-11-22: the old 10 cm cubes read as "ultra low poly" |
-| Scorch | a ragged charred core (mottled soot darker along cracks, patches of grey ash, a little sheen, embers a few centimetres across glowing and flickering for the first half minute) with spokes of soot thrown out past it, pale blown-out dust between the spokes, a small pit of churned soil in the middle and dark fragment pocks, 1.4 to 1.8 radii across, at a random turn, on a flat square laid on the ground 4 cm up (a deferred decal never showed on the PC), always on the ground of the blast's storey (the map's height: the open ground has no collision, so a trace met plant tops, sandbags or the top of a wall first, and a rocket that burst on a man's head put the mark 2 m up; sneed 2026-12-03), tilted to the plane that best fits a 5 x 5 grid of the ground's height across the mark so it lies along a hillside, none for a burst over 4.5 m up; fades over `Blast.ScorchSeconds` (5 minutes, slowly at first), at most 40 at once |
+| Scorch | (sneed 2026-12-10: "scorch marks are still painted ... i want realism") `M_BlastScorch` is the photographed burnt ground itself (`T_ScorchPhoto`, Poly Haven `burned_ground_01`, art step `fx-textures`, tiled in world space), lit, darkened and half greyed, with grey ash lying in patches, laid see-through over the ground with the burn as its opacity so the soil shows through where it thins (a modulate blend was tried first: on the PC it left the mark all but invisible); thinning out unevenly over a wide band with no hard edge, soot blown out in soft broken streaks and small burnt flecks past it (mask `MakeScorch`, BlastFlipbooks.h); no painted starburst, no glowing spots. 1.4 to 1.8 radii across, at a random turn, on a flat square laid on the ground 4 cm up, always on the ground of the blast's storey (the open ground has no collision; sneed 2026-12-03), tilted to the plane that best fits a 5 x 5 grid of the ground's height across the mark, none for a burst over 4.5 m up; fades over `Blast.ScorchSeconds` (5 minutes, slowly at first), at most 40 at once. A grass fire's burnt ground (UFireSubsystem) uses `M_BurntGround`, the same with a soft patchy mask and no streaks |
 | Dust wall | (sneed 2026-12-09: "photo realism and physics") what the shock wave lifts doesn't stop at the ring: two waves of big dust puffs in the ground's colour roll outward low along the ground (the front at 9 to 13 m/s, a denser body behind at 4.5 to 7), billowing to 4 to 7 m as they slow, hanging 6 to 13 s and drifting away on the wind |
 | Ground colour | the dirt, soil jets, dust ring and dust wall take the colour of the ground under the blast: soil brown, sand pale, stone and floors grey powder, mud dark, water white spray (`TintForGround`, from `BlastImpactLook`, a quarter of the old soil brown mixed in) |
 | Wall chunks | `UShooterFeelSubsystem::SpawnWallChunks`: every wall or other movement-blocking building standing within the radius (at most 8) spalls 2 to 7 chunks off the face toward the blast; a wall the blast brings down (its despawn in the same step, within the radius + 2 m) bursts outward in 12 big chunks. Chunks are lumpy blocky rigid bodies in the wall's stuff colour (`visual.color`, wood brown, steel grey), on the debris floor, gone with the debris |
@@ -60,6 +60,21 @@ wide, kept upright as seen, at least 10 a second per fire so a torch never gaps)
 lights stay the fire subsystem's. `Fire.Flipbook 0` (or no blast art) goes back to the simple cones.
 
 Blasts beyond 600 m make only their light. Everything freezes while the game is paused and moves in real time otherwise.
+
+## Real fire and smoke renders (sneed 2026-12-10: "fix everything in the game that lacks realism")
+
+The fireball (`T_BlastFire`), the flame (`T_BlastFlame`) and the smoke (`T_BlastSmoke`) are now **real fire and smoke
+renders**: Unity Labs' free VFX flipbooks (CC0, rendered from Houdini fluid simulations): `Explosion02HD` (its first 20
+frames, white-hot ball rolling into dark smoke), `Flame02` (64 looping frames) and `WispySmoke01`. Art step `fx-textures`
+downloads them (`assets/fx_textures.json` "flipbooks", `tools/fx_textures.py`) into `Content/ThirdParty/FxFlipbooks`, and
+`blast-art` turns each into the game's layout (`BlastArtRealFlipbook`: 8 x 8 frames of 512 px; fire heat from the render's
+glow, smoke light from its shading, opacity from its alpha; a tall sheet keeps its shape standing on the cell's bottom)
+so every material, sprite and fire uses them unchanged. Without the download the simulated ones below are made.
+
+**Rocket and missile exhaust** (`EKind::Plume`, `M_BlastPlume`): one long stretched sprite behind the nozzle, an unlit
+shader of turbulent flame (value-noise fbm moving back along it, a white-yellow core, shock bands near the nozzle, a
+black-body ramp out to orange at the tail, fading by glow), with the nozzle glow and the motor light, instead of the
+painted tongues. `bPlumeArt` false (no art) keeps the old tongues.
 
 ## Simulated fire (sneed 2026-12-03: "the fire animation is awful. wheres the realistic liquid fire?")
 
@@ -126,8 +141,8 @@ All numbers are ours, found by eye in the previews (no RimWorld numbers apply: R
 ## Art and fallbacks
 
 `UnrealEditor-Cmd.exe game\Rim3D.uproject -run=BlastArt -unattended -nosplash -nullrhi [-force]` makes
-`/Game/Rim3D/Generated/Blast` (not in Git): T_BlastFire, T_BlastSmoke, T_BlastScorch, M_BlastFire, M_BlastSmoke, M_BlastSpark,
-M_BlastHaze, M_BlastScorch. It takes a few minutes (the flipbooks are drawn on all cores). Without the art, or with
+`/Game/Rim3D/Generated/Blast` (not in Git): T_BlastFire, T_BlastSmoke, T_BlastScorch, T_BurntPatch, T_ScorchPhoto, M_BlastFire, M_BlastSmoke, M_BlastSpark,
+M_BlastHaze, M_BlastPlume, M_BlastScorch, M_BurntGround. It takes a few minutes (the flipbooks are drawn on all cores). Without the art, or with
 `Blast.Enable 0`, `UShooterFeelSubsystem` draws its old simple blast (coloured balls) as before.
 
 If the fire comes out upside down on the PC (the plane's texture runs the other way), `Blast.FlipV 1` turns it.

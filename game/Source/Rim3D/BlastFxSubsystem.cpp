@@ -224,6 +224,7 @@ bool UBlastFxSubsystem::EnsureScene()
 		{BlastFxData::SparkMaterial, BlastFxData::SparkFloats, 3},
 		{BlastFxData::HazeMaterial, BlastFxData::HazeFloats, 0},
 		{BlastFxData::FlameMaterial, BlastFxData::SpriteFloats, 2},
+		{BlastFxData::PlumeMaterial, BlastFxData::PlumeFloats, 3},
 	};
 	static_assert(UE_ARRAY_COUNT(Arts) == static_cast<int32>(EKind::FxSpark), "a material for each blast kind");
 	Instances.Reset();
@@ -281,6 +282,7 @@ bool UBlastFxSubsystem::EnsureScene()
 		Instances.Add(Component);
 	}
 	bFlameArt = Instances.Num() > static_cast<int32>(EKind::Flame) && Instances[static_cast<int32>(EKind::Flame)]->IsVisible();
+	bPlumeArt = Instances.Num() > static_cast<int32>(EKind::Plume) && Instances[static_cast<int32>(EKind::Plume)]->IsVisible();
 	if (UMaterialInterface* Scorch = LoadObject<UMaterialInterface>(nullptr, BlastFxData::ScorchMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		ScorchInstances = NewObject<UInstancedStaticMeshComponent>(Holder);
@@ -1565,7 +1567,38 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 		Smoke.Tint = bRocket ? FLinearColor(0.42f, 0.41f, 0.39f) : FLinearColor(0.3f, 0.29f, 0.28f);
 		Smoke.Glow = bRocket ? 0.6f : 0.0f;
 	}
-	if (bRocket)
+	if (bRocket && bPlumeArt)
+	{
+		// The motor's exhaust (sneed 2026-12-10: "the rocket missile fire plume is low painted"): one drawn flame per frame,
+		// M_BlastPlume's white-hot core at the nozzle and a turbulent tongue streaming back, its length flickering frame to
+		// frame, plus a short soft glow round the nozzle. (The rocket's model is about 55 cm long round `At`: its nozzle is
+		// 27 cm back.)
+		const float Flicker = Random.FRandRange(0.85f, 1.15f);
+		const float Length = 95.0f * Flicker * Big;
+		const float Width = 26.0f * Big;
+		FSprite& Plume = Add(EKind::Plume);
+		Plume.Position = At + Back * (27.0f * Big + Length * 0.5f);
+		Plume.Axis = Back;
+		Plume.Stretch = Length / Width;
+		Plume.StartCm = Plume.EndCm = Width;
+		Plume.Life = FMath::Max(DeltaTime * 1.5f, 0.04f);
+		Plume.FadeIn = 0.0f;
+		Plume.Opacity = 1.0f;
+		Plume.FireGain = FireGain * 1.6f;
+		Plume.Flip = Random.FRand() * 100.0f;
+		Plume.Roll = Random.FRandRange(-3.0f, 3.0f);
+		FSprite& Glow = Add(EKind::Plume);
+		Glow.Position = At + Back * 30.0f * Big;
+		Glow.Axis = Back;
+		Glow.Stretch = 1.4f;
+		Glow.StartCm = Glow.EndCm = 30.0f * Big;
+		Glow.Life = Plume.Life;
+		Glow.FadeIn = 0.0f;
+		Glow.Opacity = 0.6f;
+		Glow.FireGain = FireGain * 0.8f;
+		Glow.Flip = Plume.Flip + 37.0f;
+	}
+	else if (bRocket)
 	{
 		// The motor's flame: one bright short-lived blob right behind it each frame.
 		FSprite& Fire = Add(EKind::Fire);
@@ -1600,6 +1633,9 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 			Plume.Roll = Random.FRandRange(-6.0f, 6.0f);
 			Plume.Tint = BlastSoot;
 		}
+	}
+	if (bRocket)
+	{
 		// The motor lights what it flies past (the nearest rocket to the camera gets the light).
 		if (MotorLight)
 		{
@@ -1632,7 +1668,7 @@ void UBlastFxSubsystem::AddTrailForTest(const FVector& From, const FVector& To, 
 		for (int32 I = Before; I < Sprites.Num(); ++I)
 		{
 			Sprites[I].Age = Seconds - Born;
-			if (Sprites[I].Kind == EKind::Fire && Frame < Frames - 1)
+			if ((Sprites[I].Kind == EKind::Fire || Sprites[I].Kind == EKind::Plume) && Frame < Frames - 1)
 			{
 				Sprites[I].Age = Sprites[I].Life;
 			}
@@ -2262,10 +2298,13 @@ void UBlastFxSubsystem::SpawnGasBurst(const FVector& Ground, float RadiusM, bool
 	for (int32 I = 0; I < Jets; ++I)
 	{
 		FSprite& Jet = Add(EKind::Smoke);
-		const float Angle = (I + Random.FRandRange(-0.4f, 0.4f)) / Jets * 2.0f * PI;
+		// Smoke billows out unevenly and up, a cloud rather than a ring (sneed 2026-12-10: "smoke makes a ring"); tox gas
+		// jets out low along the ground.
+		const float Angle = bTox ? (I + Random.FRandRange(-0.4f, 0.4f)) / Jets * 2.0f * PI : Random.FRand() * 2.0f * PI;
 		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
 		Jet.Position = Ground + Out * 20.0f + FVector(0.0, 0.0, 30.0);
-		Jet.Velocity = Out * Random.FRandRange(500.0f, 850.0f) * S + FVector(0.0, 0.0, Random.FRandRange(30.0f, 120.0f));
+		Jet.Velocity = bTox ? Out * Random.FRandRange(500.0f, 850.0f) * S + FVector(0.0, 0.0, Random.FRandRange(30.0f, 120.0f))
+							: Out * Random.FRandRange(120.0f, 520.0f) * S + FVector(0.0, 0.0, Random.FRandRange(60.0f, 260.0f));
 		Jet.Drag = 2.6f;
 		Jet.Gravity = bTox ? 8.0f : -10.0f;
 		Jet.Wind = 0.5f;
@@ -2278,7 +2317,7 @@ void UBlastFxSubsystem::SpawnGasBurst(const FVector& Ground, float RadiusM, bool
 		Jet.Tint = FLinearColor::LerpUsingHSV(Light, Dark, Random.FRand());
 	}
 	// And billowing up over the canister, thick at first.
-	for (int32 I = 0; I < 8; ++I)
+	for (int32 I = 0; I < (bTox ? 8 : 14); ++I)
 	{
 		FSprite& Billow = Add(EKind::Smoke);
 		Billow.Age = -Random.FRandRange(0.0f, 0.5f);
@@ -2339,8 +2378,11 @@ void UBlastFxSubsystem::UpdateGas(float DeltaTime)
 			// About three puffs alive over a full cell, fewer as it thins; each lives 4 to 6 s. A cell the gas has just
 			// reached gets its share at once, so the cloud is full from the first frame instead of building up for
 			// seconds (PC round 1: 39 cells but only 5 puffs 3 s in).
-			const float Life = bTox ? 5.0f : 4.5f;
-			const float Alive = 3.0f * FMath::Sqrt(Density);
+			// Smoke is a screen (sneed 2026-12-10: "smoke is like tox but lasts 40 sec, it's a smoke screen and pawns cannot
+			// see through it"): more, bigger, thicker puffs standing up to head height and over, so nothing shows through
+			// a full cell; it thins as the sim's smoke does.
+			const float Life = bTox ? 5.0f : 6.0f;
+			const float Alive = (bTox ? 3.0f : 4.5f) * FMath::Sqrt(Density);
 			int32 Make = Sprites.Num() < Cap ? BlastTake(Alive / Life, DeltaTime, Debt) : 0;
 			if (bNewCell && Sprites.Num() < Cap)
 			{
@@ -2351,23 +2393,23 @@ void UBlastFxSubsystem::UpdateGas(float DeltaTime)
 			{
 				FSprite& Puff = Add(EKind::Smoke);
 				Puff.Position = Ground + FVector(Random.FRandRange(-70.0f, 70.0f), Random.FRandRange(-70.0f, 70.0f),
-										   bTox ? Random.FRandRange(25.0f, 90.0f) : Random.FRandRange(40.0f, 160.0f));
-				Puff.Velocity = FVector(Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(0.0f, bTox ? 10.0f : 22.0f));
+										   bTox ? Random.FRandRange(25.0f, 90.0f) : Random.FRandRange(60.0f, 260.0f));
+				Puff.Velocity = FVector(Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(-25.0f, 25.0f), Random.FRandRange(0.0f, bTox ? 10.0f : 14.0f));
 				Puff.Drag = 0.8f;
 				// Tox gas is heavy and hugs the ground; smoke lifts a little.
-				Puff.Gravity = bTox ? 4.0f : -6.0f;
+				Puff.Gravity = bTox ? 4.0f : -4.0f;
 				Puff.Wind = 0.35f;
-				Puff.StartCm = Random.FRandRange(190.0f, 250.0f);
-				Puff.EndCm = Random.FRandRange(320.0f, 420.0f);
+				Puff.StartCm = bTox ? Random.FRandRange(190.0f, 250.0f) : Random.FRandRange(260.0f, 340.0f);
+				Puff.EndCm = bTox ? Random.FRandRange(320.0f, 420.0f) : Random.FRandRange(420.0f, 560.0f);
 				Puff.Life = Life * Random.FRandRange(0.85f, 1.2f);
 				Puff.FadeIn = Puff.Life * 0.3f;
-				Puff.Opacity = (bTox ? 0.18f + 0.45f * FMath::Sqrt(Density) : 0.15f + 0.55f * FMath::Sqrt(Density));
+				Puff.Opacity = (bTox ? 0.18f + 0.45f * FMath::Sqrt(Density) : 0.3f + 0.65f * FMath::Sqrt(Density));
 				Puff.Spin = Random.FRandRange(-6.0f, 6.0f);
 				// A slow stretch of the flipbook from its middle: a puff already formed, churning gently.
 				Puff.FrameFrom = Random.FRandRange(14.0f, 30.0f);
 				Puff.FrameTo = Puff.FrameFrom + Random.FRandRange(14.0f, 24.0f);
 				Puff.Tint = bTox ? FLinearColor::LerpUsingHSV(FLinearColor(0.42f, 0.45f, 0.15f), FLinearColor(0.27f, 0.31f, 0.09f), Random.FRand())
-								 : FLinearColor::LerpUsingHSV(FLinearColor(0.68f, 0.68f, 0.66f), FLinearColor(0.52f, 0.52f, 0.51f), Random.FRand());
+								 : FLinearColor::LerpUsingHSV(FLinearColor(0.72f, 0.72f, 0.7f), FLinearColor(0.55f, 0.55f, 0.54f), Random.FRand());
 				++GasPuffs;
 			}
 		}
@@ -2671,7 +2713,7 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 			}
 			const bool bFx = Sprite.Kind >= EKind::FxSpark;
 			// The flipbooks' clouds fill less of their square than they used to (they no longer touch its edges): drawn bigger.
-			const float Scale = Sprite.Kind == EKind::Haze || Sprite.Kind == EKind::Flame || bFx ? 1.0f : BlastFxData::SpriteScale;
+			const float Scale = Sprite.Kind == EKind::Haze || Sprite.Kind == EKind::Flame || Sprite.Kind == EKind::Plume || bFx ? 1.0f : BlastFxData::SpriteScale;
 			const float SizeCm = FMath::Lerp(Sprite.StartCm, Sprite.EndCm, 1.0f - FMath::Square(1.0f - T)) * Scale;
 			FQuat Facing;
 			float Tall = 1.0f;
@@ -2694,6 +2736,13 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 			if (Sprite.Kind == EKind::Haze)
 			{
 				Out[0] = Sprite.Opacity * (1.0f - T);
+				continue;
+			}
+			if (Sprite.Kind == EKind::Plume)
+			{
+				Out[0] = Sprite.FireGain;
+				Out[1] = Sprite.Flip;  // its seed
+				Out[2] = Sprite.Opacity * FadeIn * (T > 0.7f ? (1.0f - T) / 0.3f : 1.0f);
 				continue;
 			}
 			if (bFx)

@@ -85,6 +85,14 @@ uint8_t Gas::density(CellPos cell, GasKind kind) const {
     return kind == GasKind::Tox ? it->second.tox : it->second.smoke;
 }
 
+bool Gas::hasSmoke() const {
+    if (smokeCheckedAt_ != changes_) {
+        smokeCheckedAt_ = changes_;
+        smokeAny_ = std::any_of(cells_.begin(), cells_.end(), [](const auto& c) { return c.second.smoke > 0; });
+    }
+    return smokeAny_;
+}
+
 int Gas::release(GasKind kind, float x, float y, float radius, int density) {
     density = std::clamp(density, 0, 255);
     const CellPos centre{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};

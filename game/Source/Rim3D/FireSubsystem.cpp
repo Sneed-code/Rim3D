@@ -225,7 +225,13 @@ void UFireSubsystem::EnsureScene()
 	UnlitMaterial = LitMaterial;
 	ScorchMarks = nullptr;
 	ScorchMarksHash = 0;
-	if (UMaterialInterface* Scorch = LoadObject<UMaterialInterface>(nullptr, BlastFxData::ScorchMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	// Burnt ground: the soft burnt patch (no blast streaks), else the blast's scorch.
+	UMaterialInterface* Scorch = LoadObject<UMaterialInterface>(nullptr, BlastFxData::BurntGroundMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Scorch)
+	{
+		Scorch = LoadObject<UMaterialInterface>(nullptr, BlastFxData::ScorchMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	if (Scorch)
 	{
 		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
 		{

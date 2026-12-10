@@ -10,6 +10,7 @@
 
 namespace colony {
 
+class Gas;
 class Map;
 
 // Cover and line of sight. See docs/design/cover.md.
@@ -90,6 +91,10 @@ struct Viewpoint {
     }
 };
 
+// Ours (sneed 2026-12-10): how much full smoke hides a pawn. A metre and a half: someone standing in the cloud next to you
+// is seen, one behind the screen or deep inside it is not.
+inline constexpr float kSmokeSightMetres = 1.5f;
+
 class COLONY_API Cover {
 public:
     // Nothing is computed until the first cover query, so maps used only for terrain cost nothing.
@@ -111,7 +116,14 @@ public:
     // below its top. The two end cells never block. A line squeezing between two diagonal
     // blockers is blocked, one grazing a single corner is not. Both points must be on the map
     // and on the same level. Seeing is mutual when both have the same stance.
-    bool lineOfSight(const Viewpoint& from, const Viewpoint& to) const;
+    // Thick smoke blocks it too (sneed 2026-12-10: a smoke screen pawns can't see through, docs/design/gas.md): the line
+    // may cross at most kSmokeSightMetres of full smoke (thinner smoke counts for its share). `throughSmoke` leaves the
+    // smoke out, to tell a target hidden only by smoke (a shooter may fire blind at where it was) from one behind a wall.
+    bool lineOfSight(const Viewpoint& from, const Viewpoint& to, bool throughSmoke = false) const;
+    // Metres of full smoke the straight line from `from` to `to` crosses (0 without gas).
+    float smokeAlong(const Viewpoint& from, const Viewpoint& to) const;
+    // The gas layer whose smoke hides things (the sim sets it; none in bare map tests).
+    void setGas(const Gas* gas) { gas_ = gas; }
 
     // The map calls this when the obstacle in a cell changes (and terrain editing will).
     void markDirty(CellPos c);
@@ -127,6 +139,7 @@ private:
     bool cellBlocks(int x, int y, float heightA, float heightB) const;
 
     const Map& map_;
+    const Gas* gas_ = nullptr;
     bool built_ = false;
     std::vector<uint8_t> coverDm_;  // kDir8Count per cell, in decimetres
     std::vector<CellPos> dirty_;

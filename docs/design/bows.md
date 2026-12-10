@@ -46,12 +46,16 @@ line, the arrow points +Z and passes the grip at Z = 0 (the arrow shelf).
   (non draw) for the next shot; if it's clicked it just draws immediately after the arrow's in position"): right after
   the loose the new arrow is in the string hand, its nock end in the fingers, and the hand rides forward along the arrow's
   line from the cheek to the set point on the string (`BowHandBack`) as the draw eases off; there the arrow is laid on
-  the string. A click while it comes back is kept (`UFightSubsystem` `bBowClickQueued`) and draws the moment the arrow is
+  the string at once, aimed or not, while the reload runs out (sneed 2026-12-10, a screenshot shooting on the left button
+  alone: the arrow hung in the hand off the string through the whole reload, because it was laid on only once the sim
+  said loaded and the bow was aimed). A click while it comes back is kept (`UFightSubsystem` `bBowClickQueued`) and draws the moment the arrow is
   on (a quick click: nock and loose). The old way, kept for a bow that is lowered: over the sim's wait for the next shot (its refill bar, else its cooldown or reload) the arrow is
   hidden for the first 40% (the hand goes back for it, the `Hold_Bow` "reload" clip `A_ProLongbowStandingDrawArrow`),
   then held in the string hand along the forearm, and it stays in the hand until the hand takes the string; it rides
   the fingers onto the nock (sneed 2026-12-08: it used to slide onto the string by itself from 78% of the wait, ahead of
-  the hand). Loaded but not up, the arrow is in the string hand too, not left on the string.
+  the hand). **Loaded and in the hands, the arrow is always on the string with the fingers on its nock** (sneed
+  2026-12-10), aimed or not; only the pull waits for the button. It used to be held in the hand off the string whenever
+  the bow was not aimed.
 - Slung on the back, a bow shows no arrow (they are in the quiver; there is no quiver model yet).
 
 ## The player's controls

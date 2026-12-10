@@ -2,6 +2,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Gas.h"
@@ -194,4 +195,34 @@ TEST_CASE("Gas: the snapshot lists the gas cells") {
         any = any || g.tox > 0;
     }
     CHECK(any);
+}
+
+TEST_CASE("Gas: a smoke shell is a screen nobody sees through, gone in about 40 s") {
+    GasFixture f;
+    ExplodeCommand shell;
+    shell.x = 32.5f;
+    shell.y = 32.5f;
+    shell.radius = 4.9f;
+    shell.damage = 0.0f;
+    shell.projectile = "Shell_Smoke";
+    f.sim.submit(shell);
+    f.run(1);
+    GAS_REQUIRE(f.gas().density(CellPos{32, 32, 0}, GasKind::Smoke) > 200);
+    CHECK(f.gas().hasSmoke());
+    const Cover& cover = const_cast<Map&>(f.sim.map()).cover();
+    // Across the screen: blocked; beside it: clear; smoke alone, so seen through with `throughSmoke`.
+    const Viewpoint west{24.5f, 32.5f, 0, Stance::Standing};
+    const Viewpoint east{40.5f, 32.5f, 0, Stance::Standing};
+    CHECK(cover.smokeAlong(west, east) > 5.0f);
+    CHECK_FALSE(cover.lineOfSight(west, east));
+    CHECK(cover.lineOfSight(west, east, true));
+    CHECK(cover.lineOfSight(Viewpoint{24.5f, 45.5f, 0, Stance::Standing}, Viewpoint{40.5f, 45.5f, 0, Stance::Standing}));
+    // Someone standing in it right next to you is seen.
+    CHECK(cover.lineOfSight(Viewpoint{32.5f, 32.5f, 0, Stance::Standing}, Viewpoint{33.5f, 32.5f, 0, Stance::Standing}));
+    // Still a screen after 30 s (900 steps at 1x), gone by 45 s.
+    f.run(900);
+    CHECK_FALSE(cover.lineOfSight(west, east));
+    f.run(450);
+    CHECK_FALSE(f.gas().hasSmoke());
+    CHECK(cover.lineOfSight(west, east));
 }
