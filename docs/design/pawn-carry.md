@@ -36,13 +36,24 @@ over them: **Y Capture** for anyone not on your side, **U Rescue** for a friend.
 same carry as X (`CarryPawnCommand`); X sets them down as before (a prison bed for a captive). Both keys are rebindable
 (`ERim3DAction::Capture`, `Rescue`). `UHandsOnSubsystem::UpdateDowned` / `DrawDownedLabel`.
 
-**Over the shoulder (sneed 2026-12-07):** the carried body rides a fireman's carry: its pelvis on the carrier's right
-shoulder, its chest hanging behind the carrier's back, head down, its back to the camera; the carrier's right arm wraps
-its knees (soft joints at both calves and the pelvis), the left hand is free. The chest joint allows only 3 to 4 degrees,
-so the back stays put; arms, head and lower legs swing as a ragdoll with heavy damping (linear 0.8, angular 5) so they
-move like a real weight, not a rag. A worn back pack (any `visual.backProp`, the jump pack) pushes the body out onto the
-pack's outer side. A downed pawn that was crawling goes limp the moment it is carried (it used to stay in the crawl clip
-glued to the carrier). Rescue (U), capture (Y) and X all use it.
+**Glued back to back (sneed 2026-12-10, replacing the fireman's carry of 2026-12-07):** "their back is glued to your
+back (or jetpack), no gaps; their limbs don't clip anything and they never change their orientation facing; the arms,
+legs and head can move a bit but not much under gravity." The lift and the lay stay the ragdoll's (a joint on the chest
+carried along an arc), but on the back the body is no ragdoll at all: its physics is switched off and the mannequin body
+is fastened to the carrier's `spine_05` (the shoulder blades) with `ASimPawnActor::GlueRagdoll`, drawn in a pose the
+carry gives through the animation's recover pose. So it moves with that bone exactly, never a frame behind, and its
+facing never changes. Its place: shoulders 27 cm above the carrier's, back to back, then **measured**: both pawns'
+drawn backs (body, clothes, a worn pack's model) are read off their meshes in the bone's space, gridded up the spine
+and across it (2 by 3 cm), and the carried body is moved (and tipped up to 10 degrees) so the nearest cell is 0.4 cm off
+and the mean gap down the middle is as small as it gets. Measured once settled, again to make sure, then every 3 s
+(it only moves again for a real overlap or a gap over 1.2 cm); a pack put on or off is measured again at once. The pose:
+arms back over the carrier's shoulders, elbows on the shoulder tops, wrists at the carrier's chest in the carrier's
+hands (both hands reach there); thighs out 50 degrees from the hips and apart, shins hanging behind with gravity
+(knee 15 to 105 degrees), feet pointed, head a little back and to the side. Only legs and head sway: gravity as they
+feel it is a spring after the real pull less the carrier's speeding up (at most 12 degrees off). Slung weapons on
+either back are put out of sight while a body is carried. The carrier leans 20 degrees into the weight.
+Smoke test `carry` checks it: chest drift on the bone under 0.5 cm and 0.5 degrees, backs overlapping under 1 cm with a
+mean gap under 3 cm, no carried leg or head into the carrier's legs, arms or head; pictures from five sides.
 
 `UBodyCarrySubsystem` draws it (see [weapon-hold.md](weapon-hold.md) "Carrying a body"); the carrier stands still over
 a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
@@ -50,5 +61,5 @@ a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: 
 
 ## Not yet
 
-No proper back-carry mocap clip; the bend, the arm reach and the joints stand in. Carrying up stairs or ladders works as
+No proper back-carry mocap clip; the bend, the hands' reach and the glued pose stand in. Long strand hair between the backs is not kept out. Carrying up stairs or ladders works as
 walking does (the body follows); climbing is refused while carrying.

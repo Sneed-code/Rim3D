@@ -2,6 +2,14 @@
 
 Updated 2026-12-10.
 
+Carrying a body, glued (sneed, 2026-12-10; Unreal; `pawn-carry.md`): **a rescued or captured body rides back to back,
+glued to your back** (or to the outside of your jump pack): it is no longer a loose ragdoll held by a joint, which could
+never stop shifting; on the back its physics is off and it is fastened to your upper spine, so it never moves on you or
+turns. Both backs are measured from the drawn bodies so they touch with no gap and no overlap. Its arms hang back over
+your shoulders, wrists held in your hands at your chest; its legs hang out behind clear of yours; only legs and head
+swing a little. Slung weapons are put away while you carry. New smoke test `carry` (walk, run, sprint, turn, strafe,
+with and without a jump pack, pictures from five sides).
+
 Eyes, hair colours and faces (sneed, 2026-12-10; Unreal, art steps `metahuman-eyes`, `hair-grooms`, `hair-grow`,
 `creator-bodies`; `hair-physics.md`, `faces-mocap.md`): **MetaHuman eyes take the colour you pick**: MetaHuman's iris
 looked its colour up on MetaHuman's own chart of eye colours, where a picked hue landed on dark browns whatever it was;
