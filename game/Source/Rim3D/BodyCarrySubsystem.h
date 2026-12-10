@@ -79,6 +79,8 @@ private:
 		FVector ShoulderMid = FVector::ZeroVector;
 		FVector ShoulderTop[2] = {FVector::ZeroVector, FVector::ZeroVector};
 		FVector Wrist[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		/** With a deep pack on (the carried shoulders too far back to reach the chest): the wrists over the front of each shoulder. */
+		FVector WristPack[2] = {FVector::ZeroVector, FVector::ZeroVector};
 		FVector Elbow[2] = {FVector::ZeroVector, FVector::ZeroVector};
 		float PelvisHeight = -100.0f;
 		/** World cm per bone unit. */
@@ -146,6 +148,8 @@ private:
 	bool MakePose(const ASimPawnActor& Carried, const TArray<FTransform>& Base, const FVector Elbow[2], const FVector Wrist[2],
 		const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS) const;
 	/** Where the arms go (its mesh's space, 0 its left hand): over the carrier's shoulders to the carrier's chest. */
+	/** Where the carried wrist on the carrier's side Side (0 left) is held, in the seat bone's space. */
+	static FVector WristOf(const FCarry& Carry, int32 Side);
 	void ArmTargets(const FCarry& Carry, const FTransform& Rel, FVector OutElbow[2], FVector OutWrist[2], int32 OutSide[2]) const;
 	/** Measures both backs as drawn and returns the move (in the seat bone's space) that lays one on the other. */
 	bool FitBacks(FCarry& Carry, FTransform& OutMove);

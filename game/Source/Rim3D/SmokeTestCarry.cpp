@@ -292,9 +292,9 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		{
 			Notes.Add(FString::Printf(TEXT("%s: the backs could not be measured (no mesh data to read)"), *Name));
 		}
-		else if (State->Overlap > 1.5f || State->Deepest > 4.0f || State->MeanGap > 3.0f)
+		else if (State->Overlap > 2.0f || State->Deepest > 4.0f || State->MeanGap > 3.0f)
 		{
-			// Flush: pressed together no more than flesh gives (1.5 cm over 95% of the back, 4 cm at the deepest spot), and
+			// Flush: pressed together no more than flesh gives (2 cm over 95% of the back, 4 cm at the deepest spot), and
 			// on average under 3 cm apart down the middle (a spine's groove and the small of a back are hollows).
 			Fail(FString::Printf(TEXT("%s: the backs are not flush: press %.1f cm, deepest %.1f cm, mean gap %.1f cm"), *Name, State->Overlap, State->Deepest, State->MeanGap));
 		}
