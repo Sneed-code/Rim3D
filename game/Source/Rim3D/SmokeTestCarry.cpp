@@ -60,6 +60,9 @@ namespace
 		float HeadRoom = 1.0e6f;
 		float ArmRoom = 1.0e6f;
 		FString LegWho;
+		float KneePosed = -1.0f;
+		float KneeDrawn = -1.0f;
+		float ThighOffDown = -1.0f;
 		FString HeadWho;
 		FString ArmWho;
 
@@ -86,6 +89,21 @@ namespace
 		const TCHAR* To;
 		float Radius;  // cm at a 1.0 body
 	};
+
+	/** The left knee's bend (degrees, 0 straight) on a mesh. */
+	float CarrySmokeKnee(const USkeletalMeshComponent* Mesh)
+	{
+		if (!Mesh || Mesh->GetBoneIndex(TEXT("thigh_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("calf_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("foot_l")) == INDEX_NONE)
+		{
+			return -1.0f;
+		}
+		const FVector Hip = Mesh->GetSocketLocation(TEXT("thigh_l"));
+		const FVector Knee = Mesh->GetSocketLocation(TEXT("calf_l"));
+		const FVector Ankle = Mesh->GetSocketLocation(TEXT("foot_l"));
+		const FVector A = (Knee - Hip).GetSafeNormal();
+		const FVector B = (Ankle - Knee).GetSafeNormal();
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(A, B)), -1.0f, 1.0f)));
+	}
 
 	/** The least room (cm) between any of one pawn's limbs and any of another's, as capsules round the drawn bones. */
 	float CarrySmokeRoom(const ASimPawnActor& A, const TArray<FCarrySmokeLimb>& LimbsA, const ASimPawnActor& B, const TArray<FCarrySmokeLimb>& LimbsB,
@@ -121,7 +139,9 @@ namespace
 					Least = Room;
 					if (OutWorst)
 					{
-						*OutWorst = FString::Printf(TEXT("%s-%s vs %s-%s"), La.From, La.To, Lb.From, Lb.To);
+						// Where they meet, in the carrier's frame (x ahead, y right, z up; cm from its feet).
+						const FVector At = B.GetActorTransform().InverseTransformPosition((Pa + Pb) * 0.5);
+						*OutWorst = FString::Printf(TEXT("%s-%s vs %s-%s at %.0f,%.0f,%.0f"), La.From, La.To, Lb.From, Lb.To, At.X, At.Y, At.Z);
 					}
 				}
 			}
@@ -236,6 +256,15 @@ void USmokeTestSubsystem::BuildCarryPhases()
 			Least(State->LegRoom, State->LegWho, Legs, Arms);
 			Least(State->HeadRoom, State->HeadWho, Head, Head);
 			Least(State->ArmRoom, State->ArmWho, Arms, Head);
+			// The knee as posed on the hidden mannequin and as drawn on the visible body (to see the pose reach the drawing).
+			State->KneePosed = CarrySmokeKnee(Them.GetBody());
+			State->KneeDrawn = CarrySmokeKnee(HoldDraw::VisibleMesh(Them));
+			// Where the thigh points, against straight down (degrees).
+			if (const USkeletalMeshComponent* Seen = HoldDraw::VisibleMesh(Them); Seen && Seen->GetBoneIndex(TEXT("thigh_l")) != INDEX_NONE)
+			{
+				const FVector Thigh = (Seen->GetSocketLocation(TEXT("calf_l")) - Seen->GetSocketLocation(TEXT("thigh_l"))).GetSafeNormal();
+				State->ThighOffDown = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(-Thigh.Z), -1.0f, 1.0f)));
+			}
 		}
 		// Once the fit has settled and eased in (after a pack goes on it fits again first).
 		if (!Stats.bSettled)
@@ -268,6 +297,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: press %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm; room: legs %.1f, head %.1f, arms by head %.1f cm"),
 			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack,
 			State->LegRoom, State->HeadRoom, State->ArmRoom));
+		Notes.Add(FString::Printf(TEXT("%s: left knee bent %.0f deg posed, %.0f deg drawn; left thigh %.0f deg off straight down"), *Name, State->KneePosed, State->KneeDrawn, State->ThighOffDown));
 		PhaseNumbers.Add(Name + TEXT("_leg_room_cm"), State->LegRoom);
 		PhaseNumbers.Add(Name + TEXT("_head_room_cm"), State->HeadRoom);
 		if (State->LegRoom < 0.0f || State->HeadRoom < 0.0f || State->ArmRoom < 0.0f)

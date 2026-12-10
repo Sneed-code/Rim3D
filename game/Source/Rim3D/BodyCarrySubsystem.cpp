@@ -56,7 +56,7 @@ namespace
 	// Moves of the fit after it has settled (it then holds still: the carried body never shifts on the back).
 	constexpr int32 BodyCarryFitSettle = 3;
 	/** The measured fit may tip the carried body this far either way about the carrier's side axis (degrees). */
-	constexpr int32 BodyCarryFitTilt = 10;
+	constexpr int32 BodyCarryFitTilt = 18;
 	/** From the lifted pose and place to the glued one (s). */
 	constexpr float BodyCarryGlueSeconds = 0.35f;
 
@@ -70,7 +70,7 @@ namespace
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
 	constexpr float BodyCarryHeadBack = 6.0f;
-	constexpr float BodyCarryHeadRoll = 28.0f;
+	constexpr float BodyCarryHeadRoll = 40.0f;
 	/** Gravity as the hanging legs and head feel it: a spring after the real one plus the carrier's speeding up and slowing
 	 *  down (this share of it), at most this far off the real one (degrees). */
 	constexpr float BodyCarrySwayRate = 7.0f;
@@ -584,7 +584,13 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 		}
 		Turn(B, FQuat::FindBetweenNormals(Now, Want.GetSafeNormal()));
 	};
-	const FVector X = FVector::XAxisVector;   // the body's left
+	// The body's left, from its own hips (the mesh's axes are not trusted for the side).
+	FVector X = FVector::XAxisVector;
+	if (const int32 HipL = Find(TEXT("thigh_l")), HipR = Find(TEXT("thigh_r")); HipL != INDEX_NONE && HipR != INDEX_NONE)
+	{
+		const FVector Across = OutCS[HipL].GetLocation() - OutCS[HipR].GetLocation();
+		X = FVector(Across.X, 0.0, 0.0).GetSafeNormal(UE_SMALL_NUMBER, FVector::XAxisVector);
+	}
 	const FVector Y = FVector::YAxisVector;   // its front: away from the carrier
 	const FVector Z = FVector::ZAxisVector;   // its head
 	const FVector DownN = Down.GetSafeNormal(UE_SMALL_NUMBER, -Z);
@@ -623,7 +629,8 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 		ThighDir = ThighDir.GetSafeNormal();
 		Aim(Thigh, Calf, ThighDir);
 		// The knee bends the shin back behind the thigh; within a living knee's range.
-		const FVector Behind = FVector::CrossProduct(ThighDir, X).GetSafeNormal();
+		// The back of the knee: the body's back, square to the thigh (a knee folds the shin that way).
+		const FVector Behind = (-Y + ThighDir * FVector::DotProduct(Y, ThighDir)).GetSafeNormal(UE_SMALL_NUMBER, -Z);
 		// The shins hang out behind, never swung in toward the carrier's running heels (sneed: limbs clip nothing).
 		FVector ShinWant = (SwayN + Away * BodyCarryShinOut).GetSafeNormal();
 		ShinWant.Y = FMath::Max(ShinWant.Y, 0.05);
@@ -702,6 +709,9 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 		return false;
 	}
 	// The carrier's hips swing with each stride under its glued chest: only its back from the pelvis bone up counts.
+	// (The pack's points came last: the body's are the ones before.)
+	const int32 BodyPoints = Mine.Num() - PackPoints.Num();
+	TArray<FVector> MineBody(Mine.GetData(), FMath::Max(0, BodyPoints));
 	Mine.RemoveAllSwap([&](const FVector& P) { return FVector::DotProduct(P, Seat.Up) < Seat.PelvisHeight; });
 	// The carried shoulders (raised over the carrier's) and above are left to the arms' own placing.
 	const int32 ArmL = Body->GetBoneIndex(TEXT("upperarm_l"));
@@ -750,13 +760,29 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	TArray<bool> PackCell;
 	PackCell.Init(false, RowsH * RowsS);
 	bool bPackCells = false;
-	for (const FVector& P : PackPoints)
+	if (PackPoints.Num() > 0)
 	{
-		int32 Cell;
-		if (FVector::DotProduct(P, Seat.Up) >= Seat.PelvisHeight && CellOf(P, Cell))
+		// Only where the pack stands proud of the carrier's back (not its straps lying on it).
+		TArray<float> BodyBack;
+		BodyBack.Init(-1.0e9f, RowsH * RowsS);
+		for (const FVector& P : MineBody)
 		{
-			PackCell[Cell] = true;
-			bPackCells = true;
+			int32 Cell;
+			if (CellOf(P, Cell))
+			{
+				BodyBack[Cell] = FMath::Max(BodyBack[Cell], static_cast<float>(FVector::DotProduct(P, BackDir)));
+			}
+		}
+		const float Proud = 3.0f / Seat.UnitCm;
+		for (const FVector& P : PackPoints)
+		{
+			int32 Cell;
+			if (FVector::DotProduct(P, Seat.Up) >= Seat.PelvisHeight && CellOf(P, Cell) &&
+				static_cast<float>(FVector::DotProduct(P, BackDir)) > BodyBack[Cell] + Proud && MineBack[Cell] <= static_cast<float>(FVector::DotProduct(P, BackDir)) + 0.01f)
+			{
+				PackCell[Cell] = true;
+				bPackCells = true;
+			}
 		}
 	}
 	// The carried body's chest is the pivot for a small tip about the carrier's side axis, so both backs lie flat together.
