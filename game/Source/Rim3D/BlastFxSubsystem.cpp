@@ -1584,7 +1584,7 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 		Plume.Life = FMath::Max(DeltaTime * 1.5f, 0.04f);
 		Plume.FadeIn = 0.0f;
 		Plume.Opacity = 1.0f;
-		Plume.FireGain = FireGain * 6.0f;
+		Plume.FireGain = FireGain * 1.6f;
 		Plume.Flip = Random.FRand() * 100.0f;
 		Plume.Roll = Random.FRandRange(-3.0f, 3.0f);
 		FSprite& Glow = Add(EKind::Plume);
@@ -1595,7 +1595,7 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 		Glow.Life = Plume.Life;
 		Glow.FadeIn = 0.0f;
 		Glow.Opacity = 0.6f;
-		Glow.FireGain = FireGain * 3.0f;
+		Glow.FireGain = FireGain * 0.8f;
 		Glow.Flip = Plume.Flip + 37.0f;
 	}
 	else if (bRocket)

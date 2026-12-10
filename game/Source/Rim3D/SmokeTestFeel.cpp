@@ -1274,10 +1274,11 @@ void USmokeTestSubsystem::BuildFeelPhases()
 			return;
 		}
 		Fx()->ClearForTest();
-		State->BlastX = Me->x + 7.0f;
+		State->BlastX = Me->x + 4.0f;
 		State->BlastY = Me->y;
 		State->PlumeT = 0.0f;
-		LookAtBlast(State->BlastX, State->BlastY, 2.0f, 0.0f);
+		// Right of the body (PC test 2026-12-10: looking straight at it, the body hid the plume).
+		LookAtBlast(State->BlastX, State->BlastY, 4.0f, -20.0f);
 	};
 	Plume.OnFrame = [=, this]()
 	{
@@ -1289,9 +1290,9 @@ void USmokeTestSubsystem::BuildFeelPhases()
 			return;
 		}
 		State->PlumeT += Dt;
-		// Across the view at 4 m/s, right to left as seen from the colonist (a slow showcase pass, the plume's look does not
+		// Across the view at 1.5 m/s, right to left as seen from the colonist (a slow showcase pass, the plume's look does not
 		// depend on speed).
-		const float Along = -4.0f + 4.0f * State->PlumeT;
+		const float Along = -1.5f + 1.5f * State->PlumeT;
 		const FVector At = B->SimToWorld(State->BlastX, State->BlastY + Along, 0) + FVector(0.0, 0.0, 160.0);
 		const FVector Back = (B->SimToWorld(State->BlastX, State->BlastY - 1.0f, 0) - B->SimToWorld(State->BlastX, State->BlastY, 0)).GetSafeNormal();
 		Fx()->AddTrail(At, Back, TEXT("rocket"), Dt);

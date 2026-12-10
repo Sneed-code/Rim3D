@@ -635,8 +635,11 @@ namespace
 			return;
 		}
 		Material->MaterialDomain = MD_Surface;
-		Material->BlendMode = BLEND_Modulate;
-		Material->SetShadingModel(MSM_Unlit);
+		// Lit and see-through (PC test 2026-12-10: a modulate blend left the mark all but invisible on the ground): the
+		// colour is the photographed burnt ground itself, its opacity the burn, so the soil shows through where it thins.
+		Material->BlendMode = BLEND_Translucent;
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
 		// Seen from either side, so a square laid the wrong way up still shows.
 		Material->TwoSided = true;
 		bool bNeedsRecompile = false;
@@ -644,37 +647,42 @@ namespace
 		auto* UV = BlastArtNode<UMaterialExpressionTextureCoordinate>(Material, -1100, -200);
 		UMaterialExpression* Tex = BlastArtTextureObject(Material, Texture, -1100, -80);
 		auto* World = BlastArtNode<UMaterialExpressionWorldPosition>(Material, -1100, 40);
-		auto* Mul = BlastArtCustom(Material, TEXT("BlastScorchMultiply"), CMOT_Float3, Photo ? TEXT(
-			"float4 M = Texture2DSample(Tex, TexSampler, UV);\n"
-			"float burn = saturate(M.r * Fade);\n"
-			"float2 puv = W.xy / 160.0;\n"
-			"float3 ph = Texture2DSample(Ph, PhSampler, puv).rgb;\n"
-			"float3 mean = Texture2DSampleLevel(Ph, PhSampler, float2(0.5, 0.5), 13.0).rgb;\n"
-			"float3 ratio = clamp(ph / max(mean, 0.02), 0.25, 2.2);\n"
-			"ratio = lerp(dot(ratio, float3(0.33, 0.34, 0.33)).xxx, ratio, 0.4) * (0.85 + 0.3 * M.b);\n"
-			"float3 charred = 0.07 * ratio;\n"
-			"float3 m = lerp(float3(1.0, 1.0, 1.0), charred, pow(burn, 0.9));\n"
-			"m *= 1.0 + 1.7 * M.g * burn;\n"
-			"return m;\n") : TEXT(
-			"float4 M = Texture2DSample(Tex, TexSampler, UV);\n"
-			"float burn = saturate(M.r * Fade);\n"
-			"float ratio = 0.7 + 0.6 * M.b;\n"
-			"float3 charred = float3(0.07, 0.068, 0.066) * ratio;\n"
-			"float3 m = lerp(float3(1.0, 1.0, 1.0), charred, pow(burn, 0.9));\n"
-			"m *= 1.0 + 1.7 * M.g * burn;\n"
-			"return m;\n"), -650, -150);
-		BlastArtInput(Mul, TEXT("UV"), UV);
-		BlastArtInput(Mul, TEXT("Tex"), Tex);
-		BlastArtInput(Mul, TEXT("Fade"), BlastArtData(Material, 0, 1.0f, -1100, 160));
-		BlastArtInput(Mul, TEXT("W"), World);
+		UMaterialExpression* PhotoNode = nullptr;
 		if (Photo)
 		{
-			auto* PhotoNode = BlastArtNode<UMaterialExpressionTextureObject>(Material, -1100, 280);
-			PhotoNode->Texture = Photo;
-			PhotoNode->SamplerType = SAMPLERTYPE_Color;
-			BlastArtInput(Mul, TEXT("Ph"), PhotoNode);
+			auto* Node = BlastArtNode<UMaterialExpressionTextureObject>(Material, -1100, 280);
+			Node->Texture = Photo;
+			Node->SamplerType = SAMPLERTYPE_Color;
+			PhotoNode = Node;
 		}
-		UMaterialEditingLibrary::ConnectMaterialProperty(Mul, TEXT(""), MP_EmissiveColor);
+		auto* Base = BlastArtCustom(Material, TEXT("BlastScorchColour"), CMOT_Float3, Photo ? TEXT(
+			"float4 M = Texture2DSample(Tex, TexSampler, UV);\n"
+			"float3 ph = Texture2DSample(Ph, PhSampler, W.xy / 160.0).rgb;\n"
+			"float3 grey = dot(ph, float3(0.3, 0.59, 0.11)).xxx;\n"
+			"float3 c = lerp(grey, ph, 0.5) * 0.45 * (0.8 + 0.4 * M.b);\n"
+			"float3 ash = float3(0.2, 0.195, 0.185) * (0.8 + 0.4 * M.b);\n"
+			"return lerp(c, ash, saturate(M.g * 1.2) * 0.7);\n") : TEXT(
+			"float4 M = Texture2DSample(Tex, TexSampler, UV);\n"
+			"float3 c = float3(0.02, 0.019, 0.018) * (0.7 + 0.6 * M.b);\n"
+			"return lerp(c, float3(0.2, 0.195, 0.185), saturate(M.g * 1.2) * 0.7);\n"), -650, -250);
+		BlastArtInput(Base, TEXT("UV"), UV);
+		BlastArtInput(Base, TEXT("Tex"), Tex);
+		BlastArtInput(Base, TEXT("W"), World);
+		if (PhotoNode)
+		{
+			BlastArtInput(Base, TEXT("Ph"), PhotoNode);
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Base, TEXT(""), MP_BaseColor);
+		auto* Rough = BlastArtNode<UMaterialExpressionConstant>(Material, -400, 0);
+		Rough->R = 0.95f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		auto* Alpha = BlastArtCustom(Material, TEXT("BlastScorchAlpha"), CMOT_Float1, TEXT(
+			"float4 M = Texture2DSample(Tex, TexSampler, UV);\n"
+			"return smoothstep(0.02, 0.55, M.r) * saturate(Fade * 1.2) * 0.97;\n"), -650, 100);
+		BlastArtInput(Alpha, TEXT("UV"), UV);
+		BlastArtInput(Alpha, TEXT("Tex"), Tex);
+		BlastArtInput(Alpha, TEXT("Fade"), BlastArtData(Material, 0, 1.0f, -1100, 160));
+		UMaterialEditingLibrary::ConnectMaterialProperty(Alpha, TEXT(""), MP_Opacity);
 		Failures += BlastArtFinish(Material) ? 0 : 1;
 	}
 
