@@ -2,6 +2,16 @@
 
 Updated 2026-12-10.
 
+Live 3D fire everywhere (sneed, 2026-12-10: "flipbooks look terrible i can tell even from a distance ... i really wanna see
+what niagara can pull off"; Unreal, art step `live-fire`; `live-fire.md`): **every fire in view is a real 3D gas
+simulation** (Unreal's Niagara Fluids fire, solved on the GPU every frame and ray marched, the flames lighting their own
+smoke), not a flipbook: burning ground and grass, campfires and torches, molotov, napalm and incendiary pools, and the
+nearest explosion fireballs. **Burning people** carry their own simulation that follows the body, the body a solid the gas
+flows round so the flames lick up the limbs and back, and the skin and clothes blacken with soot and char as they burn.
+Quality scales with distance (full detail to 20 m, mid to 60 m, coarse to 150 m) under a budget that drops the farthest a
+step at a time in a big blaze; a fire changing step lets its old simulation burn out, so nothing pops. All the range
+rules are console settings (`Fire.Live.*`).
+
 Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
 `blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
 CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,
