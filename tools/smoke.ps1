@@ -24,7 +24,10 @@ param(
     [int]$TimeoutSeconds = 300,           # the test fails itself after this long
     [string]$EngineDir = "C:\Program Files\Epic Games\UE_5.8",
     [string]$LookLabel = "",              # look test only: a word added to the Saved\Look folder's name (before, after)
-    [string[]]$ExtraArgs = @()           # more game arguments, e.g. "-ini:Engine:[SystemSettings]:Terrain.Textured=0" (a console variable from the first frame)
+    [string[]]$ExtraArgs = @(),          # more game arguments, e.g. "-ini:Engine:[SystemSettings]:Terrain.Textured=0" (a console variable from the first frame)
+    # Through "powershell -File", an -ExtraArgs list arrives as separate words and only the first binds to it: the rest
+    # land here and are game arguments too (a thread's test script failed on "-ini" and "-GunRangeOnly=bows", 2026-12-10).
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$MoreArgs = @()
 )
 
 $ErrorActionPreference = "Continue"
@@ -103,6 +106,7 @@ if (-not $Visible) { $gameArgs += "-RenderOffScreen" }
 # orders_world runs on the playtest's start (tools\play-rainforest.bat): the world, the rainforest colony, the moved origin.
 if ($Test -eq "orders_world") { $gameArgs += @("-SimWorld", "-SimScenario=CrashlandedRainforest", "-SimOriginX=300000", "-Overseer") }
 $gameArgs += $ExtraArgs
+$gameArgs += $MoreArgs
 Write-Host "Running smoke test '$Test' at $Resolution$(if ($Packaged) { ' (packaged build)' })..."
 $game = Start-Process -FilePath $exe -ArgumentList $gameArgs -PassThru
 try { $game.PriorityClass = "BelowNormal" } catch { }
