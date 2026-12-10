@@ -1097,14 +1097,25 @@ void UBodyCarrySubsystem::SetHands(FCarry& Carry, float Alpha)
 					const FVector OutSide = SeatWorld.TransformVectorNoScale(Side == 0 ? -Carry.Seat.Right : Carry.Seat.Right).GetSafeNormal();
 					const float CarrierSize = Carrier->GetBodyScale();
 					const FVector Elbow = Hand + (OutSide * 16.0f - FVector::UpVector * 22.0f) * CarrierSize;
-					if (Side == 1)
+					// Held on its spine bone as this frame's pose puts it (not the mesh: a sprint's spine moves a long way
+					// from one frame's pose to the next, and the hands let go).
+					FMakeHumanHandGoal Goal;
+					Goal.Alpha = Alpha;
+					Goal.bElbowPoint = true;
+					Goal.ElbowPoint = MeshWorld.InverseTransformPosition(Elbow);
+					if (Mesh->GetBoneIndex(Carry.SeatBone) != INDEX_NONE)
 					{
-						Anim->SetRightHandReach(Alpha, MeshWorld.InverseTransformPosition(Hand), MeshWorld.InverseTransformPosition(Elbow));
+						FTransform BoneCS = Mesh->GetSocketTransform(Carry.SeatBone, RTS_Component);
+						BoneCS.SetScale3D(FVector::OneVector);
+						Goal.Space = EMakeHumanGoalSpace::AnchorFull;
+						Goal.Anchor = Carry.SeatBone;
+						Goal.Target = FTransform(BoneCS.InverseTransformPosition(MeshWorld.InverseTransformPosition(Hand)));
 					}
 					else
 					{
-						Anim->SetLeftHandReach(Alpha, MeshWorld.InverseTransformPosition(Hand), MeshWorld.InverseTransformPosition(Elbow));
+						Goal.Target = FTransform(MeshWorld.InverseTransformPosition(Hand));
 					}
+					Anim->SetHandGoal(Side == 1, Goal);
 				}
 				Carry.bHands = true;
 			}

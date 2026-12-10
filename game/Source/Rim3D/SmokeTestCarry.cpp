@@ -15,6 +15,7 @@
 #include "BodyCarrySubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "HoldDraw.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
@@ -66,6 +67,8 @@ namespace
 		FString LegWho;
 		float KneePosed = -1.0f;
 		float HandsOff = 0.0f;
+		float ArmShort = 0.0f;
+		int32 ArmUnsolved = 0;
 		float KneeDrawn = -1.0f;
 		float ThighOffDown = -1.0f;
 		FString HeadWho;
@@ -86,6 +89,8 @@ namespace
 			GapSum = 0.0f;
 			PressSum = 0.0f;
 			HandsOff = 0.0f;
+			ArmShort = 0.0f;
+			ArmUnsolved = 0;
 			GapCount = 0;
 			bMeasured = false;
 		}
@@ -290,6 +295,19 @@ void USmokeTestSubsystem::BuildCarryPhases()
 					Worst = FMath::Max(Worst, Near);
 				}
 				State->HandsOff = FMath::Max(State->HandsOff, Worst);
+				if (const UMakeHumanAnimInstance* MyAnim = Cast<UMakeHumanAnimInstance>(MyMesh->GetAnimInstance()))
+				{
+					colony::arm::ArmAngles Angles;
+					float Short = 0.0f;
+					if (MyAnim->GetSolvedArm(true, Angles, Short))
+					{
+						State->ArmShort = FMath::Max(State->ArmShort, Short);
+					}
+					else
+					{
+						++State->ArmUnsolved;
+					}
+				}
 			}
 			// Where the thigh points, against straight down (degrees).
 			if (const USkeletalMeshComponent* Seen = HoldDraw::VisibleMesh(Them); Seen && Seen->GetBoneIndex(TEXT("thigh_l")) != INDEX_NONE)
@@ -329,7 +347,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: press %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm; room: legs %.1f, head %.1f, arms by head %.1f cm"),
 			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack,
 			State->LegRoom, State->HeadRoom, State->ArmRoom));
-		Notes.Add(FString::Printf(TEXT("%s: left knee bent %.0f deg posed, %.0f deg drawn; left thigh %.0f deg off straight down; carrier's hands up to %.0f cm off the carried hands"), *Name, State->KneePosed, State->KneeDrawn, State->ThighOffDown, State->HandsOff));
+		Notes.Add(FString::Printf(TEXT("%s: left knee bent %.0f deg posed, %.0f deg drawn; left thigh %.0f deg off straight down; carrier's hands up to %.0f cm off the carried hands (right arm short by up to %.0f cm, unsolved %d frames)"), *Name, State->KneePosed, State->KneeDrawn, State->ThighOffDown, State->HandsOff, State->ArmShort, State->ArmUnsolved));
 		PhaseNumbers.Add(Name + TEXT("_leg_room_cm"), State->LegRoom);
 		PhaseNumbers.Add(Name + TEXT("_head_room_cm"), State->HeadRoom);
 		if (State->LegRoom < 0.0f || State->HeadRoom < 0.0f || State->ArmRoom < 0.0f)
