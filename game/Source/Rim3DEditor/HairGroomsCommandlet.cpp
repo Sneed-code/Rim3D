@@ -21,6 +21,7 @@
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
+#include "HairColourMaterial.h"
 #include "StrandHair.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogHairGrooms, Log, All);
@@ -273,6 +274,22 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 	{
 		UE_LOG(LogHairGrooms, Warning, TEXT("No %s (the MetaHuman hair material): the grooms keep the default hair material and the pawn's hair colour will not show"),
 			GroomsHairMaterial);
+	}
+	else
+	{
+		// Our copy, whose sun-lightened ends and streaks work on grown hair (HairColourMaterial.h).
+		FString Report;
+		UMaterialInterface* Ours = Rim3DHairColour::Make(HairMaterial, Report);
+		UE_LOG(LogHairGrooms, Display, TEXT("Hair colour material: %s"), *Report);
+		if (Ours == HairMaterial)
+		{
+			UE_LOG(LogHairGrooms, Warning, TEXT("Hair colour material not made (%s): the grooms keep MI_Hair, sun-lightened ends and streaks will not show"), *Report);
+		}
+		HairMaterial = Ours;
+	}
+	if (FParse::Param(*Params, TEXT("MaterialOnly")))
+	{
+		return HairMaterial && HairMaterial->GetName() == Rim3DHairColour::InstanceName ? 0 : 1;  // -MaterialOnly: only the hair colour material
 	}
 	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(StrandHairGrownFolder), false, true);
 	TArray<FString> Still;  // too short to move: no physics

@@ -627,6 +627,18 @@ namespace
 	 *  (skin a slider moves that no scale or move follows, the brow slider's forehead) add up per scalp point, and the hair
 	 *  grows about the skull centre until it clears the largest of them, less the hair's own 1 mm off the scalp. Older
 	 *  grooms.json files (no head_axes): the skull sphere's even growth, as before. */
+	/** A face expression's morph (MakeHuman's units Face_*, the ARKit shapes Face_AK_*, MetaHuman's Face_MH_*): they move
+	 *  every frame as the face talks, frowns and blinks, so the hair's fit never follows them. Followed, a shape that
+	 *  touched the scalp by a fraction of a millimetre changed the fit as the face moved, and each change put the hair
+	 *  back on the head from scratch (sneed 2026-12-10: MetaHuman face shapes made long hair pulse; MetaHuman's wrapped
+	 *  brow and jaw shapes reach the scalp, ARKit's barely do). Only the creator's still sliders shape the hair. */
+	bool StrandHairIsFaceMorph(FName Name)
+	{
+		TCHAR Buffer[NAME_SIZE];
+		Name.GetPlainNameString(Buffer);
+		return FCString::Strncmp(Buffer, TEXT("Face_"), 5) == 0;
+	}
+
 	FStrandHairHeadShape StrandHairHeadShapeOf(const USkeletalMeshComponent& Body, const FStrandHairHeadFit& HeadFit)
 	{
 		FStrandHairHeadShape Shape;
@@ -637,7 +649,7 @@ namespace
 			FVector Move = FVector::ZeroVector;
 			for (const TPair<FName, FVector4f>& Morph : HeadFit.Morphs)
 			{
-				const float Weight = Body.GetMorphTarget(Morph.Key);
+				const float Weight = StrandHairIsFaceMorph(Morph.Key) ? 0.0f : Body.GetMorphTarget(Morph.Key);
 				Grow += Weight * Morph.Value.X;
 				Move += Weight * FVector(Morph.Value.Y, Morph.Value.Z, Morph.Value.W);
 			}
@@ -652,7 +664,7 @@ namespace
 		Left.SetNumZeroed(HeadFit.ScalpPoints.Num());
 		for (const TPair<FName, FStrandHairAxes>& Entry : HeadFit.Axes)
 		{
-			const float Weight = Body.GetMorphTarget(Entry.Key);
+			const float Weight = StrandHairIsFaceMorph(Entry.Key) ? 0.0f : Body.GetMorphTarget(Entry.Key);
 			if (FMath::Abs(Weight) < 1e-3f)
 			{
 				continue;
@@ -694,7 +706,7 @@ namespace
 		TArray<FVector4f> Moves;
 		for (const TPair<FName, TArray<TPair<int32, FVector4f>>>& Entry : HeadFit.CollisionMorphs)
 		{
-			const float Weight = Body.GetMorphTarget(Entry.Key);
+			const float Weight = StrandHairIsFaceMorph(Entry.Key) ? 0.0f : Body.GetMorphTarget(Entry.Key);
 			if (FMath::Abs(Weight) < 1e-3f)
 			{
 				continue;
@@ -1280,11 +1292,51 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Our copy of MetaHuman's hair material whose sun-lightened ends and streaks work on grown hair (the hair-grooms art
+	 *  step makes it, HairColourMaterial.h): worn instead of MI_Hair by any groom still on it, so older grooms get it
+	 *  without being imported again. Null until that step has run. */
+	UMaterialInterface* StrandHairColourMaterial()
+	{
+		static TWeakObjectPtr<UMaterialInterface> Ours;
+		static bool bLooked = false;
+		if (!bLooked || (!Ours.IsValid() && GFrameCounter % 600 == 0))
+		{
+			bLooked = true;
+			Ours = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/HairColour/MI_Rim3D_Hair.MI_Rim3D_Hair"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		return Ours.Get();
+	}
+
+	void StrandHairUseColourMaterial(UGroomComponent* Groom)
+	{
+		UMaterialInterface* Ours = StrandHairColourMaterial();
+		UMaterialInterface* Now = Ours && Groom->GetNumMaterials() > 0 ? Groom->GetMaterial(0) : nullptr;
+		if (UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Now))
+		{
+			Now = Dynamic->Parent;
+		}
+		if (Now && Now != Ours && Now->GetName() == TEXT("MI_Hair"))
+		{
+			Groom->SetMaterial(0, Ours);
+		}
+	}
+}
+
 void StrandHairSetColour(UGroomComponent* Groom, const FLinearColor& Hair, const FStrandHairTint& Tint)
 {
 	if (!Groom)
 	{
 		return;
+	}
+	StrandHairUseColourMaterial(Groom);
+	for (USceneComponent* Child : Groom->GetAttachChildren())
+	{
+		if (UGroomComponent* Under = Cast<UGroomComponent>(Child))
+		{
+			StrandHairUseColourMaterial(Under);
+		}
 	}
 	StrandHairSetOn(Groom, Hair, Tint);
 	for (USceneComponent* Child : Groom->GetAttachChildren())
