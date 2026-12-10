@@ -38,7 +38,7 @@ namespace
 	// --- The seat (cm at a 1.0 body). ---
 	/** The carried shoulders this far above the carrier's: its arms hang back down over the carrier's shoulders (a natural
 	 *  reach behind it, not a wrench), its head clear above the carrier's, its hips clear of the carrier's running heels. */
-	constexpr float BodyCarryRaise = 21.0f;
+	constexpr float BodyCarryRaise = 27.0f;
 	/** Before measuring: the two spines this far apart (the backs touching), and a carried body this far off a pack's outside. */
 	constexpr float BodyCarryBackGuess = 23.0f;
 	constexpr float BodyCarryPackOut = 11.0f;
