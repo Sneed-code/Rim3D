@@ -1,0 +1,488 @@
+// Smoke test `carry` (sneed 2026-12-10: "their back is glued to your back (or jetpack), no gaps. their limbs don't clip
+// anything and they never change their orientation facing. the arms legs head can move a bit but not much under
+// gravity"): the protagonist lifts a downed colonist with X and carries it standing, walking, running, sprinting and
+// turning, then again wearing a jump pack. Every frame the carried chest is measured in the carrier's spine bone's
+// space (it must not move at all), and the two backs are measured from the drawn meshes (no overlap, no gap). Pictures
+// from the side, behind and above, several per phase like a film strip: Saved/Smoke/carry/<phase>_<view>_<n>.png.
+#include "SmokeTest.h"
+
+#include "Camera/CameraActor.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+#include "BodyCarrySubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
+#include "ProtagonistPawn.h"
+#include "ProtagonistSubsystem.h"
+#include "SimSubsystem.h"
+
+#include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
+
+namespace
+{
+	const FVector CarrySmokeOrigin(-1650000.0, 0.0, 0.0);
+
+	struct FCarrySmokeState
+	{
+		colony::Entity Me = colony::kNoEntity;
+		colony::Entity Friend = colony::kNoEntity;
+		float Age = 0.0f;
+		float NextHit = 0.0f;
+		int32 Hits = 0;
+		int32 Shots = 0;
+		/** The carried chest in the seat (cm) and its turn: the first glued frame of the phase, and the furthest from it. */
+		bool bHaveRest = false;
+		FVector RestChest = FVector::ZeroVector;
+		FRotator RestTurn = FRotator::ZeroRotator;
+		float MaxDrift = 0.0f;
+		float MaxTurn = 0.0f;
+		int32 GluedFrames = 0;
+		int32 Frames = 0;
+		float Overlap = -99.0f;
+		float MeanGap = -99.0f;
+		int32 Cells = 0;
+		float Pack = 0.0f;
+		bool bMeasured = false;
+
+		void ResetPhase()
+		{
+			Age = 0.0f;
+			Shots = 0;
+			bHaveRest = false;
+			MaxDrift = 0.0f;
+			MaxTurn = 0.0f;
+			GluedFrames = 0;
+			Frames = 0;
+		}
+	};
+}
+
+void USmokeTestSubsystem::BuildCarryPhases()
+{
+	const TSharedRef<FCarrySmokeState> State = MakeShared<FCarrySmokeState>();
+	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
+	const auto Prot = [this]() { return GetWorld()->GetSubsystem<UProtagonistSubsystem>(); };
+	const auto Pawns = [this]() { return GetWorld()->GetSubsystem<USimPawnSubsystem>(); };
+	const auto Carry = [this]() { return GetWorld()->GetSubsystem<UBodyCarrySubsystem>(); };
+	const auto MeActor = [=]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Me) : nullptr; };
+	const auto FriendActor = [=]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Friend) : nullptr; };
+	const auto SimOf = [=]() -> colony::Sim* { return Bridge() ? const_cast<colony::Sim*>(Bridge()->GetSim()) : nullptr; };
+	const auto Teleport = [=](colony::Entity Who, float X, float Y)
+	{
+		colony::Sim* Sim = SimOf();
+		if (Sim && Sim->things().spawned(Who) && Sim->things().registry().all_of<colony::Position>(Who))
+		{
+			colony::Position& Pos = Sim->things().registry().get<colony::Position>(Who);
+			Pos.x = X;
+			Pos.y = Y;
+		}
+	};
+
+	// The camera for a picture: beside, behind or over the carrier, framed on its back.
+	const auto Frame = [=, this](const TCHAR* View)
+	{
+		const ASimPawnActor* A = MeActor();
+		if (!A)
+		{
+			return;
+		}
+		const FVector Mid = A->GetActorLocation() + FVector(0.0, 0.0, 115.0);
+		const FVector Fwd = A->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+		FVector Eye;
+		if (FCString::Strcmp(View, TEXT("side")) == 0)
+		{
+			Eye = Mid + Side * 330.0 + FVector(0.0, 0.0, 15.0);
+		}
+		else if (FCString::Strcmp(View, TEXT("otherside")) == 0)
+		{
+			Eye = Mid - Side * 330.0 + FVector(0.0, 0.0, 15.0);
+		}
+		else if (FCString::Strcmp(View, TEXT("back")) == 0)
+		{
+			Eye = Mid - Fwd * 300.0 + Side * 160.0 + FVector(0.0, 0.0, 70.0);
+		}
+		else if (FCString::Strcmp(View, TEXT("top")) == 0)
+		{
+			Eye = Mid - Fwd * 60.0 + Side * 40.0 + FVector(0.0, 0.0, 320.0);
+		}
+		else
+		{
+			Eye = Mid + Fwd * 280.0 + Side * 150.0 + FVector(0.0, 0.0, 40.0);  // front quarter
+		}
+		ViewFrom(Eye, (Mid - Eye).Rotation());
+	};
+	const auto Shot = [=, this](const FString& Name)
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke") / TEXT("carry") / (Name + TEXT(".png")), false, false);
+		++State->Shots;
+	};
+
+	// Every frame while carried: the chest's place and turn on the carrier's spine bone (glued: they never change, apart
+	// from the measured fit easing in at the start), and the backs' measure.
+	const auto Watch = [=, this]()
+	{
+		++State->Frames;
+		State->Age += GetWorld()->GetDeltaSeconds();
+		UBodyCarrySubsystem* C = Carry();
+		UBodyCarrySubsystem::FGlueStats Stats;
+		if (!C || !C->GetGlueStats(entt::to_integral(State->Friend), Stats) || !Stats.bGlued)
+		{
+			return;
+		}
+		++State->GluedFrames;
+		if (Stats.bMeasured)
+		{
+			State->bMeasured = true;
+			State->Overlap = Stats.Overlap;
+			State->MeanGap = Stats.MeanGap;
+			State->Cells = Stats.Cells;
+		}
+		State->Pack = Stats.PackDepth;
+		// From half a second in (any fit has eased in by then).
+		if (State->Age < 0.5f)
+		{
+			return;
+		}
+		if (!State->bHaveRest)
+		{
+			State->RestChest = Stats.ChestInSeat;
+			State->RestTurn = Stats.TurnInSeat;
+			State->bHaveRest = true;
+			return;
+		}
+		State->MaxDrift = FMath::Max(State->MaxDrift, static_cast<float>(FVector::Dist(Stats.ChestInSeat, State->RestChest)));
+		const FQuat Rest = State->RestTurn.Quaternion();
+		const FQuat Now = Stats.TurnInSeat.Quaternion();
+		State->MaxTurn = FMath::Max(State->MaxTurn, static_cast<float>(FMath::RadiansToDegrees(Rest.AngularDistance(Now))));
+	};
+	const auto Report = [=, this](const FString& Name)
+	{
+		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: overlap %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm"),
+			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack));
+		PhaseNumbers.Add(Name + TEXT("_drift_cm"), State->MaxDrift);
+		PhaseNumbers.Add(Name + TEXT("_turn_deg"), State->MaxTurn);
+		PhaseNumbers.Add(Name + TEXT("_overlap_cm"), State->Overlap);
+		PhaseNumbers.Add(Name + TEXT("_gap_cm"), State->MeanGap);
+		if (State->GluedFrames < State->Frames * 9 / 10)
+		{
+			Fail(FString::Printf(TEXT("%s: the carried body was glued on only %d of %d frames"), *Name, State->GluedFrames, State->Frames));
+		}
+		if (State->MaxDrift > 0.5f || State->MaxTurn > 0.5f)
+		{
+			Fail(FString::Printf(TEXT("%s: the carried body moved on the carrier's back (%.2f cm, %.2f deg)"), *Name, State->MaxDrift, State->MaxTurn));
+		}
+		if (!State->bMeasured)
+		{
+			Notes.Add(FString::Printf(TEXT("%s: the backs could not be measured (no mesh data to read)"), *Name));
+		}
+		else if (State->Overlap > 1.0f || State->MeanGap > 3.0f)
+		{
+			Fail(FString::Printf(TEXT("%s: the backs are not flush: overlap %.1f cm, mean gap %.1f cm"), *Name, State->Overlap, State->MeanGap));
+		}
+	};
+
+	// 1. A flat map; the protagonist in direct control; a second colonist put down beside it.
+	FPhase Setup;
+	Setup.Name = TEXT("carry_setup");
+	Setup.WarmupSeconds = 4.0f;
+	Setup.MeasureSeconds = 0.5f;
+	Setup.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		UProtagonistSubsystem* P = Prot();
+		if (!B || !P || !Pawns() || !Carry())
+		{
+			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USimPawnSubsystem or UBodyCarrySubsystem did not start"));
+			return;
+		}
+		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
+		{
+			Hour->Set(11.0f, ECVF_SetByCode);
+		}
+		FSimStartOptions Options;
+		Options.Seed = 42;
+		Options.MapSize = 128;
+		Options.bFlatMap = true;
+		Options.Scenario = TEXT("Crashlanded");
+		B->SetWorldOrigin(CarrySmokeOrigin);
+		if (!B->StartSim(Options))
+		{
+			Fail(TEXT("The game's data did not load"));
+			return;
+		}
+		B->SetSpeed(1);
+		State->Me = P->FindProtagonist();
+		B->StepOnce();
+		if (State->Me == colony::kNoEntity || !P->EnterDirectMode(State->Me))
+		{
+			Fail(TEXT("could not take control of the protagonist"));
+			return;
+		}
+		P->GetBody()->SetFirstPerson(false);
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			if (View.id != State->Me && View.faction == 1 && !View.dead && Pawns()->FindPawn(View.id))
+			{
+				State->Friend = View.id;
+				break;
+			}
+		}
+		if (State->Friend == colony::kNoEntity)
+		{
+			Fail(TEXT("no second colonist to carry"));
+		}
+	};
+	Phases.Add(MoveTemp(Setup));
+
+	// 2. Knock the friend down (blows until it is down; a corpse would do too).
+	FPhase Down;
+	Down.Name = TEXT("carry_down");
+	Down.WarmupSeconds = 0.1f;
+	Down.MeasureSeconds = 8.0f;
+	Down.Setup = [=]()
+	{
+		const colony::ThingView* MeView = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Me) : nullptr;
+		if (MeView)
+		{
+			Teleport(State->Friend, MeView->x + 2.5f, MeView->y);
+		}
+		State->ResetPhase();
+		State->NextHit = 0.3f;
+	};
+	Down.OnFrame = [=]()
+	{
+		State->Age += GetWorld()->GetDeltaSeconds();
+		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
+		if (!View || View->downed || View->dead || State->Age < State->NextHit)
+		{
+			return;
+		}
+		Bridge()->Submit(colony::DamagePawnCommand{State->Friend, "Blunt", 7.0f, -1});
+		++State->Hits;
+		State->NextHit = State->Age + 0.2f;
+	};
+	Down.Verify = [=, this]()
+	{
+		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
+		Notes.Add(FString::Printf(TEXT("carry_down: %d blows, %s"), State->Hits, View ? (View->dead ? TEXT("dead") : (View->downed ? TEXT("downed") : TEXT("standing"))) : TEXT("gone")));
+		if (!View || !(View->downed || View->dead))
+		{
+			Fail(TEXT("carry_down: the friend never went down"));
+		}
+	};
+	Phases.Add(MoveTemp(Down));
+
+	// 3. X: lift it onto the back (pictures through the lift).
+	FPhase Lift;
+	Lift.Name = TEXT("carry_lift");
+	Lift.WarmupSeconds = 0.1f;
+	Lift.MeasureSeconds = 3.5f;
+	Lift.Setup = [=]()
+	{
+		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
+		if (View)
+		{
+			Teleport(State->Me, View->x - 0.9f, View->y);
+		}
+		Bridge()->Submit(colony::CarryPawnCommand{State->Me, State->Friend, false});
+		State->ResetPhase();
+	};
+	Lift.OnFrame = [=]()
+	{
+		State->Age += GetWorld()->GetDeltaSeconds();
+		Frame(TEXT("side"));
+		for (int32 N = 0; N < 6; ++N)
+		{
+			const float At = 0.4f + N * 0.5f;
+			if (State->Age >= At && State->Shots == N)
+			{
+				Shot(FString::Printf(TEXT("carry_lift_side_%d"), N));
+			}
+		}
+	};
+	Lift.Verify = [=, this]()
+	{
+		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
+		UBodyCarrySubsystem::FGlueStats Stats;
+		const bool bGlued = Carry() && Carry()->GetGlueStats(entt::to_integral(State->Friend), Stats) && Stats.bGlued;
+		Notes.Add(FString::Printf(TEXT("carry_lift: carried by me %s, glued %s"), View && View->carriedBy == State->Me ? TEXT("yes") : TEXT("no"), bGlued ? TEXT("yes") : TEXT("no")));
+		if (!View || View->carriedBy != State->Me)
+		{
+			Fail(TEXT("carry_lift: X did not lift the friend"));
+		}
+		else if (!bGlued)
+		{
+			Fail(TEXT("carry_lift: the lifted body was not glued to the back"));
+		}
+	};
+	Phases.Add(MoveTemp(Lift));
+
+	// 4. Carrying: standing, walking, running, sprinting, turning; then the same with a jump pack on.
+	struct FCarryKind
+	{
+		const TCHAR* Name;
+		double Forward;
+		double Right;
+		bool bWalk;
+		bool bSprint;
+		float TurnRate;  // degrees a second
+		bool bPack;
+	};
+	const FCarryKind Kinds[] = {
+		{TEXT("carry_stand"), 0.0, 0.0, false, false, 0.0f, false},
+		{TEXT("carry_walk"), 1.0, 0.0, true, false, 0.0f, false},
+		{TEXT("carry_run"), 1.0, 0.0, false, false, 0.0f, false},
+		{TEXT("carry_sprint"), 1.0, 0.0, false, true, 0.0f, false},
+		{TEXT("carry_turn"), 1.0, 0.0, false, false, 110.0f, false},
+		{TEXT("carry_strafe"), 0.0, 1.0, true, false, 0.0f, false},
+		{TEXT("pack_stand"), 0.0, 0.0, false, false, 0.0f, true},
+		{TEXT("pack_run"), 1.0, 0.0, false, false, 0.0f, true},
+		{TEXT("pack_sprint_turn"), 1.0, 0.0, false, true, 90.0f, true},
+	};
+	const TCHAR* const Views[] = {TEXT("side"), TEXT("back"), TEXT("otherside"), TEXT("top"), TEXT("front")};
+	for (const FCarryKind& Kind : Kinds)
+	{
+		FPhase Phase;
+		Phase.Name = Kind.Name;
+		Phase.WarmupSeconds = 0.1f;
+		Phase.MeasureSeconds = 5.0f;
+		const FCarryKind K = Kind;
+		Phase.Setup = [=, this]()
+		{
+			State->ResetPhase();
+			// Back near the middle of the map, so a sprint never reaches its edge.
+			if (const colony::ThingView* MeView = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Me) : nullptr)
+			{
+				const float Half = 64.0f;
+				if (FMath::Abs(MeView->x - Half) > 25.0f || FMath::Abs(MeView->y - Half) > 25.0f)
+				{
+					Teleport(State->Me, Half, Half);
+				}
+			}
+			if (K.bPack && Bridge())
+			{
+				// A jump pack in the bag, then on.
+				colony::Sim* Sim = SimOf();
+				const colony::ThingView* MeView = Bridge()->GetCurrentSnapshot().find(State->Me);
+				const colony::ThingView* Worn = nullptr;
+				for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+				{
+					if (View.def.valid() && Bridge()->GetDefs()->get(View.def).defName() == "Apparel_PackJump")
+					{
+						Worn = &View;
+						break;
+					}
+				}
+				if (!Worn && MeView && Sim)
+				{
+					Bridge()->Submit(colony::SpawnThingCommand{"Apparel_PackJump", colony::CellPos{FMath::FloorToInt32(MeView->x), FMath::FloorToInt32(MeView->y), 0}});
+				}
+			}
+			if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
+			{
+				if (K.Forward != 0.0 || K.Right != 0.0)
+				{
+					Body->SetScriptedInput(K.Right, K.Forward, K.bWalk, K.bSprint);
+				}
+				else
+				{
+					Body->ClearScriptedInput();
+				}
+			}
+		};
+		Phase.OnFrame = [=, this]()
+		{
+			// The pack: once spawned, into the bag and on (the sim steps between).
+			if (K.bPack && Bridge() && State->Age < 1.0f)
+			{
+				for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+				{
+					if (View.def.valid() && Bridge()->GetDefs()->get(View.def).defName() == "Apparel_PackJump" && View.carriedBy == colony::kNoEntity)
+					{
+						Bridge()->Submit(colony::InventoryCommand{State->Me, "Take", View.id, 0});
+						Bridge()->Submit(colony::InventoryCommand{State->Me, "Wear", View.id, 0});
+						break;
+					}
+				}
+			}
+			if (K.TurnRate != 0.0f)
+			{
+				if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
+				{
+					Body->Look(K.TurnRate * GetWorld()->GetDeltaSeconds(), 0.0f);
+				}
+			}
+			Watch();
+			// A film strip: a view a second, two frames each 0.15 s apart, from 0.8 s in.
+			const int32 Slot = State->Shots;
+			const int32 ViewIndex = Slot / 2;
+			if (ViewIndex < static_cast<int32>(UE_ARRAY_COUNT(Views)))
+			{
+				Frame(Views[ViewIndex]);
+				const float At = 0.8f + ViewIndex * 0.85f + (Slot % 2) * 0.15f;
+				if (State->Age >= At)
+				{
+					Shot(FString::Printf(TEXT("%s_%s_%d"), K.Name, Views[ViewIndex], Slot % 2));
+				}
+			}
+		};
+		Phase.Verify = [=, this]()
+		{
+			Report(K.Name);
+			if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
+			{
+				Body->ClearScriptedInput();
+			}
+			if (K.bPack && State->Pack <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("%s: the jump pack was not worn (no pack depth measured)"), K.Name));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	// 5. X again: set down behind (pictures through the lay).
+	FPhase Lay;
+	Lay.Name = TEXT("carry_lay");
+	Lay.WarmupSeconds = 0.1f;
+	Lay.MeasureSeconds = 3.5f;
+	Lay.Setup = [=]()
+	{
+		Bridge()->Submit(colony::CarryPawnCommand{State->Me, colony::kNoEntity, true});
+		State->ResetPhase();
+	};
+	Lay.OnFrame = [=]()
+	{
+		State->Age += GetWorld()->GetDeltaSeconds();
+		Frame(TEXT("side"));
+		for (int32 N = 0; N < 5; ++N)
+		{
+			if (State->Age >= 0.3f + N * 0.6f && State->Shots == N)
+			{
+				Shot(FString::Printf(TEXT("carry_lay_side_%d"), N));
+			}
+		}
+	};
+	Lay.Verify = [=, this]()
+	{
+		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
+		const ASimPawnActor* F = FriendActor();
+		if (!View || View->carriedBy != colony::kNoEntity)
+		{
+			Fail(TEXT("carry_lay: X did not set the friend down"));
+		}
+		if (F && F->IsRagdollGlued())
+		{
+			Fail(TEXT("carry_lay: the body set down is still glued"));
+		}
+	};
+	Phases.Add(MoveTemp(Lay));
+}

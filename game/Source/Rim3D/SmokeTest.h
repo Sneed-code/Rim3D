@@ -47,6 +47,7 @@ namespace colony { class Map; }
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
  * holsters (sneed 2026-11-30: carried weapons slung on the back and holstered on the hips of eight body types, clear of the head; pictures from behind and both sides).
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
+ * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
@@ -131,6 +132,7 @@ private:
 	void BuildLevelsPhases();       // SmokeTestLevels.cpp
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
+	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
