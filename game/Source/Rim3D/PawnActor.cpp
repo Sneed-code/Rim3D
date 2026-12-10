@@ -3195,13 +3195,21 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// place (PC recording 2026-12-10, the mace's lunge; sneed: "it resets").
 			const bool bSameClipGoesOn = MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
 			const float BlendIn = bSameClipGoesOn ? 0.0f : bFollows ? FollowBlend : PawnMotionBlendIn;
-			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
-				BlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
-			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end.
+			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end. Made first and
+			// played after: the playing copy takes the auto blend-out when it starts, so turned off afterwards it still blended
+			// out BlendOut before the end (PC recording 2026-12-10: the hand-keyed lunges let go 0.25 s before their end,
+			// were taken up again every frame, and the body leapt a whole lunge ahead and slid back).
+			UAnimMontage* Made = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
+				BlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+			if (Made)
+			{
+				Made->bEnableAutoBlendOut = false;
+				Anim->Montage_Play(Made, Rate, EMontagePlayReturnType::MontageLength, Want);
+			}
+			MotionMontage = Made;
 			if (UAnimMontage* Held = MotionMontage.Get())
 			{
-				Held->bEnableAutoBlendOut = false;
 				// Taken up at the animation's last frame (the sim's clip runs a little past it): held there at rate 0. Played on,
 				// it ran off the end in the same frame and was let go, and the clip's end had nothing left to settle out of: the
 				// body snapped to its stance (PC recording 2026-12-10, the mace's lunge: the hips 12 cm up in one frame).
