@@ -2,6 +2,16 @@
 
 Updated 2026-12-10.
 
+No animation resets, a settle layer for every body (sneed, 2026-12-10: "fix the animation reset issue once and for all as
+a universal rule"; sim, Unreal; `body-motion.md` "Settling"): **every change of animation now eases on from the pose the
+body is really in**, moving as it was moving, instead of jumping: a clip ending with nothing after it settles into the
+stance over 0.45 s, a clip starting takes the body over in 0.2 s, and any jump of a joint or of the body's place, whatever
+caused it, is caught and smoothed (the hips travel over instead of popping). **Lying, sitting or knocked over**: a body
+coming out of a ragdoll eases out of the pose it lay in, and gets up with the get-up for the side it really lies on (back,
+front, left, right); a downed pawn that comes round now lies a moment and gets up with a get-up clip instead of standing
+at once. The `motion` smoke now films eleven kinds of clip ending and a knock-out and wake and fails on any pop; `jump`
+fails on a pop after the landing. Waiting for its PC test (the baseline runs on main first). Next: hits on the drawn limbs.
+
 Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
 `blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
 CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,

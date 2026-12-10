@@ -1,5 +1,6 @@
 #include "PawnAnimInstance.h"
 #include "PawnActor.h"
+#include "PawnSettle.h"
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
@@ -756,8 +757,12 @@ protected:
 	{
 		// The graph is five native nodes: the hit layer over the upper-body slot (staggers, the player's swings) over
 		// the montage slot (actions, whole-body clips) over the hold layer over the locomotion.
-		HitLayer.Source = &UpperSlot;
+		// The settle layer sits between the slots and the hit layer: whatever the clips do, the body eases on from its
+		// real pose (docs/design/body-motion.md "Settling"), and the hit layer's feet holds and kicks go on top.
+		HitLayer.Source = &Settle;
 		HitLayer.Proxy = this;
+		Settle.Source = &UpperSlot;
+		Settle.Inputs = &Inputs;
 		UpperSlot.Source = &Slot;
 		UpperSlot.Proxy = this;
 		Slot.Source = &Upper;
@@ -848,6 +853,14 @@ protected:
 		Out.WalkLock = HitLayer.WalkLockWeight;
 		Out.WalkFeetHeld = HitLayer.WalkFeetHeld;
 		Out.WalkHeldMask = HitLayer.WalkLockWeight >= 0.999f ? HitLayer.WalkHeldMask : 0;
+		Out.SettlesEnded = Settle.Stats.Ended;
+		Out.SettlesStarted = Settle.Stats.Started;
+		Out.SettlePosePops = Settle.Stats.PosePops;
+		Out.SettlePlacePops = Settle.Stats.PlacePops;
+		Out.SettlesAsked = Settle.Stats.Asked;
+		Out.SettleMaxPopDegrees = Settle.Stats.MaxPopDegrees;
+		Out.SettleMaxPopCm = Settle.Stats.MaxPopCm;
+		Out.SettleWeight = Settle.Stats.Weight;
 	}
 
 public:
@@ -860,6 +873,7 @@ public:
 
 private:
 	FSimPawnHitLayerNode HitLayer;
+	FSimPawnSettleNode Settle;
 	FSimPawnUpperSlotNode UpperSlot;
 	FSimPawnSlotNode Slot;
 	FSimPawnUpperNode Upper;

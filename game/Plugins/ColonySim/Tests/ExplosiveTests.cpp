@@ -319,6 +319,30 @@ TEST_CASE("Explosives: a knocked down pawn gets up with the get-up clip, never s
     CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Standing);
 }
 
+TEST_CASE("Explosives: a downed pawn that comes round gets up with the get-up clip, never stood up at once") {
+    // sneed (2026-12-10): "no matter what happens a pawn's animation never resets ... knocked over, getting up".
+    auto sim = exploSim();
+    const Entity pawn = exploPawn(*sim, 40, 40, "Gun_Revolver");
+    exploHeal(*sim, pawn);
+    sim->step();
+    sim->things().registry().get<Health>(pawn).downed = true;
+    sim->health().refresh(pawn);  // no wounds: it comes round
+    CHECK_FALSE(sim->health().incapacitated(pawn));
+    EXPLO_REQUIRE(sim->combat().knockedDownFor(pawn) > 0);
+    CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Prone);
+    int steps = 0;
+    while (!sim->combat().gettingUp(pawn) && steps < 60) {
+        sim->step();
+        ++steps;
+    }
+    EXPLO_REQUIRE(sim->combat().gettingUp(pawn));
+    CHECK(sim->things().registry().all_of<BodyMotion>(pawn));
+    CHECK(sim->combat().knockedDownFor(pawn) >= 60);  // seconds, not a snap
+    sim->stepMany(sim->combat().knockedDownFor(pawn) + 5);
+    CHECK(sim->combat().knockedDownFor(pawn) == 0);
+    CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Standing);
+}
+
 TEST_CASE("Explosives: a stack of grenades goes on the belt, up to the limit") {
     auto sim = exploSim();
     const Entity pawn = exploPawn(*sim, 40, 40);

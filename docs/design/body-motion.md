@@ -145,6 +145,41 @@ Paths are plain sums and linear interpolation. Turning uses a polynomial sine an
 (`motionSinCos`), not the C library's, so Linux and Windows give the same bits. Bodies are gathered and moved in
 entity order. `BodyMotion` is saved (section `motion`) and hashed.
 
+## Settling (sneed, 2026-12-10)
+
+sneed: "how can we fix the animation reset issue once and for all as a universal rule so no matter what happens a pawn's
+animation never resets, it just has a default return to stance, natural, fluid ... what if they are in a weird position,
+sitting, upside down, getting up, knocked over?" Every earlier fix mended one clip's ending. This is one layer that every
+body's animation goes through, whatever plays:
+
+- **The settle layer** (`FSimPawnSettleNode`, `PawnSettle.h`), in the animation graph between the montage slots and the
+  hit layer. Whenever what plays underneath changes, the body goes on from the pose it is really in, moving as it was
+  moving, and eases into what plays now: *dead blending*. The last pose is carried on by each joint's own speed, the
+  speed halving every `Pawns.SettleHalfLife` (0.08 s), and faded out under the new animation on a smooth curve. The
+  animation underneath is never held back or restarted, only faded in, so a blow still lands on its step.
+- **What starts a settle**: any montage (whole body or upper body) ending with nothing after it, `Pawns.SettleEnd`
+  0.45 s into the stance (feet planted by the hit layer's foot holds, which act on top); a montage starting, from walking
+  or from another clip, `Pawns.SettleStart` 0.2 s; the actor asking (`USimPawnAnimInstance::RequestSettle`).
+- **Jumps from anywhere are caught too**: a joint of the trunk, limbs or head turning more than `Pawns.SettlePopDegrees`
+  (10, plus a share for slow frames) past where its own speed would take it in one frame starts a 0.3 s settle; the hips
+  landing more than `Pawns.SettlePlaceCm` (4 cm plus 3 m/s of the frame's time) off their line in the world (a set-back
+  dropped, a snap onto the sim's place, a landing pop) keeps the gap and fades it out over `Pawns.SettlePlaceSeconds`
+  (0.35 s), the whole body moved by it, so the body travels over instead of jumping. Teleports (over 2.5 m) and ragdolls
+  are left alone. `Pawns.Settle 0` turns the layer off to compare.
+- **Lying, sitting, upside down, knocked over**: a ragdoll that ends (woken, put down) keeps the pose the physics left it
+  in and eases it out under the animation over 0.8 s (`StopRagdoll`, the punt's recovery made general), with the root
+  carrying where the body really lay. The way it lies (on its back, front, left or right side, from the hips and spine in
+  the world: `PawnLyingSide`) picks the get-up drawn: the sim's get-up is replaced by Motion_GetUpBack, Front, Left or
+  Right, stretched over the sim's time (`UpdateMotionClip`). The sim now makes a pawn that comes round from being downed
+  lie a step and then get up with the get-up clip (`KnockedDown`, as a knocked-down pawn does) instead of standing at
+  once, so there is always a real get-up to rise through.
+- **Tests**: the `motion` smoke follows the hips, head and feet of every clip (a roll, staggers, a sidestep, a dodge,
+  two knockdowns, a weapon blow, three punches) for pops (`FSmokePopMeter`: how far a bone lands from where its own speed
+  would take it in one frame) and fails over 8 cm in the 0.6 s after a clip ends or 15 cm during it; its new `wake` phase
+  knocks the colonist out, brings it round and fails on any 10 cm pop from the moment the ragdoll ends. The `jump` smoke
+  fails on an 8 cm pop in the second after the landing. Each phase notes what the settle layer caught. Sim test: "a
+  downed pawn that comes round gets up with the get-up clip".
+
 ## What the tests guard
 
 `BodyMotionTests.cpp`: a clip takes the body exactly along its path and for ten seconds afterwards nothing brings it
