@@ -60,6 +60,8 @@ namespace
 	/** The string hand takes the string when it comes this close to the nock's line (cm, body space) and no more than this
 	 *  far in front of the string. */
 	constexpr float BowHookReachCm = 32.0f;
+	/** Set on the string and aimed but not pulling, the string is taken back at most this far to meet the hand (cm). */
+	constexpr float BowSetMostDrawCm = 12.0f;
 	constexpr float BowHookAheadCm = 15.0f;
 	/** How far off the arrow's line the drawn nock may go sideways (cm): a hand drawing a little wide pulls it a little. */
 	constexpr float BowSideSlackCm = 12.0f;
@@ -366,6 +368,14 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 			}
 		}
 	}
+	// Not aimed (the bow held ready, or the hand coming back after a shot): the string stays straight and the arrow sits
+	// on it; the hand goes as near the nock as the arm reaches (PC test 2026-12-10: taking the string to the hand from the
+	// ready pose drew it 16 to 21 cm). Aimed and set, never more than BowSetMostDrawCm before the click.
+	if (!IsBowDrawing(View, bControlled))
+	{
+		ReachDraw = 0.0;
+	}
+	ReachDraw = FMath::Min(ReachDraw, static_cast<double>(BowSetMostDrawCm));
 	// Set on the string but not pulling (sneed 2026-12-04: "undrawn until I click"): the fingers are on the nock, the
 	// string taken only as far as the arm must come to hold it there (sneed 2026-12-06: "the hand has to be on the base
 	// of the arrow before I draw"); the click pulls it back from there to the full draw.
