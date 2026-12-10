@@ -1,5 +1,7 @@
 #include "ColonySim/Solids.h"
 
+#include "ColonySim/Cover.h"
+
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
@@ -117,7 +119,8 @@ void solidFromParts(const Def& def, float footX, float footY, SolidShape& shape)
 
 }  // namespace
 
-SolidShape solidShapeOf(const DefDatabase& defs, const Def& def) {
+namespace {
+SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
     SolidShape shape;
     if (def.kind() != "Things" || def.text("category") != "Building") {
         return shape;
@@ -171,6 +174,31 @@ SolidShape solidShapeOf(const DefDatabase& defs, const Def& def) {
     const float height = std::clamp(static_cast<float>(fill) * 2.0f, 0.35f, 2.5f);
     solidAddBox(shape, -footX * 0.5f + 0.05f, -footY * 0.5f + 0.05f, footX * 0.5f - 0.05f, footY * 0.5f - 0.05f, 0.0f, height);
     shape.source = SolidSource::Box;
+    return shape;
+}
+
+}  // namespace
+
+SolidShape solidShapeOf(const DefDatabase& defs, const Def& def) {
+    SolidShape shape = solidShapeRaw(defs, def);
+    // Low cover the body vaults (sandbags, barricades, tables: docs/design/parkour.md): parkour carries a walker over it, so
+    // it isn't a wall to walkers here. Only while all of it is low enough to vault; anything taller (an ideogram's pillar) is
+    // solid, and parkour leaves it alone (ParkourSystem::vaultable).
+    if (!shape.hulls.empty() && def.text("passability") == "PassThroughOnly" && !def.has("building.climb")) {
+        const Def* parkour = defs.find("Rules", "ParkourRules");
+        const int minDm = parkour != nullptr ? static_cast<int>(parkour->number("vaultMinDm", 3.0)) : 3;
+        const int maxDm = parkour != nullptr ? static_cast<int>(parkour->number("vaultMaxDm", 14.0)) : 14;
+        const int dm = static_cast<int>(obstacleFromFill(def.number("fillPercent")));
+        float top = 0.0f;
+        for (const SolidHull& hull : shape.hulls) {
+            for (size_t i = 2; i < hull.xyz.size(); i += 3) {
+                top = std::max(top, hull.xyz[i]);
+            }
+        }
+        if (dm >= minDm && dm <= maxDm && top <= kSolidVaultMaxTopM) {
+            return SolidShape{};
+        }
+    }
     return shape;
 }
 

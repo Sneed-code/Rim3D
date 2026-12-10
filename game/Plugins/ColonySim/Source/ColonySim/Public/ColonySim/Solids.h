@@ -28,6 +28,9 @@ inline constexpr float kSolidStepOverM = 0.3f;
 inline constexpr float kSolidHeadroomM = 1.9f;
 // A walker's body against solids is this share of its radius between walls (kPawnRadius): a person turns the shoulders
 // to slip past furniture (ours, the same as kTrunkBodyRadius against trunks: 0.225 m).
+// Vault cover (low PassThroughOnly things parkour carries a body over) is left to parkour only while its real shape is no
+// taller than this: a body vaults a waist-high barricade, not a standing lamp.
+inline constexpr float kSolidVaultMaxTopM = 1.2f;
 inline constexpr float kSolidBodyShare = 0.75f;
 // Corners of one piece's outline seen from above.
 inline constexpr int kSolidMaxCorners = 24;

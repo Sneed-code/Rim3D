@@ -16,6 +16,9 @@ Every building has a solid shape taken from its own model. Nothing is set per ob
 - **No shape** (the sim's `solidShapeOf`): doors, `Impassable` works (walls, big machines: they block whole cells
   already), bridges, climbs, fences, traps, floor plans, anything `visual.drawnBy` another system, `building.solid: false`,
   or a Solids entry with `"source": "none"`.
+- **Vault cover**: a low `PassThroughOnly` thing parkour vaults (sandbags, barricades, tables: fill in the vault range) has
+  no shape for walkers while its real shape is at most 1.2 m tall; a body vaults it as before. Anything taller (a standing
+  lamp, the ideogram's pillar) is solid, and parkour doesn't vault it.
 - **Walkers**: each piece becomes a plate (its plan outline, at most 24 corners, plus its bottom and top). A plate stops a
   body when its top is above 0.3 m (a step) and its bottom below 1.9 m (headroom). A body counts as 75% of its radius
   against plates (clothes and limbs give a little). Plates live in `Map::solids()` (`SolidLayer`), not in the cell
