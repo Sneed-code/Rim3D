@@ -67,9 +67,14 @@ namespace
 	constexpr float BodyCarryLegsApart = 0.14f;
 	constexpr float BodyCarryShinOut = 0.12f;
 	constexpr float BodyCarryKneeMin = 15.0f;
+	/** The knees and feet stay this far behind the carrier's back (cm; the back taken as a plane BodyCarryBackSkin behind its
+	 *  spine bone, about where its shoulder blades and buttocks are). */
+	constexpr float BodyCarryBackSkin = 13.0f;
+	constexpr float BodyCarryKneeClear = 11.0f;
+	constexpr float BodyCarryFootClear = 9.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
-	constexpr float BodyCarryHeadBack = 6.0f;
+	constexpr float BodyCarryHeadBack = -8.0f;
 	constexpr float BodyCarryHeadRoll = 40.0f;
 	/** Gravity as the hanging legs and head feel it: a spring after the real one plus the carrier's speeding up and slowing
 	 *  down (this share of it), at most this far off the real one (degrees). */
@@ -427,7 +432,7 @@ bool UBodyCarrySubsystem::MakeSeat(const ASimPawnActor& Carrier, USkeletalMeshCo
 		Seat.ShoulderTop[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Up * BodyCarryShoulderTop + Front * 2.0f + Out1 * 4.0f) * Scale);
 		Seat.Wrist[Side] = SeatWorld.InverseTransformPosition(Mid + Out1 * (Half * BodyCarryWristIn) + (Front * BodyCarryChestFront - Up * BodyCarryWristDown) * Scale);
 		Seat.Elbow[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Out1 * 14.0f + Front * 8.0f - Up * 24.0f) * Scale);
-		Seat.WristPack[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Out1 * 2.0f + Front * 12.0f - Up * 6.0f) * Scale);
+		Seat.WristPack[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Out1 * 8.0f + Front * 14.0f - Up * 10.0f) * Scale);
 	}
 	OutMesh = Mesh;
 	OutBone = Bone;
@@ -514,7 +519,7 @@ void UBodyCarrySubsystem::ArmTargets(const FCarry& Carry, const FTransform& Rel,
 }
 
 bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FTransform>& Base, const FVector Elbow[2], const FVector Wrist[2],
-	const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS) const
+	const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const FPlane* Clear) const
 {
 	const USkeletalMeshComponent* Body = Carried.GetBody();
 	const USkeletalMesh* Asset = Body ? Body->GetSkeletalMeshAsset() : nullptr;
@@ -623,21 +628,37 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 		const int32 Foot = Find(FootName[Side]);
 		const int32 Ball = Find(BallName[Side]);
 		const float Hip = FMath::DegreesToRadians(BodyCarryHipBend);
-		// Measured from gravity, not the torso: however the back is tipped, the thighs go out behind and down, never up.
-		FVector ThighDir = (Away * FMath::Sin(Hip) + DownN * FMath::Cos(Hip) + X * (Out1 * BodyCarryLegsApart)).GetSafeNormal() + (SwayN - DownN) * 0.3;
-		ThighDir.Y = FMath::Max(ThighDir.Y, 0.05 * ThighDir.Size());  // never swung back in toward the carrier
-		ThighDir = ThighDir.GetSafeNormal();
+		// Measured from gravity, not the torso: they hang down and out behind, swaying a little; however far the carrier
+		// leans, they drop toward the ground, kept off the carrier's back (and seat) by Clear.
+		FVector ThighDir = ((Away * FMath::Sin(Hip) + DownN * FMath::Cos(Hip) + X * (Out1 * BodyCarryLegsApart)).GetSafeNormal() + (SwayN - DownN) * 0.3).GetSafeNormal();
+		const FVector HipAt = Thigh != INDEX_NONE ? OutCS[Thigh].GetLocation() : FVector::ZeroVector;
+		const double ThighLen = (Thigh != INDEX_NONE && Calf != INDEX_NONE) ? FVector::Dist(OutCS[Calf].GetLocation(), HipAt) : 0.0;
+		const double ShinLen = (Calf != INDEX_NONE && Foot != INDEX_NONE) ? FVector::Dist(OutCS[Foot].GetLocation(), OutCS[Calf].GetLocation()) : 0.0;
+		const auto KeepClear = [Clear](const FVector& From, const FVector& Dir, double Len, float Room) -> FVector
+		{
+			if (!Clear || Len <= 0.0)
+			{
+				return Dir;
+			}
+			FVector End = From + Dir * Len;
+			const double D = Clear->PlaneDot(End);
+			if (D < Room)
+			{
+				End += FVector(*Clear) * (Room - D);
+			}
+			return (End - From).GetSafeNormal(UE_SMALL_NUMBER, Dir);
+		};
+		ThighDir = KeepClear(HipAt, ThighDir, ThighLen, BodyCarryKneeClear);
 		Aim(Thigh, Calf, ThighDir);
-		// The knee bends the shin back behind the thigh; within a living knee's range.
-		// The back of the knee: the body's back, square to the thigh (a knee folds the shin that way).
+		// The back of the knee: the body's back, square to the thigh (a knee folds the shin that way); the shin hangs with
+		// gravity within a living knee's range, its foot kept off the carrier too.
 		const FVector Behind = (-Y + ThighDir * FVector::DotProduct(Y, ThighDir)).GetSafeNormal(UE_SMALL_NUMBER, -Z);
-		// The shins hang out behind, never swung in toward the carrier's running heels (sneed: limbs clip nothing).
-		FVector ShinWant = (SwayN + Away * BodyCarryShinOut).GetSafeNormal();
-		ShinWant.Y = FMath::Max(ShinWant.Y, 0.05);
-		ShinWant = ShinWant.GetSafeNormal();
+		const FVector ShinWant = (SwayN + Away * BodyCarryShinOut).GetSafeNormal();
 		float Knee = static_cast<float>(FMath::Atan2(FVector::DotProduct(ShinWant, Behind), FVector::DotProduct(ShinWant, ThighDir)));
 		Knee = FMath::Clamp(Knee, FMath::DegreesToRadians(BodyCarryKneeMin), FMath::DegreesToRadians(BodyCarryKneeMax));
-		const FVector Shin = (ThighDir * FMath::Cos(Knee) + Behind * FMath::Sin(Knee) + X * (Out1 * 0.03)).GetSafeNormal();
+		FVector Shin = (ThighDir * FMath::Cos(Knee) + Behind * FMath::Sin(Knee) + X * (Out1 * 0.03)).GetSafeNormal();
+		const FVector KneeAt = HipAt + ThighDir * ThighLen;
+		Shin = KeepClear(KneeAt, Shin, ShinLen, BodyCarryFootClear);
 		Aim(Calf, Foot, Shin);
 		// The foot hangs pointed, toes a little toward the way the shin hangs.
 		if (Foot != INDEX_NONE && Ball != INDEX_NONE)
@@ -1187,7 +1208,11 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 	ArmTargets(Carry, Carry.Rel, ElbowAt, WristAt, Side);
 	TArray<FTransform> Local;
 	TArray<FTransform> CS;
-	if (!MakePose(*Carried, Carry.PoseFrom, ElbowAt, WristAt, Down, Carry.SwayDown, Local, CS))
+	// The carrier's back as a plane in the carried body's space (normal out behind it), for the hanging legs.
+	const FVector BackOut = -Carry.Seat.Front;
+	const FVector ClearNormal = Carry.Rel.InverseTransformVectorNoScale(BackOut).GetSafeNormal();
+	const FPlane ClearPlane(Carry.Rel.InverseTransformPosition(BackOut * (BodyCarryBackSkin / Carry.Seat.UnitCm)), ClearNormal);
+	if (!MakePose(*Carried, Carry.PoseFrom, ElbowAt, WristAt, Down, Carry.SwayDown, Local, CS, &ClearPlane))
 	{
 		return;
 	}

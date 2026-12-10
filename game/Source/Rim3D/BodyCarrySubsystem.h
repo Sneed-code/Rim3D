@@ -146,7 +146,7 @@ private:
 	/** The carried pose (local and component space, by bone index): arms to the given wrists over the given elbows
 	 *  (its mesh's space; 0 its left hand, 1 its right), legs hanging along Down. */
 	bool MakePose(const ASimPawnActor& Carried, const TArray<FTransform>& Base, const FVector Elbow[2], const FVector Wrist[2],
-		const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS) const;
+		const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const FPlane* Clear = nullptr) const;
 	/** Where the arms go (its mesh's space, 0 its left hand): over the carrier's shoulders to the carrier's chest. */
 	/** Where the carried wrist on the carrier's side Side (0 left) is held, in the seat bone's space. */
 	static FVector WristOf(const FCarry& Carry, int32 Side);
