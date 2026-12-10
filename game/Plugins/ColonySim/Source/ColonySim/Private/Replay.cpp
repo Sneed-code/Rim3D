@@ -61,6 +61,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     j["step"] = logged.step;
     j["type"] = commandName(logged.command);
     // Written before the visit: its chain is at MSVC's nesting limit (C1061).
+    if (const auto* restore = std::get_if<RestoreZoneCommand>(&logged.command)) {
+        j["kind"] = restore->kind;
+        ReplayOrderedJson cells = ReplayOrderedJson::array();
+        for (const CellPos& cell : restore->cells) {
+            cells.push_back(ReplayOrderedJson::array({cell.x, cell.y, cell.level}));
+        }
+        j["cells"] = cells;
+        j["crop"] = restore->crop;
+        j["priority"] = static_cast<int>(restore->priority);
+        j["disallowed"] = restore->disallowed;
+        return j;
+    }
     if (const auto* focus = std::get_if<FocusCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(focus->pawn);
         j["target"] = entt::to_integral(focus->target);
@@ -756,16 +768,6 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["slot"] = static_cast<int>(c.slot);
                         j["value"] = c.value;
                         j["flags"] = c.flags;
-                    } else if constexpr (std::is_same_v<Type, RestoreZoneCommand>) {
-                        j["kind"] = c.kind;
-                        ReplayJson cells = ReplayJson::array();
-                        for (const CellPos& cell : c.cells) {
-                            cells.push_back(ReplayJson::array({cell.x, cell.y, cell.level}));
-                        }
-                        j["cells"] = cells;
-                        j["crop"] = c.crop;
-                        j["priority"] = static_cast<int>(c.priority);
-                        j["disallowed"] = c.disallowed;
                     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
                         j["minutes"] = c.minutes;
                     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -782,7 +784,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||
