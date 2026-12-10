@@ -53,7 +53,7 @@ namespace
 	// deepest 5% of the grid (a shoulder blade's tip, a strap): so they lie flush, with no daylight between.
 	constexpr float BodyCarryFitMargin = -1.6f;
 	constexpr float BodyCarryFitDeepShare = 0.05f;
-	constexpr float BodyCarryFitPackMargin = -0.5f;
+	constexpr float BodyCarryFitPackMargin = -1.1f;  // -0.5 left 9 cm of gap, -1.6 pressed 4.4 cm into it (PC runs 15, 16)
 	// Moves of the fit after it has settled (it then holds still: the carried body never shifts on the back).
 	constexpr int32 BodyCarryFitSettle = 3;
 	/** The measured fit may tip the carried body this far either way about the carrier's side axis (degrees). */
