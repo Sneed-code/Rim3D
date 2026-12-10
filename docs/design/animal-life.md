@@ -145,7 +145,9 @@ a second within `Animals.MidDistance` (120 m), a frozen pose (no skeleton update
 - **Dead animals fall as ragdolls** (`ASimAnimalActor::UpdateCarcass`): the wreck's ragdoll (unseen slab on the ground, sleeps
   once still) on the model's physics asset, its parts weighed to the sim's `race.massKg` (`body-weights.md`), a small slump
   sideways plus the speed it was running at, no sparks or parts thrown. One already dead when first seen (a load) starts from
-  its death clip's last pose. Lifted (a carry) it stops and the old dead pose draws it. Models whose import made no physics
+  its death clip's last pose. **Once it lies still (asleep), or 6 s after it fell at the latest, it is frozen**: physics off and
+  no more skeleton updates, so the pose it settled in stays and it can never twitch or creep (sneed: "ragdolls seem to vibrate";
+  real time, so it settles while paused too). Lifted (a carry) it stops and the old dead pose draws it. Models whose import made no physics
   asset (the Sketchfab and Fab glTF imports) get one from the art step `animal-ragdolls` (`AnimalRagdollsCommandlet`: capsules on
   bones at least 4% of the body long, limited joints); the Codex machines and hive insects keep their own wreck path.
 - **Animal pictures** (`UAnimalIconSubsystem`): each def and life stage is photographed once, side on, in a lit studio far

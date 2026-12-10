@@ -62,6 +62,7 @@ namespace
 	constexpr float WreckRestSeconds = 0.6f;           // ... for this long (and the fall at least WreckRestAfter) sleeps
 	constexpr float WreckRestAfter = 1.5f;
 	constexpr float WreckRestAtLatest = 10.0f;
+	constexpr float CarcassFreezeAtLatest = 6.0f;      // a carcass still moving after this (s) is frozen as it lies
 	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
 }
 
@@ -373,7 +374,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 	}
 	// A dead animal goes limp on its physics bodies, as heavy as it is (UpdateCarcass).
-	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	// Real time, not game time: physics runs while the game is paused, so it settles and freezes then too.
+	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime, bTeleported))
 	{
 		return;
 	}
@@ -660,7 +662,7 @@ void ASimAnimalActor::SetDetail(ESimAnimalDetail InDetail)
 	const bool bFarOut = Detail == ESimAnimalDetail::Hidden;
 	SetActorHiddenInGame(bFarOut);
 	// A frozen pose costs no animation; hidden ones cost nothing at all.
-	Body->bNoSkeletonUpdate = Detail == ESimAnimalDetail::Far || bFarOut;
+	Body->bNoSkeletonUpdate = bCarcassFrozen || Detail == ESimAnimalDetail::Far || bFarOut;
 	Body->PrimaryComponentTick.TickInterval = Detail == ESimAnimalDetail::Mid ? AnimalMidTickInterval : 0.0f;
 }
 
@@ -1373,7 +1375,7 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 	const bool bCarried = Now.carriedBy != colony::kNoEntity;
 	if (!Now.dead || bCarried)
 	{
-		if (bCarcass && bWreckRagdoll)
+		if (bCarcass && (bWreckRagdoll || bCarcassFrozen))
 		{
 			StopCarcassRagdoll();
 		}
@@ -1405,16 +1407,60 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 			return false;
 		}
 	}
+	if (bCarcassFrozen)
+	{
+		return true;  // lies as it settled; the actor isn't moved
+	}
 	if (!bWreckRagdoll)
 	{
 		return false;
 	}
 	UpdateWreckRagdoll(Bridge, GameDelta);
+	if (bWreckAsleep || WreckRagdollSeconds > CarcassFreezeAtLatest)
+	{
+		FreezeCarcass();
+	}
 	return true;
+}
+
+void ASimAnimalActor::FreezeCarcass()
+{
+	// The pose stays as it is drawn now: no more skeleton updates, so switching the bodies off can't snap it back to the clip.
+	Body->bNoSkeletonUpdate = true;
+	Body->SetAllBodiesSimulatePhysics(false);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Root->TransformUpdated.RemoveAll(this);
+	bWreckRagdoll = false;
+	bWreckAsleep = true;
+	bCarcassFrozen = true;
+	CarcassFrozenBox = GetCarcassBoneBox();
+	if (WreckFloor)
+	{
+		WreckFloor->DestroyComponent();
+		WreckFloor = nullptr;
+	}
+	UE_LOG(LogTemp, Display, TEXT("CarcassFrozen %s after %.1f s: bones %s..%s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds,
+		CarcassFrozenBox.IsValid ? *CarcassFrozenBox.Min.ToCompactString() : TEXT("-"), CarcassFrozenBox.IsValid ? *CarcassFrozenBox.Max.ToCompactString() : TEXT("-"));
+}
+
+FBox ASimAnimalActor::GetCarcassBoneBox() const
+{
+	FBox Box(ForceInit);
+	for (int32 B = 0; Body && B < Body->GetNumBones(); ++B)
+	{
+		const FName Bone = Body->GetBoneName(B);
+		if (!Body->IsBoneHiddenByName(Bone))
+		{
+			Box += Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
+		}
+	}
+	return Box;
 }
 
 void ASimAnimalActor::StopCarcassRagdoll()
 {
+	bCarcassFrozen = false;
+	Body->bNoSkeletonUpdate = Detail == ESimAnimalDetail::Far || Detail == ESimAnimalDetail::Hidden;
 	bWreckRagdoll = false;
 	bWreckAsleep = false;
 	bCarcass = false;

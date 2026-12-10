@@ -217,9 +217,21 @@ private:
 	bool bCarcassTried = false;
 	/** The ragdoll is a limp animal, not steel: no 240 kg push share, softer damping. */
 	bool bCarcass = false;
+	/**
+	 * Settled (sneed 2026-12-10: "ragdolls seem to vibrate and move"): once it lies still (asleep), or at the latest
+	 * CarcassFreezeAtLatest seconds after it fell, physics is switched off and the pose it lies in is kept (no skeleton
+	 * update), so a carcass can never twitch or creep. Bones' box when it froze, for the smoke test.
+	 */
+	void FreezeCarcass();
+	bool bCarcassFrozen = false;
+	FBox CarcassFrozenBox = FBox(ForceInit);
 public:
-	/** Whether a dead animal lies as a ragdoll now (smoke tests). */
-	bool IsCarcassRagdoll() const { return bCarcass && bWreckRagdoll; }
+	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
+	bool IsCarcassRagdoll() const { return bCarcass && (bWreckRagdoll || bCarcassFrozen); }
+	bool IsCarcassFrozen() const { return bCarcassFrozen; }
+	/** The box of its visible bones now (world), and as it was when it froze. */
+	FBox GetCarcassBoneBox() const;
+	FBox GetCarcassFrozenBox() const { return CarcassFrozenBox; }
 	FLinearColor GetChitinColour() const { return ChitinColour; }
 	bool IsChitinTinted() const { return bChitinTinted; }
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */

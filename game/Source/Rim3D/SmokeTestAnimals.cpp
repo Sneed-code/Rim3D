@@ -509,8 +509,8 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 	FPhase Dead;
 	Dead.Name = TEXT("animals_carcass");
 	Dead.WarmupSeconds = 1.0f;
-	Dead.MeasureSeconds = 6.0f;
-	Dead.ScreenshotAt = 5.0f;
+	Dead.MeasureSeconds = 8.0f;
+	Dead.ScreenshotAt = 7.0f;
 	Dead.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -585,9 +585,16 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			if (Actor->IsCarcassRagdoll())
 			{
 				++Ragdolls;
-				Resting += Actor->IsWreckAsleep() ? 1 : 0;
+				Resting += Actor->IsCarcassFrozen() ? 1 : 0;
 				// It lies on the ground where it died: not sunk, not floating, not thrown off.
-				const FBox Box = Actor->GetWreckBodyBox();
+				const FBox Box = Actor->GetCarcassBoneBox();
+				// Frozen as it settled, it stays exactly so: no snap back to the clip, no creeping.
+				const FBox Froze = Actor->GetCarcassFrozenBox();
+				if (Actor->IsCarcassFrozen() && Box.IsValid && Froze.IsValid && (FVector::Dist(Box.Min, Froze.Min) > 3.0 || FVector::Dist(Box.Max, Froze.Max) > 3.0))
+				{
+					Fail(FString::Printf(TEXT("animals_carcass: %s moved after it froze (%s..%s, froze at %s..%s)"), *DefName, *Box.Min.ToCompactString(),
+						*Box.Max.ToCompactString(), *Froze.Min.ToCompactString(), *Froze.Max.ToCompactString()));
+				}
 				const FVector Ground = B->SimToWorld(View->x, View->y, View->level);
 				const double Off = Box.IsValid ? FVector::Dist2D(Box.GetCenter(), Ground) : -1.0;
 				Lines += FString::Printf(TEXT(" %s low %.0f top %.0f off %.0f cm;"), *DefName, Box.IsValid ? Box.Min.Z - Ground.Z : 0.0, Box.IsValid ? Box.Max.Z - Ground.Z : 0.0, Off);
@@ -607,7 +614,11 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 		{
 			Marked += B->GetSim()->husbandry().butcherMarked(Body) ? 1 : 0;
 		}
-		Notes.Add(FString::Printf(TEXT("animals_carcass: %d dead, %d ragdolls (%d at rest), %d butcher marks:%s"), DeadCount, Ragdolls, Resting, Marked, *Lines));
+		if (Resting < Ragdolls)
+		{
+			Fail(FString::Printf(TEXT("animals_carcass: only %d of %d ragdolls settled and froze within the phase"), Resting, Ragdolls));
+		}
+		Notes.Add(FString::Printf(TEXT("animals_carcass: %d dead, %d ragdolls (%d frozen), %d butcher marks:%s"), DeadCount, Ragdolls, Resting, Marked, *Lines));
 		if (DeadCount < Carcass->Bodies.Num() || DeadCount == 0)
 		{
 			Fail(FString::Printf(TEXT("animals_carcass: only %d of %d animals died"), DeadCount, Carcass->Bodies.Num()));
