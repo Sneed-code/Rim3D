@@ -315,13 +315,16 @@ namespace blastfx
 		return Out;
 	}
 
-	/** The scorch: soot thickest in a ragged middle, streaks thrown out in rays, a paler dusty rim. One picture. */
-	inline Image MakeScorch(int Size, uint32_t Seed)
+	/**
+	 * The scorch mask (sneed 2026-12-10: "scorch marks are still painted ... i want realism"): what a blast does to the ground
+	 * seen from above, as amounts for M_BlastScorch to darken the real ground by (it multiplies what is drawn under it, so the
+	 * ground's own soil, grass and stones show through, burnt). R = how burnt (char), G = grey ash lying on it, B = fine char
+	 * grain, A = how far the mark reaches. No hard edge anywhere: thickest in a ragged, patchy middle, thinning out unevenly,
+	 * soot blown out in soft broken streaks, small burnt flecks past the edge.
+	 */
+	// bStreaks false: a burnt patch of ground (a grass fire, M_BurntGround): no streaks or flecks, just the patchy burn.
+	inline Image MakeScorch(int Size, uint32_t Seed, bool bStreaks = true)
 	{
-		// A frag blast's mark seen from above: a ragged core of black soot, streaks of soot thrown out in rays past it, a
-		// ring of pale dust and soil blown out between the rays, a small pit of churned lighter soil in the middle and
-		// dark pocks where fragments struck. R = soot (how black), G = pale dust, A = how much of it covers the ground.
-		// PC round 8: the old soft round blotch read as a shadow.
 		Image Out;
 		Out.Size = Size;
 		Out.Pixels.assign(static_cast<size_t>(Size) * Size, Pixel{});
@@ -335,45 +338,32 @@ namespace blastfx
 				const float A = std::atan2(V, U);
 				const float Ca = std::cos(A);
 				const float Sa = std::sin(A);
-				// Ragged edge of the core: slow lumps round the circle plus fine fraying.
-				const float Lumps = Fbm(Vec3{Ca * 2.5f, Sa * 2.5f, 0.3f}, Seed + 31u, 3) - 0.5f;
-				const float Fray = Fbm(Vec3{U * 9.0f, V * 9.0f, 0.7f}, Seed + 32u, 4) - 0.5f;
-				const float Rc = 0.4f + 0.2f * Lumps + 0.07f * Fray;
-				const float Speck = Fbm(Vec3{U * 26.0f, V * 26.0f, 2.0f}, Seed + 33u, 3);
-				const float Core = 1.0f - SmoothStep(Rc - 0.04f, Rc + 0.03f, R);
-				// Rays: narrow spokes of soot of random length, a little wavy and broken along their length.
-				const float Wave = (Fbm(Vec3{R * 3.0f, 0.5f, 4.0f}, Seed + 34u, 2) - 0.5f) * 0.12f;
-				const float Spoke = Fbm(Vec3{std::cos(A + Wave) * 16.0f, std::sin(A + Wave) * 16.0f, 1.3f}, Seed + 35u, 3);
-				// Wider by the core, thinning out to their tips.
-				const float Taper = Clamp01((R - Rc) / 0.45f);
-				const float SpokeAmt = SmoothStep(0.46f + 0.12f * Taper, 0.6f + 0.08f * Taper, Spoke);
-				const float Reach = Rc + 0.18f + 0.5f * SmoothStep(0.52f, 0.8f, Spoke);
-				const float Broken = SmoothStep(0.3f, 0.55f, Fbm(Vec3{U * 14.0f, V * 14.0f, 5.0f}, Seed + 36u, 3));
-				const float Rays = SpokeAmt * (1.0f - SmoothStep(Rc, Reach, R)) * Broken * (R > Rc - 0.05f ? 1.0f : 0.0f);
-				// Pale dust thrown out in a ring just past the core, mostly between the rays.
-				const float Ring = SmoothStep(Rc - 0.02f, Rc + 0.06f, R) * (1.0f - SmoothStep(Rc + 0.12f, Rc + 0.34f, R));
-				const float Dust = Ring * (1.0f - 0.8f * SpokeAmt) * (0.3f + 0.4f * Speck);
-				// The pit: churned soil, lighter, in the middle.
-				const float Pit = 1.0f - SmoothStep(0.03f, 0.08f, R + (Speck - 0.5f) * 0.05f);
-				// Fragment pocks: small dark dots scattered past the core.
-				const float Dots = SmoothStep(0.74f, 0.8f, Fbm(Vec3{U * 40.0f, V * 40.0f, 3.0f}, Seed + 37u, 2)) * (1.0f - SmoothStep(0.55f, 0.92f, R));
-				// The core is charred, not flat black (PC round 10): mottled soot, darker along thin cracks, patches of grey ash
-				// between them and a few embers still glowing (B: ash 0 to 0.8, an ember 0.9 at its edge to 1 in its heart).
-				const float Mottle = Fbm(Vec3{U * 7.0f, V * 7.0f, 6.0f}, Seed + 38u, 4);
-				const float Crack = 1.0f - SmoothStep(0.0f, 0.04f, std::fabs(Fbm(Vec3{U * 11.0f, V * 11.0f, 7.0f}, Seed + 39u, 3) - 0.5f));
-				const float CharDark = Clamp01(0.7f + 0.3f * (Mottle - 0.5f) + 0.12f * Crack + 0.1f * (Speck - 0.5f));
-				const float AshAmt = Core * SmoothStep(0.6f, 0.78f, Fbm(Vec3{U * 5.0f, V * 5.0f, 8.0f}, Seed + 40u, 4)) * (1.0f - Crack) * (0.25f + 0.35f * Speck);
-				// Embers a few centimetres across (PC round 11: pinpricks were lost in the texture's smaller mips at 6 m).
-				const float EmberN = Fbm(Vec3{U * 14.0f, V * 14.0f, 9.0f}, Seed + 41u, 2);
-				const bool bEmber = R < Rc * 0.85f && EmberN > 0.74f;
-				float Soot = std::max({Core * CharDark, Rays * 0.95f, Dots * 0.85f});
-				Soot *= 1.0f - 0.4f * Pit;
-				const float Pale = Clamp01(std::max(Dust, Pit * 0.4f));
+				// The burnt area's outline wanders: big lumps round the circle, then patchy fraying.
+				const float Lumps = Fbm(Vec3{Ca * 1.8f, Sa * 1.8f, 0.3f}, Seed + 31u, 3, true) - 0.5f;
+				const float Patches = Fbm(Vec3{U * 4.5f, V * 4.5f, 0.7f}, Seed + 32u, 5, true);
+				const float Fine = Fbm(Vec3{U * 22.0f, V * 22.0f, 2.0f}, Seed + 33u, 4, true);
+				const float Rc = 0.42f + 0.22f * Lumps + 0.12f * (Patches - 0.5f);
+				// Thick in the middle, thinning out over a wide band, unevenly.
+				float Burn = 1.0f - SmoothStep(Rc - 0.22f, Rc + 0.24f, R);
+				Burn *= 0.62f + 0.38f * SmoothStep(0.25f, 0.65f, Patches + 0.3f * (1.0f - R));
+				// Soot blown outwards in soft, broken, wavy streaks past the burnt middle (low contrast: no starburst).
+				const float Wave = (Fbm(Vec3{R * 2.5f, 0.5f, 4.0f}, Seed + 34u, 2) - 0.5f) * 0.3f;
+				const float Streak = Fbm(Vec3{std::cos(A + Wave) * 6.0f, std::sin(A + Wave) * 6.0f, R * 1.5f}, Seed + 35u, 4, true);
+				const float Out1 = SmoothStep(Rc - 0.15f, Rc + 0.1f, R) * (1.0f - SmoothStep(Rc + 0.05f, Rc + 0.42f, R));
+				const float Streaks = Out1 * SmoothStep(0.5f, 0.75f, Streak) * (0.35f + 0.4f * Patches);
+				// Burnt flecks and fragment pocks scattered past the edge, fewer further out.
+				const float FleckN = Fbm(Vec3{U * 34.0f, V * 34.0f, 3.0f}, Seed + 37u, 2);
+				const float Flecks = SmoothStep(0.68f, 0.84f, FleckN) * SmoothStep(Rc - 0.1f, Rc + 0.1f, R) * (1.0f - SmoothStep(Rc + 0.1f, 0.95f, R)) * 0.7f;
+				Burn = bStreaks ? Clamp01(std::max({Burn, Streaks, Flecks})) : Clamp01(Burn);
+				// Charred hardest at the heart, with the grain of burnt soil.
+				Burn = Clamp01(Burn * (0.85f + 0.3f * (Fine - 0.5f)) + 0.25f * (1.0f - SmoothStep(0.0f, Rc * 0.75f, R)));
+				// Grey ash lying in patches over the burnt middle.
+				const float Ash = SmoothStep(0.58f, 0.75f, Fbm(Vec3{U * 7.0f, V * 7.0f, 8.0f}, Seed + 40u, 4, true)) * SmoothStep(0.5f, 0.9f, Burn) * (0.4f + 0.6f * Fine);
 				Pixel& Px = Out.At(X, Y);
-				Px.Heat = Clamp01(Soot);
-				Px.Light = Pale * (1.0f - Clamp01(Soot));
-				Px.Depth = bEmber ? 0.9f + 0.1f * SmoothStep(0.74f, 0.8f, EmberN) : 0.8f * Clamp01(AshAmt);
-				Px.Opacity = Clamp01(std::max({Core * 0.96f, Soot, Pale * 0.7f}) * (1.0f - SmoothStep(0.88f, 0.99f, R)));
+				Px.Heat = Burn;
+				Px.Light = Clamp01(Ash);
+				Px.Depth = Fine;
+				Px.Opacity = Clamp01(Burn * 1.5f) * (1.0f - SmoothStep(0.9f, 1.0f, R));
 			}
 		}
 		return Out;

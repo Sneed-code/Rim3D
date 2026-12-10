@@ -91,6 +91,8 @@ public:
     uint8_t density(CellPos cell, GasKind kind) const;
     bool blocks(CellPos cell) const;
     size_t count() const { return cells_.size(); }
+    // Whether any cell holds smoke (sight checks skip the smoke walk without it).
+    bool hasSmoke() const;
     // Every cell with gas by index, in cell order.
     const std::map<int, GasCell>& all() const { return cells_; }
     // Goes up whenever any density changes.
@@ -122,6 +124,8 @@ private:
     std::map<int, GasCell> cells_;
     uint64_t changes_ = 0;
     uint64_t releases_ = 0;
+    mutable uint64_t smokeCheckedAt_ = ~0ULL;
+    mutable bool smokeAny_ = false;
 };
 
 }  // namespace colony

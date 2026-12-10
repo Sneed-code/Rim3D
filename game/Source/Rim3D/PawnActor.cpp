@@ -2935,7 +2935,8 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 	// The mannequin faces +Y in its own space and the actor +X, so the mesh's +Y is the actor's +X and its -X the
 	// actor's +Y (right); the body is scaled by the pawn's height, and so is its hips' travel.
 	const float Height = bHasLooks ? Looks.Height : 1.0f;
-	const auto SetBack = [Height, Ahead](const FAnimMontageInstance& Playing, const UAnimSequence& PlayingAsset, int32 Pelvis, const FVector& PelvisStart)
+	double TotalWeight = 0.0;
+	const auto SetBack = [Height, Ahead, &TotalWeight](const FAnimMontageInstance& Playing, const UAnimSequence& PlayingAsset, int32 Pelvis, const FVector& PelvisStart)
 	{
 		const double Play = Playing.IsPlaying() ? Ahead * static_cast<double>(Playing.GetPlayRate()) : 0.0;
 		const double At = FMath::Clamp(static_cast<double>(Playing.GetPosition()) + Play, 0.0, static_cast<double>(PlayingAsset.GetPlayLength()));
@@ -2947,6 +2948,7 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 		{
 			Weight += (static_cast<double>(Blend.GetDesiredValue()) - Weight) * FMath::Min(1.0, Ahead / Remaining);
 		}
+		TotalWeight += Weight;
 		return FVector(-Travel.Y, Travel.X, 0.0) * Weight * Height;
 	};
 	FVector Sum = FVector::ZeroVector;
@@ -2959,6 +2961,13 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 	if (Out && MotionOutAsset.IsValid() && MotionOutPelvisBone != INDEX_NONE)
 	{
 		Sum += SetBack(*Out, *MotionOutAsset.Get(), MotionOutPelvisBone, MotionOutPelvisStart);
+	}
+	// The slot's pose shares out more than a whole between the two (a clip taken up again at full weight while the copy
+	// it replaced still fades): each counts its share of the pose, not all of its weight. Summed whole, the body was drawn
+	// a whole lunge behind its place and slid up to it (PC recording 2026-12-10, the last frames of every lunge).
+	if (TotalWeight > 1.0)
+	{
+		Sum /= TotalWeight;
 	}
 	return Sum;
 }
@@ -3133,9 +3142,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 		MotionClipHit = Clip->hitSeconds;
 		// Still the same clip, run to its last frame and holding there (a montage stops "playing" at its end while it is
 		// still drawn): leave it be until the sim's clip is over, then it blends out below.
+		// Not playing but still active is the same thing whatever its position reads (PC recording 2026-12-10: every lunge's
+		// montage stopped playing at its end a few frames before the sim's clip was over and was taken up again every frame
+		// from then, each new copy blending in from nothing while the one it replaced was dropped from the set-back: the body
+		// leapt a whole lunge ahead and slid back to its place, sneed's "reset").
 		const bool bHeldAtEnd = MotionClipDef == Now.motionClip.value && MotionMontage.IsValid() && Now.motionUpper == bMotionUpper &&
 			Anim->Montage_IsActive(MotionMontage.Get()) && Now.motionTime >= MotionClipTime - 0.02f &&
-			Anim->Montage_GetPosition(MotionMontage.Get()) >= AssetEnd - 0.05f;
+			(Anim->Montage_GetPosition(MotionMontage.Get()) >= AssetEnd - 0.05f || !Anim->Montage_IsPlaying(MotionMontage.Get()));
 		if (!bHeldAtEnd && (MotionClipDef != Now.motionClip.value || Now.motionTime < MotionClipTime - 0.02f || Now.motionUpper != bMotionUpper || !MotionMontage.IsValid() ||
 			!Anim->Montage_IsPlaying(MotionMontage.Get())))
 		{
@@ -3181,14 +3194,29 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// with its weight while the pose already showed the whole lunge: the body leapt 1.9 m ahead and slid back to its
 			// place (PC recording 2026-12-10, the mace's lunge; sneed: "it resets").
 			const bool bSameClipGoesOn = MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
-			const float BlendIn = bFollows ? FollowBlend : bSameClipGoesOn ? 0.0f : PawnMotionBlendIn;
-			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
-				BlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+			const float BlendIn = bSameClipGoesOn ? 0.0f : bFollows ? FollowBlend : PawnMotionBlendIn;
 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
-			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end.
+			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end. Made first and
+			// played after: the playing copy takes the auto blend-out when it starts, so turned off afterwards it still blended
+			// out BlendOut before the end (PC recording 2026-12-10: the hand-keyed lunges let go 0.25 s before their end,
+			// were taken up again every frame, and the body leapt a whole lunge ahead and slid back).
+			UAnimMontage* Made = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
+				BlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+			if (Made)
+			{
+				Made->bEnableAutoBlendOut = false;
+				Anim->Montage_Play(Made, Rate, EMontagePlayReturnType::MontageLength, Want);
+			}
+			MotionMontage = Made;
 			if (UAnimMontage* Held = MotionMontage.Get())
 			{
-				Held->bEnableAutoBlendOut = false;
+				// Taken up at the animation's last frame (the sim's clip runs a little past it): held there at rate 0. Played on,
+				// it ran off the end in the same frame and was let go, and the clip's end had nothing left to settle out of: the
+				// body snapped to its stance (PC recording 2026-12-10, the mace's lunge: the hips 12 cm up in one frame).
+				if (Want >= AssetEnd - 1.0e-3f)
+				{
+					Anim->Montage_SetPlayRate(Held, 0.0f);
+				}
 			}
 			if (bMotionUpper && bMotionReaction)
 			{
@@ -3224,7 +3252,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			const UWorld* ClipWorld = GetWorld();
 			const float Ahead = ClipWorld ? ClipWorld->GetDeltaSeconds() * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
 			const float ShownAt = Anim->Montage_GetPosition(MotionMontage.Get());
-			if (Want >= AssetEnd - 1.0e-3f || ShownAt + Ahead >= AssetEnd)
+			if (Want >= AssetEnd - 1.0e-3f || ShownAt + Ahead * 2.0f >= AssetEnd)
 			{
 				// At (or about to play into) the animation's end while the sim's clip goes on: held on that frame (rate 0),
 				// never played to the end, where the montage is let go while the sim's clip still holds the body.

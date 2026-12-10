@@ -11,6 +11,17 @@ at your chest; its legs hang down by gravity with bent knees, kept off your back
 a sprint; its head lolls forward and aside so its hair stays off your face; only legs and head swing a little. Slung weapons are put away while you carry. New smoke test `carry` (walk, run, sprint, turn, strafe,
 with and without a jump pack, pictures from five sides).
 
+Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
+`blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
+CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,
+incendiary launcher, campfires, smoke). **Scorch marks are a photographed burnt ground**
+laid see-through on the ground (the soil shows through where it thins), no painted starburst or glowing blobs. **Rocket and
+missile exhaust** is a turbulent flame shader. **Smoke shells make a 40 s smoke screen**: a thick rising cloud, not a ring,
+and nobody sees through 1.5 m of it; pawns that lose sight of a target fire blind at where they last saw it, drifting.
+**Bow**: loaded and in the hands, the arrow sits on the string with the fingers on its nock (aimed or not), and after a
+shot the next arrow is laid on as soon as the hand has come forward.
+
+
 Lunges and dual wield (sneed, 2026-12-10: "the lunging attacks are bad ... they reset at the end and the arms all bent";
 sim, Unreal, data; `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the one-handed and two-handed sword
 lunges (and the dual-wield lunge) are real motion capture now**: the two-handed one is a great sword jump attack, the
