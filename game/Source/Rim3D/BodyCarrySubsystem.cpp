@@ -72,6 +72,10 @@ namespace
 	constexpr float BodyCarryBackSkin = 13.0f;
 	constexpr float BodyCarryKneeClear = 11.0f;
 	constexpr float BodyCarryFootClear = 9.0f;
+	/** And this far behind its pelvis (cm), level: its buttocks and the hands at its sides. */
+	constexpr float BodyCarryHipsBehind = 16.0f;
+	/** The carried body sits this far to the carrier's right (cm): heads side by side, hair falling beside the face. */
+	constexpr float BodyCarrySideOffset = 7.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
 	constexpr float BodyCarryHeadBack = -8.0f;
@@ -494,7 +498,7 @@ FTransform UBodyCarrySubsystem::GuessRel(const FCarry& Carry, const ASimPawnActo
 	const float Back = FMath::Max(BodyCarryBackGuess * 0.5f * (CarrierScale + CarriedScale) / Unit, Carry.PackDepth + BodyCarryPackOut * CarriedScale / Unit);
 	const float Depth = static_cast<float>(FVector::DotProduct(ChestAt - Seat.Chest, -Seat.Front));
 	const float Side = static_cast<float>(FVector::DotProduct(ChestAt - Seat.Chest, Seat.Right));
-	Loc += -Seat.Front * (Back - Depth) - Seat.Right * Side;
+	Loc += -Seat.Front * (Back - Depth) - Seat.Right * Side + Seat.Right * (BodyCarrySideOffset * CarrierScale / Unit);
 	return FTransform(Rot, Loc, FVector(K));
 }
 
@@ -519,7 +523,7 @@ void UBodyCarrySubsystem::ArmTargets(const FCarry& Carry, const FTransform& Rel,
 }
 
 bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FTransform>& Base, const FVector Elbow[2], const FVector Wrist[2],
-	const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const FPlane* Clear) const
+	const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const TArray<FPlane>* Clear) const
 {
 	const USkeletalMeshComponent* Body = Carried.GetBody();
 	const USkeletalMesh* Asset = Body ? Body->GetSkeletalMeshAsset() : nullptr;
@@ -641,10 +645,17 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 				return Dir;
 			}
 			FVector End = From + Dir * Len;
-			const double D = Clear->PlaneDot(End);
-			if (D < Room)
+			for (int32 Pass = 0; Pass < 2; ++Pass)
 			{
-				End += FVector(*Clear) * (Room - D);
+				for (const FPlane& Wall : *Clear)
+				{
+					const double D = Wall.PlaneDot(End);
+					if (D < Room)
+					{
+						End += FVector(Wall) * (Room - D);
+					}
+				}
+				End = From + (End - From).GetSafeNormal(UE_SMALL_NUMBER, Dir) * Len;  // the bone keeps its length
 			}
 			return (End - From).GetSafeNormal(UE_SMALL_NUMBER, Dir);
 		};
@@ -893,6 +904,7 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	Carry.Stats.bMeasured = true;
 	Carry.Stats.Overlap = NowOverlap;
 	Carry.Stats.Deepest = DeepestNow;
+	++Carry.Stats.Measures;
 	Carry.Stats.MeanGap = NowGap;
 	Carry.Stats.Cells = BestCells;
 	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells, pack %.1f cm"),
@@ -1211,8 +1223,17 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 	// The carrier's back as a plane in the carried body's space (normal out behind it), for the hanging legs.
 	const FVector BackOut = -Carry.Seat.Front;
 	const FVector ClearNormal = Carry.Rel.InverseTransformVectorNoScale(BackOut).GetSafeNormal();
-	const FPlane ClearPlane(Carry.Rel.InverseTransformPosition(BackOut * (BodyCarryBackSkin / Carry.Seat.UnitCm)), ClearNormal);
-	if (!MakePose(*Carried, Carry.PoseFrom, ElbowAt, WristAt, Down, Carry.SwayDown, Local, CS, &ClearPlane))
+	TArray<FPlane> ClearPlanes;
+	ClearPlanes.Emplace(Carry.Rel.InverseTransformPosition(BackOut * (BodyCarryBackSkin / Carry.Seat.UnitCm)), ClearNormal);
+	// And behind its hips (level, back from its pelvis): however far it leans, the legs never wrap round its sides to its
+	// hands and thighs.
+	if (const USkeletalMeshComponent* CarrierMesh = HoldDraw::VisibleMesh(*Carrier); CarrierMesh && CarrierMesh->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE)
+	{
+		const FVector Fwd = Carrier->GetActorForwardVector().GetSafeNormal2D();
+		const FVector HipsBack = CarrierMesh->GetSocketLocation(TEXT("pelvis")) - Fwd * (BodyCarryHipsBehind * Carrier->GetBodyScale());
+		ClearPlanes.Emplace(CompWorld.InverseTransformPosition(HipsBack), CompWorld.InverseTransformVectorNoScale(-Fwd).GetSafeNormal());
+	}
+	if (!MakePose(*Carried, Carry.PoseFrom, ElbowAt, WristAt, Down, Carry.SwayDown, Local, CS, &ClearPlanes))
 	{
 		return;
 	}
@@ -1256,7 +1277,7 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 				}
 			}
 			++Carry.Fits;
-			Carry.FitClock = Carry.Fits < 3 ? 0.5f : 3.0f;
+			Carry.FitClock = Carry.Fits < 3 ? 0.5f : 1.0f;  // after settling, a measure a second (it no longer moves)
 		}
 	}
 	Carry.Stats.PackDepth = Carry.PackDepth * Carry.Seat.UnitCm;
