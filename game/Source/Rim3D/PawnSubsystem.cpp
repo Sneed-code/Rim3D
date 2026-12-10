@@ -393,6 +393,15 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 	{
 		return Out;
 	}
+	// For hiding clothes under armour (below): each piece's body part groups, layer, and whether it is armour.
+	struct FPawnCoverInfo
+	{
+		TSet<FString> Groups;
+		int32 Rank = 0;
+		bool bArmour = false;
+		bool bKeep = false;
+	};
+	TArray<FPawnCoverInfo> Cover;
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
 		const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I);
@@ -425,6 +434,17 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			Worn.bHeadwear = Worn.bHeadwear || Def.textAt("apparel.layers", L) == "Overhead";
 		}
 		Worn.bCoversCrotch = bOverLegs && bUnderShell;
+		{
+			FPawnCoverInfo& Info = Cover.AddDefaulted_GetRef();
+			for (size_t G = 0; G < Def.count("apparel.bodyPartGroups"); ++G)
+			{
+				Info.Groups.Add(UTF8_TO_TCHAR(Def.textAt("apparel.bodyPartGroups", G).c_str()));
+			}
+			Info.Rank = LayerRank;
+			Info.bArmour = Def.text("gear.kind") == "Armour";
+			// Headwear, rigid props and pieces marked visual.showUnderArmour are always drawn.
+			Info.bKeep = Worn.bHeadwear || Def.flag("visual.showUnderArmour", false) || !Def.text("visual.headProp.mesh").empty() || !Def.text("visual.backProp.mesh").empty();
+		}
 		// Puff (cm along the normal): tops sit over waistbands and belts; legwear sits over the skin kept
 		// at its top edge (the cover bake keeps skin near uncovered skin, which pokes through a waistband
 		// left bare by a short top).
@@ -495,6 +515,34 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			}
 		}
 		Out.Pieces.Add(MoveTemp(Worn));
+	}
+	// Clothes under armour are not drawn (sneed 2026-12-10: "clothes are hidden visually when you wear armor! unless stated
+	// otherwise"; trousers showed through marine armour's legs). A piece goes when armour on a higher layer covers every
+	// one of its body part groups (a shirt's sleeves still show beside a flak vest); it is still worn, only not drawn.
+	if (Cover.Num() == Out.Pieces.Num())
+	{
+		TArray<FSimWornPiece> Shown;
+		for (int32 P = 0; P < Out.Pieces.Num(); ++P)
+		{
+			bool bHidden = false;
+			if (!Cover[P].bKeep && !Cover[P].Groups.IsEmpty())
+			{
+				TSet<FString> Covered;
+				for (int32 A = 0; A < Cover.Num(); ++A)
+				{
+					if (A != P && Cover[A].bArmour && Cover[A].Rank > Cover[P].Rank)
+					{
+						Covered.Append(Cover[A].Groups);
+					}
+				}
+				bHidden = Cover[P].Groups.Difference(Covered).IsEmpty();
+			}
+			if (!bHidden)
+			{
+				Shown.Add(MoveTemp(Out.Pieces[P]));
+			}
+		}
+		Out.Pieces = MoveTemp(Shown);
 	}
 	return Out;
 }

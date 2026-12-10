@@ -1081,7 +1081,8 @@ void UOverseerSubsystem::DrawSelectionHighlight(const USimSubsystem& Bridge) con
 				}
 			}
 			// A moving pawn's route ahead, from its feet along the waypoints, flat on the ground.
-			if (View->category == colony::ThingCategory::Pawn && View->waypointCount > 0 && View->faction == 1)
+			// Not on the build screen over the walking view (B), where it was a stray line from the player's feet.
+			if (!bUiOverDirect && View->category == colony::ThingCategory::Pawn && View->waypointCount > 0 && View->faction == 1)
 			{
 				FVector From = Feet + FVector(0.0, 0.0, 8.0);
 				for (uint32 Index = 0; Index < View->waypointCount; ++Index)

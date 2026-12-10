@@ -3431,12 +3431,21 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 		RefreshStuffOptions();
 	}
 	DrawDragOutline(*Bridge);
-	DrawDraftMarkers(*Bridge);
-	DrawOrderRings(*Bridge);
+	// The build screen over the walking view (B) is for building: no drafted fight lines or order rings in the world there
+	// (sneed 2026-12-10: B in the gun range drew odd lines from the player).
+	const UOverseerSubsystem* LineOverseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+	const bool bOverWalking = LineOverseer && LineOverseer->IsUiOverDirectView();
+	if (!bOverWalking)
+	{
+		DrawDraftMarkers(*Bridge);
+		DrawOrderRings(*Bridge);
+	}
 	DrawAllZoneOutlines(*Bridge);
 	DrawZoneOutline(*Bridge);
+	// The gun range hides the overseer's panels (Overseer.UI 0), but its spawn menu is one of them and must show
+	// (sneed 2026-12-10: "pressing B in gun range STILL DOES NOT LET ME MAKE ANYTHING": the menu opened, unseen).
 	IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
-	if (!ShowUi || ShowUi->GetInt() != 0)
+	if (!ShowUi || ShowUi->GetInt() != 0 || bSpawnMenuOpen)
 	{
 		DrawPanels(*Bridge);
 	}
