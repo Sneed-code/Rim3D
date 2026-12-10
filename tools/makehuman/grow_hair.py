@@ -121,7 +121,10 @@ def load_body(path, joints_path):
     # The eyes (their own mesh in the creator FBXs): the imported styles' fringes end above them (mh_hair_import.trim_fringe).
     global LAST_EYES
     LAST_EYES = None
-    eye_meshes = [o for o in meshes if "eye" in o.name.lower() and not any(k in o.name.lower() for k in ("brow", "lash"))]
+    # MakeHuman names its eye proxies after their detail ("Human.high-poly", "Human.low-poly"): without them the fringe rule
+    # never ran (sneed 2026-12-10: bangs still over the eyes; every hair-grow log said "no eyes on this body").
+    eye_meshes = [o for o in meshes if ("eye" in o.name.lower() or o.name.lower().rsplit(".", 1)[-1] in ("high-poly", "low-poly"))
+                  and not any(k in o.name.lower() for k in ("brow", "lash"))]
     if eye_meshes:
         pts = np.array([tuple(o.matrix_world @ v.co) for o in eye_meshes for v in o.data.vertices])
         if len(pts):
@@ -234,6 +237,8 @@ def head_axes(body, keys):
     flip = np.array([1.0, -1.0, 1.0])
     axes, left = {}, {}
     for name, kv in keys:
+        if name.startswith("Face_"):
+            continue   # face expressions move every frame; the game's hair fit never follows them (StrandHairIsFaceMorph)
         D = kv[ids] - P
         if np.abs(D).max() < 5e-5:
             continue
@@ -765,6 +770,9 @@ def flow_directions(body, style, roots, rng):
         lateral = (0.25 + 0.95 * front) * top * np.clip(1.4 - np.abs(az) / 130.0, 0.0, 1.0)
         f = side[:, None] * np.array([1.0, 0.0, 0.0]) * lateral[:, None] + BACK * (0.25 + 0.9 * front[:, None]) \
             + DOWN * (0.45 + 0.5 * (1 - top[:, None]))
+    elif part == "fringe":
+        # A fringe (grow_style): forward over the crown's front and down the forehead; the side locks straight down.
+        f = -BACK * (0.9 * front[:, None] + 0.15) + DOWN * (0.35 + 0.5 * (1 - front[:, None]))
     elif part == "radial":
         # Straight out from a little below the skull centre (an afro): up on the crown, out at the sides and back.
         f = roots - radial_origin(body)
@@ -830,12 +838,36 @@ def braid_line(body, start, z_end, clearance, step=0.004):
     return np.array(pts), step
 
 
+def brow_height(body):
+    """Where a fringe ends (m): just above the brows, 1.4 cm over the top of the eyeballs; from the skull without eyes."""
+    if getattr(body, "eyes", None) is not None:
+        return float(body.eyes[1]) + 0.014
+    return float(body.skull[2] - 0.15 * body.skull_r)
+
+
+def fringe_roots(style, az, el):
+    """Which roots grow the style's fringe (its "fringe_part"): the front of the hairline, `band` degrees up from it,
+    across `width` degrees either side of the middle, and the side locks in front of the ears."""
+    fr = style.get("fringe_part")
+    if not fr:
+        return np.zeros(len(az), dtype=bool), np.zeros(len(az), dtype=bool)
+    above = el - hairline_elevation(az)
+    bangs = (np.abs(az) < fr["width"]) & (above < fr["band"])
+    locks = (np.abs(az) >= fr.get("locks_from", fr["width"])) & (np.abs(az) < fr.get("locks_to", 0.0)) & (above < fr.get("locks_band", 0.0))
+    return bangs, locks
+
+
 def grow(body, style, rng, count_scale):
     count = max(200, int(style["count"] * count_scale))
     roots, normals = scatter_roots(body, count, rng)
+    az, el, _ = scalp_frame(body, roots)
+    # A style with a fringe grows in two passes (grow_style): the fringe's roots, or all the others.
+    if style.get("fringe_part") and style.get("_pass"):
+        bangs, locks = fringe_roots(style, az, el)
+        keep = {"bangs": bangs, "locks": locks, "rest": ~(bangs | locks)}[style["_pass"]]
+        roots, normals, az, el = roots[keep], normals[keep], az[keep], el[keep]
     n = len(roots)
     segs = int(style["segments"])
-    az, el, _ = scalp_frame(body, roots)
     side_dist = np.abs(roots[:, 0] - body.skull[0]) / 0.18
     hat = style.get("_hat")
     hat_z = body.skull[2] + hat["brim"] if hat else None
@@ -853,6 +885,11 @@ def grow(body, style, rng, count_scale):
         max_len = style["puff"] * 1.7 + 0.02 + (body.skull_r * 1.8 if hat else 0.0)  # under a hat: down the scalp first
         lengths = np.full(n, max_len)
         segs = int(math.ceil(max_len / style["seg_len"]))
+    elif style.get("_z_end") is not None:
+        # A fringe (grow_style): cut bluntly at one height, a few millimetres of spread.
+        z_end = style["_z_end"] + rng.normal(0, style.get("_z_spread", 0.0015), n)
+        max_len = style["length"]
+        lengths = np.full(n, max_len)
     elif "to" in style:
         z_end = body.heights[style["to"]] + style.get("u_cut", 0.0) * np.clip(side_dist, 0, 1.5) ** 2
         z_end += rng.normal(0, 0.006, n)
@@ -901,9 +938,19 @@ def grow(body, style, rng, count_scale):
                 side = np.where(roots[:, 0] >= body.skull[0], 1.0, -1.0)
                 twin_side = side
                 twin_back = back_profile(body)
-                g_centre = body.skull[None, :] + np.c_[side * body.skull_r * twin["side"],
-                                                         np.full(n, body.skull_r * twin["behind"] + gather["back"]),
-                                                         np.full(n, gather["up"])]
+                if "el" in twin:
+                    # Tied high (sneed 2026-12-10, his reference: high twin tails): the tie sits `out` off the scalp at
+                    # elevation `el` and azimuth `az` (90 straight out to the side, more is behind).
+                    a, e = np.radians(twin["az"]), np.radians(twin["el"])
+                    d = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
+                    loc, _, _, _ = body.bvh.ray_cast(Vector(tuple(body.skull + d * body.skull_r * 1.6)), Vector(tuple(-d)), 1.0)
+                    reach = (body.skull_r * 1.6 - (loc - Vector(tuple(body.skull + d * body.skull_r * 1.6))).length) if loc is not None else body.skull_r
+                    tie = d * (reach + twin.get("out", 0.012))
+                    g_centre = body.skull[None, :] + np.c_[side * abs(tie[0]), np.full(n, tie[1]), np.full(n, tie[2])]
+                else:
+                    g_centre = body.skull[None, :] + np.c_[side * body.skull_r * twin["side"],
+                                                             np.full(n, body.skull_r * twin["behind"] + gather["back"]),
+                                                             np.full(n, gather["up"])]
             disc = rng.normal(0, 1, (n, 2))
             disc = disc / np.linalg.norm(disc, axis=1, keepdims=True) * np.sqrt(rng.random(n))[:, None]
         band_target = g_centre + np.c_[disc[:, 0] * gather["band"], np.zeros(n), disc[:, 1] * gather["band"]]
@@ -954,7 +1001,8 @@ def grow(body, style, rng, count_scale):
             spread = np.minimum(1.0, (tail_depth + seg_len) / 0.06) * (1.0 - 0.35 * np.minimum(1.0, tail_depth / 0.5))
             target = g_centre + DOWN[None, :] * (tail_depth + seg_len)[:, None] + tail_offset * spread[:, None] + BACK * 0.01
             if twin_tails:
-                target = twin_tail_path(body, g_centre, tail_depth + seg_len, twin_side, twin_back) + tail_offset * spread[:, None]
+                target = twin_tail_path(body, g_centre, tail_depth + seg_len, twin_side, twin_back,
+                                        **{k: twin[k] for k in ("sweep", "sweep_len", "gap", "inner", "fall") if k in twin}) + tail_offset * spread[:, None]
             if braid:
                 t = tail_depth + seg_len
                 side, bk, radius = braid_offsets(t, bundle, braid, braid_len, w_scale)
@@ -1006,8 +1054,9 @@ def grow(body, style, rng, count_scale):
         q = p + d * seg_len
         # Keep it out of the face: anything in front of the face is moved out to the side.
         rel = q - body.skull
+        face_top = style["_face_top"] if style.get("_face_top") is not None else body.skull[2] + body.skull_r * 0.25
         face = (rel[:, 1] < -body.skull_r * 0.55) & (np.abs(rel[:, 0]) < body.skull_r * 0.8) & \
-               (q[:, 2] > body.heights["chin"] - 0.03) & (q[:, 2] < body.skull[2] + body.skull_r * 0.25) & (gather is None)
+               (q[:, 2] > body.heights["chin"] - 0.03) & (q[:, 2] < face_top) & (gather is None)
         if face.any():
             sgn = np.sign(rel[face, 0])
             sgn[sgn == 0] = 1
@@ -1066,7 +1115,7 @@ def back_profile(body, reach=0.13):
     return zs, np.interp(zs, zs[have], ys[have])
 
 
-def twin_tail_path(body, tie, depth, side, back, sweep=0.1, sweep_len=0.07, gap=0.025, inner=0.055):
+def twin_tail_path(body, tie, depth, side, back, sweep=0.1, sweep_len=0.07, gap=0.025, inner=0.055, fall=0.18):
     """Where each twin tail's middle is `depth` metres down from its tie (n, 3): swept back from the tie (up to `sweep`,
     most of it in the first `sweep_len`) and then hanging behind the shoulders, `gap` off the back and drawn in to
     `inner` (for a 1.67 m body) either side of the spine (sneed 2026-12-09: the pigtails lay on the chest; "it should
@@ -1077,8 +1126,44 @@ def twin_tail_path(body, tie, depth, side, back, sweep=0.1, sweep_len=0.07, gap=
     below = z < body.neck[2]
     y = np.where(below, np.maximum(y, np.interp(z, zs, ys) + gap), y)
     to = body.neck[0] + side * inner * body.height / 1.67
-    x = tie[:, 0] + (to - tie[:, 0]) * np.clip(depth / 0.18, 0.0, 1.0)
+    x = tie[:, 0] + (to - tie[:, 0]) * np.clip(depth / fall, 0.0, 1.0)
     return np.c_[x, y, z]
+
+
+def grow_style(body, style, rng, count_scale):
+    """grow + comb, and for a style with a "fringe_part" (pigtails with bangs, sneed 2026-12-10) the fringe grown on its
+    own: blunt bangs combed forward down the forehead and cut just above the brows (brow_height, never over the eyes),
+    thin side locks in front of the ears down to the chin, then the rest of the style from the other roots. The passes
+    are joined into one groom (each strand keeps its own points; shorter ones are padded with their last point)."""
+    fr = style.get("fringe_part")
+    if not fr or style.get("_mh_under"):
+        pts, end_idx, roots, seg_len = grow(body, style, rng, count_scale)
+        return comb(body, style, pts, end_idx, roots, rng, seg_len), end_idx, roots, seg_len
+    passes = [dict(style, _pass="rest")]
+    brow = brow_height(body)
+    fringe = {k: v for k, v in style.items() if k not in ("to", "gather", "u_cut")}
+    fringe.update(part="fringe", segments=fr.get("segments", 24), length=fr["length"], stiffness=fr.get("stiffness", 0.8),
+                  gravity=fr.get("gravity", 0.5), clump=fr.get("clump", 0.3), clump_size=fr.get("clump_size", 0.006),
+                  frizz=fr.get("frizz", 0.0004), length_spread=0.0, shorter_sides=0.0)
+    passes.append(dict(fringe, _pass="bangs", _z_end=brow, _face_top=brow - 0.004, rise=0.1))
+    if fr.get("locks_to"):
+        passes.append(dict(fringe, _pass="locks", _z_end=body.heights["chin"] + fr.get("locks_above_chin", 0.0), length=fr["locks_length"],
+                           segments=fr.get("locks_segments", 40), _z_spread=0.01, front_share=1.0))
+    got = []
+    for p in passes:
+        pts, end_idx, roots, seg_len = grow(body, p, rng, count_scale)
+        if len(roots):
+            got.append((comb(body, p, pts, end_idx, roots, rng, seg_len), end_idx, roots, seg_len, p["_pass"]))
+    k1 = max(g[0].shape[1] for g in got)
+    out_pts, out_end, out_roots = [], [], []
+    for pts, end_idx, roots, seg_len, name in got:
+        if pts.shape[1] < k1:
+            pts = np.concatenate([pts, np.repeat(pts[:, -1:], k1 - pts.shape[1], axis=1)], axis=1)
+        out_pts.append(pts)
+        out_end.append(end_idx)
+        out_roots.append(roots)
+        log(style.get("_name", "fringe style"), name, len(roots), "strands")
+    return np.concatenate(out_pts), np.concatenate(out_end), np.concatenate(out_roots), got[0][3]
 
 
 def comb(body, style, pts, end_idx, roots, rng, seg_len):
@@ -1458,8 +1543,7 @@ def main():
             if style.get("_hat"):
                 pts = press_under_hat(body, pts, style["_hat"])
         else:
-            pts, end_idx, roots, seg_len = grow(body, style, rng, a.count_scale)
-            pts = comb(body, style, pts, end_idx, roots, rng, seg_len)
+            pts, end_idx, roots, seg_len = grow_style(body, style, rng, a.count_scale)
         base = name.removesuffix("Hat").removesuffix("Under")
         simulated = not name.endswith("Under") and base not in still
         if simulated:  # a still groom never moves, so it never meets the shapes: it stays where it was grown

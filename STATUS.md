@@ -12,6 +12,22 @@ and nobody sees through 1.5 m of it; pawns that lose sight of a target fire blin
 **Bow**: loaded and in the hands, the arrow sits on the string with the fingers on its nock (aimed or not), and after a
 shot the next arrow is laid on as soon as the hand has come forward.
 
+Eyes, hair colours and faces (sneed, 2026-12-10; Unreal, art steps `metahuman-eyes`, `hair-grooms`, `hair-grow`,
+`creator-bodies`; `hair-physics.md`, `faces-mocap.md`): **MetaHuman eyes take the colour you pick**: MetaHuman's iris
+looked its colour up on MetaHuman's own chart of eye colours, where a picked hue landed on dark browns whatever it was;
+the iris now uses the picked colour itself (deeper towards the rim) under MetaHuman's pattern and shading. **The hair's
+sun-lightened ends and lighter streaks sliders work on every style**: MetaHuman's hair material took both from data only
+MetaHuman's own grooms carry, so our grown hair showed neither; our copy of it (`HairColourMaterial.h`) takes the ends
+from each strand's root-to-tip and the streaks from each strand's seed, and older grooms switch to it in the game.
+**Long hair no longer pulses with MetaHuman face shapes**: the hair's fit followed every face shape that touched the
+scalp, and each change of expression put the hair back on the head from scratch; it now follows only the creator's
+still sliders. **Bangs stay off the eyes**: the hair step never found the eyes (MakeHuman calls them "high-poly"), so the
+rule that takes fringes off the face never ran. **Pigtails** match sneed's reference: tied high on the sides of the head,
+long straight tails behind the shoulders to the waist, blunt bangs cut just above the brows and thin locks in front of
+the ears. **Lips part on open-mouth expressions with MetaHuman face shapes** (in pain, surprise, laugh): the inner lips
+had taken a blend of both lips' moves and stretched a web of skin across the open mouth; each vertex now lands on the
+MetaHuman lip facing its own way.
+
 Ceilings, roofs, stairs and climbing (sneed, 2026-12-09; sim, Unreal; `pitched-roofs.md`, `parkour.md`): **ceilings can
 be built**: every cell was red because the tool aimed at the ground, and a ceiling is the floor of the level above;
 picking up the ceiling or a roof while looking at the ground now lifts the view to level 1 (back down when put away).
