@@ -9,7 +9,7 @@
 //
 // -DuelLunges (sneed 2026-12-10: the lunges "reset at the end"): another script, the thrust (wheel click) of every weapon
 // kind (a one-handed sword, a mace, a two-handed sword, the zeushammer, two weapons dual wielded), each from standing and
-// walking in, with three seconds held still after it, so the frames and numbers show where the body ends up and whether
+// walking in (on through the recovery, which the walk cancels), with three seconds held still after it, so the frames and numbers show where the body ends up and whether
 // anything jumps back. The opponent stands and takes it. Extra columns: both feet and the left hand.
 
 #include "CoreMinimal.h"

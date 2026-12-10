@@ -189,7 +189,7 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges)
 				Add(T + 0.05f, EOp::HealFoe);
 				Steps.Add({T + 1.0f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_%s"), Set, Walk ? TEXT("walking") : TEXT("standing"))});
 				FStep In{T + 1.0f, EOp::ThrustAt, FKey(), Walk ? 3.6f : 4.9f, FString()};
-				In.Hold = Walk ? 1.0f : 0.0f;
+				In.Hold = Walk ? 3.0f : 0.0f;  // walking on through the recovery: the walk cancels it past its cancel point
 				Steps.Add(In);
 				T += 6.5f;
 			}
