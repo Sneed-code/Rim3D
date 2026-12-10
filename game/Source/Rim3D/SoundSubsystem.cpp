@@ -298,7 +298,7 @@ namespace
 		if (const colony::Sim* Sim = Bridge.GetSim())
 		{
 			const float Ground = Sim->map().heightAt(static_cast<float>(Local.X), static_cast<float>(Local.Y));
-			Level = FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, 7);
+			Level = FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
 		}
 		return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Level};
 	}

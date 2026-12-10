@@ -42,6 +42,12 @@ public:
     // Lays or takes up the floor of one cell. False, with the reason in `why`, if it can't be.
     bool lay(CellPos c, std::string* why = nullptr);
     bool remove(CellPos c, std::string* why = nullptr);
+    // The "Remove ceiling" tool (sneed 2026-12-10). A mark is kept on the ground cell of the column (designations are
+    // ground only) and takes the top ceiling there: its level, or 0 if none can be taken up.
+    int ceilingToRemove(int x, int y) const;
+    // Why the tool can't mark the ceiling cell `c`, or empty. A ceiling still only planned is fine (`plannedCeiling`):
+    // the tool cancels that plan.
+    std::string whyNotMarkRemove(CellPos c, bool plannedCeiling) const;
 
 private:
     Map& map_;

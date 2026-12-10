@@ -1,6 +1,17 @@
 # Status
 
-Updated 2026-12-09.
+Updated 2026-12-10.
+
+Ceiling crash, Add ceiling, Remove ceiling, wall hang (sneed, 2026-12-10; sim, Unreal, data; `pitched-roofs.md`):
+**building a ceiling no longer crashes the game** (the sound code asked the map about levels 4 to 7, which don't exist,
+as soon as the first upper-level cell was stored). **Ceilings go only on top of walls**: over a wall, column or door
+(built or planned) or inside a room closed in by them (rock counts); open ground, even beside a wall, and the ground
+level are refused (stairs' own landing excepted). **The wall tool has an "Add ceiling" tick**, on by default, C toggles
+it while a wall is in hand: a wall drag that closes a room plans ceilings over the room and its walls, as far as support
+reaches. **A "Remove ceiling" tool** (Structure tab) cancels planned ceilings at once and marks built ones for a builder,
+who takes them down from the room under them (RimWorld's remove-roof work; nothing comes back). The window tools now work
+from the menu too (they were refused as blueprints). **Hanging from a wall's edge pulls the body in** until its chest,
+knees and feet touch the wall.
 
 Ceilings, roofs, stairs and climbing (sneed, 2026-12-09; sim, Unreal; `pitched-roofs.md`, `parkour.md`): **ceilings can
 be built**: every cell was red because the tool aimed at the ground, and a ceiling is the floor of the level above;

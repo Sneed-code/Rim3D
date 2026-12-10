@@ -1807,7 +1807,7 @@ void saveCommand(Ar& ar, Command& command, SaveCommandNames* names) {
                 auto* designate = &c;
                 ar.group("area", [&] { saveRect(ar, designate->area); });
                 ar.value("kind", designate->kind);
-                ar.require(designate->kind >= DesignationKind::Mine && designate->kind <= DesignationKind::RemoveWindow,
+                ar.require(designate->kind >= DesignationKind::Mine && designate->kind <= DesignationKind::RemoveCeiling,
                        "the save file has a bad designation kind");
                 if (ar.sectionVersion() >= 8) {  // Chop marks only the trees (sneed 2026-11-24)
                     ar.value("treesOnly", designate->treesOnly);
@@ -1816,7 +1816,7 @@ void saveCommand(Ar& ar, Command& command, SaveCommandNames* names) {
                 auto* cancelMarks = &c;
                 ar.group("area", [&] { saveRect(ar, cancelMarks->area); });
                 ar.value("kind", cancelMarks->kind);
-                ar.require(cancelMarks->kind <= DesignationKind::RemoveWindow, "the save file has a bad designation kind");
+                ar.require(cancelMarks->kind <= DesignationKind::RemoveCeiling, "the save file has a bad designation kind");
             } else if constexpr (std::is_same_v<Type, DraftCommand>) {
                 auto* draft = &c;
                 ar.value("pawn", draft->pawn);
@@ -6779,7 +6779,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         std::vector<std::pair<int, DesignationKind>> marks;
         for (size_t i = 0; i < d.designations.cells.size(); ++i) {
-            if (d.designations.kinds[i] > static_cast<uint8_t>(DesignationKind::RemoveWindow)) {
+            if (d.designations.kinds[i] > static_cast<uint8_t>(DesignationKind::RemoveCeiling)) {
                 error = "the save has a bad designation";
                 return false;
             }

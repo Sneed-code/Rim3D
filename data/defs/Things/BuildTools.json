@@ -12,5 +12,19 @@
     "description": "Fill a wall's window in again. Costs nothing; a builder does the work.",
     "visual": {"parts": [{"shape": "box", "size": [0.9, 0.5, 1.2], "at": [0, 0, 0.9], "color": [0.55, 0.5, 0.45]}]},
     "note": "A tool on the build menu, never a thing (docs/design/windows.md)."
+  },
+  {
+    "defName": "RemoveCeilingTool", "category": "BuildTool", "buildTool": "RemoveCeiling", "label": "remove ceiling",
+    "designationCategory": "Structure", "source": "ours (sneed, 2026-12-10)",
+    "description": "Take ceilings down again. A ceiling still only planned is cancelled at once; a builder takes a built one down from the room under it. Nothing comes back.",
+    "visual": {"parts": [{"shape": "box", "size": [0.9, 0.9, 0.1], "at": [0, 0, 0], "color": [0.85, 0.35, 0.3]}]},
+    "building": {"dragShape": "Filled"},
+    "note": "A tool on the build menu, never a thing. Dragged over an area on the level the ceiling is on."
+  },
+  {
+    "defName": "AutoCeilingTool", "category": "BuildTool", "buildTool": "AutoCeiling", "label": "add ceiling",
+    "source": "ours (sneed, 2026-12-10)",
+    "description": "Sent by the wall tool when its Add ceiling box is ticked: plans ceilings over rooms its walls close in.",
+    "note": "Not on the build menu (no designationCategory); the wall tool sends it with one of the dragged wall cells."
   }
 ]
