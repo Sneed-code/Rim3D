@@ -122,10 +122,10 @@ void USmokeTestSubsystem::BuildCarryPhases()
 	const auto Prot = [this]() { return GetWorld()->GetSubsystem<UProtagonistSubsystem>(); };
 	const auto Pawns = [this]() { return GetWorld()->GetSubsystem<USimPawnSubsystem>(); };
 	const auto Carry = [this]() { return GetWorld()->GetSubsystem<UBodyCarrySubsystem>(); };
-	const auto MeActor = [=]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Me) : nullptr; };
-	const auto FriendActor = [=]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Friend) : nullptr; };
-	const auto SimOf = [=]() -> colony::Sim* { return Bridge() ? const_cast<colony::Sim*>(Bridge()->GetSim()) : nullptr; };
-	const auto Teleport = [=](colony::Entity Who, float X, float Y)
+	const auto MeActor = [=, this]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Me) : nullptr; };
+	const auto FriendActor = [=, this]() -> ASimPawnActor* { return Pawns() ? Pawns()->FindPawn(State->Friend) : nullptr; };
+	const auto SimOf = [=, this]() -> colony::Sim* { return Bridge() ? const_cast<colony::Sim*>(Bridge()->GetSim()) : nullptr; };
+	const auto Teleport = [=, this](colony::Entity Who, float X, float Y)
 	{
 		colony::Sim* Sim = SimOf();
 		if (Sim && Sim->things().spawned(Who) && Sim->things().registry().all_of<colony::Position>(Who))
@@ -319,7 +319,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 	Down.Name = TEXT("carry_down");
 	Down.WarmupSeconds = 0.1f;
 	Down.MeasureSeconds = 8.0f;
-	Down.Setup = [=]()
+	Down.Setup = [=, this]()
 	{
 		const colony::ThingView* MeView = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Me) : nullptr;
 		if (MeView)
@@ -329,7 +329,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		State->ResetPhase();
 		State->NextHit = 0.3f;
 	};
-	Down.OnFrame = [=]()
+	Down.OnFrame = [=, this]()
 	{
 		State->Age += GetWorld()->GetDeltaSeconds();
 		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
@@ -357,7 +357,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 	Lift.Name = TEXT("carry_lift");
 	Lift.WarmupSeconds = 0.1f;
 	Lift.MeasureSeconds = 3.5f;
-	Lift.Setup = [=]()
+	Lift.Setup = [=, this]()
 	{
 		const colony::ThingView* View = Bridge() ? Bridge()->GetCurrentSnapshot().find(State->Friend) : nullptr;
 		if (View)
@@ -367,7 +367,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		Bridge()->Submit(colony::CarryPawnCommand{State->Me, State->Friend, false});
 		State->ResetPhase();
 	};
-	Lift.OnFrame = [=]()
+	Lift.OnFrame = [=, this]()
 	{
 		State->Age += GetWorld()->GetDeltaSeconds();
 		Frame(TEXT("side"));
@@ -526,12 +526,12 @@ void USmokeTestSubsystem::BuildCarryPhases()
 	Lay.Name = TEXT("carry_lay");
 	Lay.WarmupSeconds = 0.1f;
 	Lay.MeasureSeconds = 3.5f;
-	Lay.Setup = [=]()
+	Lay.Setup = [=, this]()
 	{
 		Bridge()->Submit(colony::CarryPawnCommand{State->Me, colony::kNoEntity, true});
 		State->ResetPhase();
 	};
-	Lay.OnFrame = [=]()
+	Lay.OnFrame = [=, this]()
 	{
 		State->Age += GetWorld()->GetDeltaSeconds();
 		Frame(TEXT("side"));
