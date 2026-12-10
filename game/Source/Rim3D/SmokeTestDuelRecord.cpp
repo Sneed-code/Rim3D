@@ -261,7 +261,8 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges)
 		TEXT("me_footl_z,me_footr_z,me_clip,me_kind,me_phase,me_sim_x,me_sim_y,me_jump_h,foe_pel_x,foe_pel_y,foe_pel_z,foe_clip,foe_kind,foe_phase,")
 		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage,")
 		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,foe_impale_kills,sim,")
-		TEXT("me_footl_x,me_footl_y,me_footr_x,me_footr_y,me_handl_x,me_handl_y,me_handl_z,me_yaw,me_offhand"));
+		TEXT("me_footl_x,me_footl_y,me_footr_x,me_footr_y,me_handl_x,me_handl_y,me_handl_z,me_yaw,me_offhand,")
+		TEXT("me_clips_played,me_clip_upper,me_free_feet,me_motion_time,me_setback_x,me_setback_y"));
 }
 
 FDuelRecorder::~FDuelRecorder()
@@ -576,6 +577,10 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 		const FVector HandL = DuelRecBone(MeActor, FName(TEXT("hand_l")));
 		Lines.Last() += FString::Printf(TEXT(",%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d"), FootL.X, FootL.Y, FootR.X, FootR.Y, HandL.X, HandL.Y, HandL.Z,
 			MeActor ? MeActor->GetActorRotation().Yaw : 0.0, MeView && MeView->offhand.valid() ? 1 : 0);
+		const FVector SetBackNow = MeActor ? MeActor->GetMotionOffset() : FVector::ZeroVector;
+		Lines.Last() += FString::Printf(TEXT(",%d,%d,%d,%.3f,%.1f,%.1f"), MeActor ? MeActor->GetMotionClipsPlayed() : -1,
+			MeActor && MeActor->IsMotionClipUpper() ? 1 : 0, MeView && MeView->motionFreeFeet ? 1 : 0, MeView ? MeView->motionTime : 0.0f,
+			SetBackNow.X, SetBackNow.Y);
 	}
 	++Frames;
 	if (Next >= Steps.Num())

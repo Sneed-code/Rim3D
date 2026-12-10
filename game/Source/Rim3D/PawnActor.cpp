@@ -2935,7 +2935,8 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 	// The mannequin faces +Y in its own space and the actor +X, so the mesh's +Y is the actor's +X and its -X the
 	// actor's +Y (right); the body is scaled by the pawn's height, and so is its hips' travel.
 	const float Height = bHasLooks ? Looks.Height : 1.0f;
-	const auto SetBack = [Height, Ahead](const FAnimMontageInstance& Playing, const UAnimSequence& PlayingAsset, int32 Pelvis, const FVector& PelvisStart)
+	double TotalWeight = 0.0;
+	const auto SetBack = [Height, Ahead, &TotalWeight](const FAnimMontageInstance& Playing, const UAnimSequence& PlayingAsset, int32 Pelvis, const FVector& PelvisStart)
 	{
 		const double Play = Playing.IsPlaying() ? Ahead * static_cast<double>(Playing.GetPlayRate()) : 0.0;
 		const double At = FMath::Clamp(static_cast<double>(Playing.GetPosition()) + Play, 0.0, static_cast<double>(PlayingAsset.GetPlayLength()));
@@ -2947,6 +2948,7 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 		{
 			Weight += (static_cast<double>(Blend.GetDesiredValue()) - Weight) * FMath::Min(1.0, Ahead / Remaining);
 		}
+		TotalWeight += Weight;
 		return FVector(-Travel.Y, Travel.X, 0.0) * Weight * Height;
 	};
 	FVector Sum = FVector::ZeroVector;
@@ -2959,6 +2961,13 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 	if (Out && MotionOutAsset.IsValid() && MotionOutPelvisBone != INDEX_NONE)
 	{
 		Sum += SetBack(*Out, *MotionOutAsset.Get(), MotionOutPelvisBone, MotionOutPelvisStart);
+	}
+	// The slot's pose shares out more than a whole between the two (a clip taken up again at full weight while the copy
+	// it replaced still fades): each counts its share of the pose, not all of its weight. Summed whole, the body was drawn
+	// a whole lunge behind its place and slid up to it (PC recording 2026-12-10, the last frames of every lunge).
+	if (TotalWeight > 1.0)
+	{
+		Sum /= TotalWeight;
 	}
 	return Sum;
 }
