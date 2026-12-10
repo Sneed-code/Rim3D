@@ -1075,7 +1075,11 @@ void UBodyCarrySubsystem::SetHands(FCarry& Carry, float Alpha)
 				for (int32 Side = 0; Side < 2; ++Side)
 				{
 					const FVector Hand = SeatWorld.TransformPosition(WristOf(Carry, Side) + Carry.Seat.Front * (3.0f / Unit));
-					const FVector Elbow = SeatWorld.TransformPosition(Carry.Seat.Elbow[Side]);
+					// The elbow out to its side and down by gravity (not down its spine: leaning far over, that put the
+					// elbows back by its hips, into the carried thighs).
+					const FVector OutSide = SeatWorld.TransformVectorNoScale(Side == 0 ? -Carry.Seat.Right : Carry.Seat.Right).GetSafeNormal();
+					const float CarrierSize = Carrier->GetBodyScale();
+					const FVector Elbow = Hand + (OutSide * 16.0f - FVector::UpVector * 22.0f) * CarrierSize;
 					if (Side == 1)
 					{
 						Anim->SetRightHandReach(Alpha, MeshWorld.InverseTransformPosition(Hand), MeshWorld.InverseTransformPosition(Elbow));
