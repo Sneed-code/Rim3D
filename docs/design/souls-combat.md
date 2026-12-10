@@ -529,8 +529,12 @@ up recovery and that there's no jankiness snapping or resetting and the movement
   attack was cut at its cancel point (75% of the recovery) and blended to the stance even standing still. With no key
   held it now sends the sim's own place (`UProtagonistSubsystem::OnBeforeStep`). (2) A clip whose animation ran out a few
   frames before the sim's clip ended was let go and taken up again blending in from nothing: the body leapt 1.9 m ahead
-  and slid back (the mace). It is now held on its last frame (rate 0) and a re-take shows at full weight at once
-  (`ASimPawnActor::UpdateMotionClip`).
+  and slid back (the mace). The cause: the motion montage's auto blend-out was turned off only after it started
+  playing, and the playing copy had already taken it, so every clip faded out 0.25 s before its animation's end (the
+  hand-keyed ones end right where the sim's clip does). The montage is now made, the blend-out turned off, then played;
+  it is held on its last frame (rate 0) while the sim's clip goes on, and a re-take shows at full weight at once
+  (`ASimPawnActor::UpdateMotionClip`). Recorded after: every lunge ends with the hips and hands moving smoothly into the
+  stance (no step over 12 cm a frame), the body exactly on its place.
 - **The hammer's lunge no longer leaves a red patch**: the ground slam drew the blood pool's decal; it now leaves a light
   scorch (`UFightSubsystem::SpawnGroundSlam`).
 - **Recording them** (`smoke.ps1 -Test duel -ExtraArgs '-DuelLunges'`): the duel recorder arms the player with each
