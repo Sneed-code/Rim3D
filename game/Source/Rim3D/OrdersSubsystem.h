@@ -382,6 +382,8 @@ private:
 		FString Category;
 		/** A floor (a Terrain def): PlaceBlueprintCommand lays a floor plan. */
 		bool bFloor = false;
+		/** A build-menu tool (window, fill in window, remove ceiling): marks cells instead of planning a building. */
+		bool bTool = false;
 		/** The research it still needs, in plain words; empty if it can be planned. */
 		FString Locked;
 		colony::DragShape Drag = colony::DragShape::Single;
@@ -535,6 +537,10 @@ private:
 	int32 MoveSizeY = 1;
 	/** The spawn menu's tool: the Build tool spawns the building built (SpawnThingCommand) instead of planning it. */
 	bool bInstantBuild = false;
+	/** The wall tool's "Add ceiling" tick (sneed 2026-12-10), on by default, C while a wall is in hand: rooms the walls
+	 *  close in get ceilings planned over them (the sim's AutoCeilingTool), as far as walls hold them up. */
+	bool bAddCeiling = true;
+	bool IsCeilingWallTool() const;
 	int32 InstantSizeX = 1;
 	int32 InstantSizeY = 1;
 	bool bSpawnMenuOpen = false;

@@ -32,6 +32,7 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
 
 #include <algorithm>
@@ -386,6 +387,19 @@ public:
         }
         const Position& at = jobs.things().registry().get<Position>(pawn);
         for (const auto& [index, kind] : jobs.designations().all()) {
+            if (kind == DesignationKind::RemoveCeiling && jobs.upperFloors() != nullptr) {
+                // Taken off from the level under it (sneed 2026-12-10): the job's cell is the one below the ceiling.
+                const CellPos column = jobs.map().cellAt(index);
+                const int level = jobs.upperFloors()->ceilingToRemove(column.x, column.y);
+                if (level <= 0 || level - 1 != at.level) {
+                    continue;
+                }
+                const CellPos cell{column.x, column.y, level - 1};
+                const float dx = static_cast<float>(cell.x) + 0.5f - at.x;
+                const float dy = static_cast<float>(cell.y) + 0.5f - at.y;
+                out.push_back(WorkCandidate{JobTarget{kNoEntity, cell}, dx * dx + dy * dy, 0, 0, false, CellPos{}});
+                continue;
+            }
             if (kind != DesignationKind::AddWindow && kind != DesignationKind::RemoveWindow) {
                 continue;
             }

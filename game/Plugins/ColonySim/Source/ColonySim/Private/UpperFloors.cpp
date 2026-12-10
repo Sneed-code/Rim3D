@@ -90,6 +90,34 @@ bool UpperFloors::lay(CellPos c, std::string* why) {
     return true;
 }
 
+int UpperFloors::ceilingToRemove(int x, int y) const {
+    for (int level = Map::kLevels - 1; level >= 1; --level) {
+        const CellPos c{x, y, level};
+        if (map_.upperFloor(c)) {
+            return whyNotRemove(c).empty() ? level : 0;
+        }
+    }
+    return 0;
+}
+
+std::string UpperFloors::whyNotMarkRemove(CellPos c, bool plannedCeiling) const {
+    if (!map_.inBounds(c) || c.level < 1) {
+        return "ceilings are on the levels above the ground";
+    }
+    if (plannedCeiling) {
+        return {};
+    }
+    if (!map_.upperFloor(c)) {
+        return "there is no ceiling there";
+    }
+    for (int level = c.level + 1; level < Map::kLevels; ++level) {
+        if (map_.upperFloor(CellPos{c.x, c.y, level})) {
+            return "take the ceiling above it off first";
+        }
+    }
+    return whyNotRemove(c);
+}
+
 bool UpperFloors::remove(CellPos c, std::string* why) {
     std::string reason = whyNotRemove(c);
     if (!reason.empty()) {

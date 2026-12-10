@@ -953,20 +953,20 @@ bool replayReadPriority(ReplayReader& r, const ReplayJson& j, const std::string&
 }
 
 
-// "kind": "Mine", "CutPlant", "HarvestPlant", "RemoveFloor", "AddWindow" or "RemoveWindow"; "None" (cancelling only) means every kind.
+// "kind": "Mine", "CutPlant", "HarvestPlant", "RemoveFloor", "AddWindow", "RemoveWindow" or "RemoveCeiling"; "None" (cancelling only) means every kind.
 bool replayReadDesignation(ReplayReader& r, const ReplayJson& j, const std::string& where, DesignationKind& out) {
     std::string name = designationKindName(out);
     if (!r.text(j, "kind", name, where)) {
         return false;
     }
     for (const DesignationKind k : {DesignationKind::None, DesignationKind::Mine, DesignationKind::CutPlant, DesignationKind::HarvestPlant, DesignationKind::RemoveFloor,
-                                    DesignationKind::AddWindow, DesignationKind::RemoveWindow}) {
+                                    DesignationKind::AddWindow, DesignationKind::RemoveWindow, DesignationKind::RemoveCeiling}) {
         if (name == designationKindName(k)) {
             out = k;
             return true;
         }
     }
-    return r.fail(where + ".kind must be None, Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow or RemoveWindow");
+    return r.fail(where + ".kind must be None, Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow, RemoveWindow or RemoveCeiling");
 }
 
 // "mode": "Count" (the default), "UntilHave" or "Forever"
@@ -1265,7 +1265,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             return false;
         }
         if (c.kind == DesignationKind::None) {
-            return r.fail(where + ".kind must be Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow or RemoveWindow");
+            return r.fail(where + ".kind must be Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow, RemoveWindow or RemoveCeiling");
         }
         if (const auto trees = j.find("treesOnly"); trees != j.end()) {
             if (!trees->is_boolean()) {

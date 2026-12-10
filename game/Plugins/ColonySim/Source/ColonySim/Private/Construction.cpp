@@ -258,6 +258,7 @@ bool Construction::replacesStuff(DefId def, DefId stuff, Entity old) const {
 }
 
 void Construction::indexSite(Entity site, bool add) {
+    ++siteChanges_;
     const ConstructionSite& s = things_.registry().get<ConstructionSite>(site);
     const CellRect rect = s.rect();
     auto& index = s.floor.valid() ? floorSiteAt_ : siteAt_;
@@ -290,6 +291,139 @@ bool Construction::roofCeilingPlannable(CellPos c, DefId roofStuff) const {
         return isUpperFloor(things_.registry().get<Thing>(planned).def);  // its ceiling is planned already
     }
     return whyNotBlueprint(ceiling, ceilingStuffFor(roofStuff), c, Rot4::North).empty();
+}
+
+namespace {
+constexpr size_t kCeilingRoomCells = 4096;  // a "room" bigger than this is open ground (64 x 64)
+}
+
+bool Construction::ceilingHolderAt(CellPos c) const {
+    if (!map_.inBounds(c)) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    if (const Entity built = map_.buildingAt(c); built != kNoEntity && reg.valid(built) && reg.all_of<Thing>(built) &&
+                                                 defs_.get(reg.get<Thing>(built).def).flag("building.holdsRoof")) {
+        return true;
+    }
+    const Entity site = buildingSiteAt(c);
+    return site != kNoEntity && defs_.get(reg.get<Thing>(site).def).flag("building.holdsRoof");
+}
+
+bool Construction::ceilingRingAt(CellPos c) const {
+    return ceilingHolderAt(c) || map_.passage(c) == Passage::Blocked;
+}
+
+std::vector<CellPos> Construction::ceilingRoomFrom(CellPos start) const {
+    std::vector<CellPos> room;
+    if (!map_.inBounds(start) || ceilingRingAt(start)) {
+        return room;
+    }
+    std::unordered_map<uint64_t, bool> seen;
+    room.push_back(start);
+    seen[constructionCellKey(start)] = true;
+    for (size_t i = 0; i < room.size(); ++i) {
+        const CellPos c = room[i];
+        constexpr int kDx[4] = {1, -1, 0, 0};
+        constexpr int kDy[4] = {0, 0, 1, -1};
+        for (int k = 0; k < 4; ++k) {
+            const CellPos n{c.x + kDx[k], c.y + kDy[k], c.level};
+            if (!map_.inBounds(n)) {
+                return {};  // out to the edge of the map: not closed in
+            }
+            if (seen.count(constructionCellKey(n)) != 0 || ceilingRingAt(n)) {
+                continue;
+            }
+            if (room.size() >= kCeilingRoomCells) {
+                return {};
+            }
+            seen[constructionCellKey(n)] = true;
+            room.push_back(n);
+        }
+    }
+    return room;
+}
+
+bool Construction::ceilingOverWalls(CellPos below) const {
+    if (!map_.inBounds(below)) {
+        return false;
+    }
+    if (ceilingHolderAt(below)) {
+        return true;
+    }
+    const uint64_t stamp = map_.buildingChanges() * 0x9E3779B97F4A7C15ull ^ siteChanges_ * 0xC2B2AE3D27D4EB4Full ^
+                           map_.rockChanges() * 0x165667B19E3779F9ull ^ map_.earthChanges() * 0x27D4EB2F165667C5ull ^
+                           map_.upperFloorChanges();
+    if (stamp != enclosedStamp_) {
+        enclosedCache_.clear();
+        enclosedStamp_ = stamp;
+    }
+    if (const auto it = enclosedCache_.find(constructionCellKey(below)); it != enclosedCache_.end()) {
+        return it->second;
+    }
+    if (map_.passage(below) == Passage::Blocked) {
+        return false;  // inside rock or a machine: not a wall's top
+    }
+    const std::vector<CellPos> room = ceilingRoomFrom(below);
+    if (room.empty()) {
+        enclosedCache_[constructionCellKey(below)] = false;
+        return false;
+    }
+    for (const CellPos& c : room) {
+        enclosedCache_[constructionCellKey(c)] = true;
+    }
+    return true;
+}
+
+int Construction::planCeilingsAround(CellPos wall, DefId stuff) {
+    const DefId ceiling = defs_.idOf("Things", "UpperFloor");
+    if (!ceiling.valid() || upperFloors_ == nullptr || !map_.inBounds(wall) || wall.level + 1 >= Map::kLevels) {
+        return 0;
+    }
+    // Every closed room beside the wall (a dividing wall can close two), then the ring of walls round each.
+    std::vector<CellPos> cells;
+    std::unordered_map<uint64_t, bool> taken;
+    const auto add = [&](CellPos c) {
+        if (taken.emplace(constructionCellKey(c), true).second) {
+            cells.push_back(c);
+        }
+    };
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos start{wall.x + dx, wall.y + dy, wall.level};
+            if (taken.count(constructionCellKey(start)) != 0) {
+                continue;
+            }
+            const std::vector<CellPos> room = ceilingRoomFrom(start);
+            for (const CellPos& c : room) {
+                add(c);
+            }
+            for (const CellPos& c : room) {
+                for (int ny = -1; ny <= 1; ++ny) {
+                    for (int nx = -1; nx <= 1; ++nx) {
+                        const CellPos n{c.x + nx, c.y + ny, c.level};
+                        if (ceilingHolderAt(n)) {
+                            add(n);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    std::sort(cells.begin(), cells.end(), [](const CellPos& a, const CellPos& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+    const DefId use = ceilingStuffFor(stuff);
+    int planned = 0;
+    for (const CellPos& c : cells) {
+        const CellPos up{c.x, c.y, c.level + 1};
+        if (map_.upperFloor(up) || buildingSiteAt(up) != kNoEntity) {
+            continue;
+        }
+        std::string ignored;
+        if (whyNotBlueprint(ceiling, use, up, Rot4::North).empty() && placeBlueprint(ceiling, use, up, Rot4::North, ignored) != kNoEntity) {
+            ++planned;
+        }
+    }
+    return planned;
 }
 
 bool Construction::isUpperFloor(DefId def) const {
@@ -495,6 +629,9 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 };
                 if (!upperFloors_->supportedOrPlanned(c, planned)) {
                     return upperFloors_->supportText();
+                }
+                if (!ceilingAnywhere_ && !ceilingOverWalls(CellPos{c.x, c.y, c.level - 1})) {
+                    return "a ceiling goes on top of walls: over a wall, or inside a room closed in by walls";
                 }
             } else if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(def) && !pitchedRoofs_->whyNotPlace(c).empty()) {
                 // A roof dragged straight onto walls (sneed 2026-12-09: "I can't build ceilings or roofs"): the ceiling
@@ -710,7 +847,9 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
             if (ceilingDef.valid() && map_.inBounds(link.high) && !map_.upperFloor(link.high) && buildingSiteAt(link.high) == kNoEntity &&
                 map_.buildingAt(link.high) == kNoEntity) {
                 std::string ignored;
+                ceilingAnywhere_ = true;
                 placeBlueprint(ceilingDef, ceilingStuffFor(stuff), link.high, Rot4::North, ignored);
+                ceilingAnywhere_ = false;
             }
         }
     }
@@ -1464,6 +1603,7 @@ void Construction::respawnGeysers() {
 }
 
 bool Construction::afterLoad(std::string& error) {
+    ++siteChanges_;
     siteAt_.clear();
     floorSiteAt_.clear();
     entt::registry& reg = things_.registry();

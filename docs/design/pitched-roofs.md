@@ -25,6 +25,17 @@ floors, with the two roofs. It is dragged out like a floor.
 - **Won't plan without support**: a ceiling plan with no holder in reach, built or planned, is refused ("nothing holds it
   up"). Planned walls count, so walls and ceiling can be planned together; builders leave the ceiling until the walls
   are up (`waitingForSupport`, as before).
+- **Only over walls** (sneed 2026-12-10: "ceilings can only be applied from the top of a wall"): the cell under a
+  ceiling must be a wall, column or door (built or planned) or lie inside a ring of them, rock or impassable buildings
+  (`Construction::ceilingOverWalls`: a flood fill of up to 4096 cells that must not reach the map edge; answers cached
+  until something is built, planned or dug). No overhangs over open ground. The landing stairs plan is exempt.
+- **Add ceiling** (sneed 2026-12-10): the wall tool's tick, on by default, C toggles it while a wall is in hand. After a
+  wall drag Unreal sends `AutoCeilingTool` (a BuildTool def, not on the menu) with a wall cell of the drag;
+  `Construction::planCeilingsAround` plans ceilings over every closed room touching it and over the walls round it.
+- **Remove ceiling** (`RemoveCeilingTool`, Structure tab, dragged Filled on the level the ceiling is on): a planned
+  ceiling is cancelled at once; a built one gets a `RemoveCeiling` designation on its ground cell (designations are
+  ground only; it means the column's top ceiling, `UpperFloors::ceilingToRemove`). A builder on the level under it does
+  RimWorld's remove-roof work (`RoomRules.roofWork`) through the window job (`WindowWork`); nothing is refunded.
 - **Floors** (the Floors menu) stay ground only.
 - **Stairs poke a hole**: no ceiling over stairs or a ladder (`Map::stairwell`), and when stairs are finished the ceiling
   over them is taken up and plans for it dropped. The stairwell's open air does not make the room above outdoors.

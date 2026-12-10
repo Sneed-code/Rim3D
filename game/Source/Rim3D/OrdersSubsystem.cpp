@@ -51,6 +51,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Windows.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
 
@@ -585,6 +586,7 @@ void UOrdersSubsystem::ReadBuildOptions()
 			Option.Label = OrdCapital(Entry.label);
 			Option.Category = Label;
 			Option.bFloor = Entry.floor;
+			Option.bTool = Entry.tool;
 			Option.Locked = UTF8_TO_TCHAR(Entry.locked.c_str());
 			Option.Drag = Entry.drag;
 			Option.SizeX = FMath::Max(1, Entry.sizeX);
@@ -1246,7 +1248,8 @@ void UOrdersSubsystem::FollowCeilingLevel(const USimSubsystem& Bridge)
 	}
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const bool bOverWalls = Tool == EOrderTool::Build && !bInstantBuild && BuildDef.valid() && IsOverseerActive() &&
-		(Sim.construction().isUpperFloor(BuildDef) || Sim.pitchedRoofs().isRoofTile(BuildDef));
+		(Sim.construction().isUpperFloor(BuildDef) || Sim.pitchedRoofs().isRoofTile(BuildDef) ||
+			colony::buildToolOf(Sim.defs(), Sim.defs().get(BuildDef).defName()) == colony::BuildTool::RemoveCeiling);
 	if (bOverWalls && CeilingViewFrom < 0 && Levels->GetViewLevel() == 0)
 	{
 		CeilingViewFrom = 0;
@@ -1604,6 +1607,17 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 	}
 }
 
+bool UOrdersSubsystem::IsCeilingWallTool() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (Tool != EOrderTool::Build || bInstantBuild || MoveThing != colony::kNoEntity || !BuildDef.valid() || !Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	const colony::Def& Def = Bridge->GetSim()->defs().get(BuildDef);
+	return Def.kind() == "Things" && Def.flag("building.holdsRoof") && Def.has("visual.link");  // the wall
+}
+
 bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colony::Rot4 Rot) const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -1640,6 +1654,12 @@ bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colon
 	const colony::Construction& Construction = Bridge->GetSim()->construction();
 	const colony::DefId Stuff = Def == BuildDef ? BuildStuff : colony::DefId();
 	const FBuildOption* Option = FindOption(Def);
+	if (Option && Option->bTool)
+	{
+		// A tool (window, remove ceiling) has no blueprint: the planner says whether the sim would take the mark.
+		const colony::Sim& Sim = *Bridge->GetSim();
+		return colony::BuildPlanner(Sim).preview(Sim.defs().get(Def).defName(), std::string(), Origin, Origin, Rot, colony::DragShape::Single).plannable > 0;
+	}
 	return Option && Option->bFloor ? Construction.whyNotFloorPlan(Def, Stuff, Origin).empty() : Construction.whyNotBlueprint(Def, Stuff, Origin, Rot).empty();
 }
 
@@ -1702,6 +1722,16 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Submit(colony::PlaceBlueprintCommand{DefName, StuffName, Origin, BuildRot});
 			}
 			const int32 Planned = CommandsSent - SentBefore;
+			if (Planned > 0 && bAddCeiling && IsCeilingWallTool() && !Origins.IsEmpty())
+			{
+				// "Add ceiling" (sneed 2026-12-10): after the walls, ceilings over any room they close in. Any wall cell of the
+				// drag touches the room it closes; the first and the middle one cover a drag that closes two.
+				Submit(colony::PlaceBlueprintCommand{"AutoCeilingTool", StuffName, Origins[Origins.Num() / 2], BuildRot});
+				if (Origins.Num() > 1)
+				{
+					Submit(colony::PlaceBlueprintCommand{"AutoCeilingTool", StuffName, Origins[0], BuildRot});
+				}
+			}
 			Say(Planned > 0 ? FString::Printf(TEXT("Planned %d x %s%s"), Planned, *OrdCapital(Bridge->GetSim()->defs().get(BuildDef).label()),
 					Skipped > 0 ? *FString::Printf(TEXT(" (%d cells blocked)"), Skipped) : TEXT(""))
 				: FString(TEXT("Can't build there")));
@@ -3598,6 +3628,7 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 			case colony::DesignationKind::CutPlant: Color = (bCut || bThisCell) ? &OrdCutColor : nullptr; break;
 			case colony::DesignationKind::HarvestPlant: Color = (bHarvest || bThisCell) ? &OrdHarvestColor : nullptr; break;
 			case colony::DesignationKind::RemoveFloor: Color = (bTakeDown || bThisCell) ? &OrdDeconstructColor : nullptr; break;
+			case colony::DesignationKind::RemoveCeiling: Color = (bTakeDown || bThisCell) ? &OrdDeconstructColor : nullptr; break;
 			default: break;
 		}
 		if (Color)
@@ -4185,7 +4216,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 	// Hotkeys: the letter in each tile's corner, while nothing is being typed, unless the selected thing has an order on that key.
 	if (!ImGui::GetIO().WantTextInput)
 	{
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		APlayerController* KeyPC = GetWorld()->GetFirstPlayerController();
+		if (KeyPC && IsCeilingWallTool() && KeyPC->WasInputKeyJustPressed(EKeys::C))
+		{
+			// With a wall in hand C ticks "Add ceiling" (sneed 2026-12-10) instead of picking the Window tile.
+			bAddCeiling = !bAddCeiling;
+			Say(bAddCeiling ? TEXT("Add ceiling: on (closed rooms get a ceiling)") : TEXT("Add ceiling: off"));
+		}
+		else if (APlayerController* PC = KeyPC)
 		{
 			const int32 KeyCount = FCString::Strlen(OrdTileKeys);
 			for (int32 Index = 0; Index < Tiles.Num() && Index < KeyCount; ++Index)
@@ -4486,6 +4524,12 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				if (ColonyHud::Button(TEXT("Turn (R)")))
 				{
 					RotateBuilding();
+				}
+				if (IsCeilingWallTool())
+				{
+					ImGui::SameLine(0.0f, 12.0f * Scale);
+					ImGui::Checkbox("Add ceiling (C)", &bAddCeiling);
+					ColonyHud::Tip(TEXT("Rooms these walls close in get a ceiling planned on top, as far as the walls hold it up"));
 				}
 				ImGui::EndGroup();
 
