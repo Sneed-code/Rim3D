@@ -48,10 +48,10 @@ namespace
 	 *  middle (a share of the shoulders' half width). */
 	constexpr float BodyCarryChestFront = 15.0f;
 	constexpr float BodyCarryWristDown = 19.0f;
-	constexpr float BodyCarryWristIn = 0.45f;
+	constexpr float BodyCarryWristIn = 0.75f;
 	// How far the backs press into each other where they meet hardest (cm; flesh gives that much), over all but the
 	// deepest 5% of the grid (a shoulder blade's tip, a strap): so they lie flush, with no daylight between.
-	constexpr float BodyCarryFitMargin = -0.8f;
+	constexpr float BodyCarryFitMargin = -1.2f;
 	constexpr float BodyCarryFitDeepShare = 0.05f;
 	// Moves of the fit after it has settled (it then holds still: the carried body never shifts on the back).
 	constexpr int32 BodyCarryFitSettle = 3;
@@ -61,11 +61,11 @@ namespace
 	constexpr float BodyCarryGlueSeconds = 0.35f;
 
 	// --- The carried pose. ---
-	/** The thighs out from the body (degrees of hip bend) and apart, the shins hanging out behind, the knee bend kept within
+	/** The thighs out behind (degrees off hanging straight down, by gravity) and apart, the shins hanging out behind, the knee bend kept within
 	 *  these (degrees), the feet pointed this much, the head back and to the side. */
-	constexpr float BodyCarryHipBend = 62.0f;
-	constexpr float BodyCarryLegsApart = 0.22f;
-	constexpr float BodyCarryShinOut = 0.9f;
+	constexpr float BodyCarryHipBend = 45.0f;
+	constexpr float BodyCarryLegsApart = 0.25f;
+	constexpr float BodyCarryShinOut = 0.35f;
 	constexpr float BodyCarryKneeMin = 15.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
@@ -296,7 +296,7 @@ namespace
 	}
 
 	/** All of a pawn's drawn back (its body, the clothes on it, a worn pack), in Seat's space. */
-	int32 BodyCarryReadBack(const ASimPawnActor& Pawn, bool bHips, const FTransform& Seat, TArray<FVector>& Out)
+	int32 BodyCarryReadBack(const ASimPawnActor& Pawn, bool bHips, const FTransform& Seat, TArray<FVector>& Out, TArray<FVector>* OutPacks = nullptr)
 	{
 		int32 Meshes = 0;
 		TInlineComponentArray<USkinnedMeshComponent*> Skinned(&Pawn);
@@ -311,9 +311,14 @@ namespace
 		Pawn.GetBackProps(Packs);
 		for (const UStaticMeshComponent* Pack : Packs)
 		{
+			const int32 Before = Out.Num();
 			if (Pack && BodyCarryShown(*Pack) && BodyCarryReadStatic(*Pack, Seat, Out))
 			{
 				++Meshes;
+				if (OutPacks)
+				{
+					OutPacks->Append(Out.GetData() + Before, Out.Num() - Before);
+				}
 			}
 		}
 		return Meshes;
@@ -416,7 +421,7 @@ bool UBodyCarrySubsystem::MakeSeat(const ASimPawnActor& Carrier, USkeletalMeshCo
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FVector Out1 = Side == 0 ? -Right : Right;
-		Seat.ShoulderTop[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Up * BodyCarryShoulderTop + Front * 2.0f) * Scale);
+		Seat.ShoulderTop[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Up * BodyCarryShoulderTop + Front * 2.0f + Out1 * 4.0f) * Scale);
 		Seat.Wrist[Side] = SeatWorld.InverseTransformPosition(Mid + Out1 * (Half * BodyCarryWristIn) + (Front * BodyCarryChestFront - Up * BodyCarryWristDown) * Scale);
 		Seat.Elbow[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Out1 * 14.0f + Front * 8.0f - Up * 24.0f) * Scale);
 	}
@@ -575,6 +580,8 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 	const FVector Z = FVector::ZAxisVector;   // its head
 	const FVector DownN = Down.GetSafeNormal(UE_SMALL_NUMBER, -Z);
 	const FVector SwayN = Sway.GetSafeNormal(UE_SMALL_NUMBER, DownN);
+	// Away from the carrier, level (square to gravity).
+	const FVector Away = (Y - DownN * FVector::DotProduct(Y, DownN)).GetSafeNormal(UE_SMALL_NUMBER, Y);
 
 	// The head: lolling a little back and to the side, and swaying a share of the hanging parts' swing.
 	{
@@ -599,15 +606,16 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 		const int32 Foot = Find(FootName[Side]);
 		const int32 Ball = Find(BallName[Side]);
 		const float Hip = FMath::DegreesToRadians(BodyCarryHipBend);
-		FVector ThighDir = (Y * FMath::Sin(Hip) - Z * FMath::Cos(Hip) + X * (Out1 * BodyCarryLegsApart)).GetSafeNormal() + (SwayN - DownN) * 0.3;
+		// Measured from gravity, not the torso: however the back is tipped, the thighs go out behind and down, never up.
+		FVector ThighDir = (Away * FMath::Sin(Hip) + DownN * FMath::Cos(Hip) + X * (Out1 * BodyCarryLegsApart)).GetSafeNormal() + (SwayN - DownN) * 0.3;
 		ThighDir.Y = FMath::Max(ThighDir.Y, 0.4 * ThighDir.Size());  // never swung back in under the carrier
 		ThighDir = ThighDir.GetSafeNormal();
 		Aim(Thigh, Calf, ThighDir);
 		// The knee bends the shin back behind the thigh; within a living knee's range.
 		const FVector Behind = FVector::CrossProduct(ThighDir, X).GetSafeNormal();
 		// The shins hang out behind, never swung in toward the carrier's running heels (sneed: limbs clip nothing).
-		FVector ShinWant = (SwayN + Y * BodyCarryShinOut).GetSafeNormal();
-		ShinWant.Y = FMath::Max(ShinWant.Y, 0.45);
+		FVector ShinWant = (SwayN + Away * BodyCarryShinOut).GetSafeNormal();
+		ShinWant.Y = FMath::Max(ShinWant.Y, 0.3);
 		ShinWant = ShinWant.GetSafeNormal();
 		float Knee = static_cast<float>(FMath::Atan2(FVector::DotProduct(ShinWant, Behind), FVector::DotProduct(ShinWant, ThighDir)));
 		Knee = FMath::Clamp(Knee, FMath::DegreesToRadians(BodyCarryKneeMin), FMath::DegreesToRadians(BodyCarryKneeMax));
@@ -677,7 +685,8 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	TArray<FVector> Theirs;
 	Mine.Reserve(40000);
 	Theirs.Reserve(40000);
-	if (BodyCarryReadBack(*Carrier, true, SeatWorld, Mine) == 0 || BodyCarryReadBack(*Carried, true, SeatWorld, Theirs) == 0)
+	TArray<FVector> PackPoints;
+	if (BodyCarryReadBack(*Carrier, true, SeatWorld, Mine, &PackPoints) == 0 || BodyCarryReadBack(*Carried, true, SeatWorld, Theirs) == 0)
 	{
 		return false;
 	}
@@ -725,6 +734,20 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 			MineBack[Cell] = FMath::Max(MineBack[Cell], static_cast<float>(FVector::DotProduct(P, BackDir)));
 		}
 	}
+	// With a pack on, the carried back lies on the pack: the gap that counts is over the pack's height (above it the carrier's
+	// shoulders are a pack's depth away, out of a back's reach).
+	int32 PackRowLow = RowsH;
+	int32 PackRowHigh = -1;
+	for (const FVector& P : PackPoints)
+	{
+		int32 Cell;
+		if (FVector::DotProduct(P, Seat.Up) >= Seat.PelvisHeight && CellOf(P, Cell))
+		{
+			PackRowLow = FMath::Min(PackRowLow, Cell / RowsS);
+			PackRowHigh = FMath::Max(PackRowHigh, Cell / RowsS);
+		}
+	}
+	const bool bPackRows = PackRowHigh >= PackRowLow;
 	// The carried body's chest is the pivot for a small tip about the carrier's side axis, so both backs lie flat together.
 	const FVector Pivot = SeatWorld.InverseTransformPosition(Body->GetBoneLocation(BodyCarryChest));
 	const double Margin = BodyCarryFitMargin / Seat.UnitCm;
@@ -775,7 +798,8 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 		for (int32 C = 0; C < RowsH * RowsS; ++C)
 		{
 			const double Across = LowS + (static_cast<double>(C % RowsS) + 0.5) * CellS;
-			if (MineBack[C] > -1.0e8f && TheirBack[C] < 1.0e8f && FMath::Abs(Across) < Middle)
+			const int32 Row = C / RowsS;
+			if (MineBack[C] > -1.0e8f && TheirBack[C] < 1.0e8f && FMath::Abs(Across) < Middle && (!bPackRows || (Row >= PackRowLow && Row <= PackRowHigh)))
 			{
 				GapSum += TheirBack[C] + Push - MineBack[C];
 				++GapCells;

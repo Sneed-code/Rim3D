@@ -59,6 +59,9 @@ namespace
 		float LegRoom = 1.0e6f;
 		float HeadRoom = 1.0e6f;
 		float ArmRoom = 1.0e6f;
+		FString LegWho;
+		FString HeadWho;
+		FString ArmWho;
 
 		void ResetPhase()
 		{
@@ -85,7 +88,8 @@ namespace
 	};
 
 	/** The least room (cm) between any of one pawn's limbs and any of another's, as capsules round the drawn bones. */
-	float CarrySmokeRoom(const ASimPawnActor& A, const TArray<FCarrySmokeLimb>& LimbsA, const ASimPawnActor& B, const TArray<FCarrySmokeLimb>& LimbsB)
+	float CarrySmokeRoom(const ASimPawnActor& A, const TArray<FCarrySmokeLimb>& LimbsA, const ASimPawnActor& B, const TArray<FCarrySmokeLimb>& LimbsB,
+		FString* OutWorst = nullptr)
 	{
 		const USkeletalMeshComponent* MeshA = HoldDraw::VisibleMesh(A);
 		const USkeletalMeshComponent* MeshB = HoldDraw::VisibleMesh(B);
@@ -112,7 +116,14 @@ namespace
 				FVector Pb;
 				FMath::SegmentDistToSegmentSafe(A1, A2, MeshB->GetSocketLocation(Lb.From), MeshB->GetSocketLocation(Lb.To), Pa, Pb);
 				const float Room = static_cast<float>(FVector::Dist(Pa, Pb)) - La.Radius * A.GetBodyScale() - Lb.Radius * B.GetBodyScale();
-				Least = FMath::Min(Least, Room);
+				if (Room < Least)
+				{
+					Least = Room;
+					if (OutWorst)
+					{
+						*OutWorst = FString::Printf(TEXT("%s-%s vs %s-%s"), La.From, La.To, Lb.From, Lb.To);
+					}
+				}
 			}
 		}
 		return Least;
@@ -211,10 +222,20 @@ void USmokeTestSubsystem::BuildCarryPhases()
 				{TEXT("upperarm_r"), TEXT("lowerarm_r"), 4.5f}, {TEXT("lowerarm_r"), TEXT("hand_r"), 3.5f}};
 			static const TArray<FCarrySmokeLimb> Head = {{TEXT("neck_01"), TEXT("head"), 9.0f}};
 			const ASimPawnActor& Them = *FriendActor();
-			State->LegRoom = FMath::Min(State->LegRoom, CarrySmokeRoom(Them, Legs, *Me, Legs));
-			State->LegRoom = FMath::Min(State->LegRoom, CarrySmokeRoom(Them, Legs, *Me, Arms));
-			State->HeadRoom = FMath::Min(State->HeadRoom, CarrySmokeRoom(Them, Head, *Me, Head));
-			State->ArmRoom = FMath::Min(State->ArmRoom, CarrySmokeRoom(Them, Arms, *Me, Head));
+			const auto Least = [&](float& Keep, FString& KeepWho, const TArray<FCarrySmokeLimb>& Mine, const TArray<FCarrySmokeLimb>& Theirs)
+			{
+				FString Who;
+				const float Room = CarrySmokeRoom(Them, Mine, *Me, Theirs, &Who);
+				if (Room < Keep)
+				{
+					Keep = Room;
+					KeepWho = Who;
+				}
+			};
+			Least(State->LegRoom, State->LegWho, Legs, Legs);
+			Least(State->LegRoom, State->LegWho, Legs, Arms);
+			Least(State->HeadRoom, State->HeadWho, Head, Head);
+			Least(State->ArmRoom, State->ArmWho, Arms, Head);
 		}
 		// Once the fit has settled and eased in (after a pack goes on it fits again first).
 		if (!Stats.bSettled)
@@ -251,7 +272,8 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		PhaseNumbers.Add(Name + TEXT("_head_room_cm"), State->HeadRoom);
 		if (State->LegRoom < 0.0f || State->HeadRoom < 0.0f || State->ArmRoom < 0.0f)
 		{
-			Fail(FString::Printf(TEXT("%s: a carried limb went into the carrier (legs %.1f, head %.1f, arms by head %.1f cm)"), *Name, State->LegRoom, State->HeadRoom, State->ArmRoom));
+			Fail(FString::Printf(TEXT("%s: a carried limb went into the carrier (legs %.1f [%s], head %.1f [%s], arms by head %.1f [%s] cm)"), *Name,
+				State->LegRoom, *State->LegWho, State->HeadRoom, *State->HeadWho, State->ArmRoom, *State->ArmWho));
 		}
 		PhaseNumbers.Add(Name + TEXT("_drift_cm"), State->MaxDrift);
 		PhaseNumbers.Add(Name + TEXT("_turn_deg"), State->MaxTurn);
