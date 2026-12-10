@@ -1,6 +1,18 @@
 # Status
 
-Updated 2026-12-09.
+Updated 2026-12-10.
+
+Three new mechs, gun range tools, clothes under armour (sneed, 2026-12-10; sim data, Unreal, Neon models; `monsters.md`
+"Juggernaut, sentinel and bastion", `gun-range.md`, `clothes-draw.md` "Clothes under armour"): **three new Remnant
+machines from sneed's concept art**, Neon high models rigged and animated: the **remnant juggernaut** (a gorilla-like
+brute with two hooked claws that knuckle-walks in and leaps the last metres; ours, on the centurion's frame with the
+tunneler's claws), the **remnant sentinel** (RimWorld's legionary: slim, long legs, a long needle launcher) and the
+**remnant bastion** (the centurion: a four-legged gun platform with a twin-barrelled charge blaster turret). They join
+the gun range's machines. **Gun range**: B's spawn menu now shows (the range hides the overseer's panels, and the menu
+was one of them, so it opened unseen); the build screen no longer draws stray fight and route lines from the player;
+**= opens a weapon picker** (pictures of every rack weapon, click one, Esc closes); **the mouse wheel never changes
+weapons**. **Clothes under armour are not drawn** where armour on a higher layer covers them (trousers under marine
+armour), still worn.
 
 Ceilings, roofs, stairs and climbing (sneed, 2026-12-09; sim, Unreal; `pitched-roofs.md`, `parkour.md`): **ceilings can
 be built**: every cell was red because the tool aimed at the ground, and a ceiling is the floor of the level above;
