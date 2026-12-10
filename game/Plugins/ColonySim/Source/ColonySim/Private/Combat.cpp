@@ -2809,6 +2809,42 @@ bool CombatSystem::setOffhand(Entity pawn, Entity item, std::string& why) {
     return false;
 }
 
+bool CombatSystem::equipOffhand(Entity pawn, Entity item, std::string& why) {
+    entt::registry& reg = things_.registry();
+    Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (gear == nullptr || !health_.tracks(pawn) || reg.get<Health>(pawn).dead) {
+        why = "that pawn can't hold anything";
+        return false;
+    }
+    if (!reg.valid(item) || !reg.all_of<Thing>(item) || reg.get<Thing>(item).category != ThingCategory::Item || !things_.spawned(item) ||
+        reg.all_of<EquippedBy>(item)) {
+        why = "that is not a weapon lying on the map";
+        return false;
+    }
+    if (!oneHandMelee(reg.get<Thing>(item).def)) {
+        why = "only a one-handed melee weapon goes in the off hand";
+        return false;
+    }
+    if (gear->weapon == kNoEntity || !reg.valid(gear->weapon) || !oneHandMelee(reg.get<Thing>(gear->weapon).def)) {
+        why = "dual wielding needs a one-handed melee weapon in the main hand";
+        return false;
+    }
+    if (offhand(pawn) != kNoEntity) {
+        why = "the off hand already holds a weapon";
+        return false;
+    }
+    if (oneArmed(pawn)) {
+        why = "a pawn missing an arm can't dual wield";
+        return false;
+    }
+    things_.despawn(item);
+    Gear& after = reg.get<Gear>(pawn);
+    after.inventory.push_back(item);
+    reg.emplace_or_replace<EquippedBy>(item, EquippedBy{pawn});
+    after.offhand = item;
+    return true;
+}
+
 void CombatSystem::stepOffhands() {
     entt::registry& reg = things_.registry();
     for (const auto [pawn, gear] : reg.view<Gear>().each()) {

@@ -6,6 +6,11 @@
 // poise-broken opponent, the hack and the impale at the downed and a blow at the corpse), and keeps every frame as a JPEG
 // plus one line of numbers per frame (where the hips, head, hand and feet of both fighters and the camera are, which clip
 // plays, what the sim says) in Saved/Smoke/duel/rec. Run it with -BENCHMARK -FPS=30 so every frame is 1/30 s of game time.
+//
+// -DuelLunges (sneed 2026-12-10: the lunges "reset at the end"): another script, the thrust (wheel click) of every weapon
+// kind (a one-handed sword, a mace, a two-handed sword, the zeushammer, two weapons dual wielded), each from standing and
+// walking in, with three seconds held still after it, so the frames and numbers show where the body ends up and whether
+// anything jumps back. The opponent stands and takes it. Extra columns: both feet and the left hand.
 
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
@@ -20,7 +25,7 @@ class USimSubsystem;
 class FDuelRecorder
 {
 public:
-	explicit FDuelRecorder(const FString& InFolder);
+	explicit FDuelRecorder(const FString& InFolder, bool bInLunges = false);
 	~FDuelRecorder();
 
 	/** One frame of the script and of the recording. True once the script has run out. */
@@ -41,6 +46,8 @@ private:
 		HealFoe,     // the opponent back to full health
 		Mark,        // a label in the log
 		RunAt,       // hold sprint and W, and once within Arg metres of the opponent press attack for Hold seconds (at most 3 s)
+		Arm,         // -DuelLunges: the weapons in Label ("A" or "A+B", Things defNames) in your hands, no shield, both set 5 m apart
+		ThrustAt,    // -DuelLunges: walk in (W) until within Arg metres, press the thrust; Hold > 0 keeps walking that long after
 	};
 	struct FStep
 	{
@@ -82,4 +89,8 @@ private:
 	colony::Entity MeId = colony::kNoEntity;
 	colony::Entity FoeId = colony::kNoEntity;
 	FString SimNotes;  // what the sim said since the last frame: refused orders, swings, hits
+	bool bLunges = false;
+	float ThrustUntil = -1.0f;
+	float ThrustWithin = 0.0f;
+	float ThrustWalkOn = 0.0f;
 };

@@ -77,8 +77,87 @@ namespace
 	}
 }
 
-FDuelRecorder::FDuelRecorder(const FString& InFolder)
+namespace
+{
+	/** -DuelLunges: Label's weapons ("A" or "A+B") in the player's hands, no shield, the player and the opponent 5 m apart
+	 *  facing each other, both still. Straight in the sim, between steps, as the duel's own setup is. */
+	void LunArm(UWorld* World, USimSubsystem& Bridge, colony::Sim& Sim, colony::Entity Me, colony::Entity Foe, const FString& Label, TArray<FString>& Notes)
+	{
+		entt::registry& Reg = Sim.things().registry();
+		if (!Reg.valid(Me) || !Reg.valid(Foe) || !Reg.all_of<colony::Position>(Me) || !Reg.all_of<colony::Position>(Foe))
+		{
+			return;
+		}
+		colony::Position& MeAt = Reg.get<colony::Position>(Me);
+		const colony::CellPos Cell{static_cast<int>(MeAt.x), static_cast<int>(MeAt.y), MeAt.level};
+		std::string Why;
+		// The shield off and away; the weapons held now go too.
+		if (const colony::Gear* Gear = Reg.try_get<colony::Gear>(Me))
+		{
+			const std::vector<colony::Entity> Worn = Gear->apparel;
+			for (const colony::Entity Piece : Worn)
+			{
+				if (Sim.defs().get(Reg.get<colony::Thing>(Piece).def).defName().find("Shield") != std::string::npos)
+				{
+					Sim.apparel().takeOff(Me, Piece, Why);
+				}
+			}
+		}
+		if (colony::Gear* Gear = Reg.try_get<colony::Gear>(Me))
+		{
+			Gear->offhand = colony::kNoEntity;
+			const std::vector<colony::Entity> Held = {Gear->weapon};
+			for (const colony::Entity Item : Held)
+			{
+				if (Item != colony::kNoEntity)
+				{
+					Sim.combat().unequip(Me, Item);
+				}
+			}
+		}
+		TArray<FString> Defs;
+		Label.ParseIntoArray(Defs, TEXT("+"));
+		for (int32 i = 0; i < Defs.Num(); ++i)
+		{
+			const colony::Entity Item = Sim.things().spawn(TCHAR_TO_UTF8(*Defs[i]), Cell);
+			const bool bOk = Item != colony::kNoEntity && (i == 0 ? Sim.combat().equip(Me, Item, &Why) : Sim.combat().equipOffhand(Me, Item, Why));
+			if (!bOk)
+			{
+				Notes.Add(FString::Printf(TEXT("duel lunges: could not arm %s: %s"), *Defs[i], UTF8_TO_TCHAR(Why.c_str())));
+			}
+		}
+		// Set apart: you 5 m west of the opponent, both facing along the line.
+		colony::Position& FoeAt = Reg.get<colony::Position>(Foe);
+		MeAt.x = FoeAt.x - 5.0f;
+		MeAt.y = FoeAt.y;
+		for (const colony::Entity Who : {Me, Foe})
+		{
+			if (colony::Mover* Still = Reg.try_get<colony::Mover>(Who))
+			{
+				Still->path.clear();
+				Still->vx = 0.0f;
+				Still->vy = 0.0f;
+			}
+			if (colony::Posture* Facing = Reg.try_get<colony::Posture>(Who))
+			{
+				Facing->facingX = Who == Me ? 1.0f : -1.0f;
+				Facing->facingY = 0.0f;
+			}
+		}
+		if (UProtagonistSubsystem* Protagonist = World->GetSubsystem<UProtagonistSubsystem>())
+		{
+			if (AProtagonistPawn* Body = Protagonist->GetBody())
+			{
+				Body->SetSimPosition(FVector2D(MeAt.x, MeAt.y));
+			}
+		}
+		Notes.Add(FString::Printf(TEXT("duel lunges: armed %s"), *Label));
+	}
+}
+
+FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges)
 	: Folder(InFolder)
+	, bLunges(bInLunges)
 {
 	IFileManager::Get().DeleteDirectory(*Folder, false, true);
 	IFileManager::Get().MakeDirectory(*Folder, true);
@@ -96,6 +175,30 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder)
 	{
 		Steps.Add({At, Op, Key, Arg, FString(Text)});
 	};
+	if (bLunges)
+	{
+		// Each weapon kind: armed and set apart, a thrust from standing 3 m off, held still 3 s; set apart again, a thrust
+		// walking in, walking on 1 s, held still 3 s.
+		const TCHAR* Sets[] = {TEXT("Melee_Gladius"), TEXT("Melee_Mace"), TEXT("Melee_Longsword"), TEXT("Melee_Zeushammer"), TEXT("Melee_Gladius+Melee_Mace")};
+		float T = 0.3f;
+		for (const TCHAR* Set : Sets)
+		{
+			for (int32 Walk = 0; Walk < 2; ++Walk)
+			{
+				Steps.Add({T, EOp::Arm, FKey(), 0.0f, FString(Set)});
+				Add(T + 0.05f, EOp::HealFoe);
+				Steps.Add({T + 1.0f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_%s"), Set, Walk ? TEXT("walking") : TEXT("standing"))});
+				FStep In{T + 1.0f, EOp::ThrustAt, FKey(), Walk ? 3.6f : 4.9f, FString()};
+				In.Hold = Walk ? 1.0f : 0.0f;
+				Steps.Add(In);
+				T += 6.5f;
+			}
+		}
+		Add(T, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+		Add(T + 0.1f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+	}
+	else
+	{
 	Add(0.2f, EOp::Mark, FKey(), 0.0f, TEXT("lock_on"));
 	Add(0.3f, EOp::Tap, Lock, 0.1f);
 	Add(0.6f, EOp::Mark, FKey(), 0.0f, TEXT("walk_in"));
@@ -153,10 +256,12 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder)
 	Add(52.5f, EOp::Tap, Attack, 0.08f);
 	Add(54.1f, EOp::Tap, Attack, 0.08f);
 	Add(56.5f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+	}
 	Lines.Add(TEXT("frame,t,step,label,me_x,me_y,me_z,me_pel_x,me_pel_y,me_pel_z,me_head_x,me_head_y,me_head_z,me_hand_x,me_hand_y,me_hand_z,")
 		TEXT("me_footl_z,me_footr_z,me_clip,me_kind,me_phase,me_sim_x,me_sim_y,me_jump_h,foe_pel_x,foe_pel_y,foe_pel_z,foe_clip,foe_kind,foe_phase,")
 		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage,")
-		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,foe_impale_kills,sim"));
+		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,foe_impale_kills,sim,")
+		TEXT("me_footl_x,me_footl_y,me_footr_x,me_footr_y,me_handl_x,me_handl_y,me_handl_z,me_yaw,me_offhand"));
 }
 
 FDuelRecorder::~FDuelRecorder()
@@ -282,6 +387,15 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				Press(World, Rim3DKeys::Get(ERim3DAction::Sprint), true);
 				Press(World, Forward, true);
 				break;
+			case EOp::Arm:
+				LunArm(World, Bridge, Sim, Me, Foe, Step.Label, Notes);
+				break;
+			case EOp::ThrustAt:
+				ThrustWithin = Step.Arg;
+				ThrustWalkOn = Step.Hold;
+				ThrustUntil = Clock + 3.0f;
+				Press(World, Forward, true);
+				break;
 			case EOp::BreakPoise:
 				if (Sim.things().spawned(Foe))
 				{
@@ -333,6 +447,36 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 		Releases.Add({Clock + RunHold + 0.15f, Rim3DKeys::Get(ERim3DAction::Sprint)});
 		Releases.Add({Clock + RunHold + 0.15f, Forward});
 		RunUntil = -1.0f;
+	}
+	if (ThrustUntil >= 0.0f && (Apart <= ThrustWithin || Clock > ThrustUntil))
+	{
+		if (Clock <= ThrustUntil)
+		{
+			Press(World, Rim3DKeys::Get(ERim3DAction::Thrust), true);
+			Releases.Add({Clock + 0.08f, Rim3DKeys::Get(ERim3DAction::Thrust)});
+		}
+		if (ThrustWalkOn > 0.0f)
+		{
+			Releases.Add({Clock + ThrustWalkOn, Forward});
+		}
+		else
+		{
+			Press(World, Forward, false);
+		}
+		ThrustUntil = -1.0f;
+	}
+	if (bLunges && Sim.things().spawned(Foe))
+	{
+		// The opponent stands and takes it: no blows of its own, no walking in.
+		entt::registry& Reg = Sim.things().registry();
+		colony::Melee& Calm = Reg.get_or_emplace<colony::Melee>(Foe);
+		Calm.attackAfter = std::max<int64_t>(Calm.attackAfter, Sim.time().steps + 30);
+		if (colony::Mover* Still = Reg.try_get<colony::Mover>(Foe))
+		{
+			Still->path.clear();
+			Still->vx = 0.0f;
+			Still->vy = 0.0f;
+		}
 	}
 	if (FoeView && !FoeView->dead && Sim.things().spawned(Foe) && Clock - LastBlowAt > 0.25f)
 	{
@@ -429,6 +573,9 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 			Reg.valid(Foe) && (Reg.all_of<colony::Blocking>(Foe) || Sim.melee().blocking(Foe)) ? 1 : 0,
 			Body ? Body->GetSimPosition().X : 0.0, Body ? Body->GetSimPosition().Y : 0.0,
 			Reg.valid(Me) && Reg.valid(Foe) && Sim.melee().impaleKills(Me, Foe) ? 1 : 0, *Said.TrimEnd());
+		const FVector HandL = DuelRecBone(MeActor, FName(TEXT("hand_l")));
+		Lines.Last() += FString::Printf(TEXT(",%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d"), FootL.X, FootL.Y, FootR.X, FootR.Y, HandL.X, HandL.Y, HandL.Z,
+			MeActor ? MeActor->GetActorRotation().Yaw : 0.0, MeView && MeView->offhand.valid() ? 1 : 0);
 	}
 	++Frames;
 	if (Next >= Steps.Num())
