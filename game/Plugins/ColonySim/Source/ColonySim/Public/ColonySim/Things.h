@@ -6,6 +6,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Solids.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -248,6 +249,17 @@ public:
     // events; null (the default) reports nothing. The sim points it at its event list.
     void setEventLog(std::vector<Event>* events) { events_ = events; }
 
+    // Puts a spawned building's solid shape on the map's solid layer as it stands now (docs/design/solids.md), or lying
+    // where it fell when it is Toppled; takes it off when the def has none. Spawning and relinking do this; the topple
+    // and upright code call it after changing Toppled.
+    void attachSolid(Entity thing);
+    // The def's solid shape (made once per def).
+    const SolidShape& solidShape(DefId def) const;
+    // A building's solid hulls on the map: corners as x, y, z triples (map metres, z above its floor), standing or lying as
+    // `lying` says (null: standing); (cx, cy) its centre. False for a thing with no solid shape.
+    bool solidHullsOnMap(Entity thing, const Toppled* lying, std::vector<std::vector<float>>& hulls, float& cx, float& cy) const;
+    std::vector<SolidPlate> solidPlatesOnMap(Entity thing, const Toppled* lying) const;
+
     bool exists(Entity thing) const { return registry_.valid(thing); }
     bool spawned(Entity thing) const { return registry_.valid(thing) && registry_.all_of<Position>(thing); }
     // Number of things that exist, spawned or not.
@@ -264,6 +276,8 @@ private:
     // Items per cell, by packed cell key. Looked up only, never iterated (its order is not fixed).
     std::unordered_map<uint64_t, std::vector<Entity>> itemsAt_;
     uint64_t itemChanges_ = 0;
+    mutable std::vector<SolidShape> solidShapes_;   // by def id, made on first use
+    mutable std::vector<uint8_t> solidShapeMade_;
 
     void indexItem(Entity thing, CellPos cell, bool add);
     bool standsOnFlowingWater(Entity thing) const;  // def flag `building.onFlowingWater`: a watermill

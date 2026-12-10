@@ -9,6 +9,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
@@ -21,6 +22,23 @@
 #include <cmath>
 
 namespace colony {
+
+namespace {
+// Whose solid shape stands in a cell: the building on it, else the first whose plates reach into it (one fallen over it).
+Entity moveSolidOwner(const Map& map, CellPos c) {
+    const std::vector<int>& plates = map.solids().platesInCell(c);
+    if (plates.empty()) {
+        return kNoEntity;
+    }
+    const Entity on = map.buildingAt(c);
+    for (const int index : plates) {
+        if (map.solids().plate(index).building == on) {
+            return on;
+        }
+    }
+    return map.solids().plate(plates.front()).building;
+}
+}  // namespace
 
 namespace {
 
@@ -622,6 +640,20 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
 
         const bool ghost = mover.ghostSteps > 0;
 
+        // Solid shapes (docs/design/solids.md): kept off like walls, except the building its walk ends in (the bed it lies
+        // down in, the hopper it fills) and furniture its route has to cross (a cell nobody can stand in on the only way,
+        // climbed over as RimWorld's pawns walk over tables). A body already inside one (got up from a bed, a table fell on
+        // it) walks out.
+        const bool solidsHere = map.solids().any(a.level);
+        Entity passA = kNoEntity;
+        Entity passB = kNoEntity;
+        if (solidsHere && walking) {
+            passA = moveSolidOwner(map, mover.path.back());
+            if (map.solids().cellState(mover.path[mover.next]) == SolidCell::Full) {
+                passB = moveSolidOwner(map, mover.path[mover.next]);
+            }
+        }
+
         // Tree trunks near it: solid posts it steers round like a pawn standing still, and never walks into.
         MoveTrunk trunks[kMoveMaxTrunks];
         int trunkCount = 0;
@@ -751,6 +783,13 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 }
             }
         }
+        if (roomy && solidsHere && map.solids().hits(a.x, a.y, kMoveRoomyReach + kPawnRadius * kSolidBodyShare, a.level)) {
+            roomy = false;
+        }
+        const auto fitsAhead = [&](float tx, float ty) {
+            return pawnFitsCells(map, tx, ty, kPawnRadius, a.level) &&
+                   (!solidsHere || solidsClearFrom(map, a.x, a.y, tx, ty, kPawnRadius, a.level, passA, passB));
+        };
 
         // The cost of a candidate is its distance from the wanted velocity plus penalties that are never
         // negative, so they are tried in the order of their turn penalty (the least their cost can be)
@@ -807,8 +846,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             // it braked from there, so it never builds up speed it can't lose before a wall.
             const float speed = std::sqrt(nvx * nvx + nvy * nvy);
             const float rest = 1.0f + 0.5f * speed / accel;
-            if (!roomy && (!pawnFitsAt(map, a.x + nvx, a.y + nvy, kPawnRadius, a.level) ||
-                           !pawnFitsAt(map, a.x + nvx * rest, a.y + nvy * rest, kPawnRadius, a.level))) {
+            if (!roomy && (!fitsAhead(a.x + nvx, a.y + nvy) || !fitsAhead(a.x + nvx * rest, a.y + nvy * rest))) {
                 cost += kMoveWallPenalty;
             }
             if (!ghost) {
@@ -890,6 +928,18 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         // Trunks are solid (docs/design/structure-damage.md): never into the bark.
         slideOffTrunks(bestVx, bestVy);
         slideOffWrecks(bestVx, bestVy);
+        // Nor into a building's solid shape: the part of the step going in is taken off along its outline.
+        if (solidsHere && (bestVx != 0.0f || bestVy != 0.0f)) {
+            float toX = a.x + bestVx;
+            float toY = a.y + bestVy;
+            if (map.solids().pushOut(a.x, a.y, toX, toY, kPawnRadius * kSolidBodyShare, a.level, passA, passB)) {
+                bestVx = toX - a.x;
+                bestVy = toY - a.y;
+            } else {
+                bestVx = 0.0f;
+                bestVy = 0.0f;
+            }
+        }
         // The wall costs only steer, so a pawn squeezed by others (or walking through them) could still be pushed into a
         // wall's cell and be shut in there for good, starving (found by the year run). Never into a cell it cannot stand in:
         // keep the part along one axis that stays out, else stand still.
@@ -939,7 +989,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             if (mover.blockedSteps == kMoveWallCheckAfter && !mover.arrived() && mover.path[mover.next].level == a.level) {
                 const CellPos wp = mover.path[mover.next];
                 walledOff = !map.walkable(wp) || !straightWalkIsClear(map, a.x, a.y, static_cast<float>(wp.x) + 0.5f,
-                                                                      static_cast<float>(wp.y) + 0.5f, kMoveWallCheckRadius, a.level);
+                                                                      static_cast<float>(wp.y) + 0.5f, kMoveWallCheckRadius, a.level,
+                                                                      /*solids=*/false);
             }
             if (mover.heldSteps >= kMoveGiveUpAfter || walledOff) {
                 mover.path.clear();

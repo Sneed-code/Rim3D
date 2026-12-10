@@ -1447,7 +1447,7 @@ namespace
 			{TEXT("RemoveRoofs"), TEXT("removing the roof")}, {TEXT("ConstructFinishFrames"), TEXT("constructing")},
 			{TEXT("ConstructDeliverResources"), TEXT("bringing materials for")}, {TEXT("Deconstruct"), TEXT("deconstructing")},
 			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("Earthworks"), TEXT("digging")},
-			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
+			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("UprightBuildings"), TEXT("standing up")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
 			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
 			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("Strip"), TEXT("stripping")},
 			{TEXT("Refuel"), TEXT("refuelling")}, {TEXT("LoadPods"), TEXT("loading")}, {TEXT("CleanFilth"), TEXT("cleaning")},

@@ -321,6 +321,7 @@ bool Things::spawnAt(Entity thing, CellPos cell, Rot4 rot) {
     footprint->origin = cell;
     footprint->rotation = rot;
     linkLevels(thing);
+    attachSolid(thing);
     const Thing* built = registry_.try_get<Thing>(thing);
     const bool conform = built != nullptr && built->def.valid() && groundFitOf(defs_->get(built->def)) == GroundFit::Conform;
     if (!onWater && !conform) {
@@ -359,6 +360,7 @@ bool Things::relink(Entity thing) {
     }
     placeFootprint(thing, rect, *footprint);
     linkLevels(thing);
+    attachSolid(thing);
     return true;
 }
 
@@ -375,6 +377,7 @@ void Things::despawn(Entity thing) {
             }
         }
         map_.removeLevelLinks(thing);
+        map_.solids().clear(thing, map_);
     }
     if (registry_.all_of<StackCount>(thing)) {
         indexItem(thing, cellOf(registry_.get<Position>(thing)), false);
@@ -382,6 +385,93 @@ void Things::despawn(Entity thing) {
     const CellPos was = cellOf(registry_.get<Position>(thing));
     registry_.remove<Position>(thing);
     report(EventType::ThingDespawned, thing, was);  // the cell it left (a building's origin cell, an item's own)
+}
+
+const SolidShape& Things::solidShape(DefId def) const {
+    static const SolidShape none;
+    if (!def.valid() || def.value >= defs_->size()) {
+        return none;
+    }
+    if (solidShapes_.size() < defs_->size()) {
+        solidShapes_.resize(defs_->size());
+        solidShapeMade_.resize(defs_->size(), 0);
+    }
+    if (solidShapeMade_[def.value] == 0) {
+        solidShapes_[def.value] = solidShapeOf(*defs_, defs_->get(def));
+        solidShapeMade_[def.value] = 1;
+    }
+    return solidShapes_[def.value];
+}
+
+bool Things::solidHullsOnMap(Entity thing, const Toppled* lying, std::vector<std::vector<float>>& hulls, float& cx, float& cy) const {
+    hulls.clear();
+    const Footprint* footprint = registry_.try_get<Footprint>(thing);
+    const Thing* t = registry_.try_get<Thing>(thing);
+    if (footprint == nullptr || t == nullptr) {
+        return false;
+    }
+    const SolidShape& shape = solidShape(t->def);
+    if (shape.hulls.empty()) {
+        return false;
+    }
+    const CellRect rect = footprint->rect();
+    cx = static_cast<float>(rect.minX) + 0.5f * static_cast<float>(rect.sizeX);
+    cy = static_cast<float>(rect.minY) + 0.5f * static_cast<float>(rect.sizeY);
+    hulls.reserve(shape.hulls.size());
+    for (const SolidHull& hull : shape.hulls) {
+        std::vector<float> placed(hull.xyz.begin(), hull.xyz.end());
+        for (size_t i = 0; i + 2 < placed.size(); i += 3) {
+            // Turned as Unreal turns the model (BuildingSubsystem: yaw 90 per quarter, +x towards +y), then put at the centre.
+            const float lx = placed[i];
+            const float ly = placed[i + 1];
+            float x = lx;
+            float y = ly;
+            switch (footprint->rotation) {
+                case Rot4::East: x = -ly; y = lx; break;
+                case Rot4::South: x = -lx; y = -ly; break;
+                case Rot4::West: x = ly; y = -lx; break;
+                case Rot4::North: break;
+            }
+            x += cx;
+            y += cy;
+            float z = placed[i + 2];
+            if (lying != nullptr) {
+                solidToppleTurn(*lying, cx, cy, x, y, z);
+            }
+            placed[i] = x;
+            placed[i + 1] = y;
+            placed[i + 2] = z;
+        }
+        hulls.push_back(std::move(placed));
+    }
+    return true;
+}
+
+std::vector<SolidPlate> Things::solidPlatesOnMap(Entity thing, const Toppled* lying) const {
+    std::vector<SolidPlate> plates;
+    std::vector<std::vector<float>> hulls;
+    float cx = 0.0f;
+    float cy = 0.0f;
+    if (!solidHullsOnMap(thing, lying, hulls, cx, cy)) {
+        return plates;
+    }
+    const int level = registry_.get<Footprint>(thing).rect().level;
+    for (const std::vector<float>& hull : hulls) {
+        SolidPlate plate;
+        if (solidPlateFromPoints(hull.data(), hull.size() / 3, plate)) {
+            plate.level = static_cast<int8_t>(level);
+            plates.push_back(plate);
+        }
+    }
+    return plates;
+}
+
+void Things::attachSolid(Entity thing) {
+    std::vector<SolidPlate> plates = solidPlatesOnMap(thing, registry_.try_get<Toppled>(thing));
+    if (plates.empty() && map_.solids().platesOf(thing).empty()) {
+        return;
+    }
+    map_.solids().set(thing, std::move(plates), map_);
 }
 
 void Things::indexItem(Entity thing, CellPos cell, bool add) {
