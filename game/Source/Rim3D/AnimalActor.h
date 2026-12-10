@@ -206,7 +206,20 @@ private:
 	float FieldDebt = 0.0f;
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	int32 Flinches = 0;
+	/**
+	 * A dead animal falls limp (sneed 2026-12-10: "animals ragdoll when died but have weight"): the wreck's ragdoll on its
+	 * physics asset (art step animal-ragdolls), weighed as the sim says (race.massKg), with no sparks and no parts thrown.
+	 * Lifted (a carry), it stops and the old dead pose draws it. False when it is no carcass or has no physics bodies.
+	 */
+	bool UpdateCarcass(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bTeleported);
+	void StopCarcassRagdoll();
+	/** Tried once per death: a carcass without physics bodies isn't tried again every frame. */
+	bool bCarcassTried = false;
+	/** The ragdoll is a limp animal, not steel: no 240 kg push share, softer damping. */
+	bool bCarcass = false;
 public:
+	/** Whether a dead animal lies as a ragdoll now (smoke tests). */
+	bool IsCarcassRagdoll() const { return bCarcass && bWreckRagdoll; }
 	FLinearColor GetChitinColour() const { return ChitinColour; }
 	bool IsChitinTinted() const { return bChitinTinted; }
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */

@@ -372,6 +372,11 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			FieldFx->AddFieldBubble(Location + FVector(0.0, 0.0, 70.0), RadiusCm, DeltaTime, FieldDebt);
 		}
 	}
+	// A dead animal goes limp on its physics bodies, as heavy as it is (UpdateCarcass).
+	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	{
+		return;
+	}
 	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
 	// insect the same, its limbs and wings thrown off in ichor.
 	if ((Now.lifeStage < 0 || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
@@ -1117,9 +1122,10 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		if (Instance && Instance->IsInstanceSimulatingPhysics())
 		{
 			++Simulating;
-			// Heavy steel: damped like a limp body, swept so a thrown part can't pass through the thin slab.
-			Instance->LinearDamping = FMath::Max(Instance->LinearDamping, 0.15f);
-			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, 1.5f);
+			// Heavy steel: damped like a limp body, swept so a thrown part can't pass through the thin slab. A carcass is
+			// floppier and settles quicker.
+			Instance->LinearDamping = FMath::Max(Instance->LinearDamping, bCarcass ? 0.3f : 0.15f);
+			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, bCarcass ? 3.0f : 1.5f);
 			Instance->UpdateDampingProperties();
 			Instance->SetUseCCD(true);
 		}
@@ -1172,7 +1178,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 					Instance->SetMassOverride(Instance->GetBodyMass() * Kg / AssetKg, true);
 				}
 			}
-			WreckShare = FMath::Clamp(240.0f / Kg, 0.1f, 3.0f);
+			WreckShare = bCarcass ? 1.0f : FMath::Clamp(240.0f / Kg, 0.1f, 3.0f);
 			WreckMassShare = WreckShare;
 		}
 	}
@@ -1355,6 +1361,70 @@ void ASimAnimalActor::EndWreckRagdoll()
 	Body->SetRelativeTransform(WreckBodyRelative);
 	Body->SetVisibility(false);
 	Body->SetCastShadow(false);
+	if (WreckFloor)
+	{
+		WreckFloor->DestroyComponent();
+		WreckFloor = nullptr;
+	}
+}
+
+bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bTeleported)
+{
+	const bool bCarried = Now.carriedBy != colony::kNoEntity;
+	if (!Now.dead || bCarried)
+	{
+		if (bCarcass && bWreckRagdoll)
+		{
+			StopCarcassRagdoll();
+		}
+		// Set down after a carry, it falls limp again.
+		bCarcassTried = false;
+		return false;
+	}
+	if (!bCarcassTried)
+	{
+		bCarcassTried = true;
+		const bool bSeenDying = !bTeleported && bPoseSet;
+		if (!bSeenDying && Model.bHasDeath && Model.Death)
+		{
+			// Already dead when first seen (a load): it starts from where its death clip leaves it, so it doesn't drop from
+			// standing.
+			Body->SetAnimation(Model.Death);
+			Body->SetPosition(Model.Death->GetPlayLength(), false);
+			Body->TickAnimation(0.0f, false);
+			Body->RefreshBoneTransforms();
+		}
+		bCarcass = true;
+		// It slumps a little sideways as it goes, faster when it was running.
+		const FVector Way = FRotator(0.0f, Yaw + (FMath::RandBool() ? 90.0f : -90.0f), 0.0f).Vector();
+		const FVector Run(Now.vx * colony::kStepsPerRealSecondAt1x * 100.0f, Now.vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
+		const FVector Push = bSeenDying ? Way * FMath::FRandRange(30.0f, 70.0f) + Run.GetClampedToMaxSize(400.0f) * 0.6f : FVector::ZeroVector;
+		if (!StartWreckRagdoll(Bridge, Push))
+		{
+			bCarcass = false;
+			return false;
+		}
+	}
+	if (!bWreckRagdoll)
+	{
+		return false;
+	}
+	UpdateWreckRagdoll(Bridge, GameDelta);
+	return true;
+}
+
+void ASimAnimalActor::StopCarcassRagdoll()
+{
+	bWreckRagdoll = false;
+	bWreckAsleep = false;
+	bCarcass = false;
+	Root->TransformUpdated.RemoveAll(this);
+	Body->SetAllBodiesSimulatePhysics(false);
+	Body->bBlendPhysics = false;
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Body->SetRelativeTransform(WreckBodyRelative);
+	Body->bPauseAnims = false;
 	if (WreckFloor)
 	{
 		WreckFloor->DestroyComponent();

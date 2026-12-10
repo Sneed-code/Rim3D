@@ -139,3 +139,19 @@ Animated3D's free Buffalo_A1 (CC BY, FBX with embedded textures, 2.9 m) is impor
 Animation cost goes by distance to the camera: every frame within `Animals.NearDistance` (40 m), 8 times
 a second within `Animals.MidDistance` (120 m), a frozen pose (no skeleton update) within
 `Animals.HideDistance` (400 m), not drawn beyond. Smoke test `animals` (`tools\smoke.ps1 -Test animals`).
+
+## Carcasses, pictures and orders (sneed 2026-12-10)
+
+- **Dead animals fall as ragdolls** (`ASimAnimalActor::UpdateCarcass`): the wreck's ragdoll (unseen slab on the ground, sleeps
+  once still) on the model's physics asset, its parts weighed to the sim's `race.massKg` (`body-weights.md`), a small slump
+  sideways plus the speed it was running at, no sparks or parts thrown. One already dead when first seen (a load) starts from
+  its death clip's last pose. Lifted (a carry) it stops and the old dead pose draws it. Models whose import made no physics
+  asset (the Sketchfab and Fab glTF imports) get one from the art step `animal-ragdolls` (`AnimalRagdollsCommandlet`: capsules on
+  bones at least 4% of the body long, limited joints); the Codex machines and hive insects keep their own wreck path.
+- **Animal pictures** (`UAnimalIconSubsystem`): each def and life stage is photographed once, side on, in a lit studio far
+  under the map (128 px, orthographic, the adult's framing so a baby looks small), on demand. The Wildlife and Animals tabs show it
+  first in each row with badges: blue ♂ / pink ♀ bottom right, "baby" / "young" top left; the age column adds days or years.
+- **Order tiles** (`AnimalGizmos.cpp`, beside the inspect box, like the build tiles): Tame and Hunt on a wild animal,
+  Slaughter on a tame one, Butcher on a dead one (`hunting.md` "Butchering in the field"), each lit while marked.
+- Smoke `animals` phase `animals_carcass`: six animals killed side by side must ragdoll onto the ground, take the Butcher mark,
+  and their pictures are written to `game/Saved/AnimalIcons`.

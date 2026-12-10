@@ -184,7 +184,7 @@ inline bool jobIsLyingDown(const Job& job) {
 
 // What the controlled colonist would do with its hands on a target (JobSystem::planHandsOn).
 // Sleep: a bed, slept in by pressing (SleepCommand, not HandsOnCommand): the player's night skip.
-enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep };
+enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher };
 
 struct HandsOnPlan {
     HandsOnKind kind = HandsOnKind::None;
@@ -843,6 +843,25 @@ private:
     // The share of the meat and leather a butcher gets out of a corpse: RimWorld's butchery efficiency, 75% plus 2.5% per Cooking level,
     // times the Manipulation factor, within the rules' limits.
     double butcherEfficiency(Entity pawn) const;
+    // Butchering in the field (sneed 2026-12-10, hunting.md): ButcherField `thing` the corpse, cut up where it lies in
+    // HusbandryRules fieldButcherSeconds; the meat and leather go into the butcher's bag (bagNewItems). UnloadBag `thing`
+    // the bag stack (meat or leather), `cell` the stockpile cell: out of the bag into the hands, then carried as a haul.
+    bool failCheckButcherField(Entity pawn, Job& job, std::string& why);
+    StepResult fieldButcherWork(Entity pawn, Job& job, std::string& why);
+    StepResult fieldButcherFinish(Entity pawn, Job& job, std::string& why);
+    bool failCheckUnloadBag(Entity pawn, Job& job, std::string& why);
+    StepResult unloadTake(Entity pawn, Job& job, std::string& why);
+public:
+    // Puts `count` new items of `def` into the pawn's bag (joining stacks of the same def there), as many as fit under
+    // its carry capacity; the rest are dropped beside it. Returns how many went into the bag.
+    int bagNewItems(Entity pawn, DefId def, int count);
+    // A raw meat or leather def some animal gives when butchered (what a colonist takes out of its bag to a stockpile).
+    bool isButcherProduct(DefId def) const;
+    // A bag stack of meat or leather the pawn should take to a stockpile (none for the player's own colonist), and the
+    // stockpile cell for it. False if there is none or nowhere to put it.
+    bool bagStackToUnload(Entity pawn, Entity& stack, CellPos& cell) const;
+private:
+    mutable std::vector<uint8_t> butcherProducts_;  // per def id: 1 a meat or leather def, built on first use
 
     // Gathering jobs (GatherJobs.cpp).
     bool failCheckGather(Entity pawn, Job& job, std::string& why);

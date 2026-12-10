@@ -2562,6 +2562,8 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 	{
 		const bool bOurs = Target.faction == 1;
 		const bool bPerson = Sim->colonistOf(Target.id) != nullptr || Sim->looksOf(Target.id) != nullptr;
+		// Animals are never taken prisoner (sneed 2026-12-10: "remove the ability to capture animals, you can't anyway").
+		const bool bAnimal = Target.lifeStage >= 0;
 		if (!bOurs && !Target.downed && !Target.prisoner && !Target.visitor)
 		{
 			return OrderAttackSelected(Target.id);  // an enemy on its feet: attacked at once, as before
@@ -2569,7 +2571,7 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 		if (Target.downed)
 		{
 			Add(FString::Printf(TEXT("Rescue %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Rescue));
-			if (!bOurs || bPerson)
+			if ((!bOurs || bPerson) && !bAnimal)
 			{
 				Add(FString::Printf(TEXT("Capture %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Capture));
 			}
@@ -4589,11 +4591,37 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				}
 				// The crops the colony may sow now (research done), with their growing time.
 				ColonyHud::Title(TEXT("Growing zone"));
-				const FString Preview = GrowCrop.valid() ? OrdCapital(Sim.defs().get(GrowCrop).label()) : FString(TEXT("(none)"));
+				// The painted crop icon (crop_<name>), else the picture of its harvest.
+				const auto CropIconOf = [this, &Sim](colony::DefId Crop) -> UTexture*
+				{
+					const colony::Def& Def = Sim.defs().get(Crop);
+					FString CropIcon = FString(UTF8_TO_TCHAR(Def.defName().c_str())).ToLower();
+					CropIcon.RemoveFromStart(TEXT("plant_"));
+					UTexture* Icon = HudIcons::Get(TEXT("crop_") + CropIcon, 64.0f);
+					if (!Icon)
+					{
+						const colony::DefId Product = Sim.defs().idOf("Things", Def.text("plant.harvestedThingDef"));
+						Icon = GetTileIcon(Product.valid() ? Product : Crop);
+					}
+					return Icon;
+				};
+				// The closed box shows the chosen crop's picture too (sneed 2026-12-10).
+				UTexture* const ChosenIcon = GrowCrop.valid() ? CropIconOf(GrowCrop) : nullptr;
+				const float CropLine = ImGui::GetTextLineHeight();
+				const int32 CropPad = ChosenIcon ? FMath::CeilToInt32((CropLine + FMath::Max(1.0f, ImGui::CalcTextSize(" ").x)) / FMath::Max(1.0f, ImGui::CalcTextSize(" ").x)) : 0;
+				const FString Preview = FString::ChrN(CropPad, TEXT(' ')) + (GrowCrop.valid() ? OrdCapital(Sim.defs().get(GrowCrop).label()) : FString(TEXT("(none)")));
 				OrdText(TEXT("Crop"));
 				ImGui::SameLine();
 				ImGui::SetNextItemWidth(220.0f * Scale);
-				if (ImGui::BeginCombo("##OrdersCrop", TCHAR_TO_UTF8(*Preview)))
+				const ImVec2 CropBoxAt = ImGui::GetCursorScreenPos();
+				ImDrawList* const CropBoxDraw = ImGui::GetWindowDrawList();
+				const bool bCropOpen = ImGui::BeginCombo("##OrdersCrop", TCHAR_TO_UTF8(*Preview));
+				if (ChosenIcon)
+				{
+					const ImVec2 CropFramePad = ImGui::GetStyle().FramePadding;
+					HudIcons::Draw(CropBoxDraw, ChosenIcon, ImVec2(CropBoxAt.x + CropFramePad.x + CropLine * 0.5f, CropBoxAt.y + CropFramePad.y + CropLine * 0.5f), CropLine);
+				}
+				if (bCropOpen)
 				{
 					for (const colony::DefId Crop : Sim.farming().crops())
 					{
@@ -4605,16 +4633,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 						// Days to grow in good soil: growDays round the clock, 13 growing hours a day, times the life pace.
 						const double Days = Def.number("plant.growDays", 1.0) * 24.0 / 13.0 / FMath::Max(Sim.plants().growthTuning(), 0.01);
 						const FString Label = FString::Printf(TEXT("%s (%.1f days)"), *OrdCapital(Def.label()), Days);
-						// The painted crop icon (crop_<name>), else the picture of its harvest.
-						FString CropIcon = FString(UTF8_TO_TCHAR(Def.defName().c_str())).ToLower();
-						CropIcon.RemoveFromStart(TEXT("plant_"));
-						UTexture* Icon = HudIcons::Get(TEXT("crop_") + CropIcon, 64.0f);
-						if (!Icon)
-						{
-							const colony::DefId Product = Sim.defs().idOf("Things", Def.text("plant.harvestedThingDef"));
-							Icon = GetTileIcon(Product.valid() ? Product : Crop);
-						}
-						if (OrdIconSelectable(Icon, Label, Crop == GrowCrop))
+						if (OrdIconSelectable(CropIconOf(Crop), Label, Crop == GrowCrop))
 						{
 							GrowCrop = Crop;
 						}
