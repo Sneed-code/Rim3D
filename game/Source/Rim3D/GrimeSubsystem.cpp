@@ -35,6 +35,11 @@ namespace
 	constexpr float GrimeShowLevel = 0.01f;
 	// Dirt: dusty brown-grey (linear).
 	const FLinearColor GrimeDirtColor(0.11f, 0.085f, 0.06f);
+	// Char and soot on a burnt body (live-fire.md): near-black, a touch warm.
+	const FLinearColor GrimeCharColor(0.012f, 0.010f, 0.008f);
+	constexpr float GrimeCharRise = 0.17f;   // per second on fire
+	constexpr float GrimeCharFade = 0.0017f; // per second after
+	constexpr float GrimeCharCover = 0.85f;  // how much of the body full char covers
 
 	/** The fluid's colour at an age in real seconds at 1x, and how wet it still is (0 to 1), as UBloodSubsystem dries stains. */
 	FLinearColor GrimeBloodColor(const FBloodFluid& Fluid, float AgeSeconds, float& OutWet)
@@ -199,7 +204,18 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 		float SpotWet = 0.0f;
 		USkeletalMeshComponent* Body = Actor->GetMakeHumanMesh();
 		const int32 SpotCount = SkinBlood && Body ? SkinBlood->GetClothSpots(Body, Spots, SpotAmounts, SpotWet) : 0;
-		const bool bBody = View->dirtLegs > GrimeShowLevel || View->dirtBody > GrimeShowLevel || View->blood > GrimeShowLevel || SpotCount > 0;
+		// Char: blackens while the body burns (about 6 s to full), fades over about ten minutes after.
+		float Char = CharLevels.FindRef(Pair.Key);
+		Char = View->onFire ? FMath::Min(1.0f, Char + GrimeCharRise * GrimeUpdateSeconds) : FMath::Max(0.0f, Char - GrimeCharFade * GrimeUpdateSeconds);
+		if (Char > 0.0f)
+		{
+			CharLevels.Add(Pair.Key, Char);
+		}
+		else
+		{
+			CharLevels.Remove(Pair.Key);
+		}
+		const bool bBody = View->dirtLegs > GrimeShowLevel || View->dirtBody > GrimeShowLevel || View->blood > GrimeShowLevel || SpotCount > 0 || Char > GrimeShowLevel;
 		const bool bWeapon = View->weaponBlood > GrimeShowLevel;
 		FPawnGrime* Grime = Pawns.Find(Pair.Key);
 		if (!bNear || (!bBody && !bWeapon))
@@ -243,13 +259,16 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 			float Wet = 0.0f;
 			const FLinearColor BloodColor = GrimeBloodColor(Fluid, Age, Wet);
 			Material->SetScalarParameterValue(TEXT("DirtLegs"), FMath::Clamp(View->dirtLegs * Strength, 0.0f, 1.0f));
-			Material->SetScalarParameterValue(TEXT("DirtBody"), FMath::Clamp(View->dirtBody * Strength, 0.0f, 1.0f));
+			const float DirtBody = FMath::Clamp(View->dirtBody * Strength, 0.0f, 1.0f);
+			const float CharBody = FMath::Clamp(Char * GrimeCharCover, 0.0f, 1.0f);
+			Material->SetScalarParameterValue(TEXT("DirtBody"), FMath::Max(DirtBody, CharBody));
 			Material->SetScalarParameterValue(TEXT("Blood"), FMath::Clamp(View->blood * GrimeBloodFade(Age) * Strength * FMath::Clamp(GGrimeBodyBlood.GetValueOnGameThread(), 0.0f, 1.0f), 0.0f, 1.0f));
 			Material->SetScalarParameterValue(TEXT("BloodWet"), Wet);
 			Material->SetScalarParameterValue(TEXT("LocalMinZ"), Grime->LocalMinZ);
 			Material->SetScalarParameterValue(TEXT("LocalHeight"), Grime->LocalHeight);
 			Material->SetVectorParameterValue(TEXT("BloodColor"), BloodColor);
-			Material->SetVectorParameterValue(TEXT("DirtColor"), GrimeDirtColor);
+			// Soot over dirt: the colour goes to charcoal as the char outweighs the dirt.
+			Material->SetVectorParameterValue(TEXT("DirtColor"), FMath::Lerp(GrimeDirtColor, GrimeCharColor, CharBody / FMath::Max(CharBody + DirtBody, 0.001f)));
 			// Clothes (every mesh but the skin, whose blood is painted in): the same, plus the soaked spots, the blood a
 			// little darker in cloth and as wet as the newest wound.
 			UMaterialInstanceDynamic* Cloth = nullptr;

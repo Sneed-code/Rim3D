@@ -67,6 +67,9 @@ private:
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;  // keeps the dynamic materials alive
 	bool bMaterialTried = false;
 	TMap<uint32, FPawnGrime> Pawns;
+	/** Soot and char on bodies that burned (sneed 2026-12-10: fire on the body, not a floating card): 0 to 1, rises
+	 *  while the sim says the pawn is on fire and fades very slowly after (docs/design/live-fire.md). Cosmetic only. */
+	TMap<uint32, float> CharLevels;
 	float Accumulated = 0.0f;
 	int32 GrimyPawns = 0;
 	int32 BloodyWeapons = 0;

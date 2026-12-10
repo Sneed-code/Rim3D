@@ -22,6 +22,8 @@ public class Rim3DEditor : ModuleRules
 			// MakeHumanArt: the IK rig and retargeter for imported MakeHuman characters.
 			"IKRig", "IKRigEditor", "Slate", "SlateCore",
 		});
+		// LiveFireArt: copies of the Niagara Fluids gas templates (docs/design/live-fire.md).
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "NiagaraCore" });
 		// PawnLooks.h: names shared with the game module.
 		PrivateIncludePaths.Add(Path.Combine(ModuleDirectory, "..", "Rim3D"));
 	}

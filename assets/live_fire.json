@@ -1,0 +1,8 @@
+{
+  "comment": "Live 3D fire (docs/design/live-fire.md): the Niagara Fluids gas templates the game copies into /Game/Rim3D/Generated/LiveFire (art step live-fire, LiveFireArt commandlet). 'set' overrides a template's own constants by name (the names are listed in game/Saved/LiveFire/dump_<system>.txt after the step runs); empty means the template as Epic made it. The range rules and the budget are console variables (Fire.Live.*), not here.",
+  "systems": [
+    {"name": "NS_LiveFire_Ground", "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Fire.Grid3D_Gas_Fire", "set": {}},
+    {"name": "NS_LiveFire_Moving", "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_MovingGridFire.Grid3D_MovingGridFire", "set": {}},
+    {"name": "NS_LiveFire_Blast", "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Explosion.Grid3D_Gas_Explosion", "set": {}}
+  ]
+}

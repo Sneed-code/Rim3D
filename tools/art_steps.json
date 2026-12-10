@@ -24,6 +24,13 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "live-fire",
+      "what": "Live 3D fire: copies of Unreal's Niagara Fluids fire simulations, tuned for the game",
+      "inputs": ["assets/live_fire.json"],
+      "makes": ["game/Content/Rim3D/Generated/LiveFire"],
+      "run": [{"commandlet": "LiveFireArt", "args": ["-force"]}]
+    },
+    {
       "name": "fx-textures",
       "what": "Download the photographed burnt ground and the real fire and smoke renders the effects use (Poly Haven, Unity Labs, CC0)",
       "inputs": ["tools/fx_textures.py", "assets/fx_textures.json"],
