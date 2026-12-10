@@ -281,6 +281,14 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 				Bridge.Submit(Keep);
 			}
 		}
+		else if (const colony::ThingView* Self = Bridge.GetCurrentSnapshot().find(Pawn);
+				 Self && Self->coreLootable != colony::kNoEntity)
+		{
+			// F on a dead machine in reach takes its core into the bag; the wreck stays (sneed 2026-12-10: machines are no
+			// longer hauled). The carry command on a dead machine means that (Sim, PawnCarrier::canLootCore).
+			LastCommand = Bridge.Submit(colony::CarryPawnCommand{Pawn, Self->coreLootable, false});
+			++Stats.CommandsSent;
+		}
 		else if (Plan.ok() && Plan.kind == colony::HandsOnKind::Sleep)
 		{
 			// A bed: a press sleeps the night away (SleepCommand); nothing is held.
@@ -657,6 +665,21 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 			{
 				HandsText(FString::Printf(TEXT("Carrying %s    %s: %s"), *Name, *PutKey, Me->carryBedNear ? TEXT("put in the bed") : TEXT("set down")));
 			}
+			Bottom = ImGui::GetWindowPos().y - Gap;
+		}
+		ImGui::End();
+	}
+
+	// A dead machine in reach: F takes its core (sneed 2026-12-10).
+	if (Me && Me->coreLootable != colony::kNoEntity && Me->carryingPawn == colony::kNoEntity)
+	{
+		const colony::ThingView* Wreck = Snapshot.find(Me->coreLootable);
+		const FString Name = Wreck && Wreck->def.valid() ? UTF8_TO_TCHAR(Sim.defs().get(Wreck->def).label().c_str()) : TEXT("machine");
+		ImGui::SetNextWindowPos(ImVec2(Centre.x, Bottom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowBgAlpha(0.6f);
+		if (ImGui::Begin("##HandsCore", nullptr, Flags))
+		{
+			HandsText(FString::Printf(TEXT("%s: take the %s's core"), *Key, *Name));
 			Bottom = ImGui::GetWindowPos().y - Gap;
 		}
 		ImGui::End();

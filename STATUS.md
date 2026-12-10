@@ -2,6 +2,17 @@
 
 Updated 2026-12-10.
 
+Minigun aim and grip, mech cores, shields, mace heavy (sneed, 2026-12-10; sim, data, Unreal; `souls-combat.md`,
+`monsters.md` "Wrecks", `weapon-hold.md`): **dual wielding is out of the game for now** (the code stays, switched off);
+**raiders and battle fighters holding a one-hand melee weapon carry a shield** (wood for tribes, steel otherwise). **"Not
+ready to swing yet" and its block/fire/throw cousins no longer show.** **Minigun**: the crosshair now finds machines and
+animals (it only saw people, so close shots passed beside a mech), the burst no longer climbs, and tracers stay on screen
+for a moment even at 4 m. **Its left hand holds the side handle** (the one under the front) instead of the top carry
+handle. **Machines are no longer carried**: F on a dead machine takes out its core (5-20 kg by size; the wreck stays),
+and a core is shredded at the machining table or smashed at a crafting spot for RimWorld's steel and plasteel. **The
+one-hand heavy (mace) is real motion capture** (a horizontal axe swing where the free arm swings with the body) instead
+of the hand-keyed clip. Waiting on PC pictures before merging.
+
 Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
 `blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
 CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,

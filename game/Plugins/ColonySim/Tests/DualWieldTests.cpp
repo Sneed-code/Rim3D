@@ -60,6 +60,7 @@ std::unique_ptr<Sim> dualSim(uint64_t seed) {
     settings.mapSize = 64;
     settings.flatMap = true;
     auto sim = std::make_unique<Sim>(settings, dualDefs());
+    sim->combat().setDualWieldAllowed(true);  // out of the game for now (sneed 2026-12-10); the code is kept and tested
     for (int x = 4; x < 62; ++x) {
         for (int y = 4; y < 62; ++y) {
             sim->plants().remove(CellPos{x, y, 0});
@@ -191,7 +192,10 @@ TEST_CASE("Lunges by weapon kind: each weapon's thrust plays the lunge of its ki
         DUAL_REQUIRE(c != nullptr);
         CHECK(c->hitSeconds > 0.0f);
         CHECK(c->hitSeconds < c->seconds);
-        CHECK(sim->combat().motion().forwardAt(c->def, c->hitSeconds) > 0.2f);
+        // The one-hand heavy is a standing motion capture since 2026-12-10 (sneed: a natural swing, not the
+        // hand-keyed L arm): its body leans into the blow about 12 cm rather than stepping.
+        const float minForward = std::string(name) == "Motion_Heavy_OneHand" ? 0.1f : 0.2f;
+        CHECK(sim->combat().motion().forwardAt(c->def, c->hitSeconds) > minForward);
     }
 }
 
@@ -364,7 +368,13 @@ TEST_CASE("Strong attacks: one hand, dual wield and two-handed blades play the h
                 CHECK(ms.heavyPace == doctest::Approx(1.0f));
                 const MotionClip* h = sim->combat().motion().clip(ms.clips[static_cast<size_t>(SoulsAttack::Heavy)].at(0));
                 DUAL_REQUIRE(h != nullptr);
-                CHECK(h->hitSeconds == doctest::Approx(0.5f));  // a 0.35 s pull back, then the swipe lands
+                if (std::string(key) == "OneHand") {
+                    // Motion capture since 2026-12-10: its own wind-up, the blow lands a little later.
+                    CHECK(h->hitSeconds > 0.4f);
+                    CHECK(h->hitSeconds < 0.7f);
+                } else {
+                    CHECK(h->hitSeconds == doctest::Approx(0.5f));  // a 0.35 s pull back, then the swipe lands
+                }
             }
         }
     }
@@ -404,6 +414,7 @@ TEST_CASE("Dual wielding: the off-hand weapon and an off-hand blow under way com
     SaveLoadResult result = loadSim(saveSim(*sim), dualDefs());
     DUAL_REQUIRE(result.sim != nullptr);
     Sim* loaded = result.sim.get();
+    loaded->combat().setDualWieldAllowed(true);
     CHECK(loaded->stateHash() == sim->stateHash());
     CHECK(loaded->combat().offhand(hero) == knife);
     CHECK(dualOffBlow(*loaded, hero));
@@ -447,4 +458,23 @@ TEST_CASE("Dual wielding: picking up a second one-handed weapon puts it in the o
     CHECK(dualRun(*sim, EquipCommand{hero, sword, true}));
     CHECK(sim->things().registry().get<Gear>(hero).weapon == sword);
     CHECK(sim->combat().offhand(hero) == kNoEntity);
+}
+
+TEST_CASE("Dual wielding is out of the game for now: a second one-handed weapon can't go in the off hand") {
+    // sneed 2026-12-10: "forget dual wielding for now we'll keep it out of the game (just shields for now)".
+    auto sim = dualSim(11);
+    sim->combat().setDualWieldAllowed(false);
+    const Entity hero = dualHero(*sim, 20.5f, 30.5f, "Melee_Gladius");
+    const Entity knife = dualBag(*sim, hero, "Melee_Knife");
+    DUAL_REQUIRE(knife != kNoEntity);
+    std::string why;
+    CHECK_FALSE(sim->combat().setOffhand(hero, knife, why));
+    CHECK(why.find("out of the game") != std::string::npos);
+    CHECK(sim->combat().offhand(hero) == kNoEntity);
+    SimSettings plain;
+    plain.seed = 3;
+    plain.mapSize = 32;
+    plain.flatMap = true;
+    const Sim fresh(plain, dualDefs());
+    CHECK_FALSE(fresh.combat().dualWieldAllowed());
 }

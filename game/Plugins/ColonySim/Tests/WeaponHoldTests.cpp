@@ -339,6 +339,17 @@ TEST_CASE("Weapon hold: every held weapon has a place on the body, and the hands
     CHECK(rifle.ready.at.y < rifle.ready.under.y);
     CHECK(rifle.hasOff);
     CHECK(rifle.offRoll > 45.0f);
+    CHECK(rifle.offRollFree < 0.0f);  // the grip kind's default roll
+    // The minigun's left fist on the side handle under the left of the receiver (sneed 2026-12-10, his red circle), index
+    // up, the handle leaning out and down; it barely rolls round it.
+    const WeaponHold minigun = holdTestOf(*defs, "Gun_Minigun");
+    CHECK(minigun.hasOff);
+    CHECK(minigun.off.y < -10.0f);  // the left side (+y is right)
+    CHECK(minigun.off.x > 5.0f);
+    CHECK(minigun.off.x < 20.0f);
+    CHECK(minigun.offYaw == doctest::Approx(90.0f));
+    CHECK(minigun.offRollFree >= 0.0f);
+    CHECK(minigun.offRollFree <= 15.0f);
     // A pistol is one-handed for the sim, with a support hand for drawing.
     const WeaponHold pistol = holdTestOf(*defs, "Gun_Autopistol");
     CHECK(pistol.hands == 1);

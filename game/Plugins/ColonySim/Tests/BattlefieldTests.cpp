@@ -1,3 +1,4 @@
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Battlefield.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -307,4 +308,55 @@ TEST_CASE("battlefield: you stand at the edge and nobody goes for you") {
     MESSAGE("shots " << shots << ", times a fighter knew you as an enemy " << knownAsEnemy);
     CHECK(shots > 20);
     CHECK(knownAsEnemy == 0);
+}
+
+TEST_CASE("Battle: a fighter with a one-handed melee weapon gets a shield on its arm, a gunner doesn't") {
+    // sneed 2026-12-10: "the default will be for pawns to wield a shield with 1 hand melee weapon".
+    SimSettings settings;
+    settings.seed = 5;
+    settings.flatMap = true;
+    settings.mapSize = 64;
+    Sim sim(settings, battleDefs());
+    std::vector<RaidSystem::SkirmishFighter> fighters(3);
+    fighters[0].weapon = "Melee_Mace";
+    fighters[1].weapon = "Gun_AssaultRifle";
+    fighters[2].weapon = "Melee_Gladius";
+    fighters[2].apparel.push_back(RaidSystem::SkirmishWear{"Apparel_ShieldSmall", "WoodLog"});
+    const std::vector<CellPos> cells = {CellPos{20, 20, 0}, CellPos{22, 20, 0}, CellPos{24, 20, 0}};
+    std::string error;
+    const uint32_t squad = sim.raids().startSkirmish("Pirate", fighters, cells, CellPos{40, 40, 0}, error);
+    BATTLE_REQUIRE(squad != 0);
+    const entt::registry& reg = sim.things().registry();
+    std::vector<Entity> pawns;
+    for (const auto [pawn, gear] : reg.view<Gear>().each()) {
+        if (gear.weapon != kNoEntity) {
+            pawns.push_back(pawn);
+        }
+    }
+    BATTLE_REQUIRE(pawns.size() == 3);
+    int maces = 0;
+    int rifles = 0;
+    int gladii = 0;
+    for (const Entity pawn : pawns) {
+        const Gear& gear = reg.get<Gear>(pawn);
+        const std::string weapon = sim.defs().get(reg.get<Thing>(gear.weapon).def).defName();
+        const Entity shield = sim.combat().apparelStats().shieldWorn(reg, pawn);
+        const std::string shieldName = shield == kNoEntity ? std::string() : sim.defs().get(reg.get<Thing>(shield).def).defName();
+        if (weapon == "Melee_Mace") {
+            ++maces;
+            CHECK(shieldName == "Apparel_ShieldMedium");
+            CHECK(sim.combat().apparelStats().activeShield(reg, pawn) == shield);
+            const MadeOf* made = shield == kNoEntity ? nullptr : reg.try_get<MadeOf>(shield);
+            CHECK((made != nullptr && sim.defs().get(made->stuff).defName() == "Steel"));
+        } else if (weapon == "Gun_AssaultRifle") {
+            ++rifles;
+            CHECK(shield == kNoEntity);
+        } else if (weapon == "Melee_Gladius") {
+            ++gladii;
+            CHECK(shieldName == "Apparel_ShieldSmall");  // its own shield kept, no second one
+        }
+    }
+    CHECK(maces == 1);
+    CHECK(rifles == 1);
+    CHECK(gladii == 1);
 }

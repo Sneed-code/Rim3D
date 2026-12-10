@@ -88,7 +88,12 @@ class RIM3D_API USimSubsystem : public UTickableWorldSubsystem
 
 public:
 	/** A refused order that is shown nowhere but the log (a growing zone dragged where there is no free soil). */
-	static bool IsQuietFailure(const std::string& Message) { return Message.find("no free soil") != std::string::npos; }
+	/** Refusals that get no red notice: zone drags over taken ground (sneed 2026-12-07) and pressing attack, block, fire
+	 *  or throw before the last one is over ("Not ready to swing yet" spam, sneed 2026-12-10). */
+	static bool IsQuietFailure(const std::string& Message)
+	{
+		return Message.find("no free soil") != std::string::npos || Message.rfind("not ready to ", 0) == 0;
+	}
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;

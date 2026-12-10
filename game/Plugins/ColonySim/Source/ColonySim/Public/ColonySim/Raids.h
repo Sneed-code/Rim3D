@@ -410,6 +410,9 @@ private:
     Entity makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper);
     // Puts a thing (a weapon or apparel; `stuff` empty: made of none) on `pawn`, or destroys it if it can't be equipped.
     void giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff);
+    // A fighter holding a one-handed melee weapon with no shield gets a medium shield on its arm (sneed 2026-12-10: "the
+    // default will be for pawns to wield a shield with 1 hand melee weapon"): wood for a neolithic faction, steel otherwise.
+    void giveDefaultShield(Entity pawn, CellPos cell, const std::string& faction);
     // F12.
     bool pickEntry(int edge, CellPos target, bool needReach, CellPos& entry);
     void stepStrategies();

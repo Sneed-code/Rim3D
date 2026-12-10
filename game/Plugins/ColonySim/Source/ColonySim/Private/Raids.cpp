@@ -684,6 +684,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
                 giveGear(pawn, cell, wear.thing, wear.stuff);
             }
         }
+        giveDefaultShield(pawn, cell, faction);
         Fighter& f = fighters_.enlist(pawn, "raiding");
         f.advances = strategy != RaidStrategy::Siege;
         f.mode = strategy == RaidStrategy::Siege ? FightMode::Seize : f.mode;  // it walks to its camp first
@@ -761,6 +762,18 @@ void RaidSystem::giveGear(Entity pawn, CellPos cell, const std::string& thing, c
     }
 }
 
+void RaidSystem::giveDefaultShield(Entity pawn, CellPos cell, const std::string& faction) {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon) || !combat_.oneHandMelee(reg.get<Thing>(gear->weapon).def) ||
+        combat_.apparelStats().shieldWorn(reg, pawn) != kNoEntity) {
+        return;
+    }
+    const Def* factionDef = defs_.find("Factions", faction);
+    const bool neolithic = factionDef != nullptr && factionDef->text("techLevel") == "Neolithic";
+    giveGear(pawn, cell, "Apparel_ShieldMedium", neolithic ? "WoodLog" : "Steel");
+}
+
 uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,
                                    CellPos target, std::string& error) {
     const Def* factionDef = defs_.find("Factions", faction);
@@ -801,6 +814,7 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
         for (const SkirmishWear& wear : fighters[i].apparel) {
             giveGear(pawn, cell, wear.thing, wear.stuff);
         }
+        giveDefaultShield(pawn, cell, faction);
         Fighter& f = fighters_.enlist(pawn, "raiding");
         f.advances = true;
         f.squad = squad.id;

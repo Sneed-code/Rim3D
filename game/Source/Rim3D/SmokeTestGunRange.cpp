@@ -44,6 +44,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Melee.h"
@@ -2311,45 +2312,48 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Pos.y = WreckView->y;
 					B->Submit(colony::CarryPawnCommand{State->Player, State->WreckThing, false});
 				}
-				if (At(5.8f) && WreckSim && WreckSim->things().spawned(State->Player))
+				if (Me && T > 5.0f && T < 8.4f && WreckView)
 				{
-					// Lifted: walk it 4 m clear of the body left lying, so the pictures show only what rides on the back.
-					colony::Position& Pos = WreckSim->things().registry().get<colony::Position>(State->Player);
-					Pos.x -= 4.0f;
-				}
-				if (Me && T > 6.0f && T < 8.4f)
-				{
-					const FVector Mid = Me->GetActorLocation() + FVector(0.0, 0.0, 110.0);
-					const FVector Fwd = Me->GetActorForwardVector().GetSafeNormal2D();
-					const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
-					ShotLook(T < 7.2f ? Mid + Side * 380.0 + FVector(0.0, 0.0, 40.0) : Mid - Fwd * 300.0 + Side * 200.0 + FVector(0.0, 0.0, 120.0), Mid);
+					// The wreck stays where it fell once its core is out (sneed 2026-12-10: machines aren't carried any more).
+					const FVector Mid = Me->GetActorLocation() + FVector(0.0, 0.0, 80.0);
+					ShotLook(Mid + FVector(-350.0, 300.0, 250.0), Mid + FVector(150.0, 0.0, -40.0));
 				}
 				if (At(7.0f))
 				{
-					Picture(TEXT("wreck_carried_side"), false);
+					Picture(TEXT("wreck_core_taken"), false);
 				}
 				if (At(8.2f))
 				{
-					Picture(TEXT("wreck_carried_back"), false);
-					const bool bCarried = Wreck && Wreck->IsWreckCarried();
-					const float Size = Wreck ? Wreck->GetWreckCarriedSizeCm() : 0.0f;
-					Notes.Add(FString::Printf(TEXT("gunrange: wreck: centroid %s, dead %d, carried %d, what rides is %.0f cm at its longest, %d pieces came off"),
-						Wreck ? TEXT("drawn") : TEXT("not drawn"), WreckView && WreckView->dead ? 1 : 0, bCarried ? 1 : 0, Size, Wreck ? Wreck->GetLimbsThrown() : 0));
-					PhaseNumbers.Add(TEXT("wreck_carried_cm"), Size);
-					if (Wreck)
+					const colony::ThingView* CarrierNow = B->GetCurrentSnapshot().find(State->Player);
+					const bool bCarried = (Wreck && Wreck->IsWreckCarried()) || (CarrierNow && CarrierNow->carryingPawn != colony::kNoEntity);
+					const bool bCoreTaken = WreckSim && WreckSim->things().registry().valid(State->WreckThing) &&
+						WreckSim->things().registry().all_of<colony::CoreTaken>(State->WreckThing);
+					bool bCoreInBag = false;
+					if (WreckSim && WreckSim->things().registry().valid(State->Player))
 					{
-						const colony::ThingView* CarrierNow = B->GetCurrentSnapshot().find(State->Player);
-						Notes.Add(FString::Printf(TEXT("gunrange: wreck drawn: %s; you at (%.0f %.0f %.0f), carry phase %d share %.2f"), *Wreck->GetWreckDebug(),
-							Me ? Me->GetActorLocation().X : 0.0, Me ? Me->GetActorLocation().Y : 0.0, Me ? Me->GetActorLocation().Z : 0.0,
-							CarrierNow ? static_cast<int32>(CarrierNow->carryPhase) : -1, CarrierNow ? CarrierNow->carryShare : -1.0f));
+						if (const colony::Gear* Gear = WreckSim->things().registry().try_get<colony::Gear>(State->Player))
+						{
+							for (const colony::Entity Item : Gear->inventory)
+							{
+								bCoreInBag |= WreckSim->defs().get(WreckSim->things().registry().get<colony::Thing>(Item).def).defName().rfind("MechCore", 0) == 0;
+							}
+						}
 					}
-					if (!bCarried)
+					const bool bStill = WreckSim && WreckSim->things().spawned(State->WreckThing);
+					Notes.Add(FString::Printf(TEXT("gunrange: wreck: centroid %s, dead %d, carried %d, core taken %d, core in bag %d, wreck still lying %d, %d pieces came off"),
+						Wreck ? TEXT("drawn") : TEXT("not drawn"), WreckView && WreckView->dead ? 1 : 0, bCarried ? 1 : 0, bCoreTaken ? 1 : 0, bCoreInBag ? 1 : 0,
+						bStill ? 1 : 0, Wreck ? Wreck->GetLimbsThrown() : 0));
+					if (bCarried)
 					{
-						Fail(TEXT("gunrange: the dead centroid was not lifted onto the back"));
+						Fail(TEXT("gunrange: the dead centroid was lifted onto the back (machines aren't carried now, their core is taken)"));
 					}
-					else if (Size > 150.0f)
+					else if (!bCoreTaken || !bCoreInBag)
 					{
-						Fail(FString::Printf(TEXT("gunrange: the carried centroid is %.0f cm long (only its turret head should ride)"), Size));
+						Fail(TEXT("gunrange: the dead centroid's core did not go into the bag"));
+					}
+					else if (!bStill)
+					{
+						Fail(TEXT("gunrange: the dead centroid's wreck went away when its core was taken"));
 					}
 				}
 				if (T > 8.5f)

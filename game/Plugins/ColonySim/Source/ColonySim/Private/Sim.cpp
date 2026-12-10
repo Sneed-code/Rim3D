@@ -1626,8 +1626,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     // Lugging a downed pawn (pawn-carry.md): X picks one up or sets it down; with a body on the back the hands are full, so
     // no shooting, swinging, rolling, jumping, sliding, climbing or taking cover.
+    // A dead machine as the target takes its core instead (sneed 2026-12-10: machines are no longer carried).
     if (const auto* carryCmd = std::get_if<CarryPawnCommand>(&command)) {
+        const bool wreck = !carryCmd->putDown && things_->registry().valid(carryCmd->target) &&
+                           things_->registry().all_of<Thing, Health>(carryCmd->target) &&
+                           things_->registry().get<Health>(carryCmd->target).dead &&
+                           things_->defs().get(things_->registry().get<Thing>(carryCmd->target).def).flag("race.mechanical");
         const bool ok = carryCmd->putDown ? pawnCarrier_->putDown(carryCmd->pawn, error)
+                        : wreck           ? lootCore(carryCmd->pawn, carryCmd->target, error)
                                           : pawnCarrier_->pickUp(carryCmd->pawn, carryCmd->target, error);
         if (!ok) {
             commandFailed(id, error);
@@ -4055,6 +4061,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.carryToBed = carry.toBed;
         } else if (reg.all_of<PlayerControl>(entity)) {
             view.carryPickable = pawnCarrier_->pickable(entity);
+            view.coreLootable = pawnCarrier_->coreLootable(entity);
         }
         if (reg.all_of<PlayerControl>(entity) && view.carryPhase == static_cast<uint8_t>(CarryPhase::Carry)) {
             view.carryBedNear = pawnCarrier_->bedInReach(entity) != kNoEntity;
@@ -5111,6 +5118,9 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<Unowned>(e)) {
             h.add(static_cast<uint64_t>(0x556e6f776eULL));
+        }
+        if (reg.all_of<CoreTaken>(e)) {
+            h.add(static_cast<uint64_t>(0x436f7265ULL));
         }
         if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
             simHashCell(h, forced->anchor);
