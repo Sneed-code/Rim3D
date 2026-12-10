@@ -13,6 +13,8 @@
 #include "UnrealClient.h"
 
 #include "BodyCarrySubsystem.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "HoldDraw.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
@@ -50,9 +52,14 @@ namespace
 		int32 Cells = 0;
 		float Pack = 0.0f;
 		bool bMeasured = false;
+		/** The least room between the carried legs and head and the carrier's legs, arms and head (cm; below 0 they meet). */
+		float LegRoom = 1.0e6f;
+		float HeadRoom = 1.0e6f;
+		float ArmRoom = 1.0e6f;
 
 		void ResetPhase()
 		{
+			LegRoom = HeadRoom = ArmRoom = 1.0e6f;
 			Age = 0.0f;
 			Shots = 0;
 			bHaveRest = false;
@@ -62,6 +69,50 @@ namespace
 			Frames = 0;
 		}
 	};
+}
+
+namespace
+{
+	struct FCarrySmokeLimb
+	{
+		const TCHAR* From;
+		const TCHAR* To;
+		float Radius;  // cm at a 1.0 body
+	};
+
+	/** The least room (cm) between any of one pawn's limbs and any of another's, as capsules round the drawn bones. */
+	float CarrySmokeRoom(const ASimPawnActor& A, const TArray<FCarrySmokeLimb>& LimbsA, const ASimPawnActor& B, const TArray<FCarrySmokeLimb>& LimbsB)
+	{
+		const USkeletalMeshComponent* MeshA = HoldDraw::VisibleMesh(A);
+		const USkeletalMeshComponent* MeshB = HoldDraw::VisibleMesh(B);
+		if (!MeshA || !MeshB)
+		{
+			return 1.0e6f;
+		}
+		float Least = 1.0e6f;
+		for (const FCarrySmokeLimb& La : LimbsA)
+		{
+			if (MeshA->GetBoneIndex(La.From) == INDEX_NONE || MeshA->GetBoneIndex(La.To) == INDEX_NONE)
+			{
+				continue;
+			}
+			const FVector A1 = MeshA->GetSocketLocation(La.From);
+			const FVector A2 = MeshA->GetSocketLocation(La.To);
+			for (const FCarrySmokeLimb& Lb : LimbsB)
+			{
+				if (MeshB->GetBoneIndex(Lb.From) == INDEX_NONE || MeshB->GetBoneIndex(Lb.To) == INDEX_NONE)
+				{
+					continue;
+				}
+				FVector Pa;
+				FVector Pb;
+				FMath::SegmentDistToSegmentSafe(A1, A2, MeshB->GetSocketLocation(Lb.From), MeshB->GetSocketLocation(Lb.To), Pa, Pb);
+				const float Room = static_cast<float>(FVector::Dist(Pa, Pb)) - La.Radius * A.GetBodyScale() - Lb.Radius * B.GetBodyScale();
+				Least = FMath::Min(Least, Room);
+			}
+		}
+		return Least;
+	}
 }
 
 void USmokeTestSubsystem::BuildCarryPhases()
@@ -146,6 +197,20 @@ void USmokeTestSubsystem::BuildCarryPhases()
 			State->Cells = Stats.Cells;
 		}
 		State->Pack = Stats.PackDepth;
+		// No limb through the carrier: its legs clear of the carrier's legs and arms, its head of the carrier's head.
+		if (const ASimPawnActor* Me = MeActor(); Me && FriendActor())
+		{
+			static const TArray<FCarrySmokeLimb> Legs = {{TEXT("thigh_l"), TEXT("calf_l"), 7.0f}, {TEXT("calf_l"), TEXT("foot_l"), 5.0f},
+				{TEXT("thigh_r"), TEXT("calf_r"), 7.0f}, {TEXT("calf_r"), TEXT("foot_r"), 5.0f}};
+			static const TArray<FCarrySmokeLimb> Arms = {{TEXT("upperarm_l"), TEXT("lowerarm_l"), 4.5f}, {TEXT("lowerarm_l"), TEXT("hand_l"), 3.5f},
+				{TEXT("upperarm_r"), TEXT("lowerarm_r"), 4.5f}, {TEXT("lowerarm_r"), TEXT("hand_r"), 3.5f}};
+			static const TArray<FCarrySmokeLimb> Head = {{TEXT("neck_01"), TEXT("head"), 9.0f}};
+			const ASimPawnActor& Them = *FriendActor();
+			State->LegRoom = FMath::Min(State->LegRoom, CarrySmokeRoom(Them, Legs, *Me, Legs));
+			State->LegRoom = FMath::Min(State->LegRoom, CarrySmokeRoom(Them, Legs, *Me, Arms));
+			State->HeadRoom = FMath::Min(State->HeadRoom, CarrySmokeRoom(Them, Head, *Me, Head));
+			State->ArmRoom = FMath::Min(State->ArmRoom, CarrySmokeRoom(Them, Arms, *Me, Head));
+		}
 		// From half a second in (any fit has eased in by then).
 		if (State->Age < 0.5f)
 		{
@@ -165,8 +230,15 @@ void USmokeTestSubsystem::BuildCarryPhases()
 	};
 	const auto Report = [=, this](const FString& Name)
 	{
-		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: overlap %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm"),
-			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack));
+		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: overlap %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm; room: legs %.1f, head %.1f, arms by head %.1f cm"),
+			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack,
+			State->LegRoom, State->HeadRoom, State->ArmRoom));
+		PhaseNumbers.Add(Name + TEXT("_leg_room_cm"), State->LegRoom);
+		PhaseNumbers.Add(Name + TEXT("_head_room_cm"), State->HeadRoom);
+		if (State->LegRoom < 0.0f || State->HeadRoom < 0.0f || State->ArmRoom < 0.0f)
+		{
+			Fail(FString::Printf(TEXT("%s: a carried limb went into the carrier (legs %.1f, head %.1f, arms by head %.1f cm)"), *Name, State->LegRoom, State->HeadRoom, State->ArmRoom));
+		}
 		PhaseNumbers.Add(Name + TEXT("_drift_cm"), State->MaxDrift);
 		PhaseNumbers.Add(Name + TEXT("_turn_deg"), State->MaxTurn);
 		PhaseNumbers.Add(Name + TEXT("_overlap_cm"), State->Overlap);
