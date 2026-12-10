@@ -263,6 +263,33 @@ no longer crouches in cover between blows like a rifleman (`FighterSystem::act`)
 sniper, bolt action) put the stock there, cheek on it (sneed's reference picture); the LMG, heavy SMG, minigun and both
 shotguns override their `places.aim` with the stock lower on the shoulder, clear of the face.
 
+## Arms clear of the body (sneed, 2026-12-10)
+
+"Whenever I do a strong attack with the hammer the left arm disappears ... make it so the body never clips the body ... as
+a universal rule." The zeushammer's strong attack (HammerSledgeSlam) had the left arm 13 cm inside the head and chest in
+its wind-up: the left hand rides the haft behind the right shoulder and its elbow was aimed out and down, so the forearm
+crossed through the skull, hidden by the head and hair.
+
+Two layers, the same tubes and the same maths in both:
+
+- **In the clips** (`tools/makehuman/melee_clips.py`, art step `melee-clips`): every hand-keyed clip's arms are kept out
+  of the chest, neck and skull frame by frame when the clip is made: the elbow swings round the shoulder-grip line to
+  the least swing that clears, and a grip keyed inside the body (or that no swing clears, an arm raised over the head
+  with the hands behind it) moves a few cm the way that clears best, both hands together on a two-handed weapon. The
+  script prints what it fixed. Arms that were clear keep their keys exactly; the root paths don't change. Mocap clips are
+  recorded on real bodies and are clean at the source except where our body or gear differs, which the live layer covers.
+- **Live, every pose of every person** (`FMakeHumanArmsNode`, `colony::arm::clearArmOfBody`, Pawns.BodyClear 1): the
+  body's tubes from that pose's bones (`colony::arm::bodyCapsules`: two chest tubes side by side, neck, skull above the
+  head bone, hips, thighs, breasts, and every worn rigid thing tagged `BodySolid`, so far the jump pack) are obstacles to
+  every arm. A gripping arm's elbow swings round them as round a gun. An arm with no goal is left exactly as animated
+  unless it sinks in past 1.5 cm; then its elbow swings (the hand, and the weapon in it, stays where the clip put it), and
+  only an arm no swing clears has its hand moved out. The swing eases back at most 12 degrees a frame once clear, so it
+  never snaps. Cost: a few capsule tests per arm, a search only on frames that clip.
+
+Not covered yet: legs against legs, a held weapon's blade through its own body, arms against walls (the object
+collision work). Smoke `duel -DuelClips` films every weapon's light combo, strong attack and thrust with a jump pack on,
+with per-arm columns body_anim / body_final (cm in the body as animated / as drawn), body_swivel, body_pushed.
+
 ## Arms clear of the gun (sneed, 2026-11-30)
 
 sneed: "see how I hold the grenade launcher? see how the arm clips. Review all ranged weapons and ensure there's none of

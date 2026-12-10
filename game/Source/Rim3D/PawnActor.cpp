@@ -2094,6 +2094,7 @@ UStaticMeshComponent* ASimPawnActor::MakeBackProp(USimPawnSubsystem& Pawns, cons
 		return Component;
 	};
 	UStaticMeshComponent* Component = Make(Mesh);
+	Component->ComponentTags.Add(MakeHumanBodySolidTag());  // the arms keep out of it (UMakeHumanAnimInstance BodyProps)
 	for (const FString& FlamePath : Piece.BackPropFlames)
 	{
 		if (UStaticMesh* FlameMesh = Cast<UStaticMesh>(Pawns.GetClothesAsset(FlamePath)))

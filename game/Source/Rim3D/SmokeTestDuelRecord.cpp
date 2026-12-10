@@ -18,6 +18,7 @@
 
 #include "FightSubsystem.h"
 #include "KeyBindings.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
@@ -81,7 +82,8 @@ namespace
 {
 	/** -DuelLunges: Label's weapons ("A" or "A+B") in the player's hands, no shield, the player and the opponent 5 m apart
 	 *  facing each other, both still. Straight in the sim, between steps, as the duel's own setup is. */
-	void LunArm(UWorld* World, USimSubsystem& Bridge, colony::Sim& Sim, colony::Entity Me, colony::Entity Foe, const FString& Label, TArray<FString>& Notes)
+	void LunArm(UWorld* World, USimSubsystem& Bridge, colony::Sim& Sim, colony::Entity Me, colony::Entity Foe, const FString& Label, TArray<FString>& Notes,
+				bool bPack = false)
 	{
 		entt::registry& Reg = Sim.things().registry();
 		if (!Reg.valid(Me) || !Reg.valid(Foe) || !Reg.all_of<colony::Position>(Me) || !Reg.all_of<colony::Position>(Foe))
@@ -126,6 +128,26 @@ namespace
 				Notes.Add(FString::Printf(TEXT("duel lunges: could not arm %s: %s"), *Defs[i], UTF8_TO_TCHAR(Why.c_str())));
 			}
 		}
+		// -DuelClips: a jump pack on the back (the arms keep out of it too), once.
+		if (bPack)
+		{
+			bool bWorn = false;
+			if (const colony::Gear* Gear = Reg.try_get<colony::Gear>(Me))
+			{
+				for (const colony::Entity Piece : Gear->apparel)
+				{
+					bWorn = bWorn || Sim.defs().get(Reg.get<colony::Thing>(Piece).def).defName() == "Apparel_PackJump";
+				}
+			}
+			if (!bWorn)
+			{
+				const colony::Entity Pack = Sim.things().spawn("Apparel_PackJump", Cell);
+				if (Pack == colony::kNoEntity || !Sim.apparel().putOn(Me, Pack, Why))
+				{
+					Notes.Add(FString::Printf(TEXT("duel clips: could not put on the jump pack: %s"), UTF8_TO_TCHAR(Why.c_str())));
+				}
+			}
+		}
 		// Set apart: you 5 m west of the opponent, both facing along the line.
 		colony::Position& FoeAt = Reg.get<colony::Position>(Foe);
 		MeAt.x = FoeAt.x - 5.0f;
@@ -155,9 +177,10 @@ namespace
 	}
 }
 
-FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges)
+FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges, bool bInClips)
 	: Folder(InFolder)
-	, bLunges(bInLunges)
+	, bLunges(bInLunges || bInClips)
+	, bClips(bInClips)
 {
 	IFileManager::Get().DeleteDirectory(*Folder, false, true);
 	IFileManager::Get().MakeDirectory(*Folder, true);
@@ -175,7 +198,36 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges)
 	{
 		Steps.Add({At, Op, Key, Arg, FString(Text)});
 	};
-	if (bLunges)
+	if (bClips)
+	{
+		// Each weapon kind with the jump pack on: walk in, a light combo, a strong attack (a tap: the movesets have no
+		// charge), set apart again and a thrust walking in.
+		const TCHAR* Sets[] = {TEXT("Melee_Zeushammer"), TEXT("Melee_Longsword"), TEXT("Melee_Gladius"), TEXT("Melee_Mace"), TEXT("Melee_Gladius+Melee_Mace")};
+		float T = 0.3f;
+		for (const TCHAR* Set : Sets)
+		{
+			Steps.Add({T, EOp::Arm, FKey(), 1.0f, FString(Set)});
+			Add(T + 0.05f, EOp::HealFoe);
+			Add(T + 0.5f, EOp::Approach, FKey(), 1.9f);
+			Steps.Add({T + 3.0f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_light"), Set)});
+			Add(T + 3.0f, EOp::Tap, Attack, 0.08f);
+			Add(T + 3.35f, EOp::Tap, Attack, 0.08f);
+			Add(T + 3.7f, EOp::Tap, Attack, 0.08f);
+			Add(T + 5.5f, EOp::HealFoe);
+			Steps.Add({T + 5.6f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_strong"), Set)});
+			Add(T + 5.6f, EOp::Tap, Attack, 0.35f);
+			Steps.Add({T + 8.6f, EOp::Arm, FKey(), 1.0f, FString(Set)});
+			Add(T + 8.65f, EOp::HealFoe);
+			Steps.Add({T + 9.6f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_thrust"), Set)});
+			FStep In{T + 9.6f, EOp::ThrustAt, FKey(), 3.6f, FString()};
+			In.Hold = 0.0f;
+			Steps.Add(In);
+			T += 14.0f;
+		}
+		Add(T, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+		Add(T + 0.1f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
+	}
+	else if (bLunges)
 	{
 		// Each weapon kind: armed and set apart, a thrust from standing 3 m off, held still 3 s; set apart again, a thrust
 		// walking in, walking on 1 s, held still 3 s.
@@ -262,7 +314,8 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges)
 		TEXT("foe_downed,foe_dead,foe_stunned,cam_x,cam_y,cam_z,cam_pitch,cam_yaw,keys,damage,")
 		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,foe_impale_kills,sim,")
 		TEXT("me_footl_x,me_footl_y,me_footr_x,me_footr_y,me_handl_x,me_handl_y,me_handl_z,me_yaw,me_offhand,")
-		TEXT("me_clips_played,me_clip_upper,me_free_feet,me_motion_time,me_setback_x,me_setback_y"));
+		TEXT("me_clips_played,me_clip_upper,me_free_feet,me_motion_time,me_setback_x,me_setback_y,")
+		TEXT("body_anim_l,body_final_l,body_swivel_l,body_pushed_l,body_anim_r,body_final_r,body_swivel_r,body_pushed_r"));
 }
 
 FDuelRecorder::~FDuelRecorder()
@@ -389,7 +442,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				Press(World, Forward, true);
 				break;
 			case EOp::Arm:
-				LunArm(World, Bridge, Sim, Me, Foe, Step.Label, Notes);
+				LunArm(World, Bridge, Sim, Me, Foe, Step.Label, Notes, Step.Arg > 0.5f);
 				break;
 			case EOp::ThrustAt:
 				ThrustWithin = Step.Arg;
@@ -581,6 +634,18 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 		Lines.Last() += FString::Printf(TEXT(",%d,%d,%d,%.3f,%.1f,%.1f"), MeActor ? MeActor->GetMotionClipsPlayed() : -1,
 			MeActor && MeActor->IsMotionClipUpper() ? 1 : 0, MeView && MeView->motionFreeFeet ? 1 : 0, MeView ? MeView->motionTime : 0.0f,
 			SetBackNow.X, SetBackNow.Y);
+		// The arms against their own body (-DuelClips): as animated, as drawn, the elbow's swing, the hand's move.
+		const USkeletalMeshComponent* MeBody = MeActor ? MeActor->GetBody() : nullptr;
+		const UMakeHumanAnimInstance* MeAnim = MeBody ? Cast<UMakeHumanAnimInstance>(MeBody->GetAnimInstance()) : nullptr;
+		for (const bool bRightArm : {false, true})
+		{
+			float Animated = 0.0f, Final = 0.0f, Swivel = 0.0f, Pushed = 0.0f;
+			if (MeAnim)
+			{
+				MeAnim->GetBodyClip(bRightArm, Animated, Final, Swivel, Pushed);
+			}
+			Lines.Last() += FString::Printf(TEXT(",%.1f,%.1f,%.0f,%.1f"), Animated, Final, Swivel, Pushed);
+		}
 	}
 	++Frames;
 	if (Next >= Steps.Num())

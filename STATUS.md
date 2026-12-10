@@ -2,6 +2,13 @@
 
 Updated 2026-12-10.
 
+Arms never through the body (sneed, 2026-12-10; sim, Unreal, art step `melee-clips`; `weapon-hold.md` "Arms clear of the
+body"): **the zeushammer's strong attack no longer hides the left arm inside the head** (it was 13 cm in, now 0), and
+the same rule now holds for everyone in every animation: arms are kept out of their own chest, neck, head, hips, thighs,
+breasts and a worn jump pack. Our hand-made attack clips are cleaned when they are made (the hammer heavy, the two-handed
+heavy and both two-handed lunges had arms in the body); every other clip is corrected live, touching only arms that
+actually clip, with the hand left where the clip put it. New recorded smoke `duel -DuelClips`.
+
 Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
 `blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
 CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,
