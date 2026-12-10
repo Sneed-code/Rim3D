@@ -113,7 +113,8 @@ struct FGunRangeMelee
  * the stance clip per gun, a reload clip timed to the sim's reload, the bolt or slide cycling, the magazine coming out,
  * kick, sway and bob, and the sights lined up on the crosshair while aiming (right mouse button).
  *
- * Keys while it is on: 1-4 or the mouse wheel pick a gun from the rack (EquipCommand), F6 reads assets/guns.json again.
+ * Keys while it is on: 1-0 pick a gun from the rack (EquipCommand), = opens the weapon picker (Esc closes it), F6 reads
+ * assets/guns.json again. The mouse wheel never changes weapons.
  * The range itself (its rack, keys and panel) is off unless a scene turns it on (the gunrange smoke test).
  *
  * The first-person arms are drawn in the main game too (View.Arms, docs/design/weapon-hold.md): a gun with a model
@@ -160,6 +161,11 @@ public:
 	FVector2D GetAimCamera() const { return AimCameraNow; }
 	/** Whether the scope's ring is drawn this frame. */
 	bool IsScoped() const { return bScoped; }
+	/** The weapon picker (= in the range, sneed 2026-12-10): a window of every rack weapon to click; Esc closes it. */
+	bool IsPickerOpen() const { return bPickerOpen; }
+	void SetPickerOpen(bool bOpen);
+	/** True while Esc belongs to the picker (open, or it closed on this frame's Esc): the game menu stays shut. */
+	bool TakesEscape() const { return bPickerOpen || PickerEscFrame == GFrameCounter; }
 	/** A line for the panel from the scene (targets left and so on). */
 	void SetSceneLine(const FString& Line) { SceneLine = Line; }
 
@@ -204,6 +210,8 @@ private:
 	void HideHeld();
 	void DrawPanel();
 	void DrawScope();
+	void DrawPicker();
+	void UpdatePickerCursor(bool bWant);
 
 	bool bEnabled = false;
 	bool bConfigTried = false;
@@ -212,6 +220,9 @@ private:
 	TArray<FGunRangeMelee> Melee;
 	TArray<colony::Entity> Rack;
 	int32 HeldRack = -1;
+	bool bPickerOpen = false;
+	bool bPickerCursor = false;
+	uint64 PickerEscFrame = 0;
 	FString AnimRoot = TEXT("/Game/Rim3D/Generated/Animations/");
 	/** Where the arms' head bone sits in the view (cm, x ahead): a little behind and below the eyes. */
 	FVector HeadInView = FVector(-8.0f, 0.0f, -7.0f);
