@@ -286,6 +286,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildJumpPhases();
 	}
+	else if (TestName == TEXT("carry"))
+	{
+		BuildCarryPhases();
+	}
 	else if (TestName == TEXT("inventory"))
 	{
 		BuildInventoryPhases();
