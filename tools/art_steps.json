@@ -25,7 +25,7 @@
     },
     {
       "name": "fx-textures",
-      "what": "Download the photographed burnt ground the scorch marks use (Poly Haven, CC0)",
+      "what": "Download the photographed burnt ground and the real fire and smoke renders the effects use (Poly Haven, Unity Labs, CC0)",
       "inputs": ["tools/fx_textures.py", "assets/fx_textures.json"],
       "needs": ["internet"],
       "run": [{"python": ["tools/fx_textures.py"]}]
@@ -445,7 +445,7 @@
       "what": "Explosions, fire, rocket plumes and scorch marks",
       "inputs": ["assets/fx_textures.json"],
       "after": ["fx-textures"],
-      "raw": ["game/Content/ThirdParty/FxTextures"],
+      "raw": ["game/Content/ThirdParty/FxTextures", "game/Content/ThirdParty/FxFlipbooks"],
       "makes": ["game/Content/Rim3D/Generated/Blast"],
       "run": [{"commandlet": "BlastArt", "args": ["-force", "-nullrhi"]}]
     },

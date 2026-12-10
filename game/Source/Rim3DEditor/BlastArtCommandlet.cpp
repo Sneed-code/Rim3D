@@ -190,6 +190,7 @@ namespace
 			UE_LOG(LogBlastArt, Warning, TEXT("%s: could not read %s"), Name, *File);
 			return nullptr;
 		}
+		BlastArtWanted(Name, true);  // the old one's file goes (as -force does), made again from the render below
 		const int32 W = Wrapper->GetWidth();
 		const int32 H = Wrapper->GetHeight();
 		const int32 Cols = FMath::Max(1, static_cast<int32>(Book->GetNumberField(TEXT("cols"))));
@@ -289,8 +290,9 @@ namespace
 					if (bFire)
 					{
 						const float Alpha = bHasAlpha ? C[3] : FMath::Clamp(Glow * 2.5f, 0.0f, 1.0f);
-						// Straight colour over its alpha (a render on black is already "premultiplied" by its glow).
-						const float Hot = bHasAlpha && Alpha > 0.02f ? FMath::Min(1.0f, Glow / FMath::Max(Alpha, 0.02f)) : Glow;
+						// The heat is how bright it glows: the flames are stored premultiplied (their colour fades with their
+						// alpha) and the fireball straight with dark smoke in it, and in both the glow itself is right.
+						const float Hot = Glow;
 						Px.Heat = FMath::Clamp(FMath::Pow(Hot, 0.55f), 0.0f, 1.0f);
 						Px.Light = FMath::Clamp(FMath::Pow(Lum, 0.45f), 0.0f, 1.0f);
 						Px.Depth = 0.5f;
@@ -299,7 +301,7 @@ namespace
 					else
 					{
 						const float Alpha = bHasAlpha ? C[3] : FMath::Clamp(Lum * 3.0f, 0.0f, 1.0f);
-						const float Lit = bHasAlpha && Alpha > 0.02f ? FMath::Min(1.0f, Lum / FMath::Max(Alpha, 0.02f)) : Lum;
+						const float Lit = Lum;  // stored straight (its colour does not fade with its alpha)
 						Px.Heat = 0.0f;
 						Px.Light = FMath::Clamp(FMath::Pow(Lit, 0.45f), 0.0f, 1.0f);
 						Px.Depth = Px.Light;
@@ -733,7 +735,6 @@ int32 UBlastArtCommandlet::Main(const FString& Params)
 	// simulated ones where a render is not there.
 	const auto Real = [&](const TCHAR* Name) -> UTexture2D*
 	{
-		const FString Package = FString(BlastFxData::Folder) / Name;
 		const FString ListFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/fx_textures.json"));
 		FString Text;
 		if (!FFileHelper::LoadFileToString(Text, *ListFile) || !Text.Contains(FString::Printf(TEXT("\"%s\""), Name)))
@@ -744,10 +745,6 @@ int32 UBlastArtCommandlet::Main(const FString& Params)
 		if (!IFileManager::Get().DirectoryExists(*Saved))
 		{
 			return nullptr;
-		}
-		if (FPackageName::DoesPackageExist(Package))
-		{
-			IFileManager::Get().Delete(*FPackageName::LongPackageNameToFilename(Package, FPackageName::GetAssetPackageExtension()), false, true);
 		}
 		return BlastArtRealFlipbook(Name, Failures);
 	};

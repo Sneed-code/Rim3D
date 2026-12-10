@@ -299,7 +299,10 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	const FVector Hand = bHand ? BodyWorld.InverseTransformPosition(HandWorld) : NockRest;
 
 	// The draw: the hand hooks the string once it comes to it while drawing, and holds it until the shot or the let-down.
-	const bool bDrawing = bShow && bInHands && bHand && bLoaded && IsBowDrawing(View, bControlled);
+	// Loaded and in the hands, the arrow is on the string with the fingers on its nock whether or not the bow is aimed
+	// (sneed 2026-12-10, second screenshot: shooting on the left button alone, the new arrow hung in the hand off the
+	// string through the whole reload and after it, because the hand only took the string while aiming).
+	const bool bDrawing = bShow && bInHands && bHand && bLoaded && !Actor.IsInWholeBodyClip();
 	const double Behind = NockRest.Z - Hand.Z;
 	const bool bNear = FVector2D(Hand.X - NockRest.X, Hand.Y - NockRest.Y).Size() < BowHookReachCm && Behind > -BowHookAheadCm;
 	// Drawing, the string hand is brought to the nock (its reach below) and takes it, then pulls it back to full draw over
@@ -368,7 +371,12 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// of the arrow before I draw"); the click pulls it back from there to the full draw.
 	const double DrawNow = FMath::Max(ReachDraw, FullDraw * static_cast<double>(MeleePose::EaseInOut(Shown.BowPull)));
 	const FVector Pulled = NockRest - FVector(0.0, 0.0, DrawNow);
-	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(MeleePose::EaseInOut(Shown.BowHook)));
+	// Coming back from a shot with the next arrow: once the hand has ridden forward to the set point (the draw eased
+	// off), the arrow goes onto the string there and the string comes to the fingers, while the reload runs out.
+	const float BackLay = Shown.BowHandBack > 0.0f && bHand && (bLoaded || Shown.BowSinceShot >= BowArrowBackAfter)
+		? MeleePose::EaseInOut(FMath::Clamp(1.0f - Shown.BowPull * 4.0f, 0.0f, 1.0f)) * MeleePose::EaseInOut(Shown.BowHandBack) : 0.0f;
+	const float StringW = FMath::Max(MeleePose::EaseInOut(Shown.BowHook), BackLay);
+	FVector Nock = FMath::Lerp(NockRest, Pulled, static_cast<double>(StringW));
 	// Just loosed: straight again at once, then a shiver along the arrow's line.
 	if (Shown.BowSinceShot < BowShiverSeconds)
 	{
@@ -450,7 +458,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	{
 		// Coming back from the shot: the new arrow's nock end in the string hand, lying along the line to the shelf (the hand
 		// rides that line forward), laid onto the string as the hand takes it.
-		const float OnString = bLoaded ? FMath::Pow(MeleePose::EaseInOut(Shown.BowHook), 4.0f) : 0.0f;  // as below: never ahead of the fingers
+		const float OnString = FMath::Pow(StringW, 4.0f);  // as below: never ahead of the fingers
 		ArrowNock = FMath::Lerp(Hand, Nock, static_cast<double>(OnString));
 		ArrowDir = (Shelf - ArrowNock).GetSafeNormal();
 		if (ArrowDir.IsNearlyZero())
