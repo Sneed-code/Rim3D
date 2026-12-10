@@ -458,6 +458,13 @@
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "solid-shapes",
+      "what": "Real collision on every building model, split from its own shape into tight convex pieces (docs/design/solids.md)",
+      "inputs": ["data/defs/Solids/*.json"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
+      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
+    },
+    {
       "name": "wet-look",
       "what": "Rain makes everything wet (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
