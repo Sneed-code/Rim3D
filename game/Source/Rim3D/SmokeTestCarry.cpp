@@ -327,7 +327,27 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		if (State->Friend == colony::kNoEntity)
 		{
 			Fail(TEXT("no second colonist to carry"));
+			return;
 		}
+		// A clear yard for the pictures: no trees or bushes anywhere, no other colonists, nothing lying about near the middle.
+		colony::Sim* Sim = SimOf();
+		for (int32 x = 0; x < Options.MapSize; ++x)
+		{
+			for (int32 y = 0; y < Options.MapSize; ++y)
+			{
+				Sim->plants().remove(colony::CellPos{x, y, 0});
+			}
+		}
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			const bool bOtherPawn = View.category == colony::ThingCategory::Pawn && View.id != State->Me && View.id != State->Friend;
+			const bool bNear = View.category != colony::ThingCategory::Pawn && FMath::Abs(View.x - 64.0f) < 30.0f && FMath::Abs(View.y - 64.0f) < 30.0f;
+			if (bOtherPawn || bNear)
+			{
+				B->Submit(colony::DestroyThingCommand{View.id});
+			}
+		}
+		Teleport(State->Me, 64.0f, 64.0f);
 	};
 	Phases.Add(MoveTemp(Setup));
 
