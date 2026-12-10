@@ -301,7 +301,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		P->GetBody()->SetFirstPerson(false);
 		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
 		{
-			if (View.id != State->Me && View.faction == 1 && !View.dead && Pawns()->FindPawn(View.id))
+			if (View.id != State->Me && View.category == colony::ThingCategory::Pawn && View.faction == 1 && !View.dead && !View.downed)
 			{
 				State->Friend = View.id;
 				break;
