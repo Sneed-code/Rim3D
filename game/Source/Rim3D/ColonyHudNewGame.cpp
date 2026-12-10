@@ -2188,12 +2188,12 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			bSend = true;  // let go: the colour goes to the sim
 		}
 	}
-	// MetaHuman options (sneed 2026-12-04: "have that as a toggle so we keep the old thing if it doesn't work out"): off
-	// unless ticked, so everyone keeps today's eyes and faces.
+	// MetaHuman options (sneed 2026-12-04: "have that as a toggle so we keep the old thing if it doesn't work out"): eyes
+	// and expressions off unless ticked; face shapes on unless unticked (sneed 2026-12-10).
 	{
-		const auto MhTick = [&](const char* MhId, const TCHAR* MhKey, const TCHAR* MhLabel, const TCHAR* MhTip)
+		const auto MhTick = [&](const char* MhId, const TCHAR* MhKey, const TCHAR* MhLabel, const TCHAR* MhTip, float MhDefault)
 		{
-			bool bOn = Full.Get(MhKey, 0.0f) > 0.5f;
+			bool bOn = Full.Get(MhKey, MhDefault) > 0.5f;
 			if (ImGui::Checkbox(MhId, &bOn))
 			{
 				Look.Values.Add(MhKey, bOn ? 1.0f : 0.0f);
@@ -2207,9 +2207,9 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		};
 		// One per line (sneed 2026-12-08 "remove the big gap below the toggle options": side by side the second label
 		// folded a letter at a time down the narrow panel and pushed the third off its edge).
-		MhTick("##mhEyes", TEXT("mhEyes"), TEXT("METAHUMAN EYES"), TEXT("MetaHuman's own eye shading: deeper iris, wet cornea, real refraction. Untick for the old eyes."));
-		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods in play use MetaHuman's own emotion animations (calm, angry, afraid, happy, sad, surprised) instead of the recorded actors', and the expression list below starts with them. Untick for the old ones."));
-		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. Untick for the old shapes."));
+		MhTick("##mhEyes", TEXT("mhEyes"), TEXT("METAHUMAN EYES"), TEXT("MetaHuman's own eye shading: deeper iris, wet cornea, real refraction. Untick for the old eyes."), 0.0f);
+		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods in play use MetaHuman's own emotion animations (calm, angry, afraid, happy, sad, surprised) instead of the recorded actors', and the expression list below starts with them. Untick for the old ones."), 0.0f);
+		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. On by default (sneed 2026-12-10). Untick for the old shapes."), 1.0f);
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").

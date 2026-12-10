@@ -98,6 +98,27 @@ The creator's Looks tab plays any made or captured expression on a loop (`FPawnF
 - Head nods from the capture's timing (the eye look curves move the eyes through the face shapes now).
 - More takes and people from BEAT (30 speakers) if the variety shows repeats.
 
+## Face shapes on by default, a still skull, more MetaHuman faces (sneed 2026-12-10)
+
+"i like the metahuman shapes expressions these are now on by default and used for all pawns spawned from now on keep
+old stuff": **METAHUMAN FACE SHAPES is on unless unticked** (`Look.Get("mhShapes", 1)` in `CreatorLookPerson`, the tick
+box's default in `ColonyHudNewGame`): every person without the key (random or made) gets `Face_MH_`; an explicit 0 keeps
+the faceunits `Face_AK_` shapes. Eyes and MetaHuman expressions stay off unless ticked.
+
+**Surprised showed a bald strip and a deformed skull** (both shape sets): the brow raises (`browInnerUp`,
+`browOuterUp*`) lift the forehead and the whole crown with it (MetaHuman's 3.8 mm, the faceunits' more), but the hair
+doesn't follow face morphs (StrandHair leaves `Face_` out, so hair can't pulse with a face), so the scalp came out through
+it. `scalp_follow.py` now fades every `Face_` morph's change out over the hair-covered scalp (`pin`, `Frame.pin_weight`:
+none from 3 degrees under the hairline up, the unit's own from 11 degrees under it); brows and forehead still move, the
+skull stays put. Tested in `tools/tests/test_scalp_pin.py`. Art step `creator-bodies` reruns.
+
+**13 more MetaHuman faces** in the viewer after the six loops (with METAHUMAN EXPRESSIONS ticked): MetaHuman's held peak
+poses (`Facial_Poses`: furious, terrified, joyful, grieving, astonished) and faces from its range-of-motion take
+(`FaceROM`: laughing, smiling, smirking, kiss, scowling, disgusted, sceptical, wincing), each solved to ARKit weights
+and held for 3 s with one blink (`mh_expressions.py` `HELD`, emotions `mh_fury` ... in `mh_clips.json`; the tongue's
+controls are left out of the solve, which otherwise read a resting tongue as tongueOut). MetaHuman has no other emotion
+animations.
+
 ## Angry and the viewer (sneed 2026-12-03)
 
 "Angry isn't quite right, makes her look like a cave man": brows pulled fully down (1.0, with the gain a heavy ridge over

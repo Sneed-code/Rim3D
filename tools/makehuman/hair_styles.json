@@ -41,13 +41,11 @@
       "width_root": 0.00007, "width_tip": 0.00005, "fringe": 0.0
     },
     "Twintails": {
-      "comment": "sneed 2026-12-10 reference: long straight twin tails tied high on the sides of the head, hanging behind the shoulders to the waist, blunt bangs to the brows and thin locks in front of the ears.",
+      "comment": "sneed 2026-12-10 reference: long straight twin tails tied high on the sides of the head, hanging behind the shoulders to the waist. The bangs and the locks in front of the ears are gone again (sneed 2026-12-10 evening: 'theres no hair on the face.. what is this? it clips too'): every strand, the front hairline's too, is combed back into the two tails, nothing on the face. A fringe_part (grow_hair.grow_style) brings bangs and locks back.",
       "count": 50000, "to": "waist", "part": "gather", "segments": 72,
       "lift": 0.004, "volume": 0.004, "stiffness": 0.7, "gravity": 0.3, "back": 0.0,
       "gather": {"up": 0.0, "back": 0.0, "band": 0.012, "tail_spread": 0.03,
                  "twin": {"el": 40, "az": 100, "out": 0.012, "sweep": 0.05, "sweep_len": 0.06, "gap": 0.03, "inner": 0.12, "fall": 0.3}},
-      "fringe_part": {"width": 42, "band": 24, "length": 0.14, "stiffness": 0.85, "gravity": 0.5, "clump": 0.35, "clump_size": 0.005,
-                      "locks_from": 58, "locks_to": 80, "locks_band": 12, "locks_length": 0.2, "locks_above_chin": 0.0},
       "clump": 0.45, "clump_size": 0.01, "wave": 0.0, "frizz": 0.0012, "u_cut": 0.02,
       "width_root": 0.00008, "width_tip": 0.00004, "fringe": 0.0
     },
