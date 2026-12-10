@@ -643,16 +643,20 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         // Solid shapes (docs/design/solids.md): kept off like walls, except the building its walk ends in (the bed it lies
         // down in, the hopper it fills) and furniture its route has to cross (a cell nobody can stand in on the only way,
         // climbed over as RimWorld's pawns walk over tables). A body already inside one (got up from a bed, a table fell on
-        // it) walks out.
-        const bool solidsHere = map.solids().any(a.level);
+        // it) walks out. While the body is in a cell nobody can stand in, or its next waypoint is one, it is climbing over
+        // furniture (a row of beds wall to wall, the only way through) and shapes don't hold it at all: with only the
+        // next cell's owner let through it stuck between two beds, phased through the wall beside them and was shut in
+        // there for good (house scenario seed 42).
+        bool solidsHere = map.solids().any(a.level);
+        if (solidsHere && (map.solids().cellState(here) == SolidCell::Full ||
+                           (walking && map.solids().cellState(mover.path[mover.next]) == SolidCell::Full))) {
+            solidsHere = false;
+        }
         Entity passA = kNoEntity;
-        Entity passB = kNoEntity;
         if (solidsHere && walking) {
             passA = moveSolidOwner(map, mover.path.back());
-            if (map.solids().cellState(mover.path[mover.next]) == SolidCell::Full) {
-                passB = moveSolidOwner(map, mover.path[mover.next]);
-            }
         }
+        const Entity passB = kNoEntity;
 
         // Tree trunks near it: solid posts it steers round like a pawn standing still, and never walks into.
         MoveTrunk trunks[kMoveMaxTrunks];
