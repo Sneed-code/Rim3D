@@ -3176,8 +3176,14 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 					FollowBlend = bCarriesOn ? PawnMotionCarryOnBlendIn : PawnMotionFlowBlendIn;
 				}
 			}
+			// The same clip going on whose montage is gone (it ran to the animation's last frame before the sim's clip was
+			// over, and was let go): taken up again at once, at full weight. Blended in from nothing, its set-back came back
+			// with its weight while the pose already showed the whole lunge: the body leapt 1.9 m ahead and slid back to its
+			// place (PC recording 2026-12-10, the mace's lunge; sneed: "it resets").
+			const bool bSameClipGoesOn = MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
+			const float BlendIn = bFollows ? FollowBlend : bSameClipGoesOn ? 0.0f : PawnMotionBlendIn;
 			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
-				bFollows ? FollowBlend : PawnMotionBlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
+				BlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
 			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end.
 			if (UAnimMontage* Held = MotionMontage.Get())
@@ -3217,7 +3223,20 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// The montage moves on by this frame's time after this (the meshes tick after the pawns): where it will be drawn.
 			const UWorld* ClipWorld = GetWorld();
 			const float Ahead = ClipWorld ? ClipWorld->GetDeltaSeconds() * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
-			const float Drift = Want - (Anim->Montage_GetPosition(MotionMontage.Get()) + Ahead);
+			const float ShownAt = Anim->Montage_GetPosition(MotionMontage.Get());
+			if (Want >= AssetEnd - 1.0e-3f || ShownAt + Ahead >= AssetEnd)
+			{
+				// At (or about to play into) the animation's end while the sim's clip goes on: held on that frame (rate 0),
+				// never played to the end, where the montage is let go while the sim's clip still holds the body.
+				if (Want >= AssetEnd - 1.0e-3f && FMath::Abs(ShownAt - AssetEnd) > 0.01f)
+				{
+					Anim->Montage_SetPosition(MotionMontage.Get(), AssetEnd);
+				}
+				Anim->Montage_SetPlayRate(MotionMontage.Get(), 0.0f);
+			}
+			else
+			{
+			const float Drift = Want - (ShownAt + Ahead);
 			// Behind from a hit-stop (up to 0.12 s, sped up to 1.75x by a light attack's pace): caught up by playing faster,
 			// never by a jump to the sim's moment (PC recording 2026-11-29: the sword hand leapt 0.4-1.2 m in a frame right
 			// after a hit landed).
@@ -3233,6 +3252,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			{
 				// Gently back in step, either way (the moment drawn is smooth now, so this stays small).
 				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / 0.25f, -CatchUp * Rate, CatchUp * Rate)));
+			}
 			}
 		}
 		MotionClipTime = Now.motionTime;

@@ -534,7 +534,20 @@ void UProtagonistSubsystem::OnBeforeStep()
 		Bridge->Submit(colony::JumpCommand{Controlled});
 	}
 	// Pushed into a face or off an edge: the place pushed for, so the sim sees the push (a climb, a mantle or a drop).
-	const FVector2D Position = Body->GetSimPosition() + Body->TakePushIntent();
+	const FVector2D Push = Body->TakePushIntent();
+	FVector2D Position = Body->GetSimPosition() + Push;
+	// Carried by a clip (a lunge, a blow) with no key held: the sim's own place, so the sim sees no walk. The local body
+	// follows the sim drawn between steps, a few centimetres behind where the sim has it, and that gap read as a walk:
+	// every attack was cut at its cancel point (75% of the recovery) and blended to the stance (PC recording 2026-12-10;
+	// sneed: "they reset at the end").
+	if (Push.IsNearlyZero() && Body->GetTargetSpeed() < 0.1f)
+	{
+		if (const colony::ThingView* Held = Bridge->GetCurrentSnapshot().find(Controlled);
+			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0))
+		{
+			Position = FVector2D(Held->x, Held->y);
+		}
+	}
 	Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(Position.X), static_cast<float>(Position.Y)});
 	++MovesSent;
 }

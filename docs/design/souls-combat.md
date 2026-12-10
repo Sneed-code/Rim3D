@@ -524,6 +524,13 @@ up recovery and that there's no jankiness snapping or resetting and the movement
   deep gather, a high leap, both hands down together, low a beat, a short step back as it rises). Their roots were
   measured from the FBX hips (bpy, 1.2466 x the raw hips travel, as `Motion_Hammer_LeapSlam`). The hammer and mace keep
   their hand-keyed clips (sneed: OK).
+- **No reset at the end** (found with the recorder, PC 2026-12-10): (1) the player's colonist sent the sim a walk every
+  step while a clip carried it, because the local body is drawn between steps a few centimetres behind the sim; so every
+  attack was cut at its cancel point (75% of the recovery) and blended to the stance even standing still. With no key
+  held it now sends the sim's own place (`UProtagonistSubsystem::OnBeforeStep`). (2) A clip whose animation ran out a few
+  frames before the sim's clip ended was let go and taken up again blending in from nothing: the body leapt 1.9 m ahead
+  and slid back (the mace). It is now held on its last frame (rate 0) and a re-take shows at full weight at once
+  (`ASimPawnActor::UpdateMotionClip`).
 - **The hammer's lunge no longer leaves a red patch**: the ground slam drew the blood pool's decal; it now leaves a light
   scorch (`UFightSubsystem::SpawnGroundSlam`).
 - **Recording them** (`smoke.ps1 -Test duel -ExtraArgs '-DuelLunges'`): the duel recorder arms the player with each

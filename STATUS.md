@@ -9,7 +9,9 @@ one-handed and dual one an axe run-jump attack (a deep gather, a high leap, both
 measured so the body travels exactly where the feet go. The hammer and mace keep their lunges. **The hammer's slam no
 longer leaves a red patch** (it drew the blood pool; now a faint scorch). **Dual wielding works by picking up**: F or E on
 a second one-handed weapon puts it in the off hand. A new recorded smoke (`-DuelLunges`) films every lunge standing and
-walking to check nothing jumps back.
+walking to check nothing jumps back; it found the reset: every attack was cut at 75% of its recovery because your colonist
+sent the sim a tiny walk each step while the clip carried it, and the mace's lunge leapt ahead and slid back when its
+animation ran out a few frames early. Both fixed: attacks now play their whole follow-through and end where the body is.
 
 Eyes, hair colours and faces (sneed, 2026-12-10; Unreal, art steps `metahuman-eyes`, `hair-grooms`, `hair-grow`,
 `creator-bodies`; `hair-physics.md`, `faces-mocap.md`): **MetaHuman eyes take the colour you pick**: MetaHuman's iris
