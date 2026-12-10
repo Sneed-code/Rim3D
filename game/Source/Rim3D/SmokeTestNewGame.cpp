@@ -415,6 +415,92 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	Phases.Add(MhPhase(TEXT("newgame_eyes_mh"), true, -1));
 	Phases.Add(MhPhase(TEXT("newgame_face_mh_angry"), true, 0));
 
+	// 3x2. sneed 2026-12-10 (hair streaks and ends did nothing, MetaHuman eyes black whatever the colour, pigtails, lips
+	// joined on open-mouth faces): you close up with green MetaHuman eyes; then light brown pigtails with sun-lightened ends
+	// and streaks from further off; then "In pain" on MetaHuman face shapes (the lips must part).
+	struct FLookShot
+	{
+		const TCHAR* Name;
+		float DistanceCm;
+		const TCHAR* Style;       // hair style label, or nullptr to keep yours
+		const TCHAR* Expression;  // expression label to tick, or nullptr
+		bool bTint;
+	};
+	static const FLookShot LookShots[] = {
+		{TEXT("newgame_eyes_mh_green"), 70.0f, nullptr, nullptr, false},
+		{TEXT("newgame_hair_tint_pigtails"), 190.0f, TEXT("Pigtails"), nullptr, true},
+		{TEXT("newgame_hair_plain_pigtails"), 190.0f, TEXT("Pigtails"), nullptr, false},
+		{TEXT("newgame_mhshapes_pain"), 70.0f, nullptr, TEXT("In pain"), false},
+	};
+	for (const FLookShot& Shot : LookShots)
+	{
+		FPhase Phase;
+		Phase.Name = Shot.Name;
+		Phase.WarmupSeconds = 5.0f;
+		Phase.MeasureSeconds = 0.3f;
+		const FString PhaseName = Phase.Name;
+		Phase.Setup = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+			CreatorPeople::FLook Look;
+			if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+			{
+				Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+				return;
+			}
+			if (State->YourLook.empty())
+			{
+				State->YourLook = Looks->creator;
+			}
+			Look.bFemale = true;
+			Look.Values.Add(TEXT("mhEyes"), 1.0f);
+			Look.Values.Add(TEXT("mhFace"), 0.0f);
+			Look.Values.Add(TEXT("mhShapes"), 1.0f);
+			Look.Values.Add(TEXT("irisR"), 0.25f);
+			Look.Values.Add(TEXT("irisG"), 0.55f);
+			Look.Values.Add(TEXT("irisB"), 0.2f);
+			for (int32 h = 0; Shot.Style && h < CreatorPeople::HairStyleCount(); ++h)
+			{
+				if (CreatorPeople::HairStyleLabel(h) == Shot.Style)
+				{
+					Look.Values.Add(TEXT("hairStyle"), static_cast<float>(h));
+				}
+			}
+			Look.Values.Add(TEXT("hairR"), 0.45f);
+			Look.Values.Add(TEXT("hairG"), 0.3f);
+			Look.Values.Add(TEXT("hairB"), 0.18f);
+			Look.Values.Add(TEXT("hairOmbre"), Shot.bTint ? 1.0f : 0.0f);
+			Look.Values.Add(TEXT("hairStreaks"), Shot.bTint ? 1.0f : 0.0f);
+			Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+			Hud()->SetPeopleDistanceForTest(Shot.DistanceCm);
+			int32 Pick = INDEX_NONE;
+			for (int32 e = 0; Shot.Expression && e < CreatorPeople::ExpressionCount(false); ++e)
+			{
+				Pick = Pick == INDEX_NONE && CreatorPeople::ExpressionLabel(e, false) == Shot.Expression ? e : Pick;
+			}
+			if (Shot.Expression && Pick == INDEX_NONE)
+			{
+				Fail(FString::Printf(TEXT("%s: no expression '%s' in the list"), *PhaseName, Shot.Expression));
+			}
+			Hud()->SetPeopleExpressionForTest(FMath::Max(Pick, 0), Pick != INDEX_NONE);
+		};
+		Phase.Verify = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: shown"), *PhaseName);
+			Hud()->SetPeopleExpressionForTest(0, false);
+			if (Actor)
+			{
+				Actor->StopFacePreview();
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
 	// 3y. MetaHuman face shapes proof (sneed 2026-12-04: "do the proof ... i will test it"): six far-apart faces, each close
 	// up twice at the same moment of MetaHuman's first emotion loop in the viewer, first on today's faceunits shapes, then
 	// with "MetaHuman face shapes" ticked (Face_MH_<curve>, tools/makehuman/mh_faceshapes.py). newgame_mhshapes_<face>_ak

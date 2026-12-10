@@ -1307,17 +1307,16 @@ namespace
 			}
 			if (Dynamic && EyeWanted && EyeWanted == CreatorMhEye.Get())
 			{
-				// MetaHuman's custom iris: the picked colour as its hue and brightness (the MetaHuman Creator's own controls);
-				// without a pick, MetaHuman's preset iris.
-				if (P.bOwnIris)
-				{
-					const FLinearColor Hsv = FLinearColor(P.Iris[0], P.Iris[1], P.Iris[2]).LinearRGBToHSV();
-					Dynamic->SetScalarParameterValue(TEXT("Iris Primary Color Hue"), Hsv.R / 360.0f);
-					Dynamic->SetScalarParameterValue(TEXT("Iris Secondary Color Hue"), Hsv.R / 360.0f);
-					Dynamic->SetScalarParameterValue(TEXT("Iris Primary Color Value"), FMath::Clamp(Hsv.B, 0.05f, 1.0f));
-					Dynamic->SetScalarParameterValue(TEXT("Iris Secondary Color Value"), FMath::Clamp(Hsv.B * 0.55f, 0.03f, 1.0f));
-					Dynamic->SetScalarParameterValue(TEXT("Iris Global Saturation"), FMath::Clamp(Hsv.G * P.IrisStrength, 0.0f, 1.0f));
-				}
+				// MetaHuman's custom iris in the picked colour itself (MetaHumanEyes commandlet: its palette lookups became
+				// "Iris Colour Primary" and "Iris Colour Secondary", linear; sneed 2026-12-10, the picked hue had landed on
+				// MetaHuman's dark browns whatever the colour). The secondary is the same colour deeper, as real irises
+				// darken towards the rim; strength (the Drow's faint to vivid red) is the saturation. Without a pick, the
+				// material's own hazel brown.
+				const FLinearColor Picked = Linear(P.Iris);
+				const FLinearColor Primary = P.bOwnIris ? Picked : FLinearColor(0.16f, 0.085f, 0.03f);
+				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Primary"), Primary);
+				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Secondary"), Primary * 0.45f);
+				Dynamic->SetScalarParameterValue(TEXT("Iris Global Saturation"), P.bOwnIris ? FMath::Clamp(0.4f + 0.6f * P.IrisStrength, 0.0f, 1.0f) : 1.0f);
 			}
 			else if (Dynamic)
 			{

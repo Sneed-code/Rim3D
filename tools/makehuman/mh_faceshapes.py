@@ -120,7 +120,12 @@ class Transfer:
         target = trimesh.Trimesh(self.placed["head_lod0_mesh"], m["head_lod0_mesh"]["tris"], process=False)
         wrapped = trimesh.registration.nricp_amberg(source, target, steps=[[0.02, 3, 0.5, 10], [0.007, 3, 0.5, 10], [0.002, 3, 0.5, 10]],
                                                     distance_threshold=0.15)
-        self.head_at = self.locate(target, wrapped)
+        # Normals on the wrapped head (our own triangles, at their wrapped places), so each vertex lands on MetaHuman's
+        # surface facing the same way: the underside of our upper lip on MetaHuman's upper lip, not the lower one it
+        # touches (sneed 2026-12-10: with the mouth open the lips stayed joined by a web of skin, inner lip vertices
+        # having taken a blend of both lips' moves).
+        wrapped_normals = trimesh.Trimesh(wrapped, remap[ft], process=False).vertex_normals
+        self.head_at = self.locate(target, wrapped, wrapped_normals)
         log(f"[mh_faceshapes] wrapped {len(self.head_ids)} head vertices, furthest move {np.linalg.norm(wrapped - self.V[self.head_ids], axis=1).max() * 10:.1f} cm")
         # Helpers: teeth and tongue on MetaHuman's teeth, eyes on its eyes, eyelashes on the lid (nearest head vertex).
         self.helper_at = []
@@ -146,8 +151,25 @@ class Transfer:
     def to_mk(self, cm):
         return (self.s * (self.R @ (cm * 0.1).T)).T + self.t
 
-    def locate(self, mesh, points):
-        cp, _dist, tri = self.trimesh.proximity.closest_point(mesh, points)
+    def locate(self, mesh, points, normals=None, candidates=48, facing=0.3):
+        """Where each point lands on mesh: (the triangle's vertices, barycentric weights). With normals, the nearest point
+        on a triangle facing within acos(facing) of the point's own normal (among the `candidates` triangles nearest to
+        it; the plain nearest when none of them faces its way)."""
+        if normals is None:
+            cp, _dist, tri = self.trimesh.proximity.closest_point(mesh, points)
+        else:
+            from scipy.spatial import cKDTree
+            k = min(candidates, len(mesh.faces))
+            _d, near = cKDTree(mesh.triangles_center).query(points, k=k)
+            n = len(points)
+            flat = near.reshape(-1)
+            cps = self.trimesh.triangles.closest_point(mesh.triangles[flat], np.repeat(points, k, axis=0)).reshape(n, k, 3)
+            dist = np.linalg.norm(cps - points[:, None, :], axis=2)
+            agree = np.einsum("nkj,nj->nk", mesh.face_normals[near], normals) >= facing
+            score = np.where(agree, dist, dist + 1e3)
+            best = score.argmin(axis=1)
+            tri = near[np.arange(n), best]
+            cp = cps[np.arange(n), best]
         bary = self.trimesh.triangles.points_to_barycentric(mesh.triangles[tri], cp)
         return mesh.faces[tri], bary
 
