@@ -61,6 +61,21 @@ lights stay the fire subsystem's. `Fire.Flipbook 0` (or no blast art) goes back 
 
 Blasts beyond 600 m make only their light. Everything freezes while the game is paused and moves in real time otherwise.
 
+## Real fire and smoke renders (sneed 2026-12-10: "fix everything in the game that lacks realism")
+
+The fireball (`T_BlastFire`), the flame (`T_BlastFlame`) and the smoke (`T_BlastSmoke`) are now **real fire and smoke
+renders**: Unity Labs' free VFX flipbooks (CC0, rendered from Houdini fluid simulations): `Explosion02HD` (its first 20
+frames, white-hot ball rolling into dark smoke), `Flame02` (64 looping frames) and `WispySmoke01`. Art step `fx-textures`
+downloads them (`assets/fx_textures.json` "flipbooks", `tools/fx_textures.py`) into `Content/ThirdParty/FxFlipbooks`, and
+`blast-art` turns each into the game's layout (`BlastArtRealFlipbook`: 8 x 8 frames of 512 px; fire heat from the render's
+glow, smoke light from its shading, opacity from its alpha; a tall sheet keeps its shape standing on the cell's bottom)
+so every material, sprite and fire uses them unchanged. Without the download the simulated ones below are made.
+
+**Rocket and missile exhaust** (`EKind::Plume`, `M_BlastPlume`): one long stretched sprite behind the nozzle, an unlit
+shader of turbulent flame (value-noise fbm moving back along it, a white-yellow core, shock bands near the nozzle, a
+black-body ramp out to orange at the tail, fading by glow), with the nozzle glow and the motor light, instead of the
+painted tongues. `bPlumeArt` false (no art) keeps the old tongues.
+
 ## Simulated fire (sneed 2026-12-03: "the fire animation is awful. wheres the realistic liquid fire?")
 
 The fireball (`T_BlastFire`) and a new **flame** flipbook (`T_BlastFlame`, `M_BlastFlame`) are made by a real fire

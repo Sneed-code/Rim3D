@@ -1,6 +1,16 @@
 # Status
 
-Updated 2026-12-09.
+Updated 2026-12-10.
+
+Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
+`blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
+CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,
+incendiary launcher, campfires, smoke). **Scorch marks darken the real ground** under them (multiplied, so its soil and
+grass show through) with the grain of a photographed burnt ground, no painted starburst or glowing blobs. **Rocket and
+missile exhaust** is a turbulent flame shader. **Smoke shells make a 40 s smoke screen**: a thick rising cloud, not a ring,
+and nobody sees through 1.5 m of it; pawns that lose sight of a target fire blind at where they last saw it, drifting.
+**Bow**: loaded and in the hands, the arrow sits on the string with the fingers on its nock (aimed or not), and after a
+shot the next arrow is laid on as soon as the hand has come forward.
 
 Ceilings, roofs, stairs and climbing (sneed, 2026-12-09; sim, Unreal; `pitched-roofs.md`, `parkour.md`): **ceilings can
 be built**: every cell was red because the tool aimed at the ground, and a ceiling is the floor of the level above;
