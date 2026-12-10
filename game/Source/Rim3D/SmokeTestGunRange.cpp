@@ -317,6 +317,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			// (huge power claws, slow, very tough) out on the right.
 			B->Submit(colony::SpawnThingCommand{"Mech_Termite", colony::CellPos{State->Stand.x + 32, State->Stand.y - 6, 0}});
 			B->Submit(colony::SpawnThingCommand{"Mech_Tunneler", colony::CellPos{State->Stand.x + 24, State->Stand.y + 16, 0}});
+			// sneed 2026-12-10: the remnant juggernaut (clawed brute) on the left, a sentinel (long needle rifle) out wide right
+			// and a bastion (four-legged gun platform) far back in the middle.
+			B->Submit(colony::SpawnThingCommand{"Mech_Juggernaut", colony::CellPos{State->Stand.x + 26, State->Stand.y - 18, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_Legionary", colony::CellPos{State->Stand.x + 30, State->Stand.y + 20, 0}});
+			B->Submit(colony::SpawnThingCommand{"Mech_Centurion", colony::CellPos{State->Stand.x + 36, State->Stand.y + 4, 0}});
 			State->PendingSpawn = 2;
 			++State->Group;
 			State->AllDownFor = 0.0f;

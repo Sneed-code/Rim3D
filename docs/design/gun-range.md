@@ -60,8 +60,18 @@ Hung on the view camera, so they move with the gun kick and shake of the shooter
 - **Kick** (a snap back and up per shot, fading by the gun's `recover`), **sway** against the mouse, **bob** with the
   walk, a **dip** when switching guns, lowered while sprinting, and a short warm light at the muzzle.
 
-Keys: 1-4 or the mouse wheel pick a gun (`EquipCommand` on the rack's item), F6 reads `assets/guns.json` again so the
-numbers can be tuned while it runs.
+Keys: 1-9 and 0 pick a gun (`EquipCommand` on the rack's item), **=** (or the number pad's +) opens the weapon picker,
+F6 reads `assets/guns.json` again so the numbers can be tuned while it runs. **The mouse wheel never changes weapons**
+(sneed 2026-12-10, asked twice); it zooms the camera as everywhere else.
+
+### Weapon picker (sneed, 2026-12-10)
+
+"When I press = in gun range it's not a shuffle for weapons, it opens a UI that lets me select the weapon I want; Esc
+closes it." = opens a window in the middle of the screen (`UGunRangeSubsystem::DrawPicker`): every weapon on the rack as
+its picture (`ItemIconTile`, the model photographed, initials until it is ready) with its name under it, guns first,
+then melee, the one in hand outlined gold. The mouse is free while it is open (game keys held back, as the inventory
+window); a click puts that weapon in the hands and closes it; Esc or = again closes it, and that Esc does not also open
+the game menu (`TakesEscape`).
 
 ## Guns and models
 
@@ -111,7 +121,7 @@ file's name (`AssaultRifle_Game`). `meshTextures` gives meshes their own maps (t
 ## Combat range (sneed, 2026-11-16)
 
 - sneed: "it will be just a combat range". `assets/guns.json` has a `melee` list after the guns (knife, club, gladius,
-  mace, longsword, spear by def name); they lie on the same rack, guns first. Keys 1-9 and 0 (or the wheel) pick by
+  mace, longsword, spear by def name); they lie on the same rack, guns first. Keys 1-9 and 0 (or the = picker) pick by
   rack place; the panel (now "COMBAT RANGE") lists both with `>` on the one in hand.
 - Melee weapons are held and swung by the first-person arms now ([weapon-hold.md](weapon-hold.md), 2026-11-17); the
   view no longer switches to third person for them (left mouse swing, right mouse block, Alt dodge, the normal
@@ -152,7 +162,10 @@ red doesn't, R turns it); a click on the ground builds it at once (`SpawnThingCo
 it in hand for another. Right click puts it down and shows the list again; Esc or B closes the menu. Spawned buildings
 have no stuff (drawn in their default colours). Only in the gun range (`UGunRangeSubsystem::IsEnabled`). The overseer's own B (open or close the Build tab) stays out of
 the way while the bar is up over the walking view, or the two toggled the same frame and B only hid the interface (fixed
-2026-12-09).
+2026-12-09). **It still showed nothing** (sneed 2026-12-10: "STILL DOES NOT LET ME MAKE ANYTHING"): the gun range scene
+turns the overseer's panels off (`Overseer.UI 0`, for clean pictures), and the spawn menu is one of those panels, so it
+opened unseen; it now draws whatever `Overseer.UI` says. The build screen over the walking view also no longer draws the
+drafted pawns' fight lines, order rings and route lines in the world (the "weird lines" from the player).
 
 ## Not done
 
