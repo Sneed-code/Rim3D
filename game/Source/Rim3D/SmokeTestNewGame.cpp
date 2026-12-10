@@ -418,6 +418,10 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	// 3x2. sneed 2026-12-10 (hair streaks and ends did nothing, MetaHuman eyes black whatever the colour, pigtails, lips
 	// joined on open-mouth faces): you close up with green MetaHuman eyes; then light brown pigtails with sun-lightened ends
 	// and streaks from further off; then "In pain" on MetaHuman face shapes (the lips must part).
+	// sneed 2026-12-10 evening (surprised showed a bald strip with either face shapes, pigtails' bangs and locks on the
+	// face, holes through the tank top's back, strays above the pubic patch): Surprised close up on the MetaHuman and the
+	// old face shapes and MetaHuman's new astonished face, pigtails from the front, the tank top from behind, and the
+	// pubic patch close up.
 	struct FLookShot
 	{
 		const TCHAR* Name;
@@ -425,12 +429,25 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		const TCHAR* Style;       // hair style label, or nullptr to keep yours
 		const TCHAR* Expression;  // expression label to tick, or nullptr
 		bool bTint;
+		float MhShapes = 1.0f;    // "mhShapes"
+		bool bMhFace = false;     // "mhFace" (the MetaHuman faces in the list)
+		bool bClothes = false;
+		float Orbit = 0.0f;       // degrees round the body (180: from behind)
+		float Focus = -10.0f;     // aim height (SetPeopleFocusForTest), below -5 the usual
+		float Pubic = -1.0f;      // "pubic" style, below 0 keeps yours
 	};
 	static const FLookShot LookShots[] = {
 		{TEXT("newgame_eyes_mh_green"), 70.0f, nullptr, nullptr, false},
 		{TEXT("newgame_hair_tint_pigtails"), 190.0f, TEXT("Pigtails"), nullptr, true},
 		{TEXT("newgame_hair_plain_pigtails"), 190.0f, TEXT("Pigtails"), nullptr, false},
 		{TEXT("newgame_mhshapes_pain"), 70.0f, nullptr, TEXT("In pain"), false},
+		{TEXT("newgame_surprised_mh"), 70.0f, TEXT("Long"), TEXT("Surprised"), false, 1.0f},
+		{TEXT("newgame_surprised_ak"), 70.0f, TEXT("Long"), TEXT("Surprised"), false, 0.0f},
+		{TEXT("newgame_astonished_mh"), 70.0f, TEXT("Long"), TEXT("Astonished (MetaHuman)"), false, 1.0f, true},
+		{TEXT("newgame_pigtails_face"), 90.0f, TEXT("Pigtails"), nullptr, false},
+		{TEXT("newgame_tank_back"), 150.0f, TEXT("Buns"), nullptr, false, 1.0f, false, true, 180.0f},
+		{TEXT("newgame_tank_back_side"), 150.0f, TEXT("Buns"), nullptr, false, 1.0f, false, true, 140.0f},
+		{TEXT("newgame_pubic"), 70.0f, nullptr, nullptr, false, 1.0f, false, false, 0.0f, -0.08f, 1.0f},
 	};
 	for (const FLookShot& Shot : LookShots)
 	{
@@ -456,8 +473,12 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			}
 			Look.bFemale = true;
 			Look.Values.Add(TEXT("mhEyes"), 1.0f);
-			Look.Values.Add(TEXT("mhFace"), 0.0f);
-			Look.Values.Add(TEXT("mhShapes"), 1.0f);
+			Look.Values.Add(TEXT("mhFace"), Shot.bMhFace ? 1.0f : 0.0f);
+			Look.Values.Add(TEXT("mhShapes"), Shot.MhShapes);
+			if (Shot.Pubic >= 0.0f)
+			{
+				Look.Values.Add(TEXT("pubic"), Shot.Pubic);
+			}
 			Look.Values.Add(TEXT("irisR"), 0.25f);
 			Look.Values.Add(TEXT("irisG"), 0.55f);
 			Look.Values.Add(TEXT("irisB"), 0.2f);
@@ -475,10 +496,13 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Look.Values.Add(TEXT("hairStreaks"), Shot.bTint ? 1.0f : 0.0f);
 			Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
 			Hud()->SetPeopleDistanceForTest(Shot.DistanceCm);
+			Hud()->SetPeopleClothesForTest(Shot.bClothes);
+			Hud()->SetPeopleOrbitForTest(Shot.Orbit);
+			Hud()->SetPeopleFocusForTest(Shot.Focus);
 			int32 Pick = INDEX_NONE;
-			for (int32 e = 0; Shot.Expression && e < CreatorPeople::ExpressionCount(false); ++e)
+			for (int32 e = 0; Shot.Expression && e < CreatorPeople::ExpressionCount(Shot.bMhFace); ++e)
 			{
-				Pick = Pick == INDEX_NONE && CreatorPeople::ExpressionLabel(e, false) == Shot.Expression ? e : Pick;
+				Pick = Pick == INDEX_NONE && CreatorPeople::ExpressionLabel(e, Shot.bMhFace) == Shot.Expression ? e : Pick;
 			}
 			if (Shot.Expression && Pick == INDEX_NONE)
 			{
@@ -493,6 +517,9 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
 			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: shown"), *PhaseName);
 			Hud()->SetPeopleExpressionForTest(0, false);
+			Hud()->SetPeopleClothesForTest(false);
+			Hud()->SetPeopleOrbitForTest(0.0f);
+			Hud()->SetPeopleFocusForTest(-10.0f);
 			if (Actor)
 			{
 				Actor->StopFacePreview();

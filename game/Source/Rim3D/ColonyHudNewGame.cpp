@@ -860,7 +860,8 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 	{
 		const FBoxSphereBounds Bounds = Mesh->Bounds;
 		const float Closeness = 1.0f - FMath::Clamp((PeopleDistance - 70.0f) / 300.0f, 0.0f, 1.0f);
-		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * (0.05f + 0.7f * Closeness));
+		const float FocusShare = PeopleFocusForTest > -5.0f ? PeopleFocusForTest : 0.05f + 0.7f * Closeness;
+		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * FocusShare);
 	}
 	const float Facing = Actor->GetDrawnYaw() + PeopleViewYaw + PeopleOrbit;
 	const FRotator Around(PeoplePitch, Facing + 180.0f, 0.0f);
