@@ -65,6 +65,7 @@ namespace
 		float ArmRoom = 1.0e6f;
 		FString LegWho;
 		float KneePosed = -1.0f;
+		float HandsOff = 0.0f;
 		float KneeDrawn = -1.0f;
 		float ThighOffDown = -1.0f;
 		FString HeadWho;
@@ -84,6 +85,7 @@ namespace
 			Overlap = Deepest = MeanGap = -99.0f;
 			GapSum = 0.0f;
 			PressSum = 0.0f;
+			HandsOff = 0.0f;
 			GapCount = 0;
 			bMeasured = false;
 		}
@@ -276,6 +278,19 @@ void USmokeTestSubsystem::BuildCarryPhases()
 			// The knee as posed on the hidden mannequin and as drawn on the visible body (to see the pose reach the drawing).
 			State->KneePosed = CarrySmokeKnee(Them.GetBody());
 			State->KneeDrawn = CarrySmokeKnee(HoldDraw::VisibleMesh(Them));
+			// The carrier's hands on the carried wrists: the further hand's distance to the nearest carried hand (cm).
+			if (const USkeletalMeshComponent* MyMesh = HoldDraw::VisibleMesh(*Me), *TheirMesh = HoldDraw::VisibleMesh(Them); MyMesh && TheirMesh &&
+				MyMesh->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE && TheirMesh->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE)
+			{
+				float Worst = 0.0f;
+				for (const TCHAR* Mine : {TEXT("hand_l"), TEXT("hand_r")})
+				{
+					const FVector At = MyMesh->GetSocketLocation(Mine);
+					const float Near = static_cast<float>(FMath::Min(FVector::Dist(At, TheirMesh->GetSocketLocation(TEXT("hand_l"))), FVector::Dist(At, TheirMesh->GetSocketLocation(TEXT("hand_r")))));
+					Worst = FMath::Max(Worst, Near);
+				}
+				State->HandsOff = FMath::Max(State->HandsOff, Worst);
+			}
 			// Where the thigh points, against straight down (degrees).
 			if (const USkeletalMeshComponent* Seen = HoldDraw::VisibleMesh(Them); Seen && Seen->GetBoneIndex(TEXT("thigh_l")) != INDEX_NONE)
 			{
@@ -314,7 +329,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: press %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm; room: legs %.1f, head %.1f, arms by head %.1f cm"),
 			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack,
 			State->LegRoom, State->HeadRoom, State->ArmRoom));
-		Notes.Add(FString::Printf(TEXT("%s: left knee bent %.0f deg posed, %.0f deg drawn; left thigh %.0f deg off straight down"), *Name, State->KneePosed, State->KneeDrawn, State->ThighOffDown));
+		Notes.Add(FString::Printf(TEXT("%s: left knee bent %.0f deg posed, %.0f deg drawn; left thigh %.0f deg off straight down; carrier's hands up to %.0f cm off the carried hands"), *Name, State->KneePosed, State->KneeDrawn, State->ThighOffDown, State->HandsOff));
 		PhaseNumbers.Add(Name + TEXT("_leg_room_cm"), State->LegRoom);
 		PhaseNumbers.Add(Name + TEXT("_head_room_cm"), State->HeadRoom);
 		if (State->LegRoom < 0.0f || State->HeadRoom < 0.0f || State->ArmRoom < 0.0f)
