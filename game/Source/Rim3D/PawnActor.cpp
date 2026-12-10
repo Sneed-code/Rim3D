@@ -3202,6 +3202,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			if (UAnimMontage* Held = MotionMontage.Get())
 			{
 				Held->bEnableAutoBlendOut = false;
+				// Taken up at the animation's last frame (the sim's clip runs a little past it): held there at rate 0. Played on,
+				// it ran off the end in the same frame and was let go, and the clip's end had nothing left to settle out of: the
+				// body snapped to its stance (PC recording 2026-12-10, the mace's lunge: the hips 12 cm up in one frame).
+				if (Want >= AssetEnd - 1.0e-3f)
+				{
+					Anim->Montage_SetPlayRate(Held, 0.0f);
+				}
 			}
 			if (bMotionUpper && bMotionReaction)
 			{
