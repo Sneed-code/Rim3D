@@ -51,16 +51,18 @@ its straps). Three fits while it settles (0.3 s apart), then it **holds still**:
 every few seconds had turned it 3 to 5 degrees each time); a pack put on or off settles it again. The pose: arms back
 over the carrier's shoulders, elbows on the shoulder tops, wrists in the carrier's hands before each shoulder at its
 chest (with a pack deeper than 25 cm over the front of each shoulder, out of the head's way); the carrier's elbows hang
-out and down by gravity. Legs hang **by gravity, not by the torso**: thighs 38 degrees off straight down, out behind
+out and down by gravity. Legs hang **by gravity, not by the torso**: thighs 46 degrees off straight down, out behind
 (level, away from the carrier and toward the feet, so it holds when a leaning carrier lays the body flat), shins
 hanging, knee folding toward the body's back (15 to 105 degrees); knees and feet are kept 11 and 9 cm off two walls,
 the carrier's back (a plane 13 cm behind its spine bone) and a level wall 16 cm behind its pelvis, so a forward lean
-drapes the legs along the back instead of into it or round its sides. Head a little forward and to the side (hair falls
+drapes the legs along the back instead of into it or round its sides, and out of 16 cm balls round its shins, feet and
+forearms where they are drawn (a heel kicked up behind). Head a little forward and to the side (hair falls
 behind, off the carrier's face). Only legs and head sway: gravity as they feel it is a spring after the real pull less
 the carrier's speeding up (at most 12 degrees off). Slung weapons on either back are put out of sight while a body is
 carried. The carrier leans 20 degrees into the weight.
 Smoke test `carry` checks it: glued every frame, chest drift on the bone under 0.5 cm and 0.5 degrees once settled,
-backs pressed on average under 2 cm (4 cm at the deepest) with a mean gap under 3 cm averaged over the phase (8 cm on a
+backs pressed on average under 2 cm (4 cm at the deepest) with a mean gap under 4.5 cm averaged over the phase (2 to 4.5 cm
+measured down the middle, spine groove and small of the back included, as the random bodies differ) (8 cm on a
 jump pack: its round tanks leave hollows), no carried leg, arm or head into the carrier's legs, arms or head (the
 touching pair and where they meet are named); left knee bend and thigh angle noted; pictures from five sides in a
 cleared yard.

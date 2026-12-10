@@ -63,7 +63,7 @@ namespace
 	// --- The carried pose. ---
 	/** The thighs out behind (degrees off hanging straight down, by gravity) and apart, the shins hanging out behind, the knee bend kept within
 	 *  these (degrees), the feet pointed this much, the head back and to the side. */
-	constexpr float BodyCarryHipBend = 38.0f;
+	constexpr float BodyCarryHipBend = 46.0f;
 	constexpr float BodyCarryLegsApart = 0.06f;
 	constexpr float BodyCarryShinOut = 0.12f;
 	constexpr float BodyCarryKneeMin = 15.0f;
@@ -75,7 +75,7 @@ namespace
 	/** And this far behind its pelvis (cm), level: its buttocks and the hands at its sides. */
 	constexpr float BodyCarryHipsBehind = 16.0f;
 	/** Balls round the carrier's shins, feet and forearms that the carried knees and feet keep out of (cm). */
-	constexpr float BodyCarryLimbBall = 13.0f;
+	constexpr float BodyCarryLimbBall = 16.0f;
 	/** The carried body sits this far to the carrier's right (cm). 0: off the middle the backs no longer match (tried 7). */
 	constexpr float BodyCarrySideOffset = 0.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
@@ -435,7 +435,7 @@ bool UBodyCarrySubsystem::MakeSeat(const ASimPawnActor& Carrier, USkeletalMeshCo
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FVector Out1 = Side == 0 ? -Right : Right;
-		Seat.ShoulderTop[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Up * BodyCarryShoulderTop + Front * 2.0f + Out1 * 4.0f) * Scale);
+		Seat.ShoulderTop[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Up * BodyCarryShoulderTop + Front * 2.0f + Out1 * 6.0f) * Scale);
 		Seat.Wrist[Side] = SeatWorld.InverseTransformPosition(Mid + Out1 * (Half * BodyCarryWristIn) + (Front * BodyCarryChestFront - Up * BodyCarryWristDown) * Scale);
 		Seat.Elbow[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Out1 * 6.0f + Front * 14.0f - Up * 24.0f) * Scale);
 		Seat.WristPack[Side] = SeatWorld.InverseTransformPosition(Shoulder[Side] + (Out1 * 8.0f + Front * 14.0f - Up * 10.0f) * Scale);
