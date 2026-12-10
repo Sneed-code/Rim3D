@@ -12,6 +12,15 @@ front, left, right); a downed pawn that comes round now lies a moment and gets u
 at once. The `motion` smoke now films eleven kinds of clip ending and a knock-out and wake and fails on any pop; `jump`
 fails on a pop after the landing. Waiting for its PC test (the baseline runs on main first). Next: hits on the drawn limbs.
 
+Carrying a body, glued (sneed, 2026-12-10; Unreal; `pawn-carry.md`): **a rescued or captured body rides back to back,
+glued to your back** (or to the outside of your jump pack): it is no longer a loose ragdoll held by a joint, which could
+never stop shifting; on the back its physics is off and it is fastened to your upper spine, so it never moves on you or
+turns. Both backs are measured from the drawn bodies and pressed together (about 2 cm apart on average down the middle,
+touching at the shoulders); then it holds dead still. Its arms hang back over your shoulders, wrists held in your hands
+at your chest; its legs hang down by gravity with bent knees, kept off your back, hips and hands even when you lean into
+a sprint; its head lolls forward and aside so its hair stays off your face; only legs and head swing a little. Slung weapons are put away while you carry. New smoke test `carry` (walk, run, sprint, turn, strafe,
+with and without a jump pack, pictures from five sides).
+
 Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
 `blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free
 CC0 Houdini flipbooks) instead of drawn ones, everywhere they are used (explosions, burning ground, napalm, molotovs,

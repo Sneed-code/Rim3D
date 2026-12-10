@@ -279,6 +279,17 @@ public:
 	 *  so nothing else pulls at the body or freezes it mid-stride while the carry holds it. */
 	void SetRagdollCarried(bool bCarried) { bRagdollCarried = bCarried; }
 	bool IsRagdollCarried() const { return bRagdollCarried; }
+	/** Glued on a carrier's back (BodyCarrySubsystem, sneed 2026-12-10: "their back is glued to your back"): the ragdoll's
+	 *  physics is switched off, the body is fastened to `Parent`'s bone `Bone` (keeping where it is now) and drawn in the
+	 *  pose SetGluedPose gives, so it moves with that bone exactly, never a frame behind and never on its own. False if it
+	 *  is not a ragdoll. UnglueRagdoll lets it go limp again from the pose it was drawn in. */
+	bool GlueRagdoll(USceneComponent* Parent, FName Bone);
+	void UnglueRagdoll();
+	bool IsRagdollGlued() const { return bRagdollGlued; }
+	/** Glued: the body's place relative to the bone it is fastened to, and its pose (local bone transforms by the body
+	 *  mesh's bone index; every bone). */
+	void SetGluedRelative(const FTransform& Relative);
+	void SetGluedPose(const TArray<FTransform>& Local);
 	/** Where the ragdoll's pelvis is now (world cm); false if the pawn is not a ragdoll. */
 	bool GetRagdollPelvis(FVector& OutLocation) const;
 	int32 GetRagdollsStarted() const { return RagdollsStarted; }
@@ -608,6 +619,7 @@ private:
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
 	bool bRagdollCarried = false;
+	bool bRagdollGlued = false;
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
 	float RagdollCreepSeconds = 0.0f;
