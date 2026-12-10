@@ -1,0 +1,32 @@
+[
+ {
+  "defName": "CrashPods",
+  "label": "crash landing pods",
+  "source": "ours",
+  "vehicle": "DamagedPod",
+  "debris": "ShipChunk",
+  "scatter": { "radiusM": 13, "gapCells": 2, "anyTurn": true },
+  "film": {
+   "highSeconds": 5.0, "highTopKm": 42, "highEndKm": 12, "highSlant": 1.4, "highSpread": 14,
+   "dipSeconds": 0.35,
+   "lowHeightM": 1200, "fallSeconds": 6.5, "debrisHeightM": 1600,
+   "staggerSeconds": [0.7, 2.4], "mineShare": 0.4,
+   "watchSeconds": 1.6, "blendSeconds": 3.0
+  },
+  "entry": {
+   "plasmaSystem": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_MovingGridFire.Grid3D_MovingGridFire",
+   "plasmaResolution": 96, "plasmaBoxM": [9, 9, 30],
+   "shieldGlow": true, "smokeTrail": "missile", "sparks": true, "haze": true
+  },
+  "burn": { "from": 0.55, "jets": 4, "trail": "rocket" },
+  "impact": { "earth": 1.4, "dust": 2.0, "sound": "Pod_Impact", "shake": 1.6 },
+  "sounds": { "entry": "Pod_Reentry", "boom": "Pod_SonicBoom", "fall": "Pod_Fall", "burn": "Pod_Thrusters", "debris": "Meteor_Roar", "debrisImpact": "Meteor_Impact" },
+  "description": "The crash landing: every colonist in a one-person landing pod, scattered where they came down, the burning ship chunks ahead of them.",
+  "ours": [
+   "the whole def (sneed 2026-12-10: \"set up a system for similar landings in the future (jump pods etc) so we can re-use the assets\"): docs/design/landing-system.md; scatter is the sim's, film/entry/burn/impact/sounds are Unreal's look",
+   "scatter (sneed 2026-12-10: \"stagger the landings, locations and orientations\")",
+   "film.staggerSeconds: seconds between one pod's touchdown and the next in the film; mineShare: how far through the order yours lands",
+   "film.watchSeconds, blendSeconds: after the last touchdown the camera holds, then glides into the overseer view (no cut to black)"
+  ]
+ }
+]

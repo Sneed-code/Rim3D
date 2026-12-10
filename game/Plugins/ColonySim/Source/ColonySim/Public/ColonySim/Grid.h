@@ -38,4 +38,42 @@ inline CellRect footprintRect(CellPos origin, int sizeX, int sizeY, Rot4 rot) {
     return CellRect{origin.x, origin.y, sideways ? sizeY : sizeX, sideways ? sizeX : sizeY, origin.level};
 }
 
+// A point given in a building's own frame (as placed facing North: `lx` across 0..sizeX, `ly` along 0..sizeY, metres from
+// its lowest corner; the front is +y) in map metres once it stands at `rect` facing `rot`. Turned the way the game draws
+// buildings (a quarter turn a step, (x, y) -> (-y, x), Unreal's yaw +90): a North pod's hatch faces +y, an East one -x,
+// a South one -y, a West one +x (docs/design/landing-system.md).
+inline void footprintPoint(const CellRect& rect, int sizeX, int sizeY, Rot4 rot, float lx, float ly, float& outX, float& outY) {
+    float dx = lx - static_cast<float>(sizeX) * 0.5f;
+    float dy = ly - static_cast<float>(sizeY) * 0.5f;
+    for (int turn = 0; turn < static_cast<int>(rot); ++turn) {
+        const float nx = -dy;
+        dy = dx;
+        dx = nx;
+    }
+    outX = static_cast<float>(rect.minX) + static_cast<float>(rect.sizeX) * 0.5f + dx;
+    outY = static_cast<float>(rect.minY) + static_cast<float>(rect.sizeY) * 0.5f + dy;
+}
+
+// The other way: a map point in the building's own frame (as footprintPoint takes it).
+inline void footprintLocal(const CellRect& rect, int sizeX, int sizeY, Rot4 rot, float x, float y, float& outLx, float& outLy) {
+    float dx = x - (static_cast<float>(rect.minX) + static_cast<float>(rect.sizeX) * 0.5f);
+    float dy = y - (static_cast<float>(rect.minY) + static_cast<float>(rect.sizeY) * 0.5f);
+    for (int turn = 0; turn < static_cast<int>(rot); ++turn) {
+        const float nx = dy;
+        dy = -dx;
+        dx = nx;
+    }
+    outLx = dx + static_cast<float>(sizeX) * 0.5f;
+    outLy = dy + static_cast<float>(sizeY) * 0.5f;
+}
+
+// The map cell under a building's own cell (lx, ly), as footprintPoint turns it.
+inline CellPos footprintCell(const CellRect& rect, int sizeX, int sizeY, Rot4 rot, int lx, int ly) {
+    float x = 0.0f;
+    float y = 0.0f;
+    footprintPoint(rect, sizeX, sizeY, rot, static_cast<float>(lx) + 0.5f, static_cast<float>(ly) + 0.5f, x, y);
+    const auto down = [](float v) { return static_cast<int>(v) - (v < static_cast<float>(static_cast<int>(v)) ? 1 : 0); };
+    return CellPos{down(x), down(y), rect.level};
+}
+
 }  // namespace colony
