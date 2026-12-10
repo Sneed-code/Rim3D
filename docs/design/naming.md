@@ -53,6 +53,9 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | Militor | `Mech_Militor` | remnant trooper | `Remnant_Trooper` |
 | Termite | `Mech_Termite` | remnant borer | `Remnant_Borer` |
 | Tunneler | `Mech_Tunneler` | remnant breacher (2026-12-02) | `Remnant_Breacher` |
+| Legionary | `Mech_Legionary` | remnant sentinel (2026-12-10) | `Remnant_Sentinel` |
+| Centurion | `Mech_Centurion` | remnant bastion (2026-12-10) | `Remnant_Bastion` |
+| (ours, no RimWorld mech) | `Mech_Juggernaut` | remnant juggernaut (2026-12-10) | `Remnant_Juggernaut` |
 | mechanitor | | binder | |
 | mechlink | `MechlinkImplant` | binder link | `BinderLink` |
 | insectoids | `Insect` (faction) | chitinids | `Chitinid` |

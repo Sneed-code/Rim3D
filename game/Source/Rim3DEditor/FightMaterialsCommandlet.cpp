@@ -43,6 +43,7 @@ namespace
 	const TCHAR* const BloodSplatName = TEXT("M_BloodSplat");
 	// Versioned: a changed sheath gets a new name, so the art step makes it fresh (one that is there is kept).
 	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath3");
+	const TCHAR* const ReentryPlasmaName = TEXT("M_ReentryPlasma");
 	// The ground marker (docs/design/ground-markers.md), versioned with its pictures (GroundMarkerPattern::kVersion).
 	const TCHAR* const GroundMarkerFolder = TEXT("/Game/Rim3D/Generated/Markers");
 	const int32 GroundMarkerTextureSize = 1024;
@@ -367,6 +368,96 @@ namespace
 		}
 	}
 
+	/**
+	 * M_ReentryPlasma (sneed 2026-12-10: "when the pods land it uses low pixel atmospheric fire... i want realism"): the
+	 * glowing air round a landing pod plunging into the atmosphere, drawn on stretched engine spheres by
+	 * UCrashIntroSubsystem. `Mode` 0 is the shock layer hugging the heat shield (white-hot where it faces the eye, orange at
+	 * its rim), 1 the wake streaming behind (hot at the front, cooling to `Color` and fading along its length, its edges
+	 * soft, ragged streaks rushing back along it). Local z runs front (-50) to back (+50). Unlit, additive, two-sided, a
+	 * shimmer from cheap sine noise; times the inverse exposure so it reads against the bright sky. `Glow` 0 to 1 turns it.
+	 */
+	void FightMakeReentryPlasma(IAssetTools& Tools, int32& Failures)
+	{
+		const FString Package = FString(FightMaterialsFolder) / ReentryPlasmaName;
+		if (FPackageName::DoesPackageExist(Package))
+		{
+			UE_LOG(LogFightMaterials, Display, TEXT("%s is there already; delete it to make it again"), *Package);
+			return;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(ReentryPlasmaName, FightMaterialsFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			UE_LOG(LogFightMaterials, Error, TEXT("Could not create %s"), *Package);
+			++Failures;
+			return;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Additive;
+		Material->SetShadingModel(MSM_Unlit);
+		Material->TwoSided = true;
+		Material->bUsedWithStaticLighting = false;
+
+		const auto Scalar = [Material](const TCHAR* Name, float Default, int32 Y)
+		{
+			auto* Node = FightNode<UMaterialExpressionScalarParameter>(Material, -1200, Y);
+			Node->ParameterName = Name;
+			Node->DefaultValue = Default;
+			return Node;
+		};
+		const auto Vector = [Material](const TCHAR* Name, const FLinearColor& Default, int32 Y)
+		{
+			auto* Node = FightNode<UMaterialExpressionVectorParameter>(Material, -1200, Y);
+			Node->ParameterName = Name;
+			Node->DefaultValue = Default;
+			return Node;
+		};
+		auto* Color = Vector(TEXT("Color"), FLinearColor(1.0f, 0.35f, 0.1f), -400);
+		auto* Core = Vector(TEXT("Core"), FLinearColor(1.0f, 0.85f, 0.6f), -250);
+		auto* Intensity = Scalar(TEXT("Intensity"), 6.0f, -100);
+		auto* Mode = Scalar(TEXT("Mode"), 0.0f, 0);
+		auto* Glow = Scalar(TEXT("Glow"), 1.0f, 100);
+		auto* UseExposure = Scalar(TEXT("UseExposure"), 1.0f, 200);
+		auto* World = FightNode<UMaterialExpressionWorldPosition>(Material, -1500, 500);
+		auto* Local = FightNode<UMaterialExpressionTransformPosition>(Material, -1300, 500);
+		Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
+		Local->TransformType = TRANSFORMPOSSOURCE_Local;
+		Local->Input.Connect(0, World);
+		auto* Normal = FightNode<UMaterialExpressionVertexNormalWS>(Material, -1300, 650);
+		auto* Eye = FightNode<UMaterialExpressionCameraVectorWS>(Material, -1300, 750);
+		auto* Time = FightNode<UMaterialExpressionTime>(Material, -1300, 850);
+		auto* Exposure = FightNode<UMaterialExpressionEyeAdaptationInverse>(Material, -1300, 950);
+		auto* Node = FightNode<UMaterialExpressionCustom>(Material, -700, 0);
+		Node->OutputType = CMOT_Float3;
+		Node->Code =
+			TEXT("float3 n = normalize(N); float3 v = normalize(V);\n")
+			TEXT("float facing = saturate(abs(dot(n, v)));\n")
+			TEXT("float t = saturate(L.z / 100.0 + 0.5);\n")
+			TEXT("float ang = atan2(L.y, L.x);\n")
+			TEXT("float n1 = 0.5 + 0.25 * sin(L.x * 0.19 + L.z * 0.11 + T * 23.0) + 0.25 * sin(L.y * 0.23 - L.z * 0.17 + T * 17.0);\n")
+			TEXT("float n2 = 0.5 + 0.5 * sin(ang * 7.0 + t * 11.0 - T * 31.0) * sin(ang * 3.0 - t * 5.0 + T * 13.0);\n")
+			TEXT("float ex = lerp(1.0, E, UseExposure);\n")
+			TEXT("float capB = (0.35 * facing + 0.65 * pow(1.0 - facing, 1.6)) * (0.8 + 0.2 * n1) * saturate((0.75 - t) * 3.0 + 0.4);\n")
+			TEXT("float3 capC = lerp(Core, Color, saturate(pow(1.0 - facing, 1.5) * 1.2));\n")
+			TEXT("float wakeB = pow(1.0 - t, 2.2) * smoothstep(0.0, 0.08, t) * pow(facing, 1.4) * (0.55 + 0.45 * n2) * (0.75 + 0.25 * n1);\n")
+			TEXT("float3 wakeC = lerp(Core, Color, saturate(t * 2.8));\n")
+			TEXT("float3 col = Mode < 0.5 ? capC * capB : wakeC * wakeB;\n")
+			TEXT("return col * (Intensity * ex * Glow);");
+		Node->Inputs.Reset();
+		for (const TPair<const TCHAR*, UMaterialExpression*>& In : std::initializer_list<TPair<const TCHAR*, UMaterialExpression*>>{
+				 {TEXT("N"), Normal}, {TEXT("V"), Eye}, {TEXT("L"), Local}, {TEXT("T"), Time}, {TEXT("Color"), Color}, {TEXT("Core"), Core},
+				 {TEXT("Intensity"), Intensity}, {TEXT("Mode"), Mode}, {TEXT("Glow"), Glow}, {TEXT("E"), Exposure}, {TEXT("UseExposure"), UseExposure}})
+		{
+			FCustomInput& Added = Node->Inputs.AddDefaulted_GetRef();
+			Added.InputName = In.Key;
+			Added.Input.Connect(0, In.Value);
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node, TEXT(""), MP_EmissiveColor);
+		if (!FightSave(Material))
+		{
+			++Failures;
+		}
+	}
+
 	bool FightSaveObject(UObject* Asset)
 	{
 		UPackage* Package = Asset->GetOutermost();
@@ -502,6 +593,7 @@ int32 UFightMaterialsCommandlet::Main(const FString& Params)
 	FightMakeWoundDecal(Tools, Failures);
 	FightMakeBloodSplat(Tools, Failures);
 	FightMakePlasmaSheath(Tools, Failures);
+	FightMakeReentryPlasma(Tools, Failures);
 	FightMakeGroundMarker(Tools, Failures);
 	return Failures == 0 ? 0 : 1;
 }

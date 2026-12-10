@@ -24,6 +24,7 @@ enum class DesignationKind : uint8_t {
     RemoveFloor,   // take up the floor laid on the cell (docs/design/build-menu.md)
     AddWindow,     // cut a window in the wall in the cell, or glaze its broken one (docs/design/windows.md)
     RemoveWindow,  // fill the wall's window in
+    RemoveCeiling,  // take up the top ceiling over the cell (UpperFloors::ceilingToRemove; sneed 2026-12-10)
 };
 
 COLONY_API const char* designationKindName(DesignationKind kind);

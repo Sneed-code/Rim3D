@@ -384,9 +384,9 @@ void AOverseerPawn::OnClearPressed()
 	{
 		return;
 	}
-	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && (Orders->CloseDraftMenu() || Orders->CancelTool()))
+	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && (Orders->EscJustHandled() || Orders->CloseDraftMenu() || Orders->EscapeMenus()))
 	{
-		return;  // an open right-click menu closes first, keeping the selection
+		return;  // an open right-click menu closes first, then the tool, the Build menu, bar windows and the picked zone together
 	}
 	// Then an open bar window (Build, Work, Schedule...) closes (sneed 2026-12-07), the selection kept.
 	if (UOrdersSubsystem* TabOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Hud && (Hud->GetOpenTab() != EHudTab::None || (TabOrders && TabOrders->IsBuildMenuOpen())))

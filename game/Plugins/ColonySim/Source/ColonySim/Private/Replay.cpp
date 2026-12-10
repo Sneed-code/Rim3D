@@ -61,6 +61,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     j["step"] = logged.step;
     j["type"] = commandName(logged.command);
     // Written before the visit: its chain is at MSVC's nesting limit (C1061).
+    if (const auto* restore = std::get_if<RestoreZoneCommand>(&logged.command)) {
+        j["kind"] = restore->kind;
+        ReplayOrderedJson cells = ReplayOrderedJson::array();
+        for (const CellPos& cell : restore->cells) {
+            cells.push_back(ReplayOrderedJson::array({cell.x, cell.y, cell.level}));
+        }
+        j["cells"] = cells;
+        j["crop"] = restore->crop;
+        j["priority"] = static_cast<int>(restore->priority);
+        j["disallowed"] = restore->disallowed;
+        return j;
+    }
     if (const auto* focus = std::get_if<FocusCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(focus->pawn);
         j["target"] = entt::to_integral(focus->target);
@@ -772,7 +784,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||
@@ -941,20 +953,20 @@ bool replayReadPriority(ReplayReader& r, const ReplayJson& j, const std::string&
 }
 
 
-// "kind": "Mine", "CutPlant", "HarvestPlant", "RemoveFloor", "AddWindow" or "RemoveWindow"; "None" (cancelling only) means every kind.
+// "kind": "Mine", "CutPlant", "HarvestPlant", "RemoveFloor", "AddWindow", "RemoveWindow" or "RemoveCeiling"; "None" (cancelling only) means every kind.
 bool replayReadDesignation(ReplayReader& r, const ReplayJson& j, const std::string& where, DesignationKind& out) {
     std::string name = designationKindName(out);
     if (!r.text(j, "kind", name, where)) {
         return false;
     }
     for (const DesignationKind k : {DesignationKind::None, DesignationKind::Mine, DesignationKind::CutPlant, DesignationKind::HarvestPlant, DesignationKind::RemoveFloor,
-                                    DesignationKind::AddWindow, DesignationKind::RemoveWindow}) {
+                                    DesignationKind::AddWindow, DesignationKind::RemoveWindow, DesignationKind::RemoveCeiling}) {
         if (name == designationKindName(k)) {
             out = k;
             return true;
         }
     }
-    return r.fail(where + ".kind must be None, Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow or RemoveWindow");
+    return r.fail(where + ".kind must be None, Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow, RemoveWindow or RemoveCeiling");
 }
 
 // "mode": "Count" (the default), "UntilHave" or "Forever"
@@ -1253,7 +1265,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             return false;
         }
         if (c.kind == DesignationKind::None) {
-            return r.fail(where + ".kind must be Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow or RemoveWindow");
+            return r.fail(where + ".kind must be Mine, CutPlant, HarvestPlant, RemoveFloor, AddWindow, RemoveWindow or RemoveCeiling");
         }
         if (const auto trees = j.find("treesOnly"); trees != j.end()) {
             if (!trees->is_boolean()) {
@@ -2372,6 +2384,41 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "outfit", c.outfit, where) || !r.flag(j, "armourInBag", c.armourInBag, where) ||
                 !r.flag(j, "clothesInBag", c.clothesInBag, where)) {
                 return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "RestoreZone") {
+            RestoreZoneCommand c;
+            int priority = static_cast<int>(StoragePriority::Normal);
+            if (!r.integer(j, "kind", c.kind, where) || !r.text(j, "crop", c.crop, where) || !r.integer(j, "priority", priority, where)) {
+                return false;
+            }
+            if (c.kind < 0 || c.kind > 2 || priority < 0 || priority > static_cast<int>(StoragePriority::Critical)) {
+                return r.fail(where + " has a bad zone kind or priority");
+            }
+            c.priority = static_cast<StoragePriority>(priority);
+            const auto cells = j.find("cells");
+            if (cells == j.end() || !cells->is_array()) {
+                return r.fail(where + ".cells must be a list of [x, y, level]");
+            }
+            for (const ReplayJson& cell : *cells) {
+                if (!cell.is_array() || cell.size() != 3 || !cell[0].is_number_integer() || !cell[1].is_number_integer() || !cell[2].is_number_integer()) {
+                    return r.fail(where + ".cells must be a list of [x, y, level]");
+                }
+                c.cells.push_back(CellPos{cell[0].get<int>(), cell[1].get<int>(), cell[2].get<int>()});
+            }
+            const auto names = j.find("disallowed");
+            if (names != j.end()) {
+                if (!names->is_array()) {
+                    return r.fail(where + ".disallowed must be a list of def names");
+                }
+                for (const ReplayJson& name : *names) {
+                    if (!name.is_string()) {
+                        return r.fail(where + ".disallowed must be a list of def names");
+                    }
+                    c.disallowed.push_back(name.get<std::string>());
+                }
             }
             out.command = std::move(c);
             return true;

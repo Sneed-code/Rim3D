@@ -82,18 +82,26 @@ std::vector<DefId> Farming::crops() const {
 }
 
 GrowingZoneId Farming::createZone(const CellRect& area, DefId crop, std::string& error) {
+    std::vector<CellPos> cells;
+    for (int y = area.minY; y < area.minY + area.sizeY; ++y) {
+        for (int x = area.minX; x < area.minX + area.sizeX; ++x) {
+            cells.push_back(CellPos{x, y, area.level});
+        }
+    }
+    return createZone(cells, crop, error);
+}
+
+GrowingZoneId Farming::createZone(const std::vector<CellPos>& cells, DefId crop, std::string& error) {
     if (!isCrop(crop)) {
         error = "that can't be sown";
         return kNoGrowingZone;
     }
     GrowingZone zone;
-    for (int y = area.minY; y < area.minY + area.sizeY; ++y) {
-        for (int x = area.minX; x < area.minX + area.sizeX; ++x) {
-            const CellPos c{x, y, 0};
-            if (area.level == 0 && map_.onGround(c) && map_.walkable(c) && (map_.buildingAt(c) == kNoEntity || spotFertility(slot(c)) > 0.0f) &&
-                zoneOf_[slot(c)] == kNoGrowingZone && stockpiles_.zoneAt(c) == kNoZone && plants_.fertility(c) > 0.0f) {
-                zone.cells.push_back(c);
-            }
+    for (const CellPos& c : cells) {
+        if (c.level == 0 && map_.onGround(c) && map_.walkable(c) && (map_.buildingAt(c) == kNoEntity || spotFertility(slot(c)) > 0.0f) &&
+            zoneOf_[slot(c)] == kNoGrowingZone && stockpiles_.zoneAt(c) == kNoZone && plants_.fertility(c) > 0.0f &&
+            std::find(zone.cells.begin(), zone.cells.end(), c) == zone.cells.end()) {
+            zone.cells.push_back(c);
         }
     }
     if (zone.cells.empty()) {

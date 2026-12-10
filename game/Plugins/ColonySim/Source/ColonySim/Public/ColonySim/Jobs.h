@@ -207,6 +207,7 @@ class Breeding;
 class CombatSystem;
 class TemperatureSystem;
 class Construction;
+class UpperFloors;
 class FuelSystem;
 class TransportPodSystem;
 class DefDatabase;
@@ -576,6 +577,8 @@ public:
     void setLights(const Lights* lights) { lights_ = lights; }
     void setWindows(Windows* windows) { windows_ = windows; }  // docs/design/windows.md
     const Windows* windows() const { return windows_; }
+    void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }  // the "Remove ceiling" marks (WindowGiver)
+    const UpperFloors* upperFloors() const { return upperFloors_; }
     // The factor on a pawn's work speed from the light where it stands (1 in daylight) and from its drugs (wake-up).
     float workFactor(Entity pawn) const;
     // The old name (work started before drugs also used it): the same factor.
@@ -847,6 +850,7 @@ private:
     StepResult mineRock(Entity pawn, Job& job, std::string& why);
     StepResult removeFloorWork(Entity pawn, Job& job, std::string& why);
     StepResult windowWork(Entity pawn, Job& job, std::string& why);
+    StepResult ceilingRemoveWork(Entity pawn, Job& job, std::string& why);
     StepResult plantWork(Entity pawn, Job& job, std::string& why);
     StepResult sowWork(Entity pawn, Job& job, std::string& why);
     void learnSkill(Entity pawn, const char* skill, double xp);
@@ -955,6 +959,7 @@ private:
     const GameTime& time_;
     const Lights* lights_ = nullptr;
     Windows* windows_ = nullptr;
+    UpperFloors* upperFloors_ = nullptr;
     int emergencyWork_ = -1;  // the Doctor work type's index, found on first use (thinkEmergency)
     ApparelSystem* apparel_ = nullptr;
     SimStats& stats_;

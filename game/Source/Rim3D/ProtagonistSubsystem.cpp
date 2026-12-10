@@ -1,4 +1,5 @@
 #include "ProtagonistSubsystem.h"
+#include "GunRangeSubsystem.h"
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
 #include "KeyBindings.h"
@@ -914,8 +915,10 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			UColonyHudSubsystem* EscHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
+			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
-				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()))
+				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
+				!(EscRange && EscRange->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);

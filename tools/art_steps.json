@@ -189,8 +189,8 @@
     },
     {
       "name": "fight-materials",
-      "what": "Wound decals and the glowing ground marker circle",
-      "makes": ["game/Content/Rim3D/Generated/Markers/M_GroundMarker1.uasset"],
+      "what": "Wound decals, the glowing ground marker circle and the crash intro's re-entry plasma",
+      "makes": ["game/Content/Rim3D/Generated/Markers/M_GroundMarker1.uasset", "game/Content/Rim3D/Generated/Fights/M_ReentryPlasma.uasset"],
       "run": [{"commandlet": "FightMaterials", "args": ["-nullrhi"]}]
     },
     {

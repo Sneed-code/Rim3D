@@ -105,6 +105,7 @@ namespace
 		Weather = 6,
 		Lovin = 7,
 		WeaponLoop = 8,
+		Held = 9,  // HoldLoop's: stops once not held
 	};
 
 	uint64 SoundKey(ESoundKey Kind, uint64 Id) { return (static_cast<uint64>(Kind) << 56) | (Id & 0x00FFFFFFFFFFFFFFull); }
@@ -298,7 +299,7 @@ namespace
 		if (const colony::Sim* Sim = Bridge.GetSim())
 		{
 			const float Ground = Sim->map().heightAt(static_cast<float>(Local.X), static_cast<float>(Local.Y));
-			Level = FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, 7);
+			Level = FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
 		}
 		return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Level};
 	}
@@ -1365,11 +1366,27 @@ void USoundSubsystem::UpdateEnvironment(const colony::Sim& Sim)
 
 void USoundSubsystem::HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain)
 {
-	FHeldLoop& Held = HeldLoops.FindOrAdd(Key);
+	// Its own kind of key, so the loop stops when it is no longer held (the crash intro's falling and thruster loops played
+	// on forever after landing, sneed 2026-12-10: their keys matched no kind the scan stops).
+	FHeldLoop& Held = HeldLoops.FindOrAdd(SoundKey(ESoundKey::Held, Key));
 	Held.Cue = Cue;
 	Held.Location = Location;
 	Held.Gain = Gain;
 	Held.Until = Now + 0.15;
+}
+
+void USoundSubsystem::StopHeldLoops()
+{
+	HeldLoops.Reset();
+	for (int32 I = 0; I < Sounds.Num(); ++I)
+	{
+		FSound& Sound = Sounds[I];
+		if (!Sound.bDead && (Sound.Key >> 56) == static_cast<uint64>(ESoundKey::Held))
+		{
+			LoopsByKey.Remove(Sound.Key);
+			StopSound(I);
+		}
+	}
 }
 
 void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector& Location, colony::Entity Follow, bool bEverywhere, float Gain)
@@ -1949,7 +1966,8 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 	{
 		FSound& Sound = Sounds[I];
 		if (!Sound.bDead && Sound.bScanned && !Sound.bSeen &&
-			((Sound.Key >> 56) == static_cast<uint64>(ESoundKey::Building) || (Sound.Key >> 56) == static_cast<uint64>(ESoundKey::WeaponLoop)))
+			((Sound.Key >> 56) == static_cast<uint64>(ESoundKey::Building) || (Sound.Key >> 56) == static_cast<uint64>(ESoundKey::WeaponLoop) ||
+			 (Sound.Key >> 56) == static_cast<uint64>(ESoundKey::Held)))
 		{
 			LoopsByKey.Remove(Sound.Key);
 			StopSound(I);
