@@ -3142,9 +3142,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 		MotionClipHit = Clip->hitSeconds;
 		// Still the same clip, run to its last frame and holding there (a montage stops "playing" at its end while it is
 		// still drawn): leave it be until the sim's clip is over, then it blends out below.
+		// Not playing but still active is the same thing whatever its position reads (PC recording 2026-12-10: every lunge's
+		// montage stopped playing at its end a few frames before the sim's clip was over and was taken up again every frame
+		// from then, each new copy blending in from nothing while the one it replaced was dropped from the set-back: the body
+		// leapt a whole lunge ahead and slid back to its place, sneed's "reset").
 		const bool bHeldAtEnd = MotionClipDef == Now.motionClip.value && MotionMontage.IsValid() && Now.motionUpper == bMotionUpper &&
 			Anim->Montage_IsActive(MotionMontage.Get()) && Now.motionTime >= MotionClipTime - 0.02f &&
-			Anim->Montage_GetPosition(MotionMontage.Get()) >= AssetEnd - 0.05f;
+			(Anim->Montage_GetPosition(MotionMontage.Get()) >= AssetEnd - 0.05f || !Anim->Montage_IsPlaying(MotionMontage.Get()));
 		if (!bHeldAtEnd && (MotionClipDef != Now.motionClip.value || Now.motionTime < MotionClipTime - 0.02f || Now.motionUpper != bMotionUpper || !MotionMontage.IsValid() ||
 			!Anim->Montage_IsPlaying(MotionMontage.Get())))
 		{
@@ -3190,7 +3194,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// with its weight while the pose already showed the whole lunge: the body leapt 1.9 m ahead and slid back to its
 			// place (PC recording 2026-12-10, the mace's lunge; sneed: "it resets").
 			const bool bSameClipGoesOn = MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
-			const float BlendIn = bFollows ? FollowBlend : bSameClipGoesOn ? 0.0f : PawnMotionBlendIn;
+			const float BlendIn = bSameClipGoesOn ? 0.0f : bFollows ? FollowBlend : PawnMotionBlendIn;
 			MotionMontage = Anim->PlaySlotAnimationAsDynamicMontage(Asset, bMotionUpper ? USimPawnAnimInstance::UpperBodySlot : FAnimSlotGroup::DefaultSlotName,
 				BlendIn, PawnMotionBlendOut, Rate, 1, -1.0f, Want);
 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
