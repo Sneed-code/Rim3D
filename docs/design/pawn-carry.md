@@ -44,7 +44,7 @@ is fastened to the carrier's `spine_05` (the shoulder blades) with `ASimPawnActo
 carry gives through the animation's recover pose. So it moves with that bone exactly, never a frame behind, and its
 facing never changes. Its place: shoulders 27 cm above the carrier's, back to back, then **measured**: both pawns'
 drawn backs (body, clothes, a worn pack's model) are read off their meshes in the bone's space, gridded up the spine
-and across it (2 by 3 cm), and the carried body is moved (and tipped up to 18 degrees) so the backs press 1.6 cm into each other over all but the
+and across it (2 by 3 cm), and the carried body is moved (and tipped up to 18 degrees) so the backs press 1.6 cm into each other (0.5 cm onto a hard pack) over all but the
 deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper) and the mean gap down the middle
 is as small as it gets. With a pack the gap that counts is over the pack's face where it stands proud of the back (not
 its straps). Three fits while it settles (0.3 s apart), then it **holds still**: later measures only measure (a refit

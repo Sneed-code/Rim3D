@@ -53,6 +53,7 @@ namespace
 	// deepest 5% of the grid (a shoulder blade's tip, a strap): so they lie flush, with no daylight between.
 	constexpr float BodyCarryFitMargin = -1.6f;
 	constexpr float BodyCarryFitDeepShare = 0.05f;
+	constexpr float BodyCarryFitPackMargin = -0.5f;
 	// Moves of the fit after it has settled (it then holds still: the carried body never shifts on the back).
 	constexpr int32 BodyCarryFitSettle = 3;
 	/** The measured fit may tip the carried body this far either way about the carrier's side axis (degrees). */
@@ -836,7 +837,8 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	}
 	// The carried body's chest is the pivot for a small tip about the carrier's side axis, so both backs lie flat together.
 	const FVector Pivot = SeatWorld.InverseTransformPosition(Body->GetBoneLocation(BodyCarryChest));
-	const double Margin = BodyCarryFitMargin / Seat.UnitCm;
+	// A pack is hard: the back only rests on it (it gives nothing to press into).
+	const double Margin = (bPackCells ? BodyCarryFitPackMargin : BodyCarryFitMargin) / Seat.UnitCm;
 	const double Middle = 13.0 / Seat.UnitCm;
 	TArray<float> TheirBack;
 	TArray<float> Depths;
