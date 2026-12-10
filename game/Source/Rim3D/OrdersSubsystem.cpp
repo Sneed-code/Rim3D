@@ -51,6 +51,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Windows.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
 
@@ -381,6 +382,22 @@ namespace
 	 * is still held (a release it never got), so a press on the ground with a tool in hand could die there without a word, while
 	 * the bar's own buttons kept working. Here a world press needs only that no ImGui window or popup is under the cursor.
 	 */
+	/** A list entry with a small picture before its name, no taller than the text (sneed 2026-12-10: "add little icons next
+	 *  to the dropdown lists for items ie rice etc - not bigger than text"). */
+	bool OrdIconSelectable(UTexture* Icon, const FString& Label, bool bSelected)
+	{
+		const float Line = ImGui::GetTextLineHeight();
+		const ImVec2 At = ImGui::GetCursorScreenPos();
+		const float Space = FMath::Max(1.0f, ImGui::CalcTextSize(" ").x);
+		const int32 Pad = Icon ? FMath::CeilToInt32((Line + Space) / Space) : 0;
+		const bool bPicked = ImGui::Selectable(TCHAR_TO_UTF8(*(FString::ChrN(Pad, TEXT(' ')) + Label)), bSelected);
+		if (Icon)
+		{
+			HudIcons::Draw(ImGui::GetWindowDrawList(), Icon, ImVec2(At.x + Line * 0.5f, At.y + Line * 0.5f), Line);
+		}
+		return bPicked;
+	}
+
 	class FOrdersClickProcessor : public IInputProcessor
 	{
 	public:
@@ -409,6 +426,13 @@ namespace
 			}
 			// Everyone else (ImGui, the viewport) still gets the release.
 			return false;
+		}
+
+		virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& Event) override
+		{
+			// Esc, Delete and Ctrl+Z, ahead of ImGui (which keeps keys from the game while its windows have focus).
+			UOrdersSubsystem* Orders = Owner.Get();
+			return Orders && !Event.IsRepeat() && Orders->HandleSlateKey(Event.GetKey(), Event.IsControlDown());
 		}
 
 		virtual const TCHAR* GetDebugName() const override { return TEXT("OrdersClickProcessor"); }
@@ -562,6 +586,7 @@ void UOrdersSubsystem::ReadBuildOptions()
 			Option.Label = OrdCapital(Entry.label);
 			Option.Category = Label;
 			Option.bFloor = Entry.floor;
+			Option.bTool = Entry.tool;
 			Option.Locked = UTF8_TO_TCHAR(Entry.locked.c_str());
 			Option.Drag = Entry.drag;
 			Option.SizeX = FMath::Max(1, Entry.sizeX);
@@ -887,6 +912,175 @@ bool UOrdersSubsystem::CancelTool()
 	return bHadOne;
 }
 
+bool UOrdersSubsystem::EscapeMenus()
+{
+	bool bAny = CancelTool();
+	if (ZoneKind != EZoneKind::None)
+	{
+		ClearZoneSelection();
+		bAny = true;
+	}
+	UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr;
+	if (Hud && (Hud->GetOpenTab() != EHudTab::None || bBuildMenuOpen))
+	{
+		Hud->CloseTabs();
+		bAny = true;
+	}
+	if (bBuildMenuOpen)
+	{
+		SetBuildMenuOpen(false);
+		bAny = true;
+	}
+	if (bAny)
+	{
+		EscHandledFrame = GFrameCounter;
+	}
+	return bAny;
+}
+
+bool UOrdersSubsystem::HandleSlateKey(const FKey& Key, bool bCtrl)
+{
+	if (!IsOverseerActive())
+	{
+		return false;
+	}
+	UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr;
+	if (Hud && (Hud->IsGameMenuBusy() || Hud->IsMainMenuOpen()))
+	{
+		return false;
+	}
+	if (bImGuiTyping)
+	{
+		return false;  // typing a name (a blueprint, a search): the keys are the text box's
+	}
+	if (Key == EKeys::Escape)
+	{
+		// An open right-click menu first, as the camera pawn does; then the menus all at once.
+		return CloseDraftMenu() || EscapeMenus();
+	}
+	if (Key == EKeys::Delete)
+	{
+		return DeleteSelected();
+	}
+	if (Key == EKeys::Z && bCtrl)
+	{
+		if (!UndoLast())
+		{
+			Say(TEXT("Nothing to undo"));
+		}
+		return true;
+	}
+	return false;
+}
+
+void UOrdersSubsystem::PushUndo(FUndoStep&& Step)
+{
+	UndoSteps.Add(MoveTemp(Step));
+	if (UndoSteps.Num() > 20)
+	{
+		UndoSteps.RemoveAt(0);
+	}
+}
+
+void UOrdersSubsystem::RememberPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	if (!Sim)
+	{
+		return;
+	}
+	FUndoStep Step;
+	const colony::Snapshot& Snap = Bridge.GetCurrentSnapshot();
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snap.find(Thing);
+		if (!View || View->category != colony::ThingCategory::Building || View->stage == colony::ConstructionStage::Built || !View->def.valid())
+		{
+			continue;
+		}
+		colony::PlaceBlueprintCommand Plan;
+		Plan.def = Sim->defs().get(View->floor.valid() ? View->floor : View->def).defName();
+		Plan.stuff = View->stuff.valid() ? Sim->defs().get(View->stuff).defName() : std::string();
+		Plan.cell = colony::CellPos{FMath::RoundToInt32(View->x - static_cast<float>(View->sizeX) * 0.5f),
+			FMath::RoundToInt32(View->y - static_cast<float>(View->sizeY) * 0.5f), View->level};
+		Plan.rot = View->rotation;
+		Step.Plans.Add(MoveTemp(Plan));
+	}
+	if (!Step.Plans.IsEmpty())
+	{
+		PushUndo(MoveTemp(Step));
+	}
+}
+
+bool UOrdersSubsystem::DeleteSelected()
+{
+	USimSubsystem* Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	if (ZoneKind != EZoneKind::None)
+	{
+		DeletePickedZone(*Bridge);
+		Say(TEXT("Zone deleted (Ctrl+Z puts it back)"));
+		return true;
+	}
+	UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+	if (!Overseer)
+	{
+		return false;
+	}
+	TArray<colony::Entity> Selected;
+	Overseer->GetSelectedThings(Selected);
+	TArray<colony::Entity> Plans;
+	const colony::Snapshot& Snap = Bridge->GetCurrentSnapshot();
+	for (const colony::Entity Thing : Selected)
+	{
+		if (const colony::ThingView* View = Snap.find(Thing); View && View->category == colony::ThingCategory::Building &&
+			View->stage != colony::ConstructionStage::Built)
+		{
+			Plans.Add(Thing);
+		}
+	}
+	if (Plans.IsEmpty())
+	{
+		return false;
+	}
+	RememberPlans(*Bridge, Plans);
+	for (const colony::Entity Plan : Plans)
+	{
+		Submit(colony::CancelBuildCommand{Plan});
+	}
+	Overseer->ClearSelection();
+	FlushIfPaused();
+	Say(FString::Printf(TEXT("%d plan%s cancelled (Ctrl+Z puts %s back)"), Plans.Num(), Plans.Num() == 1 ? TEXT("") : TEXT("s"), Plans.Num() == 1 ? TEXT("it") : TEXT("them")));
+	return true;
+}
+
+bool UOrdersSubsystem::UndoLast()
+{
+	if (UndoSteps.IsEmpty())
+	{
+		return false;
+	}
+	FUndoStep Step = UndoSteps.Pop();
+	if (Step.bZone)
+	{
+		Submit(Step.Zone);
+		Say(TEXT("Zone put back"));
+	}
+	else
+	{
+		for (const colony::PlaceBlueprintCommand& Plan : Step.Plans)
+		{
+			Submit(Plan);
+		}
+		Say(FString::Printf(TEXT("%d plan%s put back"), Step.Plans.Num(), Step.Plans.Num() == 1 ? TEXT("") : TEXT("s")));
+	}
+	FlushIfPaused();
+	return true;
+}
+
 bool UOrdersSubsystem::StartMove(const USimSubsystem& Bridge, colony::Entity Thing)
 {
 	// M (sneed 2026-12-03): the building's ghost follows the cursor like a plan; a click picks its new place, R turns it.
@@ -1054,7 +1248,8 @@ void UOrdersSubsystem::FollowCeilingLevel(const USimSubsystem& Bridge)
 	}
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const bool bOverWalls = Tool == EOrderTool::Build && !bInstantBuild && BuildDef.valid() && IsOverseerActive() &&
-		(Sim.construction().isUpperFloor(BuildDef) || Sim.pitchedRoofs().isRoofTile(BuildDef));
+		(Sim.construction().isUpperFloor(BuildDef) || Sim.pitchedRoofs().isRoofTile(BuildDef) ||
+			colony::buildToolOf(Sim.defs(), Sim.defs().get(BuildDef).defName()) == colony::BuildTool::RemoveCeiling);
 	if (bOverWalls && CeilingViewFrom < 0 && Levels->GetViewLevel() == 0)
 	{
 		CeilingViewFrom = 0;
@@ -1412,6 +1607,17 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 	}
 }
 
+bool UOrdersSubsystem::IsCeilingWallTool() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (Tool != EOrderTool::Build || bInstantBuild || MoveThing != colony::kNoEntity || !BuildDef.valid() || !Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	const colony::Def& Def = Bridge->GetSim()->defs().get(BuildDef);
+	return Def.kind() == "Things" && Def.flag("building.holdsRoof") && Def.has("visual.link");  // the wall
+}
+
 bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colony::Rot4 Rot) const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -1448,6 +1654,12 @@ bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colon
 	const colony::Construction& Construction = Bridge->GetSim()->construction();
 	const colony::DefId Stuff = Def == BuildDef ? BuildStuff : colony::DefId();
 	const FBuildOption* Option = FindOption(Def);
+	if (Option && Option->bTool)
+	{
+		// A tool (window, remove ceiling) has no blueprint: the planner says whether the sim would take the mark.
+		const colony::Sim& Sim = *Bridge->GetSim();
+		return colony::BuildPlanner(Sim).preview(Sim.defs().get(Def).defName(), std::string(), Origin, Origin, Rot, colony::DragShape::Single).plannable > 0;
+	}
 	return Option && Option->bFloor ? Construction.whyNotFloorPlan(Def, Stuff, Origin).empty() : Construction.whyNotBlueprint(Def, Stuff, Origin, Rot).empty();
 }
 
@@ -1510,6 +1722,16 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Submit(colony::PlaceBlueprintCommand{DefName, StuffName, Origin, BuildRot});
 			}
 			const int32 Planned = CommandsSent - SentBefore;
+			if (Planned > 0 && bAddCeiling && IsCeilingWallTool() && !Origins.IsEmpty())
+			{
+				// "Add ceiling" (sneed 2026-12-10): after the walls, ceilings over any room they close in. Any wall cell of the
+				// drag touches the room it closes; the first and the middle one cover a drag that closes two.
+				Submit(colony::PlaceBlueprintCommand{"AutoCeilingTool", StuffName, Origins[Origins.Num() / 2], BuildRot});
+				if (Origins.Num() > 1)
+				{
+					Submit(colony::PlaceBlueprintCommand{"AutoCeilingTool", StuffName, Origins[0], BuildRot});
+				}
+			}
 			Say(Planned > 0 ? FString::Printf(TEXT("Planned %d x %s%s"), Planned, *OrdCapital(Bridge->GetSim()->defs().get(BuildDef).label()),
 					Skipped > 0 ? *FString::Printf(TEXT(" (%d cells blocked)"), Skipped) : TEXT(""))
 				: FString(TEXT("Can't build there")));
@@ -1626,14 +1848,17 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 			{
 				Submit(colony::CancelDesignationsCommand{Rect, colony::DesignationKind::None});
 			}
+			TArray<colony::Entity> CancelledPlans;
 			for (const colony::ThingView& View : Snapshot.things)
 			{
 				if (View.category == colony::ThingCategory::Building && (View.stage != colony::ConstructionStage::Built || View.markedForDeconstruct) &&
 					OrdOverlap(Rect, OrdThingRect(View)))
 				{
+					CancelledPlans.Add(View.id);
 					Submit(colony::CancelBuildCommand{View.id});
 				}
 			}
+			RememberPlans(*Bridge, CancelledPlans);  // Ctrl+Z puts them back
 			Say(CommandsSent > SentBefore ? FString(TEXT("Cancelled")) : FString(TEXT("Nothing to cancel there")));
 			break;
 		}
@@ -3254,6 +3479,114 @@ void UOrdersSubsystem::DrawDragCounts(const USimSubsystem& Bridge) const
 	++DragCountFrames;
 }
 
+void UOrdersSubsystem::DrawWallCounts(const USimSubsystem& Bridge) const
+{
+	// sneed 2026-12-10: "when i place a door or thing on a wall etc it should show a number showing its count from the
+	// corner". Over a wall (built, framed or planned) or a door: along the wall's line, the cells to its corner or end each
+	// way, a number on the ground on each side.
+	if (Tool != EOrderTool::Build || !bHasHover || (bDragging && BuildShape != colony::DragShape::Single) || !BuildDef.valid() || !Bridge.GetSim())
+	{
+		return;
+	}
+	const colony::DefDatabase& Defs = Bridge.GetSim()->defs();
+	if (Defs.get(BuildDef).has("visual.link"))
+	{
+		return;  // drawing walls themselves: the drag counts say it
+	}
+	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (!PC || !Viewport)
+	{
+		return;
+	}
+	const colony::Snapshot& Snap = Bridge.GetCurrentSnapshot();
+	const int32 Level = Hover.level;
+	TSet<int64> Walls;
+	const auto CellKey = [](int32 X, int32 Y) { return (static_cast<int64>(X) << 32) ^ static_cast<int64>(static_cast<uint32>(Y)); };
+	for (const colony::ThingView& View : Snap.things)
+	{
+		if (View.category != colony::ThingCategory::Building || View.level != Level || !View.def.valid())
+		{
+			continue;
+		}
+		const colony::Def& Def = Defs.get(View.def);
+		if (!Def.has("visual.link") && Def.text("thingClass") != "Building_Door")
+		{
+			continue;
+		}
+		const int32 X0 = FMath::RoundToInt32(View.x - static_cast<float>(View.sizeX) * 0.5f);
+		const int32 Y0 = FMath::RoundToInt32(View.y - static_cast<float>(View.sizeY) * 0.5f);
+		for (int32 DY = 0; DY < FMath::Max(1, static_cast<int32>(View.sizeY)); ++DY)
+		{
+			for (int32 DX = 0; DX < FMath::Max(1, static_cast<int32>(View.sizeX)); ++DX)
+			{
+				Walls.Add(CellKey(X0 + DX, Y0 + DY));
+			}
+		}
+	}
+	const auto IsWall = [&](int32 X, int32 Y) { return Walls.Contains(CellKey(X, Y)); };
+	if (!IsWall(Hover.x, Hover.y))
+	{
+		return;
+	}
+	const bool bAlongX = IsWall(Hover.x - 1, Hover.y) || IsWall(Hover.x + 1, Hover.y);
+	const bool bAlongY = IsWall(Hover.x, Hover.y - 1) || IsWall(Hover.x, Hover.y + 1);
+	if (bAlongX == bAlongY)
+	{
+		return;  // a lone post, or the hover is on a corner itself
+	}
+	const int32 SX = bAlongX ? 1 : 0;
+	const int32 SY = bAlongX ? 0 : 1;
+	// Steps from the hover to the corner (a wall cell with a wall off to the side) or to the last wall cell of the line.
+	const auto Steps = [&](int32 Dir)
+	{
+		int32 N = 0;
+		for (int32 X = Hover.x, Y = Hover.y; N < 512;)
+		{
+			if (!IsWall(X + SX * Dir, Y + SY * Dir))
+			{
+				return N;
+			}
+			X += SX * Dir;
+			Y += SY * Dir;
+			++N;
+			if (IsWall(X + SY, Y + SX) || IsWall(X - SY, Y - SX))
+			{
+				return N;  // the corner
+			}
+		}
+		return N;
+	};
+	ImDrawList* Draw = ImGui::GetBackgroundDrawList();
+	const float Size = ImGui::GetFontSize() * 1.35f;
+	for (const int32 Dir : {-1, 1})
+	{
+		const int32 N = Steps(Dir);
+		if (N <= 0)
+		{
+			continue;
+		}
+		// Half way to that corner, on the ground beside the wall line.
+		const float X = static_cast<float>(Hover.x) + 0.5f + static_cast<float>(SX * Dir) * (0.5f + 0.5f * static_cast<float>(N));
+		const float Y = static_cast<float>(Hover.y) + 0.5f + static_cast<float>(SY * Dir) * (0.5f + 0.5f * static_cast<float>(N));
+		FVector World = Bridge.SimToWorld(X, Y, Level);
+		World.Z = OrdCorner(Bridge, FMath::RoundToInt32(X), FMath::RoundToInt32(Y), Level).Z + 40.0;
+		FVector2D P;
+		if (!PC->ProjectWorldLocationToScreen(World, P, true))
+		{
+			continue;
+		}
+		const FTCHARToUTF8 Utf8(*FString::FromInt(N));
+		const ImVec2 TextSize = ImGui::GetFont()->CalcTextSizeA(Size, FLT_MAX, 0.0f, Utf8.Get());
+		const ImVec2 At(Viewport->Pos.x + static_cast<float>(P.X) - TextSize.x * 0.5f, Viewport->Pos.y + static_cast<float>(P.Y) - TextSize.y * 0.5f);
+		const float Pad = Size * 0.22f;
+		Draw->AddRectFilled(ImVec2(At.x - Pad, At.y - Pad * 0.5f), ImVec2(At.x + TextSize.x + Pad, At.y + TextSize.y + Pad * 0.5f), IM_COL32(8, 14, 12, 190), Pad);
+		Draw->AddText(ImGui::GetFont(), Size, ImVec2(At.x + 1.0f, At.y + 1.0f), IM_COL32(0, 0, 0, 220), Utf8.Get());
+		Draw->AddText(ImGui::GetFont(), Size, At, IM_COL32(255, 255, 255, 255), Utf8.Get());
+	}
+	++WallCountFrames;
+}
+
 void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 {
 	// sneed 2026-11-24: no tall marker posts. A flat ring on each marked cell (green chop, yellow harvest, orange mine,
@@ -3295,6 +3628,7 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 			case colony::DesignationKind::CutPlant: Color = (bCut || bThisCell) ? &OrdCutColor : nullptr; break;
 			case colony::DesignationKind::HarvestPlant: Color = (bHarvest || bThisCell) ? &OrdHarvestColor : nullptr; break;
 			case colony::DesignationKind::RemoveFloor: Color = (bTakeDown || bThisCell) ? &OrdDeconstructColor : nullptr; break;
+			case colony::DesignationKind::RemoveCeiling: Color = (bTakeDown || bThisCell) ? &OrdDeconstructColor : nullptr; break;
 			default: break;
 		}
 		if (Color)
@@ -3431,12 +3765,21 @@ void UOrdersSubsystem::Tick(float DeltaTime)
 		RefreshStuffOptions();
 	}
 	DrawDragOutline(*Bridge);
-	DrawDraftMarkers(*Bridge);
-	DrawOrderRings(*Bridge);
+	// The build screen over the walking view (B) is for building: no drafted fight lines or order rings in the world there
+	// (sneed 2026-12-10: B in the gun range drew odd lines from the player).
+	const UOverseerSubsystem* LineOverseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+	const bool bOverWalking = LineOverseer && LineOverseer->IsUiOverDirectView();
+	if (!bOverWalking)
+	{
+		DrawDraftMarkers(*Bridge);
+		DrawOrderRings(*Bridge);
+	}
 	DrawAllZoneOutlines(*Bridge);
 	DrawZoneOutline(*Bridge);
+	// The gun range hides the overseer's panels (Overseer.UI 0), but its spawn menu is one of them and must show
+	// (sneed 2026-12-10: "pressing B in gun range STILL DOES NOT LET ME MAKE ANYTHING": the menu opened, unseen).
 	IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
-	if (!ShowUi || ShowUi->GetInt() != 0)
+	if (!ShowUi || ShowUi->GetInt() != 0 || bSpawnMenuOpen)
 	{
 		DrawPanels(*Bridge);
 	}
@@ -3474,6 +3817,7 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	}
 	// ImGui knows from the last frame whether the cursor is over one of its windows (or a popup is open). Not io.WantCaptureMouse:
 	// that also stays on while ImGui thinks a mouse button is held.
+	bImGuiTyping = ImGui::GetIO().WantTextInput;
 	bMouseOverUi = CVarOrdersClickFirst.GetValueOnGameThread() == 0 ? ImGui::GetIO().WantCaptureMouse
 		: ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup);
 	if (ImGui::GetIO().WantCaptureMouse && !bMouseOverUi && !ImGui::IsAnyItemActive() && !bWarnedImGuiHeld)
@@ -3510,6 +3854,7 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	// The picked zone's settings, above the Build menu (or the bar).
 	DrawZonePanel(Bridge, Scale);
 	DrawDragCounts(Bridge);
+	DrawWallCounts(Bridge);
 }
 
 void UOrdersSubsystem::SetBuildMenuOpen(bool bOpen)
@@ -3871,7 +4216,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 	// Hotkeys: the letter in each tile's corner, while nothing is being typed, unless the selected thing has an order on that key.
 	if (!ImGui::GetIO().WantTextInput)
 	{
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		APlayerController* KeyPC = GetWorld()->GetFirstPlayerController();
+		if (KeyPC && IsCeilingWallTool() && KeyPC->WasInputKeyJustPressed(EKeys::C))
+		{
+			// With a wall in hand C ticks "Add ceiling" (sneed 2026-12-10) instead of picking the Window tile.
+			bAddCeiling = !bAddCeiling;
+			Say(bAddCeiling ? TEXT("Add ceiling: on (closed rooms get a ceiling)") : TEXT("Add ceiling: off"));
+		}
+		else if (APlayerController* PC = KeyPC)
 		{
 			const int32 KeyCount = FCString::Strlen(OrdTileKeys);
 			for (int32 Index = 0; Index < Tiles.Num() && Index < KeyCount; ++Index)
@@ -4139,7 +4491,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 						for (int32 Index = 0; Index < StuffOptions.Num(); ++Index)
 						{
 							const FStuffOption& Option = StuffOptions[Index];
-							if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s (%d)##stuff%d"), *Option.Label, Option.InStock, Index)), Option.Def == Shown))
+							if (OrdIconSelectable(GetTileIcon(Option.Def), FString::Printf(TEXT("%s (%d)##stuff%d"), *Option.Label, Option.InStock, Index), Option.Def == Shown))
 							{
 								PickStuff(Option.Def);
 							}
@@ -4172,6 +4524,12 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				if (ColonyHud::Button(TEXT("Turn (R)")))
 				{
 					RotateBuilding();
+				}
+				if (IsCeilingWallTool())
+				{
+					ImGui::SameLine(0.0f, 12.0f * Scale);
+					ImGui::Checkbox("Add ceiling (C)", &bAddCeiling);
+					ColonyHud::Tip(TEXT("Rooms these walls close in get a ceiling planned on top, as far as the walls hold it up"));
 				}
 				ImGui::EndGroup();
 
@@ -4247,7 +4605,16 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 						// Days to grow in good soil: growDays round the clock, 13 growing hours a day, times the life pace.
 						const double Days = Def.number("plant.growDays", 1.0) * 24.0 / 13.0 / FMath::Max(Sim.plants().growthTuning(), 0.01);
 						const FString Label = FString::Printf(TEXT("%s (%.1f days)"), *OrdCapital(Def.label()), Days);
-						if (ImGui::Selectable(TCHAR_TO_UTF8(*Label), Crop == GrowCrop))
+						// The painted crop icon (crop_<name>), else the picture of its harvest.
+						FString CropIcon = FString(UTF8_TO_TCHAR(Def.defName().c_str())).ToLower();
+						CropIcon.RemoveFromStart(TEXT("plant_"));
+						UTexture* Icon = HudIcons::Get(TEXT("crop_") + CropIcon, 64.0f);
+						if (!Icon)
+						{
+							const colony::DefId Product = Sim.defs().idOf("Things", Def.text("plant.harvestedThingDef"));
+							Icon = GetTileIcon(Product.valid() ? Product : Crop);
+						}
+						if (OrdIconSelectable(Icon, Label, Crop == GrowCrop))
 						{
 							GrowCrop = Crop;
 						}

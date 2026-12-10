@@ -539,14 +539,22 @@ AnimalZoneId Husbandry::zoneAt(CellPos cell) const {
 }
 
 AnimalZoneId Husbandry::createZone(const CellRect& area) {
-    AnimalZone zone;
-    zone.id = saved_.nextZone;
+    std::vector<CellPos> cells;
     for (int y = area.minY; y < area.minY + area.sizeY; ++y) {
         for (int x = area.minX; x < area.minX + area.sizeX; ++x) {
-            const CellPos c{x, y, 0};
-            if (area.level == 0 && map_.walkable(c) && !map_.isFence(c) && zoneOf_[slot(c)] == kNoAnimalZone) {
-                zone.cells.push_back(c);
-            }
+            cells.push_back(CellPos{x, y, area.level});
+        }
+    }
+    return createZone(cells);
+}
+
+AnimalZoneId Husbandry::createZone(const std::vector<CellPos>& cells) {
+    AnimalZone zone;
+    zone.id = saved_.nextZone;
+    for (const CellPos& c : cells) {
+        if (c.level == 0 && map_.inBounds(c) && map_.walkable(c) && !map_.isFence(c) && zoneOf_[slot(c)] == kNoAnimalZone &&
+            std::find(zone.cells.begin(), zone.cells.end(), c) == zone.cells.end()) {
+            zone.cells.push_back(c);
         }
     }
     if (zone.cells.empty()) {

@@ -12,6 +12,28 @@ a second one-handed weapon puts it in the off hand. A new recorded smoke (`-Duel
 walking to check nothing jumps back; it found the reset: every attack was cut at 75% of its recovery because your colonist
 sent the sim a tiny walk each step while the clip carried it, and the mace's lunge leapt ahead and slid back when its
 animation ran out a few frames early. Both fixed: attacks now play their whole follow-through and end where the body is.
+Ceiling crash, Add ceiling, Remove ceiling, wall hang (sneed, 2026-12-10; sim, Unreal, data; `pitched-roofs.md`):
+**building a ceiling no longer crashes the game** (the sound code asked the map about levels 4 to 7, which don't exist,
+as soon as the first upper-level cell was stored). **Ceilings go only on top of walls**: over a wall, column or door
+(built or planned) or inside a room closed in by them (rock counts); open ground, even beside a wall, and the ground
+level are refused (stairs' own landing excepted). **The wall tool has an "Add ceiling" tick**, on by default, C toggles
+it while a wall is in hand: a wall drag that closes a room plans ceilings over the room and its walls, as far as support
+reaches. **A "Remove ceiling" tool** (Structure tab) cancels planned ceilings at once and marks built ones for a builder,
+who takes them down from the room under them (RimWorld's remove-roof work; nothing comes back). The window tools now work
+from the menu too (they were refused as blueprints). **Hanging from a wall's edge pulls the body in** until its chest,
+knees and feet touch the wall.
+
+Three new mechs, gun range tools, clothes under armour (sneed, 2026-12-10; sim data, Unreal, Neon models; `monsters.md`
+"Juggernaut, sentinel and bastion", `gun-range.md`, `clothes-draw.md` "Clothes under armour"): **three new Remnant
+machines from sneed's concept art**, Neon high models rigged and animated: the **remnant juggernaut** (a gorilla-like
+brute with two hooked claws that knuckle-walks in and leaps the last metres; ours, on the centurion's frame with the
+tunneler's claws), the **remnant sentinel** (RimWorld's legionary: slim, long legs, a long needle launcher) and the
+**remnant bastion** (the centurion: a four-legged gun platform with a twin-barrelled charge blaster turret). They join
+the gun range's machines. **Gun range**: B's spawn menu now shows (the range hides the overseer's panels, and the menu
+was one of them, so it opened unseen); the build screen no longer draws stray fight and route lines from the player;
+**= opens a weapon picker** (pictures of every rack weapon, click one, Esc closes); **the mouse wheel never changes
+weapons**. **Clothes under armour are not drawn** where armour on a higher layer covers them (trousers under marine
+armour), still worn.
 
 Eyes, hair colours and faces (sneed, 2026-12-10; Unreal, art steps `metahuman-eyes`, `hair-grooms`, `hair-grow`,
 `creator-bodies`; `hair-physics.md`, `faces-mocap.md`): **MetaHuman eyes take the colour you pick**: MetaHuman's iris
@@ -43,6 +65,17 @@ per body in Blender for each place the game cuts (shoulder, elbow, hip, knee, ne
 own rounded stump, a low lumpy dome of cut muscle with a thin rim of fat and skin edge, the joint's glossy cartilage end
 ringed by bone standing out of it (at the neck the spine, its cord and the windpipe), and a collar of the body's own skin
 rolling into it; it follows every body shape and pose. Pawns only (animals and the severed pieces keep the old caps).
+
+Crash landing redone and build keys (sneed, 2026-12-10; sim, Unreal, data, art steps `fight-materials` and `sounds`;
+`crash-landing.md`, `build-menu.md` "Keys and counts over walls"): **the pods stand in one tidy row**, all facing the
+same way, each pod and its ramp solid (2 x 4); people walk down the ramp and step off its foot. **The opening film starts
+far higher and faster**: 42 km up at about 6 km/s, heat shield first, wrapped in a glowing plasma shock layer and long wake
+(new M_ReentryPlasma, no more low-res fire flipbook), then a dip to black with a sonic boom and a lower shot from 1.2 km
+without fire; **every pod hits the ground at the same moment**; the landing sounds play once (the falling and thruster
+loops played on forever) and new free recordings (Freesound CC0) join them; the fade in from black takes 3 s. **Build
+keys**: a door held over a wall shows how far it is from each corner; Delete cancels selected plans and deletes the picked
+zone; Ctrl+Z puts them back; Esc closes the tool, Build menu, bar windows and zone panel in one press; crop and material
+lists have small pictures.
 
 Combat feel batch (sneed, 2026-12-09; sim, Unreal, data, art step `melee-clips`; `souls-combat.md` "Strong attacks",
 `parkour.md` "Hard landings and full hands", `body-health.md` "Blasts on crawlers", `light.md` "Dark

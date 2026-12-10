@@ -128,6 +128,14 @@ public:
     // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
     // and don't build it until one is (sneed 2026-12-05).
     bool waitingForSupport(Entity site) const;
+    // A ceiling goes only on top of walls (sneed 2026-12-10: "ceilings can only be applied from the top of a wall"): the
+    // cell under it (`below`) is a wall, column or door, built or planned, or lies inside a ring of them (rock counts).
+    // Open ground, even next to a wall, is refused.
+    bool ceilingOverWalls(CellPos below) const;
+    // The wall tool's "Add ceiling" tick (sneed 2026-12-10): plans ceilings, one level up, over every room closed by
+    // walls (built or planned) that touches the wall cell `wall`, and over the walls around it, wherever a ceiling may
+    // go (support reach included). Returns how many were planned.
+    int planCeilingsAround(CellPos wall, DefId stuff);
     // Ground floors (docs/design/construction.md "Floors"): a floor plan is a site of the FloorPlan
     // def that lays a Terrain floor def when built. Without this, none can be planned.
     void setFloors(Floors* floors) { floors_ = floors; }
@@ -276,6 +284,13 @@ private:
     // Open ground squeezed between walls near a new wall plan (inside an L, a corridor, between two
     // walls up to betweenWallsCells apart) is planned flat with them.
     void planBetweenWalls(const CellRect& rect);
+    // A holder (wall, column, door; built or planned) on `c`, or anything else a room's ring can be made of (rock, any
+    // impassable building).
+    bool ceilingHolderAt(CellPos c) const;
+    bool ceilingRingAt(CellPos c) const;
+    // The open cells reached from `start` without crossing a ring, or empty if they reach the map's edge or more than
+    // kCeilingRoomCells cells (not closed in).
+    std::vector<CellPos> ceilingRoomFrom(CellPos start) const;
     bool wallLike(CellPos c) const;
     void indexSite(Entity site, bool add);
     // Puts `count` of an item def on the ground near a rect, in stacks (not inside the rect if `skipRect`).
@@ -297,6 +312,11 @@ private:
     std::unordered_map<uint64_t, Entity> floorSiteAt_;  // floor plans by packed cell
     std::vector<CellPos> geyserVents_;  // the bottom-left cell of each 2x2 vent, in cell order
     bool geyserVentsFound_ = false;
+    bool ceilingAnywhere_ = false;  // the landing planned with stairs needn't be over walls
+    uint64_t siteChanges_ = 0;
+    // ceilingOverWalls answers, by packed cell, while nothing was built, planned or dug since (enclosedStamp_).
+    mutable std::unordered_map<uint64_t, bool> enclosedCache_;
+    mutable uint64_t enclosedStamp_ = ~uint64_t{0};
 };
 
 }  // namespace colony

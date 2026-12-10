@@ -43,7 +43,7 @@ struct COLONY_API WindowNumbers {
 
 // What a build-menu tool def (`buildTool`) does. Tools are Things defs with category BuildTool: they are
 // on the architect menu but never become things.
-enum class BuildTool : uint8_t { None, AddWindow, RemoveWindow };
+enum class BuildTool : uint8_t { None, AddWindow, RemoveWindow, AutoCeiling, RemoveCeiling };
 COLONY_API BuildTool buildToolOf(const DefDatabase& defs, const std::string& defName);
 
 class COLONY_API Windows {

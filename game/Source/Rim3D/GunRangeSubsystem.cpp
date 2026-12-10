@@ -25,6 +25,7 @@
 
 #include "GunViewAnim.h"
 #include "HoldDraw.h"
+#include "ItemIconTile.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -742,17 +743,16 @@ void UGunRangeSubsystem::UpdateInput()
 			SelectGun(i);
 		}
 	}
-	const int32 Count = Rack.Num();
-	if (Count > 0 && (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)))
+	// sneed 2026-12-10: = (or the number pad's +) opens the weapon picker, a window to click the weapon wanted; Esc or =
+	// again closes it. The mouse wheel never changes weapons here (it zooms the camera like everywhere else).
+	if (PC->WasInputKeyJustPressed(EKeys::Equals) || PC->WasInputKeyJustPressed(EKeys::Add))
 	{
-		const int32 Step = PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? -1 : 1;
-		SelectGun(((HeldRack < 0 ? (Current < 0 ? 0 : Current) : HeldRack) + Step + Count) % Count);
+		SetPickerOpen(!bPickerOpen);
 	}
-	const bool bNext = PC->WasInputKeyJustPressed(EKeys::Add) || PC->WasInputKeyJustPressed(EKeys::Equals);
-	const bool bPrev = PC->WasInputKeyJustPressed(EKeys::Subtract) || PC->WasInputKeyJustPressed(EKeys::Hyphen);
-	if (Count > 0 && (bNext || bPrev))
+	else if (bPickerOpen && PC->WasInputKeyJustPressed(EKeys::Escape))
 	{
-		SelectGun(((HeldRack < 0 ? (Current < 0 ? -1 : Current) : HeldRack) + (bNext ? 1 : -1) + Count) % Count);
+		SetPickerOpen(false);
+		PickerEscFrame = GFrameCounter;  // this Esc closed the picker: it does not also bring up the game menu
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::F6))
 	{
@@ -798,6 +798,11 @@ void UGunRangeSubsystem::Tick(float DeltaTime)
 		UpdateInput();
 		DrawPanel();
 	}
+	else if (bPickerOpen)
+	{
+		SetPickerOpen(false);
+	}
+	UpdatePickerCursor(bPickerOpen);
 	AProtagonistPawn* Body = Protagonist->GetBody();
 	ASimPawnActor* Player = Protagonist->IsDirectMode() ? Pawns->FindPawn(Protagonist->GetControlled()) : nullptr;
 	const colony::ThingView* Me = Player ? Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled()) : nullptr;
@@ -1599,6 +1604,10 @@ void UGunRangeSubsystem::DrawPanel()
 	{
 		DrawScope();
 	}
+	if (bPickerOpen)
+	{
+		DrawPicker();
+	}
 	// sneed 2026-11-23: the COMBAT RANGE box on the left is off ("i dont need to see it anymore"); GunRange.Panel 1 shows it.
 	if (CVarGunRangePanel.GetValueOnGameThread() == 0)
 	{
@@ -1612,7 +1621,7 @@ void UGunRangeSubsystem::DrawPanel()
 	if (ImGui::Begin("##GunRange", nullptr, Flags))
 	{
 		ImGui::TextUnformatted("COMBAT RANGE");
-		const auto KeyName = [](int32 i) { return i < 9 ? FString::FromInt(i + 1) : FString(i == 9 ? TEXT("0") : (i == 10 ? TEXT("-") : (i == 11 ? TEXT("=") : TEXT("wheel")))); };
+		const auto KeyName = [](int32 i) { return i < 9 ? FString::FromInt(i + 1) : FString(i == 9 ? TEXT("0") : (i == 10 ? TEXT("-") : TEXT(""))); };
 		for (int32 i = 0; i < Guns.Num(); ++i)
 		{
 			const FString Line = FString::Printf(TEXT("%s%s  %s%s"), i == HeldRack ? TEXT("> ") : TEXT("   "), *KeyName(i), *Guns[i].Label, HasModel(i) ? TEXT("") : TEXT("  (no model yet)"));
@@ -1633,7 +1642,7 @@ void UGunRangeSubsystem::DrawPanel()
 		{
 			ImGui::TextUnformatted("Left mouse fire   Right mouse aim");
 		}
-		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("1-%s or wheel: weapon   Home: new targets   U: guards   M: machines   F2 pause"), *KeyName(FMath::Max(0, Guns.Num() + Melee.Num() - 1)))));
+		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("1-%s: weapon   =: pick a weapon   Home: new targets   U: guards   M: machines   F2 pause"), *KeyName(FMath::Max(0, Guns.Num() + Melee.Num() - 1)))));
 		ImGui::TextUnformatted("G: grenade (hold to aim, at the locked-on enemy in third person)   R: frag / molotov");
 		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Third person   [ ] mouse speed %.2f"), AProtagonistPawn::GetMouseTurn())));
 		if (!SceneLine.IsEmpty())
@@ -1642,6 +1651,164 @@ void UGunRangeSubsystem::DrawPanel()
 		}
 	}
 	ImGui::End();
+}
+
+void UGunRangeSubsystem::SetPickerOpen(bool bOpen)
+{
+	bPickerOpen = bOpen && bEnabled;
+}
+
+void UGunRangeSubsystem::UpdatePickerCursor(bool bWant)
+{
+	// The mouse for the picker, as the inventory window takes it (UInventoryPanelSubsystem::UpdateCursor): shown, game
+	// keys held back while it is open, given back to the walking view after.
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	const UProtagonistSubsystem* Protagonist = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const bool bWalking = Protagonist && Protagonist->IsDirectMode() && !Protagonist->IsBuildUiOpen();
+	if (!PC)
+	{
+		bPickerCursor = false;
+		return;
+	}
+	if (bWant && bWalking)
+	{
+		if (!bPickerCursor || !PC->bShowMouseCursor)
+		{
+			const bool bFirst = !bPickerCursor;
+			bPickerCursor = true;
+			Rim3DKeys::SetGameKeysBlocked(true);
+			PC->bShowMouseCursor = true;
+			FInputModeGameAndUI InputMode;
+			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			InputMode.SetHideCursorDuringCapture(false);
+			PC->SetInputMode(InputMode);
+			if (bFirst)
+			{
+				int32 ViewWide = 0;
+				int32 ViewHigh = 0;
+				PC->GetViewportSize(ViewWide, ViewHigh);
+				if (ViewWide > 0 && ViewHigh > 0)
+				{
+					PC->SetMouseLocation(ViewWide / 2, ViewHigh / 2);
+				}
+			}
+		}
+		return;
+	}
+	if (bPickerCursor)
+	{
+		bPickerCursor = false;
+		if (!(Protagonist && Protagonist->IsBuildUiOpen()))
+		{
+			Rim3DKeys::SetGameKeysBlocked(false);
+		}
+		if (bWalking)
+		{
+			PC->bShowMouseCursor = false;
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+	}
+}
+
+void UGunRangeSubsystem::DrawPicker()
+{
+	// Called inside DrawPanel's ImGui context. Every weapon on the rack as its picture (ItemIconTile: the model
+	// photographed, or initials until then) with its name under it, guns first then melee; a click puts it in the hands
+	// and closes the window.
+	USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	if (!Defs)
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
+	const float TileSize = 84.0f * Scale;
+	const float CellWide = TileSize + 34.0f * Scale;
+	const int32 Columns = FMath::Max(1, FMath::Min(8, static_cast<int32>((Viewport->Size.x * 0.8f) / CellWide)));
+	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(Viewport->Size.x * 0.9f, Viewport->Size.y * 0.85f));
+	ImGui::SetNextWindowBgAlpha(0.92f);
+	const ImGuiWindowFlags Flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
+		ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse;
+	if (!ImGui::Begin("##GunRangePicker", nullptr, Flags))
+	{
+		ImGui::End();
+		return;
+	}
+	ImGui::TextUnformatted("PICK A WEAPON");
+	ImGui::SameLine();
+	ImGui::TextDisabled("   click one   Esc or = closes");
+	ImGui::Separator();
+	int32 Picked = -1;
+	const auto Section = [&](const char* Title, int32 First, int32 Last)
+	{
+		if (First >= Last)
+		{
+			return;
+		}
+		ImGui::Spacing();
+		ImGui::TextUnformatted(Title);
+		int32 Column = 0;
+		for (int32 i = First; i < Last; ++i)
+		{
+			if (!Rack.IsValidIndex(i) || Rack[i] == colony::kNoEntity)
+			{
+				continue;
+			}
+			const bool bGun = i < Guns.Num();
+			const FString& DefName = bGun ? Guns[i].Def : Melee[i - Guns.Num()].Def;
+			const FString& Label = bGun ? Guns[i].Label : Melee[i - Guns.Num()].Label;
+			if (Column > 0)
+			{
+				ImGui::SameLine();
+			}
+			ImGui::PushID(i);
+			ImGui::BeginGroup();
+			const bool bHeld = i == HeldRack;
+			if (bHeld)
+			{
+				ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.95f, 0.78f, 0.25f, 1.0f));
+			}
+			if (ItemIconTile::Tile(GetWorld(), Defs->idOf("Things", TCHAR_TO_UTF8(*DefName)), Label, 1, TileSize))
+			{
+				Picked = i;
+			}
+			if (bHeld)
+			{
+				ImGui::PopStyleColor();
+			}
+			// The name under the picture, cut to the cell's width.
+			FString Short = Label;
+			while (Short.Len() > 3 && ImGui::CalcTextSize(TCHAR_TO_UTF8(*Short)).x > CellWide - 6.0f * Scale)
+			{
+				Short = Short.LeftChop(2) + TEXT(".");
+			}
+			ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + CellWide);
+			if (bHeld)
+			{
+				ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.25f, 1.0f), "%s", TCHAR_TO_UTF8(*Short));
+			}
+			else
+			{
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*Short));
+			}
+			ImGui::PopTextWrapPos();
+			ImGui::Dummy(ImVec2(CellWide, 1.0f));
+			ImGui::EndGroup();
+			ImGui::PopID();
+			Column = (Column + 1) % Columns;
+		}
+	};
+	Section("Guns", 0, Guns.Num());
+	Section("Melee", Guns.Num(), Guns.Num() + Melee.Num());
+	ImGui::End();
+	if (Picked >= 0)
+	{
+		SelectGun(Picked);
+		SetPickerOpen(false);
+	}
 }
 
 void UGunRangeSubsystem::DrawScope()

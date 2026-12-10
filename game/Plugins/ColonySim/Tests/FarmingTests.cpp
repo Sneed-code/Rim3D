@@ -11,6 +11,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Zones.h"
 
 #include <doctest.h>
 
@@ -165,6 +166,48 @@ TEST_CASE("Farming: a growing zone takes free soil, not stockpile cells or anoth
     sim->step();
     FARMING_REQUIRE(sim->farming().zones().size() == 1);
     CHECK(sim->farming().zones()[0].crop == farmingDef(*sim, "Plant_Potato"));
+}
+
+TEST_CASE("Zones: a deleted zone comes back whole with its settings (Ctrl+Z, RestoreZoneCommand)") {
+    auto sim = farmingSim();
+    // A growing zone, deleted (the game takes it away row by row), then restored as one zone from its cells.
+    sim->submit(CreateGrowingZoneCommand{CellRect{4, 4, 6, 2, 0}, "Plant_Potato"});
+    sim->step();
+    FARMING_REQUIRE(sim->farming().zones().size() == 1);
+    const std::vector<CellPos> cells = sim->farming().zones()[0].cells;
+    sim->submit(RemoveGrowingZoneCellsCommand{CellRect{0, 0, 32, 32, 0}});
+    sim->step();
+    CHECK(sim->farming().zones().empty());
+    RestoreZoneCommand grow;
+    grow.kind = 1;
+    grow.cells = cells;
+    grow.crop = "Plant_Potato";
+    sim->submit(grow);
+    sim->step();
+    FARMING_REQUIRE(sim->farming().zones().size() == 1);
+    CHECK(sim->farming().zones()[0].cells.size() == cells.size());
+    CHECK(sim->farming().zones()[0].crop == farmingDef(*sim, "Plant_Potato"));
+
+    // A stockpile keeps its priority and what it did not allow.
+    RestoreZoneCommand pile;
+    pile.kind = 0;
+    pile.cells = {CellPos{20, 20, 0}, CellPos{21, 20, 0}, CellPos{20, 21, 0}};
+    pile.priority = StoragePriority::Important;
+    pile.disallowed = {"Steel"};
+    sim->submit(pile);
+    sim->step();
+    FARMING_REQUIRE(sim->zones().stockpiles().size() == 1);
+    const StockpileZone& zone = sim->zones().stockpiles()[0];
+    CHECK(zone.cells.size() == 3);
+    CHECK(zone.priority == StoragePriority::Important);
+    CHECK_FALSE(zone.allows(farmingDef(*sim, "Steel")));
+    // Cells taken by now are left out; none free fails.
+    sim->submit(pile);
+    sim->step();
+    CHECK(sim->zones().stockpiles().size() == 1);
+    // It goes through a save and a replay like any command.
+    Command named;
+    CHECK(commandFromName("RestoreZone", named));
 }
 
 TEST_CASE("Farming: a colonist sows the zone, and a crop that is fully grown is harvested and sown again") {

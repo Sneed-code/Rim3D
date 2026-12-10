@@ -66,9 +66,24 @@ struct InPod {
     float exitX = 0.0f;
     float exitY = 0.0f;
 };
-inline constexpr int kPodStepOutSteps = 45;   // 1.5 s from the seat down the ramp
-inline constexpr float kPodSeatBack = 1.1f;   // metres from the ramp's foot back to the seat inside
+inline constexpr int kPodStepOutSteps = 75;   // 2.5 s from the seat down the ramp and off its foot (a calm walk)
 inline constexpr int kPodHatchSteps = 48;     // the hatch's own opening clip, 1.6 s
+// The pod's footprint (sneed 2026-12-10: pods and ramps are solid, people walk down the ramp): 2 cells wide, 4 deep, the
+// pod in the back half (its body's middle 1 m in) and the open ramp in the front half; the hatch faces +y. Pods stand in
+// a row with 2 empty cells between them. Distances along the footprint from its back edge (metres).
+inline constexpr int kPodWidthCells = 2;
+inline constexpr int kPodDepthCells = 4;
+inline constexpr int kPodGapCells = 2;
+inline constexpr float kPodBodyCentre = 1.0f;
+inline constexpr float kPodSeatAt = 1.3f;     // the seat inside, just in front of the middle
+inline constexpr float kPodExitAt = 4.35f;    // off the ramp's foot, on the ground in front of the footprint
+// The pod's floor stands this far over the ground (its 0.25 m floor, the pod sunk 0.12 m in its crater) and the ramp runs
+// down from the hull (2.45 m before the exit) to the ground (0.75 m before it): how high a colonist walking out is drawn.
+inline constexpr float kPodFloorLift = 0.13f;
+inline float podLiftAt(float metresBeforeExit) {
+    const float t = (metresBeforeExit - 0.75f) / 1.7f;
+    return kPodFloorLift * (t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t));
+}
 
 // On a landing pod whose hatch has been blown (the building's `opened` look).
 struct PodOpen {};

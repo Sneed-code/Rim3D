@@ -37,6 +37,12 @@ BuildTool buildToolOf(const DefDatabase& defs, const std::string& defName) {
     if (tool == "RemoveWindow") {
         return BuildTool::RemoveWindow;
     }
+    if (tool == "AutoCeiling") {
+        return BuildTool::AutoCeiling;
+    }
+    if (tool == "RemoveCeiling") {
+        return BuildTool::RemoveCeiling;
+    }
     return BuildTool::None;
 }
 

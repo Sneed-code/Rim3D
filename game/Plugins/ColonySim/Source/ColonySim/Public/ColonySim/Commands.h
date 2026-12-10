@@ -1094,6 +1094,17 @@ struct SetOutfitFightGearCommand {
 // weapon back (it gets hauled to a stockpile), the weapon kinds it may use, self-tending, and an outfit's upgrades
 // (GearChoice.h names what each action does with `slot`, `value` and `flags`). Fails on a pawn that isn't a colonist
 // or a slot with nothing to put back.
+// Undoes a zone deletion (sneed 2026-12-10: Ctrl+Z after deleting a zone): makes the zone again over those of `cells`
+// that can still hold it. `kind` 0 a stockpile (with its priority and the things it did not allow), 1 a growing zone
+// (sowing `crop`), 2 an animal zone. Fails if no cell can.
+struct RestoreZoneCommand {
+    int kind = 0;
+    std::vector<CellPos> cells;
+    std::string crop;
+    StoragePriority priority = StoragePriority::Normal;
+    std::vector<std::string> disallowed;
+};
+
 struct GearChoiceCommand {
     Entity pawn = kNoEntity;
     GearChoiceAction action = GearChoiceAction::LockWeapon;
@@ -1439,7 +1450,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
-                             SetRoofAreaCommand, GearChoiceCommand>;
+                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

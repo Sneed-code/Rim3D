@@ -75,6 +75,14 @@ body by MPFB.
 - **Hats**: a drawn overhead piece switches the strand hair to its under-a-hat groom (pressed flat above the brim, hanging
   below it; `WearsDrawnHeadwear`); a `hidesHair` piece hides the scalp hair sections.
 
+### Clothes under armour (sneed, 2026-12-10)
+
+"Clothes are hidden visually when you wear armour, unless stated otherwise" (trousers poked through marine armour's
+legs). `USimPawnSubsystem::MakeApparel` leaves out of the drawn pieces any piece whose body part groups are all covered by
+armour (`gear.kind` Armour) on a higher layer: trousers under marine armour go, a shirt under a flak vest stays (its
+sleeves show), a duster over a vest stays (the duster is not armour). The piece is still worn (warmth, armour, wear);
+it is only not drawn. Headwear, head and back props, and any piece marked `visual.showUnderArmour` are always drawn.
+
 ### Jiggle (sneed, 2026-11-30)
 
 The body's soft bones (buttocks, belly, thighs, upper arms: `add_soft_bones`, `add_body_soft_bones`) are made after

@@ -598,6 +598,12 @@ UStaticMesh* UBuildingSubsystem::GetItemMesh(colony::DefId Def)
 	return Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
 }
 
+FTransform UBuildingSubsystem::GetArtOffset(colony::DefId Def) const
+{
+	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;
+	return Look ? FTransform(FRotator(0.0, Look->ArtYaw, 0.0), Look->ArtAtCm) : FTransform::Identity;
+}
+
 bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const
 {
 	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;

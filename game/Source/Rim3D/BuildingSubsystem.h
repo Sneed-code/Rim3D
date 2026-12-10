@@ -122,6 +122,8 @@ public:
 	UStaticMesh* GetItemMesh(colony::DefId Def);
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
+	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */
+	FTransform GetArtOffset(colony::DefId Def) const;
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */

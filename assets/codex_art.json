@@ -2692,6 +2692,15 @@
     "Icosphere"
    ]
   },
+  "Mech_Juggernaut": {
+   "kind": "creature"
+  },
+  "Mech_Legionary": {
+   "kind": "creature"
+  },
+  "Mech_Centurion": {
+   "kind": "creature"
+  },
   "GrowthVat": {
    "kind": "building",
    "def": "GrowthVat",

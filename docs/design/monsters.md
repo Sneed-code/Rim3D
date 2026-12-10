@@ -211,6 +211,20 @@ pose it lies in moves onto the poseable copy that the carry moves (`EndWreckRagd
 model with no physics bodies still topples the old way. A wreck seen first on a load starts from the end of its death clip.
 The sim keeps the wreck solid where it died (`race.bodyRadiusM`).
 
+## Juggernaut, sentinel and bastion (sneed 2026-12-10: "new mechs - get Neon high to make the three mechanoids, rigging etc, and you determine stats mirroring other RimWorld mechs")
+
+From sneed's concept art (`tools/neon_assets/Mech_*_reference.png`), Neon high models with rigs and clips:
+- **Remnant juggernaut** (`Mech_Juggernaut`, ours): the gorilla-like brute with two hooked three-finger claws. RimWorld has
+  no clawed super-heavy, so it takes the centurion's frame (300% health, body size 3.6, 216 kg, combat power 250, armour
+  75/25) and the tunneler's walk (1.9 c/s) and power claws (22 scratch, 33% AP, 2.9 s), plus a leap at its target like
+  the reaper's pounce (3-8 m at 9 m/s, every 10 s). No gun.
+- **Remnant sentinel** (`Mech_Legionary`, RimWorld's legionary): the slim long-legged marksman with the long rifle:
+  needle launcher (`Gun_NeedleLauncher`: 24.9 range, 2.5 s warmup, 2.1 s cooldown, the needle gun's 15-damage 35% AP
+  needle), 4.3 c/s, 72% health, armour 40/20, combat power 150. Its broadshield is not simulated.
+- **Remnant bastion** (`Mech_Centurion`, RimWorld's centurion): the four-legged gun platform with the twin-barrelled
+  turret (`Gun_ChargeBlasterTurret`: 44.9 range, no warmup, 2.5 s cooldown, the heavy charge blaster's 15-damage bolt),
+  1.6 c/s, 300% health, armour 75/25, combat power 250. Its 300 hp shield bubble is not simulated.
+
 ## Strikes (sneed 2026-12-04: "the reaper has no good attack animations, it just stares then I take damage")
 
 The strike clips were there, but each played at its own pace the moment a swing began: the reaper's 0.6 s slash peaks 0.27 s

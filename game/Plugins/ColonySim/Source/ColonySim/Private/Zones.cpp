@@ -77,18 +77,29 @@ const StockpileZone* Zones::stockpileAt(CellPos c) const {
 }
 
 ZoneId Zones::createStockpile(const CellRect& area, StoragePriority priority) {
-    StockpileZone zone;
-    zone.priority = priority == StoragePriority::Unstored ? StoragePriority::Low : priority;
     if (area.level < 0 || area.level >= map_.levels()) {
         return kNoZone;
     }
-    sizeFor(area.level);
+    std::vector<CellPos> cells;
     for (int y = area.minY; y < area.minY + area.sizeY; ++y) {
         for (int x = area.minX; x < area.minX + area.sizeX; ++x) {
-            const CellPos c{x, y, area.level};
-            if (map_.walkable(c) && zoneOf_[slot(c)] == kNoZone && !(taken_ && taken_(c))) {
-                zone.cells.push_back(c);
-            }
+            cells.push_back(CellPos{x, y, area.level});
+        }
+    }
+    return createStockpile(cells, priority);
+}
+
+ZoneId Zones::createStockpile(const std::vector<CellPos>& cells, StoragePriority priority) {
+    StockpileZone zone;
+    zone.priority = priority == StoragePriority::Unstored ? StoragePriority::Low : priority;
+    for (const CellPos& c : cells) {
+        if (c.level < 0 || c.level >= map_.levels()) {
+            continue;
+        }
+        sizeFor(c.level);
+        if (map_.walkable(c) && zoneOf_[slot(c)] == kNoZone && !(taken_ && taken_(c)) &&
+            std::find(zone.cells.begin(), zone.cells.end(), c) == zone.cells.end()) {
+            zone.cells.push_back(c);
         }
     }
     if (zone.cells.empty()) {

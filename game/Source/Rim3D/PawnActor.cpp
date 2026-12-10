@@ -3957,6 +3957,40 @@ namespace
 		return FVector(T.Y, -T.X, T.Z);
 	}
 
+	/** How far in front of the hips (cm, along the body's forward, at the body's height) the front of the body reaches at
+	 *  Time: chest, head, knees and feet, each with a rough half-thickness. A hang is pulled in until that front is on the
+	 *  wall (sneed 2026-12-10: "the hang off the wall is too far off the wall - ensure it makes contact"). */
+	float PawnMixamoBodyFront(const UAnimSequence& Clip, double Time, float Height)
+	{
+		const USkeleton* Skeleton = Clip.GetSkeleton();
+		if (!Skeleton)
+		{
+			return 0.0f;
+		}
+		const FReferenceSkeleton& Ref = Skeleton->GetReferenceSkeleton();
+		const int32 Pelvis = Ref.FindBoneIndex(FName(TEXT("pelvis")));
+		if (Pelvis == INDEX_NONE)
+		{
+			return 0.0f;
+		}
+		const double At = FMath::Clamp(Time, 0.0, static_cast<double>(Clip.GetPlayLength()));
+		const double HipsY = PawnTraverseDrawnBone(Clip, Pelvis, At).Y;
+		struct FPart { const TCHAR* Bone; float RadiusCm; };
+		static const FPart Parts[] = {{TEXT("spine_03"), 12.0f}, {TEXT("spine_02"), 13.0f}, {TEXT("head"), 10.0f}, {TEXT("calf_l"), 6.0f},
+			{TEXT("calf_r"), 6.0f}, {TEXT("foot_l"), 6.0f}, {TEXT("foot_r"), 6.0f}};
+		float Front = -1000.0f;
+		for (const FPart& Part : Parts)
+		{
+			const int32 Bone = Ref.FindBoneIndex(FName(Part.Bone));
+			if (Bone != INDEX_NONE)
+			{
+				// Drawn Y is the body's forward (as PawnMixamoHipsTravel maps it).
+				Front = FMath::Max(Front, static_cast<float>(PawnTraverseDrawnBone(Clip, Bone, At).Y - HipsY) * Height + Part.RadiusCm);
+			}
+		}
+		return Front > -999.0f ? Front : 0.0f;
+	}
+
 	/** Height (cm, as drawn, over the clip's root) of the higher hand (bHands) or the lower foot at Time: a hang is placed
 	 *  by its hands on the edge, a body on a top by its feet on it. */
 	float PawnMixamoLimbZ(const UAnimSequence& Clip, double Time, bool bHands)
@@ -4824,6 +4858,10 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 			// it (PC smoke round 7: applied in full at once, while that move's clip still showed, the hips dropped 1 m).
 			const float HangCm = Bridge.GetSim()->parkour().rules().hangM * 100.0f;
 			MoveLoopFull.Z = HangCm - PawnMixamoLimbZ(*Want, At, true) * Height;
+			// And in to the wall (sneed 2026-12-10: "too far off the wall, ensure it makes contact"): the sim keeps the body's
+			// middle faceGapM off the face; the clip's front (chest, knees, feet) goes onto it, the hands over the edge's top.
+			const float FaceCm = Bridge.GetSim()->parkour().rules().faceGapM * 100.0f;
+			MoveLoopFull.X += FMath::Clamp(FaceCm - PawnMixamoBodyFront(*Want, At, Height), -10.0f, 45.0f);
 		}
 		if (Now.asleep && Now.posture == colony::PawnPosture::Lie && Want->GetPathName().Contains(TEXT("/Mixamo/Sleep/")))
 		{

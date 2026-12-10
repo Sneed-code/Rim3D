@@ -5,6 +5,7 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
 
 #include <algorithm>
@@ -321,7 +322,14 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
         const BuildTool tool = buildToolOf(defs, defName);
         const Windows& windows = sim_.windows();
         for (const CellPos cell : dragCells(from, to, shape)) {
-            PlannedSpot spot{cell, tool == BuildTool::AddWindow ? windows.whyNotMark(cell, construction) : windows.whyNotRemove(cell)};
+            PlannedSpot spot{cell, {}};
+            if (tool == BuildTool::RemoveCeiling) {
+                const Entity site = construction.buildingSiteAt(cell);
+                const bool planned = site != kNoEntity && construction.isUpperFloor(sim_.things().registry().get<Thing>(site).def);
+                spot.whyNot = sim_.upperFloors().whyNotMarkRemove(cell, planned);
+            } else {
+                spot.whyNot = tool == BuildTool::AddWindow ? windows.whyNotMark(cell, construction) : windows.whyNotRemove(cell);
+            }
             out.plannable += spot.whyNot.empty() ? 1 : 0;
             out.spots.push_back(std::move(spot));
         }

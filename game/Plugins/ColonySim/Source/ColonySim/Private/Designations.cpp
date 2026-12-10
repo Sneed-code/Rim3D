@@ -14,6 +14,7 @@ const char* designationKindName(DesignationKind kind) {
         case DesignationKind::RemoveFloor: return "RemoveFloor";
         case DesignationKind::AddWindow: return "AddWindow";
         case DesignationKind::RemoveWindow: return "RemoveWindow";
+        case DesignationKind::RemoveCeiling: return "RemoveCeiling";
     }
     return "?";
 }

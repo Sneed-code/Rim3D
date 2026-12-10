@@ -74,6 +74,20 @@ Construction workers (`RemoveFloor` task, after Deconstruct) walk beside the cel
 `CancelDesignations` takes the mark off and stops the work. The designation kind and job type are
 new at the end of their lists: saves keep their numbers, no save section changes.
 
+## Keys and counts over walls (sneed 2026-12-10)
+
+- **Over a wall**: holding a door (or anything not a wall) over a wall, built, framed or planned, shows two numbers on the
+  ground along the wall: how many cells it is from the corner (a wall cell with a wall off to the side) or the line's end,
+  each way (`UOrdersSubsystem::DrawWallCounts`).
+- **Esc** puts down the tool, closes the Build menu and any bar window and lets go of the picked zone in one press (the
+  next press clears the selection, the one after opens the game menu). Read ahead of ImGui (`FOrdersClickProcessor`), so
+  it works while a list is open; never while typing in a text box.
+- **Delete** deletes the picked zone, or cancels the selected plans (blueprints and frames).
+- **Ctrl+Z** puts back the last deleted zone (`RestoreZoneCommand`: its cells, a stockpile's priority and the things it
+  did not allow, a field's crop) or the plans the last Delete or Cancel drag took away (`PlaceBlueprintCommand`s), up to
+  20 steps.
+- The crop and material lists show a small picture, as high as the text, before each name.
+
 ## Not yet
 
 - Unreal: the bar reading `menu()`, greyed locked entries with their research, the shape key, the
