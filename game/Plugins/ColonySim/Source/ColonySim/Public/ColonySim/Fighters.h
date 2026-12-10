@@ -396,6 +396,8 @@ public:
     uint64_t plans() const { return plans_; }
     uint64_t jukes() const { return jukes_; }  // melee fighters that stepped aside from a gun aimed at them
     uint64_t sightChecks() const { return sightChecks_; }
+    // Shots fired blind into smoke at where a target was last seen.
+    uint64_t blindShots() const { return blindShots_; }
 
     // Cooldown bursts: a fighter's whole store goes in one burst, so each shot after the first asks again whether a
     // friend (or a tame animal) has come into the line to `target`; true holds the rest (CombatSystem::setHoldFire).
@@ -451,6 +453,7 @@ private:
     bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target);
     bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const;
     bool fireAt(Entity pawn, const PawnInfo& target);
+    bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
     // Whether the fighter takes on turrets: only one with a gun that isn't set on melee.
     bool shootsTurrets(Entity pawn) const;
     // `live`: read everyone's position now rather than at the last plan (a fighter's burst under way).
@@ -537,6 +540,7 @@ private:
     uint64_t plans_ = 0;
     uint64_t jukes_ = 0;
     uint64_t sightChecks_ = 0;
+    uint64_t blindShots_ = 0;
     const Weather* weather_ = nullptr;
     StealthRules stealth_;
     const Lights* lights_ = nullptr;

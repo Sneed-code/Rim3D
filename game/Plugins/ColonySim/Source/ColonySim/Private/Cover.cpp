@@ -1,5 +1,7 @@
 #include "ColonySim/Cover.h"
 
+#include "ColonySim/Gas.h"
+
 #include "ColonySim/Map.h"
 
 #include <algorithm>
@@ -115,7 +117,51 @@ bool Cover::cellBlocks(int x, int y, float heightA, float heightB) const {
     return std::min(heightA, heightB) < top;
 }
 
-bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to) const {
+float Cover::smokeAlong(const Viewpoint& from, const Viewpoint& to) const {
+    if (gas_ == nullptr || !gas_->hasSmoke() || from.level != 0 || to.level != 0) {
+        return 0.0f;
+    }
+    const float dx = to.x - from.x;
+    const float dy = to.y - from.y;
+    const float length = std::sqrt(dx * dx + dy * dy);
+    int x = static_cast<int>(std::floor(from.x));
+    int y = static_cast<int>(std::floor(from.y));
+    const int endX = static_cast<int>(std::floor(to.x));
+    const int endY = static_cast<int>(std::floor(to.y));
+    const int stepX = dx > 0.0f ? 1 : -1;
+    const int stepY = dy > 0.0f ? 1 : -1;
+    const float deltaX = dx != 0.0f ? 1.0f / std::fabs(dx) : kCoverFar;
+    const float deltaY = dy != 0.0f ? 1.0f / std::fabs(dy) : kCoverFar;
+    float nextX = dx > 0.0f ? (static_cast<float>(x + 1) - from.x) / dx : dx < 0.0f ? (from.x - static_cast<float>(x)) / -dx : kCoverFar;
+    float nextY = dy > 0.0f ? (static_cast<float>(y + 1) - from.y) / dy : dy < 0.0f ? (from.y - static_cast<float>(y)) / -dy : kCoverFar;
+    float t = 0.0f;
+    float total = 0.0f;
+    const int maxSteps = std::abs(endX - x) + std::abs(endY - y) + 2;
+    for (int i = 0; i <= maxSteps; ++i) {
+        const bool last = x == endX && y == endY;
+        const float leave = last ? 1.0f : std::min(1.0f, std::min(nextX, nextY));
+        const uint8_t smoke = gas_->density(CellPos{x, y, 0}, GasKind::Smoke);
+        total += static_cast<float>(smoke) / 255.0f * std::max(0.0f, leave - t) * length;
+        if (last || leave >= 1.0f) {
+            break;
+        }
+        t = leave;
+        if (nextX < nextY) {
+            x += stepX;
+            nextX += deltaX;
+        } else {
+            y += stepY;
+            nextY += deltaY;
+        }
+    }
+    return total;
+}
+
+bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool throughSmoke) const {
+    if (!throughSmoke && smokeAlong(from, to) >= kSmokeSightMetres) {
+        ++sightQueries_;
+        return false;
+    }
     ++sightQueries_;
     const CellPos a{static_cast<int>(std::floor(from.x)), static_cast<int>(std::floor(from.y)), from.level};
     const CellPos b{static_cast<int>(std::floor(to.x)), static_cast<int>(std::floor(to.y)), to.level};

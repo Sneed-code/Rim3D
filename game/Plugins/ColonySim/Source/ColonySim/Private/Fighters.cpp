@@ -47,6 +47,11 @@ constexpr float kFightRunDownRange = 15.0f;   // metres: a target running off th
 constexpr float kFightRunDownLeadSteps = 15.0f;  // steps of the target's pace led (half a second, ours)
 constexpr uint16_t kFightHeldKeep = 5;  // steps held up on the way after which a walking fighter keeps its spot
 constexpr size_t kFightEffortPool = 3;
+// Blind fire into smoke (ours, sneed 2026-12-10): off by up to 0.8 m from where the target was last seen, 2 cm more for
+// each step since (it may have moved), at most 3 m.
+constexpr float kFightBlindMissM = 0.8f;
+constexpr float kFightBlindDriftM = 0.02f;
+constexpr float kFightBlindMaxM = 3.0f;
 constexpr int kFightShotSearch = 16;    // more spots looked at for a shot when none of the best few has one (ours)
 constexpr int kFightShotSearchGap = 2;  // cells: a spot this near one without a shot is skipped in that search (ours)  // times `refine` spots get their walk worked out by terrain and health
 // Weights of the nearest threats a spot is scored against: the nearest counts most.
@@ -1901,13 +1906,16 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
         // steep slope can hide what the middle sees, and the plan and this check then disagreed for good: a colonist
         // 6 m from a raider uphill held its fire for ten minutes with a shot planned at every plan (the year run, C25).
         const Viewpoint eye = Viewpoint::at(here, f.fireStance);
-        const bool sees = map_.cover().lineOfSight(eye, Viewpoint{target->x, target->y, target->level,
-                                                                  target->able ? Stance::Standing : target->stance});
+        const Viewpoint targetEye{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance};
+        const bool sees = map_.cover().lineOfSight(eye, targetEye);
+        // Hidden only by smoke (sneed 2026-12-10: "pawns cannot see through it so they have to guess to shoot"): it fires
+        // blind at where it last saw the target, give or take.
+        const bool blind = !sees && map_.cover().lineOfSight(eye, targetEye, true);
         // The shot goes at the target as it stands now: crouched behind the crest, the crest is its cover.
-        if (sees && fightDist(pos.x, pos.y, target->x, target->y) <= weaponRange(pawn) &&
+        if ((sees || blind) && fightDist(pos.x, pos.y, target->x, target->y) <= weaponRange(pawn) &&
             shotClearsGround(pawn, fightCentre(here.x), fightCentre(here.y), here.level, f.fireStance, *target) &&
             !friendInLine(pawn, pos.x, pos.y, here.level, f.fireStance, *target) &&
-            fireAt(pawn, *target)) {
+            (sees ? fireAt(pawn, *target) : fireBlind(pawn, f, *target))) {
             return;
         }
         f.nextPlan = std::min(f.nextPlan, now() + 1);  // the shot isn't there any more: think again
@@ -1996,6 +2004,45 @@ bool FighterSystem::fireAt(Entity pawn, const PawnInfo& target) {
     float aim = 0.0f;
     combat_.shotHeights(target.pawn, target.stance, muzzle, aim);
     return combat_.shoot(pawn, kNoEntity, target.x, target.y, map_.heightAt(target.x, target.y) + aim, false);
+}
+
+// A shot into smoke (docs/design/gas.md "Smoke screens"): at the spot the target was last seen, off by up to kFightBlindMissM
+// plus kFightBlindDriftM for each second since (it may have moved), at chest height. The bullet hits whoever is in its way.
+bool FighterSystem::fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target) {
+    float x = target.x;
+    float y = target.y;
+    int64_t seenAt = now();
+    for (const KnownEnemy& k : f.known) {
+        if (k.pawn == target.pawn) {
+            x = k.x;
+            y = k.y;
+            seenAt = k.seenAt;
+            break;
+        }
+    }
+    const float since = static_cast<float>(std::max<int64_t>(0, now() - seenAt));
+    const float miss = std::min(kFightBlindMaxM, kFightBlindMissM + kFightBlindDriftM * since);
+    Rng rng(splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 21) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL) ^ 0xB11DULL));
+    // A random point in the circle (no trigonometry, so every platform agrees).
+    float ox = 0.0f;
+    float oy = 0.0f;
+    for (int tries = 0; tries < 8; ++tries) {
+        ox = rng.unit() * 2.0f - 1.0f;
+        oy = rng.unit() * 2.0f - 1.0f;
+        if (ox * ox + oy * oy <= 1.0f) {
+            break;
+        }
+    }
+    x += ox * miss;
+    y += oy * miss;
+    if (!map_.inBounds(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), target.level})) {
+        return false;
+    }
+    float muzzle = 0.0f;
+    float aim = 0.0f;
+    combat_.shotHeights(target.pawn, target.stance, muzzle, aim);
+    ++blindShots_;
+    return combat_.shoot(pawn, kNoEntity, x, y, map_.heightAt(x, y) + aim, false);
 }
 
 // A charge (F8): the spot is the cell the target was last seen in, walked to by the usual path. Once

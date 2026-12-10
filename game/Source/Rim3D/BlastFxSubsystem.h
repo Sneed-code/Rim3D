@@ -207,6 +207,7 @@ private:
 		Spark,
 		Haze,
 		Flame,  // a simulated flame (T_BlastFlame, FireSim.h) standing on its base, playing the fire's own motion
+		Plume,  // a rocket motor's exhaust flame (M_BlastPlume): a white-hot core and a flickering tongue along `Axis`
 		FxSpark,  // the Codex effects (M_FX_*, FxArtData.h), in the order of EFx
 		FxArc,
 		FxPlasma,
@@ -339,6 +340,8 @@ private:
 	void Teardown();
 	/** True when M_BlastFlame (the simulated flame) is there: flames use it; else tongues of the fireball flipbook. */
 	bool bFlameArt = false;
+	/** M_BlastPlume is there (blast-art run since 2026-12-10): rocket motors draw it, else the old flipbook tongues. */
+	bool bPlumeArt = false;
 	int32 FxPlayed = 0;
 	FSprite& Add(EKind Kind);
 	void UpdateSprites(float DeltaTime, float Wind);

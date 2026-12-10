@@ -19,9 +19,29 @@ combat counts warm-ups and cooldowns), so the gas lives and spreads at the pace 
 - **Spreading.** Tox gas only: each cell averages its density with a random open neighbour that holds less, once every
   `diffuseEvery` (32) ticks, staggered by cell so the cloud creeps, while it is over `diffuseMin` (17, 6.66%). Smoke stays
   where it was put.
-- **Thinning.** Every `fadeEvery` (64) ticks a cell loses `toxFade` (3) or `smokeFade` (4). Under a roof it thins at
+- **Thinning.** Every `fadeEvery` (64) ticks a cell loses `toxFade` (3) or `smokeFade` (13, ours: see Smoke screens). Under a roof it thins at
   `roofedFadeFactor` (0.5, ours: the wiki gives no figure) of that pace.
 - **Walls.** Rock, walls (anything that blocks movement) and closed doors stop gas; an open door lets it through.
+
+## Smoke screens (sneed 2026-12-10)
+
+"smoke is like tox but lasts 40 sec its a smoke screen (and pawns cannot see through it so they have to guess to shoot)".
+
+- **How long.** `smokeFade` is 13 (ours; RimWorld's is 4): a full cell empties in 255 / 13 x 64 = 1255 steps, about 42 s
+  at 1x. It thins evenly over that time and still hides what is behind it to the end (below).
+- **Sight.** `Cover::lineOfSight` adds up the smoke along the line (`Cover::smokeAlong`: each cell's density times the
+  metres of the line inside it) and the line is blocked at `kSmokeSightMetres` (1.5 m of full smoke, ours). So someone
+  standing in the cloud right next to you is seen; one behind the 10 m screen or deep in it is not, even when the cloud
+  has thinned to a fifth. Every sight check in the sim goes through it: noticing enemies (stealth), choosing targets and
+  firing positions, field care, hunting, room views.
+- **Blind fire.** A fighter whose target is hidden only by smoke (`lineOfSight(..., throughSmoke = true)` would see it)
+  still fires, at the spot it last saw the target (`KnownEnemy`), off by up to 0.8 m plus 2 cm for each step since it saw
+  it, at most 3 m (`kFightBlindMissM`, `kFightBlindDriftM`, `kFightBlindMaxM`, ours). The shot is a real bullet at that
+  point: it hits whoever is in its way. `FighterSystem::blindShots()` counts them. Turrets and the player are not changed
+  (the player sees the drawn smoke).
+- **Drawn.** Smoke cells keep about 4.5 puffs alive each (tox 3), 2.6 to 5.6 m across, from 0.6 to 2.6 m up, opacity
+  up to 0.95: a wall nothing shows through. Smoke test phases `blast_smokescreen` (4 s) and `blast_smokescreen_30s`
+  picture it and check the sim's sight across it.
 
 ## Breathing it
 
@@ -57,6 +77,6 @@ clouds take at most 60% of `Blast.MaxSprites`. `Blast.Gas 0` hides them.
 
 ## Not yet
 
-- Smoke lowering the hit chance of shots through it (RimWorld: smoke blocks turrets' targeting and cuts accuracy).
+- Turrets ignoring targets in smoke (they see as pawns do now, so they lose them, but don't fire blind).
 - Pawns avoiding gas or fleeing it; tox packs, tox grenades, tox IED traps, rot stink, vents.
 - Lung rot and the rest of Biotech's pollution.

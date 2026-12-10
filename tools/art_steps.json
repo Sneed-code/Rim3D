@@ -24,6 +24,13 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "fx-textures",
+      "what": "Download the photographed burnt ground the scorch marks use (Poly Haven, CC0)",
+      "inputs": ["tools/fx_textures.py", "assets/fx_textures.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/fx_textures.py"]}]
+    },
+    {
       "name": "tree-models",
       "what": "Download the tree models",
       "inputs": ["tools/tree_art.py", "assets/tree_art.json"],
@@ -435,7 +442,10 @@
     },
     {
       "name": "blast-art",
-      "what": "Explosions",
+      "what": "Explosions, fire, rocket plumes and scorch marks",
+      "inputs": ["assets/fx_textures.json"],
+      "after": ["fx-textures"],
+      "raw": ["game/Content/ThirdParty/FxTextures"],
       "makes": ["game/Content/Rim3D/Generated/Blast"],
       "run": [{"commandlet": "BlastArt", "args": ["-force", "-nullrhi"]}]
     },

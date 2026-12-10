@@ -13,6 +13,8 @@ namespace BlastFxData
 	inline const TCHAR* const SmokeMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastSmoke.M_BlastSmoke");
 	inline const TCHAR* const SparkMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastSpark.M_BlastSpark");
 	inline const TCHAR* const HazeMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastHaze.M_BlastHaze");
+	inline const TCHAR* const PlumeMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastPlume.M_BlastPlume");
+	inline const TCHAR* const BurntGroundMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BurntGround.M_BurntGround");
 	inline const TCHAR* const ScorchMaterial = TEXT("/Game/Rim3D/Generated/Blast/M_BlastScorch.M_BlastScorch");
 
 	// Per-instance custom data of the sprite materials (M_BlastFire, M_BlastSmoke).
@@ -29,6 +31,8 @@ namespace BlastFxData
 	// M_BlastSpark: 0 brightness, 1 opacity. M_BlastHaze: 0 strength.
 	constexpr int32 SparkFloats = 2;
 	constexpr int32 HazeFloats = 1;
+	// M_BlastPlume: 0 brightness, 1 seed (each plume flickers its own way), 2 opacity.
+	constexpr int32 PlumeFloats = 3;
 
 	constexpr int32 FlipbookFrames = 64;
 

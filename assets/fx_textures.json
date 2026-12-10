@@ -1,0 +1,7 @@
+{
+  "source": "Poly Haven (https://polyhaven.com), CC0, 2k JPG colour",
+  "comment": "Photographed surfaces the effects use (sneed 2026-12-10: photoreal scorch). tools/fx_textures.py downloads each into game/Content/ThirdParty/FxTextures/<name>_color.jpg; the BlastArt commandlet (art step blast-art) imports them. To swap one, put your own <name>_color.jpg there and set its source to local.",
+  "textures": {
+    "burnt": {"source": "polyhaven", "id": "burned_ground_01", "usedFor": "the grain of the char in scorch marks and burnt ground (T_ScorchPhoto)"}
+  }
+}

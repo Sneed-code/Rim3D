@@ -18,6 +18,7 @@
 
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Map.h"
@@ -63,6 +64,7 @@ namespace
 		bool bBodyHiddenAimed = false;
 		bool bThrown = false;
 		bool bFired = false;
+		float PlumeT = 0.0f;
 		FVector RollFrom = FVector::ZeroVector;
 		double RollMoved = 0.0;
 		// The drawn hips through the roll and after it (sneed 2026-11-23: "it still snaps back"): the biggest step back
@@ -1002,7 +1004,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		{
 			return;
 		}
-		Notes.Add(FString::Printf(TEXT("blast_scorch: %d scorch mark(s), look for a dark burnt patch with rays on the ground"), Fx()->GetScorchMarks()));
+		Notes.Add(FString::Printf(TEXT("blast_scorch: %d scorch mark(s), look for the ground itself burnt dark (its soil and stones showing through), soft soot streaks, no painted starburst or orange spots"), Fx()->GetScorchMarks()));
 		if (Fx()->GetScorchMarks() < 1)
 		{
 			Fail(TEXT("blast_scorch: no scorch mark was made"));
@@ -1033,7 +1035,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		FeelSmokeSet(TEXT("Sky.Hour"), 14.0f);
 		if (Fx() && Fx()->IsReady())
 		{
-			Notes.Add(TEXT("blast_scorch_close: look for orange embers glowing in the charred core"));
+			Notes.Add(TEXT("blast_scorch_close: look for real charred ground with grey ash, the ground's own grain showing"));
 		}
 	};
 	Phases.Add(MoveTemp(ScorchClose));
@@ -1254,4 +1256,125 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		FeelSmokeSet(TEXT("Sky.Hour"), -1.0f);
 	};
 	Phases.Add(MoveTemp(Wall));
+
+	// A rocket motor close up and side on (sneed 2026-12-10: "the rocket missile fire plume is low painted"): a rocket's
+	// exhaust laid each frame along a slow line 1.6 m up, 7 m off, crossing the picture; pictured 1.2 s in.
+	FPhase Plume;
+	Plume.Name = TEXT("blast_plume");
+	Plume.WarmupSeconds = 0.3f;
+	Plume.MeasureSeconds = 1.6f;
+	Plume.ScreenshotAt = 1.2f;
+	Plume.Setup = [=, this]()
+	{
+		State->Reset();
+		FeelSmokeSet(TEXT("Sky.Hour"), 15.0f);
+		const colony::ThingView* Me = MyView();
+		if (!Me || !Fx())
+		{
+			return;
+		}
+		Fx()->ClearForTest();
+		State->BlastX = Me->x + 7.0f;
+		State->BlastY = Me->y;
+		State->PlumeT = 0.0f;
+		LookAtBlast(State->BlastX, State->BlastY, 2.0f, 0.0f);
+	};
+	Plume.OnFrame = [=, this]()
+	{
+		Watch();
+		USimSubsystem* B = Bridge();
+		const float Dt = GetWorld()->GetDeltaSeconds();
+		if (!B || !Fx() || Dt <= 0.0f)
+		{
+			return;
+		}
+		State->PlumeT += Dt;
+		// Across the view at 4 m/s, right to left as seen from the colonist (a slow showcase pass, the plume's look does not
+		// depend on speed).
+		const float Along = -4.0f + 4.0f * State->PlumeT;
+		const FVector At = B->SimToWorld(State->BlastX, State->BlastY + Along, 0) + FVector(0.0, 0.0, 160.0);
+		const FVector Back = (B->SimToWorld(State->BlastX, State->BlastY - 1.0f, 0) - B->SimToWorld(State->BlastX, State->BlastY, 0)).GetSafeNormal();
+		Fx()->AddTrail(At, Back, TEXT("rocket"), Dt);
+	};
+	Plume.Verify = [=, this]()
+	{
+		Notes.Add(TEXT("blast_plume: look for a white-hot core at the nozzle and a turbulent yellow-orange tongue streaming back into grey exhaust, no blobs"));
+		FeelSmokeSet(TEXT("Sky.Hour"), -1.0f);
+	};
+	Phases.Add(MoveTemp(Plume));
+
+	// A smoke shell (sneed 2026-12-10: "smoke is like tox but lasts 40 sec, a smoke screen, pawns cannot see through it"):
+	// pictured 4 s in, then again 30 s in (the next phase), and the sim's sight checked across it both times.
+	const auto SmokeSight = [=, this](const TCHAR* Phase)
+	{
+		const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+		if (!Sim)
+		{
+			return;
+		}
+		colony::Cover& Cover = const_cast<colony::Map&>(Sim->map()).cover();
+		const colony::Viewpoint Near{State->BlastX - 7.0f, State->BlastY, 0, colony::Stance::Standing};
+		const colony::Viewpoint Far{State->BlastX + 7.0f, State->BlastY, 0, colony::Stance::Standing};
+		const float Smoke = Cover.smokeAlong(Near, Far);
+		const bool bSees = Cover.lineOfSight(Near, Far);
+		Notes.Add(FString::Printf(TEXT("%s: %.1f m of full smoke across the screen, sight %s"), Phase, Smoke, bSees ? TEXT("CLEAR") : TEXT("blocked")));
+		if (bSees)
+		{
+			Fail(FString::Printf(TEXT("%s: pawns can see through the smoke screen"), Phase));
+		}
+	};
+	FPhase SmokeScreen;
+	SmokeScreen.Name = TEXT("blast_smokescreen");
+	SmokeScreen.WarmupSeconds = 0.2f;
+	SmokeScreen.MeasureSeconds = 4.5f;
+	SmokeScreen.ScreenshotAt = 4.0f;
+	SmokeScreen.Setup = [=, this]()
+	{
+		State->Reset();
+		FeelSmokeSet(TEXT("Sky.Hour"), 14.0f);
+		const colony::ThingView* Me = MyView();
+		if (!Me || !Fx())
+		{
+			return;
+		}
+		Fx()->ClearForTest();
+		State->BlastX = Me->x + 12.0f;
+		State->BlastY = Me->y - 2.0f;
+		LookAtBlast(State->BlastX, State->BlastY, 3.0f, -10.0f);
+		Bridge()->Submit(colony::ExplodeCommand{State->BlastX, State->BlastY, 4.9f, 0.0f, "Bomb", 0.0f, "Shell_Smoke"});
+	};
+	SmokeScreen.OnFrame = Watch;
+	SmokeScreen.Verify = [=, this]()
+	{
+		UBlastFxSubsystem* B = Fx();
+		if (B && B->GetGasCellsDrawn() < 30)
+		{
+			Fail(FString::Printf(TEXT("blast_smokescreen: only %d smoke cells drawn"), B->GetGasCellsDrawn()));
+		}
+		if (B)
+		{
+			Notes.Add(FString::Printf(TEXT("blast_smokescreen: %d smoke cells, %d puffs: look for a thick grey-white wall of smoke nothing shows through"), B->GetGasCellsDrawn(), B->GetGasPuffs()));
+		}
+		SmokeSight(TEXT("blast_smokescreen"));
+	};
+	Phases.Add(MoveTemp(SmokeScreen));
+	FPhase SmokeLate;
+	SmokeLate.Name = TEXT("blast_smokescreen_30s");
+	SmokeLate.WarmupSeconds = 0.1f;
+	SmokeLate.MeasureSeconds = 26.0f;
+	SmokeLate.ScreenshotAt = 25.5f;
+	SmokeLate.Setup = [=, this]()
+	{
+		LookAtBlast(State->BlastX, State->BlastY, 3.0f, -10.0f);
+	};
+	SmokeLate.Verify = [=, this]()
+	{
+		if (UBlastFxSubsystem* B = Fx())
+		{
+			Notes.Add(FString::Printf(TEXT("blast_smokescreen_30s: %d smoke cells still drawn 30 s in: thinner, still a screen"), B->GetGasCellsDrawn()));
+		}
+		SmokeSight(TEXT("blast_smokescreen_30s"));
+		FeelSmokeSet(TEXT("Sky.Hour"), -1.0f);
+	};
+	Phases.Add(MoveTemp(SmokeLate));
 }
