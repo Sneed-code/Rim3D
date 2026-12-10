@@ -49,8 +49,11 @@ namespace
 		int32 Frames = 0;
 		float Overlap = -99.0f;
 		float MeanGap = -99.0f;
+		float Deepest = -99.0f;
 		int32 Cells = 0;
 		float Pack = 0.0f;
+		bool bPackOn = false;
+		float SettledAt = -1.0f;
 		bool bMeasured = false;
 		/** The least room between the carried legs and head and the carrier's legs, arms and head (cm; below 0 they meet). */
 		float LegRoom = 1.0e6f;
@@ -67,6 +70,7 @@ namespace
 			MaxTurn = 0.0f;
 			GluedFrames = 0;
 			Frames = 0;
+			SettledAt = -1.0f;
 		}
 	};
 }
@@ -194,6 +198,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 			State->bMeasured = true;
 			State->Overlap = Stats.Overlap;
 			State->MeanGap = Stats.MeanGap;
+			State->Deepest = Stats.Deepest;
 			State->Cells = Stats.Cells;
 		}
 		State->Pack = Stats.PackDepth;
@@ -211,8 +216,17 @@ void USmokeTestSubsystem::BuildCarryPhases()
 			State->HeadRoom = FMath::Min(State->HeadRoom, CarrySmokeRoom(Them, Head, *Me, Head));
 			State->ArmRoom = FMath::Min(State->ArmRoom, CarrySmokeRoom(Them, Arms, *Me, Head));
 		}
-		// From half a second in (any fit has eased in by then).
-		if (State->Age < 0.5f)
+		// Once the fit has settled and eased in (after a pack goes on it fits again first).
+		if (!Stats.bSettled)
+		{
+			State->SettledAt = -1.0f;
+			return;
+		}
+		if (State->SettledAt < 0.0f)
+		{
+			State->SettledAt = State->Age;
+		}
+		if (State->Age < State->SettledAt + 0.5f)
 		{
 			return;
 		}
@@ -230,7 +244,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 	};
 	const auto Report = [=, this](const FString& Name)
 	{
-		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: overlap %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm; room: legs %.1f, head %.1f, arms by head %.1f cm"),
+		Notes.Add(FString::Printf(TEXT("%s: glued %d of %d frames; chest moved on the carrier's spine %.2f cm, turned %.2f deg; backs: press %.1f cm, mean gap %.1f cm over %d cells; pack %.1f cm; room: legs %.1f, head %.1f, arms by head %.1f cm"),
 			*Name, State->GluedFrames, State->Frames, State->MaxDrift, State->MaxTurn, State->Overlap, State->MeanGap, State->Cells, State->Pack,
 			State->LegRoom, State->HeadRoom, State->ArmRoom));
 		PhaseNumbers.Add(Name + TEXT("_leg_room_cm"), State->LegRoom);
@@ -243,6 +257,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		PhaseNumbers.Add(Name + TEXT("_turn_deg"), State->MaxTurn);
 		PhaseNumbers.Add(Name + TEXT("_overlap_cm"), State->Overlap);
 		PhaseNumbers.Add(Name + TEXT("_gap_cm"), State->MeanGap);
+		PhaseNumbers.Add(Name + TEXT("_deepest_cm"), State->Deepest);
 		if (State->GluedFrames < State->Frames * 9 / 10)
 		{
 			Fail(FString::Printf(TEXT("%s: the carried body was glued on only %d of %d frames"), *Name, State->GluedFrames, State->Frames));
@@ -255,9 +270,11 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		{
 			Notes.Add(FString::Printf(TEXT("%s: the backs could not be measured (no mesh data to read)"), *Name));
 		}
-		else if (State->Overlap > 1.0f || State->MeanGap > 3.0f)
+		else if (State->Overlap > 1.5f || State->Deepest > 4.0f || State->MeanGap > 3.0f)
 		{
-			Fail(FString::Printf(TEXT("%s: the backs are not flush: overlap %.1f cm, mean gap %.1f cm"), *Name, State->Overlap, State->MeanGap));
+			// Flush: pressed together no more than flesh gives (1.5 cm over 95% of the back, 4 cm at the deepest spot), and
+			// on average under 3 cm apart down the middle (a spine's groove and the small of a back are hollows).
+			Fail(FString::Printf(TEXT("%s: the backs are not flush: press %.1f cm, deepest %.1f cm, mean gap %.1f cm"), *Name, State->Overlap, State->Deepest, State->MeanGap));
 		}
 	};
 
@@ -439,23 +456,24 @@ void USmokeTestSubsystem::BuildCarryPhases()
 					Teleport(State->Me, Half, Half);
 				}
 			}
-			if (K.bPack && Bridge())
+			if (K.bPack && Bridge() && SimOf() && !State->bPackOn)
 			{
-				// A jump pack in the bag, then on.
+				// A jump pack put straight on (the bag would refuse it: the carried body is heavy enough already).
 				colony::Sim* Sim = SimOf();
 				const colony::ThingView* MeView = Bridge()->GetCurrentSnapshot().find(State->Me);
-				const colony::ThingView* Worn = nullptr;
-				for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+				if (MeView)
 				{
-					if (View.def.valid() && Bridge()->GetDefs()->get(View.def).defName() == "Apparel_PackJump")
+					const colony::Entity Pack = Sim->things().spawn(std::string("Apparel_PackJump"),
+						colony::CellPos{FMath::FloorToInt32(MeView->x), FMath::FloorToInt32(MeView->y), 0});
+					std::string Why;
+					if (Pack == colony::kNoEntity || !Sim->combat().equip(State->Me, Pack, &Why))
 					{
-						Worn = &View;
-						break;
+						Fail(FString::Printf(TEXT("%s: could not put the jump pack on: %s"), K.Name, UTF8_TO_TCHAR(Why.c_str())));
 					}
-				}
-				if (!Worn && MeView && Sim)
-				{
-					Bridge()->Submit(colony::SpawnThingCommand{"Apparel_PackJump", colony::CellPos{FMath::FloorToInt32(MeView->x), FMath::FloorToInt32(MeView->y), 0}});
+					else
+					{
+						State->bPackOn = true;
+					}
 				}
 			}
 			if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
@@ -472,19 +490,6 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		};
 		Phase.OnFrame = [=, this]()
 		{
-			// The pack: once spawned, into the bag and on (the sim steps between).
-			if (K.bPack && Bridge() && State->Age < 1.0f)
-			{
-				for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
-				{
-					if (View.def.valid() && Bridge()->GetDefs()->get(View.def).defName() == "Apparel_PackJump" && View.carriedBy == colony::kNoEntity)
-					{
-						Bridge()->Submit(colony::InventoryCommand{State->Me, "Take", View.id, 0});
-						Bridge()->Submit(colony::InventoryCommand{State->Me, "Wear", View.id, 0});
-						break;
-					}
-				}
-			}
 			if (K.TurnRate != 0.0f)
 			{
 				if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)

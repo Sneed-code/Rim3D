@@ -49,8 +49,12 @@ namespace
 	constexpr float BodyCarryChestFront = 15.0f;
 	constexpr float BodyCarryWristDown = 19.0f;
 	constexpr float BodyCarryWristIn = 0.45f;
-	/** Measured backs: the carried body sits this far off the carrier at its nearest (cm): touching, never through. */
-	constexpr float BodyCarryFitMargin = 0.4f;
+	// How far the backs press into each other where they meet hardest (cm; flesh gives that much), over all but the
+	// deepest 5% of the grid (a shoulder blade's tip, a strap): so they lie flush, with no daylight between.
+	constexpr float BodyCarryFitMargin = -0.8f;
+	constexpr float BodyCarryFitDeepShare = 0.05f;
+	// Moves of the fit after it has settled (it then holds still: the carried body never shifts on the back).
+	constexpr int32 BodyCarryFitSettle = 3;
 	/** The measured fit may tip the carried body this far either way about the carrier's side axis (degrees). */
 	constexpr int32 BodyCarryFitTilt = 10;
 	/** From the lifted pose and place to the glued one (s). */
@@ -59,9 +63,9 @@ namespace
 	// --- The carried pose. ---
 	/** The thighs out from the body (degrees of hip bend) and apart, the shins hanging out behind, the knee bend kept within
 	 *  these (degrees), the feet pointed this much, the head back and to the side. */
-	constexpr float BodyCarryHipBend = 50.0f;
-	constexpr float BodyCarryLegsApart = 0.12f;
-	constexpr float BodyCarryShinOut = 0.6f;
+	constexpr float BodyCarryHipBend = 62.0f;
+	constexpr float BodyCarryLegsApart = 0.22f;
+	constexpr float BodyCarryShinOut = 0.9f;
 	constexpr float BodyCarryKneeMin = 15.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
@@ -595,13 +599,16 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 		const int32 Foot = Find(FootName[Side]);
 		const int32 Ball = Find(BallName[Side]);
 		const float Hip = FMath::DegreesToRadians(BodyCarryHipBend);
-		FVector ThighDir = (Y * FMath::Sin(Hip) - Z * FMath::Cos(Hip) + X * (Out1 * BodyCarryLegsApart)).GetSafeNormal() + (SwayN - DownN) * 0.5;
+		FVector ThighDir = (Y * FMath::Sin(Hip) - Z * FMath::Cos(Hip) + X * (Out1 * BodyCarryLegsApart)).GetSafeNormal() + (SwayN - DownN) * 0.3;
 		ThighDir.Y = FMath::Max(ThighDir.Y, 0.4 * ThighDir.Size());  // never swung back in under the carrier
 		ThighDir = ThighDir.GetSafeNormal();
 		Aim(Thigh, Calf, ThighDir);
 		// The knee bends the shin back behind the thigh; within a living knee's range.
 		const FVector Behind = FVector::CrossProduct(ThighDir, X).GetSafeNormal();
-		const FVector ShinWant = (SwayN + Y * BodyCarryShinOut).GetSafeNormal();
+		// The shins hang out behind, never swung in toward the carrier's running heels (sneed: limbs clip nothing).
+		FVector ShinWant = (SwayN + Y * BodyCarryShinOut).GetSafeNormal();
+		ShinWant.Y = FMath::Max(ShinWant.Y, 0.45);
+		ShinWant = ShinWant.GetSafeNormal();
 		float Knee = static_cast<float>(FMath::Atan2(FVector::DotProduct(ShinWant, Behind), FVector::DotProduct(ShinWant, ThighDir)));
 		Knee = FMath::Clamp(Knee, FMath::DegreesToRadians(BodyCarryKneeMin), FMath::DegreesToRadians(BodyCarryKneeMax));
 		const FVector Shin = (ThighDir * FMath::Cos(Knee) + Behind * FMath::Sin(Knee) + X * (Out1 * 0.03)).GetSafeNormal();
@@ -723,6 +730,8 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	const double Margin = BodyCarryFitMargin / Seat.UnitCm;
 	const double Middle = 13.0 / Seat.UnitCm;
 	TArray<float> TheirBack;
+	TArray<float> Depths;
+	float DeepestNow = 0.0f;
 	float BestScore = TNumericLimits<float>::Max();
 	FTransform Best = FTransform::Identity;
 	float BestGap = 0.0f;
@@ -744,20 +753,22 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 		}
 		// The move out (or in) that leaves the nearest cell Margin apart; then how far apart the backs are on average down
 		// the middle, where they face each other.
-		double Worst = -1.0e9;
-		int32 Cells = 0;
+		Depths.Reset();
 		for (int32 C = 0; C < RowsH * RowsS; ++C)
 		{
 			if (MineBack[C] > -1.0e8f && TheirBack[C] < 1.0e8f)
 			{
-				Worst = FMath::Max(Worst, static_cast<double>(MineBack[C] - TheirBack[C]));
-				++Cells;
+				Depths.Add(MineBack[C] - TheirBack[C]);
 			}
 		}
+		const int32 Cells = Depths.Num();
 		if (Cells < 12)
 		{
 			continue;
 		}
+		Depths.Sort([](float L, float R) { return L > R; });
+		const double Deepest = Depths[0];
+		const double Worst = Depths[FMath::Min(Cells - 1, FMath::FloorToInt32(Cells * BodyCarryFitDeepShare))];
 		const double Push = Margin + Worst;
 		double GapSum = 0.0;
 		int32 GapCells = 0;
@@ -774,6 +785,7 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 		if (Tilt == 0)
 		{
 			NowOverlap = static_cast<float>(Worst * Seat.UnitCm);
+			DeepestNow = static_cast<float>(Deepest * Seat.UnitCm);
 			NowGap = static_cast<float>((GapCells > 0 ? GapSum / GapCells - Push : 0.0) * Seat.UnitCm);
 		}
 		const float Score = Gap + 0.03f * FMath::Abs(static_cast<float>(Tilt)) / Seat.UnitCm;
@@ -793,10 +805,11 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	// the mean gap down the middle.
 	Carry.Stats.bMeasured = true;
 	Carry.Stats.Overlap = NowOverlap;
+	Carry.Stats.Deepest = DeepestNow;
 	Carry.Stats.MeanGap = NowGap;
 	Carry.Stats.Cells = BestCells;
-	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn overlap %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells, pack %.1f cm"),
-		Carry.Fits, NowOverlap, NowGap, BestGap, BestCells, Carry.PackDepth * Seat.UnitCm);
+	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells, pack %.1f cm"),
+		Carry.Fits, NowOverlap, DeepestNow, NowGap, BestGap, BestCells, Carry.PackDepth * Seat.UnitCm);
 	OutMove = Best;
 	return true;
 }
@@ -1144,9 +1157,9 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		{
 			if (FitBacks(Carry, Move))
 			{
-				// After the first two, only a real overlap or gap moves it (the carrier's stride changes its back by millimetres).
-				const float MovedCm = static_cast<float>(Move.GetLocation().Size()) * Carry.Seat.UnitCm;
-				if (Carry.Fits < 2 || Carry.Stats.Overlap > 0.0f || Carry.Stats.MeanGap > 1.2f || MovedCm > 1.0f)
+				// Only while it settles (and again after a pack goes on or off): then it is glued and holds still, and the
+				// later fits only measure (the carrier's stride changes its back by millimetres; following that shifted it).
+				if (Carry.Fits < BodyCarryFitSettle)
 				{
 					Carry.RelTarget = Carry.Rel * Move;
 				}
@@ -1156,6 +1169,8 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		}
 	}
 	Carry.Stats.PackDepth = Carry.PackDepth * Carry.Seat.UnitCm;
+	Carry.Stats.bSettled = Carry.Fits >= BodyCarryFitSettle && FVector::Dist(Carry.Rel.GetLocation(), Carry.RelTarget.GetLocation()) < 0.01 &&
+						   Carry.Rel.GetRotation().AngularDistance(Carry.RelTarget.GetRotation()) < 0.0005;
 	if (ChestIndex != INDEX_NONE)
 	{
 		const FTransform ChestInSeat = Body->GetSocketTransform(BodyCarryChest).GetRelativeTransform(SeatWorld);

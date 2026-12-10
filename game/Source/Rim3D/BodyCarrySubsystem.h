@@ -51,8 +51,12 @@ public:
 	{
 		bool bGlued = false;
 		bool bMeasured = false;
-		/** The measured backs: the deepest overlap left (cm, 0 is touching) and the mean gap where they face (cm). */
+		/** The fit has settled and holds still from here (it settles again after a pack goes on or off). */
+		bool bSettled = false;
+		/** The measured backs: how far they press into each other over 95% of the grid (cm, 0 is touching, below 0 apart),
+		 *  the deepest press anywhere, and the mean gap where they face (cm). */
 		float Overlap = -1.0f;
+		float Deepest = -1.0f;
 		float MeanGap = -1.0f;
 		/** Cells of the backs compared, and the pack's depth behind the carrier's spine bone (cm, 0 without one). */
 		int32 Cells = 0;
