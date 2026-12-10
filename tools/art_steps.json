@@ -375,7 +375,7 @@
     {
       "name": "hair-grooms",
       "what": "Bring the grown strand hair into the game",
-      "inputs": ["assets/hair_grooms.json", "game/Source/Rim3DEditor/HairGroomsCommandlet.cpp"],
+      "inputs": ["assets/hair_grooms.json", "game/Source/Rim3DEditor/HairGroomsCommandlet.cpp", "game/Source/Rim3DEditor/HairColourMaterial.h"],
       "after": ["hair-grow", "makehuman-bodies"],
       "raw": ["game/Saved/Grooms"],
       "makes": ["game/Content/Rim3D/Generated/Grooms"],

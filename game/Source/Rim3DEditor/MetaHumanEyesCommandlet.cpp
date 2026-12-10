@@ -6,7 +6,12 @@
 #include "MetaHumanEyes.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionAdd.h"
+#include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionSubtract.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionFunctionInput.h"
@@ -88,12 +93,95 @@ namespace
 		return false;
 	}
 
+	/** Whether Expr is, or reads (through any of its inputs), a scalar parameter whose name contains Word. */
+	bool MhEyesReads(UMaterialExpression* Expr, const TCHAR* Word, int32 Depth = 0)
+	{
+		if (!Expr || Depth > 6)
+		{
+			return false;
+		}
+		if (const UMaterialExpressionScalarParameter* P = Cast<UMaterialExpressionScalarParameter>(Expr); P && P->ParameterName.ToString().Contains(Word))
+		{
+			return true;
+		}
+		for (FExpressionInputIterator It{Expr}; It; ++It)
+		{
+			if (MhEyesReads(It->Expression, Word, Depth + 1))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The iris in exactly the person's own colour (sneed 2026-12-10: "metahuman eyes are still black no matter the colour,
+	 * featureless"). MetaHuman's custom iris looks its colours up in a palette texture at (hue, value): its "hue" is a
+	 * place on MetaHuman's own chart of eye colours, not a colour wheel's hue, so the picked colour's hue (green 0.33)
+	 * landed on dark browns. Each of those lookups (a primary and a secondary colour, each at three shades for the iris's
+	 * variation) becomes our own colour parameter, "Iris Colour Primary" / "Iris Colour Secondary" (linear), times the
+	 * shade, so the iris shows the colour picked and MetaHuman's pattern, shadows and ring stay as they are. Returns how
+	 * many lookups were replaced (6 on MetaHuman's MF_customIris).
+	 */
+	int32 MhEyesOwnColour(UMaterialFunction* Function)
+	{
+		TArray<UMaterialExpressionTextureSample*> Lookups;
+		for (UMaterialExpression* Expr : Function->GetExpressions())
+		{
+			UMaterialExpressionTextureSample* Sample = Cast<UMaterialExpressionTextureSample>(Expr);
+			UMaterialExpressionAppendVector* At = Sample ? Cast<UMaterialExpressionAppendVector>(Sample->Coordinates.Expression) : nullptr;
+			if (At && !Cast<UMaterialExpressionTextureSampleParameter>(Sample) && (MhEyesReads(At, TEXT("Primary Color")) || MhEyesReads(At, TEXT("Secondary Color"))))
+			{
+				Lookups.Add(Sample);
+			}
+		}
+		TMap<FName, UMaterialExpressionVectorParameter*> Colours;
+		int32 Replaced = 0;
+		for (UMaterialExpressionTextureSample* Sample : Lookups)
+		{
+			UMaterialExpressionAppendVector* At = CastChecked<UMaterialExpressionAppendVector>(Sample->Coordinates.Expression);
+			const bool bPrimary = MhEyesReads(At, TEXT("Primary Color"));
+			const FName Name = bPrimary ? FName(TEXT("Iris Colour Primary")) : FName(TEXT("Iris Colour Secondary"));
+			UMaterialExpressionVectorParameter*& Colour = Colours.FindOrAdd(Name);
+			if (!Colour)
+			{
+				Colour = MhEyesMake<UMaterialExpressionVectorParameter>(Function, Sample->MaterialExpressionEditorX - 300, Sample->MaterialExpressionEditorY);
+				Colour->ParameterName = Name;
+				// Without a pick: a warm hazel brown, MetaHuman's preset look (the secondary darker).
+				Colour->DefaultValue = bPrimary ? FLinearColor(0.16f, 0.085f, 0.03f) : FLinearColor(0.07f, 0.035f, 0.012f);
+			}
+			// The lookup's shade: its value coordinate is the colour's value itself, less the variation (darker) or plus it.
+			const UMaterialExpression* Value = At->B.Expression;
+			const float Shade = Cast<UMaterialExpressionSubtract>(Value) ? 0.8f : (Cast<UMaterialExpressionAdd>(Value) ? 1.2f : 1.0f);
+			auto* Times = MhEyesMake<UMaterialExpressionMultiply>(Function, Sample->MaterialExpressionEditorX, Sample->MaterialExpressionEditorY + 60);
+			Times->A.Connect(0, Colour);
+			Times->ConstB = Shade;
+			for (UMaterialExpression* Other : Function->GetExpressions())
+			{
+				if (!Other || Other == Times)
+				{
+					continue;
+				}
+				for (FExpressionInputIterator It{Other}; It; ++It)
+				{
+					if (It->Expression == Sample)
+					{
+						It->Connect(0, Times);
+					}
+				}
+			}
+			++Replaced;
+		}
+		return Replaced;
+	}
+
 	struct FMhEyesFixer
 	{
 		IAssetTools& Tools;
 		TMap<UMaterialFunctionInterface*, UMaterialFunction*> Copies;
 		int32 MovedCount = 0;
 		int32 ImplicitCount = 0;
+		int32 OwnColourLookups = 0;
 
 		// The scale: a parameter in the material; inside a function a constant (functions cannot read material parameters
 		// by name without exposing an input, and the scale is fixed by the two layouts).
@@ -163,6 +251,10 @@ namespace
 							if (Copy)
 							{
 								Fix(Copy);
+								if (Call->MaterialFunction->GetName() == TEXT("MF_customIris"))
+								{
+									OwnColourLookups += MhEyesOwnColour(Copy);
+								}
 								UMaterialEditingLibrary::UpdateMaterialFunction(Copy, nullptr);
 								MhEyesSave(Copy);
 							}
@@ -343,7 +435,11 @@ int32 UMetaHumanEyesCommandlet::Main(const FString& Params)
 	}
 	Instance->PostEditChange();
 	MhEyesSave(Instance);
-	UE_LOG(LogMetaHumanEyes, Display, TEXT("MetaHumanEyes: %s with %d texture coordinates moved, %d samples given the moved UV, %d functions copied; %s"), *Material->GetPathName(),
-		Fixer.MovedCount, Fixer.ImplicitCount, Fixer.Copies.Num(), *Instance->GetPathName());
+	UE_LOG(LogMetaHumanEyes, Display, TEXT("MetaHumanEyes: %s with %d texture coordinates moved, %d samples given the moved UV, %d functions copied, %d iris colour lookups made our own colour; %s"), *Material->GetPathName(),
+		Fixer.MovedCount, Fixer.ImplicitCount, Fixer.Copies.Num(), Fixer.OwnColourLookups, *Instance->GetPathName());
+	if (Fixer.OwnColourLookups != 6)
+	{
+		UE_LOG(LogMetaHumanEyes, Warning, TEXT("MetaHumanEyes: expected 6 iris colour lookups in MF_customIris, made %d (the picked eye colour may not show)"), Fixer.OwnColourLookups);
+	}
 	return 0;
 }
