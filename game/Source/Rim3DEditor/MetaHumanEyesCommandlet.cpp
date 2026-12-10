@@ -177,11 +177,11 @@ namespace
 
 	struct FMhEyesFixer
 	{
-		int32 OwnColourLookups = 0;
 		IAssetTools& Tools;
 		TMap<UMaterialFunctionInterface*, UMaterialFunction*> Copies;
 		int32 MovedCount = 0;
 		int32 ImplicitCount = 0;
+		int32 OwnColourLookups = 0;
 
 		// The scale: a parameter in the material; inside a function a constant (functions cannot read material parameters
 		// by name without exposing an input, and the scale is fixed by the two layouts).
