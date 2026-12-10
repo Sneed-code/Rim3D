@@ -34,6 +34,13 @@ namespace
 	// Corners kept per piece in the Solids defs (the sim makes its own plan outline from them): the farthest-apart ones.
 	constexpr int32 SolidShapesMaxCorners = 32;
 
+	/** A model's package file as last measured: its size and time, so a reimported model is measured again. */
+	FString SolidShapesStamp(UStaticMesh* Mesh)
+	{
+		const FString File = FPackageName::LongPackageNameToFilename(Mesh->GetOutermost()->GetName(), FPackageName::GetAssetPackageExtension());
+		return FString::Printf(TEXT("%lld@%s"), IFileManager::Get().FileSize(*File), *IFileManager::Get().GetTimeStamp(*File).ToString());
+	}
+
 	bool SolidShapesSave(UObject* Asset)
 	{
 		UPackage* Package = Asset->GetOutermost();
@@ -145,6 +152,7 @@ USolidShapesCommandlet::USolidShapesCommandlet()
 int32 USolidShapesCommandlet::Main(const FString& Params)
 {
 	const bool bCollision = Params.Contains(TEXT("-Collision"));
+	const bool bForce = Params.Contains(TEXT("-Force"));
 	FString OutFile;
 	FParse::Value(*Params, TEXT("Out="), OutFile);
 	FString Only;
@@ -194,6 +202,24 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 		}
 	}
 
+	// Models given collision before and unchanged since (game/Saved/SolidShapes/Measured.txt: mesh path, then its package's
+	// stamp after saving): the art step runs on every defs change, and only new or reimported models take the time.
+	const FString MeasuredFile = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SolidShapes"), TEXT("Measured.txt"));
+	TMap<FString, FString> Measured;
+	{
+		TArray<FString> MeasuredLines;
+		FFileHelper::LoadFileToStringArray(MeasuredLines, *MeasuredFile);
+		for (const FString& MeasuredLine : MeasuredLines)
+		{
+			FString Path, Stamp;
+			if (MeasuredLine.Split(TEXT("|"), &Path, &Stamp))
+			{
+				Measured.Add(Path, Stamp);
+			}
+		}
+	}
+	const bool bSkipMeasured = bCollision && OutFile.IsEmpty() && OnlyNames.Num() == 0 && !bForce;
+	int32 Skipped = 0;
 	int32 Done = 0;
 	int32 Failed = 0;
 	for (const colony::DefId Id : Defs.idsOfKind("Things"))
@@ -211,6 +237,12 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 			continue;
 		}
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(MeshPath.c_str()));
+		const FString MeshKey = UTF8_TO_TCHAR(MeshPath.c_str());
+		if (bSkipMeasured && Mesh && Measured.FindRef(MeshKey) == SolidShapesStamp(Mesh))
+		{
+			++Skipped;
+			continue;
+		}
 		UE::Geometry::FDynamicMesh3 Source;
 		if (!Mesh || !SolidShapesReadMesh(Mesh, Source))
 		{
@@ -284,6 +316,10 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 				{
 					++Failed;
 				}
+				else
+				{
+					Measured.Add(MeshKey, SolidShapesStamp(Mesh));
+				}
 			}
 		}
 
@@ -331,6 +367,19 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 		}
 		UE_LOG(LogSolidShapes, Display, TEXT("Wrote %d defs to %s"), Order.Num(), *OutFile);
 	}
-	UE_LOG(LogSolidShapes, Display, TEXT("SolidShapes: %d done, %d without a model"), Done, Failed);
+	if (bCollision)
+	{
+		TArray<FString> Keys;
+		Measured.GetKeys(Keys);
+		Keys.Sort();
+		TArray<FString> Out;
+		for (const FString& Key : Keys)
+		{
+			Out.Add(Key + TEXT("|") + Measured[Key]);
+		}
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(MeasuredFile), true);
+		FFileHelper::SaveStringArrayToFile(Out, *MeasuredFile);
+	}
+	UE_LOG(LogSolidShapes, Display, TEXT("SolidShapes: %d done, %d unchanged since measured, %d without a model"), Done, Skipped, Failed);
 	return 0;
 }

@@ -131,7 +131,11 @@ SolidShape solidShapeOf(const DefDatabase& defs, const Def& def) {
         !def.text("visual.drawnBy").empty() || !def.flag("building.solid", true)) {
         return shape;
     }
-    if (const Def* measured = defs.find("Solids", def.defName())) {
+    const Def* measured = defs.find("Solids", def.defName());
+    if (measured != nullptr && measured->text("source", "mesh") == "none") {
+        return shape;  // said to be no obstacle (decoration flat on the ground, a hanging thing)
+    }
+    if (measured != nullptr && measured->text("source", "mesh") == "mesh") {
         for (size_t h = 0, n = measured->count("hulls"); h < n; ++h) {
             const std::string path = "hulls." + std::to_string(h);
             const size_t values = measured->count(path.c_str());

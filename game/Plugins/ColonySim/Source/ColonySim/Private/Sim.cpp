@@ -738,6 +738,19 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     parkour_->setRules(parkourRulesFrom(*defs_));
     topple_ = std::make_unique<ToppleSystem>(*things_, map_, *defs_);
     jobs_->setTopple(topple_.get());
+    combat_->motion().setSolidHit([this](Entity pawn, float dx, float dy) {
+        const entt::registry& reg = things_->registry();
+        const Position* at = reg.try_get<Position>(pawn);
+        const Thing* thing = reg.try_get<Thing>(pawn);
+        if (at == nullptr || thing == nullptr || !map_.solids().any(at->level)) {
+            return;
+        }
+        const float speed = std::sqrt(dx * dx + dy * dy) * static_cast<float>(kStepsPerRealSecondAt1x);
+        const Entity struck = map_.solids().firstHitFrom(at->x, at->y, at->x + dx, at->y + dy, kPawnRadius * kSolidBodyShare, at->level);
+        if (struck != kNoEntity && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
+            topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
+        }
+    });
     combat_->setBlastHook([this](const Explosion& ex) { topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps); });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);

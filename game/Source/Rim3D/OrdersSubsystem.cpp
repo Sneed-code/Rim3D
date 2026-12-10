@@ -1986,6 +1986,37 @@ int32 UOrdersSubsystem::ToggleRepair(const USimSubsystem& Bridge, const TArray<c
 	return CommandsSent - SentBefore;
 }
 
+int32 UOrdersSubsystem::ToggleUpright(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
+{
+	// U: every selected knocked-over building marked to be stood up, or the marks off when all have them.
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	TArray<const colony::ThingView*> Down;
+	bool bAllMarked = true;
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (View && View->category == colony::ThingCategory::Building && View->toppled)
+		{
+			Down.Add(View);
+			bAllMarked = bAllMarked && View->uprightMarked;
+		}
+	}
+	const int32 SentBefore = CommandsSent;
+	for (const colony::ThingView* View : Down)
+	{
+		if (bAllMarked || !View->uprightMarked)
+		{
+			Submit(colony::ThingMarkCommand{View->id, colony::ThingMark::Upright, !bAllMarked});
+		}
+	}
+	if (CommandsSent > SentBefore)
+	{
+		Say(bAllMarked ? FString(TEXT("Left lying where it fell")) : FString(TEXT("A builder will stand it up")));
+		FlushIfPaused();
+	}
+	return CommandsSent - SentBefore;
+}
+
 int32 UOrdersSubsystem::CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 {
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
@@ -2016,6 +2047,8 @@ namespace
 		int32 Marked = 0;
 		int32 Repairable = 0;
 		int32 RepairOn = 0;
+		int32 Toppled = 0;     // knocked over (solids.md)
+		int32 UprightOn = 0;   // ...and marked to be stood up
 		bool bMovable = false;
 		bool bColonist = false;
 	};
@@ -2048,6 +2081,8 @@ namespace
 			{
 				++Out.Built;
 				Out.Marked += View->markedForDeconstruct ? 1 : 0;
+				Out.Toppled += View->toppled ? 1 : 0;
+				Out.UprightOn += View->toppled && View->uprightMarked ? 1 : 0;
 				if (View->maxHitPoints > 0 && !View->unowned)  // wreckage, ruins and the like aren't the colony's to mend
 				{
 					++Out.Repairable;
@@ -2093,6 +2128,10 @@ bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
 	{
 		return Counts.bMovable;
 	}
+	if (Key == EKeys::U)
+	{
+		return Counts.Toppled > 0;  // knocked over: U stands it up (otherwise U is the overseer's outlines)
+	}
 	if (Key == EKeys::T)
 	{
 		// Build copy (sneed 2026-12-07): one finished colony building.
@@ -2114,6 +2153,7 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 	bool bDeconstructKey = false;
 	bool bRepairKey = false;
 	bool bMoveKey = false;
+	bool bUprightKey = false;
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (!ImGui::GetIO().WantTextInput && !(Hud && Hud->IsGameMenuOpen()))
 	{
@@ -2123,6 +2163,7 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
 			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
 			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
+			bUprightKey = PC->WasInputKeyJustPressed(EKeys::U);
 		}
 	}
 	const auto Tip = [](const FString& Text)
@@ -2186,6 +2227,24 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 			ToggleRepair(Bridge, Things);
 		}
 	}
+	if (Counts.Toppled > 0)
+	{
+		// Knocked over (docs/design/solids.md): stand it up again where it was (Move puts it somewhere else instead).
+		const bool bAllMarked = Counts.UprightOn == Counts.Toppled;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selupright";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_upright"), Size);
+		Gizmo.Label = TEXT("Set upright");
+		Gizmo.Key = TEXT("U");
+		Gizmo.bOn = bAllMarked;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllMarked ? FString(TEXT("A builder will stand it up where it was. U again leaves it lying"))
+			: FString(TEXT("Set upright (U): it was knocked over and doesn't work lying down; a builder stands it up where it was")));
+		if (bClicked || bUprightKey)
+		{
+			ToggleUpright(Bridge, Things);
+		}
+	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
 	if (Only && Counts.bMovable)
 	{
@@ -2234,6 +2293,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	bool bDeconstructKey = false;
 	bool bRepairKey = false;
 	bool bMoveKey = false;
+	bool bUprightKey = false;
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (!ImGui::GetIO().WantTextInput && !(Hud && Hud->IsGameMenuOpen()))
 	{
@@ -2243,6 +2303,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
 			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
 			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
+			bUprightKey = PC->WasInputKeyJustPressed(EKeys::U);
 		}
 	}
 	const ImVec2 Size(0.0f, ImGui::GetFrameHeight() * 1.15f);
@@ -2281,6 +2342,17 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		}
 		ColonyHud::Tip(bAllOn ? FString(TEXT("Auto repair on: a builder mends it whenever it is damaged (on for everything you build). R turns it off"))
 			: FString(TEXT("Auto repair off: left damaged. R has builders mend it again")));
+	}
+	if (Counts.Toppled > 0)
+	{
+		ImGui::SameLine();
+		const bool bAllMarked = Counts.UprightOn == Counts.Toppled;
+		if (ColonyHud::Button(TEXT("Set upright (U)##SelUpright"), bAllMarked, Size) || bUprightKey)
+		{
+			ToggleUpright(Bridge, Things);
+		}
+		ColonyHud::Tip(bAllMarked ? FString(TEXT("A builder will stand it up where it was. U again leaves it lying"))
+			: FString(TEXT("Knocked over: it doesn't work lying down. A builder stands it up where it was")));
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
