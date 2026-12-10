@@ -183,6 +183,9 @@ struct DeconstructCommand {
 struct EquipCommand {
     Entity pawn = kNoEntity;
     Entity item = kNoEntity;
+    // A one-handed melee weapon picked up while one is in the hands and the off hand is empty goes in the off hand
+    // (dual wielding, sneed 2026-12-10) instead of replacing it. The player's E key sets this.
+    bool dualWield = false;
 };
 
 // Shoots. With `target` a pawn on the map, at its chest at each shot; otherwise at the point

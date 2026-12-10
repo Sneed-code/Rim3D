@@ -182,7 +182,8 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	const TSharedRef<FDuelSmokeState> State = MakeShared<FDuelSmokeState>();
 	const bool bLooks = FParse::Param(FCommandLine::Get(), TEXT("DuelLooks"));
 	const bool bWatch = FParse::Param(FCommandLine::Get(), TEXT("DuelWatch")) || bLooks;
-	const bool bRecord = FParse::Param(FCommandLine::Get(), TEXT("DuelRecord")) && !bWatch;
+	const bool bLunges = FParse::Param(FCommandLine::Get(), TEXT("DuelLunges")) && !bWatch;
+	const bool bRecord = (FParse::Param(FCommandLine::Get(), TEXT("DuelRecord")) || bLunges) && !bWatch;
 
 	// A fighter with its shield on gets a gladius dropped at its feet, then equips it once the snapshot shows it.
 	const auto Arm = [=](colony::Entity Pawn, bool& bArmed)
@@ -340,7 +341,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	Fight.WarmupSeconds = 6.0f;
 	float Minutes = 240.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("DuelMinutes="), Minutes);
-	Fight.MeasureSeconds = bWatch ? 4.0f : bRecord ? 64.0f : Minutes * 60.0f;
+	Fight.MeasureSeconds = bWatch ? 4.0f : bLunges ? 76.0f : bRecord ? 64.0f : Minutes * 60.0f;
 	Fight.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -459,7 +460,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 			USimSubsystem* B = Bridge();
 			if (!State->Recorder.IsValid() && PhaseTime > 2.0f)
 			{
-				State->Recorder = MakeShared<FDuelRecorder>(FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / TEXT("rec"));
+				State->Recorder = MakeShared<FDuelRecorder>(FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / TEXT("rec"), bLunges);
 			}
 			if (State->Recorder.IsValid() && B && State->Recorder->Tick(GetWorld(), *B, State->Me, State->Foe, Notes))
 			{

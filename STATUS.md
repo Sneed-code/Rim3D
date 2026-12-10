@@ -2,6 +2,16 @@
 
 Updated 2026-12-10.
 
+Lunges and dual wield (sneed, 2026-12-10: "the lunging attacks are bad ... they reset at the end and the arms all bent";
+sim, Unreal, data; `souls-combat.md` "Lunges by weapon kind", "Dual wielding"): **the one-handed and two-handed sword
+lunges (and the dual-wield lunge) are real motion capture now**: the two-handed one is a great sword jump attack, the
+one-handed and dual one an axe run-jump attack (a deep gather, a high leap, both hands down together, a step to recover),
+measured so the body travels exactly where the feet go. The hammer and mace keep their lunges. **The hammer's slam no
+longer leaves a red patch** (it drew the blood pool; now a faint scorch). **Dual wielding works by picking up**: F or E on
+a second one-handed weapon puts it in the off hand. A new recorded smoke (`-DuelLunges`) films every lunge standing and
+walking to check nothing jumps back; it found the reset: every attack was cut at 75% of its recovery because your colonist
+sent the sim a tiny walk each step while the clip carried it, and the mace's lunge leapt ahead and slid back when its
+animation ran out a few frames early. Both fixed: attacks now play their whole follow-through and end where the body is.
 Ceiling crash, Add ceiling, Remove ceiling, wall hang (sneed, 2026-12-10; sim, Unreal, data; `pitched-roofs.md`):
 **building a ceiling no longer crashes the game** (the sound code asked the map about levels 4 to 7, which don't exist,
 as soon as the first upper-level cell was stored). **Ceilings go only on top of walls**: over a wall, column or door

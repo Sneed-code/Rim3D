@@ -3223,9 +3223,11 @@ void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Gr
 	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
 	{
 		Blast->AddSlamImpact(Ground, Direction, 1.0f, Dust);
+		// A faint scorch where the charged head struck. (It was the blood pool's decal: sneed 2026-12-10 "leaves a weird red
+		// patch". The ground bleeds nothing.)
+		Blast->AddSlamScorch(Ground, Up, 0.45f, 0.35f);
 	}
 	++SurfaceDusts;
-	SpawnGroundDecal(Ground, 45.0f);
 	// The weapon's own electricity (the zeushammer), bigger than on a body: it all goes into the ground.
 	SpawnWeaponHitFx(Attacker, colony::kNoEntity, Ground + Up * 8.0f, -Up, 1.8f);
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
@@ -3827,7 +3829,7 @@ bool UFightSubsystem::EquipNearest()
 		EquipMessageSeconds = 2.0f;
 		return false;
 	}
-	Bridge->Submit(colony::EquipCommand{Me->id, Best});
+	Bridge->Submit(colony::EquipCommand{Me->id, Best, true});  // a second one-handed melee weapon: the off hand
 	return true;
 }
 

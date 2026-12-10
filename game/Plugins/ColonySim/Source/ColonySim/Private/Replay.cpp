@@ -321,6 +321,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, EquipCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["item"] = entt::to_integral(c.item);
+                if (c.dualWield) {
+                    j["dualWield"] = true;
+                }
             } else if constexpr (std::is_same_v<Type, ShootCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["target"] = entt::to_integral(c.target);
@@ -1194,10 +1197,11 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
     } else if (type == "Equip") {
         uint32_t pawn = entt::to_integral(kNoEntity);
         uint32_t item = entt::to_integral(kNoEntity);
-        if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "item", item, where)) {
+        bool dual = false;
+        if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "item", item, where) || !r.flag(j, "dualWield", dual, where)) {
             return false;
         }
-        out.command = EquipCommand{static_cast<Entity>(pawn), static_cast<Entity>(item)};
+        out.command = EquipCommand{static_cast<Entity>(pawn), static_cast<Entity>(item), dual};
     } else if (type == "Shoot") {
         uint32_t pawn = entt::to_integral(kNoEntity);
         uint32_t target = entt::to_integral(kNoEntity);

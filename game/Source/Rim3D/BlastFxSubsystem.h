@@ -135,6 +135,8 @@ public:
 	/** A bullet striking soil (sneed 2026-11-23: "realistic dirt and particle effects, not poofs"): a fast jet of soil
 	 *  thrown up and falling back, with a low brown haze left hanging. `Strength` 1 for a rifle round. */
 	void AddDirtImpact(const FVector& At, const FVector& Up, float Strength);
+	/** A faint scorch where a charged weapon struck the ground (the zeushammer's slam, sneed 2026-12-10). */
+	void AddSlamScorch(const FVector& Ground, const FVector& GroundNormal, float RadiusM, float Strength) { SpawnScorch(Ground, GroundNormal, RadiusM, Strength); }
 	int32 GetDirtImpacts() const { return DirtImpacts; }
 
 	/**

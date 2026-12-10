@@ -741,6 +741,10 @@ public:
     Entity offhand(Entity pawn) const;
     // Wields `item` (in the bag or stowed) in the off hand, or with kNoEntity stops dual wielding. False and why if not.
     bool setOffhand(Entity pawn, Entity item, std::string& why);
+    // Picks a one-handed melee weapon off the ground into the off hand (sneed 2026-12-10: "i cant even equip dual wield"):
+    // with a one-handed melee weapon already in the hands and none in the off hand, it goes in the bag and is wielded
+    // there. False and why (nothing changes) if it can't be dual wielded.
+    bool equipOffhand(Entity pawn, Entity item, std::string& why);
 
 private:
     // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
