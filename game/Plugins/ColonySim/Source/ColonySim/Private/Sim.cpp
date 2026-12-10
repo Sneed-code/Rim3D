@@ -769,6 +769,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     roofCollapse_->setEventLog(&events_);
     roofCollapse_->setInterruptHandler([this](Entity pawn, const std::string& why) { jobs_->interrupt(pawn, why); });
     construction_->setUpperFloors(upperFloors_.get());
+    jobs_->setUpperFloors(upperFloors_.get());
     pitchedRoofs_ = std::make_unique<PitchedRoofs>(map_, *things_, *construction_, *defs_, events_);
     construction_->setPitchedRoofs(pitchedRoofs_.get());
     construction_->setFloors(floors_.get());
@@ -1866,6 +1867,29 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* restore = std::get_if<RestoreZoneCommand>(&command)) {
+        // An undone zone deletion (sneed 2026-12-10, Ctrl+Z): the zone again, with its settings.
+        std::string why;
+        bool made = false;
+        if (restore->kind == 0) {
+            const ZoneId zone = zones_->createStockpile(restore->cells, restore->priority == StoragePriority::Unstored ? StoragePriority::Normal : restore->priority);
+            made = zone != kNoZone;
+            for (const std::string& name : restore->disallowed) {
+                const DefId def = defs_->idOf("Things", name);
+                if (made && def.valid()) {
+                    zones_->setAllowed(zone, def, false);
+                }
+            }
+        } else if (restore->kind == 1) {
+            made = farming_->createZone(restore->cells, defs_->idOf("Things", restore->crop), why) != kNoGrowingZone;
+        } else if (restore->kind == 2) {
+            made = husbandry_->createZone(restore->cells) != kNoAnimalZone;
+        }
+        if (!made) {
+            commandFailed(id, why.empty() ? std::string("none of those cells can hold the zone now") : why);
+        }
+        return;
+    }
     if (const auto* gearChoice = std::get_if<GearChoiceCommand>(&command)) {
         std::string why;
         if (!applyGearChoice(*gearChoice, why)) {
@@ -2625,7 +2649,27 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 changed.type = EventType::DesignationsChanged;
                 events_.push_back(std::move(changed));
             }
-        } else if (const BuildTool tool = buildToolOf(*defs_, place->def); tool != BuildTool::None) {
+        } else if (const BuildTool tool = buildToolOf(*defs_, place->def); tool == BuildTool::AutoCeiling) {
+            // The wall tool's "Add ceiling" tick (sneed 2026-12-10), sent after a wall drag with one of its cells.
+            construction_->planCeilingsAround(place->cell, stuff);
+        } else if (tool == BuildTool::RemoveCeiling) {
+            // "Remove ceiling" (sneed 2026-12-10): a planned ceiling is cancelled at once, a built one marked for a builder.
+            const Entity site = construction_->buildingSiteAt(place->cell);
+            const bool planned = site != kNoEntity && construction_->isUpperFloor(things_->registry().get<Thing>(site).def);
+            const std::string why = upperFloors_->whyNotMarkRemove(place->cell, planned);
+            if (!why.empty()) {
+                commandFailed(id, why);
+            } else if (planned) {
+                if (!construction_->cancel(site, error)) {
+                    commandFailed(id, error);
+                }
+            } else {
+                designations_->set(CellPos{place->cell.x, place->cell.y, 0}, DesignationKind::RemoveCeiling);
+                Event changed;
+                changed.type = EventType::DesignationsChanged;
+                events_.push_back(std::move(changed));
+            }
+        } else if (tool != BuildTool::None) {
             // A build-menu tool (docs/design/windows.md): marks the cell for a builder instead of planning a building.
             const std::string why = tool == BuildTool::AddWindow ? windows_->whyNotMark(place->cell, *construction_) : windows_->whyNotRemove(place->cell);
             if (!why.empty()) {
@@ -2667,6 +2711,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         if (simJobUses(*jobs_, things_->registry(), equip->item)) {
             commandFailed(id, "a job is using that thing");
+        } else if (!grenade && equip->dualWield && combat_->equipOffhand(equip->pawn, equip->item, error)) {
+            // into the off hand: dual wielding
         } else if (grenade ? !explosives_->take(equip->pawn, equip->item, &error)
                            : !combat_->equip(equip->pawn, equip->item, &error)) {
             commandFailed(id, error);
@@ -2721,12 +2767,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                     suits = windows_->whyNotAdd(c).empty();
                 } else if (kind == DesignationKind::RemoveWindow) {
                     suits = windows_->whyNotRemove(c).empty();
+                } else if (kind == DesignationKind::RemoveCeiling) {
+                    suits = upperFloors_->ceilingToRemove(x, y) > 0;
                 } else if (plants_->has(c)) {
                     const Def& plantDef = defs_->get(plants_->defAt(c));
                     suits = kind == DesignationKind::CutPlant ? (!designate->treesOnly || plantDef.flag("plant.isTree")) : plantDef.has("plant.harvestedThingDef");
                 }
                 if (suits) {
-                    designations_->set(c, kind);
+                    designations_->set(kind == DesignationKind::RemoveCeiling ? CellPos{x, y, 0} : c, kind);
                     ++marked;
                 }
             }
@@ -2736,6 +2784,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                               : kind == DesignationKind::RemoveFloor ? "there is no floor to take up there"
                               : kind == DesignationKind::AddWindow   ? "there is no wall to put a window in there"
                               : kind == DesignationKind::RemoveWindow ? "there is no window there"
+                              : kind == DesignationKind::RemoveCeiling ? "there is no ceiling to take up there"
                               : kind == DesignationKind::CutPlant    ? (designate->treesOnly ? "there is no tree to chop there" : "there is no plant to cut there")
                                                                      : "there is nothing to harvest there");
         } else {
@@ -3495,6 +3544,7 @@ void Sim::pruneDesignations() {
             case DesignationKind::RemoveFloor: gone = !floors_->at(c).valid(); break;
             case DesignationKind::AddWindow: gone = !windows_->whyNotMark(c, *construction_).empty(); break;
             case DesignationKind::RemoveWindow: gone = !windows_->whyNotRemove(c).empty(); break;
+            case DesignationKind::RemoveCeiling: gone = upperFloors_->ceilingToRemove(c.x, c.y) == 0; break;
             case DesignationKind::None: break;
         }
         if (gone) {
@@ -4183,6 +4233,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.inPod = true;
                 view.pod = inPod->pod;
                 view.podStepOut = podStepOut(entity);
+                if (const Position* at = reg.try_get<Position>(entity)) {
+                    view.podLift = podLiftAt(std::hypot(inPod->exitX - at->x, inPod->exitY - at->y));
+                }
             }
             if (const MagnetHold* hold = reg.try_get<MagnetHold>(entity); hold != nullptr && reg.valid(hold->item)) {
                 view.magnetHeld = reg.get<Thing>(hold->item).def;

@@ -413,3 +413,38 @@ TEST_CASE("Dual wielding: the off-hand weapon and an off-hand blow under way com
     }
     CHECK(sim->stateHash() == loaded->stateHash());
 }
+
+TEST_CASE("Dual wielding: picking up a second one-handed weapon puts it in the off hand") {
+    // sneed 2026-12-10: "i cant even equip dual wield". F or E on a one-handed melee weapon while one is in the hands
+    // wields it in the off hand instead of dropping the first; a third replaces the main hand's; a two-hander replaces.
+    auto sim = dualSim(11);
+    const Entity hero = dualHero(*sim, 20.5f, 30.5f, "Melee_Gladius");
+    const Entity first = sim->things().registry().get<Gear>(hero).weapon;
+    const Entity mace = sim->things().spawn("Melee_Mace", CellPos{20, 30, 0});
+    DUAL_REQUIRE(first != kNoEntity && mace != kNoEntity);
+    CHECK(dualRun(*sim, EquipCommand{hero, mace, true}));
+    CHECK(sim->things().registry().get<Gear>(hero).weapon == first);
+    CHECK(sim->combat().offhand(hero) == mace);
+    // It stays: a few seconds of the colonist's own thinking don't put it away.
+    for (int s = 0; s < 300; ++s) {
+        sim->step();
+    }
+    CHECK(sim->combat().offhand(hero) == mace);
+    // A third one-handed weapon with the off hand full: it goes in the main hand, the off hand keeps its own.
+    const Entity club = sim->things().spawn("Melee_Club", CellPos{20, 30, 0});
+    CHECK(dualRun(*sim, EquipCommand{hero, club, true}));
+    CHECK(sim->things().registry().get<Gear>(hero).weapon == club);
+    CHECK(sim->combat().offhand(hero) == mace);
+    // Without the flag (a colonist's own choice, the old order) it replaces as before.
+    auto plain = dualSim(12);
+    const Entity other = dualHero(*plain, 20.5f, 30.5f, "Melee_Gladius");
+    const Entity knife = plain->things().spawn("Melee_Knife", CellPos{20, 30, 0});
+    CHECK(dualRun(*plain, EquipCommand{other, knife}));
+    CHECK(plain->things().registry().get<Gear>(other).weapon == knife);
+    CHECK(plain->combat().offhand(other) == kNoEntity);
+    // A two-hander never goes in the off hand.
+    const Entity sword = sim->things().spawn("Melee_Longsword", CellPos{20, 30, 0});
+    CHECK(dualRun(*sim, EquipCommand{hero, sword, true}));
+    CHECK(sim->things().registry().get<Gear>(hero).weapon == sword);
+    CHECK(sim->combat().offhand(hero) == kNoEntity);
+}

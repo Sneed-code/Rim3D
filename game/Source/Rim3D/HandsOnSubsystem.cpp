@@ -266,7 +266,8 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 		{
 			// F on a weapon lying in reach picks it up into the hands (sneed 2026-11-17: F is the one interact key). Before
 			// the plain pick-up, which would only carry it like a hauler.
-			LastCommand = Bridge.Submit(colony::EquipCommand{Pawn, Target.Thing});
+			// A second one-handed melee weapon goes in the off hand: dual wielding (sneed 2026-12-10).
+			LastCommand = Bridge.Submit(colony::EquipCommand{Pawn, Target.Thing, true});
 			++Stats.CommandsSent;
 			// Picked by hand: they keep it (sneed 2026-12-07: "if you force a pawn to get a gun they won't change it").
 			colony::WeaponSlot Slot = colony::WeaponSlot::Primary;

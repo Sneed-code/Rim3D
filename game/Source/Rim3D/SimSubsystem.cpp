@@ -1158,6 +1158,11 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 		Y = FMath::Lerp(Older->y, Newest->y, BlendAlpha);
 	}
 	OutLocation = Parkour(*Newest) ? GetViewLocation(*Newest) : SimToWorld(X, Y, Newest->level);
+	// On a landing pod's floor or walking down its ramp (crash-landing.md): drawn that high over the ground.
+	if (Newest->podLift > 0.0f || (Older && Older->podLift > 0.0f))
+	{
+		OutLocation.Z += (Older ? FMath::Lerp(Older->podLift, Newest->podLift, BlendAlpha) : Newest->podLift) * 100.0f;
+	}
 	return true;
 }
 

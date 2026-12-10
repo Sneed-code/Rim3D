@@ -115,8 +115,11 @@ TEST_CASE("Ceilings: can't be planned without walls in reach, but can with walls
     CHECK(sim->construction().placeBlueprint(ceiling, wood, CellPos{30, 30, 1}, Rot4::North, error) == kNoEntity);
     CHECK(error.find("nothing holds it up") != std::string::npos);
     PROOF_REQUIRE(sim->construction().placeBlueprint(wall, wood, CellPos{30, 26, 0}, Rot4::North, error) != kNoEntity);
-    CHECK(sim->construction().placeBlueprint(ceiling, wood, CellPos{30, 30, 1}, Rot4::North, error) != kNoEntity);
-    CHECK(sim->construction().waitingForSupport(sim->construction().siteAt(CellPos{30, 30, 1})));  // built once the wall is
+    // Over open ground beside it: refused (sneed 2026-12-10: ceilings only on top of walls); on the planned wall it goes.
+    CHECK(sim->construction().placeBlueprint(ceiling, wood, CellPos{30, 27, 1}, Rot4::North, error) == kNoEntity);
+    CHECK(error.find("on top of walls") != std::string::npos);
+    CHECK(sim->construction().placeBlueprint(ceiling, wood, CellPos{30, 26, 1}, Rot4::North, error) != kNoEntity);
+    CHECK(sim->construction().waitingForSupport(sim->construction().siteAt(CellPos{30, 26, 1})));  // built once the wall is
 }
 
 TEST_CASE("Ceilings: stairs poke a hole, and the stairwell doesn't open the room above") {
@@ -335,8 +338,13 @@ TEST_CASE("Pitched roofs: dragged straight onto bare walls, the ceiling is plann
 
 TEST_CASE("Pitched roofs: a roof over planned ceilings whose plans are cancelled is dropped, not collapsed") {
     auto sim = proofSim();
-    for (int x = 10; x <= 14; ++x) {
-        CHECK(sim->things().spawn("Wall", CellPos{x, 10, 0}) != kNoEntity);
+    // A closed ring round 10..14 by 11..12 (ceilings go only over walls or closed rooms, sneed 2026-12-10).
+    for (int y = 10; y <= 13; ++y) {
+        for (int x = 9; x <= 15; ++x) {
+            if (x == 9 || x == 15 || y == 10 || y == 13) {
+                CHECK(sim->things().spawn("Wall", CellPos{x, y, 0}) != kNoEntity);
+            }
+        }
     }
     sim->rooms().update();
     CHECK(proofPlanRoof(*sim, "RoofGable", 10, 11, 14, 12) == 10);

@@ -8,6 +8,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -235,10 +236,11 @@ TEST_CASE("Crash landing: every colonist comes down in a damaged pod and steps o
         MP_REQUIRE(sim.things().registry().valid(in->pod));
         CHECK(sim.things().registry().get<Thing>(in->pod).def == podDef);
         CHECK(sim.things().registry().all_of<Unowned>(in->pod));
-        // The pod stands right behind the colonist (north), its hatch ramp's foot where the colonist stands.
+        // The colonist sits in the pod (the back half of its footprint), its ramp's foot ahead (+y).
         const Position& pod = sim.things().registry().get<Position>(in->pod);
         const Position& me = sim.things().registry().get<Position>(pawn);
-        CHECK(pod.y < me.y);
+        CHECK(me.y < pod.y);
+        CHECK(in->exitY > pod.y + 1.5f);
         CHECK(std::abs(pod.x - me.x) <= 0.6f);
         CHECK(sim.podStepOut(pawn) < 0.0f);
         waits.push_back(in->waitSteps);
@@ -292,6 +294,54 @@ TEST_CASE("Crash landing: every colonist comes down in a damaged pod and steps o
     }
     sim.writeSnapshot(snap);
     CHECK_FALSE(snap.find(people[0])->inPod);
+}
+
+TEST_CASE("Crash landing: the pods stand in one tidy row, solid with their ramps, and people walk down off the ramp") {
+    SimSettings settings;
+    settings.seed = 11;
+    settings.mapSize = 128;
+    settings.checkpointEvery = 0;
+    settings.scenario = "CrashLanded";
+    Sim sim(settings, magnetDefs());
+    MP_REQUIRE(sim.setupErrors().empty());
+    const entt::registry& reg = sim.things().registry();
+    std::vector<std::pair<Entity, InPod>> podded;
+    for (const auto [e, c] : reg.view<const Colonist>().each()) {
+        (void)c;
+        MP_REQUIRE(reg.all_of<InPod>(e));
+        podded.emplace_back(e, reg.get<InPod>(e));
+    }
+    MP_REQUIRE(podded.size() == 3);
+    std::sort(podded.begin(), podded.end(), [](const auto& a, const auto& b) { return a.second.exitX < b.second.exitX; });
+    for (size_t i = 0; i < podded.size(); ++i) {
+        const InPod& in = podded[i].second;
+        // Same row, same facing (+y), evenly spaced.
+        CHECK(in.exitY == doctest::Approx(podded[0].second.exitY));
+        CHECK(reg.get<Footprint>(in.pod).rotation == Rot4::North);
+        if (i > 0) {
+            CHECK(in.exitX - podded[i - 1].second.exitX == doctest::Approx(static_cast<float>(kPodWidthCells + kPodGapCells)));
+        }
+        // The pod and its ramp are solid: the 2 x 4 cells behind the exit are blocked, the exit cell is open.
+        const int footX = static_cast<int>(std::floor(in.exitX));
+        const int footY = static_cast<int>(std::floor(in.exitY));
+        for (int dy = 1; dy <= kPodDepthCells; ++dy) {
+            CHECK_FALSE(sim.map().walkable(CellPos{footX, footY - dy, 0}));
+            CHECK_FALSE(sim.map().walkable(CellPos{footX - 1, footY - dy, 0}));
+        }
+        CHECK(sim.map().walkable(CellPos{footX, footY, 0}));
+    }
+    // Drawn on the pod's floor inside, coming down the ramp, then on the ground.
+    Snapshot snap;
+    sim.writeSnapshot(snap);
+    CHECK(snap.find(podded[0].first)->podLift == doctest::Approx(kPodFloorLift));
+    for (int i = 0; i < 400 && reg.all_of<InPod>(podded[0].first); ++i) {
+        sim.step();
+    }
+    CHECK_FALSE(reg.all_of<InPod>(podded[0].first));
+    sim.writeSnapshot(snap);
+    CHECK(snap.find(podded[0].first)->podLift == 0.0f);
+    CHECK(podLiftAt(1.6f) > 0.0f);
+    CHECK(podLiftAt(1.6f) < kPodFloorLift);
 }
 
 TEST_CASE("Crash landing: a starting colonist rerolled on the character screen keeps the pod and its wait") {

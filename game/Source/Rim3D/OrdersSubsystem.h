@@ -212,6 +212,21 @@ public:
 	void RotateBuilding();
 	/** Stops the tool and any drag. True if there was one. */
 	bool CancelTool();
+	/**
+	 * Esc in the overseer (sneed 2026-12-10: "pressing escape gets you out of zone menus and build menus / ui"): one press
+	 * puts down the tool, closes the Build menu or any bar window and lets go of the picked zone. True if any of that was
+	 * there (then the selection stays and the game menu doesn't open).
+	 */
+	bool EscapeMenus();
+	/** Delete (sneed 2026-12-10): deletes the picked zone, or cancels the selected plans (blueprints and frames). */
+	bool DeleteSelected();
+	/** Ctrl+Z: puts back the last zone deleted or plans cancelled (up to 20 steps). */
+	bool UndoLast();
+	int32 GetUndoDepth() const { return UndoSteps.Num(); }
+	/** For the keys read ahead of ImGui (FOrdersClickProcessor): true when the key was used. */
+	bool HandleSlateKey(const FKey& Key, bool bCtrl);
+	/** True for a couple of frames after Esc closed menus here (the camera pawn's own Esc then does nothing more). */
+	bool EscJustHandled() const { return GFrameCounter <= EscHandledFrame + 2; }
 	/** Picks the PaintArea (bAdd) or EraseArea tool for allowed area `Area` (AreaView::id): the Areas window's Paint / Erase. */
 	void SetAreaTool(uint32 Area, bool bAdd);
 	/** The allowed area the area tools work on, and whose cells the overlay shows while one is in hand (0 for none). */
@@ -290,6 +305,7 @@ public:
 	bool SetDraft(colony::Entity Pawn, bool bDraft);
 	/** Frames the drag's numbers were drawn (smoke tests). */
 	int64 GetDragCountFrames() const { return DragCountFrames; }
+	int64 GetWallCountFrames() const { return WallCountFrames; }
 	/** The cells a Build drag would plan now, in order, each the footprint's origin. */
 	void GetBuildOrigins(TArray<colony::CellPos>& Out) const;
 	/** Draws a cell rectangle's outline on the ground this frame (the drag outline's look), for other tools' ghosts. */
@@ -366,6 +382,8 @@ private:
 		FString Category;
 		/** A floor (a Terrain def): PlaceBlueprintCommand lays a floor plan. */
 		bool bFloor = false;
+		/** A build-menu tool (window, fill in window, remove ceiling): marks cells instead of planning a building. */
+		bool bTool = false;
 		/** The research it still needs, in plain words; empty if it can be planned. */
 		FString Locked;
 		colony::DragShape Drag = colony::DragShape::Single;
@@ -435,6 +453,26 @@ private:
 	 *  zone, a floor, a mark), its width and depth on the middle of two sides and its cells in the middle (sneed 2026-12-05). */
 	void DrawDragCounts(const USimSubsystem& Bridge) const;
 	mutable int64 DragCountFrames = 0;
+	/** A door (or anything) held over a wall: how many cells it is from the wall's corner or end each way along it. */
+	void DrawWallCounts(const USimSubsystem& Bridge) const;
+	/** What Ctrl+Z puts back: a deleted zone, or the plans a cancel took away. */
+	struct FUndoStep
+	{
+		bool bZone = false;
+		colony::RestoreZoneCommand Zone;
+		TArray<colony::PlaceBlueprintCommand> Plans;
+	};
+	TArray<FUndoStep> UndoSteps;
+	void PushUndo(FUndoStep&& Step);
+	/** Remembers the plans (blueprints and frames) about to be cancelled, for Ctrl+Z. */
+	void RememberPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** Remembers the picked zone, about to be deleted, for Ctrl+Z. */
+	void RememberZone(const USimSubsystem& Bridge, const TArray<colony::CellPos>& Cells);
+	/** Deletes the picked zone now (the panel's second press, Delete). */
+	void DeletePickedZone(USimSubsystem& Bridge);
+	uint64 EscHandledFrame = 0;
+	bool bImGuiTyping = false;
+	mutable int64 WallCountFrames = 0;
 	void DrawDraftMarkers(const USimSubsystem& Bridge) const;
 	void DrawDraftMenu(USimSubsystem& Bridge);
 	struct FDraftMenuOption
@@ -499,6 +537,10 @@ private:
 	int32 MoveSizeY = 1;
 	/** The spawn menu's tool: the Build tool spawns the building built (SpawnThingCommand) instead of planning it. */
 	bool bInstantBuild = false;
+	/** The wall tool's "Add ceiling" tick (sneed 2026-12-10), on by default, C while a wall is in hand: rooms the walls
+	 *  close in get ceilings planned over them (the sim's AutoCeilingTool), as far as walls hold them up. */
+	bool bAddCeiling = true;
+	bool IsCeilingWallTool() const;
 	int32 InstantSizeX = 1;
 	int32 InstantSizeY = 1;
 	bool bSpawnMenuOpen = false;

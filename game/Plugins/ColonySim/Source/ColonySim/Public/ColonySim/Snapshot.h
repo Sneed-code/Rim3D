@@ -554,6 +554,8 @@ struct ThingView {
     // A landing pod: `opened` once its hatch has blown.
     bool inPod = false;
     float podStepOut = 1.0f;
+    // How high over the ground it is drawn (metres): on the pod's floor inside, coming down the ramp, 0 off its foot.
+    float podLift = 0.0f;
     Entity pod = kNoEntity;
     bool opened = false;
     // The magnet gauntlets (docs/design/magnet-gauntlets.md): the thing held in their field (invalid: none), how many and

@@ -26,6 +26,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialFunction.h"
 #include "Materials/MaterialInstanceConstant.h"
+#include "Misc/CoreMisc.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
@@ -53,11 +54,38 @@ namespace Rim3DHairColour
 	/** A copy of Source named Name in Folder, made afresh (an older copy would keep its old graph). */
 	inline UObject* FreshCopy(IAssetTools& Tools, const FString& Name, UObject* Source)
 	{
-		if (UObject* Old = LoadObject<UObject>(nullptr, *(FString(Folder) / Name + TEXT(".") + Name), nullptr, LOAD_Quiet | LOAD_NoWarn))
+		// The old copy is only loaded to be moved out of the way. Copies saved before 2026-12-10 kept the source's
+		// editor-only data name, and loading one logs a material error that fails the art step although the data is
+		// carried over, so the material log is quiet while it loads.
+		FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogMaterial off"), *GLog);
+		UObject* Old = LoadObject<UObject>(nullptr, *(FString(Folder) / Name + TEXT(".") + Name), nullptr, LOAD_Quiet | LOAD_NoWarn);
+		FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogMaterial Log"), *GLog);
+		if (Old)
 		{
+			// The copy is made into the same package, which stays marked as loaded from disk; duplication runs PostLoad,
+			// and a material function in a loaded package whose editor-only data wasn't loaded logs "missing editor-only
+			// data" (an error that fails the art step). The package's contents are made afresh here, so it no longer
+			// counts as loaded.
+			Old->GetPackage()->ClearFlags(RF_WasLoaded);
 			Old->Rename(*(Name + TEXT("_Old") + FGuid::NewGuid().ToString()), GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
 		}
-		return Tools.DuplicateAsset(Name, Folder, Source);
+		UObject* Copy = Tools.DuplicateAsset(Name, Folder, Source);
+		// A duplicated material function keeps its editor-only data under the source's name (<Source>EditorOnlyData);
+		// give it the name the engine looks for (<Name>EditorOnlyData) so the saved copy loads cleanly.
+		if (auto* Function = Cast<UMaterialFunctionInterface>(Copy))
+		{
+			UObject* EditorOnly = Function->GetEditorOnlyData();
+			const FString Want = Name + TEXT("EditorOnlyData");
+			if (EditorOnly && EditorOnly->GetName() != Want)
+			{
+				if (UObject* Clash = StaticFindObject(nullptr, Function, *Want))
+				{
+					Clash->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
+				}
+				EditorOnly->Rename(*Want, Function, REN_DontCreateRedirectors | REN_NonTransactional);
+			}
+		}
+		return Copy;
 	}
 
 	inline UMaterialExpressionCustom* MakeCustom(UMaterial* Material, UMaterialFunction* Function, int32 X, int32 Y, const TCHAR* Description,

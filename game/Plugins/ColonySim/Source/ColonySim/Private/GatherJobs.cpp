@@ -17,8 +17,10 @@
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/Traits.h"
 
@@ -379,7 +381,14 @@ bool JobSystem::failCheckGather(Entity pawn, Job& job, std::string& why) {
             }
             return true;
         case JobType::WindowWork: {
-            const DesignationKind mark = designations_.at(job.cell);
+            const DesignationKind mark = designations_.at(CellPos{job.cell.x, job.cell.y, 0});
+            if (mark == DesignationKind::RemoveCeiling) {
+                if (upperFloors_ == nullptr || upperFloors_->ceilingToRemove(job.cell.x, job.cell.y) != job.cell.level + 1) {
+                    why = "the ceiling can't be taken up";
+                    return false;
+                }
+                return true;
+            }
             if (mark != DesignationKind::AddWindow && mark != DesignationKind::RemoveWindow) {
                 why = "the order was cancelled";
                 return false;
@@ -520,7 +529,10 @@ JobSystem::StepResult JobSystem::removeFloorWork(Entity pawn, Job& job, std::str
 // A window (docs/design/windows.md): `WindowRules` addWork or removeWork game seconds at construction speed, like taking
 // up a floor; then the wall has its window (or a broken one is glazed again), or is whole again. No materials either way.
 JobSystem::StepResult JobSystem::windowWork(Entity pawn, Job& job, std::string& why) {
-    const DesignationKind mark = designations_.at(job.cell);
+    const DesignationKind mark = designations_.at(CellPos{job.cell.x, job.cell.y, 0});
+    if (mark == DesignationKind::RemoveCeiling) {
+        return ceilingRemoveWork(pawn, job, why);
+    }
     if (windows_ == nullptr || (mark != DesignationKind::AddWindow && mark != DesignationKind::RemoveWindow)) {
         why = "the order was cancelled";
         return StepResult::Failed;
@@ -548,6 +560,33 @@ JobSystem::StepResult JobSystem::windowWork(Entity pawn, Job& job, std::string& 
     done.cell = job.cell;
     done.message = glazing ? "glazed" : adding ? "added" : "removed";
     events_.push_back(std::move(done));
+    Event changed;
+    changed.type = EventType::DesignationsChanged;
+    events_.push_back(std::move(changed));
+    return StepResult::Next;
+}
+
+// "Remove ceiling" (sneed 2026-12-10): RimWorld's remove-roof work (RoomRules roofWork at buildWorkPerSecond), done from
+// the cell under the ceiling; then the ceiling is gone. Nothing comes back, like a roof in RimWorld.
+JobSystem::StepResult JobSystem::ceilingRemoveWork(Entity pawn, Job& job, std::string& why) {
+    const CellPos ceiling{job.cell.x, job.cell.y, job.cell.level + 1};
+    if (upperFloors_ == nullptr || rooms_ == nullptr || upperFloors_->ceilingToRemove(job.cell.x, job.cell.y) != ceiling.level) {
+        why = "the ceiling can't be taken up";
+        return StepResult::Failed;
+    }
+    if (job.walk == 0) {
+        job.walk = 2;
+        gatherEvent(pawn, PawnAction::Build, job.cell);
+    }
+    job.progress += constructionSpeed(pawn) * static_cast<float>(construction_.numbers().buildWorkPerSecond);
+    learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);
+    if (static_cast<double>(job.progress) < rooms_->numbers().roofWork) {
+        return StepResult::Running;
+    }
+    if (!upperFloors_->remove(ceiling, &why)) {
+        return StepResult::Failed;
+    }
+    designations_.set(CellPos{job.cell.x, job.cell.y, 0}, DesignationKind::None);
     Event changed;
     changed.type = EventType::DesignationsChanged;
     events_.push_back(std::move(changed));
