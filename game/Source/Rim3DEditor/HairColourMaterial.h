@@ -62,6 +62,11 @@ namespace Rim3DHairColour
 		FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogMaterial Log"), *GLog);
 		if (Old)
 		{
+			// The copy is made into the same package, which stays marked as loaded from disk; duplication runs PostLoad,
+			// and a material function in a loaded package whose editor-only data wasn't loaded logs "missing editor-only
+			// data" (an error that fails the art step). The package's contents are made afresh here, so it no longer
+			// counts as loaded.
+			Old->GetPackage()->ClearFlags(RF_WasLoaded);
 			Old->Rename(*(Name + TEXT("_Old") + FGuid::NewGuid().ToString()), GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
 		}
 		UObject* Copy = Tools.DuplicateAsset(Name, Folder, Source);
