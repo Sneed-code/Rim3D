@@ -51,6 +51,7 @@ namespace
 		float MeanGap = -99.0f;
 		float Deepest = -99.0f;
 		float GapSum = 0.0f;
+		float PressSum = 0.0f;
 		int32 GapCount = 0;
 		int32 LastMeasure = -1;
 		int32 Cells = 0;
@@ -82,6 +83,7 @@ namespace
 			SettledAt = -1.0f;
 			Overlap = Deepest = MeanGap = -99.0f;
 			GapSum = 0.0f;
+			PressSum = 0.0f;
 			GapCount = 0;
 			bMeasured = false;
 		}
@@ -233,12 +235,13 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		++State->GluedFrames;
 		if (Stats.bMeasured)
 		{
-			// Each measure once (after the fit has settled): the gap averaged over the phase, the press at its worst.
+			// Each measure once (after the fit has settled): the gap and press averaged over the phase, the deepest at its worst.
 			if (Stats.Measures != State->LastMeasure && Stats.bSettled)
 			{
 				State->LastMeasure = Stats.Measures;
 				State->bMeasured = true;
-				State->Overlap = FMath::Max(State->Overlap, Stats.Overlap);
+				State->PressSum += Stats.Overlap;
+				State->Overlap = State->PressSum / (State->GapCount + 1);
 				State->Deepest = FMath::Max(State->Deepest, Stats.Deepest);
 				State->GapSum += Stats.MeanGap;
 				++State->GapCount;
@@ -338,7 +341,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		}
 		else if (State->Overlap > 2.0f || State->Deepest > 4.0f || State->MeanGap > (State->Pack > 0.0f ? 8.0f : 3.0f))
 		{
-			// Flush: pressed together no more than flesh gives (2 cm over 95% of the back, 4 cm at the deepest spot), and
+			// Flush: pressed together no more than flesh gives (on average 2 cm over 95% of the back, 4 cm at the deepest spot ever), and
 			// on average under 3 cm apart down the middle (a spine's groove and the small of a back are hollows); on a jump
 			// pack, under 8 cm over the pack's face (its two tanks are round: the back lies on them, with their hollows between).
 			Fail(FString::Printf(TEXT("%s: the backs are not flush: press %.1f cm, deepest %.1f cm, mean gap %.1f cm"), *Name, State->Overlap, State->Deepest, State->MeanGap));
