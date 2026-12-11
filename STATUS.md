@@ -14,6 +14,18 @@ shows in the film**. **The ramps are walkable**: the ramp and the pod's inside a
 on the floor and down the slope. A new `Landings` def kind (CrashPods first) holds the vehicle, scatter, film timing, entry
 effects and sounds, so jump pods, drop pods and cargo pods can reuse all of it.
 
+Real collision and knock-overs (sneed, 2026-12-10: "all structures must have collision ... realistic on the shape of the
+object", "knocked over if you run into it ... a button to put it upright or reinstall it", "stuff needs weight too"; sim,
+Unreal, data, art step `solid-shapes`; `solids.md`): **every object is solid in its own shape**, for everyone and every
+new model: each building model is split into tight convex pieces (the `SolidShapes` commandlet, measured into
+`data/defs/Solids/Solids.json`), and bodies stop at those pieces, not at whole cells: you can stand close to a hopper's
+side or between a chair's legs, and pawns path round furniture while still reaching beds, chairs and benches. The same
+pieces are the models' physics collision, so ragdolls and wrecks land on furniture. **Things weigh what they are made
+of** (RimWorld's rule). **Free-standing things can be knocked over**: running into a chair or lamp (not walking) or a
+blast tips it over its edge by real physics (the lift of its centre of mass; low wide things like beds and tables slide
+instead, so they stay), it falls in 0.7 s and lies where it fell, solid, and stops working until **Set upright (U)** has
+a builder stand it up (or Move reinstalls it). CI now fails when a new building model has no measured shape.
+
 Carrying a body, glued (sneed, 2026-12-10; Unreal; `pawn-carry.md`): **a rescued or captured body rides back to back,
 glued to your back** (or to the outside of your jump pack): it is no longer a loose ragdoll held by a joint, which could
 never stop shifting; on the back its physics is off and it is fastened to your upper spine, so it never moves on you or

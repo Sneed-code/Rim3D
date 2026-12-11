@@ -72,6 +72,8 @@
 #include "ColonySim/MapRoads.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/BodyMass.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/PawnCarry.h"
@@ -83,6 +85,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Topple.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
@@ -734,6 +737,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
     parkour_->setRules(parkourRulesFrom(*defs_));
+    topple_ = std::make_unique<ToppleSystem>(*things_, map_, *defs_);
+    jobs_->setTopple(topple_.get());
+    combat_->motion().setSolidHit([this](Entity pawn, float dx, float dy) {
+        const entt::registry& reg = things_->registry();
+        const Position* at = reg.try_get<Position>(pawn);
+        const Thing* thing = reg.try_get<Thing>(pawn);
+        if (at == nullptr || thing == nullptr || !map_.solids().any(at->level)) {
+            return;
+        }
+        const float speed = std::sqrt(dx * dx + dy * dy) * static_cast<float>(kStepsPerRealSecondAt1x);
+        const Entity struck = map_.solids().firstHitFrom(at->x, at->y, at->x + dx, at->y + dy, kPawnRadius * kSolidBodyShare, at->level);
+        if (struck != kNoEntity && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
+            topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
+        }
+    });
+    combat_->setBlastHook([this](const Explosion& ex) { topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps); });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -1786,6 +1805,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
         entt::registry& reg = things_->registry();
         const Entity thing = mark->thing;
+        if (mark->mark == ThingMark::Upright) {
+            if (!things_->spawned(thing) || !topple_->toppled(thing)) {
+                commandFailed(id, "only a knocked-over building can be stood up");
+            } else if (mark->on) {
+                reg.emplace_or_replace<UprightMarked>(thing);
+            } else {
+                reg.remove<UprightMarked>(thing);
+            }
+            return;
+        }
         const bool item = things_->spawned(thing) && reg.all_of<StackCount, Thing>(thing);
         const Health* body = things_->spawned(thing) ? reg.try_get<Health>(thing) : nullptr;
         const bool corpse = body != nullptr && body->dead;
@@ -2562,6 +2591,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             if (!lugging && parkour_->directMove(move->pawn, dx, dy)) {
                 return;
             }
+            // Running into a free-standing thing (solids.md "Knocked over"): a hard enough run tips it over, the way it was hit.
+            if ((dx != 0.0f || dy != 0.0f) && map_.solids().any(pos.level)) {
+                const Entity struck = map_.solids().firstHitFrom(pos.x, pos.y, pos.x + dx, pos.y + dy, kPawnRadius * kSolidBodyShare, pos.level);
+                const float speed = std::sqrt(dx * dx + dy * dy) * static_cast<float>(kStepsPerRealSecondAt1x);
+                if (struck != kNoEntity && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
+                    topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(reg.get<Thing>(move->pawn).def)), speed, time_.steps);
+                }
+            }
             // The whole move, or sliding along one axis (a wall), or staying where it is.
             const float tries[3][2] = {{dx, dy}, {dx, 0.0f}, {0.0f, dy}};
             float moveX = 0.0f;
@@ -2569,7 +2606,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             for (const auto& t : tries) {
                 // The player's body may swim out into deep water (docs/design/water.md).
                 // Other standing bodies stop it too (sneed 2026-11-18): it slides round them, never through.
+                // Furniture and other solid things too (solids.md): their real shape, not their cells.
                 if ((t[0] != 0.0f || t[1] != 0.0f) && swimmerFitsAt(map_, pos.x + t[0], pos.y + t[1], kPawnRadius, pos.level) &&
+                    solidsClearFrom(map_, pos.x, pos.y, pos.x + t[0], pos.y + t[1], kPawnRadius, pos.level) &&
                     combat_->motion().bodiesClear(move->pawn, pos.x, pos.y, pos.x + t[0], pos.y + t[1], pos.level)) {
                     moveX = t[0];
                     moveY = t[1];
@@ -3887,6 +3926,16 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.sizeY = rect.sizeY;
             view.markedForDeconstruct = reg.all_of<MarkedForDeconstruct>(entity);
             view.noRepair = reg.all_of<NoRepair>(entity);
+            if (const Toppled* fallen = reg.try_get<Toppled>(entity)) {
+                view.toppled = true;
+                view.toppleNx = fallen->nx;
+                view.toppleNy = fallen->ny;
+                view.toppleEdge = fallen->edge;
+                view.toppleC = fallen->c;
+                view.toppleS = fallen->s;
+                view.toppledAt = fallen->step;
+                view.uprightMarked = reg.all_of<UprightMarked>(entity);
+            }
             view.unowned = reg.all_of<Unowned>(entity);
             if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
                 view.moving = true;

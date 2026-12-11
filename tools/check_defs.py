@@ -381,6 +381,57 @@ def check_hold_styles(defs_by_kind):
     return problems
 
 
+def solids_resolved(kind_defs, name, field_path):
+    """A field of a def, following its parents (a child's own value wins)."""
+    seen = set()
+    while name in kind_defs and name not in seen:
+        seen.add(name)
+        node = kind_defs[name][1]
+        for step in field_path.split("."):
+            node = node.get(step) if isinstance(node, dict) else None
+        if node is not None:
+            return node
+        name = kind_defs[name][1].get("parent")
+    return None
+
+
+def check_solid_shapes(defs_by_kind):
+    """docs/design/solids.md: every Solids def names a Things def and has sound hulls; every building with a model of its own
+    has a Solids def (its measured shape), so a new model is never left with only a rough box for walkers."""
+    things = defs_by_kind.get("Things", {})
+    solids = defs_by_kind.get("Solids", {})
+    problems = []
+    for name, (file, entry) in solids.items():
+        if name not in things:
+            problems.append(f"{file}: Solids '{name}' names no Things def")
+            continue
+        source = entry.get("source", "mesh")
+        if source not in ("mesh", "parts", "box", "none"):
+            problems.append(f"{file}: Solids '{name}' source must be mesh, parts, box or none")
+        hulls = entry.get("hulls", [])
+        if source == "mesh" and (not isinstance(hulls, list) or not hulls):
+            problems.append(f"{file}: Solids '{name}' from a mesh needs hulls")
+            continue
+        for i, hull in enumerate(hulls if isinstance(hulls, list) else []):
+            if not isinstance(hull, list) or len(hull) < 12 or len(hull) % 3 or not all(isinstance(v, (int, float)) for v in hull):
+                problems.append(f"{file}: Solids '{name}' hull {i} must be x, y, z corners (at least 4)")
+    for name, (file, entry) in things.items():
+        if entry.get("abstract") is True or name in solids:
+            continue
+        if solids_resolved(things, name, "category") != "Building" or not solids_resolved(things, name, "visual.mesh"):
+            continue
+        if solids_resolved(things, name, "thingClass") == "Building_Door" or solids_resolved(things, name, "visual.drawnBy"):
+            continue
+        if solids_resolved(things, name, "building.solid") is False or solids_resolved(things, name, "passability") == "Impassable":
+            continue  # no shape for walkers (an Impassable thing blocks its whole cells already)
+        if any(solids_resolved(things, name, f) for f in ("building.bridge", "building.climb", "building.fence", "trap", "building.floorPlan")):
+            continue
+        problems.append(f"{file}: Things '{name}' has a model but no Solids def: measure it on the PC with "
+                        f"-run=SolidShapes -Only={name} -Out=<repo>/data/defs/Solids/Solids.json (docs/design/solids.md), "
+                        f"or give it building.solid: false")
+    return problems
+
+
 def main() -> int:
     problems = []
     defs_by_kind = {}
@@ -436,6 +487,9 @@ def main() -> int:
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
         problems.extend(check_garment_cuts(defs_by_kind))
+
+    if CHECK_REFERENCES and "Solids" in defs_by_kind:
+        problems.extend(check_solid_shapes(defs_by_kind))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)

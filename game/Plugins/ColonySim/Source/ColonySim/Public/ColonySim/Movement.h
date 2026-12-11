@@ -43,11 +43,21 @@ COLONY_API float walkEffort(const Map& map, float x0, float y0, float x1, float 
 // ---- Straight lines --------------------------------------------------------------------------
 
 // True when a pawn of `radius` can stand with its centre at (x, y): every cell it overlaps is
-// walkable.
+// walkable, and no building's solid shape is in its way (docs/design/solids.md; against solids the body is
+// kSolidBodyShare of `radius`).
 COLONY_API bool pawnFitsAt(const Map& map, float x, float y, float radius, int level = 0);
+// The cells alone (pawnFitsAt without the solids).
+COLONY_API bool pawnFitsCells(const Map& map, float x, float y, float radius, int level = 0);
+// The solids alone, for a walker moving from (fromX, fromY) to (x, y): true when the body there overlaps no solid it didn't
+// already overlap where it was (a body inside a bed or knocked into a table walks out), leaving out the solids of
+// `ignoreA` and `ignoreB` (what its walk is for: the bed it lies down in, the furniture it climbs over on its route).
+COLONY_API bool solidsClearFrom(const Map& map, float fromX, float fromY, float x, float y, float radius, int level = 0,
+                                Entity ignoreA = kNoEntity, Entity ignoreB = kNoEntity);
 // True when a pawn can walk the straight line from (x0, y0) to (x1, y1) without touching a cell
 // it can't walk. The start itself isn't tested (a pawn already hugging a wall may leave it).
-COLONY_API bool straightWalkIsClear(const Map& map, float x0, float y0, float x1, float y1, float radius, int level = 0);
+// `solids` false tests the cells alone.
+COLONY_API bool straightWalkIsClear(const Map& map, float x0, float y0, float x1, float y1, float radius, int level = 0,
+                                    bool solids = true);
 
 // ---- Tree trunks -----------------------------------------------------------------------------
 // Trunks are solid posts (Map::trunkAt, docs/design/structure-damage.md "Trees in the way"): walkers steer round them.
