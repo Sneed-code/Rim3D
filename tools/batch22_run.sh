@@ -8,5 +8,5 @@ CODEX_MODEL=gpt-6.2-sol CODEX_EFFORT=high JOBS=4 nohup tools/codex_assets/run_co
   RugWoven RugRound RugRunner RugLarge WallTorchLamp Curtains PilotConsole ChemfuelTankSmall ChemfuelTankLarge \
   ThrusterSmall VacBarrier OxygenPump LiftFieldExtender SignalJammer LiftAnchor OrbitalScanner LiftPanel LiftCore \
   BlocksVoidstone ChunkVoidstone > batch22_codex.log 2>&1 &
-nohup python tools/polyhaven_models.py /c/Users/thill/OneDrive/Documents/ChatGPT/Models/Rim3D_Codex > batch22_polyhaven.log 2>&1 &
+nohup python tools/polyhaven_models.py C:/Users/thill/OneDrive/Documents/ChatGPT/Models/Rim3D_Codex > batch22_polyhaven.log 2>&1 &
 echo started
