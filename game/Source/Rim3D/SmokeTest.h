@@ -119,6 +119,7 @@ private:
 	void BuildFightsPhases();       // SmokeTestFights.cpp
 	void BuildHandsOnPhases();      // SmokeTestHandsOn.cpp
 	void BuildAnimalsPhases();      // SmokeTestAnimals.cpp
+	void BuildBreakagePhases();     // SmokeTestBreakage.cpp (every pre-broken building model blown up, before and after pictures)
 	void BuildMechsPhases();        // SmokeTestMechs.cpp (the war machines' strikes and ragdoll wrecks)
 	void BuildSkyPhases();          // SmokeTestSky.cpp
 	void BuildMeleePhases();        // SmokeTestMelee.cpp

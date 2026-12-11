@@ -604,6 +604,12 @@ FTransform UBuildingSubsystem::GetArtOffset(colony::DefId Def) const
 	return Look ? FTransform(FRotator(0.0, Look->ArtYaw, 0.0), Look->ArtAtCm) : FTransform::Identity;
 }
 
+float UBuildingSubsystem::GetArtScale(colony::DefId Def) const
+{
+	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;
+	return Look && Look->ArtMesh ? Look->ArtScale : 1.0f;
+}
+
 bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const
 {
 	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;

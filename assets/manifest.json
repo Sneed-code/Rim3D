@@ -251,6 +251,15 @@
       "installedTo": "assets/raw/fab/solar-rack/ (not in Git); tools/fab_prep.py makes assets/raw/power/SolarGenerator/, the GunArt commandlet /Game/Rim3D/Generated/Buildings/SolarGenerator",
       "usedFor": "the solar generator (two racks side by side on its 4 x 4 footprint)",
       "reinstall": "download solar_array_rack.blend from the Fab page above (pick the Personal licence, Download) into assets/raw/fab/solar-rack/; tools/update.py runs the power-models and power-art steps"
+    },
+    {
+      "name": "ambientCG inside materials of broken things (39 textures)",
+      "source": "ambientCG, https://ambientcg.com (ids in assets/breakage.json insides), 1K JPG",
+      "licence": "CC0 1.0",
+      "version": "as downloaded by tools/breakage/inside_textures.py",
+      "installedTo": "game/Content/ThirdParty/BreakInside/ (not in Git); the BreakArt commandlet makes /Game/Rim3D/Generated/Breakable/Materials/MI_Inside_*",
+      "usedFor": "the cracked faces of broken buildings (docs/design/breakage.md)",
+      "reinstall": "tools/update.py runs the break-inside-textures and breakables steps"
     }
   ]
 }
