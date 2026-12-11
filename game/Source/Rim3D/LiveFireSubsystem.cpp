@@ -24,11 +24,11 @@ namespace
 	TAutoConsoleVariable<float> GLiveNearM(TEXT("Fire.Live.NearM"), 20.0f, TEXT("Metres from the camera a fire runs at full detail (Fire.Live.NearRes)."));
 	TAutoConsoleVariable<float> GLiveMidM(TEXT("Fire.Live.MidM"), 60.0f, TEXT("Metres from the camera a fire runs at mid detail (Fire.Live.MidRes)."));
 	TAutoConsoleVariable<float> GLiveFarM(TEXT("Fire.Live.FarM"), 150.0f, TEXT("Metres from the camera a fire is live at all (Fire.Live.FarRes); beyond it, the old flames."));
-	TAutoConsoleVariable<int32> GLiveNearRes(TEXT("Fire.Live.NearRes"), 128, TEXT("Cells along the longest side of a near fire's simulation."));
-	TAutoConsoleVariable<int32> GLiveMidRes(TEXT("Fire.Live.MidRes"), 64, TEXT("Cells along the longest side of a mid-range fire's simulation."));
-	TAutoConsoleVariable<int32> GLiveFarRes(TEXT("Fire.Live.FarRes"), 32, TEXT("Cells along the longest side of a far fire's simulation."));
-	TAutoConsoleVariable<int32> GLiveMaxSims(TEXT("Fire.Live.MaxSims"), 40, TEXT("Live fire simulations at most; the farthest beyond it use the old flames."));
-	TAutoConsoleVariable<float> GLiveBudgetCells(TEXT("Fire.Live.BudgetCells"), 8.0f, TEXT("Millions of simulation cells at most across every live fire; over it, the farthest drop a tier at a time."));
+	TAutoConsoleVariable<int32> GLiveNearRes(TEXT("Fire.Live.NearRes"), 96, TEXT("Cells along the longest side of a near fire's simulation."));
+	TAutoConsoleVariable<int32> GLiveMidRes(TEXT("Fire.Live.MidRes"), 48, TEXT("Cells along the longest side of a mid-range fire's simulation."));
+	TAutoConsoleVariable<int32> GLiveFarRes(TEXT("Fire.Live.FarRes"), 24, TEXT("Cells along the longest side of a far fire's simulation."));
+	TAutoConsoleVariable<int32> GLiveMaxSims(TEXT("Fire.Live.MaxSims"), 32, TEXT("Live fire simulations at most; the farthest beyond it use the old flames."));
+	TAutoConsoleVariable<float> GLiveBudgetCells(TEXT("Fire.Live.BudgetCells"), 5.0f, TEXT("Millions of simulation cells at most across every live fire; over it, the farthest drop a tier at a time."));
 	TAutoConsoleVariable<float> GLiveBlockM(TEXT("Fire.Live.BlockM"), 3.0f, TEXT("Ground fire is gathered into blocks this many metres across, one simulation each."));
 	TAutoConsoleVariable<float> GLiveClaimSeconds(TEXT("Fire.Live.ClaimSeconds"), 0.8f, TEXT("Seconds a new simulation burns before the old flames under it stop (it needs a moment to catch)."));
 	TAutoConsoleVariable<float> GLiveTierHold(TEXT("Fire.Live.TierHold"), 1.5f, TEXT("Seconds a fire must want another tier before its simulation is swapped."));
@@ -208,6 +208,16 @@ bool ULiveFireSubsystem::AddBodyFire(AActor* Body, USceneComponent* AttachTo, FN
 		}
 	}
 	return false;
+}
+
+int32 ULiveFireSubsystem::GetSims() const
+{
+	int32 Count = 0;
+	for (const FSim& Sim : Sims)
+	{
+		Count += Sim.bDying ? 0 : 1;
+	}
+	return Count;
 }
 
 int32 ULiveFireSubsystem::GetSimsAt(ELiveFireTier Tier) const
@@ -441,7 +451,8 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 			FCandidate One;
 			One.Key = Pair.Key;
 			const FVector Extent = Want.Box.GetSize();
-			const float Width = FMath::Max(FMath::Max(Extent.X, Extent.Y) + 40.0f, 50.0f) * Scale * FMath::Clamp(0.7f + 0.3f * Want.Strength, 0.6f, 1.25f);
+			// At least a metre: a torch's or campfire's simulation scaled smaller hid its flame inside the stones (PC test 2026-12-11).
+			const float Width = FMath::Max(FMath::Max(Extent.X, Extent.Y) + 40.0f, 100.0f) * Scale * FMath::Clamp(0.7f + 0.3f * Want.Strength, 0.6f, 1.25f);
 			One.Size = FVector(Width, Width, FMath::Clamp(Width * HeightRatio, 120.0f, 900.0f));
 			const FVector Centre = Want.Box.GetCenter();
 			One.Location = FVector(Centre.X, Centre.Y, Want.Box.Min.Z + One.Size.Z * GLiveLift.GetValueOnGameThread());
@@ -521,7 +532,9 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 			Live->bWantedThisTick = true;
 			const FVector Had = Live->Domain.GetSize();
 			// A ground fire that spread well past its box (or burnt down to a fraction of it) gets a new one at once.
-			const bool bOutgrown = !One.bBody && (One.Size.X > Had.X * 1.3 || One.Size.X < Had.X * 0.5);
+			// (Restarts cost a fresh simulation while the old one burns out, so only for a real change: PC test 2026-12-11
+			// had half its simulations burning out in a spreading blaze.)
+			const bool bOutgrown = !One.bBody && (One.Size.X > Had.X * 1.6 || One.Size.X < Had.X * 0.35);
 			Live->TierChangeFor = One.Tier != Live->Tier ? Live->TierChangeFor + DeltaTime : 0.0f;
 			if (bOutgrown || Live->TierChangeFor > Hold)
 			{

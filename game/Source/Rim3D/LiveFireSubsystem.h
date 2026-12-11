@@ -60,7 +60,8 @@ public:
 	void ConfigureSim(UNiagaraComponent& Component, UNiagaraSystem& System, int32 Resolution) { SetUserParams(Component, System, Resolution, FVector::ZeroVector, nullptr); }
 
 	// --- For the smoke test (docs/design/smoke-tests.md "fire", "feel") ---
-	int32 GetSims() const { return Sims.Num(); }
+	/** Simulations burning a fire now (not the ones burning out). */
+	int32 GetSims() const;
 	int32 GetSimsAt(ELiveFireTier Tier) const;
 	int64 GetCells() const { return CellsInUse; }
 	int32 GetClaims() const { return ClaimsLastFrame; }
