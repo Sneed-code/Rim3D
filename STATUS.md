@@ -2,6 +2,18 @@
 
 Updated 2026-12-10.
 
+Pod landings redone as a reusable landing system (sneed, 2026-12-10; sim, data, Unreal; `landing-system.md`,
+`crash-landing.md`): **the pods come down one after another** (0.7 to 2.4 s apart, yours part way through), **scattered
+round the landing spot and facing every way** instead of one tidy row. **Nothing vanishes when the film ends**: each real
+pod appears the moment its falling stand-in touches down (the same model in the same place), the camera rises to watch the
+others land, then **glides into the overseer view as the clock starts** (no cut to black). **Re-entry is a live Niagara
+plasma sheath** on each heat shield (the NiagaraFluids moving fire, tunable from data) with the shield's glow, burning
+flakes shed off its rim and smoke trails lower down; the painted pink cone is gone. **The ground below is ready before the
+low shot** (horizon tiles built round where the camera will be, textures streamed) and **the map's edge line no longer
+shows in the film**. **The ramps are walkable**: the ramp and the pod's inside are open ground for pathing, people are drawn
+on the floor and down the slope. A new `Landings` def kind (CrashPods first) holds the vehicle, scatter, film timing, entry
+effects and sounds, so jump pods, drop pods and cargo pods can reuse all of it.
+
 Real collision and knock-overs (sneed, 2026-12-10: "all structures must have collision ... realistic on the shape of the
 object", "knocked over if you run into it ... a button to put it upright or reinstall it", "stuff needs weight too"; sim,
 Unreal, data, art step `solid-shapes`; `solids.md`): **every object is solid in its own shape**, for everyone and every
