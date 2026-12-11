@@ -14,6 +14,8 @@ public class Rim3DEditor : ModuleRules
 			"Core", "CoreUObject", "Engine", "UnrealEd", "AssetTools", "AssetRegistry",
 			"Json", "MeshDescription", "SkeletalMeshDescription", "StaticMeshDescription", "RigLogicModule", "MaterialEditor", "ImageCore", "RHI", "InterchangePipelines", "InterchangeCore", "ImageWrapper",
 			"Rim3D",
+			// SolidShapes: convex pieces from each building model (docs/design/solids.md), defs read through the sim.
+			"GeometryCore", "PhysicsCore", "ColonySim",
 		});
 		// PawnFaces: faces from the MetaHuman Creator presets, and its grooms (an editor-only plugin in Rim3D.uproject).
 		PrivateDependencyModuleNames.AddRange(new string[]

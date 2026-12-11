@@ -40,7 +40,7 @@ float JobSystem::pasteStock(Entity dispenser) const {
     float stock = 0.0f;
     for (const CellPos& cell : pasteSideCells(reg.get<Footprint>(dispenser).rect())) {
         const Entity hopper = map_.inBounds(cell) ? map_.buildingAt(cell) : kNoEntity;
-        if (hopper == kNoEntity || isHopper_[reg.get<Thing>(hopper).def.value] == 0 || reg.all_of<ConstructionSite>(hopper)) {
+        if (hopper == kNoEntity || isHopper_[reg.get<Thing>(hopper).def.value] == 0 || reg.all_of<ConstructionSite>(hopper) || reg.all_of<Toppled>(hopper)) {
             continue;
         }
         for (const Entity item : things_.itemsAt(cell)) {
@@ -82,7 +82,7 @@ Entity JobSystem::dispensePaste(Entity dispenser, CellPos cell) {
     for (const CellPos& side : pasteSideCells(reg.get<Footprint>(dispenser).rect())) {
         const Entity hopper = map_.inBounds(side) ? map_.buildingAt(side) : kNoEntity;
         if (needed <= 0.0f || hopper == kNoEntity || isHopper_[reg.get<Thing>(hopper).def.value] == 0 ||
-            reg.all_of<ConstructionSite>(hopper)) {
+            reg.all_of<ConstructionSite>(hopper) || reg.all_of<Toppled>(hopper)) {
             continue;
         }
         const std::vector<Entity> items = things_.itemsAt(side);
