@@ -36,6 +36,9 @@ struct FLandingFilm
 	float HighEndCm = 1200000.0f;
 	float HighSlant = 1.4f;
 	float HighSpread = 14.0f;
+	// How fast the high shot really moves in the world (0: the true plunge from HighTopCm to HighEndCm). The live plasma
+	// grid needs its gas to stream through it, so a few tens of metres a second.
+	float HighSpeedCm = 6000.0f;
 	float DipSeconds = 0.35f;
 	// The low shot: from LowHeightCm to the ground in FallSeconds; the debris from DebrisHeightCm.
 	float LowHeightCm = 120000.0f;

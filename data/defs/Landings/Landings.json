@@ -7,7 +7,7 @@
   "debris": "ShipChunk",
   "scatter": { "radiusM": 13, "gapCells": 2, "anyTurn": true },
   "film": {
-   "highSeconds": 5.0, "highTopKm": 42, "highEndKm": 12, "highSlant": 1.4, "highSpread": 14,
+   "highSeconds": 5.0, "highTopKm": 42, "highEndKm": 12, "highSlant": 1.4, "highSpread": 14, "highSpeedMps": 60,
    "dipSeconds": 0.35,
    "lowHeightM": 1200, "fallSeconds": 6.5, "debrisHeightM": 1600,
    "staggerSeconds": [0.7, 2.4], "mineShare": 0.4,

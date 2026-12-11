@@ -12,7 +12,7 @@ One def per kind of landing. The sim reads the top part, Unreal the rest.
 | `vehicle` | sim | the Things building that comes down (CrashPods: `DamagedPod`) |
 | `debris` | Unreal | a Things def that streaks in ahead as burning meteors (the ship chunks); empty for none |
 | `scatter.radiusM`, `gapCells`, `anyTurn` | sim | vehicles land at random within the radius of the landing spot (the first, the protagonist's, near the middle), at least `gapCells` open cells apart, each facing a random way |
-| `film.*` | Unreal | the descent: high shot (`highSeconds`, `highTopKm`, `highEndKm`, `highSlant`, `highSpread`), the dip, low shot (`lowHeightM`, `fallSeconds`, `debrisHeightM`), touchdowns `staggerSeconds` [min, max] apart with yours `mineShare` through the order, then `watchSeconds` watching and a `blendSeconds` glide into the overseer view |
+| `film.*` | Unreal | the descent: high shot (`highSeconds`, `highTopKm`, `highEndKm`, `highSlant`, `highSpread`, `highSpeedMps`: the shot's real world speed, slow so the live plasma grid can stream; 0 plays the true plunge), the dip, low shot (`lowHeightM`, `fallSeconds`, `debrisHeightM`), touchdowns `staggerSeconds` [min, max] apart with yours `mineShare` through the order, then `watchSeconds` watching and a `blendSeconds` glide into the overseer view |
 | `entry.*` | Unreal | the re-entry look: `plasmaSystem` (a Niagara system path, the live plasma sheath on each heat shield), `plasmaResolution`, `plasmaBoxM`, `shieldGlow`, `smokeTrail` (a BlastFx trail kind), `sparks`, `haze` |
 | `burn.*` | Unreal | braking jets: from `from` of the low fall, `jets` of them, their `trail` kind |
 | `impact.*`, `sounds.*` | Unreal | touchdown dirt and dust sizes, shake, the sound cues |

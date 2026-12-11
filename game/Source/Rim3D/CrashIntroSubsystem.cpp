@@ -114,6 +114,7 @@ void FLandingFilm::Read(const colony::Def& Def)
 	HighEndCm = IntroNumber(Def, "film.highEndKm", HighEndCm / 100000.0f) * 100000.0f;
 	HighSlant = IntroNumber(Def, "film.highSlant", HighSlant);
 	HighSpread = IntroNumber(Def, "film.highSpread", HighSpread);
+	HighSpeedCm = IntroNumber(Def, "film.highSpeedMps", HighSpeedCm / 100.0f) * 100.0f;
 	DipSeconds = IntroNumber(Def, "film.dipSeconds", DipSeconds);
 	LowHeightCm = IntroNumber(Def, "film.lowHeightM", LowHeightCm / 100.0f) * 100.0f;
 	FallSeconds = IntroNumber(Def, "film.fallSeconds", FallSeconds);
@@ -435,10 +436,23 @@ bool UCrashIntroSubsystem::InHighShot() const
 FVector UCrashIntroSubsystem::HighLocation(const FFaller& Faller, float U) const
 {
 	// Slowing a little as the air thickens; the formation wide up here, the ones landing later further back along the way.
-	const float Eased = 1.0f - FMath::Pow(1.0f - FMath::Clamp(U, 0.0f, 1.0f), 1.25f);
-	const float Height = FMath::Lerp(Film.HighTopCm, Film.HighEndCm, Eased);
 	const FVector Way = (Faller.From - Faller.Landed.GetLocation()).GetSafeNormal2D();
-	const FVector Across = Way * (Height * Film.HighSlant) + FVector(0.0, 0.0, Height);
+	FVector Across;
+	if (Film.HighSpeedCm > 0.0f)
+	{
+		// The live plasma sim (a fluid grid riding the shield) only works at a speed its gas can stream through the grid,
+		// not the real 6 km/s: the shot plays midway up at HighSpeedCm along the plunge. The camera looks back up along the
+		// wake into the sky, so the true speed is never missed.
+		const float Height = FMath::Lerp(Film.HighTopCm, Film.HighEndCm, 0.5f);
+		const FVector Plunge = (Way * Film.HighSlant + FVector(0.0, 0.0, 1.0)).GetSafeNormal();
+		Across = Way * (Height * Film.HighSlant) + FVector(0.0, 0.0, Height) - Plunge * (Film.HighSpeedCm * Film.HighSeconds * (FMath::Clamp(U, 0.0f, 1.0f) - 0.5f));
+	}
+	else
+	{
+		const float Eased = 1.0f - FMath::Pow(1.0f - FMath::Clamp(U, 0.0f, 1.0f), 1.25f);
+		const float Height = FMath::Lerp(Film.HighTopCm, Film.HighEndCm, Eased);
+		Across = Way * (Height * Film.HighSlant) + FVector(0.0, 0.0, Height);
+	}
 	const FVector Behind = Across.GetSafeNormal() * (Faller.Lag * 45000.0f);  // 450 m a second of lag
 	return Faller.Landed.GetLocation() + Faller.Spread * (Film.HighSpread - 1.0f) + Across + Behind;
 }
