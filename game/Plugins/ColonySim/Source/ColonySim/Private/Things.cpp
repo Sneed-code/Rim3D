@@ -1,4 +1,5 @@
 #include "ColonySim/Things.h"
+#include "ColonySim/Landings.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
@@ -230,6 +231,19 @@ void Things::placeFootprint(Entity thing, const CellRect& rect, const Footprint&
             map_.setFence(CellPos{x, y, rect.level}, fence);
         }
     }
+    // A solid building's floor and ramp people walk on (`walkOn.cells`, Landings.h: a landing pod's ramp and inside).
+    if (fenceDef != nullptr && passage == Passage::Blocked && fenceDef->count("walkOn.cells") > 0) {
+        for (int ly = 0; ly < footprint.sizeY; ++ly) {
+            for (int lx = 0; lx < footprint.sizeX; ++lx) {
+                if (walkOnCell(*fenceDef, lx, ly)) {
+                    const CellPos c = footprintCell(rect, footprint.sizeX, footprint.sizeY, footprint.rotation, lx, ly);
+                    if (rect.contains(c)) {
+                        map_.setBuilding(c, thing, Passage::Open, 0);
+                    }
+                }
+            }
+        }
+    }
 }
 
 GroundFit groundFitOf(const Def& d) {
@@ -317,9 +331,9 @@ bool Things::spawnAt(Entity thing, CellPos cell, Rot4 rot) {
             }
         }
     }
-    placeFootprint(thing, rect, *footprint);
     footprint->origin = cell;
     footprint->rotation = rot;
+    placeFootprint(thing, rect, *footprint);
     linkLevels(thing);
     attachSolid(thing);
     const Thing* built = registry_.try_get<Thing>(thing);
