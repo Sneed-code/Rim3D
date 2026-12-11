@@ -1,0 +1,218 @@
+{
+	"test": "buildings",
+	"status": "fail",
+	"durationSeconds": 205.72993839904666,
+	"errors": [
+		"buildings_items: moving parts missing /Game/Rim3D/Generated/Buildings/BiosculpterPod_Arms/SM_BiosculpterPod_Arms.SM_BiosculpterPod_Arms: run the codex-models and codex-art art steps",
+		"buildings_items: no mesh for Shuttle_Flyer: run python tools/placeholder_art.py, then the PlaceholderArt commandlet (assets/manifest.json)",
+		"buildings_blueprints: 1 plans were refused (its work spot ((134, 128)) must be free to stand on)",
+		"buildings_blueprints: 20 blueprints drawn, 21 placed",
+		"buildings_built: only 20 of 21 buildings were finished in 60 s"
+	],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "888x500",
+	"phases": [
+		{
+			"phase": "buildings_items",
+			"frames": 246,
+			"avgFps": 122.5647724784351,
+			"p95FrameMs": 7.5598025321960449,
+			"medianGameThreadMs": 5.5454998016357422,
+			"medianRenderThreadMs": 6.4930000305175781,
+			"medianGpuMs": 3.8543000221252441,
+			"actors": 0,
+			"screenshot": "buildings/buildings_items.png"
+		},
+		{
+			"phase": "buildings_stacks",
+			"frames": 295,
+			"avgFps": 146.94577189819594,
+			"p95FrameMs": 8.3169975280761719,
+			"medianGameThreadMs": 5.5447998046875,
+			"medianRenderThreadMs": 6.5211000442504883,
+			"medianGpuMs": 3.8612000942230225,
+			"actors": 0,
+			"screenshot": "buildings/buildings_stacks.png"
+		},
+		{
+			"phase": "buildings_blueprints",
+			"frames": 301,
+			"avgFps": 149.91829451757508,
+			"p95FrameMs": 7.4463000297546387,
+			"medianGameThreadMs": 5.4608001708984375,
+			"medianRenderThreadMs": 6.4520998001098633,
+			"medianGpuMs": 3.9418001174926758,
+			"actors": 0,
+			"screenshot": "buildings/buildings_blueprints.png"
+		},
+		{
+			"phase": "buildings_frames",
+			"frames": 4349,
+			"avgFps": 144.94270621074196,
+			"p95FrameMs": 8.34210205078125,
+			"medianGameThreadMs": 5.9296998977661133,
+			"medianRenderThreadMs": 6.6607999801635742,
+			"medianGpuMs": 3.9697000980377197,
+			"actors": 0,
+			"screenshot": "buildings/buildings_frames.png"
+		},
+		{
+			"phase": "buildings_built",
+			"frames": 3748,
+			"avgFps": 62.445703531626755,
+			"p95FrameMs": 21.202001571655273,
+			"medianGameThreadMs": 15.168499946594238,
+			"medianRenderThreadMs": 6.4011001586914062,
+			"medianGpuMs": 5.3172001838684082,
+			"actors": 0,
+			"screenshot": "buildings/buildings_built.png"
+		},
+		{
+			"phase": "buildings_inside",
+			"frames": 195,
+			"avgFps": 96.575941741118129,
+			"p95FrameMs": 12.746799468994141,
+			"medianGameThreadMs": 7.8157000541687012,
+			"medianRenderThreadMs": 9.8738002777099609,
+			"medianGpuMs": 5.4980001449584961,
+			"actors": 0,
+			"screenshot": "buildings/buildings_inside.png"
+		},
+		{
+			"phase": "buildings_roofed",
+			"frames": 218,
+			"avgFps": 108.46757609771625,
+			"p95FrameMs": 11.741597175598145,
+			"medianGameThreadMs": 7.051300048828125,
+			"medianRenderThreadMs": 8.6707000732421875,
+			"medianGpuMs": 5.1598000526428223,
+			"actors": 0,
+			"screenshot": "buildings/buildings_roofed.png"
+		},
+		{
+			"phase": "buildings_door",
+			"frames": 3538,
+			"avgFps": 141.47134686057694,
+			"p95FrameMs": 8.5968971252441406,
+			"medianGameThreadMs": 5.8296999931335449,
+			"medianRenderThreadMs": 6.9156999588012695,
+			"medianGpuMs": 4.8845000267028809,
+			"actors": 0,
+			"screenshot": "buildings/buildings_door.png"
+		},
+		{
+			"phase": "buildings_wreck",
+			"frames": 1221,
+			"avgFps": 152.47973832161966,
+			"p95FrameMs": 7.264897346496582,
+			"medianGameThreadMs": 5.6399002075195312,
+			"medianRenderThreadMs": 6.512199878692627,
+			"medianGpuMs": 5.1261000633239746,
+			"actors": 0,
+			"screenshot": "buildings/buildings_wreck.png"
+		},
+		{
+			"phase": "buildings_moving",
+			"frames": 142,
+			"avgFps": 140.84976455612394,
+			"p95FrameMs": 7.4572005271911621,
+			"medianGameThreadMs": 5.859799861907959,
+			"medianRenderThreadMs": 6.7631998062133789,
+			"medianGpuMs": 4.8158001899719238,
+			"actors": 0,
+			"screenshot": "buildings/buildings_moving.png"
+		},
+		{
+			"phase": "buildings_moving_later",
+			"frames": 143,
+			"avgFps": 141.63147240437004,
+			"p95FrameMs": 7.4768996238708496,
+			"medianGameThreadMs": 5.8076000213623047,
+			"medianRenderThreadMs": 6.720099925994873,
+			"medianGpuMs": 4.8151998519897461,
+			"actors": 0,
+			"screenshot": "buildings/buildings_moving_later.png"
+		},
+		{
+			"phase": "buildings_topple",
+			"frames": 364,
+			"avgFps": 145.20496115246763,
+			"p95FrameMs": 7.6097993850708008,
+			"medianGameThreadMs": 5.7171001434326172,
+			"medianRenderThreadMs": 6.7013998031616211,
+			"medianGpuMs": 4.6602001190185547,
+			"actors": 0,
+			"screenshot": "buildings/buildings_topple.png"
+		},
+		{
+			"phase": "buildings_b22_walls",
+			"frames": 144,
+			"avgFps": 143.02369181016317,
+			"p95FrameMs": 7.3303022384643555,
+			"medianGameThreadMs": 5.7407999038696289,
+			"medianRenderThreadMs": 6.6083998680114746,
+			"medianGpuMs": 4.3208999633789062,
+			"actors": 0,
+			"screenshot": "buildings/buildings_b22_walls.png"
+		},
+		{
+			"phase": "buildings_b22_decor",
+			"frames": 144,
+			"avgFps": 142.3403264756156,
+			"p95FrameMs": 7.4504985809326172,
+			"medianGameThreadMs": 5.6283001899719238,
+			"medianRenderThreadMs": 6.6378002166748047,
+			"medianGpuMs": 4.4092001914978027,
+			"actors": 0,
+			"screenshot": "buildings/buildings_b22_decor.png"
+		},
+		{
+			"phase": "buildings_b22_skyhull",
+			"frames": 133,
+			"avgFps": 132.46143838497548,
+			"p95FrameMs": 7.9943985939025879,
+			"medianGameThreadMs": 6.2322001457214355,
+			"medianRenderThreadMs": 7.148399829864502,
+			"medianGpuMs": 4.5047001838684082,
+			"actors": 0,
+			"screenshot": "buildings/buildings_b22_skyhull.png"
+		},
+		{
+			"phase": "buildings_b22_engine",
+			"frames": 124,
+			"avgFps": 122.26368384471543,
+			"p95FrameMs": 8.3409023284912109,
+			"medianGameThreadMs": 5.8954000473022461,
+			"medianRenderThreadMs": 7.799799919128418,
+			"medianGpuMs": 4.9159002304077148,
+			"actors": 0,
+			"screenshot": "buildings/buildings_b22_engine.png"
+		},
+		{
+			"phase": "buildings_new_sim",
+			"frames": 172,
+			"avgFps": 171.13385725656653,
+			"p95FrameMs": 5.9792027473449707,
+			"medianGameThreadMs": 3.9595999717712402,
+			"medianRenderThreadMs": 5.5829000473022461,
+			"medianGpuMs": 2.7379999160766602,
+			"actors": 0,
+			"screenshot": "buildings/buildings_new_sim.png"
+		}
+	],
+	"notes": [
+		"buildings_items: 458 defs name a mesh, 457 found",
+		"buildings_items: 25 defs with moving parts, 123 part meshes found",
+		"buildings_items: 37 items drawn as 192 instances in 35 components, 29 meshes, first build 11 chunk rebuilds, slowest 23.63 ms",
+		"buildings_stacks: a stack of 1 and a stack of 75 added 7 instances",
+		"buildings_blueprints: 20 blueprints drawn as ghosts, 41 meshes made",
+		"buildings_frames: 3 frames, 16 built, 17 blueprints at once, slowest chunk rebuild 23.63 ms",
+		"buildings_wreck: 1 wrecks drawn, 18 pieces settled, 18 lying now; 2 rubble layers on the west wall",
+		"buildings_moving: 16 moving parts drawn, 14 moved by a clip this frame",
+		"buildings_topple: 2 of 2 down in the sim, 2 falling when drawn, 0 still falling after 2.5 s, 2 with measured collision",
+		"buildings_b22_walls: 6 things, models missing: none",
+		"buildings_b22_decor: 12 things, models missing: none",
+		"buildings_b22_skyhull: 15 things, models missing: none",
+		"buildings_b22_engine: 0 things, models missing: none"
+	]
+}
