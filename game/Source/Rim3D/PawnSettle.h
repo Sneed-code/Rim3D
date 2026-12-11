@@ -4,6 +4,7 @@
 #include "Animation/AnimNodeBase.h"
 
 struct FSimPawnAnimInputs;
+struct FAnimInstanceProxy;
 
 /** What the settle layer did, for the smoke tests (USimPawnAnimInstance::GetStats). */
 struct FSimPawnSettleStats
@@ -33,6 +34,8 @@ struct FSimPawnSettleNode : public FAnimNode_Base
 	FAnimNode_Base* Source = nullptr;
 	/** The pawn's inputs as the proxy copied them this update (bHitLayer off = ragdoll or far: passes through). */
 	const FSimPawnAnimInputs* Inputs = nullptr;
+	/** Lists the montages active this update (any slot): given by the proxy, which alone may read its montage data. */
+	void (*ReadMontages)(const FAnimInstanceProxy& Proxy, TArray<TWeakObjectPtr<const UObject>, TInlineAllocator<4>>& Out) = nullptr;
 	FSimPawnSettleStats Stats;
 
 	virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;

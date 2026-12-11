@@ -4,7 +4,6 @@
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
-#include "Animation/AnimMontageEvaluationState.h"
 #include "BonePose.h"
 #include "HAL/IConsoleManager.h"
 
@@ -129,12 +128,9 @@ void FSimPawnSettleNode::Update_AnyThread(const FAnimationUpdateContext& Context
 	ComponentToWorld = Context.AnimInstanceProxy->GetComponentTransform();
 	// A montage that ends, or one that starts (any slot: the whole body's clips, the upper body's swings and reacts).
 	TArray<TWeakObjectPtr<const UObject>, TInlineAllocator<4>> Now;
-	for (const FMontageEvaluationState& State : Context.AnimInstanceProxy->GetMontageEvaluationData())
+	if (ReadMontages)
 	{
-		if (State.bIsActive && State.Montage.IsValid())
-		{
-			Now.AddUnique(State.Montage.Get());
-		}
+		ReadMontages(*Context.AnimInstanceProxy, Now);
 	}
 	bool bStarted = false;
 	bool bEnded = false;

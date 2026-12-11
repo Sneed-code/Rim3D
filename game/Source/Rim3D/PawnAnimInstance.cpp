@@ -4,6 +4,7 @@
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimMontageEvaluationState.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
@@ -763,6 +764,7 @@ protected:
 		HitLayer.Proxy = this;
 		Settle.Source = &UpperSlot;
 		Settle.Inputs = &Inputs;
+		Settle.ReadMontages = &FSimPawnAnimInstanceProxy::ReadActiveMontages;
 		UpperSlot.Source = &Slot;
 		UpperSlot.Proxy = this;
 		Slot.Source = &Upper;
@@ -788,6 +790,7 @@ protected:
 		}
 		Instance->Inputs.Kicks.Reset();
 		Inputs = Instance->Inputs;
+
 		Databases = Instance->Databases;
 		IdleLoop = Instance->IdleLoop;
 		CrouchIdle = Instance->CrouchIdle;
@@ -865,6 +868,18 @@ protected:
 
 public:
 	TArray<FSimPawnKick, TInlineAllocator<8>> PendingKicks;
+	/** The montages showing this update (any slot), for the settle layer: the montage data is the proxy's own. */
+	static void ReadActiveMontages(const FAnimInstanceProxy& Proxy, TArray<TWeakObjectPtr<const UObject>, TInlineAllocator<4>>& Out)
+	{
+		Out.Reset();
+		for (const FMontageEvaluationState& State : static_cast<const FSimPawnAnimInstanceProxy&>(Proxy).GetMontageEvaluationData())
+		{
+			if (State.bIsActive && State.Montage.IsValid())
+			{
+				Out.AddUnique(State.Montage.Get());
+			}
+		}
+	}
 	/** The locomotion's smoothed ground speed (cm/s), published each update for the upper-body slot's waist hold. */
 	float RecentSpeed = 0.0f;
 	/** Frames an upper-body swing on the move had its waist turn held back (PawnUpperMovingTwist), for the smokes. */
