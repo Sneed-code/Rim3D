@@ -1367,8 +1367,13 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		// A stowed weapon dual wielded in the left hand is drawn there (UpdateOffHandWeapon), not on its holster.
 		const bool bInOffHand = Slot < colony::kWeaponSlotCount && View.offhandItem != colony::kNoEntity && View.carriedItem[Slot] == View.offhandItem &&
 								Pawn.OffReady > 0.5f;
+		// A body glued on the back (pawn-carry.md, sneed 2026-12-10 "no gaps") lies where a slung weapon would be, the
+		// carrier's or its own: it is put away out of sight until the body is set down.
+		const bool bUnderCarried = (View.carryingPawn != colony::kNoEntity || View.carriedBy != colony::kNoEntity) && InHand <= 0.001f &&
+								   (Shown.HolsterPlace == static_cast<uint8>(WeaponHolster::EPlace::Back) ||
+									Shown.HolsterPlace == static_cast<uint8>(WeaponHolster::EPlace::BackCross));
 		const bool bHolsterHidden = (InHand <= 0.001f && (bPregame || (bYou ? Rim3DKeys::IsHideOwnHolsteredEnabled() : Rim3DKeys::IsHideOthersHolsteredEnabled()))) ||
-									bInOffHand;
+									bInOffHand || bUnderCarried;
 		Component->SetVisibility(bShow && !bPilaHidden && !bHolsterHidden);
 		// A glowing blade (the monosword's plasma) is lit while it is in the hands, out in the holster.
 		UpdateBladeGlow(Shown, bShow && Slot == InHands ? InHand : 0.0f, Size);
