@@ -505,7 +505,7 @@ Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {
     float bestDist = 0.0f;
     const float radiusSq = rules_.eatSpotRadius * rules_.eatSpotRadius;
     for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair)) {
+        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.all_of<Toppled>(chair)) {
             continue;
         }
         const CellRect rect = footprint.rect();
@@ -523,7 +523,7 @@ Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {
                 const CellPos around[4] = {{c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
                 for (const CellPos& n : around) {
                     const Entity building = map_.inBounds(n) ? map_.buildingAt(n) : kNoEntity;
-                    besideTable = besideTable || (building != kNoEntity && isTable_[reg.get<Thing>(building).def.value] != 0);
+                    besideTable = besideTable || (building != kNoEntity && isTable_[reg.get<Thing>(building).def.value] != 0 && !reg.all_of<Toppled>(building));
                 }
                 if (!besideTable || reservedByOther(JobTarget{kNoEntity, c}, pawn) ||
                     avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(from, c)) {
@@ -622,7 +622,8 @@ Entity JobSystem::bedOf(Entity pawn) const {
 // The cell of the bed that is `pawn`'s: its slot's cell, the i-th cell of the bed's footprint.
 bool JobSystem::bedSlotCell(Entity bed, Entity pawn, CellPos& out) const {
     const entt::registry& reg = things_.registry();
-    if (!things_.spawned(bed) || !reg.all_of<Bed, Footprint>(bed)) {
+    // A knocked-over bed is slept beside, not in (docs/design/solids.md).
+    if (!things_.spawned(bed) || !reg.all_of<Bed, Footprint>(bed) || reg.all_of<Toppled>(bed)) {
         return false;
     }
     const std::vector<Entity>& owners = reg.get<Bed>(bed).owners;
@@ -706,7 +707,7 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
     for (const auto [candidate, thing, owners, footprint] : reg.view<const Thing, const Bed, const Footprint>().each()) {
         const int slots = std::max(1, static_cast<int>(defs_.get(thing.def).integer("building.sleepingSlots", 1)));
         // A medical bed is for patients: nobody claims one to sleep in (RimWorld's rule).
-        if (static_cast<int>(owners.owners.size()) >= slots || !things_.spawned(candidate) || isMedical_[thing.def.value] != 0 ||
+        if (static_cast<int>(owners.owners.size()) >= slots || !things_.spawned(candidate) || reg.all_of<Toppled>(candidate) || isMedical_[thing.def.value] != 0 ||
             !sharable(owners)) {
             continue;
         }

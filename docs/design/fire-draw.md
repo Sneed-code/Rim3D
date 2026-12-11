@@ -1,5 +1,8 @@
 # Light and fire on screen
 
+**Since 2026-12-10 every fire in range is a live 3D simulation: see [live-fire.md](live-fire.md).** The flames below
+are what is drawn beyond its range and budget, and the embers, lights and burnt ground are still these.
+
 Code: `game/Source/Rim3D/FireSubsystem.*` (`UFireSubsystem`: lights, flames, embers, smoke, burning pawns, burnt ground
 and ash). Data: `glower.lift` and `visual.flame` in `data/defs/Things/BuildingsPowerClimate.json`. Smoke test:
 `fire` (`tools/smoke.ps1 -Test fire`). Task U14. Unreal side only; the sim ([light.md](light.md) E3, [fire.md](fire.md) E4)

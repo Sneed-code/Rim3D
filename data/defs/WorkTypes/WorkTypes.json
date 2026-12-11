@@ -51,7 +51,7 @@
     "defName": "Construction", "parent": "WorkTypeBase", "label": "construct", "naturalPriority": 800,
     "description": "Build, repair and take down buildings, and lay floors.",
     "relevantSkills": ["Construction"], "workTags": ["ManualSkilled", "Constructing"], "inPrototype": true,
-    "tasks": ["Repair", "MoveBuildings", "BuildRoofs", "RemoveRoofs", "ConstructFinishFrames", "ConstructDeliverResources", "Deconstruct", "RemoveFloor", "WindowWork", "Earthworks", "RearmTraps"]
+    "tasks": ["Repair", "MoveBuildings", "BuildRoofs", "RemoveRoofs", "ConstructFinishFrames", "ConstructDeliverResources", "Deconstruct", "RemoveFloor", "WindowWork", "Earthworks", "RearmTraps", "UprightBuildings"]
   },
   {
     "defName": "Growing", "parent": "WorkTypeBase", "label": "grow", "naturalPriority": 700,

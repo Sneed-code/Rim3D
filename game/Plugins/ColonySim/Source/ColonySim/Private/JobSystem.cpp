@@ -113,7 +113,8 @@ enum class JobStepKind : uint8_t {
     LimbRepairWork,   // mend the patient's artificial limb (MedicineJobs.cpp, artificial-limbs.md)
     FieldButcherWork,   // cut the corpse up where it lies (HuntJobs.cpp, hunting.md "Butchering in the field")
     FieldButcherFinish, // the meat and leather go into the bag (what doesn't fit drops) and the corpse is gone
-    UnloadTake          // take the job's stack out of the bag into the hands (HuntJobs.cpp)
+    UnloadTake,         // take the job's stack out of the bag into the hands (HuntJobs.cpp)
+    UprightWork       // stand the knocked-over building up (RepairJobs.cpp, solids.md)
 };
 
 constexpr JobStepKind kJobsWaitSteps[] = {JobStepKind::Wait};
@@ -165,6 +166,7 @@ constexpr JobStepKind kJobsHandleSteps[] = {JobStepKind::ApproachAnimal, JobStep
 constexpr JobStepKind kJobsExtinguishSteps[] = {JobStepKind::GotoTouch, JobStepKind::ExtinguishWork};
 constexpr JobStepKind kJobsRearmSteps[] = {JobStepKind::GotoTouch, JobStepKind::RearmWork};
 constexpr JobStepKind kJobsRepairSteps[] = {JobStepKind::GotoCell, JobStepKind::RepairWork};
+constexpr JobStepKind kJobsUprightSteps[] = {JobStepKind::GotoCell, JobStepKind::UprightWork};
 constexpr JobStepKind kJobsMoveSteps[] = {JobStepKind::GotoCell, JobStepKind::UninstallWork, JobStepKind::GotoCell, JobStepKind::InstallWork};
 constexpr JobStepKind kJobsFeedPrisonerSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::ApproachPrisoner,
                                                   JobStepKind::FeedWork};
@@ -268,6 +270,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::UnloadBag: return {kJobsUnloadBagSteps, static_cast<int>(std::size(kJobsUnloadBagSteps))};
         case JobType::RearmTrap: return {kJobsRearmSteps, static_cast<int>(std::size(kJobsRearmSteps))};
         case JobType::RepairBuilding: return {kJobsRepairSteps, static_cast<int>(std::size(kJobsRepairSteps))};
+        case JobType::UprightBuilding: return {kJobsUprightSteps, static_cast<int>(std::size(kJobsUprightSteps))};
         case JobType::MoveBuilding: return {kJobsMoveSteps, static_cast<int>(std::size(kJobsMoveSteps))};
         case JobType::AffectRoof: return {kJobsRoofSteps, static_cast<int>(std::size(kJobsRoofSteps))};
         case JobType::Party: return {kJobsPartySteps, static_cast<int>(std::size(kJobsPartySteps))};
@@ -311,6 +314,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::FieldButcherWork:
         case JobStepKind::RearmWork:
         case JobStepKind::RepairWork:
+        case JobStepKind::UprightWork:
         case JobStepKind::UninstallWork:
         case JobStepKind::InstallWork:
         case JobStepKind::PartyWork:
@@ -367,6 +371,7 @@ const char* jobTypeName(JobType type) {
         case JobType::Earthworks: return "Earthworks";
         case JobType::WindowWork: return "WindowWork";
         case JobType::RepairBuilding: return "RepairBuilding";
+        case JobType::UprightBuilding: return "UprightBuilding";
         case JobType::MoveBuilding: return "MoveBuilding";
         case JobType::AffectRoof: return "AffectRoof";
         case JobType::RepairLimb: return "RepairLimb";
@@ -774,6 +779,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             return 1;
         case JobType::RearmTrap:
         case JobType::RepairBuilding:
+        case JobType::UprightBuilding:
         case JobType::MoveBuilding:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
@@ -1781,6 +1787,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::RepairBuilding) {
         return failCheckRepair(pawn, job, why);
     }
+    if (job.type == JobType::UprightBuilding) {
+        return failCheckUpright(pawn, job, why);
+    }
     if (job.type == JobType::MoveBuilding) {
         return failCheckMove(pawn, job, why);
     }
@@ -1997,6 +2006,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return rearmWork(pawn, job, why);
         case JobStepKind::RepairWork:
             return repairWork(pawn, job, why);
+        case JobStepKind::UprightWork:
+            return uprightWork(pawn, job, why);
         case JobStepKind::UninstallWork:
             return uninstallWork(pawn, job, why);
         case JobStepKind::InstallWork:

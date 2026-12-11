@@ -24,6 +24,13 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "live-fire",
+      "what": "Live 3D fire: copies of Unreal's Niagara Fluids fire simulations, tuned for the game",
+      "inputs": ["assets/live_fire.json"],
+      "makes": ["game/Content/Rim3D/Generated/LiveFire"],
+      "run": [{"commandlet": "LiveFireArt", "args": ["-force"]}]
+    },
+    {
       "name": "fx-textures",
       "what": "Download the photographed burnt ground and the real fire and smoke renders the effects use (Poly Haven, Unity Labs, CC0)",
       "inputs": ["tools/fx_textures.py", "assets/fx_textures.json"],
@@ -463,6 +470,13 @@
       "raw": ["assets/raw/codex"],
       "makes": ["game/Content/Rim3D/Generated/Fx"],
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "solid-shapes",
+      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
+      "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
+      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {
       "name": "wet-look",
