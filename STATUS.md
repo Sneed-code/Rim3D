@@ -1,6 +1,15 @@
 # Status
 
-Updated 2026-12-10.
+Updated 2026-12-11.
+
+Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
+"Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:
+wall lamp, wall torch, three **paintings** (art), curtains, wall clock, mirror; **ceiling lights** that need a roof or ceiling
+(chandelier, ceiling lamp); a **couch**, ottoman and grandfather clock. Paintings, couch, lamps, clocks and mirror are free
+photoreal Poly Haven models; the rugs, torch and curtains are Codex. For the late-game **skyhull** and orbital platform:
+pilot console, small and large chemfuel tanks, small thruster, vac barrier, oxygen pump, lift field extender, signal jammer,
+lift anchor, orbital scanner (Codex) and the moving **lift engine** and **large thruster** (Neon), with lift panels, lift core
+and voidstone, four research projects; they are built and stand there, flying is not simulated yet.
 
 Carrying a body, glued (sneed, 2026-12-10; Unreal; `pawn-carry.md`): **a rescued or captured body rides back to back,
 glued to your back** (or to the outside of your jump pack): it is no longer a loose ragdoll held by a joint, which could

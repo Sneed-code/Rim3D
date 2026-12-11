@@ -1,5 +1,5 @@
 {
- "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator). Batch 18 (2026-12-03, docs/design/aircraft.md): the Neon kestrel gunship and jump pack and the Codex skyrider drone, prepped with their moving parts (turn none, origin kept: the vehicles' footprint centre on the ground, the pack's between the shoulder blades) and drawn by UAircraftSubsystem / the pawn's back prop; and 19 new Biotech, Royalty, Ideology and Anomaly things. Batch 20 (2026-12-06): the cruise missile (drawn standing on its launcher, nose first in flight, and lying as the CruiseMissileItem copy), the Neon cruise missile launcher with its erector and clamps, the Incinerator, the Neon tunnel wyrm and hive warrior, and 18 hive props (jelly combs, eggs, cocoons, resin, husks) with their slow idle sway as moving parts.",
+ "comment": "Codex models for buildings and items (docs/design/codex-models.md). 'prep' is read by tools/codex_prep.py (Blender: GLB from sneed's Rim3D_Codex folder -> assets/raw/codex/<Name>/, not in Git). 'buildings' is read by the GunArt commandlet (-List=assets/codex_art.json): each FBX is imported as one combined mesh, /Game/Rim3D/Generated/Buildings/<name>/SM_<name>, with M_GunPBR instances from the T_<slot>_* maps; the def's visual.mesh names it. The launchers' art is in assets/guns.json. A model with moving parts (the Neon ones, 'parts' in its prep entry) has one entry for its body and one per part, <Name>_<Part>, all in the same frame (docs/design/neon-assets.md). All numbers are ours. Batch 13: projectile models (arrows, rockets) and spent cases are prepped as kind 'gun' so the brief's frame stays (origin at the centre of mass, nose or mouth to +X); a Projectiles def's visual.mesh draws it in flight (UFightSubsystem arrows, UShooterFeelSubsystem rockets/shells/grenades) and UFightSubsystem loads the three cases by name. Batch 14: 25 new RimWorld things the game lacked (bedrolls, royal bed, thrones, instruments, braziers, drape, shelves, tool cabinet, landing beacon, 3x3 table, hoopstone, four IED traps, lavish meal, slag, agave fruit). Batch 17: projectile models drawn in flight for every gun (tracers, pellets, charge bolts, needle, slugs, shells): a material slot whose name ends in _Glow gets M_GunGlow (unlit, additive, two-sided, through the inverse exposure) instead of M_GunPBR, so the tracer streaks and plasma glow in daylight and fade to nothing at their edges; seven Biotech/Ideology/vanilla buildings (grave, mech gestator, subcore encoder, band node, toxifier generator, wastepack atomizer, sleep accelerator). Batch 18 (2026-12-03, docs/design/aircraft.md): the Neon kestrel gunship and jump pack and the Codex skyrider drone, prepped with their moving parts (turn none, origin kept: the vehicles' footprint centre on the ground, the pack's between the shoulder blades) and drawn by UAircraftSubsystem / the pawn's back prop; and 19 new Biotech, Royalty, Ideology and Anomaly things. Batch 20 (2026-12-06): the cruise missile (drawn standing on its launcher, nose first in flight, and lying as the CruiseMissileItem copy), the Neon cruise missile launcher with its erector and clamps, the Incinerator, the Neon tunnel wyrm and hive warrior, and 18 hive props (jelly combs, eggs, cocoons, resin, husks) with their slow idle sway as moving parts. Batch 22 (2026-12-11): rugs, wall torch, curtains, the skyhull/orbital parts (pilot console, chemfuel tanks, thrusters, vac barrier, oxygen pump, lift field extender, signal jammer, lift anchor, orbital scanner), lift panels/core, voidstone (Codex); the Neon lift engine and large thruster with their moving parts; and Poly Haven CC0 photoreal decor (paintings, couch, ottoman, chandelier, ceiling and wall lamps, clocks, mirror) fetched by tools/polyhaven_models.py. 'mount' (wall-mounted things and ceiling lights) places the model against the wall behind the cell or under the ceiling.",
  "prep": {
   "GrenadeLauncher": {
    "kind": "gun",
@@ -3770,6 +3770,350 @@
      0.34,
      0
     ]
+   }
+  },
+  "RugWoven": {
+   "kind": "building",
+   "def": "RugWoven",
+   "size": [
+    1.9,
+    2.9,
+    0.03
+   ]
+  },
+  "RugRound": {
+   "kind": "building",
+   "def": "RugRound",
+   "size": [
+    1.9,
+    1.9,
+    0.03
+   ]
+  },
+  "RugRunner": {
+   "kind": "building",
+   "def": "RugRunner",
+   "size": [
+    0.9,
+    2.9,
+    0.03
+   ]
+  },
+  "RugLarge": {
+   "kind": "building",
+   "def": "RugLarge",
+   "size": [
+    2.9,
+    3.9,
+    0.03
+   ]
+  },
+  "WallTorchLamp": {
+   "kind": "building",
+   "def": "WallTorchLamp",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "keepZ": true
+   }
+  },
+  "Curtains": {
+   "kind": "building",
+   "def": "Curtains",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "keepZ": true
+   }
+  },
+  "PilotConsole": {
+   "kind": "building",
+   "def": "PilotConsole",
+   "size": [
+    2,
+    3,
+    1.4
+   ]
+  },
+  "ChemfuelTankSmall": {
+   "kind": "building",
+   "def": "ChemfuelTankSmall",
+   "size": [
+    2,
+    2,
+    1.9
+   ]
+  },
+  "ChemfuelTankLarge": {
+   "kind": "building",
+   "def": "ChemfuelTankLarge",
+   "size": [
+    3,
+    3,
+    2.8
+   ]
+  },
+  "ThrusterSmall": {
+   "kind": "building",
+   "def": "ThrusterSmall",
+   "size": [
+    1,
+    2,
+    1.3
+   ]
+  },
+  "VacBarrier": {
+   "kind": "building",
+   "def": "VacBarrier",
+   "size": [
+    1,
+    0.5,
+    2.6
+   ],
+   "drop": [
+    "Film"
+   ]
+  },
+  "OxygenPump": {
+   "kind": "building",
+   "def": "OxygenPump",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "keepZ": true
+   }
+  },
+  "LiftFieldExtender": {
+   "kind": "building",
+   "def": "LiftFieldExtender",
+   "size": [
+    1,
+    1,
+    2.0
+   ]
+  },
+  "SignalJammer": {
+   "kind": "building",
+   "def": "SignalJammer",
+   "size": [
+    2,
+    2,
+    2.4
+   ]
+  },
+  "LiftAnchor": {
+   "kind": "building",
+   "def": "LiftAnchor",
+   "size": [
+    4,
+    4,
+    2.6
+   ]
+  },
+  "OrbitalScanner": {
+   "kind": "building",
+   "def": "OrbitalScanner",
+   "size": [
+    2,
+    2,
+    3.2
+   ]
+  },
+  "LiftPanel": {
+   "kind": "item",
+   "def": "LiftPanel",
+   "size": [
+    0.4,
+    0.3,
+    0.06
+   ]
+  },
+  "LiftCore": {
+   "kind": "item",
+   "def": "LiftCore",
+   "size": [
+    0.22,
+    0.22,
+    0.28
+   ]
+  },
+  "BlocksVoidstone": {
+   "kind": "item",
+   "def": "BlocksVoidstone",
+   "size": [
+    0.6,
+    0.45,
+    0.2
+   ]
+  },
+  "ChunkVoidstone": {
+   "kind": "item",
+   "def": "ChunkVoidstone",
+   "size": [
+    0.75,
+    0.6,
+    0.5
+   ]
+  },
+  "LiftEngine": {
+   "kind": "building",
+   "def": "LiftEngine",
+   "size": [
+    3,
+    3,
+    3.0
+   ],
+   "parts": [
+    "RingOuter",
+    "RingMiddle",
+    "RingInner",
+    "Core",
+    "Vane1",
+    "Vane2",
+    "Vane3",
+    "Vane4",
+    "Vane5",
+    "Vane6",
+    "Vane7",
+    "Vane8",
+    "Clamp1",
+    "Clamp2",
+    "Clamp3",
+    "Clamp4",
+    "Pump1",
+    "Pump2"
+   ]
+  },
+  "ThrusterLarge": {
+   "kind": "building",
+   "def": "ThrusterLarge",
+   "size": [
+    2,
+    2,
+    1.8
+   ],
+   "parts": [
+    "GimbalRing",
+    "Engine",
+    "ActuatorCylL",
+    "ActuatorRodL",
+    "ActuatorCylR",
+    "ActuatorRodR",
+    "Petal01",
+    "Petal02",
+    "Petal03",
+    "Petal04",
+    "Petal05",
+    "Petal06",
+    "Petal07",
+    "Petal08",
+    "Petal09",
+    "Petal10",
+    "Petal11",
+    "Petal12",
+    "Vane1",
+    "Vane2",
+    "Vane3",
+    "Vane4",
+    "Turbine"
+   ]
+  },
+  "PaintingHangingC": {
+   "kind": "building",
+   "def": "PaintingHangingC",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.35
+   }
+  },
+  "PaintingFancyA": {
+   "kind": "building",
+   "def": "PaintingFancyA",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.35
+   }
+  },
+  "PaintingFancyB": {
+   "kind": "building",
+   "def": "PaintingFancyB",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.2
+   }
+  },
+  "Couch": {
+   "kind": "building",
+   "def": "Couch",
+   "size": [
+    1.81,
+    0.82,
+    0.71
+   ]
+  },
+  "Ottoman": {
+   "kind": "building",
+   "def": "Ottoman",
+   "size": [
+    0.89,
+    0.62,
+    0.62
+   ]
+  },
+  "Chandelier": {
+   "kind": "building",
+   "def": "Chandelier",
+   "turn": "none",
+   "mount": {
+    "topZ": 2.95
+   }
+  },
+  "CeilingLamp": {
+   "kind": "building",
+   "def": "CeilingLamp",
+   "turn": "none",
+   "mount": {
+    "scale": 0.8,
+    "topZ": 2.95
+   }
+  },
+  "WallLamp": {
+   "kind": "building",
+   "def": "WallLamp",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.75
+   }
+  },
+  "GrandfatherClock": {
+   "kind": "building",
+   "def": "GrandfatherClock",
+   "size": [
+    0.63,
+    0.43,
+    2.19
+   ]
+  },
+  "WallClock": {
+   "kind": "building",
+   "def": "WallClock",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.85
+   }
+  },
+  "WallMirror": {
+   "kind": "building",
+   "def": "WallMirror",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.15
    }
   }
  },
@@ -9810,6 +10154,820 @@
     "fbx": "assets/raw/codex/LandingPod/LandingPod_LegW_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/LandingPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RugWoven",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RugWoven",
+    "fbx": "assets/raw/codex/RugWoven/RugWoven_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RugWoven",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RugRound",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RugRound",
+    "fbx": "assets/raw/codex/RugRound/RugRound_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RugRound",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RugRunner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RugRunner",
+    "fbx": "assets/raw/codex/RugRunner/RugRunner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RugRunner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RugLarge",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "RugLarge",
+    "fbx": "assets/raw/codex/RugLarge/RugLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RugLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WallTorchLamp",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "WallTorchLamp",
+    "fbx": "assets/raw/codex/WallTorchLamp/WallTorchLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallTorchLamp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Curtains",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "Curtains",
+    "fbx": "assets/raw/codex/Curtains/Curtains_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Curtains",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PilotConsole",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "PilotConsole",
+    "fbx": "assets/raw/codex/PilotConsole/PilotConsole_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PilotConsole",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChemfuelTankSmall",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChemfuelTankSmall",
+    "fbx": "assets/raw/codex/ChemfuelTankSmall/ChemfuelTankSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChemfuelTankSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChemfuelTankLarge",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChemfuelTankLarge",
+    "fbx": "assets/raw/codex/ChemfuelTankLarge/ChemfuelTankLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChemfuelTankLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterSmall",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ThrusterSmall",
+    "fbx": "assets/raw/codex/ThrusterSmall/ThrusterSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterSmall",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "VacBarrier",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "VacBarrier",
+    "fbx": "assets/raw/codex/VacBarrier/VacBarrier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VacBarrier",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OxygenPump",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OxygenPump",
+    "fbx": "assets/raw/codex/OxygenPump/OxygenPump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OxygenPump",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftFieldExtender",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "LiftFieldExtender",
+    "fbx": "assets/raw/codex/LiftFieldExtender/LiftFieldExtender_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftFieldExtender",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SignalJammer",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "SignalJammer",
+    "fbx": "assets/raw/codex/SignalJammer/SignalJammer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SignalJammer",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftAnchor",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "LiftAnchor",
+    "fbx": "assets/raw/codex/LiftAnchor/LiftAnchor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftAnchor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "OrbitalScanner",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "OrbitalScanner",
+    "fbx": "assets/raw/codex/OrbitalScanner/OrbitalScanner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OrbitalScanner",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftPanel",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "LiftPanel",
+    "fbx": "assets/raw/codex/LiftPanel/LiftPanel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftPanel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftCore",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "LiftCore",
+    "fbx": "assets/raw/codex/LiftCore/LiftCore_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "BlocksVoidstone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "BlocksVoidstone",
+    "fbx": "assets/raw/codex/BlocksVoidstone/BlocksVoidstone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BlocksVoidstone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ChunkVoidstone",
+   "credit": "Codex (our own model)",
+   "art": {
+    "name": "ChunkVoidstone",
+    "fbx": "assets/raw/codex/ChunkVoidstone/ChunkVoidstone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ChunkVoidstone",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_RingOuter",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_RingOuter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_RingMiddle",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_RingMiddle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_RingInner",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_RingInner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Core",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Core_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane1",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane2",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane3",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane4",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane5",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane5_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane6",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane6_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane7",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane7_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Vane8",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Vane8_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Clamp1",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Clamp1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Clamp2",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Clamp2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Clamp3",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Clamp3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Clamp4",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Clamp4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Pump1",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Pump1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "LiftEngine",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "LiftEngine_Pump2",
+    "fbx": "assets/raw/codex/LiftEngine/LiftEngine_Pump2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LiftEngine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_GimbalRing",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_GimbalRing_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Engine",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Engine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_ActuatorCylL",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_ActuatorCylL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_ActuatorRodL",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_ActuatorRodL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_ActuatorCylR",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_ActuatorCylR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_ActuatorRodR",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_ActuatorRodR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal01",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal01_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal02",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal02_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal03",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal03_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal04",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal04_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal05",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal05_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal06",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal06_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal07",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal07_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal08",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal08_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal09",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal09_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal10",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal10_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal11",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal11_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Petal12",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Petal12_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Vane1",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Vane1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Vane2",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Vane2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Vane3",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Vane3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Vane4",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Vane4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ThrusterLarge",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "ThrusterLarge_Turbine",
+    "fbx": "assets/raw/codex/ThrusterLarge/ThrusterLarge_Turbine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ThrusterLarge",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PaintingHangingC",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "PaintingHangingC",
+    "fbx": "assets/raw/codex/PaintingHangingC/PaintingHangingC_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PaintingHangingC",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PaintingFancyA",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "PaintingFancyA",
+    "fbx": "assets/raw/codex/PaintingFancyA/PaintingFancyA_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PaintingFancyA",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PaintingFancyB",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "PaintingFancyB",
+    "fbx": "assets/raw/codex/PaintingFancyB/PaintingFancyB_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PaintingFancyB",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Couch",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "Couch",
+    "fbx": "assets/raw/codex/Couch/Couch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Couch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Ottoman",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "Ottoman",
+    "fbx": "assets/raw/codex/Ottoman/Ottoman_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Ottoman",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Chandelier",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "Chandelier",
+    "fbx": "assets/raw/codex/Chandelier/Chandelier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Chandelier",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CeilingLamp",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "CeilingLamp",
+    "fbx": "assets/raw/codex/CeilingLamp/CeilingLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CeilingLamp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WallLamp",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "WallLamp",
+    "fbx": "assets/raw/codex/WallLamp/WallLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallLamp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "GrandfatherClock",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "GrandfatherClock",
+    "fbx": "assets/raw/codex/GrandfatherClock/GrandfatherClock_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GrandfatherClock",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WallClock",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "WallClock",
+    "fbx": "assets/raw/codex/WallClock/WallClock_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallClock",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WallMirror",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "WallMirror",
+    "fbx": "assets/raw/codex/WallMirror/WallMirror_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallMirror",
     "normalOpenGL": true
    }
   }

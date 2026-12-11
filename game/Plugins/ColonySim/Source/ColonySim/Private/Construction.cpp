@@ -560,6 +560,54 @@ std::string Construction::whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 r
     return why;
 }
 
+std::vector<CellPos> Construction::mountWallCells(const CellRect& rect, Rot4 rot) {
+    // Buildings face their front out of the footprint's high side when turned North (workSpotOf), so the wall is on the
+    // low side: south of it facing North, north facing South, west facing East, east facing West.
+    std::vector<CellPos> out;
+    const int maxX = rect.minX + rect.sizeX - 1;
+    const int maxY = rect.minY + rect.sizeY - 1;
+    switch (rot) {
+        case Rot4::North:
+            for (int x = rect.minX; x <= maxX; ++x) out.push_back(CellPos{x, rect.minY - 1, rect.level});
+            break;
+        case Rot4::South:
+            for (int x = rect.minX; x <= maxX; ++x) out.push_back(CellPos{x, maxY + 1, rect.level});
+            break;
+        case Rot4::East:
+            for (int y = rect.minY; y <= maxY; ++y) out.push_back(CellPos{rect.minX - 1, y, rect.level});
+            break;
+        case Rot4::West:
+            for (int y = rect.minY; y <= maxY; ++y) out.push_back(CellPos{maxX + 1, y, rect.level});
+            break;
+    }
+    return out;
+}
+
+std::string Construction::whyNotMounted(const Def& d, const CellRect& rect, Rot4 rot) const {
+    if (d.flag("building.wallMounted", false)) {
+        for (const CellPos& wall : mountWallCells(rect, rot)) {
+            bool solid = map_.inBounds(wall) && map_.passage(wall) == Passage::Blocked;  // a wall, rock or blocking building
+            if (const Entity planned = map_.inBounds(wall) && !solid ? buildingSiteAt(wall) : kNoEntity; planned != kNoEntity) {
+                solid = defs_.get(things_.registry().get<Thing>(planned).def).text("passability") == "Impassable";
+            }
+            if (!solid) {
+                return "it hangs on a wall (" + constructionCellText(wall) + " has none behind it)";
+            }
+        }
+    }
+    if (d.flag("building.hangsFromCeiling", false)) {
+        for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+            for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                const CellPos c{x, y, rect.level};
+                if (!map_.inBounds(c) || (map_.roof(c) == Roof::None && !map_.floorAbove(c))) {
+                    return "it hangs from a ceiling or roof (" + constructionCellText(c) + " is open to the sky)";
+                }
+            }
+        }
+    }
+    return {};
+}
+
 std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const {
     if (!buildable(def)) {
         return "that can't be built";
@@ -668,6 +716,9 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 }
             }
         }
+    }
+    if (const std::string why = whyNotMounted(d, rect, rot); !why.empty()) {
+        return why;
     }
     if (!upperFloor) {
         if (const std::string why = whyNotWorkSpot(def, rect, rot); !why.empty()) {

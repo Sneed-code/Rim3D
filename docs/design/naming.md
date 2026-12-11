@@ -100,6 +100,17 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | Skip (psycast) | `Skip` | jump | `Jump` |
 | ideoligion | | creed | |
 | gravship | | skyhull | |
+| grav (gravtech, grav engine, ...) | | lift (lift tech, lift engine, ...) | |
+| grav engine | | lift engine | `LiftEngine` |
+| grav field extender | | lift field extender | `LiftFieldExtender` |
+| grav anchor | | lift anchor | `LiftAnchor` |
+| gravlite panel | | lift panels | `LiftPanel` |
+| gravcore | | lift core | `LiftCore` |
+| vacstone blocks | | voidstone blocks | `BlocksVoidstone` |
+| vacstone chunk | | voidstone chunk | `ChunkVoidstone` |
+| Basic gravtech | | basic lift tech | `LiftTechBasic` |
+| Standard gravtech | | standard lift tech | `LiftTechStandard` |
+| Advanced gravtech | | advanced lift tech | `LiftTechAdvanced` |
 
 ### Narrators (RimWorld's storytellers)
 

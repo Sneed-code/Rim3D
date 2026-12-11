@@ -1,0 +1,1334 @@
+[
+ {
+  "defName": "RugWoven",
+  "parent": "BuildingBase",
+  "label": "woven rug",
+  "description": "A hand-woven flat rug in indigo, madder and ochre bands. Walk on it; it makes a room nicer. Furniture can't stand on it.",
+  "source": "ours (batch 22, sneed 2026-12-11: interior features)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RugWoven/SM_RugWoven.SM_RugWoven"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   2,
+   3
+  ],
+  "costs": {
+   "Cloth": 42
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 2419.2,
+   "flammability": 1.0,
+   "beauty": 15,
+   "mass": 1.3
+  },
+  "building": {
+   "rug": true
+  },
+  "ours": [
+   "costs: RimWorld carpet's 7 cloth a cell",
+   "stats",
+   "building.rug (nothing reads it yet: the hook for drawing rugs under furniture)"
+  ]
+ },
+ {
+  "defName": "RugRound",
+  "parent": "BuildingBase",
+  "label": "round rug",
+  "description": "A braided rag-and-jute rug coiled in a spiral. Walk on it; it makes a room nicer.",
+  "source": "ours (batch 22, sneed 2026-12-11: interior features)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RugRound/SM_RugRound.SM_RugRound"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "Cloth": 28
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 1612.8,
+   "flammability": 1.0,
+   "beauty": 10,
+   "mass": 0.8
+  },
+  "building": {
+   "rug": true
+  },
+  "ours": [
+   "costs: RimWorld carpet's 7 cloth a cell",
+   "stats",
+   "building.rug (nothing reads it yet: the hook for drawing rugs under furniture)"
+  ]
+ },
+ {
+  "defName": "RugRunner",
+  "parent": "BuildingBase",
+  "label": "hall runner",
+  "description": "A long knotted-pile runner for halls and bedsides. Walk on it; it makes a room nicer.",
+  "source": "ours (batch 22, sneed 2026-12-11: interior features)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RugRunner/SM_RugRunner.SM_RugRunner"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   3
+  ],
+  "costs": {
+   "Cloth": 21
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 1209.6,
+   "flammability": 1.0,
+   "beauty": 6,
+   "mass": 0.6
+  },
+  "building": {
+   "rug": true
+  },
+  "ours": [
+   "costs: RimWorld carpet's 7 cloth a cell",
+   "stats",
+   "building.rug (nothing reads it yet: the hook for drawing rugs under furniture)"
+  ]
+ },
+ {
+  "defName": "RugLarge",
+  "parent": "BuildingBase",
+  "label": "grand rug",
+  "description": "A big hand-knotted carpet with a central medallion, for a dining room, lounge or throne room.",
+  "source": "ours (batch 22, sneed 2026-12-11: interior features)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RugLarge/SM_RugLarge.SM_RugLarge"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   3,
+   4
+  ],
+  "costs": {
+   "Cloth": 84
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 4838.4,
+   "flammability": 1.0,
+   "beauty": 30,
+   "mass": 2.5
+  },
+  "building": {
+   "rug": true
+  },
+  "ours": [
+   "costs: RimWorld carpet's 7 cloth a cell",
+   "stats",
+   "building.rug (nothing reads it yet: the hook for drawing rugs under furniture)"
+  ]
+ },
+ {
+  "defName": "PaintingHangingC",
+  "parent": "BuildingBase",
+  "label": "framed photograph",
+  "description": "An old black-and-white photograph of a temple in a carved oval frame, hung on a wall. Art: made by an artist; the better the artist, the more it lifts the room. Needs a wall behind it.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PaintingHangingC/SM_PaintingHangingC.SM_PaintingHangingC"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 20,
+   "Cloth": 15
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 12960.0,
+   "flammability": 1.0,
+   "beauty": 25,
+   "mass": 3
+  },
+  "building": {
+   "art": true,
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats: half a small sculpture's beauty, its work x 0.5",
+   "building.wallMounted"
+  ]
+ },
+ {
+  "defName": "PaintingFancyA",
+  "parent": "BuildingBase",
+  "label": "landscape painting",
+  "description": "A gilded oil painting of a farmhouse in a wide valley, hung on a wall. Art: made by an artist; the better the artist, the more it lifts the room. Needs a wall behind it.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PaintingFancyA/SM_PaintingFancyA.SM_PaintingFancyA"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 20,
+   "Cloth": 15
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 12960.0,
+   "flammability": 1.0,
+   "beauty": 25,
+   "mass": 3
+  },
+  "building": {
+   "art": true,
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats: half a small sculpture's beauty, its work x 0.5",
+   "building.wallMounted"
+  ]
+ },
+ {
+  "defName": "PaintingFancyB",
+  "parent": "BuildingBase",
+  "label": "town painting",
+  "description": "An ornate gilded oil painting of an old town street, hung on a wall. Art: made by an artist; the better the artist, the more it lifts the room. Needs a wall behind it.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PaintingFancyB/SM_PaintingFancyB.SM_PaintingFancyB"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 20,
+   "Cloth": 15
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 12960.0,
+   "flammability": 1.0,
+   "beauty": 25,
+   "mass": 3
+  },
+  "building": {
+   "art": true,
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats: half a small sculpture's beauty, its work x 0.5",
+   "building.wallMounted"
+  ]
+ },
+ {
+  "defName": "Couch",
+  "parent": "BuildingBase",
+  "label": "couch",
+  "description": "A deep upholstered couch for two. Comfortable to sit on.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Couch/SM_Couch.SM_Couch"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Cloth": 80,
+   "WoodLog": 40
+  },
+  "fillPercent": 0.4,
+  "passability": "Standable",
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 160,
+   "workToBuild": 25920.0,
+   "beauty": 6,
+   "comfort": 0.8,
+   "flammability": 1.0,
+   "mass": 40
+  },
+  "building": {
+   "isSittable": true
+  },
+  "ours": [
+   "costs",
+   "stats: an armchair's comfort, its beauty and work for two seats"
+  ]
+ },
+ {
+  "defName": "Ottoman",
+  "parent": "BuildingBase",
+  "label": "ottoman",
+  "description": "A padded footstool that doubles as a low seat.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Ottoman/SM_Ottoman.SM_Ottoman"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Cloth": 25,
+   "WoodLog": 10
+  },
+  "fillPercent": 0.3,
+  "passability": "Standable",
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 4320.0,
+   "beauty": 2,
+   "comfort": 0.6,
+   "flammability": 1.0,
+   "mass": 8
+  },
+  "building": {
+   "isSittable": true
+  },
+  "ours": [
+   "costs",
+   "stats"
+  ]
+ },
+ {
+  "defName": "Chandelier",
+  "parent": "LampBase",
+  "label": "chandelier",
+  "description": "A brass chandelier hung from a ceiling or roof. Lights the room below. Needs power.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Chandelier/SM_Chandelier.SM_Chandelier"
+  },
+  "researchPrerequisite": "Electricity",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 40,
+   "Silver": 30,
+   "ComponentIndustrial": 1
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "stats": {
+   "maxHitPoints": 50,
+   "workToBuild": 1440.0,
+   "beauty": 12,
+   "mass": 12
+  },
+  "glower": {
+   "radius": 10.0,
+   "lift": 2.4,
+   "color": [
+    1.0,
+    0.86,
+    0.66
+   ]
+  },
+  "power": {
+   "consumption": 60
+  },
+  "building": {
+   "hangsFromCeiling": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.hangsFromCeiling"
+  ]
+ },
+ {
+  "defName": "CeilingLamp",
+  "parent": "LampBase",
+  "label": "ceiling lamp",
+  "description": "An industrial pendant lamp hung from a ceiling or roof. Needs power.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/CeilingLamp/SM_CeilingLamp.SM_CeilingLamp"
+  },
+  "researchPrerequisite": "Electricity",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "stats": {
+   "maxHitPoints": 35,
+   "workToBuild": 475.2,
+   "mass": 3
+  },
+  "glower": {
+   "radius": 7.54,
+   "lift": 2.0,
+   "color": [
+    0.95,
+    0.9,
+    0.75
+   ]
+  },
+  "power": {
+   "consumption": 30
+  },
+  "building": {
+   "hangsFromCeiling": true
+  },
+  "ours": [
+   "everything but the look is RimWorld's wall lamp (1.5): 15 steel, 330 ticks, 35 HP, 30 W, light 7.54",
+   "building.hangsFromCeiling"
+  ]
+ },
+ {
+  "defName": "WallLamp",
+  "parent": "LampBase",
+  "label": "wall lamp",
+  "description": "An electric lamp fixed to the side of a wall. Needs power.",
+  "source": "RimWorld wiki (Wall lamp, 1.5); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/WallLamp/SM_WallLamp.SM_WallLamp"
+  },
+  "researchPrerequisite": "Electricity",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "stats": {
+   "maxHitPoints": 35,
+   "workToBuild": 475.2,
+   "mass": 3
+  },
+  "glower": {
+   "radius": 7.54,
+   "lift": 1.95,
+   "color": [
+    0.95,
+    0.9,
+    0.75
+   ],
+   "back": 0.6
+  },
+  "power": {
+   "consumption": 30
+  },
+  "building": {
+   "wallMounted": true
+  },
+  "ours": [
+   "glower.lift, glower.color",
+   "building.wallMounted: ours takes the cell in front of the wall (RimWorld's takes none)",
+   "glower.back"
+  ],
+  "note": "Wiki-checked 2026-12-11: 15 steel, 330 ticks, 35 HP, 30 W (15 with advanced lights), light 7.54, electricity."
+ },
+ {
+  "defName": "WallTorchLamp",
+  "parent": "LampBase",
+  "label": "wall torch lamp",
+  "description": "A wood torch in an iron bracket on a wall. Burns wood, lights and slightly warms a room.",
+  "source": "RimWorld wiki (Wall torch lamp, 1.5)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/WallTorchLamp/SM_WallTorchLamp.SM_WallTorchLamp",
+   "sound": {
+    "loop": "Fire_Torch"
+   },
+   "flame": {
+    "lift": 2.05,
+    "size": 0.12
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 15
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "stats": {
+   "maxHitPoints": 50,
+   "workToBuild": 144.0,
+   "flammability": 0.0,
+   "mass": 3
+  },
+  "glower": {
+   "radius": 6.38,
+   "lift": 2.0,
+   "color": [
+    0.8,
+    0.55,
+    0.25
+   ],
+   "back": 0.45
+  },
+  "heatPusher": {
+   "heatPerSecond": 3.5,
+   "maxTemp": 23
+  },
+  "fuel": {
+   "item": "WoodLog",
+   "capacity": 20,
+   "perDay": 2.0
+  },
+  "building": {
+   "wallMounted": true
+  },
+  "ours": [
+   "visual.flame",
+   "glower.color",
+   "building.wallMounted: ours takes the cell in front of the wall",
+   "glower.back"
+  ],
+  "note": "Wiki-checked 2026-12-11: 15 wood, 100 ticks, 50 HP, wood 2/day (holds 20), light 6.38, heat 3.5/s to 23 C, standable."
+ },
+ {
+  "defName": "Curtains",
+  "parent": "BuildingBase",
+  "label": "curtains",
+  "description": "Heavy linen curtains on a wooden rod, hung on the inside of a wall or over a window.",
+  "source": "ours (batch 22, sneed 2026-12-11: interior features)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/Curtains/SM_Curtains.SM_Curtains"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Cloth": 30,
+   "WoodLog": 10
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 40,
+   "workToBuild": 1440.0,
+   "flammability": 1.0,
+   "beauty": 5,
+   "mass": 4
+  },
+  "building": {
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.wallMounted"
+  ]
+ },
+ {
+  "defName": "GrandfatherClock",
+  "parent": "BuildingBase",
+  "label": "grandfather clock",
+  "description": "A tall wooden pendulum clock. Makes a room nicer.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/GrandfatherClock/SM_GrandfatherClock.SM_GrandfatherClock"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 60,
+   "Steel": 20,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 7200.0,
+   "flammability": 1.0,
+   "beauty": 10,
+   "mass": 45
+  },
+  "ours": [
+   "costs",
+   "stats"
+  ]
+ },
+ {
+  "defName": "WallClock",
+  "parent": "BuildingBase",
+  "label": "wall clock",
+  "description": "A clock on a wall.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/WallClock/SM_WallClock.SM_WallClock"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 10,
+   "ComponentIndustrial": 1
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 30,
+   "workToBuild": 1440.0,
+   "flammability": 0.5,
+   "beauty": 3,
+   "mass": 1
+  },
+  "building": {
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.wallMounted"
+  ]
+ },
+ {
+  "defName": "WallMirror",
+  "parent": "BuildingBase",
+  "label": "wall mirror",
+  "description": "An ornate framed mirror hung on a wall.",
+  "source": "ours (batch 22); model: Poly Haven, CC0",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/WallMirror/SM_WallMirror.SM_WallMirror"
+  },
+  "researchPrerequisite": "ComplexFurniture",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 15,
+   "Silver": 20
+  },
+  "passability": "Standable",
+  "fillPercent": 0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 30,
+   "workToBuild": 2880.0,
+   "flammability": 0.5,
+   "beauty": 8,
+   "mass": 6
+  },
+  "building": {
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.wallMounted"
+  ]
+ },
+ {
+  "defName": "PilotConsole",
+  "parent": "BuildingBase",
+  "label": "pilot console",
+  "description": "Where a colonist flies the skyhull. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PilotConsole/SM_PilotConsole.SM_PilotConsole"
+  },
+  "researchPrerequisite": "LiftTechBasic",
+  "size": [
+   2,
+   3
+  ],
+  "costs": {
+   "Steel": 140,
+   "ComponentIndustrial": 3
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 150,
+   "workToBuild": 3600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "note": "Wiki-checked 2026-12-11: 2x3, 140 steel + 3 components, 2,500 ticks, 150 HP, beauty 0, Construction 4, basic gravtech; power from the grav engine."
+ },
+ {
+  "defName": "ChemfuelTankSmall",
+  "parent": "BuildingBase",
+  "label": "small chemfuel tank",
+  "description": "Stores 250 chemfuel for the skyhull's thrusters; bursts if shot up while full. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ChemfuelTankSmall/SM_ChemfuelTankSmall.SM_ChemfuelTankSmall"
+  },
+  "researchPrerequisite": "LiftTechBasic",
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "Steel": 120
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 200,
+   "workToBuild": 2880.0,
+   "flammability": 1.0,
+   "beauty": -10
+  },
+  "tank": {
+   "item": "Chemfuel",
+   "capacity": 250
+  },
+  "ours": [
+   "tank: data only, the sim doesn't fill or burst it yet"
+  ],
+  "note": "Wiki-checked 2026-12-11: 2x2, 120 steel, 2,000 ticks, 200 HP, beauty -10, 100% flammable, holds 250."
+ },
+ {
+  "defName": "ChemfuelTankLarge",
+  "parent": "BuildingBase",
+  "label": "large chemfuel tank",
+  "description": "Stores 750 chemfuel for the skyhull's thrusters; bursts if shot up while full. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ChemfuelTankLarge/SM_ChemfuelTankLarge.SM_ChemfuelTankLarge"
+  },
+  "researchPrerequisite": "LiftTechStandard",
+  "size": [
+   3,
+   3
+  ],
+  "costs": {
+   "Steel": 200
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 300,
+   "workToBuild": 4320.0,
+   "flammability": 1.0,
+   "beauty": -10
+  },
+  "tank": {
+   "item": "Chemfuel",
+   "capacity": 750
+  },
+  "ours": [
+   "tank: data only"
+  ],
+  "note": "Wiki-checked 2026-12-11: 3x3, 200 steel, 3,000 ticks, 300 HP, beauty -10, holds 750."
+ },
+ {
+  "defName": "ThrusterSmall",
+  "parent": "BuildingBase",
+  "label": "small thruster",
+  "description": "Pushes the skyhull across the world: +10 tiles of range each (up to four). Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterSmall/SM_ThrusterSmall.SM_ThrusterSmall"
+  },
+  "researchPrerequisite": "LiftTechBasic",
+  "size": [
+   1,
+   2
+  ],
+  "costs": {
+   "Steel": 180,
+   "ComponentIndustrial": 4
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 250,
+   "workToBuild": 14400.0,
+   "flammability": 0.0,
+   "beauty": -10
+  },
+  "note": "Wiki-checked 2026-12-11: 1x2, 180 steel + 4 components, 10,000 ticks, 250 HP, beauty -10, Construction 4."
+ },
+ {
+  "defName": "ThrusterLarge",
+  "parent": "BuildingBase",
+  "label": "large thruster",
+  "description": "Pushes the skyhull across the world: +16 tiles of range each (up to six). Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge/SM_ThrusterLarge.SM_ThrusterLarge",
+   "moving": {
+    "anims": "ThrusterLarge",
+    "parts": [
+     {
+      "part": "GimbalRing",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_GimbalRing/SM_ThrusterLarge_GimbalRing.SM_ThrusterLarge_GimbalRing"
+     },
+     {
+      "part": "Engine",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Engine/SM_ThrusterLarge_Engine.SM_ThrusterLarge_Engine"
+     },
+     {
+      "part": "ActuatorCylL",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_ActuatorCylL/SM_ThrusterLarge_ActuatorCylL.SM_ThrusterLarge_ActuatorCylL"
+     },
+     {
+      "part": "ActuatorRodL",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_ActuatorRodL/SM_ThrusterLarge_ActuatorRodL.SM_ThrusterLarge_ActuatorRodL"
+     },
+     {
+      "part": "ActuatorCylR",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_ActuatorCylR/SM_ThrusterLarge_ActuatorCylR.SM_ThrusterLarge_ActuatorCylR"
+     },
+     {
+      "part": "ActuatorRodR",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_ActuatorRodR/SM_ThrusterLarge_ActuatorRodR.SM_ThrusterLarge_ActuatorRodR"
+     },
+     {
+      "part": "Petal01",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal01/SM_ThrusterLarge_Petal01.SM_ThrusterLarge_Petal01"
+     },
+     {
+      "part": "Petal02",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal02/SM_ThrusterLarge_Petal02.SM_ThrusterLarge_Petal02"
+     },
+     {
+      "part": "Petal03",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal03/SM_ThrusterLarge_Petal03.SM_ThrusterLarge_Petal03"
+     },
+     {
+      "part": "Petal04",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal04/SM_ThrusterLarge_Petal04.SM_ThrusterLarge_Petal04"
+     },
+     {
+      "part": "Petal05",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal05/SM_ThrusterLarge_Petal05.SM_ThrusterLarge_Petal05"
+     },
+     {
+      "part": "Petal06",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal06/SM_ThrusterLarge_Petal06.SM_ThrusterLarge_Petal06"
+     },
+     {
+      "part": "Petal07",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal07/SM_ThrusterLarge_Petal07.SM_ThrusterLarge_Petal07"
+     },
+     {
+      "part": "Petal08",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal08/SM_ThrusterLarge_Petal08.SM_ThrusterLarge_Petal08"
+     },
+     {
+      "part": "Petal09",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal09/SM_ThrusterLarge_Petal09.SM_ThrusterLarge_Petal09"
+     },
+     {
+      "part": "Petal10",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal10/SM_ThrusterLarge_Petal10.SM_ThrusterLarge_Petal10"
+     },
+     {
+      "part": "Petal11",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal11/SM_ThrusterLarge_Petal11.SM_ThrusterLarge_Petal11"
+     },
+     {
+      "part": "Petal12",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Petal12/SM_ThrusterLarge_Petal12.SM_ThrusterLarge_Petal12"
+     },
+     {
+      "part": "Vane1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Vane1/SM_ThrusterLarge_Vane1.SM_ThrusterLarge_Vane1"
+     },
+     {
+      "part": "Vane2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Vane2/SM_ThrusterLarge_Vane2.SM_ThrusterLarge_Vane2"
+     },
+     {
+      "part": "Vane3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Vane3/SM_ThrusterLarge_Vane3.SM_ThrusterLarge_Vane3"
+     },
+     {
+      "part": "Vane4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Vane4/SM_ThrusterLarge_Vane4.SM_ThrusterLarge_Vane4"
+     },
+     {
+      "part": "Turbine",
+      "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge_Turbine/SM_ThrusterLarge_Turbine.SM_ThrusterLarge_Turbine"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "researchPrerequisite": "LiftTechStandard",
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "Steel": 220,
+   "BlocksVoidstone": 50,
+   "ComponentIndustrial": 6
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 500,
+   "workToBuild": 19008.0,
+   "flammability": 0.0,
+   "beauty": -10
+  },
+  "note": "Wiki-checked 2026-12-11: 2x2, 220 steel + 50 vacstone blocks + 6 components, 13,200 ticks, 500 HP, beauty -10, Construction 5."
+ },
+ {
+  "defName": "VacBarrier",
+  "parent": "BuildingBase",
+  "label": "vac barrier",
+  "description": "A powered air-tight film in a doorway: people walk through, air stays in. Goes in a wall like a door.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/VacBarrier/SM_VacBarrier.SM_VacBarrier"
+  },
+  "researchPrerequisite": "OrbitalTech",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 40,
+   "ComponentIndustrial": 2,
+   "LiftPanel": 2
+  },
+  "fillPercent": 0,
+  "passability": "Standable",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 2937.6,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "power": {
+   "consumption": 50
+  },
+  "building": {
+   "canPlaceOverWall": true
+  },
+  "ours": [
+   "building.canPlaceOverWall: goes over a wall like a door"
+  ],
+  "note": "Wiki-checked 2026-12-11: 1x1, 40 steel + 2 components + 2 gravlite panels, 2,040 ticks, 100 HP, 50 W, orbital tech. Air and vacuum are not simulated yet."
+ },
+ {
+  "defName": "OxygenPump",
+  "parent": "BuildingBase",
+  "label": "oxygen pump",
+  "description": "Fixed on a wall of a sealed room: fills it with air (orbital platform, skyhull).",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/OxygenPump/SM_OxygenPump.SM_OxygenPump"
+  },
+  "researchPrerequisite": "OrbitalTech",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 100,
+   "ComponentIndustrial": 2
+  },
+  "fillPercent": 0,
+  "passability": "Standable",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 2880.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "power": {
+   "consumption": 150
+  },
+  "building": {
+   "wallMounted": true
+  },
+  "ours": [
+   "stats.beauty",
+   "building.wallMounted: takes the cell in front of the wall"
+  ],
+  "note": "Wiki-checked 2026-12-11: 100 steel + 2 components, 2,000 ticks, 80 HP, 150 W (15 W idle), wall-mounted. Air is not simulated yet."
+ },
+ {
+  "defName": "LiftFieldExtender",
+  "parent": "BuildingBase",
+  "label": "lift field extender",
+  "description": "Built near the lift engine: stretches its field over 250 more cells of skyhull. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/LiftFieldExtender/SM_LiftFieldExtender.SM_LiftFieldExtender"
+  },
+  "researchPrerequisite": "LiftTechBasic",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "LiftCore": 1,
+   "LiftPanel": 35,
+   "ComponentIndustrial": 2,
+   "Steel": 80
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 200,
+   "workToBuild": 2160.0,
+   "flammability": 0.0,
+   "beauty": -10
+  },
+  "note": "Wiki-checked 2026-12-11 (grav field extender): 1 gravcore + 35 gravlite panels + 2 components + 80 steel, 1,500 ticks, 200 HP, beauty -10."
+ },
+ {
+  "defName": "SignalJammer",
+  "parent": "BuildingBase",
+  "label": "signal jammer",
+  "description": "Hides the skyhull's signature so it can come down at guarded stations. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SignalJammer/SM_SignalJammer.SM_SignalJammer"
+  },
+  "researchPrerequisite": "LiftTechStandard",
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "LiftCore": 1,
+   "Steel": 200,
+   "LiftPanel": 80,
+   "ComponentSpacer": 4
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 400,
+   "workToBuild": 720.0,
+   "flammability": 0.0,
+   "beauty": -10
+  },
+  "note": "Wiki-checked 2026-12-11: 1 gravcore + 200 steel + 80 gravlite panels + 4 advanced components, 500 ticks, 400 HP, beauty -10, Construction 8."
+ },
+ {
+  "defName": "LiftAnchor",
+  "parent": "BuildingBase",
+  "label": "lift anchor",
+  "description": "A ground machine that keeps the land from being torn up when the skyhull lifts off. Not built on the skyhull itself.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/LiftAnchor/SM_LiftAnchor.SM_LiftAnchor"
+  },
+  "researchPrerequisite": "LiftTechBasic",
+  "size": [
+   4,
+   4
+  ],
+  "costs": {
+   "Plasteel": 300,
+   "LiftPanel": 80,
+   "ComponentSpacer": 5
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 500,
+   "workToBuild": 54720.0,
+   "flammability": 0.0,
+   "beauty": -10
+  },
+  "note": "Wiki-checked 2026-12-11 (grav anchor): 4x4, 300 plasteel + 80 gravlite panels + 5 advanced components, 38,000 ticks, 500 HP, beauty -10."
+ },
+ {
+  "defName": "OrbitalScanner",
+  "parent": "BuildingBase",
+  "label": "orbital scanner",
+  "description": "An outdoor dish that looks for orbital sites the colony can fly to. Doesn't work under a roof.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/OrbitalScanner/SM_OrbitalScanner.SM_OrbitalScanner"
+  },
+  "researchPrerequisite": "OrbitalTech",
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "Steel": 180,
+   "ComponentIndustrial": 6,
+   "ComponentSpacer": 2
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 180,
+   "workToBuild": 14400.0,
+   "flammability": 0.0,
+   "beauty": -8
+  },
+  "power": {
+   "consumption": 500
+  },
+  "note": "Wiki-checked 2026-12-11: 2x2, 180 steel + 6 components + 2 advanced components, 10,000 ticks, 180 HP, 500 W, beauty -8, Construction 8. Finding sites is not simulated yet."
+ },
+ {
+  "defName": "LiftEngine",
+  "parent": "BuildingBase",
+  "label": "lift engine",
+  "description": "The heart of a skyhull: bends gravity round itself to lift everything on the skyhull's deck. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine/SM_LiftEngine.SM_LiftEngine",
+   "moving": {
+    "anims": "LiftEngine",
+    "parts": [
+     {
+      "part": "RingOuter",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_RingOuter/SM_LiftEngine_RingOuter.SM_LiftEngine_RingOuter"
+     },
+     {
+      "part": "RingMiddle",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_RingMiddle/SM_LiftEngine_RingMiddle.SM_LiftEngine_RingMiddle"
+     },
+     {
+      "part": "RingInner",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_RingInner/SM_LiftEngine_RingInner.SM_LiftEngine_RingInner"
+     },
+     {
+      "part": "Core",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Core/SM_LiftEngine_Core.SM_LiftEngine_Core"
+     },
+     {
+      "part": "Vane1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane1/SM_LiftEngine_Vane1.SM_LiftEngine_Vane1"
+     },
+     {
+      "part": "Vane2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane2/SM_LiftEngine_Vane2.SM_LiftEngine_Vane2"
+     },
+     {
+      "part": "Vane3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane3/SM_LiftEngine_Vane3.SM_LiftEngine_Vane3"
+     },
+     {
+      "part": "Vane4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane4/SM_LiftEngine_Vane4.SM_LiftEngine_Vane4"
+     },
+     {
+      "part": "Vane5",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane5/SM_LiftEngine_Vane5.SM_LiftEngine_Vane5"
+     },
+     {
+      "part": "Vane6",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane6/SM_LiftEngine_Vane6.SM_LiftEngine_Vane6"
+     },
+     {
+      "part": "Vane7",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane7/SM_LiftEngine_Vane7.SM_LiftEngine_Vane7"
+     },
+     {
+      "part": "Vane8",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Vane8/SM_LiftEngine_Vane8.SM_LiftEngine_Vane8"
+     },
+     {
+      "part": "Clamp1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Clamp1/SM_LiftEngine_Clamp1.SM_LiftEngine_Clamp1"
+     },
+     {
+      "part": "Clamp2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Clamp2/SM_LiftEngine_Clamp2.SM_LiftEngine_Clamp2"
+     },
+     {
+      "part": "Clamp3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Clamp3/SM_LiftEngine_Clamp3.SM_LiftEngine_Clamp3"
+     },
+     {
+      "part": "Clamp4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Clamp4/SM_LiftEngine_Clamp4.SM_LiftEngine_Clamp4"
+     },
+     {
+      "part": "Pump1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Pump1/SM_LiftEngine_Pump1.SM_LiftEngine_Pump1"
+     },
+     {
+      "part": "Pump2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine_Pump2/SM_LiftEngine_Pump2.SM_LiftEngine_Pump2"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Running",
+      "when": "running",
+      "loop": true
+     },
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "researchPrerequisite": "LiftTechStandard",
+  "size": [
+   3,
+   3
+  ],
+  "costs": {
+   "Plasteel": 400,
+   "LiftPanel": 120,
+   "LiftCore": 2,
+   "ComponentSpacer": 8
+  },
+  "fillPercent": 0.5,
+  "passability": "PassThroughOnly",
+  "designationCategory": "Ship",
+  "stats": {
+   "maxHitPoints": 800,
+   "workToBuild": 72000.0,
+   "flammability": 0.0,
+   "beauty": -10,
+   "marketValue": 2000
+  },
+  "ours": [
+   "costs, workToBuild: RimWorld's grav engine comes from a quest and can't be built"
+  ],
+  "note": "Wiki-checked 2026-12-11 (grav engine): 3x3, 800 HP, beauty -10, value 2,000."
+ },
+ {
+  "defName": "LiftPanel",
+  "parent": "ItemBase",
+  "label": "lift panels",
+  "description": "Light, rigid honeycomb panels that skyhulls and lift machines are built from.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/LiftPanel/SM_LiftPanel.SM_LiftPanel"
+  },
+  "stackLimit": 75,
+  "stats": {
+   "mass": 0.25,
+   "marketValue": 4
+  },
+  "note": "Wiki-checked 2026-12-11 (gravlite panel): 0.25 kg, 4 silver, stack 75; made at a fabrication bench from 1 plasteel + 5 vacstone blocks, 1,800 ticks, Crafting 8."
+ },
+ {
+  "defName": "LiftCore",
+  "parent": "ItemBase",
+  "label": "lift core",
+  "description": "A rare core salvaged from old skyhulls; lift field extenders and signal jammers need one.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/LiftCore/SM_LiftCore.SM_LiftCore"
+  },
+  "stackLimit": 5,
+  "stats": {
+   "mass": 5,
+   "marketValue": 1250
+  },
+  "note": "Wiki-checked 2026-12-11 (gravcore): 5 kg, 1,250 silver, stack 5; quest rewards only. Nothing gives it in our game yet."
+ },
+ {
+  "defName": "BlocksVoidstone",
+  "parent": "ItemBase",
+  "label": "voidstone blocks",
+  "description": "Cut blocks of a dense dark stone from orbital rock.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/BlocksVoidstone/SM_BlocksVoidstone.SM_BlocksVoidstone"
+  },
+  "stackLimit": 75,
+  "stats": {
+   "mass": 1,
+   "marketValue": 3
+  },
+  "ours": [
+   "stats: like other stone blocks"
+  ],
+  "note": "RimWorld's vacstone blocks. Not a building stuff here; orbital rock to cut it from isn't on any map yet."
+ },
+ {
+  "defName": "ChunkVoidstone",
+  "parent": "ChunkBase",
+  "label": "voidstone chunk",
+  "description": "A chunk of dense dark orbital rock. Cut into blocks at a stonecutter.",
+  "source": "RimWorld wiki (Odyssey)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ChunkVoidstone/SM_ChunkVoidstone.SM_ChunkVoidstone"
+  },
+  "stats": {
+   "mass": 25
+  }
+ }
+]
