@@ -11,7 +11,7 @@ public class Rim3DEditor : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "UnrealEd", "AssetTools", "AssetRegistry",
+			"Core", "CoreUObject", "Engine", "UnrealEd", "PhysicsUtilities", "AssetTools", "AssetRegistry",
 			"Json", "MeshDescription", "SkeletalMeshDescription", "StaticMeshDescription", "RigLogicModule", "MaterialEditor", "ImageCore", "RHI", "InterchangePipelines", "InterchangeCore", "ImageWrapper",
 			"Rim3D",
 		});
