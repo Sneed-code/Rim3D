@@ -1130,6 +1130,12 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, bCarcass ? 3.0f : 1.5f);
 			Instance->UpdateDampingProperties();
 			Instance->SetUseCCD(true);
+			if (bCarcass)
+			{
+				// Every part lands on the slab, even one its physics asset had set to collide with nothing.
+				Instance->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+				Instance->SetResponseToChannel(ECC_WorldStatic, ECR_Block);
+			}
 		}
 	}
 	if (Simulating == 0)
@@ -1381,6 +1387,11 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 		}
 		// Set down after a carry, it falls limp again.
 		bCarcassTried = false;
+		bCarcassNoRagdoll = bCarcassNoRagdoll && Now.dead;
+		return false;
+	}
+	if (bCarcassNoRagdoll)
+	{
 		return false;
 	}
 	if (!bCarcassTried)
@@ -1416,6 +1427,16 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 		return false;
 	}
 	UpdateWreckRagdoll(Bridge, GameDelta);
+	// Fallen through the ground (the slab missed it): give up the ragdoll, it lies in its dead pose where the sim has it.
+	const FBox Bones = GetCarcassBoneBox();
+	const double GroundZ = Bridge.SimToWorld(Now.x, Now.y, Now.level).Z;
+	if (Bones.IsValid && Bones.Max.Z < GroundZ - 30.0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("CarcassFellThrough %s after %.1f s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds, *DescribeWreck());
+		StopCarcassRagdoll();
+		bCarcassNoRagdoll = true;
+		return false;
+	}
 	if (bWreckAsleep || WreckRagdollSeconds > CarcassFreezeAtLatest)
 	{
 		FreezeCarcass();

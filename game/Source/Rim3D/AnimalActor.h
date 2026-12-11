@@ -224,11 +224,14 @@ private:
 	 */
 	void FreezeCarcass();
 	bool bCarcassFrozen = false;
+	/** Its ragdoll fell through the slab (seen 2026-12-11 for the deer and donkey models): it lies in its dead pose instead. */
+	bool bCarcassNoRagdoll = false;
 	FBox CarcassFrozenBox = FBox(ForceInit);
 public:
 	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
 	bool IsCarcassRagdoll() const { return bCarcass && (bWreckRagdoll || bCarcassFrozen); }
 	bool IsCarcassFrozen() const { return bCarcassFrozen; }
+	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;
 	FBox GetCarcassFrozenBox() const { return CarcassFrozenBox; }

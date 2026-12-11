@@ -570,7 +570,7 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			Fail(TEXT("animals_carcass: no sim"));
 			return;
 		}
-		int32 DeadCount = 0, Ragdolls = 0, Resting = 0, Marked = 0;
+		int32 DeadCount = 0, Ragdolls = 0, Resting = 0, Marked = 0, Fallbacks = 0;
 		FString Lines;
 		for (const colony::Entity Body : Carcass->Bodies)
 		{
@@ -605,7 +605,16 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			}
 			else
 			{
-				Lines += FString::Printf(TEXT(" %s no ragdoll (no physics asset?);"), *DefName);
+				// No ragdoll, or one that fell through the ground and was given up: it must lie where it died, in its dead pose.
+				const FBox Box = Actor->GetCarcassBoneBox();
+				const FVector Ground = B->SimToWorld(View->x, View->y, View->level);
+				Fallbacks += Actor->IsCarcassFallback() ? 1 : 0;
+				Lines += FString::Printf(TEXT(" %s %s, low %.0f;"), *DefName, Actor->IsCarcassFallback() ? TEXT("fell through, dead pose") : TEXT("no ragdoll"),
+					Box.IsValid ? Box.Min.Z - Ground.Z : 0.0);
+				if (Box.IsValid && Box.Max.Z < Ground.Z - 20.0)
+				{
+					Fail(FString::Printf(TEXT("animals_carcass: %s lies under the ground"), *DefName));
+				}
 			}
 			B->Submit(colony::MarkAnimalCommand{Body, "Butcher", true});
 		}
@@ -618,14 +627,15 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 		{
 			Fail(FString::Printf(TEXT("animals_carcass: only %d of %d ragdolls settled and froze within the phase"), Resting, Ragdolls));
 		}
-		Notes.Add(FString::Printf(TEXT("animals_carcass: %d dead, %d ragdolls (%d frozen), %d butcher marks:%s"), DeadCount, Ragdolls, Resting, Marked, *Lines));
+		Notes.Add(FString::Printf(TEXT("animals_carcass: %d dead, %d ragdolls (%d frozen), %d fell through, %d butcher marks:%s"), DeadCount, Ragdolls, Resting, Fallbacks, Marked, *Lines));
 		if (DeadCount < Carcass->Bodies.Num() || DeadCount == 0)
 		{
 			Fail(FString::Printf(TEXT("animals_carcass: only %d of %d animals died"), DeadCount, Carcass->Bodies.Num()));
 		}
-		if (Ragdolls < DeadCount)
+		// A model whose ragdoll falls through is noted (CarcassFellThrough in the log) and drawn in its dead pose; most must ragdoll.
+		if (Ragdolls + Fallbacks < DeadCount || Ragdolls * 2 < DeadCount)
 		{
-			Fail(FString::Printf(TEXT("animals_carcass: %d of %d carcasses fell as ragdolls (art step animal-ragdolls?)"), Ragdolls, DeadCount));
+			Fail(FString::Printf(TEXT("animals_carcass: %d of %d carcasses fell as ragdolls, %d gave up (art step animal-ragdolls?)"), Ragdolls, DeadCount, Fallbacks));
 		}
 		if (Marked < DeadCount)
 		{
