@@ -20,6 +20,7 @@ class Cover;
 class OuterLand;
 class Regions;
 class Rooms;
+class SolidLayer;
 
 // Placeholder terrain types until terrain defs are loaded from data/defs. Rock is solid until
 // it is mined (docs/design/mining.md), and leaves RoughStone: walkable, nothing grows on it.
@@ -508,6 +509,9 @@ public:
     Regions& regions();
     // Cover from the eight sides and line of sight (docs/design/cover.md).
     Cover& cover();
+    // What every building's model fills (docs/design/solids.md, Solids.h). Things keeps it up to date.
+    SolidLayer& solids() { return *solids_; }
+    const SolidLayer& solids() const { return *solids_; }
 
     // Hash of every layer, for determinism tests.
     uint64_t contentHash() const;
@@ -606,6 +610,7 @@ private:
     void refreshWallClimb(CellPos wall);
     std::unique_ptr<Regions> regions_;
     std::unique_ptr<Cover> cover_;
+    std::unique_ptr<SolidLayer> solids_;
     float river_;
     float marsh_;
     float hills_;

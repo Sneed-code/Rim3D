@@ -144,6 +144,8 @@ public:
     void setSolid(std::function<bool(Entity)> solid) { solid_ = std::move(solid); }
     // Whether a pawn can still be moved by its clip (false for the dead and, unless the clip says, the downed).
     void setAble(std::function<bool(Entity)> able) { able_ = std::move(able); }
+    // A swept body stopped by something solid (solids.md): the step's move (dx, dy), for knock-overs.
+    void setSolidHit(std::function<void(Entity, float, float)> hit) { solidHit_ = std::move(hit); }
     // A body's own radius in metres (a def's `race.bodyRadiusM`: a machine much wider than its weight says), or 0 for
     // the one from its weight (sneed 2026-12-03: "the robots are not solid objects ... I can walk through it").
     void setRadius(std::function<float(Entity)> radius) { radius_ = std::move(radius); }
@@ -241,6 +243,7 @@ private:
     std::function<float(Entity)> height_;
     std::function<bool(Entity)> solid_;
     std::function<bool(Entity)> able_;
+    std::function<void(Entity, float, float)> solidHit_;
     std::function<float(Entity)> radius_;
     std::function<float(Entity)> wreckRadius_;
     std::function<bool(Entity)> hasClips_;

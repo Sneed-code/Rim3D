@@ -5404,6 +5404,10 @@ void ASimPawnActor::StopRagdoll()
 	}
 	bRagdoll = false;
 	bRagdollCarried = false;
+	if (bRagdollGlued)
+	{
+		UnglueRagdoll();
+	}
 	Body->bPauseAnims = false;
 	if (UMakeHumanAnimInstance* Soft = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr)
 	{
@@ -5419,6 +5423,94 @@ void ASimPawnActor::StopRagdoll()
 	{
 		RagdollFloor->DestroyComponent();
 		RagdollFloor = nullptr;
+	}
+}
+
+bool ASimPawnActor::GlueRagdoll(USceneComponent* Parent, FName Bone)
+{
+	if (!bRagdoll || !Body || !Parent)
+	{
+		return false;
+	}
+	if (bRagdollGlued)
+	{
+		return true;
+	}
+	// Off the physics, kept as a body: its parts follow the drawn pose as kinematic bodies (ready to go limp again from
+	// it) and touch nothing.
+	Body->SetAllBodiesSimulatePhysics(false);
+	Body->SetSimulatePhysics(false);
+	Body->SetAllBodiesPhysicsBlendWeight(0.0f);
+	Body->bBlendPhysics = false;
+	Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+	// The animation runs again, so the pose given (SetGluedPose, through the recover blend) is drawn every frame.
+	Body->bPauseAnims = false;
+	Body->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Bone);
+	if (USimPawnAnimInstance* Anim = GetAnim())
+	{
+		Anim->Inputs.bHitLayer = false;
+	}
+	RecoverAge = -1.0f;
+	bRagdollGlued = true;
+	return true;
+}
+
+void ASimPawnActor::UnglueRagdoll()
+{
+	if (!bRagdollGlued)
+	{
+		return;
+	}
+	bRagdollGlued = false;
+	if (!Body)
+	{
+		return;
+	}
+	Body->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	if (USimPawnAnimInstance* Anim = GetAnim())
+	{
+		Anim->Inputs.RecoverBlend = 0.0f;
+		Anim->Inputs.RecoverPose.Reset();
+	}
+	if (!bRagdoll)
+	{
+		return;
+	}
+	Body->SetCollisionProfileName(TEXT("Ragdoll"));
+	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	Body->SetAllBodiesSimulatePhysics(true);
+	Body->SetAllBodiesPhysicsBlendWeight(1.0f);
+	Body->bBlendPhysics = true;
+	Body->bPauseAnims = true;
+	for (FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance())
+		{
+			Instance->SetLinearVelocity(FVector::ZeroVector, false);
+			Instance->SetAngularVelocityInRadians(FVector::ZeroVector, false);
+		}
+	}
+	Body->WakeAllRigidBodies();
+}
+
+void ASimPawnActor::SetGluedRelative(const FTransform& Relative)
+{
+	if (bRagdollGlued && Body)
+	{
+		Body->SetRelativeTransform(Relative);
+	}
+}
+
+void ASimPawnActor::SetGluedPose(const TArray<FTransform>& Local)
+{
+	if (!bRagdollGlued)
+	{
+		return;
+	}
+	if (USimPawnAnimInstance* Anim = GetAnim())
+	{
+		Anim->Inputs.RecoverPose = Local;
+		Anim->Inputs.RecoverBlend = 1.0f;
 	}
 }
 
