@@ -2,6 +2,7 @@
 #include "SmokeTest.h"
 
 #include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 
@@ -18,6 +19,8 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Solids.h"
+#include "ColonySim/Topple.h"
 
 #include <string>
 #include <vector>
@@ -835,7 +838,110 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 	MovingLater.Setup = []() {};
 	Phases.Add(MoveTemp(MovingLater));
 
-	// 7c. Batch 22 (docs/design/codex-models.md "Batch 22"): wall-mounted decor hung on the room's north and east walls
+	// 7c. Knock-overs (docs/design/solids.md): a chair and a standing lamp south of the room are knocked over; the sim has
+	// them lying, their models fall and lie still, their measured shapes are their physics collision, and stood up again
+	// they are drawn standing.
+	FPhase Topple;
+	Topple.Name = TEXT("buildings_topple");
+	Topple.WarmupSeconds = 0.3f;
+	Topple.MeasureSeconds = 2.5f;
+	Topple.ScreenshotAt = 2.0f;
+	const TSharedRef<TArray<colony::Entity>> Toppled = MakeShared<TArray<colony::Entity>>();
+	const TSharedRef<int32> FallingAtStart = MakeShared<int32>(0);
+	Topple.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		UBuildingSubsystem* Buildings = Drawn();
+		colony::Sim* Sim = SimOf();
+		if (!B || !Buildings || !Sim || !State->bRoomFound)
+		{
+			return;
+		}
+		const char* Defs[] = {"DiningChair", "StandingLamp"};
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const colony::Entity Thing = Sim->things().spawn(Defs[I], Cell(12 + 3 * I, RoomH + 3), 1, colony::Rot4::North);
+			if (Thing == colony::kNoEntity)
+			{
+				Fail(FString::Printf(TEXT("buildings_topple: no %s spawned"), UTF8_TO_TCHAR(Defs[I])));
+				continue;
+			}
+			Toppled->Add(Thing);
+		}
+		B->StepOnce();
+		for (const colony::Entity Thing : *Toppled)
+		{
+			if (!Sim->topple().push(Thing, 1.0f, 0.0f, 1.0e6f, static_cast<uint64_t>(B->GetCurrentSnapshot().steps), 5.0f))
+			{
+				Fail(TEXT("buildings_topple: a pushed chair or lamp didn't fall"));
+			}
+		}
+		B->StepOnce();
+		Buildings->Refresh();
+		*FallingAtStart = Buildings->GetFalling();
+		LookAt(Cell(13, RoomH + 3), 6.0, 160.0, 30.0, 0.0, 0.5f, 0.5f);
+		B->SetSpeed(1);
+	};
+	Topple.Verify = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		UBuildingSubsystem* Buildings = Drawn();
+		colony::Sim* Sim = SimOf();
+		if (!B || !Buildings || !Sim || !State->bRoomFound)
+		{
+			return;
+		}
+		B->SetSpeed(0);
+		int32 Down = 0;
+		int32 Solid = 0;
+		for (const colony::Entity Thing : *Toppled)
+		{
+			const colony::ThingView* View = B->GetCurrentSnapshot().find(Thing);
+			Down += View && View->toppled ? 1 : 0;
+			// Its model's physics collision: the measured pieces (the solid-shapes art step).
+			if (View)
+			{
+				const std::string Path = Sim->defs().get(View->def).text("visual.mesh");
+				const UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));
+				Solid += Mesh && Mesh->GetBodySetup() && Mesh->GetBodySetup()->AggGeom.ConvexElems.Num() > 0 ? 1 : 0;
+			}
+		}
+		Notes.Add(FString::Printf(TEXT("buildings_topple: %d of %d down in the sim, %d falling when drawn, %d still falling after 2.5 s, %d with measured collision"),
+			Down, Toppled->Num(), *FallingAtStart, Buildings->GetFalling(), Solid));
+		if (Down != Toppled->Num())
+		{
+			Fail(TEXT("buildings_topple: the snapshot doesn't have them knocked over"));
+		}
+		if (*FallingAtStart < 1)
+		{
+			Fail(TEXT("buildings_topple: nothing was drawn falling"));
+		}
+		if (Buildings->GetFalling() != 0)
+		{
+			Fail(TEXT("buildings_topple: a fall never ended"));
+		}
+		if (Solid != Toppled->Num())
+		{
+			Fail(TEXT("buildings_topple: a model has no measured collision (solid-shapes art step)"));
+		}
+		for (const colony::Entity Thing : *Toppled)
+		{
+			Sim->topple().upright(Thing);
+		}
+		B->StepOnce();
+		Buildings->Refresh();
+		for (const colony::Entity Thing : *Toppled)
+		{
+			const colony::ThingView* View = B->GetCurrentSnapshot().find(Thing);
+			if (View && View->toppled)
+			{
+				Fail(TEXT("buildings_topple: stood up, it is still down"));
+			}
+		}
+	};
+	Phases.Add(MoveTemp(Topple));
+
+	// 7d. Batch 22 (docs/design/codex-models.md "Batch 22"): wall-mounted decor hung on the room's north and east walls
 	// from inside, the rugs, couch and ceiling lights in the open, and the skyhull and orbital parts in a row (the Neon lift
 	// engine and large thruster move). Spawned built; each model is checked to be drawn as its own mesh.
 	const auto Batch22Phase = [=, this](const TCHAR* Name, TArray<TPair<FString, TPair<FIntPoint, colony::Rot4>>> Things, FIntPoint LookCell, double Distance, double Yaw, double Pitch)
