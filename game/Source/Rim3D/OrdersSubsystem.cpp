@@ -1504,7 +1504,9 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 		{
 			What = TEXT("here");
 		}
-		Line.Label = FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
+		// Clothes or armour lying there: put it on now, and keep it on whatever the outfit says (sneed 2026-12-11).
+		Line.Label = Option.task == colony::JobSystem::kWearTask ? FString::Printf(TEXT("Wear %s"), *What)
+			: FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
 		DraftMenu.Add(Line);
 	}
 	if (DraftMenu.IsEmpty())

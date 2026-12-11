@@ -3874,6 +3874,7 @@ void CombatSystem::drop(Entity pawn, Entity item) {
         }
     }
     reg.remove<EquippedBy>(item);
+    reg.remove<ForcedWear>(item);  // off the body: no longer the player's pick
     const Position* pos = reg.try_get<Position>(pawn);
     if (pos == nullptr || !things_.spawnAt(item, cellOf(*pos))) {
         if (beforeDestroy_) {

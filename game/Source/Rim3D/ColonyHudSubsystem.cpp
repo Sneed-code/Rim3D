@@ -79,14 +79,6 @@ namespace
 {
 	const TCHAR* const HudPrefsSection = TEXT("Rim3D.Hud");
 
-	// Mugshots (UpdateMugshots): a close-up of the face, straight on at eye height, rendered at 512 square.
-	constexpr int32 HudMugshotSize = 512;
-	constexpr float HudMugshotFov = 20.0f;       // degrees
-	constexpr float HudMugshotDistance = 85.0f;  // cm from the face: about 30 cm of head in the picture, chin to crown
-	constexpr double HudMugshotSettleSeconds = 3.0;  // a body's first seconds: its creator look, hair and face still settling
-	constexpr float HudMugshotHeadTolerance = 12.0f;  // degrees the head may be off level and off the body's forward for a kept picture
-	constexpr float HudMugshotLift = 2.0f;       // cm from the head bone up to the middle of the face (9 framed the forehead, PC 2026-11-26)
-
 	TAutoConsoleVariable<int32> GHudShowUi(
 		TEXT("Hud.UI"), 1, TEXT("1 shows the overseer's bottom bar, date box, hover readout and info window; 0 hides them."), ECVF_Default);
 
@@ -169,41 +161,6 @@ namespace
 		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Share * 100.0));
 	}
 
-	/** The things an apparel or look change touches, so a mugshot is remade when they change (and only then). The look is
-	 *  hashed by what it is: View.looks is only its place in this snapshot's list, which moves whenever anyone with a look
-	 *  arrives, leaves or dies (sneed 2026-12-03: "the mugshots update - it should not do this"). */
-	uint64 HudLookSignature(const colony::Snapshot& Snapshot, const colony::ThingView& View)
-	{
-		uint64 Hash = 1469598103934665603ull;
-		const auto Mix = [&Hash](uint64 Value) { Hash = (Hash ^ Value) * 1099511628211ull; };
-		const auto MixText = [&Mix](const std::string& Text)
-		{
-			for (const char C : Text)
-			{
-				Mix(static_cast<uint8>(C));
-			}
-			Mix(0xFFu);
-		};
-		if (View.looks >= 0 && static_cast<size_t>(View.looks) < Snapshot.looks.size())
-		{
-			const colony::PawnLooksView& Look = Snapshot.looks[static_cast<size_t>(View.looks)];
-			MixText(Look.creator);
-			MixText(Look.hairStyle);
-			MixText(Look.beard);
-			Mix(static_cast<uint64>(Look.female ? 1 : 2));
-			Mix(static_cast<uint64>(FMath::RoundToInt(Look.hair.r * 255.0f)) | (static_cast<uint64>(FMath::RoundToInt(Look.hair.g * 255.0f)) << 8) |
-				(static_cast<uint64>(FMath::RoundToInt(Look.hair.b * 255.0f)) << 16));
-			Mix(static_cast<uint64>(Look.tattoos.size() * 64 + Look.scars.size()));
-		}
-		Mix(static_cast<uint64>(View.severed) + 11);  // a lost limb or ear shows
-		for (uint32 Index = 0; Index < View.apparelCount; ++Index)
-		{
-			const colony::ApparelView& Piece = Snapshot.apparel[View.firstApparel + Index];
-			Hash = (Hash ^ static_cast<uint64>(Piece.def.value + 1)) * 1099511628211ull;
-		}
-		Hash = (Hash ^ static_cast<uint64>(View.hideGear ? 7 : 3)) * 1099511628211ull;
-		return Hash;
-	}
 }
 
 // ---- Setup -------------------------------------------------------------------------------------
@@ -252,15 +209,13 @@ void UColonyHudSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UColonyHudSubsystem::Deinitialize()
 {
+	ResetMugshots();
 	if (MugshotActor)
 	{
 		MugshotActor->Destroy();
 	}
 	MugshotActor = nullptr;
 	MugshotCapture = nullptr;
-	Mugshots.Reset();
-	MugshotTargets.Reset();
-	MugshotGreys.Reset();
 	Super::Deinitialize();
 }
 
@@ -759,9 +714,7 @@ void UColonyHudSubsystem::Tick(float DeltaTime)
 		RenamingAnimal = colony::kNoEntity;
 		PatientPicked = colony::kNoEntity;
 		AreaPicked = 0;
-		Mugshots.Reset();
-		MugshotTargets.Reset();
-		MugshotGreys.Reset();
+		ResetMugshots();
 	}
 	SendPendingNarrator(*Bridge);
 	// The main menu at launch: a plain start (no scenario on the command line), not in a smoke test (-NoMenu skips it).
@@ -1775,232 +1728,3 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	Rim3DKeys::DrawControlsPage(Scale);
 }
 
-// ---- Mugshots ----------------------------------------------------------------------------------
-
-UTexture* UColonyHudSubsystem::GetMugshot(colony::Entity Pawn) const
-{
-	const FMugshot* Found = Mugshots.Find(static_cast<uint32>(entt::to_integral(Pawn)));
-	return Found && Found->Target ? Found->Target.Get() : nullptr;
-}
-
-UTexture* UColonyHudSubsystem::GetMugshotGrey(colony::Entity Pawn)
-{
-	FMugshot* Found = Mugshots.Find(static_cast<uint32>(entt::to_integral(Pawn)));
-	if (!Found || !Found->Target)
-	{
-		return nullptr;
-	}
-	if (Found->Grey)
-	{
-		return Found->Grey.Get();
-	}
-	// Read the colour picture back once and keep a small grey copy (the bar draws it at about a fifth of its size, so 128
-	// square, box-filtered, is as sharp as the picture and never sparkles).
-	FTextureRenderTargetResource* Resource = Found->Target->GameThread_GetRenderTargetResource();
-	TArray<FColor> Pixels;
-	const int32 Size = Found->Target->SizeX;
-	if (!Resource || Size <= 0 || Found->Target->SizeY != Size || !Resource->ReadPixels(Pixels) || Pixels.Num() != Size * Size)
-	{
-		return Found->Target.Get();
-	}
-	const int32 Out = FMath::Min(128, Size);
-	const int32 Step = Size / Out;
-	TArray<FColor> Small;
-	Small.SetNumUninitialized(Out * Out);
-	for (int32 Y = 0; Y < Out; ++Y)
-	{
-		for (int32 X = 0; X < Out; ++X)
-		{
-			float Sum = 0.0f;
-			for (int32 DY = 0; DY < Step; ++DY)
-			{
-				for (int32 DX = 0; DX < Step; ++DX)
-				{
-					const FColor& P = Pixels[(Y * Step + DY) * Size + X * Step + DX];
-					Sum += 0.299f * P.R + 0.587f * P.G + 0.114f * P.B;
-				}
-			}
-			const uint8 Grey = static_cast<uint8>(FMath::Clamp(Sum / static_cast<float>(Step * Step), 0.0f, 255.0f));
-			Small[Y * Out + X] = FColor(Grey, Grey, Grey, 255);
-		}
-	}
-	UTexture2D* Texture = UTexture2D::CreateTransient(Out, Out, PF_B8G8R8A8);
-	if (!Texture || !Texture->GetPlatformData() || Texture->GetPlatformData()->Mips.IsEmpty())
-	{
-		return Found->Target.Get();
-	}
-	void* Data = Texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
-	FMemory::Memcpy(Data, Small.GetData(), Small.Num() * sizeof(FColor));
-	Texture->GetPlatformData()->Mips[0].BulkData.Unlock();
-	Texture->SRGB = true;
-	Texture->UpdateResource();
-	Found->Grey = Texture;
-	MugshotGreys.Add(Texture);
-	return Texture;
-}
-
-void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
-{
-	// One picture at most every few frames, and only in the overseer view where the colonist bar shows them.
-	const double Now = FPlatformTime::Seconds();
-	if (Now < NextMugshotCheck || !IsOverseerActive())
-	{
-		return;
-	}
-	NextMugshotCheck = Now + 0.25;
-	UWorld* World = GetWorld();
-	USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
-	if (!Pawns)
-	{
-		return;
-	}
-	const colony::Sim& Sim = *Bridge.GetSim();
-	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
-	for (const colony::ThingView& View : Snapshot.things)
-	{
-		if (View.category != colony::ThingCategory::Pawn || View.dead || View.faction != 1 || !Sim.colonistOf(View.id))
-		{
-			continue;
-		}
-		const uint32 Key = static_cast<uint32>(entt::to_integral(View.id));
-		const uint64 Signature = HudLookSignature(Snapshot, View);
-		FMugshot* Shot = Mugshots.Find(Key);
-		if (!Shot)
-		{
-			Shot = &Mugshots.Add(Key);
-			Shot->FirstSeen = Now;
-		}
-		if (Shot->Target && Shot->Signature == Signature && Shot->bSettled)
-		{
-			continue;
-		}
-		// Only from the front of an upright pawn: lying in bed or downed, the camera saw the back of the head (a grey shape in
-		// the bar, PC 2026-11-24). The old picture stays until they are up again.
-		// One who has never had a picture (asleep since the game began, sneed 2026-12-07: "when sleeping pawns dont show their
-		// mugshot, keep showing it") gets one now from in front of the face as it lies, and a proper one once up.
-		const bool bLying = View.posture == colony::PawnPosture::Lie || View.downed;
-		if (bLying && Shot->Target)
-		{
-			continue;
-		}
-		ASimPawnActor* Actor = Pawns->FindPawn(View.id);
-		if (!Actor)
-		{
-			continue;
-		}
-		// A good picture: standing still and upright (not bent over a job, mid-stride or mid-swing), with its MakeHuman body
-		// built a few seconds ago (hair and face settled). Until then a first stand-in is taken once the body has had
-		// HudMugshotSettleSeconds, and taken again when they stand still (sneed 2026-11-27: every portrait close, head on).
-		bool bStill = !bLying && View.posture == colony::PawnPosture::Stand && View.vx * View.vx + View.vy * View.vy <= 0.0004f &&
-			View.meleePhase == colony::MeleePhase::Ready && !View.meleeStunned;
-		// ... and the head up, looking straight ahead: one pose for every picture, Rusty's (sneed 2026-12-03: "Hawk's is
-		// bad, they are looking down"; she was bent over sowing, standing still). Within 12 degrees of level and of the body's
-		// forward, so a job's look down at the hands, or a glance aside, waits for a plain stand.
-		if (bStill)
-		{
-			const USkeletalMeshComponent* PoseMesh = Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody();
-			const int32 PoseHead = PoseMesh ? PoseMesh->GetBoneIndex(TEXT("head")) : INDEX_NONE;
-			if (PoseHead != INDEX_NONE && PoseMesh->GetSkeletalMeshAsset())
-			{
-				const FTransform RefHead = FAnimationRuntime::GetComponentSpaceTransformRefPose(PoseMesh->GetSkeletalMeshAsset()->GetRefSkeleton(), PoseHead);
-				const FQuat HeadWorld = PoseMesh->GetBoneQuaternion(TEXT("head"), EBoneSpaces::WorldSpace);
-				const FVector Ahead = Actor->GetActorForwardVector();
-				const FVector FaceInComponent = PoseMesh->GetComponentQuat().Inverse().RotateVector(Ahead);
-				const FVector Face = HeadWorld.RotateVector(RefHead.GetRotation().Inverse().RotateVector(FaceInComponent)).GetSafeNormal();
-				const float Level = FMath::Sin(FMath::DegreesToRadians(HudMugshotHeadTolerance));
-				bStill = FMath::Abs(Face.Z) <= Level && FVector::DotProduct(Face, Ahead) >= FMath::Cos(FMath::DegreesToRadians(HudMugshotHeadTolerance));
-			}
-		}
-		const bool bBuilt = Now - Shot->FirstSeen >= HudMugshotSettleSeconds && (Actor->GetMakeHumanMesh() || !Actor->GetBody() || Now - Shot->FirstSeen >= 4.0 * HudMugshotSettleSeconds);
-		if (!bBuilt || (Shot->Target && !bStill))
-		{
-			continue;
-		}
-		if (!MugshotActor)
-		{
-			FActorSpawnParameters Params;
-			Params.ObjectFlags |= RF_Transient;
-			MugshotActor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
-			if (!MugshotActor)
-			{
-				return;
-			}
-			MugshotCapture = NewObject<USceneCaptureComponent2D>(MugshotActor);
-			MugshotActor->SetRootComponent(MugshotCapture);
-			MugshotCapture->RegisterComponent();
-			MugshotCapture->bCaptureEveryFrame = false;
-			MugshotCapture->bCaptureOnMovement = false;
-			MugshotCapture->FOVAngle = HudMugshotFov;
-			MugshotCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
-			MugshotCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-			MugshotCapture->ShowFlags.SetAtmosphere(false);
-			MugshotCapture->ShowFlags.SetFog(false);
-			MugshotCapture->ShowFlags.SetMotionBlur(false);
-			// Lit by the world the pictures came out nearly black (night, indoors, and no eye adaptation history for a one-off
-			// capture, PC 2026-11-20): unlit, so a face reads the same at any hour.
-			MugshotCapture->ShowFlags.SetLighting(false);
-			MugshotCapture->ShowFlags.SetEyeAdaptation(false);
-		}
-		if (!Shot->Target)
-		{
-			UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(this);
-			Target->RenderTargetFormat = RTF_RGBA8;
-			// A mid grey-green backdrop, so dark hair still reads against it (on near-black it vanished, PC 2026-11-26).
-			Target->ClearColor = FLinearColor(0.16f, 0.19f, 0.19f, 1.0f);
-			// Mips: the portrait is drawn at about a fifth of the picture's size, which without them sparkles and looks
-			// pixelated (PC 2026-11-26).
-			Target->bAutoGenerateMips = true;
-			Target->MipsSamplerFilter = TF_Trilinear;
-			Target->InitAutoFormat(HudMugshotSize, HudMugshotSize);  // sharp at any portrait size (sneed 2026-11-26: "high res")
-			Target->UpdateResourceImmediate(true);
-			Shot->Target = Target;
-			MugshotTargets.Add(Target);
-		}
-		// A close-up straight in front of the face at eye height (sneed 2026-11-26: "close up camera infront of their face",
-		// not "a camera above their head"): the head bone is the top of the neck, so the face's middle is HudMugshotLift
-		// above it, and the camera stands level with it, near enough that the face fills the picture.
-		USkeletalMeshComponent* Mesh = Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody();
-		FVector Head = Actor->GetActorLocation() + FVector(0.0f, 0.0f, 160.0f * Actor->GetBodyScale());
-		if (Mesh && Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
-		{
-			Head = Mesh->GetBoneLocation(TEXT("head")) + FVector(0.0f, 0.0f, HudMugshotLift * Actor->GetBodyScale());
-		}
-		// Straight at the face (sneed 2026-11-25: front on, never whatever angle the head had turned to): the head bone's turn
-		// away from its bind pose carries the face's bind direction (the actor's forward) round with it; level, so a bowed
-		// head still gets a level, front-on picture.
-		FVector Forward = Actor->GetActorForwardVector();
-		const int32 HeadBone = Mesh ? Mesh->GetBoneIndex(TEXT("head")) : INDEX_NONE;
-		if (HeadBone != INDEX_NONE && Mesh->GetSkeletalMeshAsset())
-		{
-			const FTransform RefHead = FAnimationRuntime::GetComponentSpaceTransformRefPose(Mesh->GetSkeletalMeshAsset()->GetRefSkeleton(), HeadBone);
-			const FQuat HeadWorld = Mesh->GetBoneQuaternion(TEXT("head"), EBoneSpaces::WorldSpace);
-			const FVector FaceInComponent = Mesh->GetComponentQuat().Inverse().RotateVector(Actor->GetActorForwardVector());
-			FVector Face = HeadWorld.RotateVector(RefHead.GetRotation().Inverse().RotateVector(FaceInComponent));
-			if (!bLying)
-			{
-				Face.Z = 0.0f;
-			}
-			if (Face.Normalize())
-			{
-				Forward = Face;
-			}
-		}
-		const FVector Eye = Head + Forward * (HudMugshotDistance * Actor->GetBodyScale());
-		MugshotActor->SetActorLocationAndRotation(Eye, (Head - Eye).Rotation());
-		MugshotCapture->ShowOnlyActors.Reset();
-		MugshotCapture->ShowOnlyActors.Add(Actor);
-		TArray<AActor*> Attached;
-		Actor->GetAttachedActors(Attached, true, true);
-		for (AActor* Child : Attached)
-		{
-			MugshotCapture->ShowOnlyActors.Add(Child);
-		}
-		MugshotCapture->TextureTarget = Shot->Target;
-		MugshotCapture->CaptureScene();
-		Shot->Signature = Signature;
-		Shot->MadeAt = Now;
-		Shot->bSettled = bStill;
-		++Stats.MugshotsMade;
-		return;  // one a check
-	}
-}

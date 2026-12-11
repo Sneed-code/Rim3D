@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-10.
+Updated 2026-12-11.
 
 Carrying a body, glued (sneed, 2026-12-10; Unreal; `pawn-carry.md`): **a rescued or captured body rides back to back,
 glued to your back** (or to the outside of your jump pack): it is no longer a loose ragdoll held by a joint, which could
@@ -10,6 +10,14 @@ touching at the shoulders); then it holds dead still. Its arms hang back over yo
 at your chest; its legs hang down by gravity with bent knees, kept off your back, hips and hands even when you lean into
 a sprint; its head lolls forward and aside so its hair stays off your face; only legs and head swing a little. Slung weapons are put away while you carry. New smoke test `carry` (walk, run, sprint, turn, strafe,
 with and without a jump pack, pictures from five sides).
+
+Mugshots, Alt labels, Wear, taking down (sneed, 2026-12-11; sim, Unreal; `ui-layout.md` "Colonists", "Item labels and
+taking things down"): **colonist bar mugshots come from a photo double**, never the living pawn: a copy built from the
+colonist's looks and clothes stands still in one neutral pose in a studio under the map, under its own fixed lights,
+photographed straight on; taken again only when looks or clothes change, and a blank picture is never shown. **Hold Alt**
+in the overseer view to label every item lying about. **Wear ...** in a selected colonist's right-click menu on clothes
+puts them on and the outfit leaves them on (forced apparel, saved). **Deconstructing** takes hit points off as the work
+goes (red bar, rising numbers) and the building falls to pieces at the end, as a destroyed one does.
 
 Photoreal effects, smoke screens, bow nock (sneed, 2026-12-10; sim, data, Unreal, art steps `fx-textures`, `blast-art`;
 `blast-draw.md`, `gas.md`, `bows.md`): **fire, fireballs and smoke are real fluid-simulation renders** (Unity Labs' free

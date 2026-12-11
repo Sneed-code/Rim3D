@@ -123,6 +123,10 @@ struct Durability {
 // Worn by a human as they died: taints the clothes for good (RimWorld wiki, "Tainted").
 struct Tainted {};
 
+// On a worn piece the player told the pawn to put on ("Wear" in the right-click menu, sneed 2026-12-11; RimWorld's forced
+// apparel): the outfit never takes it off, puts it in the bag or swaps it for something better. Goes when it comes off.
+struct ForcedWear {};
+
 // On a downed or dead pawn the player wants stripped of its clothes and weapon; a colonist with Hauling
 // work does it.
 struct StripMark {};

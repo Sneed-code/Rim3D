@@ -5,6 +5,7 @@
 
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/Paths.h"
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
@@ -20,6 +21,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -166,6 +168,143 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Notes.Add(FString::Printf(TEXT("hud_bar: %d colonists, bar drawn %d frames"), State->Colonists.Num(), Hud()->GetStats().BarFrames));
 	};
 	Phases.Add(MoveTemp(Setup));
+
+	// 1b. Mugshots (sneed 2026-12-11): every colonist gets a front-on picture of its photo double, with the game running
+	// (colonists walking, working, sleeping), and none is taken again while nothing about their looks or clothes changes.
+	const auto SaveShots = [=, this](const TCHAR* Folder)
+	{
+		return Hud()->SaveMugshots(FPaths::ProjectSavedDir() / TEXT("Smoke") / TEXT("hud") / Folder);
+	};
+	FPhase Mugs;
+	Mugs.Name = TEXT("hud_mugshots");
+	Mugs.WarmupSeconds = 30.0f;
+	Mugs.MeasureSeconds = 1.0f;
+	Mugs.Setup = [=, this]()
+	{
+		Bridge()->SetSpeed(1);
+		Hud()->RetakeMugshots();
+	};
+	Mugs.Verify = [=, this]()
+	{
+		Panels()->GetColonists(State->Colonists);
+		const int32 Saved = SaveShots(TEXT("mugshots_a"));
+		if (Hud()->GetMugshotCount() < State->Colonists.Num())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots: %d pictures for %d colonists"), Hud()->GetMugshotCount(), State->Colonists.Num()));
+		}
+		State->TabFramesBefore = Hud()->GetStats().MugshotsMade;
+		Notes.Add(FString::Printf(TEXT("hud_mugshots: %d pictures, %d saved, %d taken so far"), Hud()->GetMugshotCount(), Saved, Hud()->GetStats().MugshotsMade));
+	};
+	Phases.Add(MoveTemp(Mugs));
+
+	FPhase Steady;
+	Steady.Name = TEXT("hud_mugshots_steady");
+	Steady.WarmupSeconds = 25.0f;
+	Steady.MeasureSeconds = 1.0f;
+	Steady.Setup = [=, this]() { Bridge()->SetSpeed(3); };
+	Steady.Verify = [=, this]()
+	{
+		SaveShots(TEXT("mugshots_b"));
+		const int32 Retaken = Hud()->GetStats().MugshotsMade - State->TabFramesBefore;
+		// Clothes put on in the first minute are a real change (a picture each); more than that is a picture that flickers.
+		if (Retaken > State->Colonists.Num())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots_steady: %d pictures were taken again with no change of looks or clothes"), Retaken));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_mugshots_steady: %d retaken in 25 s at 3x"), Retaken));
+	};
+	Phases.Add(MoveTemp(Steady));
+
+	// The studio's light at half and twice the strength, to pick the look (pictures only).
+	for (const float Light : {0.5f, 2.0f})
+	{
+		FPhase LitMug;
+		LitMug.Name = FString::Printf(TEXT("hud_mugshots_light%.0f"), Light * 10.0f);
+		LitMug.WarmupSeconds = 25.0f;
+		LitMug.MeasureSeconds = 1.0f;
+		LitMug.Setup = [=, this]()
+		{
+			if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Hud.MugshotLight")))
+			{
+				Var->Set(Light, ECVF_SetByCode);
+			}
+			Hud()->RetakeMugshots();
+		};
+		LitMug.Verify = [=, this]()
+		{
+			SaveShots(*FString::Printf(TEXT("mugshots_light%.0f"), Light * 10.0f));
+			if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Hud.MugshotLight")))
+			{
+				Var->Set(1.0f, ECVF_SetByCode);
+			}
+		};
+		Phases.Add(MoveTemp(LitMug));
+	}
+
+	// 1c. Item labels (hold Alt; Overseer.ItemLabels 1 here) and a door being deconstructed, losing its hit points.
+	FPhase Labels;
+	Labels.Name = TEXT("hud_item_labels");
+	Labels.WarmupSeconds = 2.0f;
+	Labels.MeasureSeconds = 1.0f;
+	Labels.Setup = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.ItemLabels")))
+		{
+			Var->Set(1, ECVF_SetByCode);
+		}
+	};
+	Labels.Verify = [=, this]()
+	{
+		const int32 Drawn = Overseer()->GetItemLabelsDrawn();
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.ItemLabels")))
+		{
+			Var->Set(0, ECVF_SetByCode);
+		}
+		if (Drawn == 0)
+		{
+			Fail(TEXT("hud_item_labels: no item label was drawn"));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_item_labels: %d labels"), Drawn));
+	};
+	Phases.Add(MoveTemp(Labels));
+
+	FPhase Down;
+	Down.Name = TEXT("hud_deconstruct");
+	Down.WarmupSeconds = 14.0f;
+	Down.MeasureSeconds = 2.0f;
+	Down.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::Sim* Sim = B->GetSim();
+		const colony::CellPos Home = Sim && Sim->stockpileCell() ? *Sim->stockpileCell() : colony::CellPos{128, 128, 0};
+		const colony::CellPos Spot{Home.x + 3, Home.y - 3, 0};
+		B->Submit(colony::SpawnThingCommand{"Door", Spot, 1});
+		B->StepOnce();
+		const colony::Entity Door = Sim && Sim->map().inBounds(Spot) ? Sim->map().buildingAt(Spot) : colony::kNoEntity;
+		if (Door == colony::kNoEntity)
+		{
+			Fail(TEXT("hud_deconstruct: could not put a door down"));
+			return;
+		}
+		B->Submit(colony::DeconstructCommand{Door});
+		B->SetSpeed(2);
+		if (AOverseerPawn* Pawn = Overseer()->GetOverseerPawn())
+		{
+			Pawn->FocusOn(B->SimToWorld(Home.x + 3.5f, Home.y - 2.5f, 0));
+			Pawn->SnapCamera();
+		}
+	};
+	Down.Verify = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (Overseer()->GetTakenDownNumbersShown() == 0)
+		{
+			Fail(TEXT("hud_deconstruct: the door being taken down showed no damage numbers"));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_deconstruct: %d damage numbers"), Overseer()->GetTakenDownNumbersShown()));
+	};
+	Phases.Add(MoveTemp(Down));
 
 	// 2. Every tab of the bar, one at a time.
 	for (int32 Index = static_cast<int32>(EHudTab::Build); Index < static_cast<int32>(EHudTab::Count); ++Index)

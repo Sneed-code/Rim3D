@@ -813,6 +813,8 @@ void UOverseerSubsystem::Tick(float DeltaTime)
 	UpdateSeeThrough(*Bridge);
 	DrawSelectionHighlight(*Bridge);
 	DrawResourceMarks(*Bridge);
+	DrawItemLabels(*Bridge);
+	DrawDeconstructDamage(*Bridge, DeltaTime);
 	if (GOverseerShowUi.GetValueOnGameThread() != 0)
 	{
 		DrawPanels(*Bridge);

@@ -868,7 +868,7 @@ Entity ApparelSystem::wornToRemove(Entity pawn) const {
         return kNoEntity;
     }
     for (const Entity piece : worn(pawn)) {
-        if (!allowed(*policy, piece)) {
+        if (!allowed(*policy, piece) && !things_.registry().all_of<ForcedWear>(piece)) {
             return piece;
         }
     }
@@ -921,10 +921,15 @@ Entity ApparelSystem::bestToWear(Entity pawn, const std::function<bool(Entity)>&
         const bool toBag = bagged(pawn, thing.def);
         const std::vector<Entity>& against = toBag ? bag : wearing;
         float gain = score(item) + upgradeBonus(*policy, item);
+        bool replacesForced = false;  // the player chose that piece: never swapped for a "better" one
         for (const Entity piece : against) {
             if ((!toBag || stats().isApparel(reg.get<Thing>(piece).def)) && conflicts(item, piece)) {
                 gain -= score(piece) + upgradeBonus(*policy, piece);
+                replacesForced = replacesForced || reg.all_of<ForcedWear>(piece);
             }
+        }
+        if (replacesForced) {
+            continue;
         }
         if (gain < rules_.minGain) {
             continue;
@@ -1089,7 +1094,7 @@ Entity ApparelSystem::wornToBag(Entity pawn) const {
     }
     const entt::registry& reg = things_.registry();
     for (const Entity piece : worn(pawn)) {
-        if (bagged(pawn, reg.get<Thing>(piece).def)) {
+        if (bagged(pawn, reg.get<Thing>(piece).def) && !reg.all_of<ForcedWear>(piece)) {
             return piece;
         }
     }
