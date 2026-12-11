@@ -7,6 +7,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Husbandry.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Needs.h"
@@ -21,6 +22,9 @@ namespace colony {
 namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
+
+// Metres from a dead animal's middle the player's colonist can butcher it from (a big animal is long).
+constexpr float kHandsOnButcherReach = 2.6f;
 
 DesignationKind handsOnMark(HandsOnKind kind) {
     switch (kind) {
@@ -191,6 +195,21 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
             }
             return plan;
         }
+        if (husbandry_ != nullptr && husbandry_->rules().fieldButcher && reg.all_of<Animal>(thing) && husbandry_->isCorpse(thing)) {
+            // A dead animal: cut it up where it lies, meat and leather into the bag (sneed 2026-12-10, hunting.md).
+            const Position& lies = reg.get<Position>(thing);
+            const float dx = lies.x - at.x;
+            const float dy = lies.y - at.y;
+            plan.kind = HandsOnKind::Butcher;
+            plan.label = "butcher " + labelOf(reg.get<Thing>(thing).def);
+            plan.inReach = lies.level == at.level && dx * dx + dy * dy <= kHandsOnButcherReach * kHandsOnButcherReach;
+            if (carries) {
+                plan.error = "your hands are full";
+            } else if (reservedByOther(JobTarget{thing, CellPos{}}, pawn)) {
+                plan.error = "another colonist is butchering it";
+            }
+            return plan;
+        }
         if (reg.all_of<StackCount>(thing)) {
             const CellPos where = cellOf(reg.get<Position>(thing));
             plan.kind = HandsOnKind::PickUp;
@@ -275,6 +294,23 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
     if (plan.kind == HandsOnKind::PickUp) {
         interrupt(pawn, "the player picked something up");
         return handsOnPickUp(pawn, thing, error);
+    }
+    if (plan.kind == HandsOnKind::Butcher) {
+        const Job& now = reg.get<Worker>(pawn).job;
+        if (now.type == JobType::ButcherField && now.thing == thing) {
+            return true;  // already at it
+        }
+        if (now.type != JobType::None) {
+            endJob(pawn, JobEnd::Interrupted, "the player changed what it is doing");
+        }
+        Job cut;
+        cut.handsOn = 1;
+        cut.type = JobType::ButcherField;
+        cut.step = 1;  // the player walked up: no walk
+        cut.thing = thing;
+        cut.cell = cellOf(reg.get<Position>(thing));
+        startJob(pawn, std::move(cut));
+        return true;
     }
 
     Job job;
@@ -449,6 +485,11 @@ float JobSystem::jobProgress(Entity pawn) const {
             }
             break;
         }
+        case JobType::ButcherField:
+            if (husbandry_ != nullptr) {
+                fraction = static_cast<double>(job.progress) / std::max(0.1, husbandry_->rules().fieldButcherSeconds);
+            }
+            break;
         default: break;
     }
     return static_cast<float>(std::clamp(fraction, 0.0, 1.0));

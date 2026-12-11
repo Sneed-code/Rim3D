@@ -238,6 +238,13 @@
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "animal-ragdolls",
+      "what": "Animal ragdolls (a physics asset for every living animal that has none)",
+      "inputs": ["assets/animal_art.json", "game/Source/Rim3DEditor/AnimalRagdollsCommandlet.cpp"],
+      "after": ["animal-art"],
+      "run": [{"commandlet": "AnimalRagdolls", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "pawn-looks",
       "what": "MetaHuman body looks",
       "run": [{"commandlet": "PawnLooks", "args": ["-nullrhi"]}]

@@ -2,6 +2,15 @@
 
 Updated 2026-12-10.
 
+Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
+`hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
+show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals
+tabs show a picture of each animal** with a blue/pink sex badge and a baby/young tag, and the age in days or years. The
+growing zone's closed crop box shows the crop's picture too. **Butchering happens on the spot**: a 3 second cut on a dead
+animal puts its meat and leather in the colonist's bag (hunters do it to their kills straight away, anyone to a corpse marked
+Butcher, you with F), and colonists then carry it to a stockpile; no more hauling corpses to a table. **Dead animals fall as
+ragdolls**, weighed by the animal's real mass. **Animals can't be captured** any more (the order is gone).
+
 Pod landings redone as a reusable landing system (sneed, 2026-12-10; sim, data, Unreal; `landing-system.md`,
 `crash-landing.md`): **the pods come down one after another** (0.7 to 2.4 s apart, yours part way through), **scattered
 round the landing spot and facing every way** instead of one tidy row. **Nothing vanishes when the film ends**: each real
