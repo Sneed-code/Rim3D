@@ -13,6 +13,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class UProceduralMeshComponent;
+class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
 namespace colony { class Sim; }
@@ -142,6 +143,13 @@ private:
 		/** How big a flame is next to a cell fire's (a torch is a small one). */
 		float Scale = 1.0f;
 		bool bSmoke = true;
+		/** A burning body: the actor, and what its live fire follows (a bone of a body lying down). */
+		TWeakObjectPtr<AActor> Body;
+		TWeakObjectPtr<USceneComponent> AttachTo;
+		FName Socket;
+		bool bLying = false;
+		/** A live 3D simulation burns here (ULiveFireSubsystem): only embers are drawn here. */
+		bool bLive = false;
 	};
 
 	struct FParticle
