@@ -11,6 +11,7 @@ flows round so the flames lick up the limbs and back, and the skin and clothes b
 Quality scales with distance (full detail to 20 m, mid to 60 m, coarse to 150 m) under a budget that drops the farthest a
 step at a time in a big blaze; a fire changing step lets its old simulation burn out, so nothing pops. All the range
 rules are console settings (`Fire.Live.*`).
+
 Real collision and knock-overs (sneed, 2026-12-10: "all structures must have collision ... realistic on the shape of the
 object", "knocked over if you run into it ... a button to put it upright or reinstall it", "stuff needs weight too"; sim,
 Unreal, data, art step `solid-shapes`; `solids.md`): **every object is solid in its own shape**, for everyone and every
