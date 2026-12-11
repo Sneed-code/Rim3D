@@ -27,7 +27,8 @@
    "mass": 1.3
   },
   "building": {
-   "rug": true
+   "rug": true,
+   "solid": false
   },
   "ours": [
    "costs: RimWorld carpet's 7 cloth a cell",
@@ -63,7 +64,8 @@
    "mass": 0.8
   },
   "building": {
-   "rug": true
+   "rug": true,
+   "solid": false
   },
   "ours": [
    "costs: RimWorld carpet's 7 cloth a cell",
@@ -99,7 +101,8 @@
    "mass": 0.6
   },
   "building": {
-   "rug": true
+   "rug": true,
+   "solid": false
   },
   "ours": [
    "costs: RimWorld carpet's 7 cloth a cell",
@@ -135,7 +138,8 @@
    "mass": 2.5
   },
   "building": {
-   "rug": true
+   "rug": true,
+   "solid": false
   },
   "ours": [
    "costs: RimWorld carpet's 7 cloth a cell",
@@ -173,7 +177,8 @@
   },
   "building": {
    "art": true,
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -211,7 +216,8 @@
   },
   "building": {
    "art": true,
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -249,7 +255,8 @@
   },
   "building": {
    "art": true,
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -371,7 +378,8 @@
    "consumption": 60
   },
   "building": {
-   "hangsFromCeiling": true
+   "hangsFromCeiling": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -418,7 +426,8 @@
    "consumption": 30
   },
   "building": {
-   "hangsFromCeiling": true
+   "hangsFromCeiling": true,
+   "solid": false
   },
   "ours": [
    "everything but the look is RimWorld's wall lamp (1.5): 15 steel, 330 ticks, 35 HP, 30 W, light 7.54",
@@ -463,7 +472,8 @@
    "consumption": 30
   },
   "building": {
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "glower.lift, glower.color",
@@ -523,7 +533,8 @@
    "perDay": 2.0
   },
   "building": {
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "visual.flame",
@@ -562,7 +573,8 @@
    "mass": 4
   },
   "building": {
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -633,7 +645,8 @@
    "mass": 1
   },
   "building": {
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -670,7 +683,8 @@
    "mass": 6
   },
   "building": {
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "costs",
@@ -972,7 +986,8 @@
    "consumption": 50
   },
   "building": {
-   "canPlaceOverWall": true
+   "canPlaceOverWall": true,
+   "solid": false
   },
   "ours": [
    "building.canPlaceOverWall: goes over a wall like a door"
@@ -1010,7 +1025,8 @@
    "consumption": 150
   },
   "building": {
-   "wallMounted": true
+   "wallMounted": true,
+   "solid": false
   },
   "ours": [
    "stats.beauty",
