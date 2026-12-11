@@ -517,6 +517,9 @@ float BodyMotionSystem::sweep(Entity pawn, float dx, float dy) {
         }
         if (!found) {
             blocked = true;
+            if (solidHit_) {
+                solidHit_(pawn, dx, dy);  // a flung or lunging body into a chair may knock it over (solids.md)
+            }
             break;
         }
         float nx = pos.x + px;

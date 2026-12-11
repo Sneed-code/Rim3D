@@ -6,6 +6,7 @@
 #include "ColonySim/Fire.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Topple.h"
 
 #include <algorithm>
 
@@ -63,6 +64,47 @@ JobSystem::StepResult JobSystem::repairWork(Entity pawn, Job& job, std::string& 
         ++hp.current;
     }
     return hp.current >= hp.max ? StepResult::Next : StepResult::Running;
+}
+
+// ---- Standing knocked-over buildings up (docs/design/solids.md "Knocked over") --------------------------------------
+
+bool JobSystem::wantsUpright(Entity building) const {
+    const entt::registry& reg = things_.registry();
+    return topple_ != nullptr && reg.valid(building) && reg.all_of<UprightMarked, Toppled, Footprint, Position>(building) &&
+           things_.spawned(building) && !reg.all_of<MovePlan>(building) && !reg.all_of<MarkedForDeconstruct>(building) &&
+           !reg.all_of<Burning>(building);
+}
+
+bool JobSystem::failCheckUpright(Entity pawn, Job& job, std::string& why) {
+    if (!canUseHands(pawn)) {
+        why = "it can't use its hands";
+        return false;
+    }
+    if (!wantsUpright(job.thing)) {
+        why = "the building isn't to be stood up";
+        return false;
+    }
+    return true;
+}
+
+// job.progress counts game seconds of work at construction speed 1, to the topple system's uprightWork (its weight).
+JobSystem::StepResult JobSystem::uprightWork(Entity pawn, Job& job, std::string& why) {
+    entt::registry& reg = things_.registry();
+    if (cellOf(reg.get<Position>(pawn)) != job.cell) {
+        why = "the pawn left its place beside the building";
+        return StepResult::Failed;
+    }
+    if (job.walk == 0) {
+        job.walk = 2;
+        pawnDid(pawn, PawnAction::Build, job.thing);
+    }
+    job.progress += static_cast<float>(constructionSpeed(pawn));
+    learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);
+    if (job.progress < topple_->uprightWork(job.thing)) {
+        return StepResult::Running;
+    }
+    topple_->upright(job.thing);
+    return StepResult::Next;
 }
 
 }  // namespace colony
@@ -205,6 +247,9 @@ JobSystem::StepResult JobSystem::installWork(Entity pawn, Job& job, std::string&
         return StepResult::Failed;
     }
     reg.remove<MovePlan>(job.thing);
+    if (topple_ != nullptr) {
+        topple_->upright(job.thing);  // reinstalled: it stands in its new place (solids.md)
+    }
     pawnDid(pawn, PawnAction::Build, job.thing);
     return StepResult::Next;
 }

@@ -1,5 +1,6 @@
 #include "ColonySim/Movement.h"
 
+#include "ColonySim/Solids.h"
 #include "ColonySim/Water.h"
 
 #include <algorithm>
@@ -112,6 +113,15 @@ float walkEffort(const Map& map, float x0, float y0, float x1, float y1) {
 }
 
 bool pawnFitsAt(const Map& map, float x, float y, float radius, int level) {
+    return pawnFitsCells(map, x, y, radius, level) && !map.solids().hits(x, y, radius * kSolidBodyShare, level);
+}
+
+bool solidsClearFrom(const Map& map, float fromX, float fromY, float x, float y, float radius, int level, Entity ignoreA,
+                     Entity ignoreB) {
+    return !map.solids().hitsFrom(fromX, fromY, x, y, radius * kSolidBodyShare, level, ignoreA, ignoreB);
+}
+
+bool pawnFitsCells(const Map& map, float x, float y, float radius, int level) {
     const int minX = static_cast<int>(std::floor(x - radius));
     const int maxX = static_cast<int>(std::floor(x + radius));
     const int minY = static_cast<int>(std::floor(y - radius));
@@ -134,14 +144,14 @@ bool pawnFitsAt(const Map& map, float x, float y, float radius, int level) {
     return true;
 }
 
-bool straightWalkIsClear(const Map& map, float x0, float y0, float x1, float y1, float radius, int level) {
+bool straightWalkIsClear(const Map& map, float x0, float y0, float x1, float y1, float radius, int level, bool solids) {
     const float dx = x1 - x0;
     const float dy = y1 - y0;
     const float length = std::sqrt(dx * dx + dy * dy);
     const int n = std::max(1, static_cast<int>(std::ceil(length / kMoveSampleStep)));
     for (int i = 1; i <= n; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(n);
-        if (!pawnFitsAt(map, x0 + dx * t, y0 + dy * t, radius, level)) {
+        if (!(solids ? pawnFitsAt(map, x0 + dx * t, y0 + dy * t, radius, level) : pawnFitsCells(map, x0 + dx * t, y0 + dy * t, radius, level))) {
             return false;
         }
     }
@@ -211,6 +221,10 @@ bool clearOfTrunks(const Map& map, float x, float y, float radius, int level) {
 void cellWalkPoint(const Map& map, CellPos c, float& x, float& y) {
     x = static_cast<float>(c.x) + 0.5f;
     y = static_cast<float>(c.y) + 0.5f;
+    // A building's solid shape over the centre (docs/design/solids.md): the free spot nearest it.
+    if (map.solids().walkPoint(c, x, y)) {
+        return;
+    }
     if (c.level != 0 || map.trunkCount() == 0) {
         return;
     }

@@ -4,6 +4,7 @@
 #include "DrawDebugHelpers.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -14,6 +15,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -391,6 +393,32 @@ namespace
 		TArray<float> Damage;  // per instance, 0 whole .. 1 nearly gone (custom data WetnessShared::DamageDataIndex)
 	};
 
+	/** How long a knocked-over thing takes to fall (real seconds) and the turn it has made after `Seconds`: eased in, as a
+	 * drop speeds up under gravity, then still. */
+	constexpr float BldFallSeconds = 0.7f;
+	float BldFallShare(float Seconds)
+	{
+		const float T = FMath::Clamp(Seconds / BldFallSeconds, 0.0f, 1.0f);
+		return T * T;
+	}
+
+	/** The turn of a knocked-over building's model (docs/design/solids.md): a turn by `Angle` radians about the floor line
+	 * through `Pivot` square to `Way`, its top going towards `Way`, as colony::solidToppleTurn moves the sim's shape. Built from
+	 * the turn's effect on each axis, so it holds whichever way the world's axes are handed. */
+	FTransform BldFallTurn(const FVector& Pivot, const FVector2D& Way, float Angle)
+	{
+		const double C = FMath::Cos(Angle);
+		const double S = FMath::Sin(Angle);
+		const FVector N(Way.X, Way.Y, 0.0);
+		const FVector K(0.0, 0.0, 1.0);
+		const FVector Bend = N * (C - 1.0) - K * S;  // what a unit along N gains
+		const FVector X = FVector(1.0, 0.0, 0.0) + Bend * Way.X;
+		const FVector Y = FVector(0.0, 1.0, 0.0) + Bend * Way.Y;
+		const FVector Z = N * S + K * C;
+		const FMatrix Turn(FPlane(X, 0.0), FPlane(Y, 0.0), FPlane(Z, 0.0), FPlane(0.0, 0.0, 0.0, 1.0));
+		return FTransform(-Pivot) * FTransform(Turn) * FTransform(Pivot);
+	}
+
 	/** How broken a finished building looks (docs/design/destruction.md): its lost hit points, in eight steps so a chunk is not
 	 * rebuilt for every bullet. */
 	float BldDamageOf(const colony::ThingView& View)
@@ -430,6 +458,7 @@ void UBuildingSubsystem::Deinitialize()
 	DoorSlots.Reset();
 	RotorSlots.Reset();
 	MovingSlots.Reset();
+	FallSlots.Reset();
 	MoveStates.Reset();
 	Super::Deinitialize();
 }
@@ -958,6 +987,18 @@ UInstancedStaticMeshComponent* UBuildingSubsystem::GetComponent(FChunk& Chunk, i
 	Component->SetStaticMesh(Mesh);
 	Component->SetMobility(EComponentMobility::Movable);
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// A model with its measured shape (the SolidShapes art step, docs/design/solids.md): solid to loose things in the world's
+	// physics (ragdolls, wrecks, thrown and dropped things), as the sim's solid layer is to walkers. Nothing else: traces for
+	// picking, the camera and the bodies the sim moves go through as before.
+	if (!bGhost && !bItem && Mesh && Mesh->GetBodySetup() && Mesh->GetBodySetup()->AggGeom.ConvexElems.Num() > 0)
+	{
+		Component->SetCollisionObjectType(ECC_WorldStatic);
+		Component->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Component->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+		Component->SetCollisionResponseToChannel(ECC_Destructible, ECR_Block);
+		Component->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
+		Component->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
 	Component->SetCanEverAffectNavigation(false);
 	Component->SetCastShadow(bCastShadow && !bGhost);
 	Component->bAffectDistanceFieldLighting = false;
@@ -1162,6 +1203,10 @@ void UBuildingSubsystem::Refresh()
 				case colony::ConstructionStage::Built:
 					++Built;
 					H = BldCombine(H, 0xDA3AULL + static_cast<uint64>(BldDamageOf(View) * 8.0f));
+					if (View.toppled)
+					{
+						H = BldCombine(H, 0x70991EULL + View.toppledAt);  // knocked over (solids.md)
+					}
 					break;
 				case colony::ConstructionStage::Frame:
 					++Frames;
@@ -1271,6 +1316,18 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		float FullWatts;
 	};
 	TArray<FPendingRotor> PendingRotors;
+	struct FPendingFall
+	{
+		uint32 Id;
+		int32 Key;
+		int32 Index;
+		FTransform Base;
+		FVector Pivot;
+		FVector2D Way;
+		float Angle;
+		uint64 FellAt;
+	};
+	TArray<FPendingFall> PendingFalls;
 	struct FPendingMoving
 	{
 		colony::Entity Thing;
@@ -1398,6 +1455,23 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		{
 			case colony::ConstructionStage::Built:
 			{
+				// Knocked over (docs/design/solids.md): every piece of it turned about the ground edge it fell over, falling for a
+				// moment after it went (AnimateFalls), then lying as the sim has its shape.
+				FTransform Standing = FTransform::Identity;
+				FVector FallPivot = FVector::ZeroVector;
+				float FallAngle = 0.0f;
+				float FallShare = 1.0f;
+				if (View.toppled)
+				{
+					FallPivot = FVector((View.x + View.toppleNx * View.toppleEdge) * 100.0f, (View.y + View.toppleNy * View.toppleEdge) * 100.0f, Base * 100.0f);
+					FallAngle = FMath::Atan2(View.toppleS, View.toppleC);
+					const uint64 StepNow = static_cast<uint64>(FMath::Max<int64>(Snapshot.steps, 0));
+					const float Since = static_cast<float>(StepNow >= View.toppledAt ? StepNow - View.toppledAt : 0) /
+						static_cast<float>(colony::kStepsPerRealSecondAt1x);
+					FallShare = BldFallShare(Since);
+					Standing = Placed;
+					Placed = Placed * BldFallTurn(FallPivot, FVector2D(View.toppleNx, View.toppleNy), FallAngle * FallShare);
+				}
 				// A model drawn bigger than its footprint (defs visual.scale: the war-cluster buildings, briefed at 2 m).
 				FTransform ArtPlaced = Placed;
 				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh && DefLook->ArtScale != 1.0f)
@@ -1411,7 +1485,22 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				if (Look.Fixed)
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
-					Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View));
+					const int32 FixedIndex = Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View));
+					if (View.toppled && FallShare < 1.0f)
+					{
+						// Still falling: its standing transform, for AnimateFalls to turn.
+						FTransform StandArt = Standing;
+						if (Look.Fixed == DefLook->ArtMesh && DefLook->ArtScale != 1.0f)
+						{
+							StandArt.SetScale3D(Standing.GetScale3D() * DefLook->ArtScale);
+						}
+						if (Look.bArt && (DefLook->ArtYaw != 0.0f || !DefLook->ArtAtCm.IsNearlyZero()))
+						{
+							StandArt = FTransform(FRotator(0.0, DefLook->ArtYaw, 0.0), DefLook->ArtAtCm) * StandArt;
+						}
+						PendingFalls.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldFixed, FixedIndex, StandArt, FallPivot,
+							FVector2D(View.toppleNx, View.toppleNy), FallAngle, View.toppledAt});
+					}
 				}
 				if (DefLook->bCable && DefLook->ArtMesh && Look.All && Look.All != Look.Fixed)
 				{
@@ -1491,6 +1580,11 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		DoorSlots.Remove(static_cast<uint32>(Door));
 	}
 	Chunk.Doors.Reset();
+	for (const colony::Entity Falling : Chunk.Falling)
+	{
+		FallSlots.Remove(static_cast<uint32>(Falling));
+	}
+	Chunk.Falling.Reset();
 	// A rotor keeps its angle and speed through a rebuild of its chunk, so it does not jump back.
 	TMap<uint32, FRotorSlot> OldRotors;
 	for (const colony::Entity Rotor : Chunk.Rotors)
@@ -1566,6 +1660,19 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.Shown = 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
 		Chunk.Doors.Add(static_cast<colony::Entity>(Door.Id));
+	}
+	for (const FPendingFall& Fall : PendingFalls)
+	{
+		FFallSlot Slot;
+		Slot.Component = Chunk.Components.FindRef(Fall.Key);
+		Slot.Index = Fall.Index;
+		Slot.Base = Fall.Base;
+		Slot.Pivot = Fall.Pivot;
+		Slot.Way = Fall.Way;
+		Slot.AngleRad = Fall.Angle;
+		Slot.FellAt = Fall.FellAt;
+		FallSlots.Add(Fall.Id, Slot);
+		Chunk.Falling.Add(static_cast<colony::Entity>(Fall.Id));
 	}
 	for (const FPendingRotor& Rotor : PendingRotors)
 	{
@@ -1651,6 +1758,50 @@ void UBuildingSubsystem::AnimateDoors()
 		}
 		Slot.Component->UpdateInstanceTransform(Slot.Index, Moved, false, false, true);
 		Touched.Add(Slot.Component);
+	}
+	for (UInstancedStaticMeshComponent* Component : Touched)
+	{
+		Component->MarkRenderStateDirty();
+	}
+}
+
+void UBuildingSubsystem::AnimateFalls()
+{
+	USimSubsystem* Sim = Bridge.Get();
+	if (!Sim || FallSlots.IsEmpty())
+	{
+		return;
+	}
+	// The sim's game seconds drawn between steps, so the fall is smooth at any frame rate.
+	const colony::Snapshot& Current = Sim->GetCurrentSnapshot();
+	const double Now = static_cast<double>(Current.steps) - 1.0 + static_cast<double>(Sim->GetBlendAlpha());
+	TSet<UInstancedStaticMeshComponent*> Touched;
+	TArray<uint32> Landed;
+	for (TPair<uint32, FFallSlot>& Pair : FallSlots)
+	{
+		FFallSlot& Slot = Pair.Value;
+		if (!Slot.Component || !Slot.Component->IsValidInstance(Slot.Index))
+		{
+			Landed.Add(Pair.Key);
+			continue;
+		}
+		const float Since = static_cast<float>(FMath::Max(0.0, Now - static_cast<double>(Slot.FellAt)) / colony::kStepsPerRealSecondAt1x);
+		const float Share = BldFallShare(Since);
+		if (FMath::Abs(Share - Slot.Shown) < 0.001f)
+		{
+			continue;
+		}
+		Slot.Shown = Share;
+		Slot.Component->UpdateInstanceTransform(Slot.Index, Slot.Base * BldFallTurn(Slot.Pivot, Slot.Way, Slot.AngleRad * Share), false, false, true);
+		Touched.Add(Slot.Component);
+		if (Share >= 1.0f)
+		{
+			Landed.Add(Pair.Key);
+		}
+	}
+	for (const uint32 Id : Landed)
+	{
+		FallSlots.Remove(Id);
 	}
 	for (UInstancedStaticMeshComponent* Component : Touched)
 	{
@@ -2030,4 +2181,5 @@ void UBuildingSubsystem::Tick(float DeltaTime)
 	AnimateDoors();
 	AnimateRotors(DeltaTime);
 	AnimateMoving();
+	AnimateFalls();
 }

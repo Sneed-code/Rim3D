@@ -218,6 +218,7 @@ class FieldCare;
 class Filth;
 class Fire;
 class DefenseSystem;
+class ToppleSystem;
 class SpoilageSystem;
 class CraftingSystem;
 struct Bill;
@@ -493,6 +494,10 @@ public:
     Fire* fire() const { return fire_; }
     // The turrets and traps, for the Rearm job (DefenseJobs.cpp, docs/design/defense.md). Without it nobody rearms traps.
     void setDefense(DefenseSystem* defense) { defense_ = defense; }
+    void setTopple(ToppleSystem* topple) { topple_ = topple; }  // knock-overs: the Upright order (solids.md)
+    ToppleSystem* topple() const { return topple_; }
+    // A knocked-over building marked Upright that a constructor should stand up.
+    bool wantsUpright(Entity building) const;
     DefenseSystem* defense() const { return defense_; }
     Rooms* rooms() const { return rooms_; }
     // How fast a pawn cleans (1 is 100%): FilthRules.cleaningSpeed times its Manipulation.
@@ -874,6 +879,8 @@ private:
     StepResult manWork(Entity pawn, Job& job, std::string& why);
     // Rearming sprung traps (DefenseJobs.cpp).
     bool failCheckRearm(Entity pawn, Job& job, std::string& why);
+    bool failCheckUpright(Entity pawn, Job& job, std::string& why);
+    StepResult uprightWork(Entity pawn, Job& job, std::string& why);
     StepResult rearmWork(Entity pawn, Job& job, std::string& why);
     bool failCheckRepair(Entity pawn, Job& job, std::string& why);
     StepResult repairWork(Entity pawn, Job& job, std::string& why);
@@ -1074,6 +1081,7 @@ private:
     Filth* filth_ = nullptr;
     Fire* fire_ = nullptr;
     DefenseSystem* defense_ = nullptr;
+    ToppleSystem* topple_ = nullptr;
     TransportPodSystem* pods_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;

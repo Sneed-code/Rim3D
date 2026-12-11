@@ -16,6 +16,8 @@ public class Rim3DEditor : ModuleRules
 			"Rim3D",
 			// BreakArt: the pre-broken models (docs/design/breakage.md).
 			"GeometryCollectionEngine", "Chaos", "ChaosSolverEngine",
+			// SolidShapes: convex pieces from each building model (docs/design/solids.md), defs read through the sim.
+			"GeometryCore", "PhysicsCore", "ColonySim",
 		});
 		// PawnFaces: faces from the MetaHuman Creator presets, and its grooms (an editor-only plugin in Rim3D.uproject).
 		PrivateDependencyModuleNames.AddRange(new string[]

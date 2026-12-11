@@ -1,4 +1,5 @@
 #include "ColonySim/Map.h"
+#include "ColonySim/Solids.h"
 
 #include "ColonySim/Cover.h"
 #include "ColonySim/OuterLand.h"
@@ -110,9 +111,11 @@ Map::Map(const MapSettings& settings)
       chunksY_((settings.height + kUpperChunk - 1) / kUpperChunk),
       regions_(std::make_unique<Regions>(*this)),
       cover_(std::make_unique<Cover>(*this)),
+      solids_(std::make_unique<SolidLayer>()),
       river_(settings.river),
       marsh_(settings.marsh),
       hills_(settings.hills) {
+    solids_->resize(width_, height_);
     if (!settings.flat) {
         generate();
     }

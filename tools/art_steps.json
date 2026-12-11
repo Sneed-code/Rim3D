@@ -458,6 +458,13 @@
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "solid-shapes",
+      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
+      "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
+      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
+    },
+    {
       "name": "break-inside-textures",
       "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
       "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
@@ -468,7 +475,7 @@
       "name": "breakables",
       "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
       "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
-      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes"],
       "needs": ["blender"],
       "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
       "run": [{"python": ["tools/breakage/list_models.py"]},

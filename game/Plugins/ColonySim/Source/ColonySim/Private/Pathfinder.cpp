@@ -2,6 +2,7 @@
 
 #include "ColonySim/Hash.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Regions.h"
 
 #include <algorithm>
@@ -15,6 +16,10 @@ namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr float kPathDiagonalCost = 1.41421356f;
+// Building shapes in the way (docs/design/solids.md), in metres of flat walking (ours): a cell no walker can stand in
+// (furniture climbed over, as RimWorld's pawns walk over tables) and one with a shape beside its middle.
+constexpr float kPathSolidFullCost = 12.0f;
+constexpr float kPathSolidPartialCost = 0.4f;
 constexpr uint32_t kPathNone = 0xFFFFFFFFu;
 
 // Octile distance: the cost of the shortest 8-connected walk over open ground.
@@ -625,6 +630,11 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         const uint8_t* trunks = level == 0 && treeCost_ > 0.0f ? map_.groundTrunks() : nullptr;  // null: no trees to pay for
         const uint8_t* tight = trunks != nullptr ? map_.groundTightSteps() : nullptr;
         const uint8_t tightHere = tight != nullptr ? tight[cy * w + cx] : uint8_t{0};
+        // Building shapes (docs/design/solids.md): a cell nobody can stand in is climbed through only when there is no
+        // reasonable way round; one with a shape beside its middle costs a little.
+        const SolidLayer& solids = map_.solids();
+        const bool solidLevel = solids.any(level);
+        const uint8_t* solidGround = level == 0 && solidLevel ? solids.groundStates() : nullptr;
         const int base = level * perLevel;
         for (int d = 0; d < 8; ++d) {
             const int nx = cx + kDx[d];
@@ -654,7 +664,12 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
                        (diagonal && trunks[cy * w + nx] != 0 && trunks[ny * w + cx] != 0 ? treeCost_ : 0.0f) +
                        ((tightHere >> d) & 1u ? treeCost_ * kTightTreeSteps : 0.0f);
             }
-            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree, nx, ny);
+            float solid = 0.0f;
+            if (solidLevel) {
+                const SolidCell state = solidGround != nullptr ? static_cast<SolidCell>(solidGround[i]) : solids.cellState(CellPos{nx, ny, level});
+                solid = state == SolidCell::Full ? kPathSolidFullCost : state == SolidCell::Partial ? kPathSolidPartialCost : 0.0f;
+            }
+            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid, nx, ny);
         }
 
         // Up or down stairs and ladders that start or end here.

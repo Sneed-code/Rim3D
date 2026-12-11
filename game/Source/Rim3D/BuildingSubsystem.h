@@ -105,6 +105,8 @@ public:
 	/** Moving parts drawn (visual.moving), and how many of them are away from their rest pose right now. */
 	int32 GetMovingParts() const { return MovingSlots.Num(); }
 	int32 GetMovingPartsAnimated() const { return MovingAnimated; }
+	/** Knocked-over buildings still falling (solids.md); 0 once they all lie still. */
+	int32 GetFalling() const { return FallSlots.Num(); }
 
 	/** The mesh of a whole building of this def made of this stuff (invalid for none), made if it is new, for the placement ghost of
 	 *  the architect menu (docs/design/orders.md); null if the def has no picture or the subsystem is not built yet. */
@@ -255,6 +257,21 @@ private:
 		TArray<colony::Entity> Doors;
 		TArray<colony::Entity> Rotors;
 		TArray<uint64> Moving;
+		TArray<colony::Entity> Falling;
+	};
+
+	/** A knocked-over building still falling (docs/design/solids.md): its model turned about its ground edge over a moment. */
+	struct FFallSlot
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		int32 Index = 0;
+		/** Standing, and where it turns: the edge's point at the floor (cm) and the way it falls. */
+		FTransform Base;
+		FVector Pivot = FVector::ZeroVector;
+		FVector2D Way = FVector2D(1.0, 0.0);
+		float AngleRad = 0.0f;
+		uint64 FellAt = 0;
+		float Shown = -1.0f;
 	};
 
 	/** One moving part of one building, for the animation. */
@@ -322,6 +339,8 @@ private:
 	/** Turns the rotors at a speed eased towards their power output (cosmetic, real time, still while paused). */
 	void AnimateRotors(float DeltaTime);
 	void AnimateMoving();
+	/** Knocked-over buildings fall (real time from the step they fell, eased like a drop) and then lie still. */
+	void AnimateFalls();
 	int32 ChunkIndex(int32 Level, int32 ChunkX, int32 ChunkY) const { return (Level * ChunksY + ChunkY) * ChunksX + ChunkX; }
 	int32 LevelOfChunk(int32 Index) const { return Index / FMath::Max(1, ChunksX * ChunksY); }
 
@@ -363,6 +382,7 @@ private:
 	TMap<uint32, FDoorSlot> DoorSlots;
 	TMap<uint32, FRotorSlot> RotorSlots;
 	TMap<uint64, FMovingSlot> MovingSlots;
+	TMap<uint32, FFallSlot> FallSlots;
 	TMap<uint32, FMoveState> MoveStates;
 	uint32 MoveFrame = 0;
 	int32 MovingAnimated = 0;
