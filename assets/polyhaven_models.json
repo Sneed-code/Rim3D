@@ -1,0 +1,19 @@
+{
+  "comment": "Free photoreal (CC0) Poly Haven models used as finished game models (not stand-ins): tools/polyhaven_models.py downloads each one's 2k glTF on sneed's PC into <Rim3D_Codex>/<name>/src/ and writes <name>.glb there, so tools/codex_prep.py and the codex-art step treat it like a Codex model (assets/codex_art.json 'prep'). Batch 22 (2026-12-11): paintings, couch, ottoman, lamps, clocks, mirror.",
+  "models": [
+    {"name": "PaintingHangingA", "id": "hanging_picture_frame_01"},
+    {"name": "PaintingHangingB", "id": "hanging_picture_frame_02"},
+    {"name": "PaintingHangingC", "id": "hanging_picture_frame_03"},
+    {"name": "PaintingFancyA", "id": "fancy_picture_frame_01"},
+    {"name": "PaintingFancyB", "id": "fancy_picture_frame_02"},
+    {"name": "Couch", "id": "sofa_02"},
+    {"name": "CouchAlt", "id": "sofa_03"},
+    {"name": "Ottoman", "id": "Ottoman_01"},
+    {"name": "Chandelier", "id": "Chandelier_01"},
+    {"name": "CeilingLamp", "id": "hanging_industrial_lamp"},
+    {"name": "WallLamp", "id": "industrial_wall_lamp"},
+    {"name": "GrandfatherClock", "id": "vintage_grandfather_clock_01"},
+    {"name": "WallClock", "id": "wall_clock"},
+    {"name": "WallMirror", "id": "ornate_mirror_01"}
+  ]
+}
