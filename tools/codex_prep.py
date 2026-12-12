@@ -575,7 +575,27 @@ def prep(src_root, name, entry):
         lo.z = world_bounds(meshes)[0].z
         # "keepOrigin": the model's own origin is kept (the title screen's ship interior, placed by the camera's spot in
         # its brief, and the floating wreckage, turning about its centre of mass).
-        if not entry.get("keepOrigin"):
+        mount = entry.get("mount")
+        if mount:
+            # "mount" (batch 22): wall-mounted things and ceiling lights. "scale" first (about the middle of the bottom),
+            # then x centred, the back (Blender +Y, the wall side) moved to "backY" (0.75: the face of a 0.5 m wall in the
+            # cell behind) if given, else y centred, and the height: "keepZ" keeps the model's own, "bottomZ" or "topZ"
+            # puts its lowest or highest point there (a ceiling light's top under a 3 m ceiling).
+            s = float(mount.get("scale", 1.0))
+            if s != 1.0:
+                transform_all(meshes, empties, mathutils.Matrix.Translation(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)) @
+                              mathutils.Matrix.Scale(s, 4) @ mathutils.Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
+                lo, hi = world_bounds(meshes)
+            ty = (mount["backY"] - hi.y) if "backY" in mount else -(lo.y + hi.y) / 2
+            if mount.get("keepZ"):
+                tz = 0.0
+            elif "topZ" in mount:
+                tz = mount["topZ"] - hi.z
+            else:
+                tz = mount.get("bottomZ", 0.0) - lo.z
+            transform_all(meshes, empties, mathutils.Matrix.Translation((-(lo.x + hi.x) / 2, ty, tz)))
+            print(f"CODEXPREP {name}: mounted ({mount})")
+        elif not entry.get("keepOrigin"):
             transform_all(meshes, empties, mathutils.Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
         kept = []
         for part in parts:

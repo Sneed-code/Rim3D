@@ -17,9 +17,15 @@ import numpy as np
 
 # grow_hair.py's hairline: elevation (degrees above the skull centre) by azimuth from the front (degrees).
 HAIRLINE = [(0, 22), (30, 20), (55, 15), (75, 4), (90, 6), (105, -4), (125, -22), (150, -36), (180, -42)]
-# Morphs left as they are: ears (pointed, large, sticking out; the cat head's no-ears), and live facial expression units.
+# Morphs left as they are: ears (pointed, large, sticking out; the cat head's no-ears).
 KEEP = ("ImpEars", "ElfEars", "ShapeEarsLo", "ShapeEarsHi", "ShapeEarsOutLo", "ShapeEarsOutHi", "CatHead")
-KEEP_PREFIX = ("Face_",)
+KEEP_PREFIX = ()
+# Live facial expression units (the faceunits Face_AK_ and MetaHuman Face_MH_ shapes) never move the scalp at all: the
+# game doesn't move the hair with them (StrandHair leaves Face_ morphs out, so the hair can't pulse with a face), and
+# their brow raises lifted the whole forehead and crown up to 4 mm (faceunits more) out through the hair (sneed
+# 2026-12-10: "surprised ... the skull deforms and shows baldness"). Their change is faded out over the hair-covered
+# scalp instead (PIN_PREFIX, Frame.pin_weight): the brows and the forehead still rise, the skull stays put.
+PIN_PREFIX = ("Face_",)
 
 
 def _smooth(t):
@@ -99,6 +105,37 @@ class Frame:
         ear = _smooth((lateral / self.radius - 0.8) / 0.12) * (1.0 - _smooth((el - 18.0) / 14.0))
         return w * (1.0 - ear)
 
+    def pin_weight(self, p):
+        """For the face units: 1 from 3 degrees under the hairline up (the edge the hair grows from) and out to the ears'
+        tops and the nape, none 11 degrees under it, smooth between (over all of scalp() and a little more); the face, the
+        ears and the jaw keep their change."""
+        az, el, r, lateral = self.angles(p)
+        hl = np.interp(np.abs(az), *zip(*HAIRLINE))
+        w = _smooth((el - (hl - 11.0)) / 8.0)
+        w *= 1.0 - _smooth((r / self.radius - 1.3) / 0.1)
+        ear = _smooth((lateral / self.radius - 0.93) / 0.05) * (1.0 - _smooth((el - 22.0) / 6.0))  # as scalp() leaves them
+        return w * (1.0 - ear)
+
+
+def pin(frame, base_meshes, morph_meshes, body_name):
+    """One face unit's meshes with its change faded out over the hair-covered scalp (Frame.pin_weight): no change at
+    all from just under the hairline up, the face unit's own below. Returns (meshes, largest scalp change removed)."""
+    base = base_meshes[body_name]
+    moved = morph_meshes[body_name]
+    out = {}
+    worst = 0.0
+    for name, m in morph_meshes.items():
+        b = base_meshes.get(name)
+        if b is None or b.shape != m.shape:
+            out[name] = m
+            continue
+        w = frame.pin_weight(b)[:, None]
+        new = m + (b - m) * w
+        if name == body_name:
+            worst = float(np.linalg.norm((moved - new), axis=1).max())
+        out[name] = new.astype(m.dtype)
+    return out, worst
+
 
 def fit_axes(frame, base, moved, mask):
     """The scale along each of the body's axes about the skull centre and the move that best carry base[mask] to
@@ -152,13 +189,23 @@ def follow_npz(base_path, morph_paths, out_dir, log=print):
     os.makedirs(out_dir, exist_ok=True)
     result = {}
     for name, path in morph_paths.items():
-        if name in KEEP or name.startswith(KEEP_PREFIX):
+        if name in KEEP or (KEEP_PREFIX and name.startswith(KEEP_PREFIX)):
             result[name] = path
             continue
         data = np.load(path)
         meshes = {k: data[k].reshape(-1, 3).astype(np.float64) for k in data.files}
         if body_name not in meshes or meshes[body_name].shape != base[body_name].shape:
             result[name] = path
+            continue
+        if name.startswith(PIN_PREFIX):
+            new, worst = pin(frame, base, meshes, body_name)
+            if worst <= 1e-6 * frame.height:
+                result[name] = path
+                continue
+            target = os.path.join(out_dir, name + ".npz")
+            np.savez(target, **{k: v.reshape(-1).astype(np.float32) for k, v in new.items()})
+            log("scalp follow: %s scalp held still (moved up to %.4f)" % (name, worst))
+            result[name] = target
             continue
         new, worst = follow(frame, base, meshes, body_name, log)
         if worst <= 0.0:

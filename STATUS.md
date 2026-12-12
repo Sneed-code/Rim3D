@@ -1,6 +1,25 @@
 # Status
 
-Updated 2026-12-10.
+Updated 2026-12-11.
+
+Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
+"Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:
+wall lamp, wall torch, three **paintings** (art), curtains, wall clock, mirror; **ceiling lights** that need a roof or ceiling
+(chandelier, ceiling lamp); a **couch**, ottoman and grandfather clock. Paintings, couch, lamps, clocks and mirror are free
+photoreal Poly Haven models; the rugs, torch and curtains are Codex. For the late-game **skyhull** and orbital platform:
+pilot console, small and large chemfuel tanks, small thruster, vac barrier, oxygen pump, lift field extender, signal jammer,
+lift anchor, orbital scanner (Codex) and the moving **lift engine** and **large thruster** (Neon), with lift panels, lift core
+and voidstone, four research projects; they are built and stand there, flying is not simulated yet.
+
+Creator: MetaHuman faces on, still skull, tank back, pubic line, pigtails, all hairs (sneed, 2026-12-10; Unreal, art
+steps `creator-bodies`, `garments-fit`, `hair-grow`; `faces-mocap.md`, `clothes-draw.md`, `makehuman.md`,
+`hair-physics.md`): **MetaHuman face shapes are on for every new person** (the tick box still goes back to the old
+ones). **Surprised no longer lifts the skull out through the hair**: no face expression moves the hair-covered scalp
+(old or MetaHuman shapes). **13 more MetaHuman faces** in the viewer (furious, terrified, joyful, grieving, astonished,
+laughing, smiling, smirking, kiss, scowling, disgusted, sceptical, wincing). **The tank top's back no longer shows
+holes through the body**: the skin hidden under clothes now always stops 3 cm short of any cloth edge (5 cm at the
+shoulders), on every garment and body. **The pubic patch's top is a clean line** (no strays above it). **Pigtails have
+no bangs or locks on the face**, and **every MetaHuman hair is offered to women and men**.
 
 Minigun aim and grip, mech cores, shields, mace heavy (sneed, 2026-12-10; sim, data, Unreal; `souls-combat.md`,
 `monsters.md` "Wrecks", `weapon-hold.md`): **dual wielding is out of the game for now** (the code stays, switched off);

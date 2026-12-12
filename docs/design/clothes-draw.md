@@ -105,6 +105,14 @@ one bit (up to 31) in a per-base cover texture on the body's UVs (`T_MHG_<Base>_
 filtering). The garment keeps its bit as `UGarmentCoverData`. While worn, the pawn sets the bits on the body (custom
 data 30 low 16, 31 high 16) and the skin material (masked) clips the skin where a worn bit is set.
 
+**Never up to a cloth edge (sneed 2026-12-10, the fourth time: holes through the back of a tank top inside its back
+neckline and behind the armpits).** The rays out of the upper back meet the straps and the neckline's edge from inside
+(the 10 cm reach), so the skin was marked covered right up to where the cloth ends and past it under the straps; the
+1.5 cm erosion only measures to skin no ray covered, and there was none near. Once the arms came down and the cloth slid,
+the hidden skin was in plain view: you saw through the body. `_clear_cloth_edges` now uncovers every skin vertex within
+3 cm of any open edge of the garment (neckline, armholes, hem, cuffs; 5 cm on the shoulders and armpits), for every
+garment on every body, so hidden skin always stops short of the cloth. Art step `garments-fit` reruns.
+
 The crotch (genitals, pubic area and inner thighs: a box round the crotch plus the `genital` vertex group) stands out
 past trousers fitted to the basemesh, so it has its own bit, 31, set whenever a piece with `bCoversCrotch` is drawn.
 Pubic hair (its own

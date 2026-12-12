@@ -163,6 +163,8 @@ public:
 	/** The right-button orbit of the character screen's camera, degrees round the body (smoke test). */
 	void SetPeopleOrbitForTest(float Degrees) { PeopleOrbit = Degrees; }
 	void SetPeopleDistanceForTest(float Centimetres) { PeopleDistance = Centimetres; }
+	/** The camera's aim height as a share of the body's half height above its middle (-1 .. 1); below -5 the usual aim. */
+	void SetPeopleFocusForTest(float Share) { PeopleFocusForTest = Share; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
 	/** Start on the people page, as the button does. */
 	void LandColonyForTest();
@@ -411,6 +413,7 @@ private:
 	TWeakObjectPtr<APointLight> PeopleLamp;  // a soft key light by the camera (cosmetic)
 	colony::Entity PeopleViewFor = colony::kNoEntity;  // the pawn the clear view below was picked for
 	float PeopleViewYaw = 0.0f;  // degrees off the body's facing where the camera stands, picked clear of trees
+	float PeopleFocusForTest = -10.0f;  // SetPeopleFocusForTest
 	float PeopleOrbit = 0.0f;    // degrees the camera is carried round the body by holding the right mouse button
 	bool bPeopleOrbiting = false;        // a right-button orbit under way (started over the open middle)
 	bool bPeopleHadCursor = false;
