@@ -106,8 +106,15 @@ public:
 	bool GetDrawnHeight(const FVector& World, double& OutZ) const;
 	/** Makes everything again (a new map, changed console values). */
 	void RebuildAll();
-	/** The edge line (shown in the overseer view). */
+	/** The edge line (shown in the overseer view, never while a landing film plays). */
 	bool IsEdgeLineShown() const;
+	/**
+	 * Builds round this world point instead of the camera (a landing film readies the ground under the low shot while the
+	 * camera is still kilometres up, docs/design/landing-system.md); null goes back to the camera. With `bNow` the tiles
+	 * and plants wanted there are made at once (blocking, as at the first build).
+	 */
+	void SetFocus(const FVector* World, bool bNow);
+	bool HasFocus() const { return bHasFocus; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -152,6 +159,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> EdgeLine;
 
+	bool bHasFocus = false;
+	FVector FocusWorld = FVector::ZeroVector;
 	TSharedPtr<colony::OuterLand, ESPMode::ThreadSafe> Land;
 	TSharedPtr<TArray<FHorizonKind>, ESPMode::ThreadSafe> Kinds;
 	TMap<uint64, FTile> Tiles;

@@ -32,6 +32,8 @@
     "butcherManipulationImportance": 0.9,
     "butcherMaxEfficiency": 1.5,
     "butcherXp": 30,
+    "fieldButcher": true,
+    "fieldButcherSeconds": 3,
     "dietFoods": {
       "Herbivore": ["Plant"],
       "Carnivore": ["Meat", "Kibble"],
@@ -47,6 +49,6 @@
                    "trainables", "tameXp", "trainXp", "slaughterXp", "butcherXp"],
     "ours": ["feedSeconds", "skillChanceBase", "skillChancePerLevel", "handReach", "holdRadius", "starveDays", "handFeedBelow",
              "workMinFood", "homeRadius", "itemRadius", "feedXp", "repathSeconds", "dietFoods", "huntRangeShare", "huntMinRange", "huntSizeExponent",
-             "huntMaxSeconds", "huntRepathSeconds", "huntAvoidManhunterChance"]
+             "huntMaxSeconds", "huntRepathSeconds", "huntAvoidManhunterChance", "fieldButcher", "fieldButcherSeconds"]
   }
 ]

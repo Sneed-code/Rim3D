@@ -8,12 +8,12 @@ generic (it will be reused).
 
 ## Sim
 
-- Scenario `landingPod` (`Scenarios.json` CrashLanded: `DamagedPod`): the pods stand in one tidy row (sneed 2026-12-10:
-  "the pods locations are varied and face in different directions ... fix that"), 2 empty cells apart, every hatch facing
-  +y, at the nearest place to the landing spot where the whole row and the cells at the ramps' feet are open ground. Each
-  pod's footprint is 2 x 4: the pod in the back half, its open ramp in the front half, all of it solid (`visual.meshAt`
-  [0, -1, 0] draws the model on its half). Unowned, a crater of dirt, ash and rubble round it (the ship chunks get bigger
-  ones). Its own random stream (existing starts are unchanged).
+- Scenario `landing` (`Scenarios.json` CrashLanded: the Landings def `CrashPods`, docs/design/landing-system.md): the
+  pods scatter within 13 m of the landing spot facing every way, at least 2 open cells apart (sneed 2026-12-10: "stagger
+  the landings, locations and orientations"; before that they stood in one tidy row). Each pod's footprint is 2 x 4: the
+  pod in the back half, its open ramp in the front half (`visual.meshAt` [0, -1, 0] draws the model on its half). The ramp
+  and the pod's inside are open to walk (`walkOn`, sneed: "i asked the ramp to be walkable"), the back row solid.
+  Unowned, a crater of dirt, ash and rubble round it (the ship chunks get bigger ones). Its own random stream.
 - The pawn carries `InPod{pod, wait, step, exit}`: the first hatch opens at once when the clock starts (`PodOpen`, event
   `PodOpened`), the others 1 to 3 s after the one before; 1.6 s after its hatch opens the pawn walks from its seat down the
   middle of the ramp over 2.5 s (Mover velocity, so the walk clip plays) and steps off its foot (`PodExited`). The
@@ -32,9 +32,12 @@ generic (it will be reused).
   orange light; the camera is locked beside your pod with a slight buffet; `Pod_Reentry` roars. A 0.35 s dip to black
   each way and `Pod_SonicBoom`. **Low shot** (6.5 s): from 1.2 km, no fire, a little smoke off the shield, `Pod_Fall`
   wind; the chunks streak in ahead as burning meteors; four braking jets from 0.55 of the way down (`Pod_Thrusters`).
-  **Every pod hits at the same moment** (sneed: "the pods land at different times too ... fix that"). On impacts: earth
-  bursts, dust rings, camera shake, `Pod_Impact` / `Meteor_Impact` once each. Then black, 1 s black, the overseer view over
-  the pods and a 3 s fade in as the clock starts. Every held loop stops when it ends (it used to play on forever:
+  **Redone 2026-12-10 as the first user of the landing system** (landing-system.md; sneed: "this needs to be realistic.
+  use whatever niagar etc. also the shuttles landed at the same time.. and disapear as the ceinamtic does"): the pods
+  touch down one after another (0.7 to 2.4 s apart, yours part way through), each real pod shown the moment its stand-in
+  lands, the camera rising to watch the rest, then a 3 s glide into the overseer view as the clock starts; no black.
+  Re-entry is a live Niagara plasma sheath on each heat shield with its glow, shed sparks and smoke trails lower down.
+  On impacts: earth bursts, dust rings, camera shake, `Pod_Impact` / `Meteor_Impact` once each. Every held loop stops when it ends (it used to play on forever:
   `SoundSubsystem::HoldLoop` keys had no kind the loop scan stopped). Esc, Space or a click skips. Console `Intro.Play`.
 - The pod's moving parts: `HatchOpen` plays when `opened` (and holds), legs deployed always.
 - Smoke test `newgame`: phases `newgame_intro`, `newgame_landed`, `newgame_pods_out`.

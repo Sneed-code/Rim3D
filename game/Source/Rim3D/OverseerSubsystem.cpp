@@ -1,4 +1,5 @@
 #include "OverseerSubsystem.h"
+#include "AnimalGizmos.h"
 #include "BuildIntoBar.h"
 
 #include "HudIcons.h"
@@ -1409,6 +1410,7 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 			}
 			BuildIntoBar::DrawInto(GetWorld(), Bridge, Extra.Num() == 0 ? Selection.Thing : colony::kNoEntity, Tile, Scale, Tiles);
 			BuildIntoBar::DrawMarks(GetWorld(), Bridge, Picked, Tile, Scale, Tiles);
+			AnimalGizmos::Draw(GetWorld(), Bridge, Picked, Tile, Scale, Tiles);
 			if (Tiles == 0)
 			{
 				ImGui::Dummy(ImVec2(1.0f, 1.0f));

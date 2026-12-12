@@ -110,7 +110,11 @@ enum class JobStepKind : uint8_t {
     EarthWork,        // dig or fill the job's cell (EarthJobs.cpp)
     WindowWork,       // cut, glaze or fill in the window of the wall in the job's cell (GatherJobs.cpp)
     RoofWork,         // build the roof over the job's cell or take it off (RoofJobs.cpp)
-    LimbRepairWork    // mend the patient's artificial limb (MedicineJobs.cpp, artificial-limbs.md)
+    LimbRepairWork,   // mend the patient's artificial limb (MedicineJobs.cpp, artificial-limbs.md)
+    FieldButcherWork,   // cut the corpse up where it lies (HuntJobs.cpp, hunting.md "Butchering in the field")
+    FieldButcherFinish, // the meat and leather go into the bag (what doesn't fit drops) and the corpse is gone
+    UnloadTake,         // take the job's stack out of the bag into the hands (HuntJobs.cpp)
+    UprightWork       // stand the knocked-over building up (RepairJobs.cpp, solids.md)
 };
 
 constexpr JobStepKind kJobsWaitSteps[] = {JobStepKind::Wait};
@@ -162,6 +166,7 @@ constexpr JobStepKind kJobsHandleSteps[] = {JobStepKind::ApproachAnimal, JobStep
 constexpr JobStepKind kJobsExtinguishSteps[] = {JobStepKind::GotoTouch, JobStepKind::ExtinguishWork};
 constexpr JobStepKind kJobsRearmSteps[] = {JobStepKind::GotoTouch, JobStepKind::RearmWork};
 constexpr JobStepKind kJobsRepairSteps[] = {JobStepKind::GotoCell, JobStepKind::RepairWork};
+constexpr JobStepKind kJobsUprightSteps[] = {JobStepKind::GotoCell, JobStepKind::UprightWork};
 constexpr JobStepKind kJobsMoveSteps[] = {JobStepKind::GotoCell, JobStepKind::UninstallWork, JobStepKind::GotoCell, JobStepKind::InstallWork};
 constexpr JobStepKind kJobsFeedPrisonerSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::ApproachPrisoner,
                                                   JobStepKind::FeedWork};
@@ -183,6 +188,11 @@ constexpr JobStepKind kJobsPartySteps[] = {JobStepKind::WalkToSpot, JobStepKind:
 constexpr JobStepKind kJobsHuntSteps[] = {JobStepKind::HuntWork};
 constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                                 JobStepKind::DropCorpse};
+constexpr JobStepKind kJobsButcherFieldSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::FieldButcherWork,
+                                                  JobStepKind::FieldButcherFinish};
+// Two take steps so the carry is at kJobsHaulCarryStep, where retargetStorage sends a stack that no longer fits.
+constexpr JobStepKind kJobsUnloadBagSteps[] = {JobStepKind::UnloadTake, JobStepKind::UnloadTake, JobStepKind::CarryToCell,
+                                               JobStepKind::Place};
 constexpr JobStepKind kJobsButcherSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                              JobStepKind::ButcherWork, JobStepKind::ButcherFinish};
 constexpr JobStepKind kJobsOperateSteps[] = {JobStepKind::OperateGoto,    JobStepKind::OperatePickUp, JobStepKind::CarryToCell,
@@ -256,8 +266,11 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::Hunt: return {kJobsHuntSteps, static_cast<int>(std::size(kJobsHuntSteps))};
         case JobType::HaulCorpse: return {kJobsHaulCorpseSteps, static_cast<int>(std::size(kJobsHaulCorpseSteps))};
         case JobType::Butcher: return {kJobsButcherSteps, static_cast<int>(std::size(kJobsButcherSteps))};
+        case JobType::ButcherField: return {kJobsButcherFieldSteps, static_cast<int>(std::size(kJobsButcherFieldSteps))};
+        case JobType::UnloadBag: return {kJobsUnloadBagSteps, static_cast<int>(std::size(kJobsUnloadBagSteps))};
         case JobType::RearmTrap: return {kJobsRearmSteps, static_cast<int>(std::size(kJobsRearmSteps))};
         case JobType::RepairBuilding: return {kJobsRepairSteps, static_cast<int>(std::size(kJobsRepairSteps))};
+        case JobType::UprightBuilding: return {kJobsUprightSteps, static_cast<int>(std::size(kJobsUprightSteps))};
         case JobType::MoveBuilding: return {kJobsMoveSteps, static_cast<int>(std::size(kJobsMoveSteps))};
         case JobType::AffectRoof: return {kJobsRoofSteps, static_cast<int>(std::size(kJobsRoofSteps))};
         case JobType::Party: return {kJobsPartySteps, static_cast<int>(std::size(kJobsPartySteps))};
@@ -298,8 +311,10 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::RefuelWork:
         case JobStepKind::GearWork:
         case JobStepKind::ButcherWork:
+        case JobStepKind::FieldButcherWork:
         case JobStepKind::RearmWork:
         case JobStepKind::RepairWork:
+        case JobStepKind::UprightWork:
         case JobStepKind::UninstallWork:
         case JobStepKind::InstallWork:
         case JobStepKind::PartyWork:
@@ -356,9 +371,12 @@ const char* jobTypeName(JobType type) {
         case JobType::Earthworks: return "Earthworks";
         case JobType::WindowWork: return "WindowWork";
         case JobType::RepairBuilding: return "RepairBuilding";
+        case JobType::UprightBuilding: return "UprightBuilding";
         case JobType::MoveBuilding: return "MoveBuilding";
         case JobType::AffectRoof: return "AffectRoof";
         case JobType::RepairLimb: return "RepairLimb";
+        case JobType::ButcherField: return "ButcherField";
+        case JobType::UnloadBag: return "UnloadBag";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -753,8 +771,15 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[0] = keyOf(JobTarget{job.site, CellPos{}});
             out[1] = keyOf(JobTarget{job.thing, CellPos{}});
             return 2;
+        case JobType::ButcherField:
+            out[0] = keyOf(JobTarget{job.thing, CellPos{}});
+            return 1;
+        case JobType::UnloadBag:
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
         case JobType::RearmTrap:
         case JobType::RepairBuilding:
+        case JobType::UprightBuilding:
         case JobType::MoveBuilding:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
@@ -1750,11 +1775,20 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::Butcher) {
         return failCheckButcher(pawn, job, why);
     }
+    if (job.type == JobType::ButcherField) {
+        return failCheckButcherField(pawn, job, why);
+    }
+    if (job.type == JobType::UnloadBag) {
+        return failCheckUnloadBag(pawn, job, why);
+    }
     if (job.type == JobType::RearmTrap) {
         return failCheckRearm(pawn, job, why);
     }
     if (job.type == JobType::RepairBuilding) {
         return failCheckRepair(pawn, job, why);
+    }
+    if (job.type == JobType::UprightBuilding) {
+        return failCheckUpright(pawn, job, why);
     }
     if (job.type == JobType::MoveBuilding) {
         return failCheckMove(pawn, job, why);
@@ -1972,6 +2006,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return rearmWork(pawn, job, why);
         case JobStepKind::RepairWork:
             return repairWork(pawn, job, why);
+        case JobStepKind::UprightWork:
+            return uprightWork(pawn, job, why);
         case JobStepKind::UninstallWork:
             return uninstallWork(pawn, job, why);
         case JobStepKind::InstallWork:
@@ -1990,6 +2026,12 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return butcherWork(pawn, job, why);
         case JobStepKind::ButcherFinish:
             return butcherFinish(pawn, job, why);
+        case JobStepKind::FieldButcherWork:
+            return fieldButcherWork(pawn, job, why);
+        case JobStepKind::FieldButcherFinish:
+            return fieldButcherFinish(pawn, job, why);
+        case JobStepKind::UnloadTake:
+            return unloadTake(pawn, job, why);
         case JobStepKind::PartyWork:
             return partyWork(pawn, job, why);
     }

@@ -1,0 +1,19 @@
+[
+  {
+    "defName": "ToppleRules",
+    "source": "sneed 2026-12-10 (every object has real collision; free-standing things get knocked over when run into or blasted, lie where they fall, and are stood up or reinstalled); RimWorld has no knock-overs, so every number here is ours. The tipping itself is real physics (lift of the centre of mass over the edge); docs/design/solids.md.",
+    "shoveShare": 0.15,
+    "minBumpSpeed": 2.5,
+    "groundFriction": 0.5,
+    "bodyPushHeightM": 1.0,
+    "blastJoulesPerDamage": 40,
+    "anchorMassKg": 500,
+    "maxFootprintCells": 4,
+    "gravity": 9.81,
+    "minFallTurnSine": 0.5,
+    "uprightSecondsPerKg": 0.6,
+    "uprightMinSeconds": 60,
+    "uprightMaxSeconds": 1800,
+    "defaultStuffMassKg": 0.5
+  }
+]

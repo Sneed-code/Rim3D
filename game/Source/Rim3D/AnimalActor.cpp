@@ -62,6 +62,7 @@ namespace
 	constexpr float WreckRestSeconds = 0.6f;           // ... for this long (and the fall at least WreckRestAfter) sleeps
 	constexpr float WreckRestAfter = 1.5f;
 	constexpr float WreckRestAtLatest = 10.0f;
+	constexpr float CarcassFreezeAtLatest = 6.0f;      // a carcass still moving after this (s) is frozen as it lies
 	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
 }
 
@@ -372,6 +373,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			FieldFx->AddFieldBubble(Location + FVector(0.0, 0.0, 70.0), RadiusCm, DeltaTime, FieldDebt);
 		}
 	}
+	// A dead animal goes limp on its physics bodies, as heavy as it is (UpdateCarcass).
+	// Real time, not game time: physics runs while the game is paused, so it settles and freezes then too.
+	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime, bTeleported))
+	{
+		return;
+	}
 	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
 	// insect the same, its limbs and wings thrown off in ichor.
 	if ((Now.lifeStage < 0 || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
@@ -655,7 +662,7 @@ void ASimAnimalActor::SetDetail(ESimAnimalDetail InDetail)
 	const bool bFarOut = Detail == ESimAnimalDetail::Hidden;
 	SetActorHiddenInGame(bFarOut);
 	// A frozen pose costs no animation; hidden ones cost nothing at all.
-	Body->bNoSkeletonUpdate = Detail == ESimAnimalDetail::Far || bFarOut;
+	Body->bNoSkeletonUpdate = bCarcassFrozen || Detail == ESimAnimalDetail::Far || bFarOut;
 	Body->PrimaryComponentTick.TickInterval = Detail == ESimAnimalDetail::Mid ? AnimalMidTickInterval : 0.0f;
 }
 
@@ -1117,11 +1124,18 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		if (Instance && Instance->IsInstanceSimulatingPhysics())
 		{
 			++Simulating;
-			// Heavy steel: damped like a limp body, swept so a thrown part can't pass through the thin slab.
-			Instance->LinearDamping = FMath::Max(Instance->LinearDamping, 0.15f);
-			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, 1.5f);
+			// Heavy steel: damped like a limp body, swept so a thrown part can't pass through the thin slab. A carcass is
+			// floppier and settles quicker.
+			Instance->LinearDamping = FMath::Max(Instance->LinearDamping, bCarcass ? 0.3f : 0.15f);
+			Instance->AngularDamping = FMath::Max(Instance->AngularDamping, bCarcass ? 3.0f : 1.5f);
 			Instance->UpdateDampingProperties();
 			Instance->SetUseCCD(true);
+			if (bCarcass)
+			{
+				// Every part lands on the slab, even one its physics asset had set to collide with nothing.
+				Instance->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+				Instance->SetResponseToChannel(ECC_WorldStatic, ECR_Block);
+			}
 		}
 	}
 	if (Simulating == 0)
@@ -1172,7 +1186,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 					Instance->SetMassOverride(Instance->GetBodyMass() * Kg / AssetKg, true);
 				}
 			}
-			WreckShare = FMath::Clamp(240.0f / Kg, 0.1f, 3.0f);
+			WreckShare = bCarcass ? 1.0f : FMath::Clamp(240.0f / Kg, 0.1f, 3.0f);
 			WreckMassShare = WreckShare;
 		}
 	}
@@ -1355,6 +1369,129 @@ void ASimAnimalActor::EndWreckRagdoll()
 	Body->SetRelativeTransform(WreckBodyRelative);
 	Body->SetVisibility(false);
 	Body->SetCastShadow(false);
+	if (WreckFloor)
+	{
+		WreckFloor->DestroyComponent();
+		WreckFloor = nullptr;
+	}
+}
+
+bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bTeleported)
+{
+	const bool bCarried = Now.carriedBy != colony::kNoEntity;
+	if (!Now.dead || bCarried)
+	{
+		if (bCarcass && (bWreckRagdoll || bCarcassFrozen))
+		{
+			StopCarcassRagdoll();
+		}
+		// Set down after a carry, it falls limp again.
+		bCarcassTried = false;
+		bCarcassNoRagdoll = bCarcassNoRagdoll && Now.dead;
+		return false;
+	}
+	if (bCarcassNoRagdoll)
+	{
+		return false;
+	}
+	if (!bCarcassTried)
+	{
+		bCarcassTried = true;
+		const bool bSeenDying = !bTeleported && bPoseSet;
+		if (!bSeenDying && Model.bHasDeath && Model.Death)
+		{
+			// Already dead when first seen (a load): it starts from where its death clip leaves it, so it doesn't drop from
+			// standing.
+			Body->SetAnimation(Model.Death);
+			Body->SetPosition(Model.Death->GetPlayLength(), false);
+			Body->TickAnimation(0.0f, false);
+			Body->RefreshBoneTransforms();
+		}
+		bCarcass = true;
+		// It slumps a little sideways as it goes, faster when it was running.
+		const FVector Way = FRotator(0.0f, Yaw + (FMath::RandBool() ? 90.0f : -90.0f), 0.0f).Vector();
+		const FVector Run(Now.vx * colony::kStepsPerRealSecondAt1x * 100.0f, Now.vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
+		const FVector Push = bSeenDying ? Way * FMath::FRandRange(30.0f, 70.0f) + Run.GetClampedToMaxSize(400.0f) * 0.6f : FVector::ZeroVector;
+		if (!StartWreckRagdoll(Bridge, Push))
+		{
+			bCarcass = false;
+			return false;
+		}
+	}
+	if (bCarcassFrozen)
+	{
+		return true;  // lies as it settled; the actor isn't moved
+	}
+	if (!bWreckRagdoll)
+	{
+		return false;
+	}
+	UpdateWreckRagdoll(Bridge, GameDelta);
+	// Fallen through the ground (the slab missed it): give up the ragdoll, it lies in its dead pose where the sim has it.
+	const FBox Bones = GetCarcassBoneBox();
+	const double GroundZ = Bridge.SimToWorld(Now.x, Now.y, Now.level).Z;
+	if (Bones.IsValid && Bones.Max.Z < GroundZ - 30.0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("CarcassFellThrough %s after %.1f s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds, *DescribeWreck());
+		StopCarcassRagdoll();
+		bCarcassNoRagdoll = true;
+		return false;
+	}
+	if (bWreckAsleep || WreckRagdollSeconds > CarcassFreezeAtLatest)
+	{
+		FreezeCarcass();
+	}
+	return true;
+}
+
+void ASimAnimalActor::FreezeCarcass()
+{
+	// The pose stays as it is drawn now: no more skeleton updates, so switching the bodies off can't snap it back to the clip.
+	Body->bNoSkeletonUpdate = true;
+	Body->SetAllBodiesSimulatePhysics(false);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Root->TransformUpdated.RemoveAll(this);
+	bWreckRagdoll = false;
+	bWreckAsleep = true;
+	bCarcassFrozen = true;
+	CarcassFrozenBox = GetCarcassBoneBox();
+	if (WreckFloor)
+	{
+		WreckFloor->DestroyComponent();
+		WreckFloor = nullptr;
+	}
+	UE_LOG(LogTemp, Display, TEXT("CarcassFrozen %s after %.1f s: bones %s..%s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds,
+		CarcassFrozenBox.IsValid ? *CarcassFrozenBox.Min.ToCompactString() : TEXT("-"), CarcassFrozenBox.IsValid ? *CarcassFrozenBox.Max.ToCompactString() : TEXT("-"));
+}
+
+FBox ASimAnimalActor::GetCarcassBoneBox() const
+{
+	FBox Box(ForceInit);
+	for (int32 B = 0; Body && B < Body->GetNumBones(); ++B)
+	{
+		const FName Bone = Body->GetBoneName(B);
+		if (!Body->IsBoneHiddenByName(Bone))
+		{
+			Box += Body->GetBoneLocation(Bone, EBoneSpaces::WorldSpace);
+		}
+	}
+	return Box;
+}
+
+void ASimAnimalActor::StopCarcassRagdoll()
+{
+	bCarcassFrozen = false;
+	Body->bNoSkeletonUpdate = Detail == ESimAnimalDetail::Far || Detail == ESimAnimalDetail::Hidden;
+	bWreckRagdoll = false;
+	bWreckAsleep = false;
+	bCarcass = false;
+	Root->TransformUpdated.RemoveAll(this);
+	Body->SetAllBodiesSimulatePhysics(false);
+	Body->bBlendPhysics = false;
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Body->SetRelativeTransform(WreckBodyRelative);
+	Body->bPauseAnims = false;
 	if (WreckFloor)
 	{
 		WreckFloor->DestroyComponent();

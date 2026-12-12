@@ -78,11 +78,38 @@ The job `HaulCorpse` is the rescue job's steps (walk up, lift, carry: the corpse
   (`thing` the butcher, `def` the animal, `target` the table, `amount` the meat, `part` the leather) and `RecipeDone`;
   `PawnAction::Butcher` when the work starts.
 
+## Butchering in the field (sneed 2026-12-10)
+
+"To avoid silly carrying issues, we'll do butchering on the spot (and you get meat) so we don't need a butchering table":
+with `fieldButcher` on (`HusbandryRules.json`, default true, ours) nobody carries animal corpses home.
+
+- **The job** `ButcherField` (`HuntJobs.cpp`): walk up beside the corpse, cut for **`fieldButcherSeconds` (3 s, sneed's number)**,
+  done at Manipulation (at least a quarter speed), then the corpse is destroyed. The yield is the table's (`butcherYield` with
+  `butcherEfficiency`: Cooking and Manipulation), the colonist learns Cooking, events `AnimalButchered` (target none) and
+  `PawnAction::Butcher` when the cut starts.
+- **The meat and leather go in the cutter's bag** (`Gear::inventory`, `JobSystem::bagNewItems`): onto stacks already there,
+  then new stacks, up to the bag's carrying capacity; what doesn't fit is dropped beside the corpse (an elephant's meat).
+- **Who and when** (`ButcherInField`, a task in **Hunting**, first, and **Cooking**): any colonist with hands, nearest corpse
+  first, a corpse that `wantsFieldButcher`: a dead animal with the `collect` flag (a hunter's kill, a slaughter) or still marked for
+  the hunt, or **marked Butcher** (`MarkAnimal` `Butcher`, any dead animal; the overseer's Butcher tile). So a hunter cuts up their
+  own kill straight away.
+- **Unloading** (`UnloadBag`, in Hunting and Hauling): a colonist (not the one you control, not an animal) with meat or leather in
+  the bag carries each stack to a stockpile cell that takes it (`findStorageCell`), the haul job's carry and place steps. No
+  stockpile: it stays in the bag.
+- **By hand**: in control of a colonist, F on a dead animal within 2.6 m cuts it up (hands-on job, the same 3 s); the bag is yours.
+- `wantsHauling` is false for animal corpses while this is on (`HaulCorpses` still carries people to graves and crematoria). The
+  butcher table still works for any corpse brought to it.
+- Tests: `HuntingTests.cpp` "field butchering" cases (hunter cuts and unloads, 3 s beside the corpse, Butcher mark rules,
+  overflow dropped, hands-on, no capture of animals).
+
+**No capturing animals** (sneed 2026-12-10, "remove the ability to capture animals you can't anyway"): the drafted Capture and
+Arrest orders refuse an animal ("tame or hunt them"), and the game no longer offers Capture on a downed animal.
+
 ## Saves, hash, replay
 
 Section `husbandry` is **version 2**: `markHunt` and `collect` per animal care record and `hunted` in the counters (version 1
 files load with none). The state hash adds them only when set, so older recordings hash as before. The job check accepts
-`Hunt`, `HaulCorpse` and `Butcher`. The command is `MarkAnimal` with mark `Hunt` (nothing new in the replay format).
+`Hunt`, `HaulCorpse`, `Butcher`, `ButcherField` and `UnloadBag`. The command is `MarkAnimal` with mark `Hunt` (nothing new in the replay format).
 
 ## Not done
 

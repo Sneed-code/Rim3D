@@ -523,6 +523,10 @@ bool PowerGrid::powered(Entity building) const {
 }
 
 bool PowerGrid::running(Entity building) const {
+    // Knocked over (docs/design/solids.md): it does nothing until stood up again; switched off while it lies (ToppleSystem).
+    if (things_.registry().valid(building) && things_.registry().all_of<Toppled>(building)) {
+        return false;
+    }
     const PowerPart* part = partOf(building);
     if (part == nullptr) {
         return true;

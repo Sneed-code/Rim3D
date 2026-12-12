@@ -32,6 +32,7 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Topple.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
 
@@ -1379,6 +1380,47 @@ public:
     }
 };
 
+// Standing up (solids.md "Knocked over", in Construction): every knocked-over building the player marked Upright, nearest
+// first, worked from a cell beside it. One colonist per building.
+class UprightGiver final : public WorkGiver {
+public:
+    const char* task() const override { return "UprightBuildings"; }
+
+    void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
+        const entt::registry& reg = jobs.things().registry();
+        if (jobs.topple() == nullptr || !jobs.canUseHands(pawn)) {
+            return;
+        }
+        const auto marked = reg.view<const UprightMarked>();
+        if (marked.begin() == marked.end()) {
+            return;
+        }
+        const Position& at = reg.get<Position>(pawn);
+        reg.view<const UprightMarked, const Footprint, const Position>().each(
+            [&](Entity building, const UprightMarked&, const Footprint& footprint, const Position& pos) {
+                if (pos.level != at.level || !jobs.wantsUpright(building) || jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
+                    return;
+                }
+                CellPos stand;
+                if (!jobs.construction().workCell(footprint.rect(), cellOf(at), stand)) {
+                    return;
+                }
+                out.push_back(WorkCandidate{JobTarget{building, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});
+            });
+    }
+
+    bool makeJob(JobSystem& jobs, Entity, const WorkCandidate& candidate, Job& out) override {
+        if (!jobs.wantsUpright(candidate.target.thing)) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::UprightBuilding;
+        out.thing = candidate.target.thing;
+        out.cell = candidate.reach;
+        return true;
+    }
+};
+
 // Moving (RimWorld's reinstall, in Construction): every building the player ordered moved, nearest first, uninstalled
 // from a cell beside it. One colonist per building.
 class MoveBuildingsGiver final : public WorkGiver {
@@ -1507,6 +1549,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     givers.push_back(std::make_unique<RestToHealGiver>());
     givers.push_back(std::make_unique<ExtinguishFiresGiver>());
     givers.push_back(std::make_unique<RearmTrapsGiver>());
+    givers.push_back(std::make_unique<UprightGiver>());
     givers.push_back(std::make_unique<RepairGiver>());
     givers.push_back(std::make_unique<MoveBuildingsGiver>());
     givers.push_back(std::make_unique<StripGiver>());

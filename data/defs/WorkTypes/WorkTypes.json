@@ -40,18 +40,18 @@
     "defName": "Cooking", "parent": "WorkTypeBase", "label": "cook", "naturalPriority": 950,
     "description": "Cook meals at stoves, butcher carcasses and brew drinks.",
     "relevantSkills": ["Cooking"], "workTags": ["ManualSkilled", "Cooking"], "inPrototype": true,
-    "tasks": ["DoBillsCookStove", "DoBillsButcher", "DoBillsBrew"]
+    "tasks": ["DoBillsCookStove", "DoBillsButcher", "ButcherInField", "DoBillsBrew"]
   },
   {
     "defName": "Hunting", "parent": "WorkTypeBase", "label": "hunt", "naturalPriority": 900,
     "description": "Hunt down the animals marked for hunting.",
-    "relevantSkills": ["Shooting", "Animals"], "workTags": ["Violent"], "tasks": ["HuntDesignated"]
+    "relevantSkills": ["Shooting", "Animals"], "workTags": ["Violent"], "tasks": ["ButcherInField", "UnloadBag", "HuntDesignated"]
   },
   {
     "defName": "Construction", "parent": "WorkTypeBase", "label": "construct", "naturalPriority": 800,
     "description": "Build, repair and take down buildings, and lay floors.",
     "relevantSkills": ["Construction"], "workTags": ["ManualSkilled", "Constructing"], "inPrototype": true,
-    "tasks": ["Repair", "MoveBuildings", "BuildRoofs", "RemoveRoofs", "ConstructFinishFrames", "ConstructDeliverResources", "Deconstruct", "RemoveFloor", "WindowWork", "Earthworks", "RearmTraps"]
+    "tasks": ["Repair", "MoveBuildings", "BuildRoofs", "RemoveRoofs", "ConstructFinishFrames", "ConstructDeliverResources", "Deconstruct", "RemoveFloor", "WindowWork", "Earthworks", "RearmTraps", "UprightBuildings"]
   },
   {
     "defName": "Growing", "parent": "WorkTypeBase", "label": "grow", "naturalPriority": 700,
@@ -92,7 +92,7 @@
   {
     "defName": "Hauling", "parent": "WorkTypeBase", "label": "haul", "naturalPriority": 300,
     "description": "Carry things to stockpiles and to where they are needed.",
-    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "Strip", "HaulToStockpile", "HaulCorpses", "DoBillsCremate"]
+    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "DoBillsCremate"]
   },
   {
     "defName": "Cleaning", "parent": "WorkTypeBase", "label": "clean", "naturalPriority": 200,

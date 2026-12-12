@@ -635,7 +635,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 			MeActor && MeActor->IsMotionClipUpper() ? 1 : 0, MeView && MeView->motionFreeFeet ? 1 : 0, MeView ? MeView->motionTime : 0.0f,
 			SetBackNow.X, SetBackNow.Y);
 		// The arms against their own body (-DuelClips): as animated, as drawn, the elbow's swing, the hand's move.
-		const USkeletalMeshComponent* MeBody = MeActor ? MeActor->GetBody() : nullptr;
+		const USkeletalMeshComponent* MeBody = MeActor ? MeActor->GetMakeHumanMesh() : nullptr;  // the drawn body (GetBody is the driver)
 		const UMakeHumanAnimInstance* MeAnim = MeBody ? Cast<UMakeHumanAnimInstance>(MeBody->GetAnimInstance()) : nullptr;
 		for (const bool bRightArm : {false, true})
 		{
