@@ -282,6 +282,11 @@ try:
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
         follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
+        # Corrective morphs that keep the cloth outside the skin at bent joints (mh_bend_shapes.py; the game weights
+        # them from the pawn's joints, GarmentBends.h).
+        if cfg.get("bend_shapes", True) and garments:
+            from mh_bend_shapes import add_bend_shapes
+            add_bend_shapes(rig, body, garments, log=log)
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
         prepare_for_unreal(rig, garments + limbs)
         export_garments(rig, garments + limbs, garments_out, log=log)
