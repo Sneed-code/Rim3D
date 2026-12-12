@@ -11,8 +11,8 @@ laughing, smiling, smirking, kiss, scowling, disgusted, sceptical, wincing). **T
 holes through the body**: the skin hidden under clothes now always stops 3 cm short of any cloth edge (5 cm at the
 shoulders), on every garment and body. **The pubic patch's top is a clean line** (no strays above it). **Pigtails have
 no bangs or locks on the face**, and **every MetaHuman hair is offered to women and men**.
-Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 
+Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 `hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
 show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals
 tabs show a picture of each animal** with a blue/pink sex badge and a baby/young tag, and the age in days or years. The
