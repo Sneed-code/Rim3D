@@ -210,6 +210,8 @@ namespace
 		int32 BowTour = 0;
 		// -GunRangeOnly=wreck (or after the bows): a centroid killed beside you and lifted with X (monsters.md "Wrecks").
 		bool bOnlyWreck = false;
+		// -GunRangeOnly=holds: only the third-person hold tour (with -GunRangeTour=<def text>), then the wreck.
+		bool bOnlyHolds = false;
 		colony::Entity WreckThing = colony::kNoEntity;
 		int32 BowHitsBefore = 0;
 		int32 BowAimShots = 0;
@@ -585,6 +587,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			State->bOnlyBows = Only.Contains(TEXT("bow"));
 			State->bOnlyPila = Only.Contains(TEXT("pila"));
 			State->bOnlyWreck = Only.Contains(TEXT("wreck"));
+			State->bOnlyHolds = Only.Contains(TEXT("holds"));
 		}
 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
 		State->bMachines = FParse::Param(FCommandLine::Get(), TEXT("GunRangeMachines"));
@@ -1246,6 +1249,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Next(40);
 					break;
 				}
+				if (State->Gun == 0 && State->bOnlyHolds && !State->bOnlyHit && !State->bOnlyBows)
+				{
+					State->GunTour = 0;
+					Next(16);
+					break;
+				}
 				if (State->Gun == 0 && State->bOnlyWreck && !State->bOnlyHit && !State->bOnlyBows)
 				{
 					Next(33);
@@ -1555,7 +1564,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					if (!G->GetGuns().IsValidIndex(State->GunTour))
 					{
 						G->SelectGun(0);
-						Next(11);
+						Next(State->bOnlyHolds ? 33 : 11);
 						break;
 					}
 				}
@@ -1663,7 +1672,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					else
 					{
 						G->SelectGun(0);
-						Next(11);
+						Next(State->bOnlyHolds ? 33 : 11);
 					}
 				}
 				break;
