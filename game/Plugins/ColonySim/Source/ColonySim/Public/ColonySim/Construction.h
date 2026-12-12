@@ -166,6 +166,14 @@ public:
     std::string whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
     // The work-spot part of whyNotBlueprint: the plan's own spot must be free, and it must not block another's.
     std::string whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const;
+    // Wall-mounted things and ceiling lights (batch 22, docs/design/codex-models.md "Batch 22"): a def with
+    // `building.wallMounted` (RimWorld's wall lamp, our paintings, curtains) needs a wall, rock or other blocking building,
+    // built or planned, right behind every cell of its back side (the side opposite its front: south of it facing North);
+    // one with `building.hangsFromCeiling` (ceiling lamp, chandelier) needs a roof or a ceiling over every cell. Empty if
+    // it can go there, else why not in plain words.
+    std::string whyNotMounted(const Def& d, const CellRect& rect, Rot4 rot) const;
+    // The cells right behind a footprint's back side, the wall a wall-mounted thing hangs on.
+    static std::vector<CellPos> mountWallCells(const CellRect& rect, Rot4 rot);
     // The same for a floor plan (placeFloorPlan's rule).
     std::string whyNotFloorPlan(DefId floor, DefId stuff, CellPos cell) const;
     // A blueprint of `def` made of `stuff`, its footprint starting at `cell` facing `rot`. Every
