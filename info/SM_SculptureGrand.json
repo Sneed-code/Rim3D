@@ -1,0 +1,52 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "steel_brushed"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.3845,
+    0.3772,
+    0.3308
+   ],
+   "metal": 0.0,
+   "rough": 0.734,
+   "sizeM": 2.644,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|a7a59c",
+   "sizeCm": 187.54,
+   "small": false,
+   "triangles": 10874
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|a7a59c",
+   "sizeCm": 261.39,
+   "small": false,
+   "triangles": 15494
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_SculptureGrand",
+ "def": "SculptureGrand",
+ "srcHash": "7e0b813b035add2a81c5c4ec118113c5",
+ "rulesHash": "7c98119382d60b54"
+}

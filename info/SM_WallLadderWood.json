@@ -1,0 +1,188 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "wood_grain_mid",
+  "wood_end_light"
+ ],
+ "parts": [
+  {
+   "class": "wood",
+   "tint": [
+    0.1479,
+    0.0814,
+    0.0461
+   ],
+   "metal": 0.206,
+   "rough": 0.779,
+   "sizeM": 0.201,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1293,
+    0.0753,
+    0.046
+   ],
+   "metal": 0.344,
+   "rough": 0.754,
+   "sizeM": 0.201,
+   "pieces": [
+    2
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1235,
+    0.0696,
+    0.0412
+   ],
+   "metal": 0.344,
+   "rough": 0.751,
+   "sizeM": 0.201,
+   "pieces": [
+    3
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.132,
+    0.0755,
+    0.0456
+   ],
+   "metal": 0.339,
+   "rough": 0.756,
+   "sizeM": 0.201,
+   "pieces": [
+    4,
+    5
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1743,
+    0.0957,
+    0.0521
+   ],
+   "metal": 0.024,
+   "rough": 0.801,
+   "sizeM": 3.9,
+   "pieces": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|wood|6b513d",
+   "sizeCm": 20.07,
+   "small": false,
+   "triangles": 482
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|wood|6b513d",
+   "sizeCm": 20.07,
+   "small": false,
+   "triangles": 486
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|654e3d",
+   "sizeCm": 20.07,
+   "small": false,
+   "triangles": 220
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|metal|634b39",
+   "sizeCm": 20.07,
+   "small": false,
+   "triangles": 220
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|wood|664e3c",
+   "sizeCm": 20.07,
+   "small": false,
+   "triangles": 538
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|wood|664e3c",
+   "sizeCm": 20.07,
+   "small": false,
+   "triangles": 538
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|wood|745741",
+   "sizeCm": 102.96,
+   "small": false,
+   "triangles": 3746
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|wood|745741",
+   "sizeCm": 127.73,
+   "small": false,
+   "triangles": 5960
+  },
+  {
+   "part": 4,
+   "cell": 2,
+   "bone": "P04_C02|wood|745741",
+   "sizeCm": 192.08,
+   "small": false,
+   "triangles": 8704
+  },
+  {
+   "part": 4,
+   "cell": 3,
+   "bone": "P04_C03|wood|745741",
+   "sizeCm": 60.66,
+   "small": false,
+   "triangles": 1228
+  },
+  {
+   "part": 4,
+   "cell": 4,
+   "bone": "P04_C04|wood|745741",
+   "sizeCm": 51.95,
+   "small": false,
+   "triangles": 1310
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0,
+  "wood": 250000.0
+ },
+ "density": {
+  "metal": 2200,
+  "wood": 650
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WallLadderWood",
+ "def": "WallLadder",
+ "srcHash": "230ac72bb66b95e87e57c968fc0f8c94",
+ "rulesHash": "7c98119382d60b54"
+}

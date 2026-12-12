@@ -1,0 +1,912 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "wood_grain_mid",
+  "wood_end_light"
+ ],
+ "parts": [
+  {
+   "class": "wood",
+   "tint": [
+    0.1441,
+    0.1229,
+    0.0797
+   ],
+   "metal": 0.009,
+   "rough": 0.811,
+   "sizeM": 0.175,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1589,
+    0.1386,
+    0.0951
+   ],
+   "metal": 0.005,
+   "rough": 0.809,
+   "sizeM": 0.341,
+   "pieces": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1344,
+    0.1202,
+    0.0859
+   ],
+   "metal": 0.011,
+   "rough": 0.807,
+   "sizeM": 0.339,
+   "pieces": [
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.111,
+    0.095,
+    0.0653
+   ],
+   "metal": 0.0,
+   "rough": 0.817,
+   "sizeM": 0.156,
+   "pieces": [
+    8,
+    9
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.0996,
+    0.0815,
+    0.045
+   ],
+   "metal": 0.261,
+   "rough": 0.675,
+   "sizeM": 0.455,
+   "pieces": [
+    10,
+    11,
+    12
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.163,
+    0.1363,
+    0.0894
+   ],
+   "metal": 0.0,
+   "rough": 0.812,
+   "sizeM": 0.332,
+   "pieces": [
+    13,
+    14,
+    15
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.0972,
+    0.0833,
+    0.0579
+   ],
+   "metal": 0.016,
+   "rough": 0.816,
+   "sizeM": 0.34,
+   "pieces": [
+    16,
+    17,
+    18
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1347,
+    0.1179,
+    0.0848
+   ],
+   "metal": 0.021,
+   "rough": 0.812,
+   "sizeM": 0.48,
+   "pieces": [
+    19,
+    20,
+    21
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1785,
+    0.1487,
+    0.1008
+   ],
+   "metal": 0.0,
+   "rough": 0.816,
+   "sizeM": 0.209,
+   "pieces": [
+    22,
+    23
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1643,
+    0.1381,
+    0.0842
+   ],
+   "metal": 0.039,
+   "rough": 0.7,
+   "sizeM": 0.927,
+   "pieces": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.0888,
+    0.0557,
+    0.0368
+   ],
+   "metal": 0.0,
+   "rough": 0.816,
+   "sizeM": 0.087,
+   "pieces": [
+    29
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1468,
+    0.1199,
+    0.0784
+   ],
+   "metal": 0.0,
+   "rough": 0.806,
+   "sizeM": 0.138,
+   "pieces": [
+    30,
+    31
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.104,
+    0.0853,
+    0.057
+   ],
+   "metal": 0.014,
+   "rough": 0.808,
+   "sizeM": 0.342,
+   "pieces": [
+    32,
+    33,
+    34
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1858,
+    0.1857,
+    0.1362
+   ],
+   "metal": 0.544,
+   "rough": 0.585,
+   "sizeM": 0.146,
+   "pieces": [
+    35
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1473,
+    0.1252,
+    0.0891
+   ],
+   "metal": 0.0,
+   "rough": 0.819,
+   "sizeM": 0.428,
+   "pieces": [
+    36,
+    37,
+    38
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1349,
+    0.1196,
+    0.0858
+   ],
+   "metal": 0.0,
+   "rough": 0.82,
+   "sizeM": 0.322,
+   "pieces": [
+    39,
+    40,
+    41
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.0843,
+    0.0487,
+    0.0295
+   ],
+   "metal": 0.001,
+   "rough": 0.845,
+   "sizeM": 1.88,
+   "pieces": [
+    42,
+    43,
+    44,
+    45,
+    46
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.126,
+    0.0888,
+    0.0588
+   ],
+   "metal": 0.031,
+   "rough": 0.793,
+   "sizeM": 0.479,
+   "pieces": [
+    47,
+    48,
+    49
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1394,
+    0.1254,
+    0.091
+   ],
+   "metal": 0.002,
+   "rough": 0.821,
+   "sizeM": 0.305,
+   "pieces": [
+    50,
+    51,
+    52
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1388,
+    0.1076,
+    0.0693
+   ],
+   "metal": 0.087,
+   "rough": 0.768,
+   "sizeM": 0.511,
+   "pieces": [
+    53,
+    54,
+    55
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1501,
+    0.1331,
+    0.0946
+   ],
+   "metal": 0.002,
+   "rough": 0.827,
+   "sizeM": 0.279,
+   "pieces": [
+    56,
+    57
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1278,
+    0.1074,
+    0.0738
+   ],
+   "metal": 0.0,
+   "rough": 0.821,
+   "sizeM": 0.182,
+   "pieces": [
+    58,
+    59
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1651,
+    0.1378,
+    0.0922
+   ],
+   "metal": 0.0,
+   "rough": 0.825,
+   "sizeM": 0.253,
+   "pieces": [
+    60
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.1421,
+    0.1249,
+    0.0832
+   ],
+   "metal": 0.001,
+   "rough": 0.819,
+   "sizeM": 0.365,
+   "pieces": [
+    61,
+    62,
+    63
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|wood|6a6250",
+   "sizeCm": 16.0,
+   "small": false,
+   "triangles": 142
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|wood|6a6250",
+   "sizeCm": 15.87,
+   "small": false,
+   "triangles": 140
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|wood|6f6857",
+   "sizeCm": 28.46,
+   "small": false,
+   "triangles": 230
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|wood|6f6857",
+   "sizeCm": 25.81,
+   "small": false,
+   "triangles": 256
+  },
+  {
+   "part": 1,
+   "cell": 2,
+   "bone": "P01_C02|wood|6f6857",
+   "sizeCm": 28.33,
+   "small": false,
+   "triangles": 296
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|wood|676153",
+   "sizeCm": 33.18,
+   "small": false,
+   "triangles": 195
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|wood|676153",
+   "sizeCm": 33.66,
+   "small": false,
+   "triangles": 176
+  },
+  {
+   "part": 2,
+   "cell": 2,
+   "bone": "P02_C02|wood|676153",
+   "sizeCm": 33.82,
+   "small": false,
+   "triangles": 197
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|wood|5e5748",
+   "sizeCm": 14.13,
+   "small": false,
+   "triangles": 110
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|wood|5e5748",
+   "sizeCm": 15.59,
+   "small": false,
+   "triangles": 124
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|wood|59513c",
+   "sizeCm": 16.95,
+   "small": false,
+   "triangles": 116
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|wood|59513c",
+   "sizeCm": 31.1,
+   "small": false,
+   "triangles": 114
+  },
+  {
+   "part": 4,
+   "cell": 2,
+   "bone": "P04_C02|wood|59513c",
+   "sizeCm": 26.5,
+   "small": false,
+   "triangles": 94
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|wood|706754",
+   "sizeCm": 31.06,
+   "small": false,
+   "triangles": 161
+  },
+  {
+   "part": 5,
+   "cell": 1,
+   "bone": "P05_C01|wood|706754",
+   "sizeCm": 33.24,
+   "small": false,
+   "triangles": 184
+  },
+  {
+   "part": 5,
+   "cell": 2,
+   "bone": "P05_C02|wood|706754",
+   "sizeCm": 32.86,
+   "small": false,
+   "triangles": 179
+  },
+  {
+   "part": 6,
+   "cell": 0,
+   "bone": "P06_C00|wood|585144",
+   "sizeCm": 33.32,
+   "small": false,
+   "triangles": 161
+  },
+  {
+   "part": 6,
+   "cell": 1,
+   "bone": "P06_C01|wood|585144",
+   "sizeCm": 32.0,
+   "small": false,
+   "triangles": 162
+  },
+  {
+   "part": 6,
+   "cell": 2,
+   "bone": "P06_C02|wood|585144",
+   "sizeCm": 33.04,
+   "small": false,
+   "triangles": 149
+  },
+  {
+   "part": 7,
+   "cell": 0,
+   "bone": "P07_C00|wood|676052",
+   "sizeCm": 22.34,
+   "small": false,
+   "triangles": 236
+  },
+  {
+   "part": 7,
+   "cell": 1,
+   "bone": "P07_C01|wood|676052",
+   "sizeCm": 15.43,
+   "small": false,
+   "triangles": 268
+  },
+  {
+   "part": 7,
+   "cell": 2,
+   "bone": "P07_C02|wood|676052",
+   "sizeCm": 35.42,
+   "small": false,
+   "triangles": 260
+  },
+  {
+   "part": 8,
+   "cell": 0,
+   "bone": "P08_C00|wood|756c59",
+   "sizeCm": 20.24,
+   "small": false,
+   "triangles": 133
+  },
+  {
+   "part": 8,
+   "cell": 1,
+   "bone": "P08_C01|wood|756c59",
+   "sizeCm": 20.0,
+   "small": false,
+   "triangles": 154
+  },
+  {
+   "part": 9,
+   "cell": 0,
+   "bone": "P09_C00|wood|716852",
+   "sizeCm": 79.61,
+   "small": false,
+   "triangles": 907
+  },
+  {
+   "part": 9,
+   "cell": 1,
+   "bone": "P09_C01|wood|716852",
+   "sizeCm": 68.71,
+   "small": false,
+   "triangles": 507
+  },
+  {
+   "part": 9,
+   "cell": 2,
+   "bone": "P09_C02|wood|716852",
+   "sizeCm": 29.17,
+   "small": false,
+   "triangles": 399
+  },
+  {
+   "part": 9,
+   "cell": 3,
+   "bone": "P09_C03|wood|716852",
+   "sizeCm": 23.66,
+   "small": false,
+   "triangles": 100
+  },
+  {
+   "part": 9,
+   "cell": 4,
+   "bone": "P09_C04|wood|716852",
+   "sizeCm": 43.21,
+   "small": false,
+   "triangles": 941
+  },
+  {
+   "part": 10,
+   "cell": 0,
+   "bone": "P10_C00|wood|544336",
+   "sizeCm": 8.71,
+   "small": true,
+   "triangles": 25
+  },
+  {
+   "part": 11,
+   "cell": 0,
+   "bone": "P11_C00|wood|6b614f",
+   "sizeCm": 11.25,
+   "small": false,
+   "triangles": 314
+  },
+  {
+   "part": 11,
+   "cell": 1,
+   "bone": "P11_C01|wood|6b614f",
+   "sizeCm": 13.29,
+   "small": false,
+   "triangles": 320
+  },
+  {
+   "part": 12,
+   "cell": 0,
+   "bone": "P12_C00|wood|5b5244",
+   "sizeCm": 13.53,
+   "small": false,
+   "triangles": 135
+  },
+  {
+   "part": 12,
+   "cell": 1,
+   "bone": "P12_C01|wood|5b5244",
+   "sizeCm": 34.19,
+   "small": false,
+   "triangles": 115
+  },
+  {
+   "part": 12,
+   "cell": 2,
+   "bone": "P12_C02|wood|5b5244",
+   "sizeCm": 25.89,
+   "small": false,
+   "triangles": 138
+  },
+  {
+   "part": 13,
+   "cell": 0,
+   "bone": "P13_C00|metal|777767",
+   "sizeCm": 14.64,
+   "small": false,
+   "triangles": 44
+  },
+  {
+   "part": 14,
+   "cell": 0,
+   "bone": "P14_C00|wood|6b6354",
+   "sizeCm": 27.25,
+   "small": false,
+   "triangles": 422
+  },
+  {
+   "part": 14,
+   "cell": 1,
+   "bone": "P14_C01|wood|6b6354",
+   "sizeCm": 21.14,
+   "small": false,
+   "triangles": 364
+  },
+  {
+   "part": 14,
+   "cell": 2,
+   "bone": "P14_C02|wood|6b6354",
+   "sizeCm": 22.46,
+   "small": false,
+   "triangles": 404
+  },
+  {
+   "part": 15,
+   "cell": 0,
+   "bone": "P15_C00|wood|676153",
+   "sizeCm": 29.92,
+   "small": false,
+   "triangles": 145
+  },
+  {
+   "part": 15,
+   "cell": 1,
+   "bone": "P15_C01|wood|676153",
+   "sizeCm": 27.69,
+   "small": false,
+   "triangles": 167
+  },
+  {
+   "part": 15,
+   "cell": 2,
+   "bone": "P15_C02|wood|676153",
+   "sizeCm": 31.77,
+   "small": false,
+   "triangles": 168
+  },
+  {
+   "part": 16,
+   "cell": 0,
+   "bone": "P16_C00|wood|523e30",
+   "sizeCm": 165.0,
+   "small": false,
+   "triangles": 709
+  },
+  {
+   "part": 16,
+   "cell": 1,
+   "bone": "P16_C01|wood|523e30",
+   "sizeCm": 66.42,
+   "small": false,
+   "triangles": 430
+  },
+  {
+   "part": 16,
+   "cell": 2,
+   "bone": "P16_C02|wood|523e30",
+   "sizeCm": 104.31,
+   "small": false,
+   "triangles": 850
+  },
+  {
+   "part": 16,
+   "cell": 3,
+   "bone": "P16_C03|wood|523e30",
+   "sizeCm": 87.84,
+   "small": false,
+   "triangles": 528
+  },
+  {
+   "part": 16,
+   "cell": 4,
+   "bone": "P16_C04|wood|523e30",
+   "sizeCm": 107.69,
+   "small": false,
+   "triangles": 727
+  },
+  {
+   "part": 17,
+   "cell": 0,
+   "bone": "P17_C00|wood|635445",
+   "sizeCm": 47.7,
+   "small": false,
+   "triangles": 62
+  },
+  {
+   "part": 17,
+   "cell": 1,
+   "bone": "P17_C01|wood|635445",
+   "sizeCm": 46.38,
+   "small": false,
+   "triangles": 75
+  },
+  {
+   "part": 17,
+   "cell": 2,
+   "bone": "P17_C02|wood|635445",
+   "sizeCm": 35.9,
+   "small": false,
+   "triangles": 60
+  },
+  {
+   "part": 18,
+   "cell": 0,
+   "bone": "P18_C00|wood|686355",
+   "sizeCm": 13.9,
+   "small": false,
+   "triangles": 316
+  },
+  {
+   "part": 18,
+   "cell": 1,
+   "bone": "P18_C01|wood|686355",
+   "sizeCm": 13.82,
+   "small": false,
+   "triangles": 404
+  },
+  {
+   "part": 18,
+   "cell": 2,
+   "bone": "P18_C02|wood|686355",
+   "sizeCm": 24.85,
+   "small": false,
+   "triangles": 236
+  },
+  {
+   "part": 19,
+   "cell": 0,
+   "bone": "P19_C00|wood|685c4a",
+   "sizeCm": 34.6,
+   "small": false,
+   "triangles": 605
+  },
+  {
+   "part": 19,
+   "cell": 1,
+   "bone": "P19_C01|wood|685c4a",
+   "sizeCm": 15.7,
+   "small": false,
+   "triangles": 585
+  },
+  {
+   "part": 19,
+   "cell": 2,
+   "bone": "P19_C02|wood|685c4a",
+   "sizeCm": 26.19,
+   "small": false,
+   "triangles": 480
+  },
+  {
+   "part": 20,
+   "cell": 0,
+   "bone": "P20_C00|wood|6c6657",
+   "sizeCm": 19.04,
+   "small": false,
+   "triangles": 66
+  },
+  {
+   "part": 20,
+   "cell": 1,
+   "bone": "P20_C01|wood|6c6657",
+   "sizeCm": 12.37,
+   "small": false,
+   "triangles": 92
+  },
+  {
+   "part": 21,
+   "cell": 0,
+   "bone": "P21_C00|wood|645c4d",
+   "sizeCm": 16.2,
+   "small": false,
+   "triangles": 75
+  },
+  {
+   "part": 21,
+   "cell": 1,
+   "bone": "P21_C01|wood|645c4d",
+   "sizeCm": 14.95,
+   "small": false,
+   "triangles": 81
+  },
+  {
+   "part": 22,
+   "cell": 0,
+   "bone": "P22_C00|wood|716856",
+   "sizeCm": 25.26,
+   "small": false,
+   "triangles": 84
+  },
+  {
+   "part": 23,
+   "cell": 0,
+   "bone": "P23_C00|wood|696351",
+   "sizeCm": 25.48,
+   "small": false,
+   "triangles": 388
+  },
+  {
+   "part": 23,
+   "cell": 1,
+   "bone": "P23_C01|wood|696351",
+   "sizeCm": 19.2,
+   "small": false,
+   "triangles": 209
+  },
+  {
+   "part": 23,
+   "cell": 2,
+   "bone": "P23_C02|wood|696351",
+   "sizeCm": 22.65,
+   "small": false,
+   "triangles": 255
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0,
+  "wood": 250000.0
+ },
+ "density": {
+  "metal": 2200,
+  "wood": 650
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_Grave",
+ "def": "Grave",
+ "srcHash": "3aa2d2174ffaefb6ad70f53e020f3b58",
+ "rulesHash": "7c98119382d60b54"
+}

@@ -1,0 +1,217 @@
+{
+ "outerSlots": 1,
+ "insides": [],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.4437,
+    0.4117,
+    0.3652
+   ],
+   "metal": 0.0,
+   "rough": 0.627,
+   "sizeM": 0.406,
+   "pieces": [
+    0
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.426,
+    0.3948,
+    0.3492
+   ],
+   "metal": 0.0,
+   "rough": 0.624,
+   "sizeM": 0.406,
+   "pieces": [
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4493,
+    0.4169,
+    0.3709
+   ],
+   "metal": 0.0,
+   "rough": 0.612,
+   "sizeM": 0.201,
+   "pieces": [
+    2
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4437,
+    0.4115,
+    0.365
+   ],
+   "metal": 0.0,
+   "rough": 0.607,
+   "sizeM": 0.21,
+   "pieces": [
+    3
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.422,
+    0.3911,
+    0.3457
+   ],
+   "metal": 0.0,
+   "rough": 0.673,
+   "sizeM": 0.21,
+   "pieces": [
+    4
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4443,
+    0.4123,
+    0.3659
+   ],
+   "metal": 0.0,
+   "rough": 0.532,
+   "sizeM": 0.383,
+   "pieces": [
+    5
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4456,
+    0.4132,
+    0.3667
+   ],
+   "metal": 0.0,
+   "rough": 0.608,
+   "sizeM": 0.201,
+   "pieces": [
+    6
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.447,
+    0.4152,
+    0.3689
+   ],
+   "metal": 0.0,
+   "rough": 0.627,
+   "sizeM": 0.406,
+   "pieces": [
+    7
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4414,
+    0.4094,
+    0.3629
+   ],
+   "metal": 0.0,
+   "rough": 0.624,
+   "sizeM": 0.406,
+   "pieces": [
+    8
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|b2aca3",
+   "sizeCm": 40.64,
+   "small": false,
+   "triangles": 356
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|afa9a0",
+   "sizeCm": 40.64,
+   "small": false,
+   "triangles": 356
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|metal|b3ada4",
+   "sizeCm": 20.12,
+   "small": false,
+   "triangles": 160
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|metal|b2aca3",
+   "sizeCm": 21.0,
+   "small": false,
+   "triangles": 160
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|metal|aea89f",
+   "sizeCm": 21.0,
+   "small": false,
+   "triangles": 160
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|metal|b2aca3",
+   "sizeCm": 38.26,
+   "small": false,
+   "triangles": 800
+  },
+  {
+   "part": 6,
+   "cell": 0,
+   "bone": "P06_C00|metal|b2aca3",
+   "sizeCm": 20.12,
+   "small": false,
+   "triangles": 160
+  },
+  {
+   "part": 7,
+   "cell": 0,
+   "bone": "P07_C00|metal|b2aca4",
+   "sizeCm": 40.64,
+   "small": false,
+   "triangles": 356
+  },
+  {
+   "part": 8,
+   "cell": 0,
+   "bone": "P08_C00|metal|b1aba2",
+   "sizeCm": 40.64,
+   "small": false,
+   "triangles": 356
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_Stool",
+ "def": "Stool",
+ "srcHash": "25bda8e148e37c933dbfc238719928f3",
+ "rulesHash": "7c98119382d60b54"
+}

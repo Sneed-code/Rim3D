@@ -1,0 +1,52 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "steel_torn"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.2811,
+    0.2546,
+    0.208
+   ],
+   "metal": 0.0,
+   "rough": 0.849,
+   "sizeM": 0.92,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|918a7e",
+   "sizeCm": 84.68,
+   "small": false,
+   "triangles": 3916
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|918a7e",
+   "sizeCm": 90.44,
+   "small": false,
+   "triangles": 5696
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_AnimalBed",
+ "def": "AnimalBed",
+ "srcHash": "f5cebf1f298b14596de4a67ffffa9e8b",
+ "rulesHash": "7c98119382d60b54"
+}

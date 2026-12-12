@@ -1,0 +1,758 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "circuit_board"
+ ],
+ "parts": [
+  {
+   "class": "hightech",
+   "tint": [
+    0.0687,
+    0.0474,
+    0.0383
+   ],
+   "metal": 0.521,
+   "rough": 0.701,
+   "sizeM": 0.878,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0773,
+    0.0533,
+    0.0386
+   ],
+   "metal": 0.366,
+   "rough": 0.702,
+   "sizeM": 0.65,
+   "pieces": [
+    2,
+    3
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1175,
+    0.0692,
+    0.0408
+   ],
+   "metal": 0.231,
+   "rough": 0.775,
+   "sizeM": 0.902,
+   "pieces": [
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0813,
+    0.0462,
+    0.0315
+   ],
+   "metal": 0.424,
+   "rough": 0.746,
+   "sizeM": 0.64,
+   "pieces": [
+    7,
+    8
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1106,
+    0.0703,
+    0.048
+   ],
+   "metal": 0.462,
+   "rough": 0.635,
+   "sizeM": 0.621,
+   "pieces": [
+    9,
+    10
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0543,
+    0.0369,
+    0.0301
+   ],
+   "metal": 0.494,
+   "rough": 0.615,
+   "sizeM": 1.72,
+   "pieces": [
+    11,
+    12,
+    13
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1096,
+    0.0899,
+    0.0586
+   ],
+   "metal": 0.331,
+   "rough": 0.66,
+   "sizeM": 0.541,
+   "pieces": [
+    14,
+    15
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1421,
+    0.1023,
+    0.0909
+   ],
+   "metal": 0.462,
+   "rough": 0.662,
+   "sizeM": 0.934,
+   "pieces": [
+    16,
+    17,
+    18
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0971,
+    0.1162,
+    0.0681
+   ],
+   "metal": 0.277,
+   "rough": 0.637,
+   "sizeM": 0.34,
+   "pieces": [
+    19
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0949,
+    0.1227,
+    0.0741
+   ],
+   "metal": 0.29,
+   "rough": 0.618,
+   "sizeM": 0.34,
+   "pieces": [
+    20
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0828,
+    0.0491,
+    0.03
+   ],
+   "metal": 0.209,
+   "rough": 0.754,
+   "sizeM": 0.255,
+   "pieces": [
+    21
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0864,
+    0.0588,
+    0.0448
+   ],
+   "metal": 0.462,
+   "rough": 0.694,
+   "sizeM": 0.549,
+   "pieces": [
+    22,
+    23
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.0782,
+    0.0653,
+    0.056
+   ],
+   "metal": 0.631,
+   "rough": 0.611,
+   "sizeM": 0.428,
+   "pieces": [
+    24
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1155,
+    0.0644,
+    0.0335
+   ],
+   "metal": 0.172,
+   "rough": 0.796,
+   "sizeM": 0.679,
+   "pieces": [
+    25
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1372,
+    0.0689,
+    0.0462
+   ],
+   "metal": 0.511,
+   "rough": 0.689,
+   "sizeM": 0.421,
+   "pieces": [
+    26,
+    27
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0881,
+    0.0577,
+    0.0384
+   ],
+   "metal": 0.262,
+   "rough": 0.731,
+   "sizeM": 0.255,
+   "pieces": [
+    28
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1116,
+    0.0667,
+    0.036
+   ],
+   "metal": 0.429,
+   "rough": 0.699,
+   "sizeM": 1.66,
+   "pieces": [
+    29,
+    30,
+    31
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1038,
+    0.0862,
+    0.0619
+   ],
+   "metal": 0.478,
+   "rough": 0.655,
+   "sizeM": 0.34,
+   "pieces": [
+    32,
+    33
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1251,
+    0.0725,
+    0.0508
+   ],
+   "metal": 0.487,
+   "rough": 0.676,
+   "sizeM": 0.884,
+   "pieces": [
+    34,
+    35,
+    36
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0924,
+    0.0551,
+    0.0383
+   ],
+   "metal": 0.473,
+   "rough": 0.714,
+   "sizeM": 0.523,
+   "pieces": [
+    37,
+    38
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0763,
+    0.0522,
+    0.039
+   ],
+   "metal": 0.449,
+   "rough": 0.652,
+   "sizeM": 1.785,
+   "pieces": [
+    39
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0983,
+    0.0736,
+    0.0473
+   ],
+   "metal": 0.458,
+   "rough": 0.67,
+   "sizeM": 1.66,
+   "pieces": [
+    40,
+    41,
+    42
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0843,
+    0.0551,
+    0.0431
+   ],
+   "metal": 0.501,
+   "rough": 0.676,
+   "sizeM": 1.46,
+   "pieces": [
+    43,
+    44,
+    45
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0775,
+    0.0547,
+    0.0434
+   ],
+   "metal": 0.519,
+   "rough": 0.654,
+   "sizeM": 1.76,
+   "pieces": [
+    46
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|hightech|4a3d37",
+   "sizeCm": 63.61,
+   "small": false,
+   "triangles": 648
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|hightech|4a3d37",
+   "sizeCm": 76.66,
+   "small": false,
+   "triangles": 724
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|hightech|4f4137",
+   "sizeCm": 64.51,
+   "small": false,
+   "triangles": 142
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|hightech|4f4137",
+   "sizeCm": 25.53,
+   "small": false,
+   "triangles": 98
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|hightech|604a39",
+   "sizeCm": 42.97,
+   "small": false,
+   "triangles": 158
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|hightech|604a39",
+   "sizeCm": 37.73,
+   "small": false,
+   "triangles": 231
+  },
+  {
+   "part": 2,
+   "cell": 2,
+   "bone": "P02_C02|hightech|604a39",
+   "sizeCm": 35.79,
+   "small": false,
+   "triangles": 241
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|hightech|513d32",
+   "sizeCm": 63.66,
+   "small": false,
+   "triangles": 311
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|hightech|513d32",
+   "sizeCm": 54.0,
+   "small": false,
+   "triangles": 519
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|hightech|5d4b3e",
+   "sizeCm": 62.15,
+   "small": false,
+   "triangles": 242
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|hightech|5d4b3e",
+   "sizeCm": 58.15,
+   "small": false,
+   "triangles": 319
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|hightech|423630",
+   "sizeCm": 168.0,
+   "small": false,
+   "triangles": 144
+  },
+  {
+   "part": 5,
+   "cell": 1,
+   "bone": "P05_C01|hightech|423630",
+   "sizeCm": 123.62,
+   "small": false,
+   "triangles": 211
+  },
+  {
+   "part": 5,
+   "cell": 2,
+   "bone": "P05_C02|hightech|423630",
+   "sizeCm": 108.61,
+   "small": false,
+   "triangles": 194
+  },
+  {
+   "part": 6,
+   "cell": 0,
+   "bone": "P06_C00|hightech|5d5544",
+   "sizeCm": 50.24,
+   "small": false,
+   "triangles": 594
+  },
+  {
+   "part": 6,
+   "cell": 1,
+   "bone": "P06_C01|hightech|5d5544",
+   "sizeCm": 38.17,
+   "small": false,
+   "triangles": 490
+  },
+  {
+   "part": 7,
+   "cell": 0,
+   "bone": "P07_C00|hightech|695a55",
+   "sizeCm": 50.2,
+   "small": false,
+   "triangles": 164
+  },
+  {
+   "part": 7,
+   "cell": 1,
+   "bone": "P07_C01|hightech|695a55",
+   "sizeCm": 54.0,
+   "small": false,
+   "triangles": 512
+  },
+  {
+   "part": 7,
+   "cell": 2,
+   "bone": "P07_C02|hightech|695a55",
+   "sizeCm": 27.52,
+   "small": false,
+   "triangles": 182
+  },
+  {
+   "part": 8,
+   "cell": 0,
+   "bone": "P08_C00|hightech|58604a",
+   "sizeCm": 34.0,
+   "small": false,
+   "triangles": 48
+  },
+  {
+   "part": 9,
+   "cell": 0,
+   "bone": "P09_C00|hightech|57624d",
+   "sizeCm": 34.0,
+   "small": false,
+   "triangles": 24
+  },
+  {
+   "part": 10,
+   "cell": 0,
+   "bone": "P10_C00|hightech|513f30",
+   "sizeCm": 25.53,
+   "small": false,
+   "triangles": 88
+  },
+  {
+   "part": 11,
+   "cell": 0,
+   "bone": "P11_C00|hightech|53453c",
+   "sizeCm": 45.15,
+   "small": false,
+   "triangles": 94
+  },
+  {
+   "part": 11,
+   "cell": 1,
+   "bone": "P11_C01|hightech|53453c",
+   "sizeCm": 33.4,
+   "small": false,
+   "triangles": 111
+  },
+  {
+   "part": 12,
+   "cell": 0,
+   "bone": "P12_C00|metal|4f4843",
+   "sizeCm": 42.8,
+   "small": false,
+   "triangles": 36
+  },
+  {
+   "part": 13,
+   "cell": 0,
+   "bone": "P13_C00|hightech|5f4833",
+   "sizeCm": 67.86,
+   "small": false,
+   "triangles": 162
+  },
+  {
+   "part": 14,
+   "cell": 0,
+   "bone": "P14_C00|hightech|684a3d",
+   "sizeCm": 31.7,
+   "small": false,
+   "triangles": 550
+  },
+  {
+   "part": 14,
+   "cell": 1,
+   "bone": "P14_C01|hightech|684a3d",
+   "sizeCm": 32.21,
+   "small": false,
+   "triangles": 550
+  },
+  {
+   "part": 15,
+   "cell": 0,
+   "bone": "P15_C00|hightech|544437",
+   "sizeCm": 25.53,
+   "small": false,
+   "triangles": 240
+  },
+  {
+   "part": 16,
+   "cell": 0,
+   "bone": "P16_C00|hightech|5e4935",
+   "sizeCm": 76.37,
+   "small": false,
+   "triangles": 78
+  },
+  {
+   "part": 16,
+   "cell": 1,
+   "bone": "P16_C01|hightech|5e4935",
+   "sizeCm": 25.36,
+   "small": false,
+   "triangles": 222
+  },
+  {
+   "part": 16,
+   "cell": 2,
+   "bone": "P16_C02|hightech|5e4935",
+   "sizeCm": 72.32,
+   "small": false,
+   "triangles": 228
+  },
+  {
+   "part": 17,
+   "cell": 0,
+   "bone": "P17_C00|hightech|5b5346",
+   "sizeCm": 27.97,
+   "small": false,
+   "triangles": 205
+  },
+  {
+   "part": 17,
+   "cell": 1,
+   "bone": "P17_C01|hightech|5b5346",
+   "sizeCm": 29.26,
+   "small": false,
+   "triangles": 401
+  },
+  {
+   "part": 18,
+   "cell": 0,
+   "bone": "P18_C00|hightech|634c40",
+   "sizeCm": 37.29,
+   "small": false,
+   "triangles": 1179
+  },
+  {
+   "part": 18,
+   "cell": 1,
+   "bone": "P18_C01|hightech|634c40",
+   "sizeCm": 59.54,
+   "small": false,
+   "triangles": 419
+  },
+  {
+   "part": 18,
+   "cell": 2,
+   "bone": "P18_C02|hightech|634c40",
+   "sizeCm": 58.41,
+   "small": false,
+   "triangles": 1010
+  },
+  {
+   "part": 19,
+   "cell": 0,
+   "bone": "P19_C00|hightech|564237",
+   "sizeCm": 48.75,
+   "small": false,
+   "triangles": 355
+  },
+  {
+   "part": 19,
+   "cell": 1,
+   "bone": "P19_C01|hightech|564237",
+   "sizeCm": 49.4,
+   "small": false,
+   "triangles": 253
+  },
+  {
+   "part": 20,
+   "cell": 0,
+   "bone": "P20_C00|hightech|4e4138",
+   "sizeCm": 178.53,
+   "small": false,
+   "triangles": 212
+  },
+  {
+   "part": 21,
+   "cell": 0,
+   "bone": "P21_C00|hightech|584d3d",
+   "sizeCm": 69.43,
+   "small": false,
+   "triangles": 163
+  },
+  {
+   "part": 21,
+   "cell": 1,
+   "bone": "P21_C01|hightech|584d3d",
+   "sizeCm": 88.6,
+   "small": false,
+   "triangles": 243
+  },
+  {
+   "part": 21,
+   "cell": 2,
+   "bone": "P21_C02|hightech|584d3d",
+   "sizeCm": 67.68,
+   "small": false,
+   "triangles": 453
+  },
+  {
+   "part": 22,
+   "cell": 0,
+   "bone": "P22_C00|hightech|52423b",
+   "sizeCm": 48.95,
+   "small": false,
+   "triangles": 343
+  },
+  {
+   "part": 22,
+   "cell": 1,
+   "bone": "P22_C01|hightech|52423b",
+   "sizeCm": 67.7,
+   "small": false,
+   "triangles": 449
+  },
+  {
+   "part": 22,
+   "cell": 2,
+   "bone": "P22_C02|hightech|52423b",
+   "sizeCm": 127.25,
+   "small": false,
+   "triangles": 305
+  },
+  {
+   "part": 23,
+   "cell": 0,
+   "bone": "P23_C00|hightech|4f423b",
+   "sizeCm": 176.0,
+   "small": false,
+   "triangles": 36
+  }
+ ],
+ "thresholds": {
+  "hightech": 625000.0,
+  "metal": 1000000.0
+ },
+ "density": {
+  "hightech": 1500,
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WoodFiredGenerator",
+ "def": "WoodFiredGenerator",
+ "srcHash": "c1e4fdd8d84a95118d80f36e36bd4745",
+ "rulesHash": "7c98119382d60b54"
+}

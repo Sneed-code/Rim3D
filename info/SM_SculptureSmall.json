@@ -1,0 +1,52 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "steel_brushed"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.3916,
+    0.361,
+    0.307
+   ],
+   "metal": 0.0,
+   "rough": 0.761,
+   "sizeM": 0.871,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|a8a296",
+   "sizeCm": 51.44,
+   "small": false,
+   "triangles": 8000
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|a8a296",
+   "sizeCm": 58.47,
+   "small": false,
+   "triangles": 5556
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_SculptureSmall",
+ "def": "SculptureSmall",
+ "srcHash": "4def8cd806f4817119709ac4631ecbb1",
+ "rulesHash": "7c98119382d60b54"
+}

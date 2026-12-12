@@ -1,0 +1,52 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "steel_torn"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.3988,
+    0.2628,
+    0.1079
+   ],
+   "metal": 0.466,
+   "rough": 0.483,
+   "sizeM": 3.9,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|a98c5c",
+   "sizeCm": 205.3,
+   "small": false,
+   "triangles": 8226
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|a98c5c",
+   "sizeCm": 216.86,
+   "small": false,
+   "triangles": 7302
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WallLadderSteel",
+ "def": "WallLadder",
+ "srcHash": "5a5bdfb2c71c2ae32db6eee8f6de65e3",
+ "rulesHash": "7c98119382d60b54"
+}

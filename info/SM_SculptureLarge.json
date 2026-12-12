@@ -1,0 +1,50 @@
+{
+ "outerSlots": 1,
+ "insides": [],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.4377,
+    0.4296,
+    0.3987
+   ],
+   "metal": 0.0,
+   "rough": 0.82,
+   "sizeM": 1.853,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|b1afa9",
+   "sizeCm": 183.02,
+   "small": false,
+   "triangles": 16286
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|b1afa9",
+   "sizeCm": 168.44,
+   "small": false,
+   "triangles": 8262
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_SculptureLarge",
+ "def": "SculptureLarge",
+ "srcHash": "0c298cf42815fd82325a761e68f8027e",
+ "rulesHash": "7c98119382d60b54"
+}

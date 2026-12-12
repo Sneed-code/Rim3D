@@ -1,0 +1,643 @@
+{
+ "outerSlots": 2,
+ "insides": [
+  "circuit_board",
+  "steel_brushed",
+  "steel_torn"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.094,
+    0.0945,
+    0.0821
+   ],
+   "metal": 0.288,
+   "rough": 0.473,
+   "sizeM": 0.392,
+   "pieces": [
+    0
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1774,
+    0.1896,
+    0.1812
+   ],
+   "metal": 0.327,
+   "rough": 0.419,
+   "sizeM": 0.321,
+   "pieces": [
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4126,
+    0.4608,
+    0.3912
+   ],
+   "metal": 0.364,
+   "rough": 0.38,
+   "sizeM": 0.157,
+   "pieces": [
+    2
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2847,
+    0.2919,
+    0.2533
+   ],
+   "metal": 0.095,
+   "rough": 0.458,
+   "sizeM": 1.87,
+   "pieces": [
+    3
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0538,
+    0.0704,
+    0.0696
+   ],
+   "metal": 0.227,
+   "rough": 0.494,
+   "sizeM": 0.596,
+   "pieces": [
+    4,
+    5
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.2483,
+    0.2814,
+    0.2496
+   ],
+   "metal": 0.223,
+   "rough": 0.459,
+   "sizeM": 1.74,
+   "pieces": [
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2215,
+    0.2417,
+    0.2312
+   ],
+   "metal": 0.65,
+   "rough": 0.371,
+   "sizeM": 0.171,
+   "pieces": [
+    9
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.3723,
+    0.4076,
+    0.3361
+   ],
+   "metal": 0.234,
+   "rough": 0.401,
+   "sizeM": 0.276,
+   "pieces": [
+    10
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.113,
+    0.1391,
+    0.1294
+   ],
+   "metal": 0.169,
+   "rough": 0.45,
+   "sizeM": 0.809,
+   "pieces": [
+    11,
+    12,
+    13
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.0988,
+    0.1144,
+    0.1134
+   ],
+   "metal": 0.387,
+   "rough": 0.492,
+   "sizeM": 0.412,
+   "pieces": [
+    14
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.2576,
+    0.2811,
+    0.2398
+   ],
+   "metal": 0.269,
+   "rough": 0.43,
+   "sizeM": 0.339,
+   "pieces": [
+    15,
+    16
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.3574,
+    0.4265,
+    0.4082
+   ],
+   "metal": 0.274,
+   "rough": 0.344,
+   "sizeM": 0.806,
+   "pieces": [
+    17,
+    18
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.108,
+    0.1225,
+    0.1207
+   ],
+   "metal": 0.363,
+   "rough": 0.494,
+   "sizeM": 0.519,
+   "pieces": [
+    19
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4397,
+    0.4882,
+    0.4041
+   ],
+   "metal": 0.342,
+   "rough": 0.361,
+   "sizeM": 0.156,
+   "pieces": [
+    20
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1811,
+    0.202,
+    0.196
+   ],
+   "metal": 0.511,
+   "rough": 0.43,
+   "sizeM": 0.171,
+   "pieces": [
+    21
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1229,
+    0.136,
+    0.1335
+   ],
+   "metal": 0.375,
+   "rough": 0.494,
+   "sizeM": 0.412,
+   "pieces": [
+    22
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0683,
+    0.0804,
+    0.0792
+   ],
+   "metal": 0.246,
+   "rough": 0.494,
+   "sizeM": 0.609,
+   "pieces": [
+    23
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2562,
+    0.2671,
+    0.2535
+   ],
+   "metal": 0.398,
+   "rough": 0.374,
+   "sizeM": 0.245,
+   "pieces": [
+    24
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.0906,
+    0.1055,
+    0.105
+   ],
+   "metal": 0.354,
+   "rough": 0.487,
+   "sizeM": 0.683,
+   "pieces": [
+    25,
+    26
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.0869,
+    0.0925,
+    0.0776
+   ],
+   "metal": 0.303,
+   "rough": 0.465,
+   "sizeM": 0.189,
+   "pieces": [
+    27
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.3813,
+    0.4276,
+    0.3605
+   ],
+   "metal": 0.329,
+   "rough": 0.372,
+   "sizeM": 0.295,
+   "pieces": [
+    28
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.0753,
+    0.0843,
+    0.0803
+   ],
+   "metal": 0.3,
+   "rough": 0.508,
+   "sizeM": 0.852,
+   "pieces": [
+    29,
+    30
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2413,
+    0.2451,
+    0.2181
+   ],
+   "metal": 0.553,
+   "rough": 0.384,
+   "sizeM": 0.171,
+   "pieces": [
+    31
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0446,
+    0.059,
+    0.059
+   ],
+   "metal": 0.236,
+   "rough": 0.505,
+   "sizeM": 0.713,
+   "pieces": [
+    32,
+    33
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|565751",
+   "sizeCm": 39.22,
+   "small": false,
+   "triangles": 852
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|757976",
+   "sizeCm": 32.15,
+   "small": false,
+   "triangles": 208
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|metal|acb5a8",
+   "sizeCm": 15.71,
+   "small": false,
+   "triangles": 608
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|metal|91938a",
+   "sizeCm": 187.0,
+   "small": false,
+   "triangles": 636
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|hightech|424b4b",
+   "sizeCm": 41.14,
+   "small": false,
+   "triangles": 782
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|hightech|424b4b",
+   "sizeCm": 40.05,
+   "small": false,
+   "triangles": 570
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|hightech|899189",
+   "sizeCm": 112.28,
+   "small": false,
+   "triangles": 268
+  },
+  {
+   "part": 5,
+   "cell": 1,
+   "bone": "P05_C01|hightech|899189",
+   "sizeCm": 37.15,
+   "small": false,
+   "triangles": 268
+  },
+  {
+   "part": 5,
+   "cell": 2,
+   "bone": "P05_C02|hightech|899189",
+   "sizeCm": 159.88,
+   "small": false,
+   "triangles": 184
+  },
+  {
+   "part": 6,
+   "cell": 0,
+   "bone": "P06_C00|metal|828784",
+   "sizeCm": 17.1,
+   "small": false,
+   "triangles": 88
+  },
+  {
+   "part": 7,
+   "cell": 0,
+   "bone": "P07_C00|hightech|a4ab9d",
+   "sizeCm": 27.55,
+   "small": false,
+   "triangles": 592
+  },
+  {
+   "part": 8,
+   "cell": 0,
+   "bone": "P08_C00|hightech|5e6865",
+   "sizeCm": 75.4,
+   "small": false,
+   "triangles": 90
+  },
+  {
+   "part": 8,
+   "cell": 1,
+   "bone": "P08_C01|hightech|5e6865",
+   "sizeCm": 20.37,
+   "small": false,
+   "triangles": 66
+  },
+  {
+   "part": 8,
+   "cell": 2,
+   "bone": "P08_C02|hightech|5e6865",
+   "sizeCm": 16.3,
+   "small": false,
+   "triangles": 184
+  },
+  {
+   "part": 9,
+   "cell": 0,
+   "bone": "P09_C00|metal|595f5f",
+   "sizeCm": 41.2,
+   "small": false,
+   "triangles": 260
+  },
+  {
+   "part": 10,
+   "cell": 0,
+   "bone": "P10_C00|hightech|8b9186",
+   "sizeCm": 15.6,
+   "small": false,
+   "triangles": 548
+  },
+  {
+   "part": 10,
+   "cell": 1,
+   "bone": "P10_C01|hightech|8b9186",
+   "sizeCm": 16.3,
+   "small": false,
+   "triangles": 184
+  },
+  {
+   "part": 11,
+   "cell": 0,
+   "bone": "P11_C00|metal|a1afab",
+   "sizeCm": 78.83,
+   "small": false,
+   "triangles": 4245
+  },
+  {
+   "part": 11,
+   "cell": 1,
+   "bone": "P11_C01|metal|a1afab",
+   "sizeCm": 78.87,
+   "small": false,
+   "triangles": 4073
+  },
+  {
+   "part": 12,
+   "cell": 0,
+   "bone": "P12_C00|metal|5c6261",
+   "sizeCm": 51.85,
+   "small": false,
+   "triangles": 348
+  },
+  {
+   "part": 13,
+   "cell": 0,
+   "bone": "P13_C00|metal|b1baaa",
+   "sizeCm": 15.6,
+   "small": false,
+   "triangles": 548
+  },
+  {
+   "part": 14,
+   "cell": 0,
+   "bone": "P14_C00|metal|767c7a",
+   "sizeCm": 17.1,
+   "small": false,
+   "triangles": 88
+  },
+  {
+   "part": 15,
+   "cell": 0,
+   "bone": "P15_C00|metal|626766",
+   "sizeCm": 41.2,
+   "small": false,
+   "triangles": 260
+  },
+  {
+   "part": 16,
+   "cell": 0,
+   "bone": "P16_C00|hightech|4a5050",
+   "sizeCm": 60.9,
+   "small": false,
+   "triangles": 176
+  },
+  {
+   "part": 17,
+   "cell": 0,
+   "bone": "P17_C00|metal|8b8d8a",
+   "sizeCm": 24.5,
+   "small": false,
+   "triangles": 680
+  },
+  {
+   "part": 18,
+   "cell": 0,
+   "bone": "P18_C00|metal|555b5b",
+   "sizeCm": 33.11,
+   "small": false,
+   "triangles": 476
+  },
+  {
+   "part": 18,
+   "cell": 1,
+   "bone": "P18_C01|metal|555b5b",
+   "sizeCm": 43.31,
+   "small": false,
+   "triangles": 476
+  },
+  {
+   "part": 19,
+   "cell": 0,
+   "bone": "P19_C00|metal|53564f",
+   "sizeCm": 18.9,
+   "small": false,
+   "triangles": 220
+  },
+  {
+   "part": 20,
+   "cell": 0,
+   "bone": "P20_C00|metal|a6afa2",
+   "sizeCm": 29.5,
+   "small": false,
+   "triangles": 1244
+  },
+  {
+   "part": 21,
+   "cell": 0,
+   "bone": "P21_C00|metal|4e5250",
+   "sizeCm": 63.56,
+   "small": false,
+   "triangles": 1492
+  },
+  {
+   "part": 21,
+   "cell": 1,
+   "bone": "P21_C01|metal|4e5250",
+   "sizeCm": 60.75,
+   "small": false,
+   "triangles": 768
+  },
+  {
+   "part": 22,
+   "cell": 0,
+   "bone": "P22_C00|metal|878881",
+   "sizeCm": 17.1,
+   "small": false,
+   "triangles": 176
+  },
+  {
+   "part": 23,
+   "cell": 0,
+   "bone": "P23_C00|hightech|3c4545",
+   "sizeCm": 39.54,
+   "small": false,
+   "triangles": 244
+  },
+  {
+   "part": 23,
+   "cell": 1,
+   "bone": "P23_C01|hightech|3c4545",
+   "sizeCm": 44.65,
+   "small": false,
+   "triangles": 464
+  }
+ ],
+ "thresholds": {
+  "hightech": 625000.0,
+  "metal": 1000000.0
+ },
+ "density": {
+  "hightech": 1500,
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_SerumCentrifuge",
+ "def": "SerumCentrifuge",
+ "srcHash": "b1aded6aa09908a41867b4b222c02d42",
+ "rulesHash": "7c98119382d60b54"
+}

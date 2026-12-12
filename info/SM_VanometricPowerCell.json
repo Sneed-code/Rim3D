@@ -1,0 +1,52 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "metal_hollow"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.0147,
+    0.0169,
+    0.0208
+   ],
+   "metal": 0.38,
+   "rough": 0.338,
+   "sizeM": 0.948,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|202328",
+   "sizeCm": 77.44,
+   "small": false,
+   "triangles": 4034
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|202328",
+   "sizeCm": 89.33,
+   "small": false,
+   "triangles": 4150
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_VanometricPowerCell",
+ "def": "VanometricPowerCell",
+ "srcHash": "e42336bb84f916aaea9eb558a4be032a",
+ "rulesHash": "7c98119382d60b54"
+}

@@ -1,0 +1,268 @@
+{
+ "outerSlots": 2,
+ "insides": [
+  "wood_grain_mid",
+  "wood_end_light"
+ ],
+ "parts": [
+  {
+   "class": "wood",
+   "tint": [
+    0.1299,
+    0.0327,
+    0.0065
+   ],
+   "metal": 0.0,
+   "rough": 0.719,
+   "sizeM": 0.181,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.3105,
+    0.1357,
+    0.0319
+   ],
+   "metal": 0.0,
+   "rough": 0.59,
+   "sizeM": 0.188,
+   "pieces": [
+    2,
+    3
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.0791,
+    0.0384,
+    0.0091
+   ],
+   "metal": 0.0,
+   "rough": 0.728,
+   "sizeM": 0.1,
+   "pieces": [
+    4,
+    5
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.3907,
+    0.1159,
+    0.0098
+   ],
+   "metal": 0.0,
+   "rough": 0.321,
+   "sizeM": 0.886,
+   "pieces": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.092,
+    0.0203,
+    0.0039
+   ],
+   "metal": 0.0,
+   "rough": 0.713,
+   "sizeM": 0.133,
+   "pieces": [
+    11,
+    12
+   ]
+  },
+  {
+   "class": "plastic",
+   "tint": [
+    0.07,
+    0.0702,
+    0.0138
+   ],
+   "metal": 0.0,
+   "rough": 0.705,
+   "sizeM": 0.172,
+   "pieces": [
+    13,
+    14
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.3013,
+    0.1327,
+    0.0315
+   ],
+   "metal": 0.0,
+   "rough": 0.602,
+   "sizeM": 0.106,
+   "pieces": [
+    15,
+    16
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|wood|653313",
+   "sizeCm": 15.91,
+   "small": false,
+   "triangles": 105
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|wood|653313",
+   "sizeCm": 18.08,
+   "small": false,
+   "triangles": 103
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|wood|976732",
+   "sizeCm": 16.42,
+   "small": false,
+   "triangles": 516
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|wood|976732",
+   "sizeCm": 14.29,
+   "small": false,
+   "triangles": 524
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|wood|4f3718",
+   "sizeCm": 9.19,
+   "small": false,
+   "triangles": 100
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|wood|4f3718",
+   "sizeCm": 5.88,
+   "small": true,
+   "triangles": 86
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|wood|a86019",
+   "sizeCm": 64.16,
+   "small": false,
+   "triangles": 1460
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|wood|a86019",
+   "sizeCm": 66.91,
+   "small": false,
+   "triangles": 1744
+  },
+  {
+   "part": 3,
+   "cell": 2,
+   "bone": "P03_C02|wood|a86019",
+   "sizeCm": 56.76,
+   "small": false,
+   "triangles": 1178
+  },
+  {
+   "part": 3,
+   "cell": 3,
+   "bone": "P03_C03|wood|a86019",
+   "sizeCm": 79.57,
+   "small": false,
+   "triangles": 1480
+  },
+  {
+   "part": 3,
+   "cell": 4,
+   "bone": "P03_C04|wood|a86019",
+   "sizeCm": 45.37,
+   "small": false,
+   "triangles": 998
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|wood|56270d",
+   "sizeCm": 8.56,
+   "small": true,
+   "triangles": 104
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|wood|56270d",
+   "sizeCm": 7.6,
+   "small": true,
+   "triangles": 100
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|plastic|4b4b1f",
+   "sizeCm": 13.0,
+   "small": false,
+   "triangles": 72
+  },
+  {
+   "part": 5,
+   "cell": 1,
+   "bone": "P05_C01|plastic|4b4b1f",
+   "sizeCm": 15.03,
+   "small": false,
+   "triangles": 80
+  },
+  {
+   "part": 6,
+   "cell": 0,
+   "bone": "P06_C00|wood|956632",
+   "sizeCm": 10.58,
+   "small": false,
+   "triangles": 380
+  },
+  {
+   "part": 6,
+   "cell": 1,
+   "bone": "P06_C01|wood|956632",
+   "sizeCm": 9.95,
+   "small": false,
+   "triangles": 428
+  }
+ ],
+ "thresholds": {
+  "plastic": 225000.0,
+  "wood": 250000.0
+ },
+ "density": {
+  "plastic": 1100,
+  "wood": 650
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_HiveJellyGlobs",
+ "def": "HiveJellyGlobs",
+ "srcHash": "983619189e4892661fdfa28e4d1c6377",
+ "rulesHash": "7c98119382d60b54"
+}

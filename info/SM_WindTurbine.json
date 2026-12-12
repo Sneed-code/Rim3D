@@ -1,0 +1,83 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "steel_brushed"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.4558,
+    0.4327,
+    0.4119
+   ],
+   "metal": 0.593,
+   "rough": 0.593,
+   "sizeM": 0.552,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.71,
+    0.6724,
+    0.6372
+   ],
+   "metal": 0.983,
+   "rough": 0.983,
+   "sizeM": 6.399,
+   "pieces": [
+    2,
+    3
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|b4b0ac",
+   "sizeCm": 45.18,
+   "small": false,
+   "triangles": 638
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|b4b0ac",
+   "sizeCm": 46.22,
+   "small": false,
+   "triangles": 706
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|dbd6d1",
+   "sizeCm": 249.47,
+   "small": false,
+   "triangles": 118
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|metal|dbd6d1",
+   "sizeCm": 639.9,
+   "small": false,
+   "triangles": 378
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WindTurbine",
+ "def": "WindTurbine",
+ "srcHash": "90e895c638e11ec8921658822a8e7092",
+ "rulesHash": "7c98119382d60b54"
+}

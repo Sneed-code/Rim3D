@@ -1,0 +1,83 @@
+{
+ "outerSlots": 2,
+ "insides": [
+  "steel_torn"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.1475,
+    0.1412,
+    0.1282
+   ],
+   "metal": 0.002,
+   "rough": 0.843,
+   "sizeM": 2.0,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1439,
+    0.1381,
+    0.1234
+   ],
+   "metal": 0.0,
+   "rough": 0.845,
+   "sizeM": 1.99,
+   "pieces": [
+    2,
+    3
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|6b6964",
+   "sizeCm": 90.0,
+   "small": false,
+   "triangles": 2898
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|6b6964",
+   "sizeCm": 154.92,
+   "small": false,
+   "triangles": 3446
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|6a6862",
+   "sizeCm": 149.01,
+   "small": false,
+   "triangles": 4548
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|metal|6a6862",
+   "sizeCm": 89.0,
+   "small": false,
+   "triangles": 2806
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_Sarcophagus",
+ "def": "Sarcophagus",
+ "srcHash": "810340ff6ac2c46028974d8179eabd52",
+ "rulesHash": "7c98119382d60b54"
+}
