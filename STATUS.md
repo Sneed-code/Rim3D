@@ -2,6 +2,16 @@
 
 Updated 2026-12-10.
 
+Creator: MetaHuman faces on, still skull, tank back, pubic line, pigtails, all hairs (sneed, 2026-12-10; Unreal, art
+steps `creator-bodies`, `garments-fit`, `hair-grow`; `faces-mocap.md`, `clothes-draw.md`, `makehuman.md`,
+`hair-physics.md`): **MetaHuman face shapes are on for every new person** (the tick box still goes back to the old
+ones). **Surprised no longer lifts the skull out through the hair**: no face expression moves the hair-covered scalp
+(old or MetaHuman shapes). **13 more MetaHuman faces** in the viewer (furious, terrified, joyful, grieving, astonished,
+laughing, smiling, smirking, kiss, scowling, disgusted, sceptical, wincing). **The tank top's back no longer shows
+holes through the body**: the skin hidden under clothes now always stops 3 cm short of any cloth edge (5 cm at the
+shoulders), on every garment and body. **The pubic patch's top is a clean line** (no strays above it). **Pigtails have
+no bangs or locks on the face**, and **every MetaHuman hair is offered to women and men**.
+
 Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 `hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
 show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals

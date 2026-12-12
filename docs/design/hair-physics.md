@@ -513,7 +513,10 @@ combed to the band on its own side of the head, 0.9 skull radii out and 0.5 back
 behind the shoulders 2.5 cm off the back, drawn in toward the spine: `twin_tail_path`, `back_profile`; it lay on the chest
 before); the far wig is the
 ponytail's. Strands that miss their own band join the tail once near it or after 25 cm (before, they steered off
-sideways like wings). It grows in 4 to 5 minutes alone. `grow_hair.py --styles` now keeps the other styles in grooms.json.
+sideways like wings). It grows in 4 to 5 minutes alone. `grow_hair.py --styles` now keeps the other styles in grooms.json. The bangs and face locks it had for one day are gone (sneed 2026-12-10: "theres no hair on the face.. what is this? it
+clips too"): every strand is combed back into the tails (a `fringe_part` brings them back). Every style, the men's
+MetaHuman cuts on women and the women's on men, is offered in the creator ("just add all the metahuman hairs";
+`CreatorPeople::HasHairStyle`; all grooms are grown on both bases); random people still get their own sex's.
 
 The material's ends and streaks only show with its `Ombre` and `Highlights` switches at 1 (both 0 by default, so the first
 version did nothing). A dye multiplies the hair's own colour, so dark hair is bleached first (melanin at most 0.08, no
