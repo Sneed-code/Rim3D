@@ -264,6 +264,8 @@ void USmokeTestSubsystem::BuildMechsPhases()
 	};
 	AddStrike(TEXT("mech_strike_reaper"), TEXT("Mech_Scyther"), 10.0f);
 	AddStrike(TEXT("mech_strike_breacher"), TEXT("Mech_Tunneler"), 14.0f);
+	// The re-rigged juggernaut (2026-12-12): its two blows must still land on the sim's hits.
+	AddStrike(TEXT("mech_strike_juggernaut"), TEXT("Mech_Juggernaut"), 14.0f);
 
 	// 3. Every machine in a row, killed: each falls as a ragdoll, lies on the ground (much lower than it stood), and sleeps.
 	FPhase Deaths;
