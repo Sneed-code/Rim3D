@@ -73,9 +73,9 @@ private:
 	FVector HipsWorldLast = FVector::ZeroVector;
 	FVector HipsWorldSpeed = FVector::ZeroVector;
 	bool bHipsKnown = false;
-	FVector PlaceGap = FVector::ZeroVector;
-	float PlaceAge = -1.0f;
+	bool bHipsSpeedKnown = false;
 	FTransform ComponentToWorld = FTransform::Identity;
+	FTransform LastComponentToWorld = FTransform::Identity;
 	FCompactPoseBoneIndex Hips = FCompactPoseBoneIndex(INDEX_NONE);
 	/** Bones a jump is looked for on (the trunk, the limbs' first joints and the head). */
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<16>> Watched;

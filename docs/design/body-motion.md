@@ -163,9 +163,13 @@ body's animation goes through, whatever plays:
 - **Jumps from anywhere are caught too**: a joint of the trunk, limbs or head turning more than `Pawns.SettlePopDegrees`
   (10, plus a share for slow frames) past where its own speed would take it in one frame starts a 0.3 s settle; the hips
   landing more than `Pawns.SettlePlaceCm` (4 cm plus 3 m/s of the frame's time) off their line in the world (a set-back
-  dropped, a snap onto the sim's place, a landing pop) keeps the gap and fades it out over `Pawns.SettlePlaceSeconds`
-  (0.35 s), the whole body moved by it, so the body travels over instead of jumping. Teleports (over 2.5 m) and ragdolls
-  are left alone. `Pawns.Settle 0` turns the layer off to compare.
+  dropped, a snap onto the sim's place, a landing pop) starts a `Pawns.SettlePlaceSeconds` (0.35 s) settle, so the body
+  travels over instead of jumping. Teleports (over 2.5 m) and ragdolls are left alone. `Pawns.Settle 0` turns the layer
+  off to compare.
+- **The settle stays where the body was in the world**: the pose it eases from has its root moved back by however far
+  the actor (the mesh's place) moved since, so a clip that carried the body off in its own pose and hands over to the
+  actor at its end eases from where the body really was. (PC test 2, 2026-12-11: without this a roll ended with the
+  body thrown 2 m on past the actor, the clip's offset laid on top of the new place.)
 - **Lying, sitting, upside down, knocked over**: a ragdoll that ends (woken, put down) keeps the pose the physics left it
   in and eases it out under the animation over 0.8 s (`StopRagdoll`, the punt's recovery made general), with the root
   carrying where the body really lay. The way it lies (on its back, front, left or right side, from the hips and spine in

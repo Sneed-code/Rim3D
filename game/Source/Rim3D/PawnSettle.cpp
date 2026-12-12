@@ -25,7 +25,7 @@ namespace
 	TAutoConsoleVariable<float> GPawnSettlePlaceCm(TEXT("Pawns.SettlePlaceCm"), 4.0f,
 		TEXT("The hips landing this many cm (plus 3 m/s of the frame's time) off where their own speed would take them is a jump of the body's place."));
 	TAutoConsoleVariable<float> GPawnSettlePlaceSeconds(TEXT("Pawns.SettlePlaceSeconds"), 0.35f,
-		TEXT("Seconds a jump of the body's place is faded out over."));
+		TEXT("Seconds the body eases over after a jump of its place."));
 
 	/** Faster than this the carried-on speed is not believed (a teleport, a broken frame). */
 	constexpr float PawnSettleMostLinear = 400.0f;  // cm/s
@@ -103,9 +103,8 @@ void FSimPawnSettleNode::Forget()
 {
 	bHave = false;
 	bHipsKnown = false;
+	bHipsSpeedKnown = false;
 	Age = -1.0f;
-	PlaceAge = -1.0f;
-	PlaceGap = FVector::ZeroVector;
 	PendingEnd = 0;
 	Stats.Weight = 0.0f;
 }
@@ -188,14 +187,35 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 			HipsWorldSpeed = FVector::ZeroVector;
 			bHipsKnown = true;
 		}
+		bHipsSpeedKnown = false;
+		LastComponentToWorld = ComponentToWorld;
 		bHave = true;
 		Age = -1.0f;
-		PlaceAge = -1.0f;
 		PendingEnd = 0;
 		AskedSeen = Inputs ? Inputs->SettleAsked : 0;
 		Stats.Weight = 0.0f;
 		return;
 	}
+
+	// 0. The held and last poses stay where they were in the world: when the actor (the mesh's place) moves under them,
+	//    their root is moved back by as much. A clip that carried the body off in its own pose and then hands the place to
+	//    the actor (the pose's root back to zero, the actor where the body got to) is then no jump at all, and the settle
+	//    eases the body from where it really was, never from the old offset laid on top of the new place.
+	if (!LastComponentToWorld.Equals(ComponentToWorld, 1.0e-3))
+	{
+		const FTransform Moved = LastComponentToWorld.GetRelativeTransform(ComponentToWorld);
+		const FQuat Turn = Moved.GetRotation();
+		Last[0] = Last[0] * Moved;
+		LastLinear[0] = Turn.RotateVector(LastLinear[0]);
+		LastAngular[0] = Turn.RotateVector(LastAngular[0]);
+		if (Held.Num() == Count)
+		{
+			Held[0] = Held[0] * Moved;
+			HeldLinear[0] = Turn.RotateVector(HeldLinear[0]);
+			HeldAngular[0] = Turn.RotateVector(HeldAngular[0]);
+		}
+	}
+	LastComponentToWorld = ComponentToWorld;
 
 	// 1. A jump in what plays underneath: a joint turning far past where its own speed takes it in one frame.
 	const float PopLimit = GPawnSettlePopDegrees.GetValueOnAnyThread() + 20000.0f * Dt * Dt;
@@ -224,26 +244,29 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 	}
 
 	// 2. A jump of the body's place: the hips drawn far off where their own speed would take them (a set-back dropped, a
-	//    snap to the sim's place, a landing pop). The gap is kept and faded out, so the body moves over instead.
+	//    snap to the sim's place, a landing pop). It starts a settle: the held pose stays where it was in the world (0.),
+	//    so the body moves over from there instead of jumping. After a jump the speed is measured afresh next frame (a
+	//    clip that starts fast is one catch, never a run of them).
+	bool bPlacePop = false;
 	if (Hips.IsValid())
 	{
 		const FVector Hip = ComponentToWorld.TransformPosition(PawnSettleComponent(Pose, Hips).GetTranslation());
-		if (bHipsKnown)
+		if (bHipsKnown && bMeasure)
 		{
-			const FVector Miss = Hip - (HipsWorldLast + HipsWorldSpeed * Dt);
-			const double Limit = GPawnSettlePlaceCm.GetValueOnAnyThread() + 300.0 * Dt;
+			const FVector Miss = Hip - (HipsWorldLast + (bHipsSpeedKnown ? HipsWorldSpeed * Dt : FVector::ZeroVector));
+			const double Limit = GPawnSettlePlaceCm.GetValueOnAnyThread() + (bHipsSpeedKnown ? 300.0 : 2000.0) * Dt;
 			const double Size = Miss.Size();
-			if (bMeasure && Size > Limit && Size < PawnSettleMostPlaceCm)
+			if (Size > Limit && Size < PawnSettleMostPlaceCm)
 			{
-				const float Left = PlaceAge >= 0.0f ? 1.0f - PawnSettleSmoother(PlaceAge / GPawnSettlePlaceSeconds.GetValueOnAnyThread()) : 0.0f;
-				PlaceGap = PlaceGap * Left + ComponentToWorld.InverseTransformVector(-Miss);
-				PlaceAge = 0.0f;
+				bPlacePop = true;
+				bHipsSpeedKnown = false;
 				++Stats.PlacePops;
 				Stats.MaxPopCm = FMath::Max(Stats.MaxPopCm, static_cast<float>(Size));
 			}
-			else if (bMeasure)
+			else
 			{
 				HipsWorldSpeed = PawnSettleClamp((Hip - HipsWorldLast) / Dt, 2000.0f);
+				bHipsSpeedKnown = true;
 			}
 		}
 		HipsWorldLast = Hip;
@@ -268,9 +291,9 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 		++Stats.Started;
 		Start(GPawnSettleStart.GetValueOnAnyThread());
 	}
-	else if (bPosePop)
+	else if (bPosePop || bPlacePop)
 	{
-		Start(GPawnSettlePop.GetValueOnAnyThread());
+		Start(bPlacePop ? GPawnSettlePlaceSeconds.GetValueOnAnyThread() : GPawnSettlePop.GetValueOnAnyThread());
 	}
 	PendingEnd = 0;
 
@@ -301,24 +324,6 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 				Blended.NormalizeRotation();
 				Pose[Index] = Blended;
 			}
-		}
-	}
-
-	// 5. The place's gap, fading: the whole body moved by it (the root), so the feet move with the hips.
-	if (PlaceAge >= 0.0f)
-	{
-		PlaceAge += Dt;
-		const float Seconds = FMath::Max(0.05f, GPawnSettlePlaceSeconds.GetValueOnAnyThread());
-		if (PlaceAge >= Seconds)
-		{
-			PlaceAge = -1.0f;
-			PlaceGap = FVector::ZeroVector;
-		}
-		else
-		{
-			const FCompactPoseBoneIndex Root(0);
-			Pose[Root].AddToTranslation(PlaceGap * (1.0f - PawnSettleSmoother(PlaceAge / Seconds)));
-			Stats.Weight = FMath::Max(Stats.Weight, 1.0f - PlaceAge / Seconds);
 		}
 	}
 

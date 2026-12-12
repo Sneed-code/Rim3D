@@ -5493,6 +5493,10 @@ void ASimPawnActor::StopRagdoll()
 		RecoverAge = 0.0f;
 		RecoverSeconds = PawnRagdollRecoverSeconds;
 		++RagdollRecoveries;
+		// Drawn at once: the mesh stopped simulating this frame and would otherwise show its last animated pose (the one
+		// from before it fell, as the animation was paused) for a frame before the ease starts: a one-frame stand-up.
+		Body->TickAnimation(0.0f, false);
+		Body->RefreshBoneTransforms();
 	}
 }
 
