@@ -1,6 +1,10 @@
 # Status
 
-Updated 2026-12-11.
+Updated 2026-12-12.
+
+Three Neon models, batch 23 (sneed, 2026-12-12; data, art steps; `neon-assets.md` "Batch 23"): **machine cores** have
+their own model (an armoured capsule with a glowing cell and torn cables, sized by the machine), **the autodoor** has
+its own machine-made sliding leaf, and **the cooler** is a real in-wall unit whose fans spin while it runs.
 
 Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
 "Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:

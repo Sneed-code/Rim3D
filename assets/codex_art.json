@@ -4115,6 +4115,37 @@
     "backY": 0.75,
     "bottomZ": 1.15
    }
+  },
+  "MechCore": {
+   "kind": "item",
+   "def": "MechCoreBase",
+   "size": [
+    0.46,
+    0.34,
+    0.3
+   ]
+  },
+  "Autodoor": {
+   "kind": "building",
+   "def": "Autodoor",
+   "size": [
+    0.74,
+    0.1,
+    2.15
+   ]
+  },
+  "Cooler": {
+   "kind": "building",
+   "def": "Cooler",
+   "size": [
+    1.0,
+    0.87,
+    3.0
+   ],
+   "parts": [
+    "FanCold",
+    "FanHot"
+   ]
   }
  },
  "buildings": [
@@ -10968,6 +10999,61 @@
     "fbx": "assets/raw/codex/WallMirror/WallMirror_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WallMirror",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechCoreBase",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechCore",
+    "fbx": "assets/raw/codex/MechCore/MechCore_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechCore",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Autodoor",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Autodoor",
+    "fbx": "assets/raw/codex/Autodoor/Autodoor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Autodoor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Cooler",
+    "fbx": "assets/raw/codex/Cooler/Cooler_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cooler",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Cooler_FanCold",
+    "fbx": "assets/raw/codex/Cooler/Cooler_FanCold_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cooler",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "Cooler_FanHot",
+    "fbx": "assets/raw/codex/Cooler/Cooler_FanHot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cooler",
     "normalOpenGL": true
    }
   }
