@@ -1,5 +1,6 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/Landings.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
@@ -1786,6 +1787,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "that pawn isn't drafted");
         } else if (!things_->spawned(draftOrder->target) || draftOrder->target == draftOrder->pawn) {
             commandFailed(id, "that isn't someone on the map");
+        } else if ((draftOrder->order == DraftOrder::Capture || arrest) && reg.all_of<Animal>(draftOrder->target)) {
+            commandFailed(id, "animals can't be taken prisoner: tame or hunt them");  // sneed 2026-12-10
         } else if (arrest && health_->incapacitated(draftOrder->target)) {
             commandFailed(id, "a downed pawn is captured, not arrested");
         } else if (arrest && !prisoners_->setArrest(draftOrder->target, true, error)) {
@@ -2351,8 +2354,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = husbandry_->markHunt(mark->animal, mark->on, error);
         } else if (mark->mark == "Release") {
             ok = husbandry_->release(mark->animal, error);
+        } else if (mark->mark == "Butcher") {
+            ok = husbandry_->markButcher(mark->animal, mark->on, error);
         } else {
-            error = "a mark is Tame, Slaughter, Hunt or Release";
+            error = "a mark is Tame, Slaughter, Hunt, Butcher or Release";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -4283,9 +4288,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.inPod = true;
                 view.pod = inPod->pod;
                 view.podStepOut = podStepOut(entity);
-                if (const Position* at = reg.try_get<Position>(entity)) {
-                    view.podLift = podLiftAt(std::hypot(inPod->exitX - at->x, inPod->exitY - at->y));
-                }
+            }
+            // On a pod's floor or ramp (any building with `walkOn`, Landings.h): drawn that high over the ground.
+            if (const Position* at = reg.try_get<Position>(entity)) {
+                view.podLift = walkLiftAt(map_, *things_, *defs_, at->x, at->y, at->level);
             }
             if (const MagnetHold* hold = reg.try_get<MagnetHold>(entity); hold != nullptr && reg.valid(hold->item)) {
                 view.magnetHeld = reg.get<Thing>(hold->item).def;

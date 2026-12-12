@@ -1,5 +1,7 @@
 #include "FireSubsystem.h"
 
+#include "LiveFireSubsystem.h"
+
 #include "BlastFxData.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "PawnSubsystem.h"
@@ -420,6 +422,13 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		// over its sim spot (sneed 2026-12-07: flames floated in the air over a burning corpse).
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(View.id) : nullptr;
+		Emitter.Body = const_cast<ASimPawnActor*>(Actor);
+		USkeletalMeshComponent* Skeleton = Actor ? (Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody()) : nullptr;
+		if (Skeleton && Skeleton->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE)
+		{
+			Emitter.AttachTo = Skeleton;
+			Emitter.Socket = TEXT("pelvis");
+		}
 		if (View.downed || View.dead || (Actor && Actor->IsRagdoll()))
 		{
 			const USkeletalMeshComponent* Body = Actor ? Actor->GetBody() : nullptr;
@@ -429,6 +438,7 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 			}
 			Emitter.SpreadCm = 55.0f;
 			Emitter.HeightSpreadCm = 10.0f;
+			Emitter.bLying = true;
 		}
 		Out.Add(Emitter);
 	}
@@ -479,7 +489,8 @@ void UFireSubsystem::Emit(const TArray<FEmitter>& Emitters, float Delta, const F
 			const float Radius = FMath::Sqrt(Random.FRand()) * Emitter.SpreadCm;
 			return Emitter.Position + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, Random.FRand() * Emitter.HeightSpreadCm);
 		};
-		const bool bFlipbook = Flipbook && Flipbook->AddFlames(Emitter.Position, Emitter.SpreadCm, Emitter.HeightSpreadCm, Size, Emitter.Scale, bSmoke && Emitter.bSmoke, Delta);
+		// A live 3D simulation burns here: its own flames and smoke; only the embers are ours.
+		const bool bFlipbook = Emitter.bLive || (Flipbook && Flipbook->AddFlames(Emitter.Position, Emitter.SpreadCm, Emitter.HeightSpreadCm, Size, Emitter.Scale, bSmoke && Emitter.bSmoke, Delta));
 		for (int32 I = bFlipbook ? 0 : Count(FireFlamesPerSecond * FMath::Pow(Size, 0.7f)); I > 0; --I)
 		{
 			FParticle Flame;
@@ -1048,6 +1059,16 @@ void UFireSubsystem::Tick(float DeltaTime)
 	const FVector Camera = CameraManager ? CameraManager->GetCameraLocation() : FVector::ZeroVector;
 	TArray<FEmitter> Emitters;
 	GatherEmitters(*Source, Emitters);
+	// Every fire is offered to the live 3D fire first (docs/design/live-fire.md); it takes what is in range and budget.
+	if (ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>(); Live && Live->IsOn())
+	{
+		for (FEmitter& Emitter : Emitters)
+		{
+			AActor* Body = Emitter.Body.Get();
+			Emitter.bLive = Body ? Live->AddBodyFire(Body, Emitter.AttachTo.Get(), Emitter.Socket, Emitter.Position, Emitter.bLying)
+				: Live->AddGroundFire(Emitter.Position, Emitter.SpreadCm, Emitter.Size * Emitter.Scale);
+		}
+	}
 	Emit(Emitters, Delta, Camera);
 	MoveParticles(Delta);
 	DrawParticles();

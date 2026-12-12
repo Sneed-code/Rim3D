@@ -66,7 +66,9 @@ struct HuntFixture {
     Sim sim;
     Entity colonist = kNoEntity;
 
-    explicit HuntFixture(uint64_t seed = 5) : sim(huntSettings(seed), huntDefs()) {
+    // `field`: butchering in the field (the game's default since 2026-12-10); the older tests carry corpses home instead.
+    explicit HuntFixture(uint64_t seed = 5, bool field = false) : sim(huntSettings(seed), huntDefs()) {
+        sim.husbandry().setFieldButcher(field);
         for (int y = 0; y < sim.map().height(); ++y) {
             for (int x = 0; x < sim.map().width(); ++x) {
                 sim.plants().remove(CellPos{x, y, 0});
@@ -410,7 +412,7 @@ TEST_CASE("Butchering: a slaughtered animal is carried to the stockpile and can 
 }
 
 TEST_CASE("Hunting: saving and loading in the middle of a hunt keeps the game going the same") {
-    HuntFixture f;
+    HuntFixture f(5, true);  // as the game runs: a loaded copy reads the rules from the data
     f.sim.submit(CreateStockpileCommand{CellRect{8, 14, 3, 3}});
     f.sim.step();
     f.addColonist(CellPos{10, 10, 0}, 8, true);
@@ -677,4 +679,199 @@ TEST_CASE("Hunting: a hunt that keeps hitting a deer goes on past the time limit
     // given-up hunt, as the hare test allows for one in eight.
     CHECK(killed >= 7);
     CHECK(gaveUp <= 3);
+}
+
+// ---- Butchering in the field (sneed 2026-12-10, docs/design/hunting.md "Butchering in the field") -------------------
+
+namespace {
+
+int huntBagCount(HuntFixture& f, Entity pawn, const char* name) {
+    const Gear* gear = f.reg().try_get<Gear>(pawn);
+    int n = 0;
+    if (gear == nullptr) {
+        return 0;
+    }
+    for (const Entity item : gear->inventory) {
+        if (f.reg().valid(item) && f.reg().get<Thing>(item).def == f.def(name)) {
+            n += f.reg().all_of<StackCount>(item) ? f.reg().get<StackCount>(item).count : 1;
+        }
+    }
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("Field butchering: the game's rules have it on, with a 3 second cast") {
+    HuntFixture f(5, true);
+    CHECK(f.hu().rules().fieldButcher);
+    CHECK(f.hu().rules().fieldButcherSeconds == doctest::Approx(3.0));
+}
+
+TEST_CASE("Field butchering: a hunter cuts its kill up where it lies and takes the meat and leather to a stockpile") {
+    HuntFixture f(5, true);
+    f.sim.submit(CreateStockpileCommand{CellRect{8, 14, 3, 3}});
+    f.sim.step();
+    const Entity hunter = f.addColonist(CellPos{10, 10, 0}, 8, true);
+    const Entity deer = f.animal("Deer", CellPos{26, 12, 0});
+    HUNT_REQUIRE(deer != kNoEntity);
+    std::string error;
+    HUNT_REQUIRE(f.hu().markHunt(deer, true, error));
+    const double share = f.sim.animals().bodySize(deer) / 1.2;  // the deer's body size against an adult's
+    double hands = 1.0;
+    bool hauledCorpse = false;
+    bool cutInField = false;
+    bool unloaded = false;
+    int meat = 0;
+    int leather = 0;
+    int bagMeat = 0;
+    const bool done = f.runUntil(30000, [&] {
+        for (const Event& e : f.sim.events()) {
+            hauledCorpse = hauledCorpse || (e.type == EventType::JobStarted && e.job == JobType::HaulCorpse);
+            if (e.type == EventType::JobStarted && e.job == JobType::ButcherField && e.thing == hunter) {
+                cutInField = true;
+                hands = f.sim.health().capacityValue(hunter, "Manipulation");  // the deer may have hurt it
+            }
+            unloaded = unloaded || (e.type == EventType::JobStarted && e.job == JobType::UnloadBag && e.thing == hunter);
+            if (e.type == EventType::AnimalButchered) {
+                meat = static_cast<int>(e.amount);
+                leather = e.part;
+                CHECK(e.target == kNoEntity);  // no table
+            }
+        }
+        bagMeat = std::max(bagMeat, huntBagCount(f, hunter, "Meat_Deer"));
+        return !f.reg().valid(deer) && f.onMap("Meat_Deer") > 0 && f.onMap("Leather_Plain") > 0 &&
+               huntBagCount(f, hunter, "Meat_Deer") == 0 && huntBagCount(f, hunter, "Leather_Plain") == 0;
+    });
+    HUNT_REQUIRE(done);
+    CHECK(cutInField);
+    CHECK_FALSE(hauledCorpse);  // nobody carries the corpse
+    CHECK(unloaded);
+    CHECK(bagMeat == meat);     // it was all in the bag after the cut
+    // A deer's 90 meat and 50 leather at Cooking 8 (95%, times the hands), for its size.
+    const double efficiency = huntEfficiency(8, hands);
+    CHECK(meat == static_cast<int>(std::lround(90.0 * efficiency * share)));
+    CHECK(leather == static_cast<int>(std::lround(50.0 * efficiency * share)));
+    CHECK(f.onMap("Meat_Deer") == meat);
+    CHECK(f.onMap("Leather_Plain") == leather);
+}
+
+TEST_CASE("Field butchering: the cut takes 3 seconds beside the corpse") {
+    HuntFixture f(5, true);
+    const Entity cook = f.addColonist(CellPos{10, 10, 0}, 0, false);
+    const Entity deer = f.animal("Deer", CellPos{11, 10, 0});
+    HUNT_REQUIRE(deer != kNoEntity);
+    const double share = f.sim.animals().bodySize(deer) / 1.2;
+    const double efficiency = huntEfficiency(0, f.sim.health().capacityValue(cook, "Manipulation"));
+    f.kill(deer);
+    f.sim.stepMany(2);
+    // Dead but not marked: left alone.
+    f.sim.stepMany(200);
+    CHECK(f.reg().valid(deer));
+    f.sim.submit(MarkAnimalCommand{deer, "Butcher", true});
+    f.sim.step();
+    CHECK(f.hu().butcherMarked(deer));
+    int64_t startedAt = -1;
+    int64_t doneAt = -1;
+    const bool done = f.runUntil(2000, [&] {
+        for (const Event& e : f.sim.events()) {
+            if (e.type == EventType::JobStarted && e.job == JobType::ButcherField && e.thing == cook && startedAt < 0) {
+                startedAt = f.sim.time().seconds;
+            }
+            if (e.type == EventType::AnimalButchered) {
+                doneAt = f.sim.time().seconds;
+            }
+        }
+        return !f.reg().valid(deer);
+    });
+    HUNT_REQUIRE(done);
+    HUNT_REQUIRE(startedAt >= 0);
+    CHECK(doneAt - startedAt >= 3);
+    CHECK(doneAt - startedAt <= 5);  // it stood right beside it
+    // A cook at Cooking 0: 75%; no stockpile, so it all stays in the bag.
+    CHECK(huntBagCount(f, cook, "Meat_Deer") == static_cast<int>(std::lround(90.0 * efficiency * share)));
+    CHECK(huntBagCount(f, cook, "Leather_Plain") == static_cast<int>(std::lround(50.0 * efficiency * share)));
+}
+
+TEST_CASE("Field butchering: the Butcher mark is for dead animals only, and can be taken off") {
+    HuntFixture f(5, true);
+    const Entity deer = f.animal("Deer", CellPos{20, 20, 0});
+    HUNT_REQUIRE(deer != kNoEntity);
+    std::string error;
+    CHECK_FALSE(f.hu().markButcher(deer, true, error));  // alive
+    f.kill(deer);
+    f.sim.step();
+    CHECK(f.hu().markButcher(deer, true, error));
+    CHECK(f.hu().wantsFieldButcher(deer));
+    CHECK(f.hu().markButcher(deer, false, error));
+    CHECK_FALSE(f.hu().wantsFieldButcher(deer));
+    // A dead person is no animal to butcher in the field.
+    const Entity man = f.sim.things().spawn("Human", CellPos{30, 30, 0});
+    f.kill(man);
+    f.sim.step();
+    CHECK_FALSE(f.hu().markButcher(man, true, error));
+}
+
+TEST_CASE("Field butchering: what doesn't fit in the bag drops beside the butcher") {
+    HuntFixture f(5, true);
+    const Entity cook = f.addColonist(CellPos{10, 10, 0}, 10, false);
+    const Entity elephant = f.animal("Elephant", CellPos{12, 10, 0});
+    HUNT_REQUIRE(elephant != kNoEntity);
+    f.kill(elephant);
+    f.sim.step();
+    f.sim.submit(MarkAnimalCommand{elephant, "Butcher", true});
+    f.sim.step();
+    int meat = 0;
+    const bool done = f.runUntil(3000, [&] {
+        for (const Event& e : f.sim.events()) {
+            meat = e.type == EventType::AnimalButchered ? static_cast<int>(e.amount) : meat;
+        }
+        return !f.reg().valid(elephant);
+    });
+    HUNT_REQUIRE(done);
+    f.sim.stepMany(2);
+    const int bagged = huntBagCount(f, cook, "Meat_Elephant");
+    CHECK(meat > 0);
+    CHECK(bagged > 0);
+    CHECK(f.sim.jobs().loadMass(cook) <= f.sim.jobs().carryCapacity(cook) + 1e-6);
+    CHECK(bagged + f.onMap("Meat_Elephant") == meat);  // nothing lost
+}
+
+TEST_CASE("Field butchering: the player's colonist butchers a dead animal by hand, into its bag") {
+    HuntFixture f(5, true);
+    const Entity me = f.addColonist(CellPos{10, 10, 0}, 5, false);
+    f.reg().emplace_or_replace<PlayerControl>(me);
+    const Entity deer = f.animal("Deer", CellPos{11, 10, 0});
+    HUNT_REQUIRE(deer != kNoEntity);
+    const double share = f.sim.animals().bodySize(deer) / 1.2;
+    const double efficiency = huntEfficiency(5, f.sim.health().capacityValue(me, "Manipulation"));
+    f.kill(deer);
+    f.sim.step();
+    const HandsOnPlan plan = f.sim.jobs().planHandsOn(me, deer, CellPos{});
+    CHECK(plan.kind == HandsOnKind::Butcher);
+    CHECK(plan.label == "butcher deer");
+    CHECK(plan.ok());
+    f.sim.submit(HandsOnCommand{me, HandsOnMode::Work, deer, CellPos{}});
+    const bool done = f.runUntil(20, [&] { return !f.reg().valid(deer); });
+    HUNT_REQUIRE(done);
+    CHECK(huntBagCount(f, me, "Meat_Deer") == static_cast<int>(std::lround(90.0 * efficiency * share)));
+    // The player's own bag is never emptied for it.
+    f.sim.submit(CreateStockpileCommand{CellRect{14, 14, 3, 3}});
+    f.sim.stepMany(600);
+    CHECK(huntBagCount(f, me, "Meat_Deer") > 0);
+}
+
+TEST_CASE("Field butchering: animals can't be taken prisoner by a drafted colonist") {
+    HuntFixture f(5, true);
+    const Entity pawn = f.addColonist(CellPos{10, 10, 0}, 5, false);
+    const Entity deer = f.animal("Deer", CellPos{12, 10, 0});
+    HUNT_REQUIRE(deer != kNoEntity);
+    f.sim.submit(DraftCommand{pawn, true});
+    f.sim.step();
+    f.sim.submit(DraftOrderCommand{pawn, deer, DraftOrder::Capture});
+    f.sim.step();
+    bool refused = false;
+    for (const Event& e : f.sim.events()) {
+        refused = refused || (e.type == EventType::CommandFailed && e.message.find("animals") != std::string::npos);
+    }
+    CHECK(refused);
 }

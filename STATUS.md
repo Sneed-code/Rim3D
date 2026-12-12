@@ -11,6 +11,37 @@ pilot console, small and large chemfuel tanks, small thruster, vac barrier, oxyg
 lift anchor, orbital scanner (Codex) and the moving **lift engine** and **large thruster** (Neon), with lift panels, lift core
 and voidstone, four research projects; they are built and stand there, flying is not simulated yet.
 
+Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
+`hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
+show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals
+tabs show a picture of each animal** with a blue/pink sex badge and a baby/young tag, and the age in days or years. The
+growing zone's closed crop box shows the crop's picture too. **Butchering happens on the spot**: a 3 second cut on a dead
+animal puts its meat and leather in the colonist's bag (hunters do it to their kills straight away, anyone to a corpse marked
+Butcher, you with F), and colonists then carry it to a stockpile; no more hauling corpses to a table. **Dead animals fall as
+ragdolls**, weighed by the animal's real mass. **Animals can't be captured** any more (the order is gone).
+
+Pod landings redone as a reusable landing system (sneed, 2026-12-10; sim, data, Unreal; `landing-system.md`,
+`crash-landing.md`): **the pods come down one after another** (0.7 to 2.4 s apart, yours part way through), **scattered
+round the landing spot and facing every way** instead of one tidy row. **Nothing vanishes when the film ends**: each real
+pod appears the moment its falling stand-in touches down (the same model in the same place), the camera rises to watch the
+others land, then **glides into the overseer view as the clock starts** (no cut to black). **Re-entry is a live Niagara
+plasma sheath** on each heat shield (the NiagaraFluids moving fire, tunable from data) with the shield's glow, burning
+flakes shed off its rim and smoke trails lower down; the painted pink cone is gone. **The ground below is ready before the
+low shot** (horizon tiles built round where the camera will be, textures streamed) and **the map's edge line no longer
+shows in the film**. **The ramps are walkable**: the ramp and the pod's inside are open ground for pathing, people are drawn
+on the floor and down the slope. A new `Landings` def kind (CrashPods first) holds the vehicle, scatter, film timing, entry
+effects and sounds, so jump pods, drop pods and cargo pods can reuse all of it.
+
+Live 3D fire everywhere (sneed, 2026-12-10: "flipbooks look terrible i can tell even from a distance ... i really wanna see
+what niagara can pull off"; Unreal, art step `live-fire`; `live-fire.md`): **every fire in view is a real 3D gas
+simulation** (Unreal's Niagara Fluids fire, solved on the GPU every frame and ray marched, the flames lighting their own
+smoke), not a flipbook: burning ground and grass, campfires and torches, molotov, napalm and incendiary pools, and the
+nearest explosion fireballs. **Burning people** carry their own simulation that follows the body, the body a solid the gas
+flows round so the flames lick up the limbs and back, and the skin and clothes blacken with soot and char as they burn.
+Quality scales with distance (full detail to 20 m, mid to 60 m, coarse to 150 m) under a budget that drops the farthest a
+step at a time in a big blaze; a fire changing step lets its old simulation burn out, so nothing pops. All the range
+rules are console settings (`Fire.Live.*`).
+
 Real collision and knock-overs (sneed, 2026-12-10: "all structures must have collision ... realistic on the shape of the
 object", "knocked over if you run into it ... a button to put it upright or reinstall it", "stuff needs weight too"; sim,
 Unreal, data, art step `solid-shapes`; `solids.md`): **every object is solid in its own shape**, for everyone and every

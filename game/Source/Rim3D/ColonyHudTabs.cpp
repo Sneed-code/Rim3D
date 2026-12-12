@@ -7,6 +7,7 @@
 
 #include <imgui.h>
 
+#include "AnimalIconSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
 #include "ItemIconTile.h"
@@ -16,7 +17,9 @@
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Animals.h"
 #include "ColonySim/Areas.h"
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Drugs.h"
@@ -295,23 +298,25 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 		ColonyHud::TextColored(ColonyHud::TextDim(), bWild ? TEXT("Wild animals on the map. Tame needs a colonist with Handling work; Hunt one with Hunting work and a gun.")
 			: TEXT("The colony's tame animals: what they learn, the zone or pen they stay in, breeding, and their names."));
 		const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-		const int32 Columns = bWild ? 5 : 12;
+		// A picture of each animal first (sneed 2026-12-10), with its sex and a young one's stage on it.
+		const int32 Columns = bWild ? 6 : 13;
 		int32 Rows = 0;
 		if (ImGui::BeginTable("##HudAnimalTable", Columns, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY,
 			ImVec2(0.0f, Viewport->Size.y * 0.5f)))
 		{
 			// Fixed widths, so the headers read in full even with no rows under them (empty columns would get no width).
-			static const float WildWidths[] = {150.0f, 110.0f, 110.0f, 90.0f, 130.0f};
-			static const float TameWidths[] = {150.0f, 110.0f, 110.0f, 90.0f, 80.0f, 70.0f, 70.0f, 60.0f, 120.0f, 50.0f, 180.0f, 150.0f};
+			static const float WildWidths[] = {44.0f, 150.0f, 110.0f, 150.0f, 90.0f, 150.0f};
+			static const float TameWidths[] = {44.0f, 150.0f, 110.0f, 150.0f, 90.0f, 80.0f, 70.0f, 70.0f, 60.0f, 120.0f, 50.0f, 180.0f, 150.0f};
 			for (int32 Column = 0; Column < Columns; ++Column)
 			{
 				ImGui::TableSetupColumn(nullptr, ImGuiTableColumnFlags_WidthFixed, (bWild ? WildWidths[Column] : TameWidths[Column]) * Scale);
 			}
 			ImGui::TableSetupScrollFreeze(0, 1);
 			ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+			HudTabHeader(TEXT(""), TEXT("What it looks like: blue sign male, pink female; a young one says so"));
 			HudTabHeader(TEXT("Name"), TEXT("Click to select, double click to go there"));
 			HudTabHeader(TEXT("Kind"), TEXT("What animal it is"));
-			HudTabHeader(TEXT("Age"), TEXT("Baby, young or grown, and its sex"));
+			HudTabHeader(TEXT("Age"), TEXT("Baby, young or grown, its age in years and its sex"));
 			HudTabHeader(TEXT("Health"), TEXT("Hit points"));
 			if (bWild)
 			{
@@ -340,6 +345,12 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 				const colony::Def& Def = Sim.defs().get(View.def);
 				ImGui::PushID(HudTabId(View.id));
 				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				UAnimalIconSubsystem::DrawIcon(GetWorld(), View.def, View.lifeStage, View.sex, 38.0f * Scale);
+				if (ImGui::IsItemHovered())
+				{
+					ColonyHud::Tip(HudTabCapital(Def.label()));
+				}
 				ImGui::TableNextColumn();
 				if (!bWild && RenamingAnimal == View.id)
 				{
@@ -379,7 +390,14 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 				ColonyHud::Text(HudTabCapital(Def.label()));
 				ImGui::TableNextColumn();
 				const TCHAR* const Stages[] = {TEXT("Baby"), TEXT("Young"), TEXT("Grown")};
-				ColonyHud::Text(FString::Printf(TEXT("%s%s"), Stages[FMath::Clamp(View.lifeStage, 0, 2)],
+				FString Years;
+				if (const colony::Animal* Born = Sim.things().registry().try_get<colony::Animal>(View.id))
+				{
+					const double Age = static_cast<double>(Sim.time().seconds - Born->bornAt) / static_cast<double>(colony::kSecondsPerDay * colony::kDaysPerYear);
+					Years = Age < 1.0 ? FString::Printf(TEXT(" (%d days)"), FMath::Max(0, FMath::FloorToInt32(Age * colony::kDaysPerYear)))
+									  : FString::Printf(TEXT(" (%d y)"), FMath::FloorToInt32(Age));
+				}
+				ColonyHud::Text(FString::Printf(TEXT("%s%s%s"), Stages[FMath::Clamp(View.lifeStage, 0, 2)], *Years,
 					View.sex == 1 ? TEXT(", female") : (View.sex == 0 ? TEXT(", male") : TEXT(""))));
 				ImGui::TableNextColumn();
 				if (View.maxHitPoints > 0 && (View.downed || View.hitPoints < View.maxHitPoints))

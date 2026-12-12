@@ -9,6 +9,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Zones.h"
 
 #include <algorithm>
 #include <cmath>
@@ -170,11 +171,79 @@ public:
     }
 };
 
+// Butchering in the field (sneed 2026-12-10, hunting.md "Butchering in the field"): a dead animal marked for it (hunted,
+// slaughtered, marked for the hunt or with the Butcher mark) is cut up where it lies. In the Hunting work type (so a hunter
+// cuts up what it shot before the next hunt) and in Cooking.
+class ButcherInFieldGiver final : public WorkGiver {
+public:
+    const char* task() const override { return "ButcherInField"; }
+
+    void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
+        const Husbandry* hu = jobs.husbandry();
+        const entt::registry& reg = jobs.things().registry();
+        if (hu == nullptr || !hu->rules().fieldButcher || reg.all_of<Animal>(pawn) || !jobs.canUseHands(pawn)) {
+            return;
+        }
+        const Position& at = reg.get<Position>(pawn);
+        reg.view<const Animal, const Position>().each([&](Entity corpse, const Animal&, const Position& pos) {
+            if (pos.level != at.level || !hu->wantsFieldButcher(corpse)) {
+                return;
+            }
+            out.push_back(WorkCandidate{JobTarget{corpse, CellPos{}}, huntDistSq(at, pos), 0, 0, false, CellPos{}});
+        });
+    }
+
+    bool makeJob(JobSystem& jobs, Entity, const WorkCandidate& candidate, Job& out) override {
+        const Entity corpse = candidate.target.thing;
+        if (jobs.husbandry() == nullptr || !jobs.husbandry()->wantsFieldButcher(corpse)) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::ButcherField;
+        out.thing = corpse;
+        out.cell = cellOf(jobs.things().registry().get<Position>(corpse));
+        return true;
+    }
+};
+
+// A colonist with meat or leather in its bag (from butchering in the field) takes it to a stockpile, one stack a trip. In
+// Hunting (straight after the cut) and Hauling. Never the player's own colonist: its bag is the player's.
+class UnloadBagGiver final : public WorkGiver {
+public:
+    const char* task() const override { return "UnloadBag"; }
+
+    void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
+        Entity stack = kNoEntity;
+        CellPos cell;
+        if (!jobs.bagStackToUnload(pawn, stack, cell)) {
+            return;
+        }
+        // First of all: what the hunter carries goes home before the next hunt.
+        out.push_back(WorkCandidate{JobTarget{kNoEntity, cell}, 0.0f, 0, 0, false, CellPos{}});
+    }
+
+    bool makeJob(JobSystem& jobs, Entity pawn, const WorkCandidate&, Job& out) override {
+        Entity stack = kNoEntity;
+        CellPos cell;
+        if (!jobs.bagStackToUnload(pawn, stack, cell)) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::UnloadBag;
+        out.thing = stack;
+        out.cell = cell;
+        out.count = jobs.things().registry().all_of<StackCount>(stack) ? jobs.things().registry().get<StackCount>(stack).count : 1;
+        return true;
+    }
+};
+
 }  // namespace
 
 void addHuntWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers) {
     givers.push_back(std::make_unique<HuntGiver>());
     givers.push_back(std::make_unique<HaulCorpsesGiver>());
+    givers.push_back(std::make_unique<ButcherInFieldGiver>());
+    givers.push_back(std::make_unique<UnloadBagGiver>());
 }
 
 // A butcher table's bill: the corpse nearest to the table that the bill's radius allows, carried to the cell beside the table.
@@ -464,6 +533,190 @@ JobSystem::StepResult JobSystem::butcherFinish(Entity pawn, Job& job, std::strin
     done.amount = static_cast<float>(yield.meatCount + yield.leatherCount);
     done.message = ended ? "bill finished" : std::string();
     events_.push_back(std::move(done));
+    return StepResult::Next;
+}
+
+// ---- Butchering in the field ----------------------------------------------------------------------------------------
+
+bool JobSystem::failCheckButcherField(Entity pawn, Job& job, std::string& why) {
+    if (husbandry_ == nullptr || !canUseHands(pawn)) {
+        why = "it can't use its hands";
+        return false;
+    }
+    if (!husbandry_->isCorpse(job.thing)) {
+        why = "the corpse is gone";
+        return false;
+    }
+    // The player's own colonist cuts up whatever it is told to; the others only what is marked.
+    if (job.handsOn == 0 && !husbandry_->wantsFieldButcher(job.thing)) {
+        why = "the corpse is no longer marked to be butchered";
+        return false;
+    }
+    return true;
+}
+
+JobSystem::StepResult JobSystem::fieldButcherWork(Entity pawn, Job& job, std::string&) {
+    if (job.walk == 0) {
+        job.walk = 2;
+        pawnDid(pawn, PawnAction::Butcher, job.thing);
+    }
+    // A short cast (sneed: "a 3 second cast"), at the pawn's hands' pace.
+    job.progress += static_cast<float>(std::max(0.25f, static_cast<float>(health_.capacityValue(pawn, "Manipulation"))));
+    return static_cast<double>(job.progress) < husbandry_->rules().fieldButcherSeconds ? StepResult::Running : StepResult::Next;
+}
+
+JobSystem::StepResult JobSystem::fieldButcherFinish(Entity pawn, Job& job, std::string&) {
+    entt::registry& reg = things_.registry();
+    const Entity corpse = job.thing;
+    const DefId animalDef = reg.get<Thing>(corpse).def;
+    const CellPos where = cellOf(reg.get<Position>(corpse));
+    const Husbandry::ButcherYield yield = husbandry_->butcherYield(corpse, butcherEfficiency(pawn));
+    forget(corpse);
+    things_.destroy(corpse);
+    if (yield.meatCount > 0) {
+        bagNewItems(pawn, yield.meat, yield.meatCount);
+    }
+    if (yield.leatherCount > 0) {
+        bagNewItems(pawn, yield.leather, yield.leatherCount);
+    }
+    learnSkill(pawn, "Cooking", husbandry_->rules().butcherXp);
+    Event butchered;
+    butchered.type = EventType::AnimalButchered;
+    butchered.thing = pawn;
+    butchered.def = animalDef;
+    butchered.target = kNoEntity;  // no table: cut up where it lay
+    butchered.cell = where;
+    butchered.amount = static_cast<float>(yield.meatCount);
+    butchered.part = yield.leatherCount;
+    events_.push_back(std::move(butchered));
+    return StepResult::Next;
+}
+
+int JobSystem::bagNewItems(Entity pawn, DefId def, int count) {
+    entt::registry& reg = things_.registry();
+    if (count <= 0 || !def.valid() || !reg.valid(pawn)) {
+        return 0;
+    }
+    const double each = std::max(massFor(pawn, def), 1e-9);
+    const double room = carryCapacity(pawn) - loadMass(pawn);
+    const int fits = room <= 0.0 ? 0 : static_cast<int>(std::min<double>(count, std::floor(room / each + 1e-9)));
+    Gear& gear = reg.get_or_emplace<Gear>(pawn);
+    int left = fits;
+    // On to stacks of the same def already in the bag, as far as a stack goes.
+    const int limit = std::max(1, stackLimit(def));
+    for (const Entity mine : gear.inventory) {
+        if (left <= 0) {
+            break;
+        }
+        if (!reg.valid(mine) || reg.get<Thing>(mine).def != def || !reg.all_of<StackCount>(mine)) {
+            continue;
+        }
+        const int join = std::min(left, limit - reg.get<StackCount>(mine).count);
+        if (join > 0) {
+            reg.get<StackCount>(mine).count += join;
+            left -= join;
+        }
+    }
+    while (left > 0) {
+        const Entity item = things_.make(def, std::min(left, limit));
+        if (item == kNoEntity) {
+            break;
+        }
+        left -= reg.all_of<StackCount>(item) ? reg.get<StackCount>(item).count : 1;
+        gear.inventory.push_back(item);
+        reg.emplace_or_replace<EquippedBy>(item, EquippedBy{pawn});
+    }
+    const int bagged = fits - std::max(0, left);
+    if (count > bagged) {
+        dropNewItems(pawn, def, count - bagged);  // too heavy: the rest lies where it was cut up
+    }
+    return bagged;
+}
+
+bool JobSystem::isButcherProduct(DefId def) const {
+    if (butcherProducts_.empty()) {
+        butcherProducts_.assign(defs_.size(), 0);
+        for (const DefId id : defs_.idsOfKind("Things")) {
+            const Def& d = defs_.get(id);
+            for (const char* key : {"race.meatDef", "race.leatherDef"}) {
+                if (d.has(key)) {
+                    const DefId product = defs_.idOf("Things", d.text(key));
+                    if (product.valid() && product.value < butcherProducts_.size()) {
+                        butcherProducts_[product.value] = 1;
+                    }
+                }
+            }
+        }
+    }
+    return def.valid() && def.value < butcherProducts_.size() && butcherProducts_[def.value] != 0;
+}
+
+bool JobSystem::bagStackToUnload(Entity pawn, Entity& stack, CellPos& cell) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || reg.all_of<PlayerControl>(pawn) || reg.all_of<Animal>(pawn) || !canUseHands(pawn) ||
+        zones_.stockpiles().empty()) {
+        return false;
+    }
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear == nullptr) {
+        return false;
+    }
+    const CellPos from = cellOf(reg.get<Position>(pawn));
+    for (const Entity item : gear->inventory) {
+        if (!reg.valid(item) || !reg.all_of<Thing>(item) || !isButcherProduct(reg.get<Thing>(item).def)) {
+            continue;
+        }
+        if (findStorageCell(reg.get<Thing>(item).def, from, StoragePriority::Unstored, pawn, cell)) {
+            stack = item;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool JobSystem::failCheckUnloadBag(Entity pawn, Job& job, std::string& why) {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(job.thing)) {
+        why = "the stack is gone";
+        return false;
+    }
+    const Carrying* carrying = reg.try_get<Carrying>(pawn);
+    const bool carried = carrying != nullptr && carrying->thing == job.thing;
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    const bool bagged = gear != nullptr && std::find(gear->inventory.begin(), gear->inventory.end(), job.thing) != gear->inventory.end();
+    if (!carried && !bagged) {
+        why = "it no longer has the stack";
+        return false;
+    }
+    const StockpileZone* zone = zones_.stockpileAt(job.cell);
+    const DefId def = reg.get<Thing>(job.thing).def;
+    if ((zone == nullptr || !zone->allows(def) || roomFor(def, job.cell) <= 0) && !(carried && retargetStorage(pawn, job))) {
+        why = "the stockpile can't take it any more";
+        return false;
+    }
+    return true;
+}
+
+JobSystem::StepResult JobSystem::unloadTake(Entity pawn, Job& job, std::string& why) {
+    entt::registry& reg = things_.registry();
+    const Carrying* carrying = reg.try_get<Carrying>(pawn);
+    if (carrying != nullptr && carrying->thing == job.thing) {
+        return StepResult::Next;  // in the hands already
+    }
+    if (carrying != nullptr) {
+        why = "its hands are full";
+        return StepResult::Failed;
+    }
+    Gear* gear = reg.try_get<Gear>(pawn);
+    const auto it = gear != nullptr ? std::find(gear->inventory.begin(), gear->inventory.end(), job.thing) : std::vector<Entity>::iterator{};
+    if (gear == nullptr || it == gear->inventory.end()) {
+        why = "it no longer has the stack";
+        return StepResult::Failed;
+    }
+    gear->inventory.erase(it);
+    reg.remove<EquippedBy>(job.thing);
+    reg.emplace_or_replace<Carrying>(pawn, Carrying{job.thing});
+    pawnDid(pawn, PawnAction::PickUp, job.thing);
     return StepResult::Next;
 }
 
