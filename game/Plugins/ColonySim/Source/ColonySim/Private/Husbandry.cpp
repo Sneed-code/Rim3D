@@ -112,6 +112,8 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
         rules_.butcherManipulationImportance = r->number("butcherManipulationImportance", rules_.butcherManipulationImportance);
         rules_.butcherMaxEfficiency = r->number("butcherMaxEfficiency", rules_.butcherMaxEfficiency);
         rules_.butcherXp = r->number("butcherXp", rules_.butcherXp);
+        rules_.fieldButcher = r->flag("fieldButcher", rules_.fieldButcher);
+        rules_.fieldButcherSeconds = r->number("fieldButcherSeconds", rules_.fieldButcherSeconds);
         for (int d = 0; d < 3; ++d) {
             const std::string key = std::string("dietFoods.") + kHusbandryDietNames[d];
             if (r->count(key.c_str()) > 0) {
@@ -920,11 +922,40 @@ Husbandry::ButcherYield Husbandry::butcherYield(Entity corpse, double efficiency
 }
 
 bool Husbandry::wantsHauling(Entity animal) const {
-    if (!isCorpse(animal)) {
+    if (rules_.fieldButcher || !isCorpse(animal)) {
         return false;
     }
     const AnimalCare* c = care(animal);
     return c != nullptr && (c->collect || c->markHunt);
+}
+
+bool Husbandry::wantsFieldButcher(Entity corpse) const {
+    if (!rules_.fieldButcher || !isCorpse(corpse) || !things_.registry().all_of<Animal>(corpse)) {
+        return false;
+    }
+    const AnimalCare* c = care(corpse);
+    return c != nullptr && (c->collect || c->markHunt);
+}
+
+bool Husbandry::butcherMarked(Entity corpse) const {
+    const AnimalCare* c = isCorpse(corpse) ? care(corpse) : nullptr;
+    return c != nullptr && (c->collect || c->markHunt);
+}
+
+bool Husbandry::markButcher(Entity corpse, bool on, std::string& error) {
+    if (!valid(corpse) || !isCorpse(corpse)) {
+        error = "only a dead animal with meat or leather can be butchered";
+        return false;
+    }
+    AnimalCare* c = careFor(corpse);
+    if (c->collect != on || (!on && c->markHunt)) {
+        c->collect = on;
+        if (!on) {
+            c->markHunt = false;
+        }
+        emit(EventType::DesignationsChanged, corpse, kNoEntity);
+    }
+    return true;
 }
 
 void Husbandry::feed(Entity animal, float nutrition) {

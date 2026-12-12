@@ -11,7 +11,7 @@ public class Rim3DEditor : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "UnrealEd", "AssetTools", "AssetRegistry",
+			"Core", "CoreUObject", "Engine", "UnrealEd", "PhysicsUtilities", "AssetTools", "AssetRegistry",
 			"Json", "MeshDescription", "SkeletalMeshDescription", "StaticMeshDescription", "RigLogicModule", "MaterialEditor", "ImageCore", "RHI", "InterchangePipelines", "InterchangeCore", "ImageWrapper",
 			"Rim3D",
 			// BreakArt: the pre-broken models (docs/design/breakage.md).
@@ -26,6 +26,8 @@ public class Rim3DEditor : ModuleRules
 			// MakeHumanArt: the IK rig and retargeter for imported MakeHuman characters.
 			"IKRig", "IKRigEditor", "Slate", "SlateCore",
 		});
+		// LiveFireArt: copies of the Niagara Fluids gas templates (docs/design/live-fire.md).
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "NiagaraCore" });
 		// PawnLooks.h: names shared with the game module.
 		PrivateIncludePaths.Add(Path.Combine(ModuleDirectory, "..", "Rim3D"));
 	}

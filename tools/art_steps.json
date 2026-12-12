@@ -24,6 +24,13 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "live-fire",
+      "what": "Live 3D fire: copies of Unreal's Niagara Fluids fire simulations, tuned for the game",
+      "inputs": ["assets/live_fire.json"],
+      "makes": ["game/Content/Rim3D/Generated/LiveFire"],
+      "run": [{"commandlet": "LiveFireArt", "args": ["-force"]}]
+    },
+    {
       "name": "fx-textures",
       "what": "Download the photographed burnt ground and the real fire and smoke renders the effects use (Poly Haven, Unity Labs, CC0)",
       "inputs": ["tools/fx_textures.py", "assets/fx_textures.json"],
@@ -229,6 +236,13 @@
       "after": ["animal-glb-join", "codex-models", "cobra-bake", "leopard-glb"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "animal-ragdolls",
+      "what": "Animal ragdolls (a physics asset for every living animal that has none)",
+      "inputs": ["assets/animal_art.json", "game/Source/Rim3DEditor/AnimalRagdollsCommandlet.cpp"],
+      "after": ["animal-art"],
+      "run": [{"commandlet": "AnimalRagdolls", "args": ["-nullrhi"]}]
     },
     {
       "name": "pawn-looks",

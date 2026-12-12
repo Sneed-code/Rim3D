@@ -4,6 +4,7 @@
 // Blast.FluidMax run at once, only within Blast.FluidRange of the camera, and each is stopped after Blast.FluidSeconds; the
 // rest (and every fire on the ground) use the baked simulation flipbooks (FireSim.h).
 #include "BlastFxSubsystem.h"
+#include "LiveFireSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -17,10 +18,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogBlastFluid, Log, All);
 
 namespace
 {
-	TAutoConsoleVariable<int32> GBlastFluid(TEXT("Blast.Fluid"), 0, TEXT("Off by default: the stock template drew a flat box in the PC smoke (2026-12-03) until its sources are set up. 1: the nearest blasts are live NiagaraFluids gas simulations; 0: flipbooks only."));
-	TAutoConsoleVariable<int32> GBlastFluidMax(TEXT("Blast.FluidMax"), 2, TEXT("Live gas-simulation fireballs at once."));
-	TAutoConsoleVariable<float> GBlastFluidRange(TEXT("Blast.FluidRange"), 80.0f, TEXT("Metres from the camera a blast may be a live gas simulation."));
+	TAutoConsoleVariable<int32> GBlastFluid(TEXT("Blast.Fluid"), 1, TEXT("1: the nearest blasts are live NiagaraFluids gas simulations (the LiveFireArt copy NS_LiveFire_Blast, its bounds box off; docs/design/live-fire.md); 0: flipbooks only."));
+	TAutoConsoleVariable<int32> GBlastFluidMax(TEXT("Blast.FluidMax"), 3, TEXT("Live gas-simulation fireballs at once."));
+	TAutoConsoleVariable<float> GBlastFluidRange(TEXT("Blast.FluidRange"), 150.0f, TEXT("Metres from the camera a blast may be a live gas simulation."));
 	TAutoConsoleVariable<float> GBlastFluidSeconds(TEXT("Blast.FluidSeconds"), 7.0f, TEXT("Seconds a live gas-simulation fireball runs."));
+	TAutoConsoleVariable<int32> GBlastFluidRes(TEXT("Blast.FluidRes"), 128, TEXT("Cells along the longest side of a live fireball's simulation."));
 	TAutoConsoleVariable<float> GBlastFluidScale(TEXT("Blast.FluidScale"), 1.0f, TEXT("Size of a live gas-simulation fireball, times its blast radius over 1.9 m."));
 	TAutoConsoleVariable<FString> GBlastFluidSystem(TEXT("Blast.FluidSystem"),
 		TEXT("/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Explosion.Grid3D_Gas_Explosion"), TEXT("The NiagaraSystem a live fireball spawns."));
@@ -54,7 +56,11 @@ bool UBlastFxSubsystem::SpawnFluidBlast(const FVector& Centre, float RadiusM)
 	if (!bFluidTried)
 	{
 		bFluidTried = true;
-		FluidSystem = LoadObject<UNiagaraSystem>(nullptr, *GBlastFluidSystem.GetValueOnGameThread(), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		FluidSystem = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Rim3D/Generated/LiveFire/NS_LiveFire_Blast.NS_LiveFire_Blast"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!FluidSystem)
+		{
+			FluidSystem = LoadObject<UNiagaraSystem>(nullptr, *GBlastFluidSystem.GetValueOnGameThread(), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
 		if (!FluidSystem)
 		{
 			UE_LOG(LogBlastFluid, Warning, TEXT("No %s (is the NiagaraFluids plugin on?): blasts use the flipbooks only"), *GBlastFluidSystem.GetValueOnGameThread());
@@ -75,12 +81,17 @@ bool UBlastFxSubsystem::SpawnFluidBlast(const FVector& Centre, float RadiusM)
 		return false;
 	}
 	const float Scale = FMath::Clamp(RadiusM / 1.9f, 0.4f, 4.0f) * FMath::Max(0.05f, GBlastFluidScale.GetValueOnGameThread());
-	UNiagaraComponent* Sim = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, FluidSystem, Centre, FRotator::ZeroRotator, FVector(Scale), true, true,
+	UNiagaraComponent* Sim = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, FluidSystem, Centre, FRotator::ZeroRotator, FVector(Scale), true, false,
 		ENCPoolMethod::None, true);
 	if (!Sim)
 	{
 		return false;
 	}
+	if (ULiveFireSubsystem* Live = World->GetSubsystem<ULiveFireSubsystem>())
+	{
+		Live->ConfigureSim(*Sim, *FluidSystem, FMath::Clamp(GBlastFluidRes.GetValueOnGameThread(), 16, 512));
+	}
+	Sim->Activate(true);
 	FluidSims.Add(FFluidSim{Sim, 0.0f});
 	++FluidBlasts;
 	return true;

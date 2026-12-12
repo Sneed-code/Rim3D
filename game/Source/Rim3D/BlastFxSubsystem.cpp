@@ -19,6 +19,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
+#include "LiveFireSubsystem.h"
 
 #include "BlastFxData.h"
 #include "FxArtData.h"
@@ -2160,6 +2161,11 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		}
 	}
 
+	ULiveFireSubsystem* LiveFire = GetWorld() ? GetWorld()->GetSubsystem<ULiveFireSubsystem>() : nullptr;
+	if (LiveFire && !LiveFire->IsOn())
+	{
+		LiveFire = nullptr;
+	}
 	// Pools: spreading out in the first third of a second, burning hard, then dying down over the last 40% of their life.
 	int32 Brightest = INDEX_NONE;
 	float BrightestPower = 0.0f;
@@ -2177,10 +2183,12 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		const float Left = Pool.Age > Pool.Life * 0.6f ? (Pool.Life - Pool.Age) / (Pool.Life * 0.4f) : 1.0f;
 		const float Burn = Pool.Strength * Left * FMath::Clamp(BlastFlicker(FuelClock, Pool.Seed), 0.6f, 1.25f);
 		const float AreaM2 = PI * FMath::Square(Radius / 100.0f);
+		// A live 3D simulation burns the patch (docs/design/live-fire.md): its flames and smoke are the simulation's.
+		const bool bLivePool = LiveFire && LiveFire->AddGroundFire(Pool.Centre, Radius, FMath::Clamp(Burn * 1.4f, 0.2f, 1.75f));
 		// Flames over the patch: more on a bigger one, packed so the whole patch burns as one sheet of fire.
 		const float FlameRate = FMath::Clamp(AreaM2 * 30.0f, 6.0f, 80.0f) * FMath::Max(Left, 0.15f) * (Pool.bSmoulder ? 0.6f : 1.0f);
 		const int32 Flames = BlastTake(FlameRate, DeltaTime, Pool.FlameDebt);
-		for (int32 I = 0; bRoom && I < Flames; ++I)
+		for (int32 I = 0; bRoom && !bLivePool && I < Flames; ++I)
 		{
 			const float Angle = Random.FRand() * 2.0f * PI;
 			const float R = FMath::Sqrt(Random.FRand()) * Radius;
@@ -2195,7 +2203,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		// The column of black smoke burning fuel gives (a smoulder's is greyer and thinner).
 		const float SmokeRate = FMath::Clamp(AreaM2 * 2.5f, 0.6f, 5.0f) * Left;
 		const int32 Puffs = BlastTake(SmokeRate, DeltaTime, Pool.SmokeDebt);
-		for (int32 I = 0; bRoom && I < Puffs; ++I)
+		for (int32 I = 0; bRoom && !bLivePool && I < Puffs; ++I)
 		{
 			const FVector At = Pool.Centre + FVector(Random.FRandRange(-0.6f, 0.6f) * Radius, Random.FRandRange(-0.6f, 0.6f) * Radius, Random.FRandRange(90.0f, 150.0f));
 			FSprite& Smoke = AddFireSmoke(At, FMath::Clamp(Radius * 1.1f, 40.0f, 160.0f), Pool.bSmoulder ? 0.45f : 0.75f);
