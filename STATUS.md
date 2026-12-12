@@ -21,6 +21,16 @@ holes through the body**: the skin hidden under clothes now always stops 3 cm sh
 shoulders), on every garment and body. **The pubic patch's top is a clean line** (no strays above it). **Pigtails have
 no bangs or locks on the face**, and **every MetaHuman hair is offered to women and men**.
 
+Minigun aim and grip, mech cores, shields, mace heavy (sneed, 2026-12-10; sim, data, Unreal; `souls-combat.md`,
+`monsters.md` "Wrecks", `weapon-hold.md`): **dual wielding is out of the game for now** (the code stays, switched off);
+**raiders and battle fighters holding a one-hand melee weapon carry a shield** (wood for tribes, steel otherwise). **"Not
+ready to swing yet" and its block/fire/throw cousins no longer show.** **Minigun**: the crosshair now finds machines and
+animals (it only saw people, so close shots passed beside a mech), the burst no longer climbs, and tracers stay on screen
+for a moment even at 4 m. **Its left hand holds the side handle** (the one under the front) instead of the top carry
+handle. **Machines are no longer carried**: F on a dead machine takes out its core (5-20 kg by size; the wreck stays),
+and a core is shredded at the machining table or smashed at a crafting spot for RimWorld's steel and plasteel. **The
+one-hand heavy (mace) is real motion capture** (a horizontal axe swing where the free arm swings with the body) instead
+of the hand-keyed clip. Waiting on PC pictures before merging.
 Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 `hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
 show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals

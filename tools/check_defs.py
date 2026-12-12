@@ -376,6 +376,8 @@ def check_hold_styles(defs_by_kind):
         for key in ("main", "off", "support", "offTurn"):
             if key in hold and not point(hold[key]):
                 problems.append(f"{file}: Things '{name}' hold.{key} must be [x, y, z]")
+        if "offRollFree" in hold and not (isinstance(hold["offRollFree"], (int, float)) and 0 <= hold["offRollFree"] <= 180):
+            problems.append(f"{file}: Things '{name}' hold.offRollFree must be degrees, 0 to 180")
         if "places" in hold:
             check_places(f"{file}: Things '{name}' hold", hold["places"])
     return problems

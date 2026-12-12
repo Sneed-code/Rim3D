@@ -54,6 +54,10 @@ struct FFightTracer
 	/** The hit event came: the bullet stops at End and the impact happens when the head gets there. */
 	bool bEnded = false;
 	FVector End = FVector::ZeroVector;
+	/** A bullet that got to its hit (its impact spawned) but is kept on screen a moment longer: game seconds left. A shot at
+	 *  a few metres lands in a frame or two and was never seen (sneed 2026-12-10: "im like 4 meters away and i cant see the
+	 *  bullets at all"). */
+	float ArrivedShow = -1.0f;
 	colony::ProjectileHitKind HitKind = colony::ProjectileHitKind::None;
 	colony::Entity Target = colony::kNoEntity;
 	int32 Part = -1;

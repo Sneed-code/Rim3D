@@ -817,7 +817,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			{
 				++Stats.WeaponRows;
 				const bool bInHands = Def == View->weapon;
-				const bool bOneHand = !bInHands && Sim.combat().oneHandMelee(Def);
+				const bool bOneHand = !bInHands && Sim.combat().dualWieldAllowed() && Sim.combat().oneHandMelee(Def);
 				if (Click.bHovered)
 				{
 					ItemTooltip::Show(World, Sim, View->carriedItem[Slot], bOneHand ? FString(TEXT("Ctrl+click: wield in the off hand (dual wield)")) : FString(),
@@ -841,7 +841,9 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			ImGui::PopID();
 		}
 		// Dual wielding (sneed 2026-12-08): the off hand's weapon; a one-handed weapon dragged here from the bag is wielded
-		// in the left hand with the one in the right, a click lets go of it (back in the bag or on the belt).
+		// in the left hand with the one in the right, a click lets go of it (back in the bag or on the belt). Hidden while
+		// dual wielding is out of the game (sneed 2026-12-10, CombatSystem::dualWieldAllowed).
+		if (Sim.combat().dualWieldAllowed())
 		{
 			ImGui::SetCursorScreenPos(ImVec2(DollOrigin.x + 3 * (Cell + Gap) * 1.33f, WeaponTop));
 			ImGui::PushID(203);
@@ -929,7 +931,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 				DragSource("INV_BAG", Item.item, Item.def);
 				const bool bWearable = Sim.apparel().stats().isApparel(Item.def) || Item.def == View->carried[0] || Item.def == View->carried[1] ||
 					Item.def == View->carried[2] || Sim.defs().get(Item.def).has("verbs") || Sim.defs().get(Item.def).has("tools");
-				const bool bOffHandable = Sim.combat().oneHandMelee(Item.def);
+				const bool bOffHandable = Sim.combat().dualWieldAllowed() && Sim.combat().oneHandMelee(Item.def);
 				if (Click.bHovered)
 				{
 					ItemTooltip::Show(World, Sim, Item.item, FString::Printf(TEXT("Carried weight %.2f kg\n%s%sRight click: drop   Shift+right click: drop one"), Item.massKg,

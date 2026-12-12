@@ -747,8 +747,13 @@ public:
     // with a one-handed melee weapon already in the hands and none in the off hand, it goes in the bag and is wielded
     // there. False and why (nothing changes) if it can't be dual wielded.
     bool equipOffhand(Entity pawn, Entity item, std::string& why);
+    // Dual wielding is out of the game for now (sneed 2026-12-10: "forget dual wielding for now ... just shields"): off,
+    // offhand() is always kNoEntity and setOffhand/equipOffhand refuse. The code stays for later; tests turn it on.
+    void setDualWieldAllowed(bool allowed) { dualWieldAllowed_ = allowed; }
+    bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    bool dualWieldAllowed_ = false;
     // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
     // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
     bool hurtPlant(CellPos c, int damage, float fromX, float fromY);

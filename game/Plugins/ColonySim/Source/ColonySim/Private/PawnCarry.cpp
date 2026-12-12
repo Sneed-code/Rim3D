@@ -20,8 +20,8 @@ namespace {
 
 float pawnCarryDist(const Position& a, const Position& b) { return std::hypot(a.x - b.x, a.y - b.y); }
 
-// A dead or broken-down machine: its chassis is salvage the player can carry off on the back (sneed 2026-12-03:
-// "the core / chest chassis ... is an actual resource you can haul (on your back!)").
+// A dead or broken-down machine. It is no longer carried (sneed 2026-12-10: "we no longer haul mechanoids for now, instead
+// you access their core looting it"): F takes its core (PawnCarrier::canLootCore) and the wreck stays.
 bool pawnCarryWreck(const Things& things, const entt::registry& reg, Entity e) {
     const Thing* thing = reg.try_get<Thing>(e);
     const Health* health = reg.try_get<Health>(e);
@@ -72,14 +72,17 @@ bool PawnCarrier::canCarry(Entity pawn, Entity target, std::string& error) const
         return false;
     }
     const Health& health = reg.get<Health>(target);
-    const bool wreck = pawnCarryWreck(things_, reg, target);
-    if (!wreck && (!health.downed || health.dead)) {
+    if (pawnCarryWreck(things_, reg, target)) {
+        error = "machines aren't carried: take the core out with the interact key";
+        return false;
+    }
+    if (!health.downed || health.dead) {
         error = "only a downed person can be carried";
         return false;
     }
     const Thing* thing = reg.try_get<Thing>(target);
-    if (!wreck && (reg.all_of<Animal>(target) || thing == nullptr || !thing->def.valid() ||
-                   things_.defs().get(thing->def).text("race.intelligence") != "Humanlike")) {
+    if (reg.all_of<Animal>(target) || thing == nullptr || !thing->def.valid() ||
+        things_.defs().get(thing->def).text("race.intelligence") != "Humanlike") {
         error = "only a person can be carried on the back";
         return false;
     }
@@ -93,11 +96,71 @@ bool PawnCarrier::canCarry(Entity pawn, Entity target, std::string& error) const
     }
     const Position& at = reg.get<Position>(pawn);
     const Position& there = reg.get<Position>(target);
-    if (at.level != there.level || pawnCarryDist(at, there) > rules_.reachM + pawnCarryWreckReach(things_, reg, target)) {
+    if (at.level != there.level || pawnCarryDist(at, there) > rules_.reachM) {
         error = "too far away to pick up";
         return false;
     }
     return true;
+}
+
+bool PawnCarrier::canLootCore(Entity pawn, Entity wreck, DefId& core, std::string& error) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || !things_.spawned(wreck) || !reg.all_of<Position>(wreck) ||
+        !pawnCarryWreck(things_, reg, wreck)) {
+        error = "that is not a wrecked machine";
+        return false;
+    }
+    if (!reg.get<Health>(wreck).dead) {
+        error = "it isn't dead yet";
+        return false;
+    }
+    if (reg.all_of<CoreTaken>(wreck)) {
+        error = "its core has already been taken";
+        return false;
+    }
+    core = things_.defs().idOf("Things", things_.defs().get(reg.get<Thing>(wreck).def).text("race.core"));
+    if (!core.valid()) {
+        error = "that machine has no core to take";
+        return false;
+    }
+    const Position& at = reg.get<Position>(pawn);
+    const Position& there = reg.get<Position>(wreck);
+    if (at.level != there.level || pawnCarryDist(at, there) > rules_.reachM + pawnCarryWreckReach(things_, reg, wreck)) {
+        error = "too far away to reach its core";
+        return false;
+    }
+    return true;
+}
+
+Entity PawnCarrier::coreLootable(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || reg.all_of<HandCarry>(pawn)) {
+        return kNoEntity;
+    }
+    const Position& at = reg.get<Position>(pawn);
+    std::vector<Entity> near;
+    for (const auto [other, health, pos] : reg.view<const Health, const Position>().each()) {
+        if (other != pawn && health.dead && pos.level == at.level && !reg.all_of<CoreTaken>(other) && pawnCarryWreck(things_, reg, other) &&
+            pawnCarryDist(at, pos) <= rules_.reachM + pawnCarryWreckReach(things_, reg, other)) {
+            near.push_back(other);
+        }
+    }
+    std::sort(near.begin(), near.end());  // id order: the same pick after a load
+    Entity best = kNoEntity;
+    float bestD = 0.0f;
+    for (const Entity other : near) {
+        DefId core;
+        std::string why;
+        if (!canLootCore(pawn, other, core, why)) {
+            continue;
+        }
+        const float d = pawnCarryDist(at, reg.get<Position>(other));
+        if (best == kNoEntity || d < bestD) {
+            best = other;
+            bestD = d;
+        }
+    }
+    return best;
 }
 
 bool PawnCarrier::pickUp(Entity pawn, Entity target, std::string& error) {
@@ -264,8 +327,8 @@ Entity PawnCarrier::pickable(Entity pawn) const {
     float bestD = 0.0f;
     std::vector<Entity> near;
     for (const auto [other, health, pos] : reg.view<const Health, const Position>().each()) {
-        if (other != pawn && ((health.downed && !health.dead) || pawnCarryWreck(things_, reg, other)) && pos.level == at.level &&
-            pawnCarryDist(at, pos) <= rules_.reachM + pawnCarryWreckReach(things_, reg, other)) {
+        if (other != pawn && health.downed && !health.dead && !pawnCarryWreck(things_, reg, other) && pos.level == at.level &&
+            pawnCarryDist(at, pos) <= rules_.reachM) {
             near.push_back(other);
         }
     }

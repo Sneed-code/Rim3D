@@ -376,6 +376,8 @@ struct ThingView {
     float carryToY = 0.0f;
     bool carryToBed = false;
     Entity carryPickable = kNoEntity;
+    // The player's colonist: the dead machine whose core F would take now (sneed 2026-12-10), or kNoEntity.
+    Entity coreLootable = kNoEntity;
     bool carryBedNear = false;
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;

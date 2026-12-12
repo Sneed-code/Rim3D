@@ -135,6 +135,7 @@ bool holdFor(const DefDatabase& defs, DefId weapon, WeaponHold& out) {
             out.hasSupport = true;
         }
         holdOffTurnFrom(*def, "hold.offTurn", out);
+        out.offRollFree = static_cast<float>(def->number("hold.offRollFree", out.offRollFree));
         holdPlacesFrom(*def, "hold.places.", out);
     }
     // One-handed styles never put the other hand on (a def's stray off point is ignored).

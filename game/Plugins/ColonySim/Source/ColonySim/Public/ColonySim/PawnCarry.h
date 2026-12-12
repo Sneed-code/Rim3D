@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
@@ -59,6 +60,12 @@ struct CarryView {
     bool toBed = false;
 };
 
+// A dead machine whose core has been taken (sneed 2026-12-10: "we no longer haul mechanoids ... you access their core
+// looting it (the corpse remains the same)"). The wreck stays where it lies; F gets nothing more from it.
+struct CoreTaken {
+    uint8_t set = 1;
+};
+
 class COLONY_API PawnCarrier {
 public:
     PawnCarrier(Things& things, HealthSystem& health, JobSystem& jobs);
@@ -85,6 +92,11 @@ public:
     CarryView view(Entity pawn) const;
     // The nearest downed body `pawn` could pick up now, or kNoEntity (for the prompt).
     Entity pickable(Entity pawn) const;
+    // The nearest dead machine in reach whose core `pawn` could take now (F), or kNoEntity.
+    Entity coreLootable(Entity pawn) const;
+    // Whether `wreck` is a dead machine in `pawn`'s reach with its core still in it, and which core def it gives
+    // (`race.core`). False with `error` otherwise.
+    bool canLootCore(Entity pawn, Entity wreck, DefId& core, std::string& error) const;
     // The bed X would lay the carried body in now, or kNoEntity (the ground).
     Entity bedInReach(Entity pawn, CellPos* slot = nullptr) const;
 

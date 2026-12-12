@@ -651,6 +651,9 @@ private:
     void noteWreck(Entity building);
     void settleWrecks();
     bool takeIntoBag(Entity pawn, Entity item, int count, std::string& error);  // Inventory.cpp
+    // Takes a dead machine's core (sneed 2026-12-10, PawnCarrier::canLootCore): into the bag if it fits, else on the ground
+    // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
+    bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
     friend class SimSaveAccess;  // saves read and restore the private state (Save.h)
 

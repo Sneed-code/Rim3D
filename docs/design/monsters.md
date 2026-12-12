@@ -130,6 +130,16 @@ breacher was as wide as its 3.5 body size said (0.47 m) and the player walked in
 with X like a downed person (`PawnCarrier`, pawn-carry.md) and carries it on the back; it is always laid on the ground (no
 bed). It stays the same dead entity, so a later job can shred it at a machining bench or rebuild it (BACKLOG).
 
+**Cores, not hauling (sneed 2026-12-10: "we no longer haul mechanoids for now, instead you access their core looting it (the
+corpse remains the same) the core can be shredded. its heavy - 5-20kg").** Wrecks are no longer carried (`canCarry` refuses
+them, `pickable` skips them; the Unreal carry art above is dormant). Each mechanical race names a `race.core` item
+(`Things/MechCores.json`: drone and light 5 kg, medium 10, heavy and breacher 15, superheavy 20; ours). The player's
+interact key (F) near a wreck (reach + `wreckRadiusM`) sends `CarryPawnCommand` at it, which the sim reads as
+`Sim::lootCore`: the core is made and put in the bag (left on the ground if it doesn't fit) and the wreck gets `CoreTaken`
+(saved, section `cores`), so it gives one core only. `ShredMechCore*` at the machining table (300 ticks) and
+`SmashMechCore*` at a crafting spot (900 ticks) give RimWorld's mech-corpse shred yields (drone 15 steel ... superheavy
+50 steel + 20 plasteel).
+
 **Unreal** (`MachineWreck.*`, `ASimAnimalActor::UpdateWreck`). The mesh is read once (LOD0) and cut into limbs by its
 skeleton: a limb is the highest bone holding 2% to 35% of the vertices (an arm, a leg, the head, a turret, the gun, a
 centroid's tail end) with everything on it; the rest is the chassis. Seen dying, a machine **blows apart**: about half its
