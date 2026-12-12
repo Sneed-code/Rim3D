@@ -208,6 +208,17 @@ struct ThingView {
     bool markedForDeconstruct = false;
     bool unowned = false;   // not the colony's (Unowned: wreckage, ruins, a siege's works): never repaired
     bool noRepair = false;  // R switched repair off (NoRepair); otherwise constructors repair it when damaged
+    // Knocked over (docs/design/solids.md): it lies turned about the ground line (p - (x, y)) . n == toppleEdge by the turn
+    // (toppleC, toppleS) = (cos, sin), its top going towards n; colony::solidToppleTurn maps any point of the standing model.
+    // toppledAt is the step it fell (Unreal draws the fall from then). uprightMarked: the player ordered it stood up.
+    bool toppled = false;
+    bool uprightMarked = false;
+    float toppleNx = 0.0f;
+    float toppleNy = 0.0f;
+    float toppleEdge = 0.0f;
+    float toppleC = 1.0f;
+    float toppleS = 0.0f;
+    uint64_t toppledAt = 0;
     // The Allow and Haul buttons (ThingMarkCommand): forbidden (a small X over it in the overseer view), and for a thing that
     // waits for the haul mark (needsHaulMark: chunks), whether it has it (a blue circle).
     bool forbidden = false;

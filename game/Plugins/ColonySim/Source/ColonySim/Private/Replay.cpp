@@ -2315,7 +2315,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "thing", thing, where) || !r.integer(j, "mark", mark, where) || !r.flag(j, "on", c.on, where)) {
                 return false;
             }
-            if (mark < 0 || mark > static_cast<int>(ThingMark::Haul)) {
+            if (mark < 0 || mark > static_cast<int>(ThingMark::Upright)) {
                 return r.fail(where + ".mark must be 0 (forbid) or 1 (haul)");
             }
             c.thing = static_cast<Entity>(thing);

@@ -7,6 +7,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Landings.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
@@ -16,6 +17,7 @@
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -236,12 +238,14 @@ TEST_CASE("Crash landing: every colonist comes down in a damaged pod and steps o
         MP_REQUIRE(sim.things().registry().valid(in->pod));
         CHECK(sim.things().registry().get<Thing>(in->pod).def == podDef);
         CHECK(sim.things().registry().all_of<Unowned>(in->pod));
-        // The colonist sits in the pod (the back half of its footprint), its ramp's foot ahead (+y).
+        // The colonist sits in the pod (the back half of its footprint), its ramp's foot ahead, off the footprint.
         const Position& pod = sim.things().registry().get<Position>(in->pod);
         const Position& me = sim.things().registry().get<Position>(pawn);
-        CHECK(me.y < pod.y);
-        CHECK(in->exitY > pod.y + 1.5f);
-        CHECK(std::abs(pod.x - me.x) <= 0.6f);
+        const CellRect rect = sim.things().registry().get<Footprint>(in->pod).rect();
+        CHECK(rect.contains(cellOf(me)));
+        CHECK_FALSE(rect.contains(cellOf(Position{in->exitX, in->exitY, 0})));
+        CHECK(std::hypot(in->exitX - pod.x, in->exitY - pod.y) > 1.5f);
+        CHECK(std::hypot(me.x - pod.x, me.y - pod.y) < std::hypot(in->exitX - pod.x, in->exitY - pod.y));
         CHECK(sim.podStepOut(pawn) < 0.0f);
         waits.push_back(in->waitSteps);
     }
@@ -296,52 +300,108 @@ TEST_CASE("Crash landing: every colonist comes down in a damaged pod and steps o
     CHECK_FALSE(snap.find(people[0])->inPod);
 }
 
-TEST_CASE("Crash landing: the pods stand in one tidy row, solid with their ramps, and people walk down off the ramp") {
-    SimSettings settings;
-    settings.seed = 11;
-    settings.mapSize = 128;
-    settings.checkpointEvery = 0;
-    settings.scenario = "CrashLanded";
-    Sim sim(settings, magnetDefs());
-    MP_REQUIRE(sim.setupErrors().empty());
-    const entt::registry& reg = sim.things().registry();
-    std::vector<std::pair<Entity, InPod>> podded;
-    for (const auto [e, c] : reg.view<const Colonist>().each()) {
-        (void)c;
-        MP_REQUIRE(reg.all_of<InPod>(e));
-        podded.emplace_back(e, reg.get<InPod>(e));
-    }
-    MP_REQUIRE(podded.size() == 3);
-    std::sort(podded.begin(), podded.end(), [](const auto& a, const auto& b) { return a.second.exitX < b.second.exitX; });
-    for (size_t i = 0; i < podded.size(); ++i) {
-        const InPod& in = podded[i].second;
-        // Same row, same facing (+y), evenly spaced.
-        CHECK(in.exitY == doctest::Approx(podded[0].second.exitY));
-        CHECK(reg.get<Footprint>(in.pod).rotation == Rot4::North);
-        if (i > 0) {
-            CHECK(in.exitX - podded[i - 1].second.exitX == doctest::Approx(static_cast<float>(kPodWidthCells + kPodGapCells)));
+TEST_CASE("Crash landing: the pods scatter facing every way, people walk up and down their ramps") {
+    int turnsSeen = 0;
+    for (uint64_t seed : {11ULL, 12ULL, 13ULL, 14ULL}) {
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 128;
+        settings.checkpointEvery = 0;
+        settings.scenario = "CrashLanded";
+        Sim sim(settings, magnetDefs());
+        MP_REQUIRE(sim.setupErrors().empty());
+        const entt::registry& reg = sim.things().registry();
+        std::vector<std::pair<Entity, InPod>> podded;
+        for (const auto [e, c] : reg.view<const Colonist>().each()) {
+            (void)c;
+            MP_REQUIRE(reg.all_of<InPod>(e));
+            podded.emplace_back(e, reg.get<InPod>(e));
         }
-        // The pod and its ramp are solid: the 2 x 4 cells behind the exit are blocked, the exit cell is open.
-        const int footX = static_cast<int>(std::floor(in.exitX));
-        const int footY = static_cast<int>(std::floor(in.exitY));
-        for (int dy = 1; dy <= kPodDepthCells; ++dy) {
-            CHECK_FALSE(sim.map().walkable(CellPos{footX, footY - dy, 0}));
-            CHECK_FALSE(sim.map().walkable(CellPos{footX - 1, footY - dy, 0}));
+        MP_REQUIRE(podded.size() == 3);
+        std::set<float> exitYs;
+        for (const auto& [pawn, in] : podded) {
+            const Footprint& fp = reg.get<Footprint>(in.pod);
+            turnsSeen |= 1 << static_cast<int>(fp.rotation);
+            exitYs.insert(in.exitY);
+            const CellRect rect = fp.rect();
+            // The back row is solid; the pod's inside and the ramp are open to walk; the ramp's foot is open ground.
+            for (int lx = 0; lx < 2; ++lx) {
+                CHECK_FALSE(sim.map().walkable(footprintCell(rect, 2, 4, fp.rotation, lx, 0)));
+                for (int ly = 1; ly < 4; ++ly) {
+                    CHECK(sim.map().walkable(footprintCell(rect, 2, 4, fp.rotation, lx, ly)));
+                }
+            }
+            const CellPos foot{static_cast<int>(std::floor(in.exitX)), static_cast<int>(std::floor(in.exitY)), 0};
+            CHECK_FALSE(rect.contains(foot));
+            CHECK(sim.map().walkable(foot));
+            // Seated inside, on the pod's floor; the hatch faces the ramp's foot.
+            const Position& me = reg.get<Position>(pawn);
+            CHECK(rect.contains(cellOf(me)));
+            CHECK(walkLiftAt(sim.map(), sim.things(), sim.defs(), me.x, me.y, 0) == doctest::Approx(kPodFloorLift));
+            CHECK(walkLiftAt(sim.map(), sim.things(), sim.defs(), in.exitX, in.exitY, 0) == 0.0f);
         }
-        CHECK(sim.map().walkable(CellPos{footX, footY, 0}));
+        // Not a tidy row: the ramps' feet are not all on one line.
+        CHECK(exitYs.size() > 1);
+        // Gaps: no two footprints touch.
+        for (size_t i = 0; i < podded.size(); ++i) {
+            for (size_t j = i + 1; j < podded.size(); ++j) {
+                const CellRect a = reg.get<Footprint>(podded[i].second.pod).rect();
+                const CellRect b = reg.get<Footprint>(podded[j].second.pod).rect();
+                const bool apart = a.minX + a.sizeX + 2 <= b.minX || b.minX + b.sizeX + 2 <= a.minX || a.minY + a.sizeY + 2 <= b.minY ||
+                                   b.minY + b.sizeY + 2 <= a.minY;
+                CHECK(apart);
+            }
+        }
+        // Down the ramp and off its foot: drawn on the floor, then partway down the slope, then on the ground.
+        Snapshot snap;
+        sim.writeSnapshot(snap);
+        CHECK(snap.find(podded[0].first)->podLift == doctest::Approx(kPodFloorLift));
+        float midway = -1.0f;
+        for (int i = 0; i < 400 && reg.all_of<InPod>(podded[0].first); ++i) {
+            sim.step();
+            sim.writeSnapshot(snap);
+            const float lift = snap.find(podded[0].first)->podLift;
+            if (lift > 0.0f && lift < kPodFloorLift * 0.9f) {
+                midway = lift;
+            }
+        }
+        CHECK(midway > 0.0f);
+        CHECK_FALSE(reg.all_of<InPod>(podded[0].first));
+        sim.writeSnapshot(snap);
+        CHECK(snap.find(podded[0].first)->podLift == 0.0f);
     }
-    // Drawn on the pod's floor inside, coming down the ramp, then on the ground.
-    Snapshot snap;
-    sim.writeSnapshot(snap);
-    CHECK(snap.find(podded[0].first)->podLift == doctest::Approx(kPodFloorLift));
-    for (int i = 0; i < 400 && reg.all_of<InPod>(podded[0].first); ++i) {
-        sim.step();
+    // Over a few landings, pods have faced at least three different ways.
+    CHECK(((turnsSeen & 1) + ((turnsSeen >> 1) & 1) + ((turnsSeen >> 2) & 1) + ((turnsSeen >> 3) & 1)) >= 3);
+}
+
+TEST_CASE("Landings: a building's own frame turns the way the game draws it") {
+    const CellRect north = footprintRect(CellPos{10, 20, 0}, 2, 4, Rot4::North);
+    float x = 0.0f;
+    float y = 0.0f;
+    footprintPoint(north, 2, 4, Rot4::North, 1.0f, 4.35f, x, y);
+    CHECK(x == doctest::Approx(11.0f));
+    CHECK(y == doctest::Approx(24.35f));
+    // East: a quarter turn, the front (+y) now facing -x.
+    const CellRect east = footprintRect(CellPos{10, 20, 0}, 2, 4, Rot4::East);
+    footprintPoint(east, 2, 4, Rot4::East, 1.0f, 4.0f, x, y);
+    CHECK(x == doctest::Approx(10.0f));
+    CHECK(y == doctest::Approx(21.0f));
+    for (Rot4 rot : {Rot4::North, Rot4::East, Rot4::South, Rot4::West}) {
+        const CellRect r = footprintRect(CellPos{3, 5, 0}, 2, 4, rot);
+        for (int ly = 0; ly < 4; ++ly) {
+            for (int lx = 0; lx < 2; ++lx) {
+                CHECK(r.contains(footprintCell(r, 2, 4, rot, lx, ly)));
+                float px = 0.0f;
+                float py = 0.0f;
+                footprintPoint(r, 2, 4, rot, static_cast<float>(lx) + 0.3f, static_cast<float>(ly) + 0.6f, px, py);
+                float bx = 0.0f;
+                float by = 0.0f;
+                footprintLocal(r, 2, 4, rot, px, py, bx, by);
+                CHECK(bx == doctest::Approx(static_cast<float>(lx) + 0.3f));
+                CHECK(by == doctest::Approx(static_cast<float>(ly) + 0.6f));
+            }
+        }
     }
-    CHECK_FALSE(reg.all_of<InPod>(podded[0].first));
-    sim.writeSnapshot(snap);
-    CHECK(snap.find(podded[0].first)->podLift == 0.0f);
-    CHECK(podLiftAt(1.6f) > 0.0f);
-    CHECK(podLiftAt(1.6f) < kPodFloorLift);
 }
 
 TEST_CASE("Crash landing: a starting colonist rerolled on the character screen keeps the pod and its wait") {

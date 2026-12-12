@@ -17,6 +17,7 @@
 
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
+#include "HorizonSubsystem.h"
 #include "CreatorPeople.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -870,7 +871,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	// 5. Start: the pods come down in the opening shot (docs/design/crash-landing.md), the sim waiting.
 	FPhase IntroPhase;
 	IntroPhase.Name = TEXT("newgame_intro");
-	IntroPhase.WarmupSeconds = 4.0f;
+	IntroPhase.WarmupSeconds = 3.0f;  // the high shot, the plasma round the pods
 	IntroPhase.MeasureSeconds = 0.5f;
 	IntroPhase.Setup = [=, this]() { Hud()->LandColonyForTest(); };
 	IntroPhase.Verify = [=, this]()
@@ -887,13 +888,38 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			Fail(TEXT("newgame_intro: the sim ran during the opening shot"));
 		}
+		if (Intro)
+		{
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME intro: landing %s, %d live plasma sims"), *Intro->GetFilm().Name, Intro->GetPlasmaSims());
+		}
 	};
 	Phases.Add(MoveTemp(IntroPhase));
+	// Pictures of the low shot (the ground below must be there, no map edge) and of the pods landing one after another.
+	for (const TPair<const TCHAR*, float>& Shot : {TPair<const TCHAR*, float>(TEXT("newgame_intro_low"), 4.0f), TPair<const TCHAR*, float>(TEXT("newgame_intro_down"), 5.5f)})
+	{
+		FPhase ShotPhase;
+		ShotPhase.Name = Shot.Key;
+		ShotPhase.WarmupSeconds = Shot.Value;
+		ShotPhase.MeasureSeconds = 0.5f;
+		const FString ShotName = Shot.Key;
+		ShotPhase.Verify = [=, this]()
+		{
+			const UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>();
+			if (const UHorizonSubsystem* Horizon = GetWorld()->GetSubsystem<UHorizonSubsystem>(); Horizon && Horizon->IsEdgeLineShown())
+			{
+				Fail(TEXT("newgame_intro: the map's edge line shows in the landing film"));
+			}
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: playing %d, %d impacts, %.1f s"), *ShotName, Intro && Intro->IsPlaying() ? 1 : 0,
+				Intro ? Intro->GetImpacts() : 0, Intro ? Intro->GetSeconds() : 0.0f);
+		};
+		Phases.Add(MoveTemp(ShotPhase));
+	}
 
 	// 6. In on the overseer view: the game runs, the people keep their looks.
 	FPhase LandedPhase;
 	LandedPhase.Name = TEXT("newgame_landed");
-	LandedPhase.WarmupSeconds = 11.0f;  // the film: 5 s high, 6.5 s low, 1.1 s black (2026-12-10)
+	LandedPhase.WarmupSeconds = 11.0f;  // the film (with the shots before): 5 s high, 6.5 s low, the other pods up to ~6 s either side, 1.6 s watching, 3 s glide
+
 	LandedPhase.MeasureSeconds = 0.5f;
 	LandedPhase.Verify = [=, this]()
 	{
@@ -902,6 +928,21 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Intro->GetImpacts() < 3)
 		{
 			Fail(TEXT("newgame_landed: the opening shot did not end with every pod down"));
+		}
+		else
+		{
+			// Staggered touchdowns (sneed 2026-12-10: "the shuttles landed at the same time"): no two pods within 0.5 s.
+			const TArray<float>& Down = Intro->GetTouchdowns();
+			FString List;
+			for (int32 I = 0; I < Down.Num(); ++I)
+			{
+				List += FString::Printf(TEXT("%.2f "), Down[I]);
+				if (I > 0 && Down[I] - Down[I - 1] < 0.5f)
+				{
+					Fail(TEXT("newgame_landed: two pods touched down together"));
+				}
+			}
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME landed: touchdowns %s"), *List);
 		}
 		if (!Sim || Hud()->IsMainMenuOpen() || Sim->time().steps == 0)
 		{

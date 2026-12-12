@@ -836,7 +836,10 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		}
 		// ... nor into the fighting room of someone it is fighting (SoulsRules fightRoom; PC recording 2026-11-29: the hips
 		// went inside each other and the lock-on view swung round as they crossed).
+		// Furniture and every other solid thing by its real shape (docs/design/solids.md), as the sim's DirectMove: running into
+		// one leaves the body stopped, and the push sent to the sim may knock it over.
 		return colony::swimmerFitsAt(Map, ToX, ToY, colony::kPawnRadius, Level) &&
+			colony::solidsClearFrom(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, colony::kPawnRadius, Level) &&
 			Bodies.bodiesClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level) &&
 			Bridge->GetSim()->melee().fightRoomClear(Thing, static_cast<float>(Position.X), static_cast<float>(Position.Y), ToX, ToY, Level);
 	};

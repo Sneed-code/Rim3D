@@ -1,0 +1,615 @@
+// Live 3D fire (docs/design/live-fire.md): Niagara Fluids gas simulations for every fire near enough to see.
+#include "LiveFireSubsystem.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraComponent.h"
+#include "NiagaraDataInterfacePhysicsAsset.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+
+#include "SimSubsystem.h"
+#include "SkySubsystem.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogLiveFire, Log, All);
+
+namespace
+{
+	TAutoConsoleVariable<int32> GLiveFire(TEXT("Fire.Live"), 1, TEXT("1: fires near enough to see are live 3D gas simulations (Niagara Fluids); 0: the old flames everywhere."));
+	TAutoConsoleVariable<float> GLiveNearM(TEXT("Fire.Live.NearM"), 20.0f, TEXT("Metres from the camera a fire runs at full detail (Fire.Live.NearRes)."));
+	TAutoConsoleVariable<float> GLiveMidM(TEXT("Fire.Live.MidM"), 60.0f, TEXT("Metres from the camera a fire runs at mid detail (Fire.Live.MidRes)."));
+	TAutoConsoleVariable<float> GLiveFarM(TEXT("Fire.Live.FarM"), 150.0f, TEXT("Metres from the camera a fire is live at all (Fire.Live.FarRes); beyond it, the old flames."));
+	TAutoConsoleVariable<int32> GLiveNearRes(TEXT("Fire.Live.NearRes"), 96, TEXT("Cells along the longest side of a near fire's simulation."));
+	TAutoConsoleVariable<int32> GLiveMidRes(TEXT("Fire.Live.MidRes"), 48, TEXT("Cells along the longest side of a mid-range fire's simulation."));
+	TAutoConsoleVariable<int32> GLiveFarRes(TEXT("Fire.Live.FarRes"), 24, TEXT("Cells along the longest side of a far fire's simulation."));
+	TAutoConsoleVariable<int32> GLiveMaxSims(TEXT("Fire.Live.MaxSims"), 32, TEXT("Live fire simulations at most; the farthest beyond it use the old flames."));
+	TAutoConsoleVariable<float> GLiveBudgetCells(TEXT("Fire.Live.BudgetCells"), 5.0f, TEXT("Millions of simulation cells at most across every live fire; over it, the farthest drop a tier at a time."));
+	TAutoConsoleVariable<float> GLiveBlockM(TEXT("Fire.Live.BlockM"), 3.0f, TEXT("Ground fire is gathered into blocks this many metres across, one simulation each."));
+	TAutoConsoleVariable<float> GLiveClaimSeconds(TEXT("Fire.Live.ClaimSeconds"), 0.8f, TEXT("Seconds a new simulation burns before the old flames under it stop (it needs a moment to catch)."));
+	TAutoConsoleVariable<float> GLiveTierHold(TEXT("Fire.Live.TierHold"), 1.5f, TEXT("Seconds a fire must want another tier before its simulation is swapped."));
+	TAutoConsoleVariable<float> GLiveDieSeconds(TEXT("Fire.Live.DieSeconds"), 4.0f, TEXT("Seconds a simulation whose fire went out keeps burning out before it is removed."));
+	TAutoConsoleVariable<float> GLiveScale(TEXT("Fire.Live.Scale"), 1.0f, TEXT("Size of every live fire's simulation, times the fire it shows."));
+	TAutoConsoleVariable<float> GLiveHeight(TEXT("Fire.Live.HeightRatio"), 1.8f, TEXT("A ground fire's simulation height over its width (Fire.Live.ScaleMode 0)."));
+	TAutoConsoleVariable<float> GLiveLift(TEXT("Fire.Live.Lift"), 0.0f, TEXT("A ground fire's simulation is raised this part of its height (0: the template's origin on the ground)."));
+	TAutoConsoleVariable<int32> GLiveScaleMode(TEXT("Fire.Live.ScaleMode"), 1, TEXT("1: the template scaled as a whole to the fire (its own shape kept); 0: its User.WorldSpaceSize set to the fire's box."));
+	TAutoConsoleVariable<FString> GLiveGroundMesh(TEXT("Fire.Live.GroundMesh"), TEXT(""), TEXT("A static mesh the ground fire burns from (User.StaticMesh); empty: the template's own."));
+	TAutoConsoleVariable<int32> GLiveBodies(TEXT("Fire.Live.Bodies"), 1, TEXT("1: burning bodies are live simulations that follow the body."));
+	TAutoConsoleVariable<int32> GLiveBodyCollide(TEXT("Fire.Live.BodyCollide"), 1, TEXT("1: a burning body's physics asset is solid to its fire's gas (flames flow round the limbs)."));
+	TAutoConsoleVariable<float> GLiveBodySize(TEXT("Fire.Live.BodySizeM"), 1.5f, TEXT("Width of a burning body's simulation, metres."));
+	TAutoConsoleVariable<float> GLiveBodyLift(TEXT("Fire.Live.BodyLift"), 0.0f, TEXT("A burning body's simulation is raised this many cm above the body's origin."));
+	TAutoConsoleVariable<int32> GLiveDrawBounds(TEXT("Fire.Live.DrawBounds"), 0, TEXT("1: draw each simulation's box (to tune the range rules)."));
+	TAutoConsoleVariable<FString> GLiveGroundTemplate(TEXT("Fire.Live.GroundTemplate"), TEXT("/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Fire.Grid3D_Gas_Fire"),
+		TEXT("The template ground fire uses when the LiveFireArt copy (NS_LiveFire_Ground) isn't there."));
+	TAutoConsoleVariable<FString> GLiveBodyTemplate(TEXT("Fire.Live.BodyTemplate"), TEXT("/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_MovingGridFire.Grid3D_MovingGridFire"),
+		TEXT("The template a burning body uses when the LiveFireArt copy (NS_LiveFire_Moving) isn't there."));
+
+	FVector LiveFireBaseSize(const UNiagaraSystem& System)
+	{
+		const FNiagaraParameterStore& Store = System.GetExposedParameters();
+		for (const FNiagaraVariableWithOffset& Var : Store.ReadParameterVariables())
+		{
+			if (!Var.GetName().ToString().EndsWith(TEXT("WorldSpaceSize")) || Var.IsDataInterface() || Var.IsUObject())
+			{
+				continue;
+			}
+			const uint8* Data = Store.GetParameterData(Var.Offset);
+			if (!Data)
+			{
+				break;
+			}
+			if (Var.GetType() == FNiagaraTypeDefinition::GetFloatDef())
+			{
+				return FVector(FMath::Max(10.0f, *reinterpret_cast<const float*>(Data)));
+			}
+			if (Var.GetType() == FNiagaraTypeDefinition::GetVec3Def())
+			{
+				const float* F = reinterpret_cast<const float*>(Data);
+				return FVector(FMath::Max(10.0f, F[0]), FMath::Max(10.0f, F[1]), FMath::Max(10.0f, F[2]));
+			}
+		}
+		return FVector(200.0);
+	}
+}
+
+bool ULiveFireSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId ULiveFireSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(ULiveFireSubsystem, STATGROUP_Tickables);
+}
+
+void ULiveFireSubsystem::Deinitialize()
+{
+	for (FSim& Sim : Sims)
+	{
+		if (UNiagaraComponent* Component = Sim.Component.Get())
+		{
+			Component->DestroyComponent();
+		}
+	}
+	Sims.Reset();
+	Super::Deinitialize();
+}
+
+bool ULiveFireSubsystem::IsOn() const
+{
+	return GLiveFire.GetValueOnGameThread() != 0 && (!bSystemsTried || GroundSystem != nullptr);
+}
+
+UNiagaraSystem* ULiveFireSubsystem::LoadSystem(const TCHAR* Generated, const FString& Template) const
+{
+	const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/LiveFire/%s.%s"), Generated, Generated);
+	if (UNiagaraSystem* Made = LoadObject<UNiagaraSystem>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		return Made;
+	}
+	return LoadObject<UNiagaraSystem>(nullptr, *Template, nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+bool ULiveFireSubsystem::EnsureSystems()
+{
+	if (!bSystemsTried)
+	{
+		bSystemsTried = true;
+		GroundSystem = LoadSystem(TEXT("NS_LiveFire_Ground"), GLiveGroundTemplate.GetValueOnGameThread());
+		BodySystem = LoadSystem(TEXT("NS_LiveFire_Moving"), GLiveBodyTemplate.GetValueOnGameThread());
+		if (!GroundSystem)
+		{
+			UE_LOG(LogLiveFire, Warning, TEXT("No live fire system (is the NiagaraFluids plugin on?): fires keep the old flames"));
+		}
+		if (GroundSystem)
+		{
+			GroundBaseSize = LiveFireBaseSize(*GroundSystem);
+		}
+		if (BodySystem)
+		{
+			BodyBaseSize = LiveFireBaseSize(*BodySystem);
+		}
+		UE_LOG(LogLiveFire, Display, TEXT("Live fire: ground %s (domain %s cm), body %s (domain %s cm)"), GroundSystem ? *GroundSystem->GetPathName() : TEXT("none"),
+			*GroundBaseSize.ToString(), BodySystem ? *BodySystem->GetPathName() : TEXT("none"), *BodyBaseSize.ToString());
+	}
+	return GroundSystem != nullptr;
+}
+
+uint64 ULiveFireSubsystem::BlockKey(const FVector& At) const
+{
+	const double Block = FMath::Max(0.5f, GLiveBlockM.GetValueOnGameThread()) * 100.0;
+	const int64 X = FMath::FloorToInt64(At.X / Block) + (1LL << 30);
+	const int64 Y = FMath::FloorToInt64(At.Y / Block) + (1LL << 30);
+	return (static_cast<uint64>(X) << 32) ^ static_cast<uint64>(Y);
+}
+
+ULiveFireSubsystem::FSim* ULiveFireSubsystem::FindLive(uint64 Key, bool bBody)
+{
+	for (FSim& Sim : Sims)
+	{
+		if (Sim.Key == Key && Sim.bBody == bBody && !Sim.bDying)
+		{
+			return &Sim;
+		}
+	}
+	return nullptr;
+}
+
+bool ULiveFireSubsystem::AddGroundFire(const FVector& Base, float RadiusCm, float Strength)
+{
+	if (!IsOn() || !EnsureSystems())
+	{
+		return false;
+	}
+	const uint64 Key = BlockKey(Base);
+	FBlockWant& Want = BlockWants.FindOrAdd(Key);
+	const FVector Reach(FMath::Max(RadiusCm, 15.0f), FMath::Max(RadiusCm, 15.0f), 0.0);
+	Want.Box += Base - Reach;
+	Want.Box += Base + Reach;
+	Want.Strength = FMath::Max(Want.Strength, Strength);
+	++Want.Count;
+	const float Claim = GLiveClaimSeconds.GetValueOnGameThread();
+	for (const FSim& Sim : Sims)
+	{
+		// A dying simulation still covers its fire for its first moments, while the one replacing it catches.
+		if (Sim.Key == Key && !Sim.bBody && Sim.Age >= Claim && (!Sim.bDying || Sim.DyingFor < 1.5f))
+		{
+			++ClaimsThisFrame;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ULiveFireSubsystem::AddBodyFire(AActor* Body, USceneComponent* AttachTo, FName Socket, const FVector& Base, bool bLying)
+{
+	if (!Body || !IsOn() || GLiveBodies.GetValueOnGameThread() == 0 || !EnsureSystems() || !BodySystem)
+	{
+		return false;
+	}
+	const uint64 Key = Body->GetUniqueID();
+	FBodyWant& Want = BodyWants.FindOrAdd(Key);
+	Want.Body = Body;
+	Want.AttachTo = AttachTo ? AttachTo : Body->GetRootComponent();
+	Want.Socket = AttachTo ? Socket : NAME_None;
+	Want.Base = Base;
+	Want.bLying = bLying;
+	const float Claim = GLiveClaimSeconds.GetValueOnGameThread();
+	for (const FSim& Sim : Sims)
+	{
+		if (Sim.Key == Key && Sim.bBody && Sim.Age >= Claim && (!Sim.bDying || Sim.DyingFor < 1.5f))
+		{
+			++ClaimsThisFrame;
+			return true;
+		}
+	}
+	return false;
+}
+
+int32 ULiveFireSubsystem::GetSims() const
+{
+	int32 Count = 0;
+	for (const FSim& Sim : Sims)
+	{
+		Count += Sim.bDying ? 0 : 1;
+	}
+	return Count;
+}
+
+int32 ULiveFireSubsystem::GetSimsAt(ELiveFireTier Tier) const
+{
+	int32 Count = 0;
+	for (const FSim& Sim : Sims)
+	{
+		Count += !Sim.bDying && Sim.Tier == Tier ? 1 : 0;
+	}
+	return Count;
+}
+
+int32 ULiveFireSubsystem::GetBodySims() const
+{
+	int32 Count = 0;
+	for (const FSim& Sim : Sims)
+	{
+		Count += !Sim.bDying && Sim.bBody ? 1 : 0;
+	}
+	return Count;
+}
+
+ELiveFireTier ULiveFireSubsystem::TierFor(float DistanceCm) const
+{
+	const float M = DistanceCm / 100.0f;
+	if (M <= GLiveNearM.GetValueOnGameThread())
+	{
+		return ELiveFireTier::Near;
+	}
+	if (M <= GLiveMidM.GetValueOnGameThread())
+	{
+		return ELiveFireTier::Mid;
+	}
+	if (M <= GLiveFarM.GetValueOnGameThread())
+	{
+		return ELiveFireTier::Far;
+	}
+	return ELiveFireTier::None;
+}
+
+int32 ULiveFireSubsystem::ResolutionFor(ELiveFireTier Tier) const
+{
+	switch (Tier)
+	{
+	case ELiveFireTier::Near: return FMath::Clamp(GLiveNearRes.GetValueOnGameThread(), 8, 512);
+	case ELiveFireTier::Mid: return FMath::Clamp(GLiveMidRes.GetValueOnGameThread(), 8, 512);
+	case ELiveFireTier::Far: return FMath::Clamp(GLiveFarRes.GetValueOnGameThread(), 8, 512);
+	default: return 0;
+	}
+}
+
+ELiveFireTier ULiveFireSubsystem::Coarser(ELiveFireTier Tier)
+{
+	switch (Tier)
+	{
+	case ELiveFireTier::Near: return ELiveFireTier::Mid;
+	case ELiveFireTier::Mid: return ELiveFireTier::Far;
+	default: return ELiveFireTier::None;
+	}
+}
+
+void ULiveFireSubsystem::SetUserParams(UNiagaraComponent& Component, UNiagaraSystem& System, int32 Resolution, const FVector& WorldSize, AActor* Body)
+{
+	const bool bLog = !bLoggedParams;
+	bLoggedParams = true;
+	const bool bSetSize = GLiveScaleMode.GetValueOnGameThread() == 0;
+	AActor* SunActor = nullptr;
+	UDirectionalLightComponent* Sun = nullptr;
+	if (const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>())
+	{
+		Sun = Sky->GetSun();
+		SunActor = Sun ? Sun->GetOwner() : nullptr;
+	}
+	TArray<FNiagaraVariable> Params;
+	System.GetExposedParameters().GetUserParameters(Params);
+	for (const FNiagaraVariable& Param : Params)
+	{
+		FString Name = Param.GetName().ToString();
+		Name.RemoveFromStart(TEXT("User."));
+		const FNiagaraTypeDefinition& Type = Param.GetType();
+		if (bLog)
+		{
+			UE_LOG(LogLiveFire, Display, TEXT("Live fire user parameter of %s: %s (%s)"), *System.GetName(), *Name, *Type.GetName());
+		}
+		const FName Short(*Name);
+		if (Name == TEXT("ResolutionMaxAxis"))
+		{
+			if (Type == FNiagaraTypeDefinition::GetIntDef())
+			{
+				Component.SetVariableInt(Short, Resolution);
+			}
+			else if (Type == FNiagaraTypeDefinition::GetFloatDef())
+			{
+				Component.SetVariableFloat(Short, static_cast<float>(Resolution));
+			}
+		}
+		else if (Name == TEXT("WorldSpaceSize") && bSetSize && !WorldSize.IsNearlyZero())
+		{
+			if (Type == FNiagaraTypeDefinition::GetVec3Def())
+			{
+				Component.SetVariableVec3(Short, WorldSize);
+			}
+			else if (Type == FNiagaraTypeDefinition::GetFloatDef())
+			{
+				Component.SetVariableFloat(Short, static_cast<float>(WorldSize.GetMax()));
+			}
+		}
+		else if (Name == TEXT("DrawBounds"))
+		{
+			const bool bDraw = GLiveDrawBounds.GetValueOnGameThread() != 0;
+			if (Type == FNiagaraTypeDefinition::GetBoolDef())
+			{
+				Component.SetVariableBool(Short, bDraw);
+			}
+			else if (Type == FNiagaraTypeDefinition::GetIntDef())
+			{
+				Component.SetVariableInt(Short, bDraw ? 1 : 0);
+			}
+		}
+		else if (Name == TEXT("StaticMesh") && !Body)
+		{
+			const FString MeshPath = GLiveGroundMesh.GetValueOnGameThread();
+			if (!MeshPath.IsEmpty())
+			{
+				if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *MeshPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					UNiagaraFunctionLibrary::OverrideSystemUserVariableStaticMesh(&Component, Name, Mesh);
+				}
+			}
+		}
+		else if (Name.StartsWith(TEXT("DirectionalLight")) && Type.IsUObject() && Sun)
+		{
+			// The sun lights the smoke inside the simulation (the templates bake one or two directional lights).
+			const UClass* Wanted = Type.GetClass();
+			if (Wanted && Wanted->IsChildOf(AActor::StaticClass()))
+			{
+				Component.SetVariableActor(Short, SunActor);
+			}
+			else
+			{
+				Component.SetVariableObject(Short, Sun);
+			}
+		}
+		else if (Name == TEXT("Collide_PhysicsAsset") && Body && Type.IsDataInterface() && GLiveBodyCollide.GetValueOnGameThread() != 0)
+		{
+			// The body as a solid in the gas: flames part round the limbs and lick up the back.
+			UNiagaraDataInterfacePhysicsAsset* Solid = NewObject<UNiagaraDataInterfacePhysicsAsset>(&Component);
+			Solid->SoftSourceActor = Body;
+			Component.GetOverrideParameters().SetDataInterface(Solid, Param);
+		}
+	}
+}
+
+UNiagaraComponent* ULiveFireSubsystem::StartSim(UNiagaraSystem* System, const FVector& Location, float Scale, int32 Resolution, AActor* Body, USceneComponent* AttachTo, FName Socket,
+	const FVector& WorldSize)
+{
+	if (!System)
+	{
+		return nullptr;
+	}
+	UNiagaraComponent* Component = nullptr;
+	if (AttachTo)
+	{
+		Component = UNiagaraFunctionLibrary::SpawnSystemAttached(System, AttachTo, Socket, Location, FRotator::ZeroRotator, FVector(Scale),
+			EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None, false, false);
+		if (Component)
+		{
+			// Upright whatever the body does (the gas rises; a turned grid would make it fall sideways).
+			Component->SetUsingAbsoluteRotation(true);
+			Component->SetWorldRotation(FRotator::ZeroRotator);
+		}
+	}
+	else
+	{
+		Component = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), System, Location, FRotator::ZeroRotator, FVector(Scale), false, false, ENCPoolMethod::None, false);
+	}
+	if (!Component)
+	{
+		return nullptr;
+	}
+	SetUserParams(*Component, *System, Resolution, WorldSize, Body);
+	Component->Activate(true);
+	return Component;
+}
+
+void ULiveFireSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	ClaimsLastFrame = ClaimsThisFrame;
+	ClaimsThisFrame = 0;
+	TMap<uint64, FBlockWant> Blocks = MoveTemp(BlockWants);
+	TMap<uint64, FBodyWant> Bodies = MoveTemp(BodyWants);
+	BlockWants.Reset();
+	BodyWants.Reset();
+	UWorld* World = GetWorld();
+	const bool bOn = World && IsOn() && GroundSystem;
+	const USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	const bool bPaused = Bridge && Bridge->GetSpeed() <= 0;
+	const float Delta = bPaused ? 0.0f : DeltaTime;
+	FVector Camera = FVector::ZeroVector;
+	if (const APlayerCameraManager* Manager = World ? UGameplayStatics::GetPlayerCameraManager(World, 0) : nullptr)
+	{
+		Camera = Manager->GetCameraLocation();
+	}
+
+	// What each fire would like to be: its tier by distance, then the budget.
+	struct FCandidate
+	{
+		uint64 Key = 0;
+		bool bBody = false;
+		float Distance = 0.0f;
+		ELiveFireTier Tier = ELiveFireTier::None;
+		FVector Location = FVector::ZeroVector;
+		FVector Size = FVector::ZeroVector;
+		TWeakObjectPtr<AActor> Body;
+		TWeakObjectPtr<USceneComponent> AttachTo;
+		FName Socket;
+	};
+	TArray<FCandidate> Candidates;
+	if (bOn)
+	{
+		const float Scale = FMath::Max(0.05f, GLiveScale.GetValueOnGameThread());
+		const float HeightRatio = FMath::Max(0.5f, GLiveHeight.GetValueOnGameThread());
+		for (const TPair<uint64, FBlockWant>& Pair : Blocks)
+		{
+			const FBlockWant& Want = Pair.Value;
+			if (!Want.Box.IsValid)
+			{
+				continue;
+			}
+			FCandidate One;
+			One.Key = Pair.Key;
+			const FVector Extent = Want.Box.GetSize();
+			// At least a metre: a torch's or campfire's simulation scaled smaller hid its flame inside the stones (PC test 2026-12-11).
+			const float Width = FMath::Max(FMath::Max(Extent.X, Extent.Y) + 40.0f, 100.0f) * Scale * FMath::Clamp(0.7f + 0.3f * Want.Strength, 0.6f, 1.25f);
+			One.Size = FVector(Width, Width, FMath::Clamp(Width * HeightRatio, 120.0f, 900.0f));
+			const FVector Centre = Want.Box.GetCenter();
+			One.Location = FVector(Centre.X, Centre.Y, Want.Box.Min.Z + One.Size.Z * GLiveLift.GetValueOnGameThread());
+			One.Distance = FVector::Dist(Camera, One.Location);
+			Candidates.Add(One);
+		}
+		const float BodyWidth = FMath::Max(0.3f, GLiveBodySize.GetValueOnGameThread()) * 100.0f;
+		for (const TPair<uint64, FBodyWant>& Pair : Bodies)
+		{
+			AActor* Body = Pair.Value.Body.Get();
+			if (!Body)
+			{
+				continue;
+			}
+			FCandidate One;
+			One.Key = Pair.Key;
+			One.bBody = true;
+			One.Body = Body;
+			One.AttachTo = Pair.Value.AttachTo;
+			One.Socket = Pair.Value.Socket;
+			One.Size = Pair.Value.bLying ? FVector(BodyWidth * 1.5f, BodyWidth * 1.5f, BodyWidth) : FVector(BodyWidth, BodyWidth, BodyWidth * 1.6f);
+			One.Location = Pair.Value.Base;
+			// Bodies come first: a burning person is what the eye goes to.
+			One.Distance = FVector::Dist(Camera, One.Location) * 0.5f;
+			Candidates.Add(One);
+		}
+		Candidates.Sort([](const FCandidate& A, const FCandidate& B) { return A.Distance < B.Distance; });
+		const int32 MaxSims = FMath::Max(0, GLiveMaxSims.GetValueOnGameThread());
+		for (int32 I = 0; I < Candidates.Num(); ++I)
+		{
+			Candidates[I].Tier = I < MaxSims ? TierFor(Candidates[I].Distance) : ELiveFireTier::None;
+		}
+		const auto Cells = [this](const FCandidate& One)
+		{
+			const double Res = ResolutionFor(One.Tier);
+			const double Longest = FMath::Max(1.0, One.Size.GetMax());
+			return Res * Res * Res * (One.Size.X / Longest) * (One.Size.Y / Longest) * (One.Size.Z / Longest);
+		};
+		const double Budget = FMath::Max(0.1f, GLiveBudgetCells.GetValueOnGameThread()) * 1.0e6;
+		double Total = 0.0;
+		for (const FCandidate& One : Candidates)
+		{
+			Total += Cells(One);
+		}
+		// Over budget: the farthest drop a tier, round after round, until it fits.
+		for (int32 Round = 0; Round < 4 && Total > Budget; ++Round)
+		{
+			for (int32 I = Candidates.Num() - 1; I >= 0 && Total > Budget; --I)
+			{
+				if (Candidates[I].Tier == ELiveFireTier::None)
+				{
+					continue;
+				}
+				Total -= Cells(Candidates[I]);
+				Candidates[I].Tier = Coarser(Candidates[I].Tier);
+				Total += Cells(Candidates[I]);
+			}
+		}
+	}
+
+	// Simulations to start, keep, swap or let burn out.
+	for (FSim& Sim : Sims)
+	{
+		Sim.bWantedThisTick = false;
+	}
+	const float Hold = FMath::Max(0.0f, GLiveTierHold.GetValueOnGameThread());
+	for (const FCandidate& One : Candidates)
+	{
+		if (One.Tier == ELiveFireTier::None)
+		{
+			continue;
+		}
+		FSim* Live = FindLive(One.Key, One.bBody);
+		bool bStart = Live == nullptr;
+		if (Live)
+		{
+			Live->bWantedThisTick = true;
+			const FVector Had = Live->Domain.GetSize();
+			// A ground fire that spread well past its box (or burnt down to a fraction of it) gets a new one at once.
+			// (Restarts cost a fresh simulation while the old one burns out, so only for a real change: PC test 2026-12-11
+			// had half its simulations burning out in a spreading blaze.)
+			const bool bOutgrown = !One.bBody && (One.Size.X > Had.X * 1.6 || One.Size.X < Had.X * 0.35);
+			Live->TierChangeFor = One.Tier != Live->Tier ? Live->TierChangeFor + DeltaTime : 0.0f;
+			if (bOutgrown || Live->TierChangeFor > Hold)
+			{
+				Live->bDying = true;
+				if (UNiagaraComponent* Component = Live->Component.Get())
+				{
+					Component->Deactivate();
+				}
+				bStart = true;
+			}
+		}
+		if (!bStart)
+		{
+			continue;
+		}
+		AActor* Body = One.Body.Get();
+		UNiagaraSystem* System = One.bBody ? BodySystem.Get() : GroundSystem.Get();
+		const FVector Base = One.bBody ? BodyBaseSize : GroundBaseSize;
+		const float Scale = GLiveScaleMode.GetValueOnGameThread() != 0 ? static_cast<float>(One.Size.GetMax() / FMath::Max(1.0, Base.GetMax())) : 1.0f;
+		const FVector Where = One.bBody ? FVector(0.0, 0.0, GLiveBodyLift.GetValueOnGameThread()) : One.Location;
+		const int32 Resolution = ResolutionFor(One.Tier);
+		USceneComponent* AttachTo = One.bBody ? One.AttachTo.Get() : nullptr;
+		if (One.bBody && (!Body || !AttachTo))
+		{
+			continue;
+		}
+		UNiagaraComponent* Component = StartSim(System, Where, Scale, Resolution, One.bBody ? Body : nullptr, AttachTo, One.Socket, One.Size);
+		if (!Component)
+		{
+			continue;
+		}
+		FSim& Made = Sims.AddDefaulted_GetRef();
+		Made.Component = Component;
+		Made.Key = One.Key;
+		Made.bBody = One.bBody;
+		Made.Tier = One.Tier;
+		Made.Resolution = Resolution;
+		Made.Domain = FBox::BuildAABB(One.Location, One.Size * 0.5);
+		Made.bWantedThisTick = true;
+	}
+
+	CellsInUse = 0;
+	const float DieSeconds = FMath::Max(0.5f, GLiveDieSeconds.GetValueOnGameThread());
+	for (int32 I = Sims.Num() - 1; I >= 0; --I)
+	{
+		FSim& Sim = Sims[I];
+		UNiagaraComponent* Component = Sim.Component.Get();
+		if (!Component)
+		{
+			Sims.RemoveAtSwap(I);
+			continue;
+		}
+		if (!Sim.bDying && !Sim.bWantedThisTick)
+		{
+			// Its fire went out (or left the range): no more fuel; what is burning rises away and fades.
+			Sim.bDying = true;
+			Component->Deactivate();
+		}
+		Component->SetPaused(bPaused);
+		Sim.Age += Delta;
+		if (Sim.bDying)
+		{
+			Sim.DyingFor += Delta;
+			if (Sim.DyingFor > DieSeconds || !bOn)
+			{
+				Component->DestroyComponent();
+				Sims.RemoveAtSwap(I);
+				continue;
+			}
+		}
+		else
+		{
+			const double Longest = FMath::Max(1.0, Sim.Domain.GetSize().GetMax());
+			const FVector Size = Sim.Domain.GetSize();
+			CellsInUse += static_cast<int64>(FMath::Cube(static_cast<double>(Sim.Resolution)) * (Size.X / Longest) * (Size.Y / Longest) * (Size.Z / Longest));
+		}
+	}
+}

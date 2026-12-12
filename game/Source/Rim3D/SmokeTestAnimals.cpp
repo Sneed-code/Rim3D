@@ -5,6 +5,7 @@
 #include "HAL/IConsoleManager.h"
 
 #include "AnimalActor.h"
+#include "AnimalIconSubsystem.h"
 #include "MachineRig.h"
 #include "AnimalSubsystem.h"
 #include "PawnActor.h"
@@ -13,6 +14,7 @@
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Husbandry.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Plants.h"
@@ -39,6 +41,15 @@ namespace
 	// subsystem, not as people.
 	const TCHAR* const AnimalSmokeRemnantDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Centipede"), TEXT("Mech_Militor"), TEXT("Mech_Termite"), TEXT("Mech_Tunneler"),
 		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion")};
+
+	// Killed side by side to fall as ragdolls, and pictured for the Wildlife tab (phase animals_carcass, sneed 2026-12-10).
+	const TCHAR* const AnimalSmokeCarcassDefs[] = {TEXT("Deer"), TEXT("Cow"), TEXT("Alpaca"), TEXT("Cat"), TEXT("Elephant"), TEXT("WildBoar")};
+
+	struct FAnimalCarcassState
+	{
+		TArray<colony::Entity> Bodies;
+		int32 IconFrames = 0;
+	};
 
 	struct FAnimalSmokeState
 	{
@@ -491,4 +502,155 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 	{
 		AddCloseUp(AnimalSmokeRemnantDefs[Index], 38.0f, -9.0f + Index * 6.0f, Index == 3 ? 1300.0f : 700.0f);
 	}
+
+	// 6. Dead animals fall limp on their physics bodies, as heavy as they are, and lie still (sneed 2026-12-10); a
+	// Butcher mark goes on a carcass; the Wildlife tab's pictures get made (written to Saved/AnimalIcons to look at).
+	const TSharedRef<FAnimalCarcassState> Carcass = MakeShared<FAnimalCarcassState>();
+	FPhase Dead;
+	Dead.Name = TEXT("animals_carcass");
+	Dead.WarmupSeconds = 1.0f;
+	Dead.MeasureSeconds = 8.0f;
+	Dead.ScreenshotAt = 7.0f;
+	Dead.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		if (!B || !B->GetSim())
+		{
+			return;
+		}
+		const colony::CellPos M = Middle();
+		int32 I = 0;
+		for (const TCHAR* Def : AnimalSmokeCarcassDefs)
+		{
+			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x - 40, M.y - 12 + I++ * 5, 0}});
+		}
+		B->StepOnce();
+		Carcass->Bodies.Reset();
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			if (View.category == colony::ThingCategory::Pawn && View.lifeStage >= 0 && !View.dead && FMath::Abs(View.x - (M.x - 40)) < 2.0f &&
+				View.y > M.y - 14 && View.y < M.y + 20)
+			{
+				Carcass->Bodies.Add(View.id);
+				B->Submit(colony::DamagePawnCommand{View.id, "Bullet", 4000.0f, 0});
+			}
+		}
+		B->StepOnce();
+		B->SetSpeed(0);
+		const FVector Target = B->SimToWorld(M.x - 40.0f, M.y + 0.5f, 0) + FVector(0.0, 0.0, 80.0);
+		const FVector From = Target + FVector(1500.0, -900.0, 600.0);
+		ViewFrom(From, (Target - From).Rotation());
+	};
+	Dead.OnFrame = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		UAnimalIconSubsystem* Icons = GetWorld()->GetSubsystem<UAnimalIconSubsystem>();
+		if (!B || !B->GetSim() || !Icons)
+		{
+			return;
+		}
+		// Ask for every stage of each, as the Wildlife tab does; they get made a few frames apart.
+		++Carcass->IconFrames;
+		for (const TCHAR* Def : AnimalSmokeCarcassDefs)
+		{
+			const colony::DefId Id = B->GetDefs()->idOf("Things", TCHAR_TO_UTF8(Def));
+			for (int32 Stage = 0; Stage < 3 && Id.valid(); ++Stage)
+			{
+				Icons->GetIcon(Id, Stage);
+			}
+		}
+	};
+	Dead.Verify = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		USimAnimalSubsystem* Animals = AnimalsOf();
+		UAnimalIconSubsystem* Icons = GetWorld()->GetSubsystem<UAnimalIconSubsystem>();
+		if (!B || !B->GetSim() || !Animals)
+		{
+			Fail(TEXT("animals_carcass: no sim"));
+			return;
+		}
+		int32 DeadCount = 0, Ragdolls = 0, Resting = 0, Marked = 0, Fallbacks = 0;
+		FString Lines;
+		for (const colony::Entity Body : Carcass->Bodies)
+		{
+			const colony::ThingView* View = B->GetCurrentSnapshot().find(Body);
+			ASimAnimalActor* Actor = Animals->FindAnimal(Body);
+			if (!View || !View->dead || !Actor)
+			{
+				continue;
+			}
+			++DeadCount;
+			const FString DefName = UTF8_TO_TCHAR(B->GetDefs()->get(View->def).defName().c_str());
+			if (Actor->IsCarcassRagdoll())
+			{
+				++Ragdolls;
+				Resting += Actor->IsCarcassFrozen() ? 1 : 0;
+				// It lies on the ground where it died: not sunk, not floating, not thrown off.
+				const FBox Box = Actor->GetCarcassBoneBox();
+				// Frozen as it settled, it stays exactly so: no snap back to the clip, no creeping.
+				const FBox Froze = Actor->GetCarcassFrozenBox();
+				if (Actor->IsCarcassFrozen() && Box.IsValid && Froze.IsValid && (FVector::Dist(Box.Min, Froze.Min) > 3.0 || FVector::Dist(Box.Max, Froze.Max) > 3.0))
+				{
+					Fail(FString::Printf(TEXT("animals_carcass: %s moved after it froze (%s..%s, froze at %s..%s)"), *DefName, *Box.Min.ToCompactString(),
+						*Box.Max.ToCompactString(), *Froze.Min.ToCompactString(), *Froze.Max.ToCompactString()));
+				}
+				const FVector Ground = B->SimToWorld(View->x, View->y, View->level);
+				const double Off = Box.IsValid ? FVector::Dist2D(Box.GetCenter(), Ground) : -1.0;
+				Lines += FString::Printf(TEXT(" %s low %.0f top %.0f off %.0f cm;"), *DefName, Box.IsValid ? Box.Min.Z - Ground.Z : 0.0, Box.IsValid ? Box.Max.Z - Ground.Z : 0.0, Off);
+				if (Box.IsValid && (Box.Max.Z < Ground.Z - 20.0 || Box.Min.Z > Ground.Z + 80.0 || Off > 400.0))
+				{
+					Fail(FString::Printf(TEXT("animals_carcass: %s's ragdoll is off the ground or thrown away (%s)"), *DefName, *Actor->DescribeWreck()));
+				}
+			}
+			else
+			{
+				// No ragdoll, or one that fell through the ground and was given up: it must lie where it died, in its dead pose.
+				const FBox Box = Actor->GetCarcassBoneBox();
+				const FVector Ground = B->SimToWorld(View->x, View->y, View->level);
+				Fallbacks += Actor->IsCarcassFallback() ? 1 : 0;
+				Lines += FString::Printf(TEXT(" %s %s, low %.0f;"), *DefName, Actor->IsCarcassFallback() ? TEXT("fell through, dead pose") : TEXT("no ragdoll"),
+					Box.IsValid ? Box.Min.Z - Ground.Z : 0.0);
+				if (Box.IsValid && Box.Max.Z < Ground.Z - 20.0)
+				{
+					Fail(FString::Printf(TEXT("animals_carcass: %s lies under the ground"), *DefName));
+				}
+			}
+			B->Submit(colony::MarkAnimalCommand{Body, "Butcher", true});
+		}
+		B->StepOnce();
+		for (const colony::Entity Body : Carcass->Bodies)
+		{
+			Marked += B->GetSim()->husbandry().butcherMarked(Body) ? 1 : 0;
+		}
+		if (Resting < Ragdolls)
+		{
+			Fail(FString::Printf(TEXT("animals_carcass: only %d of %d ragdolls settled and froze within the phase"), Resting, Ragdolls));
+		}
+		Notes.Add(FString::Printf(TEXT("animals_carcass: %d dead, %d ragdolls (%d frozen), %d fell through, %d butcher marks:%s"), DeadCount, Ragdolls, Resting, Fallbacks, Marked, *Lines));
+		if (DeadCount < Carcass->Bodies.Num() || DeadCount == 0)
+		{
+			Fail(FString::Printf(TEXT("animals_carcass: only %d of %d animals died"), DeadCount, Carcass->Bodies.Num()));
+		}
+		// A model whose ragdoll falls through is noted (CarcassFellThrough in the log) and drawn in its dead pose; most must ragdoll.
+		if (Ragdolls + Fallbacks < DeadCount || Ragdolls * 2 < DeadCount)
+		{
+			Fail(FString::Printf(TEXT("animals_carcass: %d of %d carcasses fell as ragdolls, %d gave up (art step animal-ragdolls?)"), Ragdolls, DeadCount, Fallbacks));
+		}
+		if (Marked < DeadCount)
+		{
+			Fail(FString::Printf(TEXT("animals_carcass: the Butcher mark took on %d of %d carcasses"), Marked, DeadCount));
+		}
+		if (Icons)
+		{
+			const int32 Saved = Icons->SaveIconsToDisk();
+			Notes.Add(FString::Printf(TEXT("animals_carcass: %d animal pictures made, %d saved, %d models without one, over %d frames"), Icons->GetIconsMade(), Saved,
+				Icons->GetIconsMissing(), Carcass->IconFrames));
+			if (Icons->GetIconsMade() < static_cast<int32>(UE_ARRAY_COUNT(AnimalSmokeCarcassDefs)))
+			{
+				Fail(FString::Printf(TEXT("animals_carcass: only %d animal pictures were made"), Icons->GetIconsMade()));
+			}
+		}
+	};
+	Phases.Add(MoveTemp(Dead));
 }
