@@ -74,6 +74,16 @@ blast tips it over its edge by real physics (the lift of its centre of mass; low
 instead, so they stay), it falls in 0.7 s and lies where it fell, solid, and stops working until **Set upright (U)** has
 a builder stand it up (or Move reinstalls it). CI now fails when a new building model has no measured shape.
 
+No animation resets, a settle layer for every body (sneed, 2026-12-10: "fix the animation reset issue once and for all as
+a universal rule"; sim, Unreal; `body-motion.md` "Settling"): **every change of animation now eases on from the pose the
+body is really in**, moving as it was moving, instead of jumping: a clip ending with nothing after it settles into the
+stance over 0.45 s, a clip starting takes the body over in 0.2 s, and any jump of a joint or of the body's place, whatever
+caused it, is caught and smoothed (the hips travel over instead of popping). **Lying, sitting or knocked over**: a body
+coming out of a ragdoll eases out of the pose it lay in, and gets up with the get-up for the side it really lies on (back,
+front, left, right); a downed pawn that comes round now lies a moment and gets up with a get-up clip instead of standing
+at once. The `motion` smoke now films eleven kinds of clip ending and a knock-out and wake and fails on any pop; `jump`
+fails on a pop after the landing. Waiting for its PC test (the baseline runs on main first). Next: hits on the drawn limbs.
+
 Carrying a body, glued (sneed, 2026-12-10; Unreal; `pawn-carry.md`): **a rescued or captured body rides back to back,
 glued to your back** (or to the outside of your jump pack): it is no longer a loose ragdoll held by a joint, which could
 never stop shifting; on the back its physics is off and it is fastened to your upper spine, so it never moves on you or

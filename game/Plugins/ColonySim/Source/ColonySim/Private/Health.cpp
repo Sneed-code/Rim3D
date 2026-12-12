@@ -1,6 +1,7 @@
 #include "ColonySim/Health.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Mood.h"
@@ -1590,6 +1591,18 @@ void HealthSystem::recompute(Entity pawn, Health& health, bool announce) {
         }
         if (announce && shouldBeDown != wasDowned) {
             emit(shouldBeDown ? EventType::PawnDowned : EventType::PawnGotUp, pawn);
+        }
+        // Up from lying downed (sneed 2026-12-10: "no matter what happens a pawn's animation never resets ... sitting,
+        // upside down, getting up, knocked over"): never stood up in a frame. It lies a moment and then gets up with the
+        // get-up clip as a knocked-down pawn does (CombatSystem's KnockedDown, side unknown here: Unreal picks the get-up
+        // that matches the way the body really lies, docs/design/body-motion.md "Settling").
+        entt::registry& reg = things_.registry();
+        if (wasDowned && !shouldBeDown && !restoring_ && !kind->mechanical && things_.spawned(pawn) && !reg.all_of<KnockedDown>(pawn)) {
+            Posture* posture = reg.try_get<Posture>(pawn);
+            if (posture != nullptr) {
+                reg.emplace<KnockedDown>(pawn, KnockedDown{1, Stance::Standing, false, -1});
+                posture->stance = Stance::Prone;
+            }
         }
     }
     health.movingFactor = 0.0f;
