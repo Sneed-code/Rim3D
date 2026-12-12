@@ -1,6 +1,15 @@
 # Status
 
-Updated 2026-12-11.
+Updated 2026-12-12.
+
+Mechs re-rigged by Codex Astra 6.3 (sneed, 2026-12-12; tools `tools/codex_assets/rerig`, `codex-models.md` style briefs):
+the **juggernaut, sentinel and bastion** keep their look, bones and clip timing but get a real mechanical rig: **pistons
+that slide** (barrel and rod on their own bones, 14 to 30 pairs per machine), clean rigid parts, **closed sockets** where
+damaged parts fall off (plus a few more parts that can be knocked off), and **wreck pieces** that break at sensible
+joints. Astra worked from a brief per machine (made from `assets/animal_art.json`, so the game's wiring stays valid); it
+only ever runs as `gpt-6.3-astra` at medium effort and stops any run that starts on another model. They go into the game
+once the PC `mechs` smoke (now also checking the juggernaut's blows) passes in a test clone; the other 10 machines wait
+for sneed's go.
 
 Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
 "Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:
