@@ -158,18 +158,18 @@ body's animation goes through, whatever plays:
   speed halving every `Pawns.SettleHalfLife` (0.08 s), and faded out under the new animation on a smooth curve. The
   animation underneath is never held back or restarted, only faded in, so a blow still lands on its step.
 - **What starts a settle**: any montage (whole body or upper body) ending with nothing after it, `Pawns.SettleEnd`
-  0.45 s into the stance (feet planted by the hit layer's foot holds, which act on top); a montage starting, from walking
-  or from another clip, `Pawns.SettleStart` 0.2 s; the actor asking (`USimPawnAnimInstance::RequestSettle`).
+  0.45 s into the stance (feet planted by the hit layer's foot holds, which act on top); the actor asking (`USimPawnAnimInstance::RequestSettle`).
 - **Jumps from anywhere are caught too**: a joint of the trunk, limbs or head turning more than `Pawns.SettlePopDegrees`
   (10, plus a share for slow frames) past where its own speed would take it in one frame starts a 0.3 s settle; the hips
   landing more than `Pawns.SettlePlaceCm` (4 cm plus 3 m/s of the frame's time) off their line in the world (a set-back
   dropped, a snap onto the sim's place, a landing pop) starts a `Pawns.SettlePlaceSeconds` (0.35 s) settle, so the body
   travels over instead of jumping. Teleports (over 2.5 m) and ragdolls are left alone. `Pawns.Settle 0` turns the layer
   off to compare.
-- **The settle stays where the body was in the world**: the pose it eases from has its root moved back by however far
-  the actor (the mesh's place) moved since, so a clip that carried the body off in its own pose and hands over to the
-  actor at its end eases from where the body really was. (PC test 2, 2026-12-11: without this a roll ended with the
-  body thrown 2 m on past the actor, the clip's offset laid on top of the new place.)
+- **The travel over the ground is never held**: the root's and hips' sideways and forward place always come from the
+  clip, since the actor places the mesh from the clip's own hips travel (`MotionSetBack`); only height and every turn
+  are eased. (PC tests 2 and 3, 2026-12-11/12: a held travel was laid on top of the new place and a roll's end threw
+  the body 1.5-2 m on.) A clip starting is left to the montage's own blend in (`Pawns.SettleStart` 0; on top of it
+  the jump's landing floated 18-22 cm).
 - **Lying, sitting, upside down, knocked over**: a ragdoll that ends (woken, put down) keeps the pose the physics left it
   in and eases it out under the animation over 0.8 s (`StopRagdoll`, the punt's recovery made general), with the root
   carrying where the body really lay. The way it lies (on its back, front, left or right side, from the hips and spine in

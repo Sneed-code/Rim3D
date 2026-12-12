@@ -14,8 +14,9 @@ namespace
 		TEXT("1: every change of animation eases on from the body's real pose (the settle layer); 0: off, to compare."));
 	TAutoConsoleVariable<float> GPawnSettleEnd(TEXT("Pawns.SettleEnd"), 0.45f,
 		TEXT("Seconds a clip that ends with nothing after it takes to settle into the stance."));
-	TAutoConsoleVariable<float> GPawnSettleStart(TEXT("Pawns.SettleStart"), 0.2f,
-		TEXT("Seconds a clip that starts (from walking, or from another clip) takes to take the body over from its real pose."));
+	TAutoConsoleVariable<float> GPawnSettleStart(TEXT("Pawns.SettleStart"), 0.0f,
+		TEXT("Seconds a clip that starts takes to take the body over from its real pose (0: left to the montage's own blend in;\n"
+		     "PC test 3 2026-12-12: on top of it the landing floated 18-22 cm)."));
 	TAutoConsoleVariable<float> GPawnSettlePop(TEXT("Pawns.SettlePop"), 0.3f,
 		TEXT("Seconds a jump in the pose (whatever caused it) is smoothed over."));
 	TAutoConsoleVariable<float> GPawnSettleHalfLife(TEXT("Pawns.SettleHalfLife"), 0.08f,
@@ -197,24 +198,6 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 		return;
 	}
 
-	// 0. The held and last poses stay where they were in the world: when the actor (the mesh's place) moves under them,
-	//    their root is moved back by as much. A clip that carried the body off in its own pose and then hands the place to
-	//    the actor (the pose's root back to zero, the actor where the body got to) is then no jump at all, and the settle
-	//    eases the body from where it really was, never from the old offset laid on top of the new place.
-	if (!LastComponentToWorld.Equals(ComponentToWorld, 1.0e-3))
-	{
-		const FTransform Moved = LastComponentToWorld.GetRelativeTransform(ComponentToWorld);
-		const FQuat Turn = Moved.GetRotation();
-		Last[0] = Last[0] * Moved;
-		LastLinear[0] = Turn.RotateVector(LastLinear[0]);
-		LastAngular[0] = Turn.RotateVector(LastAngular[0]);
-		if (Held.Num() == Count)
-		{
-			Held[0] = Held[0] * Moved;
-			HeldLinear[0] = Turn.RotateVector(HeldLinear[0]);
-			HeldAngular[0] = Turn.RotateVector(HeldAngular[0]);
-		}
-	}
 	LastComponentToWorld = ComponentToWorld;
 
 	// 1. A jump in what plays underneath: a joint turning far past where its own speed takes it in one frame.
@@ -286,7 +269,7 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 		++Stats.Ended;
 		Start(GPawnSettleEnd.GetValueOnAnyThread());
 	}
-	else if (PendingEnd == 2)
+	else if (PendingEnd == 2 && GPawnSettleStart.GetValueOnAnyThread() > 0.0f)
 	{
 		++Stats.Started;
 		Start(GPawnSettleStart.GetValueOnAnyThread());
@@ -322,6 +305,15 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 				FTransform Blended;
 				Blended.Blend(Going, Pose[Index], Alpha);
 				Blended.NormalizeRotation();
+				if (i == 0 || Index == Hips)
+				{
+					// The body's travel over the ground stays the clip's: the actor places the mesh from the clip's own
+					// hips travel (ASimPawnActor::MotionSetBack), so a held travel was laid on top of the new place (PC
+					// tests 2 and 3: a roll's end threw the body 1.5-2 m on). Only the height and the turn are eased.
+					const FVector Want = Pose[Index].GetTranslation();
+					const FVector Have = Blended.GetTranslation();
+					Blended.SetTranslation(FVector(Want.X, Want.Y, Have.Z));
+				}
 				Pose[Index] = Blended;
 			}
 		}
