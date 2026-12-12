@@ -197,8 +197,20 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 		// A finished bed: F sleeps the night away in it (docs/design/needs.md "The protagonist sleeps the night away").
 		const bool bBed = View.category == colony::ThingCategory::Building && !bSite && View.def.valid() &&
 			Sim->defs().get(View.def).flag("building.bed");
+		// A dead animal: F butchers it where it lies (sneed 2026-12-10). A low, wide box round where it fell.
+		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && View.lifeStage >= 0;
 		FBox Box;
-		if ((View.category != colony::ThingCategory::Item && !bSite && !bBed) || !SimPicking::ThingBox(Bridge, View, Box) ||
+		if (bCarcass)
+		{
+			FVector Lies;
+			if (!Bridge.GetBlendedLocation(View.id, Lies))
+			{
+				continue;
+			}
+			const double Half = FMath::Clamp(60.0 * FMath::Sqrt(FMath::Max(View.bodySize, 0.05f)) + 30.0, 40.0, 220.0);
+			Box = FBox(Lies - FVector(Half, Half, 10.0), Lies + FVector(Half, Half, 70.0));
+		}
+		if ((View.category != colony::ThingCategory::Item && !bSite && !bBed && !bCarcass) || (!bCarcass && !SimPicking::ThingBox(Bridge, View, Box)) ||
 			!FMath::LineBoxIntersection(Box, Origin, Origin + Reach, Reach))
 		{
 			continue;
@@ -714,7 +726,7 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 	const bool bItem = Looked && Looked->category == colony::ThingCategory::Item;
 	const bool bPrompt = Target.bValid && !Target.bGround && !bItem && (Plan.kind != colony::HandsOnKind::None || !Plan.error.empty());
 	const bool bWorking = Me && (Me->job == colony::JobType::Mine || Me->job == colony::JobType::CutPlant ||
-		Me->job == colony::JobType::HarvestPlant || Me->job == colony::JobType::BuildFrame);
+		Me->job == colony::JobType::HarvestPlant || Me->job == colony::JobType::BuildFrame || Me->job == colony::JobType::ButcherField);
 	if (bPrompt || bWorking)
 	{
 		ImGui::SetNextWindowPos(ImVec2(Centre.x, Bottom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
@@ -745,7 +757,8 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 			}
 			if (bWorking)
 			{
-				const char* Verb = Me->job == colony::JobType::Mine ? "Mining" : (Me->job == colony::JobType::BuildFrame ? "Building" : "Working");
+				const char* Verb = Me->job == colony::JobType::Mine ? "Mining" : (Me->job == colony::JobType::BuildFrame ? "Building" :
+					(Me->job == colony::JobType::ButcherField ? "Butchering" : "Working"));
 				ImGui::TextUnformatted(Verb);
 				ImGui::ProgressBar(FMath::Clamp(Me->jobProgress, 0.0f, 1.0f), ImVec2(220.0f * Scale, 14.0f * Scale), "");
 				++Stats.ProgressFrames;
@@ -794,6 +807,11 @@ void UHandsOnSubsystem::UpdateDowned(USimSubsystem& Bridge, APlayerController* P
 	for (const colony::ThingView& View : Snapshot.things)
 	{
 		if (View.category != colony::ThingCategory::Pawn || !View.downed || View.dead || View.id == MeId || View.level != Me->level)
+		{
+			continue;
+		}
+		// A downed animal can't be carried off or captured (sneed 2026-12-10); a machine wreck still can.
+		if (View.lifeStage >= 0)
 		{
 			continue;
 		}

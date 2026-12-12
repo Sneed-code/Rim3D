@@ -421,6 +421,8 @@ public:
     // Called whenever someone's bullet, blow or blast hurt a pawn, also a blast's (which does not call the hurt hook): the
     // kill feed credits the last one with a death (Sim::creditKills, docs/design/kill-feed.md). Changes nothing else.
     void setHarmHook(std::function<void(Entity, Entity)> hook) { harmHook_ = std::move(hook); }
+    // Called at the end of every explosion that does damage (knock-overs, solids.md).
+    void setBlastHook(std::function<void(const Explosion&)> hook) { blastHook_ = std::move(hook); }
     void noteHarm(Entity victim, Entity by) const {
         if (harmHook_ && by != kNoEntity && by != victim) {
             harmHook_(victim, by);
@@ -781,6 +783,7 @@ private:
     std::function<bool(Entity, Entity)> holdFire_;
     std::function<void(Entity, Entity)> hurtHook_;
     std::function<void(Entity, Entity)> harmHook_;
+    std::function<void(const Explosion&)> blastHook_;
     std::function<float(Entity)> bodySize_;
     // A def's `race.bodyRadiusM` (0: none), by DefId value, read once (bodies meeting ask it often). -1: not read yet.
     mutable std::vector<float> defBodyRadius_;

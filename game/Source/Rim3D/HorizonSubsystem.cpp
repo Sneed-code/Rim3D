@@ -13,6 +13,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "CrashIntroSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
@@ -523,8 +524,29 @@ void UHorizonSubsystem::RebuildAll()
 	Teardown();
 }
 
+void UHorizonSubsystem::SetFocus(const FVector* World, bool bNow)
+{
+	bHasFocus = World != nullptr;
+	if (World)
+	{
+		FocusWorld = *World;
+	}
+	if (bNow && bBuilt && Land)
+	{
+		Refresh(true);
+	}
+	else
+	{
+		bWantRefresh = true;
+	}
+}
+
 FVector UHorizonSubsystem::CameraSim() const
 {
+	if (bHasFocus)
+	{
+		return (FocusWorld - BuiltOrigin) / 100.0;
+	}
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (PC && PC->PlayerCameraManager)
 	{
@@ -939,6 +961,11 @@ void UHorizonSubsystem::UpdateEdgeLine()
 	{
 		const UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
 		bWant = Overseer && Overseer->IsOverseerCamera();
+	}
+	// Never in a landing film (sneed 2026-12-10: "i also saw the boundary etc it should look seamless").
+	if (const UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>(); Intro && Intro->IsPlaying())
+	{
+		bWant = false;
 	}
 	if (bWant != bEdgeLineShown)
 	{

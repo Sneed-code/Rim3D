@@ -125,6 +125,10 @@ struct HusbandryRules {
     double butcherManipulationImportance = 0.9;
     double butcherMaxEfficiency = 1.5;
     double butcherXp = 30.0;           // Cooking experience for one corpse
+    // Field butchering (sneed 2026-12-10, docs/design/hunting.md "Butchering in the field"): a dead animal is cut up where it
+    // lies in a short cast, its meat and leather going into the butcher's bag; nobody carries corpses home. Ours.
+    bool fieldButcher = true;
+    double fieldButcherSeconds = 3.0;
     std::vector<std::string> dietFoods[3];  // food types (`ingestible.foodType`) a Herbivore, Carnivore, Omnivore eats
     std::vector<TrainableRule> trainables;  // indexed by Trainable
 };
@@ -261,7 +265,18 @@ public:
     // A dead animal with a body to cut up: it has a meat or leather def.
     bool isCorpse(Entity animal) const;
     // A corpse a hauler should carry to a stockpile: it was hunted (marked, or marked and killed by someone else) or slaughtered.
+    // Never with field butchering on (it is cut up where it lies instead).
     bool wantsHauling(Entity animal) const;
+    // Field butchering: a dead animal (not a person) whose corpse is to be cut up where it lies: hunted, slaughtered, marked
+    // for the hunt and killed by something else, or marked with the Butcher mark (markButcher).
+    bool wantsFieldButcher(Entity corpse) const;
+    // The player's Butcher mark on a dead animal (the Butcher tile): a hunter or cook cuts it up where it lies. False, with
+    // the reason, for anything that is no animal's corpse with meat or leather.
+    bool markButcher(Entity corpse, bool on, std::string& error);
+    // A corpse with the Butcher mark (or hunted or slaughtered, which set it).
+    bool butcherMarked(Entity corpse) const;
+    // Switches butchering in the field on or off (HusbandryRules fieldButcher; the tests of carrying corpses home turn it off).
+    void setFieldButcher(bool on) { rules_.fieldButcher = on; }
     // A handler gives the animal food: it gains the nutrition (up to what it holds).
     void feed(Entity animal, float nutrition);
     const AnimalSystem& animals() const { return animals_; }

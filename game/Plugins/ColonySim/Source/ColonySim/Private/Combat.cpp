@@ -3767,6 +3767,10 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             }
         }
     }
+    // Knock-overs (solids.md): the blast tips over the free-standing things it reaches, once the damage is done.
+    if (blastHook_) {
+        blastHook_(ex);
+    }
     return result;
 }
 

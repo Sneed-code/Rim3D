@@ -7,6 +7,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "FireSubsystem.h"
+#include "LiveFireSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Commands.h"
@@ -40,10 +41,20 @@ namespace
 		int32 MaxFireCells = 0;
 		colony::Entity Torch = colony::kNoEntity;
 		colony::Entity Pawn = colony::kNoEntity;
+		// Live 3D fire (live-fire.md): simulations at once by tier, cells, fires it took over, bodies.
+		int32 MaxLive = 0;
+		int32 MaxNear = 0;
+		int32 MaxMid = 0;
+		int32 MaxFar = 0;
+		int32 MaxClaims = 0;
+		int32 MaxBodies = 0;
+		int64 MaxCells = 0;
 
 		void Reset()
 		{
 			MaxFlames = MaxSmoke = MaxEmbers = MaxLights = MaxParticles = MaxFireCells = 0;
+			MaxLive = MaxNear = MaxMid = MaxFar = MaxClaims = MaxBodies = 0;
+			MaxCells = 0;
 		}
 	};
 
@@ -107,6 +118,31 @@ void USmokeTestSubsystem::BuildFirePhases()
 		State->MaxLights = FMath::Max(State->MaxLights, F->GetLights().Num());
 		State->MaxParticles = FMath::Max(State->MaxParticles, F->GetParticleTotal());
 		State->MaxFireCells = FMath::Max(State->MaxFireCells, F->GetFireCells());
+		if (const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>())
+		{
+			State->MaxLive = FMath::Max(State->MaxLive, L->GetSims());
+			State->MaxNear = FMath::Max(State->MaxNear, L->GetSimsAt(ELiveFireTier::Near));
+			State->MaxMid = FMath::Max(State->MaxMid, L->GetSimsAt(ELiveFireTier::Mid));
+			State->MaxFar = FMath::Max(State->MaxFar, L->GetSimsAt(ELiveFireTier::Far));
+			State->MaxClaims = FMath::Max(State->MaxClaims, L->GetClaims());
+			State->MaxBodies = FMath::Max(State->MaxBodies, L->GetBodySims());
+			State->MaxCells = FMath::Max(State->MaxCells, L->GetCells());
+		}
+	};
+	// One line of live fire numbers for a phase (and into its result), and whether live fire is drawing (then the old
+	// flames are not expected).
+	const auto LiveNote = [=, this](const TCHAR* Phase) -> bool
+	{
+		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+		const bool bOn = L && L->IsOn() && !L->IsArtMissing();
+		Notes.Add(FString::Printf(TEXT("%s: live 3D fire %s: %d simulation(s) at most (near %d, mid %d, far %d, bodies %d), %.2f M cells, %d fire spot(s) taken over"),
+			Phase, bOn ? TEXT("on") : TEXT("OFF"), State->MaxLive, State->MaxNear, State->MaxMid, State->MaxFar, State->MaxBodies, State->MaxCells / 1.0e6, State->MaxClaims));
+		PhaseNumbers.Add(TEXT("liveSims"), State->MaxLive);
+		PhaseNumbers.Add(TEXT("liveNear"), State->MaxNear);
+		PhaseNumbers.Add(TEXT("liveMid"), State->MaxMid);
+		PhaseNumbers.Add(TEXT("liveFar"), State->MaxFar);
+		PhaseNumbers.Add(TEXT("liveCellsM"), State->MaxCells / 1.0e6);
+		return bOn && State->MaxClaims > 0;
 	};
 
 	// 1. A campfire and a torch (with fuel), a standing lamp on a generator's wire and one with no power, at night.
@@ -202,7 +238,8 @@ void USmokeTestSubsystem::BuildFirePhases()
 		{
 			Fail(TEXT("fire_lamps: the lamps' lights are not warm coloured"));
 		}
-		if (F->GetFlameLamps() != 2 || State->MaxFlames < 8 || State->MaxEmbers < 1)
+		const bool bLiveLamps = LiveNote(TEXT("fire_lamps"));
+		if (F->GetFlameLamps() != 2 || (State->MaxFlames < 8 && !bLiveLamps) || State->MaxEmbers < 1)
 		{
 			Fail(FString::Printf(TEXT("fire_lamps: %d lamps with flames, %d flames and %d embers at most (the campfire and the torch should burn)"), F->GetFlameLamps(), State->MaxFlames, State->MaxEmbers));
 		}
@@ -227,7 +264,8 @@ void USmokeTestSubsystem::BuildFirePhases()
 	Close.OnFrame = Watch;
 	Close.Verify = [=, this]()
 	{
-		if (State->MaxFlames < 6)
+		const bool bLive = LiveNote(TEXT("fire_campfire_close"));
+		if (State->MaxFlames < 6 && !bLive)
 		{
 			Fail(FString::Printf(TEXT("fire_campfire_close: %d flames at most at the campfire"), State->MaxFlames));
 		}
@@ -281,9 +319,10 @@ void USmokeTestSubsystem::BuildFirePhases()
 		{
 			Fail(FString::Printf(TEXT("fire_burning: %d cells drawn with sizes %.2f, the sim has %d with %.2f"), F->GetFireCells(), F->GetFireSizeSum(), static_cast<int32>(Sim->fire().count()), SimSum));
 		}
-		if (State->MaxFlames < 40 || State->MaxEmbers < 2 || State->MaxSmoke < 5)
+		const bool bLive = LiveNote(TEXT("fire_burning"));
+		if (bLive ? State->MaxNear < 1 : (State->MaxFlames < 40 || State->MaxEmbers < 2 || State->MaxSmoke < 5))
 		{
-			Fail(FString::Printf(TEXT("fire_burning: %d flames, %d embers and %d smoke puffs at most"), State->MaxFlames, State->MaxEmbers, State->MaxSmoke));
+			Fail(FString::Printf(TEXT("fire_burning: %d flames, %d embers and %d smoke puffs at most, %d near live fires"), State->MaxFlames, State->MaxEmbers, State->MaxSmoke, State->MaxNear));
 		}
 		bool bFireLight = false;
 		for (const FFireLightSlot& Slot : F->GetLights())
@@ -330,7 +369,18 @@ void USmokeTestSubsystem::BuildFirePhases()
 		B->SetSpeed(1);
 		Look(-8, -6, 330.0f, 100.0f, 0.0f, 0.0f);
 	};
-	PawnFire.OnFrame = Watch;
+	PawnFire.OnFrame = [=, this]()
+	{
+		Watch();
+		// Keep the burning pawn in the picture (it runs about; PC test 2026-12-11 had it at the edge of the frame).
+		FVector Where;
+		if (USimSubsystem* B = Bridge(); B && B->GetBlendedLocation(State->Pawn, Where))
+		{
+			const FVector Target = Where + FVector(0.0, 0.0, 100.0);
+			const FVector From = Target + FVector(-330.0, -120.0, 60.0);
+			ViewFrom(From, (Target - From).Rotation());
+		}
+	};
 	PawnFire.Verify = [=, this]()
 	{
 		UFireSubsystem* F = Fire();
@@ -347,6 +397,10 @@ void USmokeTestSubsystem::BuildFirePhases()
 		if (F->GetBurningPawns() < 1 || !bPawnLight)
 		{
 			Fail(FString::Printf(TEXT("fire_pawn: %d burning pawns drawn, pawn light %d"), F->GetBurningPawns(), bPawnLight));
+		}
+		if (LiveNote(TEXT("fire_pawn")) && State->MaxBodies < 1)
+		{
+			Fail(TEXT("fire_pawn: live fire is on but the burning body has no simulation of its own"));
 		}
 	};
 	Phases.Add(MoveTemp(PawnFire));
@@ -464,6 +518,15 @@ void USmokeTestSubsystem::BuildFirePhases()
 			return;
 		}
 		Notes.Add(FString::Printf(TEXT("fire_big: %d fire cells drawn, %d lights, %d particles at most (cap %d)"), State->MaxFireCells, State->MaxLights, State->MaxParticles, 3500));
+		if (LiveNote(TEXT("fire_big")))
+		{
+			static const IConsoleVariable* MaxSims = IConsoleManager::Get().FindConsoleVariable(TEXT("Fire.Live.MaxSims"));
+			static const IConsoleVariable* Budget = IConsoleManager::Get().FindConsoleVariable(TEXT("Fire.Live.BudgetCells"));
+			if ((MaxSims && State->MaxLive > MaxSims->GetInt() * 2 + 4) || (Budget && State->MaxCells > Budget->GetFloat() * 1.0e6 * 1.25))
+			{
+				Fail(FString::Printf(TEXT("fire_big: %d live simulations and %.2f M cells, over the budget"), State->MaxLive, State->MaxCells / 1.0e6));
+			}
+		}
 		if (State->MaxFireCells < 100)
 		{
 			Fail(FString::Printf(TEXT("fire_big: only %d fire cells drawn"), State->MaxFireCells));
@@ -472,8 +535,31 @@ void USmokeTestSubsystem::BuildFirePhases()
 		{
 			Fail(FString::Printf(TEXT("fire_big: %d particles and %d lights at once, over the caps"), State->MaxParticles, State->MaxLights));
 		}
+	};
+	Phases.Add(MoveTemp(Big));
+
+	// 8. The same blaze from its edge (near, mid and far fires in one view) and from 90 m off (live fire, sneed 2026-12-10:
+	// "flipbooks look terrible i can tell even from a distance"), for the pictures and the GPU time of each.
+	FPhase BigEdge;
+	BigEdge.Name = TEXT("fire_big_edge");
+	BigEdge.WarmupSeconds = 4.0f;
+	BigEdge.MeasureSeconds = 5.0f;
+	BigEdge.Setup = [=, this]() { State->Reset(); Look(-1, -12, 500.0f, 120.0f, -6.0f, 0.0f); };
+	BigEdge.OnFrame = Watch;
+	BigEdge.Verify = [=, this]() { LiveNote(TEXT("fire_big_edge")); };
+	Phases.Add(MoveTemp(BigEdge));
+
+	FPhase BigFar;
+	BigFar.Name = TEXT("fire_big_far");
+	BigFar.WarmupSeconds = 4.0f;
+	BigFar.MeasureSeconds = 5.0f;
+	BigFar.Setup = [=, this]() { State->Reset(); Look(-1, -21, 9000.0f, 300.0f, -2.0f, 0.0f); };
+	BigFar.OnFrame = Watch;
+	BigFar.Verify = [=, this]()
+	{
+		LiveNote(TEXT("fire_big_far"));
 		FireSmokeSet(TEXT("Sky.Hour"), -1.0f);
 		FireSmokeSet(TEXT("Sky.DayOfYear"), -1.0f);
 	};
-	Phases.Add(MoveTemp(Big));
+	Phases.Add(MoveTemp(BigFar));
 }

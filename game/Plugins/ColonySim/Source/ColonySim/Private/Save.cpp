@@ -79,6 +79,7 @@
 #include "ColonySim/Patch.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Topple.h"
 #include "ColonySim/Version.h"
 #include "ColonySim/Zones.h"
 
@@ -542,6 +543,9 @@ struct SaveEntity {
     std::optional<SaveMark> noRepair;            // section "workHere": R switched repair off for this building
     std::optional<SaveMark> forbidden;           // section "marks": the player forbade this item or corpse
     std::optional<SaveMark> haulMarked;          // section "marks": a chunk marked to be hauled
+    std::optional<Toppled> toppled;              // section "topple" (solids.md): knocked over, and how it lies
+    std::optional<SaveMark> uprightMarked;       // section "topple": the Upright order
+    std::optional<SaveMark> toppledWasOn;        // section "topple": switched on when it fell
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
     std::optional<SaveMark> unowned;             // section "owners": not the colony's building
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
@@ -1458,7 +1462,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
             ar.value("on", c.on);
-            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::Haul), "the save file has a bad thing mark");
+            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::Upright), "the save file has a bad thing mark");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -2142,7 +2146,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::RepairLimb, "the save file has a bad job");
+    ar.require(job.type <= JobType::UnloadBag, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -4803,6 +4807,18 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("cores", 1, [&] {  // dead machines whose core was taken (sneed 2026-12-10, PawnCarry.h CoreTaken)
         saveParts(ar, "coreTaken", e, &SaveEntity::coreTaken, [&](SaveMark&) {});
     });
+    ar.section("topple", 1, [&] {  // knocked-over buildings (docs/design/solids.md "Knocked over")
+        saveParts(ar, "toppled", e, &SaveEntity::toppled, [&](Toppled& t) {
+            ar.value("nx", t.nx);
+            ar.value("ny", t.ny);
+            ar.value("edge", t.edge);
+            ar.value("c", t.c);
+            ar.value("s", t.s);
+            ar.value("step", t.step);
+        });
+        saveParts(ar, "uprightMarked", e, &SaveEntity::uprightMarked, [&](SaveMark&) {});
+        saveParts(ar, "toppledWasOn", e, &SaveEntity::toppledWasOn, [&](SaveMark&) {});
+    });
     ar.section("magnet", 1, [&] {  // magnet gauntlets and landing pods (magnet-gauntlets.md, crash-landing.md)
         saveParts(ar, "magnetHold", e, &SaveEntity::magnetHold, [&](MagnetHold& h) {
             ar.value("item", h.item);
@@ -5076,6 +5092,15 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<HaulMarked>(e)) {
         out.haulMarked = SaveMark{};
+    }
+    if (const Toppled* fallen = reg.try_get<Toppled>(e)) {
+        out.toppled = *fallen;
+    }
+    if (reg.all_of<UprightMarked>(e)) {
+        out.uprightMarked = SaveMark{};
+    }
+    if (reg.all_of<ToppledWasOn>(e)) {
+        out.toppledWasOn = SaveMark{};
     }
     if (reg.all_of<Unowned>(e)) {
         out.unowned = SaveMark{};
@@ -5584,6 +5609,15 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.haulMarked) {
         reg.emplace<HaulMarked>(entity);
+    }
+    if (e.toppled) {
+        reg.emplace<Toppled>(entity, *e.toppled);
+    }
+    if (e.uprightMarked) {
+        reg.emplace<UprightMarked>(entity);
+    }
+    if (e.toppledWasOn) {
+        reg.emplace<ToppledWasOn>(entity);
     }
     if (e.unowned) {
         reg.emplace<Unowned>(entity);

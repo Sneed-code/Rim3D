@@ -1357,8 +1357,9 @@ struct PrioritizeWorkCommand {
 
 // The Allow (hand) and Haul buttons on a selected thing (sneed 2026-12-06, RimWorld's forbid and "haul things"): Forbid
 // sets or clears Forbidden on an item or corpse; Haul sets or clears HaulMarked on a thing whose def needs the mark
-// (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid).
-enum class ThingMark : uint8_t { Forbid, Haul };
+// (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid). Upright (docs/design/solids.md)
+// sets or clears the order to stand a knocked-over building up again; fails for a building that is standing.
+enum class ThingMark : uint8_t { Forbid, Haul, Upright };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;

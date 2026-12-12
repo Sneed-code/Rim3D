@@ -1,6 +1,7 @@
 // Parkour: vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
 
 #include "ColonySim/Parkour.h"
+#include "ColonySim/Solids.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
@@ -304,6 +305,10 @@ bool ParkourSystem::vaultable(CellPos c, float& topZ) const {
     }
     const Def& def = things_.defs().get(thing->def);
     if (def.text("passability") == "Standable" || def.has("building.climb")) {
+        return false;
+    }
+    // Too tall to vault for its real shape (docs/design/solids.md): it is solid to walkers instead.
+    if (!map_.solids().platesOf(building).empty()) {
         return false;
     }
     topZ = map_.groundHeight(c) + static_cast<float>(dm) * 0.1f;

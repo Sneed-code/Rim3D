@@ -11,9 +11,11 @@ public class Rim3DEditor : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "UnrealEd", "AssetTools", "AssetRegistry",
+			"Core", "CoreUObject", "Engine", "UnrealEd", "PhysicsUtilities", "AssetTools", "AssetRegistry",
 			"Json", "MeshDescription", "SkeletalMeshDescription", "StaticMeshDescription", "RigLogicModule", "MaterialEditor", "ImageCore", "RHI", "InterchangePipelines", "InterchangeCore", "ImageWrapper",
 			"Rim3D",
+			// SolidShapes: convex pieces from each building model (docs/design/solids.md), defs read through the sim.
+			"GeometryCore", "PhysicsCore", "ColonySim",
 		});
 		// PawnFaces: faces from the MetaHuman Creator presets, and its grooms (an editor-only plugin in Rim3D.uproject).
 		PrivateDependencyModuleNames.AddRange(new string[]
@@ -22,6 +24,8 @@ public class Rim3DEditor : ModuleRules
 			// MakeHumanArt: the IK rig and retargeter for imported MakeHuman characters.
 			"IKRig", "IKRigEditor", "Slate", "SlateCore",
 		});
+		// LiveFireArt: copies of the Niagara Fluids gas templates (docs/design/live-fire.md).
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "NiagaraCore" });
 		// PawnLooks.h: names shared with the game module.
 		PrivateIncludePaths.Add(Path.Combine(ModuleDirectory, "..", "Rim3D"));
 	}

@@ -213,7 +213,7 @@ bool JobSystem::findPatientBed(Entity patient, Entity helper, bool medicalOnly, 
     Entity bestBed = kNoEntity;
     CellPos bestCell;
     for (const auto [candidate, thing, owners, footprint] : reg.view<const Thing, const Bed, const Footprint>().each()) {
-        if (!things_.spawned(candidate)) {
+        if (!things_.spawned(candidate) || reg.all_of<Toppled>(candidate)) {
             continue;
         }
         const bool medical = isMedical_[thing.def.value] != 0;

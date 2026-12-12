@@ -57,6 +57,7 @@ class Lights;
 class Windows;
 class MeleeSystem;
 class ParkourSystem;
+class ToppleSystem;
 class CoverTaker;
 class PawnCarrier;
 class DeepResources;
@@ -474,6 +475,8 @@ public:
     // Vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
     ParkourSystem& parkour() { return *parkour_; }
     const ParkourSystem& parkour() const { return *parkour_; }
+    ToppleSystem& topple() { return *topple_; }  // knock-overs (docs/design/solids.md)
+    const ToppleSystem& topple() const { return *topple_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
     const CoverTaker& coverTaker() const { return *coverTaker_; }
     PawnCarrier& pawnCarrier() { return *pawnCarrier_; }
@@ -821,6 +824,7 @@ private:
     std::vector<Checkpoint> checkpoints_;
     std::unique_ptr<MeleeSystem> melee_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ParkourSystem> parkour_;  // after melee_ (stamina)
+    std::unique_ptr<ToppleSystem> topple_;    // knock-overs, after things_ and power_
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
     std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
