@@ -416,9 +416,9 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 			}
 			B->Submit(colony::LevelEarthCommand{colony::CellRect{State->Room.x, State->Room.y, RoomW, RoomH, 0}, FMath::RoundToInt32(Sum / Corners * 100.0f)});
 		}
-		const auto Place = [&](const char* Def, const char* Stuff, int32 DX, int32 DY)
+		const auto Place = [&](const char* Def, const char* Stuff, int32 DX, int32 DY, colony::Rot4 Rot = colony::Rot4::North)
 		{
-			B->Submit(colony::PlaceBlueprintCommand{Def, Stuff, Cell(DX, DY), colony::Rot4::North});
+			B->Submit(colony::PlaceBlueprintCommand{Def, Stuff, Cell(DX, DY), Rot});
 			++State->Expected;
 		};
 		for (int32 X = 0; X < RoomW; ++X)
@@ -435,7 +435,7 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 		Place("Door", "Steel", 3, 0);
 		Place("Bed", "WoodLog", 4, 1);
 		Place("Table2x2", "WoodLog", 1, 1);
-		Place("FueledStove", "", 1, 3);
+		Place("FueledStove", "", 2, 3, colony::Rot4::South); // faces into the room: work spot (3, 2), not the north wall
 		B->SetSpeed(0);
 		B->StepOnce();
 		LookAt(Cell(RoomW / 2, RoomH / 2), 14.0, 60.0, 50.0, 0.0, 0.0f, 0.5f);
