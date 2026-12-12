@@ -88,7 +88,7 @@ def prior_for(defs, name, config):
     for i, cat in enumerate(resolve(defs, name, "stuffCategories") or []):
         cls = config["stuffCategories"].get(cat)
         if cls:
-            lift(cls, 0.9 if i == 0 else 0.75)
+            lift(cls, (0.9, 0.75)[i] if i < 2 else 0.5)
     costs = resolve(defs, name, "costs") or {}
     if costs:
         top = max(costs.items(), key=lambda kv: kv[1])[0]
@@ -128,18 +128,20 @@ def appearance(color_linear, metal, rough):
     h, l, s = colorsys.rgb_to_hls(r, g, b)
     hue = h * 360.0
     out = {}
-    out["metal"] = _bump(metal, 0.45, 1.0, 0.25) * 1.2 + 0.15 * _bump(s, 0.0, 0.12) * _bump(rough, 0.2, 0.55, 0.2)
+    # Many models paint their metal with no metalness map: a plain grey part still reads as painted metal.
+    out["metal"] = _bump(metal, 0.45, 1.0, 0.25) * 1.2 + 0.35 * _bump(s, 0.0, 0.12) * _bump(l, 0.12, 0.8, 0.1)
     woodish = _bump(hue, 12.0, 48.0, 14.0) * _bump(s, 0.18, 0.8, 0.12) * _bump(l, 0.08, 0.62, 0.1)
     out["wood"] = woodish * _bump(metal, 0.0, 0.3, 0.2)
     grey = _bump(s, 0.0, 0.16, 0.1)
     out["stone"] = grey * _bump(rough, 0.55, 1.0, 0.2) * _bump(metal, 0.0, 0.25, 0.15)
     out["concrete"] = out["stone"] * _bump(l, 0.3, 0.75, 0.1)
     out["brick"] = _bump(hue, 0.0, 26.0, 10.0) * _bump(s, 0.35, 0.85) * _bump(l, 0.12, 0.45) * _bump(metal, 0.0, 0.2, 0.1)
-    out["soft"] = _bump(rough, 0.72, 1.0, 0.15) * _bump(metal, 0.0, 0.15, 0.1) * (0.6 + 0.4 * (1.0 - woodish))
+    # Cushions are dyed: a plain grey rough part is painted metal or stone far more often than grey cloth.
+    out["soft"] = _bump(rough, 0.72, 1.0, 0.15) * _bump(metal, 0.0, 0.15, 0.1) * (0.6 + 0.4 * (1.0 - woodish)) * (0.25 + 0.75 * _bump(s, 0.18, 1.0, 0.1))
     out["straw"] = out["soft"] * _bump(hue, 30.0, 60.0, 12.0) * _bump(s, 0.25, 0.8)
     # A brown, grain-coloured part is wood before it is plastic.
     out["plastic"] = _bump(rough, 0.2, 0.65, 0.15) * _bump(metal, 0.0, 0.2, 0.1) * max(_bump(s, 0.3, 1.0, 0.15), _bump(l, 0.0, 0.12), _bump(l, 0.85, 1.0)) * (1.0 - 0.5 * woodish)
-    out["hightech"] = max(_bump(metal, 0.2, 0.6, 0.15), 0.6 * _bump(l, 0.0, 0.2) * _bump(rough, 0.2, 0.6, 0.2))
+    out["hightech"] = max(_bump(metal, 0.2, 0.6, 0.15), 0.6 * _bump(l, 0.0, 0.2) * _bump(rough, 0.2, 0.6, 0.2), 0.35 * _bump(s, 0.0, 0.12) * _bump(l, 0.12, 0.8, 0.1))
     out["rubber"] = _bump(l, 0.0, 0.14) * _bump(rough, 0.7, 1.0, 0.15) * _bump(metal, 0.0, 0.1, 0.1)
     out["glass"] = _bump(rough, 0.0, 0.22, 0.08) * _bump(metal, 0.0, 0.2, 0.1) * max(_bump(l, 0.0, 0.2), _bump(s, 0.0, 0.25))
     out["ceramic"] = _bump(l, 0.75, 1.0) * grey * _bump(rough, 0.0, 0.45, 0.15)
@@ -153,7 +155,12 @@ def appearance(color_linear, metal, rough):
 def classify(color_linear, metal, rough, prior):
     """The material of one part: looks times the def's prior."""
     looks = appearance(color_linear, metal, rough)
-    scores = {cls: looks[cls] * prior.get(cls, 0.0) for cls in CLASSES}
+    # Only materials the def makes likely enough: a steel table's grey paint is not stone (PC test 2026-12-11: tables,
+    # beds and stairs came out all stone from their plain grey textures).
+    top = max(prior.values()) if prior else 0.0
+    # Cushions, plastic trim and glass are told by look alone (any chair may have a cushion).
+    gated = ("stone", "concrete", "brick", "wood", "metal", "hightech", "straw", "card")
+    scores = {cls: (looks[cls] * prior.get(cls, 0.0) if cls not in gated or prior.get(cls, 0.0) >= 0.6 * top else -1.0) for cls in CLASSES}
     return max(CLASSES, key=lambda c: (scores[c], -CLASSES.index(c)))
 
 

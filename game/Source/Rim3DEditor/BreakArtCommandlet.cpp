@@ -619,7 +619,7 @@ namespace
 	}
 
 	/** One piece as a mesh description with a polygon group for every material slot of the collection (group = slot). */
-	void BrkArtPieceDescription(const FBrkArtPiece& Piece, int32 SlotCount, FMeshDescription& Desc)
+	bool BrkArtPieceDescription(const FBrkArtPiece& Piece, int32 SlotCount, FMeshDescription& Desc)
 	{
 		FStaticMeshAttributes Attributes(Desc);
 		Attributes.Register();
@@ -671,8 +671,14 @@ namespace
 			const int32 Slot = FMath::Clamp(static_cast<int32>(Piece.Slot[T]), 0, SlotCount - 1);
 			Desc.CreateTriangle(Groups[Slot], MakeArrayView(Corners, 3));
 		}
-		// Tangents for the normal maps, from the UVs (the normals are kept).
+		// Tangents for the normal maps, from the UVs (the normals are kept). A piece left with no triangle can't have them
+		// (the engine asserts): the caller leaves it out.
+		if (Desc.Triangles().Num() == 0)
+		{
+			return false;
+		}
 		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Tangents | EComputeNTBsFlags::UseMikkTSpace);
+		return true;
 	}
 
 	/** Every master material the collection draws with must be allowed on geometry collections; returns those changed. */
@@ -755,7 +761,12 @@ namespace
 		for (int32 P = 0; P < Pieces.Num(); ++P)
 		{
 			FMeshDescription Desc;
-			BrkArtPieceDescription(Pieces[P], SlotCount, Desc);
+			if (!BrkArtPieceDescription(Pieces[P], SlotCount, Desc))
+			{
+				// fracture.py leaves empty pieces out (drop_empty); one that still comes this far fails the model, not the step.
+				UE_LOG(LogBreakArt, Error, TEXT("%s: piece %d has no triangles; run fracture.py again for it"), *Name, P);
+				return false;
+			}
 			const FString Bone = PieceInfo[P]->AsObject()->GetStringField(TEXT("bone"));
 			FGeometryCollectionEngineConversion::AppendMeshDescription(&Desc, Bone, 0, FTransform::Identity, Collection, nullptr, false, false, false);
 		}

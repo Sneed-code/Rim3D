@@ -129,6 +129,15 @@ class Files(unittest.TestCase):
             self.assertEqual(len(pieces), 2)
             self.assertEqual(pieces[1]["col"][0, 0].tolist(), [200, 200, 200, 200])
 
+    def test_empty_pieces_are_left_out(self):
+        full = {"pos": np.array([[0, 0, 0], [10, 0, 0], [0, 10, 0], [0, 0, 10]], float), "tris": np.array([[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]])}
+        empty = {"pos": np.zeros((0, 3)), "tris": np.zeros((0, 3), int)}
+        info = {"pieces": [{"bone": "a"}, {"bone": "b"}, {"bone": "c"}], "parts": [{"pieces": [0, 1]}, {"pieces": [2]}]}
+        pieces, info = fracture.drop_empty([full, empty, full], info)
+        self.assertEqual(len(pieces), 2)
+        self.assertEqual([p["bone"] for p in info["pieces"]], ["a", "c"])
+        self.assertEqual(info["parts"], [{"pieces": [0]}, {"pieces": [1]}])
+
     def test_islands_split_separate_parts(self):
         pos = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [5, 5, 5], [6, 5, 5], [5, 6, 5]], float)
         tris = np.array([[0, 1, 2], [3, 4, 5]])

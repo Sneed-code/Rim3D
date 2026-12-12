@@ -115,6 +115,8 @@ private:
 		float PushCmPerS = 0.0f;
 		int32 FxLeft = 0;
 		int32 FxThisFrame = 0;
+		// A building made of a stuff (a wooden or steel table): its frame breaks as that stuff, whatever the model's look.
+		int32 StuffClass = INDEX_NONE;
 		TWeakObjectPtr<UStaticMeshComponent> Floor;
 		/** The footprint's cells (index on the ground), to see whether the sim still has rubble there. */
 		TArray<int32> Cells;
@@ -130,6 +132,8 @@ private:
 	void LoadRules();
 	const FBreakAsset* AssetInfo(UGeometryCollection* Asset);
 	UMaterialInterface* KitOuter(colony::DefId Stuff);
+	/** The class a bone breaks as in this wreck (its stuff's for the frame classes). */
+	int32 ClassIn(const FWreck& Ruin, int32 BoneClass) const;
 	UMaterialInterface* InsideFor(colony::DefId Stuff, const FString& FallbackCategory);
 	UFUNCTION()
 	void OnPieceBreak(const FChaosBreakEvent& BreakEvent);
@@ -167,6 +171,9 @@ private:
 	TMap<FString, FVector> KitSize;
 	TMap<FString, FString> StuffInside;
 	TMap<FString, FString> CategoryInside;
+	TMap<FString, FString> StuffCategoryClass;
+	TSet<int32> FrameClasses;
+	TSet<FString> FrameInsides;
 	TMap<const UGeometryCollection*, TUniquePtr<FBreakAsset>> Assets;
 	UPROPERTY()
 	TArray<TObjectPtr<UGeometryCollection>> KeepAssets;

@@ -22,6 +22,9 @@ Art step `breakables` (`tools/art_steps.json`), on sneed's PC:
      nearest part, at most 24 parts. Never random Voronoi.
    - **What each part is made of**: the part's average colour, metalness and roughness, read from its own textures,
      times the def's guess (`breakcore.classify`): a steel bed with a mattress comes out a metal frame with soft cushions.
+     Frame materials (wood, stone, brick, concrete, metal, electronics, straw, card) are only picked when the def makes
+     them at least 60% as likely as its likeliest one, so plain grey paint is painted metal, not stone; cushions, plastic
+     trim and glass go by look. Pieces a crack leaves with no faces are dropped.
    - **Cracks**, 2 to 6 per large part (fewer for small ones, none for tiny ones), cut with displaced slabs shaped by the
      material: wood splinters in long jagged teeth along the grain, stone and ceramic in smooth curved shells, brick along
      its courses, concrete crumbly, metal and cloth in few ragged tears, electronics split at panel seams, plastic sharp,
@@ -57,7 +60,8 @@ shows through, roughness and metalness (`assets/breakage.json` `insides`). A wal
 
 `UWreckSubsystem` (`WreckSubsystem.cpp`), on `BuildingWrecked`: finds the model's geometry collection (or the kit of the
 wall's stuff category, stretched to the wall and turned along its neighbours, drawn in the stuff's own surface with the
-stuff's inside), puts it exactly where the building stood (its footprint, facing, the model's offset and scale), and:
+stuff's inside; a model made of a stuff, such as a wooden or steel table, breaks its frame parts as that stuff and shows
+the stuff's inside in their cracks), puts it exactly where the building stood (its footprint, facing, the model's offset and scale), and:
 
 - **Joints first**: the root lets go, so the parts come off one another (a chair's legs, back and seat).
 - **Then cracks by material and distance**: each part close enough to what broke it cracks if that was enough for its

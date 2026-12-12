@@ -623,6 +623,27 @@ def fracture_model(name, src, textures, prior, config, glass_ok=True):
     return pieces_out, info
 
 
+def drop_empty(pieces_out, info, min_tris=4):
+    """Leaves out pieces a crack left with (nearly) no faces: the game can't make a body of them (the commandlet's
+    mesh step asserts on a piece with no triangles, PC test 2026-12-11). Renumbers the parts' piece lists."""
+    def solid(p):
+        t = np.asarray(p["tris"]).reshape(-1, 3)
+        if len(t) < min_tris or len(p["pos"]) == 0:
+            return False
+        real = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])
+        return int(real.sum()) >= min_tris and float(np.ptp(np.asarray(p["pos"]), axis=0).max()) > 0.2
+
+    keep = [i for i, p in enumerate(pieces_out) if solid(p)]
+    if len(keep) == len(pieces_out):
+        return pieces_out, info
+    new_index = {old: new for new, old in enumerate(keep)}
+    info["pieces"] = [info["pieces"][i] for i in keep]
+    for part in info["parts"]:
+        part["pieces"] = [new_index[i] for i in part["pieces"] if i in new_index]
+    info["dropped"] = len(pieces_out) - len(keep)
+    return [pieces_out[i] for i in keep], info
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 # Wall kits (stuff walls): built from boxes, then cracked like any part.
 
@@ -768,7 +789,7 @@ def run(only=None, force=False):
             skipped += 1
             continue
         reset_scene()
-        pieces, info = fracture_kit(kit_name, spec, config)
+        pieces, info = drop_empty(*fracture_kit(kit_name, spec, config))
         info.update({"name": kit_name, "srcHash": "kit", "rulesHash": rules})
         write_pieces(OUT / f"{kit_name}.r3p", pieces)
         out_json.write_text(json.dumps(info, indent=1), encoding="utf-8")
@@ -793,7 +814,7 @@ def run(only=None, force=False):
             src = read_src(SRC / f"{name}.r3m")
             textures = load_textures(meta, SRC / name)
             glass_ok = model["prior"].get("glass", 0.0) > 0.0
-            pieces, info = fracture_model(name, src, textures, model["prior"], config, glass_ok)
+            pieces, info = drop_empty(*fracture_model(name, src, textures, model["prior"], config, glass_ok))
             info.update({"name": name, "def": model["def"], "srcHash": meta.get("hash"), "rulesHash": rules})
             write_pieces(OUT / f"{name}.r3p", pieces)
             out_json.write_text(json.dumps(info, indent=1), encoding="utf-8")

@@ -587,6 +587,33 @@ void UWreckSubsystem::LoadRules()
 		}
 	};
 	ReadMap(TEXT("stuffInside"), StuffInside);
+	ReadMap(TEXT("stuffCategories"), StuffCategoryClass);
+	// The frame classes: a building made of a stuff breaks as that stuff where the model has them, and their cracks
+	// show the stuff's inside (a wooden table splinters, a granite one shells).
+	static const TCHAR* const FrameNames[] = {TEXT("wood"), TEXT("stone"), TEXT("brick"), TEXT("concrete"), TEXT("metal")};
+	if (ClassObject)
+	{
+		for (const TCHAR* Name : FrameNames)
+		{
+			const TSharedPtr<FJsonObject>* Spec = nullptr;
+			if ((*ClassObject)->TryGetObjectField(Name, Spec))
+			{
+				FrameClasses.Add(ClassIndex.FindRef(Name));
+				static const TCHAR* const TableNames[] = {TEXT("inside"), TEXT("cross")};
+				for (const TCHAR* Table : TableNames)
+				{
+					const TSharedPtr<FJsonObject>* Insides = nullptr;
+					if ((*Spec)->TryGetObjectField(Table, Insides))
+					{
+						for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Insides)->Values)
+						{
+							FrameInsides.Add(Pair.Value->AsString());
+						}
+					}
+				}
+			}
+		}
+	}
 	ReadMap(TEXT("categoryInside"), CategoryInside);
 	const auto ReadSize = [](const TSharedPtr<FJsonValue>& Value)
 	{
@@ -950,6 +977,27 @@ bool UWreckSubsystem::WreckBreakable(FWreck& Ruin, colony::DefId Def, colony::De
 			Broken->SetMaterial(1, Inside);
 		}
 	}
+	else if (Stuff.valid())
+	{
+		// Made of a stuff: the frame breaks as it, and its cracks show the stuff's own inside.
+		const colony::Def& StuffDef = Sim->defs().get(Stuff);
+		const FString Category = StuffDef.count("stuffProps.categories") > 0 ? FString(UTF8_TO_TCHAR(StuffDef.textAt("stuffProps.categories", 0).c_str())) : FString();
+		const FString ClassName = StuffCategoryClass.FindRef(Category);
+		Ruin.StuffClass = ClassName.IsEmpty() ? INDEX_NONE : ClassIndex.FindRef(ClassName);
+		UMaterialInterface* StuffInsideMaterial = Ruin.StuffClass != INDEX_NONE ? InsideFor(Stuff, Category) : nullptr;
+		if (StuffInsideMaterial)
+		{
+			for (int32 Slot = 0; Slot < Asset->Materials.Num(); ++Slot)
+			{
+				const UMaterialInterface* Used = Asset->Materials[Slot];
+				FString Id = Used ? Used->GetName() : FString();
+				if (Id.RemoveFromStart(TEXT("MI_Inside_")) && FrameInsides.Contains(Id))
+				{
+					Broken->SetMaterial(Slot, StuffInsideMaterial);
+				}
+			}
+		}
+	}
 	Broken->SetWorldTransform(Place);
 	Broken->RegisterComponent();
 
@@ -985,6 +1033,11 @@ bool UWreckSubsystem::WreckBreakable(FWreck& Ruin, colony::DefId Def, colony::De
 	return true;
 }
 
+int32 UWreckSubsystem::ClassIn(const FWreck& Ruin, int32 BoneClass) const
+{
+	return Ruin.StuffClass != INDEX_NONE && FrameClasses.Contains(BoneClass) ? Ruin.StuffClass : BoneClass;
+}
+
 void UWreckSubsystem::StepBreaking(FWreck& Ruin)
 {
 	UGeometryCollectionComponent* Broken = Ruin.Broken.Get();
@@ -1015,7 +1068,8 @@ void UWreckSubsystem::StepBreaking(FWreck& Ruin)
 			}
 			const float Distance = FVector::Dist(At.TransformPosition(Bone.CentreCm), Ruin.BlastCm);
 			const float Power = Ruin.BlastPower * FMath::Clamp(1.0f - Distance / FMath::Max(1.0f, Ruin.BlastReachCm), 0.0f, 1.0f);
-			const float Strength = Classes.IsValidIndex(Bone.Class) ? Classes[Bone.Class].Strength : 1.0f;
+			const int32 BreaksAs = ClassIn(Ruin, Bone.Class);
+			const float Strength = Classes.IsValidIndex(BreaksAs) ? Classes[BreaksAs].Strength : 1.0f;
 			if (Power >= Strength)
 			{
 				Broken->CrumbleCluster(T);
@@ -1049,7 +1103,8 @@ void UWreckSubsystem::OnPieceBreak(const FChaosBreakEvent& BreakEvent)
 		return;
 	}
 	const FBreakBone* Bone = Ruin->Asset->Bones.IsValidIndex(BreakEvent.Index) ? &Ruin->Asset->Bones[BreakEvent.Index] : nullptr;
-	const int32 ClassId = Bone && Classes.IsValidIndex(Bone->Class) ? Bone->Class : (Classes.IsValidIndex(Ruin->Asset->MainClass) ? Ruin->Asset->MainClass : 0);
+	const int32 Raw = Bone ? Bone->Class : Ruin->Asset->MainClass;
+	const int32 ClassId = Classes.IsValidIndex(ClassIn(*Ruin, Raw)) ? ClassIn(*Ruin, Raw) : 0;
 	const FBreakClass& Class = Classes[ClassId];
 	const FVector Back = BreakEvent.Velocity.IsNearlyZero() ? FVector::UpVector : -BreakEvent.Velocity.GetSafeNormal();
 	const float Strength = FMath::Clamp(FMath::Sqrt(static_cast<float>(BreakEvent.Extents.Size()) / 40.0f), 0.4f, 1.5f);
