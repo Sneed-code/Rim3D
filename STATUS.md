@@ -1,6 +1,12 @@
 # Status
 
-Updated 2026-12-11.
+Updated 2026-12-12.
+
+Clothes stay outside the body at bent joints (sneed, 2026-12-12; Unreal, art step `garments-fit`; `clothes-draw.md`
+"Bend shapes"): every MakeHuman garment gets **26 bend shapes** made in Blender (arm down, out, up, forward, across, back;
+thigh forward 45/90/120, out, back; elbow and knee bent, each side) that push the cloth back out where plain skinning sank
+it into the skin, and every pawn on screen blends them from its own joints each frame (`ColonySim/GarmentBends.h`). Works
+for every body type and garment; `Garments.Bends 0` turns it off to compare. Waiting on PC pictures before merging.
 
 Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
 "Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:

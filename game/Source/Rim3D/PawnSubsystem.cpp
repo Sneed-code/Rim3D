@@ -981,6 +981,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			}
 		}
 		Pawn->SyncGarmentMorphs();
+		Pawn->UpdateGarmentBends();
 	}
 	for (auto It = Pawns.CreateIterator(); It; ++It)
 	{

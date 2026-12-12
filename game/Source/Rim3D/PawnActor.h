@@ -133,6 +133,10 @@ public:
 	/** MakeHuman bodies: puts the body's slider and face morphs on its garments when they changed (cheap otherwise; the
 	 *  pawn subsystem calls it every frame). */
 	void SyncGarmentMorphs();
+	/** MakeHuman bodies: weights each worn garment's Bend_* morphs from how far the pawn's elbows, shoulders, hips and
+	 *  knees are bent this frame, so the cloth stays outside the skin (docs/design/clothes-draw.md "Bend shapes"). Call
+	 *  after SyncGarmentMorphs; the pawn subsystem does every frame. Off-screen pawns skip it. */
+	void UpdateGarmentBends();
 	/** The garment names each worn piece is drawn as on a MakeHuman body (one cut of its `visual.cuts`), by item; empty on a MetaHuman. */
 	const TMap<uint32, FString>& GetGarmentCuts() const { return GarmentCuts; }
 	/** The rigid packs worn on the back now (`visual.backProp`: a jump pack), for the holsters to lie over. */
@@ -519,6 +523,14 @@ private:
 	FSimPawnApparel Apparel;
 	TMap<uint32, FString> GarmentCuts;
 	uint32 GarmentMorphHash = 0;
+	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
+	TArray<float> GarmentBendWeights;
+	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
+	TWeakObjectPtr<const USkeletalMesh> GarmentBendRestMesh;
+	TArray<int32> GarmentBendBones;
+	TArray<FVector> GarmentBendRestPos;
+	FQuat GarmentBendRestChest = FQuat::Identity;
+	FQuat GarmentBendRestPelvis = FQuat::Identity;
 	/** The body's hair sections hidden under a hat (shown again when it comes off). */
 	TArray<int32> CoveredHairSections;
 	/** The body's pubic hair sections hidden under trousers. */
