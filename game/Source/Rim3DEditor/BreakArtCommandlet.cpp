@@ -668,6 +668,16 @@ namespace
 			{
 				continue;  // degenerate
 			}
+			{
+				// A sliver with no area: the engine's normal step drops it, and a piece of nothing but slivers asserts there.
+				const FVector3f A = Piece.Pos[Piece.Tris[T * 3]];
+				const FVector3f B = Piece.Pos[Piece.Tris[T * 3 + 1]];
+				const FVector3f C3 = Piece.Pos[Piece.Tris[T * 3 + 2]];
+				if (FVector3f::CrossProduct(B - A, C3 - A).Size() < 1.0e-3f)
+				{
+					continue;
+				}
+			}
 			const int32 Slot = FMath::Clamp(static_cast<int32>(Piece.Slot[T]), 0, SlotCount - 1);
 			Desc.CreateTriangle(Groups[Slot], MakeArrayView(Corners, 3));
 		}

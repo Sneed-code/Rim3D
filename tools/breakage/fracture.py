@@ -630,7 +630,11 @@ def drop_empty(pieces_out, info, min_tris=4):
         t = np.asarray(p["tris"]).reshape(-1, 3)
         if len(t) < min_tris or len(p["pos"]) == 0:
             return False
-        real = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])
+        pos = np.asarray(p["pos"], float)
+        if t.max() >= len(pos):
+            return False
+        area = np.linalg.norm(np.cross(pos[t[:, 1]] - pos[t[:, 0]], pos[t[:, 2]] - pos[t[:, 0]]), axis=1)
+        real = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]) & (area >= 1e-3)
         return int(real.sum()) >= min_tris and float(np.ptp(np.asarray(p["pos"]), axis=0).max()) > 0.2
 
     keep = [i for i, p in enumerate(pieces_out) if solid(p)]
