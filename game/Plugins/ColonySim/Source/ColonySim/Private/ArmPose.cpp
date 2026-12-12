@@ -335,4 +335,177 @@ SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLe
     return best;
 }
 
+int bodyCapsules(const BodyBones& b, Capsule* out, int maxCount) {
+    int n = 0;
+    const auto put = [&](const V3& a, const V3& c, double r) {
+        if (n < maxCount && r > 0.0) {
+            out[n++] = Capsule{a, c, r};
+        }
+    };
+    const double w = length(sub(b.shoulderR, b.shoulderL));
+    if (w < 1e-6) {
+        return 0;
+    }
+    const V3 side = normal(sub(b.shoulderR, b.shoulderL));
+    // The chest: two tubes side by side from the waist to the top of the ribcage (wider than deep).
+    const V3 split = mul(side, kBodyChestSplit * w);
+    put(sub(b.waist, split), sub(b.chest, split), kBodyChestRadius * w);
+    put(add(b.waist, split), add(b.chest, split), kBodyChestRadius * w);
+    // Neck and skull.
+    put(b.chest, b.head, kBodyNeckRadius * w);
+    const V3 along = normal(sub(b.head, b.neck));
+    if (length(along) > 0.5) {
+        const V3 skull = add(b.head, mul(along, kBodyHeadUp * w));
+        put(skull, add(skull, mul(along, 0.08 * w)), kBodyHeadRadius * w);
+    }
+    if (b.bLegs) {
+        put(b.hipL, b.hipR, kBodyHipRadius * w);
+        put(b.hipL, b.kneeL, kBodyThighRadius * w);
+        put(b.hipR, b.kneeR, kBodyThighRadius * w);
+    }
+    if (b.breastRadius > 0.0) {
+        put(b.breastL, b.breastL, b.breastRadius);
+        put(b.breastR, b.breastR, b.breastRadius);
+    }
+    return n;
+}
+
+double bodyClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& body, double handRadius) {
+    double deep = armClip(shoulder, elbow, wrist, body);
+    if (handRadius > 0.0 && body.items != nullptr) {
+        const Capsule hand{wrist, wrist, handRadius};
+        double handDeep = 0.0;
+        for (int i = 0; i < body.count; ++i) {
+            handDeep = std::max(handDeep, capsuleOverlap(hand, body.items[i]) - body.skin);
+        }
+        deep += std::max(0.0, handDeep);
+    }
+    return deep;
+}
+
+namespace {
+
+// The closest point on segment a-b to p.
+V3 armNearestOnSegment(const V3& a, const V3& b, const V3& p) {
+    const V3 ab = sub(b, a);
+    const double len2 = dot(ab, ab);
+    const double t = len2 > 1e-12 ? armClamp(dot(sub(p, a), ab) / len2, 0.0, 1.0) : 0.0;
+    return add(a, mul(ab, t));
+}
+
+}  // namespace
+
+BodyClear clearArmOfBody(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& body,
+                         double previousSwivel, double handRadius, double deadband, double relaxStep, bool bHandFixed) {
+    BodyClear out;
+    out.elbow = elbow;
+    out.wrist = wrist;
+    out.clipBefore = bodyClip(shoulder, elbow, wrist, body, handRadius);
+    out.clipAfter = out.clipBefore;
+    if (body.items == nullptr || body.count <= 0) {
+        return out;
+    }
+    const bool bClear = out.clipBefore <= deadband;
+    if (bClear && std::fabs(previousSwivel) < 0.5) {
+        return out;  // as animated: nothing to fix, nothing to ease back from
+    }
+    const double upperLen = length(sub(elbow, shoulder));
+    const double lowerLen = length(sub(wrist, elbow));
+    if (upperLen < 1e-6 || lowerLen < 1e-6) {
+        return out;
+    }
+    // The elbow swung round the shoulder-wrist line: the hand stays put, the bones keep their lengths.
+    V3 wristNow = wrist;
+    V3 elbowNow = elbow;
+    const auto swung = [&](double degrees) {
+        const V3 axis = normal(sub(wristNow, shoulder));
+        if (length(axis) < 0.5) {
+            return elbowNow;
+        }
+        return add(shoulder, rotate(sub(elbowNow, shoulder), axis, degrees));
+    };
+    const auto clipAt = [&](double degrees) { return bodyClip(shoulder, swung(degrees), wristNow, body, handRadius); };
+    const auto costAt = [&](double degrees, double& clip) {
+        clip = clipAt(degrees);
+        return clip * kArmClipCost + std::fabs(degrees) * 0.1 + std::fabs(degrees - previousSwivel) * 0.06;
+    };
+    double best = 0.0;
+    double bestClip = out.clipBefore;
+    if (bClear) {
+        // Clear as animated: ease back from last frame's swing, as far as stays clear.
+        const double step = armClamp(-previousSwivel, -relaxStep, relaxStep);
+        best = previousSwivel + step;
+        bestClip = clipAt(best);
+        if (bestClip > deadband) {
+            best = 0.0;
+            bestClip = out.clipBefore;
+        }
+    } else {
+        double bestCost = costAt(0.0, bestClip);
+        for (int i = -15; i <= 15; ++i) {
+            double clip = 0.0;
+            const double cost = costAt(10.0 * i, clip);
+            if (cost < bestCost - 1e-9) {
+                bestCost = cost;
+                best = 10.0 * i;
+                bestClip = clip;
+            }
+        }
+        const double coarse = best;
+        for (int i = -4; i <= 4; ++i) {
+            const double degrees = coarse + 2.0 * i;
+            if (i == 0 || std::fabs(degrees) > 150.0) {
+                continue;
+            }
+            double clip = 0.0;
+            const double cost = costAt(degrees, clip);
+            if (cost < bestCost - 1e-9) {
+                bestCost = cost;
+                best = degrees;
+                bestClip = clip;
+            }
+        }
+    }
+    elbowNow = swung(best);
+    out.swivel = best;
+    // Still in: the hand comes out of what it sinks into (never a hand on a grip), the elbow re-bent on its own side.
+    for (int pass = 0; pass < 4 && !bHandFixed && bestClip > deadband; ++pass) {
+        // The deepest tube against the forearm's free part and the hand's ball.
+        const double keep = std::max(0.0, lowerLen - std::max(0.0, body.handFree));
+        const V3 foreEnd = add(elbowNow, mul(normal(sub(wristNow, elbowNow)), keep));
+        double deepest = 0.0;
+        V3 away{};
+        for (int i = 0; i < body.count; ++i) {
+            const Capsule& o = body.items[i];
+            const Capsule fore{elbowNow, foreEnd, body.lowerRadius};
+            const Capsule hand{wristNow, wristNow, handRadius};
+            const double d = std::max(capsuleOverlap(fore, o), capsuleOverlap(hand, o)) - body.skin;
+            if (d > deepest) {
+                deepest = d;
+                const V3 onAxis = armNearestOnSegment(o.a, o.b, wristNow);
+                away = normal(sub(wristNow, onAxis));
+                if (length(away) < 0.5) {
+                    away = normal(sub(wristNow, shoulder));
+                }
+            }
+        }
+        if (deepest <= 0.0 || length(away) < 0.5) {
+            break;
+        }
+        const V3 mid = mul(add(shoulder, wristNow), 0.5);
+        const V3 pole = sub(elbowNow, mid);
+        wristNow = add(wristNow, mul(away, deepest + 0.5));
+        const ArmSolve solve = solveArm(shoulder, upperLen, lowerLen, wristNow, pole);
+        elbowNow = solve.elbow;
+        wristNow = solve.wrist;
+        bestClip = bodyClip(shoulder, elbowNow, wristNow, body, handRadius);
+    }
+    out.elbow = elbowNow;
+    out.wrist = wristNow;
+    out.pushed = length(sub(wristNow, wrist));
+    out.clipAfter = bodyClip(shoulder, elbowNow, wristNow, body, handRadius);
+    out.changed = std::fabs(out.swivel) > 1e-6 || out.pushed > 1e-6;
+    return out;
+}
+
 }  // namespace colony::arm

@@ -208,6 +208,13 @@ struct FMakeHumanLimpArmNode : public FAnimNode_SkeletalControlBase
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override {}
 };
 
+/** The component tag that makes a worn rigid thing (a jump pack) something the arms keep out of. */
+inline FName MakeHumanBodySolidTag()
+{
+	static const FName Tag(TEXT("BodySolid"));
+	return Tag;
+}
+
 /** Where a hand's goal is given (FMakeHumanHandGoal). */
 enum class EMakeHumanGoalSpace : uint8
 {
@@ -297,6 +304,22 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	FBoneReference BreastL, BreastR;     // optional: the breasts the arms keep out of too (sneed 2026-12-02)
 	float BreastMass = 1.0f;             // the breasts' size against the default body's (UMakeHumanAnimInstance::SetBreastSize)
 	FMakeHumanHandGoal Goals[2];
+	/** Arms clear of their own body, every pose (sneed 2026-12-10, docs/design/weapon-hold.md "Arms clear of the body"):
+	 *  the torso, neck, skull, hips, thighs, breasts and anything rigid worn on the body (BodyProps, a jump pack) are
+	 *  obstacles to every arm, a gripping arm's elbow swings round them, and an arm with no goal that sinks into them has
+	 *  its elbow swung (the hand where the clip put it) or, failing that, its hand moved out. Pawns.BodyClear. */
+	bool bBodyClear = true;
+	FBoneReference Head, ThighL, ThighR, CalfL, CalfR;
+	struct FBodyProp
+	{
+		FName Bone;
+		FMakeHumanCapsule Local;  // in the bone's space (cm, unscaled)
+	};
+	TArray<FBodyProp> BodyProps;
+	float BodySwivel[2] = {0.0f, 0.0f};        // degrees a free arm's elbow was swung off its clip's (eased back over frames)
+	float BodyClipAnimated[2] = {0.0f, 0.0f};  // cm each arm sank into the body as animated, before any fix (tests, smoke)
+	float BodyClipFinal[2] = {0.0f, 0.0f};     // ...and as drawn after the solve and the fix
+	float BodyPushed[2] = {0.0f, 0.0f};        // cm a free hand was moved out of the body
 	/** The body's axes in component space (up, forward, right), from the owner each update unless overridden. */
 	FVector Up = FVector::UpVector;
 	FVector Forward = FVector(0.0, 1.0, 0.0);
@@ -495,6 +518,12 @@ public:
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
+	/** How deep (cm) an arm sank into its own body (torso, head, hips, thighs, breasts, pack) as animated and as drawn
+	 *  after the body-clear fix, the elbow's swing (degrees) and how far the hand was moved (cm); false before a solve. */
+	bool GetBodyClip(bool bRight, float& OutAnimated, float& OutFinal, float& OutSwivel, float& OutPushed) const;
+	/** Rigid things worn on the body (a jump pack): tubes in a bone's space the arms keep out of (FMakeHumanArmsNode::BodyProps). */
+	void SetBodyProps(const TArray<FMakeHumanArmsNode::FBodyProp>& Props) { BodyProps = Props; }
+	TArray<FMakeHumanArmsNode::FBodyProp> BodyProps;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
 	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the

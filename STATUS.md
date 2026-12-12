@@ -21,6 +21,13 @@ holes through the body**: the skin hidden under clothes now always stops 3 cm sh
 shoulders), on every garment and body. **The pubic patch's top is a clean line** (no strays above it). **Pigtails have
 no bangs or locks on the face**, and **every MetaHuman hair is offered to women and men**.
 
+Arms never through the body (sneed, 2026-12-10; sim, Unreal, art step `melee-clips`; `weapon-hold.md` "Arms clear of the
+body"): **the zeushammer's strong attack no longer hides the left arm inside the head** (it was 13 cm in, now 0), and
+the same rule now holds for everyone in every animation: arms are kept out of their own chest, neck, head, hips, thighs,
+breasts and a worn jump pack. Our hand-made attack clips are cleaned when they are made (the hammer heavy, the two-handed
+heavy and both two-handed lunges had arms in the body); every other clip is corrected live, touching only arms that
+actually clip, with the hand left where the clip put it. New recorded smoke `duel -DuelClips`.
+
 Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 `hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
 show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals
