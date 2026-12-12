@@ -91,6 +91,25 @@ which moves whenever anyone arrives, leaves or dies, so every picture was taken 
 picture also needs the head up and straight ahead (within 12 degrees of level and of the body's forward; Hawk's was taken
 looking down at her sowing): until then a first stand-in shows.
 
+Since 2026-12-11 (sneed: "they keep changing and on different angles ... no weird postures, no weird light, no black
+blanks"): the living pawn is never photographed. A **photo double** (`ColonyHudMugshots.cpp`) is built from the
+colonist's looks, creator look and worn clothes in a studio far under the map, held still in the neutral standing
+idle's first frame, lit only by the studio's three lights on lighting channel 2 (no sun, sky, Lumen or eye adaptation;
+fixed exposure, `Hud.MugshotLight`, `Hud.MugshotExposure`) and photographed straight in front of the face. It is
+taken again only when the look or the worn clothes change. Each picture goes into a scratch target first; one that is
+mostly backdrop or black is retried and never shown. `Hud.RetakeMugshots` and `Hud.SaveMugshots` (to
+`Saved/Mugshots`) are console commands; smoke `hud` phases `hud_mugshots*` save them to `Saved/Smoke/hud/`.
+
+## Item labels and taking things down
+
+- Hold **Alt** in the overseer view: every item lying on the map gets a small label with what it is (stuff, name and
+  stack count), gold-edged for gear, red for forbidden things (sneed 2026-12-11; `Overseer.ItemLabels 1` keeps them on).
+- A building being **deconstructed** loses its hit points as the work goes (sim), shows a red bar with its hit points
+  and rising orange numbers for what it loses, and falls to pieces at the end like a destroyed one (the wreck's look,
+  without rubble or leftovers: the usual refund drops).
+- A selected colonist's right-click menu on clothes or armour lying on the ground offers **Wear ...**: the colonist walks
+  over and puts it on, and its outfit leaves that piece on (forced apparel, until it comes off).
+
 ## Not decided yet
 
   Decide in the first U-thread; the sim side does not change either way.

@@ -363,7 +363,60 @@ JobSystem::StepResult JobSystem::apparelWork(Entity pawn, Job& job, std::string&
         why = error;
         return StepResult::Failed;
     }
+    if (job.forced && job.count == kWearPutOn) {
+        reg.emplace_or_replace<ForcedWear>(job.thing);  // the player's pick: the outfit leaves it on
+    }
     return StepResult::Next;
+}
+
+bool JobSystem::orderWear(Entity pawn, CellPos cell, std::string& error) {
+    entt::registry& reg = things_.registry();
+    if (apparel_ == nullptr || !reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
+        error = "that isn't a pawn who can dress";
+        return false;
+    }
+    if (health_.incapacitated(pawn)) {
+        error = "the pawn can't do that now (downed or dead)";
+        return false;
+    }
+    if (reg.all_of<PlayerControl>(pawn)) {
+        error = "the player is controlling that pawn";
+        return false;
+    }
+    Entity item = kNoEntity;
+    std::string why;
+    for (const Entity there : things_.itemsAt(cell)) {
+        const Thing* thing = reg.try_get<Thing>(there);
+        if (thing != nullptr && apparel_->stats().isApparel(thing->def)) {
+            if (apparel_->wearableBy(pawn, there, &why)) {
+                item = there;
+                break;
+            }
+        }
+    }
+    if (item == kNoEntity) {
+        error = why.empty() ? "there is nothing to wear there" : why;
+        return false;
+    }
+    if (const Entity other = reservedBy(JobTarget{item, CellPos{}}); other != kNoEntity && other != pawn) {
+        error = "another pawn is already using it";
+        return false;
+    }
+    if (!canReach(cellOf(reg.get<Position>(pawn)), cell)) {
+        error = "the pawn can't reach it";
+        return false;
+    }
+    if (reg.get<Worker>(pawn).job.type != JobType::None) {
+        endJob(pawn, JobEnd::Interrupted, "ordered to wear something");
+    }
+    Job job;
+    job.type = JobType::WearApparel;
+    job.thing = item;
+    job.count = kWearPutOn;
+    job.cell = cell;
+    job.forced = true;
+    startJob(pawn, std::move(job));
+    return true;
 }
 
 JobSystem::StepResult JobSystem::stripWork(Entity pawn, Job& job, std::string& why) {

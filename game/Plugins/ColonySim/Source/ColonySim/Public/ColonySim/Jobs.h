@@ -324,6 +324,11 @@ public:
         CellPos cell;
     };
     std::vector<WorkHereOption> workHereOptions(Entity pawn, CellPos cell);
+    // The "Wear" line of that menu (sneed 2026-12-11, RimWorld's forced apparel): workHereOptions offers task "Wear" for
+    // each piece of apparel at the cell the pawn may put on, and orderWorkHere with that task walks there and puts it on;
+    // the piece is then ForcedWear (its outfit never takes it off or swaps it). Fails when there is none or it can't.
+    static constexpr const char* kWearTask = "Wear";
+    bool orderWear(Entity pawn, CellPos cell, std::string& error);
     // A drafted pawn told to do one job on `target` (DraftOrderCommand, sneed 2026-12-05): the first work any of its
     // enabled work types offers on that target that makes a job of `type` (Rescue, CapturePrisoner, TendPatient) starts at
     // once. Fails when there is none (no bed, no medicine, can't reach it, someone else has it).
@@ -409,6 +414,9 @@ public:
     // beds a pawn picks first whatever the distance (a harem woman: the beds in her man's room).
     void setBeforeFindBed(std::function<void(Entity)> before) { beforeFindBed_ = std::move(before); }
     void setBedPreferred(std::function<bool(Entity, Entity)> preferred) { bedPreferred_ = std::move(preferred); }
+    // Called just before a deconstructed building comes down (sneed 2026-12-11: it falls to pieces as if destroyed; the
+    // Sim sends the wreck's look, without rubble or a second refund).
+    void setBeforeDeconstruct(std::function<void(Entity)> before) { beforeDeconstruct_ = std::move(before); }
     const NeedRules& needRules() const { return rules_; }
     // Whether a cell is indoors decides where a pawn can stroll or watch the clouds (Recreation); without rooms
     // everywhere is outdoors.
@@ -1009,6 +1017,7 @@ private:
     std::function<bool(Entity)> pauseGate_;
     std::function<Entity(Entity)> partnerOf_;
     std::function<void(Entity)> beforeFindBed_;
+    std::function<void(Entity)> beforeDeconstruct_;
     std::function<bool(Entity, Entity)> bedPreferred_;
     InspirationSystem* inspirations_ = nullptr;
     const TraitBook* traits_ = nullptr;

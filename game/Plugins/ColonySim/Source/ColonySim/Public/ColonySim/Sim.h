@@ -648,7 +648,7 @@ private:
     void dropLostDecks();  // what stood on a bridge that fell into deep water is gone (docs/design/roads-bridges.md)
     // Buildings wrecked by damage (docs/design/destruction.md): noted just before they go, then at the end of the step,
     // once the footprint is free, their rubble and leftovers are laid and a BuildingWrecked is sent.
-    void noteWreck(Entity building);
+    void noteWreck(Entity building, bool lookOnly = false);
     void settleWrecks();
     bool takeIntoBag(Entity pawn, Entity item, int count, std::string& error);  // Inventory.cpp
     void autoPickUp();                                                          // Inventory.cpp
@@ -815,6 +815,7 @@ private:
         DefId stuff;
         CellRect rect;
         bool finished = true;
+        bool lookOnly = false;  // deconstructed: only the falling pieces, no rubble or leftovers (its refund drops)
         Event event;  // the BuildingWrecked, sent with the rubble so it reaches Unreal with that step's events
     };
     std::vector<PendingWreck> wrecks_;  // empty between steps (settleWrecks), so not saved

@@ -1540,10 +1540,28 @@ std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, C
         o.cell = jobsCandidateCell(reg, c);
         options.push_back(std::move(o));
     }
+    // Clothes and armour lying there: "Wear ..." (forced apparel).
+    if (apparel_ != nullptr && map_.inBounds(cell)) {
+        for (const Entity item : things_.itemsAt(cell)) {
+            const Thing* thing = reg.try_get<Thing>(item);
+            if (thing == nullptr || !apparel_->stats().isApparel(thing->def) || !apparel_->wearableBy(pawn, item)) {
+                continue;
+            }
+            WorkHereOption o;
+            o.task = kWearTask;
+            o.target = item;
+            o.targetDef = thing->def;
+            o.cell = cell;
+            options.push_back(std::move(o));
+        }
+    }
     return options;
 }
 
 bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, const std::string& task) {
+    if (task == kWearTask) {
+        return orderWear(pawn, cell, error);
+    }
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
         error = "that isn't a pawn who works";
@@ -2363,14 +2381,28 @@ JobSystem::StepResult JobSystem::deconstructWork(Entity pawn, Job& job, std::str
         why = "the pawn left its place beside the building";
         return StepResult::Failed;
     }
+    const float work = construction_.deconstructWork(job.thing);
+    HitPoints* hp = reg.try_get<HitPoints>(job.thing);
     if (job.walk == 0) {
         job.walk = 2;
         pawnDid(pawn, PawnAction::Deconstruct, job.thing);
+        // Taken apart, it loses its hit points as the work goes (sneed 2026-12-11: its damage shows): one already part
+        // way down carries on from there instead of starting over.
+        if (hp != nullptr && hp->max > 0 && work > 0.0f) {
+            job.progress = work * (1.0f - std::clamp(static_cast<float>(hp->current) / static_cast<float>(hp->max), 0.0f, 1.0f));
+        }
     }
     job.progress += constructionSpeed(pawn) * static_cast<float>(construction_.numbers().deconstructWorkPerSecond);
     learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);
-    if (job.progress < construction_.deconstructWork(job.thing)) {
+    if (hp != nullptr && hp->max > 0 && work > 0.0f) {
+        const float left = std::max(0.0f, 1.0f - job.progress / work);
+        hp->current = std::min(hp->current, std::max(1, static_cast<int>(std::ceil(static_cast<float>(hp->max) * left))));
+    }
+    if (job.progress < work) {
         return StepResult::Running;
+    }
+    if (beforeDeconstruct_) {
+        beforeDeconstruct_(job.thing);
     }
     if (!construction_.deconstruct(job.thing)) {
         why = "it couldn't take the building down";

@@ -1034,6 +1034,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
     jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
+    jobs_->setBeforeDeconstruct([this](Entity building) { noteWreck(building, true); });
     // A harem woman picks a free bed in her man's room first.
     jobs_->setBedPreferred([this](Entity pawn, Entity bed) {
         const Entity man = social_->haremMan(pawn);
@@ -3164,7 +3165,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
 }
 
-void Sim::noteWreck(Entity building) {
+void Sim::noteWreck(Entity building, bool lookOnly) {
     const entt::registry& reg = things_->registry();
     const Footprint* footprint = reg.valid(building) ? reg.try_get<Footprint>(building) : nullptr;
     const Thing* thing = footprint != nullptr ? reg.try_get<Thing>(building) : nullptr;
@@ -3177,6 +3178,7 @@ void Sim::noteWreck(Entity building) {
     wreck.stuff = made != nullptr ? made->stuff : DefId{};
     wreck.rect = footprint->rect();
     wreck.finished = !reg.all_of<ConstructionSite>(building);
+    wreck.lookOnly = lookOnly;
 
     Event& e = wreck.event;
     e.type = EventType::BuildingWrecked;
@@ -3207,6 +3209,10 @@ void Sim::settleWrecks() {
                                          static_cast<uint64_t>(static_cast<uint32_t>(wreck.rect.minY * 4096 + wreck.rect.minX)) ^
                                          (static_cast<uint64_t>(wreck.rect.level) << 52));
         Rng roll(seed, 0x52554242ULL);
+        if (wreck.lookOnly) {
+            events_.push_back(wreck.event);
+            continue;
+        }
         // RimWorld's filthLeaving: rubble on every cell of the footprint, 1 to 3 layers each.
         if (rubble >= 0) {
             for (int dy = 0; dy < wreck.rect.sizeY; ++dy) {

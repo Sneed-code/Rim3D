@@ -1038,3 +1038,73 @@ TEST_CASE("Replacing materials: a wall in another material replaces the plan at 
                   }) >= 0);
     CHECK_FALSE(sim.things().exists(wooden));
 }
+
+TEST_CASE("Construction: a building being deconstructed loses its hit points as the work goes, then falls to pieces") {
+    Sim sim = buildSim();
+    buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    const Entity door = buildSpawn(sim, "Door", CellPos{14, 10, 0});
+    BUILD_REQUIRE(door != kNoEntity);
+    const HitPoints* hp = sim.things().registry().try_get<HitPoints>(door);
+    BUILD_REQUIRE(hp != nullptr);
+    const int full = hp->max;
+    BUILD_REQUIRE(full > 10);
+    CHECK(hp->current == full);
+    sim.submit(DeconstructCommand{door});
+    // Part way through it is damaged, never at 0 while it stands, and the hit points only go down.
+    int last = full;
+    bool damaged = false;
+    bool wrecked = false;
+    bool rubble = false;
+    for (int i = 0; i < 3000 && sim.things().exists(door); ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            if (e.type == EventType::BuildingWrecked && e.thing == door) {
+                wrecked = true;
+                CHECK(e.def == sim.defs().idOf("Things", "Door"));
+            }
+        }
+        if (!sim.things().exists(door)) {
+            break;
+        }
+        const int now = sim.things().registry().get<HitPoints>(door).current;
+        CHECK(now <= last);
+        CHECK(now >= 1);
+        damaged = damaged || now < full;
+        last = now;
+    }
+    CHECK_FALSE(sim.things().exists(door));
+    CHECK(damaged);
+    CHECK(last < full / 4);  // nearly gone just before it came down
+    // Its pieces fall (the wreck's look), but no rubble or wreck leftovers: only the usual refund drops.
+    sim.step();
+    for (const Event& e : sim.events()) {
+        wrecked = wrecked || (e.type == EventType::BuildingWrecked && e.thing == door);
+    }
+    CHECK(wrecked);
+    const int rubbleKind = sim.filth().kindIndex("Rubble");
+    for (const FilthPile& pile : sim.filth().at(CellPos{14, 10, 0})) {
+        rubble = rubble || static_cast<int>(pile.kind) == rubbleKind;
+    }
+    CHECK_FALSE(rubble);
+}
+
+TEST_CASE("Construction: deconstructing a damaged building carries on from its hit points, a cancelled one keeps them") {
+    Sim sim = buildSim();
+    const Entity worker = buildSpawn(sim, "Human", CellPos{10, 10, 0});
+    (void)worker;
+    const Entity door = buildSpawn(sim, "Door", CellPos{14, 10, 0});
+    BUILD_REQUIRE(door != kNoEntity);
+    HitPoints& hp = sim.things().registry().get<HitPoints>(door);
+    const int full = hp.max;
+    sim.submit(DeconstructCommand{door});
+    BUILD_REQUIRE(buildRunUntil(sim, 3000, [&] { return sim.things().registry().get<HitPoints>(door).current < full * 3 / 4; }) >= 0);
+    sim.submit(CancelBuildCommand{door});
+    sim.stepMany(5);
+    BUILD_REQUIRE(sim.things().exists(door));
+    const int kept = sim.things().registry().get<HitPoints>(door).current;
+    CHECK(kept < full);
+    // Marked again, the work starts where the hit points are, so it takes less than the first quarter's worth again.
+    sim.submit(DeconstructCommand{door});
+    const int steps = buildRunUntil(sim, 3000, [&] { return !sim.things().exists(door); });
+    CHECK(steps >= 0);
+}

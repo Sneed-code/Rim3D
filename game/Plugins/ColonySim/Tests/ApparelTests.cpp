@@ -1223,3 +1223,62 @@ TEST_CASE("Apparel: the hide-gear switch shows in the snapshot, fight gear setti
     sim->step();
     CHECK_FALSE(sim->apparel().gearHidden(pawn));
 }
+
+TEST_CASE("Apparel: Wear from the right-click menu walks over, puts it on, and the outfit leaves it on (forced apparel)") {
+    auto sim = apparelTestSim();
+    const Entity pawn = apparelColonist(*sim, 20, 20);
+    // An outfit that refuses T-shirts, and one lying a few cells away, outside any stockpile.
+    sim->submit(AddOutfitCommand{"No shirts"});
+    sim->step();
+    const uint32_t noShirts = apparelOutfitId(*sim, "No shirts");
+    APPAREL_REQUIRE(noShirts != 0);
+    EditOutfitCommand edit;
+    edit.outfit = noShirts;
+    edit.disallowed = {"Apparel_TShirt"};
+    sim->submit(edit);
+    sim->submit(SetOutfitCommand{pawn, noShirts});
+    sim->step();
+    const Entity shirt = sim->apparel().make(apparelDef(*sim, "Apparel_TShirt"), apparelDef(*sim, "Cloth"), 2, CellPos{26, 20, 0});
+    APPAREL_REQUIRE(shirt != kNoEntity);
+
+    // The menu offers it.
+    const std::vector<JobSystem::WorkHereOption> options = sim->jobs().workHereOptions(pawn, CellPos{26, 20, 0});
+    const auto wear = std::find_if(options.begin(), options.end(), [](const JobSystem::WorkHereOption& o) { return o.task == JobSystem::kWearTask; });
+    APPAREL_REQUIRE(wear != options.end());
+    CHECK(wear->target == shirt);
+    CHECK(wear->targetDef == apparelDef(*sim, "Apparel_TShirt"));
+    // Nothing to wear on an empty cell.
+    CHECK(sim->jobs().workHereOptions(pawn, CellPos{30, 30, 0}).empty());
+
+    sim->submit(PrioritizeWorkCommand{pawn, CellPos{26, 20, 0}, JobSystem::kWearTask});
+    for (int i = 0; i < 400 && !apparelWearing(*sim, pawn, shirt); ++i) {
+        sim->step();
+    }
+    APPAREL_REQUIRE(apparelWearing(*sim, pawn, shirt));
+    CHECK(sim->things().registry().all_of<ForcedWear>(shirt));
+    // The outfit refuses it, but it was the player's order: it stays on.
+    sim->things().registry().get<PawnOutfit>(pawn).nextCheck = 0;
+    for (int i = 0; i < 600; ++i) {
+        sim->step();
+    }
+    CHECK(apparelWearing(*sim, pawn, shirt));
+
+    // A save keeps the order.
+    SaveLoadResult loaded = loadSim(saveSim(*sim), apparelTestDefs());
+    APPAREL_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->things().registry().all_of<ForcedWear>(shirt));
+
+    // Taken off, it is no longer forced, and the outfit is obeyed again.
+    std::string why;
+    CHECK(sim->apparel().takeOff(pawn, shirt, why));
+    CHECK_FALSE(sim->things().registry().all_of<ForcedWear>(shirt));
+
+    // An order with nothing to wear there fails, and says so.
+    sim->submit(PrioritizeWorkCommand{pawn, CellPos{30, 30, 0}, JobSystem::kWearTask});
+    sim->step();
+    int failed = 0;
+    for (const Event& e : sim->events()) {
+        failed += e.type == EventType::CommandFailed ? 1 : 0;
+    }
+    CHECK(failed == 1);
+}
