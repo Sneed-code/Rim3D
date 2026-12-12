@@ -13,6 +13,7 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Components/PointLightComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -498,6 +499,21 @@ void UColonyHudSubsystem::TickMugshotJob(USimSubsystem& Bridge)
 		}
 	}
 	Double.SyncGarmentMorphs();
+	// The double is drawn only into the studio's camera, never on screen, so a body that ticks its pose only when it is
+	// rendered would never pose (and a skeletal mesh with no pose draws nothing): the mannequin body of a colonist with no
+	// MakeHuman body came out black every time (PC 2026-12-11, the smoke's slave Sprocket). Every mesh poses always.
+	{
+		TInlineComponentArray<USkeletalMeshComponent*> Skinned(&Double);
+		for (USkeletalMeshComponent* Skin : Skinned)
+		{
+			Skin->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		}
+		// No MakeHuman body (and the double never has a MetaHuman): the mannequin is the body, so it is shown.
+		if (!Double.GetMakeHumanMesh() && Double.GetBody() && !Double.GetBody()->IsVisible())
+		{
+			Double.GetBody()->SetVisibility(true, false);
+		}
+	}
 	// Standing still, facing ahead: no walk, no turn, no hit layer.
 	if (USimPawnAnimInstance* Anim = Double.GetAnim())
 	{
@@ -596,6 +612,28 @@ void UColonyHudSubsystem::TickMugshotJob(USimSubsystem& Bridge)
 			Forward = Face;
 		}
 	}
+	// What the camera can see of the double: every drawn part's bounds together.
+	FBox Drawn(ForceInit);
+	int32 DrawnParts = 0;
+	for (AActor* Actor : Shown)
+	{
+		TInlineComponentArray<UPrimitiveComponent*> Parts(Actor);
+		for (UPrimitiveComponent* Part : Parts)
+		{
+			if (Part->IsRegistered() && Part->IsVisible() && Cast<UMeshComponent>(Part))
+			{
+				Drawn += Part->Bounds.GetBox();
+				++DrawnParts;
+			}
+		}
+	}
+	// After a blank, framed from the drawn body itself instead of the head bone: the top of it, where the head is.
+	if (MugshotJobTries >= 2 && Drawn.IsValid && Drawn.GetSize().Z > 50.0)
+	{
+		const FVector Centre = Drawn.GetCenter();
+		Head = FVector(Centre.X, Centre.Y, Drawn.Max.Z - 0.065 * Drawn.GetSize().Z);
+		Forward = Double.GetActorForwardVector();
+	}
 	const FVector Eye = Head + Forward * (MugDistance * BodyScale);
 	MugshotCapture->SetWorldLocationAndRotation(Eye, (Head - Eye).Rotation());
 	// The lights stand round the face, the same way for every picture.
@@ -636,7 +674,29 @@ void UColonyHudSubsystem::TickMugshotJob(USimSubsystem& Bridge)
 	if (Filled < 0.2f)
 	{
 		++MugshotJobTries;
-		UE_LOG(LogTemp, Warning, TEXT("Mugshot of %u came out blank (%.0f%% filled), try %d"), MugshotJobKey, Filled * 100.0f, MugshotJobTries);
+		UE_LOG(LogTemp, Warning, TEXT("Mugshot of %u came out blank (%.0f%% filled), try %d: %s, mesh %s %s, head %s (stand %s), %d drawn parts in %s"),
+			MugshotJobKey, Filled * 100.0f, MugshotJobTries, Double.GetMakeHumanMesh() ? TEXT("MakeHuman") : TEXT("mannequin"),
+			Mesh && Mesh->GetSkeletalMeshAsset() ? *Mesh->GetSkeletalMeshAsset()->GetName() : TEXT("none"),
+			Mesh && Mesh->IsVisible() ? TEXT("shown") : TEXT("hidden"), *Head.ToCompactString(), *Spot.ToCompactString(), DrawnParts,
+			*Drawn.ToString());
+		if (MugshotJobTries == 1)
+		{
+			// The blank itself, for looking at later (Saved/Mugshots/blank_<pawn>.png).
+			FTextureRenderTargetResource* Resource = MugshotScratch->GameThread_GetRenderTargetResource();
+			TArray<FColor> Pixels;
+			if (Resource && Resource->ReadPixels(Pixels) && Pixels.Num() == MugSize * MugSize)
+			{
+				for (FColor& P : Pixels)
+				{
+					P.A = 255;
+				}
+				TArray64<uint8> Png;
+				FImageUtils::PNGCompressImageArray(MugSize, MugSize, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
+				const FString Dir = FPaths::ProjectSavedDir() / TEXT("Mugshots");
+				IFileManager::Get().MakeDirectory(*Dir, true);
+				FFileHelper::SaveArrayToFile(Png, *(Dir / FString::Printf(TEXT("blank_%u.png"), MugshotJobKey)));
+			}
+		}
 		if (MugshotJobTries < 6)
 		{
 			MugshotJobReadyAt = Now;  // half a second and again
