@@ -32,7 +32,21 @@ run_one() {
   local t0=$(date +%s)
   "$CODEX" exec --skip-git-repo-check --sandbox workspace-write "${MODEL_ARGS[@]}" -C "$dir" \
     "Read BRIEF.md in this folder and re-rig the machine it describes, start to finish, fully autonomously (nobody will answer questions). The machine is $name; its current files are in src/. Deliver every file the brief lists (the GLB, rig.json, rig_report.json, the previews, contact_sheet.jpg and README.md) and do the self-critique improvement pass." \
-    </dev/null > "$dir/codex.log" 2>&1
+    </dev/null > "$dir/codex.log" 2>&1 &
+  local pid=$!
+  # The run header must say the model we asked for; anything else is stopped at once (sneed 2026-12-12).
+  local i=0 hdr=""
+  while [ $i -lt 90 ] && kill -0 $pid 2>/dev/null; do
+    hdr="$(tr -d '\000' < "$dir/codex.log" 2>/dev/null | grep -a -m1 '^model:' | tr -d '\r')"
+    [ -n "$hdr" ] && break
+    sleep 1; i=$((i + 1))
+  done
+  if [ "$hdr" != "model: $CODEX_MODEL" ]; then
+    kill $pid 2>/dev/null; taskkill //F //T //PID "$(cat /proc/$pid/winpid 2>/dev/null)" >/dev/null 2>&1
+    echo "STOPPED $name: run header '$hdr' is not 'model: $CODEX_MODEL'"
+    return
+  fi
+  wait $pid
   local rc=$?
   echo "end $name $(date +%H:%M:%S) exit $rc min=$(( ($(date +%s) - t0) / 60 )) sheet=$([ -f "$dir/contact_sheet.jpg" ] && echo yes || echo NO) glb=$([ -f "$dir/$name.glb" ] && echo yes || echo NO)"
 }
