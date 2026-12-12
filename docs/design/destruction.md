@@ -32,7 +32,8 @@ Code: `Sim::noteWreck`, `Sim::settleWrecks`, `Construction::leaveWreck`. Tests: 
   material patched by `-run=WetLook` ([wetness.md](wetness.md)) draws a network of cracks from it: the edges of a
   world-space cell pattern about 40 cm across, on the plane the face lies in; more of the cells crack and the cracks widen
   as the damage grows, dark inside; the face greys and dirties a little. Anything else reads 0 and looks as before.
-- **Coming down** (`UWreckSubsystem`, on BuildingWrecked): the building falls apart into broken pieces of its own stuff
+- **Coming down** (`UWreckSubsystem`, on BuildingWrecked): a building with a pre-broken model breaks realistically along
+  its own parts, by material ([breakage.md](breakage.md)). Any other building falls apart into broken pieces of its own stuff
   (the stuff's real surface material, so a granite wall breaks into granite blocks, a wooden one into wood; plain grey
   steel for a building of no stuff), up to 18 a cell for a wall and fewer for low furniture, through its whole height,
   tumbling under Chaos physics onto an invisible floor. Dust bursts out of it and rolls over the rubble (the blast art's
@@ -46,6 +47,5 @@ rubble layers.
 
 ## Later
 
-Pre-fractured meshes (Chaos geometry collections) for the Codex and Fab buildings, so a turret or a bench breaks along
-its own shape; trees that topple when felled or blown over; roofs and upper floors that fall in when their walls go
+Trees that topple when felled or blown over; roofs and upper floors that fall in when their walls go
 (the sim's RoofCollapse already decides it; debris and dust for it); scorch on burnt walls; bullet holes and chips.

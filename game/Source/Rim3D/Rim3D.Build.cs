@@ -41,6 +41,8 @@ public class Rim3D : ModuleRules
 
 		// Ragdoll rest (PawnActor.cpp UpdateRagdollRest): FBodyInstanceCore::ShouldInstanceSimulatingPhysics.
 		PrivateDependencyModuleNames.Add("PhysicsCore");
+		// Realistic breaking: pre-broken models as Chaos geometry collections (docs/design/breakage.md).
+		PrivateDependencyModuleNames.AddRange(new string[] { "GeometryCollectionEngine", "Chaos", "ChaosSolverEngine" });
 		// Live gas-simulation fireballs from the NiagaraFluids plugin's templates (docs/design/blast-draw.md "Simulated fire").
 		PrivateDependencyModuleNames.Add("Niagara");
 	}

@@ -1,6 +1,18 @@
 # Status
 
-Updated 2026-12-10.
+Updated 2026-12-11.
+
+Realistic breaking (sneed, 2026-12-11; Unreal, art steps `break-inside-textures`, `breakables`; `breakage.md`):
+**every building now breaks like the real thing** instead of into grey blocks. Each model is split once, offline in
+Blender, along its own parts (a chair's legs, seat and back; a bed's frame and mattress), and each part is cracked the
+way its material cracks: wood splinters along the grain, stone in curved shells, metal in a few ragged tears, glass in
+shards, electronics at their seams. The cracks show **39 real inside materials** (wood grain and end grain, raw granite,
+torn steel, foam, stuffing, circuit board, porcelain... all free ambientCG photos), tinted to the part. In the game a
+blast first tears the parts apart at their joints, then cracks the parts it reached by how strong their material is
+(a cushion bursts, wood splinters, steel only right by the blast), throws them out, and every break puffs dust in the
+part's own colour, with sparks off metal and arcs off electronics. Walls break as their stuff: stone blocks in courses,
+planks off a timber frame, steel sheet. New buildings get the same by themselves (only new models are redone). New
+smoke test `breakage` pictures every model before and after a blast.
 
 Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 `hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
