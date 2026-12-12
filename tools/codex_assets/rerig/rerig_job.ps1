@@ -6,21 +6,17 @@ $ErrorActionPreference = "Continue"
 $RR = "C:\Users\thill\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex\_rerig"
 $Tools = "$RR\tools"
 function Say($m) { "$(Get-Date -Format 'HH:mm:ss') $m" | Tee-Object -FilePath "$RR\progress.txt" -Append }
-$codex = (Get-Command codex.cmd -ErrorAction SilentlyContinue).Source
-if (-not $codex) { $codex = "$env:APPDATA\npm\codex.cmd" }
-Say "start names=[$Names] codex=$codex version=$(& $codex --version 2>&1)"
-# The model id: the first candidate that answers.
-if (-not $Model) {
-  $probe = "$RR\_probe"; New-Item -ItemType Directory -Force $probe | Out-Null
-  foreach ($m in "gpt-6.3-astra", "gpt-6.3", "astra-6.3", "gpt-6-astra") {
-    $out = $null | & $codex exec --skip-git-repo-check --sandbox read-only -m $m -c 'model_reasoning_effort="medium"' -C $probe "Reply with the single word READY." 2>&1 | Out-String
-    $ok = ($LASTEXITCODE -eq 0) -and ($out -match "READY")
-    Say "probe $m exit=$LASTEXITCODE ok=$ok"
-    Add-Content "$RR\probe.log" "=== $m`n$out"
-    if ($ok) { $Model = $m; break }
-  }
-  if (-not $Model) { Say "no Astra model id answered; see probe.log"; exit 4 }
-}
+# Only the Codex desktop app's bundled CLI (codex-cli 0.177+) offers gpt-6.3-astra on sneed's ChatGPT account; npm's
+# codex-cli 0.169 refuses it. sneed 2026-12-12: run ONLY gpt-6.3-astra, never fall back to another model: stop instead.
+$Required = "gpt-6.3-astra"
+if ($Model -and $Model -ne $Required) { Say "refusing model $($Model): only $Required is allowed"; exit 4 }
+$Model = $Required
+$codex = Get-ChildItem "$env:LOCALAPPDATA\OpenAI\Codex\bin\*\codex.exe" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+if (-not $codex) { Say "no Codex desktop app CLI under $env:LOCALAPPDATA\OpenAI\Codex\bin; stopping"; exit 4 }
+$ver = (& $codex --version 2>&1 | Out-String).Trim()
+Say "start names=[$Names] codex=$codex version=$ver"
+if ($ver -match '(\d+)\.(\d+)\.(\d+)') { $v = [int]$Matches[1] * 10000 + [int]$Matches[2] * 100 + [int]$Matches[3] } else { $v = 0 }
+if ($v -lt 1771) { Say "Codex CLI $ver is older than 0.177.1; stopping"; exit 4 }
 Say "model $Model effort $Effort"
 # Keep everything the job starts (codex, its Blender runs) below normal priority.
 $watch = Start-Job -ScriptBlock {
@@ -36,8 +32,8 @@ $watch = Start-Job -ScriptBlock {
 $bash = "C:\Program Files\Git\bin\bash.exe"
 $env:CODEX_MODEL = $Model; $env:CODEX_EFFORT = $Effort; $env:JOBS = "$Jobs"
 $env:ANIMAL_ART = "C:\Dev\Rim3D\assets\animal_art.json"
-# npm's sh shim next to codex.cmd, for Git bash.
-$env:CODEX = "/c/Users/thill/AppData/Roaming/npm/codex"
+# The same codex.exe, as a Git bash path.
+$env:CODEX = "/" + $codex.Substring(0,1).ToLower() + ($codex.Substring(2) -replace "\\","/")
 & $bash -lc ("/c/Users/thill/OneDrive/Documents/ChatGPT/Models/Rim3D_Codex/_rerig/tools/run_rerig.sh " + $Names) *>> "$RR\run.log"
 $rc = $LASTEXITCODE
 Stop-Job $watch; Remove-Job $watch -Force

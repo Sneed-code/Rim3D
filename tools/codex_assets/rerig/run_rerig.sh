@@ -11,8 +11,9 @@ OUT="${OUT:-/c/Users/thill/OneDrive/Documents/ChatGPT/Models/Rim3D_Codex}"
 RR="$OUT/_rerig"
 JOBS="${JOBS:-3}"
 CODEX="${CODEX:-codex}"
-MODEL_ARGS=()
-[ -n "${CODEX_MODEL:-}" ] && MODEL_ARGS=(-m "$CODEX_MODEL")
+# Only gpt-6.3-astra (sneed 2026-12-12): no default, no fallback; codex exec fails on its own if the CLI refuses it.
+[ "${CODEX_MODEL:-}" = "gpt-6.3-astra" ] || { echo "CODEX_MODEL must be gpt-6.3-astra (got '${CODEX_MODEL:-}')"; exit 4; }
+MODEL_ARGS=(-m "$CODEX_MODEL")
 [ -n "${CODEX_EFFORT:-}" ] && MODEL_ARGS+=(-c "model_reasoning_effort=\"$CODEX_EFFORT\"")
 mkdir -p "$RR/_briefs"
 python "$HERE/make_briefs.py" "$RR/_briefs" "$@" || exit 2
