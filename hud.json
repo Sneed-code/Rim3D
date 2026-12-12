@@ -1,0 +1,96 @@
+{
+	"test": "hud",
+	"status": "fail",
+	"durationSeconds": 212.47656789794564,
+	"errors": [
+		"hud_mugshots: 5 pictures for 6 colonists"
+	],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "1920x1080",
+	"phases": [
+		{
+			"phase": "hud_bar",
+			"frames": 28,
+			"avgFps": 27.141440145843411,
+			"p95FrameMs": 31.753398895263672,
+			"medianGameThreadMs": 5.3552999496459961,
+			"medianRenderThreadMs": 0.0013000000035390258,
+			"medianGpuMs": 5.4173002243041992,
+			"actors": 0,
+			"screenshot": "hud/hud_bar.png"
+		},
+		{
+			"phase": "hud_mugshots",
+			"frames": 25,
+			"avgFps": 24.456069932157344,
+			"p95FrameMs": 63.392498016357422,
+			"medianGameThreadMs": 7.6841998100280762,
+			"medianRenderThreadMs": 0.0017000000225380063,
+			"medianGpuMs": 5.406400203704834,
+			"actors": 0,
+			"screenshot": "hud/hud_mugshots.png"
+		},
+		{
+			"phase": "hud_mugshots_steady",
+			"frames": 30,
+			"avgFps": 29.067415575058806,
+			"p95FrameMs": 49.927398681640625,
+			"medianGameThreadMs": 6.0060000419616699,
+			"medianRenderThreadMs": 0.0013000000035390258,
+			"medianGpuMs": 5.3610000610351562,
+			"actors": 0,
+			"screenshot": "hud/hud_mugshots_steady.png"
+		},
+		{
+			"phase": "hud_mugshots_light5",
+			"frames": 14,
+			"avgFps": 13.93397282497603,
+			"p95FrameMs": 114.122802734375,
+			"medianGameThreadMs": 11.70460033416748,
+			"medianRenderThreadMs": 0.002199999988079071,
+			"medianGpuMs": 5.6261000633239746,
+			"actors": 0,
+			"screenshot": "hud/hud_mugshots_light5.png"
+		},
+		{
+			"phase": "hud_mugshots_light20",
+			"frames": 30,
+			"avgFps": 28.570938689658227,
+			"p95FrameMs": 42.618801116943359,
+			"medianGameThreadMs": 7.1168999671936035,
+			"medianRenderThreadMs": 0.00139999995008111,
+			"medianGpuMs": 5.4106001853942871,
+			"actors": 0,
+			"screenshot": "hud/hud_mugshots_light20.png"
+		},
+		{
+			"phase": "hud_item_labels",
+			"frames": 26,
+			"avgFps": 25.502382361264281,
+			"p95FrameMs": 26.619199752807617,
+			"medianGameThreadMs": 6.916100025177002,
+			"medianRenderThreadMs": 0.0013000000035390258,
+			"medianGpuMs": 5.4067001342773438,
+			"actors": 0,
+			"screenshot": "hud/hud_item_labels.png"
+		},
+		{
+			"phase": "hud_deconstruct",
+			"frames": 71,
+			"avgFps": 34.526947644108716,
+			"p95FrameMs": 37.520500183105469,
+			"medianGameThreadMs": 13.546600341796875,
+			"medianRenderThreadMs": 0.00139999995008111,
+			"medianGpuMs": 5.4857997894287109,
+			"actors": 0,
+			"screenshot": "hud/hud_deconstruct.png"
+		}
+	],
+	"notes": [
+		"hud_bar: 6 colonists, bar drawn 96 frames",
+		"hud_mugshots: 5 pictures, 5 saved, 6 taken so far",
+		"hud_mugshots_steady: 0 retaken in 25 s at 3x",
+		"hud_item_labels: 25 labels",
+		"hud_deconstruct: 26 damage numbers"
+	]
+}
