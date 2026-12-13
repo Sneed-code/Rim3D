@@ -1243,6 +1243,7 @@ void ATitleStage::UpdatePawn()
 		Dress(*Pawns);
 	}
 	DisplayPawn->SyncGarmentMorphs();
+	DisplayPawn->UpdateGarmentBends();
 	// Standing at ease: the idle the animation picks when a body stands still (it breathes and shifts its weight).
 	if (USimPawnAnimInstance* Anim = DisplayPawn->GetAnim())
 	{

@@ -2,6 +2,12 @@
 
 Updated 2026-12-12.
 
+Clothes stay outside the body at bent joints (sneed, 2026-12-12; Unreal, art step `garments-fit`; `clothes-draw.md`
+"Bend shapes"): every MakeHuman garment gets **26 bend shapes** made in Blender (arm down, out, up, forward, across, back;
+thigh forward 45/90/120, out, back; elbow and knee bent, each side) that push the cloth back out where plain skinning sank
+it into the skin, and every pawn on screen blends them from its own joints each frame (`ColonySim/GarmentBends.h`). Works
+for every body type and garment; `Garments.Bends 0` turns it off to compare. PC compile and art steps passed; before/after pictures pending.
+
 Mechs re-rigged by Codex Astra 6.3 (sneed, 2026-12-12; tools `tools/codex_assets/rerig`, `codex-models.md` style briefs):
 the **juggernaut, sentinel and bastion** keep their look, bones and clip timing but get a real mechanical rig: **pistons
 that slide** (barrel and rod on their own bones, 14 to 30 pairs per machine), clean rigid parts, **closed sockets** where
