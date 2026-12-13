@@ -5,8 +5,8 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 - Models still missing or placeholder (sneed 2026-12-06, screenshot 10: "ancient walls... drums harp aren't in"), for the next
   Codex / Neon batch: **AncientWall** (ruins' walls draw as plain grey code boxes; needs a weathered concrete/stone wall
   model or material set: straight, corner, broken end), **Hoopstone** ring (def points at SM_Hoopstone, never made:
-  no Rim3D_Codex folder), and code-built placeholders Wall, Fence, PowerConduit, Bridge/HeavyBridge, Cooler and Vent
-  (Autodoor and Cooler Codex models exist but are not wired). Drum, Harp, Piano, Harpsichord and Telescope **are**
+  no Rim3D_Codex folder), and code-built placeholders Wall, Fence, PowerConduit, Bridge/HeavyBridge and Vent
+  (Autodoor and Cooler now have Neon models, batch 23). Drum, Harp, Piano, Harpsichord and Telescope **are**
   imported on the PC (Generated/Buildings/<Name>, 2026-12-06 check); in game the planned drum shows as a blue box (the
   blueprint ghost) and the locked ones' tiles are faint: check the built drum draws its model, and its light-leather
   tint isn't washing it white. Cargo pods small/medium/large made 2026-12-06 (`tools/codex_assets/CargoPod*.md`).
@@ -113,9 +113,8 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   its model with see-through glass.
 - Codex batch 2/3 moving parts and two left out (2026-11-20): each Codex building is imported as one mesh, so the
   foam/rocketswarm/uranium-slug turret heads, watermill wheel, casket canopy, beacon and scanner dishes, floodlight
-  head and telescope tube don't move yet (the GLBs keep them as separate parts with pivots). The Autodoor model (frame
-  plus two leaves) and the in-wall Cooler model are made but not wired in: doors draw one sliding leaf and the cooler
-  def is a whole wall-height block, so both need a small draw change first. Zeushammer, breach axe, HE mortar shell,
+  head and telescope tube don't move yet (the GLBs keep them as separate parts with pivots). The Codex Autodoor and
+  Cooler models stay unused: Neon ones made to fit the game took their place (batch 23, 2026-12-12). Zeushammer, breach axe, HE mortar shell,
   advanced component and bionic arm were cut off by the Codex usage limit (2026-11-20); rerun after Nov 22 2:38 PM.
 - Daytime exposure above 12 EV makes the engine print a red "lighting is going to be clipped ... r.EyeAdaptation.CachedLightingPreExposure" warning on screen (seen on the character screen, 2026-11-21; the screen now stays under it). Check whether normal daytime play shows it too and set the project's exposure range or that cvar.
 - Neon models (2026-11-22): the minigun's heat tint is too rainbow, the LMG's colours look toy-like and the computer

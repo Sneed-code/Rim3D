@@ -41,6 +41,21 @@ the weekly Gemini allowance and 10% of a 5-hour window, an animated one about 3%
 **Claude Opus 5.5 in Antigravity** has its own, much smaller quota: one revolver job used the whole 5-hour window and
 54% of the week and stopped unfinished. Not usable as an asset worker on this plan.
 
+## Batch 23 (2026-12-12): machine core, autodoor, cooler
+
+sneed asked for three good Neon high assets the game still lacked (no living things). Picked from what is still drawn
+as a stand-in or code boxes in every colony:
+
+- `MechCore` (item): the armoured core taken out of a dead machine (`MechCores.json`), until now the subpersona core's
+  model blown up 3x. One model for all six cores, `visual.scale` by size: drone 0.6, light 0.7, medium 0.85, heavy and
+  breacher 1.0, superheavy 1.2 (0.46 m long at 1.0).
+- `Autodoor`: its own sliding leaf (it borrowed the hand-built colony door's leaf); same size and slide as the door.
+- `Cooler`: the in-wall cooler as a 1 x 0.5 x 3 m wall section (walls join it) with the indoor unit on the cold side
+  (the front, the way it faces) and the exhaust on the hot side; fans `FanCold`, `FanHot` spin while it runs (`Running`
+  loop), and wind down when it stops (`SpinDown`, held). The Codex cooler and autodoor (2026-11-20) stay unused.
+
+Run on the PC with `tools/neon3_test.ps1` (Neon, then the art steps and the buildings smoke in a test clone).
+
 ## AI Studio sounds (sneed's Chrome)
 
 - Works through the Claude in Chrome extension on aistudio.google.com while sneed is signed in (AI Studio use is
