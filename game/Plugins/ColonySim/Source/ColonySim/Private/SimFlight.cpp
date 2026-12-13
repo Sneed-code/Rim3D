@@ -1,6 +1,11 @@
 // Jump packs and flying machines, the Sim's side (docs/design/aircraft.md): the commands, refuelling packs from carried
 // chemfuel, and setting a rider down.
 #include "ColonySim/Aircraft.h"
+#include "ColonySim/Caravans.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Prisoners.h"
+#include "ColonySim/TransportPods.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
@@ -70,6 +75,66 @@ void Sim::putRiderDown(Entity pawn, float x, float y) {
     reg.remove<Perch>(pawn);
     std::string why;
     unstuckPawn(pawn, why);  // onto the nearest clear spot (the cell itself if it is clear)
+}
+
+void Sim::boardedAircraft(Entity pawn) {
+    entt::registry& reg = things_->registry();
+    if (reg.all_of<Worker>(pawn) && !reg.all_of<PlayerControl>(pawn)) {
+        jobs_->interrupt(pawn, "got into a machine");
+    }
+    coverTaker_->leave(pawn);
+    reg.remove<Perch>(pawn);
+}
+
+bool Sim::boardAll(uint32_t id, std::string& error) {
+    const Aircraft* a = aircraft_->find(id);
+    const AircraftSpec* spec = a != nullptr ? aircraft_->spec(a->def) : nullptr;
+    if (spec == nullptr || spec->crewSeats.empty()) {
+        error = "it has no seats to board";
+        return false;
+    }
+    const float reach = spec->mountReach + 6.0f;  // they walk the last few steps to the door
+    const entt::registry& reg = things_->registry();
+    std::vector<std::pair<float, Entity>> near;
+    for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+        (void)colonist;
+        const float dx = pos.x - a->x;
+        const float dy = pos.y - a->y;
+        const float d2 = dx * dx + dy * dy;
+        if (d2 > reach * reach || reg.all_of<PlayerControl>(e) || health_->incapacitated(e) || aircraft_->ridden(e) != nullptr ||
+            parkour_->busy(e) || pawnCarrier_->carrying(e) != kNoEntity || reg.any_of<CaravanMember, PodPassenger, Prisoner>(e)) {
+            continue;
+        }
+        near.emplace_back(d2, e);
+    }
+    std::sort(near.begin(), near.end(), [](const auto& l, const auto& r) {
+        return l.first != r.first ? l.first < r.first : entt::to_integral(l.second) < entt::to_integral(r.second);
+    });
+    int boarded = 0;
+    for (const auto& [d2, e] : near) {
+        (void)d2;
+        // In reach of the door counts: put them by it first, as if they walked there.
+        Position& pos = things_->registry().get<Position>(e);
+        const float dx = pos.x - a->x;
+        const float dy = pos.y - a->y;
+        const float d = std::sqrt(dx * dx + dy * dy);
+        if (d > spec->mountReach * 0.9f && d > 0.001f) {
+            const float k = spec->mountReach * 0.9f / d;
+            pos.x = a->x + dx * k;
+            pos.y = a->y + dy * k;
+        }
+        std::string why;
+        if (!aircraft_->board(id, e, -1, why)) {
+            break;  // full (or it took off)
+        }
+        boardedAircraft(e);
+        ++boarded;
+    }
+    if (boarded == 0) {
+        error = "nobody free near it to get in";
+        return false;
+    }
+    return true;
 }
 
 bool Sim::magFieldUp(Entity pawn) const {
@@ -183,6 +248,20 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
                 break;
             case AircraftAction::Dismount:
                 ok = aircraft_->dismount(air->pawn, error);
+                break;
+            case AircraftAction::Board:
+                if (parkour_->busy(air->pawn) || pawnCarrier_->carrying(air->pawn) != kNoEntity) {
+                    error = "that pawn is busy";
+                    ok = false;
+                } else {
+                    ok = aircraft_->board(air->id, air->pawn, air->tile, error);
+                    if (ok) {
+                        boardedAircraft(air->pawn);
+                    }
+                }
+                break;
+            case AircraftAction::BoardAll:
+                ok = boardAll(air->id, error);
                 break;
             case AircraftAction::Remove:
                 ok = aircraft_->remove(air->id);

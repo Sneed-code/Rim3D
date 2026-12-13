@@ -1,6 +1,19 @@
 # Status
 
-Updated 2026-12-12.
+Updated 2026-12-13.
+
+Heron helicopter, new buggy, two remnant cluster buildings (sneed, 2026-12-13; sim, data, Unreal, models; `aircraft.md`
+"Crew seats", `vehicles.md` "Springs", `neon-assets.md` "Batch 24"): the **Heron**, a transport helicopter (Codex Astra 6.3,
+high effort) that a colonist flies (F) with **eight crew seats**: a **door gunner** on a swing-arm machine gun (RimWorld's
+LMG) who swings onto enemies off his door and fires on his own (or the player aims it from that seat), a co-pilot and six
+passengers. **G** while flying or driving: colonists near it get in; they ride in their seats, do no jobs, and get out
+beside it where the pilot sets it down; nobody jumps out in the air. Sliding doors open on the ground and while people
+ride; folding gear, main and tail rotors. **Shot down**, the crew ride it down and are thrown out hurt, blades and tail
+boom fly off, and the wreck is charred. The **buggy** gets a new Astra model with **real springs**: each wheel rides the
+ground under it on a damped spring (bounce and rebound, bump stops), A-arms swing, shocks shorten, the front hubs steer,
+panels and the light bar fly off when it is wrecked, and a **passenger** rides in the right seat. Two **remnant cluster
+buildings** (Neon high): the **low-shield pylon** and the **defoliator**, with RimWorld's sizes and hit points; their
+effects (the dome, killing plants) are not simulated yet. PC test: `tools/heron_test.ps1`.
 
 Mechs re-rigged by Codex Astra 6.3 (sneed, 2026-12-12; tools `tools/codex_assets/rerig`, `codex-models.md` style briefs):
 the **juggernaut, sentinel and bastion** keep their look, bones and clip timing but get a real mechanical rig: **pistons

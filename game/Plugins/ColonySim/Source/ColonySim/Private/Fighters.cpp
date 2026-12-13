@@ -1,3 +1,4 @@
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/Outland.h"
@@ -610,6 +611,14 @@ void FighterSystem::step() {
         Fighter& f = reg.get<Fighter>(pawn);
         // Walked out past the map's edge or back (outland.md): that system walks it; it fights again once home.
         if (reg.all_of<Outing>(pawn)) {
+            continue;
+        }
+        // Sitting in a machine's crew seat (aircraft.md): the door gun is its only weapon there.
+        if (reg.all_of<Aboard>(pawn)) {
+            if (f.walk != 0 || f.hasSpot) {
+                stop(pawn, f);
+                f.hasSpot = false;
+            }
             continue;
         }
         // The player walks this one (U9), or it can't act: it stops where it is.

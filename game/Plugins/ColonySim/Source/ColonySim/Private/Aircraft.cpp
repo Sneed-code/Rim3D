@@ -140,6 +140,34 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.crashBlastDamage = static_cast<float>(def.number("aircraft.crashBlast.damage", s.crashBlastDamage));
     s.crashBlastType = defs.idOf("DamageTypes", def.text("aircraft.crashBlast.damageDef", "Bomb"));
     s.wreckSeconds = static_cast<int>(def.integer("aircraft.wreckSeconds", s.wreckSeconds));
+    s.crewSeats = airFloats(def, "aircraft.crewSeats");
+    if (s.crewSeats.size() % 3 != 0) {
+        s.crewSeats.clear();
+    }
+    const int crewCount = static_cast<int>(s.crewSeats.size() / 3);
+    s.gunnerSeat = static_cast<int>(def.integer("aircraft.gunnerSeat", -1));
+    if (s.gunnerSeat >= crewCount) {
+        s.gunnerSeat = -1;
+    }
+    s.doorGun = defs.idOf("Things", def.text("aircraft.doorGun"));
+    if (def.count("aircraft.doorMount") == 3) {
+        for (size_t i = 0; i < 3; ++i) {
+            s.doorMount[i] = static_cast<float>(def.numberAt("aircraft.doorMount", i, s.doorMount[i]));
+        }
+    }
+    s.doorYaw = static_cast<float>(def.number("aircraft.doorYaw", s.doorYaw));
+    s.doorArc = std::clamp(static_cast<float>(def.number("aircraft.doorArc", s.doorArc)), 0.0f, 180.0f);
+    s.doorPitchMin = static_cast<float>(def.number("aircraft.doorPitchMin", s.doorPitchMin));
+    s.doorPitchMax = static_cast<float>(def.number("aircraft.doorPitchMax", s.doorPitchMax));
+    s.doorRange = static_cast<float>(def.number("aircraft.doorRange", s.doorRange));
+    s.doorSpread = static_cast<float>(def.number("aircraft.doorSpread", s.doorSpread));
+    s.doorEvery = std::max(1, static_cast<int>(def.integer("aircraft.doorEvery", s.doorEvery)));
+    s.doorBurst = std::max(1, static_cast<int>(def.integer("aircraft.doorBurst", s.doorBurst)));
+    s.doorRest = std::max(0, static_cast<int>(def.integer("aircraft.doorRest", s.doorRest)));
+    s.suspTravel = std::clamp(static_cast<float>(def.number("aircraft.suspTravel", 0.0)), 0.0f, 1.0f);
+    s.track = std::max(0.3f, static_cast<float>(def.number("aircraft.track", s.track)));
+    s.suspHz = std::clamp(static_cast<float>(def.number("aircraft.suspHz", s.suspHz)), 0.3f, 6.0f);
+    s.suspDamping = std::clamp(static_cast<float>(def.number("aircraft.suspDamping", s.suspDamping)), 0.05f, 1.0f);
     if (s.muzzles.size() % 3 != 0) {
         s.muzzles.clear();
     }
@@ -191,8 +219,24 @@ const Aircraft* AircraftSystem::ridden(Entity pawn) const {
         return nullptr;
     }
     for (const Aircraft& a : aircraft_) {
-        if (a.rider == pawn) {
+        if (a.rider == pawn || std::find(a.crew.begin(), a.crew.end(), pawn) != a.crew.end()) {
             return &a;
+        }
+    }
+    return nullptr;
+}
+
+const Aircraft* AircraftSystem::aboard(Entity pawn, int& seat) const {
+    seat = -1;
+    if (pawn == kNoEntity) {
+        return nullptr;
+    }
+    for (const Aircraft& a : aircraft_) {
+        for (size_t i = 0; i < a.crew.size(); ++i) {
+            if (a.crew[i] == pawn) {
+                seat = static_cast<int>(i);
+                return &a;
+            }
         }
     }
     return nullptr;
@@ -242,6 +286,34 @@ void AircraftSystem::seatAt(const Aircraft& a, float& x, float& y, float& z) con
         return;
     }
     bodyPoint(a, s->seat[0], s->seat[1], s->seat[2], x, y, z);
+}
+
+void AircraftSystem::crewSeatAt(const Aircraft& a, int seat, float& x, float& y, float& z) const {
+    const AircraftSpec* s = spec(a.def);
+    if (s == nullptr || seat < 0 || static_cast<size_t>(seat) * 3 + 2 >= s->crewSeats.size()) {
+        seatAt(a, x, y, z);
+        return;
+    }
+    const size_t i = static_cast<size_t>(seat) * 3;
+    bodyPoint(a, s->crewSeats[i], s->crewSeats[i + 1], s->crewSeats[i + 2], x, y, z);
+}
+
+void AircraftSystem::doorGunLine(const Aircraft& a, float& ox, float& oy, float& oz, float& dx, float& dy, float& dz) const {
+    const AircraftSpec* s = spec(a.def);
+    const float mount[3] = {s != nullptr ? s->doorMount[0] : 0.0f, s != nullptr ? s->doorMount[1] : 0.0f, s != nullptr ? s->doorMount[2] : 0.0f};
+    bodyPoint(a, mount[0], mount[1], mount[2], ox, oy, oz);
+    // The gun's way in the body (yaw off the nose, pitch), then through the body's frame like any point.
+    const float yaw = airRad(s != nullptr ? s->doorYaw : 0.0f) + a.doorYaw;
+    const float f = std::cos(yaw) * std::cos(a.doorPitch);
+    const float l = std::sin(yaw) * std::cos(a.doorPitch);
+    const float u = std::sin(a.doorPitch);
+    float tx = 0.0f;
+    float ty = 0.0f;
+    float tz = 0.0f;
+    bodyPoint(a, mount[0] + f, mount[1] + l, mount[2] + u, tx, ty, tz);
+    dx = tx - ox;
+    dy = ty - oy;
+    dz = tz - oz;
 }
 
 // ---- Commands -----------------------------------------------------------------------------------
@@ -376,7 +448,10 @@ bool AircraftSystem::mount(uint32_t id, Entity pawn, std::string& error) {
         error = "that can't be ridden";
         return false;
     }
-    if (a->rider != kNoEntity) {
+    if (a->rider != kNoEntity && a->phase != AircraftPhase::Overturned) {
+        if (!s->crewSeats.empty()) {
+            return board(id, pawn, -1, error);
+        }
         error = "someone is on it already";
         return false;
     }
@@ -446,6 +521,10 @@ void AircraftSystem::letRiderOff(Aircraft& a) {
 }
 
 bool AircraftSystem::dismount(Entity pawn, std::string& error) {
+    int crewSeat = -1;
+    if (aboard(pawn, crewSeat) != nullptr) {
+        return unboard(pawn, error);
+    }
     for (Aircraft& a : aircraft_) {
         if (a.rider != pawn) {
             continue;
@@ -504,6 +583,20 @@ bool AircraftSystem::pilot(Entity pawn, const AircraftInput& input, std::string&
             return true;
         }
     }
+    // The door gunner's hands: its aim and trigger.
+    int seat = -1;
+    if (const Aircraft* on = aboard(pawn, seat); on != nullptr) {
+        Aircraft* a = get(on->id);
+        const AircraftSpec* s = spec(a->def);
+        if (s == nullptr || seat != s->gunnerSeat) {
+            error = "a passenger has no controls";
+            return false;
+        }
+        a->gunnerInput = input;
+        a->gunnerInput.hasAim = input.hasAim && std::isfinite(input.aimX) && std::isfinite(input.aimY) && std::isfinite(input.aimZ);
+        a->gunnerInput.step = now_;
+        return true;
+    }
     error = "that pawn isn't riding";
     return false;
 }
@@ -514,6 +607,7 @@ bool AircraftSystem::remove(uint32_t id) {
             if (aircraft_[i].rider != kNoEntity) {
                 letRiderOff(aircraft_[i]);
             }
+            letCrewOff(aircraft_[i]);
             aircraft_.erase(aircraft_.begin() + static_cast<std::ptrdiff_t>(i));
             return true;
         }
@@ -875,6 +969,7 @@ void AircraftSystem::crash(Aircraft& a) {
         if (a.rider != kNoEntity) {
             throwRiderOff(a, std::sqrt(a.vx * a.vx + a.vy * a.vy));
         }
+        throwCrewOff(a, std::sqrt(a.vx * a.vx + a.vy * a.vy));
         a.vx = a.vy = a.vz = 0.0f;
         a.spin = 0.0f;
         a.firing = false;
@@ -916,6 +1011,9 @@ void AircraftSystem::step(int64_t now) {
         a.gunCooldown = std::max(0, a.gunCooldown - 1);
         a.rocketCooldown = std::max(0, a.rocketCooldown - 1);
         a.firing = false;
+        a.doorFiring = false;
+        a.doorCooldown = std::max(0, a.doorCooldown - 1);
+        crewStep(a, s);
         // A rider who is knocked out, killed or gone falls off.
         if (a.rider != kNoEntity && (!things_.registry().valid(a.rider) || (canRide_ && !canRide_(a.rider)))) {
             letRiderOff(a);
@@ -930,6 +1028,8 @@ void AircraftSystem::step(int64_t now) {
         const float ground = groundAt(a.x, a.y);
         if (s.ground && a.phase != AircraftPhase::Wreck) {
             drive(a, s, now);
+            springs(a, s);
+            doorGunStep(a, s, now);
             if (a.rider != kNoEntity && things_.registry().valid(a.rider)) {
                 if (Position* pos = things_.registry().try_get<Position>(a.rider)) {
                     pos->x = a.x;
@@ -1064,6 +1164,7 @@ void AircraftSystem::step(int64_t now) {
                     }
                     if (a.rider != kNoEntity) {
                         letRiderOff(a);
+                        letCrewOff(a);  // everybody out where the pilot sets it down
                     }
                     a.order = AircraftOrder::Hold;
                     setPhase(a, AircraftPhase::Settling);
@@ -1091,6 +1192,8 @@ void AircraftSystem::step(int64_t now) {
                 a.yaw += airRad(a.spinRoll * 0.3f) * kAirDt;
                 const float g = clearanceGround(a);
                 if (a.z <= g) {
+                    // The crew rode it down: thrown out hurt by how hard it hit.
+                    throwCrewOff(a, std::sqrt(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz) * 0.6f);
                     a.z = g;
                     a.vx = a.vy = a.vz = 0.0f;
                     a.spin = 0.0f;
@@ -1121,6 +1224,7 @@ void AircraftSystem::step(int64_t now) {
                 }
                 break;
         }
+        doorGunStep(a, s, now);
         // The rider sits on the seat wherever the machine goes.
         if (a.rider != kNoEntity && things_.registry().valid(a.rider)) {
             if (Position* pos = things_.registry().try_get<Position>(a.rider)) {
@@ -1165,6 +1269,7 @@ void AircraftSystem::overturn(Aircraft& a, float side) {
     const float speed = std::sqrt(a.vx * a.vx + a.vy * a.vy);
     ++rollovers_;
     throwRiderOff(a, speed);
+    throwCrewOff(a, speed);
     a.spin = 0.0f;
     setPhase(a, AircraftPhase::Overturned);
 }
@@ -1337,8 +1442,8 @@ bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, f
         if (s == nullptr || s->hitSpheres.empty()) {
             continue;
         }
-        if (launcher != kNoEntity && launcher == a.rider) {
-            continue;  // its own guns
+        if (launcher != kNoEntity && (launcher == a.rider || std::find(a.crew.begin(), a.crew.end(), launcher) != a.crew.end())) {
+            continue;  // its own guns (the door gunner's too)
         }
         // A shot that starts inside its body is its own (an empty gunship fires as nobody).
         float bound = 0.0f;
@@ -1432,6 +1537,14 @@ bool AircraftSystem::restore(const AircraftSaved& saved, std::string& error) {
     }
     aircraft_ = std::move(loaded);
     nextId_ = saved.nextId;
+    entt::registry& reg = things_.registry();
+    for (const Aircraft& a : aircraft_) {
+        for (size_t i = 0; i < a.crew.size(); ++i) {
+            if (a.crew[i] != kNoEntity && reg.valid(a.crew[i])) {
+                reg.emplace_or_replace<Aboard>(a.crew[i], Aboard{a.id, static_cast<int>(i)});
+            }
+        }
+    }
     return true;
 }
 
@@ -1464,7 +1577,379 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(a.shotsFired);
         h.add(a.steer);
         h.add(a.roll);
+        h.add(static_cast<uint64_t>(a.crew.size()));
+        for (const Entity c : a.crew) {
+            h.add(static_cast<uint32_t>(entt::to_integral(c)));
+        }
+        h.add(a.doorYaw);
+        h.add(a.doorPitch);
+        h.add(static_cast<int32_t>(a.doorCooldown));
+        for (int i = 0; i < 4; ++i) {
+            h.add(a.susp[i]);
+        }
     }
+}
+
+// ---- Crew seats, the door gun, springs (sneed 2026-12-13) ----------------------------------------
+
+bool AircraftSystem::lowEnoughToStepOff(const Aircraft& a, const AircraftSpec& s) const {
+    const float speed = std::sqrt(a.vx * a.vx + a.vy * a.vy);
+    if (s.ground) {
+        return speed < 2.5f && a.phase != AircraftPhase::Overturned;
+    }
+    if (a.phase == AircraftPhase::Parked || a.phase == AircraftPhase::Spooling || a.phase == AircraftPhase::Settling) {
+        return true;
+    }
+    return a.z - groundAt(a.x, a.y) < 1.5f && speed < 3.0f && a.phase != AircraftPhase::Crashing;
+}
+
+bool AircraftSystem::board(uint32_t id, Entity pawn, int seat, std::string& error) {
+    Aircraft* a = get(id);
+    entt::registry& reg = things_.registry();
+    if (a == nullptr) {
+        error = "no such aircraft";
+        return false;
+    }
+    const AircraftSpec* s = spec(a->def);
+    if (s == nullptr || s->crewSeats.empty()) {
+        error = "it has no seats to board";
+        return false;
+    }
+    if (ridden(pawn) != nullptr) {
+        error = "that pawn is riding already";
+        return false;
+    }
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || (canRide_ && !canRide_(pawn))) {
+        error = "that pawn can't ride";
+        return false;
+    }
+    if (a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck || a->phase == AircraftPhase::Overturned) {
+        error = "it is wrecked";
+        return false;
+    }
+    if (!lowEnoughToStepOff(*a, *s)) {
+        error = "it isn't down to get in";
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const float dx = pos.x - a->x;
+    const float dy = pos.y - a->y;
+    if (dx * dx + dy * dy > s->mountReach * s->mountReach) {
+        error = "too far from it";
+        return false;
+    }
+    const int seats = static_cast<int>(s->crewSeats.size() / 3);
+    a->crew.resize(static_cast<size_t>(seats), kNoEntity);
+    int pick = -1;
+    if (seat >= 0) {
+        if (seat >= seats || a->crew[static_cast<size_t>(seat)] != kNoEntity) {
+            error = "that seat is taken";
+            return false;
+        }
+        pick = seat;
+    } else {
+        if (s->gunnerSeat >= 0 && a->crew[static_cast<size_t>(s->gunnerSeat)] == kNoEntity) {
+            pick = s->gunnerSeat;  // the gun is manned first
+        }
+        for (int i = 0; i < seats && pick < 0; ++i) {
+            if (a->crew[static_cast<size_t>(i)] == kNoEntity) {
+                pick = i;
+            }
+        }
+    }
+    if (pick < 0) {
+        error = "every seat is taken";
+        return false;
+    }
+    a->crew[static_cast<size_t>(pick)] = pawn;
+    reg.emplace_or_replace<Aboard>(pawn, Aboard{a->id, pick});
+    if (pick == s->gunnerSeat) {
+        a->gunnerInput = AircraftInput{};
+        a->doorTarget = kNoEntity;
+        a->doorRetarget = 0;
+    }
+    return true;
+}
+
+bool AircraftSystem::unboard(Entity pawn, std::string& error) {
+    int seat = -1;
+    const Aircraft* on = aboard(pawn, seat);
+    if (on == nullptr) {
+        error = "that pawn isn't aboard";
+        return false;
+    }
+    Aircraft* a = get(on->id);
+    const AircraftSpec* s = spec(a->def);
+    if (s != nullptr && !lowEnoughToStepOff(*a, *s)) {
+        error = "too high or too fast to get out";
+        return false;
+    }
+    letCrewOff(*a, seat);
+    return true;
+}
+
+void AircraftSystem::letCrewOff(Aircraft& a, int only) {
+    const AircraftSpec* s = spec(a.def);
+    entt::registry& reg = things_.registry();
+    for (size_t i = 0; i < a.crew.size(); ++i) {
+        if ((only >= 0 && static_cast<int>(i) != only) || a.crew[i] == kNoEntity) {
+            continue;
+        }
+        const Entity pawn = a.crew[i];
+        a.crew[i] = kNoEntity;
+        if (!reg.valid(pawn)) {
+            continue;
+        }
+        reg.remove<Aboard>(pawn);
+        // Out of the door on the seat's side, a step clear of the body.
+        float f = 0.0f;
+        float l = 1.0f;
+        if (s != nullptr && i * 3 + 2 < s->crewSeats.size()) {
+            f = s->crewSeats[i * 3];
+            l = s->crewSeats[i * 3 + 1];
+        }
+        const float side = l >= 0.0f ? 1.0f : -1.0f;
+        const float half = s != nullptr && s->ground ? s->track * 0.5f : 1.3f;
+        const float out = side * (std::max(std::fabs(l), half) + 1.1f);
+        const float cy = std::cos(a.yaw);
+        const float sy = std::sin(a.yaw);
+        if (dropRider_) {
+            dropRider_(pawn, a.x + f * cy - out * sy, a.y + f * sy + out * cy);
+        }
+    }
+}
+
+void AircraftSystem::throwCrewOff(Aircraft& a, float speed) {
+    entt::registry& reg = things_.registry();
+    const float cy = std::cos(a.yaw);
+    const float sy = std::sin(a.yaw);
+    const AircraftSpec* s = spec(a.def);
+    for (size_t i = 0; i < a.crew.size(); ++i) {
+        const Entity pawn = a.crew[i];
+        if (pawn == kNoEntity) {
+            continue;
+        }
+        a.crew[i] = kNoEntity;
+        if (!reg.valid(pawn)) {
+            continue;
+        }
+        reg.remove<Aboard>(pawn);
+        float f = 0.0f;
+        float l = 1.0f;
+        if (s != nullptr && i * 3 + 2 < s->crewSeats.size()) {
+            f = s->crewSeats[i * 3];
+            l = s->crewSeats[i * 3 + 1];
+        }
+        const float side = l >= 0.0f ? 1.0f : -1.0f;
+        const float out = side * (std::fabs(l) + 1.6f);
+        const float x = a.x + f * cy - out * sy;
+        const float y = a.y + f * sy + out * cy;
+        if (throwRider_) {
+            throwRider_(pawn, x, y, a.x, a.y, speed);
+        } else if (dropRider_) {
+            dropRider_(pawn, x, y);
+        }
+    }
+}
+
+void AircraftSystem::crewStep(Aircraft& a, const AircraftSpec& s) {
+    const size_t seats = s.crewSeats.size() / 3;
+    if (a.crew.size() != seats) {
+        a.crew.resize(seats, kNoEntity);
+    }
+    entt::registry& reg = things_.registry();
+    for (size_t i = 0; i < a.crew.size(); ++i) {
+        const Entity pawn = a.crew[i];
+        if (pawn == kNoEntity) {
+            continue;
+        }
+        if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
+            a.crew[i] = kNoEntity;
+            continue;
+        }
+        // Knocked out or killed aboard: carried on until it is down, then laid out beside it.
+        if (canRide_ && !canRide_(pawn) && lowEnoughToStepOff(a, s)) {
+            letCrewOff(a, static_cast<int>(i));
+            continue;
+        }
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+        crewSeatAt(a, static_cast<int>(i), x, y, z);
+        Position& pos = reg.get<Position>(pawn);
+        pos.x = x;
+        pos.y = y;
+    }
+}
+
+void AircraftSystem::springs(Aircraft& a, const AircraftSpec& s) {
+    if (s.suspTravel <= 0.0f) {
+        return;
+    }
+    // Each wheel rides the ground under it; the body is where the sim's pitch and roll put it. The spring's squeeze
+    // wants to be the gap between the two, and a damped spring gets it there: a bump kicks the wheel up and it settles
+    // back with a little rebound; a dip lets it droop.
+    const float w = 2.0f * 3.14159265f * s.suspHz;
+    const float up = s.suspTravel * 0.6f;
+    const float down = -s.suspTravel * 0.4f;
+    const float cy = std::cos(a.yaw);
+    const float sy = std::sin(a.yaw);
+    const float half = s.wheelBase * 0.5f;
+    const float side = s.track * 0.5f;
+    const float fs[4] = {half, half, -half, -half};
+    const float ls[4] = {side, -side, side, -side};
+    for (int i = 0; i < 4; ++i) {
+        float bx = 0.0f;
+        float by = 0.0f;
+        float bz = 0.0f;
+        bodyPoint(a, fs[i], ls[i], 0.0f, bx, by, bz);
+        const float gx = a.x + fs[i] * cy - ls[i] * sy;
+        const float gy = a.y + fs[i] * sy + ls[i] * cy;
+        float want = std::clamp(groundAt(gx, gy) - bz, down, up);
+        if (a.phase == AircraftPhase::Overturned || a.phase == AircraftPhase::Wreck) {
+            want = down;  // wheels hang at full droop off the ground
+        }
+        const float acc = w * w * (want - a.susp[i]) - 2.0f * s.suspDamping * w * a.suspVel[i];
+        a.suspVel[i] += acc * kAirDt;
+        a.susp[i] += a.suspVel[i] * kAirDt;
+        if (a.susp[i] > up) {
+            a.susp[i] = up;
+            a.suspVel[i] = std::min(0.0f, a.suspVel[i]) * 0.3f;  // the bump stop
+        } else if (a.susp[i] < down) {
+            a.susp[i] = down;
+            a.suspVel[i] = std::max(0.0f, a.suspVel[i]) * 0.3f;
+        }
+    }
+}
+
+void AircraftSystem::doorGunStep(Aircraft& a, const AircraftSpec& s, int64_t now) {
+    if (s.gunnerSeat < 0 || !s.doorGun.valid()) {
+        return;
+    }
+    const Entity gunner = static_cast<size_t>(s.gunnerSeat) < a.crew.size() ? a.crew[static_cast<size_t>(s.gunnerSeat)] : kNoEntity;
+    const float turn = airRad(150.0f) * kAirDt;
+    const bool dead = a.phase == AircraftPhase::Crashing || a.phase == AircraftPhase::Wreck || a.phase == AircraftPhase::Overturned;
+    if (gunner == kNoEntity || dead || (canRide_ && !canRide_(gunner))) {
+        a.doorYaw = airApproach(a.doorYaw, 0.0f, turn);
+        a.doorPitch = airApproach(a.doorPitch, 0.0f, turn);
+        a.doorTarget = kNoEntity;
+        a.doorBurstLeft = 0;
+        return;
+    }
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float oz = 0.0f;
+    bodyPoint(a, s.doorMount[0], s.doorMount[1], s.doorMount[2], ox, oy, oz);
+    const bool player = a.gunnerInput.step >= 0 && now - a.gunnerInput.step <= kAirInputSteps;
+    bool hasPoint = false;
+    bool trigger = false;
+    float tx = 0.0f;
+    float ty = 0.0f;
+    float tz = 0.0f;
+    const entt::registry& reg = things_.registry();
+    const float centre = a.yaw + airRad(s.doorYaw);
+    const float arc = airRad(s.doorArc);
+    if (player) {
+        hasPoint = a.gunnerInput.hasAim;
+        tx = a.gunnerInput.aimX;
+        ty = a.gunnerInput.aimY;
+        tz = a.gunnerInput.aimZ;
+        trigger = a.gunnerInput.fire;
+        a.doorTarget = kNoEntity;
+    } else {
+        // Picks the nearest enemy it can swing onto, once a second (or when its target is gone).
+        if (--a.doorRetarget <= 0 || a.doorTarget == kNoEntity || !reg.valid(a.doorTarget) || !enemy_ || !enemy_(a.faction, a.doorTarget)) {
+            a.doorRetarget = kStepsPerRealSecondAt1x;
+            a.doorTarget = kNoEntity;
+            if (enemy_) {
+                float best = s.doorRange * s.doorRange;
+                std::vector<Entity> pawns;
+                for (const auto [e, pos] : reg.view<const Position>().each()) {
+                    (void)pos;
+                    pawns.push_back(e);
+                }
+                std::sort(pawns.begin(), pawns.end());
+                for (const Entity e : pawns) {
+                    const Position& pos = reg.get<Position>(e);
+                    const float dx = pos.x - ox;
+                    const float dy = pos.y - oy;
+                    const float d2 = dx * dx + dy * dy;
+                    if (d2 >= best || std::fabs(airAngleTo(centre, std::atan2(dy, dx))) > arc || !enemy_(a.faction, e)) {
+                        continue;
+                    }
+                    best = d2;
+                    a.doorTarget = e;
+                }
+            }
+        }
+        if (a.doorTarget != kNoEntity && reg.valid(a.doorTarget) && reg.all_of<Position>(a.doorTarget)) {
+            const Position& pos = reg.get<Position>(a.doorTarget);
+            tx = pos.x;
+            ty = pos.y;
+            tz = groundAt(pos.x, pos.y) + 1.0f;
+            hasPoint = true;
+        }
+    }
+    float wantYaw = 0.0f;
+    float wantPitch = 0.0f;
+    if (hasPoint) {
+        const float dx = tx - ox;
+        const float dy = ty - oy;
+        const float dz = tz - oz;
+        wantYaw = std::clamp(airAngleTo(centre, std::atan2(dy, dx)), -arc, arc);
+        wantPitch = std::clamp(std::atan2(dz, std::max(0.1f, std::sqrt(dx * dx + dy * dy))), airRad(s.doorPitchMin), airRad(s.doorPitchMax));
+    }
+    a.doorYaw = airApproach(a.doorYaw, wantYaw, turn);
+    a.doorPitch = airApproach(a.doorPitch, wantPitch, turn);
+    if (!player) {
+        // Fires once the gun is on (within 4 degrees) and the target is in range.
+        trigger = hasPoint && std::fabs(a.doorYaw - wantYaw) < airRad(4.0f) && std::fabs(a.doorPitch - wantPitch) < airRad(4.0f) &&
+                  (tx - ox) * (tx - ox) + (ty - oy) * (ty - oy) <= s.doorRange * s.doorRange;
+    }
+    if (!trigger || a.doorCooldown > 0) {
+        if (!trigger) {
+            a.doorBurstLeft = 0;
+        }
+        return;
+    }
+    if (a.doorBurstLeft <= 0) {
+        a.doorBurstLeft = s.doorBurst;
+    }
+    --a.doorBurstLeft;
+    // A held trigger (the player) rattles on; the AI rests between bursts.
+    a.doorCooldown = a.doorBurstLeft > 0 || player ? s.doorEvery : s.doorEvery + s.doorRest;
+    a.doorFiring = true;
+    float gx = 0.0f;
+    float gy = 0.0f;
+    float gz = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float dz = 0.0f;
+    doorGunLine(a, gx, gy, gz, dx, dy, dz);
+    const float dist = hasPoint ? std::max(5.0f, std::sqrt((tx - gx) * (tx - gx) + (ty - gy) * (ty - gy) + (tz - gz) * (tz - gz))) : s.doorRange;
+    const CellPos cell{static_cast<int>(std::floor(gx)), static_cast<int>(std::floor(gy)), 0};
+    if (combat_.fireFrom(gunner, s.doorGun, gx, gy, gz, 0, cell, gx + dx * dist, gy + dy * dist, gz + dz * dist, s.doorSpread, rng_) != kNoEntity) {
+        ++a.shotsFired;
+        ++shots_;
+    }
+}
+
+std::vector<Entity> AircraftSystem::releaseCrew(uint32_t id) {
+    std::vector<Entity> out;
+    Aircraft* a = get(id);
+    if (a == nullptr) {
+        return out;
+    }
+    for (Entity& c : a->crew) {
+        if (c != kNoEntity) {
+            if (things_.registry().valid(c)) {
+                things_.registry().remove<Aboard>(c);
+            }
+            out.push_back(c);
+            c = kNoEntity;
+        }
+    }
+    return out;
 }
 
 }  // namespace colony

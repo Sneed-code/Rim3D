@@ -478,6 +478,32 @@ void UProtagonistSubsystem::OnBeforeStep()
 	// sprint key boosts; the mouse only looks round until right mouse is held, which steers the nose to the view and
 	// tips it up or down with it (that is the aim); let go, it levels out and keeps the heading. Left mouse: its minigun
 	// along the nose (the crosshair is drawn on that line).
+	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && Rider->riding != 0 && Rider->ridingSeat >= 0)
+	{
+		// In a crew seat (sneed 2026-12-13): a passenger just rides; the door gunner aims the gun where the view looks
+		// (40 m out along it) and left mouse fires it.
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
+		bool bGunner = false;
+		if (Air)
+		{
+			Air->GetCrewSeat(Controlled, bGunner);
+		}
+		if (bGunner && PC && !Rim3DKeys::AreGameKeysBlocked())
+		{
+			colony::PilotCommand Gun;
+			Gun.pawn = Controlled;
+			const FVector Look = FRotator(Body->GetPitch(), Body->GetYaw(), 0.0).Vector();
+			Gun.hasAim = true;
+			Gun.aimX = Rider->x + static_cast<float>(Look.X) * 40.0f;
+			Gun.aimY = Rider->y + static_cast<float>(Look.Y) * 40.0f;
+			Gun.aimZ = Rider->z + 0.8f + static_cast<float>(Look.Z) * 40.0f;
+			Gun.fire = Rim3DKeys::IsDown(PC, ERim3DAction::Attack);
+			Bridge->Submit(Gun);
+		}
+		++MovesSent;
+		return;
+	}
 	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && Rider->riding != 0)
 	{
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();

@@ -120,6 +120,18 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
     if (!from->aircraft_->depart(aircraftId, wx, wy, error)) {
         return false;
     }
+    // Those already in its crew seats go along first (sneed 2026-12-13: the Heron's passengers), then the free ones
+    // beside it up to its seats.
+    const std::vector<Entity> crew = from->aircraft_->releaseCrew(aircraftId);
+    if (!crew.empty()) {
+        std::vector<std::pair<float, Entity>> all;
+        for (const Entity e : crew) {
+            all.emplace_back(-1.0f, e);
+        }
+        all.insert(all.end(), near.begin(), near.end());
+        all.resize(std::min(all.size(), std::max(crew.size(), static_cast<size_t>(spec->passengers))));
+        near = std::move(all);
+    }
     ShuttleTrip trip;
     trip.fromMap = map;
     trip.to = tile;

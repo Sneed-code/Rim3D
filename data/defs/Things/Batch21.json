@@ -117,11 +117,21 @@
     "damage": 18,
     "damageDef": "Burn"
    },
-   "wreckSeconds": 300
+   "wreckSeconds": 300,
+   "crewSeats": [
+    -0.14,
+    -0.34,
+    0.63
+   ],
+   "suspTravel": 0.32,
+   "track": 1.62,
+   "suspHz": 1.4,
+   "suspDamping": 0.4
   },
   "ours": [
    "everything: RimWorld has no vehicles (sneed 2026-12-06 asset batch)",
-   "driver in the left seat; the passenger seat is drawn but not ridden yet"
+   "driver in the left seat, a passenger in the right (crewSeats; sneed 2026-12-13)",
+   "springs: 0.32 m travel (0.6 up, 0.4 down), 1.62 m track, 1.4 Hz, 40% damping (sneed 2026-12-13, Astra model)"
   ]
  },
  {
@@ -310,7 +320,7 @@
   ],
   "stuffCategories": [
    "Metallic",
-      "Woody",
+   "Woody",
    "Stony"
   ],
   "costStuffCount": 40,

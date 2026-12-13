@@ -133,7 +133,9 @@ struct ThingView {
     bool perched = false;
     HangView hang;
     // Riding a flying machine (docs/design/aircraft.md): its id (0 none); x, y and z are its seat, posture Sit.
+    // `ridingSeat` -1 the pilot's (driver's) seat, else the crew seat (the def's crewSeats) it sits in.
     uint32_t riding = 0;
+    int ridingSeat = -1;
     // A worn jump pack's fuel (aircraft.md "Jump pack"): 0 to 1 of a full tank, -1 without one; `jumpPackJumps` the
     // leaps left in it.
     float jumpPackFuel = -1.0f;
@@ -694,6 +696,13 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    // Crew seats (sneed 2026-12-13): who sits in each (kNoEntity empty), the door gun's turn off its door line and
+    // tilt (radians), whether it fired this step, and each wheel's spring travel (metres up from rest, FL FR BL BR).
+    std::vector<Entity> crew;
+    float doorYaw = 0.0f;
+    float doorPitch = 0.0f;
+    bool doorFiring = false;
+    float susp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 
 struct ShuttleView {

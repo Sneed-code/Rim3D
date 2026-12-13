@@ -1152,7 +1152,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
         ar.value("y", c.y);
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Travel), "the save file has a bad aircraft command");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::BoardAll), "the save file has a bad aircraft command");
         ar.text("def", c.def);
         ar.value("id", c.id);
         ar.value("pawn", c.pawn);
@@ -4626,7 +4626,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
-    ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 4, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -4687,6 +4687,25 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("inFire", a.input.fire);
                 ar.value("inBoost", a.input.boost);
                 ar.value("inStep", a.input.step);
+            }
+            if (ar.sectionVersion() >= 4) {  // crew seats, the door gun and springs (sneed 2026-12-13)
+                ar.list("crew", a.crew, [&](Entity& c) { ar.value("pawn", c); });
+                ar.value("doorYaw", a.doorYaw);
+                ar.value("doorPitch", a.doorPitch);
+                ar.value("doorTarget", a.doorTarget);
+                ar.value("doorRetarget", a.doorRetarget);
+                ar.value("doorCooldown", a.doorCooldown);
+                ar.value("doorBurstLeft", a.doorBurstLeft);
+                ar.value("gunFx", a.gunnerInput.aimX);
+                ar.value("gunFy", a.gunnerInput.aimY);
+                ar.value("gunFz", a.gunnerInput.aimZ);
+                ar.value("gunHasAim", a.gunnerInput.hasAim);
+                ar.value("gunFire", a.gunnerInput.fire);
+                ar.value("gunStep", a.gunnerInput.step);
+                for (int i = 0; i < 4; ++i) {
+                    ar.value(i == 0 ? "susp0" : i == 1 ? "susp1" : i == 2 ? "susp2" : "susp3", a.susp[i]);
+                    ar.value(i == 0 ? "suspV0" : i == 1 ? "suspV1" : i == 2 ? "suspV2" : "suspV3", a.suspVel[i]);
+                }
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");

@@ -41,6 +41,13 @@ the weekly Gemini allowance and 10% of a 5-hour window, an animated one about 3%
 **Claude Opus 5.5 in Antigravity** has its own, much smaller quota: one revolver job used the whole 5-hour window and
 54% of the week and stopped unfinished. Not usable as an asset worker on this plan.
 
+## Batch 24 (2026-12-13): remnant low-shield and defoliator
+
+sneed: two more mech cluster buildings with Neon high (no living things). `MechShieldPylon` (RimWorld's mech low-shield,
+1x1, 200 hp: plinth, spinning crown of three vanes, glowing core; clips Idle, PowerUp, Overload) and `MechDefoliator` (3x3,
+400 hp: armoured housing, spinning sprayer head with four arms, chemical tanks, pump piston; clips Idle, Spray, Shutdown).
+Defs `MechClusterMore.json`. Run on the PC from `neon_mech\`; tested with the Heron in `tools/heron_test.ps1`.
+
 ## AI Studio sounds (sneed's Chrome)
 
 - Works through the Claude in Chrome extension on aistudio.google.com while sneed is signed in (AI Studio use is

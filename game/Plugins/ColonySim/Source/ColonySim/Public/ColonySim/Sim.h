@@ -638,6 +638,10 @@ private:
     void jumpPackStep();
     Entity wornJumpPack(Entity pawn) const;
     void putRiderDown(Entity pawn, float x, float y);
+    // A pawn just took a crew seat (aircraft.md): its job ends and it leaves cover.
+    void boardedAircraft(Entity pawn);
+    // Every free colonist of the player's near the machine gets in, up to its crew seats (AircraftAction::BoardAll).
+    bool boardAll(uint32_t id, std::string& error);
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
     // past 4 m/s, bruised by the fall (docs/design/vehicles.md).
     void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed);

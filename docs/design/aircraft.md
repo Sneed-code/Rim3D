@@ -113,6 +113,32 @@ out), its ring the sim's spread there, opening as the barrels heat, with an arc 
 field; Ctrl+P a hostile kestrel comes from beyond the targets. (New targets moved from K to Home; the battle scene's new
 battle moved from K to End.)
 
+## Crew seats and the door gunner (sneed 2026-12-13: the Heron)
+
+`Helicopter_Heron` (Aircraft.json, ours: RimWorld has no helicopters; Codex Astra 6.3 model, `tools/codex_assets/astra`):
+a utility helicopter flown like the skyrider (fan-borne only, `tiltRate` 0, 35 m/s, boost 50) with **crew seats** past the
+pilot's: `crewSeats` (triples, forward/left/up), `gunnerSeat` (index), the door gun (`doorGun` RimWorld's LMG and its burst
+and cooldown, `doorMount`, `doorYaw` 90 = out of the left door, `doorArc` 75, pitch -60..15, `doorRange` 40, ours).
+
+- **Boarding** (`AircraftSystem::board`, `AircraftAction::Board` with the seat in `tile`, -1 the gunner's if free, then
+  any; Mount with the pilot's seat taken boards too; `BoardAll`: every free colonist within mountReach + 6 m gets in, nearest
+  first). Only on the ground or hovering under 1.5 m slower than 3 m/s (a ground vehicle under 2.5 m/s), within reach.
+- **Aboard** (component `Aboard`): no jobs, no fighting (JobSystem and Fighters skip them), their position follows the seat;
+  the snapshot sits them there (`ridingSeat`), the gunner facing along his gun. Downed or killed aboard, they ride on until it
+  is down, then are laid beside it.
+- **Out**: Dismount by a crew member works only on the ground (the same rule); the pilot setting it down lets everyone out
+  by the doors (the seat's side). A trip to another tile takes them along first (`releaseCrew`).
+- **Door gun** (`doorGunStep`): a player in the gunner's seat aims it with PilotCommand (the view's line, 40 m out) and
+  fires with the trigger; anyone else picks the nearest enemy inside the arc and range once a second, swings at 150°/s
+  and fires bursts once on (4°). It never fires through the cabin (the arc).
+- **Shot down**: the crew ride it down and are thrown clear when it hits (hurt by 0.6 of the impact speed); a ground
+  vehicle wrecked or rolled throws its passenger like its driver.
+- Saved in section `aircraft` version 4; hashed.
+- **Unreal** (`assets/aircraft.json`): roles `slide` (doors, open on the ground or with crew in), `doorYaw`/`doorPitch`,
+  `blur` (the rotor disc at speed), `break` (blades, tail boom, panels: knocked off and flung free when it goes down, then
+  lie on the ground), and the wreck gets the char overlay. Crew are seated by `GetRiderSeat` (feet on the floor, hands on
+  the knees or the gun's grips). **G** (BoardAll) while flying or driving; E gets a crew member out.
+
 ## Not yet
 
 Building or buying machines, AI pilots for raiders' drones, landing pads as buildings, damage to parts (a shot-off

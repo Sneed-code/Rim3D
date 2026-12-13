@@ -1,0 +1,128 @@
+[
+ {
+  "defName": "MechShieldPylon",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/MechShieldPylon/SM_MechShieldPylon.SM_MechShieldPylon",
+   "moving": {
+    "anims": "MechShieldPylon",
+    "parts": [
+     {
+      "part": "Crown",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechShieldPylon_Crown/SM_MechShieldPylon_Crown.SM_MechShieldPylon_Crown"
+     },
+     {
+      "part": "Vane1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechShieldPylon_Vane1/SM_MechShieldPylon_Vane1.SM_MechShieldPylon_Vane1"
+     },
+     {
+      "part": "Vane2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechShieldPylon_Vane2/SM_MechShieldPylon_Vane2.SM_MechShieldPylon_Vane2"
+     },
+     {
+      "part": "Vane3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechShieldPylon_Vane3/SM_MechShieldPylon_Vane3.SM_MechShieldPylon_Vane3"
+     },
+     {
+      "part": "Core",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechShieldPylon_Core/SM_MechShieldPylon_Core.SM_MechShieldPylon_Core"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Idle",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "remnant low-shield",
+  "source": "RimWorld wiki",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "low shield: a 20-cell dome that stops ground-level shots coming in from outside (those inside fire out); explosive shots burst on its edge; an EMP hit drops it for 1080 ticks; every 10 days it goes down for a day to recharge; mortars, bombardment and air fire pass"
+  },
+  "unverified": [],
+  "ours": [
+   "warCluster: comes with remnant clusters; the dome is not simulated yet (BACKLOG)",
+   "visual: Neon high model (sneed 2026-12-13)"
+  ],
+  "note": "Wiki-checked 2026-12-13 (Mech low-shield): 1x1, 200 hp, 0% flammable, shield radius 20. Not buildable (Neon model: armoured plinth, spinning emitter crown, glowing core)."
+ },
+ {
+  "defName": "MechDefoliator",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator/SM_MechDefoliator.SM_MechDefoliator",
+   "moving": {
+    "anims": "MechDefoliator",
+    "parts": [
+     {
+      "part": "Head",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator_Head/SM_MechDefoliator_Head.SM_MechDefoliator_Head"
+     },
+     {
+      "part": "Arm1",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator_Arm1/SM_MechDefoliator_Arm1.SM_MechDefoliator_Arm1"
+     },
+     {
+      "part": "Arm2",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator_Arm2/SM_MechDefoliator_Arm2.SM_MechDefoliator_Arm2"
+     },
+     {
+      "part": "Arm3",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator_Arm3/SM_MechDefoliator_Arm3.SM_MechDefoliator_Arm3"
+     },
+     {
+      "part": "Arm4",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator_Arm4/SM_MechDefoliator_Arm4.SM_MechDefoliator_Arm4"
+     },
+     {
+      "part": "Piston",
+      "mesh": "/Game/Rim3D/Generated/Buildings/MechDefoliator_Piston/SM_MechDefoliator_Piston.SM_MechDefoliator_Piston"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Spray",
+      "when": "always",
+      "loop": true
+     }
+    ]
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "defoliator",
+  "source": "RimWorld wiki",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 400,
+   "flammability": 0.0,
+   "workToBuild": 1
+  },
+  "warCluster": {
+   "effect": "kills every plant (not animals) within 18 cells, growing to 40 after 6 days and 100 after 20; destroyed, it bursts in a 9-cell EMP blast after 240 ticks"
+  },
+  "unverified": [],
+  "ours": [
+   "warCluster: comes with remnant clusters; killing plants and the EMP burst are not simulated yet (BACKLOG)",
+   "visual: Neon high model (sneed 2026-12-13)"
+  ],
+  "note": "Wiki-checked 2026-12-13: 3x3, 400 hp, 0% flammable, plant-kill radius 18 -> 40 (6 days) -> 100 (20 days). Not buildable (Neon model: armoured housing, spinning sprayer head, chemical tanks, pump)."
+ }
+]

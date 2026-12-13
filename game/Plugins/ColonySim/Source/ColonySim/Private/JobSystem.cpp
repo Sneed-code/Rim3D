@@ -1,3 +1,4 @@
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Outland.h"
 
@@ -1219,7 +1220,7 @@ void JobSystem::step() {
         }
         // It walks off the map with its caravan (W4), or to its transport pod: that system walks it.
         // Or out past the map's edge, walked there and back (outland.md), or standing out there.
-        if (reg.all_of<CaravanMember>(pawn) || reg.all_of<PodPassenger>(pawn) || reg.all_of<Outing>(pawn) ||
+        if (reg.all_of<CaravanMember>(pawn) || reg.all_of<PodPassenger>(pawn) || reg.all_of<Outing>(pawn) || reg.all_of<Aboard>(pawn) ||
             !map_.inBounds(cellOf(reg.get<Position>(pawn)))) {
             continue;
         }

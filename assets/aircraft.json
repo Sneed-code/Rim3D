@@ -1,5 +1,5 @@
 {
-  "comment": "How the flying machines are drawn (docs/design/aircraft.md), read by UAircraftSubsystem at start and on F6. 'art' is the prepped model's name (the body SM_<art>, each part SM_<art>_<part>, assets/codex_art.json). The model frame is Unreal's as imported (cm): the brief has the nose at Blender -Y, which is Unreal +Y, so 'noseYaw' -90 turns it to +X. A part's pivot comes from 'pivotCm' here or else from the prep's assets/raw/codex/<art>/<art>_info.json. Roles: tilt (rest = hover, full = cruise, degrees about 'axis', plus 'lean' degrees per m/s forward), spin ('rpm' at full spin, about its own axis), gear (rest = down, full = up), yaw (the turret's aim), pitch (the gun's), barrels (spin while firing), steer (a ground machine's front wheels and bars: the sim's steer angle times 'full', default 1), wheel (rolls with the sim's wheel turn, about the axle). 'parent' hangs a part on another (its pivot moves with it). All numbers are ours.",
+  "comment": "How the flying machines are drawn (docs/design/aircraft.md), read by UAircraftSubsystem at start and on F6. 'art' is the prepped model's name (the body SM_<art>, each part SM_<art>_<part>, assets/codex_art.json). The model frame is Unreal's as imported (cm): the brief has the nose at Blender -Y, which is Unreal +Y, so 'noseYaw' -90 turns it to +X. A part's pivot comes from 'pivotCm' here or else from the prep's assets/raw/codex/<art>/<art>_info.json. Roles: tilt (rest = hover, full = cruise, degrees about 'axis', plus 'lean' degrees per m/s forward), spin ('rpm' at full spin, about its own axis), gear (rest = down, full = up), yaw (the turret's aim), pitch (the gun's), barrels (spin while firing), steer (a ground machine's front wheels and bars: the sim's steer angle times 'full', default 1), wheel (rolls with the sim's wheel turn, about the axle). 'parent' hangs a part on another (its pivot moves with it). All numbers are ours. Ground springs and crews (sneed 2026-12-13): susp (moves up by the sim's spring travel at wheel 'corner', 0 FL 1 FR 2 BL 3 BR, times 'full'), steerSusp (a front hub: steered and on its spring), wheelSusp (a rear wheel: rolling and on its spring), arm (a suspension arm swinging on its hinge as its wheel rises, 'lengthCm' hinge to joint, 'full' -1 for the other way), slide (a sliding door: 'moveCm' open, open on the ground and while anyone rides in the cabin), doorYaw and doorPitch (the door gun's mount and gun), blur (a rotor blur disc shown only at speed, turning at 'rpm'), break (knocked off and flung free when the machine is shot down; the wreck is then charred).",
   "aircraft": {
     "Gunship_Kestrel": {
       "art": "Gunship_Kestrel",
@@ -71,7 +71,13 @@
       "dust": {"fromHeightM": 16, "perSecond": 60, "radiusM": 9}
     },
     "Vehicle_Motorcycle": {
-      "art": "Vehicle_Motorcycle", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [2.2, 0.85, 1.25], "muzzlesCm": [], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1}, "note": "Axes from the Neon rig.json (Blender axes turned into Unreal's: Y flipped and negated for the mirror): fork turns about the 27 degree raked steering axis; kickstand swings 96 degrees about its own tilted hinge. The model has no separate ForkLower (the lower legs are part of Fork).",
+      "art": "Vehicle_Motorcycle",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [2.2, 0.85, 1.25],
+      "muzzlesCm": [],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "note": "Axes from the Neon rig.json (Blender axes turned into Unreal's: Y flipped and negated for the mirror): fork turns about the 27 degree raked steering axis; kickstand swings 96 degrees about its own tilted hinge. The model has no separate ForkLower (the lower legs are part of Fork).",
       "parts": [
         {"name": "Fork", "role": "steer", "axis": [0, -0.454, 0.891], "full": 0.8},
         {"name": "WheelF", "parent": "Fork", "role": "wheel", "axis": [-1, 0, 0]},
@@ -82,24 +88,56 @@
       ]
     },
     "Vehicle_Buggy": {
-      "art": "Vehicle_Buggy", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [3.4, 1.9, 1.65], "muzzlesCm": [], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "art": "Vehicle_Buggy",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [3.4, 1.9, 1.65],
+      "muzzlesCm": [],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
       "parts": [
         {"name": "SteeringWheel", "role": "steer", "axis": [0, 1, 0], "full": -6},
-        {"name": "SteerFL", "role": "steer", "axis": [0, 0, 1]},
-        {"name": "SteerFR", "role": "steer", "axis": [0, 0, 1]},
-        {"name": "WheelFL", "parent": "SteerFL", "role": "wheel", "axis": [-1, 0, 0]},
-        {"name": "WheelFR", "parent": "SteerFR", "role": "wheel", "axis": [-1, 0, 0]},
-        {"name": "WheelBL", "role": "wheel", "axis": [-1, 0, 0]},
-        {"name": "WheelBR", "role": "wheel", "axis": [-1, 0, 0]},
-        {"name": "ShockFL", "parent": "SteerFL", "role": "fixed"},
-        {"name": "ShockFR", "parent": "SteerFR", "role": "fixed"},
-        {"name": "ShockBL", "role": "fixed"},
-        {"name": "ShockBR", "role": "fixed"},
-        {"name": "Fan", "role": "spin", "axis": [0, 1, 0], "rpm": 1800}
+        {"name": "ArmUpperFL", "role": "arm", "corner": 0, "axis": [0, 1, 0], "lengthCm": 38, "full": 1},
+        {"name": "ArmLowerFL", "role": "arm", "corner": 0, "axis": [0, 1, 0], "lengthCm": 45, "full": 1},
+        {"name": "HubFL", "role": "steerSusp", "corner": 0, "axis": [0, 0, 1]},
+        {"name": "WheelFL", "parent": "HubFL", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "TieRodFL", "role": "susp", "corner": 0, "full": 0.6},
+        {"name": "ShockShaftFL", "role": "susp", "corner": 0, "full": 0.8},
+        {"name": "ArmUpperFR", "role": "arm", "corner": 1, "axis": [0, 1, 0], "lengthCm": 38, "full": -1},
+        {"name": "ArmLowerFR", "role": "arm", "corner": 1, "axis": [0, 1, 0], "lengthCm": 45, "full": -1},
+        {"name": "HubFR", "role": "steerSusp", "corner": 1, "axis": [0, 0, 1]},
+        {"name": "WheelFR", "parent": "HubFR", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "TieRodFR", "role": "susp", "corner": 1, "full": 0.6},
+        {"name": "ShockShaftFR", "role": "susp", "corner": 1, "full": 0.8},
+        {"name": "ArmTrailBL", "role": "arm", "corner": 2, "axis": [1, 0, 0], "lengthCm": 70},
+        {"name": "HubBL", "role": "susp", "corner": 2},
+        {"name": "WheelBL", "role": "wheelSusp", "corner": 2, "axis": [-1, 0, 0]},
+        {"name": "ShockShaftBL", "role": "susp", "corner": 2, "full": 0.8},
+        {"name": "ArmTrailBR", "role": "arm", "corner": 3, "axis": [1, 0, 0], "lengthCm": 70},
+        {"name": "HubBR", "role": "susp", "corner": 3},
+        {"name": "WheelBR", "role": "wheelSusp", "corner": 3, "axis": [-1, 0, 0]},
+        {"name": "ShockShaftBR", "role": "susp", "corner": 3, "full": 0.8},
+        {"name": "ShockBodyFL", "role": "fixed"},
+        {"name": "ShockBodyFR", "role": "fixed"},
+        {"name": "ShockBodyBL", "role": "fixed"},
+        {"name": "ShockBodyBR", "role": "fixed"},
+        {"name": "Fan", "role": "spin", "axis": [0, 1, 0], "rpm": 1800},
+        {"name": "PanelBonnet", "role": "break"},
+        {"name": "PanelSideL", "role": "break"},
+        {"name": "PanelSideR", "role": "break"},
+        {"name": "LightBar", "role": "break"},
+        {"name": "SpareTyre", "role": "break"},
+        {"name": "JerryCan1", "role": "break"},
+        {"name": "JerryCan2", "role": "break"},
+        {"name": "BullBar", "role": "break"}
       ]
     },
     "Vehicle_Technical": {
-      "art": "Vehicle_Technical", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [5.1, 2.0, 2.7], "muzzlesCm": [[0, -121.7, 222.5]], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "art": "Vehicle_Technical",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [5.1, 2.0, 2.7],
+      "muzzlesCm": [[0, -121.7, 222.5]],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
       "parts": [
         {"name": "SteeringWheel", "role": "steer", "axis": [0, 1, 0], "full": -6},
         {"name": "SteerFL", "role": "steer", "axis": [0, 0, 1]},
@@ -111,6 +149,33 @@
         {"name": "Turret", "role": "yaw", "axis": [0, 0, 1]},
         {"name": "Gun", "parent": "Turret", "role": "pitch", "axis": [1, 0, 0]},
         {"name": "Barrel", "parent": "Gun", "role": "fixed"}
+      ]
+    },
+    "Helicopter_Heron": {
+      "art": "Helicopter_Heron",
+      "noseYaw": -90,
+      "groundLiftCm": 0,
+      "boxSizeM": [13.0, 2.6, 3.9],
+      "muzzlesCm": [[110, 90, 175]],
+      "dust": {"fromHeightM": 20, "perSecond": 70, "radiusM": 10},
+      "parts": [
+        {"name": "MainRotor", "role": "spin", "axis": [0, 0, 1], "rpm": 300},
+        {"name": "Blade1", "parent": "MainRotor", "role": "break"},
+        {"name": "Blade2", "parent": "MainRotor", "role": "break"},
+        {"name": "Blade3", "parent": "MainRotor", "role": "break"},
+        {"name": "Blade4", "parent": "MainRotor", "role": "break"},
+        {"name": "MainRotorBlur", "parent": "MainRotor", "role": "blur", "axis": [0, 0, 1], "rpm": 0},
+        {"name": "TailBoom", "role": "break"},
+        {"name": "TailRotorHub", "parent": "TailBoom", "role": "spin", "axis": [1, 0, 0], "rpm": 1500},
+        {"name": "DoorL", "role": "slide", "moveCm": [0, -130, 0]},
+        {"name": "DoorR", "role": "slide", "moveCm": [0, -130, 0]},
+        {"name": "GearNose", "role": "gear", "axis": [1, 0, 0], "rest": 0, "full": -100},
+        {"name": "GearDoorNose", "role": "gear", "axis": [0, 1, 0], "rest": 0, "full": 0},
+        {"name": "GearL", "role": "gear", "axis": [0, 1, 0], "rest": 0, "full": 90},
+        {"name": "GearR", "role": "gear", "axis": [0, 1, 0], "rest": 0, "full": -90},
+        {"name": "GunMount", "role": "doorYaw", "axis": [0, 0, 1]},
+        {"name": "Gun", "parent": "GunMount", "role": "doorPitch", "axis": [0, 1, 0]},
+        {"name": "Searchlight", "role": "fixed"}
       ]
     }
   }
