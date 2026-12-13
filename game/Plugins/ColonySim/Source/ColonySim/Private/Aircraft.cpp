@@ -78,6 +78,7 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.rollG = std::max(0.1f, static_cast<float>(def.number("aircraft.rollG", s.rollG)));
     s.reverseSpeed = static_cast<float>(def.number("aircraft.reverseSpeed", s.reverseSpeed));
     s.lean = def.flag("aircraft.lean");
+    s.walker = s.ground && def.flag("aircraft.walker");
     s.maxLean = std::clamp(static_cast<float>(def.number("aircraft.maxLean", s.maxLean)), 0.0f, 70.0f);
     s.parkRoll = std::clamp(static_cast<float>(def.number("aircraft.parkRoll", s.parkRoll)), -30.0f, 30.0f);
     s.brake = std::max(0.5f, static_cast<float>(def.number("aircraft.brake", s.brake)));
@@ -1196,6 +1197,10 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     }
     // The rider's hands, if fresh.
     const bool fresh = a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
+    if (s.walker) {
+        walk(a, s, fresh, speed);
+        return;
+    }
     const float fx = fresh ? a.input.fx : 0.0f;
     const float fy = fresh ? a.input.fy : 0.0f;
     const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
@@ -1305,15 +1310,82 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
     // The engine: idling with a rider on, revving with the throttle, off without one.
     a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
-    if (s.groundGun) {
-        // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
-        const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
-        const float lookPitch = fresh ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
-        a.turretYaw = airApproach(a.turretYaw, lookYaw, airRad(120.0f) * kAirDt);
-        a.aimPitch = airApproach(a.aimPitch, lookPitch, 60.0f * kAirDt);
-        a.gunPitch = airRad(a.aimPitch - a.pitch);
-        riderGun(a, s, fresh && a.input.fire);
+    groundTurret(a, s, fresh);
+    if (a.rider == kNoEntity && a.phase == AircraftPhase::Flying) {
+        setPhase(a, AircraftPhase::Parked);
     }
+}
+
+void AircraftSystem::groundTurret(Aircraft& a, const AircraftSpec& s, bool fresh) {
+    if (!s.groundGun) {
+        return;
+    }
+    // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
+    const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
+    const float lookPitch = fresh ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
+    a.turretYaw = airApproach(a.turretYaw, lookYaw, airRad(120.0f) * kAirDt);
+    a.aimPitch = airApproach(a.aimPitch, lookPitch, 60.0f * kAirDt);
+    a.gunPitch = airRad(a.aimPitch - a.pitch);
+    riderGun(a, s, fresh && a.input.fire);
+}
+
+// A walker's legs (the Goliath): turns on the spot toward the way wanted, walks once it faces it, never tips over.
+void AircraftSystem::walk(Aircraft& a, const AircraftSpec& s, bool fresh, float speed) {
+    const float fx = fresh ? a.input.fx : 0.0f;
+    const float fy = fresh ? a.input.fy : 0.0f;
+    const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
+    const float most = airRad(s.turnRate);
+    float wantSpeed = 0.0f;
+    float wantTurn = 0.0f;
+    if (throttle > 0.1f) {
+        const float off = airAngleTo(a.yaw, std::atan2(fy, fx));
+        wantTurn = std::clamp(off * 2.0f, -most, most);
+        // Full stride facing the way, none 60 degrees or more off it (it turns on the spot first).
+        const float facing = std::cos(off);
+        const float top = a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+        wantSpeed = facing > 0.5f ? throttle * top * (facing - 0.5f) * 2.0f : 0.0f;
+    } else if (fresh && s.groundGun && a.input.steer) {
+        // Standing, looking past where the guns turn: the body turns after the look.
+        const float off = airAngleTo(a.yaw, a.input.steerYaw);
+        const float reach = airRad(s.turretYawMax) * 0.8f;
+        if (std::fabs(off) > reach) {
+            wantTurn = std::clamp((off - (off > 0.0f ? reach : -reach)) * 2.0f, -most, most);
+        }
+    }
+    a.steer = airApproach(a.steer, wantTurn, most * 2.0f * kAirDt);
+    speed = airApproach(speed, wantSpeed, (wantSpeed > speed ? s.accel : s.brake) * kAirDt);
+    a.yaw += a.steer * kAirDt;
+    if (a.yaw > kAirPi) {
+        a.yaw -= 2.0f * kAirPi;
+    } else if (a.yaw < -kAirPi) {
+        a.yaw += 2.0f * kAirPi;
+    }
+    const float cy = std::cos(a.yaw);
+    const float sy = std::sin(a.yaw);
+    // Its legs keep it level; the body leans a little with the slope along it.
+    const float half = s.wheelBase * 0.5f;
+    const float along = std::clamp(groundAt(a.x + cy * half, a.y + sy * half) - groundAt(a.x - cy * half, a.y - sy * half), -0.8f, 0.8f);
+    a.roll = airApproach(a.roll, 0.0f, 30.0f * kAirDt);
+    a.pitch = airApproach(a.pitch, 0.5f * airDeg(std::atan2(along, s.wheelBase)), 30.0f * kAirDt);
+    const float g0 = groundAt(a.x, a.y);
+    const float nx = a.x + cy * speed * kAirDt;
+    const float ny = a.y + sy * speed * kAirDt;
+    const float ahead = speed >= 0.0f ? 1.0f : -1.0f;
+    const float gAhead = groundAt(nx + cy * ahead * half, ny + sy * ahead * half);
+    const bool offMap = boundW_ > 0.0f && (nx < 1.0f || ny < 1.0f || nx > boundW_ - 1.0f || ny > boundH_ - 1.0f);
+    if (offMap || gAhead - g0 > s.stepUp) {
+        speed = 0.0f;  // a wall or a cliff stops its stride; it doesn't crash into it
+    } else {
+        a.x = nx;
+        a.y = ny;
+    }
+    a.z = groundAt(a.x, a.y);
+    a.vx = cy * speed;
+    a.vy = sy * speed;
+    a.vz = 0.0f;
+    a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
+    a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
+    groundTurret(a, s, fresh);
     if (a.rider == kNoEntity && a.phase == AircraftPhase::Flying) {
         setPhase(a, AircraftPhase::Parked);
     }

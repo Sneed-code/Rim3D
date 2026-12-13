@@ -422,6 +422,35 @@
       ]
     },
     {
+      "name": "goliath-copy",
+      "what": "Copy sneed's Goliath mech files (D:\\AI2\\Models\\PilotMech\\Warden_Sprint) into assets/raw/goliath",
+      "inputs": ["tools/goliath_copy.py"],
+      "makes": ["assets/raw/goliath/Warden_Motion.fbx"],
+      "run": [{"python": ["tools/goliath_copy.py"]}]
+    },
+    {
+      "name": "goliath-prep",
+      "what": "Turn the Goliath mech into game files in Blender (its 44 clips, 4K maps, burnt wreck pieces; a few minutes)",
+      "after": ["goliath-copy"],
+      "inputs": ["tools/goliath_prep.py"],
+      "raw": ["assets/raw/goliath"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/codex/Mech_Goliath/Mech_Goliath.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/goliath_prep.py", "--", "assets/raw/goliath", "assets/raw/codex/Mech_Goliath"]}]
+    },
+    {
+      "name": "goliath-art",
+      "what": "The Goliath mech: its body and clips, and its wreck pieces",
+      "after": ["goliath-prep"],
+      "inputs": ["assets/goliath_art.json"],
+      "raw": ["assets/raw/codex/Mech_Goliath"],
+      "makes": ["game/Content/Rim3D/Generated/Animals/Mech_Goliath"],
+      "run": [
+        {"commandlet": "AnimalArt", "args": ["-List=assets/goliath_art.json", "-nullrhi"]},
+        {"commandlet": "GunArt", "args": ["-List=assets/goliath_art.json", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "codex-art",
       "what": "Codex buildings, items and weapons",
       "inputs": ["assets/codex_art.json"],

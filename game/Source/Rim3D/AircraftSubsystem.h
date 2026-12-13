@@ -14,6 +14,9 @@ class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
+class UPrimitiveComponent;
 namespace colony { struct AircraftView; }
 
 /**
@@ -56,6 +59,17 @@ public:
 	/** A drawn part's angle (degrees) by name, e.g. "NacelleL"; false if there is none. */
 	bool GetPartAngle(uint32 Id, const FString& Part, float& OutDegrees) const;
 	int32 GetMounts() const { return MountsSent; }
+	/** A skinned walker's clip playing now by role ("Walk", "Enter"; "" none), and its wreck pieces drawn. */
+	FString GetClip(uint32 Id) const
+	{
+		const FMachine* M = Machines.Find(Id);
+		return M ? M->ClipNow : FString();
+	}
+	int32 GetWreckPieces(uint32 Id) const
+	{
+		const FMachine* M = Machines.Find(Id);
+		return M ? FMath::Max(0, M->WreckBodies.Num() - 1) : 0;
+	}
 
 	/**
 	 * Where a rider sits (sneed 2026-12-03, aircraft.md "The seat"): the machine's frame this frame (the same blend the
@@ -111,7 +125,30 @@ private:
 		FVector RiderFootR = FVector::ZeroVector;
 		FVector RiderHandL = FVector::ZeroVector;
 		FVector RiderHandR = FVector::ZeroVector;
+		/**
+		 * A skinned walker (the Goliath piloted mech, sneed 2026-12-13): `skeletal` is the mesh, `clips` the prefix of its
+		 * clips by role (<prefix><Role>: Idle, IdleOff, Walk, WalkFire, Gallop, Sprint, TurnL, TurnR, Fire, Enter, Exit),
+		 * played by how the sim moves it; the rider's anchors are bones (`riderBones`), the gun glow at `muzzleBones`, and
+		 * shot down it breaks into its `wreck` pieces (SM_<art>_Wreck_<piece>) under physics.
+		 */
+		FString Skeletal;
+		FString ClipPrefix;
+		float MeshScale = 1.0f;
+		float WalkMps = 1.0f;
+		float RunMps = 2.5f;
+		float SprintMps = 3.8f;
+		float TurnDps = 45.0f;   // the turn clips' own turn, degrees a second
+		float HipAboveSeatCm = 8.0f;
+		TArray<FName> RiderBones;  // hip, foot L, foot R, hand L, hand R
+		TArray<FName> MuzzleBones;
+		TArray<FString> Wreck;
 	};
+	/** A skinned walker's clips, rider and wreck (PoseMachine for a FMachineConfig::Skeletal). */
+	void MakeSkeletal(FMachine& M);
+	void PoseSkeletal(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Along, float Delta);
+	void PlayClip(FMachine& M, const FString& Role, bool bLoop, float Rate);
+	void BreakApart(FMachine& M, const colony::AircraftView& View);
+	FString MachineSound(const colony::AircraftView& View, const char* Slot) const;
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
 	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const;
@@ -143,6 +180,18 @@ private:
 		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
 		float StandShare = 0.0f;
 		float Clock = 0.0f;
+		// A skinned walker's state (FMachineConfig::Skeletal).
+		TObjectPtr<USkeletalMeshComponent> Skel;
+		TMap<FString, TObjectPtr<UAnimSequence>> Clips;
+		FString ClipNow;
+		float OneShotLeft = 0.0f;   // Enter or Exit still playing (seconds)
+		float LatchAt = -1.0f;      // the hatch's second latch (OneShotLeft when it sounds)
+		bool bRidden = false;
+		bool bWrecked = false;
+		float LastHp = -1.0f;
+		float LastClipShare = 0.0f; // where in its clip it was last frame (0 to 1), for footfalls
+		bool bTurning = false;
+		TArray<TObjectPtr<UPrimitiveComponent>> WreckBodies;
 	};
 	struct FDustPuff
 	{

@@ -1,12 +1,17 @@
 #include "AircraftSubsystem.h"
 
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -20,6 +25,7 @@
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SoundSubsystem.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Aircraft.h"
@@ -27,6 +33,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Sound.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAircraftDraw, Log, All);
 
@@ -134,6 +141,38 @@ void UAircraftSubsystem::ReadConfig()
 		FMachineConfig& C = Configs.Add(Entry.Key);
 		J->TryGetStringField(TEXT("art"), C.Art);
 		J->TryGetStringField(TEXT("artFolder"), C.ArtFolder);
+		J->TryGetStringField(TEXT("skeletal"), C.Skeletal);
+		J->TryGetStringField(TEXT("clips"), C.ClipPrefix);
+		C.MeshScale = static_cast<float>(AircraftNum(J, TEXT("meshScale"), C.MeshScale));
+		C.WalkMps = FMath::Max(0.1f, static_cast<float>(AircraftNum(J, TEXT("walkMps"), C.WalkMps)));
+		C.RunMps = FMath::Max(0.1f, static_cast<float>(AircraftNum(J, TEXT("runMps"), C.RunMps)));
+		C.SprintMps = FMath::Max(0.1f, static_cast<float>(AircraftNum(J, TEXT("sprintMps"), C.SprintMps)));
+		C.TurnDps = FMath::Max(1.0f, static_cast<float>(AircraftNum(J, TEXT("turnDps"), C.TurnDps)));
+		C.HipAboveSeatCm = static_cast<float>(AircraftNum(J, TEXT("hipAboveSeatCm"), C.HipAboveSeatCm));
+		const auto Names = [&J](const TCHAR* Key, TArray<FString>& Out)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+			if (J->TryGetArrayField(Key, A) && A)
+			{
+				for (const TSharedPtr<FJsonValue>& V : *A)
+				{
+					Out.Add(V->AsString());
+				}
+			}
+		};
+		TArray<FString> BoneNames;
+		Names(TEXT("riderBones"), BoneNames);
+		for (const FString& B : BoneNames)
+		{
+			C.RiderBones.Add(FName(*B));
+		}
+		BoneNames.Reset();
+		Names(TEXT("muzzleBones"), BoneNames);
+		for (const FString& B : BoneNames)
+		{
+			C.MuzzleBones.Add(FName(*B));
+		}
+		Names(TEXT("wreck"), C.Wreck);
 		C.NoseYaw = static_cast<float>(AircraftNum(J, TEXT("noseYaw"), C.NoseYaw));
 		C.GroundLift = static_cast<float>(AircraftNum(J, TEXT("groundLiftCm"), C.GroundLift));
 		AircraftVec(J, TEXT("boxSizeM"), C.BoxSizeM);
@@ -290,7 +329,12 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 	M.Model->RegisterComponent();
 
 	int32 Found = 0;
-	if (M.Config && !M.Config->ArtFolder.IsEmpty())
+	if (M.Config && !M.Config->Skeletal.IsEmpty())
+	{
+		MakeSkeletal(M);
+		Found += M.Skel ? 1 : 0;
+	}
+	else if (M.Config && !M.Config->ArtFolder.IsEmpty())
 	{
 		// Every mesh in the folder, each already placed in the model's frame: the whole machine as one rigid model.
 		TArray<FAssetData> Assets;
@@ -399,8 +443,15 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 	M.GunLight->SetAttenuationRadius(900.0f);
 	M.GunLight->SetCastShadows(false);
 	M.GunLight->SetLightColor(FLinearColor(1.0f, 0.75f, 0.4f));
-	M.GunLight->SetupAttachment(M.Model);
-	M.GunLight->SetRelativeLocation(M.Config && !M.Config->Muzzles.IsEmpty() ? M.Config->Muzzles[0] : FVector(300.0, 0.0, 50.0));
+	if (M.Skel && M.Config && !M.Config->MuzzleBones.IsEmpty())
+	{
+		M.GunLight->SetupAttachment(M.Skel, M.Config->MuzzleBones[0]);
+	}
+	else
+	{
+		M.GunLight->SetupAttachment(M.Model);
+		M.GunLight->SetRelativeLocation(M.Config && !M.Config->Muzzles.IsEmpty() ? M.Config->Muzzles[0] : FVector(300.0, 0.0, 50.0));
+	}
 	M.GunLight->RegisterComponent();
 }
 
@@ -461,6 +512,18 @@ bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) con
 	FVector FootR;
 	FVector HandL;
 	FVector HandR;
+	if (C && M->Skel && C->RiderBones.Num() == 5)
+	{
+		// A skinned walker's seat, pedals and grips are bones that move with its clips (the hatch and seat in Pilot_Enter).
+		const USkeletalMeshComponent* Skel = M->Skel;
+		Out.Hip = Skel->GetSocketLocation(C->RiderBones[0]) + Skel->GetUpVector() * C->HipAboveSeatCm;
+		Out.FootL = Skel->GetSocketLocation(C->RiderBones[1]);
+		Out.FootR = Skel->GetSocketLocation(C->RiderBones[2]);
+		Out.HandL = Skel->GetSocketLocation(C->RiderBones[3]);
+		Out.HandR = Skel->GetSocketLocation(C->RiderBones[4]);
+		Out.Frame = M->Actor ? M->Actor->GetActorTransform() : Out.Frame;
+		return true;
+	}
 	if (C && C->bRider)
 	{
 		Hip = C->RiderHip;
@@ -541,6 +604,10 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 	const float YawRad = FMath::DegreesToRadians(Yaw);
 	const float Along = View.vx * FMath::Cos(YawRad) + View.vy * FMath::Sin(YawRad);
 	M.Clock += Delta;
+	if (M.Skel || M.bWrecked)
+	{
+		PoseSkeletal(M, View, Source, Along, Delta);
+	}
 	M.SpinAngle = FMath::Fmod(M.SpinAngle + View.spin * Delta * 360.0f, 360.0f);  // one turn a second at full, scaled by rpm below
 	if (View.firing)
 	{
@@ -870,4 +937,278 @@ bool UAircraftSubsystem::GetPartAngle(uint32 Id, const FString& Part, float& Out
 		}
 	}
 	return false;
+}
+
+// ---- Skinned walkers (the Goliath piloted mech, sneed 2026-12-13) ---------------------------------------------------
+
+void UAircraftSubsystem::MakeSkeletal(FMachine& M)
+{
+	const FMachineConfig& C = *M.Config;
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *C.Skeletal, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Mesh)
+	{
+		UE_LOG(LogAircraftDraw, Warning, TEXT("%s is not imported yet (goliath-art art step): a box stands in"), *C.Skeletal);
+		return;
+	}
+	M.Skel = NewObject<USkeletalMeshComponent>(M.Actor, TEXT("WalkerBody"));
+	M.Skel->SetSkeletalMesh(Mesh);
+	M.Skel->SetMobility(EComponentMobility::Movable);
+	M.Skel->SetupAttachment(M.Model);
+	M.Skel->SetRelativeScale3D(FVector(C.MeshScale));
+	M.Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	M.Skel->SetCanEverAffectNavigation(false);
+	M.Skel->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	M.Skel->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	M.Skel->RegisterComponent();
+	for (const TCHAR* Role : {TEXT("Idle"), TEXT("IdleOff"), TEXT("Walk"), TEXT("WalkFire"), TEXT("Gallop"), TEXT("Sprint"), TEXT("TurnL"), TEXT("TurnR"),
+			 TEXT("Fire"), TEXT("Enter"), TEXT("Exit")})
+	{
+		const FString Name = FPaths::GetBaseFilename(C.ClipPrefix) + Role;
+		const FString Path = FPaths::GetPath(C.ClipPrefix) / Name + TEXT(".") + Name;
+		if (UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			M.Clips.Add(Role, Clip);
+		}
+		else
+		{
+			UE_LOG(LogAircraftDraw, Warning, TEXT("%s: no clip %s"), *C.Skeletal, *Path);
+		}
+	}
+	M.ClipNow.Reset();
+	PlayClip(M, TEXT("IdleOff"), true, 1.0f);
+}
+
+void UAircraftSubsystem::PlayClip(FMachine& M, const FString& Role, bool bLoop, float Rate)
+{
+	if (!M.Skel)
+	{
+		return;
+	}
+	const TObjectPtr<UAnimSequence>* Clip = M.Clips.Find(Role);
+	if (!Clip && Role == TEXT("IdleOff"))
+	{
+		Clip = M.Clips.Find(TEXT("Idle"));
+	}
+	if (!Clip || !*Clip)
+	{
+		return;
+	}
+	if (M.ClipNow != Role)
+	{
+		M.ClipNow = Role;
+		M.LastClipShare = 0.0f;
+		M.Skel->PlayAnimation(*Clip, bLoop);
+	}
+	M.Skel->SetPlayRate(Rate);
+}
+
+FString UAircraftSubsystem::MachineSound(const colony::AircraftView& View, const char* Slot) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (!Sim || !View.def.valid())
+	{
+		return FString();
+	}
+	return UTF8_TO_TCHAR(colony::soundSlot(Sim->defs().get(View.def), Slot).c_str());
+}
+
+void UAircraftSubsystem::PoseSkeletal(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Along, float Delta)
+{
+	USoundSubsystem* Sound = GetWorld()->GetSubsystem<USoundSubsystem>();
+	const FMachineConfig& C = *M.Config;
+	const auto Play = [this, &View, Sound](const char* Slot, const FVector& At)
+	{
+		const FString Cue = MachineSound(View, Slot);
+		if (Sound && !Cue.IsEmpty())
+		{
+			Sound->PlayCue(Cue, At);
+		}
+	};
+	const FVector Body = M.Actor->GetActorLocation() + FVector(0.0, 0.0, 380.0);
+	const auto Phase = static_cast<colony::AircraftPhase>(View.phase);
+	if (Phase == colony::AircraftPhase::Crashing || Phase == colony::AircraftPhase::Wreck)
+	{
+		if (!M.bWrecked)
+		{
+			BreakApart(M, View);
+		}
+		return;
+	}
+	if (!M.Skel)
+	{
+		return;
+	}
+	// Bullets pinging off its armour: each time its hit points drop.
+	if (M.LastHp >= 0.0f && View.health < M.LastHp - 0.0001f)
+	{
+		Play("hit", Body);
+	}
+	M.LastHp = View.health;
+	// Climbing in or out: the hatch and seat clip (Pilot_Enter / Pilot_Exit) plays through, latching at both ends.
+	const bool bRidden = View.rider != colony::kNoEntity;
+	if (bRidden != M.bRidden)
+	{
+		M.bRidden = bRidden;
+		const FString Role = bRidden ? TEXT("Enter") : TEXT("Exit");
+		if (const TObjectPtr<UAnimSequence>* Clip = M.Clips.Find(Role); Clip && *Clip)
+		{
+			M.ClipNow.Reset();
+			PlayClip(M, Role, false, 1.0f);
+			M.OneShotLeft = (*Clip)->GetPlayLength();
+			M.LatchAt = M.OneShotLeft * 0.15f;
+			Play("hatch", Body);
+		}
+	}
+	// Driven off before the hatch clip is through: its legs take over at once.
+	if (M.OneShotLeft > 0.0f && (FMath::Abs(Along) > 0.3f || FMath::Abs(View.steer) > 0.2f))
+	{
+		M.OneShotLeft = 0.0f;
+		M.LatchAt = -1.0f;
+	}
+	if (M.OneShotLeft > 0.0f)
+	{
+		M.OneShotLeft -= Delta;
+		if (M.LatchAt >= 0.0f && M.OneShotLeft <= M.LatchAt)
+		{
+			M.LatchAt = -1.0f;
+			Play("hatch", Body);
+		}
+		return;
+	}
+	// Moving: the walk, run or sprint clip at the speed the sim walks it; turning on the spot: a turn clip; still: idle
+	// (powered down with nobody in it), or the guns' firing loop.
+	const float Speed = FMath::Abs(Along);
+	const float TurnDps = FMath::RadiansToDegrees(View.steer);
+	FString Role = bRidden ? TEXT("Idle") : TEXT("IdleOff");
+	float Rate = 1.0f;
+	bool bSprint = false;
+	if (Speed > 0.15f)
+	{
+		if (Speed > (C.RunMps + C.SprintMps) * 0.5f && M.Clips.Contains(TEXT("Sprint")))
+		{
+			Role = TEXT("Sprint");
+			Rate = Speed / C.SprintMps;
+			bSprint = true;
+		}
+		else if (Speed > C.WalkMps * 1.6f && M.Clips.Contains(TEXT("Gallop")))
+		{
+			Role = TEXT("Gallop");
+			Rate = Speed / C.RunMps;
+		}
+		else
+		{
+			Role = View.firing && M.Clips.Contains(TEXT("WalkFire")) ? TEXT("WalkFire") : TEXT("Walk");
+			Rate = FMath::Max(0.35f, Speed / C.WalkMps);
+		}
+	}
+	else if (FMath::Abs(TurnDps) > 6.0f)
+	{
+		Role = TurnDps > 0.0f ? TEXT("TurnL") : TEXT("TurnR");
+		Rate = FMath::Clamp(FMath::Abs(TurnDps) / C.TurnDps, 0.35f, 2.0f);
+	}
+	else if (View.firing && M.Clips.Contains(TEXT("Fire")))
+	{
+		Role = TEXT("Fire");
+	}
+	const bool bTurning = Role.StartsWith(TEXT("Turn"));
+	if (bTurning && !M.bTurning)
+	{
+		Play("servo", Body);
+	}
+	M.bTurning = bTurning;
+	PlayClip(M, Role, true, Rate);
+	// Footfalls: each half of a stride clip (the clips' Dust_L at the start, Dust_R halfway), a third of a turn.
+	if (UAnimSingleNodeInstance* Single = M.Skel->GetSingleNodeInstance(); Single && Single->GetLength() > 0.0f && Role != TEXT("Idle") &&
+		Role != TEXT("IdleOff") && Role != TEXT("Fire"))
+	{
+		const float Share = Single->GetCurrentTime() / Single->GetLength();
+		const int32 Beats = bTurning ? 3 : 2;
+		const int32 Before = FMath::FloorToInt(M.LastClipShare * Beats);
+		const int32 Now = FMath::FloorToInt(Share * Beats);
+		if (Now != Before || Share < M.LastClipShare)
+		{
+			const FVector Foot = M.Actor->GetActorLocation();
+			Play(bSprint ? "sprint" : "step", Foot);
+		}
+		M.LastClipShare = Share;
+	}
+}
+
+void UAircraftSubsystem::BreakApart(FMachine& M, const colony::AircraftView& View)
+{
+	M.bWrecked = true;
+	if (USoundSubsystem* Sound = GetWorld()->GetSubsystem<USoundSubsystem>())
+	{
+		const FString Cue = MachineSound(View, "hit");
+		if (!Cue.IsEmpty())
+		{
+			Sound->PlayCue(Cue, M.Actor->GetActorLocation() + FVector(0.0, 0.0, 300.0));
+		}
+	}
+	if (!M.Config || M.Config->Wreck.IsEmpty() || !M.Model)
+	{
+		return;  // no pieces: the body stays, still, where it fell
+	}
+	const FTransform Frame = M.Model->GetComponentTransform();
+	const FVector Centre = M.Actor->GetActorLocation();
+	// A ground under the pieces (the terrain has no physics of its own here), hidden, like the building wrecks'.
+	UBoxComponent* Floor = NewObject<UBoxComponent>(M.Actor);
+	Floor->SetMobility(EComponentMobility::Movable);
+	Floor->SetBoxExtent(FVector(1500.0, 1500.0, 20.0));
+	Floor->SetCollisionProfileName(TEXT("BlockAll"));
+	Floor->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	Floor->SetCanEverAffectNavigation(false);
+	Floor->SetHiddenInGame(true);
+	Floor->RegisterComponent();
+	Floor->SetWorldLocation(Centre - FVector(0.0, 0.0, 20.0));
+	M.WreckBodies.Add(Floor);
+	FRandomStream Random(static_cast<int32>(View.id * 7919u));
+	int32 Made = 0;
+	for (const FString& Piece : M.Config->Wreck)
+	{
+		const FString Name = M.Config->Art + TEXT("_Wreck_") + Piece;
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), AircraftArtRoot, *Name, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mesh)
+		{
+			continue;
+		}
+		// Each piece in a box the size of its bounds that tumbles under physics (the imported pieces have no collision),
+		// starting where it sat on the standing machine.
+		const FBox Bounds = Mesh->GetBoundingBox();
+		const FVector Local = Bounds.GetCenter() * M.Config->MeshScale;
+		UBoxComponent* Box = NewObject<UBoxComponent>(M.Actor);
+		Box->SetMobility(EComponentMobility::Movable);
+		Box->SetBoxExtent(FVector::Max(Bounds.GetExtent() * M.Config->MeshScale * 0.8f, FVector(8.0)));
+		Box->SetCollisionProfileName(TEXT("PhysicsActor"));
+		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Box->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore);
+		Box->SetCanEverAffectNavigation(false);
+		Box->SetHiddenInGame(true);
+		Box->SetWorldTransform(FTransform(Frame.GetRotation(), Frame.TransformPosition(Local)));
+		Box->RegisterComponent();
+		UStaticMeshComponent* Part = AircraftMeshComponent(M.Actor, Box, Mesh);
+		Part->SetRelativeLocation(-Bounds.GetCenter());
+		Part->SetRelativeScale3D(FVector(M.Config->MeshScale));
+		Box->SetSimulatePhysics(true);
+		Box->SetEnableGravity(true);
+		Box->SetLinearDamping(0.2f);
+		Box->SetAngularDamping(0.5f);
+		Box->SetMassOverrideInKg(NAME_None, Piece == TEXT("Hull") ? 6000.0f : 1200.0f, true);
+		FVector Out = (Box->GetComponentLocation() - Centre).GetSafeNormal2D();
+		if (Out.IsNearlyZero())
+		{
+			Out = Frame.GetRotation().GetForwardVector();
+		}
+		Box->SetPhysicsLinearVelocity(Out * Random.FRandRange(150.0f, 450.0f) + FVector(0.0, 0.0, Random.FRandRange(100.0f, 400.0f)));
+		Box->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(40.0f, 160.0f));
+		M.WreckBodies.Add(Box);
+		++Made;
+	}
+	if (Made > 0 && M.Skel)
+	{
+		M.Skel->SetVisibility(false);
+		M.Skel->SetComponentTickEnabled(false);
+	}
+	UE_LOG(LogAircraftDraw, Display, TEXT("Aircraft %u broke apart into %d wreck pieces"), View.id, Made);
 }

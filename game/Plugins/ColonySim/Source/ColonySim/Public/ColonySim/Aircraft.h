@@ -98,6 +98,11 @@ struct AircraftSpec {
     // A ground vehicle with a `gun` (the technical): the rider's look turns the turret (up to `turretYawMax` either side)
     // and raises the gun (`gunPitchMin` to `gunPitchMax`); the trigger fires it along that aim.
     bool groundGun = false;
+    // A walker (the Goliath piloted mech, sneed 2026-12-13): a ground vehicle on two legs. It turns on the spot at up to
+    // `turnRate` degrees a second toward the way wanted and only walks once it roughly faces it, never rolls over, and
+    // steps up to `stepUp`. Its `steer` is how fast it is turning (radians a second, left positive) and its `wheel` the
+    // stride's turn (one turn every 2 pi `wheelRadius` metres walked), for the legs' clips.
+    bool walker = false;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
@@ -310,6 +315,8 @@ private:
     void throwRiderOff(Aircraft& a, float speed);
     void drive(Aircraft& a, const AircraftSpec& s, int64_t now);
     void overturn(Aircraft& a, float side);
+    void walk(Aircraft& a, const AircraftSpec& s, bool fresh, float speed);
+    void groundTurret(Aircraft& a, const AircraftSpec& s, bool fresh);
 
     Things& things_;
     CombatSystem& combat_;

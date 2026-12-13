@@ -21,6 +21,27 @@
         {"name": "Barrels", "parent": "ChinGun", "role": "barrels", "axis": [0, 1, 0]}
       ]
     },
+    "Mech_Goliath": {
+      "note": "sneed's Goliath piloted mech (Codex Astra 6.3, assets/goliath_art.json): skinned, its clips played by how the sim walks it (speeds from the clips: walk 0.96, run 2.57, sprint 3.78 m/s; Turn_L_90 turns 45 degrees a second). The pilot sits on the PilotSeat bone with hands and feet on PilotHand_L/R and PilotFoot_L/R; Pilot_Enter and Pilot_Exit open the hatch and move the seat. Shot down it breaks into its eight wreck pieces.",
+      "art": "Mech_Goliath",
+      "skeletal": "/Game/Rim3D/Generated/Animals/Mech_Goliath/Mech_Goliath.Mech_Goliath",
+      "clips": "/Game/Rim3D/Generated/Animals/Mech_Goliath/Mech_GoliathAnimalArmature_",
+      "noseYaw": 0,
+      "groundLiftCm": 0,
+      "meshScale": 1.0,
+      "boxSizeM": [3.5, 4.4, 5.6],
+      "walkMps": 0.96,
+      "runMps": 2.57,
+      "sprintMps": 3.78,
+      "turnDps": 45,
+      "hipAboveSeatCm": 8,
+      "riderBones": ["PilotSeat", "PilotFoot_L", "PilotFoot_R", "PilotHand_L", "PilotHand_R"],
+      "muzzleBones": ["Muzzle_L", "Muzzle_R"],
+      "muzzlesCm": [],
+      "wreck": ["Hull", "Hatch", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Rack_L", "Rack_R"],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "parts": []
+    },
     "Vehicle_QuadBike": {
       "art": "Vehicle_QuadBike",
       "noseYaw": -90,

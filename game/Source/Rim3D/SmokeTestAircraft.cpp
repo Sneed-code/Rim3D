@@ -52,6 +52,13 @@ namespace
 		colony::CellPos HiveAt{128, 140, 0};
 		colony::CellPos GarageAt{128, 140, 0};
 		uint32 Garage[3] = {0, 0, 0};
+		// The Goliath piloted mech (sneed 2026-12-13).
+		uint32 Goliath = 0;
+		bool bGoliathRode = false;
+		float GoliathX = 0.0f;
+		float GoliathY = 0.0f;
+		float GoliathMoved = 0.0f;
+		FString GoliathClips;
 	};
 }
 
@@ -610,6 +617,152 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Bike.ScreenshotAt = 0.5f;
 	Bike.OnFrame = [=, this]() { AimAt(State->Garage[0], 9.0f); };
 	Phases.Add(MoveTemp(Bike));
+
+	// The Goliath piloted mech (sneed 2026-12-13): the colonist climbs in (the hatch clip), walks it, then it is shot to pieces.
+	FPhase GoliathIn;
+	GoliathIn.Name = TEXT("aircraft_goliath");
+	GoliathIn.WarmupSeconds = 6.0f;
+	GoliathIn.MeasureSeconds = 1.0f;
+	GoliathIn.ScreenshotAt = 0.5f;
+	GoliathIn.Setup = [=, this]()
+	{
+		// Off whatever it rode last (the quad bike may still have it), beside home with a clear field east.
+		colony::AircraftCommand Off;
+		Off.action = colony::AircraftAction::Dismount;
+		Off.pawn = State->Rider;
+		Bridge()->Submit(Off);
+		Bridge()->StepOnce();
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!Me)
+		{
+			Fail(TEXT("aircraft_goliath: no colonist"));
+			return;
+		}
+		if (colony::Sim* GoliathSim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			for (int32 Dy = -6; Dy <= 6; ++Dy)
+			{
+				for (int32 Dx = -4; Dx <= 30; ++Dx)
+				{
+					const colony::CellPos C{static_cast<int32>(Me->x) + Dx, static_cast<int32>(Me->y) + Dy, 0};
+					if (C.x >= 0 && C.y >= 0 && C.x < GoliathSim->map().width() && C.y < GoliathSim->map().height())
+					{
+						GoliathSim->plants().remove(C);
+					}
+				}
+			}
+		}
+		colony::AircraftCommand Spawn;
+		Spawn.action = colony::AircraftAction::Spawn;
+		Spawn.def = "Mech_Goliath";
+		Spawn.x = Me->x + 2.5f;
+		Spawn.y = Me->y;
+		Bridge()->Submit(Spawn);
+		Bridge()->StepOnce();
+		Bridge()->StepOnce();
+		State->Goliath = Bridge()->GetCurrentSnapshot().aircraft.back().id;
+		colony::AircraftCommand Mount;
+		Mount.action = colony::AircraftAction::Mount;
+		Mount.id = State->Goliath;
+		Mount.pawn = State->Rider;
+		Bridge()->Submit(Mount);
+	};
+	GoliathIn.OnFrame = [=, this]()
+	{
+		if (const colony::AircraftView* V = Find(State->Goliath))
+		{
+			State->bGoliathRode = State->bGoliathRode || V->rider == State->Rider;
+			State->GoliathX = V->x;
+			State->GoliathY = V->y;
+			Aim(V->x, V->y, 3.0f, 3.0f);
+		}
+	};
+	GoliathIn.Verify = [=, this]()
+	{
+		if (!State->bGoliathRode)
+		{
+			Fail(TEXT("aircraft_goliath: the colonist did not climb in"));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_goliath: rode %d, model %s, clip %s"), State->bGoliathRode ? 1 : 0,
+			Air()->HasArt(State->Goliath) ? TEXT("yes") : TEXT("no (box)"), *Air()->GetClip(State->Goliath)));
+	};
+	Phases.Add(MoveTemp(GoliathIn));
+
+	FPhase GoliathWalk;
+	GoliathWalk.Name = TEXT("aircraft_goliath_walk");
+	GoliathWalk.WarmupSeconds = 6.0f;
+	GoliathWalk.MeasureSeconds = 2.0f;
+	GoliathWalk.ScreenshotAt = 1.0f;
+	GoliathWalk.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Goliath);
+		if (!V)
+		{
+			return;
+		}
+		State->GoliathMoved = FMath::Max(State->GoliathMoved, FMath::Sqrt(FMath::Square(V->x - State->GoliathX) + FMath::Square(V->y - State->GoliathY)));
+		const FString Clip = Air()->GetClip(State->Goliath);
+		if (!Clip.IsEmpty() && !State->GoliathClips.Contains(Clip))
+		{
+			State->GoliathClips += (State->GoliathClips.IsEmpty() ? TEXT("") : TEXT(" ")) + Clip;
+		}
+		colony::PilotCommand Pilot;
+		Pilot.pawn = State->Rider;
+		Pilot.fx = 1.0f;
+		Pilot.boost = true;
+		Pilot.fire = true;
+		Bridge()->Submit(Pilot);
+		Aim(V->x, V->y, 3.0f, 3.0f);
+	};
+	GoliathWalk.Verify = [=, this]()
+	{
+		if (State->GoliathMoved < 4.0f)
+		{
+			Fail(FString::Printf(TEXT("aircraft_goliath_walk: walked only %.1f m"), State->GoliathMoved));
+		}
+		if (Air()->HasArt(State->Goliath) && !State->GoliathClips.Contains(TEXT("Walk")) && !State->GoliathClips.Contains(TEXT("Gallop")) &&
+			!State->GoliathClips.Contains(TEXT("Sprint")))
+		{
+			Fail(FString::Printf(TEXT("aircraft_goliath_walk: no stride clip played (%s)"), *State->GoliathClips));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_goliath_walk: %.1f m, clips %s"), State->GoliathMoved, *State->GoliathClips));
+	};
+	Phases.Add(MoveTemp(GoliathWalk));
+
+	FPhase GoliathWreck;
+	GoliathWreck.Name = TEXT("aircraft_goliath_wreck");
+	GoliathWreck.WarmupSeconds = 4.0f;
+	GoliathWreck.MeasureSeconds = 1.0f;
+	GoliathWreck.ScreenshotAt = 0.5f;
+	GoliathWreck.Setup = [=, this]()
+	{
+		if (colony::Sim* WreckSim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			WreckSim->aircraft().damage(State->Goliath, 1.0e6f, colony::kNoEntity);
+		}
+	};
+	GoliathWreck.OnFrame = [=, this]()
+	{
+		if (const colony::AircraftView* V = Find(State->Goliath))
+		{
+			Aim(V->x, V->y, 1.0f, 3.0f);
+		}
+	};
+	GoliathWreck.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Goliath);
+		const int32 Pieces = Air()->GetWreckPieces(State->Goliath);
+		if (!V || V->phase < static_cast<uint8>(colony::AircraftPhase::Crashing))
+		{
+			Fail(TEXT("aircraft_goliath_wreck: not wrecked"));
+		}
+		if (Air()->HasArt(State->Goliath) && Pieces < 4)
+		{
+			Fail(FString::Printf(TEXT("aircraft_goliath_wreck: only %d wreck pieces"), Pieces));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_goliath_wreck: %d pieces"), Pieces));
+	};
+	Phases.Add(MoveTemp(GoliathWreck));
 
 	// 10. The seraph and the two hive insects (pictures; the insects take a hive colour).
 	FPhase Hive;

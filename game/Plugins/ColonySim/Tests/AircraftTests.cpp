@@ -489,3 +489,74 @@ TEST_CASE("aircraft: machines, riders and jump pack fuel survive a save") {
     }
     CHECK(b.stateHash() == sim->stateHash());
 }
+
+TEST_CASE("aircraft: the Goliath walker turns on the spot, walks, never tips over and fires both guns") {
+    auto sim = airSim(96);
+    const Entity pawn = airPlayer(*sim, CellPos{40, 40, 0});
+    const Aircraft* a = airSpawn(*sim, "Mech_Goliath", 42.5f, 40.5f);
+    AIR_REQUIRE(a != nullptr);
+    const uint32_t id = a->id;
+    const AircraftSpec* spec = sim->aircraft().spec(a->def);
+    AIR_REQUIRE(spec != nullptr);
+    CHECK(spec->walker);
+    CHECK(spec->groundGun);
+    AircraftCommand mount;
+    mount.action = AircraftAction::Mount;
+    mount.id = id;
+    mount.pawn = pawn;
+    sim->submit(mount);
+    sim->step();
+    a = sim->aircraft().find(id);
+    AIR_REQUIRE(a->rider == pawn);
+    const float startX = a->x;
+    const float startY = a->y;
+    // The way wanted is straight behind it: it turns on the spot first (barely moving), then walks off that way.
+    for (int i = 0; i < 30; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fx = -1.0f;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::hypot(a->x - startX, a->y - startY) < 0.2f);
+    CHECK(std::fabs(a->steer) > 0.3f);  // turning, fast
+    for (int i = 0; i < 30 * 10; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fx = -1.0f;
+        p.boost = true;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(std::fabs(a->yaw) - 3.14159f) < 0.1f);  // facing the way
+    CHECK(a->x < startX - 10.0f);                           // and well on its way
+    CHECK(a->phase != AircraftPhase::Overturned);
+    CHECK(std::fabs(a->roll) < 1.0f);
+    // A hard turn at full stride does not tip it over.
+    for (int i = 0; i < 30 * 4; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fy = 1.0f;
+        p.boost = true;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(a->phase != AircraftPhase::Overturned);
+    CHECK(sim->aircraft().ridden(pawn) == a);
+    // Both guns: it fires along the look once wound up.
+    const uint64_t before = sim->aircraft().shotsFired();
+    for (int i = 0; i < 30 * 2; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fire = true;
+        p.steer = true;
+        p.steerYaw = a->yaw;
+        sim->submit(p);
+        sim->step();
+        a = sim->aircraft().find(id);
+    }
+    CHECK(sim->aircraft().shotsFired() > before + 10);
+}

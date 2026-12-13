@@ -1,6 +1,15 @@
 # Status
 
-Updated 2026-12-12.
+Updated 2026-12-13.
+
+The Goliath piloted mech (sneed, 2026-12-13; sim, data, Unreal, art steps; `aircraft.md` "The Goliath"): sneed's own
+5.6 m walker made with Codex Astra 6.3 is in the game as a **ridable machine** with its **own sounds** (stomps, servos,
+hatch latch, twin rotary gun bursts, armour pings). A colonist walks up and presses **F**: the **hatch and seat clip**
+plays and the pilot sits on the mech's own seat bone with hands and feet on its grips and pedals. It **turns on the spot**,
+walks, runs and (Shift) sprints at its clips' own speeds, never tips over, fires both miniguns, and shot down it
+**breaks into its eight burnt wreck pieces** under physics. Gun range: **Alt+P**. Art steps `goliath-copy`,
+`goliath-prep` (Blender) and `goliath-art`; the PC test in a clone is queued. Not yet: a real ladder climb for the pawn
+(it rides the seat in), the torso turning to aim, rockets.
 
 Three Neon models, batch 23 (sneed, 2026-12-12; data, art steps; `neon-assets.md` "Batch 23"): **machine cores** have
 their own model (an armoured capsule with a glowing cell and torn cables, sized by the machine), **the autodoor** has

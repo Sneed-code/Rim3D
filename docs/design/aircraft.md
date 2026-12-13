@@ -113,7 +113,33 @@ out), its ring the sim's spread there, opening as the barrels heat, with an arc 
 field; Ctrl+P a hostile kestrel comes from beyond the targets. (New targets moved from K to Home; the battle scene's new
 battle moved from K to End.)
 
+## The Goliath (sneed 2026-12-13)
+
+sneed's piloted walker, made with Codex Astra 6.3 (source `D:\AI2\Models\PilotMech\Warden_Sprint`, its README is the
+model's spec): `data/defs/Things/Goliath.json`, a ground machine with `aircraft.walker`. The sim walks it like a tank on
+legs (`AircraftSystem::walk`): it turns on the spot toward the way wanted at `turnRate` and strides only once it roughly
+faces it (full stride facing, none 60 degrees or more off), never rolls over, steps up to `stepUp`; standing with the
+right mouse held, the body follows the look past the guns' `turretYawMax`. Its `steer` is the turn rate and `wheel` the
+stride, for the clips. The two miniguns are the rider's gun (`groundGun`).
+
+Unreal (`assets/aircraft.json` `skeletal`, `clips`, `riderBones`, `wreck`): the skinned mech plays its clips by role
+(`Mech_GoliathAnimalArmature_<role>`): IdleOff with nobody in it, Idle, Walk / WalkFire / Gallop (run) / Sprint at the
+sim's speed over the clip's own, TurnL/R while turning on the spot, Fire standing, and Enter / Exit (Pilot_Enter,
+Pilot_Exit: the hatch and seat) when a pilot gets in or out (cut short if it is driven off). The rider's anchors are the
+PilotSeat, PilotFoot_L/R and PilotHand_L/R bones, so the body moves with the seat. Sounds are the def's `visual.sound`:
+`step` / `sprint` on each footfall (half a stride clip), `servo` starting a turn, `hatch` at both ends of the hatch clip,
+`hit` when its health drops, `shot` from the gun. Shot down (Wreck), it breaks into the eight `wreck` pieces
+(SM_Mech_Goliath_Wreck_<piece>, charred maps), each in a box of its size under physics, thrown out and up.
+
+Art: `goliath-copy` copies the source into `assets/raw/goliath`; `goliath-prep` (Blender, `tools/goliath_prep.py`) cuts
+the 8K maps to 4K, strips the Root bone's travel and turn from every clip (the sim moves it), exports the GLB with all 44
+clips, and the wreck pieces with their charred maps; `goliath-art` imports them (AnimalArt and GunArt with
+`-List=assets/goliath_art.json`).
+
 ## Not yet
+
+- The Goliath: the pawn climbing the ladder by its Entry bone (it rides the seat in now), the torso turning to aim
+  (AimOffset poses), its shoulder rockets, LOD1/LOD2, headlights and wetness.
 
 Building or buying machines, AI pilots for raiders' drones, landing pads as buildings, damage to parts (a shot-off
 ring), passengers in the gunship, the gunship's pilot seats drawn with pawns.
