@@ -1,0 +1,2 @@
+Helicopter_Heron model=gpt-6.3-astra effort=high minutes=19 tokens=119,326 exit=0
+Vehicle_Buggy model=gpt-6.3-astra effort=high minutes=24 tokens=142,734 exit=0

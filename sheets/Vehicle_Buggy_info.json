@@ -1,0 +1,401 @@
+{
+ "name": "Vehicle_Buggy",
+ "kind": "building",
+ "turned": "none",
+ "boundsCm": {
+  "min": [
+   -95.93,
+   -169.93,
+   0.04
+  ],
+  "max": [
+   95.93,
+   170.87,
+   196.28
+  ]
+ },
+ "sizeM": [
+  1.919,
+  3.408,
+  1.962
+ ],
+ "parts": {
+  "Vehicle_Buggy": {
+   "boundsCm": {
+    "min": [
+     -93.97,
+     -169.93,
+     15.88
+    ],
+    "max": [
+     94.08,
+     170.87,
+     196.28
+    ]
+   },
+   "tris": 46694
+  },
+  "Vehicle_Buggy_SteeringWheel": {
+   "boundsCm": {
+    "min": [
+     15.43,
+     24.03,
+     79.59
+    ],
+    "max": [
+     52.57,
+     42.05,
+     114.58
+    ]
+   },
+   "tris": 1180,
+   "pivotCm": [
+    34.0,
+    32.0,
+    97.0
+   ]
+  },
+  "Vehicle_Buggy_SteerFL": {
+   "boundsCm": {
+    "min": [
+     61.28,
+     97.9,
+     23.5
+    ],
+    "max": [
+     79.0,
+     130.5,
+     54.5
+    ]
+   },
+   "tris": 496,
+   "pivotCm": [
+    66.0,
+    115.0,
+    39.0
+   ]
+  },
+  "Vehicle_Buggy_SteerFR": {
+   "boundsCm": {
+    "min": [
+     -79.0,
+     97.9,
+     23.5
+    ],
+    "max": [
+     -61.28,
+     130.5,
+     54.5
+    ]
+   },
+   "tris": 496,
+   "pivotCm": [
+    -66.0,
+    115.0,
+    39.0
+   ]
+  },
+  "Vehicle_Buggy_WheelFL": {
+   "boundsCm": {
+    "min": [
+     66.07,
+     76.04,
+     0.04
+    ],
+    "max": [
+     95.93,
+     153.96,
+     77.96
+    ]
+   },
+   "tris": 7528,
+   "pivotCm": [
+    81.0,
+    115.0,
+    39.0
+   ]
+  },
+  "Vehicle_Buggy_WheelFR": {
+   "boundsCm": {
+    "min": [
+     -95.93,
+     76.04,
+     0.04
+    ],
+    "max": [
+     -66.07,
+     153.96,
+     77.96
+    ]
+   },
+   "tris": 7528,
+   "pivotCm": [
+    -81.0,
+    115.0,
+    39.0
+   ]
+  },
+  "Vehicle_Buggy_WheelBL": {
+   "boundsCm": {
+    "min": [
+     66.07,
+     -153.96,
+     0.04
+    ],
+    "max": [
+     95.93,
+     -76.04,
+     77.96
+    ]
+   },
+   "tris": 7528,
+   "pivotCm": [
+    81.0,
+    -115.0,
+    39.0
+   ]
+  },
+  "Vehicle_Buggy_WheelBR": {
+   "boundsCm": {
+    "min": [
+     -95.93,
+     -153.96,
+     0.04
+    ],
+    "max": [
+     -66.07,
+     -76.04,
+     77.96
+    ]
+   },
+   "tris": 7528,
+   "pivotCm": [
+    -81.0,
+    -115.0,
+    39.0
+   ]
+  },
+  "Vehicle_Buggy_ShockFL": {
+   "boundsCm": {
+    "min": [
+     33.82,
+     105.8,
+     32.05
+    ],
+    "max": [
+     57.32,
+     120.32,
+     96.15
+    ]
+   },
+   "tris": 1924,
+   "pivotCm": [
+    36.0,
+    115.0,
+    94.0
+   ]
+  },
+  "Vehicle_Buggy_ShockFR": {
+   "boundsCm": {
+    "min": [
+     -57.32,
+     105.8,
+     32.05
+    ],
+    "max": [
+     -33.82,
+     120.32,
+     96.15
+    ]
+   },
+   "tris": 1924,
+   "pivotCm": [
+    -36.0,
+    115.0,
+    94.0
+   ]
+  },
+  "Vehicle_Buggy_ShockBL": {
+   "boundsCm": {
+    "min": [
+     45.23,
+     -123.27,
+     42.87
+    ],
+    "max": [
+     64.42,
+     -102.17,
+     118.34
+    ]
+   },
+   "tris": 2140,
+   "pivotCm": [
+    49.0,
+    -115.0,
+    116.0
+   ]
+  },
+  "Vehicle_Buggy_ShockBR": {
+   "boundsCm": {
+    "min": [
+     -64.5,
+     -123.27,
+     42.87
+    ],
+    "max": [
+     -45.23,
+     -102.17,
+     118.34
+    ]
+   },
+   "tris": 2140,
+   "pivotCm": [
+    -49.0,
+    -115.0,
+    116.0
+   ]
+  },
+  "Vehicle_Buggy_Fan": {
+   "boundsCm": {
+    "min": [
+     -16.28,
+     -83.1,
+     94.78
+    ],
+    "max": [
+     15.93,
+     -70.35,
+     125.96
+    ]
+   },
+   "tris": 448,
+   "pivotCm": [
+    0.0,
+    -76.89,
+    110.22
+   ]
+  }
+ },
+ "sockets": {
+  "EXHAUST_L": [
+   28.0,
+   -167.0,
+   87.0
+  ],
+  "EXHAUST_R": [
+   -28.0,
+   -167.0,
+   87.0
+  ],
+  "FOOT_L": [
+   45.0,
+   66.0,
+   47.0
+  ],
+  "FOOT_R": [
+   24.0,
+   66.0,
+   47.0
+  ],
+  "LIGHT_L": [
+   37.0,
+   155.0,
+   77.0
+  ],
+  "LIGHT_R": [
+   -37.0,
+   155.0,
+   77.0
+  ],
+  "SEAT": [
+   34.0,
+   -14.0,
+   63.0
+  ],
+  "SEAT2": [
+   -34.0,
+   -14.0,
+   63.0
+  ],
+  "HAND_L": [
+   48.72,
+   35.18,
+   104.88
+  ],
+  "HAND_R": [
+   19.28,
+   35.18,
+   104.88
+  ]
+ },
+ "slots": {
+  "Vehicle_Buggy_0": {
+   "from": "M_Buggy_Chassis",
+   "maps": [
+    "baseColor",
+    "emissive",
+    "normal",
+    "orm"
+   ]
+  },
+  "Vehicle_Buggy_1": {
+   "from": "M_Buggy_Mechanical",
+   "maps": [
+    "baseColor",
+    "normal",
+    "orm"
+   ]
+  },
+  "Vehicle_Buggy_2": {
+   "from": "M_Buggy_Wheels",
+   "maps": [
+    "baseColor",
+    "normal",
+    "orm"
+   ]
+  }
+ },
+ "anims": {
+  "Drive": {
+   "seconds": 1.0,
+   "parts": [
+    "Fan",
+    "WheelBL",
+    "WheelBR",
+    "WheelFL",
+    "WheelFR"
+   ]
+  },
+  "Idle": {
+   "seconds": 2.0,
+   "parts": [
+    "Fan"
+   ]
+  },
+  "Steer": {
+   "seconds": 2.0,
+   "parts": [
+    "SteerFL",
+    "SteerFR",
+    "SteeringWheel",
+    "WheelFL",
+    "WheelFR"
+   ]
+  },
+  "Suspension": {
+   "seconds": 2.0,
+   "parts": [
+    "ShockBL",
+    "ShockBR",
+    "ShockFL",
+    "ShockFR",
+    "SteerFL",
+    "SteerFR",
+    "WheelBL",
+    "WheelBR",
+    "WheelFL",
+    "WheelFR"
+   ]
+  }
+ }
+}

@@ -1,0 +1,1241 @@
+{
+  "units": "metres, seconds, degrees",
+  "coordinates": "Blender RH, Z up, -Y forward, left -X. glTF position = (x,z,-y). Pivots, axes and sockets in rest world space.",
+  "mass_kg": 650,
+  "track": 1.62,
+  "wheelbase": 2.3,
+  "dimensions": [
+    1.9033999,
+    3.499,
+    2.0235397
+  ],
+  "bounds": [
+    [
+      -0.9517,
+      -1.7179999,
+      -1.4e-06
+    ],
+    [
+      0.9517,
+      1.781,
+      2.0235384
+    ]
+  ],
+  "parts": {
+    "Body": {
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "fixed",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "WheelFL": {
+      "pivot": [
+        -0.81,
+        -1.15,
+        0.39
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": "continuous",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "HubFL": {
+      "pivot": [
+        -0.704,
+        -1.15,
+        0.39
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -32,
+        32
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ArmLowerFL": {
+      "pivot": [
+        -0.207,
+        -1.15,
+        0.322
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -14.08276942972385,
+        20.979755083409362
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ArmUpperFL": {
+      "pivot": [
+        -0.207,
+        -1.15,
+        0.53
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -14.08276942972385,
+        20.979755083409362
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "TieRodFL": {
+      "pivot": [
+        -0.207,
+        -1.267,
+        0.403
+      ],
+      "axis": [
+        -0.9980603,
+        0.0,
+        -0.0622532
+      ],
+      "limits": "aim at steering arm",
+      "rest_rotation_wxyz": [
+        0.6847432,
+        -0.0,
+        -0.7287844,
+        0.0
+      ]
+    },
+    "ShockBodyFL": {
+      "pivot": [
+        -0.422,
+        -1.15,
+        0.922
+      ],
+      "axis": [
+        -0.2092605,
+        0.0,
+        -0.97786
+      ],
+      "limits": [
+        0.5092486723658747,
+        0.7152164723923023
+      ],
+      "rest_rotation_wxyz": [
+        0.1052141,
+        -0.0,
+        -0.9944496,
+        0.0
+      ]
+    },
+    "ShockShaftFL": {
+      "pivot": [
+        -0.555,
+        -1.15,
+        0.3005
+      ],
+      "axis": [
+        0.2092605,
+        0.0,
+        0.97786
+      ],
+      "limits": [
+        0.5092486723658747,
+        0.7152164723923023
+      ],
+      "rest_rotation_wxyz": [
+        0.9944496,
+        0.0,
+        0.1052142,
+        0.0
+      ]
+    },
+    "WheelBL": {
+      "pivot": [
+        -0.81,
+        1.15,
+        0.39
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": "continuous",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "HubBL": {
+      "pivot": [
+        -0.704,
+        1.15,
+        0.39
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        0,
+        0
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ArmTrailBL": {
+      "pivot": [
+        -0.535,
+        0.45,
+        0.449
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -11.638310851024219,
+        17.230547047739083
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "LinkBL": {
+      "pivot": [
+        -0.14,
+        1.15,
+        0.341
+      ],
+      "axis": [
+        -0.996533,
+        0.0,
+        -0.0831985
+      ],
+      "limits": "aim and telescope to rear upright",
+      "rest_rotation_wxyz": [
+        0.6770529,
+        -0.0,
+        -0.7359343,
+        0.0
+      ]
+    },
+    "CVBL": {
+      "pivot": [
+        -0.14,
+        1.15,
+        0.435
+      ],
+      "axis": [
+        -0.996533,
+        0.0,
+        -0.0831985
+      ],
+      "limits": "aim and telescope to rear upright",
+      "rest_rotation_wxyz": [
+        0.6770529,
+        -0.0,
+        -0.7359343,
+        0.0
+      ]
+    },
+    "ShockBodyBL": {
+      "pivot": [
+        -0.443,
+        0.982,
+        1.057
+      ],
+      "axis": [
+        -0.1772789,
+        0.1017426,
+        -0.9788874
+      ],
+      "limits": [
+        0.4732638153100419,
+        0.7653114401442279
+      ],
+      "rest_rotation_wxyz": [
+        0.1027437,
+        -0.495128,
+        -0.8627236,
+        0.0
+      ]
+    },
+    "ShockShaftBL": {
+      "pivot": [
+        -0.558,
+        1.048,
+        0.422
+      ],
+      "axis": [
+        0.1772789,
+        -0.1017426,
+        0.9788874
+      ],
+      "limits": [
+        0.4732638153100419,
+        0.7653114401442279
+      ],
+      "rest_rotation_wxyz": [
+        0.9947079,
+        0.051142,
+        0.089111,
+        -0.0
+      ]
+    },
+    "WheelFR": {
+      "pivot": [
+        0.81,
+        -1.15,
+        0.39
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": "continuous",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "HubFR": {
+      "pivot": [
+        0.704,
+        -1.15,
+        0.39
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -32,
+        32
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ArmLowerFR": {
+      "pivot": [
+        0.207,
+        -1.15,
+        0.322
+      ],
+      "axis": [
+        -0.0,
+        -1.0,
+        -0.0
+      ],
+      "limits": [
+        -14.08276942972385,
+        20.979755083409362
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ArmUpperFR": {
+      "pivot": [
+        0.207,
+        -1.15,
+        0.53
+      ],
+      "axis": [
+        -0.0,
+        -1.0,
+        -0.0
+      ],
+      "limits": [
+        -14.08276942972385,
+        20.979755083409362
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "TieRodFR": {
+      "pivot": [
+        0.207,
+        -1.267,
+        0.403
+      ],
+      "axis": [
+        0.9980603,
+        0.0,
+        -0.0622532
+      ],
+      "limits": "aim at steering arm",
+      "rest_rotation_wxyz": [
+        0.6847432,
+        -0.0,
+        0.7287844,
+        0.0
+      ]
+    },
+    "ShockBodyFR": {
+      "pivot": [
+        0.422,
+        -1.15,
+        0.922
+      ],
+      "axis": [
+        0.2092605,
+        0.0,
+        -0.97786
+      ],
+      "limits": [
+        0.5092486723658747,
+        0.7152164723923023
+      ],
+      "rest_rotation_wxyz": [
+        0.1052141,
+        -0.0,
+        0.9944496,
+        0.0
+      ]
+    },
+    "ShockShaftFR": {
+      "pivot": [
+        0.555,
+        -1.15,
+        0.3005
+      ],
+      "axis": [
+        -0.2092605,
+        0.0,
+        0.97786
+      ],
+      "limits": [
+        0.5092486723658747,
+        0.7152164723923023
+      ],
+      "rest_rotation_wxyz": [
+        0.9944496,
+        0.0,
+        -0.1052142,
+        0.0
+      ]
+    },
+    "WheelBR": {
+      "pivot": [
+        0.81,
+        1.15,
+        0.39
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": "continuous",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "HubBR": {
+      "pivot": [
+        0.704,
+        1.15,
+        0.39
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        0,
+        0
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ArmTrailBR": {
+      "pivot": [
+        0.535,
+        0.45,
+        0.449
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -11.638310851024219,
+        17.230547047739083
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "LinkBR": {
+      "pivot": [
+        0.14,
+        1.15,
+        0.341
+      ],
+      "axis": [
+        0.996533,
+        0.0,
+        -0.0831985
+      ],
+      "limits": "aim and telescope to rear upright",
+      "rest_rotation_wxyz": [
+        0.6770529,
+        -0.0,
+        0.7359343,
+        0.0
+      ]
+    },
+    "CVBR": {
+      "pivot": [
+        0.14,
+        1.15,
+        0.435
+      ],
+      "axis": [
+        0.996533,
+        0.0,
+        -0.0831985
+      ],
+      "limits": "aim and telescope to rear upright",
+      "rest_rotation_wxyz": [
+        0.6770529,
+        -0.0,
+        0.7359343,
+        0.0
+      ]
+    },
+    "ShockBodyBR": {
+      "pivot": [
+        0.443,
+        0.982,
+        1.057
+      ],
+      "axis": [
+        0.1772789,
+        0.1017426,
+        -0.9788874
+      ],
+      "limits": [
+        0.4732638153100419,
+        0.7653114401442279
+      ],
+      "rest_rotation_wxyz": [
+        0.1027437,
+        -0.495128,
+        0.8627236,
+        0.0
+      ]
+    },
+    "ShockShaftBR": {
+      "pivot": [
+        0.558,
+        1.048,
+        0.422
+      ],
+      "axis": [
+        -0.1772789,
+        -0.1017426,
+        0.9788874
+      ],
+      "limits": [
+        0.4732638153100419,
+        0.7653114401442279
+      ],
+      "rest_rotation_wxyz": [
+        0.9947079,
+        0.051142,
+        -0.089111,
+        0.0
+      ]
+    },
+    "PanelSideL": {
+      "pivot": [
+        -0.659845,
+        -0.0110838,
+        0.6075875
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "PanelSideR": {
+      "pivot": [
+        0.6598453,
+        -0.0110838,
+        0.6075875
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "PanelBonnet": {
+      "pivot": [
+        0.0,
+        -1.0633433,
+        0.8365655
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "LightBar": {
+      "pivot": [
+        -0.0,
+        -0.4283534,
+        1.5735524
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "BullBar": {
+      "pivot": [
+        0.0,
+        -1.5843948,
+        0.5264869
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "SteeringWheel": {
+      "pivot": [
+        -0.309,
+        -0.321,
+        0.957
+      ],
+      "axis": [
+        0.0,
+        0.8976353,
+        0.4407389
+      ],
+      "limits": [
+        -450,
+        450
+      ],
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Fan": {
+      "pivot": [
+        0.0,
+        1.505,
+        0.726
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": "continuous",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "JerryCan1": {
+      "pivot": [
+        -0.5267,
+        0.7476357,
+        1.0058861
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "JerryCan2": {
+      "pivot": [
+        0.5267,
+        0.7476357,
+        1.0058861
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "SpareTyre": {
+      "pivot": [
+        -0.0,
+        1.2419228,
+        1.2528478
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "limits": "detachable",
+      "rest_rotation_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "empties": {
+    "CONTACT_FL": [
+      -0.81,
+      -1.15,
+      0.0
+    ],
+    "CONTACT_BL": [
+      -0.81,
+      1.15,
+      0.0
+    ],
+    "CONTACT_FR": [
+      0.81,
+      -1.15,
+      0.0
+    ],
+    "CONTACT_BR": [
+      0.81,
+      1.15,
+      0.0
+    ],
+    "LIGHT_L": [
+      -0.42,
+      -1.428,
+      0.694
+    ],
+    "EXHAUST_L": [
+      -0.392,
+      1.608,
+      0.856
+    ],
+    "LIGHT_R": [
+      0.42,
+      -1.428,
+      0.694
+    ],
+    "EXHAUST_R": [
+      0.392,
+      1.608,
+      0.856
+    ],
+    "LIGHT_BAR": [
+      0,
+      -0.485,
+      1.602
+    ],
+    "SEAT": [
+      -0.309,
+      0.117,
+      0.632
+    ],
+    "FOOT_L": [
+      -0.414,
+      -0.57,
+      0.476
+    ],
+    "FOOT_R": [
+      -0.204,
+      -0.57,
+      0.476
+    ],
+    "SEAT2": [
+      0.309,
+      0.117,
+      0.632
+    ],
+    "FOOT2_L": [
+      0.204,
+      -0.57,
+      0.476
+    ],
+    "FOOT2_R": [
+      0.414,
+      -0.57,
+      0.476
+    ],
+    "HAND_L": [
+      -0.464,
+      -0.3604462,
+      1.0373384
+    ],
+    "HAND2_L": [
+      0.156,
+      -0.39,
+      0.884
+    ],
+    "HAND_R": [
+      -0.154,
+      -0.3604462,
+      1.0373384
+    ],
+    "HAND2_R": [
+      0.462,
+      -0.39,
+      0.884
+    ],
+    "ENGINE": [
+      0,
+      0.897,
+      0.793
+    ],
+    "FUEL": [
+      -0.52,
+      0.646,
+      1.248
+    ]
+  },
+  "suspension": {
+    "FL": {
+      "travel": 0.3,
+      "radius": 0.39,
+      "width": 0.28,
+      "shock_top": [
+        -0.422,
+        -1.15,
+        0.922
+      ],
+      "states": {
+        "full_bump": {
+          "height_delta": 0.18,
+          "arm_degrees": 20.979755083409362,
+          "shock_length": 0.5092486723658747,
+          "lower_mount": [
+            -0.5396279,
+            -1.15,
+            0.4265226
+          ],
+          "hub": [
+            -0.6821516,
+            -1.15,
+            0.5700001
+          ],
+          "axle": [
+            -0.7881516,
+            -1.15,
+            0.5700001
+          ]
+        },
+        "rest": {
+          "height_delta": 0,
+          "arm_degrees": 0.0,
+          "shock_length": 0.6355716107319702,
+          "lower_mount": [
+            -0.555,
+            -1.15,
+            0.3005
+          ],
+          "hub": [
+            -0.704,
+            -1.15,
+            0.39
+          ],
+          "axle": [
+            -0.81,
+            -1.15,
+            0.39
+          ]
+        },
+        "full_droop": {
+          "height_delta": -0.12,
+          "arm_degrees": -14.08276942972385,
+          "shock_length": 0.7152164723923023,
+          "lower_mount": [
+            -0.5393095,
+            -1.15,
+            0.2164696
+          ],
+          "hub": [
+            -0.6815197,
+            -1.15,
+            0.27
+          ],
+          "axle": [
+            -0.7875198,
+            -1.15,
+            0.27
+          ]
+        }
+      }
+    },
+    "BL": {
+      "travel": 0.35,
+      "radius": 0.39,
+      "width": 0.28,
+      "shock_top": [
+        -0.443,
+        0.982,
+        1.057
+      ],
+      "states": {
+        "full_bump": {
+          "height_delta": 0.21,
+          "arm_degrees": 17.230547047739083,
+          "shock_length": 0.4732638153100419,
+          "lower_mount": [
+            -0.558,
+            1.02916,
+            0.6003497
+          ],
+          "hub": [
+            -0.704,
+            1.1360612,
+            0.6
+          ],
+          "axle": [
+            -0.81,
+            1.1360612,
+            0.6
+          ]
+        },
+        "rest": {
+          "height_delta": 0,
+          "arm_degrees": 0.0,
+          "shock_length": 0.6486956688538122,
+          "lower_mount": [
+            -0.558,
+            1.048,
+            0.422
+          ],
+          "hub": [
+            -0.704,
+            1.1499999,
+            0.39
+          ],
+          "axle": [
+            -0.81,
+            1.1499999,
+            0.39
+          ]
+        },
+        "full_droop": {
+          "height_delta": -0.13999999999999999,
+          "arm_degrees": -11.638310851024219,
+          "shock_length": 0.7653114401442279,
+          "lower_mount": [
+            -0.558,
+            1.0302587,
+            0.3019188
+          ],
+          "hub": [
+            -0.704,
+            1.1237061,
+            0.2499999
+          ],
+          "axle": [
+            -0.81,
+            1.1237061,
+            0.2499999
+          ]
+        }
+      }
+    },
+    "FR": {
+      "travel": 0.3,
+      "radius": 0.39,
+      "width": 0.28,
+      "shock_top": [
+        0.422,
+        -1.15,
+        0.922
+      ],
+      "states": {
+        "full_bump": {
+          "height_delta": 0.18,
+          "arm_degrees": 20.979755083409362,
+          "shock_length": 0.5092486723658747,
+          "lower_mount": [
+            0.5396279,
+            -1.15,
+            0.4265226
+          ],
+          "hub": [
+            0.6821516,
+            -1.15,
+            0.5700001
+          ],
+          "axle": [
+            0.7881516,
+            -1.15,
+            0.5700001
+          ]
+        },
+        "rest": {
+          "height_delta": 0,
+          "arm_degrees": 0.0,
+          "shock_length": 0.6355716107319702,
+          "lower_mount": [
+            0.555,
+            -1.15,
+            0.3005
+          ],
+          "hub": [
+            0.704,
+            -1.15,
+            0.39
+          ],
+          "axle": [
+            0.81,
+            -1.15,
+            0.39
+          ]
+        },
+        "full_droop": {
+          "height_delta": -0.12,
+          "arm_degrees": -14.08276942972385,
+          "shock_length": 0.7152164723923023,
+          "lower_mount": [
+            0.5393095,
+            -1.15,
+            0.2164696
+          ],
+          "hub": [
+            0.6815197,
+            -1.15,
+            0.27
+          ],
+          "axle": [
+            0.7875198,
+            -1.15,
+            0.27
+          ]
+        }
+      }
+    },
+    "BR": {
+      "travel": 0.35,
+      "radius": 0.39,
+      "width": 0.28,
+      "shock_top": [
+        0.443,
+        0.982,
+        1.057
+      ],
+      "states": {
+        "full_bump": {
+          "height_delta": 0.21,
+          "arm_degrees": 17.230547047739083,
+          "shock_length": 0.4732638153100419,
+          "lower_mount": [
+            0.558,
+            1.02916,
+            0.6003497
+          ],
+          "hub": [
+            0.704,
+            1.1360612,
+            0.6
+          ],
+          "axle": [
+            0.81,
+            1.1360612,
+            0.6
+          ]
+        },
+        "rest": {
+          "height_delta": 0,
+          "arm_degrees": 0.0,
+          "shock_length": 0.6486956688538122,
+          "lower_mount": [
+            0.558,
+            1.048,
+            0.422
+          ],
+          "hub": [
+            0.704,
+            1.1499999,
+            0.39
+          ],
+          "axle": [
+            0.81,
+            1.1499999,
+            0.39
+          ]
+        },
+        "full_droop": {
+          "height_delta": -0.13999999999999999,
+          "arm_degrees": -11.638310851024219,
+          "shock_length": 0.7653114401442279,
+          "lower_mount": [
+            0.558,
+            1.0302587,
+            0.3019188
+          ],
+          "hub": [
+            0.704,
+            1.1237061,
+            0.2499999
+          ],
+          "axle": [
+            0.81,
+            1.1237061,
+            0.2499999
+          ]
+        }
+      }
+    }
+  },
+  "steering": {
+    "wheel_lock_deg": 32,
+    "handwheel_lock_deg": 450,
+    "lock_to_lock_turns": 2.5,
+    "positive": "right"
+  },
+  "fps": 30,
+  "clip_end_frames": {
+    "Idle": 60,
+    "Drive": 30,
+    "Steer": 60,
+    "Suspension": 60,
+    "Bump": 45,
+    "Wreck": 60
+  },
+  "notes": [
+    "Limits are degrees relative to rest about axis except shocks (absolute eye-to-eye length, metres). Shock, tie rod, link and CV axes are rest aim directions. Local +Z points to the target.",
+    "Upper and lower front arm angles match. Rear angle is for trailing arm. Axle positions listed before steering. Spin about steered X.",
+    "Scale ShockBody along local Z by live/rest length to compress spring, aim shaft back toward top. Link/CV and rack boots use axial stretch. Breakable pivots use area-weighted shell centroids."
+  ]
+}

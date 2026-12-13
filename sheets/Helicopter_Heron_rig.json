@@ -1,0 +1,490 @@
+{
+  "asset": "Helicopter_Heron",
+  "unit": "metre",
+  "mass_kg": 5200,
+  "coordinates": "Blender XYZ, Z up, nose -Y. World pivots and sockets at level blade reference. Angles in degrees.",
+  "parts": {
+    "Body": {
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "parent": null,
+      "axis": "fixed",
+      "limits": null
+    },
+    "DoorL": {
+      "pivot": [
+        -1.368,
+        0,
+        1.49
+      ],
+      "parent": "Body",
+      "axis": "Y slide",
+      "limits": [
+        0,
+        1.3
+      ]
+    },
+    "DoorR": {
+      "pivot": [
+        1.368,
+        0,
+        1.49
+      ],
+      "parent": "Body",
+      "axis": "Y slide",
+      "limits": [
+        0,
+        1.3
+      ]
+    },
+    "GearL": {
+      "pivot": [
+        -1.617,
+        0.865,
+        0.822
+      ],
+      "parent": "Body",
+      "axis": "X",
+      "limits": [
+        0,
+        48
+      ]
+    },
+    "GearR": {
+      "pivot": [
+        1.617,
+        0.865,
+        0.822
+      ],
+      "parent": "Body",
+      "axis": "X",
+      "limits": [
+        0,
+        48
+      ]
+    },
+    "GearNose": {
+      "pivot": [
+        0.0,
+        -2.014,
+        0.676
+      ],
+      "parent": "Body",
+      "axis": "X",
+      "limits": [
+        -43.264,
+        0
+      ]
+    },
+    "GearDoorNose": {
+      "pivot": [
+        -0.168,
+        -2.489,
+        0.442
+      ],
+      "parent": "Body",
+      "axis": "Y",
+      "limits": [
+        0,
+        102
+      ]
+    },
+    "Searchlight": {
+      "pivot": [
+        0,
+        -3.388,
+        0.431
+      ],
+      "parent": "Body",
+      "axis": "Z / X",
+      "limits": [
+        [
+          -115,
+          115
+        ],
+        [
+          -15,
+          80
+        ]
+      ]
+    },
+    "TailBoom": {
+      "pivot": [
+        0,
+        2.967,
+        1.801
+      ],
+      "parent": "Body",
+      "axis": "X / Y",
+      "limits": [
+        [
+          -25,
+          0
+        ],
+        [
+          0,
+          19
+        ]
+      ]
+    },
+    "TailRotorHub": {
+      "pivot": [
+        -0.407,
+        9.02,
+        3.316
+      ],
+      "parent": "TailBoom",
+      "axis": "X",
+      "limits": "continuous"
+    },
+    "MainRotor": {
+      "pivot": [
+        0.0,
+        0.0,
+        3.679
+      ],
+      "parent": "Body",
+      "axis": "Z",
+      "limits": "continuous"
+    },
+    "Blade1": {
+      "pivot": [
+        0.7241851175114197,
+        0.40142236556396704,
+        3.679
+      ],
+      "parent": "MainRotor",
+      "axis": [
+        0.48480962024633706,
+        -0.8746197071393957,
+        -0.0
+      ],
+      "limits": [
+        -21,
+        5
+      ]
+    },
+    "Blade2": {
+      "pivot": [
+        -0.40142236556396704,
+        0.7241851175114197,
+        3.679
+      ],
+      "parent": "MainRotor",
+      "axis": [
+        0.8746197071393959,
+        0.484809620246337,
+        -0.0
+      ],
+      "limits": [
+        -21,
+        5
+      ]
+    },
+    "Blade3": {
+      "pivot": [
+        -0.7241851175114197,
+        -0.401422365563967,
+        3.679
+      ],
+      "parent": "MainRotor",
+      "axis": [
+        -0.48480962024633695,
+        0.8746197071393959,
+        -0.0
+      ],
+      "limits": [
+        -21,
+        5
+      ]
+    },
+    "Blade4": {
+      "pivot": [
+        0.40142236556396726,
+        -0.7241851175114196,
+        3.679
+      ],
+      "parent": "MainRotor",
+      "axis": [
+        -0.8746197071393956,
+        -0.4848096202463373,
+        -0.0
+      ],
+      "limits": [
+        -21,
+        5
+      ]
+    },
+    "MainRotorBlur": {
+      "pivot": [
+        0.0,
+        0.0,
+        3.679
+      ],
+      "parent": "MainRotor",
+      "axis": "Z",
+      "limits": "scale 0 at rest / 1 in flight"
+    },
+    "GunMount": {
+      "pivot": [
+        -1.653,
+        0,
+        0.847
+      ],
+      "parent": "Body",
+      "axis": "Z",
+      "limits": [
+        -60,
+        60
+      ]
+    },
+    "Gun": {
+      "pivot": [
+        -1.799,
+        0.0,
+        1.506
+      ],
+      "parent": "GunMount",
+      "axis": "Y",
+      "limits": [
+        -45,
+        15
+      ]
+    }
+  },
+  "empties": {
+    "DOOR_L": {
+      "position": [
+        -1.797,
+        -0.12,
+        0
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "DOOR_R": {
+      "position": [
+        1.797,
+        -0.12,
+        0
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "HAND_R": {
+      "position": [
+        0.628,
+        -2.322,
+        1.29
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "HAND_L": {
+      "position": [
+        0.23600000000000004,
+        -2.047,
+        1.255
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_CP": {
+      "position": [
+        -0.536,
+        -1.822,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_P": {
+      "position": [
+        0.536,
+        -1.822,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_1": {
+      "position": [
+        -0.636,
+        -0.927,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_2": {
+      "position": [
+        0.0,
+        -0.927,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_3": {
+      "position": [
+        0.636,
+        -0.927,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_4": {
+      "position": [
+        -0.636,
+        0.927,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_5": {
+      "position": [
+        0.0,
+        0.927,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SEAT_6": {
+      "position": [
+        0.636,
+        0.927,
+        1.258
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "LIGHT_SEARCH": {
+      "position": [
+        0,
+        -3.585,
+        0.431
+      ],
+      "parent": "Searchlight",
+      "direction": [
+        0,
+        -1,
+        0
+      ]
+    },
+    "EXHAUST_L": {
+      "position": [
+        -0.856,
+        2.5,
+        2.772
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SMOKE_1": {
+      "position": [
+        -0.856,
+        1.031,
+        3.194
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "EXHAUST_R": {
+      "position": [
+        0.856,
+        2.5,
+        2.772
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "SMOKE_2": {
+      "position": [
+        0.856,
+        1.031,
+        3.194
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "ROTOR_TIP": {
+      "position": [
+        6.384723862117589,
+        3.539110227798261,
+        3.679
+      ],
+      "parent": "Blade1",
+      "direction": null
+    },
+    "SEAT_G": {
+      "position": [
+        -0.822,
+        0,
+        1.261
+      ],
+      "parent": "Body",
+      "direction": null
+    },
+    "MUZZLE": {
+      "position": [
+        -2.714,
+        0.0,
+        1.506
+      ],
+      "parent": "Gun",
+      "direction": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "GUN_HAND_L": {
+      "position": [
+        -1.391,
+        -0.122,
+        1.506
+      ],
+      "parent": "Gun",
+      "direction": null
+    },
+    "GUN_HAND_R": {
+      "position": [
+        -1.391,
+        0.122,
+        1.506
+      ],
+      "parent": "Gun",
+      "direction": null
+    },
+    "EJECT": {
+      "position": [
+        -1.799,
+        -0.174,
+        1.373
+      ],
+      "parent": "Gun",
+      "direction": null
+    }
+  },
+  "rotor_radii": [
+    7.3,
+    1.3
+  ],
+  "door_slide_vector": [
+    0,
+    1.3,
+    0
+  ],
+  "gear_fold_deg": {
+    "GearNose": -43.264,
+    "GearL": 48,
+    "GearR": 48
+  },
+  "fps": 30
+}
