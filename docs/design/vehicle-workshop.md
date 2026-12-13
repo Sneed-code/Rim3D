@@ -39,3 +39,9 @@ Astra runs: `tools/codex_assets/astra/workshop/` (`_ws_shared.md` + WS_Shell, WS
 `Rim3D_Codex\_astra\WS_*`. Each piece's GLB goes to `Rim3D_Codex\<Piece>\<Piece>.glb`; `codex_prep.py` writes its FBX,
 chunk and leaf FBXs (`keepOrigin`, shared material slots into `assets/raw/codex/WS_Textures`), and GunArt imports them
 (`sharedMaterialDir` /Game/Rim3D/Generated/Workshop/Materials, Nanite on, `partBoxCollision` for the chunks).
+
+## Smoke test
+
+`-SmokeTest=workshop` builds the kit at once on a flat map, takes pictures outside, inside (levels 0 and 1) and after two
+big blasts (the bay column and the south wall), and fails if a part will not go in, anything stands unsupported, or the
+blasts break nothing and bring nothing down.
