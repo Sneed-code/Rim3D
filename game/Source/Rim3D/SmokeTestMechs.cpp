@@ -283,10 +283,11 @@ void USmokeTestSubsystem::BuildMechsPhases()
 		USimSubsystem* B = Bridge();
 		colony::Sim* Sim = SimOf();
 		const colony::CellPos M = Middle();
+		// 12 machines 7 cells apart from x = 10 to 87 (from M.x - 28 the 12th landed past the 96-cell map's edge).
 		int32 I = 0;
 		for (const TCHAR* Def : MechSmokeDefs)
 		{
-			const colony::Entity E = Sim->things().spawn(TCHAR_TO_UTF8(Def), colony::CellPos{M.x - 28 + I++ * MechSmokeSpacing, M.y, 0});
+			const colony::Entity E = Sim->things().spawn(TCHAR_TO_UTF8(Def), colony::CellPos{M.x - 38 + I++ * MechSmokeSpacing, M.y, 0});
 			if (E == colony::kNoEntity)
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: could not spawn %s"), Def));
