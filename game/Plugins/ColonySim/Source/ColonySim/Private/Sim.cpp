@@ -3894,6 +3894,22 @@ void Sim::writeSnapshot(Snapshot& out) const {
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
                 view.z = perch->z;
+            } else if (const Worker* builder = reg.try_get<Worker>(entity);
+                       builder != nullptr && builder->job.type == JobType::BuildFrame && reg.valid(builder->job.thing) &&
+                       cellOf(pos) == builder->job.cell) {
+                // Building a wall's upper storey (sneed 2026-12-13): it stands up on the wall top beside it while it works.
+                const ConstructionSite* tall = reg.try_get<ConstructionSite>(builder->job.thing);
+                CellPos up;
+                if (tall != nullptr && construction_->stackedWall(reg.get<Thing>(builder->job.thing).def, tall->origin) &&
+                    construction_->wallTopPerch(tall->origin, builder->job.cell, up)) {
+                    view.x = static_cast<float>(up.x) + 0.5f;
+                    view.y = static_cast<float>(up.y) + 0.5f;
+                    view.level = up.level;
+                    view.z = map_.heightAt(view.x, view.y, up.level);
+                    view.perched = true;
+                    view.vx = 0.0f;
+                    view.vy = 0.0f;
+                }
             }
             if (const Entity pack = wornJumpPack(entity); pack != kNoEntity) {
                 const Def& packDef = defs_->get(reg.get<Thing>(pack).def);

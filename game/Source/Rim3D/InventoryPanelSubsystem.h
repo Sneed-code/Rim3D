@@ -110,4 +110,7 @@ private:
 	TObjectPtr<USceneCaptureComponent2D> IconCapture;
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> IconMesh;
+	/** A gun's other parts on its picture (guns.json parts after the body). */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> IconParts;
 };

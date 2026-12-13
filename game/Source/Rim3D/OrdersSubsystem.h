@@ -139,6 +139,8 @@ class RIM3D_API UOrdersSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Keys 1, 2 and 3 with a wall in hand set its storeys instead of the game speed: true if it took the key. */
+	bool HandleWallStoreyKey(int32 Storeys);
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
@@ -542,6 +544,9 @@ private:
 	/** The wall tool's "Add ceiling" tick (sneed 2026-12-10), on by default, C while a wall is in hand: rooms the walls
 	 *  close in get ceilings planned over them (the sim's AutoCeilingTool), as far as walls hold them up. */
 	bool bAddCeiling = true;
+	/** How many storeys the walls in hand go up (keys 1, 2, 3 while placing walls; sneed 2026-12-13). Each storey
+	 *  over the first is planned right over the one under it and built after it (docs/design/construction.md "Tall walls"). */
+	int32 WallStoreys = 1;
 	bool IsCeilingWallTool() const;
 	int32 InstantSizeX = 1;
 	int32 InstantSizeY = 1;

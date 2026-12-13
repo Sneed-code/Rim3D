@@ -2,6 +2,12 @@
 
 Updated 2026-12-13.
 
+Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
+`ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys
+are built **from the bottom up**; a builder climbs onto the finished wall beside the next storey (or under it) and builds
+from its top, so a 3-high room is always finishable. **Every item now has an icon**: ChatGPT painted icons for all
+non-weapon items, and **weapons show a picture of their real model** (gun body and parts, seen from the side).
+
 Eight detailed decor props, batch 24 (sneed, 2026-12-13; data, art steps; `neon-assets.md` "Batch 24"): Neon high models
 of a **potted palm**, a **monstera** on a moss pole, a **long planter** of mixed tropical plants, a **floor vase** of dried
 pampas, a **computer desk** with two glowing screens, a **server rack** with status lights, a cluttered **coffee table**
