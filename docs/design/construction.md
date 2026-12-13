@@ -236,6 +236,24 @@ standing (`passability` Impassable or PassThroughOnly, not doors) can be planned
 Chairs and floors may go there. Unreal draws the spot (an inset yellow square with a tick toward the bench) on the build
 ghost and on a selected bench. Tests `WorkSpotTests.cpp`.
 
+## Tall walls (sneed 2026-12-13)
+
+"Make it so you can make walls up to 3 levels high... it starts from the bottom then keeps going up... a pawn can access a
+wall from above or below... walls can always be built as long as there's one adjacent."
+
+- **Placing.** With a wall in hand, keys **1, 2, 3** (or the Storeys buttons beside "Add ceiling") set how many storeys
+  the drag plans, 3 m each; the speed keys are not changed while a wall is in hand. Each storey over the first is an
+  ordinary wall plan one level up, on open air right over the wall (`Construction::stackedWall`): it may go over a wall
+  that is built or only planned, never over nothing, and no higher than the third storey (`kWallStoreys`).
+- **Bottom up.** A storey waits (`waitingForSupport`: no materials, no work) until the storey under it is finished.
+- **Where the builder stands.** A storey is built from on top of a finished storey one level down: one **beside** it
+  (4-way, with nothing built on its top) first, else the one **under** it. The builder walks to the foot of that wall
+  column (`wallTopWorkCell`) and, while it works, is drawn standing up on that wall's top (`wallTopPerch`; the snapshot
+  sets `perched`, `level` and `z`). So the second storey of a room is built from the first storey's tops and the third
+  from the second's, and a lone pillar from its own top: a wall can always be finished.
+- Upper storeys hold roofs and ceilings like any wall. `buildingFitsCell` lets a wall stand on air over a blocking
+  building. Tests: `TallWallTests.cpp`.
+
 ## Saves and hashes
 
 Save format 10. A plan is a thing with an optional `site` (stage, stuff, origin, rotation, size,
