@@ -1,0 +1,9 @@
+WS_F_DeckGrate.glb	68105468
+WS_F_DeckPlate.glb	103835596
+WS_F_Roof.glb	101052296
+WS_F_RoofLamp.glb	104027096
+WS_F_Skylight.glb	83314980
+WS_F_WallBase.glb	29759836
+WS_P_Crane.glb	102332160
+WS_Rail.glb	95588748
+WS_Stairs.glb	133928168

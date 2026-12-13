@@ -1,0 +1,16 @@
+WS_P_Crate.glb	139471420
+WS_P_Desk.glb	162967624
+WS_P_Dish.glb	109299876
+WS_P_Fan.glb	109319588
+WS_P_Forge.glb	163387508
+WS_P_FuelCage.glb	143027580
+WS_P_Hvac.glb	112711708
+WS_P_LiftPost.glb	108453668
+WS_P_Manifold.glb	143920124
+WS_P_Mast.glb	129623584
+WS_P_PartsRack.glb	141934360
+WS_P_PipeRun.glb	107266052
+WS_P_SolarRow.glb	138566216
+WS_P_Tank.glb	142205244
+WS_P_ToolBench.glb	166413472
+WS_P_Workbench.glb	163748148

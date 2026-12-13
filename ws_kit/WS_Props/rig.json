@@ -1,0 +1,438 @@
+{
+  "asset": "WS_Props",
+  "type": "rigid",
+  "space": "Blender local metres, +Z up, -Y front. glTF XYZ = (X,Z,-Y).",
+  "pieces": [
+    {
+      "name": "WS_P_Forge",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [
+        {
+          "name": "SMOKE",
+          "position": [
+            -0.129,
+            0.141,
+            1.851
+          ]
+        }
+      ],
+      "fracture": [
+        "WS_P_Forge__C01",
+        "WS_P_Forge__C02",
+        "WS_P_Forge__C03",
+        "WS_P_Forge__C04",
+        "WS_P_Forge__C05",
+        "WS_P_Forge__C06",
+        "WS_P_Forge__C07",
+        "WS_P_Forge__C08",
+        "WS_P_Forge__C09",
+        "WS_P_Forge__C10",
+        "WS_P_Forge__C11",
+        "WS_P_Forge__C12"
+      ]
+    },
+    {
+      "name": "WS_P_LiftPost",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [
+        {
+          "name": "WS_P_LiftPost_Carriage",
+          "pivot": [
+            0,
+            -0.186,
+            0.24
+          ],
+          "axis": "Z",
+          "motion": "slide +1.8 m"
+        }
+      ],
+      "empties": [],
+      "fracture": [
+        "WS_P_LiftPost__C01",
+        "WS_P_LiftPost__C02",
+        "WS_P_LiftPost__C03",
+        "WS_P_LiftPost__C04",
+        "WS_P_LiftPost__C05",
+        "WS_P_LiftPost__C06",
+        "WS_P_LiftPost__C07",
+        "WS_P_LiftPost__C08",
+        "WS_P_LiftPost__C09"
+      ]
+    },
+    {
+      "name": "WS_P_PartsRack",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_PartsRack__C01",
+        "WS_P_PartsRack__C02",
+        "WS_P_PartsRack__C03",
+        "WS_P_PartsRack__C04",
+        "WS_P_PartsRack__C05",
+        "WS_P_PartsRack__C06",
+        "WS_P_PartsRack__C07",
+        "WS_P_PartsRack__C08",
+        "WS_P_PartsRack__C09",
+        "WS_P_PartsRack__C10",
+        "WS_P_PartsRack__C11",
+        "WS_P_PartsRack__C12"
+      ]
+    },
+    {
+      "name": "WS_P_ToolBench",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_ToolBench__C01",
+        "WS_P_ToolBench__C02",
+        "WS_P_ToolBench__C03",
+        "WS_P_ToolBench__C04",
+        "WS_P_ToolBench__C05",
+        "WS_P_ToolBench__C06",
+        "WS_P_ToolBench__C07",
+        "WS_P_ToolBench__C08",
+        "WS_P_ToolBench__C09",
+        "WS_P_ToolBench__C10",
+        "WS_P_ToolBench__C11",
+        "WS_P_ToolBench__C12",
+        "WS_P_ToolBench__C13"
+      ]
+    },
+    {
+      "name": "WS_P_Workbench",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_Workbench__C01",
+        "WS_P_Workbench__C02",
+        "WS_P_Workbench__C03",
+        "WS_P_Workbench__C04",
+        "WS_P_Workbench__C05",
+        "WS_P_Workbench__C06",
+        "WS_P_Workbench__C07",
+        "WS_P_Workbench__C08",
+        "WS_P_Workbench__C09",
+        "WS_P_Workbench__C10"
+      ]
+    },
+    {
+      "name": "WS_P_FuelCage",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_FuelCage__C01",
+        "WS_P_FuelCage__C02",
+        "WS_P_FuelCage__C03",
+        "WS_P_FuelCage__C04",
+        "WS_P_FuelCage__C05",
+        "WS_P_FuelCage__C06",
+        "WS_P_FuelCage__C07",
+        "WS_P_FuelCage__C08",
+        "WS_P_FuelCage__C09",
+        "WS_P_FuelCage__C10",
+        "WS_P_FuelCage__C11",
+        "WS_P_FuelCage__C12",
+        "WS_P_FuelCage__C13",
+        "WS_P_FuelCage__C14",
+        "WS_P_FuelCage__C15",
+        "WS_P_FuelCage__C16"
+      ]
+    },
+    {
+      "name": "WS_P_Desk",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_Desk__C01",
+        "WS_P_Desk__C02",
+        "WS_P_Desk__C03",
+        "WS_P_Desk__C04",
+        "WS_P_Desk__C05",
+        "WS_P_Desk__C06",
+        "WS_P_Desk__C07",
+        "WS_P_Desk__C08",
+        "WS_P_Desk__C09",
+        "WS_P_Desk__C10"
+      ]
+    },
+    {
+      "name": "WS_P_SolarRow",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_SolarRow__C01",
+        "WS_P_SolarRow__C02",
+        "WS_P_SolarRow__C03",
+        "WS_P_SolarRow__C04",
+        "WS_P_SolarRow__C05",
+        "WS_P_SolarRow__C06",
+        "WS_P_SolarRow__C07",
+        "WS_P_SolarRow__C08"
+      ]
+    },
+    {
+      "name": "WS_P_Dish",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [
+        {
+          "name": "WS_P_Dish_Head",
+          "pivot": [
+            0,
+            0,
+            0.903
+          ],
+          "axis": "Z",
+          "motion": "rotate 360 degrees"
+        }
+      ],
+      "empties": [],
+      "fracture": [
+        "WS_P_Dish__C01",
+        "WS_P_Dish__C02",
+        "WS_P_Dish__C03",
+        "WS_P_Dish__C04",
+        "WS_P_Dish__C05",
+        "WS_P_Dish__C06",
+        "WS_P_Dish__C07",
+        "WS_P_Dish__C08",
+        "WS_P_Dish__C09"
+      ]
+    },
+    {
+      "name": "WS_P_Mast",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_Mast__C01",
+        "WS_P_Mast__C02",
+        "WS_P_Mast__C03",
+        "WS_P_Mast__C04",
+        "WS_P_Mast__C05",
+        "WS_P_Mast__C06",
+        "WS_P_Mast__C07",
+        "WS_P_Mast__C08",
+        "WS_P_Mast__C09"
+      ]
+    },
+    {
+      "name": "WS_P_Fan",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [
+        {
+          "name": "WS_P_Fan_Rotor",
+          "pivot": [
+            0,
+            -0.417,
+            0.91
+          ],
+          "axis": "Y",
+          "motion": "continuous rotation"
+        }
+      ],
+      "empties": [],
+      "fracture": [
+        "WS_P_Fan__C01",
+        "WS_P_Fan__C02",
+        "WS_P_Fan__C03",
+        "WS_P_Fan__C04",
+        "WS_P_Fan__C05",
+        "WS_P_Fan__C06",
+        "WS_P_Fan__C07",
+        "WS_P_Fan__C08",
+        "WS_P_Fan__C09"
+      ]
+    },
+    {
+      "name": "WS_P_Tank",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_Tank__C01",
+        "WS_P_Tank__C02",
+        "WS_P_Tank__C03",
+        "WS_P_Tank__C04",
+        "WS_P_Tank__C05",
+        "WS_P_Tank__C06",
+        "WS_P_Tank__C07",
+        "WS_P_Tank__C08",
+        "WS_P_Tank__C09",
+        "WS_P_Tank__C10",
+        "WS_P_Tank__C11"
+      ]
+    },
+    {
+      "name": "WS_P_Hvac",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [
+        {
+          "name": "WS_P_Hvac_Fan1",
+          "pivot": [
+            -0.746,
+            0,
+            1.893
+          ],
+          "axis": "Z",
+          "motion": "continuous rotation"
+        },
+        {
+          "name": "WS_P_Hvac_Fan2",
+          "pivot": [
+            0.746,
+            0,
+            1.893
+          ],
+          "axis": "Z",
+          "motion": "continuous rotation"
+        }
+      ],
+      "empties": [],
+      "fracture": [
+        "WS_P_Hvac__C01",
+        "WS_P_Hvac__C02",
+        "WS_P_Hvac__C03",
+        "WS_P_Hvac__C04",
+        "WS_P_Hvac__C05",
+        "WS_P_Hvac__C06",
+        "WS_P_Hvac__C07",
+        "WS_P_Hvac__C08",
+        "WS_P_Hvac__C09",
+        "WS_P_Hvac__C10",
+        "WS_P_Hvac__C11",
+        "WS_P_Hvac__C12"
+      ]
+    },
+    {
+      "name": "WS_P_Manifold",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [
+        {
+          "name": "SMOKE",
+          "position": [
+            -0.5,
+            -0.5,
+            1.2
+          ]
+        }
+      ],
+      "fracture": [
+        "WS_P_Manifold__C01",
+        "WS_P_Manifold__C02",
+        "WS_P_Manifold__C03",
+        "WS_P_Manifold__C04",
+        "WS_P_Manifold__C05",
+        "WS_P_Manifold__C06",
+        "WS_P_Manifold__C07",
+        "WS_P_Manifold__C08",
+        "WS_P_Manifold__C09",
+        "WS_P_Manifold__C10",
+        "WS_P_Manifold__C11"
+      ]
+    },
+    {
+      "name": "WS_P_PipeRun",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_PipeRun__C01",
+        "WS_P_PipeRun__C02",
+        "WS_P_PipeRun__C03",
+        "WS_P_PipeRun__C04",
+        "WS_P_PipeRun__C05",
+        "WS_P_PipeRun__C06"
+      ]
+    },
+    {
+      "name": "WS_P_Crate",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "parts": [],
+      "empties": [],
+      "fracture": [
+        "WS_P_Crate__C01",
+        "WS_P_Crate__C02",
+        "WS_P_Crate__C03",
+        "WS_P_Crate__C04",
+        "WS_P_Crate__C05",
+        "WS_P_Crate__C06",
+        "WS_P_Crate__C07",
+        "WS_P_Crate__C08",
+        "WS_P_Crate__C09",
+        "WS_P_Crate__C10"
+      ]
+    }
+  ]
+}

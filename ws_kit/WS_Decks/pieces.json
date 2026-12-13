@@ -1,0 +1,850 @@
+[
+  {
+    "name": "WS_F_DeckGrate",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.3
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.001
+      ]
+    },
+    "tris": 6344,
+    "materials": [
+      "WS_D_Inside",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 1748,
+        "volume_m3": 0.004903818,
+        "centre_of_mass": [
+          -0.2669622,
+          -0.3141412,
+          -0.0981994
+        ],
+        "name": "WS_F_DeckGrate__C01",
+        "mass_kg": 38.49497,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1748,
+        "volume_m3": 0.0049220281,
+        "centre_of_mass": [
+          0.2659592,
+          -0.3119485,
+          -0.0978936
+        ],
+        "name": "WS_F_DeckGrate__C02",
+        "mass_kg": 38.63792,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1748,
+        "volume_m3": 0.0048959491,
+        "centre_of_mass": [
+          -0.2673901,
+          0.3132278,
+          -0.0983315
+        ],
+        "name": "WS_F_DeckGrate__C03",
+        "mass_kg": 38.4332,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1748,
+        "volume_m3": 0.0049298979,
+        "centre_of_mass": [
+          0.2655335,
+          0.312859,
+          -0.0977561
+        ],
+        "name": "WS_F_DeckGrate__C04",
+        "mass_kg": 38.6997,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "32 welded bearing bars on 30 mm centres."
+  },
+  {
+    "name": "WS_F_DeckPlate",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.3
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.0032
+      ]
+    },
+    "tris": 5168,
+    "materials": [
+      "WS_D_Inside",
+      "WS_D_Plate",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 1348,
+        "volume_m3": 0.0062945727,
+        "centre_of_mass": [
+          -0.282457,
+          -0.2965618,
+          -0.0771507
+        ],
+        "name": "WS_F_DeckPlate__C01",
+        "mass_kg": 49.4124,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1348,
+        "volume_m3": 0.0062908207,
+        "centre_of_mass": [
+          0.2826135,
+          -0.2968957,
+          -0.0771941
+        ],
+        "name": "WS_F_DeckPlate__C02",
+        "mass_kg": 49.38294,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1348,
+        "volume_m3": 0.0062607248,
+        "centre_of_mass": [
+          -0.283962,
+          0.296913,
+          -0.077544
+        ],
+        "name": "WS_F_DeckPlate__C03",
+        "mass_kg": 49.14669,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1348,
+        "volume_m3": 0.0063246686,
+        "centre_of_mass": [
+          0.2810792,
+          0.2965462,
+          -0.0768008
+        ],
+        "name": "WS_F_DeckPlate__C04",
+        "mass_kg": 49.64865,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "Two embossed checker pans."
+  },
+  {
+    "name": "WS_F_Roof",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.29
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.034
+      ]
+    },
+    "tris": 4460,
+    "materials": [
+      "WS_D_Inside",
+      "WS_D_Roof",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 1556,
+        "volume_m3": 0.0044443659,
+        "centre_of_mass": [
+          -0.3797162,
+          -0.0016237,
+          -0.0835389
+        ],
+        "name": "WS_F_Roof__C01",
+        "mass_kg": 34.88827,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 940,
+        "volume_m3": 0.004070397,
+        "centre_of_mass": [
+          -0.1250693,
+          -0.0092105,
+          -0.0762474
+        ],
+        "name": "WS_F_Roof__C02",
+        "mass_kg": 31.95262,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 972,
+        "volume_m3": 0.0040428362,
+        "centre_of_mass": [
+          0.1265286,
+          -0.0028862,
+          -0.0781866
+        ],
+        "name": "WS_F_Roof__C03",
+        "mass_kg": 31.73626,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1556,
+        "volume_m3": 0.0044338865,
+        "centre_of_mass": [
+          0.3800044,
+          -0.0037268,
+          -0.0837116
+        ],
+        "name": "WS_F_Roof__C04",
+        "mass_kg": 34.80601,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "Standing seams, foil pads and sprinkler."
+  },
+  {
+    "name": "WS_F_RoofLamp",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -1.27
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.034
+      ]
+    },
+    "tris": 6614,
+    "materials": [
+      "WS_D_Inside",
+      "WS_D_Lamp",
+      "WS_D_Roof",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [
+      {
+        "name": "LIGHT",
+        "position": [
+          0.0,
+          0.0,
+          -1.2690000534057617
+        ]
+      }
+    ],
+    "chunks": [
+      {
+        "tris": 1556,
+        "volume_m3": 0.0044443659,
+        "centre_of_mass": [
+          -0.3797162,
+          -0.0016237,
+          -0.0835389
+        ],
+        "name": "WS_F_RoofLamp__C01",
+        "mass_kg": 34.88827,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 940,
+        "volume_m3": 0.004070397,
+        "centre_of_mass": [
+          -0.1250693,
+          -0.0092105,
+          -0.0762474
+        ],
+        "name": "WS_F_RoofLamp__C02",
+        "mass_kg": 31.95262,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 972,
+        "volume_m3": 0.0040428362,
+        "centre_of_mass": [
+          0.1265286,
+          -0.0028862,
+          -0.0781866
+        ],
+        "name": "WS_F_RoofLamp__C03",
+        "mass_kg": 31.73626,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1556,
+        "volume_m3": 0.0044338865,
+        "centre_of_mass": [
+          0.3800044,
+          -0.0037268,
+          -0.0837116
+        ],
+        "name": "WS_F_RoofLamp__C04",
+        "mass_kg": 34.80601,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 2154,
+        "volume_m3": 0.0059904038,
+        "centre_of_mass": [
+          0.0001421,
+          9.1e-06,
+          -0.8656511
+        ],
+        "name": "WS_F_RoofLamp__C05",
+        "mass_kg": 47.02467,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "Warm suspended LED reflector."
+  },
+  {
+    "name": "WS_F_Skylight",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.209
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.14292
+      ]
+    },
+    "tris": 2820,
+    "materials": [
+      "WS_D_Glass",
+      "WS_D_Inside",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 8,
+        "volume_m3": 0.0010345497,
+        "centre_of_mass": [
+          -0.074,
+          -0.331,
+          0.112
+        ],
+        "name": "WS_F_Skylight__C01",
+        "mass_kg": 2.58637,
+        "density_kg_m3": 2500
+      },
+      {
+        "tris": 8,
+        "volume_m3": 0.0004873499,
+        "centre_of_mass": [
+          0.2226667,
+          -0.331,
+          0.112
+        ],
+        "name": "WS_F_Skylight__C02",
+        "mass_kg": 1.21837,
+        "density_kg_m3": 2500
+      },
+      {
+        "tris": 8,
+        "volume_m3": 0.0016998996,
+        "centre_of_mass": [
+          0.3176667,
+          -0.0343333,
+          0.112
+        ],
+        "name": "WS_F_Skylight__C03",
+        "mass_kg": 4.24975,
+        "density_kg_m3": 2500
+      },
+      {
+        "tris": 8,
+        "volume_m3": 0.0024385994,
+        "centre_of_mass": [
+          0.021,
+          0.2623333,
+          0.112
+        ],
+        "name": "WS_F_Skylight__C04",
+        "mass_kg": 6.0965,
+        "density_kg_m3": 2500
+      },
+      {
+        "tris": 8,
+        "volume_m3": 0.0022605995,
+        "centre_of_mass": [
+          -0.2756667,
+          -0.0343333,
+          0.112
+        ],
+        "name": "WS_F_Skylight__C05",
+        "mass_kg": 5.6515,
+        "density_kg_m3": 2500
+      },
+      {
+        "tris": 1412,
+        "volume_m3": 0.0083349957,
+        "centre_of_mass": [
+          -0.0306761,
+          0.0359894,
+          0.031605
+        ],
+        "name": "WS_F_Skylight__C06",
+        "mass_kg": 65.42972,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1412,
+        "volume_m3": 0.0075622101,
+        "centre_of_mass": [
+          0.0338109,
+          0.0388292,
+          0.0302462
+        ],
+        "name": "WS_F_Skylight__C07",
+        "mass_kg": 59.36335,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "Five shards and two curb sections."
+  },
+  {
+    "name": "WS_F_WallBase",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.005,
+        -0.005,
+        -0.01
+      ],
+      "max": [
+        0.005,
+        0.005,
+        0.0
+      ]
+    },
+    "tris": 28,
+    "materials": [
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [],
+    "notes": "Hidden 10 mm marker."
+  },
+  {
+    "name": "WS_P_Crane",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        0.1925,
+        -6.5,
+        -0.499899
+      ],
+      "max": [
+        11.8075,
+        4.5,
+        2.7
+      ]
+    },
+    "tris": 45352,
+    "materials": [
+      "WS_D_Amber",
+      "WS_D_Inside",
+      "WS_D_Steel"
+    ],
+    "parts": [
+      {
+        "name": "WS_P_Crane_Bridge",
+        "pivot": [
+          0.6,
+          0,
+          1.7
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "motion": "slide",
+        "limits_m": [
+          -5.6,
+          3.6
+        ]
+      }
+    ],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 2004,
+        "volume_m3": 0.1044216695,
+        "centre_of_mass": [
+          0.5592263,
+          -4.6854076,
+          1.614519
+        ],
+        "name": "WS_P_Crane__C01",
+        "mass_kg": 819.71011,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1852,
+        "volume_m3": 0.1000760203,
+        "centre_of_mass": [
+          0.5574557,
+          -0.6100252,
+          1.6063422
+        ],
+        "name": "WS_P_Crane__C02",
+        "mass_kg": 785.59676,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 2004,
+        "volume_m3": 0.0849081238,
+        "centre_of_mass": [
+          0.5498557,
+          3.0727476,
+          1.6300712
+        ],
+        "name": "WS_P_Crane__C03",
+        "mass_kg": 666.52877,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 2004,
+        "volume_m3": 0.1044214074,
+        "centre_of_mass": [
+          11.4407734,
+          -4.6854057,
+          1.6144939
+        ],
+        "name": "WS_P_Crane__C04",
+        "mass_kg": 819.70805,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1852,
+        "volume_m3": 0.1000757738,
+        "centre_of_mass": [
+          11.442544,
+          -0.6100258,
+          1.6063545
+        ],
+        "name": "WS_P_Crane__C05",
+        "mass_kg": 785.59482,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 2004,
+        "volume_m3": 0.0849079135,
+        "centre_of_mass": [
+          11.4501441,
+          3.0727458,
+          1.630088
+        ],
+        "name": "WS_P_Crane__C06",
+        "mass_kg": 666.52712,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 9900,
+        "volume_m3": 0.3505188617,
+        "centre_of_mass": [
+          2.8763319,
+          0.0095702,
+          2.082056
+        ],
+        "name": "WS_P_Crane__C07",
+        "mass_kg": 2751.57306,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 6812,
+        "volume_m3": 0.3477569189,
+        "centre_of_mass": [
+          9.1234034,
+          0.0063769,
+          2.0830317
+        ],
+        "name": "WS_P_Crane__C08",
+        "mass_kg": 2729.89181,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 13108,
+        "volume_m3": 0.2048352731,
+        "centre_of_mass": [
+          6.5547819,
+          0.0,
+          1.8826875
+        ],
+        "name": "WS_P_Crane__C09",
+        "mass_kg": 1607.95689,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 2656,
+        "volume_m3": 0.0164339893,
+        "centre_of_mass": [
+          6.4892715,
+          0.0,
+          -0.0539413
+        ],
+        "name": "WS_P_Crane__C10",
+        "mass_kg": 129.00682,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 1504,
+        "volume_m3": 0.0031623401,
+        "centre_of_mass": [
+          2.2858822,
+          -0.4169843,
+          0.3521541
+        ],
+        "name": "WS_P_Crane__C11",
+        "mass_kg": 24.82437,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "Moving bridge includes trolley and load block."
+  },
+  {
+    "name": "WS_Rail",
+    "size": [
+      1,
+      1
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.071,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.071,
+        1.1
+      ]
+    },
+    "tris": 3180,
+    "materials": [
+      "WS_D_Amber",
+      "WS_D_Inside",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 1388,
+        "volume_m3": 0.0023703819,
+        "centre_of_mass": [
+          -0.3917409,
+          0.0003338,
+          0.1899142
+        ],
+        "name": "WS_Rail__C01",
+        "mass_kg": 18.6075,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 244,
+        "volume_m3": 0.0009786193,
+        "centre_of_mass": [
+          -0.463,
+          0.0,
+          0.8638949
+        ],
+        "name": "WS_Rail__C02",
+        "mass_kg": 7.68216,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 348,
+        "volume_m3": 0.0007483801,
+        "centre_of_mass": [
+          -0.2538716,
+          -1.23e-05,
+          0.55
+        ],
+        "name": "WS_Rail__C03",
+        "mass_kg": 5.87478,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 648,
+        "volume_m3": 0.0011512686,
+        "centre_of_mass": [
+          0.3107335,
+          0.0007161,
+          0.3123523
+        ],
+        "name": "WS_Rail__C04",
+        "mass_kg": 9.03746,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 348,
+        "volume_m3": 0.0012788182,
+        "centre_of_mass": [
+          -0.2511158,
+          -8.9e-06,
+          1.0700001
+        ],
+        "name": "WS_Rail__C05",
+        "mass_kg": 10.03872,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 348,
+        "volume_m3": 0.0010161538,
+        "centre_of_mass": [
+          0.3140583,
+          -1.13e-05,
+          1.0700001
+        ],
+        "name": "WS_Rail__C06",
+        "mass_kg": 7.97681,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "Leading post at negative X."
+  },
+  {
+    "name": "WS_Stairs",
+    "size": [
+      1,
+      3
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        -1.5,
+        0.0
+      ],
+      "max": [
+        0.5,
+        1.5,
+        4.0
+      ]
+    },
+    "tris": 18520,
+    "materials": [
+      "WS_D_Amber",
+      "WS_D_Inside",
+      "WS_D_Plate",
+      "WS_D_Steel"
+    ],
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "tris": 4048,
+        "volume_m3": 0.0171584077,
+        "centre_of_mass": [
+          0.0,
+          1.2360592,
+          0.5662833
+        ],
+        "name": "WS_Stairs__C01",
+        "mass_kg": 134.6935,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 3560,
+        "volume_m3": 0.0164679073,
+        "centre_of_mass": [
+          0.0,
+          0.6388581,
+          1.1855365
+        ],
+        "name": "WS_Stairs__C02",
+        "mass_kg": 129.27307,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 3560,
+        "volume_m3": 0.0165882307,
+        "centre_of_mass": [
+          0.0,
+          0.0462799,
+          1.7824349
+        ],
+        "name": "WS_Stairs__C03",
+        "mass_kg": 130.21761,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 3560,
+        "volume_m3": 0.016519479,
+        "centre_of_mass": [
+          0.0,
+          -0.5467642,
+          2.3730178
+        ],
+        "name": "WS_Stairs__C04",
+        "mass_kg": 129.67791,
+        "density_kg_m3": 7850
+      },
+      {
+        "tris": 4528,
+        "volume_m3": 0.0213157714,
+        "centre_of_mass": [
+          0.0,
+          -1.2010893,
+          3.016371
+        ],
+        "name": "WS_Stairs__C05",
+        "mass_kg": 167.32881,
+        "density_kg_m3": 7850
+      }
+    ],
+    "notes": "15 rises, climbs towards -Y."
+  }
+]

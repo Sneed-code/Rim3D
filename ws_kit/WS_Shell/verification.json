@@ -1,0 +1,142 @@
+[
+  {
+    "name": "WS_D_Office",
+    "intact": 9960,
+    "debris": 10180,
+    "maxError_m": 3.312112269454197e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_D_Person",
+    "intact": 13064,
+    "debris": 13284,
+    "maxError_m": 3.1057687911221495e-07,
+    "embeddedPNGs": 15
+  },
+  {
+    "name": "WS_D_PersonInterior",
+    "intact": 9960,
+    "debris": 10180,
+    "maxError_m": 3.6408876546831773e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_D_RollerBay",
+    "intact": 12304,
+    "debris": 12656,
+    "maxError_m": 3.880907126219168e-07,
+    "embeddedPNGs": 9
+  },
+  {
+    "name": "WS_D_RollerSmall",
+    "intact": 13356,
+    "debris": 13664,
+    "maxError_m": 3.0440540939117324e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Corner",
+    "intact": 11060,
+    "debris": 11236,
+    "maxError_m": 3.972925935339812e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Divider_A",
+    "intact": 9348,
+    "debris": 9524,
+    "maxError_m": 3.5055357798515906e-07,
+    "embeddedPNGs": 9
+  },
+  {
+    "name": "WS_W_Divider_B",
+    "intact": 14632,
+    "debris": 14808,
+    "maxError_m": 3.72230887317562e-07,
+    "embeddedPNGs": 9
+  },
+  {
+    "name": "WS_W_Jamb",
+    "intact": 10948,
+    "debris": 11124,
+    "maxError_m": 2.8105580976396823e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Louvre",
+    "intact": 11252,
+    "debris": 11428,
+    "maxError_m": 3.8112833138510433e-07,
+    "embeddedPNGs": 15
+  },
+  {
+    "name": "WS_W_OfficeGlazed",
+    "intact": 7360,
+    "debris": 7580,
+    "maxError_m": 3.110561630896941e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Pipes_L0",
+    "intact": 18316,
+    "debris": 18492,
+    "maxError_m": 3.8015305251526764e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Pipes_L1",
+    "intact": 15672,
+    "debris": 15848,
+    "maxError_m": 3.280794450089931e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Pipes_L2",
+    "intact": 16696,
+    "debris": 16872,
+    "maxError_m": 3.801986820153318e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Plain_A",
+    "intact": 8236,
+    "debris": 8412,
+    "maxError_m": 3.143403397460131e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Plain_B",
+    "intact": 9588,
+    "debris": 9764,
+    "maxError_m": 3.801986820153318e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_Plain_C",
+    "intact": 10048,
+    "debris": 10224,
+    "maxError_m": 3.623886118869469e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_RollerHeader",
+    "intact": 10256,
+    "debris": 10432,
+    "maxError_m": 3.2859193324205087e-07,
+    "embeddedPNGs": 12
+  },
+  {
+    "name": "WS_W_RollerUpper",
+    "intact": 12304,
+    "debris": 12656,
+    "maxError_m": 3.2484946169402397e-07,
+    "embeddedPNGs": 9
+  },
+  {
+    "name": "WS_W_Tee",
+    "intact": 8672,
+    "debris": 8848,
+    "maxError_m": 3.973468964562604e-07,
+    "embeddedPNGs": 12
+  }
+]

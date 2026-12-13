@@ -1,0 +1,382 @@
+{
+  "asset": "WS_Shell",
+  "units": "metres",
+  "up": "+Z",
+  "front": "-Y",
+  "rotation": "degrees",
+  "doors": {
+    "WS_D_Office": {
+      "name": "WS_D_Office_Leaf",
+      "pivot": [
+        -0.37,
+        0.25,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "motion": {
+        "leaf": "WS_D_Office_Leaf",
+        "move": "hinge_z",
+        "angle": 100
+      }
+    },
+    "WS_D_Person": {
+      "name": "WS_D_Person_Leaf",
+      "pivot": [
+        -0.37,
+        0.25,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "motion": {
+        "leaf": "WS_D_Person_Leaf",
+        "move": "hinge_z",
+        "angle": 100
+      }
+    },
+    "WS_D_PersonInterior": {
+      "name": "WS_D_PersonInterior_Leaf",
+      "pivot": [
+        -0.37,
+        0.25,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "motion": {
+        "leaf": "WS_D_PersonInterior_Leaf",
+        "move": "hinge_z",
+        "angle": 100
+      }
+    },
+    "WS_D_RollerBay": {
+      "name": "WS_D_RollerBay_Leaf",
+      "pivot": [
+        0,
+        -0.124,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "motion": {
+        "leaf": "WS_D_RollerBay_Leaf",
+        "move": "slide_z",
+        "distance": 3
+      }
+    },
+    "WS_D_RollerSmall": {
+      "name": "WS_D_RollerSmall_Leaf",
+      "pivot": [
+        0,
+        -0.124,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "motion": {
+        "leaf": "WS_D_RollerSmall_Leaf",
+        "move": "slide_z",
+        "distance": 2.5
+      }
+    }
+  },
+  "fractureScene": 1,
+  "assemblyLeaves": [
+    {
+      "node": "WS_D_Person_Leaf_006",
+      "piece": "WS_D_Person",
+      "cell": [
+        3,
+        0,
+        0
+      ],
+      "worldPivot": [
+        -6.87,
+        -7.25,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_011",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        8,
+        0,
+        0
+      ],
+      "worldPivot": [
+        -1.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_012",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        9,
+        0,
+        0
+      ],
+      "worldPivot": [
+        -0.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_013",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        10,
+        0,
+        0
+      ],
+      "worldPivot": [
+        0.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_014",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        11,
+        0,
+        0
+      ],
+      "worldPivot": [
+        1.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_015",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        12,
+        0,
+        0
+      ],
+      "worldPivot": [
+        2.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_016",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        13,
+        0,
+        0
+      ],
+      "worldPivot": [
+        3.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_017",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        14,
+        0,
+        0
+      ],
+      "worldPivot": [
+        4.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_018",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        15,
+        0,
+        0
+      ],
+      "worldPivot": [
+        5.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_019",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        16,
+        0,
+        0
+      ],
+      "worldPivot": [
+        6.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerBay_Leaf_020",
+      "piece": "WS_D_RollerBay",
+      "cell": [
+        17,
+        0,
+        0
+      ],
+      "worldPivot": [
+        7.5,
+        -7.624,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerSmall_Leaf_041",
+      "piece": "WS_D_RollerSmall",
+      "cell": [
+        0,
+        2,
+        0
+      ],
+      "worldPivot": [
+        -9.624,
+        -5.5,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerSmall_Leaf_042",
+      "piece": "WS_D_RollerSmall",
+      "cell": [
+        0,
+        3,
+        0
+      ],
+      "worldPivot": [
+        -9.624,
+        -4.5,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerSmall_Leaf_043",
+      "piece": "WS_D_RollerSmall",
+      "cell": [
+        0,
+        4,
+        0
+      ],
+      "worldPivot": [
+        -9.624,
+        -3.5,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerSmall_Leaf_045",
+      "piece": "WS_D_RollerSmall",
+      "cell": [
+        0,
+        6,
+        0
+      ],
+      "worldPivot": [
+        -9.624,
+        -1.5,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerSmall_Leaf_046",
+      "piece": "WS_D_RollerSmall",
+      "cell": [
+        0,
+        7,
+        0
+      ],
+      "worldPivot": [
+        -9.624,
+        -0.5,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_RollerSmall_Leaf_047",
+      "piece": "WS_D_RollerSmall",
+      "cell": [
+        0,
+        8,
+        0
+      ],
+      "worldPivot": [
+        -9.624,
+        0.5,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_PersonInterior_Leaf_075",
+      "piece": "WS_D_PersonInterior",
+      "cell": [
+        5,
+        8,
+        0
+      ],
+      "worldPivot": [
+        -4.25,
+        0.87,
+        0.0
+      ]
+    },
+    {
+      "node": "WS_D_Office_Leaf_307",
+      "piece": "WS_D_Office",
+      "cell": [
+        18,
+        12,
+        1
+      ],
+      "worldPivot": [
+        8.13,
+        4.75,
+        3.0
+      ]
+    },
+    {
+      "node": "WS_D_Office_Leaf_372",
+      "piece": "WS_D_Office",
+      "cell": [
+        18,
+        12,
+        2
+      ],
+      "worldPivot": [
+        8.13,
+        4.75,
+        6.0
+      ]
+    }
+  ]
+}
