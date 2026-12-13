@@ -231,6 +231,8 @@ def main():
         prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "WS_Textures"}
         if part_names:
             prep["parts"] = part_names
+        elif chunks_of(entry):
+            prep["drop"] = [f"{n}__C"]  # a floor tile's pre-cut chunks: not drawn (floors don't break apart yet)
         art["prep"][n] = prep
         folder = f"assets/raw/codex/{n}"
         b = {"name": n, "fbx": f"{folder}/{n}_Game.fbx", "combine": True, "slotTextureDir": "assets/raw/codex/WS_Textures",
