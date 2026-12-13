@@ -1,6 +1,13 @@
 # Status
 
-Updated 2026-12-12.
+Updated 2026-12-13.
+
+Vehicle workshop and structure support (sneed, 2026-12-13; sim, data, Unreal, art; `vehicle-workshop.md`,
+`structure-support.md`): a **pre-made vehicle workshop** (20 x 16 m, three levels and a roof, roller doors that lift,
+steel decks with rails, stairs, gantry crane, lifts, roof plant) in the Blueprints tab's new **Pre-made** list; Codex
+Astra 6.3 made the photoreal steel kit (44 pieces, each breaks into its own pre-cut chunks). **Game-wide:** walls, doors
+and columns upstairs must stand on one below or hang off one at most 5 cells along a chain; past that they fall and break,
+and floors they held follow. A paste plans all levels at once; upstairs plans wait for their floor.
 
 Clothes stay outside the body at bent joints (sneed, 2026-12-12; Unreal, art step `garments-fit`; `clothes-draw.md`
 "Bend shapes"): every MakeHuman garment gets **26 bend shapes** made in Blender (arm down, out, up, forward, across, back;

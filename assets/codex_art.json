@@ -4115,6 +4115,246 @@
     "backY": 0.75,
     "bottomZ": 1.15
    }
+  },
+  "WS_D_Office": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures",
+   "parts": [
+    "WS_D_Office_Leaf"
+   ]
+  },
+  "WS_D_Person": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures",
+   "parts": [
+    "WS_D_Person_Leaf"
+   ]
+  },
+  "WS_D_PersonInterior": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures",
+   "parts": [
+    "WS_D_PersonInterior_Leaf"
+   ]
+  },
+  "WS_D_RollerBay": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures",
+   "parts": [
+    "WS_D_RollerBay_Leaf"
+   ]
+  },
+  "WS_D_RollerSmall": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures",
+   "parts": [
+    "WS_D_RollerSmall_Leaf"
+   ]
+  },
+  "WS_F_DeckGrate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_F_DeckPlate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_F_Roof": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_F_RoofLamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_F_Skylight": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_F_WallBase": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Crane": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Crate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Desk": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Dish": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Fan": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Forge": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_FuelCage": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Hvac": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_LiftPost": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Manifold": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Mast": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_PartsRack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_PipeRun": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_SolarRow": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Tank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_ToolBench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_P_Workbench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_Rail": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_Stairs": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Divider_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Divider_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Jamb": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Louvre": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_OfficeGlazed": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Pipes_L0": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Pipes_L1": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Pipes_L2": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Plain_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Plain_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Plain_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_RollerHeader": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_RollerUpper": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
+  },
+  "WS_W_Tee": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "WS_Textures"
   }
  },
  "buildings": [
@@ -10969,6 +11209,611 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WallMirror",
     "normalOpenGL": true
+   }
+  },
+  {
+   "def": "WS_D_Office",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_D_Office",
+    "fbx": "assets/raw/codex/WS_D_Office/WS_D_Office_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/WS_D_Office/WS_D_Office_Leaf_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "WS_D_Person",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_D_Person",
+    "fbx": "assets/raw/codex/WS_D_Person/WS_D_Person_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/WS_D_Person/WS_D_Person_Leaf_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "WS_D_PersonInterior",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_D_PersonInterior",
+    "fbx": "assets/raw/codex/WS_D_PersonInterior/WS_D_PersonInterior_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/WS_D_PersonInterior/WS_D_PersonInterior_Leaf_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "WS_D_RollerBay",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_D_RollerBay",
+    "fbx": "assets/raw/codex/WS_D_RollerBay/WS_D_RollerBay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/WS_D_RollerBay/WS_D_RollerBay_Leaf_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "WS_D_RollerSmall",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_D_RollerSmall",
+    "fbx": "assets/raw/codex/WS_D_RollerSmall/WS_D_RollerSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/WS_D_RollerSmall/WS_D_RollerSmall_Leaf_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "WS_F_DeckGrate",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_F_DeckGrate",
+    "fbx": "assets/raw/codex/WS_F_DeckGrate/WS_F_DeckGrate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_F_DeckPlate",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_F_DeckPlate",
+    "fbx": "assets/raw/codex/WS_F_DeckPlate/WS_F_DeckPlate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_F_Roof",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_F_Roof",
+    "fbx": "assets/raw/codex/WS_F_Roof/WS_F_Roof_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_F_RoofLamp",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_F_RoofLamp",
+    "fbx": "assets/raw/codex/WS_F_RoofLamp/WS_F_RoofLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_F_Skylight",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_F_Skylight",
+    "fbx": "assets/raw/codex/WS_F_Skylight/WS_F_Skylight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_F_WallBase",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_F_WallBase",
+    "fbx": "assets/raw/codex/WS_F_WallBase/WS_F_WallBase_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Crane",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Crane",
+    "fbx": "assets/raw/codex/WS_P_Crane/WS_P_Crane_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Crate",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Crate",
+    "fbx": "assets/raw/codex/WS_P_Crate/WS_P_Crate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Desk",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Desk",
+    "fbx": "assets/raw/codex/WS_P_Desk/WS_P_Desk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Dish",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Dish",
+    "fbx": "assets/raw/codex/WS_P_Dish/WS_P_Dish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Fan",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Fan",
+    "fbx": "assets/raw/codex/WS_P_Fan/WS_P_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Forge",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Forge",
+    "fbx": "assets/raw/codex/WS_P_Forge/WS_P_Forge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_FuelCage",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_FuelCage",
+    "fbx": "assets/raw/codex/WS_P_FuelCage/WS_P_FuelCage_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Hvac",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Hvac",
+    "fbx": "assets/raw/codex/WS_P_Hvac/WS_P_Hvac_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_LiftPost",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_LiftPost",
+    "fbx": "assets/raw/codex/WS_P_LiftPost/WS_P_LiftPost_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Manifold",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Manifold",
+    "fbx": "assets/raw/codex/WS_P_Manifold/WS_P_Manifold_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Mast",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Mast",
+    "fbx": "assets/raw/codex/WS_P_Mast/WS_P_Mast_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_PartsRack",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_PartsRack",
+    "fbx": "assets/raw/codex/WS_P_PartsRack/WS_P_PartsRack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_PipeRun",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_PipeRun",
+    "fbx": "assets/raw/codex/WS_P_PipeRun/WS_P_PipeRun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_SolarRow",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_SolarRow",
+    "fbx": "assets/raw/codex/WS_P_SolarRow/WS_P_SolarRow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Tank",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Tank",
+    "fbx": "assets/raw/codex/WS_P_Tank/WS_P_Tank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_ToolBench",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_ToolBench",
+    "fbx": "assets/raw/codex/WS_P_ToolBench/WS_P_ToolBench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_P_Workbench",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_P_Workbench",
+    "fbx": "assets/raw/codex/WS_P_Workbench/WS_P_Workbench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_Rail",
+    "fbx": "assets/raw/codex/WS_Rail/WS_Rail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_Stairs",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_Stairs",
+    "fbx": "assets/raw/codex/WS_Stairs/WS_Stairs_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Corner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Corner",
+    "fbx": "assets/raw/codex/WS_W_Corner/WS_W_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Divider_A",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Divider_A",
+    "fbx": "assets/raw/codex/WS_W_Divider_A/WS_W_Divider_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Divider_B",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Divider_B",
+    "fbx": "assets/raw/codex/WS_W_Divider_B/WS_W_Divider_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Jamb",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Jamb",
+    "fbx": "assets/raw/codex/WS_W_Jamb/WS_W_Jamb_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Louvre",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Louvre",
+    "fbx": "assets/raw/codex/WS_W_Louvre/WS_W_Louvre_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_OfficeGlazed",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_OfficeGlazed",
+    "fbx": "assets/raw/codex/WS_W_OfficeGlazed/WS_W_OfficeGlazed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Pipes_L0",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Pipes_L0",
+    "fbx": "assets/raw/codex/WS_W_Pipes_L0/WS_W_Pipes_L0_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Pipes_L1",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Pipes_L1",
+    "fbx": "assets/raw/codex/WS_W_Pipes_L1/WS_W_Pipes_L1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Pipes_L2",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Pipes_L2",
+    "fbx": "assets/raw/codex/WS_W_Pipes_L2/WS_W_Pipes_L2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Plain_A",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Plain_A",
+    "fbx": "assets/raw/codex/WS_W_Plain_A/WS_W_Plain_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Plain_B",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Plain_B",
+    "fbx": "assets/raw/codex/WS_W_Plain_B/WS_W_Plain_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Plain_C",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Plain_C",
+    "fbx": "assets/raw/codex/WS_W_Plain_C/WS_W_Plain_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_RollerHeader",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_RollerHeader",
+    "fbx": "assets/raw/codex/WS_W_RollerHeader/WS_W_RollerHeader_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_RollerUpper",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_RollerUpper",
+    "fbx": "assets/raw/codex/WS_W_RollerUpper/WS_W_RollerUpper_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "WS_W_Tee",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "WS_W_Tee",
+    "fbx": "assets/raw/codex/WS_W_Tee/WS_W_Tee_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Workshop/Materials",
+    "normalOpenGL": true,
+    "nanite": true
    }
   }
  ]
