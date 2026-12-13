@@ -6,6 +6,21 @@ Three Neon models, batch 23 (sneed, 2026-12-12; data, art steps; `neon-assets.md
 their own model (an armoured capsule with a glowing cell and torn cables, sized by the machine), **the autodoor** has
 its own machine-made sliding leaf, and **the cooler** is a real in-wall unit whose fans spin while it runs.
 
+Clothes stay outside the body at bent joints (sneed, 2026-12-12; Unreal, art step `garments-fit`; `clothes-draw.md`
+"Bend shapes"): every MakeHuman garment gets **26 bend shapes** made in Blender (arm down, out, up, forward, across, back;
+thigh forward 45/90/120, out, back; elbow and knee bent, each side) that push the cloth back out where plain skinning sank
+it into the skin, and every pawn on screen blends them from its own joints each frame (`ColonySim/GarmentBends.h`). Works
+for every body type and garment; `Garments.Bends 0` turns it off to compare. PC compile and art steps passed; before/after pictures pending.
+
+Mechs re-rigged by Codex Astra 6.3 (sneed, 2026-12-12; tools `tools/codex_assets/rerig`, `codex-models.md` style briefs):
+the **juggernaut, sentinel and bastion** keep their look, bones and clip timing but get a real mechanical rig: **pistons
+that slide** (barrel and rod on their own bones, 14 to 30 pairs per machine), clean rigid parts, **closed sockets** where
+damaged parts fall off (plus a few more parts that can be knocked off), and **wreck pieces** that break at sensible
+joints. Astra worked from a brief per machine (made from `assets/animal_art.json`, so the game's wiring stays valid); it
+only ever runs as `gpt-6.3-astra` at medium effort and stops any run that starts on another model. They go into the game
+once the PC `mechs` smoke (now also checking the juggernaut's blows) passes in a test clone; the other 10 machines wait
+for sneed's go.
+
 Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
 "Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:
 wall lamp, wall torch, three **paintings** (art), curtains, wall clock, mirror; **ceiling lights** that need a roof or ceiling
