@@ -913,6 +913,9 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 {
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	const float Height = ColonyHud::BarHeight(Scale);
+	// Measured before the bar's own (smaller) font applies: the buttons' height, and the text's size on the bar.
+	const float ButtonH = ColonyHud::BarButtonHeight();
+	const float TextScale = ColonyHud::kBarShrink * ColonyHud::BarFit();
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x, Viewport->Pos.y + Viewport->Size.y - Height), ImGuiCond_Always);
 	// It runs a few pixels past the screen's bottom edge, so no sliver of the world shows under it (sneed 2026-12-07).
 	ImGui::SetNextWindowSize(ImVec2(Viewport->Size.x, Height + 4.0f * Scale), ImGuiCond_Always);
@@ -923,6 +926,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 	if (ImGui::Begin("##HudBar", nullptr, Flags))
 	{
 		++Stats.BarFrames;
+		ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * TextScale);
 		const ImGuiStyle& Style = ImGui::GetStyle();
 		{
 			// Canopy: a faint jade hairline along the bar's top edge instead of a box border.
@@ -938,7 +942,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		// A bar button with a drawn icon: 0 pause, 1-3 that many play arrows, 5 flag, 6 menu lines (Keys and the learning helper moved into the menu, sneed 2026-11-25).
 		const auto IconButton = [&](const TCHAR* Name, int32 Icon, bool bActive) -> bool
 		{
-			const bool bPressed = ColonyHud::Button(FString::Printf(TEXT("##icon%s"), Name), bActive, ImVec2(ImGui::GetFrameHeight() * 1.35f, ColonyHud::BarButtonHeight()));
+			const bool bPressed = ColonyHud::Button(FString::Printf(TEXT("##icon%s"), Name), bActive, ImVec2(ButtonH, ButtonH));
 			const ImVec2 Min = ImGui::GetItemRectMin();
 			const ImVec2 Max = ImGui::GetItemRectMax();
 			const ImVec2 Mid((Min.x + Max.x) * 0.5f, (Min.y + Max.y) * 0.5f);
@@ -988,7 +992,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		const bool bShip = Ship && Ship->HasShip();
 		const TCHAR* const Speeds[] = {TEXT("Pause"), TEXT("1x"), TEXT("2x"), TEXT("3x")};
 		// Speed, Factions and Menu are drawn as clean line icons on square-ish buttons (their names in the tooltips); Ship stays a word.
-		const float IconWidth = ImGui::GetFrameHeight() * 1.35f;
+		const float IconWidth = ButtonH;
 		float RightWidth = 5.0f * (IconWidth + Style.ItemSpacing.x);
 		if (bShip)
 		{
@@ -999,7 +1003,8 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		// The tabs, equal widths, from the left.
 		const EHudTab Open = GetOpenTab();
 		const int32 TabCount = static_cast<int32>(EHudTab::Count) - 1;
-		const float TabHeight = ColonyHud::BarButtonHeight();
+		const float TabHeight = ButtonH;
+		float TabsWidth = 0.0f;  // what the tabs took, for the fit below
 		UQuestPanelSubsystem* Quests = GetWorld()->GetSubsystem<UQuestPanelSubsystem>();
 		// Each tab is as wide as its own icon and label need, no wider (sneed 2026-11-27: no empty padding; longer words get
 		// wider buttons, leaving room on the right).
@@ -1029,6 +1034,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			// The tab's painted icon sits left of its label. The icon file keeps its old name "tab_inventory" for the Storage tab.
 			UTexture* TabIcon = HudIcons::Get(Tab == EHudTab::Inventory ? FString(TEXT("tab_inventory")) : TEXT("tab_") + FString(TabLabel(Tab)).ToLower(), TabHeight);
 			const float TabWidth = TabIcon ? TabWidthFor(Label) : ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x + 2.0f * Style.FramePadding.x;
+			TabsWidth += TabWidth + Style.ItemSpacing.x;
 			if (TabIcon ? HudIcons::Button(TabIcon, Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight))
 					: ColonyHud::Button(Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight)))
 			{
@@ -1065,6 +1071,22 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			ImGui::SameLine();
 		}
 
+		// Everything must fit the screen's width (sneed 2026-12-13): when the tabs and the right-hand group need more room than
+		// the bar has, the whole bar shrinks a little more from the next frame (the bar's height follows); when there is room
+		// to spare it grows back, never past kBarShrink. Width scales with the fit, so this settles in a frame or two.
+		{
+			const float Needed = TabsWidth + RightWidth + 2.0f * Style.WindowPadding.x;
+			const float Room = ImGui::GetWindowWidth();
+			float& Fit = ColonyHud::BarFit();
+			if (Needed > Room)
+			{
+				Fit = FMath::Clamp(Fit * Room / Needed * 0.99f, 0.6f, 1.0f);
+			}
+			else if (Fit < 1.0f && Needed < Room * 0.95f)
+			{
+				Fit = FMath::Min(1.0f, Fit * Room / Needed * 0.98f);
+			}
+		}
 		// The right-hand group.
 		ImGui::SetCursorPosX(FMath::Max(ImGui::GetCursorPosX() + 18.0f * Scale, ImGui::GetWindowWidth() - RightWidth + 12.0f * Scale));
 		if (bShip)
@@ -1104,6 +1126,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		Record(TEXT("Factions"));
 		ColonyHud::Tip(TEXT("Factions: who they are and what they think of the colony"));
 		// No Menu button any more (sneed 2026-12-03): F10 opens the game menu in the middle of the screen.
+		ImGui::PopFont();
 	}
 	ImGui::End();
 	ImGui::PopStyleVar(3);

@@ -423,22 +423,35 @@ namespace ColonyHud
 			ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 	}
 
-	/** The bottom bar's padding; with the buttons' height it gives the bar's height. */
+	/** The bottom bar's padding above its buttons; the buttons sit flush on the screen's bottom edge (sneed 2026-12-13:
+	 * "leave no gaps at the bottom so its flush"). */
 	inline float BarPadY(float Scale)
 	{
-		return 5.0f * Scale;
+		return 3.0f * Scale;
 	}
 
-	/** The bottom bar's buttons: a third taller than a plain button (sneed 2026-11-24: "make it a bit higher"). */
+	/** Everything on the bottom bar drawn a little smaller than the rest of the HUD (sneed 2026-12-13: "the buttons are too
+	 * large ... it pushes the stuff too far to the right. reduce everything slightly so it all fits"). */
+	constexpr float kBarShrink = 0.85f;
+
+	/** A further shrink the bar sets itself when its buttons still don't fit the screen's width (1 = no extra shrink).
+	 * DrawBar updates it from what it measured; the bar's height follows it from the next frame. */
+	inline float& BarFit()
+	{
+		static float Fit = 1.0f;
+		return Fit;
+	}
+
+	/** The bottom bar's buttons: a third taller than a plain button (sneed 2026-11-24: "make it a bit higher"), then shrunk. */
 	inline float BarButtonHeight()
 	{
-		return ImGui::GetFrameHeight() * 1.35f;
+		return ImGui::GetFrameHeight() * 1.35f * kBarShrink * BarFit();
 	}
 
 	/** Height of the bottom tab bar in the overseer view, in pixels (call after ApplyFrameStyle). */
 	inline float BarHeight(float Scale)
 	{
-		return BarButtonHeight() + 2.0f * BarPadY(Scale);
+		return BarButtonHeight() + BarPadY(Scale);
 	}
 
 	/** Where boxes that sit above the bottom bar put their bottom edge: the bar's top less a small gap. */

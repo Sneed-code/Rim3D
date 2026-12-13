@@ -56,6 +56,16 @@ as a stand-in or code boxes in every colony:
 
 Run on the PC with `tools/neon3_test.ps1` (Neon, then the art steps and the buildings smoke in a test clone).
 
+## Batch 24 (2026-12-13): detailed decor
+
+sneed: "we need heaps of decorate stuff, props i want realism and a lot of detail ... realistic pot plants ... computers".
+Eight Neon high models, defs in `data/defs/Things/Batch24.json`: `PottedPalm`, `PottedMonstera`, `PlanterLong`,
+`FloorVase`, `DeskComputer` (emissive screens, `SEAT` empty), `ServerRack` (emissive LEDs, Impassable), `CoffeeTable`,
+`SideTableRadio` (amber dial). The briefs ask for real modelled leaves 1-2 mm thick and no alpha cutouts, since the game
+draws them opaque. Run on the PC by a light pcqueue job (`game/Saved/gkt4va/neon8.ps1`, four at a time); the GLBs go to
+Rim3D_Codex and the next `update.py` imports them. They have `building.solid: false` until measured with
+`-run=SolidShapes -Only=<Name>` (BACKLOG).
+
 ## AI Studio sounds (sneed's Chrome)
 
 - Works through the Claude in Chrome extension on aistudio.google.com while sneed is signed in (AI Studio use is

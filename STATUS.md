@@ -8,6 +8,14 @@ are built **from the bottom up**; a builder climbs onto the finished wall beside
 from its top, so a 3-high room is always finishable. **Every item now has an icon**: ChatGPT painted icons for all
 non-weapon items, and **weapons show a picture of their real model** (gun body and parts, seen from the side).
 
+Eight detailed decor props, batch 24 (sneed, 2026-12-13; data, art steps; `neon-assets.md` "Batch 24"): Neon high models
+of a **potted palm**, a **monstera** on a moss pole, a **long planter** of mixed tropical plants, a **floor vase** of dried
+pampas, a **computer desk** with two glowing screens, a **server rack** with status lights, a cluttered **coffee table**
+and a **side table with a valve radio**, all under Furniture. Not yet measured for solid shapes (`building.solid` false).
+
+Smaller bottom bar (sneed, 2026-12-13; Unreal): the bar's buttons and text are 15% smaller, the bar shrinks further by
+itself when its buttons still don't fit the screen's width, and the buttons sit flush on the screen's bottom edge.
+
 Three Neon models, batch 23 (sneed, 2026-12-12; data, art steps; `neon-assets.md` "Batch 23"): **machine cores** have
 their own model (an armoured capsule with a glowing cell and torn cables, sized by the machine), **the autodoor** has
 its own machine-made sliding leaf, and **the cooler** is a real in-wall unit whose fans spin while it runs.
