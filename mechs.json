@@ -1,0 +1,197 @@
+{
+	"test": "mechs",
+	"status": "fail",
+	"durationSeconds": 149.59784200042486,
+	"errors": [
+		"mech_deaths: Mech_Pikeman still stands (131 of 175 cm)"
+	],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "888x500",
+	"phases": [
+		{
+			"phase": "mech_strike_reaper",
+			"frames": 297,
+			"avgFps": 29.084425846011221,
+			"p95FrameMs": 114.58550262451172,
+			"medianGameThreadMs": 3.6312000751495361,
+			"medianRenderThreadMs": 19.815099716186523,
+			"medianGpuMs": 3.7188000679016113,
+			"actors": 0,
+			"screenshot": "mechs/mech_strike_reaper.png",
+			"worst_hit_error_s": 0.079054534435272217
+		},
+		{
+			"phase": "mech_strike_breacher",
+			"frames": 410,
+			"avgFps": 29.231922685816816,
+			"p95FrameMs": 117.47449493408203,
+			"medianGameThreadMs": 4.0687999725341797,
+			"medianRenderThreadMs": 22.567899703979492,
+			"medianGpuMs": 4.0728998184204102,
+			"actors": 0,
+			"screenshot": "mechs/mech_strike_breacher.png",
+			"worst_hit_error_s": 0.095529317855834961
+		},
+		{
+			"phase": "mech_strike_juggernaut",
+			"frames": 373,
+			"avgFps": 26.599578154502392,
+			"p95FrameMs": 117.58759307861328,
+			"medianGameThreadMs": 4.3832001686096191,
+			"medianRenderThreadMs": 23.656400680541992,
+			"medianGpuMs": 4.1540999412536621,
+			"actors": 0,
+			"screenshot": "mechs/mech_strike_juggernaut.png",
+			"worst_hit_error_s": 0.093842267990112305
+		},
+		{
+			"phase": "mech_deaths",
+			"frames": 247,
+			"avgFps": 22.393151627695431,
+			"p95FrameMs": 125.56900024414062,
+			"medianGameThreadMs": 4.6131000518798828,
+			"medianRenderThreadMs": 21.978500366210938,
+			"medianGpuMs": 4.0384998321533203,
+			"actors": 0,
+			"screenshot": "mechs/mech_deaths.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Scyther",
+			"frames": 20,
+			"avgFps": 47.42190729704906,
+			"p95FrameMs": 35.434299468994141,
+			"medianGameThreadMs": 3.2404999732971191,
+			"medianRenderThreadMs": 16.523799896240234,
+			"medianGpuMs": 2.8327999114990234,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Scyther.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Tunneler",
+			"frames": 18,
+			"avgFps": 42.193549196201623,
+			"p95FrameMs": 30.504997253417969,
+			"medianGameThreadMs": 3.4379000663757324,
+			"medianRenderThreadMs": 17.533199310302734,
+			"medianGpuMs": 2.7741000652313232,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Tunneler.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Lancer",
+			"frames": 18,
+			"avgFps": 42.512789125448684,
+			"p95FrameMs": 48.778602600097656,
+			"medianGameThreadMs": 4.0760998725891113,
+			"medianRenderThreadMs": 19.272800445556641,
+			"medianGpuMs": 2.8756999969482422,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Lancer.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Pikeman",
+			"frames": 19,
+			"avgFps": 44.93310708376405,
+			"p95FrameMs": 33.881000518798828,
+			"medianGameThreadMs": 3.9331998825073242,
+			"medianRenderThreadMs": 19.850900650024414,
+			"medianGpuMs": 2.8603999614715576,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Pikeman.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Militor",
+			"frames": 16,
+			"avgFps": 38.263360608605709,
+			"p95FrameMs": 31.949098587036133,
+			"medianGameThreadMs": 3.6347000598907471,
+			"medianRenderThreadMs": 19.880899429321289,
+			"medianGpuMs": 2.866300106048584,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Militor.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Centipede",
+			"frames": 10,
+			"avgFps": 15.290246176913689,
+			"p95FrameMs": 102.01020812988281,
+			"medianGameThreadMs": 21.50670051574707,
+			"medianRenderThreadMs": 10.834699630737305,
+			"medianGpuMs": 2.9126999378204346,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Centipede.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Termite",
+			"frames": 16,
+			"avgFps": 36.780857056707191,
+			"p95FrameMs": 40.393299102783203,
+			"medianGameThreadMs": 5.0781998634338379,
+			"medianRenderThreadMs": 21.4375,
+			"medianGpuMs": 2.9388000965118408,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Termite.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Scorcher",
+			"frames": 13,
+			"avgFps": 30.059137311459704,
+			"p95FrameMs": 52.917201995849609,
+			"medianGameThreadMs": 7.2093000411987305,
+			"medianRenderThreadMs": 28.538000106811523,
+			"medianGpuMs": 2.940500020980835,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Scorcher.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_HunterDrone",
+			"frames": 16,
+			"avgFps": 38.430221241346295,
+			"p95FrameMs": 39.98809814453125,
+			"medianGameThreadMs": 4.2230000495910645,
+			"medianRenderThreadMs": 19.922100067138672,
+			"medianGpuMs": 2.874500036239624,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_HunterDrone.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Juggernaut",
+			"frames": 17,
+			"avgFps": 37.48132596933381,
+			"p95FrameMs": 42.750797271728516,
+			"medianGameThreadMs": 4.3933000564575195,
+			"medianRenderThreadMs": 23.582000732421875,
+			"medianGpuMs": 2.8129000663757324,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Juggernaut.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Legionary",
+			"frames": 17,
+			"avgFps": 39.544871156709895,
+			"p95FrameMs": 36.048500061035156,
+			"medianGameThreadMs": 4.4931998252868652,
+			"medianRenderThreadMs": 23.495199203491211,
+			"medianGpuMs": 2.8627998828887939,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Legionary.png"
+		},
+		{
+			"phase": "mech_wreck_Mech_Centurion",
+			"frames": 19,
+			"avgFps": 45.177256131624809,
+			"p95FrameMs": 36.236598968505859,
+			"medianGameThreadMs": 3.0824999809265137,
+			"medianRenderThreadMs": 18.128400802612305,
+			"medianGpuMs": 2.8294000625610352,
+			"actors": 0,
+			"screenshot": "mechs/mech_wreck_Mech_Centurion.png"
+		}
+	],
+	"notes": [
+		"mech_strike_reaper: 3 swings, 2 strike clips, blow vs hit (s): +0.038 -0.079; flinches 0",
+		"mech_strike_breacher: 5 swings, 6 strike clips, blow vs hit (s): +0.096 +0.030 +0.063 +0.063; flinches 0",
+		"mech_strike_juggernaut: 5 swings, 9 strike clips, blow vs hit (s): +0.030 +0.094 +0.009 +0.051 +0.026; flinches 0",
+		"mech_deaths: Mech_Scyther ragdoll stood 198 lies -16..63 cm (bodies -16..63) asleep, 3 limbs off; Mech_Tunneler ragdoll stood 256 lies -24..167 cm (bodies -24..167) asleep, 4 limbs off; Mech_Lancer ragdoll stood 215 lies -9..88 cm (bodies -9..88) asleep, 3 limbs off; Mech_Pikeman ragdoll stood 175 lies -21..131 cm (bodies -21..131) asleep, 2 limbs off; Mech_Militor ragdoll stood 123 lies -11..72 cm (bodies -11..72) asleep, 2 limbs off; Mech_Centipede ragdoll stood 200 lies -64..219 cm (bodies -64..219) asleep, 1 limbs off; Mech_Termite ragdoll stood 132 lies -24..132 cm (bodies -24..132) asleep, 5 limbs off; Mech_Scorcher ragdoll stood 111 lies -15..98 cm (bodies -15..98) asleep, 5 limbs off; Mech_HunterDrone ragdoll stood 240 lies -14..96 cm (bodies -14..96) asleep, 1 limbs off; Mech_Juggernaut ragdoll stood 346 lies -55..252 cm (bodies -55..252) asleep, 2 limbs off; Mech_Legionary ragdoll stood 236 lies -14..62 cm (bodies -14..62) asleep, 2 limbs off; Mech_Centurion ragdoll stood 317 lies -88..285 cm (bodies -88..285) asleep, 4 limbs off;"
+	]
+}
