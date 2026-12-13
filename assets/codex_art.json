@@ -3692,17 +3692,39 @@
    "keepOrigin": true,
    "parts": [
     "SteeringWheel",
-    "SteerFL",
-    "SteerFR",
+    "ArmUpperFL",
+    "ArmLowerFL",
+    "HubFL",
     "WheelFL",
+    "TieRodFL",
+    "ShockShaftFL",
+    "ShockBodyFL",
+    "ArmUpperFR",
+    "ArmLowerFR",
+    "HubFR",
     "WheelFR",
+    "TieRodFR",
+    "ShockShaftFR",
+    "ShockBodyFR",
+    "ArmTrailBL",
+    "HubBL",
     "WheelBL",
+    "ShockShaftBL",
+    "ShockBodyBL",
+    "ArmTrailBR",
+    "HubBR",
     "WheelBR",
-    "ShockFL",
-    "ShockFR",
-    "ShockBL",
-    "ShockBR",
-    "Fan"
+    "ShockShaftBR",
+    "ShockBodyBR",
+    "Fan",
+    "PanelBonnet",
+    "PanelSideL",
+    "PanelSideR",
+    "LightBar",
+    "SpareTyre",
+    "JerryCan1",
+    "JerryCan2",
+    "BullBar"
    ]
   },
   "Vehicle_Technical": {
@@ -4115,6 +4137,64 @@
     "backY": 0.75,
     "bottomZ": 1.15
    }
+  },
+  "MechShieldPylon": {
+   "kind": "building",
+   "def": "MechShieldPylon",
+   "size": [
+    1.0,
+    1.0,
+    2.4
+   ],
+   "parts": [
+    "Crown",
+    "Vane1",
+    "Vane2",
+    "Vane3",
+    "Core"
+   ]
+  },
+  "MechDefoliator": {
+   "kind": "building",
+   "def": "MechDefoliator",
+   "size": [
+    3.0,
+    3.0,
+    3.3
+   ],
+   "parts": [
+    "Head",
+    "Arm1",
+    "Arm2",
+    "Arm3",
+    "Arm4",
+    "Piston"
+   ]
+  },
+  "Helicopter_Heron": {
+   "kind": "building",
+   "def": "Helicopter_Heron",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "MainRotorBlur",
+    "MainRotor",
+    "Blade1",
+    "Blade2",
+    "Blade3",
+    "Blade4",
+    "TailBoom",
+    "TailRotorHub",
+    "DoorL",
+    "DoorR",
+    "GearNose",
+    "GearDoorNose",
+    "GearL",
+    "GearR",
+    "GunMount",
+    "Gun",
+    "Searchlight"
+   ]
   }
  },
  "buildings": [
@@ -9795,149 +9875,6 @@
    }
   },
   {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_SteeringWheel",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteeringWheel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_SteerFL",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteerFL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_SteerFR",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteerFR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_WheelFL",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelFL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_WheelFR",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelFR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_WheelBL",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelBL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_WheelBR",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelBR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_ShockFL",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockFL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_ShockFR",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockFR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_ShockBL",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_ShockBR",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Vehicle_Buggy",
-   "credit": "Neon (our own model)",
-   "art": {
-    "name": "Vehicle_Buggy_Fan",
-    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_Fan_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Vehicle_Technical",
    "credit": "Neon (our own model)",
    "art": {
@@ -10968,6 +10905,732 @@
     "fbx": "assets/raw/codex/WallMirror/WallMirror_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WallMirror",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechShieldPylon",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechShieldPylon",
+    "fbx": "assets/raw/codex/MechShieldPylon/MechShieldPylon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechShieldPylon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechShieldPylon",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechShieldPylon_Crown",
+    "fbx": "assets/raw/codex/MechShieldPylon/MechShieldPylon_Crown_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechShieldPylon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechShieldPylon",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechShieldPylon_Vane1",
+    "fbx": "assets/raw/codex/MechShieldPylon/MechShieldPylon_Vane1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechShieldPylon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechShieldPylon",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechShieldPylon_Vane2",
+    "fbx": "assets/raw/codex/MechShieldPylon/MechShieldPylon_Vane2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechShieldPylon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechShieldPylon",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechShieldPylon_Vane3",
+    "fbx": "assets/raw/codex/MechShieldPylon/MechShieldPylon_Vane3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechShieldPylon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechShieldPylon",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechShieldPylon_Core",
+    "fbx": "assets/raw/codex/MechShieldPylon/MechShieldPylon_Core_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechShieldPylon",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator_Head",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Head_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator_Arm1",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Arm1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator_Arm2",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Arm2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator_Arm3",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Arm3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator_Arm4",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Arm4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MechDefoliator",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "MechDefoliator_Piston",
+    "fbx": "assets/raw/codex/MechDefoliator/MechDefoliator_Piston_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechDefoliator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_SteeringWheel",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SteeringWheel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ArmUpperFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ArmUpperFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ArmLowerFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ArmLowerFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_HubFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_HubFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_TieRodFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_TieRodFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockShaftFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockShaftFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockBodyFL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBodyFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ArmUpperFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ArmUpperFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ArmLowerFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ArmLowerFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_HubFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_HubFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_TieRodFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_TieRodFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockShaftFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockShaftFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockBodyFR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBodyFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ArmTrailBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ArmTrailBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_HubBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_HubBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockShaftBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockShaftBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockBodyBL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBodyBL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ArmTrailBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ArmTrailBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_HubBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_HubBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_WheelBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_WheelBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockShaftBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockShaftBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_ShockBodyBR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_ShockBodyBR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_Fan",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_PanelBonnet",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_PanelBonnet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_PanelSideL",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_PanelSideL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_PanelSideR",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_PanelSideR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_LightBar",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_LightBar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_SpareTyre",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_SpareTyre_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_JerryCan1",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_JerryCan1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_JerryCan2",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_JerryCan2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_Buggy",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Vehicle_Buggy_BullBar",
+    "fbx": "assets/raw/codex/Vehicle_Buggy/Vehicle_Buggy_BullBar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_Buggy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_MainRotorBlur",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_MainRotorBlur_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_MainRotor",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_MainRotor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_Blade1",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Blade1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_Blade2",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Blade2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_Blade3",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Blade3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_Blade4",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Blade4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_TailBoom",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_TailBoom_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_TailRotorHub",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_TailRotorHub_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_DoorL",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_DoorL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_DoorR",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_DoorR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_GearNose",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_GearNose_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_GearDoorNose",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_GearDoorNose_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_GearL",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_GearL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_GearR",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_GearR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_GunMount",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_GunMount_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_Gun",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Gun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Helicopter_Heron",
+   "credit": "Codex Astra 6.3 (our own model, sneed 2026-12-13)",
+   "art": {
+    "name": "Helicopter_Heron_Searchlight",
+    "fbx": "assets/raw/codex/Helicopter_Heron/Helicopter_Heron_Searchlight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Helicopter_Heron",
     "normalOpenGL": true
    }
   }

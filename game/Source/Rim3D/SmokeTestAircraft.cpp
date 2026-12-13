@@ -20,10 +20,13 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+
+#include <algorithm>
 
 namespace
 {
@@ -52,6 +55,19 @@ namespace
 		colony::CellPos HiveAt{128, 140, 0};
 		colony::CellPos GarageAt{128, 140, 0};
 		uint32 Garage[3] = {0, 0, 0};
+		// The Heron and the new buggy (sneed 2026-12-13).
+		uint32 Heron = 0;
+		colony::CellPos HeronAt{128, 128, 0};
+		float HeronUp = 0.0f;
+		int32 HeronCrew = 0;
+		bool bDoorFired = false;
+		colony::Entity Raider = colony::kNoEntity;
+		uint32 Buggy = 0;
+		colony::Entity Driver = colony::kNoEntity;
+		colony::Entity Mate = colony::kNoEntity;
+		float MaxSpring = 0.0f;
+		float MaxArm = 0.0f;
+		float BuggyTop = 0.0f;
 	};
 }
 
@@ -611,7 +627,308 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Bike.OnFrame = [=, this]() { AimAt(State->Garage[0], 9.0f); };
 	Phases.Add(MoveTemp(Bike));
 
-	// 10. The seraph and the two hive insects (pictures; the insects take a hive colour).
+	// 10. The Heron (sneed 2026-12-13): colonists climb into the cabin, the door gunner first, the pilot lifts it off.
+	const auto Colonists = [=, this]()
+	{
+		TArray<colony::Entity> Out;
+		const colony::Sim* Sim = Bridge()->GetSim();
+		for (const colony::ThingView& T : Bridge()->GetCurrentSnapshot().things)
+		{
+			if (T.category == colony::ThingCategory::Pawn && !T.downed && !T.dead && Sim && Sim->things().registry().all_of<colony::Colonist>(T.id))
+			{
+				Out.Add(T.id);
+			}
+		}
+		Out.Sort([](colony::Entity L, colony::Entity R) { return entt::to_integral(L) < entt::to_integral(R); });
+		return Out;
+	};
+	const auto PutBy = [=, this](colony::Entity Pawn, float X, float Y)
+	{
+		if (colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			if (colony::Position* Pos = Sim->things().registry().try_get<colony::Position>(Pawn))
+			{
+				Pos->x = X;
+				Pos->y = Y;
+			}
+		}
+	};
+	FPhase Heron;
+	Heron.Name = TEXT("aircraft_heron");
+	Heron.WarmupSeconds = 9.0f;
+	Heron.MeasureSeconds = 2.0f;
+	Heron.ScreenshotAt = 1.0f;
+	Heron.Setup = [=, this]()
+	{
+		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		const int32 X = State->Home.x - 30;
+		const int32 Y = State->Home.y + 25;
+		State->HeronAt = colony::CellPos{X, Y, 0};
+		for (int32 Dy = -14; Dy <= 14; ++Dy)
+		{
+			for (int32 Dx = -14; Dx <= 14; ++Dx)
+			{
+				const colony::CellPos C{X + Dx, Y + Dy, 0};
+				if (Sim && C.x >= 0 && C.y >= 0 && C.x < Sim->map().width() && C.y < Sim->map().height())
+				{
+					Sim->plants().remove(C);
+				}
+			}
+		}
+		colony::AircraftCommand Spawn;
+		Spawn.action = colony::AircraftAction::Spawn;
+		Spawn.def = "Helicopter_Heron";
+		Spawn.x = X + 0.5f;
+		Spawn.y = Y + 0.5f;
+		Bridge()->Submit(Spawn);
+		Bridge()->StepOnce();
+		State->Heron = Bridge()->GetCurrentSnapshot().aircraft.back().id;
+		// Everyone to the left door; the first is the pilot, the rest board (the door gun first).
+		const TArray<colony::Entity> People = Colonists();
+		for (int32 I = 0; I < People.Num(); ++I)
+		{
+			PutBy(People[I], X + 0.5f - 1.0f + 0.6f * static_cast<float>(I), Y + 0.5f + 3.0f);
+		}
+		for (int32 I = 0; I < People.Num(); ++I)
+		{
+			colony::AircraftCommand Get;
+			Get.action = I == 0 ? colony::AircraftAction::Mount : colony::AircraftAction::Board;
+			Get.id = State->Heron;
+			Get.pawn = People[I];
+			Bridge()->Submit(Get);
+			Bridge()->StepOnce();
+		}
+		if (!People.IsEmpty())
+		{
+			State->Driver = People[0];
+		}
+		AimAt(State->Heron, 4.0f);
+	};
+	Heron.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Heron);
+		if (!V)
+		{
+			return;
+		}
+		State->HeronUp = FMath::Max(State->HeronUp, V->z - V->ground);
+		State->HeronCrew = FMath::Max(State->HeronCrew, static_cast<int32>(std::count_if(V->crew.begin(), V->crew.end(), [](colony::Entity E) { return E != colony::kNoEntity; })));
+		colony::PilotCommand Pilot;
+		Pilot.pawn = V->rider;
+		Pilot.up = V->z - V->ground < 8.0f ? 1.0f : 0.0f;
+		Bridge()->Submit(Pilot);
+		AimAt(State->Heron, 4.0f);
+	};
+	Heron.Verify = [=, this]()
+	{
+		if (State->HeronCrew < 1 || State->HeronUp < 4.0f)
+		{
+			Fail(FString::Printf(TEXT("aircraft_heron: %d aboard, up to %.1f m"), State->HeronCrew, State->HeronUp));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_heron: %d in the cabin, up to %.1f m, model %s"), State->HeronCrew, State->HeronUp,
+			Air()->HasArt(State->Heron) ? TEXT("yes") : TEXT("no (boxes)")));
+	};
+	Phases.Add(MoveTemp(Heron));
+
+	// 11. An enemy off the left door: the door gunner swings onto it and fires by himself while it hovers.
+	FPhase Gunner;
+	Gunner.Name = TEXT("aircraft_heron_gunner");
+	Gunner.WarmupSeconds = 6.0f;
+	Gunner.MeasureSeconds = 2.0f;
+	Gunner.ScreenshotAt = 1.0f;
+	Gunner.Setup = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Heron);
+		if (!V)
+		{
+			return;
+		}
+		// Left of the nose (the nose points along yaw; left is +90 degrees), 22 m out.
+		const float LX = V->x - FMath::Sin(V->yaw) * 22.0f;
+		const float LY = V->y + FMath::Cos(V->yaw) * 22.0f;
+		Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{static_cast<int32>(LX), static_cast<int32>(LY), 0}});
+		Bridge()->StepOnce();
+		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		float Best = 1e9f;
+		for (const colony::ThingView& T : Bridge()->GetCurrentSnapshot().things)
+		{
+			const float D = FMath::Square(T.x - LX) + FMath::Square(T.y - LY);
+			if (T.category == colony::ThingCategory::Pawn && D < Best && !Sim->things().registry().all_of<colony::Colonist>(T.id))
+			{
+				Best = D;
+				State->Raider = T.id;
+			}
+		}
+		std::string Error;
+		if (State->Raider != colony::kNoEntity)
+		{
+			Sim->fighters().setFaction(State->Raider, 2, Error);
+		}
+	};
+	Gunner.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Heron);
+		if (!V)
+		{
+			return;
+		}
+		State->bDoorFired = State->bDoorFired || V->doorFiring;
+		colony::PilotCommand Pilot;
+		Pilot.pawn = V->rider;
+		Bridge()->Submit(Pilot);
+		AimAt(State->Heron, 3.0f);
+	};
+	Gunner.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Heron);
+		const bool bGunner = V && !V->crew.empty() && V->crew[0] != colony::kNoEntity;
+		if (bGunner && !State->bDoorFired)
+		{
+			Fail(TEXT("aircraft_heron_gunner: the door gunner never fired"));
+		}
+		float Yaw = 0.0f;
+		const bool bMount = Air()->GetPartAngle(State->Heron, TEXT("GunMount"), Yaw);
+		Notes.Add(FString::Printf(TEXT("aircraft_heron_gunner: gunner %d, fired %d, mount %s %.0f"), bGunner ? 1 : 0, State->bDoorFired ? 1 : 0,
+			bMount ? TEXT("at") : TEXT("missing"), Yaw));
+	};
+	Phases.Add(MoveTemp(Gunner));
+
+	// 12. Shot down: it falls, the crew are thrown out, blades and tail fly off and the wreck is charred.
+	FPhase Wreck;
+	Wreck.Name = TEXT("aircraft_heron_wreck");
+	Wreck.WarmupSeconds = 8.0f;
+	Wreck.MeasureSeconds = 1.0f;
+	Wreck.ScreenshotAt = 0.5f;
+	Wreck.Setup = [=, this]()
+	{
+		if (colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			Sim->aircraft().damage(State->Heron, 1.0e6f, colony::kNoEntity);
+		}
+	};
+	Wreck.OnFrame = [=, this]() { AimAt(State->Heron, 4.0f); };
+	Wreck.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Heron);
+		const int32 Left = V ? static_cast<int32>(std::count_if(V->crew.begin(), V->crew.end(), [](colony::Entity E) { return E != colony::kNoEntity; })) : 0;
+		if (!V || V->phase != static_cast<uint8>(colony::AircraftPhase::Wreck) || Left > 0)
+		{
+			Fail(FString::Printf(TEXT("aircraft_heron_wreck: phase %s, %d still aboard"), V ? UTF8_TO_TCHAR(colony::aircraftPhaseName(static_cast<colony::AircraftPhase>(V->phase))) : TEXT("gone"), Left));
+		}
+		Notes.Add(TEXT("aircraft_heron_wreck: down and charred"));
+	};
+	Phases.Add(MoveTemp(Wreck));
+
+	// 13. The new buggy: a driver and a passenger, weaving fast; the springs and arms work.
+	FPhase Buggy;
+	Buggy.Name = TEXT("aircraft_buggy");
+	Buggy.WarmupSeconds = 7.0f;
+	Buggy.MeasureSeconds = 2.0f;
+	Buggy.ScreenshotAt = 1.0f;
+	Buggy.Setup = [=, this]()
+	{
+		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		const int32 X = State->Home.x + 10;
+		const int32 Y = State->Home.y - 20;
+		for (int32 Dy = -10; Dy <= 10; ++Dy)
+		{
+			for (int32 Dx = -4; Dx <= 90; ++Dx)
+			{
+				const colony::CellPos C{X + Dx, Y + Dy, 0};
+				if (Sim && C.x >= 0 && C.y >= 0 && C.x < Sim->map().width() && C.y < Sim->map().height())
+				{
+					Sim->plants().remove(C);
+				}
+			}
+		}
+		colony::AircraftCommand Spawn;
+		Spawn.action = colony::AircraftAction::Spawn;
+		Spawn.def = "Vehicle_Buggy";
+		Spawn.x = X + 0.5f;
+		Spawn.y = Y + 0.5f;
+		Bridge()->Submit(Spawn);
+		Bridge()->StepOnce();
+		State->Buggy = Bridge()->GetCurrentSnapshot().aircraft.back().id;
+		const TArray<colony::Entity> People = Colonists();
+		for (int32 I = 0; I < FMath::Min(2, People.Num()); ++I)
+		{
+			PutBy(People[I], X + 0.5f, Y + 0.5f + (I == 0 ? 1.4f : -1.4f));
+			colony::AircraftCommand Get;
+			Get.action = colony::AircraftAction::Mount;
+			Get.id = State->Buggy;
+			Get.pawn = People[I];
+			Bridge()->Submit(Get);
+			Bridge()->StepOnce();
+		}
+		State->Driver = People.IsEmpty() ? colony::kNoEntity : People[0];
+		State->Mate = People.Num() > 1 ? People[1] : colony::kNoEntity;
+	};
+	Buggy.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Buggy);
+		if (!V)
+		{
+			return;
+		}
+		for (int32 W = 0; W < 4; ++W)
+		{
+			State->MaxSpring = FMath::Max(State->MaxSpring, FMath::Abs(V->susp[W]));
+		}
+		float Arm = 0.0f;
+		if (Air()->GetPartAngle(State->Buggy, TEXT("ArmLowerFL"), Arm))
+		{
+			State->MaxArm = FMath::Max(State->MaxArm, FMath::Abs(Arm));
+		}
+		State->BuggyTop = FMath::Max(State->BuggyTop, FMath::Sqrt(V->vx * V->vx + V->vy * V->vy));
+		colony::PilotCommand Pilot;
+		Pilot.pawn = V->rider;
+		Pilot.fx = 1.0f;
+		Pilot.fy = 0.45f * FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 1.7f);
+		Bridge()->Submit(Pilot);
+		Aim(V->x, V->y, 0.6f, 7.0f);
+	};
+	Buggy.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Buggy);
+		if (!V || V->rider == colony::kNoEntity || State->BuggyTop < 5.0f)
+		{
+			Fail(FString::Printf(TEXT("aircraft_buggy: driven %d, top %.1f m/s"), V && V->rider != colony::kNoEntity ? 1 : 0, State->BuggyTop));
+		}
+		const int32 Mates = V ? static_cast<int32>(std::count_if(V->crew.begin(), V->crew.end(), [](colony::Entity E) { return E != colony::kNoEntity; })) : 0;
+		Notes.Add(FString::Printf(TEXT("aircraft_buggy: top %.1f m/s, passenger %d, springs up to %.1f cm, arm up to %.1f deg, model %s"), State->BuggyTop, Mates,
+			State->MaxSpring * 100.0f, State->MaxArm, Air()->HasArt(State->Buggy) ? TEXT("yes") : TEXT("no (boxes)")));
+	};
+	Phases.Add(MoveTemp(Buggy));
+
+	// 14. The two new remnant cluster buildings (Neon high): the low-shield pylon and the defoliator.
+	FPhase Cluster;
+	Cluster.Name = TEXT("aircraft_mechcluster");
+	Cluster.WarmupSeconds = 4.0f;
+	Cluster.MeasureSeconds = 1.0f;
+	Cluster.ScreenshotAt = 0.5f;
+	Cluster.Setup = [=, this]()
+	{
+		const int32 X = State->Home.x - 8;
+		const int32 Y = State->Home.y - 30;
+		State->HiveAt = colony::CellPos{X, Y, 0};
+		if (colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			for (int32 Dy = -6; Dy <= 6; ++Dy)
+			{
+				for (int32 Dx = -6; Dx <= 8; ++Dx)
+				{
+					Sim->plants().remove(colony::CellPos{X + Dx, Y + Dy, 0});
+				}
+			}
+		}
+		Bridge()->Submit(colony::SpawnThingCommand{"MechShieldPylon", colony::CellPos{X - 2, Y, 0}});
+		Bridge()->Submit(colony::SpawnThingCommand{"MechDefoliator", colony::CellPos{X + 3, Y, 0}});
+		Bridge()->StepOnce();
+	};
+	Cluster.OnFrame = [=, this]() { Aim(State->HiveAt.x + 1.0f, State->HiveAt.y + 0.5f, 1.2f, 7.0f); };
+	Phases.Add(MoveTemp(Cluster));
+
+	// 15. The seraph and the two hive insects (pictures; the insects take a hive colour).
 	FPhase Hive;
 	Hive.Name = TEXT("aircraft_hive");
 	Hive.WarmupSeconds = 5.0f;

@@ -75,6 +75,8 @@ public:
 	bool GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const;
 	/** The ridden machine's gun line this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
+	/** The crew seat the pawn sits in (-1 the pilot's or none) and whether it is the door gunner's. */
+	int32 GetCrewSeat(colony::Entity Rider, bool& bOutGunner) const;
 
 private:
 	struct FPartConfig
@@ -89,6 +91,9 @@ private:
 		float Full = 0.0f;       // degrees at full (cruise tilt, gear up)
 		float Rpm = 0.0f;        // spin: turns a minute at full spin
 		float Lean = 0.0f;       // tilt: extra degrees per m/s of forward speed (the drone's ducts lean into the way)
+		int32 Corner = -1;       // susp/arm: the wheel (0 FL, 1 FR, 2 BL, 3 BR) whose spring moves it
+		FVector MoveCm = FVector::ZeroVector;  // slide: how far it slides open (a door), in the model's frame
+		float LengthCm = 40.0f;  // arm: the suspension arm's length, hinge to ball joint
 	};
 	struct FMachineConfig
 	{
@@ -114,7 +119,9 @@ private:
 	};
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
-	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const;
+	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore, int32* OutSeat = nullptr) const;
+	void BreakParts(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Delta);
+	void BurnWreck(FMachine& M);
 	struct FPart
 	{
 		FString Name;
@@ -128,6 +135,14 @@ private:
 		float Rpm = 0.0f;
 		float Lean = 0.0f;
 		float Angle = 0.0f;  // degrees now
+		int32 Corner = -1;
+		FVector MoveCm = FVector::ZeroVector;
+		float LengthCm = 40.0f;
+		// break: knocked off when the machine is shot down; it then flies free (cm/s, degrees/s) until it lands.
+		bool bBroken = false;
+		bool bLanded = false;
+		FVector FlyVelocity = FVector::ZeroVector;
+		FRotator FlySpin = FRotator::ZeroRotator;
 	};
 	struct FMachine
 	{
@@ -143,6 +158,10 @@ private:
 		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
 		float StandShare = 0.0f;
 		float Clock = 0.0f;
+		/** Sliding doors' share open (0 shut, 1 open): open on the ground and while anyone sits in the cabin. */
+		float DoorShare = 0.0f;
+		/** Burnt black once wrecked (the char overlay on every mesh). */
+		bool bBurnt = false;
 	};
 	struct FDustPuff
 	{

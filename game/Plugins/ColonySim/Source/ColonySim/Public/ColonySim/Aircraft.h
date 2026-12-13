@@ -160,6 +160,34 @@ struct AircraftSpec {
     float crashBlastDamage = 60.0f;
     DefId crashBlastType;
     int wreckSeconds = 90;
+    // Crew seats past the pilot's (sneed 2026-12-13: the Heron carries 6 people and a door gunner; the buggy a passenger):
+    // `crewSeats` triples (forward, left, up) in the body. Pawns board them (AircraftSystem::board): they ride along,
+    // slaved to their seat (component Aboard, no jobs, no fighting), and get out where it sets down.
+    std::vector<float> crewSeats;
+    // The crew seat that works the door gun (-1: none): `doorGun` (a Things weapon def) on a mount at `doorMount`
+    // (forward, left, up) that turns `doorArc` degrees either side of `doorYaw` (degrees off the nose, left positive) and
+    // tilts `doorPitchMin` to `doorPitchMax`. A gunner the player drives aims with PilotCommand; any other gunner picks the
+    // nearest enemy in `doorRange` inside the arc and fires `doorBurst`-shot bursts every `doorEvery` steps, `doorRest`
+    // off between them.
+    int gunnerSeat = -1;
+    DefId doorGun;
+    float doorMount[3] = {0.0f, 1.0f, 1.0f};
+    float doorYaw = 90.0f;
+    float doorArc = 60.0f;
+    float doorPitchMin = -60.0f;
+    float doorPitchMax = 15.0f;
+    float doorRange = 60.0f;
+    float doorSpread = 0.04f;
+    int doorEvery = 4;
+    int doorBurst = 8;
+    int doorRest = 40;
+    // Wheels on springs (ground vehicles, the new buggy): `suspTravel` metres up or down from rest at each wheel, the
+    // track (`track`, metres between left and right wheels), `suspHz` the springs' bounce rate and `suspDamping` (0 to 1,
+    // of critical) how fast a bounce dies. 0 travel: no suspension (the wheels are fixed to the body).
+    float suspTravel = 0.0f;
+    float track = 1.5f;
+    float suspHz = 1.6f;
+    float suspDamping = 0.45f;
 
     static AircraftSpec read(const Def& def, const DefDatabase& defs);
 };
@@ -210,6 +238,28 @@ struct Aircraft {
     float steer = 0.0f;      // ground vehicles: the front wheels' turn (radians, left positive)
     float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
     AircraftInput input;
+    // Crew in the seats past the pilot's (spec crewSeats; kNoEntity where empty).
+    std::vector<Entity> crew;
+    // The door gun: its turn off the door's centre line and tilt (radians), its target, cooldown and burst, whether it
+    // fired this step, and the player gunner's hands.
+    float doorYaw = 0.0f;
+    float doorPitch = 0.0f;
+    Entity doorTarget = kNoEntity;
+    int doorRetarget = 0;
+    int doorCooldown = 0;
+    int doorBurstLeft = 0;
+    bool doorFiring = false;
+    AircraftInput gunnerInput;
+    // Suspension: each wheel's travel from rest (metres, up positive: the spring squeezed), FL FR BL BR, and how fast
+    // it moves (m/s).
+    float susp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float suspVel[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+};
+
+// A pawn sitting in a crew seat (AircraftSystem::board): it rides along, does no jobs and does not fight on its own.
+struct Aboard {
+    uint32_t aircraft = 0;
+    int seat = 0;  // index into the spec's crewSeats
 };
 
 struct AircraftSaved {
@@ -252,8 +302,21 @@ public:
     // A machine arriving from a trip: in the air at (x, y), cruise height, coming in to land at (padX, padY).
     bool arrive(DefId def, float x, float y, float padX, float padY, float hp, uint32_t faction, uint32_t& id, std::string& error);
     // A pawn gets on (it must be near and the machine parked or hovering low) or off.
+    // Mount takes the pilot's seat when it is free, otherwise a crew seat (board).
     bool mount(uint32_t id, Entity pawn, std::string& error);
     bool dismount(Entity pawn, std::string& error);
+    // Boards a crew seat (`seat` -1: the door gunner's if free, then the first free one); it must be near (mountReach)
+    // and the machine on the ground or hovering low. Gets out only where it is on (or just over) the ground.
+    bool board(uint32_t id, Entity pawn, int seat, std::string& error);
+    bool unboard(Entity pawn, std::string& error);
+    // Empties the crew seats without putting anyone down (a trip takes them along); returns who sat there.
+    std::vector<Entity> releaseCrew(uint32_t id);
+    // The crew seat a pawn sits in, or null (seat set to its index).
+    const Aircraft* aboard(Entity pawn, int& seat) const;
+    // Where a crew seat is now (metres).
+    void crewSeatAt(const Aircraft& a, int seat, float& x, float& y, float& z) const;
+    // The door gun's muzzle line now: its mount on the map and the unit way it points.
+    void doorGunLine(const Aircraft& a, float& ox, float& oy, float& oz, float& dx, float& dy, float& dz) const;
     // The rider's hands this step.
     bool pilot(Entity pawn, const AircraftInput& input, std::string& error);
     bool remove(uint32_t id);
@@ -309,6 +372,12 @@ private:
     void letRiderOff(Aircraft& a);
     void throwRiderOff(Aircraft& a, float speed);
     void drive(Aircraft& a, const AircraftSpec& s, int64_t now);
+    void springs(Aircraft& a, const AircraftSpec& s);
+    void doorGunStep(Aircraft& a, const AircraftSpec& s, int64_t now);
+    void crewStep(Aircraft& a, const AircraftSpec& s);
+    void letCrewOff(Aircraft& a, int only = -1);
+    void throwCrewOff(Aircraft& a, float speed);
+    bool lowEnoughToStepOff(const Aircraft& a, const AircraftSpec& s) const;
     void overturn(Aircraft& a, float side);
 
     Things& things_;

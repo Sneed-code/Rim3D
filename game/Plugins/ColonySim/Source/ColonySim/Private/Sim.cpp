@@ -4610,7 +4610,43 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.rider = a.rider;
         view.faction = a.faction;
         view.target = a.target;
+        view.crew = a.crew;
+        view.doorYaw = a.doorYaw;
+        view.doorPitch = a.doorPitch;
+        view.doorFiring = a.doorFiring;
+        for (int w = 0; w < 4; ++w) {
+            view.susp[w] = a.susp[w];
+        }
         out.aircraft.push_back(view);
+        // The crew sit in their seats, facing along it (the door gunner along his gun).
+        for (size_t c = 0; c < a.crew.size(); ++c) {
+            if (a.crew[c] == kNoEntity) {
+                continue;
+            }
+            const auto ct = std::lower_bound(out.things.begin(), out.things.end(), a.crew[c],
+                                             [](const ThingView& tv, Entity value) { return tv.id < value; });
+            if (ct == out.things.end() || ct->id != a.crew[c]) {
+                continue;
+            }
+            float sx = 0.0f;
+            float sy = 0.0f;
+            float sz = 0.0f;
+            aircraft_->crewSeatAt(a, static_cast<int>(c), sx, sy, sz);
+            ct->riding = a.id;
+            ct->ridingSeat = static_cast<int>(c);
+            ct->x = sx;
+            ct->y = sy;
+            ct->z = sz;
+            ct->vx = a.vx / static_cast<float>(kStepsPerRealSecondAt1x);
+            ct->vy = a.vy / static_cast<float>(kStepsPerRealSecondAt1x);
+            ct->posture = PawnPosture::Sit;
+            float face = a.yaw;
+            if (spec != nullptr && static_cast<int>(c) == spec->gunnerSeat) {
+                face = a.yaw + spec->doorYaw * 3.14159265f / 180.0f + a.doorYaw;
+            }
+            ct->facingX = std::cos(face);
+            ct->facingY = std::sin(face);
+        }
         // The rider sits on its seat.
         if (a.rider != kNoEntity) {
             const auto it = std::lower_bound(out.things.begin(), out.things.end(), a.rider,

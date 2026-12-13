@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -27,6 +28,8 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+
+#include <algorithm>
 
 DEFINE_LOG_CATEGORY_STATIC(LogAircraftDraw, Log, All);
 
@@ -204,6 +207,9 @@ void UAircraftSubsystem::ReadConfig()
 				Part.Full = static_cast<float>(AircraftNum(P, TEXT("full"), 0.0));
 				Part.Rpm = static_cast<float>(AircraftNum(P, TEXT("rpm"), 0.0));
 				Part.Lean = static_cast<float>(AircraftNum(P, TEXT("lean"), 0.0));
+				Part.Corner = static_cast<int32>(AircraftNum(P, TEXT("corner"), -1.0));
+				Part.LengthCm = static_cast<float>(AircraftNum(P, TEXT("lengthCm"), 40.0));
+				AircraftVec(P, TEXT("moveCm"), Part.MoveCm);
 				Part.bHasPivot = AircraftVec(P, TEXT("pivotCm"), Part.PivotCm);
 				const TSharedPtr<FJsonObject>* InfoParts = nullptr;
 				const TSharedPtr<FJsonObject>* InfoPart = nullptr;
@@ -350,6 +356,9 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 			Part.Full = PC.Full;
 			Part.Rpm = PC.Rpm;
 			Part.Lean = PC.Lean;
+			Part.Corner = PC.Corner;
+			Part.MoveCm = PC.MoveCm;
+			Part.LengthCm = PC.LengthCm;
 			Part.PivotCm = PC.PivotCm - ParentPivot;
 			Part.Pivot = NewObject<USceneComponent>(M.Actor);
 			Part.Pivot->SetMobility(EComponentMobility::Movable);
@@ -414,18 +423,29 @@ FTransform UAircraftSubsystem::MachineFrame(const colony::AircraftView& View, co
 	return FTransform(Rotation, Location);
 }
 
-const colony::AircraftView* UAircraftSubsystem::RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const
+const colony::AircraftView* UAircraftSubsystem::RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore, int32* OutSeat) const
 {
 	const USimSubsystem* Source = Bridge.Get();
+	if (OutSeat)
+	{
+		*OutSeat = -1;
+	}
 	if (!Source || Rider == colony::kNoEntity)
 	{
 		return nullptr;
 	}
 	for (const colony::AircraftView& View : Source->GetCurrentSnapshot().aircraft)
 	{
-		if (View.rider != Rider)
+		// The pilot's seat, or one of the crew seats (sneed 2026-12-13: the Heron's cabin, the buggy's passenger).
+		const int32 Crew = View.crew.empty() ? INDEX_NONE : static_cast<int32>(std::find(View.crew.begin(), View.crew.end(), Rider) - View.crew.begin());
+		const bool bCrew = Crew != INDEX_NONE && Crew < static_cast<int32>(View.crew.size());
+		if (View.rider != Rider && !bCrew)
 		{
 			continue;
+		}
+		if (OutSeat && View.rider != Rider)
+		{
+			*OutSeat = Crew;
 		}
 		if (OutBefore)
 		{
@@ -448,12 +468,49 @@ bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) con
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::AircraftView* Before = nullptr;
-	const colony::AircraftView* View = RiddenBy(Rider, &Before);
+	int32 CrewSeat = -1;
+	const colony::AircraftView* View = RiddenBy(Rider, &Before, &CrewSeat);
 	if (!Source || !View || !Source->GetSim())
 	{
 		return false;
 	}
 	Out.Frame = MachineFrame(*View, Before, Source->GetBlendAlpha(), *Source);
+	if (CrewSeat >= 0)
+	{
+		// A crew seat (the sim's crewSeats, metres forward/left/up; Unreal's +Y is the sim's right): sat upright facing
+		// along it, feet on the floor ahead, hands on the knees; the door gunner turned out of his door with his hands
+		// on the gun's grips.
+		const colony::AircraftSpec* Spec = Source->GetSim()->aircraft().spec(View->def);
+		if (!Spec || static_cast<size_t>(CrewSeat) * 3 + 2 >= Spec->crewSeats.size())
+		{
+			return false;
+		}
+		const size_t I = static_cast<size_t>(CrewSeat) * 3;
+		const FVector Seat(Spec->crewSeats[I] * 100.0, -Spec->crewSeats[I + 1] * 100.0, Spec->crewSeats[I + 2] * 100.0);
+		float FaceDeg = 0.0f;
+		if (CrewSeat == Spec->gunnerSeat)
+		{
+			const colony::AircraftView& A = Before ? *Before : *View;
+			FaceDeg = -(Spec->doorYaw + FMath::RadiansToDegrees(AircraftLerpAngle(A.doorYaw, View->doorYaw, Source->GetBlendAlpha())));
+		}
+		const FQuat Face(FVector::UpVector, FMath::DegreesToRadians(FaceDeg));
+		const FTransform Local(Face, Seat);
+		Out.Frame = Local * Out.Frame;
+		Out.Hip = Out.Frame.GetLocation();
+		Out.FootL = Out.Frame.TransformPosition(FVector(45.0, -16.0, -48.0));
+		Out.FootR = Out.Frame.TransformPosition(FVector(45.0, 16.0, -48.0));
+		if (CrewSeat == Spec->gunnerSeat)
+		{
+			Out.HandL = Out.Frame.TransformPosition(FVector(55.0, -12.0, 32.0));
+			Out.HandR = Out.Frame.TransformPosition(FVector(55.0, 12.0, 32.0));
+		}
+		else
+		{
+			Out.HandL = Out.Frame.TransformPosition(FVector(32.0, -18.0, 6.0));
+			Out.HandR = Out.Frame.TransformPosition(FVector(32.0, 18.0, 6.0));
+		}
+		return true;
+	}
 	const FMachine* M = Machines.Find(View->id);
 	const FMachineConfig* C = M ? M->Config : nullptr;
 	FVector Hip;
@@ -492,13 +549,33 @@ bool UAircraftSubsystem::GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVe
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::AircraftView* Before = nullptr;
-	const colony::AircraftView* View = RiddenBy(Rider, &Before);
+	int32 CrewSeat = -1;
+	const colony::AircraftView* View = RiddenBy(Rider, &Before, &CrewSeat);
 	if (!Source || !View)
 	{
 		return false;
 	}
 	const float Alpha = Source->GetBlendAlpha();
 	const FTransform Frame = MachineFrame(*View, Before, Alpha, *Source);
+	if (CrewSeat >= 0)
+	{
+		// The door gun's line (AircraftSystem::doorGunLine): from its mount, turned off the door's line and tilted.
+		const colony::AircraftSpec* Spec = Source->GetSim() ? Source->GetSim()->aircraft().spec(View->def) : nullptr;
+		if (!Spec || CrewSeat != Spec->gunnerSeat)
+		{
+			return false;
+		}
+		const colony::AircraftView& G = Before ? *Before : *View;
+		const float YawDeg = Spec->doorYaw + FMath::RadiansToDegrees(AircraftLerpAngle(G.doorYaw, View->doorYaw, Alpha));
+		const float PitchDeg = FMath::RadiansToDegrees(FMath::Lerp(G.doorPitch, View->doorPitch, Alpha));
+		const FVector Local = FRotator(PitchDeg, -YawDeg, 0.0).Vector();
+		OutFrom = Frame.TransformPosition(FVector(Spec->doorMount[0] * 100.0, -Spec->doorMount[1] * 100.0, Spec->doorMount[2] * 100.0));
+		OutDir = Frame.TransformVectorNoScale(Local);
+		OutSpread = Spec->doorSpread;
+		OutSpinUp = 1.0f;
+		bOutFiring = View->doorFiring;
+		return true;
+	}
 	// The sim fires along the nose's heading at the rider's aim pitch (AircraftSystem::riderAim), from the middle's line.
 	const colony::AircraftView& A = Before ? *Before : *View;
 	const float Yaw = AircraftLerpAngle(A.yaw, View->yaw, Alpha);
@@ -542,17 +619,31 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 	const float Along = View.vx * FMath::Cos(YawRad) + View.vy * FMath::Sin(YawRad);
 	M.Clock += Delta;
 	M.SpinAngle = FMath::Fmod(M.SpinAngle + View.spin * Delta * 360.0f, 360.0f);  // one turn a second at full, scaled by rpm below
-	if (View.firing)
+	if (View.firing || View.doorFiring)
 	{
 		M.BarrelAngle = FMath::Fmod(M.BarrelAngle + Delta * 1800.0f, 360.0f);
 	}
+	// Sliding doors open on the ground and while anyone rides in the cabin (the door gunner flies with them open).
+	const bool bCrewIn = std::find_if(View.crew.begin(), View.crew.end(), [](colony::Entity E) { return E != colony::kNoEntity; }) != View.crew.end();
+	const bool bOnGround = View.phase == static_cast<uint8>(colony::AircraftPhase::Parked) || View.phase == static_cast<uint8>(colony::AircraftPhase::Settling) ||
+		View.phase == static_cast<uint8>(colony::AircraftPhase::Spooling);
+	M.DoorShare = FMath::FInterpConstantTo(M.DoorShare, bOnGround || bCrewIn ? 1.0f : 0.0f, Delta, 1.0f / 1.5f);
+	const float DoorYaw = FMath::RadiansToDegrees(AircraftLerpAngle(A.doorYaw, View.doorYaw, Alpha));
+	const float DoorPitch = FMath::RadiansToDegrees(FMath::Lerp(A.doorPitch, View.doorPitch, Alpha));
+	BreakParts(M, View, Source, Delta);
+	if (!M.bBurnt && View.phase == static_cast<uint8>(colony::AircraftPhase::Wreck))
+	{
+		BurnWreck(M);
+	}
 	for (FPart& Part : M.Parts)
 	{
-		if (!Part.Pivot)
+		if (!Part.Pivot || Part.bBroken)
 		{
 			continue;
 		}
 		float Angle = 0.0f;
+		FVector Offset = FVector::ZeroVector;
+		const float Spring = Part.Corner >= 0 && Part.Corner < 4 ? FMath::Lerp(A.susp[Part.Corner], View.susp[Part.Corner], Alpha) : 0.0f;
 		if (Part.Role == TEXT("tilt"))
 		{
 			Angle = FMath::Lerp(Part.Rest, Part.Full, FMath::Clamp(Tilt, 0.0f, 1.0f)) + Part.Lean * Along;
@@ -595,13 +686,142 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 			M.StandShare = FMath::FInterpConstantTo(M.StandShare, bParked ? 1.0f : 0.0f, Delta, 2.0f);
 			Angle = FMath::Lerp(Part.Rest, Part.Full, M.StandShare);
 		}
+		else if (Part.Role == TEXT("steerSusp"))
+		{
+			// A front hub: steered, and riding its wheel's spring.
+			Angle = Steer * (Part.Full != 0.0f ? Part.Full : 1.0f);
+			Offset.Z = Spring * 100.0f;
+		}
+		else if (Part.Role == TEXT("wheelSusp"))
+		{
+			// A rear wheel straight on its trailing arm: rolling, and riding its spring.
+			Angle = Wheel;
+			Offset.Z = Spring * 100.0f;
+		}
+		else if (Part.Role == TEXT("susp"))
+		{
+			// A wheel, hub or shock end riding its spring: up by the sim's travel at that wheel (times 'full', default 1).
+			Offset.Z = Spring * 100.0f * (Part.Full != 0.0f ? Part.Full : 1.0f);
+		}
+		else if (Part.Role == TEXT("arm"))
+		{
+			// A suspension arm swinging on its hinge as its wheel rises ('full' -1 for an arm hinged the other way).
+			Angle = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Spring * 100.0f / FMath::Max(Part.LengthCm, 5.0f), -0.95f, 0.95f))) * (Part.Full != 0.0f ? Part.Full : 1.0f);
+		}
+		else if (Part.Role == TEXT("doorYaw"))
+		{
+			Angle = DoorYaw;
+		}
+		else if (Part.Role == TEXT("doorPitch"))
+		{
+			Angle = DoorPitch;
+		}
+		else if (Part.Role == TEXT("slide"))
+		{
+			Offset = Part.MoveCm * M.DoorShare;
+		}
+		else if (Part.Role == TEXT("blur"))
+		{
+			// The rotor's blur disc: shown only at speed, turning with the rotor.
+			Angle = FMath::Fmod(M.SpinAngle * (Part.Rpm / 60.0f), 360.0f);
+			if (Part.Mesh)
+			{
+				Part.Mesh->SetVisibility(View.spin > 0.6f);
+			}
+		}
 		Part.Angle = Angle;
-		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
+		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm + Offset, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
 	}
 	if (M.GunLight)
 	{
 		const float Flash = View.firing ? (0.6f + 0.4f * FMath::Abs(FMath::Sin(M.Clock * 47.0f))) : 0.0f;
 		M.GunLight->SetIntensity(4000.0f * Flash);
+	}
+}
+
+void UAircraftSubsystem::BreakParts(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Delta)
+{
+	// Shot down (sneed 2026-12-13, "it can be destroyed, realism is key"): every part marked 'break' (rotor blades, the
+	// tail boom, panels, the light bar) is knocked off as it goes down and flies free, tumbling, until it lands on the
+	// ground, where it stays with the wreck. All cosmetic; the sim has only the wreck.
+	const bool bDown = View.phase == static_cast<uint8>(colony::AircraftPhase::Crashing) || View.phase == static_cast<uint8>(colony::AircraftPhase::Wreck);
+	if (!bDown || !M.Actor)
+	{
+		return;
+	}
+	const FVector Middle = M.Actor->GetActorLocation();
+	const FVector Carry(View.vx * 100.0, View.vy * 100.0, View.vz * 100.0);
+	for (FPart& Part : M.Parts)
+	{
+		if (Part.Role != TEXT("break") || !Part.Pivot)
+		{
+			continue;
+		}
+		if (!Part.bBroken)
+		{
+			Part.bBroken = true;
+			Part.Pivot->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+			const auto Next = [this]()
+			{
+				RandomState = RandomState * 1664525u + 1013904223u;
+				return static_cast<float>(RandomState >> 8) / 16777216.0f;
+			};
+			FVector Out = Part.Pivot->GetComponentLocation() - Middle;
+			Out.Z = 0.0;
+			Out = Out.GetSafeNormal(1e-3, FVector(Next() - 0.5f, Next() - 0.5f, 0.0).GetSafeNormal());
+			Part.FlyVelocity = Carry + Out * (400.0f + 700.0f * Next()) + FVector(0.0, 0.0, 300.0f + 500.0f * Next());
+			Part.FlySpin = FRotator((Next() - 0.5f) * 720.0f, (Next() - 0.5f) * 720.0f, (Next() - 0.5f) * 720.0f);
+		}
+		if (Part.bLanded)
+		{
+			continue;
+		}
+		FVector At = Part.Pivot->GetComponentLocation();
+		Part.FlyVelocity.Z -= 980.0f * Delta;
+		At += Part.FlyVelocity * Delta;
+		const float SimX = static_cast<float>((At.X - Source.GetWorldOrigin().X) / 100.0);
+		const float SimY = static_cast<float>((At.Y - Source.GetWorldOrigin().Y) / 100.0);
+		const double Ground = Source.SimToWorld(SimX, SimY, 0).Z + 15.0;
+		if (At.Z <= Ground)
+		{
+			At.Z = Ground;
+			// A bounce or two, then it lies still.
+			if (FMath::Abs(Part.FlyVelocity.Z) > 250.0f)
+			{
+				Part.FlyVelocity = FVector(Part.FlyVelocity.X * 0.4f, Part.FlyVelocity.Y * 0.4f, -Part.FlyVelocity.Z * 0.3f);
+				Part.FlySpin *= 0.4f;
+			}
+			else
+			{
+				Part.bLanded = true;
+			}
+		}
+		Part.Pivot->SetWorldLocationAndRotation(At, (Part.Pivot->GetComponentRotation() + Part.FlySpin * Delta).Quaternion());
+	}
+}
+
+void UAircraftSubsystem::BurnWreck(FMachine& M)
+{
+	// The wreck burnt black: the char overlay the bodies use (UGrimeSubsystem's), full cover, on every mesh of it.
+	M.bBurnt = true;
+	UMaterialInterface* Overlay = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_GrimeOverlay.M_GrimeOverlay"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Overlay || !M.Actor)
+	{
+		return;
+	}
+	UMaterialInstanceDynamic* Char = UMaterialInstanceDynamic::Create(Overlay, this);
+	Keep.Add(Char);
+	Char->SetScalarParameterValue(TEXT("DirtLegs"), 1.0f);
+	Char->SetScalarParameterValue(TEXT("DirtBody"), 0.92f);
+	Char->SetScalarParameterValue(TEXT("Blood"), 0.0f);
+	Char->SetScalarParameterValue(TEXT("LocalMinZ"), -2000.0f);
+	Char->SetScalarParameterValue(TEXT("LocalHeight"), 4000.0f);
+	Char->SetVectorParameterValue(TEXT("DirtColor"), FLinearColor(0.025f, 0.022f, 0.02f));
+	TArray<UStaticMeshComponent*> Meshes;
+	M.Actor->GetComponents<UStaticMeshComponent>(Meshes);
+	for (UStaticMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetOverlayMaterial(Char);
 	}
 }
 
@@ -705,7 +925,9 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 		for (const colony::AircraftView& Air : Source.GetCurrentSnapshot().aircraft)
 		{
 			const colony::AircraftSpec* Spec = Sim->aircraft().spec(Air.def);
-			if (!Spec || !Spec->rideable || Air.rider != colony::kNoEntity || Air.phase == static_cast<uint8>(colony::AircraftPhase::Wreck) ||
+			const bool bSeatFree = Spec && (Air.rider == colony::kNoEntity ||
+				(!Spec->crewSeats.empty() && std::find(Air.crew.begin(), Air.crew.end(), colony::kNoEntity) != Air.crew.end()));
+			if (!Spec || !Spec->rideable || !bSeatFree || Air.phase == static_cast<uint8>(colony::AircraftPhase::Wreck) ||
 				Air.phase == static_cast<uint8>(colony::AircraftPhase::Crashing))
 			{
 				continue;
@@ -719,6 +941,14 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 		}
 	}
 	bWantsInteract = View->riding != 0 || Near != 0;
+	// Flying or driving it, G: colonists near it get in the crew seats (sneed 2026-12-13).
+	if (View->riding != 0 && Rim3DKeys::WasPressed(PC, ERim3DAction::BoardAll) && Source.GetSpeed() != 0)
+	{
+		colony::AircraftCommand All;
+		All.action = colony::AircraftAction::BoardAll;
+		All.id = View->riding;
+		const_cast<USimSubsystem&>(Source).Submit(All);
+	}
 	// Riding, E gets off too (sneed 2026-12-03: "add a button so I can dismount").
 	const bool bOff = View->riding != 0 && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
 	if (!bWantsInteract || !(bOff || Rim3DKeys::WasPressed(PC, ERim3DAction::Interact)) || Source.GetSpeed() == 0)
@@ -738,6 +968,20 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 	}
 	const_cast<USimSubsystem&>(Source).Submit(Command);
 	++MountsSent;
+}
+
+int32 UAircraftSubsystem::GetCrewSeat(colony::Entity Rider, bool& bOutGunner) const
+{
+	bOutGunner = false;
+	int32 Seat = -1;
+	const colony::AircraftView* View = RiddenBy(Rider, nullptr, &Seat);
+	const USimSubsystem* Source = Bridge.Get();
+	if (View && Seat >= 0 && Source && Source->GetSim())
+	{
+		const colony::AircraftSpec* Spec = Source->GetSim()->aircraft().spec(View->def);
+		bOutGunner = Spec && Spec->gunnerSeat == Seat;
+	}
+	return Seat;
 }
 
 bool UAircraftSubsystem::WantsInteract() const

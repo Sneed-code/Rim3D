@@ -1,4 +1,6 @@
 #include "FightSubsystem.h"
+
+#include "AircraftSubsystem.h"
 #include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
@@ -4415,10 +4417,24 @@ void UFightSubsystem::DrawHud()
 		if (ImGui::Begin("##FightRide", nullptr, PanelFlags))
 		{
 			const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
-			ImGui::TextUnformatted("skyrider minigun");
-			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
-				*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
-			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off"), *KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Dismount))));
+			if (View->ridingSeat >= 0)
+			{
+				// A crew seat (the Heron's cabin or door gun, the buggy's passenger seat).
+				bool bDoorGunner = false;
+				if (const UAircraftSubsystem* RideAir = GetWorld()->GetSubsystem<UAircraftSubsystem>())
+				{
+					RideAir->GetCrewSeat(Pawn, bDoorGunner);
+				}
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s   %s get out (once it is down)"),
+					bDoorGunner ? TEXT("door gun: look to aim, left mouse fire") : TEXT("riding along"), *KeyOf(ERim3DAction::Dismount))));
+			}
+			else
+			{
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
+					*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off   %s everyone in"), *KeyOf(ERim3DAction::Sprint),
+					*KeyOf(ERim3DAction::Dismount), *KeyOf(ERim3DAction::BoardAll))));
+			}
 		}
 		ImGui::End();
 	}

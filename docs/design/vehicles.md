@@ -37,6 +37,16 @@ sim's roll.
 
 Test: `Tests/Batch19Tests.cpp`.
 
+## Springs and a passenger (sneed 2026-12-13: the new buggy)
+
+The buggy's new Codex Astra 6.3 model (double A-arms in front, trailing arms behind, two-piece coil-overs, steering hubs,
+breakable panels) runs on springs (`AircraftSystem::springs`, `aircraft.suspTravel` 0.32 m: 0.6 of it up, 0.4 down,
+`track` 1.62 m, `suspHz` 1.4, `suspDamping` 0.4, ours): each wheel's spring wants the gap between the ground under that wheel
+and where the body's pitch and roll put its corner, and a damped spring (bounce, rebound, bump stops) gets it there, so
+it squeezes over a rise, droops into a dip and loads the outside wheels in a turn. Snapshot `susp[4]` (FL FR BL BR, metres
+up). Unreal roles `susp`, `steerSusp`, `wheelSusp`, `arm` move the hubs, wheels, shafts and arms. A **passenger** rides
+the right seat (`crewSeats`), boards with F (or G from the driver), and is thrown with the driver.
+
 ## Not done
 
 - Bumps and jumps (it follows the ground), skids, passengers, carrying cargo, fuel, AI riders.
