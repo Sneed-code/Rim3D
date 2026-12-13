@@ -1,0 +1,291 @@
+[
+ {
+  "defName": "PottedPalm",
+  "parent": "BuildingBase",
+  "label": "potted palm",
+  "description": "A tall kentia palm in a heavy glazed stoneware pot. A living green corner that makes a room nicer.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PottedPalm/SM_PottedPalm.SM_PottedPalm"
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 10,
+   "Steel": 5
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 1200.0,
+   "flammability": 1.0,
+   "beauty": 8,
+   "mass": 25
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "PottedMonstera",
+  "parent": "BuildingBase",
+  "label": "potted monstera",
+  "description": "A big split-leaf monstera climbing a moss pole, in a woven seagrass basket. Makes a room nicer.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PottedMonstera/SM_PottedMonstera.SM_PottedMonstera"
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 10,
+   "Cloth": 5
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 50,
+   "workToBuild": 1200.0,
+   "flammability": 1.0,
+   "beauty": 7,
+   "mass": 15
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "PlanterLong",
+  "parent": "BuildingBase",
+  "label": "long planter",
+  "description": "A two-cell hardwood planter box packed with ferns, snake plants, peace lilies and trailing pothos. Makes a room nicer.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/PlanterLong/SM_PlanterLong.SM_PlanterLong"
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "WoodLog": 40,
+   "Steel": 5
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 90,
+   "workToBuild": 2400.0,
+   "flammability": 1.0,
+   "beauty": 12,
+   "mass": 60
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "FloorVase",
+  "parent": "BuildingBase",
+  "label": "floor vase",
+  "description": "A tall handmade clay vase with dried pampas plumes and bleached palm leaves. Makes a room nicer.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/FloorVase/SM_FloorVase.SM_FloorVase"
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 5,
+   "Cloth": 5
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 40,
+   "workToBuild": 900.0,
+   "flammability": 1.0,
+   "beauty": 6,
+   "mass": 8
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "DeskComputer",
+  "parent": "BuildingBase",
+  "label": "computer desk",
+  "description": "A worn desk with a personal computer, two screens, keyboard and lamp. A place to sit and work; makes a room feel lived in.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/DeskComputer/SM_DeskComputer.SM_DeskComputer"
+  },
+  "researchPrerequisite": "Microelectronics",
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 60,
+   "WoodLog": 30,
+   "ComponentIndustrial": 3
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 150,
+   "workToBuild": 9000.0,
+   "flammability": 1.0,
+   "beauty": 5,
+   "mass": 55
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "ServerRack",
+  "parent": "BuildingBase",
+  "label": "server rack",
+  "description": "A full-height rack cabinet of servers, switches and patch cables, status lights blinking behind the mesh door.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/ServerRack/SM_ServerRack.SM_ServerRack"
+  },
+  "researchPrerequisite": "Microelectronics",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 80,
+   "ComponentIndustrial": 6
+  },
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 200,
+   "workToBuild": 12000.0,
+   "flammability": 0.5,
+   "beauty": 3,
+   "mass": 180
+  },
+  "ours": [
+   "costs",
+   "stats"
+  ]
+ },
+ {
+  "defName": "CoffeeTable",
+  "parent": "BuildingBase",
+  "label": "coffee table",
+  "description": "A reclaimed-timber coffee table with books, a mug, a little succulent and a folded throw. Makes a living room homely.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/CoffeeTable/SM_CoffeeTable.SM_CoffeeTable"
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "WoodLog": 40,
+   "Steel": 10
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 90,
+   "workToBuild": 2400.0,
+   "flammability": 1.0,
+   "beauty": 6,
+   "mass": 25
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "SideTableRadio",
+  "parent": "BuildingBase",
+  "label": "side table with radio",
+  "description": "A turned-leg side table with an old valve shortwave radio, its dial glowing amber. Makes a room nicer.",
+  "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SideTableRadio/SM_SideTableRadio.SM_SideTableRadio"
+  },
+  "researchPrerequisite": "Electricity",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 25,
+   "Steel": 10,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Furniture",
+  "stats": {
+   "maxHitPoints": 70,
+   "workToBuild": 3600.0,
+   "flammability": 1.0,
+   "beauty": 7,
+   "mass": 20
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ }
+]
