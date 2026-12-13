@@ -2,6 +2,7 @@
   {
     "defName": "Autodoor", "parent": "Door", "label": "autodoor",
     "visual": {
+      "mesh": "/Game/Rim3D/Generated/Buildings/Autodoor/SM_Autodoor.SM_Autodoor",
       "doorMotion": "slide",
       "sound": { "open": "Door_Open", "close": "Door_Close" },
       "parts": [
