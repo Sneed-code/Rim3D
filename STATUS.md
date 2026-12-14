@@ -2,6 +2,15 @@
 
 Updated 2026-12-14.
 
+Photoreal walls (sneed, 2026-12-14; sim, Unreal, art; `wall-kits.md`): **wood, stone and steel walls are now built
+piece by piece from photoreal modelled kits**. Neon (high) made sandstone, granite, limestone, marble and slate block
+kits, a plank-on-stud kit and a log kit (new **log wall**); Codex Astra 6.3 (high) made the steel kit (2 cm riveted
+sheet on a thin 5 cm frame, sheet size by run width) and 57 steel sounds (bullets clang and whine off, heavy rounds punch
+through, blades screech, hammers boom, sheets tear, the wall crashes down, debris clangs on what it lands on). Courses
+and joints run true along whole runs, corners interlock, a lone or free end of stone is toothed until something is built
+beside it. **Wood and stone walls are 25 cm thick** (doors, windows, climbing and wall tops follow). Holes break the
+kit's own bricks, boards, logs and sheets. Smoke test `walls` takes pictures of every kit.
+
 Wall holes (sneed, 2026-12-14; `wall-holes.md`): **walls now break like a shelled city block**. Every shot, blow and
 blast is remembered where it hit; the wall loses real pieces there (bricks, concrete lumps with rebar sticking out,
 splintered planks, torn steel sheet) by how much damage it took, pieces with nothing holding them fall, chunks bounce
