@@ -58,7 +58,8 @@
     {"cues": "^Zeus_(Hum|Swing|Charge|Hit|Execute)$", "from": ["rim3d-made"], "pick": "the zeushammer's sounds (sneed 2026-12-01), made for Rim3D with Stable Audio 3 Medium on sneed's PC, already in Git (game/Content/Rim3D/Sounds/cues/Zeus_*, prompts in Zeus_Hum/PROMPTS.txt)"},
     {"cues": "^Ui_KillConfirm$", "from": ["rim3d-made"], "pick": "made by tools/sounds/kill_confirm.py, already in Git (game/Content/Rim3D/Sounds/cues)"},
     {"cues": "^Voice_", "from": ["sneed-own"], "pick": "sneed's recordings, already in Git (game/Content/Rim3D/Sounds/cues)"},
-    {"cues": "^Amb_Birds_|^Amb_Tropical_", "from": ["wikimedia-commons", "freesound-cc0"], "pick": "tropical birds (4 to 20 s each, many species), insects by day, frogs and crickets by night; cut into game/Content/Rim3D/Sounds/cues"}
+    {"cues": "^Amb_Birds_|^Amb_Tropical_", "from": ["wikimedia-commons", "freesound-cc0"], "pick": "tropical birds (4 to 20 s each, many species), insects by day, frogs and crickets by night; cut into game/Content/Rim3D/Sounds/cues"},
+    {"cues": "^(Glass_(BulletCrack|BulletBreak|Blunt|SmashLarge|BlastShatter|Crack|Blade|Repair)|Shards_(Dirt|Stone|Metal|Wood|Small|Step)|GlassFrame_Collapse|GlassDoor_(SlideOpen|SlideClose|SwingOpen|SwingClose)|RoofVent_(Open|Close)|Glazing_Fit|Frame_Bolt|Irrigator_(Pump_Loop|Start|Stop|Break)|Sprinkler_Loop|Drip_Loop|Rain_OnGlass_Loop)$", "from": ["rim3d-made"], "pick": "glass house sounds (sneed 2026-12-14, glass-houses.md): synthesized from physical models by Codex GPT 6.3 Astra (tools/glasshouse/GH_Sounds.md), already in Git (game/Content/Rim3D/Sounds/cues/<cue>/astra_N.wav)"}
   ],
   "music": [
     {"use": "colony calm tracks (play in a rotation, quiet during raids)", "from": ["oga-indie-meditations"], "note": "CC-BY: keep the credit in the credits screen"},
