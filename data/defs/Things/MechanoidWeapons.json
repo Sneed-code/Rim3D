@@ -1,7 +1,7 @@
 [
  {
   "defName": "Gun_ChargeLance", "keepBurst": true,
-  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-3, -5, 4], "turn": [0, 0, 0]}}},
+  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [1, 1, 6], "turn": [0, 0, 0]}}},
   "parent": "GunBase",
   "label": "charge lance",
   "source": "RimWorld wiki",
@@ -48,7 +48,7 @@
   }
  },
  {
-  "defName": "Gun_NeedleGun", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]},
+  "defName": "Gun_NeedleGun", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 5, 6], "turn": [0, 0, 0]}}},
   "parent": "GunBase",
   "label": "needle gun",
   "source": "RimWorld wiki",
@@ -94,7 +94,7 @@
   }
  },
  {
-  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]},
+  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [4, 6, 4], "turn": [0, 0, 0]}}, "offTurn": [0, -35, 80]},
   "parent": "GunBase",
   "label": "heavy charge blaster",
   "source": "RimWorld wiki",
@@ -116,13 +116,8 @@
     "secondsBetweenBurstShots": 4
    }
   ],
-  "recoilPerShot": 0.01,
-  "recoilKicks": [
-   {
-    "up": 0.5,
-    "side": 0.05
-   }
-  ],
+  "recoilPerShot": 0.0048,
+  "recoilKicks": [{"up": 0.5, "side": 0.05}, {"up": 0.4, "side": -0.08}, {"up": 0.32, "side": 0.05}, {"up": 0.22, "side": -0.02}, {"up": 0.1, "side": 0}, {"up": 0.025, "side": 0}],
   "magazineSize": 9999,
   "reloadTime": 30,
   "unverified": [

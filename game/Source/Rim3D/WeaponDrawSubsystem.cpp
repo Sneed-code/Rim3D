@@ -554,6 +554,12 @@ float UWeaponDrawSubsystem::GetReady(colony::Entity Pawn) const
 	return Found ? Found->Ready : 0.0f;
 }
 
+float UWeaponDrawSubsystem::GetWeaponAim(colony::Entity Pawn) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	return Found ? Found->AimBlend : 0.0f;
+}
+
 UStaticMesh* UWeaponDrawSubsystem::GetWeaponMesh(colony::DefId Weapon)
 {
 	return Weapon.valid() ? WeaponMesh(Weapon) : nullptr;
@@ -951,8 +957,6 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
-	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
-	const float ReadyEase = MeleePose::EaseInOut(Pawn.Ready);
 	// At rest a two-handed melee weapon is held in the main hand only (sneed 2026-12-01: "2 hand weapons at idle are held
 	// in the dominant hand, not both hands, until they are used in an attack the hand moves to hold and swing it"): its
 	// style's `places.rest` and `restStance`, the other hand off the grip; any attack, block, finisher, clip or switch
@@ -978,6 +982,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	const bool bWorkTask = !View.drafted && !View.fighting && !View.blocking && !View.shieldUp && !View.reloading && Incoming < 0 &&
 		(View.atWork || View.felling || Actor.HasWorkLoop());
 	const bool bWorkLoop = UWorkToolSubsystem::UsesWorkLoop(View) || bWorkTask;
+	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady && !bWorkLoop ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
+	const float ReadyEase = MeleePose::EaseInOut(Pawn.Ready);
 	const bool bHands = GWeaponHands.GetValueOnGameThread() != 0 && Mesh && !View.swimming && !bWorkLoop;
 	Pawn.ForceHandSeconds = FMath::Max(0.0f, Pawn.ForceHandSeconds - FrameDelta);
 
@@ -1135,8 +1141,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				InHand = Progress < 0.5f ? 0.0f : MeleePose::EaseInOut((Progress - 0.5f) / 0.5f);
 			}
 		}
-		// Felling, mining, building: the weapon goes to its holster while the hands hold the tool (UWorkToolSubsystem).
-		if (bWorkLoop)
+		// Work owns the hands immediately. Finish putting the previous weapon away without pinning the tool arm.
+		if (bWorkLoop && (!Shown.bLastHeld || Slot >= colony::kWeaponSlotCount))
 		{
 			InHand = 0.0f;
 		}
@@ -1182,6 +1188,28 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Holster = FTransform(HolsterRotation, HolsterLocation * Place) * BodyFrame;
 		}
 
+		WeaponHolster::FDrawPath DrawPath;
+		DrawPath.Start = Holster;
+		if (Shown.bBoneHolster && InHand > 0.0f && InHand < 1.0f)
+		{
+			const WeaponHolster::EPlace Where = static_cast<WeaponHolster::EPlace>(Shown.HolsterPlace);
+			const bool bBack = Where == WeaponHolster::EPlace::Back || Where == WeaponHolster::EPlace::BackCross;
+			const double Side = Where == WeaponHolster::EPlace::HipLeft || Where == WeaponHolster::EPlace::BackCross ? -1.0 : 1.0;
+			const bool bSleeves = Hold.styleName == "Hold_Magnet";
+			const bool bBulky = bSleeves || DefName == TEXT("Gun_Minigun") || DefName == TEXT("Gun_HeavyChargeBlaster");
+			const double OutCm = bBack ? (bBulky ? 48.0 : 42.0) : 14.0;
+			DrawPath.Arc = (Actor.GetActorRightVector() * (Side * OutCm) + Actor.GetActorUpVector() * (bBack ? 6.0 : 0.0)) * Place;
+			if (Hold.grip == colony::HoldGrip::Blade && !Shown.bPila)
+			{
+				DrawPath.Via = Actor.GetActorQuat() * FRotator(0.0, bBack ? Side * 105.0 : 0.0, Side * (bBack ? -80.0 : -70.0)).Quaternion();
+			}
+			else if (Hold.grip == colony::HoldGrip::Pole || bBulky)
+			{
+				const double Pitch = bBulky ? (bSleeves ? -40.0 : 45.0) : 0.0;
+				DrawPath.Via = Actor.GetActorQuat() * FRotator(Pitch, Side * 50.0, Side * (bBulky ? 100.0 : -30.0)).Quaternion();
+			}
+		}
+
 		// In the hands: held at its place with both hands on its grips (weapon first, then the hands), else on the
 		// hand's grip as the clip has it (HoldDraw), else floating where the old drawing put it.
 		const bool bPinSlot = Incoming < 0 ? Slot == InHands : Slot == (Progress < 0.5f ? InHands : Incoming);
@@ -1210,16 +1238,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		{
 			PinFailReason = TEXT("");
 			HoldDraw::FPoints Points = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
-			// At rest a two-handed melee weapon hangs from the main hand alone (sneed 2026-12-01: "until they are used in an
-			// attack the hand moves to hold and swing it"): the other hand lets go once it has been at rest a moment and is
-			// back on the grip the instant an attack, a block or a finisher starts.
-			if (Pawn.RestBlend > 0.5f)
-			{
-				Points.bOff = false;
-			}
 			// A one-handed club or hammer held up to block takes the other hand on its haft (the style's `blockOff`),
 			// eased in with the block (sneed 2026-11-24: the mace's and zeushammer's left hand stayed up in the air).
-			if (!Points.bOff && Hold.hasBlockOff && !HasShieldOnArm(View) && Pawn.BlockBlend > 0.01f)
+			if (!Points.bOff && Hold.hasBlockOff && !HasShieldOnArm(View) && !View.offhand.valid())
 			{
 				Points.Off = FVector(Hold.blockOff.x, Hold.blockOff.y, Hold.blockOff.z);
 				Points.bOff = true;
@@ -1237,9 +1258,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				Points.Stock = HoldDraw::StockFromBounds(Bounds, Art->Sight);
 			}
 			// A gun's shape goes to the arm solver, so both elbows swing round it, never through it (sneed 2026-11-30).
-			const FMakeHumanShape* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
+			// The paired gauntlets surround the arms. Keep body clearance, but never push a wrist out of its cuff.
+			const bool bSolidGun = Hold.grip == colony::HoldGrip::Gun && Hold.styleName != "Hold_Magnet";
+			const FMakeHumanShape* GunShape = bSolidGun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
 			// Its support hand on the model, not in the air beside it (a hand-set point that misses a fat drum or tube).
-			if (GunShape && Points.bOff && Hold.hasOff)
+			if (GunShape && Points.bOff && Hold.hasOff && Hold.offRollFree < 0.0f)
 			{
 				const float OffZ = Points.Off.Z;
 				if (HoldDraw::SeatOffOnShape(*GunShape, Points.Off))
@@ -1248,7 +1271,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 					++OffSeatFrames;
 				}
 			}
-			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced, GunShape);
+			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, DrawPath, WeaponInHand, WeaponPlaced, GunShape);
 			bAnyPinned = bAnyPinned || bPinned;
 			Pawn.PinMain = Points.Main * Size;
 			Pawn.PinTip = Points.Tip * Size;
@@ -1301,9 +1324,20 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			ActorFrame.SetScale3D(FVector::OneVector);
 			Hands = FTransform(HandsRotation, HandsLocation * Place) * ActorFrame;
 		}
-		FTransform World;
-		World.SetLocation(FMath::Lerp(Holster.GetLocation(), Hands.GetLocation(), static_cast<double>(InHand)));
-		World.SetRotation(FQuat::Slerp(Holster.GetRotation(), Hands.GetRotation(), InHand));
+		if (bWorkLoop && Shown.bLastHeld)
+		{
+			Hands = Shown.LastHeld * Actor.GetActorTransform();
+		}
+		else if (bInHandFrame && InHand > 0.0f)
+		{
+			Shown.LastHeld = Hands.GetRelativeTransform(Actor.GetActorTransform());
+			Shown.bLastHeld = true;
+		}
+		if (InHand <= 0.0f)
+		{
+			Shown.bLastHeld = false;
+		}
+		FTransform World = DrawPath.ToHands(Hands, InHand);
 		World.SetScale3D(FVector(Size));
 
 		// Never floating (sneed 2026-11-20: "the weapon floats but the hand animations still work", "swap weapons, go
@@ -1489,7 +1523,7 @@ void UWeaponDrawSubsystem::UpdateOffHandWeapon(ASimPawnActor& Actor, const colon
 // swing or a full-body clip (a roll) the main hand follows its clip instead, the weapon still in it and the other hand
 // still on its grip.
 bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
-									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, const WeaponHolster::FDrawPath& DrawPath, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
 									 const FMakeHumanShape* Shape)
 {
 	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
@@ -1540,7 +1574,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// A pistol comes up a little slower (sneed 2026-12-07: "pistols still twitch when I move to aim them"): the one hand
 	// swings from the chest to the eye over about a fifth of a second, not an eighth.
 	const float AimRate = Body ? (bGun && Hold.hands == 1 ? 5.0f : 8.0f) : 4.0f;
-	Pawn.AimBlend = Body && AimWant <= Body->GetAimBlend() ? AimWant : FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
+	// The cooldown can end between two frames while the camera is already down. Ease that last stretch too.
+	Pawn.AimBlend = FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
 	Pawn.BlockBlend = FMath::FInterpConstantTo(Pawn.BlockBlend, !bGun && (View.blocking || View.shieldUp) ? 1.0f : 0.0f, FrameDelta, 6.0f);
 	// A swing whose clip moves the arm frees the main hand (the weapon stays in it). A swing with no clip on the body
 	// (no measured clip for it, or a body that can't play one) moves the weapon itself along the procedural swing
@@ -1838,9 +1873,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const USimSubsystem* KickBridge = BridgeSource.Get();
 		if (KickBridge && KickBridge->GetDefs() && View.weapon.valid())
 		{
-			const double KickUp = KickBridge->GetDefs()->get(View.weapon).number("recoilKicks.0.up", 1.0);
+			const double KickUp = KickBridge->GetDefs()->get(View.weapon).number("recoilKicks.0.up", 0.0);
 			const float KickScale = static_cast<float>(FMath::Clamp(KickUp / 7.0, 0.12, 1.0));
-			const colony::GunRecoilPose Kick = colony::gunRecoilPose(Pawn.Recoil, static_cast<float>(WeaponRecoilRiseDeg) * KickScale,
+			const colony::GunRecoilPose Kick = colony::gunRecoilPose(Pawn.Recoil, KickUp > 0.0 ? static_cast<float>(WeaponRecoilRiseDeg) * KickScale : 0.0f,
 				static_cast<float>(WeaponRecoilBackCm) * KickScale, static_cast<float>(WeaponRecoilYawDeg) * KickScale, KickSeed);
 			const double KickStrength = GWeaponRecoil.GetValueOnGameThread();
 			if (FMath::Abs(Kick.riseDeg) + FMath::Abs(Kick.yawDeg) + Kick.backCm > 0.001f)
@@ -1896,6 +1931,14 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		++FinisherFrames;
 	}
 
+	// While drawing, reach for the moving grip. Leave the hands free until the weapon comes round
+	// the side, then close them before it settles. Alpha is already eased by the switch and ready clocks.
+	float GripAlpha = Alpha;
+	if (Alpha < 1.0f && !bFinisher && !bHandsFree && !bRideClip)
+	{
+		PinAt = DrawPath.ToHands(Weapon, Alpha);
+		GripAlpha = MeleePose::EaseInOut(FMath::Clamp((Alpha - 0.12f) / 0.7f, 0.0f, 1.0f));
+	}
 	HoldDraw::FPinned Pinned;
 	if (!HoldDraw::PinHands(Mesh, Hold, Points, Size, PinAt, Pinned))
 	{
@@ -1904,20 +1947,24 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	// The block's second hand (blockOff) only as far as the block is up.
 	const bool bBlockOffGrip = !Hold.hasOff && Hold.hasBlockOff && Points.bOff && !bGun;
-	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha;
+	// Release before the rest clip takes the main hand, and reverse the same path on the way back.
+	const float RestGrip = !bGun && Hold.rest.set ? 1.0f - MeleePose::EaseInOut(FMath::Min(2.0f * Pawn.RestBlend, 1.0f)) : 1.0f;
+	// The far grip comes within reach later than the main one on a back draw.
+	const float SupportAlpha = Alpha < 1.0f && !bHandsFree ? MeleePose::EaseInOut(FMath::Clamp((Alpha - 0.4f) / 0.6f, 0.0f, 1.0f)) : GripAlpha;
+	const float OffAlpha = SupportAlpha * (bBlockOffGrip ? MeleePose::EaseInOut(Pawn.BlockBlend) : RestGrip);
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
 	// Carried under the right arm, the left elbow comes in against the body's side, a little back (sneed 2026-12-03:
 	// "the left arm (elbow in) a bit more to the left"), until the gun is raised to aim or block.
 	FVector OffElbow = FVector::ZeroVector;
-	const bool bTuckElbow = bGun && Hold.hands == 2 && Ready && Ready->anchor == colony::HoldAnchor::Underarm && Pawn.AimBlend < 0.5f &&
+	const bool bTuckElbow = bGun && Hold.hands == 2 && Ready->anchor == colony::HoldAnchor::Underarm && Pawn.AimBlend < 1.0f &&
 		Pawn.BlockBlend <= 0.0f && Pawn.SwingBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE;
 	if (bTuckElbow)
 	{
 		OffElbow = Mesh->GetSocketLocation(TEXT("upperarm_l")) + Facing.RotateVector(FVector(WeaponTuckElbow[0], WeaponTuckElbow[1], WeaponTuckElbow[2]) * BodyPlace);
 	}
-	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha, Shape,
-		bTuckElbow ? &OffElbow : nullptr);
+	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), GripAlpha * (1.0f - Pawn.HandFree), OffAlpha, Shape,
+		bTuckElbow ? &OffElbow : nullptr, 1.0f - MeleePose::EaseInOut(Pawn.AimBlend));
 	OutWeaponInHand = Pinned.WeaponInHand;
 	OutWeaponWorld = Weapon;
 	OutWeaponWorld.SetScale3D(FVector::OneVector);

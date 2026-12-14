@@ -1,5 +1,38 @@
 # Holding weapons and shields
 
+## How holds move now (2026-12-14)
+
+The exported creator bodies have three spine bones. Asking only for `spine_05` disabled the chest turn and torso
+obstacles on those bodies. The arms now use `spine_03` as the pivot when needed, with the ribcage reaching the midpoint
+of the shoulders. Bodies with five spine bones keep their own upper chest. The joint limits stay the same.
+
+- The rifle's tucked elbow eases towards its natural direction as the gun rises. The solver checks the wrist and
+  searches for room around the gun throughout. Two good elbow positions could trade places in one frame. While
+  holding, the elbow now turns around the line to the wrist at up to 600 degrees a second and the chest at up to
+  300. The same hold rides over the walk, run and sprint. The end of the cooldown used to copy a lowered camera
+  straight into a fully raised gun. The gun now travels back through the same blend.
+- The pistol rests farther forward so both hands can reach without folding the rear wrist. A shield or missing arm
+  still frees the second hand. A pistol's supporting palm, the minigun's side handle and the two magnet cuffs have
+  fixed grips. Only a sliding grip can move back along a gun to help a short arm reach. The model's `grip` and
+  `offHand` in `assets/guns.json` take precedence over fallback points. Both cuffs now use the same palm frame and
+  allow the arms inside them. The minigun has its own low carry and a wider shoulder camera. The three grenade
+  launcher variants share the same model and aimed place. The two large launchers ride farther out to clear the neck.
+- The spear clears the hip. Broadly spaced grips on the breach axe and zeushammer need the lower hand on the left
+  when blocking. Their own places turn the haft the other way from a short sword hilt. The off hand lets go before
+  the rest stance takes over. With a shield, clubs use the same outside guard as one-handed blades and keep the
+  shield arm free. Bows and thrown pila still follow their own clips.
+- `WeaponHolster::FDrawPath` takes the weapon round the carrying side on the existing switch clock. A second turn
+  guides long blades, poles and bulky models so the tip can clear the torso too. The hands reach for that moving
+  pose, the nearer hand first. If a work tool takes the hands, the previous held pose rides with the actor until
+  the weapon is stowed. Holster endpoints, clip timing and the place where the pawn stands do not change.
+
+The [gun range checks](gun-range.md) compare fixed grips against the model and record elbow movement. Use the
+holster, melee and duel smokes too. The holster smoke drafts eight people for a moment and checks that every
+primary weapon passes through intermediate draw and stow frames. Static measurements cannot show how a coat,
+hair or the animated spine moves.
+
+## Original design
+
 sneed (2026-11-17): "how hard is it to create a system to make each weapon / shield etc animation work? ... does it
 only need to be done once?" Yes: this is that system, built once. Every weapon and shield says how it is held (a hold
 style and its grip points), the hands close on those points, and each style has one set of clips. A new weapon adds
@@ -60,7 +93,7 @@ spot in the hips' frame tilted 62 degrees nose forward, so a rifle's muzzle came
 (`WeaponHolster.h`, `Weapons.BoneHolsters` 1) every carried weapon not in the hands is placed from the body's own bones
 every frame:
 
-- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 72 cm, slung
+- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 125 cm, slung
   diagonally (28 degrees off upright) with the muzzle (a gun), the point (a pole of 150 cm or more) or the hilt (a blade)
   over the right shoulder. A second long weapon crosses it over the left shoulder, further out. A slung shield lies under
   them. The lower end never hangs more than 22 cm below the pelvis.

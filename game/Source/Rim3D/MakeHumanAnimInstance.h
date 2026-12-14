@@ -262,6 +262,9 @@ struct FMakeHumanHandGoal
 	FVector RollAxis = FVector::ZeroVector;   // the shaft's axis in the hand goal's own space
 	FVector RollPoint = FVector::ZeroVector;  // a point on the shaft in the hand goal's own space
 	FVector Pole = FVector::ZeroVector; // component-space direction the elbow points; zero: naturally down and out
+	bool bWeaponGrip = false;           // a hand pinned by HoldDraw, with continuous chest and elbow turns
+	bool bFixedGrip = false;            // a cup or a side handle cannot slide along a fore-end
+	float TuckWeight = 0.0f;           // blend the natural pole towards ElbowPoint, keeping wrist and obstacle checks
 	bool bElbowPoint = false;           // instead, a component-space point the elbow bends towards
 	FVector ElbowPoint = FVector::ZeroVector;
 	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
@@ -296,6 +299,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 		double NeutralDeviation = 0.0;
 		double LastSwivel = 0.0;        // last solve's elbow swing and turn round a shaft (degrees): kept unless clearly better
 		float LastRoll = 0.0f;
+		bool bHeldLastFrame = false;
 		bool bValid = false;
 	};
 	FArm Arms[2];                        // 0 left, 1 right
@@ -335,6 +339,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
+	float GripDelta = 0.0f;              // seconds since the last update
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
 	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)

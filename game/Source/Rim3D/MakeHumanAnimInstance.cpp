@@ -1154,13 +1154,24 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	BodyClipAnimated[0] = BodyClipAnimated[1] = 0.0f;
 	BodyClipFinal[0] = BodyClipFinal[1] = 0.0f;
 	BodyPushed[0] = BodyPushed[1] = 0.0f;
+	// On the short chain spine_03 is the pivot near the waist. The ribcage still goes up to the shoulders.
+	V3 ChestTop;
+	if (Spine.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
+	{
+		ChestTop = MhV(Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation());
+		if (Spine.BoneName == FName(TEXT("spine_03")))
+		{
+			ChestTop = mul(add(MhV(Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation()),
+				MhV(Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation())), 0.5);
+		}
+	}
 	if (bBodyClear && Arms[0].bValid && Arms[1].bValid && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) &&
 		Neck.IsValidToEvaluate(Container) && Head.IsValidToEvaluate(Container))
 	{
 		const auto At = [&Output, &Container](const FBoneReference& B) { return MhV(Output.Pose.GetComponentSpaceTransform(B.GetCompactPoseIndex(Container)).GetLocation()); };
 		BodyBones Bones;
 		Bones.waist = At(Waist);
-		Bones.chest = At(Spine);
+		Bones.chest = ChestTop;
 		Bones.neck = At(Neck);
 		Bones.head = At(Head);
 		Bones.shoulderL = At(Arms[0].Upper);
@@ -1260,7 +1271,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	const bool bClearAny = (Goals[0].bClearTorso && Goals[0].Alpha > 0.0f) || (Goals[1].bClearTorso && Goals[1].Alpha > 0.0f);
 	if ((WeaponShape.Num() > 0 || bClearAny) && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
 	{
-		const FVector Top = Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation();
+		const FVector Top = MhF(ChestTop);
 		const FVector Bottom = Output.Pose.GetComponentSpaceTransform(Waist.GetCompactPoseIndex(Container)).GetLocation();
 		const FVector ShoulderL = Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation();
 		const FVector ShoulderR = Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation();
@@ -1362,6 +1373,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	};
 	FQuat ChestQuat = FQuat::Identity;
 	FVector ChestPivot = FVector::ZeroVector;
+	const float PreviousChest = ChestTurn;
 	ChestTurn = 0.0f;
 	const FVector UpAxis = Up.GetSafeNormal();
 	if (Spine.IsValidToEvaluate(Container) && !UpAxis.IsNearlyZero())
@@ -1403,7 +1415,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				if (bChestUse[Side])
 				{
 					const double D = FVector::Dist(ChestPivot + Q.RotateVector(ChestShoulder[Side] - ChestPivot), ChestGoal[Side]);
-					Cost += FMath::Max(0.0, D - ChestReach[Side]) + FMath::Max(0.0, ChestNear[Side] - D);
+					const double ReachWeight = Goals[Side].bWeaponGrip ? Goals[Side].Alpha : 1.0;
+					Cost += ReachWeight * (FMath::Max(0.0, D - ChestReach[Side]) + FMath::Max(0.0, ChestNear[Side] - D));
 				}
 			}
 			return Cost;
@@ -1421,10 +1434,16 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					BestCost = Cost;
 				}
 			}
-			if (FMath::Abs(Best) > 1e-4)
+			// A shallow minimum can switch sides while raising a pole. Turn towards it, even on the
+			// way back to zero. A loose arm or an unrelated reach never inherits this turn.
+			ChestTurn = static_cast<float>(FMath::RadiansToDegrees(Best * ChestAlpha));
+			if ((Goals[0].bWeaponGrip && Goals[0].Alpha > 0.0f) || (Goals[1].bWeaponGrip && Goals[1].Alpha > 0.0f))
 			{
-				ChestQuat = FQuat(UpAxis, Best * ChestAlpha);
-				ChestTurn = static_cast<float>(FMath::RadiansToDegrees(Best * ChestAlpha));
+				ChestTurn = FMath::FInterpConstantTo(PreviousChest, ChestTurn, GripDelta, 300.0f);
+			}
+			if (FMath::Abs(ChestTurn) > 0.001f)
+			{
+				ChestQuat = FQuat(UpAxis, FMath::DegreesToRadians(ChestTurn));
 				OutBoneTransforms.Add(FBoneTransform(SpineI, FTransform((ChestQuat * SpineT.GetRotation()).GetNormalized(), ChestPivot, SpineT.GetScale3D())));
 				if (Neck.IsValidToEvaluate(Container))
 				{
@@ -1449,6 +1468,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		const FMakeHumanHandGoal& Goal = Goals[Side];
 		FArm& Arm = Arms[Side];
 		const float GoalAlpha = FMath::Clamp(Goal.Alpha, 0.0f, 1.0f);
+		const bool bContinueGrip = Arm.bHeldLastFrame && Goal.bWeaponGrip;
+		Arm.bHeldLastFrame = Arm.bValid && GoalAlpha > 0.0f && Goal.bWeaponGrip;
 		if (!Arm.bValid || GoalAlpha <= 0.0f)
 		{
 			continue;
@@ -1577,7 +1598,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			const double Over = FVector::Dist(UpperT.GetLocation(), Target.GetLocation()) - MaxReach;
 			FTransform OtherGoal;
 			const int32 Other = 1 - Side;
-			if (Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
+			if (!Goal.bFixedGrip && Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
 			{
 				const FVector Along = OtherGoal.GetLocation() - Target.GetLocation();
 				const double Slide = FMath::Min3(Over, 15.0, Along.Size() * 0.6);
@@ -1662,7 +1683,17 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		}
 		else
 		{
-			Pole = naturalPole(MhV(S), MhV(Target.GetLocation()), BodyUp, BodyForward, BodyRight, bRight);
+			const auto GripPole = [&](const FVector& Wrist)
+			{
+				const V3 Natural = naturalPole(MhV(S), MhV(Wrist), BodyUp, BodyForward, BodyRight, bRight);
+				if (Goal.TuckWeight <= 0.0f)
+				{
+					return Natural;
+				}
+				const V3 Tucked = normal(MhV(Goal.ElbowPoint - (S + Wrist) * 0.5));
+				return normal(add(mul(Natural, 1.0 - Goal.TuckWeight), mul(Tucked, Goal.TuckWeight)));
+			};
+			Pole = GripPole(Target.GetLocation());
 			// A grip that sets the hand's turn swings the elbow round to where the wrist can take it (a rifle's grip
 			// hand lifts its elbow out to the side) rather than bending the wrist past its range.
 			// A hand round a round shaft (a support hand under a fore-end, on a spear's shaft) may also turn about it, up
@@ -1691,7 +1722,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					}
 					const FQuat RolledRot = Rolled.GetRotation();
 					const SwivelChoice Swing = chooseSwivel(MhV(S), UpperLen, LowerLen, MhV(Rolled.GetLocation()),
-						naturalPole(MhV(S), MhV(Rolled.GetLocation()), BodyUp, BodyForward, BodyRight, bRight),
+						GripPole(Rolled.GetLocation()),
 						HandFrame{MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Fingers0))), MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Palm0)))},
 						BodyUp, BodyForward, BodyRight, bRight, Human, Arm.NeutralFlex, Arm.NeutralDeviation, 100.0, Arm.LastSwivel, Shape);
 					const double Cost = Swing.excess * 4.0 + Swing.clip * kArmClipCost + FMath::Abs(Swing.swivel) * 0.1 +
@@ -1711,6 +1742,15 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					FingersWant = WantRot.RotateVector(AnimatedInv.RotateVector(Fingers0));
 					PalmWant = WantRot.RotateVector(AnimatedInv.RotateVector(Palm0));
 					GoalCS[Side] = Target;
+				}
+				// Two clear bend planes can trade places in a single frame. Travel around the
+				// shoulder-wrist line to the new one, so the wrist stays on the moving grip.
+				if (bContinueGrip)
+				{
+					const double TurnStep = 600.0 * GripDelta;
+					Best.swivel = FMath::Clamp(Best.swivel, Arm.LastSwivel - TurnStep, Arm.LastSwivel + TurnStep);
+					const V3 GripAxis = normal(sub(MhV(Target.GetLocation()), MhV(S)));
+					Best.pole = rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel);
 				}
 				Pole = Best.pole;
 				Swivel[Side] = static_cast<float>(Best.swivel);
@@ -2132,7 +2172,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 				}
 			}
 		}
-		ArmsIK.Spine.BoneName = FName(TEXT("spine_05"));
+		// The creator bodies end at spine_03. Without a chest, the reach turn and body obstacles both switch off.
+		ArmsIK.Spine.BoneName = Asset->GetRefSkeleton().FindBoneIndex(TEXT("spine_05")) != INDEX_NONE ? FName(TEXT("spine_05")) : FName(TEXT("spine_03"));
 		ArmsIK.Waist.BoneName = FName(TEXT("spine_01"));
 		ArmsIK.Neck.BoneName = FName(TEXT("neck_01"));
 		ArmsIK.Head.BoneName = FName(TEXT("head"));
@@ -2238,6 +2279,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.Alpha[0] = MakeHuman->GetArmLimp(false);
 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
 		LimpArms.DeltaTime = DeltaSeconds;
+		ArmsIK.GripDelta = FMath::Clamp(DeltaSeconds, 0.0f, 0.05f);
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)
