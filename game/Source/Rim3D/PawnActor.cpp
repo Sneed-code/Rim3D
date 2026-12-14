@@ -2760,10 +2760,13 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	const bool bDirect = FPawnFaceMocapLibrary::HasDirectShapes(Mesh->GetSkeletalMeshAsset());
 	float Curves[FPawnFaceMocapLibrary::Channels] = {};
 	TMap<FName, float> Face;
+	// MetaHuman's takes' own face controls beyond the curves (the full face rig only, FPawnFaceMocapLibrary::RigControls).
+	TArray<float> RigExtra;
+	RigExtra.SetNumZeroed(bMetaHumanRig ? Library.RigControls.Num() : 0);
 	if (bPreview)
 	{
 		// The expression viewer: only its face, in real time (the game stands paused behind the character screen).
-		FacePreview.Tick(RealDelta, Face, Curves);
+		FacePreview.Tick(RealDelta, Face, Curves, &RigExtra);
 	}
 	else if (Now.dead)
 	{
@@ -2826,6 +2829,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		}
 		LiveFace.Tick(Delta, Emotion, bTalking, LiveFaceRandom);
 		LiveFace.AddCurves(Curves, Amount);
+		LiveFace.AddRig(RigExtra, Amount);
 		if (bKissingNow)
 		{
 			Library.AddNamedCurves(PawnExpressionAsleep, 0.85f, Curves);  // eyes shut, lips just apart
@@ -2845,6 +2849,10 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		{
 			Curve *= 1.0f - 0.6f * Fight;
 		}
+		for (float& Control : RigExtra)
+		{
+			Control *= 1.0f - 0.6f * Fight;
+		}
 		Library.AddNamedCurves(PawnExpressionPain, Pain, Curves);
 		Library.AddNamedCurves(PawnExpressionAngry, Angry, Curves);
 	}
@@ -2853,7 +2861,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		Curve = FMath::Clamp(Curve, 0.0f, 1.0f);
 	}
 	Library.CurvesToMorphs(Curves, bDirect, 1.0f, Face);
-	if (bMetaHumanShapes)
+	if (bMetaHumanRig)
+	{
+		Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), Face, &RigExtra);
+	}
+	else if (bMetaHumanShapes)
 	{
 		Library.ToMetaHumanShapes(Mesh->GetSkeletalMeshAsset(), Face);
 	}
@@ -2890,6 +2902,16 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	Mesh->SetCustomPrimitiveDataVector4(8, FVector4(FMath::Max(Forehead, FromCurves.X), FMath::Max(Furrow, FromCurves.Y), FMath::Max(Smile, FromCurves.Z), FMath::Max(Nose, FromCurves.W)));
 }
 
+void ASimPawnActor::SetMetaHumanRig(bool bOn)
+{
+	if (bMetaHumanRig == bOn)
+	{
+		return;
+	}
+	bMetaHumanRig = bOn;
+	ResetFaceShapes();
+}
+
 void ASimPawnActor::SetMetaHumanShapes(bool bOn)
 {
 	if (bMetaHumanShapes == bOn)
@@ -2897,6 +2919,11 @@ void ASimPawnActor::SetMetaHumanShapes(bool bOn)
 		return;
 	}
 	bMetaHumanShapes = bOn;
+	ResetFaceShapes();
+}
+
+void ASimPawnActor::ResetFaceShapes()
+{
 	// The other set's shapes go back to 0; the next face tick (or fight face) sets the new set.
 	if (USkeletalMeshComponent* Mesh = MakeHumanMesh.Get())
 	{
@@ -2936,7 +2963,12 @@ void ASimPawnActor::ApplyFightFace()
 		FMemory::Memzero(Curves, sizeof(Curves));
 		Library.AddNamedCurves(PawnExpressionAngry, 1.0f, Curves);
 		Library.CurvesToMorphs(Curves, bDirect, 1.0f, AngryMorphs);
-		if (bMetaHumanShapes)
+		if (bMetaHumanRig)
+		{
+			Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), PainMorphs, nullptr);
+			Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), AngryMorphs, nullptr);
+		}
+		else if (bMetaHumanShapes)
 		{
 			Library.ToMetaHumanShapes(Mesh->GetSkeletalMeshAsset(), PainMorphs);
 			Library.ToMetaHumanShapes(Mesh->GetSkeletalMeshAsset(), AngryMorphs);

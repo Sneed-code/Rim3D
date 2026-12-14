@@ -553,10 +553,11 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	};
 	for (const FMhShapesFace& Face : MhShapesFaces)
 	{
-		for (int32 Mh = 0; Mh < 2; ++Mh)
+		// Mh: 0 the faceunits shapes, 1 MetaHuman's face shapes, 2 the full MetaHuman face rig (sneed 2026-12-14).
+		for (int32 Mh = 0; Mh < 3; ++Mh)
 		{
 			FPhase Phase;
-			Phase.Name = FString::Printf(TEXT("newgame_mhshapes_%s_%s"), Face.Name, Mh ? TEXT("mh") : TEXT("ak"));
+			Phase.Name = FString::Printf(TEXT("newgame_mhshapes_%s_%s"), Face.Name, Mh == 2 ? TEXT("rig") : (Mh ? TEXT("mh") : TEXT("ak")));
 			Phase.WarmupSeconds = 4.0f;
 			Phase.MeasureSeconds = 0.3f;
 			const FString PhaseName = Phase.Name;
@@ -579,6 +580,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.Values.Add(TEXT("mhEyes"), 1.0f);
 				Look.Values.Add(TEXT("mhFace"), 1.0f);
 				Look.Values.Add(TEXT("mhShapes"), Mh ? 1.0f : 0.0f);
+				Look.Values.Add(TEXT("mhRig"), Mh == 2 ? 1.0f : 0.0f);
 				if (Face.Height > 0.0f)
 				{
 					Look.Values.Add(TEXT("height"), Face.Height);
@@ -626,11 +628,40 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 					MhMax = FMath::Max(MhMax, Mesh->GetMorphTarget(Library.DirectMh[c]));
 					AkMax = FMath::Max(AkMax, Mesh->GetMorphTarget(Library.Direct[c]));
 				}
-				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has MetaHuman shapes %d, ticked %d, largest MetaHuman shape %.2f, faceunits shape %.2f"),
-					*PhaseName, bHas ? 1 : 0, Actor && Actor->HasMetaHumanShapes() ? 1 : 0, MhMax, AkMax);
+				// The full rig's: the largest control shape, and how many correctives, in-betweens and cross shapes move.
+				float RigMax = 0.0f;
+				int32 Correctives = 0;
+				for (const FPawnFaceMocapLibrary::FRigControl& Control : Library.RigControls)
+				{
+					RigMax = FMath::Max(RigMax, Mesh && !Control.Morph.IsNone() ? Mesh->GetMorphTarget(Control.Morph) : 0.0f);
+					Correctives += Mesh && !Control.Between.IsNone() && Mesh->GetMorphTarget(Control.Between) > 0.01f ? 1 : 0;
+				}
+				for (const FPawnFaceMocapLibrary::FRigPsd& Psd : Library.RigPsds)
+				{
+					Correctives += Mesh && Mesh->GetMorphTarget(Psd.Morph) > 0.01f ? 1 : 0;
+				}
+				for (const FPawnFaceMocapLibrary::FRigCross& Cross : Library.RigCross)
+				{
+					Correctives += Mesh && Mesh->GetMorphTarget(Cross.Morph) > 0.01f ? 1 : 0;
+				}
+				const bool bHasRig = FPawnFaceMocapLibrary::HasMetaHumanRig(Asset);
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has MetaHuman shapes %d, rig %d (%d controls), ticked %d/%d, largest MetaHuman shape %.2f, faceunits shape %.2f, rig control %.2f, correctives moving %d"),
+					*PhaseName, bHas ? 1 : 0, bHasRig ? 1 : 0, Library.RigControls.Num(), Actor && Actor->HasMetaHumanShapes() ? 1 : 0,
+					Actor && Actor->HasMetaHumanRig() ? 1 : 0, MhMax, AkMax, RigMax, Correctives);
 				if (!Actor || !bHas)
 				{
 					Fail(FString::Printf(TEXT("%s: the body has no MetaHuman face shapes (Face_MH_jawOpen; creator-bodies step)"), *PhaseName));
+				}
+				else if (Mh == 2)
+				{
+					if (!bHasRig || Library.RigControls.IsEmpty())
+					{
+						Fail(FString::Printf(TEXT("%s: no full MetaHuman face rig (Face_MR_jawOpen on the body, assets/face_mocap/mh_rig.json)"), *PhaseName));
+					}
+					else if (RigMax < 0.05f || Correctives < 3 || MhMax > 0.0f)
+					{
+						Fail(FString::Printf(TEXT("%s: the full face rig should move (control %.2f, %d correctives) and the face shapes stay still (%.2f)"), *PhaseName, RigMax, Correctives, MhMax));
+					}
 				}
 				else if (Mh ? MhMax < 0.05f : MhMax > 0.0f)
 				{
