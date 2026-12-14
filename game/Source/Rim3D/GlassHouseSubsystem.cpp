@@ -856,7 +856,15 @@ void UGlassHouseSubsystem::SpawnShards(const colony::Event& Event)
 		}
 		else
 		{
+			// Astra's fractured pieces keep their shape; the see-through window glass replaces their opaque surface.
 			Scale = FVector(bBig ? GhRange(Rand, 1.4, 2.4) : GhRange(Rand, 0.5, 1.1));
+			if (GlassMaterial)
+			{
+				for (int32 Slot = 0; Slot < Piece->GetNumMaterials(); ++Slot)
+				{
+					Piece->SetMaterial(Slot, GlassMaterial);
+				}
+			}
 		}
 		const FRotator Facing = Along.Rotation() + FRotator(GhRange(Rand, -25.0, 25.0), 0.0, GhRange(Rand, -180.0, 180.0));
 		Piece->SetWorldLocationAndRotation(At, Facing);

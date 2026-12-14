@@ -99,5 +99,10 @@ Doors and the irrigator are drawn by BuildingSubsystem (box parts, Codex models 
 
 Three runs, briefs in `tools/glasshouse/` (`make_briefs.py`), run on sneed's PC by `run_astra.ps1` into
 `Rim3D_Codex\_glass\<Run>\`: `GH_Frame` (bars, posts, nodes, bases, doors, roof vent, gutters, glass textures),
-`GH_Break` (shatter sets, remnants, 12 shards, irrigator, hoses and fittings) and `GH_Sounds` (about 35 cues). Shard
-models `GH_Shard_01..12` replace the thin boxes when imported (`/Game/Rim3D/Generated/Buildings/GH_Shard_NN`).
+`GH_Break` (shatter sets, remnants, 12 shards, irrigator, hoses and fittings) and `GH_Sounds` (about 35 cues). Cost: GH_Frame
+42 min 124,108 tokens, GH_Break 36 min 124,663, GH_Sounds 14 min 69,972 (318,743 in all).
+
+Imported now (`tools/glasshouse/make_entries.py`, GLBs copied to `Rim3D_Codex\GH_<Piece>\`): the **irrigation unit**
+(`GH_Irrigator`, the Irrigator's `visual.mesh`) and the **12 shards** (`GH_Shard_01..12`, thrown by the subsystem with the
+window glass material; thin boxes if missing). The frame bars, posts, nodes, doors, vents, gutters, shatter sets and hose
+fittings are made and kept in `Rim3D_Codex\_glass\` for when the subsystem places real pieces (next step).
