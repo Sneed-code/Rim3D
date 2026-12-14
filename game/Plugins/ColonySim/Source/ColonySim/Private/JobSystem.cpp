@@ -1832,7 +1832,7 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     }
     if (job.type == JobType::BuildFrame) {
         const ConstructionSite* site = reg.valid(job.thing) ? reg.try_get<ConstructionSite>(job.thing) : nullptr;
-        if (site == nullptr || site->stage != ConstructionStage::Frame || !site->hasAllMaterials()) {
+        if (site == nullptr || !construction_.canWork(*site, reg.get<Thing>(job.thing).def)) {
             why = "the frame is gone or is missing materials";
             return false;
         }
@@ -2302,6 +2302,11 @@ JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& w
     site.workDone += constructionSpeed(pawn, skillName) * static_cast<float>(construction_.numbers().buildWorkPerSecond);
     learnSkill(pawn, skillName, gather_.constructionXpPerSecond * gather_.constructionSpeed);
     if (site.workDone < site.workTotal) {
+        // Built in stages (docs/design/glass-houses.md): the frame is up and the glazing waits for its glass.
+        if (const float cap = construction_.workCap(site, reg.get<Thing>(job.thing).def); site.workDone >= cap) {
+            site.workDone = cap;
+            return StepResult::Next;
+        }
         return StepResult::Running;
     }
     if (site.floor.valid()) {

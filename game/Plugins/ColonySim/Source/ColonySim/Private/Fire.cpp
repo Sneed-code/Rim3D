@@ -641,6 +641,9 @@ void Fire::spreadFrom(CellPos c, const FireCell& fire, int64_t now, int index, s
         if (ember && emberBlocked(c, off[0], off[1])) {
             continue;
         }
+        if (shelter_ && shelter_(n) && !shelter_(c)) {
+            continue;  // behind glass (docs/design/glass-houses.md)
+        }
         const float flam = flammabilityAt(n);
         if (!(flam > 0.0f)) {
             continue;

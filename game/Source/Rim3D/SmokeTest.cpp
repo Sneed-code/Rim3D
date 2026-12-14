@@ -246,6 +246,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildPowerPhases();
 	}
+	else if (TestName == TEXT("glasshouse"))
+	{
+		BuildGlassHousePhases();
+	}
 	else if (TestName == TEXT("melee"))
 	{
 		BuildMeleePhases();
