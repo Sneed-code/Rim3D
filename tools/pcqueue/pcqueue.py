@@ -56,7 +56,7 @@ def pcqDirs(root):
 def pcqSettings(root):
     cfg = dict(DEFAULTS)
     try:
-        cfg.update(json.loads((Path(root) / "settings.json").read_text(encoding="utf-8")))
+        cfg.update(json.loads((Path(root) / "settings.json").read_text(encoding="utf-8-sig")))
     except (OSError, ValueError):
         pass
     return cfg
@@ -64,7 +64,7 @@ def pcqSettings(root):
 
 def pcqRead(path):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
 
