@@ -13,6 +13,10 @@ single RimWorld blast. **Hits**: light hits are an upper-body flinch that never 
 stagger step (no second shove); pushes, shoves and work approaches are walked, not slid. New smoke checks: foot slide
 meters in duel/hurt/fights/motion/melee/handson, attacker never frozen by a reaction, gun range `spray`. Built on #632
 (settle layer, jab) and #612 (arms clear of the body). PC compile and smokes pending.
+God mode for testing (sneed, 2026-12-14; sim, Unreal; `god-mode.md`): **F10 > God mode** (also in Developer options)
+unlocks every tech (your own research comes back when it goes off), puts one of every weapon that fits into the main
+pawn's bag (taken away again when it goes off), makes every plan **build itself in 5 seconds** with no builders or
+materials, and adds a **Make instantly** button to every bill. Developer options also lists every vehicle to park beside you.
 
 Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
 `ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys

@@ -137,6 +137,8 @@ public:
 	/** Puts a bill on a work building. `Recipe` is a Recipes defName. */
 	bool AddBill(colony::Entity Building, const FString& Recipe, colony::BillMode Mode, int32 Count);
 	bool RemoveBill(colony::Entity Building, uint32 BillId);
+	// God mode: one run of a recipe comes out beside the bench at once (docs/design/god-mode.md).
+	void MakeInstantly(colony::Entity Building, const std::string& Recipe);
 	bool ChangeBill(colony::Entity Building, uint32 BillId, colony::BillMode Mode, int32 Count, bool bSuspended);
 	bool AssignBed(colony::Entity Bed, colony::Entity Pawn);
 	/** Sets a heater's or cooler's target temperature (SetThermostatCommand), or with `bClear` goes back to the def's own limit. False if the building has no thermostat (nothing is sent). */
