@@ -141,6 +141,9 @@ public:
 	bool IsGameMenuBusy() const { return bGameMenuOpen || GFrameCounter <= GameMenuClosedFrame + 1; }
 	/** Leaves the game for the title screen (the level loads again with a plain start). */
 	void ReturnToTitle();
+	// God mode for testing (docs/design/god-mode.md): on or off, and a vehicle spawned beside the player while it is on.
+	void ToggleGodMode();
+	void SpawnGodVehicle(const FString& DefName);
 	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
 	bool IsPregameColony() const { return bPregameColony; }
 	/** The frame SetMainMenuOpen was last called: the Esc that opened the menu doesn't close it again that frame. */
