@@ -30,6 +30,7 @@ class AnimalSystem;
 class Breeding;
 class Fire;
 class Gas;
+class Flood;
 class ApparelSystem;
 class Construction;
 class DefDatabase;
@@ -543,6 +544,9 @@ public:
     const Fire& fire() const { return *fire_; }
     Gas& gas() { return *gas_; }
     const Gas& gas() const { return *gas_; }
+    // Moving water: floods, burst tanks and pools (docs/design/flood.md).
+    Flood& flood() { return *flood_; }
+    const Flood& flood() const { return *flood_; }
     Breeding& breeding() { return *breeding_; }
     const Breeding& breeding() const { return *breeding_; }
     const Husbandry& husbandry() const { return *husbandry_; }
@@ -805,6 +809,7 @@ private:
     std::unique_ptr<Husbandry> husbandry_;  // after animals_ and the job system
     std::unique_ptr<Breeding> breeding_;    // after husbandry_
     std::unique_ptr<Gas> gas_;              // smoke and tox gas (docs/design/gas.md)
+    std::unique_ptr<Flood> flood_;          // moving water (docs/design/flood.md); the map points at it
     std::unique_ptr<Fire> fire_;            // after the weather, temperature, rooms, floors, filth, plants and health
     std::unique_ptr<MentalBreakSystem> mentalBreaks_;  // after the job and fighter systems
     std::unique_ptr<InspirationSystem> inspirations_;  // after the mood system

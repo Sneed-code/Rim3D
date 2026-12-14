@@ -69,6 +69,11 @@ public:
 	int32 GetWavePushes() const { return WavePushes; }
 	int64 GetWaveEntries() const { return WaveEntries; }
 
+	/** Flood water (docs/design/flood.md): flood chunks drawn, triangles in them, and how many times one was remade. */
+	int32 GetFloodChunks() const { return FloodChunks.Num(); }
+	int64 GetFloodTriangles() const { return FloodTriangles; }
+	int64 GetFloodRebuilds() const { return FloodRebuilds; }
+
 	/** The chunk mesh (tests), null if none. */
 	UProceduralMeshComponent* GetChunkMesh(int32 ChunkX, int32 ChunkY) const;
 
@@ -135,6 +140,24 @@ private:
 	TMap<FName, FLinearColor> VectorOverrides;
 
 	TArray<FChunk> Chunks;
+
+	/** Flood water (docs/design/flood.md): one mesh per 16 m flood chunk of one storey that holds water, remade when the
+	 *  sim's chunk says its water changed (a few a frame, nearest the camera first). */
+	struct FFloodChunk
+	{
+		UProceduralMeshComponent* Mesh = nullptr;
+		uint64 Version = 0;
+		int32 Triangles = 0;
+		uint64 SeenFrame = 0;
+	};
+	TMap<int32, FFloodChunk> FloodChunks;
+	void TickFlood(const colony::Sim& Sim);
+	void BuildFloodChunk(const colony::Sim& Sim, int32 Level, int32 ChunkX, int32 ChunkY, FFloodChunk& Chunk);
+	uint64 FloodFrame = 0;
+	uint64 FloodMaskChanges = ~0ULL;
+	double FloodMaskTime = 0.0;
+	int64 FloodTriangles = 0;
+	int64 FloodRebuilds = 0;
 	const colony::Sim* BuiltSim = nullptr;
 	int32 BuiltGeneration = -1;
 	int32 ChunksX = 0;
