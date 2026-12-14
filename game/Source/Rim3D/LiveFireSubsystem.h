@@ -64,7 +64,7 @@ public:
 	void TrackBrightness(UNiagaraComponent& Component);
 
 	/** The fire's emission (the volume material's FireGain, user parameter LiveFireGain) for the camera's exposure now:
-	 *  Fire.Live.Gain at EV Fire.Live.GainRefEV, times 2^(Fire.Live.GainFollow x (EV - ref)). */
+	 *  a multiplier on each system's own FireGain: Fire.Live.Gain at EV Fire.Live.GainRefEV, times 2^(Fire.Live.GainFollow x (EV - ref)). */
 	float GetBrightness() const;
 
 	bool IsOn() const;
@@ -157,6 +157,10 @@ private:
 	TMap<uint64, FBodyWant> BodyWants;
 	TMap<uint64, FTreeWant> TreeWants;
 	TArray<TWeakObjectPtr<UNiagaraComponent>> Tracked;
+	/** Each system's own FireGain (User.LiveFireGain's default), read once. */
+	TMap<TWeakObjectPtr<const UNiagaraSystem>, float> BaseGains;
+	float BaseGainOf(const UNiagaraSystem* System);
+	void ApplyBrightness(UNiagaraComponent& Component, float Multiplier);
 	TArray<FSim> Sims;
 	int64 CellsInUse = 0;
 	int32 ClaimsThisFrame = 0;

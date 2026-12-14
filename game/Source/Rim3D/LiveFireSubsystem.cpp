@@ -46,11 +46,11 @@ namespace
 	TAutoConsoleVariable<float> GLiveBodyLift(TEXT("Fire.Live.BodyLift"), 0.0f, TEXT("A burning body's simulation is raised this many cm above the body's origin."));
 	TAutoConsoleVariable<int32> GLiveFallback(TEXT("Fire.Live.Fallback"), 0,
 		TEXT("1: a fire beyond the live range or budget (or a new one still catching) draws the old flipbook flames; 0 (sneed 2026-12-14, \"no flat cards\"): never, while Fire.Live is on."));
-	TAutoConsoleVariable<float> GLiveGain(TEXT("Fire.Live.Gain"), 0.05f,
-		TEXT("The fire's emission (the gas material's FireGain) at the exposure Fire.Live.GainRefEV; it follows the camera's exposure from there (docs/design/live-fire.md \"Colour and brightness\")."));
+	TAutoConsoleVariable<float> GLiveGain(TEXT("Fire.Live.Gain"), 1.0f,
+		TEXT("The fire's emission (the gas material's FireGain) at the exposure Fire.Live.GainRefEV, times the template's own; it follows the camera's exposure from there (docs/design/live-fire.md \"Colour and brightness\")."));
 	TAutoConsoleVariable<float> GLiveGainFollow(TEXT("Fire.Live.GainFollow"), 0.85f,
 		TEXT("How much of the camera's exposure the fire's brightness follows (1: it looks the same at noon and at night; 0: fixed, physical, white-hot at night)."));
-	TAutoConsoleVariable<float> GLiveGainRefEV(TEXT("Fire.Live.GainRefEV"), 15.0f, TEXT("The exposure (EV100) Fire.Live.Gain is set for: a clear noon."));
+	TAutoConsoleVariable<float> GLiveGainRefEV(TEXT("Fire.Live.GainRefEV"), 9.0f, TEXT("The exposure (EV100) at which the template's own brightness is right (Fire.Live.Gain 1)."));
 	TAutoConsoleVariable<int32> GLiveTrees(TEXT("Fire.Live.Trees"), 1, TEXT("1: a burning tree is a live simulation as tall as the tree, its flames rising off the tree's own mesh."));
 	TAutoConsoleVariable<float> GLiveTreeRes(TEXT("Fire.Live.TreeResScale"), 1.25f, TEXT("A burning tree's cells along its longest side, times its tier's (it is tall)."));
 	TAutoConsoleVariable<int32> GLiveDrawBounds(TEXT("Fire.Live.DrawBounds"), 0, TEXT("1: draw each simulation's box (to tune the range rules)."));
@@ -234,7 +234,41 @@ bool ULiveFireSubsystem::AddTreeFire(uint64 Key, UStaticMesh* Mesh, const FTrans
 void ULiveFireSubsystem::TrackBrightness(UNiagaraComponent& Component)
 {
 	Tracked.Add(&Component);
-	Component.SetVariableFloat(TEXT("LiveFireGain"), GetBrightness());
+	ApplyBrightness(Component, GetBrightness());
+}
+
+float ULiveFireSubsystem::BaseGainOf(const UNiagaraSystem* System)
+{
+	if (!System)
+	{
+		return 0.0f;
+	}
+	if (const float* Known = BaseGains.Find(System))
+	{
+		return *Known;
+	}
+	// The template's own FireGain, which the art step copied into User.LiveFireGain's default: the look the template was
+	// made with. Fire.Live.Gain scales from it (PC test 2026-12-14: the template's value read white at night and showed
+	// nothing at noon, so a fixed number can't be right for both).
+	float Base = 0.0f;
+	const FNiagaraVariable Var(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.LiveFireGain"));
+	const FNiagaraUserRedirectionParameterStore& Store = System->GetExposedParameters();
+	if (Store.IndexOf(Var) != INDEX_NONE)
+	{
+		Base = Store.GetParameterValue<float>(Var);
+	}
+	UE_LOG(LogLiveFire, Display, TEXT("Live fire: %s FireGain base %.4f"), *System->GetName(), Base);
+	BaseGains.Add(System, Base);
+	return Base;
+}
+
+void ULiveFireSubsystem::ApplyBrightness(UNiagaraComponent& Component, float Multiplier)
+{
+	const float Base = BaseGainOf(Component.GetAsset());
+	if (Base > 0.0f)
+	{
+		Component.SetVariableFloat(TEXT("LiveFireGain"), Base * Multiplier);
+	}
 }
 
 float ULiveFireSubsystem::GetBrightness() const
@@ -416,7 +450,7 @@ void ULiveFireSubsystem::SetUserParams(UNiagaraComponent& Component, UNiagaraSys
 		}
 		else if (Name == TEXT("LiveFireGain") && Type == FNiagaraTypeDefinition::GetFloatDef())
 		{
-			Component.SetVariableFloat(Short, GetBrightness());
+			ApplyBrightness(Component, GetBrightness());
 		}
 		else if (Name == TEXT("StaticMesh") && SourceMesh)
 		{
@@ -725,7 +759,7 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 	{
 		if (UNiagaraComponent* Component = Tracked[I].Get())
 		{
-			Component->SetVariableFloat(TEXT("LiveFireGain"), Brightness);
+			ApplyBrightness(*Component, Brightness);
 		}
 		else
 		{
@@ -751,7 +785,7 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 			Component->Deactivate();
 		}
 		Component->SetPaused(bPaused);
-		Component->SetVariableFloat(TEXT("LiveFireGain"), Brightness);
+		ApplyBrightness(*Component, Brightness);
 		Sim.Age += Delta;
 		if (Sim.bDying)
 		{

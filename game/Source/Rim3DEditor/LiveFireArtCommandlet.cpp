@@ -11,7 +11,6 @@
 #include "Materials/MaterialExpressionNoise.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "MaterialShared.h"
-#include "NiagaraEditorUtilities.h"
 #include "NiagaraVolumeRendererProperties.h"
 #include "ShaderCompiler.h"
 #include "HAL/FileManager.h"
@@ -195,8 +194,8 @@ namespace
 		{
 			Store.AddParameter(Gain, true, true);
 		}
-		Store.SetParameterValue(Default, Gain, true);
 		int32 Bound = 0;
+		float TemplateGain = -1.0f;
 		for (const FNiagaraEmitterHandle& Handle : System.GetEmitterHandles())
 		{
 			FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
@@ -211,12 +210,24 @@ namespace
 				{
 					continue;
 				}
+				// The template's own value: the material's default, or a user parameter it was bound to.
+				float MaterialValue = 0.0f;
+				if (Volume->Material && Volume->Material->GetScalarParameterValue(FHashedMaterialParameterInfo(FName(*MaterialParam)), MaterialValue) && TemplateGain < 0.0f)
+				{
+					TemplateGain = MaterialValue;
+					Lines.Add(FString::Printf(TEXT("    %s material default %.4f (%s)"), *MaterialParam, MaterialValue, *Volume->Material->GetPathName()));
+				}
 				bool bFound = false;
 				for (FNiagaraMaterialAttributeBinding& Binding : Volume->MaterialParameters.AttributeBindings)
 				{
 					Lines.Add(FString::Printf(TEXT("    Binding %s <- %s (was)"), *Binding.MaterialParameterName.ToString(), *Binding.NiagaraVariable.GetName().ToString()));
 					if (Binding.MaterialParameterName.ToString() == MaterialParam)
 					{
+						if (Binding.NiagaraVariable != Gain && Store.IndexOf(Binding.NiagaraVariable) != INDEX_NONE)
+						{
+							TemplateGain = Store.GetParameterValue<float>(Binding.NiagaraVariable);
+							Lines.Add(FString::Printf(TEXT("    %s was bound to a user parameter worth %.4f"), *MaterialParam, TemplateGain));
+						}
 						Binding.NiagaraVariable = Gain;
 						Binding.ResolvedNiagaraVariable = Gain;
 						bFound = true;
@@ -233,6 +244,10 @@ namespace
 				++Bound;
 			}
 		}
+		// The default is the template's own look; the game scales it with Fire.Live.Gain and the exposure.
+		const float Value = TemplateGain > 0.0f ? TemplateGain : Default;
+		Store.SetParameterValue(Value, Gain, true);
+		Lines.Add(FString::Printf(TEXT("    User.%s default %.4f (%s)"), *UserParam, Value, TemplateGain > 0.0f ? TEXT("the template's") : TEXT("live_fire.json's")));
 		return Bound;
 	}
 

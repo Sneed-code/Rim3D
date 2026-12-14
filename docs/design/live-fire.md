@@ -64,10 +64,11 @@ whole; 0: its `WorldSpaceSize` set to the fire's box, `Fire.Live.HeightRatio`), 
 ## Colour and brightness
 
 The game's light is physical (sun 110,000 lux, the camera's exposure follows the sky, EV 15 at noon). The templates'
-flame emission was made for a dim test scene, so in daylight it read as a white blown-out blob and at night as glare.
-The art step adds a user parameter `User.LiveFireGain` to each system and binds the volume material's `FireGain` to it;
-the game sets it every frame to `Fire.Live.Gain` (0.05) times `2^(Fire.Live.GainFollow (0.85) * (EV - Fire.Live.GainRefEV (15)))`,
-so flames keep their orange-red core and dark sooty smoke at noon and don't glare at night. Smoke colours are set per
+flame emission was made for a plain test scene: in the game it showed nothing at noon and burned out to white at night.
+The art step adds a user parameter `User.LiveFireGain` to each system, binds the volume material's `FireGain` to it and
+gives it the template's own value as its default; the game sets it every frame to that value times `Fire.Live.Gain` (1)
+times `2^(Fire.Live.GainFollow (0.85) * (EV - Fire.Live.GainRefEV (9)))` (PC test 2026-12-14: the template's own value
+showed nothing at noon and white at night), so flames keep their orange-red core and dark sooty smoke at noon and don't glare at night. Smoke colours are set per
 system in `assets/live_fire.json` (`Smoke Color`), dark grey-brown for ground fire, near black for bursts.
 
 ## The art step
