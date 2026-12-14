@@ -1,0 +1,86 @@
+{
+	"test": "flood",
+	"status": "fail",
+	"durationSeconds": 139.84709890186787,
+	"errors": [
+		"flood: no river with level land beside it on the seed-42 map",
+		"flood: the pool's water is not drawn",
+		"flood: the burst tank flooded fewer than 40 cells"
+	],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "1920x1080",
+	"phases": [
+		{
+			"phase": "_prepare",
+			"frames": 4,
+			"avgFps": 4.4673800005126143,
+			"p95FrameMs": 400,
+			"medianGameThreadMs": 7.1954002380371094,
+			"medianRenderThreadMs": 0.0015999999595806003,
+			"medianGpuMs": 10.353899955749512,
+			"actors": 0,
+			"screenshot": "flood/_prepare.png"
+		},
+		{
+			"phase": "flood_pool_tank",
+			"frames": 61,
+			"avgFps": 20.132312234582358,
+			"p95FrameMs": 88.315200805664062,
+			"medianGameThreadMs": 26.783100128173828,
+			"medianRenderThreadMs": 0.0017999999690800905,
+			"medianGpuMs": 9.569000244140625,
+			"actors": 0,
+			"screenshot": "flood/flood_pool_tank.png"
+		},
+		{
+			"phase": "flood_burst",
+			"frames": 65,
+			"avgFps": 21.495562622861446,
+			"p95FrameMs": 66.406501770019531,
+			"medianGameThreadMs": 23.007299423217773,
+			"medianRenderThreadMs": 0.0015999999595806003,
+			"medianGpuMs": 9.8065004348754883,
+			"actors": 0,
+			"screenshot": "flood/flood_burst.png"
+		},
+		{
+			"phase": "flood_spread",
+			"frames": 62,
+			"avgFps": 20.571896796390568,
+			"p95FrameMs": 117.79800415039062,
+			"medianGameThreadMs": 14.49269962310791,
+			"medianRenderThreadMs": 0.00139999995008111,
+			"medianGpuMs": 9.6538000106811523,
+			"actors": 0,
+			"screenshot": "flood/flood_spread.png"
+		},
+		{
+			"phase": "flood_bank",
+			"frames": 83,
+			"avgFps": 26.50428909729057,
+			"p95FrameMs": 45.297199249267578,
+			"medianGameThreadMs": 13.02079963684082,
+			"medianRenderThreadMs": 0.00139999995008111,
+			"medianGpuMs": 9.6918001174926758,
+			"actors": 0,
+			"screenshot": "flood/flood_bank.png"
+		},
+		{
+			"phase": "flood_off",
+			"frames": 81,
+			"avgFps": 26.617236145171375,
+			"p95FrameMs": 50.100704193115234,
+			"medianGameThreadMs": 15.140800476074219,
+			"medianRenderThreadMs": 0.0013000000035390258,
+			"medianGpuMs": 9.7458000183105469,
+			"actors": 0,
+			"screenshot": "flood/flood_off.png"
+		}
+	],
+	"notes": [
+		"pool and tank: sim 0 flood chunks (0 awake), 0 wet cells, 0.0 m3; drawn 0 chunks, 0 triangles, 0 rebuilds",
+		"tank burst: sim 0 flood chunks (0 awake), 0 wet cells, 0.0 m3; drawn 0 chunks, 0 triangles, 0 rebuilds",
+		"spread: sim 0 flood chunks (0 awake), 0 wet cells, 0.0 m3; drawn 0 chunks, 0 triangles, 0 rebuilds",
+		"river let in: sim 0 flood chunks (0 awake), 0 wet cells, 0.0 m3; drawn 0 chunks, 0 triangles, 0 rebuilds"
+	]
+}
