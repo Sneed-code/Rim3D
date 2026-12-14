@@ -65,7 +65,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 {
 	const TSharedRef<FHoleSmokeState> State = MakeShared<FHoleSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
-	const auto SimOf = [=]() { USimSubsystem* B = Bridge(); return B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr; };
+	const auto SimOf = [=, this]() { USimSubsystem* B = Bridge(); return B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr; };
 	const auto Holes = [this]() { return GetWorld()->GetSubsystem<UWallHoleSubsystem>(); };
 	TimeoutSeconds = FMath::Max(TimeoutSeconds, 240.0);
 	const auto Shot = [this](const FString& Name) {
@@ -161,7 +161,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 	Shots.WarmupSeconds = 0.0f;
 	Shots.MeasureSeconds = 4.0f;
 	Shots.ScreenshotAt = 3.8f;
-	Shots.Setup = [=]()
+	Shots.Setup = [=, this]()
 	{
 		State->ShotsFired = 0;
 		if (const UWallHoleSubsystem* H = Holes())
@@ -232,7 +232,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 	Blast.WarmupSeconds = 0.0f;
 	Blast.MeasureSeconds = 6.0f;
 	Blast.ScreenshotAt = 5.8f;
-	Blast.Setup = [=]()
+	Blast.Setup = [=, this]()
 	{
 		colony::Sim* Sim = SimOf();
 		State->Frame = 0;
@@ -262,7 +262,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 			Sim->combat().explode(Ex);
 		}
 	};
-	Blast.OnFrame = [=]()
+	Blast.OnFrame = [=, this]()
 	{
 		State->Age += GetWorld()->GetDeltaSeconds();
 		static const float FrameAt[] = {0.15f, 0.5f, 1.2f, 2.5f};
@@ -301,7 +301,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		Close.MeasureSeconds = 0.3f;
 		Close.ScreenshotAt = 0.1f;
 		const float X = Xs[I];
-		Close.Setup = [=]() { LookFront(420.0f, 60.0f, X); };
+		Close.Setup = [=, this]() { LookFront(420.0f, 60.0f, X); };
 		Phases.Add(MoveTemp(Close));
 	}
 	FPhase Behind;
@@ -324,7 +324,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 	Repair.WarmupSeconds = 1.5f;
 	Repair.MeasureSeconds = 0.5f;
 	Repair.ScreenshotAt = 0.2f;
-	Repair.Setup = [=]()
+	Repair.Setup = [=, this]()
 	{
 		colony::Sim* Sim = SimOf();
 		LookFront(1700.0f, 520.0f, 23.0f);
