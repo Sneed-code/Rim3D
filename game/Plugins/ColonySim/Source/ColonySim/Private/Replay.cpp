@@ -137,6 +137,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* god = std::get_if<GodModeCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(god->action);
+        j["pawn"] = entt::to_integral(god->pawn);
+        j["building"] = entt::to_integral(god->building);
+        j["recipe"] = god->recipe;
+        return j;
+    }
     if (const auto* mark = std::get_if<ThingMarkCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(mark->thing);
         j["mark"] = static_cast<int>(mark->mark);
@@ -794,7 +801,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2306,6 +2313,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return r.fail(where + ".order must be 0 to 3");
             }
             out.command = DraftOrderCommand{static_cast<Entity>(pawn), static_cast<Entity>(target), static_cast<DraftOrder>(order)};
+            return true;
+        }
+        if (type == "GodMode") {
+            GodModeCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t building = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.integer(j, "building", building, where) ||
+                !r.text(j, "recipe", c.recipe, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(GodModeAction::Make)) {
+                return r.fail(where + ".action must be 0 (on), 1 (off) or 2 (make)");
+            }
+            c.action = static_cast<GodModeAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            c.building = static_cast<Entity>(building);
+            out.command = std::move(c);
             return true;
         }
         if (type == "ThingMark") {
