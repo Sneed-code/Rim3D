@@ -1,7 +1,7 @@
 # Stage 2: a colony that lasts a year
 
 _Planned 2026-10-25. Builds on [`architecture.md`](../architecture.md), the Stage 1 systems in
-`STATUS.md` and [`stage-1.md`](stage-1.md). Target: most of the "Vanilla mechanics" milestone in
+`docs/status/archive-2026-12-14.md` and [`stage-1.md`](stage-1.md). Target: most of the "Vanilla mechanics" milestone in
 [`game-design.md`](../game-design.md). The setting and names are ours ([`lore.md`](../design/lore.md),
 [`naming.md`](../design/naming.md)), year 6650._
 
@@ -34,12 +34,12 @@ ImGui); sound; dismemberment visuals and full anatomy (all in `art-stage.md`). A
 
 ## Rules for every Stage 2 task
 
-Stage 1's rules still hold (read `STATUS.md`, your row, and the one design doc you touch; a new
+Stage 1's rules still hold (read the newest `docs/status/` notes, your row, and the one design doc you touch; a new
 system writes `docs/design/<system>.md`; RimWorld numbers from the wiki, `unverified` and `ours`
 marks; new sim state goes into the save, the save round-trip test and `Sim::stateHash()`; Unreal
 tasks write code in the cloud first, then ask "Is the PC free for about 45 minutes?"; finish by
-ticking your row, updating `STATUS.md`, merging once CI is green and telling sneed in plain words).
-Also read the **bold rules in `STATUS.md`** (pawns with `PlayerControl` or `Fighter` are skipped by
+ticking your row, writing your `docs/status/` note, merging once CI is green and telling sneed in plain words).
+Also read the **bold rules in `docs/status/archive-2026-12-14.md`** (pawns with `PlayerControl` or `Fighter` are skipped by
 new systems, new colonist behaviour gets a line in the colony scenario). On top of that:
 
 1. **Many threads run at once, so keep merges clean.** New systems go in their own `.h`/`.cpp`
