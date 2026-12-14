@@ -37,8 +37,12 @@ next blow of its string or back to the stance; feet plant and push, never skate;
 3. Fix the bad ones, best tool first: a better window of the same take; a better take from the library (543 Mixamo
    clips: Great Sword, Sword and Shield, Melee Axe, Fighting, Melee categories, plus KatanaCuts, KendoStrikes,
    SwordSwings, StaffCombo, SpearGuard, HeavySwing, BoxVsSword, FencingAttacks, PunchCombo, Kick ... folders); an
-   in-place or root-corrected version (`inplace_clip.py` pattern) where the take steps too far; a hand-keyed clip
-   (`melee_clips.py`) only where no mocap fits. Re-measure root and hit time for anything you change.
+   in-place or root-corrected version (`inplace_clip.py` pattern) where the take steps too far. The hand-keyed clips
+   now in the game (Mixamo/Melee/A_*: the blunt lunges, Heavy_Dual, Heavy_TwoHand, Dual_Combo1-3, HammerSledgeSlam,
+   from `melee_clips.py`) were judged failures by sneed: replace each with the best real mocap take (or a touched-up
+   mocap take), keeping what it was for (e.g. the zeushammer's strong attack slams the hammer head into the ground in
+   front, stepping forward; strong attacks pull back 0.3-0.4 s then swipe fast with the edge leading). Re-measure
+   root and hit time for anything you change.
 4. Strings and chaining: each blow of a light string must flow into the next (end pose of n ~ start pose of n+1, or a
    blend long enough to hide the difference without a pop), heavies and lunges must recover into the stance or the
    next blow without a snap, and an attack cut early (cancel, hit, stagger, dodge) must not yank the body back. Check

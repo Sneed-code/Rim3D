@@ -82,8 +82,11 @@ interacts or is hit and they move, they slide: fix this too"; "I don't want it b
 
 - Every change is **justified by a measurement or a clear reading of the code**, and verified after (numbers before vs
   after in the report). Prefer fixing data (clip choice, `from`/`seconds` windows, `hitSeconds`, `root` paths, moveset
-  timings and shares) and the clip-making scripts over engine-side hacks. Prefer real mocap over hand-keyed motion
-  when a good clip exists in the library; hand-key only where none fits, via `melee_clips.py`-style scripts.
+  timings and shares) and the clip-making scripts over engine-side hacks. **Real mocap only** (sneed 2026-12-10:
+  the hand-keyed melee clips made by `melee_clips.py` were judged failures): never make a new hand-keyed body clip.
+  Allowed: picking takes and windows from the mocap library, trimming, re-timing, mirroring, joining two takes with a
+  short crossfade, in-place or root-corrected versions of a take (`inplace_clip.py` pattern), and small IK touch-ups
+  on a mocap take (keep hands on the weapon, arms clear of the body, feet planted).
 - If you change a clip source or make a new one: the `root` path in MotionClips.json must be re-measured the same way
   the game measures it (see how `melee_clips.py --root` and `inplace_clip.py` write roots: hips ground path on the
   shared rig, metres, the game's frame), and `hitSeconds` re-timed to the frame the blow lands. New generated clips
