@@ -13,13 +13,20 @@ draws it. A bug in these pictures cannot change a fight. The one way the player 
 command (`MeleeCommand`, `SwitchWeaponCommand`), like any pawn. `Weapons.Draw 0` turns the weapons and the
 swings off; `Fight.Effects 0` turns the blood and sparks off.
 
-## No human melee animations yet
+## Captured attacks (2026-12-14)
 
-The project has no human swing, block or dodge animation (the A-series art has only animal attacks). So
-a swing is **procedural**: a short track of key poses for the weapon and the body, played over the time the
-sim gives it. The mannequin's arms do not move (the weapon floats beside the hand, as the gun did in
-[fights.md](fights.md)); the body leans, twists and lunges, and the weapon swings. When real animation
-packs arrive, the timing here (below) is what they have to be cut to.
+The pose system below remains the fallback. An attack montage ends at the end of its selected window, even
+when the file holds several blows. Releasing a string or cancelling freezes the outgoing sample while it fades,
+so a second cut cannot start by itself. An impale holds until the sim resumes it. A change between walking legs
+and full-body motion crossfades at the same clip time. Only a replacement on the same layer gets the instant
+restart used to preserve pelvis set-back. Walking legs can lock their feet during the added advance.
+
+See [souls combat](souls-combat.md) for the takes and [smoke tests](smoke-tests.md) for the recorder.
+
+## Original fallback
+
+Before the human clips arrived, the swing used a short track of key poses for the weapon and the body,
+played over the time the sim gave it. The following describes that fallback.
 
 ## The swing, timed to the sim
 

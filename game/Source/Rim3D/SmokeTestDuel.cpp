@@ -342,7 +342,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	Fight.WarmupSeconds = 6.0f;
 	float Minutes = 240.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("DuelMinutes="), Minutes);
-	Fight.MeasureSeconds = bWatch ? 4.0f : bClips ? 82.0f : bLunges ? 76.0f : bRecord ? 64.0f : Minutes * 60.0f;
+	Fight.MeasureSeconds = bWatch ? 4.0f : bLunges ? 102.0f : bRecord ? 64.0f : Minutes * 60.0f;
 	Fight.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -466,6 +466,10 @@ void USmokeTestSubsystem::BuildDuelPhases()
 			if (State->Recorder.IsValid() && B && State->Recorder->Tick(GetWorld(), *B, State->Me, State->Foe, Notes))
 			{
 				Notes.Add(FString::Printf(TEXT("duel record: %d frames in Saved/Smoke/%s/rec"), State->Recorder->GetFrames(), *TestName));
+				if (!State->Recorder->CheckPlants(Notes))
+				{
+					Fail(TEXT("duel record: missing attack coverage, no foot plants or a planted shoe slid 18 cm (see duel coverage and plants)"));
+				}
 				State->Recorder.Reset();
 				State->bRecordDone = true;
 			}

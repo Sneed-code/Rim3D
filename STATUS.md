@@ -1,6 +1,10 @@
 # Status
 
-Updated 2026-12-13.
+Updated 2026-12-14.
+
+Melee motion (2026-12-14, [souls combat](docs/design/souls-combat.md)). The remaining keyed attacks now use
+captured swings. Added advances use stepping legs, light strings finish on time and a save can resume mid-impale.
+The duel recorder checks foot drift. Unreal import and the on-screen checks are pending on the PC.
 
 Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
 `ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys

@@ -3,6 +3,21 @@
 Every Unreal-side task (the U and A rows in the Stage 1 plan) proves itself with a smoke test:
 the game starts, does something visible, saves screenshots and timings, and quits by itself.
 
+## Attack motion in the duel recorder (2026-12-14)
+
+Run `duel` with `-DuelClips` and separately with `-DuelLunges`, both with `-BENCHMARK -FPS=30`.
+The recorder enables the normally disabled off hand for its dual set and restores the flag afterwards.
+The third light input waits for the second blow, since the sim only buffers one press. The lunge run
+also tries the spear and bare hands. The normal PopGuard remains active.
+
+In `Saved/Smoke/duel/rec/frames.csv`, `plant_l_cm` and `plant_r_cm` measure world drift from the start
+of a low, level plant on the driver. A negative value means no sustained contact. The ankle and ball
+must both stay low and within 1.5 cm of their starting heights for 0.12 s. Count the smaller horizontal
+displacement so a shoe pivoting about one end can stay planted. Review the worst frame and its neighbours
+in the JPEGs. A slide of 18 cm, no measurable plants or no dual attack fails either run. The clips run
+also requires a third light blow. This measures the final movement through a step or a blend, including
+travel beyond the capture. A low moving foot can still be a scuff, so inspect the recording too.
+
 ## Run one (sneed's PC, only while it is free)
 
 ```

@@ -407,6 +407,39 @@ TEST_CASE("Two-handed strings: a blow from another animation flows in over extra
     STRING_REQUIRE(stringTestUntil(*sim, hero, 5, 200));
     CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_LowCut");
     CHECK(sim->melee().stringBlends() == 1);
+    // Even with extra wind-up, the hit and the end of the take must fall on
+    // their own sim steps. A constant rate left a third of this recovery unplayed.
+    const MotionClip* low = sim->combat().motion().clip("Motion_TwoHand_LowCut");
+    STRING_REQUIRE(low != nullptr);
+    auto& reg = sim->things().registry();
+    const Melee& swing = reg.get<Melee>(hero);
+    sim->stepMany(swing.stepsLeft);
+    STRING_REQUIRE(swing.phase == MeleePhase::Recovery);
+    CHECK(stringTestClipTime(*sim, hero) == doctest::Approx(low->hitSeconds));
+    sim->stepMany(swing.stepsLeft - 1);
+    CHECK(stringTestClipTime(*sim, hero) >= low->seconds - 0.08f);
+    sim->step();
+    CHECK(stringTestClip(*sim, hero).empty());
+}
+
+TEST_CASE("Attack footwork: the legs step an added advance without giving movement back to the player") {
+    for (const char* weapon : {"Melee_Gladius", "Melee_Longsword"}) {
+        CAPTURE(weapon);
+        auto sim = stringTestSim(14);
+        const Entity hero = stringTestHero(*sim, 20.5f, 30.5f, weapon);
+        STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+        sim->step();
+        const BodyMotion* motion = sim->things().registry().try_get<BodyMotion>(hero);
+        STRING_REQUIRE(motion != nullptr);
+        CHECK(motion->pushMetres > 0.0f);
+        CHECK(motion->upper);
+        CHECK_FALSE(motion->freeFeet);
+        sim->stepMany(sim->things().registry().get<Melee>(hero).stepsLeft);
+        const BodyMotion* recovery = sim->things().registry().try_get<BodyMotion>(hero);
+        STRING_REQUIRE(recovery != nullptr);
+        CHECK_FALSE(recovery->upper);
+        CHECK_FALSE(recovery->freeFeet);
+    }
 }
 
 TEST_CASE("Two-handed heavies: a stepping diagonal for blades at its own pace, the hammer's slam twice a light blow's length") {
@@ -438,7 +471,7 @@ TEST_CASE("Two-handed heavies: a stepping diagonal for blades at its own pace, t
         // Light blow A1 lasts a1->seconds at the light pace; the heavy twice the average light blow.
         const float avgLight = sim->melee().soulsLightSeconds(*ms);
         const float a1Light = a1->seconds / (sim->melee().souls().kinds[0].speed * ms->speed * ms->lightSpeed);
-        // The blades' hand-keyed diagonal plays at its own pace (sneed 2026-12-09: a 0.35 s pull back, then the swipe).
+        // The blades' diagonal plays at its own pace (sneed 2026-12-09: a 0.35 s pull back, then the swipe).
         const MotionClip* heavyClip = sim->combat().motion().clip(ms->clips[static_cast<size_t>(SoulsAttack::Heavy)][0]);
         STRING_REQUIRE(heavyClip != nullptr);
         const float want = hammer ? static_cast<float>(light) * 2.0f * avgLight / a1Light : heavyClip->seconds * 30.0f;

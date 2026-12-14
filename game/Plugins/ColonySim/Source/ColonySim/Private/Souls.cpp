@@ -958,7 +958,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
         }
     }
     if (kind == SoulsAttack::Heavy && ms->heavyPace > 0.0f) {
-        pace = ms->heavyPace;  // a hand-keyed heavy timed in real seconds (sneed 2026-12-09)
+        pace = ms->heavyPace;  // a heavy timed in real seconds (sneed 2026-12-09)
     }
     const float factor = combat_.attackTimeFactor(pawn) / swingSpeed(pawn) / std::max(0.1f, pace);
     int windup = std::max(3, static_cast<int>(std::lround(hitSeconds * 30.0f * factor)));
@@ -1131,7 +1131,11 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
                 steps = std::min(steps, std::max(2, static_cast<int>(std::lround(static_cast<float>(windup) * souls_.chargeShare)) - 1));
             }
             if (kind != SoulsAttack::Running && std::fabs(shift) > 0.02f) {
-                combat_.motion().shiftClip(pawn, shift, steps);
+                // A substantial correction on the ground needs a step under the blow. Keep airborne
+                // attacks and the execution spin whole (the legs turn with the body).
+                const bool walk = std::fabs(shift) > 0.15f &&
+                                  (kind == SoulsAttack::Riposte || kind == SoulsAttack::Backstab || kind == SoulsAttack::GroundStab);
+                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, walk);
             }
         }
         if (kind == SoulsAttack::Running) {
@@ -1675,6 +1679,19 @@ bool MeleeSystem::soulsStepWindup(Entity pawn, Melee& m) {
 // recovery has run chainShare of its length.
 void MeleeSystem::soulsStepRecovery(Entity pawn, Melee& m) {
     entt::registry& reg = things_.registry();
+    // playTimed fits the hit to the wind-up, including any extra crossfade steps. Keeping that
+    // slower rate through recovery cut the next take into an unfinished swing. Fit the remaining
+    // frames to their own budget once, after the hit. Leave a held impale and reactions alone.
+    if (m.kind == SoulsAttack::Light && m.stepsLeft == m.recoverySteps && m.stepsLeft > 0) {
+        BodyMotion* body = reg.try_get<BodyMotion>(pawn);
+        if (body != nullptr && body->rate > 0.0f && body->clip.valid()) {
+            const MotionClip* attack = combat_.motion().clip(body->clip);
+            if (attack != nullptr && attack->kind == "Attack" && body->time < attack->seconds) {
+                body->rate = std::clamp((attack->seconds - body->time) * static_cast<float>(kStepsPerRealSecondAt1x) /
+                                            static_cast<float>(m.stepsLeft), 0.05f, 20.0f);
+            }
+        }
+    }
     soulsAdvanceCarry(pawn, m);  // the rest of the step through the blow (and a thrust's drag)
     // Any other blow's follow-through (a two-hander's long flowing swing) is cut short by the fighter AI once its target is
     // running off out of reach (sneed 2026-12-02: they are to keep running into a backpedalling player): it runs after it.
@@ -1742,6 +1759,13 @@ void MeleeSystem::soulsStepRecovery(Entity pawn, Melee& m) {
     const uint8_t chain = m.aiChain;
     if (soulsStart(pawn, target, m.player, next, hold, nullptr)) {
         m.aiChain = chain;
+        // BodyMotion advances later in this step. The new wind-up's first countdown
+        // is next step, so include this frame when fitting the next contact.
+        if (m.kind == SoulsAttack::Light && m.windupSteps > 0) {
+            if (BodyMotion* body = reg.try_get<BodyMotion>(pawn); body != nullptr && body->clip.valid()) {
+                body->rate *= static_cast<float>(m.windupSteps) / static_cast<float>(m.windupSteps + 1);
+            }
+        }
     }
 }
 
@@ -2202,6 +2226,11 @@ void MeleeSystem::soulsLungeCarry(Entity pawn, Melee& m) {
         }
     }
     if (m.lungeSpeed > 1e-5f && bm->rate > 0.0f) {
+        // A running approach can carry even a stationary punch several metres. Let the normal
+        // run cycle follow the sim velocity. Never hand control of movement back to the keys.
+        if (m.lungeSpeed > souls_.lungeFleeSpeed * perStep) {
+            bm->upper = true;
+        }
         bm->pushTo = std::max(1, bm->pushTo);
         bm->pushMetres += m.lungeSpeed / std::max(1e-3f, bm->scale);
     }
@@ -2342,10 +2371,25 @@ void MeleeSystem::soulsAdvanceCarry(Entity pawn, Melee& m) {
         }
         bm->pushTo = std::max(1, bm->pushTo);
         bm->pushMetres += move / std::max(1e-3f, bm->scale);
+        // The added step isn't in the capture. Walk it with the sim's own velocity, only
+        // when it actually moves (a wall or a close target may have swallowed the step).
+        // Keep leaping thrusts whole. The jab and spear thrust are grounded.
+        const bool shortThrust = m.kind == SoulsAttack::Thrust && m.advanceLeft > souls_.thrustLunge * 0.5f;
+        if (m.advanceLeft > 0.15f && (soulsGroundedKind(m.kind) || shortThrust)) {
+            bm->upper = true;
+        }
         m.advanceLeft = std::max(0.0f, m.advanceLeft - move);
     }
     if (m.advanceSteps <= 0) {
         m.advanceLeft = 0.0f;
+        // Once the added advance is over, the captured follow-through and footwork
+        // can play together again. Timed shifts manage their own handover.
+        if (stepping && !bm->upperWhileShift && bm->upper) {
+            const MotionClip* attack = combat_.motion().clip(bm->clip);
+            if (attack != nullptr && attack->kind == "Attack") {
+                bm->upper = false;
+            }
+        }
     }
 }
 

@@ -36,6 +36,7 @@ public:
 	bool Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me, colony::Entity Foe, TArray<FString>& Notes);
 
 	int32 GetFrames() const { return Frames; }
+	bool CheckPlants(TArray<FString>& Notes) const;
 
 private:
 	enum class EOp : uint8
@@ -95,6 +96,22 @@ private:
 	FString SimNotes;  // what the sim said since the last frame: refused orders, swings, hits
 	bool bLunges = false;
 	bool bClips = false;  // -DuelClips: every weapon's light combo, strong attack and thrust with a jump pack on
+	struct FPlant
+	{
+		FVector Ankle = FVector::ZeroVector;
+		FVector Ball = FVector::ZeroVector;
+		float Since = -1.0f;
+	};
+	FPlant Plants[2];
+	FString PlantClip;
+	float PlantTime = -1.0f;
+	int32 PlantSamples = 0;
+	double WorstSlide = 0.0;
+	FString SlideWhere;
+	bool bEnabledDual = false;
+	bool bQueueThird = false;
+	bool bSawDual = false;
+	bool bSawThird = false;
 	float ThrustUntil = -1.0f;
 	float ThrustWithin = 0.0f;
 	float ThrustWalkOn = 0.0f;

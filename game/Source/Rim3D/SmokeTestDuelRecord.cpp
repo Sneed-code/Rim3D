@@ -118,7 +118,10 @@ namespace
 			}
 		}
 		TArray<FString> Defs;
-		Label.ParseIntoArray(Defs, TEXT("+"));
+		if (Label != TEXT("Fists"))
+		{
+			Label.ParseIntoArray(Defs, TEXT("+"));
+		}
 		for (int32 i = 0; i < Defs.Num(); ++i)
 		{
 			const colony::Entity Item = Sim.things().spawn(TCHAR_TO_UTF8(*Defs[i]), Cell);
@@ -212,17 +215,17 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges, bool bInCl
 			Steps.Add({T + 3.0f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_light"), Set)});
 			Add(T + 3.0f, EOp::Tap, Attack, 0.08f);
 			Add(T + 3.35f, EOp::Tap, Attack, 0.08f);
-			Add(T + 3.7f, EOp::Tap, Attack, 0.08f);
-			Add(T + 5.5f, EOp::HealFoe);
-			Steps.Add({T + 5.6f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_strong"), Set)});
-			Add(T + 5.6f, EOp::Tap, Attack, 0.35f);
-			Steps.Add({T + 8.6f, EOp::Arm, FKey(), 1.0f, FString(Set)});
-			Add(T + 8.65f, EOp::HealFoe);
-			Steps.Add({T + 9.6f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_thrust"), Set)});
-			FStep In{T + 9.6f, EOp::ThrustAt, FKey(), 3.6f, FString()};
+			// Tick presses a third time once the second blow is actually playing.
+			Add(T + 7.5f, EOp::HealFoe);
+			Steps.Add({T + 7.6f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_strong"), Set)});
+			Add(T + 7.6f, EOp::Tap, Attack, 0.35f);
+			Steps.Add({T + 11.0f, EOp::Arm, FKey(), 1.0f, FString(Set)});
+			Add(T + 11.05f, EOp::HealFoe);
+			Steps.Add({T + 12.0f, EOp::Mark, FKey(), 0.0f, FString::Printf(TEXT("%s_thrust"), Set)});
+			FStep In{T + 12.0f, EOp::ThrustAt, FKey(), 3.6f, FString()};
 			In.Hold = 0.0f;
 			Steps.Add(In);
-			T += 14.0f;
+			T += 17.0f;
 		}
 		Add(T, EOp::Mark, FKey(), 0.0f, TEXT("end"));
 		Add(T + 0.1f, EOp::Mark, FKey(), 0.0f, TEXT("end"));
@@ -231,7 +234,8 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges, bool bInCl
 	{
 		// Each weapon kind: armed and set apart, a thrust from standing 3 m off, held still 3 s; set apart again, a thrust
 		// walking in, walking on 1 s, held still 3 s.
-		const TCHAR* Sets[] = {TEXT("Melee_Gladius"), TEXT("Melee_Mace"), TEXT("Melee_Longsword"), TEXT("Melee_Zeushammer"), TEXT("Melee_Gladius+Melee_Mace")};
+		const TCHAR* Sets[] = {TEXT("Melee_Gladius"), TEXT("Melee_Mace"), TEXT("Melee_Longsword"), TEXT("Melee_Zeushammer"),
+			TEXT("Melee_Spear"), TEXT("Fists"), TEXT("Melee_Gladius+Melee_Mace")};
 		float T = 0.3f;
 		for (const TCHAR* Set : Sets)
 		{
@@ -315,7 +319,16 @@ FDuelRecorder::FDuelRecorder(const FString& InFolder, bool bInLunges, bool bInCl
 		TEXT("apart,me_stamina,me_stun,me_after,me_open,me_buffered,me_mistimed,me_holding,me_roll,me_sprint,me_speed,me_left,foe_stamina,foe_after,foe_guard,me_local_x,me_local_y,foe_impale_kills,sim,")
 		TEXT("me_footl_x,me_footl_y,me_footr_x,me_footr_y,me_handl_x,me_handl_y,me_handl_z,me_yaw,me_offhand,")
 		TEXT("me_clips_played,me_clip_upper,me_free_feet,me_motion_time,me_setback_x,me_setback_y,")
-		TEXT("body_anim_l,body_final_l,body_swivel_l,body_pushed_l,body_anim_r,body_final_r,body_swivel_r,body_pushed_r"));
+		TEXT("body_anim_l,body_final_l,body_swivel_l,body_pushed_l,body_anim_r,body_final_r,body_swivel_r,body_pushed_r,")
+		TEXT("plant_l_cm,plant_r_cm"));
+}
+
+bool FDuelRecorder::CheckPlants(TArray<FString>& Notes) const
+{
+	Notes.Add(FString::Printf(TEXT("duel plants: %d samples, worst %.1f cm %s"), PlantSamples, WorstSlide, *SlideWhere));
+	// A full shoe sliding most of its length on level ground is a failure.
+	Notes.Add(FString::Printf(TEXT("duel coverage: dual attack %d, third light %d"), bSawDual ? 1 : 0, bSawThird ? 1 : 0));
+	return !bLunges || (PlantSamples > 0 && WorstSlide < 18.0 && bSawDual && (!bClips || bSawThird));
 }
 
 FDuelRecorder::~FDuelRecorder()
@@ -324,6 +337,10 @@ FDuelRecorder::~FDuelRecorder()
 	if (USimSubsystem* Bridge = Hooked.Get())
 	{
 		Bridge->OnSimEvent.Remove(EventHandle);
+		if (bEnabledDual && Bridge->GetSim())
+		{
+			const_cast<colony::Sim*>(Bridge->GetSim())->combat().setDualWieldAllowed(false);
+		}
 	}
 	FFileHelper::SaveStringArrayToFile(Lines, *(Folder / TEXT("frames.csv")));
 }
@@ -442,6 +459,14 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				Press(World, Forward, true);
 				break;
 			case EOp::Arm:
+				PlantClip.Reset();
+				// As in DualWieldTests, only for this recording. Otherwise the last
+				// set silently repeats the gladius attacks without an off hand.
+				if (Step.Label.Contains(TEXT("+")) && !Sim.combat().dualWieldAllowed())
+				{
+					Sim.combat().setDualWieldAllowed(true);
+					bEnabledDual = true;
+				}
 				LunArm(World, Bridge, Sim, Me, Foe, Step.Label, Notes, Step.Arg > 0.5f);
 				break;
 			case EOp::ThrustAt:
@@ -473,6 +498,7 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				break;
 			case EOp::Mark:
 				Label = Step.Label;
+				bQueueThird = bClips && Label.EndsWith(TEXT("_light"));
 				Notes.Add(FString::Printf(TEXT("duel record: %s at frame %d (%.2f s), %.2f m apart"), *Label, Frames, Clock, Apart));
 				break;
 		}
@@ -645,6 +671,52 @@ bool FDuelRecorder::Tick(UWorld* World, USimSubsystem& Bridge, colony::Entity Me
 				MeAnim->GetBodyClip(bRightArm, Animated, Final, Swivel, Pushed);
 			}
 			Lines.Last() += FString::Printf(TEXT(",%.1f,%.1f,%.0f,%.1f"), Animated, Final, Swivel, Pushed);
+		}
+		// Same world-space bones as PopGuard. Require a low, level sole for at least
+		// 0.12 s. A pivot about either end of the shoe isn't a slide. Never measure
+		// across a clip change, a restart, a pause in sampling or a scripted reset.
+		const colony::MotionClip* AttackClip = MeView && MeView->motionClip.valid() ? Sim.combat().motion().clip(MeView->motionClip) : nullptr;
+		const FString CurrentClip = DuelRecClip(Bridge, MeView);
+		const bool bAttack = MeActor && AttackClip && AttackClip->kind == "Attack";
+		if (bAttack && MeM && MeActor->IsInMotionClip())
+		{
+			bSawDual = bSawDual || (MeView->offhand.valid() && CurrentClip.Contains(TEXT("Dual")));
+			bSawThird = bSawThird || (MeM->kind == colony::SoulsAttack::Light && MeM->lightCombo >= 0 && MeM->lightCombo % 3 == 2);
+			if (bQueueThird && MeM->kind == colony::SoulsAttack::Light && MeM->lightCombo >= 0 && MeM->lightCombo % 3 == 1)
+			{
+				const FKey ThirdKey = Rim3DKeys::Get(ERim3DAction::Attack);
+				Press(World, ThirdKey, true);
+				Releases.Add({Clock + 0.08f, ThirdKey});
+				bQueueThird = false;
+			}
+		}
+		const bool bContinuePlant = bAttack && CurrentClip == PlantClip && MeView->motionTime >= PlantTime && Delta > 0.0f && Delta <= 0.05f;
+		PlantClip = bAttack ? CurrentClip : FString();
+		PlantTime = bAttack ? MeView->motionTime : -1.0f;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FPlant& Plant = Plants[Side];
+			const FVector Ankle = Side == 0 ? FootL : FootR;
+			const FVector Ball = DuelRecBone(MeActor, Side == 0 ? FName(TEXT("ball_l")) : FName(TEXT("ball_r")));
+			const bool bLow = bAttack && !Ball.IsZero() && !Ankle.IsZero() &&
+				FMath::Abs(Ball.Z - MeAt.Z) < 7.0 && FMath::Abs(Ankle.Z - MeAt.Z) < 13.0;
+			if (!bContinuePlant || !bLow || Plant.Since < 0.0f || FMath::Abs(Ball.Z - Plant.Ball.Z) > 1.5 ||
+				FMath::Abs(Ankle.Z - Plant.Ankle.Z) > 1.5)
+			{
+				Plant = {Ankle, Ball, bLow ? Clock : -1.0f};
+			}
+			double Slide = -1.0;
+			if (Plant.Since >= 0.0f && Clock - Plant.Since >= 0.12f)
+			{
+				Slide = FMath::Min(FVector::Dist2D(Ankle, Plant.Ankle), FVector::Dist2D(Ball, Plant.Ball));
+				++PlantSamples;
+				if (Slide > WorstSlide)
+				{
+					WorstSlide = Slide;
+					SlideWhere = FString::Printf(TEXT("%s %s frame %d"), *CurrentClip, Side == 0 ? TEXT("left") : TEXT("right"), Frames);
+				}
+			}
+			Lines.Last() += FString::Printf(TEXT(",%.2f"), Slide);
 		}
 	}
 	++Frames;
