@@ -1,6 +1,12 @@
 # Status
 
-Updated 2026-12-13.
+Updated 2026-12-14.
+
+Wall holes (sneed, 2026-12-14; `wall-holes.md`): **walls now break like a shelled city block**. Every shot, blow and
+blast is remembered where it hit; the wall loses real pieces there (bricks, concrete lumps with rebar sticking out,
+splintered planks, torn steel sheet) by how much damage it took, pieces with nothing holding them fall, chunks bounce
+and settle into rubble, and dust is tinted by the wall's material. Repair puts the pieces back, newest damage first.
+Automatic for every wall, new ones included. Smoke test `holes` takes pictures.
 
 Realistic breaking (sneed, 2026-12-11; Unreal, art steps `break-inside-textures`, `breakables`; `breakage.md`):
 **every building now breaks like the real thing** instead of into grey blocks. Each model is split once, offline in

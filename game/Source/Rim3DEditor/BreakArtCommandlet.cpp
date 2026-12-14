@@ -636,47 +636,39 @@ namespace
 		Desc.ReserveNewVertices(Piece.Pos.Num());
 		Desc.ReserveNewVertexInstances(Piece.Tris.Num());
 		Desc.ReserveNewTriangles(Piece.Slot.Num());
+		// Vertices and corners are made only for triangles that are kept: a corner left without a triangle (a skipped
+		// sliver's) makes the engine's normal step assert (TriangleNormals.Num() > 0), PC tests 2 and 3.
 		TArray<FVertexID> Vertices;
-		for (const FVector3f& P : Piece.Pos)
-		{
-			const FVertexID Vertex = Desc.CreateVertex();
-			Positions[Vertex] = P;
-			Vertices.Add(Vertex);
-		}
+		Vertices.Init(FVertexID::Invalid, Piece.Pos.Num());
+		const uint32 VertexCount = static_cast<uint32>(Piece.Pos.Num());
 		for (int32 T = 0; T < Piece.Slot.Num(); ++T)
 		{
+			const uint32 I0 = Piece.Tris[T * 3], I1 = Piece.Tris[T * 3 + 1], I2 = Piece.Tris[T * 3 + 2];
+			if (I0 >= VertexCount || I1 >= VertexCount || I2 >= VertexCount || I0 == I1 || I1 == I2 || I0 == I2)
+			{
+				continue;  // broken or degenerate
+			}
+			const FVector3f A = Piece.Pos[I0];
+			const FVector3f B = Piece.Pos[I1];
+			const FVector3f C3 = Piece.Pos[I2];
+			if (FVector3f::CrossProduct(B - A, C3 - A).Size() < 1.0e-3f || A.Equals(B, 1.0e-4f) || B.Equals(C3, 1.0e-4f) || A.Equals(C3, 1.0e-4f))
+			{
+				continue;  // a sliver with no area (or two corners on one spot)
+			}
 			FVertexInstanceID Corners[3];
-			bool bBad = false;
+			const uint32 Index[3] = {I0, I1, I2};
 			for (int32 C = 0; C < 3; ++C)
 			{
-				const uint32 V = Piece.Tris[T * 3 + C];
-				if (V >= static_cast<uint32>(Vertices.Num()))
+				FVertexID& Vertex = Vertices[Index[C]];
+				if (Vertex == FVertexID::Invalid)
 				{
-					bBad = true;
-					break;
+					Vertex = Desc.CreateVertex();
+					Positions[Vertex] = Piece.Pos[Index[C]];
 				}
-				Corners[C] = Desc.CreateVertexInstance(Vertices[V]);
+				Corners[C] = Desc.CreateVertexInstance(Vertex);
 				Normals[Corners[C]] = Piece.Normals[T * 3 + C];
 				UVs.Set(Corners[C], 0, Piece.UVs[T * 3 + C]);
 				Colors[Corners[C]] = FVector4f(FLinearColor(Piece.Colors[T * 3 + C]));
-			}
-			if (bBad || Corners[0] == Corners[1])
-			{
-				continue;
-			}
-			if (Vertices[Piece.Tris[T * 3]] == Vertices[Piece.Tris[T * 3 + 1]] || Vertices[Piece.Tris[T * 3 + 1]] == Vertices[Piece.Tris[T * 3 + 2]] || Vertices[Piece.Tris[T * 3]] == Vertices[Piece.Tris[T * 3 + 2]])
-			{
-				continue;  // degenerate
-			}
-			{
-				// A sliver with no area: the engine's normal step drops it, and a piece of nothing but slivers asserts there.
-				const FVector3f A = Piece.Pos[Piece.Tris[T * 3]];
-				const FVector3f B = Piece.Pos[Piece.Tris[T * 3 + 1]];
-				const FVector3f C3 = Piece.Pos[Piece.Tris[T * 3 + 2]];
-				if (FVector3f::CrossProduct(B - A, C3 - A).Size() < 1.0e-3f)
-				{
-					continue;
-				}
 			}
 			const int32 Slot = FMath::Clamp(static_cast<int32>(Piece.Slot[T]), 0, SlotCount - 1);
 			Desc.CreateTriangle(Groups[Slot], MakeArrayView(Corners, 3));

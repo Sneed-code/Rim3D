@@ -45,6 +45,8 @@ class RIM3D_API UWreckSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** The inside material a broken piece of this stuff shows (breakage.md); `FallbackCategory` for no stuff. Null if not made yet. */
+	UMaterialInterface* GetInsideMaterial(colony::DefId Stuff, const FString& FallbackCategory) { return InsideFor(Stuff, FallbackCategory); }
 	virtual void Initialize(FSubsystemCollectionBase& InCollection) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;

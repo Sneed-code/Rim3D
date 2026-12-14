@@ -234,6 +234,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildMechsPhases();
 	}
+	else if (TestName == TEXT("holes"))
+	{
+		BuildHolesPhases();
+	}
 	else if (TestName == TEXT("breakage"))
 	{
 		BuildBreakagePhases();

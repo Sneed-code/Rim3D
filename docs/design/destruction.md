@@ -49,3 +49,5 @@ rubble layers.
 
 Trees that topple when felled or blown over; roofs and upper floors that fall in when their walls go
 (the sim's RoofCollapse already decides it; debris and dust for it); scorch on burnt walls; bullet holes and chips.
+
+Walls: chunks, holes, rebar and falling pieces by hit are in `wall-holes.md` (2026-12-14).
