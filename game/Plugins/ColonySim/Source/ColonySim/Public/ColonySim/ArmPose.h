@@ -159,4 +159,63 @@ COLONY_API SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, dou
 // of swing (0.1): an elbow swings well round (or the wrist gives a little) before an arm goes through a gun.
 inline constexpr double kArmClipCost = 12.0;
 
+// ---- Arms clear of their own body (sneed 2026-12-10: "make it so the body never clips the body ... as a universal rule";
+// docs/design/weapon-hold.md "Arms clear of the body"). Every animation, every person: after the clip and the grips, an arm
+// that sinks into its own torso, head, hips, thighs, breasts or a worn pack swings its elbow round the shoulder-wrist line
+// (the hand stays exactly where the clip put it, so a held weapon doesn't move) to the least swing that clears; only an
+// arm no swing can clear has its hand moved out. An arm that doesn't clip is left exactly as animated.
+
+// The body's own bones (any space, one unit throughout; Unreal passes component space, cm).
+struct BodyBones {
+    V3 waist;       // the bottom of the spine (spine_01)
+    V3 chest;       // the top of the ribcage (spine_05)
+    V3 neck;        // neck_01
+    V3 head;        // the head bone (the skull's base)
+    V3 shoulderL;   // the arms' shoulder joints (upperarm_l/r)
+    V3 shoulderR;
+    V3 hipL;        // the thighs' hip joints (thigh_l/r)
+    V3 hipR;
+    V3 kneeL;       // calf_l/r
+    V3 kneeR;
+    bool bLegs = false;
+    V3 breastL;     // optional breast balls (centre and radius; radius 0 for none)
+    V3 breastR;
+    double breastRadius = 0.0;
+};
+
+// Shares of the shoulder width (joint to joint) that size the body's tubes: a chest wider than deep (two tubes side by
+// side), the neck, the skull, the hips between the hip joints, the thighs. Measured on the MakeHuman bodies, a little
+// inside the skin so an arm resting on the body is not "in" it.
+inline constexpr double kBodyChestRadius = 0.27;
+inline constexpr double kBodyChestSplit = 0.08;  // each chest tube's offset to its side
+inline constexpr double kBodyNeckRadius = 0.15;
+inline constexpr double kBodyHeadRadius = 0.27;
+inline constexpr double kBodyHeadUp = 0.30;      // the skull's middle above the head bone, along the neck
+inline constexpr double kBodyHipRadius = 0.21;
+inline constexpr double kBodyThighRadius = 0.18;
+inline constexpr int kBodyMaxCapsules = 16;
+
+// The body's tubes from its bones into `out` (at most kBodyMaxCapsules); returns how many.
+COLONY_API int bodyCapsules(const BodyBones& bones, Capsule* out, int maxCount);
+
+struct BodyClear {
+    V3 elbow;
+    V3 wrist;
+    double clipBefore = 0.0;  // cm the arm (and the hand's ball) sank into the body as given
+    double clipAfter = 0.0;   // ...and after the fix
+    double swivel = 0.0;      // degrees the elbow swung round the shoulder-wrist line
+    double pushed = 0.0;      // cm the wrist moved (only when no swing cleared it)
+    bool changed = false;
+};
+
+// How deep an arm (and a ball of `handRadius` at its wrist) sinks into the body tubes, past the obstacles' skin.
+COLONY_API double bodyClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& body, double handRadius);
+
+// The fix for one arm (above). `previousSwivel` is last frame's: the swing eases back to none by at most `relaxStep`
+// degrees a frame once the arm is clear, rather than snapping. `deadband` cm of clipping is let be (a touch, not a
+// clip). `bHandFixed` (a hand on a grip) never moves the wrist, only the elbow.
+COLONY_API BodyClear clearArmOfBody(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& body,
+                                    double previousSwivel = 0.0, double handRadius = 4.0, double deadband = 1.5,
+                                    double relaxStep = 12.0, bool bHandFixed = false);
+
 }  // namespace colony::arm

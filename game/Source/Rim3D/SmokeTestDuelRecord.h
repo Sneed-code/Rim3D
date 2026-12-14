@@ -11,6 +11,10 @@
 // kind (a one-handed sword, a mace, a two-handed sword, the zeushammer, two weapons dual wielded), each from standing and
 // walking in (on through the recovery, which the walk cancels), with three seconds held still after it, so the frames and numbers show where the body ends up and whether
 // anything jumps back. The opponent stands and takes it. Extra columns: both feet and the left hand.
+//
+// -DuelClips (sneed 2026-12-10: "the body never clips the body"): every weapon kind with a jump pack on, a light combo,
+// a strong attack and a thrust each, the opponent standing; extra columns per arm: how deep it sank into its own body as
+// animated, as drawn after the body-clear fix, the elbow's swing and how far the hand moved (MakeHumanAnimInstance::GetBodyClip).
 
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
@@ -25,7 +29,7 @@ class USimSubsystem;
 class FDuelRecorder
 {
 public:
-	explicit FDuelRecorder(const FString& InFolder, bool bInLunges = false);
+	explicit FDuelRecorder(const FString& InFolder, bool bInLunges = false, bool bInClips = false);
 	~FDuelRecorder();
 
 	/** One frame of the script and of the recording. True once the script has run out. */
@@ -90,6 +94,7 @@ private:
 	colony::Entity FoeId = colony::kNoEntity;
 	FString SimNotes;  // what the sim said since the last frame: refused orders, swings, hits
 	bool bLunges = false;
+	bool bClips = false;  // -DuelClips: every weapon's light combo, strong attack and thrust with a jump pack on
 	float ThrustUntil = -1.0f;
 	float ThrustWithin = 0.0f;
 	float ThrustWalkOn = 0.0f;

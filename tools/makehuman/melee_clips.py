@@ -436,6 +436,108 @@ def channels(keys, seconds):
     return out
 
 
+# ---- Arms clear of the body (sneed 2026-12-10: "make it so the body never clips the body"; the game's own fix is
+# colony::arm::clearArmOfBody, docs/design/weapon-hold.md "Arms clear of the body") -------------------------------------
+# The same tubes and thicknesses as the game's (shares of the shoulder width and of the bones' lengths), so a clip made
+# here is clean before it ever reaches the game: each arm's elbow is swung round the shoulder-grip line to the least
+# swing that keeps the arm out of the chest, neck and skull. An arm that is already clear keeps its keyed pole exactly.
+BODY_CHEST_R, BODY_CHEST_SPLIT, BODY_NECK_R, BODY_HEAD_R, BODY_HEAD_UP = 0.27, 0.08, 0.15, 0.27, 0.30
+ARM_UPPER_THICK, ARM_LOWER_THICK, ARM_HAND_FREE, ARM_SHOULDER_FREE, ARM_SKIN = 0.16, 0.14, 0.3, 0.2, 0.01
+BODY_DEADBAND, BODY_HAND_BALL = 0.015, 0.15
+
+
+def seg_dist(p0, p1, q0, q1):
+    """The closest distance between segments p0-p1 and q0-q1."""
+    d1, d2, r = p1 - p0, q1 - q0, p0 - q0
+    a, e, f = d1.dot(d1), d2.dot(d2), d2.dot(r)
+    if a < 1e-12 and e < 1e-12:
+        return r.length
+    if a < 1e-12:
+        s_, t_ = 0.0, max(0.0, min(1.0, f / e))
+    else:
+        c = d1.dot(r)
+        if e < 1e-12:
+            t_, s_ = 0.0, max(0.0, min(1.0, -c / a))
+        else:
+            b = d1.dot(d2)
+            den = a * e - b * b
+            s_ = max(0.0, min(1.0, (b * f - c * e) / den)) if den > 1e-12 else 0.0
+            t_ = (b * s_ + f) / e
+            if t_ < 0.0:
+                t_, s_ = 0.0, max(0.0, min(1.0, -c / a))
+            elif t_ > 1.0:
+                t_, s_ = 1.0, max(0.0, min(1.0, (b - c) / a))
+    return ((p0 + d1 * s_) - (q0 + d2 * t_)).length
+
+
+def body_tubes(P, r):
+    """The chest (two tubes side by side), neck and skull from the posed spine, as the game's bodyCapsules."""
+    at = lambda n: P[r.name(n)].translation
+    sl, sr = r.rest[r.name("LeftArm")].translation, r.rest[r.name("RightArm")].translation
+    w = (sr - sl).length
+    c = r.name("Spine2")
+    side = (P[c].to_3x3() @ (r.rest[c].to_3x3().inverted() @ (sr - sl))).normalized()  # carried by the chest's turn
+    waist, chest, neck, head = at("Spine"), at("Spine2"), at("Neck"), at("Head")
+    split = side * (BODY_CHEST_SPLIT * w)
+    tubes = [(waist - split, chest - split, BODY_CHEST_R * w), (waist + split, chest + split, BODY_CHEST_R * w),
+             (chest, head, BODY_NECK_R * w)]
+    along = (head - neck).normalized()
+    skull = head + along * (BODY_HEAD_UP * w)
+    tubes.append((skull, skull + along * (0.08 * w), BODY_HEAD_R * w))
+    return tubes
+
+
+def arm_body_clip(S, E, W, tubes, a, b):
+    """How deep the arm (and a ball at the wrist) sinks into the tubes past the skin (m), as colony::arm::bodyClip."""
+    keep = max(0.0, b - ARM_HAND_FREE * b)
+    skip = min(ARM_SHOULDER_FREE * a, a * 0.8)
+    us = S + (E - S).normalized() * skip
+    fe = E + (W - E).normalized() * keep
+    ur, lr, hb = ARM_UPPER_THICK * a, ARM_LOWER_THICK * b, BODY_HAND_BALL * b
+    up = lo = hand = 0.0
+    for (ta, tb, tr) in tubes:
+        up = max(up, ur + tr - seg_dist(us, E, ta, tb) - ARM_SKIN)
+        lo = max(lo, lr + tr - seg_dist(E, fe, ta, tb) - ARM_SKIN)
+        hand = max(hand, hb + tr - seg_dist(W, W, ta, tb) - ARM_SKIN)
+    return max(0.0, up) + max(0.0, lo) + max(0.0, hand)
+
+
+def two_bone(S, W, a, b, pole):
+    d = min((W - S).length, (a + b) * 0.995)
+    n = (W - S).normalized()
+    along = (d * d + a * a - b * b) / (2 * d)
+    h = math.sqrt(max(0.0, a * a - along * along))
+    pp = (pole - n * pole.dot(n)).normalized()
+    return S + n * along + pp * h, S + n * d
+
+
+def clear_pole(S, W, a, b, pole, tubes):
+    """The pole swung round the shoulder-wrist line to the least swing that keeps the arm out of the body (the keyed pole
+    when that is already clear). Returns (pole, clip before, clip after, degrees)."""
+    n = (W - S).normalized()
+
+    def clip_at(deg):
+        p = Matrix.Rotation(math.radians(deg), 3, n) @ pole
+        E, T = two_bone(S, W, a, b, p)
+        return arm_body_clip(S, E, T, tubes, a, b), p
+    before, _ = clip_at(0.0)
+    if before <= BODY_DEADBAND:
+        return pole, before, before, 0.0
+    best, best_cost, best_clip, best_p = 0.0, before * 1200.0, before, pole
+    for deg in [10.0 * i for i in range(-15, 16)]:
+        c, p = clip_at(deg)
+        cost = c * 1200.0 + abs(deg) * 0.1  # 12 per cm, as kArmClipCost
+        if cost < best_cost - 1e-9:
+            best, best_cost, best_clip, best_p = deg, cost, c, p
+    coarse = best
+    for deg in [coarse + 2.0 * i for i in range(-4, 5)]:
+        c, p = clip_at(deg)
+        cost = c * 1200.0 + abs(deg) * 0.1
+        if cost < best_cost - 1e-9:
+            best, best_cost, best_clip, best_p = deg, cost, c, p
+    return best_p, before, best_clip, best
+
+
 # ---- The rig -----------------------------------------------------------------------------------------------------------
 
 class Rig:
@@ -588,6 +690,64 @@ class Solver:
             lh = self.v("lh", t)
             if lh is not None:
                 hands["Left"] = (body(Vector((ground.x + lh.x, ground.y + lh.y, 0))) + up * lh.z, body(self.v("lw", t)).normalized())
+        tubes = body_tubes(P, r)
+        self.body_clip = getattr(self, "body_clip", {})
+        # A grip keyed inside the body (a hammer cocked behind the head with the hands in the skull) comes out of it,
+        # both hands together on a two-handed weapon, before the elbows are chosen.
+        self.hand_push = getattr(self, "hand_push", {})
+        two = self.clip.get("twoHand")
+        for side_set in ((("Right", "Left"),) if two else (("Right",), ("Left",))):
+            moved = Vector((0, 0, 0))
+            for _ in range(4):
+                deepest, away = 0.0, None
+                for s in side_set:
+                    if s not in hands:
+                        continue
+                    g = hands[s][0] + moved
+                    hb = BODY_HAND_BALL * r.len[s + "ForeArm"]
+                    for (ta, tb, tr) in tubes:
+                        d = hb + tr - seg_dist(g, g, ta, tb) - ARM_SKIN
+                        if d > deepest:
+                            ab = tb - ta
+                            k = max(0.0, min(1.0, (g - ta).dot(ab) / max(ab.dot(ab), 1e-12)))
+                            deepest, away = d, (g - (ta + ab * k)).normalized()
+                if away is None or deepest <= 0.0:
+                    break
+                moved = moved + away * (deepest + 0.005)
+            # Still in (an arm raised over the head, the grip behind it, that no elbow swing clears): the grip moved a
+            # little at a time the way that clears the arms best (up, forward, out...), at most 15 cm.
+            def arms_in(mv):
+                worst_ = 0.0
+                for s in side_set:
+                    if s not in hands:
+                        continue
+                    sh_n, ua_n = r.name(s + "Shoulder"), r.name(s + "Arm")
+                    S0 = (carried(sh_n) @ r.rest[sh_n].inverted() @ r.rest[ua_n]).translation
+                    pole0 = body(self.v("rp" if s == "Right" else "lp", t, Vector((-0.2, 0.9 * (1 if s == "Right" else -1), -0.4)))).normalized()
+                    worst_ = max(worst_, clear_pole(S0, hands[s][0] + mv, r.len[s + "Arm"], r.len[s + "ForeArm"], pole0, tubes)[2])
+                return worst_
+            now = arms_in(moved)
+            dirs = [Vector((x, y, z)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
+            for _ in range(10):
+                if now <= BODY_DEADBAND or moved.length >= 0.15:
+                    break
+                step = min(0.03, max(0.01, now))
+                best_mv, best_in = None, now
+                for d in dirs:
+                    mv = moved + d * step
+                    v_ = arms_in(mv) + mv.length * 0.05
+                    if v_ < best_in - 1e-6:
+                        best_mv, best_in = mv, v_
+                if best_mv is None:
+                    break
+                moved, now = best_mv, arms_in(best_mv)
+            if moved.length > 1e-6:
+                for s in side_set:
+                    if s in hands:
+                        hands[s] = (hands[s][0] + moved, hands[s][1])
+                worst = self.hand_push.get(side_set[0], (0.0, 0.0))
+                if moved.length > worst[1]:
+                    self.hand_push[side_set[0]] = (t, moved.length)
         for s, sign in (("Right", 1), ("Left", -1)):
             sh = r.name(s + "Shoulder")
             c = carried(sh)
@@ -611,6 +771,15 @@ class Solver:
             pole = body(self.v("rp" if s == "Right" else "lp", t, Vector((-0.2, 0.9 * sign, -0.4)))).normalized()
             ua, fa, hd = r.name(s + "Arm"), r.name(s + "ForeArm"), r.name(s + "Hand")
             S = carried(ua).translation
+            # the keyed pole swung clear of the chest, neck and skull (the grip as the wrist's stand-in: the hand's own
+            # length barely moves the elbow)
+            pole, before, after, deg = clear_pole(S, g, r.len[s + "Arm"], r.len[s + "ForeArm"], pole, tubes)
+            self.body_after = getattr(self, "body_after", {})
+            self.body_after[s] = max(self.body_after.get(s, 0.0), after)
+            if before > BODY_DEADBAND:
+                worst = self.body_clip.get(s, (0.0, 0.0, 0.0, 0.0))
+                if before > worst[1]:
+                    self.body_clip[s] = (t, before, after, deg)
             xl, fl, gl = r.grip[s]
             # hand frame from the weapon line and the forearm (fingers carry on from it), twice: the forearm moves
             A = (g - S).normalized()
@@ -775,6 +944,12 @@ def build(arm, name, clip):
             pb.keyframe_insert("rotation_quaternion", frame=f + 1)
     for w in sorted(sol.warn):
         print(f"[melee_clips] {name}: {w}", flush=True)
+    for s, (t, cm) in sorted(getattr(sol, "hand_push", {}).items()):
+        print(f"[melee_clips] {name}: {s} hand keyed inside the body, moved out (most at {t:.2f}s: {cm * 100:.1f} cm)", flush=True)
+    for s, (t, before, after, deg) in sorted(getattr(sol, "body_clip", {}).items()):
+        print(f"[melee_clips] {name}: {s} arm kept out of the body (worst at {t:.2f}s: {before * 100:.1f} cm in as keyed, "
+              f"{after * 100:.1f} cm after swinging the elbow {deg:+.0f} deg; deepest left anywhere "
+              f"{sol.body_after.get(s, 0.0) * 100:.1f} cm)", flush=True)
     return act, root
 
 
