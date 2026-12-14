@@ -1,0 +1,192 @@
+{
+  "name": "WallKit_Granite",
+  "course": 0.25,
+  "blockLength": 0.5,
+  "wallThickness": 0.25,
+  "storeyHeight": 3.0,
+  "joint": 0.012,
+  "fillRecess": 0.015,
+  "materials": [
+    {
+      "name": "WallKit_Granite",
+      "resolution": [
+        4096,
+        4096
+      ],
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "ORM"
+      ]
+    },
+    {
+      "name": "WallKit_Granite_Fill",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "tileMetres": 1.0,
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "ORM"
+      ]
+    }
+  ],
+  "pieces": [
+    {
+      "name": "Block_A",
+      "nominal": [
+        0.5,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.4865,
+        0.3023,
+        0.2369
+      ],
+      "tris": 11264
+    },
+    {
+      "name": "Block_B",
+      "nominal": [
+        0.5,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.4869,
+        0.2962,
+        0.2371
+      ],
+      "tris": 11264
+    },
+    {
+      "name": "Block_C",
+      "nominal": [
+        0.5,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.4868,
+        0.2985,
+        0.237
+      ],
+      "tris": 11264
+    },
+    {
+      "name": "Block_D",
+      "nominal": [
+        0.5,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.4866,
+        0.2918,
+        0.2371
+      ],
+      "tris": 11264
+    },
+    {
+      "name": "Block_E",
+      "nominal": [
+        0.5,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.4867,
+        0.31,
+        0.2371
+      ],
+      "tris": 11264
+    },
+    {
+      "name": "Block_F",
+      "nominal": [
+        0.5,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.4866,
+        0.3066,
+        0.237
+      ],
+      "tris": 11264
+    },
+    {
+      "name": "Half_A",
+      "nominal": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.2365,
+        0.2918,
+        0.2369
+      ],
+      "tris": 4480
+    },
+    {
+      "name": "Half_B",
+      "nominal": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.2364,
+        0.2998,
+        0.2372
+      ],
+      "tris": 4480
+    },
+    {
+      "name": "Half_C",
+      "nominal": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.2365,
+        0.2917,
+        0.2372
+      ],
+      "tris": 4480
+    },
+    {
+      "name": "Lintel_A",
+      "nominal": [
+        1.0,
+        0.25,
+        0.25
+      ],
+      "actual": [
+        0.9867,
+        0.3008,
+        0.2371
+      ],
+      "tris": 9712
+    },
+    {
+      "name": "Fill",
+      "nominal": [
+        1.0,
+        0.2,
+        1.0
+      ],
+      "actual": [
+        1.0,
+        0.2,
+        1.0
+      ],
+      "tris": 12
+    }
+  ]
+}
