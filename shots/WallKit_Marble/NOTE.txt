@@ -1,0 +1,1 @@
+First pass only (15:57). The Neon run was cut off by its quota during the improvement pass: no README yet, and kit.json was rewritten at 16:04. It will be resumed after 19:57.
