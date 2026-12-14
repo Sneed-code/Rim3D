@@ -56,4 +56,4 @@ and constant, to find what to tune. Without the copies the game uses the templat
 
 ## Cost
 
-Measured in the `fire` smoke on the RTX 5080 (see STATUS.md for the latest numbers).
+Measured in the `fire` smoke on the RTX 5080 (see the `docs/status/` notes for the latest numbers).
