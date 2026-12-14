@@ -9,9 +9,8 @@ The assault rifle keeps its first three kicks. The LMG uses the tenth of a degre
 blaster builds less spread over its 72 shots. The minigun still has no kick list. Its motor and barrels spin up
 as before and its model shudders without lifting. The first shot still uses the original accuracy calculation.
 
-The pump now shares the load across nine pellets in a narrower cone than the chain shotgun. One trigger pull
-still spends one shot and makes one sound. Each pellet carries a ninth of the original damage and resolves its
-own hit. That changes the distribution of wounds and armour hits. The slow camera recovery stays. The tech
+The pump shotgun stays RimWorld's single 18-damage blast (one projectile, so armour works as in RimWorld); only the
+chain shotgun splits its load into pellets. The slow camera recovery stays. The tech
 shotgun still narrows its own cone with charge. All cones use the sim's seeded random stream.
 
 [Cooldown bursts](aiming.md) govern the store and cadence. The original accuracy bands, burst counts,

@@ -17,8 +17,7 @@
   },
   {
     "defName": "Bullet_Shotgun", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Pellet/SM_Tracer_Pellet.SM_Tracer_Pellet", "tip": 0.0, "stick": false, "length": 0.35}, "parent": "BulletBase", "label": "shotgun blast",
-    "projectile": { "damageAmountBase": 18, "armorPenetrationBase": 0.14, "stoppingPower": 3, "speed": 1.833333, "pellets": 9, "pelletSlope": 0.065 },
-    "ours": ["projectile.pellets", "projectile.pelletSlope: tighter than the chain shotgun, same total damage shared across the load"]
+    "projectile": { "damageAmountBase": 18, "armorPenetrationBase": 0.14, "stoppingPower": 3, "speed": 1.833333 }
   },
   {
     "defName": "Bullet_AssaultRifle", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Rifle/SM_Tracer_Rifle.SM_Tracer_Rifle", "tip": 0.0, "stick": false, "length": 1.4}, "parent": "BulletBase", "label": "assault rifle bullet",

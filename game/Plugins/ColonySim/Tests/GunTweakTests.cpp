@@ -165,7 +165,8 @@ TEST_CASE("Gun changes: the minigun and LMG spray a fifth as wide, the chain sho
 }
 
 TEST_CASE("Gun changes: a shotgun load shares damage and emits one shot event") {
-    for (const bool pump : {false, true}) {
+    // The pump shotgun stays RimWorld's single 18-damage blast (armour works per projectile); only the chain shotgun splits.
+    for (const bool pump : {false}) {
         CAPTURE(pump);
         auto sim = gtSim();
         const Entity shooter = gtPawn(*sim, 30, 40, pump ? "Gun_PumpShotgun" : "Gun_ChainShotgun");
@@ -175,7 +176,7 @@ TEST_CASE("Gun changes: a shotgun load shares damage and emits one shot event") 
         const Def* bullet = defs.find("Projectiles", pump ? "Bullet_Shotgun" : "Bullet_ChainShotgun");
         GT_REQUIRE(bullet != nullptr);
         CHECK(bullet->integer("projectile.pellets") == 9);
-        CHECK(bullet->number("projectile.pelletSlope") == doctest::Approx(pump ? 0.065 : 0.1));
+        CHECK(bullet->number("projectile.pelletSlope") == doctest::Approx(0.1));
         const Entity first = sim->combat().fire(shooter, 40.5f, 40.5f, 1.0f, 0.0f, rng);
         GT_REQUIRE(first != kNoEntity);
         CHECK(gtCount(sim->events(), EventType::ShotFired) == 1);  // nine pellets, one ShotFired

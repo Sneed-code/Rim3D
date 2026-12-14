@@ -2,17 +2,17 @@
 
 Updated 2026-12-14.
 
-Melee motion (2026-12-14, [souls combat](docs/design/souls-combat.md)). The remaining keyed attacks now use
-captured swings. Added advances use stepping legs, light strings finish on time and a save can resume mid-impale.
-The duel recorder checks foot drift. Unreal import and the on-screen checks are pending on the PC.
-Weapon holds and shot patterns (2026-12-14, `weapon-hold.md`, `shooter-feel.md`, `gun-range.md`). The creator
-bodies can turn their shoulders to reach, hands follow the draw around the body and the gun lowers smoothly after
-the cooldown. Separate guards fit wide hafts and shields. Automatic strings settle after the opening kicks, the
-minigun stays level and the pump shares its damage across nine pellets. The new `spray` range check follows twelve
-shots to their impacts and watches the return to ready. Unreal build and visual checks still needed on the PC.
-Hit reactions and footwork (2026-12-14, sim and Unreal, PC smoke pending). Light hits leave swings and
-queued attacks running. A full stagger takes its own step without a second shove. Walking legs follow
-the actual travel during pushes and work approaches. See `body-motion.md` and `smoke-tests.md`.
+Fluid combat motion by Codex Astra 6.3 high (sneed, 2026-12-14; data, sim, Blender, Unreal; tools
+`tools/astra_combat`, `souls-combat.md`, `weapon-hold.md`, `shooter-feel.md`, `body-motion.md`, `smoke-tests.md`): three
+Astra jobs reviewed every melee attack, every weapon hold and every gun's spray, and every hit reaction. **Melee**: 49 of
+67 attack windows revised; all eight hand-keyed attacks replaced by 18 cuts of real mocap (art step `melee-clips`
+remade them); light strings meet on the same frame, extra ground travel is walked by the legs, no glide. **Holds**: hands
+stay on their grips (worst miss 19.6 -> 1.5 cm), no weapon through the body, smooth raise/lower and draw paths;
+automatic fire settles after the first kicks (LMG 25 m spread 4.6 -> 0.8 m), minigun level; the pump shotgun stays a
+single RimWorld blast. **Hits**: light hits are an upper-body flinch that never stops a swing; poise breaks take one real
+stagger step (no second shove); pushes, shoves and work approaches are walked, not slid. New smoke checks: foot slide
+meters in duel/hurt/fights/motion/melee/handson, attacker never frozen by a reaction, gun range `spray`. Built on #632
+(settle layer, jab) and #612 (arms clear of the body). PC compile and smokes pending.
 
 Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
 `ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys
