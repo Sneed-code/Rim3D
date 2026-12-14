@@ -149,7 +149,7 @@ The sim lives inside the Unreal project as a plugin, so one copy of the code bui
 ```
 Rim3D/
   CLAUDE.md            rules and build steps, under 150 lines
-  STATUS.md            where we are, what's next
+  STATUS.md            pointer only; status notes live in docs/status/
   BACKLOG.md           ideas parked for later
   docs/
     game-design.md     this pair of docs
@@ -184,7 +184,7 @@ Most work happens in the cloud. Your PC is needed only for things that touch Unr
 
 **Three levels of sim tests.** Unit tests check single rules ("a wall blocks a path"). Scenario tests run short scripted games and check outcomes ("20 pawns haul everything within one game day, none get stuck"). Soak runs play hundreds of simulated raids or seasons overnight on GitHub's free cloud machines, not your PC, and report deaths, stuck pawns and balance numbers.
 
-**How a task flows.** One thread per task, on its own branch. The thread reads `STATUS.md` and the one system doc it needs, does the work with tests, opens a pull request, and updates `STATUS.md`. Routine tasks run on Sonnet at medium effort; architecture, combat AI and hard bugs run on Opus at high effort. Two or three threads can run at once if they touch different systems.
+**How a task flows.** One thread per task, on its own branch. The thread reads the newest `docs/status/` notes and the one system doc it needs, does the work with tests, opens a pull request, and writes its own note in `docs/status/<branch-suffix>.md` (never `STATUS.md`). Routine tasks run on Sonnet at medium effort; architecture, combat AI and hard bugs run on Opus at high effort. Two or three threads can run at once if they touch different systems.
 
 ## Performance targets
 
