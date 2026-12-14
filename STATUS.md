@@ -8,6 +8,16 @@ are built **from the bottom up**; a builder climbs onto the finished wall beside
 from its top, so a 3-high room is always finishable. **Every item now has an icon**: ChatGPT painted icons for all
 non-weapon items, and **weapons show a picture of their real model** (gun body and parts, seen from the side).
 
+Water flows and floods (sneed, 2026-12-14; sim, data, Unreal; `flood.md`): **water now moves**. Every 1 m cell of every
+storey can hold water that flows to its neighbours in real time (a burst of a metre of water surges about 3 m/s), pools in
+low spots, soaks into soil and sand, runs off floors and down stairwells, and off the map's edge. **Rivers and lakes let
+themselves in** wherever a bank or trench is dug below their level. **Walls and rock stop it, closed doors seep, sandbags
+hold it 55 cm high**, and a powered **sump pump** pumps it away. New buildings: a **water tank** (10,000 litres, closed),
+a **stone cistern** and an above-ground **pool** (chest deep), which come full and **flood the ground round them when they
+break** or are taken down. Pawns wade, slow and swim in floodwater as in rivers, and its current carries them; **light
+things (wood, cloth, food) float off** and are lost in rivers or off the map. Drawn with the same photoreal water as
+rivers, with wakes and rings where water falls. Flash floods and burst pipes can plug in later (water sources). Smoke test `flood`.
+
 Eight detailed decor props, batch 24 (sneed, 2026-12-13; data, art steps; `neon-assets.md` "Batch 24"): Neon high models
 of a **potted palm**, a **monstera** on a moss pole, a **long planter** of mixed tropical plants, a **floor vase** of dried
 pampas, a **computer desk** with two glowing screens, a **server rack** with status lights, a cluttered **coffee table**
