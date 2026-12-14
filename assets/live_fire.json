@@ -1,25 +1,76 @@
 {
-  "comment": "Live 3D fire (docs/design/live-fire.md): the Niagara Fluids gas templates the game copies into /Game/Rim3D/Generated/LiveFire (art step live-fire, LiveFireArt commandlet). 'set' overrides a template's own constants by name (the names are listed in game/Saved/LiveFire/dump_<system>.txt after the step runs); empty means the template as Epic made it. The range rules and the budget are console variables (Fire.Live.*), not here.",
+  "comment": "Live 3D fire (docs/design/live-fire.md): the Niagara Fluids gas templates the game copies into /Game/Rim3D/Generated/LiveFire (art step live-fire, LiveFireArt commandlet). 'set' overrides a template's own constants by name (the names are listed in game/Saved/LiveFire/dump_<system>.txt after the step runs); empty means the template as Epic made it. The range rules and the budget are console variables (Fire.Live.*), not here. 'gain' binds the volume material's emission (FireGain) to a user parameter the game sets every frame from the camera's exposure (Fire.Live.Gain, docs/design/live-fire.md 'Colour and brightness'). Smoke Color is the soot's albedo: real fire smoke is dark grey-brown, not white.",
   "systems": [
     {
       "name": "NS_LiveFire_Ground",
       "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Fire.Grid3D_Gas_Fire",
       "set": {
-        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.3
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.3,
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Smoke Color": [
+          0.16,
+          0.15,
+          0.14,
+          1
+        ]
+      },
+      "gain": {
+        "materialParam": "FireGain",
+        "userParam": "LiveFireGain",
+        "default": 0.05
       }
     },
     {
       "name": "NS_LiveFire_Moving",
       "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_MovingGridFire.Grid3D_MovingGridFire",
       "set": {
-        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.3
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.3,
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Smoke Color": [
+          0.16,
+          0.15,
+          0.14,
+          1
+        ]
+      },
+      "gain": {
+        "materialParam": "FireGain",
+        "userParam": "LiveFireGain",
+        "default": 0.05
       }
     },
     {
       "name": "NS_LiveFire_Blast",
       "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Explosion.Grid3D_Gas_Explosion",
       "set": {
-        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.45
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.45,
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Smoke Color": [
+          0.06,
+          0.055,
+          0.05,
+          1
+        ]
+      },
+      "gain": {
+        "materialParam": "FireGain",
+        "userParam": "LiveFireGain",
+        "default": 0.05
+      }
+    },
+    {
+      "name": "NS_LiveFire_Burst",
+      "template": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Explosion.Grid3D_Gas_Explosion",
+      "set": {
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Temperature Color Gain": 0.45,
+        "Constants.Grid3D_Gas_Master_Emitter.Grid3D_Gas_MaterialControls.Smoke Color": [
+          0.04,
+          0.037,
+          0.034,
+          1
+        ]
+      },
+      "gain": {
+        "materialParam": "FireGain",
+        "userParam": "LiveFireGain",
+        "default": 0.05
       }
     }
   ]

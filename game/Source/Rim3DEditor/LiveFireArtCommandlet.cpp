@@ -1,6 +1,19 @@
 #include "LiveFireArtCommandlet.h"
 
 #include "Dom/JsonObject.h"
+#include "AssetToolsModule.h"
+#include "Factories/MaterialFactoryNew.h"
+#include "IAssetTools.h"
+#include "MaterialEditingLibrary.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionNoise.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
+#include "MaterialShared.h"
+#include "NiagaraEditorUtilities.h"
+#include "NiagaraVolumeRendererProperties.h"
+#include "ShaderCompiler.h"
 #include "HAL/FileManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -164,6 +177,155 @@ namespace
 		UE_LOG(LogLiveFireArt, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), *File);
 		return bSaved;
 	}
+
+	/**
+	 * The fire's brightness as a user parameter the game sets every frame (docs/design/live-fire.md "Colour and
+	 * brightness"): the volume renderer's material parameter `MaterialParam` (FireGain, the emission of the hot gas) is
+	 * bound to User.<UserParam> instead of the template's own constant, and the user parameter is added with `Default`.
+	 * The game scales it with the camera's exposure, so a fire is orange and yellow at noon (EV 15) and at night alike
+	 * instead of burning out to flat white (sneed 2026-12-14). Returns how many renderers were bound.
+	 */
+	int32 LiveFireArtBindGain(UNiagaraSystem& System, const FString& MaterialParam, const FString& UserParam, float Default, TArray<FString>& Lines)
+	{
+		const FNiagaraVariable Gain(FNiagaraTypeDefinition::GetFloatDef(), FName(*(TEXT("User.") + UserParam)));
+		FNiagaraEditorUtilities::UserParameters::AddUserParameterToSystem(System, Gain);
+		System.GetExposedParameters().SetParameterValue(Default, Gain, true);
+		int32 Bound = 0;
+		for (const FNiagaraEmitterHandle& Handle : System.GetEmitterHandles())
+		{
+			FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
+			if (!Data)
+			{
+				continue;
+			}
+			for (UNiagaraRendererProperties* Renderer : Data->GetRenderers())
+			{
+				UNiagaraVolumeRendererProperties* Volume = Cast<UNiagaraVolumeRendererProperties>(Renderer);
+				if (!Volume)
+				{
+					continue;
+				}
+				bool bFound = false;
+				for (FNiagaraMaterialAttributeBinding& Binding : Volume->MaterialParameters.AttributeBindings)
+				{
+					Lines.Add(FString::Printf(TEXT("    Binding %s <- %s (was)"), *Binding.MaterialParameterName.ToString(), *Binding.NiagaraVariable.GetName().ToString()));
+					if (Binding.MaterialParameterName.ToString() == MaterialParam)
+					{
+						Binding.NiagaraVariable = Gain;
+						Binding.ResolvedNiagaraVariable = Gain;
+						bFound = true;
+					}
+				}
+				if (!bFound)
+				{
+					FNiagaraMaterialAttributeBinding& Binding = Volume->MaterialParameters.AttributeBindings.AddDefaulted_GetRef();
+					Binding.MaterialParameterName = FName(*MaterialParam);
+					Binding.NiagaraVariable = Gain;
+					Binding.ResolvedNiagaraVariable = Gain;
+				}
+				Lines.Add(FString::Printf(TEXT("    Binding %s <- %s (%s)"), *MaterialParam, *Gain.GetName().ToString(), bFound ? TEXT("rebound") : TEXT("added")));
+				++Bound;
+			}
+		}
+		return Bound;
+	}
+
+	/**
+	 * M_TreeChar (docs/design/live-fire.md "Burning trees"): the overlay a burning tree wears over its own materials.
+	 * Unlit, translucent: black char in patches (world-space noise) as `Char` goes 0 to 1, and glowing embers in the
+	 * deepest cracks by `Glow` (emissive through the inverse of the camera's exposure, so 1 reads bright whatever the
+	 * time of day).
+	 */
+	bool LiveFireArtTreeChar(int32& Failures)
+	{
+		const FString PackageName = FString(LiveFireArtFolder) / TEXT("M_TreeChar");
+		if (FPackageName::DoesPackageExist(PackageName))
+		{
+			IFileManager::Get().Delete(*FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension()), false, true);
+		}
+		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_TreeChar"), LiveFireArtFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			UE_LOG(LogLiveFireArt, Error, TEXT("Could not create M_TreeChar"));
+			++Failures;
+			return false;
+		}
+		Material->BlendMode = BLEND_Translucent;
+		Material->SetShadingModel(MSM_Unlit);
+		Material->TwoSided = true;
+		Material->bUsedWithInstancedStaticMeshes = true;
+		const auto Node = [Material](UClass* Class, int32 X, int32 Y) { return UMaterialEditingLibrary::CreateMaterialExpression(Material, Class, X, Y); };
+		auto* Char = Cast<UMaterialExpressionScalarParameter>(Node(UMaterialExpressionScalarParameter::StaticClass(), -900, -100));
+		Char->ParameterName = TEXT("Char");
+		Char->DefaultValue = 0.0f;
+		auto* Glow = Cast<UMaterialExpressionScalarParameter>(Node(UMaterialExpressionScalarParameter::StaticClass(), -900, 50));
+		Glow->ParameterName = TEXT("Glow");
+		Glow->DefaultValue = 0.0f;
+		// Char patches about a hand across, and finer cracks for the embers (world cm).
+		auto* Patches = Cast<UMaterialExpressionNoise>(Node(UMaterialExpressionNoise::StaticClass(), -900, 200));
+		Patches->Scale = 0.06f;
+		Patches->Levels = 3;
+		Patches->OutputMin = 0.0f;
+		Patches->OutputMax = 1.0f;
+		auto* Cracks = Cast<UMaterialExpressionNoise>(Node(UMaterialExpressionNoise::StaticClass(), -900, 400));
+		Cracks->Scale = 0.25f;
+		Cracks->Levels = 2;
+		Cracks->bTurbulence = true;
+		Cracks->OutputMin = 0.0f;
+		Cracks->OutputMax = 1.0f;
+		const auto Custom = [&](const TCHAR* Description, ECustomMaterialOutputType Type, const TCHAR* Code, int32 Y)
+		{
+			auto* C = Cast<UMaterialExpressionCustom>(Node(UMaterialExpressionCustom::StaticClass(), -500, Y));
+			C->Description = Description;
+			C->OutputType = Type;
+			C->Code = Code;
+			C->Inputs.Reset();
+			const auto In = [C](const TCHAR* Name, UMaterialExpression* From)
+			{
+				FCustomInput& Input = C->Inputs.AddDefaulted_GetRef();
+				Input.InputName = Name;
+				Input.Input.Connect(0, From);
+			};
+			In(TEXT("Char"), Char);
+			In(TEXT("Glow"), Glow);
+			In(TEXT("P"), Patches);
+			In(TEXT("K"), Cracks);
+			return C;
+		};
+		UMaterialExpressionCustom* Opacity = Custom(TEXT("TreeCharOpacity"), CMOT_Float1,
+			TEXT("float ember = saturate((K - 0.62) * 6.0) * saturate(Glow);\n")
+			TEXT("float soot = saturate(Char * (0.55 + 0.9 * P));\n")
+			TEXT("return saturate(max(soot, ember));"), -100);
+		UMaterialExpressionCustom* Embers = Custom(TEXT("TreeCharGlow"), CMOT_Float3,
+			TEXT("float ember = saturate((K - 0.62) * 6.0);\n")
+			TEXT("return Glow * ember * ember * float3(1.0, 0.3, 0.05);"), 150);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Opacity, TEXT(""), MP_Opacity);
+		auto* Unexposed = Cast<UMaterialExpressionEyeAdaptationInverse>(Node(UMaterialExpressionEyeAdaptationInverse::StaticClass(), -200, 150));
+		if (!UMaterialEditingLibrary::ConnectMaterialExpressions(Embers, TEXT(""), Unexposed, TEXT("LightValue")) &&
+			!UMaterialEditingLibrary::ConnectMaterialExpressions(Embers, TEXT(""), Unexposed, TEXT("LightValueInput")))
+		{
+			Unexposed->LightValueInput.Connect(0, Embers);
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Unexposed, TEXT(""), MP_EmissiveColor);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		bool bErrors = false;
+		if (const FMaterialResource* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform))
+		{
+			for (const FString& Error : Resource->GetCompileErrors())
+			{
+				UE_LOG(LogLiveFireArt, Error, TEXT("M_TreeChar: %s"), *Error);
+				bErrors = true;
+			}
+		}
+		const bool bSaved = LiveFireArtSave(Material);
+		Failures += bSaved && !bErrors ? 0 : 1;
+		return bSaved && !bErrors;
+	}
 }
 
 ULiveFireArtCommandlet::ULiveFireArtCommandlet()
@@ -246,6 +408,20 @@ int32 ULiveFireArtCommandlet::Main(const FString& Params)
 		// The dump: user parameters, renderers and materials, every constant.
 		TArray<FString> Lines;
 		Lines.Add(FString::Printf(TEXT("%s from %s"), *Name, *TemplatePath));
+		// The brightness the game sets each frame from the camera's exposure.
+		const TSharedPtr<FJsonObject>* Gain = nullptr;
+		if (One->TryGetObjectField(TEXT("gain"), Gain) && Gain)
+		{
+			const int32 Bound = LiveFireArtBindGain(*System, (*Gain)->GetStringField(TEXT("materialParam")), (*Gain)->GetStringField(TEXT("userParam")),
+				static_cast<float>((*Gain)->GetNumberField(TEXT("default"))), Lines);
+			UE_LOG(LogLiveFireArt, Display, TEXT("%s: brightness bound on %d volume renderer(s)"), *Name, Bound);
+			if (Bound == 0)
+			{
+				UE_LOG(LogLiveFireArt, Error, TEXT("%s: no volume renderer to bind the brightness on"), *Name);
+				++Failures;
+			}
+			Changed += Bound;
+		}
 		LiveFireArtDumpStore(System->GetExposedParameters(), TEXT("User parameters"), Lines);
 		for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
 		{
@@ -289,5 +465,6 @@ int32 ULiveFireArtCommandlet::Main(const FString& Params)
 		}
 		UE_LOG(LogLiveFireArt, Display, TEXT("%s: %d constant(s) changed, %d emitter(s)"), *Name, Changed, System->GetEmitterHandles().Num());
 	}
+	LiveFireArtTreeChar(Failures);
 	return Failures > 0 ? 1 : 0;
 }
