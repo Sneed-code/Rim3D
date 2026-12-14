@@ -1,0 +1,61 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "stuffing_wool"
+ ],
+ "parts": [
+  {
+   "class": "soft",
+   "tint": [
+    0.1266,
+    0.0617,
+    0.0466
+   ],
+   "metal": 0.0,
+   "rough": 0.909,
+   "sizeM": 2.9,
+   "pieces": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|soft|64463d",
+   "sizeCm": 89.72,
+   "small": false,
+   "triangles": 3416
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|soft|64463d",
+   "sizeCm": 89.8,
+   "small": false,
+   "triangles": 3388
+  },
+  {
+   "part": 0,
+   "cell": 2,
+   "bone": "P00_C02|soft|64463d",
+   "sizeCm": 139.86,
+   "small": false,
+   "triangles": 1720
+  }
+ ],
+ "thresholds": {
+  "soft": 150000.0
+ },
+ "density": {
+  "soft": 120
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_RugRunner",
+ "def": "RugRunner",
+ "srcHash": "4ffdf8e593e194f4d23c0eb0f1816670",
+ "rulesHash": "069de60e8fec85f5"
+}

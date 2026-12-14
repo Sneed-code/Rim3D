@@ -1,0 +1,264 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "plastic_black",
+  "wood_grain_rough"
+ ],
+ "parts": [
+  {
+   "class": "wood",
+   "tint": [
+    0.0279,
+    0.0202,
+    0.0176
+   ],
+   "metal": 0.006,
+   "rough": 0.448,
+   "sizeM": 0.842,
+   "pieces": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "class": "plastic",
+   "tint": [
+    0.0172,
+    0.017,
+    0.0167
+   ],
+   "metal": 0.006,
+   "rough": 0.314,
+   "sizeM": 0.097,
+   "pieces": [
+    5,
+    6
+   ]
+  },
+  {
+   "class": "plastic",
+   "tint": [
+    0.0172,
+    0.017,
+    0.0167
+   ],
+   "metal": 0.006,
+   "rough": 0.314,
+   "sizeM": 0.097,
+   "pieces": [
+    7,
+    8
+   ]
+  },
+  {
+   "class": "wood",
+   "tint": [
+    0.052,
+    0.0319,
+    0.0227
+   ],
+   "metal": 0.004,
+   "rough": 0.546,
+   "sizeM": 0.885,
+   "pieces": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  {
+   "class": "plastic",
+   "tint": [
+    0.0172,
+    0.017,
+    0.0167
+   ],
+   "metal": 0.006,
+   "rough": 0.314,
+   "sizeM": 0.097,
+   "pieces": [
+    14,
+    15
+   ]
+  },
+  {
+   "class": "plastic",
+   "tint": [
+    0.0172,
+    0.017,
+    0.0167
+   ],
+   "metal": 0.006,
+   "rough": 0.314,
+   "sizeM": 0.097,
+   "pieces": [
+    16,
+    17
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|wood|2f2724",
+   "sizeCm": 37.89,
+   "small": false,
+   "triangles": 333
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|wood|2f2724",
+   "sizeCm": 83.9,
+   "small": false,
+   "triangles": 352
+  },
+  {
+   "part": 0,
+   "cell": 2,
+   "bone": "P00_C02|wood|2f2724",
+   "sizeCm": 71.25,
+   "small": false,
+   "triangles": 476
+  },
+  {
+   "part": 0,
+   "cell": 3,
+   "bone": "P00_C03|wood|2f2724",
+   "sizeCm": 73.04,
+   "small": false,
+   "triangles": 637
+  },
+  {
+   "part": 0,
+   "cell": 4,
+   "bone": "P00_C04|wood|2f2724",
+   "sizeCm": 32.32,
+   "small": false,
+   "triangles": 324
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 308
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|plastic|232323",
+   "sizeCm": 9.15,
+   "small": false,
+   "triangles": 308
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 250
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 254
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|wood|40322a",
+   "sizeCm": 86.07,
+   "small": false,
+   "triangles": 1195
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|wood|40322a",
+   "sizeCm": 87.06,
+   "small": false,
+   "triangles": 558
+  },
+  {
+   "part": 3,
+   "cell": 2,
+   "bone": "P03_C02|wood|40322a",
+   "sizeCm": 88.38,
+   "small": false,
+   "triangles": 1118
+  },
+  {
+   "part": 3,
+   "cell": 3,
+   "bone": "P03_C03|wood|40322a",
+   "sizeCm": 86.78,
+   "small": false,
+   "triangles": 828
+  },
+  {
+   "part": 3,
+   "cell": 4,
+   "bone": "P03_C04|wood|40322a",
+   "sizeCm": 88.46,
+   "small": false,
+   "triangles": 515
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 252
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 256
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 228
+  },
+  {
+   "part": 5,
+   "cell": 1,
+   "bone": "P05_C01|plastic|232323",
+   "sizeCm": 9.75,
+   "small": false,
+   "triangles": 224
+  }
+ ],
+ "thresholds": {
+  "plastic": 225000.0,
+  "wood": 250000.0
+ },
+ "density": {
+  "plastic": 1100,
+  "wood": 650
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_Ottoman",
+ "def": "Ottoman",
+ "srcHash": "247cddcf4b3182061aa8b9d862915465",
+ "rulesHash": "069de60e8fec85f5"
+}

@@ -1,0 +1,243 @@
+{
+ "outerSlots": 2,
+ "insides": [
+  "circuit_board",
+  "carbon_weave"
+ ],
+ "parts": [
+  {
+   "class": "hightech",
+   "tint": [
+    0.0626,
+    0.0463,
+    0.0406
+   ],
+   "metal": 0.004,
+   "rough": 0.422,
+   "sizeM": 0.331,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.2965,
+    0.3005,
+    0.3085
+   ],
+   "metal": 0.003,
+   "rough": 0.554,
+   "sizeM": 0.34,
+   "pieces": [
+    2,
+    3
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.1098,
+    0.0967,
+    0.092
+   ],
+   "metal": 0.005,
+   "rough": 0.512,
+   "sizeM": 0.43,
+   "pieces": [
+    4,
+    5
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.3049,
+    0.2698,
+    0.2129
+   ],
+   "metal": 0.002,
+   "rough": 0.315,
+   "sizeM": 0.091,
+   "pieces": [
+    6
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0629,
+    0.0463,
+    0.0403
+   ],
+   "metal": 0.005,
+   "rough": 0.425,
+   "sizeM": 0.331,
+   "pieces": [
+    7,
+    8
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0605,
+    0.0445,
+    0.0392
+   ],
+   "metal": 0.005,
+   "rough": 0.422,
+   "sizeM": 0.375,
+   "pieces": [
+    9,
+    10
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0623,
+    0.0467,
+    0.0412
+   ],
+   "metal": 0.005,
+   "rough": 0.437,
+   "sizeM": 0.209,
+   "pieces": [
+    11
+   ]
+  },
+  {
+   "class": "hightech",
+   "tint": [
+    0.0632,
+    0.0449,
+    0.0384
+   ],
+   "metal": 0.005,
+   "rough": 0.459,
+   "sizeM": 0.209,
+   "pieces": [
+    12
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|hightech|473d39",
+   "sizeCm": 17.73,
+   "small": false,
+   "triangles": 224
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|hightech|473d39",
+   "sizeCm": 15.43,
+   "small": false,
+   "triangles": 208
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|hightech|949597",
+   "sizeCm": 19.39,
+   "small": false,
+   "triangles": 642
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|hightech|949597",
+   "sizeCm": 22.06,
+   "small": false,
+   "triangles": 642
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|hightech|5d5856",
+   "sizeCm": 20.81,
+   "small": false,
+   "triangles": 600
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|hightech|5d5856",
+   "sizeCm": 32.46,
+   "small": false,
+   "triangles": 980
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|hightech|968e7f",
+   "sizeCm": 9.11,
+   "small": false,
+   "triangles": 318
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|hightech|473d39",
+   "sizeCm": 10.06,
+   "small": false,
+   "triangles": 196
+  },
+  {
+   "part": 4,
+   "cell": 1,
+   "bone": "P04_C01|hightech|473d39",
+   "sizeCm": 24.08,
+   "small": false,
+   "triangles": 212
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|hightech|463c38",
+   "sizeCm": 22.35,
+   "small": false,
+   "triangles": 348
+  },
+  {
+   "part": 5,
+   "cell": 1,
+   "bone": "P05_C01|hightech|463c38",
+   "sizeCm": 26.58,
+   "small": false,
+   "triangles": 348
+  },
+  {
+   "part": 6,
+   "cell": 0,
+   "bone": "P06_C00|hightech|473d39",
+   "sizeCm": 20.89,
+   "small": false,
+   "triangles": 536
+  },
+  {
+   "part": 7,
+   "cell": 0,
+   "bone": "P07_C00|hightech|473c37",
+   "sizeCm": 20.89,
+   "small": false,
+   "triangles": 536
+  }
+ ],
+ "thresholds": {
+  "hightech": 625000.0
+ },
+ "density": {
+  "hightech": 1500
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WallLamp",
+ "def": "WallLamp",
+ "srcHash": "ee444ba2bc753020109a7e26419947e7",
+ "rulesHash": "069de60e8fec85f5"
+}

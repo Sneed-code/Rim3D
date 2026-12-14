@@ -1,0 +1,121 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "wood_grain_mid"
+ ],
+ "parts": [
+  {
+   "class": "wood",
+   "tint": [
+    0.012,
+    0.0058,
+    0.0029
+   ],
+   "metal": 0.004,
+   "rough": 0.539,
+   "sizeM": 1.807,
+   "pieces": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "class": "soft",
+   "tint": [
+    0.0056,
+    0.0051,
+    0.003
+   ],
+   "metal": 0.003,
+   "rough": 0.682,
+   "sizeM": 1.416,
+   "pieces": [
+    5,
+    6,
+    7
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|wood|1d110a",
+   "sizeCm": 160.88,
+   "small": false,
+   "triangles": 882
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|wood|1d110a",
+   "sizeCm": 177.87,
+   "small": false,
+   "triangles": 765
+  },
+  {
+   "part": 0,
+   "cell": 2,
+   "bone": "P00_C02|wood|1d110a",
+   "sizeCm": 180.72,
+   "small": false,
+   "triangles": 1273
+  },
+  {
+   "part": 0,
+   "cell": 3,
+   "bone": "P00_C03|wood|1d110a",
+   "sizeCm": 177.76,
+   "small": false,
+   "triangles": 335
+  },
+  {
+   "part": 0,
+   "cell": 4,
+   "bone": "P00_C04|wood|1d110a",
+   "sizeCm": 157.2,
+   "small": false,
+   "triangles": 613
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|soft|11100a",
+   "sizeCm": 61.1,
+   "small": false,
+   "triangles": 238
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|soft|11100a",
+   "sizeCm": 66.76,
+   "small": false,
+   "triangles": 249
+  },
+  {
+   "part": 1,
+   "cell": 2,
+   "bone": "P01_C02|soft|11100a",
+   "sizeCm": 52.75,
+   "small": false,
+   "triangles": 155
+  }
+ ],
+ "thresholds": {
+  "soft": 150000.0,
+  "wood": 250000.0
+ },
+ "density": {
+  "soft": 120,
+  "wood": 650
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_Couch",
+ "def": "Couch",
+ "srcHash": "8d37dc717b5f2ece430c7029d2cf57c9",
+ "rulesHash": "069de60e8fec85f5"
+}

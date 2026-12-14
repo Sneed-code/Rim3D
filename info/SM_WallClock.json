@@ -1,0 +1,183 @@
+{
+ "outerSlots": 2,
+ "insides": [
+  "plastic_white",
+  "plastic_black"
+ ],
+ "parts": [
+  {
+   "class": "plastic",
+   "tint": [
+    0.718,
+    0.718,
+    0.718
+   ],
+   "metal": 0.0,
+   "rough": 0.49,
+   "sizeM": 0.284,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2307,
+    0.2675,
+    0.312
+   ],
+   "metal": 0.568,
+   "rough": 0.347,
+   "sizeM": 0.089,
+   "pieces": [
+    2
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.3237,
+    0.3183,
+    0.3669
+   ],
+   "metal": 0.71,
+   "rough": 0.385,
+   "sizeM": 0.161,
+   "pieces": [
+    3
+   ]
+  },
+  {
+   "class": "plastic",
+   "tint": [
+    0.014,
+    0.0139,
+    0.0139
+   ],
+   "metal": 0.003,
+   "rough": 0.263,
+   "sizeM": 0.317,
+   "pieces": [
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.4431,
+    0.4887,
+    0.5343
+   ],
+   "metal": 0.561,
+   "rough": 0.233,
+   "sizeM": 0.32,
+   "pieces": [
+    7
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2278,
+    0.285,
+    0.3283
+   ],
+   "metal": 0.582,
+   "rough": 0.321,
+   "sizeM": 0.118,
+   "pieces": [
+    8
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|plastic|dcdcdc",
+   "sizeCm": 28.44,
+   "small": false,
+   "triangles": 48
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|plastic|dcdcdc",
+   "sizeCm": 22.93,
+   "small": false,
+   "triangles": 40
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|848d98",
+   "sizeCm": 8.88,
+   "small": true,
+   "triangles": 10
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|metal|9a99a3",
+   "sizeCm": 16.13,
+   "small": false,
+   "triangles": 226
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|plastic|1f1f1f",
+   "sizeCm": 30.71,
+   "small": false,
+   "triangles": 272
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|plastic|1f1f1f",
+   "sizeCm": 26.77,
+   "small": false,
+   "triangles": 76
+  },
+  {
+   "part": 3,
+   "cell": 2,
+   "bone": "P03_C02|plastic|1f1f1f",
+   "sizeCm": 29.73,
+   "small": false,
+   "triangles": 632
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|metal|b2bac1",
+   "sizeCm": 32.05,
+   "small": false,
+   "triangles": 2672
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|metal|83919b",
+   "sizeCm": 11.79,
+   "small": false,
+   "triangles": 10
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0,
+  "plastic": 225000.0
+ },
+ "density": {
+  "metal": 2200,
+  "plastic": 1100
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WallClock",
+ "def": "WallClock",
+ "srcHash": "a3cc29dcb591601dbd3b9346280fa8de",
+ "rulesHash": "069de60e8fec85f5"
+}

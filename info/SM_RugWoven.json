@@ -1,0 +1,61 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "stuffing_wool"
+ ],
+ "parts": [
+  {
+   "class": "soft",
+   "tint": [
+    0.1819,
+    0.1213,
+    0.0869
+   ],
+   "metal": 0.0,
+   "rough": 0.895,
+   "sizeM": 2.9,
+   "pieces": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|soft|766253",
+   "sizeCm": 189.82,
+   "small": false,
+   "triangles": 4342
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|soft|766253",
+   "sizeCm": 189.54,
+   "small": false,
+   "triangles": 2758
+  },
+  {
+   "part": 0,
+   "cell": 2,
+   "bone": "P00_C02|soft|766253",
+   "sizeCm": 224.34,
+   "small": false,
+   "triangles": 2352
+  }
+ ],
+ "thresholds": {
+  "soft": 150000.0
+ },
+ "density": {
+  "soft": 120
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_RugWoven",
+ "def": "RugWoven",
+ "srcHash": "7b4f27601255ca37b8682a0c744e2b74",
+ "rulesHash": "069de60e8fec85f5"
+}

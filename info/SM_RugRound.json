@@ -1,0 +1,61 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "stuffing_wool"
+ ],
+ "parts": [
+  {
+   "class": "soft",
+   "tint": [
+    0.1891,
+    0.1239,
+    0.0622
+   ],
+   "metal": 0.0,
+   "rough": 0.932,
+   "sizeM": 1.9,
+   "pieces": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|soft|786347",
+   "sizeCm": 178.81,
+   "small": false,
+   "triangles": 6900
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|soft|786347",
+   "sizeCm": 134.28,
+   "small": false,
+   "triangles": 2380
+  },
+  {
+   "part": 0,
+   "cell": 2,
+   "bone": "P00_C02|soft|786347",
+   "sizeCm": 125.36,
+   "small": false,
+   "triangles": 2734
+  }
+ ],
+ "thresholds": {
+  "soft": 150000.0
+ },
+ "density": {
+  "soft": 120
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_RugRound",
+ "def": "RugRound",
+ "srcHash": "91e2977b08e3996ebe1886b3aed7f801",
+ "rulesHash": "069de60e8fec85f5"
+}

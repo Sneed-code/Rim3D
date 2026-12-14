@@ -1,0 +1,52 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "circuit_board"
+ ],
+ "parts": [
+  {
+   "class": "hightech",
+   "tint": [
+    0.0364,
+    0.0293,
+    0.0247
+   ],
+   "metal": 0.331,
+   "rough": 0.726,
+   "sizeM": 0.459,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|hightech|36302c",
+   "sizeCm": 35.74,
+   "small": false,
+   "triangles": 7720
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|hightech|36302c",
+   "sizeCm": 14.21,
+   "small": false,
+   "triangles": 4552
+  }
+ ],
+ "thresholds": {
+  "hightech": 625000.0
+ },
+ "density": {
+  "hightech": 1500
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WallTorchLamp",
+ "def": "WallTorchLamp",
+ "srcHash": "10de424fdcc8b0146784e7a31be56d7f",
+ "rulesHash": "069de60e8fec85f5"
+}

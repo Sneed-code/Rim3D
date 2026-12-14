@@ -1,0 +1,63 @@
+{
+ "outerSlots": 2,
+ "insides": [],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.3239,
+    0.3225,
+    0.2908
+   ],
+   "metal": 0.4,
+   "rough": 0.4,
+   "sizeM": 0.539,
+   "pieces": []
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.1416,
+    0.0886,
+    0.0345
+   ],
+   "metal": 0.531,
+   "rough": 0.531,
+   "sizeM": 0.603,
+   "pieces": [
+    0,
+    1
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|695434",
+   "sizeCm": 60.3,
+   "small": false,
+   "triangles": 730
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|metal|695434",
+   "sizeCm": 48.08,
+   "small": false,
+   "triangles": 424
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "dropped": 1,
+ "name": "SM_PaintingFancyA",
+ "def": "PaintingFancyA",
+ "srcHash": "3b5ebd76fdf0182612150e0d08bbad73",
+ "rulesHash": "069de60e8fec85f5"
+}

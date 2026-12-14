@@ -1,0 +1,181 @@
+{
+ "outerSlots": 1,
+ "insides": [
+  "steel_torn",
+  "steel_brushed"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.1559,
+    0.1559,
+    0.1559
+   ],
+   "metal": 0.005,
+   "rough": 0.298,
+   "sizeM": 0.691,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2471,
+    0.155,
+    0.0682
+   ],
+   "metal": 0.991,
+   "rough": 0.547,
+   "sizeM": 0.097,
+   "pieces": [
+    2
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.6918,
+    0.6909,
+    0.6903
+   ],
+   "metal": 0.98,
+   "rough": 0.045,
+   "sizeM": 0.685,
+   "pieces": [
+    3,
+    4
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.3401,
+    0.2136,
+    0.0919
+   ],
+   "metal": 0.989,
+   "rough": 0.476,
+   "sizeM": 0.736,
+   "pieces": [
+    5,
+    6
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2803,
+    0.1768,
+    0.0784
+   ],
+   "metal": 0.984,
+   "rough": 0.528,
+   "sizeM": 0.049,
+   "pieces": [
+    7
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.2565,
+    0.1591,
+    0.0679
+   ],
+   "metal": 0.993,
+   "rough": 0.534,
+   "sizeM": 0.091,
+   "pieces": [
+    8
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 0,
+   "cell": 0,
+   "bone": "P00_C00|metal|6e6e6e",
+   "sizeCm": 69.07,
+   "small": false,
+   "triangles": 108
+  },
+  {
+   "part": 0,
+   "cell": 1,
+   "bone": "P00_C01|metal|6e6e6e",
+   "sizeCm": 68.08,
+   "small": false,
+   "triangles": 88
+  },
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|886e4a",
+   "sizeCm": 9.67,
+   "small": false,
+   "triangles": 1232
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|metal|d9d9d9",
+   "sizeCm": 72.03,
+   "small": false,
+   "triangles": 195
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|metal|d9d9d9",
+   "sizeCm": 72.03,
+   "small": false,
+   "triangles": 227
+  },
+  {
+   "part": 3,
+   "cell": 0,
+   "bone": "P03_C00|metal|9e7f55",
+   "sizeCm": 47.98,
+   "small": false,
+   "triangles": 8273
+  },
+  {
+   "part": 3,
+   "cell": 1,
+   "bone": "P03_C01|metal|9e7f55",
+   "sizeCm": 60.22,
+   "small": false,
+   "triangles": 1796
+  },
+  {
+   "part": 4,
+   "cell": 0,
+   "bone": "P04_C00|metal|90754f",
+   "sizeCm": 4.91,
+   "small": true,
+   "triangles": 2070
+  },
+  {
+   "part": 5,
+   "cell": 0,
+   "bone": "P05_C00|metal|8b6f4a",
+   "sizeCm": 9.1,
+   "small": false,
+   "triangles": 1050
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "name": "SM_WallMirror",
+ "def": "WallMirror",
+ "srcHash": "2ba47e9da6afd0a60ad98e808140cf02",
+ "rulesHash": "069de60e8fec85f5"
+}

@@ -1,0 +1,96 @@
+{
+ "outerSlots": 2,
+ "insides": [
+  "steel_torn"
+ ],
+ "parts": [
+  {
+   "class": "metal",
+   "tint": [
+    0.2531,
+    0.2047,
+    0.1357
+   ],
+   "metal": 0.398,
+   "rough": 0.398,
+   "sizeM": 0.5,
+   "pieces": []
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.3657,
+    0.2209,
+    0.1062
+   ],
+   "metal": 0.553,
+   "rough": 0.553,
+   "sizeM": 0.638,
+   "pieces": [
+    0,
+    1
+   ]
+  },
+  {
+   "class": "metal",
+   "tint": [
+    0.226,
+    0.1301,
+    0.0534
+   ],
+   "metal": 0.525,
+   "rough": 0.525,
+   "sizeM": 0.771,
+   "pieces": [
+    2,
+    3
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "part": 1,
+   "cell": 0,
+   "bone": "P01_C00|metal|a3815c",
+   "sizeCm": 54.06,
+   "small": false,
+   "triangles": 84
+  },
+  {
+   "part": 1,
+   "cell": 1,
+   "bone": "P01_C01|metal|a3815c",
+   "sizeCm": 54.06,
+   "small": false,
+   "triangles": 84
+  },
+  {
+   "part": 2,
+   "cell": 0,
+   "bone": "P02_C00|metal|836541",
+   "sizeCm": 66.06,
+   "small": false,
+   "triangles": 12229
+  },
+  {
+   "part": 2,
+   "cell": 1,
+   "bone": "P02_C01|metal|836541",
+   "sizeCm": 65.75,
+   "small": false,
+   "triangles": 12163
+  }
+ ],
+ "thresholds": {
+  "metal": 1000000.0
+ },
+ "density": {
+  "metal": 2200
+ },
+ "jointThreshold": 125000.0,
+ "dropped": 1,
+ "name": "SM_PaintingFancyB",
+ "def": "PaintingFancyB",
+ "srcHash": "762981253a493673bf23b63b0cabb722",
+ "rulesHash": "069de60e8fec85f5"
+}
