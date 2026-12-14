@@ -72,6 +72,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <string>
 
@@ -275,6 +276,62 @@ bool UColonyHudSubsystem::IsOverseerActive() const
 	UWorld* World = GetWorld();
 	const UOverseerSubsystem* Overseer = World ? World->GetSubsystem<UOverseerSubsystem>() : nullptr;
 	return Overseer && Overseer->IsOverseerActive();
+}
+
+void UColonyHudSubsystem::ToggleGodMode()
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	colony::GodModeCommand Command;
+	Command.action = Bridge->GetSim()->godMode() ? colony::GodModeAction::Off : colony::GodModeAction::On;
+	if (const UProtagonistSubsystem* Protagonist = GetWorld() ? GetWorld()->GetSubsystem<UProtagonistSubsystem>() : nullptr)
+	{
+		Command.pawn = Protagonist->GetControlled();  // none: the sim finds the protagonist
+	}
+	Submit(std::move(Command));
+}
+
+void UColonyHudSubsystem::SpawnGodVehicle(const FString& DefName)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim)
+	{
+		return;
+	}
+	// Beside the one the player steers, else the protagonist.
+	const entt::registry& Reg = Sim->things().registry();
+	colony::Entity Pawn = colony::kNoEntity;
+	if (const UProtagonistSubsystem* Protagonist = GetWorld() ? GetWorld()->GetSubsystem<UProtagonistSubsystem>() : nullptr)
+	{
+		Pawn = Protagonist->GetControlled();
+	}
+	if (!Reg.valid(Pawn) || !Reg.all_of<colony::Position>(Pawn))
+	{
+		Pawn = colony::kNoEntity;
+		for (const auto [PawnId, Row] : Reg.view<const colony::Colonist>().each())
+		{
+			if (Row.protagonist && Reg.all_of<colony::Position>(PawnId))
+			{
+				Pawn = PawnId;
+				break;
+			}
+		}
+	}
+	if (Pawn == colony::kNoEntity)
+	{
+		return;
+	}
+	const colony::Position& At = Reg.get<colony::Position>(Pawn);
+	colony::AircraftCommand Spawn;
+	Spawn.action = colony::AircraftAction::Spawn;
+	Spawn.def = TCHAR_TO_UTF8(*DefName);
+	Spawn.x = At.x + 6.0f;
+	Spawn.y = At.y;
+	Submit(std::move(Spawn));
 }
 
 void UColonyHudSubsystem::Submit(colony::Command Command)
@@ -1245,10 +1302,35 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		}
 		else if (GameMenuPage == 2)
 		{
-			// Developer options: empty for now, a place to test things later (sneed 2026-12-03).
+			// Developer options (sneed 2026-12-03): god mode and, while it is on, vehicles to spawn (docs/design/god-mode.md).
 			ColonyHud::Title(TEXT("Developer options"));
 			ImGui::Separator();
-			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Nothing here yet."));
+			const colony::Sim* DevSim = Bridge.GetSim();
+			const bool bGod = DevSim && DevSim->godMode();
+			if (Row(bGod ? TEXT("God mode: on") : TEXT("God mode: off"), bGod))
+			{
+				ToggleGodMode();
+			}
+			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
+			if (bGod && DevSim)
+			{
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Spawn a vehicle beside you:"));
+				const colony::DefDatabase& DevDefs = DevSim->defs();
+				for (const colony::DefId Id : DevDefs.idsOfKind("Things"))
+				{
+					const colony::Def& Vehicle = DevDefs.get(Id);
+					if (!Vehicle.has("aircraft"))
+					{
+						continue;
+					}
+					ImGui::PushID(static_cast<int>(Id.value));
+					if (Row(*FString(UTF8_TO_TCHAR(Vehicle.label().c_str()))))
+					{
+						SpawnGodVehicle(UTF8_TO_TCHAR(Vehicle.defName().c_str()));
+					}
+					ImGui::PopID();
+				}
+			}
 			ImGui::Separator();
 			if (Row(TEXT("Back")) || bEsc)
 			{
@@ -1298,6 +1380,12 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 					KeyHelp->Set(USimSubsystem::IsKeyHelpShown() ? 0 : 1, ECVF_SetByCode);
 				}
 			}
+			const bool bGodOn = Bridge.GetSim() && Bridge.GetSim()->godMode();
+			if (Row(bGodOn ? TEXT("God mode: on") : TEXT("God mode: off"), bGodOn))
+			{
+				ToggleGodMode();
+			}
+			ColonyHud::Tip(TEXT("For testing: every tech unlocked, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts your research back and takes the weapons away"));
 			if (Row(TEXT("Developer options")))
 			{
 				GameMenuPage = 2;

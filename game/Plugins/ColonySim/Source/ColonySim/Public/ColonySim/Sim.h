@@ -219,6 +219,21 @@ struct ShuttleTrip {
     double seconds = 0.0;
 };
 
+// God mode for testing (sneed 2026-12-14, docs/design/god-mode.md, GodModeCommand): whether it is on, the colony's own
+// research from before it came on (put back when it goes off), and the weapons it gave (taken away then).
+// On a weapon god mode gave (GodModeState::gifts): ids get reused, so only a thing with this is taken back.
+struct GodGift {
+    uint8_t set = 1;
+};
+struct GodModeState {
+    bool on = false;
+    std::string researchCurrent;
+    std::vector<std::string> researchDone;           // sorted
+    std::map<std::string, double> researchProgress;
+    std::vector<Entity> gifts;
+    static constexpr int kBuildSteps = 150;          // a plan builds itself in this many steps: 5 real seconds at 1x
+};
+
 struct OtherMap {
     int tile = -1;
     int64_t madeAt = 0;  // the colony's game second when it was made
@@ -562,6 +577,10 @@ public:
     TravelSystem& travel() { return *travel_; }
     const TravelSystem& travel() const { return *travel_; }
 
+    // God mode for testing (docs/design/god-mode.md).
+    bool godMode() const { return godMode_.on; }
+    const GodModeState& godModeState() const { return godMode_; }
+
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
     const Construction& construction() const { return *construction_; }
@@ -702,6 +721,12 @@ private:
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
+    // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
+    void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
+    void stepGodMode();
+    void godModeGiveWeapons(Entity pawn);
+    void godModeTakeWeapons();
+    bool godModeMake(Entity building, const std::string& recipe, std::string& error);
     bool launchPods(const PodCommand& command, std::string& error);
     void landPods();
     void landFlight(PodFlight& flight);
@@ -847,6 +872,7 @@ private:
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
+    GodModeState godMode_;
 };
 
 }  // namespace colony

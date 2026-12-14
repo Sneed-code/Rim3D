@@ -1412,6 +1412,20 @@ struct MapCommand {
     std::string command;
 };
 
+// God mode for testing (sneed 2026-12-14, docs/design/god-mode.md). On: every research project is done (the colony's own
+// research is kept to come back), the protagonist (`pawn`, or the colony's protagonist when none) gets one of every weapon
+// that fits in its bag, and every plan builds itself in 5 seconds with no materials or builders. Off: the research is as it
+// was and the weapons god mode gave are gone, wherever they are. Make (only while on): one run of `recipe` (a Recipes
+// defName) at work building `building` comes out beside it at once, nothing used up. Fails for Make while off, or a
+// recipe the building can't make.
+enum class GodModeAction : uint8_t { On, Off, Make };
+struct GodModeCommand {
+    GodModeAction action = GodModeAction::On;
+    Entity pawn = kNoEntity;
+    Entity building = kNoEntity;
+    std::string recipe;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1453,7 +1467,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
-                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand>;
+                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.
