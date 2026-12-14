@@ -1,0 +1,1739 @@
+diff --git a/STATUS.md b/STATUS.md
+index b24b6627f..161dfadc5 100644
+--- a/STATUS.md
++++ b/STATUS.md
+@@ -1,6 +1,10 @@
+ # Status
+ 
+-Updated 2026-12-13.
++Updated 2026-12-14.
++
++Hit reactions and footwork (2026-12-14, sim and Unreal, PC smoke pending). Light hits leave swings and
++queued attacks running. A full stagger takes its own step without a second shove. Walking legs follow
++the actual travel during pushes and work approaches. See `body-motion.md` and `smoke-tests.md`.
+ 
+ Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
+ `ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys
+diff --git a/assets/motion_clips.json b/assets/motion_clips.json
+index 5b6199f16..9d252ffbd 100644
+--- a/assets/motion_clips.json
++++ b/assets/motion_clips.json
+@@ -53,13 +53,13 @@
+     {
+       "defName": "Motion_StaggerLeft",
+       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight",
+-      "from": 0.05,
++      "from": 0.066667,
+       "to": 0.9
+     },
+     {
+       "defName": "Motion_StaggerRight",
+       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft",
+-      "from": 0.05,
++      "from": 0.066667,
+       "to": 0.9
+     },
+     {
+@@ -77,14 +77,14 @@
+     {
+       "defName": "Motion_FlinchLeft",
+       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight",
+-      "from": 0.05,
+-      "to": 0.35
++      "from": 0.066667,
++      "to": 0.366667
+     },
+     {
+       "defName": "Motion_FlinchRight",
+       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft",
+-      "from": 0.05,
+-      "to": 0.35
++      "from": 0.066667,
++      "to": 0.366667
+     },
+     {
+       "defName": "Motion_KnockdownBack",
+diff --git a/data/defs/MotionClips/MotionClips.json b/data/defs/MotionClips/MotionClips.json
+index ff26cc02e..e82e459b0 100644
+--- a/data/defs/MotionClips/MotionClips.json
++++ b/data/defs/MotionClips/MotionClips.json
+@@ -23,10 +23,10 @@
+   {"defName": "Motion_StaggerForward", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromBack", "from": 0, "seconds": 0.75,
+    "source": "measured by -run=MotionClips from the animation",
+    "root": [[0,0,0],[0.0207,-0.0056,0],[0.0572,0.0053,0],[0.111,0.0375,0],[0.1581,0.0539,0],[0.2064,0.0593,0],[0.2603,0.0608,0],[0.3186,0.0598,0],[0.3793,0.0567,0],[0.4421,0.052,0],[0.5056,0.0444,0],[0.5688,0.0389,0],[0.6309,0.0328,0],[0.6912,0.0264,0],[0.7504,0.0263,0],[0.8087,0.033,0],[0.8665,0.0363,0],[0.9237,0.0379,0],[0.9804,0.038,0],[1.0366,0.0354,0],[1.0918,0.034,0],[1.145,0.0331,0],[1.195,0.0323,0],[1.2406,0.0315,0]]},
+-  {"defName": "Motion_StaggerLeft", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight", "from": 0.05, "seconds": 0.85,
++  {"defName": "Motion_StaggerLeft", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight", "from": 0.066667, "seconds": 0.833333,
+    "source": "measured by -run=MotionClips from the animation",
+    "root": [[0,0,0],[-0.0029,-0.0196,0],[-0.007,-0.0474,0],[-0.0129,-0.0821,0],[-0.0223,-0.1217,0],[-0.0273,-0.1668,0],[-0.0265,-0.2195,0],[-0.0212,-0.2784,0],[-0.0145,-0.3391,0],[-0.0092,-0.3956,0],[-0.0045,-0.4392,0],[-0.0086,-0.4853,0],[-0.0192,-0.5248,0],[-0.0306,-0.5549,0],[-0.0413,-0.585,0],[-0.0532,-0.6164,0],[-0.0635,-0.651,0],[-0.0746,-0.6897,0],[-0.0856,-0.7312,0],[-0.096,-0.7752,0],[-0.1028,-0.8166,0],[-0.1083,-0.8452,0],[-0.1124,-0.865,0],[-0.115,-0.8789,0],[-0.1162,-0.8884,0],[-0.1169,-0.8957,0]]},
+-  {"defName": "Motion_StaggerRight", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft", "from": 0.05, "seconds": 0.85,
++  {"defName": "Motion_StaggerRight", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft", "from": 0.066667, "seconds": 0.833333,
+    "source": "measured by -run=MotionClips from the animation",
+    "root": [[0,0,0],[0.0038,0.0324,0],[0.007,0.0725,0],[0.0082,0.1193,0],[0.0075,0.1693,0],[0.0059,0.2183,0],[0.0036,0.2638,0],[-0.002,0.3046,0],[-0.0119,0.3493,0],[-0.025,0.3989,0],[-0.0343,0.4513,0],[-0.0403,0.5044,0],[-0.0452,0.5565,0],[-0.0543,0.6059,0],[-0.0651,0.6533,0],[-0.0761,0.6988,0],[-0.0804,0.7409,0],[-0.0808,0.7783,0],[-0.078,0.8119,0],[-0.0761,0.8428,0],[-0.0744,0.8726,0],[-0.0725,0.9,0],[-0.0705,0.9253,0],[-0.0685,0.9483,0],[-0.0664,0.9693,0],[-0.0639,0.9883,0]]},
+   {"defName": "Motion_FlinchBack", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromFront", "from": 0.1, "seconds": 0.3,
+@@ -35,10 +35,10 @@
+   {"defName": "Motion_FlinchForward", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromBack", "from": 0, "seconds": 0.3,
+    "source": "measured by -run=MotionClips from the animation",
+    "root": [[0,0,0],[0.0207,-0.0056,0],[0.0572,0.0053,0],[0.111,0.0375,0],[0.1581,0.0539,0],[0.2064,0.0593,0],[0.2603,0.0608,0],[0.3186,0.0598,0],[0.3793,0.0567,0],[0.4421,0.052,0]]},
+-  {"defName": "Motion_FlinchLeft", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight", "from": 0.05, "seconds": 0.3,
++  {"defName": "Motion_FlinchLeft", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight", "from": 0.066667, "seconds": 0.3,
+    "source": "measured by -run=MotionClips from the animation",
+    "root": [[0,0,0],[-0.0029,-0.0196,0],[-0.007,-0.0474,0],[-0.0129,-0.0821,0],[-0.0223,-0.1217,0],[-0.0273,-0.1668,0],[-0.0265,-0.2195,0],[-0.0212,-0.2784,0],[-0.0145,-0.3391,0],[-0.0092,-0.3956,0]]},
+-  {"defName": "Motion_FlinchRight", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft", "from": 0.05, "seconds": 0.3,
++  {"defName": "Motion_FlinchRight", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft", "from": 0.066667, "seconds": 0.3,
+    "source": "measured by -run=MotionClips from the animation",
+    "root": [[0,0,0],[0.0038,0.0324,0],[0.007,0.0725,0],[0.0082,0.1193,0],[0.0075,0.1693,0],[0.0059,0.2183,0],[0.0036,0.2638,0],[-0.002,0.3046,0],[-0.0119,0.3493,0],[-0.025,0.3989,0]]},
+   {"defName": "Motion_KnockdownBack", "kind": "Clip", "anim": "Mixamo/Magic/A_ProMagicStandingReactDeathBackward", "from": 0.2, "seconds": 2.5, "keepWhenDown": true,
+diff --git a/docs/design/body-motion.md b/docs/design/body-motion.md
+index 11b0cfaf7..242721c1d 100644
+--- a/docs/design/body-motion.md
++++ b/docs/design/body-motion.md
+@@ -210,6 +210,28 @@ one in the tests:
+   `Pawns.LandBlendIn` (0.15 s, was 0.08); a parkour move's leftover warp eases out over `Pawns.TraverseEaseOut` (0.12 s,
+   was 0.06). The jump smoke had played the standing landing for its run and sprint: a colonist stood in the run line.
+ 
++## Being hit while moving (2026-12-14)
++
++An ordinary hit leaves both animation clocks running. The hit layer adds the directional lean at the waist after
++settling, so it works over a swing without rotating the planted legs. The struck part still recoils separately.
++A small cosmetic reaction starts easing away after 0.25 s. A shot during a swing never starts a competing
++montage. The longer stagger on a poise or guard break uses the measured whole-body step. Left and right trims
++start on sample 2, matching the path the commandlet measured. Previously they started half a frame early.
++
++Walking legs also carry extra distance under an advancing cut, a running blow, the drag after a thrust and a
++pull into an execution. The body stays under sim control. A handover between slots blends from the current time
++even when both play the same clip. The execution hold and the pause on the blade remain deliberate.
++
++The ragdoll side is checked once on entering a get-up. The three-second freshness limit no longer changes the
++animation partway through a 4.2 s wake-up. A different get-up has a different path. From 40% to 70% through
++the rise, ease into the difference between their remaining paths. The feet can finish on the selected side's
++own steps. The offset reaches zero at the end, so the body finishes at the sim position.
++
++A work pose gives way when pushed or walking. Most work and chair approaches already use the normal path
++right up to arrival. Hands-on work skips walking because the player is already in reach. Hands-on sleep puts
++the sim in the reserved bed immediately for the night skip. If visible, the drawn pawn walks the gap at
++1.8 m/s before lying down. A carried body is already off its feet and still follows the carrier.
++
+ ## What the tests guard
+ 
+ `BodyMotionTests.cpp`: a clip takes the body exactly along its path and for ten seconds afterwards nothing brings it
+@@ -235,7 +257,7 @@ Unreal (`ASimPawnActor::UpdateMotionClip`): plays the clip as a montage at the s
+ back by the drawn pelvis's own travel (read from the animation, times the montage's blend weight), so the hips sit on
+ the sim position through blend-in and blend-out. The set-back reads the montage's moment and weight as they are when
+ the pawns update (after the bodies' animation has moved on for the frame), which is what that frame draws. A clip that
+-falls behind the sim's moment (a hit-stop froze it) plays faster until it is back, so an attack's blow still lands on
++falls behind the sim after an execution hold plays faster until it is back, so an attack's blow still lands on
+ its step. The actor keeps the sim's facing while a clip plays. The smoke test `motion` (`tools\smoke.ps1 -Test
+ motion`) reads pelvis against actor at the end of every frame, as drawn (its own tick runs before the pawns'): within
+ 1 cm while a clip plays; in the 0.3 s after, up to about 10 cm, which is the pawn's walk pose as it turns back to its
+diff --git a/docs/design/fights.md b/docs/design/fights.md
+index a5e0bddfc..c899dfc86 100644
+--- a/docs/design/fights.md
++++ b/docs/design/fights.md
+@@ -100,7 +100,8 @@ try the left mouse button, R, C, Z and E once.
+ - **Sounds.** None yet (nothing in Stage 1 has sound).
+ - **Decals on the ground are flat**, round and one colour; wounds don't change with the hurt body part,
+   and bodies don't show their wounds after the decal cap.
+-- **Hit reactions** are a lean, not an animation; pawns hit while walking keep walking.
++- **Hit reactions** add a bend at the waist and a kick to the struck part. A partial upper-body clip can
++  play over walking legs, and an active swing keeps playing underneath the bend and kick.
+ - **Dead pawns** stay as ragdolls for as long as the sim keeps them; corpse removal is a later task.
+ - **MetaHuman ragdolls** go through the leader pose (the hidden mannequin simulates); strand hair and
+   clothes follow it but have not been looked at closely.
+diff --git a/docs/design/gait.md b/docs/design/gait.md
+index 006e2fa82..37f3ffe5f 100644
+--- a/docs/design/gait.md
++++ b/docs/design/gait.md
+@@ -54,14 +54,16 @@ The legs walk below `aiWalkBelow` (2.6 m/s) and run above it, unless sprinting.
+ ## Footwork on screen
+ 
+ - **The legs follow the gait.** Motion matching searches only the gait's databases (`PawnGaitOfName`: walk, run or sprint
+-  loops and stops) and never keeps a clip of another gait (`PawnMotionClipBanned`). The play rate follows the body's real
+-  speed so planted feet don't slide, up to 1.8 times for running and sprinting (`PawnMotionMatchRateMaxFast`; the
+-  sample's run and sprint clips are slower than 6.4 and 9.7 m/s), with the walking foot locks as before.
++  loops and stops) and never keeps a clip of another gait (`PawnMotionClipBanned`). For a repeating stride, the play rate is the actual ground speed divided by the
++  animation's root distance per second scaled by the pawn's height, clamped to 0.25?2.5 times. Ground speed comes from the actor's horizontal
++  displacement after smoothing, divided by elapsed game time. That covers strafing, backing up and separation
++  from other fighters even when the mover reports zero. Starts and stops still use motion matching. During
++  a push the legs respond faster and follow the push instead of a route the pawn was following before the hit.
+ - **The top acts on its own.** Holding a weapon, a raised shield or block and swings play on the upper body over the
+   gait's legs (docs/design/body-motion.md "Upper-body clips"), so the guard stays up through a walk and the sword stays
+   down through a sprint.
+ - **Attack steps, dives and pushes** move the whole body in the sim with collision sweeps ([body-motion.md](body-motion.md)),
+-  never through anyone; the legs play the clip's own steps and blend back into the gait after.
++  never through anyone; a full stagger plays its own steps. Added travel uses the gait underneath the upper body.
+ 
+ ## Crouching (C)
+ 
+diff --git a/docs/design/melee-draw.md b/docs/design/melee-draw.md
+index 88b6c88a6..64560f3d8 100644
+--- a/docs/design/melee-draw.md
++++ b/docs/design/melee-draw.md
+@@ -44,14 +44,13 @@ of a second.
+ 
+ | Sim says (`MeleeHit.message`) | On screen |
+ | --- | --- |
+-| `hit` | blood spray and wound decals at the sim's hit point, the struck pawn flinches (the U11 lean, stronger for more damage), the hit marker flashes for the player, **hit-stop** |
+-| `deflected` | sparks, a small flinch, a short hit-stop |
+-| `blocked` | sparks where the blow met the weapon, the blocker staggers, a longer hit-stop |
++| `hit` | blood spray and wound decals at the sim's hit point, the struck pawn flinches (the U11 lean, stronger for more damage), the hit marker flashes for the player |
++| `deflected` | sparks, a small flinch |
++| `blocked` | sparks where the blow met the weapon, the blocker gives ground |
+ | `dodged`, `missed` | nothing (a miss that hit a building makes chips and sparks) |
+ 
+-**Hit-stop**: for 0.05 s plus 0.004 s a point of damage (0.12 s at most; 0.04 s deflected, 0.08 s blocked)
+-of *real* time both pawns freeze: the swing clock, the animation and the flinch hold, and then go on. It does
+-not stop the sim, and it is skipped while the game is paused.
++Normal hits, blocks and deflections leave both animations running. Only the execution keeps its
++0.192 s picture hold. The sim times the riposte hold separately.
+ 
+ ## Blocks and dodges
+ 
+@@ -110,9 +109,10 @@ protagonist:
+ 6. `swing_windup`: an enemy one metre ahead; the swing key picks it as the target; the game stops near the top
+    of the wind-up: the blade is above 135 cm and the body leans back.
+ 7. `swing_blow`: the game stops just after the hit moment: the blade is low and forward, the body leans forward,
+-   hit-stop is on both pawns, there is blood and the struck pawn flinched.
++   there is blood and the struck pawn flinched. Neither pawn has a hit-stop. Then `swing_follow` lets the same
++   attack play through recovery and checks the montage against its expected end.
+ 8. `swing_flow`: nine seconds of swings at normal speed: every blow is on the picture within 2.5 steps of the
+-   sim's hit moment, every hit has a hit-stop, blood and a flinch, the body bends 20 degrees or more.
++   sim's hit moment, every hit has blood and a flinch without a hit-stop, the body bends 20 degrees or more.
+ 9. `block`: the right mouse button: the blade is across the chest (y near 0, turned 90 degrees) and the sim
+    reported the raised weapon.
+ 10. `duel`: two fighters with a club and a gladius (Melee 20) swing, sidestep and block at three times speed for
+diff --git a/docs/design/smoke-tests.md b/docs/design/smoke-tests.md
+index adb9c206f..c096bd0e1 100644
+--- a/docs/design/smoke-tests.md
++++ b/docs/design/smoke-tests.md
+@@ -55,7 +55,7 @@ subsystem is missing, it runs past `-SmokeTimeout` (default 300 s), or the game
+ | `fights` | Fights on screen (U11, [fights.md](fights.md)): E picks up a gun and the placeholder gun shows at the chest, C crouches; the crosshair finds a pawn's chest through the sim's own trace; the trigger is held for 14 s on a pawn 12 m away: every shot has a muzzle flash and a tracer, bullets make impacts, one hits and the pawn flinches and gets a wound decal and blood on the ground, the player sees a hit marker, R reloads, and every hit lies within 5 cm of the pawn's hitboxes; a shot frozen with its tracer in the air and a hit frozen with blood in the air (screenshots); the hitbox debug view over the pawns, checked against the drawn body; a pawn with 400 damage to the torso becomes a ragdoll and lies low near where it fell, and downed pawns are limp while pawns that are up are not; a firefight of four colonists against four raiders in the open. Needs the decal material the `FightMaterials` commandlet makes (below). About 90 s. |
+ | `perf` | Performance check (G3, [perf-check.md](perf-check.md)), meant for `-Packaged`: the `simrun --perf` colony on a 1 km map (30 colonists, 300 tame and about 280 wild animals) run ahead to 07:00, then at 3x from the overseer camera at 2560 x 1440 (offscreen, set by `r.SetRes`): the usual view, close up, zoomed right out, a grass fire, rain, about 40 pirates walking in, and the fight against the armed colonists. Each phase adds p99 and worst frame, frames over 33 ms, the sim's ms a step and a frame, its dearest systems and the frames that ran the hourly plant pass; a frame profile goes to `Saved/Profiling/CSV`. Fails if the fire or the raid does not happen. Screenshots are taken in the warm-up (a 1440p one costs a 400 ms frame). About 5 minutes. |
+ | `levels` | Upper floors on screen (U17, [levels-draw.md](levels-draw.md)): a flat Crashlanded map run on to 10:00; a walled house with a door and stairs north of the protagonist, then an upper floor and landing (86 cells: none over the stairs, which poke a hole in the ceiling), a wall, wood, a ladder and a colonist upstairs; the floor mesh's top at the sim's floor height, the level 1 instances, the ladder's link; the overseer looking at level 1 (a click lands on the floor's cell) and, after Page Down, at the ground (level 1's floor, buildings and colonist hidden, the click lands on the ground); direct mode: the protagonist walks to the foot of the stairs and into them, is paused halfway (drawn 60 to 270 cm up), arrives at the head on level 1, climbs back down, and a view of the ceiling from inside. About 45 s. |
+-| `melee` | Melee and weapon switching on screen (U22, [melee-draw.md](melee-draw.md)): a rifle, revolver and gladius given to the protagonist are drawn (rifle in the hands, the others holstered on the back and the hips); Q switches weapons and both weapons move on the way (one of them stopped at three quarters); the swing key does nothing with a gun in the hands and the fire button nothing with a blade; an enemy one metre ahead is picked as the swing's target, the game stopped near the top of the wind-up (blade raised, body leaning back) and just after the hit moment (blade low, body leaning forward, hit-stop on both pawns, blood, flinch); nine seconds of swings land every blow on the picture within 2.5 steps of the sim's hit moment; the right mouse button holds the blade across the chest; two Melee 20 fighters duel at 3x speed with sidesteps and blocks played on screen. About 70 s. |
++| `melee` | Melee and weapon switching on screen (U22, [melee-draw.md](melee-draw.md)): a rifle, revolver and gladius given to the protagonist are drawn (rifle in the hands, the others holstered on the back and the hips); Q switches weapons and both weapons move on the way (one of them stopped at three quarters); the swing key does nothing with a gun in the hands and the fire button nothing with a blade; an enemy one metre ahead is picked as the swing's target, the game stopped near the top of the wind-up (blade raised, body leaning back) and just after the hit moment (blade low, body leaning forward, blood and a flinch, neither pawn frozen); nine seconds of swings land every blow on the picture within 2.5 steps of the sim's hit moment; the right mouse button holds the blade across the chest; two Melee 20 fighters duel at 3x speed with sidesteps and blocks played on screen. About 70 s. |
+ 
+ | `water` | The water surface (W1, [water.md](water.md)): a seed-42 512 m rainforest map at 10:30, the camera low on the bank of a wide river reach with low banks (plants on the line of sight cleared), then at a lake (the river when the map has none) and from above; each with `Water.Enable 0` (the old flat colour) and 1 for the frame cost; the water subsystem must have built chunks and triangles, and none with `Water.Enable 0`. Then `shallows` (looking down at the bank, the bed must show) and `river_ripples3`; W2: two colonists walk to the river at 3x, one wades back and forth between cells 1 m deep and the other (controlled) swims circles in 3 m; both must be seen wading and swimming, bodies must push the wave simulation and its height field must be non-zero when read back; then `Water.Ripples 0` and `Water.Enable 0` for the cost. Needs `M_Water` and `M_WaterWaveStep` from the WaterArt commandlet. About 105 s. |
+ 
+@@ -90,3 +90,15 @@ setup function that spawns things and places the camera, a warm-up and a measuri
+ branch in `OnWorldBeginPlay`, and report problems with `Fail("...")`. Add a row above. The
+ harness handles screenshots, timings, the JSON, the timeout and the exit code.
+ 
++
++
++## Reaction and slide checks (2026-12-14)
++
++The hurt, fights, duel, motion, melee and handson runs also measure reacting bodies, including opponents.
++The same no-pop limit applies through contact and the next 0.6 s. The foot check follows each forefoot in
++world space while the ankle and ball stay low, with little vertical travel. It never rejects a sample for
++moving fast sideways. A contact of 0.10?0.20 s that drifts over 7 cm at over 45 cm/s fails. The JSON records
++reactionFrames, reactionPopShare, plantedSamples, plantedPeakCmPerSec and fastPlantDriftCm.
++The wobble, fire_at_pawn and swing_follow phases require a measurable plant. Run melee from the beginning.
++After swing_blow, swing_follow resumes that hit with no new input and checks the drawn attack for a rewind,
++a freeze or an early end. Motion covers all four stagger and knockdown directions, plus the existing wake check.
+diff --git a/docs/design/souls-combat.md b/docs/design/souls-combat.md
+index 56f9ca967..234fb1e88 100644
+--- a/docs/design/souls-combat.md
++++ b/docs/design/souls-combat.md
+@@ -158,7 +158,7 @@ melee power). Each hit takes the weapon's `weaponPoise` times the kind's `poise`
+   `doubleBreakSteps`; then `knockdownImmuneSteps` of no knockdowns (no chained knockdowns). Bodies of
+   `noKnockdownBodySize` or more never fall (big creatures stagger only).
+ - **Hyperarmour** (Heavy, Charged, JumpHeavy, GuardCounter): during the windup hits take half poise
+-  (`hyperArmorTaken`) and don't interrupt unless poise breaks.
++  (`hyperArmorTaken`) and leave the blow playing, even if the meter just reached zero (see Reactions and recovery).
+ 
+ ## Guard
+ 
+@@ -316,9 +316,8 @@ hits as you move, a larger area for a more organic attack." Numbers: `SoulsRules
+   the recovery. So the legs do the footwork the clip has, the upper body does the swing, and the extra few centimetres a
+   step are carried, never snapped. The player's grounded attacks no longer stay put (`playerStaysPut` off): they step
+   like everyone else's. A body driven back is moved by the sim the same way: standing or guarding with nothing playing,
+-  a plain eased push (drawn where the sim has it, so the legs step back); in a clip of its own (its swing, a flinch, a
+-  stagger), the push is laid over that clip step by step. The top keeps doing what it was doing: a raised shield stays
+-  up, a swing goes on.
++  a plain eased push. During a swing or flinch the legs walk the push. A full stagger uses only its own step.
++  A raised shield stays up and a swing goes on.
+ - **Never into a body.** The step stops at the target's fighting room (`fightRoom`, plus a bigger body's girth); what it
+   couldn't go is kept, so when the blow drives the target back the attacker follows it in. The clip's own step is held
+   at that room too. A big body (body size over `pushMaxBodySize`, 1.6: an elephant, a rhino, a T-rex, a centipede) isn't
+@@ -588,11 +587,24 @@ two hand strong weapons the sharp / weapon face faces the direction of swing."
+ 
+ Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing
+ in `clipSwings` (forehand, backhand, overhead, rising, thrust, low); attacks without a clip fall back on their kind
+-(`kindSwing`). A blow from in front (`flinchFrontCos`) that does not break poise plays a short upper-body flinch for that
+-swing (`flinchClip`: struck from the left, from the right, crushed down, knocked up, doubled over the gut, folding over the
+-legs) and stuns for `flinchStunSteps` (12, 0.4 s) as a guard stun, so it never opens a riposte; the push-back still moves the feet. A blow that breaks poise plays the
+-whole-body stagger for its swing (`staggerClip`: forehand staggers right, backhand left, the rest back). Blows from the side
+-or behind, hyper-armour wind-ups, rolls and finishers keep the older directional reactions.
++(`kindSwing`). From in front, an idle fighter who keeps poise takes a short upper-body reaction. One step of
++push uses the swing's flinch. Two steps use its larger stagger over walking legs. Both end within the existing
++12-step stun. The legs follow only the shove, so the hips never take a second step back to the old pose.
++Side and rear hits follow their incoming direction.
++
++## Reactions and recovery (2026-12-14)
++
++During a swing or recovery a hit that leaves poise intact only adds a kick to the struck part and a bend at the
++waist. It leaves the attack clock and queued press alone. Hyper armour takes the usual half poise in wind-up.
++If that uses the last poise, the meter stays at zero until the next unprotected hit or normal refill. A real
++knockdown, downing or death still wins. A bullet can slow a fighter without replacing its attack.
++
++A broken guard or poise plays the full travelling stagger. Its own steps supply the push. Another shove on top
++used to move both planted feet 60 or 120 cm. A new stagger clears any unfinished shove and a cancelled swing's
++advance. The pursuit code ignores the speed of the reaction, so it cannot mistake a stagger for someone running
++away and cut the follow-through. A thrust can still drag someone, but a delayed stagger cannot take over a
++surviving swing. On a riposte the caught fighter stops where caught, bends over planted legs for the hold,
++then takes the full step off the blade. A saved hold can resume with its original timing.
+ 
+ ## Still to do
+ 
+diff --git a/game/Plugins/ColonySim/Source/ColonySim/Private/Combat.cpp b/game/Plugins/ColonySim/Source/ColonySim/Private/Combat.cpp
+index 094977ff9..f9ea278b2 100644
+--- a/game/Plugins/ColonySim/Source/ColonySim/Private/Combat.cpp
++++ b/game/Plugins/ColonySim/Source/ColonySim/Private/Combat.cpp
+@@ -3244,7 +3244,15 @@ void CombatSystem::stagger(Entity pawn, const HitFrom& from) {
+     }
+     reg.get_or_emplace<Staggered>(pawn).stepsLeft = model_->staggerSteps;
+     // The blow throws the body back along it, through the world (docs/design/body-motion.md). A roll keeps its own path.
+-    if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn)) {
++    // A bullet can slow a swinging fighter, but must not replace its attack with the short directional flinch.
++    // The hit event still kicks the struck zone. A real knockdown has its own path in knockDown().
++    const Melee* swing = reg.try_get<Melee>(pawn);
++    const bool striking = swing != nullptr && swing->phase != MeleePhase::Ready;
++    const BodyMotion* path = reg.try_get<BodyMotion>(pawn);
++    // A retreating gunner may have a plain push for a backstep. It still needs the directional bullet recoil.
++    const bool inClip = path != nullptr && path->clip.valid();
++    if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn) &&
++        (from.blow || (!striking && !inClip))) {
+         motion_->throwBody(pawn, at->x - from.x, at->y - from.y, false, 1.0f, from.blow);
+     }
+     if (events_ != nullptr) {
+diff --git a/game/Plugins/ColonySim/Source/ColonySim/Private/Save.cpp b/game/Plugins/ColonySim/Source/ColonySim/Private/Save.cpp
+index e7a0dce4f..4e3feda65 100644
+--- a/game/Plugins/ColonySim/Source/ColonySim/Private/Save.cpp
++++ b/game/Plugins/ColonySim/Source/ColonySim/Private/Save.cpp
+@@ -2750,7 +2750,7 @@ void saveMotionPart(Ar& ar, SaveMotion& sm) {
+         ar.value("pushRight", m.pushRight);
+         ar.value("upperWhileShift", m.upperWhileShift);
+     }
+-    ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate > 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
++    ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate >= 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
+                    std::isfinite(m.scale) && std::isfinite(m.doneF) && std::isfinite(m.doneR) && std::isfinite(m.doneYaw) &&
+                    std::isfinite(m.pushMetres) && m.pushSteps >= 0 && m.pushFrom >= 0 && m.pushTo >= m.pushFrom && std::isfinite(m.lost),
+                "the save file has a bad body motion");
+@@ -5963,6 +5963,13 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
+     if (e.motion) {
+         // A clip this game no longer has ends the motion where the body is.
+         BodyMotion m = e.motion->m;
++        // Only the two deliberate holds have a stopped clock and a way to restart it.
++        if (m.rate == 0.0f && (e.motion->clip.empty() || !e.melee ||
++            !((e.melee->impaleResumeAt > 0 && e.melee->impaleRate > 0.0f && std::isfinite(e.melee->impaleRate)) ||
++              (e.melee->chargeSteps >= 0 && e.melee->chargeRate > 0.0f && std::isfinite(e.melee->chargeRate))))) {
++            error = "the save has a stopped motion with no way to resume";
++            return false;
++        }
+         m.clip = e.motion->clip.empty() ? DefId{} : sim.defs_->idOf("MotionClips", e.motion->clip);
+         if (e.motion->clip.empty() || m.clip.valid()) {
+             reg.emplace<BodyMotion>(entity, m);
+diff --git a/game/Plugins/ColonySim/Source/ColonySim/Private/Souls.cpp b/game/Plugins/ColonySim/Source/ColonySim/Private/Souls.cpp
+index a644c1139..27dedc5b3 100644
+--- a/game/Plugins/ColonySim/Source/ColonySim/Private/Souls.cpp
++++ b/game/Plugins/ColonySim/Source/ColonySim/Private/Souls.cpp
+@@ -466,6 +466,18 @@ float MeleeSystem::awaySpeed(Entity pawn, Entity target) const {
+     if (!reg.valid(pawn) || !reg.valid(target) || !reg.all_of<Position>(pawn) || !reg.all_of<Position>(target)) {
+         return 0.0f;
+     }
++    // A body driven away by the blow isn't fleeing. In particular the chase must not cut the very swing
++    // that caused the recoil. A voluntary roll or backstep still counts.
++    const BodyMotion* path = reg.try_get<BodyMotion>(target);
++    if (path != nullptr) {
++        const Melee* struck = reg.try_get<Melee>(target);
++        const MotionClip* clip = combat_.motion().clip(path->clip);
++        if ((clip != nullptr && (clip->name.starts_with("Motion_Stagger") || clip->name.starts_with("Motion_Flinch") ||
++                                 clip->keepWhenDown)) ||
++            (clip == nullptr && !combat_.rollLocked(target) && struck != nullptr && now() < struck->stunUntil)) {
++            return 0.0f;
++        }
++    }
+     const Mover* mv = reg.try_get<Mover>(target);
+     if (mv == nullptr) {
+         return 0.0f;
+@@ -1046,6 +1058,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
+         if (kind == SoulsAttack::Riposte || kind == SoulsAttack::Backstab) {
+             // Caught (Elden Ring's critical lock): the victim can't guard, roll or strike back until it is thrown down.
+             soulsInterrupt(target, windup + souls_.criticalHoldSteps, true);
++            combat_.motion().stop(target);  // stay where caught, even halfway through a moving stagger
+         } else if (kind == SoulsAttack::Execution) {
+             // sneed 2026-12-01: "both pawns get locked in an animation". The victim turns to meet it, stunned where it
+             // stands (dazed, swaying) through the wind-up and a little after, nothing else walking or turning it.
+@@ -1098,6 +1111,11 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
+                 m.advanceLeft = std::max(0.0f, advance - own);
+                 m.advanceSteps = std::max(1, carrySteps);
+                 combat_.motion().shiftClip(pawn, 0.0f, 1);  // the carry is laid on step by step, from this step
++                // The short jab and spear thrust have no leap to carry the lunge. The travelling leap clips
++                // keep their airborne legs, then hand over on the ground if there is a drag.
++                if (thrust && own < souls_.advanceStep && m.advanceLeft > 0.0f) {
++                    combat_.motion().setLayers(pawn, true, false);
++                }
+             }
+         }
+         if (target != kNoEntity && !staysPut && !advances) {
+@@ -1122,7 +1140,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
+                 shift = std::clamp(want, -souls_.executeMaxBack, souls_.executeMaxIn);
+                 const float rest = std::clamp(want - shift, -souls_.executeVictimPull, souls_.executeVictimPull);
+                 if (std::fabs(rest) > 0.02f && combat_.motion().moving(target)) {
+-                    combat_.motion().shiftClip(target, rest, std::max(3, windup * 2 / 3));
++                    combat_.motion().shiftClip(target, rest, 0.0f, std::max(3, windup * 2 / 3), true);
+                 }
+             }
+             // Over most of the wind-up, so the carry is a lean into the blow, not a glide (sneed 2026-11-28: "moves weird").
+@@ -1131,7 +1149,9 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
+                 steps = std::min(steps, std::max(2, static_cast<int>(std::lround(static_cast<float>(windup) * souls_.chargeShare)) - 1));
+             }
+             if (kind != SoulsAttack::Running && std::fabs(shift) > 0.02f) {
+-                combat_.motion().shiftClip(pawn, shift, steps);
++                // Let the legs take the alignment steps under the wind-up. A jumping blow has its own airborne arc.
++                const bool grounded = kind != SoulsAttack::Jump && kind != SoulsAttack::JumpHeavy && kind != SoulsAttack::RunningHeavy;
++                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, grounded);
+             }
+         }
+         if (kind == SoulsAttack::Running) {
+@@ -1329,6 +1349,12 @@ void MeleeSystem::soulsInterrupt(Entity pawn, int steps, bool dropGuard) {
+     m.chargeSteps = -1;
+     m.aiChain = 0;
+     m.defense = MeleeDefense::None;
++    // A cancelled blow must not keep carrying the new stagger forward. Nor may a previous shove add to its root.
++    m.advanceSteps = 0;
++    m.advanceLeft = 0.0f;
++    m.shoveSteps = 0;
++    m.shoveLeft = 0.0f;
++    m.impaleStaggerAt = 0;
+     m.stunUntil = std::max(m.stunUntil, now() + steps);
+     m.guardStun = false;
+     if (dropGuard) {
+@@ -1461,15 +1487,23 @@ bool MeleeSystem::soulsReact(Entity attacker, const Melee& m, Entity victim, boo
+         return false;
+     }
+     const size_t i = static_cast<size_t>(swing);
+-    const DefId id = combat_.motion().clipId(stagger ? souls_.staggerClip[i] : souls_.flinchClip[i]);
++    // A two-step hit that leaves poise intact gets the stumble above walking legs. Only a break owns
++    // the whole body and takes its distance from the stumble instead of the attack's push.
++    const bool strong = m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].push > 1.0f;
++    const DefId id = combat_.motion().clipId(stagger || strong ? souls_.staggerClip[i] : souls_.flinchClip[i]);
+     if (!id.valid()) {
+         return false;
+     }
+     const Posture& vp = reg.get<Posture>(victim);
+-    if (!combat_.motion().play(victim, id, vp.facingX, vp.facingY, 0, false)) {
++    const int steps = stagger ? 0 : souls_.flinchStunSteps;
++    if (!combat_.motion().play(victim, id, vp.facingX, vp.facingY, steps, false)) {
+         return false;
+     }
+     combat_.motion().setLayers(victim, !stagger, false);
++    if (!stagger) {
++        // Only the chest takes the flinch. The shove moves the feet, without the clip's second step and return.
++        reg.get<BodyMotion>(victim).scale = 0.0f;
++    }
+     return true;
+ }
+ 
+@@ -1501,8 +1535,10 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
+                 const Position& at = reg.get<Position>(victim);
+                 // Doubled over the blade (the flinch toward the blow, not one that throws the arms and shield up in front).
+                 if (combat_.motion().throwBody(victim, from.x - at.x, from.y - at.y, false, 0.25f, false)) {
+-                    if (BodyMotion* recoil = reg.try_get<BodyMotion>(victim)) {
+-                        recoil->scale *= 0.15f;  // a recoil where it stands, on the blade: not carried off it
++                    BodyMotion& recoil = reg.get<BodyMotion>(victim);
++                    recoil.scale = 0.0f;
++                    if (const MotionClip* bend = combat_.motion().clip(recoil.clip)) {
++                        recoil.rate = bend->seconds * static_cast<float>(kStepsPerRealSecondAt1x) / static_cast<float>(hold);
+                     }
+                 }
+                 // The blade stays in: the impaler's thrust holds at the blow as long, then draws back.
+@@ -1515,8 +1551,6 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
+                 }
+             } else {
+                 combat_.stagger(victim, from);
+-            }
+-            if (combat_.motion().hasClips(victim)) {
+                 combat_.motion().setLayers(victim, false, false);
+             }
+         } else if (m.kind != SoulsAttack::GroundStab && bodySizeOf(victim) < souls_.noKnockdownBodySize) {
+@@ -1528,32 +1562,21 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
+     const SoulsMoveset* ms = m.kind != SoulsAttack::None ? soulsSetFor(attacker, m.kind) : nullptr;
+     float damage = ms != nullptr ? ms->weaponPoise * souls_.kinds[soulsIndex(m.kind)].poise : toolPower * souls_.animalPoisePerPower;
+     const Melee* vm = reg.try_get<Melee>(victim);
+-    if (vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None && souls_.kinds[soulsIndex(vm->kind)].hyperArmor) {
+-        damage *= souls_.hyperArmorTaken;  // poise holds through a heavy blow's wind-up
++    const bool armoured = vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None &&
++                          souls_.kinds[soulsIndex(vm->kind)].hyperArmor;
++    if (armoured) {
++        damage *= souls_.hyperArmorTaken;
+     }
+     PoiseMeter& p = reg.get_or_emplace<PoiseMeter>(victim);
+     const float most = poiseMax(victim);
+-    // A blow that doesn't break the stance still lands (sneed 2026-12-01): the body flinches the swing's way, the attack
+-    // it had under way cut short, a moment's stun; not through a hyper-armoured wind-up (poise holds there), a stagger or
+-    // a roll, and not a creature without clips (the push-back alone).
++    // A light hit during a swing or recovery uses only the drawn zone kick and spine lean. Do not replace the
++    // attack's BodyMotion, clear its next press or restart a stagger. An idle fighter still takes the short stun.
+     const auto flinch = [&] {
+         if (!souls_.swingReactions || !combat_.motion().hasClips(victim) || combat_.rollLocked(victim) ||
+-            combat_.staggeredFor(victim) > 0) {
+-            return;
+-        }
+-        const Melee* held = reg.try_get<Melee>(victim);
+-        if (held != nullptr && held->phase == MeleePhase::Windup && held->kind != SoulsAttack::None &&
+-            souls_.kinds[soulsIndex(held->kind)].hyperArmor) {
++            combat_.staggeredFor(victim) > 0 || (vm != nullptr && vm->phase != MeleePhase::Ready) ||
++            reg.all_of<KnockedDown>(victim) || soulsSwingOf(attacker, m, victim) == SoulsSwing::None) {
+             return;
+         }
+-        if (held != nullptr && held->finisher != 0 && held->phase != MeleePhase::Ready) {
+-            return;  // a finisher at the downed plays out
+-        }
+-        if (soulsSwingOf(attacker, m, victim) == SoulsSwing::None) {
+-            return;  // from the side or behind: the old reactions (Unreal's lean, the push)
+-        }
+-        // A flinch only cuts the struck pawn's own swing for a moment; unlike a posture break it doesn't open it to a
+-        // riposte (a string's next blow stays a string blow), so it counts as a guard stun.
+         const bool wasExposed = exposed(victim);
+         soulsInterrupt(victim, souls_.flinchStunSteps, false);
+         if (!wasExposed) {
+@@ -1572,6 +1595,11 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
+     }
+     p.value -= damage;
+     p.lastHit = now();
++    if (armoured) {
++        // Zero remains zero until the next unprotected hit. Negative is the uninitialised meter sentinel.
++        p.value = std::max(0.0f, p.value);
++        return;
++    }
+     if (p.value > 0.0f) {
+         flinch();
+         return;
+@@ -1823,7 +1851,8 @@ void MeleeSystem::soulsStep() {
+         if (m.impaleStaggerAt != 0 && now() >= m.impaleStaggerAt) {
+             m.impaleStaggerAt = 0;
+             const Health* hurt = reg.try_get<Health>(pawn);
+-            if ((hurt == nullptr || !hurt->incapacitated()) && !reg.all_of<KnockedDown>(pawn) && things_.spawned(pawn)) {
++            if ((m.phase == MeleePhase::Ready || (m.phase == MeleePhase::Recovery && m.kind == SoulsAttack::None)) &&
++                (hurt == nullptr || !hurt->incapacitated()) && !reg.all_of<KnockedDown>(pawn) && things_.spawned(pawn)) {
+                 HitFrom from;
+                 from.known = true;
+                 from.blow = true;
+@@ -2026,10 +2055,11 @@ void MeleeSystem::soulsFightRoom() {
+             const Posture& posture = reg.get<Posture>(pawn);
+             dx = posture.facingX;
+             dy = posture.facingY;
+-            d = 1.0f;
++            d = 0.0f;  // use the facing as the unit direction, but the full room is missing
++        } else {
++            dx /= d;
++            dy /= d;
+         }
+-        dx /= d;
+-        dy /= d;
+         // The player's place is the player's own (Unreal walks it and stops at the room): only the other one gives way.
+         const bool pawnPlayer = reg.all_of<PlayerControl>(pawn);
+         const bool otherPlayer = reg.all_of<PlayerControl>(other);
+@@ -2204,6 +2234,7 @@ void MeleeSystem::soulsLungeCarry(Entity pawn, Melee& m) {
+     if (m.lungeSpeed > 1e-5f && bm->rate > 0.0f) {
+         bm->pushTo = std::max(1, bm->pushTo);
+         bm->pushMetres += m.lungeSpeed / std::max(1e-3f, bm->scale);
++        bm->upper = true;  // keep running under the blow, with the same clip time
+     }
+ }
+ 
+@@ -2329,6 +2360,12 @@ void MeleeSystem::soulsAdvanceCarry(Entity pawn, Melee& m) {
+         move = std::max(move, 0.0f);
+     }
+     m.advanceSteps = std::max(0, m.advanceSteps - 1);
++    // An extra step or a clip checked by the target needs the real gait underneath. Hand the legs over once
++    // and keep them through recovery. The sim still owns travel and collision (freeFeet stays false).
++    const bool dragging = m.kind == SoulsAttack::Thrust && m.phase == MeleePhase::Recovery;
++    if ((soulsGroundedKind(m.kind) || dragging) && std::fabs(move) > 1e-5f) {
++        bm->upper = true;
++    }
+     if (move < -1e-5f) {
+         bm->pushTo = std::max(1, bm->pushTo);
+         bm->pushMetres += move / std::max(1e-3f, bm->scale);  // holds the clip's own step back at the room
+@@ -2392,6 +2429,14 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
+     ++pushes_;
+     Melee& vm = reg.get_or_emplace<Melee>(victim);
+     BodyMotion* busy = reg.try_get<BodyMotion>(victim);
++    if (busy != nullptr) {
++        // A guard or poise break already travels a full step in the direction of its stagger. Adding a second
++        // shove translated both planted feet, and a thrust scheduled a second stumble after the first.
++        const MotionClip* playing = combat_.motion().clip(busy->clip);
++        if (playing != nullptr && playing->name.starts_with("Motion_Stagger") && !busy->upper) {
++            return;
++        }
++    }
+     if (busy == nullptr) {
+         // Standing (or guarding) with nothing playing: a plain push, so the body is drawn where the sim has it.
+         combat_.motion().push(victim, dx, dy, metres, steps);
+@@ -2399,18 +2444,24 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
+         vm.shoveSteps = 0;
+     } else {
+         // In a clip of its own (its swing, a stagger, a flinch): laid over it, step by step (soulsShoves).
++        if (vm.phase != MeleePhase::Ready && (soulsGroundedKind(vm.kind) || vm.kind == SoulsAttack::None) &&
++            vm.finisher == 0 && !vm.low && busy->clip.valid()) {
++            busy->upper = true;
++        }
+         vm.shoveX = dx;
+         vm.shoveY = dy;
+         vm.shoveLeft = metres;
+         vm.shoveSteps = steps;
+     }
+     if (drag) {
+-        // Carried back with the attacker, then the stagger (it can't walk off meanwhile: impaleStaggerAt holds it).
+         m.advanceLeft += metres;
+         m.advanceSteps = std::max(m.advanceSteps, steps);
+-        vm.impaleStaggerAt = now() + steps;
+-        vm.impaleFromX = a.x;
+-        vm.impaleFromY = a.y;
++        // Drag still carries the attacker, but a delayed stumble must not replace a surviving swing.
++        if (vm.phase == MeleePhase::Ready) {
++            vm.impaleStaggerAt = now() + steps;
++            vm.impaleFromX = a.x;
++            vm.impaleFromY = a.y;
++        }
+     }
+ }
+ 
+@@ -2426,7 +2477,8 @@ void MeleeSystem::soulsShoves() {
+     std::sort(order_.begin(), order_.end());
+     for (const Entity pawn : order_) {
+         Melee& m = reg.get<Melee>(pawn);
+-        if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || soulsDeadBody(reg, pawn)) {
++        if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || soulsDeadBody(reg, pawn) ||
++            health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn)) {
+             m.shoveSteps = 0;
+             m.shoveLeft = 0.0f;
+             continue;
+diff --git a/game/Plugins/ColonySim/Tests/SoulsTests.cpp b/game/Plugins/ColonySim/Tests/SoulsTests.cpp
+index d61f83965..0d4ba84b5 100644
+--- a/game/Plugins/ColonySim/Tests/SoulsTests.cpp
++++ b/game/Plugins/ColonySim/Tests/SoulsTests.cpp
+@@ -903,6 +903,18 @@ TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it st
+         sim->step();
+         if (const BodyMotion* thrust = reg.try_get<BodyMotion>(hero); hitAt >= 0 && thrust != nullptr && thrust->clip.valid() && thrust->rate == 0.0f) {
+             ++thrustHeld;  // the blade stays in while it stands on it
++            if (thrustHeld == 1) {
++                SaveLoadResult saved = loadSim(saveSim(*sim), soulsTestDefs());
++                SOULS_REQUIRE(saved.sim != nullptr);
++                CHECK(saved.sim->stateHash() == sim->stateHash());
++                const Position start = saved.sim->things().registry().get<Position>(foe);
++                saved.sim->stepMany(sim->melee().souls().impaleHoldSteps - 2);
++                const Position& held = saved.sim->things().registry().get<Position>(foe);
++                CHECK(held.x == doctest::Approx(start.x));
++                CHECK(held.y == doctest::Approx(start.y));
++                saved.sim->stepMany(3);
++                CHECK(saved.sim->combat().staggeredFor(foe) > 0);
++            }
+         }
+         for (const Event& e : sim->events()) {
+             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit" && hitAt < 0) {
+diff --git a/game/Plugins/ColonySim/Tests/TwoHandStringTests.cpp b/game/Plugins/ColonySim/Tests/TwoHandStringTests.cpp
+index 984edf5d5..337c69a4d 100644
+--- a/game/Plugins/ColonySim/Tests/TwoHandStringTests.cpp
++++ b/game/Plugins/ColonySim/Tests/TwoHandStringTests.cpp
+@@ -3,6 +3,7 @@
+ #include "ColonySim/Combat.h"
+ #include "ColonySim/Commands.h"
+ #include "ColonySim/Defs.h"
++#include "ColonySim/Health.h"
+ #include "ColonySim/Jobs.h"
+ #include "ColonySim/Melee.h"
+ #include "ColonySim/Movement.h"
+@@ -270,11 +271,10 @@ TEST_CASE("Two-handed strings: every light blow lunges forward, further than a o
+     CHECK(moved <= 2.0f);
+ }
+ 
+-TEST_CASE("Hit reactions: a blow from in front plays the swing's flinch and cuts the struck pawn's attack") {
++TEST_CASE("Hit reactions: an idle target flinches for just the short stun while the attacker follows through") {
+     auto sim = stringTestSim(5);
+     const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
+     const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+-    // The foe is winding up a light swing of its own (fists, no hyper armour): the blow cuts it.
+     const uint64_t before = sim->melee().flinches();
+     STRING_REQUIRE(stringTestPress(*sim, hero, foe));  // blow 1: the overhead cut
+     bool flinched = false;
+@@ -285,6 +285,11 @@ TEST_CASE("Hit reactions: a blow from in front plays the swing's flinch and cuts
+     CHECK(flinched);
+     CHECK(sim->melee().flinches() > before);
+     CHECK(sim->melee().soulsStunned(foe));
++    const BodyMotion& flinch = sim->things().registry().get<BodyMotion>(foe);
++    CHECK(flinch.upper);
++    CHECK(flinch.scale == 0.0f);
++    const int length = sim->melee().souls().flinchStunSteps;
++    CHECK(flinch.rate * static_cast<float>(length) / 30.0f == doctest::Approx(sim->combat().motion().clip(flinch.clip)->seconds));
+     // Blow 2, the backhand: the body twists the other way.
+     sim->step();
+     stringTestFace(*sim, foe, -1.0f, 0.0f);
+@@ -330,7 +335,102 @@ TEST_CASE("Hit reactions: a poise break throws the body the way the swing drove
+         sim->step();
+         thrown = stringTestClip(*sim, foe) == "Motion_StaggerLeft";
+     }
+-    CHECK(thrown);
++    STRING_REQUIRE(thrown);
++    const auto& reg = sim->things().registry();
++    const BodyMotion& stagger = reg.get<BodyMotion>(foe);
++    CHECK_FALSE(stagger.upper);
++    CHECK(reg.get<Melee>(foe).shoveSteps == 0);
++    const float startY = reg.get<Position>(foe).y + stagger.doneR * stagger.scale;
++    const float endY = startY - sim->combat().motion().clip(stagger.clip)->right.back() * stagger.scale;
++    for (int step = 0; step < 60 && sim->combat().motion().moving(foe); ++step) {
++        sim->step();
++    }
++    CHECK_FALSE(sim->combat().motion().moving(foe));
++    CHECK(reg.get<Position>(foe).y == doctest::Approx(endY).epsilon(0.0001));
++    sim->stepMany(sim->melee().souls().postureBreakSteps);
++    CHECK_FALSE(sim->melee().soulsStunned(foe));
++    std::string why;
++    (void)sim->things().registry().get_or_emplace<Mover>(foe);
++    CHECK(sim->melee().soulsGuardGate(foe, &why));
++    CHECK(sim->combat().dodgeRoll(foe, 0.0f, 1.0f, &why, true));
++}
++
++TEST_CASE("Hit reactions: an unbroken heavy hit walks the push under a stumble, then permits a new attack") {
++    auto sim = stringTestSim(3);
++    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, "Melee_Gladius");
++    const Entity foe = stringTestDummy(*sim, 29.9f, 30.5f);
++    SoulsPress press;
++    press.heavy = true;
++    std::string why;
++    STRING_REQUIRE(sim->melee().soulsAttack(hero, foe, true, press, &why));
++    for (int step = 0; step < 90 && !sim->melee().soulsStunned(foe); ++step) {
++        sim->step();
++    }
++    STRING_REQUIRE(stringTestClip(*sim, foe).starts_with("Motion_Stagger"));
++    auto& reg = sim->things().registry();
++    CHECK(reg.get<BodyMotion>(foe).upper);
++    CHECK(reg.get<Melee>(foe).shoveSteps > 0);
++    CHECK_FALSE(sim->melee().exposed(foe));
++    sim->stepMany(sim->melee().souls().flinchStunSteps);
++    CHECK_FALSE(sim->combat().motion().moving(foe));
++    (void)reg.get_or_emplace<Mover>(foe);
++    sim->combat().equip(foe, sim->things().make(sim->defs().idOf("Things", "Melee_Gladius")));
++    CHECK_FALSE(sim->health().incapacitated(foe));
++    CHECK(stringTestPress(*sim, foe, kNoEntity));
++}
++
++TEST_CASE("Hit reactions: a bullet cannot steal an attack clip or stop its clock") {
++    auto sim = stringTestSim(12);
++    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
++    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
++    sim->stepMany(3);
++    auto& reg = sim->things().registry();
++    const BodyMotion before = reg.get<BodyMotion>(hero);
++    CHECK(before.upper);  // the extra advance uses walking legs, never player steering
++    CHECK_FALSE(before.freeFeet);
++    sim->combat().stagger(hero, HitFrom{true, 30.0f, 30.5f, false});
++    CHECK(sim->combat().staggeredFor(hero) > 0);
++    sim->step();
++    const BodyMotion* after = reg.try_get<BodyMotion>(hero);
++    STRING_REQUIRE(after != nullptr);
++    CHECK(after->clip == before.clip);
++    CHECK(after->time == doctest::Approx(before.time + before.rate / 30.0f));
++}
++
++TEST_CASE("Hit reactions: a light hit cannot cancel a swing or its buffered attack") {
++    for (const bool heavy : {false, true}) {
++        auto sim = stringTestSim(13);
++        const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
++        const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
++        auto& reg = sim->things().registry();
++        STRING_REQUIRE(stringTestPress(*sim, hero, foe));
++        // Put the target in the middle of its own swing just before contact.
++        for (int step = 0; step < 90 && reg.get<Melee>(hero).stepsLeft > 2; ++step) {
++            sim->step();
++        }
++        STRING_REQUIRE(reg.get<Melee>(hero).phase == MeleePhase::Windup);
++        (void)reg.get_or_emplace<Mover>(foe);
++        sim->combat().equip(foe, sim->things().make(sim->defs().idOf("Things", "Melee_Gladius")));
++        SoulsPress press;
++        press.heavy = heavy;
++        std::string why;
++        STRING_REQUIRE(sim->melee().soulsAttack(foe, kNoEntity, true, press, &why));
++        if (heavy) {
++            auto& p = reg.get_or_emplace<PoiseMeter>(foe);
++            p.value = 0.5f;
++            p.lastHit = sim->time().steps;
++        }
++        const BodyMotion before = reg.get<BodyMotion>(foe);
++        const BodyMotion blow = reg.get<BodyMotion>(hero);
++        reg.get<Melee>(foe).buffered = SoulsAttack::Light;
++        sim->stepMany(3);
++        CHECK(sim->melee().poiseShare(foe) == doctest::Approx(heavy ? 0.0f : 0.8f));
++        CHECK_FALSE(sim->melee().soulsStunned(foe));
++        CHECK(reg.get<Melee>(foe).buffered == SoulsAttack::Light);
++        CHECK(reg.get<BodyMotion>(foe).clip == before.clip);
++        CHECK(reg.get<BodyMotion>(foe).time == doctest::Approx(before.time + before.rate * 0.1f));
++        CHECK(reg.get<BodyMotion>(hero).time == doctest::Approx(blow.time + blow.rate * 0.1f));
++    }
+ }
+ 
+ // ---- sneed 2026-12-02: "a full motion of attack, then it seamlessly moves into the next strike (which takes time and
+diff --git a/game/Source/Rim3D/FightSubsystem.cpp b/game/Source/Rim3D/FightSubsystem.cpp
+index dad82d77e..9c67893f6 100644
+--- a/game/Source/Rim3D/FightSubsystem.cpp
++++ b/game/Source/Rim3D/FightSubsystem.cpp
+@@ -1760,7 +1760,8 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
+ 					const bool bHeadHit = Actor->GetLastKickZone() == ESimPawnZone::Head;
+ 					// Not over a clip the sim plays on the whole body (an attack, its own stagger, a get-up): a second clip on
+ 					// top restarted every hit and the body flickered (sneed 2026-11-28); the lean below still shows the hit.
+-					if (HitView && !HitView->downed && !HitView->dead && !Actor->IsInWholeBodyClip() &&
++					if (HitView && !HitView->downed && !HitView->dead && !HitView->motionClip.valid() &&
++						HitView->meleePhase == colony::MeleePhase::Ready && !Actor->IsInMotionClip() &&
+ 						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit || Knock >= FightMomentumStaggerMs))
+ 					{
+ 						++HitClipsPlayed;
+diff --git a/game/Source/Rim3D/PawnActor.cpp b/game/Source/Rim3D/PawnActor.cpp
+index 1174d8c89..8006219c5 100644
+--- a/game/Source/Rim3D/PawnActor.cpp
++++ b/game/Source/Rim3D/PawnActor.cpp
+@@ -361,6 +361,22 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 	{
+ 		return;
+ 	}
++	// Hands-on sleep reserves the bed and moves the sim directly to its slot before the night skip. If
++	// the approach is visible, take the last steps there before blending onto the mattress.
++	const bool bAtBed = Now.asleep && Now.seat != colony::kNoEntity && !Now.downed && !Now.dead;
++	if (!bAtBed || !bPlaced || !Before || Before->level != Now.level || bRagdoll)
++	{
++		bBedApproach = false;
++	}
++	else if (!Before->asleep && FVector::Dist2D(Location, GetActorLocation()) < 500.0)
++	{
++		bBedApproach = true;
++	}
++	if (bBedApproach)
++	{
++		Location = FMath::VInterpConstantTo(GetActorLocation(), Location, DeltaTime * Speed, 180.0f);
++		bBedApproach = FVector::Dist2D(Location, Bridge.SimToWorld(Now.x, Now.y, Now.level)) > 1.0;
++	}
+ 	const bool bTeleported = !bPlaced || FVector::Dist(Location, GetActorLocation()) > PawnTeleportDistance;
+ 	bPlaced = true;
+ 	UpdateMeshTickGroups();
+@@ -387,7 +403,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 	FVector SimToLocal = FVector::ZeroVector;
+ 	if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+ 		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f &&
+-		Now.traverse.kind == colony::TraverseKind::None && !PawnMotionHolds(Now))
++		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now))
+ 	{
+ 		if (const AProtagonistPawn* Player = Protagonist->GetBody(); Player && Player->GetSimLevel() == Now.level && !Player->IsClimbing())
+ 		{
+@@ -404,7 +420,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 	// Handed between the sim's place and the player's own (a roll, a stagger or a swing begins or ends, sneed 2026-11-24:
+ 	// "rolling still snaps my character back"): the two differ by the walk the keys made ahead of the sim (8 to 14 cm in
+ 	// smoke feel_roll_walking), so the gap is eased out over about a tenth of a second instead of jumped.
+-	if (bPlaced && bDrawnLocalNow != bDrawnLocal && !bTeleported)
++	if (bPlaced && bDrawnLocalNow != bDrawnLocal && !bTeleported && !bAtBed)
+ 	{
+ 		// Was the local place, now the sim's: the gap starts at local minus sim; the other way round, sim minus local.
+ 		const FVector Gap = bDrawnLocalNow ? -SimToLocal : SimToLocal;
+@@ -433,7 +449,26 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 	}
+ 	Location.X += SourceEase.X;
+ 	Location.Y += SourceEase.Y;
++	// The walker's stored velocity misses room corrections, collision shoves, the last step of a clip and
++	// any travel over a clip. Match the displacement actually drawn, after interpolation and handover.
++	const float TravelDt = DeltaTime * Speed;
++	if (!bTeleported && TravelDt > UE_SMALL_NUMBER && Now.riding == 0 && (!Before || Before->riding == 0))
++	{
++		Velocity = (Location - GetActorLocation()) / TravelDt;
++		Velocity.Z = 0.0;
++	}
+ 	GroundSpeed = Velocity.Size2D();
++	// Fight-room and shield separation move Position directly, even with an idle Mover. Do not turn
++	// to face that correction or predict the old route while the feet are giving ground.
++	const bool bGivingGround = !bDrawnLocalNow && !bTeleported && !Now.motionClip.valid() &&
++		(Now.fighting || Now.blocking || Now.shieldUp || Now.meleePhase != colony::MeleePhase::Ready) &&
++		FMath::Abs(Now.vx) + FMath::Abs(Now.vy) < 0.001f && GroundSpeed > PawnTurnSpeed;
++	const bool bCarriedStep = Now.motionPush || (Now.motionUpper && !Now.motionFreeFeet) || bBedApproach || bGivingGround;
++	if (bCarriedStep)
++	{
++		Pace = FMath::Max(30.0f, GroundSpeed);
++		GaitNow = GroundSpeed < 260.0f ? colony::Gait::Walk : colony::Gait::Run;
++	}
+ 
+ 	// Turns advance by at most PawnTurnMaxStep of time a frame: after a hitch (a quarter to half a second measured in the
+ 	// creator) the body would otherwise land a whole half turn in one frame, throwing long strand hair through it (#450).
+@@ -481,7 +516,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+ 		bHoldFacing = true;
+ 	}
+-	else if (Now.motionClip.valid() && !bRagdoll && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
++	else if ((Now.motionClip.valid() || Now.motionPush || bGivingGround) && !bRagdoll && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
+ 	{
+ 		// A clip the sim moves the body along plays facing the way the sim has the body face, not the way it is
+ 		// thrown: a stagger back must not turn the body round to face its own push (docs/design/body-motion.md).
+@@ -720,10 +755,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 		In.bTeleported = bTeleported;
+ 		In.bPlacedFromPose = TraverseMontage.IsValid() || LandFadeMontage.IsValid() || MixamoFadeMontage.IsValid();
+ 		In.bHoldFacing = bHoldFacing;
++		In.bCarriedStep = bCarriedStep;
++		const FQuat MeshFrame = Body->GetComponentQuat();
++		In.HitLean = MeshFrame.Inverse() * LeanShown * MeshFrame;
+ 		// Through a melee swing the whole body turns with the weapon, feet and all (sneed 2026-11-22: turning mid-swing
+ 		// with a mace contorted the body, the feet held and the spine twisted up to 60 degrees under the swing).
+ 		// (Not in a finisher: it steps to its place and holds still, feet planted.)
+-		In.bTurnFeet = GPawnsTurnFeetInSwing.GetValueOnGameThread() != 0 && Now.meleeFinisher == 0 && (Now.meleePhase != colony::MeleePhase::Ready || GetSwing().IsActive());
++		In.bTurnFeet = !bCarriedStep && GPawnsTurnFeetInSwing.GetValueOnGameThread() != 0 && Now.meleeFinisher == 0 && (Now.meleePhase != colony::MeleePhase::Ready || GetSwing().IsActive());
+ 		In.bStandTwist = !(IsInMotionClip() && !bMotionUpper) && RollProgress <= 0.0f && !IsJumping() && !Now.crawling && !Now.downed && !KneelMontage.IsValid();
+ 		In.bLegsFromClip = LegsClipWeight > 0.001f || ActionEndSeconds > 0.0 || JumpLandLegsLeft > 0.0f || (IsInMotionClip() && !bMotionUpper) ||
+ 			KneelMontage.IsValid();
+@@ -735,7 +773,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 		In.PatchZone = PatchZone;
+ 		In.Route.Reset();
+ 		const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+-		for (uint32 i = 0; i < Now.waypointCount && In.Route.Num() < 8; ++i)
++		for (uint32 i = 0; !bCarriedStep && i < Now.waypointCount && In.Route.Num() < 8; ++i)
+ 		{
+ 			const colony::PathPointView& Point = Snapshot.waypoints[Now.firstWaypoint + i];
+ 			In.Route.Add(Bridge.SimToWorld(Point.x, Point.y, Now.level));
+@@ -759,8 +797,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
+ 		if (ActionEndSeconds > 0.0)
+ 		{
+ 			ActionEndSeconds -= DeltaTime * Speed;
+-			// Walked off before the crouch was over: up at once, never crouched legs gliding along the ground.
+-			if (bActionCrouch && GroundSpeed > PawnActionMaxSpeed)
++			// A shove or walking away ends the stationary work pose. Never stop a replacement swing.
++			if (bActionCrouch && GroundSpeed > PawnActionMaxSpeed && !Now.motionClip.valid())
+ 			{
+ 				ActionEndSeconds = 0.0;
+ 				bActionCrouch = false;
+@@ -818,6 +856,11 @@ void ASimPawnActor::PlayAction(colony::PawnAction Action)
+ void ASimPawnActor::SetWorkLoop(UAnimSequence* Clip, float Rate)
+ {
+ 	USimPawnAnimInstance* Anim = GetAnim();
++	if (GroundSpeed > PawnActionMaxSpeed || IsInMotionClip())
++	{
++		StopWorkLoop();
++		return;
++	}
+ 	if (!Anim || !Clip || WorkLoopClip.Get() == Clip)
+ 	{
+ 		return;
+@@ -837,7 +880,7 @@ void ASimPawnActor::StopWorkLoop()
+ 		return;
+ 	}
+ 	WorkLoopClip.Reset();
+-	if (USimPawnAnimInstance* Anim = GetAnim())
++	if (USimPawnAnimInstance* Anim = GetAnim(); Anim && !IsInMotionClip())
+ 	{
+ 		Anim->StopSlotAnimation(PawnActionBlendOut, FAnimSlotGroup::DefaultSlotName);
+ 	}
+@@ -3040,16 +3083,21 @@ bool ASimPawnActor::PlayHitClip(const FVector& ShotDirection, bool bStaggered)
+ 	// On the upper body only (sneed 2026-11-18: no animation resets): the legs keep walking or standing as they were
+ 	// and the react blends in over the pose the body is in, instead of the whole body jumping into the clip's stance
+ 	// and stepping where the sim does not move it.
+-	UAnimMontage* Montage = Clip ? Anim->PlaySlotAnimationAsDynamicMontage(Clip, USimPawnAnimInstance::UpperBodySlot, PawnHitClipBlendIn, PawnHitClipBlendOut) : nullptr;
++	UAnimMontage* Montage = Clip ? UAnimMontage::CreateSlotAnimationAsDynamicMontage(Clip, USimPawnAnimInstance::UpperBodySlot,
++		PawnHitClipBlendIn, PawnHitClipBlendOut) : nullptr;
+ 	if (!Montage)
+ 	{
+ 		return false;
+ 	}
++	Montage->bEnableAutoBlendOut = false;
++	if (Anim->Montage_Play(Montage, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false) <= 0.0f)
++	{
++		return false;
++	}
+ 	HitMontage = Montage;
+ 	HitClipAge = 0.0f;
+-	// The stumble lasts while the sim slows the walk (its stagger is about 1.6 s at 1x), the flinch a short moment; the
+-	// walk or idle takes over again after.
+-	HitClipEndSeconds = FMath::Min(Clip->GetPlayLength(), bStaggered ? 1.3f : 0.7f);
++	// Start releasing early enough for the fade itself to be part of the recovery.
++	HitClipEndSeconds = FMath::Min(Clip->GetPlayLength(), bStaggered ? 0.65f : 0.25f);
+ 	++HitClipsPlayed;
+ 	return true;
+ }
+@@ -3125,6 +3173,7 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
+ 	if (Shown && MotionAsset.IsValid() && MotionPelvisBone != INDEX_NONE && !bMotionUpper)
+ 	{
+ 		Sum += SetBack(*Shown, *MotionAsset.Get(), MotionPelvisBone, MotionPelvisStart);
++		Sum += GetUpPlantOffset * Shown->GetWeight();
+ 	}
+ 	const FAnimMontageInstance* Out = MotionOutMontage != MotionMontage ? PawnMontageShown(Anim, MotionOutMontage) : nullptr;
+ 	if (Out && MotionOutAsset.IsValid() && MotionOutPelvisBone != INDEX_NONE)
+@@ -3268,11 +3317,19 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
+ 	// A get-up right after the body lay as a ragdoll (woken, or put down): drawn with the get-up for the side it really lies
+ 	// on (StopRagdoll's PawnLyingSide), which the sim can't know, stretched over the sim's time for its own get-up.
+ 	float ClipTimeScale = 1.0f;
+-	if (Clip && Clip->name.rfind("Motion_GetUp", 0) == 0 && LyingSide >= 0 && LyingSide < 4 && LyingSideAge >= 0.0f && LyingSideAge < 3.0f)
++	const colony::MotionClip* SimPath = Clip;
++	// The freshness test belongs to entry only. Otherwise the chosen 3 s asset lost its time scale
++	// partway through a 4.2 s wake-up and jumped straight to its last pose.
++	if (!Clip || MotionClipDef != Now.motionClip.value || Now.motionTime < MotionClipTime - 0.02f)
++	{
++		MotionGetUpSide = Clip && Clip->name.rfind("Motion_GetUp", 0) == 0 && LyingSideAge >= 0.0f && LyingSideAge < 3.0f
++			? LyingSide : INDEX_NONE;
++	}
++	if (Clip && MotionGetUpSide >= 0 && MotionGetUpSide < 4)
+ 	{
+ 		static const char* const PawnGetUpBySide[4] = {"Motion_GetUpBack", "Motion_GetUpFront", "Motion_GetUpLeft", "Motion_GetUpRight"};
+-		const colony::MotionClip* Side = Sim->combat().motion().clip(Sim->combat().motion().clipId(PawnGetUpBySide[LyingSide]));
+-		if (Side && Side != Clip && Side->seconds > 0.05f && Clip->seconds > 0.05f)
++		const colony::MotionClip* Side = Sim->combat().motion().clip(Sim->combat().motion().clipId(PawnGetUpBySide[MotionGetUpSide]));
++		if (Side && Side->seconds > 0.05f && Clip->seconds > 0.05f)
+ 		{
+ 			if (MotionClipDef != Now.motionClip.value)
+ 			{
+@@ -3317,13 +3374,29 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
+ 		{
+ 			ShownTime = FMath::Lerp(Prev->motionTime, Now.motionTime, Bridge.GetBlendAlpha());
+ 		}
++		// The ragdoll's side may require a different get-up from the sim's. Match their endpoints,
++		// easing in while still low, so the final rise uses the chosen clip's actual remaining steps.
++		GetUpPlantOffset = FVector::ZeroVector;
++		if (Clip != SimPath && SimPath)
++		{
++			const float Phase = FMath::Clamp(ShownTime / SimPath->seconds, 0.0f, 1.0f);
++			const auto Remaining = [Phase](const colony::MotionClip& Path)
++			{
++				float Forward, Right, Turn, EndForward, EndRight;
++				Path.sample(Path.seconds * Phase, Forward, Right, Turn);
++				Path.sample(Path.seconds, EndForward, EndRight, Turn);
++				return FVector(EndForward - Forward, EndRight - Right, 0.0);
++			};
++			const float Plant = FMath::SmoothStep(0.4f, 0.7f, Phase);
++			GetUpPlantOffset = (Remaining(*SimPath) - Remaining(*Clip)) * (100.0f * GetBodyScale() * Plant);
++		}
+ 		// Never past the animation's own end: the roll's clip runs to the last frame of A_StandToRoll, and the sim's moment
+ 		// can step a little past it. A montage started there finished at once, was started again the next frame, and so
+ 		// on; each new one dropped the old one's set-back while the old one still showed, and the hips jumped a whole
+ 		// roll's length (smoke feel_roll, PC 2026-11-23: 3.5 m back in one frame at the roll's end).
+ 		const float AssetEnd = FMath::Max(0.0f, Asset->GetPlayLength() - 0.02f);
+ 		const float Want = FMath::Min(Clip->from + ShownTime * ClipTimeScale, AssetEnd);
+-		const float Rate = FMath::Max(0.05f, Now.motionRate * ClipTimeScale);
++		const float Rate = FMath::Max(0.0f, Now.motionRate * ClipTimeScale);
+ 		MotionClipFrom = Clip->from;
+ 		MotionClipHit = Clip->hitSeconds;
+ 		// Still the same clip, run to its last frame and holding there (a montage stops "playing" at its end while it is
+@@ -3356,7 +3429,8 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
+ 			// The player's standing swing handed to the upper body when it sets off walking (MeleeRules stepInFreesFeet):
+ 			// the whole-body montage fades out over the same time the upper one fades in, from the same moment, so the arms
+ 			// go on unbroken and only the legs change (the slots may not share a group, so it is stopped by hand).
+-			if (bFollows && Now.motionUpper != bMotionUpper)
++			const bool bSwitchSlots = bFollows && Now.motionUpper != bMotionUpper;
++			if (bSwitchSlots)
+ 			{
+ 				Anim->Montage_Stop(PawnMotionFollowBlendIn, MotionMontage.Get());
+ 			}
+@@ -3379,7 +3453,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
+ 			// over, and was let go): taken up again at once, at full weight. Blended in from nothing, its set-back came back
+ 			// with its weight while the pose already showed the whole lunge: the body leapt 1.9 m ahead and slid back to its
+ 			// place (PC recording 2026-12-10, the mace's lunge; sneed: "it resets").
+-			const bool bSameClipGoesOn = MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
++			const bool bSameClipGoesOn = !bSwitchSlots && MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
+ 			const float BlendIn = bSameClipGoesOn ? 0.0f : bFollows ? FollowBlend : PawnMotionBlendIn;
+ 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
+ 			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end. Made first and
+@@ -3429,6 +3503,11 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
+ 				MotionPelvisStart.Y = 0.0;
+ 			}
+ 		}
++		else if (Rate <= 0.0f)
++		{
++			// The sim alone holds the blade during an impale or a charged wind-up.
++			Anim->Montage_SetPlayRate(MotionMontage.Get(), 0.0f);
++		}
+ 		else if (!bHeldAtEnd)
+ 		{
+ 			// Kept in step with the sim: its rate, and its moment if the picture drifted (a pause, a hitch, a hit-stop). A
+@@ -4921,7 +5000,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
+ 	bool bReverse = false;       // played backwards (down a ladder)
+ 	float HoldShare = -1.0f;     // held at this share of the clip (0 to 1) instead of looping
+ 	bool bEveryday = false;      // an everyday motion: a clip that stays put (a dance, a talk) keeps its own steps
+-	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
++	const bool bBusy = !Anim || bRagdoll || Now.dead || bBedApproach || Now.motionPush || Now.motionClip.valid() || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
+ 		Now.rollPhase != 0;
+ 	if (!bBusy)
+ 	{
+@@ -5047,9 +5126,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
+ 		MoveLoopRate = FMath::FInterpTo(MoveLoopRate, Rate, GameDelta, 8.0f);
+ 		// Played on here, not by the montage: set to this frame's moment, the pose and the travel taken out below agree,
+ 		// across the loop's wrap too.
+-		const UWorld* LoopWorld = GetWorld();
+-		const float LoopDelta = LoopWorld ? LoopWorld->GetDeltaSeconds() : 0.0f;
+-		MoveLoopTime = FMath::Fmod(MoveLoopTime + (bReverse ? -MoveLoopRate : MoveLoopRate) * LoopDelta + Length, Length);
++		MoveLoopTime = FMath::Fmod(MoveLoopTime + (bReverse ? -MoveLoopRate : MoveLoopRate) * GameDelta + Length, Length);
+ 		Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), 0.0f);
+ 		Anim->Montage_SetPosition(MoveLoopMontage.Get(), FMath::Min(MoveLoopTime, Length * 0.999f));
+ 	}
+@@ -5272,6 +5349,10 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
+ 	const bool bMotion = !MotionOffset.IsNearlyZero(0.01) || !CrawlOffset.IsNearlyZero(0.01) || !WallClimbOffset.IsNearlyZero(0.01) ||
+ 		!TraverseOffset.IsNearlyZero(0.01) || !MoveLoopOffset.IsNearlyZero(0.01) || !TraverseStartCarry.IsNearlyZero(0.01);
+ 	const bool bJumpFeet = IsJumping() || JumpLandLegsLeft > 0.0f;
++	if (!bReacting)
++	{
++		LeanShown = FQuat::Identity;
++	}
+ 	if (!bReacting && !bMelee && !bRolling && !bMotion && !bJumpFeet && FMath::IsNearlyZero(JumpHeight, 0.01f))
+ 	{
+ 		if (bBodyPosed)
+@@ -5293,7 +5374,9 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
+ 		// (docs/design/pawns.md "No pops").
+ 		const auto Ease = [](float X) { X = FMath::Clamp(X, 0.0f, 1.0f); return X * X * (3.0f - 2.0f * X); };
+ 		const float Envelope = T < 0.2f ? Ease(T / 0.2f) : 1.0f - Ease((T - 0.2f) / 0.8f);
+-		LeanDegrees = PawnHitLeanDegrees * ReactionStrength * Envelope;
++		// During an attack the hit is just a recoil over the stroke. The spine takes it, never the feet.
++		const float Share = IsInMotionClip() && MotionClipHit > 0.0f ? 0.4f : 1.0f;
++		LeanDegrees = PawnHitLeanDegrees * ReactionStrength * Envelope * Share;
+ 		// The top of the body goes along the shot: turn about up x direction.
+ 		const FVector Axis = FVector::CrossProduct(FVector::UpVector, ReactionDirection).GetSafeNormal();
+ 		LeanWorld = FQuat(Axis, FMath::DegreesToRadians(LeanDegrees));
+@@ -5353,7 +5436,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
+ 	Offset += TraverseOffset;   // and a parkour move's warp onto the real edge (parkour.md)
+ 	Offset += TraverseStartCarry;  // and what the move before left, easing out
+ 	Offset += MoveLoopOffset;   // and a hang, ladder, stairs or cover loop's own travel
+-	Body->SetRelativeLocationAndRotation(Offset, RootQuat.Inverse() * RollWorld * LeanWorld * RootQuat * MeleeLocal * PawnBodyRelativeRotation.Quaternion());
++	Body->SetRelativeLocationAndRotation(Offset, RootQuat.Inverse() * RollWorld * RootQuat * MeleeLocal * PawnBodyRelativeRotation.Quaternion());
+ }
+ 
+ void ASimPawnActor::ResetRagdollFloor(bool bWanted)
+diff --git a/game/Source/Rim3D/PawnActor.h b/game/Source/Rim3D/PawnActor.h
+index 5332b6d5a..e618e279d 100644
+--- a/game/Source/Rim3D/PawnActor.h
++++ b/game/Source/Rim3D/PawnActor.h
+@@ -624,6 +624,8 @@ private:
+ 	 *  seconds since (below 0: never): the get-up the sim plays next is the one for that side. */
+ 	int32 LyingSide = -1;
+ 	float LyingSideAge = -1.0f;
++	int32 MotionGetUpSide = INDEX_NONE;
++	FVector GetUpPlantOffset = FVector::ZeroVector;
+ 	/** Get-ups drawn with the clip for the side the body really lay on instead of the sim's. */
+ 	int32 GetUpsMatched = 0;
+ 	int32 PuntsPlayed = 0;
+@@ -965,6 +967,7 @@ private:
+ 	bool bPlaced = false;
+ 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
+ 	bool bDrawnLocal = false;
++	bool bBedApproach = false;
+ 	FVector SourceEase = FVector::ZeroVector;
+ 	bool bBodyHidden = false;
+ 	bool bCutAway = false;
+diff --git a/game/Source/Rim3D/PawnAnimInstance.cpp b/game/Source/Rim3D/PawnAnimInstance.cpp
+index 0dcffda3d..f2ab5d2ee 100644
+--- a/game/Source/Rim3D/PawnAnimInstance.cpp
++++ b/game/Source/Rim3D/PawnAnimInstance.cpp
+@@ -102,7 +102,7 @@ namespace
+ 	// sample's run and sprint clips, so those may play a little faster still to keep the feet planted.
+ 	constexpr float PawnMotionMatchRateMaxFast = 1.8f;
+ 	// How fast the drawn play rate follows the wanted one (s, the time constant of an exponential ease).
+-	constexpr float PawnPlayRateEase = 0.2f;
++	constexpr float PawnPlayRateEase = 0.08f;
+ 	// The locomotion's pose follows its animation with this time constant (s): one key's time (PawnKeySmooth in the hold
+ 	// layer). A bone's speed that the keys change at once then changes over about this long.
+ 	constexpr float PawnKeySmooth = 1.0f / 30.0f;
+@@ -446,8 +446,11 @@ private:
+ 	/** The play rate drawn (PawnPlayRateEase): eased toward the one wanted, since every bone's speed scales with it and
+ 	 *  a search that picks a new rate would change them all at once (a pop). This update's time, for the easing. */
+ 	float RateShown = 1.0f;
++	FName StrideAsset;
++	float StrideSpeed = 0.0f;
+ 	float RateDt = 0.0f;
+ 	void SetPlayRate(float Want);
++	float StrideRate(float Speed, float CycleSpeed) const;
+ };
+ 
+ /**
+@@ -1224,6 +1227,9 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
+ 			}
+ 		}
+ 	}
++	// A react accents the pose below. Limit its contribution before the existing chest and arm guards.
++	const float ReactShare = 1.0f - 0.55f * ArmsKept;
++	SlottedSpine = FQuat::Slerp(PawnUpperComponent(Output.Pose, Spine).GetRotation(), SlottedSpine, ReactShare);
+ 	Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * SlottedSpine).GetNormalized());
+ 	for (FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+ 	{
+@@ -1239,7 +1245,7 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
+ 				}
+ 				continue;
+ 			}
+-			Output.Pose[Bone] = Slotted.Pose[Bone];
++			Output.Pose[Bone].BlendWith(Slotted.Pose[Bone], ReactShare);
+ 		}
+ 	}
+ 	// The chest as a whole (every spine bone's turn added up) moves only so far from the pose beneath under a react: it
+@@ -1320,10 +1326,37 @@ void FSimPawnLocomotionNode::CacheBones_AnyThread(const FAnimationCacheBonesCont
+ 	bCacheBones = true;
+ }
+ 
++float FSimPawnLocomotionNode::StrideRate(float Speed, float CycleSpeed) const
++{
++	// The component is scaled by the pawn's height. A longer leg takes more ground in one cycle.
++	const float Scale = FMath::Max(0.01f, static_cast<float>(Proxy->GetComponentTransform().GetScale3D().X));
++	return FMath::Clamp(Speed / (CycleSpeed * Scale), 0.25f, 2.5f);
++}
++
+ void FSimPawnLocomotionNode::SetPlayRate(float Want)
+ {
+-	// The first clip, or after a teleport, starts at the rate wanted (RateDt is negative then).
+-	RateShown = RateDt < 0.0f ? Want : RateShown + (Want - RateShown) * (1.0f - FMath::Exp(-RateDt / PawnPlayRateEase));
++	// Search predicts a route. For a repeating stride use the actual distance per cycle, even between
++	// searches. Magnitude works for backpedalling and strafing too. Starts and stops keep the search rate.
++	const FSimPawnAnimInputs& In = Proxy->Inputs;
++	const UAnimSequence* Cycle = Cast<UAnimSequence>(BlendStack.GetAnimAsset());
++	const float Speed = static_cast<float>(In.Velocity.Size2D());
++	if (Cycle && State.SearchResult.bLoop && !IsIdleAsset(Cycle) && Speed >= PawnStandSpeed)
++	{
++		if (StrideAsset != Cycle->GetFName())
++		{
++			StrideAsset = Cycle->GetFName();
++			const float Length = FMath::Max(0.001f, Cycle->GetPlayLength());
++			const FTransform Root = Cycle->ExtractRootMotionFromRange(0.0, Length, FAnimExtractContext());
++			StrideSpeed = static_cast<float>(Root.GetTranslation().Size2D()) / Length;
++		}
++		if (StrideSpeed >= PawnStandSpeed)
++		{
++			Want = StrideRate(Speed, StrideSpeed);
++		}
++	}
++	// A shove lasts only nine steps. Do not spend most of it easing up from idle.
++	const float Ease = In.bCarriedStep ? 0.035f : PawnPlayRateEase;
++	RateShown = RateDt < 0.0f ? Want : RateShown + (Want - RateShown) * (1.0f - FMath::Exp(-RateDt / Ease));
+ 	BlendStack.UpdatePlayRate(RateShown);
+ 	Stats.PlayRate = RateShown;
+ }
+@@ -1443,14 +1476,14 @@ void FSimPawnLocomotionNode::PredictAlongRoute(const FSimPawnAnimInputs& In, flo
+ 	// point, turn to face the way it goes. Without a route the pawn brakes where it is heading.
+ 	const float Accel = FMath::Max(In.CruiseSpeed, 100.0f) * PawnAccelerationPerSpeed;
+ 	FVector Position = In.Location;
+-	SmoothVelocity = In.bTeleported ? In.Velocity : FMath::Lerp(SmoothVelocity, In.Velocity, FMath::Clamp(DeltaTime / 0.12f, 0.0f, 1.0f));
++	SmoothVelocity = (In.bTeleported || In.bCarriedStep) ? In.Velocity : FMath::Lerp(SmoothVelocity, In.Velocity, FMath::Clamp(DeltaTime / 0.12f, 0.0f, 1.0f));
+ 	float Speed = SmoothVelocity.Size2D();
+ 	// The pace it heads for: the cruise speed while it is still getting going, otherwise the pace it keeps now. Pawns often
+ 	// move slower than their cruise speed (drafted, slow ground, the player's walk), and predicting a speed-up they never
+ 	// make had motion matching play walk-to-run starts over and over while the feet slid.
+ 	const bool bSpeedingUp = Speed < PawnStandSpeed || Speed > RecentSpeed + 0.04f * In.CruiseSpeed;
+ 	const bool bSlowingDown = Speed < RecentSpeed - 0.06f * In.CruiseSpeed;
+-	const float Pace = bSpeedingUp ? In.CruiseSpeed : FMath::Min(Speed, In.CruiseSpeed * 2.0f);
++	const float Pace = In.bCarriedStep ? Speed : bSpeedingUp ? In.CruiseSpeed : FMath::Min(Speed, In.CruiseSpeed * 2.0f);
+ 	RecentSpeed = FMath::Lerp(RecentSpeed, Speed, FMath::Clamp(DeltaTime / 0.25f, 0.0f, 1.0f));
+ 	if (Proxy)
+ 	{
+@@ -1479,7 +1512,7 @@ void FSimPawnLocomotionNode::PredictAlongRoute(const FSimPawnAnimInputs& In, flo
+ 			const bool bOnRoute = Next < In.Route.Num();
+ 			// Without a route a moving pawn is the player's (driven by the keys), which keeps going the way it goes; the sim's
+ 			// pawns have braked at their last waypoint by then.
+-			const float Wanted = bOnRoute ? FMath::Min(Pace, FMath::Sqrt(2.0f * Accel * RouteLeft)) : (In.Route.IsEmpty() && Speed > PawnStandSpeed && !bSlowingDown ? Pace : 0.0f);
++			const float Wanted = bOnRoute ? FMath::Min(Pace, FMath::Sqrt(2.0f * Accel * RouteLeft)) : (In.Route.IsEmpty() && Speed > PawnStandSpeed && (In.bCarriedStep || !bSlowingDown) ? Pace : 0.0f);
+ 			Speed = PawnApproach(Speed, Wanted, Accel * SubDt);
+ 			float Distance = Speed * SubDt;
+ 			if (bOnRoute)
+@@ -1546,7 +1579,8 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
+ 	// No new clip within PawnMotionMatchMinGap of the last jump while the clip playing has time left: jumping every few
+ 	// frames stacked blends and twitched the body. The clip just keeps playing, at the rate the speed wants.
+ 	SinceJump += DeltaTime;
+-	if (SinceJump < PawnMotionMatchMinGap && BlendStack.GetAnimAsset() && !IsIdleAsset(BlendStack.GetAnimAsset()))
++	if (SinceJump < PawnMotionMatchMinGap && BlendStack.GetAnimAsset() && !IsIdleAsset(BlendStack.GetAnimAsset()) &&
++		!PawnMotionClipBanned(BlendStack.GetAnimAsset(), Proxy->Inputs.Gait))
+ 	{
+ 		const UAnimSequenceBase* Playing = Cast<UAnimSequenceBase>(BlendStack.GetAnimAsset());
+ 		if (State.SearchResult.bLoop || (Playing && State.SearchResult.SelectedTime < Playing->GetPlayLength() - 0.2f))
+@@ -1620,7 +1654,7 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
+ 		if (UAnimationAsset* Asset = State.SearchResult.GetAnimationAssetForRole())
+ 		{
+ 			BlendStack.BlendTo(Context, Asset, State.SearchResult.SelectedTime, State.SearchResult.bLoop, State.SearchResult.bIsMirrored,
+-				Database->Schema->GetMirrorDataTable(State.SearchResult.Role), PawnMotionMatchBlendTime, nullptr,
++				Database->Schema->GetMirrorDataTable(State.SearchResult.Role), In.bCarriedStep ? 0.1f : PawnMotionMatchBlendTime, nullptr,
+ 				EAlphaBlendOption::HermiteCubic, false, NAME_None, State.SearchResult.BlendParameters, WantedPlayRate);
+ 			++Stats.Jumps;
+ 			SinceJump = 0.0f;
+@@ -1768,7 +1802,7 @@ void FSimPawnLocomotionNode::UpdateLoops(const FAnimationUpdateContext& Context,
+ 		// The gait's loop (docs/design/gait.md): walking the walk loop, running and sprinting the run loop.
+ 		const bool bRun = In.Gait == 1 || In.Gait == 2;
+ 		Loop = bRun ? Proxy->RunLoop : Proxy->WalkLoop;
+-		Rate = FMath::Clamp(Speed / (bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed), 0.6f, bRun ? PawnMotionMatchRateMaxFast : 1.5f);
++		Rate = StrideRate(Speed, bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed);
+ 	}
+ 	if (!Loop)
+ 	{
+@@ -2353,7 +2387,9 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
+ 	{
+ 		Pose[Pelvis].AddToTranslation(PawnParentRotation(Pose, Pelvis).UnrotateVector(FVector(0.0, 0.0, -Dip)));
+ 	}
+-	PawnTurnBone(Pose, SpineLow, TwistAt[0] * PatchBody * LimpBody);
++	// Recoil is a turn about the waist, not about the floor. Feet stay on their original path.
++	const FQuat HitLean = Proxy ? Proxy->Inputs.HitLean : FQuat::Identity;
++	PawnTurnBone(Pose, SpineLow, HitLean * TwistAt[0] * PatchBody * LimpBody);
+ 	const FQuat Torso = PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::Torso)].Angle * 0.5);
+ 	PawnTurnBone(Pose, SpineMid, TwistAt[1] * Torso);
+ 	PawnTurnBone(Pose, PawnBoneValid(Pose, SpineHigh) ? SpineHigh : SpineMid, TwistAt[2] * Torso);
+diff --git a/game/Source/Rim3D/PawnAnimInstance.h b/game/Source/Rim3D/PawnAnimInstance.h
+index 9f0cfa7a9..ffa1174c3 100644
+--- a/game/Source/Rim3D/PawnAnimInstance.h
++++ b/game/Source/Rim3D/PawnAnimInstance.h
+@@ -61,6 +61,10 @@ struct FSimPawnAnimInputs
+ 	/** The body keeps a facing of its own (a clip, a lock-on): the walk steps sideways or backwards under it rather than
+ 	 *  predicting a turn towards where it goes. */
+ 	bool bHoldFacing = false;
++	/** A shove or alignment step already has a velocity, independent of the pawn's route. */
++	bool bCarriedStep = false;
++	/** Directional recoil in mesh space, additive over the current spine pose. */
++	FQuat HitLean = FQuat::Identity;
+ 	/** Standing, a turn twists the upper body over planted feet (docs/design/pawns.md "Standing still"); off while a
+ 	 *  whole-body clip, a roll, a jump or a crawl has the body. */
+ 	bool bStandTwist = true;
+diff --git a/game/Source/Rim3D/SmokeTest.cpp b/game/Source/Rim3D/SmokeTest.cpp
+index 4e5ea2221..c2e667eb1 100644
+--- a/game/Source/Rim3D/SmokeTest.cpp
++++ b/game/Source/Rim3D/SmokeTest.cpp
+@@ -51,6 +51,123 @@
+ 
+ DEFINE_LOG_CATEGORY_STATIC(LogSmoke, Log, All);
+ 
++/** Follows both feet of each reacting pawn. A planted forefoot is low and stays low. Do not gate on
++ *  horizontal speed: that would discard exactly the slides we want to catch. Distances are world cm. */
++struct FSmokeReactionMeter
++{
++	struct FFoot
++	{
++		FVector Start = FVector::ZeroVector;
++		FVector Last = FVector::ZeroVector;
++		double Age = 0.0;
++		bool bDown = false;
++	};
++	struct FTrack
++	{
++		FSmokePopMeter Pop;
++		FFoot Feet[2];
++		FVector Last = FVector::ZeroVector;
++		float Left = 0.0f;
++		int32 Kicks = -1;
++		int32 LastFrame = -1;
++	};
++	TMap<uint32, FTrack> Tracks;
++	int32 Frame = 0;
++	int32 Samples = 0;
++	int32 Plants = 0;
++	double PeakSpeed = 0.0;
++	double WorstDrift = 0.0;
++	double WorstPop = 0.0;
++	FString PopDetail;
++	FString SlideDetail;
++
++	void Add(uint32 Id, const ASimPawnActor& Pawn, bool bMovingClip, bool bWork, float At, float Dt)
++	{
++		const USkeletalMeshComponent* Mesh = Pawn.GetBody();
++		if (!Mesh || Pawn.IsHidden() || Pawn.IsRagdoll())
++		{
++			return;
++		}
++		FTrack& Track = Tracks.FindOrAdd(Id);
++		const FVector Here = Pawn.GetActorLocation();
++		const bool bGap = Track.LastFrame != Frame - 1 || FVector::Dist(Here, Track.Last) > 150.0;
++		Track.LastFrame = Frame;
++		Track.Last = Here;
++		if (bMovingClip || Pawn.IsReacting() || (Track.Kicks >= 0 && Pawn.GetZoneKicks() != Track.Kicks) || bWork)
++		{
++			Track.Left = 0.6f;
++		}
++		Track.Kicks = Pawn.GetZoneKicks();
++		if (bGap || Dt <= 0.0f || Dt > 0.05f)
++		{
++			Track.Pop.Break();
++			for (FFoot& Foot : Track.Feet)
++			{
++				Foot.bDown = false;
++			}
++			return;
++		}
++		// Keep the lead-in, so a pop on the very first frame of contact counts too.
++		const double Miss = Track.Pop.AddTimed(Mesh, At, Dt);
++		const bool bMeasuring = Track.Left > 0.0f;
++		if (bMeasuring)
++		{
++			Track.Left -= Dt;
++			++Samples;
++			const double Share = Miss / FSmokePopMeter::Allowed(Dt);
++			if (Share > WorstPop)
++			{
++				WorstPop = Share;
++				PopDetail = FString::Printf(TEXT("pawn %u at %.3f s jumped %.1f cm"), Id, At, Miss);
++			}
++		}
++		static const FName Balls[] = {TEXT("ball_l"), TEXT("ball_r")};
++		static const FName Ankles[] = {TEXT("foot_l"), TEXT("foot_r")};
++		for (int32 Side = 0; Side < 2; ++Side)
++		{
++			FFoot& Foot = Track.Feet[Side];
++			if (!bMeasuring || Mesh->GetBoneIndex(Balls[Side]) == INDEX_NONE || Mesh->GetBoneIndex(Ankles[Side]) == INDEX_NONE)
++			{
++				Foot.bDown = false;
++				continue;
++			}
++			const FVector Ball = Mesh->GetSocketLocation(Balls[Side]);
++			const FVector Ankle = Mesh->GetSocketLocation(Ankles[Side]);
++			const bool bLow = FMath::Abs(Ball.Z - Here.Z) < 7.0 * Pawn.GetBodyScale() && FMath::Abs(Ankle.Z - Here.Z) < 13.0 * Pawn.GetBodyScale();
++			if (!bLow || !Foot.bDown || FMath::Abs(Ball.Z - Foot.Last.Z) > 25.0 * Dt)
++			{
++				Foot.Start = Ball;
++				Foot.Age = 0.0;
++			}
++			else
++			{
++				Foot.Age += Dt;
++				// Sustained low contact separates a plant from the passing foot or a toe rolling off.
++				if (Foot.Age >= 0.1)
++				{
++					++Plants;
++					const double Drift = FVector::Dist2D(Foot.Start, Ball);
++					const double Speed = Drift / Foot.Age;
++					PeakSpeed = FMath::Max(PeakSpeed, Speed);
++					if (Speed > 45.0 && Drift > WorstDrift)
++					{
++						WorstDrift = Drift;
++						SlideDetail = FString::Printf(TEXT("pawn %u %s at %.3f s moved %.1f cm at %.1f cm/s"), Id,
++							*Balls[Side].ToString(), At, Drift, Speed);
++					}
++					if (Foot.Age >= 0.2)
++					{
++						Foot.Start = Ball;
++						Foot.Age = 0.0;
++					}
++				}
++			}
++			Foot.Last = Ball;
++			Foot.bDown = bLow;
++		}
++	}
++};
++
+ namespace
+ {
+ 	// Far from the sample level's own geometry, so the tests start on empty ground.
+@@ -1324,6 +1441,12 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
+ 		PopGuard = MakeShared<FSmokePopMeter>();
+ 	}
+ 	PopGuard->Reset();
++	ReactionMeter.Reset();
++	if (TestName == TEXT("hurt") || TestName == TEXT("fights") || TestName == TEXT("duel") ||
++		TestName == TEXT("melee") || TestName == TEXT("motion") || TestName == TEXT("handson"))
++	{
++		ReactionMeter = MakeShared<FSmokeReactionMeter>();
++	}
+ 	bPopGuardActorKnown = false;
+ 	if (TestName == TEXT("crowd"))
+ 	{
+@@ -1420,6 +1543,23 @@ void USmokeTestSubsystem::PopGuardFrame(float DeltaTime)
+ 	const UWorld* World = GetWorld();
+ 	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+ 	const USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
++	if (ReactionMeter && Pawns)
++	{
++		++ReactionMeter->Frame;
++		if (const USimSubsystem* SimBridge = World->GetSubsystem<USimSubsystem>(); SimBridge && SimBridge->GetSpeed() > 0)
++		{
++			for (const colony::ThingView& View : SimBridge->GetCurrentSnapshot().things)
++			{
++				if (const ASimPawnActor* BodyPawn = Pawns->FindPawn(View.id))
++				{
++					const bool bWork = TestName == TEXT("handson") && Prot && Prot->GetControlled() == View.id;
++					ReactionMeter->Add(static_cast<uint32>(View.id), *BodyPawn, View.motionPush || View.staggeredFor > 0 ||
++						View.motionUpper || View.knockedDown || (TestName == TEXT("motion") && Phase.Name.StartsWith(TEXT("Motion_Stagger"))),
++						bWork, PhaseTime - Phase.WarmupSeconds, DeltaTime);
++				}
++			}
++		}
++	}
+ 	const ASimPawnActor* Actor = Prot && Pawns && Prot->IsDirectMode() ? Pawns->FindPawn(Prot->GetControlled()) : nullptr;
+ 	if (!Actor || !Actor->GetBody() || Actor->IsHidden() || Actor->IsRagdoll())
+ 	{
+@@ -1461,6 +1601,28 @@ void USmokeTestSubsystem::PopGuardVerify()
+ void USmokeTestSubsystem::FinishPhase()
+ {
+ 	PopGuardVerify();
++	if (ReactionMeter)
++	{
++		const FString& PhaseLabel = Phases[PhaseIndex].Name;
++		PhaseNumbers.Add(TEXT("reactionFrames"), ReactionMeter->Samples);
++		PhaseNumbers.Add(TEXT("reactionPopShare"), ReactionMeter->WorstPop);
++		PhaseNumbers.Add(TEXT("plantedSamples"), ReactionMeter->Plants);
++		PhaseNumbers.Add(TEXT("plantedPeakCmPerSec"), ReactionMeter->PeakSpeed);
++		PhaseNumbers.Add(TEXT("fastPlantDriftCm"), ReactionMeter->WorstDrift);
++		if (ReactionMeter->WorstPop > 1.0)
++		{
++			Fail(PhaseLabel + TEXT(": reacting ") + ReactionMeter->PopDetail);
++		}
++		if (ReactionMeter->WorstDrift > 7.0)
++		{
++			Fail(PhaseLabel + TEXT(": planted foot slid, ") + ReactionMeter->SlideDetail);
++		}
++		if ((PhaseLabel == TEXT("wobble") || PhaseLabel == TEXT("fire_at_pawn") || PhaseLabel == TEXT("swing_follow")) &&
++			ReactionMeter->Plants == 0)
++		{
++			Fail(PhaseLabel + TEXT(": no planted foot samples during the reaction"));
++		}
++	}
+ 	if (Phases[PhaseIndex].Verify)
+ 	{
+ 		Phases[PhaseIndex].Verify();
+diff --git a/game/Source/Rim3D/SmokeTest.h b/game/Source/Rim3D/SmokeTest.h
+index f9a16fce1..e9450f1a2 100644
+--- a/game/Source/Rim3D/SmokeTest.h
++++ b/game/Source/Rim3D/SmokeTest.h
+@@ -183,6 +183,7 @@ private:
+ 	TMap<FString, double> PhaseNumbers;
+ 	/** The no-pop rule's meter for the controlled colonist (FPhase::PopGuardOff), per phase. */
+ 	TSharedPtr<struct FSmokePopMeter> PopGuard;
++	TSharedPtr<struct FSmokeReactionMeter> ReactionMeter;
+ 	FVector PopGuardActorLast = FVector::ZeroVector;
+ 	bool bPopGuardActorKnown = false;
+ 	void PopGuardFrame(float DeltaTime);
+diff --git a/game/Source/Rim3D/SmokeTestHurt.cpp b/game/Source/Rim3D/SmokeTestHurt.cpp
+index 42806d76c..a47663fb7 100644
+--- a/game/Source/Rim3D/SmokeTestHurt.cpp
++++ b/game/Source/Rim3D/SmokeTestHurt.cpp
+@@ -350,6 +350,7 @@ void USmokeTestSubsystem::BuildHurtPhases()
+ 				const float Height = 180.0f * Actor->GetBodyScale();
+ 				const FTransform Frame = Actor->GetActorTransform();
+ 				Actor->KickZone(*B, -1, Frame.TransformPositionNoScale(FVector(0.0, Right[i] * Actor->GetBodyScale(), Up[i] * Height)), Frame.TransformVectorNoScale(Way[i]), 1.0f);
++				Actor->PlayHitReaction(Frame.TransformVectorNoScale(Way[i]), 0.5f);
+ 				State->ZonesSeen |= 1u << static_cast<uint32>(Actor->GetLastKickZone());
+ 				++State->KicksSent;
+ 				State->LastKickAt = PhaseTime;
+diff --git a/game/Source/Rim3D/SmokeTestMelee.cpp b/game/Source/Rim3D/SmokeTestMelee.cpp
+index c127e5ed5..3d1ef672a 100644
+--- a/game/Source/Rim3D/SmokeTestMelee.cpp
++++ b/game/Source/Rim3D/SmokeTestMelee.cpp
+@@ -1,5 +1,5 @@
+ // Smoke test `melee` (task U22): holstered weapons, the weapon switch key, and melee swings, blocks, dodges
+-// and hit-stops on screen, in the game, offscreen.
++// and reactions on screen, in the game, offscreen.
+ #include "SmokeTest.h"
+ 
+ #include "Components/SkeletalMeshComponent.h"
+@@ -22,6 +22,7 @@
+ 
+ #include "ColonySim/Apparel.h"
+ #include "ColonySim/Clock.h"
++#include "ColonySim/BodyMotion.h"
+ #include "ColonySim/Colonist.h"
+ #include "ColonySim/Combat.h"
+ #include "ColonySim/Commands.h"
+@@ -145,6 +146,11 @@ namespace
+ 		// moment the game was stopped, and how far the right hand has gone from where it was.
+ 		bool bClipSwing = false;
+ 		float ClipToHit = 0.0f;
++		float FollowLength = 0.0f;
++		float FollowShown = 0.0f;
++		float FollowStill = 0.0f;
++		float FollowRate = 0.0f;
++		bool bFollowEnded = false;
+ 		FVector HandStart = FVector::ZeroVector;
+ 		float MaxHandMove = 0.0f;
+ 		FString SwingPhaseAtPause;
+@@ -870,7 +876,6 @@ void USmokeTestSubsystem::BuildMeleePhases()
+ 		}
+ 	}, [=, this]()
+ 	{
+-		UWeaponDrawSubsystem* W = Weapons();
+ 		UFightSubsystem* F = Fight();
+ 		const ASimPawnActor* Me = ActorOf(State->Me);
+ 		const ASimPawnActor* Enemy = ActorOf(State->Enemy);
+@@ -893,13 +898,9 @@ void USmokeTestSubsystem::BuildMeleePhases()
+ 		{
+ 			Fail(FString::Printf(TEXT("swing_blow: at the blow the blade is %.0f cm up and the body leans %.1f degrees forward (expected under 115 and over 8)"), State->WindupZ, State->WindupLean));
+ 		}
+-		if (!Me || !Me->IsHitStopped() || (Enemy && !Enemy->IsHitStopped()))
+-		{
+-			Fail(TEXT("swing_blow: no hit-stop on the attacker or the struck pawn at the moment of the blow"));
+-		}
+-		if (W->GetHitStopsPlayed() - State->StopsAtStart < 1)
++		if (!Me || Me->IsHitStopped() || (Enemy && Enemy->IsHitStopped()))
+ 		{
+-			Fail(TEXT("swing_blow: the hit played no hit-stop"));
++			Fail(TEXT("swing_blow: an ordinary impact froze a fighter"));
+ 		}
+ 		if (F->GetImpactsOfKind(colony::ProjectileHitKind::Pawn) - State->ImpactsAtStart < 1 && F->GetImpactsOfKind(colony::ProjectileHitKind::Armor) < 1)
+ 		{
+@@ -920,6 +921,59 @@ void USmokeTestSubsystem::BuildMeleePhases()
+ 		Bridge()->SetSpeed(1);
+ 	});
+ 
++	// Let the blow just photographed play out, with no new press. Read the real montage, not only the sim clock.
++	AddPhase(TEXT("swing_follow"), [=, this]()
++	{
++		State->FollowShown = -State->ClipToHit;
++		State->FollowStill = 0.0f;
++		State->bFollowEnded = false;
++		State->FollowLength = 0.0f;
++		const colony::ThingView* Me = Snapshot(State->Me);
++		const colony::MotionClip* Clip = Me && Bridge()->GetSim() ? Bridge()->GetSim()->combat().motion().clip(Me->motionClip) : nullptr;
++		if (Clip && State->bClipSwing)
++		{
++			State->FollowLength = Clip->seconds - Clip->hitSeconds;
++			State->FollowRate = Me->motionRate;
++		}
++		Bridge()->SetSpeed(1);
++	}, 0.0f, 2.5f, [=, this]()
++	{
++		HoldDummy();
++		SideView(State->Me, State->Enemy, 260.0, 130.0);
++		const ASimPawnActor* Me = ActorOf(State->Me);
++		float ToHit = 0.0f;
++		float Rate = 0.0f;
++		if (!Me || State->bFollowEnded)
++		{
++			return;
++		}
++		if (!Me->GetMotionClipToHit(ToHit, Rate))
++		{
++			State->bFollowEnded = true;
++			return;
++		}
++		const float Dt = GetWorld()->GetDeltaSeconds();
++		State->FollowStill = -ToHit > State->FollowShown || Dt > 0.05f ? 0.0f : State->FollowStill + Dt;
++		if (Me->IsHitStopped() || -ToHit < State->FollowShown - 0.02f ||
++			(State->FollowStill > 0.08f && -ToHit < State->FollowLength - 0.08f))
++		{
++			Fail(TEXT("swing_follow: attacker froze or rewound while the target reacted"));
++			State->bFollowEnded = true;
++		}
++		State->FollowShown = -ToHit;
++	}, [=, this]()
++	{
++		PhaseNumbers.Add(TEXT("followShownSeconds"), State->FollowShown);
++		PhaseNumbers.Add(TEXT("followExpectedSeconds"), State->FollowLength);
++		// A sim step and one rendered frame may be between the last sample and blend-out.
++		const float Tolerance = 0.02f + State->FollowRate * (1.0f / 30.0f + 0.05f);
++		if (State->bClipSwing && (!State->bFollowEnded || State->FollowLength <= 0.0f ||
++			State->FollowShown < State->FollowLength - Tolerance))
++		{
++			Fail(TEXT("swing_follow: the attacker did not play through the recovery"));
++		}
++	});
++
+ 	// 8. A run of swings at normal speed: each blow lands on the sim's step.
+ 	AddPhase(TEXT("swing_flow"), [=, this]()
+ 	{
+@@ -968,9 +1022,9 @@ void USmokeTestSubsystem::BuildMeleePhases()
+ 		{
+ 			Fail(FString::Printf(TEXT("swing_flow: %d blows landed on time, %d late, %d with no swing on screen (the picture was up to %.1f steps behind), expected all on time"), OnTime, Late, Untimed, W->GetMaxStepsBehind()));
+ 		}
+-		if (W->GetHitStopsPlayed() - State->StopsAtStart < Hits)
++		if (W->GetHitStopsPlayed() != State->StopsAtStart)
+ 		{
+-			Fail(TEXT("swing_flow: a hit played no hit-stop"));
++			Fail(TEXT("swing_flow: a normal hit stopped the animation"));
+ 		}
+ 		if (F->GetImpactsOfKind(colony::ProjectileHitKind::Pawn) - State->ImpactsAtStart < 2 || !Enemy || Enemy->GetHitReactions() < 3)
+ 		{
+diff --git a/game/Source/Rim3D/SmokeTestMotion.cpp b/game/Source/Rim3D/SmokeTestMotion.cpp
+index 2a28565d8..d4196986b 100644
+--- a/game/Source/Rim3D/SmokeTestMotion.cpp
++++ b/game/Source/Rim3D/SmokeTestMotion.cpp
+@@ -227,7 +227,9 @@ void USmokeTestSubsystem::BuildMotionPhases()
+ 
+ 	// Every kind of clip ending (sneed 2026-12-10, the settle layer): a roll, staggers, a sidestep and a dodge, knockdowns,
+ 	// punches and a whole-body weapon blow.
+-	const TCHAR* const MotionSmokeClips[] = {TEXT("Motion_Roll"), TEXT("Motion_StaggerBack"), TEXT("Motion_StaggerLeft"), TEXT("Motion_SidestepRight"),
++	const TCHAR* const MotionSmokeClips[] = {TEXT("Motion_Roll"), TEXT("Motion_StaggerBack"), TEXT("Motion_StaggerLeft"),
++		TEXT("Motion_StaggerRight"), TEXT("Motion_StaggerForward"), TEXT("Motion_SidestepRight"),
++		TEXT("Motion_KnockdownLeft"), TEXT("Motion_KnockdownRight"),
+ 		TEXT("Motion_DodgeBack"), TEXT("Motion_KnockdownForward"), TEXT("Motion_KnockdownBack"), TEXT("Motion_Club_Downward"), TEXT("Motion_Unarmed_Jab"),
+ 		TEXT("Motion_Unarmed_Cross"), TEXT("Motion_Unarmed_Hook")};
+ 	for (const TCHAR* ClipName : MotionSmokeClips)
+@@ -281,8 +283,8 @@ void USmokeTestSubsystem::BuildMotionPhases()
+ 				{
+ 					Fail(FString::Printf(TEXT("%s: the sim would not play it"), *Name));
+ 				}
+-				// A stagger is drawn on the upper body over walking legs, as a blow's stagger is (BodyMotionSystem::throwBody).
+-				if (Name.Contains(TEXT("Stagger")))
++				// Exercise both paths: the legacy upper-body stumble and the full-body poise break.
++				if (Name == TEXT("Motion_StaggerBack") || Name == TEXT("Motion_StaggerLeft"))
+ 				{
+ 					Sim.combat().motion().setLayers(State->Pawn, true, false);
+ 				}
+@@ -401,7 +403,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
+ 			{
+ 				Fail(FString::Printf(TEXT("%s: the hips left the sim's position by %.1f cm"), *Name, FMath::Max(State->MaxOff, State->MaxOffAfter)));
+ 			}
+-			if (Name.Contains(TEXT("Stagger")))
++			if (Name == TEXT("Motion_StaggerBack") || Name == TEXT("Motion_StaggerLeft"))
+ 			{
+ 				PhaseNumbers.Add(TEXT("upperFrames"), State->UpperFrames);
+ 				PhaseNumbers.Add(TEXT("walkingLegFrames"), State->LegFrames);
+@@ -415,6 +417,13 @@ void USmokeTestSubsystem::BuildMotionPhases()
+ 						State->LegFrames, State->UpperFrames));
+ 				}
+ 			}
++			else if (Name == TEXT("Motion_StaggerRight") || Name == TEXT("Motion_StaggerForward"))
++			{
++				if (State->UpperFrames != 0 || State->Travel < 50.0)
++				{
++					Fail(Name + TEXT(": expected a travelling full-body stagger"));
++				}
++			}
+ 			if (State->MaxJumpAfter > 8.0)
+ 			{
+ 				Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one frame after the clip"), *Name, State->MaxJumpAfter));
+@@ -509,6 +518,10 @@ void USmokeTestSubsystem::BuildMotionPhases()
+ 			const int32 Matched = Actor ? Actor->GetGetUpsMatched() - *MatchedBefore : 0;
+ 			PhaseNumbers.Add(TEXT("ragdollRecoveries"), Recovered);
+ 			PhaseNumbers.Add(TEXT("getUpsMatched"), Matched);
++			if (Recovered > 0 && Actor && Actor->GetLyingSide() >= 0 && Matched == 0)
++			{
++				Fail(TEXT("wake: recovered without the get-up for the side the ragdoll lay on"));
++			}
+ 			PhaseNumbers.Add(TEXT("lyingSide"), Actor ? Actor->GetLyingSide() : -1);
+ 			PhaseNumbers.Add(TEXT("popMaxCm"), Pops->Most);
+ 			Notes.Add(FString::Printf(TEXT("wake: %d ragdoll recoveries, %d get-ups matched to the side it lay on (side %d); after the ragdoll %s"), Recovered,
+diff --git a/game/Source/Rim3D/WeaponDrawSubsystem.cpp b/game/Source/Rim3D/WeaponDrawSubsystem.cpp
+index 73e9e3d62..0578ec892 100644
+--- a/game/Source/Rim3D/WeaponDrawSubsystem.cpp
++++ b/game/Source/Rim3D/WeaponDrawSubsystem.cpp
+@@ -132,12 +132,8 @@ namespace
+ 	// Held this long, the attack button gives a heavy instead of a light (Elden Ring's R1/R2 on one button, sneed 2026-11-27).
+ 	TAutoConsoleVariable<float> GWeaponSoulsHeavyHold(TEXT("Melee.HeavyHoldSeconds"), 0.22f,
+ 		TEXT("Seconds the attack button is held before the swing is a heavy attack (kept held, it charges)."), ECVF_Default);
+-	// Hit-stop, real seconds: a hit, armor that turned the blow, a blow a weapon took.
+-	constexpr float WeaponHitStopBase = 0.05f;
+-	constexpr float WeaponHitStopMax = 0.12f;
+-	constexpr float WeaponHitStopExecute = 1.6f;  // an execution's blow stops this many times the longest plain stop
+-	constexpr float WeaponHitStopDeflected = 0.04f;
+-	constexpr float WeaponHitStopBlocked = 0.08f;
++	// Only the execution holds the picture. Ordinary impacts must not pause either fighter's animation.
++	constexpr float WeaponHitStopExecute = 0.12f * 1.6f;
+ 	// The shield, actor space (cm, X forward, +Y right, from the feet): hung on the left arm facing out, raised in front
+ 	// of the chest, slung on the back facing behind. How fast it comes up and goes down (per real second).
+ 	const FVector WeaponShieldLowered(12.0, -30.0, 96.0);
+@@ -351,7 +347,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
+ 			Fight->SpawnMeleeImpact(Event.hit == colony::ProjectileHitKind::None ? colony::ProjectileHitKind::Pawn : Event.hit, Event.thing, Event.target, At,
+ 				Direction, Event.part, Event.amount);
+ 		}
+-		Stop = FMath::Min(WeaponHitStopMax, WeaponHitStopBase + Event.amount * 0.004f);
+ 		if (Event.count == 3)
+ 		{
+ 			// An execution's blow (sneed 2026-12-01): the body and head fly along the swing, a bigger burst, a longer stop.
+@@ -359,7 +354,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
+ 			{
+ 				Fight->NoteExecution(Event.thing, Event.target, At, Direction);
+ 			}
+-			Stop = WeaponHitStopMax * WeaponHitStopExecute;
++			Stop = WeaponHitStopExecute;
+ 		}
+ 	}
+ 	else if (bDeflected)
+@@ -368,7 +363,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
+ 		{
+ 			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, Event.part, Event.amount, Event.stopped);
+ 		}
+-		Stop = WeaponHitStopDeflected;
+ 	}
+ 	else if (bBlocked)
+ 	{
+@@ -377,7 +371,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
+ 		{
+ 			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, -1, Event.amount, Event.stopped);
+ 		}
+-		Stop = WeaponHitStopBlocked;
+ 	}
+ 	else if ((Event.hit == colony::ProjectileHitKind::Building || Event.hit == colony::ProjectileHitKind::Plant) && Fight)
+ 	{

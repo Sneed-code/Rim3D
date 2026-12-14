@@ -1,0 +1,1671 @@
+diff --git a/STATUS.md b/STATUS.md
+index b24b6627f..8f15de404 100644
+--- a/STATUS.md
++++ b/STATUS.md
+@@ -1,6 +1,12 @@
+ # Status
+ 
+-Updated 2026-12-13.
++Updated 2026-12-14.
++
++Weapon holds and shot patterns (2026-12-14, `weapon-hold.md`, `shooter-feel.md`, `gun-range.md`). The creator
++bodies can turn their shoulders to reach, hands follow the draw around the body and the gun lowers smoothly after
++the cooldown. Separate guards fit wide hafts and shields. Automatic strings settle after the opening kicks, the
++minigun stays level and the pump shares its damage across nine pellets. The new `spray` range check follows twelve
++shots to their impacts and watches the return to ready. Unreal build and visual checks still needed on the PC.
+ 
+ Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
+ `ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys
+diff --git a/assets/guns.json b/assets/guns.json
+index c57229a6c..7f83f3b06 100644
+--- a/assets/guns.json
++++ b/assets/guns.json
+@@ -38,8 +38,8 @@
+       ],
+       "meshRotation": [0, 0, 0],
+       "meshOffset": [0, 0, 0],
+-      "grip": [0, 0, 0],
+-      "offHand": [29, 0, -2],
++      "grip": [0, 1, -5],
++      "offHand": [20, 0, -2],
+       "sight": [-7, -2.6, 8.9],
+       "muzzle": [69.5, 0, 3.2],
+       "rake": 18,
+@@ -144,7 +144,7 @@
+       ],
+       "meshRotation": [0, 0, 0],
+       "meshOffset": [0, 0, 0],
+-      "grip": [0, 0, 0],
++      "grip": [2, 0, 1],
+       "offHand": [20, 0, 2.5],
+       "sight": [0, 0, 11.8],
+       "muzzle": [86, 0, 7.8],
+@@ -161,17 +161,17 @@
+     },
+     {"def": "Gun_GrenadeLauncher", "label": "Grenade launcher", "credit": "Codex (our own model)", "art": {"name": "GrenadeLauncher", "fbx": "assets/raw/codex/GrenadeLauncher/GrenadeLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/GrenadeLauncher", "normalOpenGL": true}, "parts": [{"name": "body", "match": "GrenadeLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [22, 0, 0], "sight": [-3, 0, 13], "muzzle": [42, 0, 5], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 5, "up": 4, "recover": 10}},
+     {"def": "Gun_TripleRocketLauncher", "label": "Rocket launcher", "credit": "Codex (our own model)", "art": {"name": "TripleRocketLauncher", "fbx": "assets/raw/codex/TripleRocketLauncher/TripleRocketLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/TripleRocketLauncher", "normalOpenGL": true}, "parts": [{"name": "body", "match": "TripleRocketLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [26, 0, -2], "sight": [-5, -17, 24], "muzzle": [76, 0, 18], "rake": 10, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 16, "aimCamera": [70, 26], "kick": {"back": 6, "up": 3, "recover": 8}},
+-    {"def": "Gun_Minigun", "label": "Minigun", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_Minigun", "fbx": "assets/raw/codex/Gun_Minigun/Gun_Minigun_Game.fbx", "slotTextureDir": "assets/raw/codex/Gun_Minigun", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Body"}, {"name": "barrels", "match": "Barrels", "pivot": [34, 0, 16.5], "spin": {"axis": [1, 0, 0], "rps": 5, "up": 1.0, "down": 1.5}}, {"name": "trigger", "match": "Trigger", "pivot": [4.8, 0, 4.8]}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [11.5, -14, 3], "sight": [-12, 0, 30], "muzzle": [88, 0, 16.5], "rake": 14, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 18, "kick": {"back": 3, "up": 1.5, "recover": 10}},
++    {"def": "Gun_Minigun", "label": "Minigun", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_Minigun", "fbx": "assets/raw/codex/Gun_Minigun/Gun_Minigun_Game.fbx", "slotTextureDir": "assets/raw/codex/Gun_Minigun", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Body"}, {"name": "barrels", "match": "Barrels", "pivot": [34, 0, 16.5], "spin": {"axis": [1, 0, 0], "rps": 5, "up": 1.0, "down": 1.5}}, {"name": "trigger", "match": "Trigger", "pivot": [4.8, 0, 4.8]}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [11.5, -14, 3], "sight": [-12, 0, 30], "muzzle": [88, 0, 16.5], "rake": 14, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 18, "aimCamera": [68, 15], "kick": {"back": 3, "up": 1.5, "recover": 10}},
+     {"def": "Gun_LMG", "label": "LMG", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_LMG", "fbx": "assets/raw/codex/Gun_LMG/Gun_LMG_Game.fbx", "slotTextureDir": "assets/raw/codex/Gun_LMG", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Body"}, {"name": "trigger", "match": "Trigger", "pivot": [5.6, 0, 4.8]}, {"name": "bipod", "match": "Bipod"}, {"name": "ammo", "match": "AmmoBox"}, {"name": "cover", "match": "FeedCover"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [30, 0, 4], "sight": [-2, 0, 22], "muzzle": [78, 0, 11.8], "rake": 16, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [20, 9, -6], "sightDistance": 12, "kick": {"back": 5, "up": 3, "recover": 9}},
+-    {"def": "Gun_ChainShotgun", "label": "Chain shotgun", "credit": "Codex (our own model)", "art": {"name": "ChainShotgun", "fbx": "assets/raw/codex/Gun_ChainShotgun/Gun_ChainShotgun_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ChainShotgun", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_ChainShotgun_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [27.4, 0, 7.2], "sight": [-3, 0, 18.2], "muzzle": [54.7, 0, 13.2], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 8, "up": 6, "recover": 8}},
+-    {"def": "Gun_ChargeRifle", "label": "Charge rifle", "credit": "Codex (our own model)", "art": {"name": "ChargeRifle", "fbx": "assets/raw/codex/Gun_ChargeRifle/Gun_ChargeRifle_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ChargeRifle", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_ChargeRifle_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [27.9, 0, -0.8], "sight": [-3, 0, 10.2], "muzzle": [55.8, 0, 5.2], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 3.5, "up": 2.2, "recover": 14}},
+-    {"def": "Gun_HeavySMG", "label": "Heavy SMG", "credit": "Codex (our own model)", "art": {"name": "HeavySMG", "fbx": "assets/raw/codex/Gun_HeavySMG/Gun_HeavySMG_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_HeavySMG", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_HeavySMG_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [18.2, 0, 3.6], "sight": [-3, 0, 14.6], "muzzle": [36.5, 0, 9.6], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 2.5, "up": 1.8, "recover": 16}},
++    {"def": "Gun_ChainShotgun", "label": "Chain shotgun", "credit": "Codex (our own model)", "art": {"name": "ChainShotgun", "fbx": "assets/raw/codex/Gun_ChainShotgun/Gun_ChainShotgun_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ChainShotgun", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_ChainShotgun_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [27, 0, 0], "sight": [-3, 0, 18.2], "muzzle": [54.7, 0, 13.2], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 8, "up": 6, "recover": 8}},
++    {"def": "Gun_ChargeRifle", "label": "Charge rifle", "credit": "Codex (our own model)", "art": {"name": "ChargeRifle", "fbx": "assets/raw/codex/Gun_ChargeRifle/Gun_ChargeRifle_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ChargeRifle", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_ChargeRifle_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [2, 3, -5], "offHand": [21, 0, 0], "sight": [-3, 0, 10.2], "muzzle": [55.8, 0, 5.2], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 3.5, "up": 2.2, "recover": 14}},
++    {"def": "Gun_HeavySMG", "label": "Heavy SMG", "credit": "Codex (our own model)", "art": {"name": "HeavySMG", "fbx": "assets/raw/codex/Gun_HeavySMG/Gun_HeavySMG_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_HeavySMG", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_HeavySMG_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [18, 0, 0], "sight": [-3, 0, 14.6], "muzzle": [36.5, 0, 9.6], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 2.5, "up": 1.8, "recover": 16}},
+     {"def": "Gun_MachinePistol", "label": "Machine pistol", "credit": "Codex (our own model)", "art": {"name": "MachinePistol", "fbx": "assets/raw/codex/Gun_MachinePistol/Gun_MachinePistol_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_MachinePistol", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_MachinePistol_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "sight": [-2, 0, 9.9], "muzzle": [21.3, 0, 7.9], "rake": 22, "stance": "PistolAim/A_PistolAim", "stanceHold": 1.0, "hip": [-6, 6, -7], "sightDistance": 45, "kick": {"back": 3, "up": 4, "recover": 14}},
+     {"def": "Gun_Revolver", "label": "Revolver", "credit": "Codex (our own model)", "art": {"name": "Revolver", "fbx": "assets/raw/codex/Gun_Revolver/Gun_Revolver_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_Revolver", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_Revolver_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "sight": [-2, 0, 9.5], "muzzle": [25.6, 0, 7.5], "rake": 22, "stance": "PistolAim/A_PistolAim", "stanceHold": 1.0, "hip": [-6, 6, -7], "sightDistance": 45, "kick": {"back": 3, "up": 7, "recover": 14}},
+     {"def": "Gun_SniperRifle", "label": "Sniper rifle", "credit": "Codex (our own model)", "art": {"name": "SniperRifle", "fbx": "assets/raw/codex/Gun_SniperRifle/Gun_SniperRifle_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_SniperRifle", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_SniperRifle_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [30, 0, 6.6], "sight": [-18.1, 0, 19.2], "muzzle": [89.5, 0, 12.6], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 8, "scope": {"fov": 16}, "kick": {"back": 7, "up": 5, "recover": 8}},
+-    {"def": "Gun_ChargeLance", "label": "Charge lance", "credit": "Codex (our own model)", "art": {"name": "ChargeLance", "fbx": "assets/raw/codex/Gun_ChargeLance/Gun_ChargeLance_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ChargeLance", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_ChargeLance_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [36.9, 0, 9.7], "sight": [-3, 0, 20.7], "muzzle": [73.7, 0, 15.7], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 6, "up": 4, "recover": 9}},
+-    {"def": "Gun_HeavyChargeBlaster", "label": "Heavy charge blaster", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_HeavyChargeBlaster", "fbx": "assets/raw/codex/Gun_HeavyChargeBlaster/Gun_HeavyChargeBlaster_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_HeavyChargeBlaster", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_HeavyChargeBlaster_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [32, 0, -2], "sight": [-3, 0, 24.5], "muzzle": [121, 0, 12.2], "rake": 16, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [20, 9, -6], "sightDistance": 12, "kick": {"back": 6, "up": 4, "recover": 8}},
+-    {"def": "Gun_NeedleGun", "label": "Needle gun", "credit": "Codex (our own model)", "art": {"name": "NeedleGun", "fbx": "assets/raw/codex/Gun_NeedleGun/Gun_NeedleGun_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_NeedleGun", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_NeedleGun_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [33.1, 0, -2.1], "sight": [-3, 0, 8.9], "muzzle": [66.2, 0, 3.9], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 3.5, "up": 2.2, "recover": 14}},
++    {"def": "Gun_ChargeLance", "label": "Charge lance", "credit": "Codex (our own model)", "art": {"name": "ChargeLance", "fbx": "assets/raw/codex/Gun_ChargeLance/Gun_ChargeLance_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ChargeLance", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_ChargeLance_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [16, 0, 4], "sight": [-3, 0, 20.7], "muzzle": [73.7, 0, 15.7], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 6, "up": 4, "recover": 9}},
++    {"def": "Gun_HeavyChargeBlaster", "label": "Heavy charge blaster", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_HeavyChargeBlaster", "fbx": "assets/raw/codex/Gun_HeavyChargeBlaster/Gun_HeavyChargeBlaster_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_HeavyChargeBlaster", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_HeavyChargeBlaster_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 1, -5], "offHand": [28, 0, 4], "sight": [-3, 0, 24.5], "muzzle": [121, 0, 12.2], "rake": 16, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [20, 9, -6], "sightDistance": 12, "kick": {"back": 6, "up": 4, "recover": 8}},
++    {"def": "Gun_NeedleGun", "label": "Needle gun", "credit": "Codex (our own model)", "art": {"name": "NeedleGun", "fbx": "assets/raw/codex/Gun_NeedleGun/Gun_NeedleGun_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_NeedleGun", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_NeedleGun_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [1, 1, -2], "offHand": [19, 0, -3], "sight": [-3, 0, 8.9], "muzzle": [66.2, 0, 3.9], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 3.5, "up": 2.2, "recover": 14}},
+     {"def": "Gun_IncendiaryLauncher", "label": "Incendiary launcher", "credit": "Codex (our own model)", "art": {"name": "GrenadeLauncher", "fbx": "assets/raw/codex/GrenadeLauncher/GrenadeLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/GrenadeLauncher", "normalOpenGL": true}, "parts": [{"name": "body", "match": "GrenadeLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [22, 0, 0], "sight": [-3, 0, 13], "muzzle": [42, 0, 5], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 5, "up": 4, "recover": 10}},
+     {"def": "Gun_SmokeLauncher", "label": "Smoke launcher", "credit": "Codex (our own model)", "art": {"name": "GrenadeLauncher", "fbx": "assets/raw/codex/GrenadeLauncher/GrenadeLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/GrenadeLauncher", "normalOpenGL": true}, "parts": [{"name": "body", "match": "GrenadeLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [22, 0, 0], "sight": [-3, 0, 13], "muzzle": [42, 0, 5], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 5, "up": 4, "recover": 10}},
+     {"def": "Gun_EMPLauncher", "label": "EMP launcher", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_EMPLauncher", "fbx": "assets/raw/codex/Gun_EMPLauncher/Gun_EMPLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_EMPLauncher", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_EMPLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [24, 0, 4], "sight": [-4, 0, 22], "muzzle": [58, 0, 12.3], "rake": 20, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 5, "up": 4, "recover": 10}},
+@@ -181,9 +181,9 @@
+     {"def": "Gun_Greatbow", "label": "Greatbow", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_Greatbow", "fbx": "assets/raw/codex/Gun_Greatbow/Gun_Greatbow_Game.fbx", "partFbx": ["assets/raw/codex/Gun_Greatbow/Gun_Greatbow_String_Game.fbx", "assets/raw/codex/Gun_Greatbow/Gun_Greatbow_Arrow_Game.fbx"], "clean": true, "combine": true, "slotTextureDir": "assets/raw/codex/Gun_Greatbow", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_Greatbow_Game"}, {"name": "string", "match": "String_Game"}, {"name": "arrow", "match": "Arrow_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "sight": [-8, 0, -20], "muzzle": [0, 0, 50], "rake": 0, "stance": "PistolAim/A_PistolAim", "hip": [-6, 6, -7], "sightDistance": 30, "kick": {"back": 1, "up": 1, "recover": 14}},
+     {"def": "Gun_Pila", "label": "Pila", "credit": "Codex (our own model)", "art": {"name": "Gun_Pila", "fbx": "assets/raw/codex/Gun_Pila/Gun_Pila_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_Pila", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_Pila_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "sight": [-20, 0, 10], "muzzle": [100, 0, 0], "rake": 0, "stance": "PistolAim/A_PistolAim", "hip": [-6, 6, -7], "sightDistance": 30, "kick": {"back": 1, "up": 1, "recover": 14}},
+     {"def": "Gun_TechShotgun", "label": "Tech shotgun", "credit": "Neon (our own model, Gemini 4 Neon; from sneed's picture)", "art": {"name": "TechShotgun", "fbx": "assets/raw/codex/Gun_TechShotgun/Gun_TechShotgun_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_TechShotgun", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Gun_TechShotgun_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [41.5, 0, 1.6], "sight": [-3, 0, 17.0], "muzzle": [86.0, 0, 6.4], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 10, "up": 8, "recover": 7}},
+-    {"def": "Gun_HellcatRifle", "label": "Hellcat rifle", "credit": "Codex (our own model)", "art": {"name": "HellcatRifle", "fbx": "assets/raw/codex/Gun_HellcatRifle/Gun_HellcatRifle_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_HellcatRifle", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_HellcatRifle_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [25.4, 0, -0.5], "sight": [-3, 0, 17.0], "muzzle": [44.2, 0, 8.7], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 3.5, "up": 2.2, "recover": 14}},
+-    {"def": "Gun_ToxbombLauncher", "label": "Toxbomb launcher", "credit": "Codex (our own model)", "art": {"name": "ToxbombLauncher", "fbx": "assets/raw/codex/Gun_ToxbombLauncher/Gun_ToxbombLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ToxbombLauncher", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_ToxbombLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [42.3, 0, -12.5], "sight": [-3, 0, 20.0], "muzzle": [57.5, 0, 10.4], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 6, "up": 5, "recover": 8}},
+-    {"def": "Gun_Incinerator", "label": "Incinerator", "credit": "Codex (our own model)", "art": {"name": "Incinerator", "fbx": "assets/raw/codex/Gun_Incinerator/Gun_Incinerator_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_Incinerator", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_Incinerator_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [42.0, 0, -0.8], "sight": [-3, 0, 18.0], "muzzle": [64.2, 0, 10.8], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 1.5, "up": 1.0, "recover": 14}},
++    {"def": "Gun_HellcatRifle", "label": "Hellcat rifle", "credit": "Codex (our own model)", "art": {"name": "HellcatRifle", "fbx": "assets/raw/codex/Gun_HellcatRifle/Gun_HellcatRifle_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_HellcatRifle", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_HellcatRifle_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [-3, 3, -2], "offHand": [25.4, 0, -0.5], "sight": [-3, 0, 17.0], "muzzle": [44.2, 0, 8.7], "rake": 25, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 3.5, "up": 2.2, "recover": 14}},
++    {"def": "Gun_ToxbombLauncher", "label": "Toxbomb launcher", "credit": "Codex (our own model)", "art": {"name": "ToxbombLauncher", "fbx": "assets/raw/codex/Gun_ToxbombLauncher/Gun_ToxbombLauncher_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_ToxbombLauncher", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_ToxbombLauncher_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 1, -5], "offHand": [17, 0, -11], "sight": [-3, 0, 20.0], "muzzle": [57.5, 0, 10.4], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 6, "up": 5, "recover": 8}},
++    {"def": "Gun_Incinerator", "label": "Incinerator", "credit": "Codex (our own model)", "art": {"name": "Incinerator", "fbx": "assets/raw/codex/Gun_Incinerator/Gun_Incinerator_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Gun_Incinerator", "normalOpenGL": true}, "parts": [{"name": "body", "match": "Gun_Incinerator_Game"}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [-3, 1, -2], "offHand": [17, 0, -3], "sight": [-3, 0, 18.0], "muzzle": [64.2, 0, 10.8], "rake": 18, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 14, "kick": {"back": 1.5, "up": 1.0, "recover": 14}},
+     {"def": "Gun_MagnetGauntlets", "label": "Magnet gauntlets", "credit": "Neon (our own model, Gemini 4 Neon)", "art": {"name": "Gun_MagnetGauntlets", "fbx": "assets/raw/codex/Gun_MagnetGauntlets/Gun_MagnetGauntlets_Game.fbx", "slotTextureDir": "assets/raw/codex/Gun_MagnetGauntlets", "normalOpenGL": true, "emissiveStrength": 3.0}, "parts": [{"name": "body", "match": "Body"}, {"name": "rotorR", "match": "Rotor_R", "pivot": [-9.5, 0, 0], "spin": {"axis": [1, 0, 0], "rps": 3, "up": 0.6, "down": 1.2}}, {"name": "rotorL", "match": "Rotor_L", "pivot": [-9.5, -34, 0], "spin": {"axis": [1, 0, 0], "rps": 3, "up": 0.6, "down": 1.2}}], "meshRotation": [0, 0, 0], "meshOffset": [0, 0, 0], "grip": [0, 0, 0], "offHand": [0, -34, 0], "sight": [-20, -17, 20], "muzzle": [14.8, -17, 0], "rake": 0, "stance": "Mixamo/Rifle/A_ProRifleIdleAiming", "hip": [18, 9, -6], "sightDistance": 20, "kick": {"back": 6, "up": 3, "recover": 8}}
+   ]
+ }
+diff --git a/data/defs/HoldStyles/HoldStyles.json b/data/defs/HoldStyles/HoldStyles.json
+index 894c2611c..991d6f6cb 100644
+--- a/data/defs/HoldStyles/HoldStyles.json
++++ b/data/defs/HoldStyles/HoldStyles.json
+@@ -34,7 +34,7 @@
+       "fpReady": {"anchor": "View", "at": [34, 15, -24], "turn": [55, -12, 180]},
+       "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [12, -80, 90]},
+       "shieldReady": {"anchor": "Chest", "at": [22, 25, -28], "turn": [38, 20, 180]},
+-      "shieldBlock": {"anchor": "Chest", "at": [12, 32, -4], "turn": [50, 4, 180]}
++      "shieldBlock": {"anchor": "Chest", "at": [16, 32, -7], "turn": [50, 4, 180]}
+     }
+   },
+   {
+@@ -55,7 +55,9 @@
+       "ready": {"anchor": "Chest", "at": [28, 17, -34], "turn": [60, -8, 180]},
+       "block": {"anchor": "Chest", "at": [32, 14, 0], "turn": [12, -80, 90]},
+       "fpReady": {"anchor": "View", "at": [38, 16, -24], "turn": [65, -10, 180]},
+-      "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [12, -80, 90]}
++      "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [12, -80, 90]},
++      "shieldReady": {"anchor": "Chest", "at": [22, 25, -28], "turn": [38, 20, 180]},
++      "shieldBlock": {"anchor": "Chest", "at": [16, 32, -7], "turn": [50, 4, 180]}
+     }
+   },
+   {
+@@ -75,7 +77,7 @@
+     "places": {
+       "ready": {"anchor": "Chest", "at": [32, 8, -30], "turn": [50, -6, 180]},
+       "rest": {"anchor": "Chest", "at": [18, 24, -52], "turn": [-30, 10, 180]},
+-      "block": {"anchor": "Chest", "at": [32, 14, 2], "turn": [14, -78, 90]},
++      "block": {"anchor": "Chest", "at": [38, 2, -5], "turn": [55, -60, 165]},
+       "fpReady": {"anchor": "View", "at": [40, 9, -27], "turn": [55, -8, 180]},
+       "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [14, -78, 90]}
+     }
+@@ -96,7 +98,7 @@
+     "holster": "Back",
+     "offTurn": [0, 0, 80],
+     "places": {
+-      "ready": {"anchor": "Chest", "at": [-5, 16, -42], "turn": [10, -15, 180]},
++      "ready": {"anchor": "Chest", "at": [-5, 24, -40], "turn": [10, -20, 180]},
+       "block": {"anchor": "Chest", "at": [26, 24, -8], "turn": [10, -80, 90]},
+       "fpReady": {"anchor": "View", "at": [0, 16, -50], "turn": [12, -14, 180]},
+       "fpBlock": {"anchor": "View", "at": [30, 22, -14], "turn": [10, -80, 90]}
+@@ -119,8 +121,8 @@
+     "support": [2, -3, 0],
+     "offTurn": [68, 0, 135],
+     "places": {
+-      "ready": {"anchor": "Chest", "at": [19, 5, -20], "turn": [-40, 0, 0]},
+-      "aim": {"anchor": "Head", "point": "Sight", "at": [40, 3, 6], "turn": [0, 0, 0]},
++      "ready": {"anchor": "Chest", "at": [31, 9, -26], "turn": [-10, 0, 0]},
++      "aim": {"anchor": "Head", "point": "Sight", "at": [48, 5, 4], "turn": [0, 0, 0]},
+       "fpReady": {"anchor": "View", "point": "Sight", "at": [30, 10, -12], "turn": [0, 0, 0]},
+       "fpAim": {"anchor": "View", "point": "Sight", "at": [34, 0, 0], "turn": [0, 0, 0]}
+     }
+@@ -140,10 +142,10 @@
+     "reload": "Mixamo/Firearms/A_Reloading",
+     "fpStance": "Mixamo/Rifle/A_ProRifleIdleAiming",
+     "holster": "Back",
+-    "offTurn": [0, 0, 80],
++    "offTurn": [0, -18, 80],
+     "places": {
+       "ready": {"anchor": "Underarm", "at": [22, 1, -27], "under": [-7, 3, -15], "turn": [0, 0, 0]},
+-      "aim": {"anchor": "Shoulder", "point": "Stock", "at": [3, -5, 4], "turn": [0, 0, 0]},
++      "aim": {"anchor": "Shoulder", "point": "Stock", "at": [2, 0, 4], "turn": [0, 0, 0]},
+       "fpReady": {"anchor": "View", "point": "Sight", "at": [22, 10, -6], "turn": [0, 0, 0]},
+       "fpAim": {"anchor": "View", "point": "Sight", "at": [10, 0, 0], "turn": [0, 0, 0]}
+     }
+@@ -164,8 +166,8 @@
+     "fpStance": "Mixamo/Rifle/A_ProRifleIdleAiming",
+     "holster": "Back",
+     "places": {
+-      "ready": {"anchor": "Chest", "at": [32, 17, -34], "turn": [0, 0, 0]},
+-      "aim": {"anchor": "Shoulder", "at": [44, 0, -8], "turn": [0, 0, 0]},
++      "ready": {"anchor": "Chest", "at": [46, 17, -25], "turn": [-30, 0, 0]},
++      "aim": {"anchor": "Shoulder", "at": [52, 0, -8], "turn": [0, 0, 0]},
+       "fpReady": {"anchor": "View", "at": [34, 17, -22], "turn": [0, 0, 0]},
+       "fpAim": {"anchor": "View", "at": [44, 17, -14], "turn": [0, 0, 0]}
+     }
+diff --git a/data/defs/Projectiles/Bullets.json b/data/defs/Projectiles/Bullets.json
+index c5e125d3b..0461f7b5a 100644
+--- a/data/defs/Projectiles/Bullets.json
++++ b/data/defs/Projectiles/Bullets.json
+@@ -17,7 +17,8 @@
+   },
+   {
+     "defName": "Bullet_Shotgun", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Pellet/SM_Tracer_Pellet.SM_Tracer_Pellet", "tip": 0.0, "stick": false, "length": 0.35}, "parent": "BulletBase", "label": "shotgun blast",
+-    "projectile": { "damageAmountBase": 18, "armorPenetrationBase": 0.14, "stoppingPower": 3, "speed": 1.833333 }
++    "projectile": { "damageAmountBase": 18, "armorPenetrationBase": 0.14, "stoppingPower": 3, "speed": 1.833333, "pellets": 9, "pelletSlope": 0.065 },
++    "ours": ["projectile.pellets", "projectile.pelletSlope: tighter than the chain shotgun, same total damage shared across the load"]
+   },
+   {
+     "defName": "Bullet_AssaultRifle", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tracer_Rifle/SM_Tracer_Rifle.SM_Tracer_Rifle", "tip": 0.0, "stick": false, "length": 1.4}, "parent": "BulletBase", "label": "assault rifle bullet",
+diff --git a/data/defs/Things/Batch16.json b/data/defs/Things/Batch16.json
+index 646d1d4d9..adb5d8554 100644
+--- a/data/defs/Things/Batch16.json
++++ b/data/defs/Things/Batch16.json
+@@ -2,8 +2,8 @@
+   {"defName": "Melee_Ikwa", "hold": {"style": "Hold_Spear", "main": [-10, 0, 0], "off": [20, 0, 0]}, "parent": "MeleeWeaponBase", "label": "ikwa", "source": "RimWorld wiki", "visual": {"sound": {"swing": "Swing_Spear", "hit": "Flesh_Stab"}, "parts": [{"shape": "box", "size": [0.7, 0.03, 0.03], "at": [0.2, 0, -0.015], "color": [0.36, 0.23, 0.12]}, {"shape": "box", "size": [0.28, 0.012, 0.07], "at": [0.69, 0, -0.035], "color": [0.6, 0.6, 0.62]}]}, "stuffCategories": ["Metallic", "Woody"], "costStuffCount": 50, "stats": {"mass": 1.5, "marketValue": 60, "workToMake": 7200}, "tools": [{"label": "point", "capacities": ["Stab"], "power": 16, "cooldownTime": 60.0, "armorPenetration": 0.24, "chanceFactor": 2.0}, {"label": "edge", "capacities": ["Cut"], "power": 13, "cooldownTime": 60.0, "armorPenetration": 0.2, "chanceFactor": 1.0}, {"label": "handle", "capacities": ["Blunt"], "power": 9, "cooldownTime": 60.0, "chanceFactor": 0.5}], "unverified": ["tools", "costStuffCount", "stats"], "note": "Core's ikwa, the short tribal stabbing spear (Codex model)."},
+   {"defName": "Melee_Axe", "hold": {"style": "Hold_Club", "main": [-5, 0, 0]}, "parent": "MeleeWeaponBase", "label": "axe", "source": "RimWorld wiki", "visual": {"sound": {"swing": "Swing_Blade", "hit": "Flesh_Cut"}, "parts": [{"shape": "box", "size": [0.62, 0.035, 0.035], "at": [0.21, 0, -0.02], "color": [0.36, 0.23, 0.12]}, {"shape": "box", "size": [0.1, 0.02, 0.16], "at": [0.5, 0, -0.08], "color": [0.55, 0.56, 0.58]}]}, "stuffCategories": ["Metallic"], "costStuffCount": 50, "stats": {"mass": 1.6, "marketValue": 110, "workToMake": 9000}, "tools": [{"label": "edge", "capacities": ["Cut"], "power": 15, "cooldownTime": 63.0, "armorPenetration": 0.22, "chanceFactor": 2.0}, {"label": "handle", "capacities": ["Blunt"], "power": 9, "cooldownTime": 60.0, "chanceFactor": 0.5}], "unverified": ["tools", "costStuffCount", "stats"], "note": "Ideology's axe, a one-handed war and work axe (Codex model)."},
+   {"defName": "Melee_Warhammer", "hold": {"style": "Hold_Club", "main": [-5, 0, 0]}, "parent": "MeleeWeaponBase", "label": "warhammer", "source": "RimWorld wiki", "visual": {"sound": {"swing": "Swing_Heavy", "hit": "Flesh_Blunt"}, "parts": [{"shape": "box", "size": [0.65, 0.035, 0.035], "at": [0.22, 0, -0.02], "color": [0.36, 0.23, 0.12]}, {"shape": "box", "size": [0.08, 0.08, 0.2], "at": [0.6, 0, -0.06], "color": [0.3, 0.31, 0.34]}]}, "stuffCategories": ["Metallic"], "costStuffCount": 75, "stats": {"mass": 2.2, "marketValue": 180, "workToMake": 12000}, "tools": [{"label": "head", "capacities": ["Blunt"], "power": 22, "cooldownTime": 78.0, "armorPenetration": 0.33, "chanceFactor": 2.0}, {"label": "handle", "capacities": ["Blunt"], "power": 10, "cooldownTime": 60.0, "chanceFactor": 0.5}], "unverified": ["tools", "costStuffCount", "stats"], "note": "Ideology's warhammer (Codex model)."},
+-  {"defName": "Gun_HellcatRifle", "visual": {"sound": {"shot": "Shot_AssaultRifle"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label": "hellcat rifle", "source": "RimWorld wiki", "stats": {"mass": 3.4, "marketValue": 550, "rangedWeaponCooldown": 45, "accuracyTouch": 0.6, "accuracyShort": 0.75, "accuracyMedium": 0.65, "accuracyLong": 0.5}, "verbs": [{"range": 26.9, "warmupTime": 27, "burstShotCount": 3, "secondsBetweenBurstShots": 4, "defaultProjectile": "Bullet_HellcatRifle"}], "recoilPerShot": 0.01, "recoilKicks": [{"up": 0.8, "side": 0.05}, {"up": 0.9, "side": -0.15}, {"up": 0.9, "side": 0.2}], "magazineSize": 30, "reloadTime": 75, "spreadFactor": 0.5, "unverified": ["stats", "verbs"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "spreadFactor"], "note": "Biotech's hellcat rifle, a bullpup burst rifle (Codex model)."},
+-  {"defName": "Gun_ToxbombLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label": "toxbomb launcher", "source": "RimWorld wiki", "stats": {"mass": 5.0, "marketValue": 600, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Toxbomb"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats", "verbs"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld"], "note": "Biotech's toxbomb launcher (Codex model). Its shell fills the blast with tox gas that spreads and poisons (docs/design/gas.md)."},
++  {"defName": "Gun_HellcatRifle", "visual": {"sound": {"shot": "Shot_AssaultRifle"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [1, 3, 6], "turn": [0, 0, 0]}}, "offTurn": [-15, -25, 80]}, "twoHanded": true, "parent": "GunBase", "label": "hellcat rifle", "source": "RimWorld wiki", "stats": {"mass": 3.4, "marketValue": 550, "rangedWeaponCooldown": 45, "accuracyTouch": 0.6, "accuracyShort": 0.75, "accuracyMedium": 0.65, "accuracyLong": 0.5}, "verbs": [{"range": 26.9, "warmupTime": 27, "burstShotCount": 3, "secondsBetweenBurstShots": 4, "defaultProjectile": "Bullet_HellcatRifle"}], "recoilPerShot": 0.01, "recoilKicks": [{"up": 0.8, "side": 0.05}, {"up": 0.9, "side": -0.15}, {"up": 0.9, "side": 0.2}, {"up": 0.35, "side": -0.14}, {"up": 0.24, "side": 0.08}, {"up": 0.12, "side": -0.04}, {"up": 0.05, "side": 0}], "magazineSize": 30, "reloadTime": 75, "spreadFactor": 0.5, "unverified": ["stats", "verbs"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "spreadFactor"], "note": "Biotech's hellcat rifle, a bullpup burst rifle (Codex model)."},
++  {"defName": "Gun_ToxbombLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 5, 6], "turn": [0, 0, 0]}}, "offTurn": [-15, -25, 80]}, "twoHanded": true, "parent": "GunBase", "label": "toxbomb launcher", "source": "RimWorld wiki", "stats": {"mass": 5.0, "marketValue": 600, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Toxbomb"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats", "verbs"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld"], "note": "Biotech's toxbomb launcher (Codex model). Its shell fills the blast with tox gas that spreads and poisons (docs/design/gas.md)."},
+   {"defName": "Apparel_Shadecone", "gear": {"kind": "Clothing", "slots": ["Head"], "share": 0.5}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Apparel_Shadecone/SM_Apparel_Shadecone.SM_Apparel_Shadecone", "headProp": {"mesh": "/Game/Rim3D/Generated/Buildings/Apparel_Shadecone/SM_Apparel_Shadecone.SM_Apparel_Shadecone", "at": [0.2, 1.75, -8.5], "yaw": 0, "scale": 1}}, "parent": "ClothingBase", "label": "shadecone", "source": "RimWorld wiki", "stats": {"maxHitPoints": 80, "mass": 0.3, "workToMake": 1800.0, "insulationHeat": 2}, "apparel": {"bodyPartGroups": ["UpperHead"], "layers": ["Overhead"]}, "stuffCategories": ["Fabric"], "costStuffCount": 25, "unverified": ["stats"], "note": "Ideology's woven sun hat, cool in tropical sun (Codex model)."},
+   {"defName": "Apparel_PsychicFoilHelmet", "gear": {"kind": "Clothing", "slots": ["Head"], "share": 0.5}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Apparel_PsychicFoilHelmet/SM_Apparel_PsychicFoilHelmet.SM_Apparel_PsychicFoilHelmet", "headProp": {"mesh": "/Game/Rim3D/Generated/Buildings/Apparel_PsychicFoilHelmet/SM_Apparel_PsychicFoilHelmet.SM_Apparel_PsychicFoilHelmet", "at": [-0.3, 1.75, -6.8], "yaw": 0, "scale": 1}}, "parent": "ApparelBase", "label": "psychic foil helmet", "source": "RimWorld wiki", "stats": {"maxHitPoints": 80, "mass": 0.5, "marketValue": 120}, "apparel": {"bodyPartGroups": ["UpperHead"], "layers": ["Overhead"], "hidesHair": true}, "equippedStatOffsets": {"psychicSensitivity": -0.6}, "costs": {"Steel": 30}, "unverified": ["stats", "equippedStatOffsets", "costs"], "note": "A crude foil cap against resonance waves (Codex model). Psychic sensitivity not simulated on worn gear yet."},
+   {"defName": "Apparel_ArmorHelmetMechCommander", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Apparel_ArmorHelmetMechCommander/SM_Apparel_ArmorHelmetMechCommander.SM_Apparel_ArmorHelmetMechCommander", "headProp": {"mesh": "/Game/Rim3D/Generated/Buildings/Apparel_ArmorHelmetMechCommander/SM_Apparel_ArmorHelmetMechCommander.SM_Apparel_ArmorHelmetMechCommander", "at": [0.8, 4.3, -7.1], "yaw": 0, "scale": 1}}, "gear": {"kind": "Armour", "slots": ["Head"], "mitigation": {"blunt": 10, "sharp": 18, "elemental": 8}}, "parent": "ApparelBase", "label": "mechcommander helmet", "source": "RimWorld wiki", "stats": {"maxHitPoints": 120, "mass": 1.2, "marketValue": 500}, "apparel": {"bodyPartGroups": ["FullHead"], "layers": ["Overhead"], "hidesHair": true}, "unverified": ["stats", "gear.mitigation"], "note": "Biotech's mechanitor command helmet (Codex model). Mech bandwidth not simulated."},
+diff --git a/data/defs/Things/Batch20.json b/data/defs/Things/Batch20.json
+index 889e050ec..42d96f35b 100644
+--- a/data/defs/Things/Batch20.json
++++ b/data/defs/Things/Batch20.json
+@@ -317,14 +317,7 @@
+   "twoHanded": true,
+   "description": "A heavy two-handed flamethrower. It throws a long arcing stream of burning napalm gel that splashes, sticks and keeps burning where it lands.",
+   "researchPrerequisite": "Incinerators",
+-  "hold": {
+-   "style": "Hold_Rifle",
+-   "off": [
+-    25,
+-    0,
+-    0
+-   ]
+-  },
++  "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [1, 3, 6], "turn": [0, 0, 0]}}, "offTurn": [-15, -25, 80]},
+   "stats": {
+    "mass": 3.4,
+    "marketValue": 530,
+diff --git a/data/defs/Things/CrashLanding.json b/data/defs/Things/CrashLanding.json
+index 658095076..efdf9a2d8 100644
+--- a/data/defs/Things/CrashLanding.json
++++ b/data/defs/Things/CrashLanding.json
+@@ -98,7 +98,8 @@
+   "keepBurst": true,
+   "twoHanded": true,
+   "hold": {
+-   "style": "Hold_Magnet"
++   "style": "Hold_Magnet",
++   "offRollFree": 0
+   },
+   "magnet": {
+    "arcs": true
+diff --git a/data/defs/Things/MechanoidWeapons.json b/data/defs/Things/MechanoidWeapons.json
+index 908234665..e0536a8c0 100644
+--- a/data/defs/Things/MechanoidWeapons.json
++++ b/data/defs/Things/MechanoidWeapons.json
+@@ -1,7 +1,7 @@
+ [
+  {
+   "defName": "Gun_ChargeLance", "keepBurst": true,
+-  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-3, -5, 4], "turn": [0, 0, 0]}}},
++  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [1, 1, 6], "turn": [0, 0, 0]}}},
+   "parent": "GunBase",
+   "label": "charge lance",
+   "source": "RimWorld wiki",
+@@ -48,7 +48,7 @@
+   }
+  },
+  {
+-  "defName": "Gun_NeedleGun", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]},
++  "defName": "Gun_NeedleGun", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 5, 6], "turn": [0, 0, 0]}}},
+   "parent": "GunBase",
+   "label": "needle gun",
+   "source": "RimWorld wiki",
+@@ -94,7 +94,7 @@
+   }
+  },
+  {
+-  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]},
++  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [4, 6, 4], "turn": [0, 0, 0]}}, "offTurn": [0, -35, 80]},
+   "parent": "GunBase",
+   "label": "heavy charge blaster",
+   "source": "RimWorld wiki",
+@@ -116,13 +116,8 @@
+     "secondsBetweenBurstShots": 4
+    }
+   ],
+-  "recoilPerShot": 0.01,
+-  "recoilKicks": [
+-   {
+-    "up": 0.5,
+-    "side": 0.05
+-   }
+-  ],
++  "recoilPerShot": 0.0048,
++  "recoilKicks": [{"up": 0.5, "side": 0.05}, {"up": 0.4, "side": -0.08}, {"up": 0.32, "side": 0.05}, {"up": 0.22, "side": -0.02}, {"up": 0.1, "side": 0}, {"up": 0.025, "side": 0}],
+   "magazineSize": 9999,
+   "reloadTime": 30,
+   "unverified": [
+diff --git a/data/defs/Things/MeleeUltratech.json b/data/defs/Things/MeleeUltratech.json
+index a83ffd99b..3b260f7ba 100644
+--- a/data/defs/Things/MeleeUltratech.json
++++ b/data/defs/Things/MeleeUltratech.json
+@@ -2,5 +2,5 @@
+   {"defName": "Melee_Monosword", "hold": {"style": "Hold_TwoHandBlade", "main": [-3, 0, 0], "off": [-10, 0, 0]}, "twoHanded": true, "parent": "MeleeWeaponBase", "label": "monosword", "stuffCategories": [], "craftable": false, "stats": {"mass": 2, "marketValue": 2000}, "tools": [{"label": "handle", "capacities": ["Blunt"], "power": 12, "cooldownTime": 48.0, "armorPenetration": 0.18, "chanceFactor": 2.0}, {"label": "point", "capacities": ["Stab"], "power": 25, "cooldownTime": 60.0, "armorPenetration": 0.9, "chanceFactor": 3.0}, {"label": "edge", "capacities": ["Slash"], "power": 25, "cooldownTime": 60.0, "armorPenetration": 0.9, "chanceFactor": 3.0}], "unverified": ["stats.maxHitPoints"], "ours": ["craftable: false", "chanceFactor: the wiki's share of attacks divided by 12.5", "tools.power: the wiki's damage for a normal one"], "visual": {"parts": [{"shape": "box", "size": [0.12, 0.03, 0.03], "at": [-0.06, 0, -0.015], "color": [0.2, 0.2, 0.25]}, {"shape": "box", "size": [0.55, 0.012, 0.05], "at": [0.3, 0, -0.025], "color": [0.55, 0.8, 0.95]}],
+     "glow": {"blade": [12.5, 82.4], "color": [1.0, 0.3, 0.05], "core": [1.0, 0.72, 0.32], "intensity": 4, "thickness": 0.8, "candela": 30, "lightColor": [1.0, 0.3, 0.1], "radius": 3.5, "ownGlow": 0}}},
+   {"defName": "Melee_Plasmasword", "hold": {"style": "Hold_OneHandBlade", "main": [-6, 0, 0]}, "parent": "MeleeWeaponBase", "label": "plasma sword", "stuffCategories": [], "craftable": false, "stats": {"mass": 2, "marketValue": 2000}, "tools": [{"label": "handle", "capacities": ["Blunt"], "power": 12, "cooldownTime": 60.0, "armorPenetration": 0.18, "chanceFactor": 0.67}, {"label": "point", "capacities": ["Stab"], "power": 21, "cooldownTime": 78.0, "armorPenetration": 0.32, "chanceFactor": 3.0}, {"label": "edge", "capacities": ["Slash"], "power": 21, "cooldownTime": 78.0, "armorPenetration": 0.32, "chanceFactor": 3.0}], "unverified": ["stats.maxHitPoints"], "ours": ["craftable: false", "chanceFactor: the wiki's share of attacks divided by 12.5", "tools.power: the wiki's damage for a normal one"], "visual": {"parts": [{"shape": "box", "size": [0.12, 0.03, 0.03], "at": [-0.06, 0, -0.015], "color": [0.2, 0.2, 0.25]}, {"shape": "box", "size": [0.55, 0.012, 0.05], "at": [0.3, 0, -0.025], "color": [0.55, 0.8, 0.95]}], "sound": {"swing": "Swing_Saber", "hit": "Saber_Hit", "hitAll": "Saber_Hit", "hum": "Saber_Hum", "material": "Steel"}}},
+-  {"defName": "Melee_Zeushammer", "hold": {"style": "Hold_TwoHandBlade", "main": [0, 0, 0], "off": [-30, 0, 0]}, "twoHanded": true, "parent": "MeleeWeaponBase", "label": "zeushammer", "stuffCategories": [], "craftable": false, "stats": {"mass": 1.2, "marketValue": 2000}, "tools": [{"label": "handle", "capacities": ["Blunt"], "power": 15, "cooldownTime": 60.0, "armorPenetration": 0.22, "chanceFactor": 0.67}, {"label": "head", "capacities": ["Blunt"], "power": 31, "cooldownTime": 90.0, "armorPenetration": 0.46, "chanceFactor": 6.0}], "unverified": ["stats.maxHitPoints"], "ours": ["craftable: false", "chanceFactor: the wiki's share of attacks divided by 12.5", "tools.power: the wiki's damage for a normal one"], "visual": {"parts": [{"shape": "box", "size": [0.12, 0.03, 0.03], "at": [-0.06, 0, -0.015], "color": [0.2, 0.2, 0.25]}, {"shape": "box", "size": [0.55, 0.012, 0.05], "at": [0.3, 0, -0.025], "color": [0.55, 0.8, 0.95]}], "sound": {"swing": "Zeus_Swing", "swingHeavy": "Zeus_Charge", "hit": "Flesh_Blunt", "material": "Steel", "hitExtra": "Zeus_Hit", "hitExtraMech": "Zap_Big", "execute": "Zeus_Execute", "hum": "Zeus_Hum"}, "hitFx": {"kind": "electric", "mechScale": 3.0}, "groundSlam": true}}
++  {"defName": "Melee_Zeushammer", "hold": {"style": "Hold_TwoHandBlade", "main": [0, 0, 0], "off": [-30, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [38, 10, -15], "turn": [55, 8, 180]}, "block": {"anchor": "Chest", "at": [37, 21, 0], "turn": [50, 45, 215]}}}, "twoHanded": true, "parent": "MeleeWeaponBase", "label": "zeushammer", "stuffCategories": [], "craftable": false, "stats": {"mass": 1.2, "marketValue": 2000}, "tools": [{"label": "handle", "capacities": ["Blunt"], "power": 15, "cooldownTime": 60.0, "armorPenetration": 0.22, "chanceFactor": 0.67}, {"label": "head", "capacities": ["Blunt"], "power": 31, "cooldownTime": 90.0, "armorPenetration": 0.46, "chanceFactor": 6.0}], "unverified": ["stats.maxHitPoints"], "ours": ["craftable: false", "chanceFactor: the wiki's share of attacks divided by 12.5", "tools.power: the wiki's damage for a normal one"], "visual": {"parts": [{"shape": "box", "size": [0.12, 0.03, 0.03], "at": [-0.06, 0, -0.015], "color": [0.2, 0.2, 0.25]}, {"shape": "box", "size": [0.55, 0.012, 0.05], "at": [0.3, 0, -0.025], "color": [0.55, 0.8, 0.95]}], "sound": {"swing": "Zeus_Swing", "swingHeavy": "Zeus_Charge", "hit": "Flesh_Blunt", "material": "Steel", "hitExtra": "Zeus_Hit", "hitExtraMech": "Zap_Big", "execute": "Zeus_Execute", "hum": "Zeus_Hum"}, "hitFx": {"kind": "electric", "mechScale": 3.0}, "groundSlam": true}}
+ ]
+diff --git a/data/defs/Things/MeleeWeapons.json b/data/defs/Things/MeleeWeapons.json
+index 332f94485..0ab11055d 100644
+--- a/data/defs/Things/MeleeWeapons.json
++++ b/data/defs/Things/MeleeWeapons.json
+@@ -284,7 +284,7 @@
+   ]
+  },
+  {
+-  "defName": "Melee_BreachAxe", "hold": {"style": "Hold_TwoHandBlade", "main": [5, 0, 0], "off": [-24, 0, 0]},
++  "defName": "Melee_BreachAxe", "hold": {"style": "Hold_TwoHandBlade", "main": [5, 0, 0], "off": [-24, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [38, 10, -15], "turn": [55, 8, 180]}, "block": {"anchor": "Chest", "at": [37, 21, 0], "turn": [50, 45, 215]}}},
+   "parent": "MeleeWeaponBase",
+   "label": "breach axe",
+   "visual": {"sound": {"swing": "Swing_Heavy"}, "parts": [{"shape": "box", "size": [1.10, 0.04, 0.04], "at": [0.25, 0, -0.02], "color": [0.36, 0.23, 0.12]}, {"shape": "box", "size": [0.14, 0.03, 0.22], "at": [0.76, 0, -0.11], "color": [0.30, 0.31, 0.34]}]},
+diff --git a/data/defs/Things/Weapons.json b/data/defs/Things/Weapons.json
+index e61b5c405..3be00dfe9 100644
+--- a/data/defs/Things/Weapons.json
++++ b/data/defs/Things/Weapons.json
+@@ -23,7 +23,7 @@
+     "magazineSize": 15, "reloadTime": 60
+   },
+   {
+-    "defName": "Gun_BoltActionRifle", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "Shot_Rifle"}}, "parent": "GunBase", "label": "bolt-action rifle",
++    "defName": "Gun_BoltActionRifle", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 1, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "Shot_Rifle"}}, "parent": "GunBase", "label": "bolt-action rifle",
+     "stats": { "mass": 3.5, "rangedWeaponCooldown": 45, "accuracyTouch": 0.65, "accuracyShort": 0.8, "accuracyMedium": 0.9, "accuracyLong": 0.8 },
+     "verbs": [ { "range": 36.9, "warmupTime": 51, "burstShotCount": 1, "defaultProjectile": "Bullet_BoltActionRifle" } ],
+     "recoilPerShot": 0.02,
+@@ -31,7 +31,7 @@
+     "magazineSize": 5, "reloadTime": 105
+   },
+   {
+-    "defName": "Gun_PumpShotgun", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-1, -3, -2], "turn": [0, 0, 0]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "Shot_Shotgun", "pump": "Gun_Pump"}}, "parent": "GunBase", "label": "pump shotgun",
++    "defName": "Gun_PumpShotgun", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 1, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "Shot_Shotgun", "pump": "Gun_Pump"}}, "parent": "GunBase", "label": "pump shotgun",
+     "stats": { "mass": 3.4, "rangedWeaponCooldown": 37.5, "accuracyTouch": 0.8, "accuracyShort": 0.87, "accuracyMedium": 0.77, "accuracyLong": 0.64 },
+     "verbs": [ { "range": 15.9, "warmupTime": 27, "burstShotCount": 1, "defaultProjectile": "Bullet_Shotgun" } ],
+     "recoilPerShot": 0.03,
+@@ -44,7 +44,7 @@
+     "stats": { "mass": 3.5, "rangedWeaponCooldown": 51, "accuracyTouch": 0.6, "accuracyShort": 0.7, "accuracyMedium": 0.65, "accuracyLong": 0.55 },
+     "verbs": [ { "range": 30.9, "warmupTime": 30, "burstShotCount": 3, "secondsBetweenBurstShots": 5, "defaultProjectile": "Bullet_AssaultRifle" } ],
+     "recoilPerShot": 0.01,
+-    "recoilKicks": [{"up": 0.7, "side": 0.05}, {"up": 0.8, "side": -0.15}, {"up": 0.9, "side": 0.2}, {"up": 0.9, "side": 0.25}, {"up": 0.8, "side": -0.1}, {"up": 0.8, "side": -0.25}],
++    "recoilKicks": [{"up": 0.7, "side": 0.05}, {"up": 0.8, "side": -0.15}, {"up": 0.9, "side": 0.2}, {"up": 0.32, "side": 0.12}, {"up": 0.18, "side": -0.1}, {"up": 0.1, "side": -0.08}, {"up": 0.05, "side": 0}],
+     "magazineSize": 30, "reloadTime": 75,
+     "spreadFactor": 0.4,
+     "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-24: a tighter spray, 60% less", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]
+diff --git a/data/defs/Things/WeaponsMore.json b/data/defs/Things/WeaponsMore.json
+index a4405722e..eff566b97 100644
+--- a/data/defs/Things/WeaponsMore.json
++++ b/data/defs/Things/WeaponsMore.json
+@@ -1,20 +1,20 @@
+ [
+-  {"defName": "Gun_MachinePistol", "visual": {"sound": {"shot": "Shot_MachinePistol"}}, "hold": {"style": "Hold_Pistol"}, "parent": "GunBase", "label": "machine pistol", "weaponSlot": "Sidearm", "stats": {"mass": 2.5, "marketValue": 220, "rangedWeaponCooldown": 27.0, "accuracyTouch": 0.9, "accuracyShort": 0.65, "accuracyMedium": 0.35, "accuracyLong": 0.15}, "verbs": [{"range": 19.9, "warmupTime": 15.0, "burstShotCount": 3, "defaultProjectile": "Bullet_MachinePistol", "secondsBetweenBurstShots": 3.5}], "recoilPerShot": 0.0114, "recoilKicks": [{"up": 1.36, "side": 0.05}, {"up": 1.44, "side": -0.15}, {"up": 1.52, "side": 0.2}], "magazineSize": 20, "reloadTime": 60, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "weaponSlot", "storeFactor: half the shot store (sneed 2026-11-23: 'machine pistol has half the ammo')", "spreadFactor: 0.4, an accurate-ish pistol (sneed 2026-11-23)"], "storeFactor": 0.5, "spreadFactor": 0.4},
+-  {"defName": "Gun_ChainShotgun", "visual": {"sound": {"shot": "Shot_ChainShotgun"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [5, -3, -2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "chain shotgun", "stats": {"mass": 4.5, "marketValue": 405, "rangedWeaponCooldown": 40.5, "accuracyTouch": 0.57, "accuracyShort": 0.64, "accuracyMedium": 0.55, "accuracyLong": 0.45}, "verbs": [{"range": 12.9, "warmupTime": 36.0, "burstShotCount": 3, "defaultProjectile": "Bullet_ChainShotgun", "secondsBetweenBurstShots": 5.0}], "spreadFactor": 0.0, "recoilPerShot": 0.0, "recoilKicks": [{"up": 3.06, "side": 0.05}, {"up": 3.24, "side": -0.15}, {"up": 3.42, "side": 0.2}], "magazineSize": 10, "reloadTime": 135, "unverified": ["stats.marketValue"], "ours": ["spreadFactor: no spray at all: the buckshot cone (Bullet_ChainShotgun projectile.pellets) is its only spread; recoilPerShot 0, the visible kick (recoilKicks) stays, sneed 2026-11-23", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "keepBurst: three buckshot blasts, not a store of nine like an LMG (sneed 2026-11-23); tuning.json slows the gap between them and the cooldown x1.5"], "keepBurst": true},
+-  {"defName": "Gun_HeavySMG", "visual": {"sound": {"shot": "Shot_HeavySMG"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [5, -3, -2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "heavy SMG", "stats": {"mass": 3.5, "marketValue": 355, "rangedWeaponCooldown": 49.5, "accuracyTouch": 0.85, "accuracyShort": 0.65, "accuracyMedium": 0.35, "accuracyLong": 0.2}, "verbs": [{"range": 22.9, "warmupTime": 27.0, "burstShotCount": 3, "defaultProjectile": "Bullet_HeavySMG", "secondsBetweenBurstShots": 5.5}], "recoilPerShot": 0.01, "recoilKicks": [{"up": 1.19, "side": 0.05}, {"up": 1.26, "side": -0.15}, {"up": 1.33, "side": 0.2}], "magazineSize": 30, "reloadTime": 66, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
+-  {"defName": "Gun_LMG", "visual": {"sound": {"shot": "Shot_LMG"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [5, -3, -2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "LMG", "stats": {"mass": 8.5, "marketValue": 425, "rangedWeaponCooldown": 48.0, "accuracyTouch": 0.4, "accuracyShort": 0.48, "accuracyMedium": 0.35, "accuracyLong": 0.26}, "verbs": [{"range": 25.9, "warmupTime": 54.0, "burstShotCount": 6, "defaultProjectile": "Bullet_LMG", "secondsBetweenBurstShots": 3.5}], "spreadFactor": 0.2, "recoilPerShot": 0.0107, "recoilKicks": [{"up": 1.27, "side": 0.05}, {"up": 1.35, "side": -0.15}, {"up": 1.42, "side": 0.2}, {"up": 1.5, "side": 0.25}, {"up": 1.58, "side": -0.1}, {"up": 1.65, "side": -0.25}], "magazineSize": 60, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-23: 80% tighter", "recoilPerShot", "recoilKicks: a tenth of a degree a shot (sneed 2026-12-07: a 25-shot burst of ~1 degree kicks climbed 10 degrees into the sky, 'doesn't fire straight')", "magazineSize", "reloadTime"]},
+-  {"defName": "Gun_Minigun", "visual": {"sound": {"shot": "Shot_Minigun", "spin": "Minigun_Motor"}}, "hold": {"style": "Hold_Rifle", "off": [11.5, -14, 3], "offTurn": [47, 90, -90], "offRollFree": 10, "places": {"ready": {"anchor": "Underarm", "at": [32, 4, -31], "under": [-7, 3, -15], "turn": [0, 0, 0]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [14, -3, -2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "minigun", "stats": {"mass": 10, "marketValue": 1160, "rangedWeaponCooldown": 45.0, "accuracyTouch": 0.2, "accuracyShort": 0.25, "accuracyMedium": 0.25, "accuracyLong": 0.18}, "verbs": [{"range": 30.9, "warmupTime": 75.0, "burstShotCount": 25, "defaultProjectile": "Bullet_Minigun", "secondsBetweenBurstShots": 2.5}], "spreadFactor": 0.2, "recoilPerShot": 0.0035, "magazineSize": 250, "reloadTime": 240, "unverified": ["stats.marketValue"], "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-23: 80% tighter", "recoilPerShot: halved 2026-12-10, the cone a long burst opens to", "hold.off/offTurn/offRollFree: the left fist closes on the side handle under the left of the receiver (sneed 2026-12-10, his red circle: 'the left arm should be holding the red circle area'), index at the top, the handle leaning 43 degrees out and down; it may only roll 10 degrees round it (assets/guns.json offHand matches)", "no recoilKicks (sneed 2026-12-10: 'make it so it fires its spray at the 0'): the burst no longer climbs off the crosshair; the drawn gun still shudders (GunRecoil)", "magazineSize", "reloadTime"]},
+-  {"defName": "Gun_SniperRifle", "visual": {"sound": {"shot": "Shot_SniperRifle"}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-3, -5, 4], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "sniper rifle", "stats": {"mass": 4, "marketValue": 530, "rangedWeaponCooldown": 45.0, "accuracyTouch": 0.5, "accuracyShort": 0.7, "accuracyMedium": 0.88, "accuracyLong": 0.9}, "verbs": [{"range": 44.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Bullet_SniperRifle"}], "recoilPerShot": 0.0229, "recoilKicks": [{"up": 2.72, "side": 0.05}], "magazineSize": 5, "reloadTime": 105, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
+-  {"defName": "Gun_ChargeRifle", "visual": {"sound": {"shot": "Shot_Charge", "shell": ""}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label": "charge rifle", "stats": {"mass": 4.6, "marketValue": 1010, "rangedWeaponCooldown": 60.0, "accuracyTouch": 0.55, "accuracyShort": 0.64, "accuracyMedium": 0.55, "accuracyLong": 0.45}, "verbs": [{"range": 27.9, "warmupTime": 30.0, "burstShotCount": 3, "defaultProjectile": "Bullet_ChargeRifle", "secondsBetweenBurstShots": 6.0}], "recoilPerShot": 0.0086, "recoilKicks": [{"up": 1.02, "side": 0.05}, {"up": 1.08, "side": -0.15}, {"up": 1.14, "side": 0.2}], "magazineSize": 24, "reloadTime": 75, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
++  {"defName": "Gun_MachinePistol", "visual": {"sound": {"shot": "Shot_MachinePistol"}}, "hold": {"style": "Hold_Pistol"}, "parent": "GunBase", "label": "machine pistol", "weaponSlot": "Sidearm", "stats": {"mass": 2.5, "marketValue": 220, "rangedWeaponCooldown": 27.0, "accuracyTouch": 0.9, "accuracyShort": 0.65, "accuracyMedium": 0.35, "accuracyLong": 0.15}, "verbs": [{"range": 19.9, "warmupTime": 15.0, "burstShotCount": 3, "defaultProjectile": "Bullet_MachinePistol", "secondsBetweenBurstShots": 3.5}], "recoilPerShot": 0.0114, "recoilKicks": [{"up": 1.36, "side": 0.05}, {"up": 1.05, "side": -0.15}, {"up": 0.75, "side": 0.2}, {"up": 0.42, "side": -0.1}, {"up": 0.2, "side": 0}], "magazineSize": 20, "reloadTime": 60, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "weaponSlot", "storeFactor: half the shot store (sneed 2026-11-23: 'machine pistol has half the ammo')", "spreadFactor: 0.4, an accurate-ish pistol (sneed 2026-11-23)"], "storeFactor": 0.5, "spreadFactor": 0.4},
++  {"defName": "Gun_ChainShotgun", "visual": {"sound": {"shot": "Shot_ChainShotgun"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 5, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "chain shotgun", "stats": {"mass": 4.5, "marketValue": 405, "rangedWeaponCooldown": 40.5, "accuracyTouch": 0.57, "accuracyShort": 0.64, "accuracyMedium": 0.55, "accuracyLong": 0.45}, "verbs": [{"range": 12.9, "warmupTime": 36.0, "burstShotCount": 3, "defaultProjectile": "Bullet_ChainShotgun", "secondsBetweenBurstShots": 5.0}], "spreadFactor": 0.0, "recoilPerShot": 0.0, "recoilKicks": [{"up": 3.06, "side": 0.05}, {"up": 3.24, "side": -0.15}, {"up": 3.42, "side": 0.2}], "magazineSize": 10, "reloadTime": 135, "unverified": ["stats.marketValue"], "ours": ["spreadFactor: no spray at all: the buckshot cone (Bullet_ChainShotgun projectile.pellets) is its only spread; recoilPerShot 0, the visible kick (recoilKicks) stays, sneed 2026-11-23", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "keepBurst: three buckshot blasts, not a store of nine like an LMG (sneed 2026-11-23); tuning.json slows the gap between them and the cooldown x1.5"], "keepBurst": true},
++  {"defName": "Gun_HeavySMG", "visual": {"sound": {"shot": "Shot_HeavySMG"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [2, 0, 4], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "heavy SMG", "stats": {"mass": 3.5, "marketValue": 355, "rangedWeaponCooldown": 49.5, "accuracyTouch": 0.85, "accuracyShort": 0.65, "accuracyMedium": 0.35, "accuracyLong": 0.2}, "verbs": [{"range": 22.9, "warmupTime": 27.0, "burstShotCount": 3, "defaultProjectile": "Bullet_HeavySMG", "secondsBetweenBurstShots": 5.5}], "recoilPerShot": 0.01, "recoilKicks": [{"up": 1.19, "side": 0.05}, {"up": 0.95, "side": -0.18}, {"up": 0.68, "side": 0.24}, {"up": 0.4, "side": -0.26}, {"up": 0.22, "side": 0.2}, {"up": 0.12, "side": -0.05}, {"up": 0.08, "side": 0}], "magazineSize": 30, "reloadTime": 66, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
++  {"defName": "Gun_LMG", "visual": {"sound": {"shot": "Shot_LMG"}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [1, 3, 4], "turn": [0, 0, 0]}}, "offTurn": [-15, -25, 80]}, "twoHanded": true, "parent": "GunBase", "label": "LMG", "stats": {"mass": 8.5, "marketValue": 425, "rangedWeaponCooldown": 48.0, "accuracyTouch": 0.4, "accuracyShort": 0.48, "accuracyMedium": 0.35, "accuracyLong": 0.26}, "verbs": [{"range": 25.9, "warmupTime": 54.0, "burstShotCount": 6, "defaultProjectile": "Bullet_LMG", "secondsBetweenBurstShots": 3.5}], "spreadFactor": 0.2, "recoilPerShot": 0.0107, "recoilKicks": [{"up": 0.1, "side": 0.05}, {"up": 0.1, "side": -0.08}, {"up": 0.1, "side": 0.06}, {"up": 0.1, "side": -0.03}, {"up": 0.1, "side": 0}], "magazineSize": 60, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-23: 80% tighter", "recoilPerShot", "recoilKicks: 0.1 degree a shot, centred once braced (docs/design/shooter-feel.md)", "magazineSize", "reloadTime"]},
++  {"defName": "Gun_Minigun", "visual": {"sound": {"shot": "Shot_Minigun", "spin": "Minigun_Motor"}}, "hold": {"style": "Hold_Rifle", "off": [11.5, -14, 3], "offTurn": [47, 90, -90], "offRollFree": 10, "places": {"ready": {"anchor": "Chest", "at": [30, 19, -25], "turn": [-12, -6, 0]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [13, -4, 3], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "minigun", "stats": {"mass": 10, "marketValue": 1160, "rangedWeaponCooldown": 45.0, "accuracyTouch": 0.2, "accuracyShort": 0.25, "accuracyMedium": 0.25, "accuracyLong": 0.18}, "verbs": [{"range": 30.9, "warmupTime": 75.0, "burstShotCount": 25, "defaultProjectile": "Bullet_Minigun", "secondsBetweenBurstShots": 2.5}], "spreadFactor": 0.2, "recoilPerShot": 0.0035, "magazineSize": 250, "reloadTime": 240, "unverified": ["stats.marketValue"], "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-23: 80% tighter", "recoilPerShot: halved 2026-12-10, the cone a long burst opens to", "hold.off/offTurn/offRollFree: the left fist closes on the side handle under the left of the receiver (sneed 2026-12-10, his red circle: 'the left arm should be holding the red circle area'), index at the top, the handle leaning 43 degrees out and down; it may only roll 10 degrees round it (assets/guns.json offHand matches)", "no recoilKicks (sneed 2026-12-10: 'make it so it fires its spray at the 0'): the burst no longer climbs off the crosshair; the drawn gun still shudders (GunRecoil)", "magazineSize", "reloadTime"]},
++  {"defName": "Gun_SniperRifle", "visual": {"sound": {"shot": "Shot_SniperRifle"}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 0, 4], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "sniper rifle", "stats": {"mass": 4, "marketValue": 530, "rangedWeaponCooldown": 45.0, "accuracyTouch": 0.5, "accuracyShort": 0.7, "accuracyMedium": 0.88, "accuracyLong": 0.9}, "verbs": [{"range": 44.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Bullet_SniperRifle"}], "recoilPerShot": 0.0229, "recoilKicks": [{"up": 2.72, "side": 0.05}], "magazineSize": 5, "reloadTime": 105, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
++  {"defName": "Gun_ChargeRifle", "visual": {"sound": {"shot": "Shot_Charge", "shell": ""}}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [2, 3, 4], "turn": [0, 0, 0]}}, "offTurn": [-15, -25, 80]}, "twoHanded": true, "parent": "GunBase", "label": "charge rifle", "stats": {"mass": 4.6, "marketValue": 1010, "rangedWeaponCooldown": 60.0, "accuracyTouch": 0.55, "accuracyShort": 0.64, "accuracyMedium": 0.55, "accuracyLong": 0.45}, "verbs": [{"range": 27.9, "warmupTime": 30.0, "burstShotCount": 3, "defaultProjectile": "Bullet_ChargeRifle", "secondsBetweenBurstShots": 6.0}], "recoilPerShot": 0.0086, "recoilKicks": [{"up": 1.02, "side": 0.05}, {"up": 0.65, "side": -0.1}, {"up": 0.42, "side": 0.08}, {"up": 0.22, "side": -0.03}, {"up": 0.12, "side": 0}, {"up": 0.04, "side": 0}], "magazineSize": 24, "reloadTime": 75, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
+   {"defName": "Gun_ShortBow", "visual": {"sound": {"shot": "Shot_Bow", "shell": "", "reload": "", "switch": "Gun_Switch"}}, "keepBurst": true, "charge": {"maxSeconds": 1.0, "minSeconds": 0.25, "forceSeconds": 0, "maxDamageFactor": 1.0, "drawSeconds": 0.65, "drawFullSeconds": 1.0, "drawMinPower": 0.15, "drawMinSpeed": 0.5}, "hold": {"style": "Hold_Bow"}, "twoHanded": true, "parent": "GunBase", "noiseRadius": 15, "label": "short bow", "stats": {"mass": 0.8, "marketValue": 45, "rangedWeaponCooldown": 49.5, "accuracyTouch": 0.75, "accuracyShort": 0.65, "accuracyMedium": 0.45, "accuracyLong": 0.25}, "verbs": [{"range": 22.9, "warmupTime": 40.5, "burstShotCount": 1, "defaultProjectile": "Arrow_Short"}], "recoilPerShot": 0.0014, "recoilKicks": [{"up": 0.17, "side": 0.05}], "magazineSize": 1, "reloadTime": 18, "unverified": ["stats.marketValue"], "ours": ["charge: hold to nock and draw (drawSeconds at attack speed 1), let go to loose; the time held sets the power (full at drawFullSeconds; sneed 2026-12-03, docs/design/bows.md)", "charge.drawMinSpeed: a short draw still flies fairly straight (sneed 2026-12-04, bows.md)", "noiseRadius", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "magazineSize: 1, reloadTime: the time to nock the next arrow"]},
+   {"defName": "Gun_RecurveBow", "visual": {"sound": {"shot": "Shot_Bow", "shell": "", "reload": "", "switch": "Gun_Switch"}}, "keepBurst": true, "charge": {"maxSeconds": 1.0, "minSeconds": 0.25, "forceSeconds": 0, "maxDamageFactor": 1.0, "drawSeconds": 0.7, "drawFullSeconds": 1.0, "drawMinPower": 0.15, "drawMinSpeed": 0.5}, "hold": {"style": "Hold_Bow"}, "twoHanded": true, "parent": "GunBase", "noiseRadius": 15, "label": "recurve bow", "stats": {"mass": 1.3, "marketValue": 66, "rangedWeaponCooldown": 49.5, "accuracyTouch": 0.7, "accuracyShort": 0.78, "accuracyMedium": 0.65, "accuracyLong": 0.35}, "verbs": [{"range": 25.9, "warmupTime": 43.5, "burstShotCount": 1, "defaultProjectile": "Arrow_Recurve"}], "recoilPerShot": 0.0018, "recoilKicks": [{"up": 0.21, "side": 0.05}], "magazineSize": 1, "reloadTime": 18, "unverified": ["stats.marketValue"], "ours": ["charge: hold to nock and draw (drawSeconds at attack speed 1), let go to loose; the time held sets the power (full at drawFullSeconds; sneed 2026-12-03, docs/design/bows.md)", "charge.drawMinSpeed: a short draw still flies fairly straight (sneed 2026-12-04, bows.md)", "noiseRadius", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "magazineSize: 1, reloadTime: the time to nock the next arrow"]},
+   {"defName": "Gun_Greatbow", "visual": {"sound": {"shot": "Shot_Greatbow", "shell": "", "reload": ""}}, "keepBurst": true, "charge": {"maxSeconds": 1.2, "minSeconds": 0.3, "forceSeconds": 0, "maxDamageFactor": 1.0, "drawSeconds": 0.9, "drawFullSeconds": 1.2, "drawMinPower": 0.15, "drawMinSpeed": 0.5}, "hold": {"style": "Hold_Bow"}, "twoHanded": true, "parent": "GunBase", "noiseRadius": 15, "label": "greatbow", "stats": {"mass": 3, "marketValue": 104, "rangedWeaponCooldown": 45.0, "accuracyTouch": 0.65, "accuracyShort": 0.85, "accuracyMedium": 0.75, "accuracyLong": 0.5}, "verbs": [{"range": 29.9, "warmupTime": 60.0, "burstShotCount": 1, "defaultProjectile": "Arrow_Great"}], "recoilPerShot": 0.0021, "recoilKicks": [{"up": 0.26, "side": 0.05}], "magazineSize": 1, "reloadTime": 24, "unverified": ["stats.marketValue"], "ours": ["charge: hold to nock and draw (drawSeconds at attack speed 1), let go to loose; the time held sets the power (full at drawFullSeconds; sneed 2026-12-03, docs/design/bows.md)", "charge.drawMinSpeed: a short draw still flies fairly straight (sneed 2026-12-04, bows.md)", "noiseRadius", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "magazineSize: 1, reloadTime: the time to nock the next arrow"]},
+-  {"defName": "Gun_Pila", "visual": {"sound": {"shot": "Throw_Pila", "shell": "", "reload": ""}, "backStock": 3}, "keepBurst": true, "throw": {"clip": "Motion_Pila_Throw", "drawClip": "Motion_Pila_Draw", "drawRate": 1.25}, "hold": {"style": "Hold_OneHandBlade", "main": [-60, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [20, 22, -22], "turn": [70, 0, 180]}}}, "parent": "GunBase", "noiseRadius": 10, "label": "pila", "stats": {"mass": 4, "marketValue": 109, "rangedWeaponCooldown": 75.0, "accuracyTouch": 0.8, "accuracyShort": 0.71, "accuracyMedium": 0.5, "accuracyLong": 0.32}, "verbs": [{"range": 18.9, "warmupTime": 120.0, "burstShotCount": 1, "defaultProjectile": "Spear_Pila"}], "recoilPerShot": 0.0029, "recoilKicks": [{"up": 0.34, "side": 0.05}], "magazineSize": 1, "reloadTime": 60, "unverified": ["stats.marketValue"], "ours": ["noiseRadius", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "magazineSize: 1, reloadTime: the time to nock the next arrow", "throw: thrown overhand like a javelin (sneed 2026-12-04, a GIF of the throw), the pila leaves the hand at the throw clip's release; then the next is drawn off the back (drawClip, a quarter quicker than the clip's own pace) and none is thrown until it is in the hand", "hold.places: carried at the ready up and forward like a javelin (not hanging point down like a sword)", "visual.backStock: three more pilas carried on the back, one taken by each draw and back again once it is in the hand (sneed 2026-12-04)"]},
+-  {"defName": "Gun_DoomsdayLauncher", "visual": {"sound": {"shot": "Shot_Rocket", "shell": ""}, "parts": [{"shape": "box", "size": [1.15, 0.15, 0.15], "at": [0.12, 0, 0.09], "color": [0.35, 0.12, 0.1]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [0.05, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [-0.2, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.1, 0.05, 0.06], "at": [0.15, -0.08, 0.14], "color": [0.08, 0.08, 0.08]}]}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [6, 14, -22], "turn": [-20, -12, 0]}, "aim": {"anchor": "Head", "point": "Sight", "at": [20, 13, 2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "doomsday rocket launcher", "stats": {"mass": 8, "marketValue": 1000, "rangedWeaponCooldown": 135.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 36, "warmupTime": 135.0, "burstShotCount": 1, "defaultProjectile": "Rocket_Doomsday"}], "recoilPerShot": 0.0286, "recoilKicks": [{"up": 3.4, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "singleUse": true, "craftable": false, "unverified": ["stats.marketValue"], "ours": ["visual: a placeholder until a real model", "hold.places.ready: the tube rests up on the shoulder at rest, its own place, not the rifles' butt-in-the-pocket low ready (sneed 2026-12-01)", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got", "singleUse: the sim still lets it reload"]},
+-  {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "Shot_Rocket", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [0.05, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [-0.2, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.1, 0.05, 0.06], "at": [0.15, -0.08, 0.14], "color": [0.08, 0.08, 0.08]}]}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [6, 14, -22], "turn": [-20, -12, 0]}, "aim": {"anchor": "Head", "point": "Sight", "at": [20, 13, 2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "triple rocket launcher", "stats": {"mass": 7, "marketValue": 1000, "rangedWeaponCooldown": 135.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 36, "warmupTime": 135.0, "burstShotCount": 3, "defaultProjectile": "Rocket_Triple", "secondsBetweenBurstShots": 10.0}], "recoilPerShot": 0.0286, "recoilKicks": [{"up": 3.4, "side": 0.05}, {"up": 3.6, "side": -0.15}, {"up": 3.8, "side": 0.2}], "magazineSize": 3, "reloadTime": 200, "singleUse": true, "craftable": false, "unverified": ["stats.marketValue"], "ours": ["visual: a placeholder until a real model", "hold.places.ready: the tube rests up on the shoulder at rest, its own place, not the rifles' butt-in-the-pocket low ready (sneed 2026-12-01)", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 2.9 m which the sim has not got", "singleUse: the sim still lets it reload"]},
++  {"defName": "Gun_Pila", "visual": {"sound": {"shot": "Throw_Pila", "shell": "", "reload": ""}, "backStock": 3}, "keepBurst": true, "throw": {"clip": "Motion_Pila_Throw", "drawClip": "Motion_Pila_Draw", "drawRate": 1.25}, "hold": {"style": "Hold_OneHandBlade", "main": [-60, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [22, 26, -22], "turn": [70, 0, 180]}}}, "parent": "GunBase", "noiseRadius": 10, "label": "pila", "stats": {"mass": 4, "marketValue": 109, "rangedWeaponCooldown": 75.0, "accuracyTouch": 0.8, "accuracyShort": 0.71, "accuracyMedium": 0.5, "accuracyLong": 0.32}, "verbs": [{"range": 18.9, "warmupTime": 120.0, "burstShotCount": 1, "defaultProjectile": "Spear_Pila"}], "recoilPerShot": 0.0029, "recoilKicks": [{"up": 0.34, "side": 0.05}], "magazineSize": 1, "reloadTime": 60, "unverified": ["stats.marketValue"], "ours": ["noiseRadius", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "magazineSize: 1, reloadTime: the time to nock the next arrow", "throw: thrown overhand like a javelin (sneed 2026-12-04, a GIF of the throw), the pila leaves the hand at the throw clip's release; then the next is drawn off the back (drawClip, a quarter quicker than the clip's own pace) and none is thrown until it is in the hand", "hold.places: carried at the ready up and forward like a javelin (not hanging point down like a sword)", "visual.backStock: three more pilas carried on the back, one taken by each draw and back again once it is in the hand (sneed 2026-12-04)"]},
++  {"defName": "Gun_DoomsdayLauncher", "visual": {"sound": {"shot": "Shot_Rocket", "shell": ""}, "parts": [{"shape": "box", "size": [1.15, 0.15, 0.15], "at": [0.12, 0, 0.09], "color": [0.35, 0.12, 0.1]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [0.05, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [-0.2, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.1, 0.05, 0.06], "at": [0.15, -0.08, 0.14], "color": [0.08, 0.08, 0.08]}]}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [21, 27, -26], "turn": [-12, -16, 0]}, "aim": {"anchor": "Head", "point": "Sight", "at": [18, 26, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "doomsday rocket launcher", "stats": {"mass": 8, "marketValue": 1000, "rangedWeaponCooldown": 135.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 36, "warmupTime": 135.0, "burstShotCount": 1, "defaultProjectile": "Rocket_Doomsday"}], "recoilPerShot": 0.0286, "recoilKicks": [{"up": 3.4, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "singleUse": true, "craftable": false, "unverified": ["stats.marketValue"], "ours": ["visual: a placeholder until a real model", "hold.places.ready: the tube rests up on the shoulder at rest, its own place, not the rifles' butt-in-the-pocket low ready (sneed 2026-12-01)", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got", "singleUse: the sim still lets it reload"]},
++  {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "Shot_Rocket", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [0.05, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.06, 0.035, 0.11], "at": [-0.2, 0, -0.03], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.1, 0.05, 0.06], "at": [0.15, -0.08, 0.14], "color": [0.08, 0.08, 0.08]}]}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [21, 34, -22], "turn": [-12, -8, 0]}, "aim": {"anchor": "Head", "point": "Sight", "at": [18, 17, -2], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "triple rocket launcher", "stats": {"mass": 7, "marketValue": 1000, "rangedWeaponCooldown": 135.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 36, "warmupTime": 135.0, "burstShotCount": 3, "defaultProjectile": "Rocket_Triple", "secondsBetweenBurstShots": 10.0}], "recoilPerShot": 0.0286, "recoilKicks": [{"up": 3.4, "side": 0.05}, {"up": 3.6, "side": -0.15}, {"up": 3.8, "side": 0.2}], "magazineSize": 3, "reloadTime": 200, "singleUse": true, "craftable": false, "unverified": ["stats.marketValue"], "ours": ["visual: a placeholder until a real model", "hold.places.ready: the tube rests up on the shoulder at rest, its own place, not the rifles' butt-in-the-pocket low ready (sneed 2026-12-01)", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 2.9 m which the sim has not got", "singleUse: the sim still lets it reload"]},
+   {"defName": "Gun_EMPLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label": "EMP launcher", "stats": {"mass": 3.4, "marketValue": 505, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_EMP"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got"]},
+-  {"defName": "Gun_IncendiaryLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label": "incendiary launcher", "stats": {"mass": 3.4, "marketValue": 340, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Incendiary"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got"]},
+-  {"defName": "Gun_GrenadeLauncher", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [22, 9, 4], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "grenade launcher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}, "parts": [{"shape": "box", "size": [0.34, 0.075, 0.075], "at": [0.14, 0, 0.05], "color": [0.13, 0.14, 0.12]}, {"shape": "box", "size": [0.14, 0.11, 0.11], "at": [-0.04, 0, 0.03], "color": [0.18, 0.19, 0.16]}, {"shape": "box", "size": [0.08, 0.035, 0.11], "at": [-0.08, 0, -0.06], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.24, 0.05, 0.1], "at": [-0.26, 0, 0.02], "color": [0.2, 0.2, 0.18]}]}, "stats": {"mass": 3.4, "marketValue": 340, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Frag"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "craftable": false, "unverified": ["stats.marketValue"], "ours": ["the whole gun: RimWorld has no frag grenade launcher (sneed 2026-11-19), so it is the incendiary launcher's gun firing a shell with the frag grenade's blast", "visual: a placeholder until a real model", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
+-  {"defName": "Gun_SmokeLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [22, 9, 4], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "smoke launcher", "stats": {"mass": 3.4, "marketValue": 380, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Smoke"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got"]},
+-  {"defName": "Gun_TechShotgun", "keepBurst": true, "twoHanded": true, "parent": "GunBase", "label": "tech shotgun", "researchPrerequisite": "PulseChargedMunitions", "description": "A heavy ultratech charge shotgun. Hold the trigger and its capacitor cells charge like a railgun for 1.2 seconds; let go to fire one brutal spray of electrically driven slugs, then it must cool down.", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [5, -3, -2], "turn": [0, 0, 0]}}}, "charge": {"maxSeconds": 1.2, "forceSeconds": 0, "maxDamageFactor": 2.0, "fullSlopeFactor": 0.5}, "stats": {"mass": 4.5, "marketValue": 1400, "rangedWeaponCooldown": 75, "accuracyTouch": 0.6, "accuracyShort": 0.68, "accuracyMedium": 0.55, "accuracyLong": 0.4}, "verbs": [{"range": 17.9, "warmupTime": 15, "burstShotCount": 1, "defaultProjectile": "Bullet_TechShotgun"}], "spreadFactor": 0.0, "recoilPerShot": 0.0, "recoilKicks": [{"up": 7.0, "side": 0.4}], "magazineSize": 1, "reloadTime": 75, "ours": ["everything: RimWorld has no tech shotgun (sneed 2026-12-01: 'its attack is the same as cyberpunk 2077, buckshot charged spray and powerful, one shot with a reload/cooldown')", "charge: hold the trigger up to 1.2 s for up to 2x damage (sneed 2026-12-02: a full charge does twice a regular shot) and half the cone; it holds a full charge for as long as you like (forceSeconds 0: never fires by itself); a tap fires uncharged", "rangedWeaponCooldown 75: 2.5 s between shots, one shot each (keepBurst)", "spreadFactor 0: the slug cone is its only spread", "recoilKicks: a big kick", "no chargeHold hum (sneed 2026-12-02: the zzzz while aiming is gone)"], "visual": {"sound": {"shot": "TechShotgun_Fire", "charge": "TechShotgun_Charge"}, "chargeFx": {"color": [0.45, 0.78, 1.0], "cellsGlow": 8.0, "candela": 60, "radius": 4.0}}}
++  {"defName": "Gun_IncendiaryLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [29, 17, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "incendiary launcher", "stats": {"mass": 3.4, "marketValue": 340, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Incendiary"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got"]},
++  {"defName": "Gun_GrenadeLauncher", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [29, 17, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "grenade launcher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}, "parts": [{"shape": "box", "size": [0.34, 0.075, 0.075], "at": [0.14, 0, 0.05], "color": [0.13, 0.14, 0.12]}, {"shape": "box", "size": [0.14, 0.11, 0.11], "at": [-0.04, 0, 0.03], "color": [0.18, 0.19, 0.16]}, {"shape": "box", "size": [0.08, 0.035, 0.11], "at": [-0.08, 0, -0.06], "color": [0.1, 0.1, 0.1]}, {"shape": "box", "size": [0.24, 0.05, 0.1], "at": [-0.26, 0, 0.02], "color": [0.2, 0.2, 0.18]}]}, "stats": {"mass": 3.4, "marketValue": 340, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Frag"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "craftable": false, "unverified": ["stats.marketValue"], "ours": ["the whole gun: RimWorld has no frag grenade launcher (sneed 2026-11-19), so it is the incendiary launcher's gun firing a shell with the frag grenade's blast", "visual: a placeholder until a real model", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]},
++  {"defName": "Gun_SmokeLauncher", "visual": {"sound": {"shot": "Shot_Launcher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [29, 17, 6], "turn": [0, 0, 0]}}}, "twoHanded": true, "parent": "GunBase", "label": "smoke launcher", "stats": {"mass": 3.4, "marketValue": 380, "rangedWeaponCooldown": 105.0, "accuracyTouch": 1, "accuracyShort": 1, "accuracyMedium": 1, "accuracyLong": 1}, "verbs": [{"range": 23.9, "warmupTime": 105.0, "burstShotCount": 1, "defaultProjectile": "Shell_Smoke"}], "recoilPerShot": 0.0179, "recoilKicks": [{"up": 2.12, "side": 0.05}], "magazineSize": 1, "reloadTime": 150, "unverified": ["stats.marketValue"], "ours": ["recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "accuracy*: launchers have no miss chance in RimWorld, a forced miss radius of 1.9 m which the sim has not got"]},
++  {"defName": "Gun_TechShotgun", "keepBurst": true, "twoHanded": true, "parent": "GunBase", "label": "tech shotgun", "researchPrerequisite": "PulseChargedMunitions", "description": "A heavy ultratech charge shotgun. Hold the trigger and its capacitor cells charge like a railgun for 1.2 seconds; let go to fire one brutal spray of electrically driven slugs, then it must cool down.", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2, 0, 4], "turn": [0, 0, 0]}}}, "charge": {"maxSeconds": 1.2, "forceSeconds": 0, "maxDamageFactor": 2.0, "fullSlopeFactor": 0.5}, "stats": {"mass": 4.5, "marketValue": 1400, "rangedWeaponCooldown": 75, "accuracyTouch": 0.6, "accuracyShort": 0.68, "accuracyMedium": 0.55, "accuracyLong": 0.4}, "verbs": [{"range": 17.9, "warmupTime": 15, "burstShotCount": 1, "defaultProjectile": "Bullet_TechShotgun"}], "spreadFactor": 0.0, "recoilPerShot": 0.0, "recoilKicks": [{"up": 7.0, "side": 0.4}], "magazineSize": 1, "reloadTime": 75, "ours": ["everything: RimWorld has no tech shotgun (sneed 2026-12-01: 'its attack is the same as cyberpunk 2077, buckshot charged spray and powerful, one shot with a reload/cooldown')", "charge: hold the trigger up to 1.2 s for up to 2x damage (sneed 2026-12-02: a full charge does twice a regular shot) and half the cone; it holds a full charge for as long as you like (forceSeconds 0: never fires by itself); a tap fires uncharged", "rangedWeaponCooldown 75: 2.5 s between shots, one shot each (keepBurst)", "spreadFactor 0: the slug cone is its only spread", "recoilKicks: a big kick", "no chargeHold hum (sneed 2026-12-02: the zzzz while aiming is gone)"], "visual": {"sound": {"shot": "TechShotgun_Fire", "charge": "TechShotgun_Charge"}, "chargeFx": {"color": [0.45, 0.78, 1.0], "cellsGlow": 8.0, "candela": 60, "radius": 4.0}}}
+ ]
+diff --git a/docs/design/gun-range.md b/docs/design/gun-range.md
+index eba5dc9be..b6a894c09 100644
+--- a/docs/design/gun-range.md
++++ b/docs/design/gun-range.md
+@@ -1,5 +1,19 @@
+ # Gun range
+ 
++## Checking holds and spray (2026-12-14)
++
++Use `-SmokeTest=gunrange -GunRangeScript` with one of the following filters.
++
++- `-GunRangeOnly=holds` runs the third-person tour. Check `fixed_grip_frames`, `fixed_grip_misses` and the
++  largest elbow step. The settled palm must stay within 4 cm of its fixed grip on at least 99% of the measured
++  hand frames. The check covers pistol support, the minigun handle and both magnet cuffs. A cuff surrounds
++  the forearm, so its palm check replaces the solid-gun overlap test there. Ordinary guns keep the 2.5 cm
++  arm check. `ELBOW JUMP` notes identify sharp turns during raising and lowering.
++- `-GunRangeOnly=spray -GunRangeMinutes=0.5` holds a fixed view on empty ground beside the targets and fires
++  twelve minigun shots. The smoke pairs each shot and impact by projectile ID. All twelve must arrive,
++  at least eleven within 75 cm of the traced point on the ground, with measurable spread and no upward kick.
++  It releases aim, waits out the cooldown and requires both an intermediate lowering frame and the ready pose.
++
+ **Third person only since 2026-11-22** (`docs/decisions/0012-third-person-only.md`): the first-person arms below are no
+ longer drawn; the range is played over the shoulder, the bolt-action rifle's scope is the one view from the eyes, and the
+ range opens inside the running game (Debug > Gun range, `docs/design/new-game.md`). The first-person notes below are history.
+diff --git a/docs/design/shooter-feel-draw.md b/docs/design/shooter-feel-draw.md
+index a8d66819b..7e3f62769 100644
+--- a/docs/design/shooter-feel-draw.md
++++ b/docs/design/shooter-feel-draw.md
+@@ -1,5 +1,14 @@
+ # Shooter feel on screen
+ 
++## Matching the sim (2026-12-14)
++
++The sim applies side kick along `(dy, -dx)`. Since XY goes straight into world space, the matching camera yaw is
++negative. The crosshair order still comes from the unshaken camera. An ordinary flying streak joins the visible
++muzzle to the interpolated position of its own projectile each frame. Previously it followed a parallel line from
++the muzzle until the impact arrived. A hit inside one step still supplies the end directly. Buckshot shows the
++first pellet's path and keeps each pellet's own impact. Arrows, pila, streams, rockets and shells retain their
++special drawing. Zero lift also suppresses the braced spring's upward wander, so the minigun can shake in place.
++
+ Code: `game/Source/Rim3D/ShooterFeelSubsystem.*` (`UShooterFeelSubsystem`: kick, shake, blur, grenades, blasts, debris, the
+ settings), `ProtagonistPawn.*` (the aim-hold blend and the camera nudges), `FightSubsystem.*` (the roll and grenade keys),
+ `PawnActor.*` (the roll's somersault), `OverseerSubsystem.cpp` (the settings panel). Smoke test: `feel`
+diff --git a/docs/design/shooter-feel.md b/docs/design/shooter-feel.md
+index c088c136e..763bc6dc7 100644
+--- a/docs/design/shooter-feel.md
++++ b/docs/design/shooter-feel.md
+@@ -1,5 +1,22 @@
+ # Shooter feel: recoil, shake, blur, explosions, dodge roll
+ 
++## Sustained fire (2026-12-14)
++
++The player's kick list repeats its final entry. Several automatic weapons used to repeat an opening kick for
++the rest of the store and reach the ten-degree cap. The machine pistol, heavy SMG, assault, hellcat and charge
++rifles and heavy charge blaster now have smaller later entries that settle around the centre horizontally.
++The assault rifle keeps its first three kicks. The LMG uses the tenth of a degree its notes specified. The heavy
++blaster builds less spread over its 72 shots. The minigun still has no kick list. Its motor and barrels spin up
++as before and its model shudders without lifting. The first shot still uses the original accuracy calculation.
++
++The pump now shares the load across nine pellets in a narrower cone than the chain shotgun. One trigger pull
++still spends one shot and makes one sound. Each pellet carries a ninth of the original damage and resolves its
++own hit. That changes the distribution of wounds and armour hits. The slow camera recovery stays. The tech
++shotgun still narrows its own cone with charge. All cones use the sim's seeded random stream.
++
++[Cooldown bursts](aiming.md) govern the store and cadence. The original accuracy bands, burst counts,
++warmup, cooldown and shooting skill rules are unchanged. The earlier P2 notes below describe the initial version.
++
+ Research note, 2026-10-25. The sim half (gun kick and dodge roll) is built by P2, see "Built (P2)" at the end; the Unreal half (shake, blur, camera blend, animation, effects) is U21. The rest says what exists, what to use and what to watch for.
+ Fit with the rules: the sim decides what happens, Unreal shows it.
+ 
+diff --git a/docs/design/weapon-hold.md b/docs/design/weapon-hold.md
+index cb61df7d7..1577444ca 100644
+--- a/docs/design/weapon-hold.md
++++ b/docs/design/weapon-hold.md
+@@ -1,5 +1,38 @@
+ # Holding weapons and shields
+ 
++## How holds move now (2026-12-14)
++
++The exported creator bodies have three spine bones. Asking only for `spine_05` disabled the chest turn and torso
++obstacles on those bodies. The arms now use `spine_03` as the pivot when needed, with the ribcage reaching the midpoint
++of the shoulders. Bodies with five spine bones keep their own upper chest. The joint limits stay the same.
++
++- The rifle's tucked elbow eases towards its natural direction as the gun rises. The solver checks the wrist and
++  searches for room around the gun throughout. Two good elbow positions could trade places in one frame. While
++  holding, the elbow now turns around the line to the wrist at up to 600 degrees a second and the chest at up to
++  300. The same hold rides over the walk, run and sprint. The end of the cooldown used to copy a lowered camera
++  straight into a fully raised gun. The gun now travels back through the same blend.
++- The pistol rests farther forward so both hands can reach without folding the rear wrist. A shield or missing arm
++  still frees the second hand. A pistol's supporting palm, the minigun's side handle and the two magnet cuffs have
++  fixed grips. Only a sliding grip can move back along a gun to help a short arm reach. The model's `grip` and
++  `offHand` in `assets/guns.json` take precedence over fallback points. Both cuffs now use the same palm frame and
++  allow the arms inside them. The minigun has its own low carry and a wider shoulder camera. The three grenade
++  launcher variants share the same model and aimed place. The two large launchers ride farther out to clear the neck.
++- The spear clears the hip. Broadly spaced grips on the breach axe and zeushammer need the lower hand on the left
++  when blocking. Their own places turn the haft the other way from a short sword hilt. The off hand lets go before
++  the rest stance takes over. With a shield, clubs use the same outside guard as one-handed blades and keep the
++  shield arm free. Bows and thrown pila still follow their own clips.
++- `WeaponHolster::FDrawPath` takes the weapon round the carrying side on the existing switch clock. A second turn
++  guides long blades, poles and bulky models so the tip can clear the torso too. The hands reach for that moving
++  pose, the nearer hand first. If a work tool takes the hands, the previous held pose rides with the actor until
++  the weapon is stowed. Holster endpoints, clip timing and the place where the pawn stands do not change.
++
++The [gun range checks](gun-range.md) compare fixed grips against the model and record elbow movement. Use the
++holster, melee and duel smokes too. The holster smoke drafts eight people for a moment and checks that every
++primary weapon passes through intermediate draw and stow frames. Static measurements cannot show how a coat,
++hair or the animated spine moves.
++
++## Original design
++
+ sneed (2026-11-17): "how hard is it to create a system to make each weapon / shield etc animation work? ... does it
+ only need to be done once?" Yes: this is that system, built once. Every weapon and shield says how it is held (a hold
+ style and its grip points), the hands close on those points, and each style has one set of clips. A new weapon adds
+@@ -60,7 +93,7 @@ spot in the hips' frame tilted 62 degrees nose forward, so a rifle's muzzle came
+ (`WeaponHolster.h`, `Weapons.BoneHolsters` 1) every carried weapon not in the hands is placed from the body's own bones
+ every frame:
+ 
+-- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 72 cm, slung
++- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 125 cm, slung
+   diagonally (28 degrees off upright) with the muzzle (a gun), the point (a pole of 150 cm or more) or the hilt (a blade)
+   over the right shoulder. A second long weapon crosses it over the left shoulder, further out. A slung shield lies under
+   them. The lower end never hangs more than 22 cm below the pelvis.
+diff --git a/game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/GunRecoil.h b/game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/GunRecoil.h
+index 312c897a8..4251210ba 100644
+--- a/game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/GunRecoil.h
++++ b/game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/GunRecoil.h
+@@ -142,7 +142,8 @@ inline GunRecoilPose gunRecoilPose(const GunRecoilState& s, float riseDeg, float
+     const float wanderYaw = 0.6f * std::sin(t * 1.1f + phase * 2.0f) + 0.4f * std::sin(t * 2.6f + phase * 3.0f);
+     const float brace = s.brace * s.brace * (3.0f - 2.0f * s.brace);  // eased
+     GunRecoilPose out;
+-    out.riseDeg = s.rise * riseDeg + kWanderRiseDeg * brace * wanderRise;
++    // No lift requested (the minigun): bracing can still shake and push back, but mustn't add a climb.
++    out.riseDeg = riseDeg == 0.0f ? 0.0f : s.rise * riseDeg + kWanderRiseDeg * brace * wanderRise;
+     out.backCm = std::max(0.0f, s.back) * backCm + kBraceBackCm * brace;
+     out.yawDeg = s.yaw * yawDeg + kWanderYawDeg * brace * wanderYaw;
+     return out;
+diff --git a/game/Plugins/ColonySim/Tests/GunRecoilTests.cpp b/game/Plugins/ColonySim/Tests/GunRecoilTests.cpp
+index 72ccfe61e..86913b1f7 100644
+--- a/game/Plugins/ColonySim/Tests/GunRecoilTests.cpp
++++ b/game/Plugins/ColonySim/Tests/GunRecoilTests.cpp
+@@ -96,6 +96,17 @@ TEST_CASE("braced fire wanders slowly and smoothly, and the return is smooth") {
+     CHECK(mostStep < 0.35f);  // degrees a frame at 60 frames a second: no jumps
+ }
+ 
++TEST_CASE("zero lift stays level even at full brace, with visible movement back") {
++    GunRecoilState s;
++    for (int frame = 0; frame < 120; ++frame) {
++        stepGunRecoil(s, kRecoilFrame, frame % 4 == 0 ? 1 : 0, 19);
++        const auto pose = gunRecoilPose(s, 0.0f, 1.5f, 0.4f, 19);
++        CHECK(pose.riseDeg == 0.0f);
++    }
++    CHECK(s.brace > 0.95f);
++    CHECK(gunRecoilPose(s, 0.0f, 1.5f, 0.4f, 19).backCm > 0.5f);
++}
++
+ TEST_CASE("gun recoil is the same for the same shots and steady at any frame rate") {
+     GunRecoilState a;
+     GunRecoilState b;
+diff --git a/game/Plugins/ColonySim/Tests/GunTweakTests.cpp b/game/Plugins/ColonySim/Tests/GunTweakTests.cpp
+index 8348bc124..e1b08f106 100644
+--- a/game/Plugins/ColonySim/Tests/GunTweakTests.cpp
++++ b/game/Plugins/ColonySim/Tests/GunTweakTests.cpp
+@@ -17,6 +17,7 @@
+ #include <set>
+ #include <sstream>
+ #include <string>
++#include <string_view>
+ #include <vector>
+ 
+ using namespace colony;
+@@ -163,27 +164,69 @@ TEST_CASE("Gun changes: the minigun and LMG spray a fifth as wide, the chain sho
+     }
+ }
+ 
+-TEST_CASE("Gun changes: a chain shotgun shot is nine pellets with a ninth of the damage each and one ShotFired") {
+-    auto sim = gtSim();
+-    const Entity shooter = gtPawn(*sim, 30, 40, "Gun_ChainShotgun");
+-    Rng rng(3);
+-    sim->step();
+-    const DefDatabase& defs = *gtDefs();
+-    const Def* bullet = defs.find("Projectiles", "Bullet_ChainShotgun");
+-    GT_REQUIRE(bullet != nullptr);
+-    CHECK(bullet->integer("projectile.pellets") == 9);
+-    const Entity first = sim->combat().fire(shooter, 40.5f, 40.5f, 1.0f, 0.0f, rng);
+-    GT_REQUIRE(first != kNoEntity);
+-    CHECK(gtCount(sim->events(), EventType::ShotFired) == 1);  // nine pellets, one ShotFired
+-    const std::vector<Entity> pellets = gtProjectiles(*sim);
+-    CHECK(pellets.size() == 9);
+-    std::set<std::pair<int, int>> directions;
+-    for (const Entity e : pellets) {
+-        const Projectile& p = sim->things().registry().get<Projectile>(e);
+-        CHECK(p.damageScale == doctest::Approx(1.0f / 9.0f));
+-        directions.insert({static_cast<int>(p.vy * 1e4f), static_cast<int>(p.vz * 1e4f)});
++TEST_CASE("Gun changes: a shotgun load shares damage and emits one shot event") {
++    for (const bool pump : {false, true}) {
++        CAPTURE(pump);
++        auto sim = gtSim();
++        const Entity shooter = gtPawn(*sim, 30, 40, pump ? "Gun_PumpShotgun" : "Gun_ChainShotgun");
++        Rng rng(3);
++        sim->step();
++        const DefDatabase& defs = *gtDefs();
++        const Def* bullet = defs.find("Projectiles", pump ? "Bullet_Shotgun" : "Bullet_ChainShotgun");
++        GT_REQUIRE(bullet != nullptr);
++        CHECK(bullet->integer("projectile.pellets") == 9);
++        CHECK(bullet->number("projectile.pelletSlope") == doctest::Approx(pump ? 0.065 : 0.1));
++        const Entity first = sim->combat().fire(shooter, 40.5f, 40.5f, 1.0f, 0.0f, rng);
++        GT_REQUIRE(first != kNoEntity);
++        CHECK(gtCount(sim->events(), EventType::ShotFired) == 1);  // nine pellets, one ShotFired
++        const std::vector<Entity> pellets = gtProjectiles(*sim);
++        CHECK(pellets.size() == 9);
++        std::set<std::pair<int, int>> directions;
++        for (const Entity e : pellets) {
++            const Projectile& p = sim->things().registry().get<Projectile>(e);
++            CHECK(p.damageScale == doctest::Approx(1.0f / 9.0f));
++            directions.insert({static_cast<int>(p.vy * 1e4f), static_cast<int>(p.vz * 1e4f)});
++        }
++        CHECK(directions.size() > 5);  // they fly apart
++    }
++}
++
++TEST_CASE("Gun changes: held player fire settles below the kick cap and recovers between strings") {
++    for (const char* gun : {"Gun_AssaultRifle", "Gun_HellcatRifle", "Gun_HeavySMG", "Gun_MachinePistol",
++                            "Gun_LMG", "Gun_ChargeRifle", "Gun_HeavyChargeBlaster", "Gun_Minigun"}) {
++        CAPTURE(gun);
++        auto sim = gtSim();
++        const Entity pawn = gtPawn(*sim, 10, 40, gun);
++        auto& combat = sim->combat();
++        int stored = 0, size = 0, left = 0, from = 0;
++        const bool hasStore = combat.shotStore(pawn, stored, size, left, from);
++        GT_REQUIRE(hasStore);
++        GT_REQUIRE(size > 1);
++        int shots = 0;
++        float up = 0.0f, side = 0.0f;
++        for (int step = 0; step < 250 && shots < size; ++step) {
++            if (combat.shotReadyIn(pawn) == 0) {
++                sim->submit(ShootCommand{pawn, kNoEntity, 70.5f, 40.5f, 1.45f, true});
++            }
++            sim->step();
++            shots += gtCount(sim->events(), EventType::ShotFired);
++            combat.kickOf(pawn, up, side);
++            CHECK(up < 5.0f);
++            CHECK(std::fabs(side) < 0.5f);
++            if (std::string_view(gun) == "Gun_Minigun") {
++                CHECK(up == 0.0f);
++                CHECK(side == 0.0f);
++            }
++        }
++        CHECK(shots == size);
++        if (std::string_view(gun) != "Gun_Minigun") {
++            CHECK(up > 0.0f);
++        }
++        sim->stepMany(32);
++        combat.kickOf(pawn, up, side);
++        CHECK(up == 0.0f);
++        CHECK(side == 0.0f);
+     }
+-    CHECK(directions.size() > 5);  // they fly apart
+ }
+ 
+ TEST_CASE("Gun changes: buckshot is strong up close and weak far away") {
+diff --git a/game/Plugins/ColonySim/Tests/WeaponHoldTests.cpp b/game/Plugins/ColonySim/Tests/WeaponHoldTests.cpp
+index 996ee3fa5..ab14f2a18 100644
+--- a/game/Plugins/ColonySim/Tests/WeaponHoldTests.cpp
++++ b/game/Plugins/ColonySim/Tests/WeaponHoldTests.cpp
+@@ -141,6 +141,30 @@ TEST_CASE("Weapon hold: every weapon in the game is held through a style, with i
+     CHECK_FALSE(shieldHoldFor(*defs, defs->idOf("Things", "Melee_Gladius"), shield));
+ }
+ 
++TEST_CASE("Weapon hold: wide haft guards keep the lower grip on the left, shield guards leave that arm free") {
++    const auto defs = holdTestDefs();
++    for (const char* name : {"Melee_Zeushammer", "Melee_BreachAxe"}) {
++        const WeaponHold haft = holdTestOf(*defs, name);
++        CHECK(haft.hasOff);
++        CHECK(haft.main.x - haft.off.x > 25.0f);
++        // The lower grip is behind the main grip. A negative yaw would sweep it out to the right.
++        CHECK(haft.ready.yaw > 0.0f);
++        CHECK(haft.block.yaw > 0.0f);
++        CHECK(haft.block.at.z > haft.ready.at.z);
++    }
++    const WeaponHold club = holdTestOf(*defs, "Melee_Club");
++    CHECK(club.hasBlockOff);
++    CHECK(holdPlaceFor(club, false, false, true, true) == &club.shieldBlock);
++    CHECK(holdPlaceFor(club, false, false, true, false) == &club.block);
++    for (const char* name : {"Gun_Autopistol", "Gun_Revolver", "Gun_MachinePistol"}) {
++        const WeaponHold sidearm = holdTestOf(*defs, name);
++        CHECK(sidearm.hands == 1);
++        CHECK(sidearm.hasSupport);
++        CHECK(sidearm.support.y < 0.0f);
++        CHECK(sidearm.aim.at.x > sidearm.ready.at.x);
++    }
++}
++
+ TEST_CASE("Weapon hold: a new weapon needs only a hold block, and one without gets a style by its kind") {
+     std::vector<DefSource> sources;
+     sources.push_back(DefSource{"HoldStyles", "styles.json", R"([
+diff --git a/game/Source/Rim3D/FightSubsystem.cpp b/game/Source/Rim3D/FightSubsystem.cpp
+index dad82d77e..fc0bdbcdc 100644
+--- a/game/Source/Rim3D/FightSubsystem.cpp
++++ b/game/Source/Rim3D/FightSubsystem.cpp
+@@ -2211,18 +2211,19 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
+ 		// Game time, so a tracer frozen by the pause stays up however long the pause lasts.
+ 		Tracer.Age += GameDelta;
+ 
+-		// The bullet's own direction and speed, from the snapshot once it shows there.
+-		if (!Tracer.bDirKnown)
++		// Share a lookup across the launch, arrow and streak paths. An impact may arrive before the first snapshot.
++		const colony::ProjectileView* Found = nullptr;
++		if (!Tracer.bDirKnown || !Tracer.bEnded)
+ 		{
+-			const colony::ProjectileView* Found = nullptr;
+-			for (const colony::ProjectileView& View : Snapshot.projectiles)
++			const auto Match = std::lower_bound(Snapshot.projectiles.begin(), Snapshot.projectiles.end(), Tracer.Id,
++				[](const colony::ProjectileView& ShotView, colony::Entity ShotId) { return ShotView.id < ShotId; });
++			if (Match != Snapshot.projectiles.end() && Match->id == Tracer.Id)
+ 			{
+-				if (View.id == Tracer.Id)
+-				{
+-					Found = &View;
+-					break;
+-				}
++				Found = &*Match;
+ 			}
++		}
++		if (!Tracer.bDirKnown)
++		{
+ 			// A rocket or a launcher's shell is drawn by UShooterFeelSubsystem (the rocket model, the shell), not as a streak; a magnet
+ 			// fling (visual.payload) is the flung object itself, drawn by UpdateMagnetFx.
+ 			if (Found && Found->def.valid() && Bridge->GetDefs()
+@@ -2283,15 +2284,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
+ 		// shown as a projectile, it's an invisible hitscan"): between the last two steps, along its velocity.
+ 		if (Tracer.Model >= 0 && !Tracer.bBeam && Tracer.bStick && !Tracer.bEnded)
+ 		{
+-			const colony::ProjectileView* Flying = nullptr;
+-			for (const colony::ProjectileView& View : Snapshot.projectiles)
+-			{
+-				if (View.id == Tracer.Id)
+-				{
+-					Flying = &View;
+-					break;
+-				}
+-			}
++			const colony::ProjectileView* Flying = Found;
+ 			if (Flying && ArrowModels.IsValidIndex(Tracer.Model))
+ 			{
+ 				const FVector Velocity(Flying->vx, Flying->vy, Flying->vz);
+@@ -2352,7 +2345,24 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
+ 				Tracer.Dir = Chord / ChordLength;
+ 			}
+ 		}
+-		Tracer.Distance += Tracer.Speed * GameDelta;
++		// A muzzle offset plus the launch velocity drew a parallel streak until it snapped to the impact.
++		// Join the muzzle to the interpolated sim position instead, including drop. Never draw behind the muzzle.
++		if (Found && !Tracer.bEnded && !Tracer.bStick)
++		{
++			const float Lag = 1.0f - Bridge->GetBlendAlpha();
++			const FVector HeadAt = FightSimToWorldUnits(*Bridge, Found->x - Found->vx * Lag, Found->y - Found->vy * Lag, Found->z - Found->vz * Lag);
++			const FVector Ray = HeadAt - Tracer.Start;
++			if (FVector::DotProduct(Ray, FVector(Found->vx, Found->vy, Found->vz)) <= 0.0 || Ray.SizeSquared() < 1.0)
++			{
++				continue;
++			}
++			Tracer.Dir = Ray.GetSafeNormal();
++			Tracer.Distance = static_cast<float>(Ray.Size());
++		}
++		else
++		{
++			Tracer.Distance += Tracer.Speed * GameDelta;
++		}
+ 
+ 		if (Tracer.bBeam && Tracer.BeamLinger >= 0.0f)
+ 		{
+diff --git a/game/Source/Rim3D/HoldDraw.cpp b/game/Source/Rim3D/HoldDraw.cpp
+index 19021bce4..d5d42b7a6 100644
+--- a/game/Source/Rim3D/HoldDraw.cpp
++++ b/game/Source/Rim3D/HoldDraw.cpp
+@@ -463,7 +463,7 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
+ 	{
+ 		*OutDeepest = 0.0;
+ 	}
+-	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("spine_05")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
++	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
+ 		!HdHas(Mesh, TEXT("upperarm_r")))
+ 	{
+ 		return 0.0;
+@@ -482,7 +482,8 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
+ 		return 0.0;
+ 	}
+ 	TArray<colony::arm::Capsule> Body;
+-	const FVector Bottom = HdBone(Mesh, TEXT("spine_01")), Top = HdBone(Mesh, TEXT("spine_05"));
++	const FVector Bottom = HdBone(Mesh, TEXT("spine_01"));
++	const FVector Top = HdHas(Mesh, TEXT("spine_05")) ? HdBone(Mesh, TEXT("spine_05")) : (ShoulderL + ShoulderR) * 0.5;
+ 	Body.Add(colony::arm::Capsule{colony::arm::V3{Bottom.X, Bottom.Y, Bottom.Z}, colony::arm::V3{Top.X, Top.Y, Top.Z}, 0.42 * Spread});
+ 	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
+ 	const double Mass = Anim ? FMath::Clamp(static_cast<double>(Anim->GetBreastMass()), 0.2, 3.0) : 1.0;
+@@ -595,7 +596,9 @@ bool HoldDraw::PinHands(const USkeletalMeshComponent* Mesh, const colony::Weapon
+ 	Out.WeaponInHand = WeaponScaled.GetRelativeTransform(Out.MainHand);
+ 	Out.bOff = false;
+ 	FTransform OffInGrip;
+-	if (Points.bOff && HandInGrip(Mesh, !bRight, false, 0.0f, OffInGrip))
++	// The two gauntlets are a mirrored pair. Both palms face forward in the sleeves.
++	const bool bSleeves = Hold.styleName == "Hold_Magnet";
++	if (Points.bOff && HandInGrip(Mesh, !bRight, bSleeves, 0.0f, OffInGrip))
+ 	{
+ 		const FQuat Turn = FRotator(Hold.offPitch, Hold.offYaw, Hold.offRoll).Quaternion();
+ 		const FTransform OffGrip = FTransform(Turn, Points.Off * Size) * W;
+@@ -863,7 +866,7 @@ float HoldDraw::DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, co
+ }
+ 
+ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
+-						   float OffAlpha, const FMakeHumanShape* Shape, const FVector* OffElbowWorld)
++						   float OffAlpha, const FMakeHumanShape* Shape, const FVector* OffElbowWorld, float TuckWeight)
+ {
+ 	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+ 	if (!Anim)
+@@ -898,6 +901,7 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
+ 	Main.Anchor = Anchor;
+ 	Main.Target = MainCS;
+ 	Main.bRotation = true;
++	Main.bWeaponGrip = true;
+ 	Main.bCurl = true;
+ 	if (Shape && Shape->Num() > 0)
+ 	{
+@@ -930,17 +934,19 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
+ 	FMakeHumanHandGoal Off;
+ 	Off.Alpha = Pinned.bOff ? FMath::Clamp(OffAlpha, 0.0f, 1.0f) : 0.0f;
+ 	Off.bRotation = true;
++	Off.bWeaponGrip = true;
+ 	Off.bCurl = true;
+ 	// Wrapped round the fore-end or shaft (a front hand left open under it read as resting on an open palm, PC 2026-11-20).
+ 	Off.CurlWrap = 1.3f;
++	Off.bFixedGrip = Hold.hasSupport || Hold.offRollFree >= 0.0f;
+ 	if (OffElbowWorld)
+ 	{
+ 		// The other elbow tucked in where it is asked (a long gun carried under the arm: sneed 2026-12-03, "the left arm,
+ 		// elbow in"), still swung round the gun if that line would put the forearm through it.
+-		Off.bElbowPoint = true;
++		Off.TuckWeight = FMath::Clamp(TuckWeight, 0.0f, 1.0f);
+ 		Off.ElbowPoint = Mesh->GetComponentTransform().InverseTransformPosition(*OffElbowWorld);
+ 	}
+-	if (Main.Alpha >= 0.5f)
++	if (Main.Alpha >= 0.5f || (Main.Alpha > 0.0f && Main.Alpha >= Off.Alpha))
+ 	{
+ 		// The weapon is at its place: the other hand goes to its own grip there, not after the main hand (whose turn
+ 		// the wrist limits may have held back), so it stays on the fore-end.
+diff --git a/game/Source/Rim3D/HoldDraw.h b/game/Source/Rim3D/HoldDraw.h
+index 5248b6b5d..cb74d859e 100644
+--- a/game/Source/Rim3D/HoldDraw.h
++++ b/game/Source/Rim3D/HoldDraw.h
+@@ -142,7 +142,7 @@ namespace HoldDraw
+ 	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. Shape (the weapon's own frame,
+ 	 *  before its size; WeaponShape) is given to the solver so both elbows swing round the weapon, not through it. */
+ 	void ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
+-					 float OffAlpha, const FMakeHumanShape* Shape = nullptr, const FVector* OffElbowWorld = nullptr);
++					 float OffAlpha, const FMakeHumanShape* Shape = nullptr, const FVector* OffElbowWorld = nullptr, float TuckWeight = 0.0f);
+ 
+ 	/**
+ 	 * A weapon model's shape as round-ended tubes in its own frame (cm, before its size), for keeping arms out of it
+diff --git a/game/Source/Rim3D/MakeHumanAnimInstance.cpp b/game/Source/Rim3D/MakeHumanAnimInstance.cpp
+index 37a0d083d..67208d97f 100644
+--- a/game/Source/Rim3D/MakeHumanAnimInstance.cpp
++++ b/game/Source/Rim3D/MakeHumanAnimInstance.cpp
+@@ -1154,13 +1154,24 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 	BodyClipAnimated[0] = BodyClipAnimated[1] = 0.0f;
+ 	BodyClipFinal[0] = BodyClipFinal[1] = 0.0f;
+ 	BodyPushed[0] = BodyPushed[1] = 0.0f;
++	// On the short chain spine_03 is the pivot near the waist. The ribcage still goes up to the shoulders.
++	V3 ChestTop;
++	if (Spine.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
++	{
++		ChestTop = MhV(Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation());
++		if (Spine.BoneName == FName(TEXT("spine_03")))
++		{
++			ChestTop = mul(add(MhV(Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation()),
++				MhV(Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation())), 0.5);
++		}
++	}
+ 	if (bBodyClear && Arms[0].bValid && Arms[1].bValid && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) &&
+ 		Neck.IsValidToEvaluate(Container) && Head.IsValidToEvaluate(Container))
+ 	{
+ 		const auto At = [&Output, &Container](const FBoneReference& B) { return MhV(Output.Pose.GetComponentSpaceTransform(B.GetCompactPoseIndex(Container)).GetLocation()); };
+ 		BodyBones Bones;
+ 		Bones.waist = At(Waist);
+-		Bones.chest = At(Spine);
++		Bones.chest = ChestTop;
+ 		Bones.neck = At(Neck);
+ 		Bones.head = At(Head);
+ 		Bones.shoulderL = At(Arms[0].Upper);
+@@ -1260,7 +1271,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 	const bool bClearAny = (Goals[0].bClearTorso && Goals[0].Alpha > 0.0f) || (Goals[1].bClearTorso && Goals[1].Alpha > 0.0f);
+ 	if ((WeaponShape.Num() > 0 || bClearAny) && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
+ 	{
+-		const FVector Top = Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation();
++		const FVector Top = MhF(ChestTop);
+ 		const FVector Bottom = Output.Pose.GetComponentSpaceTransform(Waist.GetCompactPoseIndex(Container)).GetLocation();
+ 		const FVector ShoulderL = Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation();
+ 		const FVector ShoulderR = Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation();
+@@ -1362,6 +1373,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 	};
+ 	FQuat ChestQuat = FQuat::Identity;
+ 	FVector ChestPivot = FVector::ZeroVector;
++	const float PreviousChest = ChestTurn;
+ 	ChestTurn = 0.0f;
+ 	const FVector UpAxis = Up.GetSafeNormal();
+ 	if (Spine.IsValidToEvaluate(Container) && !UpAxis.IsNearlyZero())
+@@ -1403,7 +1415,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 				if (bChestUse[Side])
+ 				{
+ 					const double D = FVector::Dist(ChestPivot + Q.RotateVector(ChestShoulder[Side] - ChestPivot), ChestGoal[Side]);
+-					Cost += FMath::Max(0.0, D - ChestReach[Side]) + FMath::Max(0.0, ChestNear[Side] - D);
++					const double ReachWeight = Goals[Side].bWeaponGrip ? Goals[Side].Alpha : 1.0;
++					Cost += ReachWeight * (FMath::Max(0.0, D - ChestReach[Side]) + FMath::Max(0.0, ChestNear[Side] - D));
+ 				}
+ 			}
+ 			return Cost;
+@@ -1421,10 +1434,16 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 					BestCost = Cost;
+ 				}
+ 			}
+-			if (FMath::Abs(Best) > 1e-4)
++			// A shallow minimum can switch sides while raising a pole. Turn towards it, even on the
++			// way back to zero. A loose arm or an unrelated reach never inherits this turn.
++			ChestTurn = static_cast<float>(FMath::RadiansToDegrees(Best * ChestAlpha));
++			if ((Goals[0].bWeaponGrip && Goals[0].Alpha > 0.0f) || (Goals[1].bWeaponGrip && Goals[1].Alpha > 0.0f))
++			{
++				ChestTurn = FMath::FInterpConstantTo(PreviousChest, ChestTurn, GripDelta, 300.0f);
++			}
++			if (FMath::Abs(ChestTurn) > 0.001f)
+ 			{
+-				ChestQuat = FQuat(UpAxis, Best * ChestAlpha);
+-				ChestTurn = static_cast<float>(FMath::RadiansToDegrees(Best * ChestAlpha));
++				ChestQuat = FQuat(UpAxis, FMath::DegreesToRadians(ChestTurn));
+ 				OutBoneTransforms.Add(FBoneTransform(SpineI, FTransform((ChestQuat * SpineT.GetRotation()).GetNormalized(), ChestPivot, SpineT.GetScale3D())));
+ 				if (Neck.IsValidToEvaluate(Container))
+ 				{
+@@ -1449,6 +1468,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 		const FMakeHumanHandGoal& Goal = Goals[Side];
+ 		FArm& Arm = Arms[Side];
+ 		const float GoalAlpha = FMath::Clamp(Goal.Alpha, 0.0f, 1.0f);
++		const bool bContinueGrip = Arm.bHeldLastFrame && Goal.bWeaponGrip;
++		Arm.bHeldLastFrame = Arm.bValid && GoalAlpha > 0.0f && Goal.bWeaponGrip;
+ 		if (!Arm.bValid || GoalAlpha <= 0.0f)
+ 		{
+ 			continue;
+@@ -1577,7 +1598,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 			const double Over = FVector::Dist(UpperT.GetLocation(), Target.GetLocation()) - MaxReach;
+ 			FTransform OtherGoal;
+ 			const int32 Other = 1 - Side;
+-			if (Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
++			if (!Goal.bFixedGrip && Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
+ 			{
+ 				const FVector Along = OtherGoal.GetLocation() - Target.GetLocation();
+ 				const double Slide = FMath::Min3(Over, 15.0, Along.Size() * 0.6);
+@@ -1662,7 +1683,17 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 		}
+ 		else
+ 		{
+-			Pole = naturalPole(MhV(S), MhV(Target.GetLocation()), BodyUp, BodyForward, BodyRight, bRight);
++			const auto GripPole = [&](const FVector& Wrist)
++			{
++				const V3 Natural = naturalPole(MhV(S), MhV(Wrist), BodyUp, BodyForward, BodyRight, bRight);
++				if (Goal.TuckWeight <= 0.0f)
++				{
++					return Natural;
++				}
++				const V3 Tucked = normal(MhV(Goal.ElbowPoint - (S + Wrist) * 0.5));
++				return normal(add(mul(Natural, 1.0 - Goal.TuckWeight), mul(Tucked, Goal.TuckWeight)));
++			};
++			Pole = GripPole(Target.GetLocation());
+ 			// A grip that sets the hand's turn swings the elbow round to where the wrist can take it (a rifle's grip
+ 			// hand lifts its elbow out to the side) rather than bending the wrist past its range.
+ 			// A hand round a round shaft (a support hand under a fore-end, on a spear's shaft) may also turn about it, up
+@@ -1691,7 +1722,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 					}
+ 					const FQuat RolledRot = Rolled.GetRotation();
+ 					const SwivelChoice Swing = chooseSwivel(MhV(S), UpperLen, LowerLen, MhV(Rolled.GetLocation()),
+-						naturalPole(MhV(S), MhV(Rolled.GetLocation()), BodyUp, BodyForward, BodyRight, bRight),
++						GripPole(Rolled.GetLocation()),
+ 						HandFrame{MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Fingers0))), MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Palm0)))},
+ 						BodyUp, BodyForward, BodyRight, bRight, Human, Arm.NeutralFlex, Arm.NeutralDeviation, 100.0, Arm.LastSwivel, Shape);
+ 					const double Cost = Swing.excess * 4.0 + Swing.clip * kArmClipCost + FMath::Abs(Swing.swivel) * 0.1 +
+@@ -1712,6 +1743,15 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
+ 					PalmWant = WantRot.RotateVector(AnimatedInv.RotateVector(Palm0));
+ 					GoalCS[Side] = Target;
+ 				}
++				// Two clear bend planes can trade places in a single frame. Travel around the
++				// shoulder-wrist line to the new one, so the wrist stays on the moving grip.
++				if (bContinueGrip)
++				{
++					const double TurnStep = 600.0 * GripDelta;
++					Best.swivel = FMath::Clamp(Best.swivel, Arm.LastSwivel - TurnStep, Arm.LastSwivel + TurnStep);
++					const V3 GripAxis = normal(sub(MhV(Target.GetLocation()), MhV(S)));
++					Best.pole = rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel);
++				}
+ 				Pole = Best.pole;
+ 				Swivel[Side] = static_cast<float>(Best.swivel);
+ 				Arm.LastSwivel = Best.swivel;
+@@ -2132,7 +2172,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
+ 				}
+ 			}
+ 		}
+-		ArmsIK.Spine.BoneName = FName(TEXT("spine_05"));
++		// The creator bodies end at spine_03. Without a chest, the reach turn and body obstacles both switch off.
++		ArmsIK.Spine.BoneName = Asset->GetRefSkeleton().FindBoneIndex(TEXT("spine_05")) != INDEX_NONE ? FName(TEXT("spine_05")) : FName(TEXT("spine_03"));
+ 		ArmsIK.Waist.BoneName = FName(TEXT("spine_01"));
+ 		ArmsIK.Neck.BoneName = FName(TEXT("neck_01"));
+ 		ArmsIK.Head.BoneName = FName(TEXT("head"));
+@@ -2238,6 +2279,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
+ 		LimpArms.Alpha[0] = MakeHuman->GetArmLimp(false);
+ 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
+ 		LimpArms.DeltaTime = DeltaSeconds;
++		ArmsIK.GripDelta = FMath::Clamp(DeltaSeconds, 0.0f, 0.05f);
+ 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
+ 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
+ 		for (int32 Side = 0; Side < 2; ++Side)
+diff --git a/game/Source/Rim3D/MakeHumanAnimInstance.h b/game/Source/Rim3D/MakeHumanAnimInstance.h
+index 5d5a0337a..a4753e2bd 100644
+--- a/game/Source/Rim3D/MakeHumanAnimInstance.h
++++ b/game/Source/Rim3D/MakeHumanAnimInstance.h
+@@ -262,6 +262,9 @@ struct FMakeHumanHandGoal
+ 	FVector RollAxis = FVector::ZeroVector;   // the shaft's axis in the hand goal's own space
+ 	FVector RollPoint = FVector::ZeroVector;  // a point on the shaft in the hand goal's own space
+ 	FVector Pole = FVector::ZeroVector; // component-space direction the elbow points; zero: naturally down and out
++	bool bWeaponGrip = false;           // a hand pinned by HoldDraw, with continuous chest and elbow turns
++	bool bFixedGrip = false;            // a cup or a side handle cannot slide along a fore-end
++	float TuckWeight = 0.0f;           // blend the natural pole towards ElbowPoint, keeping wrist and obstacle checks
+ 	bool bElbowPoint = false;           // instead, a component-space point the elbow bends towards
+ 	FVector ElbowPoint = FVector::ZeroVector;
+ 	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
+@@ -296,6 +299,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
+ 		double NeutralDeviation = 0.0;
+ 		double LastSwivel = 0.0;        // last solve's elbow swing and turn round a shaft (degrees): kept unless clearly better
+ 		float LastRoll = 0.0f;
++		bool bHeldLastFrame = false;
+ 		bool bValid = false;
+ 	};
+ 	FArm Arms[2];                        // 0 left, 1 right
+@@ -335,6 +339,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
+ 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
+ 	FTransform GoalCS[2];
+ 	float ShoulderReach[2] = {0.0f, 0.0f};
++	float GripDelta = 0.0f;              // seconds since the last update
+ 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
+ 	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
+ 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
+diff --git a/game/Source/Rim3D/ShooterFeelSubsystem.cpp b/game/Source/Rim3D/ShooterFeelSubsystem.cpp
+index 60c2eb15d..635cc4f37 100644
+--- a/game/Source/Rim3D/ShooterFeelSubsystem.cpp
++++ b/game/Source/Rim3D/ShooterFeelSubsystem.cpp
+@@ -952,9 +952,9 @@ void UShooterFeelSubsystem::UpdateKick(float DeltaTime, const colony::Sim& Sim,
+ 	const colony::Entity Me = ControlledPawn();
+ 	const colony::ThingView* View = Me != colony::kNoEntity ? Source.GetCurrentSnapshot().find(Me) : nullptr;
+ 	const float Scale = GetKickScale();
+-	// The sim's kick is in degrees: the view lifts and swings by it (up is positive pitch, right positive yaw).
++	// Combat's lateral basis is (dy, -dx). World XY is unchanged, so this is negative Unreal yaw.
+ 	const float WantPitch = View ? View->kickUp * Scale : 0.0f;
+-	const float WantYaw = View ? View->kickSide * Scale : 0.0f;
++	const float WantYaw = View ? -View->kickSide * Scale : 0.0f;
+ 	// Up at once with the shot; back down to the aim eased (sneed 2026-12-08: "when you stop it naturally moves back").
+ 	KickPitch = FMath::FInterpTo(KickPitch, WantPitch, DeltaTime, FMath::Abs(WantPitch) >= FMath::Abs(KickPitch) ? 40.0f : 9.0f);
+ 	KickYaw = FMath::FInterpTo(KickYaw, WantYaw, DeltaTime, FMath::Abs(WantYaw) >= FMath::Abs(KickYaw) ? 40.0f : 9.0f);
+diff --git a/game/Source/Rim3D/SmokeTestGunRange.cpp b/game/Source/Rim3D/SmokeTestGunRange.cpp
+index 35f94b405..688e5f31d 100644
+--- a/game/Source/Rim3D/SmokeTestGunRange.cpp
++++ b/game/Source/Rim3D/SmokeTestGunRange.cpp
+@@ -146,6 +146,25 @@ namespace
+ 		float StepTime = 0.0f;
+ 		int32 Gun = 0;
+ 		int32 Shots = 0;
++		// A fixed view of the empty ground beside the range. Pair shots with impacts by projectile ID.
++		bool bOnlySpray = false;
++		int32 SprayGun = INDEX_NONE;
++		FVector SprayAim = FVector::ZeroVector;
++		TMap<colony::Entity, FVector> SprayPending;
++		int32 SprayFired = 0;
++		int32 SprayLanded = 0;
++		int32 SprayNear = 0;
++		double SprayWorst = 0.0;
++		float SprayLift = 0.0f;
++		bool bSawLowering = false;
++		bool bBackAtReady = false;
++		int32 FixedGripFrames = 0;
++		int32 ElbowGun[2] = {INDEX_NONE, INDEX_NONE};
++		FVector LastElbow[2] = {FVector::ZeroVector, FVector::ZeroVector};
++		double WorstElbowStep = 0.0;
++		bool bExpectFixedGrip = false;
++		int32 FixedGripMisses = 0;
++		double FixedGripWorst = 0.0;
+ 		bool bFiringPicture = false;
+ 		int32 Pictures = 0;
+ 		// A picture a moment after the first react clip of each gun (the flinch and the blood).
+@@ -588,6 +607,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 			State->bOnlyPila = Only.Contains(TEXT("pila"));
+ 			State->bOnlyWreck = Only.Contains(TEXT("wreck"));
+ 			State->bOnlyHolds = Only.Contains(TEXT("holds"));
++			State->bOnlySpray = Only.Contains(TEXT("spray"));
+ 		}
+ 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
+ 		State->bMachines = FParse::Param(FCommandLine::Get(), TEXT("GunRangeMachines"));
+@@ -641,6 +661,25 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 			B->OnSimEvent.AddLambda([Weak](const colony::Event& Event)
+ 			{
+ 				const TSharedPtr<FGunRangeState> Shared = Weak.Pin();
++				if (Shared && Shared->Step == 34)
++				{
++					if (Event.type == colony::EventType::ShotFired && Event.thing == Shared->Player)
++					{
++						Shared->SprayPending.Add(Event.target, Shared->SprayAim);
++						++Shared->SprayFired;
++					}
++					if (Event.type == colony::EventType::ProjectileHit)
++					{
++						FVector Expected;
++						if (Shared->SprayPending.RemoveAndCopyValue(Event.thing, Expected))
++						{
++							const double Miss = FVector::Dist(Expected, FVector(Event.x, Event.y, Event.z));
++							Shared->SprayWorst = FMath::Max(Shared->SprayWorst, Miss);
++							++Shared->SprayLanded;
++							Shared->SprayNear += Miss < 0.75 ? 1 : 0;
++						}
++					}
++				}
+ 				const bool bStruck = Event.hit == colony::ProjectileHitKind::Pawn || Event.hit == colony::ProjectileHitKind::Armor;
+ 				if (Shared && bStruck && (Event.type == colony::EventType::ProjectileHit || Event.type == colony::EventType::MeleeHit))
+ 				{
+@@ -1061,7 +1100,59 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 					const int32 HeldNow = G->GetHeldRackIndex();
+ 					const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+ 					const UStaticMeshComponent* GunNow = Draw ? Draw->GetHandsComponent(State->Player) : nullptr;
+-					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && GunNow && GunNow->IsVisible())
++					const bool bRackGun = FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && GunNow && GunNow->IsVisible();
++					if (bRackGun)
++					{
++						const FGunRangeGun& HeldArt = G->GetGuns()[HeldNow];
++						const bool bSleeves = HeldArt.Def == TEXT("Gun_MagnetGauntlets");
++						// Check the palm against the actual model. A reachable wrist alone misses a hand that has
++						// turned away or slid along a fixed grip. Gauntlets enclose both forearms by design.
++						if (State->Step == 16 && HeldNow == State->GunTour && State->StepTime > 1.6f && State->StepTime < 5.4f)
++						{
++							const int32 ArmIndex = bRight ? 1 : 0;
++							const FVector ElbowLocal = Mesh->GetComponentTransform().InverseTransformPosition(
++								Mesh->GetSocketLocation(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")));
++							if (State->ElbowGun[ArmIndex] == HeldNow && Dt > 0.0f)
++							{
++								const double StepCm = FVector::Dist(ElbowLocal, State->LastElbow[ArmIndex]);
++								State->WorstElbowStep = FMath::Max(State->WorstElbowStep, StepCm);
++								if (StepCm > 12.0 + 300.0 * Dt)
++								{
++									Notes.Add(FString::Printf(TEXT("gunrange: ELBOW JUMP %s %.1f cm in %.3f s"), *Key, StepCm, Dt));
++								}
++							}
++							State->ElbowGun[ArmIndex] = HeldNow;
++							State->LastElbow[ArmIndex] = ElbowLocal;
++							const bool bSettled = State->StepTime < 2.2f || (State->StepTime > 3.2f && State->StepTime < 4.8f);
++							colony::WeaponHold HeldStyle;
++							if (bSettled && PlayerView && PlayerView->weapon.valid() && B->GetDefs() &&
++								colony::holdFor(*B->GetDefs(), PlayerView->weapon, HeldStyle) && (HeldStyle.hasSupport || HeldStyle.offRollFree >= 0.0f))
++							{
++								FTransform PalmFrame;
++								const bool bFrame = (bRight || bSleeves) ? HoldDraw::GunFrame(Mesh, bRight, HeldArt.Rake, PalmFrame) : HoldDraw::FistFrame(Mesh, false, PalmFrame);
++								FVector LocalGrip = bRight ? HeldArt.Grip : HeldArt.OffHand;
++								if (!bRight && HeldStyle.hasSupport)
++								{
++									LocalGrip = HeldArt.Grip + FVector(HeldStyle.support.x, HeldStyle.support.y, HeldStyle.support.z);
++								}
++								if (!bFrame)
++								{
++									Fail(FString::Printf(TEXT("gunrange: no palm frame on %s"), *Key));
++								}
++								else
++								{
++									const double PalmMiss = FVector::Dist(PalmFrame.GetLocation(), GunNow->GetComponentTransform().TransformPosition(LocalGrip));
++									++State->FixedGripFrames;
++									State->FixedGripWorst = FMath::Max(State->FixedGripWorst, PalmMiss);
++									if (PalmMiss > 4.0 && ++State->FixedGripMisses <= 4)
++									{
++										Notes.Add(FString::Printf(TEXT("gunrange: PALM OFF FIXED GRIP %s %.1f cm"), *Key, PalmMiss));
++									}
++								}
++							}
++						}
++					}
++					if (bRackGun && G->GetGuns()[HeldNow].Def != TEXT("Gun_MagnetGauntlets"))
+ 					{
+ 						const FMakeHumanShape& GunShape = HoldDraw::WeaponShape(GunNow);
+ 						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
+@@ -1237,6 +1328,19 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 		switch (State->Step)
+ 		{
+ 			case 0:  // pick the gun, look at the field
++				if (State->bOnlySpray)
++				{
++					State->SprayGun = G->GetGuns().IndexOfByPredicate([](const FGunRangeGun& Item) { return Item.Def == TEXT("Gun_Minigun"); });
++					if (State->SprayGun == INDEX_NONE)
++					{
++						Fail(TEXT("gunrange: missing minigun for spray test"));
++						Next(99);
++						break;
++					}
++					G->SelectGun(State->SprayGun);
++					Next(34);
++					break;
++				}
+ 				if (State->Gun == 0 && State->bOnlyPila && !State->bOnlyHit && !State->bOnlyBows)
+ 				{
+ 					for (int32 i = 0; i < GunCount; ++i)
+@@ -1576,6 +1680,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 				const FGunRangeGun* TourGun = G->GetGuns().IsValidIndex(State->GunTour) ? &G->GetGuns()[State->GunTour] : nullptr;
+ 				const FString Name = TourGun ? TourGun->Label.Replace(TEXT(" "), TEXT("")) : TEXT("gun");
+ 				const bool bScopedGun = TourGun && TourGun->ScopeFov > 0.0f && G->HasModel(State->GunTour);
++				if (TourGun && (TourGun->Def == TEXT("Gun_Minigun") || TourGun->Def == TEXT("Gun_MagnetGauntlets") ||
++					TourGun->Def.Contains(TEXT("Pistol")) || TourGun->Def == TEXT("Gun_Revolver")))
++				{
++					State->bExpectFixedGrip = true;
++				}
+ 				const float T = State->StepTime;
+ 				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
+ 				// Aimed from 2.2 s to 4.8 s; then at the ready again for the ready close-ups (sneed 2026-11-30: the arm went
+@@ -2271,6 +2380,46 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 				}
+ 				break;
+ 			}
++			case 34:  // -GunRangeOnly=spray. Aim down at the flat ground, clear of the targets along +X.
++			{
++				Body->SetScriptedAim(true);
++				Body->Look(FRotator::NormalizeAxis(90.0f - Body->GetYaw()), -14.0f - Body->GetPitch());
++				if (State->StepTime > 2.0f && G->GetHeldRackIndex() == State->SprayGun && PlayerView)
++				{
++					State->SprayLift = FMath::Max(State->SprayLift, FMath::Abs(PlayerView->kickUp));
++					FVector AimWorld;
++					if (State->SprayFired < 12 && Fight->ComputeAimPoint(AimWorld) && Fight->Fire())
++					{
++						State->SprayAim = (AimWorld - B->GetWorldOrigin()) / 100.0;
++					}
++				}
++				if (State->SprayLanded >= 12 || State->StepTime > 9.0f)
++				{
++					Picture(TEXT("spray_minigun"));
++					Body->SetScriptedAim(false);
++					Next(35);
++				}
++				break;
++			}
++			case 35:  // The camera is down well before the store refills. The gun must still lower over several frames.
++			{
++				const UWeaponDrawSubsystem* SprayDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
++				if (SprayDraw && PlayerView && PlayerView->refillLeft == 0 && G->GetHeldRackIndex() == State->SprayGun)
++				{
++					const float Raise = SprayDraw->GetWeaponAim(State->Player);
++					if (Raise > 0.01f && Raise < 0.99f && !State->bSawLowering)
++					{
++						State->bSawLowering = true;
++						Picture(TEXT("spray_lowering"));
++					}
++					if (Raise <= 0.01f)
++					{
++						State->bBackAtReady = true;
++						Next(99);
++					}
++				}
++				break;
++			}
+ 			case 33:  // a centroid killed beside you, then lifted with X: only its head piece rides on your back
+ 			{
+ 				const float T = State->StepTime;
+@@ -2432,6 +2581,34 @@ void USmokeTestSubsystem::BuildGunRangePhases()
+ 				}
+ 			}
+ 		}
++		Notes.Add(FString::Printf(TEXT("gunrange: largest elbow step during the hold tour %.1f cm"), State->WorstElbowStep));
++		if (State->bExpectFixedGrip && State->FixedGripFrames == 0)
++		{
++			Fail(TEXT("gunrange: no settled hands measured on the fixed grips"));
++		}
++		PhaseNumbers.Add(TEXT("fixed_grip_frames"), State->FixedGripFrames);
++		PhaseNumbers.Add(TEXT("fixed_grip_misses"), State->FixedGripMisses);
++		Notes.Add(FString::Printf(TEXT("gunrange: worst fixed grip gap %.1f cm in %d hands"), State->FixedGripWorst, State->FixedGripFrames));
++		if (State->FixedGripMisses * 100 > State->FixedGripFrames)
++		{
++			Fail(TEXT("gunrange: more than 1% of settled palms off a fixed grip"));
++		}
++		if (State->bOnlySpray)
++		{
++			PhaseNumbers.Add(TEXT("spray_fired"), State->SprayFired);
++			PhaseNumbers.Add(TEXT("spray_landed"), State->SprayLanded);
++			PhaseNumbers.Add(TEXT("spray_near"), State->SprayNear);
++			if (!State->bSawLowering || !State->bBackAtReady)
++			{
++				Fail(TEXT("gunrange: the minigun skipped lowering or never returned to ready after refill"));
++			}
++			Notes.Add(FString::Printf(TEXT("gunrange: spray %d fired, %d landed, %d near aim, worst %.3f m, kick %.2f deg"),
++				State->SprayFired, State->SprayLanded, State->SprayNear, State->SprayWorst, State->SprayLift));
++			if (State->SprayFired != 12 || State->SprayLanded != 12 || State->SprayNear < 11 || State->SprayLift > 0.001f || State->SprayWorst < 0.001)
++			{
++				Fail(TEXT("gunrange: minigun spray missing, collapsed or off the crosshair"));
++			}
++		}
+ 		PhaseNumbers.Add(TEXT("arm_limit_fails"), State->ArmFails);
+ 		PhaseNumbers.Add(TEXT("arm_hand_short"), State->ArmShort);
+ 		PhaseNumbers.Add(TEXT("arm_gun_frames"), State->ClipFrames);
+diff --git a/game/Source/Rim3D/SmokeTestHolsters.cpp b/game/Source/Rim3D/SmokeTestHolsters.cpp
+index a309ce9f6..34a0d6854 100644
+--- a/game/Source/Rim3D/SmokeTestHolsters.cpp
++++ b/game/Source/Rim3D/SmokeTestHolsters.cpp
+@@ -2,8 +2,7 @@
+ // eight colonists of the corner body types, each carrying a set of weapons, none drafted, so every weapon rides on the
+ // body (WeaponHolster). Checks every frame that each weapon sits at its holster, long ones on the back and one-handers on
+ // the hips, a second long one crossed over the first and a second one-hander on the left hip, and that none comes near
+-// the head or the neck. Pictures from behind and from each side of every colonist, then a few seconds of them going about
+-// their work with the same checks.
++// the head or the neck. After the pictures they draw and stow their first weapon, then go about their work.
+ #include "SmokeTest.h"
+ 
+ #include "Components/PointLightComponent.h"
+@@ -73,6 +72,11 @@ namespace
+ 		FString FirstError;
+ 		int64 Frames = 0;
+ 		int64 Checked = 0;
++		TSet<colony::Entity> Drawing;
++		TSet<colony::Entity> Stowing;
++		bool bPutAway = false;
++		double WorstDrawStep = 0.0;
++		TMap<colony::Entity, FVector> PreviousGrip;
+ 		float ClosestHead = 1.0e9f;
+ 		FString ClosestHeadWho;
+ 
+@@ -486,7 +490,78 @@ void USmokeTestSubsystem::BuildHolstersPhases()
+ 		}
+ 	}
+ 
+-	// 3. Going about their work at normal speed: weapons stay on the body, wherever the bodies bend.
++	// 3. Draw and put away the weapon in each pawn's first slot. The pictures above only see the endpoints.
++	FPhase Draw;
++	Draw.Name = TEXT("holsters_draw");
++	Draw.WarmupSeconds = 0.0f;
++	Draw.MeasureSeconds = 3.0f;
++	Draw.Setup = [=]()
++	{
++		State->Reset();
++		if (USimSubsystem* B = Bridge())
++		{
++			B->SetSpeed(1);
++			for (const colony::Entity Thing : State->Row)
++			{
++				B->Submit(colony::DraftCommand{Thing, true});
++			}
++		}
++	};
++	Draw.OnFrame = [=, this]()
++	{
++		USimSubsystem* B = Bridge();
++		const USimPawnSubsystem* Pawns = PawnsOf();
++		const UWeaponDrawSubsystem* W = WeaponsOf();
++		if (!B || !Pawns || !W)
++		{
++			return;
++		}
++		const float Dt = GetWorld()->GetDeltaSeconds();
++		const bool bRelease = !State->bPutAway && PhaseTime > 1.5f;
++		for (const colony::Entity Thing : State->Row)
++		{
++			if (bRelease)
++			{
++				B->Submit(colony::DraftCommand{Thing, false});
++			}
++			const ASimPawnActor* Actor = Pawns->FindPawn(Thing);
++			const UStaticMeshComponent* Component = W->GetSlotComponent(Thing, static_cast<int32>(colony::WeaponSlot::Primary));
++			if (!Actor || !Component)
++			{
++				continue;
++			}
++			const float Ready = W->GetReady(Thing);
++			if (Ready > 0.05f && Ready < 0.95f)
++			{
++				(State->bPutAway ? State->Stowing : State->Drawing).Add(Thing);
++			}
++			const FVector Local = Actor->GetActorTransform().InverseTransformPosition(Component->GetComponentLocation());
++			if (const FVector* Previous = State->PreviousGrip.Find(Thing))
++			{
++				const double Travel = FVector::Dist(*Previous, Local);
++				State->WorstDrawStep = FMath::Max(State->WorstDrawStep, Travel);
++				if (Travel > 15.0 + 650.0 * Dt)
++				{
++					State->Error(FString::Printf(TEXT("primary weapon jumped %.1f cm in %.3f s"), Travel, Dt));
++				}
++			}
++			State->PreviousGrip.Add(Thing, Local);
++		}
++		State->bPutAway = State->bPutAway || bRelease;
++	};
++	Draw.Verify = [=, this]()
++	{
++		PhaseNumbers.Add(TEXT("drawn"), State->Drawing.Num());
++		PhaseNumbers.Add(TEXT("stowed"), State->Stowing.Num());
++		PhaseNumbers.Add(TEXT("largest_draw_step_cm"), State->WorstDrawStep);
++		if (State->Drawing.Num() != HolstersSmokeCount || State->Stowing.Num() != HolstersSmokeCount || State->Errors > 0)
++		{
++			Fail(FString::Printf(TEXT("holsters_draw: %d draws and %d returns, %s"), State->Drawing.Num(), State->Stowing.Num(), *State->FirstError));
++		}
++	};
++	Phases.Add(MoveTemp(Draw));
++
++	// 4. Going about their work at normal speed: weapons stay on the body, wherever the bodies bend.
+ 	FPhase Work;
+ 	Work.Name = TEXT("holsters_working");
+ 	Work.WarmupSeconds = 1.0f;
+diff --git a/game/Source/Rim3D/WeaponDrawSubsystem.cpp b/game/Source/Rim3D/WeaponDrawSubsystem.cpp
+index 73e9e3d62..8829769b4 100644
+--- a/game/Source/Rim3D/WeaponDrawSubsystem.cpp
++++ b/game/Source/Rim3D/WeaponDrawSubsystem.cpp
+@@ -554,6 +554,12 @@ float UWeaponDrawSubsystem::GetReady(colony::Entity Pawn) const
+ 	return Found ? Found->Ready : 0.0f;
+ }
+ 
++float UWeaponDrawSubsystem::GetWeaponAim(colony::Entity Pawn) const
++{
++	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
++	return Found ? Found->AimBlend : 0.0f;
++}
++
+ UStaticMesh* UWeaponDrawSubsystem::GetWeaponMesh(colony::DefId Weapon)
+ {
+ 	return Weapon.valid() ? WeaponMesh(Weapon) : nullptr;
+@@ -951,8 +957,6 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
+ 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
+ 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
+-	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
+-	const float ReadyEase = MeleePose::EaseInOut(Pawn.Ready);
+ 	// At rest a two-handed melee weapon is held in the main hand only (sneed 2026-12-01: "2 hand weapons at idle are held
+ 	// in the dominant hand, not both hands, until they are used in an attack the hand moves to hold and swing it"): its
+ 	// style's `places.rest` and `restStance`, the other hand off the grip; any attack, block, finisher, clip or switch
+@@ -978,6 +982,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 	const bool bWorkTask = !View.drafted && !View.fighting && !View.blocking && !View.shieldUp && !View.reloading && Incoming < 0 &&
+ 		(View.atWork || View.felling || Actor.HasWorkLoop());
+ 	const bool bWorkLoop = UWorkToolSubsystem::UsesWorkLoop(View) || bWorkTask;
++	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady && !bWorkLoop ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
++	const float ReadyEase = MeleePose::EaseInOut(Pawn.Ready);
+ 	const bool bHands = GWeaponHands.GetValueOnGameThread() != 0 && Mesh && !View.swimming && !bWorkLoop;
+ 	Pawn.ForceHandSeconds = FMath::Max(0.0f, Pawn.ForceHandSeconds - FrameDelta);
+ 
+@@ -1135,8 +1141,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 				InHand = Progress < 0.5f ? 0.0f : MeleePose::EaseInOut((Progress - 0.5f) / 0.5f);
+ 			}
+ 		}
+-		// Felling, mining, building: the weapon goes to its holster while the hands hold the tool (UWorkToolSubsystem).
+-		if (bWorkLoop)
++		// Work owns the hands immediately. Finish putting the previous weapon away without pinning the tool arm.
++		if (bWorkLoop && (!Shown.bLastHeld || Slot >= colony::kWeaponSlotCount))
+ 		{
+ 			InHand = 0.0f;
+ 		}
+@@ -1182,6 +1188,28 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 			Holster = FTransform(HolsterRotation, HolsterLocation * Place) * BodyFrame;
+ 		}
+ 
++		WeaponHolster::FDrawPath DrawPath;
++		DrawPath.Start = Holster;
++		if (Shown.bBoneHolster && InHand > 0.0f && InHand < 1.0f)
++		{
++			const WeaponHolster::EPlace Where = static_cast<WeaponHolster::EPlace>(Shown.HolsterPlace);
++			const bool bBack = Where == WeaponHolster::EPlace::Back || Where == WeaponHolster::EPlace::BackCross;
++			const double Side = Where == WeaponHolster::EPlace::HipLeft || Where == WeaponHolster::EPlace::BackCross ? -1.0 : 1.0;
++			const bool bSleeves = Hold.styleName == "Hold_Magnet";
++			const bool bBulky = bSleeves || DefName == TEXT("Gun_Minigun") || DefName == TEXT("Gun_HeavyChargeBlaster");
++			const double OutCm = bBack ? (bBulky ? 48.0 : 42.0) : 14.0;
++			DrawPath.Arc = (Actor.GetActorRightVector() * (Side * OutCm) + Actor.GetActorUpVector() * (bBack ? 6.0 : 0.0)) * Place;
++			if (Hold.grip == colony::HoldGrip::Blade && !Shown.bPila)
++			{
++				DrawPath.Via = Actor.GetActorQuat() * FRotator(0.0, bBack ? Side * 105.0 : 0.0, Side * (bBack ? -80.0 : -70.0)).Quaternion();
++			}
++			else if (Hold.grip == colony::HoldGrip::Pole || bBulky)
++			{
++				const double Pitch = bBulky ? (bSleeves ? -40.0 : 45.0) : 0.0;
++				DrawPath.Via = Actor.GetActorQuat() * FRotator(Pitch, Side * 50.0, Side * (bBulky ? 100.0 : -30.0)).Quaternion();
++			}
++		}
++
+ 		// In the hands: held at its place with both hands on its grips (weapon first, then the hands), else on the
+ 		// hand's grip as the clip has it (HoldDraw), else floating where the old drawing put it.
+ 		const bool bPinSlot = Incoming < 0 ? Slot == InHands : Slot == (Progress < 0.5f ? InHands : Incoming);
+@@ -1210,16 +1238,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 		{
+ 			PinFailReason = TEXT("");
+ 			HoldDraw::FPoints Points = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
+-			// At rest a two-handed melee weapon hangs from the main hand alone (sneed 2026-12-01: "until they are used in an
+-			// attack the hand moves to hold and swing it"): the other hand lets go once it has been at rest a moment and is
+-			// back on the grip the instant an attack, a block or a finisher starts.
+-			if (Pawn.RestBlend > 0.5f)
+-			{
+-				Points.bOff = false;
+-			}
+ 			// A one-handed club or hammer held up to block takes the other hand on its haft (the style's `blockOff`),
+ 			// eased in with the block (sneed 2026-11-24: the mace's and zeushammer's left hand stayed up in the air).
+-			if (!Points.bOff && Hold.hasBlockOff && !HasShieldOnArm(View) && Pawn.BlockBlend > 0.01f)
++			if (!Points.bOff && Hold.hasBlockOff && !HasShieldOnArm(View) && !View.offhand.valid())
+ 			{
+ 				Points.Off = FVector(Hold.blockOff.x, Hold.blockOff.y, Hold.blockOff.z);
+ 				Points.bOff = true;
+@@ -1237,9 +1258,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 				Points.Stock = HoldDraw::StockFromBounds(Bounds, Art->Sight);
+ 			}
+ 			// A gun's shape goes to the arm solver, so both elbows swing round it, never through it (sneed 2026-11-30).
+-			const FMakeHumanShape* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
++			// The paired gauntlets surround the arms. Keep body clearance, but never push a wrist out of its cuff.
++			const bool bSolidGun = Hold.grip == colony::HoldGrip::Gun && Hold.styleName != "Hold_Magnet";
++			const FMakeHumanShape* GunShape = bSolidGun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
+ 			// Its support hand on the model, not in the air beside it (a hand-set point that misses a fat drum or tube).
+-			if (GunShape && Points.bOff && Hold.hasOff)
++			if (GunShape && Points.bOff && Hold.hasOff && Hold.offRollFree < 0.0f)
+ 			{
+ 				const float OffZ = Points.Off.Z;
+ 				if (HoldDraw::SeatOffOnShape(*GunShape, Points.Off))
+@@ -1248,7 +1271,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 					++OffSeatFrames;
+ 				}
+ 			}
+-			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, WeaponInHand, WeaponPlaced, GunShape);
++			bPinned = PinWeapon(Actor, View, Pawn, Hold, Points, Size, static_cast<float>(Place), bControlled, InHand, DrawPath, WeaponInHand, WeaponPlaced, GunShape);
+ 			bAnyPinned = bAnyPinned || bPinned;
+ 			Pawn.PinMain = Points.Main * Size;
+ 			Pawn.PinTip = Points.Tip * Size;
+@@ -1301,9 +1324,20 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
+ 			ActorFrame.SetScale3D(FVector::OneVector);
+ 			Hands = FTransform(HandsRotation, HandsLocation * Place) * ActorFrame;
+ 		}
+-		FTransform World;
+-		World.SetLocation(FMath::Lerp(Holster.GetLocation(), Hands.GetLocation(), static_cast<double>(InHand)));
+-		World.SetRotation(FQuat::Slerp(Holster.GetRotation(), Hands.GetRotation(), InHand));
++		if (bWorkLoop && Shown.bLastHeld)
++		{
++			Hands = Shown.LastHeld * Actor.GetActorTransform();
++		}
++		else if (bInHandFrame && InHand > 0.0f)
++		{
++			Shown.LastHeld = Hands.GetRelativeTransform(Actor.GetActorTransform());
++			Shown.bLastHeld = true;
++		}
++		if (InHand <= 0.0f)
++		{
++			Shown.bLastHeld = false;
++		}
++		FTransform World = DrawPath.ToHands(Hands, InHand);
+ 		World.SetScale3D(FVector(Size));
+ 
+ 		// Never floating (sneed 2026-11-20: "the weapon floats but the hand animations still work", "swap weapons, go
+@@ -1489,7 +1523,7 @@ void UWeaponDrawSubsystem::UpdateOffHandWeapon(ASimPawnActor& Actor, const colon
+ // swing or a full-body clip (a roll) the main hand follows its clip instead, the weapon still in it and the other hand
+ // still on its grip.
+ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
+-									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
++									 const HoldDraw::FPoints& Points, float Size, float BodyPlace, bool bControlled, float Alpha, const WeaponHolster::FDrawPath& DrawPath, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+ 									 const FMakeHumanShape* Shape)
+ {
+ 	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+@@ -1540,7 +1574,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
+ 	// A pistol comes up a little slower (sneed 2026-12-07: "pistols still twitch when I move to aim them"): the one hand
+ 	// swings from the chest to the eye over about a fifth of a second, not an eighth.
+ 	const float AimRate = Body ? (bGun && Hold.hands == 1 ? 5.0f : 8.0f) : 4.0f;
+-	Pawn.AimBlend = Body && AimWant <= Body->GetAimBlend() ? AimWant : FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
++	// The cooldown can end between two frames while the camera is already down. Ease that last stretch too.
++	Pawn.AimBlend = FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
+ 	Pawn.BlockBlend = FMath::FInterpConstantTo(Pawn.BlockBlend, !bGun && (View.blocking || View.shieldUp) ? 1.0f : 0.0f, FrameDelta, 6.0f);
+ 	// A swing whose clip moves the arm frees the main hand (the weapon stays in it). A swing with no clip on the body
+ 	// (no measured clip for it, or a body that can't play one) moves the weapon itself along the procedural swing
+@@ -1838,9 +1873,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
+ 		const USimSubsystem* KickBridge = BridgeSource.Get();
+ 		if (KickBridge && KickBridge->GetDefs() && View.weapon.valid())
+ 		{
+-			const double KickUp = KickBridge->GetDefs()->get(View.weapon).number("recoilKicks.0.up", 1.0);
++			const double KickUp = KickBridge->GetDefs()->get(View.weapon).number("recoilKicks.0.up", 0.0);
+ 			const float KickScale = static_cast<float>(FMath::Clamp(KickUp / 7.0, 0.12, 1.0));
+-			const colony::GunRecoilPose Kick = colony::gunRecoilPose(Pawn.Recoil, static_cast<float>(WeaponRecoilRiseDeg) * KickScale,
++			const colony::GunRecoilPose Kick = colony::gunRecoilPose(Pawn.Recoil, KickUp > 0.0 ? static_cast<float>(WeaponRecoilRiseDeg) * KickScale : 0.0f,
+ 				static_cast<float>(WeaponRecoilBackCm) * KickScale, static_cast<float>(WeaponRecoilYawDeg) * KickScale, KickSeed);
+ 			const double KickStrength = GWeaponRecoil.GetValueOnGameThread();
+ 			if (FMath::Abs(Kick.riseDeg) + FMath::Abs(Kick.yawDeg) + Kick.backCm > 0.001f)
+@@ -1896,6 +1931,14 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
+ 		++FinisherFrames;
+ 	}
+ 
++	// While drawing, reach for the moving grip. Leave the hands free until the weapon comes round
++	// the side, then close them before it settles. Alpha is already eased by the switch and ready clocks.
++	float GripAlpha = Alpha;
++	if (Alpha < 1.0f && !bFinisher && !bHandsFree && !bRideClip)
++	{
++		PinAt = DrawPath.ToHands(Weapon, Alpha);
++		GripAlpha = MeleePose::EaseInOut(FMath::Clamp((Alpha - 0.12f) / 0.7f, 0.0f, 1.0f));
++	}
+ 	HoldDraw::FPinned Pinned;
+ 	if (!HoldDraw::PinHands(Mesh, Hold, Points, Size, PinAt, Pinned))
+ 	{
+@@ -1904,20 +1947,24 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
+ 	}
+ 	// The block's second hand (blockOff) only as far as the block is up.
+ 	const bool bBlockOffGrip = !Hold.hasOff && Hold.hasBlockOff && Points.bOff && !bGun;
+-	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha;
++	// Release before the rest clip takes the main hand, and reverse the same path on the way back.
++	const float RestGrip = !bGun && Hold.rest.set ? 1.0f - MeleePose::EaseInOut(FMath::Min(2.0f * Pawn.RestBlend, 1.0f)) : 1.0f;
++	// The far grip comes within reach later than the main one on a back draw.
++	const float SupportAlpha = Alpha < 1.0f && !bHandsFree ? MeleePose::EaseInOut(FMath::Clamp((Alpha - 0.4f) / 0.6f, 0.0f, 1.0f)) : GripAlpha;
++	const float OffAlpha = SupportAlpha * (bBlockOffGrip ? MeleePose::EaseInOut(Pawn.BlockBlend) : RestGrip);
+ 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
+ 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
+ 	// Carried under the right arm, the left elbow comes in against the body's side, a little back (sneed 2026-12-03:
+ 	// "the left arm (elbow in) a bit more to the left"), until the gun is raised to aim or block.
+ 	FVector OffElbow = FVector::ZeroVector;
+-	const bool bTuckElbow = bGun && Hold.hands == 2 && Ready && Ready->anchor == colony::HoldAnchor::Underarm && Pawn.AimBlend < 0.5f &&
++	const bool bTuckElbow = bGun && Hold.hands == 2 && Ready->anchor == colony::HoldAnchor::Underarm && Pawn.AimBlend < 1.0f &&
+ 		Pawn.BlockBlend <= 0.0f && Pawn.SwingBlend <= 0.0f && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE;
+ 	if (bTuckElbow)
+ 	{
+ 		OffElbow = Mesh->GetSocketLocation(TEXT("upperarm_l")) + Facing.RotateVector(FVector(WeaponTuckElbow[0], WeaponTuckElbow[1], WeaponTuckElbow[2]) * BodyPlace);
+ 	}
+-	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), Alpha * (1.0f - Pawn.HandFree), OffAlpha, Shape,
+-		bTuckElbow ? &OffElbow : nullptr);
++	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(GoalSpace), TEXT("neck_01"), GripAlpha * (1.0f - Pawn.HandFree), OffAlpha, Shape,
++		bTuckElbow ? &OffElbow : nullptr, 1.0f - MeleePose::EaseInOut(Pawn.AimBlend));
+ 	OutWeaponInHand = Pinned.WeaponInHand;
+ 	OutWeaponWorld = Weapon;
+ 	OutWeaponWorld.SetScale3D(FVector::OneVector);
+diff --git a/game/Source/Rim3D/WeaponDrawSubsystem.h b/game/Source/Rim3D/WeaponDrawSubsystem.h
+index 20e5f0a33..e7d8c2646 100644
+--- a/game/Source/Rim3D/WeaponDrawSubsystem.h
++++ b/game/Source/Rim3D/WeaponDrawSubsystem.h
+@@ -16,6 +16,7 @@
+ 
+ class ASimPawnActor;
+ struct FGunRangeGun;
++namespace WeaponHolster { struct FDrawPath; }
+ class UMaterialInterface;
+ class UMaterialInstanceDynamic;
+ class UPointLightComponent;
+@@ -128,6 +129,8 @@ public:
+ 	bool GetHolster(colony::Entity Pawn, int32 Slot, FTransform& OutWorld, int32& OutPlace) const;
+ 	/** 0 holstered to 1 drawn: how ready the pawn holds its weapon now (docs/design/weapon-hold.md). */
+ 	float GetReady(colony::Entity Pawn) const;
++	/** Gun range smoke reads the weapon raise independently of the camera and cooldown. */
++	float GetWeaponAim(colony::Entity Pawn) const;
+ 	/** A bow in the pawn's hands (docs/design/bows.md): where its nocked arrow's point is (world), whether it is a bow at
+ 	 *  all, and the draw now (cm the string is pulled back, how much the string hand holds it 0 to 1, the arrow shown:
+ 	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
+@@ -222,6 +225,9 @@ private:
+ 		colony::DefId Def;
+ 		/** A real gun model (assets/guns.json): its body is Component, its other parts ride on it. */
+ 		bool bArt = false;
++		// Keep the last held pose in actor space while a work tool takes ownership of both hands.
++		FTransform LastHeld = FTransform::Identity;
++		bool bLastHeld = false;
+ 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
+ 		/** Each of Parts' index in the gun's assets/guns.json parts, and a spinning part's speed (turns a second) and angle. */
+ 		TArray<int32> PartDefs;
+@@ -445,7 +451,7 @@ private:
+ 	 *  OutWeaponInHand is the weapon in the main hand bone's space. False when the hold has no place or the body no
+ 	 *  MakeHuman hands (the weapon then follows the hand as before). */
+ 	bool PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
+-				   float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
++				   float Size, float BodyPlace, bool bControlled, float Alpha, const WeaponHolster::FDrawPath& DrawPath, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+ 				   const FMakeHumanShape* Shape = nullptr);
+ 	UStaticMeshComponent* MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh);
+ 	void HoldPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;
+diff --git a/game/Source/Rim3D/WeaponHolster.cpp b/game/Source/Rim3D/WeaponHolster.cpp
+index 35040bb1f..8f0048d18 100644
+--- a/game/Source/Rim3D/WeaponHolster.cpp
++++ b/game/Source/Rim3D/WeaponHolster.cpp
+@@ -254,6 +254,25 @@ namespace WeaponHolster
+ 		return static_cast<float>(LocalBounds.GetSize()[Thin]) * Size;
+ 	}
+ 
++	FTransform FDrawPath::ToHands(const FTransform& Held, float T) const
++	{
++		if (T <= 0.0f || T >= 1.0f)
++		{
++			return T <= 0.0f ? Start : Held;
++		}
++		// A blade rolling directly from hilt-up to guard sweeps its tip through the belly. A turn
++		// through the carrying side guides the tip out with no corner in the middle of the draw.
++		FQuat From = Start.GetRotation();
++		FQuat To = Held.GetRotation();
++		if (Via.IsSet())
++		{
++			From = FQuat::Slerp(From, Via.GetValue(), T);
++			To = FQuat::Slerp(Via.GetValue(), To, T);
++		}
++		const FVector At = FMath::Lerp(Start.GetLocation(), Held.GetLocation(), static_cast<double>(T)) + Arc * (4.0 * T * (1.0 - T));
++		return FTransform(FQuat::Slerp(From, To, T), At);
++	}
++
+ 	FName RideBone(EPlace Where)
+ 	{
+ 		return Where == EPlace::Back || Where == EPlace::BackCross ? FName(TEXT("spine_03")) : FName(TEXT("pelvis"));
+diff --git a/game/Source/Rim3D/WeaponHolster.h b/game/Source/Rim3D/WeaponHolster.h
+index 5e5b59ef9..1c701aa5f 100644
+--- a/game/Source/Rim3D/WeaponHolster.h
++++ b/game/Source/Rim3D/WeaponHolster.h
+@@ -24,6 +24,15 @@ namespace WeaponHolster
+ 		HipLeft,
+ 	};
+ 
++	/** The weapon and both hand goals take the same path. T is already eased by the switch or ready clock. */
++	struct FDrawPath
++	{
++		FTransform Start = FTransform::Identity;
++		FVector Arc = FVector::ZeroVector;
++		TOptional<FQuat> Via;
++		FTransform ToHands(const FTransform& Held, float T) const;
++	};
++
+ 	/** The body this frame (world cm): the chest's frame and how far its back surface is behind the chest point, and
+ 	 *  the hips' frame and how far each side's surface is from the pelvis. */
+ 	struct FBody
