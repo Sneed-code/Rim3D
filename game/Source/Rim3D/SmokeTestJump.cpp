@@ -8,10 +8,12 @@
 #include "HAL/IConsoleManager.h"
 
 #include "PawnActor.h"
+#include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SmokePopMeter.h"
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/Snapshot.h"
@@ -45,6 +47,9 @@ namespace
 		double HighAfterLow = -1.0e9;
 		double SecondDip = 0.0;
 		TArray<double> FootTrail;  // the lower foot over the last frames before the touchdown
+		// Hips, head and feet from the take-off to 1 s after the touchdown, for pops (the settle layer, body-motion.md).
+		FSmokePopMeter Pops;
+		double PopAfter = 0.0;  // the biggest in the 1 s after the touchdown
 
 		void Reset()
 		{
@@ -58,6 +63,8 @@ namespace
 			HighAfterLow = -1.0e9;
 			SecondDip = 0.0;
 			FootTrail.Reset();
+			Pops.Reset();
+			PopAfter = 0.0;
 		}
 	};
 }
@@ -115,6 +122,18 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		}
 		const double Above = Foot - State->GroundZ;
 		const bool bJumping = A->IsJumping();
+		if (Delta > 0.05f)
+		{
+			State->Pops.Break();
+		}
+		else if (!State->bLanded || State->Age - State->LandedAt <= 1.0f)
+		{
+			const double Pop = State->Pops.Add(A->GetBody(), State->Age);
+			if (State->bLanded)
+			{
+				State->PopAfter = FMath::Max(State->PopAfter, Pop);
+			}
+		}
 		if (bJumping)
 		{
 			State->MaxHeight = FMath::Max(State->MaxHeight, static_cast<double>(A->GetJumpHeight()));
@@ -176,6 +195,17 @@ void USmokeTestSubsystem::BuildJumpPhases()
 									   "lowest in the air %.1f cm; hips after: fastest %.0f cm/s, biggest frame %.1f cm, second dip %.1f cm"),
 			Name, A ? *A->GetLastJumpTiming() : TEXT("?"), State->MaxHeight, State->FootAtTouchdown, State->MaxFootLastTenth, State->MinFootInAir,
 			State->MaxPelvisSpeedAfter, State->MaxPelvisStepAfter, State->SecondDip));
+		Notes.Add(FString::Printf(TEXT("%s: %s; %.1f cm after the touchdown"), Name, *State->Pops.Describe(), State->PopAfter));
+		if (const USimPawnAnimInstance* Anim = A ? A->GetAnim() : nullptr)
+		{
+			const FSimPawnAnimStats& St = Anim->GetStats();
+			Notes.Add(FString::Printf(TEXT("%s: settle layer so far: %d ended, %d started, %d pose jumps caught (worst %.0f deg), %d place jumps caught (worst %.1f cm)"),
+				Name, St.SettlesEnded, St.SettlesStarted, St.SettlePosePops, St.SettleMaxPopDegrees, St.SettlePlacePops, St.SettleMaxPopCm));
+		}
+		if (State->PopAfter > 8.0)
+		{
+			Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame after the landing (%s)"), Name, State->PopAfter, *State->Pops.MostBone.ToString()));
+		}
 		// Only standing: walking and running hips bob with every stride anyway.
 		if (State->SecondDip > 3.0 && FCString::Strcmp(Name, TEXT("jump_stand")) == 0)
 		{

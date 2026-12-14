@@ -1,8 +1,10 @@
 #include "PawnAnimInstance.h"
 #include "PawnActor.h"
+#include "PawnSettle.h"
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimMontageEvaluationState.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
@@ -756,8 +758,13 @@ protected:
 	{
 		// The graph is five native nodes: the hit layer over the upper-body slot (staggers, the player's swings) over
 		// the montage slot (actions, whole-body clips) over the hold layer over the locomotion.
-		HitLayer.Source = &UpperSlot;
+		// The settle layer sits between the slots and the hit layer: whatever the clips do, the body eases on from its
+		// real pose (docs/design/body-motion.md "Settling"), and the hit layer's feet holds and kicks go on top.
+		HitLayer.Source = &Settle;
 		HitLayer.Proxy = this;
+		Settle.Source = &UpperSlot;
+		Settle.Inputs = &Inputs;
+		Settle.ReadMontages = &FSimPawnAnimInstanceProxy::ReadActiveMontages;
 		UpperSlot.Source = &Slot;
 		UpperSlot.Proxy = this;
 		Slot.Source = &Upper;
@@ -783,6 +790,7 @@ protected:
 		}
 		Instance->Inputs.Kicks.Reset();
 		Inputs = Instance->Inputs;
+
 		Databases = Instance->Databases;
 		IdleLoop = Instance->IdleLoop;
 		CrouchIdle = Instance->CrouchIdle;
@@ -848,10 +856,30 @@ protected:
 		Out.WalkLock = HitLayer.WalkLockWeight;
 		Out.WalkFeetHeld = HitLayer.WalkFeetHeld;
 		Out.WalkHeldMask = HitLayer.WalkLockWeight >= 0.999f ? HitLayer.WalkHeldMask : 0;
+		Out.SettlesEnded = Settle.Stats.Ended;
+		Out.SettlesStarted = Settle.Stats.Started;
+		Out.SettlePosePops = Settle.Stats.PosePops;
+		Out.SettlePlacePops = Settle.Stats.PlacePops;
+		Out.SettlesAsked = Settle.Stats.Asked;
+		Out.SettleMaxPopDegrees = Settle.Stats.MaxPopDegrees;
+		Out.SettleMaxPopCm = Settle.Stats.MaxPopCm;
+		Out.SettleWeight = Settle.Stats.Weight;
 	}
 
 public:
 	TArray<FSimPawnKick, TInlineAllocator<8>> PendingKicks;
+	/** The montages showing this update (any slot), for the settle layer: the montage data is the proxy's own. */
+	static void ReadActiveMontages(const FAnimInstanceProxy& Proxy, TArray<TWeakObjectPtr<const UObject>, TInlineAllocator<4>>& Out)
+	{
+		Out.Reset();
+		for (const FMontageEvaluationState& State : static_cast<const FSimPawnAnimInstanceProxy&>(Proxy).GetMontageEvaluationData())
+		{
+			if (State.bIsActive && State.Montage.IsValid())
+			{
+				Out.AddUnique(State.Montage.Get());
+			}
+		}
+	}
 	/** The locomotion's smoothed ground speed (cm/s), published each update for the upper-body slot's waist hold. */
 	float RecentSpeed = 0.0f;
 	/** Frames an upper-body swing on the move had its waist turn held back (PawnUpperMovingTwist), for the smokes. */
@@ -860,6 +888,7 @@ public:
 
 private:
 	FSimPawnHitLayerNode HitLayer;
+	FSimPawnSettleNode Settle;
 	FSimPawnUpperSlotNode UpperSlot;
 	FSimPawnSlotNode Slot;
 	FSimPawnUpperNode Upper;
