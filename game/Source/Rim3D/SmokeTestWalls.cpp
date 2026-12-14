@@ -74,7 +74,7 @@ void USmokeTestSubsystem::BuildWallsPhases()
 {
 	const TSharedRef<FWallSmokeState> State = MakeShared<FWallSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
-	const auto SimOf = [=]() { USimSubsystem* B = Bridge(); return B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr; };
+	const auto SimOf = [=, this]() { USimSubsystem* B = Bridge(); return B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr; };
 	const auto KitLayer = [this]() { return GetWorld()->GetSubsystem<UWallKitSubsystem>(); };
 	TimeoutSeconds = FMath::Max(TimeoutSeconds, 300.0);
 	// Looking north at a point (sim metres) from `Back` cm south, `Height` cm up, `Side` cm east.
@@ -220,7 +220,7 @@ void USmokeTestSubsystem::BuildWallsPhases()
 			P.MeasureSeconds = 0.3f;
 			P.ScreenshotAt = 0.1f;
 			const FView Copy = V;
-			P.Setup = [=]() { Look(Copy.AtX, Copy.AtY, Copy.AtZ, Copy.Back, Copy.Height, Copy.Side); };
+			P.Setup = [=, this]() { Look(Copy.AtX, Copy.AtY, Copy.AtZ, Copy.Back, Copy.Height, Copy.Side); };
 			Phases.Add(MoveTemp(P));
 		}
 	}
@@ -231,12 +231,12 @@ void USmokeTestSubsystem::BuildWallsPhases()
 	Shots.WarmupSeconds = 0.0f;
 	Shots.MeasureSeconds = 4.0f;
 	Shots.ScreenshotAt = 3.8f;
-	Shots.Setup = [=]()
+	Shots.Setup = [=, this]()
 	{
 		State->ShotsFired = 0;
 		Look(40.0f, static_cast<float>(WallSmokeRow), 1.5f, 3600.0f, 1200.0f, 0.0f);
 	};
-	Shots.OnFrame = [=]()
+	Shots.OnFrame = [=, this]()
 	{
 		colony::Sim* Sim = SimOf();
 		if (!Sim || State->ShotsFired >= WallSmokeShots)
@@ -287,7 +287,7 @@ void USmokeTestSubsystem::BuildWallsPhases()
 	Blast.WarmupSeconds = 0.0f;
 	Blast.MeasureSeconds = 5.0f;
 	Blast.ScreenshotAt = 4.8f;
-	Blast.Setup = [=]()
+	Blast.Setup = [=, this]()
 	{
 		colony::Sim* Sim = SimOf();
 		if (!Sim)
@@ -339,7 +339,7 @@ void USmokeTestSubsystem::BuildWallsPhases()
 			P.MeasureSeconds = 0.3f;
 			P.ScreenshotAt = 0.1f;
 			const float Back = Side == 0 ? 360.0f : -360.0f;
-			P.Setup = [=]() { Look(X, static_cast<float>(WallSmokeRow) + 0.5f, 1.4f, Back, 40.0f, 0.0f); };
+			P.Setup = [=, this]() { Look(X, static_cast<float>(WallSmokeRow) + 0.5f, 1.4f, Back, 40.0f, 0.0f); };
 			Phases.Add(MoveTemp(P));
 		}
 	}
