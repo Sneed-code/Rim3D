@@ -2750,7 +2750,10 @@ void saveMotionPart(Ar& ar, SaveMotion& sm) {
         ar.value("pushRight", m.pushRight);
         ar.value("upperWhileShift", m.upperWhileShift);
     }
+<<<<<<< ours
     // A held attack has zero rate. Its resume state is in the melee section, checked on restore.
+=======
+>>>>>>> theirs
     ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate >= 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
                    std::isfinite(m.scale) && std::isfinite(m.doneF) && std::isfinite(m.doneR) && std::isfinite(m.doneYaw) &&
                    std::isfinite(m.pushMetres) && m.pushSteps >= 0 && m.pushFrom >= 0 && m.pushTo >= m.pushFrom && std::isfinite(m.lost),
@@ -5964,6 +5967,13 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.motion) {
         // A clip this game no longer has ends the motion where the body is.
         BodyMotion m = e.motion->m;
+        // Only the two deliberate holds have a stopped clock and a way to restart it.
+        if (m.rate == 0.0f && (e.motion->clip.empty() || !e.melee ||
+            !((e.melee->impaleResumeAt > 0 && e.melee->impaleRate > 0.0f && std::isfinite(e.melee->impaleRate)) ||
+              (e.melee->chargeSteps >= 0 && e.melee->chargeRate > 0.0f && std::isfinite(e.melee->chargeRate))))) {
+            error = "the save has a stopped motion with no way to resume";
+            return false;
+        }
         m.clip = e.motion->clip.empty() ? DefId{} : sim.defs_->idOf("MotionClips", e.motion->clip);
         if (m.rate == 0.0f) {
             const bool impale = e.melee && e.melee->impaleResumeAt > 0 && std::isfinite(e.melee->impaleRate) && e.melee->impaleRate > 0.0f;

@@ -227,7 +227,9 @@ void USmokeTestSubsystem::BuildMotionPhases()
 
 	// Every kind of clip ending (sneed 2026-12-10, the settle layer): a roll, staggers, a sidestep and a dodge, knockdowns,
 	// punches and a whole-body weapon blow.
-	const TCHAR* const MotionSmokeClips[] = {TEXT("Motion_Roll"), TEXT("Motion_StaggerBack"), TEXT("Motion_StaggerLeft"), TEXT("Motion_SidestepRight"),
+	const TCHAR* const MotionSmokeClips[] = {TEXT("Motion_Roll"), TEXT("Motion_StaggerBack"), TEXT("Motion_StaggerLeft"),
+		TEXT("Motion_StaggerRight"), TEXT("Motion_StaggerForward"), TEXT("Motion_SidestepRight"),
+		TEXT("Motion_KnockdownLeft"), TEXT("Motion_KnockdownRight"),
 		TEXT("Motion_DodgeBack"), TEXT("Motion_KnockdownForward"), TEXT("Motion_KnockdownBack"), TEXT("Motion_Club_Downward"), TEXT("Motion_Unarmed_Jab"),
 		TEXT("Motion_Unarmed_Cross"), TEXT("Motion_Unarmed_Hook")};
 	for (const TCHAR* ClipName : MotionSmokeClips)
@@ -281,8 +283,8 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				{
 					Fail(FString::Printf(TEXT("%s: the sim would not play it"), *Name));
 				}
-				// A stagger is drawn on the upper body over walking legs, as a blow's stagger is (BodyMotionSystem::throwBody).
-				if (Name.Contains(TEXT("Stagger")))
+				// Exercise both paths: the legacy upper-body stumble and the full-body poise break.
+				if (Name == TEXT("Motion_StaggerBack") || Name == TEXT("Motion_StaggerLeft"))
 				{
 					Sim.combat().motion().setLayers(State->Pawn, true, false);
 				}
@@ -401,7 +403,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			{
 				Fail(FString::Printf(TEXT("%s: the hips left the sim's position by %.1f cm"), *Name, FMath::Max(State->MaxOff, State->MaxOffAfter)));
 			}
-			if (Name.Contains(TEXT("Stagger")))
+			if (Name == TEXT("Motion_StaggerBack") || Name == TEXT("Motion_StaggerLeft"))
 			{
 				PhaseNumbers.Add(TEXT("upperFrames"), State->UpperFrames);
 				PhaseNumbers.Add(TEXT("walkingLegFrames"), State->LegFrames);
@@ -413,6 +415,13 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				{
 					Fail(FString::Printf(TEXT("%s: the legs walked in only %d of %d frames of the stagger (they should carry the stumble)"), *Name,
 						State->LegFrames, State->UpperFrames));
+				}
+			}
+			else if (Name == TEXT("Motion_StaggerRight") || Name == TEXT("Motion_StaggerForward"))
+			{
+				if (State->UpperFrames != 0 || State->Travel < 50.0)
+				{
+					Fail(Name + TEXT(": expected a travelling full-body stagger"));
 				}
 			}
 			if (State->MaxJumpAfter > 8.0)
@@ -509,6 +518,10 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			const int32 Matched = Actor ? Actor->GetGetUpsMatched() - *MatchedBefore : 0;
 			PhaseNumbers.Add(TEXT("ragdollRecoveries"), Recovered);
 			PhaseNumbers.Add(TEXT("getUpsMatched"), Matched);
+			if (Recovered > 0 && Actor && Actor->GetLyingSide() >= 0 && Matched == 0)
+			{
+				Fail(TEXT("wake: recovered without the get-up for the side the ragdoll lay on"));
+			}
 			PhaseNumbers.Add(TEXT("lyingSide"), Actor ? Actor->GetLyingSide() : -1);
 			PhaseNumbers.Add(TEXT("popMaxCm"), Pops->Most);
 			Notes.Add(FString::Printf(TEXT("wake: %d ragdoll recoveries, %d get-ups matched to the side it lay on (side %d); after the ragdoll %s"), Recovered,

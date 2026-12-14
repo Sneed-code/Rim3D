@@ -190,7 +190,7 @@ melee power). Each hit takes the weapon's `weaponPoise` times the kind's `poise`
   `doubleBreakSteps`; then `knockdownImmuneSteps` of no knockdowns (no chained knockdowns). Bodies of
   `noKnockdownBodySize` or more never fall (big creatures stagger only).
 - **Hyperarmour** (Heavy, Charged, JumpHeavy, GuardCounter): during the windup hits take half poise
-  (`hyperArmorTaken`) and don't interrupt unless poise breaks.
+  (`hyperArmorTaken`) and leave the blow playing, even if the meter just reached zero (see Reactions and recovery).
 
 ## Guard
 
@@ -348,9 +348,8 @@ hits as you move, a larger area for a more organic attack." Numbers: `SoulsRules
   the recovery. So the legs do the footwork the clip has, the upper body does the swing, and the extra few centimetres a
   step are carried, never snapped. The player's grounded attacks no longer stay put (`playerStaysPut` off): they step
   like everyone else's. A body driven back is moved by the sim the same way: standing or guarding with nothing playing,
-  a plain eased push (drawn where the sim has it, so the legs step back); in a clip of its own (its swing, a flinch, a
-  stagger), the push is laid over that clip step by step. The top keeps doing what it was doing: a raised shield stays
-  up, a swing goes on.
+  a plain eased push. During a swing or flinch the legs walk the push. A full stagger uses only its own step.
+  A raised shield stays up and a swing goes on.
 - **Never into a body.** The step stops at the target's fighting room (`fightRoom`, plus a bigger body's girth); what it
   couldn't go is kept, so when the blow drives the target back the attacker follows it in. The clip's own step is held
   at that room too. A big body (body size over `pushMaxBodySize`, 1.6: an elephant, a rhino, a T-rex, a centipede) isn't
@@ -602,11 +601,24 @@ two hand strong weapons the sharp / weapon face faces the direction of swing."
 
 Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing
 in `clipSwings` (forehand, backhand, overhead, rising, thrust, low); attacks without a clip fall back on their kind
-(`kindSwing`). A blow from in front (`flinchFrontCos`) that does not break poise plays a short upper-body flinch for that
-swing (`flinchClip`: struck from the left, from the right, crushed down, knocked up, doubled over the gut, folding over the
-legs) and stuns for `flinchStunSteps` (12, 0.4 s) as a guard stun, so it never opens a riposte; the push-back still moves the feet. A blow that breaks poise plays the
-whole-body stagger for its swing (`staggerClip`: forehand staggers right, backhand left, the rest back). Blows from the side
-or behind, hyper-armour wind-ups, rolls and finishers keep the older directional reactions.
+(`kindSwing`). From in front, an idle fighter who keeps poise takes a short upper-body reaction. One step of
+push uses the swing's flinch. Two steps use its larger stagger over walking legs. Both end within the existing
+12-step stun. The legs follow only the shove, so the hips never take a second step back to the old pose.
+Side and rear hits follow their incoming direction.
+
+## Reactions and recovery (2026-12-14)
+
+During a swing or recovery a hit that leaves poise intact only adds a kick to the struck part and a bend at the
+waist. It leaves the attack clock and queued press alone. Hyper armour takes the usual half poise in wind-up.
+If that uses the last poise, the meter stays at zero until the next unprotected hit or normal refill. A real
+knockdown, downing or death still wins. A bullet can slow a fighter without replacing its attack.
+
+A broken guard or poise plays the full travelling stagger. Its own steps supply the push. Another shove on top
+used to move both planted feet 60 or 120 cm. A new stagger clears any unfinished shove and a cancelled swing's
+advance. The pursuit code ignores the speed of the reaction, so it cannot mistake a stagger for someone running
+away and cut the follow-through. A thrust can still drag someone, but a delayed stagger cannot take over a
+surviving swing. On a riposte the caught fighter stops where caught, bends over planted legs for the hold,
+then takes the full step off the blade. A saved hold can resume with its original timing.
 
 ## Still to do
 

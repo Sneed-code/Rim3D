@@ -624,6 +624,8 @@ private:
 	 *  seconds since (below 0: never): the get-up the sim plays next is the one for that side. */
 	int32 LyingSide = -1;
 	float LyingSideAge = -1.0f;
+	int32 MotionGetUpSide = INDEX_NONE;
+	FVector GetUpPlantOffset = FVector::ZeroVector;
 	/** Get-ups drawn with the clip for the side the body really lay on instead of the sim's. */
 	int32 GetUpsMatched = 0;
 	int32 PuntsPlayed = 0;
@@ -965,6 +967,7 @@ private:
 	bool bPlaced = false;
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
+	bool bBedApproach = false;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;

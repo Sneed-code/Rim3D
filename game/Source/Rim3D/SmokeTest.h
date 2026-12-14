@@ -183,6 +183,7 @@ private:
 	TMap<FString, double> PhaseNumbers;
 	/** The no-pop rule's meter for the controlled colonist (FPhase::PopGuardOff), per phase. */
 	TSharedPtr<struct FSmokePopMeter> PopGuard;
+	TSharedPtr<struct FSmokeReactionMeter> ReactionMeter;
 	FVector PopGuardActorLast = FVector::ZeroVector;
 	bool bPopGuardActorKnown = false;
 	void PopGuardFrame(float DeltaTime);

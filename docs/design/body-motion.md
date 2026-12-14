@@ -210,6 +210,28 @@ one in the tests:
   `Pawns.LandBlendIn` (0.15 s, was 0.08); a parkour move's leftover warp eases out over `Pawns.TraverseEaseOut` (0.12 s,
   was 0.06). The jump smoke had played the standing landing for its run and sprint: a colonist stood in the run line.
 
+## Being hit while moving (2026-12-14)
+
+An ordinary hit leaves both animation clocks running. The hit layer adds the directional lean at the waist after
+settling, so it works over a swing without rotating the planted legs. The struck part still recoils separately.
+A small cosmetic reaction starts easing away after 0.25 s. A shot during a swing never starts a competing
+montage. The longer stagger on a poise or guard break uses the measured whole-body step. Left and right trims
+start on sample 2, matching the path the commandlet measured. Previously they started half a frame early.
+
+Walking legs also carry extra distance under an advancing cut, a running blow, the drag after a thrust and a
+pull into an execution. The body stays under sim control. A handover between slots blends from the current time
+even when both play the same clip. The execution hold and the pause on the blade remain deliberate.
+
+The ragdoll side is checked once on entering a get-up. The three-second freshness limit no longer changes the
+animation partway through a 4.2 s wake-up. A different get-up has a different path. From 40% to 70% through
+the rise, ease into the difference between their remaining paths. The feet can finish on the selected side's
+own steps. The offset reaches zero at the end, so the body finishes at the sim position.
+
+A work pose gives way when pushed or walking. Most work and chair approaches already use the normal path
+right up to arrival. Hands-on work skips walking because the player is already in reach. Hands-on sleep puts
+the sim in the reserved bed immediately for the night skip. If visible, the drawn pawn walks the gap at
+1.8 m/s before lying down. A carried body is already off its feet and still follows the carrier.
+
 ## What the tests guard
 
 `BodyMotionTests.cpp`: a clip takes the body exactly along its path and for ten seconds afterwards nothing brings it
@@ -235,7 +257,7 @@ Unreal (`ASimPawnActor::UpdateMotionClip`): plays the clip as a montage at the s
 back by the drawn pelvis's own travel (read from the animation, times the montage's blend weight), so the hips sit on
 the sim position through blend-in and blend-out. The set-back reads the montage's moment and weight as they are when
 the pawns update (after the bodies' animation has moved on for the frame), which is what that frame draws. A clip that
-falls behind the sim's moment (a hit-stop froze it) plays faster until it is back, so an attack's blow still lands on
+falls behind the sim after an execution hold plays faster until it is back, so an attack's blow still lands on
 its step. The actor keeps the sim's facing while a clip plays. The smoke test `motion` (`tools\smoke.ps1 -Test
 motion`) reads pelvis against actor at the end of every frame, as drawn (its own tick runs before the pawns'): within
 1 cm while a clip plays; in the 0.3 s after, up to about 10 cm, which is the pawn's walk pose as it turns back to its

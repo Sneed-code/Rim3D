@@ -3,6 +3,7 @@
 Updated 2026-12-14.
 
 <<<<<<< ours
+<<<<<<< ours
 Melee motion (2026-12-14, [souls combat](docs/design/souls-combat.md)). The remaining keyed attacks now use
 captured swings. Added advances use stepping legs, light strings finish on time and a save can resume mid-impale.
 The duel recorder checks foot drift. Unreal import and the on-screen checks are pending on the PC.
@@ -12,6 +13,11 @@ bodies can turn their shoulders to reach, hands follow the draw around the body 
 the cooldown. Separate guards fit wide hafts and shields. Automatic strings settle after the opening kicks, the
 minigun stays level and the pump shares its damage across nine pellets. The new `spray` range check follows twelve
 shots to their impacts and watches the return to ready. Unreal build and visual checks still needed on the PC.
+>>>>>>> theirs
+=======
+Hit reactions and footwork (2026-12-14, sim and Unreal, PC smoke pending). Light hits leave swings and
+queued attacks running. A full stagger takes its own step without a second shove. Walking legs follow
+the actual travel during pushes and work approaches. See `body-motion.md` and `smoke-tests.md`.
 >>>>>>> theirs
 
 Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",

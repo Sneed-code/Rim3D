@@ -61,6 +61,10 @@ struct FSimPawnAnimInputs
 	/** The body keeps a facing of its own (a clip, a lock-on): the walk steps sideways or backwards under it rather than
 	 *  predicting a turn towards where it goes. */
 	bool bHoldFacing = false;
+	/** A shove or alignment step already has a velocity, independent of the pawn's route. */
+	bool bCarriedStep = false;
+	/** Directional recoil in mesh space, additive over the current spine pose. */
+	FQuat HitLean = FQuat::Identity;
 	/** Standing, a turn twists the upper body over planted feet (docs/design/pawns.md "Standing still"); off while a
 	 *  whole-body clip, a roll, a jump or a crawl has the body. */
 	bool bStandTwist = true;

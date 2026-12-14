@@ -53,13 +53,13 @@
     {
       "defName": "Motion_StaggerLeft",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight",
-      "from": 0.05,
+      "from": 0.066667,
       "to": 0.9
     },
     {
       "defName": "Motion_StaggerRight",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft",
-      "from": 0.05,
+      "from": 0.066667,
       "to": 0.9
     },
     {
@@ -77,14 +77,14 @@
     {
       "defName": "Motion_FlinchLeft",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight",
-      "from": 0.05,
-      "to": 0.35
+      "from": 0.066667,
+      "to": 0.366667
     },
     {
       "defName": "Motion_FlinchRight",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft",
-      "from": 0.05,
-      "to": 0.35
+      "from": 0.066667,
+      "to": 0.366667
     },
     {
       "defName": "Motion_KnockdownBack",

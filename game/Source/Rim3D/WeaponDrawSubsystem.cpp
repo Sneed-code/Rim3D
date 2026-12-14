@@ -132,12 +132,8 @@ namespace
 	// Held this long, the attack button gives a heavy instead of a light (Elden Ring's R1/R2 on one button, sneed 2026-11-27).
 	TAutoConsoleVariable<float> GWeaponSoulsHeavyHold(TEXT("Melee.HeavyHoldSeconds"), 0.22f,
 		TEXT("Seconds the attack button is held before the swing is a heavy attack (kept held, it charges)."), ECVF_Default);
-	// Hit-stop, real seconds: a hit, armor that turned the blow, a blow a weapon took.
-	constexpr float WeaponHitStopBase = 0.05f;
-	constexpr float WeaponHitStopMax = 0.12f;
-	constexpr float WeaponHitStopExecute = 1.6f;  // an execution's blow stops this many times the longest plain stop
-	constexpr float WeaponHitStopDeflected = 0.04f;
-	constexpr float WeaponHitStopBlocked = 0.08f;
+	// Only the execution holds the picture. Ordinary impacts must not pause either fighter's animation.
+	constexpr float WeaponHitStopExecute = 0.12f * 1.6f;
 	// The shield, actor space (cm, X forward, +Y right, from the feet): hung on the left arm facing out, raised in front
 	// of the chest, slung on the back facing behind. How fast it comes up and goes down (per real second).
 	const FVector WeaponShieldLowered(12.0, -30.0, 96.0);
@@ -351,7 +347,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 			Fight->SpawnMeleeImpact(Event.hit == colony::ProjectileHitKind::None ? colony::ProjectileHitKind::Pawn : Event.hit, Event.thing, Event.target, At,
 				Direction, Event.part, Event.amount);
 		}
-		Stop = FMath::Min(WeaponHitStopMax, WeaponHitStopBase + Event.amount * 0.004f);
 		if (Event.count == 3)
 		{
 			// An execution's blow (sneed 2026-12-01): the body and head fly along the swing, a bigger burst, a longer stop.
@@ -359,7 +354,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 			{
 				Fight->NoteExecution(Event.thing, Event.target, At, Direction);
 			}
-			Stop = WeaponHitStopMax * WeaponHitStopExecute;
+			Stop = WeaponHitStopExecute;
 		}
 	}
 	else if (bDeflected)
@@ -368,7 +363,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		{
 			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, Event.part, Event.amount, Event.stopped);
 		}
-		Stop = WeaponHitStopDeflected;
 	}
 	else if (bBlocked)
 	{
@@ -377,7 +371,6 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		{
 			Fight->SpawnMeleeImpact(colony::ProjectileHitKind::Armor, Event.thing, Event.target, At, Direction, -1, Event.amount, Event.stopped);
 		}
-		Stop = WeaponHitStopBlocked;
 	}
 	else if ((Event.hit == colony::ProjectileHitKind::Building || Event.hit == colony::ProjectileHitKind::Plant) && Fight)
 	{

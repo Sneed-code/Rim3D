@@ -51,14 +51,13 @@ of a second.
 
 | Sim says (`MeleeHit.message`) | On screen |
 | --- | --- |
-| `hit` | blood spray and wound decals at the sim's hit point, the struck pawn flinches (the U11 lean, stronger for more damage), the hit marker flashes for the player, **hit-stop** |
-| `deflected` | sparks, a small flinch, a short hit-stop |
-| `blocked` | sparks where the blow met the weapon, the blocker staggers, a longer hit-stop |
+| `hit` | blood spray and wound decals at the sim's hit point, the struck pawn flinches (the U11 lean, stronger for more damage), the hit marker flashes for the player |
+| `deflected` | sparks, a small flinch |
+| `blocked` | sparks where the blow met the weapon, the blocker gives ground |
 | `dodged`, `missed` | nothing (a miss that hit a building makes chips and sparks) |
 
-**Hit-stop**: for 0.05 s plus 0.004 s a point of damage (0.12 s at most; 0.04 s deflected, 0.08 s blocked)
-of *real* time both pawns freeze: the swing clock, the animation and the flinch hold, and then go on. It does
-not stop the sim, and it is skipped while the game is paused.
+Normal hits, blocks and deflections leave both animations running. Only the execution keeps its
+0.192 s picture hold. The sim times the riposte hold separately.
 
 ## Blocks and dodges
 
@@ -117,9 +116,10 @@ protagonist:
 6. `swing_windup`: an enemy one metre ahead; the swing key picks it as the target; the game stops near the top
    of the wind-up: the blade is above 135 cm and the body leans back.
 7. `swing_blow`: the game stops just after the hit moment: the blade is low and forward, the body leans forward,
-   hit-stop is on both pawns, there is blood and the struck pawn flinched.
+   there is blood and the struck pawn flinched. Neither pawn has a hit-stop. Then `swing_follow` lets the same
+   attack play through recovery and checks the montage against its expected end.
 8. `swing_flow`: nine seconds of swings at normal speed: every blow is on the picture within 2.5 steps of the
-   sim's hit moment, every hit has a hit-stop, blood and a flinch, the body bends 20 degrees or more.
+   sim's hit moment, every hit has blood and a flinch without a hit-stop, the body bends 20 degrees or more.
 9. `block`: the right mouse button: the blade is across the chest (y near 0, turned 90 degrees) and the sim
    reported the raised weapon.
 10. `duel`: two fighters with a club and a gladius (Melee 20) swing, sidestep and block at three times speed for

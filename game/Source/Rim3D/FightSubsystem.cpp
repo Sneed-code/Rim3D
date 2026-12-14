@@ -1760,7 +1760,8 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					const bool bHeadHit = Actor->GetLastKickZone() == ESimPawnZone::Head;
 					// Not over a clip the sim plays on the whole body (an attack, its own stagger, a get-up): a second clip on
 					// top restarted every hit and the body flickered (sneed 2026-11-28); the lean below still shows the hit.
-					if (HitView && !HitView->downed && !HitView->dead && !Actor->IsInWholeBodyClip() &&
+					if (HitView && !HitView->downed && !HitView->dead && !HitView->motionClip.valid() &&
+						HitView->meleePhase == colony::MeleePhase::Ready && !Actor->IsInMotionClip() &&
 						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit || Knock >= FightMomentumStaggerMs))
 					{
 						++HitClipsPlayed;
