@@ -36,6 +36,8 @@
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "ProtagonistSubsystem.h"
+#include "SmokePopMeter.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -1317,6 +1319,12 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 	PhaseTime = 0.0f;
 	bScreenshotTaken = false;
 	Samples.Reset();
+	if (!PopGuard.IsValid())
+	{
+		PopGuard = MakeShared<FSmokePopMeter>();
+	}
+	PopGuard->Reset();
+	bPopGuardActorKnown = false;
 	if (TestName == TEXT("crowd"))
 	{
 		ClearSpawned();
@@ -1372,6 +1380,10 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	{
 		Phase.OnFrame();
 	}
+	if (PhaseTime >= Phase.WarmupSeconds)
+	{
+		PopGuardFrame(DeltaTime);
+	}
 	if (PhaseTime < Phase.WarmupSeconds)
 	{
 		if (Phase.bScreenshotInWarmup && !bScreenshotTaken && PhaseTime >= Phase.WarmupSeconds - 0.5f)
@@ -1397,8 +1409,58 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	}
 }
 
+void USmokeTestSubsystem::PopGuardFrame(float DeltaTime)
+{
+	const FPhase& Phase = Phases[PhaseIndex];
+	if (!PopGuard.IsValid() || !Phase.PopGuardOff.IsEmpty())
+	{
+		return;
+	}
+	// The controlled colonist's drawn body, if any (only phases in direct control have one).
+	const UWorld* World = GetWorld();
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Actor = Prot && Pawns && Prot->IsDirectMode() ? Pawns->FindPawn(Prot->GetControlled()) : nullptr;
+	if (!Actor || !Actor->GetBody() || Actor->IsHidden() || Actor->IsRagdoll())
+	{
+		PopGuard->Break();
+		bPopGuardActorKnown = false;
+		return;
+	}
+	// A long frame (a screenshot, a hitch) measures nothing, and nor does a teleport (the actor itself 1.5 m off in a frame:
+	// a test moving the body, a load); the lines start again after them.
+	const FVector At = Actor->GetActorLocation();
+	const bool bTeleport = bPopGuardActorKnown && FVector::Dist(At, PopGuardActorLast) > 150.0;
+	PopGuardActorLast = At;
+	bPopGuardActorKnown = true;
+	if (DeltaTime > 0.05f || DeltaTime <= 0.0f || bTeleport)
+	{
+		PopGuard->Break();
+		return;
+	}
+	PopGuard->AddTimed(Actor->GetBody(), PhaseTime - Phase.WarmupSeconds, DeltaTime);
+}
+
+void USmokeTestSubsystem::PopGuardVerify()
+{
+	const FPhase& Phase = Phases[PhaseIndex];
+	if (!PopGuard.IsValid() || !Phase.PopGuardOff.IsEmpty() || PopGuard->Frames < 3)
+	{
+		return;
+	}
+	PhaseNumbers.Add(TEXT("popWorstCm"), PopGuard->WorstMiss);
+	PhaseNumbers.Add(TEXT("popWorstShare"), PopGuard->WorstShare);
+	if (PopGuard->Broken())
+	{
+		Fail(FString::Printf(TEXT("%s: the no-pop rule: the controlled colonist's %s jumped %.1f cm off its line in one frame at %.2f s "
+								  "(%.0f%% of what that frame allows; docs/design/body-motion.md)"),
+			*Phase.Name, *PopGuard->WorstBone.ToString(), PopGuard->WorstMiss, PopGuard->WorstAt, PopGuard->WorstShare * 100.0));
+	}
+}
+
 void USmokeTestSubsystem::FinishPhase()
 {
+	PopGuardVerify();
 	if (Phases[PhaseIndex].Verify)
 	{
 		Phases[PhaseIndex].Verify();

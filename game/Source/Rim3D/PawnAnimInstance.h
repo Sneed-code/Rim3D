@@ -93,6 +93,9 @@ struct FSimPawnAnimInputs
 	/** The settle layer (PawnSettle.h): a new number asks for a settle now, over SettleSeconds (the actor's RequestSettle). */
 	int32 SettleAsked = 0;
 	float SettleSeconds = 0.4f;
+	/** The body is placed from its own pose after each frame (a fall's landing, a parkour move's warp: the actor's
+	 *  RefreshTraverseSetBack): the settle layer's gap carry leaves its place alone then, or the two would fight. */
+	bool bPlacedFromPose = false;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */

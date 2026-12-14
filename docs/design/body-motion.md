@@ -184,6 +184,32 @@ body's animation goes through, whatever plays:
   fails on an 8 cm pop in the second after the landing. Each phase notes what the settle layer caught. Sim test: "a
   downed pawn that comes round gets up with the get-up clip".
 
+## The no-pop rule (sneed, 2026-12-14)
+
+sneed: "the universal rule: fluid motion, no resets ... make a rule that forces this". Two halves, one in the game and
+one in the tests:
+
+- **In the game, every body** goes through the settle layer above. New: the **gap carry** (`Pawns.SettleGap`, on). When
+  the hips land more than `Pawns.SettlePlaceCm` off their line in the world, the jump is taken back out at once and
+  eased away over `Pawns.SettlePlaceSeconds` (0.35 s) by moving the whole body (the root), so it glides over instead of
+  jumping; at most 1 m is carried (more is a teleport and shows). It stays off while the actor places the body from its
+  own pose (a fall's landing, a parkour warp: `bPlacedFromPose`), which would undo it.
+- **In the tests, every smoke test**: each frame of every phase's measuring, the controlled colonist's drawn hips, head
+  and feet are checked (`USmokeTestSubsystem::PopGuardFrame`, `FSmokePopMeter`). A bone that lands further from where
+  its own speed would take it than **8 cm plus what a 2.5 g change of speed gives over the frame** (8.7 cm at 60 fps,
+  10.8 at 30; `FSmokePopMeter::Allowed`) fails the phase: "the no-pop rule: the controlled colonist's ... jumped". Long
+  frames (a screenshot, a hitch, over 50 ms), teleports (the actor 1.5 m off in a frame) and ragdolls measure nothing.
+  Every phase's result has `popWorstCm` and `popWorstShare` (over 1 is a break). A phase that moves the body on purpose
+  turns it off with its reason (`FPhase::PopGuardOff`); nothing turns it off today.
+- **So the rule binds every change**: any new clip, move or transition the player's colonist can do should be in a
+  smoke phase, and that phase then fails on a pop without anyone writing a check for it. The `jump` smoke covers every
+  landing: jumps standing, walking, running and sprinting, and falls (`ParkourSystem::runOffFrom`): light (1 m), crouched
+  (3 m let go), a roll at a run (4 m/s) and a sprint (6.5 m/s), and flat from 6 m (down, the get-up).
+- **Landings** (2026-12-14): a standing jump's landing clip blends in over the last `Pawns.JumpStandLead` (0.15 s) of the
+  fall (it was 0.05 s: the fall pose snapped into the crouch); a fall's landing (roll, crouch) blends in over
+  `Pawns.LandBlendIn` (0.15 s, was 0.08); a parkour move's leftover warp eases out over `Pawns.TraverseEaseOut` (0.12 s,
+  was 0.06). The jump smoke had played the standing landing for its run and sprint: a colonist stood in the run line.
+
 ## What the tests guard
 
 `BodyMotionTests.cpp`: a clip takes the body exactly along its path and for ten seconds afterwards nothing brings it

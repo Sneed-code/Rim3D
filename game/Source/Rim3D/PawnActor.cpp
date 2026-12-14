@@ -76,6 +76,14 @@ namespace
 			Bridge.GetDefs()->get(Now.talkDef).defName() == "Kiss";
 	}
 
+	// Landings (sneed 2026-12-14: "landing its janky ... the landing roll is really bad"; numbers ours, RimWorld has none).
+	TAutoConsoleVariable<float> GPawnJumpStandLead(TEXT("Pawns.JumpStandLead"), 0.15f,
+		TEXT("Seconds before a standing jump touches down that its landing clip starts blending in (0.05 before 2026-12-14: the fall\n"
+		     "pose turned into the landing's crouch in 50 ms, a jerk at every standing landing)."));
+	TAutoConsoleVariable<float> GPawnLandBlendIn(TEXT("Pawns.LandBlendIn"), 0.15f,
+		TEXT("Seconds a fall's landing (the roll, the crouch) blends in from the falling pose (0.08 before 2026-12-14)."));
+	TAutoConsoleVariable<float> GPawnTraverseEaseOut(TEXT("Pawns.TraverseEaseOut"), 0.12f,
+		TEXT("Seconds (time constant) a parkour move's leftover warp eases out over at its end (0.06 before 2026-12-14)."));
 	TAutoConsoleVariable<float> GPawnKissGapCm(TEXT("Pawns.KissGapCm"), 17.0f,
 		TEXT("Centimetres between the two head centres when a kiss meets (docs/design/lovin.md \"Kisses\")."), ECVF_Default);
 
@@ -710,6 +718,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		}
 		In.Detail = Detail;
 		In.bTeleported = bTeleported;
+		In.bPlacedFromPose = TraverseMontage.IsValid() || LandFadeMontage.IsValid() || MixamoFadeMontage.IsValid();
 		In.bHoldFacing = bHoldFacing;
 		// Through a melee swing the whole body turns with the weapon, feet and all (sneed 2026-11-22: turning mid-swing
 		// with a mace contorted the body, the feet held and the spine twisted up to 60 degrees under the swing).
@@ -1150,7 +1159,7 @@ void ASimPawnActor::StartJumpLanding(float Lead)
 	// clip that far ahead of its touch-down (sneed 2026-11-28: the body landed while the falling pose still held the feet
 	// up, then the landing snapped them down).
 	const float StartAt = FMath::Max(0.0f, JumpLandContact - Lead);
-	const float BlendIn = FMath::Clamp(Lead, 0.03f, PawnJumpLandBlendIn);
+	const float BlendIn = FMath::Clamp(Lead, 0.03f, FMath::Max(PawnJumpLandBlendIn, GroundSpeed < 60.0f ? GPawnJumpStandLead.GetValueOnGameThread() : 0.0f));
 	if (Anim->PlaySlotAnimationAsDynamicMontage(Land, FAnimSlotGroup::DefaultSlotName, BlendIn, PawnJumpLandBlendOut, 1.0f, 1, -1.0f, StartAt))
 	{
 		// It plays on to its end standing (the knees take the weight and straighten), a short way when moving (the run
@@ -1208,7 +1217,7 @@ void ASimPawnActor::AdvanceJump(float GameDelta)
 	// The touch-down's lead: the landing clip's own time from its start to its feet on the ground, at least a short blend.
 	// Standing, a short blend only, never more of the clip before its impact: its hips come down there by themselves, on
 	// top of the body's own fall. Moving, as before: the clip's own time to its touch-down, at most 0.3 s.
-	const float Lead = GroundSpeed < 60.0f ? 0.05f : FMath::Clamp(JumpLandContact, 0.05f, 0.3f);
+	const float Lead = GroundSpeed < 60.0f ? FMath::Clamp(GPawnJumpStandLead.GetValueOnGameThread(), 0.03f, 0.3f) : FMath::Clamp(JumpLandContact, 0.05f, 0.3f);
 	// The take-off animation runs out before the ground comes: the fall loop holds the body in the air.
 	if (Anim && !bJumpFalling && !bJumpLanding && JumpAge > JumpStartLength - 0.15f && Left > Lead + 0.1f)
 	{
@@ -4307,7 +4316,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		MixamoFadeMontage.Reset();
 		// What warp is left at the move's end eases out, every frame till it is gone, not in one frame.
 		const UWorld* World = GetWorld();
-		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.06f);
+		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / FMath::Max(0.01f, GPawnTraverseEaseOut.GetValueOnGameThread()));
 		if (TraverseOffset.SizeSquared() < 0.01 || bRagdoll)
 		{
 			TraverseOffset = FVector::ZeroVector;
@@ -4452,7 +4461,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		if (TraverseClip && T.kind != TraverseKind::Climb)
 		{
 			// A fall loops; every other move is held at the sim's moment (its play rate nought).
-			PlayTraverseClip(TraverseClip, bFirst ? (T.kind == TraverseKind::Land ? 0.06f : PawnTraverseBlend) : 0.08f, T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet ? 1000 : 1);
+			PlayTraverseClip(TraverseClip, bFirst ? (T.kind == TraverseKind::Land ? 0.06f : PawnTraverseBlend) : (T.kind == TraverseKind::Land ? GPawnLandBlendIn.GetValueOnGameThread() : 0.08f), T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet ? 1000 : 1);
 		}
 		++TraversesPlayed;
 	}

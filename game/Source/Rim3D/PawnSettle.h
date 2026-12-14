@@ -74,6 +74,12 @@ private:
 	FVector HipsWorldSpeed = FVector::ZeroVector;
 	bool bHipsKnown = false;
 	bool bHipsSpeedKnown = false;
+	/** The gap carry (body-motion.md "The no-pop rule"): a jump of the body's place in the world (the mesh moved under a
+	 *  set-back that dropped, a snap to the sim's spot) is taken out at once and eased away over the settle, so the whole
+	 *  body glides over instead of jumping. World cm; GapAge below 0: none. */
+	FVector Gap = FVector::ZeroVector;
+	float GapAge = -1.0f;
+	float GapLength = 0.35f;
 	FTransform ComponentToWorld = FTransform::Identity;
 	FTransform LastComponentToWorld = FTransform::Identity;
 	FCompactPoseBoneIndex Hips = FCompactPoseBoneIndex(INDEX_NONE);

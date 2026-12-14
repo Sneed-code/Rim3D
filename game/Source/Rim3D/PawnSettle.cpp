@@ -27,6 +27,11 @@ namespace
 		TEXT("The hips landing this many cm (plus 3 m/s of the frame's time) off where their own speed would take them is a jump of the body's place."));
 	TAutoConsoleVariable<float> GPawnSettlePlaceSeconds(TEXT("Pawns.SettlePlaceSeconds"), 0.35f,
 		TEXT("Seconds the body eases over after a jump of its place."));
+	TAutoConsoleVariable<int32> GPawnSettleGap(TEXT("Pawns.SettleGap"), 1,
+		TEXT("1: a jump of the body's place in the world is taken out at once and eased away over Pawns.SettlePlaceSeconds (the\n"
+		     "whole body glides over, no pop; sneed 2026-12-14); 0: off, to compare."));
+	/** A place jump bigger than this is carried only this far (cm): the rest shows, as a teleport would. */
+	constexpr double PawnSettleMostGapCm = 100.0;
 
 	/** Faster than this the carried-on speed is not believed (a teleport, a broken frame). */
 	constexpr float PawnSettleMostLinear = 400.0f;  // cm/s
@@ -102,6 +107,8 @@ void FSimPawnSettleNode::CacheBones_AnyThread(const FAnimationCacheBonesContext&
 
 void FSimPawnSettleNode::Forget()
 {
+	Gap = FVector::ZeroVector;
+	GapAge = -1.0f;
 	bHave = false;
 	bHipsKnown = false;
 	bHipsSpeedKnown = false;
@@ -245,6 +252,15 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 				bHipsSpeedKnown = false;
 				++Stats.PlacePops;
 				Stats.MaxPopCm = FMath::Max(Stats.MaxPopCm, static_cast<float>(Size));
+				// The gap carry: what is left of the last gap, plus this jump taken back out (at most PawnSettleMostGapCm).
+				// Not while the actor places the body from its own pose (a landing, a parkour warp): it would undo this.
+				if (GPawnSettleGap.GetValueOnAnyThread() != 0 && !(Inputs && Inputs->bPlacedFromPose))
+				{
+					const FVector Left = GapAge >= 0.0f ? Gap * (1.0f - PawnSettleSmoother(GapAge / GapLength)) : FVector::ZeroVector;
+					Gap = PawnSettleClamp(Left - Miss, static_cast<float>(PawnSettleMostGapCm));
+					GapAge = 0.0f;
+					GapLength = FMath::Max(0.05f, GPawnSettlePlaceSeconds.GetValueOnAnyThread());
+				}
 			}
 			else
 			{
@@ -316,6 +332,25 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 				}
 				Pose[Index] = Blended;
 			}
+		}
+	}
+
+	// 5. The gap carry: the body drawn where it was in the world, eased over to where it is now (the root moves, so the
+	//    whole body goes together). Measured above on the pose underneath, so it never feeds on itself.
+	if (GapAge >= 0.0f)
+	{
+		GapAge += Dt;
+		if (GapAge >= GapLength || !Pose.IsValidIndex(FCompactPoseBoneIndex(0)) || (Inputs && Inputs->bPlacedFromPose))
+		{
+			GapAge = -1.0f;
+			Gap = FVector::ZeroVector;
+		}
+		else
+		{
+			const FVector Shift = ComponentToWorld.InverseTransformVector(Gap * (1.0f - PawnSettleSmoother(GapAge / GapLength)));
+			const FCompactPoseBoneIndex Root(0);
+			Pose[Root].AddToTranslation(Shift);
+			Stats.Weight = FMath::Max(Stats.Weight, 1.0f - PawnSettleSmoother(GapAge / GapLength));
 		}
 	}
 
