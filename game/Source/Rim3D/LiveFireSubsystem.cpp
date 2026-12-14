@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
 #include "NiagaraDataInterfacePhysicsAsset.h"
@@ -128,6 +130,27 @@ bool ULiveFireSubsystem::EnsureSystems()
 	if (!bSystemsTried)
 	{
 		bSystemsTried = true;
+		// -LiveFireCVars=Fire.Live.Gain=0.02,Fire.Live.GainFollow=1: set from the command line for PC test sweeps
+		// (-ini:Engine:[SystemSettings] didn't reach these game-module variables, PC test 2026-12-14).
+		FString CVarList;
+		if (FParse::Value(FCommandLine::Get(), TEXT("LiveFireCVars="), CVarList, false))
+		{
+			TArray<FString> Pairs;
+			CVarList.ParseIntoArray(Pairs, TEXT(","));
+			for (const FString& Pair : Pairs)
+			{
+				FString Name;
+				FString Value;
+				if (Pair.Split(TEXT("="), &Name, &Value))
+				{
+					if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
+					{
+						Var->Set(*Value, ECVF_SetByCommandline);
+						UE_LOG(LogLiveFire, Display, TEXT("Live fire: %s = %s (command line)"), *Name, *Value);
+					}
+				}
+			}
+		}
 		GroundSystem = LoadSystem(TEXT("NS_LiveFire_Ground"), GLiveGroundTemplate.GetValueOnGameThread());
 		BodySystem = LoadSystem(TEXT("NS_LiveFire_Moving"), GLiveBodyTemplate.GetValueOnGameThread());
 		if (!GroundSystem)
@@ -603,8 +626,20 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 		{
 			Total += Cells(One);
 		}
+		// Simulations still burning out (a swapped tier, a fire gone out) cost their cells until they are removed, so
+		// they count too (PC test 2026-12-14: 13.2 M cells in use against a 10 M budget in a spreading blaze).
+		for (const FSim& Sim : Sims)
+		{
+			if (Sim.bDying && Sim.Component.IsValid())
+			{
+				const FVector Had = Sim.Domain.GetSize();
+				const double Longest = FMath::Max(1.0, Had.GetMax());
+				const double Res = Sim.Resolution;
+				Total += Res * Res * Res * (Had.X / Longest) * (Had.Y / Longest) * (Had.Z / Longest);
+			}
+		}
 		// Over budget: the farthest drop a tier, round after round, until it fits.
-		for (int32 Round = 0; Round < 4 && Total > Budget; ++Round)
+		for (int32 Round = 0; Round < 8 && Total > Budget; ++Round)
 		{
 			for (int32 I = Candidates.Num() - 1; I >= 0 && Total > Budget; --I)
 			{

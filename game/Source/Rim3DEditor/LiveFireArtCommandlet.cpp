@@ -188,8 +188,14 @@ namespace
 	int32 LiveFireArtBindGain(UNiagaraSystem& System, const FString& MaterialParam, const FString& UserParam, float Default, TArray<FString>& Lines)
 	{
 		const FNiagaraVariable Gain(FNiagaraTypeDefinition::GetFloatDef(), FName(*(TEXT("User.") + UserParam)));
-		FNiagaraEditorUtilities::UserParameters::AddUserParameterToSystem(System, Gain);
-		System.GetExposedParameters().SetParameterValue(Default, Gain, true);
+		// Straight into the system's user store: the editor helper (AddUserParameterToSystem) posts a message keyed by
+		// an asset GUID a commandlet-loaded copy doesn't have and asserted (PC test 2026-12-14, NiagaraMessageManager.cpp).
+		FNiagaraUserRedirectionParameterStore& Store = System.GetExposedParameters();
+		if (Store.IndexOf(Gain) == INDEX_NONE)
+		{
+			Store.AddParameter(Gain, true, true);
+		}
+		Store.SetParameterValue(Default, Gain, true);
 		int32 Bound = 0;
 		for (const FNiagaraEmitterHandle& Handle : System.GetEmitterHandles())
 		{
