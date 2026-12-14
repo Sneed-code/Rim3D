@@ -2,11 +2,12 @@
 
 Ideas parked for later. Newest first. Move an item into a stage plan when it's picked up.
 - Batch 19 uses (2026-12-04, `docs/design/codex-models.md` "Batch 19", `vehicles.md` "Not done"): war-cluster effects (psychic droner, weather controller, smoke spewer, sun blocker, EMI dynamo, mech assembler making machines), cryptosleep, the chemreactor's endless chemfuel, dance parties at the lightball and loudspeaker, bong drugs, relics in reliquaries, slab-bed and emanator moods, the animal pulser, serums; quad bike bumps and jumps, skids, passengers, fuel, AI riders; a second chitin colour for the insects' markings; psychic distortion effect uses.
+- Batch 24 decor solids (2026-12-13, `neon-assets.md` "Batch 24"): measure the potted palm, monstera, long planter, floor vase, computer desk, coffee table and radio side table with `-run=SolidShapes -Only=<Name>` once their models are in, and drop their `building.solid: false`.
 - Models still missing or placeholder (sneed 2026-12-06, screenshot 10: "ancient walls... drums harp aren't in"), for the next
   Codex / Neon batch: **AncientWall** (ruins' walls draw as plain grey code boxes; needs a weathered concrete/stone wall
   model or material set: straight, corner, broken end), **Hoopstone** ring (def points at SM_Hoopstone, never made:
-  no Rim3D_Codex folder), and code-built placeholders Wall, Fence, PowerConduit, Bridge/HeavyBridge, Cooler and Vent
-  (Autodoor and Cooler Codex models exist but are not wired). Drum, Harp, Piano, Harpsichord and Telescope **are**
+  no Rim3D_Codex folder), and code-built placeholders Wall, Fence, PowerConduit, Bridge/HeavyBridge and Vent
+  (Autodoor and Cooler now have Neon models, batch 23). Drum, Harp, Piano, Harpsichord and Telescope **are**
   imported on the PC (Generated/Buildings/<Name>, 2026-12-06 check); in game the planned drum shows as a blue box (the
   blueprint ghost) and the locked ones' tiles are faint: check the built drum draws its model, and its light-leather
   tint isn't washing it white. Cargo pods small/medium/large made 2026-12-06 (`tools/codex_assets/CargoPod*.md`).
@@ -22,7 +23,7 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 - Climbing and parkour (sneed, 2026-11-18, thread "Make building conform to terrain with earthworks"): first ledge climbing and vaulting for the player (grab a wall top or ledge up to about 2 m and pull up, hop over sandbags and low walls; a free Mixamo climb and vault clip, sim support for a climb move like stairs), about one thread; full climbing of any surface (stamina, hand placement, a whole clip set) is much bigger, later if still wanted. Pawns could use the same ledges as climb links.
 - Weapon and shield animation system (sneed, 2026-11-17): one shared system so every weapon and shield animates: grip points per model in data, hands put on them by IK, one clip set per weapon style (one-handed blade, two-handed, spear, mace, pistol, rifle, shield). A new weapon then needs only its grip points and style.
 - Shuttle on screen leftovers (2026-11-17, `docs/design/shuttle-draw.md`): passengers drawn in their seats in flight and walking down the step; jet roar, gear and door sounds; locker doors; blinking nav and landing lights; scorch marks after take-off.
-- Shields leftovers (2026-11-15, `docs/design/shields.md`): a real raised-shield animation, and a hand pass in Blender on the plasteel and composite models; shields for pirate and other raider kinds (only clan warriors carry them); shield bash; dual wielding (would count as two-handed); weapon block (melee.md) together with a shield.
+- Shields leftovers (2026-11-15, `docs/design/shields.md`): a real raised-shield animation, and a hand pass in Blender on the plasteel and composite models; shields for pirate and other raider kinds (only clan warriors carry them); shield bash; dual wielding (switched off 2026-12-10 by sneed, code kept); weapon block (melee.md) together with a shield.
 - Armour rework leftovers (2026-11-15, `docs/design/armour.md`): plant fibre (`PlantFibre`) has no source yet (cut grass or bushes, or a recipe from wood); gloves and boots; tough-hided animals (rhino, elephant, crocodile, thrumbo) could get `naturalMitigation`; walls, buildings and trees keep their old damage; no hit is "deflected" any more, so Unreal's ricochet sound for `ProjectileHit` `Armor` never plays (a sound for a mostly absorbed hit could replace it); laser weapons (elemental, no subtype) when they come; an outfit window in Unreal with the fight gear and hide gear switches (the sim commands exist: `SetOutfitFightGearCommand`, `HideGearCommand`); nudists dressed for work; armour put on from the bag by raiders.
 - Vehicles (sneed, 2026-11-14): sneed has the free Doomsday Pickup Truck and Vehicle Variety Pack on Fab and asked about practical sci-fi vehicles. Ideas: six-wheel cargo rover, quad bike for scouting, hover sled for hauling, walking loader mech, drop shuttle in place of caravans. A whole new sim feature (driving, fuel, cargo and crew, roads versus jungle); not planned yet.
 - Inventory screen (sneed, 2026-11-14; sim done, `docs/design/inventory.md`): Unreal opens a pawn's inventory with **I**: a paper-doll of what it wears (accessories that come off), its weapons, a big grid of its bag (`Snapshot::inventory`), the load bar (`loadKg` of `capacityKg`), drag to drop (`InventoryCommand`). Also: a key for the protagonist to pick up what is near, colonists taking meals, medicine and drugs into their bags by policy, caravans using the new carry capacity.
@@ -113,9 +114,8 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   its model with see-through glass.
 - Codex batch 2/3 moving parts and two left out (2026-11-20): each Codex building is imported as one mesh, so the
   foam/rocketswarm/uranium-slug turret heads, watermill wheel, casket canopy, beacon and scanner dishes, floodlight
-  head and telescope tube don't move yet (the GLBs keep them as separate parts with pivots). The Autodoor model (frame
-  plus two leaves) and the in-wall Cooler model are made but not wired in: doors draw one sliding leaf and the cooler
-  def is a whole wall-height block, so both need a small draw change first. Zeushammer, breach axe, HE mortar shell,
+  head and telescope tube don't move yet (the GLBs keep them as separate parts with pivots). The Codex Autodoor and
+  Cooler models stay unused: Neon ones made to fit the game took their place (batch 23, 2026-12-12). Zeushammer, breach axe, HE mortar shell,
   advanced component and bionic arm were cut off by the Codex usage limit (2026-11-20); rerun after Nov 22 2:38 PM.
 - Daytime exposure above 12 EV makes the engine print a red "lighting is going to be clipped ... r.EyeAdaptation.CachedLightingPreExposure" warning on screen (seen on the character screen, 2026-11-21; the screen now stays under it). Check whether normal daytime play shows it too and set the project's exposure range or that cvar.
 - Neon models (2026-11-22): the minigun's heat tint is too rainbow, the LMG's colours look toy-like and the computer
@@ -134,4 +134,5 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 
 - (2026-12-01, batch 16) Uses not simulated yet: jump pack jump, broadshield pack dome, bandolier gun handling, psychic foil
   helmet, mech recharger charging, toxbomb gas (drawn as smoke). Hunter-killer drones still follow ground paths (fly over walls).
-- Mech wrecks as a resource (sneed 2026-12-03): a "shred machine" bill at the machining bench for a carried-in wreck (steel, plasteel, components, as RimWorld's mech corpses), and rebuilding a wreck's core later. Wrecks are already solid and carried with X (`monsters.md` "Wrecks").
+- Mech wrecks as a resource (sneed 2026-12-03): cores done 2026-12-10 (F takes the core, shred/smash bills). Still open: rebuilding a mech from its core.
+- Batch 22 (2026-12-11, `docs/design/codex-models.md` "Batch 22"): fly the skyhull (lift engine range, thrusters, chemfuel use, pilot console launch, lift anchor keeping the map), air and vacuum for the vac barrier and oxygen pump, tanks filling and bursting, orbital sites found by the orbital scanner, sources of lift cores and voidstone, wall-mounted things taking no cell and falling when their wall goes, rugs drawn under furniture, more paintings (CC0 artworks on blank frames).

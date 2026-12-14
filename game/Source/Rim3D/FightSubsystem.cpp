@@ -103,6 +103,11 @@ namespace
 	// than its model, never longer than FightTracerStreakMaxCm, and never back past the muzzle.
 	constexpr float FightTracerStreakSeconds = 0.03f;
 	constexpr float FightTracerStreakMaxCm = 1200.0f;
+	/** A bullet's streak stays on screen at least this long (game seconds), the last part ending on the hit, so a shot at a
+	 *  few metres is seen (sneed 2026-12-10). */
+	constexpr float FightTracerMinShowSeconds = 0.09f;
+	/** ...and is at least this long (cm), up to the whole way from the muzzle. */
+	constexpr float FightTracerMinStreakCm = 160.0f;
 	const TCHAR* const FightLaserGlowPath = TEXT("/Game/Rim3D/Generated/Guns/M_GunGlow.M_GunGlow");
 	constexpr float FightLaserSheathGlow = 1.6f;
 	constexpr float FightLaserCoreGlow = 3.0f;
@@ -2369,6 +2374,33 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm);
 			continue;
 		}
+		if (Tracer.ArrivedShow >= 0.0f || (Tracer.bEnded && Tracer.Distance >= ChordLength && Tracer.Model >= 0 && !Tracer.bStick &&
+			ArrowModels.IsValidIndex(Tracer.Model) && Tracer.Age < FightTracerMinShowSeconds))
+		{
+			// A bullet that landed too soon to be seen: its streak stays, ending on the hit, for the rest of the minimum.
+			if (Tracer.ArrivedShow < 0.0f)
+			{
+				++TracersArrived;
+				Tracer.ArrivedShow = FightTracerMinShowSeconds - Tracer.Age;
+				SpawnImpact(Tracer);
+			}
+			Tracer.ArrivedShow -= GameDelta;
+			if (Tracer.ArrivedShow <= 0.0f || !ArrowModels.IsValidIndex(Tracer.Model))
+			{
+				Tracers.RemoveAtSwap(Index);
+				continue;
+			}
+			if (!ByArrowModel.IsValidIndex(Tracer.Model))
+			{
+				ByArrowModel.SetNum(ArrowModels.Num());
+			}
+			const float Streak = FMath::Min(ChordLength, FMath::Max(FightTracerMinStreakCm, Tracer.Speed * FightTracerStreakSeconds));
+			const float Squeeze = Tracer.LengthCm > 1.0f ? FMath::Max(0.05f, Streak / Tracer.LengthCm) : 1.0f;
+			ByArrowModel[Tracer.Model].Add(FTransform(FRotationMatrix::MakeFromX(Tracer.Dir).ToQuat(), Tracer.Start + Tracer.Dir * (ChordLength - Tracer.TipCm),
+				FVector(Squeeze, 1.0f, 1.0f)));
+			AddGlow(Tracer, Tracer.End, Tracer.bLaser || Tracer.bPlasma ? FightTracerLightLaser : FightTracerLightBullet);
+			continue;
+		}
 		if (Tracer.bEnded && Tracer.Distance >= ChordLength)
 		{
 			++TracersArrived;
@@ -3582,9 +3614,15 @@ bool UFightSubsystem::ComputeAimPoint(FVector& OutWorldPoint, colony::Entity* Ou
 			}
 		}
 	}
-	// Animals and other bodies without humanlike bones: the sim's own hitboxes.
+	// Animals, war machines and other bodies without humanlike bones: the sim's own hitboxes. Machines and animals are drawn
+	// by USimAnimalSubsystem, not as pawn actors, so they were never in NoSkeleton and the crosshair on a machine aimed at
+	// the ground behind it: from the shooter's side the bullet then passed beside it at a few metres (sneed 2026-12-10, "im
+	// not even hitting this robot").
 	const colony::TraceHit Sims = Combat.trace(Ax, Ay, Az, Bx, By, Bz, 0, Pawn, OwnCell);
-	if (Sims.kind == colony::ProjectileHitKind::Pawn && NoSkeleton.Contains(entt::to_integral(Sims.thing)) &&
+	const USimPawnSubsystem* PawnActors = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const bool bDrawnAsPawn = PawnActors && Sims.kind == colony::ProjectileHitKind::Pawn && PawnActors->FindPawn(Sims.thing) &&
+		!NoSkeleton.Contains(entt::to_integral(Sims.thing));
+	if (Sims.kind == colony::ProjectileHitKind::Pawn && !bDrawnAsPawn && Sims.thing != Pawn &&
 		static_cast<double>(Sims.t) * FightAimRangeM * 100.0 < BestCm)
 	{
 		BestPoint = FightSimToWorldUnits(*Bridge, Sims.x, Sims.y, Sims.z);

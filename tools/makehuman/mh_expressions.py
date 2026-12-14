@@ -35,6 +35,47 @@ def emotion_of(path):
     return EMOTION_OF.get(m.group(1).lower())
 
 
+# More MetaHuman expressions (sneed 2026-12-10: "got more emotions from metahuman you can add?"): MetaHuman ships only
+# the five emotion loops and the idle, but also a held peak pose of each emotion (Facial_Poses, stronger than the loops)
+# and a face range-of-motion take (Technical_Loops/FaceROM) that passes through more faces: a laugh, a warm smile, a
+# lopsided smirk, a kiss, a scowl, disgust, a sceptical brow and a wince. Each is held as a 3 s clip (one blink in it
+# unless the eyes are already shut), emotion "mh_<name>", listed in the creator after the loops (SmokeTestCreator
+# CreatorMhEmotions). Frames are those of the FaceROM take as dumped (30 fps), found at its activity peaks.
+HELD = [
+    ("mh_fury", "Facial_Poses/Anger/", 1),
+    ("mh_terror", "Facial_Poses/Fear/", 1),
+    ("mh_joy", "Facial_Poses/Happy/", 1),
+    ("mh_grief", "Facial_Poses/Sad/", 1),
+    ("mh_astonished", "Facial_Poses/Surprise/", 1),
+    ("mh_laugh", "FaceROM/mhc_mh001_fmn_rom_face.", 44),
+    ("mh_smile", "FaceROM/mhc_mh001_fmn_rom_face.", 469),
+    ("mh_smirk", "FaceROM/mhc_mh001_fmn_rom_face.", 640),
+    ("mh_kiss", "FaceROM/mhc_mh001_fmn_rom_face.", 820),
+    ("mh_scowl", "FaceROM/mhc_mh001_fmn_rom_face.", 1205),
+    ("mh_disgust", "FaceROM/mhc_mh001_fmn_rom_face.", 1302),
+    ("mh_sceptical", "FaceROM/mhc_mh001_fmn_rom_face.", 361),
+    ("mh_wince", "FaceROM/mhc_mh001_fmn_rom_face.", 537),
+]
+HELD_FRAMES = 90
+HELD_BLINK = (56, 64)   # frames of the blink in a held clip: closing to 64, the middle shut
+
+
+def held_clip(w, frames=HELD_FRAMES, blink=HELD_BLINK):
+    """A held pose (52 ARKit weights) as a clip: the pose every frame, ramping in over the first 6 frames from a calm
+    face's share of it (so a clip's loop point is soft), with one blink unless the pose's eyes are already half shut."""
+    F = np.repeat(np.asarray(w, dtype=float)[None, :], frames, axis=0)
+    ease = np.clip(np.arange(frames) / 6.0, 0.0, 1.0)
+    F *= (0.85 + 0.15 * ease)[:, None]
+    bl, br = ARKIT.index("eyeBlinkLeft"), ARKIT.index("eyeBlinkRight")
+    if max(w[bl], w[br]) < 0.4:
+        a, b = blink
+        mid = (a + b) / 2.0
+        shut = np.clip(1.0 - np.abs(np.arange(frames) - mid) / ((b - a) / 2.0), 0.0, 1.0)
+        for j in (bl, br):
+            F[:, j] = np.maximum(F[:, j], shut)
+    return F
+
+
 def solve(A, y, w0=None, sweeps=60):
     """min |A w - y|^2 with 0 <= w <= 1, by coordinate descent (A: controls x 52)."""
     n = A.shape[1]
@@ -103,11 +144,27 @@ def main(argv=None):
         print(f"[mh_expressions] {anim['name']} -> mh_{emotion}: {len(F)} frames, {len(have)} controls, rms error {err:.3f}, "
               f"peak {', '.join(f'{ARKIT[j]} {F[:, j].max():.2f}' for j in np.argsort(-F.max(axis=0))[:5])}")
         clips.append({"name": anim["name"], "emotion": "mh_" + emotion, "frames": len(F), "data": pack(F.tolist())})
+    for emotion, where, frame in HELD:
+        anim = next((a for a in data["anims"] if where in a["path"] and len(a["curves"]) >= 20), None)
+        if anim is None:
+            print(f"[mh_expressions] {emotion}: no animation at {where}")
+            continue
+        curves = {k.lower(): v for k, v in anim["curves"].items()}
+        y = np.array([curves.get(c, [0.0] * anim["frames"])[min(frame, anim["frames"] - 1)] for c in controls], dtype=float)
+        # The held poses set the tongue's controls (resting low in the open mouth), which the ARKit mapping only has as
+        # tongueOut: left out, so no pose sticks its tongue out.
+        y[[i for i, c in enumerate(controls) if "tongue" in c]] = 0.0
+        w = solve(A, y)
+        w[ARKIT.index("tongueOut")] = 0.0
+        print(f"[mh_expressions] {anim['name']} frame {frame} -> {emotion} (held): "
+              f"{', '.join(f'{ARKIT[j]} {w[j]:.2f}' for j in np.argsort(-w)[:5])}")
+        clips.append({"name": f"{anim['name']}_{frame}", "emotion": emotion, "frames": HELD_FRAMES, "data": pack(held_clip(w).tolist())})
     if not clips:
         print("[mh_expressions] no clips made")
         return 1
     out = {"comment": "MetaHuman's template emotion loops (MetaHumanCharacter plugin, used in Unreal only) solved to ARKit curves by "
-                      "tools/makehuman/mh_expressions.py (docs/design/faces-mocap.md). Played by people with MetaHuman expressions ticked.",
+                      "tools/makehuman/mh_expressions.py (docs/design/faces-mocap.md), and held poses from its Facial_Poses and FaceROM "
+                      "takes (HELD). Played by people with MetaHuman expressions ticked.",
            "fps": FPS, "channels": ARKIT, "clips": clips}
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(out, f)

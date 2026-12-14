@@ -239,9 +239,10 @@ TEST_CASE("Pawn carry: a rescuer lifts and lays a downed colonist over the carry
     CHECK(sawLay);
 }
 
-TEST_CASE("Pawn carry: a dead machine's wreck is solid and the player carries it off on the back, onto the ground") {
-    // sneed 2026-12-03: robots "should have a corpse like a pawn" that you can't walk through, and the chassis "is an
-    // actual resource you can haul (on your back!)".
+TEST_CASE("Pawn carry: a dead machine's wreck is solid, isn't carried, and gives up its core once") {
+    // sneed 2026-12-03: robots "should have a corpse like a pawn" that you can't walk through. sneed 2026-12-10: "we no
+    // longer haul mechanoids for now, instead you access their core looting it (the corpse remains the same) the core
+    // can be shredded. its heavy - 5-20kg depending on the robots size".
     Sim sim(SimSettings{7, 64, 0, 0, true}, carryDefs());
     const Entity me = carryPlayer(sim, CellPos{20, 20, 0});
     const Entity mech = sim.things().spawn("Mech_Tunneler", CellPos{24, 20, 0});
@@ -266,23 +267,63 @@ TEST_CASE("Pawn carry: a dead machine's wreck is solid and the player carries it
     CHECK(stopped.x < wreckX - static_cast<float>(sim.defs().find("Things", "Mech_Tunneler")->number("race.wreckRadiusM", 0.0)));
     CHECK(sim.things().registry().get<Position>(mech).x == doctest::Approx(wreckX));
 
-    // X picks it up (the wreck is what X would lift), carries it, and lays it on the ground (never in a bed).
-    CHECK(carrier.pickable(me) == mech);
+    // X doesn't lift it; F (the carry command on the wreck) takes the core into the bag and the wreck stays where it lies.
+    CHECK(carrier.pickable(me) == kNoEntity);
+    CHECK(carrier.coreLootable(me) == mech);
     sim.submit(CarryPawnCommand{me, kNoEntity, false});
-    carrySteps(sim, carrier.liftSteps() + 2);
-    CARRY_REQUIRE(carrier.carrying(me) == mech);
-    CHECK(carrier.bedInReach(me) == kNoEntity);
-    for (int i = 0; i < 40; ++i) {
-        const Position& p = sim.things().registry().get<Position>(me);
-        sim.submit(DirectMoveCommand{me, p.x, p.y + 0.05f});
-        sim.step();
-    }
-    const Position walked = sim.things().registry().get<Position>(me);
-    CHECK(walked.y > stopped.y + 1.0f);  // carried, it no longer stands in the way
-    sim.submit(CarryPawnCommand{me, kNoEntity, true});
-    carrySteps(sim, carrier.laySteps() + 1);
+    sim.step();
     CHECK(carrier.carrying(me) == kNoEntity);
-    const Position& laid = sim.things().registry().get<Position>(mech);
-    CHECK(std::hypot(laid.x - walked.x, laid.y - walked.y) < 0.5f);
-    CHECK(sim.things().registry().get<Health>(mech).dead);
+    const entt::registry& reg = sim.things().registry();
+    const Gear& before = reg.get<Gear>(me);
+    const size_t bagBefore = before.inventory.size();
+    sim.submit(CarryPawnCommand{me, mech, false});
+    sim.step();
+    CHECK(carrier.carrying(me) == kNoEntity);
+    CHECK(reg.all_of<CoreTaken>(mech));
+    CHECK(sim.things().spawned(mech));
+    CHECK(reg.get<Position>(mech).x == doctest::Approx(wreckX));
+    const Gear& after = reg.get<Gear>(me);
+    CARRY_REQUIRE(after.inventory.size() == bagBefore + 1);
+    const Entity core = after.inventory.back();
+    CHECK(sim.defs().get(reg.get<Thing>(core).def).defName() == "MechCoreBreacher");
+    CHECK(sim.defs().get(reg.get<Thing>(core).def).number("stats.mass", 0.0) == doctest::Approx(15.0));
+    CHECK(carrier.coreLootable(me) == kNoEntity);
+    // Only once.
+    sim.submit(CarryPawnCommand{me, mech, false});
+    sim.step();
+    CHECK(reg.get<Gear>(me).inventory.size() == bagBefore + 1);
+    // The mark comes back from a save.
+    SaveLoadResult loaded = loadSim(saveSim(sim), carryDefs());
+    CARRY_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->things().registry().all_of<CoreTaken>(mech));
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
+TEST_CASE("Pawn carry: every machine has a core of 5 to 20 kg, and each core has a shred bill") {
+    const DefDatabase& defs = *carryDefs();
+    int machines = 0;
+    for (const DefId id : defs.idsOfKind("Things")) {
+        const Def& def = defs.get(id);
+        if (!def.flag("race.mechanical")) {
+            continue;
+        }
+        ++machines;
+        const Def* core = defs.find("Things", def.text("race.core"));
+        CHECK_MESSAGE(core != nullptr, def.defName());
+        if (core == nullptr) {
+            continue;
+        }
+        const double kg = core->number("stats.mass", 0.0);
+        CHECK(kg >= 5.0);
+        CHECK(kg <= 20.0);
+        const std::string tier = core->defName().substr(std::string("MechCore").size());
+        CHECK(defs.find("Recipes", "ShredMechCore" + tier) != nullptr);
+        CHECK(defs.find("Recipes", "SmashMechCore" + tier) != nullptr);
+    }
+    CHECK(machines >= 13);
+    // RimWorld's shred returns: a centurion-class machine 50 steel and 20 plasteel, a scyther-class one 15 steel.
+    const Def* big = defs.find("Recipes", "ShredMechCoreSuperheavy");
+    CARRY_REQUIRE(big != nullptr);
+    CHECK(big->number("products.Steel", 0.0) == doctest::Approx(50.0));
+    CHECK(big->number("products.Plasteel", 0.0) == doctest::Approx(20.0));
 }

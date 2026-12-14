@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11.
+Updated 2026-12-13.
 
 Realistic breaking (sneed, 2026-12-11; Unreal, art steps `break-inside-textures`, `breakables`; `breakage.md`):
 **every building now breaks like the real thing** instead of into grey blocks. Each model is split once, offline in
@@ -14,6 +14,68 @@ part's own colour, with sparks off metal and arcs off electronics. Walls break a
 planks off a timber frame, steel sheet. New buildings get the same by themselves (only new models are redone). New
 smoke test `breakage` pictures every model before and after a blast.
 
+Walls up to three storeys and item icons (sneed, 2026-12-13; sim, Unreal, icons; `construction.md` "Tall walls",
+`ui-layout.md` "Item icons"): with a wall in hand, **keys 1, 2, 3 set how many storeys it goes up** (3 m each). Storeys
+are built **from the bottom up**; a builder climbs onto the finished wall beside the next storey (or under it) and builds
+from its top, so a 3-high room is always finishable. **Every item now has an icon**: ChatGPT painted icons for all
+non-weapon items, and **weapons show a picture of their real model** (gun body and parts, seen from the side).
+
+Eight detailed decor props, batch 24 (sneed, 2026-12-13; data, art steps; `neon-assets.md` "Batch 24"): Neon high models
+of a **potted palm**, a **monstera** on a moss pole, a **long planter** of mixed tropical plants, a **floor vase** of dried
+pampas, a **computer desk** with two glowing screens, a **server rack** with status lights, a cluttered **coffee table**
+and a **side table with a valve radio**, all under Furniture. Not yet measured for solid shapes (`building.solid` false).
+
+Smaller bottom bar (sneed, 2026-12-13; Unreal): the bar's buttons and text are 15% smaller, the bar shrinks further by
+itself when its buttons still don't fit the screen's width, and the buttons sit flush on the screen's bottom edge.
+
+Three Neon models, batch 23 (sneed, 2026-12-12; data, art steps; `neon-assets.md` "Batch 23"): **machine cores** have
+their own model (an armoured capsule with a glowing cell and torn cables, sized by the machine), **the autodoor** has
+its own machine-made sliding leaf, and **the cooler** is a real in-wall unit whose fans spin while it runs.
+
+Clothes stay outside the body at bent joints (sneed, 2026-12-12; Unreal, art step `garments-fit`; `clothes-draw.md`
+"Bend shapes"): every MakeHuman garment gets **26 bend shapes** made in Blender (arm down, out, up, forward, across, back;
+thigh forward 45/90/120, out, back; elbow and knee bent, each side) that push the cloth back out where plain skinning sank
+it into the skin, and every pawn on screen blends them from its own joints each frame (`ColonySim/GarmentBends.h`). Works
+for every body type and garment; `Garments.Bends 0` turns it off to compare. PC compile and art steps passed; before/after pictures pending.
+
+Mechs re-rigged by Codex Astra 6.3 (sneed, 2026-12-12; tools `tools/codex_assets/rerig`, `codex-models.md` style briefs):
+the **juggernaut, sentinel and bastion** keep their look, bones and clip timing but get a real mechanical rig: **pistons
+that slide** (barrel and rod on their own bones, 14 to 30 pairs per machine), clean rigid parts, **closed sockets** where
+damaged parts fall off (plus a few more parts that can be knocked off), and **wreck pieces** that break at sensible
+joints. Astra worked from a brief per machine (made from `assets/animal_art.json`, so the game's wiring stays valid); it
+only ever runs as `gpt-6.3-astra` at medium effort and stops any run that starts on another model. They go into the game
+once the PC `mechs` smoke (now also checking the juggernaut's blows) passes in a test clone; the other 10 machines wait
+for sneed's go.
+
+Interior features and skyhull parts, batch 22 (sneed, 2026-12-11; sim, data, Unreal, art steps; `codex-models.md`
+"Batch 22"): **rugs** (woven, round, hall runner, grand) you walk on; **wall-mounted things** that need a wall behind them:
+wall lamp, wall torch, three **paintings** (art), curtains, wall clock, mirror; **ceiling lights** that need a roof or ceiling
+(chandelier, ceiling lamp); a **couch**, ottoman and grandfather clock. Paintings, couch, lamps, clocks and mirror are free
+photoreal Poly Haven models; the rugs, torch and curtains are Codex. For the late-game **skyhull** and orbital platform:
+pilot console, small and large chemfuel tanks, small thruster, vac barrier, oxygen pump, lift field extender, signal jammer,
+lift anchor, orbital scanner (Codex) and the moving **lift engine** and **large thruster** (Neon), with lift panels, lift core
+and voidstone, four research projects; they are built and stand there, flying is not simulated yet.
+
+Creator: MetaHuman faces on, still skull, tank back, pubic line, pigtails, all hairs (sneed, 2026-12-10; Unreal, art
+steps `creator-bodies`, `garments-fit`, `hair-grow`; `faces-mocap.md`, `clothes-draw.md`, `makehuman.md`,
+`hair-physics.md`): **MetaHuman face shapes are on for every new person** (the tick box still goes back to the old
+ones). **Surprised no longer lifts the skull out through the hair**: no face expression moves the hair-covered scalp
+(old or MetaHuman shapes). **13 more MetaHuman faces** in the viewer (furious, terrified, joyful, grieving, astonished,
+laughing, smiling, smirking, kiss, scowling, disgusted, sceptical, wincing). **The tank top's back no longer shows
+holes through the body**: the skin hidden under clothes now always stops 3 cm short of any cloth edge (5 cm at the
+shoulders), on every garment and body. **The pubic patch's top is a clean line** (no strays above it). **Pigtails have
+no bangs or locks on the face**, and **every MetaHuman hair is offered to women and men**.
+
+Minigun aim and grip, mech cores, shields, mace heavy (sneed, 2026-12-10; sim, data, Unreal; `souls-combat.md`,
+`monsters.md` "Wrecks", `weapon-hold.md`): **dual wielding is out of the game for now** (the code stays, switched off);
+**raiders and battle fighters holding a one-hand melee weapon carry a shield** (wood for tribes, steel otherwise). **"Not
+ready to swing yet" and its block/fire/throw cousins no longer show.** **Minigun**: the crosshair now finds machines and
+animals (it only saw people, so close shots passed beside a mech), the burst no longer climbs, and tracers stay on screen
+for a moment even at 4 m. **Its left hand holds the side handle** (the one under the front) instead of the top carry
+handle. **Machines are no longer carried**: F on a dead machine takes out its core (5-20 kg by size; the wreck stays),
+and a core is shredded at the machining table or smashed at a crafting spot for RimWorld's steel and plasteel. **The
+one-hand heavy (mace) is real motion capture** (a horizontal axe swing where the free arm swings with the body) instead
+of the hand-keyed clip. Waiting on PC pictures before merging.
 Animal orders, pictures, field butchering, ragdolls (sneed, 2026-12-10; sim, data, Unreal, art step `animal-ragdolls`;
 `hunting.md` "Butchering in the field", `animal-life.md` "Carcasses, pictures and orders"): **click an animal and its orders
 show as icon tiles** (Tame, Hunt on wild ones, Slaughter on tame ones, Butcher on dead ones). **The Wildlife and Animals

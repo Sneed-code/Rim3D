@@ -15,6 +15,7 @@
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
+#include "ColonySim/GarmentBends.h"
 #include "AnimationRuntime.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/DecalComponent.h"
@@ -2390,6 +2391,164 @@ void ASimPawnActor::SyncGarmentMorphs()
 				Garment->SetMorphTarget(Morph.Key, Morph.Value, false);
 			}
 		}
+	}
+	GarmentBendWeights.Reset();  // cleared with the rest: UpdateGarmentBends sets them again
+}
+
+namespace
+{
+// The joints GarmentBends.h reads, in BendJoints order, then the chest and the pelvis (for their rotations).
+const TCHAR* const PawnBendBoneNames[] = {TEXT("pelvis"), TEXT("neck_01"), TEXT("thigh_l"), TEXT("thigh_r"), TEXT("calf_l"),
+	TEXT("calf_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("ball_l"), TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"),
+	TEXT("lowerarm_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("spine_03")};
+constexpr int32 PawnBendJointCount = 15;
+constexpr int32 PawnBendChest = 15;
+constexpr int32 PawnBendPelvis = 0;
+
+colony::BendVec PawnBendVec(const FVector& V)
+{
+	return {static_cast<float>(V.X), static_cast<float>(V.Y), static_cast<float>(V.Z)};
+}
+
+std::array<float, 9> PawnBendMatrix(const FQuat& Q)
+{
+	// Row-major 3x3 with out = m * v: column k is the rotated axis k.
+	const FVector X = Q.RotateVector(FVector::XAxisVector);
+	const FVector Y = Q.RotateVector(FVector::YAxisVector);
+	const FVector Z = Q.RotateVector(FVector::ZAxisVector);
+	return {static_cast<float>(X.X), static_cast<float>(Y.X), static_cast<float>(Z.X), static_cast<float>(X.Y), static_cast<float>(Y.Y),
+		static_cast<float>(Z.Y), static_cast<float>(X.Z), static_cast<float>(Y.Z), static_cast<float>(Z.Z)};
+}
+
+colony::BendJoints PawnBendJoints(TConstArrayView<FVector> Pos)
+{
+	colony::BendJoints J;
+	colony::BendVec* const Slots[] = {&J.pelvis, &J.neck, &J.thighL, &J.thighR, &J.calfL, &J.calfR, &J.footL, &J.footR, &J.ballL,
+		&J.upperarmL, &J.upperarmR, &J.lowerarmL, &J.lowerarmR, &J.handL, &J.handR};
+	for (int32 I = 0; I < PawnBendJointCount; ++I)
+	{
+		*Slots[I] = PawnBendVec(Pos[I]);
+	}
+	return J;
+}
+
+const TArray<FName>& PawnBendMorphNames()
+{
+	static const TArray<FName> Names = []
+	{
+		TArray<FName> Out;
+		char Buf[64];
+		for (int32 I = 0; I < colony::bends::kMorphCount; ++I)
+		{
+			colony::bends::morphName(I, Buf, sizeof(Buf));
+			Out.Add(FName(UTF8_TO_TCHAR(Buf)));
+		}
+		return Out;
+	}();
+	return Names;
+}
+
+TAutoConsoleVariable<int32> CVarGarmentBends(TEXT("Garments.Bends"), 1,
+	TEXT("1: worn MakeHuman garments take their bend shapes from the pawn's joints (cloth stays outside the skin at bent elbows, ")
+	TEXT("shoulders, hips and knees). 0: off (plain skinning)."));
+}
+
+void ASimPawnActor::UpdateGarmentBends()
+{
+	if (!MakeHumanMesh || WornMeshes.IsEmpty())
+	{
+		return;
+	}
+	const bool bOn = CVarGarmentBends.GetValueOnGameThread() != 0;
+	if (!bOn && GarmentBendWeights.IsEmpty())
+	{
+		return;
+	}
+	const USkeletalMesh* BodyMesh = MakeHumanMesh->GetSkeletalMeshAsset();
+	if (!BodyMesh)
+	{
+		return;
+	}
+	if (GarmentBendRestMesh.Get() != BodyMesh)
+	{
+		// The rest pose (the bind pose the garments were made on), once per body mesh.
+		GarmentBendRestMesh = BodyMesh;
+		GarmentBendBones.Reset();
+		GarmentBendRestPos.Reset();
+		const FReferenceSkeleton& Ref = BodyMesh->GetRefSkeleton();
+		for (const TCHAR* Name : PawnBendBoneNames)
+		{
+			const int32 Index = Ref.FindBoneIndex(Name);
+			if (Index == INDEX_NONE)
+			{
+				GarmentBendBones.Reset();
+				return;  // not a MakeHuman rig: no bends
+			}
+			GarmentBendBones.Add(Index);
+			GarmentBendRestPos.Add(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Index).GetLocation());
+		}
+		GarmentBendRestChest = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, GarmentBendBones[PawnBendChest]).GetRotation();
+		GarmentBendRestPelvis = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, GarmentBendBones[PawnBendPelvis]).GetRotation();
+	}
+	if (GarmentBendBones.Num() != static_cast<int32>(UE_ARRAY_COUNT(PawnBendBoneNames)))
+	{
+		return;
+	}
+	std::array<float, colony::bends::kMorphCount> Weights{};
+	const TArray<FTransform>& Pose = MakeHumanMesh->GetComponentSpaceTransforms();
+	// Only pawns on screen; one that just left the screen keeps its last weights (cheap to leave).
+	int32 Highest = 0;
+	for (const int32 Index : GarmentBendBones)
+	{
+		Highest = FMath::Max(Highest, Index);
+	}
+	if (bOn && Pose.Num() > Highest && MakeHumanMesh->WasRecentlyRendered(0.25f))
+	{
+		TArray<FVector, TInlineAllocator<16>> Now;
+		for (const int32 Index : GarmentBendBones)
+		{
+			Now.Add(Pose[Index].GetLocation());
+		}
+		colony::BendJoints Rest = PawnBendJoints(GarmentBendRestPos);
+		colony::BendJoints Cur = PawnBendJoints(Now);
+		Cur.chest = PawnBendMatrix(Pose[GarmentBendBones[PawnBendChest]].GetRotation() * GarmentBendRestChest.Inverse());
+		Cur.pelvisRot = PawnBendMatrix(Pose[GarmentBendBones[PawnBendPelvis]].GetRotation() * GarmentBendRestPelvis.Inverse());
+		const colony::bends::Frame Frame = colony::bends::restFrame(Rest);
+		Weights = colony::bends::weights(colony::bends::features(Cur, Frame), colony::bends::features(Rest, Frame));
+	}
+	else if (bOn)
+	{
+		return;
+	}
+	// Set only what changed by more than a hair (each change re-uploads the garment's morphs).
+	bool bChanged = GarmentBendWeights.Num() != colony::bends::kMorphCount;
+	for (int32 I = 0; !bChanged && I < colony::bends::kMorphCount; ++I)
+	{
+		bChanged = FMath::Abs(GarmentBendWeights[I] - Weights[static_cast<size_t>(I)]) > 0.01f;
+	}
+	if (!bChanged)
+	{
+		return;
+	}
+	GarmentBendWeights.SetNum(colony::bends::kMorphCount);
+	const TArray<FName>& Names = PawnBendMorphNames();
+	for (UMeshComponent* Mesh : WornMeshes)
+	{
+		if (USkeletalMeshComponent* Garment = Cast<USkeletalMeshComponent>(Mesh))
+		{
+			for (int32 I = 0; I < colony::bends::kMorphCount; ++I)
+			{
+				Garment->SetMorphTarget(Names[I], Weights[static_cast<size_t>(I)], false);
+			}
+		}
+	}
+	for (int32 I = 0; I < colony::bends::kMorphCount; ++I)
+	{
+		GarmentBendWeights[I] = Weights[static_cast<size_t>(I)];
+	}
+	if (!bOn)
+	{
+		GarmentBendWeights.Reset();  // all set to 0 once: nothing more to do while off
 	}
 }
 

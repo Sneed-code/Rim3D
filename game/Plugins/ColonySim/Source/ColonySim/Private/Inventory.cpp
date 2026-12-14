@@ -4,6 +4,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 
@@ -71,6 +72,33 @@ bool Sim::takeIntoBag(Entity pawn, Entity item, int count, std::string& error) {
     if (taken != kNoEntity) {
         gear.inventory.push_back(taken);
         reg.emplace_or_replace<EquippedBy>(taken, EquippedBy{pawn});
+    }
+    return true;
+}
+
+bool Sim::lootCore(Entity pawn, Entity wreck, std::string& error) {
+    entt::registry& reg = things_->registry();
+    if (!things_->spawned(pawn) || !reg.all_of<PlayerControl>(pawn)) {
+        error = "that pawn isn't under direct control";
+        return false;
+    }
+    if (health_->incapacitated(pawn)) {
+        error = "that colonist is downed or dead";
+        return false;
+    }
+    DefId core;
+    if (!pawnCarrier_->canLootCore(pawn, wreck, core, error)) {
+        return false;
+    }
+    const Entity item = things_->spawn(core, cellOf(reg.get<Position>(pawn)));
+    if (item == kNoEntity) {
+        error = "there is no room for its core";
+        return false;
+    }
+    reg.emplace_or_replace<CoreTaken>(wreck);
+    std::string full;
+    if (!takeIntoBag(pawn, item, 0, full)) {
+        // Too heavy for the bag next to the rest: it lies at the pawn's feet to haul.
     }
     return true;
 }

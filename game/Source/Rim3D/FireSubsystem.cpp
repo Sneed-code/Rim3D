@@ -303,6 +303,7 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 		Lamp.RadiusCm = Light.radius * 100.0f;
 		Lamp.Seed = static_cast<float>(FireHash(Light.cell.x, Light.cell.y) & 1023u) / 1023.0f;
 		float LiftM = 1.0f;
+		FVector2D BackCells = FVector2D::ZeroVector;  // a wall-mounted lamp's light and flame sit at its wall, not mid-cell
 		if (Registry.valid(Light.building))
 		{
 			if (const colony::Thing* Thing = Registry.try_get<colony::Thing>(Light.building); Thing && Thing->def.valid() && Thing->def.value < Defs.size())
@@ -312,6 +313,21 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 				LiftM = static_cast<float>(Def.number("glower.lift", 1.0));
 				// Fuel lamps (campfire, torch) flicker; with a `visual.flame` they have flames.
 				Lamp.bFlicker = Def.has("fuel");
+				// `glower.back` (batch 22): metres from the cell's middle towards the building's back (its wall), turned with it.
+				const float BackM = static_cast<float>(Def.number("glower.back", 0.0));
+				if (BackM != 0.0f)
+				{
+					if (const colony::Footprint* Foot = Registry.try_get<colony::Footprint>(Light.building))
+					{
+						switch (Foot->rotation)
+						{
+							case colony::Rot4::North: BackCells = FVector2D(0.0, -BackM); break;
+							case colony::Rot4::South: BackCells = FVector2D(0.0, BackM); break;
+							case colony::Rot4::East: BackCells = FVector2D(-BackM, 0.0); break;
+							case colony::Rot4::West: BackCells = FVector2D(BackM, 0.0); break;
+						}
+					}
+				}
 				if (Def.has("visual.flame"))
 				{
 					Lamp.FlameLiftCm = static_cast<float>(Def.number("visual.flame.lift", 0.2)) * 100.0f;
@@ -321,7 +337,7 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 				}
 			}
 		}
-		const FVector Ground = Source.SimToWorld(Light.cell.x + 0.5f, Light.cell.y + 0.5f, Light.cell.level);
+		const FVector Ground = Source.SimToWorld(Light.cell.x + 0.5f + static_cast<float>(BackCells.X), Light.cell.y + 0.5f + static_cast<float>(BackCells.Y), Light.cell.level);
 		Lamp.Position = Ground + FVector(0.0, 0.0, LiftM * 100.0);
 		Lamp.FlamePosition = Ground + FVector(0.0, 0.0, Lamp.FlameLiftCm);
 		Lamps.Add(Lamp);

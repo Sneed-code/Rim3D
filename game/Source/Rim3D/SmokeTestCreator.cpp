@@ -2652,11 +2652,10 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						int32 Shown = 0;
 						for (int32 h = 0; h < CreatorHairStyleCount; ++h)
 						{
-							// Only the styles of this person's sex (and bald).
+							// Every style the base can draw (sneed 2026-12-10: all the MetaHuman hairs for everyone).
 							const ASimPawnActor* Pawn = Pawns->FindPawn(P.Thing);
-							if (!CreatorHairFits(CreatorHairStyles[h], P.bFemale) ||
-								(CreatorHairStyles[h].Wigs && Pawn && Pawn->GetMakeHumanMesh() &&
-									CreatorHairWig(CreatorHairStyles[h], Pawn->GetMakeHumanMesh()->GetMaterialSlotNames()).IsEmpty()))
+							if (CreatorHairStyles[h].Wigs && Pawn && Pawn->GetMakeHumanMesh() &&
+								CreatorHairWig(CreatorHairStyles[h], Pawn->GetMakeHumanMesh()->GetMaterialSlotNames()).IsEmpty())
 							{
 								continue;
 							}
@@ -2965,7 +2964,10 @@ namespace
 		}
 		P.bMhEyes = Look.Get(TEXT("mhEyes"), 0.0f) > 0.5f;
 		P.bMhFace = Look.Get(TEXT("mhFace"), 0.0f) > 0.5f;
-		P.bMhShapes = Look.Get(TEXT("mhShapes"), 0.0f) > 0.5f;
+		// On unless unticked (sneed 2026-12-10: "i like the metahuman shapes expressions these are now on by default and
+		// used for all pawns spawned from now on keep old stuff"): a look without the key (every new person, random or
+		// made) gets MetaHuman's face shapes; an explicit 0 keeps the old faceunits shapes.
+		P.bMhShapes = Look.Get(TEXT("mhShapes"), 1.0f) > 0.5f;
 		switch (FMath::RoundToInt(Look.Get(TEXT("pubic"), 0.0f)))  // none unless picked (sneed 2026-11-26: "default the pubic hair as off")
 		{
 		case 0: P.Pubic = 0; break;
@@ -3193,7 +3195,16 @@ namespace
 	};
 	const FCreatorMhEmotion CreatorMhEmotions[] = {{TEXT("Calm (MetaHuman)"), TEXT("mh_neutral")}, {TEXT("Angry (MetaHuman)"), TEXT("mh_anger")},
 		{TEXT("Afraid (MetaHuman)"), TEXT("mh_fear")}, {TEXT("Happy (MetaHuman)"), TEXT("mh_happiness")}, {TEXT("Sad (MetaHuman)"), TEXT("mh_sadness")},
-		{TEXT("Surprised (MetaHuman)"), TEXT("mh_surprise")}};
+		{TEXT("Surprised (MetaHuman)"), TEXT("mh_surprise")},
+		// Held poses from MetaHuman's own peak poses and face range-of-motion take (sneed 2026-12-10: "got more emotions from
+		// metahuman you can add?"; tools/makehuman/mh_expressions.py HELD).
+		{TEXT("Furious (MetaHuman)"), TEXT("mh_fury")}, {TEXT("Terrified (MetaHuman)"), TEXT("mh_terror")},
+		{TEXT("Joyful (MetaHuman)"), TEXT("mh_joy")}, {TEXT("Grieving (MetaHuman)"), TEXT("mh_grief")},
+		{TEXT("Astonished (MetaHuman)"), TEXT("mh_astonished")}, {TEXT("Laughing (MetaHuman)"), TEXT("mh_laugh")},
+		{TEXT("Smiling (MetaHuman)"), TEXT("mh_smile")}, {TEXT("Smirking (MetaHuman)"), TEXT("mh_smirk")},
+		{TEXT("Kiss (MetaHuman)"), TEXT("mh_kiss")}, {TEXT("Scowling (MetaHuman)"), TEXT("mh_scowl")},
+		{TEXT("Disgusted (MetaHuman)"), TEXT("mh_disgust")}, {TEXT("Sceptical (MetaHuman)"), TEXT("mh_sceptical")},
+		{TEXT("Wincing (MetaHuman)"), TEXT("mh_wince")}};
 	TArray<int32> CreatorMhViewerList()
 	{
 		TArray<int32> Out;
@@ -3406,11 +3417,8 @@ bool CreatorPeople::HasHairStyle(int32 Index, const ASimPawnActor& Pawn)
 	{
 		return !Style.Wigs;
 	}
-	// Women's styles on women, men's on men (the base tells which), and a far-off hair mesh the base has.
-	const bool bFemale = Mesh->GetSkeletalMeshAsset() && Mesh->GetSkeletalMeshAsset()->GetName().Contains(TEXT("Female"));
-	if (!CreatorHairFits(Style, bFemale))
-	{
-		return false;
-	}
+	// Every style for everyone the player makes (sneed 2026-12-10: "just add all the metahuman hairs": the men's MetaHuman
+	// cuts were hidden from women and the women's from men; every groom is grown on both bases). Random people still
+	// get the styles of their sex (CreatorHairFits in the random pick). Only a far-off hair mesh the base has is needed.
 	return !Style.Wigs || !CreatorHairWig(Style, Mesh->GetMaterialSlotNames()).IsEmpty();
 }

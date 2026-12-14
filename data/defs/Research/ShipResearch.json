@@ -29,7 +29,8 @@
   ],
   "benchTier": 2,
   "unlocks": {
-   "Things": ["CryptosleepCasket", 
+   "Things": [
+    "CryptosleepCasket",
     "ShipCryptosleepCasket"
    ]
   },
@@ -90,6 +91,95 @@
     "ShipComputerCore"
    ]
   },
+  "unverified": [
+   "baseCost",
+   "prerequisites"
+  ]
+ },
+ {
+  "defName": "LiftTechBasic",
+  "label": "basic lift tech",
+  "techLevel": "Spacer",
+  "baseCost": 3000,
+  "prerequisites": [
+   "Fabrication"
+  ],
+  "benchTier": 2,
+  "unlocks": {
+   "Things": [
+    "PilotConsole",
+    "ChemfuelTankSmall",
+    "ThrusterSmall",
+    "LiftFieldExtender",
+    "LiftAnchor"
+   ]
+  },
+  "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
+  "unverified": [
+   "baseCost",
+   "prerequisites"
+  ]
+ },
+ {
+  "defName": "LiftTechStandard",
+  "label": "standard lift tech",
+  "techLevel": "Spacer",
+  "baseCost": 4000,
+  "prerequisites": [
+   "LiftTechBasic"
+  ],
+  "benchTier": 2,
+  "unlocks": {
+   "Things": [
+    "ChemfuelTankLarge",
+    "ThrusterLarge",
+    "SignalJammer",
+    "LiftEngine"
+   ]
+  },
+  "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
+  "unverified": [
+   "baseCost",
+   "prerequisites"
+  ]
+ },
+ {
+  "defName": "LiftTechAdvanced",
+  "label": "advanced lift tech",
+  "techLevel": "Spacer",
+  "baseCost": 5000,
+  "prerequisites": [
+   "LiftTechStandard"
+  ],
+  "benchTier": 2,
+  "unlocks": {
+   "Recipes": [
+    "MakeLiftPanel"
+   ]
+  },
+  "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
+  "unverified": [
+   "baseCost",
+   "prerequisites"
+  ]
+ },
+ {
+  "defName": "OrbitalTech",
+  "label": "orbital tech",
+  "techLevel": "Spacer",
+  "baseCost": 4000,
+  "prerequisites": [
+   "LiftTechBasic"
+  ],
+  "benchTier": 2,
+  "unlocks": {
+   "Things": [
+    "VacBarrier",
+    "OxygenPump",
+    "OrbitalScanner"
+   ]
+  },
+  "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
   "unverified": [
    "baseCost",
    "prerequisites"

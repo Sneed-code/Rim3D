@@ -73,6 +73,15 @@
       "reinstall": "\"C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\" game\\Rim3D.uproject -run=FightMaterials -unattended -nosplash -nullrhi"
     },
     {
+      "name": "Photoreal decor (Poly Haven)",
+      "source": "https://polyhaven.com, models listed in assets/polyhaven_models.json (fancy_picture_frame_01/02, hanging_picture_frame_03, sofa_02, Ottoman_01, Chandelier_01, hanging_industrial_lamp, industrial_wall_lamp, vintage_grandfather_clock_01, wall_clock, ornate_mirror_01), 2k glTF downloaded and turned into GLBs by tools/polyhaven_models.py",
+      "licence": "CC0 (public domain)",
+      "version": "as downloaded 2026-12-11",
+      "installedTo": "sneed's Rim3D_Codex folder (<name>/<name>.glb), then assets/raw/codex/<name>/ and game/Content/Rim3D/Generated/Buildings/<name>/ by the codex-models and codex-art steps (none in Git)",
+      "usedFor": "batch 22 interior decor: three paintings, couch, ottoman, chandelier, ceiling lamp, wall lamp, grandfather clock, wall clock, wall mirror (docs/design/codex-models.md \"Batch 22\")",
+      "reinstall": "python tools/polyhaven_models.py <Rim3D_Codex folder>, then python tools/update.py"
+    },
+    {
       "name": "Placeholder art (Poly Haven)",
       "source": "https://polyhaven.com, models listed in assets/placeholder_art.json, 1k glTF downloaded by tools/placeholder_art.py",
       "licence": "CC0 (public domain)",

@@ -548,6 +548,7 @@ struct SaveEntity {
     std::optional<SaveMark> toppledWasOn;        // section "topple": switched on when it fell
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
     std::optional<SaveMark> unowned;             // section "owners": not the colony's building
+    std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
     std::optional<MagnetFlung> magnetFlung;      // section "magnet": a flung thing in the air (it comes down on load)
     std::optional<SaveMark> magnetAdapted;       // section "magnet": a machine the gauntlets can't stun again
@@ -4803,6 +4804,9 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "forbidden", e, &SaveEntity::forbidden, [&](SaveMark&) {});
         saveParts(ar, "haulMarked", e, &SaveEntity::haulMarked, [&](SaveMark&) {});
     });
+    ar.section("cores", 1, [&] {  // dead machines whose core was taken (sneed 2026-12-10, PawnCarry.h CoreTaken)
+        saveParts(ar, "coreTaken", e, &SaveEntity::coreTaken, [&](SaveMark&) {});
+    });
     ar.section("topple", 1, [&] {  // knocked-over buildings (docs/design/solids.md "Knocked over")
         saveParts(ar, "toppled", e, &SaveEntity::toppled, [&](Toppled& t) {
             ar.value("nx", t.nx);
@@ -5100,6 +5104,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<Unowned>(e)) {
         out.unowned = SaveMark{};
+    }
+    if (reg.all_of<CoreTaken>(e)) {
+        out.coreTaken = SaveMark{};
     }
     if (const MagnetHold* hold = reg.try_get<MagnetHold>(e)) {
         out.magnetHold = *hold;
@@ -5614,6 +5621,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.unowned) {
         reg.emplace<Unowned>(entity);
+    }
+    if (e.coreTaken) {
+        reg.emplace<CoreTaken>(entity);
     }
     if (e.magnetHold) {
         reg.emplace<MagnetHold>(entity, *e.magnetHold);

@@ -416,9 +416,9 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 			}
 			B->Submit(colony::LevelEarthCommand{colony::CellRect{State->Room.x, State->Room.y, RoomW, RoomH, 0}, FMath::RoundToInt32(Sum / Corners * 100.0f)});
 		}
-		const auto Place = [&](const char* Def, const char* Stuff, int32 DX, int32 DY)
+		const auto Place = [&](const char* Def, const char* Stuff, int32 DX, int32 DY, colony::Rot4 Rot = colony::Rot4::North)
 		{
-			B->Submit(colony::PlaceBlueprintCommand{Def, Stuff, Cell(DX, DY), colony::Rot4::North});
+			B->Submit(colony::PlaceBlueprintCommand{Def, Stuff, Cell(DX, DY), Rot});
 			++State->Expected;
 		};
 		for (int32 X = 0; X < RoomW; ++X)
@@ -435,7 +435,7 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 		Place("Door", "Steel", 3, 0);
 		Place("Bed", "WoodLog", 4, 1);
 		Place("Table2x2", "WoodLog", 1, 1);
-		Place("FueledStove", "", 1, 3);
+		Place("FueledStove", "", 2, 3, colony::Rot4::South); // faces into the room: work spot (3, 2), not the north wall
 		B->SetSpeed(0);
 		B->StepOnce();
 		LookAt(Cell(RoomW / 2, RoomH / 2), 14.0, 60.0, 50.0, 0.0, 0.0f, 0.5f);
@@ -940,6 +940,79 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Topple));
+
+	// 7d. Batch 22 (docs/design/codex-models.md "Batch 22"): wall-mounted decor hung on the room's north and east walls
+	// from inside, the rugs, couch and ceiling lights in the open, and the skyhull and orbital parts in a row (the Neon lift
+	// engine and large thruster move). Spawned built; each model is checked to be drawn as its own mesh.
+	const auto Batch22Phase = [=, this](const TCHAR* Name, TArray<TPair<FString, TPair<FIntPoint, colony::Rot4>>> Things, FIntPoint LookCell, double Distance, double Yaw, double Pitch)
+	{
+		FPhase Phase;
+		Phase.Name = Name;
+		Phase.WarmupSeconds = 3.0f;
+		Phase.MeasureSeconds = 1.0f;
+		Phase.Setup = [=, this]()
+		{
+			USimSubsystem* B = Bridge();
+			UBuildingSubsystem* Buildings = Drawn();
+			if (!B || !Buildings || !State->bRoomFound)
+			{
+				return;
+			}
+			for (const TPair<FString, TPair<FIntPoint, colony::Rot4>>& Thing : Things)
+			{
+				colony::SpawnThingCommand Spawn{TCHAR_TO_UTF8(*Thing.Key), Cell(Thing.Value.Key.X, Thing.Value.Key.Y), 1};
+				Spawn.rot = Thing.Value.Value;
+				B->Submit(Spawn);
+			}
+			B->StepOnce();
+			Buildings->Refresh();
+			LookAt(Cell(LookCell.X, LookCell.Y), Distance, Yaw, Pitch, 0.0, 0.0f, 0.5f);
+		};
+		Phase.Verify = [=, this]()
+		{
+			const colony::Sim* Sim = SimOf();
+			if (!Sim)
+			{
+				return;
+			}
+			TArray<FString> Missing;
+			for (const TPair<FString, TPair<FIntPoint, colony::Rot4>>& Thing : Things)
+			{
+				const std::string Path = Sim->defs().get(Sim->defs().idOf("Things", TCHAR_TO_UTF8(*Thing.Key))).text("visual.mesh");
+				if (Path.empty() || !LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str())))
+				{
+					Missing.Add(Thing.Key);
+				}
+			}
+			Notes.Add(FString::Printf(TEXT("%s: %d things, models missing: %s"), Name, Things.Num(), Missing.Num() ? *FString::Join(Missing, TEXT(", ")) : TEXT("none")));
+			if (Missing.Num() > 0)
+			{
+				Fail(FString::Printf(TEXT("%s: no model for %s"), Name, *FString::Join(Missing, TEXT(", "))));
+			}
+		};
+		return Phase;
+	};
+	using FB22 = TPair<FString, TPair<FIntPoint, colony::Rot4>>;
+	const auto B22 = [](const TCHAR* Def, int32 X, int32 Y, colony::Rot4 Rot = colony::Rot4::North) { return FB22(Def, TPair<FIntPoint, colony::Rot4>(FIntPoint(X, Y), Rot)); };
+	Phases.Add(Batch22Phase(TEXT("buildings_b22_walls"),
+		{B22(TEXT("PaintingFancyA"), 1, RoomH - 2, colony::Rot4::South), B22(TEXT("WallLamp"), 2, RoomH - 2, colony::Rot4::South),
+		 B22(TEXT("PaintingFancyB"), 3, RoomH - 2, colony::Rot4::South), B22(TEXT("Curtains"), 4, RoomH - 2, colony::Rot4::South),
+		 B22(TEXT("WallMirror"), RoomW - 2, 1, colony::Rot4::West), B22(TEXT("WallTorchLamp"), RoomW - 2, 2, colony::Rot4::West)},
+		FIntPoint(RoomW / 2, RoomH / 2), 7.0, 250.0, 25.0));
+	Phases.Add(Batch22Phase(TEXT("buildings_b22_decor"),
+		{B22(TEXT("RugWoven"), 0, RoomH + 7), B22(TEXT("RugRound"), 3, RoomH + 7), B22(TEXT("RugRunner"), 6, RoomH + 7), B22(TEXT("RugLarge"), 8, RoomH + 7),
+		 B22(TEXT("Couch"), 0, RoomH + 11), B22(TEXT("Ottoman"), 3, RoomH + 11), B22(TEXT("GrandfatherClock"), 5, RoomH + 11),
+		 B22(TEXT("Chandelier"), 7, RoomH + 11), B22(TEXT("CeilingLamp"), 9, RoomH + 11), B22(TEXT("PaintingHangingC"), 11, RoomH + 11),
+		 B22(TEXT("WallClock"), 12, RoomH + 11), B22(TEXT("OxygenPump"), 13, RoomH + 11)},
+		FIntPoint(6, RoomH + 9), 13.0, 200.0, 40.0));
+	Phases.Add(Batch22Phase(TEXT("buildings_b22_skyhull"),
+		{B22(TEXT("LiftEngine"), 0, RoomH + 15), B22(TEXT("ThrusterLarge"), 4, RoomH + 15), B22(TEXT("PilotConsole"), 7, RoomH + 15),
+		 B22(TEXT("ChemfuelTankSmall"), 10, RoomH + 15), B22(TEXT("ChemfuelTankLarge"), 13, RoomH + 15), B22(TEXT("ThrusterSmall"), 17, RoomH + 15),
+		 B22(TEXT("VacBarrier"), 19, RoomH + 15), B22(TEXT("LiftFieldExtender"), 21, RoomH + 15), B22(TEXT("SignalJammer"), 0, RoomH + 20),
+		 B22(TEXT("LiftAnchor"), 3, RoomH + 20), B22(TEXT("OrbitalScanner"), 8, RoomH + 20), B22(TEXT("LiftPanel"), 11, RoomH + 20),
+		 B22(TEXT("LiftCore"), 12, RoomH + 20), B22(TEXT("BlocksVoidstone"), 13, RoomH + 20), B22(TEXT("ChunkVoidstone"), 14, RoomH + 20)},
+		FIntPoint(9, RoomH + 18), 20.0, 200.0, 35.0));
+	Phases.Add(Batch22Phase(TEXT("buildings_b22_engine"), {}, FIntPoint(1, RoomH + 16), 7.0, 220.0, 25.0));
 
 	// 8. A new sim wipes the picture.
 	FPhase Fresh;

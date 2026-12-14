@@ -25,7 +25,7 @@ Defs in `data/defs/Things/Shields.json`.
 - **Hands**: a weapon with `twoHanded` (every rifle, shotgun, SMG, LMG and minigun, every bow, the launchers, the
   longsword and the monosword) slings the shield on the back. Slung, it still weighs but neither protects nor blocks,
   and the AI doesn't pick up a shield while it holds one. Switching to a one-handed weapon (pistols, knife, club, mace,
-  spear, gladius, axes, pila) brings it back to the arm. The game has no dual wielding yet; it will count as two-handed.
+  spear, gladius, axes, pila) brings it back to the arm. Dual wielding is switched off (sneed 2026-12-10). Raiders and battle fighters with a one-hand melee weapon and no shield get a medium shield (wood for neolithic factions, steel otherwise; `giveDefaultShield`).
 
 | Material (block, kg factor) | Small | Medium | Tower |
 | --- | --- | --- | --- |

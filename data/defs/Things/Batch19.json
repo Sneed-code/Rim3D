@@ -250,7 +250,7 @@
   },
   "race": {
    "intelligence": "Mechanoid",
-   "mechanical": true,
+   "mechanical": true, "core": "MechCoreMedium",
    "body": "QuadrupedAnimal",
    "hitboxes": "SeraphHitboxes",
    "bodyRadiusM": 0.65,

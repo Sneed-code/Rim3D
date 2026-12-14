@@ -156,7 +156,9 @@ a few on the scrotum and a thin trail up. The layout (triangle and barycentric p
 Live controls: each hair carries a random number (texture U) and how far out it grows (V); `M_MH_PubicHair` cuts
 hairs out by the pawn's density (custom primitive data 4: even thinning) and coverage (5: edges and the top go
 first), and the `PubicShort` and `PubicStraight` morphs trim and straighten them. The female top edge arches (highest
-on the middle line); the male trail is gone (body hair later). The creator's "Jiggle" box turns the soft-tissue
+on the middle line) and is a clean line (sneed 2026-12-10, a band of strays outlined in red: "remove the area in red to
+smooth it"): the old patch's thinned top band (a quarter density over its top 12%) is gone and every hair's root is
+checked against the line (`_pubic_female_top`); hairs grew up to 2 cm over it from big triangles whose middle was under it; the male trail is gone (body hair later). The creator's "Jiggle" box turns the soft-tissue
 springs off (`UMakeHumanAnimInstance::SetSoftTissueEnabled`), keeping breasts, buttocks and genitals still. "Shaved (stubble)" is the `PubicStubble` morph (hairs cut to
 a few millimetres, straight); coverage shrinks the patch evenly towards its middle and bottom (no per-hair jitter).
 

@@ -105,6 +105,14 @@ one bit (up to 31) in a per-base cover texture on the body's UVs (`T_MHG_<Base>_
 filtering). The garment keeps its bit as `UGarmentCoverData`. While worn, the pawn sets the bits on the body (custom
 data 30 low 16, 31 high 16) and the skin material (masked) clips the skin where a worn bit is set.
 
+**Never up to a cloth edge (sneed 2026-12-10, the fourth time: holes through the back of a tank top inside its back
+neckline and behind the armpits).** The rays out of the upper back meet the straps and the neckline's edge from inside
+(the 10 cm reach), so the skin was marked covered right up to where the cloth ends and past it under the straps; the
+1.5 cm erosion only measures to skin no ray covered, and there was none near. Once the arms came down and the cloth slid,
+the hidden skin was in plain view: you saw through the body. `_clear_cloth_edges` now uncovers every skin vertex within
+3 cm of any open edge of the garment (neckline, armholes, hem, cuffs; 5 cm on the shoulders and armpits), for every
+garment on every body, so hidden skin always stops short of the cloth. Art step `garments-fit` reruns.
+
 The crotch (genitals, pubic area and inner thighs: a box round the crotch plus the `genital` vertex group) stands out
 past trousers fitted to the basemesh, so it has its own bit, 31, set whenever a piece with `bCoversCrotch` is drawn.
 Pubic hair (its own
@@ -160,6 +168,33 @@ before the garments are exported) gives each garment point within 3 cm of the sk
 at most 8 bones a point (`skin_weight_mix`, tested in `tools/tests/test_garment_skin_weights.py`). Together with
 `follow_skin_morphs` a garment now keeps its place on any body type in any pose. The `garments-fit` art step makes the
 garments again.
+
+### Bend shapes (sneed, 2026-12-12)
+
+"Clothes clip through the body at the elbows, armpits, hips, crotch and knees." The garments already bend with the
+skin's own weights, but linear skinning shrinks whatever stands off the skin at a deeply bent joint (the blended bone
+matrices scale the few millimetres of gap down), so at the outside of a bent elbow or knee, an arm over the head or a
+thigh pulled up the cloth sinks into the skin. Where the skin under it is hidden (the cover bits) that is unseen, but the
+skin near a hem, cuff or armhole stays drawn (or the body shows holes when the cloth slides), and there it pokes through.
+
+Each garment now carries 26 corrective morphs, `Bend_<example>_<l|r>` (`tools/makehuman/mh_bend_shapes.py`, called by
+`mh_export.py` in the `garments-fit` art step after `follow_skin_morphs`): for each example pose the rig is bent in
+Blender and every garment point within 3 to 7 cm of the skin (the same follow weight as the weights and morphs) is moved
+out to at least its rest distance off its own spot on the posed skin (2 mm at least), and out of any other skin it ends
+up inside (the chest under a sleeve; not in a crease, where both sides can't be met), at most 2.5 cm, **only ever
+outwards**. The move is taken back through the point's own blended bone matrix into rest space and smoothed a little, so
+it is an ordinary morph the game adds before skinning; whatever the rest pose itself would move is left out, so several
+morphs at once never add it up twice. Examples, per side: the upper arm down at the side, out level, straight up, forward,
+across the chest and swung back (in the chest's frame); the thigh forward 45, 90 and 120 degrees, out to the side and
+back (in the pelvis's frame); the elbow bent to 140 and the knee to 130 degrees.
+
+In the game `ASimPawnActor::UpdateGarmentBends` (every frame after `SyncGarmentMorphs`, pawns on screen only) reads the
+body's joints and weights the morphs with `ColonySim/GarmentBends.h`: arm and leg directions blend between the examples
+and the rest pose by inverse distance on the angle (exactly one example at its own pose), the elbow and knee linearly
+from their rest bend to the example's. Everything is built from joint positions and the chest's and pelvis's rotations,
+so Blender and Unreal (mirrored axes) agree; `tools/tests/test_bend_shapes.py` checks the Python and C++ examples match.
+Weights change a garment's morphs only when one moves by more than 0.01. `Garments.Bends 0` turns it off (plain
+skinning) for comparing. All body types: the morphs are made on each base body and ride on top of the slider morphs.
 
 ### Sitting on the shoulders (sneed, 2026-12-03)
 

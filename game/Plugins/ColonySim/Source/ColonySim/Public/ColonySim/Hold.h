@@ -87,6 +87,10 @@ struct WeaponHold {
     float offPitch = 0.0f;
     float offYaw = 0.0f;
     float offRoll = 0.0f;
+    // How far (degrees) the other fist may roll round its grip to fit the arm; < 0: the grip kind's default (a gun's
+    // fore-end 90, a pole 180, a hilt 45). A side handle the fist must close on as it is (the minigun's, sneed
+    // 2026-12-10) gives a small one (`offRollFree`).
+    float offRollFree = -1.0f;
     // A one-handed gun's support hand (both hands on a pistol, drawing only: the sim still counts it one-handed, so a
     // shield on the left arm takes that hand).
     HoldPoint support;

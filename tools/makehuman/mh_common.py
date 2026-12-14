@@ -1463,6 +1463,19 @@ def pubic_arch(dx, half_top, rise=PUBIC_ARCH_RISE):
     return rise * (1.0 - t * t) ** 1.5
 
 
+PUBIC_TOP_SHARE = 0.88   # the female patch's top line, as a share of the old height from its bottom to its arched top
+
+
+def _pubic_female_top(dx, crotch):
+    """The female pubic patch's clean top line at dx from the middle line (rig space, metres): the full-density top of the
+    old patch (PUBIC_TOP_SHARE of the way up to the arched top, pubic_arch), its two top corners gently rounded."""
+    z0 = crotch + 0.022
+    half_top = 0.043
+    top = crotch + 0.068 + pubic_arch(dx, half_top)
+    corner = max(0.0, (dx / half_top - 0.7) / 0.3)
+    return z0 + (top - z0) * PUBIC_TOP_SHARE - 0.011 * min(corner, 1.0) ** 2
+
+
 def _pubic_layout(rig, body, female, count, seed, log=print):
     """Where each pubic hair grows, chosen on this body: [triangle (3 vertex ids), barycentric weights, lateral u (0 at
     the middle line, 1 at the edge), height v (0 at the bottom, 1 at the top), length factor, curl, zone]. Kept as
@@ -1494,18 +1507,21 @@ def _pubic_layout(rig, body, female, count, seed, log=print):
             # natural triangle).
             # The top is no longer razor straight (sneed 2026-12-09): it rises 7 mm in the middle and curves smoothly
             # down to the old line at each side (a flat-topped parabola, level at the middle line, no peak).
+            # No thinned band along the top any more (sneed 2026-12-10, screenshot with the band outlined in red: "remove
+            # the area in red to smooth it"): the old top 12% grew at a quarter of the density, a scatter of stray
+            # hairs above the full patch. The patch now stops at full density on that line (_pubic_female_top), each
+            # hair's own root checked against it (a triangle half over the line no longer lets hairs grow above it).
             z0 = crotch + 0.022
             half_top = 0.043
             top = crotch + 0.068 + pubic_arch(dx, half_top)
-            corner = max(0.0, (dx / half_top - 0.7) / 0.3)
-            z1 = top - 0.011 * min(corner, 1.0) ** 2
-            if z0 <= p.z <= z1 and n.y < -0.25:
-                v = (p.z - z0) / (top - z0)
+            z1 = _pubic_female_top(dx, crotch)
+            reach = 0.006   # triangles whose middle is up to this far over the line still grow hairs under it
+            if z0 <= p.z <= z1 + reach and n.y < -0.25:
+                v = min((p.z - z0) / (top - z0), PUBIC_TOP_SHARE)
                 half = 0.011 + (half_top - 0.011) * min(v, 1.0) ** 0.7
                 if dx < half:
                     zone, u = "mons", dx / half
                     density = 1.0 if u < 0.6 else max(0.0, 1.0 - (u - 0.6) / 0.4) ** 1.5
-                    density *= 1.0 if v < 0.88 else max(0.25, 1.0 - (v - 0.88) / 0.12)
             elif crotch + 0.004 <= p.z < z0 and 0.006 < dx < 0.02 and n.y < -0.3:
                 zone, u, v = "labia", dx / 0.02, (p.z - crotch) / (z0 - crotch) * 0.1
                 density = 0.25
@@ -1530,14 +1546,21 @@ def _pubic_layout(rig, body, female, count, seed, log=print):
     total = sum(t[1] for t in tris)
     layout = []
     for _ in range(count):
-        r = rnd.random() * total
-        for t in tris:
-            r -= t[1]
-            if r <= 0.0:
+        for _try in range(64):
+            r = rnd.random() * total
+            for t in tris:
+                r -= t[1]
+                if r <= 0.0:
+                    break
+            s1, s2 = rnd.random(), rnd.random()
+            if s1 + s2 > 1.0:
+                s1, s2 = 1.0 - s1, 1.0 - s2
+            if not (female and t[4] == "mons"):
                 break
-        s1, s2 = rnd.random(), rnd.random()
-        if s1 + s2 > 1.0:
-            s1, s2 = 1.0 - s1, 1.0 - s2
+            a, b, c = t[0]
+            root = pts[a] * (1.0 - s1 - s2) + pts[b] * s1 + pts[c] * s2
+            if root.z <= _pubic_female_top(abs(root.x - cx), crotch):
+                break   # under the clean top line (otherwise another spot)
         length = rnd.uniform(0.75, 1.25) * (0.6 if t[4] in ("scrotum", "labia") else 1.0)
         if t[4] == "mons":
             length *= 1.0 - 0.35 * max(0.0, (t[3] - 0.75) / 0.25)   # shorter along the top, so none stray over the line
@@ -3108,6 +3131,52 @@ def _erode_cover(verts, covered, margin=0.015, wide=None, wide_margin=0.04):
     return keep
 
 
+def _garment_edge_points(g, step=0.005):
+    """Points every `step` metres along a garment's open edges (edges with one face: neckline, armholes, hem, cuffs), in
+    world space."""
+    from mathutils import Vector
+    count = {}
+    for poly in g.data.polygons:
+        vs = poly.vertices
+        for a, b in zip(vs, list(vs[1:]) + [vs[0]]):
+            key = (a, b) if a < b else (b, a)
+            count[key] = count.get(key, 0) + 1
+    mw = g.matrix_world
+    co = [mw @ v.co for v in g.data.vertices]
+    out = []
+    for (a, b), n in count.items():
+        if n != 1:
+            continue
+        pa, pb = co[a], co[b]
+        steps = max(1, int((pb - pa).length / step))
+        for k in range(steps + 1):
+            out.append(pa.lerp(pb, k / steps))
+    return out
+
+
+def _clear_cloth_edges(verts, covered, g, margin=0.03, wide=None, wide_margin=0.05):
+    """A covered vertex stays covered only if no open edge of the garment (its neckline, armholes, hem) is within
+    `margin` metres (`wide_margin` on the shoulders and armpits, `wide`). sneed 2026-12-10, the fourth time: holes
+    through the back of a tank top inside its back neckline and behind the armpits. The rays out of the upper back meet
+    the straps and the neckline's edge from inside, so the skin there was marked covered right up to the cloth's edge
+    (and past it under the straps); the erosion in _erode_cover only measures to skin no ray covered, and there was none
+    near. Once the arms come down and the cloth slides a little, that hidden skin is in plain view: a see-through hole.
+    Measured from the cloth's own edges instead, the hidden skin always stops short of where the cloth ends."""
+    from mathutils.kdtree import KDTree
+    edge = _garment_edge_points(g)
+    if not edge:
+        return covered
+    tree = KDTree(len(edge))
+    for n, p in enumerate(edge):
+        tree.insert(p, n)
+    tree.balance()
+    keep = list(covered)
+    for i, p in enumerate(verts):
+        if keep[i] and tree.find(p)[2] < (wide_margin if wide is not None and wide[i] else margin):
+            keep[i] = False
+    return keep
+
+
 def _cover_raster(bits, uv, size, faces, mask):
     """Sets `mask` in `bits` (size x size, on the body's UVs) under each face (vertex ids, loop ids)."""
     import numpy as np
@@ -3192,6 +3261,7 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
                 ok = hit[0] is not None
             covered[i] = ok
         covered = _erode_cover(verts, covered, wide=shoulder_skin)
+        covered = _clear_cloth_edges(verts, covered, g, wide=shoulder_skin)
         faces = [(v, l) for v, l in tris if covered[v[0]] and covered[v[1]] and covered[v[2]]]
         if len(faces) < 40:
             continue  # a hat, gloves or a strap: nothing worth hiding

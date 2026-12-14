@@ -433,7 +433,107 @@ bool Construction::isUpperFloor(DefId def) const {
 bool Construction::waitingForSupport(Entity site) const {
     const entt::registry& reg = things_.registry();
     const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
-    return s != nullptr && upperFloors_ != nullptr && isUpperFloor(reg.get<Thing>(site).def) && !upperFloors_->supported(s->origin);
+    if (s == nullptr) {
+        return false;
+    }
+    const DefId def = reg.get<Thing>(site).def;
+    if (stackedWall(def, s->origin)) {
+        return !finishedWallAt(CellPos{s->origin.x, s->origin.y, s->origin.level - 1});  // bottom up, a storey at a time
+    }
+    return upperFloors_ != nullptr && isUpperFloor(def) && !upperFloors_->supported(s->origin);
+}
+
+bool Construction::isWallDef(DefId def) const {
+    if (!def.valid() || def.value >= defs_.size()) {
+        return false;
+    }
+    const Def& d = defs_.get(def);
+    return d.flag("building.holdsRoof") && d.has("visual.link") && d.text("passability") == "Impassable";
+}
+
+bool Construction::stackedWall(DefId def, CellPos c) const {
+    return c.level >= 1 && map_.inBounds(c) && map_.terrain(c) == Terrain::Air && isWallDef(def);
+}
+
+bool Construction::finishedWallAt(CellPos c) const {
+    if (!map_.inBounds(c)) {
+        return false;
+    }
+    const Entity b = map_.buildingAt(c);
+    const entt::registry& reg = things_.registry();
+    return b != kNoEntity && !reg.all_of<ConstructionSite>(b) && isWallDef(reg.get<Thing>(b).def);
+}
+
+namespace {
+// The supports a stacked wall at `target` can be built from, nearest first: the four finished storeys beside it whose top
+// is free, then the one under it.
+int constructionWallSupports(const Construction& c, const Map& map, CellPos target, CellPos out[5]) {
+    int n = 0;
+    static constexpr int kDx[4] = {1, -1, 0, 0};
+    static constexpr int kDy[4] = {0, 0, 1, -1};
+    for (int i = 0; i < 4; ++i) {
+        const CellPos s{target.x + kDx[i], target.y + kDy[i], target.level - 1};
+        const CellPos top{s.x, s.y, target.level};
+        if (c.finishedWallAt(s) && map.inBounds(top) && map.buildingAt(top) == kNoEntity) {
+            out[n++] = s;
+        }
+    }
+    const CellPos under{target.x, target.y, target.level - 1};
+    if (c.finishedWallAt(under)) {
+        out[n++] = under;
+    }
+    return n;
+}
+
+// The level a wall column stands on: down through finished walls from `s`.
+int constructionColumnFoot(const Construction& c, CellPos s) {
+    while (s.level > 0 && c.finishedWallAt(CellPos{s.x, s.y, s.level - 1})) {
+        --s.level;
+    }
+    return s.level;
+}
+}  // namespace
+
+bool Construction::wallTopWorkCell(CellPos target, CellPos from, CellPos& out) const {
+    CellPos supports[5];
+    const int count = constructionWallSupports(*this, map_, target, supports);
+    bool found = false;
+    float best = 0.0f;
+    for (int i = 0; i < count; ++i) {
+        const int foot = constructionColumnFoot(*this, supports[i]);
+        static constexpr int kDx[4] = {1, -1, 0, 0};
+        static constexpr int kDy[4] = {0, 0, 1, -1};
+        for (int k = 0; k < 4; ++k) {
+            const CellPos c{supports[i].x + kDx[k], supports[i].y + kDy[k], foot};
+            if (!map_.inBounds(c) || !map_.walkable(c) || buildingSiteAt(c) != kNoEntity || !map_.regions().canReach(from, c)) {
+                continue;
+            }
+            const float dx = static_cast<float>(c.x - from.x);
+            const float dy = static_cast<float>(c.y - from.y);
+            // The wall's own top under it only when no storey beside it will do (sneed: "climb on the top of the wall
+            // adjacent and finish it").
+            const float dist = levelDistSq(dx, dy, c.level - from.level) + (supports[i].x == target.x && supports[i].y == target.y ? 1.0e6f : 0.0f);
+            if (!found || dist < best) {
+                found = true;
+                best = dist;
+                out = c;
+            }
+        }
+    }
+    return found;
+}
+
+bool Construction::wallTopPerch(CellPos target, CellPos stand, CellPos& perch) const {
+    CellPos supports[5];
+    const int count = constructionWallSupports(*this, map_, target, supports);
+    for (int i = 0; i < count; ++i) {
+        const int foot = constructionColumnFoot(*this, supports[i]);
+        if (stand.level == foot && std::abs(stand.x - supports[i].x) + std::abs(stand.y - supports[i].y) == 1) {
+            perch = CellPos{supports[i].x, supports[i].y, target.level};
+            return true;
+        }
+    }
+    return false;
 }
 
 bool Construction::isFloorPlan(Entity site) const {
@@ -560,6 +660,54 @@ std::string Construction::whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 r
     return why;
 }
 
+std::vector<CellPos> Construction::mountWallCells(const CellRect& rect, Rot4 rot) {
+    // Buildings face their front out of the footprint's high side when turned North (workSpotOf), so the wall is on the
+    // low side: south of it facing North, north facing South, west facing East, east facing West.
+    std::vector<CellPos> out;
+    const int maxX = rect.minX + rect.sizeX - 1;
+    const int maxY = rect.minY + rect.sizeY - 1;
+    switch (rot) {
+        case Rot4::North:
+            for (int x = rect.minX; x <= maxX; ++x) out.push_back(CellPos{x, rect.minY - 1, rect.level});
+            break;
+        case Rot4::South:
+            for (int x = rect.minX; x <= maxX; ++x) out.push_back(CellPos{x, maxY + 1, rect.level});
+            break;
+        case Rot4::East:
+            for (int y = rect.minY; y <= maxY; ++y) out.push_back(CellPos{rect.minX - 1, y, rect.level});
+            break;
+        case Rot4::West:
+            for (int y = rect.minY; y <= maxY; ++y) out.push_back(CellPos{maxX + 1, y, rect.level});
+            break;
+    }
+    return out;
+}
+
+std::string Construction::whyNotMounted(const Def& d, const CellRect& rect, Rot4 rot) const {
+    if (d.flag("building.wallMounted", false)) {
+        for (const CellPos& wall : mountWallCells(rect, rot)) {
+            bool solid = map_.inBounds(wall) && map_.passage(wall) == Passage::Blocked;  // a wall, rock or blocking building
+            if (const Entity planned = map_.inBounds(wall) && !solid ? buildingSiteAt(wall) : kNoEntity; planned != kNoEntity) {
+                solid = defs_.get(things_.registry().get<Thing>(planned).def).text("passability") == "Impassable";
+            }
+            if (!solid) {
+                return "it hangs on a wall (" + constructionCellText(wall) + " has none behind it)";
+            }
+        }
+    }
+    if (d.flag("building.hangsFromCeiling", false)) {
+        for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+            for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                const CellPos c{x, y, rect.level};
+                if (!map_.inBounds(c) || (map_.roof(c) == Roof::None && !map_.floorAbove(c))) {
+                    return "it hangs from a ceiling or roof (" + constructionCellText(c) + " is open to the sky)";
+                }
+            }
+        }
+    }
+    return {};
+}
+
 std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const {
     if (!buildable(def)) {
         return "that can't be built";
@@ -640,6 +788,18 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                     return pitchedRoofs_->whyNotPlace(c);
                 }
                 continue;  // the ceiling's own plan checked the cell
+            } else if (stackedWall(def, c)) {
+                // A wall's next storey (sneed 2026-12-13): on a wall, built or planned, up to three storeys.
+                const CellPos under{c.x, c.y, c.level - 1};
+                if (c.level >= kWallStoreys) {
+                    return "walls go up to " + std::to_string(kWallStoreys) + " storeys";
+                }
+                const Entity plannedUnder = siteAt(under);
+                const bool wallPlannedUnder = plannedUnder != kNoEntity && !things_.registry().get<ConstructionSite>(plannedUnder).floor.valid() &&
+                                              isWallDef(things_.registry().get<Thing>(plannedUnder).def);
+                if (!finishedWallAt(under) && !wallPlannedUnder) {
+                    return "a wall's upper storey goes on a wall (" + constructionCellText(under) + " has none)";
+                }
             } else if (!buildingFitsCell(map_, d, c)) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
@@ -668,6 +828,9 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 }
             }
         }
+    }
+    if (const std::string why = whyNotMounted(d, rect, rot); !why.empty()) {
+        return why;
     }
     if (!upperFloor) {
         if (const std::string why = whyNotWorkSpot(def, rect, rot); !why.empty()) {
@@ -1275,6 +1438,16 @@ bool Construction::useCell(Entity building, CellPos from, CellPos& out) const {
 }
 
 bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) const {
+    if (rect.level > 0 && rect.sizeX == 1 && rect.sizeY == 1) {
+        // A wall's upper storey over open air (planned or standing): worked from on top of a wall beside it.
+        const CellPos self{rect.minX, rect.minY, rect.level};
+        const Entity site = map_.inBounds(self) ? buildingSiteAt(self) : kNoEntity;
+        const Entity built = map_.inBounds(self) ? map_.buildingAt(self) : kNoEntity;
+        const Entity what = site != kNoEntity ? site : built;
+        if (what != kNoEntity && stackedWall(things_.registry().get<Thing>(what).def, self) && wallTopWorkCell(self, from, out)) {
+            return true;
+        }
+    }
     bool found = false;
     float best = 0.0f;
     const auto considerOn = [&](int x, int y, int level) {

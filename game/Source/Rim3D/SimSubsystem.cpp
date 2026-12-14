@@ -1,5 +1,7 @@
 #include "SimSubsystem.h"
 
+#include "OrdersSubsystem.h"
+
 #include "ScreenNotices.h"
 
 #include "DrawDebugHelpers.h"
@@ -1018,6 +1020,13 @@ bool USimSubsystem::IsKeyHelpShown()
 	return GSimBridgeKeyHelp.GetValueOnGameThread() != 0;
 }
 
+// With a wall in hand, 1, 2 and 3 set how many storeys it goes up instead of the speed (sneed 2026-12-13).
+static bool SimBridgeWallStoreys(UWorld* World, int32 Storeys)
+{
+	UOrdersSubsystem* Orders = World ? World->GetSubsystem<UOrdersSubsystem>() : nullptr;
+	return Orders && Orders->HandleWallStoreyKey(Storeys);
+}
+
 bool USimSubsystem::HandleKey(const FKey& Key)
 {
 	// F2 pauses everywhere; Space pauses in the overseer view, but in direct control it is the body's jump (ProtagonistPawn).
@@ -1035,15 +1044,24 @@ bool USimSubsystem::HandleKey(const FKey& Key)
 	}
 	else if (Key == EKeys::One || Key == EKeys::NumPadOne)
 	{
-		SetSpeed(1);
+		if (!SimBridgeWallStoreys(GetWorld(), 1))
+		{
+			SetSpeed(1);
+		}
 	}
 	else if (Key == EKeys::Two || Key == EKeys::NumPadTwo)
 	{
-		SetSpeed(2);
+		if (!SimBridgeWallStoreys(GetWorld(), 2))
+		{
+			SetSpeed(2);
+		}
 	}
 	else if (Key == EKeys::Three || Key == EKeys::NumPadThree)
 	{
-		SetSpeed(3);
+		if (!SimBridgeWallStoreys(GetWorld(), 3))
+		{
+			SetSpeed(3);
+		}
 	}
 	else if (Key == EKeys::F3)
 	{

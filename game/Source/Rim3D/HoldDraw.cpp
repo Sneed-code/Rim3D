@@ -607,6 +607,13 @@ bool HoldDraw::PinHands(const USkeletalMeshComponent* Mesh, const colony::Weapon
 		Out.OffRollAxis = GripInHand.TransformVectorNoScale(Turn.UnrotateVector(FVector::ForwardVector)).GetSafeNormal();
 		// A support hand cupping a pistol's grip hand has no round shaft to turn about.
 		Out.OffRollFree = !Hold.hasOff ? 0.0f : (Hold.grip == colony::HoldGrip::Pole ? 180.0f : (Hold.grip == colony::HoldGrip::Gun ? 90.0f : 45.0f));
+		// A weapon's own limit (the minigun's side handle, sneed 2026-12-10): the fist stays closed on it as set, rolling
+		// round its own grip line (the handle), not the barrel.
+		if (Hold.hasOff && Hold.offRollFree >= 0.0f)
+		{
+			Out.OffRollFree = Hold.offRollFree;
+			Out.OffRollAxis = GripInHand.TransformVectorNoScale(FVector::ForwardVector).GetSafeNormal();
+		}
 	}
 	return true;
 }

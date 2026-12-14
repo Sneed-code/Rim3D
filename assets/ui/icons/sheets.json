@@ -1,5 +1,5 @@
 {
-  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it. Sheets bld00-bld19 (2026-12-09): every Build menu building without a painted icon, every crop (crop_<name>, shown in the growing zone's crop picker), and the roof/blueprint area tools; made in one new chat ('Create Sci Fi Icon Sheet') with the style text, labels in 'labels'. ChatGPT refused sheet bld15 (IED traps, mortar, turrets, wall ladder) twice as weapons; those keep their mesh pictures.",
+  "comment": "Sheets work_* and faction_* (2026-12-04) were made in a new ChatGPT chat with the same style text, saved as rim3d_<sheet>.png (the --all reader expects rim3d_icons_<sheet>.png, so cut those by name). The painted HUD icons (docs/design/ui-layout.md, 'Icons'). Made 2026-11-24 with ChatGPT image generation, one chat so the style holds, as 3x3 sheets on a transparent background, then cut with tools/slice_icon_sheet.py into 256 px PNGs here (names left to right, top to bottom). The game loads <name>.png at run time (HudIcons.cpp); a missing file falls back to text. To add icons: ask the same chat for another sheet 'in the exact same style, strict 3x3 grid, fully transparent background, no text, wide gaps', then slice it. Sheets bld00-bld19 (2026-12-09): every Build menu building without a painted icon, every crop (crop_<name>, shown in the growing zone's crop picker), and the roof/blueprint area tools; made in one new chat ('Create Sci Fi Icon Sheet') with the style text, labels in 'labels'. ChatGPT refused sheet bld15 (IED traps, mortar, turrets, wall ladder) twice as weapons; those keep their mesh pictures. Sheets itm00-itm16 (2026-12-13, sneed: 'icons for every item'): every item except weapons, in a new chat ('Generate Inventory Icon Sheet') with the style text; meat, leather (plus human leather), wool and eggs (small, large) share one icon each for all their animals, as they share a model (ItemIconTile.cpp). Weapons, grenades, shells, mech cores, mineaxes and shields keep the picture of their own model (gun art body and parts, melee art), so the icon is exactly what is held.",
   "style": "Hand-painted semi-realistic game icon art, bold readable silhouette, object centred filling about 80% of its cell, soft top-left lighting, rich but slightly muted colours with one accent colour per icon, thin dark outline for a dark UI. No text, frames or backgrounds.",
   "sheets": [
     {
@@ -671,6 +671,431 @@
         "remove roof area order (eraser over roof outline)",
         "save blueprint area (blueprint scroll with selection box)",
         "forbid order (red hand over a crate)"
+      ]
+    },
+    {
+      "sheet": "itm00",
+      "names": [
+        "item_meat",
+        "item_leather",
+        "item_leather_human",
+        "item_wool",
+        "item_egg_small",
+        "item_egg_large",
+        "item_kibble",
+        "item_milkraw",
+        "item_apparel_flakvest"
+      ],
+      "labels": [
+        "raw meat cut (red steak with marbling)",
+        "folded tanned brown leather hide",
+        "folded pale human-skin leather (eerie)",
+        "bundle of raw white wool",
+        "single small brown egg",
+        "single large speckled egg",
+        "pile of brown animal kibble pellets",
+        "glass bottle of fresh milk",
+        "flak vest"
+      ]
+    },
+    {
+      "sheet": "itm01",
+      "names": [
+        "item_apparel_flakpants",
+        "item_apparel_simplehelmet",
+        "item_apparel_flakjacket",
+        "item_apparel_flakhelmet",
+        "item_apparel_platearmor",
+        "item_apparel_marinearmor",
+        "item_apparel_marinehelmet",
+        "item_apparel_reconarmor",
+        "item_apparel_reconhelmet"
+      ],
+      "labels": [
+        "flak pants",
+        "simple helmet",
+        "flak jacket",
+        "flak helmet",
+        "plate armor",
+        "marine armor",
+        "marine helmet",
+        "recon armor",
+        "recon helmet"
+      ]
+    },
+    {
+      "sheet": "itm02",
+      "names": [
+        "item_apparel_cataphractarmor",
+        "item_apparel_cataphracthelmet",
+        "item_apparel_smokepoppack",
+        "item_apparel_firefoampoppack",
+        "item_apparel_shadecone",
+        "item_apparel_psychicfoilhelmet",
+        "item_apparel_armorhelmetmechcommander",
+        "item_apparel_bandolier",
+        "item_apparel_packjump"
+      ],
+      "labels": [
+        "cataphract armor",
+        "cataphract helmet",
+        "smokepop pack",
+        "firefoam pop pack",
+        "shadecone",
+        "psychic foil helmet",
+        "mechcommander helmet",
+        "bandolier",
+        "jump pack"
+      ]
+    },
+    {
+      "sheet": "itm03",
+      "names": [
+        "item_apparel_packbroadshield",
+        "item_hemogenpack",
+        "item_apparel_advancedhelmet",
+        "item_book",
+        "item_liftpanel",
+        "item_liftcore",
+        "item_blocksvoidstone",
+        "item_chunkvoidstone",
+        "item_blocksgranite"
+      ],
+      "labels": [
+        "broadshield pack",
+        "hemogen pack",
+        "advanced helmet",
+        "book (A hardback book)",
+        "lift panels (Light, rigid honeycomb panels that skyhulls and lift machines are built from)",
+        "lift core (A rare core salvaged from old skyhulls; lift field extenders and signal jammers )",
+        "voidstone blocks (Cut blocks of a dense dark stone from orbital rock)",
+        "voidstone chunk (A chunk of dense dark orbital rock)",
+        "granite blocks"
+      ]
+    },
+    {
+      "sheet": "itm04",
+      "names": [
+        "item_blockslimestone",
+        "item_blockssandstone",
+        "item_blocksslate",
+        "item_blocksmarble",
+        "item_apparel_tribalwear",
+        "item_apparel_tshirt",
+        "item_apparel_buttonshirt",
+        "item_apparel_pants",
+        "item_apparel_duster"
+      ],
+      "labels": [
+        "limestone blocks",
+        "sandstone blocks",
+        "slate blocks",
+        "marble blocks",
+        "tribalwear",
+        "T-shirt",
+        "button-down shirt",
+        "pants",
+        "duster"
+      ]
+    },
+    {
+      "sheet": "itm05",
+      "names": [
+        "item_apparel_jacket",
+        "item_apparel_parka",
+        "item_apparel_cowboyhat",
+        "item_apparel_tuque",
+        "item_chocolate",
+        "item_rawrice",
+        "item_rawpotatoes",
+        "item_rawcorn",
+        "item_strawberries"
+      ],
+      "labels": [
+        "jacket",
+        "parka",
+        "cowboy hat",
+        "tuque",
+        "chocolate",
+        "rice",
+        "potatoes",
+        "corn",
+        "strawberries"
+      ]
+    },
+    {
+      "sheet": "itm06",
+      "names": [
+        "item_hay",
+        "item_cloth",
+        "item_medicineherbal",
+        "item_devilstrandcloth",
+        "item_beer",
+        "item_smokeleafjoint",
+        "item_psychitetea",
+        "item_flake",
+        "item_yayo"
+      ],
+      "labels": [
+        "bale of hay",
+        "cloth",
+        "herbal medicine",
+        "devilstrand",
+        "wooden mug of beer",
+        "smokeleaf joint",
+        "psychite tea",
+        "flake",
+        "yayo"
+      ]
+    },
+    {
+      "sheet": "itm07",
+      "names": [
+        "item_gojuice",
+        "item_wakeup",
+        "item_luciferium",
+        "item_smokeleafleaves",
+        "item_psychoidleaves",
+        "item_hops",
+        "item_neutroamine",
+        "item_ambrosia",
+        "item_penoxycyline"
+      ],
+      "labels": [
+        "go-juice",
+        "wake-up",
+        "small vial of red luciferium pills",
+        "smokeleaf leaves",
+        "psychoid leaves",
+        "hops",
+        "neutroamine",
+        "ambrosia",
+        "penoxycyline"
+      ]
+    },
+    {
+      "sheet": "itm08",
+      "names": [
+        "item_apparel_cyberscope",
+        "item_apparel_gunlink",
+        "item_apparel_visagemask",
+        "item_apparel_airwireheadset",
+        "item_apparel_crown",
+        "item_apparel_gasmask",
+        "item_apparel_hattop",
+        "item_apparel_warmask",
+        "item_apparel_blindfold"
+      ],
+      "labels": [
+        "cyberscope goggles",
+        "gunlink",
+        "visage mask",
+        "airwire headset",
+        "crown",
+        "gas mask",
+        "top hat",
+        "war mask",
+        "blindfold"
+      ]
+    },
+    {
+      "sheet": "itm09",
+      "names": [
+        "item_apparel_tribalheaddress",
+        "item_aipersonacore",
+        "item_techprofsubpersonacore",
+        "item_neurotrainer",
+        "item_mechserumhealer",
+        "item_mechserumresurrector",
+        "item_wastepack",
+        "item_insectjelly",
+        "item_steel"
+      ],
+      "labels": [
+        "tribal headdress",
+        "AI persona core",
+        "techprof subpersona core",
+        "neurotrainer",
+        "healer mech serum",
+        "resurrector mech serum",
+        "yellow toxic waste barrel pack with hazard stripes",
+        "glob of amber insect brood jelly",
+        "stack of steel bars"
+      ]
+    },
+    {
+      "sheet": "itm10",
+      "names": [
+        "item_composite",
+        "item_woodlog",
+        "item_silver",
+        "item_copper",
+        "item_jade",
+        "item_componentindustrial",
+        "item_medicineindustrial",
+        "item_rawberries",
+        "item_mealsurvivalpack"
+      ],
+      "labels": [
+        "composite (Fibre-reinforced plastic sheet: as tough as steel at half the weight)",
+        "stack of wooden logs",
+        "pile of silver ingots",
+        "copper",
+        "polished green jade stones",
+        "industrial machine component (gears and circuit in a small steel housing)",
+        "medicine",
+        "berries",
+        "packaged sealed survival meal pouch"
+      ]
+    },
+    {
+      "sheet": "itm11",
+      "names": [
+        "item_pemmican",
+        "item_chunkgranite",
+        "item_chunklimestone",
+        "item_chunksandstone",
+        "item_chunkslate",
+        "item_chunkmarble",
+        "item_mealsimple",
+        "item_mealnutrientpaste",
+        "item_mealfine"
+      ],
+      "labels": [
+        "bars of pemmican wrapped in cloth",
+        "granite chunk",
+        "limestone chunk",
+        "sandstone chunk",
+        "slate chunk",
+        "marble chunk",
+        "bowl of simple stew meal",
+        "tray of green nutrient paste",
+        "plate of fine cooked meal"
+      ]
+    },
+    {
+      "sheet": "itm12",
+      "names": [
+        "item_medicinelumen",
+        "item_pegleg",
+        "item_organkidney",
+        "item_organlung",
+        "item_organstomach",
+        "item_organeye",
+        "item_organear",
+        "item_woodenfoot",
+        "item_woodenhand"
+      ],
+      "labels": [
+        "lumen medicine",
+        "peg leg",
+        "kidney",
+        "lung",
+        "stomach",
+        "eye",
+        "ear",
+        "wooden foot",
+        "wooden hand"
+      ]
+    },
+    {
+      "sheet": "itm13",
+      "names": [
+        "item_prostheticarm",
+        "item_prostheticleg",
+        "item_bionicarm",
+        "item_bionicleg",
+        "item_woodenarm",
+        "item_mechanicalarm",
+        "item_mechanicalleg",
+        "item_archotecharm",
+        "item_archotechleg"
+      ],
+      "labels": [
+        "prosthetic arm",
+        "prosthetic leg",
+        "bionic arm",
+        "bionic leg",
+        "wooden arm",
+        "mechanical arm",
+        "mechanical leg",
+        "archotech arm",
+        "archotech leg"
+      ]
+    },
+    {
+      "sheet": "itm14",
+      "names": [
+        "item_bioniceye",
+        "item_bionicear",
+        "item_meallavish",
+        "item_chunkslagsteel",
+        "item_rawagave",
+        "item_chemfuel",
+        "item_plasteel",
+        "item_uranium",
+        "item_gold"
+      ],
+      "labels": [
+        "bionic eye",
+        "bionic ear",
+        "lavish feast platter",
+        "steel slag chunk",
+        "agave fruit",
+        "red chemfuel jerry can",
+        "stack of pale blue-white sci-fi plasteel bars",
+        "chunk of glowing green uranium ore",
+        "stack of gold bars"
+      ]
+    },
+    {
+      "sheet": "itm15",
+      "names": [
+        "item_componentspacer",
+        "item_sleepershard",
+        "item_synthread",
+        "item_hyperweave",
+        "item_plantfibre",
+        "item_toolkit",
+        "item_weaponpart_scope",
+        "item_weaponpart_extendedmagazine",
+        "item_weaponpart_longbarrel"
+      ],
+      "labels": [
+        "advanced sci-fi component (glowing blue circuit module)",
+        "Sleeper shard",
+        "synthread",
+        "hyperweave",
+        "plant fibre",
+        "toolkit (A steel toolbox holding a full set of hand tools: hammer, saws, hatchet, chisel,)",
+        "scope",
+        "extended magazine",
+        "long barrel"
+      ]
+    },
+    {
+      "sheet": "itm16",
+      "names": [
+        "item_weaponpart_compensator",
+        "item_weaponpart_hairtrigger",
+        "-",
+        "-",
+        "-",
+        "-",
+        "-",
+        "-",
+        "-"
+      ],
+      "labels": [
+        "recoil compensator",
+        "hair trigger",
+        "(empty)",
+        "(empty)",
+        "(empty)",
+        "(empty)",
+        "(empty)",
+        "(empty)",
+        "(empty)"
       ]
     }
   ]

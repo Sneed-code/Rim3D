@@ -244,6 +244,36 @@ The whole batch of 15 took 1 h 48 min, 16 to 34 minutes a model.
 
 Without these steps the defs' box parts are drawn, as before (the `buildings` smoke test lists the missing meshes).
 
+#### Batch 22 (2026-12-11): interior features, the skyhull and orbital parts
+
+sneed asked for 20 Codex (6.2 Sol high) and two Neon high models of things still missing, interior features first, and
+whether free photoreal assets were better. Poly Haven (CC0) has photoreal framed paintings, sofas, lamps, clocks and a
+mirror but no rugs, so those come from it and Codex makes the rest. Defs in `data/defs/Things/Batch22.json`.
+
+- **Poly Haven** (`assets/polyhaven_models.json`, fetched on the PC by `tools/polyhaven_models.py` into the Rim3D_Codex
+  folder as `<Name>.glb`, then prepped like a Codex model): `PaintingFancyA` (landscape), `PaintingFancyB` (town street),
+  `PaintingHangingC` (old photograph), `Couch` (2x1 seat), `Ottoman`, `Chandelier`, `CeilingLamp`, `WallLamp`
+  (RimWorld 1.5's wall lamp numbers), `GrandfatherClock`, `WallClock`, `WallMirror`. Two empty frames and a 2.7 m sofa
+  were downloaded and left out.
+- **Codex**: four rugs (`RugWoven` 2x3, `RugRound` 2x2, `RugRunner` 1x3, `RugLarge` 3x4: standable, 7 cloth a cell like
+  RimWorld's carpet), `WallTorchLamp` (RimWorld 1.5), `Curtains`; the Odyssey skyhull and orbital parts with the wiki's
+  numbers: `PilotConsole`, `ChemfuelTankSmall`, `ChemfuelTankLarge`, `ThrusterSmall`, `VacBarrier` (goes over a wall like
+  a door; its film is left out of the model), `OxygenPump`, `LiftFieldExtender`, `SignalJammer`, `LiftAnchor`,
+  `OrbitalScanner`; items `LiftPanel` (recipe at the fabrication bench), `LiftCore`, `BlocksVoidstone`, `ChunkVoidstone`
+  (cut at the stonecutter). Names: RimWorld's grav is our **lift**, gravship **skyhull**, vacstone **voidstone**
+  (`naming.md`). Research: basic, standard and advanced lift tech and orbital tech (`ShipResearch.json`, costs ours).
+- **Neon** (moving parts, `visual.moving`): `LiftEngine` (3x3: three nested gimbal rings, pulsing core, eight crown
+  vanes, clamps, pump flywheels; clips Idle, Running, SpinUp, SpinDown) and `ThrusterLarge` (2x2: gimbal ring and
+  engine, hydraulic actuators, 12 nozzle petals, 4 vanes, turbopump; clips Idle, Firing, Gimbal, Ignite, Shutdown).
+- **Wall-mounted** (`building.wallMounted`, `Construction::whyNotMounted`): wall lamp, wall torch, paintings, curtains,
+  clock, mirror, oxygen pump need a wall, rock or blocking building (built or planned) right behind their back side (south
+  of the cell when facing North). Unlike RimWorld they still take the cell in front of the wall. `codex_prep.py`'s
+  `mount` puts the model's back on the wall face (0.75 m behind the cell's middle) at a set height; `glower.back` moves the
+  light and flame back to the wall (`FireSubsystem`). **Ceiling lights** (`building.hangsFromCeiling`: chandelier,
+  ceiling lamp) need a roof or ceiling over them; `mount.topZ` hangs them under a 3 m ceiling.
+- Not simulated yet (BACKLOG): flying the skyhull, air and vacuum, filling and bursting the tanks, orbital sites, where lift
+  cores and voidstone come from, wall things falling when their wall goes, rugs under furniture.
+
 ### Centroid and trooper (2026-11-29): procedural war machines
 
 sneed asked for the centipede, which the game now calls the **Centroid** (`Mech_Centipede`, label "centroid"), from his

@@ -22,6 +22,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
+#include "GunRangeSubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
 #include "ColonySim/Apparel.h"
@@ -306,9 +307,38 @@ void UInventoryPanelSubsystem::UpdateIcons()
 	colony::DefId Def;
 	Def.value = static_cast<uint32>(Key);
 	UStaticMesh* Mesh = nullptr;
-	if (UBuildingSubsystem* Buildings = World->GetSubsystem<UBuildingSubsystem>())
+	TArray<UStaticMesh*> PartMeshes;
+	bool bWeaponArt = false;
+	// A weapon with a real model is photographed as that model (sneed 2026-12-13: "weapons all lack them, make sure icons
+	// match"): a gun's body and its moving parts as guns.json puts them together, or a melee weapon's model. The item look
+	// below is only the def's placeholder shapes for weapons.
+	const USimSubsystem* IconBridge = World->GetSubsystem<USimSubsystem>();
+	if (UGunRangeSubsystem* Range = World->GetSubsystem<UGunRangeSubsystem>(); Range && IconBridge && IconBridge->GetDefs())
 	{
-		Mesh = Buildings->GetItemMesh(Def);
+		const FString DefName = UTF8_TO_TCHAR(IconBridge->GetDefs()->get(Def).defName().c_str());
+		if (const FGunRangeGun* Art = Range->FindGunByDef(DefName); Art && !Art->Parts.IsEmpty())
+		{
+			Mesh = Range->FindMesh(Art->ArtName, Art->Parts[0].Match);
+			for (int32 Index = 1; Mesh && Index < Art->Parts.Num(); ++Index)
+			{
+				if (UStaticMesh* Part = Range->FindMesh(Art->ArtName, Art->Parts[Index].Match))
+				{
+					PartMeshes.Add(Part);
+				}
+			}
+		}
+		if (!Mesh)
+		{
+			Mesh = Range->FindMeleeMesh(DefName);
+		}
+		bWeaponArt = Mesh != nullptr;
+	}
+	if (!Mesh)
+	{
+		if (UBuildingSubsystem* Buildings = World->GetSubsystem<UBuildingSubsystem>())
+		{
+			Mesh = Buildings->GetItemMesh(Def);
+		}
 	}
 	if (!Mesh)
 	{
@@ -395,11 +425,36 @@ void UInventoryPanelSubsystem::UpdateIcons()
 	}
 	IconMesh->SetStaticMesh(Mesh);
 	IconMesh->SetWorldLocation(InvIconStageAt);
+	// A gun's other parts (slide, magazine, bolt, string) ride on its body in the gun's own frame, as when held.
+	while (IconParts.Num() < PartMeshes.Num())
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(IconStage);
+		Part->SetupAttachment(IconMesh);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->SetLightingChannels(false, false, true);
+		Part->RegisterComponent();
+		IconCapture->ShowOnlyComponents.Add(Part);
+		IconParts.Add(Part);
+	}
+	FBoxSphereBounds Bounds = IconMesh->CalcBounds(IconMesh->GetComponentTransform());
+	for (int32 Index = 0; Index < IconParts.Num(); ++Index)
+	{
+		UStaticMeshComponent* Part = IconParts[Index];
+		const bool bUsed = Index < PartMeshes.Num();
+		Part->SetStaticMesh(bUsed ? PartMeshes[Index] : nullptr);
+		Part->SetRelativeTransform(FTransform::Identity);
+		Part->SetVisibility(bUsed);
+		if (bUsed)
+		{
+			Bounds = Bounds + Part->CalcBounds(Part->GetComponentTransform());
+		}
+	}
 	// From the front left, above at about 35 degrees, close enough that the thing fills the box.
-	const FBoxSphereBounds Bounds = IconMesh->CalcBounds(IconMesh->GetComponentTransform());
 	const float Radius = FMath::Max(2.0f, static_cast<float>(Bounds.SphereRadius));
 	const float Distance = Radius / FMath::Tan(FMath::DegreesToRadians(IconCapture->FOVAngle * 0.5f)) * 0.95f;
-	const FVector Look = FVector(1.0, 0.8, -0.85).GetSafeNormal();
+	// A weapon from its side, a little from above, so a long gun or blade reads end to end.
+	const FVector Look = (bWeaponArt ? FVector(0.18, 1.0, -0.38) : FVector(1.0, 0.8, -0.85)).GetSafeNormal();
 	const FVector Eye = Bounds.Origin - Look * Distance;
 	IconCapture->SetWorldLocationAndRotation(Eye, Look.Rotation());
 	TObjectPtr<UTextureRenderTarget2D>& Target = ItemIcons.FindOrAdd(Key);
@@ -817,7 +872,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			{
 				++Stats.WeaponRows;
 				const bool bInHands = Def == View->weapon;
-				const bool bOneHand = !bInHands && Sim.combat().oneHandMelee(Def);
+				const bool bOneHand = !bInHands && Sim.combat().dualWieldAllowed() && Sim.combat().oneHandMelee(Def);
 				if (Click.bHovered)
 				{
 					ItemTooltip::Show(World, Sim, View->carriedItem[Slot], bOneHand ? FString(TEXT("Ctrl+click: wield in the off hand (dual wield)")) : FString(),
@@ -841,7 +896,9 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			ImGui::PopID();
 		}
 		// Dual wielding (sneed 2026-12-08): the off hand's weapon; a one-handed weapon dragged here from the bag is wielded
-		// in the left hand with the one in the right, a click lets go of it (back in the bag or on the belt).
+		// in the left hand with the one in the right, a click lets go of it (back in the bag or on the belt). Hidden while
+		// dual wielding is out of the game (sneed 2026-12-10, CombatSystem::dualWieldAllowed).
+		if (Sim.combat().dualWieldAllowed())
 		{
 			ImGui::SetCursorScreenPos(ImVec2(DollOrigin.x + 3 * (Cell + Gap) * 1.33f, WeaponTop));
 			ImGui::PushID(203);
@@ -929,7 +986,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 				DragSource("INV_BAG", Item.item, Item.def);
 				const bool bWearable = Sim.apparel().stats().isApparel(Item.def) || Item.def == View->carried[0] || Item.def == View->carried[1] ||
 					Item.def == View->carried[2] || Sim.defs().get(Item.def).has("verbs") || Sim.defs().get(Item.def).has("tools");
-				const bool bOffHandable = Sim.combat().oneHandMelee(Item.def);
+				const bool bOffHandable = Sim.combat().dualWieldAllowed() && Sim.combat().oneHandMelee(Item.def);
 				if (Click.bHovered)
 				{
 					ItemTooltip::Show(World, Sim, Item.item, FString::Printf(TEXT("Carried weight %.2f kg\n%s%sRight click: drop   Shift+right click: drop one"), Item.massKg,

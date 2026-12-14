@@ -2766,7 +2766,7 @@ bool CombatSystem::oneHandMelee(DefId def) const { return isMeleeWeapon(def) && 
 Entity CombatSystem::offhand(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
-    if (gear == nullptr || gear->offhand == kNoEntity || !reg.valid(gear->offhand) || gear->weapon == kNoEntity ||
+    if (!dualWieldAllowed_ || gear == nullptr || gear->offhand == kNoEntity || !reg.valid(gear->offhand) || gear->weapon == kNoEntity ||
         !reg.valid(gear->weapon) || gear->offhand == gear->weapon) {
         return kNoEntity;
     }
@@ -2788,6 +2788,10 @@ bool CombatSystem::setOffhand(Entity pawn, Entity item, std::string& why) {
     if (item == kNoEntity) {
         gear->offhand = kNoEntity;
         return true;
+    }
+    if (!dualWieldAllowed_) {
+        why = "dual wielding is out of the game for now";
+        return false;
     }
     const Entity before = gear->offhand;
     gear->offhand = item;
@@ -2812,6 +2816,10 @@ bool CombatSystem::setOffhand(Entity pawn, Entity item, std::string& why) {
 bool CombatSystem::equipOffhand(Entity pawn, Entity item, std::string& why) {
     entt::registry& reg = things_.registry();
     Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (!dualWieldAllowed_) {
+        why = "dual wielding is out of the game for now";
+        return false;
+    }
     if (gear == nullptr || !health_.tracks(pawn) || reg.get<Health>(pawn).dead) {
         why = "that pawn can't hold anything";
         return false;

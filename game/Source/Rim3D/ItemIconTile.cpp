@@ -5,11 +5,39 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "HudIcons.h"
 #include "InventoryPanelSubsystem.h"
+#include "SimSubsystem.h"
+
+#include "ColonySim/Defs.h"
 
 namespace
 {
 	int64 GItemTileCount = 0;
+
+	// The painted icon's file for a thing: one meat, leather, wool and two eggs for all their animals (they share one
+	// model each), else item_<defname in lower case>.
+	FString ItemTilePaintedName(const FString& DefName)
+	{
+		if (DefName.StartsWith(TEXT("Meat_")))
+		{
+			return TEXT("item_meat");
+		}
+		if (DefName.StartsWith(TEXT("Leather_")))
+		{
+			return DefName == TEXT("Leather_Human") ? TEXT("item_leather_human") : TEXT("item_leather");
+		}
+		if (DefName.StartsWith(TEXT("Wool")))
+		{
+			return TEXT("item_wool");
+		}
+		if (DefName.StartsWith(TEXT("Egg")))
+		{
+			const bool bLarge = DefName.Contains(TEXT("Ostrich")) || DefName.Contains(TEXT("Cassowary")) || DefName.Contains(TEXT("Goose"));
+			return bLarge ? TEXT("item_egg_large") : TEXT("item_egg_small");
+		}
+		return TEXT("item_") + DefName.ToLower();
+	}
 	int64 GItemTilePictures = 0;
 
 	FString ItemTileInitials(const FString& Label)
@@ -32,6 +60,15 @@ namespace ItemIconTile
 {
 	UTexture* Get(UWorld* World, colony::DefId Def)
 	{
+		// A painted icon first (sneed 2026-12-13: ChatGPT sheets itm00-itm16, assets/ui/icons/item_*.png), else the
+		// picture of the thing's own model (weapons all use that, so the icon is the gun or blade drawn in the hands).
+		if (const USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr; Bridge && Bridge->GetDefs() && Def.valid())
+		{
+			if (UTexture* Painted = HudIcons::Get(ItemTilePaintedName(UTF8_TO_TCHAR(Bridge->GetDefs()->get(Def).defName().c_str())), 128.0f))
+			{
+				return Painted;
+			}
+		}
 		UInventoryPanelSubsystem* Panel = World ? World->GetSubsystem<UInventoryPanelSubsystem>() : nullptr;
 		return Panel ? Panel->GetItemIcon(Def) : nullptr;
 	}

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Download the free (CC0) Poly Haven models in assets/polyhaven_models.json and turn each into one GLB that
+tools/codex_prep.py reads like a Codex model. Runs on sneed's PC (needs the network and Blender).
+
+  python tools/polyhaven_models.py <Rim3D_Codex folder> [name ...]
+
+For each model: <folder>/<name>/src/<id>_2k.gltf (+ textures), then <folder>/<name>/<name>.glb (Blender import/export,
+textures embedded) and <name>/preview_34.png, a quick look. Models already done (the .glb exists) are skipped.
+"""
+import json, os, shutil, subprocess, sys, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LIST = ROOT / "assets" / "polyhaven_models.json"
+UA = {"User-Agent": "Rim3D-asset-fetch"}
+
+
+def fetch(url, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r:
+        path.write_bytes(r.read())
+
+
+def download(mesh_id, src, res="2k"):
+    gltf = src / f"{mesh_id}_{res}.gltf"
+    if gltf.exists():
+        return gltf
+    with urllib.request.urlopen(urllib.request.Request(f"https://api.polyhaven.com/files/{mesh_id}", headers=UA), timeout=60) as r:
+        files = json.load(r)["gltf"][res]["gltf"]
+    for rel, info in files.get("include", {}).items():
+        fetch(info["url"], src / rel)
+    fetch(files["url"], gltf)
+    print("downloaded", mesh_id)
+    return gltf
+
+
+def blender_exe():
+    found = shutil.which("blender")
+    if found:
+        return found
+    base = Path(r"C:\Program Files\Blender Foundation")
+    for exe in sorted(base.glob("Blender*/blender.exe"), reverse=True):
+        return str(exe)
+    sys.exit("no Blender found")
+
+
+CONVERT = r'''
+import bpy, sys, math, mathutils
+gltf, glb, png = sys.argv[sys.argv.index("--") + 1:]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=gltf)
+bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB")
+objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+pts = [o.matrix_world @ mathutils.Vector(c) for o in objs for c in o.bound_box]
+lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)]); hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
+print("PHSIZE", glb, [round(v, 3) for v in (hi - lo)])
+ctr = (lo + hi) / 2; r = max((hi - lo).length, 0.2)
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); bpy.context.scene.collection.objects.link(cam)
+cam.location = ctr + mathutils.Vector((0.9, -1.6, 0.9)).normalized() * r * 1.6
+cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler(); bpy.context.scene.camera = cam
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 3; sun.rotation_euler = (0.8, 0.2, 0.6)
+bpy.context.scene.collection.objects.link(sun)
+w = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[1].default_value = 0.8
+bpy.context.scene.world = w
+s = bpy.context.scene; s.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
+s.render.resolution_x, s.render.resolution_y = 1200, 900; s.render.filepath = png
+bpy.ops.render.render(write_still=True)
+'''
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    out = Path(sys.argv[1])
+    only = set(sys.argv[2:])
+    models = json.loads(LIST.read_text())["models"]
+    script = out / "_polyhaven_convert.py"
+    out.mkdir(parents=True, exist_ok=True)
+    script.write_text(CONVERT)
+    blender = blender_exe()
+    for m in models:
+        if only and m["name"] not in only:
+            continue
+        folder = out / m["name"]
+        glb = folder / f"{m['name']}.glb"
+        if glb.exists():
+            print("skip", m["name"])
+            continue
+        gltf = download(m["id"], folder / "src", m.get("res", "2k"))
+        subprocess.run([blender, "-b", "--factory-startup", "-P", str(script), "--", str(gltf), str(glb),
+                        str(folder / "preview_34.png")], check=True)
+        (folder / "README.md").write_text(f"Poly Haven '{m['id']}' (CC0, https://polyhaven.com/a/{m['id']}), 2k glTF, "
+                                          f"converted by tools/polyhaven_models.py.\n")
+    print("polyhaven done")
+
+
+if __name__ == "__main__":
+    main()

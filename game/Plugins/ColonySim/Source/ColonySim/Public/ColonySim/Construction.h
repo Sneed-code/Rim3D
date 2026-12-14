@@ -128,6 +128,16 @@ public:
     // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
     // and don't build it until one is (sneed 2026-12-05).
     bool waitingForSupport(Entity site) const;
+    // Walls up to three storeys (sneed 2026-12-13; docs/design/construction.md "Tall walls"): a wall planned on open air
+    // right over a wall is that wall's next storey. It waits until the storey under it is finished, and is built by a
+    // pawn standing on top of a finished storey beside it (or under it), which it climbs up to from the ground.
+    static constexpr int kWallStoreys = 3;
+    bool isWallDef(DefId def) const;
+    bool stackedWall(DefId def, CellPos c) const;
+    bool finishedWallAt(CellPos c) const;
+    // The wall top a pawn standing at `stand` (its work cell) climbs onto to build or mend the stacked wall at
+    // `target`: a finished storey beside it, or under it, whose column's foot is next to `stand`. False if none.
+    bool wallTopPerch(CellPos target, CellPos stand, CellPos& perch) const;
     // A ceiling goes only on top of walls (sneed 2026-12-10: "ceilings can only be applied from the top of a wall"): the
     // cell under it (`below`) is a wall, column or door, built or planned, or lies inside a ring of them (rock counts).
     // Open ground, even next to a wall, is refused.
@@ -166,6 +176,14 @@ public:
     std::string whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
     // The work-spot part of whyNotBlueprint: the plan's own spot must be free, and it must not block another's.
     std::string whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const;
+    // Wall-mounted things and ceiling lights (batch 22, docs/design/codex-models.md "Batch 22"): a def with
+    // `building.wallMounted` (RimWorld's wall lamp, our paintings, curtains) needs a wall, rock or other blocking building,
+    // built or planned, right behind every cell of its back side (the side opposite its front: south of it facing North);
+    // one with `building.hangsFromCeiling` (ceiling lamp, chandelier) needs a roof or a ceiling over every cell. Empty if
+    // it can go there, else why not in plain words.
+    std::string whyNotMounted(const Def& d, const CellRect& rect, Rot4 rot) const;
+    // The cells right behind a footprint's back side, the wall a wall-mounted thing hangs on.
+    static std::vector<CellPos> mountWallCells(const CellRect& rect, Rot4 rot);
     // The same for a floor plan (placeFloorPlan's rule).
     std::string whyNotFloorPlan(DefId floor, DefId stuff, CellPos cell) const;
     // A blueprint of `def` made of `stuff`, its footprint starting at `cell` facing `rot`. Every
@@ -247,6 +265,9 @@ public:
     // over open air on an upper level (an upper floor) can also be worked from the level below,
     // under it or beside that.
     bool workCell(const CellRect& rect, CellPos from, CellPos& out) const;
+    // A stacked wall's work cell (wallTopPerch): the nearest walkable cell beside the foot of a wall column whose top it
+    // can stand on to reach `target`.
+    bool wallTopWorkCell(CellPos target, CellPos from, CellPos& out) const;
     // Work spots (RimWorld's interaction cell, sneed 2026-12-07; docs/design/construction.md "Work spots"): a def with
     // `interactionCell` true (research benches, stoves, smithies, every crafting bench) is worked from one cell, centred
     // on its front (the side it faces: north of the footprint facing North, east facing East, ...). Nothing that blocks
