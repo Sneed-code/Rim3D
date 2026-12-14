@@ -1,5 +1,9 @@
 # Status
 
+**2026-12-15 | Hair.** All 50 styles on both bases cleared the offline face test after the new final pass.
+Six fresh exports also passed on reimport. Head-local motion, refits and the new hair smoke still need the PC build and visual run.
+See [the rule and limits](docs/design/hair-physics.md).
+
 Updated 2026-12-14.
 
 God mode for testing (sneed, 2026-12-14; sim, Unreal; `god-mode.md`): **F10 > God mode** (also in Developer options)

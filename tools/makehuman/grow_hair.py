@@ -33,6 +33,7 @@ from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import check_hair  # noqa: E402
 import mh_hair_import  # noqa: E402  (MetaHuman grooms moved onto the creator's heads)
 DOWN = np.array([0.0, 0.0, -1.0])
 BACK = np.array([0.0, 1.0, 0.0])  # MakeHuman bodies face -Y in Blender
@@ -455,6 +456,9 @@ def collision_shapes(body, budget=MAX_COLLISION_SHAPES, target=COLLISION_TARGET,
     # old 12 spheres at set places, 4 mm inside the skin, left dips of up to a centimetre between them, and the hair
     # sank into them as the head moved). The same greedy pick as the body's below, on the scalp only, nearer the skin.
     shapes.extend(head_collision(body, inside, HEAD_COLLISION_SHAPES, HEAD_MARGIN, rng))
+
+    if getattr(body, "eyes", None) is not None:
+        shapes.extend(check_hair.guards(body))  # count against the same 94 primitive budget
 
     # The skin below the head that hair can reach, each vertex with its part and normal.
     v = body.verts
@@ -1549,6 +1553,10 @@ def main():
         if simulated:  # a still groom never moves, so it never meets the shapes: it stays where it was grown
             pts, moved = clear_of_shapes(pts, end_idx, shapes)
             log(name, "points moved clear of the body's collision shapes:", moved)
+        # Last operation on the drawn polyline, including imported, hat, still and undercoat jobs.
+        if body.eyes is not None or a.body.lower().endswith(".fbx"):
+            counts = check_hair.finish(body, pts, end_idx)
+            log(name, "face curves/points before", counts, "after 0/0")
         guides = choose_guides(body, pts, end_idx, roots, rng) if simulated else None
         obj, npts = make_curves(name, pts, end_idx, head, style, guides)
         path = os.path.join(a.out, name + ".abc")
