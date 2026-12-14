@@ -2750,10 +2750,7 @@ void saveMotionPart(Ar& ar, SaveMotion& sm) {
         ar.value("pushRight", m.pushRight);
         ar.value("upperWhileShift", m.upperWhileShift);
     }
-<<<<<<< ours
     // A held attack has zero rate. Its resume state is in the melee section, checked on restore.
-=======
->>>>>>> theirs
     ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate >= 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
                    std::isfinite(m.scale) && std::isfinite(m.doneF) && std::isfinite(m.doneR) && std::isfinite(m.doneYaw) &&
                    std::isfinite(m.pushMetres) && m.pushSteps >= 0 && m.pushFrom >= 0 && m.pushTo >= m.pushFrom && std::isfinite(m.lost),

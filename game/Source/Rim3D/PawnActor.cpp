@@ -761,15 +761,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// Through a melee swing the whole body turns with the weapon, feet and all (sneed 2026-11-22: turning mid-swing
 		// with a mace contorted the body, the feet held and the spine twisted up to 60 degrees under the swing).
 		// (Not in a finisher: it steps to its place and holds still, feet planted.)
-<<<<<<< ours
 		// When the sim adds a step under an upper-body attack, the walk's foot
 		// locks must still run. Only a whole-body swing turns both feet as one.
 		const bool bSteppingAttack = IsInMotionClip() && bMotionUpper && !bMotionReaction && !Now.motionFreeFeet;
-		In.bTurnFeet = !bSteppingAttack && GPawnsTurnFeetInSwing.GetValueOnGameThread() != 0 && Now.meleeFinisher == 0 &&
+		In.bTurnFeet = !bCarriedStep && !bSteppingAttack && GPawnsTurnFeetInSwing.GetValueOnGameThread() != 0 && Now.meleeFinisher == 0 &&
 			(Now.meleePhase != colony::MeleePhase::Ready || GetSwing().IsActive());
-=======
-		In.bTurnFeet = !bCarriedStep && GPawnsTurnFeetInSwing.GetValueOnGameThread() != 0 && Now.meleeFinisher == 0 && (Now.meleePhase != colony::MeleePhase::Ready || GetSwing().IsActive());
->>>>>>> theirs
 		In.bStandTwist = !(IsInMotionClip() && !bMotionUpper) && RollProgress <= 0.0f && !IsJumping() && !Now.crawling && !Now.downed && !KneelMontage.IsValid();
 		In.bLegsFromClip = LegsClipWeight > 0.001f || ActionEndSeconds > 0.0 || JumpLandLegsLeft > 0.0f || (IsInMotionClip() && !bMotionUpper) ||
 			KneelMontage.IsValid();
@@ -3472,11 +3468,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// over, and was let go): taken up again at once, at full weight. Blended in from nothing, its set-back came back
 			// with its weight while the pose already showed the whole lunge: the body leapt 1.9 m ahead and slid back to its
 			// place (PC recording 2026-12-10, the mace's lunge; sneed: "it resets").
-<<<<<<< ours
 			const bool bSameClipGoesOn = MotionClipDef == Now.motionClip.value && bSameLayer && Now.motionTime >= MotionClipTime - 0.02f;
-=======
-			const bool bSameClipGoesOn = !bSwitchSlots && MotionClipDef == Now.motionClip.value && Now.motionUpper == bMotionUpper && Now.motionTime >= MotionClipTime - 0.02f;
->>>>>>> theirs
 			const float BlendIn = bSameClipGoesOn ? 0.0f : bFollows ? FollowBlend : PawnMotionBlendIn;
 			// It holds on its last frame while the sim's clip goes on (the sim's may run a few steps past the animation's
 			// end), and blends out only when the sim's is over (Montage_Stop above): never on its own at the end. Made first and

@@ -1149,17 +1149,10 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
                 steps = std::min(steps, std::max(2, static_cast<int>(std::lround(static_cast<float>(windup) * souls_.chargeShare)) - 1));
             }
             if (kind != SoulsAttack::Running && std::fabs(shift) > 0.02f) {
-<<<<<<< ours
-                // A substantial correction on the ground needs a step under the blow. Keep airborne
-                // attacks and the execution spin whole (the legs turn with the body).
-                const bool walk = std::fabs(shift) > 0.15f &&
-                                  (kind == SoulsAttack::Riposte || kind == SoulsAttack::Backstab || kind == SoulsAttack::GroundStab);
-                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, walk);
-=======
-                // Let the legs take the alignment steps under the wind-up. A jumping blow has its own airborne arc.
+                // A correction on the ground big enough to read as a glide (over 15 cm) is walked: the legs take the
+                // alignment steps under the wind-up. Jumping blows keep their own airborne arc.
                 const bool grounded = kind != SoulsAttack::Jump && kind != SoulsAttack::JumpHeavy && kind != SoulsAttack::RunningHeavy;
-                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, grounded);
->>>>>>> theirs
+                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, grounded && std::fabs(shift) > 0.15f);
             }
         }
         if (kind == SoulsAttack::Running) {

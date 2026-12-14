@@ -909,13 +909,12 @@ TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it st
         }
         if (const BodyMotion* thrust = reg.try_get<BodyMotion>(hero); hitAt >= 0 && thrust != nullptr && thrust->clip.valid() && thrust->rate == 0.0f) {
             ++thrustHeld;  // the blade stays in while it stands on it
-<<<<<<< ours
             if (!resumed) {
                 SaveLoadResult result = loadSim(saveSim(*sim), soulsTestDefs());
                 SOULS_REQUIRE(result.sim != nullptr);
                 resumed = std::move(result.sim);
                 CHECK(resumed->stateHash() == sim->stateHash());
-=======
+            }
             if (thrustHeld == 1) {
                 SaveLoadResult saved = loadSim(saveSim(*sim), soulsTestDefs());
                 SOULS_REQUIRE(saved.sim != nullptr);
@@ -927,7 +926,6 @@ TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it st
                 CHECK(held.y == doctest::Approx(start.y));
                 saved.sim->stepMany(3);
                 CHECK(saved.sim->combat().staggeredFor(foe) > 0);
->>>>>>> theirs
             }
         }
         for (const Event& e : sim->events()) {
