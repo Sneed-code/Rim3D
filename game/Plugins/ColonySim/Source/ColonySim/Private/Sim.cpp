@@ -1810,6 +1810,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* god = std::get_if<GodModeCommand>(&command)) {
+        applyGodModeCommand(*god, id);
+        return;
+    }
     if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
         entt::registry& reg = things_->registry();
         const Entity thing = mark->thing;
@@ -3384,6 +3388,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         jobs_->fuel().step();  // fuel burns by the day
     }
     { SimLap lap(profile_, "jobs"); jobs_->step(); }
+    stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
         entt::registry& reg = things_->registry();
@@ -4885,6 +4890,13 @@ uint64_t Sim::stateHash() const {
     h.add(rng_.state());
     h.add(rng_.increment());
     h.add(stockpileCell_.has_value());
+    if (godMode_.on) {  // only while on, so hashes recorded before god mode still match
+        h.add(true);
+        h.add(static_cast<uint64_t>(godMode_.gifts.size()));
+        for (const Entity gift : godMode_.gifts) {
+            h.add(entt::to_integral(gift));
+        }
+    }
     if (stockpileCell_) {
         simHashCell(h, *stockpileCell_);
     }

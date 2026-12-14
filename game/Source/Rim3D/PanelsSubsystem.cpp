@@ -569,6 +569,15 @@ bool UPanelsSubsystem::AddBill(colony::Entity Building, const FString& Recipe, c
 	return true;
 }
 
+void UPanelsSubsystem::MakeInstantly(colony::Entity Building, const std::string& Recipe)
+{
+	colony::GodModeCommand Command;
+	Command.action = colony::GodModeAction::Make;
+	Command.building = Building;
+	Command.recipe = Recipe;
+	Submit(std::move(Command));
+}
+
 bool UPanelsSubsystem::RemoveBill(colony::Entity Building, uint32 BillId)
 {
 	if (Building == colony::kNoEntity || BillId == 0)
@@ -1028,6 +1037,17 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			{
 				RemoveBill(View.id, Bill.id);
 			}
+			// God mode (docs/design/god-mode.md): one run of it comes out beside the bench at once.
+			if (Sim.godMode() && Recipe && !Recipe->products.empty())
+			{
+				ImGui::SameLine();
+				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.3f, 1.0f));
+				if (ImGui::SmallButton("Make instantly"))
+				{
+					MakeInstantly(View.id, Recipe->defName);
+				}
+				ImGui::PopStyleColor();
+			}
 			ImGui::PopID();
 			ImGui::Separator();
 		}
@@ -1082,6 +1102,16 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 		if (ImGui::Button("Add bill"))
 		{
 			AddBill(View.id, UTF8_TO_TCHAR(Picked.defName.c_str()), static_cast<colony::BillMode>(NewMode), NewCount);
+		}
+		if (Sim.godMode() && !Picked.products.empty())
+		{
+			ImGui::SameLine();
+			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.3f, 1.0f));
+			if (ImGui::Button("Make instantly"))
+			{
+				MakeInstantly(View.id, Picked.defName);
+			}
+			ImGui::PopStyleColor();
 		}
 	}
 	ImGui::End();
