@@ -9,7 +9,7 @@ result waits in a file.
 ## Where things are
 
 - Runner: `C:\Tools\PcQueue\pcqueue.py` (a copy, so pulls and branch switches in `C:\Dev\Rim3D` never touch it), started
-  hidden by the **Rim3D-PcQueue** scheduled task at logon and every 30 minutes (a second copy sees the first and exits).
+  hidden by the **Rim3D-PcQueue** scheduled task at logon and every 15 minutes (a second copy sees the first and exits).
   Install or update: `powershell -ExecutionPolicy Bypass -File C:\Dev\Rim3D\tools\pcqueue\install.ps1`; remove:
   `uninstall.ps1`. No admin.
 - Queue folder: `C:\Dev\Rim3D\game\Saved\PcQueue` (not in Git; inside a folder every thread already has access to):
@@ -21,7 +21,7 @@ result waits in a file.
 - Takes the oldest pending job. A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
-- **Quiet hours** 23:30 to 10:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
+- **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
   `--anytime` ignores this.
 - Runs the command below normal priority with no window (the build governor still limits cores), output to
   `logs\<id>.log`, stops it after `timeoutMin` (default 240).
@@ -56,7 +56,7 @@ write the job as JSON, `<id>.tmp` first, then rename it to `<id>.json` in `pendi
 ```
 
 `cmd` is a list (run directly) or one string (run by `cmd.exe`). Paths are Windows paths: the runner runs on Windows.
-The task's 30-minute trigger starts the runner if it ever isn't running; `add` from the PC starts it at once.
+The task's 15-minute trigger starts the runner if it ever isn't running; `add` from the PC starts it at once.
 Read the result in `done/<id>.json` and the log in `logs/<id>.log`.
 
 ## Rules

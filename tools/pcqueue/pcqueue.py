@@ -31,7 +31,7 @@ IS_WIN = os.name == "nt"
 DEFAULT_DIR = r"C:\Dev\Rim3D\game\Saved\PcQueue" if IS_WIN else str(Path.home() / "pcqueue")
 DEFAULTS = {
     "quietStart": "23:30",  # no new job starts from bedtime ...
-    "quietEnd": "10:00",  # ... until PC hours begin (sneed's local time); a job with "anytime": true ignores this
+    "quietEnd": "09:00",  # ... until PC hours begin (sneed's local time); a job with "anytime": true ignores this
     "lockFiles": [r"C:\Dev\Rim3D\game\Saved\ArtSteps\update.lock"],  # a heavy job waits while one is held
     "busyProcesses": ["UnrealEditor-Cmd.exe", "blender.exe", "UnrealBuildTool.exe"],  # ... or one of these runs
     "pollSeconds": 10,
@@ -499,7 +499,7 @@ def main(argv=None):
     p.add_argument("--name", required=True)
     p.add_argument("--cwd", default=None, help="working folder (default: the runner's)")
     p.add_argument("--timeout", type=float, default=None, help="minutes before it is stopped (default 240)")
-    p.add_argument("--anytime", action="store_true", help="may start in the quiet hours (23:30 to 10:00)")
+    p.add_argument("--anytime", action="store_true", help="may start in the quiet hours (23:30 to 09:00)")
     p.add_argument("--light", action="store_true", help="don't wait for update.lock / Unreal / Blender")
     p.add_argument("--shell", action="store_true", help="run the words as one cmd.exe line (pipes, &&)")
     p.add_argument("--thread", default=None, help="who queued it (free text)")

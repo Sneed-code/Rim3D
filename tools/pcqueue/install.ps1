@@ -1,6 +1,6 @@
 # Installs the PC job queue runner (no admin needed). Copies pcqueue.py to C:\Tools\PcQueue (so git pulls and branch
 # switches in C:\Dev\Rim3D never touch the running copy), registers the hidden "Rim3D-PcQueue" task for this user
-# (at logon, and every 30 minutes in case the runner ever stopped; a second copy sees the first and exits at once),
+# (at logon, and every 15 minutes in case the runner ever stopped; a second copy sees the first and exits at once),
 # and starts it now. Safe to run again: it replaces the copy and the task, and leaves queued jobs alone.
 #   powershell -ExecutionPolicy Bypass -File C:\Dev\Rim3D\tools\pcqueue\install.ps1
 $ErrorActionPreference = 'Stop'
@@ -20,7 +20,7 @@ Set-Content -Path (Join-Path $dest 'start-hidden.vbs') -Value $vbs -Encoding ASC
 
 $action   = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\wscript.exe" -Argument "`"$dest\start-hidden.vbs`""
 $logon    = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-$repeat   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30)
+$repeat   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
               -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7 -StartWhenAvailable
 $princ    = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
