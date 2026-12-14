@@ -1,0 +1,103 @@
+{
+	"test": "glasshouse",
+	"status": "pass",
+	"durationSeconds": 147.54271549731493,
+	"errors": [],
+	"gpu": "NVIDIA GeForce RTX 5080",
+	"resolution": "888x500",
+	"phases": [
+		{
+			"phase": "glasshouse_setup",
+			"frames": 3,
+			"avgFps": 2.5,
+			"p95FrameMs": 400,
+			"medianGameThreadMs": 184.72610473632812,
+			"medianRenderThreadMs": 500.65591430664062,
+			"medianGpuMs": 8.7590999603271484,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_setup.png"
+		},
+		{
+			"phase": "glasshouse_gable",
+			"frames": 22,
+			"avgFps": 13.345146525423022,
+			"p95FrameMs": 155.92530822753906,
+			"medianGameThreadMs": 10.229100227355957,
+			"medianRenderThreadMs": 36.111301422119141,
+			"medianGpuMs": 14.556699752807617,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_gable.png"
+		},
+		{
+			"phase": "glasshouse_arch",
+			"frames": 28,
+			"avgFps": 18.077643884544791,
+			"p95FrameMs": 69.502098083496094,
+			"medianGameThreadMs": 9.1722002029418945,
+			"medianRenderThreadMs": 42.195899963378906,
+			"medianGpuMs": 16.307199478149414,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_arch.png"
+		},
+		{
+			"phase": "glasshouse_dome",
+			"frames": 38,
+			"avgFps": 24.300222460666667,
+			"p95FrameMs": 77.524307250976562,
+			"medianGameThreadMs": 6.8814001083374023,
+			"medianRenderThreadMs": 35.181999206542969,
+			"medianGpuMs": 5.7670998573303223,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_dome.png"
+		},
+		{
+			"phase": "glasshouse_inside",
+			"frames": 34,
+			"avgFps": 21.957766069771083,
+			"p95FrameMs": 75.693801879882812,
+			"medianGameThreadMs": 7.8232002258300781,
+			"medianRenderThreadMs": 39.757301330566406,
+			"medianGpuMs": 9.5601997375488281,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_inside.png"
+		},
+		{
+			"phase": "glasshouse_break",
+			"frames": 42,
+			"avgFps": 13.570433830787023,
+			"p95FrameMs": 109.88189697265625,
+			"medianGameThreadMs": 14.957599639892578,
+			"medianRenderThreadMs": 42.973201751708984,
+			"medianGpuMs": 23.782899856567383,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_break.png",
+			"shards": 66
+		},
+		{
+			"phase": "glasshouse_shards",
+			"frames": 19,
+			"avgFps": 18.707834211505372,
+			"p95FrameMs": 145.15840148925781,
+			"medianGameThreadMs": 9.3957004547119141,
+			"medianRenderThreadMs": 41.997100830078125,
+			"medianGpuMs": 15.627900123596191,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_shards.png"
+		},
+		{
+			"phase": "glasshouse_stages",
+			"frames": 34,
+			"avgFps": 22.300517448349375,
+			"p95FrameMs": 83.380897521972656,
+			"medianGameThreadMs": 8.6638002395629883,
+			"medianRenderThreadMs": 39.627300262451172,
+			"medianGpuMs": 10.920499801635742,
+			"actors": 0,
+			"screenshot": "glasshouse/glasshouse_stages.png"
+		}
+	],
+	"notes": [
+		"glasshouse_setup: 35 floor cells, 28 of 28 walls glass, sealed 1, roof rise 1.73 m",
+		"glasshouse_break: 3 broken panes, up to 66 shards flying"
+	]
+}
