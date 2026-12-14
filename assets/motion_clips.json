@@ -222,7 +222,7 @@
     },
     {
       "defName": "Motion_Unarmed_Jab",
-      "anim": "Mixamo/Fighting/A_LeadJab",
+      "anim": "Mixamo/Fighting/A_LeadJabInPlace",
       "kind": "Attack",
       "from": 0.1,
       "to": 0.9,

@@ -336,6 +336,19 @@
       ]
     },
     {
+      "name": "mixamo-inplace",
+      "what": "A feet-planted Lead Jab (the bare fists' first punch stepped 45 cm forward and read as a shuffle, sneed 2026-12-14): made from the prepared clip by Blender and imported",
+      "inputs": ["tools/makehuman/inplace_clip.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/extra"],
+      "needs": ["blender"],
+      "after": ["mixamo-extra", "mixamo-guard"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/inplace_clip.py", "--", "assets/raw/mixamo/extra/LeadJab.fbx", "game/Saved/Mocap/MixamoNew/LeadJabInPlace.fbx", "0.1"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LeadJabInPlace", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "mixamo-climb",
       "what": "The hand-over-hand wall climb for parkour (Mixamo Climbing Up Wall, sneed 2026-11-28) put onto the game's rig and imported",
       "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
