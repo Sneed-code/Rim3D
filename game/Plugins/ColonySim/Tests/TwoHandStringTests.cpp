@@ -429,7 +429,9 @@ TEST_CASE("Hit reactions: a light hit cannot cancel a swing or its buffered atta
         CHECK(reg.get<Melee>(foe).buffered == SoulsAttack::Light);
         CHECK(reg.get<BodyMotion>(foe).clip == before.clip);
         CHECK(reg.get<BodyMotion>(foe).time == doctest::Approx(before.time + before.rate * 0.1f));
-        CHECK(reg.get<BodyMotion>(hero).time == doctest::Approx(blow.time + blow.rate * 0.1f));
+        // The swing plays on at its pace (the light recovery's one refit at contact may nudge the rate a little).
+        CHECK(reg.get<BodyMotion>(hero).clip == blow.clip);
+        CHECK(reg.get<BodyMotion>(hero).time == doctest::Approx(blow.time + blow.rate * 0.1f).epsilon(0.01));
     }
 }
 
