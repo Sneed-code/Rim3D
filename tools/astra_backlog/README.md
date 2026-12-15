@@ -21,6 +21,11 @@ PC queue's side lane, up to three at once beside builds (runner v4, `docs/setup/
 | AncientRuinWalls | ruin wall kit (straight/corner/tee/cross/end/broken/window/doorway/rubble) | AncientWall visual pieces like the wall kits (#635) |
 | FencesBridges | fence kit x3 materials, light and heavy bridge kits | Fence/Bridge/HeavyBridge visuals |
 
+Gun remake jobs (waiting for sneed's OK, `docs/plans/gun-remake.md`): `Guns_Pistols`, `Guns_Rifles`, `Guns_Shotguns`,
+`Guns_Heavies`, `Guns_Launchers`, `Guns_Energy` (models: BRIEF.md = `_shared.md` + `_guns_shared.md` + job, inputs
+`old/<Def>/`) and `Guns_Sounds_A`, `Guns_Sounds_B`, `Guns_Sounds_Shared` (BRIEF.md = `_shared.md` + `_guns_sounds.md`
++ job, inputs `sounds_in/`). `Guns_Heavies` replaces the minigun and LMG half of `NeonRemake_GunsCore`.
+
 Each landed job is wired in its own small PR (Sonnet medium) through the normal PC test, merge and update.
 Next ideas when these are done: more old Neon props (BACKLOG.md "Neon models"), moving turret heads' parts check,
 5.9 content once the engine port lands. Never: the preset buildings (hko25u owns them), hair (q2dags), living things.
