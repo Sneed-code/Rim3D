@@ -143,11 +143,6 @@ private:
 		TArray<FName> MuzzleBones;
 		TArray<FString> Wreck;
 	};
-	/** A skinned walker's clips, rider and wreck (PoseMachine for a FMachineConfig::Skeletal). */
-	void MakeSkeletal(FMachine& M);
-	void PoseSkeletal(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Along, float Delta);
-	void PlayClip(FMachine& M, const FString& Role, bool bLoop, float Rate);
-	void BreakApart(FMachine& M, const colony::AircraftView& View);
 	FString MachineSound(const colony::AircraftView& View, const char* Slot) const;
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
@@ -202,6 +197,11 @@ private:
 		float SizeCm = 100.0f;
 	};
 
+	/** A skinned walker's clips, rider and wreck (PoseMachine for a FMachineConfig::Skeletal). */
+	void MakeSkeletal(FMachine& M);
+	void PoseSkeletal(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Along, float Delta);
+	void PlayClip(FMachine& M, const FString& Role, bool bLoop, float Rate);
+	void BreakApart(FMachine& M, const colony::AircraftView& View);
 	void ReadConfig();
 	void EnsureScene();
 	void MakeMachine(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source);
