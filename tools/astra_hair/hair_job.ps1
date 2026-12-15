@@ -26,7 +26,7 @@ if (-not (Test-Path "$Clone\.git")) {
 }
 Set-Location $Clone
 git fetch --quiet origin $Branch
-if (-not $SkipAstra) { git checkout --quiet --force -B astra-hair FETCH_HEAD }
+git checkout --quiet --force -B astra-hair FETCH_HEAD   # with -SkipAstra: the reviewed branch, for the build and smoke only
 $Base = (git rev-parse HEAD).Trim()
 Say "clone at $Base"
 foreach ($x in "astra_out/", "build/") {
